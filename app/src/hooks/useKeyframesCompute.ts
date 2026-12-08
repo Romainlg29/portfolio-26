@@ -125,7 +125,7 @@ export const useKeyframesCompute = () => {
     // Check if we've completed a cycle (moved from last keyframe back to first)
     if (lastIdx.current === frames.length - 1 && idx === 0) {
       // Count a completed day cycle
-      analytics.event("day-cycle-complete", {
+      analytics?.event("day-cycle-complete", {
         category: "environment",
         label: "Day cycle",
       });
