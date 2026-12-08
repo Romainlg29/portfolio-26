@@ -39,7 +39,8 @@ interface Rybbit {
 
 declare global {
   interface Window {
-    rybbit: Rybbit;
+    // Undefined when the script is blocked or fails to load
+    rybbit?: Rybbit;
   }
 }
 

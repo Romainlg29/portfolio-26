@@ -276,7 +276,7 @@ const Tent: FC<
 
 		if (!hasInteracted.current) {
 			// Log the interaction
-			analytics.event("tent-interaction", {
+			analytics?.event("tent-interaction", {
 				category: "engagement",
 				label: "Tent interaction",
 			});
@@ -294,7 +294,7 @@ const Tent: FC<
 
 		if (!hasInteracted.current) {
 			// Log the interaction
-			analytics.event("tent-interaction", {
+			analytics?.event("tent-interaction", {
 				category: "engagement",
 				label: "Tent interaction",
 			});
