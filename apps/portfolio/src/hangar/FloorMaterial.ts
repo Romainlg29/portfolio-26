@@ -4,7 +4,6 @@ import {
   cameraViewMatrix,
   dot,
   float,
-  mix,
   positionViewDirection,
   screenUV,
   texture,
@@ -20,10 +19,12 @@ import type { Lighting } from "./Lighting";
 import { type PlanarReflection, REFLECTION_HEIGHT } from "./PlanarReflection";
 
 /** Mipmaps up, at best and for each unit of roughness, where it is smooth. */
-const SHARPEST_LEVEL = 2;
-const BLUR = 8;
+const SHARPEST_LEVEL = 0.5;
+const BLUR = 5;
 /** The roughness past which only the drawn out reflection is left. */
-const MATT = 0.36;
+const MATT = 0.8;
+/** Past this a lamp is only in the drawn out one: crisp, it is a hard bar. */
+const BRIGHTEST_CRISP = 0.1;
 /** How much of the floor's waves is kept, and how much finer ones are not. */
 const WAVES = 0.32;
 const WAVE_BLUR = 1.5;
@@ -74,10 +75,13 @@ const reflect = (
   const level = roughness.mul(BLUR).add(SHARPEST_LEVEL);
   const texel = place.div(vec2(1, REFLECTION_HEIGHT));
 
-  return mix(
-    textureBicubicLevel(texture(reflection.target.texture, texel), level).rgb,
-    texture(streaks.target.texture, texel).rgb,
-    roughness.div(MATT).saturate(),
+  const crisp = textureBicubicLevel(
+    texture(reflection.target.texture, texel),
+    level,
+  ).rgb.min(BRIGHTEST_CRISP);
+
+  return texture(streaks.target.texture, texel).rgb.add(
+    crisp.mul(roughness.div(MATT).saturate().oneMinus()),
   );
 };
 
@@ -103,7 +107,9 @@ export class FloorMaterial extends MeshBasicNodeMaterial {
     this.colorNode = linearColor(color)
       .mul(light)
       .add(
-        reflect(reflections, mirrored.add(bend(waves)), roughness).mul(fresnel),
+        reflect(reflections, mirrored.add(bend(waves)), roughness)
+          .mul(fresnel)
+          .mul(lighting.floorOpenness()),
       );
   }
 }

@@ -6,7 +6,8 @@ import {
   frameScreen,
   type ScreenPlacement,
 } from "./framing";
-import { framingAt } from "./stations";
+import { framingAt, viewOf } from "./stations";
+import type { JetSide } from "./jetSide";
 
 /** Narrower than this, one monitor is framed rather than both. */
 const BOTH_MONITORS_ASPECT = 1.3;
@@ -20,11 +21,13 @@ const LEAN = 0.3;
  * its page, or that monitor alone, for a detail page and on a narrow window.
  */
 export const shotOf = (
-  { station, page, slug }: Route,
+  route: Route,
+  side: JetSide,
   aspect: number,
   screenOf: (page: PageName) => ScreenPlacement | null,
 ): Framing => {
-  const framing = fitFraming(framingAt(station, aspect), aspect);
+  const { station, page, slug } = route;
+  const framing = fitFraming(framingAt(viewOf(route, side), aspect), aspect);
   const screen = station === "console" && page !== null ? screenOf(page) : null;
 
   if (screen === null) return framing;

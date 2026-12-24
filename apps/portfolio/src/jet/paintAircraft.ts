@@ -5,9 +5,13 @@ import { loadoutNamed } from "./loadouts";
 import type { JetState } from "./settings";
 
 const ROW = 46;
-const HARDPOINTS = 6;
 
-const statusOf = ({ isCanopyOpen, isBayOpen, loadout }: JetState) => [
+/** The state of what opens and what is carried, a name and a value each. */
+export const statusOf = ({
+  isCanopyOpen,
+  isBayOpen,
+  loadout,
+}: JetState): readonly (readonly [string, string])[] => [
   ["Gear", "Down"],
   ["Canopy", isCanopyOpen ? "Open" : "Shut"],
   ["Weapon bay", isBayOpen ? "Open" : "Shut"],
@@ -24,8 +28,8 @@ const paintStatus = (
     const y = box.y + index * ROW;
     const right = box.x + box.width;
 
-    painter.text(label!, box.x, y, { size: 18, shade: "dim" });
-    painter.text(value!, right, y, { size: 18, align: "right" });
+    painter.text(label, box.x, y, { size: 18, shade: "dim" });
+    painter.text(value, right, y, { size: 18, align: "right" });
     painter.stroke([box.x, y + ROW / 2, right, y + ROW / 2], "line");
   }
 };
@@ -57,54 +61,6 @@ export const paintAircraft =
       align: "center",
     });
     painter.press("settings", box, () => navigate("/jet"));
-
-    return 0;
-  };
-
-const CELL = { width: 56, height: 46, gap: 10 } as const;
-
-/** The bay's six hardpoints, from above, and what hangs on each. */
-const paintBay = (
-  painter: Painter,
-  loadout: string,
-  corner: { x: number; y: number },
-): void => {
-  const { stores } = loadoutNamed(loadout);
-  const { width, height, gap } = CELL;
-
-  painter.text("Bay", corner.x, corner.y, { size: 16, shade: "dim" });
-
-  for (let i = 0; i < HARDPOINTS; i += 1) {
-    const x = corner.x + (i % 3) * (width + gap);
-    const y = corner.y + 22 + Math.floor(i / 3) * (height + gap);
-    const store = stores[i] ?? null;
-
-    painter.outline({ x, y, width, height }, "line");
-    if (store !== null) {
-      painter.text(
-        store === "gbu_small" ? "BOMB" : "AAM",
-        x + width / 2,
-        y + height / 2,
-        { size: 14, align: "center", isMono: true },
-      );
-    }
-  }
-};
-
-/** The cockpit's wide screen: the state and the bay, either side of the plan. */
-export const paintMainScreen =
-  (blueprint: Blueprint | null, state: JetState): Paint =>
-  (painter) => {
-    paintStatus(painter, state, { x: 30, y: 40, width: 200 });
-    if (blueprint) {
-      paintBlueprint(
-        painter,
-        blueprint,
-        { x: painter.width / 2, y: painter.height / 2 },
-        painter.height * 0.86,
-      );
-    }
-    paintBay(painter, state.loadout, { x: 500, y: 40 });
 
     return 0;
   };

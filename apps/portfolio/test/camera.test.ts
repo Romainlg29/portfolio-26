@@ -1,6 +1,9 @@
 import { MathUtils } from "three";
 import { describe, expect, it } from "vitest";
 import { fitFraming, frameScreen, type Framing } from "@/camera/framing";
+import { viewOf } from "@/camera/stations";
+import { isThroughJet } from "@/camera/useCut";
+import { matchRoute } from "@/router";
 import { Spring } from "@/scene/Spring";
 
 const wide: Framing = {
@@ -50,6 +53,19 @@ describe("frameScreen", () => {
       2 * distance * Math.tan(MathUtils.degToRad(fov) / 2) * aspect;
 
     expect(across).toBeGreaterThanOrEqual(screen.widthMeters);
+  });
+});
+
+describe("the sides of the jet", () => {
+  it("are only chosen at the jet's station", () => {
+    expect(viewOf(matchRoute("/jet"), "rear")).toBe("jet-rear");
+    expect(viewOf(matchRoute("/"), "rear")).toBe("desk");
+  });
+
+  it("are flown between, but for a flight through the jet", () => {
+    expect(isThroughJet("jet", "jet-rear")).toBe(false);
+    expect(isThroughJet("jet-bay", "jet-rear")).toBe(true);
+    expect(isThroughJet("cockpit", "jet")).toBe(true);
   });
 });
 

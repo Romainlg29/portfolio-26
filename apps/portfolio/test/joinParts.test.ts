@@ -9,6 +9,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { Finishes, joinByFinish, partIn } from "@/jet/joinByFinish";
 import { joinParts } from "@/jet/joinParts";
+import { lightOn } from "@/jet/partLight";
 import { meshesOf } from "@/scene/meshesOf";
 
 const paint = new MeshStandardMaterial({ name: "Paint", color: "#404040" });
@@ -85,6 +86,29 @@ describe("joinParts", () => {
       "ROOT/CKPT_Joined_Paint",
       "ROOT/CKPT_Screen_Main_C",
     ]);
+  });
+});
+
+describe("the light on a part", () => {
+  const inBay = new Vector3(0, -0.4, -1.5);
+  const outside = new Vector3(3, 0, 3);
+  const up = new Vector3(0, 1, 0);
+
+  it("is less on the legs than on the skin, which hides the strips", () => {
+    const leg = lightOn("GEAR_Main_Strut_L", "underside", "Gear_White");
+    const skin = lightOn("AIRFRAME_Skin_C", "outside", "Airframe_RAM_Grey");
+
+    expect(leg.share).toBeLessThan(skin.share);
+    expect(leg.lampAt).toBeUndefined();
+  });
+
+  it("has the bay's lamps near them, and none of them on the skin", () => {
+    const { lampAt } = lightOn("BAY_Interior_C", "bay", "Bay_Primer");
+    const door = lightOn("DOOR_Bay_L", "underside", "Airframe_RAM_Grey");
+
+    expect(lampAt!(inBay, up)).toBeGreaterThan(0.5);
+    expect(lampAt!(outside, up)).toBeLessThan(0.05);
+    expect(door.lampAt).toBeUndefined();
   });
 });
 

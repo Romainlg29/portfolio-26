@@ -1,10 +1,20 @@
-import type { MeshStandardMaterial } from "three";
-import { attribute, texture, uniform, vec4 } from "three/tsl";
+import {
+  CustomBlending,
+  type MeshStandardMaterial,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
+} from "three";
+import {
+  attribute,
+  normalView,
+  positionViewDirection,
+  texture,
+  uniform,
+  vec3,
+  vec4,
+} from "three/tsl";
 import { MeshStandardNodeMaterial } from "three/webgpu";
 import { linearColor } from "@/scene/linearColor";
-
-/** Dark enough to hide that there is no cockpit drawn behind it. */
-const SHUT_OPACITY = 0.985;
 
 /** Whether a loaded material is one of these. */
 export const isSheer = ({
@@ -15,6 +25,7 @@ export const isSheer = ({
 /** What is seen through: the canopy's glass, and soot. */
 export class SheerMaterial extends MeshStandardNodeMaterial {
   protected readonly _cover: { value: number };
+  protected readonly _sheen = uniform(0);
   protected readonly _openOpacity: number;
 
   constructor(source: MeshStandardMaterial) {
@@ -33,14 +44,33 @@ export class SheerMaterial extends MeshStandardNodeMaterial {
     this.metalness = metalness;
     this.transparent = true;
     this.depthWrite = false;
-    this.colorNode = source.vertexColors
-      ? paint.mul(attribute<"vec4">("color", "vec4").rgb)
-      : paint;
     this.opacityNode = film.a.mul(cover);
+
+    if (map) {
+      this.colorNode = source.vertexColors
+        ? paint.mul(attribute<"vec4">("color", "vec4").rgb)
+        : paint;
+
+      return;
+    }
+
+    // Clear glass still gleams: only what is seen through it is held back
+    this.colorNode = paint.mul(cover);
+    this.emissiveNode = vec3(this._sheen).mul(
+      normalView.dot(positionViewDirection).saturate().oneMinus().pow(2),
+    );
+    this.blending = CustomBlending;
+    this.blendSrc = OneFactor;
+    this.blendDst = OneMinusSrcAlphaFactor;
   }
 
-  /** Black from outside while the cockpit is not drawn, and glass again. */
-  hideInside(isHidden: boolean): void {
-    this._cover.value = isHidden ? SHUT_OPACITY : this._openOpacity;
+  /**
+   * Sets how the glass is seen.
+   * @param share How much it hides of what is behind it: as it was made, or more
+   * @param sheen The light its dust catches, where it turns from the eye
+   */
+  cover(share = this._openOpacity, sheen = 0): void {
+    this._cover.value = share;
+    this._sheen.value = sheen;
   }
 }

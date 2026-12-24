@@ -187,14 +187,20 @@ def manifold(centre, size, up, level, forward=(0, 1, 0), ports=4):
     return kit.join(made).at(kit.along(centre, up, forward))
 
 
-def hook(centre, level, mirror=1):
+def hook(centre, level, open_degrees=90):
     """An uplock: a latch between two cheeks under a small jack, hanging from a
-    roof, its throat at `centre`."""
+    roof, its throat at `centre`.
+
+    The latch stands open, as it does with the gear down: shut, its lip would
+    lie across the way the leg's pin comes in.
+    """
     cheek = kit.rounded([(-0.035, 0.017), (0.035, 0.017), (0.045, 0.075), (-0.045, 0.075)], 0.008, level.steps(2), closed=True)
-    latch = [(-0.026, 0.055), (0.018, 0.055), (0.030, 0.022), (0.026, -0.022), (-0.012, -0.030), (-0.016, -0.018),
-             (0.012, -0.015), (0.015, 0.012), (-0.020, 0.026)]
+    latch = np.array([(-0.026, 0.055), (0.018, 0.055), (0.030, 0.022), (0.026, -0.022), (-0.012, -0.030), (-0.016, -0.018),
+                      (0.012, -0.015), (0.015, 0.012), (-0.020, 0.026)])
+    sine, cosine = np.sin(np.radians(open_degrees)), np.cos(np.radians(open_degrees))
+    latch = latch @ np.array([[cosine, sine], [-sine, cosine]])
     turn = kit.along(centre, (1, 0, 0), (0, 1, 0))
-    made = [kit.prism(latch, 0.014, "Metal_Steel", bevel=0.002).at(turn)]
+    made = [kit.prism(latch, 0.010, "Metal_Steel", bevel=0.002).at(turn)]
     if level.fair:
         for x in (-0.013, 0.013):
             made.append(kit.prism(cheek, 0.006, FRAME, bevel=0.0015).moved(z=x).at(turn))

@@ -3,7 +3,7 @@
 import numpy as np
 
 from .. import openings
-from . import kit, liner, main, nose, parts
+from . import kit, liner, main_layout, nose, parts
 from .liner import FRAME, Well, skin_z
 
 NOSE = openings.NOSE_WELL
@@ -107,6 +107,7 @@ INNER_X, OUTER_X = MAIN["inner"] - 0.012, 1.838
 FRONT_Y, AFT_Y = -0.12, -3.095
 # The stowed tyre lies along the flank, its upper edge out over the wing's root
 WHEEL_OUTER_X, WHEEL_AFT_Y = 1.950, -1.42
+SKIN_CLEARANCE = 0.036
 # Lowest over the stowed tyre: nothing may hang from the roof there
 WHEEL_ROOF = {"inner": 1.40, "front": -0.42, "aft": -1.34}
 
@@ -152,12 +153,12 @@ def _main(level):
 
 def _bearings(well, level):
     """The fittings the leg's cross shaft turns in, and its jacks' clevises."""
-    x, y, z = main.PIVOT
+    x, y, z = main_layout.PIVOT
     plate = kit.rounded(
         [(-0.10, -0.085), (0.10, -0.085), (0.075, 0.03), (0.13, 0.19), (-0.13, 0.19), (-0.075, 0.03)], 0.022, 1 if level.fine else 0, closed=True
     )
     hole = [kit.circle(0.035, 12)] if level.fine else []
-    inner, outer = main.SHAFT_ENDS
+    inner, outer = main_layout.SHAFT_ENDS
     for face, wall in ((x + inner - 0.026, INNER_X), (x + outer + 0.026, OUTER_X)):
         middle = (face + wall) / 2
         well.add(kit.prism(plate, abs(face - wall), FRAME, hole, 0.006).at(kit.along((middle, y, z), (1, 0, 0), (0, 1, 0))))
@@ -167,8 +168,8 @@ def _bearings(well, level):
                 well.add(parts.bolt((face, y + dy, z + dz), (into, 0, 0), 0.009))
     if not level.fair:
         return
-    for top in (main.JACK_TOP, main.STAY_TOP, main.DRAG_TOP):
-        at = main.PIVOT + top
+    for top in (main_layout.JACK_TOP, main_layout.STAY_TOP, main_layout.DRAG_TOP):
+        at = main_layout.PIVOT + top
         rise = well.roof_z - at[2]
         for offset in (-0.0285, 0.0285):
             well.add(kit.prism(kit.link((0, 0), 0.021, (0, rise), 0.036, 3 if level.fine else 2), 0.010, FRAME, bevel=0.002).at(
@@ -184,12 +185,18 @@ def _main_ends(well, level):
             low = float(skin_z(x, y)) + 0.06
             well.add(liner.stringer((x, y, low), (x, y, roof - 0.02), (0, into, 0), level, 0.02, 0.020))
         for z in (-0.30, -0.02):
-            well.add(liner.stringer((INNER_X + 0.02, y, z), (_main_outer(y) - 0.02, y, z), (0, into, 0), level, 0.02, 0.014))
+            well.add(liner.stringer((INNER_X + 0.02, y, z), (_reach(y, z), y, z), (0, into, 0), level, 0.02, 0.014))
+
+
+def _reach(y, z):
+    """How far outboard something at a height goes before it nears the rising flank."""
+    x = np.arange(INNER_X + 0.1, _main_outer(y) - 0.02, 0.005)
+    return float(x[skin_z(x, y) < z - SKIN_CLEARANCE].max())
 
 
 def _main_equipment(well, level):
     roof, random = well.roof_z, np.random.default_rng(5)
-    pin = main.stowed(main.UPLOCK_PIN)
+    pin = main_layout.stowed(main_layout.UPLOCK_PIN)
     well.add(liner.hook(pin, level))
     well.add(kit.box((0.085, 0.11, max(roof - pin[2] - 0.06, 0.01)), FRAME, 0.003).moved(pin[0], pin[1], (roof + pin[2] + 0.06) / 2))
     # Ahead of the stowed wheel
@@ -238,7 +245,8 @@ def _main_runs(well, level):
         for y in np.arange(-0.58, -2.6, -0.28):
             well.add(kit.box((0.012, 0.016, 0.095), "Metal_Dark", 0).moved(INNER_X + 0.040, y, -0.507))
         well.add(liner.crate((INNER_X + 0.030, -1.98, -0.27), (0.22, 0.17, 0.055), (1, 0, 0), level, plugs=3))
-        well.add(liner.manifold((INNER_X + 0.028, -1.42, -0.30), (0.20, 0.09, 0.045), (1, 0, 0), level))
+        # Aft of where the drag brace's stub sweeps past
+        well.add(liner.manifold((INNER_X + 0.028, -1.66, -0.30), (0.20, 0.09, 0.045), (1, 0, 0), level))
         for y in (-1.42, -1.70, -1.98, -2.88):
             well.add(kit.box((0.012, 0.014, 0.10), "Metal_Dark", 0.002).moved(INNER_X + 0.044, y, -0.14))
 

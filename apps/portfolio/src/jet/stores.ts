@@ -2,6 +2,7 @@ import { Group, InstancedMesh, type Matrix4, type Object3D } from "three";
 import { meshesOf } from "@/scene/meshesOf";
 import { Finishes, joinByFinish, partIn } from "./joinByFinish";
 import { hardpointName, type StoreKind } from "./loadouts";
+import { storeLight } from "./partLight";
 
 /** The visible parts' rule for the bay hides it by this name. */
 const GROUP_NAME = "BAY_Stores";
@@ -61,7 +62,9 @@ export const hangStores = (
 
     const store = findStore(library, kind);
     const places = placesOf(jet, stores, kind);
-    const parts = meshesOf(store).map((mesh) => partIn(mesh, store));
+    const parts = meshesOf(store).map((mesh) =>
+      partIn(mesh, store, storeLight),
+    );
 
     for (const { geometry, material } of joinByFinish(parts, finishes)) {
       const instances = new InstancedMesh(geometry, material, places.length);

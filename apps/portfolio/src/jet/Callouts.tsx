@@ -1,4 +1,5 @@
 import type { FC } from "react";
+import { useJetSide } from "@/camera";
 import { calloutElementId, callouts } from "./callouts";
 
 /** How far a name's underline runs past where it starts. */
@@ -10,16 +11,18 @@ const UNDERLINE = 74;
  */
 export const Callouts: FC = () => (
   <svg className="callouts" aria-hidden>
-    {callouts.map(({ id, label, toLabel: [across, down] }) => (
-      <g key={id} id={calloutElementId(id)} visibility="hidden">
-        <rect x={-3} y={-3} width={6} height={6} />
-        <polyline
-          points={`0,0 ${across},${down} ${across + UNDERLINE},${down}`}
-        />
-        <text x={across + 4} y={down - 7}>
-          {label}
-        </text>
-      </g>
-    ))}
+    {callouts[useJetSide((state) => state.side)].map(
+      ({ id, label, toLabel: [across, down] }) => (
+        <g key={id} id={calloutElementId(id)} visibility="hidden">
+          <rect x={-3} y={-3} width={6} height={6} />
+          <polyline
+            points={`0,0 ${across},${down} ${across + UNDERLINE},${down}`}
+          />
+          <text x={across + 4} y={down - 7}>
+            {label}
+          </text>
+        </g>
+      ),
+    )}
   </svg>
 );

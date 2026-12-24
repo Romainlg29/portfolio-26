@@ -1,13 +1,14 @@
 import { useFrame } from "@react-three/fiber";
 import type { FC } from "react";
 import { type Camera, Vector3 } from "three";
-import { calloutElementId, callouts } from "./callouts";
+import { useJetSide } from "@/camera";
+import { type Callout, calloutElementId, callouts } from "./callouts";
 
 const projected = new Vector3();
 
 /** Moves a name over its part, in the picture. */
 const place = (
-  { id, at }: (typeof callouts)[number],
+  { id, at }: Callout,
   camera: Camera,
   width: number,
   height: number,
@@ -27,8 +28,10 @@ const place = (
 
 /** Keeps the names on the parts they name, in every frame that is drawn. */
 export const CalloutAnchors: FC = () => {
+  const named = callouts[useJetSide((state) => state.side)];
+
   useFrame(({ camera, size }) => {
-    for (const callout of callouts) {
+    for (const callout of named) {
       place(callout, camera, size.width, size.height);
     }
   });

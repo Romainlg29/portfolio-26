@@ -1,5 +1,6 @@
 import type { MeshStandardMaterial, Object3D } from "three";
-import type { Material } from "three/webgpu";
+import { float } from "three/tsl";
+import type { Material, Node } from "three/webgpu";
 import { loadModel } from "@/loading";
 import { meshesOf } from "@/scene/meshesOf";
 import { BakedMaterial } from "./BakedMaterial";
@@ -18,11 +19,15 @@ const statesOf = (node: Object3D | null): string =>
     : ((node.userData as { states?: string }).states ?? statesOf(node.parent));
 
 /** What a lamp's light is multiplied by as the day comes in. */
-const shareOf = (states: string, { daylight }: Lighting) => {
+const shareOf = (states: string, { daylight }: Lighting): Node<"float"> => {
   if (states === "lit") return daylight.oneMinus();
 
-  return states === "daylight" ? daylight : undefined;
+  return states === "daylight" ? daylight : float(1);
 };
+
+/** The air's glow, which follows the mood as a lamp does not. */
+const isHaze = (source: MeshStandardMaterial): boolean =>
+  source.transparent && source.map !== null;
 
 const dress = (
   source: MeshStandardMaterial,
@@ -31,9 +36,16 @@ const dress = (
 ): Material => {
   const isGlowing = source.emissive.getHex() > 0 && !source.emissiveMap;
 
-  return isGlowing
-    ? new GlowMaterial(source, shareOf(states, lighting))
-    : new BakedMaterial(source, lighting, !DULL.has(source.name));
+  if (!isGlowing) {
+    return new BakedMaterial(source, lighting, !DULL.has(source.name));
+  }
+
+  const share = shareOf(states, lighting);
+
+  return new GlowMaterial(
+    source,
+    isHaze(source) ? share.mul(lighting.mood.haze) : share,
+  );
 };
 
 /**

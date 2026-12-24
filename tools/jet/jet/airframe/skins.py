@@ -131,7 +131,7 @@ class Skins:
 
     def _nose_ridge(self, height):
         """The nose's centre line: too near the outline for the free points."""
-        ridge = np.array([(0.0, 6.6), (0.0, self.outline[:, 1].max() - 0.008)])
+        ridge = np.array([(0.0, 6.05), (0.0, self.outline[:, 1].max() - 0.008)])
         return sheet.sample_edges(ridge, [height], self.density.tolerance / 3, 0.5, False)
 
     def _ignored_above(self, points):

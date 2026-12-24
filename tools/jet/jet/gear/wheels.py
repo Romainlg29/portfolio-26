@@ -101,8 +101,8 @@ def _sidewall_marks(size):
         for index in range(count):
             if random.random() < 0.12:
                 continue
-            angle = start + index * 0.0135 / radius
-            bar = kit.box((0.0125, 0.0035 + 0.003 * random.integers(0, 2), 0.0022), "Rubber", 0.0)
+            angle = start + index * 0.0165 / radius
+            bar = kit.box((0.022, 0.0045 + 0.004 * random.integers(0, 2), 0.0034), "Rubber", 0.0)
             turn = kit.along(
                 (radius * np.cos(angle), radius * np.sin(angle), size.half_width * 0.998),
                 (0, 0, 1), (np.cos(angle), np.sin(angle), 0),
@@ -147,6 +147,7 @@ def _web(size, level):
     web = kit.prism(kit.circle(outer, {0: 32, 1: 18}[level.detail]), 0.016 * g, "Wheel_Alloy", holes, 0.003 * g).moved(z=z)
     made = [web]
     if level.fine:
+        made += _creep_marks(size)
         made.append(parts.bolt_circle((0, 0, z + 0.008 * g), (0, 0, 1), outer - 0.007 * g, size.bolts, 0.0052 * g, washer=False))
         for a in (np.arange(size.windows) + 0.5) * pitch:
             out = np.array((np.cos(a), np.sin(a), 0))
@@ -154,6 +155,18 @@ def _web(size, level):
             made.append(rib.at(kit.along(out * (outer + inner) / 2 + (0, 0, z + 0.010 * g), (0, 0, 1), out)))
         made.append(_valve(outer, z))
     return kit.join(made)
+
+
+def _creep_marks(size):
+    """Painted across the rim's lip, to show whether the tyre has slipped round it."""
+    lip = size.rim_radius + 0.016 * size.gauge
+    face = size.half_width * 0.80 + 0.010 * size.gauge
+    made = []
+    for angle in np.radians((35, 155, 275)):
+        out = np.array((np.cos(angle), np.sin(angle), 0))
+        mark = kit.box((0.012 * size.gauge, 0.011 * size.gauge, 0.004), "Gear_White", 0).tinted((1.0, 0.09, 0.06))
+        made.append(mark.at(kit.along(out * (lip - 0.004) + (0, 0, face), (0, 0, 1), out)))
+    return made
 
 
 def _window(inner, outer, angle, half):

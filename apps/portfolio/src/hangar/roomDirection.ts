@@ -12,14 +12,12 @@ const PICTURE = vec3(0, 0.9, -0.6);
  * the picture is of one place, and a lamp a few metres off is elsewhere from
  * each. Straight to the box the room is, so a strip lies along the whole skin.
  */
-export const roomDirection = Fn(
-  ([direction]: [Node<"vec3">]): Node<"vec3"> => {
-    const ahead = direction.sign().mul(direction.abs().max(1e-4)).toVar();
-    const reaches = LOWEST.sub(positionWorld)
-      .div(ahead)
-      .max(HIGHEST.sub(positionWorld).div(ahead));
-    const reach = reaches.x.min(reaches.y).min(reaches.z);
+export const roomDirection = Fn(([direction]: [Node<"vec3">]): Node<"vec3"> => {
+  const ahead = direction.sign().mul(direction.abs().max(1e-4)).toVar();
+  const reaches = LOWEST.sub(positionWorld)
+    .div(ahead)
+    .max(HIGHEST.sub(positionWorld).div(ahead));
+  const reach = reaches.x.min(reaches.y).min(reaches.z);
 
-    return positionWorld.add(ahead.mul(reach)).sub(PICTURE).normalize();
-  },
-);
+  return positionWorld.add(ahead.mul(reach)).sub(PICTURE).normalize();
+});

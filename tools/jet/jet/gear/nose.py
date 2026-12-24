@@ -7,7 +7,7 @@ right, +Y forward and +Z up.
 import numpy as np
 
 from .. import rig
-from . import kit, links, parts, wheels
+from . import dressing, kit, links, nose_lines, parts, wheels
 from .main import scissor_arm
 
 PIVOT = np.array((0.0, 6.35, -0.50))
@@ -18,6 +18,9 @@ STOWED_OLEO = -0.15
 STRUT_FOOT = 1.00
 UPPER_SCISSOR, LOWER_SCISSOR = np.array((0, -0.082, -0.955)), np.array((0, -0.076, -1.375))
 SCISSOR_ARM = 0.222
+PISTON_RADIUS = 0.038
+# The tow bar's pin, over the tyres
+TOW_Z = -1.362
 # Low ahead of the shaft, so that it passes under it as the leg folds
 STAY_TOP, STAY_FOOT = np.array((0.0, 0.152, -0.076)), np.array((0.0, 0.130, -0.470))
 LAMPS = {"Landing": (0.056, 30), "Taxi": (-0.056, 12)}
@@ -116,7 +119,7 @@ def _strut(level):
         parts.collar((0, 0, -0.28), (0, 0, 1), 0.018, 0.052, level, "Metal_Steel", 0.002),
         parts.pin(STAY_FOOT, (1, 0, 0), 0.050, 0.0100, level),
     ]
-    made += _steering_jacks(level) + _lines(level)
+    made += _steering_jacks(level) + nose_lines.on_strut(level)
     return kit.join(made)
 
 
@@ -139,24 +142,6 @@ def _steering_jacks(level):
                 )
             )
     made.append(kit.box((0.150, 0.030, 0.040), "Gear_White", 0.006).moved(0, -0.028, -0.876))
-    return made
-
-
-def _lines(level):
-    """Hydraulic lines and the lamps' loom down the back of the leg."""
-    made = []
-    for index, band in ((0, kit.RED), (1, kit.BLUE)):
-        x = -0.022 + index * 0.044
-        points = [(x * 2.6, -0.105, 0.03), (x * 1.6, -0.080, -0.06), (x, -0.074, -0.12), (x, -0.074, -0.18), (x, -0.057, -0.24),
-                  (x, -0.057, -0.42), (x, -0.074, -0.46), (x, -0.074, -0.55), (x, -0.057, -0.59), (x, -0.055, -0.70)]
-        made.append(parts.clipped_line(points, 0.0052, level, (0, -1, 0), 0.13, band=band))
-    if level.fine:
-        a = np.radians(140)
-        way = np.array((np.cos(a), np.sin(a), 0))
-        path = [(*(way * r)[:2], z) for r, z in ((0.066, -0.10), (0.056, -0.20), (0.055, -0.42), (0.072, -0.50), (0.056, -0.60), (0.066, -0.72), (0.080, -0.775))]
-        made.append(parts.loom(path, 0.0065, level))
-        made += [parts.clip((*(way * 0.0555)[:2], z), (0, 0, 1), way, 0.0065, level) for z in (-0.32, -0.64)]
-        made.append(kit.box((0.05, 0.034, 0.0025), "Metal_Dark", 0.0008).at(kit.along((-0.050, 0, -0.38), (-1, 0, 0), (0, 0, 1))))
     return made
 
 
@@ -210,25 +195,26 @@ def _oleo(level):
         post = kit.lathe([(-1.325, 0), (-1.325, 0.041), (z - 0.030, 0.041), (z - 0.030, 0)], "Gear_White", 8)
         axle = kit.lathe([(-0.088, 0.034), (0.088, 0.034)], "Gear_White", 8).at(kit.along((0, 0, z), (1, 0, 0)))
         lug = kit.box((0.060, 0.060, 0.040), "Gear_White", 0).moved(0, -0.056, LOWER_SCISSOR[2])
-        piston = kit.lathe([(-1.34, 0.0335), (-0.86, 0.0335)], "Metal_Chrome", 9)
+        piston = kit.lathe([(-1.34, PISTON_RADIUS), (-0.86, PISTON_RADIUS)], "Metal_Chrome", 9)
         return kit.join([post, axle, lug, piston])
     field = kit.joined(
         [
-            kit.drum((0, 0, -1.325), (0, 0, z - 0.030), 0.038),
+            kit.drum((0, 0, -1.325), (0, 0, z - 0.030), 0.043),
             kit.drum((-0.088, 0, z), (0.088, 0, z), 0.032),
             kit.rod((-0.022, -0.03, -1.375), (-0.022, -0.076, -1.375), 0.019),
             kit.rod((0.022, -0.03, -1.375), (0.022, -0.076, -1.375), 0.019),
-            kit.rod((0, 0.02, z), (0, 0.075, z), 0.026, 0.018),
+            *(kit.rod((x, 0.02, TOW_Z - 0.012), (x, 0.092, TOW_Z), 0.019, 0.017) for x in (-0.025, 0.025)),
         ],
         0.024,
-    ).cut(kit.drum((-0.05, 0.078, z), (0.05, 0.078, z), 0.008, 0.002), 0.002)
+    )
     made = [
-        kit.casting(field, (-0.10, -0.11, z - 0.05), (0.10, 0.11, -1.31), 0.005, level.cast(1000), "Gear_White"),
-        kit.lathe([(-1.34, 0), (-1.34, 0.0335), (-0.86, 0.0335), (-0.86, 0)], "Metal_Chrome", level.round(26)),
+        kit.casting(field, (-0.10, -0.11, z - 0.05), (0.10, 0.12, -1.31), 0.005, level.cast(1000), "Gear_White"),
+        dressing.piston(-1.335, -0.86, PISTON_RADIUS, -STRUT_FOOT - 0.031, level),
+        *nose_lines.on_axle(level, z), *nose_lines.tow_fitting(level, TOW_Z),
     ]
     if level.fair:
         made += [
-            parts.collar((0, 0, -1.322), (0, 0, 1), 0.014, 0.043, level, "Metal_Steel", 0.002),
+            parts.collar((0, 0, -1.322), (0, 0, 1), 0.014, 0.047, level, "Metal_Steel", 0.002),
             parts.pin((0, -0.076, -1.375), (1, 0, 0), 0.018, 0.007, level),
         ]
     if level.fine:

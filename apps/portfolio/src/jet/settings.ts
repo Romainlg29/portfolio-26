@@ -1,6 +1,7 @@
 import { Flight } from "@aeronautic/core";
 import { create } from "zustand";
 import { useShallow } from "zustand/shallow";
+import { useJetSide } from "@/camera";
 import { type ControlName, NEUTRAL } from "./controlCheck";
 
 export type LightSwitch = "navigation" | "anticollision" | "landing";
@@ -17,6 +18,7 @@ type JetSettings = JetState & {
   lights: Readonly<Record<LightSwitch, boolean>>;
   isCheckingControls: boolean;
   toggleCanopy: () => void;
+  /** Opens the bay and looks into it, or shuts it */
   toggleBay: () => void;
   /** Hangs a loadout, and opens the bay for it to be seen */
   load: (loadout: string) => void;
@@ -37,7 +39,7 @@ export const moveControl = (name: ControlName, value: number): void => {
 };
 
 /** How the jet is set up on the hangar's floor. */
-export const useJetSettings = create<JetSettings>()((set) => ({
+export const useJetSettings = create<JetSettings>()((set, get) => ({
   isCanopyOpen: false,
   isBayOpen: false,
   loadout: "air",
@@ -45,8 +47,18 @@ export const useJetSettings = create<JetSettings>()((set) => ({
   isCheckingControls: false,
   toggleCanopy: () =>
     set(({ isCanopyOpen }) => ({ isCanopyOpen: !isCanopyOpen })),
-  toggleBay: () => set(({ isBayOpen }) => ({ isBayOpen: !isBayOpen })),
-  load: (loadout) => set({ loadout, isBayOpen: true }),
+  toggleBay: () => {
+    const isBayOpen = !get().isBayOpen;
+    const { side, lookAt } = useJetSide.getState();
+
+    set({ isBayOpen });
+    if (isBayOpen) lookAt("bay");
+    else if (side === "bay") lookAt("front");
+  },
+  load: (loadout) => {
+    set({ loadout, isBayOpen: true });
+    useJetSide.getState().lookAt("bay");
+  },
   toggleLight: (light) =>
     set(({ lights }) => ({ lights: { ...lights, [light]: !lights[light] } })),
   checkControls: (isCheckingControls) => set({ isCheckingControls }),

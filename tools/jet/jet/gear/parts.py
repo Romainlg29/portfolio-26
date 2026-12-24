@@ -107,7 +107,7 @@ def pipe(points, radius, level, bend=None, material="Metal_Steel", band=None, si
     path = kit.rounded(points, bend, level.steps(2))
     parts = [kit.tube(path, radius, material, max(level.round(sides), 5) if level.fair else 4, caps=not ends)]
     if ends:
-        parts += _unions(path, radius, level, band)
+        parts += unions(path, radius, level, band)
     return kit.join(parts)
 
 
@@ -115,10 +115,10 @@ def hose(points, radius, level, band=None, sides=6):
     """A flexible hose hung through points, crimped into a union at each end."""
     path = kit.curve(points, (3, 2, 2)[level.detail])
     parts = [kit.tube(path, radius, "Hose_Rubber", level.round(sides) if level.fair else 5, caps=False)]
-    return kit.join(parts + _unions(path, radius, level, band))
+    return kit.join(parts + unions(path, radius, level, band))
 
 
-def _unions(path, radius, level, band):
+def unions(path, radius, level, band):
     return [
         fitting(path[0], path[1] - path[0], radius, level, band),
         fitting(path[-1], path[-2] - path[-1], radius, level, band),

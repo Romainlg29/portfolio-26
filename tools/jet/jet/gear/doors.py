@@ -11,7 +11,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 from .. import openings, rig
-from . import kit, links, parts
+from . import kit, links, panels, parts
 from .liner import PRIMER, skin_z
 
 # name: limits, rest, group
@@ -25,6 +25,11 @@ CONTROLS = {
 HAS_SPLIT_ON_CENTRE = {"NoseGear", "NoseGearAft", "Bay"}
 RAIL_HEIGHT = {"NoseGear": 0.020, "NoseGearAft": 0.016, "MainGear": 0.017, "MainGearIn": 0.026, "Bay": 0.030}
 RIB_PITCH = {"NoseGear": 0.19, "NoseGearAft": 0.20, "MainGear": 0.26, "MainGearIn": 0.26, "Bay": 0.36}
+
+# The panels between the rails, duller than their worn edges
+BACK_TONE = 0.68
+# Coarse levels cut the skin's curves short by up to this
+PANEL_ERROR = 0.06
 
 # Each jack: where along the door, the lug's reach from the hinge along the
 # door and its height off it, and the well's end as (x, z)
@@ -64,8 +69,10 @@ def control(name, side, letter, parent):
 class Leaf:
     """A door's back as a surface: points on it, and off it along its normal."""
 
-    def __init__(self, name, side):
+    def __init__(self, name, side, panel=None):
+        """`panel` is the back the airframe has made for it, as a tree."""
         hinge = openings.door_hinge(name, side)
+        self.panel = panel
         self.side = side
         self.front, self.aft = hinge[0], hinge[1]
         self.free_x = 0.0 if name in HAS_SPLIT_ON_CENTRE else openings.MAIN_WELL["split"] * side
@@ -79,7 +86,11 @@ class Leaf:
         return self.hinge_x(y) * (1 - share) + self.free_x * share
 
     def back(self, x, y):
-        return np.array([x, y, float(skin_z(x, y)) + openings.DOOR_THICKNESS])
+        z = float(skin_z(x, y)) + openings.DOOR_THICKNESS
+        if self.panel:
+            hit = self.panel.ray_cast(Vector((x, y, z + PANEL_ERROR)), Vector((0, 0, -1)), 2 * PANEL_ERROR)[0]
+            z = hit.z if hit else z
+        return np.array([x, y, z])
 
     def normal(self, x, y, step=0.004):
         dx = (skin_z(x + step, y) - skin_z(x - step, y)) / (2 * step)
@@ -102,11 +113,22 @@ class Leaf:
         return kit.loft(rings, material, crease_degrees=30)
 
 
+    def pan(self, shares, ys):
+        """A stand-in for the back, when the airframe is not there."""
+        rows = [[self.back(x, y) for x in (self.x(share, y) for share in shares)] for y in ys]
+        count = len(shares)
+        faces = [(k, k + 1, k + count + 1, k + count) for row in range(len(ys) - 1) for k in range(row * count, (row + 1) * count - 1)]
+        made = kit.solid(np.array(rows).reshape(-1, 3), faces, PRIMER)
+        return made if made.normals[:, 2].mean() > 0 else kit.turned_in(made)
+
+
 def _door(name, side, letter, parent, level):
     node = control(name, side, letter, parent)
     hinge = node.parent
-    leaf = Leaf(name, side)
-    made = _structure(name, leaf, level)
+    back = panels.take(name, letter, node)
+    leaf = Leaf(name, side, panels.surface(back) if back else None)
+    made = [back.tinted(BACK_TONE)] if back else []
+    made += _structure(name, leaf, level)
     lugs = []
     if level.fair:
         for ys, reach, height, anchor in JACKS[name]:
@@ -133,18 +155,20 @@ def _structure(name, leaf, level):
         hinge_share, free_share = 0.13, 0.82
     made = []
     for share, width in ((hinge_share, 0.034), (free_share, 0.030)):
-        line = np.linspace(front, aft, (6, 3, 2)[level.detail])
+        line = np.linspace(front, aft, (6, 6, 2)[level.detail])
         made.append(leaf.rail([(leaf.x(share, y), y) for y in line], width, height))
-    shares = np.linspace(hinge_share + 0.05, free_share - 0.04, (3, 2, 2)[level.detail])
+    shares = np.linspace(hinge_share + 0.05, free_share - 0.04, (3, 3, 2)[level.detail])
     for index, y in enumerate(ys if level.fair else ys[:: len(ys) - 1]):
         width = 0.034 if index in (0, len(ys) - 1) else 0.024
         made.append(leaf.rail([(leaf.x(share, y), y) for share in shares], width, height * 0.92))
+    if not leaf.panel:
+        made.append(leaf.pan((hinge_share, (hinge_share + free_share) / 2, free_share), ys))
     if not level.fine:
         return made
     for low, high in pairwise(ys):
         # A shallow bead stiffens each bay between the ribs
         middle = (low + high) / 2
-        made.append(leaf.rail([(leaf.x(share, middle), middle) for share in (0.30, 0.66)], 0.016, 0.006))
+        made.append(leaf.rail([(leaf.x(share, middle), middle) for share in (0.30, 0.66)], 0.016, 0.0095))
     for share in (hinge_share, free_share):
         points = [(leaf.x(share, y), y) for y in np.arange(front - 0.02, aft, -0.21)]
         heads = [leaf.back(x, y) + leaf.normal(x, y) * height for x, y in points]

@@ -1,8 +1,9 @@
 import type { WebGPURenderer } from "three/webgpu";
 import type { AnimationClip, Camera, Object3D, Scene } from "three";
-import { loadModel, loadTiled } from "@/loading";
+import { loadModel } from "@/loading";
 import type { JetLevel } from "@/quality";
 import { once } from "@/scene/once";
+import { bendMirrors } from "./bendMirrors";
 import { Finishes } from "./joinByFinish";
 import { joinParts } from "./joinParts";
 import { whileParked } from "./parkedPose";
@@ -16,18 +17,14 @@ export type JetModel = {
 /** The clip that opens the weapon bay. */
 export const BAY_CLIP = "ANIM_Bay_Open";
 
-const GRAIN = "/textures/jet/airframe_grain.webp";
-
 const load = async (level: JetLevel): Promise<JetModel> => {
-  const [{ scene, animations }, grain] = await Promise.all([
-    loadModel(`/models/jet-${level}.glb`),
-    level === 0 ? loadTiled(GRAIN) : null,
-  ]);
+  const { scene, animations } = await loadModel(`/models/jet-${level}.glb`);
   const bayClip = animations.find(({ name }) => name === BAY_CLIP);
 
-  whileParked(scene, animations, () =>
-    joinParts(scene, bayClip, new Finishes(grain)),
-  );
+  whileParked(scene, animations, () => {
+    bendMirrors(scene);
+    joinParts(scene, bayClip, new Finishes());
+  });
 
   return { level, scene, animations };
 };

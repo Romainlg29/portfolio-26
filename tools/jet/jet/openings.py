@@ -29,7 +29,7 @@ _SILL_Y = np.linspace(shape.CANOPY[0, 0], shape.CANOPY[-1, 0], 49)
 CANOPY_SILL = np.vstack(
     [
         (0.0, _SILL_Y[0]),
-        np.stack([shape._smooth_table(shape.CANOPY, 2, _SILL_Y), _SILL_Y], 1),
+        np.stack([shape.back_half_width(_SILL_Y), _SILL_Y], 1),
         (0.0, _SILL_Y[-1]),
     ]
 )

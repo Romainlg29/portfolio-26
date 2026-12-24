@@ -4,12 +4,23 @@ import {
   EquirectangularReflectionMapping,
   type Texture,
 } from "three";
-import { Fn, If, mix, pmremTexture, texture, uniform, uv } from "three/tsl";
+import {
+  float,
+  Fn,
+  If,
+  mix,
+  pmremTexture,
+  texture,
+  uniform,
+  uv,
+} from "three/tsl";
 import type { Node } from "three/webgpu";
-import { loadEnvironment, loadTexture } from "@/loading";
+import { loadEnvironment, loadNumbers, loadTexture } from "@/loading";
 import { once } from "@/scene/once";
+import { Mood } from "./Mood";
 
 const FOLDER = "/textures/hangar";
+const FLOOR_OCCLUSION = `${FOLDER}/floor_ao.webp`;
 const LIGHTMAP_UV = 1;
 /** Of the baked day, what the room takes: the gap is bright, not the walls. */
 const DAY_SHARES = new Map([
@@ -76,6 +87,7 @@ const loadLight = async (state: LightState): Promise<BakedLight> => {
 export class Lighting {
   /** 0 by the strips' light, 1 by day */
   readonly daylight = uniform(0);
+  readonly mood = new Mood();
 
   protected readonly _lit: BakedLight;
   protected readonly _darkSky = createDarkSky();
@@ -83,12 +95,22 @@ export class Lighting {
   protected readonly _dayMaps = new Map<Reader, string>();
   protected _day: Promise<void> | null = null;
 
-  constructor(lit: BakedLight) {
+  protected readonly _floorOcclusion: Texture;
+
+  constructor(lit: BakedLight, floorOcclusion: Texture) {
     this._lit = lit;
+    this._floorOcclusion = floorOcclusion;
   }
 
   static async load(): Promise<Lighting> {
-    return new Lighting(await loadLight("lit"));
+    return new Lighting(
+      ...(await Promise.all([loadLight("lit"), loadNumbers(FLOOR_OCCLUSION)])),
+    );
+  }
+
+  /** How much of the open the floor sees: nothing right under a tyre. */
+  floorOpenness(): Node<"float"> {
+    return texture(this._floorOcclusion, uv(LIGHTMAP_UV)).x;
   }
 
   /** The baked light on a material, by its name; null when it has none. */
@@ -108,7 +130,7 @@ export class Lighting {
     this._dayMaps.set(dayLight, name);
 
     return this._between(
-      nightLight.rgb.mul(lit.scale),
+      nightLight.rgb.mul(this._nightScale(name, lit.scale)),
       dayLight.rgb.mul(dayScale),
     );
   }
@@ -151,6 +173,11 @@ export class Lighting {
     });
 
     return this._day;
+  }
+
+  /** The room's own light follows the mood; what stands in it does not. */
+  protected _nightScale(name: string, scale: number): Node<"float"> {
+    return DAY_SHARES.has(name) ? this.mood.room.mul(scale) : float(scale);
   }
 
   /** Reads the day's light only once some of it is in. */

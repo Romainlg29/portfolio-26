@@ -45,9 +45,10 @@ def _wear(random):
     slow, middle, fine = _noise(random, 1, 4), _noise(random, 5, 18), _noise(random, 60, 200)
     scratches = _scratches(random, 90, 120)
     chips = np.clip((_noise(random, 24, 60) - 0.96) * 25, 0, 1) * (middle > 0.52)
-    grime = np.clip((0.6 * slow + 0.4 * middle - 0.46) * 2.4, 0, 1)
-    shade = 1 - 0.11 * grime - 0.05 * (fine - 0.5) - 0.22 * scratches - 0.35 * chips
-    warm = np.array((1.0, 0.985, 0.95))
+    grime = np.clip((0.55 * slow + 0.45 * middle - 0.46) * 2.4, 0, 1)
+    spots = np.clip((_noise(random, 30, 90) - 0.86) * 6, 0, 1) * grime
+    shade = 1 - 0.24 * grime - 0.06 * (fine - 0.5) - 0.22 * scratches - 0.40 * chips - 0.30 * spots
+    warm = np.array((1.0, 0.955, 0.87))
     color = shade[..., None] * (1 - grime[..., None] * 0.6 * (1 - warm))
     # Rubbed paint shines, grime does not; the material's roughness is at 0.6
     rough = np.clip(0.60 + 0.22 * (grime - 0.4) + 0.10 * (fine - 0.5) - 0.14 * middle * (1 - grime) + 0.2 * chips, 0.2, 1)

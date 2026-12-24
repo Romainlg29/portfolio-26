@@ -57,27 +57,28 @@ BODY_WIDTH = np.array(
     ]
 )
 
-# The canopy's crest and half width at its sill, then the spine it runs into
+# The canopy's crest and half width at its sill, then the spine it runs into.
+# The rows are faired: the bend between them grows and fades once along the glass
 CANOPY = np.array(
     [
         (6.00, 0.632, 0.056),
-        (5.60, 0.752, 0.286),
-        (5.00, 0.997, 0.465),
-        (4.50, 1.172, 0.549),
-        (4.00, 1.294, 0.594),
-        (3.50, 1.341, 0.605),
-        (3.10, 1.320, 0.588),
-        (2.74, 1.268, 0.560),
+        (5.60, 0.758, 0.289),
+        (5.00, 0.992, 0.502),
+        (4.50, 1.173, 0.591),
+        (4.00, 1.293, 0.643),
+        (3.50, 1.336, 0.660),
+        (3.10, 1.313, 0.651),
+        (2.74, 1.268, 0.634),
     ]
 )
 SPINE = np.array(
     [
-        (2.74, 1.268, 0.560),
-        (1.80, 1.158, 0.568),
-        (0.50, 1.010, 0.570),
-        (-1.00, 0.885, 0.505),
-        (-2.60, 0.787, 0.380),
-        (-4.00, 0.560, 0.260),
+        (2.74, 1.268, 0.634),
+        (1.80, 1.165, 0.590),
+        (0.50, 1.040, 0.570),
+        (-1.00, 0.905, 0.505),
+        (-2.60, 0.790, 0.380),
+        (-4.00, 0.600, 0.260),
     ]
 )
 
@@ -112,33 +113,16 @@ MOUTH_FOOT = (0.70, 4.70)
 NACELLE_X, NACELLE_Z = 0.75, 0.05
 NACELLE_END_Y = -6.36
 NACELLE_FLANK = np.radians(55)
-NACELLE_TOP = np.array([(-6.36, 0.612), (-5.0, 0.700), (-3.5, 0.765), (-1.5, 0.800), (0.5, 0.72)])
+# Ahead of the engines they run on over the ducts and dive under the body behind
+# the canopy: one that starts further aft swells out of the back as a hump
+NACELLE_TOP = np.array(
+    [
+        (-6.36, 0.612), (-5.0, 0.664), (-3.5, 0.704), (-1.5, 0.730), (0.5, 0.722),
+        (1.5, 0.685), (2.5, 0.600), (3.5, 0.380), (4.5, -0.200),
+    ]
+)
+NACELLE_NARROWING = 0.30
 TROUGH = np.array([(-8.2, 0.60), (-6.36, 0.54)])
-
-
-def _smooth_table(table, column, y):
-    """A monotone cubic through a table's stations (Fritsch and Carlson)."""
-    rows = table[np.argsort(table[:, 0])]
-    knots, values = rows[:, 0], rows[:, column]
-    step = np.diff(knots)
-    slope = np.diff(values) / step
-    tangent = np.zeros_like(values)
-    same = slope[:-1] * slope[1:] > 0
-    inner = np.where(
-        same, 2 * slope[:-1] * slope[1:] / np.where(same, slope[:-1] + slope[1:], 1), 0
-    )
-    tangent[1:-1] = inner
-    tangent[0], tangent[-1] = slope[0], slope[-1]
-    y = np.clip(y, knots[0], knots[-1])
-    index = np.clip(np.searchsorted(knots, y) - 1, 0, len(step) - 1)
-    t = (y - knots[index]) / step[index]
-    h = step[index]
-    return (
-        (2 * t**3 - 3 * t**2 + 1) * values[index]
-        + (t**3 - 2 * t**2 + t) * h * tangent[index]
-        + (-2 * t**3 + 3 * t**2) * values[index + 1]
-        + (t**3 - t**2) * h * tangent[index + 1]
-    )
 
 
 def _tail_edge():
@@ -186,7 +170,10 @@ _top_z, _bottom_z = _spline(STATIONS, 1), _spline(STATIONS, 2)
 _chine_x, _body_width = _spline(NOSE_CHINE[:, ::-1]), _spline(BODY_WIDTH)
 _cowl_edge_x = _spline(COWL_EDGE)
 _cowl_slope = _spline(COWL_FLANK_SLOPE)
-_spine_z, _spine_width = _spline(SPINE, 1), _spline(SPINE, 2)
+# The canopy and the spine are one line, so that its bend carries over the joint
+_BACK = np.vstack([CANOPY, SPINE[1:]])
+_crest_z, back_half_width = _spline(_BACK, 1), _spline(_BACK, 2)
+_nacelle_top_z, _trough_radius = _spline(NACELLE_TOP), _spline(TROUGH)
 
 
 def _leading_edge():
@@ -360,30 +347,33 @@ def _bubble(x, y, crest, half_width, shoulder, flare=0.66):
 def _nacelle_top(x, y):
     """Two engine nacelles standing out of the aft deck."""
     across = np.abs(np.abs(x) - NACELLE_X)
+    # Narrower again ahead, or it would stand up under the gun's door
     radius = 0.56 + 0.20 * _smooth_step(NACELLE_END_Y - 0.6, NACELLE_END_Y + 4.6, y)
+    radius = radius - NACELLE_NARROWING * _smooth_step(-1.0, 2.4, y)
     turn = radius * np.sin(NACELLE_FLANK)
     arc = np.sqrt(np.maximum(radius**2 - np.minimum(across, turn) ** 2, 0)) - radius
     flank = -np.tan(NACELLE_FLANK) * np.maximum(across - turn, 0)
-    return _smooth_table(NACELLE_TOP, 1, y) + arc + flank
+    return _nacelle_top_z(y) + arc + flank
+
+
+def _body_with_nacelles(x, y):
+    aft, ahead = _smooth_step(0.2, -6.6, y), _smooth_step(-1.0, 2.4, y)
+    return _soft_max(_upper_body(x, y), _nacelle_top(x, y), 0.30 - 0.21 * aft - 0.12 * ahead)
 
 
 def _with_spine(x, y, body):
     """The spine on the body's back: it takes over the canopy's section, whose
     sides stand upright, and lays them down until they run into the body."""
     lying = _smooth_step(2.74, 1.95, y)
-    bubble, share = _bubble(x, y, _spine_z(y), _spine_width(y), _upper_body)
-    rise = _soft_max(_spine_z(y) - _upper_body(np.zeros_like(x), y), 0, 0.10)
+    bubble, share = _bubble(x, y, _crest_z(y), back_half_width(y), _body_with_nacelles)
+    rise = _soft_max(_crest_z(y) - _upper_body(np.zeros_like(x), y), 0, 0.10)
     fairing = body + rise * _dome(share, 2.0, 1.0 + 0.9 * _smooth_step(2.74, 1.2, y))
     return np.where(share < 1, bubble + (fairing - bubble) * lying, body)
 
 
 def _deck(x, y):
     """The upper skin ahead of the nacelles' end, carried on aft of it."""
-    aft = _smooth_step(0.2, -6.6, y)
-    body = _upper_body(x, y)
-    nacelle = _nacelle_top(x, y)
-    ahead = _smooth_step(1.5, -1.5, y)
-    body = _soft_max(body, nacelle * ahead - 0.4 * (1 - ahead), 0.45 - 0.36 * aft)
+    body = _body_with_nacelles(x, y)
     behind = _smooth_step(-4.0, -2.4, y)
     body = np.where(y <= SPINE[0, 0], body + (_with_spine(x, y, body) - body) * behind, body)
     # Opens as a cone from the notch
@@ -409,7 +399,7 @@ FOOT_SHARES = (0.84, 0.92, 0.965, 0.989, 1.0, 1.04)
 
 def on_spine_foot(x, y):
     """Where the rows above are all the vertices there should be."""
-    share = np.abs(x) / _spine_width(y)
+    share = np.abs(x) / back_half_width(y)
     return (y < SPINE[0, 0]) & (y > 1.88) & (share > 0.80) & (share < 1.08)
 
 
@@ -451,7 +441,7 @@ def _hip_lines():
     front, side = _cowl_distance(*(corner + 0.1 * around).T)
     inward = around[np.argmin(np.abs(front - side))]
     across = np.array([-inward[1], inward[0]])
-    along = np.linspace(0.035, 0.18, 4)[:, None]
+    along = np.linspace(0.016, 0.18, 6)[:, None]
     for offset in (-BESIDE_CREASE, BESIDE_CREASE):
         yield corner + inward * along + across * offset
 
@@ -459,16 +449,19 @@ def _hip_lines():
 def _boom_lines():
     """Along the tail boom's brow, where the wing's back turns down into a
     nozzle's trough."""
-    x = np.linspace(1.50, 1.95, 91)
-    y = np.linspace(-6.55, -7.95, 22)
-    brow = []
-    for at in y:
+    x = np.linspace(1.42, 1.95, 1061)
+    y = np.linspace(-6.42, -7.95, 32)
+    brow = np.empty(len(y))
+    for index, at in enumerate(y):
         z = tail_deck_z(x, np.full_like(x, at))
-        brow.append(x[1:-1][np.argmin(np.diff(z, 2))])
+        brow[index] = x[1:-1][np.argmin(np.diff(z, 2))]
     # The samples' own steps are not the brow's
-    brow = np.polyval(np.polyfit(y, brow, 4), y)
-    for across in (-0.09, -0.05, -0.02, 0.01, 0.04, 0.09):
-        line = np.column_stack([brow + across, y])
+    for _ in range(3):
+        brow[1:-1] = 0.25 * brow[:-2] + 0.5 * brow[1:-1] + 0.25 * brow[2:]
+    # It sharpens as it runs aft
+    width = np.interp(-y, (6.7, 7.8), (1.0, 0.35))
+    for across in (-0.085, -0.050, -0.026, -0.009, 0.009, 0.026, 0.050, 0.085):
+        line = np.column_stack([brow + across * width, y])
         yield line[tail_distance(*line.T) > 0.04]
 
 
@@ -492,7 +485,7 @@ def spine_foot_lines(shares=FOOT_SHARES):
     """The spine's right side behind the canopy, from its shoulder to its foot."""
     y_foot = np.linspace(SPINE[0, 0] - 0.035, 1.9, 24)
     for share in shares:
-        line = np.column_stack([share * _spine_width(y_foot), y_foot])
+        line = np.column_stack([share * back_half_width(y_foot), y_foot])
         # The foot itself starts from the corner of the canopy's opening
         corner = np.array([[SPINE[0, 2] + 0.0025, SPINE[0, 0] - 0.0025]])
         yield np.vstack([corner, line]) if share == 1 else line
@@ -509,7 +502,8 @@ def crease_lines_below():
     """The same for the underside: where the cowl's side turns in to the chine,
     and further aft into the wing."""
     yield from nose_lines()
-    y = np.linspace(COWL_Y - 0.12, 2.3, 9)
+    # From the very corner of the lip, whose shade would else run down a triangle
+    y = np.concatenate([COWL_Y - np.array([0.006, 0.025, 0.06]), np.linspace(COWL_Y - 0.12, 2.3, 9)])
     edge = np.minimum(_cowl_edge_x(y), edge_x(y) - 0.004)
     for inside in (0.0, 0.016, 0.05):
         yield np.column_stack([edge - inside, y])
@@ -527,7 +521,7 @@ def crease_lines_below():
 def _trough(x, y):
     """The channel a nozzle lies in, open to the deck above."""
     across = np.abs(np.abs(x) - NACELLE_X)
-    radius = _smooth_table(TROUGH, 1, y)
+    radius = _trough_radius(y)
     turn = radius * np.sin(NACELLE_FLANK)
     arc = NACELLE_Z - np.sqrt(np.maximum(radius**2 - np.minimum(across, turn) ** 2, 0))
     return arc + np.tan(NACELLE_FLANK) * np.maximum(across - turn, 0)
@@ -540,7 +534,7 @@ def tail_deck_z(x, y):
     ahead = tail_distance(x, y)
     plate = lower_z(x, y) + TAIL_EDGE_THICKNESS
     # The fillet closes with the deck, whose edge is one even plate
-    round_ = np.clip(ahead / 0.35, 0, 1) + 1e-4
+    round_ = np.maximum(_soft_min(ahead / 0.35, 1, 0.6), 0) + 1e-4
     closed = _soft_min(banks, plate + 0.75 * ahead, 0.20 * round_)
     # Out on the wing the two are one surface, and the wing's edge is its own
     inboard = _smooth_step(1.98, 1.86, np.abs(x))
@@ -638,8 +632,8 @@ def outline_lower_z(x, y):
 
 
 def _canopy(x, y):
-    half_width = np.maximum(_smooth_table(CANOPY, 2, y), 1e-3)
-    return _bubble(x, y, _smooth_table(CANOPY, 1, y), half_width, nacelle_deck_z)
+    half_width = np.maximum(back_half_width(y), 1e-3)
+    return _bubble(x, y, _crest_z(y), half_width, nacelle_deck_z)
 
 
 def canopy_z(x, y):
@@ -654,7 +648,7 @@ def canopy_point(share, y):
     """A point of the canopy's skin at an angle across it: -1 and 1 are the
     sills, 0 the crest. Even along the arc, where the heights are not."""
     share, y = np.asarray(share, float), np.asarray(y, float)
-    half_width = _smooth_table(CANOPY, 2, y)
+    half_width = back_half_width(y)
     x = half_width * np.sin(share * np.pi / 2)
     return np.stack([x, y, _canopy(x, y)[0]], -1)
 

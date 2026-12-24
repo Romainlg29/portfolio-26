@@ -7,6 +7,7 @@ import {
 import { meshesOf } from "@/scene/meshesOf";
 import { type Finishes, joinByFinish, partIn } from "./joinByFinish";
 import type { JoinedPart } from "./joinGeometry";
+import { lightOn } from "./partLight";
 import { isSheer, SheerMaterial } from "./SheerMaterial";
 import { isHiddenByDefault, type PartPlace, placeOf } from "./visibleParts";
 
@@ -113,7 +114,9 @@ const groupParts = (
         parts: [],
       };
 
-      group.parts.push(partIn(mesh, holder));
+      const { name } = mesh.material as MeshStandardMaterial;
+
+      group.parts.push(partIn(mesh, holder, lightOn(mesh.name, place, name)));
       groups.set(key, group);
     }
   }

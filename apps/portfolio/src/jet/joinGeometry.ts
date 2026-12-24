@@ -7,15 +7,17 @@ import {
   type MeshStandardMaterial,
   Vector3,
 } from "three";
+import type { PartLight } from "./partLight";
 
 /** A mesh, and where it stands in the frame it is joined in. */
-export type JoinedPart = { mesh: Mesh; matrix: Matrix4 };
+export type JoinedPart = { mesh: Mesh; matrix: Matrix4; light?: PartLight };
 
 const LARGEST_BYTE = 255;
 const LARGEST_SIGNED_BYTE = 127;
 const RGBA = 4;
 
 const point = new Vector3();
+const facing = new Vector3();
 const normalMatrix = new Matrix3();
 
 /** The attributes of all the parts, 32 bytes a point. */
@@ -25,7 +27,7 @@ type Target = {
   uv: Float32Array;
   /** The square root of the colour, which a byte holds better, then roughness */
   paint: Uint8Array;
-  /** The metalness, then how much of the open it sees */
+  /** The metalness, how much of the open it sees, then the lamps' light */
   surface: Uint8Array;
 };
 
@@ -66,7 +68,7 @@ const writePlaces = (
 
 const writeFinish = (
   target: Target,
-  { mesh }: JoinedPart,
+  { mesh, light }: JoinedPart,
   start: number,
 ): void => {
   const { position, uv, color } = mesh.geometry.attributes;
@@ -86,12 +88,35 @@ const writeFinish = (
     target.paint[at + 2] = rootByte(blue * (color?.getZ(i) ?? 1) * tint);
     target.paint[at + 3] = roughness;
     target.surface[at] = metalness;
-    target.surface[at + 1] = Math.round(shade * LARGEST_BYTE);
+    target.surface[at + 1] = Math.round(
+      shade * (light?.share ?? 1) * LARGEST_BYTE,
+    );
 
     if (uv) {
       target.uv[(start + i) * 2] = uv.getX(i);
       target.uv[(start + i) * 2 + 1] = uv.getY(i);
     }
+  }
+};
+
+/** Bakes the jet's own lamps, which nothing then has to work out. */
+const writeLamps = (
+  target: Target,
+  { mesh, light }: JoinedPart,
+  start: number,
+): void => {
+  if (!light?.lampAt) return;
+
+  const { position, normal } = mesh.geometry.attributes;
+
+  normalMatrix.getNormalMatrix(mesh.matrixWorld);
+
+  for (let i = 0; i < position!.count; i += 1) {
+    point.fromBufferAttribute(position!, i).applyMatrix4(mesh.matrixWorld);
+    facing.fromBufferAttribute(normal!, i).applyNormalMatrix(normalMatrix);
+    target.surface[(start + i) * RGBA + 2] = Math.round(
+      light.lampAt(point, facing) * LARGEST_BYTE,
+    );
   }
 };
 
@@ -136,6 +161,7 @@ export const joinGeometry = (parts: readonly JoinedPart[]): BufferGeometry => {
   for (const part of parts) {
     writePlaces(target, part, start);
     writeFinish(target, part, start);
+    writeLamps(target, part, start);
     writeTriangles(triangles, part, at, start);
     start += part.mesh.geometry.attributes.position!.count;
     at += cornersOf(part);

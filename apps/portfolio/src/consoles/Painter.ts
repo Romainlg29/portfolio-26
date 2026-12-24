@@ -156,6 +156,17 @@ export class Painter {
     context.stroke();
   }
 
+  /** Draws a circle. */
+  ring({ x, y }: { x: number; y: number }, radius: number, shade: Shade): void {
+    const { context } = this;
+
+    context.strokeStyle = shades[shade];
+    context.lineWidth = 1;
+    context.beginPath();
+    context.arc(x, y, radius, 0, Math.PI * 2);
+    context.stroke();
+  }
+
   /** Makes a place that can be pressed. */
   press(id: string, box: Box, activate: () => void): void {
     this.regions.push({ id, ...box, y: box.y - this._offset, activate });

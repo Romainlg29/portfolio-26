@@ -5,12 +5,15 @@ import { type PageName, useRoute } from "@/router";
 import { useInstance } from "@/scene/useInstance";
 import { CameraRig } from "./CameraRig";
 import type { ScreenPlacement } from "./framing";
+import { useJetSide } from "./jetSide";
 import { shotOf } from "./shots";
+import { viewOf } from "./stations";
 import { useCut } from "./useCut";
 import { usePointerSway } from "./usePointerSway";
 
 /**
- * The camera, at the station the address names. It flies there from wherever
+ * The camera, at the station the address names, and at the jet on the side
+ * chosen. It flies there from wherever
  * it is, and cuts into the cockpit and out of it, through the dark.
  */
 export const StationCamera: FC<{
@@ -24,15 +27,16 @@ export const StationCamera: FC<{
   const rig = useInstance(() => new CameraRig(), []);
   const cut = useCut();
   const route = useRoute();
+  const side = useJetSide((state) => state.side);
 
   useLayoutEffect(() => {
-    const framing = shotOf(route, width / height, screenOf);
+    const framing = shotOf(route, side, width / height, screenOf);
 
-    cut(route.station, (isCut) => {
+    cut(viewOf(route, side), (isCut) => {
       rig.flyTo(framing, isCut);
       invalidate();
     });
-  }, [rig, route, width, height, screenOf, cut, invalidate]);
+  }, [rig, route, side, width, height, screenOf, cut, invalidate]);
 
   usePointerSway(
     useCallback(

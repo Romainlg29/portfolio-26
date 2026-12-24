@@ -4,6 +4,7 @@ import { Callouts } from "./Callouts";
 import { ControlSurfaces } from "./ControlSurfaces";
 import { DoorSwitches, LightSwitches, LoadoutChoice } from "./JetSwitches";
 import { flight } from "./settings";
+import { SideChoice } from "./SideChoice";
 
 /** The simulator's place, for when there is one. */
 const Simulator: FC = () => (
@@ -22,6 +23,7 @@ export const JetSettingsPanel: FC = () => (
     <Callouts />
     <aside className="panel" aria-label="Jet settings">
       <h1>Jet settings</h1>
+      <SideChoice />
       <ControlSurfaces />
       <DoorSwitches />
       <LoadoutChoice />

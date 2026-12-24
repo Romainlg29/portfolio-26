@@ -68,6 +68,18 @@ STATIONS = {
         Framing(from_view(1.8, 3.9, 1.45), from_view(1.85, 14.0, 1.60), 37.0, (0.9, 0.35, 0.6)),
         Framing(Vector((-3.0, 20.4, -0.65)), Vector((-0.45, 0, 0.15)), 60.0, (0.6, 0.35, 0.5)),
     ),
+    # Low behind the nose gear, looking up between the doors
+    "jet-bay": Station(
+        "lit",
+        Framing(Vector((-0.75, 5.6, -2.05)), Vector((-0.75, 1.5, -0.95)), 50.0, (0.12, 0.06, 0.10)),
+        Framing(Vector((-0.60, 5.9, -2.05)), Vector((-0.05, 1.5, -1.45)), 66.0, (0.08, 0.05, 0.08)),
+    ),
+    # High enough for the flight from the front to pass over the wing
+    "jet-rear": Station(
+        "lit",
+        Framing(Vector((-5.2, -15.0, 2.2)), Vector((1.0, -8.0, -0.2)), 38.0, (0.9, 0.35, 0.6)),
+        Framing(Vector((-3.4, -17.5, 2.6)), Vector((-0.2, -6.5, -1.6)), 58.0, (0.6, 0.35, 0.5)),
+    ),
     "doors": Station(
         "daylight",
         Framing(from_view(0, 0, 1.42), from_view(0, 10, 1.42), 31.5, (0.18, 0.08, 0.15)),

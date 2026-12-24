@@ -4,23 +4,17 @@ import {
   type Mesh,
   type MeshStandardMaterial,
   type Object3D,
-  type Texture,
 } from "three";
+import type { PartLight } from "./partLight";
 import { finishKey, JetMaterial } from "./JetMaterial";
 import { joinGeometry, type JoinedPart } from "./joinGeometry";
 
-/** The paint whose grain is seen from close. */
-const GRAINED = "Airframe_RAM_Grey";
+/** The airframe's paint, smooth between its seams. */
+const SKIN = "Airframe_RAM_Grey";
 
 /** The materials of one model, each made once. */
 export class Finishes {
   protected readonly _materials = new Map<string, JetMaterial>();
-  protected readonly _grain: Texture | null;
-
-  /** @param grain The airframe's fine bumps, where they are worth their read */
-  constructor(grain: Texture | null = null) {
-    this._grain = grain;
-  }
 
   get(source: MeshStandardMaterial): JetMaterial {
     const key = finishKey(source);
@@ -28,10 +22,7 @@ export class Finishes {
 
     if (known) return known;
 
-    const material = new JetMaterial(
-      source,
-      source.name === GRAINED ? this._grain : null,
-    );
+    const material = new JetMaterial(source, source.name === SKIN);
 
     this._materials.set(key, material);
 
@@ -40,8 +31,13 @@ export class Finishes {
 }
 
 /** A mesh, placed in the frame of a node it is under or beside. */
-export const partIn = (mesh: Mesh, holder: Object3D): JoinedPart => ({
+export const partIn = (
+  mesh: Mesh,
+  holder: Object3D,
+  light?: PartLight,
+): JoinedPart => ({
   mesh,
+  light,
   matrix: new Matrix4()
     .copy(holder.matrixWorld)
     .invert()

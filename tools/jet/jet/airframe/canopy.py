@@ -21,9 +21,12 @@ BOW_HALF_WIDTH = 0.047
 GLASS_BED, GLASS_BEVEL = 0.007, 0.005
 # The apron the frame lies on the body with, right half, from the front point
 SKIRT = np.array(
-    [(0.0, 6.24), (0.225, 6.00), (0.46, 5.42), (0.685, 4.62), (0.74, 3.40), (0.695, 2.84), (0.59, 2.765)]
+    [(0.0, 6.24), (0.225, 6.00), (0.49, 5.42), (0.73, 4.62), (0.795, 3.40), (0.765, 2.84), (0.664, 2.765)]
 )
 SKIRT_LIFT, SKIRT_THICKNESS, SKIRT_BEVEL = 0.0055, 0.004, 0.002
+# Rows of vertices along the skirt, this far outside the sill: its inner edge
+# is in the dark inside the frame, and the dark would run out over the skirt
+SKIRT_ROWS = (0.004, 0.022, 0.050)
 # Seconds, degrees
 OPENING = ((0.0, 0.0), (0.25, 2.0), (2.0, openings.CANOPY_OPEN_DEGREES))
 FRAMES_PER_SECOND = 30
@@ -167,6 +170,20 @@ def skirt_outline(inside=0.0):
     return sheet.offset_polygon(loop, -inside) if inside else loop
 
 
+def _skirt_rows(sill_y):
+    """The rows beside the frame, both sides, clear of the skirt's own edge."""
+    right = openings.CANOPY_SILL[1:-1]
+    y = np.linspace(sill_y[0] - 0.06, SKIRT[-1, 1] + 0.05, 60)
+    for outside in SKIRT_ROWS:
+        x = np.interp(-y, -right[:, 1], right[:, 0]) + outside
+        yield np.column_stack([x, y])
+        yield np.column_stack([-x, y])
+    # Ahead of the glass, or a long triangle would dip into the round back there
+    for across, tip in ((-0.07, 6.13), (0.0, 6.21), (0.07, 6.13)):
+        y = np.linspace(tip, sill_y[0] - 0.02, 5)
+        yield np.column_stack([np.full(5, across), y])
+
+
 def _build_skirt(skins, frame):
     """A thin apron over the body's skin round the sill, cornered, in one piece
     with the frame: it hides the joint and rises with the canopy."""
@@ -183,7 +200,8 @@ def _build_skirt(skins, frame):
     tolerance, largest, smallest = skins.density.cells
     position = solids.height_position(shape.nacelle_deck_z)
     outline = sheet.sample_edges(outline, [shape.nacelle_deck_z], tolerance, skins.density.longest_edge * 1.5)
-    made = sheet.Sheet(position, outline, {}, [], [], (tolerance, largest, smallest * 2), lambda p: p[:, 0] > 9)
+    rows = list(_skirt_rows(sill_y))
+    made = sheet.Sheet(position, outline, {}, [], rows, (tolerance, largest, smallest * 2), lambda p: p[:, 0] > 9)
     region = made.region("")
     top = lambda x, y: shape.nacelle_deck_z(x, y) + SKIRT_LIFT
     back = lambda x, y: top(x, y) - SKIRT_THICKNESS

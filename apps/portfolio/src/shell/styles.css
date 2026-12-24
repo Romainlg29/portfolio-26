@@ -361,6 +361,45 @@ a {
   border: 0;
 }
 
+/* Three choices in one row, each the size of a finger */
+.panel .sides {
+  display: flex;
+  margin: 0 0 16px;
+  border: 1px solid #43484d;
+}
+
+.panel .sides label {
+  position: relative;
+  flex: 1;
+  text-align: center;
+  cursor: pointer;
+}
+
+.panel .sides input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.panel .sides span {
+  display: block;
+  padding: 10px 0;
+  color: var(--body);
+  line-height: 24px;
+}
+
+.panel .sides input:checked + span {
+  color: #050607;
+  background: var(--bright);
+}
+
+.panel .sides input:focus-visible + span {
+  outline: 2px solid var(--bright);
+  outline-offset: 3px;
+}
+
 .panel :is(p, small) {
   margin: 8px 0 0;
   color: var(--dim);

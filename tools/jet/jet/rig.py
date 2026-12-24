@@ -6,9 +6,9 @@ from mathutils import Matrix, Vector
 # name: base colour (linear), roughness, metalness
 MATERIALS = {
     "Airframe_RAM_Grey": ((0.055, 0.057, 0.062), 0.52, 0.0),
-    "Bay_Primer": ((0.52, 0.53, 0.50), 0.55, 0.0),
-    "Bay_Frame": ((0.40, 0.41, 0.39), 0.5, 0.1),
-    "Gear_White": ((0.62, 0.63, 0.62), 0.38, 0.0),
+    "Bay_Primer": ((0.30, 0.30, 0.28), 0.55, 0.0),
+    "Bay_Frame": ((0.25, 0.255, 0.24), 0.5, 0.1),
+    "Gear_White": ((0.40, 0.395, 0.37), 0.42, 0.0),
     "Metal_Chrome": ((0.8, 0.8, 0.82), 0.1, 1.0),
     "Metal_Steel": ((0.55, 0.56, 0.58), 0.35, 1.0),
     "Metal_Dark": ((0.025, 0.025, 0.028), 0.6, 0.35),

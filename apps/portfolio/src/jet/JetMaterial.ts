@@ -10,8 +10,6 @@ import {
   normalLocal,
   normalMap,
   normalView,
-  positionLocal,
-  positionView,
   smoothstep,
   texture,
   transformNormalToView,
@@ -22,33 +20,15 @@ import {
 import { MeshStandardNodeMaterial, type Node } from "three/webgpu";
 import { linearColor } from "@/scene/linearColor";
 
-/** Across the grain's tile, in metres. */
-const GRAIN_METERS = 0.4;
-/** The map is stored this much steeper than the paint is, to fill its bytes. */
-const GRAIN_STEEPNESS = 1 / 9;
-/** How far the grain is seen from, and where it has gone, in metres. */
-const GRAIN_NEAR = 4;
-const GRAIN_FAR = 14;
-
-/** The grain's slopes on a plane of the model, from its place in metres. */
-const slopesAt = (grain: Texture, place: Node<"vec2">): Node<"vec2"> =>
-  texture(grain, place.div(GRAIN_METERS)).rg.sub(0.5);
+/** The bay's lamps: small, and warm beside the hangar's strips. */
+const LAMP = [0.5, 0.42, 0.33] as const;
 
 /**
- * The paint's grain, laid on from above and from the side, as its texture
- * coordinates are not in metres, and gone before it would shimmer.
+ * Slopes of the skin's map that are only its compression, and the ones that
+ * are all relief: a step of a byte is 0.008, and comes in blocks of 8 texels.
  */
-const grainOf = (grain: Texture): Node<"vec3"> => {
-  const facing = normalLocal.abs();
-  const above = facing.y.div(facing.x.add(facing.y).add(facing.z));
-  const level = slopesAt(grain, positionLocal.xz).mul(above);
-  const upright = slopesAt(grain, positionLocal.zy).mul(above.oneMinus());
-  const share = smoothstep(GRAIN_FAR, GRAIN_NEAR, positionView.z.negate());
-
-  return transformNormalToView(
-    vec3(level.x, upright.y, level.y.add(upright.x)),
-  ).mul(share.mul(2 * GRAIN_STEEPNESS));
-};
+const NOISE_SLOPE = 0.014;
+const RELIEF_SLOPE = 0.045;
 
 /**
  * How far a point's normal is from the one inside its triangle: at an edge it
@@ -62,6 +42,14 @@ const edgeError = (): Node<"vec3"> =>
     )
     .normalize()
     .sub(normalView);
+
+/** The skin's bumps, flat between its seams, where the map has only blocks. */
+const seamsOf = (bumps: Texture): Node<"vec3"> => {
+  const slopes = texture(bumps).xy.mul(2).sub(1);
+  const share = smoothstep(NOISE_SLOPE, RELIEF_SLOPE, slopes.length());
+
+  return vec3(slopes.mul(share).mul(0.5).add(0.5), 1);
+};
 
 /** The same for every finish that can be drawn at once: what it reads. */
 export const finishKey = (material: MeshStandardMaterial): string =>
@@ -83,9 +71,9 @@ export const finishKey = (material: MeshStandardMaterial): string =>
 export class JetMaterial extends MeshStandardNodeMaterial {
   /**
    * @param source A loaded material, one of those it stands for
-   * @param grain Fine bumps over its own, or null
+   * @param isSkin Whether it is the airframe's paint, smooth between its seams
    */
-  constructor(source: MeshStandardMaterial, grain: Texture | null) {
+  constructor(source: MeshStandardMaterial, isSkin: boolean) {
     super();
     this.name = source.name;
     this.side = source.side;
@@ -102,19 +90,19 @@ export class JetMaterial extends MeshStandardNodeMaterial {
     this.metalnessNode = relief ? relief.z.mul(surface.x) : surface.x;
     this.aoNode = surface.y;
 
-    if (emissiveMap) {
-      this.emissiveNode = texture(emissiveMap).rgb.mul(linearColor(emissive));
-    }
+    const lampLight = this.colorNode.mul(surface.z).mul(vec3(...LAMP));
+
+    this.emissiveNode = emissiveMap
+      ? texture(emissiveMap).rgb.mul(linearColor(emissive)).add(lampLight)
+      : lampLight;
 
     if (!bumps) return;
 
     const normal = normalMap(
-      texture(bumps),
+      isSkin ? seamsOf(bumps) : texture(bumps),
       vec2(normalScale.x, normalScale.y),
     ) as unknown as Node<"vec3">;
 
-    this.normalNode = (grain ? normal.add(grainOf(grain)) : normal)
-      .add(edgeError())
-      .normalize();
+    this.normalNode = normal.add(edgeError()).normalize();
   }
 }

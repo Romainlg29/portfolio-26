@@ -6,7 +6,7 @@ from itertools import pairwise
 import bpy
 
 from .. import rig
-from . import links, main, nose
+from . import links, main_layout, nose
 
 FRAMES_PER_SECOND = 30
 LINK_STEP_FRAMES = 2
@@ -16,9 +16,9 @@ GEAR = {
     **{f"CTRL_Door_MainGear_{s}": ((0, 102), (3.17, 102), (3.90, 0)) for s in "LR"},
     **{f"CTRL_Door_MainGearIn_{s}": ((0, 130), (3.17, 130), (3.90, 0)) for s in "LR"},
     # The tyre turns once it is through the doors
-    **{f"CTRL_Gear_Main_{s}_Fold": ((0, 0), (0.83, 0), (2.80, main.STOWED_FOLD_DEGREES)) for s in "LR"},
-    **{f"CTRL_Gear_Main_{s}_Twist": ((0, 0), (2.40, 0), (2.95, main.STOWED_TWIST_DEGREES)) for s in "LR"},
-    **{f"CTRL_Gear_Main_{s}_Oleo": ((0, 0), (0.30, 0), (1.10, main.STOWED_OLEO)) for s in "LR"},
+    **{f"CTRL_Gear_Main_{s}_Fold": ((0, 0), (0.83, 0), (2.80, main_layout.STOWED_FOLD_DEGREES)) for s in "LR"},
+    **{f"CTRL_Gear_Main_{s}_Twist": ((0, 0), (2.40, 0), (2.95, main_layout.STOWED_TWIST_DEGREES)) for s in "LR"},
+    **{f"CTRL_Gear_Main_{s}_Oleo": ((0, 0), (0.30, 0), (1.10, main_layout.STOWED_OLEO)) for s in "LR"},
     **{f"CTRL_Door_NoseGear_{s}": ((0, 92), (3.17, 92), (3.90, 0)) for s in "LR"},
     **{f"CTRL_Door_NoseGearAft_{s}": ((0, 92), (3.17, 92), (3.90, 0)) for s in "LR"},
     "CTRL_Gear_Nose_C_Fold": ((0, 0), (0.83, 0), (2.90, 90)),

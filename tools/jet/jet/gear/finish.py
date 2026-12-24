@@ -10,6 +10,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 from .. import openings, rig
+from . import main_layout, nose
 from .liner import skin_z
 
 OWN = ("GEAR_", "BAY_", "GUN_", "DOOR_")
@@ -18,6 +19,12 @@ REACH_METERS = 0.40
 DARKEST = 0.34
 PAINTED = {"Gear_White", "Bay_Primer", "Bay_Frame"}
 GRIME = np.array((0.62, 0.55, 0.43))
+# Round a joint the paint is worn and greased, this far out
+GREASE = np.array((0.24, 0.19, 0.13))
+JOINT_REACH = 0.13
+# Towards the ground a leg takes the tyres' dust and the runway's
+SPRAY = np.array((0.40, 0.355, 0.30))
+SPRAY_FROM_Z, SPRAY_TO_Z = -1.15, -2.25
 
 
 def shade(root, detail):
@@ -26,9 +33,56 @@ def shade(root, detail):
     shut = [node for node in nodes if node.name.startswith("DOOR_Bay")]
     open_ = [node for node in nodes if node not in shut]
     _shade(open_, [_triangles(node) for node in open_] + [_skin()], detail)
+    joints = _joints(root)
+    for node in open_:
+        if node.name.startswith("GEAR_") and "Bay" not in node.name:
+            _use(node, joints)
     # The bay's doors rest shut: shaded as they are seen, hanging open
     for node in shut:
         shade_alone(node, detail)
+
+
+def _joints(root):
+    """Where the legs' parts turn or slide in one another."""
+    at = [rig.world_matrix(node).translation for node in root.children_recursive if node.name.startswith("LINK_Gear_")]
+    glands = [main_layout.PIVOT + (main_layout.STRUT_X, 0, z) for z in (-main_layout.STRUT_FOOT, main_layout.FORK_TOP)]
+    glands += [each * (-1, 1, 1) for each in glands]
+    glands += [main_layout.PIVOT * (side, 1, 1) + pin * (side, 1, 1)
+               for side in (-1, 1) for pin in (main_layout.BRACE_TOP, main_layout.BRACE_FOOT, main_layout.UPLOCK_PIN)]
+    glands += [nose.PIVOT - (0, 0, drop) for drop in (nose.STRUT_FOOT, nose.STRUT_FOOT - 0.1)]
+    return np.array([*at, *glands])
+
+
+def _use(node, joints):
+    """Grease a leg's paint round its joints and dull it towards the ground."""
+    points, corners, colors, painted = _corner_colors(node)
+    here = points[corners]
+    blotch = _noise(here)
+    near = np.full(len(points), np.inf)
+    for joint in joints:
+        near = np.minimum(near, np.linalg.norm(points - joint, axis=1))
+    grease = np.clip(1 - near[corners] / JOINT_REACH, 0, 1) ** 1.1 * (0.55 + 0.75 * blotch)
+    low = np.clip((here[:, 2] - SPRAY_FROM_Z) / (SPRAY_TO_Z - SPRAY_FROM_Z), 0, 1) * (0.45 + 0.65 * blotch)
+    handled = 0.55 * (1 - _noise(here * 2.3))
+    for share, stain in ((grease, GREASE), (low, SPRAY), (handled, SPRAY)):
+        share = (np.clip(share, 0, 0.9) * painted)[:, None]
+        colors[:, :3] *= 1 - share + share * stain
+    node.data.color_attributes["Color"].data.foreach_set("color", colors.ravel())
+
+
+def _corner_colors(node):
+    """A mesh's points, and each corner's point, colour and whether it is painted."""
+    data = node.data
+    points, _ = _triangles(node)
+    corners = np.empty(len(data.loops), dtype=np.int32)
+    data.loops.foreach_get("vertex_index", corners)
+    colors = np.empty(len(corners) * 4, dtype=np.float32)
+    data.color_attributes["Color"].data.foreach_get("color", colors)
+    faces, counts = (np.empty(len(data.polygons), dtype=np.int32) for _ in range(2))
+    data.polygons.foreach_get("material_index", faces)
+    data.polygons.foreach_get("loop_total", counts)
+    painted = np.array([material.name in PAINTED for material in data.materials])
+    return points, corners, colors.reshape(-1, 4), painted[np.repeat(faces, counts)]
 
 
 def shade_alone(node, detail):
@@ -98,33 +152,21 @@ def _shade(nodes, occluders, detail):
 
 def _shade_node(node, tree, directions):
     data = node.data
-    corners = np.empty(len(data.loops), dtype=np.int32)
-    data.loops.foreach_get("vertex_index", corners)
+    points, corners, colors, painted = _corner_colors(node)
     normals = np.empty(len(data.loops) * 3, dtype=np.float32)
     data.corner_normals.foreach_get("vector", normals)
     matrix = np.array(rig.world_matrix(node))
     normals = normals.reshape(-1, 3) @ matrix[:3, :3].T
-    points, _ = _triangles(node)
     # Corners at one place with one normal share their rays
     keys = np.column_stack([corners, np.round(normals * 2).astype(int)])
     _, first, back = np.unique(keys, axis=0, return_index=True, return_inverse=True)
     seen = _sky(points[corners[first]], normals[first], tree, directions)[back.ravel()]
     tint = DARKEST + (1 - DARKEST) * seen[:, None] ** 1.15
     tint = np.repeat(tint, 3, 1)
-    painted = np.array([material.name in PAINTED for material in data.materials])
-    faces = np.empty(len(data.polygons), dtype=np.int32)
-    data.polygons.foreach_get("material_index", faces)
-    counts = np.empty(len(data.polygons), dtype=np.int32)
-    data.polygons.foreach_get("loop_total", counts)
-    where = painted[np.repeat(faces, counts)]
     dirt = np.clip(0.55 * (1 - seen) + 0.55 * _noise(points[corners]) - 0.15, 0, 0.6)[:, None]
-    tint = np.where(where[:, None], tint * (1 - dirt + dirt * GRIME), tint)
-    layer = data.color_attributes["Color"].data
-    colors = np.empty(len(corners) * 4, dtype=np.float32)
-    layer.foreach_get("color", colors)
-    colors = colors.reshape(-1, 4)
+    tint = np.where(painted[:, None], tint * (1 - dirt + dirt * GRIME), tint)
     colors[:, :3] *= tint
-    layer.foreach_set("color", colors.ravel())
+    data.color_attributes["Color"].data.foreach_set("color", colors.ravel())
 
 
 def _sky(points, normals, tree, directions):

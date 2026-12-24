@@ -2,7 +2,8 @@ import { useAirframe } from "@aeronautic/controls/react";
 import { type FC, useLayoutEffect, useMemo } from "react";
 import type { Mesh } from "three";
 import { type Paint, useConsole } from "@/consoles";
-import { paintMainScreen, paintStandby } from "./paintAircraft";
+import { paintStandby } from "./paintAircraft";
+import { paintMainScreen } from "./paintMainScreen";
 import { useJetState } from "./settings";
 import { useBlueprint } from "./useBlueprint";
 

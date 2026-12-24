@@ -48,6 +48,11 @@ export const isHiddenByDefault = (node: Object3D): boolean =>
 /** The canopy's glass outside, and the one the pilot sees from the inside. */
 const OUTER_GLASS = "Canopy_Glass_Gold";
 const INNER_GLASS = "Canopy_Glass_Inner";
+/** Dark enough to hide that there is no cockpit drawn behind it. */
+const SHUT_COVER = 0.985;
+/** The tint of the raised canopy, whose inner glass faces the hangar. */
+const RAISED_COVER = 0.38;
+const RAISED_SHEEN = 0.11;
 
 /**
  * Shows the parts that can be seen, and none of the others. With no cockpit
@@ -62,7 +67,13 @@ export const showParts = (model: Object3D, openings: Openings): void => {
     const { material } = node as Partial<Mesh>;
 
     if (!(material instanceof SheerMaterial)) return;
-    if (material.name === OUTER_GLASS) material.hideInside(!isCockpitSeen);
-    if (material.name === INNER_GLASS) node.visible = isCockpitSeen;
+    if (material.name === OUTER_GLASS) {
+      material.cover(isCockpitSeen ? undefined : SHUT_COVER);
+    }
+    if (material.name === INNER_GLASS) {
+      if (openings.isInCockpit) material.cover();
+      else material.cover(RAISED_COVER, RAISED_SHEEN);
+      node.visible = isCockpitSeen;
+    }
   });
 };
