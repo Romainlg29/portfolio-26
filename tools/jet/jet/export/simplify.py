@@ -70,6 +70,8 @@ def clean(node, smallest_meters):
         bmesh.ops.delete(work, geom=small, context="FACES")
     bmesh.ops.triangulate(work, faces=work.faces)
     _store(work, node)
+    # Welding can lay two faces on one another
+    node.data.validate()
 
 
 def to_count(node, triangles):

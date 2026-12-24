@@ -23,8 +23,11 @@ const SHARPEST_LEVEL = 0.5;
 const BLUR = 5;
 /** The roughness past which only the drawn out reflection is left. */
 const MATT = 0.8;
-/** Past this a lamp is only in the drawn out one: crisp, it is a hard bar. */
+/** Past this it is a lamp, read this many mipmaps up: crisp, it is a hard bar. */
 const BRIGHTEST_CRISP = 0.1;
+const LAMP_LEVEL = 3;
+/** Of a lamp's own reflection, what is left of it beside its streak. */
+const LAMP_SHARE = 0.3;
 /** How much of the floor's waves is kept, and how much finer ones are not. */
 const WAVES = 0.32;
 const WAVE_BLUR = 1.5;
@@ -75,13 +78,16 @@ const reflect = (
   const level = roughness.mul(BLUR).add(SHARPEST_LEVEL);
   const texel = place.div(vec2(1, REFLECTION_HEIGHT));
 
-  const crisp = textureBicubicLevel(
-    texture(reflection.target.texture, texel),
-    level,
-  ).rgb.min(BRIGHTEST_CRISP);
+  const read = (height: Node<"float">): Node<"vec3"> =>
+    textureBicubicLevel(texture(reflection.target.texture, texel), height).rgb;
+
+  const crisp = read(level).min(BRIGHTEST_CRISP);
+  const lamps = read(float(LAMP_LEVEL)).sub(BRIGHTEST_CRISP).max(0);
 
   return texture(streaks.target.texture, texel).rgb.add(
-    crisp.mul(roughness.div(MATT).saturate().oneMinus()),
+    crisp
+      .add(lamps.mul(LAMP_SHARE))
+      .mul(roughness.div(MATT).saturate().oneMinus()),
   );
 };
 

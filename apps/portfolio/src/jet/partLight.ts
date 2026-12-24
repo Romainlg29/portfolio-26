@@ -20,7 +20,7 @@ const PAINTED_OUTSIDE = "Airframe_RAM_Grey";
 const UNDER_THE_JET = /^(?:GEAR_|DOOR_|BAY_Actuator)/;
 const BAY_DOOR = /^DOOR_Bay_/;
 /** Legs and the insides of doors stand in the jet's own shadow. */
-const SHADED = 0.5;
+const SHADED = 0.72;
 
 const toLamp = new Vector3();
 

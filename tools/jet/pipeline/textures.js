@@ -12,13 +12,26 @@ sharp.concurrency(2);
 
 const isSkin = (texture) => SKIN.test(texture.getName()) || SKIN.test(texture.getURI());
 
-/** How much more is spent on what shows most when it is spoilt. */
-const qualityFor = (texture, quality) => {
-  const slots = listTextureSlots(texture);
+/** Slopes this many steps off level are noise, which WebP would turn to blocks. */
+const FLAT_STEPS = 2;
+const LEVEL = 128;
 
-  // Blocks in a normal map show in every reflection
-  return slots.includes("normalTexture") ? Math.min(quality + 6, 95) : quality;
+const isNormalMap = (texture) => listTextureSlots(texture).includes("normalTexture");
+
+/** Level where it nearly is, for a gleam to show no blocks there. */
+const flatten = (data, channels) => {
+  for (let at = 0; at < data.length; at += channels) {
+    const isFlat =
+      Math.abs(data[at] - LEVEL) <= FLAT_STEPS && Math.abs(data[at + 1] - LEVEL) <= FLAT_STEPS;
+
+    if (isFlat) data.set([LEVEL, LEVEL, 255], at);
+  }
 };
+
+/** How much more is spent on what shows most when it is spoilt. */
+const qualityFor = (texture, quality) =>
+  // Blocks in a normal map show in every reflection
+  isNormalMap(texture) ? Math.min(quality + 6, 95) : quality;
 
 const resized = async (texture, level) => {
   const most = isSkin(texture) ? level.skinPixels : level.otherPixels;
@@ -31,6 +44,8 @@ const resized = async (texture, level) => {
     })
     .raw()
     .toBuffer({ resolveWithObject: true });
+
+  if (isNormalMap(texture)) flatten(data, info.channels);
 
   return { texture, data, info, hasAlpha };
 };
