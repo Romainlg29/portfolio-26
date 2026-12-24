@@ -1,4 +1,5 @@
 import type { FC, ReactNode } from "react";
+import { profile } from "@/content";
 import type { PageName } from "@/router/routes";
 import { ArticlePage } from "./pages/ArticlePage";
 import { Cover } from "./pages/Cover";
@@ -36,15 +37,12 @@ const bodyOf = (sheet: Sheet): ReactNode => {
   return Page && <Page />;
 };
 
-/** The line at the top of every sheet: the file, the sheet, its sections. */
-const Strip: FC<{ sheet: Sheet }> = ({ sheet: { path, code } }) => (
+/** Over the paper: his name, back to the cover, and the file's sections. */
+const Strip: FC<{ sheet: Sheet }> = ({ sheet: { path } }) => (
   <div className="strip">
-    <p>
-      <a href="/" aria-current={path === "/" ? "page" : undefined}>
-        File {FILE_NUMBER}
-      </a>{" "}
-      <span>Sheet {code}</span>
-    </p>
+    <a href="/" aria-current={path === "/" ? "page" : undefined}>
+      {profile.name}
+    </a>
     <nav aria-label="Sections">
       {sections.map((section) => (
         <a
@@ -65,31 +63,41 @@ const Strip: FC<{ sheet: Sheet }> = ({ sheet: { path, code } }) => (
   </div>
 );
 
-/** The end of a sheet: how many there are, the bars, and the way to the hangar. */
-const Foot: FC<{ sheet: Sheet }> = ({ sheet }) => {
+/**
+ * The line at the head and the foot of a page, where its classification stands,
+ * struck out: the file is open.
+ */
+const Banner: FC<{ start: string; end: string }> = ({ start, end }) => (
+  <div className="banner">
+    <span>{start}</span>
+    <s aria-hidden>Secret</s>
+    <span>{end}</span>
+  </div>
+);
+
+/** Its place among the sheets there are to read, if it is one of them. */
+const pageNumberOf = (sheet: Sheet): string => {
   const read = pagePaths().filter((path) => isRead(sheetOf(path)));
   const index = read.indexOf(sheet.path);
 
-  return (
-    <footer>
-      <p>
-        {index === -1
-          ? `File ${FILE_NUMBER}`
-          : `Sheet ${index + 1} of ${read.length}`}
-      </p>
-      <p>
-        <label>
-          <input type="checkbox" id="lift" /> Lift every bar
-        </label>
-      </p>
-      <p>
-        <a href={`${sheet.path}?view=hangar`} data-view="hangar">
-          Enter the hangar in 3D
-        </a>
-      </p>
-    </footer>
-  );
+  return index === -1 ? "" : `Page ${index + 1} of ${read.length}`;
 };
+
+/** Under the paper: the bars, and the way to the hangar. */
+const Foot: FC<{ sheet: Sheet }> = ({ sheet }) => (
+  <footer>
+    <p>
+      <label>
+        <input type="checkbox" id="lift" /> Lift every bar
+      </label>
+    </p>
+    <p>
+      <a href={`${sheet.path}?view=hangar`} data-view="hangar">
+        Enter the hangar in 3D
+      </a>
+    </p>
+  </footer>
+);
 
 /** One address as plain HTML: what the consoles show there, to be read. */
 export const Document: FC<{ path: string }> = ({ path }) => {
@@ -99,7 +107,9 @@ export const Document: FC<{ path: string }> = ({ path }) => {
     <>
       <Strip sheet={sheet} />
       <main id="text" tabIndex={-1}>
+        <Banner start={`File ${FILE_NUMBER}`} end={`Sheet ${sheet.code}`} />
         {bodyOf(sheet)}
+        <Banner start={`File ${FILE_NUMBER}`} end={pageNumberOf(sheet)} />
       </main>
       <Foot sheet={sheet} />
     </>

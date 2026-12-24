@@ -1,7 +1,7 @@
 import type { FC } from "react";
 import { contacts, dayOf, gitHub, profile } from "@/content";
 import { ContributionGrid } from "../ContributionGrid";
-import { LinkList } from "../Marks";
+import { LinkList, Subject } from "../Marks";
 import { Redacted } from "../Redacted";
 import {
   ArticleRegister,
@@ -15,7 +15,7 @@ const PROFILE_URL = `https://github.com/${profile.gitHubLogin}`;
 export const ProjectsPage: FC = () => (
   <>
     <header>
-      <h1>Projects</h1>
+      <Subject>Projects</Subject>
     </header>
     <ProjectRegister heading="h2" />
   </>
@@ -25,7 +25,7 @@ export const ProjectsPage: FC = () => (
 export const ArticlesPage: FC = () => (
   <>
     <header>
-      <h1>Articles</h1>
+      <Subject>Articles</Subject>
     </header>
     <ArticleRegister heading="h2" />
     <p>
@@ -41,7 +41,7 @@ export const GitHubPage: FC = () => {
   return (
     <>
       <header>
-        <h1>GitHub</h1>
+        <Subject>GitHub</Subject>
       </header>
       {contributions !== null && <ContributionGrid {...contributions} />}
       {repositories !== null && <RepositoryRegister heading="h2" />}
@@ -61,7 +61,7 @@ export const GitHubPage: FC = () => {
 export const AboutPage: FC = () => (
   <div className="prose">
     <header>
-      <h1>About</h1>
+      <Subject>About</Subject>
       <p className="lead">{profile.headline}</p>
     </header>
     <p>
@@ -77,7 +77,7 @@ export const AboutPage: FC = () => (
 export const ContactPage: FC = () => (
   <>
     <header>
-      <h1>Contact</h1>
+      <Subject>Contact</Subject>
     </header>
     <LinkList links={contacts} />
   </>

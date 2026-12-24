@@ -162,29 +162,43 @@ a {
 }
 
 /* Over the hangar */
-.overlay nav {
+.menu {
   position: fixed;
   z-index: 2;
-  top: 0;
-  right: 0;
-  left: 0;
-  display: flex;
-  gap: 4px;
-  padding: max(12px, env(safe-area-inset-top)) 16px 28px;
-  overflow-x: auto;
-  background: linear-gradient(
-    rgb(0 0 0 / 92%),
-    rgb(0 0 0 / 80%) 55%,
-    rgb(0 0 0 / 0%)
-  );
-  scrollbar-width: none;
+  top: max(12px, env(safe-area-inset-top));
+  left: 16px;
 }
 
-.overlay :is(nav a, nav button, .back) {
-  flex: none;
+.menu nav {
+  position: fixed;
+  inset: calc(max(12px, env(safe-area-inset-top)) + 48px) auto auto 16px;
+  min-width: 200px;
+  max-height: calc(100dvh - 76px);
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  overflow-y: auto;
+  background: var(--screen);
+}
+
+.menu nav > button {
+  width: 100%;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
+
+.menu nav a {
+  display: block;
+}
+
+.menu a,
+.menu button,
+.overlay .back {
   padding: 10px 12px;
   border: 0;
-  color: var(--dim);
+  color: var(--body);
   background: none;
   font: inherit;
   font-size: 14px;
@@ -192,13 +206,14 @@ a {
   cursor: pointer;
 }
 
-.overlay nav button {
-  margin-left: auto;
+:is(.menu a, .menu button, .overlay .back):hover,
+.menu button:has(+ :popover-open),
+.menu a[aria-current] {
+  color: var(--bright);
 }
 
-.overlay :is(nav a, nav button, .back):hover,
-.overlay nav a[aria-current] {
-  color: var(--bright);
+.menu a[aria-current] {
+  background: var(--line);
 }
 
 .overlay .back {
@@ -395,15 +410,15 @@ a {
 }
 
 @media (max-width: 800px) {
-  .overlay nav {
-    gap: 0;
-    padding-inline: 8px;
+  .menu {
+    left: 8px;
   }
 
   .overlay .back {
-    top: 60px;
+    top: max(12px, env(safe-area-inset-top));
+    right: 8px;
     bottom: auto;
-    left: 8px;
+    left: auto;
   }
 
   .panel {

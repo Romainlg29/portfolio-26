@@ -1,7 +1,8 @@
 import type { HtmlTagDescriptor, Plugin } from "vite";
 
 /** What both the text and the consoles are written with. */
-const TYPEFACES = /b612(-mono)?-latin-400-normal-[\w-]+\.woff2$/;
+const TYPEFACES =
+  /(?:b612(?:-mono)?-latin-400|courier-prime-latin-(?:400|700))-normal-[\w-]+\.woff2$/;
 
 /** Asks for the typefaces with the page, so the text is never set twice. */
 export const preloadedFonts = (): Plugin => ({

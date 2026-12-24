@@ -1,9 +1,34 @@
 import type { FC, ReactNode } from "react";
-import type { Link } from "@/content";
+import { dayOf, gitHub, type Link } from "@/content";
 
-/** A stamp on the paper. What it says is always true: a state, a licence. */
-export const Stamp: FC<{ children: ReactNode }> = ({ children }) => (
-  <p className="stamp">{children}</p>
+/**
+ * The stamp of a declassified paper, in the corner of its first page: who
+ * opened it, and the day its records are from.
+ */
+export const DeclassifiedStamp: FC = () => (
+  <div className="stamp">
+    <p>Declassified</p>
+    <dl>
+      <dt>By</dt>
+      <dd>R. Le Gall</dd>
+      {gitHub.fetchedAt !== null && (
+        <>
+          <dt>Date</dt>
+          <dd>
+            <time dateTime={gitHub.fetchedAt}>{dayOf(gitHub.fetchedAt)}</time>
+          </dd>
+        </>
+      )}
+    </dl>
+  </div>
+);
+
+/** What a sheet is about, as the first line of a memorandum. */
+export const Subject: FC<{ children: string }> = ({ children }) => (
+  <div className="subject">
+    <p aria-hidden>Subject</p>
+    <h1>{children}</h1>
+  </div>
 );
 
 /** How many stars a repository has, and nothing when it has none. */

@@ -1,6 +1,7 @@
 import type { FC } from "react";
 import { findProject } from "@/content";
 import type { Route } from "@/router/routes";
+import { Subject } from "../Marks";
 import { Redacted } from "../Redacted";
 
 /** The page of a place in the hangar, which is there to be seen in 3D. */
@@ -10,7 +11,7 @@ export const HangarPage: FC<{ route: Route }> = ({ route }) => {
   return (
     <div className="prose">
       <header>
-        <h1>{route.title}</h1>
+        <Subject>{route.title}</Subject>
         <p className="lead">This sheet is a place in the hangar, in 3D.</p>
       </header>
       {summary !== undefined && (

@@ -1,6 +1,7 @@
 import type { FC } from "react";
 import { type Article, type ArticleBlock, articles } from "@/content";
 import { pagePath } from "@/router/routes";
+import { Subject } from "../Marks";
 import { Neighbours } from "../Neighbours";
 
 const Block: FC<{ block: ArticleBlock }> = ({ block }) => {
@@ -37,7 +38,7 @@ export const ArticlePage: FC<{ article: Article }> = ({ article }) => (
       <p className="code">
         <time dateTime={article.date}>{article.date}</time>
       </p>
-      <h1>{article.title}</h1>
+      <Subject>{article.title}</Subject>
       <p className="lead">{article.summary}</p>
     </header>
     {article.blocks.map((block) => (

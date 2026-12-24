@@ -1,6 +1,6 @@
 import type { FC } from "react";
 import { contacts, dayOf, gitHub, profile } from "@/content";
-import { Fact, LinkList, Section, Stamp } from "../Marks";
+import { DeclassifiedStamp, Fact, LinkList, Section, Subject } from "../Marks";
 import { Redacted } from "../Redacted";
 import { ArticleRegister, ProjectRegister } from "../Registers";
 import { countSheets } from "../sheets";
@@ -12,9 +12,8 @@ export const Cover: FC = () => {
   return (
     <>
       <header className="cover">
-        <h1>{profile.name}</h1>
-        <p className="lead">{profile.headline}</p>
-        <Stamp>Declassified</Stamp>
+        <DeclassifiedStamp />
+        <Subject>{profile.name}</Subject>
         <dl className="facts">
           <Fact name="Sheets">{countSheets()}</Fact>
           <Fact name="Occupation">Software engineer</Fact>
@@ -25,14 +24,15 @@ export const Cover: FC = () => {
             </Fact>
           )}
         </dl>
+        <p className="lead">{profile.headline}</p>
       </header>
-      <Section id="projects" code="Sec. P" title="Projects">
+      <Section id="projects" code="1." title="Projects">
         <ProjectRegister heading="h3" />
       </Section>
-      <Section id="articles" code="Sec. A" title="Articles">
+      <Section id="articles" code="2." title="Articles">
         <ArticleRegister heading="h3" />
       </Section>
-      <Section id="github" code="Sec. G" title="GitHub">
+      <Section id="github" code="3." title="GitHub">
         <p>
           {contributions !== null &&
             `${contributions.total.toLocaleString("en")} contributions in the last year. `}
@@ -43,13 +43,13 @@ export const Cover: FC = () => {
           </a>
         </p>
       </Section>
-      <Section id="about" code="Sec. B" title="About">
+      <Section id="about" code="4." title="About">
         <p>
           <Redacted>{profile.interests}</Redacted>
         </p>
         <p>I work with {profile.tools.join(", ")}.</p>
       </Section>
-      <Section id="contact" code="Sec. C" title="Contact">
+      <Section id="contact" code="5." title="Contact">
         <LinkList links={contacts} />
       </Section>
     </>

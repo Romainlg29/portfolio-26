@@ -1,6 +1,6 @@
 import {
   type FC,
-  type RefObject,
+  type KeyboardEvent as ReactKeyboardEvent,
   useCallback,
   useEffect,
   useRef,
@@ -54,36 +54,37 @@ const useWayBack = (route: Route): void => {
   }, [route]);
 };
 
-/** On a phone the links do not all fit: brings the current one into sight. */
-const useCurrentInSight = (route: Route): RefObject<HTMLElement | null> => {
-  const nav = useRef<HTMLElement>(null);
+const MENU = "menu";
 
-  useEffect(() => {
-    nav.current
-      ?.querySelector("[aria-current]")
-      ?.scrollIntoView({ block: "nearest", inline: "center" });
-  }, [route]);
+/** The browser shuts the menu on Escape, which is then not the way back too. */
+const keepEscape = (event: ReactKeyboardEvent<HTMLElement>): void => {
+  const isOpen = event.currentTarget.querySelector(":popover-open") !== null;
 
-  return nav;
+  if (event.key === "Escape" && isOpen) event.stopPropagation();
 };
 
-/** The site's links over the hangar, plain anchors to its stations. */
-export const Overlay: FC = () => {
-  const route = useRoute();
-  const nav = useCurrentInSight(route);
+/**
+ * Every place of the site, behind one button. The hangar itself leads to all of
+ * them, but only for who can see it and point at it: this is for everyone.
+ */
+const Menu: FC<{ route: Route }> = ({ route }) => {
+  const list = useRef<HTMLElement>(null);
+  const close = useCallback(() => list.current?.hidePopover(), []);
   const readText = useCallback(() => void showView("text"), []);
 
-  useTitle(route);
-  useWayBack(route);
-
   return (
-    <div className="overlay">
-      <nav ref={nav} aria-label="Stations">
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- it only stops a key pressed inside
+    <div className="menu" onKeyDown={keepEscape}>
+      <button type="button" popoverTarget={MENU}>
+        Menu
+      </button>
+      <nav ref={list} id={MENU} popover="auto" aria-label="Stations">
         {linked.map(({ path, title }) => (
           <a
             key={path}
             href={path}
             aria-current={isUnder(route, path) ? "page" : undefined}
+            onClick={close}
           >
             {title}
           </a>
@@ -92,6 +93,20 @@ export const Overlay: FC = () => {
           Text version
         </button>
       </nav>
+    </div>
+  );
+};
+
+/** What is laid over the hangar: the menu, the way back, what is loading. */
+export const Overlay: FC = () => {
+  const route = useRoute();
+
+  useTitle(route);
+  useWayBack(route);
+
+  return (
+    <div className="overlay">
+      <Menu route={route} />
       {route.path !== "/" && (
         <a className="back" href={parentPath(route)}>
           Back

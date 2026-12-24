@@ -18,6 +18,7 @@
     "@aeronautic/lights": "0.2.0",
     "@fontsource/b612": "5.3.1",
     "@fontsource/b612-mono": "5.3.1",
+    "@fontsource/courier-prime": "^5.3.1",
     "@react-three/fiber": "9.8.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
