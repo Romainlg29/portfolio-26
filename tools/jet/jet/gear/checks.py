@@ -4,10 +4,10 @@ import bpy
 import numpy as np
 from mathutils.bvhtree import BVHTree
 
-from .. import rig, shape
+from .. import shape
 from . import clips, finish
 
-STEPS = 13
+STEPS = 49
 
 
 def triangles():
@@ -41,7 +41,7 @@ def stowed_clearance():
     clips.pose_at("ANIM_Gear_Retract", 4.0)
     out = {}
     for node in bpy.data.objects:
-        if node.type == "MESH" and node.name.startswith("GEAR_") and (_moves_with_leg(node) or "Stay" in node.name or "Jack" in node.name):
+        if node.type == "MESH" and node.name.startswith("GEAR_") and (_moves_with_leg(node) or "Stay" in node.name or "Jack" in node.name or "DragBrace" in node.name):
             points, _ = _world(node)
             below = points[:, 2] - shape.lower_z(points[:, 0], points[:, 1])
             above = shape.upper_z(points[:, 0], points[:, 1]) - points[:, 2]
@@ -85,11 +85,40 @@ def _is_moved(node):
     return False
 
 
+IN_THE_WAY = ("GEAR_Bay", "DOOR_", "BAY_Actuator", "GEAR_Main_Jack", "GEAR_Main_Stay", "GEAR_Main_DragBrace",
+              "GEAR_Nose_Stay", "AIRFRAME_Duct", "BAY_Interior", "AIRFRAME_Skin")
+# Pinned to one another
+JOINED = ({"Strut", "DragBrace"}, {"DragBrace", "DragBraceUpper"}, {"Trunnion", "Jack"}, {"Trunnion", "Stay"},
+          {"Jack"}, {"Stay"}, {"Strut", "Stay"})
+ELSEWHERE = ("Gun", "DOOR_Bay", "Actuator_Bay", "ActuatorRod_Bay", "Ladder")
+
+
 def gear_report():
-    """Leg against wells and doors through the retraction."""
+    """Both main legs and the nose leg against all that is round them, folding."""
     meshes = [node for node in bpy.data.objects if node.type == "MESH"]
-    legs = [node for node in meshes if node.name.startswith("GEAR_") and _moves_with_leg(node) and not node.name.endswith("_L")]
-    fixed = [node for node in meshes if node.name.startswith(("GEAR_Bay", "DOOR_", "BAY_Actuator", "GEAR_Main_Jack", "GEAR_Main_Stay", "GEAR_Nose_Stay"))
-             and not node.name.endswith("_L") and "Gun" not in node.name and "DOOR_Bay" not in node.name and "Ladder" not in node.name
-             and node not in legs]
-    return collisions("ANIM_Gear_Retract", legs, fixed)
+    out = {}
+    for legs, other in (("GEAR_Main", "_L"), ("GEAR_Main", "_R"), ("GEAR_Nose", None)):
+        def is_near(node, other=other):
+            return not (other and other in node.name[-5:]) and not any(word in node.name for word in ELSEWHERE)
+
+        moving = [node for node in meshes if node.name.startswith(legs) and is_near(node)
+                  and (_moves_with_leg(node) or "DragBrace" in node.name)]
+        fixed = [node for node in meshes if node.name.startswith(IN_THE_WAY) and is_near(node)]
+        out |= collisions("ANIM_Gear_Retract", moving, fixed)
+    return out
+
+
+def summary(report):
+    """One line for each pair that crosses and is not pinned: when, how much, where."""
+    pairs = {}
+    for (second, moving, fixed), (triangles, where) in report.items():
+        stems = {name.split("_")[2].removesuffix("Rod") for name in (moving, fixed)}
+        # A main strut must clear its stay, a nose strut is pinned to it
+        if stems in JOINED and not (moving.startswith("GEAR_Main_Strut") and "Stay" in fixed):
+            continue
+        seen = pairs.setdefault((moving, fixed), [second, second, 0, where])
+        seen[1] = second
+        if triangles > seen[2]:
+            seen[2:] = [triangles, where]
+    return [f"{a} / {b}: {first:.2f} to {last:.2f} s, {most} triangles at {where}"
+            for (a, b), (first, last, most, where) in pairs.items()]

@@ -5,7 +5,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 from .. import rig, shape
-from . import atlas, solids
+from . import atlas, layout, solids
 from .solids import Shell
 
 WINDOW = "Sensor_Window"
@@ -97,7 +97,29 @@ def _light(name, matrix, kind, color, intensity, material, outline, height, pare
     shell.object(f"{name}_Lens", [material], node)
 
 
-def _build_lights(groups, detail):
+def _add_bezel(shell, matrix, outline, height):
+    """A frame that stands over a lens's edge, so that the lens lies in it."""
+    outline = np.asarray(outline, float)
+    out = solids.unit(outline)
+    profile = ((0.0075, -0.004), (0.0060, height), (0.0010, height), (-0.0010, 0.0006))
+    rings = np.array([np.column_stack([outline + out * wide, np.full(len(outline), z)]) for wide, z in profile])
+    paint = np.full((len(outline), 2), atlas.uv(0.25, 7.05, True))
+    up = np.tile(solids.UP, (len(outline), 1))
+    slant = np.column_stack([out, np.zeros(len(outline))])
+    for index, facing in enumerate((slant + 0.4 * up, up, -slant + 0.4 * up)):
+        low, high = _placed(matrix, rings[index]), _placed(matrix, rings[index + 1])
+        normal = _placed(matrix, facing, True)
+        solids.strip(shell, np.array([low, high]), np.array([normal, normal]), np.array([paint, paint]), True)
+
+
+# Dull, as the lens is with no current in it: linear colour, roughness
+FORMATION_LENS = ((0.105, 0.130, 0.098), 0.55)
+
+
+def _build_lights(groups, painted, detail):
+    lens = rig.material("Light_Formation").node_tree.nodes["Principled BSDF"]
+    lens.inputs["Base Color"].default_value = (*FORMATION_LENS[0], 1)
+    lens.inputs["Roughness"].default_value = FORMATION_LENS[1]
     sides = 8 if detail == 2 else 20
     round_lens = _polygon(sides, 0.055, 0.055)
     long_lens = _polygon(sides, 0.030, 0.150)
@@ -115,9 +137,11 @@ def _build_lights(groups, detail):
         strip = ("formation", "#c8ffc8", 0.5, "Light_Formation")
         number = "01" if side > 0 else "02"
         fore = np.array([(-0.013, -0.20), (0.013, -0.18), (0.013, 0.20), (-0.013, 0.18)])
-        _light(f"LIGHT_Formation_{letter}_{number}", on_skin(side * 0.80, 5.15, True), *strip, fore, 0.002, forward, detail)
+        _light(f"LIGHT_Formation_{letter}_{number}", on_skin(side * 0.80, 5.15, True), *strip, fore, 0.0008, forward, detail)
+        _add_bezel(painted, on_skin(side * 0.80, 5.15, True), fore, 0.0028)
         number = "03" if side > 0 else "04"
-        _light(f"LIGHT_Formation_{letter}_{number}", on_skin(side * 6.40, -5.55, True), *strip, fore * 0.9, 0.002, wing, detail)
+        _light(f"LIGHT_Formation_{letter}_{number}", on_skin(side * 6.40, -5.55, True), *strip, fore * 0.9, 0.0008, wing, detail)
+        _add_bezel(painted, on_skin(side * 6.40, -5.55, True), fore * 0.9, 0.0028)
 
 
 # --- Sensors ------------------------------------------------------------------
@@ -131,8 +155,8 @@ DISC = _polygon(16, 0.13, 0.13)
 def _windows():
     """name, x, y, upper, group, extras, anchor name, outline, crown height."""
     rows = [
-        ("SNS_DAS_Aperture_R_01", 0.62, 7.05, True, "FwdFuselage_C", DAS, "das_1"),
-        ("SNS_DAS_Aperture_L_02", -0.62, 7.05, True, "FwdFuselage_C", DAS, "das_2"),
+        ("SNS_DAS_Aperture_R_01", 0.50, 6.70, True, "FwdFuselage_C", DAS, "das_1"),
+        ("SNS_DAS_Aperture_L_02", -0.50, 6.70, True, "FwdFuselage_C", DAS, "das_2"),
         ("SNS_DAS_Aperture_R_03", 0.75, -5.45, True, "AftBody_C", DAS, "das_3"),
         ("SNS_DAS_Aperture_L_04", -0.75, -5.45, True, "AftBody_C", DAS, "das_4"),
         ("SNS_DAS_Aperture_C_05", 0.0, 1.85, True, "FwdFuselage_C", DAS, "das_5"),
@@ -167,9 +191,9 @@ def _sensor(name, matrix, extras, parent):
     return node
 
 
-def _build_sensors(groups, root):
+def _build_sensors(groups, painted, root):
     """Every window is one mesh: they never move and share a material."""
-    glass, painted, metal = Shell(), Shell(), Shell()
+    glass, metal = Shell(), Shell()
     for name, x, y, upper, group, extras, outline, crown in _windows():
         matrix = on_skin(x, y, upper)
         _sensor(name, matrix, extras, groups[group])
@@ -184,14 +208,14 @@ def _build_sensors(groups, root):
 
 def _build_irst(glass, painted, parent):
     """A small faceted turret ahead of the windscreen."""
-    matrix = on_skin(0, 6.62, True)
+    matrix = on_skin(0, 6.56, True)
     extras = {"sensor_type": "irst_eo", "sensor_id": "irst", "fov_deg_hint": 60}
     _sensor("SNS_IRST_C", matrix, extras, parent)
     base = np.array([(-0.075, -0.13), (0.075, -0.13), (0.10, 0.0), (0.055, 0.105), (-0.055, 0.105), (-0.10, 0.0)]) * 0.8
     top = base * 0.55 + (0, -0.030)
     low = _placed(matrix, np.column_stack([base * 1.14, np.full(6, -0.012)]))
     rim = _placed(matrix, np.column_stack([base * 1.08, np.full(6, 0.006)]))
-    _slab(low, rim, painted, uv=atlas.uv(0.3, 7.6, True))
+    _slab(low, rim, painted, uv=atlas.uv(0.25, 7.05, True))
     foot = _placed(matrix, np.column_stack([base, np.full(6, 0.004)]))
     crown = _placed(matrix, np.column_stack([top, np.full(6, 0.044)]))
     _slab(foot, crown, glass)
@@ -199,7 +223,7 @@ def _build_irst(glass, painted, parent):
 
 def _build_blades(painted, groups):
     """The identification antennas' blades, raked back."""
-    paint = atlas.uv(0.3, 7.6, True)
+    paint = atlas.uv(0.25, 7.05, True)
     for name, y, upper, group in (
         ("SNS_IFF_Blade_C_01", 0.62, True, "FwdFuselage_C"),
         ("SNS_IFF_Blade_C_02", -3.30, False, "AftBody_C"),
@@ -224,9 +248,9 @@ def _build_blades(painted, groups):
 def _build_air_data(metal, parent):
     """Pressure probes, static plates and the angle-of-attack vanes."""
     places = (
-        ("SNS_Pitot", 7.86, 0.04, ("R_01", "L_02"), "air_data", ("pitot_1", "pitot_2")),
-        ("SNS_Static", 7.60, 0.16, ("R_03", "L_04"), "air_data", ("static_1", "static_2")),
-        ("SNS_AoA_Vane", 7.68, 0.05, ("R", "L"), "aoa_vane", ("aoa_r", "aoa_l")),
+        ("SNS_Pitot", 7.30, 0.04, ("R_01", "L_02"), "air_data", ("pitot_1", "pitot_2")),
+        ("SNS_Static", 7.08, 0.16, ("R_03", "L_04"), "air_data", ("static_1", "static_2")),
+        ("SNS_AoA_Vane", 7.16, 0.05, ("R", "L"), "aoa_vane", ("aoa_r", "aoa_l")),
     )
     for name, y, below, letters, kind, identities in places:
         for side, letter, identity in zip((1, -1), letters, identities):
@@ -254,16 +278,19 @@ def _build_emitters(detail):
         if detail == 2:
             continue
         shell = Shell()
-        add_dome(shell, matrix, _polygon(12, 0.075, 0.30), 0.014, 0.3, rings=3, uv=atlas.uv(0.3, 7.6, True))
+        add_dome(shell, matrix, _polygon(12, 0.075, 0.30), 0.014, 0.3, rings=3, uv=atlas.uv(0.25, 7.05, True))
         shell.object(f"SNS_ESM_Cover_{letter}", [PAINT], control)
 
 
 # --- Radar --------------------------------------------------------------------
 
 
+RADAR_Y, RADAR_Z = layout.RADOME_Y + 0.17, -0.02
+
+
 def _build_radar(parent, detail):
     """The array behind the radome, on the bulkhead the radome closes on."""
-    y = 8.23
+    y = layout.RADOME_Y + 0.03
     count = (48, 32, 16)[detail]
     x = float(shape.edge_x(y)) * np.sin(np.linspace(-np.pi / 2, np.pi / 2, count)) * 0.985
     top, bottom = shape.upper_z(x, np.full(count, y)) - 0.012, shape.lower_z(x, np.full(count, y)) + 0.012
@@ -271,15 +298,14 @@ def _build_radar(parent, detail):
     rings = np.array([np.column_stack([x, np.full(count, y - 0.035), z]) for z in (top, bottom)])
     solids.strip(bulkhead, rings, np.tile([0, 1.0, 0], (2, count, 1)), np.zeros((2, count, 2)), False)
     bulkhead.object("AIRFRAME_RadarBulkhead_C", ["Bay_Primer"], parent)
-    control = rig.control("Radar_Array_C", (0, 8.36, -0.03), (-1, 0, 0), (-10, 10), "radar", "tilt_down", parent=parent)
-    # About +X a positive angle lifts what lies ahead: tilting down is about -X
+    control = rig.control("Radar_Array_C", (0, RADAR_Y, RADAR_Z), (1, 0, 0), (-10, 10), "radar", "tilt_down", parent=parent)
     extras = {"sensor_type": "radar_aesa", "sensor_id": "radar"}
-    rig.empty("SNS_Radar_Anchor_C", control, (0, 8.36, -0.03), {**extras, "fov_deg_hint": 120})
+    rig.empty("SNS_Radar_Anchor_C", control, (0, RADAR_Y, RADAR_Z), {**extras, "fov_deg_hint": 120})
     shell = Shell()
     angle = np.linspace(0, 2 * np.pi, count, endpoint=False)
-    ring = np.column_stack([0.36 * np.sin(angle), np.zeros(count), 0.235 * np.cos(angle) ])
-    for y_low, y_high, size in ((8.29, 8.37, 1.0), (8.37, 8.385, 0.93)):
-        low, high = ring * size + (0, y_low, -0.03), ring * size + (0, y_high, -0.03)
+    ring = np.column_stack([0.33 * np.sin(angle), np.zeros(count), 0.27 * np.cos(angle)])
+    for y_low, y_high, size in ((-0.07, 0.01, 1.0), (0.01, 0.025, 0.93)):
+        low, high = ring * size + (0, RADAR_Y + y_low, RADAR_Z), ring * size + (0, RADAR_Y + y_high, RADAR_Z)
         _slab(low, high, shell)
     node = shell.object("SNS_Radar_Array_C", [DARK], control)
     for key, value in {**extras, "anchor": "SNS_Radar_Anchor_C"}.items():
@@ -346,11 +372,12 @@ def _build_wingtips(groups):
 
 def build(groups, root, detail):
     """Everything that stands on the skin."""
-    _build_lights(groups, detail)
-    _build_sensors(groups, root)
+    painted = Shell()
+    _build_lights(groups, painted, detail)
+    _build_sensors(groups, painted, root)
     _build_emitters(detail)
     _build_radar(groups["FwdFuselage_C"], detail)
     _build_hardpoints(groups, detail)
     _build_wingtips(groups)
-    x = float(shape.edge_x(7.05))
-    rig.empty("HINGE_Probe_R", groups["FwdFuselage_C"], matrix=rig.frame((x, 7.05, 0), (0, 1, 0)))
+    x = float(shape.edge_x(6.70))
+    rig.empty("HINGE_Probe_R", groups["FwdFuselage_C"], matrix=rig.frame((x, 6.70, 0), (0, 1, 0)))

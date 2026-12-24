@@ -3,6 +3,11 @@
 from .. import rig
 from . import body, canopy, doors, fittings, skins, textures
 
+# What is only ever put on closed parts, or on skins seen from their own side
+ONE_SIDED = (
+    "Airframe_RAM_Grey", "Sensor_Window", "Light_Nav_Red", "Light_Nav_Green", "Light_White", "Light_Formation",
+)
+
 
 def build(root, detail=0):
     """Make the airframe under a root node at a level of detail."""
@@ -20,4 +25,6 @@ def build(root, detail=0):
     doors.build_airbrakes(cut, wings)
     canopy.build(cut, groups["FwdFuselage_C"])
     fittings.build(groups, root, detail)
+    for name in ONE_SIDED:
+        rig.material(name).use_backface_culling = True
     return groups

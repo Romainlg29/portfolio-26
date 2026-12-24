@@ -4,7 +4,7 @@ import numpy as np
 
 from .. import openings, rig
 from . import kit, liner, parts
-from .liner import FRAME, PRIMER, Well, skin_z
+from .liner import FRAME, Well, skin_z
 
 BAY = openings.WEAPON_BAY
 HALF_WIDTH = BAY["half_width"] + 0.012
@@ -100,7 +100,7 @@ def _piping(level):
         made.append(parts.loom(path, 0.010, level))
         if level.fine:
             for y in np.linspace(FRONT_Y - 0.4, AFT_Y + 0.4, 12):
-                made.append(kit.box((0.056, 0.012, 0.045), "Metal_Dark", 0.002).moved(side * (HALF_WIDTH - 0.045), y, roof - 0.072))
+                made.append(kit.box((0.056, 0.012, 0.045), "Metal_Dark", 0).moved(side * (HALF_WIDTH - 0.045), y, roof - 0.072))
     if level.fine:
         for index, (x, y, z) in HARDPOINTS.items():
             side = 1 if x > 0 else -1
@@ -133,7 +133,7 @@ def _launcher(drop, level):
         return kit.join(made)
     for y in (-0.18, 0.18):
         # Hooks for the store's lugs, and the pistons that push it away
-        made.append(kit.box((0.020, 0.050, 0.030), "Metal_Steel", 0.003).moved(0, y, 0.0155))
+        made.append(kit.box((0.020, 0.050, 0.030), "Metal_Steel", 0).moved(0, y, 0.0155))
         made.append(kit.lathe([(-0.002, 0), (-0.002, 0.018), (0.004, 0.018), (0.004, 0.011), (0.03, 0.011)], "Metal_Steel", 9).moved(0, y * 1.75, 0))
     if level.fine:
         for y in (-0.18, 0.18):

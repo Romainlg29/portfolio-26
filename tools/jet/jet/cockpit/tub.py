@@ -11,6 +11,7 @@ from .solids import (
     box,
     circle,
     grid,
+    inset,
     lathe,
     mirror_x,
     prism,
@@ -161,41 +162,51 @@ def _console_bodies(part, detail):
             screws(part, matrix, places, detail)
 
 
-def _wall_patch(side, y_range, share_range, lift, detail, inset=0.007):
-    """A padded panel standing off the side wall."""
-    y = np.linspace(*y_range, detail.steps(8))
-    y = np.concatenate([[y[0]], [y[0] + inset], y[1:-1], [y[-1] - inset], [y[-1]]])
-    shares = np.linspace(*share_range, detail.steps(4))
-    top, bottom = layout.ledge_z(y) - 0.016, _wall_bottom(y)
-    tall = (top - bottom).mean()
-    pad = inset / tall
-    shares = np.concatenate([[shares[0]], [shares[0] + pad], shares[1:-1], [shares[-1] - pad], [shares[-1]]])
-    rise = np.ones((len(y), len(shares)))
-    rise[[0, -1], :] = rise[:, [0, -1]] = 0
-    # Padding swells a little between its edges
-    swell = np.outer(np.sin(np.linspace(0, np.pi, len(y))), np.sin(np.linspace(0, np.pi, len(shares))))
-    x = _wall_x(y)[:, None] + 0.001 - (rise * lift + swell * lift * 0.5)
-    z = top[:, None] + (bottom - top)[:, None] * shares[None]
-    points = np.stack([x, np.repeat(y[:, None], len(shares), 1), z], -1)
-    solid = grid(points)
-    return solid if side > 0 else mirror_x(solid)
+# How far in from its edge, and how far off the wall, a pad's cover goes: a
+# rolled edge, then a seam
+PAD_PROFILE = (
+    (0.0, 0.0),
+    (0.0025, 0.0090),
+    (0.0060, 0.0120),
+    (0.0200, 0.0125),
+    (0.0215, 0.0105),
+    (0.0240, 0.0105),
+    (0.0255, 0.0125),
+)
+PAD_CORNER = 0.026
+
+
+def _wall_pad(start, end, detail):
+    """A padded panel with its corners cut, off the right wall."""
+    y = np.concatenate([[start], np.linspace(start + PAD_CORNER, end - PAD_CORNER, detail.pick(4, 2, 2)), [end]])
+    low = np.full_like(y, layout.CONSOLE_Z + 0.030)
+    high = layout.ledge_z(y) - 0.044
+    low[[0, -1]] += PAD_CORNER
+    high[[0, -1]] -= PAD_CORNER
+    # Counter-clockwise with y across and z up, which faces out of the aircraft
+    outline = np.vstack([np.stack([y, low], 1), np.stack([y, high], 1)[::-1]])
+    rings = []
+    for distance, lift in PAD_PROFILE if detail.is_hero else PAD_PROFILE[:4:2]:
+        along, height = inset(outline, distance).T
+        rings.append(np.stack([_wall_x(along) + 0.001 - lift, along, height], 1))
+    pad = grid(np.stack(rings), closed=True)
+    first, count, last = len(pad.vertices) - len(outline), len(y), len(outline) - 1
+    pad.faces += [(first + k, first + last - k, first + last - k - 1, first + k + 1) for k in range(count - 1)]
+    return pad
 
 
 def _wall_pads(part, detail):
     if detail.is_far:
         return
-    spans = ((3.42, 3.668), (3.676, 3.930), (3.938, 4.165))
-    for side in (-1, 1):
-        for start, end in spans:
-            part.add(_wall_patch(side, (start, end), (0.10, 0.86), 0.007, detail), "Cockpit_Interior")
-            if detail.is_hero:
-                spots = [
-                    (side * (float(_wall_x(at)) - 0.0065), at, float(layout.ledge_z(at)) - 0.016 - share)
-                    for at in (start + 0.016, end - 0.016)
-                    for share in (0.026,)
-                ]
-                for spot in spots:
-                    screws(part, basis(spot, (0, side, 0), (0, 0, 1)), [(0, 0)], detail, 0.0028)
+    for start, end in ((3.42, 3.668), (3.678, 3.928), (3.938, 4.165)):
+        _both_sides(part, _wall_pad(start, end, detail), "Cockpit_Rubber")
+        if not detail.is_hero:
+            continue
+        for side in (-1, 1):
+            for at in (start + 0.005, end - 0.005):
+                for height in (layout.CONSOLE_Z + 0.035, float(layout.ledge_z(at)) - 0.049):
+                    spot = (side * (float(_wall_x(at)) + 0.0005), at, height)
+                    screws(part, basis(spot, (0, side, 0), (0, 0, 1)), [(0, 0)], detail, 0.0032, "Metal_Steel")
     if detail.is_hero:
         _wall_lights(part, detail)
 
@@ -364,7 +375,7 @@ def _aft_deck(part, detail):
     crest = shape.upper_z(x, np.full_like(x, back)) - openings.RIM_DEPTH + 0.002
     foot = np.full_like(x, float(_deck_z(back)) - 0.01)
     wall = np.stack([np.stack([x, np.full_like(x, back), height], 1) for height in (foot, crest)])
-    part.add(grid(wall[::-1]).at((0, 0, 0)), "Cockpit_Grey")
+    part.add(grid(wall), "Cockpit_Grey")
     _deck_boxes(part, detail)
     if not detail.is_far:
         _deck_lines(part, detail)
@@ -460,7 +471,7 @@ def add_hoses(part, detail):
     if detail.is_far:
         return
     start = np.array([0.405, 3.475, layout.CONSOLE_Z])
-    part.add(connector(0.019, 0.030, detail).at(tuple(start)), "Cockpit_MetalDark")
+    part.add(connector(0.019, 0.030, detail, is_knurled=True).at(tuple(start)), "Cockpit_MetalDark")
     run = [
         start + (0, 0, 0.026),
         start + (-0.004, 0.012, 0.085),

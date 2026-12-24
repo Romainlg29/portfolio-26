@@ -128,20 +128,26 @@ def _nonslip():
     _surface("nonslip", grit, 0.75, 0.95 - 0.05 * np.clip(wear, 0, 2))
 
 
-def _glass():
-    """Finger smudges on the touchscreen."""
-    swirl = _noise(TILE, 200, 12, 21, slope=1.6)
-    prints = np.zeros((TILE, TILE))
-    random = np.random.default_rng(22)
-    y, x = np.mgrid[0:TILE, 0:TILE].astype(float)
-    for _ in range(26):
-        cx, cy = random.uniform(30, TILE - 30, 2)
-        distance = np.hypot((x - cx) / random.uniform(5, 8), (y - cy) / random.uniform(14, 20))
-        ridges = 0.6 + 0.4 * np.sin(np.hypot(x - cx, y - cy) * 1.7)
-        prints = np.maximum(prints, np.clip(1.2 - distance, 0, 1) * ridges)
-    rough = 0.09 + 0.03 * np.clip(swirl, 0, 2) + 0.16 * prints
-    ones = np.ones_like(rough)
-    _save("glass_orm", np.dstack([ones, rough, ones * 0]))
+def _glass(name, size_meters, prints, seed):
+    """An etched anti-glare screen: it blurs what it mirrors, and a few finger
+    marks blur it a little more. Nothing but roughness, so that it is as black
+    with them as without."""
+    per_meter = 1280
+    columns, rows = (round(each * per_meter) for each in size_meters)
+    random = np.random.default_rng(seed)
+    wiped = _noise(1024, 500, 90, seed + 1, slope=1.6)[:rows, :columns]
+    y, x = np.mgrid[0:rows, 0:columns] / per_meter
+    marks = np.zeros((rows, columns))
+    for _ in range(prints):
+        across, up = random.uniform(0.06, 0.94) * size_meters[0], random.uniform(0.1, 0.9) * size_meters[1]
+        lean = random.normal(0, 0.4)
+        dx, dy = x - across, y - up
+        along, aside = dy * np.cos(lean) + dx * np.sin(lean), dx * np.cos(lean) - dy * np.sin(lean)
+        away = np.hypot(aside / 0.0065, along / random.uniform(0.009, 0.013))
+        ridges = 0.75 + 0.25 * np.sin(np.hypot(aside, along * 0.8) / 0.0011 * np.pi)
+        marks = np.maximum(marks, np.clip(1.5 - 1.5 * away, 0, 1) * ridges * random.uniform(0.3, 1))
+    rough = 0.33 + 0.008 * np.clip(wiped, -2, 2) + 0.075 * marks
+    _save(f"{name}_orm", np.dstack([np.ones_like(rough), rough, np.zeros_like(rough)]))
 
 
 class _Sheet:
@@ -258,6 +264,8 @@ def _paint_cell(sheet, name):
             ]
             color.polygon(points, fill=_bytes((0.42, 0.02, 0.012)))
             sheet.text(at(x, y - 0.001), "!", 0.007, glow=0)
+        elif kind == "guard":
+            _guard(sheet, left, top, width, height, (cell.width, cell.height))
         elif kind == "worn":
             _worn(sheet, left, top, width, height)
 
@@ -321,6 +329,37 @@ def _worn(sheet, left, top, width, height):
         metal.ellipse(box, fill=230)
 
 
+def _guard(sheet, left, top, width, height, size_meters):
+    """A guard's faded red, rubbed down to primer and metal where a glove lifts
+    it and along the edges of its top."""
+    from .switches import GUARD_SIZE
+
+    margin = MARGIN_FILL
+    rows, columns = round(height) + 2 * margin, round(width) + 2 * margin
+    scale = width / size_meters[0]
+    x = np.abs((np.arange(columns)[None] + 0.5 - columns / 2) / scale)
+    y = (rows / 2 - np.arange(rows)[:, None] - 0.5) / scale
+    size = 1024
+    # Some of the wear is broad and some is chips
+    broad = _noise(size, 220, 40, 61, slope=1.2)[:rows, :columns]
+    chips = _noise(size, 26, 4, 62, slope=0.8)[:rows, :columns]
+    drag = _noise(size, 400, 6, 63, slope=0.9)[:rows, :columns]
+    edge = np.exp(-(((x - GUARD_SIZE[0] / 2 + 0.0015) / 0.0016) ** 2))
+    pulled = np.exp(-(((y + GUARD_SIZE[1] / 2 - 0.001) / 0.0040) ** 2)) * (x < 0.017)
+    wear = 0.95 * edge + 1.25 * pulled + 0.38 * chips + 0.20 * broad
+    primer = np.clip((wear - 0.72) / 0.12, 0, 1)[..., None]
+    metal = np.clip((wear - 1.18) / 0.15, 0, 1)
+    red = np.array([0.120, 0.0105, 0.0085]) * (1 + 0.16 * broad + 0.07 * drag)[..., None]
+    # Grime settles low on the sides and by the hinge
+    red = red * (1 - 0.45 * np.clip((x - 0.024) / 0.018, 0, 1) - 0.3 * np.clip((y - 0.012) / 0.02, 0, 1))[..., None]
+    color = red * (1 - primer) + np.array([0.050, 0.040, 0.034]) * primer
+    color = color * (1 - metal[..., None]) + np.array([0.15, 0.15, 0.155]) * metal[..., None]
+    coded = np.where(color <= 0.0031308, color * 12.92, 1.055 * np.clip(color, 1e-6, 1) ** (1 / 2.4) - 0.055)
+    corner = (round(left) - margin, round(top) - margin)
+    sheet.color.paste(Image.fromarray((np.clip(coded, 0, 1) * 255).astype(np.uint8)), corner)
+    sheet.metal.paste(Image.fromarray((metal * 210).astype(np.uint8)), corner)
+
+
 def _legends():
     sheet = _Sheet()
     for name in legends.CELLS:
@@ -357,7 +396,8 @@ def paint():
     _weave("fabric", 4, 0.75, 0.93, 7, twill=2)
     _weave("webbing", 8, 0.9, 0.90, 9, twill=2)
     _nonslip()
-    _glass()
+    _glass("glass", (0.80, 0.24), 13, 21)
+    _glass("glass_small", (0.104, 0.078), 1, 25)
     _legends()
 
 

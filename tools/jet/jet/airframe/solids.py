@@ -8,6 +8,8 @@ from . import atlas
 
 UP = np.array([0.0, 0.0, 1.0])
 STEP = 1e-3
+# How far a skin's edge is rounded where upper and lower skins meet
+EDGE_RADIUS = 0.007
 
 
 def unit(vectors):
@@ -174,17 +176,21 @@ def add_outline(shell, points, upper_height, lower_height, steps, closed):
     flat = points[:, :2]
     above = height_normals(upper_height, flat - out[:, :2] * 2 * STEP)
     below = -height_normals(lower_height, flat - out[:, :2] * 2 * STEP)
-    radius = np.maximum((top - bottom) / 2, 1e-4)
+    half_height = np.maximum((top - bottom) / 2, 1e-4)
     middle = (top + bottom) / 2
-    for half, angles in ((True, np.linspace(0, np.pi / 2, steps + 1)), (False, np.linspace(np.pi / 2, np.pi, steps + 1))):
+    # A thin edge is round, a thick one a flat plate with its corners broken
+    radius = np.minimum(half_height, EDGE_RADIUS)
+    for sign, lean, half in ((1, above, True), (-1, below, False)):
         rings, facings, travelled = [], [], []
-        for angle in angles:
+        for angle in np.linspace(0, np.pi / 2, steps + 1):
             ring = points + out * (radius * np.sin(angle) * reach)[:, None]
-            ring[:, 2] = middle + radius * np.cos(angle)
+            ring[:, 2] = middle + sign * (half_height - radius * (1 - np.cos(angle)))
             rings.append(ring)
-            lean = above * max(np.cos(angle), 0) + below * max(-np.cos(angle), 0)
-            facings.append(unit(lean + out * np.sin(angle)))
-            travelled.append(radius * (angle if half else np.pi - angle))
+            facings.append(unit(lean * np.cos(angle) + out * np.sin(angle)))
+            travelled.append(radius * angle)
+        rings.append(np.column_stack([rings[-1][:, :2], middle]))
+        facings.append(out)
+        travelled.append(travelled[-1] + half_height - radius)
         uvs = unrolled(points, out, np.array(travelled), half)
         strip(shell, np.array(rings), np.array(facings), uvs, closed)
 

@@ -223,7 +223,7 @@ def _bomb(level):
 def _trolley(level):
     """A low cart: a welded frame, two saddles, four castors and a tow bar."""
     deck, half_width, half_length = 0.205, 0.29, 0.86
-    steel, dark = "Metal_Dark", "Rubber"
+    steel = "Metal_Dark"
     bevel = 0.004 if level.fair else 0
     made = []
     for side in (-1, 1):

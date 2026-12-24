@@ -6,9 +6,8 @@ from mathutils import Matrix
 from .solids import Solid, basis, box, circle, curve, joined, lathe, loft, sweep
 
 
-def screw(radius, detail):
-    """A flush screw head with a hexagonal socket, its face just proud."""
-    sides = detail.pick(8, 6, 6)
+def screw(radius, detail, sides=6):
+    """A flush screw head sunk in the middle, its face just proud."""
     height = radius * 0.32
     if not detail.is_hero:
         rim = circle(radius, sides)
@@ -16,19 +15,21 @@ def screw(radius, detail):
     return lathe(
         [
             (radius * 1.02, 0),
-            (radius * 0.90, height),
-            (radius * 0.52, height),
-            (radius * 0.44, height * 0.1),
+            (radius * 0.88, height),
+            (radius * 0.45, height * 0.2),
         ],
         sides,
     )
 
 
-def screws(part, matrix, places, detail, radius=0.0026, material="Cockpit_MetalDark"):
+def screws(part, matrix, places, detail, radius=0.0026, material="Cockpit_MetalDark", sides=6):
     """Screws on a surface whose frame is `matrix`, at (x, y) or (x, y, z)."""
     if detail.is_far:
         return
-    head = screw(radius, detail)
+    head = screw(radius, detail, sides if detail.is_hero else 6)
+    if not detail.is_hero:
+        # Flat, bright steel would flash where a dished head stays dark
+        material = "Cockpit_MetalDark"
     for index, place in enumerate(places):
         place = tuple(place) + (0,) * (3 - len(place))
         turned = Matrix.Rotation(index * 2.4, 4, "Z")
@@ -50,9 +51,9 @@ def stitches(part, path, normals, detail, pitch=0.0065, material="Seat_Harness")
     normals = np.asarray(normals, float)
     along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
     count = int(along[-1] / pitch)
+    # Thinner than a pixel from the pilot's eye: only its top is made
     thread = box((0.0008, pitch * 0.62, 0.0008), bevel=0)
-    # Its underside and ends are never seen
-    thread.faces = [thread.faces[index] for index in (1, 3, 5)]
+    thread = Solid(thread.vertices[4:], [(0, 1, 2, 3)])
     for index in range(count):
         at = (index + 0.5) * pitch
         point = [np.interp(at, along, path[:, k]) for k in range(3)]
@@ -74,10 +75,12 @@ def ribbed_hose(points, radius, detail, pitch=0.0075):
     return sweep(curve(points, rings), circle(radius, detail.sides(10)), scale=scale)
 
 
-def connector(radius, length, detail):
+def connector(radius, length, detail, is_knurled=False):
     """A round electrical or gas connector standing along Z: a flange, a
-    knurled collar and a back shell."""
-    sides = detail.sides(16)
+    collar and a back shell."""
+    if not detail.is_hero:
+        return lathe([(radius * 1.25, 0), (radius, length * 0.14), (radius * 0.72, length)], 6)
+    sides = detail.sides(16 if is_knurled else 10)
     parts = [
         lathe(
             [
@@ -91,7 +94,7 @@ def connector(radius, length, detail):
             sides,
         )
     ]
-    if detail.is_hero:
+    if is_knurled:
         for index in range(10):
             angle = index * np.pi / 5
             rib = box((radius * 0.18, radius * 0.18, length * 0.32))
@@ -99,7 +102,7 @@ def connector(radius, length, detail):
     return joined(*parts)
 
 
-def strap(path, normals, width, thickness=0.0022, edge=0.0):
+def strap(path, normals, width, thickness=0.0022, edge=0.0, is_open_below=False):
     """Webbing along a path, its flat against the surface below.
 
     UVs run along the strap, so the weave does too.
@@ -109,13 +112,27 @@ def strap(path, normals, width, thickness=0.0022, edge=0.0):
     tangent = np.gradient(path, axis=0)
     side = np.cross(tangent, normals)
     side /= np.linalg.norm(side, axis=1)[:, None]
+    # Round a sharp bend the given normals may turn over: the webbing does not
+    turned = np.cumprod(np.r_[1, np.where((side[1:] * side[:-1]).sum(axis=1) < 0, -1, 1)])
+    side = side * turned[:, None]
+    normals = np.cross(side, tangent)
+    normals /= np.linalg.norm(normals, axis=1)[:, None]
     half = width / 2
     # Clockwise from the start of the strap, underside last
-    section = [(-half, 0.0), (-half, thickness), (0, thickness + edge), (half, thickness), (half, 0.0)]
+    section = [(-half, 0.0), (-half, thickness), (half, thickness), (half, 0.0)]
+    across = [-half, -half + thickness, half - thickness, half, 3 * half]
+    if edge:
+        section.insert(2, (0, thickness + edge))
+        across.insert(2, 0)
     rings = np.stack([path + side * x + normals * z for x, z in section], 1)
     along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
-    across = [-half, -half + thickness, 0, half - thickness, half, 3 * half]
-    return loft(rings, uv=[[(x, y) for x in across] for y in along])
+    made = loft(rings, uv=[[(x, y) for x in across] for y in along])
+    if is_open_below:
+        # Where the strap twists, its underside would come up through its top
+        round_it, ends = len(section), len(section) * (len(path) - 1)
+        kept = [k for k in range(len(made.faces)) if k >= ends or k % round_it != round_it - 1]
+        made = Solid(made.vertices, [made.faces[k] for k in kept], [made.uvs[k] for k in kept])
+    return made
 
 
 def ladder_buckle(width, detail):

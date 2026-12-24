@@ -79,8 +79,6 @@ class Scissor:
     knee: Vector
 
 
-
-
 def scissor(name, upper_parent, upper_at, lower_parent, lower_at, knee_at, knee_way, hinge=(1, 0, 0)):
     """The two arms' nodes, each with its Z towards the knee."""
     upper_at, lower_at, knee_at = Vector(upper_at), Vector(lower_at), Vector(knee_at)
@@ -123,7 +121,8 @@ def _turn(node, parent, target, hinge):
     origin = (parent @ node.matrix_basis).translation
     world = _aimed(origin, target, hinge)
     node.rotation_mode = "QUATERNION"
-    turned = (parent.inverted() @ world).to_quaternion()
+    # Under a mirrored parent the node keeps a mirroring scale: only the turn
+    turned = (parent.inverted() @ world).decompose()[1]
     # The nearer of the two quaternions, so that keys do not go the long way
     if turned.dot(node.rotation_quaternion) < 0:
         turned.negate()

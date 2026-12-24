@@ -9,7 +9,7 @@ from .. import openings, shape
 # Half the gap round a moving part, and the bevel its edges are rounded by
 HALF_GAP = 0.0025
 BEVEL = 0.0025
-RADOME_Y = 8.20
+RADOME_Y = 7.50
 # Where the deck ahead of the nacelles' end and the one aft of it are level
 NACELLE_END_X = 1.58
 
@@ -107,31 +107,41 @@ def airbrakes():
 def outline():
     """The whole planform, clockwise from the nose's tip."""
     right = np.vstack(
-        [shape.LEADING_EDGE, shape.TIP[1:], shape.TRAILING_EDGE[1:], shape.TAIL[1:]]
+        [shape.LEADING_EDGE, shape.TIP[1:], shape.TRAILING_EDGE[1:], shape.TAIL_EDGE[1:]]
     )
     left = right[1:-1][::-1] * (-1, 1)
     return np.vstack([right, left])
 
 
+# The lips' saw teeth: how many, how deep, and the shares of the edge they
+# take up. The outer lip's stand as large as the doors'
+OUTER_LIP_TEETH = (8, 0.070, 0.055, 0.95)
+LOWER_LIP_TEETH = (9, 0.055, 0.05, 0.92)
+
+
 def mouth(side=1):
     """The intake's opening in the underside, its lips in saw teeth."""
     a, b, c, d = openings.INTAKE_MOUTH[:, :2]
-    teeth = [_teeth(b, c, 5, 0.22), _teeth(c, d, 10, 0.08)]
+    teeth = [_teeth(b, c, *OUTER_LIP_TEETH), _teeth(c, d, *LOWER_LIP_TEETH)]
     beyond = np.array([b + (0.25, 0.10), a + (0.25, 0.30)])
     return np.vstack([a[None], beyond[::-1], *teeth, d[None]]) * (side, 1)
 
 
-def _teeth(start, end, count, first, depth=0.045):
+def _teeth(start, end, count, depth, first, last):
     """A lip's edge with teeth standing forward out of it, but at its ends."""
-    steps = np.linspace(first, 0.86, 2 * count + 1)
+    steps = np.linspace(first, last, 2 * count + 1)
     points = start + (end - start) * steps[:, None]
-    points[1::2, 1] += depth
+    # By the chine the mouth is a narrow corner: the first teeth are smaller
+    top = openings.INTAKE_MOUTH[:2, :2]
+    slope = (top[1, 1] - top[0, 1]) / (top[1, 0] - top[0, 0])
+    room = top[0, 1] + (points[1::2, 0] - top[0, 0]) * slope - points[1::2, 1]
+    points[1::2, 1] += np.minimum(depth, 0.6 * room)
     return np.vstack([start, points])
 
 
 def radome():
     """Everything ahead of the radome's joint."""
-    return np.array([(-1.0, RADOME_Y), (1.0, RADOME_Y), (1.0, 10.2), (-1.0, 10.2)])
+    return np.array([(-1.0, RADOME_Y), (1.0, RADOME_Y), (1.0, 9.2), (-1.0, 9.2)])
 
 
 def nacelle_end():

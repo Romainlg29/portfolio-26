@@ -12,7 +12,7 @@ from . import legends
 from .fittings import corner_places, screws
 from .panels import PANELS
 from .part import Part
-from .solids import basis, box, grid, joined, lathe, loft, prism, round_rectangle
+from .solids import Solid, basis, box, grid, joined, lathe, loft, prism, round_rectangle
 
 PLATE = 0.0035
 PRESS_METERS = 0.003
@@ -43,7 +43,7 @@ def hit(parent, ctrl_id, size, matrix):
     return node.finish(f"CKPT_Hit_{ctrl_id}", parent, {"hit_for": ctrl_id}, shaded=False)
 
 
-def visible(part, control, name, ctrl_id, kind, label, hit_id=None, **extras):
+def visible(part, control, name, ctrl_id, kind, label, detail, hit_id=None, **extras):
     """A control's visible mesh, with what an app reads off it."""
     return part.finish(
         name,
@@ -54,7 +54,8 @@ def visible(part, control, name, ctrl_id, kind, label, hit_id=None, **extras):
             "ctrl_kind": kind,
             "label": label,
             "ctrl_node": control.name,
-            "hit_mesh": f"CKPT_Hit_{hit_id or ctrl_id}",
+            # Far off there are no hit meshes to name
+            **({} if detail.is_far else {"hit_mesh": f"CKPT_Hit_{hit_id or ctrl_id}"}),
             **extras,
         },
     )
@@ -66,7 +67,11 @@ def knob_solids(size, detail):
     radius, height = 0.0088 * size, 0.0165 * size
     if detail.is_far:
         return [(lathe([(radius, 0), (radius, height)], 6), "plain")]
-    ribs = detail.pick(18, 9, 6)
+    if not detail.is_hero:
+        body = lathe([(radius * 1.32, 0), (radius * 1.02, height * 0.26), (radius * 0.9, height)], 8)
+        line = box((0.0016, radius * 0.75, 0.0), (0, radius * 0.40, height + 0.0002))
+        return [(body, "plain"), (Solid(line.vertices[4:], [(0, 1, 2, 3)]), "white")]
+    ribs = 14
     angle = np.linspace(0, 2 * np.pi, ribs * 2, endpoint=False)
     grip = np.where(np.arange(ribs * 2) % 2, radius, radius * 0.92)
     rings = []
@@ -78,7 +83,7 @@ def knob_solids(size, detail):
         )
     skirt = lathe(
         [(radius * 1.32, 0), (radius * 1.30, height * 0.12), (radius * 1.02, height * 0.26)],
-        detail.sides(24),
+        detail.sides(18),
         cap_end=False,
     )
     line = joined(
@@ -89,9 +94,12 @@ def knob_solids(size, detail):
 
 
 def toggle_base(detail):
-    parts = [lathe([(0.0068, 0), (0.0068, 0.0020), (0.0062, 0.0024)], 6)]
-    parts.append(lathe([(0.0046, 0.0020), (0.0046, 0.0058), (0.0040, 0.0064)], detail.sides(12)))
-    return joined(*parts)
+    if not detail.is_hero:
+        return lathe([(0.0068, 0), (0.0058, 0.0024), (0.0040, 0.0064)], 5)
+    return joined(
+        lathe([(0.0068, 0), (0.0068, 0.0020), (0.0062, 0.0024)], 6),
+        lathe([(0.0046, 0.0020), (0.0046, 0.0058), (0.0040, 0.0064)], 10),
+    )
 
 
 def toggle_bat(detail):
@@ -104,13 +112,25 @@ def toggle_bat(detail):
         (0.0022, 0.0234),
         (0.0008, 0.0240),
     ]
-    return lathe(profile if not detail.is_far else [profile[0], profile[3]], detail.sides(10))
+    chosen = detail.pick(profile, [profile[0], profile[3], profile[4]], [profile[0], profile[3]])
+    return lathe(chosen, detail.pick(8, 4, 6))
 
 
 def button_cap(label, size, height, detail):
     """A cap with its legend, its sides drawn in a little."""
-    outline = round_rectangle(size[0] - 0.0004, size[1] - 0.0004, 0.0018, detail.pick(3, 1, 1))
-    return prism(outline, height, 0.0010, detail.fine_bevel).planar()
+    width, length, radius = size[0] - 0.0004, size[1] - 0.0004, 0.0018
+    bevel = 0.0009 if detail.is_hero else 0
+    rings = [(0, 0.0), (0, height - bevel)] + ([(bevel, height)] if bevel else [])
+    outline = [
+        np.column_stack(
+            [
+                round_rectangle(width - 2 * inset, length - 2 * inset, radius - inset, detail.pick(2, 1, 1)),
+                np.full(4 * detail.pick(3, 2, 2), z),
+            ]
+        )
+        for inset, z in rings
+    ]
+    return loft(outline, cap_start=False).planar()
 
 
 def lamp_cell(label):
@@ -161,9 +181,8 @@ def guard_lid(detail):
     for start, flip in ((0, False), (last, True)):
         for index in range(half_count - 1):
             face = (start + index, start + index + 1, start + count - 2 - index, start + count - 1 - index)
-            edges.append(face[::-1] if flip else face)
+            edges.append(face if flip else face[::-1])
     shell.faces += edges
-    shell.uvs = None
     lip = box(
         (width * 0.92, 0.0018, height * 0.50), (0, -length + 0.0009, height * 0.52), 0.0006, detail.fine_bevel
     )
@@ -172,7 +191,16 @@ def guard_lid(detail):
         box((width * 0.62, 0.0014, 0.0012), (0, -length * share, height * 0.985), 0.0004, detail.fine_bevel)
         for share in np.linspace(0.62, 0.86, detail.pick(5, 0, 0))
     ]
-    return joined(shell, lip, tab, *ribs)
+    lid = joined(shell, lip, tab, *ribs)
+    # Unfolded: the top in the middle of its cell, a side to either hand
+    return lid.mapped(
+        lambda at: np.column_stack(
+            [
+                at[:, 0] + np.sign(at[:, 0]) * np.maximum(height * 0.96 - at[:, 2], 0),
+                at[:, 1] + length / 2,
+            ]
+        )
+    )
 
 
 # --- Items ---------------------------------------------------------------------------
@@ -184,7 +212,9 @@ def add_panel(part, parent, name, matrix, detail, corner=0.004):
     face = matrix @ Matrix.Translation((0, 0, PLATE))
     if not detail.is_far:
         between = 1 if panel.length > 0.14 else 0
-        screws(part, face, corner_places(panel.width, panel.length, 0.0062, -0.0002, between), detail)
+        screws(
+            part, face, corner_places(panel.width, panel.length, 0.0062, -0.0002, between), detail, sides=8
+        )
     for item in panel.items:
         spot = face @ Matrix.Translation((item.x, item.y, 0))
         ITEMS[item.kind](part, parent, item, spot, detail)
@@ -208,7 +238,7 @@ def _knob(part, parent, item, spot, detail):
     own = Part()
     for solid, cell in solids:
         own.add(solid.at(spot), "Button_Plastic", cell)
-    visible(own, node, f"CKPT_{item.control}", ctrl_id, "rotary", LABELS.get(item.control, item.label))
+    visible(own, node, f"CKPT_{item.control}", ctrl_id, "rotary", LABELS.get(item.control, item.label), detail)
     hit(node.parent, ctrl_id, (0.036, 0.036, 0.028), spot @ Matrix.Translation((0, 0, 0.011)))
 
 
@@ -242,7 +272,7 @@ def _button(part, parent, item, spot, detail):
     own = Part()
     glows = item.label in ("MENU", "WPN")
     own.add(cap, "Button_Glow" if glows else "Button_Plastic", f"cap_{item.label}")
-    visible(own, node, f"CKPT_{item.control}", ctrl_id, "button", item.label)
+    visible(own, node, f"CKPT_{item.control}", ctrl_id, "button", item.label, detail)
     hit(
         node.parent, ctrl_id, (width + 0.012, length + 0.012, 0.020), spot @ Matrix.Translation((0, 0, 0.006))
     )
@@ -267,14 +297,13 @@ def _toggle(part, parent, item, spot, detail):
 def _lamp(part, parent, item, spot, detail):
     if detail.is_far:
         return
-    sides = detail.sides(12)
-    part.add(
-        lathe([(0.0050, 0), (0.0049, 0.0022), (0.0040, 0.0028), (0.0037, 0.0018)], sides, cap_end=False).at(
-            spot
-        ),
-        "Cockpit_MetalDark",
-    )
-    lens = lathe([(0.0037, 0.0016), (0.0028, 0.0026), (0.0012, 0.0031)], sides)
+    sides = detail.pick(10, 5, 6)
+    bezel = [(0.0050, 0), (0.0049, 0.0022), (0.0040, 0.0028), (0.0037, 0.0018)]
+    dome = [(0.0037, 0.0016), (0.0028, 0.0026), (0.0012, 0.0031)]
+    if not detail.is_hero:
+        bezel, dome = [bezel[0], bezel[2]], [(0.0040, 0.0027), (0.0012, 0.0033)]
+    part.add(lathe(bezel, sides, cap_end=False).at(spot), "Cockpit_MetalDark")
+    lens = lathe(dome, sides)
     part.add(lens.at(spot), "Panel_Black", lamp_cell(item.label))
 
 
@@ -308,6 +337,7 @@ def _guard(part, parent, item, spot, detail):
         toggle_id,
         "toggle",
         item.label,
+        detail,
         positions=[-25, 25],
         guarded_by=guard_id,
         **states,
@@ -327,8 +357,8 @@ def _guard(part, parent, item, spot, detail):
         ctrl_id=guard_id,
     )
     own = Part()
-    own.add(guard_lid(detail).at(hinge), "Guard_Red")
-    visible(own, guard, f"CKPT_Guard_{name}", guard_id, "guard", f"{item.label} guard", guards=toggle_id)
+    own.add(guard_lid(detail).at(hinge), "Guard_Red", "guard")
+    visible(own, guard, f"CKPT_Guard_{name}", guard_id, "guard", f"{item.label} guard", detail, guards=toggle_id)
     width, length, height = GUARD_SIZE
     hit(
         guard.parent,

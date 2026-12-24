@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 80,
+  "ignorePatterns": [
+    "**/dist",
+    "**/node_modules",
+    "app",
+    "assets",
+    "tools/jet",
+    "tools/hangar",
+    "tools/oxlint-aeronautic",
+    "apps/portfolio/public",
+    "pnpm-lock.yaml"
+  ]
+}

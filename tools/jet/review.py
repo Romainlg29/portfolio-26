@@ -23,12 +23,12 @@ dark=[];studio=[]
 def area(loc,rot,sx,sy,e,grp):
     l=bpy.data.lights.new('a','AREA'); l.shape='RECTANGLE'; l.size=sx; l.size_y=sy; l.energy=e; o=bpy.data.objects.new('a',l); o.location=loc; o.rotation_euler=rot; S.collection.objects.link(o); grp.append(o)
 for x in(-2.6,2.6):
-    for i in range(6): area((x,8-i*3.6,5.2),(0,0,0),.18,3.0,170,dark)
-area((5,9,9),(-.6,.45,0),6,6,1500,studio); area((-9,2,6),(0,-.95,0),5,5,700,studio); area((0,-14,6),(1.1,0,0),6,4,700,studio)
+    for i in range(6): area((x,8-i*3.6,5.2),(0,0,0),.18,3.0,24,dark)
+area((5,9,9),(-.6,.45,0),6,6,1500,studio); area((-9,2,6),(0,-.95,0),5,5,700,studio); area((0,-14,6),(1.1,0,0),6,4,700,studio); area((0,0,-2.3),(math.pi,0,0),7,14,260,studio)
 cam=bpy.data.objects.new('c',bpy.data.cameras.new('c')); S.collection.objects.link(cam); S.camera=cam
 S.render.engine='CYCLES'; S.cycles.samples=32; S.cycles.use_denoising=True; S.cycles.max_bounces=6; S.render.threads_mode="FIXED"; S.render.threads=2; S.render.resolution_x=1280; S.render.resolution_y=720; S.view_settings.view_transform='AgX'
 V={ # eye,target,lens,mode
-'hero':((-8.2,14.2,-.55),(-.3,2.6,-.35),40,'d'),'hero_studio':((-8.2,14.2,-.55),(-.3,2.6,-.35),40,'s'),
+'hero':((-8.6,15.2,-.5),(-.6,3.4,-.45),34,'d'),'hero_studio':((-8.6,15.2,-.5),(-.6,3.4,-.45),34,'s'),
 'nose':((-3.6,11.5,.7),(-.4,6,.1),50,'d'),'nose_studio':((-3.6,11.5,.7),(-.4,6,.1),50,'s'),
 'intake':((-4.6,7.6,-.4),(-1.4,2.6,-.2),50,'s'),'gear':((-4.2,.2,-1.7),(-1.7,-2.6,-1.4),45,'s'),'nosegear':((-2.2,8.6,-1.8),(0,6.1,-1.3),45,'s'),
 'rear':((-6.5,-14,2.2),(0,-5,0),45,'d'),'rear_studio':((-6.5,-14,2.2),(0,-5,0),45,'s'),'nozzle':((-2.6,-10,1),(-.6,-7,.05),50,'s'),

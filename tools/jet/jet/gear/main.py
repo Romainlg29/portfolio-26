@@ -1,41 +1,77 @@
-"""The main legs: cantilevered struts with the wheel outboard.
+"""The main legs: cranked struts with the wheel close under the fold's axis.
 
 Modelled for the right side in the leg's own frame, with the origin on the
 fold's axis, +X outboard, +Y forward and +Z up, and mirrored for the left.
+
+The tyre is wider across than the doors, so it goes through them on edge and
+only then turns, until it lies along the belly's flank: 36 degrees, not the
+reference's 90, which would want 0.82 m between the duct and the flank.
 """
 
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 from .. import rig
 from . import kit, links, parts, wheels
 
 PIVOT = np.array((1.44, -2.55, -0.05))
 GROUND_Z = -2.426
-WHEEL_OUTBOARD = 0.200
+# The tyre's outer face has to pass inside the doors' hinge
+WHEEL_OUTBOARD = 0.139
+# The strut hangs inboard of the axis it turns about, to clear the tyre
+STRUT_X = -0.105
 AXLE_DROP = -GROUND_Z + PIVOT[2] - wheels.MAIN.axle_height
+STOWED_FOLD_DEGREES = 84.0
+STOWED_TWIST_DEGREES = 36.0
 # How far the strut closes up to fit its well
 STOWED_OLEO = -0.30
-STRUT_FOOT = 1.50
-UPPER_SCISSOR, LOWER_SCISSOR = np.array((0, 0.098, -1.40)), np.array((0, 0.098, -1.925))
-SCISSOR_ARM = 0.272
-JACK_TOP, JACK_FOOT = np.array((-0.128, 0.93, 0.085)), np.array((-0.128, 0.085, -0.235))
-STAY_TOP, STAY_FOOT = np.array((0.128, 0.76, 0.085)), np.array((0.128, 0.085, -0.235))
-UPLOCK_PIN = np.array((-0.112, -0.036, -1.455))
-# Where round the strut its lines run, from outboard towards forward
-BRAKE_LINE_DEGREES = (135, 154)
-LOOM_DEGREES = 172
+STRUT_RADIUS = 0.078
+PISTON_RADIUS = 0.055
+STRUT_FOOT = 1.46
+FORK_TOP = -1.80
+SCISSOR_ARM = 0.252
+# Both outboard, clear of the strut that comes to lie inboard of them
+JACK_TOP, JACK_FOOT = np.array((0.118, 0.93, 0.085)), np.array((0.118, 0.085, -0.235))
+STAY_TOP, STAY_FOOT = np.array((0.194, 0.76, 0.085)), np.array((0.194, 0.085, -0.235))
+# The drag brace: from the well down to a stub on the strut's inboard side.
+# Its knee breaks aft, and hangs below the stowed leg
+DRAG_TOP, DRAG_FOOT = np.array((-0.245, 0.55, 0.045)), np.array((-0.245, 0.0, -1.20))
+DRAG_UPPER_SHARE = 0.51
+DRAG_KNEE_WAY = (0, -0.82, -0.57)
+# Where round the strut its fittings stand, from outboard towards forward. The
+# aft ones open down into the well when stowed, and the uplock's pin is on top
+UPLOCK_DEGREES = 126
+BRAKE_LINE_DEGREES = (82, 98)
+LOOM_DEGREES = 152
+SCISSOR_DEGREES = 282
+BRACE_DEGREES = 302
 # The cross shaft's ends in its bearings, inboard and outboard
 SHAFT_ENDS = (-0.262, 0.262)
-STOWED_FOLD_DEGREES = 90.0
+
+
+def out_of_strut(degrees):
+    """The way out from the strut's axis."""
+    return np.array((np.cos(np.radians(degrees)), np.sin(np.radians(degrees)), 0.0))
+
+
+def on_strut(radius, degrees, z):
+    """A point off the strut's own axis, in the leg's frame."""
+    return out_of_strut(degrees) * radius + (STRUT_X, 0, z)
+
+
+UPLOCK_PIN = on_strut(0.118, UPLOCK_DEGREES, -0.90)
+UPPER_SCISSOR, LOWER_SCISSOR = (on_strut(0.112, SCISSOR_DEGREES, z) for z in (-1.36, -1.835))
+SCISSOR_WAY, SCISSOR_HINGE = out_of_strut(SCISSOR_DEGREES), out_of_strut(SCISSOR_DEGREES + 90)
+BRACE_TOP, BRACE_FOOT = on_strut(0.172, BRACE_DEGREES, -0.500), on_strut(0.118, BRACE_DEGREES, -1.10)
+BRACE_HINGE = out_of_strut(BRACE_DEGREES + 90)
 
 
 def stowed(point):
     """Where a point of the strut, in the leg's frame, is with the gear up."""
-    x, y, z = point
-    # The twist takes outboard aft and forward outboard; the fold takes down
-    # forward and aft down
-    return PIVOT + np.array((y, -z, -x))
+    turn = Matrix.Rotation(np.radians(STOWED_FOLD_DEGREES), 3, "X") @ Matrix.Rotation(
+        -np.radians(STOWED_TWIST_DEGREES), 3, "Z"
+    )
+    return PIVOT + np.array(turn @ Vector(point))
 
 
 def build(root, detail):
@@ -58,8 +94,11 @@ def _leg(root, level, shapes, side, letter):
 
     name = f"Gear_Main_{letter}"
     fold = rig.control(f"{name}_Fold", pivot, (1, 0, 0), (0, 98), "gear", "retract", root)
-    # The left leg turns the other way, so that both brakes stow on top
-    twist = rig.control(f"{name}_Twist", pivot, (0, 0, -side), (0, 90), "gear", "stow_rotate", fold, (0, 1, 0))
+    twist = rig.control(f"{name}_Twist", pivot, (0, 0, -1), (0, 90), "gear", "stow_rotate", fold, (0, 1, 0))
+    if side < 0:
+        # The reference has both axes down, and the legs must turn opposite
+        # ways: the left hinge's frame is the right one's mirror image
+        twist.parent.matrix_basis = twist.parent.matrix_basis @ Matrix.Diagonal((1, -1, 1, 1))
     oleo = rig.control(f"{name}_Oleo", pivot, (0, 0, -1), (-0.35, 0), "gear", "extend", twist, (0, 1, 0),
                        kind="translation", unit="m")
     wheel = rig.control(f"{name}_Wheel", world((WHEEL_OUTBOARD, 0, -AXLE_DROP)), (-1, 0, 0), (-360, 360),
@@ -74,6 +113,7 @@ def _leg(root, level, shapes, side, letter):
     put("Tire", "tire", wheel)
     put("Wheel", "wheel", wheel)
     _scissor(level, name, letter, world, twist, oleo)
+    _drag_brace(level, name, letter, world, root, twist)
     if level.fair:
         _jacks(level, name, letter, world, root, mount)
 
@@ -81,13 +121,66 @@ def _leg(root, level, shapes, side, letter):
 def _scissor(level, name, letter, world, twist, oleo):
     middle = (UPPER_SCISSOR + LOWER_SCISSOR) / 2
     half = np.linalg.norm(UPPER_SCISSOR - LOWER_SCISSOR) / 2
-    knee = middle + (0, np.sqrt(SCISSOR_ARM**2 - half**2), 0)
+    knee = middle + SCISSOR_WAY * np.sqrt(SCISSOR_ARM**2 - half**2)
+    mirror = np.array((1 if letter == "R" else -1, 1, 1))
     upper, lower = links.scissor(
-        f"{name}_Scissor", twist, world(UPPER_SCISSOR), oleo, world(LOWER_SCISSOR), world(knee), (0, 1, 0)
+        f"{name}_Scissor", twist, world(UPPER_SCISSOR), oleo, world(LOWER_SCISSOR), world(knee),
+        SCISSOR_WAY * mirror, SCISSOR_HINGE * mirror,
     )
     for node, end, suffix in ((upper, True, "Upper"), (lower, False, "")):
         arm = scissor_arm(SCISSOR_ARM, 0.050, 0.030, end, level)
         kit.place(f"GEAR_Main_TorqueLink{suffix}_{letter}", arm.at(rig.world_matrix(node)), node)
+
+
+def _drag_brace(level, name, letter, world, root, twist):
+    """Two arms, all but straight with the leg down, that fold under it."""
+    length = np.linalg.norm(DRAG_TOP - DRAG_FOOT)
+    # A hair longer than the gap, or the knee could go either way
+    upper_length, lower_length = (1.0015 * length * share for share in (DRAG_UPPER_SHARE, 1 - DRAG_UPPER_SHARE))
+    along_ = (DRAG_FOOT - DRAG_TOP) / length
+    share = (upper_length**2 - lower_length**2 + length**2) / (2 * length)
+    out = np.sqrt(upper_length**2 - share**2)
+    knee = DRAG_TOP + along_ * share + np.array((0, along_[2], -along_[1])) * out
+    upper, lower = links.scissor(
+        f"{name}_DragBrace", root, world(DRAG_TOP), twist, world(DRAG_FOOT), world(knee), DRAG_KNEE_WAY
+    )
+    for node, reach, forked, title in ((upper, upper_length, False, "Upper"), (lower, lower_length, True, "")):
+        arm = _drag_arm(reach, forked, level)
+        kit.place(f"GEAR_Main_DragBrace{title}_{letter}", arm.at(rig.world_matrix(node)), node)
+
+
+def _drag_arm(length, forked, level):
+    """A channelled arm along Z from its eye at the origin to the knee."""
+    eye = 0.036
+    start, end = 0.021, length - (0.075 if forked else 0.021)
+    middle = (start + end) / 2
+    ends, waist = (0.024, 0.050), (0.030, 0.082)
+    if not level.fair:
+        return kit.beam((0, 0, 0), (0, 0, length), (0, 1, 0), (0.030, 0.066), (0.030, 0.066), "Gear_White", is_closed=True)
+    made = [
+        kit.beam((0, 0, start), (0, 0, middle), (0, 1, 0), ends, waist, "Gear_White", 0.5),
+        kit.beam((0, 0, middle), (0, 0, end), (0, 1, 0), waist, ends, "Gear_White", 0.5),
+        _bush((0, 0, 0), eye, 0.017, level),
+    ]
+    if not forked:
+        made.append(_bush((0, 0, length), eye, 0.015, level))
+        return kit.join(made)
+    # Two cheeks take the other arm's eye between them
+    cheek = kit.link((0, 0), eye * 0.95, (0, -0.095), 0.022, level.steps(6))
+    for x in (-0.0235, 0.0235):
+        turn = np.array([[0, 0, 1.0, x], [1, 0, 0, 0], [0, 1, 0, length], [0, 0, 0, 1]])
+        made.append(kit.prism(cheek, 0.012, "Gear_White", bevel=0.003).at(turn))
+    made.append(kit.box((0.056, 0.048, 0.030), "Gear_White", 0.005).moved(0, 0, length - 0.085))
+    made.append(parts.pin((0, 0, length), (1, 0, 0), 0.062, 0.013, level))
+    return kit.join(made)
+
+
+def _bush(centre, radius, half, level):
+    """An eye across X with a bright bearing in it."""
+    ring = kit.rounded([(-half, 0.014), (-half, radius), (half, radius), (half, 0.014)], 0.003, level.steps(1))
+    bearing = kit.lathe([(-half - 0.001, 0), (-half - 0.001, 0.019), (half + 0.001, 0.019), (half + 0.001, 0)],
+                        "Metal_Steel", level.round(16))
+    return kit.join([kit.lathe(ring, "Gear_White", level.round(22)), bearing]).at(kit.along(centre, (1, 0, 0)))
 
 
 def scissor_arm(length, root_half, tip_half, forked, level):
@@ -109,7 +202,8 @@ def scissor_arm(length, root_half, tip_half, forked, level):
         made.append(kit.lathe(eye, "Gear_White", level.round(16)).at(kit.along((0, 0, 0), (1, 0, 0))))
         made.append(parts.pin((0, 0, 0), (1, 0, 0), root_half * 2.25, 0.011, level))
         half = tip_half if forked else tip_half * 0.45
-        knee = [(-half, 0.010), (-half, r * 0.95), (half, r * 0.95), (half, 0.010)]
+        bore = 0.010 if level.fine else 0
+        knee = [(-half, bore), (-half, r * 0.95), (half, r * 0.95), (half, bore)]
         made.append(kit.lathe(knee, "Gear_White", level.round(16)).at(kit.along((0, 0, length), (1, 0, 0))))
     if level.fine and forked:
         made.append(parts.pin((0, 0, length), (1, 0, 0), tip_half * 2.5, 0.010, level))
@@ -149,80 +243,95 @@ def _trunnion(level):
     """The part that only folds: a cross shaft and the sleeve the strut turns in."""
     field = kit.joined(
         [
-            kit.drum((-0.235, 0, 0), (0.235, 0, 0), 0.046),
-            kit.drum((0, 0, 0.052), (0, 0, -0.335), 0.082),
-            kit.rod((-0.185, 0, -0.01), (-0.06, 0, -0.30), 0.017, 0.020),
-            kit.rod((0.185, 0, -0.01), (0.06, 0, -0.30), 0.017, 0.020),
+            kit.drum((-0.235, 0, 0), (0.235, 0, 0), 0.052),
+            kit.drum((0, 0, 0.058), (0, 0, -0.335), 0.095),
+            kit.rod((-0.185, 0, -0.01), (-0.06, 0, -0.30), 0.020, 0.023),
+            kit.rod((0.185, 0, -0.01), (0.06, 0, -0.30), 0.020, 0.023),
             # Lugs for the jack and the stay, tied by a rib through the sleeve
-            kit.rod((-0.128, 0.03, -0.235), (-0.128, 0.085, -0.235), 0.026, 0.024),
-            kit.rod((0.128, 0.03, -0.235), (0.128, 0.085, -0.235), 0.026, 0.024),
-            kit.block((0, 0.030, -0.235), (0.27, 0.030, 0.050), 0.010),
+            kit.rod(JACK_FOOT * (1, 0.35, 1), JACK_FOOT, 0.026, 0.024),
+            kit.rod(STAY_FOOT * (1, 0.35, 1), STAY_FOOT, 0.026, 0.024),
+            kit.block((0.09, 0.030, -0.235), (0.20, 0.030, 0.050), 0.010),
             # Webs between the shaft and the sleeve
-            kit.block((0, 0, -0.10), (0.27, 0.014, 0.17), 0.006),
+            kit.block((0, 0, -0.10), (0.27, 0.016, 0.17), 0.006),
         ],
         0.026,
     )
-    for x in (-0.128, 0.128):
-        field = field.cut(kit.block((x, 0.093, -0.235), (0.036, 0.07, 0.09), 0.003), 0.003)
-    made = [kit.casting(field, (-0.26, -0.11, -0.36), (0.26, 0.13, 0.08), 0.0065, level.cast(1400), "Gear_White")]
+    for lug in (JACK_FOOT, STAY_FOOT):
+        field = field.cut(kit.block(lug + (0, 0.008, 0), (0.036, 0.07, 0.09), 0.003), 0.003)
+    if not level.fair:
+        shaft = kit.lathe([(-0.262, 0), (-0.262, 0.052), (0.262, 0.052), (0.262, 0)], "Gear_White", 8)
+        sleeve = kit.lathe([(0.058, 0), (0.058, 0.095), (-0.345, 0.095)], "Gear_White", 10)
+        return kit.join([shaft.at(kit.along((0, 0, 0), (1, 0, 0))), sleeve])
+    made = [kit.casting(field, (-0.26, -0.12, -0.36), (0.26, 0.13, 0.08), 0.0065, level.cast(1300), "Gear_White")]
     for x in (-1, 1):
         made.append(
             kit.lathe(
-                [(0, 0.030), (0, 0.056), (0.012, 0.056), (0.014, 0.034), (0.040, 0.034), (0.044, 0.030), (0.044, 0)],
+                [(0, 0.030), (0, 0.062), (0.012, 0.062), (0.014, 0.036), (0.040, 0.036), (0.044, 0.030), (0.044, 0)],
                 "Metal_Steel", level.round(20),
             ).at(kit.along((x * 0.234, 0, 0), (x, 0, 0)))
         )
         if level.fine:
-            made.append(parts.bolt_circle((x * 0.246, 0, 0), (x, 0, 0), 0.045, 6, 0.005, washer=False))
-    if level.fair:
-        made.append(parts.pin((-0.128, 0.085, -0.235), (1, 0, 0), 0.062, 0.011, level))
-        made.append(parts.pin((0.128, 0.085, -0.235), (1, 0, 0), 0.062, 0.011, level))
+            made.append(parts.bolt_circle((x * 0.246, 0, 0), (x, 0, 0), 0.050, 6, 0.005, washer=False))
+    made += [parts.pin(lug, (1, 0, 0), 0.062, 0.011, level) for lug in (JACK_FOOT, STAY_FOOT)]
     if level.fine:
-        made.append(parts.bolt_circle((0, 0, 0.052), (0, 0, 1), 0.060, 8, 0.007, washer=False))
+        made.append(parts.bolt_circle((0, 0, 0.058), (0, 0, 1), 0.072, 8, 0.007, washer=False))
     return kit.join(made)
 
 
 def _strut(level):
-    """The turning cylinder, forged with its lugs."""
-    foot = -STRUT_FOOT
-    fields = [
-        kit.drum((0, 0, -0.42), (0, 0, foot + 0.03), 0.066),
-        kit.drum((0, 0, -0.345), (0, 0, -0.455), 0.088),
-        kit.drum((0, 0, foot + 0.135), (0, 0, foot), 0.079),
-        # The brace's two lugs, aft
-        kit.rod((0, -0.05, -0.415), (0, -0.165, -0.405), 0.036, 0.028),
-        kit.rod((0, -0.05, -1.12), (0, -0.105, -1.12), 0.040, 0.027),
-        # The scissor's, forward
-        kit.rod((-0.036, 0.05, -1.40), (-0.036, 0.098, -1.40), 0.024),
-        kit.rod((0.036, 0.05, -1.40), (0.036, 0.098, -1.40), 0.024),
-        # The uplock's pin stands inboard, on top when stowed
-        kit.rod(UPLOCK_PIN * (0.45, 0.45, 1), UPLOCK_PIN * (0.90, 0.90, 1), 0.030, 0.018),
-        # A rib down the back between the brace's lugs
-        kit.block((0, -0.066, -0.78), (0.016, 0.040, 0.66), 0.006),
-    ]
-    field = kit.joined(fields, 0.032)
-    for y, z in ((-0.172, -0.405), (-0.112, -1.12)):
-        field = field.cut(kit.block((0, y, z), (0.028, 0.062, 0.09), 0.003), 0.003)
-    made = [
-        kit.casting(field, (-0.14, -0.215, foot - 0.02), (0.11, 0.14, -0.33), 0.0075, level.cast(1700), "Gear_White"),
-        parts.spanner_nut((0, 0, foot - 0.012), (0, 0, 1), 0.028, 0.069, level),
-    ]
+    """The turning cylinder, forged with its lugs and the crank that carries it."""
+    x, r, foot = STRUT_X, STRUT_RADIUS, -STRUT_FOOT
     if not level.fair:
-        return kit.join(made)
+        cylinder = [(-0.40, 0), (-0.40, r), (foot + 0.135, r), (foot + 0.120, 0.0925), (foot, 0.0925), (foot, 0)]
+        head = kit.lathe([(-0.345, 0), (-0.345, 0.100), (-0.46, 0.098), (-0.58, 0.040), (-0.58, 0)], "Gear_White", 10)
+        stub = kit.lathe([(0, 0.030), (0.150, 0.030), (0.150, 0)], "Gear_White", 6).at(
+            kit.along((x, 0, DRAG_FOOT[2]), (-1, 0, 0)))
+        return kit.join([kit.lathe(cylinder, "Gear_White", 12).moved(x), head, stub])
+    fields = [
+        kit.drum((x, 0, -0.375), (x, 0, foot + 0.03), r),
+        kit.drum((0, 0, -0.345), (0, 0, -0.470), 0.100),
+        kit.drum((x, 0, foot + 0.135), (x, 0, foot), 0.0925),
+        # The crank's web, from under the sleeve out to the cylinder
+        kit.rod((0.03, 0, -0.44), (x + 0.02, 0, -0.62), 0.058, 0.040),
+        # The strut brace's two lugs, aft
+        kit.rod(on_strut(0.05, BRACE_DEGREES, BRACE_TOP[2]), BRACE_TOP, 0.036, 0.028),
+        kit.rod(on_strut(0.05, BRACE_DEGREES, BRACE_FOOT[2]), BRACE_FOOT, 0.040, 0.027),
+        # The scissor's, aft too
+        *(kit.rod(UPPER_SCISSOR - SCISSOR_WAY * 0.062 + SCISSOR_HINGE * out, UPPER_SCISSOR + SCISSOR_HINGE * out, 0.024)
+          for out in (-0.036, 0.036)),
+        # The drag brace's stub, inboard
+        kit.rod((x, 0, DRAG_FOOT[2]), (DRAG_FOOT[0] + 0.044, 0, DRAG_FOOT[2]), 0.056, 0.030),
+        # The uplock's pin stands on top when stowed
+        kit.rod(on_strut(0.05, UPLOCK_DEGREES, UPLOCK_PIN[2]), on_strut(0.106, UPLOCK_DEGREES, UPLOCK_PIN[2]), 0.038, 0.034),
+        # A rib down the back between the brace's lugs
+        kit.block(on_strut(r, BRACE_DEGREES, -0.80), (0.040, 0.016, 0.60), 0.006, _turned(BRACE_DEGREES)),
+    ]
+    field = kit.joined(fields, 0.034)
+    for lug in (BRACE_TOP, BRACE_FOOT):
+        slot = lug + out_of_strut(BRACE_DEGREES) * 0.007
+        field = field.cut(kit.block(slot, (0.062, 0.028, 0.09), 0.003, _turned(BRACE_DEGREES)), 0.003)
+    # The hook's latch goes between the two halves of the uplock's lug
+    gap = kit.block(on_strut(0.125, UPLOCK_DEGREES, UPLOCK_PIN[2]), (0.084, 0.036, 0.10), 0.002, _turned(UPLOCK_DEGREES))
+    field = field.cut(gap, 0.002)
+    made = [
+        kit.casting(field, (-0.235, -0.215, foot - 0.02), (0.11, 0.15, -0.33), 0.0078, level.cast(1900), "Gear_White"),
+        parts.spanner_nut((x, 0, foot - 0.012), (0, 0, 1), 0.028, 0.081, level),
+    ]
     made += [
-        parts.collar((0, 0, foot - 0.030), (0, 0, 1), 0.010, 0.058, level, "Metal_Dark", 0.002, 20),
-        parts.pin((0, 0.098, -1.40), (1, 0, 0), 0.02, 0.008, level),
-        kit.lathe([(-0.012, 0.016), (0.012, 0.016), (0.012, 0)], "Metal_Steel", level.round(14)).at(
-            kit.along(UPLOCK_PIN, (0, 1, 0))
+        parts.collar((x, 0, foot - 0.030), (0, 0, 1), 0.010, 0.068, level, "Metal_Dark", 0.002, 20),
+        parts.pin(UPPER_SCISSOR, SCISSOR_HINGE, 0.02, 0.008, level),
+        kit.lathe([(-0.036, 0), (-0.036, 0.0125), (0.036, 0.0125), (0.036, 0)], "Metal_Steel", level.round(14)).at(
+            kit.along(UPLOCK_PIN, out_of_strut(UPLOCK_DEGREES - 90))
         ),
-        parts.collar((0, 0, -0.62), (0, 0, 1), 0.022, 0.069, level, "Metal_Steel", 0.002),
-        parts.collar((0, 0, -1.02), (0, 0, 1), 0.022, 0.069, level, "Metal_Steel", 0.002),
+        *(parts.collar((x, 0, z), (0, 0, 1), 0.024, r + (0.003 if level.fine else 0.006), level, "Metal_Steel", 0.002)
+          for z in (-0.70, -1.05)),
+        parts.pin(DRAG_FOOT + (0.006, 0, 0), (1, 0, 0), 0.062, 0.0135, level),
     ]
     made += _strut_lines(level)
     if level.fine:
-        made.append(parts.bolt_circle((0, 0, -0.345), (0, 0, 1), 0.078, 10, 0.0055, washer=False))
-        made.append(_plate((0.0665, 0.0, -0.80), (1, 0, 0), 0.05, 0.075))
-        made.append(_plate((0.047, 0.047, -0.55), (1, 1, 0), 0.035, 0.03))
+        made.append(parts.bolt_circle((0, 0, -0.345), (0, 0, 1), 0.089, 10, 0.0055, washer=False))
+        made.append(_plate(on_strut(r + 0.0005, 0, -0.86), (1, 0, 0), 0.05, 0.075))
+        made.append(_plate(on_strut(r + 0.0005, 45, -0.80), (1, 1, 0), 0.035, 0.03))
     return kit.join(made)
 
 
@@ -239,114 +348,119 @@ def _plate(position, normal, width, height):
 
 
 def _strut_lines(level):
-    """Two brake lines and a wire loom clipped down the inboard face."""
+    """Two brake lines and a wire loom clipped down the strut's front."""
     made = []
+    foot = -STRUT_FOOT
     for index, band in ((0, kit.RED), (1, kit.BLUE)):
-        angle = np.radians(BRAKE_LINE_DEGREES[index])
-        away = np.array((np.cos(angle), np.sin(angle), 0))
-        at, wide = away * 0.082, away * 0.100
+        angle = BRAKE_LINE_DEGREES[index]
+        near, wide = STRUT_RADIUS + 0.016, STRUT_RADIUS + 0.031
         points = [
-            (*(wide * 1.02)[:2], -0.395 - index * 0.03), (*wide[:2], -0.47), (*at[:2], -0.51 - index * 0.02),
-            (*at[:2], -1.29 - index * 0.02), (*wide[:2], -1.34), (*wide[:2], -1.43 + index * 0.035),
+            on_strut(wide * 1.02, angle, -0.425 - index * 0.03), on_strut(wide, angle, -0.50),
+            on_strut(near, angle, -0.55 - index * 0.02), on_strut(near, angle, foot + 0.19 - index * 0.02),
+            on_strut(wide, angle, foot + 0.14), on_strut(wide, angle, foot + 0.07 + index * 0.035),
         ]
+        away = out_of_strut(angle)
         made.append(parts.clipped_line(points, 0.0058, level, away, 0.17, band=band))
     if level.fine:
-        loom = np.radians(LOOM_DEGREES)
-        away = np.array((np.cos(loom), np.sin(loom), 0))
-        path = [(*(away * r)[:2], z) for r, z in ((0.099, -0.40), (0.078, -0.50), (0.077, -0.80), (0.077, -1.10), (0.092, -1.35), (0.090, -1.43))]
+        r = STRUT_RADIUS
+        path = [on_strut(r + out, LOOM_DEGREES, z)
+                for out, z in ((0.030, -0.43), (0.014, -0.54), (0.011, -0.80), (0.011, -1.10), (0.026, -1.31), (0.025, -1.40))]
+        away = out_of_strut(LOOM_DEGREES)
         made.append(parts.loom(path, 0.0075, level))
-        made += [parts.clip((*(away * 0.077)[:2], z), (0, 0, 1), away, 0.0075, level) for z in (-0.62, -0.95, -1.18)]
+        made += [parts.clip(on_strut(r + 0.011, LOOM_DEGREES, z), (0, 0, 1), away, 0.0075, level) for z in (-0.62, -0.88, -1.22)]
     return made
 
 
+def _turned(degrees):
+    """Turns a block's X to point out of the strut."""
+    return Matrix.Rotation(np.radians(degrees), 3, "Z")
+
+
 def _brace(level):
-    """A channelled arm down the back that takes the brake's drag."""
-    top, foot = np.array((0, -0.165, -0.405)), np.array((0, -0.105, -1.12))
+    """A channelled arm down the strut's back that takes the brake's drag."""
+    top, foot, out = BRACE_TOP, BRACE_FOOT, out_of_strut(BRACE_DEGREES)
     if not level.fair:
-        return kit.beam(top, foot, (0, 1, 0), (0.024, 0.05), (0.024, 0.045), "Gear_White")
-    middle = (top + foot) / 2 + (0, -0.012, 0)
+        # Without its lugs it lies against the strut
+        return kit.beam(top - out * 0.075, foot - out * 0.030, out, (0.024, 0.06), (0.024, 0.05), "Gear_White", is_closed=True)
+    middle = (top + foot) / 2 + out * 0.012
     made = [
-        kit.beam(top + (0, 0, -0.02), middle, (0, 1, 0), (0.024, 0.040), (0.026, 0.062), "Gear_White", 0.55),
-        kit.beam(middle, foot + (0, 0, 0.02), (0, 1, 0), (0.026, 0.062), (0.024, 0.040), "Gear_White", 0.55),
-        parts.pin(top, (1, 0, 0), 0.066, 0.012, level),
-        parts.pin(foot, (1, 0, 0), 0.066, 0.012, level),
+        kit.beam(top + (0, 0, -0.014), middle, out, (0.024, 0.040), (0.026, 0.062), "Gear_White", 0.55),
+        kit.beam(middle, foot + (0, 0, 0.014), out, (0.026, 0.062), (0.024, 0.040), "Gear_White", 0.55),
     ]
     for at in (top, foot):
-        made.append(
-            kit.lathe(kit.rounded([(-0.013, 0.012), (-0.013, 0.026), (0.013, 0.026), (0.013, 0.012)], 0.003, 1),
-                      "Gear_White", level.round(18)).at(kit.along(at, (1, 0, 0)))
-        )
+        made.append(parts.pin(at, BRACE_HINGE, 0.066, 0.012, level))
+        made.append(kit.lathe([(-0.013, 0.012), (-0.013, 0.026), (0.013, 0.026), (0.013, 0.012)], "Gear_White",
+                              level.round(18)).at(kit.along(at, BRACE_HINGE)))
     return kit.join(made)
 
 
 def _fork(level):
     """The axle's forging, the brake's housing and the hoses that feed it."""
-    z = -AXLE_DROP
-    top = -1.875
-    field = kit.joined(
-        [
-            kit.drum((0, 0, top), (0, 0, z - 0.055), 0.060),
-            kit.drum((-0.055, 0, z), (0.10, 0, z), 0.055),
-            kit.drum((0.066, 0, z), (0.088, 0, z), 0.098, 0.004),
-            kit.rod((-0.036, 0.045, -1.925), (-0.036, 0.098, -1.925), 0.024),
-            kit.rod((0.036, 0.045, -1.925), (0.036, 0.098, -1.925), 0.024),
-            kit.rod((0, 0, z - 0.03), (0, 0, z - 0.080), 0.034, 0.022),
-            # A towing eye, aft
-            kit.rod((0, -0.04, z - 0.01), (0, -0.095, z - 0.01), 0.034, 0.026),
-        ],
-        0.030,
-    ).cut(kit.drum((-0.05, -0.103, z - 0.01), (0.05, -0.103, z - 0.01), 0.011, 0.002), 0.003)
-    made = [kit.casting(field, (-0.08, -0.14, z - 0.12), (0.115, 0.14, top + 0.02), 0.0062, level.cast(1400), "Gear_White")]
+    x, z = STRUT_X, -AXLE_DROP
     axle = kit.along((0, 0, z), (1, 0, 0), (0, 0, 1))
     if not level.fair:
-        return kit.join(made)
-    housing = kit.rounded(
-        [(0.088, 0.060), (0.088, 0.120), (0.112, 0.128), (0.135, 0.128), (0.140, 0.060)], 0.004, level.steps(2)
-    )
+        post = kit.lathe([(FORK_TOP, 0), (FORK_TOP, 0.068), (z - 0.06, 0.068), (z - 0.06, 0)], "Gear_White", 10).moved(x)
+        beam = kit.lathe([(x - 0.06, 0), (x - 0.06, 0.062), (0.05, 0.062), (0.05, 0.16), (0.10, 0.16)], "Gear_White", 12)
+        return kit.join([post, beam.at(axle)])
+    field = kit.joined(
+        [
+            kit.drum((x, 0, FORK_TOP), (x, 0, z - 0.065), 0.070),
+            kit.drum((x - 0.055, 0, z), (0.099, 0, z), 0.063),
+            kit.drum((0.038, 0, z), (0.062, 0, z), 0.128, 0.004),
+            *(kit.rod(LOWER_SCISSOR - SCISSOR_WAY * 0.062 + SCISSOR_HINGE * out, LOWER_SCISSOR + SCISSOR_HINGE * out, 0.024)
+              for out in (-0.036, 0.036)),
+            kit.rod((x, 0, z - 0.03), (x, 0, z - 0.095), 0.040, 0.026),
+            # A towing eye, forward
+            kit.rod((x, 0.04, z - 0.01), (x, 0.108, z - 0.01), 0.038, 0.028),
+        ],
+        0.032,
+    ).cut(kit.drum((x - 0.05, 0.116, z - 0.01), (x + 0.05, 0.116, z - 0.01), 0.012, 0.002), 0.003)
+    made = [kit.casting(field, (x - 0.09, -0.15, z - 0.14), (0.12, 0.155, FORK_TOP + 0.02), 0.0070, level.cast(1500), "Gear_White")]
+    housing = [(0.062, 0.070), (0.062, 0.152), (0.070, 0.160), (0.092, 0.168), (0.109, 0.168), (0.115, 0.070)]
     made += [
-        kit.lathe(housing, "Wheel_Alloy", level.round(32)).at(axle),
-        parts.pin((0, 0.098, -1.925), (1, 0, 0), 0.02, 0.008, level),
-        kit.lathe([(-0.075, 0.026), (-0.075, 0.034), (-0.055, 0.036)], "Metal_Steel", 14).at(axle),
-        kit.lathe([(-0.078, 0), (-0.078, 0.026), (-0.060, 0.026)], "Metal_Steel", 6, crease_degrees=40).at(axle),
+        kit.lathe(housing, "Wheel_Alloy", level.round(34)).at(axle),
+        parts.pin(LOWER_SCISSOR, SCISSOR_HINGE, 0.02, 0.008, level),
+        kit.lathe([(x - 0.075, 0.030), (x - 0.075, 0.038), (x - 0.055, 0.041)], "Metal_Steel", 14).at(axle),
+        kit.lathe([(x - 0.078, 0), (x - 0.078, 0.030), (x - 0.060, 0.030)], "Metal_Steel", 6, crease_degrees=40).at(axle),
     ]
     if level.fine:
         for angle in np.radians(np.arange(8) * 45 + 22.5):
-            y, dz = 0.108 * np.cos(angle), 0.108 * np.sin(angle)
-            piston = kit.lathe(
-                [(0.0, 0.017), (0.030, 0.017), (0.034, 0.012), (0.034, 0)], "Wheel_Alloy", 10
-            )
-            made.append(piston.at(kit.along((0.094, y, z + dz), (-1, 0, 0))))
-            made.append(parts.bolt((0.061, y, z + dz), (-1, 0, 0), 0.006, washer=False))
-        made.append(parts.bolt_circle((0.066, 0, z), (-1, 0, 0), 0.079, 10, 0.0055, washer=False))
+            y, dz = 0.141 * np.cos(angle), 0.141 * np.sin(angle)
+            piston = kit.lathe([(0.0, 0.021), (0.034, 0.021), (0.039, 0.014), (0.039, 0)], "Wheel_Alloy", 9)
+            made.append(piston.at(kit.along((0.066, y, z + dz), (-1, 0, 0))))
+            made.append(parts.bolt((0.0275, y, z + dz), (-1, 0, 0), 0.007, washer=False))
+        made.append(parts.bolt_circle((0.038, 0, z), (-1, 0, 0), 0.100, 10, 0.0065, washer=False))
     made += _brake_hoses(level, z)
     return kit.join(made)
 
 
 def _brake_hoses(level, z):
+    """From the strut's lines down past the axle and into the wheel's open side."""
     made = []
     for index, band in ((0, kit.RED), (1, kit.BLUE)):
-        angle = np.radians(BRAKE_LINE_DEGREES[index])
-        x, y = 0.100 * np.cos(angle), 0.100 * np.sin(angle)
-        drop = -1.445 + index * 0.035
-        sign = 1 - 2 * index
+        angle = BRAKE_LINE_DEGREES[index]
+        drop = -STRUT_FOOT + 0.055 + index * 0.035
+        lean = 10 * index
         path = [
-            (x, y, drop), (x * 1.12, y * 1.1, drop - 0.07), (x * 1.45, y * 1.6 + 0.02 * sign, drop - 0.20),
-            (x * 1.30, y * 1.5 + 0.03 * sign, drop - 0.36), (-0.070, 0.052 * sign + 0.012, z + 0.115),
-            (-0.012, 0.074 * sign, z + 0.082), (0.055, 0.085 * sign, z + 0.066),
+            on_strut(0.109, angle, drop), on_strut(0.118, angle, drop - 0.07), on_strut(0.165, angle + lean, drop - 0.19),
+            on_strut(0.145, angle + lean, drop - 0.33), (STRUT_X + 0.030 - 0.02 * index, 0.105 + 0.012 * index, z + 0.105),
+            (0.000, 0.110 - 0.03 * index, z + 0.090 + 0.03 * index), (0.036, 0.100 - 0.045 * index, z + 0.092 + 0.032 * index),
         ]
         made.append(parts.hose(path, 0.0085, level, band))
     if level.fine:
-        made.append(kit.box((0.026, 0.035, 0.05), "Metal_Dark", 0.004).at(kit.along((-0.066, -0.005, z + 0.115), (0, 1, 0))))
-        made.append(parts.pipe([(-0.074, -0.01, z + 0.12), (-0.09, -0.03, z + 0.06), (-0.075, -0.045, z - 0.02), (0.05, -0.07, z - 0.035)],
+        x = STRUT_X
+        made.append(kit.box((0.026, 0.035, 0.05), "Metal_Dark", 0.004).at(kit.along((x - 0.074, -0.005, z + 0.115), (0, 1, 0))))
+        made.append(parts.pipe([(x - 0.080, -0.01, z + 0.12), (x - 0.095, -0.03, z + 0.06), (x - 0.080, -0.052, z - 0.02), (0.035, -0.080, z - 0.040)],
                                0.004, level, 0.02))
     return made
 
 
 def _oleo(level):
     """The bright piston, long enough to stay in its cylinder."""
-    profile = [(-1.90, 0), (-1.90, 0.047), (-1.44 if level.fine else -1.46, 0.047), (-1.30, 0.047), (-1.30, 0)]
+    foot, r = FORK_TOP - 0.03, PISTON_RADIUS
+    profile = [(foot, 0), (foot, r), (-STRUT_FOOT + 0.20, r), (-STRUT_FOOT + 0.20, 0)]
     made = [kit.lathe(profile, "Metal_Chrome", level.round(30))]
     if level.fair:
-        made.append(kit.lathe(kit.rounded([(-1.888, 0.046), (-1.888, 0.058), (-1.868, 0.058), (-1.862, 0.046)], 0.003, 1),
+        made.append(kit.lathe([(FORK_TOP - 0.006, r - 0.001), (FORK_TOP - 0.006, r + 0.012), (FORK_TOP + 0.012, r + 0.012), (FORK_TOP + 0.018, r - 0.001)],
                               "Metal_Steel", level.round(28)))
-    return kit.join(made)
+    return kit.join([made_.moved(STRUT_X) for made_ in made])

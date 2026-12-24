@@ -6,7 +6,9 @@ from .. import rig
 from . import paint
 
 HOT_SECTION = "Engine_Hot"
+PETALS = "Engine_Petals"
 DECK = "Engine_Deck"
+SOOT = "Engine_Soot"
 DUCT = "Intake_Interior"
 
 
@@ -30,20 +32,24 @@ def hot_section():
     return _textured(HOT_SECTION, "engine_hot")
 
 
+def petals():
+    """The same, seen from both sides: open petals show their plates' backs."""
+    return _textured(PETALS, "engine_hot", is_closed=False)
+
+
 def deck_shield():
     """The tail deck's scorched plates."""
     return _textured(DECK, "engine_deck")
 
 
-def _textured(name, files):
+def _textured(name, files, is_closed=True):
     """A material from a colour, a roughness and metalness, and a normal map."""
     found = bpy.data.materials.get(name)
     if found:
         return found
     made = bpy.data.materials.new(name)
     made.use_nodes = True
-    # Thin plates show both their sides between the petals
-    made.use_backface_culling = False
+    made.use_backface_culling = is_closed
     tree = made.node_tree
     shader = tree.nodes["Principled BSDF"]
     color = _texture(tree, f"{files}_color", True)
@@ -60,14 +66,32 @@ def _textured(name, files):
     return made
 
 
+def soot():
+    """Black carbon on the paint, as thick as its texture is opaque."""
+    found = bpy.data.materials.get(SOOT)
+    if found:
+        return found
+    made = bpy.data.materials.new(SOOT)
+    made.use_nodes = True
+    made.surface_render_method = "BLENDED"
+    made.use_backface_culling = True
+    tree = made.node_tree
+    shader = tree.nodes["Principled BSDF"]
+    stain = _texture(tree, "engine_soot_color", True)
+    tree.links.new(stain.outputs["Color"], shader.inputs["Base Color"])
+    tree.links.new(stain.outputs["Alpha"], shader.inputs["Alpha"])
+    shader.inputs["Roughness"].default_value = 0.92
+    return made
+
+
 def duct_paint():
-    """The duct's white-grey paint, which darkens inward."""
+    """The coating's own grey at the lip, paler further in."""
     made = rig.material(DUCT)
     shader = made.node_tree.nodes["Principled BSDF"]
     if shader.inputs["Base Color"].is_linked:
         return made
     color = _texture(made.node_tree, "engine_duct_color", True)
     made.node_tree.links.new(color.outputs["Color"], shader.inputs["Base Color"])
-    shader.inputs["Roughness"].default_value = 0.5
+    shader.inputs["Roughness"].default_value = 0.55
     made.use_backface_culling = True
     return made

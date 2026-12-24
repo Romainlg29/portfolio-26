@@ -9,16 +9,18 @@ from pathlib import Path
 import bpy
 import numpy as np
 
-from .. import preview, rig
+from .. import airframe, preview, rig
 from . import build
 
 FOLDER = Path("/tmp/jet/engines")
 
 
-def scene(detail):
-    """An empty scene with the engines at a level of detail."""
+def scene(detail, with_airframe=False):
+    """An empty scene with the engines at a level of detail, in the skin or not."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     root = rig.empty("ROOT_Jet")
+    if with_airframe:
+        airframe.build(root, detail)
     build(root, detail)
     return root
 

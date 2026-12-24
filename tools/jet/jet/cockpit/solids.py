@@ -137,6 +137,16 @@ def round_rectangle(width, length, radius, corner_segments=3, centre=(0, 0)):
     return np.array(points) + np.array(centre)
 
 
+def inset(outline, distance):
+    """A counter-clockwise loop moved inward, its corners kept square."""
+    ahead = np.roll(outline, -1, axis=0) - outline
+    ahead = ahead / np.linalg.norm(ahead, axis=1, keepdims=True)
+    normals = np.stack([-ahead[:, 1], ahead[:, 0]], axis=1)
+    before = np.roll(normals, 1, axis=0)
+    miter = normals + before
+    return outline + distance * miter / (1 + (normals * before).sum(axis=1, keepdims=True))
+
+
 def grid(points, closed=False, uv=None):
     """Quads over an array of points (rows, columns, 3). `closed` joins the
     last column to the first. Right-handed: rows, then columns, out of the face.

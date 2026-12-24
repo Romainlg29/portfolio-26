@@ -1,0 +1,146 @@
+import { lighting as manifest } from "virtual:assets";
+import type { Texture } from "three";
+import { Fn, If, mix, pmremTexture, texture, uniform, uv } from "three/tsl";
+import type { Node } from "three/webgpu";
+import { loadEnvironment, loadTexture } from "@/loading";
+import { once } from "@/scene/once";
+
+const FOLDER = "/textures/hangar";
+const LIGHTMAP_UV = 1;
+
+/** The hangar's two lights: under its strips, and by day, its doors open. */
+export type LightState = "lit" | "daylight";
+
+type BakedLight = {
+  environment: Texture;
+  /** By the lightmap's name: its texture and how bright its white is */
+  maps: ReadonlyMap<string, { texture: Texture; scale: number }>;
+};
+
+/** A node that reads a texture, which can be given another. */
+type Reader = { value: Texture };
+
+const readManifest = () => {
+  if (manifest === null) {
+    throw new Error("public/textures/hangar is empty: build tools/hangar");
+  }
+
+  return manifest;
+};
+
+/** Loads all the light of a state. */
+const loadLight = async (state: LightState): Promise<BakedLight> => {
+  const { environment, maps } = readManifest().states[state];
+  const [sky, ...lightmaps] = await Promise.all([
+    loadEnvironment(`${FOLDER}/${environment}`),
+    ...Object.values(maps).map(({ file }) => loadTexture(`${FOLDER}/${file}`)),
+  ]);
+
+  return {
+    environment: sky,
+    maps: new Map(
+      Object.entries(maps).map(([name, { scale }], index) => [
+        name,
+        { texture: lightmaps[index]!, scale },
+      ]),
+    ),
+  };
+};
+
+/**
+ * The hangar's light, all of it baked, and how far it has turned from one
+ * state to the other. The day's light is only fetched when the doors open.
+ */
+export class Lighting {
+  /** 0 by the strips' light, 1 by day */
+  readonly daylight = uniform(0);
+
+  protected readonly _lit: BakedLight;
+  protected readonly _dayEnvironments: Reader[] = [];
+  protected readonly _dayMaps = new Map<Reader, string>();
+  protected _day: Promise<void> | null = null;
+
+  constructor(lit: BakedLight) {
+    this._lit = lit;
+  }
+
+  static async load(): Promise<Lighting> {
+    return new Lighting(await loadLight("lit"));
+  }
+
+  /** The baked light on a material, by its name; null when it has none. */
+  lightOn(material: string): Node<"vec3"> | null {
+    const { materials, states } = readManifest();
+    const name = materials[material];
+    const lit = name === undefined ? undefined : this._lit.maps.get(name);
+
+    if (name === undefined || lit === undefined) return null;
+
+    const nightLight = texture(lit.texture, uv(LIGHTMAP_UV));
+    const dayLight = texture(lit.texture, uv(LIGHTMAP_UV));
+
+    this._dayMaps.set(dayLight, name);
+
+    return this._between(
+      nightLight.rgb.mul(lit.scale),
+      dayLight.rgb.mul(states.daylight.maps[name]?.scale ?? 0),
+    );
+  }
+
+  /**
+   * How much of the hangar's shine reaches a material, or the jet: it was
+   * taken over the jet, and less of the lamps is in sight elsewhere.
+   */
+  shareOfShine(material: string): number {
+    const { materials, environment_intensity: shares } = readManifest();
+    // A key's cap has no light of its own baked: it is on the desk
+    const place = material === "jet" ? "jet" : (materials[material] ?? "desk");
+
+    return shares[place] ?? 1;
+  }
+
+  /**
+   * What the hangar sends back from a direction, blurred by a roughness. Both
+   * are the material's own when left out, as for a scene's environment.
+   */
+  shineFrom(direction?: Node<"vec3">, roughness?: Node<"float">): Node<"vec3"> {
+    const { environment } = this._lit;
+    const night = pmremTexture(environment, direction, roughness);
+    const day = pmremTexture(environment, direction, roughness);
+
+    this._dayEnvironments.push(day);
+
+    return this._between(night, day);
+  }
+
+  /** Fetches the day's light, once. */
+  loadDaylight(): Promise<void> {
+    this._day ??= loadLight("daylight").then(({ environment, maps }) => {
+      for (const reader of this._dayEnvironments) reader.value = environment;
+      for (const [reader, name] of this._dayMaps) {
+        const map = maps.get(name);
+
+        if (map) reader.value = map.texture;
+      }
+    });
+
+    return this._day;
+  }
+
+  /** Reads the day's light only once some of it is in. */
+  protected _between(night: Node<"vec3">, day: Node<"vec3">): Node<"vec3"> {
+    // The night is read before the branch: a read inside is lost to the outside
+    return Fn(() => {
+      const light = night.toVar();
+
+      If(this.daylight.greaterThan(0), () => {
+        light.assign(mix(light, day, this.daylight));
+      });
+
+      return light;
+    })();
+  }
+}
+
+/** The hangar's light, loaded once. */
+export const loadLighting = once(() => Lighting.load());

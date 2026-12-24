@@ -77,6 +77,14 @@ def rise_matrix(x, along):
 RISE_LENGTH = float(np.hypot(RISE_END[0] - RISE_START[0], RISE_END[1] - RISE_START[1]))
 
 
+def pod_knob_matrix(side):
+    """The face of a knob's housing at the pod's end: turned from the eye to
+    face aft and a little inboard, as the reference's knobs do."""
+    corner = pod_matrix() @ Matrix.Translation((side * 0.176, 0.004, 0.024))
+    out = np.array([-0.30 * side, -0.94, 0.17])
+    return basis(corner.translation, np.cross((0, 0, 1), out), (0, 0, 1))
+
+
 def pod_matrix():
     """The small panel below the main screen, tipped to face the eye."""
     middle = np.array([0.0, 4.374, 0.424])

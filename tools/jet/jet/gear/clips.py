@@ -1,6 +1,7 @@
 """The three clips, keyed at the reference's times, and the links baked to them."""
 
 import math
+from itertools import pairwise
 
 import bpy
 
@@ -14,8 +15,9 @@ LINK_STEP_FRAMES = 2
 GEAR = {
     **{f"CTRL_Door_MainGear_{s}": ((0, 102), (3.17, 102), (3.90, 0)) for s in "LR"},
     **{f"CTRL_Door_MainGearIn_{s}": ((0, 130), (3.17, 130), (3.90, 0)) for s in "LR"},
-    **{f"CTRL_Gear_Main_{s}_Fold": ((0, 0), (0.83, 0), (2.97, main.STOWED_FOLD_DEGREES)) for s in "LR"},
-    **{f"CTRL_Gear_Main_{s}_Twist": ((0, 0), (0.90, 0), (2.10, 90)) for s in "LR"},
+    # The tyre turns once it is through the doors
+    **{f"CTRL_Gear_Main_{s}_Fold": ((0, 0), (0.83, 0), (2.80, main.STOWED_FOLD_DEGREES)) for s in "LR"},
+    **{f"CTRL_Gear_Main_{s}_Twist": ((0, 0), (2.40, 0), (2.95, main.STOWED_TWIST_DEGREES)) for s in "LR"},
     **{f"CTRL_Gear_Main_{s}_Oleo": ((0, 0), (0.30, 0), (1.10, main.STOWED_OLEO)) for s in "LR"},
     **{f"CTRL_Door_NoseGear_{s}": ((0, 92), (3.17, 92), (3.90, 0)) for s in "LR"},
     **{f"CTRL_Door_NoseGearAft_{s}": ((0, 92), (3.17, 92), (3.90, 0)) for s in "LR"},
@@ -41,7 +43,7 @@ def value_at(keys, second):
     """A channel's value, eased between its keys."""
     if second <= keys[0][0]:
         return keys[0][1]
-    for (t0, v0), (t1, v1) in zip(keys, keys[1:]):
+    for (t0, v0), (t1, v1) in pairwise(keys):
         if second <= t1:
             t = (second - t0) / (t1 - t0)
             return v0 + (v1 - v0) * t * t * (3 - 2 * t)

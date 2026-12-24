@@ -85,8 +85,12 @@ def _cell_samples():
 CELL_STEPS, CELL_WEIGHTS = _cell_samples()
 
 
+LONGEST_CELL = 8
+
+
 def adaptive_points(position, low, high, density, ignored):
-    """Corners of square cells, split until a cell lies on the surface.
+    """Corners of cells split until a cell lies on the surface, and only the way
+    it bends: a long fillet gets long cells.
 
     `ignored` marks points whose heights do not count: past the outline, in a
     hole, across a step. Returns the points and the finest cell round each.
@@ -94,30 +98,61 @@ def adaptive_points(position, low, high, density, ignored):
     tolerance, largest, smallest = density
     span = max(high[0] - low[0], high[1] - low[1])
     count = int(np.ceil(span / largest))
-    size = largest
     # Centred, so that the two halves of a symmetrical part match
     middle = (np.asarray(low) + high) / 2
-    grid = (np.arange(count + 1) - count / 2)[: count + 1] * size
+    grid = (np.arange(count + 1) - count / 2)[: count + 1] * largest
     cells = np.stack(np.meshgrid(grid[:-1], grid[:-1], indexing="ij"), -1).reshape(-1, 2) + middle
-    points, sizes = [], []
+    sizes = np.full(cells.shape, float(largest))
+    points, finest = [], []
     while len(cells):
-        at = cells[:, None] + CELL_STEPS[None] * size
+        at = cells[:, None] + CELL_STEPS[None] * sizes[:, None]
         placed = position(at[..., 0], at[..., 1])
         placed[ignored(at.reshape(-1, 2)).reshape(at.shape[:2])] = np.nan
-        flat = np.einsum("sc,ncd->nsd", CELL_WEIGHTS, placed[:, :4])
-        miss = np.linalg.norm(placed - flat, axis=-1)
-        error = np.nan_to_num(miss).max(1)
-        split = (error > tolerance) & (size / 2 >= smallest)
-        keep = at[~split][:, :4].reshape(-1, 2)
-        points.append(keep)
-        sizes.append(np.full(len(keep), size))
-        cells = (cells[split][:, None] + np.array([(0, 0), (1, 0), (0, 1), (1, 1)])[None] * size / 2).reshape(-1, 2)
-        size /= 2
-    points, sizes = np.vstack(points), np.concatenate(sizes)
-    order = np.argsort(sizes, kind="stable")
+        split = _which_way(placed, tolerance)
+        split &= sizes / 2 >= smallest
+        # Not into needles: a cell too long is cut across as well
+        long = sizes > LONGEST_CELL / 2 * sizes[:, ::-1]
+        split |= long & split.any(1, keepdims=True)
+        done = ~split.any(1)
+        points.append(at[done][:, :4].reshape(-1, 2))
+        finest.append(np.repeat(sizes[done].min(1), 4))
+        cells, sizes = _halved(cells[~done], sizes[~done], split[~done])
+    points, finest = np.vstack(points), np.concatenate(finest)
+    order = np.argsort(finest, kind="stable")
     keys = np.round(points[order] * 1e6).astype(np.int64)
     _, first = np.unique(keys, axis=0, return_index=True)
-    return points[order][first], sizes[order][first]
+    return points[order][first], finest[order][first]
+
+
+def _which_way(placed, tolerance):
+    """Whether each cell must be split across x and across y to lie on its
+    surface, from the surface's places at the cell's corners and lattice."""
+    flat = np.einsum("sc,ncd->nsd", CELL_WEIGHTS, placed[:, :4])
+    off = np.nan_to_num(np.linalg.norm(placed - flat, axis=-1)).max(1) > tolerance
+    # The lattice's rows run along x
+    lattice = placed[:, 4:].reshape(len(placed), 5, 5, 3)
+    share = np.linspace(0, 1, 5)[:, None]
+    along_x = lattice[:, :, :1] * (1 - share) + lattice[:, :, -1:] * share - lattice
+    share = share[:, None]
+    along_y = lattice[:, :1] * (1 - share) + lattice[:, -1:] * share - lattice
+    bends = [np.nan_to_num(np.linalg.norm(each, axis=-1)).max((1, 2)) for each in (along_x, along_y)]
+    split = np.stack(bends, 1) > 0.6 * tolerance
+    # Off its surface but straight both ways: twisted
+    split |= ~split.any(1, keepdims=True)
+    return split & off[:, None]
+
+
+def _halved(cells, sizes, split):
+    """Cells cut in two across each axis they are to be split in."""
+    for axis in (0, 1):
+        cut = split[:, axis]
+        sizes = sizes.copy()
+        sizes[cut, axis] /= 2
+        other = cells[cut].copy()
+        other[:, axis] += sizes[cut, axis]
+        cells, sizes = np.vstack([cells, other]), np.vstack([sizes, sizes[cut]])
+        split = np.vstack([split, split[cut]])
+    return cells, sizes
 
 
 class Sheet:

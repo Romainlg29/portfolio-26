@@ -37,7 +37,8 @@ def _panel_marks(panel):
     for item in panel.items:
         if item.kind == "knob":
             marks.append(("dial", item.x, item.y, 0.0135 * item.size))
-            marks.append(("text", item.x, item.y - 0.0215 * item.size, item.label, 0.0034))
+            away = 0.0240 if item.is_label_above else -0.0215 * item.size
+            marks.append(("text", item.x, item.y + away, item.label, 0.0034))
         elif item.kind == "toggle":
             marks.append(("ring", item.x, item.y, 0.0078))
             marks.append(("text", item.x, item.y + 0.0185, item.label, 0.0034))
@@ -61,6 +62,7 @@ def _all_cells():
     cells |= {
         "plain": Cell(0.026, 0.026, (), "cap"),
         "white": Cell(0.006, 0.006, (("fill", (0.62, 0.62, 0.60)),)),
+        "guard": Cell(0.092, 0.064, (("guard",),)),
         "stripes": Cell(0.330, 0.024, (("stripes", 0.020),)),
         "worn_edge": Cell(0.560, 0.0060, (("worn",),)),
         "lamp_lit": Cell(0.006, 0.006, (("lit", (1.0, 0.72, 0.42)),)),

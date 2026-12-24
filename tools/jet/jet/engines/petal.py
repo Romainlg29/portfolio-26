@@ -20,7 +20,7 @@ BEVEL_SHARE = 0.05
 CROWN = 0.0025
 TOOTH = 0.034
 TOOTH_START = 0.25
-OUTER_SEAL_END = 0.326
+OUTER_SEAL_END = 0.327
 WALL_START = 0.334
 INNER_SEAL_END = eng.PETAL_LENGTH - 0.010
 
@@ -150,8 +150,9 @@ class Petal:
         self.surface.grid(strip, uv(np.stack([edge, edge])), facing)
 
     def build(self):
-        self._outer_flap()
-        self._inner_flap()
+        outer_seal = self._outer_flap()
+        inner_seal = self._inner_flap()
+        self._close_seals(outer_seal, inner_seal)
         self._tip()
         if self.detail == 0:
             self._straps()
@@ -171,6 +172,7 @@ class Petal:
         self._skirt(seal[-1], np.full(3, -SEAL_PLATE), self._outer, (0, 1, 0))
         if self.detail == 0:
             self._skirt(seal[:, -1], np.full(len(seal), -SEAL_PLATE), self._outer, (1, 0, 0))
+        return seal
 
     def _inner_flap(self):
         flap = self._flap(self.inner_stations, inner_n, 0.0)
@@ -182,13 +184,23 @@ class Petal:
         below = CLEARANCE + SEAL_PLATE
         seal = self._seal(stations, inner_n, below, INNER_SEAL_END, TOOTH * 0.9)
         self.surface.grid(seal, self._inner(seal), (0, 0, -1))
-        thick = np.array([0, 0, SEAL_PLATE])
         self._skirt(seal[:, -1], np.full(len(seal), SEAL_PLATE), self._inner, (1, 0, 0))
         self._skirt(seal[:, 0], np.full(len(seal), below), self._inner, (-1, 0, 0))
         self._skirt(seal[-1], np.full(3, SEAL_PLATE), self._inner, (0, 1, 0))
         # Seen between two petals' tips once the outer seal has ended
-        back = seal[stations > TOOTH_START - 1e-6] + thick
+        back = seal[-2:] + np.array([0, 0, SEAL_PLATE])
         self.surface.grid(back, self._inner(back), (0, 0, 1))
+        return seal
+
+    def _close_seals(self, outer, inner):
+        """A wall between the two seals' ends, or one looks in between open
+        petals. It stops short of the next petal's inner flap, which slides by."""
+        top = outer[-1]
+        height = [np.interp(OUTER_SEAL_END, rib[:, 1], rib[:, 2]) for rib in inner.transpose(1, 0, 2)]
+        # That flap leans away as it opens, so the wall ends higher further round
+        lift = CLEARANCE + SEAL_PLATE + 1.5 * PLATE + self.spacing.half_turn**2 * np.array([0.05, 0.20, 0.35])
+        foot = np.column_stack([top[:, :2], height + lift])
+        self.surface.grid(np.stack([top, foot]), self._outer(np.stack([top, top])), (0, 1, 0))
 
     def _tip(self):
         """What closes the two flaps on each other over their last stretch."""
@@ -237,4 +249,4 @@ class Petal:
 
     def _lug(self, x, s, height, uv):
         frame = np.array([[1.0, 0, 0, x], [0, 1.0, 0, s + 0.002], [0, 0, 1.0, height + 0.004]])
-        self.surface.box(frame, (0.004, 0.024, 0.012), uv, 0.001)
+        self.surface.box(frame, (0.004, 0.024, 0.012), uv)

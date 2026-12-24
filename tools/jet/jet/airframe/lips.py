@@ -5,9 +5,11 @@ import numpy as np
 from .. import openings, shape
 from . import atlas, layout, solids
 
-LIP_SKIN = 0.012
-# The skin runs on past the duct's start, so that the two overlap unseen
-OVERLAP = 0.02
+# The lips are plates this thick, their edges broken by a small bevel. The
+# teeth's roots are this far ahead of where the inside is a smooth ring
+LIP_THICKNESS = 0.020
+LIP_BEVEL = 0.004
+TEETH_END = 0.030
 
 
 def _corner_places(dense, side):
@@ -19,12 +21,20 @@ def _corner_places(dense, side):
 def _around(points, side):
     """How far round the mouth each lip point is: 0 at corner A, 1 at B, and on."""
     corners = openings.INTAKE_MOUTH[:, :2] * (side, 1)
+    on_chine = points[:, 2] > -0.0075
     best, place = np.full(len(points), np.inf), np.zeros(len(points))
     for index in range(4):
         start, end = corners[index], corners[(index + 1) % 4]
-        run = end - start
-        share = np.clip((points - start) @ run / (run @ run), 0, 1)
-        away = np.linalg.norm(points - start - share[:, None] * run, axis=1)
+        run, offset = end - start, points[:, :2] - start
+        # A tooth stands straight ahead of its root: its place is its span's
+        share = offset[:, 0] / run[0] if index in (1, 2) else offset @ run / (run @ run)
+        share = np.clip(share, 0, 1)
+        away = np.linalg.norm(offset - share[:, None] * run, axis=1)
+        belongs = on_chine == (index == 0)
+        if index == 3:
+            # The forebody's side is a clean line, whatever tooth comes near it
+            belongs &= away < 2e-3
+        away = np.where(belongs, away, away + 10)
         nearer = away < best - 1e-9
         best[nearer], place[nearer] = away[nearer], index + share[nearer]
     return np.mod(place, 4)
@@ -54,7 +64,10 @@ def _mouth_loop(points, skins, side):
     at = offset @ along
     off = np.abs(offset[:, 0] * along[1] - offset[:, 1] * along[0])
     between = (off < 1e-5) & (at > 1e-4) & (at < np.linalg.norm(b - a) - 1e-4)
-    chine = outline[between][np.argsort(at[between])]
+    # Straight, so more points than the outline has open no crack
+    count = max(int(np.linalg.norm(b - a) / skins.density.longest_edge), 2)
+    chine = np.vstack([outline[between], a + np.linspace(0, 1, count + 1)[1:-1, None] * (b - a)])
+    chine = chine[np.argsort((chine - a) @ along)]
     # The cut ends on the chine at one corner: carry on from there
     if np.linalg.norm(points[-1] - b) < np.linalg.norm(points[-1] - a):
         chine = chine[::-1]
@@ -63,37 +76,117 @@ def _mouth_loop(points, skins, side):
 
 
 def add_lip(shell, points, skins):
-    """From the mouth's edge back to where the duct takes over."""
+    """From the mouth's edge back to the ring the duct is welded to."""
     side = 1 if points[:, 0].mean() > 0 else -1
     outer = _mouth_loop(points, skins, side)
-    loop = outer[:, :2]
-    x, y = loop.T
-    around = _around(loop, side)
-    # The forebody's flank runs on inside without a lip of its own
-    flank = np.clip(np.minimum(around - 3, 4 - around) / 0.05, 0, 1)
-    skin = -solids.height_normals(shape.lower_z, loop)
-    skin[outer[:, 2] > -0.0075] = -solids.UP
-    thickness = LIP_SKIN * (1 - flank)[:, None]
-    inner = outer - skin * thickness
-    rings = [outer]
-    if skins.density.bevel_steps:
-        # The lip's edge is an arc from the outer skin to the inner
-        ahead = np.array([0, 1.0, 0])
-        rings.append(outer - skin * thickness * 0.5 + ahead * thickness * 0.6)
-    rings.append(inner)
-    depths = (0.09, 0.2, 0.32, openings.INTAKE_DUCT_START, openings.INTAKE_DUCT_START + OVERLAP)
-    if not skins.density.bevel_steps:
-        depths = depths[2:]
-    rings += [_ring(depth, side, around) for depth in depths]
-    rings = np.array(rings)
+    around = _around(outer, side)
+    skin = -solids.height_normals(shape.lower_z, outer[:, :2])
+    on_chine = outer[:, 2] > -0.0075
+    skin[on_chine] = -solids.UP
+    # Only the outer and the lower lip are plates: the roof's edge is the
+    # chine's, and the forebody's flank runs on inside
+    plate = np.clip(np.minimum(around - 1, 3 - around) / 0.05, 0, 1)[:, None]
+    inner = outer - skin * LIP_THICKNESS * plate
+    _add_plate_edge(shell, outer, skin, plate, LIP_BEVEL if skins.density.bevel_steps else 0.0)
+    smooth = inner - np.outer(_tooth_advance(outer, side) + TEETH_END * plate[:, 0], (0, 1, 0))
+    _add_flat(shell, np.array([inner, smooth]), -skin)
+    depths = (0.12, 0.22, 0.34)[0 if skins.detail == 0 else skins.detail :]
+    rings = np.array([smooth] + [_ring(depth, side, around) for depth in depths])
     normals = _smooth_normals(rings)
-    base = atlas.uv(x, y, False)
-    lengths = np.concatenate([np.zeros((1, len(loop))), np.cumsum(np.linalg.norm(np.diff(rings, axis=0), axis=2), 0)])
-    # Unrolled up the plain strip: panel lines of the skin above do not belong
-    uvs = np.repeat(base[None], len(rings), 0) - np.stack([np.zeros_like(lengths), lengths], -1) / atlas.metres_across() * 0.3
-    split = 2 if skins.density.bevel_steps else 1
-    solids.strip(shell, rings[: split + 1], normals[: split + 1], uvs[: split + 1], True)
-    solids.strip(shell, rings[split:], normals[split:], uvs[split:], True)
+    _add_flat(shell, rings, normals)
+    _weld(shell, rings[-1], normals[-1], around, side, skins.detail)
+
+
+def _tooth_advance(points, side):
+    """How far a point of the lip's edge stands ahead of its teeth's roots."""
+    advance = np.zeros(len(points))
+    corners = openings.INTAKE_MOUTH[:, :2] * (side, 1)
+    around = _around(points, side)
+    for index in (1, 2):
+        (x0, y0), (x1, y1) = corners[index], corners[index + 1]
+        on = (around > index) & (around < index + 1)
+        root = y0 + (points[:, 0] - x0) * (y1 - y0) / (x1 - x0)
+        advance = np.where(on, np.maximum(points[:, 1] - root, 0), advance)
+    return advance
+
+
+def _add_plate_edge(shell, outer, skin, plate, bevel):
+    """The teeth's edge: flat, with its two corners broken. Every stretch has
+    vertices of its own, or the light would run round the teeth's points."""
+    after, before = np.roll(outer, -1, axis=0), np.roll(outer, 1, axis=0)
+    ahead = _edge_normals(after - outer, skin)
+    behind = _edge_normals(outer - before, skin)
+    mitre = solids.unit(ahead + behind)
+    out = mitre / np.maximum((mitre * ahead).sum(1), 0.5)[:, None]
+    strips = ((0, 1, 1.0), (1, 2, 0.0), (2, 3, -1.0)) if bevel else ((1, 2, 0.0),)
+    bevel, thick = bevel * plate, LIP_THICKNESS * plate
+    rows = np.array(
+        [outer, outer + out * bevel - skin * bevel, outer + out * bevel - skin * (thick - bevel), outer - skin * thick]
+    )
+    for low, high, lean in strips:
+        quads = np.stack([rows[low], np.roll(rows[low], -1, 0), np.roll(rows[high], -1, 0), rows[high]], 1)
+        facing = solids.unit(ahead + lean * skin)[:, None].repeat(4, 1)
+        keep = (plate[:, 0] + np.roll(plate[:, 0], -1)) > 0
+        _add_quads(shell, quads[keep], facing[keep])
+
+
+def _edge_normals(run, skin):
+    """Out of the plate, square to a stretch of its edge."""
+    normal = solids.unit(np.cross(run, skin))
+    return np.where(normal[:, 1:2] < 0, -normal, normal)
+
+
+def _add_quads(shell, quads, facing):
+    corners = quads.reshape(-1, 3)
+    faces = np.arange(len(corners)).reshape(-1, 4)
+    shell.add(corners, facing.reshape(-1, 3), _plain(corners), faces)
+
+
+def _add_flat(shell, rings, normals):
+    if normals.ndim == 2:
+        normals = np.repeat(normals[None], len(rings), 0)
+    uvs = _plain(rings.reshape(-1, 3)).reshape(*rings.shape[:2], 2)
+    solids.strip(shell, rings, normals, uvs, True)
+
+
+def _plain(points):
+    """A place in the atlas without panel lines, by where a point stands."""
+    low, high = atlas.plain_strip()
+    across = (points[:, 2] + np.abs(points[:, 0])) / atlas.metres_across()
+    along = points[:, 1] / atlas.metres_across()
+    return np.stack([0.3 + across, np.clip((low + high) / 2 - 0.18 + along, low + 0.002, high)], 1)
+
+
+def _weld(shell, last, normals, around, side, detail):
+    """A band from the lip's own vertices to the ring's, which are fewer."""
+    ring = openings.intake_ring(side, detail)
+    dense = openings.intake_loop(openings.INTAKE_DUCT_START + openings.INTAKE_LIP_LAP, side, 2048)
+    nearest = np.linalg.norm(dense[None] - ring[:, None], axis=2).argmin(1)
+    corners = _corner_places(openings.intake_loop(0.0, side, 2048), side).astype(float)
+    corners = np.append(corners, corners[0] + 2048)
+    corners[1:4] += 2048 * (corners[1:4] < corners[0])
+    at = np.interp((nearest - corners[0]) % 2048 + corners[0], corners, np.arange(5)) % 4
+    if side * (np.roll(np.unwrap(around, period=4), -1) - np.unwrap(around, period=4))[:-1].sum() * side < 0:
+        last, normals, around = last[::-1], normals[::-1], around[::-1]
+    first, start = np.argmin(around), np.argmin(at)
+    last, normals, around = (np.roll(each, -first, axis=0) for each in (last, normals, around))
+    ring, at = np.roll(ring, -start, axis=0), np.roll(at, -start)
+    if (at[1:] < at[:-1]).sum() > len(at) / 2:
+        ring, at = np.roll(ring[::-1], 1, axis=0), np.roll(at[::-1], 1)
+    ring_normals = normals[np.abs(at[:, None] - around[None]).argmin(1)]
+    count, other = len(last), len(ring)
+    faces, i, j = [], 0, 0
+    while i < count or j < other:
+        next_i = around[i + 1] if i + 1 < count else 4 + around[0] if i < count else 9
+        next_j = at[j + 1] if j + 1 < other else 4 + at[0] if j < other else 9
+        if next_i <= next_j:
+            faces.append((i % count, (i + 1) % count, count + j % other))
+            i += 1
+        else:
+            faces.append((i % count, count + (j + 1) % other, count + j % other))
+            j += 1
+    points = np.vstack([last, ring])
+    shell.add(points, np.vstack([normals, ring_normals]), _plain(points), faces)
 
 
 def _smooth_normals(rings):
@@ -102,7 +195,7 @@ def _smooth_normals(rings):
     along = np.gradient(rings, axis=0)
     normals = solids.unit(np.cross(around, along))
     middle = rings.mean(1, keepdims=True)
-    if (normals[-3] * (middle[-3] - rings[-3])).sum() < 0:
+    if (normals * (middle - rings)).sum() < 0:
         normals = -normals
     return normals
 

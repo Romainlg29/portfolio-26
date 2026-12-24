@@ -1,0 +1,45 @@
+import { useFrame, useThree } from "@react-three/fiber";
+import { type FC, useEffect } from "react";
+import type { Object3D } from "three";
+import { useRoute } from "@/router";
+import { useInstance } from "@/scene/useInstance";
+import { DoorRig } from "./DoorRig";
+import { useHangar } from "./hangarContext";
+
+/** The hangar's doors: they open on the day at the doors' station. */
+export const Doors: FC<{ hangar: Object3D }> = ({ hangar }) => {
+  const { lighting, reflection } = useHangar();
+  const isOpen = useRoute().station === "doors";
+  const invalidate = useThree((state) => state.invalidate);
+  const rig = useInstance(
+    () => new DoorRig(hangar, lighting),
+    [hangar, lighting],
+  );
+
+  useEffect(() => {
+    let isWanted = true;
+    const move = () => {
+      if (!isWanted) return;
+
+      rig.setOpen(isOpen);
+      invalidate();
+    };
+
+    // Opened on light that is not there yet, the hangar would go dark
+    if (isOpen) void lighting.loadDaylight().then(move);
+    else move();
+
+    return () => {
+      isWanted = false;
+    };
+  }, [rig, isOpen, lighting, invalidate]);
+
+  useFrame((_state, deltaSeconds) => {
+    if (!rig.update(deltaSeconds)) return;
+
+    reflection.touch();
+    invalidate();
+  });
+
+  return null;
+};

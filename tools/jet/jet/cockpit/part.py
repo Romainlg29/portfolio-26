@@ -4,10 +4,9 @@ import bpy
 import numpy as np
 
 from .. import rig
-from . import legends, materials
+from . import legends, materials, occlusion
 from .solids import project
 
-SHADE = "Shade"
 SHARP_DEGREES = 50
 
 
@@ -84,78 +83,9 @@ def _weigh_normals(node):
 
 
 def shade(samples):
-    """Bake how much light each vertex of the cockpit can see into the vertex
-    colours the materials are multiplied by. The canopy is taken as open, and
-    nothing outside the cockpit counts.
-
-    All in one mesh: the renderer starts anew for each it is given.
-    """
+    """Bake what each vertex of the cockpit sees of the open, the canopy taken
+    as off, into the colours its materials are multiplied by."""
     nodes, Part.finished = Part.finished, []
-    stand_in = _merged(nodes)
-    scene = bpy.context.scene
-    others = [node for node in scene.objects if node is not stand_in and not node.hide_render]
-    kept = (scene.render.engine, scene.cycles.samples, scene.world)
-    world = bpy.data.worlds.new("Occlusion")
-    world.light_settings.distance = 0.30
-    for node in others:
-        node.hide_render = True
-    scene.render.engine, scene.cycles.samples, scene.world = "CYCLES", samples, world
-    scene.render.threads_mode, scene.render.threads = "FIXED", 2
-    bpy.ops.object.select_all(action="DESELECT")
-    stand_in.select_set(True)
-    bpy.context.view_layer.objects.active = stand_in
-    bpy.ops.object.bake(type="AO", target="VERTEX_COLORS")
-    _hand_out(stand_in.data, nodes)
-    for node in others:
-        node.hide_render = False
-    scene.render.engine, scene.cycles.samples, scene.world = kept
-    bpy.data.worlds.remove(world)
-    bpy.data.meshes.remove(stand_in.data)
-
-
-def _merged(nodes):
-    """One bare mesh of every node's, in the world, to bake on."""
-    vertices, corners, sizes, start = [], [], [], 0
-    for node in nodes:
-        data, matrix = node.data, np.array(rig.world_matrix(node))
-        points = _read(data.vertices, "co", 3)
-        vertices.append(points @ matrix[:3, :3].T + matrix[:3, 3])
-        corners.append(_read(data.loops, "vertex_index", 1, np.int32).ravel() + start)
-        sizes.append(_read(data.polygons, "loop_total", 1, np.int32).ravel())
-        start += len(points)
-    vertices, corners, sizes = map(np.concatenate, (vertices, corners, sizes))
-    data = bpy.data.meshes.new("Occlusion")
-    data.vertices.add(len(vertices))
-    data.vertices.foreach_set("co", vertices.astype(np.float32).ravel())
-    data.loops.add(len(corners))
-    data.loops.foreach_set("vertex_index", corners)
-    data.polygons.add(len(sizes))
-    data.polygons.foreach_set("loop_start", np.concatenate([[0], np.cumsum(sizes)[:-1]]).astype(np.int32))
-    data.update(calc_edges=True)
-    data.shade_smooth()
-    data.materials.append(bpy.data.materials.get("Occlusion") or bpy.data.materials.new("Occlusion"))
-    data.color_attributes.active_color = data.color_attributes.new(SHADE, "FLOAT_COLOR", "POINT")
-    node = bpy.data.objects.new("Occlusion", data)
-    bpy.context.scene.collection.objects.link(node)
-    return node
-
-
-def _read(items, attribute, width, kind=np.float32):
-    values = np.empty(len(items) * width, kind)
-    items.foreach_get(attribute, values)
-    return values.reshape(-1, width)
-
-
-def _hand_out(baked, nodes):
-    """Give each node its own stretch of the baked colours."""
-    seen = _read(baked.color_attributes[SHADE].data, "color", 4)
-    # Keep the deepest corners off pure black
-    seen[:, :3] = 0.18 + 0.82 * np.clip(seen[:, :1], 0, 1)
-    seen[:, 3] = 1
-    start = 0
-    for node in nodes:
-        count = len(node.data.vertices)
-        colors = node.data.color_attributes.new(SHADE, "FLOAT_COLOR", "POINT")
-        node.data.color_attributes.active_color = colors
-        colors.data.foreach_set("color", seen[start : start + count].ravel())
-        start += count
+    for node, seen in zip(nodes, occlusion.sky_seen(nodes, samples, 0.30)):
+        # Keep the deepest corners off pure black
+        occlusion.paint(node.data, 0.18 + 0.82 * seen)

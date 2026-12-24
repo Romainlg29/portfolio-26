@@ -25,7 +25,7 @@ def door_shell(skins, region, height, upper, thickness=openings.DOOR_THICKNESS):
     for points, _, closed in skins.runs(region):
         _rim(shell, skins, points, height, upper, thickness, closed)
     into = -thickness if upper else thickness
-    back = lambda x, y: height(x, y) + into  # noqa: E731
+    back = lambda x, y: height(x, y) + into
     solids.add_skin(shell, region, back, not upper, 1)
     return shell
 
@@ -72,7 +72,7 @@ def build_airbrakes(skins, wings):
     for brake in skins.airbrakes:
         letter = "R" if brake.side > 0 else "L"
         region = skins.upper.region(brake.key)
-        hinge = np.column_stack([brake.hinge, shape.nacelle_deck_z(*brake.hinge.T)])
+        hinge = openings._outside(shape.nacelle_deck_z, brake.hinge, 1)
         x, y = region.points.mean(0)
         axis = _opening_axis(hinge, np.array([x, y, 0.0]), down=False)
         control = rig.control(

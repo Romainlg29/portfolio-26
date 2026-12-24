@@ -7,6 +7,9 @@ from .. import rig
 from . import kit, paint
 
 WORN = ("Gear_White", "Bay_Primer", "Bay_Frame", "Missile_Grey")
+# On solid shapes alone: their backs are never seen, so they need not be drawn
+CLOSED = ("Gear_White", "Rubber", "Wheel_Alloy", "Brake_Carbon", "Metal_Chrome", "Hydraulic_Line", "Wire_Loom",
+          "Missile_Grey", "Missile_Seeker")
 # What the roughness tile averages, taken out of each material's own
 ROUGHNESS_MEAN = 0.60
 BUMP = 0.35
@@ -19,6 +22,10 @@ def dress():
     for name in WORN:
         _texture(name, "gear_wear", True)
     _texture("Rubber", "gear_rubber", False)
+    for name in CLOSED:
+        material = bpy.data.materials.get(name)
+        if material:
+            material.use_backface_culling = True
 
 
 def fit_primer(root, ours):

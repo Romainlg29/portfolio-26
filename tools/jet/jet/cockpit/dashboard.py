@@ -6,7 +6,7 @@ import numpy as np
 from . import layout
 from .fittings import corner_places, screws, stitches
 from .part import Part
-from .solids import basis, box, grid, mirror_x, prism, round_rectangle
+from .solids import basis, box, grid, loft, mirror_x, prism, round_rectangle
 
 BEZEL = 0.012
 STANDBY_SIZE = (0.104, 0.078)
@@ -103,7 +103,7 @@ def _bezel(part, detail):
         (BEZEL + 0.001, -0.012),
     ]
     if detail.is_far:
-        rings = [rings[0], rings[2], rings[5]]
+        rings = [rings[0], rings[3], rings[5]]
     points = np.stack([loop(*ring) for ring in rings])
     part.add(grid(points, closed=True), "Cockpit_MetalDark")
 
@@ -168,8 +168,9 @@ def _hood(part, detail):
     around = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(section, axis=0), axis=1)), [0.25]])
     uv = [[(x, y) for x in around] for y in along]
     part.add(grid(rings, closed=True, uv=uv), "Cockpit_Rubber")
-    # A skirt behind it, down to the shield
-    skirt = np.stack([_hood_points(path, out, -0.053, down)[0] for down in (0.004, -0.045)], 1)
+    # A skirt behind it, down into the shield. Longer than the corner is round,
+    # it would cross itself there
+    skirt = np.stack([_hood_points(path, out, -0.053, down)[0] for down in (0.004, -0.032)], 1)
     part.add(grid(skirt), "Cockpit_Rubber")
     for towards, outward in ((0.0405, 0.0238), (0.0330, 0.0245)):
         line, normal = _hood_points(path, out, towards, outward)
@@ -218,6 +219,8 @@ def _pod(part, detail):
     part.add(shell.at(pod), "Cockpit_Interior")
     if detail.is_far:
         return
+    for side in (-1, 1):
+        part.add(_knob_housing(side, steps), "Cockpit_Interior")
     width, height = STANDBY_SIZE
     outer = round_rectangle(width + 0.018, height + 0.016, 0.006, steps)
     rings = [
@@ -233,6 +236,25 @@ def _pod(part, detail):
     frame = grid(np.stack(rings), closed=True)
     frame.faces = [face[::-1] for face in frame.faces]
     part.add(frame.at(pod), "Cockpit_MetalDark")
+
+
+def _knob_housing(side, steps):
+    """A wedge that grows out of the pod's end to a knob's own panel."""
+    pod, face = (np.array(each) for each in (layout.pod_matrix(), layout.pod_knob_matrix(side)))
+    foot = round_rectangle(0.060, 0.082, 0.010, steps, (side * 0.176, 0.006))
+    rings = [
+        ring @ frame[:3, :3].T + frame[:3, 3]
+        for frame, ring in (
+            (pod, np.column_stack([foot, np.full(len(foot), -0.004)])),
+            (face, _at_height(round_rectangle(0.056, 0.056, 0.006, steps), -0.002)),
+            (face, _at_height(round_rectangle(0.054, 0.054, 0.005, steps), 0.0)),
+        )
+    ]
+    return loft(rings, cap_start=False)
+
+
+def _at_height(outline, height):
+    return np.column_stack([outline, np.full(len(outline), height)])
 
 
 # --- Glare shield -------------------------------------------------------------------
@@ -252,13 +274,13 @@ def shield_z(x, y):
 
 
 def _glare_shield(part, detail):
-    share = np.sin(np.linspace(-np.pi / 2, np.pi / 2, detail.pick(41, 21, 9)))
+    share = np.sin(np.linspace(-np.pi / 2, np.pi / 2, detail.pick(33, 17, 9)))
     start_wide = float(layout.clear_half_width(4.37)) + 0.001
     x0 = share * start_wide
     # Just under the hood's back edge
     tucked = layout.SCREEN_RADIUS + detail.pick(0.051, 0.047, 0.030)
     y0 = layout.EYE[1] + np.sqrt(tucked**2 - x0**2)
-    t = np.linspace(0, 1, detail.pick(26, 13, 5))[:, None] ** 1.3
+    t = np.linspace(0, 1, detail.pick(22, 11, 5))[:, None] ** 1.3
     y = y0 + (5.935 - y0) * t
     x = share * np.maximum(layout.clear_half_width(y) + 0.001, 0.002)
     # A coarse hood cuts its corners: the shield stays under them
@@ -274,7 +296,7 @@ def _glare_shield(part, detail):
             z = float(shield_z(x, y))
             slope = float(shield_z(x + 0.004, y) - shield_z(x - 0.004, y)) / 0.008
             fall = float(shield_z(x, y + 0.01) - shield_z(x, y - 0.01)) / 0.02
-            slot = box((0.012, 0.024, 0.0045), bevel=0.0018, segments=1)
+            slot = box((0.012, 0.024, 0.0045))
             part.add(slot.at(basis((x, y, z - 0.0014), (1, 0, slope), (0, 1, fall))), "Panel_Black")
     # Two seams where the covering's pieces meet
     for side in (-1, 1):

@@ -1,6 +1,6 @@
 """The engines: intake ducts, fans, tailpipes, nozzles and their heat shields."""
 
-from . import deck, intake, nozzle, tailpipe
+from . import deck, intake, nozzle, shading, tailpipe
 
 
 def build(root, detail):
@@ -10,3 +10,4 @@ def build(root, detail):
         tailpipe.build(root, side, detail)
         nozzle.build(root, side, detail)
         deck.build(root, side, detail)
+    shading.shade(root, detail)

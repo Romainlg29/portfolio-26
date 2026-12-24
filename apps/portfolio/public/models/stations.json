@@ -1,0 +1,294 @@
+{
+  "units": "metres, glTF axes, the jet's origin at 0, vertical field of view in degrees",
+  "floorY": -2.426,
+  "motion": "how far the eye may move each way along the camera's axes, still facing the target",
+  "views": {
+    "desk": {
+      "state": "lit",
+      "wide": {
+        "position": [
+          -7.4,
+          -1.006,
+          -20.0
+        ],
+        "target": [
+          -2.767,
+          -1.006,
+          -11.138
+        ],
+        "fov": 31.5,
+        "aspect": 1.7778,
+        "motion": {
+          "right": 0.18,
+          "up": 0.08,
+          "forward": 0.15
+        }
+      },
+      "portrait": {
+        "position": [
+          -7.2907,
+          -0.766,
+          -21.1291
+        ],
+        "target": [
+          -2.3948,
+          -0.506,
+          -11.3325
+        ],
+        "fov": 53.0,
+        "aspect": 0.4615,
+        "motion": {
+          "right": 0.1,
+          "up": 0.08,
+          "forward": 0.1
+        }
+      }
+    },
+    "console": {
+      "state": "lit",
+      "wide": {
+        "position": [
+          -6.6477,
+          -1.106,
+          -19.2085
+        ],
+        "target": [
+          -5.7708,
+          -1.291,
+          -17.4665
+        ],
+        "fov": 35.0,
+        "aspect": 1.7778,
+        "motion": {
+          "right": 0.06,
+          "up": 0.05,
+          "forward": 0.06
+        }
+      },
+      "portrait": {
+        "position": [
+          -7.228,
+          -1.006,
+          -20.8798
+        ],
+        "target": [
+          -5.567,
+          -1.326,
+          -17.573
+        ],
+        "fov": 50.0,
+        "aspect": 0.4615,
+        "motion": {
+          "right": 0.04,
+          "up": 0.05,
+          "forward": 0.05
+        }
+      }
+    },
+    "screen-left": {
+      "state": "lit",
+      "wide": {
+        "position": [
+          -5.6249,
+          -1.2683,
+          -18.4004
+        ],
+        "target": [
+          -5.2181,
+          -1.331,
+          -17.8106
+        ],
+        "fov": 32.0,
+        "aspect": 1.7778,
+        "motion": {
+          "right": 0.02,
+          "up": 0.02,
+          "forward": 0.03
+        }
+      },
+      "portrait": {
+        "position": [
+          -6.124,
+          -1.1914,
+          -19.1238
+        ],
+        "target": [
+          -5.2181,
+          -1.331,
+          -17.8106
+        ],
+        "fov": 40.0,
+        "aspect": 0.4615,
+        "motion": {
+          "right": 0.02,
+          "up": 0.02,
+          "forward": 0.03
+        }
+      }
+    },
+    "screen-right": {
+      "state": "lit",
+      "wide": {
+        "position": [
+          -5.931,
+          -1.2683,
+          -18.008
+        ],
+        "target": [
+          -5.6328,
+          -1.331,
+          -17.3564
+        ],
+        "fov": 32.0,
+        "aspect": 1.7778,
+        "motion": {
+          "right": 0.02,
+          "up": 0.02,
+          "forward": 0.03
+        }
+      },
+      "portrait": {
+        "position": [
+          -6.2969,
+          -1.1914,
+          -18.807
+        ],
+        "target": [
+          -5.6328,
+          -1.331,
+          -17.3564
+        ],
+        "fov": 40.0,
+        "aspect": 0.4615,
+        "motion": {
+          "right": 0.02,
+          "up": 0.02,
+          "forward": 0.03
+        }
+      }
+    },
+    "jet": {
+      "state": "lit",
+      "wide": {
+        "position": [
+          -7.1883,
+          -0.976,
+          -15.7099
+        ],
+        "target": [
+          -2.5533,
+          -0.826,
+          -6.7361
+        ],
+        "fov": 37.0,
+        "aspect": 1.7778,
+        "motion": {
+          "right": 0.9,
+          "up": 0.35,
+          "forward": 0.6
+        }
+      },
+      "portrait": {
+        "position": [
+          -3.0,
+          -0.65,
+          -20.4
+        ],
+        "target": [
+          -0.45,
+          0.15,
+          -0.0
+        ],
+        "fov": 60.0,
+        "aspect": 0.4615,
+        "motion": {
+          "right": 0.6,
+          "up": 0.35,
+          "forward": 0.5
+        }
+      }
+    },
+    "doors": {
+      "state": "daylight",
+      "wide": {
+        "position": [
+          -7.4,
+          -1.006,
+          -20.0
+        ],
+        "target": [
+          -2.767,
+          -1.006,
+          -11.138
+        ],
+        "fov": 31.5,
+        "aspect": 1.7778,
+        "motion": {
+          "right": 0.18,
+          "up": 0.08,
+          "forward": 0.15
+        }
+      },
+      "portrait": {
+        "position": [
+          -7.5908,
+          -0.826,
+          -20.4081
+        ],
+        "target": [
+          -3.6976,
+          -0.376,
+          -10.6515
+        ],
+        "fov": 53.0,
+        "aspect": 0.4615,
+        "motion": {
+          "right": 0.1,
+          "up": 0.08,
+          "forward": 0.1
+        }
+      }
+    },
+    "cockpit": {
+      "state": "lit",
+      "wide": {
+        "position": [
+          0.0,
+          1.02,
+          -3.62
+        ],
+        "target": [
+          0.0,
+          0.8,
+          -4.7
+        ],
+        "fov": 62.0,
+        "aspect": 1.7778,
+        "motion": {
+          "right": 0.05,
+          "up": 0.04,
+          "forward": 0.05
+        }
+      },
+      "portrait": {
+        "position": [
+          0.0,
+          1.03,
+          -3.55
+        ],
+        "target": [
+          0.0,
+          0.74,
+          -4.7
+        ],
+        "fov": 84.0,
+        "aspect": 0.4615,
+        "motion": {
+          "right": 0.03,
+          "up": 0.03,
+          "forward": 0.04
+        }
+      }
+    }
+  }
+}

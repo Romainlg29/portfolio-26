@@ -29,8 +29,8 @@ class Density:
 
 
 DENSITIES = (
-    Density(0.0011, 0.30, 0.018, 0.06, 3, 8, 0.0002),
-    Density(0.0045, 0.60, 0.075, 0.18, 1, 6, 0.0015),
+    Density(0.0005, 0.30, 0.012, 0.06, 3, 8, 0.0002),
+    Density(0.0030, 0.60, 0.050, 0.18, 1, 6, 0.0015),
     Density(0.010, 0.60, 0.15, 0.50, 0, 3, 0.012),
 )
 
@@ -72,7 +72,7 @@ class Skins:
         heights = [shape.upper_z, shape.lower_z] if bend else self._heights(both, upper)
         points = sheet.sample_edges(polygon, heights, density.tolerance, longest)
         if bend:
-            points = _thinned(points, density.outline_bend)
+            points = _thinned(points, density.outline_bend, density.longest_edge)
         ends = np.roll(polygon, -1, axis=0)
         if hinged:
             self.labels.append((f"{label}:hinge", polygon[:1], ends[:1]))
@@ -96,22 +96,37 @@ class Skins:
         gun = openings.door_outline("Gun")
         regions["Gun"] = self._sampled(gun, "rim", False, True, margin=-self.margin)
         holes.append(self._sampled(gun, "rim", False, True, margin=self.margin))
-        holes.append(self._sampled(self.sill(), "sill", False, True, margin=self.bevel))
+        # Behind the opening the spine starts at once: never cut on that very step
+        holes.append(self._sampled(self.sill(), "sill", False, True, margin=layout.BEVEL))
         self._add_radome(regions, holes)
         end = layout.nacelle_end()
         self.labels.append(("nacelle", end[:1], end[1:]))
         line = sheet.sample_edges(end, [shape.nacelle_deck_z, shape.tail_deck_z], self.density.tolerance, 0.06, False)
-        return sheet.Sheet(upper_position, self.outline, regions, holes, [line, self._nose_ridge(shape.upper_z)], self.density.cells, self._ignored_above)
+        lines = [line, self._nose_ridge(shape.upper_z), *self._creases_above()]
+        return sheet.Sheet(upper_position, self.outline, regions, holes, lines, self.density.cells, self._ignored_above)
+
+    def _creases_above(self):
+        if self.detail < 2:
+            return self._both_sides(shape.crease_lines())
+        return self._both_sides(shape.spine_foot_lines((0.5, 0.92, 1.0)))
+
+    def _creases_below(self):
+        return self._both_sides(shape.crease_lines_below()) if self.detail < 2 else ()
+
+    def _both_sides(self, lines):
+        for line in lines:
+            thinned = line[:: (1, 2, 6)[self.detail]]
+            yield from (thinned, thinned * (-1, 1))
 
     def _nose_ridge(self, height):
         """The nose's centre line: too near the outline for the free points."""
-        ridge = np.array([(0.0, 7.0), (0.0, self.outline[:, 1].max() - 0.02)])
+        ridge = np.array([(0.0, 6.6), (0.0, self.outline[:, 1].max() - 0.008)])
         return sheet.sample_edges(ridge, [height], self.density.tolerance / 3, 0.5, False)
 
     def _ignored_above(self, points):
         x, y = points.T
         step = (np.abs(y - shape.NACELLE_END_Y) < 0.03) & (np.abs(x) < 1.6)
-        return ~shape.inside_outline(x, y) | step | sheet.inside(self.sill(), points)
+        return ~shape.inside_outline(x, y) | step | sheet.inside(self.sill(), points) | shape.on_spine_foot(x, y)
 
     def _ignored_below(self, points):
         x, y = points.T
@@ -123,7 +138,7 @@ class Skins:
     def sill(self):
         right = openings.CANOPY_SILL[1:-1]
         if self.detail == 2:
-            right = right[::4]
+            right = np.vstack([right[:-1:4], right[-1:]])
         return np.vstack([right, right[::-1] * (-1, 1)])
 
     def _add_radome(self, regions, holes):
@@ -155,10 +170,11 @@ class Skins:
         for side in (1, -1):
             # Not by the skin's height, which steps from forebody to cowl here
             lip = layout.mouth(side)
-            holes.append(sheet.sample_edges(lip, [], 1.0, self.density.longest_edge / 2))
+            holes.append(sheet.sample_edges(lip, [], 1.0, self.density.longest_edge))
             self.labels.append(("mouth", lip, np.roll(lip, -1, axis=0)))
         self._add_radome(regions, holes)
-        return sheet.Sheet(lower_position, self.outline, regions, holes, [self._nose_ridge(shape.lower_z)], self.density.cells, self._ignored_below)
+        lines = [self._nose_ridge(shape.lower_z), *self._creases_below()]
+        return sheet.Sheet(lower_position, self.outline, regions, holes, lines, self.density.cells, self._ignored_below)
 
     def runs(self, region):
         """A region's edge in runs of one kind: their points and label."""
@@ -185,14 +201,19 @@ class Skins:
         return same[which]
 
 
-def _thinned(points, tolerance):
-    """A closed polyline without the points that hardly bend it."""
-    keep = [0]
+def _thinned(points, tolerance, longest_at_nose):
+    """A closed polyline without the points that hardly bend it. The nose keeps
+    more: across so narrow a part the skin bends between two of them. The
+    intakes' corners always stay: the lips are cut from the outline there."""
+    keep, tip = [0], points[:, 1].max()
+    right = np.column_stack([np.abs(points[:, 0]), points[:, 1]])
+    needed = np.linalg.norm(right[:, None] - openings.INTAKE_MOUTH[:2, :2], axis=2).min(1) < 1e-6
     for index in range(1, len(points)):
         after = points[(index + 1) % len(points)]
         last, here = points[keep[-1]], points[index]
         run = after - last
         off = abs(run[0] * (here - last)[1] - run[1] * (here - last)[0]) / max(np.linalg.norm(run), 1e-9)
-        if off > tolerance or np.linalg.norm(after - last) > 0.8:
+        longest = min(longest_at_nose, 0.02 + tip - after[1]) if here[1] > 7.0 else 0.8
+        if needed[index] or off > tolerance or np.linalg.norm(after - last) > longest:
             keep.append(index)
     return points[keep]

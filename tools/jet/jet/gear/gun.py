@@ -3,7 +3,8 @@
 import numpy as np
 
 from .. import openings, rig, shape
-from . import kit, parts
+from . import kit, liner, links, parts
+from .liner import FRAME, PRIMER
 
 RAISE = (1.392, 2.375)
 RAISE_WAY = np.array((0.50, 0.08, 0.86))
@@ -11,6 +12,10 @@ TRAVEL = 0.16
 # The barrel's axis below the skin, which slopes outboard over a shallow bay
 AXIS_BELOW_SKIN = 0.078
 MUZZLE_Y, BREECH_Y = 2.675, 2.095
+# The tray's floor, below the axis, and how it leans with the skin
+FLOOR_BELOW_AXIS, FLOOR_LEAN = 0.052, -0.20
+# The two folding arms the cradle rises on: where, and how long each half is
+ARM_STATIONS, ARM_LENGTH = (2.24, 2.46), 0.098
 
 
 def build(forward, detail):
@@ -23,6 +28,29 @@ def build(forward, detail):
     rig.empty("FX_Gun_Muzzle_R", lift, extras={"fx_kind": "gun_muzzle", "rate_rpm_hint": 2500},
               matrix=kit.along((x, MUZZLE_Y + 0.008, axis_z), (0, 1, 0), (1, 0, 0)))
     kit.place("GUN_Well_R", _well(level, axis_z), forward)
+    if level.fair:
+        _lifting_arms(level, forward, lift, axis_z)
+
+
+def _floor_z(x, axis_z):
+    return axis_z - FLOOR_BELOW_AXIS + FLOOR_LEAN * (np.asarray(x, float) - RAISE[0])
+
+
+def _lifting_arms(level, forward, lift, axis_z):
+    """Scissor arms between the tray's floor and the cradle, all but flat when down."""
+    x = RAISE[0]
+    for index, y in enumerate(ARM_STATIONS, 1):
+        low = np.array((x, y, float(_floor_z(x, axis_z)) + 0.007))
+        high = np.array((x, y, axis_z - 0.030))
+        middle = (low + high) / 2
+        knee = middle + (0, np.sqrt(ARM_LENGTH**2 - np.sum((middle - low) ** 2)), 0)
+        nodes = links.scissor(f"Gun_Arm_R_{index:02d}", forward, low, lift, high, knee, (0, 1, 0))
+        for node, end, side in zip(nodes, ("Lower", "Upper"), (-1, 1)):
+            # Side by side, or the two would lie in one another
+            arm = kit.box((0.010, 0.012, ARM_LENGTH + 0.010), "Metal_Titanium", 0.002).moved(side * 0.0055, 0, ARM_LENGTH / 2)
+            pin = kit.lathe([(-0.013, 0), (-0.013, 0.0045), (0.013, 0.0045), (0.013, 0)], "Metal_Steel", 6)
+            made = kit.join([arm, pin.at(kit.along((0, 0, 0), (1, 0, 0)))])
+            kit.place(f"GUN_Arm{end}_R_{index:02d}", made.at(rig.world_matrix(node)), node)
 
 
 def _gun(level):
@@ -52,23 +80,62 @@ def _gun(level):
 
 
 def _well(level, axis_z):
-    """A shallow tray over the intake's duct, meeting the rim under the skin."""
+    """A shallow primed tray over the intake's duct, meeting the rim under the skin."""
     outline = kit._wound(openings.well_outline("Gun"), True)
     outline = kit.inset(outline, -openings.FILL_OVERLAP)
     steps = level.steps(3)
     share = np.arange(steps) / steps
     ring = (outline[:, None] + (np.roll(outline, -1, 0) - outline)[:, None] * share[None, :, None]).reshape(-1, 2)
     top = shape.upper_z(ring[:, 0], ring[:, 1]) - openings.RIM_DEPTH + 0.008
-    floor = axis_z - 0.052 - 0.20 * (ring[:, 0] - RAISE[0])
-    floor = np.minimum(floor, top - 0.004)
-    walls = kit.turned_in(kit.loft([np.column_stack([ring, floor]), np.column_stack([ring, top])], "Metal_Dark"))
-    areas = kit._unit(kit._face_areas(walls.vertices, walls.corners, walls.counts))
-    keep = areas[:, 2] > -0.5
-    corners = np.repeat(keep, walls.counts)
-    made = [walls._with(corners=walls.corners[corners], counts=walls.counts[keep], normals=walls.normals[corners],
-                        uvs=walls.uvs[corners], colors=walls.colors[corners], face_materials=walls.face_materials[keep])]
+    floor = np.minimum(_floor_z(ring[:, 0], axis_z), top - 0.004)
+    made = [
+        kit.turned_in(kit.loft([np.column_stack([ring, floor]), np.column_stack([ring, top])], PRIMER, (False, False))),
+        _tray_floor(ring, floor),
+    ]
+    if level.fair:
+        made += _tray_structure(level, axis_z)
     if level.fine:
-        for y in (2.16, 2.32, 2.50, 2.64):
-            made.append(kit.box((0.19, 0.010, 0.010), "Metal_Titanium", 0.002).at(
-                kit.along((1.425, y, axis_z - 0.052 - 0.20 * (1.425 - RAISE[0])), (0.2, 0, 1), (1, 0, -0.2))))
+        made += _tray_lines(level, axis_z)
     return kit.join(made)
+
+
+def _tray_floor(ring, floor):
+    sheet = kit.sheet(ring, PRIMER)
+    # The sheet keeps the ring's own order, wound the same way
+    return kit.solid(np.column_stack([sheet.vertices[:, :2], floor]), sheet.corners.reshape(-1, 3), PRIMER)
+
+
+def _tray_structure(level, axis_z):
+    """Pressed ribs across the floor and a rail along each side of it."""
+    inner, outer = openings.GUN["inner"] - 0.004, openings.GUN["outer"] + 0.004
+    lean = kit._unit(np.array((-FLOOR_LEAN, 0.0, 1.0)))
+    made = []
+
+    def on_floor(x, y):
+        return np.array((x, y, float(_floor_z(x, axis_z))))
+
+    for y in (2.13, 2.205, 2.395, 2.59, 2.665):
+        rib = liner.stringer(on_floor(inner, y), on_floor(outer, y), lean, level, 0.018, 0.013, FRAME)
+        made.append(rib)
+        made.append(liner.rivet_line(on_floor(inner + 0.01, y - 0.010), on_floor(outer - 0.01, y - 0.010), lean, level, 0.030, 0.0026))
+    for x in (inner + 0.012, outer - 0.030):
+        made.append(liner.stringer(on_floor(x, 2.08), on_floor(x, 2.70), lean, level, 0.014, 0.010, FRAME))
+    for y in ARM_STATIONS:
+        # What the lifting arms are pinned to
+        made.append(kit.box((0.040, 0.030, 0.010), "Metal_Steel", 0.0015).at(kit.along(on_floor(RAISE[0], y) + lean * 0.003, lean, (1, 0, 0))))
+    return made
+
+
+def _tray_lines(level, axis_z):
+    """The firing lead, a purge line and a junction box, all outboard of the barrel."""
+    def at(x, y, above):
+        return (x, y, float(_floor_z(x, axis_z)) + above)
+
+    return [
+        parts.pipe([at(1.468, 2.10, 0.018), at(1.468, 2.30, 0.018), at(1.468, 2.50, 0.018), at(1.485, 2.60, 0.018)], 0.0048, level, 0.02, band=kit.BLUE),
+        parts.loom([at(1.482, 2.10, 0.019), at(1.482, 2.25, 0.018), at(1.482, 2.42, 0.019), at(1.482, 2.49, 0.018)], 0.0050, level),
+        kit.box((0.034, 0.070, 0.020), FRAME, 0.003).moved(*at(1.500, 2.535, 0.012)),
+        kit.box((0.022, 0.030, 0.0015), "Metal_Dark", 0).moved(*at(1.500, 2.535, 0.0225)),
+        # The case chute's mouth, in the floor beside the breech
+        kit.box((0.040, 0.100, 0.010), "Metal_Dark", 0.002).moved(*at(1.345, 2.21, 0.002)),
+    ]

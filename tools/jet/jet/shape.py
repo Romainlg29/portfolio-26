@@ -5,12 +5,17 @@ the centre of gravity. Every part reads its skin from here, so a change to the
 shape carries through doors, control surfaces and wells.
 """
 
+import itertools
+
 import numpy as np
 
 # The forebody's chine from the nose to the intake's notch: (x, y), a smooth
 # ogive. Aft of it the outline is straight runs, as a faceted jet's is.
 NOSE_CHINE = np.array(
-    [(0.0, 9.9), (0.27, 9.10), (0.60, 7.85), (0.86, 6.50), (1.03, 5.35), (1.14, 4.55)]
+    [
+        (0.0, 8.9), (0.22, 8.35), (0.44, 7.75), (0.68, 7.00),
+        (0.86, 6.30), (1.03, 5.35), (1.14, 4.55),
+    ]
 )
 # The right half's outline from the nose, clockwise from above: (x, y)
 COWL_AND_WING_EDGE = np.array(
@@ -19,31 +24,43 @@ COWL_AND_WING_EDGE = np.array(
 TIP = np.array([(6.80, -5.1), (6.80, -6.2), (6.25, -7.1)])
 TRAILING_EDGE = np.array([(6.25, -7.1), (3.95, -5.9), (1.90, -8.15)])
 TAIL = np.array([(1.90, -8.15), (1.45, -7.55), (0.0, -7.9)])
+# The tail deck's edge is a plate this thick, in saw teeth that stand out aft
+# of the line above: how many on each run, how deep
+TAIL_EDGE_THICKNESS = 0.046
+TAIL_TEETH, TAIL_TOOTH_DEPTH = (3, 5), 0.10
 
-# The body: y, top, bottom, and the half width it takes above
+# The body: y, top, bottom
 STATIONS = np.array(
     [
-        # y, top, bottom, half width above
-        (9.9, 0.004, -0.004, 0.010),
-        (9.0, 0.175, -0.20, 0.30),
-        (7.8, 0.375, -0.43, 0.61),
-        (6.5, 0.560, -0.64, 0.86),
-        (5.6, 0.665, -0.755, 1.00),
-        (4.55, 0.770, -0.845, 1.14),
-        (3.2, 0.850, -0.90, 1.68),
-        (2.0, 0.880, -0.92, 1.86),
-        (0.0, 0.860, -0.92, 1.96),
-        (-2.5, 0.770, -0.885, 1.96),
-        (-4.4, 0.520, -0.800, 1.86),
-        (-6.36, 0.110, -0.690, 1.70),
-        (-8.2, 0.040, -0.560, 1.60),
+        (8.9, 0.006, -0.0005),
+        (8.4, 0.195, -0.215),
+        (7.8, 0.393, -0.428),
+        (7.2, 0.512, -0.570),
+        (6.5, 0.592, -0.665),
+        (5.6, 0.667, -0.757),
+        (4.55, 0.770, -0.845),
+        (3.2, 0.850, -0.90),
+        (2.0, 0.880, -0.92),
+        (0.0, 0.860, -0.92),
+        (-2.5, 0.770, -0.885),
+        (-4.4, 0.520, -0.800),
+        (-6.36, 0.110, -0.690),
+        (-8.2, 0.040, -0.560),
+    ]
+)
+# The half width it takes above, aft of the intakes' notch. The first two rows
+# leave the notch as the chine comes to it, or a crease would cross the back
+BODY_WIDTH = np.array(
+    [
+        (4.9, 1.092), (4.55, 1.14), (4.1, 1.215), (3.2, 1.44), (1.8, 1.77),
+        (0.0, 1.96), (-2.5, 1.96), (-4.4, 1.86), (-6.36, 1.70), (-8.2, 1.60),
     ]
 )
 
 # The canopy's crest and half width at its sill, then the spine it runs into
 CANOPY = np.array(
     [
-        (6.00, 0.622, 0.050),
+        (6.00, 0.630, 0.050),
         (5.60, 0.740, 0.255),
         (5.00, 0.965, 0.415),
         (4.50, 1.125, 0.490),
@@ -56,11 +73,11 @@ CANOPY = np.array(
 SPINE = np.array(
     [
         (2.74, 1.215, 0.500),
-        (1.80, 1.115, 0.460),
-        (0.50, 0.985, 0.400),
-        (-1.00, 0.875, 0.330),
-        (-2.60, 0.785, 0.260),
-        (-4.00, 0.560, 0.200),
+        (1.80, 1.115, 0.510),
+        (0.50, 0.985, 0.530),
+        (-1.00, 0.875, 0.480),
+        (-2.60, 0.785, 0.370),
+        (-4.00, 0.560, 0.260),
     ]
 )
 
@@ -71,6 +88,9 @@ LEADING_EDGE_SLOPE = 0.165
 TRAILING_EDGE_SLOPE = 0.092
 ANHEDRAL_PER_METER = -0.045
 EDGE_HALF_THICKNESS = 0.006
+# The cowl over the intakes: how steep its edge's bevel is, how high it goes,
+# and how far (in height) the crease along its top is rounded
+SHOULDER_SLOPE, SHOULDER_HEIGHT, SHOULDER_CREASE = 0.55, 0.240, 0.030
 
 # The intake: the forebody's flank keeps this section into the duct
 FOREBODY_FLANK_SLOPE = 1.905
@@ -78,8 +98,10 @@ FOREBODY_EDGE_X = 1.14
 COWL_Y = 3.75
 # Where the cowl's and the body's flank would reach the chine: y, x
 COWL_EDGE = np.array(
-    [(3.75, 1.80), (2.65, 1.97), (1.2, 2.05), (-2.5, 2.05), (-5.0, 2.00), (-8.2, 1.90)]
+    [(3.75, 1.80), (2.65, 2.015), (1.2, 2.06), (-2.5, 2.05), (-5.0, 2.00), (-8.2, 1.90)]
 )
+# How steep that flank is: y, drop per metre across
+COWL_FLANK_SLOPE = np.array([(-8.2, 1.15), (-5.0, 1.35), (0.0, 1.58), (3.75, 1.90)])
 NOTCH_Y = 4.55
 MOUTH_FOOT = (0.70, 4.70)
 
@@ -116,10 +138,58 @@ def _smooth_table(table, column, y):
     )
 
 
+def _tail_edge():
+    """The tail's line with its teeth, from the boom's tip to the centre."""
+    made = [TAIL[:1]]
+    for start, end, teeth in zip(TAIL[:-1], TAIL[1:], TAIL_TEETH):
+        along = (end - start) / np.linalg.norm(end - start)
+        out = np.array([-along[1], along[0]])
+        out = -out if out[1] > 0 else out
+        steps = np.linspace(0, 1, 2 * teeth + 1)[1:, None]
+        depth = np.where(np.arange(1, 2 * teeth + 1) % 2, TAIL_TOOTH_DEPTH, 0)[:, None]
+        made.append(start + steps * (end - start) + depth * out)
+    return np.vstack(made)
+
+
+TAIL_EDGE = _tail_edge()
+
+
+def _spline(table, column=1):
+    """A cubic through a table's stations with no jump in its curvature, which a
+    strip light's reflection would show as a kink. Its ends are straight."""
+    rows = table[np.argsort(table[:, 0])]
+    knots, values = rows[:, 0], rows[:, column]
+    step, slope = np.diff(knots), np.diff(values) / np.diff(knots)
+    system = np.eye(len(knots))
+    for index in range(1, len(knots) - 1):
+        before, after = step[index - 1], step[index]
+        system[index, index - 1 : index + 2] = before, 2 * (before + after), after
+    bend = np.linalg.solve(system, np.concatenate([[0], 6 * np.diff(slope), [0]]))
+
+    def evaluate(y):
+        y = np.clip(y, knots[0], knots[-1])
+        at = np.clip(np.searchsorted(knots, y) - 1, 0, len(step) - 1)
+        h, a, b = step[at], knots[at + 1] - y, y - knots[at]
+        return (
+            (bend[at] * a**3 + bend[at + 1] * b**3) / (6 * h)
+            + (values[at] / h - bend[at] * h / 6) * a
+            + (values[at + 1] / h - bend[at + 1] * h / 6) * b
+        )
+
+    return evaluate
+
+
+_top_z, _bottom_z = _spline(STATIONS, 1), _spline(STATIONS, 2)
+_chine_x, _body_width = _spline(NOSE_CHINE[:, ::-1]), _spline(BODY_WIDTH)
+_cowl_edge_x = _spline(COWL_EDGE)
+_cowl_slope = _spline(COWL_FLANK_SLOPE)
+_spine_z, _spine_width = _spline(SPINE, 1), _spline(SPINE, 2)
+
+
 def _leading_edge():
     """The whole leading edge as a fine polyline: the ogive, then the runs."""
-    y = np.linspace(9.9, NOTCH_Y, 160)
-    x = _smooth_table(NOSE_CHINE[:, ::-1], 1, y)
+    y = np.linspace(NOSE_CHINE[0, 1], NOTCH_Y, 160)
+    x = _chine_x(y)
     x[0] = 0.0
     return np.vstack([np.stack([x, y], 1), COWL_AND_WING_EDGE[1:]])
 
@@ -149,7 +219,11 @@ def leading_edge_y(x):
 
 def trailing_edge_y(x):
     """The outline's aft edge at a span, metres."""
-    aft = np.vstack([TAIL[::-1], TRAILING_EDGE[::-1][1:], TIP[::-1][1:2]])
+    return _aft_edge(x, TAIL)
+
+
+def _aft_edge(x, tail):
+    aft = np.vstack([tail[::-1], TRAILING_EDGE[::-1][1:], TIP[::-1][1:2]])
     return np.interp(np.abs(x), aft[:, 0], aft[:, 1])
 
 
@@ -170,7 +244,7 @@ def tail_distance(x, y):
     x = np.abs(x)
     centre = _distance_inside(x, y, TAIL[1], TAIL[2])
     boom = _distance_inside(x, y, TAIL[0], TAIL[1])
-    return np.maximum(_soft_max(centre, boom, 0.05), 0)
+    return np.maximum(_soft_max(centre, boom, 0.12), 0)
 
 
 def trailing_edge_distance(x, y):
@@ -197,14 +271,48 @@ def chine_z(x, y):
     return ANHEDRAL_PER_METER * eased + 0.0 * np.asarray(y)
 
 
-def wing_half_thickness(x, y):
+def _plate_half_thickness(x):
+    outboard = np.maximum(np.abs(x) - 1.7, 0)
+    # Eased in, as a taper that starts at a line would crease the wing there
+    out = np.where(outboard < 0.6, outboard**2 / 1.2, outboard - 0.3) / 4.8
+    return WING_HALF_THICKNESS_ROOT + (WING_HALF_THICKNESS_TIP - WING_HALF_THICKNESS_ROOT) * out
+
+
+def _wedged(x, y, plate, fore):
     """A flat plate with a wedge to each edge, eased into one another."""
-    out = np.clip((np.abs(x) - 2.0) / 4.8, 0, 1)
-    plate = WING_HALF_THICKNESS_ROOT + (WING_HALF_THICKNESS_TIP - WING_HALF_THICKNESS_ROOT) * out
-    lead = leading_edge_distance(x, y)
-    fore = LEADING_EDGE_SLOPE * lead
     aft = TRAILING_EDGE_SLOPE * trailing_edge_distance(x, y)
     return _soft_min(_soft_min(fore, aft, 0.05), plate, 0.10) + EDGE_HALF_THICKNESS
+
+
+def wing_half_thickness(x, y):
+    """The wing's, from its middle surface to either skin."""
+    fore = LEADING_EDGE_SLOPE * leading_edge_distance(x, y)
+    return _wedged(x, y, _plate_half_thickness(x), fore)
+
+
+def _side_edge_x(y):
+    """The cowl's side and the wing's leading edge as one line, eased round
+    where it turns in: the bevel along it bends there without a crease."""
+    at = None
+    for (x0, y0), (x1, y1) in itertools.pairwise(COWL_AND_WING_EDGE[1:]):
+        line = x0 + (y0 - y) * (x1 - x0) / (y0 - y1)
+        at = line if at is None else _soft_max(at, line, 0.10)
+    return at
+
+
+def cowl_height(x, y):
+    """The upper side of the cowl and the wing: over the intake a steep bevel up
+    to a shoulder, which lies down into the wing's own as it runs aft."""
+    x = np.abs(x)
+    notch, corner, _, root, tip = COWL_AND_WING_EDGE
+    share = _smooth_step(0.2, 3.9, y)
+    slope = LEADING_EDGE_SLOPE + (SHOULDER_SLOPE - LEADING_EDGE_SLOPE) * share
+    square = (root[1] - tip[1]) / np.linalg.norm(tip - root)
+    side = slope * np.minimum(square * (_side_edge_x(y) - x), 6.8 - x)
+    front = SHOULDER_SLOPE * _distance_inside(x, y, notch, corner)
+    fore = np.maximum(_soft_min(front, side, SHOULDER_CREASE), 0)
+    plate = _plate_half_thickness(x)
+    return _wedged(x, y, plate + (SHOULDER_HEIGHT - WING_HALF_THICKNESS_ROOT) * share, fore)
 
 
 def _dome(share, power, flare):
@@ -213,17 +321,19 @@ def _dome(share, power, flare):
 
 
 def _upper_body(x, y):
-    height = _smooth_table(STATIONS, 1, y)
-    edge = np.maximum(edge_x(y), 1e-3)
-    half_width = np.where(y > NOTCH_Y, edge, np.minimum(_smooth_table(STATIONS, 3, y), edge))
+    height = _top_z(y)
+    half_width = np.where(y > NOTCH_Y, np.maximum(_chine_x(y), 1e-3), _body_width(y))
     aft = _smooth_step(5.0, 1.8, y)
-    return height * _dome(np.abs(x) / half_width, 1.9 + 0.15 * aft, 1.0 + 0.42 * aft)
+    # From the edge's own thickness, or a flat rim would run round the chine
+    share = np.abs(x) / half_width
+    dome = _dome(share, 1.9 + 0.15 * aft, 1.0 + 0.42 * aft)
+    # Past its side it falls away, clear of the cowl's and the wing's bevel
+    past = 0.8 * np.maximum(share - 1, 0) ** 2 * (y < NOTCH_Y)
+    return EDGE_HALF_THICKNESS + (height - EDGE_HALF_THICKNESS) * dome - past
 
 
-def _bubble(x, y, table, shoulder, flare=0.66):
+def _bubble(x, y, crest, half_width, shoulder, flare=0.66):
     """A rounded top standing on the body at its half width."""
-    crest = _smooth_table(table, 1, y)
-    half_width = np.maximum(_smooth_table(table, 2, y), 1e-3)
     foot = shoulder(half_width, y)
     share = np.abs(x) / half_width
     return foot + (crest - foot) * _dome(share, 2.25, flare), share
@@ -232,32 +342,100 @@ def _bubble(x, y, table, shoulder, flare=0.66):
 def _nacelle_top(x, y):
     """Two engine nacelles standing out of the aft deck."""
     across = np.abs(np.abs(x) - NACELLE_X)
-    radius = 0.56 + 0.05 * np.clip(y - NACELLE_END_Y, 0, 4)
+    radius = 0.56 + 0.20 * _smooth_step(NACELLE_END_Y - 0.6, NACELLE_END_Y + 4.6, y)
     turn = radius * np.sin(NACELLE_FLANK)
     arc = np.sqrt(np.maximum(radius**2 - np.minimum(across, turn) ** 2, 0)) - radius
     flank = -np.tan(NACELLE_FLANK) * np.maximum(across - turn, 0)
     return _smooth_table(NACELLE_TOP, 1, y) + arc + flank
 
 
+def _with_spine(x, y, body):
+    """The spine on the body's back: it takes over the canopy's section, whose
+    sides stand upright, and lays them down until they run into the body."""
+    lying = _smooth_step(2.74, 1.95, y)
+    bubble, share = _bubble(x, y, _spine_z(y), _spine_width(y), _upper_body)
+    rise = _soft_max(_spine_z(y) - _upper_body(np.zeros_like(x), y), 0, 0.10)
+    fairing = body + rise * _dome(share, 2.0, 1.0 + 0.9 * _smooth_step(2.74, 1.2, y))
+    return np.where(share < 1, bubble + (fairing - bubble) * lying, body)
+
+
 def _deck(x, y):
     """The upper skin ahead of the nacelles' end, carried on aft of it."""
-    aft = np.clip((-1.0 - y) / 5.0, 0, 1)
+    aft = _smooth_step(0.2, -6.6, y)
     body = _upper_body(x, y)
     nacelle = _nacelle_top(x, y)
     ahead = _smooth_step(1.5, -1.5, y)
     body = _soft_max(body, nacelle * ahead - 0.4 * (1 - ahead), 0.45 - 0.36 * aft)
-    # The canopy's upright sides lie down as the spine runs aft
-    flare = 0.66 + 0.75 * _smooth_step(2.74, 0.9, y)
-    spine, share = _bubble(x, y, SPINE, _upper_body, flare)
-    # Past its foot the bubble falls away: only its fillet matters there
-    spine = np.where(share < 1, spine, _upper_body(x, y) - 0.6 * (share - 1))
     behind = _smooth_step(-4.0, -2.4, y)
-    raised = _soft_max(body, spine, 0.004 + 0.22 * _smooth_step(2.74, 1.6, y))
-    body = np.where(y <= SPINE[0, 0], body + (raised - body) * behind, body)
-    fillet = 0.02 + 0.42 * _smooth_step(5.0, 0.5, y) * _smooth_step(-7.5, -4.0, y)
-    wing = wing_half_thickness(x, y)
+    body = np.where(y <= SPINE[0, 0], body + (_with_spine(x, y, body) - body) * behind, body)
+    # Opens as a cone from the notch
+    cone = np.where(y < NOTCH_Y, 0.09 * (1 - np.exp(4.5 * np.minimum(y - NOTCH_Y, 0))), 0)
+    fillet = cone * _smooth_step(1.0, 3.5, y) + 0.44 * _smooth_step(5.0, 0.5, y) * _smooth_step(-7.5, -4.0, y)
+    wing = cowl_height(x, y)
     wing = np.where(np.abs(x) < 1e-6 + edge_x(y), wing, EDGE_HALF_THICKNESS)
-    return chine_z(x, y) + _soft_max(body, wing, fillet)
+    # Ahead of the notch the body runs out to the chine by itself
+    wing = np.where(y > NOTCH_Y, 0, wing)
+    # The fillet starts from nothing at the edge, or it would lift it
+    fillet = fillet * _smooth_step(0, 0.12, np.maximum(body, wing) - EDGE_HALF_THICKNESS)
+    return chine_z(x, y) + _soft_max(body, wing, np.maximum(fillet, 1e-4))
+
+
+# Across the spine's half width: rows of vertices up its side, which stands
+# upright behind the canopy
+FOOT_SHARES = (0.84, 0.92, 0.965, 0.989, 1.0, 1.04)
+
+
+def on_spine_foot(x, y):
+    """Where the rows above are all the vertices there should be."""
+    share = np.abs(x) / _spine_width(y)
+    return (y < SPINE[0, 0]) & (y > 1.88) & (share > 0.80) & (share < 1.08)
+
+
+def crease_lines():
+    """The right half's tight creases above, as (x, y): the cowl's front facet
+    against the forebody, the facet's own corner, and the spine's foot behind
+    the canopy. A mesh needs vertices on them."""
+    yield from nose_lines()
+    y = np.linspace(NOTCH_Y - 0.02, 3.55, 14)
+    x = np.linspace(0.4, 1.5, 1101)
+    valley = [np.argmin(np.abs(_upper_body(x, at) - cowl_height(x, at)) + (x > edge_x(at))) for at in y]
+    corner = COWL_AND_WING_EDGE[1]
+    inward = _unit(COWL_AND_WING_EDGE[0] - corner) + _unit(COWL_AND_WING_EDGE[2] - corner)
+    # The bisector of two edges that meet flat points out where they turn in
+    inward = _unit(inward) * np.array([1, 1]) * (-1 if inward[0] > 0 else 1)
+    yield np.column_stack([x[valley], y])
+    yield corner + inward * np.linspace(0.02, 0.36, 8)[:, None]
+    yield from spine_foot_lines()
+
+
+def spine_foot_lines(shares=FOOT_SHARES):
+    """The spine's right side behind the canopy, from its shoulder to its foot."""
+    y_foot = np.linspace(SPINE[0, 0] - 0.035, 1.9, 24)
+    for share in shares:
+        line = np.column_stack([share * _spine_width(y_foot), y_foot])
+        # The foot itself starts from the corner of the canopy's opening
+        corner = np.array([[SPINE[0, 2] + 0.0025, SPINE[0, 0] - 0.0025]])
+        yield np.vstack([corner, line]) if share == 1 else line
+
+
+def nose_lines():
+    """Rows from the nose's tip aft, too near its edges for a grid to reach."""
+    for share, tip in ((0.3, 8.80), (0.58, 8.84), (0.82, 8.72), (0.94, 8.55)):
+        y = np.linspace(tip, 7.55, 22)
+        yield np.column_stack([share * _chine_x(y), y])
+
+
+def crease_lines_below():
+    """The same for the underside: where the cowl's side turns in to the chine."""
+    yield from nose_lines()
+    y = np.linspace(COWL_Y - 0.12, 0.2, 24)
+    edge = np.minimum(_cowl_edge_x(y), edge_x(y) - 0.004)
+    for inside in (0.0, 0.05, 0.13):
+        yield np.column_stack([edge - inside, y])
+
+
+def _unit(vector):
+    return vector / np.linalg.norm(vector)
 
 
 def _trough(x, y):
@@ -273,11 +451,13 @@ def tail_deck_z(x, y):
     """The upper skin aft of the nacelles' end: two troughs and their banks."""
     x, y = np.asarray(x, float), np.asarray(y, float)
     banks = _soft_min(_deck(x, y), _trough(x, y), 0.12)
-    closing = lower_z(x, y) + 2 * EDGE_HALF_THICKNESS + 0.75 * tail_distance(x, y)
+    ahead = tail_distance(x, y)
+    plate = lower_z(x, y) + TAIL_EDGE_THICKNESS
+    # The fillets close with the deck, whose edge is one even plate
+    round_ = np.clip(ahead / 0.35, 0, 1) + 1e-4
+    closed = _soft_min(banks, plate + 0.75 * ahead, 0.20 * round_)
+    closed = _soft_max(closed, plate + 0.30 * np.minimum(ahead, 0.3), 0.08 * round_)
     inboard = _smooth_step(1.98, 1.86, np.abs(x))
-    # The blend must not take the deck through the underside at its edge
-    thinnest = lower_z(x, y) + 2 * EDGE_HALF_THICKNESS + 0.45 * np.minimum(tail_distance(x, y), 0.2)
-    closed = _soft_max(_soft_min(banks, closing, 0.14), thinnest, 0.004)
     return banks + (closed - banks) * inboard
 
 
@@ -310,8 +490,8 @@ def _bump(x, y):
 def forebody_lower_z(x, y):
     """The forebody's own underside, which runs on inside the intake."""
     x, y = np.asarray(x, float), np.asarray(y, float)
-    height = -_smooth_table(STATIONS, 2, y)
-    edge = np.where(y > NOTCH_Y, np.maximum(edge_x(y), 0.01), FOREBODY_EDGE_X)
+    height = -_bottom_z(y)
+    edge = np.where(y > NOTCH_Y, np.maximum(_chine_x(y), 0.01), FOREBODY_EDGE_X)
     round_keel = height * _dome(np.abs(x) / edge, 2.1, 0.92)
     slope = np.maximum(FOREBODY_FLANK_SLOPE, height / edge * 1.35)
     flanked = _flanked(x, height, edge, slope, 0.55 * height)
@@ -324,14 +504,15 @@ def cowl_lower_z(x, y):
     x, y = np.asarray(x, float), np.asarray(y, float)
     # Ahead of the outer lip the section is held, so the lower lip lies on it
     y = np.minimum(y, COWL_Y)
-    height = -_smooth_table(STATIONS, 2, y)
-    edge = _soft_min(_smooth_table(COWL_EDGE, 1, y), edge_x(y), 0.02)
-    slope = np.interp(y, (-8.2, -5.0, 0.0, 3.75), (1.15, 1.35, 1.55, 1.90))
+    height = -_bottom_z(y)
+    edge = _soft_min(_cowl_edge_x(y), edge_x(y), 0.02)
+    slope = _cowl_slope(y)
     keel = np.maximum(_flanked(x, height, edge, slope, 0.22), 0)
     fillet = 0.02 + 0.16 * _smooth_step(4.0, 0.0, y) * _smooth_step(-8.0, -5.5, y)
     wing = wing_half_thickness(x, y)
-    wing = np.where((np.abs(x) < WING_ROOT_X) | (y > 1.6), EDGE_HALF_THICKNESS, wing)
-    wing = EDGE_HALF_THICKNESS + (wing - EDGE_HALF_THICKNESS) * _smooth_step(1.9, 2.2, np.abs(x))
+    # The wing grows out of the cowl's side aft of the intake
+    grown = _smooth_step(1.9, 2.2, np.abs(x)) * _smooth_step(2.6, 0.9, y)
+    wing = EDGE_HALF_THICKNESS + (wing - EDGE_HALF_THICKNESS) * grown
     return chine_z(x, y) - _soft_max(keel, wing, fillet)
 
 
@@ -362,10 +543,15 @@ def outline_lower_z(x, y):
     return np.where(y > COWL_Y, chine_z(x, y) - EDGE_HALF_THICKNESS, lower_z(x, y))
 
 
+def _canopy(x, y):
+    half_width = np.maximum(_smooth_table(CANOPY, 2, y), 1e-3)
+    return _bubble(x, y, _smooth_table(CANOPY, 1, y), half_width, nacelle_deck_z)
+
+
 def canopy_z(x, y):
     """The canopy's outer skin, and below the upper skin where there is none."""
     x, y = np.asarray(x, float), np.asarray(y, float)
-    height, share = _bubble(x, y, CANOPY, nacelle_deck_z)
+    height, share = _canopy(x, y)
     inside = (y < CANOPY[0, 0]) & (y >= CANOPY[-1, 0]) & (share <= 1)
     return np.where(inside, height, -10.0)
 
@@ -376,9 +562,9 @@ def canopy_point(share, y):
     share, y = np.asarray(share, float), np.asarray(y, float)
     half_width = _smooth_table(CANOPY, 2, y)
     x = half_width * np.sin(share * np.pi / 2)
-    return np.stack([x, y, _bubble(x, y, CANOPY, nacelle_deck_z)[0]], -1)
+    return np.stack([x, y, _canopy(x, y)[0]], -1)
 
 
 def inside_outline(x, y):
     """Whether a point is over the planform."""
-    return (y <= leading_edge_y(x)) & (y >= trailing_edge_y(x)) & (np.abs(x) <= 6.8)
+    return (y <= leading_edge_y(x)) & (y >= _aft_edge(x, TAIL_EDGE)) & (np.abs(x) <= 6.8)

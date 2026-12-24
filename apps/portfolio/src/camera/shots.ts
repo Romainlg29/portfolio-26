@@ -1,0 +1,37 @@
+import type { PageName, Route } from "@/router";
+import {
+  blendFramings,
+  fitFraming,
+  type Framing,
+  frameScreen,
+  type ScreenPlacement,
+} from "./framing";
+import { framingAt } from "./stations";
+
+/** Narrower than this, one monitor is framed rather than both. */
+const BOTH_MONITORS_ASPECT = 1.3;
+/** How much of the window's height the overlay leaves to a monitor. */
+const CLEAR_OF_OVERLAY = 0.86;
+/** How far the camera leans from the desk to the monitor it reads. */
+const LEAN = 0.3;
+
+/**
+ * What the camera sees for an address: a station, leaning to the monitor of
+ * its page, or that monitor alone, for a detail page and on a narrow window.
+ */
+export const shotOf = (
+  { station, page, slug }: Route,
+  aspect: number,
+  screenOf: (page: PageName) => ScreenPlacement | null,
+): Framing => {
+  const framing = fitFraming(framingAt(station, aspect), aspect);
+  const screen = station === "console" && page !== null ? screenOf(page) : null;
+
+  if (screen === null) return framing;
+
+  const close = frameScreen(screen, aspect, CLEAR_OF_OVERLAY);
+
+  return slug !== null || aspect < BOTH_MONITORS_ASPECT
+    ? close
+    : blendFramings(framing, close, LEAN);
+};

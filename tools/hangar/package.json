@@ -1,0 +1,17 @@
+{
+  "name": "hangar-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "/opt/bl/bin/python -m hangar.build",
+    "optimize": "node pipeline/optimize.js",
+    "check": "node pipeline/check.js"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "meshoptimizer": "1.3.0",
+    "sharp": "0.35.6"
+  }
+}

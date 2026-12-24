@@ -1,0 +1,74 @@
+import { type Camera, PerspectiveCamera, Scene, Vector3 } from "three";
+import type { WebGPURenderer } from "three/webgpu";
+import { describe, expect, it } from "vitest";
+import { PlanarReflection } from "@/hangar/PlanarReflection";
+
+const FLOOR = -2.4;
+
+/** A renderer that only keeps the cameras it is given. */
+const createRenderer = () => {
+  const cameras: Camera[] = [];
+  const renderer = {
+    getDrawingBufferSize: (size: { set: (x: number, y: number) => void }) =>
+      size.set(1280, 720),
+    setRenderTarget: () => {},
+    render: (_scene: Scene, camera: Camera) => {
+      cameras.push(camera.clone());
+    },
+  } as unknown as WebGPURenderer;
+
+  return { renderer, cameras };
+};
+
+const createCamera = (from: Vector3, to: Vector3): PerspectiveCamera => {
+  const camera = new PerspectiveCamera(35, 16 / 9);
+
+  camera.position.copy(from);
+  camera.lookAt(to);
+  camera.updateMatrixWorld();
+
+  return camera;
+};
+
+const jet = new Vector3(0.5, 0.3, -1);
+
+/** Where the jet's reflection should be: the jet itself, under the floor. */
+const expectMirrored = (seen: Camera, camera: Camera): void => {
+  const under = jet.clone().setY(2 * FLOOR - jet.y);
+  const reflected = jet.clone().project(seen);
+  const expected = under.project(camera);
+
+  expect(reflected.x).toBeCloseTo(-expected.x, 5);
+  expect(reflected.y).toBeCloseTo(expected.y, 5);
+};
+
+describe("the floor's reflection", () => {
+  it("is right in the first frame after the camera cuts elsewhere", () => {
+    const { renderer, cameras } = createRenderer();
+    const reflection = new PlanarReflection(FLOOR, 0.5);
+    const scene = new Scene();
+    const atJet = createCamera(new Vector3(-7.2, -1, -15.7), jet);
+    const atDesk = createCamera(new Vector3(-7.4, -1, -20), jet);
+
+    reflection.update(renderer, scene, atJet);
+    reflection.update(renderer, scene, atDesk);
+
+    expectMirrored(cameras[0]!, atJet);
+    expectMirrored(cameras[1]!, atDesk);
+  });
+
+  it("is drawn again only when something moved", () => {
+    const { renderer, cameras } = createRenderer();
+    const reflection = new PlanarReflection(FLOOR, 0.5);
+    const scene = new Scene();
+    const camera = createCamera(new Vector3(-7.4, -1, -20), jet);
+
+    reflection.update(renderer, scene, camera);
+    reflection.update(renderer, scene, camera);
+    expect(cameras).toHaveLength(1);
+
+    reflection.touch();
+    reflection.update(renderer, scene, camera);
+    expect(cameras).toHaveLength(2);
+  });
+});

@@ -513,11 +513,12 @@ def _cap(ring, start, first):
     return faces
 
 
-def beam(start, end, up, start_size, end_size, material, web=0.4, steps=2):
+def beam(start, end, up, start_size, end_size, material, web=0.4, is_closed=False):
     """A cast arm with a channelled section, tapering between two ends.
 
     Sizes are (width, depth); `up` is near the depth's direction. `web` is how
-    much of the width the channel in each side takes away.
+    much of the width the channel in each side takes away. Its ends are open: they
+    are buried in what it joins, unless `is_closed`.
     """
     start, end = np.asarray(start, float), np.asarray(end, float)
     forward = _unit(end - start)
@@ -531,15 +532,15 @@ def beam(start, end, up, start_size, end_size, material, web=0.4, steps=2):
     )
     section = np.vstack([half, -half])
     rings = []
-    for t in np.linspace(0, 1, steps):
+    for t in (0, 1):
         width, depth = (np.asarray(start_size) * (1 - t) + np.asarray(end_size) * t) / 2
         rings.append(
             start + (end - start) * t + section[:, :1] * width * side + section[:, 1:] * depth * up
         )
-    return loft(rings, material)
+    return loft(rings, material, (is_closed, is_closed))
 
 
-def dome(positions, normals, radius, material, sides=5):
+def dome(positions, normals, radius, material, sides=4):
     """Rivet heads, one at each position."""
     positions, normals = np.atleast_2d(positions), np.atleast_2d(normals)
     angle = np.linspace(0, 2 * np.pi, sides, endpoint=False)

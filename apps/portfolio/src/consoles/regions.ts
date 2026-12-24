@@ -1,0 +1,59 @@
+/** A place on a console that can be pressed, in the console's own units. */
+export type Region = {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  activate: () => void;
+};
+
+/** Every console is this many units wide; its height follows its screen. */
+export const CONSOLE_WIDTH = 720;
+
+/**
+ * The region at a point of the screen's mesh.
+ * @param regions The regions, the last drawn on top
+ * @param across The mesh's first coordinate, 0 at the left
+ * @param down The second, 0 at the top, as glTF has it
+ * @param height The console's height, in units
+ */
+export const regionAt = (
+  regions: readonly Region[],
+  across: number,
+  down: number,
+  height: number,
+): Region | null => {
+  const x = across * CONSOLE_WIDTH;
+  const y = down * height;
+
+  for (let i = regions.length - 1; i >= 0; i -= 1) {
+    const region = regions[i]!;
+
+    if (
+      x >= region.x &&
+      x < region.x + region.width &&
+      y >= region.y &&
+      y < region.y + region.height
+    ) {
+      return region;
+    }
+  }
+
+  return null;
+};
+
+/** The region `step` places after one, going round; the first when none is. */
+export const nextRegion = (
+  regions: readonly Region[],
+  id: string | null,
+  step: 1 | -1,
+): Region | null => {
+  if (regions.length === 0) return null;
+
+  const index = regions.findIndex((region) => region.id === id);
+
+  if (index === -1) return regions.at(step === 1 ? 0 : -1)!;
+
+  return regions[(index + step + regions.length) % regions.length]!;
+};

@@ -4,6 +4,8 @@ The airframe makes each door's skin and nodes. Without them, as when this
 module is run alone, stand-ins with the same names take their place.
 """
 
+from itertools import pairwise
+
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
@@ -34,7 +36,7 @@ JACKS = {
     "Bay": (((3.27, 1.10, -0.73, -1.93), 0.050, 0.078, (0.424, -0.560)),),
 }
 # The tyre swings past the outer door here with no room for a hinge barrel
-TYRE_PASSES = (-0.95, -0.70)
+TYRE_PASSES = (-1.62, -0.40)
 OPEN_DEGREES = {"Bay": 100}
 
 
@@ -124,27 +126,27 @@ def _structure(name, leaf, level):
     height, pitch = RAIL_HEIGHT[name], RIB_PITCH[name]
     margin = 0.032
     front, aft = leaf.front[1] - margin, leaf.aft[1] + margin
-    count = max(int(round((front - aft) / pitch)), 2)
+    count = max(round((front - aft) / pitch), 2)
     ys = np.linspace(front, aft, count + 1)
     hinge_share, free_share = 0.09, 0.87
     if name in ("NoseGear", "NoseGearAft"):
         hinge_share, free_share = 0.13, 0.82
     made = []
     for share, width in ((hinge_share, 0.034), (free_share, 0.030)):
-        line = np.linspace(front, aft, (8, 4, 2)[level.detail])
+        line = np.linspace(front, aft, (6, 3, 2)[level.detail])
         made.append(leaf.rail([(leaf.x(share, y), y) for y in line], width, height))
-    shares = np.linspace(hinge_share + 0.05, free_share - 0.04, ((3 if name in HAS_SPLIT_ON_CENTRE else 4), 3, 2)[level.detail])
+    shares = np.linspace(hinge_share + 0.05, free_share - 0.04, (3, 2, 2)[level.detail])
     for index, y in enumerate(ys if level.fair else ys[:: len(ys) - 1]):
         width = 0.034 if index in (0, len(ys) - 1) else 0.024
         made.append(leaf.rail([(leaf.x(share, y), y) for share in shares], width, height * 0.92))
     if not level.fine:
         return made
-    for low, high in zip(ys, ys[1:]):
+    for low, high in pairwise(ys):
         # A shallow bead stiffens each bay between the ribs
         middle = (low + high) / 2
         made.append(leaf.rail([(leaf.x(share, middle), middle) for share in (0.30, 0.66)], 0.016, 0.006))
     for share in (hinge_share, free_share):
-        points = [(leaf.x(share, y), y) for y in np.arange(front - 0.02, aft, -0.14)]
+        points = [(leaf.x(share, y), y) for y in np.arange(front - 0.02, aft, -0.21)]
         heads = [leaf.back(x, y) + leaf.normal(x, y) * height for x, y in points]
         made.append(kit.dome(heads, [leaf.normal(x, y) for x, y in points], 0.0036, PRIMER))
     made += _knuckles(name, leaf, ys) + _latches(leaf, ys, height, level)
@@ -160,7 +162,7 @@ def _knuckles(name, leaf, ys):
             continue
         x = leaf.hinge_x(y)
         at = np.array([x, y, float(skin_z(x, y)) + 0.030]) - (leaf.side * 0.017 * np.sign(abs(x) - abs(leaf.free_x)), 0, 0)
-        made.append(kit.lathe([(-0.035, 0), (-0.035, 0.009), (0.035, 0.009), (0.035, 0)], "Metal_Steel", 6).at(kit.along(at, along)))
+        made.append(kit.lathe([(-0.035, 0), (-0.035, 0.009), (0.035, 0.009), (0.035, 0)], "Metal_Steel", 5).at(kit.along(at, along)))
     return made
 
 
@@ -185,15 +187,18 @@ def _lug(leaf, y, reach, height, level):
     pin = base + normal * (height - openings.DOOR_THICKNESS)
     tall = height - openings.DOOR_THICKNESS
     # The foot reaches away from the hinge, clear of the opening's rim
-    cheek = kit.rounded([(-0.012, 0), (0.056, 0), (0.012, tall + 0.010), (-0.012, tall + 0.010)], 0.009, level.steps(2), closed=True)
+    cheek = [(-0.012, 0), (0.056, 0), (0.012, tall + 0.010), (-0.012, tall + 0.010)]
+    cheek = kit.rounded(cheek, 0.009, 1 if level.fine else 0, closed=True)
     across = kit._unit(np.cross(normal, (0, 1, 0))) * -inward
     made = []
-    for offset in (-0.0125, 0.0125):
+    cheeks = ((-0.0125, 0.005), (0.0125, 0.005)) if level.fine else ((0, 0.018),)
+    for offset, thickness in cheeks:
         turn = np.identity(4)
         turn[:3, 0], turn[:3, 1], turn[:3, 2] = across, normal, np.cross(across, normal)
         turn[:3, 3] = base + np.array((0, offset, 0))
-        made.append(kit.prism(cheek, 0.005, "Metal_Steel", bevel=0.001).at(turn))
-    made.append(kit.box((0.068, 0.045, 0.006), "Metal_Steel", 0.0015).at(kit.along(base + normal * 0.002 + across * 0.022, normal, across)))
+        made.append(kit.prism(cheek, thickness, "Metal_Steel", bevel=0).at(turn))
+    if level.fine:
+        made.append(kit.box((0.068, 0.045, 0.006), "Metal_Steel", 0).at(kit.along(base + normal * 0.002 + across * 0.022, normal, across)))
     return pin, kit.join(made)
 
 

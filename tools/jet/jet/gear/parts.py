@@ -1,6 +1,7 @@
 """Hardware used all over the gear: pins, bolts, pipes, hoses and jacks."""
 
 from dataclasses import dataclass
+from itertools import pairwise
 
 import numpy as np
 
@@ -24,14 +25,14 @@ class Level:
 
     def round(self, sides):
         """Sides of something round, from the number that would look perfect."""
-        return max((round(sides * 0.86), round(sides * 0.54), round(sides * 0.4))[self.detail], 5 if sides < 16 else 8)
+        return max((round(sides * 0.80), round(sides * 0.54), round(sides * 0.4))[self.detail], 5 if sides < 16 else 8)
 
     def steps(self, count):
         """Segments of a bend or a fillet."""
         return (count, max(count // 2, 1), 1)[self.detail]
 
     def cast(self, triangles):
-        return max(int(triangles * (0.78, 0.26, 0.09)[self.detail]), 40)
+        return max(int(triangles * (0.60, 0.19, 0.09)[self.detail]), 40)
 
 
 def bolt(position, direction, size, material="Metal_Steel", washer=True):
@@ -62,12 +63,12 @@ def pin(centre, axis, length, radius, level, material="Metal_Steel"):
     r = radius
     end = [
         (half - r * 0.5, r * 1.45), (half + r * 0.18, r * 1.4), (half + r * 0.22, r * 1.05),
-        (half + r * 0.62, r * 0.96), (half + r * 0.65, r * 0.55), (half + r * 0.35, 0),
+        (half + r * 0.62, r * 0.96), (half + r * 0.62, 0),
     ]
     if not level.fine:
         end = [(half + r * 0.4, r * 1.2), (half + r * 0.4, 0)]
     profile = [(-z, radius_at) for z, radius_at in end[::-1]] + end
-    return kit.lathe(profile, material, 10 if level.fine else 7, crease_degrees=35).at(kit.along(centre, axis))
+    return kit.lathe(profile, material, 9 if level.fine else 6, crease_degrees=35).at(kit.along(centre, axis))
 
 
 def collar(centre, axis, length, radius, level, material="Gear_White", lip=0.004, sides=26):
@@ -91,11 +92,11 @@ def fitting(position, direction, radius, level, band=None, material="Metal_Steel
     r = radius
     if not level.fair:
         return None
-    profile = [(0, r * 1.6), (r * 0.25, r * 1.85), (r * 2.5, r * 1.85), (r * 2.8, r * 1.3), (r * 4.8, r)]
-    parts = [kit.lathe(profile if level.fine else profile[1:3], material, 6, crease_degrees=40)]
+    profile = [(0, r * 1.75), (r * 2.7, r * 1.85), (r * 4.6, r)]
+    parts = [kit.lathe(profile if level.fine else profile[:2], material, 6, crease_degrees=40)]
     if band is not None and level.fine:
         parts.append(
-            kit.lathe([(r * 5.0, r * 1.16), (r * 7.6, r * 1.16)], "Gear_White", 7).tinted(band)
+            kit.lathe([(r * 5.0, r * 1.16), (r * 7.6, r * 1.16)], "Gear_White", 6).tinted(band)
         )
     return kit.join(parts).at(kit.along(position, direction))
 
@@ -142,7 +143,7 @@ def clipped_line(points, radius, level, away, spacing=0.12, material="Metal_Stee
     points = np.asarray(points, float)
     parts = [pipe(points, radius, level, material=material, band=band)]
     if level.fine:
-        for start, end in zip(points, points[1:]):
+        for start, end in pairwise(points):
             length = np.linalg.norm(end - start)
             for step in np.arange(spacing * 0.6, length - spacing * 0.3, spacing):
                 spot = start + (end - start) * step / length
@@ -157,7 +158,7 @@ def jack_barrel(length, radius, level, material="Gear_White"):
         kit.rounded(
             [(r * 0.7, 0), (r * 0.7, r * 0.8), (r * 1.3, r), (length - r * 1.6, r), (length - r * 1.6, r * 1.18),
              (length - r * 0.4, r * 1.18), (length, r * 0.9), (length, 0)],
-            r * 0.12, level.steps(2),
+            r * 0.12, 1,
         ),
         material, level.round(16),
     )
@@ -183,11 +184,13 @@ def jack_rod(length, radius, level):
 
 def slim_jack(barrel, rod, radius, level):
     """A small jack's two halves, each along Z from its own eye: a door's."""
-    r, sides = radius, (10, 6, 4)[level.detail]
-    body = kit.lathe([(r, r * 0.7), (r * 1.3, r), (barrel - r, r), (barrel - r, r * 1.2), (barrel, r * 1.2), (barrel, r * 0.6)],
+    r, sides = radius, (8, 6, 4)[level.detail]
+    profile = [(r, r * 0.7), (r * 1.3, r), (barrel - r, r), (barrel - r, r * 1.2), (barrel, r * 1.2), (barrel, r * 0.6)]
+    body = kit.lathe(profile if level.fine else [(r, r), (barrel, r), (barrel, r * 0.5)],
                      "Metal_Titanium", sides)
     shaft = kit.lathe([(r, r * 0.55), (rod, r * 0.55)], "Metal_Chrome", sides)
-    ends = [kit.lathe([(-r * 0.9, 0), (-r * 0.9, r), (r * 0.9, r), (r * 0.9, 0)], "Metal_Steel", 8 if level.fine else 5).at(
+    eye = [(-r * 0.9, 0), (-r * 0.9, r), (r * 0.9, r), (r * 0.9, 0)]
+    ends = [kit.lathe(eye if level.fine else eye[1:3], "Metal_Steel", (7, 4, 4)[level.detail]).at(
         kit.along((0, 0, 0), (1, 0, 0))) for _ in range(2)]
     return kit.join([body, ends[0]]), kit.join([shaft, ends[1]])
 
@@ -195,28 +198,28 @@ def slim_jack(barrel, rod, radius, level):
 def _eye(radius, width, level, material):
     """A spherical bearing's housing about the origin, across X."""
     ring = kit.lathe(
-        [(-width / 2, radius * 0.5), (-width / 2, radius * 1.35), (-width * 0.35, radius * 1.5),
-         (width * 0.35, radius * 1.5), (width / 2, radius * 1.35), (width / 2, radius * 0.5)],
+        [(-width / 2, radius * 0.5), (-width / 2, radius * 1.45), (width / 2, radius * 1.45), (width / 2, radius * 0.5)],
         material, level.round(14),
     ).at(kit.along((0, 0, 0), (1, 0, 0)))
     if not level.fine:
         return ring
-    return kit.join([ring, bolt((width * 0.42, 0, 0), (1, 0, 0), radius * 0.62),
-                     bolt((-width * 0.42, 0, 0), (-1, 0, 0), radius * 0.62)])
+    half, r = width / 2 + radius * 0.28, radius * 0.62
+    through = kit.lathe([(-half, 0), (-half, r), (half, r), (half, 0)], "Metal_Steel", 6, crease_degrees=40)
+    return kit.join([ring, through.at(kit.along((0, 0, 0), (1, 0, 0)))])
 
 
-def loom(points, radius, level, strands=3):
+def loom(points, radius, level, strands=2):
     """A bundle of wires laced together at steps."""
     path = kit.curve(points, max(level.steps(3), 2))
     if not level.fine:
         return kit.tube(path, radius, "Wire_Loom", 5)
-    offsets = kit.circle(radius * 0.55, strands)
+    offsets = kit.circle(radius * 0.50, strands)
     parts = [
-        kit.tube(path + (0, *offset), radius * 0.55, "Wire_Loom", 4, caps=False) for offset in offsets
+        kit.tube(path + (0, *offset), radius * 0.62, "Wire_Loom", 4) for offset in offsets
     ]
-    for index in range(2, len(path) - 1, 3):
+    for index in range(2, len(path) - 1, 4):
         parts.append(
             kit.lathe([(-0.004, radius), (-0.004, radius * 1.18), (0.004, radius * 1.18), (0.004, radius)],
-                      "Hose_Rubber", 6).at(kit.along(path[index], path[index + 1] - path[index]))
+                      "Hose_Rubber", 5).at(kit.along(path[index], path[index + 1] - path[index]))
         )
     return kit.join(parts)

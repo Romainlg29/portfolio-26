@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <!--head-->
+    <title>Romain Le Gall</title>
+    <meta
+      name="description"
+      content="Hi, I'm Romain Le Gall, a software engineer based in Brest, France."
+    />
+    <link rel="canonical" href="https://romain-legall.com/" />
+    <meta property="og:title" content="Romain Le Gall" />
+    <meta
+      property="og:description"
+      content="Hi, I'm Romain Le Gall, a software engineer based in Brest, France."
+    />
+    <meta property="og:url" content="https://romain-legall.com/" />
+    <!--/head-->
+    <meta property="og:type" content="website" />
+    <meta name="robots" content="index,follow" />
+    <meta name="application-name" content="Romain Le Gall" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="/icon.webp" type="image/webp" />
+    <link rel="apple-touch-icon" href="/icon.webp" />
+    <link rel="stylesheet" href="/src/shell/styles.css" />
+
+    <!-- Which view to show, before the first paint -->
+    <script>
+      {
+        const asked = new URLSearchParams(location.search).get("view");
+        const isCalm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const canDraw =
+          "gpu" in navigator || "WebGL2RenderingContext" in window;
+        const chosen = asked ?? (isCalm ? "text" : "hangar");
+
+        document.documentElement.dataset.view =
+          canDraw && chosen === "hangar" ? "hangar" : "text";
+      }
+    </script>
+
+    <!-- Analytics -->
+    <script
+      src="https://analytics.romain-legall.fr/api/script.js?siteId=0c068dde3577"
+      defer
+    ></script>
+  </head>
+  <body>
+    <a class="skip" href="#projects" data-view="text">Skip to projects</a>
+    <div id="hangar"></div>
+    <div id="loading" role="status">
+      <p class="loading-name">Romain Le Gall</p>
+      <p class="loading-line">Software engineer, Brest, France</p>
+      <progress id="loading-progress" max="1" aria-label="Loading"></progress>
+      <p id="loading-stage">Opening the hangar</p>
+    </div>
+    <div id="document"><!--document--></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

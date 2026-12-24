@@ -72,11 +72,10 @@ def senses():
             else:
                 # Turning left as seen by the pilot looking at the knob
                 towards = Vector(layout.EYE) - origin
-                far = max(
-                    range(len(first)),
-                    key=lambda i: (first[i] - origin).cross(control.matrix_basis.col[0].xyz).length,
-                )
-                along = (first[far] - origin).cross(points[far] - origin).dot(towards) * sign
+                axis = rig.world_matrix(control).col[0].xyz.normalized()
+                off_axis = [(point - origin) - (point - origin).project(axis) for point in first]
+                far = max(range(len(first)), key=lambda i: off_axis[i].length)
+                along = off_axis[far].cross(points[far] - first[far]).dot(towards) * sign
             if along <= 0:
                 wrong.append(f"{control.name} at its {name} does not go {positive}")
     return wrong

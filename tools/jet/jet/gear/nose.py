@@ -5,7 +5,6 @@ right, +Y forward and +Z up.
 """
 
 import numpy as np
-from mathutils import Matrix
 
 from .. import rig
 from . import kit, links, parts, wheels
@@ -13,7 +12,7 @@ from .main import scissor_arm
 
 PIVOT = np.array((0.0, 6.35, -0.50))
 GROUND_Z = -2.426
-WHEEL_APART = 0.112
+WHEEL_APART = 0.107
 AXLE_DROP = -GROUND_Z + PIVOT[2] - wheels.NOSE.axle_height
 STOWED_OLEO = -0.15
 STRUT_FOOT = 1.00
@@ -23,7 +22,7 @@ SCISSOR_ARM = 0.222
 STAY_TOP, STAY_FOOT = np.array((0.0, 0.152, -0.076)), np.array((0.0, 0.130, -0.470))
 LAMPS = {"Landing": (0.056, 30), "Taxi": (-0.056, 12)}
 LAMP_FORWARD, LAMP_DROP = 0.128, 0.80
-UPLOCK_PIN = np.array((0, -0.092, -0.80))
+UPLOCK_PIN = np.array((0, -0.102, -0.80))
 
 
 def build(root, detail):
@@ -77,6 +76,11 @@ def _stay(level, root, fold):
 def _strut(level):
     """The folding cylinder with its cross shaft, forged in one."""
     foot = -STRUT_FOOT
+    if not level.fair:
+        shaft = kit.lathe([(-0.19, 0), (-0.19, 0.038), (0.19, 0.038), (0.19, 0)], "Gear_White", 8)
+        cylinder = [(0.044, 0), (0.044, 0.055), (-0.44, 0.051), (-0.50, 0.062), (-0.56, 0.051), (-0.76, 0.051), (-0.77, 0.061),
+                    (-0.895, 0.061), (-0.895, 0)]
+        return kit.join([shaft.at(kit.along((0, 0, 0), (1, 0, 0))), kit.lathe(cylinder, "Gear_White", 10)])
     field = kit.joined(
         [
             kit.drum((-0.165, 0, 0), (0.165, 0, 0), 0.036),
@@ -89,12 +93,14 @@ def _strut(level):
             # The brace's lugs, one each side
             kit.rod((-0.075, 0, -0.50), (0.075, 0, -0.50), 0.026),
             # The uplock's pin, aft, on top when stowed
-            kit.rod((0, -0.03, -0.80), (0, -0.10, -0.80), 0.026, 0.014),
+            kit.rod((0, -0.03, -0.80), UPLOCK_PIN, 0.034, 0.031),
             kit.block((0, 0.048, -0.31), (0.014, 0.030, 0.30), 0.005),
         ],
         0.028,
     ).cut(kit.block(STAY_FOOT + (0, 0.009, 0), (0.026, 0.066, 0.08), 0.003), 0.003)
-    made = [kit.casting(field, (-0.19, -0.125, foot + 0.1), (0.19, 0.135, 0.07), 0.0062, level.cast(1600), "Gear_White")]
+    # The hook's latch goes between the two halves of the uplock's lug
+    field = field.cut(kit.block(UPLOCK_PIN - (0, 0.005, 0), (0.036, 0.100, 0.09), 0.002), 0.002)
+    made = [kit.casting(field, (-0.19, -0.142, foot + 0.1), (0.19, 0.135, 0.07), 0.0062, level.cast(1600), "Gear_White")]
     if not level.fair:
         return kit.join(made)
     for x in (-1, 1):
@@ -103,8 +109,8 @@ def _strut(level):
                       "Metal_Steel", level.round(18)).at(kit.along((x * 0.164, 0, 0), (x, 0, 0)))
         )
     made += [
-        kit.lathe([(-0.022, 0), (-0.022, 0.011), (0.022, 0.011), (0.022, 0)], "Metal_Steel", 10).at(
-            kit.along(UPLOCK_PIN - (0, 0.004, 0), (1, 0, 0))
+        kit.lathe([(-0.033, 0), (-0.033, 0.011), (0.033, 0.011), (0.033, 0)], "Metal_Steel", 10).at(
+            kit.along(UPLOCK_PIN, (1, 0, 0))
         ),
         parts.collar((0, 0, -0.645), (0, 0, 1), 0.018, 0.052, level, "Metal_Steel", 0.002),
         parts.collar((0, 0, -0.28), (0, 0, 1), 0.018, 0.052, level, "Metal_Steel", 0.002),
@@ -170,6 +176,10 @@ def _brace(level):
 def _collar(level):
     """The steered sleeve round the strut's foot, with the scissor's lug."""
     foot = -STRUT_FOOT
+    if not level.fair:
+        sleeve = [(-0.895, 0), (-0.895, 0.066), (foot, 0.066), (foot - 0.02, 0.054), (foot - 0.02, 0)]
+        lug = kit.box((0.066, 0.070, 0.044), "Gear_White", 0).moved(0, -0.064, UPPER_SCISSOR[2])
+        return kit.join([kit.lathe(sleeve, "Gear_White", 10), lug])
     field = kit.joined(
         [
             kit.drum((0, 0, -0.900), (0, 0, foot), 0.064),
@@ -196,10 +206,16 @@ def _collar(level):
 def _oleo(level):
     """The bright piston and the axle forged on its foot."""
     z = -AXLE_DROP
+    if not level.fair:
+        post = kit.lathe([(-1.325, 0), (-1.325, 0.041), (z - 0.030, 0.041), (z - 0.030, 0)], "Gear_White", 8)
+        axle = kit.lathe([(-0.088, 0.034), (0.088, 0.034)], "Gear_White", 8).at(kit.along((0, 0, z), (1, 0, 0)))
+        lug = kit.box((0.060, 0.060, 0.040), "Gear_White", 0).moved(0, -0.056, LOWER_SCISSOR[2])
+        piston = kit.lathe([(-1.34, 0.0335), (-0.86, 0.0335)], "Metal_Chrome", 9)
+        return kit.join([post, axle, lug, piston])
     field = kit.joined(
         [
             kit.drum((0, 0, -1.325), (0, 0, z - 0.030), 0.038),
-            kit.drum((-0.075, 0, z), (0.075, 0, z), 0.030),
+            kit.drum((-0.088, 0, z), (0.088, 0, z), 0.032),
             kit.rod((-0.022, -0.03, -1.375), (-0.022, -0.076, -1.375), 0.019),
             kit.rod((0.022, -0.03, -1.375), (0.022, -0.076, -1.375), 0.019),
             kit.rod((0, 0.02, z), (0, 0.075, z), 0.026, 0.018),
@@ -207,7 +223,7 @@ def _oleo(level):
         0.024,
     ).cut(kit.drum((-0.05, 0.078, z), (0.05, 0.078, z), 0.008, 0.002), 0.002)
     made = [
-        kit.casting(field, (-0.09, -0.11, z - 0.05), (0.09, 0.11, -1.31), 0.005, level.cast(1000), "Gear_White"),
+        kit.casting(field, (-0.10, -0.11, z - 0.05), (0.10, 0.11, -1.31), 0.005, level.cast(1000), "Gear_White"),
         kit.lathe([(-1.34, 0), (-1.34, 0.0335), (-0.86, 0.0335), (-0.86, 0)], "Metal_Chrome", level.round(26)),
     ]
     if level.fair:
@@ -228,14 +244,10 @@ def _lamps(level, fold):
         at = np.array((x, LAMP_FORWARD, -LAMP_DROP))
         made.append(_lamp(level).at(kit.along(at, (0, 1, 0))))
         extras = {"light_type": name.lower(), "color": "#fff4e0", "intensity_hint": intensity}
-        # Turned about, as in the reference: a lamp shines along its own -Z in glTF
-        turned = np.diag([-1.0, -1.0, 1.0, 1.0])
-        turned[:3, 3] = PIVOT + at
-        node = rig.empty(f"LIGHT_{name}_C", fold, extras={**extras, "anchor": f"LIGHT_{name}_C_Anchor"},
-                         matrix=Matrix(turned.tolist()))
-        turned[:3, 3] = PIVOT + at + (0, -0.02, 0)
-        rig.empty(f"LIGHT_{name}_C_Anchor", node, extras=extras, matrix=Matrix(turned.tolist()))
-    bracket = kit.beam((0, 0.048, -LAMP_DROP), (0, 0.092, -LAMP_DROP), (0, 0, 1), (0.05, 0.05), (0.15, 0.036), "Gear_White", 0.3)
+        # A lamp shines along its own -Z in glTF, which is forward unturned
+        node = rig.empty(f"LIGHT_{name}_C", fold, PIVOT + at, {**extras, "anchor": f"LIGHT_{name}_C_Anchor"})
+        rig.empty(f"LIGHT_{name}_C_Anchor", node, PIVOT + at + (0, 0.02, 0), extras)
+    bracket = kit.beam((0, 0.048, -LAMP_DROP), (0, 0.092, -LAMP_DROP), (0, 0, 1), (0.05, 0.05), (0.15, 0.036), "Gear_White", 0.3, is_closed=True)
     made.append(bracket)
     kit.place("GEAR_Nose_Lamps_C", kit.join(made).moved(*PIVOT), fold)
 

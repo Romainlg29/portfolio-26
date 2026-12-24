@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from .. import rig
 from . import atlas
 from . import numbers as eng
 
@@ -24,6 +25,8 @@ BLUE = np.array([0.075, 0.090, 0.125])
 BURNT = np.array([0.075, 0.070, 0.066])
 SOOT = np.array([0.020, 0.0185, 0.0175])
 CERAMIC = np.array([0.30, 0.285, 0.255])
+# The skin's own at the intake's lip
+COATING = rig.MATERIALS["Airframe_RAM_Grey"][0]
 
 
 def noise(shape, sigma, rng):
@@ -374,16 +377,35 @@ def deck():
     return patch
 
 
+def soot():
+    """The stain aft of the deck's plates: colour, and how much of it there is.
+
+    Up is forward from the skin's aft edge, over `deck.SOOT_LENGTH`.
+    """
+    rng = np.random.default_rng(53)
+    patch = Sheet((512, 256), (1.10, 1.10), rng)
+    ahead, across = patch.y, np.abs(patch.x / 1.10 - 0.5) * 2
+    # Thickest where the plate ends, swept thin towards the edge
+    aft = np.interp(ahead, [0.03, 0.10, 0.22, 0.32, 0.45, 0.85, 1.05], [0.0, 0.26, 0.74, 0.90, 0.66, 0.45, 0.0])
+    streaks = 1 + 0.38 * patch.noise(0.22, 0.012) + 0.22 * patch.noise(0.10, 0.035)
+    ragged = across + 0.05 * patch.noise(0.12, 0.02)
+    opacity = aft * np.clip(streaks, 0.1, 1.7) * (1 - smooth_step(0.62, 0.98, ragged))
+    # Nothing at the sheet's sides, whatever the noise says
+    opacity *= 1 - smooth_step(0.90, 0.99, across)
+    return np.dstack([np.broadcast_to(SOOT * 0.8, (*patch.shape, 3)), np.clip(opacity, 0, 0.92)])
+
+
 def duct():
-    """The duct's paint: white-grey at the mouth, lost in the dark by the fan."""
+    """The duct's paint: the skin's coating at the lip, paler over a metre."""
     width, height = DUCT_SIZE
     rng = np.random.default_rng(7)
     patch = Sheet((width, height), (3.2, 6.0), rng)
     depth = patch.y / 6.0
-    white = np.array([0.50, 0.505, 0.495])
-    shade = np.interp(depth, [0, 0.12, 0.35, 0.7, 1.0], [0.95, 0.78, 0.44, 0.20, 0.12])
+    coating, white = np.array(COATING), np.array([0.30, 0.302, 0.296])
+    base = mix(coating[None, None], white[None, None], smooth_step(0.05, 1.5, patch.y))
+    shade = np.interp(depth, [0, 0.35, 0.7, 1.0], [1.0, 0.9, 0.55, 0.35])
     streaks = 1 + 0.035 * patch.noise(0.5, 0.02) + 0.04 * patch.noise(0.15, 0.10)
-    patch.color = white[None, None] * (shade * streaks)[..., None]
+    patch.color = base * (shade * streaks)[..., None]
     grime = smooth_step(0.8, 2.4, patch.noise(0.35, 0.03))
     patch.color = mix(patch.color, patch.color * np.array([0.62, 0.58, 0.52]), 0.6 * grime)
     patch.roughness = 0.42 + 0.03 * patch.noise(0.1, 0.1) + 0.15 * grime
@@ -395,9 +417,12 @@ def duct():
 def save(name, pixels, encode):
     """Bottom row first in the atlas, top row first in a picture."""
     if encode:
-        pixels = np.where(
-            pixels <= 0.0031308, 12.92 * pixels, 1.055 * np.clip(pixels, 0, None) ** (1 / 2.4) - 0.055
+        light = pixels[..., :3]
+        coded = np.where(
+            light <= 0.0031308, 12.92 * light, 1.055 * np.clip(light, 0, None) ** (1 / 2.4) - 0.055
         )
+        # Opacity, if there is any, is not light
+        pixels = np.concatenate([coded, pixels[..., 3:]], axis=-1)
     picture = (np.clip(pixels[::-1], 0, 1) * 255 + 0.5).astype(np.uint8)
     FOLDER.mkdir(exist_ok=True)
     Image.fromarray(picture).save(FOLDER / f"{name}.png", optimize=True)
@@ -412,6 +437,7 @@ def main():
     save("engine_deck_color", np.clip(plates.color, 0.002, 1), True)
     save("engine_deck_orm", plates.packed(), False)
     save("engine_deck_normal", plates.normal() * 0.5 + 0.5, False)
+    save("engine_soot_color", soot(), True)
     paint = duct()
     save("engine_duct_color", paint.color, True)
 

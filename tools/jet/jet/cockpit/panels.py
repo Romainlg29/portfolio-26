@@ -19,6 +19,8 @@ class Item:
     # What stands on either side of a toggle, away from the pilot first
     ends: tuple = ()
     size: float = 1.0
+    # Where the eye looks down on a knob, it hides what is written below it
+    is_label_above: bool = False
 
 
 @dataclass(frozen=True)
@@ -182,17 +184,22 @@ PANELS = {
         ),
     ),
     "display_pod": Panel(
-        0.400,
+        0.292,
         0.098,
         "",
         (
-            Item("knob", -0.176, 0.004, "DISP BRT", "Knob_Panel_C_01"),
             Item("button", -0.128, 0.004, "MENU", "Btn_Panel_C_01"),
             Item("button", -0.090, 0.004, "NAV", "Btn_Panel_C_02"),
             Item("button", 0.090, 0.004, "WPN", "Btn_Panel_C_03"),
             Item("button", 0.128, 0.004, "SYS", "Btn_Panel_C_04"),
-            Item("knob", 0.176, 0.004, "COM VOL", "Knob_Panel_C_02"),
         ),
         (("text", 0.0, -0.0452, "STANDBY", 0.0028),),
+    ),
+    # On housings of their own at the pod's ends
+    "display_knob": Panel(
+        0.050, 0.050, "", (Item("knob", 0.0, -0.005, "DISP BRT", "Knob_Panel_C_01", is_label_above=True),)
+    ),
+    "volume_knob": Panel(
+        0.050, 0.050, "", (Item("knob", 0.0, -0.005, "COM VOL", "Knob_Panel_C_02", is_label_above=True),)
     ),
 }

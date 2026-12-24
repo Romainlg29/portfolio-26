@@ -1,18 +1,32 @@
-"""The canopy: one frame with a bow, two panes, on an aft hinge."""
+"""The canopy: one frame with a bow and a skirt, two panes, on an aft hinge."""
 
+import bpy
 import numpy as np
 
 from .. import openings, rig, shape
 from . import atlas, layout, sheet, solids
 from .solids import Shell, unit
 
-GLASS = "Canopy_Glass_Gold"
+# Each side of a pane is a layer of its own, seen only from its own side: the
+# dark one from outside, the clear one from the pilot's seat
+GLASS_ALPHA = {"Canopy_Glass_Gold": 0.5, "Canopy_Glass_Inner": 0.05}
+PAINT = "Airframe_RAM_Grey"
 SEAL = "Cockpit_Rubber"
 LINER = "Cockpit_Interior"
 GLASS_THICKNESS = 0.014
 FRAME_DEPTH = 0.034
 SEAL_GAP = 0.004
-BOW_HALF_WIDTH = 0.030
+BOW_HALF_WIDTH = 0.047
+# The pane lies this far under the frame, whose edge round it is broken
+GLASS_BED, GLASS_BEVEL = 0.007, 0.005
+# The apron the frame lies on the body with, right half, from the front point
+SKIRT = np.array(
+    [(0.0, 6.23), (0.21, 6.00), (0.415, 5.42), (0.615, 4.62), (0.665, 3.40), (0.625, 2.84), (0.53, 2.765)]
+)
+SKIRT_LIFT, SKIRT_THICKNESS, SKIRT_BEVEL = 0.0055, 0.004, 0.002
+# Seconds, degrees
+OPENING = ((0.0, 0.0), (0.25, 2.0), (2.0, openings.CANOPY_OPEN_DEGREES))
+FRAMES_PER_SECOND = 30
 FRONT_Y, AFT_Y = 5.994, openings.CANOPY_SILL[-1, 1] + SEAL_GAP
 
 
@@ -45,9 +59,14 @@ def _bar_share(y):
     return np.array(out)
 
 
-def _bow(share):
+def bow_y(share):
     """The bow's station: it leans back towards its crown."""
     return openings.CANOPY_BOW_Y + 0.10 * np.abs(share) ** 1.6
+
+
+def half_width_at(share, y):
+    """The canopy's x at a share across it, from the crest."""
+    return _point(np.asarray(share, float), np.asarray(y, float))[..., 0]
 
 
 def _aft_edge(share):
@@ -64,22 +83,22 @@ def _solve_edge(edge):
 
 def panes(count):
     """The windscreen's and the aft pane's outlines as (share, y)."""
-    windscreen_foot = _solve_edge(lambda s: _bow(s) + BOW_HALF_WIDTH)
+    windscreen_foot = _solve_edge(lambda s: bow_y(s) + BOW_HALF_WIDTH)
     shares = np.linspace(-windscreen_foot, windscreen_foot, count)
-    aft_line = np.stack([shares, _bow(shares) + BOW_HALF_WIDTH], 1)
+    aft_line = np.stack([shares, bow_y(shares) + BOW_HALF_WIDTH], 1)
     y = np.linspace(aft_line[-1, 1], 5.90, count)[1:]
     bar = _bar_share(y)
     side = np.stack([bar, y], 1)[bar > 0.12]
     tip = np.array([[0.0, side[-1, 1] + 0.02]])
     windscreen = np.vstack([aft_line, side, tip, side[::-1] * (-1, 1)])
-    front_foot = _solve_edge(lambda s: _bow(s) - BOW_HALF_WIDTH)
+    front_foot = _solve_edge(lambda s: bow_y(s) - BOW_HALF_WIDTH)
     back_foot = _solve_edge(_aft_edge)
     shares = np.linspace(-back_foot, back_foot, count)
     back = np.stack([shares, _aft_edge(shares)], 1)
-    y = np.linspace(_aft_edge(back_foot), _bow(front_foot) - BOW_HALF_WIDTH, count)[1:-1]
+    y = np.linspace(_aft_edge(back_foot), bow_y(front_foot) - BOW_HALF_WIDTH, count)[1:-1]
     side = np.stack([_bar_share(y), y], 1)
     shares = np.linspace(front_foot, -front_foot, count)
-    front = np.stack([shares, _bow(shares) - BOW_HALF_WIDTH], 1)
+    front = np.stack([shares, bow_y(shares) - BOW_HALF_WIDTH], 1)
     return windscreen, np.vstack([back, side, front, side[::-1] * (-1, 1)])
 
 
@@ -109,13 +128,15 @@ def _add_layer(shell, region, lift, outward, material):
     shell.add(points, normals, _uv(points), region.triangles, material)
 
 
-def _add_edges(shell, region, top, bevel, depth, steps, materials):
+def _add_edges(shell, region, top, bevels, depth, steps, materials):
     """Walls along the canopy's own normals round a piece of it.
 
-    `materials` are the wall's at the sill and at the glass.
+    `bevels` and `materials` are the wall's at the sill and at the glass.
     """
     for chain in region.boundary():
         share, y = region.points[chain].T
+        at_glass = int(np.abs(share).max() < 0.999)
+        bevel = bevels[at_glass]
         normals = _normal(share, y)
         points = _point(share, y, top)
         run = np.roll(points, -1, axis=0) - np.roll(points, 1, axis=0)
@@ -125,11 +146,70 @@ def _add_edges(shell, region, top, bevel, depth, steps, materials):
             rings.append(points + out * bevel * np.sin(angle) - normals * bevel * (1 - np.cos(angle)))
             facings.append(normals * np.cos(angle) + out * np.sin(angle))
         wall = np.array([rings[-1], points + out * bevel - normals * depth])
-        at_sill = np.abs(share).max() > 0.999
         uvs = _uv(points)
         if bevel:
             solids.strip(shell, np.array(rings), np.array(facings), np.repeat(uvs[None], len(rings), 0), True, 0)
-        solids.strip(shell, wall, np.array([out, out]), np.repeat(uvs[None], 2, 0), True, materials[0 if at_sill else 1])
+        solids.strip(shell, wall, np.array([out, out]), np.repeat(uvs[None], 2, 0), True, materials[at_glass])
+
+
+def glass_material(name):
+    """A pane's layer: see-through, and only there from its own side."""
+    made = rig.material(name)
+    made.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = GLASS_ALPHA[name]
+    made.surface_render_method = "BLENDED"
+    made.use_backface_culling = True
+    return made
+
+
+def skirt_outline(inside=0.0):
+    """The skirt's edge, clockwise from above, or a line this far inside it."""
+    loop = np.vstack([SKIRT, SKIRT[1:][::-1] * (-1, 1)])
+    return sheet.offset_polygon(loop, -inside) if inside else loop
+
+
+def _build_skirt(skins, frame):
+    """A thin apron over the body's skin round the sill, cornered, in one piece
+    with the frame: it hides the joint and rises with the canopy."""
+    sill_y = openings.CANOPY_SILL[1:-1, 1]
+    # Its inner edge ends inside the frame's own section
+    inner = np.column_stack([np.maximum(openings.CANOPY_SILL[1:-1, 0] - 0.014, 0.004), sill_y])
+    hole = np.vstack([inner, inner[::-1] * (-1, 1)])
+    hole[0, 1] = hole[-1, 1] = sill_y[0] - 0.03
+    # Open behind, where the spine comes to the canopy's edge
+    hole = hole[(hole[:, 1] > SKIRT[-1, 1] + 0.012)]
+    loop = skirt_outline()
+    right = hole[hole[:, 0] > 0][::-1]
+    outline = np.vstack([loop[: len(SKIRT)], right, right[::-1] * (-1, 1), loop[len(SKIRT) :]])
+    tolerance, largest, smallest = skins.density.cells
+    position = solids.height_position(shape.nacelle_deck_z)
+    outline = sheet.sample_edges(outline, [shape.nacelle_deck_z], tolerance, skins.density.longest_edge * 1.5)
+    made = sheet.Sheet(position, outline, {}, [], [], (tolerance, largest, smallest * 2), lambda p: p[:, 0] > 9)
+    region = made.region("")
+    top = lambda x, y: shape.nacelle_deck_z(x, y) + SKIRT_LIFT
+    back = lambda x, y: top(x, y) - SKIRT_THICKNESS
+    solids.add_skin(frame, region, top, True)
+    solids.add_skin(frame, region, back, False, 1)
+    points = region.points[region.boundary()[0]]
+    placed, normals = np.column_stack([points, top(*points.T)]), solids.height_normals(top, points)
+    steps = min(skins.density.bevel_steps, 2)
+    solids.add_rim(frame, placed, normals, SKIRT_BEVEL if steps else 0.0, SKIRT_THICKNESS, True, True, steps)
+
+
+def _key_opening(control):
+    """`ANIM_Canopy_Open`, as the gear's clips are keyed."""
+    action = bpy.data.actions.new("ANIM_Canopy_Open")
+    action.use_fake_user = True
+    data = control.animation_data_create()
+    data.action = action
+    data.action_slot = action.slots.new("OBJECT", control.name)
+    control.rotation_mode = "XYZ"
+    curve = action.fcurve_ensure_for_datablock(control, "rotation_euler", index=0)
+    curve.keyframe_points.add(len(OPENING))
+    for key, (second, degrees) in zip(curve.keyframe_points, OPENING):
+        key.co = (1 + second * FRAMES_PER_SECOND, np.radians(degrees))
+        key.interpolation = "BEZIER"
+        key.handle_left_type = key.handle_right_type = "AUTO_CLAMPED"
+    curve.update()
 
 
 def build(skins, parent):
@@ -143,15 +223,18 @@ def build(skins, parent):
     region = made.region("")
     _add_layer(frame, region, 0.0, 1, 0)
     _add_layer(frame, region, -FRAME_DEPTH, -1, 1)
-    _add_edges(frame, region, 0.0, layout.BEVEL if steps else 0.0, FRAME_DEPTH, steps, (0, 2))
-    frame.object("CANOPY_Frame_C", ["Airframe_RAM_Grey", LINER, SEAL], hinge)
+    bevels = (layout.BEVEL, GLASS_BEVEL) if steps else (0.0, 0.0)
+    _add_edges(frame, region, 0.0, bevels, FRAME_DEPTH, steps, (0, 2))
+    if skins.detail < 2:
+        _build_skirt(skins, frame)
+    frame.object("CANOPY_Frame_C", [PAINT, LINER, SEAL], hinge)
     glass = Shell()
-    # Set a little under the frame, as a pane bedded in its seal is
-    top = -0.003
     for name in ("Windscreen", "Aft"):
         pane = made.region(name)
-        _add_layer(glass, pane, top, 1, 0)
-        _add_layer(glass, pane, top - GLASS_THICKNESS, -1, 0)
-        _add_edges(glass, pane, top, 0.0, GLASS_THICKNESS, 0, (0, 0))
-    glass.object("CANOPY_Glass_C", [GLASS], hinge)
+        _add_layer(glass, pane, -GLASS_BED, 1, 0)
+        _add_layer(glass, pane, -GLASS_BED - GLASS_THICKNESS, -1, 1)
+    for name in GLASS_ALPHA:
+        glass_material(name)
+    glass.object("CANOPY_Glass_C", list(GLASS_ALPHA), hinge)
+    _key_opening(hinge)
     return hinge

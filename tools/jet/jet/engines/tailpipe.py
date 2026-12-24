@@ -20,13 +20,13 @@ def build(root, side, detail):
 
 def _tailpipe(side, detail):
     frame, surface = axis_frame(side), Surface()
-    segments = (48, 32, 28)[detail]
+    segments = (40, 32, 28)[detail]
     if detail == 2:
         # Past the throat it is only dark
         disc = np.array([(0.10, eng.LINER_RADIUS + 0.026), (0.0, 0.0)])
         surface.lathe(frame, disc, segments, atlas.SWATCH["black"], (0, -1, 0))
         return surface.build("NOZ_Face", finish.hot_section())
-    waves = _waves(eng.TURBINE_ALONG, 0.0, (eng.LINER_RADIUS,) * 2, (12, 5)[detail], (3, 2)[detail])
+    waves = _waves(eng.TURBINE_ALONG, 0.0, (eng.LINER_RADIUS,) * 2, (9, 5)[detail], (3, 2)[detail])
     _corrugated(surface, frame, side, waves, segments)
     lip = np.array(
         [

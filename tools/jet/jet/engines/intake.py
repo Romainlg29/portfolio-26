@@ -10,15 +10,13 @@ from .surface import Surface
 
 # The bend is over before the main wheel well, whose wall the duct runs along
 BEND_END_Y = -0.10
-# The airframe's lip ends inside the duct, which starts this much wider
-LIP_LAP = 0.004
 DUCT_UV = atlas.Rect(0.0, 0.0, 1.0, 1.0)
 
 
 def build(root, side, detail):
     name = "R" if side > 0 else "L"
-    around, rows = ((64, 24), (32, 16), (16, 8))[detail]
-    put(f"AIRFRAME_Duct_{name}", _duct(side, around, rows), root)
+    rows = (17, 10, 6)[detail]
+    put(f"AIRFRAME_Duct_{name}", _duct(side, detail, rows), root)
     put(f"ENG_Face_{name}", _fan(side, detail), root)
 
 
@@ -27,22 +25,21 @@ def _ease(t):
     return t**3 * (10 - 15 * t + 6 * t**2)
 
 
-def duct_loops(side, around, rows):
-    """The duct's sections, from the airframe's loop back to the fan's circle."""
-    mouth = openings.intake_loop(openings.INTAKE_DUCT_START, 1, around)
-    center = mouth.mean(0)
+def duct_loops(side, detail, rows):
+    """The duct's sections, from the lip's own last vertices back to the fan's
+    circle."""
+    mouth = openings.intake_ring(1, detail)
+    center = openings.intake_loop(openings.INTAKE_DUCT_START + openings.INTAKE_LIP_LAP).mean(0)
     offsets = mouth - center
-    offsets *= 1 + LIP_LAP / np.linalg.norm(offsets, axis=1, keepdims=True)
     # Each point keeps its place round the section, so the wall never twists
-    angles = np.unwrap(np.arctan2(offsets[:, 2], offsets[:, 0]))
-    even = angles[0] - 2 * np.pi * np.arange(around) / around
-    even += np.mean(angles - even)
-    circle = eng.FAN_RADIUS * np.stack([np.cos(even), np.sin(even)], axis=1)
+    angles = np.arctan2(offsets[:, 2], offsets[:, 0])
+    circle = eng.FAN_RADIUS * np.stack([np.cos(angles), np.sin(angles)], axis=1)
     loops = []
     for share in np.linspace(0, 1, rows):
         y = mouth[:, 1] + share * (eng.FAN_Y - mouth[:, 1])
-        bend = _ease((center[1] - y) / (center[1] - BEND_END_Y))
-        round_ = _ease((center[1] - y) / (center[1] - BEND_END_Y) * 1.05)
+        # From each point's own start, for the ring to be the lip's to the vertex
+        bent = (mouth[:, 1] - y) / (mouth[:, 1] - BEND_END_Y)
+        bend, round_ = _ease(bent), _ease(bent * 1.05)
         x = center[0] + bend * (eng.AXIS_X - center[0])
         z = center[2] + bend * (eng.AXIS_Z - center[2])
         x = x + (1 - round_) * offsets[:, 0] + round_ * circle[:, 0]
@@ -51,8 +48,8 @@ def duct_loops(side, around, rows):
     return np.array(loops) * (side, 1, 1)
 
 
-def _duct(side, around, rows):
-    loops = duct_loops(side, around, rows)
+def _duct(side, detail, rows):
+    loops = duct_loops(side, detail, rows)
     loops = np.concatenate([loops, loops[:, :1]], axis=1)
     centers = loops[:, :-1].mean(axis=1)
     surface = Surface()
@@ -126,8 +123,6 @@ def _fan_blade(surface, frame, angle, detail):
     uv = atlas.SWATCH["blade"].at((chord + 1) / 2, share)
     normal = frame(1.0, 0.0, 0.0) - frame(0.0, 0.0, 0.0)
     surface.grid(points, uv, normal)
-    across = np.array([-np.sin(angle), 0, np.cos(angle)])
-    surface.grid(points - 0.0025 * across, uv, -normal)
 
 
 def _guide_vane(surface, frame, angle):

@@ -1,0 +1,486 @@
+:root {
+  --bright: #f1f3f5;
+  --body: #b3b7bc;
+  --dim: #83888e;
+  --line: #2b2e31;
+  --screen: #050607;
+
+  color: var(--body);
+  background: #000;
+  font:
+    16px/1.6 B612,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+a {
+  color: var(--bright);
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--bright);
+  outline-offset: 3px;
+}
+
+.skip {
+  position: fixed;
+  z-index: 5;
+  right: 24px;
+  bottom: 24px;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  color: var(--body);
+  background: var(--screen);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+/* The hangar has its own links: this one comes back for the keyboard */
+[data-ready] .skip:not(:focus-visible),
+[data-view="text"] .skip {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* The text: the whole page, or behind the hangar for who cannot see it */
+#document {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 72px 24px 96px;
+}
+
+#document h1 {
+  margin: 0;
+  color: var(--bright);
+  font-size: 2.4rem;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+#document header p {
+  margin: 0.4em 0 1.6em;
+  font-size: 1.15rem;
+}
+
+#document nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+#document h2 {
+  margin: 72px 0 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--bright);
+  font-size: 1.4rem;
+  font-weight: 400;
+}
+
+#document h3 {
+  margin: 40px 0 8px;
+  color: var(--bright);
+  font-size: 1.15rem;
+  font-weight: 400;
+}
+
+#document small {
+  color: var(--dim);
+  font-size: 0.8em;
+}
+
+#document dl > div {
+  display: grid;
+  grid-template-columns: 11rem 1fr;
+  gap: 16px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+#document dt {
+  color: var(--bright);
+}
+
+#document dd {
+  margin: 0;
+}
+
+#document .links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  padding: 0;
+  list-style: none;
+}
+
+#document pre {
+  overflow-x: auto;
+  padding: 16px;
+  background: #0b0d0e;
+}
+
+[data-view="hangar"] body {
+  overflow: hidden;
+}
+
+[data-view="hangar"] #document:not(:focus-within) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+[data-view="hangar"] #document:focus-within {
+  position: fixed;
+  z-index: 4;
+  inset: 0;
+  max-width: none;
+  padding: 72px max(24px, calc(50vw - 22rem)) 96px;
+  overflow-y: auto;
+  background: var(--screen);
+}
+
+/* The hangar */
+#hangar {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+}
+
+[data-view="text"] :is(#hangar, #loading) {
+  display: none;
+}
+
+#hangar canvas {
+  display: block;
+  transition: opacity 240ms ease-in;
+}
+
+[data-cut] #hangar canvas {
+  opacity: 0;
+}
+
+#loading {
+  position: fixed;
+  z-index: 3;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 24px;
+  background: #000;
+  transition:
+    opacity 900ms ease-out,
+    visibility 900ms;
+}
+
+[data-ready] #loading {
+  visibility: hidden;
+  opacity: 0;
+}
+
+#loading p {
+  margin: 0;
+}
+
+#loading .loading-name {
+  color: var(--bright);
+  font-size: clamp(2rem, 6vw, 3.6rem);
+  line-height: 1.1;
+}
+
+#loading-stage {
+  color: var(--dim);
+  font-size: 14px;
+}
+
+#loading progress {
+  width: min(320px, 60vw);
+  height: 2px;
+  margin-top: 24px;
+  border: 0;
+  background: var(--line);
+  appearance: none;
+}
+
+#loading progress::-webkit-progress-bar {
+  background: var(--line);
+}
+
+#loading progress::-webkit-progress-value {
+  background: var(--bright);
+}
+
+#loading progress::-moz-progress-bar {
+  background: var(--bright);
+}
+
+/* Over the hangar */
+.overlay nav {
+  position: fixed;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  gap: 4px;
+  padding: max(12px, env(safe-area-inset-top)) 16px 28px;
+  overflow-x: auto;
+  background: linear-gradient(
+    rgb(0 0 0 / 92%),
+    rgb(0 0 0 / 80%) 55%,
+    rgb(0 0 0 / 0%)
+  );
+  scrollbar-width: none;
+}
+
+.overlay :is(nav a, nav button, .back) {
+  flex: none;
+  padding: 10px 12px;
+  border: 0;
+  color: var(--dim);
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.overlay nav button {
+  margin-left: auto;
+}
+
+.overlay :is(nav a, nav button, .back):hover,
+.overlay nav a[aria-current] {
+  color: var(--bright);
+}
+
+.overlay .back {
+  position: fixed;
+  z-index: 2;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: 16px;
+}
+
+.streaming {
+  position: fixed;
+  z-index: 2;
+  right: 24px;
+  bottom: 16px;
+  margin: 0;
+  color: var(--dim);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+/* The names of the jet's parts, cut where the settings begin on the right */
+.callouts {
+  position: fixed;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: calc(100% - min(33vw, 400px));
+  height: 100%;
+  pointer-events: none;
+}
+
+.callouts :is(rect, polyline) {
+  fill: none;
+  stroke: #7d838a;
+}
+
+.callouts text {
+  fill: var(--body);
+  font-size: 13px;
+}
+
+/* The jet's settings, on the third of the picture that is left empty */
+.panel {
+  position: fixed;
+  z-index: 2;
+  top: 64px;
+  right: 0;
+  bottom: 0;
+  width: min(33vw, 400px);
+  padding: 16px 32px 48px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  font-size: 15px;
+}
+
+.panel h1 {
+  margin: 0 0 8px;
+  color: var(--bright);
+  font-size: 1.5rem;
+  font-weight: 400;
+}
+
+.panel section {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.panel :is(h2, legend) {
+  margin: 0 0 8px;
+  padding: 0;
+  color: var(--bright);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.panel fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.panel :is(p, small) {
+  margin: 8px 0 0;
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.panel small {
+  display: block;
+  margin: 0;
+}
+
+.panel button {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #43484d;
+  color: var(--bright);
+  background: rgb(5 6 7 / 60%);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.panel button:hover:not(:disabled),
+.panel button[aria-pressed="true"] {
+  border-color: var(--bright);
+}
+
+.panel button:disabled {
+  color: var(--dim);
+  cursor: not-allowed;
+}
+
+.panel :is(.control, .switch, .option) {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.panel :is(.control, .switch) span {
+  flex: 1;
+}
+
+.panel input {
+  accent-color: var(--bright);
+}
+
+.panel input[type="range"] {
+  flex: 2;
+  min-width: 0;
+}
+
+.panel input[role="switch"] {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  margin: 0;
+  border: 1px solid #5a6066;
+  border-radius: 11px;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.panel input[role="switch"]::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--dim);
+  content: "";
+  transition: transform 160ms ease-out;
+}
+
+.panel input[role="switch"]:checked {
+  border-color: var(--bright);
+}
+
+.panel input[role="switch"]:checked::after {
+  background: var(--bright);
+  transform: translateX(18px);
+}
+
+.panel-link {
+  display: block;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 800px) {
+  .callouts {
+    display: none;
+  }
+
+  .overlay nav {
+    gap: 0;
+    padding-inline: 8px;
+  }
+
+  .overlay .back {
+    top: 60px;
+    bottom: auto;
+    left: 8px;
+  }
+
+  .panel {
+    top: auto;
+    left: 0;
+    width: auto;
+    height: 42dvh;
+    padding: 16px 20px 32px;
+    background: linear-gradient(rgb(0 0 0 / 0%), rgb(0 0 0 / 86%) 24px);
+  }
+
+  #document dl > div {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 1ms !important;
+  }
+}

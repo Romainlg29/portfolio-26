@@ -119,7 +119,7 @@ def rivet_line(start, end, normal, level, pitch=0.045, radius=0.0036, material=P
     count = max(int(np.linalg.norm(end - start) / pitch), 1)
     share = (np.arange(count) + 0.5) / count
     points = start + (end - start) * share[:, None]
-    return kit.dome(points, np.repeat([normal], count, 0), radius, material, 5)
+    return kit.dome(points, np.repeat([normal], count, 0), radius, material)
 
 
 # --- Equipment -----------------------------------------------------------------
@@ -130,7 +130,7 @@ def bottle(centre, axis, length, radius, level, material="Gear_White", foot=(0, 
     half = length / 2
     profile = [(-half, 0), (-half + radius * 0.10, radius * 0.6), (-half + radius * 0.5, radius)]
     profile += [(-z, r) for z, r in profile[::-1]]
-    made = [kit.lathe(profile, material, (13, 8, 6)[level.detail])]
+    made = [kit.lathe(profile, material, (12, 8, 6)[level.detail])]
     if level.fair:
         made.append(kit.lathe([(half - 0.004, radius * 0.34), (half + 0.012, radius * 0.34), (half + 0.012, radius * 0.18),
                                (half + 0.026, radius * 0.18), (half + 0.026, 0)], "Metal_Steel", 8))
@@ -139,7 +139,7 @@ def bottle(centre, axis, length, radius, level, material="Gear_White", foot=(0, 
         centre, axis, foot = np.asarray(centre, float), kit._unit(np.asarray(axis, float)), np.asarray(foot, float)
         for share in (-0.55, 0.55):
             at = centre + axis * half * share
-            out.append(parts.collar(at, axis, 0.016, radius * 1.045, level, "Metal_Steel", 0.0015, 13))
+            out.append(parts.collar(at, axis, 0.016, radius * 1.045, level, "Metal_Steel", 0.0015, 12))
             out.append(kit.box((radius * 0.5, 0.05, 0.016), FRAME, 0.002).at(kit.along(at + foot * radius * 1.15, axis, foot)))
     return kit.join(out)
 
@@ -154,7 +154,7 @@ def crate(centre, size, up, level, forward=(0, 1, 0), material=FRAME, plugs=2, l
     if not level.fair:
         return kit.box(size, material, 0).at(kit.along(centre, up, forward))
     made = [
-        kit.box((length, width, depth * 0.72), material, 0.004).moved(z=-depth * 0.14),
+        kit.box((length, width, depth * 0.72), material, 0).moved(z=-depth * 0.14),
         kit.box((length * 0.97, width * 0.96, depth * 0.30), material, 0.003).moved(z=depth * 0.35),
     ]
     if level.fine:
@@ -179,7 +179,7 @@ def manifold(centre, size, up, level, forward=(0, 1, 0), ports=4):
         for index in range(ports):
             x = (index + 0.5) / ports * length - length / 2
             cap = kit.lathe([(depth / 2, 0.013), (depth / 2 + 0.022, 0.013), (depth / 2 + 0.024, 0)],
-                            "Metal_Dark" if index % 2 else "Metal_Steel", level.round(12))
+                            "Metal_Dark" if index % 2 else "Metal_Steel", level.round(11))
             made.append(cap.moved(x, width * 0.16 * (1 if index % 2 else -1)))
             if level.fine:
                 side = 1 if index % 2 else -1
@@ -190,9 +190,9 @@ def manifold(centre, size, up, level, forward=(0, 1, 0), ports=4):
 def hook(centre, level, mirror=1):
     """An uplock: a latch between two cheeks under a small jack, hanging from a
     roof, its throat at `centre`."""
-    cheek = kit.rounded([(-0.035, 0.012), (0.035, 0.012), (0.045, 0.075), (-0.045, 0.075)], 0.008, level.steps(2), closed=True)
-    latch = [(-0.026, 0.055), (0.018, 0.055), (0.026, 0.020), (0.022, -0.020), (-0.012, -0.026), (-0.016, -0.014),
-             (0.006, -0.010), (0.010, 0.010), (-0.020, 0.022)]
+    cheek = kit.rounded([(-0.035, 0.017), (0.035, 0.017), (0.045, 0.075), (-0.045, 0.075)], 0.008, level.steps(2), closed=True)
+    latch = [(-0.026, 0.055), (0.018, 0.055), (0.030, 0.022), (0.026, -0.022), (-0.012, -0.030), (-0.016, -0.018),
+             (0.012, -0.015), (0.015, 0.012), (-0.020, 0.026)]
     turn = kit.along(centre, (1, 0, 0), (0, 1, 0))
     made = [kit.prism(latch, 0.014, "Metal_Steel", bevel=0.002).at(turn)]
     if level.fair:

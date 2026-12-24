@@ -13,9 +13,9 @@ import numpy as np
 from .. import shape
 
 SIZE = 4096
-HALF_SPAN, NOSE_Y, TAIL_Y = 6.86, 9.94, -8.2
+HALF_SPAN, NOSE_Y, TAIL_Y = 6.86, 8.94, -8.3
 GRID_X = np.linspace(0, HALF_SPAN, 687)
-GRID_Y = np.linspace(TAIL_Y, NOSE_Y, 908)
+GRID_Y = np.linspace(TAIL_Y, NOSE_Y, 863)
 STEEPEST = 2.6
 
 

@@ -151,7 +151,7 @@ def _apart(order):
 def _petal_mesh(count, detail, variant):
     name = f"Nozzle_Petal_{detail}_{variant}"
     found = bpy.data.meshes.get(name)
-    return found or petal.Petal(count, detail, variant).build().build(name, finish.hot_section())
+    return found or petal.Petal(count, detail, variant).build().build(name, finish.petals())
 
 
 def _seal(side, segments, detail):
@@ -183,17 +183,16 @@ def _seal(side, segments, detail):
 def _ring_bolts(surface, frame, along, radius, count):
     for angle in np.linspace(0, 2 * np.pi, count, endpoint=False):
         foot, top = (frame(along, radius - lift, angle) for lift in (-0.004, 0.0035))
-        middle = (foot + top) / 2
-        surface.tube([foot, middle, top], 0.0045, 5, atlas.SWATCH["steel"])
+        surface.tube([foot, top], 0.0045, 5, atlas.SWATCH["steel"])
 
 
 def _body(side, segments, detail):
     """What the gimbal turns: the outer ring, its leaves, the inner wall."""
     frame, surface = axis_frame(side), Surface()
-    ball_rows = (6, 4, 3)[detail]
+    ball_rows = (6, 4, 2)[detail]
     skin = np.vstack([ball(eng.BALL_RADIUS, -0.075, 0.085, ball_rows), eng.RING_SKIN])
     surface.lathe(frame, skin, segments, atlas.RING, away(side))
-    _inner_wall(surface, frame, side, segments, detail)
+    _inner_wall(surface, frame, side, min(segments, eng.LINER_SEGMENTS), detail)
     if detail == 0:
         _band(surface, frame, side, segments)
     if detail < 2:

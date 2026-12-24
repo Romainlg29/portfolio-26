@@ -1,0 +1,32 @@
+{
+  "name": "portfolio-workspace",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter portfolio dev",
+    "build": "pnpm --filter portfolio build",
+    "preview": "pnpm --filter portfolio preview",
+    "content": "pnpm --filter portfolio content",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "lint": "oxlint",
+    "test": "vitest run",
+    "test:lint-plugin": "node --test tools/oxlint-aeronautic/test/rules.test.mjs",
+    "typecheck": "pnpm -r typecheck",
+    "check": "pnpm fmt:check && pnpm typecheck && pnpm lint && pnpm test && pnpm build"
+  },
+  "devDependencies": {
+    "eslint": "10.17.0",
+    "eslint-plugin-jsdoc": "65.7.5",
+    "eslint-plugin-sonarjs": "4.2.3",
+    "oxfmt": "0.71.0",
+    "oxlint": "1.98.0",
+    "tsrs": "7.1.0",
+    "typescript": "6.0.3",
+    "vitest": "4.1.11"
+  },
+  "engines": {
+    "node": ">=22.15"
+  },
+  "packageManager": "pnpm@10.28.0"
+}

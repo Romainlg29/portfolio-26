@@ -1,0 +1,165 @@
+import { CanvasTexture, SRGBColorSpace, type Vector4 } from "three";
+import { type ConsoleView, Painter } from "./Painter";
+import { CONSOLE_WIDTH, nextRegion, type Region, regionAt } from "./regions";
+import { caretPosition } from "./screens/caret";
+import { layout } from "./theme";
+
+/** Draws a page, and returns how tall its body is, for it to scroll. */
+export type Paint = (painter: Painter, scroll: number) => number;
+
+const drawNothing: Paint = () => 0;
+
+/**
+ * One screen: a canvas drawn again only when what it shows has changed, the
+ * texture it fills, and what a pointer or the keys do to it.
+ */
+export class Console {
+  readonly texture: CanvasTexture;
+  /** Called when it should be drawn again */
+  onChange: (() => void) | null = null;
+  /** How many times it has been drawn */
+  drawCount = 0;
+
+  protected readonly _painter: Painter;
+  protected readonly _height: number;
+  protected _paint: Paint = drawNothing;
+  protected _hoveredId: string | null = null;
+  protected _focusedId: string | null = null;
+  protected _query = "";
+  protected _scroll = 0;
+  protected _bodyHeight = 0;
+  protected _isStale = true;
+
+  /**
+   * @param widthPixels The canvas's width
+   * @param aspect The screen's width over its height
+   */
+  constructor(widthPixels: number, aspect: number) {
+    const canvas = document.createElement("canvas");
+
+    canvas.width = widthPixels;
+    canvas.height = Math.round(widthPixels / aspect);
+    this._height = CONSOLE_WIDTH / aspect;
+    this._painter = new Painter(canvas.getContext("2d", { alpha: false })!);
+    this.texture = new CanvasTexture(canvas);
+    this.texture.colorSpace = SRGBColorSpace;
+    this.texture.anisotropy = 8;
+    // The screens' coordinates run down, as glTF's do
+    this.texture.flipY = false;
+  }
+
+  get query(): string {
+    return this._query;
+  }
+
+  get height(): number {
+    return this._height;
+  }
+
+  get aspect(): number {
+    return CONSOLE_WIDTH / this._height;
+  }
+
+  /** The region at a point of the mesh. */
+  regionAt(across: number, down: number): Region | null {
+    return regionAt(this._painter.regions, across, down, this._height);
+  }
+
+  /** Writes the prompt's caret, its centre and half its size. */
+  placeCaret(caret: Vector4): void {
+    const { x, y, width, height } = caretPosition(this._painter);
+
+    caret.set(
+      (x + width / 2) / CONSOLE_WIDTH,
+      y / this._height,
+      width / 2 / CONSOLE_WIDTH,
+      height / 2 / this._height,
+    );
+  }
+
+  /** Shows a page from its top. */
+  show(paint: Paint): void {
+    this._paint = paint;
+    this._scroll = 0;
+    this._hoveredId = null;
+    this._focusedId = null;
+    this._query = "";
+    this.refresh();
+  }
+
+  /** Draws the page again before the next frame. */
+  refresh(): void {
+    this._isStale = true;
+    this.onChange?.();
+  }
+
+  /** Draws the page if it has changed. Returns whether it did. */
+  flush(): boolean {
+    if (!this._isStale) return false;
+
+    const view: ConsoleView = {
+      activeId: this._hoveredId ?? this._focusedId,
+      query: this._query,
+    };
+
+    this._isStale = false;
+    this._painter.begin(this._height, view);
+    this._bodyHeight = this._paint(this._painter, this._scroll);
+    this.texture.needsUpdate = true;
+    this.drawCount += 1;
+
+    return true;
+  }
+
+  /** Moves the pointer to a point of the mesh; null when it leaves. */
+  hover(across: number | null, down = 0): Region | null {
+    const region = across === null ? null : this.regionAt(across, down);
+    const id = region?.id ?? null;
+
+    if (id !== this._hoveredId) {
+      this._hoveredId = id;
+      this.refresh();
+    }
+
+    return region;
+  }
+
+  /** Moves the arrow keys' place by one. */
+  focusNext(step: 1 | -1): void {
+    const region = nextRegion(this._painter.regions, this._focusedId, step);
+
+    this._hoveredId = null;
+    this._focusedId = region?.id ?? null;
+    this.refresh();
+  }
+
+  /** The region Enter presses. */
+  get focused(): Region | null {
+    const { regions } = this._painter;
+
+    return regions.find((region) => region.id === this._focusedId) ?? null;
+  }
+
+  type(query: string): void {
+    if (query === this._query) return;
+
+    this._query = query;
+    this.refresh();
+  }
+
+  /** Moves the page by some units, within its length. */
+  scrollBy(units: number): void {
+    const visible = this._height - layout.bodyY - layout.footer;
+    const longest = Math.max(0, this._bodyHeight - visible);
+    const scroll = Math.min(longest, Math.max(0, this._scroll + units));
+
+    if (scroll === this._scroll) return;
+
+    this._scroll = scroll;
+    this.refresh();
+  }
+
+  dispose(): void {
+    this.texture.dispose();
+  }
+}

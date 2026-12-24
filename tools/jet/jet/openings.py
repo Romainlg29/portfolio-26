@@ -76,6 +76,9 @@ INTAKE_LIP_THICKNESS = 0.035
 # The duct takes over this far behind the mouth: the airframe's lips and the
 # forebody's wall reach there with this very loop
 INTAKE_DUCT_START = 0.45
+# The lips run on this much past the duct's start, and end in `intake_ring`
+INTAKE_LIP_LAP = 0.02
+INTAKE_RING_POINTS = (72, 36, 16)
 
 # --- Nozzles ------------------------------------------------------------------
 NOZZLE_AXIS = (0.75, 0.05)
@@ -211,7 +214,11 @@ def well_outline(name, side=1):
 
 
 def door_hinge(name, side=1):
-    """A door's hinge on the skin: its forward end, its aft end."""
+    """A door's hinge along its edge: its forward end, its aft end.
+
+    It lies a little outside the skin, clear of the edge's own curve: a door
+    turning about a chord of that curve would swing into the skin beside it.
+    """
     outline = {
         "NoseGear": ("half_width", "front", "half_width", "split"),
         "NoseGearAft": ("half_width", "split", "aft_half_width", "aft"),
@@ -227,13 +234,32 @@ def door_hinge(name, side=1):
         ends = [(x, MAIN_WELL["front"]), (x, MAIN_WELL["aft"])]
     elif name == "Gun":
         ends = [(GUN["outer"], GUN["front"]), (GUN["outer"], GUN["aft"])]
-        return _on(shape.upper_z, np.array(ends))
+        return _outside(shape.upper_z, np.array(ends), 1)
     elif name == "Ladder":
-        outline = door_outline("Ladder")
-        return _on(shape.lower_z, outline[[0, 6]])
+        return _outside(shape.lower_z, door_outline("Ladder")[:7], -1)
     else:
         raise KeyError(name)
-    return _on(shape.lower_z, np.array(ends) * (side, 1))
+    return _outside(shape.lower_z, np.array(ends) * (side, 1), -1)
+
+
+# What a door's bevel and paint need between the hinge and the skin
+HINGE_CLEARANCE = 0.004
+
+
+def _outside(height, edge, sign):
+    """The chord of a door's edge moved out of the jet until none of the edge
+    stands past it. `sign` is 1 for a skin that looks up."""
+    if len(edge) == 2:
+        edge = edge[0] + (edge[1] - edge[0]) * np.linspace(0, 1, 33)[:, None]
+    points = _on(height, edge)
+    step = 2e-3
+    dx = height(edge[:, 0] + step, edge[:, 1]) - height(edge[:, 0] - step, edge[:, 1])
+    outward = np.array([-np.median(dx) / (2 * step), 0.0, 1.0]) * sign
+    outward /= np.linalg.norm(outward)
+    share = (edge[:, 1:2] - edge[0, 1]) / (edge[-1, 1] - edge[0, 1])
+    chord = points[0] + (points[-1] - points[0]) * share
+    past = max(((points - chord) @ outward).max(), 0) + HINGE_CLEARANCE
+    return points[[0, -1]] + outward * past
 
 
 def intake_loop(depth=0.0, side=1, count=64, inset=None):
@@ -259,6 +285,19 @@ def intake_loop(depth=0.0, side=1, count=64, inset=None):
     # The section stands square to the flow by the time the duct takes over
     loop[:, 1] += (centre[1] - loop[:, 1]) * (0.35 * squared) - depth
     return loop * (side, 1, 1)
+
+
+def intake_ring(side=1, detail=0, dense=2048):
+    """The very vertices the airframe's lip ends on, a loop of (x, y, z), for
+    the duct to be welded to. Closer together where the section turns."""
+    loop = intake_loop(INTAKE_DUCT_START + INTAKE_LIP_LAP, 1, dense)
+    run = np.roll(loop, -1, axis=0) - loop
+    length = np.linalg.norm(run, axis=1)
+    along = run / length[:, None]
+    turn = np.arccos(np.clip((along * np.roll(along, 1, axis=0)).sum(axis=1), -1, 1))
+    weight = np.cumsum(length / length.sum() + turn / turn.sum())
+    count = INTAKE_RING_POINTS[detail]
+    return loop[np.searchsorted(weight, np.arange(count) / count * weight[-1])] * (side, 1, 1)
 
 
 def trough_radius(y):

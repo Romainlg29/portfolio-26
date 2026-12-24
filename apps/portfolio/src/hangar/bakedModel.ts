@@ -1,0 +1,63 @@
+import type { MeshStandardMaterial, Object3D } from "three";
+import type { Material } from "three/webgpu";
+import { loadModel } from "@/loading";
+import { meshesOf } from "@/scene/meshesOf";
+import { BakedMaterial } from "./BakedMaterial";
+import { GlowMaterial } from "./GlowMaterial";
+import { type Lighting, loadLighting } from "./Lighting";
+
+/** Drawn by something of their own: the floor's reflection, a console. */
+const LEFT_ALONE = new Set(["Floor", "Screen"]);
+/** Too far and too matt for a shine to be worth a read. */
+const DULL = new Set(["Hangar_Palette"]);
+
+/** The states a lamp is on in: its own, or its parent's when it has several. */
+const statesOf = (node: Object3D | null): string =>
+  node === null
+    ? ""
+    : ((node.userData as { states?: string }).states ?? statesOf(node.parent));
+
+/** What a lamp's light is multiplied by as the day comes in. */
+const shareOf = (states: string, { daylight }: Lighting) => {
+  if (states === "lit") return daylight.oneMinus();
+
+  return states === "daylight" ? daylight : undefined;
+};
+
+const dress = (
+  source: MeshStandardMaterial,
+  states: string,
+  lighting: Lighting,
+): Material => {
+  const isGlowing = source.emissive.getHex() > 0 && !source.emissiveMap;
+
+  return isGlowing
+    ? new GlowMaterial(source, shareOf(states, lighting))
+    : new BakedMaterial(source, lighting, !DULL.has(source.name));
+};
+
+/**
+ * Loads one of the hangar's models and lights it: with its baked light, or
+ * with its own when it is a lamp. Nothing on it is left for three to light.
+ */
+export const bakedModel = async (path: string): Promise<Object3D> => {
+  const [{ scene }, lighting] = await Promise.all([
+    loadModel(path),
+    loadLighting(),
+  ]);
+  const dressed = new Map<Material, Material>();
+
+  for (const mesh of meshesOf(scene)) {
+    const source = mesh.material as MeshStandardMaterial;
+
+    if (LEFT_ALONE.has(source.name)) continue;
+
+    const material =
+      dressed.get(source) ?? dress(source, statesOf(mesh), lighting);
+
+    dressed.set(source, material);
+    mesh.material = material;
+  }
+
+  return scene;
+};

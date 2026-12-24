@@ -130,8 +130,8 @@ STICK_STATIONS = [
 def _stick_grip(detail):
     """A moulded grip: finger grooves in front, a swell for the palm, a head
     that leans back to the thumb."""
-    stations = _smooth_stations(STICK_STATIONS, detail.pick(44, 18, 6))
-    sides = detail.pick(36, 16, 6)
+    stations = _smooth_stations(STICK_STATIONS, detail.pick(34, 14, 6))
+    sides = detail.pick(28, 12, 6)
     angle = np.linspace(0, 2 * np.pi, sides, endpoint=False)
     front = np.clip(np.sin(angle), 0, 1) ** 2
     rings = []
@@ -192,7 +192,7 @@ def _stick(part, parent, detail):
             "vr_grab": True,
             "ctrl_node": "CTRL_Stick_Pitch",
             "ctrl_nodes": ["CTRL_Stick_Roll", "CTRL_Stick_Pitch"],
-            "hit_mesh": "CKPT_Hit_stick",
+            **({} if detail.is_far else {"hit_mesh": "CKPT_Hit_stick"}),
         },
     )
     x, y, z = STICK_PIVOT
@@ -258,7 +258,7 @@ def _stick_controls(pitch, place, top, detail):
     node = _press(pitch, "Btn_Stick_01", spot, "btn_stick_01", "stick_grip", 0.003, detail)
     own = Part()
     own.add(_push(detail).at(spot), "Button_Plastic")
-    visible(own, node, "CKPT_Btn_Stick_01", "btn_stick_01", "button", "WPN REL")
+    visible(own, node, "CKPT_Btn_Stick_01", "btn_stick_01", "button", "WPN REL", detail)
     hit(node.parent, "btn_stick_01", (0.018, 0.018, 0.022), spot @ Matrix.Translation((0, 0, 0.004)))
 
     spot = top @ Matrix.Translation((-0.0105, 0.0035, 0.0012))
@@ -272,6 +272,7 @@ def _stick_controls(pitch, place, top, detail):
         "hat_stick_01",
         "hat",
         "TRIM",
+        detail,
         directions=["up", "down", "left", "right"],
     )
     hit(node.parent, "hat_stick_01", (0.020, 0.020, 0.022), spot @ Matrix.Translation((0, 0, 0.004)))
@@ -282,7 +283,7 @@ def _stick_controls(pitch, place, top, detail):
     )
     own = Part()
     own.add(_trigger(detail).at(Matrix.Translation(pivot)), "Button_Plastic")
-    visible(own, node, "CKPT_Trigger_Stick_01", "trigger_stick", "trigger", "TRIGGER", stages=2)
+    visible(own, node, "CKPT_Trigger_Stick_01", "trigger_stick", "trigger", "TRIGGER", detail, stages=2)
     hit(
         node.parent,
         "trigger_stick",
@@ -404,6 +405,7 @@ def _throttle(part, parent, detail):
         "throttle",
         "lever",
         "THROTTLE",
+        detail,
         engines=["L", "R"],
         ab_detent=0.85,
         vr_grab=True,
@@ -428,7 +430,7 @@ def _throttle(part, parent, detail):
     press = _press(node, "Btn_Throttle_01", spot, "btn_throttle_01", "throttle_grip", 0.003, detail)
     own = Part()
     own.add(_push(detail, 0.0046).at(spot), "Button_Plastic")
-    visible(own, press, "CKPT_Btn_Throttle_01", "btn_throttle_01", "button", "SPEEDBRAKE")
+    visible(own, press, "CKPT_Btn_Throttle_01", "btn_throttle_01", "button", "SPEEDBRAKE", detail)
     hit(press.parent, "btn_throttle_01", (0.018, 0.022, 0.022), spot @ Matrix.Translation((0, 0, 0.004)))
     spot = top @ Matrix.Translation((0, 0, 0.0010))
     press = _press(node, "Hat_Throttle_01", spot, "hat_throttle_01", "throttle_grip", 0.002, detail)
@@ -441,6 +443,7 @@ def _throttle(part, parent, detail):
         "hat_throttle_01",
         "hat",
         "TDC",
+        detail,
         directions=["up", "down", "left", "right", "press"],
     )
     hit(press.parent, "hat_throttle_01", (0.020, 0.020, 0.022), spot @ Matrix.Translation((0, 0, 0.004)))
@@ -462,11 +465,11 @@ def _throttle_grip(detail, span=(-0.064, 0.064), proud=0.0):
             (0.0590, 0.0244, 0.0200, 0.0),
             (0.0640, 0.0205, 0.0165, 0.0),
         ],
-        detail.pick(34, 14, 4),
+        detail.pick(26, 11, 4),
     )
     if proud:
         stations = stations[(stations[:, 0] >= span[0]) & (stations[:, 0] <= span[1])]
-    sides = detail.pick(30, 14, 6)
+    sides = detail.pick(24, 12, 6)
     rings = []
     for x, half_y, half_z, lift in stations:
         section = _squircle(half_y + proud, half_z + proud, sides, 2.7)
@@ -541,7 +544,7 @@ def _pedal(parent, side, detail):
             (0.120, 0.080, 0.180),
             Matrix.Translation((x, 4.920, -0.030)),
         )
-    visible(own, node, f"CKPT_Pedal_{name}", f"pedal_{name.lower()}", "lever", f"PEDAL {name}")
+    visible(own, node, f"CKPT_Pedal_{name}", f"pedal_{name.lower()}", "lever", f"PEDAL {name}", detail)
 
 
 # --- Levers -------------------------------------------------------------------------------
@@ -599,6 +602,7 @@ def _gear_lever(part, parent, detail):
         "lever_gear",
         "lever",
         "GEAR",
+        detail,
         states=["DOWN", "UP"],
         linked_clip="ANIM_Gear_Retract",
         vr_grab=True,
@@ -638,7 +642,7 @@ def _canopy_handle(part, parent, detail):
     )
     turn = place @ basis((0, 0.047, -0.004), (1, 0, 0), (0, 0, -1))
     own.add(grip.at(turn), "Panel_Black", "stripes")
-    visible(own, node, "CKPT_Handle_Canopy_R", "handle_canopy", "lever", "CANOPY", vr_grab=True)
+    visible(own, node, "CKPT_Handle_Canopy_R", "handle_canopy", "lever", "CANOPY", detail, vr_grab=True)
     hit(node.parent, "handle_canopy", (0.040, 0.110, 0.060), place @ Matrix.Translation((0, 0.050, 0.0)))
     boss = lathe([(0.0150, 0), (0.0150, 0.006), (0.0110, 0.012), (0.0090, 0.013)], detail.sides(20))
     wall = basis((0.4745, 3.560, 0.4780), (0, 0, 1), (0, 1, 0))

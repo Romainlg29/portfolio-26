@@ -26,6 +26,9 @@ def add(part, parent, detail):
     add_panel(part, parent, "gear", layout.rise_matrix(-0.4145, middle), detail)
     add_panel(part, parent, "arming", layout.rise_matrix(0.346, middle), detail)
     add_panel(part, parent, "display_pod", layout.pod_matrix(), detail)
+    if not detail.is_far:
+        for side, name in ((-1, "display_knob"), (1, "volume_knob")):
+            add_panel(part, parent, name, layout.pod_knob_matrix(side), detail)
     _arm_pad(part, (left, 3.520), (0.150, 0.180), detail)
     _arm_pad(part, (right + 0.004, 3.755), (0.150, 0.250), detail)
     _blank_panel(part, right, 3.455, detail)

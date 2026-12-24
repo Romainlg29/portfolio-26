@@ -19,7 +19,9 @@ PETAL_LIMITS = (-5, 20)
 
 # Per level of detail
 PETAL_COUNT = (18, 14, 0)
-ROUND_SEGMENTS = (72, 42, 28)
+ROUND_SEGMENTS = (72, 40, 26)
+# Inside, where it is dark
+LINER_SEGMENTS = 44
 # Between the travel's ends: where the closed ring of level 2 stands
 JOINED_PETAL_DEGREES = 4.0
 

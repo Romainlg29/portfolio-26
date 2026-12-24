@@ -4,7 +4,7 @@ import numpy as np
 
 from .. import openings
 from . import kit, liner, main, nose, parts
-from .liner import FRAME, PRIMER, Well, skin_z
+from .liner import FRAME, Well, skin_z
 
 NOSE = openings.NOSE_WELL
 MAIN = openings.MAIN_WELL
@@ -105,28 +105,44 @@ def _nose_equipment(well, level):
 
 INNER_X, OUTER_X = MAIN["inner"] - 0.012, 1.838
 FRONT_Y, AFT_Y = -0.12, -3.095
+# The stowed tyre lies along the flank, its upper edge out over the wing's root
+WHEEL_OUTER_X, WHEEL_AFT_Y = 1.950, -1.42
+# Lowest over the stowed tyre: nothing may hang from the roof there
+WHEEL_ROOF = {"inner": 1.40, "front": -0.42, "aft": -1.34}
+
+
+def _main_outer(y):
+    return WHEEL_OUTER_X if y > WHEEL_AFT_Y else OUTER_X
+
+
+def _over_wheel(y):
+    return WHEEL_ROOF["aft"] < y < WHEEL_ROOF["front"]
 
 
 def _main(level):
     """The right well; the left is its mirror."""
     roof = MAIN["roof_z"]
-    outline = np.array([(OUTER_X, FRONT_Y), (OUTER_X, AFT_Y), (INNER_X, AFT_Y), (INNER_X, FRONT_Y)])
+    outline = np.array([
+        (WHEEL_OUTER_X, FRONT_Y), (WHEEL_OUTER_X, WHEEL_AFT_Y), (OUTER_X, WHEEL_AFT_Y - 0.06), (OUTER_X, AFT_Y),
+        (INNER_X, AFT_Y), (INNER_X, FRONT_Y),
+    ])
     well = Well(outline, openings.well_outline("Main"), roof, level)
     well.shell()
-    stations = np.array([-0.42, -0.72, -1.00, -1.28, -1.56, -1.84, -2.12, -2.34, -2.78, -2.98])[:: 1 if level.fair else 4]
+    stations = np.array([-0.40, -0.68, -0.96, -1.24, -1.56, -1.84, -2.12, -2.34, -2.78, -2.98])[:: 1 if level.fair else 4]
     for y in stations:
+        outer = _main_outer(y)
         low_in = float(skin_z(INNER_X, y)) + 0.056
-        low_out = float(skin_z(OUTER_X, y)) + 0.056
-        line = [(OUTER_X, low_out), (OUTER_X, roof), (INNER_X, roof), (INNER_X, low_in)]
-        # Shallow beside the stowed wheel
-        depth = 0.022 if y > -1.1 else 0.030
-        well.add(liner.frame(line, depth, level, 0.022).at(liner.across(y)))
+        low_out = float(skin_z(outer, y)) + 0.056
+        walls = [(outer, low_out), (outer, roof)], [(WHEEL_ROOF["inner"], roof), (INNER_X, roof), (INNER_X, low_in)]
+        lines = walls if _over_wheel(y) else ([*walls[0], *walls[1][1:]],)
+        for line in lines:
+            well.add(liner.frame(line, 0.024 if y > WHEEL_AFT_Y else 0.030, level, 0.022).at(liner.across(y)))
         for offset in (-0.015, 0.015):
             well.add(liner.rivet_line((INNER_X, y + offset, low_in), (INNER_X, y + offset, roof - 0.04), (1, 0, 0), level, 0.12))
     for z in (-0.62, -0.42):
         well.add(liner.stringer((INNER_X, -0.2, z), (INNER_X, -3.02, z), (1, 0, 0), level, 0.02, 0.016))
-    for x in (1.27, 1.61):
-        well.add(liner.stringer((x, -0.2, roof), (x, -3.02, roof), (0, 0, -1), level, 0.022, 0.020))
+    well.add(liner.stringer((1.27, -0.2, roof), (1.27, -3.02, roof), (0, 0, -1), level, 0.022, 0.020))
+    well.add(liner.stringer((1.61, -1.44, roof), (1.61, -3.02, roof), (0, 0, -1), level, 0.022, 0.020))
     _bearings(well, level)
     if level.fair:
         _main_ends(well, level)
@@ -151,10 +167,10 @@ def _bearings(well, level):
                 well.add(parts.bolt((face, y + dy, z + dz), (into, 0, 0), 0.009))
     if not level.fair:
         return
-    for top in (main.JACK_TOP, main.STAY_TOP):
+    for top in (main.JACK_TOP, main.STAY_TOP, main.DRAG_TOP):
         at = main.PIVOT + top
         rise = well.roof_z - at[2]
-        for offset in (-0.027, 0.027):
+        for offset in (-0.0285, 0.0285):
             well.add(kit.prism(kit.link((0, 0), 0.021, (0, rise), 0.036, 3 if level.fine else 2), 0.010, FRAME, bevel=0.002).at(
                 kit.along(at + (offset, 0, 0), (1, 0, 0), (0, 1, 0))))
         well.add(kit.box((0.09, 0.11, 0.008), FRAME, 0.002).moved(at[0], at[1], well.roof_z - 0.004))
@@ -168,7 +184,7 @@ def _main_ends(well, level):
             low = float(skin_z(x, y)) + 0.06
             well.add(liner.stringer((x, y, low), (x, y, roof - 0.02), (0, into, 0), level, 0.02, 0.020))
         for z in (-0.30, -0.02):
-            well.add(liner.stringer((INNER_X + 0.02, y, z), (OUTER_X - 0.02, y, z), (0, into, 0), level, 0.02, 0.014))
+            well.add(liner.stringer((INNER_X + 0.02, y, z), (_main_outer(y) - 0.02, y, z), (0, into, 0), level, 0.02, 0.014))
 
 
 def _main_equipment(well, level):
@@ -180,11 +196,11 @@ def _main_equipment(well, level):
     well.add(liner.bottle((1.24, -0.22, -0.40), (0, 0, 1), 0.34, 0.062, level, foot=(0, 1, 0)))
     well.add(liner.bottle((1.39, -0.21, -0.36), (0, 0, 1), 0.24, 0.046, level, "Metal_Steel", (0, 1, 0)))
     well.add(liner.crate((1.53, -0.165, -0.17), (0.22, 0.15, 0.075), (0, -1, 0), level, (0, 0, 1), plugs=3))
-    # Over it
-    well.add(liner.crate((1.42, -0.57, roof - 0.045), (0.20, 0.17, 0.065), (0, 0, -1), level, plugs=3))
+    well.add(liner.crate((1.55, -0.265, roof - 0.045), (0.17, 0.20, 0.065), (0, 0, -1), level, plugs=3))
+    well.add(liner.bottle((1.78, -0.27, roof - 0.070), (1, 0, 0), 0.20, 0.046, level, foot=(0, 0, 1)))
+    # Beside it
     well.add(liner.manifold((1.21, -0.86, roof - 0.045), (0.20, 0.08, 0.05), (0, 0, -1), level))
-    well.add(liner.bottle((1.70, -0.62, roof - 0.070), (0, 1, 0), 0.34, 0.046, level, foot=(0, 0, 1)))
-    well.add(liner.crate((1.70, -1.42, roof - 0.040), (0.20, 0.10, 0.060), (0, 0, -1), level))
+    well.add(liner.crate((1.785, -1.70, roof - 0.040), (0.20, 0.075, 0.060), (0, 0, -1), level))
     # Behind the leg
     well.add(liner.manifold((1.34, AFT_Y + 0.045, -0.16), (0.22, 0.10, 0.05), (0, 1, 0), level, (1, 0, 0)))
     well.add(liner.bottle((1.53, AFT_Y + 0.085, -0.17), (0, 0, 1), 0.26, 0.050, level, foot=(0, -1, 0)))
@@ -197,15 +213,17 @@ def _main_equipment(well, level):
 def _main_runs(well, level):
     """Lines the well's whole length, under the roof and down the inner wall."""
     roof = well.roof_z
-    count = 5 if level.fine else 2
+    count = 4 if level.fine else 2
     for index in range(count):
-        x = 1.155 + index * 0.019
+        x = INNER_X + 0.022 + index * 0.0135
         z = roof - 0.036 - 0.006 * (index % 2)
         points = [(x, -0.17, -0.10 - 0.05 * index), (x, -0.17, z), (x, -1.30, z), (x, AFT_Y + 0.05, z), (x, AFT_Y + 0.05, -0.05 - 0.04 * index)]
-        well.add(parts.pipe(points, (0.0072, 0.0055, 0.0062, 0.005, 0.0072)[index], level, 0.035, ends=False,
+        well.add(parts.pipe(points, (0.0065, 0.0055, 0.006, 0.005)[index], level, 0.035, ends=False,
                             material="Metal_Steel" if index % 2 else "Hydraulic_Line"))
     for index in range(2):
-        path = [(1.565 + 0.03 * index, y, roof - 0.034 + 0.004 * (k % 2)) for k, y in enumerate((-0.2, -0.75, -1.3, -1.9, -2.4, -3.0))]
+        # Inboard of the stowed tyre, then out beside the leg
+        plan = ((1.35, -0.2), (1.35, -0.75), (1.36, -1.25), (1.70, -1.48), (1.70, -2.1), (1.70, -3.0))
+        path = [(x + 0.025 * index, y, roof - 0.034 + 0.004 * (k % 2)) for k, (x, y) in enumerate(plan)]
         well.add(parts.loom(path, 0.0095 - 0.002 * index, level))
     if level.fine:
         for index, z in enumerate((-0.10, -0.125, -0.155)):
@@ -229,7 +247,7 @@ def _main_branches(well, level, random):
     roof = well.roof_z
 
     def from_roof(r):
-        return (r.uniform(1.16, 1.24), r.uniform(-2.95, -1.25), roof - 0.045), (0, 0, -1)
+        return (r.uniform(1.11, 1.15), r.uniform(-2.95, -1.25), roof - 0.045), (0, 0, -1)
 
     def on_wall(r):
         return (INNER_X + 0.012, r.uniform(-2.95, -1.25), r.uniform(-0.58, -0.22)), (1, 0, 0)

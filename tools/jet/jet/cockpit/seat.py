@@ -443,7 +443,7 @@ def _facing(path, seat):
 
 
 def _webbing(part, path, normals, detail):
-    webbing = strap(path, normals, STRAP_WIDTH, 0.0026, 0.0003)
+    webbing = strap(path, normals, STRAP_WIDTH, 0.0026, 0.0003, is_open_below=True)
     part.add(webbing, "Seat_Harness")
 
 

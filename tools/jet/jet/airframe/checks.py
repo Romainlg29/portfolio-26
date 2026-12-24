@@ -3,7 +3,8 @@
 import bpy
 import numpy as np
 
-from .. import rig
+from .. import openings, rig, shape
+from . import sheet
 
 
 def world_points(node):
@@ -31,6 +32,41 @@ def _travel(control):
     after = world_points(mesh)
     rig.pose(control, control["rest"])
     return after[farthest] - before[farthest]
+
+
+def doors_in_skin():
+    """How deep each door goes into the skin beside its opening as it swings:
+    metres, for those past a millimetre."""
+    found = []
+    for name, side, height, sign in _doors():
+        letter = "R" if side > 0 else "L"
+        control = bpy.data.objects["CTRL_Gun_Door_R" if name == "Gun" else f"CTRL_{name}_{letter}"]
+        well = {"NoseGear": "Nose", "NoseGearAft": "Nose", "MainGear": "Main", "MainGearIn": "Main"}
+        short = {"Gun": "Gun", "Airbrake_Wing": "Airbrake"}.get(name, name.removeprefix("Door_"))
+        hole = openings.well_outline(well.get(short, short), side)
+        hole = sheet.offset_polygon(hole, 0.006)
+        deepest = 0.0
+        for share in np.linspace(0.1, 1, 10):
+            rig.pose(control, share * control["max"])
+            for mesh in _meshes_under(control):
+                if not mesh.name.startswith(("DOOR_", "CS_")):
+                    continue
+                x, y, z = world_points(mesh).T
+                beside = ~sheet.inside(hole, np.column_stack([x, y])) & shape.inside_outline(x, y)
+                inside = np.where(beside, (height(x, y) - z) * sign, -1)
+                deepest = max(deepest, float(inside[np.abs(inside) < 0.2].max(initial=0)))
+        rig.pose(control, control["rest"])
+        if deepest > 1e-3:
+            found.append((control.name, round(deepest, 4)))
+    return found
+
+
+def _doors():
+    for side in (1, -1):
+        for name in ("NoseGear", "NoseGearAft", "MainGear", "MainGearIn", "Bay"):
+            yield f"Door_{name}", side, shape.lower_z, -1
+        yield "Airbrake_Wing", side, shape.nacelle_deck_z, 1
+    yield "Gun", 1, shape.nacelle_deck_z, 1
 
 
 # A part's way of saying positive, and which way its far edge must go then

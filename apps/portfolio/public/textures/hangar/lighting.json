@@ -1,0 +1,69 @@
+{
+  "encoding": "8 bit sRGB WebP; light = srgbToLinear(texel) * scale, the radiance of a white surface",
+  "three": "lightMap: SRGBColorSpace, flipY false, channel 1; lightMapIntensity: scale * PI",
+  "materials": {
+    "Floor": "floor",
+    "Hangar_Palette": "hangar",
+    "Desk_Palette": "desk",
+    "Cable_Palette": "cables",
+    "Cable_Armour": "cables"
+  },
+  "environment_intensity": {
+    "floor": 0.0,
+    "hangar": 0.12,
+    "desk": 0.22,
+    "cables": 0.35,
+    "jet": 0.6
+  },
+  "states": {
+    "lit": {
+      "doors_travel": 0.0,
+      "environment": "lit_environment.exr",
+      "maps": {
+        "floor": {
+          "file": "lit_floor.webp",
+          "scale": 0.59762
+        },
+        "hangar": {
+          "file": "lit_hangar.webp",
+          "scale": 0.25943
+        },
+        "desk": {
+          "file": "lit_desk.webp",
+          "scale": 0.17915
+        },
+        "cables": {
+          "file": "lit_cables.webp",
+          "scale": 0.30341
+        }
+      }
+    },
+    "daylight": {
+      "doors_travel": 1.0,
+      "environment": "daylight_environment.exr",
+      "maps": {
+        "floor": {
+          "file": "daylight_floor.webp",
+          "scale": 3.04331
+        },
+        "hangar": {
+          "file": "daylight_hangar.webp",
+          "scale": 9.27626
+        },
+        "desk": {
+          "file": "daylight_desk.webp",
+          "scale": 0.21085
+        },
+        "cables": {
+          "file": "daylight_cables.webp",
+          "scale": 0.29334
+        }
+      }
+    }
+  },
+  "floor_occlusion": {
+    "file": "floor_ao.webp",
+    "encoding": "8 bit linear, 1 is open; same UVs as the floor's lightmap",
+    "reach_m": 1.5
+  }
+}

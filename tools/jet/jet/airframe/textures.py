@@ -5,6 +5,7 @@ work is in the roughness and in the normal map, and the colour stays quiet.
 Arrays here have V = 0 in their first row; pictures are flipped when saved.
 """
 
+import itertools
 from pathlib import Path
 
 import numpy as np
@@ -17,11 +18,13 @@ SIZE = atlas.SIZE
 FOLDER = Path(__file__).resolve().parents[2] / "textures"
 NAMES = ("airframe_base_color.png", "airframe_normal.png", "airframe_orm.png")
 SHARP = 2
+# A tile for the app to lay over the atlas close up, and its size
+DETAIL_NAME, DETAIL_METERS = "airframe_detail_normal.png", 0.40
 
 # Metres
-GROOVE_WIDTH, GROOVE_DEPTH = 0.0050, 0.0024
-TAPE_HEIGHT = 0.00065
-FASTENER_RADIUS, FASTENER_DEPTH = 0.0042, 0.0011
+GROOVE_WIDTH, GROOVE_DEPTH = 0.0075, 0.0016
+TAPE_HEIGHT = 0.00025
+FASTENER_RADIUS, FASTENER_DEPTH = 0.0046, 0.0005
 
 
 class Noise:
@@ -65,7 +68,7 @@ class Drawing:
     def line(self, points, upper, width, value=255, closed=False):
         points = _dense(np.vstack([points, points[:1]]) if closed else points)
         places = [tuple(p) for p in self._places(points, upper)]
-        self.pen.line(places, fill=value, width=max(int(round(width * self.per_metre)), 1), joint="curve")
+        self.pen.line(places, fill=value, width=max(round(width * self.per_metre), 1), joint="curve")
 
     def dots(self, points, upper, radius, value=255):
         r = radius * self.per_metre
@@ -84,7 +87,7 @@ class Drawing:
 
 def _dense(points, step=0.05):
     out = [points[:1]]
-    for a, b in zip(points[:-1], points[1:]):
+    for a, b in itertools.pairwise(points):
         count = max(int(np.linalg.norm(b - a) / step), 1)
         out.append(a + (b - a) * np.linspace(0, 1, count + 1)[1:, None])
     return np.vstack(out)
@@ -102,7 +105,7 @@ def _fastener_rows(joint, offset=0.017):
 def _skin_joints(upper):
     for joint in panels.upper_joints() if upper else panels.lower_joints():
         yield joint
-        yield panels.Joint(panels.mirrored(joint.points), joint.tape, joint.pitch, joint.both_sides)
+        yield panels.Joint(panels.mirrored(joint.points), joint.tape, joint.pitch, joint.both_sides, joint.groove)
 
 
 def _draw():
@@ -112,7 +115,8 @@ def _draw():
     random = np.random.default_rng(5)
     for upper in (True, False):
         for joint in _skin_joints(upper):
-            grooves.line(joint.points, upper, GROOVE_WIDTH)
+            if joint.groove:
+                grooves.line(joint.points, upper, GROOVE_WIDTH)
             if joint.tape:
                 tape.line(joint.points, upper, joint.tape)
             if joint.pitch:
@@ -214,9 +218,9 @@ def make():
 
 def _height(drawn, noise, y):
     """The skin's own relief, metres."""
-    waves = noise.cloudy(0.55, 2) * 0.00075 + noise.cloudy(0.16, 2) * 0.00009
+    waves = noise.cloudy(0.55, 2) * 0.00034 + noise.cloudy(0.16, 2) * 0.00005
     # The frames the skin is fastened to print through it
-    frames = np.exp(-((np.mod(y, 0.52) - 0.26) ** 2) / 0.035**2) * -0.00025
+    frames = np.exp(-((np.mod(y, 0.52) - 0.26) ** 2) / 0.035**2) * -0.00014
     relief = waves + frames
     relief += drawn["tape"] * TAPE_HEIGHT - drawn["groove"] * GROOVE_DEPTH
     relief -= drawn["dots"] * FASTENER_DEPTH * (1 - 0.6 * drawn["tape"])
@@ -233,13 +237,13 @@ def _normals(height):
 
 def _base_color(drawn, leading, hands, soot, fields):
     broad, middle, flow, grain, speckle = fields
-    shade = 1 + 0.06 * broad + 0.028 * middle + 0.018 * flow + 0.03 * grain + 0.02 * speckle
-    shade += 0.16 * drawn["patch"] + 0.15 * drawn["tape"] + 0.12 * leading + 0.14 * hands
+    shade = 1 + 0.035 * broad + 0.014 * middle + 0.018 * flow + 0.03 * grain + 0.02 * speckle
+    shade += 0.12 * drawn["patch"] + 0.18 * drawn["tape"] + 0.10 * leading + 0.035 * hands
     chips = (leading > 0.75) & (middle + 0.6 * grain > 2.9)
     shade = np.where(chips, shade + 0.35, shade)
     shade *= 1 - 0.45 * drawn["streaks"]
-    shade *= 1 - 0.55 * drawn["groove"]
-    shade *= 1 - 0.25 * drawn["dots"]
+    shade *= 1 - 0.72 * drawn["groove"]
+    shade *= 1 - 0.34 * drawn["dots"]
     shade *= 1 - 0.40 * soot * (0.8 + 0.2 * np.clip(flow, -1, 1))
     shade = shade[..., None] * np.array([0.055, 0.057, 0.062], np.float32)
     shade += drawn["marks"][..., None] * np.array([0.075, 0.078, 0.080], np.float32)
@@ -251,16 +255,36 @@ def _base_color(drawn, leading, hands, soot, fields):
 
 def _orm(drawn, leading, hands, soot, fields):
     broad, middle, flow, grain, speckle = fields
-    rough = 0.50 + 0.035 * broad + 0.026 * middle + 0.013 * flow + 0.022 * grain + 0.012 * speckle
-    rough += 0.075 * drawn["patch"] - 0.085 * drawn["tape"] - 0.13 * leading - 0.15 * hands
+    rough = 0.50 + 0.012 * broad + 0.006 * middle + 0.013 * flow + 0.022 * grain + 0.012 * speckle
+    rough += 0.045 * drawn["patch"] - 0.10 * drawn["tape"] - 0.08 * leading - 0.035 * hands
     rough -= 0.12 * drawn["streaks"]
-    rough += 0.25 * drawn["groove"] + 0.06 * drawn["dots"] + 0.16 * soot - 0.08 * drawn["marks"]
+    rough += 0.25 * drawn["groove"] + 0.10 * drawn["dots"] + 0.16 * soot - 0.08 * drawn["marks"]
     occlusion = 1 - 0.55 * drawn["groove"] - 0.2 * drawn["dots"]
     return np.stack([occlusion, np.clip(rough, 0.24, 0.92), np.zeros_like(rough)], -1)
 
 
 def _to_srgb(linear):
     return np.where(linear <= 0.0031308, linear * 12.92, 1.055 * linear ** (1 / 2.4) - 0.055)
+
+
+def detail_normal(size=1024):
+    """The coating's own grain, `DETAIL_METERS` across, which tiles: the atlas
+    is too coarse to hold it. Sprayed orange peel, with a finer tooth on it."""
+    random = np.random.default_rng(21)
+    across = np.fft.fftfreq(size, DETAIL_METERS / size)
+    waves = np.hypot(across[:, None], across[None])
+    height = np.zeros((size, size))
+    # Wavelength, spread, height: metres
+    for length, spread, tall in ((0.0075, 0.45, 0.000022), (0.0024, 0.5, 0.0000055), (0.045, 0.5, 0.00004)):
+        with np.errstate(divide="ignore"):
+            band = np.exp(-((np.log(np.maximum(waves, 1e-9) * length) / spread) ** 2))
+        field = np.fft.ifft2(np.fft.fft2(random.normal(0, 1, (size, size))) * band).real
+        height += field / field.std() * tall
+    pixel = DETAIL_METERS / size
+    du = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) / (2 * pixel)
+    dv = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) / (2 * pixel)
+    normal = np.stack([-du, -dv, np.ones_like(du)], -1)
+    return normal / np.linalg.norm(normal, axis=-1, keepdims=True) * 0.5 + 0.5
 
 
 def write(folder=FOLDER):
@@ -271,6 +295,8 @@ def write(folder=FOLDER):
     for name, array in zip(NAMES, make()):
         pixels = np.clip(array[::-1] * 255 + 0.5 + dither, 0, 255).astype(np.uint8)
         Image.fromarray(pixels).save(folder / name, compress_level=6)
+    fine = np.clip(detail_normal()[::-1] * 255 + 0.5, 0, 255).astype(np.uint8)
+    Image.fromarray(fine).save(folder / DETAIL_NAME)
 
 
 def attach():

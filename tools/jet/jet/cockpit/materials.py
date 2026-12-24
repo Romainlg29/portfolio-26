@@ -9,25 +9,40 @@ from pathlib import Path
 import bpy
 
 from .. import rig
+from . import occlusion
 
 TEXTURES = Path(__file__).resolve().parents[2] / "textures"
 # How much surface one repeat of a tiled texture covers
 TILE_METERS = 0.25
-ATLASED = {"Panel_Black", "Button_Plastic", "Button_Glow"}
+ATLASED = {"Panel_Black", "Button_Plastic", "Button_Glow", "Guard_Red"}
+
+# Linear colours where the rig's are too bright under a canopy: what is round a
+# pilot is painted and woven to throw no light on the glass
+SUBDUED = {
+    "Cockpit_Grey": (0.030, 0.0315, 0.034),
+    "Cockpit_Interior": (0.017, 0.018, 0.020),
+    "Cockpit_Rubber": (0.016, 0.0165, 0.018),
+    "Seat_Fabric": (0.018, 0.0195, 0.0165),
+    "Seat_Harness": (0.085, 0.076, 0.055),
+    "Paint_Yellow": (0.30, 0.21, 0.02),
+    "Button_Glow": (0.018, 0.060, 0.032),
+    "Screen_Main": (0.0035, 0.0035, 0.0037),
+    "Screen_Standby": (0.0035, 0.0035, 0.0037),
+}
+GLASS = {"Screen_Main": "cockpit_glass_orm.png", "Screen_Standby": "cockpit_glass_small_orm.png"}
 
 # material: the tile it wears, and how deep its relief looks
 TILED = {
     "Cockpit_Grey": ("paint", 0.5),
     "Cockpit_Interior": ("paint", 0.55),
     "Cockpit_MetalDark": ("paint", 0.28),
-    "Guard_Red": ("paint", 0.25),
     "Cockpit_Rubber": ("leather", 0.8),
     "Cockpit_NonSlip": ("nonslip", 1.0),
     "Seat_Fabric": ("fabric", 1.0),
     "Seat_Harness": ("webbing", 1.0),
 }
 SHADED = {*TILED, *ATLASED, "Knob_Mark"}
-GLOW = {"Panel_Black": 0.35, "Button_Plastic": 0.35, "Button_Glow": 1.0}
+GLOW = {"Panel_Black": 0.35, "Button_Plastic": 0.35, "Button_Glow": 0.55}
 
 
 def prepare(names):
@@ -37,6 +52,10 @@ def prepare(names):
         # As the rig leaves it, a material is a shader and an output
         if len(made.node_tree.nodes) > 2:
             continue
+        # Nothing in here is seen from behind
+        made.use_backface_culling = True
+        if name in SUBDUED:
+            made.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*SUBDUED[name], 1)
         if name in ATLASED:
             _dress_atlased(made, name)
         elif name in TILED:
@@ -45,10 +64,10 @@ def prepare(names):
             _shade(made, made.node_tree.nodes["Principled BSDF"])
         elif name == "Hit_Invisible":
             _hide(made)
-        elif name == "Screen_Main" or name == "Screen_Standby":
+        elif name in GLASS:
             # Smudges, which also keep exporters from dropping the UVs an app needs
             shader = made.node_tree.nodes["Principled BSDF"]
-            _surface(made, shader, _image("cockpit_glass_orm.png", False))
+            _surface(made, shader, _image(GLASS[name], False))
 
 
 def _image(file, is_color):
@@ -84,7 +103,7 @@ def _multiply(made, first, second):
 def _shade(made, shader, texture=None):
     """The base colour: factor, by texture, by baked occlusion."""
     colors = made.node_tree.nodes.new("ShaderNodeVertexColor")
-    colors.layer_name = "Shade"
+    colors.layer_name = occlusion.LAYER
     base = tuple(shader.inputs["Base Color"].default_value)
     first = texture if texture is not None else base
     made.node_tree.links.new(_multiply(made, first, colors.outputs["Color"]), shader.inputs["Base Color"])
@@ -130,6 +149,8 @@ def _dress_atlased(made, name):
         _shade(made, shader, _texture(made, _image("cockpit_legends_color.png", True)))
     _surface(made, shader, _image("cockpit_legends_orm.png", False))
     _relief(made, shader, _image("cockpit_legends_normal.png", False), 0.6)
+    if name not in GLOW:
+        return
     glow = _texture(made, _image("cockpit_legends_glow.png", True))
     made.node_tree.links.new(glow, shader.inputs["Emission Color"])
     shader.inputs["Emission Strength"].default_value = GLOW[name]

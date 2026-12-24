@@ -1,0 +1,51 @@
+# The portfolio
+
+A black hangar, a stealth jet and an operator's desk, whose two monitors show
+the site. Everything on them is also plain HTML, written at the build, for
+search engines, screen readers, reduced motion and devices without WebGPU or
+WebGL 2.
+
+```sh
+pnpm install
+pnpm dev        # from the repository's root, as all of these
+pnpm check      # formatting, types, lint, tests and the build
+pnpm content    # fetches GitHub's activity into src/content/github.json
+docker build -f apps/portfolio/Dockerfile .
+```
+
+`pnpm content` reads `GITHUB_TOKEN` when there is one. The token is never in
+the client: only the JSON it fetched is.
+
+## Where things are
+
+| Folder         | What it holds                                                       |
+| -------------- | ------------------------------------------------------------------- |
+| `src/scene`    | The scene, in one sentence, and what every feature shares           |
+| `src/hangar`   | The room, its baked light, its doors and the floor's reflection     |
+| `src/desk`     | The desk's moving parts: keyboard, mouse and guarded button         |
+| `src/consoles` | The screens: a canvas drawn when it changes, and what presses on it |
+| `src/jet`      | The jet on `@aeronautic/controls` and `lights`, and its settings    |
+| `src/camera`   | The stations, and the flights between them                          |
+| `src/router`   | An address for each station and each page                           |
+| `src/content`  | What the site says                                                  |
+| `src/document` | The same, as HTML                                                   |
+| `src/quality`  | What each device is given                                           |
+| `src/loading`  | Files, and how far they have come                                   |
+| `src/shell`    | The page round the scene                                            |
+| `vite`         | What the build reads: the models' manifest, the articles, the pages |
+
+`tools/jet` and `tools/hangar` make `public/models` and `public/textures`.
+`test/models.test.ts` holds the names the scene finds their nodes by.
+
+## Rules of the scene
+
+- Nothing is drawn when nothing moves. What moves calls `invalidate()`, and
+  `reflection.touch()` when the floor shows it.
+- No light is worked out for the hangar and the desk: `BakedMaterial` reads a
+  lightmap and one blurred view of the hangar. The jet is lit by that view.
+- `?quality=low`, `medium` or `high`, `?renderer=webgl` and `?view=text` or
+  `hangar` override what the device would be given.
+
+## An article
+
+A Markdown file in `content/articles`: see the README there.
