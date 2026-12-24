@@ -6,8 +6,8 @@ from mathutils import Matrix, Vector
 # name: base colour (linear), roughness, metalness
 MATERIALS = {
     "Airframe_RAM_Grey": ((0.055, 0.057, 0.062), 0.52, 0.0),
-    "Bay_Primer": ((0.30, 0.30, 0.28), 0.55, 0.0),
-    "Bay_Frame": ((0.25, 0.255, 0.24), 0.5, 0.1),
+    "Bay_Primer": ((0.285, 0.325, 0.290), 0.55, 0.0),
+    "Bay_Frame": ((0.215, 0.250, 0.222), 0.5, 0.1),
     "Gear_White": ((0.40, 0.395, 0.37), 0.42, 0.0),
     "Metal_Chrome": ((0.8, 0.8, 0.82), 0.1, 1.0),
     "Metal_Steel": ((0.55, 0.56, 0.58), 0.35, 1.0),
@@ -23,10 +23,11 @@ MATERIALS = {
     "Brake_Carbon": ((0.05, 0.05, 0.05), 0.55, 0.3),
     "Hydraulic_Line": ((0.08, 0.08, 0.09), 0.45, 0.2),
     "Hose_Rubber": ((0.02, 0.022, 0.025), 0.8, 0.0),
-    "Wire_Loom": ((0.30, 0.26, 0.17), 0.7, 0.0),
+    "Wire_Loom": ((0.022, 0.022, 0.025), 0.62, 0.0),
     "Sensor_Window": ((0.02, 0.025, 0.03), 0.05, 0.6),
     "Canopy_Glass_Gold": ((0.010, 0.009, 0.007), 0.03, 0.0),
     "Canopy_Glass_Inner": ((0.010, 0.009, 0.007), 0.03, 0.0),
+    "Canopy_Frame": ((0.115, 0.119, 0.126), 0.42, 0.0),
     "Light_Nav_Red": ((0.6, 0.02, 0.02), 0.3, 0.0),
     "Light_Nav_Green": ((0.02, 0.6, 0.1), 0.3, 0.0),
     "Light_White": ((0.35, 0.36, 0.38), 0.1, 0.0),

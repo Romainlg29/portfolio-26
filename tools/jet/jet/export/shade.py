@@ -7,7 +7,7 @@ import bmesh
 import bpy
 import numpy as np
 
-from .. import openings, rig, shape
+from .. import openings, rig, shape, tail
 from ..airframe import sheet
 from ..cockpit import occlusion
 
@@ -25,7 +25,9 @@ SAMPLES = 96
 DARKEST = 0.06
 # A door is shaded shut, but its edges and its opening's are only seen once it
 # stands open
-DARKEST_DOOR, DARKEST_RIM = 0.55, 0.40
+DARKEST_DOOR, DARKEST_RIM = 0.80, 0.40
+# The same of the canopy's frame, whose inside is seen when it stands open
+DARKEST_CANOPY = 0.80
 RIM_MARGIN_METERS = 0.008
 
 # A vertex tucked in a seam would darken the whole of a long triangle, so what
@@ -38,6 +40,8 @@ FITTING_STEPS = 60
 # as flat as this, its neighbours tell which
 FLAT_COSINE = 0.985
 CALMING_STEPS = 3
+# How far the shade is blurred across the tail deck
+DECK_BLUR_METERS = 0.15
 
 
 def bake(owners):
@@ -59,6 +63,8 @@ def bake(owners):
     seen_by_mesh = {}
     for node, each, own, halfway in zip(shaded, edges, seen, seen[len(shaded):]):
         fitted = _calmed(node, _fitted(node, each, own, halfway.reshape(-1, 3).mean(axis=1)))
+        if node.name == "AIRFRAME_Skin_C":
+            fitted = _evened_on_deck(node, fitted)
         seen_by_mesh.setdefault(node.data, []).append(fitted)
     for made in {*probes, *others} - set(nodes):
         bpy.data.meshes.remove(made.data)
@@ -94,6 +100,8 @@ def _darkest(data):
     """The least light each vertex of a mesh modelled where it stands may have."""
     if data.name.startswith("DOOR_"):
         return DARKEST_DOOR
+    if data.name.startswith("CANOPY_"):
+        return DARKEST_CANOPY
     if data.name != "AIRFRAME_Skin_C":
         return DARKEST
     places = np.empty(len(data.vertices) * 3)
@@ -178,6 +186,33 @@ def _calmed(node, shade):
         total = np.bincount(ends.ravel(), shade[ends[:, ::-1]].ravel(), len(shade))
         shade = np.where(count, 0.5 * shade + 0.5 * total / np.maximum(count, 1), shade)
     return shade
+
+
+def _evened_on_deck(node, shade):
+    """The tail deck's shade as a blur of what lies round each vertex: between
+    a few of them it would run down the deck in streaks."""
+    places, normals = _points(node)
+    normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-9)
+    on_deck = (places[:, 1] < shape.NACELLE_END_Y - 1e-3) & (np.abs(places[:, 0]) < tail.LINE[0, 0])
+    chosen = np.flatnonzero(on_deck & (normals[:, 2] > 0.3))
+    places, normals, own = places[chosen], normals[chosen], shade[chosen]
+    share = _areas(node)[chosen]
+    evened = shade.copy()
+    for part in np.array_split(np.arange(len(chosen)), len(chosen) // 500 + 1):
+        away = np.linalg.norm(places[part, None] - places[None], axis=2)
+        weight = np.exp(-((away / DECK_BLUR_METERS) ** 2)) * share
+        # A bank's shade stays on its own side of the brow
+        weight *= np.clip(normals[part] @ normals.T, 0, 1) ** 4
+        evened[chosen[part]] = weight @ own / weight.sum(axis=1)
+    return evened
+
+
+def _areas(node):
+    """About how much skin each vertex stands for."""
+    ends = _edges(node)
+    places, _ = _points(node)
+    squared = ((places[ends[:, 0]] - places[ends[:, 1]]) ** 2).sum(axis=1)
+    return np.bincount(ends.ravel(), np.repeat(squared, 2), len(places)) + 1e-9
 
 
 def _read(data):

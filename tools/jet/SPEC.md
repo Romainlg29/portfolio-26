@@ -30,7 +30,7 @@ its parts under `root`, and can be run alone through `python -m jet.<module>` to
 
 | module | owns |
 | --- | --- |
-| `airframe` | `shape.py`; skins, chine, intake cowls and lips, wings, elevons, leading-edge flaps, drag rudders, airbrakes, radome, canopy frame and glass (`CTRL_Canopy_C`), every door's skin and hinge (gear, bay, gun, ladder), panel lines, airframe UVs and textures, lights, sensors, hardpoint pylons, `FX_Wingtip_*` |
+| `airframe` | `shape.py` and the folded tail deck in `tail.py`; skins, chine, intake cowls and lips, wings, elevons, leading-edge flaps, drag rudders, airbrakes, radome, canopy frame and glass (`CTRL_Canopy_C`), every door's skin and hinge (gear, bay, gun, ladder), panel lines, airframe UVs and textures, lights, sensors, hardpoint pylons, `FX_Wingtip_*` |
 | `cockpit` | everything inside the canopy: tub, seat, consoles, controls, `CKPT_Screen_Main_C`, `CKPT_Screen_Standby_C`, hit meshes, VR anchors |
 | `gear` | landing gear, wheel wells, weapon bay interior, gun, stores (`stores.py`: missiles and trolleys, a separate file), the insides of doors, `ANIM_Gear_Retract`, `ANIM_Bay_Open`, `ANIM_Gun_Deploy` |
 | `engines` | intake ducts from the cowl aft, engine faces, nozzles, petals, gimbals, flame holders, `FX_Exhaust_*`, `ANIM_Nozzle_*_Open` where used, the tail deck's heat-stained trough |

@@ -1,4 +1,4 @@
-import { Vector3 } from "three";
+import { MathUtils, Vector3 } from "three";
 import type { PartPlace } from "./visibleParts";
 
 /** How the hangar and the jet's own lamps light a part, worked out at load. */
@@ -20,16 +20,26 @@ const BAY_LAMPS = Array.from(
   (_lamp, index) =>
     new Vector3(index % 2 === 0 ? -0.36 : 0.36, -0.24, -3.2 + index * 0.62),
 );
+/** The same lamps on the shut doors: over their hinges, as when they hang open. */
+const DOOR_LAMPS = BAY_LAMPS.map(
+  ({ x, z }) => new Vector3(Math.sign(x) * 0.36, -0.72, z),
+);
 /** How near a lamp a surface has all the light it can have, in metres. */
-const LAMP_REACH = 0.32;
+const LAMP_REACH = 0.28;
 /** How fast it fades past that: soon, for the bay to have depths. */
-const LAMP_FALLOFF = 3;
+const LAMP_FALLOFF = 4;
 /** Of a lamp's light, what comes to a surface off the walls round it. */
-const WRAP = 0.12;
+const WRAP = 0.2;
+/** The doors' insides, by a lamp and between two. */
+const DOOR_SPOT = 0.34;
+const DOOR_GAP = 0.045;
+/** Of that, what bare metal takes: its hinges would be a row of dashes. */
+const DOOR_METAL_SHARE = 0.25;
 
 const PAINTED_OUTSIDE = "Airframe_RAM_Grey";
 const UNDER_THE_JET = /^(?:GEAR_|DOOR_|BAY_Actuator)/;
 const BAY_DOOR = /^DOOR_Bay/;
+const BARE_METAL = /^Metal_(?:Steel|Chrome)/;
 /** The gear's doors, which stand open under the jet; the others are its skin. */
 const GEAR_DOOR = /^DOOR_(?:Main|Nose)Gear/;
 /** The ones by the jet's middle, further in its shadow. */
@@ -44,12 +54,31 @@ const OPEN_BAY_DOOR_SHARE = 0.03;
 const IN_BAY_SHARE = 0.2;
 const BAY_DOOR_INSIDE_SHARE = 0.15;
 
+/** Where the strips are from the seat: over it, and before it. */
+const TO_STRIPS = new Vector3(-0.3, 0.75, -0.6).normalize();
+/** Where the tub is all dark, and where the canopy's light is whole, in metres. */
+const DARK_HEIGHT = 0.5;
+const LIT_HEIGHT = 1;
+/** The main screen, whose glow is weak past an arm's length from it. */
+const SCREEN = new Vector3(0, 0.62, -4.4);
+const SCREEN_REACH = 0.4;
+const SCREEN_LIGHT = 0.4;
+const OPEN_COCKPIT_LIGHT = 1;
+/** The raised frame's black inside, which the strips graze. */
+const CANOPY_FRAME = /^CANOPY_/;
+const CANOPY_FRAME_LIGHT = 0.35;
+const CANOPY_EDGE_LIGHT = 0.6;
+
 const toLamp = new Vector3();
 
-const lampLightAt = (point: Vector3, normal: Vector3): number => {
+const lightFrom = (
+  lamps: readonly Vector3[],
+  point: Vector3,
+  normal: Vector3,
+): number => {
   let light = 0;
 
-  for (const lamp of BAY_LAMPS) {
+  for (const lamp of lamps) {
     toLamp.subVectors(lamp, point);
 
     const away = toLamp.length();
@@ -60,6 +89,49 @@ const lampLightAt = (point: Vector3, normal: Vector3): number => {
   }
 
   return Math.min(light, 1);
+};
+
+/** The strips' light on a point of the cockpit, by way of its canopy. */
+export const stripLightAt = (point: Vector3, normal: Vector3): number =>
+  Math.max(normal.dot(TO_STRIPS), 0) *
+  MathUtils.smoothstep(point.y, DARK_HEIGHT, LIT_HEIGHT);
+
+const screenLightAt = (point: Vector3, normal: Vector3): number => {
+  toLamp.subVectors(SCREEN, point);
+
+  const away = toLamp.length();
+  const facing = Math.max(normal.dot(toLamp), 0) / Math.max(away, 1e-4);
+
+  return (SCREEN_LIGHT * facing) / (1 + (away / SCREEN_REACH) ** 2);
+};
+
+/** The cockpit under a raised canopy: the strips, and its own screens. */
+const openCockpitLight: PartLight = {
+  share: 1,
+  lampAt: (point, normal) =>
+    OPEN_COCKPIT_LIGHT * stripLightAt(point, normal) +
+    screenLightAt(point, normal),
+};
+
+const inBay: PartLight = {
+  share: IN_BAY_SHARE,
+  lampAt: (point, normal) => lightFrom(BAY_LAMPS, point, normal),
+};
+
+/** The inside of the bay's doors, painted or of bare metal. */
+const doorInside = (paintShare: number): PartLight => ({
+  share: BAY_DOOR_INSIDE_SHARE * paintShare,
+  lampAt: (point, normal) =>
+    paintShare *
+    (DOOR_GAP + (DOOR_SPOT - DOOR_GAP) * lightFrom(DOOR_LAMPS, point, normal)),
+});
+const doorPaint = doorInside(1);
+const doorMetal = doorInside(DOOR_METAL_SHARE);
+
+const canopyFrameLight: PartLight = {
+  share: 1,
+  lampAt: (_point, normal) =>
+    CANOPY_FRAME_LIGHT + CANOPY_EDGE_LIGHT * Math.abs(normal.x),
 };
 
 /** What hangs in the bay is lit from above, wherever it hangs. */
@@ -83,11 +155,13 @@ export const lightOn = (
 ): PartLight => {
   const isPainted = material === PAINTED_OUTSIDE;
 
-  if (place === "bay") return { share: IN_BAY_SHARE, lampAt: lampLightAt };
+  if (place === "cockpit") return openCockpitLight;
+  if (place === "bay") return inBay;
   if (BAY_DOOR.test(name) && !isPainted) {
-    return { share: BAY_DOOR_INSIDE_SHARE, lampAt: lampLightAt };
+    return BARE_METAL.test(material) ? doorMetal : doorPaint;
   }
 
+  if (CANOPY_FRAME.test(name) && !isPainted) return canopyFrameLight;
   if (!isPainted) return { share: UNDER_THE_JET.test(name) ? SHADED : 1 };
   if (BAY_DOOR.test(name)) {
     return { share: 1, shareWhenOpen: OPEN_BAY_DOOR_SHARE };

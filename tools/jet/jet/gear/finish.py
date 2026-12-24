@@ -17,8 +17,10 @@ OWN = ("GEAR_", "BAY_", "GUN_", "DOOR_")
 RAYS = (20, 14, 10)
 REACH_METERS = 0.40
 DARKEST = 0.34
-PAINTED = {"Gear_White", "Bay_Primer", "Bay_Frame"}
-GRIME = np.array((0.62, 0.55, 0.43))
+# What is painted, and the grime that settles on it. Over the bays' green it is
+# grey: brown would make them wood
+GRIME, BAY_GRIME = (0.62, 0.55, 0.43), (0.46, 0.47, 0.45)
+PAINTED = {"Gear_White": GRIME, "Bay_Primer": BAY_GRIME, "Bay_Frame": BAY_GRIME}
 # Round a joint the paint is worn and greased, this far out
 GREASE = np.array((0.24, 0.19, 0.13))
 JOINT_REACH = 0.13
@@ -55,7 +57,8 @@ def _joints(root):
 
 def _use(node, joints):
     """Grease a leg's paint round its joints and dull it towards the ground."""
-    points, corners, colors, painted = _corner_colors(node)
+    points, corners, colors, grime = _corner_colors(node)
+    painted = grime.any(1)
     here = points[corners]
     blotch = _noise(here)
     near = np.full(len(points), np.inf)
@@ -71,7 +74,8 @@ def _use(node, joints):
 
 
 def _corner_colors(node):
-    """A mesh's points, and each corner's point, colour and whether it is painted."""
+    """A mesh's points, and each corner's point, colour and the grime on its paint,
+    nothing where it has none."""
     data = node.data
     points, _ = _triangles(node)
     corners = np.empty(len(data.loops), dtype=np.int32)
@@ -81,8 +85,8 @@ def _corner_colors(node):
     faces, counts = (np.empty(len(data.polygons), dtype=np.int32) for _ in range(2))
     data.polygons.foreach_get("material_index", faces)
     data.polygons.foreach_get("loop_total", counts)
-    painted = np.array([material.name in PAINTED for material in data.materials])
-    return points, corners, colors.reshape(-1, 4), painted[np.repeat(faces, counts)]
+    grime = np.array([PAINTED.get(material.name, (0, 0, 0)) for material in data.materials])
+    return points, corners, colors.reshape(-1, 4), grime[np.repeat(faces, counts)]
 
 
 def shade_alone(node, detail):
@@ -152,7 +156,8 @@ def _shade(nodes, occluders, detail):
 
 def _shade_node(node, tree, directions):
     data = node.data
-    points, corners, colors, painted = _corner_colors(node)
+    points, corners, colors, grime = _corner_colors(node)
+    painted = grime.any(1)
     normals = np.empty(len(data.loops) * 3, dtype=np.float32)
     data.corner_normals.foreach_get("vector", normals)
     matrix = np.array(rig.world_matrix(node))
@@ -164,7 +169,7 @@ def _shade_node(node, tree, directions):
     tint = DARKEST + (1 - DARKEST) * seen[:, None] ** 1.15
     tint = np.repeat(tint, 3, 1)
     dirt = np.clip(0.55 * (1 - seen) + 0.55 * _noise(points[corners]) - 0.15, 0, 0.6)[:, None]
-    tint = np.where(painted[:, None], tint * (1 - dirt + dirt * GRIME), tint)
+    tint = np.where(painted[:, None], tint * (1 - dirt + dirt * grime), tint)
     colors[:, :3] *= tint
     data.color_attributes["Color"].data.foreach_set("color", colors.ravel())
 

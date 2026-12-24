@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .. import openings, shape
+from .. import openings, shape, tail
 
 # Half the gap round a moving part, and the bevel its edges are rounded by
 HALF_GAP = 0.0025
@@ -107,7 +107,7 @@ def airbrakes():
 def outline():
     """The whole planform, clockwise from the nose's tip."""
     right = np.vstack(
-        [shape.LEADING_EDGE, shape.TIP[1:], shape.TRAILING_EDGE[1:], shape.TAIL_EDGE[1:]]
+        [shape.LEADING_EDGE, shape.TIP[1:], shape.TRAILING_EDGE[1:], tail.EDGE[1:]]
     )
     left = right[1:-1][::-1] * (-1, 1)
     return np.vstack([right, left])

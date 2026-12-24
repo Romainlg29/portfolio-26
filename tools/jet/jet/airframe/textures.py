@@ -12,8 +12,9 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 from .. import openings, shape
-from . import atlas, markings, panels
+from . import atlas, frames, markings, panels
 from .drawing import Drawing, dense
+from .noise import Noise
 
 SIZE = atlas.SIZE
 FOLDER = Path(__file__).resolve().parents[2] / "textures"
@@ -22,7 +23,7 @@ NAMES = ("airframe_base_color.png", "airframe_normal.png", "airframe_orm.png")
 DETAIL_NAME, DETAIL_METERS = "airframe_detail_normal.png", 0.40
 
 # Metres. A line is never thinner than this many texels, or it would break up
-GROOVE_WIDTH, GROOVE_DEPTH, FEWEST_TEXELS = 0.0055, 0.0005, 1.35
+GROOVE_WIDTH, GROOVE_DEPTH, FEWEST_TEXELS = 0.0065, 0.0005, 1.5
 FASTENER_RADIUS, FASTENER_DEPTH = 0.0042, 0.0002
 # One seam in so many shows its fasteners: the others are filled over. Beside the
 # forebody and the intakes, where one stands next to the jet, every one does
@@ -30,50 +31,6 @@ FASTENED, NEAR_Y = 3, 0.5
 
 # Their edges, which the texture runs on over, are rubbed bare by the crews
 DOORS = ("Bay", "NoseGear", "NoseGearAft", "MainGear", "MainGearIn")
-
-
-class Noise:
-    """Smooth random fields over both skins, about 0 with a spread near 1. They
-    are laid out in metres, whatever the atlas's scale is there."""
-
-    LATTICE, FINER = 384, 4
-
-    def __init__(self, seed, across, along):
-        self.random = np.random.default_rng(seed)
-        self.across, self.along = across, along
-
-    def field(self, across, along=None):
-        """Blobs this many metres across the jet, and along it."""
-        along = along or across
-        side = self.LATTICE * self.FINER
-        lattice = self.random.normal(0, 1, (self.LATTICE,) * 2).astype(np.float32)
-        wrapped = Image.fromarray(np.pad(lattice, 4, mode="wrap"))
-        tile = np.asarray(wrapped.resize((side + 8 * self.FINER,) * 2, Image.BICUBIC))
-        tile = tile[4 * self.FINER : -4 * self.FINER, 4 * self.FINER : -4 * self.FINER]
-        column = np.mod(self.across * (self.FINER / across), side)
-        row = np.mod(self.along * (self.FINER / along), side)
-        return _between_texels(tile / tile.std(), row, column)
-
-    def cloudy(self, across, octaves=4, along=None):
-        total = np.zeros_like(self.across)
-        for octave in range(octaves):
-            total += self.field(across / 2**octave, along and along / 2**octave) * 0.55**octave
-        return total / total.std()
-
-    def grain(self):
-        """As fine as the texels."""
-        return self.random.normal(0, 1, self.across.shape).astype(np.float32)
-
-
-def _between_texels(tile, row, column):
-    """A wrapping tile read at fractions of its texels."""
-    side = len(tile)
-    i, j = row.astype(np.int32), column.astype(np.int32)
-    v, u = row - i, column - j
-    i, j = i % side, j % side
-    below, right = (i + 1) % side, (j + 1) % side
-    top = tile[i, j] * (1 - u) + tile[i, right] * u
-    return top * (1 - v) + (tile[below, j] * (1 - u) + tile[below, right] * u) * v
 
 
 def _fastener_rows(joint, offset=0.017):
@@ -94,10 +51,10 @@ def _skin_joints(upper):
 def _draw():
     """Every drawn layer, 0 to 1."""
     grooves, tape, dots, bright = Drawing(), Drawing(1), Drawing(), Drawing()
-    patches, marks, streaks = Drawing(1), Drawing(), Drawing(1)
-    rubbed = Drawing(1)
+    marks, streaks, rubbed = Drawing(), Drawing(1), Drawing(1)
+    rims, slots = Drawing(), Drawing()
     for side, name in itertools.product((1, -1), DOORS):
-        rubbed.line(openings.door_outline(name, side), False, 0.050, closed=True)
+        rubbed.line(openings.door_outline(name, side), False, 0.040, closed=True)
     random = np.random.default_rng(5)
     thin = {"fewest": FEWEST_TEXELS}
     for upper in (True, False):
@@ -118,31 +75,48 @@ def _draw():
             grooves.line(hatch, upper, GROOVE_WIDTH * 0.8, 220, closed=True, **thin)
             middle = hatch.mean(0)
             _bleed(streaks, middle - (0, np.ptp(hatch[:, 1]) / 2), upper, random, 0.5)
-        for outline, amount in panels.repaired(upper):
-            patches.fill(outline, upper, int(128 + 127 * amount))
+        _draw_screws(rims, slots, upper, random)
         markings.draw_stencils(marks, upper, random)
         for _ in range(70):
             x, y = random.uniform(-1.9, 1.9), random.uniform(-6.0, 6.5)
             if shape.inside_outline(np.abs(x) + 0.1, y):
                 _bleed(streaks, (x, y), upper, random, 0.35)
-    # Untouched skin is 0 in the picture and half way in what it stands for
-    patch = patches.array(1.2)
+    _draw_vents(grooves, slots)
+    panel, patch = _panels(random)
     return {
         "groove": grooves.array(),
         # Soft at its edges: a hard one reads as a tube laid on the skin
         "tape": tape.array(3.5),
         "dots": dots.array(),
         "bright": bright.array(),
-        "patch": np.where(patch > 0, patch * 2 - 1, 0) * (patch > 0),
+        "rims": rims.array(),
+        "slots": slots.array(),
+        "patch": patch,
         "marks": marks.array(),
         "streaks": streaks.array(2.2),
-        "panel": _panels(random),
+        "panel": panel,
         "rubbed": rubbed.array(2.0),
     }
 
 
+def _draw_screws(rims, slots, upper, random):
+    for row, side in itertools.product(frames.screw_rows(upper), (1, -1)):
+        for point in row * (side, 1):
+            rims.dots(point[None], upper, frames.HEAD_RADIUS, int(random.uniform(110, 255)))
+            slots.dots(point[None], upper, frames.SLOT_RADIUS)
+
+
+def _draw_vents(grooves, slots):
+    outline, openings_ = frames.vent()
+    for side in (1, -1):
+        grooves.line(outline * (side, 1), False, GROOVE_WIDTH, closed=True, fewest=FEWEST_TEXELS)
+        for each in openings_:
+            slots.fill(each * (side, 1), False)
+
+
 def _panels(random):
-    """A shade of its own for every panel between the seams: -1 to 1."""
+    """For every panel between the seams a shade of its own, and how much of its
+    coating is renewed: both -1 to 1."""
     walls = Drawing(1)
     for upper in (True, False):
         for joint in _skin_joints(upper):
@@ -164,7 +138,16 @@ def _panels(random):
     for _ in range(3):
         for axis, step in itertools.product((0, 1), (1, -1)):
             label = np.where(label == 0, np.roll(label, step, axis), label)
-    levels = Image.fromarray(np.round(127.5 + 127.5 * shades[label]).astype(np.uint8))
+    renewed = np.zeros(len(shades), np.float32)
+    for upper in (True, False):
+        for place, amount in panels.repaired(upper):
+            column, row = (atlas.uv(*place, upper) * SIZE).astype(int)
+            renewed[label[row, column]] = amount
+    return _per_panel(shades, label), _per_panel(renewed, label)
+
+
+def _per_panel(values, label):
+    levels = Image.fromarray(np.round(127.5 + 127.5 * values[label]).astype(np.uint8))
     return np.asarray(levels.filter(ImageFilter.BoxBlur(1)), np.float32) / 127.5 - 1
 
 
@@ -238,9 +221,14 @@ def make():
     noise = Noise(11, length, y)
     drawn = _draw()
     leading, hands = _wear(x, y, upper, noise)
-    soot = np.where(upper, np.clip((-5.4 - y) / 1.6, 0, 1) * np.clip((1.75 - np.abs(x)) / 0.4, 0, 1), 0)
+    # On top a strip light doubles every step of tone
+    for name in ("panel", "patch"):
+        drawn[name] = drawn[name] * np.where(upper, 0.5, 1)
+    soot = np.where(upper, _soot(x, y), 0)
     # Wiped and blown along the body, then slow drifts, then the spray's grain
-    fields = noise.cloudy(1.6, 2), noise.cloudy(0.045, 2, along=0.9), noise.field(0.011), noise.grain()
+    fields = [noise.cloudy(1.6, 2), noise.cloudy(0.045, 2, along=0.9), noise.field(0.011), noise.grain()]
+    # Those streaks would run down the tail deck as scratches
+    fields[1] = fields[1] * np.where(upper & (y < shape.NACELLE_END_Y), 0.15, 1)
     height = _height(drawn, noise, y)
     return (
         _base_color(drawn, leading, hands, soot, upper & (shape.canopy_z(x, y) > -9), fields),
@@ -249,12 +237,28 @@ def make():
     )
 
 
+# How much darker the deck is beside a nozzle, how far out that reaches from
+# the nozzle's outer skin, and where along its axis the nozzle ends
+SOOT_SHARE, SOOT_REACH, SOOT_FROM, NOZZLE_AFT_Y = 0.38, 0.80, 0.42, -7.15
+
+
+def _soot(x, y):
+    """Carbon round each nozzle, laid evenly: 1 beside it, 0 past its reach."""
+    aft = np.maximum(NOZZLE_AFT_Y - y, 0)
+    away = np.hypot(np.abs(x) - shape.NACELLE_X, aft) - SOOT_FROM
+    share = np.clip(1 - away / SOOT_REACH, 0, 1)
+    # The nacelle's own skin ahead of the nozzle stays clean
+    behind = np.clip((shape.NACELLE_END_Y + 0.05 - y) / 0.10, 0, 1)
+    return share * share * (3 - 2 * share) * behind
+
+
 def _height(drawn, noise, y):
     """The skin's own relief, metres."""
     relief = noise.cloudy(0.55, 2) * 0.00026 - drawn["groove"] * GROOVE_DEPTH
     # The frames the skin is fastened to print through it
     relief -= np.exp(-((np.mod(y, 0.52) - 0.26) ** 2) / 0.035**2) * 0.00010
-    relief -= drawn["dots"] * FASTENER_DEPTH
+    relief -= drawn["dots"] * FASTENER_DEPTH + drawn["slots"] * 2 * frames.HEAD_HEIGHT
+    relief += drawn["rims"] * frames.HEAD_HEIGHT
     # The spray's peel, and only where the atlas is fine enough to hold it
     fine = np.clip(atlas.texels_per_metre(y) / 370 - 0.4, 0, 1)
     return relief + (noise.field(0.011) * 0.000016 + noise.grain() * 0.000003) * fine
@@ -277,13 +281,16 @@ def _base_color(drawn, leading, hands, soot, frame, fields):
     broad, flow, peel, grain = fields
     shade = 1 + 0.045 * drawn["panel"] + 0.03 * broad + 0.032 * flow + 0.012 * peel + 0.012 * grain
     shade += 0.10 * drawn["patch"] + 0.08 * drawn["tape"] + 0.10 * leading + 0.035 * hands
-    shade += 0.45 * drawn["rubbed"] * np.clip(0.35 + 0.5 * flow, 0, 1)
+    shade += 0.90 * drawn["rubbed"] * np.clip(0.35 + 0.5 * flow, 0, 1)
     shade *= 1 - 0.35 * drawn["streaks"]
     # A seam is a gap: next to no light comes back out of it
     shade *= 1 - 0.88 * drawn["groove"]
     shade *= 1 - 0.40 * drawn["dots"]
+    # Tools have rubbed the big heads' rims down to a paler coat
+    shade += 2.4 * drawn["rims"]
+    shade *= 1 - 0.80 * drawn["slots"]
     shade += 1.6 * drawn["bright"]
-    shade *= 1 - 0.40 * soot * (0.8 + 0.2 * np.clip(flow, -1, 1))
+    shade *= 1 - SOOT_SHARE * soot
     shade *= 1 - (1 - FRAME_SHADE) * frame
     shade = shade[..., None] * np.array([0.044, 0.0455, 0.050], np.float32)
     shade += drawn["marks"][..., None] * np.array([0.075, 0.078, 0.080], np.float32)
@@ -301,6 +308,7 @@ def _orm(drawn, leading, hands, soot, fields):
     rough += 0.030 * drawn["patch"] - 0.04 * drawn["tape"] - 0.06 * leading - 0.03 * hands
     rough -= 0.06 * drawn["streaks"]
     rough += 0.40 * drawn["groove"] + 0.10 * drawn["dots"] - 0.2 * drawn["bright"]
+    rough += 0.35 * drawn["slots"] - 0.10 * drawn["rims"]
     rough += 0.16 * soot - 0.05 * drawn["marks"]
     occlusion = 1 - 0.8 * drawn["groove"] - 0.2 * drawn["dots"]
     return np.stack([occlusion, np.clip(rough, 0.24, 0.92), np.zeros_like(rough)], -1)

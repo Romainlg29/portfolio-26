@@ -3,7 +3,7 @@
 import numpy as np
 
 from .. import openings, rig, shape
-from . import atlas, lips, solids
+from . import atlas, lips, solids, tail_deck
 from .solids import Shell
 
 PAINT = "Airframe_RAM_Grey"
@@ -29,7 +29,7 @@ def build_body(skins, parent):
     ahead = upper.select(lambda at: at[:, 1] > shape.NACELLE_END_Y)
     aft = upper.select(lambda at: at[:, 1] <= shape.NACELLE_END_Y)
     solids.add_skin(shell, ahead, shape.nacelle_deck_z, True)
-    solids.add_skin(shell, aft, shape.tail_deck_z, True)
+    tail_deck.add(shell, aft, skins.detail)
     solids.add_skin(shell, lower, shape.lower_z, False)
     for points, label, closed in skins.runs(upper):
         _close_upper(shell, skins, points, label, closed)

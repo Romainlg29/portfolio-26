@@ -5,7 +5,8 @@ import {
   Object3D,
 } from "three";
 import { meshesOf } from "@/scene/meshesOf";
-import { type Finishes, joinByFinish, partIn } from "./joinByFinish";
+import { Finishes, joinByFinish, partIn } from "./joinByFinish";
+import { cockpitLight } from "./JetMaterial";
 import type { JoinedPart } from "./joinGeometry";
 import { lightOn } from "./partLight";
 import { isSheer, SheerMaterial } from "./SheerMaterial";
@@ -30,6 +31,8 @@ const STILL_GROUPS = new Set([
   "wheels",
 ]);
 const PETAL = "_Petal_";
+/** What the canopy turns with, its frame lit as the cockpit is. */
+const CANOPY = "CTRL_Canopy_C";
 /** Meshes the scene draws on: they keep their names and themselves. */
 const LEFT_ALONE = /^CKPT_Screen_/;
 
@@ -91,7 +94,11 @@ const holderOf = (mesh: Object3D, moving: ReadonlySet<Object3D>): Object3D => {
 };
 
 /** What moves together and is seen together. */
-type Group = { prefix: string; holder: Object3D; parts: JoinedPart[] };
+type Group = {
+  place: keyof typeof PREFIXES;
+  holder: Object3D;
+  parts: JoinedPart[];
+};
 
 /** Every mesh to be joined, by what it is joined with; glass stays apart. */
 const groupParts = (
@@ -111,7 +118,7 @@ const groupParts = (
       const holder = holderOf(mesh, moving);
       const key = `${holder.uuid} ${place}`;
       const group = groups.get(key) ?? {
-        prefix: PREFIXES[place],
+        place,
         holder,
         parts: [],
       };
@@ -156,22 +163,23 @@ const dressSheer = (model: Object3D): void => {
  * find and move; what can never be seen is dropped.
  * @param model Posed as it stands, with its matrices up to date
  * @param bayClip The clip that opens the bay, whose rods move by themselves
- * @param finishes Makes the materials
  */
-export const joinParts = (
-  model: Object3D,
-  bayClip: AnimationClip | undefined,
-  finishes: Finishes,
-): void => {
+export const joinParts = (model: Object3D, bayClip?: AnimationClip): void => {
+  const finishes = new Finishes();
+  const cockpitFinishes = new Finishes(cockpitLight);
+
   dressSheer(model);
 
   const groups = groupParts(model, findMoving(model, bayClip));
 
-  for (const { prefix, holder, parts } of groups) {
-    for (const { geometry, material } of joinByFinish(parts, finishes)) {
+  for (const { place, holder, parts } of groups) {
+    const isCockpit = place === "cockpit" || holder.name === CANOPY;
+    const made = isCockpit ? cockpitFinishes : finishes;
+
+    for (const { geometry, material } of joinByFinish(parts, made)) {
       const joined = new Mesh(geometry, material);
 
-      joined.name = `${prefix}_Joined_${material.name}`;
+      joined.name = `${PREFIXES[place]}_Joined_${material.name}`;
       holder.add(joined);
     }
     for (const { mesh } of parts) replace(mesh);

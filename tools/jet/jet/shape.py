@@ -9,6 +9,9 @@ import itertools
 
 import numpy as np
 
+from . import tail
+from .blends import distance_inside, smooth_step, soft_max, soft_min
+
 # The forebody's chine from the nose to the intake's notch: (x, y), a smooth
 # ogive. Aft of it the outline is straight runs, as a faceted jet's is.
 NOSE_CHINE = np.array(
@@ -23,24 +26,20 @@ COWL_AND_WING_EDGE = np.array(
 )
 TIP = np.array([(6.80, -5.1), (6.80, -6.2), (6.25, -7.1)])
 TRAILING_EDGE = np.array([(6.25, -7.1), (3.95, -5.9), (1.90, -8.15)])
-TAIL = np.array([(1.90, -8.15), (1.45, -7.55), (0.0, -7.9)])
-# The tail deck's edge is a plate this thick, in saw teeth that stand out aft
-# of the line above: how many on each run, how deep
-TAIL_EDGE_THICKNESS = 0.046
-TAIL_TEETH, TAIL_TOOTH_DEPTH = (3, 5), 0.10
+TAIL = tail.LINE
 
-# The body: y, top, bottom. The crest climbs at 8 degrees or more all the way
-# to the windscreen's foot, or a shelf would lie before the glass
+# The body: y, top, bottom. The crest is a wedge, nearly straight from
+# the tip to the windscreen's foot: a bend on the way would make it a dome
 STATIONS = np.array(
     [
         (8.9, 0.006, -0.0005),
-        (8.4, 0.195, -0.215),
-        (7.8, 0.393, -0.428),
-        (7.2, 0.550, -0.570),
-        (6.5, 0.672, -0.665),
-        (6.0, 0.752, -0.7177),
-        (5.4, 0.808, -0.7759),
-        (4.55, 0.832, -0.845),
+        (8.4, 0.150, -0.215),
+        (7.8, 0.310, -0.428),
+        (7.2, 0.465, -0.570),
+        (6.5, 0.635, -0.665),
+        (6.0, 0.745, -0.7177),
+        (5.4, 0.830, -0.7759),
+        (4.55, 0.845, -0.845),
         (3.2, 0.858, -0.90),
         (2.0, 0.880, -0.92),
         (0.0, 0.860, -0.92),
@@ -63,7 +62,7 @@ BODY_WIDTH = np.array(
 # The rows are faired: the bend between them grows and fades once along the glass
 CANOPY = np.array(
     [
-        (6.00, 0.752, 0.056),
+        (6.00, 0.745, 0.056),
         (5.60, 0.866, 0.289),
         (5.00, 1.046, 0.502),
         (4.50, 1.192, 0.591),
@@ -112,9 +111,9 @@ NOTCH_Y = 4.55
 MOUTH_FOOT = (0.70, 4.70)
 
 # The engines' axes, and where their nacelles end and the tail deck begins
-NACELLE_X, NACELLE_Z = 0.75, 0.05
-NACELLE_END_Y = -6.36
-NACELLE_FLANK = np.radians(55)
+NACELLE_X, NACELLE_Z = tail.AXIS_X, tail.AXIS_Z
+NACELLE_END_Y = tail.FRONT_Y
+NACELLE_FLANK = tail.FLANK_ANGLE
 # Ahead of the engines they run on over the ducts and dive under the body behind
 # the canopy: one that starts further aft swells out of the back as a hump
 NACELLE_TOP = np.array(
@@ -124,23 +123,6 @@ NACELLE_TOP = np.array(
     ]
 )
 NACELLE_NARROWING = 0.30
-TROUGH = np.array([(-8.2, 0.60), (-6.36, 0.54)])
-
-
-def _tail_edge():
-    """The tail's line with its teeth, from the boom's tip to the centre."""
-    made = [TAIL[:1]]
-    for start, end, teeth in zip(TAIL[:-1], TAIL[1:], TAIL_TEETH):
-        along = (end - start) / np.linalg.norm(end - start)
-        out = np.array([-along[1], along[0]])
-        out = -out if out[1] > 0 else out
-        steps = np.linspace(0, 1, 2 * teeth + 1)[1:, None]
-        depth = np.where(np.arange(1, 2 * teeth + 1) % 2, TAIL_TOOTH_DEPTH, 0)[:, None]
-        made.append(start + steps * (end - start) + depth * out)
-    return np.vstack(made)
-
-
-TAIL_EDGE = _tail_edge()
 
 
 def _spline(table, column=1):
@@ -175,7 +157,7 @@ _cowl_slope = _spline(COWL_FLANK_SLOPE)
 # The canopy and the spine are one line, so that its bend carries over the joint
 _BACK = np.vstack([CANOPY, SPINE[1:]])
 _crest_z, back_half_width = _spline(_BACK, 1), _spline(_BACK, 2)
-_nacelle_top_z, _trough_radius = _spline(NACELLE_TOP), _spline(TROUGH)
+_nacelle_top_z = _spline(NACELLE_TOP)
 
 
 def _leading_edge():
@@ -187,21 +169,6 @@ def _leading_edge():
 
 
 LEADING_EDGE = _leading_edge()
-
-
-def _smooth_step(low, high, value):
-    t = np.clip((value - low) / (high - low), 0, 1)
-    return t * t * t * (t * (6 * t - 15) + 10)
-
-
-def _soft_max(a, b, radius):
-    """The larger of two heights, with a fillet of this radius between them."""
-    blend = np.maximum(radius - np.abs(a - b), 0) / radius
-    return np.maximum(a, b) + blend**3 * radius / 6
-
-
-def _soft_min(a, b, radius):
-    return -_soft_max(-a, -b, radius)
 
 
 def leading_edge_y(x):
@@ -224,34 +191,19 @@ def edge_x(y):
     return np.interp(-np.asarray(y), -LEADING_EDGE[:, 1], LEADING_EDGE[:, 0])
 
 
-def _distance_inside(x, y, start, end):
-    """How far a point is to the right of a line, metres."""
-    (x0, y0), (x1, y1) = start, end
-    length = np.hypot(x1 - x0, y1 - y0)
-    return ((x - x0) * (y1 - y0) - (y - y0) * (x1 - x0)) / length
-
-
-def tail_distance(x, y):
-    """How far a point of the tail deck is ahead of the tail's edge."""
-    x = np.abs(x)
-    centre = _distance_inside(x, y, TAIL[1], TAIL[2])
-    boom = _distance_inside(x, y, TAIL[0], TAIL[1])
-    return np.maximum(_soft_max(centre, boom, 0.12), 0)
-
-
 def trailing_edge_distance(x, y):
     """How far a point of the wing is ahead of its trailing edge."""
     x = np.abs(x)
-    outer = _distance_inside(x, y, TRAILING_EDGE[0], TRAILING_EDGE[1])
-    inner = _distance_inside(x, y, TRAILING_EDGE[1], TRAILING_EDGE[2])
-    rake = _distance_inside(x, y, TIP[1], TIP[2])
-    return np.maximum(np.minimum(_soft_max(outer, inner, 0.12), rake), 0)
+    outer = distance_inside(x, y, TRAILING_EDGE[0], TRAILING_EDGE[1])
+    inner = distance_inside(x, y, TRAILING_EDGE[1], TRAILING_EDGE[2])
+    rake = distance_inside(x, y, TIP[1], TIP[2])
+    return np.maximum(np.minimum(soft_max(outer, inner, 0.12), rake), 0)
 
 
 def leading_edge_distance(x, y):
     """How far a point of the wing is behind its leading edge."""
     x = np.abs(x)
-    wing = _distance_inside(x, y, COWL_AND_WING_EDGE[-2], COWL_AND_WING_EDGE[-1])
+    wing = distance_inside(x, y, COWL_AND_WING_EDGE[-2], COWL_AND_WING_EDGE[-1])
     return np.maximum(np.minimum(wing, 6.8 - x), 0)
 
 
@@ -273,7 +225,7 @@ def _plate_half_thickness(x):
 def _wedged(x, y, plate, fore, crease=0.10):
     """A flat plate with a wedge to each edge, eased into one another."""
     aft = TRAILING_EDGE_SLOPE * trailing_edge_distance(x, y)
-    return _soft_min(_soft_min(fore, aft, 0.05), plate, crease) + EDGE_HALF_THICKNESS
+    return soft_min(soft_min(fore, aft, 0.05), plate, crease) + EDGE_HALF_THICKNESS
 
 
 def wing_half_thickness(x, y):
@@ -288,7 +240,7 @@ def _side_edge_x(y):
     at = None
     for (x0, y0), (x1, y1) in itertools.pairwise(COWL_AND_WING_EDGE[1:]):
         line = x0 + (y0 - y) * (x1 - x0) / (y0 - y1)
-        at = line if at is None else _soft_max(at, line, 0.10)
+        at = line if at is None else soft_max(at, line, 0.10)
     return at
 
 
@@ -297,18 +249,18 @@ def _cowl_distance(x, y):
     notch, corner, _, root, tip = COWL_AND_WING_EDGE
     square = (root[1] - tip[1]) / np.linalg.norm(tip - root)
     side = np.minimum(square * (_side_edge_x(y) - x), 6.8 - x)
-    return _distance_inside(x, y, notch, corner), side
+    return distance_inside(x, y, notch, corner), side
 
 
 def _cowl_parts(x, y):
     """The cowl's facet and the shelf inside it, as heights, and how much of a
     shoulder there is here: 1 over the intake, 0 where only the wing is left."""
     x = np.abs(x)
-    share = _smooth_step(SHOULDER_FADE[1], SHOULDER_FADE[0], y)
+    share = smooth_step(SHOULDER_FADE[1], SHOULDER_FADE[0], y)
     front, side = _cowl_distance(x, y)
     slope = LEADING_EDGE_SLOPE + (SHOULDER_SLOPE - LEADING_EDGE_SLOPE) * share
-    facet = np.maximum(_soft_min(SHOULDER_SLOPE * front, slope * side, SHOULDER_CREASE), 0)
-    inside = _soft_min(facet / slope - SHOULDER_HEIGHT / SHOULDER_SLOPE, 0.9, 0.8)
+    facet = np.maximum(soft_min(SHOULDER_SLOPE * front, slope * side, SHOULDER_CREASE), 0)
+    inside = soft_min(facet / slope - SHOULDER_HEIGHT / SHOULDER_SLOPE, 0.9, 0.8)
     wing = _plate_half_thickness(x)
     shelf = wing + (SHOULDER_HEIGHT + SHELF_SLOPE * inside - wing) * share
     return facet, shelf, share
@@ -330,7 +282,7 @@ def _dome(share, power, flare):
 def _upper_body(x, y):
     height = _top_z(y)
     half_width = np.where(y > NOTCH_Y, np.maximum(_chine_x(y), 1e-3), _body_width(y))
-    aft = _smooth_step(5.0, 1.8, y)
+    aft = smooth_step(5.0, 1.8, y)
     # From the edge's own thickness, or a flat rim would run round the chine
     share = np.abs(x) / half_width
     dome = _dome(share, 1.9 + 0.15 * aft, 1.0 + 0.42 * aft)
@@ -350,8 +302,8 @@ def _nacelle_top(x, y):
     """Two engine nacelles standing out of the aft deck."""
     across = np.abs(np.abs(x) - NACELLE_X)
     # Narrower again ahead, or it would stand up under the gun's door
-    radius = 0.56 + 0.20 * _smooth_step(NACELLE_END_Y - 0.6, NACELLE_END_Y + 4.6, y)
-    radius = radius - NACELLE_NARROWING * _smooth_step(-1.0, 2.4, y)
+    radius = 0.56 + 0.20 * smooth_step(NACELLE_END_Y - 0.6, NACELLE_END_Y + 4.6, y)
+    radius = radius - NACELLE_NARROWING * smooth_step(-1.0, 2.4, y)
     turn = radius * np.sin(NACELLE_FLANK)
     arc = np.sqrt(np.maximum(radius**2 - np.minimum(across, turn) ** 2, 0)) - radius
     flank = -np.tan(NACELLE_FLANK) * np.maximum(across - turn, 0)
@@ -359,28 +311,28 @@ def _nacelle_top(x, y):
 
 
 def _body_with_nacelles(x, y):
-    aft, ahead = _smooth_step(0.2, -6.6, y), _smooth_step(-1.0, 2.4, y)
-    return _soft_max(_upper_body(x, y), _nacelle_top(x, y), 0.30 - 0.21 * aft - 0.12 * ahead)
+    aft, ahead = smooth_step(0.2, -6.6, y), smooth_step(-1.0, 2.4, y)
+    return soft_max(_upper_body(x, y), _nacelle_top(x, y), 0.30 - 0.21 * aft - 0.12 * ahead)
 
 
 def _with_spine(x, y, body):
     """The spine on the body's back: it takes over the canopy's section, whose
     sides stand upright, and lays them down until they run into the body."""
-    lying = _smooth_step(2.74, 1.95, y)
+    lying = smooth_step(2.74, 1.95, y)
     bubble, share = _bubble(x, y, _crest_z(y), back_half_width(y), _body_with_nacelles)
-    rise = _soft_max(_crest_z(y) - _upper_body(np.zeros_like(x), y), 0, 0.10)
-    fairing = body + rise * _dome(share, 2.0, 1.0 + 0.9 * _smooth_step(2.74, 1.2, y))
+    rise = soft_max(_crest_z(y) - _upper_body(np.zeros_like(x), y), 0, 0.10)
+    fairing = body + rise * _dome(share, 2.0, 1.0 + 0.9 * smooth_step(2.74, 1.2, y))
     return np.where(share < 1, bubble + (fairing - bubble) * lying, body)
 
 
 def _deck(x, y):
     """The upper skin ahead of the nacelles' end, carried on aft of it."""
     body = _body_with_nacelles(x, y)
-    behind = _smooth_step(-4.0, -2.4, y)
+    behind = smooth_step(-4.0, -2.4, y)
     body = np.where(y <= SPINE[0, 0], body + (_with_spine(x, y, body) - body) * behind, body)
     # Opens as a cone from the notch
     cone = np.where(y < NOTCH_Y, 0.025 * (1 - np.exp(12 * np.minimum(y - NOTCH_Y, 0))), 0)
-    wide = 0.44 * _smooth_step(4.6, 1.2, y) * _smooth_step(-7.5, -4.0, y)
+    wide = 0.44 * smooth_step(4.6, 1.2, y) * smooth_step(-7.5, -4.0, y)
     wing = cowl_height(x, y)
     wing = np.where(np.abs(x) < 1e-6 + edge_x(y), wing, EDGE_HALF_THICKNESS)
     # Ahead of the notch the body runs out to the chine by itself
@@ -388,10 +340,10 @@ def _deck(x, y):
     # The fillet starts from nothing at the edge, or it would lift it, and
     # over the intake it stays inside the shoulder, which it would blur
     facet, shelf, share = _cowl_parts(x, y)
-    crease = _smooth_step(0, 0.12, np.maximum(body, wing) - EDGE_HALF_THICKNESS)
-    kept = _smooth_step(0.02, 0.24, facet - shelf)
+    crease = smooth_step(0, 0.12, np.maximum(body, wing) - EDGE_HALF_THICKNESS)
+    kept = smooth_step(0.02, 0.24, facet - shelf)
     fillet = (cone + wide * (1 + (kept - 1) * share)) * crease
-    return chine_z(x, y) + _soft_max(body, wing, np.maximum(fillet, 1e-4))
+    return chine_z(x, y) + soft_max(body, wing, np.maximum(fillet, 1e-4))
 
 
 # Across the spine's half width: rows of vertices up its side, which stands
@@ -413,7 +365,6 @@ def crease_lines():
     yield from _valley_lines()
     yield from _hip_lines()
     yield from shoulder_lines()
-    yield from _boom_lines()
     yield from spine_foot_lines()
 
 
@@ -446,25 +397,6 @@ def _hip_lines():
     along = np.linspace(0.016, 0.18, 6)[:, None]
     for offset in (-BESIDE_CREASE, BESIDE_CREASE):
         yield corner + inward * along + across * offset
-
-
-def _boom_lines():
-    """Along the tail boom's brow, where the wing's back turns down into a
-    nozzle's trough."""
-    x = np.linspace(1.42, 1.95, 1061)
-    y = np.linspace(-6.42, -7.95, 32)
-    brow = np.empty(len(y))
-    for index, at in enumerate(y):
-        z = tail_deck_z(x, np.full_like(x, at))
-        brow[index] = x[1:-1][np.argmin(np.diff(z, 2))]
-    # The samples' own steps are not the brow's
-    for _ in range(3):
-        brow[1:-1] = 0.25 * brow[:-2] + 0.5 * brow[1:-1] + 0.25 * brow[2:]
-    # It sharpens as it runs aft
-    width = np.interp(-y, (6.7, 7.8), (1.0, 0.35))
-    for across in (-0.085, -0.050, -0.026, -0.009, 0.009, 0.026, 0.050, 0.085):
-        line = np.column_stack([brow + across * width, y])
-        yield line[tail_distance(*line.T) > 0.04]
 
 
 def shoulder_lines(offsets=(-0.028, -0.010, 0.010, 0.028)):
@@ -520,27 +452,10 @@ def crease_lines_below():
         yield np.column_stack([root + across, y])
 
 
-def _trough(x, y):
-    """The channel a nozzle lies in, open to the deck above."""
-    across = np.abs(np.abs(x) - NACELLE_X)
-    radius = _trough_radius(y)
-    turn = radius * np.sin(NACELLE_FLANK)
-    arc = NACELLE_Z - np.sqrt(np.maximum(radius**2 - np.minimum(across, turn) ** 2, 0))
-    return arc + np.tan(NACELLE_FLANK) * np.maximum(across - turn, 0)
-
-
 def tail_deck_z(x, y):
     """The upper skin aft of the nacelles' end: two troughs and their banks."""
     x, y = np.asarray(x, float), np.asarray(y, float)
-    banks = _soft_min(_deck(x, y), _trough(x, y), 0.12)
-    ahead = tail_distance(x, y)
-    plate = lower_z(x, y) + TAIL_EDGE_THICKNESS
-    # The fillet closes with the deck, whose edge is one even plate
-    round_ = np.maximum(_soft_min(ahead / 0.35, 1, 0.6), 0) + 1e-4
-    closed = _soft_min(banks, plate + 0.75 * ahead, 0.20 * round_)
-    # Out on the wing the two are one surface, and the wing's edge is its own
-    inboard = _smooth_step(1.98, 1.86, np.abs(x))
-    return banks + (closed - banks) * inboard
+    return tail.deck_z(x, y, _deck, lower_z)
 
 
 def nacelle_deck_z(x, y):
@@ -557,7 +472,7 @@ def upper_z(x, y):
 
 def _flanked(x, height, edge, slope, corner):
     """A flat keel with flanks up to an edge."""
-    return _soft_min(slope * np.maximum(edge - np.abs(x), -0.2), height, corner)
+    return soft_min(slope * np.maximum(edge - np.abs(x), -0.2), height, corner)
 
 
 def _bump(x, y):
@@ -565,7 +480,7 @@ def _bump(x, y):
     along = (y - 5.22) / np.where(y > 5.22, 0.42, 0.27)
     across = (np.abs(x) - 0.93) / 0.115
     # It dies out at the chine, which stays a clean line
-    under = _smooth_step(0.0, 0.10, edge_x(y) - np.abs(x))
+    under = smooth_step(0.0, 0.10, edge_x(y) - np.abs(x))
     return 0.16 * np.exp(-(along**2) - across**2) * under
 
 
@@ -577,7 +492,7 @@ def forebody_lower_z(x, y):
     round_keel = height * _dome(np.abs(x) / edge, 2.1, 0.92)
     slope = np.maximum(FOREBODY_FLANK_SLOPE, height / edge * 1.35)
     flanked = _flanked(x, height, edge, slope, 0.55 * height)
-    drop = round_keel + (flanked - round_keel) * _smooth_step(8.2, 5.6, y)
+    drop = round_keel + (flanked - round_keel) * smooth_step(8.2, 5.6, y)
     return -np.maximum(drop, 0) - EDGE_HALF_THICKNESS - _bump(x, y)
 
 
@@ -587,15 +502,15 @@ def _cowl_lower_parts(x, y):
     # Ahead of the outer lip the section is held, so the lower lip lies on it
     y = np.minimum(y, COWL_Y)
     height = -_bottom_z(y)
-    edge = _soft_min(_cowl_edge_x(y), edge_x(y), 0.02)
+    edge = soft_min(_cowl_edge_x(y), edge_x(y), 0.02)
     slope = _cowl_slope(y)
     keel = np.maximum(_flanked(x, height, edge, slope, 0.22), 0)
-    fillet = 0.02 + 0.18 * _smooth_step(3.6, 0.6, y) * _smooth_step(-8.0, -5.5, y)
+    fillet = 0.02 + 0.18 * smooth_step(3.6, 0.6, y) * smooth_step(-8.0, -5.5, y)
     wing = wing_half_thickness(x, y)
     # The wing grows out of the cowl's side aft of the intake
-    outboard = _smooth_step(1.9, 2.2, np.abs(x))
+    outboard = smooth_step(1.9, 2.2, np.abs(x))
     # Further aft it is there from the root on, or a groove would run along it
-    grown = (outboard + (1 - outboard) * _smooth_step(1.4, -0.4, y)) * _smooth_step(2.6, 0.9, y)
+    grown = (outboard + (1 - outboard) * smooth_step(1.4, -0.4, y)) * smooth_step(2.6, 0.9, y)
     wing = EDGE_HALF_THICKNESS + (wing - EDGE_HALF_THICKNESS) * grown
     return keel, wing, fillet
 
@@ -603,7 +518,7 @@ def _cowl_lower_parts(x, y):
 def cowl_lower_z(x, y):
     """The underside from the intakes' lips aft."""
     x, y = np.asarray(x, float), np.asarray(y, float)
-    return chine_z(x, y) - _soft_max(*_cowl_lower_parts(x, y))
+    return chine_z(x, y) - soft_max(*_cowl_lower_parts(x, y))
 
 
 def behind_lips(x, y):
@@ -613,7 +528,7 @@ def behind_lips(x, y):
     foot_x, foot_y = MOUTH_FOOT
     across = np.clip((x - foot_x) / (FOREBODY_EDGE_X - foot_x), 0, 1)
     mouth_y = foot_y + (NOTCH_Y - foot_y) * across
-    return np.where(x <= foot_x, _smooth_step(foot_y + 0.7, foot_y, y), y < mouth_y - 1e-2)
+    return np.where(x <= foot_x, smooth_step(foot_y + 0.7, foot_y, y), y < mouth_y - 1e-2)
 
 
 def lower_z(x, y):
@@ -621,7 +536,7 @@ def lower_z(x, y):
     x, y = np.asarray(x, float), np.asarray(y, float)
     share = behind_lips(x, y)
     # The forebody's lower corner sharpens as it comes to the lip's foot
-    reach = _smooth_step(1.02, MOUTH_FOOT[0], np.abs(x)) * _smooth_step(5.4, 4.70, y)
+    reach = smooth_step(1.02, MOUTH_FOOT[0], np.abs(x)) * smooth_step(5.4, 4.70, y)
     share = np.where((share == 0) | (np.abs(x) > MOUTH_FOOT[0]), np.maximum(share, reach), share)
     fore, cowl = forebody_lower_z(x, y), cowl_lower_z(x, y)
     return fore + (cowl - fore) * share
@@ -657,4 +572,4 @@ def canopy_point(share, y):
 
 def inside_outline(x, y):
     """Whether a point is over the planform."""
-    return (y <= leading_edge_y(x)) & (y >= _aft_edge(x, TAIL_EDGE)) & (np.abs(x) <= 6.8)
+    return (y <= leading_edge_y(x)) & (y >= _aft_edge(x, tail.EDGE)) & (np.abs(x) <= 6.8)

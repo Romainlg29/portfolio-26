@@ -40,7 +40,7 @@ const addControl = (
 
 const join = (model: Object3D): string[] => {
   model.updateWorldMatrix(true, true);
-  joinParts(model, undefined, new Finishes());
+  joinParts(model);
 
   return meshesOf(model).map(({ name, parent }) => `${parent!.name}/${name}`);
 };
@@ -120,6 +120,27 @@ describe("the light on a part", () => {
 
     expect(share).toBe(1);
     expect(shareWhenOpen).toBeLessThan(0.3);
+  });
+
+  it("is three times as strong on a bay door by a lamp as between two", () => {
+    const paint = lightOn("DOOR_BayInside_L", "underside", "Bay_Primer");
+    const metal = lightOn("DOOR_BayInside_L", "underside", "Metal_Steel");
+    const byLamp = new Vector3(-0.36, -0.88, -0.72);
+    const between = new Vector3(-0.36, -0.88, -0.1);
+    const spot = paint.lampAt!(byLamp, up);
+
+    expect(spot).toBeGreaterThan(paint.lampAt!(between, up) * 3);
+    expect(metal.lampAt!(byLamp, up)).toBeLessThan(spot / 2);
+  });
+
+  it("comes into the open cockpit from above, and off its screen", () => {
+    const { lampAt } = lightOn("CKPT_Tub_C", "cockpit", "Seat_Fabric");
+    const headrest = new Vector3(0, 1, -3.5);
+    const forward = new Vector3(0, 0, -1);
+
+    expect(lampAt!(headrest, up)).toBeGreaterThan(0.5);
+    expect(lampAt!(new Vector3(0, 0.6, -4), forward)).toBeGreaterThan(0.1);
+    expect(lampAt!(headrest, new Vector3(0, -1, 0))).toBeLessThan(0.1);
   });
 
   it("has the bay's lamps near them, and none of them on the skin", () => {

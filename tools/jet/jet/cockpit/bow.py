@@ -7,6 +7,7 @@ import bpy
 import numpy as np
 
 from .. import shape
+from . import latches
 from .dashboard import shield_z
 from .fittings import screws
 from .layout import EYE
@@ -58,6 +59,7 @@ def add(root, detail):
             _mirror(part, side * share, width, detail)
     for side in (1, -1):
         _handle(part, side, detail)
+    latches.add(part, detail)
     part.finish("CKPT_CanopyTrim_C", bpy.data.objects.get("CTRL_Canopy_C") or root)
 
 

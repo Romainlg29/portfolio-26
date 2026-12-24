@@ -4,7 +4,7 @@ behind the seat."""
 import numpy as np
 
 from .. import openings, shape
-from . import layout
+from . import aft_wall, layout
 from .fittings import connector, corner_places, ribbed_hose, screws
 from .solids import (
     basis,
@@ -382,6 +382,8 @@ def _aft_deck(part, detail):
     foot = np.full_like(x, float(_deck_z(back)) - 0.01)
     wall = np.stack([np.stack([x, np.full_like(x, back), height], 1) for height in (foot, crest)])
     part.add(grid(wall), "Cockpit_Grey")
+    if not detail.is_far:
+        aft_wall.add(part, detail, back, float(foot[0]))
     _deck_boxes(part, detail)
     if not detail.is_far:
         _deck_lines(part, detail)

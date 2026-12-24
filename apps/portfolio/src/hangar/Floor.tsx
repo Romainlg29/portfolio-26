@@ -2,6 +2,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useLayoutEffect } from "react";
 import type { Mesh, PerspectiveCamera } from "three";
 import type { WebGPURenderer } from "three/webgpu";
+import { useQuality } from "@/quality";
 import { useInstance } from "@/scene/useInstance";
 import { FloorMaterial } from "./FloorMaterial";
 import { FloorStreaks, LAMP_STRETCH, SHAPE_STRETCH } from "./FloorStreaks";
@@ -10,6 +11,7 @@ import { useHangar } from "./hangarContext";
 /** The hangar's floor, and the reflection in it. */
 export const Floor: FC<{ mesh: Mesh }> = ({ mesh }) => {
   const { lighting, reflection } = useHangar();
+  const { hasFineRipples } = useQuality();
   const renderer = useThree((state) => state.gl) as unknown as WebGPURenderer;
   const streaks = useInstance(
     () => new FloorStreaks(reflection, LAMP_STRETCH),
@@ -20,8 +22,14 @@ export const Floor: FC<{ mesh: Mesh }> = ({ mesh }) => {
     [reflection],
   );
   const material = useInstance(
-    () => new FloorMaterial(mesh, lighting, { reflection, streaks, shapes }),
-    [mesh, lighting, reflection, streaks, shapes],
+    () =>
+      new FloorMaterial(
+        mesh,
+        lighting,
+        { reflection, streaks, shapes },
+        hasFineRipples,
+      ),
+    [mesh, lighting, reflection, streaks, shapes, hasFineRipples],
   );
 
   useLayoutEffect(() => {

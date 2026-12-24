@@ -12,7 +12,7 @@ from .solids import Shell, unit
 GLASS_ALPHA = {"Canopy_Glass_Gold": 0.5, "Canopy_Glass_Inner": 0.05}
 PAINT = "Airframe_RAM_Grey"
 SEAL = "Cockpit_Rubber"
-LINER = "Cockpit_Interior"
+LINER = "Canopy_Frame"
 GLASS_THICKNESS = 0.014
 FRAME_DEPTH = 0.034
 SEAL_GAP = 0.004
@@ -148,11 +148,16 @@ def _add_edges(shell, region, top, bevels, depth, steps, materials):
         for angle in np.linspace(0, np.pi / 2, steps + 1) if bevel else [np.pi / 2]:
             rings.append(points + out * bevel * np.sin(angle) - normals * bevel * (1 - np.cos(angle)))
             facings.append(normals * np.cos(angle) + out * np.sin(angle))
-        wall = np.array([rings[-1], points + out * bevel - normals * depth])
+        wall = np.array([rings[-1], points + out * bevel - normals * (depth - bevel)])
         uvs = _uv(points)
         if bevel:
             solids.strip(shell, np.array(rings), np.array(facings), np.repeat(uvs[None], len(rings), 0), True, 0)
         solids.strip(shell, wall, np.array([out, out]), np.repeat(uvs[None], 2, 0), True, materials[at_glass])
+        if bevel:
+            # Broken on the inside too, where it is lit once the canopy is open
+            broken = np.array([wall[1], points - normals * depth])
+            facing = np.repeat(unit(out - normals)[None], 2, 0)
+            solids.strip(shell, broken, facing, np.repeat(uvs[None], 2, 0), True, 1)
 
 
 def glass_material(name):

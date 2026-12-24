@@ -396,12 +396,12 @@ def soot():
     outline = plate.outline(0)
     away = np.concatenate([plate.edge_distance(part, outline) for part in np.array_split(points, 64)])
     away = away.reshape(patch.shape)
-    # Ragged along the flow, more so the further the soot was carried
+    # Uneven at its edge, but in no streaks: those would read as scratches
     ragged = away + np.clip(away, 0, 0.2) * (
-        0.30 * patch.noise(0.22, 0.014) + 0.25 * patch.noise(0.10, 0.045)
+        0.05 * patch.noise(0.22, 0.05) + 0.15 * patch.noise(0.15, 0.12)
     )
     fall = 1 - smooth_step(0.0, 1.0, ragged / plate.FADE)
-    opacity = 0.94 * fall * np.clip(1 + 0.10 * patch.noise(0.16, 0.010), 0, 1.05)
+    opacity = 0.94 * fall * np.clip(1 + 0.04 * patch.noise(0.16, 0.08), 0, 1.05)
     # Nothing at the sheet's own front and outer edges, whatever the noise says
     opacity *= 1 - smooth_step(size[0] - 0.12, size[0] - 0.02, patch.x)
     opacity *= 1 - smooth_step(-0.22, -0.03, y - plate.SHEET_Y[1])

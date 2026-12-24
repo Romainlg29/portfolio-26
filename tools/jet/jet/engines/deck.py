@@ -120,7 +120,8 @@ def _plate_uv(points):
 def _shield(skin, outline, detail):
     """A thin plate that follows the skin, with a toothed aft edge."""
     loops = (outline, inset(outline, BEVEL)) if detail == 0 else (outline,)
-    points, faces = _cut(skin.drawn, *loops)
+    # The far level's skin is so coarse that only its own triangles stay under
+    points, faces = _cut(skin.made if detail == 2 else skin.drawn, *loops)
     faces = faces[plate.inside(points[faces].mean(axis=1), outline)]
     used, index = np.unique(faces, return_inverse=True)
     points, faces = points[used], index.reshape(-1, 3)

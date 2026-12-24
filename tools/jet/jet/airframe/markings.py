@@ -85,14 +85,14 @@ def stencils(upper):
 FLANK_MARKS = {
     1: (
         (6.94, -0.29, "arrow"), (6.10, -0.34, "box"), (5.92, -0.10, "note"), (5.74, -0.30, "ring"),
-        (5.32, -0.24, "note"), (5.02, -0.44, "box"), (2.60, -0.30, "note"), (1.45, -0.44, "arrow"),
+        (5.32, -0.24, "note"), (5.02, -0.44, "box"), (2.62, -0.52, "note"), (1.45, -0.30, "arrow"), (0.62, -0.54, "box"),
     ),
     -1: (
         (6.98, -0.27, "arrow"), (6.60, -0.10, "note"), (6.06, -0.34, "box"), (5.76, -0.31, "ring"),
-        (5.42, -0.29, "note"), (5.02, -0.56, "note"), (2.40, -0.44, "box"), (1.30, -0.28, "arrow"),
+        (5.42, -0.29, "note"), (5.02, -0.56, "note"), (2.55, -0.54, "box"), (1.30, -0.30, "arrow"), (0.55, -0.52, "note"),
     ),
 }
-FLANK_VALUE = 105
+FLANK_VALUE = 140
 # Ahead of here the crew reads the upper skin from beside the jet as well
 READ_BESIDE_Y = 3.0
 

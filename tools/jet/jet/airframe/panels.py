@@ -22,6 +22,12 @@ class Joint:
     groove: bool = True
     # A seam nothing meets, as round a frame, keeps its ends
     loose: bool = False
+    # The mesh has edges along it: a long seam that crosses its triangles
+    # wavers, as each lays the texture out straight
+    traced: bool = False
+
+
+TRACED_PITCH = 0.09
 
 
 def _teeth(start, end, pitch=0.32, depth=0.09):
@@ -86,10 +92,10 @@ def _upper():
     yield Joint(_line((0.27, 7.45), (0.27, 6.95)), 0.0, 0.045)
     yield Joint(_line((0.32, 6.92), (0.36, 5.75)), 0.0, 0.045, False)
     yield _radome_band()
-    yield Joint(_curve((0.60, 6.99), (0.755, 6.10), (0.88, 4.98)), 0.045, 0.040)
+    yield Joint(_curve((0.60, 6.99), (0.755, 6.10), (0.88, 4.98)), 0.045, 0.040, traced=True)
     yield Joint(_line((0.36, 6.26), (0.70, 6.36)), 0.0, 0.040)
     yield Joint(_line((0.46, 5.50), (0.80, 5.62)), 0.0, 0.040, False)
-    yield Joint(_line((0.90, 4.92), (0.98, 3.76)), 0.045, 0.040)
+    yield Joint(_line((0.90, 4.92), (0.98, 3.76)), 0.045, 0.040, traced=True)
     yield Joint(_curve((0.965, 3.74), (0.985, 2.80), (0.94, 1.96)), 0.0, 0.045)
     yield Joint(_line((1.58, 3.02), (1.96, 2.92)), 0.045, 0.040)
     yield from _canopy_frame()
@@ -115,7 +121,7 @@ def _lower():
     yield Joint(_line((0.0, 7.10), (0.30, 6.98), (0.62, 7.08)), 0.045, 0.040)
     yield Joint(_line((0.32, 6.97), (0.42, 5.10), (0.60, 4.86)), 0.045, 0.045)
     yield _radome_band()
-    yield Joint(_curve(*_level(-0.19, (7.05, 6.2, 5.10))), 0.045, 0.040)
+    yield Joint(_curve(*_level(-0.19, (7.05, 6.2, 5.10))), 0.045, 0.040, traced=True)
     yield Joint(_line((0.42, 6.20), (0.90, 6.42)), 0.04, 0.045)
     yield Joint(_line((0.43, 5.42), (0.98, 5.66)), 0.0, 0.045)
     yield Joint(_line((0.36, 6.72), (0.72, 6.82)), 0.0, 0.045)
@@ -125,6 +131,10 @@ def _lower():
     yield Joint(_teeth((1.28, 2.72), (1.28, -0.20), 0.42, 0.10), 0.055)
     yield Joint(_line((0.56, 1.10), (1.28, 0.86)), 0.0, 0.050)
     yield Joint(_line((1.28, 0.86), (1.98, 1.20)), 0.045, 0.045)
+    yield Joint(_line((1.28, 2.12), (1.98, 2.30)), 0.0, 0.045)
+    yield Joint(_line((1.28, 0.02), (2.02, 0.22)), 0.0, 0.045)
+    # Along the intake's flank at one height
+    yield Joint(_line((1.735, 2.93), (1.745, 2.22), (1.735, 1.50), (1.735, 0.12)), 0.0, 0.045, traced=True)
     yield Joint(_line((1.00, -0.20), (1.90, -0.20), (1.90, -3.20), (1.00, -3.20)), 0.05, 0.042)
     yield Joint(_line((0.0, -2.92), (0.56, -3.20), (1.00, -3.42)), 0.045, 0.045)
     yield Joint(_teeth((0.20, -7.10), (0.20, -3.55), 0.40, 0.10), 0.055)
@@ -175,6 +185,15 @@ def upper_joints():
 def lower_joints():
     """The right half of the underside."""
     return _ended_on_seams([*_lower()], cuts(False))
+
+
+def traced(upper):
+    """The seams the mesh follows, right half, as lines of close points."""
+    for joint in upper_joints() if upper else lower_joints():
+        if joint.traced:
+            run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(joint.points, axis=0), axis=1))]
+            at = np.linspace(0, run[-1], int(run[-1] / TRACED_PITCH) + 2)
+            yield np.column_stack([np.interp(at, run, axis) for axis in joint.points.T])
 
 
 def _closed(polygon):
@@ -255,22 +274,16 @@ def _crossings(start, end, line):
 
 
 def repaired(upper):
-    """Patches where the coating has been renewed: outline, how much, 0 to 1."""
+    """Panels whose coating has been renewed: a point in each, how much, -1 to
+    1. The whole panel is, up to its seams, or its edge would read as camouflage."""
     if upper:
         return (
-            (_line((1.56, 1.35), (1.18, 1.85), (0.62, 2.10), (0.42, 1.80), (0.42, -0.70), (0.86, -0.98), (1.56, -0.62)), 0.30),
-            (_line((-1.56, -0.62), (-0.86, -0.98), (-0.42, -0.70), (-0.055, -0.70), (-0.055, -3.50), (-0.40, -3.72), (-1.56, -3.55)), -0.30),
-            (_line((2.42, -1.75), (3.66, -1.95), (3.62, -4.80), (2.42, -6.25)), -0.28),
-            (_line((-3.66, -1.95), (-4.78, -3.46), (-5.08, -5.45), (-3.62, -4.80)), 0.35),
-            (_line((0.32, 6.92), (0.66, 6.98), (0.86, 6.2), (0.36, 6.0)), 0.4),
-            (_line((-0.055, -3.5), (-0.40, -3.72), (-0.40, -5.62), (-0.055, -5.62)), 0.5),
+            ((0.90, 0.90), 0.30), ((-0.90, -2.20), -0.30), ((3.00, -3.20), -0.28), ((-4.20, -3.90), 0.35),
+            ((0.52, 6.62), 0.40), ((-0.22, -4.60), 0.50), ((-0.62, 5.95), -0.35), ((1.62, 0.20), -0.25),
         )
     return (
-        (_line((0.42, 6.20), (0.90, 6.42), (0.98, 5.66), (0.43, 5.42)), 0.5),
-        (_line((-0.36, 6.72), (-0.72, 6.82), (-0.90, 6.42), (-0.42, 6.20)), -0.5),
-        (_line((0.56, 1.10), (1.28, 0.86), (1.28, -0.20), (0.56, -0.20)), 0.4),
-        (_line((-1.26, -3.55), (-0.20, -3.55), (-0.20, -5.40), (-1.26, -5.40)), -0.5),
-        (_line((-2.42, -1.75), (-3.66, -1.95), (-3.62, -4.70), (-2.42, -4.9)), 0.4),
+        ((0.70, 5.90), 0.5), ((-0.60, 6.45), -0.5), ((0.90, 0.30), 0.4), ((-0.70, -4.50), -0.5),
+        ((-3.00, -3.20), 0.4), ((1.62, 2.50), 0.45), ((-1.62, 1.20), -0.45),
     )
 
 

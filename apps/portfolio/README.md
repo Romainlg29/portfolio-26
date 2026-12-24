@@ -50,9 +50,12 @@ the client: only the JSON it fetched is.
   its points at load (`partLight`), so they cost nothing to draw. The bay's
   doors lose the light as they open (`bayOpening`).
 - Under a shut canopy is the coarser jet's cockpit, as one draw without a
-  texture (`cockpitStandIn`). The whole cockpit is drawn once it opens.
+  texture (`cockpitStandIn`). The whole cockpit is drawn once it opens, with
+  the strips' and its screens' light baked in its points (`openCockpit`).
 - The floor's reflection is drawn small, with a coarser jet, then blurred twice
   from top to bottom (`FloorStreaks`): long for the lamps, short for the legs.
+  Ripples made at load break it (`FloorRipples`): the floor's own normal map is
+  three steps of a byte high, and leaves squares in a mirror.
 - `joinParts` joins the jet's still parts at load, by finish, so each finish is
   one draw. What `ControlRig` moves is left as it is exported.
 - The first picture waits for the coarser jet only. The finest one comes

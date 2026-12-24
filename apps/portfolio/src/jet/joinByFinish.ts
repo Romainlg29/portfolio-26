@@ -6,7 +6,7 @@ import {
   type Object3D,
 } from "three";
 import type { PartLight } from "./partLight";
-import { finishKey, JetMaterial } from "./JetMaterial";
+import { finishKey, JetMaterial, type LampLight } from "./JetMaterial";
 import { joinGeometry, type JoinedPart } from "./joinGeometry";
 
 /** The airframe's paint, smooth between its seams. */
@@ -15,6 +15,12 @@ const SKIN = "Airframe_RAM_Grey";
 /** The materials of one model, each made once. */
 export class Finishes {
   protected readonly _materials = new Map<string, JetMaterial>();
+  protected readonly _lamps: LampLight | undefined;
+
+  /** @param lamps What lights their parts, when it is not the bay's lamps */
+  constructor(lamps?: LampLight) {
+    this._lamps = lamps;
+  }
 
   get(source: MeshStandardMaterial): JetMaterial {
     const key = finishKey(source);
@@ -22,7 +28,7 @@ export class Finishes {
 
     if (known) return known;
 
-    const material = new JetMaterial(source, source.name === SKIN);
+    const material = new JetMaterial(source, source.name === SKIN, this._lamps);
 
     this._materials.set(key, material);
 

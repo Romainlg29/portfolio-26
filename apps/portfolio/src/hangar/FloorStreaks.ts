@@ -18,6 +18,8 @@ type Stretch = {
   width: number;
   /** Rows, as a share of the reflection's: it is too blurred to need more */
   texelsDown: number;
+  /** Whether lamps are left out of it, which have a streak of their own */
+  hasNoLamps: boolean;
 };
 
 /** A lamp's: a soft column, half as high as the window. */
@@ -26,24 +28,32 @@ export const LAMP_STRETCH: Stretch = {
   length: 0.5,
   width: 0.05,
   texelsDown: 0.25,
+  hasNoLamps: false,
 };
-/** A leg's or a tyre's: short, and nearly as thin as they are. */
+/** A leg's or the belly's: short, some five times as high as it is wide. */
 export const SHAPE_STRETCH: Stretch = {
   samples: 16,
-  length: 0.12,
-  width: 0.003,
+  length: 0.13,
+  width: 0.014,
   texelsDown: 0.5,
+  hasNoLamps: true,
 };
 
 /** So few texels cover its width, for the samples to leave no weave. */
 const TEXELS_ACROSS = 3;
 /** Sets each sample aside from the last, and no two alike. */
 const GOLDEN = 0.618034;
+/** What shines as this in the reflection is half a lamp. */
+const LAMP_LIGHT = 0.12;
+
+/** A reflection without its lamps, which fade out of it and leave no edge. */
+export const withoutLamps = (light: Node<"vec3">): Node<"vec3"> =>
+  light.div(light.y.div(LAMP_LIGHT).pow(2).add(1));
 
 /** A soft column of the reflection, the far samples counting for less. */
 const drawOut = (
   reflection: PlanarReflection,
-  { samples, length, width }: Stretch,
+  { samples, length, width, hasNoLamps }: Stretch,
   level: Node<"float">,
 ): Node<"vec3"> => {
   let total: Node<"vec4"> = vec4(0);
@@ -57,7 +67,9 @@ const drawOut = (
     );
     const { rgb } = texture(reflection.target.texture, place, level);
 
-    total = total.add(vec4(rgb, 1).mul(weight));
+    total = total.add(
+      vec4(hasNoLamps ? withoutLamps(rgb) : rgb, 1).mul(weight),
+    );
   }
 
   return total.rgb.div(total.a);

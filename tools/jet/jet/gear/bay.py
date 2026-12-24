@@ -95,7 +95,7 @@ def _piping(level):
             x = side * (HALF_WIDTH - 0.028 - 0.017 * (index % 3))
             z = roof - 0.062 - 0.019 * (index // 3) - 0.005 * index
             points = [(x, FRONT_Y - 0.05, z - 0.16), (x, FRONT_Y - 0.05, z), (x, 0.4, z), (x, AFT_Y + 0.05, z), (x, AFT_Y + 0.05, z - 0.12)]
-            material = ("Metal_Steel", "Hydraulic_Line", "Metal_Titanium")[index % 3]
+            material = ("Metal_Steel", "Metal_Chrome", "Metal_Steel")[index % 3]
             made.append(parts.pipe(points, (0.008, 0.0055, 0.0065, 0.005, 0.0055)[index], level, 0.03, material, ends=False))
         path = [(side * 0.235, y, roof - 0.052 - 0.006 * (k % 2)) for k, y in enumerate(np.linspace(FRONT_Y - 0.1, AFT_Y + 0.1, 8))]
         made.append(parts.loom(path, 0.010, level))

@@ -28,6 +28,9 @@ const DAY_SHARES = new Map([
   ["floor", 0.3],
 ]);
 
+/** Half of a light as bright as this is left on the doors, and less of less. */
+const DAY_CONTRAST = 6;
+
 /** The hangar's two lights: under its strips, and by day, its doors open. */
 export type LightState = "lit" | "daylight";
 
@@ -60,6 +63,10 @@ const createDarkSky = (): Texture => {
 
   return sky;
 };
+
+/** Darkens what is dim, and hardly what is bright. */
+const fallOff = (light: Node<"vec3">): Node<"vec3"> =>
+  light.mul(light).div(light.add(DAY_CONTRAST));
 
 /** Loads all the light of a state. */
 const loadLight = async (state: LightState): Promise<BakedLight> => {
@@ -113,8 +120,11 @@ export class Lighting {
     return texture(this._floorOcclusion, uv(LIGHTMAP_UV)).x;
   }
 
-  /** The baked light on a material, by its name; null when it has none. */
-  lightOn(material: string): Node<"vec3"> | null {
+  /**
+   * The baked light on a material, by its name; null when it has none.
+   * @param isByTheGap Whether the day must fade fast on it, away from the gap
+   */
+  lightOn(material: string, isByTheGap = false): Node<"vec3"> | null {
     const { materials, states } = readManifest();
     const name = materials[material];
     const lit = name === undefined ? undefined : this._lit.maps.get(name);
@@ -127,11 +137,13 @@ export class Lighting {
     const dayScale =
       (states.daylight.maps[name]?.scale ?? 0) * (DAY_SHARES.get(name) ?? 1);
 
+    const day = dayLight.rgb.mul(dayScale);
+
     this._dayMaps.set(dayLight, name);
 
     return this._between(
       nightLight.rgb.mul(this._nightScale(name, lit.scale)),
-      dayLight.rgb.mul(dayScale),
+      isByTheGap ? fallOff(day) : day,
     );
   }
 

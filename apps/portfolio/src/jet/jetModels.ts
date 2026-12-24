@@ -11,7 +11,6 @@ import type { JetLevel } from "@/quality";
 import { once } from "@/scene/once";
 import { bendMirrors } from "./bendMirrors";
 import { createStandIn } from "./cockpitStandIn";
-import { Finishes } from "./joinByFinish";
 import { joinParts } from "./joinParts";
 import { whileParked } from "./parkedPose";
 import { STAND_IN } from "./visibleParts";
@@ -51,7 +50,7 @@ const load = async (level: JetLevel): Promise<JetModel> => {
   whileParked(scene, animations, () => {
     standIn ??= createStandIn(scene);
     bendMirrors(scene);
-    joinParts(scene, bayClip, new Finishes());
+    joinParts(scene, bayClip);
   });
   scene.add(standIn!);
 

@@ -12,6 +12,11 @@ const LEFT_ALONE = new Set(["Floor", "Screen"]);
 /** Too far and too matt for a shine to be worth a read. */
 const DULL = new Set(["Hangar_Palette"]);
 
+const DOOR_LEAF = /^DOOR_Hangar_/;
+
+const isDoorLeaf = (node: Object3D | null): boolean =>
+  node !== null && (DOOR_LEAF.test(node.name) || isDoorLeaf(node.parent));
+
 /** The states a lamp is on in: its own, or its parent's when it has several. */
 const statesOf = (node: Object3D | null): string =>
   node === null
@@ -31,16 +36,21 @@ const isHaze = (source: MeshStandardMaterial): boolean =>
 
 const dress = (
   source: MeshStandardMaterial,
-  states: string,
+  mesh: Object3D,
   lighting: Lighting,
 ): Material => {
   const isGlowing = source.emissive.getHex() > 0 && !source.emissiveMap;
 
   if (!isGlowing) {
-    return new BakedMaterial(source, lighting, !DULL.has(source.name));
+    return new BakedMaterial(
+      source,
+      lighting,
+      !DULL.has(source.name),
+      isDoorLeaf(mesh),
+    );
   }
 
-  const share = shareOf(states, lighting);
+  const share = shareOf(statesOf(mesh), lighting);
 
   return new GlowMaterial(
     source,
@@ -58,16 +68,17 @@ export const bakedModel = async (path: string): Promise<Object3D> => {
     loadLighting(),
   ]);
   const dressed = new Map<Material, Material>();
+  const dressedDoors = new Map<Material, Material>();
 
   for (const mesh of meshesOf(scene)) {
     const source = mesh.material as MeshStandardMaterial;
 
     if (LEFT_ALONE.has(source.name)) continue;
 
-    const material =
-      dressed.get(source) ?? dress(source, statesOf(mesh), lighting);
+    const known = isDoorLeaf(mesh) ? dressedDoors : dressed;
+    const material = known.get(source) ?? dress(source, mesh, lighting);
 
-    dressed.set(source, material);
+    known.set(source, material);
     mesh.material = material;
   }
 

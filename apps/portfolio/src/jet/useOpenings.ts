@@ -4,7 +4,7 @@ import { useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect } from "react";
 import { useFloorReflection } from "@/hangar";
 import { useRoute } from "@/router";
-import { bayOpening } from "./JetMaterial";
+import { bayOpening, openCockpit } from "./JetMaterial";
 import { BAY_CLIP } from "./jetModels";
 import { useJetSettings } from "./settings";
 import { type Openings, showParts } from "./visibleParts";
@@ -14,9 +14,15 @@ const BAY_RATE = 0.4;
 
 /** How far the bay's doors open before their paint is out of the light. */
 const OUT_OF_LIGHT = 0.5;
+/** How far the canopy rises before the strips light the whole cockpit. */
+const CLEAR_OF_LIGHT_DEGREES = 25;
 
 const bayShareOf = (rig: ControlRig): number =>
   rig.clips.get(BAY_CLIP)?.position ?? 0;
+
+/** Of the light the raised canopy lets in, what is in already. */
+const canopyShareOf = (rig: ControlRig): number =>
+  Math.min(rig.value("CTRL_Canopy_C") / CLEAR_OF_LIGHT_DEGREES, 1);
 
 /** What is open on the jet now, and not only asked to be. */
 export const openingsOf = (
@@ -46,6 +52,7 @@ const useVisibleParts = (rig: ControlRig | null): void => {
       if (key !== shown) showParts(rig.root, openings);
       shown = key;
       bayOpening.value = Math.min(bayShareOf(rig) / OUT_OF_LIGHT, 1);
+      openCockpit(isInCockpit ? 0 : canopyShareOf(rig));
       reflection.touch();
       invalidate();
     };

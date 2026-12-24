@@ -4,8 +4,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .. import openings, shape
-from . import atlas, layout, sheet, solids
+from .. import openings, shape, tail
+from . import atlas, layout, panels, sheet, solids, tail_deck
 
 DOORS_BELOW = ("NoseGear", "NoseGearAft", "MainGear", "MainGearIn", "Bay")
 DECK_FRONT_Y, DECK_HALF_WIDTH = -6.0, 1.95
@@ -120,18 +120,27 @@ class Skins:
         return sheet.Sheet(upper_position, self.outline, regions, holes, lines, self.density.cells, self._ignored_above, self._largest_above)
 
     def _creases_above(self):
+        for line in tail_deck.lines(self.detail):
+            yield from (line, line * (-1, 1))
         if self.detail < 2:
-            return self._both_sides(shape.crease_lines())
-        return self._both_sides(shape.spine_foot_lines((0.5, 0.92, 1.0)))
+            yield from self._both_sides(shape.crease_lines())
+            yield from self._traced(True)
+        else:
+            yield from self._both_sides(shape.spine_foot_lines((0.5, 0.92, 1.0)))
 
     def _creases_below(self):
-        return self._both_sides(shape.crease_lines_below()) if self.detail < 2 else ()
+        if self.detail < 2:
+            yield from self._both_sides(shape.crease_lines_below())
+            yield from self._traced(False)
+
+    def _traced(self, upper):
+        """The long seams, close up."""
+        if self.detail == 0:
+            yield from self._both_sides(panels.traced(upper))
 
     def _both_sides(self, lines):
         for line in lines:
-            # The bank beside a nozzle is lit along one side: it keeps its rows
-            is_bank = line[:, 1].max() < DECK_FRONT_Y
-            thinned = line[:: (1, 1 if is_bank else 2, 6)[self.detail]]
+            thinned = line[:: (1, 2, 6)[self.detail]]
             yield from (thinned, thinned * (-1, 1))
 
     def _nose_ridge(self, height):
@@ -142,7 +151,8 @@ class Skins:
     def _ignored_above(self, points):
         x, y = points.T
         step = (np.abs(y - shape.NACELLE_END_Y) < 0.03) & (np.abs(x) < 1.6)
-        return ~shape.inside_outline(x, y) | step | sheet.inside(self.sill(), points) | shape.on_spine_foot(x, y)
+        folded = step | tail.on_crease(x, y)
+        return ~shape.inside_outline(x, y) | folded | sheet.inside(self.sill(), points) | shape.on_spine_foot(x, y)
 
     def _largest_above(self, x, y):
         on_deck = (y < DECK_FRONT_Y) & (np.abs(x) < DECK_HALF_WIDTH) & shape.inside_outline(x, y + 0.15)

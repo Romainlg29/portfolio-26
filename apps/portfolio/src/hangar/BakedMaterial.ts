@@ -70,11 +70,13 @@ export class BakedMaterial extends MeshBasicNodeMaterial {
    * @param source The loaded material
    * @param lighting The hangar's light
    * @param hasShine Off for what is far or dull, which then costs two reads
+   * @param isByTheGap Whether it is a door the day comes in beside
    */
   constructor(
     source: MeshStandardMaterial,
     lighting: Lighting,
     hasShine: boolean,
+    isByTheGap = false,
   ) {
     super();
     this.name = source.name;
@@ -82,7 +84,7 @@ export class BakedMaterial extends MeshBasicNodeMaterial {
     this.glowMap = source.emissiveMap;
 
     const { paint, roughness, metalness, normal } = surfaceOf(source);
-    const light = lighting.lightOn(source.name) ?? vec3(0);
+    const light = lighting.lightOn(source.name, isByTheGap) ?? vec3(0);
     let output: Node<"vec3"> = paint.mul(light).mul(metalness.oneMinus());
 
     if (this.glowMap) {

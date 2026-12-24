@@ -4,6 +4,7 @@ import {
   InterpolationSamplingType,
   type MeshStandardMaterial,
   type Texture,
+  Vector3,
 } from "three";
 import {
   attribute,
@@ -24,8 +25,24 @@ import { linearColor } from "@/scene/linearColor";
 /** How far the weapon bay's doors have turned out of the light, 0 to 1. */
 export const bayOpening = uniform(0);
 
-/** The bay's lamps: small, and warm beside the hangar's strips. */
-const LAMP = [0.9, 0.76, 0.6] as const;
+/** The light worked out on a part at load, whose colour and strength can turn. */
+export type LampLight = Node<"vec3"> & { value: Vector3 };
+
+/** The bay's lamps: small, and a little warm beside the hangar's strips. */
+const bayLamps = uniform(new Vector3(0.9, 0.84, 0.76));
+/** What comes into the open cockpit, none until then: see `openCockpit`. */
+export const cockpitLight = uniform(new Vector3(0, 0, 0));
+
+const COCKPIT_COLOR = new Vector3(0.86, 0.95, 1.05);
+
+/**
+ * Lets the light into the cockpit.
+ * @param share Of it, 0 to 1
+ * @hot
+ */
+export const openCockpit = (share: number): void => {
+  cockpitLight.value.copy(COCKPIT_COLOR).multiplyScalar(share);
+};
 
 /**
  * Slopes of the skin's map that are only its compression, and the ones that
@@ -76,8 +93,13 @@ export class JetMaterial extends MeshStandardNodeMaterial {
   /**
    * @param source A loaded material, one of those it stands for
    * @param isSkin Whether it is the airframe's paint, smooth between its seams
+   * @param lamps The light worked out on its parts at load
    */
-  constructor(source: MeshStandardMaterial, isSkin: boolean) {
+  constructor(
+    source: MeshStandardMaterial,
+    isSkin: boolean,
+    lamps: LampLight = bayLamps,
+  ) {
     super();
     this.name = source.name;
     this.side = source.side;
@@ -94,7 +116,7 @@ export class JetMaterial extends MeshStandardNodeMaterial {
     this.metalnessNode = relief ? relief.z.mul(surface.x) : surface.x;
     this.aoNode = varying(surface.y.mul(surface.w.mul(bayOpening).oneMinus()));
 
-    const lampLight = this.colorNode.mul(surface.z).mul(vec3(...LAMP));
+    const lampLight = this.colorNode.mul(surface.z).mul(lamps);
 
     this.emissiveNode = emissiveMap
       ? texture(emissiveMap).rgb.mul(linearColor(emissive)).add(lampLight)

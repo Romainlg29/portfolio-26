@@ -16,13 +16,18 @@ FRONT_Y, AFT_Y = BAY["front"] - 0.02, BAY["aft"] + 0.02
 DUCT_Z, DUCT_RADIUS = -0.285, 0.020
 # Height, radius, material: the band under the stores
 LOW_LINES = (
-    (-0.626, 0.0075, "Metal_Steel"), (-0.645, 0.0055, "Hydraulic_Line"),
-    (-0.662, 0.0065, "Metal_Titanium"), (-0.681, 0.0050, "Metal_Steel"),
+    (-0.626, 0.0075, "Metal_Steel"), (-0.645, 0.0055, "Metal_Steel"),
+    (-0.662, 0.0065, "Metal_Chrome"), (-0.681, 0.0050, "Metal_Steel"),
 )
 LOOM_Z, LOOM_RADIUS = -0.712, 0.012
 CLAMP_PITCH = 0.418
-# Side, station, length: clear of where the doors' jacks stand
-BOXES = ((1, 2.24, 0.26), (1, -1.36, 0.22), (-1, 2.62, 0.22), (-1, 0.24, 0.28), (-1, -1.40, 0.20))
+# Side, station, length, case: clear of where the doors' jacks stand. A few pale
+# ones break up the primer
+PALE = "Gear_White"
+BOXES = (
+    (1, 2.24, 0.26, PALE), (1, -1.36, 0.22, liner.FRAME), (-1, 2.62, 0.22, liner.FRAME),
+    (-1, 0.24, 0.28, PALE), (-1, -1.40, 0.20, PALE),
+)
 VALVES = ((1, 0.30, 0.20), (-1, 1.62, 0.18))
 BOX_Z, BOX_HEIGHT, BOX_DEPTH = -0.676, 0.135, 0.056
 # Side, station: lines that climb from the low band to the high one
@@ -43,9 +48,9 @@ def lines(level):
 def boxes(level):
     """Five cases and two valve blocks, which the low band runs in and out of."""
     made = []
-    for side, y, length in BOXES:
+    for side, y, length, case in BOXES:
         at = (side * (WALL_X - BOX_DEPTH / 2), y, BOX_Z)
-        made.append(liner.crate(at, (length, BOX_HEIGHT, BOX_DEPTH), (-side, 0, 0), level, plugs=3))
+        made.append(liner.crate(at, (length, BOX_HEIGHT, BOX_DEPTH), (-side, 0, 0), level, plugs=3, material=case))
     for side, y, length in VALVES if level.fine else ():
         at = (side * (WALL_X - 0.026), y, BOX_Z)
         made.append(liner.manifold(at, (length, 0.095, 0.042), (-side, 0, 0), level))
@@ -73,9 +78,7 @@ def _duct(side, level):
     """The air that cools the stores, over their fins."""
     x = side * (WALL_X - DUCT_RADIUS - 0.006)
     start, end = FRONT_Y - 0.16, AFT_Y + 0.16
-    # Further off, a metal of its own would only cost a draw call
-    material = "Metal_Titanium" if level.fine else "Metal_Steel"
-    made = [kit.tube([(x, start, DUCT_Z), (x, end, DUCT_Z)], DUCT_RADIUS, material, level.round(12))]
+    made = [kit.tube([(x, start, DUCT_Z), (x, end, DUCT_Z)], DUCT_RADIUS, "Metal_Steel", level.round(12))]
     if level.fine:
         for y in np.arange(start - 0.10, end, -CLAMP_PITCH):
             band = kit.lathe([(-0.008, DUCT_RADIUS + 0.0025), (0.008, DUCT_RADIUS + 0.0025)], "Metal_Steel", 9)

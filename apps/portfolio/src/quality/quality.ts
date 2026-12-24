@@ -25,6 +25,8 @@ export type Quality = {
   reflectedJetLevel: JetLevel;
   /** The reflection's size, as a share of the canvas */
   reflectionScale: number;
+  /** Whether fine ripples break the reflection: one more read a pixel */
+  hasFineRipples: boolean;
   /** A console's width, in pixels */
   consoleWidthPixels: number;
 };
@@ -37,6 +39,7 @@ const TIERS: Readonly<Record<QualityTier, Quality>> = {
     finestJetLevel: 0,
     reflectedJetLevel: 2,
     reflectionScale: 0.5,
+    hasFineRipples: true,
     consoleWidthPixels: 2048,
   },
   medium: {
@@ -46,6 +49,7 @@ const TIERS: Readonly<Record<QualityTier, Quality>> = {
     finestJetLevel: 1,
     reflectedJetLevel: 2,
     reflectionScale: 0.5,
+    hasFineRipples: false,
     consoleWidthPixels: 1536,
   },
   low: {
@@ -55,6 +59,7 @@ const TIERS: Readonly<Record<QualityTier, Quality>> = {
     finestJetLevel: 1,
     reflectedJetLevel: 2,
     reflectionScale: 0.35,
+    hasFineRipples: false,
     consoleWidthPixels: 1280,
   },
 };
