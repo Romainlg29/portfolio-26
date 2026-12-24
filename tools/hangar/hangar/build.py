@@ -12,8 +12,8 @@ from pathlib import Path
 import bpy
 
 from . import (
-    baked, cables, clutter, desk, environment, export, layout, legends, lightmap, materials, rig,
-    shell, states, stations, stills,
+    baked, cables, clutter, desk, environment, export, layout, legends, lightmap, materials,
+    occlusion, rig, shell, states, stations, stills,
 )
 
 TOOLS = Path(__file__).resolve().parent.parent
@@ -22,6 +22,7 @@ STAGES = ("model", "export", "bake", "environment", "stills")
 THREADS = 2
 QUALITY = {"draft": 0.4, "final": 1.0}
 WEBP_QUALITY = 90
+MAP_NAMES = (*(each.name for each in lightmap.MAPS), occlusion.NAME)
 
 
 def _set_up_cycles():
@@ -37,7 +38,6 @@ def _set_up_cycles():
     world = bpy.data.worlds.new("Dark")
     world.use_nodes = True
     world.node_tree.nodes["Background"].inputs[0].default_value = (0, 0, 0, 1)
-    world.light_settings.distance = 1.5
     scene.world = world
 
 
@@ -89,19 +89,20 @@ def model(jet, workspace):
     bpy.ops.wm.save_as_mainfile(filepath=str(workspace / "hangar.blend"))
 
 
-def export_models(workspace):
+def export_models(workspace, public):
     raw = workspace / "raw"
     raw.mkdir(exist_ok=True)
     states.show("lit")
     for name in ("hangar", "desk", "cables"):
         export.write(bpy.data.objects[f"ROOT_{name.capitalize()}"], raw / f"{name}.glb")
-    textures = PUBLIC / "textures/hangar"
-    textures.mkdir(parents=True, exist_ok=True)
-    stations.write(PUBLIC / "models/stations.json")
+    textures = public / "textures/hangar"
+    for directory in (textures, public / "models"):
+        directory.mkdir(parents=True, exist_ok=True)
+    stations.write(public / "models/stations.json")
     for name in legends.LAYOUTS:
         _save_webp(workspace / f"textures/legends_{name}.png", textures / f"legends_{name}.webp", 84)
     subprocess.run(
-        ["node", "pipeline/optimize.js", "--in", raw, "--out", PUBLIC / "models"], cwd=TOOLS, check=True
+        ["node", "pipeline/optimize.js", "--in", raw, "--out", public / "models"], cwd=TOOLS, check=True
     )
 
 
@@ -119,58 +120,62 @@ def _glow_for_bake(is_on):
     shader.inputs["Emission Strength"].default_value = materials.SCREEN_RADIANCE if is_on else 0
 
 
-def bake(workspace, share):
-    """Every map of both states, and the floor's occlusion."""
-    from PIL import Image
-
-    textures = PUBLIC / "textures/hangar"
-    groups = _bake_groups()
-    states.prepare_glowing_meshes()
-    states.set_visible("HAZE_", False)
-    _glow_for_bake(True)
-    manifest = {
+def _manifest(path, is_whole):
+    """What the page reads. Baking a few maps keeps what it says of the others."""
+    about = {
         "encoding": "8 bit sRGB WebP; light = srgbToLinear(texel) * scale, the radiance of a white surface",
         "three": "lightMap: SRGBColorSpace, flipY false, channel 1; lightMapIntensity: scale * PI",
         "materials": baked.BAKED,
         "environment_intensity": baked.ENVIRONMENT_INTENSITY,
-        "states": {},
+        "states": {
+            state: {
+                "doors_travel": 1.0 if state == "daylight" else 0.0,
+                "environment": f"{state}_environment.exr",
+                "maps": {},
+            }
+            for state in states.STATES
+        },
+        "floor_occlusion": occlusion.manifest(),
     }
+    if not is_whole:
+        before = json.loads(path.read_text())
+        for state, each in about["states"].items():
+            each["maps"] = before["states"][state]["maps"]
+    return about
+
+
+def bake(public, share, names):
+    """Maps in both states, and the floor's occlusion: all of them, or those named."""
+    from PIL import Image
+
+    textures = public / "textures/hangar"
+    groups = _bake_groups()
+    states.prepare_glowing_meshes()
+    _glow_for_bake(True)
+    manifest = _manifest(textures / "lighting.json", is_whole=not names)
+    names = names or MAP_NAMES
     for state in states.STATES:
         states.show(state)
         states.set_visible("HAZE_", False)
-        manifest["states"][state] = {
-            "doors_travel": 1.0 if state == "daylight" else 0.0,
-            "environment": f"{state}_environment.exr",
-            "maps": {},
-        }
         for each in lightmap.MAPS:
+            if each.name not in names:
+                continue
             start = time.time()
             texels, scale = lightmap.encoded(lightmap.bake(groups[each.name], each, share))
             _save_webp(Image.fromarray(texels), textures / f"{state}_{each.name}.webp")
             manifest["states"][state]["maps"][each.name] = {"file": f"{state}_{each.name}.webp", "scale": scale}
             print(f"baked {state} {each.name} in {time.time() - start:.0f} s, scale {scale}", flush=True)
-    states.show("lit")
-    states.set_visible("HAZE_", False)
-    _bake_occlusion(groups["floor"], textures, share)
-    manifest["floor_occlusion"] = {
-        "file": "floor_ao.webp", "encoding": "8 bit linear, 1 is open; same UVs as the floor's lightmap",
-        "reach_m": bpy.context.scene.world.light_settings.distance,
-    }
+    if occlusion.NAME in names:
+        states.show("lit")
+        states.set_visible("HAZE_", False)
+        texels = occlusion.bake(groups["floor"], share)
+        _save_webp(Image.fromarray(texels), textures / f"{occlusion.NAME}.webp", 86)
     _glow_for_bake(False)
     (textures / "lighting.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
 
-def _bake_occlusion(nodes, textures, share):
-    from PIL import Image
-
-    layout_ = lightmap.Map("floor_ao", 1024, 2048, 10, True)
-    values = lightmap.bake(nodes, layout_, share, kind="AO")[..., 0]
-    texels = (values.clip(0, 1) * 255 + 0.5).astype("uint8")[::-1]
-    _save_webp(Image.fromarray(texels), textures / "floor_ao.webp", 86)
-
-
-def _wear(state):
-    textures = PUBLIC / "textures/hangar"
+def _wear(state, public):
+    textures = public / "textures/hangar"
     manifest = json.loads((textures / "lighting.json").read_text())
     scales = {
         name: {key: value["scale"] for key, value in each["maps"].items()}
@@ -181,21 +186,21 @@ def _wear(state):
     baked.wear(state, textures, scales)
 
 
-def capture_environments(share):
+def capture_environments(public, share):
     for state in states.STATES:
-        _wear(state)
+        _wear(state, public)
         states.set_visible("HAZE_", False)
         states.hide_jet(True)
-        environment.capture(PUBLIC / f"textures/hangar/{state}_environment.exr", share)
+        environment.capture(public / f"textures/hangar/{state}_environment.exr", share)
     states.hide_jet(False)
 
 
-def shoot(workspace, out, names, share):
+def shoot(workspace, public, out, names, share):
     out.mkdir(parents=True, exist_ok=True)
     stills.light_screens(workspace / "textures")
     stills.print_legends()
     for label, station, framing, size in stills.wanted(names):
-        _wear(station.state)
+        _wear(station.state, public)
         start = time.time()
         stills.shoot(framing, out / f"{label}.jpg", size, share)
         print(f"shot {label} in {time.time() - start:.0f} s", flush=True)
@@ -206,21 +211,23 @@ def main():
     parser.add_argument("--jet", type=Path, default=Path("/tmp/jet/raw/jet-2.glb"))
     parser.add_argument("--quality", choices=QUALITY, default="final")
     parser.add_argument("--only", choices=STAGES, action="append")
+    parser.add_argument("--map", choices=MAP_NAMES, action="append", help="bake these alone")
+    parser.add_argument("--public", type=Path, default=PUBLIC, help="where the page's files go; elsewhere for a draft")
     parser.add_argument("--view", action="append", help="a station, or station-wide, station-portrait")
     parser.add_argument("--workspace", type=Path, default=Path("/tmp/hangar/build"))
     parser.add_argument("--stills", type=Path, default=Path("/tmp/hangar"))
     arguments = parser.parse_args()
     stages = arguments.only or STAGES
-    share = QUALITY[arguments.quality]
+    share, public = QUALITY[arguments.quality], arguments.public.resolve()
     arguments.workspace.mkdir(parents=True, exist_ok=True)
 
     if "model" in stages:
         model(arguments.jet.resolve(), arguments.workspace)
     run = {
-        "export": lambda: export_models(arguments.workspace),
-        "bake": lambda: bake(arguments.workspace, share),
-        "environment": lambda: capture_environments(share),
-        "stills": lambda: shoot(arguments.workspace, arguments.stills, arguments.view, share),
+        "export": lambda: export_models(arguments.workspace, public),
+        "bake": lambda: bake(public, share, arguments.map),
+        "environment": lambda: capture_environments(public, share),
+        "stills": lambda: shoot(arguments.workspace, public, arguments.stills, arguments.view, share),
     }
     for stage in STAGES[1:]:
         if stage not in stages:

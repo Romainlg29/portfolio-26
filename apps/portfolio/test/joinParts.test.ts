@@ -90,7 +90,7 @@ describe("joinParts", () => {
 });
 
 describe("the light on a part", () => {
-  const inBay = new Vector3(0, -0.4, -1.5);
+  const underLamp = new Vector3(-0.36, -0.4, -3.2);
   const outside = new Vector3(3, 0, 3);
   const up = new Vector3(0, 1, 0);
 
@@ -102,11 +102,32 @@ describe("the light on a part", () => {
     expect(leg.lampAt).toBeUndefined();
   });
 
+  it("is little on the open gear doors' paint, and whole on a shut hatch", () => {
+    const paint = "Airframe_RAM_Grey";
+    const door = lightOn("DOOR_MainGear_L", "underside", paint);
+    const hatch = lightOn("DOOR_Ladder_L", "underside", paint);
+
+    expect(door.share).toBeLessThan(0.3);
+    expect(hatch.share).toBe(1);
+  });
+
+  it("leaves the bay doors' paint as they open, and not before", () => {
+    const { share, shareWhenOpen } = lightOn(
+      "DOOR_BayInside_L",
+      "underside",
+      "Airframe_RAM_Grey",
+    );
+
+    expect(share).toBe(1);
+    expect(shareWhenOpen).toBeLessThan(0.3);
+  });
+
   it("has the bay's lamps near them, and none of them on the skin", () => {
     const { lampAt } = lightOn("BAY_Interior_C", "bay", "Bay_Primer");
     const door = lightOn("DOOR_Bay_L", "underside", "Airframe_RAM_Grey");
 
-    expect(lampAt!(inBay, up)).toBeGreaterThan(0.5);
+    expect(lampAt!(underLamp, up)).toBeGreaterThan(0.5);
+    expect(lampAt!(underLamp, up.clone().negate())).toBeLessThan(0.2);
     expect(lampAt!(outside, up)).toBeLessThan(0.05);
     expect(door.lampAt).toBeUndefined();
   });

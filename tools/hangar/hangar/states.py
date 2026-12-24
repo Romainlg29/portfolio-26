@@ -1,11 +1,12 @@
 """The two lights the hangar is baked in, and the jet that stands in them."""
 
 import math
+from contextlib import contextmanager
 
 import bpy
 from mathutils import Vector
 
-from . import cables, layout, materials
+from . import layout, materials, panel
 from .layout import CENTER_X, DOORS_Y, FLOOR_Z
 
 STATES = ("lit", "daylight")
@@ -104,9 +105,11 @@ def add_lamps(belly_z):
         "Fill", fill, towards.to_euler(), (2.4, 1.6),
         materials.FILL_RADIANCE, materials.STRIP_COLOR, "",
     )
+    turn = math.radians(panel.LAMP_TURN_DEGREES)
     _area(
-        "Panel", cables.lamp_place(belly_z) - Vector((0, 0.008, 0.012)), (math.radians(-50), 0, 0),
-        (0.32, 0.014), materials.WORK_LAMP_RADIANCE, (1.0, 0.93, 0.82), "",
+        # Clear of the glowing bar it stands for
+        "Panel", panel.lamp_place(belly_z) + Vector((0, math.sin(turn), -math.cos(turn))) * 0.008, (turn, 0, 0),
+        (panel.LAMP_LENGTH - 0.02, 0.012), materials.WORK_LAMP_RADIANCE, (1.0, 0.93, 0.82), "",
     )
 
 
@@ -135,6 +138,20 @@ def set_visible(prefix, is_visible):
 
 def hide_jet(is_hidden):
     bpy.data.collections["Jet"].hide_render = is_hidden
+
+
+@contextmanager
+def only_jet_over(floor):
+    """The jet and the floor alone, for as long as it lasts."""
+    jet = set(bpy.data.collections["Jet"].objects)
+    others = [n for n in bpy.data.objects if n not in jet and n not in floor and not n.hide_render]
+    for node in others:
+        node.hide_render = True
+    try:
+        yield
+    finally:
+        for node in others:
+            node.hide_render = False
 
 
 def prepare_glowing_meshes():

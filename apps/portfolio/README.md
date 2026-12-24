@@ -47,9 +47,12 @@ the client: only the JSON it fetched is.
   walls are, is the station's (`Mood`): a silhouette from the desk, a jet that
   can be read at its own station, and walls that show from the seat.
 - What stands in the jet's shadow and the lamps of its weapon bay are baked in
-  its points at load (`partLight`), so they cost nothing to draw.
-- The floor's reflection is drawn small, with a coarser jet, then blurred once
-  from top to bottom (`FloorStreaks`).
+  its points at load (`partLight`), so they cost nothing to draw. The bay's
+  doors lose the light as they open (`bayOpening`).
+- Under a shut canopy is the coarser jet's cockpit, as one draw without a
+  texture (`cockpitStandIn`). The whole cockpit is drawn once it opens.
+- The floor's reflection is drawn small, with a coarser jet, then blurred twice
+  from top to bottom (`FloorStreaks`): long for the lamps, short for the legs.
 - `joinParts` joins the jet's still parts at load, by finish, so each finish is
   one draw. What `ControlRig` moves is left as it is exported.
 - The first picture waits for the coarser jet only. The finest one comes

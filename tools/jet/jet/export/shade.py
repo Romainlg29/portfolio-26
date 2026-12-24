@@ -1,19 +1,32 @@
-"""How much of the open the skin and the legs see past the whole jet, baked
-into their vertices: what a renderer with no light of its own cannot trace."""
+"""How much of the open the skin sees past the whole jet, baked into its
+vertices: what a renderer with no light of its own cannot trace."""
 
+import re
+
+import bmesh
 import bpy
 import numpy as np
 
-from .. import rig
+from .. import openings, rig, shape
+from ..airframe import sheet
 from ..cockpit import occlusion
 
-# The cockpit shades itself, and its glass would shut it in the dark
-SHADED = ("airframe", "gear")
-IN_THE_WAY = (*SHADED, "engines")
+# The cockpit and the gear shade themselves, in colours of their own
+SHADED = ("airframe",)
+IN_THE_WAY = (*SHADED, "gear", "engines")
+# A hand high at most: the skin's few vertices would spread their shade far
+SMALL_ON_SKIN = re.compile(r"^(SNS|LIGHT)_")
+# Sheets laid on the skin, by their paint, as coarse levels join them to other
+# parts: what is under them would be black, and show past them as a torn stain
+LAID_ON_SKIN = ("Engine_Soot", "Engine_Deck")
 
 REACH_METERS = 2.5
 SAMPLES = 96
 DARKEST = 0.06
+# A door is shaded shut, but its edges and its opening's are only seen once it
+# stands open
+DARKEST_DOOR, DARKEST_RIM = 0.55, 0.40
+RIM_MARGIN_METERS = 0.008
 
 # A vertex tucked in a seam would darken the whole of a long triangle, so what
 # is seen halfway along an edge this long has its say
@@ -21,6 +34,10 @@ LONG_METERS = 0.03
 PROBE_METERS = 0.001
 OWN_WEIGHT = 0.05
 FITTING_STEPS = 60
+# Few rays make each vertex a little too dark or too light: where a surface is
+# as flat as this, its neighbours tell which
+FLAT_COSINE = 0.985
+CALMING_STEPS = 3
 
 
 def bake(owners):
@@ -28,7 +45,7 @@ def bake(owners):
     nodes = [
         node
         for name, owner in owners.items()
-        if owner in IN_THE_WAY and (node := bpy.data.objects.get(name)) and node.type == "MESH"
+        if owner in IN_THE_WAY and (node := bpy.data.objects.get(name)) and _casts_shade(node)
     ]
     # Joined with a mesh that has a shade, one without would be black
     for data in {node.data for node in bpy.context.scene.objects if node.type == "MESH"}:
@@ -36,17 +53,58 @@ def bake(owners):
     shaded = [node for node in nodes if owners[node.name] in SHADED]
     edges = [_long_edges(node) for node in shaded]
     probes = [_probes(node, each) for node, each in zip(shaded, edges)]
-    seen = occlusion.sky_seen([*shaded, *probes, *(node for node in nodes if node not in shaded)], SAMPLES, REACH_METERS)
+    others = [_without_sheets(node) for node in nodes if node not in shaded]
+    seen = occlusion.sky_seen([*shaded, *probes, *others], SAMPLES, REACH_METERS)
     # A mesh two nodes share has one shade: what it sees on average
     seen_by_mesh = {}
     for node, each, own, halfway in zip(shaded, edges, seen, seen[len(shaded):]):
-        fitted = _fitted(node, each, own, halfway.reshape(-1, 3).mean(axis=1))
+        fitted = _calmed(node, _fitted(node, each, own, halfway.reshape(-1, 3).mean(axis=1)))
         seen_by_mesh.setdefault(node.data, []).append(fitted)
-    for probe in probes:
-        bpy.data.meshes.remove(probe.data)
+    for made in {*probes, *others} - set(nodes):
+        bpy.data.meshes.remove(made.data)
     for data, each in seen_by_mesh.items():
         own, tints = _read(data)
-        occlusion.paint(data, own * np.clip(np.mean(each, axis=0), DARKEST, 1), tints)
+        occlusion.paint(data, own * np.clip(np.mean(each, axis=0), _darkest(data), 1), tints)
+
+
+def _casts_shade(node):
+    """Not a part that is away until the page shows it, as a pylon is."""
+    is_away = node.get("visible_default", True) is False
+    return node.type == "MESH" and not is_away and not SMALL_ON_SKIN.match(node.name)
+
+
+def _without_sheets(node):
+    """The node, or a stand-in with none of what is laid on the skin."""
+    laid = [index for index, each in enumerate(node.data.materials) if each and each.name in LAID_ON_SKIN]
+    if not laid:
+        return node
+    work = bmesh.new()
+    work.from_mesh(node.data)
+    bmesh.ops.delete(work, geom=[face for face in work.faces if face.material_index in laid], context="FACES")
+    data = bpy.data.meshes.new("Casting")
+    work.to_mesh(data)
+    work.free()
+    made = bpy.data.objects.new("Casting", data)
+    bpy.context.scene.collection.objects.link(made)
+    made.matrix_world = rig.world_matrix(node)
+    return made
+
+
+def _darkest(data):
+    """The least light each vertex of a mesh modelled where it stands may have."""
+    if data.name.startswith("DOOR_"):
+        return DARKEST_DOOR
+    if data.name != "AIRFRAME_Skin_C":
+        return DARKEST
+    places = np.empty(len(data.vertices) * 3)
+    data.vertices.foreach_get("co", places)
+    places = places.reshape(-1, 3)
+    is_rim = np.zeros(len(places), bool)
+    for name, side in (("Nose", 1), ("Bay", 1), ("Main", 1), ("Main", -1)):
+        hole = sheet.offset_polygon(openings.well_outline(name, side), RIM_MARGIN_METERS)
+        is_rim |= sheet.inside(hole, places[:, :2])
+    is_rim &= places[:, 2] < shape.lower_z(*places[:, :2].T) + 2 * openings.RIM_DEPTH
+    return np.where(is_rim, DARKEST_RIM, DARKEST)
 
 
 def _points(node):
@@ -60,11 +118,15 @@ def _points(node):
     return places.reshape(-1, 3) @ matrix[:3, :3].T + matrix[:3, 3], turned
 
 
-def _long_edges(node):
-    """The two ends of each edge that is long, by index."""
+def _edges(node):
+    """The two ends of each edge, by index."""
     ends = np.empty(len(node.data.edges) * 2, np.int32)
     node.data.edges.foreach_get("vertices", ends)
-    ends = ends.reshape(-1, 2)
+    return ends.reshape(-1, 2)
+
+
+def _long_edges(node):
+    ends = _edges(node)
     places, _ = _points(node)
     return ends[np.linalg.norm(places[ends[:, 0]] - places[ends[:, 1]], axis=1) > LONG_METERS]
 
@@ -98,6 +160,23 @@ def _fitted(node, ends, own, halfway):
         missing = np.repeat((halfway - shade[ends].mean(axis=1)) * length, 2)
         pull = np.bincount(ends.ravel(), missing, len(own)) + (own - shade) * OWN_WEIGHT
         shade += pull / weight
+    # Beyond all that is seen along its edges it would only make up for others
+    least, most = np.full(len(own), np.inf), np.full(len(own), -np.inf)
+    np.minimum.at(least, ends.ravel(), np.repeat(halfway, 2))
+    np.maximum.at(most, ends.ravel(), np.repeat(halfway, 2))
+    return np.where(np.isfinite(least), np.clip(shade, least, most), shade)
+
+
+def _calmed(node, shade):
+    """The shade without what differs from vertex to vertex by chance."""
+    ends = _edges(node)
+    _, normals = _points(node)
+    normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-9)
+    ends = ends[(normals[ends[:, 0]] * normals[ends[:, 1]]).sum(axis=1) > FLAT_COSINE]
+    count = np.bincount(ends.ravel(), minlength=len(shade))
+    for _ in range(CALMING_STEPS):
+        total = np.bincount(ends.ravel(), shade[ends[:, ::-1]].ravel(), len(shade))
+        shade = np.where(count, 0.5 * shade + 0.5 * total / np.maximum(count, 1), shade)
     return shade
 
 

@@ -4,7 +4,7 @@ import {
   checkControls,
   NEUTRAL,
 } from "@/jet/controlCheck";
-import { type Openings, isPartSeen } from "@/jet/visibleParts";
+import { type Openings, STAND_IN, isPartSeen } from "@/jet/visibleParts";
 
 const shut: Openings = {
   isInCockpit: false,
@@ -50,6 +50,16 @@ describe("isPartSeen", () => {
     expect(isPartSeen("BAY_Rail_C_01", { ...shut, isBayOpen: true })).toBe(
       true,
     );
+  });
+
+  it("shows a cockpit through the shut canopy, and the real one past it", () => {
+    expect(isPartSeen(STAND_IN, shut)).toBe(true);
+    expect(isPartSeen(STAND_IN, { ...shut, isCanopyOpen: true })).toBe(false);
+    expect(isPartSeen(STAND_IN, { ...shut, isInCockpit: true })).toBe(false);
+  });
+
+  it("keeps the bay's doors, which are the belly when shut", () => {
+    expect(isPartSeen("DOOR_BayInside_L", shut)).toBe(true);
   });
 
   it("never draws what is only there to be touched", () => {

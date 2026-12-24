@@ -30,7 +30,7 @@ const SILHOUETTE: Shares = {
 const AT_WORK: Shares = {
   shine: 2.4,
   glow: 0.02,
-  bounce: 0.11,
+  bounce: 0.25,
   room: 0.35,
   haze: 0.35,
 };
@@ -43,9 +43,19 @@ const FROM_THE_SEAT: Shares = {
   haze: 0,
 };
 
+/** Against the day, whose gap gives it a rim. */
+const BY_DAY: Shares = {
+  shine: 2.4,
+  glow: 0.022,
+  bounce: 0.03,
+  room: 1,
+  haze: 1,
+};
+
 const MOODS: Readonly<Partial<Record<StationName, Shares>>> = {
   jet: AT_WORK,
   cockpit: FROM_THE_SEAT,
+  doors: BY_DAY,
 };
 
 const inOrder = ({ shine, glow, bounce, room, haze }: Shares) =>

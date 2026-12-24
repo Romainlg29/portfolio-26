@@ -4,12 +4,19 @@ import { useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect } from "react";
 import { useFloorReflection } from "@/hangar";
 import { useRoute } from "@/router";
+import { bayOpening } from "./JetMaterial";
 import { BAY_CLIP } from "./jetModels";
 import { useJetSettings } from "./settings";
 import { type Openings, showParts } from "./visibleParts";
 
 /** Shares of its travel a second: hydraulic doors, 2.5 s */
 const BAY_RATE = 0.4;
+
+/** How far the bay's doors open before their paint is out of the light. */
+const OUT_OF_LIGHT = 0.5;
+
+const bayShareOf = (rig: ControlRig): number =>
+  rig.clips.get(BAY_CLIP)?.position ?? 0;
 
 /** What is open on the jet now, and not only asked to be. */
 export const openingsOf = (
@@ -18,7 +25,7 @@ export const openingsOf = (
 ): Openings => ({
   isInCockpit,
   isCanopyOpen: rig.value("CTRL_Canopy_C") > 0,
-  isBayOpen: (rig.clips.get(BAY_CLIP)?.position ?? 0) > 0,
+  isBayOpen: bayShareOf(rig) > 0,
 });
 
 /** Shows the insides as soon as something opens on them, until it is shut. */
@@ -38,6 +45,7 @@ const useVisibleParts = (rig: ControlRig | null): void => {
 
       if (key !== shown) showParts(rig.root, openings);
       shown = key;
+      bayOpening.value = Math.min(bayShareOf(rig) / OUT_OF_LIGHT, 1);
       reflection.touch();
       invalidate();
     };

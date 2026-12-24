@@ -4,6 +4,7 @@ import {
   cameraViewMatrix,
   dot,
   float,
+  mix,
   positionViewDirection,
   screenUV,
   texture,
@@ -28,6 +29,9 @@ const BRIGHTEST_CRISP = 0.1;
 const LAMP_LEVEL = 3;
 /** Of a lamp's own reflection, what is left of it beside its streak. */
 const LAMP_SHARE = 0.3;
+/** Of what is no lamp, how much is seen drawn out, and how much of it all. */
+const DRAWN_OUT = 0.55;
+const SHAPE_GAIN = 1.8;
 /** How much of the floor's waves is kept, and how much finer ones are not. */
 const WAVES = 0.32;
 const WAVE_BLUR = 1.5;
@@ -36,7 +40,10 @@ const FACING_REFLECTANCE = 0.045;
 
 type FloorReflections = {
   reflection: PlanarReflection;
+  /** Its lamps, drawn out */
   streaks: FloorStreaks;
+  /** What stands on the floor, drawn out less */
+  shapes: FloorStreaks;
 };
 
 const up = vec3(0, 1, 0).transformDirection(cameraViewMatrix);
@@ -71,7 +78,7 @@ const bend = (waves: Node<"vec2">): Node<"vec2"> => {
  * the visitor where it is rough, as wet concrete is in patches.
  */
 const reflect = (
-  { reflection, streaks }: FloorReflections,
+  { reflection, streaks, shapes }: FloorReflections,
   place: Node<"vec2">,
   roughness: Node<"float">,
 ): Node<"vec3"> => {
@@ -81,7 +88,10 @@ const reflect = (
   const read = (height: Node<"float">): Node<"vec3"> =>
     textureBicubicLevel(texture(reflection.target.texture, texel), height).rgb;
 
-  const crisp = read(level).min(BRIGHTEST_CRISP);
+  const drawnOut = texture(shapes.target.texture, texel).rgb;
+  const crisp = mix(read(level), drawnOut, DRAWN_OUT)
+    .mul(SHAPE_GAIN)
+    .min(BRIGHTEST_CRISP);
   const lamps = read(float(LAMP_LEVEL)).sub(BRIGHTEST_CRISP).max(0);
 
   return texture(streaks.target.texture, texel).rgb.add(

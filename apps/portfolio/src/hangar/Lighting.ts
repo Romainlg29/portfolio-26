@@ -24,8 +24,8 @@ const FLOOR_OCCLUSION = `${FOLDER}/floor_ao.webp`;
 const LIGHTMAP_UV = 1;
 /** Of the baked day, what the room takes: the gap is bright, not the walls. */
 const DAY_SHARES = new Map([
-  ["hangar", 0.4],
-  ["floor", 0.4],
+  ["hangar", 0.14],
+  ["floor", 0.3],
 ]);
 
 /** The hangar's two lights: under its strips, and by day, its doors open. */
@@ -150,15 +150,20 @@ export class Lighting {
   /**
    * What the hangar sends back from a direction, blurred by a roughness. Both
    * are the material's own when left out, as for a scene's environment.
+   * @param nightLeft Of the strips' light, what is kept by day
    */
-  shineFrom(direction?: Node<"vec3">, roughness?: Node<"float">): Node<"vec3"> {
+  shineFrom(
+    direction?: Node<"vec3">,
+    roughness?: Node<"float">,
+    nightLeft = 0,
+  ): Node<"vec3"> {
     const { environment } = this._lit;
     const night = pmremTexture(environment, direction, roughness);
     const day = pmremTexture(this._darkSky, direction, roughness);
 
     this._dayEnvironments.push(day);
 
-    return this._between(night, day);
+    return this._between(night, day, nightLeft);
   }
 
   /** Fetches the day's light, once. */
@@ -181,13 +186,17 @@ export class Lighting {
   }
 
   /** Reads the day's light only once some of it is in. */
-  protected _between(night: Node<"vec3">, day: Node<"vec3">): Node<"vec3"> {
+  protected _between(
+    night: Node<"vec3">,
+    day: Node<"vec3">,
+    nightLeft = 0,
+  ): Node<"vec3"> {
     // The night is read before the branch: a read inside is lost to the outside
     return Fn(() => {
       const light = night.toVar();
 
       If(this.daylight.greaterThan(0), () => {
-        light.assign(mix(light, day, this.daylight));
+        light.assign(mix(light, day, this.daylight.mul(1 - nightLeft)));
       });
 
       return light;

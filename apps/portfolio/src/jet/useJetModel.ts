@@ -3,13 +3,7 @@ import { use, useEffect, useState } from "react";
 import type { WebGPURenderer } from "three/webgpu";
 import { firstPicture } from "@/loading";
 import type { JetLevel } from "@/quality";
-import { type JetModel, loadJet, prepareJet } from "./jetModels";
-
-/**
- * The lightest level that stands on its wheels, at 800 kB: the ones after it
- * are for a jet in flight, and have no landing gear.
- */
-const FIRST_LEVEL: JetLevel = 2;
+import { FIRST_LEVEL, type JetModel, loadJet, prepareJet } from "./jetModels";
 
 /**
  * The jet at a level: a light one with the first picture, then the level asked

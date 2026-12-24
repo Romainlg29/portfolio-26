@@ -22,7 +22,7 @@
       "maps": {
         "floor": {
           "file": "lit_floor.webp",
-          "scale": 0.59762
+          "scale": 0.59757
         },
         "hangar": {
           "file": "lit_hangar.webp",
@@ -34,7 +34,7 @@
         },
         "cables": {
           "file": "lit_cables.webp",
-          "scale": 0.30341
+          "scale": 0.59546
         }
       }
     },
@@ -44,7 +44,7 @@
       "maps": {
         "floor": {
           "file": "daylight_floor.webp",
-          "scale": 3.04331
+          "scale": 3.03632
         },
         "hangar": {
           "file": "daylight_hangar.webp",
@@ -56,7 +56,7 @@
         },
         "cables": {
           "file": "daylight_cables.webp",
-          "scale": 0.29334
+          "scale": 0.59726
         }
       }
     }
@@ -64,6 +64,7 @@
   "floor_occlusion": {
     "file": "floor_ao.webp",
     "encoding": "8 bit linear, 1 is open; same UVs as the floor's lightmap",
-    "reach_m": 1.5
+    "reach_m": 1.5,
+    "jet_reach_m": 2.7
   }
 }

@@ -34,7 +34,9 @@ const PETAL = "_Petal_";
 const LEFT_ALONE = /^CKPT_Screen_/;
 
 /** A joined mesh's name, which `showParts` reads as it does a part's own. */
-const PREFIXES: Readonly<Record<Exclude<PartPlace, "hidden">, string>> = {
+const PREFIXES: Readonly<
+  Record<Exclude<PartPlace, "hidden" | "standIn">, string>
+> = {
   cockpit: "CKPT",
   bay: "BAY",
   underside: "GEAR",
@@ -101,7 +103,7 @@ const groupParts = (
   for (const mesh of meshesOf(model)) {
     const place = placeIn(mesh, model);
 
-    if (place === "hidden") {
+    if (place === "hidden" || place === "standIn") {
       mesh.removeFromParent();
     } else if (mesh.material instanceof SheerMaterial) {
       continue;

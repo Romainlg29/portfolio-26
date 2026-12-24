@@ -5,6 +5,7 @@ import {
   PerspectiveCamera,
   RenderTarget,
   type Scene,
+  type Texture,
   Vector2,
   Vector3,
 } from "three";
@@ -16,6 +17,12 @@ import { REFLECTION_LAYER } from "./layout";
  * comes in from below the window, where the lamp itself is reflected.
  */
 export const REFLECTION_HEIGHT = 1.5;
+
+/** The part of three's WebGL backend that its renderer keeps to itself. */
+type MipmapBackend = {
+  isWebGLBackend?: boolean;
+  generateMipmaps: (texture: Texture) => void;
+};
 
 const size = new Vector2();
 const target = new Vector3();
@@ -93,6 +100,7 @@ export class PlanarReflection {
     renderer.setRenderTarget(this.target);
     renderer.render(scene, this._camera);
     renderer.setRenderTarget(null);
+    this._blurAgain(renderer);
     this.drawCount += 1;
 
     return true;
@@ -100,6 +108,19 @@ export class PlanarReflection {
 
   dispose(): void {
     this.target.dispose();
+  }
+
+  /**
+   * On WebGL three 0.186 makes the mipmaps of a target before it resolves its
+   * samples: they are the last picture's, which a cut leaves in the floor.
+   * @hot
+   */
+  protected _blurAgain({ backend }: WebGPURenderer): void {
+    const webgl = backend as unknown as MipmapBackend | undefined;
+
+    if (webgl?.isWebGLBackend === true) {
+      webgl.generateMipmaps(this.target.texture);
+    }
   }
 
   /**

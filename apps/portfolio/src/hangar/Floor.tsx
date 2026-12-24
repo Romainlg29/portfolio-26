@@ -4,17 +4,24 @@ import type { Mesh, PerspectiveCamera } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { useInstance } from "@/scene/useInstance";
 import { FloorMaterial } from "./FloorMaterial";
-import { FloorStreaks } from "./FloorStreaks";
+import { FloorStreaks, LAMP_STRETCH, SHAPE_STRETCH } from "./FloorStreaks";
 import { useHangar } from "./hangarContext";
 
 /** The hangar's floor, and the reflection in it. */
 export const Floor: FC<{ mesh: Mesh }> = ({ mesh }) => {
   const { lighting, reflection } = useHangar();
   const renderer = useThree((state) => state.gl) as unknown as WebGPURenderer;
-  const streaks = useInstance(() => new FloorStreaks(reflection), [reflection]);
+  const streaks = useInstance(
+    () => new FloorStreaks(reflection, LAMP_STRETCH),
+    [reflection],
+  );
+  const shapes = useInstance(
+    () => new FloorStreaks(reflection, SHAPE_STRETCH),
+    [reflection],
+  );
   const material = useInstance(
-    () => new FloorMaterial(mesh, lighting, { reflection, streaks }),
-    [mesh, lighting, reflection, streaks],
+    () => new FloorMaterial(mesh, lighting, { reflection, streaks, shapes }),
+    [mesh, lighting, reflection, streaks, shapes],
   );
 
   useLayoutEffect(() => {
@@ -24,7 +31,10 @@ export const Floor: FC<{ mesh: Mesh }> = ({ mesh }) => {
   useFrame(({ scene, camera }) => {
     const eye = camera as PerspectiveCamera;
 
-    if (reflection.update(renderer, scene, eye)) streaks.update(renderer);
+    if (!reflection.update(renderer, scene, eye)) return;
+
+    streaks.update(renderer);
+    shapes.update(renderer);
   });
 
   return null;

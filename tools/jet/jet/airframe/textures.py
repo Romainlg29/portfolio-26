@@ -9,23 +9,27 @@ import itertools
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageFilter
 
-from .. import shape
-from . import atlas, panels
+from .. import openings, shape
+from . import atlas, markings, panels
+from .drawing import Drawing, dense
 
 SIZE = atlas.SIZE
 FOLDER = Path(__file__).resolve().parents[2] / "textures"
 NAMES = ("airframe_base_color.png", "airframe_normal.png", "airframe_orm.png")
-SHARP = 2
 # A tile for the app to lay over the atlas close up, and its size
 DETAIL_NAME, DETAIL_METERS = "airframe_detail_normal.png", 0.40
 
 # Metres. A line is never thinner than this many texels, or it would break up
 GROOVE_WIDTH, GROOVE_DEPTH, FEWEST_TEXELS = 0.0055, 0.0005, 1.35
 FASTENER_RADIUS, FASTENER_DEPTH = 0.0042, 0.0002
-# One seam in so many shows its fasteners: the others are filled over
-FASTENED = 3
+# One seam in so many shows its fasteners: the others are filled over. Beside the
+# forebody and the intakes, where one stands next to the jet, every one does
+FASTENED, NEAR_Y = 3, 0.5
+
+# Their edges, which the texture runs on over, are rubbed bare by the crews
+DOORS = ("Bay", "NoseGear", "NoseGearAft", "MainGear", "MainGearIn")
 
 
 class Noise:
@@ -72,57 +76,8 @@ def _between_texels(tile, row, column):
     return top * (1 - v) + (tile[below, j] * (1 - u) + tile[below, right] * u) * v
 
 
-class Drawing:
-    """Lines and shapes given in planform metres, drawn into the atlas."""
-
-    def __init__(self, sharp=SHARP):
-        self.sharp = sharp
-        self.scale = SIZE * sharp
-        self.image = Image.new("L", (self.scale, self.scale), 0)
-        self.pen = ImageDraw.Draw(self.image)
-
-    def _places(self, points, upper):
-        return atlas.uv(points[:, 0], points[:, 1], upper) * self.scale - 0.5
-
-    def _pixels(self, metres, y, fewest=0.0):
-        """A width at a station, which the atlas's scale there gives."""
-        return np.maximum(metres * atlas.texels_per_metre(y), fewest) * self.sharp
-
-    def line(self, points, upper, width, value=255, closed=False, fewest=0.0):
-        points = _dense(np.vstack([points, points[:1]]) if closed else points)
-        places = self._places(points, upper)
-        wide = np.maximum(np.round(self._pixels(width, points[:, 1], fewest)), 1).astype(int)
-        for start, end, pixels in zip(places, places[1:], wide):
-            self.pen.line([tuple(start), tuple(end)], fill=value, width=int(pixels))
-        for (x, y), pixels in zip(places, wide):
-            if pixels > 2:
-                r = (pixels - 1) / 2
-                self.pen.ellipse((x - r, y - r, x + r, y + r), fill=value)
-
-    def dots(self, points, upper, radius, value=255):
-        for (x, y), r in zip(self._places(points, upper), self._pixels(radius, points[:, 1], 0.7)):
-            self.pen.ellipse((x - r, y - r, x + r, y + r), fill=value)
-
-    def fill(self, points, upper, value=255):
-        self.pen.polygon([tuple(p) for p in self._places(_dense(np.vstack([points, points[:1]])), upper)], fill=value)
-
-    def array(self, blur=0.0):
-        image = self.image.resize((SIZE, SIZE), Image.BOX) if self.sharp > 1 else self.image
-        if blur:
-            image = image.filter(ImageFilter.GaussianBlur(blur))
-        return np.asarray(image, np.float32) / 255
-
-
-def _dense(points, step=0.05):
-    out = [points[:1]]
-    for a, b in itertools.pairwise(points):
-        count = max(int(np.linalg.norm(b - a) / step), 1)
-        out.append(a + (b - a) * np.linspace(0, 1, count + 1)[1:, None])
-    return np.vstack(out)
-
-
 def _fastener_rows(joint, offset=0.017):
-    points = _dense(joint.points, joint.pitch)
+    points = dense(joint.points, joint.pitch)
     along = np.gradient(points, axis=0)
     along /= np.maximum(np.linalg.norm(along, axis=1), 1e-9)[:, None]
     normal = np.stack([-along[:, 1], along[:, 0]], 1)
@@ -140,6 +95,9 @@ def _draw():
     """Every drawn layer, 0 to 1."""
     grooves, tape, dots, bright = Drawing(), Drawing(1), Drawing(), Drawing()
     patches, marks, streaks = Drawing(1), Drawing(), Drawing(1)
+    rubbed = Drawing(1)
+    for side, name in itertools.product((1, -1), DOORS):
+        rubbed.line(openings.door_outline(name, side), False, 0.050, closed=True)
     random = np.random.default_rng(5)
     thin = {"fewest": FEWEST_TEXELS}
     for upper in (True, False):
@@ -149,20 +107,20 @@ def _draw():
             if joint.tape:
                 tape.line(joint.points, upper, joint.tape)
             # Both sides of the jet alike: they come in pairs
-            if joint.pitch and (joint.loose or index // 2 % FASTENED == 0):
+            is_near = not upper and joint.points[:, 1].mean() > NEAR_Y
+            if joint.pitch and (joint.loose or is_near or index // 2 % FASTENED == 0):
                 for row in _fastener_rows(joint, 0.017 + 0.3 * joint.tape):
                     dots.dots(row, upper, FASTENER_RADIUS)
                     worn = row[random.random(len(row)) < 0.10]
                     if len(worn):
                         bright.dots(worn, upper, FASTENER_RADIUS * 0.8)
-        for hatch in panels.hatches(upper):
+        for hatch in markings.hatches(upper):
             grooves.line(hatch, upper, GROOVE_WIDTH * 0.8, 220, closed=True, **thin)
             middle = hatch.mean(0)
             _bleed(streaks, middle - (0, np.ptp(hatch[:, 1]) / 2), upper, random, 0.5)
         for outline, amount in panels.repaired(upper):
             patches.fill(outline, upper, int(128 + 127 * amount))
-        for x, y, length, rows in panels.stencils(upper):
-            _stencil(marks, x, y, length, rows, upper, random)
+        markings.draw_stencils(marks, upper, random)
         for _ in range(70):
             x, y = random.uniform(-1.9, 1.9), random.uniform(-6.0, 6.5)
             if shape.inside_outline(np.abs(x) + 0.1, y):
@@ -179,6 +137,7 @@ def _draw():
         "marks": marks.array(),
         "streaks": streaks.array(2.2),
         "panel": _panels(random),
+        "rubbed": rubbed.array(2.0),
     }
 
 
@@ -198,7 +157,9 @@ def _panels(random):
     label = label.reshape(SIZE, SIZE)
     # A small hatch keeps near its neighbours, or it would stand out as a patch
     size = np.bincount(label.ravel()) / 90_000
-    shades = (random.uniform(-1, 1, len(size)) * np.clip(size, 0.3, 1)).astype(np.float32)
+    # Well off the middle either way: two alike side by side would be one panel
+    shades = random.choice([-1, 1], len(size)) * random.uniform(0.35, 1, len(size)) * np.clip(size, 0.3, 1)
+    shades = shades.astype(np.float32)
     # The walls themselves, the first label, take a neighbour's under the seam
     for _ in range(3):
         for axis, step in itertools.product((0, 1), (1, -1)):
@@ -240,17 +201,6 @@ def _bleed(streaks, start, upper, random, strength):
         for k in range(5):
             value = int(255 * strength * (1 - k / 5) * random.uniform(0.5, 1))
             streaks.line(points[k : k + 2], upper, 0.010 + 0.012 * k / 5, value)
-
-
-def _stencil(marks, x, y, length, rows, upper, random):
-    """Rows of unreadable ticks the size of lettering."""
-    for row in range(rows):
-        at = 0.0
-        while at < length * (1 if row == 0 else random.uniform(0.5, 0.95)):
-            width = random.uniform(0.004, 0.011)
-            ticks = np.array([(x + at, y - row * 0.022), (x + at + width, y - row * 0.022)])
-            marks.line(ticks, upper, 0.009, 150)
-            at += width + random.choice([0.004, 0.004, 0.012])
 
 
 def _wear(x, y, upper, noise):
@@ -325,8 +275,9 @@ FRAME_SHADE = 0.80
 
 def _base_color(drawn, leading, hands, soot, frame, fields):
     broad, flow, peel, grain = fields
-    shade = 1 + 0.06 * drawn["panel"] + 0.03 * broad + 0.032 * flow + 0.012 * peel + 0.012 * grain
+    shade = 1 + 0.045 * drawn["panel"] + 0.03 * broad + 0.032 * flow + 0.012 * peel + 0.012 * grain
     shade += 0.10 * drawn["patch"] + 0.08 * drawn["tape"] + 0.10 * leading + 0.035 * hands
+    shade += 0.45 * drawn["rubbed"] * np.clip(0.35 + 0.5 * flow, 0, 1)
     shade *= 1 - 0.35 * drawn["streaks"]
     # A seam is a gap: next to no light comes back out of it
     shade *= 1 - 0.88 * drawn["groove"]
@@ -346,7 +297,7 @@ def _orm(drawn, leading, hands, soot, fields):
     """Even within a panel, and each panel its own: a strip light shows any
     mottling in the roughness as clay."""
     broad, flow, peel, grain = fields
-    rough = 0.41 + 0.04 * drawn["panel"] + 0.012 * broad + 0.011 * flow + 0.003 * (peel + grain)
+    rough = 0.41 + 0.06 * drawn["panel"] + 0.012 * broad + 0.011 * flow + 0.003 * (peel + grain)
     rough += 0.030 * drawn["patch"] - 0.04 * drawn["tape"] - 0.06 * leading - 0.03 * hands
     rough -= 0.06 * drawn["streaks"]
     rough += 0.40 * drawn["groove"] + 0.10 * drawn["dots"] - 0.2 * drawn["bright"]

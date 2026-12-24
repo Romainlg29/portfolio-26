@@ -13,6 +13,7 @@ import {
   smoothstep,
   texture,
   transformNormalToView,
+  uniform,
   varying,
   vec2,
   vec3,
@@ -20,8 +21,11 @@ import {
 import { MeshStandardNodeMaterial, type Node } from "three/webgpu";
 import { linearColor } from "@/scene/linearColor";
 
+/** How far the weapon bay's doors have turned out of the light, 0 to 1. */
+export const bayOpening = uniform(0);
+
 /** The bay's lamps: small, and warm beside the hangar's strips. */
-const LAMP = [0.5, 0.42, 0.33] as const;
+const LAMP = [0.9, 0.76, 0.6] as const;
 
 /**
  * Slopes of the skin's map that are only its compression, and the ones that
@@ -88,7 +92,7 @@ export class JetMaterial extends MeshStandardNodeMaterial {
     this.colorNode = map ? texture(map).rgb.mul(color) : color;
     this.roughnessNode = relief ? relief.y.mul(paint.a) : paint.a;
     this.metalnessNode = relief ? relief.z.mul(surface.x) : surface.x;
-    this.aoNode = surface.y;
+    this.aoNode = varying(surface.y.mul(surface.w.mul(bayOpening).oneMinus()));
 
     const lampLight = this.colorNode.mul(surface.z).mul(vec3(...LAMP));
 

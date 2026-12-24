@@ -40,6 +40,12 @@ JACKS = {
     "MainGearIn": (((-1.36, -2.86), 0.030, 0.100, (1.166, -0.400)),),
     "Bay": (((3.27, 1.10, -0.73, -1.93), 0.050, 0.078, (0.424, -0.560)),),
 }
+# The bay's hinge arms, between its jacks. Their outline: metres from the hinge
+# across the door, and off its back
+ARM_STATIONS = (2.95, 2.18, 1.42, 0.55, -0.24, -1.32, -2.30)
+ARM_OUTLINE = ((0.012, -0.004), (0.27, -0.004), (0.27, 0.033), (0.11, 0.038), (0.050, 0.060), (0.014, 0.052))
+ARM_HOLES = ((0.062, 0.030, 0.012), (0.105, 0.019, 0.009), (0.150, 0.018, 0.008))
+ARM_THICKNESS, ARM_TONE = 0.013, 0.62
 # The tyre swings past the outer door here with no room for a hinge barrel
 TYRE_PASSES = (-1.62, -0.40)
 OPEN_DEGREES = {"Bay": 100}
@@ -173,6 +179,8 @@ def _structure(name, leaf, level):
         points = [(leaf.x(share, y), y) for y in np.arange(front - 0.02, aft, -0.21)]
         heads = [leaf.back(x, y) + leaf.normal(x, y) * height for x, y in points]
         made.append(kit.dome(heads, [leaf.normal(x, y) for x, y in points], 0.0036, PRIMER))
+    if name == "Bay":
+        made += [_hinge_arm(leaf, y) for y in ARM_STATIONS]
     made += _knuckles(name, leaf, ys) + _latches(leaf, ys, height, level)
     return made
 
@@ -188,6 +196,20 @@ def _knuckles(name, leaf, ys):
         at = np.array([x, y, float(skin_z(x, y)) + 0.030]) - (leaf.side * 0.017 * np.sign(abs(x) - abs(leaf.free_x)), 0, 0)
         made.append(kit.lathe([(-0.035, 0), (-0.035, 0.009), (0.035, 0.009), (0.035, 0)], "Metal_Steel", 5).at(kit.along(at, along)))
     return made
+
+
+def _hinge_arm(leaf, y):
+    """A plate on edge from the hinge out over the door: what carries it."""
+    x = leaf.hinge_x(y)
+    inward = np.sign(leaf.free_x - x)
+    foot = leaf.back(x + inward * 0.14, y)
+    normal = leaf.normal(x + inward * 0.14, y)
+    across = kit._unit(np.cross(normal, (0, 1, 0)))
+    across *= inward * np.sign(across[0])
+    turn = np.identity(4)
+    turn[:3, 0], turn[:3, 1], turn[:3, 2], turn[:3, 3] = across, normal, (0, 1, 0), foot - across * 0.14
+    holes = [kit.circle(radius, 7, (out, up)) for out, up, radius in ARM_HOLES]
+    return kit.prism(ARM_OUTLINE, ARM_THICKNESS, PRIMER, holes, bevel=0).at(turn).tinted(ARM_TONE)
 
 
 def _latches(leaf, ys, height, level):

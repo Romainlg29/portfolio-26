@@ -57,8 +57,9 @@ def _close_upper(shell, skins, points, label, closed):
             _add_ledge(shell, foot + solids.UP * (depth - LEDGE_BELOW))
     else:
         bulge = -1 if label.endswith(":hinge") else 0
+        # A cove is hollow and in the dark: fewer steps than the nose in it
         solids.add_web(
-            shell, _flat(points), shape.nacelle_deck_z, shape.lower_z, bulge, steps, COVE_CLEARANCE
+            shell, _flat(points), shape.nacelle_deck_z, shape.lower_z, bulge, max(steps - 2, 3), COVE_CLEARANCE
         )
 
 

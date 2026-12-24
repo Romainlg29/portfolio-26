@@ -8,6 +8,7 @@ from .. import openings, shape
 from . import atlas, layout, sheet, solids
 
 DOORS_BELOW = ("NoseGear", "NoseGearAft", "MainGear", "MainGearIn", "Bay")
+DECK_FRONT_Y, DECK_HALF_WIDTH = -6.0, 1.95
 UPPER_MATERIAL = "Airframe_RAM_Grey"
 
 
@@ -22,6 +23,8 @@ class Density:
     bevel_steps: int
     round_steps: int
     outline_bend: float
+    # On the tail deck, whose shade turns within a hand's breadth
+    deck_cell: float
 
     @property
     def cells(self):
@@ -29,9 +32,9 @@ class Density:
 
 
 DENSITIES = (
-    Density(0.0005, 0.30, 0.012, 0.06, 3, 8, 0.0002),
-    Density(0.0030, 0.60, 0.050, 0.18, 1, 6, 0.0015),
-    Density(0.010, 0.60, 0.15, 0.50, 0, 3, 0.012),
+    Density(0.0005, 0.30, 0.012, 0.06, 3, 6, 0.0002, 0.075),
+    Density(0.0030, 0.60, 0.050, 0.18, 1, 6, 0.0015, 0.15),
+    Density(0.010, 0.60, 0.15, 0.50, 0, 3, 0.012, 0.60),
 )
 
 
@@ -114,7 +117,7 @@ class Skins:
         self.labels.append(("nacelle", end[:1], end[1:]))
         line = sheet.sample_edges(end, [shape.nacelle_deck_z, shape.tail_deck_z], self.density.tolerance, 0.06, False)
         lines = [line, self._nose_ridge(shape.upper_z), *self._creases_above()]
-        return sheet.Sheet(upper_position, self.outline, regions, holes, lines, self.density.cells, self._ignored_above)
+        return sheet.Sheet(upper_position, self.outline, regions, holes, lines, self.density.cells, self._ignored_above, self._largest_above)
 
     def _creases_above(self):
         if self.detail < 2:
@@ -126,7 +129,9 @@ class Skins:
 
     def _both_sides(self, lines):
         for line in lines:
-            thinned = line[:: (1, 2, 6)[self.detail]]
+            # The bank beside a nozzle is lit along one side: it keeps its rows
+            is_bank = line[:, 1].max() < DECK_FRONT_Y
+            thinned = line[:: (1, 1 if is_bank else 2, 6)[self.detail]]
             yield from (thinned, thinned * (-1, 1))
 
     def _nose_ridge(self, height):
@@ -138,6 +143,10 @@ class Skins:
         x, y = points.T
         step = (np.abs(y - shape.NACELLE_END_Y) < 0.03) & (np.abs(x) < 1.6)
         return ~shape.inside_outline(x, y) | step | sheet.inside(self.sill(), points) | shape.on_spine_foot(x, y)
+
+    def _largest_above(self, x, y):
+        on_deck = (y < DECK_FRONT_Y) & (np.abs(x) < DECK_HALF_WIDTH) & shape.inside_outline(x, y + 0.15)
+        return np.where(on_deck, self.density.deck_cell, np.inf)
 
     def _ignored_below(self, points):
         x, y = points.T

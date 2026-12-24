@@ -3,7 +3,7 @@
 import numpy as np
 
 from .. import openings, rig
-from . import kit, liner, parts
+from . import bay_walls, kit, liner, parts
 from .liner import FRAME, Well, skin_z
 
 BAY = openings.WEAPON_BAY
@@ -62,6 +62,7 @@ def _lining(level):
     if level.fair:
         _ends(well, level)
         _equipment(well, level)
+        well.add(*bay_walls.boxes(level))
     return well.mesh()
 
 
@@ -86,9 +87,9 @@ def _equipment(well, level):
 
 
 def _piping(level):
-    """Lines along both upper corners, and the drops to the launchers."""
+    """Lines along both upper corners and the walls, and the drops to the launchers."""
     roof = BAY["roof_z"]
-    made = []
+    made = bay_walls.lines(level)
     for side in (-1, 1):
         for index in range(5 if level.fine else 2):
             x = side * (HALF_WIDTH - 0.028 - 0.017 * (index % 3))

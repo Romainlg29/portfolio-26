@@ -88,12 +88,13 @@ CELL_STEPS, CELL_WEIGHTS = _cell_samples()
 LONGEST_CELL = 8
 
 
-def adaptive_points(position, low, high, density, ignored):
+def adaptive_points(position, low, high, density, ignored, largest_at=None):
     """Corners of cells split until a cell lies on the surface, and only the way
     it bends: a long fillet gets long cells.
 
     `ignored` marks points whose heights do not count: past the outline, in a
-    hole, across a step. Returns the points and the finest cell round each.
+    hole, across a step. `largest_at` is the most a cell may measure at a place.
+    Returns the points and the finest cell round each.
     """
     tolerance, largest, smallest = density
     span = max(high[0] - low[0], high[1] - low[1])
@@ -109,6 +110,8 @@ def adaptive_points(position, low, high, density, ignored):
         placed = position(at[..., 0], at[..., 1])
         placed[ignored(at.reshape(-1, 2)).reshape(at.shape[:2])] = np.nan
         split = _which_way(placed, tolerance)
+        if largest_at:
+            split |= sizes > largest_at(*(cells + sizes / 2).T)[:, None] + 1e-9
         split &= sizes / 2 >= smallest
         # Not into needles: a cell too long is cut across as well
         long = sizes > LONGEST_CELL / 2 * sizes[:, ::-1]
@@ -162,7 +165,7 @@ class Sheet:
     in none of the `holes` is the region `""`, the skin that stays.
     """
 
-    def __init__(self, position, outline, regions, holes, lines, density, ignored):
+    def __init__(self, position, outline, regions, holes, lines, density, ignored, largest_at=None):
         self.position = position
         loops = [outline, *regions.values(), *holes]
         vertices, edges = [], []
@@ -180,7 +183,7 @@ class Sheet:
         constrained = np.vstack(vertices)
         edges = np.vstack(edges)
         free, sizes = adaptive_points(
-            position, outline.min(0) - 1e-3, outline.max(0) + 1e-3, density, ignored
+            position, outline.min(0) - 1e-3, outline.max(0) + 1e-3, density, ignored, largest_at
         )
         held = inside(outline, free)
         free, sizes = free[held], sizes[held]

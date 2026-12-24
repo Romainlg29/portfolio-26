@@ -27,7 +27,10 @@ type Target = {
   uv: Float32Array;
   /** The square root of the colour, which a byte holds better, then roughness */
   paint: Uint8Array;
-  /** The metalness, how much of the open it sees, then the lamps' light */
+  /**
+   * The metalness, how much of the open it sees, the lamps' light, then how
+   * much of the open it loses when the bay's doors open
+   */
   surface: Uint8Array;
 };
 
@@ -76,6 +79,8 @@ const writeFinish = (
   const { r: red, g: green, b: blue } = material.color;
   const roughness = Math.round(material.roughness * LARGEST_BYTE);
   const metalness = Math.round(material.metalness * LARGEST_BYTE);
+  const { share = 1, shareWhenOpen = share } = light ?? {};
+  const lostWhenOpen = Math.round((1 - shareWhenOpen / share) * LARGEST_BYTE);
 
   for (let i = 0; i < position!.count; i += 1) {
     const at = (start + i) * 4;
@@ -88,9 +93,8 @@ const writeFinish = (
     target.paint[at + 2] = rootByte(blue * (color?.getZ(i) ?? 1) * tint);
     target.paint[at + 3] = roughness;
     target.surface[at] = metalness;
-    target.surface[at + 1] = Math.round(
-      shade * (light?.share ?? 1) * LARGEST_BYTE,
-    );
+    target.surface[at + 1] = Math.round(shade * share * LARGEST_BYTE);
+    target.surface[at + 3] = lostWhenOpen;
 
     if (uv) {
       target.uv[(start + i) * 2] = uv.getX(i);

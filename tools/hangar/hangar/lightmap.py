@@ -31,8 +31,8 @@ MAPS = (
     Map("floor", 1024, 2048, 12, True, is_laid_by_hand=True),
     Map("hangar", 1024, 1024, 16, True),
     Map("desk", 1024, 1024, 32, True),
-    # The panel's small lamp leaves its door speckled at fewer
-    Map("cables", 1024, 512, 512, False),
+    # The panel's small lamp leaves its door speckled at fewer, and grain in its shadows at any number
+    Map("cables", 1024, 512, 512, True),
 )
 
 
