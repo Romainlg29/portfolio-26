@@ -5,7 +5,7 @@ import {
   checkControls,
   type Controls,
   NEUTRAL,
-} from "./controlCheck";
+} from "./checkSequence";
 import { flight, useJetSettings } from "./settings";
 
 /** Runs the control check while it is on: once through, then hands off. */

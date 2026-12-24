@@ -1,6 +1,6 @@
 import type { FC } from "react";
 import { useJetSide } from "@/camera";
-import { calloutElementId, callouts } from "./callouts";
+import { calloutElementId, callouts } from "./calloutPlaces";
 
 /** How far a name's underline runs past where it starts. */
 const UNDERLINE = 74;

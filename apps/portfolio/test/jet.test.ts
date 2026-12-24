@@ -3,7 +3,7 @@ import {
   CONTROL_CHECK_SECONDS,
   checkControls,
   NEUTRAL,
-} from "@/jet/controlCheck";
+} from "@/jet/checkSequence";
 import { type Openings, STAND_IN, isPartSeen } from "@/jet/visibleParts";
 
 const shut: Openings = {

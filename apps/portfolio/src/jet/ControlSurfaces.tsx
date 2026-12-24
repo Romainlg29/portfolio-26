@@ -1,6 +1,6 @@
 import { useFlight } from "@aeronautic/core/react";
 import { type ChangeEvent, type FC, useCallback, useMemo } from "react";
-import type { ControlName } from "./controlCheck";
+import type { ControlName } from "./checkSequence";
 import { moveControl, useJetSettings } from "./settings";
 
 /** Enough for a slider to follow the control check without a render a frame. */

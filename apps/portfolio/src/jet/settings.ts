@@ -2,7 +2,7 @@ import { Flight } from "@aeronautic/core";
 import { create } from "zustand";
 import { useShallow } from "zustand/shallow";
 import { useJetSide } from "@/camera";
-import { type ControlName, NEUTRAL } from "./controlCheck";
+import { type ControlName, NEUTRAL } from "./checkSequence";
 
 export type LightSwitch = "navigation" | "anticollision" | "landing";
 

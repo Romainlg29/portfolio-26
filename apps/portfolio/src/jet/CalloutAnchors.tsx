@@ -2,7 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import type { FC } from "react";
 import { type Camera, Vector3 } from "three";
 import { useJetSide } from "@/camera";
-import { type Callout, calloutElementId, callouts } from "./callouts";
+import { type Callout, calloutElementId, callouts } from "./calloutPlaces";
 
 const projected = new Vector3();
 
