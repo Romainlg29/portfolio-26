@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .. import openings, shape
-from . import layout, sheet, solids
+from . import atlas, layout, sheet, solids
 
 DOORS_BELOW = ("NoseGear", "NoseGearAft", "MainGear", "MainGearIn", "Bay")
 UPPER_MATERIAL = "Airframe_RAM_Grey"
@@ -35,12 +35,23 @@ DENSITIES = (
 )
 
 
-def upper_position(x, y):
-    return np.stack([x, y, shape.upper_z(x, y)], -1)
+# How much a place in the texture counts against one in space: a triangle may
+# be flat and still bend the seams drawn across it
+DRAWN_SHARE = 0.18
 
 
-def lower_position(x, y):
-    return np.stack([x, y, shape.lower_z(x, y)], -1)
+def _position(height, upper):
+    """A skin as the mesh must follow it: its places, then the texture's."""
+
+    def at(x, y):
+        drawn = atlas.drawn_at(x, y, upper) * DRAWN_SHARE
+        return np.concatenate([np.stack([x, y, height(x, y)], -1), drawn], -1)
+
+    return at
+
+
+upper_position = _position(shape.upper_z, True)
+lower_position = _position(shape.lower_z, False)
 
 
 class Skins:

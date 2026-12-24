@@ -3,7 +3,9 @@
 Both skins are unrolled across the jet: at each station a point sits at its
 length along the section from the centre line, so a steep flank gets as many
 texels as a flat wing. The upper skin points up the atlas and the lower one
-down, nested into each other's empty corners.
+down, nested into each other's empty corners. The forebody, which is seen
+closest, is drawn larger than the rest: the scale eases from one to the other
+along the body, so no seam runs between them.
 """
 
 from functools import cache
@@ -17,6 +19,9 @@ HALF_SPAN, NOSE_Y, TAIL_Y = 6.86, 8.94, -8.3
 GRID_X = np.linspace(0, HALF_SPAN, 687)
 GRID_Y = np.linspace(TAIL_Y, NOSE_Y, 863)
 STEEPEST = 2.6
+# The aft body's scale against the forebody's, and where it eases over
+AFT_SCALE, EASED_OVER = 0.40, (1.0, 3.4)
+MARGIN = 0.03
 
 
 @cache
@@ -47,25 +52,45 @@ def _blur(values, radius):
     return sum(w * padded[i : i + len(values)] for i, w in enumerate(kernel))
 
 
+def scale(y):
+    """How large the atlas is drawn at a station, against the forebody."""
+    low, high = EASED_OVER
+    share = np.clip((np.asarray(y, float) - low) / (high - low), 0, 1)
+    return AFT_SCALE + (1 - AFT_SCALE) * share * share * (3 - 2 * share)
+
+
+@cache
+def _stations():
+    """How far up the atlas each station lies, in the forebody's metres."""
+    each = scale(GRID_Y)
+    return np.concatenate([[0], np.cumsum((each[1:] + each[:-1]) / 2 * np.diff(GRID_Y))])
+
+
 @cache
 def _layout():
-    """Metres per atlas width, and the two skins' centre lines."""
+    """The atlas's width, the two skins' centre lines and their length, in the
+    forebody's metres."""
     x_edge = np.where(
         GRID_Y > -5.1,
         np.interp(-GRID_Y, -shape.LEADING_EDGE[:, 1], shape.LEADING_EDGE[:, 0]),
         np.where(GRID_Y > -7.2, 6.8, 2.6),
     )
+    stations = _stations()
+    length = stations[-1]
+    up = np.linspace(0, length, len(GRID_Y))
     half = {}
     for upper in (True, False):
         table = _arc_table(upper)
-        half[upper] = np.array([np.interp(x, GRID_X, row) for x, row in zip(x_edge, table)]) + 0.06
-    nested = np.max(half[True] + half[False][::-1])
-    width = half[True].max() + nested + half[False].max()
-    return width, half[True].max(), half[True].max() + nested
+        wide = np.array([np.interp(x, GRID_X, row) for x, row in zip(x_edge, table)]) * scale(GRID_Y)
+        half[upper] = np.interp(up if upper else length - up, stations, wide + MARGIN)
+    nested = np.max(half[True] + half[False])
+    width = max(half[True].max() + nested + half[False].max(), length + 0.02)
+    return width, half[True].max(), half[True].max() + nested, length
 
 
-def metres_across():
-    return _layout()[0]
+def texels_per_metre(y):
+    """How finely the atlas holds the skin at a station."""
+    return SIZE / _layout()[0] * scale(y)
 
 
 def arc_length(x, y, upper):
@@ -83,33 +108,51 @@ def arc_length(x, y, upper):
 
 def uv(x, y, upper):
     """Atlas coordinates of points of a skin. V counts up, as in Blender."""
-    width, centre_upper, centre_lower = _layout()
-    length = arc_length(x, y, upper)
+    width, centre_upper, centre_lower, whole = _layout()
     y = np.asarray(y, float)
+    across = arc_length(x, y, upper) * scale(y)
+    along = np.interp(y, GRID_Y, _stations())
+    # Past either end at the scale it ends with
+    along = along + np.maximum(y - NOSE_Y, 0) + AFT_SCALE * np.minimum(y - TAIL_Y, 0)
     if upper:
-        return np.stack([centre_upper + length, y - TAIL_Y], -1) / width
-    return np.stack([centre_lower + length, NOSE_Y - y], -1) / width
+        return np.stack([centre_upper + across, along], -1) / width
+    return np.stack([centre_lower + across, whole - along], -1) / width
 
 
-def plain_strip():
-    """The band above both skins, painted without panel lines: V from, V to."""
-    return (NOSE_Y - TAIL_Y + 0.03) / metres_across(), 1.0
+def drawn_at(x, y, upper):
+    """The same place in metres, at the forebody's scale."""
+    return uv(x, y, upper) * _layout()[0]
+
+
+# The empty corner beside the upper nose, painted without panel lines, at half
+# the forebody's scale: how much of it, in atlas shares, and the point there
+PLAIN_CORNER, PLAIN_SCALE, PLAIN_AT = 0.17, 0.5, (1.1, 3.9)
+
+
+def plain_uv(across, along):
+    """A place in the atlas without panel lines, by metres either way."""
+    middle = np.array([PLAIN_CORNER / 2, 1 - PLAIN_CORNER / 2])
+    offset = np.stack([np.asarray(across) - PLAIN_AT[0], np.asarray(along) - PLAIN_AT[1]], -1)
+    return np.clip(middle + offset * PLAIN_SCALE / _layout()[0], 0.002, 0.998)
 
 
 def planform(upper):
-    """For every texel: x, y and whether it is on this skin."""
-    width, centre_upper, centre_lower = _layout()
+    """For every texel: x, y, its length across the section and whether it is
+    on this skin."""
+    width, centre_upper, centre_lower, whole = _layout()
     metres = (np.arange(SIZE) + 0.5) / SIZE * width
-    length = metres - (centre_upper if upper else centre_lower)
-    y = metres + TAIL_Y if upper else NOSE_Y - metres
+    up = metres if upper else whole - metres
+    y = np.interp(up, _stations(), GRID_Y)
+    length = (metres - (centre_upper if upper else centre_lower))[None] / scale(y)[:, None]
     table = _arc_table(upper)
     row = np.clip((y - TAIL_Y) / (NOSE_Y - TAIL_Y) * (len(GRID_Y) - 1), 0, len(GRID_Y) - 1.001)
     below = row.astype(int)
     share = (row - below)[:, None]
     lengths = table[below] * (1 - share) + table[below + 1] * share
-    x = np.stack([np.interp(np.abs(length), one, GRID_X, right=99.0) for one in lengths])
+    x = np.stack([np.interp(np.abs(at), one, GRID_X, right=99.0) for at, one in zip(length, lengths)])
     x *= np.sign(length)
+    inside = (up > 0) & (up < whole)
     y = np.repeat(y[:, None], SIZE, axis=1)
-    on = (y < NOSE_Y) & (y > TAIL_Y) & (np.abs(x) < HALF_SPAN)
+    on = inside[:, None] & (np.abs(x) < HALF_SPAN)
     on &= (y <= shape.leading_edge_y(x) + 0.05) & (y >= shape.trailing_edge_y(x) - 0.08)
-    return x.astype(np.float32), y.astype(np.float32), on
+    return x.astype(np.float32), y.astype(np.float32), length.astype(np.float32), on

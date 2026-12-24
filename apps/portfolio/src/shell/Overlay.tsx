@@ -1,7 +1,14 @@
-import { type FC, useCallback, useEffect, useState } from "react";
+import {
+  type FC,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { profile } from "@/content";
 import { onProgress } from "@/loading";
-import { parentPath, type Route, routes, useRoute } from "@/router";
+import { navigate, parentPath, type Route, routes, useRoute } from "@/router";
 import { showView } from "./view";
 
 /** The cockpit is reached from the jet, which it is part of. */
@@ -32,16 +39,46 @@ const useTitle = ({ title, path }: Route): void => {
   }, [title, path]);
 };
 
+/** Goes up a level from a view with no console of its own to answer Escape. */
+const useWayBack = (route: Route): void => {
+  useEffect(() => {
+    if (route.path === "/" || route.station === "console") return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") navigate(parentPath(route));
+    };
+
+    addEventListener("keydown", onKeyDown);
+
+    return () => removeEventListener("keydown", onKeyDown);
+  }, [route]);
+};
+
+/** On a phone the links do not all fit: brings the current one into sight. */
+const useCurrentInSight = (route: Route): RefObject<HTMLElement | null> => {
+  const nav = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    nav.current
+      ?.querySelector("[aria-current]")
+      ?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [route]);
+
+  return nav;
+};
+
 /** The site's links over the hangar, plain anchors to its stations. */
 export const Overlay: FC = () => {
   const route = useRoute();
+  const nav = useCurrentInSight(route);
   const readText = useCallback(() => void showView("text"), []);
 
   useTitle(route);
+  useWayBack(route);
 
   return (
     <div className="overlay">
-      <nav aria-label="Stations">
+      <nav ref={nav} aria-label="Stations">
         {linked.map(({ path, title }) => (
           <a
             key={path}
@@ -60,6 +97,9 @@ export const Overlay: FC = () => {
           Back
         </a>
       )}
+      <p className="spoken" role="status">
+        {route.title}
+      </p>
       <Streaming />
     </div>
   );

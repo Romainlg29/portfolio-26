@@ -130,7 +130,7 @@ def _which_way(placed, tolerance):
     flat = np.einsum("sc,ncd->nsd", CELL_WEIGHTS, placed[:, :4])
     off = np.nan_to_num(np.linalg.norm(placed - flat, axis=-1)).max(1) > tolerance
     # The lattice's rows run along x
-    lattice = placed[:, 4:].reshape(len(placed), 5, 5, 3)
+    lattice = placed[:, 4:].reshape(len(placed), 5, 5, -1)
     share = np.linspace(0, 1, 5)[:, None]
     along_x = lattice[:, :, :1] * (1 - share) + lattice[:, :, -1:] * share - lattice
     share = share[:, None]

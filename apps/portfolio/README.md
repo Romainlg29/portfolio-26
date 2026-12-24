@@ -42,7 +42,16 @@ the client: only the JSON it fetched is.
 - Nothing is drawn when nothing moves. What moves calls `invalidate()`, and
   `reflection.touch()` when the floor shows it.
 - No light is worked out for the hangar and the desk: `BakedMaterial` reads a
-  lightmap and one blurred view of the hangar. The jet is lit by that view.
+  lightmap and one blurred view of the hangar. The jet is lit by that view, less
+  of it from the desk than up close (`JetLight`).
+- The floor's reflection is drawn small, with a coarser jet, then blurred once
+  from top to bottom (`FloorStreaks`).
+- `joinParts` joins the jet's still parts at load, by finish, so each finish is
+  one draw. What `ControlRig` moves is left as it is exported.
+- The first picture waits for the coarser jet only. The finest one, and the
+  close-up grain in `public/textures/jet`, come after it and replace it.
+- With reduced motion the text is shown first. In the hangar, stations are then
+  cut to, and nothing sways or blinks.
 - `?quality=low`, `medium` or `high`, `?renderer=webgl` and `?view=text` or
   `hangar` override what the device would be given.
 

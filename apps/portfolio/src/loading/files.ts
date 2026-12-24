@@ -1,6 +1,7 @@
 import { files } from "virtual:assets";
 import {
   EquirectangularReflectionMapping,
+  RepeatWrapping,
   SRGBColorSpace,
   type Texture,
   TextureLoader,
@@ -80,6 +81,18 @@ export const loadTexture = (path: string): Promise<Texture> =>
 
     texture.colorSpace = SRGBColorSpace;
     texture.flipY = false;
+
+    return texture;
+  });
+
+/** Loads a map of numbers, not a colour, that repeats both ways. */
+export const loadTiled = (path: string): Promise<Texture> =>
+  loadOnce(path, async (url) => {
+    const texture = await textureLoader.loadAsync(url);
+
+    texture.wrapS = RepeatWrapping;
+    texture.wrapT = RepeatWrapping;
+    texture.anisotropy = 4;
 
     return texture;
   });

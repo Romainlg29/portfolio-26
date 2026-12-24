@@ -1,7 +1,7 @@
 """Everything inside the canopy. `build(root, detail)` makes it."""
 
 from .. import rig
-from . import consoles, dashboard, grips, layout, seat, tub
+from . import bow, consoles, dashboard, grips, layout, seat, tub
 from .detail import Detail
 from .part import Part, shade
 
@@ -11,17 +11,21 @@ def build(root, detail=0):
     detail = Detail(min(detail, 2))
     # What a build that failed left behind is gone with its scene
     Part.finished = []
+    Part.is_merged = not detail.is_hero
     fixed = Part()
     tub.add(fixed, detail)
     tub.add_hoses(fixed, detail)
     dashboard.add(fixed, detail)
     consoles.add(fixed, root, detail)
     grips.add(fixed, root, detail)
-    fixed.finish("CKPT_Tub_C", root)
-    chair = Part()
+    # The seat never leaves the tub: one mesh, but where it is looked at closely
+    chair = Part() if detail.is_hero else fixed
     seat.add(chair, detail)
-    chair.finish("CKPT_Seat_C", root)
+    fixed.finish("CKPT_Tub_C", root)
+    if detail.is_hero:
+        chair.finish("CKPT_Seat_C", root)
     dashboard.make_screens(root, detail)
+    bow.add(root, detail)
     _anchors(root)
     shade(samples=detail.pick(48, 32, 32))
 

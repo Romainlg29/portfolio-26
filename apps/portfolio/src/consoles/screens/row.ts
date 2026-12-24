@@ -44,10 +44,13 @@ export const paintRow = (
     tracking: 1,
   });
   if (row.note !== undefined) {
-    painter.text(row.note, margin + 56, middle + 19, {
-      size: 16,
-      shade: "dim",
-    });
+    const x = margin + 56;
+
+    painter.shortText(
+      row.note,
+      { x, y: middle + 19, width: right - 34 - x },
+      { size: 16, shade: "dim" },
+    );
   }
   if (row.aside !== undefined) {
     painter.text(row.aside.toUpperCase(), right - 34, titleY, {

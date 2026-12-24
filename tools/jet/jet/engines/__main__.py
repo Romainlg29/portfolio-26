@@ -15,13 +15,13 @@ from . import build
 FOLDER = Path("/tmp/jet/engines")
 
 
-def scene(detail, with_airframe=False):
+def scene(detail, with_airframe=False, is_joined=True):
     """An empty scene with the engines at a level of detail, in the skin or not."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     root = rig.empty("ROOT_Jet")
     if with_airframe:
         airframe.build(root, detail)
-    build(root, detail)
+    build(root, detail, is_joined)
     return root
 
 

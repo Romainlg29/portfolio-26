@@ -1,0 +1,118 @@
+import {
+  BoxGeometry,
+  Mesh,
+  MeshStandardMaterial,
+  Object3D,
+  PlaneGeometry,
+  Vector3,
+} from "three";
+import { describe, expect, it } from "vitest";
+import { Finishes, joinByFinish, partIn } from "@/jet/joinByFinish";
+import { joinParts } from "@/jet/joinParts";
+import { meshesOf } from "@/scene/meshesOf";
+
+const paint = new MeshStandardMaterial({ name: "Paint", color: "#404040" });
+const steel = new MeshStandardMaterial({ name: "Steel", metalness: 1 });
+
+const addMesh = (parent: Object3D, name: string, material = paint): Mesh => {
+  const mesh = new Mesh(new BoxGeometry(), material);
+
+  mesh.name = name;
+  parent.add(mesh);
+
+  return mesh;
+};
+
+const addControl = (
+  parent: Object3D,
+  name: string,
+  group: string,
+): Object3D => {
+  const node = new Object3D();
+
+  node.name = name;
+  node.userData = { ctrl_type: "rotation", group };
+  parent.add(node);
+
+  return node;
+};
+
+const join = (model: Object3D): string[] => {
+  model.updateWorldMatrix(true, true);
+  joinParts(model, undefined, new Finishes());
+
+  return meshesOf(model).map(({ name, parent }) => `${parent!.name}/${name}`);
+};
+
+const createModel = (): Object3D => {
+  const model = new Object3D();
+
+  model.name = "ROOT";
+
+  return model;
+};
+
+describe("joinParts", () => {
+  it("draws what stays together once, whatever it is made of", () => {
+    const model = createModel();
+
+    addMesh(model, "AIRFRAME_Skin_C");
+    addMesh(model, "SNS_Blade_C", steel);
+    addMesh(addControl(model, "CTRL_Door_Ladder_L", "ladder"), "Ladder");
+
+    expect(join(model)).toEqual(["ROOT/AIRFRAME_Joined_Paint"]);
+  });
+
+  it("leaves on its hinge what the flight moves", () => {
+    const model = createModel();
+
+    addMesh(model, "AIRFRAME_Skin_C");
+    addMesh(addControl(model, "CTRL_Elevon_L", "elevons"), "CS_Elevon_L");
+
+    expect(join(model)).toContain("CTRL_Elevon_L/AIRFRAME_Joined_Paint");
+  });
+
+  it("keeps the insides apart, to be hidden, and drops what is never seen", () => {
+    const model = createModel();
+
+    addMesh(model, "AIRFRAME_Skin_C");
+    addMesh(model, "CKPT_Seat_C");
+    addMesh(model, "CKPT_Hit_Lever");
+    addMesh(model, "CKPT_Screen_Main_C");
+
+    expect(join(model).toSorted()).toEqual([
+      "ROOT/AIRFRAME_Joined_Paint",
+      "ROOT/CKPT_Joined_Paint",
+      "ROOT/CKPT_Screen_Main_C",
+    ]);
+  });
+});
+
+describe("joinByFinish", () => {
+  it("keeps every part where it stood, and facing the way it did", () => {
+    const model = createModel();
+    const mesh = new Mesh(new PlaneGeometry(), paint);
+
+    mesh.position.set(2, 0, 0);
+    // Mirrored, as the right half of a jet is
+    mesh.scale.set(-1, 1, 1);
+    model.add(mesh);
+    model.updateWorldMatrix(true, true);
+
+    const [joined] = joinByFinish([partIn(mesh, model)], new Finishes());
+    const { attributes, index } = joined!.geometry;
+    const corners = [0, 1, 2].map((corner) =>
+      new Vector3().fromBufferAttribute(
+        attributes.position!,
+        index!.getX(corner),
+      ),
+    );
+    const [first, second, third] = corners as [Vector3, Vector3, Vector3];
+    const facing = second.sub(first).cross(third.sub(first));
+
+    joined!.geometry.computeBoundingBox();
+    expect(joined!.geometry.boundingBox!.min.x).toBeCloseTo(1.5);
+    expect(facing.z).toBeGreaterThan(0);
+    expect(attributes.normal!.getZ(0)).toBeCloseTo(1);
+  });
+});

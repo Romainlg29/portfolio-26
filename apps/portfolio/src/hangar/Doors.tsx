@@ -2,6 +2,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useEffect } from "react";
 import type { Object3D } from "three";
 import { useRoute } from "@/router";
+import { isCalm } from "@/scene/isCalm";
 import { useInstance } from "@/scene/useInstance";
 import { DoorRig } from "./DoorRig";
 import { useHangar } from "./hangarContext";
@@ -21,7 +22,7 @@ export const Doors: FC<{ hangar: Object3D }> = ({ hangar }) => {
     const move = () => {
       if (!isWanted) return;
 
-      rig.setOpen(isOpen);
+      rig.setOpen(isOpen, isCalm());
       invalidate();
     };
 

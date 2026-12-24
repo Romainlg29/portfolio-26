@@ -14,6 +14,7 @@ export class DoorRig {
   protected readonly _leaves: readonly Leaf[];
   protected readonly _daylight: Object3D | undefined;
   protected readonly _spring = new Spring(1, STIFFNESS);
+  protected _isCut = false;
 
   constructor(hangar: Object3D, lighting: Lighting) {
     this._lighting = lighting;
@@ -29,8 +30,10 @@ export class DoorRig {
     this._place();
   }
 
-  setOpen(isOpen: boolean): void {
+  /** @param isCut At once, for who asked for less motion */
+  setOpen(isOpen: boolean, isCut = false): void {
     this._spring.goals[0] = isOpen ? 1 : 0;
+    this._isCut = isCut;
   }
 
   /**
@@ -40,6 +43,10 @@ export class DoorRig {
    */
   update(deltaSeconds: number): boolean {
     const share = this._spring.values[0];
+
+    if (this._isCut) this._spring.settle();
+    this._isCut = false;
+
     const isMoving = this._spring.step(deltaSeconds);
 
     if (!isMoving && share === this._spring.values[0]) return false;

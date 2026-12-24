@@ -39,12 +39,12 @@ def sky_seen(nodes, samples, distance_meters):
 
 
 def paint(data, shades):
-    """Give a mesh one shade, 0 to 1, at each vertex."""
+    """Give a mesh one shade, 0 to 1, or one tint of three, at each vertex."""
     colors = data.color_attributes.get(LAYER) or data.color_attributes.new(LAYER, "FLOAT_COLOR", "POINT")
     data.color_attributes.active_color = colors
-    grey = np.ones((len(data.vertices), 4), np.float32)
-    grey[:, :3] = np.asarray(shades, np.float32)[:, None]
-    colors.data.foreach_set("color", grey.ravel())
+    color = np.ones((len(data.vertices), 4), np.float32)
+    color[:, :3] = np.asarray(shades, np.float32).reshape(len(color), -1)
+    colors.data.foreach_set("color", color.ravel())
 
 
 def _merged(nodes):

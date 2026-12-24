@@ -60,23 +60,23 @@ BODY_WIDTH = np.array(
 # The canopy's crest and half width at its sill, then the spine it runs into
 CANOPY = np.array(
     [
-        (6.00, 0.630, 0.050),
-        (5.60, 0.740, 0.255),
-        (5.00, 0.965, 0.415),
-        (4.50, 1.125, 0.490),
-        (4.00, 1.240, 0.530),
-        (3.50, 1.285, 0.540),
-        (3.10, 1.265, 0.525),
-        (2.74, 1.215, 0.500),
+        (6.00, 0.632, 0.056),
+        (5.60, 0.752, 0.286),
+        (5.00, 0.997, 0.465),
+        (4.50, 1.172, 0.549),
+        (4.00, 1.294, 0.594),
+        (3.50, 1.341, 0.605),
+        (3.10, 1.320, 0.588),
+        (2.74, 1.268, 0.560),
     ]
 )
 SPINE = np.array(
     [
-        (2.74, 1.215, 0.500),
-        (1.80, 1.115, 0.510),
-        (0.50, 0.985, 0.530),
-        (-1.00, 0.875, 0.480),
-        (-2.60, 0.785, 0.370),
+        (2.74, 1.268, 0.560),
+        (1.80, 1.158, 0.568),
+        (0.50, 1.010, 0.570),
+        (-1.00, 0.885, 0.505),
+        (-2.60, 0.787, 0.380),
         (-4.00, 0.560, 0.260),
     ]
 )
@@ -88,9 +88,12 @@ LEADING_EDGE_SLOPE = 0.165
 TRAILING_EDGE_SLOPE = 0.092
 ANHEDRAL_PER_METER = -0.045
 EDGE_HALF_THICKNESS = 0.006
-# The cowl over the intakes: how steep its edge's bevel is, how high it goes,
-# and how far (in height) the crease along its top is rounded
-SHOULDER_SLOPE, SHOULDER_HEIGHT, SHOULDER_CREASE = 0.55, 0.240, 0.030
+# The cowl over the intakes: how steep the facet along its edge is, how high it
+# goes, how gently the shelf inside it climbs on to the body, and how far (in
+# height) the creases round the facet are rounded
+SHOULDER_SLOPE, SHOULDER_HEIGHT, SHELF_SLOPE, SHOULDER_CREASE = 0.70, 0.125, 0.16, 0.009
+# Where the facet has all its height, and where it is the wing's leading edge
+SHOULDER_FADE = (2.3, -0.9)
 
 # The intake: the forebody's flank keeps this section into the duct
 FOREBODY_FLANK_SLOPE = 1.905
@@ -278,10 +281,10 @@ def _plate_half_thickness(x):
     return WING_HALF_THICKNESS_ROOT + (WING_HALF_THICKNESS_TIP - WING_HALF_THICKNESS_ROOT) * out
 
 
-def _wedged(x, y, plate, fore):
+def _wedged(x, y, plate, fore, crease=0.10):
     """A flat plate with a wedge to each edge, eased into one another."""
     aft = TRAILING_EDGE_SLOPE * trailing_edge_distance(x, y)
-    return _soft_min(_soft_min(fore, aft, 0.05), plate, 0.10) + EDGE_HALF_THICKNESS
+    return _soft_min(_soft_min(fore, aft, 0.05), plate, crease) + EDGE_HALF_THICKNESS
 
 
 def wing_half_thickness(x, y):
@@ -300,19 +303,34 @@ def _side_edge_x(y):
     return at
 
 
-def cowl_height(x, y):
-    """The upper side of the cowl and the wing: over the intake a steep bevel up
-    to a shoulder, which lies down into the wing's own as it runs aft."""
-    x = np.abs(x)
+def _cowl_distance(x, y):
+    """How far a point is behind the cowl's front edge, and in from its side."""
     notch, corner, _, root, tip = COWL_AND_WING_EDGE
-    share = _smooth_step(0.2, 3.9, y)
-    slope = LEADING_EDGE_SLOPE + (SHOULDER_SLOPE - LEADING_EDGE_SLOPE) * share
     square = (root[1] - tip[1]) / np.linalg.norm(tip - root)
-    side = slope * np.minimum(square * (_side_edge_x(y) - x), 6.8 - x)
-    front = SHOULDER_SLOPE * _distance_inside(x, y, notch, corner)
-    fore = np.maximum(_soft_min(front, side, SHOULDER_CREASE), 0)
-    plate = _plate_half_thickness(x)
-    return _wedged(x, y, plate + (SHOULDER_HEIGHT - WING_HALF_THICKNESS_ROOT) * share, fore)
+    side = np.minimum(square * (_side_edge_x(y) - x), 6.8 - x)
+    return _distance_inside(x, y, notch, corner), side
+
+
+def _cowl_parts(x, y):
+    """The cowl's facet and the shelf inside it, as heights, and how much of a
+    shoulder there is here: 1 over the intake, 0 where only the wing is left."""
+    x = np.abs(x)
+    share = _smooth_step(SHOULDER_FADE[1], SHOULDER_FADE[0], y)
+    front, side = _cowl_distance(x, y)
+    slope = LEADING_EDGE_SLOPE + (SHOULDER_SLOPE - LEADING_EDGE_SLOPE) * share
+    facet = np.maximum(_soft_min(SHOULDER_SLOPE * front, slope * side, SHOULDER_CREASE), 0)
+    inside = _soft_min(facet / slope - SHOULDER_HEIGHT / SHOULDER_SLOPE, 0.9, 0.8)
+    wing = _plate_half_thickness(x)
+    shelf = wing + (SHOULDER_HEIGHT + SHELF_SLOPE * inside - wing) * share
+    return facet, shelf, share
+
+
+def cowl_height(x, y):
+    """The upper side of the cowl and the wing: over the intake a facet up to a
+    crisp shoulder, which lies down into the wing's own as it runs aft."""
+    facet, shelf, share = _cowl_parts(x, y)
+    crease = 0.10 + (SHOULDER_CREASE - 0.10) * share
+    return _wedged(np.abs(x), y, shelf, facet, crease)
 
 
 def _dome(share, power, flare):
@@ -369,14 +387,18 @@ def _deck(x, y):
     behind = _smooth_step(-4.0, -2.4, y)
     body = np.where(y <= SPINE[0, 0], body + (_with_spine(x, y, body) - body) * behind, body)
     # Opens as a cone from the notch
-    cone = np.where(y < NOTCH_Y, 0.09 * (1 - np.exp(4.5 * np.minimum(y - NOTCH_Y, 0))), 0)
-    fillet = cone * _smooth_step(1.0, 3.5, y) + 0.44 * _smooth_step(5.0, 0.5, y) * _smooth_step(-7.5, -4.0, y)
+    cone = np.where(y < NOTCH_Y, 0.025 * (1 - np.exp(12 * np.minimum(y - NOTCH_Y, 0))), 0)
+    wide = 0.44 * _smooth_step(4.6, 1.2, y) * _smooth_step(-7.5, -4.0, y)
     wing = cowl_height(x, y)
     wing = np.where(np.abs(x) < 1e-6 + edge_x(y), wing, EDGE_HALF_THICKNESS)
     # Ahead of the notch the body runs out to the chine by itself
     wing = np.where(y > NOTCH_Y, 0, wing)
-    # The fillet starts from nothing at the edge, or it would lift it
-    fillet = fillet * _smooth_step(0, 0.12, np.maximum(body, wing) - EDGE_HALF_THICKNESS)
+    # The fillet starts from nothing at the edge, or it would lift it, and
+    # over the intake it stays inside the shoulder, which it would blur
+    facet, shelf, share = _cowl_parts(x, y)
+    crease = _smooth_step(0, 0.12, np.maximum(body, wing) - EDGE_HALF_THICKNESS)
+    kept = _smooth_step(0.02, 0.24, facet - shelf)
+    fillet = (cone + wide * (1 + (kept - 1) * share)) * crease
     return chine_z(x, y) + _soft_max(body, wing, np.maximum(fillet, 1e-4))
 
 
@@ -393,19 +415,77 @@ def on_spine_foot(x, y):
 
 def crease_lines():
     """The right half's tight creases above, as (x, y): the cowl's front facet
-    against the forebody, the facet's own corner, and the spine's foot behind
-    the canopy. A mesh needs vertices on them."""
+    against the forebody, the facet's own corner, the shoulder along its top and
+    the spine's foot behind the canopy. A mesh needs vertices on them."""
     yield from nose_lines()
-    y = np.linspace(NOTCH_Y - 0.02, 3.55, 14)
-    x = np.linspace(0.4, 1.5, 1101)
-    valley = [np.argmin(np.abs(_upper_body(x, at) - cowl_height(x, at)) + (x > edge_x(at))) for at in y]
-    corner = COWL_AND_WING_EDGE[1]
-    inward = _unit(COWL_AND_WING_EDGE[0] - corner) + _unit(COWL_AND_WING_EDGE[2] - corner)
-    # The bisector of two edges that meet flat points out where they turn in
-    inward = _unit(inward) * np.array([1, 1]) * (-1 if inward[0] > 0 else 1)
-    yield np.column_stack([x[valley], y])
-    yield corner + inward * np.linspace(0.02, 0.36, 8)[:, None]
+    yield from _valley_lines()
+    yield from _hip_lines()
+    yield from shoulder_lines()
+    yield from _boom_lines()
     yield from spine_foot_lines()
+
+
+# A crease has a row of vertices on each of its sides, this far from it: one on
+# the crease itself would shade both sides as if they were round
+BESIDE_CREASE = 0.012
+
+
+def _valley_lines():
+    """Beside the cowl's front facet and shelf where the forebody meets them."""
+    y = np.linspace(NOTCH_Y - 0.05, 3.5, 18)
+    x = np.linspace(0.8, 1.5, 1401)
+    apart = [np.where(x < edge_x(at), np.abs(_upper_body(x, at) - cowl_height(x, at)), 9) for at in y]
+    middle = x[np.argmin(apart, axis=1)]
+    yield np.column_stack([middle - 0.05, y])
+    # Further aft a fillet opens there, which the free points follow
+    sharp = y > 4.0
+    for offset in (-BESIDE_CREASE, BESIDE_CREASE):
+        yield np.column_stack([middle + offset, y])[sharp]
+
+
+def _hip_lines():
+    """Beside the facet's own corner, up from the intake's."""
+    corner = COWL_AND_WING_EDGE[1]
+    angles = np.linspace(np.pi, 1.4 * np.pi, 721)
+    around = np.stack([np.cos(angles), np.sin(angles)], 1)
+    front, side = _cowl_distance(*(corner + 0.1 * around).T)
+    inward = around[np.argmin(np.abs(front - side))]
+    across = np.array([-inward[1], inward[0]])
+    along = np.linspace(0.035, 0.18, 4)[:, None]
+    for offset in (-BESIDE_CREASE, BESIDE_CREASE):
+        yield corner + inward * along + across * offset
+
+
+def _boom_lines():
+    """Along the tail boom's brow, where the wing's back turns down into a
+    nozzle's trough."""
+    x = np.linspace(1.50, 1.95, 91)
+    y = np.linspace(-6.55, -7.95, 22)
+    brow = []
+    for at in y:
+        z = tail_deck_z(x, np.full_like(x, at))
+        brow.append(x[1:-1][np.argmin(np.diff(z, 2))])
+    # The samples' own steps are not the brow's
+    brow = np.polyval(np.polyfit(y, brow, 4), y)
+    for across in (-0.09, -0.05, -0.02, 0.01, 0.04, 0.09):
+        line = np.column_stack([brow + across, y])
+        yield line[tail_distance(*line.T) > 0.04]
+
+
+def shoulder_lines(offsets=(-0.028, -0.010, 0.010, 0.028)):
+    """Rows along both sides of the shoulder: it is rounded between them."""
+    corner_y = COWL_AND_WING_EDGE[1, 1]
+    y = np.concatenate([np.linspace(4.30, corner_y, 9), np.linspace(corner_y - 0.05, 0.75, 34)])
+    x = np.linspace(0.8, 3.2, 2401)
+    top = []
+    for at in y:
+        facet, shelf, _ = _cowl_parts(x, at)
+        within = np.flatnonzero(x < edge_x(at))
+        top.append(x[within[np.flatnonzero(facet[within] > shelf[within])[-1]]])
+    for offset in offsets:
+        line = np.column_stack([np.array(top) + offset, y])
+        # It comes out of the forebody a little behind the notch
+        yield line[_upper_body(*line.T) + 0.01 < cowl_height(*line.T)]
 
 
 def spine_foot_lines(shares=FOOT_SHARES):
@@ -426,16 +506,22 @@ def nose_lines():
 
 
 def crease_lines_below():
-    """The same for the underside: where the cowl's side turns in to the chine."""
+    """The same for the underside: where the cowl's side turns in to the chine,
+    and further aft into the wing."""
     yield from nose_lines()
-    y = np.linspace(COWL_Y - 0.12, 0.2, 24)
+    y = np.linspace(COWL_Y - 0.12, 2.3, 9)
     edge = np.minimum(_cowl_edge_x(y), edge_x(y) - 0.004)
-    for inside in (0.0, 0.05, 0.13):
+    for inside in (0.0, 0.016, 0.05):
         yield np.column_stack([edge - inside, y])
-
-
-def _unit(vector):
-    return vector / np.linalg.norm(vector)
+    # Then the fillet between the flank and the wing, in rows all along it
+    y = np.linspace(2.2, -7.0, 40)
+    x = np.linspace(1.6, 2.2, 601)
+    root = np.empty(len(y))
+    for index, at in enumerate(y):
+        keel, wing, _ = _cowl_lower_parts(x, np.full_like(x, at))
+        root[index] = x[np.argmin(np.abs(keel - wing))]
+    for across in (-0.12, -0.08, -0.045, -0.015, 0.015, 0.045, 0.08, 0.12):
+        yield np.column_stack([root + across, y])
 
 
 def _trough(x, y):
@@ -453,10 +539,10 @@ def tail_deck_z(x, y):
     banks = _soft_min(_deck(x, y), _trough(x, y), 0.12)
     ahead = tail_distance(x, y)
     plate = lower_z(x, y) + TAIL_EDGE_THICKNESS
-    # The fillets close with the deck, whose edge is one even plate
+    # The fillet closes with the deck, whose edge is one even plate
     round_ = np.clip(ahead / 0.35, 0, 1) + 1e-4
     closed = _soft_min(banks, plate + 0.75 * ahead, 0.20 * round_)
-    closed = _soft_max(closed, plate + 0.30 * np.minimum(ahead, 0.3), 0.08 * round_)
+    # Out on the wing the two are one surface, and the wing's edge is its own
     inboard = _smooth_step(1.98, 1.86, np.abs(x))
     return banks + (closed - banks) * inboard
 
@@ -499,21 +585,29 @@ def forebody_lower_z(x, y):
     return -np.maximum(drop, 0) - EDGE_HALF_THICKNESS - _bump(x, y)
 
 
-def cowl_lower_z(x, y):
-    """The underside from the intakes' lips aft."""
-    x, y = np.asarray(x, float), np.asarray(y, float)
+def _cowl_lower_parts(x, y):
+    """The cowl's keel with its flank, the wing it meets, both as depths, and
+    the fillet between them."""
     # Ahead of the outer lip the section is held, so the lower lip lies on it
     y = np.minimum(y, COWL_Y)
     height = -_bottom_z(y)
     edge = _soft_min(_cowl_edge_x(y), edge_x(y), 0.02)
     slope = _cowl_slope(y)
     keel = np.maximum(_flanked(x, height, edge, slope, 0.22), 0)
-    fillet = 0.02 + 0.16 * _smooth_step(4.0, 0.0, y) * _smooth_step(-8.0, -5.5, y)
+    fillet = 0.02 + 0.18 * _smooth_step(3.6, 0.6, y) * _smooth_step(-8.0, -5.5, y)
     wing = wing_half_thickness(x, y)
     # The wing grows out of the cowl's side aft of the intake
-    grown = _smooth_step(1.9, 2.2, np.abs(x)) * _smooth_step(2.6, 0.9, y)
+    outboard = _smooth_step(1.9, 2.2, np.abs(x))
+    # Further aft it is there from the root on, or a groove would run along it
+    grown = (outboard + (1 - outboard) * _smooth_step(1.4, -0.4, y)) * _smooth_step(2.6, 0.9, y)
     wing = EDGE_HALF_THICKNESS + (wing - EDGE_HALF_THICKNESS) * grown
-    return chine_z(x, y) - _soft_max(keel, wing, fillet)
+    return keel, wing, fillet
+
+
+def cowl_lower_z(x, y):
+    """The underside from the intakes' lips aft."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    return chine_z(x, y) - _soft_max(*_cowl_lower_parts(x, y))
 
 
 def behind_lips(x, y):

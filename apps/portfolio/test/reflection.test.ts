@@ -1,7 +1,7 @@
 import { type Camera, PerspectiveCamera, Scene, Vector3 } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { describe, expect, it } from "vitest";
-import { PlanarReflection } from "@/hangar/PlanarReflection";
+import { PlanarReflection, REFLECTION_HEIGHT } from "@/hangar/PlanarReflection";
 
 const FLOOR = -2.4;
 
@@ -39,7 +39,8 @@ const expectMirrored = (seen: Camera, camera: Camera): void => {
   const expected = under.project(camera);
 
   expect(reflected.x).toBeCloseTo(-expected.x, 5);
-  expect(reflected.y).toBeCloseTo(expected.y, 5);
+  // Its top is the window's, and its bottom lower
+  expect((reflected.y - 1) * REFLECTION_HEIGHT).toBeCloseTo(expected.y - 1, 5);
 };
 
 describe("the floor's reflection", () => {

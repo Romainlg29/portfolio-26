@@ -351,7 +351,10 @@ def _guard(sheet, left, top, width, height, size_meters):
     metal = np.clip((wear - 1.18) / 0.15, 0, 1)
     red = np.array([0.120, 0.0105, 0.0085]) * (1 + 0.16 * broad + 0.07 * drag)[..., None]
     # Grime settles low on the sides and by the hinge
-    red = red * (1 - 0.45 * np.clip((x - 0.024) / 0.018, 0, 1) - 0.3 * np.clip((y - 0.012) / 0.02, 0, 1))[..., None]
+    red = (
+        red
+        * (1 - 0.45 * np.clip((x - 0.024) / 0.018, 0, 1) - 0.3 * np.clip((y - 0.012) / 0.02, 0, 1))[..., None]
+    )
     color = red * (1 - primer) + np.array([0.050, 0.040, 0.034]) * primer
     color = color * (1 - metal[..., None]) + np.array([0.15, 0.15, 0.155]) * metal[..., None]
     coded = np.where(color <= 0.0031308, color * 12.92, 1.055 * np.clip(color, 1e-6, 1) ** (1 / 2.4) - 0.055)

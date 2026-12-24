@@ -1,5 +1,6 @@
 import { useThree } from "@react-three/fiber";
 import { useEffect } from "react";
+import { isCalm } from "@/scene/isCalm";
 import type { Console } from "./Console";
 import type { ScreenMaterial } from "./ScreenMaterial";
 
@@ -26,7 +27,7 @@ export const useCaret = (
       material.isCaretLit.value = 1 - material.isCaretLit.value;
       invalidate();
     };
-    const timer = setInterval(blink, BLINK_MILLISECONDS);
+    const timer = isCalm() ? 0 : setInterval(blink, BLINK_MILLISECONDS);
 
     blink();
 

@@ -4,9 +4,8 @@ import {
   cameraViewMatrix,
   dot,
   float,
-  interleavedGradientNoise,
+  mix,
   positionViewDirection,
-  screenCoordinate,
   screenUV,
   texture,
   vec2,
@@ -15,19 +14,25 @@ import {
 } from "three/tsl";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { linearColor } from "@/scene/linearColor";
+import type { FloorStreaks } from "./FloorStreaks";
 import type { Lighting } from "./Lighting";
-import type { PlanarReflection } from "./PlanarReflection";
+import { type PlanarReflection, REFLECTION_HEIGHT } from "./PlanarReflection";
 
-/** Mipmaps up for each unit of roughness, for the blur across. */
-const BLUR = 18;
-const BLURRIEST_LEVEL = 5;
-/** Shares of the window up and down for each unit of roughness. */
-const STRETCH = 2;
+/** Mipmaps up, at best and for each unit of roughness, where it is smooth. */
+const SHARPEST_LEVEL = 1.2;
+const BLUR = 8;
+/** The roughness past which only the drawn out reflection is left. */
+const MATT = 0.24;
 /** How much of the floor's waves is kept, and how much finer ones are not. */
-const WAVES = 0.25;
-const WAVE_BLUR = 2;
+const WAVES = 0.1;
+const WAVE_BLUR = 3;
 /** Of the light met head on: concrete under a coat of resin. */
 const FACING_REFLECTANCE = 0.045;
+
+type FloorReflections = {
+  reflection: PlanarReflection;
+  streaks: FloorStreaks;
+};
 
 const up = vec3(0, 1, 0).transformDirection(cameraViewMatrix);
 
@@ -57,31 +62,22 @@ const bend = (waves: Node<"vec2">): Node<"vec2"> => {
 };
 
 /**
- * The reflection, blurred: its mipmaps blur it round, and samples up and down
- * draw it out towards the visitor, as a wet floor does a lamp. The noise turns
- * the gaps between samples into grain, and the far samples count for less so
- * that a lamp fades out.
+ * What the floor sends back: crisp where it is smooth, and drawn out towards
+ * the visitor where it is rough, as wet concrete is in patches.
  */
-const blur = (
-  reflection: PlanarReflection,
-  center: Node<"vec2">,
+const reflect = (
+  { reflection, streaks }: FloorReflections,
+  place: Node<"vec2">,
   roughness: Node<"float">,
-  samples: number,
 ): Node<"vec3"> => {
-  const level = roughness.mul(BLUR).min(BLURRIEST_LEVEL);
-  const noise = interleavedGradientNoise(screenCoordinate.xy);
-  let total: Node<"vec4"> = vec4(0);
+  const level = roughness.mul(BLUR).add(SHARPEST_LEVEL);
+  const texel = place.div(vec2(1, REFLECTION_HEIGHT));
 
-  for (let i = 0; i < samples; i += 1) {
-    const along = noise.add(i).div(samples).sub(0.5);
-    const weight = along.mul(Math.PI).cos();
-    const place = center.add(vec2(0, along.mul(roughness).mul(STRETCH)));
-    const { rgb } = texture(reflection.target.texture, place, level);
-
-    total = total.add(vec4(rgb, 1).mul(weight));
-  }
-
-  return total.rgb.div(total.a);
+  return mix(
+    texture(reflection.target.texture, texel, level).rgb,
+    texture(streaks.target.texture, texel).rgb,
+    roughness.div(MATT).saturate(),
+  );
 };
 
 /** The floor: the light baked on it, and what stands over it reflected. */
@@ -89,15 +85,9 @@ export class FloorMaterial extends MeshBasicNodeMaterial {
   /**
    * @param floor The loaded floor, with its maps
    * @param lighting The hangar's light
-   * @param reflection What it reflects
-   * @param samples How many times a pixel reads the reflection
+   * @param reflections What it reflects, crisp and drawn out
    */
-  constructor(
-    floor: Mesh,
-    lighting: Lighting,
-    reflection: PlanarReflection,
-    samples: number,
-  ) {
+  constructor(floor: Mesh, lighting: Lighting, reflections: FloorReflections) {
     super();
 
     const { color, roughnessMap, normalMap } =
@@ -112,9 +102,7 @@ export class FloorMaterial extends MeshBasicNodeMaterial {
     this.colorNode = linearColor(color)
       .mul(light)
       .add(
-        blur(reflection, mirrored.add(bend(waves)), roughness, samples).mul(
-          fresnel,
-        ),
+        reflect(reflections, mirrored.add(bend(waves)), roughness).mul(fresnel),
       );
   }
 }

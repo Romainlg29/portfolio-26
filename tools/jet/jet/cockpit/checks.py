@@ -9,6 +9,7 @@ import sys
 import bpy
 import numpy as np
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 from .. import openings, rig, shape
 from . import build, layout
@@ -27,6 +28,9 @@ DIRECTIONS = {
 }
 # The canopy's glass and frame
 CANOPY_DEPTH = 0.025
+# The glass alone
+GLASS_DEPTH = 0.021
+TRIM = "CKPT_CanopyTrim_C"
 
 
 def _points(node):
@@ -106,7 +110,7 @@ def clearances():
     """What stands in the canopy's way, closed: past its bar or its glass."""
     wrong = []
     for node in bpy.data.objects:
-        if node.type != "MESH" or node.name.startswith("CKPT_Hit"):
+        if node.type != "MESH" or node.name.startswith(("CKPT_Hit", TRIM)):
             continue
         points = np.array(_points(node))
         x, y, z = np.abs(points[:, 0]), points[:, 1], points[:, 2]
@@ -121,11 +125,32 @@ def clearances():
     return wrong
 
 
+def trim():
+    """Whether what the canopy carries stays in it, and off the tub, shut."""
+    node = bpy.data.objects.get(TRIM)
+    if node is None:
+        return []
+    points = np.array(_points(node))
+    over = points[:, 2] - (shape.canopy_z(points[:, 0], points[:, 1]) - GLASS_DEPTH)
+    wrong = [f"{TRIM}: {int((over > 0).sum())} vertices in the glass"] if (over > 0).any() else []
+    faces = [list(face.vertices) for face in node.data.polygons]
+    tub = bpy.data.objects["CKPT_Tub_C"]
+    other = BVHTree.FromPolygons(_points(tub), [list(face.vertices) for face in tub.data.polygons])
+    crossed = other.overlap(BVHTree.FromPolygons(points.tolist(), faces))
+    return wrong + (
+        [
+            f"{TRIM} meets the tub in {len(crossed)} places, one at {_points(tub)[tub.data.polygons[crossed[0][0]].vertices[0]]}"
+        ]
+        if crossed
+        else []
+    )
+
+
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     root = rig.empty("ROOT_Jet")
     build(root, int(sys.argv[1]) if len(sys.argv) > 1 else 0)
-    wrong = senses() + screens() + clearances()
+    wrong = senses() + screens() + clearances() + trim()
     controls = sum(1 for node in bpy.data.objects if node.get("ctrl_type"))
     print("\n".join(wrong) if wrong else f"{controls} controls, two screens and the canopy's room: right")
     return bool(wrong)

@@ -114,9 +114,9 @@ def outline():
 
 
 # The lips' saw teeth: how many, how deep, and the shares of the edge they
-# take up. The outer lip's stand as large as the doors'
-OUTER_LIP_TEETH = (8, 0.070, 0.055, 0.95)
-LOWER_LIP_TEETH = (9, 0.055, 0.05, 0.92)
+# take up. Few and large, as the doors' are
+OUTER_LIP_TEETH = (5, 0.110, 0.055, 0.95)
+LOWER_LIP_TEETH = (5, 0.085, 0.05, 0.92)
 
 
 def mouth(side=1):

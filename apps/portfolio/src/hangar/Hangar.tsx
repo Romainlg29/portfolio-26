@@ -1,15 +1,14 @@
-import { useThree } from "@react-three/fiber";
-import { type FC, type ReactNode, use, useLayoutEffect, useMemo } from "react";
+import { type FC, type ReactNode, use, useMemo } from "react";
 import type { Mesh, Object3D } from "three";
-import type { Scene } from "three/webgpu";
 import { useQuality } from "@/quality";
 import { readNumber } from "@/scene/extras";
 import { once } from "@/scene/once";
 import { useInstance } from "@/scene/useInstance";
 import { bakedModel } from "./bakedModel";
 import { Doors } from "./Doors";
+import { Environment } from "./Environment";
 import { Floor } from "./Floor";
-import { HangarContext, useHangar } from "./hangarContext";
+import { HangarContext } from "./hangarContext";
 import { showReflected } from "./layers";
 import { loadLighting } from "./Lighting";
 import { PlanarReflection } from "./PlanarReflection";
@@ -37,24 +36,6 @@ const loadCables = once(async (): Promise<Object3D> => {
 
   return cables;
 });
-
-/** Gives the hangar's light to what is lit as it is drawn: the jet. */
-const Environment: FC = () => {
-  const { lighting } = useHangar();
-  const scene = useThree((state) => state.scene) as unknown as Scene;
-
-  useLayoutEffect(() => {
-    scene.environmentNode = lighting
-      .shineFrom()
-      .mul(lighting.shareOfShine("jet"));
-
-    return () => {
-      scene.environmentNode = null;
-    };
-  }, [scene, lighting]);
-
-  return null;
-};
 
 const Cables: FC = () => <primitive object={use(loadCables())} />;
 

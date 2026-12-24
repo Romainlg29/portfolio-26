@@ -1,2 +1,2 @@
-export { loadEnvironment, loadModel, loadTexture } from "./files";
-export { onProgress } from "./progress";
+export { loadEnvironment, loadModel, loadTexture, loadTiled } from "./files";
+export { firstPicture, onProgress, reportFirstPicture } from "./progress";

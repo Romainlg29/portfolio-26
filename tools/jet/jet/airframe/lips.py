@@ -151,10 +151,7 @@ def _add_flat(shell, rings, normals):
 
 def _plain(points):
     """A place in the atlas without panel lines, by where a point stands."""
-    low, high = atlas.plain_strip()
-    across = (points[:, 2] + np.abs(points[:, 0])) / atlas.metres_across()
-    along = points[:, 1] / atlas.metres_across()
-    return np.stack([0.3 + across, np.clip((low + high) / 2 - 0.18 + along, low + 0.002, high)], 1)
+    return atlas.plain_uv(points[:, 2] + np.abs(points[:, 0]), points[:, 1])
 
 
 def _weld(shell, last, normals, around, side, detail):

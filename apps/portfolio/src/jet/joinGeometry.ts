@@ -1,0 +1,144 @@
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Matrix3,
+  type Matrix4,
+  type Mesh,
+  type MeshStandardMaterial,
+  Vector3,
+} from "three";
+
+/** A mesh, and where it stands in the frame it is joined in. */
+export type JoinedPart = { mesh: Mesh; matrix: Matrix4 };
+
+const LARGEST_BYTE = 255;
+const LARGEST_SIGNED_BYTE = 127;
+
+const point = new Vector3();
+const normalMatrix = new Matrix3();
+
+/** The attributes of all the parts, 32 bytes a point. */
+type Target = {
+  position: Float32Array;
+  normal: Int8Array;
+  uv: Float32Array;
+  /** The square root of the colour, which a byte holds better, then roughness */
+  paint: Uint8Array;
+  metalness: Float32Array;
+};
+
+const createTarget = (count: number): Target => ({
+  position: new Float32Array(count * 3),
+  normal: new Int8Array(count * 3),
+  uv: new Float32Array(count * 2),
+  paint: new Uint8Array(count * 4),
+  metalness: new Float32Array(count),
+});
+
+const writePlaces = (
+  target: Target,
+  { mesh, matrix }: JoinedPart,
+  start: number,
+): void => {
+  const { position, normal } = mesh.geometry.attributes;
+
+  normalMatrix.getNormalMatrix(matrix);
+
+  for (let i = 0; i < position!.count; i += 1) {
+    const at = (start + i) * 3;
+
+    point.fromBufferAttribute(position!, i).applyMatrix4(matrix);
+    target.position[at] = point.x;
+    target.position[at + 1] = point.y;
+    target.position[at + 2] = point.z;
+
+    point.fromBufferAttribute(normal!, i).applyNormalMatrix(normalMatrix);
+    target.normal[at] = Math.round(point.x * LARGEST_SIGNED_BYTE);
+    target.normal[at + 1] = Math.round(point.y * LARGEST_SIGNED_BYTE);
+    target.normal[at + 2] = Math.round(point.z * LARGEST_SIGNED_BYTE);
+  }
+};
+
+const writeFinish = (
+  target: Target,
+  { mesh }: JoinedPart,
+  start: number,
+): void => {
+  const { position, uv, color } = mesh.geometry.attributes;
+  const material = mesh.material as MeshStandardMaterial;
+  const { r: red, g: green, b: blue } = material.color;
+  const roughness = Math.round(material.roughness * LARGEST_BYTE);
+
+  for (let i = 0; i < position!.count; i += 1) {
+    const at = (start + i) * 4;
+    // What the model darkens where its parts meet
+    const share = color ? color.getX(i) : 1;
+
+    target.paint[at] = Math.round(Math.sqrt(red * share) * LARGEST_BYTE);
+    target.paint[at + 1] = Math.round(Math.sqrt(green * share) * LARGEST_BYTE);
+    target.paint[at + 2] = Math.round(Math.sqrt(blue * share) * LARGEST_BYTE);
+    target.paint[at + 3] = roughness;
+    target.metalness[start + i] = material.metalness;
+
+    if (uv) {
+      target.uv[(start + i) * 2] = uv.getX(i);
+      target.uv[(start + i) * 2 + 1] = uv.getY(i);
+    }
+  }
+};
+
+const cornersOf = ({ mesh }: JoinedPart): number =>
+  mesh.geometry.index?.count ?? mesh.geometry.attributes.position!.count;
+
+/** A part's triangles, turned back round when its matrix mirrors them. */
+const writeTriangles = (
+  target: Uint32Array,
+  { mesh, matrix }: JoinedPart,
+  at: number,
+  start: number,
+): void => {
+  const { index } = mesh.geometry;
+  const isMirrored = matrix.determinant() < 0;
+  const count = cornersOf({ mesh, matrix });
+
+  for (let i = 0; i < count; i += 1) {
+    const corner = i % 3;
+    const read = isMirrored && corner > 0 ? i + 3 - corner * 2 : i;
+
+    target[at + i] = start + (index ? index.getX(read) : read);
+  }
+};
+
+/** Joins parts into one geometry, each point knowing the finish it had. */
+export const joinGeometry = (parts: readonly JoinedPart[]): BufferGeometry => {
+  let points = 0;
+  let corners = 0;
+
+  for (const part of parts) {
+    points += part.mesh.geometry.attributes.position!.count;
+    corners += cornersOf(part);
+  }
+
+  const target = createTarget(points);
+  const triangles = new Uint32Array(corners);
+  const geometry = new BufferGeometry();
+  let start = 0;
+  let at = 0;
+
+  for (const part of parts) {
+    writePlaces(target, part, start);
+    writeFinish(target, part, start);
+    writeTriangles(triangles, part, at, start);
+    start += part.mesh.geometry.attributes.position!.count;
+    at += cornersOf(part);
+  }
+
+  geometry.setIndex(new BufferAttribute(triangles, 1));
+  geometry.setAttribute("position", new BufferAttribute(target.position, 3));
+  geometry.setAttribute("normal", new BufferAttribute(target.normal, 3, true));
+  geometry.setAttribute("uv", new BufferAttribute(target.uv, 2));
+  geometry.setAttribute("paint", new BufferAttribute(target.paint, 4, true));
+  geometry.setAttribute("metalness", new BufferAttribute(target.metalness, 1));
+
+  return geometry;
+};

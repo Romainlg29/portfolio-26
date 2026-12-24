@@ -1,15 +1,19 @@
 import { EdgesGeometry, type Mesh, type Object3D, Vector3 } from "three";
 import type { Painter } from "@/consoles";
+import { readNumber } from "@/scene/extras";
 import { meshesOf } from "@/scene/meshesOf";
 
 /** Edges flatter than this are the skin's own curve, not a line of the jet. */
 const CREASE_DEGREES = 32;
-/** The jet's length, nose to tail, and its middle along it, in metres. */
-export const LENGTH_METERS = 18.05;
-const MIDDLE_Z = -0.6;
-
-/** The jet from above: pairs of points, `x, z` in metres. */
-export type Blueprint = Float32Array;
+/** The jet from above. */
+export type Blueprint = {
+  /** Pairs of points, `x, z` in metres */
+  lines: Float32Array;
+  lengthMeters: number;
+  spanMeters: number;
+  /** Half way from its nose to its tail */
+  middleZ: number;
+};
 
 const start = new Vector3();
 const end = new Vector3();
@@ -37,31 +41,41 @@ export const traceBlueprint = (model: Object3D): Blueprint => {
   model.updateWorldMatrix(true, true);
   for (const mesh of meshesOf(model)) traceMesh(mesh, lines);
 
-  return new Float32Array(lines);
+  const root = model.getObjectByName("ROOT_Jet")!;
+  const along = lines.filter((_place, index) => index % 2 === 1);
+  const nose = along.reduce((least, place) => Math.min(least, place));
+  const tail = along.reduce((most, place) => Math.max(most, place));
+
+  return {
+    lines: new Float32Array(lines),
+    lengthMeters: readNumber(root, "length_m"),
+    spanMeters: readNumber(root, "span_m"),
+    middleZ: (nose + tail) / 2,
+  };
 };
 
 /** Draws it nose up round a point, `length` units long. */
 export const paintBlueprint = (
   painter: Painter,
-  blueprint: Blueprint,
+  { lines, lengthMeters, middleZ }: Blueprint,
   center: { x: number; y: number },
   length: number,
 ): void => {
-  const scale = length / LENGTH_METERS;
+  const scale = length / lengthMeters;
   const { context } = painter;
 
   context.strokeStyle = "#8d9298";
   context.lineWidth = 0.7;
   context.beginPath();
 
-  for (let i = 0; i < blueprint.length; i += 4) {
+  for (let i = 0; i < lines.length; i += 4) {
     context.moveTo(
-      center.x + blueprint[i]! * scale,
-      center.y + (blueprint[i + 1]! - MIDDLE_Z) * scale,
+      center.x + lines[i]! * scale,
+      center.y + (lines[i + 1]! - middleZ) * scale,
     );
     context.lineTo(
-      center.x + blueprint[i + 2]! * scale,
-      center.y + (blueprint[i + 3]! - MIDDLE_Z) * scale,
+      center.x + lines[i + 2]! * scale,
+      center.y + (lines[i + 3]! - middleZ) * scale,
     );
   }
 

@@ -14,7 +14,7 @@ export const callouts: readonly Callout[] = [
   {
     id: "nose",
     label: "Nose",
-    at: new Vector3(0, -0.12, -9.4),
+    at: new Vector3(0, -0.03, -8.9),
     toLabel: [26, -58],
   },
   {

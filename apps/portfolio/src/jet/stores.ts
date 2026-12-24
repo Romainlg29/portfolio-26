@@ -1,5 +1,6 @@
 import { Group, InstancedMesh, type Matrix4, type Object3D } from "three";
 import { meshesOf } from "@/scene/meshesOf";
+import { Finishes, joinByFinish, partIn } from "./joinByFinish";
 import { hardpointName, type StoreKind } from "./loadouts";
 
 /** The visible parts' rule for the bay hides it by this name. */
@@ -39,8 +40,10 @@ const placesOf = (
   });
 };
 
+const finishes = new Finishes();
+
 /**
- * Hangs a loadout in the bay: one instanced mesh for each part of a kind,
+ * Hangs a loadout in the bay: one instanced mesh for each finish of a kind,
  * however many of it there are.
  */
 export const hangStores = (
@@ -51,27 +54,20 @@ export const hangStores = (
   const group = new Group();
 
   group.name = GROUP_NAME;
+  library.updateWorldMatrix(true, true);
 
   for (const kind of new Set(stores)) {
     if (kind === null) continue;
 
     const store = findStore(library, kind);
     const places = placesOf(jet, stores, kind);
+    const parts = meshesOf(store).map((mesh) => partIn(mesh, store));
 
-    store.updateWorldMatrix(true, true);
-
-    const toStore = store.matrixWorld.clone().invert();
-
-    for (const mesh of meshesOf(store)) {
-      const part = toStore.clone().multiply(mesh.matrixWorld);
-      const instances = new InstancedMesh(
-        mesh.geometry,
-        mesh.material,
-        places.length,
-      );
+    for (const { geometry, material } of joinByFinish(parts, finishes)) {
+      const instances = new InstancedMesh(geometry, material, places.length);
 
       for (const [index, place] of places.entries()) {
-        instances.setMatrixAt(index, place.clone().multiply(part));
+        instances.setMatrixAt(index, place);
       }
       group.add(instances);
     }

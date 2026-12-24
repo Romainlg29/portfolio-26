@@ -1,5 +1,9 @@
 import { lighting as manifest } from "virtual:assets";
-import type { Texture } from "three";
+import {
+  DataTexture,
+  EquirectangularReflectionMapping,
+  type Texture,
+} from "three";
 import { Fn, If, mix, pmremTexture, texture, uniform, uv } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { loadEnvironment, loadTexture } from "@/loading";
@@ -7,6 +11,11 @@ import { once } from "@/scene/once";
 
 const FOLDER = "/textures/hangar";
 const LIGHTMAP_UV = 1;
+/** Of the baked day, what the room takes: the gap is bright, not the walls. */
+const DAY_SHARES = new Map([
+  ["hangar", 0.4],
+  ["floor", 0.4],
+]);
 
 /** The hangar's two lights: under its strips, and by day, its doors open. */
 export type LightState = "lit" | "daylight";
@@ -26,6 +35,19 @@ const readManifest = () => {
   }
 
   return manifest;
+};
+
+/**
+ * A dark sky, for the day's until it is fetched. Two readers of one texture
+ * are built as one, so the night's own would leave the jet in it by day.
+ */
+const createDarkSky = (): Texture => {
+  const sky = new DataTexture(new Uint8Array(64 * 32 * 4), 64, 32);
+
+  sky.mapping = EquirectangularReflectionMapping;
+  sky.needsUpdate = true;
+
+  return sky;
 };
 
 /** Loads all the light of a state. */
@@ -56,6 +78,7 @@ export class Lighting {
   readonly daylight = uniform(0);
 
   protected readonly _lit: BakedLight;
+  protected readonly _darkSky = createDarkSky();
   protected readonly _dayEnvironments: Reader[] = [];
   protected readonly _dayMaps = new Map<Reader, string>();
   protected _day: Promise<void> | null = null;
@@ -79,11 +102,14 @@ export class Lighting {
     const nightLight = texture(lit.texture, uv(LIGHTMAP_UV));
     const dayLight = texture(lit.texture, uv(LIGHTMAP_UV));
 
+    const dayScale =
+      (states.daylight.maps[name]?.scale ?? 0) * (DAY_SHARES.get(name) ?? 1);
+
     this._dayMaps.set(dayLight, name);
 
     return this._between(
       nightLight.rgb.mul(lit.scale),
-      dayLight.rgb.mul(states.daylight.maps[name]?.scale ?? 0),
+      dayLight.rgb.mul(dayScale),
     );
   }
 
@@ -106,7 +132,7 @@ export class Lighting {
   shineFrom(direction?: Node<"vec3">, roughness?: Node<"float">): Node<"vec3"> {
     const { environment } = this._lit;
     const night = pmremTexture(environment, direction, roughness);
-    const day = pmremTexture(environment, direction, roughness);
+    const day = pmremTexture(this._darkSky, direction, roughness);
 
     this._dayEnvironments.push(day);
 

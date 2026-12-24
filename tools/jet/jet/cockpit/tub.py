@@ -157,7 +157,7 @@ def _console_bodies(part, detail):
         cover = prism(round_rectangle(length, 0.17, 0.02, detail.pick(4, 2, 1)), 0.007, 0.0022, detail.bevel)
         spot = basis((-layout.CONSOLE_INNER_X + 0.004, middle, 0.235), (0, 1, 0), (0, 0, 1))
         _both_sides(part, cover.at(spot), "Cockpit_Grey")
-        places = corner_places(length, 0.17, 0.012, 0.006, 1)
+        places = corner_places(length, 0.17, 0.012, 0.006)
         for matrix in (spot, basis((layout.CONSOLE_INNER_X - 0.004, middle, 0.235), (0, -1, 0), (0, 0, 1))):
             screws(part, matrix, places, detail)
 
@@ -178,7 +178,9 @@ PAD_CORNER = 0.026
 
 def _wall_pad(start, end, detail):
     """A padded panel with its corners cut, off the right wall."""
-    y = np.concatenate([[start], np.linspace(start + PAD_CORNER, end - PAD_CORNER, detail.pick(4, 2, 2)), [end]])
+    y = np.concatenate(
+        [[start], np.linspace(start + PAD_CORNER, end - PAD_CORNER, detail.pick(4, 2, 2)), [end]]
+    )
     low = np.full_like(y, layout.CONSOLE_Z + 0.030)
     high = layout.ledge_z(y) - 0.044
     low[[0, -1]] += PAD_CORNER
@@ -191,7 +193,9 @@ def _wall_pad(start, end, detail):
         rings.append(np.stack([_wall_x(along) + 0.001 - lift, along, height], 1))
     pad = grid(np.stack(rings), closed=True)
     first, count, last = len(pad.vertices) - len(outline), len(y), len(outline) - 1
-    pad.faces += [(first + k, first + last - k, first + last - k - 1, first + k + 1) for k in range(count - 1)]
+    pad.faces += [
+        (first + k, first + last - k, first + last - k - 1, first + k + 1) for k in range(count - 1)
+    ]
     return pad
 
 
@@ -206,7 +210,9 @@ def _wall_pads(part, detail):
             for at in (start + 0.005, end - 0.005):
                 for height in (layout.CONSOLE_Z + 0.035, float(layout.ledge_z(at)) - 0.049):
                     spot = (side * (float(_wall_x(at)) + 0.0005), at, height)
-                    screws(part, basis(spot, (0, side, 0), (0, 0, 1)), [(0, 0)], detail, 0.0032, "Metal_Steel")
+                    screws(
+                        part, basis(spot, (0, side, 0), (0, 0, 1)), [(0, 0)], detail, 0.0032, "Metal_Steel"
+                    )
     if detail.is_hero:
         _wall_lights(part, detail)
 
@@ -284,7 +290,7 @@ def _footwell(part, detail):
             (across * 1.05, y - 0.05, 0.15),
             (across * 0.9, 4.9 + 0.02 * (index % 3), 0.44),
         ]
-        part.add(tube(run, 0.007 + 0.002 * (index % 2), detail.sides(8), detail.steps(12)), "Hose_Rubber")
+        part.add(tube(run, 0.007 + 0.002 * (index % 2), detail.sides(7), detail.steps(9)), "Hose_Rubber")
 
 
 def _pedestal(part, detail):
@@ -326,7 +332,7 @@ def _bulkhead(part, detail):
     for height in (-0.10, 0.18, high - 0.03):
         beam = box((2 * wide - 0.02, 0.018, 0.024), (0, behind + 0.008, height), 0.004, detail.bevel)
         part.add(beam.at(seat), "Cockpit_Grey")
-        if detail.is_hero:
+        if height > 0.2 and detail.is_hero:
             face = seat @ basis((0, behind + 0.017, height), (-1, 0, 0), (0, 0, 1))
             screws(
                 part,

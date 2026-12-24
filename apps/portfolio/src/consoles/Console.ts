@@ -7,6 +7,9 @@ import { layout } from "./theme";
 /** Draws a page, and returns how tall its body is, for it to scroll. */
 export type Paint = (painter: Painter, scroll: number) => number;
 
+/** About a row: how far the arrow keys scroll to find another. */
+const STEP_UNITS = 60;
+
 const drawNothing: Paint = () => 0;
 
 /**
@@ -124,12 +127,28 @@ export class Console {
     return region;
   }
 
-  /** Moves the arrow keys' place by one. */
+  /**
+   * Moves the arrow keys' place by one, and the page with it: from none it
+   * starts under the tabs, and past the last in sight it brings in the next.
+   */
   focusNext(step: 1 | -1): void {
-    const region = nextRegion(this._painter.regions, this._focusedId, step);
+    const { regions } = this._painter;
+    const body = regions.filter(({ y, height }) => y + height > layout.bodyY);
+    const edge = step === 1 ? body.at(-1) : body[0];
+
+    if (edge !== undefined && edge.id === this._focusedId) {
+      this.scrollBy(step * STEP_UNITS);
+      this.flush();
+    }
+
+    const region =
+      this._focusedId === null && step === 1
+        ? (body[0] ?? regions[0])
+        : nextRegion(regions, this._focusedId, step);
 
     this._hoveredId = null;
     this._focusedId = region?.id ?? null;
+    if (region) this._bringIn(region);
     this.refresh();
   }
 
@@ -157,6 +176,17 @@ export class Console {
 
     this._scroll = scroll;
     this.refresh();
+  }
+
+  /** Scrolls a row cut by the page's edge into sight. */
+  protected _bringIn({ y, height }: Region): void {
+    const bottom = this._height - layout.footer;
+
+    if (y < layout.bodyY && y + height > layout.bodyY) {
+      this.scrollBy(y - layout.bodyY);
+    } else if (y < bottom && y + height > bottom) {
+      this.scrollBy(y + height - bottom);
+    }
   }
 
   dispose(): void {

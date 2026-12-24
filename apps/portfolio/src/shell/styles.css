@@ -47,14 +47,20 @@ a {
 }
 
 /* The hangar has its own links: this one comes back for the keyboard */
+.spoken,
 [data-ready] .skip:not(:focus-visible),
 [data-view="text"] .skip {
   width: 1px;
   height: 1px;
+  margin: 0;
   padding: 0;
   border: 0;
   overflow: hidden;
   clip-path: inset(50%);
+}
+
+.spoken {
+  position: fixed;
 }
 
 /* The text: the whole page, or behind the hangar for who cannot see it */
@@ -325,6 +331,7 @@ a {
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
+  background: linear-gradient(90deg, rgb(0 0 0 / 0%), rgb(0 0 0 / 72%) 64px);
   font-size: 15px;
 }
 

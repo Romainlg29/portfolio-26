@@ -25,8 +25,6 @@ export type Quality = {
   reflectedJetLevel: JetLevel;
   /** The reflection's size, as a share of the canvas */
   reflectionScale: number;
-  /** Samples of the reflection a pixel of the floor takes */
-  reflectionSamples: number;
   /** A console's width, in pixels */
   consoleWidthPixels: number;
 };
@@ -39,7 +37,6 @@ const TIERS: Readonly<Record<QualityTier, Quality>> = {
     finestJetLevel: 0,
     reflectedJetLevel: 2,
     reflectionScale: 0.5,
-    reflectionSamples: 8,
     consoleWidthPixels: 2048,
   },
   medium: {
@@ -47,9 +44,8 @@ const TIERS: Readonly<Record<QualityTier, Quality>> = {
     maximumPixelRatio: 2,
     antialias: true,
     finestJetLevel: 1,
-    reflectedJetLevel: 3,
-    reflectionScale: 0.35,
-    reflectionSamples: 6,
+    reflectedJetLevel: 2,
+    reflectionScale: 0.5,
     consoleWidthPixels: 1536,
   },
   low: {
@@ -57,9 +53,8 @@ const TIERS: Readonly<Record<QualityTier, Quality>> = {
     maximumPixelRatio: 1.5,
     antialias: false,
     finestJetLevel: 1,
-    reflectedJetLevel: 3,
-    reflectionScale: 0.25,
-    reflectionSamples: 4,
+    reflectedJetLevel: 2,
+    reflectionScale: 0.35,
     consoleWidthPixels: 1280,
   },
 };

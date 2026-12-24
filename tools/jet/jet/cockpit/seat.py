@@ -84,7 +84,8 @@ def _rails(part, seat, detail):
         _pair(part, shoe, "Cockpit_MetalDark", seat)
         bridge = box((0.30, 0.016, 0.034), (0, -0.098, height), 0.004, detail.bevel)
         part.add(bridge.at(seat), "Cockpit_Grey")
-    for x in np.linspace(-0.40, 0.75, detail.pick(24, 0, 0)):
+    # The seat hides them lower down
+    for x in np.linspace(0.35, 0.75, detail.pick(9, 0, 0)):
         for side in (-1, 1):
             spot = seat @ basis((side * 0.1625, -0.130, x), (0, 1, 0), (0, 0, side))
             screws(part, spot, [(0, 0)], detail, 0.0030, "Cockpit_MetalDark")

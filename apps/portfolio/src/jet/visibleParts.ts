@@ -1,4 +1,5 @@
-import type { Object3D } from "three";
+import type { Mesh, Object3D } from "three";
+import { SheerMaterial } from "./SheerMaterial";
 
 /** Which of the jet's insides can be seen. */
 export type Openings = {
@@ -7,30 +8,61 @@ export type Openings = {
   isBayOpen: boolean;
 };
 
-const NEVER = /^(?:CKPT_Hit|SNS_Radar|GUN_)/;
-const COCKPIT = /^CKPT_/;
-const BAY = /^(?:BAY_|DOOR_BayInside_|HP_Bay_)/;
-/** What the pilot cannot see from the seat */
-const UNDERSIDE = /^(?:GEAR_|NOZ_|ENG_|DOOR_|LIGHT_)/;
+/** Where a part is, as far as seeing it goes. */
+export type PartPlace = "hidden" | "cockpit" | "bay" | "underside" | "outside";
+
+const PLACES: readonly (readonly [PartPlace, RegExp])[] = [
+  ["hidden", /^(?:CKPT_Hit|SNS_Radar|GUN_)/],
+  ["cockpit", /^CKPT_/],
+  ["bay", /^(?:BAY_|DOOR_BayInside_|HP_Bay_)/],
+  // What the pilot cannot see from the seat
+  ["underside", /^(?:GEAR_|NOZ_|ENG_|DOOR_|LIGHT_)/],
+];
+
+/** Where a part is, by its name. */
+export const placeOf = (name: string): PartPlace =>
+  PLACES.find(([, pattern]) => pattern.test(name))?.[0] ?? "outside";
 
 /**
  * Whether a part can be seen. The jet's insides are half its draws, and are
  * behind a skin or gold glass until something opens.
  */
 export const isPartSeen = (name: string, openings: Openings): boolean => {
-  if (NEVER.test(name)) return false;
-  if (COCKPIT.test(name)) return openings.isInCockpit || openings.isCanopyOpen;
-  if (BAY.test(name)) return openings.isBayOpen && !openings.isInCockpit;
+  const { isInCockpit, isCanopyOpen, isBayOpen } = openings;
 
-  return !(openings.isInCockpit && UNDERSIDE.test(name));
+  const isSeen: Readonly<Record<PartPlace, boolean>> = {
+    hidden: false,
+    cockpit: isInCockpit || isCanopyOpen,
+    bay: isBayOpen && !isInCockpit,
+    underside: !isInCockpit,
+    outside: true,
+  };
+
+  return isSeen[placeOf(name)];
 };
 
-const isHiddenByDefault = (node: Object3D): boolean =>
+/** Whether the model itself says a part is not to be drawn. */
+export const isHiddenByDefault = (node: Object3D): boolean =>
   (node.userData as { visible_default?: boolean }).visible_default === false;
 
-/** Shows the parts that can be seen, and none of the others. */
+/** The canopy's glass outside, and the one the pilot sees from the inside. */
+const OUTER_GLASS = "Canopy_Glass_Gold";
+const INNER_GLASS = "Canopy_Glass_Inner";
+
+/**
+ * Shows the parts that can be seen, and none of the others. With no cockpit
+ * drawn under it the canopy is black, as gold film is from a dark hangar.
+ */
 export const showParts = (model: Object3D, openings: Openings): void => {
+  const isCockpitSeen = openings.isInCockpit || openings.isCanopyOpen;
+
   model.traverse((node) => {
     node.visible = !isHiddenByDefault(node) && isPartSeen(node.name, openings);
+
+    const { material } = node as Partial<Mesh>;
+
+    if (!(material instanceof SheerMaterial)) return;
+    if (material.name === OUTER_GLASS) material.hideInside(!isCockpitSeen);
+    if (material.name === INNER_GLASS) node.visible = isCockpitSeen;
   });
 };

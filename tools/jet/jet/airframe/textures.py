@@ -21,35 +21,55 @@ SHARP = 2
 # A tile for the app to lay over the atlas close up, and its size
 DETAIL_NAME, DETAIL_METERS = "airframe_detail_normal.png", 0.40
 
-# Metres
-GROOVE_WIDTH, GROOVE_DEPTH = 0.0075, 0.0016
-TAPE_HEIGHT = 0.00025
-FASTENER_RADIUS, FASTENER_DEPTH = 0.0046, 0.0005
+# Metres. A line is never thinner than this many texels, or it would break up
+GROOVE_WIDTH, GROOVE_DEPTH, FEWEST_TEXELS = 0.0055, 0.0005, 1.35
+FASTENER_RADIUS, FASTENER_DEPTH = 0.0042, 0.0002
+# One seam in so many shows its fasteners: the others are filled over
+FASTENED = 3
 
 
 class Noise:
-    """Smooth random fields over the atlas, about 0 with a spread near 1."""
+    """Smooth random fields over both skins, about 0 with a spread near 1. They
+    are laid out in metres, whatever the atlas's scale is there."""
 
-    def __init__(self, seed):
+    LATTICE, FINER = 384, 4
+
+    def __init__(self, seed, across, along):
         self.random = np.random.default_rng(seed)
-        self.metres = atlas.metres_across()
+        self.across, self.along = across, along
 
     def field(self, across, along=None):
         """Blobs this many metres across the jet, and along it."""
         along = along or across
-        cells = [min(max(int(self.metres / scale), 2), SIZE) for scale in (along, across)]
-        grid = self.random.normal(0, 1, cells).astype(np.float32)
-        if cells == [SIZE, SIZE]:
-            return grid
-        made = Image.fromarray(grid).resize((SIZE, SIZE), Image.BICUBIC)
-        made = np.asarray(made)
-        return made / made.std()
+        side = self.LATTICE * self.FINER
+        lattice = self.random.normal(0, 1, (self.LATTICE,) * 2).astype(np.float32)
+        wrapped = Image.fromarray(np.pad(lattice, 4, mode="wrap"))
+        tile = np.asarray(wrapped.resize((side + 8 * self.FINER,) * 2, Image.BICUBIC))
+        tile = tile[4 * self.FINER : -4 * self.FINER, 4 * self.FINER : -4 * self.FINER]
+        column = np.mod(self.across * (self.FINER / across), side)
+        row = np.mod(self.along * (self.FINER / along), side)
+        return _between_texels(tile / tile.std(), row, column)
 
     def cloudy(self, across, octaves=4, along=None):
-        total = np.zeros((SIZE, SIZE), np.float32)
+        total = np.zeros_like(self.across)
         for octave in range(octaves):
             total += self.field(across / 2**octave, along and along / 2**octave) * 0.55**octave
         return total / total.std()
+
+    def grain(self):
+        """As fine as the texels."""
+        return self.random.normal(0, 1, self.across.shape).astype(np.float32)
+
+
+def _between_texels(tile, row, column):
+    """A wrapping tile read at fractions of its texels."""
+    side = len(tile)
+    i, j = row.astype(np.int32), column.astype(np.int32)
+    v, u = row - i, column - j
+    i, j = i % side, j % side
+    below, right = (i + 1) % side, (j + 1) % side
+    top = tile[i, j] * (1 - u) + tile[i, right] * u
+    return top * (1 - v) + (tile[below, j] * (1 - u) + tile[below, right] * u) * v
 
 
 class Drawing:
@@ -60,19 +80,27 @@ class Drawing:
         self.scale = SIZE * sharp
         self.image = Image.new("L", (self.scale, self.scale), 0)
         self.pen = ImageDraw.Draw(self.image)
-        self.per_metre = SIZE * sharp / atlas.metres_across()
 
     def _places(self, points, upper):
         return atlas.uv(points[:, 0], points[:, 1], upper) * self.scale - 0.5
 
-    def line(self, points, upper, width, value=255, closed=False):
+    def _pixels(self, metres, y, fewest=0.0):
+        """A width at a station, which the atlas's scale there gives."""
+        return np.maximum(metres * atlas.texels_per_metre(y), fewest) * self.sharp
+
+    def line(self, points, upper, width, value=255, closed=False, fewest=0.0):
         points = _dense(np.vstack([points, points[:1]]) if closed else points)
-        places = [tuple(p) for p in self._places(points, upper)]
-        self.pen.line(places, fill=value, width=max(round(width * self.per_metre), 1), joint="curve")
+        places = self._places(points, upper)
+        wide = np.maximum(np.round(self._pixels(width, points[:, 1], fewest)), 1).astype(int)
+        for start, end, pixels in zip(places, places[1:], wide):
+            self.pen.line([tuple(start), tuple(end)], fill=value, width=int(pixels))
+        for (x, y), pixels in zip(places, wide):
+            if pixels > 2:
+                r = (pixels - 1) / 2
+                self.pen.ellipse((x - r, y - r, x + r, y + r), fill=value)
 
     def dots(self, points, upper, radius, value=255):
-        r = radius * self.per_metre
-        for x, y in self._places(points, upper):
+        for (x, y), r in zip(self._places(points, upper), self._pixels(radius, points[:, 1], 0.7)):
             self.pen.ellipse((x - r, y - r, x + r, y + r), fill=value)
 
     def fill(self, points, upper, value=255):
@@ -110,22 +138,26 @@ def _skin_joints(upper):
 
 def _draw():
     """Every drawn layer, 0 to 1."""
-    grooves, tape, dots = Drawing(), Drawing(1), Drawing()
+    grooves, tape, dots, bright = Drawing(), Drawing(1), Drawing(), Drawing()
     patches, marks, streaks = Drawing(1), Drawing(), Drawing(1)
     random = np.random.default_rng(5)
+    thin = {"fewest": FEWEST_TEXELS}
     for upper in (True, False):
-        for joint in _skin_joints(upper):
+        for index, joint in enumerate(_skin_joints(upper)):
             if joint.groove:
-                grooves.line(joint.points, upper, GROOVE_WIDTH)
+                grooves.line(joint.points, upper, GROOVE_WIDTH, **thin)
             if joint.tape:
                 tape.line(joint.points, upper, joint.tape)
-            if joint.pitch:
+            # Both sides of the jet alike: they come in pairs
+            if joint.pitch and (joint.loose or index // 2 % FASTENED == 0):
                 for row in _fastener_rows(joint, 0.017 + 0.3 * joint.tape):
                     dots.dots(row, upper, FASTENER_RADIUS)
+                    worn = row[random.random(len(row)) < 0.10]
+                    if len(worn):
+                        bright.dots(worn, upper, FASTENER_RADIUS * 0.8)
         for hatch in panels.hatches(upper):
-            grooves.line(hatch, upper, GROOVE_WIDTH * 0.8, 200, closed=True)
+            grooves.line(hatch, upper, GROOVE_WIDTH * 0.8, 220, closed=True, **thin)
             middle = hatch.mean(0)
-            dots.dots(_dense(np.vstack([hatch, hatch[:1]]) * 0.86 + middle * 0.14, 0.04), upper, FASTENER_RADIUS * 0.9)
             _bleed(streaks, middle - (0, np.ptp(hatch[:, 1]) / 2), upper, random, 0.5)
         for outline, amount in panels.repaired(upper):
             patches.fill(outline, upper, int(128 + 127 * amount))
@@ -139,12 +171,62 @@ def _draw():
     patch = patches.array(1.2)
     return {
         "groove": grooves.array(),
-        "tape": tape.array(0.6),
+        # Soft at its edges: a hard one reads as a tube laid on the skin
+        "tape": tape.array(3.5),
         "dots": dots.array(),
+        "bright": bright.array(),
         "patch": np.where(patch > 0, patch * 2 - 1, 0) * (patch > 0),
         "marks": marks.array(),
         "streaks": streaks.array(2.2),
+        "panel": _panels(random),
     }
+
+
+def _panels(random):
+    """A shade of its own for every panel between the seams: -1 to 1."""
+    walls = Drawing(1)
+    for upper in (True, False):
+        for joint in _skin_joints(upper):
+            if joint.groove:
+                walls.line(joint.points, upper, 0, fewest=2)
+        # The seams end on the centre line too, but the skin runs on across it
+        for cut in (each for each in panels.cuts(upper) if np.abs(each[:, 0]).max() > 0):
+            walls.line(cut, upper, 0, fewest=2)
+            walls.line(panels.mirrored(cut), upper, 0, fewest=2)
+    label = _labelled(np.asarray(walls.image) > 0)
+    _, label = np.unique(label, return_inverse=True)
+    label = label.reshape(SIZE, SIZE)
+    # A small hatch keeps near its neighbours, or it would stand out as a patch
+    size = np.bincount(label.ravel()) / 90_000
+    shades = (random.uniform(-1, 1, len(size)) * np.clip(size, 0.3, 1)).astype(np.float32)
+    # The walls themselves, the first label, take a neighbour's under the seam
+    for _ in range(3):
+        for axis, step in itertools.product((0, 1), (1, -1)):
+            label = np.where(label == 0, np.roll(label, step, axis), label)
+    levels = Image.fromarray(np.round(127.5 + 127.5 * shades[label]).astype(np.uint8))
+    return np.asarray(levels.filter(ImageFilter.BoxBlur(1)), np.float32) / 127.5 - 1
+
+
+def _labelled(walls, sweeps=60):
+    """A number for every region the walls enclose, 0 for the walls: numbers
+    spread along rows and columns until none changes."""
+    label = np.where(walls, 0, np.arange(1, walls.size + 1).reshape(walls.shape))
+    for _ in range(sweeps):
+        before = label
+        label = _spread(_spread(label).T).T
+        if (label == before).all():
+            break
+    return label
+
+
+def _spread(label):
+    """The largest number of each unbroken run in a row, all along it."""
+    flat, edge = label.ravel(), np.zeros(label.shape, bool)
+    edge[:, 0] = True
+    edge[:, 1:] = (label[:, 1:] == 0) != (label[:, :-1] == 0)
+    starts = np.flatnonzero(edge.ravel())
+    most = np.maximum.reduceat(flat, starts)
+    return np.repeat(most, np.diff(np.append(starts, flat.size))).reshape(label.shape)
 
 
 def _bleed(streaks, start, upper, random, strength):
@@ -179,12 +261,12 @@ def _wear(x, y, upper, noise):
     )
     leading = np.exp(-np.maximum(edge, 0) / 0.16)
     walk = np.exp(-(((np.abs(x) - 1.95) / 0.42) ** 2)) * _between(y, -4.6, 1.6)
-    sill = np.exp(-(((np.abs(x) - 0.78) / 0.20) ** 2)) * _between(y, 2.4, 5.6)
+    sill = np.exp(-(((np.abs(x) - 0.86) / 0.18) ** 2)) * _between(y, 2.4, 5.6)
     hands = np.where(upper, np.maximum(walk, sill), 0.0)
     flank = np.exp(-(((np.abs(x) - 0.92) / 0.18) ** 2)) * _between(y, 4.8, 7.2)
     hands = np.where(upper, hands, 0.8 * flank)
-    scuffs = np.clip(noise.cloudy(0.22, 4) * 0.45 + 0.45, 0, 1)
-    return leading * (0.65 + 0.35 * np.clip(noise.cloudy(0.3, 3), -1, 1)), hands * scuffs
+    scuffs = np.clip(noise.cloudy(0.30, 2, along=0.6) * 0.45 + 0.45, 0, 1)
+    return leading * (0.65 + 0.35 * np.clip(noise.cloudy(0.3, 2, along=0.9), -1, 1)), hands * scuffs
 
 
 def _between(value, low, high, soft=0.5):
@@ -192,74 +274,84 @@ def _between(value, low, high, soft=0.5):
 
 
 def _places():
-    """Planform metres for every texel, and which skin it is on."""
-    x_up, y_up, on_up = atlas.planform(True)
-    x_low, y_low, _ = atlas.planform(False)
-    return np.where(on_up, x_up, x_low), np.where(on_up, y_up, y_low), on_up
+    """Planform metres for every texel, its place unrolled, and which skin it is on."""
+    upper, lower = atlas.planform(True), atlas.planform(False)
+    on = upper[3]
+    x, y, length = (np.where(on, one, other) for one, other in zip(upper[:3], lower[:3]))
+    # The two skins are far apart in the noise, as they are on the jet
+    return x, y, np.where(on, length, length + 20), on
 
 
 def make():
     """The base colour, normal and ORM maps, as arrays from 0 to 1."""
-    noise = Noise(11)
+    x, y, length, upper = _places()
+    noise = Noise(11, length, y)
     drawn = _draw()
-    x, y, upper = _places()
     leading, hands = _wear(x, y, upper, noise)
     soot = np.where(upper, np.clip((-5.4 - y) / 1.6, 0, 1) * np.clip((1.75 - np.abs(x)) / 0.4, 0, 1), 0)
-    flow = noise.cloudy(0.05, 3, along=0.9)
-    broad, middle, grain = noise.cloudy(1.6, 3), noise.cloudy(0.28, 4), noise.cloudy(0.016, 2)
-    speckle = noise.field(0.006)
+    # Wiped and blown along the body, then slow drifts, then the spray's grain
+    fields = noise.cloudy(1.6, 2), noise.cloudy(0.045, 2, along=0.9), noise.field(0.011), noise.grain()
     height = _height(drawn, noise, y)
     return (
-        _base_color(drawn, leading, hands, soot, (broad, middle, flow, grain, speckle)),
-        _normals(height),
-        _orm(drawn, leading, hands, soot, (broad, middle, flow, grain, speckle)),
+        _base_color(drawn, leading, hands, soot, upper & (shape.canopy_z(x, y) > -9), fields),
+        _normals(height, y),
+        _orm(drawn, leading, hands, soot, fields),
     )
 
 
 def _height(drawn, noise, y):
     """The skin's own relief, metres."""
-    waves = noise.cloudy(0.55, 2) * 0.00034 + noise.cloudy(0.16, 2) * 0.00005
+    relief = noise.cloudy(0.55, 2) * 0.00026 - drawn["groove"] * GROOVE_DEPTH
     # The frames the skin is fastened to print through it
-    frames = np.exp(-((np.mod(y, 0.52) - 0.26) ** 2) / 0.035**2) * -0.00014
-    relief = waves + frames
-    relief += drawn["tape"] * TAPE_HEIGHT - drawn["groove"] * GROOVE_DEPTH
-    relief -= drawn["dots"] * FASTENER_DEPTH * (1 - 0.6 * drawn["tape"])
-    return relief + noise.field(0.012) * 0.000010 + noise.field(0.006) * 0.000008
+    relief -= np.exp(-((np.mod(y, 0.52) - 0.26) ** 2) / 0.035**2) * 0.00010
+    relief -= drawn["dots"] * FASTENER_DEPTH
+    # The spray's peel, and only where the atlas is fine enough to hold it
+    fine = np.clip(atlas.texels_per_metre(y) / 370 - 0.4, 0, 1)
+    return relief + (noise.field(0.011) * 0.000016 + noise.grain() * 0.000003) * fine
 
 
-def _normals(height):
-    pixel = atlas.metres_across() / SIZE
-    du = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) / (2 * pixel)
-    dv = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) / (2 * pixel)
+def _normals(height, y):
+    """The relief's slopes, by each row's own scale."""
+    per_metre = atlas.texels_per_metre(y[:, :1])
+    du = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) / 2 * per_metre
+    dv = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) / 2 * per_metre
     normal = np.stack([-du, -dv, np.ones_like(du)], -1)
     return normal / np.linalg.norm(normal, axis=-1, keepdims=True) * 0.5 + 0.5
 
 
-def _base_color(drawn, leading, hands, soot, fields):
-    broad, middle, flow, grain, speckle = fields
-    shade = 1 + 0.035 * broad + 0.014 * middle + 0.018 * flow + 0.03 * grain + 0.02 * speckle
-    shade += 0.12 * drawn["patch"] + 0.18 * drawn["tape"] + 0.10 * leading + 0.035 * hands
-    chips = (leading > 0.75) & (middle + 0.6 * grain > 2.9)
-    shade = np.where(chips, shade + 0.35, shade)
-    shade *= 1 - 0.45 * drawn["streaks"]
-    shade *= 1 - 0.72 * drawn["groove"]
-    shade *= 1 - 0.34 * drawn["dots"]
+# The canopy's frame is darker than the skin round it
+FRAME_SHADE = 0.80
+
+
+def _base_color(drawn, leading, hands, soot, frame, fields):
+    broad, flow, peel, grain = fields
+    shade = 1 + 0.06 * drawn["panel"] + 0.03 * broad + 0.032 * flow + 0.012 * peel + 0.012 * grain
+    shade += 0.10 * drawn["patch"] + 0.08 * drawn["tape"] + 0.10 * leading + 0.035 * hands
+    shade *= 1 - 0.35 * drawn["streaks"]
+    # A seam is a gap: next to no light comes back out of it
+    shade *= 1 - 0.88 * drawn["groove"]
+    shade *= 1 - 0.40 * drawn["dots"]
+    shade += 1.6 * drawn["bright"]
     shade *= 1 - 0.40 * soot * (0.8 + 0.2 * np.clip(flow, -1, 1))
-    shade = shade[..., None] * np.array([0.055, 0.057, 0.062], np.float32)
+    shade *= 1 - (1 - FRAME_SHADE) * frame
+    shade = shade[..., None] * np.array([0.044, 0.0455, 0.050], np.float32)
     shade += drawn["marks"][..., None] * np.array([0.075, 0.078, 0.080], np.float32)
     # Handled paint browns a little, fresh paint is bluer
-    warm = (0.012 * middle + 0.07 * hands - 0.08 * drawn["patch"])[..., None]
+    warm = (0.012 * broad + 0.07 * hands - 0.08 * drawn["patch"])[..., None]
     shade *= 1 + warm * np.array([1.0, 0.2, -0.8], np.float32)
     return _to_srgb(np.clip(shade, 0, 1))
 
 
 def _orm(drawn, leading, hands, soot, fields):
-    broad, middle, flow, grain, speckle = fields
-    rough = 0.50 + 0.012 * broad + 0.006 * middle + 0.013 * flow + 0.022 * grain + 0.012 * speckle
-    rough += 0.045 * drawn["patch"] - 0.10 * drawn["tape"] - 0.08 * leading - 0.035 * hands
-    rough -= 0.12 * drawn["streaks"]
-    rough += 0.25 * drawn["groove"] + 0.10 * drawn["dots"] + 0.16 * soot - 0.08 * drawn["marks"]
-    occlusion = 1 - 0.55 * drawn["groove"] - 0.2 * drawn["dots"]
+    """Even within a panel, and each panel its own: a strip light shows any
+    mottling in the roughness as clay."""
+    broad, flow, peel, grain = fields
+    rough = 0.41 + 0.04 * drawn["panel"] + 0.012 * broad + 0.011 * flow + 0.003 * (peel + grain)
+    rough += 0.030 * drawn["patch"] - 0.04 * drawn["tape"] - 0.06 * leading - 0.03 * hands
+    rough -= 0.06 * drawn["streaks"]
+    rough += 0.40 * drawn["groove"] + 0.10 * drawn["dots"] - 0.2 * drawn["bright"]
+    rough += 0.16 * soot - 0.05 * drawn["marks"]
+    occlusion = 1 - 0.8 * drawn["groove"] - 0.2 * drawn["dots"]
     return np.stack([occlusion, np.clip(rough, 0.24, 0.92), np.zeros_like(rough)], -1)
 
 

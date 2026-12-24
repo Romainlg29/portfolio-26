@@ -9,11 +9,12 @@ import numpy as np
 from PIL import Image
 
 from .. import rig
-from . import atlas
+from . import atlas, plate
 from . import numbers as eng
 
 FOLDER = Path(__file__).resolve().parents[2] / "textures"
 DUCT_SIZE = (512, 1024)
+SOOT_SIZE = (512, 512)
 
 # Linear colours. Titanium's oxide goes straw, bronze, purple, blue as it gets
 # hotter, and carbon covers the rest
@@ -25,6 +26,8 @@ BLUE = np.array([0.075, 0.090, 0.125])
 BURNT = np.array([0.075, 0.070, 0.066])
 SOOT = np.array([0.020, 0.0185, 0.0175])
 CERAMIC = np.array([0.30, 0.285, 0.255])
+# What the heat leaves of the paint next to the shield, and of the shield's edge
+SCORCHED = np.array([0.030, 0.0245, 0.0205])
 # The skin's own at the intake's lip
 COATING = rig.MATERIALS["Airframe_RAM_Grey"][0]
 
@@ -361,6 +364,11 @@ def deck():
     )
     smoke = smooth_step(-0.2, 2.0, patch.noise(0.16, 0.025) + 1.5 * (1 - middle) * patch.y / 0.9 - 0.3)
     patch.color = mix(patch.color, SOOT * 1.3, 0.82 * smoke)
+    # Its edges burn to what the paint beside them is burnt to
+    long = patch.y / 1.45 + 0.02 * patch.noise(0.05, 0.02)
+    edge = np.maximum(smooth_step(0.72, 0.98, middle), smooth_step(0.50, 0.68, long))
+    patch.color = mix(patch.color, SCORCHED, 0.85 * edge)
+    smoke = np.maximum(smoke, 0.9 * edge)
     patch.roughness = 0.46 + 0.04 * patch.noise(0.03, 0.004) + 0.36 * smoke
     patch.metalness = 0.9 - 0.65 * smoke
     patch.height += 0.0007 * patch.noise(0.05, 0.05)
@@ -378,21 +386,27 @@ def deck():
 
 
 def soot():
-    """The stain aft of the deck's plates: colour, and how much of it there is.
-
-    Up is forward from the skin's aft edge, over `deck.SOOT_LENGTH`.
-    """
+    """The stain on the paint round the deck's plates: colour, and how much of
+    it there is. The sheet lies as `plate.sheet_uv` has it."""
     rng = np.random.default_rng(53)
-    patch = Sheet((512, 256), (1.10, 1.10), rng)
-    ahead, across = patch.y, np.abs(patch.x / 1.10 - 0.5) * 2
-    # Thickest where the plate ends, swept thin towards the edge
-    aft = np.interp(ahead, [0.03, 0.10, 0.22, 0.32, 0.45, 0.85, 1.05], [0.0, 0.26, 0.74, 0.90, 0.66, 0.45, 0.0])
-    streaks = 1 + 0.38 * patch.noise(0.22, 0.012) + 0.22 * patch.noise(0.10, 0.035)
-    ragged = across + 0.05 * patch.noise(0.12, 0.02)
-    opacity = aft * np.clip(streaks, 0.1, 1.7) * (1 - smooth_step(0.62, 0.98, ragged))
-    # Nothing at the sheet's sides, whatever the noise says
-    opacity *= 1 - smooth_step(0.90, 0.99, across)
-    return np.dstack([np.broadcast_to(SOOT * 0.8, (*patch.shape, 3)), np.clip(opacity, 0, 0.92)])
+    size = (plate.SHEET_X[1] - plate.SHEET_X[0], plate.SHEET_Y[1] - plate.SHEET_Y[0])
+    patch = Sheet(SOOT_SIZE, size, rng)
+    x, y = patch.x + plate.SHEET_X[0], patch.y + plate.SHEET_Y[0]
+    points = np.stack(np.broadcast_arrays(x, y), axis=-1).reshape(-1, 2)
+    outline = plate.outline(0)
+    away = np.concatenate([plate.edge_distance(part, outline) for part in np.array_split(points, 64)])
+    away = away.reshape(patch.shape)
+    # Ragged along the flow, more so the further the soot was carried
+    ragged = away + np.clip(away, 0, 0.2) * (
+        0.30 * patch.noise(0.22, 0.014) + 0.25 * patch.noise(0.10, 0.045)
+    )
+    fall = 1 - smooth_step(0.0, 1.0, ragged / plate.FADE)
+    opacity = 0.94 * fall * np.clip(1 + 0.10 * patch.noise(0.16, 0.010), 0, 1.05)
+    # Nothing at the sheet's own front and outer edges, whatever the noise says
+    opacity *= 1 - smooth_step(size[0] - 0.12, size[0] - 0.02, patch.x)
+    opacity *= 1 - smooth_step(-0.22, -0.03, y - plate.SHEET_Y[1])
+    color = mix(SCORCHED, SOOT, smooth_step(0.04, 0.26, ragged))
+    return np.dstack([color, np.clip(opacity, 0, 0.95)])
 
 
 def duct():

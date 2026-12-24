@@ -2,11 +2,12 @@
 standby pod below and the glare shield running forward to the windscreen."""
 
 import numpy as np
+from mathutils import Matrix
 
 from . import layout
 from .fittings import corner_places, screws, stitches
 from .part import Part
-from .solids import basis, box, grid, loft, mirror_x, prism, round_rectangle
+from .solids import basis, box, grid, lathe, loft, mirror_x, prism, round_rectangle
 
 BEZEL = 0.012
 STANDBY_SIZE = (0.104, 0.078)
@@ -17,11 +18,12 @@ POD_DEPTH = 0.004
 def add(part, detail):
     _bezel(part, detail)
     _hood(part, detail)
-    _cheeks(part, detail)
+    _shoulders(part, detail)
     _lip(part, detail)
     _pod(part, detail)
     _glare_shield(part, detail)
     _tracker(part, detail)
+    _compass(part, detail)
 
 
 # --- Screens --------------------------------------------------------------------
@@ -132,20 +134,31 @@ def _hood_path(detail):
     return path, np.vstack([out, out[-2::-1] * (-1, 1)])
 
 
+# Thin at the edge the pilot sees, and as thick as its frame only further in
 HOOD_SECTION = np.array(
     [
         # Towards the pilot, out from the screen
-        (-0.055, 0.000),
-        (0.046, 0.000),
-        (0.0535, 0.0025),
-        (0.0575, 0.0080),
-        (0.0575, 0.0150),
-        (0.0530, 0.0205),
-        (0.0440, 0.0235),
-        (0.0150, 0.0255),
-        (-0.055, 0.0245),
+        (-0.055, 0.0000),
+        (0.0480, 0.0000),
+        (0.0560, 0.0004),
+        (0.0592, 0.0020),
+        (0.0602, 0.0046),
+        (0.0588, 0.0072),
+        (0.0550, 0.0088),
+        (0.0400, 0.0112),
+        (0.0120, 0.0155),
+        (-0.055, 0.0205),
     ]
 )
+# How far in from the edge a seam runs along it, and where others cross it
+HOOD_SEAMS = (0.0470, 0.0415)
+HOOD_CROSS_SEAMS = (0.115, 0.290)
+
+
+def _hood_top(towards):
+    """The covering's upper side, metres out from the screen's opening."""
+    top = HOOD_SECTION[6:][::-1]
+    return np.interp(towards, top[:, 0], top[:, 1])
 
 
 def _hood_points(path, out, towards, outward):
@@ -162,7 +175,7 @@ def _hood_points(path, out, towards, outward):
 
 def _hood(part, detail):
     path, out = _hood_path(detail)
-    section = HOOD_SECTION[[0, 1, 3, 5, 8]] if detail.is_far else HOOD_SECTION
+    section = HOOD_SECTION[[0, 1, 4, 6, 9]] if detail.is_far else HOOD_SECTION
     rings = np.stack([_hood_points(path, out, *point)[0] for point in section], 1)
     along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
     around = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(section, axis=0), axis=1)), [0.25]])
@@ -172,20 +185,21 @@ def _hood(part, detail):
     # it would cross itself there
     skirt = np.stack([_hood_points(path, out, -0.053, down)[0] for down in (0.004, -0.032)], 1)
     part.add(grid(skirt), "Cockpit_Rubber")
-    for towards, outward in ((0.0405, 0.0238), (0.0330, 0.0245)):
-        line, normal = _hood_points(path, out, towards, outward)
+    for towards in HOOD_SEAMS:
+        line, normal = _hood_points(path, out, towards, _hood_top(towards) + 0.0002)
         stitches(part, line[3:-3], normal[3:-3], detail)
+    _hood_cross_seams(part, detail)
 
 
-def _cheeks(part, detail):
-    """What closes the gap between the hood's sides and the walls."""
-    z = np.linspace(0.462, float(layout.ledge_z(4.36)) - 0.004, detail.pick(5, 3, 2))
-    inner = layout.on_cylinder(np.full_like(z, 0.414), z, layout.SCREEN_RADIUS + 0.012)
-    outer = inner.copy()
-    outer[:, 0] = float(layout.clear_half_width(inner[0, 1])) + 0.001
-    cheek = grid(np.stack([inner, outer], 1)[::-1])
-    part.add(cheek, "Cockpit_Interior")
-    part.add(mirror_x(cheek), "Cockpit_Interior")
+def _hood_cross_seams(part, detail):
+    """Where the covering's pieces meet: two rows of thread, from its edge back."""
+    towards = np.linspace(0.036, -0.050, 12)
+    top = layout.SCREEN_CENTRE_Z + layout.SCREEN_SIZE[1] / 2 + BEZEL + 0.001
+    for middle in HOOD_CROSS_SEAMS:
+        for across in (middle - 0.003, middle + 0.003, -middle - 0.003, -middle + 0.003):
+            place, out = np.array([[across, top]]), np.array([[0.0, 1.0]])
+            line = [_hood_points(place, out, at, _hood_top(at) + 0.0002)[0][0] for at in towards]
+            stitches(part, np.array(line), np.tile((0, 0, 1.0), (len(line), 1)), detail)
 
 
 def _lip(part, detail):
@@ -260,32 +274,78 @@ def _at_height(outline, height):
 # --- Glare shield -------------------------------------------------------------------
 def _crown(y):
     """The shield's height along the centre line."""
-    stations = [(4.38, 0.772), (4.52, 0.773), (4.72, 0.757), (5.0, 0.706), (5.4, 0.632), (5.93, 0.560)]
+    stations = [(4.38, 0.7705), (4.52, 0.772), (4.72, 0.757), (5.0, 0.706), (5.4, 0.632), (5.93, 0.560)]
     return np.interp(y, *np.array(stations).T)
 
 
 def shield_z(x, y):
-    """The glare shield's height."""
+    """The glare shield's height: level behind the hood, then down a shoulder on
+    either side to the sill."""
     wide = np.maximum(layout.clear_half_width(y), 1e-3)
     share = np.clip(np.abs(x) / wide, 0, 1)
-    power = np.interp(y, (4.37, 4.50, 4.80, 5.90), (26, 14, 5, 2.6))
+    level = np.interp(y, (4.38, 4.60, 4.95), (0.855, 0.70, 0.0))
+    power = np.interp(y, (4.30, 4.60, 4.90, 5.90), (2.0, 2.2, 4.0, 2.6))
     ledge = layout.ledge_z(y) - 0.004
-    return ledge + np.maximum(_crown(y) - ledge, 0) * (1 - share**power)
+    fall = np.clip((share - level) / (1 - level), 0, 1) ** power
+    return ledge + np.maximum(_crown(y) - ledge, 0) * (1 - fall)
+
+
+def _shield_front(x, detail):
+    """The station of the shield's aft edge, just under the hood's back."""
+    tucked = layout.SCREEN_RADIUS + detail.pick(0.051, 0.047, 0.030)
+    return layout.EYE[1] + np.sqrt(tucked**2 - np.asarray(x) ** 2)
+
+
+# How the covering turns under at the shield's edge: metres aft, metres down
+SHOULDER_ROLL = np.array(
+    [
+        (-0.006, -0.0010),
+        (0.004, -0.0006),
+        (0.0095, 0.0030),
+        (0.0115, 0.0085),
+        (0.0095, 0.0140),
+        (0.002, 0.0165),
+    ]
+)
+
+
+def _shoulders(part, detail):
+    """The shield's rolled edge beside the hood, and the wall that closes what
+    is under it."""
+    wide = float(layout.clear_half_width(4.30)) + 0.001
+    # Closer together towards the wall, where it falls away
+    x = 0.372 + (wide - 0.372) * np.linspace(0, 1, detail.pick(13, 6, 2)) ** 0.65
+    y = _shield_front(x, detail)
+    top = shield_z(x, y) - detail.pick(0, 0.002, 0.009)
+    roll = SHOULDER_ROLL if detail.is_hero else SHOULDER_ROLL[[0, 2, 5]]
+    edge = np.stack([np.column_stack([x, y - aft, top - down]) for aft, down in roll])
+    low = np.column_stack([x, y + 0.004, np.full_like(x, 0.462)])
+    wall = grid(np.stack([edge[-1], low]))
+    if not detail.is_far:
+        _both_sides(part, grid(edge), "Cockpit_Rubber")
+    _both_sides(part, wall, "Cockpit_Grey")
+    for side in (-1, 1):
+        line = np.column_stack([side * x, y + 0.004, shield_z(x, y + 0.004) + 0.0008])
+        stitches(part, line, np.tile((0, 0, 1.0), (len(x), 1)), detail)
+
+
+def _both_sides(part, solid, material):
+    part.add(solid, material)
+    part.add(mirror_x(solid), material)
 
 
 def _glare_shield(part, detail):
-    share = np.sin(np.linspace(-np.pi / 2, np.pi / 2, detail.pick(33, 17, 9)))
+    share = np.sin(np.linspace(-np.pi / 2, np.pi / 2, detail.pick(29, 17, 9)))
     start_wide = float(layout.clear_half_width(4.37)) + 0.001
     x0 = share * start_wide
-    # Just under the hood's back edge
-    tucked = layout.SCREEN_RADIUS + detail.pick(0.051, 0.047, 0.030)
-    y0 = layout.EYE[1] + np.sqrt(tucked**2 - x0**2)
-    t = np.linspace(0, 1, detail.pick(22, 11, 5))[:, None] ** 1.3
+    y0 = _shield_front(x0, detail)
+    t = np.linspace(0, 1, detail.pick(16, 11, 5))[:, None] ** 1.3
     y = y0 + (5.935 - y0) * t
     x = share * np.maximum(layout.clear_half_width(y) + 0.001, 0.002)
     # A coarse hood cuts its corners: the shield stays under them
     points = np.stack([x, y, shield_z(x, y) - detail.pick(0, 0.002, 0.009)], -1)
-    part.add(grid(points[::-1]), "Cockpit_Interior")
+    # Bound in the hood's leather, which throws less on the windscreen than paint
+    part.add(grid(points[::-1]), "Cockpit_Rubber")
     if detail.is_far:
         return
     # Hot-air slots that keep the windscreen clear
@@ -301,9 +361,10 @@ def _glare_shield(part, detail):
     # Two seams where the covering's pieces meet
     for side in (-1, 1):
         y = np.linspace(4.53, 5.55, 60)
-        x = side * layout.clear_half_width(y) * 0.52
-        line = np.stack([x, y, shield_z(x, y) + 0.0006], 1)
-        stitches(part, line, np.tile((0, 0, 1.0), (len(y), 1)), detail, 0.008)
+        for beside in (-0.003, 0.003):
+            x = side * (layout.clear_half_width(y) * 0.52 + beside)
+            line = np.stack([x, y, shield_z(x, y) + 0.0006], 1)
+            stitches(part, line, np.tile((0, 0, 1.0), (len(y), 1)), detail, 0.008)
 
 
 def _tracker(part, detail):
@@ -322,3 +383,57 @@ def _tracker(part, detail):
         part.add(glass, "Panel_Black")
     frame = basis((x, y, z + 0.0155), (1, 0, 0), (0, 1, 0))
     screws(part, frame, corner_places(0.118, 0.058, 0.004), detail)
+    # The camera between them, that watches the helmet
+    eye = basis((x, y - 0.0372, z + 0.0085), (1, 0, 0), (0, 0, 1))
+    barrel = lathe([(0.0105, -0.004), (0.0105, 0.004), (0.0090, 0.0055), (0.0070, 0.0045)], detail.sides(12))
+    part.add(barrel.at(eye), "Cockpit_MetalDark")
+    if detail.is_hero:
+        part.add(lathe([(0.0068, 0.0040), (0.0040, 0.0060)], 14).at(eye), "Metal_Chrome")
+
+
+COMPASS_AT = (0.215, 4.500)
+COMPASS_WINDOW = (0.040, 0.021)
+
+
+def _compass(part, detail):
+    """The standby compass, on a foot of its own on the shield."""
+    if detail.is_far:
+        return
+    x, y = COMPASS_AT
+    z = float(shield_z(x, y))
+    towards = np.array(layout.EYE) - (x, y, z + 0.03)
+    level = np.array([towards[0], towards[1], 0]) / np.hypot(*towards[:2])
+    face = basis((x, y, z + 0.0285), np.cross((0, 0, 1), level), (0, 0, 1))
+    steps = detail.pick(4, 1, 1)
+    # Its frame's Z looks at the pilot; the housing narrows behind
+    rings = [
+        _at_height(round_rectangle(width, height, radius, steps, (0, lift)), at)
+        for width, height, radius, lift, at in (
+            (0.036, 0.026, 0.010, -0.004, -0.046),
+            (0.050, 0.038, 0.012, -0.001, -0.034),
+            (0.056, 0.042, 0.010, 0.000, -0.004),
+            (0.054, 0.040, 0.009, 0.000, 0.000),
+        )
+    ]
+    part.add(loft(rings).at(face), "Cockpit_MetalDark")
+    foot = prism(round_rectangle(0.044, 0.052, 0.008, steps), 0.012, 0.003, detail.fine_bevel, bottom=-0.010)
+    turned = basis((x, y, z), np.cross((0, 0, 1), level), -level)
+    part.add(foot.at(turned @ Matrix.Translation((0, 0.020, 0))), "Cockpit_Interior")
+    width, height = COMPASS_WINDOW
+    # The card is a drum: its window bulges with it
+    across = np.linspace(-width / 2, width / 2, detail.pick(9, 3, 1))
+    bulge = 0.0004 + 0.0030 * (1 - (across / (width / 2)) ** 2)
+    card = np.stack(
+        [np.column_stack([across, np.full_like(across, up), bulge]) for up in (height / 2, -height / 2)]
+    )
+    part.add(grid(card).planar().at(face), "Panel_Black", "compass")
+    if detail.is_hero:
+        rim = round_rectangle(width + 0.007, height + 0.007, 0.004, 3)
+        rings = [
+            _at_height(rim * share, lift)
+            for share, lift in ((1.0, -0.001), (1.0, 0.0026), (0.96, 0.0034), (0.86, 0.0030), (0.85, 0.0))
+        ]
+        frame = grid(np.stack(rings), closed=True)
+        frame.faces = [face_[::-1] for face_ in frame.faces]
+        part.add(frame.at(face), "Metal_Steel")
+        screws(part, face, [(a * 0.0240, b * 0.0165, 0.0) for a in (-1, 1) for b in (-1, 1)], detail, 0.0020)

@@ -11,6 +11,12 @@ import {
 import type { WebGPURenderer } from "three/webgpu";
 import { REFLECTION_LAYER } from "./layout";
 
+/**
+ * How many windows high it is, from the window's top down: a lamp's streak
+ * comes in from below the window, where the lamp itself is reflected.
+ */
+export const REFLECTION_HEIGHT = 1.5;
+
 const size = new Vector2();
 const target = new Vector3();
 const forward = new Vector3();
@@ -117,7 +123,21 @@ export class PlanarReflection {
     mirrored.updateMatrixWorld(true);
     mirrored.coordinateSystem = camera.coordinateSystem;
     mirrored.projectionMatrix.copy(camera.projectionMatrix);
-    mirrored.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    this._lookLower(mirrored.projectionMatrix);
+    mirrored.projectionMatrixInverse.copy(mirrored.projectionMatrix).invert();
+  }
+
+  /**
+   * Makes room under the window, whose top stays where it is.
+   * @hot
+   */
+  protected _lookLower({ elements }: Matrix4): void {
+    const share = 1 / REFLECTION_HEIGHT;
+
+    for (let column = 0; column < 16; column += 4) {
+      elements[column + 1] =
+        elements[column + 1]! * share + elements[column + 3]! * (1 - share);
+    }
   }
 
   /** @hot */
@@ -125,7 +145,10 @@ export class PlanarReflection {
     renderer.getDrawingBufferSize(size);
 
     const width = Math.max(1, Math.round(size.x * this._scale));
-    const height = Math.max(1, Math.round(size.y * this._scale));
+    const height = Math.max(
+      1,
+      Math.round(size.y * this._scale * REFLECTION_HEIGHT),
+    );
 
     if (width !== this.target.width || height !== this.target.height) {
       this.target.setSize(width, height);

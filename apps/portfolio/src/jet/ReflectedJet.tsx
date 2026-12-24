@@ -1,31 +1,20 @@
-import { type FC, useEffect, useState } from "react";
+import { type FC, use, useMemo } from "react";
 import { showOnlyReflected } from "@/hangar";
 import { useQuality } from "@/quality";
 import { JetBody } from "./JetBody";
-import { type JetModel, loadJet } from "./jetModels";
+import { loadJet } from "./jetModels";
 
 /** The jet in the floor: a lighter one, its parts moving with the other's. */
 export const ReflectedJet: FC = () => {
-  const { reflectedJetLevel } = useQuality();
-  const [model, setModel] = useState<JetModel | null>(null);
+  const jet = use(loadJet(useQuality().reflectedJetLevel));
+  const model = useMemo(() => {
+    // The scene shows this level too while the hero loads: it needs its own
+    const scene = jet.scene.clone(true);
 
-  useEffect(() => {
-    let isWanted = true;
+    showOnlyReflected(scene);
 
-    void loadJet(reflectedJetLevel).then((jet) => {
-      if (!isWanted) return;
+    return { ...jet, scene };
+  }, [jet]);
 
-      // The scene shows this level too while the hero loads: it needs its own
-      const scene = jet.scene.clone(true);
-
-      showOnlyReflected(scene);
-      setModel({ ...jet, scene });
-    });
-
-    return () => {
-      isWanted = false;
-    };
-  }, [reflectedJetLevel]);
-
-  return model && <JetBody model={model} />;
+  return <JetBody model={model} />;
 };

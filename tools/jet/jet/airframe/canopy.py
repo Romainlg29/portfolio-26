@@ -21,7 +21,7 @@ BOW_HALF_WIDTH = 0.047
 GLASS_BED, GLASS_BEVEL = 0.007, 0.005
 # The apron the frame lies on the body with, right half, from the front point
 SKIRT = np.array(
-    [(0.0, 6.23), (0.21, 6.00), (0.415, 5.42), (0.615, 4.62), (0.665, 3.40), (0.625, 2.84), (0.53, 2.765)]
+    [(0.0, 6.24), (0.225, 6.00), (0.46, 5.42), (0.685, 4.62), (0.74, 3.40), (0.695, 2.84), (0.59, 2.765)]
 )
 SKIRT_LIFT, SKIRT_THICKNESS, SKIRT_BEVEL = 0.0055, 0.004, 0.002
 # Seconds, degrees

@@ -12,30 +12,23 @@ from mathutils.geometry import delaunay_2d_cdt
 
 from .. import rig, shape
 from ..cockpit.solids import inset
-from . import atlas, finish
+from . import finish, plate
 from . import numbers as eng
 from .nozzle import put
 from .surface import Surface
 
-HALF_ANGLE = np.radians(50)
-FRONT_Y = eng.GIMBAL_Y - eng.RING_ALONG - 0.025
-# How far ahead of the skin's own edge the plate ends
-AFT_MARGIN = 0.29
-TEETH = 7
-TOOTH = 0.075
-LIFT = (0.005, 0.008, 0.012)
+LIFT = (0.005, 0.008, 0.018)
 BEVEL = 0.004
 EDGE_LIFT = 0.0015
 EDGE_SINK = 0.005
-PLATE_LENGTH = 1.45
-RADIUS = float(shape.NACELLE_Z - shape.upper_z(eng.AXIS_X, FRONT_Y))
+# How far to each side of the axis the stain and the plate need the skin
+REACH = plate.SHEET_X[1] - eng.AXIS_X + 0.1
 
 # Past the longest tooth of the nozzle's shroud
-SHROUD_END_Y = FRONT_Y - 0.24
-SOOT_MARGIN = 0.12
-SOOT_START_Y = SHROUD_END_Y
-SOOT_LIFT = 0.0015
-SOOT_LENGTH = 1.10
+SHROUD_END_Y = plate.FRONT_Y - 0.24
+SOOT_LIFT = 0.0030
+# The skin is finer than a stain on it has to be
+SOOT_TRIANGLES = 1000
 
 
 class Skin:
@@ -49,7 +42,9 @@ class Skin:
         corners = vertices[triangles]
         middle = corners.mean(axis=1)
         normal = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
-        near = (np.abs(middle[:, 0] - eng.AXIS_X) < 0.75) & (corners[:, :, 1].min(axis=1) < FRONT_Y + 0.02)
+        near = (np.abs(middle[:, 0] - eng.AXIS_X) < REACH) & (
+            corners[:, :, 1].min(axis=1) < plate.FRONT_Y + 0.02
+        )
         # The nozzle's shroud hangs over the deck's front
         above = corners[:, :, 2] - shape.upper_z(corners[:, :, 0], corners[:, :, 1])
         near &= (above.max(axis=1) < 0.008) | (middle[:, 1] < SHROUD_END_Y)
@@ -111,57 +106,27 @@ def _drawn_skin(detail):
 def build(root, side, detail):
     name = "R" if side > 0 else "L"
     skin = Skin(side, detail)
-    outline = plate_outline(detail)
+    outline = plate.outline(detail)
     put(f"AIRFRAME_NozzleTrough_{name}", _shield(skin, outline, detail), root)
     if detail < 2:
         put(f"AIRFRAME_NozzleSoot_{name}", _soot(skin, outline), root)
 
 
-def _side_line(x, start_y, end_y, count):
-    y = np.linspace(start_y, end_y, count)
-    return np.stack([np.full(count, x), y], axis=1)
-
-
-def plate_outline(detail):
-    """The plate from above, counter-clockwise from its front's inboard end."""
-    half = RADIUS * np.sin(HALF_ANGLE)
-    x = np.linspace(eng.AXIS_X - half, eng.AXIS_X + half, 2 * TEETH + 1)
-    aft = shape.trailing_edge_y(x) + AFT_MARGIN + TOOTH * (np.arange(len(x)) % 2 == 0)
-    rows = (9, 5, 3)[detail]
-    inboard = _side_line(x[0], FRONT_Y, aft[0], rows)
-    outboard = _side_line(x[-1], aft[-1], FRONT_Y, rows)
-    return np.vstack([inboard, np.stack([x, aft], axis=1)[1:-1], outboard])
-
-
-def _edge_distance(points, outline):
-    start, run = outline, np.roll(outline, -1, axis=0) - outline
-    offset = points[:, None] - start[None]
-    share = np.clip((offset * run).sum(axis=2) / (run**2).sum(axis=1), 0, 1)
-    return np.linalg.norm(offset - share[..., None] * run, axis=2).min(axis=1)
-
-
-def inside(points, outline):
-    (x, y), (x0, y0) = points.T[:, :, None], outline.T[:, None]
-    x1, y1 = np.roll(outline, -1, axis=0).T[:, None]
-    crossed = ((y0 > y) != (y1 > y)) & (x < (x1 - x0) * (y - y0) / np.where(y1 == y0, 1, y1 - y0) + x0)
-    return crossed.sum(axis=1) % 2 == 1
-
-
 def _plate_uv(points):
-    across = np.arcsin(np.clip((points[:, 0] - eng.AXIS_X) / RADIUS, -1, 1)) / HALF_ANGLE
-    return np.stack([0.5 + 0.5 * across, (FRONT_Y - points[:, 1]) / PLATE_LENGTH], axis=1)
+    across = np.arcsin(np.clip((points[:, 0] - eng.AXIS_X) / plate.RADIUS, -1, 1)) / plate.HALF_ANGLE
+    return np.stack([0.5 + 0.5 * across, (plate.FRONT_Y - points[:, 1]) / plate.LENGTH], axis=1)
 
 
 def _shield(skin, outline, detail):
     """A thin plate that follows the skin, with a toothed aft edge."""
     loops = (outline, inset(outline, BEVEL)) if detail == 0 else (outline,)
     points, faces = _cut(skin.drawn, *loops)
-    faces = faces[inside(points[faces].mean(axis=1), outline)]
+    faces = faces[plate.inside(points[faces].mean(axis=1), outline)]
     used, index = np.unique(faces, return_inverse=True)
     points, faces = points[used], index.reshape(-1, 3)
     lift = np.full(len(points), LIFT[detail])
     if detail == 0:
-        lift = np.interp(_edge_distance(points, outline), (0, BEVEL * 0.99), (EDGE_LIFT, LIFT[0]))
+        lift = np.interp(plate.edge_distance(points, outline), (0, BEVEL * 0.99), (EDGE_LIFT, LIFT[0]))
     surface = Surface()
     top = np.column_stack([points * (skin.side, 1), skin.height(points) + lift])
     surface.polygons(top, faces, _plate_uv(points), (0, 0, 1))
@@ -181,25 +146,40 @@ def _add_edge(surface, skin, outline, lift):
         surface.grid(np.stack([ends + (0, 0, lift), ends - (0, 0, EDGE_SINK)]), np.stack([uv, uv]), out)
 
 
-def _soot(skin, plate):
+def _soot(skin, shield):
     """A stain on the paint round the plate and aft of it, clear at its edges."""
-    half = RADIUS * np.sin(HALF_ANGLE) + SOOT_MARGIN
-    x = np.linspace(eng.AXIS_X - half, eng.AXIS_X + half, 13)
+    x = np.linspace(*plate.SHEET_X, 15)
     aft = np.stack([x, shape.trailing_edge_y(x) + 0.012], axis=1)
-    outline = np.vstack([[x[0], SOOT_START_Y], aft, [x[-1], SOOT_START_Y]])
-    under = inset(plate, 0.012)
+    outline = np.vstack([[x[0], SHROUD_END_Y], aft, [x[-1], SHROUD_END_Y]])
+    under = inset(shield, 0.012)
     points, faces = _cut(skin.made, outline, under)
     middle = points[faces].mean(axis=1)
-    faces = faces[inside(middle, outline) & ~inside(middle, under)]
+    faces = faces[plate.inside(middle, outline) & ~plate.inside(middle, under)]
     used, index = np.unique(faces, return_inverse=True)
     points, faces = points[used], index.reshape(-1, 3)
-    uv = np.column_stack(
-        [
-            (points[:, 0] - x[0]) / (2 * half),
-            (points[:, 1] - shape.trailing_edge_y(points[:, 0])) / SOOT_LENGTH,
-        ]
-    )
+    top = np.column_stack([points, skin.height(points) + SOOT_LIFT])
+    top, faces = _thinned(top, faces)
     surface = Surface()
-    top = np.column_stack([points * (skin.side, 1), skin.height(points) + SOOT_LIFT])
-    surface.polygons(top, faces, uv, (0, 0, 1))
+    surface.polygons(top * (skin.side, 1, 1), faces, plate.sheet_uv(top), (0, 0, 1))
     return surface.build("AIRFRAME_NozzleSoot", finish.soot())
+
+
+def _thinned(points, faces):
+    """The same sheet with no more triangles than it needs, its edges kept."""
+    if len(faces) <= SOOT_TRIANGLES:
+        return points, faces
+    data = bpy.data.meshes.new("Soot")
+    data.from_pydata(points.tolist(), [], faces.tolist())
+    node = bpy.data.objects.new("Soot", data)
+    bpy.context.scene.collection.objects.link(node)
+    thinner = node.modifiers.new("Thinner", "DECIMATE")
+    thinner.ratio, thinner.use_collapse_triangulate = SOOT_TRIANGLES / len(faces), True
+    made = bpy.data.meshes.new_from_object(node.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    result = (
+        np.array([vertex.co for vertex in made.vertices]),
+        np.array([list(face.vertices) for face in made.polygons]),
+    )
+    bpy.data.objects.remove(node)
+    for mesh in (data, made):
+        bpy.data.meshes.remove(mesh)
+    return result

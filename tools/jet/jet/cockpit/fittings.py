@@ -52,7 +52,7 @@ def stitches(part, path, normals, detail, pitch=0.0065, material="Seat_Harness")
     along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
     count = int(along[-1] / pitch)
     # Thinner than a pixel from the pilot's eye: only its top is made
-    thread = box((0.0008, pitch * 0.62, 0.0008), bevel=0)
+    thread = box((0.0011, pitch * 0.64, 0.0008), bevel=0)
     thread = Solid(thread.vertices[4:], [(0, 1, 2, 3)])
     for index in range(count):
         at = (index + 0.5) * pitch
@@ -64,7 +64,7 @@ def stitches(part, path, normals, detail, pitch=0.0065, material="Seat_Harness")
         part.add(thread.at(basis(point, np.cross(direction, normal), direction)), material)
 
 
-def ribbed_hose(points, radius, detail, pitch=0.0075):
+def ribbed_hose(points, radius, detail, pitch=0.0092):
     """A corrugated hose through points."""
     length = np.linalg.norm(np.diff(curve(points, 60), axis=0), axis=1).sum()
     if detail.is_hero:

@@ -13,7 +13,7 @@ RUN pnpm --filter portfolio build
 
 # Precompress once at build time, served by nginx's gzip_static
 RUN find apps/portfolio/dist -type f -size +1k \
-  \( -name '*.html' -o -name '*.js' -o -name '*.css' -o -name '*.glb' \) \
+  \( -name '*.html' -o -name '*.js' -o -name '*.css' -o -name '*.glb' -o -name '*.exr' \) \
   -exec gzip -9 -k {} +
 
 FROM nginx:1.31.10-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae AS runtime

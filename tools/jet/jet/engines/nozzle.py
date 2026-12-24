@@ -4,7 +4,7 @@ import bpy
 import numpy as np
 
 from .. import rig
-from . import atlas, finish, petal
+from . import atlas, boot, finish, petal
 from . import numbers as eng
 from .surface import Surface
 
@@ -155,44 +155,42 @@ def _petal_mesh(count, detail, variant):
 
 
 def _seal(side, segments, detail):
-    """The fixed ring the ball turns in, at the bottom of the shroud's gap."""
+    """The fixed ring the ball turns in, at the bottom of the shroud's gap,
+    pleated where the fingers let one see it."""
     frame, surface = axis_frame(side), Surface()
     outer = eng.openings.NOZZLE_RING_RADIUS + 0.004
     at = eng.RING_ALONG
     ring = atlas.RING.part(0, 0, 1, 0.3)
+    pleats = np.linspace(0, 1, (9, 0, 0)[detail])
     profile = [
         (at - 0.006, outer),
-        (at - 0.004, outer - 0.012),
-        (at - 0.012, outer - 0.012),
-        (at - 0.09, 0.486),
+        (at - 0.010, outer - 0.012),
+        *np.stack(
+            [at - 0.014 - 0.074 * pleats, 0.492 - 0.006 * pleats - 0.004 * (np.arange(len(pleats)) % 2)], 1
+        ),
         (0.03, 0.4755),
-        (0.022, 0.4725),
-        (0.012, 0.4735),
+        (0.012, 0.4730),
         (0.008, 0.4765),
         (-0.17, 0.4765),
         (-0.17, eng.LINER_RADIUS - 0.002),
     ]
+    if detail == 1:
+        profile = [profile[0], *profile[2:4], *profile[-2:]]
     if detail == 2:
-        profile = [profile[0], profile[3], profile[5], *profile[-2:]]
+        profile = [profile[0], profile[-2]]
     surface.lathe(frame, profile, segments, ring, away(side, -1.0))
-    if detail == 0:
-        _ring_bolts(surface, frame, at - 0.08, 0.4868, 24)
     return surface.build("AIRFRAME_NozzleSeal", finish.hot_section())
 
 
-def _ring_bolts(surface, frame, along, radius, count):
-    for angle in np.linspace(0, 2 * np.pi, count, endpoint=False):
-        foot, top = (frame(along, radius - lift, angle) for lift in (-0.004, 0.0035))
-        surface.tube([foot, top], 0.0045, 5, atlas.SWATCH["steel"])
-
-
 def _body(side, segments, detail):
-    """What the gimbal turns: the outer ring, its leaves, the inner wall."""
+    """What the gimbal turns: the outer ring, its leaves, the inner wall and
+    the fingers that close the gap round it."""
     frame, surface = axis_frame(side), Surface()
     ball_rows = (6, 4, 2)[detail]
     skin = np.vstack([ball(eng.BALL_RADIUS, -0.075, 0.085, ball_rows), eng.RING_SKIN])
     surface.lathe(frame, skin, segments, atlas.RING, away(side))
     _inner_wall(surface, frame, side, min(segments, eng.LINER_SEGMENTS), detail)
+    boot.add(surface, frame, side, segments, detail)
     if detail == 0:
         _band(surface, frame, side, segments)
     if detail < 2:

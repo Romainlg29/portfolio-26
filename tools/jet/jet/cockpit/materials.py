@@ -7,6 +7,7 @@ weave, legends. Only what the cockpit alone uses is touched.
 from pathlib import Path
 
 import bpy
+import numpy as np
 
 from .. import rig
 from . import occlusion
@@ -41,11 +42,59 @@ TILED = {
     "Seat_Fabric": ("fabric", 1.0),
     "Seat_Harness": ("webbing", 1.0),
 }
+# Past the hero's level, materials that differ in little but their colour are
+# one: the first of each family, and what the others lack is in vertex colours
+FAMILIES = (
+    ("Cockpit_Grey", "Cockpit_Interior", "Cockpit_MetalDark", "Hose_Rubber"),
+    ("Cockpit_Rubber", "Cockpit_NonSlip"),
+    ("Seat_Fabric", "Seat_Harness"),
+    ("Panel_Black", "Button_Plastic", "Guard_Red", "Button_Glow"),
+    ("Metal_Steel", "Metal_Titanium", "Metal_Chrome"),
+    ("Knob_Mark", "Paint_Yellow"),
+)
+# Between the roughest of the painted parts and the smoothest
+FAMILY_ROUGHNESS = {"Cockpit_Grey": 0.62, "Metal_Steel": 0.38}
 SHADED = {*TILED, *ATLASED, "Knob_Mark"}
 GLOW = {"Panel_Black": 0.35, "Button_Plastic": 0.35, "Button_Glow": 0.55}
 
 
-def prepare(names):
+def _color(name):
+    return np.array(SUBDUED.get(name, rig.MATERIALS[name][0]))
+
+
+def _family(name):
+    return next((family for family in FAMILIES if name in family), (name,))
+
+
+def merged(name):
+    """What stands in for a material when draw calls count, and the tint that
+    gives its own colour back."""
+    family = _family(name)
+    if family[0] in ATLASED:
+        # Their colours are in the atlas
+        return family[0], np.ones(3)
+    return family[0], _color(name) / np.max([_color(each) for each in family], axis=0)
+
+
+def merged_moving(name, tint):
+    """The same for a part that moves by itself, a draw call however small:
+    its rubber is painted too."""
+    if name != "Cockpit_Rubber":
+        return name, tint
+    brightest = [np.max([_color(each) for each in _family(of)], axis=0) for of in (name, "Cockpit_Grey")]
+    return "Cockpit_Grey", np.minimum(tint * brightest[0] / brightest[1], 1)
+
+
+def _prepare_merged(made, name):
+    """A family's colour is its brightest member's: a tint only darkens."""
+    shader = made.node_tree.nodes["Principled BSDF"]
+    brightest = np.max([_color(each) for each in _family(name)], axis=0)
+    shader.inputs["Base Color"].default_value = (*brightest, 1)
+    if name in FAMILY_ROUGHNESS:
+        shader.inputs["Roughness"].default_value = FAMILY_ROUGHNESS[name]
+
+
+def prepare(names, is_merged=False):
     """Dress the materials of these names, once each."""
     for name in names:
         made = rig.material(name)
@@ -56,11 +105,14 @@ def prepare(names):
         made.use_backface_culling = True
         if name in SUBDUED:
             made.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*SUBDUED[name], 1)
+        is_family = is_merged and len(_family(name)) > 1
+        if is_family and name not in ATLASED:
+            _prepare_merged(made, name)
         if name in ATLASED:
             _dress_atlased(made, name)
         elif name in TILED:
             _dress_tiled(made, name)
-        elif name in SHADED:
+        elif name in SHADED or is_family:
             _shade(made, made.node_tree.nodes["Principled BSDF"])
         elif name == "Hit_Invisible":
             _hide(made)

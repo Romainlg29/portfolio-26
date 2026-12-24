@@ -49,3 +49,13 @@ export const onProgress = (
 
   return () => void listeners.delete(listener);
 };
+
+let show = (): void => undefined;
+
+/** The first picture on screen: what can wait for it is fetched after. */
+export const firstPicture = new Promise<void>((resolve) => {
+  show = resolve;
+});
+
+/** Says the first picture is on screen. */
+export const reportFirstPicture = (): void => show();

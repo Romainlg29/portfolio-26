@@ -104,6 +104,23 @@ export class Painter {
     return y + lineHeight / 2;
   }
 
+  /** Writes one line, cut at a word with an ellipsis when it is too long. */
+  shortText(
+    value: string,
+    box: Omit<Box, "height">,
+    options: TextOptions = {},
+  ): void {
+    const words = value.split(" ");
+    let line = value;
+
+    while (words.length > 1 && this.measure(line, options) > box.width) {
+      words.pop();
+      line = `${words.join(" ").replace(/[,.;:]$/, "")}…`;
+    }
+
+    this.text(line, box.x, box.y, options);
+  }
+
   /** How wide a line would be. */
   measure(value: string, options: TextOptions = {}): number {
     this._style(options);

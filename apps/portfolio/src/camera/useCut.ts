@@ -1,10 +1,8 @@
 import { useCallback, useRef } from "react";
 import type { StationName } from "@/router";
+import { isCalm } from "@/scene/isCalm";
 
 const FADE_MILLISECONDS = 260;
-
-const isCalm = (): boolean =>
-  matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
  * Takes the camera to a station: straight away when it can fly there, or in

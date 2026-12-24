@@ -109,7 +109,7 @@ def _fan(side, detail):
 
 
 def _fan_blade(surface, frame, angle, detail):
-    rows, columns = (6, 5) if detail == 0 else (3, 2)
+    rows, columns = (5, 4) if detail == 0 else (3, 2)
     share = np.linspace(0, 1, rows)[:, None]
     chord = np.linspace(-1, 1, columns)[None]
     radius = 0.105 + share * (eng.FAN_RADIUS - 0.107)

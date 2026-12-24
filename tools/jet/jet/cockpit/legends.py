@@ -126,6 +126,21 @@ def _all_cells():
                 ("text", 0.0, -0.0085, "LOT 07", 0.0024),
             ),
         ),
+        "compass": Cell(
+            0.044,
+            0.025,
+            (
+                *(
+                    ("text", x, 0.0025, word, 0.0062)
+                    for x, word in ((-0.0145, "33"), (0.0, "N"), (0.0145, "3"))
+                ),
+                *(
+                    ("line", x, -0.0085, x, -0.0045 if index % 3 == 0 else -0.0062, 0.0005)
+                    for index, x in enumerate(np.linspace(-0.01933, 0.01933, 9) + 0.0)
+                ),
+                ("line", 0.0, -0.0105, 0.0, 0.0105, 0.0004),
+            ),
+        ),
         "placard_hose": Cell(0.040, 0.012, (("text", 0.0, 0.0, "OXY  G-SUIT", 0.0040),)),
     }
     return cells

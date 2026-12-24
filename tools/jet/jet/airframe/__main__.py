@@ -35,6 +35,10 @@ MOVED = {
 CLAY = {
     "clay-nose": {"eye": (-4.6, 10.2, 1.3), "target": (-0.5, 4.2, 0.1), "lens": 45},
     "clay-shoulder": {"eye": (-5.2, 5.6, 2.2), "target": (-1.1, 2.6, 0.2), "lens": 45},
+    "clay-notch": {"eye": (-3.6, 5.8, 1.7), "target": (-1.2, 4.25, 0.12), "lens": 75},
+    "clay-shelf": {"eye": (-7.0, 3.2, 1.6), "target": (-2.2, 1.0, 0.15), "lens": 50},
+    "clay-flank": {"eye": (-4.6, 7.6, -0.4), "target": (-1.9, 0.6, -0.25), "lens": 90},
+    "clay-boom": {"eye": (-4.2, -8.6, 1.3), "target": (-1.9, -6.6, 0.05), "lens": 55},
     "clay-spine": {"eye": (-3.4, -0.6, 2.9), "target": (-0.2, 2.2, 0.8), "lens": 45},
     "clay-front": {"eye": (0, 16, 0.6), "target": (0, 0, 0.1), "lens": 60},
     "clay-lip": {"eye": (-3.2, 5.6, 0.2), "target": (-1.65, 3.8, -0.25), "lens": 70},
@@ -71,12 +75,19 @@ def _hangar():
 
 
 def _strips(energy):
-    """Two unbroken lines of light: a dent anywhere breaks its reflection."""
+    """Unbroken lines of light: a dent anywhere breaks its reflection."""
     for x in (-3.0, 3.0):
         lamp = bpy.data.lights.new("Studio", "AREA")
         lamp.shape, lamp.size, lamp.size_y, lamp.energy = "RECTANGLE", 0.25, 26, energy
         node = bpy.data.objects.new("Studio", lamp)
         node.matrix_world = Matrix.Translation((x, 0, 5.0))
+        bpy.context.scene.collection.objects.link(node)
+    # One more low on each side, for the flanks
+    for side in (-1, 1):
+        lamp = bpy.data.lights.new("Studio", "AREA")
+        lamp.shape, lamp.size, lamp.size_y, lamp.energy = "RECTANGLE", 0.12, 26, energy * 1.5
+        node = bpy.data.objects.new("Studio", lamp)
+        node.matrix_world = Matrix.Translation((side * 6.0, 0, -1.9)) @ Matrix.Rotation(side * 2.0, 4, "Y")
         bpy.context.scene.collection.objects.link(node)
 
 

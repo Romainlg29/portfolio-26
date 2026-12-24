@@ -41,8 +41,6 @@ export const Jet: FC = () => {
 
   useEffect(() => flight.subscribe(() => invalidate()), [invalidate]);
 
-  if (model === null) return null;
-
   return (
     <FlightProvider flight={flight}>
       <ControlCheck />

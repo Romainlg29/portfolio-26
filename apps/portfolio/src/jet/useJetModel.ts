@@ -1,6 +1,7 @@
 import { useThree } from "@react-three/fiber";
-import { useEffect, useRef, useState } from "react";
+import { use, useEffect, useState } from "react";
 import type { WebGPURenderer } from "three/webgpu";
+import { firstPicture } from "@/loading";
 import type { JetLevel } from "@/quality";
 import { type JetModel, loadJet, prepareJet } from "./jetModels";
 
@@ -11,38 +12,34 @@ import { type JetModel, loadJet, prepareJet } from "./jetModels";
 const FIRST_LEVEL: JetLevel = 2;
 
 /**
- * The jet at a level: a light one at once, then the level asked for as soon
- * as it is here and its shaders are ready.
+ * The jet at a level: a light one with the first picture, then the level asked
+ * for as soon as it is here and its shaders are ready.
  */
-export const useJetModel = (level: JetLevel): JetModel | null => {
+export const useJetModel = (level: JetLevel): JetModel => {
+  const first = use(loadJet(FIRST_LEVEL));
   const renderer = useThree((state) => state.gl) as unknown as WebGPURenderer;
   const camera = useThree((state) => state.camera);
   const scene = useThree((state) => state.scene);
   const invalidate = useThree((state) => state.invalidate);
-  const [model, setModel] = useState<JetModel | null>(null);
-  const isEmpty = useRef(true);
+  const [model, setModel] = useState(first);
 
   useEffect(() => {
     let isWanted = true;
 
-    const show = async (next: JetLevel): Promise<void> => {
-      const loaded = await loadJet(next);
+    const show = async (): Promise<void> => {
+      await firstPicture;
+
+      const loaded = await loadJet(level);
 
       if (!isWanted) return;
       await prepareJet(loaded, renderer, camera, scene);
       if (!isWanted) return;
 
-      isEmpty.current = false;
       setModel(loaded);
       invalidate();
     };
 
-    const load = async (): Promise<void> => {
-      if (isEmpty.current && level < FIRST_LEVEL) await show(FIRST_LEVEL);
-      await show(level);
-    };
-
-    void load();
+    void show();
 
     return () => {
       isWanted = false;

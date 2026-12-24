@@ -8,7 +8,7 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-from .. import openings
+from .. import openings, shape
 from . import canopy, layout
 
 
@@ -25,7 +25,7 @@ class Joint:
     loose: bool = False
 
 
-def _teeth(start, end, pitch=0.16, depth=0.055):
+def _teeth(start, end, pitch=0.32, depth=0.09):
     count = max(int(np.linalg.norm(np.subtract(end, start)) / pitch), 1)
     return openings.saw_tooth(start, end, count, depth)
 
@@ -74,7 +74,7 @@ def _wing():
         yield Joint(line, 0.045, 0.045, False, loose=True)
     across = _line((5.05, -4.75), (4.72, -2.95))
     across = _carried_to(_carried_to(across, fore)[::-1], aft)
-    yield Joint(_teeth(across[0], across[-1], 0.15), 0.05, 0.0, loose=True)
+    yield Joint(_teeth(across[0], across[-1], 0.28), 0.05, 0.0, loose=True)
     yield Joint(_line((2.42, 0.95), (2.42, -5.9)), 0.05, 0.050)
     yield Joint(_line((3.70, -1.00), (3.62, -4.70)), 0.0, 0.055)
     yield Joint(_line((6.36, -4.75), (6.36, -6.80)), 0.035, 0.040, False)
@@ -86,18 +86,25 @@ def _upper():
     yield Joint(_line((0.0, 7.02), (0.32, 6.92), (0.66, 6.98)), 0.045, 0.040)
     yield Joint(_line((0.27, 7.45), (0.27, 6.95)), 0.0, 0.045)
     yield Joint(_line((0.32, 6.92), (0.36, 5.75)), 0.0, 0.045, False)
+    yield _radome_band()
+    yield Joint(_curve((0.60, 6.99), (0.755, 6.10), (0.88, 4.98)), 0.045, 0.040)
+    yield Joint(_line((0.36, 6.26), (0.70, 6.36)), 0.0, 0.040)
+    yield Joint(_line((0.46, 5.50), (0.80, 5.62)), 0.0, 0.040, False)
+    yield Joint(_line((0.90, 4.92), (0.98, 3.76)), 0.045, 0.040)
+    yield Joint(_curve((0.965, 3.74), (0.985, 2.80), (0.94, 1.96)), 0.0, 0.045)
+    yield Joint(_line((1.58, 3.02), (1.96, 2.92)), 0.045, 0.040)
     yield from _canopy_frame()
     yield Joint(_chevron(5.05, 0.60, 1.07), 0.0, 0.045)
-    yield Joint(_line((0.62, 3.62), (1.30, 3.90)), 0.04, 0.045)
-    yield Joint(_line((0.62, 2.60), (0.62, 2.10), (0.30, 1.72), (0.0, 1.72)), 0.045, 0.045)
-    yield Joint(_teeth((0.42, 1.72), (0.42, -0.70), 0.18), 0.05)
+    yield Joint(_line((0.70, 3.62), (1.30, 3.90)), 0.04, 0.045)
+    yield Joint(_line((0.69, 2.60), (0.68, 2.10), (0.36, 1.72), (0.0, 1.72)), 0.045, 0.045)
+    yield Joint(_teeth((0.42, 1.72), (0.42, -0.70), 0.34), 0.05)
     yield Joint(_line((0.0, -0.70), (0.42, -0.70), (0.86, -0.98), (1.52, -0.62)), 0.045, 0.045)
     yield Joint(_line((0.055, -0.70), (0.055, -6.25)), 0.0, 0.0)
-    yield Joint(_teeth((1.56, -3.55), (1.56, 1.35), 0.21, 0.07), 0.055)
-    yield Joint(_line((1.56, 1.35), (1.18, 1.85), (0.62, 2.10)), 0.045, 0.045)
-    yield Joint(_teeth((0.40, -3.72), (1.56, -3.55), 0.20, 0.07), 0.05)
+    yield Joint(_teeth((1.56, -3.55), (1.56, 1.35), 0.40, 0.10), 0.055)
+    yield Joint(_line((1.56, 1.35), (1.18, 1.85), (0.68, 2.10)), 0.045, 0.045)
+    yield Joint(_teeth((0.40, -3.72), (1.56, -3.55), 0.38, 0.10), 0.05)
     yield Joint(_line((0.055, -3.50), (0.40, -3.72)), 0.0, 0.045)
-    yield Joint(_teeth((0.16, -5.62), (1.34, -5.62), 0.17, 0.06), 0.05, 0.0)
+    yield Joint(_teeth((0.16, -5.62), (1.34, -5.62), 0.32, 0.10), 0.05, 0.0)
     yield Joint(_line((1.34, -5.62), (1.95, -5.30)), 0.04, 0.045)
     yield Joint(_line((0.20, -6.27), (1.40, -6.27), (1.47, -6.36)), 0.0, 0.032, False)
     yield Joint(_line((1.24, 3.86), (1.60, 3.00), (1.80, 1.55), (2.42, 0.95)), 0.045, 0.045)
@@ -108,23 +115,44 @@ def _lower():
     yield from _wing()
     yield Joint(_line((0.0, 7.10), (0.30, 6.98), (0.62, 7.08)), 0.045, 0.040)
     yield Joint(_line((0.32, 6.97), (0.42, 5.10), (0.60, 4.86)), 0.045, 0.045)
+    yield _radome_band()
+    yield Joint(_curve(*_level(-0.19, (7.05, 6.2, 5.10))), 0.045, 0.040)
     yield Joint(_line((0.42, 6.20), (0.90, 6.42)), 0.04, 0.045)
     yield Joint(_line((0.43, 5.42), (0.98, 5.66)), 0.0, 0.045)
     yield Joint(_line((0.36, 6.72), (0.72, 6.82)), 0.0, 0.045)
     yield Joint(_line((0.0, 4.20), (0.42, 4.30), (0.62, 4.62)), 0.045, 0.045)
     yield Joint(_line((0.56, 4.20), (0.56, -3.20)), 0.05, 0.045)
     yield Joint(_line((0.56, 3.05), (1.30, 2.72), (1.92, 2.98)), 0.05, 0.045)
-    yield Joint(_teeth((1.28, 2.72), (1.28, -0.20), 0.22, 0.07), 0.055)
+    yield Joint(_teeth((1.28, 2.72), (1.28, -0.20), 0.42, 0.10), 0.055)
     yield Joint(_line((0.56, 1.10), (1.28, 0.86)), 0.0, 0.050)
     yield Joint(_line((1.28, 0.86), (1.98, 1.20)), 0.045, 0.045)
     yield Joint(_line((1.00, -0.20), (1.90, -0.20), (1.90, -3.20), (1.00, -3.20)), 0.05, 0.042)
     yield Joint(_line((0.0, -2.92), (0.56, -3.20), (1.00, -3.42)), 0.045, 0.045)
-    yield Joint(_teeth((0.20, -7.10), (0.20, -3.55), 0.21, 0.07), 0.055)
-    yield Joint(_teeth((1.26, -3.55), (1.26, -7.10), 0.21, 0.07), 0.055)
+    yield Joint(_teeth((0.20, -7.10), (0.20, -3.55), 0.40, 0.10), 0.055)
+    yield Joint(_teeth((1.26, -3.55), (1.26, -7.10), 0.40, 0.10), 0.055)
     yield Joint(_line((0.20, -3.55), (0.72, -3.80), (1.26, -3.55)), 0.045, 0.042)
     yield Joint(_line((0.20, -7.10), (0.72, -7.34), (1.26, -7.10)), 0.045, 0.042)
     yield Joint(_line((0.20, -5.40), (1.26, -5.40)), 0.0, 0.045)
     yield Joint(_line((1.26, -5.20), (1.98, -4.90), (2.42, -4.90)), 0.04, 0.045)
+
+
+def _radome_band():
+    """The band of fasteners along the radome's joint, which is a real gap."""
+    y = layout.RADOME_Y
+    return Joint(_line((0.0, y), (float(shape.edge_x(y)), y)), 0.085, 0.036, True, False, True)
+
+
+def _curve(*points):
+    """A long seam without corners: the parabola through three points."""
+    x, y = np.array(points, float).T
+    along = np.linspace(y[0], y[-1], 24)
+    return np.column_stack([np.polyval(np.polyfit(y, x, 2), along), along])
+
+
+def _level(z, stations):
+    """Points of the forebody's flank at one height."""
+    across = openings._x_at_height(z)
+    return [(across(y), y) for y in stations]
 
 
 def _canopy_frame():
@@ -142,19 +170,19 @@ def _canopy_frame():
 
 def upper_joints():
     """The right half of the upper skin."""
-    return _ended_on_seams([*_upper()], _cuts(True))
+    return _ended_on_seams([*_upper()], cuts(True))
 
 
 def lower_joints():
     """The right half of the underside."""
-    return _ended_on_seams([*_lower()], _cuts(False))
+    return _ended_on_seams([*_lower()], cuts(False))
 
 
 def _closed(polygon):
     return np.vstack([polygon, polygon[:1]])
 
 
-def _cuts(upper):
+def cuts(upper):
     """Every gap and edge a seam may end on, right half, as lines."""
     yield layout.outline()[: len(layout.outline()) // 2 + 1]
     yield _line((-1.0, layout.RADOME_Y), (1.0, layout.RADOME_Y))
@@ -234,6 +262,8 @@ UPPER_HATCHES = (
     (4.15, -3.55, 0.15, 0.22, 0.04), (-4.05, -2.55, 0.15, 0.22, 0.04), (0.46, 6.46, 0.14, 0.18, 0.03),
     (-0.48, 6.40, 0.12, 0.24, 0.03), (0.86, 4.35, 0.22, 0.16, 0.03), (-0.90, 4.55, 0.16, 0.16, 0.03),
     (5.55, -5.10, 0.14, 0.14, 0.04), (-5.62, -4.95, 0.14, 0.20, 0.04), (0.30, -4.65, 0.12, 0.34, 0.03),
+    (0.60, 5.84, 0.10, 0.14, 0.02), (-0.68, 5.60, 0.12, 0.16, 0.02), (0.44, 7.22, 0.09, 0.12, 0.02),
+    (-0.84, 3.05, 0.13, 0.20, 0.03), (1.16, 3.12, 0.16, 0.12, 0.03), (-1.14, 2.62, 0.14, 0.22, 0.03),
     (2.05, -0.30, 0.18, 0.36, 0.04), (-2.05, -0.85, 0.18, 0.26, 0.04), (3.05, -0.95, 0.16, 0.16, 0.04),
 )
 LOWER_HATCHES = (
@@ -243,7 +273,7 @@ LOWER_HATCHES = (
     (-0.80, -1.70, 0.20, 0.30, 0.04), (0.72, -4.55, 0.34, 0.42, 0.07), (-0.72, -4.45, 0.34, 0.42, 0.07),
     (0.74, -6.30, 0.26, 0.30, 0.05), (-0.70, -6.42, 0.30, 0.26, 0.05), (2.90, -3.40, 0.18, 0.18, 0.05),
     (-3.05, -2.60, 0.18, 0.26, 0.05), (4.25, -3.95, 0.16, 0.16, 0.04), (-4.30, -4.10, 0.16, 0.16, 0.04),
-    (0.22, 6.78, 0.12, 0.16, 0.03),
+    (0.22, 6.78, 0.12, 0.16, 0.03), (0.58, 5.35, 0.12, 0.12, 0.03), (-0.56, 5.95, 0.12, 0.16, 0.03),
 )
 
 
@@ -283,9 +313,9 @@ def stencils(upper):
     """Lines of tiny marks near what a ground crew reads: x, y, length, rows."""
     if upper:
         return (
-            (0.92, 4.62, 0.13, 2), (-0.94, 4.78, 0.13, 2), (0.50, 6.22, 0.10, 2), (1.02, 0.35, 0.16, 3),
+            (0.94, 4.72, 0.13, 2), (-0.96, 4.84, 0.13, 2), (0.50, 6.22, 0.10, 2), (1.02, 0.35, 0.16, 3),
             (-1.02, 0.12, 0.14, 2), (3.05, -4.95, 0.12, 2), (-3.05, -4.95, 0.12, 2), (2.60, -0.2, 0.18, 2),
-            (-2.60, -0.2, 0.18, 2), (0.76, 3.30, 0.16, 3), (-0.80, 3.42, 0.16, 3), (4.30, -3.8, 0.11, 2),
+            (-2.60, -0.2, 0.18, 2), (0.84, 3.30, 0.16, 3), (-0.99, 3.42, 0.16, 3), (4.30, -3.8, 0.11, 2),
         )
     return (
         (0.62, 6.50, 0.12, 2), (0.76, 5.62, 0.16, 3), (-0.80, 5.02, 0.13, 2), (0.92, 1.80, 0.16, 3),

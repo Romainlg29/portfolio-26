@@ -1,4 +1,4 @@
-import { onProgress } from "@/loading";
+import { onProgress, reportFirstPicture } from "@/loading";
 
 /** Shows how much of the hangar is here, on the page's own loading screen. */
 export const reportLoading = (): (() => void) => {
@@ -18,4 +18,5 @@ export const reportLoading = (): (() => void) => {
 /** Lifts the loading screen off the hangar. */
 export const showHangar = (): void => {
   document.documentElement.dataset.ready = "";
+  reportFirstPicture();
 };

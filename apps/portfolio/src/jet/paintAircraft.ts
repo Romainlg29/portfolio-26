@@ -1,10 +1,9 @@
 import { layout, type Paint, type Painter, paintFrame } from "@/consoles";
 import { navigate } from "@/router";
-import { type Blueprint, LENGTH_METERS, paintBlueprint } from "./blueprint";
+import { type Blueprint, paintBlueprint } from "./blueprint";
 import { loadoutNamed } from "./loadouts";
 import type { JetState } from "./settings";
 
-const SPAN_METERS = 13.6;
 const ROW = 46;
 const HARDPOINTS = 6;
 
@@ -42,14 +41,14 @@ export const paintAircraft =
     paintFrame(painter, "aircraft");
     if (blueprint) {
       paintBlueprint(painter, blueprint, { x: 206, y: middle }, 320);
+      painter.text(
+        `${blueprint.lengthMeters} m long, ${blueprint.spanMeters} m span`,
+        box.x,
+        middle - 150,
+        { size: 16, shade: "dim" },
+      );
     }
 
-    painter.text(
-      `${LENGTH_METERS} m long, ${SPAN_METERS} m span`,
-      box.x,
-      middle - 150,
-      { size: 16, shade: "dim" },
-    );
     paintStatus(painter, state, { ...box, y: middle - 100 });
     painter.outline(box, isActive ? "bright" : "line");
     painter.text("Jet settings", box.x + box.width / 2, box.y + 25, {

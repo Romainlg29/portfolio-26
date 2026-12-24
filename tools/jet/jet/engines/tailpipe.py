@@ -26,7 +26,7 @@ def _tailpipe(side, detail):
         disc = np.array([(0.10, eng.LINER_RADIUS + 0.026), (0.0, 0.0)])
         surface.lathe(frame, disc, segments, atlas.SWATCH["black"], (0, -1, 0))
         return surface.build("NOZ_Face", finish.hot_section())
-    waves = _waves(eng.TURBINE_ALONG, 0.0, (eng.LINER_RADIUS,) * 2, (9, 5)[detail], (3, 2)[detail])
+    waves = _waves(eng.TURBINE_ALONG, 0.0, (eng.LINER_RADIUS,) * 2, (9, 5)[detail], 2)
     _corrugated(surface, frame, side, waves, segments)
     lip = np.array(
         [

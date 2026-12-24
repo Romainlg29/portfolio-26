@@ -21,7 +21,7 @@ DOOR_THICKNESS = 0.022
 # --- Canopy -----------------------------------------------------------------
 # Just under the spine's skin rather than well below it as in the reference, so that
 # the canopy's aft edge lifts clear of the spine
-CANOPY_HINGE = (0.0, 2.75, 1.13)
+CANOPY_HINGE = (0.0, 2.75, 1.183)
 CANOPY_OPEN_DEGREES = 45
 # The sill, the hole in the body's skin, right half: x, y from the front tip
 # aft, closed by a straight edge across the spine
@@ -130,8 +130,14 @@ def canopy_sill(count=96):
     return _on(shape.upper_z, outline)
 
 
-def _nose_outline(front, aft, half_front, half_aft, teeth, side):
-    split = split_edge(front, aft, teeth, 0.022)
+# How many teeth the two doors of a well share along the centre line, and how
+# far each stands past it. Few and large: many small ones hang like a fringe
+SPLIT_TEETH = {"NoseGear": 2, "NoseGearAft": 3, "Bay": 9}
+SPLIT_DEPTH = {"NoseGear": 0.025, "NoseGearAft": 0.025, "Bay": 0.034}
+
+
+def _nose_outline(name, front, aft, half_front, half_aft, side):
+    split = split_edge(front, aft, SPLIT_TEETH[name], SPLIT_DEPTH[name])
     outer = np.array([(half_aft, aft), (half_front, front)]) * (side, 1)
     return np.vstack([split, outer])
 
@@ -150,15 +156,15 @@ def door_outline(name, side=1):
     if name in ("NoseGear", "NoseGearAft"):
         well = NOSE_WELL
         if name == "NoseGear":
-            ends = (well["front"], well["split"], well["half_width"], well["half_width"], 4)
+            ends = (well["front"], well["split"], well["half_width"], well["half_width"])
         else:
-            ends = (well["split"], well["aft"], well["half_width"], well["aft_half_width"], 7)
-        return _nose_outline(*ends, side)
+            ends = (well["split"], well["aft"], well["half_width"], well["aft_half_width"])
+        return _nose_outline(name, *ends, side)
     if name == "Bay":
         bay = WEAPON_BAY
-        split = split_edge(bay["front"], bay["aft"], 20, 0.022)
-        aft = _swept_end((0, bay["aft"]), (bay["half_width"], bay["aft"]), 3, -0.075, side)
-        front = _swept_end((0, bay["front"]), (bay["half_width"], bay["front"]), 3, 0.075, side)
+        split = split_edge(bay["front"], bay["aft"], SPLIT_TEETH["Bay"], SPLIT_DEPTH["Bay"])
+        aft = _swept_end((0, bay["aft"]), (bay["half_width"], bay["aft"]), 2, -0.09, side)
+        front = _swept_end((0, bay["front"]), (bay["half_width"], bay["front"]), 2, 0.09, side)
         return np.vstack([split, aft[1:], front[:0:-1]])
     if name in ("MainGear", "MainGearIn"):
         well = MAIN_WELL
@@ -203,7 +209,7 @@ def well_outline(name, side=1):
         return loop * (side, 1)
     if name == "Bay":
         # Past the zigzag the doors share: aft end, then front end
-        right = door_outline("Bay", 1)[41:]
+        right = door_outline("Bay", 1)[2 * SPLIT_TEETH["Bay"] + 1 :]
         front, aft = (0.0, WEAPON_BAY["front"]), (0.0, WEAPON_BAY["aft"])
         return np.vstack([right, [front], (right * (-1, 1))[::-1], [aft]])
     if name == "Airbrake":

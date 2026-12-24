@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { isCalm } from "@/scene/isCalm";
 
 type OrientationPermission = { requestPermission?: () => Promise<string> };
 
@@ -17,12 +18,15 @@ const askForOrientation = (): void => {
 
 /**
  * Follows the pointer, or on a phone how it is held, from -1 to 1 across and
- * up the window. A phone's rest is however it was held first.
+ * up the window. A phone's rest is however it was held first. It stays still
+ * for who asked for less motion.
  */
 export const usePointerSway = (
   onSway: (across: number, up: number) => void,
 ): void => {
   useEffect(() => {
+    if (isCalm()) return;
+
     let restTilt: number | null = null;
 
     const onPointerMove = (event: PointerEvent) => {

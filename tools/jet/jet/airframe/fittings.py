@@ -112,14 +112,20 @@ def _add_bezel(shell, matrix, outline, height):
         solids.strip(shell, np.array([low, high]), np.array([normal, normal]), np.array([paint, paint]), True)
 
 
-# Dull, as the lens is with no current in it: linear colour, roughness
-FORMATION_LENS = ((0.105, 0.130, 0.098), 0.55)
+# Dull, as a lens is with no current in it: linear colour, roughness
+DULL_LENSES = {
+    "Light_Formation": ((0.055, 0.064, 0.052), 0.60),
+    "Light_White": ((0.075, 0.078, 0.082), 0.28),
+}
+# A lens lies this far under its frame's edge, metres
+BEZEL_HEIGHT, LENS_HEIGHT = 0.0022, 0.0002
 
 
 def _build_lights(groups, painted, detail):
-    lens = rig.material("Light_Formation").node_tree.nodes["Principled BSDF"]
-    lens.inputs["Base Color"].default_value = (*FORMATION_LENS[0], 1)
-    lens.inputs["Roughness"].default_value = FORMATION_LENS[1]
+    for name, (color, roughness) in DULL_LENSES.items():
+        lens = rig.material(name).node_tree.nodes["Principled BSDF"]
+        lens.inputs["Base Color"].default_value = (*color, 1)
+        lens.inputs["Roughness"].default_value = roughness
     sides = 8 if detail == 2 else 20
     round_lens = _polygon(sides, 0.055, 0.055)
     long_lens = _polygon(sides, 0.030, 0.150)
@@ -129,7 +135,9 @@ def _build_lights(groups, painted, detail):
     strobe = ("strobe", "#ff3030", 8, "Light_Nav_Red", round_lens, 0.018)
     _light("LIGHT_Strobe_Bottom_C", on_skin(0, -3.7, False), *strobe, aft, detail)
     tail = on_skin(0, -7.70, True)
-    _light("LIGHT_Nav_Tail_C", tail, "nav", WHITE, 2, "Light_White", _polygon(sides, 0.05, 0.09), 0.012, aft, detail)
+    tail_lens = _polygon(sides, 0.05, 0.09)
+    _light("LIGHT_Nav_Tail_C", tail, "nav", WHITE, 2, "Light_White", tail_lens, 0.004, aft, detail)
+    _add_bezel(painted, tail, tail_lens, 0.0045)
     for side, letter in ((1, "R"), (-1, "L")):
         wing = groups[f"Wing_{letter}"]
         color, material = (GREEN, "Light_Nav_Green") if side > 0 else (RED, "Light_Nav_Red")
@@ -137,11 +145,11 @@ def _build_lights(groups, painted, detail):
         strip = ("formation", "#c8ffc8", 0.5, "Light_Formation")
         number = "01" if side > 0 else "02"
         fore = np.array([(-0.013, -0.20), (0.013, -0.18), (0.013, 0.20), (-0.013, 0.18)])
-        _light(f"LIGHT_Formation_{letter}_{number}", on_skin(side * 0.80, 5.15, True), *strip, fore, 0.0008, forward, detail)
-        _add_bezel(painted, on_skin(side * 0.80, 5.15, True), fore, 0.0028)
+        _light(f"LIGHT_Formation_{letter}_{number}", on_skin(side * 0.80, 5.15, True), *strip, fore, LENS_HEIGHT, forward, detail)
+        _add_bezel(painted, on_skin(side * 0.80, 5.15, True), fore, BEZEL_HEIGHT)
         number = "03" if side > 0 else "04"
-        _light(f"LIGHT_Formation_{letter}_{number}", on_skin(side * 6.40, -5.55, True), *strip, fore * 0.9, 0.0008, wing, detail)
-        _add_bezel(painted, on_skin(side * 6.40, -5.55, True), fore * 0.9, 0.0028)
+        _light(f"LIGHT_Formation_{letter}_{number}", on_skin(side * 6.40, -5.55, True), *strip, fore * 0.9, LENS_HEIGHT, wing, detail)
+        _add_bezel(painted, on_skin(side * 6.40, -5.55, True), fore * 0.9, BEZEL_HEIGHT)
 
 
 # --- Sensors ------------------------------------------------------------------

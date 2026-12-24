@@ -238,7 +238,9 @@ def _knob(part, parent, item, spot, detail):
     own = Part()
     for solid, cell in solids:
         own.add(solid.at(spot), "Button_Plastic", cell)
-    visible(own, node, f"CKPT_{item.control}", ctrl_id, "rotary", LABELS.get(item.control, item.label), detail)
+    visible(
+        own, node, f"CKPT_{item.control}", ctrl_id, "rotary", LABELS.get(item.control, item.label), detail
+    )
     hit(node.parent, ctrl_id, (0.036, 0.036, 0.028), spot @ Matrix.Translation((0, 0, 0.011)))
 
 
@@ -358,7 +360,9 @@ def _guard(part, parent, item, spot, detail):
     )
     own = Part()
     own.add(guard_lid(detail).at(hinge), "Guard_Red", "guard")
-    visible(own, guard, f"CKPT_Guard_{name}", guard_id, "guard", f"{item.label} guard", detail, guards=toggle_id)
+    visible(
+        own, guard, f"CKPT_Guard_{name}", guard_id, "guard", f"{item.label} guard", detail, guards=toggle_id
+    )
     width, length, height = GUARD_SIZE
     hit(
         guard.parent,

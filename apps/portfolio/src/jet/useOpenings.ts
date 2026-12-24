@@ -4,10 +4,10 @@ import { useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect } from "react";
 import { useFloorReflection } from "@/hangar";
 import { useRoute } from "@/router";
+import { BAY_CLIP } from "./jetModels";
 import { useJetSettings } from "./settings";
 import { type Openings, showParts } from "./visibleParts";
 
-const BAY_CLIP = "ANIM_Bay_Open";
 /** Shares of its travel a second: hydraulic doors, 2.5 s */
 const BAY_RATE = 0.4;
 

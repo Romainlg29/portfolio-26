@@ -6,7 +6,7 @@ import { readLighting, readStations } from "./hangarFiles.ts";
 
 const MODULE = "virtual:assets";
 const RESOLVED = `\0${MODULE}`;
-const FILES = ["models/*.glb", "textures/hangar/*.{webp,exr}"];
+const FILES = ["models/*.glb", "textures/{hangar,jet}/*.{webp,exr}"];
 
 const describe = (folder: string, path: string) => {
   const bytes = readFileSync(join(folder, path));

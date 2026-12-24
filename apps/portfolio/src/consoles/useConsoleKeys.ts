@@ -31,12 +31,26 @@ const actions = new Map<string, (screen: Console) => void>([
   ],
 ]);
 
-const isForPage = (event: KeyboardEvent): boolean =>
-  event.ctrlKey ||
-  event.metaKey ||
-  event.altKey ||
-  (event.target as Element | null)?.closest?.("a, button, input, select") !=
-    null;
+const PRESSES = new Set(["Enter", " "]);
+
+/**
+ * Whether a key is for the page and not the console: a shortcut, a field's,
+ * or the press of the link or button that has the focus.
+ */
+const isForPage = (event: KeyboardEvent): boolean => {
+  const target = event.target as Element | null;
+
+  return (
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey ||
+    target?.closest?.("input, select, textarea") != null ||
+    (PRESSES.has(event.key) && target?.closest?.("a, button") != null)
+  );
+};
+
+/** Takes the focus off the link that led here, for Enter to be the console's. */
+const takeFocus = (): void => (document.activeElement as HTMLElement).blur();
 
 /** Gives a console the keyboard while it is the one being read. */
 export const useConsoleKeys = (screen: Console, isListening: boolean): void => {
@@ -49,13 +63,19 @@ export const useConsoleKeys = (screen: Console, isListening: boolean): void => {
       const action = actions.get(event.key);
 
       if (action) {
+        takeFocus();
         action(screen);
         event.preventDefault();
 
         return;
       }
 
-      screen.type(typeInto(screen.query, event.key));
+      const query = typeInto(screen.query, event.key);
+
+      if (query === screen.query) return;
+
+      takeFocus();
+      screen.type(query);
       // The space bar and the slash would otherwise scroll and search the page
       if (event.key === " " || event.key === "/") event.preventDefault();
     };
