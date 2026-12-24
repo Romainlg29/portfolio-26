@@ -55,7 +55,8 @@ const TIERS: Readonly<Record<QualityTier, Quality>> = {
   low: {
     tier: "low",
     maximumPixelRatio: 1.5,
-    antialias: false,
+    // As the reflection has it: without it every shader would be made twice
+    antialias: true,
     finestJetLevel: 1,
     reflectedJetLevel: 2,
     reflectionScale: 0.35,

@@ -1,23 +1,6 @@
 import { type FC, useCallback } from "react";
-import { type Loadout, loadouts } from "./loadouts";
 import { type LightSwitch, useJetSettings } from "./settings";
-
-const Switch: FC<{ label: string; isOn: boolean; onToggle: () => void }> = ({
-  label,
-  isOn,
-  onToggle,
-}) => (
-  <label className="switch">
-    <span>{label}</span>
-    <input
-      type="checkbox"
-      role="switch"
-      aria-checked={isOn}
-      checked={isOn}
-      onChange={onToggle}
-    />
-  </label>
-);
+import { Switch } from "./Switch";
 
 /** What opens. The gear is shown, and stays down: the jet stands on it. */
 export const DoorSwitches: FC = () => {
@@ -37,34 +20,6 @@ export const DoorSwitches: FC = () => {
     </section>
   );
 };
-
-const LoadoutOption: FC<{ loadout: Loadout }> = ({ loadout }) => {
-  const { id, name, note } = loadout;
-  const isLoaded = useJetSettings((state) => state.loadout === id);
-  const load = useJetSettings((state) => state.load);
-  const choose = useCallback(() => load(id), [load, id]);
-
-  return (
-    <label className="option">
-      <input type="radio" name="loadout" checked={isLoaded} onChange={choose} />
-      <span>
-        {name} <small>{note}</small>
-      </span>
-    </label>
-  );
-};
-
-/** What the weapon bay carries. */
-export const LoadoutChoice: FC = () => (
-  <section>
-    <fieldset>
-      <legend>Loadout</legend>
-      {loadouts.map((loadout) => (
-        <LoadoutOption key={loadout.id} loadout={loadout} />
-      ))}
-    </fieldset>
-  </section>
-);
 
 const LightSwitchRow: FC<{ light: LightSwitch; label: string }> = ({
   light,

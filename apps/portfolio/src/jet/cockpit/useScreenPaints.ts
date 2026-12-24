@@ -1,0 +1,72 @@
+import { useEffect, useLayoutEffect, useMemo } from "react";
+import type { Console } from "@/consoles";
+import { useLoadout } from "../hardpoints";
+import { flight, useJetSettings } from "../settings";
+import { useBlueprint } from "../useBlueprint";
+import { paintSmallScreen } from "./paintSmallScreen";
+import { paintWideScreen } from "./paintWideScreen";
+import { useCockpit } from "./useCockpit";
+
+/** The set things a screen shows: the rest changes without a new picture. */
+const isShownOtherwise = (
+  state: ReturnType<typeof useCockpit.getState>,
+  before: ReturnType<typeof useCockpit.getState>,
+): boolean =>
+  state.page !== before.page ||
+  state.smallPage !== before.smallPage ||
+  state.mapRangeMeters !== before.mapRangeMeters ||
+  state.areRingsShown !== before.areRingsShown ||
+  state.hardpoint !== before.hardpoint ||
+  state.switchedOn !== before.switchedOn ||
+  state.message !== before.message ||
+  (state.page === "lights" && state.knobs !== before.knobs);
+
+const showsTheStick = (page: string): boolean =>
+  page === "systems" || page === "overview";
+
+/**
+ * Draws both screens again when something they show has changed, for as long
+ * as they are in sight, and once when they come into it.
+ */
+export const useScreenPaints = (
+  wide: Console,
+  small: Console,
+  isSeen: boolean,
+): void => {
+  const blueprint = useBlueprint();
+  const paint = useMemo(() => paintWideScreen(blueprint), [blueprint]);
+
+  useLayoutEffect(() => wide.show(paint), [wide, paint]);
+  useLayoutEffect(() => small.show(paintSmallScreen), [small]);
+
+  useEffect(() => {
+    if (!isSeen) return;
+
+    const refresh = () => {
+      wide.refresh();
+      small.refresh();
+    };
+    const stops = [
+      useCockpit.subscribe((state, before) => {
+        if (isShownOtherwise(state, before)) refresh();
+        if (state.focusedTile !== before.focusedTile) {
+          wide.focus(state.focusedTile);
+        }
+      }),
+      useJetSettings.subscribe(refresh),
+      useLoadout.subscribe(refresh),
+      flight.subscribe(() => {
+        const { page, smallPage } = useCockpit.getState();
+
+        if (showsTheStick(page)) wide.refresh();
+        if (smallPage === "systems") small.refresh();
+      }),
+    ];
+
+    refresh();
+
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [wide, small, isSeen]);
+};

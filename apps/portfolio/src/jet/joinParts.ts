@@ -5,7 +5,9 @@ import {
   Object3D,
 } from "three";
 import { meshesOf } from "@/scene/meshesOf";
-import { Finishes, joinByFinish, partIn } from "./joinByFinish";
+import { controlOf, joinControls } from "./cockpit/joinControls";
+import { finish, type Steps } from "@/scene/steps";
+import { Finishes, joiningByFinish, partIn } from "./joinByFinish";
 import { cockpitLight } from "./JetMaterial";
 import type { JoinedPart } from "./joinGeometry";
 import { lightOn } from "./partLight";
@@ -100,12 +102,16 @@ type Group = {
   parts: JoinedPart[];
 };
 
-/** Every mesh to be joined, by what it is joined with; glass stays apart. */
+/**
+ * Every mesh to be joined, by what it is joined with; glass stays apart, and
+ * so does what the pilot's hands move.
+ */
 const groupParts = (
   model: Object3D,
   moving: ReadonlySet<Object3D>,
-): Iterable<Group> => {
+): { groups: Iterable<Group>; handled: readonly Mesh[] } => {
   const groups = new Map<string, Group>();
+  const handled: Mesh[] = [];
 
   for (const mesh of meshesOf(model)) {
     const place = placeIn(mesh, model);
@@ -114,6 +120,8 @@ const groupParts = (
       mesh.removeFromParent();
     } else if (mesh.material instanceof SheerMaterial) {
       continue;
+    } else if (place === "cockpit" && controlOf(mesh)) {
+      handled.push(mesh);
     } else if (!LEFT_ALONE.test(mesh.name)) {
       const holder = holderOf(mesh, moving);
       const key = `${holder.uuid} ${place}`;
@@ -130,7 +138,7 @@ const groupParts = (
     }
   }
 
-  return groups.values();
+  return { groups: groups.values(), handled };
 };
 
 /** Takes a mesh out, leaving what hangs from it where it is. */
@@ -157,26 +165,23 @@ const dressSheer = (model: Object3D): void => {
   }
 };
 
-/**
- * Joins what never moves apart and is seen together, so the jet is some forty
- * draws rather than two hundred and fifty. The nodes stay for aeronautic to
- * find and move; what can never be seen is dropped.
- * @param model Posed as it stands, with its matrices up to date
- * @param bayClip The clip that opens the bay, whose rods move by themselves
- */
-export const joinParts = (model: Object3D, bayClip?: AnimationClip): void => {
+/** Joins the parts of a model, a part a step: see `joinParts`. */
+export const joiningParts = function* (
+  model: Object3D,
+  bayClip?: AnimationClip,
+): Steps<void> {
   const finishes = new Finishes();
   const cockpitFinishes = new Finishes(cockpitLight);
 
   dressSheer(model);
 
-  const groups = groupParts(model, findMoving(model, bayClip));
+  const { groups, handled } = groupParts(model, findMoving(model, bayClip));
 
   for (const { place, holder, parts } of groups) {
     const isCockpit = place === "cockpit" || holder.name === CANOPY;
     const made = isCockpit ? cockpitFinishes : finishes;
 
-    for (const { geometry, material } of joinByFinish(parts, made)) {
+    for (const { geometry, material } of yield* joiningByFinish(parts, made)) {
       const joined = new Mesh(geometry, material);
 
       joined.name = `${PREFIXES[place]}_Joined_${material.name}`;
@@ -184,4 +189,17 @@ export const joinParts = (model: Object3D, bayClip?: AnimationClip): void => {
     }
     for (const { mesh } of parts) replace(mesh);
   }
+
+  joinControls(model, handled);
+  for (const mesh of handled) replace(mesh);
 };
+
+/**
+ * Joins what never moves apart and is seen together, so the jet is some forty
+ * draws rather than two hundred and fifty. The nodes stay for aeronautic to
+ * find and move; what can never be seen is dropped.
+ * @param model Posed as it stands, with its matrices up to date
+ * @param bayClip The clip that opens the bay, whose rods move by themselves
+ */
+export const joinParts = (model: Object3D, bayClip?: AnimationClip): void =>
+  finish(joiningParts(model, bayClip));

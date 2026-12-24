@@ -1,16 +1,20 @@
-import { useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useEffect } from "react";
 import { useInstance } from "@/scene/useInstance";
 import { useDesk } from "./deskContext";
 import { MouseRig } from "./MouseRig";
+import { useIsAtComputer } from "./useIsAtComputer";
 
 /** The mouse on the desk, moving, clicking and scrolling with the visitor's. */
 export const Mouse: FC = () => {
-  const { mouse } = useDesk();
+  const { mouse, cord } = useDesk();
   const invalidate = useThree((state) => state.invalidate);
-  const rig = useInstance(() => new MouseRig(mouse), [mouse]);
+  const isAtComputer = useIsAtComputer();
+  const rig = useInstance(() => new MouseRig(mouse, cord), [mouse, cord]);
 
   useEffect(() => {
+    if (!isAtComputer) return;
+
     const onMove = ({ clientX, clientY }: PointerEvent) => {
       rig.moveTo(
         (clientX / innerWidth) * 2 - 1,
@@ -33,12 +37,18 @@ export const Mouse: FC = () => {
     addEventListener("wheel", onWheel, { passive: true });
 
     return () => {
+      rig.rest();
+      invalidate();
       removeEventListener("pointermove", onMove);
       removeEventListener("pointerdown", onButton);
       removeEventListener("pointerup", onButton);
       removeEventListener("wheel", onWheel);
     };
-  }, [rig, invalidate]);
+  }, [rig, isAtComputer, invalidate]);
+
+  useFrame((_state, deltaSeconds) => {
+    if (rig.update(deltaSeconds)) invalidate();
+  });
 
   return <primitive object={mouse} />;
 };

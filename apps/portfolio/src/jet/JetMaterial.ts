@@ -3,24 +3,30 @@ import {
   InterpolationSamplingMode,
   InterpolationSamplingType,
   type MeshStandardMaterial,
+  RGFormat,
   type Texture,
+  type Vector2,
   Vector3,
 } from "three";
 import {
   attribute,
+  materialReference,
+  mix,
   normalLocal,
   normalMap,
   normalView,
   smoothstep,
-  texture,
   transformNormalToView,
   uniform,
   varying,
-  vec2,
   vec3,
 } from "three/tsl";
 import { MeshStandardNodeMaterial, type Node } from "three/webgpu";
-import { linearColor } from "@/scene/linearColor";
+import {
+  plainColor,
+  plainNormals,
+  plainRoughness,
+} from "@/scene/plainTextures";
 
 /** How far the weapon bay's doors have turned out of the light, 0 to 1. */
 export const bayOpening = uniform(0);
@@ -64,12 +70,60 @@ const edgeError = (): Node<"vec3"> =>
     .normalize()
     .sub(normalView);
 
-/** The skin's bumps, flat between its seams, where the map has only blocks. */
-const seamsOf = (bumps: Texture): Node<"vec3"> => {
-  const slopes = texture(bumps).xy.mul(2).sub(1);
-  const share = smoothstep(NOISE_SLOPE, RELIEF_SLOPE, slopes.length());
+/** Something of the material being drawn, by its name there. */
+const own = <Type extends string>(name: string, type: Type): Node<Type> =>
+  materialReference(name, type) as unknown as Node<Type>;
 
-  return vec3(slopes.mul(share).mul(0.5).add(0.5), 1);
+const ownTexture = (name: string): Node<"vec4"> =>
+  materialReference(name, "texture") as unknown as Node<"vec4">;
+
+/** The finish's bumps; the skin's are flat between its seams, all blocks. */
+const bumps = (): Node<"vec3"> => {
+  const read = ownTexture("_bumps");
+  const slopes = read.xy.mul(2).sub(1);
+  const seams = smoothstep(NOISE_SLOPE, RELIEF_SLOPE, slopes.length());
+  const share = mix(1, seams, own("_seamShare", "float"));
+  // Not kept in the map: a normal is one long
+  const height = slopes.dot(slopes).oneMinus().saturate().sqrt();
+
+  return vec3(slopes.mul(share), height).mul(0.5).add(0.5);
+};
+
+/**
+ * What draws every finish, told apart by what each reads of its material. Its
+ * nodes are the same for all, so three builds one shader and compiles one,
+ * where it would a score: they are the largest of the scene.
+ */
+const createNodes = () => {
+  const paint = attribute<"vec4">("paint", "vec4");
+  const surface = attribute<"vec4">("surface", "vec4");
+  const relief = ownTexture("_relief");
+  const color = ownTexture("_map").rgb.mul(paint.rgb.mul(paint.rgb));
+  const normal = normalMap(
+    bumps(),
+    own("_bumpScale", "vec2"),
+  ) as unknown as Node<"vec3">;
+  const lampLight = color.mul(surface.z).mul(own("_lampColor", "vec3"));
+
+  return {
+    color,
+    roughness: relief.y.mul(paint.a),
+    metalness: relief.z.mul(surface.x),
+    openness: varying(surface.y.mul(surface.w.mul(bayOpening).oneMinus())),
+    normal: normal.add(edgeError()).normalize(),
+    lampLight,
+    /** For what glows by itself too, a button's legend */
+    glow: ownTexture("_glowMap").rgb.mul(own("_glow", "vec3")).add(lampLight),
+  };
+};
+
+const nodes = createNodes();
+
+/** Keeps a map's two slopes and not the rest: half of the memory it takes. */
+const slopesOf = (normals: Texture): Texture => {
+  normals.format = RGFormat;
+
+  return normals;
 };
 
 /** The same for every finish that can be drawn at once: what it reads. */
@@ -88,8 +142,20 @@ export const finishKey = (material: MeshStandardMaterial): string =>
  * Every finish of the jet that reads the same textures, as one material: the
  * colour, roughness, metalness and occlusion come with each point, so a strut, its bolts
  * and its hoses are one draw. See `joinGeometry` for the attributes.
+ *
+ * three takes no notice of a member whose name starts with a `_` as it tells
+ * materials apart: these only change what the one shader reads.
  */
 export class JetMaterial extends MeshStandardNodeMaterial {
+  protected readonly _map: Texture;
+  protected readonly _relief: Texture;
+  protected readonly _bumps: Texture;
+  protected readonly _bumpScale: Vector2;
+  protected readonly _glowMap: Texture | null;
+  protected readonly _glow: Vector3;
+  protected readonly _seamShare: number;
+  protected readonly _lampColor: Vector3;
+
   /**
    * @param source A loaded material, one of those it stands for
    * @param isSkin Whether it is the airframe's paint, smooth between its seams
@@ -104,31 +170,22 @@ export class JetMaterial extends MeshStandardNodeMaterial {
     this.name = source.name;
     this.side = source.side;
 
-    const paint = attribute<"vec4">("paint", "vec4");
-    const { map, roughnessMap, normalMap: bumps, normalScale } = source;
-    const { emissive, emissiveMap } = source;
-    const color = paint.rgb.mul(paint.rgb);
-    const surface = attribute<"vec4">("surface", "vec4");
-    const relief = roughnessMap ? texture(roughnessMap) : null;
+    const { r: red, g: green, b: blue } = source.emissive;
 
-    this.colorNode = map ? texture(map).rgb.mul(color) : color;
-    this.roughnessNode = relief ? relief.y.mul(paint.a) : paint.a;
-    this.metalnessNode = relief ? relief.z.mul(surface.x) : surface.x;
-    this.aoNode = varying(surface.y.mul(surface.w.mul(bayOpening).oneMinus()));
+    this._map = source.map ?? plainColor;
+    this._relief = source.roughnessMap ?? plainRoughness;
+    this._bumps = source.normalMap ? slopesOf(source.normalMap) : plainNormals;
+    this._bumpScale = source.normalScale.clone();
+    this._glowMap = source.emissiveMap;
+    this._glow = new Vector3(red, green, blue);
+    this._seamShare = isSkin ? 1 : 0;
+    this._lampColor = lamps.value;
 
-    const lampLight = this.colorNode.mul(surface.z).mul(lamps);
-
-    this.emissiveNode = emissiveMap
-      ? texture(emissiveMap).rgb.mul(linearColor(emissive)).add(lampLight)
-      : lampLight;
-
-    if (!bumps) return;
-
-    const normal = normalMap(
-      isSkin ? seamsOf(bumps) : texture(bumps),
-      vec2(normalScale.x, normalScale.y),
-    ) as unknown as Node<"vec3">;
-
-    this.normalNode = normal.add(edgeError()).normalize();
+    this.colorNode = nodes.color;
+    this.roughnessNode = nodes.roughness;
+    this.metalnessNode = nodes.metalness;
+    this.aoNode = nodes.openness;
+    this.emissiveNode = this._glowMap ? nodes.glow : nodes.lampLight;
+    this.normalNode = nodes.normal;
   }
 }

@@ -1,58 +1,107 @@
 import type { FC, ReactNode } from "react";
-import { articles, contacts, profile, projects } from "@/content";
-import { ArticleSection } from "./ArticleSection";
-import { GitHubSection } from "./GitHubSection";
-import { LinkList } from "./LinkList";
-import { ProjectSection } from "./ProjectSection";
+import type { PageName } from "@/router/routes";
+import { ArticlePage } from "./pages/ArticlePage";
+import { Cover } from "./pages/Cover";
+import { HangarPage } from "./pages/HangarPage";
+import {
+  AboutPage,
+  ArticlesPage,
+  ContactPage,
+  GitHubPage,
+  ProjectsPage,
+} from "./pages/listPages";
+import { ProjectPage } from "./pages/ProjectPage";
+import { FILE_NUMBER, isRead, pagePaths, type Sheet, sheetOf } from "./sheets";
 
-const Section: FC<{ id: string; title: string; children: ReactNode }> = ({
-  id,
-  title,
-  children,
-}) => (
-  <section id={id} aria-labelledby={`${id}-title`}>
-    <h2 id={`${id}-title`}>{title}</h2>
-    {children}
-  </section>
+const pages: ReadonlyMap<PageName | null, FC> = new Map([
+  ["projects", ProjectsPage],
+  ["github", GitHubPage],
+  ["articles", ArticlesPage],
+  ["about", AboutPage],
+  ["contact", ContactPage],
+]);
+
+const sections = ["/projects", "/articles", "/github", "/about", "/contact"];
+
+const bodyOf = (sheet: Sheet): ReactNode => {
+  const { route, project, article } = sheet;
+
+  if (project !== null) return <ProjectPage project={project} />;
+  if (article !== null) return <ArticlePage article={article} />;
+  if (route.path === "/") return <Cover />;
+  if (!isRead(sheet)) return <HangarPage route={route} />;
+
+  const Page = pages.get(route.page);
+
+  return Page && <Page />;
+};
+
+/** The line at the top of every sheet: the file, the sheet, its sections. */
+const Strip: FC<{ sheet: Sheet }> = ({ sheet: { path, code } }) => (
+  <div className="strip">
+    <p>
+      <a href="/" aria-current={path === "/" ? "page" : undefined}>
+        File {FILE_NUMBER}
+      </a>{" "}
+      <span>Sheet {code}</span>
+    </p>
+    <nav aria-label="Sections">
+      {sections.map((section) => (
+        <a
+          key={section}
+          href={section}
+          aria-current={
+            path === section
+              ? "page"
+              : path.startsWith(`${section}/`)
+                ? "true"
+                : undefined
+          }
+        >
+          {sheetOf(section).title}
+        </a>
+      ))}
+    </nav>
+  </div>
 );
 
-/** Everything the consoles show, as one page of plain HTML. */
-export const Document: FC = () => (
-  <>
-    <header>
-      <h1>{profile.name}</h1>
-      <p>{profile.headline}</p>
-      <nav aria-label="Sections">
-        <a href="#projects">Projects</a>
-        <a href="#github">GitHub</a>
-        <a href="#articles">Articles</a>
-        <a href="#about">About</a>
-        <a href="#contact">Contact</a>
-        <a href="/?view=hangar">Enter the hangar (3D)</a>
-      </nav>
-    </header>
-    <main>
-      <Section id="projects" title="Projects">
-        {projects.map((project) => (
-          <ProjectSection key={project.slug} project={project} />
-        ))}
-      </Section>
-      <Section id="github" title="GitHub">
-        <GitHubSection />
-      </Section>
-      <Section id="articles" title="Articles">
-        {articles.length === 0 && <p>No article yet.</p>}
-        {articles.map((article) => (
-          <ArticleSection key={article.slug} article={article} />
-        ))}
-      </Section>
-      <Section id="about" title="About">
-        <p>{profile.interests}</p>
-        <p>I work with {profile.tools.join(", ")}.</p>
-      </Section>
-      <Section id="contact" title="Contact">
-        <LinkList links={contacts} />
-      </Section>
-    </main>
-  </>
-);
+/** The end of a sheet: how many there are, the bars, and the way to the hangar. */
+const Foot: FC<{ sheet: Sheet }> = ({ sheet }) => {
+  const read = pagePaths().filter((path) => isRead(sheetOf(path)));
+  const index = read.indexOf(sheet.path);
+
+  return (
+    <footer>
+      <p>
+        {index === -1
+          ? `File ${FILE_NUMBER}`
+          : `Sheet ${index + 1} of ${read.length}`}
+      </p>
+      <p>
+        <label>
+          <input type="checkbox" id="lift" /> Lift every bar
+        </label>
+      </p>
+      <p>
+        <a href={`${sheet.path}?view=hangar`} data-view="hangar">
+          Enter the hangar in 3D
+        </a>
+      </p>
+    </footer>
+  );
+};
+
+/** One address as plain HTML: what the consoles show there, to be read. */
+export const Document: FC<{ path: string }> = ({ path }) => {
+  const sheet = sheetOf(path);
+
+  return (
+    <>
+      <Strip sheet={sheet} />
+      <main id="text" tabIndex={-1}>
+        {bodyOf(sheet)}
+      </main>
+      <Foot sheet={sheet} />
+    </>
+  );
+};

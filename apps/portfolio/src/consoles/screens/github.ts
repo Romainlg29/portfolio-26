@@ -14,11 +14,18 @@ import { openLink, paintRows, type Row } from "./row";
 const PROFILE_URL = `https://github.com/${profile.gitHubLogin}`;
 const WEEKDAYS = 7;
 
-const toRow = ({ name, description, language, url }: Repository): Row => ({
+const toRow = ({
+  name,
+  description,
+  language,
+  stars,
+  url,
+}: Repository): Row => ({
   id: `repository:${name}`,
   title: name,
   note: description ?? undefined,
   aside: language ?? undefined,
+  stars,
   activate: () => openLink(url),
 });
 

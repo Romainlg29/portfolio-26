@@ -1,5 +1,5 @@
-import type { MeshStandardMaterial, Object3D } from "three";
-import { float } from "three/tsl";
+import type { Mesh, MeshStandardMaterial, Object3D } from "three";
+import { mix, uniform } from "three/tsl";
 import type { Material, Node } from "three/webgpu";
 import { loadModel } from "@/loading";
 import { meshesOf } from "@/scene/meshesOf";
@@ -25,9 +25,22 @@ const statesOf = (node: Object3D | null): string =>
 
 /** What a lamp's light is multiplied by as the day comes in. */
 const shareOf = (states: string, { daylight }: Lighting): Node<"float"> => {
-  if (states === "lit") return daylight.oneMinus();
+  const byNight = uniform(states === "daylight" ? 0 : 1);
+  const byDay = uniform(states === "lit" ? 0 : 1);
 
-  return states === "daylight" ? daylight : float(1);
+  return mix(byNight, byDay, daylight);
+};
+
+/**
+ * Lets go of the normals where none is read. They are memory for nothing, and
+ * two meshes whose points are not told alike are not drawn by one pipeline.
+ */
+const dropNormals = ({ geometry }: Mesh, material: Material): void => {
+  const isDull = DULL.has(material.name);
+
+  if (isDull || material instanceof GlowMaterial) {
+    geometry.deleteAttribute("normal");
+  }
 };
 
 /** The air's glow, which follows the mood as a lamp does not. */
@@ -80,6 +93,7 @@ export const bakedModel = async (path: string): Promise<Object3D> => {
 
     known.set(source, material);
     mesh.material = material;
+    dropNormals(mesh, material);
   }
 
   return scene;

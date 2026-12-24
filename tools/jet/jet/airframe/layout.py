@@ -15,6 +15,9 @@ NACELLE_END_X = 1.58
 
 ELEVON_INNER_CHORD, ELEVON_OUTER_CHORD, DRAG_RUDDER_CHORD = 0.72, 0.70, 0.62
 FLAP_INNER_CHORD, FLAP_OUTER_CHORD = 0.42, 0.36
+# Where a pylon goes under the right wing, inboard first: behind the leading-edge
+# flaps' hinges and ahead of the elevons', whose surfaces turn clear of it
+WING_HARDPOINTS = ((2.60, -1.20), (4.10, -2.70))
 # How far past the outline a polygon reaches, so that the outline cuts it
 BEYOND = 0.2
 

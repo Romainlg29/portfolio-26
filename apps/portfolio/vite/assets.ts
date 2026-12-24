@@ -8,11 +8,12 @@ const MODULE = "virtual:assets";
 const RESOLVED = `\0${MODULE}`;
 const FILES = ["models/*.glb", "textures/{hangar,jet}/*.{webp,exr}"];
 
-const describe = (folder: string, path: string) => {
+/** Where a file of `public/` is fetched from, and how large it is. */
+export const describeAsset = (folder: string, path: string) => {
   const bytes = readFileSync(join(folder, path));
   const version = createHash("sha256").update(bytes).digest("hex").slice(0, 8);
 
-  return [`/${path}`, { url: `/${path}?v=${version}`, bytes: bytes.length }];
+  return { url: `/${path}?v=${version}`, bytes: bytes.length };
 };
 
 /**
@@ -27,7 +28,7 @@ export const assets = (): Plugin => {
     const files = globSync(FILES, { cwd: folder }).toSorted();
 
     return [
-      `export const files = new Map(${JSON.stringify(files.map((path) => describe(folder, path)))});`,
+      `export const files = new Map(${JSON.stringify(files.map((path) => [`/${path}`, describeAsset(folder, path)]))});`,
       `export const stations = ${JSON.stringify(readStations(folder))};`,
       `export const lighting = ${JSON.stringify(readLighting(folder))};`,
     ].join("\n");

@@ -1,20 +1,32 @@
 import { files } from "virtual:assets";
 import {
+  DataTexture,
   EquirectangularReflectionMapping,
+  ImageBitmapLoader,
+  LinearFilter,
+  LinearSRGBColorSpace,
   SRGBColorSpace,
-  type Texture,
-  TextureLoader,
+  Texture,
 } from "three";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { type GLTF, GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { EXRLoader } from "three/addons/loaders/EXRLoader.js";
 import { reportTransfer } from "./progress";
+import { readPanorama } from "./readPanorama";
+
+const DECODERS = 2;
 
 const models = new Map<string, Promise<GLTF>>();
 const textures = new Map<string, Promise<Texture>>();
 const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const textureLoader = new TextureLoader();
-const exrLoader = new EXRLoader();
+/** Off the page's own thread, as the models' images are. */
+const imageLoader = new ImageBitmapLoader().setOptions({
+  colorSpaceConversion: "none",
+  premultiplyAlpha: "none",
+});
+
+// The models' points are decoded in workers too
+// oxlint-disable-next-line react-hooks/rules-of-hooks -- it is no hook of React's
+MeshoptDecoder.useWorkers?.(DECODERS);
 
 const describeFile = (path: string) => {
   const file = files.get(path);
@@ -73,33 +85,40 @@ const loadOnce = (
   return texture;
 };
 
+const loadImage = async (url: string): Promise<Texture> => {
+  const texture = new Texture(await imageLoader.loadAsync(url));
+
+  texture.flipY = false;
+  texture.needsUpdate = true;
+
+  return texture;
+};
+
 /** Loads a colour texture laid out as glTF's are, once however many ask. */
 export const loadTexture = (path: string): Promise<Texture> =>
   loadOnce(path, async (url) => {
-    const texture = await textureLoader.loadAsync(url);
+    const texture = await loadImage(url);
 
     texture.colorSpace = SRGBColorSpace;
-    texture.flipY = false;
 
     return texture;
   });
 
 /** Loads a map of numbers, not a colour, laid out as glTF's are. */
 export const loadNumbers = (path: string): Promise<Texture> =>
-  loadOnce(path, async (url) => {
-    const texture = await textureLoader.loadAsync(url);
-
-    texture.flipY = false;
-
-    return texture;
-  });
+  loadOnce(path, loadImage);
 
 /** Loads a panorama of light, once however many ask. */
 export const loadEnvironment = (path: string): Promise<Texture> =>
   loadOnce(path, async (url) => {
-    const texture = await exrLoader.loadAsync(url);
+    const { data, width, height, format, type } = await readPanorama(url);
+    const texture = new DataTexture(data, width, height, format, type);
 
     texture.mapping = EquirectangularReflectionMapping;
+    texture.colorSpace = LinearSRGBColorSpace;
+    texture.minFilter = LinearFilter;
+    texture.magFilter = LinearFilter;
+    texture.needsUpdate = true;
 
     return texture;
   });

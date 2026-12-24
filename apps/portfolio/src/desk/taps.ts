@@ -1,3 +1,6 @@
+/** How long a tap holds a key down. */
+export const TAP_MILLISECONDS = 90;
+
 const listeners = new Set<(code: string) => void>();
 
 /**

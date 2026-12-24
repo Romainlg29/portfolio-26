@@ -42,6 +42,10 @@ FLAT_COSINE = 0.985
 CALMING_STEPS = 3
 # How far the shade is blurred across the tail deck
 DECK_BLUR_METERS = 0.15
+# And under the wing, outboard of here: its flat skin has nothing near it to
+# darken it, so what its few long triangles do show there is smudges
+WING_BLUR_METERS, WING_ROOT_X = 0.40, 2.10
+UNDER_WING = re.compile(r"^(AIRFRAME_Skin_C|CS_(Elevon|LEFlap|DragRudder))")
 
 
 def bake(owners):
@@ -65,6 +69,8 @@ def bake(owners):
         fitted = _calmed(node, _fitted(node, each, own, halfway.reshape(-1, 3).mean(axis=1)))
         if node.name == "AIRFRAME_Skin_C":
             fitted = _evened_on_deck(node, fitted)
+        if UNDER_WING.match(node.name):
+            fitted = _evened_under_wing(node, fitted)
         seen_by_mesh.setdefault(node.data, []).append(fitted)
     for made in {*probes, *others} - set(nodes):
         bpy.data.meshes.remove(made.data)
@@ -194,13 +200,25 @@ def _evened_on_deck(node, shade):
     places, normals = _points(node)
     normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-9)
     on_deck = (places[:, 1] < shape.NACELLE_END_Y - 1e-3) & (np.abs(places[:, 0]) < tail.LINE[0, 0])
-    chosen = np.flatnonzero(on_deck & (normals[:, 2] > 0.3))
+    return _evened(node, shade, places, normals, on_deck & (normals[:, 2] > 0.3), DECK_BLUR_METERS)
+
+
+def _evened_under_wing(node, shade):
+    places, normals = _points(node)
+    normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-9)
+    is_under = (np.abs(places[:, 0]) > WING_ROOT_X) & (normals[:, 2] < -0.8)
+    return _evened(node, shade, places, normals, is_under, WING_BLUR_METERS)
+
+
+def _evened(node, shade, places, normals, wanted, blur_meters):
+    """The shade of the vertices wanted, each the mean of those within a blur."""
+    chosen = np.flatnonzero(wanted)
     places, normals, own = places[chosen], normals[chosen], shade[chosen]
     share = _areas(node)[chosen]
     evened = shade.copy()
     for part in np.array_split(np.arange(len(chosen)), len(chosen) // 500 + 1):
         away = np.linalg.norm(places[part, None] - places[None], axis=2)
-        weight = np.exp(-((away / DECK_BLUR_METERS) ** 2)) * share
+        weight = np.exp(-((away / blur_meters) ** 2)) * share
         # A bank's shade stays on its own side of the brow
         weight *= np.clip(normals[part] @ normals.T, 0, 1) ** 4
         evened[chosen[part]] = weight @ own / weight.sum(axis=1)

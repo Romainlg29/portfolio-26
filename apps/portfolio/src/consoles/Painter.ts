@@ -64,7 +64,7 @@ export class Painter {
     draw();
     this._offset = 0;
     context.restore();
-    this._dropHidden(outside, box);
+    this._clipRegions(outside, box);
   }
 
   /** Writes one line, `y` at its middle. */
@@ -156,6 +156,24 @@ export class Painter {
     context.stroke();
   }
 
+  /** Fills a five-pointed star, `y` at its middle. */
+  star({ x, y }: { x: number; y: number }, radius: number, shade: Shade): void {
+    const { context } = this;
+
+    context.fillStyle = shades[shade];
+    context.beginPath();
+
+    for (let i = 0; i < 10; i += 1) {
+      const angle = (i * Math.PI) / 5 - Math.PI / 2;
+      const reach = i % 2 === 0 ? radius : radius * 0.42;
+
+      context.lineTo(x + Math.cos(angle) * reach, y + Math.sin(angle) * reach);
+    }
+
+    context.closePath();
+    context.fill();
+  }
+
   /** Draws a circle. */
   ring({ x, y }: { x: number; y: number }, radius: number, shade: Shade): void {
     const { context } = this;
@@ -169,7 +187,16 @@ export class Painter {
 
   /** Makes a place that can be pressed. */
   press(id: string, box: Box, activate: () => void): void {
-    this.regions.push({ id, ...box, y: box.y - this._offset, activate });
+    const y = box.y - this._offset;
+
+    this.regions.push({
+      id,
+      ...box,
+      y,
+      shownFrom: y,
+      shownTo: y + box.height,
+      activate,
+    });
   }
 
   isActive(id: string): boolean {
@@ -192,14 +219,15 @@ export class Painter {
     context.textBaseline = "middle";
   }
 
-  /** What is scrolled out of its box cannot be pressed. */
-  protected _dropHidden(from: number, box: Box): void {
+  /** What is scrolled out of its box cannot be pressed, nor the part that is. */
+  protected _clipRegions(from: number, box: Box): void {
     for (let i = this.regions.length - 1; i >= from; i -= 1) {
-      const { y, height } = this.regions[i]!;
+      const region = this.regions[i]!;
 
-      if (y + height <= box.y || y >= box.y + box.height) {
-        this.regions.splice(i, 1);
-      }
+      region.shownFrom = Math.max(region.shownFrom, box.y);
+      region.shownTo = Math.min(region.shownTo, box.y + box.height);
+
+      if (region.shownFrom >= region.shownTo) this.regions.splice(i, 1);
     }
   }
 }

@@ -7,11 +7,11 @@ import { flight } from "./settings";
  * doors open, for as long as some work reads it. The model comes shut, and is
  * left as it came: its controls are measured from there.
  */
-export const whileParked = (
+export const whileParked = async (
   model: Object3D,
   animations: readonly AnimationClip[],
-  work: () => void,
-): void => {
+  work: () => Promise<void>,
+): Promise<void> => {
   const poses: { node: Object3D; before: Object3D }[] = [];
 
   model.traverse((node) => {
@@ -23,7 +23,7 @@ export const whileParked = (
 
   rig.update(0);
   model.updateWorldMatrix(true, true);
-  work();
+  await work();
   controls.dispose();
   rig.dispose();
 

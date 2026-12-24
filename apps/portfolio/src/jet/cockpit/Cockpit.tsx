@@ -1,0 +1,111 @@
+import type { ControlRig } from "@aeronautic/controls";
+import { useAirframe } from "@aeronautic/controls/react";
+import { useThree } from "@react-three/fiber";
+import { type FC, useEffect } from "react";
+import type { Mesh, PerspectiveCamera } from "three";
+import { useConsole } from "@/consoles";
+import { useRoute } from "@/router";
+import { useJetSettings } from "../settings";
+import { CockpitPointer } from "./CockpitPointer";
+import { controls } from "./controls";
+import type { CockpitScreen } from "./screens";
+import { useActiveControl } from "./useActiveControl";
+import { useCockpit } from "./useCockpit";
+import { useDrives } from "./useDrives";
+import { useScreenPaints } from "./useScreenPaints";
+import { useSpringBack } from "./useSpringBack";
+
+const SMALL_SCREEN_PIXELS = 512;
+const DIMMEST = 0.15;
+const BRIGHTEST = 1.36;
+
+/** Turns the screens up and down with their knob. */
+const useBrightness = (
+  materials: readonly { brightness: { value: number } }[],
+): void => {
+  const share = useCockpit(({ knobs }) => knobs.brightness ?? 1);
+  const invalidate = useThree((state) => state.invalidate);
+
+  useEffect(() => {
+    for (const { brightness } of materials) {
+      brightness.value = DIMMEST + (BRIGHTEST - DIMMEST) * share;
+    }
+    invalidate();
+  });
+};
+
+/** Gives the pointer to the cockpit while the visitor is sat in it. */
+const useCockpitPointer = (
+  rig: ControlRig,
+  wide: CockpitScreen,
+  small: CockpitScreen,
+  isSeated: boolean,
+): void => {
+  const canvas = useThree((state) => state.gl.domElement);
+  const camera = useThree((state) => state.camera) as PerspectiveCamera;
+  const setEvents = useThree((state) => state.setEvents);
+
+  useEffect(() => {
+    if (!isSeated) return;
+
+    const pointer = new CockpitPointer(canvas, camera, rig.root, [wide, small]);
+    const disconnect = pointer.connect();
+
+    // Nothing of the desk or the hangar answers through the jet's side
+    setEvents({ enabled: false });
+
+    return () => {
+      disconnect();
+      setEvents({ enabled: true });
+    };
+    // The screens are the same for as long as their meshes are
+    // oxlint-disable-next-line react/exhaustive-deps
+  }, [rig, wide.console, small.console, isSeated, canvas, camera, setEvents]);
+};
+
+const Instruments: FC<{ rig: ControlRig; wideMesh: Mesh; smallMesh: Mesh }> = ({
+  rig,
+  wideMesh,
+  smallMesh,
+}) => {
+  const isSeated = useRoute().station === "cockpit";
+  const isCanopyOpen = useJetSettings((state) => state.isCanopyOpen);
+  const isSeen = isSeated || isCanopyOpen;
+  const wide = useConsole(wideMesh, Infinity, isSeen);
+  const small = useConsole(smallMesh, SMALL_SCREEN_PIXELS, isSeen);
+
+  useScreenPaints(wide.screen, small.screen, isSeen);
+  useBrightness([wide.material, small.material]);
+  useDrives(rig);
+  useSpringBack();
+  useActiveControl(rig, isSeated);
+  useCockpitPointer(
+    rig,
+    { mesh: wideMesh, console: wide.screen },
+    { mesh: smallMesh, console: small.screen },
+    isSeated,
+  );
+
+  return null;
+};
+
+/**
+ * What answers in the cockpit: its two screens and its controls. It is there
+ * from the start, so sitting down makes nothing new.
+ */
+export const Cockpit: FC = () => {
+  const rig = useAirframe();
+  const wideMesh = rig?.root.getObjectByName("CKPT_Screen_Main_C");
+  const smallMesh = rig?.root.getObjectByName("CKPT_Screen_Standby_C");
+  const isSeated = useRoute().station === "cockpit";
+  // The first level has a cockpit to be seen, not one to be sat in for long
+  const isWhole = rig?.root.getObjectByName(controls[0]!.node) !== undefined;
+
+  return rig && wideMesh && smallMesh && (isWhole || isSeated) ? (
+    <Instruments
+      rig={rig}
+      wideMesh={wideMesh as Mesh}
+      smallMesh={smallMesh as Mesh}
+    />
+  ) : null;
+};

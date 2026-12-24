@@ -3,10 +3,19 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import { articles } from "./vite/articles.ts";
 import { assets } from "./vite/assets.ts";
+import { preloadedFonts } from "./vite/fonts.ts";
+import { hangarPreloads } from "./vite/hangarPreloads.ts";
 import { prerenderedDocument } from "./vite/prerender.ts";
 
 export default defineConfig({
-  plugins: [react(), assets(), articles(), prerenderedDocument()],
+  plugins: [
+    react(),
+    assets(),
+    articles(),
+    preloadedFonts(),
+    hangarPreloads(),
+    prerenderedDocument(),
+  ],
   resolve: {
     alias: [
       {

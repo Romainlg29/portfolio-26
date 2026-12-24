@@ -1,3 +1,5 @@
+import { showTextOf } from "./pageText";
+
 export type View = "hangar" | "text";
 
 let unmount: (() => void) | null = null;
@@ -6,16 +8,31 @@ let unmount: (() => void) | null = null;
 export const viewOf = (element: Element): View =>
   element.getAttribute("data-view") === "hangar" ? "hangar" : "text";
 
+/** Keeps the view for the next page of this visit, if the browser lets it. */
+const remember = (view: View): void => {
+  try {
+    sessionStorage.setItem("view", view);
+  } catch {
+    // Each page then chooses for itself
+  }
+};
+
+const showText = async (): Promise<void> => {
+  unmount?.();
+  unmount = null;
+  if (!(await showTextOf(location.pathname))) location.reload();
+};
+
 /**
  * Shows the hangar or the text. The hangar's code is only fetched when it is
  * asked for, and a device that cannot draw it gets the text.
  */
 export const showView = async (view: View): Promise<void> => {
   document.documentElement.dataset.view = view;
+  remember(view);
 
   if (view === "text") {
-    unmount?.();
-    unmount = null;
+    await showText();
 
     return;
   }

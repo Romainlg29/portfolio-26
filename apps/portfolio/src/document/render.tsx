@@ -1,53 +1,36 @@
+import { type FC, useMemo } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import {
-  articles,
-  findArticle,
-  findProject,
-  profile,
-  projects,
-} from "@/content";
-import { matchRoute, pagePath, routes } from "@/router/routes";
+import { profile } from "@/content";
 import { Document } from "./Document";
+import { isRead, type Sheet, sheetOf } from "./sheets";
+import { structuredData } from "./structuredData";
 
-/** The whole content, as HTML. */
-export const renderDocument = (): string => renderToStaticMarkup(<Document />);
+export { renderFeed, renderRobots, renderSitemap } from "./feeds";
+export { pagePaths } from "./sheets";
 
-/** Every address the site answers. */
-export const pagePaths = (): string[] => [
-  ...routes.map((route) => route.path),
-  ...projects.map((project) => pagePath("projects", project.slug)),
-  ...articles.map((article) => pagePath("articles", article.slug)),
-];
+const Head: FC<{ sheet: Sheet }> = ({ sheet }) => {
+  const { path, title, description, article } = sheet;
+  const fullTitle = path === "/" ? title : `${title} · ${profile.name}`;
+  // A place in the hangar has no words of its own: the cover stands for it
+  const url = `${profile.siteUrl}${isRead(sheet) ? path : "/"}`;
+  const data = useMemo(() => ({ __html: structuredData(sheet) }), [sheet]);
 
-const describe = (path: string): { title: string; description: string } => {
-  const route = matchRoute(path);
-
-  if (route.path === "/") {
-    return { title: profile.name, description: profile.description };
-  }
-
-  const project = route.page === "projects" ? findProject(route.slug) : null;
-  const article = route.page === "articles" ? findArticle(route.slug) : null;
-
-  return {
-    title: `${project?.name ?? article?.title ?? route.title} · ${profile.name}`,
-    description: project?.tagline ?? article?.summary ?? profile.description,
-  };
-};
-
-/** A page's title and description, for search engines and shared links. */
-export const pageHead = (path: string): string => {
-  const { title, description } = describe(path);
-  const url = `${profile.siteUrl}${path}`;
-
-  return renderToStaticMarkup(
+  return (
     <>
-      <title>{title}</title>
+      <title>{fullTitle}</title>
       <meta name="description" content={description} />
       <link rel="canonical" href={url} />
-      <meta property="og:title" content={title} />
+      <meta property="og:type" content={article ? "article" : "website"} />
+      <meta property="og:title" content={fullTitle} />
       <meta property="og:description" content={description} />
       <meta property="og:url" content={url} />
-    </>,
+      <script type="application/ld+json" dangerouslySetInnerHTML={data} />
+    </>
   );
 };
+
+/** One address, as the HTML of its head and of its text. */
+export const renderPage = (path: string): { head: string; text: string } => ({
+  head: renderToStaticMarkup(<Head sheet={sheetOf(path)} />),
+  text: renderToStaticMarkup(<Document path={path} />),
+});

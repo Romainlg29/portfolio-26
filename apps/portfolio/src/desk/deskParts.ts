@@ -1,6 +1,7 @@
 import { type Mesh, type Object3D, Vector3 } from "three";
 import { readNumber } from "@/scene/extras";
 import { codeOfNode } from "./keys";
+import { MouseCord } from "./MouseCord";
 
 export type MonitorSide = "left" | "right";
 
@@ -19,6 +20,7 @@ export type DeskParts = {
   screens: Readonly<Record<MonitorSide, Mesh>>;
   keys: readonly KeyPart[];
   mouse: Object3D;
+  cord: MouseCord;
   button: Object3D;
 };
 
@@ -46,6 +48,18 @@ const lift = <Node extends Object3D>(node: Node, root: Object3D): Node => {
   return node;
 };
 
+/** The mouse's cord, in the frame it shares with the mouse, still in place. */
+const readCord = (model: Object3D): MouseCord => {
+  const mouse = model.getObjectByName("MOUSE_Root");
+  const desk = model.getObjectByName("DESK_Static");
+
+  if (!mouse || !desk) {
+    throw new Error("The desk has no MOUSE_Root or no DESK_Static");
+  }
+
+  return new MouseCord(desk as Mesh, mouse.position);
+};
+
 /**
  * Finds the desk's parts by the names agreed with the model, and takes each
  * out of it.
@@ -61,6 +75,7 @@ export const readDesk = (model: Object3D): DeskParts => {
     return lift(node, model);
   };
   const keys: KeyPart[] = [];
+  const cord = readCord(model);
 
   model.traverse((node) => {
     const code = codeOfNode(node.name);
@@ -76,6 +91,7 @@ export const readDesk = (model: Object3D): DeskParts => {
     },
     keys: keys.map((key) => ({ ...key, mesh: lift(key.mesh, model) })),
     mouse: take("MOUSE_Root"),
+    cord,
     button: take("BUTTON_Jet_Root"),
   };
 };

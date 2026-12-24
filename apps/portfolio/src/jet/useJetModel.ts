@@ -1,7 +1,7 @@
 import { useThree } from "@react-three/fiber";
 import { use, useEffect, useState } from "react";
 import type { WebGPURenderer } from "three/webgpu";
-import { firstPicture } from "@/loading";
+import { warmUp } from "@/loading";
 import type { JetLevel } from "@/quality";
 import { FIRST_LEVEL, type JetModel, loadJet, prepareJet } from "./jetModels";
 
@@ -21,8 +21,6 @@ export const useJetModel = (level: JetLevel): JetModel => {
     let isWanted = true;
 
     const show = async (): Promise<void> => {
-      await firstPicture;
-
       const loaded = await loadJet(level);
 
       if (!isWanted) return;
@@ -31,9 +29,11 @@ export const useJetModel = (level: JetLevel): JetModel => {
 
       setModel(loaded);
       invalidate();
+      // What stands on it, its screens, dresses it once it is in the scene
+      void warmUp(() => prepareJet(loaded, renderer, camera, scene));
     };
 
-    void show();
+    void warmUp(show);
 
     return () => {
       isWanted = false;

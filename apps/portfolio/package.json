@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "content": "node scripts/fetch-github.ts",
+    "check:pipelines": "node scripts/check-pipelines.ts",
     "test": "vitest run",
     "typecheck": "node ../../node_modules/tsrs/bin/tsrs --noEmit"
   },

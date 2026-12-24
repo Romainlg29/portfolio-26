@@ -20,6 +20,8 @@ export class Console {
   readonly texture: CanvasTexture;
   /** Called when it should be drawn again */
   onChange: (() => void) | null = null;
+  /** Called when what is under the pointer changes, by a move or a scroll */
+  onHover: ((region: Region | null) => void) | null = null;
   /** How many times it has been drawn */
   drawCount = 0;
 
@@ -27,6 +29,8 @@ export class Console {
   protected readonly _height: number;
   protected _paint: Paint = drawNothing;
   protected _hoveredId: string | null = null;
+  /** The pointer's place on the mesh, null while it is elsewhere */
+  protected _pointer: { across: number; down: number } | null = null;
   protected _focusedId: string | null = null;
   protected _query = "";
   protected _scroll = 0;
@@ -84,7 +88,6 @@ export class Console {
   show(paint: Paint): void {
     this._paint = paint;
     this._scroll = 0;
-    this._hoveredId = null;
     this._focusedId = null;
     this._query = "";
     this.refresh();
@@ -100,6 +103,16 @@ export class Console {
   flush(): boolean {
     if (!this._isStale) return false;
 
+    this._draw();
+    // The page may have scrolled, or changed, under a pointer that is still
+    if (this._findHovered()) this._draw();
+    this.texture.needsUpdate = true;
+    this.drawCount += 1;
+
+    return true;
+  }
+
+  protected _draw(): void {
     const view: ConsoleView = {
       activeId: this._hoveredId ?? this._focusedId,
       query: this._query,
@@ -108,23 +121,30 @@ export class Console {
     this._isStale = false;
     this._painter.begin(this._height, view);
     this._bodyHeight = this._paint(this._painter, this._scroll);
-    this.texture.needsUpdate = true;
-    this.drawCount += 1;
+  }
+
+  /** Reads what is under the pointer again. Returns whether it changed. */
+  protected _findHovered(): boolean {
+    const region =
+      this._pointer === null
+        ? null
+        : this.regionAt(this._pointer.across, this._pointer.down);
+    const id = region?.id ?? null;
+
+    if (id === this._hoveredId) return false;
+
+    this._hoveredId = id;
+    this.onHover?.(region);
 
     return true;
   }
 
   /** Moves the pointer to a point of the mesh; null when it leaves. */
   hover(across: number | null, down = 0): Region | null {
-    const region = across === null ? null : this.regionAt(across, down);
-    const id = region?.id ?? null;
+    this._pointer = across === null ? null : { across, down };
+    if (this._findHovered()) this.refresh();
 
-    if (id !== this._hoveredId) {
-      this._hoveredId = id;
-      this.refresh();
-    }
-
-    return region;
+    return across === null ? null : this.regionAt(across, down);
   }
 
   /**
@@ -146,9 +166,18 @@ export class Console {
         ? (body[0] ?? regions[0])
         : nextRegion(regions, this._focusedId, step);
 
-    this._hoveredId = null;
+    // The arrows have it now, until the pointer moves again
+    this.hover(null);
     this._focusedId = region?.id ?? null;
     if (region) this._bringIn(region);
+    this.refresh();
+  }
+
+  /** Puts the keyboard's place on a region, or on none. */
+  focus(id: string | null): void {
+    if (id === this._focusedId) return;
+
+    this._focusedId = id;
     this.refresh();
   }
 

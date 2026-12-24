@@ -65,8 +65,8 @@ def _carried_to(line, other):
     return np.vstack([line[:-1], line[-2] + share[np.abs(share - 1).argmin()] * (line[-1] - line[-2])])
 
 
-def _wing():
-    """Joints both skins of the wing share."""
+def _wing(ribs):
+    """Joints both skins of the wing share, but for the one across its middle."""
     named = {each.key: each for each in layout.surfaces()}
     # One seam along all the hinges of an edge, stepping where a chord does
     inner, outer = _beside(named["Elevon_Inner_R"], 0.14), _beside(named["Elevon_Outer_R"], 0.12)
@@ -83,11 +83,11 @@ def _wing():
     yield Joint(_line((2.42, 0.95), (2.42, -5.9)), 0.05, 0.050)
     yield Joint(_line((3.70, -1.00), (3.62, -4.70)), 0.0, 0.055)
     yield Joint(_line((6.36, -4.75), (6.36, -6.80)), 0.035, 0.040, False)
-    yield Joint(_line((2.42, -1.75), (3.66, -1.95), (4.88, -3.60)), 0.0, 0.055, False)
+    yield Joint(_line(*ribs), 0.0, 0.055, False)
 
 
 def _upper():
-    yield from _wing()
+    yield from _wing(((2.42, -1.75), (3.66, -1.95), (4.88, -3.60)))
     yield Joint(_line((0.0, 7.02), (0.32, 6.92), (0.66, 6.98)), 0.045, 0.040)
     yield Joint(_line((0.27, 7.45), (0.27, 6.95)), 0.0, 0.045)
     yield Joint(_line((0.32, 6.92), (0.36, 5.75)), 0.0, 0.045, False)
@@ -117,7 +117,8 @@ def _upper():
 
 
 def _lower():
-    yield from _wing()
+    # Aft of the plates over the hardpoints
+    yield from _wing(((2.42, -2.10), (3.66, -3.30), (4.88, -3.60)))
     yield Joint(_line((0.0, 7.10), (0.30, 6.98), (0.62, 7.08)), 0.045, 0.040)
     yield Joint(_line((0.32, 6.97), (0.42, 5.10), (0.60, 4.86)), 0.045, 0.045)
     yield _radome_band()

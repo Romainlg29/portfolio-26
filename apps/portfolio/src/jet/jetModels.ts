@@ -9,9 +9,11 @@ import {
 import { loadModel } from "@/loading";
 import type { JetLevel } from "@/quality";
 import { once } from "@/scene/once";
+import { compilePasses } from "@/scene/rehearse";
+import { inSlices } from "@/scene/steps";
 import { bendMirrors } from "./bendMirrors";
 import { createStandIn } from "./cockpitStandIn";
-import { joinParts } from "./joinParts";
+import { joiningParts } from "./joinParts";
 import { whileParked } from "./parkedPose";
 import { STAND_IN } from "./visibleParts";
 
@@ -47,10 +49,10 @@ const load = async (level: JetLevel): Promise<JetModel> => {
   let standIn =
     level === FIRST_LEVEL ? null : standInOf(await loadJet(FIRST_LEVEL));
 
-  whileParked(scene, animations, () => {
+  await whileParked(scene, animations, async () => {
     standIn ??= createStandIn(scene);
     bendMirrors(scene);
-    joinParts(scene, bayClip);
+    await inSlices(joiningParts(scene, bayClip));
   });
   scene.add(standIn!);
 
@@ -64,12 +66,18 @@ const levels = ([0, 1, 2, 3, 4] as const).map((level) =>
 /** Loads a level of the jet, its parts joined: once, however many ask. */
 export const loadJet = (level: JetLevel): Promise<JetModel> => levels[level]!();
 
-/** Compiles a model's shaders ahead, so the frame it appears in is not long. */
+/** The jet of the first picture. */
+export const loadFirstJet = (): Promise<JetModel> => loadJet(FIRST_LEVEL);
+
+/** Makes all of a model's pipelines ahead, its insides' with them. */
 export const prepareJet = async (
   { scene: model }: JetModel,
   renderer: WebGPURenderer,
   camera: Camera,
   scene: Scene,
 ): Promise<void> => {
-  await renderer.compileAsync(model, camera, scene);
+  await compilePasses(renderer, [{ scene: model, camera, target: null }], {
+    inScene: scene,
+    isAll: true,
+  });
 };

@@ -1,16 +1,17 @@
-import { type Project, projects } from "@/content";
+import { findRepository, type Project, projects } from "@/content";
 import { navigate, pagePath } from "@/router";
 import type { Paint } from "../Console";
 import type { Painter } from "../Painter";
 import { layout } from "../theme";
 import { bodyBox, paintDetailFrame, paintFrame } from "./frame";
-import { openLink, paintRows } from "./row";
+import { openLink, paintRows, paintStars } from "./row";
 
 const rows = projects.map((project) => ({
   id: `project:${project.slug}`,
   title: project.name.toUpperCase(),
   note: project.tagline,
   aside: project.status,
+  stars: findRepository(project)?.stars,
   activate: () => navigate(pagePath("projects", project.slug)),
 }));
 
@@ -60,13 +61,20 @@ const paintLinks = (painter: Painter, project: Project, y: number): number => {
     x += width + 16;
   }
 
-  if (project.license !== null) {
-    painter.text(project.license, painter.width - layout.margin, y + 23, {
-      size: 16,
-      shade: "dim",
-      align: "right",
-      tracking: 2,
-    });
+  const right = painter.width - layout.margin;
+  const license = project.license ?? "";
+  const small = { size: 16, tracking: 2 } as const;
+  const stars = findRepository(project)?.stars ?? 0;
+
+  painter.text(license, right, y + 23, {
+    ...small,
+    shade: "dim",
+    align: "right",
+  });
+  if (stars > 0) {
+    const width = license === "" ? 0 : painter.measure(license, small) + 26;
+
+    paintStars(painter, stars, right - width, y + 23);
   }
 
   return y + 46;

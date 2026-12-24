@@ -76,6 +76,19 @@ export const frameScreen = (
   };
 };
 
+const UP = new Vector3(0, 1, 0);
+
+/** Turns a view to its right, from where it stands. */
+export const turnFraming = (framing: Framing, degrees: number): Framing => {
+  const position = new Vector3(...framing.position);
+  const target = new Vector3(...framing.target)
+    .sub(position)
+    .applyAxisAngle(UP, -MathUtils.degToRad(degrees))
+    .add(position);
+
+  return { ...framing, target: target.toArray() };
+};
+
 const blendPoints = (
   from: Vector3Tuple,
   to: Vector3Tuple,

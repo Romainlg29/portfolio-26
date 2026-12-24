@@ -19,6 +19,9 @@ export const useHangar = (): HangarContextValue => {
   return hangar;
 };
 
+/** The hangar's light, for what gets it ready. */
+export const useLighting = (): Lighting => useHangar().lighting;
+
 /** The floor's reflection, for what moves to say it has: `touch()`. */
 export const useFloorReflection = (): PlanarReflection =>
   useHangar().reflection;

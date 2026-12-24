@@ -1,19 +1,13 @@
 import { lighting as manifest } from "virtual:assets";
 import {
+  CubeUVReflectionMapping,
   DataTexture,
-  EquirectangularReflectionMapping,
+  HalfFloatType,
+  LinearFilter,
+  RGBAFormat,
   type Texture,
 } from "three";
-import {
-  float,
-  Fn,
-  If,
-  mix,
-  pmremTexture,
-  texture,
-  uniform,
-  uv,
-} from "three/tsl";
+import { Fn, If, mix, pmremTexture, texture, uniform, uv } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { loadEnvironment, loadNumbers, loadTexture } from "@/loading";
 import { once } from "@/scene/once";
@@ -34,6 +28,8 @@ const DAY_CONTRAST = 6;
 /** The hangar's two lights: under its strips, and by day, its doors open. */
 export type LightState = "lit" | "daylight";
 
+type Upload = (texture: Texture) => Promise<void>;
+
 type BakedLight = {
   environment: Texture;
   /** By the lightmap's name: its texture and how bright its white is */
@@ -53,20 +49,25 @@ const readManifest = () => {
 
 /**
  * A dark sky, for the day's until it is fetched. Two readers of one texture
- * are built as one, so the night's own would leave the jet in it by day.
+ * are built as one, so the night's own would leave the jet in it by day. It is
+ * one already blurred, and black for being never drawn.
  */
 const createDarkSky = (): Texture => {
-  const sky = new DataTexture(new Uint8Array(64 * 32 * 4), 64, 32);
+  const sky = new DataTexture(null, 336, 64, RGBAFormat, HalfFloatType);
 
-  sky.mapping = EquirectangularReflectionMapping;
-  sky.needsUpdate = true;
+  sky.mapping = CubeUVReflectionMapping;
+  sky.minFilter = LinearFilter;
+  sky.magFilter = LinearFilter;
+  sky.isRenderTargetTexture = true;
 
   return sky;
 };
 
-/** Darkens what is dim, and hardly what is bright. */
-const fallOff = (light: Node<"vec3">): Node<"vec3"> =>
-  light.mul(light).div(light.add(DAY_CONTRAST));
+/** Darkens what is dim, and hardly what is bright, if it is asked to. */
+const fallOff = (light: Node<"vec3">, isAsked: boolean): Node<"vec3"> =>
+  light.mul(
+    mix(1, light.div(light.add(DAY_CONTRAST)), uniform(isAsked ? 1 : 0)),
+  );
 
 /** Loads all the light of a state. */
 const loadLight = async (state: LightState): Promise<BakedLight> => {
@@ -89,7 +90,7 @@ const loadLight = async (state: LightState): Promise<BakedLight> => {
 
 /**
  * The hangar's light, all of it baked, and how far it has turned from one
- * state to the other. The day's light is only fetched when the doors open.
+ * state to the other. The day's light is fetched after the first picture.
  */
 export class Lighting {
   /** 0 by the strips' light, 1 by day */
@@ -100,6 +101,7 @@ export class Lighting {
   protected readonly _darkSky = createDarkSky();
   protected readonly _dayEnvironments: Reader[] = [];
   protected readonly _dayMaps = new Map<Reader, string>();
+  /** The first to ask decides how it comes */
   protected _day: Promise<void> | null = null;
 
   protected readonly _floorOcclusion: Texture;
@@ -137,13 +139,13 @@ export class Lighting {
     const dayScale =
       (states.daylight.maps[name]?.scale ?? 0) * (DAY_SHARES.get(name) ?? 1);
 
-    const day = dayLight.rgb.mul(dayScale);
+    const day = dayLight.rgb.mul(uniform(dayScale));
 
     this._dayMaps.set(dayLight, name);
 
     return this._between(
       nightLight.rgb.mul(this._nightScale(name, lit.scale)),
-      isByTheGap ? fallOff(day) : day,
+      fallOff(day, isByTheGap),
     );
   }
 
@@ -151,12 +153,12 @@ export class Lighting {
    * How much of the hangar's shine reaches a material, or the jet: it was
    * taken over the jet, and less of the lamps is in sight elsewhere.
    */
-  shareOfShine(material: string): number {
+  shareOfShine(material: string): Node<"float"> {
     const { materials, environment_intensity: shares } = readManifest();
     // A key's cap has no light of its own baked: it is on the desk
     const place = material === "jet" ? "jet" : (materials[material] ?? "desk");
 
-    return shares[place] ?? 1;
+    return uniform(shares[place] ?? 1);
   }
 
   /**
@@ -178,9 +180,17 @@ export class Lighting {
     return this._between(night, day, nightLeft);
   }
 
-  /** Fetches the day's light, once. */
-  loadDaylight(): Promise<void> {
-    this._day ??= loadLight("daylight").then(({ environment, maps }) => {
+  /**
+   * Fetches the day's light, once.
+   * @param upload What to do with each texture before any is drawn with
+   */
+  loadDaylight(upload?: Upload): Promise<void> {
+    this._day ??= loadLight("daylight").then(async ({ environment, maps }) => {
+      if (upload) {
+        await upload(environment);
+        for (const { texture } of maps.values()) await upload(texture);
+      }
+
       for (const reader of this._dayEnvironments) reader.value = environment;
       for (const [reader, name] of this._dayMaps) {
         const map = maps.get(name);
@@ -194,7 +204,9 @@ export class Lighting {
 
   /** The room's own light follows the mood; what stands in it does not. */
   protected _nightScale(name: string, scale: number): Node<"float"> {
-    return DAY_SHARES.has(name) ? this.mood.room.mul(scale) : float(scale);
+    const share = uniform(scale);
+
+    return DAY_SHARES.has(name) ? this.mood.room.mul(share) : share;
   }
 
   /** Reads the day's light only once some of it is in. */

@@ -21,8 +21,13 @@ const useTypeface = (screen: Console): void => {
  * Puts a console on a mesh of the scene: a monitor's, or one of the cockpit's.
  * It is drawn only in a frame where something on it changed.
  * @param largestWidthPixels Less than the quality's, for a small screen
+ * @param isSeen Whether it is in sight: out of it, it is drawn once and waits
  */
-export const useConsole = (mesh: Mesh, largestWidthPixels = Infinity) => {
+export const useConsole = (
+  mesh: Mesh,
+  largestWidthPixels = Infinity,
+  isSeen = true,
+) => {
   const invalidate = useThree((state) => state.invalidate);
   const quality = useQuality();
   const widthPixels = Math.min(quality.consoleWidthPixels, largestWidthPixels);
@@ -49,7 +54,7 @@ export const useConsole = (mesh: Mesh, largestWidthPixels = Infinity) => {
 
   useTypeface(screen);
   useFrame(() => {
-    screen.flush();
+    if (isSeen || screen.drawCount === 0) screen.flush();
   });
 
   return { screen, material };

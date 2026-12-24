@@ -1,21 +1,26 @@
 import { layout, type Paint, type Painter, paintFrame } from "@/consoles";
 import { navigate } from "@/router";
 import { type Blueprint, paintBlueprint } from "./blueprint";
-import { loadoutNamed } from "./loadouts";
+import { presetOf, summarize } from "./hardpoints";
 import type { JetState } from "./settings";
 
-const ROW = 46;
+const ROW = 40;
 
 /** The state of what opens and what is carried, a name and a value each. */
 export const statusOf = ({
   isCanopyOpen,
   isBayOpen,
-  loadout,
+  assignment,
+  arePylonsFitted,
 }: JetState): readonly (readonly [string, string])[] => [
   ["Gear", "Down"],
   ["Canopy", isCanopyOpen ? "Open" : "Shut"],
   ["Weapon bay", isBayOpen ? "Open" : "Shut"],
-  ["Loadout", loadoutNamed(loadout).name],
+  ["Loadout", presetOf(assignment)?.name ?? "Custom"],
+  [
+    "Radar",
+    summarize(assignment, arePylonsFitted).isStealth ? "Stealth" : "Seen",
+  ],
 ];
 
 /** What state the jet is in, one line a system. */
@@ -40,7 +45,7 @@ export const paintAircraft =
   (painter) => {
     const middle = (layout.bodyY + painter.height - layout.footer) / 2;
     const isActive = painter.isActive("settings");
-    const box = { x: 408, y: middle + 92, width: 276, height: 50 };
+    const box = { x: 408, y: middle + 112, width: 276, height: 50 };
 
     paintFrame(painter, "aircraft");
     if (blueprint) {
@@ -64,33 +69,3 @@ export const paintAircraft =
 
     return 0;
   };
-
-/** The small standby screen: a level horizon, for a jet that is parked. */
-export const paintStandby: Paint = (painter) => {
-  const middle = painter.height / 2;
-  const { width } = painter;
-
-  painter.fillBox(
-    { x: 0, y: middle, width, height: painter.height - middle },
-    "faint",
-  );
-  painter.stroke([0, middle, width, middle], "body", 4);
-  painter.stroke(
-    [width * 0.36, middle, width * 0.45, middle, width * 0.5, middle + 34],
-    "bright",
-    8,
-  );
-  painter.stroke(
-    [width * 0.5, middle + 34, width * 0.55, middle, width * 0.64, middle],
-    "bright",
-    8,
-  );
-  painter.text("PARKED", width / 2, painter.height - 70, {
-    size: 48,
-    shade: "dim",
-    align: "center",
-    tracking: 8,
-  });
-
-  return 0;
-};

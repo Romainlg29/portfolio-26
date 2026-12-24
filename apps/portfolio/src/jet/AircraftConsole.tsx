@@ -7,11 +7,21 @@ import { useBlueprint } from "./useBlueprint";
 /** The jet's plan and its state, on a monitor. */
 export const AircraftConsole: FC = () => {
   const blueprint = useBlueprint();
-  const state = useJetState();
+  const { isCanopyOpen, isBayOpen, assignment, arePylonsFitted } =
+    useJetState();
 
   useConsolePage(
     "aircraft",
-    useMemo(() => paintAircraft(blueprint, state), [blueprint, state]),
+    useMemo(
+      () =>
+        paintAircraft(blueprint, {
+          isCanopyOpen,
+          isBayOpen,
+          assignment,
+          arePylonsFitted,
+        }),
+      [blueprint, isCanopyOpen, isBayOpen, assignment, arePylonsFitted],
+    ),
   );
 
   return null;

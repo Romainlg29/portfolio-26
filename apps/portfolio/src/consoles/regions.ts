@@ -5,6 +5,9 @@ export type Region = {
   y: number;
   width: number;
   height: number;
+  /** The part of its height that shows: a row can be cut by the page's edge */
+  shownFrom: number;
+  shownTo: number;
   activate: () => void;
 };
 
@@ -33,8 +36,8 @@ export const regionAt = (
     if (
       x >= region.x &&
       x < region.x + region.width &&
-      y >= region.y &&
-      y < region.y + region.height
+      y >= region.shownFrom &&
+      y < region.shownTo
     ) {
       return region;
     }

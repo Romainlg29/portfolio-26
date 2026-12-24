@@ -5,9 +5,9 @@ import { useInstance } from "@/scene/useInstance";
 import { useDesk } from "./deskContext";
 import { KeyboardRig } from "./KeyboardRig";
 import { findLayout, keyOfCode, type KeyLayout } from "./keys";
-import { onTap } from "./taps";
-
-const TAP_MILLISECONDS = 90;
+import { TAP_MILLISECONDS } from "./taps";
+import { useIsAtComputer } from "./useIsAtComputer";
+import { useTyping } from "./useTyping";
 
 /** Presses a key as the real keyboard would, so whatever listens hears it. */
 const strike = (code: string, layout: KeyLayout): void => {
@@ -20,10 +20,14 @@ const strike = (code: string, layout: KeyLayout): void => {
   );
 };
 
-/** The keyboard on the desk: its keys follow the visitor's, and can be tapped. */
+/**
+ * The keyboard on the desk. At the computer its keys follow the visitor's, and
+ * can be tapped; from anywhere else it is a thing on a desk.
+ */
 export const Keyboard: FC = () => {
   const { keys } = useDesk();
   const invalidate = useThree((state) => state.invalidate);
+  const isAtComputer = useIsAtComputer();
   const rig = useInstance(() => new KeyboardRig(keys), [keys]);
   const layout = useRef<KeyLayout>("qwerty");
 
@@ -37,37 +41,7 @@ export const Keyboard: FC = () => {
     });
   }, [rig, invalidate]);
 
-  useEffect(() => {
-    const onKeyDown = ({ code }: KeyboardEvent) => {
-      if (rig.press(code)) invalidate();
-    };
-    const onKeyUp = ({ code }: KeyboardEvent) => {
-      rig.release(code);
-      invalidate();
-    };
-    const onBlur = () => {
-      rig.releaseAll();
-      invalidate();
-    };
-    const stopTaps = onTap((code) => {
-      if (rig.press(code)) invalidate();
-      setTimeout(() => {
-        rig.release(code);
-        invalidate();
-      }, TAP_MILLISECONDS);
-    });
-
-    addEventListener("keydown", onKeyDown);
-    addEventListener("keyup", onKeyUp);
-    addEventListener("blur", onBlur);
-
-    return () => {
-      stopTaps();
-      removeEventListener("keydown", onKeyDown);
-      removeEventListener("keyup", onKeyUp);
-      removeEventListener("blur", onBlur);
-    };
-  }, [rig, invalidate]);
+  useTyping(rig, isAtComputer);
 
   useFrame((_state, deltaSeconds) => {
     if (rig.update(deltaSeconds)) invalidate();
@@ -83,5 +57,10 @@ export const Keyboard: FC = () => {
     [rig],
   );
 
-  return <primitive object={rig.mesh} onPointerDown={onPointerDown} />;
+  return (
+    <primitive
+      object={rig.mesh}
+      onPointerDown={isAtComputer ? onPointerDown : undefined}
+    />
+  );
 };

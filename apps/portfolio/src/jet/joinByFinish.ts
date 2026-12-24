@@ -5,9 +5,10 @@ import {
   type MeshStandardMaterial,
   type Object3D,
 } from "three";
+import { finish, type Steps } from "@/scene/steps";
 import type { PartLight } from "./partLight";
 import { finishKey, JetMaterial, type LampLight } from "./JetMaterial";
-import { joinGeometry, type JoinedPart } from "./joinGeometry";
+import { type JoinedPart, joiningGeometry } from "./joinGeometry";
 
 /** The airframe's paint, smooth between its seams. */
 const SKIN = "Airframe_RAM_Grey";
@@ -50,12 +51,16 @@ export const partIn = (
     .multiply(mesh.matrixWorld),
 });
 
-/** Joins parts that stay together: a geometry for each kind of finish. */
-export const joinByFinish = (
+/** What one draw is made of. */
+type Joined = { geometry: BufferGeometry; material: JetMaterial };
+
+/** Joins parts by finish, a part a step: see `joinByFinish`. */
+export const joiningByFinish = function* (
   parts: readonly JoinedPart[],
   finishes: Finishes,
-): { geometry: BufferGeometry; material: JetMaterial }[] => {
+): Steps<Joined[]> {
   const groups = new Map<JetMaterial, JoinedPart[]>();
+  const joined: Joined[] = [];
 
   for (const part of parts) {
     const material = finishes.get(part.mesh.material as MeshStandardMaterial);
@@ -65,8 +70,15 @@ export const joinByFinish = (
     else groups.set(material, [part]);
   }
 
-  return Array.from(groups, ([material, group]) => ({
-    geometry: joinGeometry(group),
-    material,
-  }));
+  for (const [material, group] of groups) {
+    joined.push({ geometry: yield* joiningGeometry(group), material });
+  }
+
+  return joined;
 };
+
+/** Joins parts that stay together: a geometry for each kind of finish. */
+export const joinByFinish = (
+  parts: readonly JoinedPart[],
+  finishes: Finishes,
+): Joined[] => finish(joiningByFinish(parts, finishes));

@@ -4,6 +4,18 @@ import type { ViewName } from "./stations";
 
 const FADE_MILLISECONDS = 260;
 
+/**
+ * Lets the picture back once it is the new one: the first frame of a place can
+ * be long, and is drawn in the dark.
+ */
+const liftDark = (): void => {
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      delete document.documentElement.dataset.cut;
+    }),
+  );
+};
+
 /** Whether a straight flight between two views goes through the jet. */
 export const isThroughJet = (from: ViewName | null, to: ViewName): boolean => {
   const ends = new Set([from, to]);
@@ -36,7 +48,7 @@ export const useCut = () => {
     document.documentElement.dataset.cut = "";
     pending.current = window.setTimeout(() => {
       move(true);
-      delete document.documentElement.dataset.cut;
+      liftDark();
     }, FADE_MILLISECONDS);
   }, []);
 };

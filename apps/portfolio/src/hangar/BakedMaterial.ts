@@ -1,4 +1,4 @@
-import type { MeshStandardMaterial, Texture } from "three";
+import { type MeshStandardMaterial, type Texture, Vector2 } from "three";
 import {
   cameraWorldMatrix,
   mix,
@@ -6,7 +6,7 @@ import {
   normalView,
   positionViewDirection,
   texture,
-  vec2,
+  uniform,
   vec3,
   vec4,
 } from "three/tsl";
@@ -24,12 +24,12 @@ const surfaceOf = (source: MeshStandardMaterial) => {
 
   return {
     paint: map ? texture(map).rgb.mul(paint) : paint,
-    roughness: surface.y.mul(source.roughness),
-    metalness: surface.z.mul(source.metalness),
+    roughness: surface.y.mul(uniform(source.roughness)),
+    metalness: surface.z.mul(uniform(source.metalness)),
     normal: bumps
       ? (normalMap(
           texture(bumps),
-          vec2(normalScale.x, normalScale.y),
+          uniform(new Vector2(normalScale.x, normalScale.y)),
         ) as unknown as Node<"vec3">)
       : vec3(normalView),
   };

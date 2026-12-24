@@ -5,7 +5,7 @@ import { Component, type FC, lazy, type ReactNode, Suspense } from "react";
 import { AgXToneMapping } from "three";
 import { useQuality } from "@/quality";
 import { useRoute } from "@/router";
-import { Scene } from "@/scene/Scene";
+import { LoadedScene } from "@/scene/LoadedScene";
 import { createSteadyClock } from "@/scene/SteadyClock";
 import { useInstance } from "@/scene/useInstance";
 import { createRenderer } from "./createRenderer";
@@ -17,6 +17,12 @@ const JetSettings = lazy(async () => {
   const { JetSettingsPanel } = await import("@/jet/panel");
 
   return { default: JetSettingsPanel };
+});
+
+const Cockpit = lazy(async () => {
+  const { CockpitPanel } = await import("@/jet/panel");
+
+  return { default: CockpitPanel };
 });
 
 const CAMERA = { near: 0.05, far: 120, fov: 32 };
@@ -57,19 +63,19 @@ export const HangarView: FC = () => {
         aria-hidden
         gl={renderer as never}
         flat
-        frameloop="demand"
+        // Until the first picture can be drawn at once: `FirstPicture` starts it
+        frameloop="never"
         dpr={Math.min(devicePixelRatio, maximumPixelRatio)}
         camera={CAMERA}
         onCreated={prepare}
       >
-        <Scene onReady={showHangar} />
+        <LoadedScene onReady={showHangar} />
       </Canvas>
       <Overlay />
-      {station === "jet" && (
-        <Suspense fallback={null}>
-          <JetSettings />
-        </Suspense>
-      )}
+      <Suspense fallback={null}>
+        {station === "jet" && <JetSettings />}
+        {station === "cockpit" && <Cockpit />}
+      </Suspense>
     </HangarBoundary>
   );
 };

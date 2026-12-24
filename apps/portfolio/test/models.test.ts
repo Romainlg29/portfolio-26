@@ -1,7 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { hardpointName, loadouts } from "@/jet/loadouts";
+import { controls } from "@/jet/cockpit/controls";
+import {
+  hardpoints,
+  PYLON,
+  PYLON_MASS_KILOGRAMS,
+  stores,
+} from "@/jet/hardpoints";
 import { readLighting, readStations } from "../vite/hangarFiles";
 
 const PUBLIC = new URL("../public", import.meta.url).pathname;
@@ -72,20 +78,27 @@ describe("the models", () => {
       "CKPT_Screen_Standby_C",
       "LIGHT_Nav_L_Anchor",
       "LIGHT_Landing_C_Anchor",
-      ...Array.from({ length: 6 }, (_value, index) => hardpointName(index)),
+      ...hardpoints.map(({ node }) => node),
+      ...controls.map(({ node }) => node),
     ]) {
       expect(jet.has(name), name).toBe(true);
     }
   });
 
-  it("have every store a loadout asks for", () => {
-    const kinds = new Set(
-      [...nodesOf("stores").values()].map(({ store_kind: kind }) => kind),
+  it("have every store that can be hung, and the pylon under a wing", () => {
+    const nodes = nodesOf("stores");
+    const masses = new Map(
+      [...nodes.values()].map(({ store_kind: kind, mass_kg: mass }) => [
+        kind,
+        mass,
+      ]),
     );
 
-    for (const { stores } of loadouts) {
-      for (const store of stores) expect(kinds).toContain(store);
+    for (const { kind, massKilograms } of stores) {
+      expect(masses.get(kind), kind).toBe(massKilograms);
     }
+    expect(masses.get(PYLON)).toBe(PYLON_MASS_KILOGRAMS);
+    expect(nodes.has("HP_Pylon_C")).toBe(true);
   });
 });
 

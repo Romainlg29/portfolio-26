@@ -8,10 +8,30 @@ export type Row = {
   note?: string;
   /** On the right, a state or a language */
   aside?: string;
+  /** Under the aside, when there is any */
+  stars?: number;
   activate: () => void;
 };
 
 export const ROW_HEIGHT = 96;
+
+/** How many stars a repository has, ending at `right`. */
+export const paintStars = (
+  painter: Painter,
+  stars: number,
+  right: number,
+  y: number,
+): void => {
+  const count = stars.toLocaleString("en");
+  const options = { size: 16, isMono: true } as const;
+
+  painter.text(count, right, y, { ...options, align: "right" });
+  painter.star(
+    { x: right - painter.measure(count, options) - 14, y: y - 1 },
+    7,
+    "body",
+  );
+};
 
 /** One line of a list: its number, its name, its state and a chevron. */
 export const paintRow = (
@@ -24,7 +44,10 @@ export const paintRow = (
   const right = painter.width - margin;
   const isActive = painter.isActive(row.id);
   const middle = y + ROW_HEIGHT / 2;
-  const titleY = row.note === undefined ? middle : middle - 14;
+  const stars = row.stars ?? 0;
+  const hasTwoLines = row.note !== undefined || stars > 0;
+  const titleY = hasTwoLines ? middle - 14 : middle;
+  const noteY = middle + 19;
 
   if (isActive) {
     painter.fillBox(
@@ -48,7 +71,7 @@ export const paintRow = (
 
     painter.shortText(
       row.note,
-      { x, y: middle + 19, width: right - 34 - x },
+      { x, y: noteY, width: right - (stars > 0 ? 110 : 34) - x },
       { size: 16, shade: "dim" },
     );
   }
@@ -61,6 +84,8 @@ export const paintRow = (
     });
   }
 
+  if (stars > 0) paintStars(painter, stars, right - 34, noteY);
+
   painter.stroke(
     [right - 8, titleY - 8, right, titleY, right - 8, titleY + 8],
     isActive ? "bright" : "dim",
@@ -69,7 +94,7 @@ export const paintRow = (
   painter.stroke([margin, y + ROW_HEIGHT, right, y + ROW_HEIGHT], "line");
   painter.press(
     row.id,
-    { x: 0, y, width: painter.width, height: ROW_HEIGHT },
+    { x: 24, y, width: painter.width - 48, height: ROW_HEIGHT },
     row.activate,
   );
 };

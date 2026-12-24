@@ -1,0 +1,116 @@
+import type { Painter } from "@/consoles";
+import { flight, useJetSettings } from "../../settings";
+import { toggleBay, toggleCanopy } from "../actions";
+import type { Box, Page, Tile } from "../tile";
+import { isOn, say } from "../useCockpit";
+import { BODY_TOP, type Column, LABEL, paintGauge, paintLines } from "./lines";
+
+/** Fuel for the flight there may be one day. */
+const FUEL = { label: "FUEL", value: "5 940 KG", share: 0.72 } as const;
+
+export const canopyTile = (box: Box): Tile => {
+  const { isCanopyOpen } = useJetSettings.getState();
+  const value = isCanopyOpen ? "OPEN" : "SHUT";
+
+  return {
+    id: "canopy",
+    spoken: `Canopy, ${value.toLowerCase()}`,
+    box,
+    text: "CANOPY",
+    value,
+    isOn: isCanopyOpen,
+    activate: toggleCanopy,
+  };
+};
+
+export const bayTile = (box: Box): Tile => {
+  const { isBayOpen } = useJetSettings.getState();
+  const value = isBayOpen ? "OPEN" : "SHUT";
+
+  return {
+    id: "bay",
+    spoken: `Weapon bay, ${value.toLowerCase()}`,
+    box,
+    text: "WPN BAY",
+    value,
+    isOn: isBayOpen,
+    activate: toggleBay,
+  };
+};
+
+const gearTile = (box: Box): Tile => ({
+  id: "gear",
+  spoken: "Landing gear, down",
+  box,
+  text: "GEAR",
+  value: "DOWN",
+  isOn: true,
+  activate: () => say("Gear locked down: weight on wheels"),
+});
+
+/** Fuel and engines, which are off however far the throttle goes. */
+export const paintGauges = (painter: Painter, column: Column): void => {
+  const throttle = Math.round(flight.values.throttle * 100);
+  const lever = {
+    label: "THROTTLE",
+    value: `${throttle} %`,
+    share: throttle / 100,
+  };
+
+  paintGauge(painter, column, BODY_TOP + 6, FUEL);
+  paintGauge(painter, column, BODY_TOP + 30, lever);
+  paintGauge(painter, column, BODY_TOP + 54, {
+    label: "ENGINES",
+    value: "0 %",
+    share: 0,
+  });
+};
+
+/** Where the stick is in its travel, and the pedals under it. */
+const paintStick = (painter: Painter, box: Box): void => {
+  const { roll, pitch, yaw } = flight.values;
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const reach = box.width / 2;
+  const pedals = box.y + box.height + 14;
+  const at = middle.x + yaw * reach;
+
+  painter.outline(box, "dim");
+  painter.stroke([middle.x, box.y, middle.x, box.y + box.height], "line");
+  painter.stroke([box.x, middle.y, box.x + box.width, middle.y], "line");
+  painter.ring(
+    { x: middle.x + roll * reach, y: middle.y + pitch * reach },
+    5,
+    "bright",
+  );
+  painter.stroke([box.x, pedals, box.x + box.width, pedals], "line");
+  painter.stroke([at, pedals - 5, at, pedals + 5], "bright", 3);
+  painter.text("STICK", box.x + box.width + 12, middle.y, LABEL);
+  painter.text("PEDALS", box.x + box.width + 12, pedals, LABEL);
+};
+
+const onOrOff = (isSet: boolean): string => (isSet ? "On" : "Off");
+
+const GAUGES: Column = { x: 20, width: 210 };
+
+export const systemsPage: Page = {
+  tiles: () => [
+    canopyTile({ x: 500, y: BODY_TOP, width: 200, height: 44 }),
+    bayTile({ x: 500, y: BODY_TOP + 50, width: 200, height: 44 }),
+    gearTile({ x: 500, y: BODY_TOP + 100, width: 200, height: 44 }),
+  ],
+  paint: (painter) => {
+    paintGauges(painter, GAUGES);
+    paintLines(
+      painter,
+      GAUGES,
+      [
+        ["Auxiliary power", onOrOff(isOn("auxiliary-power"))],
+        ["Oxygen", onOrOff(isOn("oxygen"))],
+        ["Air conditioning", onOrOff(isOn("air-conditioning"))],
+        ["Engine master", onOrOff(isOn("engine-master"))],
+      ],
+      BODY_TOP + 86,
+    );
+    paintStick(painter, { x: 278, y: BODY_TOP + 4, width: 104, height: 104 });
+  },
+};

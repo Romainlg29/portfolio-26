@@ -1,24 +1,14 @@
+import { showTextOf } from "@/shell/pageText";
 import { showView, viewOf } from "@/shell/view";
-import { currentRoute } from "@/router";
-
-/** Opens the text at the project or the article the address names. */
-const scrollToRoute = (): void => {
-  const { page, slug } = currentRoute();
-  const anchor = slug ?? page;
-
-  if (anchor === null || location.hash !== "") return;
-
-  document.querySelector(`#${CSS.escape(anchor)}`)?.scrollIntoView();
-};
 
 document.addEventListener("click", (event) => {
-  // "Skip to projects": the text is laid out before the browser follows the link
+  // "Skip to the text": it is laid out before the browser follows the link
   if ((event.target as Element | null)?.closest?.("a[data-view=text]")) {
     void showView("text");
   }
 });
 
-const view = viewOf(document.documentElement);
+// Once the hangar has been left for the text, the addresses it went to are here
+addEventListener("popstate", () => void showTextOf(location.pathname));
 
-void showView(view);
-if (view === "text") scrollToRoute();
+void showView(viewOf(document.documentElement));

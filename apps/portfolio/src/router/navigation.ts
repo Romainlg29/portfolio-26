@@ -45,6 +45,9 @@ const isPlainClick = (event: MouseEvent): boolean =>
   !event.defaultPrevented &&
   !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
 
+/** A file beside the pages, such as the feed. */
+const FILE = /\.\w+$/;
+
 /**
  * Follows every link to a page of the site without loading it again, wherever
  * it is: the overlay's and the document's are both plain anchors.
@@ -58,6 +61,7 @@ export const followLinks = (): (() => void) => {
     const isPage =
       anchor.origin === location.origin &&
       anchor.target === "" &&
+      !FILE.test(anchor.pathname) &&
       anchor.dataset.view === undefined;
 
     if (!isPage) return;

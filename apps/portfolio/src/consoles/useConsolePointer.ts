@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { tapKey } from "@/desk";
 import type { Console } from "./Console";
 import type { ScreenMaterial } from "./ScreenMaterial";
+import { useConsoleCursor } from "./useConsoleCursor";
 
 /** Past this many units a press is a drag, and scrolls rather than presses. */
 const DRAG_UNITS = 14;
@@ -28,20 +29,17 @@ export const useConsolePointer = ({
   const canvas = useThree((state) => state.gl.domElement);
   const invalidate = useThree((state) => state.invalidate);
 
+  const point = useConsoleCursor(screen, material, isOpen);
+
   return useMemo(() => {
     let heldAt: number | null = null;
     let dragged = 0;
-
-    const point = (cursor: string) => {
-      canvas.style.cursor = cursor;
-    };
 
     return {
       onPointerMove: (event: ThreeEvent<PointerEvent>) => {
         if (!event.uv) return;
 
         event.stopPropagation();
-
         if (event.pointerType === "touch") {
           if (heldAt === null) return;
 
@@ -54,11 +52,14 @@ export const useConsolePointer = ({
           return;
         }
 
+        if (!isOpen) {
+          canvas.style.cursor = "pointer";
+
+          return;
+        }
+
+        point(screen.hover(event.uv.x, event.uv.y));
         material.pointer.value.copy(event.uv);
-
-        const region = isOpen ? screen.hover(event.uv.x, event.uv.y) : null;
-
-        point(region || !isOpen ? "pointer" : isOpen ? "none" : "");
         invalidate();
       },
       onPointerDown: (event: ThreeEvent<PointerEvent>) => {
@@ -67,9 +68,9 @@ export const useConsolePointer = ({
       },
       onPointerOut: () => {
         heldAt = null;
-        material.pointer.value.set(-1, -1);
         screen.hover(null);
-        point("");
+        material.hidePointer();
+        canvas.style.cursor = "";
         invalidate();
       },
       onWheel: (event: ThreeEvent<WheelEvent>) => {
@@ -80,13 +81,10 @@ export const useConsolePointer = ({
 
         event.stopPropagation();
 
-        if (!isOpen) {
-          onOpen();
+        if (!isOpen) onOpen();
 
-          return;
-        }
-
-        const region = screen.regionAt(event.uv.x, event.uv.y);
+        const { x, y } = event.uv;
+        const region = isOpen ? screen.regionAt(x, y) : null;
 
         if (region === null) return;
 
@@ -94,5 +92,5 @@ export const useConsolePointer = ({
         region.activate();
       },
     };
-  }, [screen, material, isOpen, onOpen, canvas, invalidate]);
+  }, [screen, material, isOpen, onOpen, point, canvas, invalidate]);
 };

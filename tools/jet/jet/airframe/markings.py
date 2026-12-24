@@ -5,6 +5,7 @@ on a real jet. In planform metres, as `panels`' seams are.
 import numpy as np
 
 from .. import openings, shape
+from . import layout
 
 LETTER_HEIGHT, ROW_PITCH = 0.009, 0.022
 
@@ -41,7 +42,7 @@ LOWER_HATCHES = (
     (1.62, 2.05, 0.16, 0.34, 0.03), (-1.62, 0.30, 0.16, 0.34, 0.03), (0.78, -0.95, 0.20, 0.30, 0.04),
     (-0.80, -1.70, 0.20, 0.30, 0.04), (0.72, -4.55, 0.34, 0.42, 0.07), (-0.72, -4.45, 0.34, 0.42, 0.07),
     (0.74, -6.30, 0.26, 0.30, 0.05), (-0.70, -6.42, 0.30, 0.26, 0.05), (2.90, -3.40, 0.18, 0.18, 0.05),
-    (-3.05, -2.60, 0.18, 0.26, 0.05), (4.25, -3.95, 0.16, 0.16, 0.04), (-4.30, -4.10, 0.16, 0.16, 0.04),
+    (-3.05, -2.10, 0.18, 0.26, 0.05), (4.25, -3.95, 0.16, 0.16, 0.04), (-4.30, -4.10, 0.16, 0.16, 0.04),
     (0.22, 6.78, 0.12, 0.16, 0.03), (0.58, 5.35, 0.12, 0.12, 0.03), (-0.56, 5.95, 0.12, 0.16, 0.03),
 )
 
@@ -64,6 +65,26 @@ def hatches(upper):
         if not upper and lean < FLANK_LEAN:
             outline[:, 0] += outline[:, 1] * _sweep(y, float(shape.lower_z(x, y))) * np.sign(x)
         yield outline + (x, y)
+
+
+# The plate that closes a wing's hardpoint: narrower than a pylon, which hides it
+PLATE_WIDTH, PLATE_LENGTH, PLATE_CUT = 0.090, 0.92, 0.030
+LUGS_Y, PLUG_RADIUS = (-0.18, 0.18), 0.022
+
+
+def hardpoint_plates():
+    """For each wing's hardpoint: its plate's outline, the screws round it and
+    the plugs in the holes a pylon's bolts go to."""
+    w, h, cut = PLATE_WIDTH / 2, PLATE_LENGTH / 2, PLATE_CUT
+    outline = np.array([(0, h), (w, h - cut * 2), (w, -h + cut * 2), (0, -h), (-w, -h + cut * 2), (-w, h - cut * 2)])
+    rows = [(side * (w - 0.014), y) for side in (-1, 1) for y in np.linspace(-0.36, 0.36, 7)]
+    screws = np.array([*rows, (0, h - 0.035), (0, 0.035 - h)])
+    turn = np.linspace(0, 2 * np.pi, 16, endpoint=False)
+    ring = PLUG_RADIUS * np.column_stack([np.cos(turn), np.sin(turn)])
+    for x, y in layout.WING_HARDPOINTS:
+        for side in (1, -1):
+            middle = np.array((side * x, y))
+            yield outline + middle, screws + middle, [ring + middle + (0, each) for each in LUGS_Y]
 
 
 def stencils(upper):

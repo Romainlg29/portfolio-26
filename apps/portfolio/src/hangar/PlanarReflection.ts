@@ -1,7 +1,9 @@
 import {
   HalfFloatType,
   LinearMipmapLinearFilter,
+  LinearSRGBColorSpace,
   Matrix4,
+  type Object3D,
   PerspectiveCamera,
   RenderTarget,
   type Scene,
@@ -10,6 +12,7 @@ import {
   Vector3,
 } from "three";
 import type { WebGPURenderer } from "three/webgpu";
+import type { Pass } from "@/scene/rehearse";
 import { REFLECTION_LAYER } from "./layout";
 
 /**
@@ -63,7 +66,15 @@ export class PlanarReflection {
       minFilter: LinearMipmapLinearFilter,
       // The lamps are a texel wide at this size, and would be stairs
       samples: 4,
+      // As the canvas's own: a pipeline is then made once for both, where one
+      // for each took the other's place at every frame
+      colorSpace: LinearSRGBColorSpace,
     });
+  }
+
+  /** The pass that draws it, for its pipelines to be made ahead. */
+  passOf(scene: Object3D): Pass {
+    return { scene, camera: this._camera, target: this.target };
   }
 
   /** Says something it shows has moved. */

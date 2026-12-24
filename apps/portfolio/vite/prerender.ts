@@ -1,11 +1,12 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { type Plugin, type ResolvedConfig, runnerImport } from "vite";
 import { articles } from "./articles.ts";
 import type * as DocumentModule from "../src/document/render.tsx";
 
 const SOURCE = "/src/document/render.tsx";
-const PLACE = "<!--document-->";
+const HEAD = /<!--head-->[\s\S]*<!--\/head-->/;
+const TEXT = /<!--text-->[\s\S]*<!--\/text-->/;
 
 const importDocument = async (config: ResolvedConfig) => {
   const { module } = await runnerImport<typeof DocumentModule>(
@@ -22,9 +23,18 @@ const importDocument = async (config: ResolvedConfig) => {
   return module;
 };
 
+/** Puts an address's own head and text in the page all of them share. */
+const fill = (
+  html: string,
+  { head, text }: ReturnType<typeof DocumentModule.renderPage>,
+): string =>
+  html
+    .replace(HEAD, () => `<!--head-->${head}<!--/head-->`)
+    .replace(TEXT, () => `<!--text-->${text}<!--/text-->`);
+
 /**
- * Writes the whole content into the page as HTML, and a page for each address,
- * so it can be read before, or without, any script.
+ * Writes a page for each address, with its own words as HTML, so it can be
+ * read before, or without, any script; then the sitemap and the feed.
  */
 export const prerenderedDocument = (): Plugin => {
   let config: ResolvedConfig;
@@ -36,25 +46,44 @@ export const prerenderedDocument = (): Plugin => {
     },
     transformIndexHtml: {
       order: "pre",
-      handler: async (html) =>
-        html.replace(PLACE, (await importDocument(config)).renderDocument()),
-    },
-    async closeBundle() {
-      if (config.command !== "build") return;
+      handler: async (html, { originalUrl = "/" }) => {
+        const { renderPage } = await importDocument(config);
+        const { pathname } = new URL(originalUrl, "http://localhost");
 
-      const { pageHead, pagePaths } = await importDocument(config);
+        return fill(html, renderPage(pathname));
+      },
+    },
+    /** Serves each address its own page, as nginx does. */
+    configurePreviewServer(server) {
+      const folder = resolve(config.root, config.build.outDir);
+
+      server.middlewares.use((request, _response, next) => {
+        const { pathname, search } = new URL(request.url!, "http://localhost");
+        const page = join(decodeURI(pathname), "index.html");
+
+        if (pathname !== "/" && existsSync(join(folder, page))) {
+          request.url = `${encodeURI(page)}${search}`;
+        }
+        next();
+      });
+    },
+    // Not closeBundle: that runs after a failed build too, and would hide why it failed
+    async writeBundle() {
+      const { pagePaths, renderFeed, renderPage, renderRobots, renderSitemap } =
+        await importDocument(config);
       const folder = resolve(config.root, config.build.outDir);
       const home = readFileSync(join(folder, "index.html"), "utf8");
 
       for (const path of pagePaths()) {
-        const file = join(folder, path, "index.html");
+        const file = join(folder, decodeURI(path), "index.html");
 
         mkdirSync(dirname(file), { recursive: true });
-        writeFileSync(
-          file,
-          home.replace(/<!--head-->[\s\S]*<!--\/head-->/, pageHead(path)),
-        );
+        writeFileSync(file, fill(home, renderPage(path)));
       }
+
+      writeFileSync(join(folder, "sitemap.xml"), renderSitemap());
+      writeFileSync(join(folder, "feed.xml"), renderFeed());
+      writeFileSync(join(folder, "robots.txt"), renderRobots());
     },
   };
 };

@@ -12,7 +12,8 @@ import {
 import { Desk } from "@/desk";
 import { Hangar } from "@/hangar";
 import { AircraftConsole, Jet } from "@/jet";
-import { ReadyMark } from "./ReadyMark";
+import { FirstPicture } from "./FirstPicture";
+import { WarmUp } from "./WarmUp";
 
 /** Everything there is: a hangar, a jet, and a desk with two monitors. */
 export const Scene: FC<{ onReady: () => void }> = ({ onReady }) => (
@@ -33,7 +34,8 @@ export const Scene: FC<{ onReady: () => void }> = ({ onReady }) => (
             <ContactConsole />
           </Monitor>
         </Desk>
-        <ReadyMark onReady={onReady} />
+        <FirstPicture onReady={onReady} />
+        <WarmUp />
       </Hangar>
     </Suspense>
   </>

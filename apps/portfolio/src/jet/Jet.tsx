@@ -4,9 +4,9 @@ import { type FC, useEffect, useState } from "react";
 import { distanceToJet } from "@/camera";
 import { chooseJetLevel, type JetLevel, useQuality } from "@/quality";
 import { useRoute } from "@/router";
-import { CalloutAnchors } from "./CalloutAnchors";
-import { CockpitScreens } from "./CockpitScreens";
+import { Cockpit } from "./cockpit/Cockpit";
 import { ControlCheck } from "./ControlCheck";
+import { HardpointAnchors } from "./HardpointAnchors";
 import { JetBody } from "./JetBody";
 import { JetLights } from "./JetLights";
 import { Loadout } from "./Loadout";
@@ -35,7 +35,9 @@ const useLevel = (): JetLevel => {
  */
 export const Jet: FC = () => {
   const model = useJetModel(useLevel());
-  const isCanopyOpen = useJetSettings((state) => state.isCanopyOpen);
+  const areHardpointsShown = useJetSettings(
+    (state) => state.areHardpointsShown,
+  );
   const { station } = useRoute();
   const invalidate = useThree((state) => state.invalidate);
 
@@ -47,10 +49,10 @@ export const Jet: FC = () => {
       <JetBody model={model}>
         <Loadout />
         <JetLights />
-        {(isCanopyOpen || station === "cockpit") && <CockpitScreens />}
+        <Cockpit />
+        {station === "jet" && areHardpointsShown && <HardpointAnchors />}
       </JetBody>
       <ReflectedJet />
-      {station === "jet" && <CalloutAnchors />}
     </FlightProvider>
   );
 };

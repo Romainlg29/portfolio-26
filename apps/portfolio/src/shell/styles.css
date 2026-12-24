@@ -46,10 +46,10 @@ a {
   text-decoration: none;
 }
 
-/* The hangar has its own links: this one comes back for the keyboard */
+/* The hangar and the text have their own links: this one comes back for the keyboard */
 .spoken,
 [data-ready] .skip:not(:focus-visible),
-[data-view="text"] .skip {
+[data-view="text"] .skip:not(:focus-visible) {
   width: 1px;
   height: 1px;
   margin: 0;
@@ -63,87 +63,11 @@ a {
   position: fixed;
 }
 
-/* The text: the whole page, or behind the hangar for who cannot see it */
-#document {
-  max-width: 44rem;
-  margin: 0 auto;
-  padding: 72px 24px 96px;
-}
-
-#document h1 {
-  margin: 0;
-  color: var(--bright);
-  font-size: 2.4rem;
-  font-weight: 400;
-  line-height: 1.2;
-}
-
-#document header p {
-  margin: 0.4em 0 1.6em;
-  font-size: 1.15rem;
-}
-
-#document nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 24px;
-}
-
-#document h2 {
-  margin: 72px 0 24px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-  color: var(--bright);
-  font-size: 1.4rem;
-  font-weight: 400;
-}
-
-#document h3 {
-  margin: 40px 0 8px;
-  color: var(--bright);
-  font-size: 1.15rem;
-  font-weight: 400;
-}
-
-#document small {
-  color: var(--dim);
-  font-size: 0.8em;
-}
-
-#document dl > div {
-  display: grid;
-  grid-template-columns: 11rem 1fr;
-  gap: 16px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-#document dt {
-  color: var(--bright);
-}
-
-#document dd {
-  margin: 0;
-}
-
-#document .links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 24px;
-  padding: 0;
-  list-style: none;
-}
-
-#document pre {
-  overflow-x: auto;
-  padding: 16px;
-  background: #0b0d0e;
-}
-
 [data-view="hangar"] body {
   overflow: hidden;
 }
 
+/* Behind the hangar, for who cannot see it, and over it once it has the focus */
 [data-view="hangar"] #document:not(:focus-within) {
   position: absolute;
   width: 1px;
@@ -157,10 +81,7 @@ a {
   position: fixed;
   z-index: 4;
   inset: 0;
-  max-width: none;
-  padding: 72px max(24px, calc(50vw - 22rem)) 96px;
   overflow-y: auto;
-  background: var(--screen);
 }
 
 /* The hangar */
@@ -296,27 +217,6 @@ a {
   color: var(--dim);
   font-size: 13px;
   pointer-events: none;
-}
-
-/* The names of the jet's parts, cut where the settings begin on the right */
-.callouts {
-  position: fixed;
-  z-index: 1;
-  top: 0;
-  left: 0;
-  width: calc(100% - min(33vw, 400px));
-  height: 100%;
-  pointer-events: none;
-}
-
-.callouts :is(rect, polyline) {
-  fill: none;
-  stroke: #7d838a;
-}
-
-.callouts text {
-  fill: var(--body);
-  font-size: 13px;
 }
 
 /* The jet's settings, on the third of the picture that is left empty */
@@ -495,10 +395,6 @@ a {
 }
 
 @media (max-width: 800px) {
-  .callouts {
-    display: none;
-  }
-
   .overlay nav {
     gap: 0;
     padding-inline: 8px;
@@ -517,11 +413,6 @@ a {
     height: 42dvh;
     padding: 16px 20px 32px;
     background: linear-gradient(rgb(0 0 0 / 0%), rgb(0 0 0 / 86%) 24px);
-  }
-
-  #document dl > div {
-    grid-template-columns: 1fr;
-    gap: 0;
   }
 }
 

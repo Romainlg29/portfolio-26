@@ -1,0 +1,187 @@
+import { Box3, Object3D, PerspectiveCamera, Vector3 } from "three";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useLook } from "@/camera/look";
+import { hold, isCovered, letGo, press, turnTo } from "@/jet/cockpit/actions";
+import { controlNamed, controls, guardOver } from "@/jet/cockpit/controls";
+import { poseOf } from "@/jet/cockpit/controlPose";
+import { wideScreenTiles } from "@/jet/cockpit/paintWideScreen";
+import { boxOnScreen, pickNear, pickUnder } from "@/jet/cockpit/pickControl";
+import {
+  isOn,
+  type PageId,
+  showPage,
+  useCockpit,
+} from "@/jet/cockpit/useCockpit";
+import { useLoadout } from "@/jet/hardpoints";
+import { flight, useJetSettings } from "@/jet/settings";
+
+const first = useCockpit.getState();
+
+beforeEach(() => {
+  useCockpit.setState(first, true);
+});
+
+describe("the guarded switches", () => {
+  it("arm only once the guard is up, and are safe again when it falls", () => {
+    expect(isCovered("master-arm")).toBe(true);
+    press("arm-guard");
+    expect(isCovered("master-arm")).toBe(false);
+    press("master-arm");
+    expect(isOn("master-arm")).toBe(true);
+    press("arm-guard");
+    expect(isOn("master-arm")).toBe(false);
+  });
+
+  it("lift their own guard for the keyboard, which has no other way", () => {
+    press("fuel-dump");
+    expect(isOn(guardOver("fuel-dump")!)).toBe(true);
+    expect(isOn("fuel-dump")).toBe(true);
+  });
+});
+
+describe("the controls", () => {
+  it("each say something or move something when pressed", () => {
+    vi.useFakeTimers();
+    for (const { id, kind } of controls) {
+      // These move the flight, and only when they are dragged or held
+      if (["stick", "throttle", "pedal"].includes(kind)) continue;
+
+      const before = { ...useCockpit.getState() };
+
+      press(id);
+      expect(useCockpit.getState(), id).not.toEqual(before);
+    }
+    vi.runAllTimers();
+    vi.useRealTimers();
+  });
+
+  it("open the canopy by its handle, which stays with it", () => {
+    const limits = { min: 0, max: 60 };
+    const wasOpen = useJetSettings.getState().isCanopyOpen;
+
+    press("canopy");
+    expect(useJetSettings.getState().isCanopyOpen).toBe(!wasOpen);
+    expect(poseOf(controlNamed("canopy"), limits)).toBe(wasOpen ? 0 : 60);
+  });
+
+  it("keep the stick and the throttle within their stops", () => {
+    hold({ roll: 4, pitch: -3 });
+    expect(flight.values.roll).toBe(1);
+    expect(flight.values.pitch).toBe(-1);
+    turnTo(controlNamed("throttle"), 1.7);
+    expect(flight.values.throttle).toBe(1);
+    letGo();
+    expect(useCockpit.getState().isLetGo).toBe(true);
+  });
+});
+
+describe("the wide screen", () => {
+  const pages: readonly PageId[] = [
+    "overview",
+    "systems",
+    "map",
+    "stores",
+    "lights",
+  ];
+
+  it.each(pages)("has tiles on %s that do not lie over each other", (page) => {
+    showPage(page);
+
+    const tiles = wideScreenTiles(null);
+
+    for (const [index, { id, box }] of tiles.entries()) {
+      expect(box.x, id).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, id).toBeLessThanOrEqual(720);
+      expect(box.y + box.height, id).toBeLessThanOrEqual(200);
+
+      for (const other of tiles.slice(index + 1)) {
+        const isApart =
+          box.x + box.width <= other.box.x ||
+          other.box.x + other.box.width <= box.x ||
+          box.y + box.height <= other.box.y ||
+          other.box.y + other.box.height <= box.y;
+
+        expect(isApart, `${id} and ${other.id}`).toBe(true);
+      }
+    }
+    expect(new Set(tiles.map(({ id }) => id)).size).toBe(tiles.length);
+  });
+
+  it("hangs a store on the hardpoint chosen", () => {
+    showPage("stores");
+    wideScreenTiles(null)
+      .find(({ id }) => id === "left-wing-2")!
+      .activate();
+    wideScreenTiles(null)
+      .find(({ id }) => id === "store-fuel_tank")!
+      .activate();
+
+    expect(useLoadout.getState().assignment["left-wing-2"]).toBe("fuel_tank");
+  });
+});
+
+describe("picking a control", () => {
+  const camera = new PerspectiveCamera(60, 1, 0.05, 10);
+
+  camera.updateMatrixWorld();
+
+  it("measures a box of the scene in the window", () => {
+    const node = new Object3D();
+
+    node.position.set(0, 0, -2);
+    node.updateMatrixWorld();
+
+    const box = new Box3(new Vector3(-0.1, -0.1, 0), new Vector3(0.1, 0.1, 0));
+    const seen = boxOnScreen(box, node, camera, {
+      width: 500,
+      height: 500,
+    })!;
+
+    expect((seen.left + seen.right) / 2).toBeCloseTo(250);
+    expect(seen.right - seen.left).toBeCloseTo(seen.bottom - seen.top);
+
+    node.position.set(0, 0, 2);
+    node.updateMatrixWorld();
+    expect(
+      boxOnScreen(box, node, camera, {
+        width: 500,
+        height: 500,
+      }),
+    ).toBeNull();
+  });
+
+  it("takes the button on the stick rather than the stick", () => {
+    const pickables = [
+      { id: "stick", box: { left: 0, top: 0, right: 100, bottom: 200 } },
+      { id: "trigger", box: { left: 40, top: 40, right: 50, bottom: 50 } },
+    ];
+
+    expect(pickUnder(pickables, 45, 45)).toBe("trigger");
+    expect(pickUnder(pickables, 80, 45)).toBe("stick");
+    expect(pickUnder(pickables, 180, 45)).toBeNull();
+  });
+
+  it("gives a finger the nearest of two small switches", () => {
+    const pickables = [
+      { id: "left", box: { left: 100, top: 100, right: 108, bottom: 108 } },
+      { id: "right", box: { left: 126, top: 100, right: 134, bottom: 108 } },
+    ];
+
+    expect(pickNear(pickables, 114, 110, 44)).toBe("left");
+    expect(pickNear(pickables, 119, 110, 44)).toBe("right");
+    expect(pickNear(pickables, 119, 200, 44)).toBeNull();
+  });
+});
+
+describe("the pilot's head", () => {
+  it("turns no further than a neck does", () => {
+    useLook.getState().turnBy(9, -9);
+
+    const { yawRadians, pitchRadians } = useLook.getState();
+
+    expect(yawRadians).toBeLessThan(Math.PI / 2);
+    expect(pitchRadians).toBeGreaterThan(-Math.PI / 2);
+    useLook.getState().lookAhead();
+    expect(useLook.getState().yawRadians).toBe(0);
+  });
+});

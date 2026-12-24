@@ -30,14 +30,47 @@ its parts under `root`, and can be run alone through `python -m jet.<module>` to
 
 | module | owns |
 | --- | --- |
-| `airframe` | `shape.py` and the folded tail deck in `tail.py`; skins, chine, intake cowls and lips, wings, elevons, leading-edge flaps, drag rudders, airbrakes, radome, canopy frame and glass (`CTRL_Canopy_C`), every door's skin and hinge (gear, bay, gun, ladder), panel lines, airframe UVs and textures, lights, sensors, hardpoint pylons, `FX_Wingtip_*` |
+| `airframe` | `shape.py` and the folded tail deck in `tail.py`; skins, chine, intake cowls and lips, wings, elevons, leading-edge flaps, drag rudders, airbrakes, radome, canopy frame and glass (`CTRL_Canopy_C`), every door's skin and hinge (gear, bay, gun, ladder), panel lines, airframe UVs and textures, lights, sensors, the wings' `HP_Wing_*` and the plates over them, the belly's pylon, `FX_Wingtip_*` |
 | `cockpit` | everything inside the canopy: tub, seat, consoles, controls, `CKPT_Screen_Main_C`, `CKPT_Screen_Standby_C`, hit meshes, VR anchors |
-| `gear` | landing gear, wheel wells, weapon bay interior, gun, stores (`stores.py`: missiles and trolleys, a separate file), the insides of doors, `ANIM_Gear_Retract`, `ANIM_Bay_Open`, `ANIM_Gun_Deploy` |
+| `gear` | landing gear, wheel wells, weapon bay interior, gun, stores (`stores/`, a separate file: see below), the insides of doors, `ANIM_Gear_Retract`, `ANIM_Bay_Open`, `ANIM_Gun_Deploy` |
 | `engines` | intake ducts from the cowl aft, engine faces, nozzles, petals, gimbals, flame holders, `FX_Exhaust_*`, `ANIM_Nozzle_*_Open` where used, the tail deck's heat-stained trough |
 | `export` | assembling, detail levels, glTF export and compression, checks against aeronautic |
 
 Openings are the airframe's. What fills one meets it at the numbers in `jet/openings.py`, which the airframe module owns and
 writes first; until it is there, read the reference tree's numbers.
+
+## Hardpoints and stores
+
+A hardpoint is an empty with the jet's own axes. Whatever hangs there is modelled at the origin with its lugs' tops there,
+along −Z and pointing along +Y, so an app gives it the hardpoint's matrix and nothing else. Every hardpoint has `hp_id`,
+`hp_kind` and `store_kinds`, the kinds it takes.
+
+| node | where |
+| --- | --- |
+| `HP_Bay_C_01`…`06` | under the weapon bay's launchers: small stores straight on them |
+| `HP_Wing_L_01`, `HP_Wing_R_01` | on the wing's lower skin, inboard, x ±2.60, y −1.20 |
+| `HP_Wing_L_02`, `HP_Wing_R_02` | the same, outboard, x ±4.10, y −2.70 |
+| `HP_Pylon_C` | in `stores.glb`, 0.30 m under the pylon's origin: where the pylon's store hangs |
+
+A wing's hardpoint takes a `pylon` first, and the store goes on the pylon: `HP_Wing × HP_Pylon`. The pylon's root runs on
+45 mm into the wing, as its skin is not level. With none hung, a plate in the skin's textures (`markings.hardpoint_plates`)
+shows where it goes. The places are `layout.WING_HARDPOINTS`; the seams and the plates follow them.
+
+`stores.glb` holds one node a kind, by its extra `store_kind`, with `mass_kg`, `length_m` and most often `diameter_m`:
+
+| `store_kind` | node | mass | where |
+| --- | --- | --- | --- |
+| `aam_long_range` | `STORE_Missile_LongRange` | 160 kg | bay, wing |
+| `aam_short_range` | `STORE_Missile_ShortRange` | 90 kg | bay, wing |
+| `gbu_small` | `STORE_Bomb_Small` | 130 kg | bay, wing |
+| `fuel_tank` | `STORE_Fuel_Tank` | 1,100 kg, full | wing |
+| `cruise_missile` | `STORE_Cruise_Missile` | 1,000 kg | wing |
+| `pylon` | `STORE_Pylon` | 110 kg | `HP_Wing_*` |
+| `trolley` | `STORE_Trolley` | 95 kg | the ground |
+
+The file is at most 1.1 MB. The tank, the cruise missile and the pylon have at most 5,000 triangles and 4 materials each,
+all of them the small stores' own, so that they need no new pipeline. `stores/surface.py` lays seams, panels and stencils
+on them.
 
 ## Budgets
 

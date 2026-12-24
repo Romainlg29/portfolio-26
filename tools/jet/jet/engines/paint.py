@@ -356,13 +356,14 @@ def deck():
     tone = rng.uniform(0.76, 1.2, 40)[number]
     middle = np.abs(patch.x / 0.95 - 0.5) * 2
     warm = 0.10 + 0.42 * patch.y / 1.45 - 0.16 * middle
-    warm = warm + 0.05 * patch.noise(0.15, 0.03) + 0.03 * patch.noise(0.05, 0.008)
+    warm = warm + 0.05 * patch.noise(0.15, 0.09) + 0.03 * patch.noise(0.05, 0.03)
     tint = ramp(warm, [(0.0, BARE * 0.62), (0.2, STRAW * 0.62), (0.38, BRONZE * 0.8), (0.52, PURPLE)])
     patch.color = muted(tint, 0.62)
     patch.color *= (
         0.85 * (tone * (1 + 0.05 * patch.noise(0.05, 0.0015) + 0.07 * patch.noise(0.02, 0.02)))[..., None]
     )
-    smoke = smooth_step(-0.2, 2.0, patch.noise(0.16, 0.025) + 1.5 * (1 - middle) * patch.y / 0.9 - 0.3)
+    # A bloom, not streaks: those would read as scratches
+    smoke = smooth_step(-0.2, 2.0, 0.45 * patch.noise(0.20, 0.13) + 1.5 * (1 - middle) * patch.y / 0.9 - 0.3)
     patch.color = mix(patch.color, SOOT * 1.3, 0.82 * smoke)
     # Its edges burn to what the paint beside them is burnt to
     long = patch.y / 1.45 + 0.02 * patch.noise(0.05, 0.02)

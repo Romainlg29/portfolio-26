@@ -325,11 +325,20 @@ def _build_radar(parent, detail):
 HARDPOINTS = (
     # group, name, x, y, height, half length fore, aft, half width
     ("CenterBody_C", "Fuse_C_01", "fuselage", 0.0, -1.3, 0.22, 0.75, 0.75, 0.04),
-    ("Wing_R", "Wing_R_01", "wing", 2.9, -1.2, 0.32, 1.20, 1.20, 0.05),
-    ("Wing_R", "Wing_R_02", "wing", 4.6, -2.9, 0.22, 0.75, 0.75, 0.04),
-    ("Wing_L", "Wing_L_01", "wing", -2.9, -1.2, 0.32, 1.20, 1.20, 0.05),
-    ("Wing_L", "Wing_L_02", "wing", -4.6, -2.9, 0.22, 0.75, 0.75, 0.04),
 )
+# On the wing's skin, where the app hangs a pylon of `stores.glb`
+WING_STORE_KINDS = "aam_long_range,aam_short_range,gbu_small,fuel_tank,cruise_missile"
+
+
+def _build_wing_hardpoints(groups):
+    for index, (x, y) in enumerate(layout.WING_HARDPOINTS, 1):
+        for side, letter in ((1, "R"), (-1, "L")):
+            name = f"Wing_{letter}_{index:02d}"
+            rig.empty(
+                f"HP_{name}", groups[f"Wing_{letter}"], (side * x, y, float(shape.lower_z(x, y))),
+                {"hp_id": name.lower(), "hp_kind": "wing", "has_pylon": False, "pylon_object": "", "loaded_store": "",
+                 "store_kinds": WING_STORE_KINDS},
+            )
 
 
 def _build_hardpoints(groups, detail):
@@ -386,6 +395,7 @@ def build(groups, root, detail):
     _build_emitters(detail)
     _build_radar(groups["FwdFuselage_C"], detail)
     _build_hardpoints(groups, detail)
+    _build_wing_hardpoints(groups)
     _build_wingtips(groups)
     x = float(shape.edge_x(6.70))
     rig.empty("HINGE_Probe_R", groups["FwdFuselage_C"], matrix=rig.frame((x, 6.70, 0), (0, 1, 0)))

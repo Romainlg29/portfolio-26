@@ -40,6 +40,9 @@ STORES = {
     "STORE_Missile_LongRange": (0.0, 0.54),
     "STORE_Missile_ShortRange": (0.75, 0.40),
     "STORE_Bomb_Small": (-0.70, 0.45),
+    "STORE_Fuel_Tank": (2.2, 1.0),
+    "STORE_Cruise_Missile": (3.4, 0.9),
+    "STORE_Pylon": (-1.6, 0.8),
     "STORE_Trolley": (0.0, 0.0),
 }
 

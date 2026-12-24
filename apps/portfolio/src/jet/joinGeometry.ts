@@ -7,6 +7,7 @@ import {
   type MeshStandardMaterial,
   Vector3,
 } from "three";
+import { finish, type Steps } from "@/scene/steps";
 import type { PartLight } from "./partLight";
 
 /** A mesh, and where it stands in the frame it is joined in. */
@@ -146,8 +147,10 @@ const writeTriangles = (
   }
 };
 
-/** Joins parts into one geometry, each point knowing the finish it had. */
-export const joinGeometry = (parts: readonly JoinedPart[]): BufferGeometry => {
+/** Joins parts into one geometry, a part a step: see `joinGeometry`. */
+export const joiningGeometry = function* (
+  parts: readonly JoinedPart[],
+): Steps<BufferGeometry> {
   let points = 0;
   let corners = 0;
 
@@ -169,6 +172,7 @@ export const joinGeometry = (parts: readonly JoinedPart[]): BufferGeometry => {
     writeTriangles(triangles, part, at, start);
     start += part.mesh.geometry.attributes.position!.count;
     at += cornersOf(part);
+    yield;
   }
 
   geometry.setIndex(new BufferAttribute(triangles, 1));
@@ -183,3 +187,7 @@ export const joinGeometry = (parts: readonly JoinedPart[]): BufferGeometry => {
 
   return geometry;
 };
+
+/** Joins parts into one geometry, each point knowing the finish it had. */
+export const joinGeometry = (parts: readonly JoinedPart[]): BufferGeometry =>
+  finish(joiningGeometry(parts));

@@ -82,6 +82,7 @@ def _draw():
             if shape.inside_outline(np.abs(x) + 0.1, y):
                 _bleed(streaks, (x, y), upper, random, 0.35)
     _draw_vents(grooves, slots)
+    _draw_hardpoints(grooves, rims, slots)
     panel, patch = _panels(random)
     return {
         "groove": grooves.array(),
@@ -112,6 +113,15 @@ def _draw_vents(grooves, slots):
         grooves.line(outline * (side, 1), False, GROOVE_WIDTH, closed=True, fewest=FEWEST_TEXELS)
         for each in openings_:
             slots.fill(each * (side, 1), False)
+
+
+def _draw_hardpoints(grooves, rims, slots):
+    for outline, screws, plugs in markings.hardpoint_plates():
+        grooves.line(outline, False, GROOVE_WIDTH, closed=True, fewest=FEWEST_TEXELS)
+        rims.dots(screws, False, frames.HEAD_RADIUS, 150)
+        slots.dots(screws, False, frames.SLOT_RADIUS)
+        for plug in plugs:
+            grooves.line(plug, False, GROOVE_WIDTH, closed=True, fewest=FEWEST_TEXELS)
 
 
 def _panels(random):

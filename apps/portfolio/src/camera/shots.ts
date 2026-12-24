@@ -5,6 +5,7 @@ import {
   type Framing,
   frameScreen,
   type ScreenPlacement,
+  turnFraming,
 } from "./framing";
 import { framingAt, viewOf } from "./stations";
 import type { JetSide } from "./jetSide";
@@ -13,6 +14,11 @@ import type { JetSide } from "./jetSide";
 const BOTH_MONITORS_ASPECT = 1.3;
 /** How much of the window's height the overlay leaves to a monitor. */
 const CLEAR_OF_OVERLAY = 0.86;
+/**
+ * How far the camera turns at the front of the jet, for its near wing and what
+ * hangs there to come out from behind the settings.
+ */
+const CLEAR_OF_SETTINGS_DEGREES = 6.5;
 /** How far the camera leans from the desk to the monitor it reads. */
 const LEAN = 0.3;
 
@@ -27,7 +33,12 @@ export const shotOf = (
   screenOf: (page: PageName) => ScreenPlacement | null,
 ): Framing => {
   const { station, page, slug } = route;
-  const framing = fitFraming(framingAt(viewOf(route, side), aspect), aspect);
+  const view = viewOf(route, side);
+  const fitted = fitFraming(framingAt(view, aspect), aspect);
+  const framing =
+    view === "jet" && aspect >= 1
+      ? turnFraming(fitted, CLEAR_OF_SETTINGS_DEGREES)
+      : fitted;
   const screen = station === "console" && page !== null ? screenOf(page) : null;
 
   if (screen === null) return framing;
