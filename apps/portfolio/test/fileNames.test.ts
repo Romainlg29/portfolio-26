@@ -10,5 +10,7 @@ test("no two modules differ by a capital alone, which macOS takes for one", () =
     encoding: "utf8",
   }).filter((path) => /\.tsx?$/.test(path));
 
-  expect(new Set(modules.map(withoutExtension)).size).toBe(modules.length);
+  expect(new Set(modules.map((path) => withoutExtension(path))).size).toBe(
+    modules.length,
+  );
 });
