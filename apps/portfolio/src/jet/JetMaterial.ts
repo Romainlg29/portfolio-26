@@ -1,13 +1,21 @@
-import { FrontSide, type MeshStandardMaterial, type Texture } from "three";
+import {
+  FrontSide,
+  InterpolationSamplingMode,
+  InterpolationSamplingType,
+  type MeshStandardMaterial,
+  type Texture,
+} from "three";
 import {
   attribute,
   normalLocal,
   normalMap,
+  normalView,
   positionLocal,
   positionView,
   smoothstep,
   texture,
   transformNormalToView,
+  varying,
   vec2,
   vec3,
 } from "three/tsl";
@@ -42,6 +50,19 @@ const grainOf = (grain: Texture): Node<"vec3"> => {
   ).mul(share.mul(2 * GRAIN_STEEPNESS));
 };
 
+/**
+ * How far a point's normal is from the one inside its triangle: at an edge it
+ * is read just outside, where it can turn past the eye and gleam as a dash.
+ */
+const edgeError = (): Node<"vec3"> =>
+  varying(transformNormalToView(normalLocal))
+    .setInterpolation(
+      InterpolationSamplingType.PERSPECTIVE,
+      InterpolationSamplingMode.CENTROID,
+    )
+    .normalize()
+    .sub(normalView);
+
 /** The same for every finish that can be drawn at once: what it reads. */
 export const finishKey = (material: MeshStandardMaterial): string =>
   [
@@ -56,7 +77,7 @@ export const finishKey = (material: MeshStandardMaterial): string =>
 
 /**
  * Every finish of the jet that reads the same textures, as one material: the
- * colour, roughness and metalness come with each point, so a strut, its bolts
+ * colour, roughness, metalness and occlusion come with each point, so a strut, its bolts
  * and its hoses are one draw. See `joinGeometry` for the attributes.
  */
 export class JetMaterial extends MeshStandardNodeMaterial {
@@ -73,12 +94,13 @@ export class JetMaterial extends MeshStandardNodeMaterial {
     const { map, roughnessMap, normalMap: bumps, normalScale } = source;
     const { emissive, emissiveMap } = source;
     const color = paint.rgb.mul(paint.rgb);
-    const metalness = attribute<"float">("metalness", "float");
-    const surface = roughnessMap ? texture(roughnessMap) : null;
+    const surface = attribute<"vec4">("surface", "vec4");
+    const relief = roughnessMap ? texture(roughnessMap) : null;
 
     this.colorNode = map ? texture(map).rgb.mul(color) : color;
-    this.roughnessNode = surface ? surface.y.mul(paint.a) : paint.a;
-    this.metalnessNode = surface ? surface.z.mul(metalness) : metalness;
+    this.roughnessNode = relief ? relief.y.mul(paint.a) : paint.a;
+    this.metalnessNode = relief ? relief.z.mul(surface.x) : surface.x;
+    this.aoNode = surface.y;
 
     if (emissiveMap) {
       this.emissiveNode = texture(emissiveMap).rgb.mul(linearColor(emissive));
@@ -91,6 +113,8 @@ export class JetMaterial extends MeshStandardNodeMaterial {
       vec2(normalScale.x, normalScale.y),
     ) as unknown as Node<"vec3">;
 
-    this.normalNode = grain ? normal.add(grainOf(grain)).normalize() : normal;
+    this.normalNode = (grain ? normal.add(grainOf(grain)) : normal)
+      .add(edgeError())
+      .normalize();
   }
 }

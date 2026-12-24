@@ -5,6 +5,13 @@ import { meshesUnder } from "./model.js";
 
 const FINS = /^CTRL_Rudder_/;
 const MOVING_AFAR = /^CTRL_(Elevon|LEFlap|DragRudder|Airbrake)_|^CTRL_Nozzle_[LR]_(Pitch|Yaw)$/;
+/** What only a pilot's hand moves: gone where nobody sits close enough to. */
+const BY_HAND = /^CTRL_(Btn|Guard|Handle|Hat|Knob|Toggle|Trigger)_/;
+const LAST_LEVEL_WITH_A_PILOT = 1;
+/** As many as this jet's own nozzles have, or a ring that is one mesh. */
+const PETALS = /^CTRL_Nozzle_[LR]_Petal_/;
+/** Its larger wheels lie flat in their wells well before the reference's do. */
+const OWN_LIMITS = /^CTRL_Gear_Main_[LR]_Twist$/;
 const SAME = ["kind", "group", "unit", "side", "positive", "motion"];
 const LIMITS = ["min", "max", "rest", "scale"];
 
@@ -16,7 +23,13 @@ const TIP_SHARE = 0.1;
 
 /** What a level has to keep moving. */
 export const isRequired = (name, level) =>
-  !FINS.test(name) && (level < 3 || (level === 3 && MOVING_AFAR.test(name)));
+  !FINS.test(name) &&
+  !PETALS.test(name) &&
+  (level <= LAST_LEVEL_WITH_A_PILOT || !BY_HAND.test(name)) &&
+  (level < 3 || (level === 3 && MOVING_AFAR.test(name)));
+
+/** Whether a control goes as far as the reference's own. */
+export const hasSameLimits = (name) => !OWN_LIMITS.test(name);
 
 /** The tip, as offsets from the hinge's axis, in the aircraft's frame. */
 const tipOf = ({ THREE }, surface, axis, origin) => {
@@ -110,9 +123,7 @@ const checkPetal = (libraries, model, found) => {
   return moved.dot(outward) > 0.5 ? [] : ["a positive value does not open it"];
 };
 
-const compareMotion = (libraries, model, wanted, found) => {
-  if (wanted.kind === "nozzlePetal") return checkPetal(libraries, model, found);
-
+const compareMotion = (libraries, wanted, found) => {
   const reference = motionOf(libraries, wanted);
   const own = motionOf(libraries, found);
 
@@ -140,7 +151,8 @@ const compareMotion = (libraries, model, wanted, found) => {
  */
 export const checkControls = (libraries, reference, model) => {
   const { findSurfaces } = libraries.controls;
-  const wanted = findSurfaces(reference.scene).filter(({ name }) => isRequired(name, model.level));
+  const surfaces = findSurfaces(reference.scene);
+  const wanted = surfaces.filter(({ name }) => isRequired(name, model.level));
   const found = new Map(findSurfaces(model.scene).map((surface) => [surface.name, surface]));
   const problems = [];
 
@@ -155,15 +167,21 @@ export const checkControls = (libraries, reference, model) => {
   for (const surface of wanted) {
     const own = found.get(surface.name);
     const wrong = own
-      ? [...compareExtras(surface, own), ...compareMotion(libraries, model, surface, own)]
+      ? [...compareExtras(surface, own), ...compareMotion(libraries, surface, own)]
       : ["is missing"];
 
     problems.push(...wrong.map((each) => `${surface.name}: ${each}`));
   }
 
-  const known = new Set(wanted.map(({ name }) => name));
+  const known = new Set(surfaces.map(({ name }) => name));
 
   for (const surface of found.values()) {
+    if (PETALS.test(surface.name)) {
+      const wrong = checkPetal(libraries, model, surface);
+
+      problems.push(...wrong.map((each) => `${surface.name}: ${each}`));
+    }
+
     if (surface.foundBy !== "rig") {
       problems.push(`${surface.name}: taken for a ${surface.kind} by its name; rename it`);
     } else if (!known.has(surface.name)) {

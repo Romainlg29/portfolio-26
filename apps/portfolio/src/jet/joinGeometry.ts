@@ -13,6 +13,7 @@ export type JoinedPart = { mesh: Mesh; matrix: Matrix4 };
 
 const LARGEST_BYTE = 255;
 const LARGEST_SIGNED_BYTE = 127;
+const RGBA = 4;
 
 const point = new Vector3();
 const normalMatrix = new Matrix3();
@@ -24,7 +25,8 @@ type Target = {
   uv: Float32Array;
   /** The square root of the colour, which a byte holds better, then roughness */
   paint: Uint8Array;
-  metalness: Float32Array;
+  /** The metalness, then how much of the open it sees */
+  surface: Uint8Array;
 };
 
 const createTarget = (count: number): Target => ({
@@ -32,8 +34,11 @@ const createTarget = (count: number): Target => ({
   normal: new Int8Array(count * 3),
   uv: new Float32Array(count * 2),
   paint: new Uint8Array(count * 4),
-  metalness: new Float32Array(count),
+  surface: new Uint8Array(count * 4),
 });
+
+const rootByte = (share: number): number =>
+  Math.round(Math.sqrt(Math.min(share, 1)) * LARGEST_BYTE);
 
 const writePlaces = (
   target: Target,
@@ -68,17 +73,20 @@ const writeFinish = (
   const material = mesh.material as MeshStandardMaterial;
   const { r: red, g: green, b: blue } = material.color;
   const roughness = Math.round(material.roughness * LARGEST_BYTE);
+  const metalness = Math.round(material.metalness * LARGEST_BYTE);
 
   for (let i = 0; i < position!.count; i += 1) {
     const at = (start + i) * 4;
-    // What the model darkens where its parts meet
-    const share = color ? color.getX(i) : 1;
+    // The model's own tint is darkened by its shade, which its alpha is
+    const shade = color?.itemSize === RGBA ? color.getW(i) : 1;
+    const tint = shade > 0 ? 1 / shade : 0;
 
-    target.paint[at] = Math.round(Math.sqrt(red * share) * LARGEST_BYTE);
-    target.paint[at + 1] = Math.round(Math.sqrt(green * share) * LARGEST_BYTE);
-    target.paint[at + 2] = Math.round(Math.sqrt(blue * share) * LARGEST_BYTE);
+    target.paint[at] = rootByte(red * (color?.getX(i) ?? 1) * tint);
+    target.paint[at + 1] = rootByte(green * (color?.getY(i) ?? 1) * tint);
+    target.paint[at + 2] = rootByte(blue * (color?.getZ(i) ?? 1) * tint);
     target.paint[at + 3] = roughness;
-    target.metalness[start + i] = material.metalness;
+    target.surface[at] = metalness;
+    target.surface[at + 1] = Math.round(shade * LARGEST_BYTE);
 
     if (uv) {
       target.uv[(start + i) * 2] = uv.getX(i);
@@ -138,7 +146,10 @@ export const joinGeometry = (parts: readonly JoinedPart[]): BufferGeometry => {
   geometry.setAttribute("normal", new BufferAttribute(target.normal, 3, true));
   geometry.setAttribute("uv", new BufferAttribute(target.uv, 2));
   geometry.setAttribute("paint", new BufferAttribute(target.paint, 4, true));
-  geometry.setAttribute("metalness", new BufferAttribute(target.metalness, 1));
+  geometry.setAttribute(
+    "surface",
+    new BufferAttribute(target.surface, 4, true),
+  );
 
   return geometry;
 };

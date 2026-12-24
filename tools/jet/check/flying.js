@@ -1,7 +1,7 @@
 // `Airframe` finds the parts and drives them from a `Flight` as it drives the
 // reference's
 
-import { isRequired } from "./controls.js";
+import { hasSameLimits, isRequired } from "./controls.js";
 
 const LEVEL_FLIGHT = {
   airspeedMetersPerSecond: 200,
@@ -72,6 +72,7 @@ const compareParts = (libraries, own, reference, manoeuvre, level) => {
   for (const surface of reference.rig.surfaces) {
     // The reference opens its petals by a clip, and has another number of them
     if (!isRequired(surface.name, level) || surface.kind === "nozzlePetal") continue;
+    if (!hasSameLimits(surface.name)) continue;
 
     const found = own.rig.surface(surface.name);
 

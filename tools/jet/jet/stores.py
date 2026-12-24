@@ -279,7 +279,7 @@ def _castor(x, y, top, level):
     r = 0.072
     trail = 0.030
     made = [
-        kit.lathe(kit.rounded([(-0.020, 0.036), (-0.024, 0.060), (-0.019, r), (0.019, r), (0.024, 0.060), (0.020, 0.036)], 0.006, 1 if level.fine else 0),
+        kit.lathe(kit.rounded([(-0.020, 0.036), (-0.024, 0.060), (-0.019, r), (0.019, r), (0.024, 0.060), (0.020, 0.036), (-0.020, 0.036)], 0.006, 1 if level.fine else 0),
                   "Rubber", level.round(22)).at(kit.along((x, y - trail, r), (1, 0, 0))),
         kit.lathe([(-0.021, 0), (-0.021, 0.010), (-0.014, 0.012), (-0.014, 0.036), (0.014, 0.036), (0.014, 0.012), (0.021, 0.010), (0.021, 0)],
                   "Wheel_Alloy", level.round(14)).at(kit.along((x, y - trail, r), (1, 0, 0))),

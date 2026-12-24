@@ -8,6 +8,7 @@ import {
   positionViewDirection,
   screenUV,
   texture,
+  textureBicubicLevel,
   vec2,
   vec3,
   vec4,
@@ -19,13 +20,13 @@ import type { Lighting } from "./Lighting";
 import { type PlanarReflection, REFLECTION_HEIGHT } from "./PlanarReflection";
 
 /** Mipmaps up, at best and for each unit of roughness, where it is smooth. */
-const SHARPEST_LEVEL = 1.2;
+const SHARPEST_LEVEL = 2;
 const BLUR = 8;
 /** The roughness past which only the drawn out reflection is left. */
-const MATT = 0.24;
+const MATT = 0.36;
 /** How much of the floor's waves is kept, and how much finer ones are not. */
-const WAVES = 0.1;
-const WAVE_BLUR = 3;
+const WAVES = 0.32;
+const WAVE_BLUR = 1.5;
 /** Of the light met head on: concrete under a coat of resin. */
 const FACING_REFLECTANCE = 0.045;
 
@@ -74,7 +75,7 @@ const reflect = (
   const texel = place.div(vec2(1, REFLECTION_HEIGHT));
 
   return mix(
-    texture(reflection.target.texture, texel, level).rgb,
+    textureBicubicLevel(texture(reflection.target.texture, texel), level).rgb,
     texture(streaks.target.texture, texel).rgb,
     roughness.div(MATT).saturate(),
   );

@@ -2,6 +2,7 @@
 
 import bpy
 
+from ..cockpit import occlusion
 from . import merge
 
 MARGIN_PIXELS = 4
@@ -56,7 +57,14 @@ def _show(material, channel):
     output = next(node for node in tree.nodes if node.type == "OUTPUT_MATERIAL")
     glow = tree.nodes.new("ShaderNodeEmission")
     if channel == "color":
-        source = _input(tree, shader.inputs["Base Color"])
+        # No renderer multiplies them in for a texture
+        shade = tree.nodes.new("ShaderNodeVertexColor")
+        shade.layer_name = occlusion.LAYER
+        shaded = tree.nodes.new("ShaderNodeVectorMath")
+        shaded.operation = "MULTIPLY"
+        tree.links.new(_input(tree, shader.inputs["Base Color"]), shaded.inputs[0])
+        tree.links.new(shade.outputs["Color"], shaded.inputs[1])
+        source = shaded.outputs[0]
     else:
         # As glTF packs it: nothing in red, roughness in green, metal in blue
         packed = tree.nodes.new("ShaderNodeCombineColor")

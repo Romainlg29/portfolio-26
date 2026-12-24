@@ -38,12 +38,14 @@ def sky_seen(nodes, samples, distance_meters):
     return np.split(seen, np.cumsum([len(node.data.vertices) for node in nodes])[:-1])
 
 
-def paint(data, shades):
-    """Give a mesh one shade, 0 to 1, or one tint of three, at each vertex."""
+def paint(data, seen, tints=1.0):
+    """Give each vertex its shade, 0 to 1, and what tints its paint, if anything.
+    The shade alone is in the alpha, for a renderer to tell the two apart."""
     colors = data.color_attributes.get(LAYER) or data.color_attributes.new(LAYER, "FLOAT_COLOR", "POINT")
     data.color_attributes.active_color = colors
-    color = np.ones((len(data.vertices), 4), np.float32)
-    color[:, :3] = np.asarray(shades, np.float32).reshape(len(color), -1)
+    color = np.empty((len(data.vertices), 4), np.float32)
+    color[:, 3] = seen
+    color[:, :3] = color[:, 3:] * tints
     colors.data.foreach_set("color", color.ravel())
 
 

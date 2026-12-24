@@ -12,12 +12,18 @@ import { type PlanarReflection, REFLECTION_HEIGHT } from "./PlanarReflection";
 const SAMPLES = 64;
 /** Share of the window's height a lamp is drawn out over, both ways together. */
 const LENGTH = 0.5;
+/** Share of the window's width it spreads over. */
+const WIDTH = 0.05;
+/** So few texels cover that width, for the samples to leave no weave. */
+const TEXELS_ACROSS = 3;
+/** Sets each sample aside from the last, and no two alike. */
+const GOLDEN = 0.618034;
 /** Rows, as a share of the reflection's: they are too blurred to need more. */
 const TEXELS_DOWN = 0.25;
 /** From one sample to the next, as a share of the reflection's height. */
 const STEP = LENGTH / REFLECTION_HEIGHT / SAMPLES;
 
-/** A column of the reflection, the far samples counting for less. */
+/** A soft column of the reflection, the far samples counting for less. */
 const drawOut = (
   reflection: PlanarReflection,
   level: Node<"float">,
@@ -27,7 +33,8 @@ const drawOut = (
   for (let i = 0; i < SAMPLES; i += 1) {
     const along = (i + 0.5) / SAMPLES - 0.5;
     const weight = Math.cos(along * Math.PI) ** 2;
-    const place = screenUV.add(vec2(0, along * SAMPLES * STEP));
+    const across = (((i * GOLDEN) % 1) - 0.5) * WIDTH;
+    const place = screenUV.add(vec2(across, along * SAMPLES * STEP));
     const { rgb } = texture(reflection.target.texture, place, level);
 
     total = total.add(vec4(rgb, 1).mul(weight));
@@ -69,7 +76,11 @@ export class FloorStreaks {
 
     if (this.target.width !== width || this.target.height !== rows) {
       this.target.setSize(width, rows);
-      this._level.value = Math.max(0, Math.log2(height * STEP));
+      this._level.value = Math.max(
+        0,
+        Math.log2(height * STEP),
+        Math.log2((width * WIDTH) / TEXELS_ACROSS),
+      );
     }
 
     renderer.setRenderTarget(this.target);

@@ -106,4 +106,4 @@ def shade(samples):
     seen = occlusion.sky_seen([node for node, _ in finished], samples, 0.30)
     for (node, tint), share in zip(finished, seen):
         # Keep the deepest corners off pure black
-        occlusion.paint(node.data, (0.18 + 0.82 * share)[:, None] * tint)
+        occlusion.paint(node.data, 0.18 + 0.82 * share, tint)

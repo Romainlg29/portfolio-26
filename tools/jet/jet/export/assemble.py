@@ -7,6 +7,7 @@ import traceback
 import bpy
 
 from .. import rig
+from . import shade
 
 # In this order: the gear and the engines meet openings the airframe makes
 MODULES = ("airframe", "cockpit", "gear", "engines")
@@ -100,6 +101,7 @@ def jet(detail):
     _find_loose_ends(root, problems)
     rest_at_zero(root)
     bpy.context.view_layer.update()
+    shade.bake(owners)
     return root, {"detail": detail, "owners": owners, "problems": problems}
 
 
