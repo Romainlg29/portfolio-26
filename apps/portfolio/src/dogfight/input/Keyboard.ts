@@ -75,6 +75,14 @@ export class Keyboard implements InputDevice {
       signal,
       passive: false,
     });
+    // Ctrl and W close the page, and no page may stop that: it asks first
+    addEventListener(
+      "beforeunload",
+      (event) => {
+        if (this._isHolding("Control", "")) event.preventDefault();
+      },
+      { signal },
+    );
     // A key let go of elsewhere never says so
     addEventListener("blur", () => this._held.clear(), { signal });
   }
@@ -106,9 +114,9 @@ export class Keyboard implements InputDevice {
   protected _press(event: KeyboardEvent): void {
     const { code, repeat, target, ctrlKey, metaKey, altKey } = event;
     const isForThePage =
-      ctrlKey ||
       metaKey ||
-      altKey ||
+      (ctrlKey && !this._isHolding("Control", code)) ||
+      (altKey && !this._isHolding("Alt", code)) ||
       (target instanceof HTMLElement &&
         target.closest("input, button, a, select") !== null);
 
@@ -123,6 +131,18 @@ export class Keyboard implements InputDevice {
 
     this._held.add(code);
     this._start(command);
+  }
+
+  /**
+   * Whether a modifier is down as a key of the pilot's: what is pressed with it
+   * is then no shortcut.
+   */
+  protected _isHolding(modifier: "Control" | "Alt", pressed: string): boolean {
+    return (
+      pressed.startsWith(modifier) ||
+      this._held.has(`${modifier}Left`) ||
+      this._held.has(`${modifier}Right`)
+    );
   }
 
   protected _click(event: MouseEvent): void {
