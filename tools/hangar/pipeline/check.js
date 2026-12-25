@@ -87,7 +87,12 @@ for (const name of NAMES) {
   for (const node of nodes) checkLightmapUv(node);
   for (const node of nodes) if (node.getName().startsWith("SCREEN_")) checkScreen(node);
   if (name === "desk") expect(keys.length === KEYS, `desk: ${keys.length} keys`);
-  if (name === "hangar") expect(Math.abs(min[1] + 2.426) < 0.02, `hangar: floor at ${min[1]}`);
+  if (name === "hangar") {
+    // The floor's own: the tunnel's rails are let into it
+    const floor = getBounds(nodes.find((node) => node.getName() === "FLOOR_Hangar")).min[1];
+
+    expect(Math.abs(floor + 2.426) < 0.02, `hangar: floor at ${floor}`);
+  }
 
   console.log(
     `${name}: ${(size / 1e3).toFixed(0)} kB, ${drawn} triangles, ${draws} draws` +

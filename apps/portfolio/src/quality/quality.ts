@@ -21,8 +21,6 @@ export type Quality = {
   antialias: boolean;
   /** The finest jet to load, 0 being the finest there is */
   finestJetLevel: JetLevel;
-  /** Whether what may be looked at next is fetched ahead, on a fast network */
-  canPrefetch: boolean;
   /** The jet drawn in the floor's reflection */
   reflectedJetLevel: JetLevel;
   /** The reflection's size, as a share of the canvas */
@@ -39,7 +37,6 @@ const TIERS: Readonly<Record<QualityTier, Quality>> = {
     maximumPixelRatio: 2,
     antialias: true,
     finestJetLevel: 0,
-    canPrefetch: true,
     reflectedJetLevel: 2,
     reflectionScale: 0.5,
     hasFineRipples: true,
@@ -50,8 +47,6 @@ const TIERS: Readonly<Record<QualityTier, Quality>> = {
     maximumPixelRatio: 2,
     antialias: true,
     finestJetLevel: 1,
-    // A phone pays for what it fetches
-    canPrefetch: false,
     reflectedJetLevel: 2,
     reflectionScale: 0.5,
     hasFineRipples: false,
@@ -63,7 +58,6 @@ const TIERS: Readonly<Record<QualityTier, Quality>> = {
     // As the reflection has it: without it every shader would be made twice
     antialias: true,
     finestJetLevel: 1,
-    canPrefetch: false,
     reflectedJetLevel: 2,
     reflectionScale: 0.35,
     hasFineRipples: false,
@@ -116,10 +110,10 @@ type JetView = {
  */
 export const chooseJetLevel = (
   { isClose, hasRoom }: JetView,
-  { finestJetLevel, canPrefetch }: Quality,
+  { finestJetLevel }: Quality,
   current: JetLevel = FIRST_LEVEL,
 ): JetLevel => {
-  const fromAfar = hasRoom && canPrefetch ? LEVEL_FROM_AFAR : FIRST_LEVEL;
+  const fromAfar = hasRoom ? LEVEL_FROM_AFAR : FIRST_LEVEL;
   const level = isClose ? finestJetLevel : fromAfar;
 
   return Math.min(level, current) as JetLevel;

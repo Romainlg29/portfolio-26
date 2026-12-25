@@ -13,10 +13,10 @@ type TimedFile = Pick<
 
 /** Smaller files are all waiting, and tell nothing. */
 const LEAST_BYTES = 30_000;
-/** The next level in a second or so: megabits a second. */
-const FAST_MEGABITS = 20;
+/** The next level in some two seconds, behind the picture: megabits a second. */
+const FAST_MEGABITS = 5;
 /** Where the browser itself has seen this little, it is not fast. */
-const SLOW_DOWNLINK = 8;
+const SLOW_DOWNLINK = 4;
 const BITS = 8;
 
 /**

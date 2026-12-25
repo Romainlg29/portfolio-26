@@ -56,13 +56,14 @@ describe("chooseJetLevel", () => {
   const desk = { isClose: false, hasRoom: false };
   const beside = { isClose: true, hasRoom: false };
 
-  it("fetches no finer jet for the desk on a slow network, nor on a phone", () => {
+  it("fetches no finer jet for the desk on a slow network", () => {
     expect(chooseJetLevel(desk, high)).toBe(FIRST_LEVEL);
-    expect(chooseJetLevel({ ...desk, hasRoom: true }, low)).toBe(FIRST_LEVEL);
+    expect(chooseJetLevel(desk, low)).toBe(FIRST_LEVEL);
   });
 
   it("gets the next one ready where that costs no wait, not the largest", () => {
     expect(chooseJetLevel({ ...desk, hasRoom: true }, high)).toBe(1);
+    expect(chooseJetLevel({ ...desk, hasRoom: true }, low)).toBe(1);
   });
 
   it("gives the finest the device may have beside the jet", () => {

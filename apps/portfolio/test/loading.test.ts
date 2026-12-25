@@ -25,7 +25,7 @@ describe("the network", () => {
 
   it("has no room when it is slow, or its data is to be saved", () => {
     expect(isRoomToSpare(50)).toBe(true);
-    expect(isRoomToSpare(8)).toBe(false);
+    expect(isRoomToSpare(3)).toBe(false);
     expect(isRoomToSpare(50, { downlink: 1.5 })).toBe(false);
     expect(isRoomToSpare(50, { saveData: true })).toBe(false);
   });

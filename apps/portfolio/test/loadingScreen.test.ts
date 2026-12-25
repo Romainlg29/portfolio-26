@@ -24,7 +24,7 @@ describe("the drawing of the loading screen", () => {
     // Read off the hangar's own picture, from the middle of the window
     expect(wide![0]).toBeCloseTo(-190, -1);
     expect(wide![1]).toBeCloseTo(-134, -1);
-    expect(upright![0]).toBeCloseTo(-75, -1);
+    expect(upright![0]).toBeCloseTo(-104, -1);
     expect(upright![1]).toBeCloseTo(-30, -1);
   });
 
