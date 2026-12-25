@@ -1,6 +1,7 @@
 //! The gun. Its rounds take their time, so one has to aim ahead.
 use crate::air::GRAVITY;
 use crate::fight::Side;
+use crate::ground::Ground;
 use crate::jet::Jet;
 use crate::missile::passes_within;
 use crate::random::Random;
@@ -47,7 +48,8 @@ impl Round {
         passes_within(before, self.position - target.position, JET_RADIUS_METERS)
     }
 
-    pub fn is_spent(&self) -> bool {
-        self.seconds_left <= 0.0
+    /// Whether its time is up, or it is in the ground.
+    pub fn is_spent(&self, ground: &Ground) -> bool {
+        self.seconds_left <= 0.0 || ground.holds(self.position)
     }
 }

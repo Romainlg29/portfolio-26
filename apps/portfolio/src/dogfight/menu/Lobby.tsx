@@ -3,6 +3,7 @@ import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
 import type { Refusal, Skill } from "../net/messages";
 import { ControlsHelp } from "./ControlsHelp";
+import { GroundCredits } from "./GroundCredits";
 import { Leaderboard } from "./Leaderboard";
 import { SoundKey } from "./SoundKey";
 
@@ -173,7 +174,7 @@ const Opponents: FC<LobbyProps> = ({ dogfight }) => {
   );
 };
 
-/** Where a fight is chosen, over the clouds. */
+/** Where a fight is chosen, over the gulf. */
 export const Lobby: FC<LobbyProps> = ({ dogfight }) => {
   const refusal = useDogfight((state) => state.refusal);
 
@@ -206,6 +207,7 @@ export const Lobby: FC<LobbyProps> = ({ dogfight }) => {
       <Leaderboard />
       <ControlsHelp />
       <SoundKey />
+      <GroundCredits />
     </main>
   );
 };

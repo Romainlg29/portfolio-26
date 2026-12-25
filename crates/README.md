@@ -47,6 +47,9 @@ radius.
 - **Launch:** from the hardpoint it hung at, where the site's model has it
   (`Hardpoint::place`). It is pushed down, and its motor burns once it is some 4 m below.
 - **Gun:** 180 rounds, which take their time: aim ahead.
+- **The ground:** the Gulf of Porto, in Corsica (`ground.rs`), a height every 50 m in the
+  arena and every 200 m round it. Jets, missiles and rounds end in it, and no sensor or
+  missile sees through it: a ridge breaks a lock. `../tools/ground` makes `combat/ground`.
 - **Pylons**, or a bay that has just launched, more than double the range at which a
   radar sees the jet.
 

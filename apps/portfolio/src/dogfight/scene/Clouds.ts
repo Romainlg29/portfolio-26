@@ -47,7 +47,8 @@ const FADES_METERS = 13_000;
 /** Nearer than this one is in it, and it opens. */
 const CLOSEST_METERS = 30;
 const CLEAR_METERS = 260;
-const BASE_METERS = 1500;
+/** Over the summits round the gulf. */
+const BASE_METERS = 1900;
 const SORT_SECONDS = 0.2;
 
 const SHADE = vec3(0.55, 0.69, 0.88);

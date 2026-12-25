@@ -1,5 +1,6 @@
 //! What a pilot can know of the other jet: by eye, by radar and by its heat. All
 //! else stays on the server, where no changed page can read it.
+use crate::ground::Ground;
 use crate::jet::Jet;
 use crate::loadout::MissileKind;
 use glam::Vec3;
@@ -47,8 +48,13 @@ pub fn is_within(from: Vec3, ahead: Vec3, target: Vec3, reach_radians: f32) -> b
     (target - from).normalize_or(ahead).dot(ahead) >= cosf(reach_radians)
 }
 
-/// What `seer` sees of `seen`, whose stores or open bay may give it away.
-pub fn look(seer: &Jet, seen: &Jet, is_stealthy: bool) -> Sight {
+/// What `seer` sees of `seen`, whose stores or open bay may give it away. No sensor sees
+/// through a mountain.
+pub fn look(seer: &Jet, seen: &Jet, is_stealthy: bool, ground: &Ground) -> Sight {
+    if !ground.is_clear(seer.position, seen.position) {
+        return Sight::default();
+    }
+
     let meters = seer.position.distance(seen.position);
     let radar_meters = if is_stealthy { RADAR_STEALTH_METERS } else { RADAR_METERS };
     let away = (seen.position - seer.position).normalize_or(seer.nose());
@@ -77,17 +83,29 @@ mod tests {
     fn sees_a_jet_with_pylons_from_farther_off() {
         let (seer, seen) = (jet(0.0, 0.8), jet(-12_000.0, 0.8));
 
-        assert!(look(&seer, &seen, false).radar);
-        assert!(!look(&seer, &seen, true).is_any());
+        assert!(look(&seer, &seen, false, Ground::get()).radar);
+        assert!(!look(&seer, &seen, true, Ground::get()).is_any());
     }
 
     #[test]
     fn sees_the_heat_of_a_reheat_and_nothing_behind_itself() {
         let seer = jet(0.0, 0.8);
 
-        assert!(!look(&seer, &jet(-9_000.0, 0.8), true).infrared);
-        assert!(look(&seer, &jet(-9_000.0, 1.1), true).infrared);
-        assert!(!look(&seer, &jet(9_000.0, 1.1), false).is_any());
-        assert_eq!(look(&seer, &jet(3_000.0, 1.1), false), Sight { eyes: true, ..Sight::default() });
+        assert!(!look(&seer, &jet(-9_000.0, 0.8), true, Ground::get()).infrared);
+        assert!(look(&seer, &jet(-9_000.0, 1.1), true, Ground::get()).infrared);
+        assert!(!look(&seer, &jet(9_000.0, 1.1), false, Ground::get()).is_any());
+        assert_eq!(
+            look(&seer, &jet(3_000.0, 1.1), false, Ground::get()),
+            Sight { eyes: true, ..Sight::default() }
+        );
+    }
+
+    #[test]
+    fn sees_nothing_behind_a_ridge() {
+        let low = |z: f32| Jet::new(Vec3::new(3_050.0, 700.0, z), Quat::IDENTITY, 250.0);
+        let high = |z: f32| Jet::new(Vec3::new(3_050.0, 2_500.0, z), Quat::IDENTITY, 250.0);
+
+        assert!(!look(&low(6_150.0), &low(150.0), false, Ground::get()).is_any());
+        assert!(look(&high(6_150.0), &high(150.0), false, Ground::get()).radar);
     }
 }

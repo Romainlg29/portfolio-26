@@ -450,6 +450,7 @@ README has the protocol.
 | `net`    | The server's words, the line to it, and training without it                |
 | `input`  | Keys, controllers and touch, as one pair of hands                          |
 | `combat` | One fight as the page has it, which the three below read                   |
+| `ground` | The land: its triangles, its shadows and its colours                       |
 | `scene`  | Sky, sea, clouds, jets, missiles, and what they leave in the air           |
 | `hud`    | The head-up display, and what the load does to the eyes                    |
 | `sound`  | The engines, the air, the gun and the tones                                |
@@ -465,6 +466,13 @@ README has the protocol.
 - What the other jet has under its wings and whether its bay stands open come with
   each view, and `OtherStores` draws them: its model is made to fly and has none.
 - Sounds outside come from their side of the pilot's head (`bearingOf`).
+- The land is the Gulf of Porto, in Corsica. Its heights come inside `rules.wasm`,
+  so that what is drawn is what one flies into: `Rules.readGround` for all of it,
+  and `Rules.groundHeight` for a place. `tools/ground` makes them and the pictures,
+  and says what licence they are under: the notice in the lobby has to stay.
+- As few triangles as keep within some metres of the ground (`amounts.ts`) are
+  worked out as the page loads (`triangulate.ts`), and so are the shadows. There is
+  nothing to fetch or to build during a fight.
 - `PictureScale` draws coarser while frames are late, down to 0.6 of the finest,
   and tries a finer picture again later. Where that makes nothing faster it stays
   sharp. The visor is a canvas of its own and is always sharp.

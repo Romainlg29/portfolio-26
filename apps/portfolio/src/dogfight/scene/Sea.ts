@@ -2,6 +2,7 @@ import {
   BufferAttribute,
   BufferGeometry,
   type DataTexture,
+  type Texture,
   Mesh,
   Vector2,
   type Vector3,
@@ -15,6 +16,7 @@ import {
   pow,
   reflect,
   smoothstep,
+  step,
   texture,
   uniform,
   vec3,
@@ -28,6 +30,8 @@ import {
   throughAir,
   towardsSun,
 } from "./air";
+import type { HeightSquare } from "../ground";
+import { shadeScaleOf } from "../ground/shade";
 import { createWaveTexture } from "./waves";
 
 /** To the horizon, in rings that grow: what is near needs small triangles. */
@@ -47,6 +51,11 @@ const DEEP = vec3(0.004, 0.022, 0.042);
 /** What comes back up of the light that went in. */
 const SCATTERED = vec3(0.006, 0.05, 0.062);
 const FOAM = vec3(0.55, 0.6, 0.62);
+/** Over sand and rock, where it is not deep. */
+const SHALLOW = vec3(0.01, 0.15, 0.17);
+
+/** The coast, for the water by it. */
+export type Coast = { shade: Texture; square: HeightSquare };
 
 const createDisc = (): BufferGeometry => {
   const positions = new Float32Array((RINGS * SPOKES + 1) * 3);
@@ -85,7 +94,19 @@ const createDisc = (): BufferGeometry => {
 /** Where the eye is over each layer, in tiles, so no number grows large. */
 const places = LAYERS.map(() => uniform(new Vector2()));
 
-const createColor = (waves: DataTexture): Node<"vec3"> => {
+/** Where the eye is over the ground. */
+const eyePlace = uniform(new Vector2());
+
+/** How near the coast is: 0 far out, and about a half where the waves break. */
+const createCoast = ({ shade, square }: Coast): Node<"float"> => {
+  const { scale, offset } = shadeScaleOf(square);
+  const place = positionWorld.xz.add(eyePlace).mul(scale).toVar();
+  const isInside = step(max(place.x.abs(), place.y.abs()), 0.499);
+
+  return texture(shade, place.add(offset)).w.mul(isInside);
+};
+
+const createColor = (waves: DataTexture, coast: Coast): Node<"vec3"> => {
   const direction = eyeDirection().toVar();
   let slopes: Node<"vec3"> = vec3(0);
 
@@ -110,8 +131,11 @@ const createColor = (waves: DataTexture): Node<"vec3"> => {
     .mul(9)
     .add(pow(towardsSun(bounced), 24).mul(0.5));
   const lit = max(dot(normal, sunDirection), 0);
-  const water = mix(DEEP, SCATTERED, lit.mul(slopesHere.z.add(0.6)));
-  const foam = smoothstep(0.34, 0.6, slopesHere.z);
+  const nearness = createCoast(coast).toVar();
+  const deep = mix(DEEP, SCATTERED, lit.mul(slopesHere.z.add(0.6)));
+  const water = mix(deep, SHALLOW, smoothstep(0.12, 0.6, nearness).mul(0.8));
+  const surf = smoothstep(0.36, 0.6, nearness.add(slopesHere.z.mul(0.12)));
+  const foam = smoothstep(0.34, 0.6, slopesHere.z).add(surf.mul(0.7));
 
   return throughAir(
     mix(water, sky, mirrored)
@@ -127,14 +151,16 @@ export class Sea extends Mesh<BufferGeometry, MeshBasicNodeMaterial> {
   protected readonly _waves: DataTexture;
   protected _seconds = 0;
 
-  constructor() {
+  constructor(coast: Coast) {
     const waves = createWaveTexture();
     const material = new MeshBasicNodeMaterial({ fog: false });
 
-    material.colorNode = createColor(waves);
+    material.colorNode = createColor(waves, coast);
     super(createDisc(), material);
     this._waves = waves;
     this.frustumCulled = false;
+    // After the land that hides it
+    this.renderOrder = 0.6;
   }
 
   /**
@@ -144,6 +170,7 @@ export class Sea extends Mesh<BufferGeometry, MeshBasicNodeMaterial> {
   follow(eye: Vector3, seconds: number): void {
     this._seconds += seconds;
     this.position.y = -Math.max(eye.y, 1);
+    eyePlace.value.set(eye.x, eye.z);
 
     for (let i = 0; i < LAYERS.length; i += 1) {
       const { meters, driftX, driftZ } = LAYERS[i]!;

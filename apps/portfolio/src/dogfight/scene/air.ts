@@ -23,7 +23,7 @@ const ZENITH = vec3(0.035, 0.17, 0.66);
 /** How fast the blue deepens above the horizon. */
 const DEEPENS = 5.2;
 /** Metres in which two thirds of what is seen is lost in the haze. */
-const HAZE_METERS = 38_000;
+const HAZE_METERS = 62_000;
 
 export const sunDirection = uniform(SUN_DIRECTION);
 /** The colour of its light, for what works out its own shade. */

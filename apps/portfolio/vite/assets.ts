@@ -7,7 +7,11 @@ import { readLighting, readStations } from "./hangarFiles.ts";
 
 const MODULE = "virtual:assets";
 const RESOLVED = `\0${MODULE}`;
-const FILES = ["models/*.glb", "textures/hangar/*.avif"];
+const FILES = [
+  "models/*.glb",
+  "textures/hangar/*.avif",
+  "textures/ground/*.avif",
+];
 
 /** Near enough to what the server sends, and quick. */
 const BROTLI = { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } };

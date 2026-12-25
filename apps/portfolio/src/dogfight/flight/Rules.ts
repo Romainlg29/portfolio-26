@@ -1,3 +1,8 @@
+import {
+  CORNERS,
+  type GroundHeights,
+  type HeightSquare,
+} from "../ground/heights";
 import type { Loadout, Skill } from "../net/messages";
 
 /** What `crates/page` exports. */
@@ -5,6 +10,8 @@ type Exports = {
   memory: WebAssembly.Memory;
   numbers: () => number;
   text: () => number;
+  ground_heights: (isNear: boolean) => number;
+  ground_height: (x: number, z: number) => number;
   hang: (bytes: number) => void;
   fly: (seconds: number) => void;
   train: (bytes: number, skill: number, seed: number) => void;
@@ -31,6 +38,10 @@ export const NUMBER = {
 } as const;
 
 const NUMBERS = 23;
+/** As in `crates/combat/src/ground.rs`. */
+const HEIGHT_STEP_METERS = 2;
+const NEAR_CELL_METERS = 50;
+const FAR_CELL_METERS = 200;
 const SKILLS: readonly Skill[] = ["rookie", "veteran", "ace"];
 const MOST_SEEDS = 2 ** 32;
 
@@ -86,6 +97,37 @@ export class Rules {
   /** Flies the jet in the numbers on, by the controls that are held. */
   fly(seconds: number): void {
     this._exports.fly(seconds);
+  }
+
+  /**
+   * Metres over the sea of the ground at a place, and 0 where the sea is: what
+   * jets, missiles and rounds end at.
+   * @hot
+   */
+  groundHeight(x: number, z: number): number {
+    return this._exports.ground_height(x, z);
+  }
+
+  /** The heights of all the ground, to draw it by. */
+  readGround(): GroundHeights {
+    const read = (isNear: boolean, cellMeters: number): HeightSquare => {
+      const at = this._exports.ground_heights(isNear);
+      const steps = new Int16Array(
+        this._exports.memory.buffer,
+        at,
+        CORNERS * CORNERS,
+      );
+
+      return {
+        heights: Float32Array.from(steps, (step) => step * HEIGHT_STEP_METERS),
+        cellMeters,
+      };
+    };
+
+    return {
+      near: read(true, NEAR_CELL_METERS),
+      far: read(false, FAR_CELL_METERS),
+    };
   }
 
   /** Hangs a load on the jet that is flown: its weight and its drag. */
