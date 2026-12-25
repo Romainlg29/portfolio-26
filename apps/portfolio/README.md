@@ -515,9 +515,9 @@ README has the protocol.
 - Flares (`Flares`), the vapour of hard turns (`WingVapour`) and all flames
   (`Reheat`, `MissileMotors`) are aeronautic's, by the numbers of how each jet
   flies (`airspeed.ts`). They keep clocks of their own, which `Theatre.pace` slows
-  in a replay. On phones, and from the seat, the vapour over one's own wings is only particles, as
-  the other would fill the picture. Guns, sparks, blasts and the smoke of missiles
-  are `Particles`.
+  in a replay. The vapour is only particles on phones, for which the other is too
+  much, and over one's own wings from the seat, where it would fill the picture.
+  Guns, sparks, blasts and the smoke of missiles are `Particles`.
 - The scene draws a `ShownFight`, and does not know whether it is on. `Theatre`
   gives it the fight, or once a jet was lost `Replay`: the last nine seconds as
   `Recording` kept them, with the same smoke and fire set off again, slower round
