@@ -16,7 +16,7 @@ export const VisitStats: FC = () => {
     void warmUp(async () => {
       const { startStats } = await import("@/stats");
 
-      if (isWanted) stop = startStats(get().gl as unknown as WebGPURenderer);
+      if (isWanted) stop = startStats(get().renderer as WebGPURenderer);
     });
 
     return () => stop();

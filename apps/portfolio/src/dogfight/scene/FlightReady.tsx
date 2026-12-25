@@ -1,7 +1,6 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useEffect, useRef, useState } from "react";
 import type { Object3D } from "three";
-import type { WebGPURenderer } from "three/webgpu";
 import { compilePasses } from "@/scene/rehearse";
 import type { Ground } from "../ground";
 
@@ -32,7 +31,7 @@ export const FlightReady: FC<{ ground: Ground; onReady: () => void }> = ({
   ground,
   onReady,
 }) => {
-  const renderer = useThree((state) => state.gl) as unknown as WebGPURenderer;
+  const renderer = useThree((state) => state.renderer);
   const scene = useThree((state) => state.scene);
   const camera = useThree((state) => state.camera);
   const [isMade, setIsMade] = useState(false);

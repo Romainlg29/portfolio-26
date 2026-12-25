@@ -361,6 +361,11 @@ it is ready, it holds the page still. So:
 - `HangarCanvas` stands for R3F's `<Canvas>`, which knows all of three by name
   and so ships it. An element that is no `<primitive>` has to be given to
   `extend` there.
+- R3F is version 10, a beta, by its exact version: what is not in its types is
+  only read in `steadyFrames`, which has no frame told that it is long. Its
+  camera is taken out of the scene again, for the passes of our own that draw
+  from it before the picture. Of two `useFrame`, the higher `priority` runs
+  first (`dogfight/scene/frames.ts`).
 - `FirstPicture` keeps R3F's loop stopped, records what the first frame would
   draw (`recordPasses`), and has all its pipelines made at once
   (`compilePasses`). Only then is anything drawn.
@@ -510,8 +515,8 @@ README has the protocol.
   3D Tiles in `public/tiles/ground`, which are made ahead from the same heights
   and kept here: nobody's tile server is asked. Finer ones are fetched where the
   eye is near, as fine as `amounts.ts` says, and the coarser stay until those are
-  there. `FlightReady` waits for the first. Only earthkit's classes are used: its
-  components need React Three Fiber 10.
+  there. `FlightReady` waits for the first. Only earthkit's classes are used, not
+  its components.
 - earthkit puts a tileset on the globe, and `Ground` puts it back about the middle
   of the arena. All tiles share one shader (`GroundMaterial`), which reads the
   picture of the one being drawn. The light and the shadows are the page's own, and

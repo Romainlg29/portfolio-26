@@ -7,7 +7,7 @@ import { hoverOutline, leaveOutline, type OutlineName } from "./outlined";
  * what it is on. A touch acts at once, and has nothing to hover.
  */
 export const useHoverOutline = (name: OutlineName) => {
-  const canvas = useThree((state) => state.gl.domElement);
+  const canvas = useThree((state) => state.renderer.domElement);
   const handlers = useMemo(
     () => ({
       onPointerOver: (event: ThreeEvent<PointerEvent>) => {

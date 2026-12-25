@@ -1,7 +1,6 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import type { PerspectiveCamera } from "three";
-import type { WebGPURenderer } from "three/webgpu";
 import { useFloorReflection } from "@/hangar";
 import { isCalm } from "@/scene/isCalm";
 import { ENGINE_SIDES, engineReadings, useEngines } from "../engines";
@@ -62,13 +61,12 @@ export const useBurning = (fire: Fire, isReady: boolean): void => {
   const isStill = useMemo(isCalm, []);
 
   useGoingOut(fire);
-  useFrame(({ gl, scene, camera, clock }) => {
+  useFrame(({ renderer, scene, camera, elapsed }) => {
     if (!isReady || useEngines.getState().phase === "off") return;
 
     const { view, depth, flames, exits, air } = fire;
     const { exhaustKelvins } = engineReadings;
-    const seconds = isStill ? 0 : clock.elapsedTime;
-    const renderer = gl as unknown as WebGPURenderer;
+    const seconds = isStill ? 0 : elapsed;
     const eye = camera as PerspectiveCamera;
     const shown = shownAt(exhaustKelvins);
     const { fronts, lightUp } = air;

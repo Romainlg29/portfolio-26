@@ -100,8 +100,8 @@ const useReadyCamera = ({
     let isWanted = true;
 
     void warmUp(async () => {
-      const { gl, scene, camera: eye } = get();
-      const renderer = gl as unknown as WebGPURenderer;
+      const { scene, camera: eye } = get();
+      const renderer = get().renderer as WebGPURenderer;
       const screen = new Mesh(mesh.geometry, glass);
       const shown = { scene: screen, camera: eye, target: null };
 
@@ -151,20 +151,19 @@ export const NozzlePicture: FC<{ plumes: PlumeView; isShown: boolean }> = ({
   const nextSeconds = useRef(0);
 
   useShownOn(parts, isOn);
-  useFrame(({ gl, scene, clock }) => {
+  useFrame(({ renderer, scene, elapsed }) => {
     const { mesh, words, camera, glass } = parts;
-    const { elapsedTime } = clock;
 
-    if (!isOn || elapsedTime < nextSeconds.current) return;
+    if (!isOn || elapsed < nextSeconds.current) return;
 
-    nextSeconds.current = elapsedTime + PICTURE_SECONDS - EARLY_SECONDS;
+    nextSeconds.current = elapsed + PICTURE_SECONDS - EARLY_SECONDS;
     words.flush();
-    camera.aim(engineReadings.reheatShare, elapsedTime);
+    camera.aim(engineReadings.reheatShare, elapsed);
     // It shows what is being taken, and cannot be in it
     mesh.visible = false;
-    camera.take(gl as unknown as WebGPURenderer, scene, plumes);
+    camera.take(renderer, scene, plumes);
     mesh.visible = true;
-    glass.seconds.value = elapsedTime % 60;
+    glass.seconds.value = elapsed % 60;
   });
 
   return null;

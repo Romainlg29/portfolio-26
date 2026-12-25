@@ -28,7 +28,7 @@ export const Doors: FC<{ hangar: Object3D }> = ({ hangar }) => {
     // One at a time, for none to make a frame long
     const upload = async (texture: Texture): Promise<void> => {
       await whenIdle();
-      get().gl.initTexture(texture);
+      get().renderer.initTexture(texture);
     };
     const move = () => {
       if (!isWanted) return;

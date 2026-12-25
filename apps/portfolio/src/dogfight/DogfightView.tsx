@@ -35,9 +35,11 @@ import { World } from "./scene/World";
 const CAMERA = { near: 0.05, far: 400_000, fov: 58 };
 const EXPOSURE = 0.9;
 
-const prepare = ({ gl }: RootState): void => {
-  gl.toneMapping = AgXToneMapping;
-  gl.toneMappingExposure = EXPOSURE;
+const prepare = ({ renderer, camera }: RootState): void => {
+  renderer.toneMapping = AgXToneMapping;
+  renderer.toneMappingExposure = EXPOSURE;
+  // The theatre places it, and passes of their own draw from it at once
+  camera.removeFromParent();
 };
 
 /**
@@ -171,8 +173,7 @@ const Pilot: FC = () => {
       <div className="picture" {...look}>
         <Canvas
           aria-hidden
-          gl={renderer as never}
-          flat
+          renderer={renderer}
           dpr={finest}
           camera={CAMERA}
           onCreated={prepare}

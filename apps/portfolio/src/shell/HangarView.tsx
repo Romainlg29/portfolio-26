@@ -7,7 +7,7 @@ import { useQuality } from "@/quality";
 import { useRoute } from "@/router";
 import type { OnReady } from "@/scene/FirstPicture";
 import { LoadedScene } from "@/scene/LoadedScene";
-import { createSteadyClock } from "@/scene/SteadyClock";
+import { steadyFrames } from "@/scene/steadyFrames";
 import { useInstance } from "@aeronautic/core/react";
 import { createRenderer, isWebGL } from "./createRenderer";
 import { leaveRenderer } from "./fallback";
@@ -36,9 +36,11 @@ const Cockpit = lazy(async () => {
 });
 
 /** The consoles' frames only come when asked for, and none is ever long. */
-const prepare = ({ gl, set }: RootState): void => {
-  gl.toneMapping = AgXToneMapping;
-  set({ clock: createSteadyClock() });
+const prepare = (state: RootState): void => {
+  state.renderer.toneMapping = AgXToneMapping;
+  // Passes of their own draw from it too, and would have it a frame late
+  state.camera.removeFromParent();
+  steadyFrames(state);
 };
 
 /** Lifts the loading screen, unless there is only black under it. */

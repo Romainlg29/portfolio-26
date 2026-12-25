@@ -63,7 +63,7 @@ export const useTunnelFire = (
   const floorDips = useRef(0);
 
   useEffect(() => () => burnTunnel(OUT), []);
-  useFrame(({ clock }, deltaSeconds) => {
+  useFrame(({ elapsed }, deltaSeconds) => {
     const { current } = fire;
     const isOff = useEngines.getState().phase === "off";
     const reheatShare = isOff ? 0 : engineReadings.reheatShare;
@@ -79,7 +79,7 @@ export const useTunnelFire = (
     }
 
     current.heatShare = lightUp.heatShare;
-    current.seconds = isStill ? 0 : clock.elapsedTime;
+    current.seconds = isStill ? 0 : elapsed;
     // Less than this is none, for the last of it not to hang on
     current.dip = lightUp.dip > LEAST_DIP ? lightUp.dip : 0;
     burnTunnel(current);

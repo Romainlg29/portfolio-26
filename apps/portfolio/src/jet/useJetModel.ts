@@ -1,6 +1,5 @@
 import { useThree } from "@react-three/fiber";
 import { use, useEffect, useState } from "react";
-import type { WebGPURenderer } from "three/webgpu";
 import { firstPicture, warmUp } from "@/loading";
 import { FIRST_LEVEL, type JetLevel } from "@/quality";
 import { type JetModel, loadJet, prepareJet } from "./jetModels";
@@ -11,7 +10,7 @@ import { type JetModel, loadJet, prepareJet } from "./jetModels";
  */
 export const useJetModel = (level: JetLevel): JetModel => {
   const first = use(loadJet(FIRST_LEVEL));
-  const renderer = useThree((state) => state.gl) as unknown as WebGPURenderer;
+  const renderer = useThree((state) => state.renderer);
   const camera = useThree((state) => state.camera);
   const scene = useThree((state) => state.scene);
   const invalidate = useThree((state) => state.invalidate);

@@ -27,7 +27,7 @@ export const useReadyPlumes = (
 
     void warmUp(async () => {
       const { scene } = get();
-      const renderer = get().gl as unknown as WebGPURenderer;
+      const renderer = get().renderer as WebGPURenderer;
       const camera = get().camera as PerspectiveCamera;
       const options = { inScene: scene, isAll: true };
       const reflected = reflection.passOf(scene);

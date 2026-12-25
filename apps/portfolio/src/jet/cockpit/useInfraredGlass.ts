@@ -1,6 +1,5 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
-import type { WebGPURenderer } from "three/webgpu";
 import type { Console } from "@/consoles";
 import { CONSOLE_WIDTH } from "@/consoles/regions";
 import { type Gaze, recording, useSensors } from "../sensors";
@@ -48,7 +47,7 @@ export const useInfraredGlass = (
     invalidate();
   }, [glass, isShown, invalidate]);
 
-  useFrame(({ gl }) => {
+  useFrame(({ renderer }) => {
     if (!isShown) return;
 
     const { gaze, isBlackHot } = useSensors.getState();
@@ -58,6 +57,6 @@ export const useInfraredGlass = (
     if (taken.current === gaze) return;
 
     taken.current = gaze;
-    view.take(gl as unknown as WebGPURenderer, gaze);
+    view.take(renderer, gaze);
   });
 };
