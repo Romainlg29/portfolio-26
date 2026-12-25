@@ -1,3 +1,4 @@
+import { isHeadset } from "./isHeadset";
 import {
   chooseQuality,
   type DeviceProfile,
@@ -7,6 +8,7 @@ import {
 
 const readDevice = (): DeviceProfile => ({
   isTouch: matchMedia("(pointer: coarse)").matches,
+  isHeadset: isHeadset(),
   shortSidePixels: Math.min(screen.width, screen.height),
   pixelRatio: devicePixelRatio,
   processorCores: navigator.hardwareConcurrency,

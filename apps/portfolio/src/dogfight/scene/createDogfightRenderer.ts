@@ -2,8 +2,11 @@ import { sceneDepth } from "@aeronautic/core";
 import { webgpuGl } from "@aeronautic/core/react";
 import { FloatType } from "three";
 import type { WebGPURenderer } from "three/webgpu";
+import { isHeadset } from "@/quality/isHeadset";
+import { drawsByWebGL } from "../drawsByWebGL";
 import { keepPipelines } from "@/scene/keepPipelines";
 import { countBindings } from "./countBindings";
+import { fitHeadset } from "./fitHeadset";
 
 /**
  * The renderer's factory, for R3F. Its depth is kept the other way round, which
@@ -20,8 +23,7 @@ export const createDogfightRenderer = (
     antialias,
     powerPreference: "high-performance",
     reversedDepthBuffer: true,
-    forceWebGL:
-      new URLSearchParams(location.search).get("renderer") === "webgl",
+    forceWebGL: drawsByWebGL(),
   });
 
   return async (props) => {
@@ -30,6 +32,7 @@ export const createDogfightRenderer = (
     // Tiles fade in and out, by a pipeline that none may need in between
     keepPipelines(renderer);
     countBindings(renderer);
+    if (isHeadset()) fitHeadset(renderer);
 
     return renderer;
   };

@@ -1,4 +1,5 @@
 import { record } from "@/stats/record";
+import { drawsByWebGL } from "./drawsByWebGL";
 import { isMissingCode, reloadOutdated } from "@/shell/outdated";
 
 const KEY = "dogfight-failed";
@@ -41,9 +42,9 @@ export const takeFirstReason = (): string | null => {
 export const openAgain = async (error: unknown): Promise<boolean> => {
   if (isMissingCode(error) && (await reloadOutdated())) return true;
 
-  const address = new URL(location.href);
+  if (drawsByWebGL()) return false;
 
-  if (address.searchParams.get("renderer") === "webgl") return false;
+  const address = new URL(location.href);
 
   keep(describeError(error));
   address.searchParams.set("renderer", "webgl");

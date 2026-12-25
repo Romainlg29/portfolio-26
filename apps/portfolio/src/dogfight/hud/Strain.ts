@@ -14,6 +14,11 @@ export class Strain {
   /** Below zero the blood is in the head, and the sight goes red */
   protected _loss = 0;
 
+  /** From -1, all red, to 1, all dark */
+  get loss(): number {
+    return this._loss;
+  }
+
   reset(): void {
     this._loss = 0;
   }

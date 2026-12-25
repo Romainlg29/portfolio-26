@@ -1,0 +1,171 @@
+import type { Dogfight } from "../combat/Dogfight";
+import { useDogfight } from "../combat/useDogfight";
+import { useFightRules } from "../combat/useFightRules";
+import { ENDINGS, TITLES } from "../menu/endings";
+import { LONG_WAIT_SECONDS, REFUSALS, SKILLS } from "../menu/lobbyWords";
+
+/** Something to be pressed on the menu. */
+export type MenuKey = {
+  readonly name: string;
+  readonly press: () => void;
+  readonly isMain?: boolean;
+};
+
+/** What the menu in the cockpit shows. */
+export type MenuPage = {
+  readonly title: string;
+  readonly lines: readonly string[];
+  /** Row by row */
+  readonly keys: readonly (readonly MenuKey[])[];
+  readonly foot: string;
+};
+
+type HeadsetMenu = {
+  framesPerSecond: number;
+  center: () => void;
+  leave: () => void;
+};
+
+/** Said wherever there is time to read it. */
+const CONTROLS = [
+  "Right stick: pitch and roll. Left stick: throttle, rudder",
+  "Right trigger: gun. A: missile. B: other missile",
+  "Left trigger or X: flares. Y: menu",
+  "Or squeeze the grips and hold stick and throttle",
+] as const;
+
+const readWait = (dogfight: Dogfight): MenuPage | null => {
+  const { queue, inviteCode } = useDogfight.getState();
+
+  if (!queue && inviteCode === null) return null;
+
+  const seconds = queue?.seconds ?? 0;
+  const fight: MenuKey = {
+    name: "Fight a bot meanwhile",
+    isMain: true,
+    press: () => dogfight.ask({ type: "train", skill: "veteran" }),
+  };
+
+  return {
+    title: "Dogfight",
+    lines: [
+      inviteCode === null
+        ? `Looking for an opponent for ${seconds} s`
+        : `Your friend joins with the code ${inviteCode}`,
+      ...CONTROLS,
+    ],
+    keys: [
+      ...(seconds >= LONG_WAIT_SECONDS ? [[fight]] : []),
+      [{ name: "Cancel", press: () => dogfight.cancel() }],
+    ],
+    foot: "",
+  };
+};
+
+const readLobby = (dogfight: Dogfight): MenuPage => {
+  const { isOnline, refusal } = useDogfight.getState();
+  const { isFireHeld } = useFightRules.getState();
+  const ranked: MenuKey = {
+    name: "Ranked fight",
+    isMain: true,
+    press: () => dogfight.ask({ type: "queue" }),
+  };
+
+  return {
+    title: "Dogfight",
+    lines: [...(refusal ? [REFUSALS[refusal]] : []), ...CONTROLS],
+    keys: [
+      ...(isOnline === true ? [[ranked]] : []),
+      SKILLS.map(({ skill, name }) => ({
+        name,
+        press: () => dogfight.ask({ type: "train", skill }),
+      })),
+      [
+        {
+          name: `Hold fire until the merge: ${isFireHeld ? "on" : "off"}`,
+          press: () => useFightRules.setState({ isFireHeld: !isFireHeld }),
+        },
+      ],
+    ],
+    foot: "",
+  };
+};
+
+const readPause = (dogfight: Dogfight): MenuPage => ({
+  title:
+    useDogfight.getState().mode === "training" ? "Paused" : "The fight goes on",
+  lines: CONTROLS,
+  keys: [
+    [
+      { name: "Go on", isMain: true, press: () => dogfight.goOn() },
+      { name: "Give up", press: () => dogfight.leaveFight() },
+    ],
+  ],
+  foot: "",
+});
+
+const readDebrief = (dogfight: Dogfight): MenuPage => {
+  const { result, lastWish } = useDogfight.getState();
+  const isInvited = lastWish?.type === "join" || lastWish?.type === "host";
+  const back: MenuKey = {
+    name: "Back",
+    press: () => dogfight.returnToLobby(),
+  };
+
+  if (!result) {
+    return { title: "Dogfight", lines: [], keys: [[back]], foot: "" };
+  }
+
+  const { score, ending, rating } = result;
+  const again: MenuKey = {
+    name: "Fight again",
+    isMain: true,
+    press: () => {
+      dogfight.returnToLobby();
+      if (lastWish) dogfight.ask(lastWish);
+    },
+  };
+
+  return {
+    title: TITLES[score],
+    lines: [
+      ENDINGS[ending][score],
+      ...(rating
+        ? [
+            `Your rating went from ${Math.round(rating.before)} to ${Math.round(rating.after)}`,
+          ]
+        : []),
+    ],
+    keys: [isInvited ? [back] : [again, back]],
+    foot: "",
+  };
+};
+
+const readStage = (dogfight: Dogfight): MenuPage => {
+  const { stage } = useDogfight.getState();
+
+  if (stage === "debrief") return readDebrief(dogfight);
+  if (stage === "fight") return readPause(dogfight);
+
+  return readWait(dogfight) ?? readLobby(dogfight);
+};
+
+/** The menu as it is to be now, by where the visitor is. */
+export const readPage = (
+  dogfight: Dogfight,
+  { framesPerSecond, center, leave }: HeadsetMenu,
+): MenuPage => {
+  const page = readStage(dogfight);
+
+  return {
+    ...page,
+    keys: [
+      ...page.keys,
+      [
+        { name: "Centre the view", press: center },
+        { name: "Leave VR", press: leave },
+      ],
+    ],
+    foot: `${framesPerSecond} frames a second`,
+  };
+};

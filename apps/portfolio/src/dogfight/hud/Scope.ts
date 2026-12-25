@@ -17,6 +17,17 @@ const FONT = '"B612 Mono", monospace';
 /** Nearer to the picture's plane than this, a direction has no place on it. */
 const LEAST_DEPTH = 0.02;
 
+/** A canvas that is no part of the page, but hangs before the eyes. */
+export type Visor = {
+  readonly context: CanvasRenderingContext2D;
+  /** Its width and height, in the units that are drawn in */
+  readonly side: number;
+  /** Its canvas's pixels for each of them: it is never made another size */
+  readonly pixelRatio: number;
+  /** How much of the sight it takes up, from edge to edge */
+  readonly degrees: number;
+};
+
 const direction = new Vector3();
 const toCamera = new Quaternion();
 
@@ -29,10 +40,13 @@ export class Scope {
   scale = 1;
 
   protected readonly _isTouched = matchMedia("(pointer: coarse)").matches;
+  protected readonly _visor: Visor | null;
   protected _focalPixels = 1;
 
-  constructor(context: CanvasRenderingContext2D) {
+  /** @param visor What the canvas is part of, if it is not laid out in the page */
+  constructor(context: CanvasRenderingContext2D, visor: Visor | null = null) {
     this.context = context;
+    this._visor = visor;
   }
 
   get middleX(): number {
@@ -45,10 +59,12 @@ export class Scope {
 
   /** Wipes the canvas, and takes the camera as it stands. */
   begin(camera: PerspectiveCamera, pixelRatio: number): void {
-    const { context } = this;
-    const { clientWidth, clientHeight } = context.canvas;
-    const width = Math.round(clientWidth * pixelRatio);
-    const height = Math.round(clientHeight * pixelRatio);
+    const { context, _visor: visor } = this;
+    const ratio = visor?.pixelRatio ?? pixelRatio;
+    const clientWidth = visor?.side ?? context.canvas.clientWidth;
+    const clientHeight = visor?.side ?? context.canvas.clientHeight;
+    const width = Math.round(clientWidth * ratio);
+    const height = Math.round(clientHeight * ratio);
 
     if (context.canvas.width !== width || context.canvas.height !== height) {
       context.canvas.width = width;
@@ -59,9 +75,11 @@ export class Scope {
     this.height = clientHeight;
     this.scale = Math.min(Math.max(clientHeight / 760, 0.8), 1.25);
     this._focalPixels =
-      clientHeight / 2 / Math.tan((camera.fov * Math.PI) / 360);
-    toCamera.copy(camera.quaternion).invert();
-    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      clientHeight /
+      2 /
+      Math.tan(((visor?.degrees ?? camera.fov) * Math.PI) / 360);
+    camera.getWorldQuaternion(toCamera).invert();
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.clearRect(0, 0, clientWidth, clientHeight);
     context.lineCap = "round";
     context.lineJoin = "round";

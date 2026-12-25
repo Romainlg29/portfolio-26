@@ -9,6 +9,7 @@ import {
 
 const desktop: DeviceProfile = {
   isTouch: false,
+  isHeadset: false,
   shortSidePixels: 1080,
   pixelRatio: 1,
   processorCores: 10,
@@ -26,6 +27,10 @@ describe("chooseQuality", () => {
 
     expect(chooseQuality(phone).finestJetLevel).toBeGreaterThan(0);
     expect(chooseQuality(tablet).finestJetLevel).toBeGreaterThan(0);
+  });
+
+  it("draws the least for a headset, whatever its processor says", () => {
+    expect(chooseQuality({ ...desktop, isHeadset: true }).tier).toBe("low");
   });
 
   it("takes a step down for few cores or little memory", () => {

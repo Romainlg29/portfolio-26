@@ -1,4 +1,10 @@
-import { Euler, MathUtils, Quaternion, Vector3 } from "three";
+import {
+  Euler,
+  MathUtils,
+  type PerspectiveCamera,
+  Quaternion,
+  Vector3,
+} from "three";
 import type { Demand } from "../input/PilotInput";
 
 /** As far as a neck and a harness go. */
@@ -14,11 +20,29 @@ const RADIANS_A_PIXEL = 0.004;
 const toFoe = new Vector3();
 const inverse = new Quaternion();
 
+/** A head that is followed as it is, by a headset. */
+export type WornHead = {
+  /** In the cockpit */
+  readonly attitude: Quaternion;
+  /**
+   * Puts the camera where the eyes are.
+   * @param seat Where the pilot's head rests, in the world
+   * @hot
+   */
+  place: (
+    camera: PerspectiveCamera,
+    seat: Vector3,
+    jetAttitude: Quaternion,
+  ) => void;
+};
+
 /** Where the pilot looks: ahead, aside with a stick or a drag, or at the foe. */
 export class HeadLook {
   /** In the cockpit */
   readonly attitude = new Quaternion();
   isOnFoe = false;
+  /** The visitor's own head, while they wear a headset */
+  worn: WornHead | null = null;
 
   protected readonly _angles = new Euler(0, 0, 0, "YXZ");
   protected _draggedYaw = 0;
@@ -67,6 +91,12 @@ export class HeadLook {
     foe: Vector3 | null,
     seconds: number,
   ): void {
+    if (this.worn) {
+      this.attitude.copy(this.worn.attitude);
+
+      return;
+    }
+
     let yaw = this._draggedYaw - lookRight * MOST_YAW;
     let pitch = this._draggedPitch + lookUp * MOST_UP;
 

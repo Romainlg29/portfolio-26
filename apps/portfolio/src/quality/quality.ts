@@ -1,6 +1,8 @@
 /** What the choice of quality rests on. */
 export type DeviceProfile = {
   isTouch: boolean;
+  /** Worn on the head: a phone's chip, which draws all of it twice */
+  isHeadset: boolean;
   /** The shorter side of the screen, in CSS pixels */
   shortSidePixels: number;
   /** Device pixels a CSS pixel */
@@ -72,6 +74,8 @@ const PHONE_SIDE_PIXELS = 600;
  * a machine short of cores or memory gets less of everything.
  */
 export const chooseQuality = (device: DeviceProfile): Quality => {
+  if (device.isHeadset) return TIERS.low;
+
   const isSmall =
     device.processorCores <= 4 || (device.memoryGigabytes ?? 8) <= 4;
   const isHandheld =

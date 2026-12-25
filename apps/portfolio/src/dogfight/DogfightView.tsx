@@ -38,6 +38,7 @@ import { PilotJet } from "./scene/PilotJet";
 import { FightStats } from "./stats/FightStats";
 import { useCockpitSound } from "./sound/useCockpitSound";
 import { World } from "./scene/World";
+import { Headset } from "./vr/Headset";
 
 const CAMERA = { near: 0.05, far: 400_000, fov: 58 };
 const EXPOSURE = 0.9;
@@ -122,16 +123,18 @@ const arrive = (): void => {
 };
 
 /** What minds the picture, once there is one. */
-const Minders: FC<{ dogfight: Dogfight; finest: number }> = ({
-  dogfight,
-  finest,
-}) => {
+const Minders: FC<{
+  dogfight: Dogfight;
+  display: HeadUpDisplay;
+  finest: number;
+}> = ({ dogfight, display, finest }) => {
   useEffect(arrive, []);
 
   return (
     <>
       <KeepsUp finest={finest} />
       <FightStats dogfight={dogfight} />
+      <Headset dogfight={dogfight} display={display} />
     </>
   );
 };
@@ -202,7 +205,9 @@ const Pilot: FC = () => {
               onReady={showPicture}
             />
             <Jets combat={dogfight.combat} theatre={theatre} />
-            {isReady && <Minders dogfight={dogfight} finest={finest} />}
+            {isReady && (
+              <Minders dogfight={dogfight} display={display} finest={finest} />
+            )}
           </Suspense>
         </Canvas>
         <canvas ref={showDisplay} className="visor" aria-hidden />

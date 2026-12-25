@@ -6,6 +6,7 @@ import type { ShownFight } from "../combat/ShownFight";
 import { fallenOf, isKill } from "../combat/fallenOf";
 import { useDogfight } from "../combat/useDogfight";
 import type { FightEvent } from "../net/messages";
+import { isInVr } from "../vr/useVr";
 import { Recording } from "./Recording";
 import { Replay, type ReplayListener } from "./Replay";
 import { ReplayCamera } from "./ReplayCamera";
@@ -163,6 +164,8 @@ export class Theatre {
   /** @hot */
   protected _isDue(seconds: number): boolean {
     this._untilReplay -= seconds;
+    // Seen from a camera that flies about, it would make a headset's wearer sick
+    if (isInVr()) return false;
     if (this._isReplaying) return true;
     if (this._untilReplay > 0 || this._recording.length < FEWEST_FRAMES) {
       return false;

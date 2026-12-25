@@ -35,6 +35,18 @@ export class PilotCamera {
   /** @hot */
   place(camera: PerspectiveCamera, seconds: number): void {
     const { own, head } = this._combat;
+
+    // Whoever moves a head that is worn makes its wearer sick
+    if (head.worn) {
+      head.worn.place(
+        camera,
+        place.copy(EYE).applyQuaternion(own.attitude),
+        own.attitude,
+      );
+
+      return;
+    }
+
     const goal = Math.min(
       Math.max((own.loadFactor - 1) * SINK_METERS, -MOST_SINK_METERS),
       MOST_SINK_METERS,

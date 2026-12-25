@@ -496,6 +496,7 @@ README has the protocol.
 | `sound`   | The engines, the air, the gun and the tones                                |
 | `menu`    | The pages laid over it                                                     |
 | `notices` | Being told of who looks for a fight, with the page closed too              |
+| `vr`      | The seat, the visor, the hands and the menu for who wears a Meta Quest     |
 
 - The jet answers at once. `OwnJet` flies it by the server's own rules, compiled
   from `crates/page`, and each view from the server puts it right: what was held
@@ -583,6 +584,41 @@ picture (pointer lock), and it then turns the head as it moves, without a button
 held. Escape frees it, and opens the menu. While the pilot looks at the other jet
 it does nothing, as it never rests. Its speed and both ways can be changed.
 
+### On a Meta Quest
+
+In the headset's own browser (`isHeadset`) the lobby and the pause menu have "Fly
+in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
+
+| To                              | Controllers                                              |
+| ------------------------------- | -------------------------------------------------------- |
+| Pitch and roll                  | Right stick, or squeeze the right grip and lean the hand |
+| Throttle, brake when idle       | Left stick, or squeeze the left grip and push the hand   |
+| Rudder                          | Left stick, sideways                                     |
+| Gun                             | Right trigger                                            |
+| Launch, other missile           | A, B                                                     |
+| Flares                          | Left trigger, or X                                       |
+| Menu                            | Y, then either hand points and its trigger presses       |
+| Sit straight before the display | Right stick pressed                                      |
+
+- A headset draws by WebGL (`drawsByWebGL`) and in the low tier: its browser has
+  had WebXR for WebGL for years, and for WebGPU only just.
+- `VrFlight` opens and ends the session. While it is on, the headset's own frames
+  drive the scene, and React Three Fiber's loop stands still.
+- `VrCockpit` puts the visitor's head where the pilot's is, whatever the height of
+  their chair. The head is only ever moved by the visitor: no shaking, no sinking
+  under load, no look at the other jet, and no replay from outside.
+- The scene keeps its depth reversed, and a headset hands out projections that do
+  not. `eyes.ts` turns them round, and `fitHeadset` asks for depth in 32 bit
+  floats, where three takes 24 bit whole numbers. Without both the land flickers.
+- `VrVisor` is the same head-up display (`HeadUpDisplay.wear`), hung 80 m ahead of
+  the head, so that both eyes read it without looking near. `Blackout` darkens the
+  rim under load.
+- The pages cannot be seen in a headset. `pages.ts` says what the menu has at each
+  stage, `paintMenu` draws it, and `Pointers` presses its keys.
+- An effect that is laid out on the picture itself, and not in the world, has no
+  eye to be laid out for: three then stops with an error. The glare of the flares
+  is one, and is left out.
+
 ## Statistics
 
 `src/stats` tells Rybbit what is done in the hangar and how it runs. It is
@@ -603,6 +639,7 @@ script into both pages, and it leaves itself out there. Page views and errors ar
 | `cockpit-page`, `cockpit-switch`, `radar-lock`, `keypad`, `ejected`             | What is tried in the seat                                                                                                    |
 | `dogfight-ready`, `dogfight-wait`, `dogfight-left`                              | Seconds to load, how long one waited for somebody, and where one left the dogfight                                           |
 | `dogfight-started`, `dogfight-ended`                                            | Against whom, how it ended and after how long, and what was launched and hit                                                 |
+| `dogfight-vr`                                                                   | Seconds in the headset, and its frames a second                                                                              |
 | `link`, `sound`, `red-button`                                                   | Links on the monitors, the sound, the desk's button                                                                          |
 
 `radar-lock` waits for a flight: no radar locks on in the hangar. No event has
