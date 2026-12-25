@@ -22,7 +22,7 @@ const inks = {
   body: "#b3b7bc",
   dim: "#83888e",
   line: "#6a7076",
-  dark: "#050607",
+  lit: "#3d444b",
   screen: "rgb(5, 6, 7)",
 } as const;
 
@@ -50,14 +50,13 @@ const paintKey = (
   { key: { name, isMain = false }, x, y, width, height }: KeyBox,
   isPointed: boolean,
 ): void => {
-  const isLit = isMain || isPointed;
-
-  context.fillStyle = isLit ? inks.bright : inks.screen;
+  // No dark letters on a bright key: in a headset its light eats them up
+  context.fillStyle = isMain || isPointed ? inks.lit : inks.screen;
   context.fillRect(x, y, width, height);
   context.strokeStyle = isPointed ? "#ffffff" : inks.line;
   context.lineWidth = isPointed ? 8 : 2;
   context.strokeRect(x, y, width, height);
-  context.fillStyle = isLit ? inks.dark : inks.bright;
+  context.fillStyle = inks.bright;
   context.font = `34px ${FONT}`;
   context.textAlign = "center";
   context.fillText(name, x + width / 2, y + height / 2 + 2, width - GAP);
