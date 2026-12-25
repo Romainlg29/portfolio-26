@@ -86,7 +86,8 @@ export const drawJet = (view: View, id: string): string => {
 
   return [
     `<g id="lamps-${id}"><path d="${joined(pathsOf("lamp"))}"/></g>`,
-    `<g id="jet-${id}"><path class="jet-body" d="${toPath(body.flat())}"/>`,
+    `<g id="body-${id}"><path d="${toPath(body.flat())}"/></g>`,
+    `<g id="jet-${id}">`,
     ...drawn.map(
       (tone) => `<path class="jet-${tone}" d="${joined(pathsOf(tone))}"/>`,
     ),
