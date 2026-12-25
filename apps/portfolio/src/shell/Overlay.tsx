@@ -6,6 +6,7 @@ import { useFirstCue } from "@/access/useFirstCue";
 import { useJetTurns } from "@/access/useJetTurns";
 import { type JetSide, useJetSide } from "@/camera";
 import { profile } from "@/content";
+import { FlyOutKey } from "@/departure/FlyOutKey";
 import { onProgress } from "@/loading";
 import { navigate, parentPath, type Route, useRoute } from "@/router";
 import { SoundKey } from "@/sound/SoundKey";
@@ -77,6 +78,7 @@ const Corner: FC<{ isAtDesk: boolean; onReadText: () => void }> = ({
         Text version
       </button>
     )}
+    <FlyOutKey />
     <SoundKey />
   </div>
 );

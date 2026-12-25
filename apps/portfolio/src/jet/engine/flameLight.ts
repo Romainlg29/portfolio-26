@@ -1,6 +1,6 @@
 import { Vector3 } from "three";
 import { shineEngines } from "@/hangar";
-import { flameColors } from "@/hangar/flameColors";
+import { FLAME_COLORS } from "@/hangar/flameColors";
 import {
   ENGINE_SIDES,
   type EngineReadings,
@@ -9,7 +9,8 @@ import {
 } from "../engines";
 import type { DrawnFlames } from "./flameFront";
 
-/** What the hot metal behind the flames gives: it glows whatever they burn. */
+/** What the flames give, and the hot metal behind them. */
+const FLAME_LIGHT = new Vector3(...FLAME_COLORS.light);
 const HOT_METAL = new Vector3(1, 0.16, 0.03);
 const FLAME_STRENGTH = 13;
 const METAL_STRENGTH = 0.1;
@@ -55,7 +56,7 @@ const readLight = (
   const flame = drawnLight * FLAME_STRENGTH * flicker;
 
   color
-    .copy(flameColors.light.value)
+    .copy(FLAME_LIGHT)
     .multiplyScalar(flame)
     .addScaledVector(HOT_METAL, metalGlow(exhaustKelvins) * METAL_STRENGTH);
 };

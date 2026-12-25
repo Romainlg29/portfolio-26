@@ -15,8 +15,8 @@ const MOST_REMEMBERED: usize = 1000;
 const CONNECTING: Limit = Limit { at_once: 30.0, a_second: 0.5 };
 /// New pilots and new callsigns, each of which is written to the disk.
 const ENLISTING: Limit = Limit { at_once: 10.0, a_second: 1.0 / 60.0 };
-/// A page says once in a visit where its notices go.
-const SUBSCRIBING: Limit = Limit { at_once: 10.0, a_second: 1.0 / 60.0 };
+/// A page says in each visit where its notices go, and when somebody changes how often.
+const SUBSCRIBING: Limit = Limit { at_once: 30.0, a_second: 1.0 / 60.0 };
 
 #[derive(Clone, Copy)]
 struct Limit {

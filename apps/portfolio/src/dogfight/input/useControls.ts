@@ -13,6 +13,8 @@ import {
 
 const STORAGE_KEY = "dogfight-controls";
 
+export const MOUSE_SPEED = { least: 0.2, most: 3, step: 0.1 } as const;
+
 const code = z.string().check(z.refine(canBind));
 const codes = z.array(code).check(z.maxLength(MOST_CODES));
 
@@ -21,16 +23,33 @@ const { catch: orElse } = z;
 
 /** Read piece by piece: one that is spoilt or missing is as at first. */
 const saved = z.object({
-  bindings: orElse(z.partialRecord(z.enum(commands), codes), {}),
-  /** Else a drag down looks down */
+  bindings: orElse(z.record(z.string(), z.unknown()), {}),
+  mouseSpeed: orElse(
+    z.number().check(z.gte(MOUSE_SPEED.least), z.lte(MOUSE_SPEED.most)),
+    1,
+  ),
+  /** Else down looks down */
   isLookUpInverted: orElse(z.boolean(), false),
-  /** Else a drag to the right pulls the picture there */
+  /** Else a mouse to the right looks right, and a finger pulls the picture */
   isLookAsideInverted: orElse(z.boolean(), false),
 });
 
 export type ControlSettings = Omit<z.infer<typeof saved>, "bindings"> & {
   bindings: Bindings;
 };
+
+/** A command that is spoilt, or that an older page did not have, is as at first. */
+const readBindings = (kept: Readonly<Record<string, unknown>>): Bindings =>
+  Object.fromEntries(
+    commands.map((command) => {
+      const { data = defaultBindings[command] } = z.safeParse(
+        codes,
+        kept[command],
+      );
+
+      return [command, data];
+    }),
+  ) as Bindings;
 
 /** Reads what was kept of a visit before, which anything may have written. */
 export const parseControls = (text: string | null): ControlSettings => {
@@ -44,7 +63,7 @@ export const parseControls = (text: string | null): ControlSettings => {
 
   const { data = z.parse(saved, {}) } = z.safeParse(saved, kept);
 
-  return { ...data, bindings: { ...defaultBindings, ...data.bindings } };
+  return { ...data, bindings: readBindings(data.bindings) };
 };
 
 /** A browser can refuse its storage: the choice is then for this visit. */
@@ -76,11 +95,18 @@ export const useControls = create<ControlsState>()((set) => ({
   reset: () => set(parseControls(null)),
 }));
 
-useControls.subscribe(({ bindings, isLookUpInverted, isLookAsideInverted }) => {
+useControls.subscribe((state) => {
+  const { bindings, mouseSpeed, isLookUpInverted, isLookAsideInverted } = state;
+
   try {
     localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ bindings, isLookUpInverted, isLookAsideInverted }),
+      JSON.stringify({
+        bindings,
+        mouseSpeed,
+        isLookUpInverted,
+        isLookAsideInverted,
+      }),
     );
   } catch {
     // Kept for this visit only

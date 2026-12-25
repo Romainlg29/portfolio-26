@@ -5,6 +5,7 @@ mod callsign;
 pub mod guard;
 mod hands;
 pub mod lobby;
+mod news;
 pub mod notices;
 mod protocol;
 mod queue;

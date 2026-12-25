@@ -111,7 +111,10 @@ export class OtherStores extends Group {
   }
 
   /** @hot */
-  show({ wingStores, isBayOpen }: SeenJet, seconds: number): void {
+  show(
+    { wingStores, isBayOpen }: Pick<SeenJet, "wingStores" | "isBayOpen">,
+    seconds: number,
+  ): void {
     if (wingStores !== this._shown) this._hang(wingStores);
 
     const step = seconds / OPENS_SECONDS;

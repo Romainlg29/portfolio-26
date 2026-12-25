@@ -8,7 +8,6 @@ import {
   useEngines,
 } from "../engines";
 import type { Box, Tile } from "../cockpit/tile";
-import { burnNextFuel, fuelName, nextFuelName } from "../fuel";
 import {
   act,
   areEnginesOn,
@@ -52,7 +51,7 @@ const engineTile = (): Tile => {
   return {
     id: "engines",
     spoken: `${text}, now ${describeEngines()}`,
-    box: boxAt(0, 0, 62),
+    box: boxAt(0, 0, 62, CONTROLS.width),
     text: `Engines ${phase}`,
     value: text,
     isOn,
@@ -61,19 +60,6 @@ const engineTile = (): Tile => {
     activate: isOn ? stopEverything : startAndShow,
   };
 };
-
-/** What they burn: each press fills up with the next, burning or not. */
-const fuelTile = (): Tile => ({
-  id: "fuel",
-  spoken: `Fuel: ${fuelName()}. Change to ${nextFuelName()}`,
-  box: boxAt(1, 0, 62),
-  text: "Fuel",
-  value: fuelName(),
-  isOn: false,
-  textSize: TILE_TEXT,
-  isPlain: true,
-  activate: burnNextFuel,
-});
 
 const throttle: Slider = {
   id: "throttle",
@@ -107,7 +93,7 @@ const engineDials = (): readonly Dial[] => {
 export const engines: Group = {
   id: "engines",
   name: "ENGINES",
-  tiles: () => [engineTile(), fuelTile()],
+  tiles: () => [engineTile()],
   sliders: [throttle],
   dials: engineDials,
   message: lastMessage,

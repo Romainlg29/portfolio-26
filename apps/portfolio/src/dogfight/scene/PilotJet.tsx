@@ -13,6 +13,7 @@ import { showParts } from "@/jet/visibleParts";
 import { useQuality } from "@/quality";
 import { useInstance } from "@aeronautic/core/react";
 import type { Combat } from "../combat/Combat";
+import type { Theatre } from "../replay/Theatre";
 import { AT_ONCE } from "./frames";
 import { TacticalScreen } from "./TacticalScreen";
 
@@ -56,7 +57,10 @@ const SeatView: FC = () => {
 };
 
 /** The visitor's jet, round their seat: its stick and lever go with theirs. */
-export const PilotJet: FC<{ combat: Combat }> = ({ combat }) => {
+export const PilotJet: FC<{ combat: Combat; theatre: Theatre }> = ({
+  combat,
+  theatre,
+}) => {
   const { finestJetLevel } = useQuality();
   const model = use(loadJet(finestJetLevel));
   const group = useRef<Group>(null);
@@ -71,7 +75,10 @@ export const PilotJet: FC<{ combat: Combat }> = ({ combat }) => {
     values.yaw = controls.yaw;
     values.throttle = controls.throttle;
     flight.set(values);
-    group.current?.quaternion.copy(combat.own.attitude);
+    if (!group.current) return;
+
+    group.current.visible = !theatre.isReplaying;
+    group.current.quaternion.copy(combat.own.attitude);
   }, AT_ONCE);
 
   return (

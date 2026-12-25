@@ -13,7 +13,6 @@ export const commands = [
   "switchWeapon",
   "releaseDecoy",
   "lookAtFoe",
-  "lookRound",
   "centerLook",
   "openMenu",
 ] as const;
@@ -47,8 +46,7 @@ export const defaultBindings: Bindings = {
   switchWeapon: ["KeyZ"],
   releaseDecoy: ["KeyX"],
   lookAtFoe: ["KeyV"],
-  lookRound: ["Mouse0"],
-  centerLook: [],
+  centerLook: ["KeyB"],
   openMenu: [],
 };
 

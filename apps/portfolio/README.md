@@ -232,20 +232,14 @@ the client: only the JSON it fetched is.
   up a nozzle, in place of a white disc. The
   march's noise goes from pixel to pixel only (`ditherScale: 0`), as
   `readPlumes` can even that out, and not the comb it makes from place to place.
-- What the engines burn is chosen at the bench (`useFuel`), pink until another is,
-  and only for the visit. `flameColors.ts` has one entry a fuel, with the colour
-  of all that is of the flame: the gas, its light on the hangar and on the jet,
-  its images in the paint and the floor, the steam. The shaders read them as
-  uniforms, and `FuelBlend` goes from one fuel to the next in half a second: no
-  new pipeline, and no React. What glows by its own heat has no part in it: the
-  liner, the lip and the pipes stay orange, and take the flame's colour only as
-  light on them. Yellow paint, on the rails and the stairs, is still yellow.
-- A flame is orange by its soot. Without soot there is only the gas's own light,
-  blue at the nozzle and violet round it, which is what the two "soot-free" fuels
-  are after. The magenta that the pink one ends in is taste, and no
-  fuel that is sold. AgX greys what is bright, so the pink's gas is
-  given a little less than no green, as the orange's light is no blue. A light
-  may have hardly any red: ask `strongestOf` whether there is one, not `x`.
+- `flameColors.ts` has the colour of all that is of the flame: the gas, its light
+  on the hangar and on the jet, its images in the paint and the floor, the steam.
+  What glows by its own heat has no part in it: the liner, the lip and the pipes
+  are orange, and take the flame's colour only as light on them.
+- A flame is orange by its soot. This one burns clean, so there is the gas's own
+  light: blue at the nozzle, and violet farther on, where its pink is taste. AgX
+  greys what is bright, so the gas has hardly any green. Ask `strongestOf`
+  whether there is light, and not `x`.
 - Hot air shimmers as the overlay reads the flames' picture a little beside the
   point it draws (`shimmerAt`): one more read, and no pass. What is behind the air
   stands still, as the scene's picture would have to be copied for that. Not at
@@ -487,6 +481,7 @@ README has the protocol.
 | `input`   | Keys, controllers and touch, as one pair of hands                          |
 | `combat`  | One fight as the page has it, which the three below read                   |
 | `ground`  | The land: its triangles, its shadows and its colours                       |
+| `replay`  | The last seconds of a fight, recorded and shown again from outside         |
 | `scene`   | Sky, sea, clouds, jets, missiles, and what they leave in the air           |
 | `hud`     | The head-up display, and what the load does to the eyes                    |
 | `sound`   | The engines, the air, the gun and the tones                                |
@@ -517,6 +512,14 @@ README has the protocol.
   `/v1/leaderboard`.
 - `src/dogfight/stats` only listens to the fight, as `src/stats` does to the
   hangar.
+- The scene draws a `ShownFight`, and does not know whether it is on. `Theatre`
+  gives it the fight, or once a jet was lost `Replay`: the last nine seconds as
+  `Recording` kept them, with the same smoke and fire set off again, slower round
+  the end. `ReplayCamera` is behind whoever shoots and then beside the other.
+  Whoever asked for less motion stays in the seat.
+- The way in is out of the hangar's doors (`src/departure`): "Fly out" at `/doors`,
+  which the monitors' prompt finds as `dogfight`, and in the seat once both engines
+  run.
 - Training is a whole fight in the page (`TrainingLine`): no server is needed.
 - `Notices` subscribes the browser, which keeps it, and tells the server at each
   visit. `public/dogfight-notices.js` is the worker that shows a notice. An
@@ -533,7 +536,7 @@ README has the protocol.
   kept in `dogfight-controls` and read with care (`useControls`). A key is on one
   command only, and Escape always opens the menu.
 
-At first it is as below. The mouse's wheel and its other buttons are free.
+At first it is as below. The mouse's buttons and its wheel are free.
 
 | To                        | Keys, by their place on QWERTY | Controller             |
 | ------------------------- | ------------------------------ | ---------------------- |
@@ -545,11 +548,16 @@ At first it is as below. The mouse's wheel and its other buttons are free.
 | Flares                    | X                              | X                      |
 | Other missile             | Z                              | Right stick pressed, ↑ |
 | Look at the other jet     | V                              | Y                      |
+| Look ahead                | B, or a double click           |                        |
 | Menu                      | Escape                         | Start                  |
 
 On a screen that is touched there are a stick, a lever and buttons, and a drag
-elsewhere turns the head. A mouse does that with its left button: down looks
-down, and right pulls the picture along. Both ways can be inverted.
+elsewhere turns the head.
+
+A mouse only looks round (`MouseLook`): a click in a fight gives it to the
+picture (pointer lock), and it then turns the head as it moves, without a button
+held. Escape frees it, and opens the menu. While the pilot looks at the other jet
+it does nothing, as it never rests. Its speed and both ways can be changed.
 
 ## Statistics
 
@@ -565,7 +573,7 @@ script into both pages, and it leaves itself out there. Page views and errors ar
 | `performance`                                                                   | By place: frames a second, the slowest hundredth, the worst frame. Only frames in a row count, as a still picture draws none |
 | `web-vital`                                                                     | Google's five measures of the page and their rating, text version too. Rybbit has its own only in its cloud                  |
 | `time-spent`, `visit-summary`                                                   | Seconds in each place, and the visit in one line                                                                             |
-| `engine`, `automatic-procedure`, `afterburner`, `engine-fuel`                   | Starts and stops, by hand or not, and what they burn                                                                         |
+| `engine`, `automatic-procedure`, `afterburner`                                  | Starts and stops, by hand or not                                                                                             |
 | `canopy`, `weapon-bay`, `jet-light`, `control-check`, `jet-side`, `bench-group` | What is tried of the jet                                                                                                     |
 | `store`, `loadout`                                                              | What is hung on it                                                                                                           |
 | `cockpit-page`, `cockpit-switch`, `radar-lock`, `keypad`, `ejected`             | What is tried in the seat                                                                                                    |

@@ -14,6 +14,7 @@ import type {
   View,
 } from "../net/messages";
 import { HeadLook } from "./HeadLook";
+import { ShownJet } from "./ShownFight";
 
 /** A missile in the air, as it is shown. */
 export type FlyingMissile = {
@@ -24,6 +25,8 @@ export type FlyingMissile = {
   /** Whether it leaves smoke */
   isBurning: boolean;
 };
+
+const WHO = ["own", "foe"] as const;
 
 type FightListener = (event: FightEvent, combat: Combat) => void;
 
@@ -42,6 +45,12 @@ export class Combat {
   readonly input: PilotInput;
   /** From the visitor's jet to the other one */
   readonly toFoe = new Vector3();
+  /** What is drawn of it from outside */
+  readonly shown = {
+    own: new ShownJet(),
+    foe: new ShownJet(),
+    missiles: this.missiles,
+  };
   side: Side = "one";
   arenaMeters = 0;
   /** The last word of the server, or null before the first */
@@ -85,6 +94,7 @@ export class Combat {
     this.own.reset();
     this.foe.lose();
     this.missiles.clear();
+    this._present();
     if (!isResumed) {
       this.head.reset();
       this.input.release();
@@ -96,8 +106,18 @@ export class Combat {
     this._line.send({ type: "ready" });
   }
 
-  end(): void {
+  /** @param isFoeDown Whether there is no other jet any more */
+  end(isFoeDown: boolean): void {
     this._fight = null;
+    this.missiles.clear();
+    this.shown.own.isFiring = false;
+    this.shown.foe.isFiring = false;
+    if (isFoeDown) this.loseFoe();
+  }
+
+  /** There is no other jet to be seen from now on. */
+  loseFoe(): void {
+    this.shown.foe.isSeen = false;
   }
 
   /** Takes in what the server says of the fight. */
@@ -162,6 +182,7 @@ export class Combat {
       this.view.foe ? this.toFoe : null,
       seconds,
     );
+    this._present();
   }
 
   /**
@@ -175,6 +196,43 @@ export class Combat {
     foe.position.addScaledVector(foe.velocity, seconds);
     this.toFoe.subVectors(foe.position, own.position);
     head.turn(input.demand, own.attitude, null, seconds);
+    this._place();
+  }
+
+  /** @hot */
+  protected _present(): void {
+    const { view, input, own, foe } = this;
+    const { own: shownOwn, foe: shownFoe } = this.shown;
+    const isLive = view?.phase === "live";
+
+    this._place();
+    shownOwn.isSeen = true;
+    shownOwn.health = view?.you.health ?? 100;
+    shownOwn.isFiring =
+      isLive && input.controls.isFiring && view.you.rounds > 0;
+    shownOwn.loadFactor = own.loadFactor;
+    shownOwn.throttle = own.throttle;
+    shownFoe.isSeen = Boolean(view?.foe);
+    if (!view?.foe) return;
+
+    shownFoe.health = view.foe.health;
+    shownFoe.isFiring = isLive && view.foe.isFiring;
+    shownFoe.loadFactor = foe.loadFactor;
+    shownFoe.throttle = view.foe.throttle;
+    shownFoe.isBayOpen = view.foe.isBayOpen;
+    shownFoe.wingStores = view.foe.wingStores;
+  }
+
+  /** @hot */
+  protected _place(): void {
+    for (const who of WHO) {
+      const jet = this[who];
+      const shown = this.shown[who];
+
+      shown.position.copy(jet.position);
+      shown.attitude.copy(jet.attitude);
+      shown.velocity.copy(jet.velocity);
+    }
   }
 
   /** @hot */

@@ -69,6 +69,28 @@ a {
   background: #000;
 }
 
+/* Out of the hangar's doors, the eyes get used to the day */
+[data-arriving] .loading {
+  color: #4a5259;
+  background: #dfe6ec;
+}
+
+[data-arriving="seen"] body::after {
+  position: fixed;
+  z-index: 3;
+  inset: 0;
+  background: #dfe6ec;
+  content: "";
+  animation: eyes-adapt 1.6s ease-out both;
+  pointer-events: none;
+}
+
+@keyframes eyes-adapt {
+  to {
+    opacity: 0;
+  }
+}
+
 /* The menus */
 .panel {
   position: fixed;
@@ -160,6 +182,16 @@ a {
   margin-top: 16px;
 }
 
+.notices select {
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--bright);
+  background: var(--screen);
+  font: inherit;
+}
+
 .join {
   display: flex;
   width: 100%;
@@ -249,6 +281,32 @@ a {
   accent-color: var(--bright);
 }
 
+.look-settings input[type="range"] {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Where a finger looks round there is no mouse to offer */
+.mouse-hint {
+  position: fixed;
+  z-index: 1;
+  right: 0;
+  bottom: 24px;
+  left: 0;
+  margin: 0;
+  color: #8dffa4;
+  font-size: 14px;
+  text-align: center;
+  text-shadow: 0 0 4px #000;
+  pointer-events: none;
+}
+
+@media (pointer: coarse) {
+  .mouse-hint {
+    display: none;
+  }
+}
+
 .bindings {
   display: flex;
   flex-wrap: wrap;
@@ -309,6 +367,22 @@ a {
 @keyframes versus-leaves {
   to {
     opacity: 0;
+  }
+}
+
+/* What is told again, over the picture beside the debrief */
+.replay {
+  position: fixed;
+  top: max(28px, env(safe-area-inset-top));
+  right: max(28px, env(safe-area-inset-right));
+  color: var(--bright);
+}
+
+/* The debrief is short: on a phone the last seconds are seen over it */
+@media (max-width: 600px) and (orientation: portrait) {
+  .debrief {
+    top: auto;
+    max-height: 60%;
   }
 }
 

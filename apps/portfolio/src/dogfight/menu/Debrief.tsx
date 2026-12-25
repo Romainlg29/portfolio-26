@@ -54,6 +54,7 @@ export const Debrief: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
     dogfight.returnToLobby();
     if (wish) dogfight.ask(wish);
   }, [dogfight, wish]);
+  const isReplaying = useDogfight((state) => state.isReplaying);
   const leave = useCallback(() => dogfight.returnToLobby(), [dogfight]);
 
   if (!result) return null;
@@ -86,6 +87,7 @@ export const Debrief: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
           Back
         </button>
       </div>
+      {isReplaying && <p className="replay">The last seconds again</p>}
     </main>
   );
 };

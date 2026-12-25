@@ -2,7 +2,7 @@
 use crate::arena::{Act, Directive, Line, Seat};
 use crate::guard::Pass;
 use crate::lobby::Lobby;
-use crate::protocol::{FromPilot, Refusal, ToPilot};
+use crate::protocol::{Frequency, FromPilot, Refusal, ToPilot};
 use crate::records::{Pilot, RecordsError};
 use axum::extract::State;
 use axum::extract::ws::{Message, Utf8Bytes, WebSocket, WebSocketUpgrade};
@@ -267,15 +267,15 @@ impl Session {
 
                 return Ok(Some(ToPilot::Cancelled));
             }
-            FromPilot::Subscribe { endpoint } => {
-                let is_subscribed = self.subscribe(endpoint).await;
+            FromPilot::Subscribe { endpoint, frequency } => {
+                let frequency = self.subscribe(endpoint, frequency).await;
 
-                return Ok(Some(ToPilot::Subscribed { is_subscribed }));
+                return Ok(Some(ToPilot::Subscribed { is_subscribed: frequency.is_some(), frequency }));
             }
             FromPilot::Unsubscribe { endpoint } => {
                 self.lobby.records().unsubscribe(endpoint).await.map_err(unavailable)?;
 
-                return Ok(Some(ToPilot::Subscribed { is_subscribed: false }));
+                return Ok(Some(ToPilot::Subscribed { is_subscribed: false, frequency: None }));
             }
             FromPilot::Ready => self.act(Act::BeReady),
             FromPilot::Controls { number, controls } => self.act(Act::Control(number, controls)),
@@ -289,15 +289,15 @@ impl Session {
     }
 
     /// Never a refusal, as that would take a page out of the queue it is in.
-    async fn subscribe(&mut self, endpoint: String) -> bool {
+    async fn subscribe(&mut self, endpoint: String, frequency: Option<Frequency>) -> Option<Frequency> {
         if !self.lobby.notices().accepts(&endpoint) || !self.pass.may_subscribe() {
-            return false;
+            return None;
         }
 
-        self.lobby.records().subscribe(self.pilot.id, endpoint).await.unwrap_or_else(|error| {
+        self.lobby.records().subscribe(self.pilot.id, endpoint, frequency).await.unwrap_or_else(|error| {
             tracing::error!(%error);
 
-            false
+            None
         })
     }
 

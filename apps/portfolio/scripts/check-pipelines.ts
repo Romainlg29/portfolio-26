@@ -14,7 +14,6 @@ const SIZE = { width: 640, height: 480 };
 const SIDES = 3;
 
 const BENCH = "/bench";
-const FUELS = 3;
 
 /** The pages of the cockpit that draw more than words, by their tabs' names. */
 const SENSOR_PAGES = ["Radar", "Infrared search and track", "Defence"];
@@ -180,13 +179,6 @@ const pressAll = async (page: Page): Promise<void> => {
     `(${pressOne.toString()})(document.querySelector("[aria-label=Throttle]"))`,
   );
   await look(page);
-  // Each fuel while it burns
-  for (let index = 0; index < FUELS; index += 1) {
-    await page.evaluate(
-      `${controls}.find(({ textContent }) => textContent.startsWith("Fuel:")).click()`,
-    );
-    await look(page);
-  }
 };
 
 /** Hangs all there is under a wing, one load after the other. */
