@@ -129,6 +129,13 @@ a {
   font-weight: 400;
 }
 
+.panel .reason {
+  margin: 20px 0 0;
+  color: var(--dim);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
 .refusal {
   color: var(--threat);
 }
