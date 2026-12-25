@@ -6,6 +6,7 @@ export type Action =
   | "releaseDecoy"
   | "switchWeapon"
   | "lookAtFoe"
+  | "centerLook"
   | "openMenu";
 
 /** What every device has a share in: the stick, the lever and the head. */

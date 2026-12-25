@@ -484,6 +484,13 @@ README has the protocol.
   `wss://…/v1/play`, a build argument of the Dockerfile. Without it there is only
   training.
 
+- `input/bindings.ts` is the one table of what each command is on: keys by their
+  place, the mouse's buttons and its wheel. `ControlsMenu` changes it, and it is
+  kept in `dogfight-controls` and read with care (`useControls`). A key is on one
+  command only, and Escape always opens the menu.
+
+At first it is as below. The mouse's wheel and its other buttons are free.
+
 | To                        | Keys, by their place on QWERTY | Controller             |
 | ------------------------- | ------------------------------ | ---------------------- |
 | Pitch and roll            | W S A D, or the arrows         | Left stick             |
@@ -497,7 +504,8 @@ README has the protocol.
 | Menu                      | Escape                         | Start                  |
 
 On a screen that is touched there are a stick, a lever and buttons, and a drag
-elsewhere turns the head.
+elsewhere turns the head. A mouse does that with its left button: down looks
+down, and right pulls the picture along. Both ways can be inverted.
 
 ## Statistics
 
