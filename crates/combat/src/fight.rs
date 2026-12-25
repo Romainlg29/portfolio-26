@@ -41,6 +41,11 @@ const BAY_OPEN_SECONDS: f32 = 2.5;
 const LOCK_LOSS: f32 = 2.0;
 /// No fuse is exact: a missile goes off up to so far from where it was nearest, each way.
 const FUSE_SPREAD_METERS: f32 = 6.0;
+/// With fire held, jets that draw apart again within this have passed each other.
+const PASS_METERS: f32 = 2_000.0;
+/// Fire is held no longer than this, for one who never comes to the pass. Two who fly
+/// at each other pass after some 20 s.
+const MOST_SECONDS_HELD: f32 = 45.0;
 /// Two jets this near have run into each other.
 const COLLISION_METERS: f32 = 10.0;
 
@@ -223,10 +228,6 @@ impl Combatant {
         hypotf(x, z) > ARENA_METERS || y > CEILING_METERS
     }
 
-    pub fn is_firing(&self) -> bool {
-        self.controls.is_firing && self.rounds > 0
-    }
-
     fn rest(&mut self, seconds: f32) {
         for wait in [
             &mut self.seconds_to_round,
@@ -255,6 +256,8 @@ pub struct Fight {
     pub(crate) missiles: Vec<Missile>,
     rounds: Vec<Round>,
     phase: Phase,
+    /// How long nobody may fire yet, unless the jets pass each other before
+    hold_seconds: Option<f32>,
     steps: u32,
     missiles_launched: u32,
     random: Random,
@@ -271,12 +274,30 @@ impl Fight {
             missiles: Vec::new(),
             rounds: Vec::new(),
             phase: Phase::Waiting { seconds: 0.0 },
+            hold_seconds: None,
             steps: 0,
             missiles_launched: 0,
             random: Random::new(seed),
             ground: Ground::get(),
             events: Default::default(),
         }
+    }
+
+    /// Nobody can fire before the merge: the first time that the jets pass each other.
+    pub fn with_fire_held(mut self) -> Self {
+        self.hold_seconds = Some(MOST_SECONDS_HELD);
+
+        self
+    }
+
+    pub fn hold_seconds(&self) -> Option<f32> {
+        self.hold_seconds
+    }
+
+    pub fn is_firing(&self, side: Side) -> bool {
+        let combatant = &self.combatants[side as usize];
+
+        self.hold_seconds.is_none() && combatant.controls.is_firing && combatant.rounds > 0
     }
 
     pub fn phase(&self) -> Phase {
@@ -326,10 +347,10 @@ impl Fight {
 
     /// Launches the chosen missile, once it is locked.
     pub fn launch(&mut self, side: Side) {
-        let is_live = self.is_live();
+        let may_fire = self.is_live() && self.hold_seconds.is_none();
         let combatant = &mut self.combatants[side as usize];
 
-        if !is_live || combatant.lock < 1.0 || combatant.seconds_to_launch > 0.0 {
+        if !may_fire || combatant.lock < 1.0 || combatant.seconds_to_launch > 0.0 {
             return;
         }
 
@@ -434,6 +455,8 @@ impl Fight {
                 if combatant.is_outside() { combatant.seconds_outside + STEP_SECONDS } else { 0.0 };
         }
 
+        self.hold_until_merge();
+
         for side in Side::BOTH {
             self.watch(side);
             self.fire(side);
@@ -441,6 +464,16 @@ impl Fight {
 
         self.step_missiles();
         self.step_rounds();
+    }
+
+    fn hold_until_merge(&mut self) {
+        let Some(seconds) = self.hold_seconds else { return };
+        let [one, two] = self.combatants.each_ref().map(|combatant| &combatant.jet);
+        let away = two.position - one.position;
+        let is_drawing_apart = away.dot(two.velocity - one.velocity) > 0.0;
+        let have_passed = is_drawing_apart && away.length() < PASS_METERS;
+
+        self.hold_seconds = (!have_passed && seconds > STEP_SECONDS).then_some(seconds - STEP_SECONDS);
     }
 
     /// What a side sees now, and how far that takes its lock.
@@ -456,9 +489,10 @@ impl Fight {
     }
 
     fn fire(&mut self, side: Side) {
+        let is_firing = self.is_firing(side);
         let combatant = &mut self.combatants[side as usize];
 
-        if combatant.is_firing() && combatant.seconds_to_round <= 0.0 {
+        if is_firing && combatant.seconds_to_round <= 0.0 {
             combatant.rounds -= 1;
             combatant.seconds_to_round += gun::SECONDS_BETWEEN_ROUNDS;
             self.rounds.push(Round::fire(side, &combatant.jet, &mut self.random));
@@ -711,6 +745,70 @@ mod tests {
         fight.combatants[0].jet.airframe.0[Part::Nose as usize] = 0.0;
         fight.step();
         assert!(!fight.combatants[0].sight.radar && fight.combatants[0].sight.infrared);
+    }
+
+    /// Both pilots hold their triggers, and side one has a lock.
+    fn held(meters: f32) -> Fight {
+        let mut fight = chasing(meters).with_fire_held();
+        let controls = Controls { is_firing: true, throttle: 0.8, ..Controls::default() };
+        Side::BOTH.into_iter().for_each(|side| fight.control(side, 1, controls));
+        fight.combatants[0].lock = 1.0;
+
+        fight
+    }
+
+    fn has_fired(fight: &Fight) -> bool {
+        fight.combatants.iter().any(|combatant| combatant.rounds < gun::ROUNDS) || !fight.missiles.is_empty()
+    }
+
+    #[test]
+    fn nobody_fires_before_the_merge() {
+        let mut fight = Fight::new(Default::default(), 1).with_fire_held();
+        let controls = Controls { is_firing: true, throttle: 0.8, ..Controls::default() };
+
+        for side in Side::BOTH {
+            fight.be_ready(side);
+            fight.control(side, 1, controls);
+        }
+
+        run(&mut fight, COUNTDOWN_SECONDS + 10.0);
+        fight.combatants[0].lock = 1.0;
+        fight.launch(Side::One);
+        assert!(!has_fired(&fight) && !fight.view(Side::Two).you.is_firing);
+        assert!(fight.hold_seconds().is_some_and(|seconds| seconds < MOST_SECONDS_HELD - 9.0));
+
+        run(&mut fight, 15.0);
+        let [one, two] = &fight.combatants;
+        assert!(one.jet.position.z < two.jet.position.z, "they are past each other");
+        assert!(fight.hold_seconds().is_none() && has_fired(&fight));
+    }
+
+    #[test]
+    fn fire_is_held_until_they_draw_apart_nearby() {
+        let mut fight = held(400.0);
+        fight.combatants[1].jet.velocity *= 0.9;
+        fight.step();
+        assert!(fight.hold_seconds().is_some(), "it still comes nearer");
+
+        let mut fight = held(400.0);
+        fight.combatants[1].jet.velocity *= 1.1;
+        fight.step();
+        assert!(fight.hold_seconds().is_none() && has_fired(&fight));
+
+        let mut fight = held(PASS_METERS + 500.0);
+        fight.combatants[1].jet.velocity *= 1.1;
+        fight.step();
+        assert!(fight.hold_seconds().is_some(), "too far away for a pass");
+    }
+
+    #[test]
+    fn whoever_shuns_the_merge_only_puts_it_off() {
+        let mut fight = held(PASS_METERS * 2.0);
+        fight.hold_seconds = Some(2.0 * STEP_SECONDS);
+        fight.step();
+        assert!(!has_fired(&fight));
+        fight.step();
+        assert!(fight.hold_seconds().is_none() && has_fired(&fight));
     }
 
     #[test]

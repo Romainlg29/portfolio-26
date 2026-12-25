@@ -12,6 +12,7 @@ import {
 import { AgXToneMapping } from "three";
 import { useQuality } from "@/quality";
 import { useInstance } from "@aeronautic/core/react";
+import type { Combat } from "./combat/Combat";
 import type { Dogfight } from "./combat/Dogfight";
 import { loadDogfight } from "./combat/loadDogfight";
 import { useDogfight } from "./combat/useDogfight";
@@ -22,7 +23,6 @@ import { TouchControls } from "./menu/TouchControls";
 import { useHeadLook } from "./menu/useHeadLook";
 import { amounts } from "./scene/amounts";
 import { createDogfightRenderer } from "./scene/createDogfightRenderer";
-import { FlightReady } from "./scene/FlightReady";
 import { Theatre } from "./replay/Theatre";
 import { KeepsUp } from "./scene/KeepsUp";
 import { LooseWings } from "./scene/LooseWings";
@@ -118,6 +118,28 @@ const Minders: FC<{ dogfight: Dogfight; finest: number }> = ({
   );
 };
 
+/** Says on the page how far the fight is, for the styles. */
+const useStageMark = (): void => {
+  const stage = useDogfight((state) => state.stage);
+
+  useEffect(() => {
+    document.documentElement.dataset.stage = stage;
+  }, [stage]);
+};
+
+/** The two jets, and what breaks off them. */
+const Jets: FC<{ combat: Combat; theatre: Theatre }> = ({
+  combat,
+  theatre,
+}) => (
+  <>
+    <PilotJet combat={combat} theatre={theatre} />
+    <OutsideJet theatre={theatre} who="foe" />
+    <OutsideJet theatre={theatre} who="own" />
+    <LooseWings theatre={theatre} />
+  </>
+);
+
 const Pilot: FC = () => {
   const dogfight = use(loadDogfight());
   const { antialias, tier } = useQuality();
@@ -139,13 +161,10 @@ const Pilot: FC = () => {
   );
   const [isReady, setIsReady] = useState(false);
   const showPicture = useCallback(() => setIsReady(true), []);
-  const stage = useDogfight((state) => state.stage);
   const finest = Math.min(devicePixelRatio, amounts[tier].maximumPixelRatio);
   const look = useHeadLook(dogfight);
 
-  useEffect(() => {
-    document.documentElement.dataset.stage = stage;
-  }, [stage]);
+  useStageMark();
 
   return (
     <>
@@ -159,12 +178,13 @@ const Pilot: FC = () => {
           onCreated={prepare}
         >
           <Suspense fallback={null}>
-            <World dogfight={dogfight} theatre={theatre} display={display} />
-            <PilotJet combat={dogfight.combat} theatre={theatre} />
-            <OutsideJet theatre={theatre} who="foe" />
-            <OutsideJet theatre={theatre} who="own" />
-            <LooseWings theatre={theatre} />
-            <FlightReady onReady={showPicture} />
+            <World
+              dogfight={dogfight}
+              theatre={theatre}
+              display={display}
+              onReady={showPicture}
+            />
+            <Jets combat={dogfight.combat} theatre={theatre} />
             {isReady && <Minders dogfight={dogfight} finest={finest} />}
           </Suspense>
         </Canvas>

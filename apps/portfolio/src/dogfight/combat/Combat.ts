@@ -75,6 +75,18 @@ export class Combat {
     this._message = { type: "controls", number: 0, ...input.controls };
   }
 
+  /** Whether rounds leave the visitor's jet, which the page knows ahead of any word. */
+  get isGunFiring(): boolean {
+    const { view, input } = this;
+
+    return (
+      view?.phase === "live" &&
+      view.holdSeconds === null &&
+      input.controls.isFiring &&
+      view.you.rounds > 0
+    );
+  }
+
   /** Calls back for each launch, hit and decoy. Returns how to stop. */
   onEvent(listener: FightListener): () => void {
     this._listeners.add(listener);
@@ -202,7 +214,7 @@ export class Combat {
 
   /** @hot */
   protected _present(): void {
-    const { view, input, own, foe } = this;
+    const { view, own, foe } = this;
     const { own: shownOwn, foe: shownFoe } = this.shown;
     const isLive = view?.phase === "live";
 
@@ -210,8 +222,7 @@ export class Combat {
     shownOwn.isSeen = true;
     shownOwn.health = view?.you.health ?? 100;
     shownOwn.airframe = view?.you.airframe ?? WHOLE;
-    shownOwn.isFiring =
-      isLive && input.controls.isFiring && view.you.rounds > 0;
+    shownOwn.isFiring = this.isGunFiring;
     shownOwn.loadFactor = own.loadFactor;
     shownOwn.throttle = own.throttle;
     shownFoe.isSeen = Boolean(view?.foe);

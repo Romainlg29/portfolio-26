@@ -78,6 +78,8 @@ const view = {
   step: z.number(),
   phase: z.enum(["waiting", "countdown", "live", "over"]),
   seconds: z.number(),
+  /** Until anybody may fire at the latest. Null once they may */
+  holdSeconds: z._default(z.nullable(z.number()), null),
   you: ownJet,
   foe: z.nullable(seenJet),
   missiles: z.array(seenMissile),
@@ -210,8 +212,8 @@ export type Loadout = {
 export type PilotMessage =
   | { type: "hello"; token: string | null }
   | { type: "queue"; loadout: Loadout }
-  | { type: "train"; skill: Skill; loadout: Loadout }
-  | { type: "host"; loadout: Loadout }
+  | { type: "train"; skill: Skill; loadout: Loadout; isFireHeld: boolean }
+  | { type: "host"; loadout: Loadout; isFireHeld: boolean }
   | { type: "join"; code: string; loadout: Loadout }
   | { type: "subscribe"; endpoint: string; frequency?: Frequency }
   | { type: "unsubscribe"; endpoint: string }

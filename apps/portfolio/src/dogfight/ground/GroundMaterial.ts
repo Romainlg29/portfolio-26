@@ -1,25 +1,24 @@
-import type { Texture } from "three";
+import { type Texture, Vector2 } from "three";
 import {
   cameraPosition,
   dot,
   float,
   Fn,
+  materialReference,
   max,
   mix,
   normalize,
-  positionLocal,
+  output,
   positionWorld,
   smoothstep,
   sqrt,
   texture,
-  varying,
+  uniform,
   vec2,
   vec3,
 } from "three/tsl";
-import { MeshBasicNodeMaterial } from "three/webgpu";
+import { MeshBasicNodeMaterial, type Node, type NodeFrame } from "three/webgpu";
 import { sunDirection, sunLight, throughAir } from "../scene/air";
-import { type HeightSquare, halfMetersOf } from "./heights";
-import { shadeScaleOf } from "./shade";
 
 /** What the sun gives to what faces it, as `AirLight` has it for the jets. */
 const SUN_STRENGTH = 2.6;
@@ -35,50 +34,78 @@ const ROUGH = [
 /** Farther than this the roughness is finer than a pixel. */
 const ROUGH_WITHIN_METERS = 9000;
 
-export type GroundTextures = { color: Texture; shade: Texture; rock: Texture };
+/** Where the eye is over the ground. */
+export const eyePlace = uniform(new Vector2());
 
-/** The ground, lit by the sun and the sky, and seen through the air. */
+/** How a square's ground is lit, and what makes metres places on that. */
+export type GroundShade = { texture: Texture; scale: number };
+
+const shadeOf = ({ material }: NodeFrame): Texture =>
+  (material as GroundMaterial).userData.shade as Texture;
+
+const ownPicture = materialReference(
+  "map",
+  "texture",
+) as unknown as Node<"vec4">;
+
+const shadeScale = materialReference(
+  "userData.shadeScale",
+  "float",
+) as unknown as Node<"float">;
+
+/**
+ * The ground's colour, by the sun and the sky, and seen through the air. The
+ * tiles share it, so one shader does for all: it reads the picture and the shade
+ * of the one that is being drawn.
+ * @param shade Any of the shades, to build it with
+ */
+export const createGroundColor = (
+  rock: Texture,
+  shade: Texture,
+): Node<"vec3"> =>
+  Fn(() => {
+    const place = positionWorld.xz.add(eyePlace).toVar();
+    const seen = ownPicture.xyz.toVar();
+    const ground = max(
+      mix(vec3(dot(seen, BRIGHTNESS)), seen, VIVIDNESS),
+      0.004,
+    );
+    const lit = texture(shade, place.mul(shadeScale).add(0.5))
+      .onObjectUpdate(shadeOf)
+      .toVar();
+    const distance = positionWorld.sub(cameraPosition).length();
+    const near = smoothstep(ROUGH_WITHIN_METERS, 0, distance).toVar();
+    const lean = lit.xy.mul(2).sub(1).toVar();
+    const up = sqrt(max(dot(lean, lean).oneMinus(), 0.05));
+    const slopes = vec2(0).toVar();
+    const stain = float(0).toVar();
+
+    for (const { meters, slope, stain: share } of ROUGH) {
+      const rough = texture(rock, place.div(meters)).xyz.mul(2).sub(1);
+
+      slopes.addAssign(rough.xy.mul(slope));
+      stain.addAssign(rough.z.mul(share));
+    }
+
+    const normal = normalize(
+      vec3(lean.x, up, lean.y).add(
+        vec3(slopes.x, 0, slopes.y).mul(near).mul(0.6),
+      ),
+    ).toVar();
+    const sun = max(dot(normal, sunDirection), 0).mul(lit.z);
+    const sky = SKY_LIGHT.mul(lit.w).mul(normal.y.mul(0.4).add(0.6));
+    const light = sunLight.mul(SUN_STRENGTH).mul(sun).add(sky);
+
+    return throughAir(ground.mul(stain.mul(near).add(1)).mul(light));
+  })();
+
+/** One tile's own ground: what differs is only what the shared nodes read. */
 export class GroundMaterial extends MeshBasicNodeMaterial {
-  constructor(square: HeightSquare, { color, shade, rock }: GroundTextures) {
-    super({ fog: false });
-
-    const place = varying(positionLocal.xz);
-    const { scale, offset } = shadeScaleOf(square);
-
-    this.colorNode = Fn(() => {
-      const seen = texture(
-        color,
-        place.div(2 * halfMetersOf(square)).add(0.5),
-      ).xyz.toVar();
-      const ground = max(
-        mix(vec3(dot(seen, BRIGHTNESS)), seen, VIVIDNESS),
-        0.004,
-      );
-      const lit = texture(shade, place.mul(scale).add(offset)).toVar();
-      const distance = positionWorld.sub(cameraPosition).length();
-      const near = smoothstep(ROUGH_WITHIN_METERS, 0, distance).toVar();
-      const lean = lit.xy.mul(2).sub(1).toVar();
-      const up = sqrt(max(dot(lean, lean).oneMinus(), 0.05));
-      const slopes = vec2(0).toVar();
-      const stain = float(0).toVar();
-
-      for (const { meters, slope, stain: share } of ROUGH) {
-        const rough = texture(rock, place.div(meters)).xyz.mul(2).sub(1);
-
-        slopes.addAssign(rough.xy.mul(slope));
-        stain.addAssign(rough.z.mul(share));
-      }
-
-      const normal = normalize(
-        vec3(lean.x, up, lean.y).add(
-          vec3(slopes.x, 0, slopes.y).mul(near).mul(0.6),
-        ),
-      ).toVar();
-      const sun = max(dot(normal, sunDirection), 0).mul(lit.z);
-      const sky = SKY_LIGHT.mul(lit.w).mul(normal.y.mul(0.4).add(0.6));
-      const light = sunLight.mul(SUN_STRENGTH).mul(sun).add(sky);
-
-      return throughAir(ground.mul(stain.mul(near).add(1)).mul(light));
-    })();
+  constructor(color: Node<"vec3">, map: Texture, shade: GroundShade) {
+    super({ fog: false, map });
+    this.colorNode = color;
+    this.outputNode = output;
+    // Not on the material itself: a tile that goes takes all of its textures
+    this.userData = { shade: shade.texture, shadeScale: shade.scale };
   }
 }

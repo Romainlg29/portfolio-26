@@ -21,6 +21,9 @@ pub struct View {
     /// Until the phase is over, or, while it waits, since it began
     #[serde(serialize_with = "rounded")]
     pub seconds: f32,
+    /// How long fire is held at most, or none once anybody may fire
+    #[serde(serialize_with = "maybe_rounded")]
+    pub hold_seconds: Option<f32>,
     pub you: OwnJet,
     pub foe: Option<SeenJet>,
     pub missiles: Vec<SeenMissile>,
@@ -162,12 +165,13 @@ impl Fight {
             step: self.steps(),
             phase,
             seconds,
-            you: own_jet(you, foe.sight.radar),
+            hold_seconds: self.hold_seconds(),
+            you: own_jet(you, self.is_firing(side), foe.sight.radar),
             foe: you.sight.is_any().then(|| SeenJet {
                 motion: (&foe.jet).into(),
                 health: foe.health,
                 airframe: foe.jet.airframe.0,
-                is_firing: foe.is_firing(),
+                is_firing: self.is_firing(side.other()),
                 is_bay_open: foe.is_bay_open(),
                 wing_stores: foe.loadout.wing_stores(),
                 seen_by: you.sight,
@@ -177,7 +181,7 @@ impl Fight {
     }
 }
 
-fn own_jet(you: &Combatant, is_tracked: bool) -> OwnJet {
+fn own_jet(you: &Combatant, is_firing: bool, is_tracked: bool) -> OwnJet {
     OwnJet {
         motion: (&you.jet).into(),
         rates: Vec3::new(you.jet.pitch_rate, you.jet.roll_rate, you.jet.yaw_rate),
@@ -191,7 +195,7 @@ fn own_jet(you: &Combatant, is_tracked: bool) -> OwnJet {
         stores: you.loadout.stores().clone(),
         weapon: you.weapon,
         lock: you.lock,
-        is_firing: you.is_firing(),
+        is_firing,
         is_tracked,
         seconds_outside: you.seconds_outside,
     }
@@ -204,6 +208,10 @@ fn round(value: f32) -> f64 {
 
 fn rounded<S: Serializer>(value: &f32, serializer: S) -> Result<S::Ok, S::Error> {
     round(*value).serialize(serializer)
+}
+
+fn maybe_rounded<S: Serializer>(value: &Option<f32>, serializer: S) -> Result<S::Ok, S::Error> {
+    value.map(round).serialize(serializer)
 }
 
 fn rounded_parts<S: Serializer>(parts: &[f32; PARTS], serializer: S) -> Result<S::Ok, S::Error> {

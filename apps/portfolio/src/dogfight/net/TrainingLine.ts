@@ -54,7 +54,7 @@ export class TrainingLine implements Line {
     const { _rules: rules } = this;
 
     if (message.type === "train") {
-      rules.train(message.loadout, message.skill);
+      rules.train(message);
       this._begin(message.skill);
     }
     if (!this._isOn) return;
