@@ -55,11 +55,12 @@ for (const { name, source, level, index } of jobs) {
     continue;
   }
 
-  const { before, after, fitted, repeats, mirrored, textureBytes } = await optimize(
+  const { before, after, skin, fitted, repeats, mirrored, textureBytes } = await optimize(
     from,
     path.join(values.out, `${name}.glb`),
     level,
     index,
+    path.join(values.in, "jet-0.glb"),
   );
 
   console.log(
@@ -67,6 +68,13 @@ for (const { name, source, level, index } of jobs) {
       `${megabytes(before.bytes)} → ${megabytes(after.bytes)}, ` +
       `${repeats} repeats shared, ${(textureBytes / 1e3).toFixed(0)} kB of textures`,
   );
+
+  if (skin) {
+    console.log(
+      `${name}: level 0's skin in ${skin.triangles} triangles, ` +
+        `at ${(skin.errorMeters * 1000).toFixed(2)} mm of error`,
+    );
+  }
 
   if (fitted) {
     console.warn(

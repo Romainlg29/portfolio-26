@@ -24,6 +24,7 @@ import {
 } from "three/tsl";
 import { MeshStandardNodeMaterial, type Node } from "three/webgpu";
 import { engineGlow } from "@/hangar/engineGlow";
+import { flameGleam, isMirror } from "@/hangar/flameGleam";
 import {
   plainColor,
   plainNormals,
@@ -95,6 +96,9 @@ const edgeError = (): Node<"vec3"> =>
     .normalize()
     .sub(normalView);
 
+/** What any paint reflects of a light straight ahead of it. */
+const PAINT_SHINE = 0.04;
+
 /** Something of the material being drawn, by its name there. */
 const own = <Type extends string>(name: string, type: Type): Node<Type> =>
   materialReference(name, type) as unknown as Node<Type>;
@@ -134,18 +138,28 @@ const createNodes = () => {
   const facing = bent.transformDirection(cameraWorldMatrix);
   const flames = engineGlow(facing, true);
   const flood = facing.y.saturate().add(FLOOD_WRAP);
-  const lampLight = color.mul(
-    own("_lampColor", "vec3")
-      .mul(varying(lampShare))
-      .add(own("_floodColor", "vec3").mul(flood))
-      .add(flames),
+  const roughness = relief.y.mul(paint.a);
+  const metalness = relief.z.mul(surface.x);
+  const openness = varying(surface.y.mul(surface.w.mul(bayOpening).oneMinus()));
+  const gleam = flameGleam(
+    facing,
+    roughness,
+    mix(vec3(PAINT_SHINE), color, metalness),
   );
+  const lampLight = color
+    .mul(
+      own("_lampColor", "vec3")
+        .mul(varying(lampShare))
+        .add(own("_floodColor", "vec3").mul(flood))
+        .add(flames.mul(openness).mul(isMirror(roughness).oneMinus())),
+    )
+    .add(gleam.mul(openness));
 
   return {
     color,
-    roughness: relief.y.mul(paint.a),
-    metalness: relief.z.mul(surface.x),
-    openness: varying(surface.y.mul(surface.w.mul(bayOpening).oneMinus())),
+    roughness,
+    metalness,
+    openness,
     normal: bent,
     lampLight,
     /** For what glows by itself too, a button's legend */

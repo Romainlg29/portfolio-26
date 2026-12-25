@@ -11,9 +11,8 @@ import { countTriangles, fitTriangles } from "./fit.js";
 import { joinStatic } from "./join.js";
 import { makeCockpitPlain } from "./plainCockpit.js";
 import { shareRepeats } from "./repeats.js";
+import { takeSkin } from "./skin.js";
 import { compressTextures } from "./textures.js";
-
-const NORMAL_BITS = 8;
 
 /** Reads what Blender wrote, or what the page has, and packs it for the page. */
 export const createIO = async () => {
@@ -28,12 +27,12 @@ export const createIO = async () => {
   return {
     read: async (file) => io.readBinary(unpack(await readFile(file))),
     /** @param {import("./levels.js").Level} level */
-    write: async (file, document, { positionExponent, partExponent, texcoordExponent, colorStep }) => {
+    write: async (file, document, { positionExponent, partExponent, texcoordExponent, normalBits, colorStep }) => {
       const precision = {
         positionExponent: (meters) =>
           Math.min(positionExponent, Math.ceil(Math.log2(meters)) - partExponent),
         texcoordExponents: { TEXCOORD_0: texcoordExponent },
-        normalBits: NORMAL_BITS,
+        normalBits,
         colorStep,
       };
 
@@ -54,11 +53,16 @@ const cleaned = () => [
  * @param {string} to
  * @param {import("./levels.js").Level} level
  * @param {number} index Which level it is; 0 for the stores
+ * @param {string} finest What Blender wrote of level 0, for a level with its skin
  */
-export const optimize = async (from, to, level, index) => {
+export const optimize = async (from, to, level, index, finest) => {
   const io = await createIO();
   const document = await io.read(from);
   const before = { bytes: (await stat(from)).size, triangles: countTriangles(document) };
+
+  const skin = level.skinTriangles
+    ? await takeSkin(document, await io.read(finest), level.skinTriangles)
+    : null;
 
   if (level.hasPlainCockpit) makeCockpitPlain(document);
   if (level.isPlan) dropFinish(document);
@@ -83,6 +87,7 @@ export const optimize = async (from, to, level, index) => {
   return {
     before,
     after: { bytes: (await stat(to)).size, triangles: countTriangles(document) },
+    skin,
     fitted,
     repeats,
     mirrored,

@@ -2,6 +2,7 @@ import { Fn } from "three/tsl";
 import type { Node, NodeBuilder } from "three/webgpu";
 import type { Lighting } from "./Lighting";
 import { roomDirection } from "./roomDirection";
+import { fireStrength } from "./tunnelFire";
 
 /** How a material tells its environment where it looks: a gleam or a glow. */
 type DirectionContext = {
@@ -16,6 +17,9 @@ const STRIPS_BY_DAY = 0.2;
 
 /** Of the floor's light, what is lost straight down, where the jet shades it. */
 const SHADE_UNDER = 0.9;
+
+/** Of the strips' light, what an eye loses that has the reheat before it. */
+const DAZZLED = 0.6;
 
 /**
  * The light on the jet: the hangar's, held back for it to be a silhouette, a
@@ -40,6 +44,7 @@ export const lightTheJet = (lighting: Lighting): Node<"vec3"> => {
     return light
       .mul(light)
       .div(light.add(CONTRAST))
+      .mul(fireStrength.min(1).mul(DAZZLED).oneMinus())
       .add(glow)
       .add(bounce.mul(seen).mul(lit));
   })();

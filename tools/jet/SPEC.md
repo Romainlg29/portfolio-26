@@ -91,9 +91,12 @@ on them.
 | --- | --- | --- | --- |
 | 0 | up to 400,000 | 4 MB | the hangar on a desktop, the cockpit |
 | 1 | 120,000 | 1.3 MB | the hangar on a phone, a close chase |
-| 2 | 30,000 | 200 kB | the opponent, a few lengths away |
+| 2 | 34,000 | 260 kB | the opponent, a few lengths away |
 | 3 | 6,000 | 110 kB | past 500 m |
 | 4 | 600 | 15 kB | a speck, shadows |
+
+Levels 1 and 2 take their skin from what Blender wrote of level 0 (`pipeline/skin.js`), so `jet-0.glb` must be in the raw
+folder when they are built.
 
 The download is the file through brotli, as nginx sends it; the file itself is about three times that.
 

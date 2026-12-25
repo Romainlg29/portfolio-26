@@ -2,6 +2,7 @@ import type { VolumePass } from "@aeronautic/core";
 import {
   Color,
   CustomBlending,
+  Group,
   HalfFloatType,
   LinearMipmapLinearFilter,
   LinearSRGBColorSpace,
@@ -28,6 +29,7 @@ import {
   textureSize,
   uniform,
   vec2,
+  vec3,
   vec4,
 } from "three/tsl";
 import {
@@ -36,6 +38,7 @@ import {
   type WebGPURenderer,
 } from "three/webgpu";
 import { deepenOrange } from "@/hangar";
+import { flameDepth } from "./flameDepth";
 
 /** Mipmaps up a flame is read again, for what an eye or a lens spreads. */
 const GLARES = [
@@ -43,10 +46,13 @@ const GLARES = [
   { level: 4, share: 0.03 },
 ] as const;
 /**
- * How much nearer than it is a thing must be to hide a plume: the coarser jet
- * in the depth has petals that stand a little out of these nozzles.
+ * How much nearer than it is a thing must be to hide a plume from the march,
+ * which sees the coarser jet, a few pixels at a time. What is as near as the
+ * petals is left to the window's own depth: see `flameDepth`.
  */
-const BEHIND = 0.98;
+const BEHIND = 0.92;
+/** And how far round a point all must hide it, in pixels of that depth. */
+const HIDDEN_ROUND = 1.6;
 /** After all that is seen through. */
 const DRAWN_LAST = 20;
 
@@ -74,12 +80,8 @@ const SOFTENED = [
   [0.6, 0.6],
 ] as const;
 
-/** The plumes of a picture, and their glare. */
-export const readPlumes = (
-  picture: Texture,
-  place: Node<"vec2">,
-  strength: Node<"float">,
-): Node<"vec4"> => {
+/** The plumes of a picture, without the comb of their march. */
+const readFlames = (picture: Texture, place: Node<"vec2">): Node<"vec4"> => {
   const size = textureSize(
     texture(picture),
     int(0),
@@ -93,7 +95,12 @@ export const readPlumes = (
     read = read.add(texture(picture, beside, 0).mul(1 / SOFTENED.length));
   }
 
-  let light: Node<"vec3"> = read.rgb;
+  return read;
+};
+
+/** What an eye or a lens spreads of them, over what stands before them too. */
+const readGlare = (picture: Texture, place: Node<"vec2">): Node<"vec3"> => {
+  let light: Node<"vec3"> = vec3(0);
 
   for (const { level, share } of GLARES) {
     light = light.add(
@@ -101,7 +108,49 @@ export const readPlumes = (
     );
   }
 
-  return vec4(light, read.a).mul(strength);
+  return light;
+};
+
+/** The plumes of a picture, and their glare. */
+export const readPlumes = (
+  picture: Texture,
+  place: Node<"vec2">,
+  strength: Node<"float">,
+): Node<"vec4"> =>
+  readFlames(picture, place)
+    .add(vec4(readGlare(picture, place), 0))
+    .mul(strength);
+
+/** A picture laid over the whole window, that hides what its alpha says. */
+const createOverlay = (
+  name: string,
+  picture: Node<"vec4">,
+  depth: Node<"float"> | null,
+): Mesh => {
+  const material = new MeshBasicNodeMaterial({
+    transparent: true,
+    depthTest: depth !== null,
+    depthWrite: false,
+    blending: CustomBlending,
+    blendSrc: OneFactor,
+    blendDst: OneMinusSrcAlphaFactor,
+    blendSrcAlpha: OneFactor,
+    blendDstAlpha: OneMinusSrcAlphaFactor,
+  });
+
+  material.name = name;
+  material.vertexNode = vec4(positionGeometry.xy, 0, 1);
+  material.depthNode = depth;
+  // As it is, less than no blue too: see `emberColor`
+  material.fragmentNode = picture;
+
+  const overlay = new Mesh(new PlaneGeometry(2, 2), material);
+
+  overlay.name = name;
+  overlay.frustumCulled = false;
+  overlay.renderOrder = DRAWN_LAST;
+
+  return overlay;
 };
 
 /** How far hot air moves what is seen through it, as a share of the window. */
@@ -148,7 +197,7 @@ export class PlumeView {
   readonly scene = new Scene();
   readonly target = createPlumeTarget();
   /** What lays them over the scene */
-  readonly overlay: Mesh;
+  readonly overlay = new Group();
   /** How much of them is seen: a cold engine has none */
   readonly strength = uniform(0);
   /** Off for a camera with nothing before the nozzles */
@@ -164,26 +213,12 @@ export class PlumeView {
   constructor(scale: number, hasShimmer: boolean) {
     this._scale = scale;
 
-    const material = new MeshBasicNodeMaterial({
-      transparent: true,
-      depthTest: false,
-      depthWrite: false,
-      blending: CustomBlending,
-      blendSrc: OneFactor,
-      blendDst: OneMinusSrcAlphaFactor,
-      blendSrcAlpha: OneFactor,
-      blendDstAlpha: OneMinusSrcAlphaFactor,
-    });
-
-    material.name = "Plumes_Overlay";
-    material.vertexNode = vec4(positionGeometry.xy, 0, 1);
-    // As it is, less than no blue too: see `emberColor`
-    material.fragmentNode = this._layOver(hasShimmer);
-    this.overlay = new Mesh(new PlaneGeometry(2, 2), material);
     this.overlay.name = "Plumes_Overlay";
-    this.overlay.frustumCulled = false;
-    this.overlay.renderOrder = DRAWN_LAST;
     this.overlay.visible = false;
+    this.overlay.add(
+      createOverlay("Plumes_Flames", this._layOver(hasShimmer), flameDepth()),
+      createOverlay("Plumes_Glare", this._spread(), null),
+    );
   }
 
   /**
@@ -193,14 +228,17 @@ export class PlumeView {
   passBehind(depth: Texture): VolumePass {
     const hiding = texture(depth);
     // One less the depth goes as one over the distance
-    const sample = (place: Node<"vec2">): Node<"vec4"> =>
-      vec4(
-        hiding
-          .sample(place)
-          .x.oneMinus()
-          .mul(this._isHidden.mul(BEHIND))
-          .oneMinus(),
+    const sample = (place: Node<"vec2">): Node<"vec4"> => {
+      const size = textureSize(hiding, int(0)) as unknown as Node<"ivec2">;
+      const texel = vec2(HIDDEN_ROUND).div(vec2(size));
+      const at = (across: number, down: number): Node<"float"> =>
+        hiding.sample(place.add(texel.mul(vec2(across, down)))).x;
+      const farthest = at(1, 0).max(at(-1, 0)).max(at(0, 1)).max(at(0, -1));
+
+      return vec4(
+        farthest.oneMinus().mul(this._isHidden.mul(BEHIND)).oneMinus(),
       );
+    };
 
     return {
       scene: this.scene,
@@ -247,8 +285,10 @@ export class PlumeView {
 
   dispose(): void {
     this.target.dispose();
-    this.overlay.geometry.dispose();
-    (this.overlay.material as MeshBasicNodeMaterial).dispose();
+    for (const { geometry, material } of this.overlay.children as Mesh[]) {
+      geometry.dispose();
+      (material as MeshBasicNodeMaterial).dispose();
+    }
   }
 
   /** What is laid over the scene, and in its alpha what that hides of it. */
@@ -259,14 +299,22 @@ export class PlumeView {
       const moved = hasShimmer
         ? shimmerAt(picture, screenUV, this._seconds)
         : vec2(0);
-      const flames = readPlumes(
-        picture,
-        screenUV.add(moved),
-        this.strength,
-      ).toVar();
+      const flames = readFlames(picture, screenUV.add(moved))
+        .mul(this.strength)
+        .toVar();
 
       return vec4(deepenOrange(flames.rgb), flames.a);
     })();
+  }
+
+  /** Their glare, which is before all that they stand behind. */
+  protected _spread(): Node<"vec4"> {
+    return vec4(
+      deepenOrange(
+        readGlare(this.target.texture, screenUV).mul(this.strength).toVar(),
+      ),
+      0,
+    );
   }
 
   /** @hot */

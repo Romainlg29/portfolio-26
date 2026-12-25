@@ -17,6 +17,9 @@ const MEGABYTE = 1000 * KILOBYTE;
  * @property {number} partExponent Of two: a small part has as many steps across
  * @property {number} texcoordExponent Of two, the step of a texture's side
  * @property {number} colorStep Of 255: how finely a point's tint and shade are told
+ * @property {number} normalBits Of each of a direction's two numbers
+ * @property {number} [skinTriangles] Of the skin it takes from level 0: Blender's
+ *   own has dents where a lamp is seen in it
  * @property {number} switchMeters How far off it is first seen
  * @property {boolean} [hasPlainCockpit] Whether its cockpit has no textures:
  *   the page only shows it through a shut canopy
@@ -39,6 +42,7 @@ export const LEVELS = [
     partExponent: 12,
     texcoordExponent: -14,
     colorStep: 1,
+    normalBits: 8,
     switchMeters: 0,
   },
   {
@@ -53,11 +57,13 @@ export const LEVELS = [
     partExponent: 13,
     texcoordExponent: -13,
     colorStep: 1,
+    normalBits: 10,
+    skinTriangles: 27_000,
     switchMeters: 25,
   },
   {
-    triangles: 30_000,
-    bytes: 200 * KILOBYTE,
+    triangles: 34_000,
+    bytes: 260 * KILOBYTE,
     drawCalls: 200,
     textureMegabytes: 28,
     skinPixels: 1024,
@@ -67,6 +73,8 @@ export const LEVELS = [
     partExponent: 12,
     texcoordExponent: -11,
     colorStep: 3,
+    normalBits: 10,
+    skinTriangles: 14_600,
     hasPlainCockpit: true,
     switchMeters: 80,
   },
@@ -82,6 +90,7 @@ export const LEVELS = [
     partExponent: 10,
     texcoordExponent: -11,
     colorStep: 3,
+    normalBits: 8,
     switchMeters: 500,
   },
   {
@@ -96,6 +105,7 @@ export const LEVELS = [
     partExponent: 10,
     texcoordExponent: -10,
     colorStep: 3,
+    normalBits: 8,
     switchMeters: 2000,
   },
 ];

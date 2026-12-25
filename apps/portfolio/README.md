@@ -139,6 +139,17 @@ the client: only the JSON it fetched is.
   hides them is `LampDepth`. They light the hangar and the jet by one formula, a
   line of light with no shadow, in the baked materials (`engineGlow`): the jet
   by the nearer engine's, the room by the two as one, on the stronger's side.
+  The jet's paint takes nearly all that falls on it, so most of what is seen of
+  them on it is mirrored along the skin (`flameGleam`), in the canopy's mirrors
+  too. What the jet hides from itself is a rule of thumb (`pastHull`), and the
+  strips' light on it is held back while it burns, as an eye would.
+- The march is cut by the small depth only where something stands well before the
+  flames, and a little less than it hides. The petals and the wings cut them in
+  the overlay, which is tested against the window's own depth at the place where
+  each ray meets a flame (`flameDepth`): no stair at half the size. Their glare is
+  a draw of its own, as it spreads over what stands before them.
+- The library lights a flame over a quarter of a second, and the steel is lit at
+  once, so a plume is given a throttle that is past that (`plumeThrottle`).
   The floor reflects two plain cones for them (`ReflectedFlames`), drawn again
   only when the throttle has changed them.
 - Behind the nozzles stands the exhaust tunnel, as in a hush house (`TUNNEL`).
@@ -332,10 +343,10 @@ itself but the plan on the monitor (25 kB) and the code of the lamps and flames.
 
 | What                                      | Size    | When                                                                               |
 | ----------------------------------------- | ------- | ---------------------------------------------------------------------------------- |
-| Hangar, desk, cables, `jet-2`             | 0.59 MB | With the page                                                                      |
+| Hangar, desk, cables, `jet-2`             | 0.65 MB | With the page                                                                      |
 | The night's light, and the tunnel's plate | 0.17 MB | With the page                                                                      |
 | `jet-plan`, traced for the monitors       | 25 kB   | After the first picture                                                            |
-| `jet-1`                                   | 1.14 MB | After the first picture, unless the network is slow; else as the visitor goes near |
+| `jet-1`                                   | 1.22 MB | After the first picture, unless the network is slow; else as the visitor goes near |
 | `jet-0`                                   | 3.25 MB | At the jet, the seat and the bench of a desktop                                    |
 | `stores`                                  | 0.26 MB | At the jet, when the bay opens, or when something hangs under a wing               |
 | The day's light                           | 0.12 MB | When the doors open                                                                |
@@ -343,6 +354,9 @@ itself but the plan on the monitor (25 kB) and the code of the lamps and flames.
 - `chooseJetLevel` says which jet. `hasRoomToSpare` measures the network by the
   page's own first files: 5 megabits a second and no wish to save data, or
   nothing is fetched ahead.
+- The skin of `jet-1` and `jet-2` is level 0's, reduced by meshoptimizer with its
+  normals weighed as its shape is (`tools/jet/pipeline/skin.js`), and its normals
+  are kept in ten bits: a dent of half a degree is seen in a lamp's reflection.
 - The models' points are laid out by `tools/hangar/pipeline/pack` for brotli, and
   read back by `planes.ts` as three wants them: a third smaller than meshopt's
   codec leaves them. It is an extension of our own (`PORTFOLIO_planes`), so other
