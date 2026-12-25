@@ -17,8 +17,9 @@ import { loadDogfight } from "./combat/loadDogfight";
 import { useDogfight } from "./combat/useDogfight";
 import { HeadUpDisplay } from "./hud/HeadUpDisplay";
 import { Menu } from "./menu/Menu";
+import { MouseHint } from "./menu/MouseHint";
 import { TouchControls } from "./menu/TouchControls";
-import { useHeadDrag } from "./menu/useHeadDrag";
+import { useHeadLook } from "./menu/useHeadLook";
 import { amounts } from "./scene/amounts";
 import { createDogfightRenderer } from "./scene/createDogfightRenderer";
 import { FlightReady } from "./scene/FlightReady";
@@ -139,7 +140,7 @@ const Pilot: FC = () => {
   const showPicture = useCallback(() => setIsReady(true), []);
   const stage = useDogfight((state) => state.stage);
   const finest = Math.min(devicePixelRatio, amounts[tier].maximumPixelRatio);
-  const drag = useHeadDrag(dogfight);
+  const look = useHeadLook(dogfight);
 
   useEffect(() => {
     document.documentElement.dataset.stage = stage;
@@ -147,7 +148,7 @@ const Pilot: FC = () => {
 
   return (
     <>
-      <div className="picture" {...drag}>
+      <div className="picture" {...look}>
         <Canvas
           aria-hidden
           gl={renderer as never}
@@ -170,6 +171,7 @@ const Pilot: FC = () => {
       {isReady ? (
         <>
           <TouchControls dogfight={dogfight} />
+          <MouseHint />
           <Menu dogfight={dogfight} />
         </>
       ) : (

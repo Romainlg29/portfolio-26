@@ -38,11 +38,6 @@ export const commandRows: readonly CommandRow[] = [
     controller: "Y or triangle",
   },
   {
-    command: "lookRound",
-    name: "Look round, with a drag",
-    controller: "Right stick",
-  },
-  {
     command: "centerLook",
     name: "Look ahead, as a double click",
     controller: "",

@@ -4,11 +4,10 @@ import { useDogfight } from "../combat/useDogfight";
 import { ControlsMenu } from "./controls/ControlsMenu";
 import { SoundKey } from "./SoundKey";
 
-const goOn = (): void => useDogfight.setState({ isPaused: false });
-
 /** The menu over a fight. Only training waits behind it. */
 export const PauseMenu: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
   const isTraining = useDogfight((state) => state.mode === "training");
+  const goOn = useCallback(() => dogfight.goOn(), [dogfight]);
   const leave = useCallback(() => dogfight.leaveFight(), [dogfight]);
 
   return (

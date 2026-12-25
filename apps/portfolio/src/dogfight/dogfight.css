@@ -281,6 +281,32 @@ a {
   accent-color: var(--bright);
 }
 
+.look-settings input[type="range"] {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Where a finger looks round there is no mouse to offer */
+.mouse-hint {
+  position: fixed;
+  z-index: 1;
+  right: 0;
+  bottom: 24px;
+  left: 0;
+  margin: 0;
+  color: #8dffa4;
+  font-size: 14px;
+  text-align: center;
+  text-shadow: 0 0 4px #000;
+  pointer-events: none;
+}
+
+@media (pointer: coarse) {
+  .mouse-hint {
+    display: none;
+  }
+}
+
 .bindings {
   display: flex;
   flex-wrap: wrap;

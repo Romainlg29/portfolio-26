@@ -1,4 +1,5 @@
 import { type Command, commandOn, MENU_KEY } from "./bindings";
+import { canTakeMouse, isMouseTaken } from "./MouseLook";
 import type { Action, Demand, InputDevice } from "./PilotInput";
 import { useControls } from "./useControls";
 
@@ -42,8 +43,9 @@ const isOnPicture = ({ target }: Event): boolean =>
   target instanceof HTMLElement && target.closest(".picture") !== null;
 
 /**
- * The keys, and the mouse's buttons and wheel over the picture, by what the visitor has put on each. They are on or off, so each axis takes
- * time to travel.
+ * The keys, and the mouse's buttons and wheel over the picture, by what the
+ * visitor has put on each. They are on or off, so each axis takes time to
+ * travel.
  */
 export class Keyboard implements InputDevice {
   protected readonly _held = new Set<string>();
@@ -83,7 +85,7 @@ export class Keyboard implements InputDevice {
     demand.roll += this._travel("roll", seconds);
     demand.yaw += this._travel("yaw", seconds);
     demand.lever += this._sideOf("lever");
-    demand.isFiring ||= this.isHeld("fire");
+    demand.isFiring ||= this._isHeld("fire");
     this._wheel.WheelUp = Math.max(this._wheel.WheelUp - seconds, 0);
     this._wheel.WheelDown = Math.max(this._wheel.WheelDown - seconds, 0);
   }
@@ -131,6 +133,9 @@ export class Keyboard implements InputDevice {
 
     // Some buttons would scroll, or go back a page
     event.preventDefault();
+    // The click that gives the mouse to the picture does no more than that
+    if (canTakeMouse() && !isMouseTaken()) return;
+
     this._held.add(code);
     if (command) this._start(command);
   }
@@ -172,7 +177,7 @@ export class Keyboard implements InputDevice {
   }
 
   /** @hot */
-  isHeld(command: Command): boolean {
+  protected _isHeld(command: Command): boolean {
     for (const code of useControls.getState().bindings[command]) {
       if (this._held.has(code)) return true;
       if (code === "WheelUp" && this._wheel.WheelUp > 0) return true;
@@ -186,7 +191,7 @@ export class Keyboard implements InputDevice {
   protected _sideOf(name: keyof typeof AXES): number {
     const { more, less } = AXES[name];
 
-    return Number(this.isHeld(more)) - Number(this.isHeld(less));
+    return Number(this._isHeld(more)) - Number(this._isHeld(less));
   }
 
   /** @hot */
