@@ -48,6 +48,7 @@ const ENDINGS: Readonly<Record<Ended["ending"], Told>> = {
 export const Debrief: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
   const result = useDogfight((state) => state.result);
   const wish = useDogfight((state) => state.lastWish);
+  const mode = useDogfight((state) => state.mode);
   const isInvited = wish?.type === "join" || wish?.type === "host";
   const again = useCallback(() => {
     dogfight.returnToLobby();
@@ -67,6 +68,12 @@ export const Debrief: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
         <p>
           Your rating went from {Math.round(rating.before)} to{" "}
           <strong>{Math.round(rating.after)}</strong>.
+        </p>
+      )}
+      {wish?.type === "queue" && mode === "friendly" && (
+        <p>
+          You are both on the same network, so the fight does not count for your
+          ratings.
         </p>
       )}
       <div className="keys">

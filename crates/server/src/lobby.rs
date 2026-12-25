@@ -298,7 +298,9 @@ impl Lobby {
             let mut hall = self.hall();
 
             for pair in hall.queue.pair(now) {
-                self.match_up(&mut hall, Mode::Ranked, pair);
+                let is_at_stake = !pair[0].shares_address(&pair[1]);
+                let mode = if is_at_stake { Mode::Ranked } else { Mode::Friendly };
+                self.match_up(&mut hall, mode, pair);
             }
 
             if round % ROUNDS_BETWEEN_WORDS == 0 {
