@@ -1,3 +1,4 @@
+import { record } from "@/stats/record";
 import type { Painter } from "../Painter";
 import { layout } from "../theme";
 
@@ -114,5 +115,8 @@ export const paintRows = (
 
 /** Opens a page of another site, leaving this one as it is. */
 export const openLink = (url: string): void => {
+  const { host, pathname } = new URL(url);
+
+  record("link", { to: `${host}${pathname}` });
   window.open(url, "_blank", "noopener");
 };

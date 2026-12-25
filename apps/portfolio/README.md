@@ -298,3 +298,24 @@ a server.
 ## An article
 
 A Markdown file in `content/articles`: see the README there.
+
+## Statistics
+
+`src/stats` tells Rybbit what is done in the hangar and how it runs. It is
+fetched after the first picture and only listens to the stores, so nothing else
+knows that it is there. A local copy sends nothing: `index.html` leaves the
+script out. Page views and errors are Rybbit's own.
+
+| Event | Tells |
+| --- | --- |
+| `view`, `hangar-failed` | Hangar or text, and why the hangar gave way |
+| `hangar-ready`, `detailed-jet-ready` | Seconds and megabytes to load, by quality, renderer and graphics family |
+| `performance` | By place: frames a second, the slowest hundredth, the worst frame. Only frames in a row count, as a still picture draws none |
+| `time-spent`, `visit-summary` | Seconds in each place, and the visit in one line |
+| `engine`, `automatic-procedure`, `afterburner` | Starts and stops, by hand or not |
+| `canopy`, `weapon-bay`, `jet-light`, `control-check`, `jet-side`, `bench-group` | What is tried of the jet |
+| `store`, `loadout` | What is hung on it |
+| `cockpit-page`, `cockpit-switch`, `radar-lock`, `keypad`, `ejected` | What is tried in the seat |
+| `link`, `sound`, `red-button` | Links on the monitors, the sound, the desk's button |
+
+No event has what a visitor types. Each kind is sent 40 times a visit at most.

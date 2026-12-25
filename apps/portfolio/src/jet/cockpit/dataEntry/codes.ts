@@ -50,3 +50,10 @@ export const answerTo = (line: string): Answer => {
     words: DATES.get(line) ?? "Enter bearing-kilometres, as 045-60",
   };
 };
+
+/** Which kind of answer it was, for who counts them: a date by itself. */
+export const answerKindOf = (words: string): string => {
+  for (const [code, answer] of DATES) if (answer === words) return code;
+
+  return words.startsWith("Steerpoint set") ? "steerpoint" : "other";
+};
