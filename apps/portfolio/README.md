@@ -252,6 +252,12 @@ A shader takes a graphics card up to half a second to compile. Drawn with before
 it is ready, it holds the page still. So:
 
 - `vite/hangarPreloads.ts` asks for the code and the first files with the page.
+- three is taken file by file (`three/src`), so that what nothing uses is left
+  out, and its WebGL backend is a chunk that only a device without WebGPU
+  fetches (`createRenderer`).
+- `HangarCanvas` stands for R3F's `<Canvas>`, which knows all of three by name
+  and so ships it. An element that is no `<primitive>` has to be given to
+  `extend` there.
 - `FirstPicture` keeps R3F's loop stopped, records what the first frame would
   draw (`recordPasses`), and has all its pipelines made at once
   (`compilePasses`). Only then is anything drawn.
@@ -311,6 +317,21 @@ itself but the plan on the monitor (25 kB) and the code of the lamps and flames.
   browser gives noise for that, the jet shines with an even grey.
 - The loading screen counts what is on the way (`sentBytes`), not what it unpacks
   to. nginx sends files that are compressed at the build (`scripts/compress.ts`).
+
+## The loading screen
+
+The jet is drawn as lines where the first picture will show it, lit from nose to
+tail by what is loaded, and gives way to the jet itself.
+
+- `vite/jetLines.json` has the lines as points in the hangar, in metres, by how
+  bright they are. They were traced once from `jet-1.glb` as it is parked: its
+  outlines from the desk, and its edges. A jet of another shape needs new ones.
+- `vite/jetDrawing.ts` writes them in the page at the build, as the desk's two
+  cameras see them, so a station that is moved moves the drawing too. It asks
+  for no file, and is there with the first paint.
+- `loading.css` moves transforms and opacities only: a window that goes along
+  the jet, and what is in it as far back.
+- It takes no time of its own: the hangar is shown as soon as it is there.
 
 ## The text version
 

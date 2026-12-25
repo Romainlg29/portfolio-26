@@ -3,9 +3,22 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import { articles } from "./vite/articles.ts";
 import { assets } from "./vite/assets.ts";
+import { jetDrawing } from "./vite/jetDrawing.ts";
 import { preloadedFonts } from "./vite/fonts.ts";
 import { hangarPreloads } from "./vite/hangarPreloads.ts";
 import { prerenderedDocument } from "./vite/prerender.ts";
+
+/**
+ * Chunks of their own for what an update of the site leaves as it was, so that
+ * who comes back has them. WebGL's part of three is for who has no WebGPU.
+ */
+const LIBRARIES = [
+  { name: "three", test: /\/three\/src\/(?!renderers\/webgl-fallback)/ },
+  {
+    name: "react",
+    test: /\/node_modules\/(?:react|react-dom|scheduler|zustand|its-fine|@react-three|use-sync-external-store)\//,
+  },
+];
 
 export default defineConfig({
   plugins: [
@@ -14,6 +27,7 @@ export default defineConfig({
     articles(),
     preloadedFonts(),
     hangarPreloads(),
+    jetDrawing(),
     prerenderedDocument(),
   ],
   resolve: {
@@ -22,8 +36,10 @@ export default defineConfig({
         find: "@",
         replacement: fileURLToPath(new URL("src", import.meta.url)),
       },
-      // One three, and the one without WebGLRenderer, whoever imports it
-      { find: /^three$/, replacement: "three/webgpu" },
+      // One three, and the one without WebGLRenderer, whoever imports it. File
+      // by file, so that what nothing uses is left out
+      { find: /^three(\/webgpu)?$/, replacement: "three/src/Three.WebGPU.js" },
+      { find: /^three\/tsl$/, replacement: "three/src/Three.TSL.js" },
     ],
     dedupe: ["three", "react", "react-dom", "@react-three/fiber"],
   },
@@ -32,6 +48,9 @@ export default defineConfig({
     // The renderer alone is past the default limit, and loads after the text is on screen
     chunkSizeWarningLimit: 1800,
     // React Three Fiber names WebGLRenderer, which three/webgpu does not have
-    rolldownOptions: { checks: { importIsUndefined: false } },
+    rolldownOptions: {
+      checks: { importIsUndefined: false },
+      output: { codeSplitting: { groups: LIBRARIES } },
+    },
   },
 });

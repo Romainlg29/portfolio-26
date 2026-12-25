@@ -1,0 +1,273 @@
+/* The loading screen: the jet, drawn where the first picture will show it, and
+   lit from nose to tail as the hangar comes. Only transforms and opacities move. */
+#loading {
+  --share: 0;
+
+  position: fixed;
+  z-index: 3;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+  transition: visibility 0s 1500ms;
+}
+
+#loading::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #000;
+  transition: opacity 1000ms ease-in-out;
+}
+
+.loading-lines {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+/* The scene's camera opens its field in a window narrower than 1.244 to 1 */
+.loading-jet {
+  --window: min(100cqh, 80.36cqw);
+  --nose: -0.2;
+  --tail: 0.89;
+  --soft: 0.12;
+
+  position: absolute;
+  inset: 0;
+  transition: opacity 1000ms ease-in 300ms;
+}
+
+.when-upright {
+  display: none;
+}
+
+@media (max-aspect-ratio: 4/5) {
+  .loading-jet {
+    --window: 100cqh;
+    --nose: -0.08;
+    --tail: 0.49;
+    --soft: 0.07;
+  }
+
+  .when-wide {
+    display: none;
+  }
+
+  .when-upright {
+    display: inline;
+  }
+}
+
+.drawing {
+  position: absolute;
+  top: 50cqh;
+  left: 50cqw;
+  width: var(--window);
+  height: var(--window);
+  overflow: visible;
+  fill: none;
+  stroke: var(--bright);
+  stroke-width: 1px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* By their own names: no rule reaches them through who uses them */
+[class^="jet-"] {
+  vector-effect: non-scaling-stroke;
+}
+
+.jet-body {
+  fill: url("#jet-light");
+  stroke: none;
+}
+
+.jet-rim {
+  stroke-width: 1.4px;
+}
+
+.jet-chine {
+  opacity: 0.75;
+}
+
+.jet-sill,
+.jet-root {
+  opacity: 0.6;
+}
+
+.jet-under {
+  opacity: 0.4;
+}
+
+.jet-seam {
+  opacity: 0.28;
+}
+
+.jet-gear {
+  opacity: 0.24;
+}
+
+.drawing-unlit {
+  opacity: 0.16;
+}
+
+.drawing-lamps {
+  fill: #fff;
+  stroke: none;
+  opacity: calc(0.12 + var(--share) * 0.88);
+  transition: opacity 700ms ease-out;
+}
+
+/* A window goes along the jet, and what is in it goes back as far: it stays */
+.beam {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50cqw + var(--nose) * var(--window));
+  width: calc((var(--tail) - var(--nose) + var(--soft)) * var(--window));
+  overflow: hidden;
+  transform: translateX(calc((var(--share) - 1) * 100%));
+  transition: transform 700ms ease-out;
+  mask-image: linear-gradient(
+    90deg,
+    #000 calc(100% - var(--soft) * var(--window)),
+    transparent
+  );
+}
+
+.beam-held {
+  position: absolute;
+  inset: 0;
+  transform: translateX(calc((1 - var(--share)) * 100%));
+  transition: transform 700ms ease-out;
+}
+
+.beam-held .drawing {
+  left: calc(var(--nose) * var(--window) * -1);
+  opacity: 0.75;
+}
+
+/* The light that goes along what is lit, the same way */
+.sheen {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 25%;
+  overflow: hidden;
+  animation: sheen 3600ms linear infinite;
+  mask-image: linear-gradient(90deg, transparent, #000 70%, transparent);
+}
+
+.sheen-held {
+  position: absolute;
+  inset: 0;
+  animation: sheen-held 3600ms linear infinite;
+}
+
+.sheen .drawing {
+  stroke: #fff;
+  opacity: 1;
+}
+
+@keyframes sheen {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(500%);
+  }
+}
+
+@keyframes sheen-held {
+  from {
+    transform: translateX(100%);
+  }
+
+  to {
+    transform: translateX(-500%);
+  }
+}
+
+.loading-words {
+  position: absolute;
+  right: max(24px, env(safe-area-inset-right));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  left: max(24px, env(safe-area-inset-left));
+  transition: opacity 300ms ease-out;
+}
+
+.loading-words p {
+  margin: 0;
+}
+
+.loading-words .loading-name {
+  color: var(--bright);
+  font-size: clamp(1.75rem, 1.2rem + 2.2vw, 2.75rem);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.loading-words .loading-line {
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+#loading-progress {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.loading-track {
+  height: 1px;
+  margin-top: 22px;
+  overflow: hidden;
+  background: var(--line);
+}
+
+.loading-track::after {
+  content: "";
+  display: block;
+  height: 100%;
+  background: var(--bright);
+  transform: scaleX(var(--share));
+  transform-origin: left;
+  transition: transform 700ms ease-out;
+}
+
+/* As high as the link beside it, which is a thumb's */
+.loading-state {
+  display: flex;
+  gap: 0.75em;
+  align-items: center;
+  height: 44px;
+  color: var(--dim);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-ready] #loading {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+[data-ready] #loading::before,
+[data-ready] :is(.loading-jet, .loading-words) {
+  opacity: 0;
+}
+
+/* Only the desk is seen from where it is drawn */
+[data-ready="elsewhere"] .loading-jet {
+  transition: opacity 300ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheen {
+    display: none;
+  }
+}

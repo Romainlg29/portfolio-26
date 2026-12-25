@@ -1,18 +1,14 @@
 import { files } from "virtual:assets";
-import { ImageBitmapLoader, SRGBColorSpace, Texture } from "three";
+import { SRGBColorSpace, Texture } from "three";
 import { type GLTF, GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { planesPlugin } from "./planesPlugin";
 import { reportTransfer } from "./progress";
 import { type LightRange, readPanorama } from "./panorama";
+import { readImage } from "./readImage";
 
 const models = new Map<string, Promise<GLTF>>();
 const textures = new Map<string, Promise<Texture>>();
 const gltfLoader = new GLTFLoader().register(planesPlugin);
-/** Off the page's own thread, as the models' images are. */
-const imageLoader = new ImageBitmapLoader().setOptions({
-  colorSpaceConversion: "none",
-  premultiplyAlpha: "none",
-});
 
 const describeFile = (path: string) => {
   const file = files.get(path);
@@ -75,7 +71,7 @@ const loadOnce = (
 };
 
 const loadImage = async (url: string): Promise<Texture> => {
-  const texture = new Texture(await imageLoader.loadAsync(url));
+  const texture = new Texture(await readImage(url));
 
   texture.flipY = false;
   texture.needsUpdate = true;
@@ -103,7 +99,7 @@ export const loadEnvironment = (
   range: LightRange,
 ): Promise<Texture> =>
   loadOnce(path, async (url) => {
-    const image = await imageLoader.loadAsync(url);
+    const image = await readImage(url);
     const texture = readPanorama(image, range);
 
     image.close();
