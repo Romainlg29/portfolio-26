@@ -9,9 +9,9 @@ import {
 import type { ShownFight } from "../combat/ShownFight";
 
 /** More than two jets can launch before the first are spent. */
-const MOST = 12;
-const LENGTH_METERS = 3.2;
-const RADIUS_METERS = 0.1;
+export const MOST_MISSILES = 12;
+export const LENGTH_METERS = 3.2;
+export const RADIUS_METERS = 0.1;
 
 const NOSE = new Vector3(0, 0, -1);
 const ONE = new Vector3(1, 1, 1);
@@ -38,7 +38,7 @@ export class MissileBodies extends InstancedMesh<
     super(
       body,
       new MeshStandardMaterial({ color: 0xc9ccce, roughness: 0.5 }),
-      MOST,
+      MOST_MISSILES,
     );
     this.count = 0;
     this.frustumCulled = false;
@@ -49,7 +49,7 @@ export class MissileBodies extends InstancedMesh<
     let count = 0;
 
     for (const { follower } of missiles.values()) {
-      if (count === MOST) break;
+      if (count === MOST_MISSILES) break;
 
       along.copy(follower.velocity).normalize();
       attitude.setFromUnitVectors(NOSE, along);

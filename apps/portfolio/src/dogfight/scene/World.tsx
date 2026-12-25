@@ -2,7 +2,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useEffect } from "react";
 import type { PerspectiveCamera } from "three";
 import type { WebGPURenderer } from "three/webgpu";
-import { useQuality } from "@/quality";
+import { type QualityTier, useQuality } from "@/quality";
 import { isCalm } from "@/scene/isCalm";
 import { useInstance } from "@aeronautic/core/react";
 import type { Dogfight } from "../combat/Dogfight";
@@ -17,6 +17,7 @@ import { Clouds } from "./Clouds";
 import { Effects } from "./Effects";
 import { FIRST } from "./frames";
 import { MissileBodies } from "./MissileBodies";
+import { MissileMotors } from "./MissileMotors";
 import { Particles } from "./Particles";
 import { PilotCamera } from "./PilotCamera";
 import { Wisps } from "./Wisps";
@@ -60,16 +61,10 @@ const useEffects = (
     [particles, smokeEveryMeters],
   );
 
+  useEffect(() => theatre.connect(), [theatre]);
   useEffect(
     () =>
-      combat.onEvent((event, { side, shown }) =>
-        effects.show(event, side, shown),
-      ),
-    [effects, combat],
-  );
-  useEffect(
-    () =>
-      theatre.connect({
+      theatre.listen({
         onCut: () => effects.clear(),
         onEvent: (event) => effects.show(event, combat.side, theatre.shown),
         onFall: (wreck) => effects.explode(wreck),
@@ -79,6 +74,17 @@ const useEffects = (
   useEffect(() => showEnding(effects, dogfight), [effects, dogfight]);
 
   return effects;
+};
+
+const useMissiles = (tier: QualityTier) => {
+  const missiles = useInstance(() => new MissileBodies(), []);
+  const motors = useInstance(
+    () => new MissileMotors(tier),
+    [tier],
+    (made) => made.free(),
+  );
+
+  return { missiles, motors };
 };
 
 /**
@@ -96,7 +102,7 @@ export const World: FC<WorldProps> = ({ dogfight, theatre, display }) => {
   const clouds = useInstance(() => new Clouds(count), [count]);
   const particles = useInstance(() => new Particles(most), [most]);
   const wisps = useInstance(() => new Wisps(), []);
-  const missiles = useInstance(() => new MissileBodies(), []);
+  const { missiles, motors } = useMissiles(tier);
   const effects = useEffects(particles, smokeEveryMeters, {
     dogfight,
     theatre,
@@ -113,6 +119,9 @@ export const World: FC<WorldProps> = ({ dogfight, theatre, display }) => {
     const isStill = isPaused && mode === "training";
     const passed = isStill ? 0 : Math.min(delta, LONGEST_FRAME_SECONDS);
     const seconds = isStill ? 0 : theatre.advance(camera, passed);
+
+    theatre.pace = delta > 0 ? seconds / delta : 1;
+
     const { shown, isReplaying } = theatre;
     const { own } = shown;
     const { position } = own;
@@ -124,8 +133,11 @@ export const World: FC<WorldProps> = ({ dogfight, theatre, display }) => {
     clouds.follow(position, seconds);
     wisps.follow(own);
     particles.follow(position, seconds);
-    if (stage === "fight" || isReplaying) effects.advance(shown, seconds);
+    if (stage === "fight" || isReplaying) {
+      effects.advance(shown, seconds, !isReplaying);
+    }
     missiles.follow(shown);
+    motors.follow(shown, theatre.pace);
     display.draw(camera, seconds);
   }, FIRST);
 
@@ -138,6 +150,7 @@ export const World: FC<WorldProps> = ({ dogfight, theatre, display }) => {
       <primitive object={wisps} />
       <primitive object={particles} />
       <primitive object={missiles} />
+      <primitive object={motors} />
     </>
   );
 };

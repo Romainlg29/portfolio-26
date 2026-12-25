@@ -160,8 +160,8 @@ const Pilot: FC = () => {
           <Suspense fallback={null}>
             <World dogfight={dogfight} theatre={theatre} display={display} />
             <PilotJet combat={dogfight.combat} theatre={theatre} />
-            <OutsideJet theatre={theatre} who="foe" />
-            <OutsideJet theatre={theatre} who="own" />
+            <OutsideJet combat={dogfight.combat} theatre={theatre} who="foe" />
+            <OutsideJet combat={dogfight.combat} theatre={theatre} who="own" />
             <FlightReady onReady={showPicture} />
             {isReady && <Minders dogfight={dogfight} finest={finest} />}
           </Suspense>

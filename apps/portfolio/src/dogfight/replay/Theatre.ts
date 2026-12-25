@@ -5,6 +5,7 @@ import type { Dogfight } from "../combat/Dogfight";
 import type { ShownFight } from "../combat/ShownFight";
 import { fallenOf, isKill } from "../combat/fallenOf";
 import { useDogfight } from "../combat/useDogfight";
+import type { FightEvent } from "../net/messages";
 import { Recording } from "./Recording";
 import { Replay, type ReplayListener } from "./Replay";
 import { ReplayCamera } from "./ReplayCamera";
@@ -13,6 +14,10 @@ import { ReplayCamera } from "./ReplayCamera";
 const STARTS_AFTER_SECONDS = 2.2;
 /** Shorter ones show nothing. */
 const FEWEST_FRAMES = 45;
+
+/** Who falls in the fight itself is told by its result. */
+export type TheatreListener = Pick<ReplayListener, "onCut" | "onEvent"> &
+  Partial<ReplayListener>;
 
 /** How far the debrief moves the middle of what is left of the picture. */
 const readRoom = (): { right: number; down: number } => {
@@ -35,9 +40,11 @@ export class Theatre {
   protected readonly _recording = new Recording();
   protected readonly _camera: ReplayCamera;
   protected readonly _replay: Replay;
-  protected _listener: ReplayListener | null = null;
+  protected readonly _listeners = new Set<TheatreListener>();
   protected _isReplaying = false;
   protected _untilReplay = 0;
+  /** How fast time goes by in what is shown: slower in a replay, 0 while it waits */
+  pace = 1;
 
   constructor({ combat, rules }: Pick<Dogfight, "combat" | "rules">) {
     this._combat = combat;
@@ -50,10 +57,12 @@ export class Theatre {
       {
         onCut: () => {
           this._camera.cut();
-          this._listener?.onCut();
+          for (const listener of this._listeners) listener.onCut();
         },
-        onEvent: (event) => this._listener?.onEvent(event),
-        onFall: (wreck) => this._listener?.onFall(wreck),
+        onEvent: (event) => this._tell(event),
+        onFall: (wreck) => {
+          for (const listener of this._listeners) listener.onFall?.(wreck);
+        },
       },
       groundHeight,
     );
@@ -68,15 +77,25 @@ export class Theatre {
   }
 
   /**
-   * Records from now on.
-   * @param listener Shows what happens in a replay
+   * Tells of all that happens in what is shown, be it now or in a replay.
    * @returns How to stop
    */
-  connect(listener: ReplayListener): () => void {
-    this._listener = listener;
+  listen(listener: TheatreListener): () => void {
+    this._listeners.add(listener);
 
+    return () => this._listeners.delete(listener);
+  }
+
+  /**
+   * Records from now on.
+   * @returns How to stop
+   */
+  connect(): () => void {
     const stops = [
-      this._combat.onEvent((event) => this._recording.tell(event)),
+      this._combat.onEvent((event) => {
+        this._recording.tell(event);
+        this._tell(event);
+      }),
       useDogfight.subscribe(({ stage, result }, before) => {
         if (stage === "fight" && before.stage !== "fight") {
           this._recording.clear();
@@ -89,7 +108,6 @@ export class Theatre {
 
     return () => {
       for (const stop of stops) stop();
-      this._listener = null;
     };
   }
 
@@ -128,6 +146,10 @@ export class Theatre {
     this._camera.place(camera, this._replay, seconds);
   }
 
+  protected _tell(event: FightEvent): void {
+    for (const listener of this._listeners) listener.onEvent(event);
+  }
+
   /** @hot */
   protected _isDue(seconds: number): boolean {
     this._untilReplay -= seconds;
@@ -155,7 +177,7 @@ export class Theatre {
 
     this._isReplaying = false;
     this._camera.leave(camera);
-    this._listener?.onCut();
+    for (const listener of this._listeners) listener.onCut();
     useDogfight.setState({ isReplaying: false });
   }
 }

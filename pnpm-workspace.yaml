@@ -10,7 +10,9 @@ minimumReleaseAgeExclude:
   - "@aeronautic/afterburner@1.0.0-beta.0"
   - "@aeronautic/controls@1.0.0-beta.0"
   - "@aeronautic/core@1.0.0-beta.0"
+  - "@aeronautic/countermeasures@1.0.0-beta.0"
   - "@aeronautic/lights@1.0.0-beta.0"
+  - "@aeronautic/wing-vapor@1.0.0-beta.0"
 
 # Refuse a version whose trust evidence is weaker than an earlier release
 trustPolicy: no-downgrade

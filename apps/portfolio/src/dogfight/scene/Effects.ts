@@ -11,10 +11,8 @@ const MUZZLE_METERS_PER_SECOND = 1050;
 const SPREAD = 0.0025;
 /** Beside the cockpit, in the jet's own frame. */
 const MUZZLE = new Vector3(0.95, 0.35, -4.2);
-const BELLY = new Vector3(0, -0.4, 3);
 const TAIL = new Vector3(0, 0.1, 7);
 
-const FLARES_A_DECOY = 3;
 /** Under this much health it trails smoke. */
 const SMOKES_UNDER_HEALTH = 55;
 const SECONDS_BETWEEN_DAMAGE_SMOKE = 0.05;
@@ -46,7 +44,7 @@ export class Effects {
   /** Where each missile last left smoke */
   protected readonly _trails = new Map<number, Vector3>();
   protected readonly _untilRound = { own: 0, foe: 0 };
-  protected readonly _untilVapour = { own: 0, foe: 0 };
+  protected _untilVapour = 0;
   protected readonly _untilSmoke = { own: 0, foe: 0 };
 
   constructor(particles: Particles, smokeEveryMeters: number) {
@@ -60,9 +58,18 @@ export class Effects {
     this._trails.clear();
   }
 
-  /** @hot */
-  advance({ own, foe, missiles }: ShownFight, seconds: number): void {
+  /**
+   * @param isFromSeat Whether the visitor's jet is seen from its seat: right
+   *   over the wings, `WingVapour` would fill the picture
+   * @hot
+   */
+  advance(
+    { own, foe, missiles }: ShownFight,
+    seconds: number,
+    isFromSeat: boolean,
+  ): void {
     if (own.isSeen) this._tend("own", own, seconds);
+    if (own.isSeen && isFromSeat) this._wring(own, seconds);
     if (foe.isSeen) this._tend("foe", foe, seconds);
     this._trail(missiles);
   }
@@ -71,7 +78,6 @@ export class Effects {
   protected _tend(who: "own" | "foe", jet: ShownJet, seconds: number): void {
     if (jet.isFiring) this._shoot(who, jet, seconds);
     this._smoulder(who, jet, seconds);
-    this._wring(who, jet, seconds);
   }
 
   /** The end of a jet. */
@@ -126,17 +132,13 @@ export class Effects {
    * @hot
    */
   protected _wring(
-    who: "own" | "foe",
     { position, attitude, velocity, loadFactor }: ShownJet,
     seconds: number,
   ): void {
-    this._untilVapour[who] -= velocity.length() * seconds;
-    if (loadFactor < TIPS_SHOW_AT_G || this._untilVapour[who] > 0) return;
+    this._untilVapour -= velocity.length() * seconds;
+    if (loadFactor < TIPS_SHOW_AT_G || this._untilVapour > 0) return;
 
-    this._untilVapour[who] = Math.max(
-      this._untilVapour[who] + VAPOUR_EVERY_METERS,
-      0,
-    );
+    this._untilVapour = Math.max(this._untilVapour + VAPOUR_EVERY_METERS, 0);
     // Nearly at rest, and still along the way that it came
     flight.copy(velocity).multiplyScalar(0.02);
     for (const tip of WING_TIPS) {
@@ -219,9 +221,6 @@ export class Effects {
    */
   show(event: FightEvent, side: Side, { own, foe }: ShownFight): void {
     switch (event.type) {
-      case "decoyReleased":
-        this._releaseFlares(event.by === side ? own : foe);
-        break;
       case "hit": {
         const struck = event.on === side ? own : foe;
 
@@ -237,7 +236,8 @@ export class Effects {
         break;
       }
       case "launched":
-        // Its trail tells
+      case "decoyReleased":
+        // Its trail tells, and `Flares` shows them
         break;
     }
   }
@@ -246,18 +246,6 @@ export class Effects {
     flight.set(0, 0, 0);
     this._particles.emit(particleKinds.fireball, position, flight);
     this._particles.emit(particleKinds.blackSmoke, position, flight);
-  }
-
-  protected _releaseFlares({ position, attitude, velocity }: ShownJet): void {
-    for (let i = 0; i < FLARES_A_DECOY; i += 1) {
-      place.copy(BELLY).applyQuaternion(attitude).add(position);
-      flight
-        .set((i - 1) * 22 + eitherWay() * 5, -24, eitherWay() * 6)
-        .applyQuaternion(attitude)
-        .add(velocity);
-      this._particles.emit(particleKinds.flare, place, flight);
-      this._particles.emit(particleKinds.flareSmoke, place, flight);
-    }
   }
 }
 
