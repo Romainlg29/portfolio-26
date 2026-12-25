@@ -1,7 +1,6 @@
 import {
   atan,
   cameraWorldMatrix,
-  dot,
   float,
   Fn,
   fwidth,
@@ -21,7 +20,7 @@ import {
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { emberColor } from "./emberColor";
 import type { Lighting } from "./Lighting";
-import { lipHeatOn, lipPaint, spliceAt } from "./tunnelSteel";
+import { lipHeatOn, lipPaint, spliceAt, toSplice } from "./tunnelSteel";
 import {
   fireDepth,
   fireSeconds,
@@ -29,18 +28,28 @@ import {
   lipHeat,
   TUNNEL,
 } from "./tunnelFire";
+import { workLight } from "./workLamps";
 
 /** Scorched steel. */
 const STEEL = vec3(0.05, 0.047, 0.045);
 /** What of the hangar's light finds its way in, for the mouth to have a shape. */
 const NIGHT = 0.012;
 const LAMP = vec3(1, 0.62, 0.3).mul(0.0065);
-/** The two lamps over the plate, from the lip, and what it gets of them. */
-const TO_FLOODS = vec3(0, 0.79, -0.61);
-const FLOODS = vec3(1, 0.74, 0.46).mul(0.13);
+/** Of the two lamps over the plate: scale and heat's colours shine a little. */
+const LIP_GAIN = 2.4;
 /** The liner's holes: how far apart, and how large of that. */
 const HOLE_PITCH_METERS = 0.062;
 const HOLE_RADIUS = 0.3;
+const ROW_METERS = HOLE_PITCH_METERS * 0.87;
+/** A whole number, or the rows would not meet where the angle comes round. */
+const HOLES_AROUND = Math.round(
+  (Math.PI * 2 * TUNNEL.radiusMeters) / HOLE_PITCH_METERS,
+);
+const HOLE_RADIANS = (Math.PI * 2) / HOLES_AROUND;
+/** No hole's middle is nearer than this to a rib, a strap, or the lip. */
+const FROM_RIB_METERS = 0.115;
+const FROM_STRAP_METERS = 0.085;
+const FROM_LIP_METERS = 0.49;
 /**
  * The light its steel sends back, by how deep it is: some at the mouth, none a
  * little farther in, and most where the fire ends.
@@ -54,6 +63,11 @@ const HEART_STARTS_METERS = TUNNEL.lengthMeters + 0.06;
 const LIP_ENERGY = 0.52;
 /** The lip faces the cold air: of the fire's light, what it takes. */
 const LIP_FIRE = 0.16;
+/** It is too cold there to glow much: the light is seen on its own colours. */
+const LIP_LIGHT = vec3(1, 0.26, 0.04).mul(7);
+const LIP_EMBER = 0.55;
+/** What the plate round it sends back, on the side no flame sees. */
+const LIP_BOUNCE = 0.02;
 const RIB_ENERGY = 0.22;
 /** The lip, from the throat round to its crown and the plate. */
 const THROAT_METERS = 1.72;
@@ -71,43 +85,59 @@ export type TunnelPlace = {
   toRib: Node<"float">;
 };
 
+/** To the nearest rib from a depth: before it, less than 0. */
+const toRibAt = (depth: Node<"float">): Node<"float"> =>
+  depth
+    .div(TUNNEL.ribPitchMeters)
+    .add(0.5)
+    .fract()
+    .sub(0.5)
+    .mul(TUNNEL.ribPitchMeters);
+
 const placeInTunnel = (): TunnelPlace => {
   const depth = positionWorld.z.sub(TUNNEL.mouthMeters).toVar();
   const offset = positionWorld.xy.sub(vec2(0, TUNNEL.heightMeters)).toVar();
-  const pitches = depth.div(TUNNEL.ribPitchMeters).add(0.5);
 
   return {
     depth,
     offset,
     radius: length(offset).toVar(),
     angle: atan(offset.y, offset.x).toVar(),
-    toRib: pitches.fract().sub(0.5).mul(TUNNEL.ribPitchMeters).toVar(),
+    toRib: toRibAt(depth).toVar(),
   };
 };
 
-/** Holes in rows, even grey from where they are too small to be told apart. */
-const perforation = ({ depth, angle }: TunnelPlace): Node<"float"> => {
-  const row = depth.div(HOLE_PITCH_METERS * 0.87).toVar();
-  const around = angle.mul(TUNNEL.radiusMeters / HOLE_PITCH_METERS);
-  const staggered = around.add(row.floor().mod(2).mul(0.5));
-  const away = length(vec2(staggered.fract(), row.fract()).sub(0.5));
+/**
+ * Holes in rows, even grey from where they are too small to be told apart.
+ * Each is there whole or not at all, by where its middle is: rows cut through
+ * by a rib's edge had teeth.
+ */
+const holesAt = ({ depth, angle }: TunnelPlace): Node<"float"> => {
+  const row = depth.div(ROW_METERS).toVar();
+  const shift = row.floor().mod(2).mul(0.5).toVar();
+  const around = angle.div(HOLE_RADIANS).add(shift).toVar();
+  const away = length(vec2(around.fract(), row.fract()).sub(0.5));
   // The angle jumps by a turn on one side: the depth tells how far off it is
   const blur = fwidth(row).add(length(fwidth(positionWorld.xy)).mul(6));
-  const plain = smoothstep(0.35, 0.9, blur);
   const hole = smoothstep(HOLE_RADIUS + 0.08, HOLE_RADIUS - 0.08, away);
+  const middle = {
+    depth: row.floor().add(0.5).mul(ROW_METERS).toVar(),
+    angle: around.floor().add(0.5).sub(shift).mul(HOLE_RADIANS),
+  };
+  const isWhole = toRibAt(middle.depth)
+    .abs()
+    .greaterThan(FROM_RIB_METERS)
+    .and(middle.depth.greaterThan(FROM_LIP_METERS))
+    .and(toSplice(middle.angle).abs().greaterThan(FROM_STRAP_METERS));
 
-  return mix(hole, float(0.3), plain);
+  return mix(hole, float(0.3), smoothstep(0.35, 0.9, blur)).mul(
+    isWhole.select(1, 0),
+  );
 };
 
-/** Where the holes are: between the ribs. */
+/** Where the straps are: between the ribs. */
 const linerAt = ({ depth, toRib }: TunnelPlace): Node<"float"> =>
   smoothstep(0.07, 0.09, toRib.abs()).mul(smoothstep(0.42, 0.46, depth));
-
-/** The holes, but under the straps that join the liner's sheets. */
-const holesAt = (place: TunnelPlace): Node<"float"> =>
-  perforation(place)
-    .mul(linerAt(place))
-    .mul(spliceAt(place).abs().mul(3).saturate().oneMinus());
 
 /** Its paint: soot in streaks, tempered at the lip, holes between the ribs. */
 const paintOf = (place: TunnelPlace): Node<"vec3"> => {
@@ -179,7 +209,11 @@ const fireOn = (place: TunnelPlace): Node<"float"> => {
     .mul(0.025)
     .add(sin(depth.mul(4.7).sub(fireSeconds.mul(34.7))).mul(0.018))
     .add(1);
-  const reached = smoothstep(fireDepth.sub(1.6), fireDepth, depth).oneMinus();
+  const reached = smoothstep(
+    fireDepth.sub(0.7),
+    fireDepth.add(0.3),
+    depth,
+  ).oneMinus();
   const inward = depth.max(0);
   const along = inward
     .mul(-FIRE.fades)
@@ -257,20 +291,31 @@ export class TunnelMaterial extends MeshBasicNodeMaterial {
     const light = Fn(() => {
       const place = placeInTunnel();
       const paint = paintOf(place).toVar();
-      const onLip = smoothstep(0.35, -0.02, place.depth);
+      const onLip = smoothstep(0.35, -0.02, place.depth).toVar();
       const lamps = vec3(NIGHT).add(lampPools(place));
       const glow = vec3(0).toVar();
 
       If(fireStrength.add(lipHeat).greaterThan(0), () => {
-        const onSteel = fireOn(place)
+        const fire = fireOn(place).toVar();
+        const onSteel = fire
           .mul(holesAt(place).mul(0.85).oneMinus())
+          .mul(mix(float(1), float(LIP_EMBER), onLip))
           .add(heatOfMetal(place))
           .mul(scorched(place));
 
-        glow.assign(emberColor(onSteel.add(heatOfEnd(place))));
+        glow.assign(
+          emberColor(onSteel.add(heatOfEnd(place))).add(
+            paint
+              .mul(LIP_LIGHT)
+              .mul(fire.add(fireStrength.mul(LIP_BOUNCE)))
+              .mul(onLip),
+          ),
+        );
       });
 
-      const lit = dot(normalWorld, TO_FLOODS).max(0).mul(onLip).mul(FLOODS);
+      const lit = workLight(positionWorld, normalWorld)
+        .mul(onLip)
+        .mul(lighting.mood.lamps.mul(LIP_GAIN));
 
       return paint
         .mul(lamps.add(lit))

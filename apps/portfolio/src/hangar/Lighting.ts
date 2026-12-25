@@ -7,21 +7,32 @@ import {
   RGBAFormat,
   type Texture,
 } from "three";
-import { Fn, If, mix, pmremTexture, texture, uniform, uv } from "three/tsl";
+import {
+  Fn,
+  If,
+  mix,
+  pmremTexture,
+  positionWorld,
+  texture,
+  uniform,
+  uv,
+} from "three/tsl";
 import type { Node } from "three/webgpu";
 import { loadEnvironment, loadNumbers, loadTexture } from "@/loading";
 import { once } from "@/scene/once";
 import { Mood } from "./Mood";
 import { lampsLeft } from "./tunnelFire";
+import { workLightOnFloor } from "./workLamps";
 
 const FOLDER = "/textures/hangar";
 const FLOOR_OCCLUSION = `${FOLDER}/floor_ao.avif`;
 const TUNNEL_PLATE = `${FOLDER}/tunnel_plate.avif`;
 const LIGHTMAP_UV = 1;
+const FLOOR = "floor";
 /** Of the baked day, what the room takes: the gap is bright, not the walls. */
 const DAY_SHARES = new Map([
   ["hangar", 0.14],
-  ["floor", 0.3],
+  [FLOOR, 0.3],
 ]);
 
 /** Half of a light as bright as this is left on the doors, and less of less. */
@@ -154,10 +165,14 @@ export class Lighting {
 
     this._dayMaps.set(dayLight, name);
 
-    return this._between(
+    const light = this._between(
       nightLight.rgb.mul(this._nightScale(name, lit.scale)),
       fallOff(day, isByTheGap),
     );
+
+    return name === FLOOR
+      ? light.add(workLightOnFloor(positionWorld).mul(this.mood.lamps))
+      : light;
   }
 
   /**

@@ -9,7 +9,14 @@ import {
 
 const FRAME_SECONDS = 1 / 60;
 
-const DARK = { reheatShare: 0, flash: 0, heatShare: 0, seconds: 0, dip: 0 };
+const NO_FLAME = { light: 0, meters: 0 };
+const DARK = {
+  left: NO_FLAME,
+  right: NO_FLAME,
+  heatShare: 0,
+  seconds: 0,
+  dip: 0,
+};
 
 /** Counts the flashes seen while something moves the reheat. */
 const countFlashes = (
@@ -63,7 +70,7 @@ describe("the reheat's lighting", () => {
 
     for (let at = 0; at < 3; at += FRAME_SECONDS) {
       lightUp.step(FRAME_SECONDS, 1);
-      burnTunnel({ ...DARK, reheatShare: 1, dip: lightUp.dip });
+      burnTunnel({ ...DARK, dip: lightUp.dip });
       deepest = Math.max(deepest, 1 - lampsLeft.value);
     }
 

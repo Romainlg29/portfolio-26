@@ -10,6 +10,9 @@ const EXIT_METERS = 7.21;
 /** The ring of water round the tunnel's mouth. */
 const SPRAY_RADIUS_METERS = 2.3;
 
+/** A third of a whole fire shows the steam as it is; less, less of it. */
+const STEAM_LIT_BY = 3;
+
 /** The steam of the spray ring, which the jet draws into the tunnel. */
 const createSteam = (): Puffs =>
   new Puffs({
@@ -81,12 +84,13 @@ export class TunnelPuffs {
   }
 
   /**
+   * @param warmth What the mouth gets of the flames, which light the steam
    * @param burst What the reheat's lighting adds, 0 to 1
    * @hot
    */
-  blow(reheatShare: number, burst: number, seconds: number): void {
+  blow(warmth: number, burst: number, seconds: number): void {
     this._steam.blow(
-      reheatShare > 0 ? 0.35 + 0.65 * reheatShare + burst * 1.6 : 0,
+      Math.min(1, warmth * STEAM_LIT_BY) * (0.35 + 0.65 * warmth + burst * 0.7),
       seconds,
     );
     this._sparks.blow(burst, seconds);

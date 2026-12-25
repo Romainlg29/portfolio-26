@@ -171,16 +171,27 @@ the client: only the JSON it fetched is.
   the overlay, which is tested against the window's own depth at the place where
   each ray meets a flame (`flameDepth`): no stair at half the size. Their glare is
   a draw of its own, as it spreads over what stands before them.
-- The library lights a flame over a quarter of a second, and the steel is lit at
-  once, so a plume is given a throttle that is past that (`plumeThrottle`).
-  The floor reflects two plain cones for them (`ReflectedFlames`), drawn again
-  only when the throttle has changed them.
+- Nothing is lit ahead of a flame. `FlameFront` is the one place that says how
+  far each has come and how bright it is: the igniters' flash, its root, its
+  growth aft and a surge 15 % past what its fuel holds. The shader draws it by
+  that power, and the jet, the floor and the tunnel take their light from it, not
+  from the fuel (`lightByEngines`, `burnTunnel`); `test/flames.test.ts` holds
+  that. The power goes to the shader as aeronautic's throttle (`plumeThrottle`),
+  for each engine to have its own. The engine's stayed under the library's
+  threshold while the fan spooled up, with the reheat lit: no flame, and all of
+  its light.
+- The floor reflects two plain cones for them (`ReflectedFlames`), drawn again
+  only when they have changed.
 - Behind the nozzles stands the exhaust tunnel, as in a hush house (`TUNNEL`).
   Its inside is no baked material: `TunnelMaterial` works out its holes, its
   soot and its small lamps' pools from where a point is, without a texture, and
   lights it by the fire. `burnTunnel` is all that a frame costs it, a few
   numbers: how far the fire has gone in, so the ribs light up one after the
-  other, how strong it is, how hot the lip still is, and a clock.
+  other, how strong it is, how hot the lip still is, and a clock. A hole of its
+  liner is there whole or not at all, by where its middle is, or a rib cut teeth.
+- The two lamps over the frame light it, the lip and the floor before it by a
+  formula (`workLamps`): their baked light is in the hangar's lightmaps, which
+  each station's mood holds back.
 - Its lit mouth throws light on the jet and the floor, and its frame shades what
   is behind it (`mouthGlow`, `pastFrame`): both are inside `engineGlow`'s
   branch, so with the engines off no pixel pays for them.
@@ -210,9 +221,10 @@ the client: only the JSON it fetched is.
 - How the flames look is `plumeLook.ts`: aeronautic's numbers, and two of its
   shader hooks. One lays out the fire by itself, after photographs of engines in
   test cells: a body that fills its nozzle, blue-white with a hard edge where it
-  leaves, orange and torn by aeronautic's eddies farther on. In it are five
-  diamonds, each half as bright as the last or less, for them to be no string of
-  pearls; `breathe` spaces them by the reheat. The other shows the flame holder
+  leaves, orange and torn by aeronautic's eddies farther on. In it are
+  diamonds with a sharp face and a fading tail, each about half as bright as the
+  last, for them to be no string of pearls. More reheat has them farther apart, six
+  and not three, in a flame twice as long and less red. The other shows the flame holder
   up a nozzle, in place of a white disc. The
   march's noise goes from pixel to pixel only (`ditherScale: 0`), as
   `readPlumes` can even that out, and not the comb it makes from place to place.

@@ -9,4 +9,4 @@ export { showOnlyReflected, showReflected } from "./layers";
 export { REFLECTION_LAYER, SCREEN_LAYER, WINDOW_LAYER } from "./layout";
 export { loadCables, loadHangar } from "./loadParts";
 export { prepareBlur } from "./prepareBlur";
-export { burnTunnel, TUNNEL, type TunnelFire } from "./tunnelFire";
+export { burnTunnel, TUNNEL, type TunnelFire, warmthOf } from "./tunnelFire";

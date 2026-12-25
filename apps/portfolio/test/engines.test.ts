@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type PerspectiveCamera, Scene, Vector3 } from "three";
 import { NozzleCamera } from "@/jet/engine/NozzleCamera";
-import { exitMeters } from "@/jet/engine/nozzleExits";
+import { exitMeters } from "@/jet/engine/nozzle";
 import {
   engineReadings,
   onEngineReadings,

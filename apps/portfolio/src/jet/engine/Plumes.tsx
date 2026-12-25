@@ -11,7 +11,8 @@ import { useInstance } from "@/scene/useInstance";
 import { ENGINE_SIDES } from "../engines";
 import { useLampDepth } from "../useLampDepth";
 import { NozzleExits } from "./nozzleExits";
-import { HOOKS, NOZZLE, PROFILE, SCALES } from "./plumeLook";
+import { NOZZLE } from "./nozzle";
+import { HOOKS, PROFILE, SCALES } from "./plumeLook";
 import { PlumeView } from "./PlumeView";
 import { ReflectedFlames } from "./reflectedFlames";
 import { sharePlumes } from "./sharedPlumes";
@@ -21,8 +22,8 @@ import { useTunnelAir, useTunnelFire } from "./useTunnelFire";
 
 /** The model's exhausts look into their engines. */
 const AFT = [0, 0, -1] as const;
-/** The engine has its own lag. */
-const RESPONSE_SECONDS = 0.04;
+/** The engine has its own lag, and its light has none: neither has a plume. */
+const RESPONSE_SECONDS = 0;
 const EXHAUSTS = { left: "FX_Exhaust_L", right: "FX_Exhaust_R" } as const;
 
 /** The flames of both engines, and all that they light. */

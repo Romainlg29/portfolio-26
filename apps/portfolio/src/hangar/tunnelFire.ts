@@ -1,4 +1,5 @@
 import { uniform } from "three/tsl";
+import { FLAME } from "./flameLines";
 
 /** The exhaust tunnel, as `tools/hangar` builds it: on the jet's axis. */
 export const TUNNEL = {
@@ -14,7 +15,7 @@ export const TUNNEL = {
 } as const;
 
 /** How far the fire has gone in, from the mouth: less than 0 is not there. */
-export const fireDepth = uniform(-2);
+export const fireDepth = uniform(-5);
 /** What the fire gives, 0 to 1 and a little more as it lights. */
 export const fireStrength = uniform(0);
 /** How hot the lip and the first ribs are, 0 to 1. */
@@ -23,17 +24,27 @@ export const lipHeat = uniform(0);
 export const fireSeconds = uniform(0);
 /** What the hangar's lamps give, 0 to 1: they dip as the reheat lights. */
 export const lampsLeft = uniform(1);
+/** The same of the work lamps before the mouth, for an eye with the fire in it. */
+export const workLampsLeft = uniform(1);
 
-/** Where the fire's front stands with no reheat, and with all of it. */
-const FRONT_OUT_METERS = -2;
-const FRONT_IN_METERS = 8.5;
+/** From a nozzle's exit to the mouth. */
+const TO_MOUTH_METERS = TUNNEL.mouthMeters - FLAME.exitMeters;
+/** What is lit stops short of the flame's own ragged end. */
+const SHORT_METERS = 0.3;
+/** A flame that ends this far before the mouth gives it half its light. */
+const HALF_METERS = 1.1;
 
-/** What burns in the tunnel, and what it has left. */
+/** A flame as it is drawn: what it gives, about 1, and where it ends. */
+type SeenFlame = {
+  readonly light: number;
+  /** Behind its nozzle */
+  readonly meters: number;
+};
+
+/** What burns before and in the tunnel, and what it has left. */
 export type TunnelFire = {
-  /** How much of the reheat is lit, 0 to 1 */
-  reheatShare: number;
-  /** What its lighting adds, 0 to 1, for a moment */
-  flash: number;
+  left: SeenFlame;
+  right: SeenFlame;
   heatShare: number;
   seconds: number;
   /** How far the lamps have dipped, 0 to 1 */
@@ -42,23 +53,38 @@ export type TunnelFire = {
 
 /** Of their light, what the lamps lose at the deepest of it: felt, no flash. */
 const DEEPEST_DIP = 0.22;
+/** Of the work lamps, what is lost to an eye beside a whole fire. */
+const OUTSHONE = 0.75;
+
+/** What the mouth gets of a flame: all of one that has come to it. */
+const atMouth = ({ light, meters }: SeenFlame): number => {
+  const gap = Math.max(0, TO_MOUTH_METERS - meters) / HALF_METERS;
+
+  return light / (1 + gap * gap);
+};
+
+/** What the tunnel gets of both flames, about 1 for two whole ones. @hot */
+export const warmthOf = ({
+  left,
+  right,
+}: Readonly<Pick<TunnelFire, "left" | "right">>): number =>
+  (atMouth(left) + atMouth(right)) / 2;
 
 /**
- * Sets what is seen of the fire in the exhaust tunnel. Its front goes in with
- * the reheat, so the liner lights up a ring after the other.
+ * Sets what is seen of the fire in the exhaust tunnel. It asks the flames as
+ * they are drawn, and nothing else: its front is where they end, so the liner
+ * lights up a ring after the other, and none before a flame is there.
  * @hot
  */
-export const burnTunnel = ({
-  reheatShare,
-  flash,
-  heatShare,
-  seconds,
-  dip,
-}: Readonly<TunnelFire>): void => {
+export const burnTunnel = (fire: Readonly<TunnelFire>): void => {
+  const { left, right, heatShare, seconds, dip } = fire;
+
   fireDepth.value =
-    FRONT_OUT_METERS + (FRONT_IN_METERS - FRONT_OUT_METERS) * reheatShare;
-  fireStrength.value = Math.sqrt(reheatShare) * (1 + flash);
+    Math.max(left.meters, right.meters) - TO_MOUTH_METERS - SHORT_METERS;
+  fireStrength.value = warmthOf(fire);
   lipHeat.value = heatShare;
   fireSeconds.value = seconds;
   lampsLeft.value = 1 - DEEPEST_DIP * dip;
+  workLampsLeft.value =
+    lampsLeft.value * (1 - OUTSHONE * Math.min(1, fireStrength.value));
 };
