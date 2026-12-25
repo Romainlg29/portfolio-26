@@ -50,7 +50,8 @@ export class Combat {
   protected readonly _listeners = new Set<FightListener>();
   protected readonly _message: ControlsMessage;
   protected _loadout: Loadout | null = null;
-  protected _stores = "";
+  /** What hangs there by the last word, or null before the first */
+  protected _stores: string | null = null;
   protected _fight: number | null = null;
   protected _seconds = 0;
 
@@ -75,7 +76,7 @@ export class Combat {
 
     this._fight = fight;
     this._loadout = loadout;
-    this._stores = "";
+    this._stores = null;
     this.side = side;
     this.arenaMeters = arenaMeters;
     this.view = null;

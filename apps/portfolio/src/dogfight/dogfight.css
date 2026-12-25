@@ -209,6 +209,18 @@ a {
   font-size: 13px;
   text-align: center;
   pointer-events: none;
+  /* It says who it is against, and then leaves the sight free */
+  animation: versus-leaves 0.6s 4s forwards;
+}
+
+.versus[data-away] {
+  animation: none;
+}
+
+@keyframes versus-leaves {
+  to {
+    opacity: 0;
+  }
 }
 
 /* Under the thumbs, only on a screen that is touched */

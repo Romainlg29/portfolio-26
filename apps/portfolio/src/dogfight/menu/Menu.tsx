@@ -13,7 +13,7 @@ const Ready: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
   useEffect(() => dogfight.combat.beReady(), [dogfight, opponent]);
 
   return (
-    <p className="versus" role="status">
+    <p className="versus" role="status" data-away={isAway || undefined}>
       {isAway
         ? `${opponent?.callsign} has lost the line`
         : `Against ${opponent?.callsign}`}
