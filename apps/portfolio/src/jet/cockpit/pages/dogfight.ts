@@ -10,9 +10,9 @@ import { DRILLS, REFUSALS, SKILLS } from "@/dogfight/menu/lobbyWords";
 import type { Page, Tile } from "../tile";
 import { BODY_TOP, LABEL } from "./lines";
 
-const WIDE = { width: 222, height: 36, gap: 7 } as const;
+const WIDE = { width: 222, height: 32, gap: 7 } as const;
 /** Three rows of keys, each under its name, above the master arm's line */
-const PEOPLE_TOP = BODY_TOP + 14;
+const PEOPLE_TOP = BODY_TOP + 16;
 const TRAINING_TOP = PEOPLE_TOP + 50;
 const PLAYGROUND_TOP = TRAINING_TOP + 50;
 
@@ -84,9 +84,9 @@ const statusLine = (status: FrameStatus | null): string => {
 const paint = (painter: Painter): void => {
   const { status } = useDeck.getState();
 
-  painter.text(statusLine(status), 20, PEOPLE_TOP - 7, LABEL);
-  painter.text("TRAINING", 20, TRAINING_TOP - 7, LABEL);
-  painter.text("PLAYGROUND", 20, PLAYGROUND_TOP - 7, LABEL);
+  painter.text(statusLine(status), 20, PEOPLE_TOP - 9, LABEL);
+  painter.text("TRAINING", 20, TRAINING_TOP - 9, LABEL);
+  painter.text("PLAYGROUND", 20, PLAYGROUND_TOP - 9, LABEL);
 };
 
 /** The dogfight, asked for from the seat. */
