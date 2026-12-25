@@ -1,4 +1,5 @@
 import { record } from "@/stats/record";
+import { isMissingCode, reloadOutdated } from "./outdated";
 import { showTextOf } from "./pageText";
 
 export type View = "hangar" | "text";
@@ -25,6 +26,22 @@ const showText = async (): Promise<void> => {
 };
 
 /**
+ * Leaves a hangar that broke for the text, which cannot. If only its code was
+ * replaced by a new version, the page opens again, or the next one tries again.
+ */
+export const leaveBrokenHangar = async (error: unknown): Promise<void> => {
+  console.warn("The hangar broke: showing the text.", error);
+  record("hangar-failed", { reason: String(error).slice(0, 200) });
+
+  if (!isMissingCode(error)) {
+    await showView("text");
+  } else if (!(await reloadOutdated())) {
+    document.documentElement.dataset.view = "text";
+    await showText();
+  }
+};
+
+/**
  * Shows the hangar or the text. The hangar's code is only fetched when it is
  * asked for, and a device that cannot draw it gets the text.
  */
@@ -45,8 +62,6 @@ export const showView = async (view: View): Promise<void> => {
 
     unmount ??= mountHangar(document.querySelector("#hangar")!);
   } catch (error) {
-    console.warn("The hangar could not be drawn: showing the text.", error);
-    record("hangar-failed", { reason: String(error).slice(0, 200) });
-    await showView("text");
+    await leaveBrokenHangar(error);
   }
 };
