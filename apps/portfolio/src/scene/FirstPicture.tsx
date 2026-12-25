@@ -5,13 +5,16 @@ import { useFloorReflection } from "@/hangar";
 import { prepareRenderer } from "./prepareRenderer";
 import { compilePasses, recordPasses } from "./rehearse";
 
+/** Told of the first picture in the frame that drew it. */
+export type OnReady = (renderer: WebGPURenderer) => void;
+
 /**
  * Holds the first picture until every pipeline in it is made, all at the same
  * time and off the main thread. Nothing is drawn before: a frame that lacks
  * one waits for it, and all the page with it. The canvas starts with its loop
  * stopped, and this starts it.
  */
-export const FirstPicture: FC<{ onReady: () => void }> = ({ onReady }) => {
+export const FirstPicture: FC<{ onReady: OnReady }> = ({ onReady }) => {
   const get = useThree((state) => state.get);
   const reflection = useFloorReflection();
 
@@ -36,7 +39,7 @@ export const FirstPicture: FC<{ onReady: () => void }> = ({ onReady }) => {
       reflection.touch();
       setFrameloop("demand");
       invalidate();
-      requestAnimationFrame(onReady);
+      requestAnimationFrame(() => onReady(renderer));
     };
 
     void compile()

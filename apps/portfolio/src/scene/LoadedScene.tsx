@@ -1,4 +1,5 @@
 import { type FC, useEffect, useState } from "react";
+import type { OnReady } from "./FirstPicture";
 import { loadScene } from "./loadScene";
 import { Scene } from "./Scene";
 
@@ -8,7 +9,7 @@ const fail = (error: unknown) => (): never => {
 };
 
 /** The scene, made in one go once all of the first picture is loaded. */
-export const LoadedScene: FC<{ onReady: () => void }> = ({ onReady }) => {
+export const LoadedScene: FC<{ onReady: OnReady }> = ({ onReady }) => {
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {

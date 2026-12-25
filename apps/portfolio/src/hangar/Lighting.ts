@@ -58,7 +58,7 @@ const readManifest = () => {
  * are built as one, so the night's own would leave the jet in it by day. It is
  * one already blurred, and black for being never drawn.
  */
-const createDarkSky = (): Texture => {
+export const createDarkSky = (): Texture => {
   // Without faces three makes it one layer deep, and no cube can be read from
   // that: WebGPU then refuses the whole picture
   const face = { width: 1, height: 1 };
