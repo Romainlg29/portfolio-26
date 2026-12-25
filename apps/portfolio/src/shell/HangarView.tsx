@@ -9,6 +9,7 @@ import type { OnReady } from "@/scene/FirstPicture";
 import { LoadedScene } from "@/scene/LoadedScene";
 import { steadyFrames } from "@/scene/steadyFrames";
 import { useInstance } from "@aeronautic/core/react";
+import { DogfightDeck } from "@/deck/DogfightDeck";
 import { createRenderer, isWebGL } from "./createRenderer";
 import { leaveRenderer } from "./fallback";
 import { HangarBoundary } from "./HangarBoundary";
@@ -68,6 +69,7 @@ export const HangarView: FC = () => {
         <LoadedScene onReady={showFirstPicture} />
       </HangarCanvas>
       <Overlay />
+      <DogfightDeck />
       <Suspense fallback={null}>
         {station === "jet" && <Hardpoints />}
         {page === "aircraft" && <Bench />}

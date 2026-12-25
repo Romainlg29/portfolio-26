@@ -1,0 +1,25 @@
+/*
+ * Over the hangar. It is never `display: none` nor hidden: out of sight it still
+ * gets ready, which takes its frames.
+ */
+.deck {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  /* As the frame's own: another one would have it painted opaque */
+  color-scheme: dark;
+}
+
+.deck[data-view="rest"],
+.deck[data-view="leaving"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-deck="menu"] .overlay,
+[data-deck="flight"] .overlay {
+  visibility: hidden;
+}
