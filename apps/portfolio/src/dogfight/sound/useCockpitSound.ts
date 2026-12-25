@@ -1,0 +1,55 @@
+import { useEffect, useRef } from "react";
+import { canSound, useSound } from "@/sound/useSound";
+import type { Combat } from "../combat/Combat";
+import { useDogfight } from "../combat/useDogfight";
+import { CockpitSound } from "./CockpitSound";
+
+/** As often as the ear can tell. */
+const FOLLOW_MILLISECONDS = 33;
+
+/**
+ * Makes the fight heard, from the visitor's first press on: browsers allow
+ * none before. It has a clock of its own, for a slow picture not to slow it.
+ */
+export const useCockpitSound = (combat: Combat): void => {
+  const sound = useRef<CockpitSound | null>(null);
+
+  useEffect(() => {
+    if (!canSound()) return;
+
+    const listening = new AbortController();
+    const { signal } = listening;
+    const start = async (): Promise<void> => {
+      const made = await CockpitSound.create();
+
+      if (signal.aborted) made.dispose();
+      else sound.current = made;
+    };
+    const follow = (): void => {
+      const { stage, isPaused, mode } = useDogfight.getState();
+      const isStill = isPaused && mode === "training";
+
+      sound.current?.follow(
+        combat,
+        useSound.getState().isOn &&
+          stage === "fight" &&
+          !isStill &&
+          document.visibilityState === "visible",
+      );
+    };
+    const timer = setInterval(follow, FOLLOW_MILLISECONDS);
+    const stop = combat.onEvent((event) =>
+      sound.current?.strike(event, combat),
+    );
+
+    addEventListener("click", () => void start(), { once: true, signal });
+
+    return () => {
+      listening.abort();
+      clearInterval(timer);
+      stop();
+      sound.current?.dispose();
+      sound.current = null;
+    };
+  }, [combat]);
+};

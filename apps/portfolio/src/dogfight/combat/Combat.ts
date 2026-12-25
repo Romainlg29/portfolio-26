@@ -1,5 +1,5 @@
 import { Vector3 } from "three";
-import { Follower } from "../flight/Follower";
+import { type Ahead, Follower } from "../flight/Follower";
 import { OwnJet, STEP_SECONDS } from "../flight/OwnJet";
 import type { Rules } from "../flight/Rules";
 import type { Action, PilotInput } from "../input/PilotInput";
@@ -44,8 +44,6 @@ export class Combat {
   arenaMeters = 0;
   /** The last word of the server, or null before the first */
   view: View | null = null;
-  /** Since that word came, seconds */
-  secondsSinceView = 0;
 
   protected readonly _rules: Rules;
   protected readonly _line: Line;
@@ -104,11 +102,13 @@ export class Combat {
     // One of the fight before can still be on its way
     if (view.fight !== this._fight) return;
 
+    const share = this._seconds / STEP_SECONDS;
+    const beforeSeconds = this._aheadSeconds(share);
+
     this.view = view;
-    this.secondsSinceView = 0;
     this._hang(view.you.stores);
     this.own.correct(view);
-    this._see(view);
+    this._see(view, { beforeSeconds, seconds: this._aheadSeconds(share) });
   }
 
   tell(events: readonly FightEvent[]): void {
@@ -137,7 +137,6 @@ export class Combat {
     if (this._fight === null) return;
 
     input.read(seconds);
-    this.secondsSinceView += seconds;
     this._seconds += seconds;
     while (this._seconds >= STEP_SECONDS) {
       this._seconds -= STEP_SECONDS;
@@ -205,10 +204,8 @@ export class Combat {
     }
   }
 
-  protected _see({ foe, missiles, step }: View): void {
-    const aheadSeconds = this._aheadSeconds(this._seconds / STEP_SECONDS);
-
-    if (foe) this.foe.see(foe, step, aheadSeconds);
+  protected _see({ foe, missiles, step }: View, ahead: Ahead): void {
+    if (foe) this.foe.see(foe, step, ahead);
     else this.foe.lose();
 
     for (const missile of missiles) {
@@ -223,7 +220,7 @@ export class Combat {
 
       if (!known) this.missiles.set(id, flying);
       flying.isGuided = isGuided;
-      flying.follower.see(missile, step, aheadSeconds);
+      flying.follower.see(missile, step, ahead);
     }
     for (const id of this.missiles.keys()) {
       if (!missiles.some((missile) => missile.id === id)) {

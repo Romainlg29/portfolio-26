@@ -38,7 +38,7 @@ import {
 } from "./air";
 import { createPuffTexture } from "./puffTexture";
 import { addNumbers, createQuads } from "./quads";
-import { createRandom } from "./random";
+import { createShares } from "./random";
 
 /** The clouds come again after this many metres, too far off to be seen. */
 const PERIOD_METERS = 36_000;
@@ -118,7 +118,7 @@ export class Clouds extends Mesh<
 
   /** Heaps the balls: wide at the base, and small at the top. */
   protected _pile({ clouds, puffs }: CloudCount): void {
-    const random = createRandom(23);
+    const random = createShares(23);
 
     for (let cloud = 0; cloud < clouds; cloud += 1) {
       const x = random() * PERIOD_METERS;

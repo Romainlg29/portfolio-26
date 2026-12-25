@@ -16,6 +16,8 @@ const LEVELS_SECONDS = 1.6;
 
 const UP = new Vector3(0, 1, 0);
 const level = new Quaternion();
+const positionBefore = new Vector3();
+const attitudeBefore = new Quaternion();
 const positionNow = new Vector3();
 const attitudeNow = new Quaternion();
 
@@ -84,10 +86,15 @@ export class OwnJet {
   correct({ phase, you }: Pick<View, "phase" | "you">): void {
     const wasFlying = this._isFlying;
 
+    // Where it would have been shown, had there been no word of it
+    this._between(positionBefore, this._share);
+    this._turned(attitudeBefore, this._share);
+    this._correction.apply(positionBefore, attitudeBefore);
     this._write(you);
     this._isFlying = phase === "live";
+    if (wasFlying) this._shift();
     this._read(1);
-    this._read(0);
+    if (!wasFlying) this._read(0);
 
     if (this._isFlying) {
       const first = Math.max(
@@ -101,8 +108,8 @@ export class OwnJet {
     }
     if (wasFlying) {
       this._correction.take(
-        this.position,
-        this.attitude,
+        positionBefore,
+        attitudeBefore,
         this._between(positionNow, this._share),
         this._turned(attitudeNow, this._share),
       );
@@ -173,6 +180,19 @@ export class OwnJet {
     this._rules.hold(controls);
     this._rules.fly(STEP_SECONDS);
     this._read(1);
+  }
+
+  /** Has the step before go with the last one, to where the server has it. */
+  protected _shift(): void {
+    const [before, last] = this._positions;
+    const [attitudeBeforeLast, attitude] = this._attitudes;
+    const { numbers } = this._rules;
+
+    before.sub(last).add(positionNow.fromArray(numbers, NUMBER.position));
+    attitudeBeforeLast
+      .premultiply(attitudeNow.copy(attitude).invert())
+      .premultiply(attitudeNow.fromArray(numbers, NUMBER.attitude))
+      .normalize();
   }
 
   /** @hot */

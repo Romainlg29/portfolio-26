@@ -1,0 +1,254 @@
+import { inSlices } from "@/scene/steps";
+import { createFilter, createGain, playLoop } from "@/sound/graph/nodes";
+import { type LoopName, makeLoop } from "@/sound/synthesis/noise";
+import type { Combat } from "../combat/Combat";
+import type { FightEvent } from "../net/messages";
+
+const LOOP_SECONDS = 4.1;
+const VOLUME = 0.5;
+/** How soon what is heard follows what is flown. */
+const GLIDE_SECONDS = 0.08;
+
+const GUN_HERTZ = 28;
+const LOUDEST_SPEED = 420;
+/** The seeker growls while it looks, and sings once it has the other jet. */
+const SEEKER_HERTZ = 420;
+const LOCKED_HERTZ = 960;
+const WARNING_HERTZ = 1180;
+const WARNINGS_A_SECOND = 5;
+const TRACKED_HERTZ = 640;
+
+type Burst = { hertz: number; seconds: number; level: number };
+
+const BURSTS = {
+  launch: { hertz: 900, seconds: 1.5, level: 0.7 },
+  flare: { hertz: 380, seconds: 0.16, level: 0.6 },
+  hit: { hertz: 220, seconds: 0.7, level: 1.4 },
+  blast: { hertz: 130, seconds: 1.8, level: 1 },
+} as const satisfies Record<string, Burst>;
+
+/** A noise that never ends, through a filter and at a level that glide. */
+class Voice {
+  readonly level: GainNode;
+  readonly filter: BiquadFilterNode;
+
+  constructor(
+    context: AudioContext,
+    buffer: AudioBuffer,
+    output: AudioNode,
+    filter: { type: BiquadFilterType; hertz: number },
+  ) {
+    this.level = createGain(context, 0);
+    this.filter = createFilter(context, filter.type, filter.hertz, 0.7);
+    playLoop(context, buffer)
+      .connect(this.filter)
+      .connect(this.level)
+      .connect(output);
+  }
+}
+
+type Tone = { source: OscillatorNode; level: GainNode };
+
+const createTone = (
+  context: AudioContext,
+  type: OscillatorType,
+  output: AudioNode,
+): Tone => {
+  const source = context.createOscillator();
+  const level = createGain(context, 0);
+
+  source.type = type;
+  source.connect(level).connect(output);
+  source.start();
+
+  return { source, level };
+};
+
+/**
+ * What is heard in the seat: the engines behind it, the air, the gun, and the
+ * tones that say what the eyes have no time for. All of it is made here.
+ */
+export class CockpitSound {
+  protected readonly _context: AudioContext;
+  protected readonly _output: GainNode;
+  protected readonly _noise: AudioBuffer;
+  protected readonly _engine: Voice;
+  protected readonly _reheat: Voice;
+  protected readonly _air: Voice;
+  protected readonly _gun: Voice;
+  protected readonly _seeker: Tone;
+  protected readonly _warning: Tone;
+
+  protected constructor(
+    context: AudioContext,
+    loops: Readonly<Record<"pink" | "deep" | "crackle", AudioBuffer>>,
+  ) {
+    const output = createGain(context, 0);
+    const limiter = context.createDynamicsCompressor();
+
+    output.connect(limiter).connect(context.destination);
+    this._context = context;
+    this._output = output;
+    this._noise = loops.pink;
+    this._engine = new Voice(context, loops.deep, output, {
+      type: "lowpass",
+      hertz: 300,
+    });
+    this._reheat = new Voice(context, loops.crackle, output, {
+      type: "lowpass",
+      hertz: 900,
+    });
+    this._air = new Voice(context, loops.pink, output, {
+      type: "bandpass",
+      hertz: 700,
+    });
+    this._gun = new Voice(context, loops.pink, output, {
+      type: "lowpass",
+      hertz: 1100,
+    });
+    this._chopGun();
+    this._seeker = createTone(context, "triangle", output);
+    this._warning = createTone(context, "square", output);
+  }
+
+  /** Makes it, a few milliseconds at a time, after the visitor's first press. */
+  static async create(): Promise<CockpitSound> {
+    const context = new AudioContext({ latencyHint: "interactive" });
+    const make = async (name: LoopName): Promise<AudioBuffer> => {
+      const samples = await inSlices(
+        makeLoop(name, LOOP_SECONDS, context.sampleRate),
+      );
+      const buffer = context.createBuffer(
+        1,
+        samples.length,
+        context.sampleRate,
+      );
+
+      buffer.getChannelData(0).set(samples);
+
+      return buffer;
+    };
+
+    return new CockpitSound(context, {
+      pink: await make("pink"),
+      deep: await make("deep"),
+      crackle: await make("crackle"),
+    });
+  }
+
+  /** Follows the fight, once a frame. */
+  follow(combat: Combat, isHeard: boolean): void {
+    const { own, view, input } = combat;
+    const { throttle } = own;
+    const speedShare = Math.min(own.velocity.length() / LOUDEST_SPEED, 1.4);
+    const load = Math.max(own.loadFactor - 1, 0);
+    const isLive = view?.phase === "live";
+    const isFiring = isLive && input.controls.isFiring && view.you.rounds > 0;
+
+    this._glide(this._output.gain, isHeard ? VOLUME : 0);
+    this._glide(this._engine.level.gain, 0.5 + 0.7 * Math.min(throttle, 1));
+    this._glide(this._engine.filter.frequency, 140 + 260 * throttle);
+    this._glide(this._reheat.level.gain, throttle > 1 ? 0.55 : 0);
+    this._glide(this._air.level.gain, 0.35 * speedShare ** 2 + 0.045 * load);
+    this._glide(this._air.filter.frequency, 450 + 900 * speedShare + 90 * load);
+    this._glide(this._gun.level.gain, isFiring ? 1.1 : 0, 0.01);
+    this._sing(combat, isLive);
+  }
+
+  /** Makes what happened heard. */
+  strike(event: FightEvent, { side, toFoe }: Combat): void {
+    switch (event.type) {
+      case "launched":
+        if (event.by === side) this._burst(BURSTS.launch);
+        break;
+      case "decoyReleased":
+        if (event.by === side) this._burst(BURSTS.flare);
+        break;
+      case "hit":
+        if (event.on === side) this._burst(BURSTS.hit);
+        break;
+      case "missileEnded":
+        // It is only heard near by
+        if (toFoe.length() < 800) this._burst(BURSTS.blast);
+        break;
+    }
+  }
+
+  dispose(): void {
+    void this._context.close();
+  }
+
+  protected _glide(
+    parameter: AudioParam,
+    value: number,
+    seconds = GLIDE_SECONDS,
+  ): void {
+    parameter.setTargetAtTime(value, this._context.currentTime, seconds);
+  }
+
+  /** The gun's rate is a tone of its own, over its noise. */
+  protected _chopGun(): void {
+    const chop = this._context.createOscillator();
+    const depth = createGain(this._context, 1.6);
+
+    chop.type = "sawtooth";
+    chop.frequency.value = GUN_HERTZ;
+    // Louder and softer with each round, but only while there is any
+    const rounds = createGain(this._context, 0.6);
+
+    this._gun.level.disconnect();
+    this._gun.level.connect(rounds).connect(this._output);
+    chop.connect(depth).connect(rounds.gain);
+    chop.start();
+  }
+
+  /** The seeker's tone, and the warnings over it. */
+  protected _sing({ view, missiles }: Combat, isLive: boolean): void {
+    const now = this._context.currentTime;
+    const lock = isLive ? view!.you.lock : 0;
+    const isLocked = lock >= 1;
+    let isMissileComing = false;
+
+    for (const { isYours } of missiles.values()) isMissileComing ||= !isYours;
+
+    this._glide(
+      this._seeker.source.frequency,
+      isLocked ? LOCKED_HERTZ : SEEKER_HERTZ + 160 * lock,
+      0.02,
+    );
+    this._glide(
+      this._seeker.level.gain,
+      lock === 0 ? 0 : 0.05 + 0.05 * Number(isLocked),
+      0.02,
+    );
+
+    const isOn = Math.floor(now * WARNINGS_A_SECOND * 2) % 2 === 0;
+    const isTracked = isLive && view!.you.isTracked;
+    // Being looked at is said now and then: a missile all the time
+    const isChirping = isTracked && now % 1.6 < 0.09;
+
+    this._warning.source.frequency.setValueAtTime(
+      isMissileComing ? WARNING_HERTZ : TRACKED_HERTZ,
+      now,
+    );
+    this._glide(
+      this._warning.level.gain,
+      (isLive && isMissileComing && isOn) || isChirping ? 0.06 : 0,
+      0.005,
+    );
+  }
+
+  protected _burst({ hertz, seconds, level }: Burst): void {
+    const { _context: context } = this;
+    const now = context.currentTime;
+    const source = context.createBufferSource();
+    const filter = createFilter(context, "lowpass", hertz * 3, 0.7);
+    const gain = createGain(context, level);
+
+    source.buffer = this._noise;
+    filter.frequency.setTargetAtTime(hertz, now, seconds / 4);
+    gain.gain.setTargetAtTime(0, now, seconds / 3);
+    source.connect(filter).connect(gain).connect(this._output);
+    source.start(now, Math.random() * LOOP_SECONDS, seconds * 2);
+  }
+}

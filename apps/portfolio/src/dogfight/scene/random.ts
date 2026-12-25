@@ -1,10 +1,8 @@
-/** The same numbers at each visit, 0 to 1: `Math.random` takes no seed. */
-export const createRandom = (seed: number): (() => number) => {
-  let state = seed;
+import { createRandom } from "@/sound/synthesis/random";
 
-  return () => {
-    state = (state * 1_664_525 + 1_013_904_223) % 2 ** 32;
+/** Random shares, 0 to 1, that are the same at each visit. */
+export const createShares = (seed: number): (() => number) => {
+  const random = createRandom(seed);
 
-    return state / 2 ** 32;
-  };
+  return () => (random() + 1) / 2;
 };

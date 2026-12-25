@@ -23,6 +23,7 @@ import { createDogfightRenderer } from "./scene/createDogfightRenderer";
 import { FlightReady } from "./scene/FlightReady";
 import { OtherJet } from "./scene/OtherJet";
 import { PilotJet } from "./scene/PilotJet";
+import { useCockpitSound } from "./sound/useCockpitSound";
 import { World } from "./scene/World";
 
 const CAMERA = { near: 0.05, far: 400_000, fov: 58 };
@@ -71,6 +72,9 @@ const fuelling = <Loading />;
 const Pilot: FC = () => {
   const dogfight = use(loadDogfight());
   const { antialias, tier } = useQuality();
+
+  useCockpitSound(dogfight.combat);
+
   const display = useInstance(
     () => new HeadUpDisplay(dogfight.combat),
     [dogfight],

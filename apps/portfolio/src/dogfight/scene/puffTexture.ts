@@ -4,7 +4,7 @@ import {
   LinearMipmapLinearFilter,
   RedFormat,
 } from "three";
-import { createRandom } from "./random";
+import { createShares } from "./random";
 
 const SIDE = 128;
 const OCTAVES = 5;
@@ -33,7 +33,7 @@ const createNoise = (cells: number, random: () => number) => {
 
 /** How thick a ball of vapour is, seen through: soft, and torn at its edge. */
 export const createPuffTexture = (): DataTexture => {
-  const random = createRandom(11);
+  const random = createShares(11);
   const octaves = Array.from({ length: OCTAVES }, (_none, octave) =>
     createNoise(FIRST_CELLS * 2 ** octave, random),
   );

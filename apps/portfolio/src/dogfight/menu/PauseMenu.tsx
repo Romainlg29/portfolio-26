@@ -2,6 +2,7 @@ import { type FC, useCallback } from "react";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
 import { ControlsHelp } from "./ControlsHelp";
+import { SoundKey } from "./SoundKey";
 
 const goOn = (): void => useDogfight.setState({ isPaused: false });
 
@@ -22,6 +23,7 @@ export const PauseMenu: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
         </button>
       </div>
       <ControlsHelp />
+      <SoundKey />
     </main>
   );
 };

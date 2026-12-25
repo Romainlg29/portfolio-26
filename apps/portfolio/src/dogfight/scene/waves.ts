@@ -4,7 +4,7 @@ import {
   LinearMipmapLinearFilter,
   RepeatWrapping,
 } from "three";
-import { createRandom } from "./random";
+import { createShares } from "./random";
 
 const SIDE = 256;
 /** Waves over the tile, longest first; each is whole numbers of waves. */
@@ -17,7 +17,7 @@ const SPREAD_RADIANS = 1.3;
 type Wave = { across: number; along: number; phase: number; slope: number };
 
 const drawWaves = (): Wave[] => {
-  const random = createRandom(7);
+  const random = createShares(7);
 
   return Array.from({ length: WAVES }, (_none, index) => {
     const count = 1.5 + (SHORTEST * (index + random())) / WAVES;

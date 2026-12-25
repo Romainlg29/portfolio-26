@@ -14,8 +14,13 @@ const velocityNow = new Vector3();
 const seenAttitude = new Quaternion();
 const turnBetween = new Quaternion();
 const axis = new Vector3();
+const positionBefore = new Vector3();
+const attitudeBefore = new Quaternion();
 const positionNow = new Vector3();
 const attitudeNow = new Quaternion();
+
+/** Seconds since the last sighting, and since the one before it. */
+export type Ahead = { seconds: number; beforeSeconds: number };
 
 type Sighting = Pick<Motion, "position" | "velocity"> &
   Partial<Pick<Motion, "attitude">>;
@@ -48,14 +53,16 @@ export class Follower {
   /**
    * Takes in where it was seen.
    * @param step The fight's, when it was there
-   * @param aheadSeconds How far ahead of that it is shown now
+   * @param ahead How far ahead of that it is shown now
    */
-  see(sighting: Sighting, step: number, aheadSeconds: number): void {
+  see(sighting: Sighting, step: number, ahead: Ahead): void {
     const isNew = this._seenAtStep < 0;
     const seconds = (step - this._seenAtStep) * STEP_SECONDS;
 
     if (seconds <= 0) return;
 
+    this._carryOn(positionBefore, attitudeBefore, ahead.beforeSeconds);
+    this._correction.apply(positionBefore, attitudeBefore);
     velocityNow.fromArray(sighting.velocity);
     seenAttitude.fromArray(sighting.attitude ?? NO_TURN);
 
@@ -78,10 +85,10 @@ export class Follower {
     if (isNew) {
       this._correction.reset();
     } else {
-      this._carryOn(positionNow, attitudeNow, aheadSeconds);
+      this._carryOn(positionNow, attitudeNow, ahead.seconds);
       this._correction.take(
-        this.position,
-        this.attitude,
+        positionBefore,
+        attitudeBefore,
         positionNow,
         attitudeNow,
       );
