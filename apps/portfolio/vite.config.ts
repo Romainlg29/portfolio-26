@@ -1,6 +1,7 @@
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+import { analytics } from "./vite/analytics.ts";
 import { articles } from "./vite/articles.ts";
 import { assets } from "./vite/assets.ts";
 import { jetDrawing } from "./vite/jetDrawing.ts";
@@ -23,6 +24,7 @@ const LIBRARIES = [
 export default defineConfig({
   plugins: [
     react(),
+    analytics(),
     assets(),
     articles(),
     preloadedFonts(),

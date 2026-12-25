@@ -4,6 +4,7 @@ import { useDogfight } from "../combat/useDogfight";
 import type { Refusal, Skill } from "../net/messages";
 import { ControlsHelp } from "./ControlsHelp";
 import { NoticeKey } from "./NoticeKey";
+import { Leaderboard } from "./Leaderboard";
 import { SoundKey } from "./SoundKey";
 
 type LobbyProps = { dogfight: Dogfight };
@@ -204,6 +205,7 @@ export const Lobby: FC<LobbyProps> = ({ dogfight }) => {
           ))}
         </div>
       </section>
+      <Leaderboard />
       <ControlsHelp />
       <SoundKey />
     </main>

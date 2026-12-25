@@ -187,6 +187,7 @@ a {
   cursor: pointer;
 }
 
+.standings,
 .help table {
   width: 100%;
   margin: 12px 0;
@@ -195,6 +196,7 @@ a {
   line-height: 1.4;
 }
 
+.standings :is(th, td),
 .help :is(th, td) {
   padding: 7px 10px 7px 0;
   border-bottom: 1px solid #2b2e31;
@@ -203,8 +205,19 @@ a {
   vertical-align: top;
 }
 
+.standings thead th,
 .help thead th {
   color: var(--dim);
+}
+
+.standings :is(th, td):not(:first-child) {
+  padding-right: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.standings [data-own] {
+  color: var(--bright);
 }
 
 .versus {
