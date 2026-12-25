@@ -6,7 +6,7 @@ from scipy import ndimage
 from . import place
 
 # How far light that comes from the whole sky evens out the slopes: 0 is none
-SKY_LIGHT = 0.45
+SKY_LIGHT = 0.75
 LEAST_LIGHT = 0.35
 
 
@@ -32,14 +32,16 @@ def paint(reflectance, corners, square):
     """What the ground itself sends back, as the screen has it: 0 to 255. The sea is another's to draw: the coast goes on under it."""
     pixels = reflectance.shape[-1]
     meters = _enlarge(corners, pixels)
-    color = numpy.nan_to_num(reflectance) / _sunlight(numpy.maximum(meters, 0), square.half_meters * 2 / pixels)
-    is_sea = (meters <= 0) | numpy.isnan(reflectance[0])
+    light = _sunlight(numpy.maximum(meters, 0), square.half_meters * 2 / pixels).astype(numpy.float32)
+    color = reflectance.astype(numpy.float32) / light
+    del light
+    is_sea = meters <= 0
     nearest = ndimage.distance_transform_edt(is_sea, return_distances=False, return_indices=True)
     color = color[:, nearest[0], nearest[1]]
     # No neighbours to speak of far out at sea, and nothing to pay for there
     distance = ndimage.distance_transform_edt(is_sea) * square.half_meters * 2 / pixels
     plain = color[:, ~is_sea].mean(axis=1)[:, None, None]
-    share = numpy.clip(distance / 400, 0, 1)
-    color = numpy.clip(color * (1 - share) + plain * share, 0, 1)
+    share = numpy.clip(distance / 400, 0, 1).astype(numpy.float32)
+    color = numpy.clip(color * (1 - share) + plain.astype(numpy.float32) * share, 0, 1)
     encoded = numpy.where(color <= 0.0031308, color * 12.92, 1.055 * color ** (1 / 2.4) - 0.055)
-    return numpy.moveaxis(encoded * 255, 0, -1)
+    return numpy.moveaxis(numpy.round(encoded * 255).astype(numpy.uint8), 0, -1)

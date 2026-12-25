@@ -491,7 +491,8 @@ README has the protocol.
 | `combat`  | One fight as the page has it, which the three below read                   |
 | `ground`  | The land: its triangles, its shadows and its colours                       |
 | `replay`  | The last seconds of a fight, recorded and shown again from outside         |
-| `scene`   | Sky, sea, clouds, jets, missiles, and what they leave in the air           |
+| `scene`   | Sky, sea, jets, missiles, and what they leave in the air                   |
+| `clouds`  | earthkit's clouds, drawn without an earthkit globe                         |
 | `hud`     | The head-up display, and what the load does to the eyes                    |
 | `sound`   | The engines, the air, the gun and the tones                                |
 | `menu`    | The pages laid over it                                                     |
@@ -518,6 +519,17 @@ README has the protocol.
   eye is near, as fine as `amounts.ts` says, and the coarser stay until those are
   there. `FlightReady` waits for the first. Only earthkit's classes are used, not
   its components.
+- The sea's waves and its water's colour are [earthkit's](https://github.com/romainlg29/earthkit)
+  `WaveSurface`, under this page's own sky (`Sea`). `SeaFrame` stands in for the
+  globe that it is laid on. They are simulated on the GPU with WebGPU, and on the
+  main thread with WebGL.
+- The clouds are earthkit's `Clouds` plugin. It expects a globe, so `CloudSky`
+  gives it the little of one that it asks for, a camera that stands on the globe
+  where the page's stands in the arena, and `cloudAir.ts` for an atmosphere.
+  `CloudView` takes the drawing of the frame: all that is solid first, then the
+  clouds over it, then what is seen through, so that flames and smoke are not
+  lost in a cloud behind them. A headset cannot be drawn so, and has the simple
+  clouds of `scene/Clouds.ts`.
 - earthkit puts a tileset on the globe, and `Ground` puts it back about the middle
   of the arena. All tiles share one shader (`GroundMaterial`), which reads the
   picture of the one being drawn. The light and the shadows are the page's own, and

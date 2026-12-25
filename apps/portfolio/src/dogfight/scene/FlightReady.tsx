@@ -1,6 +1,6 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useEffect, useRef, useState } from "react";
-import type { Object3D } from "three";
+import type { Object3D, RenderTarget } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { compilePasses } from "@/scene/rehearse";
 import type { Ground } from "../ground";
@@ -31,10 +31,12 @@ const FRAMES = 2;
  * It begins after the first frame, not with the scene: an `Airframe` puts its jet
  * in just after that, and what is not in it yet is left out.
  */
-export const FlightReady: FC<{ ground: Ground; onReady: () => void }> = ({
-  ground,
-  onReady,
-}) => {
+export const FlightReady: FC<{
+  ground: Ground;
+  /** What is solid is drawn into it, but in a headset */
+  target: RenderTarget;
+  onReady: () => void;
+}> = ({ ground, target, onReady }) => {
   const get = useThree((state) => state.get);
   const [hasBegun, setHasBegun] = useState(false);
   const [isMade, setIsMade] = useState(false);
@@ -47,7 +49,12 @@ export const FlightReady: FC<{ ground: Ground; onReady: () => void }> = ({
     const { scene, camera } = get();
     const renderer = get().renderer as WebGPURenderer;
 
-    void compilePasses(renderer, [{ scene, camera, target: null }], {
+    const passes = [
+      { scene, camera, target: null },
+      { scene, camera, target, isOpaqueOnly: true },
+    ];
+
+    void compilePasses(renderer, passes, {
       isAll: true,
       isLeftOut: isFlame,
     }).finally(() => {
@@ -57,7 +64,7 @@ export const FlightReady: FC<{ ground: Ground; onReady: () => void }> = ({
     return () => {
       isWanted = false;
     };
-  }, [hasBegun, get]);
+  }, [hasBegun, get, target]);
 
   useFrame(({ scene }) => {
     if (!hasBegun) setHasBegun(true);

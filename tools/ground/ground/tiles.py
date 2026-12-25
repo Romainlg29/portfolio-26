@@ -16,7 +16,7 @@ from .triangles import triangulate
 
 # Each level halves the tiles of the one before. The first has all of the far square in one
 FAR_LEVEL = 3
-NEAR_LEVEL = 5
+NEAR_LEVEL = 7
 PIXELS = 256
 QUALITY = 60
 # A tile's triangles are off by about this many of its pixels
@@ -102,7 +102,7 @@ def _evened(name, colors, band, finer):
     """A band of a square's colours without what is too fine for some pixels, once for all tiles of a level."""
     key = (name, band, finer)
     if key not in _EVENED:
-        color = next(color for square, color in colors.items() if square.name == name)[..., band].astype(float)
+        color = next(color for square, color in colors.items() if square.name == name)[..., band].astype(numpy.float32)
         _EVENED[key] = ndimage.uniform_filter(color, round(finer), mode="nearest") if finer >= 2 else color
     return _EVENED[key]
 

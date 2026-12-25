@@ -16,7 +16,8 @@ export const GroundCredits: FC = () => (
       liability for any use of the Copernicus WorldDEM-30.
     </p>
     <p>
-      Pictures of the ground: contains modified Copernicus Sentinel data 2026.
+      Photographs of the ground: IGN, BD ORTHO, flown on 10 July 2024, under the
+      Licence Ouverte 2.0. They were resampled and relit.
     </p>
   </details>
 );
