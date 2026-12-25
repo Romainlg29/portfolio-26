@@ -1,7 +1,9 @@
+import { Vector3 } from "three";
 import { inSlices } from "@/scene/steps";
 import { createFilter, createGain, playLoop } from "@/sound/graph/nodes";
 import { type LoopName, makeLoop } from "@/sound/synthesis/noise";
 import type { Combat } from "../combat/Combat";
+import { bearingOf } from "./bearingOf";
 import type { FightEvent } from "../net/messages";
 
 const LOOP_SECONDS = 4.1;
@@ -18,12 +20,22 @@ const WARNING_HERTZ = 1180;
 const WARNINGS_A_SECOND = 5;
 const TRACKED_HERTZ = 640;
 
+/** Each round that strikes would be a buzz. */
+const SECONDS_BETWEEN_STRIKES = 0.07;
+/** Where the other jet's engine is half as loud, and at the seat. */
+const OTHER_METERS = 160;
+const OTHER_LEVEL = 1.6;
+const SOUND_METERS_PER_SECOND = 335;
+
 type Burst = { hertz: number; seconds: number; level: number };
 
 const BURSTS = {
   launch: { hertz: 900, seconds: 1.5, level: 0.7 },
   flare: { hertz: 380, seconds: 0.16, level: 0.6 },
   hit: { hertz: 220, seconds: 0.7, level: 1.4 },
+  /** The visitor's own: a round that struck, and a missile */
+  strike: { hertz: 2600, seconds: 0.045, level: 0.9 },
+  kill: { hertz: 300, seconds: 0.9, level: 1.5 },
   blast: { hertz: 130, seconds: 1.8, level: 1 },
 } as const satisfies Record<string, Burst>;
 
@@ -64,6 +76,13 @@ const createTone = (
   return { source, level };
 };
 
+const towards = new Vector3();
+const toMissile = new Vector3();
+
+/** How much of a sound is left from so far off. */
+const nearness = (meters: number): number =>
+  1 / (1 + (meters / OTHER_METERS) ** 2);
+
 /**
  * What is heard in the seat: the engines behind it, the air, the gun, and the
  * tones that say what the eyes have no time for. All of it is made here.
@@ -78,6 +97,10 @@ export class CockpitSound {
   protected readonly _gun: Voice;
   protected readonly _seeker: Tone;
   protected readonly _warning: Tone;
+  protected readonly _warningSide: StereoPannerNode;
+  protected readonly _other: Voice;
+  protected readonly _otherSide: StereoPannerNode;
+  protected _struckAt = 0;
 
   protected constructor(
     context: AudioContext,
@@ -108,7 +131,15 @@ export class CockpitSound {
     });
     this._chopGun();
     this._seeker = createTone(context, "triangle", output);
-    this._warning = createTone(context, "square", output);
+    this._warningSide = context.createStereoPanner();
+    this._warningSide.connect(output);
+    this._warning = createTone(context, "square", this._warningSide);
+    this._otherSide = context.createStereoPanner();
+    this._otherSide.connect(output);
+    this._other = new Voice(context, loops.crackle, this._otherSide, {
+      type: "lowpass",
+      hertz: 500,
+    });
   }
 
   /** Makes it, a few milliseconds at a time, after the visitor's first press. */
@@ -152,24 +183,32 @@ export class CockpitSound {
     this._glide(this._air.level.gain, 0.35 * speedShare ** 2 + 0.045 * load);
     this._glide(this._air.filter.frequency, 450 + 900 * speedShare + 90 * load);
     this._glide(this._gun.level.gain, isFiring ? 1.1 : 0, 0.01);
+    this._passBy(combat);
     this._sing(combat, isLive);
   }
 
   /** Makes what happened heard. */
-  strike(event: FightEvent, { side, toFoe }: Combat): void {
+  strike(event: FightEvent, combat: Combat): void {
+    const { side, toFoe, view } = combat;
+    const toSide = bearingOf(toFoe, combat);
+
     switch (event.type) {
       case "launched":
         if (event.by === side) this._burst(BURSTS.launch);
+        else if (view?.foe) {
+          this._burst(BURSTS.launch, toSide, nearness(toFoe.length()));
+        }
         break;
       case "decoyReleased":
         if (event.by === side) this._burst(BURSTS.flare);
         break;
       case "hit":
         if (event.on === side) this._burst(BURSTS.hit);
+        else this._tellStrike(event.weapon);
         break;
       case "missileEnded":
         // It is only heard near by
-        if (toFoe.length() < 800) this._burst(BURSTS.blast);
+        if (toFoe.length() < 800) this._burst(BURSTS.blast, toSide);
         break;
     }
   }
@@ -202,14 +241,61 @@ export class CockpitSound {
     chop.start();
   }
 
+  /** The visitor hears that they have hit, however far off it is. */
+  protected _tellStrike(weapon: "gun" | "longRange" | "shortRange"): void {
+    const now = this._context.currentTime;
+
+    if (weapon !== "gun") {
+      this._burst(BURSTS.strike);
+      this._burst(BURSTS.kill);
+    } else if (now - this._struckAt > SECONDS_BETWEEN_STRIKES) {
+      this._struckAt = now;
+      this._burst(BURSTS.strike);
+    }
+  }
+
+  /** The other jet's engines, from its side, and lower once it is past. */
+  protected _passBy(combat: Combat): void {
+    const { own, foe, toFoe, view } = combat;
+    const meters = Math.max(toFoe.length(), 1);
+    const throttle = view?.foe?.throttle ?? 0;
+    const level = view?.foe ? OTHER_LEVEL * nearness(meters) : 0;
+    const closing =
+      -(
+        (foe.velocity.x - own.velocity.x) * toFoe.x +
+        (foe.velocity.y - own.velocity.y) * toFoe.y +
+        (foe.velocity.z - own.velocity.z) * toFoe.z
+      ) / meters;
+    const shift = Math.min(
+      Math.max(1 + closing / SOUND_METERS_PER_SECOND, 0.4),
+      2.2,
+    );
+
+    this._glide(this._other.level.gain, level * (0.5 + 0.5 * throttle));
+    this._glide(this._other.filter.frequency, (400 + 700 * throttle) * shift);
+    this._glide(this._otherSide.pan, bearingOf(toFoe, combat));
+  }
+
   /** The seeker's tone, and the warnings over it. */
-  protected _sing({ view, missiles }: Combat, isLive: boolean): void {
+  protected _sing(combat: Combat, isLive: boolean): void {
+    const { view, missiles, own, toFoe } = combat;
     const now = this._context.currentTime;
     const lock = isLive ? view!.you.lock : 0;
     const isLocked = lock >= 1;
     let isMissileComing = false;
 
-    for (const { isYours } of missiles.values()) isMissileComing ||= !isYours;
+    towards.copy(toFoe);
+    for (const { isYours, follower } of missiles.values()) {
+      if (isYours) continue;
+
+      toMissile.subVectors(follower.position, own.position);
+      // Of several, the one that is here first
+      if (!isMissileComing || toMissile.lengthSq() < towards.lengthSq()) {
+        towards.copy(toMissile);
+      }
+      isMissileComing = true;
+    }
+    this._glide(this._warningSide.pan, bearingOf(towards, combat), 0.02);
 
     this._glide(
       this._seeker.source.frequency,
@@ -238,17 +324,24 @@ export class CockpitSound {
     );
   }
 
-  protected _burst({ hertz, seconds, level }: Burst): void {
+  /** @param side From -1, on the left, to 1 */
+  protected _burst(
+    { hertz, seconds, level }: Burst,
+    side = 0,
+    share = 1,
+  ): void {
     const { _context: context } = this;
     const now = context.currentTime;
     const source = context.createBufferSource();
     const filter = createFilter(context, "lowpass", hertz * 3, 0.7);
-    const gain = createGain(context, level);
+    const gain = createGain(context, level * share);
+    const panner = context.createStereoPanner();
 
+    panner.pan.value = side;
     source.buffer = this._noise;
     filter.frequency.setTargetAtTime(hertz, now, seconds / 4);
     gain.gain.setTargetAtTime(0, now, seconds / 3);
-    source.connect(filter).connect(gain).connect(this._output);
+    source.connect(filter).connect(gain).connect(panner).connect(this._output);
     source.start(now, Math.random() * LOOP_SECONDS, seconds * 2);
   }
 }

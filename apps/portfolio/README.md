@@ -462,6 +462,9 @@ README has the protocol.
 - The other jet and the missiles are shown where they will be when the server
   takes in what is held now (`Follower`), so whoever aims at what they see hits.
 - Whatever is put right drifts there in a tenth of a second (`Correction`).
+- What the other jet has under its wings and whether its bay stands open come with
+  each view, and `OtherStores` draws them: its model is made to fly and has none.
+- Sounds outside come from their side of the pilot's head (`bearingOf`).
 - Training is a whole fight in the page (`TrainingLine`): no server is needed.
 - After a change to `crates/combat` or `crates/page`, `pnpm rules` compiles them
   again. It needs Rust. `rules.wasm` is committed, and a test tells when it is

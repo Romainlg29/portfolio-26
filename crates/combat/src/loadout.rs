@@ -197,6 +197,14 @@ impl Loadout {
         self.pylons == 0
     }
 
+    pub fn wing_stores(&self) -> BTreeMap<Hardpoint, Store> {
+        self.stores
+            .iter()
+            .filter(|(place, _)| !place.is_in_bay())
+            .map(|(place, store)| (*place, *store))
+            .collect()
+    }
+
     pub fn has(&self, kind: MissileKind) -> bool {
         self.stores.values().any(|store| *store == kind.store())
     }

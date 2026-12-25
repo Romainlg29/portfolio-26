@@ -4,6 +4,7 @@ import { type PerspectiveCamera, Quaternion, Vector3 } from "three";
 export const inks = {
   green: "#9dffb0",
   dim: "rgba(157, 255, 176, 0.75)",
+  bright: "#ffffff",
   threat: "#ff5230",
 } as const;
 
@@ -11,7 +12,7 @@ export type Ink = keyof typeof inks;
 
 export type Spot = { x: number; y: number; isAhead: boolean };
 
-const EDGE = "rgba(4, 18, 10, 0.3)";
+const EDGE = "rgba(3, 14, 8, 0.62)";
 const FONT = '"B612 Mono", monospace';
 /** Nearer to the picture's plane than this, a direction has no place on it. */
 const LEAST_DEPTH = 0.02;
@@ -27,9 +28,7 @@ export class Scope {
   /** What a line and a letter grow by: a phone is held nearer */
   scale = 1;
 
-  /** Thumbs are under the middle: the numbers go over it */
-  readonly rowStep: 1 | -1 = matchMedia("(pointer: coarse)").matches ? -1 : 1;
-
+  protected readonly _isTouched = matchMedia("(pointer: coarse)").matches;
   protected _focalPixels = 1;
 
   constructor(context: CanvasRenderingContext2D) {
@@ -102,9 +101,21 @@ export class Scope {
     );
   }
 
+  /** Upright, thumbs are under the middle: the numbers go over it. */
+  protected get _isOverThumbs(): boolean {
+    return this._isTouched && this.height > this.width;
+  }
+
+  /** The height of the boxes: under the mirrors, inside the canopy's frame. */
+  get boxY(): number {
+    return this.middleY + (this._isOverThumbs ? 0 : this.height * 0.05);
+  }
+
   /** The height of a row of numbers, counted from the boxes. */
   rowY(row: number): number {
-    return this.middleY + 19 * this.scale * (row + 0.5) * this.rowStep;
+    const step = this._isOverThumbs ? -1 : 1;
+
+    return this.boxY + 19 * this.scale * (row + 0.5) * step;
   }
 
   /** Draws lines through points, each `x, y` after the other. */
@@ -150,7 +161,7 @@ export class Scope {
     const { context, scale } = this;
 
     context.strokeStyle = EDGE;
-    context.lineWidth = (thickness + 1.6) * scale;
+    context.lineWidth = (thickness + 2) * scale;
     context.stroke();
     context.strokeStyle = inks[ink];
     context.lineWidth = thickness * scale;
@@ -172,7 +183,7 @@ export class Scope {
     context.textAlign = align;
     context.textBaseline = "middle";
     context.strokeStyle = EDGE;
-    context.lineWidth = 2 * this.scale;
+    context.lineWidth = 3.2 * this.scale;
     context.strokeText(value, x, y);
     context.fillStyle = inks[ink];
     context.fillText(value, x, y);

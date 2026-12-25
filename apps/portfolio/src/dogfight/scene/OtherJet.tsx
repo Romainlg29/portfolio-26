@@ -15,6 +15,7 @@ import { useInstance } from "@/scene/useInstance";
 import type { Combat } from "../combat/Combat";
 import { useDogfight } from "../combat/useDogfight";
 import { AT_ONCE } from "./frames";
+import { OtherStores } from "./OtherStores";
 import { Reheat } from "./Reheat";
 
 /** The first of those without a landing gear, which are made to fly. */
@@ -46,9 +47,10 @@ export const OtherJet: FC<{ combat: Combat }> = ({ combat }) => {
   const model = use(loadJet(LEVEL));
   const group = useRef<Group>(null);
   const flight = useInstance(() => new Flight({ gear: 0, throttle: 0 }), []);
+  const stores = useInstance(() => new OtherStores(), []);
   const [values] = useState(() => ({ throttle: 0, airspeedMPerS: 0 }));
 
-  useFrame(() => {
+  useFrame((_state, seconds) => {
     const { current } = group;
     const { foe, view, toFoe } = combat;
 
@@ -62,6 +64,7 @@ export const OtherJet: FC<{ combat: Combat }> = ({ combat }) => {
     values.throttle = view.foe.throttle;
     values.airspeedMPerS = foe.velocity.length();
     flight.set(values);
+    stores.show(view.foe, seconds);
   }, AT_ONCE);
 
   return (
@@ -78,6 +81,7 @@ export const OtherJet: FC<{ combat: Combat }> = ({ combat }) => {
         <Outside />
         <Reheat flight={flight} />
       </Airframe>
+      <primitive object={stores} />
     </group>
   );
 };
