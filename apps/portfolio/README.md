@@ -519,6 +519,12 @@ README has the protocol.
   `/v1/leaderboard`.
 - `src/dogfight/stats` only listens to the fight, as `src/stats` does to the
   hangar.
+- Flares (`Flares`), the vapour of hard turns (`WingVapour`) and all flames
+  (`Reheat`, `MissileMotors`) are aeronautic's, by the numbers of how each jet
+  flies (`airspeed.ts`). They keep clocks of their own, which `Theatre.pace` slows
+  in a replay. The vapour is only particles on phones, for which the other is too
+  much, and over one's own wings from the seat, where it would fill the picture.
+  Guns, sparks, blasts and the smoke of missiles are `Particles`.
 - The scene draws a `ShownFight`, and does not know whether it is on. `Theatre`
   gives it the fight, or once a jet was lost `Replay`: the last nine seconds as
   `Recording` kept them, with the same smoke and fire set off again, slower round

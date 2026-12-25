@@ -1,3 +1,4 @@
+import type { CountermeasuresLook } from "@aeronautic/countermeasures";
 import {
   BackSide,
   Color,
@@ -15,10 +16,18 @@ import {
 } from "three/webgpu";
 import { skyColor, SUN_COLOR, SUN_DIRECTION } from "./air";
 
-const SUN_STRENGTH = 5.2;
+export const SUN_STRENGTH = 5.2;
 const SKY_STRENGTH = 0.9;
 /** What comes up from the sea, and from the clouds over it. */
 const SEA_LIGHT = vec3(0.05, 0.11, 0.17);
+
+/** The same light, for the smoke and vapour that aeronautic draws. */
+export const airLight = {
+  sunDirection: SUN_DIRECTION.toArray(),
+  sunColor: [SUN_COLOR.r, SUN_COLOR.g, SUN_COLOR.b],
+  sunIntensity: SUN_STRENGTH,
+  skyIntensity: SKY_STRENGTH,
+} satisfies Partial<CountermeasuresLook>;
 
 /** The light of the sky on what is in it: the sun, and all that is round it. */
 export const lightScene = (

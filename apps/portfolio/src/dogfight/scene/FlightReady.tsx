@@ -9,10 +9,15 @@ import type { Ground } from "../ground";
  * The other jet's flames read how far off the picture behind them is. Until a
  * frame was drawn there is no such texture, and what WebGPU then refuses, three
  * takes for the pipeline that it is just making: often the sky's. The frames
- * drawn unseen make theirs.
+ * drawn unseen make theirs, so they show the flames that are out too.
  */
 const isFlame = ({ userData }: Object3D): boolean =>
   "afterburnerBatch" in userData;
+
+const showFlames = (scene: Object3D): void =>
+  scene.traverse((object) => {
+    if (isFlame(object)) object.visible = true;
+  });
 
 /** Frames drawn with everything made, before anybody is shown one. */
 const FRAMES = 2;
@@ -51,6 +56,8 @@ export const FlightReady: FC<{ ground: Ground; onReady: () => void }> = ({
     if (!isMade || !ground.isReady || frames.current > FRAMES) return;
 
     frames.current += 1;
+    // After their own work, which hides them again in the next frame
+    showFlames(scene);
     if (frames.current === FRAMES) onReady();
   });
 

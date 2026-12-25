@@ -134,8 +134,8 @@ const Jets: FC<{ combat: Combat; theatre: Theatre }> = ({
 }) => (
   <>
     <PilotJet combat={combat} theatre={theatre} />
-    <OutsideJet theatre={theatre} who="foe" />
-    <OutsideJet theatre={theatre} who="own" />
+    <OutsideJet combat={combat} theatre={theatre} who="foe" />
+    <OutsideJet combat={combat} theatre={theatre} who="own" />
     <LooseWings theatre={theatre} />
   </>
 );

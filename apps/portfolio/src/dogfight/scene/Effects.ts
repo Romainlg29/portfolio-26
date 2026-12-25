@@ -3,6 +3,7 @@ import type { ShownFight, ShownJet } from "../combat/ShownFight";
 import { isLost, type Part, PARTS, wholenessOf } from "../combat/parts";
 import type { Wreck } from "../combat/wreckOf";
 import type { FightEvent, Side } from "../net/messages";
+import type { Amounts } from "./amounts";
 import { particleKinds } from "./kinds";
 import type { ParticleKind, Particles } from "./Particles";
 
@@ -12,10 +13,8 @@ const MUZZLE_METERS_PER_SECOND = 1050;
 const SPREAD = 0.0025;
 /** Beside the cockpit, in the jet's own frame. */
 const MUZZLE = new Vector3(0.95, 0.35, -4.2);
-const BELLY = new Vector3(0, -0.4, 3);
 const TAIL = new Vector3(0, 0.1, 7);
 
-const FLARES_A_DECOY = 3;
 /** Under this much health it trails smoke. */
 const SMOKES_UNDER_HEALTH = 55;
 /** Its puffs are smaller than those of a missile, and closer. */
@@ -71,6 +70,8 @@ const thrown = new Vector3();
 
 const eitherWay = (): number => Math.random() * 2 - 1;
 
+type EffectsOptions = Pick<Amounts, "smokeEveryMeters" | "hasWingVapour">;
+
 /** Turns what happens in the fight into fire and smoke. */
 export class Effects {
   protected readonly _particles: Particles;
@@ -79,9 +80,14 @@ export class Effects {
   protected readonly _trails = new Map<number, Vector3>();
   protected readonly _untilRound = { own: 0, foe: 0 };
   protected readonly _untilVapour = { own: 0, foe: 0 };
+  protected readonly _hasWingVapour: boolean;
   protected readonly _untilSmoke = { own: 0, foe: 0 };
 
-  constructor(particles: Particles, smokeEveryMeters: number) {
+  constructor(
+    particles: Particles,
+    { smokeEveryMeters, hasWingVapour }: EffectsOptions,
+  ) {
+    this._hasWingVapour = hasWingVapour;
     this._particles = particles;
     this._smokeEveryMeters = smokeEveryMeters;
   }
@@ -92,9 +98,21 @@ export class Effects {
     this._trails.clear();
   }
 
-  /** @hot */
-  advance({ own, foe, missiles }: ShownFight, seconds: number): void {
+  /**
+   * @param isFromSeat Whether the visitor's jet is seen from its seat: right
+   *   over the wings, `WingVapour` would fill the picture, so particles do
+   * @hot
+   */
+  advance(
+    { own, foe, missiles }: ShownFight,
+    seconds: number,
+    isFromSeat: boolean,
+  ): void {
     if (own.isSeen) this._tend("own", own, seconds);
+    if (own.isSeen && (isFromSeat || !this._hasWingVapour)) {
+      this._wring("own", own, seconds);
+    }
+    if (foe.isSeen && !this._hasWingVapour) this._wring("foe", foe, seconds);
     if (foe.isSeen) this._tend("foe", foe, seconds);
     this._trail(missiles);
   }
@@ -103,7 +121,6 @@ export class Effects {
   protected _tend(who: "own" | "foe", jet: ShownJet, seconds: number): void {
     if (jet.isFiring) this._shoot(who, jet, seconds);
     this._smoulder(who, jet, seconds);
-    this._wring(who, jet, seconds);
   }
 
   /** The end of a jet. */
@@ -302,9 +319,6 @@ export class Effects {
    */
   show(event: FightEvent, side: Side, { own, foe }: ShownFight): void {
     switch (event.type) {
-      case "decoyReleased":
-        this._releaseFlares(event.by === side ? own : foe);
-        break;
       case "hit": {
         const struck = event.on === side ? own : foe;
 
@@ -327,7 +341,8 @@ export class Effects {
         break;
       }
       case "launched":
-        // Its trail tells
+      case "decoyReleased":
+        // Its trail tells, and `Flares` shows them
         break;
     }
   }
@@ -336,18 +351,6 @@ export class Effects {
     flight.set(0, 0, 0);
     this._particles.emit(particleKinds.fireball, position, flight);
     this._particles.emit(particleKinds.blackSmoke, position, flight);
-  }
-
-  protected _releaseFlares({ position, attitude, velocity }: ShownJet): void {
-    for (let i = 0; i < FLARES_A_DECOY; i += 1) {
-      place.copy(BELLY).applyQuaternion(attitude).add(position);
-      flight
-        .set((i - 1) * 22 + eitherWay() * 5, -24, eitherWay() * 6)
-        .applyQuaternion(attitude)
-        .add(velocity);
-      this._particles.emit(particleKinds.flare, place, flight);
-      this._particles.emit(particleKinds.flareSmoke, place, flight);
-    }
   }
 }
 
