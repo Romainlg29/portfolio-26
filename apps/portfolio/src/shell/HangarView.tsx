@@ -5,12 +5,15 @@ import { type FC, lazy, Suspense } from "react";
 import { AgXToneMapping } from "three";
 import { useQuality } from "@/quality";
 import { useRoute } from "@/router";
+import type { OnReady } from "@/scene/FirstPicture";
 import { LoadedScene } from "@/scene/LoadedScene";
 import { createSteadyClock } from "@/scene/SteadyClock";
 import { useInstance } from "@aeronautic/core/react";
-import { createRenderer } from "./createRenderer";
+import { createRenderer, isWebGL } from "./createRenderer";
+import { leaveRenderer } from "./fallback";
 import { HangarBoundary } from "./HangarBoundary";
 import { HangarCanvas } from "./HangarCanvas";
+import { isBlank } from "./isBlank";
 import { showHangar } from "./loadingScreen";
 import { Overlay } from "./Overlay";
 
@@ -38,6 +41,15 @@ const prepare = ({ gl, set }: RootState): void => {
   set({ clock: createSteadyClock() });
 };
 
+/** Lifts the loading screen, unless there is only black under it. */
+const showFirstPicture: OnReady = (renderer) => {
+  if (isBlank(renderer.domElement as HTMLCanvasElement)) {
+    leaveRenderer("The first picture is black", isWebGL(renderer));
+  } else {
+    showHangar();
+  }
+};
+
 /** The hangar, with the links and what each station has laid over it. */
 export const HangarView: FC = () => {
   const { antialias, maximumPixelRatio } = useQuality();
@@ -51,7 +63,7 @@ export const HangarView: FC = () => {
         pixelRatio={Math.min(devicePixelRatio, maximumPixelRatio)}
         onCreated={prepare}
       >
-        <LoadedScene onReady={showHangar} />
+        <LoadedScene onReady={showFirstPicture} />
       </HangarCanvas>
       <Overlay />
       <Suspense fallback={null}>

@@ -14,12 +14,12 @@ import { Desk } from "@/desk";
 import { Hangar } from "@/hangar";
 import { AircraftConsole, EngineCamera, Jet } from "@/jet";
 import { Ears } from "@/sound/Ears";
-import { FirstPicture } from "./FirstPicture";
+import { FirstPicture, type OnReady } from "./FirstPicture";
 import { VisitStats } from "./VisitStats";
 import { WarmUp } from "./WarmUp";
 
 /** Everything there is: a hangar, a jet, and a desk with two monitors. */
-export const Scene: FC<{ onReady: () => void }> = ({ onReady }) => (
+export const Scene: FC<{ onReady: OnReady }> = ({ onReady }) => (
   <>
     <StationCamera screenOf={useScreenOf()} />
     <Suspense fallback={null}>
