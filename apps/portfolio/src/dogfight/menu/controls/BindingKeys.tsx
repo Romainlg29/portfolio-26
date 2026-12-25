@@ -69,6 +69,11 @@ const BindingKey: FC<BindingKeyProps> = (props) => {
   );
 };
 
+/** What the browser or the system still does with Ctrl, whatever a page says. */
+const CTRL_WARNING = navigator.userAgent.includes("Mac")
+  ? "With Ctrl held, macOS takes the arrow keys to change desktops."
+  : "With Ctrl held, W closes the tab, T and N open others.";
+
 /** All that a command is on, and room for one more. */
 export const BindingKeys: FC<SharedProps> = (props) => {
   const { command } = props;
@@ -83,6 +88,9 @@ export const BindingKeys: FC<SharedProps> = (props) => {
         // oxlint-disable-next-line react/no-array-index-key
         <BindingKey key={place} {...props} code={code} place={place} />
       ))}
+      {codes.some((code) => code.startsWith("Control")) && (
+        <p className="warning">{CTRL_WARNING}</p>
+      )}
     </div>
   );
 };

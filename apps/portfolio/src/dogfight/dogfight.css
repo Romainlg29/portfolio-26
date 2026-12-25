@@ -335,6 +335,11 @@ a {
   background: var(--bright);
 }
 
+.panel .warning {
+  margin: 0;
+  font-size: 13px;
+}
+
 .panel .note {
   min-height: 1.6em;
   margin: 0;

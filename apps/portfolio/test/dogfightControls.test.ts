@@ -77,7 +77,7 @@ describe("the bindings", () => {
   });
 
   it("leave the browser's own keys alone", () => {
-    for (const code of ["Escape", "Tab", "ControlLeft", ""]) {
+    for (const code of ["Escape", "Tab", "MetaLeft", ""]) {
       expect(bind(defaultBindings, "fire", { code, place: 0 })).toBe(
         defaultBindings,
       );
@@ -164,6 +164,26 @@ describe("keys and buttons", () => {
 
     expect(actions).toEqual(["launch"]);
     expect(input.controls.isFiring).toBe(true);
+  });
+
+  it("fly on while Ctrl is held for one of them, and else leave it alone", () => {
+    const send = createPage();
+    const input = new PilotInput([new Keyboard(() => {})]);
+
+    send("keydown", { code: "Space", ctrlKey: true });
+    input.read(STEP_SECONDS);
+    expect(input.controls.isFiring).toBe(false);
+
+    useControls.getState().bind("throttleDown", "ControlLeft", 0);
+    send("keydown", { code: "ControlLeft", ctrlKey: true });
+    send("keydown", { code: "Space", ctrlKey: true });
+    input.read(STEP_SECONDS);
+    expect(input.controls.isFiring).toBe(true);
+    expect(input.demand.lever).toBe(-1);
+
+    send("keyup", { code: "ControlLeft" });
+    input.read(STEP_SECONDS);
+    expect(input.demand.lever).toBe(0);
   });
 
   it("have the wheel move the throttle by a notch", () => {
