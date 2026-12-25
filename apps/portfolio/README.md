@@ -63,6 +63,8 @@ the client: only the JSON it fetched is.
   the strips' and its screens' light baked in its points (`openCockpit`).
 - The floor's reflection is drawn small, with a coarser jet, then blurred twice
   from top to bottom (`FloorStreaks`): long for the lamps, short for the legs.
+  While the fire burns, the short one is as wide as the floor is looked down on:
+  a fire in narrow columns shows their sides as steps.
   Long waves made at load bend it (`FloorRipples`): the floor's own normal map is
   three steps of a byte high, and leaves squares in a mirror. A wave is gentler
   the farther and the flatter it is seen (`calm`): one that moves a reflection
@@ -153,11 +155,16 @@ the client: only the JSON it fetched is.
 - The flames are `@aeronautic/afterburner`'s, marched at half the window's size
   or less in a pass of their own (`PlumeView`) and laid over the scene. What
   hides them is `LampDepth`. They light the hangar and the jet by one formula, a
-  line of light with no shadow, in the baked materials (`engineGlow`): the jet
-  by the nearer engine's, the room by the two as one, on the stronger's side.
+  line of light, in the baked materials (`engineGlow`): the jet by the nearer
+  engine's, the room by the two as one, on the stronger's side. Of the jet's, a
+  point ahead of the nozzles sees only what clears the nozzle's lip
+  (`pastNozzle`), so the nacelles are dark and the deck beside the fire is not;
+  and the root of a flame, white with heat, gives most of it.
   The jet's paint takes nearly all that falls on it, so most of what is seen of
   them on it is mirrored along the skin (`flameGleam`), in the canopy's mirrors
-  too. What the jet hides from itself is a rule of thumb (`pastHull`), and the
+  too, by a lobe as wide as a satin paint's: with a narrower one a single panel
+  that leans its way shines, far from the fire. What the jet hides of the
+  tunnel's mouth is a rule of thumb (`pastHull`), and the
   strips' light on it is held back while it burns, as an eye would.
 - The march is cut by the small depth only where something stands well before the
   flames, and a little less than it hides. The petals and the wings cut them in

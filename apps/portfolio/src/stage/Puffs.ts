@@ -38,13 +38,18 @@ type Look = {
 /** From a wall on, a puff comes back over this much. */
 const FADE_METERS = 0.4;
 
+/** The floor cuts a puff that reaches it in a straight line, as a wall does. */
+const FLOOR_METERS = -2.426;
+
 /** A puff is flat: its own points are where the eye's frame has them. */
-const fadeBy = (clearanceAt: NonNullable<Look["clearanceAt"]>) =>
-  smoothstep(
-    0,
-    FADE_METERS,
-    clearanceAt(cameraWorldMatrix.mul(vec4(positionView, 1)).xyz),
-  );
+const fadeBy = (
+  clearanceAt: NonNullable<Look["clearanceAt"]>,
+): Node<"float"> => {
+  const place = cameraWorldMatrix.mul(vec4(positionView, 1)).xyz.toVar();
+  const overFloor = place.y.sub(FLOOR_METERS);
+
+  return smoothstep(0, FADE_METERS, clearanceAt(place).min(overFloor));
+};
 
 /**
  * Soft round puffs that go their way in the vertex shader: dust, or smoke. All
@@ -104,7 +109,6 @@ export class Puffs {
 
 const NOZZLES_METERS = 7.8;
 const TO_TUNNEL_METERS = 4.6;
-const FLOOR_METERS = -2.4;
 /** The cockpit's floor, where the seat's rocket burns. */
 const SEAT = { y: 0.3, z: -3.4 };
 

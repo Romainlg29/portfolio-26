@@ -44,6 +44,8 @@ export class PlanarReflection {
   readonly target: RenderTarget;
   /** How many times it has been drawn */
   drawCount = 0;
+  /** How far down it was looked at, 0 being level and 1 straight down */
+  steepness = 0;
 
   protected readonly _camera = new PerspectiveCamera();
   protected readonly _heightMeters: number;
@@ -147,6 +149,7 @@ export class PlanarReflection {
     const mirrored = this._camera;
 
     camera.getWorldDirection(forward);
+    this.steepness = Math.max(0, -forward.y);
     target.copy(camera.position).add(forward);
     mirrored.position.copy(camera.position);
     mirror(mirrored.position, this._heightMeters);

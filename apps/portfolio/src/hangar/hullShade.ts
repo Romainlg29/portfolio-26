@@ -1,4 +1,5 @@
-import { smoothstep, vec2 } from "three/tsl";
+import { float, smoothstep, vec2 } from "three/tsl";
+import { FLAME } from "./flameLines";
 import type { Node } from "three/webgpu";
 import { TUNNEL } from "./tunnelFire";
 
@@ -39,4 +40,37 @@ export const pastHull = (
     .oneMinus()
     .mul(isAhead)
     .oneMinus();
+};
+
+/** A nozzle's lip and its sleeve, which stand between the skin and the fire. */
+const NOZZLE_RADIUS_METERS = 0.47;
+/** Over this much, before its exit and behind it, its shade comes in. */
+const LIP_METERS = 0.5;
+/** Below the wing the hull under the nozzles goes on, and hides that much more. */
+const KEEL_METERS = 0.8;
+
+/**
+ * How far past a point, along the jet, it first sees the flame it is nearer to:
+ * a ray from it has to clear the nozzle's lip, so the shade grows longer the
+ * closer to the nozzle's side it starts. Behind the exit it sees all of it.
+ * @param apart From the flame's axis, in metres
+ * @param facingUp Of the surface
+ */
+export const pastNozzle = (
+  place: Node<"vec3">,
+  apart: Node<"float">,
+  facingUp: Node<"float">,
+): Node<"float"> => {
+  const ahead = float(FLAME.exitMeters)
+    .sub(place.z)
+    .add(facingUp.negate().max(0).mul(KEEL_METERS))
+    .toVar();
+  const clear = apart.sub(NOZZLE_RADIUS_METERS).max(0.02);
+  // The lip is round, and a shade that began at once would be a crease
+  const part = ahead.add(LIP_METERS).max(0);
+  const shaded = ahead
+    .greaterThan(LIP_METERS)
+    .select(ahead, part.mul(part).div(4 * LIP_METERS));
+
+  return ahead.add(shaded.mul(apart.div(clear).sub(1)));
 };
