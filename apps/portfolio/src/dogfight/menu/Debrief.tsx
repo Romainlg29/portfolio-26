@@ -18,9 +18,9 @@ const ENDINGS: Readonly<Record<Ended["ending"], Told>> = {
     lost: "You were shot down.",
   },
   crashed: {
-    won: "The other jet flew into the sea.",
-    drawn: "Both jets flew into the sea.",
-    lost: "You flew into the sea.",
+    won: "The other jet flew into the ground.",
+    drawn: "Both jets flew into the ground.",
+    lost: "You flew into the ground.",
   },
   collided: {
     won: "You ran into each other.",

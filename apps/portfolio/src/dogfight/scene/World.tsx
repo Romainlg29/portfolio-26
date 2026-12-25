@@ -16,9 +16,9 @@ import { FIRST } from "./frames";
 import { MissileBodies } from "./MissileBodies";
 import { Particles } from "./Particles";
 import { PilotCamera } from "./PilotCamera";
-import { Sea } from "./Sea";
 import { Wisps } from "./Wisps";
 import { SkyDome } from "./SkyDome";
+import { useSurface } from "./useSurface";
 
 /** The server's clock does not wait, so neither does this one for long. */
 const LONGEST_FRAME_SECONDS = 0.25;
@@ -49,7 +49,7 @@ export const World: FC<WorldProps> = ({ dogfight, display }) => {
   const scene = useThree((state) => state.scene);
   const renderer = useThree((state) => state.gl) as unknown as WebGPURenderer;
   const sky = useInstance(() => new SkyDome(), []);
-  const sea = useInstance(() => new Sea(), []);
+  const { ground, sea } = useSurface(dogfight.rules, tier);
   const clouds = useInstance(() => new Clouds(count), [count]);
   const particles = useInstance(() => new Particles(most), [most]);
   const wisps = useInstance(() => new Wisps(), []);
@@ -77,6 +77,7 @@ export const World: FC<WorldProps> = ({ dogfight, display }) => {
     const { position } = combat.own;
 
     seat.place(camera as PerspectiveCamera, seconds);
+    ground.follow(position);
     sea.follow(position, seconds);
     clouds.follow(position, seconds);
     wisps.follow(combat.own);
@@ -89,6 +90,7 @@ export const World: FC<WorldProps> = ({ dogfight, display }) => {
   return (
     <>
       <primitive object={sky} />
+      <primitive object={ground} />
       <primitive object={sea} />
       <primitive object={clouds} />
       <primitive object={wisps} />

@@ -1,6 +1,7 @@
 //! A pilot for whoever finds nobody to fight. It reads the same view as a player, so
 //! it knows no more, and holds the same stick.
 use crate::fight::{ARENA_METERS, Fight, Side};
+use crate::ground::Ground;
 use crate::gun::MUZZLE_METERS_PER_SECOND;
 use crate::jet::Controls;
 use crate::loadout::MissileKind;
@@ -96,7 +97,9 @@ impl Move {
             Self::Brake => is_chased && meters < PASSED_WITHIN_METERS && closing > 15.0,
             Self::Break => is_chased && meters < CHASED_WITHIN_METERS,
             Self::Dive => {
-                own.velocity.length() < SLOW_SPEED && own.position.y > LOWEST_METERS * 2.0 && meters > 600.0
+                own.velocity.length() < SLOW_SPEED
+                    && own.position.y > lowest_meters(own) + LEAST_DIVE_METERS
+                    && meters > 600.0
             }
             Self::YoYo => {
                 let is_crossing = foe_nose.dot(to_foe).abs() < 0.7;
@@ -127,9 +130,12 @@ impl Move {
     }
 }
 
-const LOWEST_METERS: f32 = 900.0;
-/// How far ahead it minds the ground.
-const LOOKS_AHEAD_SECONDS: f32 = 6.0;
+/// Over the ground that it flies towards.
+const LOWEST_METERS: f32 = 500.0;
+/// How far ahead it minds that ground, and how soon it would be too low.
+const LOOKS_AHEAD_SECONDS: f32 = 14.0;
+const SINKS_SECONDS: f32 = 9.0;
+const LEAST_DIVE_METERS: f32 = 900.0;
 const SHORT_RANGE_WITHIN_METERS: f32 = 3_500.0;
 const FEARS_MISSILES_WITHIN_METERS: f32 = 3_000.0;
 const CORNER_SPEED: f32 = 190.0;
@@ -139,6 +145,11 @@ const SLOW_SPEED: f32 = 135.0;
 const CHASED_WITHIN_METERS: f32 = 1_800.0;
 const PASSED_WITHIN_METERS: f32 = 550.0;
 const YO_YO_WITHIN_METERS: f32 = 1_200.0;
+
+/// How low it goes with what lies ahead, in metres over the sea.
+fn lowest_meters(own: &Motion) -> f32 {
+    Ground::get().highest_ahead(own.position, own.velocity, LOOKS_AHEAD_SECONDS) + LOWEST_METERS
+}
 
 pub struct Bot {
     side: Side,
@@ -205,7 +216,7 @@ impl Bot {
         let level = if is_near_edge { -from_middle } else { own.velocity.with_y(0.0) };
         let level = level.normalize_or(Vec3::NEG_Z);
 
-        if own.position.y + own.velocity.y * LOOKS_AHEAD_SECONDS < LOWEST_METERS {
+        if own.position.y + own.velocity.y * SINKS_SECONDS < lowest_meters(own) {
             return (level + Vec3::Y).normalize();
         }
 

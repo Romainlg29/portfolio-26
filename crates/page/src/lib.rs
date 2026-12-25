@@ -5,6 +5,7 @@
 //! for JSON. Both stay where they are for good, though the memory they are in may grow.
 use combat::bot::{Bot, Skill};
 use combat::fight::{Ending, Event, Fight, Side};
+use combat::ground::Ground;
 use combat::jet::{Burden, CLEAN_MASS_KILOGRAMS, Controls, Jet};
 use combat::loadout::{Loadout, LoadoutRequest};
 use combat::view::View;
@@ -161,6 +162,20 @@ extern "C" fn numbers() -> *mut Numbers {
 #[unsafe(no_mangle)]
 extern "C" fn text() -> *mut u8 {
     with_page(|page| page.text.as_mut_ptr())
+}
+
+/// Where the heights of the ground are for good: the arena's own, or those round it.
+#[unsafe(no_mangle)]
+extern "C" fn ground_heights(is_near: bool) -> *const i16 {
+    let [near, far] = Ground::get().squares();
+
+    if is_near { near.as_ptr() } else { far.as_ptr() }
+}
+
+/// Metres over the sea of the ground at a place, and 0 where the sea is.
+#[unsafe(no_mangle)]
+extern "C" fn ground_height(x: f32, z: f32) -> f32 {
+    Ground::get().height(x, z)
 }
 
 /// Hangs on the jet that `fly` flies what the text says.

@@ -11,10 +11,17 @@ const KEPT_CONTROLS = 128;
 const CRUISE_SPEED = 230;
 const CRUISE_THROTTLE = 0.7;
 const CRUISE_METERS = 3100;
-const LOWEST_CRUISE_METERS = 400;
+/** Over the ground, and over what it comes to in some seconds. */
+const LOWEST_CRUISE_METERS = 500;
+const CRUISE_LOOKS_AHEAD_SECONDS = [0, 4, 8, 12];
+/** It turns, so as never to leave the land behind. */
+const CRUISE_TURN_METERS = 13_000;
+const CRUISE_BANK = Math.atan(CRUISE_SPEED ** 2 / (CRUISE_TURN_METERS * 9.81));
 const LEVELS_SECONDS = 1.6;
 
 const UP = new Vector3(0, 1, 0);
+const AHEAD = new Vector3(0, 0, -1);
+const bank = new Quaternion().setFromAxisAngle(AHEAD, CRUISE_BANK);
 const level = new Quaternion();
 const positionBefore = new Vector3();
 const attitudeBefore = new Quaternion();
@@ -138,7 +145,7 @@ export class OwnJet {
   }
 
   /**
-   * Flies on without a fight, and comes to level by itself.
+   * Flies on without a fight, in a wide circle over the land.
    * @hot
    */
   coast(seconds: number): void {
@@ -149,14 +156,39 @@ export class OwnJet {
     velocity.setLength(
       velocity.length() + (CRUISE_SPEED - velocity.length()) * share,
     );
+    velocity.applyAxisAngle(UP, (-CRUISE_SPEED / CRUISE_TURN_METERS) * seconds);
     this.position.addScaledVector(velocity, seconds);
-    this.position.y = Math.max(this.position.y, LOWEST_CRUISE_METERS);
-    level.setFromAxisAngle(UP, Math.atan2(-velocity.x, -velocity.z));
+    this.position.y +=
+      Math.max(this._lowestCruise() - this.position.y, 0) * share;
+    level
+      .setFromAxisAngle(UP, Math.atan2(-velocity.x, -velocity.z))
+      .multiply(bank);
     this.attitude.slerp(level, share);
     this.rates.set(0, 0, 0);
     this.loadFactor += (1 - this.loadFactor) * share;
     this.throttle += (CRUISE_THROTTLE - this.throttle) * share;
     this.angleOfAttackRadians -= this.angleOfAttackRadians * share;
+  }
+
+  /**
+   * How high it has to be, for what is under it and what comes.
+   * @hot
+   */
+  protected _lowestCruise(): number {
+    const { position, velocity } = this;
+    let highest = 0;
+
+    for (const seconds of CRUISE_LOOKS_AHEAD_SECONDS) {
+      highest = Math.max(
+        highest,
+        this._rules.groundHeight(
+          position.x + velocity.x * seconds,
+          position.z + velocity.z * seconds,
+        ),
+      );
+    }
+
+    return highest + LOWEST_CRUISE_METERS;
   }
 
   /** @hot */

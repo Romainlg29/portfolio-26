@@ -1,5 +1,6 @@
 //! Two jets, one arena, and who is left. Whoever runs it hands in what the pilots do
 //! and calls `step`, sixty times for each second.
+use crate::ground::Ground;
 use crate::gun::{self, Round};
 use crate::jet::{Burden, CLEAN_MASS_KILOGRAMS, Controls, Jet};
 use crate::loadout::{Loadout, MissileKind};
@@ -251,6 +252,7 @@ pub struct Fight {
     steps: u32,
     missiles_launched: u32,
     random: Random,
+    ground: &'static Ground,
     events: [Vec<Event>; 2],
 }
 
@@ -266,6 +268,7 @@ impl Fight {
             steps: 0,
             missiles_launched: 0,
             random: Random::new(seed),
+            ground: Ground::get(),
             events: Default::default(),
         }
     }
@@ -439,7 +442,7 @@ impl Fight {
         let other = &self.combatants[side.other() as usize];
         let (jet, is_stealthy) = (other.jet, other.is_stealthy());
         let combatant = &mut self.combatants[side as usize];
-        combatant.sight = look(&combatant.jet, &jet, is_stealthy);
+        combatant.sight = look(&combatant.jet, &jet, is_stealthy, self.ground);
 
         let step = STEP_SECONDS / combatant.weapon.traits().lock_seconds;
         let change = if combatant.is_aimed_at(&jet) { step } else { -step * LOCK_LOSS };
@@ -462,7 +465,8 @@ impl Fight {
         missiles.retain_mut(|missile| {
             let target = missile.by.other();
             let is_target_seen = self.combatants[missile.by as usize].sight.is_seen_for(missile.kind);
-            let fate = missile.step(&self.combatants[target as usize].jet, is_target_seen, STEP_SECONDS);
+            let target_jet = &self.combatants[target as usize].jet;
+            let fate = missile.step(target_jet, is_target_seen, self.ground, STEP_SECONDS);
 
             if let Fate::Hits = fate {
                 self.hit(target, missile.kind.into(), missile.kind.traits().damage);
@@ -494,7 +498,7 @@ impl Fight {
                 self.hit(target, Weapon::Gun, gun::DAMAGE);
             }
 
-            !has_hit && !round.is_spent()
+            !has_hit && !round.is_spent(self.ground)
         });
 
         self.rounds = rounds;
@@ -547,7 +551,7 @@ impl Fight {
 
         if combatant.health <= 0.0 {
             Some(Ending::ShotDown)
-        } else if combatant.jet.position.y <= 0.0 {
+        } else if self.ground.holds(combatant.jet.position) {
             Some(Ending::Crashed)
         } else if combatant.seconds_outside > MOST_SECONDS_OUTSIDE {
             Some(Ending::LeftArena)
@@ -651,6 +655,12 @@ mod tests {
     fn the_ground_and_the_edge_end_it() {
         let mut fight = live();
         fight.combatants[0].jet.position.y = -1.0;
+        fight.step();
+        assert_eq!(fight.outcome(), Some(Outcome { winner: Some(Side::Two), ending: Ending::Crashed }));
+
+        let mut fight = live();
+        // Inside of Capo d'Orto, 700 m over the sea
+        fight.combatants[0].jet.position = Vec3::new(3_050.0, 700.0, 3_150.0);
         fight.step();
         assert_eq!(fight.outcome(), Some(Outcome { winner: Some(Side::Two), ending: Ending::Crashed }));
 

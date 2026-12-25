@@ -30,6 +30,7 @@ const readLoadout = (): Loadout => {
 export class Dogfight {
   readonly combat: Combat;
   readonly touch = new TouchPad();
+  readonly rules: Rules;
   readonly keyboard = new Keyboard((action) => this._act(action));
   readonly notices = new Notices((message) => this._server?.send(message));
 
@@ -43,6 +44,7 @@ export class Dogfight {
     const act = (action: Action) => this._act(action);
     const send = (message: PilotMessage) => this._line().send(message);
 
+    this.rules = rules;
     this._input = new PilotInput([
       this.keyboard,
       new Controller(act),

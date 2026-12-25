@@ -2,6 +2,7 @@ import { type FC, type SubmitEvent, useCallback } from "react";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
 import type { Refusal, Skill } from "../net/messages";
+import { GroundCredits } from "./GroundCredits";
 import { ControlsMenu } from "./controls/ControlsMenu";
 import { NoticeKey } from "./NoticeKey";
 import { Leaderboard } from "./Leaderboard";
@@ -175,7 +176,7 @@ const Opponents: FC<LobbyProps> = ({ dogfight }) => {
   );
 };
 
-/** Where a fight is chosen, over the clouds. */
+/** Where a fight is chosen, over the gulf. */
 export const Lobby: FC<LobbyProps> = ({ dogfight }) => {
   const refusal = useDogfight((state) => state.refusal);
 
@@ -208,6 +209,7 @@ export const Lobby: FC<LobbyProps> = ({ dogfight }) => {
       <Leaderboard />
       <ControlsMenu />
       <SoundKey />
+      <GroundCredits />
     </main>
   );
 };

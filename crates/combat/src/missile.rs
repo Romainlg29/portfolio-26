@@ -2,6 +2,7 @@
 //! their speed. One that is outrun, out-turned or drawn off flies on straight.
 use crate::air::{GRAVITY, relative_density};
 use crate::fight::Side;
+use crate::ground::Ground;
 use crate::jet::Jet;
 use crate::loadout::{Hardpoint, MissileKind};
 use crate::random::Random;
@@ -123,7 +124,7 @@ impl Missile {
         (IGNITES_AFTER_SECONDS..burned_out).contains(&self.age_seconds)
     }
 
-    pub fn step(&mut self, target: &Jet, is_target_seen: bool, seconds: f32) -> Fate {
+    pub fn step(&mut self, target: &Jet, is_target_seen: bool, ground: &Ground, seconds: f32) -> Fate {
         let traits = self.kind.traits();
         let to_target = target.position - self.position;
         let along = self.velocity.normalize_or(Vec3::NEG_Z);
@@ -131,7 +132,8 @@ impl Missile {
         let is_found = is_target_seen || to_target.length() < traits.finds_within_meters;
         self.is_guided = !self.is_drawn_off
             && is_found
-            && is_within(self.position, along, target.position, traits.seeker_radians);
+            && is_within(self.position, along, target.position, traits.seeker_radians)
+            && ground.is_clear(self.position, target.position);
 
         let speed = self.velocity.length();
         let turning = if self.is_guided && is_armed {
@@ -158,7 +160,7 @@ impl Missile {
 
         let is_spent = self.age_seconds > traits.burn_seconds && speed < LEAST_SPEED;
 
-        if is_spent || self.age_seconds > traits.lives_seconds || self.position.y <= 0.0 {
+        if is_spent || self.age_seconds > traits.lives_seconds || ground.holds(self.position) {
             return Fate::Ends;
         }
 
@@ -229,7 +231,7 @@ mod tests {
         for step in 0..60 * 40 {
             target.step(&controls, &CLEAN, STEP);
 
-            match missile.step(&target, true, STEP) {
+            match missile.step(&target, true, Ground::get(), STEP) {
                 Fate::Flies => {}
                 Fate::Hits => return Some(step as f32 * STEP),
                 Fate::Ends => return None,
@@ -268,7 +270,7 @@ mod tests {
                     assert!(is_ahead || seen.y <= from.place().y + 1e-3, "{from:?} {roll} {step} {seen}");
                     assert!(!missile.is_burning() || is_ahead || seen.y < -2.0, "{from:?} {roll} {seen}");
                     jet.step(&controls, &CLEAN, STEP);
-                    missile.step(&far, true, STEP);
+                    missile.step(&far, true, Ground::get(), STEP);
                 }
             }
         }
@@ -282,7 +284,7 @@ mod tests {
         let mut missile = Missile::launch(1, MissileKind::LongRange, Side::One, &shooter, Hardpoint::Bay2);
 
         while missile.position.z > -5500.0 {
-            assert!(matches!(missile.step(&target, true, STEP), Fate::Flies));
+            assert!(matches!(missile.step(&target, true, Ground::get(), STEP), Fate::Flies));
             assert!(missile.position.y < 4001.0, "{}", missile.position);
         }
     }

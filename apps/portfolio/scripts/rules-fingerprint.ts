@@ -10,6 +10,7 @@ const SOURCES = [
   "Cargo.toml",
   "crates/{combat,page}/Cargo.toml",
   "crates/{combat,page}/src/*.rs",
+  "crates/combat/ground/*.bin",
 ];
 
 /** Changes with the rules, for a test to tell when `rules.wasm` is outdated. */
