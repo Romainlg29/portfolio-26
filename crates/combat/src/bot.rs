@@ -166,6 +166,16 @@ fn is_crippled(airframe: &Airframe) -> bool {
         || [Part::LeftEngine, Part::RightEngine].into_iter().any(|part| airframe.has_lost(part))
 }
 
+/// How far beside the other one it passes while fire is held.
+const PASSES_ASIDE_METERS: f32 = 250.0;
+
+/// Square to the way to the other one, on the side that it flies to already.
+fn aside(own: &Motion, away: Vec3) -> Vec3 {
+    let right = away.cross(Vec3::Y).normalize_or(Vec3::X);
+
+    if right.dot(own.velocity) < 0.0 { -right } else { right }
+}
+
 pub struct Bot {
     side: Side,
     traits: Traits,
@@ -263,6 +273,12 @@ impl Bot {
                 }
 
                 let away = foe.motion.position - own.position;
+
+                // There is nothing to aim yet, and they would run into each other
+                if view.hold_seconds.is_some() {
+                    return (away + aside(own, away) * PASSES_ASIDE_METERS).normalize_or(Vec3::NEG_Z);
+                }
+
                 let seconds = away.length() / (MUZZLE_METERS_PER_SECOND + own.velocity.length());
 
                 (away + foe.motion.velocity * seconds).normalize_or(Vec3::NEG_Z)
@@ -335,7 +351,7 @@ impl Bot {
 
         if wanted != view.you.weapon {
             fight.switch_weapon(self.side);
-        } else if view.you.lock >= 1.0 && self.seconds_to_launch <= 0.0 {
+        } else if view.hold_seconds.is_none() && view.you.lock >= 1.0 && self.seconds_to_launch <= 0.0 {
             fight.launch(self.side);
             self.seconds_to_launch = self.traits.seconds_between_launches;
         }
@@ -390,6 +406,27 @@ mod tests {
         println!("{endings:?}, half are over after {} s", seconds[30]);
         assert!(endings.get("ShotDown").is_some_and(|times| *times > 40), "{endings:?}");
         assert!(seconds[30] > 20, "{seconds:?}");
+    }
+
+    #[test]
+    fn passes_by_while_fire_is_held() {
+        for (skill, seed) in [Skill::Rookie, Skill::Veteran, Skill::Ace]
+            .into_iter()
+            .flat_map(|skill| (0..20).map(move |seed| (skill, seed)))
+        {
+            let mut fight = Fight::new(Default::default(), seed).with_fire_held();
+            let mut bots = [Bot::new(Side::One, skill, seed * 2), Bot::new(Side::Two, skill, seed * 2 + 1)];
+            let mut held_seconds = 0.0;
+
+            while let Some(seconds) = fight.hold_seconds() {
+                held_seconds = seconds;
+                bots.iter_mut().for_each(|bot| bot.act(&mut fight));
+                fight.step();
+                assert_eq!(fight.outcome(), None, "{skill:?}, {seed}");
+            }
+
+            assert!(held_seconds > 1.0, "they never passed: {skill:?}, {seed}");
+        }
     }
 
     #[test]

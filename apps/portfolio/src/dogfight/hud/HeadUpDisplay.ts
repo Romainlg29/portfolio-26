@@ -2,6 +2,7 @@ import type { PerspectiveCamera } from "three";
 import type { Combat } from "../combat/Combat";
 import { useDogfight } from "../combat/useDogfight";
 import { HitMark } from "./HitMark";
+import { HoldSign } from "./HoldSign";
 import { paintFight } from "./paintFight";
 import { paintFlight } from "./paintFlight";
 import { Scope } from "./Scope";
@@ -18,6 +19,7 @@ export class HeadUpDisplay {
   protected readonly _combat: Combat;
   protected readonly _strain = new Strain();
   protected readonly _hitMark = new HitMark();
+  protected readonly _holdSign = new HoldSign();
   protected _scope: Scope | null = null;
 
   constructor(combat: Combat) {
@@ -48,6 +50,7 @@ export class HeadUpDisplay {
     if (stage !== "fight" || !combat.view) {
       strain.reset();
       this._hitMark.reset();
+      this._holdSign.reset();
 
       return;
     }
@@ -57,6 +60,8 @@ export class HeadUpDisplay {
     paintFlight(scope, combat);
     paintFight(scope, combat, combat.view);
     if (combat.view.foe) this._hitMark.watch(combat.view.foe.airframe);
+    this._holdSign.advance(combat.view, seconds);
+    this._holdSign.paint(scope, combat.view);
     this._hitMark.advance(seconds);
     this._hitMark.paint(scope, combat);
   }

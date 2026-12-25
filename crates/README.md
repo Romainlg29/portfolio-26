@@ -70,6 +70,17 @@ no reheat. Without either wing the jet is down. Nothing is repaired in a fight.
 
 A fight lasts five minutes at most, and then goes to whoever is less damaged.
 
+## Fire held until the merge
+
+Whoever trains or invites a friend can have fire held, `isFireHeld`: nobody fires gun or
+missile until the merge, which is when the jets draw apart within 2 km of each other, so
+have passed. Locks and decoys work meanwhile. Whoever keeps away only puts it off, as fire
+is held for 45 s at most. Two who fly at each other pass after some 20 s. `holdSeconds` in
+a view is what is left of that, and null once anybody may fire. Bots pass 250 m aside.
+
+Ranked fights never hold fire: ratings compare only under one rule for all, two rules
+would split a short queue, and long range missiles are there for the way to the merge.
+
 ## Ranked
 
 Glicko-2 (`rating.rs`, tested by the example of its paper). The queue looks near a
@@ -104,33 +115,33 @@ start and kept in `pilots.db`. A page that finds another key subscribes anew.
 
 JSON over `/v1/play`. `protocol.rs` is the truth of it.
 
-| The page says                                                           | What for                                                                    |
-| ----------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `hello { token }`                                                       | First, with `null` for somebody new                                         |
-| `queue`, `host`, `train { skill }`, `join { code }`, each `{ loadout }` | `skill` is `rookie`, `veteran` or `ace`                                     |
-| `cancel`                                                                | Neither waits nor hosts any more                                            |
-| `ready`                                                                 | It can show the fight, which begins 4 s after both can                      |
-| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring }`   | One for each step that the page flies, sixty a second                       |
-| `switchWeapon`, `launch`, `releaseDecoy`, `leave`, `rename`             |                                                                             |
-| `subscribe { endpoint, frequency }`, `unsubscribe { endpoint }`         | Notices, at that address of a push service, `eachTime`, `hourly` or `daily` |
-| `here`                                                                  | Once a minute, if there is nothing else, or it is cut off                   |
+| The page says                                                           | What for                                                                         |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `hello { token }`                                                       | First, with `null` for somebody new                                              |
+| `queue`, `host`, `train { skill }`, `join { code }`, each `{ loadout }` | `skill` is `rookie`, `veteran` or `ace`. `host` and `train` may add `isFireHeld` |
+| `cancel`                                                                | Neither waits nor hosts any more                                                 |
+| `ready`                                                                 | It can show the fight, which begins 4 s after both can                           |
+| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring }`   | One for each step that the page flies, sixty a second                            |
+| `switchWeapon`, `launch`, `releaseDecoy`, `leave`, `rename`             |                                                                                  |
+| `subscribe { endpoint, frequency }`, `unsubscribe { endpoint }`         | Notices, at that address of a push service, `eachTime`, `hourly` or `daily`      |
+| `here`                                                                  | Once a minute, if there is nothing else, or it is cut off                        |
 
 `loadout` is `{ assignment, arePylonsFitted }` as the site saves it in `jet-loadout`;
 without one the jet has the `air` preset. The controls are `PilotInput` of
 `@aeronautic/flight-model`: stick aft, stick right and right pedal positive, throttle up
 to 1.1. They are analogue, so a keyboard has to move them over some tenths of a second.
 
-| The server says                                              | When                                                     |
-| ------------------------------------------------------------ | -------------------------------------------------------- |
-| `welcome { pilot, token, pushKey }`                          | `token` only for a new pilot                             |
-| `subscribed { isSubscribed, frequency }`                     | After both of its askings                                |
-| `queued { seconds, pilotsWaiting }`, `hosting { code }`      |                                                          |
-| `cancelled`, `renamed { callsign }`                          |                                                          |
-| `matched { fight, mode, side, opponent, isResumed, … }`      | Also after coming back, for which there are 20 s         |
-| `view { fight, step, phase, seconds, you, foe, missiles }`   | Those of another `fight` are to be left out              |
-| `events { events }`                                          | `launched`, `decoyReleased`, `hit`, `missileEnded`       |
-| `opponentAway { isAway }`, `ended { score, ending, rating }` |                                                          |
-| `refused { reason }`, `closing`                              | A fight that a restart of the server ends does not count |
+| The server says                                                         | When                                                     |
+| ----------------------------------------------------------------------- | -------------------------------------------------------- |
+| `welcome { pilot, token, pushKey }`                                     | `token` only for a new pilot                             |
+| `subscribed { isSubscribed, frequency }`                                | After both of its askings                                |
+| `queued { seconds, pilotsWaiting }`, `hosting { code }`                 |                                                          |
+| `cancelled`, `renamed { callsign }`                                     |                                                          |
+| `matched { fight, mode, side, opponent, isResumed, … }`                 | Also after coming back, for which there are 20 s         |
+| `view { fight, step, phase, seconds, holdSeconds, you, foe, missiles }` | Those of another `fight` are to be left out              |
+| `events { events }`                                                     | `launched`, `decoyReleased`, `hit`, `missileEnded`       |
+| `opponentAway { isAway }`, `ended { score, ending, rating }`            |                                                          |
+| `refused { reason }`, `closing`                                         | A fight that a restart of the server ends does not count |
 
 The world is three.js's: metres, y up, a jet along its own -z, attitudes as x, y, z, w.
 

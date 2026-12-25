@@ -60,15 +60,13 @@ export class PilotCamera {
 
   /** @hot */
   protected _shake(eye: Vector3): void {
-    const { own, input, view } = this._combat;
+    const { own, isGunFiring } = this._combat;
     const stall =
       (own.angleOfAttackRadians - SHAKES_FROM_RADIANS) /
       (SHAKES_FULLY_RADIANS - SHAKES_FROM_RADIANS);
-    const isFiring =
-      view?.phase === "live" && input.controls.isFiring && view.you.rounds > 0;
     const meters =
       Math.min(Math.max(stall, 0), 1) * SHAKE_METERS +
-      Number(isFiring) * GUN_SHAKE_METERS;
+      Number(isGunFiring) * GUN_SHAKE_METERS;
 
     eye.x += (Math.random() - 0.5) * meters;
     eye.y += (Math.random() - 0.5) * meters;
