@@ -84,6 +84,28 @@ describe.each(NAMES)("the %s fuel", (fuel) => {
   });
 });
 
+describe("the jet as its fuel changes", () => {
+  it.each(NAMES.flatMap((from) => NAMES.map((to) => [from, to] as const)))(
+    "never shows a colour on the jet that neither has, from %s to %s",
+    (from, to) => {
+      const blend = new FuelBlend(from);
+      const seen = () =>
+        flameColors.light.value.clone().multiply(flameColors.onPaint.value);
+      const before = seen();
+      const after = new Vector3(...FUEL_COLORS[to].light).multiply(
+        new Vector3(...FUEL_COLORS[to].onPaint),
+      );
+      const least = before.clone().min(after).subScalar(1e-6);
+      const most = before.clone().max(after).addScalar(1e-6);
+
+      blend.turnTo(to);
+      while (blend.step(FRAME_SECONDS)) {
+        expect(seen().clamp(least, most)).toEqual(seen());
+      }
+    },
+  );
+});
+
 describe("the change to another fuel", () => {
   it("is pink as the page opens", () => {
     expect(useFuel.getState().fuel).toBe("pink");

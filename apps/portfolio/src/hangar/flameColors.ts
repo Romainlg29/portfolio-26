@@ -100,7 +100,7 @@ export const FUEL_COLORS: Readonly<Record<FuelName, FlameColors>> = {
     haloRoot: [0.4, 0.4, 1.2],
     haloEnd: [0.9, 0.02, 0.7],
     pipe: [0.6, 0.3, 0.66],
-    light: [1, 0.26, 0.72],
+    light: [1, 0.34, 0.75],
     onPaint: [0.8, 0.7, 0.95],
     inPaint: [0.8, 0.7, 0.95],
     mouth: [1, 0.24, 0.6],
@@ -133,6 +133,12 @@ export const flameColors = byPart((part) =>
   uniform(new Vector3(...FUEL_COLORS[DEFAULT_FUEL][part])),
 );
 
+/**
+ * What the paint makes of the light multiplies it. Each blended by itself, the
+ * standard's lack of blue would meet the last fuel's blue: a yellow jet.
+ */
+const ON_LIGHT = ["onPaint", "inPaint"] as const satisfies readonly Part[];
+
 /** How long one fuel takes to burn out of the pipes, and the next to come. */
 const BLEND_SECONDS = 0.5;
 
@@ -142,6 +148,7 @@ export class FuelBlend {
   protected _share = 1;
   protected readonly _from = byPart(() => new Vector3());
   protected readonly _to = byPart(() => new Vector3());
+  protected readonly _seen = new Vector3();
 
   constructor(fuel: FuelName) {
     this._fuel = fuel;
@@ -181,6 +188,7 @@ export class FuelBlend {
         eased,
       );
     }
+    for (const part of ON_LIGHT) this._blendOnLight(part, eased);
 
     return true;
   }
@@ -189,6 +197,22 @@ export class FuelBlend {
   settle(): void {
     this._share = 1;
     for (const part of PARTS) flameColors[part].value.copy(this._to[part]);
+  }
+
+  /**
+   * Blends what is seen, the part times the light, and not the part.
+   * @hot
+   */
+  protected _blendOnLight(part: Part, share: number): void {
+    flameColors[part].value
+      .copy(this._to[part])
+      .multiply(this._to.light)
+      .multiplyScalar(share)
+      .addScaledVector(
+        this._seen.copy(this._from[part]).multiply(this._from.light),
+        1 - share,
+      )
+      .divide(flameColors.light.value);
   }
 
   protected _aimAt(fuel: FuelName): void {
