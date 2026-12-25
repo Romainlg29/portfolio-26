@@ -19,6 +19,8 @@ const attitudeBefore = new Quaternion();
 const positionNow = new Vector3();
 const attitudeNow = new Quaternion();
 
+const GRAVITY = 9.80665;
+
 /** Seconds since the last sighting, and since the one before it. */
 export type Ahead = { seconds: number; beforeSeconds: number };
 
@@ -44,6 +46,13 @@ export class Follower {
   /** Axis and radians a second, in the world */
   protected readonly _spin = new Vector3();
   protected _seenAtStep = -1;
+
+  /** How hard it is seen to turn, in g: what its wings hold of it. */
+  get loadFactor(): number {
+    const { x, y, z } = this._acceleration;
+
+    return Math.hypot(x, y + GRAVITY, z) / GRAVITY;
+  }
 
   /** Forgets it, until it is seen again. */
   lose(): void {

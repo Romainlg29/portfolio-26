@@ -46,6 +46,8 @@ const seenJet = z.object({
   ...motion,
   health: z.number(),
   isFiring: z.boolean(),
+  isBayOpen: z.boolean(),
+  wingStores: z.record(z.string(), z.string()),
   seenBy: z.object({
     eyes: z.boolean(),
     radar: z.boolean(),

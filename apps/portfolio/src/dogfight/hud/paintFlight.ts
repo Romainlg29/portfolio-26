@@ -106,14 +106,18 @@ const headingDegrees = (): string => {
 };
 
 /** How far from the middle the two columns of numbers stand. */
-export const columnOffset = ({ width, scale }: Scope): number =>
-  Math.min(width * 0.36, 290 * scale);
+export const columnOffset = ({ width, height, scale }: Scope): number =>
+  Math.min(
+    width * 0.36,
+    290 * scale,
+    // Inside the canopy's frame, which is as wide as the picture is high
+    height * 0.365 - 37 * scale,
+  );
 
 const paintNumbers = (scope: Scope, { own, input }: Combat): void => {
-  const { middleX, middleY, scale } = scope;
+  const { middleX, boxY, scale } = scope;
   const offset = columnOffset(scope);
   const x = middleX - offset;
-  const line = 19 * scale;
   const speed = own.velocity.length();
   const { throttle } = input.controls;
   const isInReheat = throttle > 1;
@@ -127,26 +131,22 @@ const paintNumbers = (scope: Scope, { own, input }: Combat): void => {
       middleX + offset - box.width / 2,
     ],
   ] as const) {
-    scope.box(edge, middleY - box.height / 2, box.width, box.height);
+    scope.box(edge, boxY - box.height / 2, box.width, box.height);
     scope.text(
       value.toLocaleString("en"),
-      { x: edge + box.width - 8 * scale, y: middleY + 1 },
+      { x: edge + box.width - 8 * scale, y: boxY + 1 },
       { size: 16, align: "right" },
     );
   }
 
   const column = x - box.width / 2;
 
-  scope.text(
-    "KT",
-    { x: column, y: middleY - line * 1.25 * scope.rowStep },
-    SMALL,
-  );
+  scope.text("KT", { x: column + box.width + 5 * scale, y: boxY + 1 }, SMALL);
   scope.text(
     "FT",
     {
-      x: middleX + offset + box.width / 2,
-      y: middleY - line * 1.25 * scope.rowStep,
+      x: middleX + offset - box.width / 2 - 5 * scale,
+      y: boxY + 1,
     },
     SMALL_RIGHT,
   );

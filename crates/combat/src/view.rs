@@ -93,7 +93,7 @@ pub struct OwnJet {
     pub seconds_outside: f32,
 }
 
-#[derive(Clone, Copy, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SeenJet {
     #[serde(flatten)]
@@ -101,6 +101,10 @@ pub struct SeenJet {
     #[serde(serialize_with = "rounded")]
     pub health: f32,
     pub is_firing: bool,
+    /// Its bay stands open, to launch from it
+    pub is_bay_open: bool,
+    /// What hangs under its wings, for all to see
+    pub wing_stores: BTreeMap<Hardpoint, Store>,
     pub seen_by: Sight,
 }
 
@@ -156,6 +160,8 @@ impl Fight {
                 motion: (&foe.jet).into(),
                 health: foe.health,
                 is_firing: foe.is_firing(),
+                is_bay_open: foe.is_bay_open(),
+                wing_stores: foe.loadout.wing_stores(),
                 seen_by: you.sight,
             }),
             missiles,
@@ -218,6 +224,7 @@ mod tests {
 
         let seen = serde_json::to_value(fight.view(Side::One)).unwrap();
         assert_eq!(seen["foe"]["seenBy"]["radar"], true, "{seen}");
+        assert_eq!(seen["foe"]["wingStores"], serde_json::json!({}), "its bay is its own affair: {seen}");
         assert_eq!(seen["you"]["isTracked"], true, "both noses point at each other: {seen}");
         assert_eq!(seen["you"]["stores"]["bay-1"], "aam_long_range");
         assert!(seen.to_string().len() < 1500, "{}", seen.to_string().len());

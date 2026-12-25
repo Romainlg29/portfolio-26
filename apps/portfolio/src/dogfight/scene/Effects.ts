@@ -21,6 +21,15 @@ const HIT_SPARKS = 14;
 const BLAST_SPARKS = 26;
 const BLAST_BALLS = 9;
 
+/** The model's `FX_Wingtip_…`, and over the wing's root. */
+const WING_TIPS = [new Vector3(-6.8, -0.21, 6.1), new Vector3(6.8, -0.21, 6.1)];
+const WING_ROOTS = [new Vector3(-2.6, 0.5, 2.6), new Vector3(2.6, 0.5, 2.6)];
+/** A turn of so many g shows at the tips, and of so many over the wings. */
+const TIPS_SHOW_AT_G = 4.5;
+const WINGS_SHOW_AT_G = 6.2;
+/** As far as a piece of a tip's trail is long, but for some to overlap. */
+const VAPOUR_EVERY_METERS = 9;
+
 const place = new Vector3();
 const flight = new Vector3();
 
@@ -41,6 +50,7 @@ export class Effects {
   /** Where each missile last left smoke */
   protected readonly _trails = new Map<number, Vector3>();
   protected readonly _untilRound = { own: 0, foe: 0 };
+  protected readonly _untilVapour = { own: 0, foe: 0 };
   protected readonly _untilSmoke = { own: 0, foe: 0 };
 
   constructor(particles: Particles, combat: Combat, smokeEveryMeters: number) {
@@ -68,7 +78,9 @@ export class Effects {
     if (view.foe) {
       if (view.foe.isFiring && isLive) this._shoot("foe", foe, seconds);
       this._smoulder("foe", foe, view.foe.health, seconds);
+      this._wring("foe", foe, foe.loadFactor, seconds);
     }
+    this._wring("own", own, own.loadFactor, seconds);
     this._smoulder("own", own, view.you.health, seconds);
     this._trail();
   }
@@ -108,6 +120,38 @@ export class Effects {
       .multiplyScalar(MUZZLE_METERS_PER_SECOND)
       .add(velocity);
     this._particles.emit(particleKinds.tracer, place, flight);
+  }
+
+  /**
+   * Leaves the vapour of a hard turn.
+   * @hot
+   */
+  protected _wring(
+    who: "own" | "foe",
+    { position, attitude, velocity }: Shooter,
+    loadFactor: number,
+    seconds: number,
+  ): void {
+    this._untilVapour[who] -= velocity.length() * seconds;
+    if (loadFactor < TIPS_SHOW_AT_G || this._untilVapour[who] > 0) return;
+
+    this._untilVapour[who] = Math.max(
+      this._untilVapour[who] + VAPOUR_EVERY_METERS,
+      0,
+    );
+    // Nearly at rest, and still along the way that it came
+    flight.copy(velocity).multiplyScalar(0.02);
+    for (const tip of WING_TIPS) {
+      place.copy(tip).applyQuaternion(attitude).add(position);
+      this._particles.emit(particleKinds.tipVapour, place, flight);
+    }
+    if (loadFactor < WINGS_SHOW_AT_G) return;
+
+    flight.copy(velocity).multiplyScalar(0.94);
+    for (const root of WING_ROOTS) {
+      place.copy(root).applyQuaternion(attitude).add(position);
+      this._particles.emit(particleKinds.wingVapour, place, flight);
+    }
   }
 
   /** @hot */
