@@ -65,7 +65,8 @@ const engineGauge = () => {
   const celsius = Math.round(toCelsius(exhaustKelvins) / 5) * 5;
 
   return {
-    label: "ENGINES",
+    // Its value takes nearly the whole line, once both turn
+    label: "ENG",
     value: isOff ? "OFF" : `${fans.join("/")} % ${celsius} °C`,
     share: isOff ? 0 : fanShare,
   };
