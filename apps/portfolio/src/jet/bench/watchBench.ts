@@ -1,5 +1,4 @@
 import { engineReadings, onEngineReadings, useEngines } from "../engines";
-import { useFuel } from "../fuel";
 import { onPowerShown, usePower } from "../power";
 import { flight, useJetSettings } from "../settings";
 import { groupNamed } from "./benchControls";
@@ -111,7 +110,6 @@ export const watchBench = (repaint: () => void): (() => void) => {
     }),
     useJetSettings.subscribe(repaint),
     useEngines.subscribe(repaint),
-    useFuel.subscribe(repaint),
     onPowerShown(repaint),
     followStart(),
     flight.subscribe(onChangeOf(shownOfFlight, moving.ask)),
