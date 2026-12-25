@@ -1,13 +1,16 @@
 import { record } from "@/stats/record";
 import type { Dogfight } from "../combat/Dogfight";
-import { useDogfight } from "../combat/useDogfight";
+import { useDogfight, type Wish } from "../combat/useDogfight";
+import type { Mode } from "../net/messages";
 import { FightTally } from "./FightTally";
 
 /** How a wait ended: a bot is flown against while it goes on. */
 const endOfWait = (): string => {
   const { stage, lastWish } = useDogfight.getState();
 
-  if (lastWish?.type === "train") return "bot";
+  if (lastWish?.type === "train" || lastWish?.type === "playground") {
+    return "bot";
+  }
 
   return stage === "fight" ? "matched" : "given-up";
 };
@@ -15,16 +18,21 @@ const endOfWait = (): string => {
 const secondsSince = (milliseconds: number): number =>
   Math.round((performance.now() - milliseconds) / 1000);
 
+/** How well the bot flies, or what the playground puts up. */
+const botOf = (mode: Mode | null, wish: Wish | null): string => {
+  if (mode !== "training") return "none";
+  if (wish?.type === "train") return wish.skill;
+
+  return wish?.type === "playground" ? `playground-${wish.drill}` : "none";
+};
+
 /** Which fight it is: against whom, and how well the bot flies. */
 const kindOfFight = (): { mode: string; bot: string } => {
   const { mode, lastWish } = useDogfight.getState();
 
   return {
     mode: mode ?? "none",
-    bot:
-      mode === "training" && lastWish?.type === "train"
-        ? lastWish.skill
-        : "none",
+    bot: botOf(mode, lastWish),
   };
 };
 

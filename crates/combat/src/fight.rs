@@ -12,6 +12,8 @@ use glam::{Quat, Vec3};
 use libm::hypotf;
 use serde::Serialize;
 
+mod range;
+
 pub const STEPS_PER_SECOND: u32 = 60;
 pub const STEP_SECONDS: f32 = 1.0 / STEPS_PER_SECOND as f32;
 
@@ -146,6 +148,8 @@ pub enum Event {
         missile: u32,
         has_hit: bool,
     },
+    /// On a range: the target is no more, and the next one is on its way
+    TargetDowned,
 }
 
 pub(crate) struct Combatant {
@@ -263,6 +267,8 @@ pub struct Fight {
     random: Random,
     ground: &'static Ground,
     events: [Vec<Event>; 2],
+    /// Set where one flies to get skill, and not against anyone
+    range: Option<range::Range>,
 }
 
 impl Fight {
@@ -280,6 +286,7 @@ impl Fight {
             random: Random::new(seed),
             ground: Ground::get(),
             events: Default::default(),
+            range: None,
         }
     }
 
@@ -434,10 +441,14 @@ impl Fight {
                 };
             }
             Phase::Live { seconds_left } => {
-                self.phase = Phase::Live { seconds_left: (seconds_left - STEP_SECONDS).max(0.0) };
+                if self.range.is_none() {
+                    self.phase = Phase::Live { seconds_left: (seconds_left - STEP_SECONDS).max(0.0) };
+                }
                 self.fly();
 
-                if let Some(outcome) = self.decide() {
+                let outcome = if self.range.is_some() { self.step_range() } else { self.decide() };
+
+                if let Some(outcome) = outcome {
                     self.phase = Phase::Over(outcome);
                 }
             }

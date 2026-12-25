@@ -3,7 +3,7 @@ import {
   type GroundHeights,
   type HeightSquare,
 } from "../ground/heights";
-import type { Loadout, Skill } from "../net/messages";
+import type { Drill, Loadout, Skill } from "../net/messages";
 
 /** What `crates/page` exports. */
 type Exports = {
@@ -20,6 +20,7 @@ type Exports = {
     isFireHeld: boolean,
     seed: number,
   ) => void;
+  practise: (bytes: number, drill: number, seed: number) => void;
   control: (number: number, isFiring: boolean) => void;
   be_ready: () => void;
   switch_weapon: () => void;
@@ -50,7 +51,10 @@ const HEIGHT_STEP_METERS = 2;
 const NEAR_CELL_METERS = 50;
 const FAR_CELL_METERS = 200;
 const SKILLS: readonly Skill[] = ["rookie", "veteran", "ace"];
+const DRILLS: readonly Drill[] = ["free", "drones", "bandit"];
 const MOST_SEEDS = 2 ** 32;
+
+const drawSeed = (): number => Math.floor(Math.random() * MOST_SEEDS);
 
 /** What a pilot holds: stick aft, stick right and right pedal are positive. */
 export type Controls = {
@@ -151,13 +155,20 @@ export class Rules {
 
   /** Begins a fight against a bot. */
   train({ loadout, skill, isFireHeld }: Training): void {
-    const seed = Math.floor(Math.random() * MOST_SEEDS);
-
     this._exports.train(
       this._write(loadout),
       SKILLS.indexOf(skill),
       isFireHeld,
-      seed,
+      drawSeed(),
+    );
+  }
+
+  /** Begins to fly in the playground. */
+  practise({ loadout, drill }: { loadout: Loadout; drill: Drill }): void {
+    this._exports.practise(
+      this._write(loadout),
+      DRILLS.indexOf(drill),
+      drawSeed(),
     );
   }
 

@@ -79,7 +79,8 @@ impl Numbers {
 /// The visitor flies as `Side::One`.
 struct Training {
     fight: Fight,
-    bot: Bot,
+    /// Nobody, where there is nothing to fly at
+    bot: Option<Bot>,
 }
 
 /// What the page is told of a training fight.
@@ -102,12 +103,25 @@ impl Training {
 
         Self {
             fight: if is_fire_held { fight.with_fire_held() } else { fight },
-            bot: Bot::new(Side::Two, skill, seed.wrapping_add(1)),
+            bot: Some(Bot::new(Side::Two, skill, seed.wrapping_add(1))),
         }
     }
 
+    /// A range with nothing on it for `drill` 0, drones for 1, and a bandit after that.
+    fn range(loadout: Loadout, drill: u32, seed: u64) -> Self {
+        let bot = match drill {
+            0 => None,
+            1 => Some(Bot::drone(Side::Two, seed.wrapping_add(1))),
+            _ => Some(Bot::bandit(Side::Two, seed.wrapping_add(1))),
+        };
+
+        Self { fight: Fight::range(loadout, bot.is_some(), seed), bot }
+    }
+
     fn step(&mut self) {
-        self.bot.act(&mut self.fight);
+        if let Some(bot) = self.bot.as_mut().filter(|_| self.fight.has_target()) {
+            bot.act(&mut self.fight);
+        }
         self.fight.step();
     }
 
@@ -221,6 +235,12 @@ extern "C" fn train(bytes: usize, skill: u32, is_fire_held: bool, seed: f64) {
     });
 }
 
+/// Begins to fly on a range with the load in the text, as `Training::range` reads `drill`.
+#[unsafe(no_mangle)]
+extern "C" fn practise(bytes: usize, drill: u32, seed: f64) {
+    with_page(|page| page.training = Some(Training::range(page.read_loadout(bytes), drill, seed as u64)));
+}
+
 /// Takes the controls in the numbers into the training fight.
 #[unsafe(no_mangle)]
 extern "C" fn control(number: u32, is_firing: bool) {
@@ -323,5 +343,21 @@ mod tests {
         assert!(is_flying);
         assert!(report() > 0);
         with_page(|page| assert!(page.text.starts_with(b"{\"view\":")));
+    }
+
+    #[test]
+    fn a_target_on_the_range_never_shoots() {
+        for drill in 0..3 {
+            practise(0, drill, 3.0);
+            be_ready();
+
+            for _ in 0..60 * 90 {
+                step();
+            }
+
+            let report = with_page(|page| page.training.as_mut().unwrap().report());
+            assert!(report.view.missiles.is_empty() && report.view.you.health == 100.0, "drill {drill}");
+            assert!(report.view.foe.is_none_or(|foe| !foe.is_firing));
+        }
     }
 }

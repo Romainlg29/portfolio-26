@@ -147,6 +147,10 @@ const CHASED_WITHIN_METERS: f32 = 1_800.0;
 const PASSED_WITHIN_METERS: f32 = 550.0;
 const YO_YO_WITHIN_METERS: f32 = 1_200.0;
 
+/// Where a drone holds itself, and how far it leads its nose into its circle.
+const DRONE_METERS: f32 = 4_000.0;
+const DRONE_TURN: f32 = 0.12;
+
 /// How low it goes with what lies ahead, in metres over the sea.
 fn lowest_meters(own: &Motion) -> f32 {
     Ground::get().highest_ahead(own.position, own.velocity, LOOKS_AHEAD_SECONDS) + LOWEST_METERS
@@ -188,6 +192,10 @@ pub struct Bot {
     seconds_to_launch: f32,
     /// Where it last saw the other one
     last_seen: Vec3,
+    /// Whether it uses its gun and missiles: a target does not
+    is_armed: bool,
+    /// Whether it only flies its circle, whatever the other one does
+    is_drone: bool,
 }
 
 impl Bot {
@@ -201,7 +209,19 @@ impl Bot {
             steps_to_thought: 0,
             seconds_to_launch: 2.0,
             last_seen: Vec3::Y * 4_000.0,
+            is_armed: true,
+            is_drone: false,
         }
+    }
+
+    /// A target that flies wide level circles, and heeds nobody.
+    pub fn drone(side: Side, seed: u64) -> Self {
+        Self { is_armed: false, is_drone: true, ..Self::new(side, Skill::Rookie, seed) }
+    }
+
+    /// A target that flies and dodges as a trained pilot does, and never shoots.
+    pub fn bandit(side: Side, seed: u64) -> Self {
+        Self { is_armed: false, ..Self::new(side, Skill::Veteran, seed) }
     }
 
     /// Does its part, before each step of the fight.
@@ -220,10 +240,15 @@ impl Bot {
         }
 
         self.steps_to_thought -= 1;
-        fight.control(self.side, view.step, self.fly(&view));
-        self.use_missiles(&view, fight);
+        let mut controls = self.fly(&view);
+        controls.is_firing &= self.is_armed;
+        fight.control(self.side, view.step, controls);
 
-        if self.is_hunted(&view) && self.random.happens(self.traits.decoy_chance) {
+        if self.is_armed {
+            self.use_missiles(&view, fight);
+        }
+
+        if !self.is_drone && self.is_hunted(&view) && self.random.happens(self.traits.decoy_chance) {
             fight.release_decoy(self.side);
         }
     }
@@ -251,6 +276,13 @@ impl Bot {
 
         if is_near_edge {
             return level;
+        }
+
+        if self.is_drone {
+            let way = own.velocity.with_y(0.0).normalize_or(Vec3::NEG_Z);
+            let climb = ((DRONE_METERS - own.position.y) / DRONE_METERS).clamp(-0.2, 0.2);
+
+            return (way + way.cross(Vec3::Y) * DRONE_TURN + Vec3::Y * climb).normalize();
         }
 
         // Square to a missile that is nearly there, which is hardest to follow

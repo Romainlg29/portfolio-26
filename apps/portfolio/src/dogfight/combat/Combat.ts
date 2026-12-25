@@ -54,6 +54,9 @@ export class Combat {
   };
   side: Side = "one";
   arenaMeters = 0;
+  isPlayground = false;
+  /** Targets brought down in the playground */
+  downed = 0;
   /** The last word of the server, or null before the first */
   view: View | null = null;
 
@@ -103,6 +106,8 @@ export class Combat {
     this._stores = null;
     this.side = side;
     this.arenaMeters = arenaMeters;
+    this.isPlayground = matched.isPlayground === true;
+    this.downed = 0;
     this.view = null;
     this.own.reset();
     this.foe.lose();
@@ -149,6 +154,7 @@ export class Combat {
 
   tell(events: readonly FightEvent[]): void {
     for (const event of events) {
+      if (event.type === "targetDowned") this.downed += 1;
       for (const listener of this._listeners) listener(event, this);
     }
   }
