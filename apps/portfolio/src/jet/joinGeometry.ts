@@ -106,13 +106,13 @@ const writeFinish = (
   }
 };
 
-/** Bakes the jet's own lamps, which nothing then has to work out. */
-const writeLamps = (
+/** Bakes what depends on where a point is: the jet's own lamps, and its shade. */
+const writeLight = (
   target: Target,
   { mesh, light }: JoinedPart,
   start: number,
 ): void => {
-  if (!light?.lampAt) return;
+  if (!light?.lampAt && !light?.shadeAt) return;
 
   const { position, normal } = mesh.geometry.attributes;
 
@@ -121,9 +121,17 @@ const writeLamps = (
   for (let i = 0; i < position!.count; i += 1) {
     point.fromBufferAttribute(position!, i).applyMatrix4(mesh.matrixWorld);
     facing.fromBufferAttribute(normal!, i).applyNormalMatrix(normalMatrix);
-    target.surface[(start + i) * RGBA + 2] = Math.round(
-      light.lampAt(point, facing) * LARGEST_BYTE,
-    );
+
+    const at = (start + i) * RGBA;
+
+    if (light.shadeAt) {
+      target.surface[at + 1]! *= light.shadeAt(point, facing);
+    }
+    if (light.lampAt) {
+      target.surface[at + 2] = Math.round(
+        light.lampAt(point, facing) * LARGEST_BYTE,
+      );
+    }
   }
 };
 
@@ -170,7 +178,7 @@ export const joiningGeometry = function* (
   for (const part of parts) {
     writePlaces(target, part, start);
     writeFinish(target, part, start);
-    writeLamps(target, part, start);
+    writeLight(target, part, start);
     writeTriangles(triangles, part, at, start);
     start += part.mesh.geometry.attributes.position!.count;
     at += cornersOf(part);

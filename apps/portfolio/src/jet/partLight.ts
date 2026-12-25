@@ -7,6 +7,8 @@ export type PartLight = {
   share: number;
   /** The same once the weapon bay is open; left out, it does not change */
   shareWhenOpen?: number;
+  /** Of its `share`, what comes to a point of the jet at rest, 0 to 1 */
+  shadeAt?: (point: Vector3, normal: Vector3) => number;
   /**
    * The lamps' light on a point of the jet at rest, 0 to 1. With a
    * `shareWhenOpen`, it comes as the bay opens.
@@ -70,6 +72,14 @@ const CHOCKS = /^GEAR_Chocks/;
 /** The bay is lit by its lamps, and hardly by the hangar. */
 const IN_BAY_SHARE = 0.2;
 const BAY_DOOR_INSIDE_SHARE = 0.15;
+
+/** The belly behind the bay, between the engines: where it starts, in metres. */
+const TAIL_BELLY = { start: 2.2, end: 3.6 };
+/**
+ * Of the hangar's light, what comes to it. It climbs towards the tail, so the
+ * strips behind the jet would graze it, had the floor under it not been dark.
+ */
+const TAIL_BELLY_SHARE = 0.35;
 
 /** Where the strips are from the seat: over it, and before it. */
 const TO_STRIPS = new Vector3(-0.3, 0.75, -0.6).normalize();
@@ -180,6 +190,17 @@ const gearDoorOutside = (name: string): PartLight => ({
   },
 });
 
+const skinLight: PartLight = {
+  share: 1,
+  shadeAt: ({ z }, normal) =>
+    MathUtils.lerp(
+      1,
+      TAIL_BELLY_SHARE,
+      MathUtils.smoothstep(z, TAIL_BELLY.start, TAIL_BELLY.end) *
+        MathUtils.smoothstep(-normal.y, 0.6, 0.9),
+    ),
+};
+
 const chockLight: PartLight = {
   share: 0.08,
   lampAt: (_point, normal) => 0.05 + 0.04 * Math.max(normal.y, 0),
@@ -205,5 +226,5 @@ export const lightOn = (
   if (BAY_DOOR.test(name)) return bayDoorOutside;
 
   // Paint is the brightest thing under the jet, unless its shadow is on it
-  return GEAR_DOOR.test(name) ? gearDoorOutside(name) : { share: 1 };
+  return GEAR_DOOR.test(name) ? gearDoorOutside(name) : skinLight;
 };

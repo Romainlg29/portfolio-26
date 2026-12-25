@@ -132,6 +132,20 @@ describe("the light on a part", () => {
   const outside = new Vector3(3, 0, 3);
   const up = new Vector3(0, 1, 0);
 
+  it("keeps the belly before the tail out of the strips' light", () => {
+    const { shadeAt } = lightOn(
+      "AIRFRAME_Skin_C",
+      "outside",
+      "Airframe_RAM_Grey",
+    );
+    const down = new Vector3(0, -1, 0);
+    const up = new Vector3(0, 1, 0);
+
+    expect(shadeAt!(new Vector3(0, -0.6, 5), down)).toBeLessThan(0.5);
+    expect(shadeAt!(new Vector3(0, -0.6, -3), down)).toBe(1);
+    expect(shadeAt!(new Vector3(0, 0.6, 5), up)).toBe(1);
+  });
+
   it("is less on the legs than on the skin, which hides the strips", () => {
     const leg = lightOn("GEAR_Main_Strut_L", "underside", "Gear_White");
     const skin = lightOn("AIRFRAME_Skin_C", "outside", "Airframe_RAM_Grey");

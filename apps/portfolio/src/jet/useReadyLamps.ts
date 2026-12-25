@@ -48,6 +48,7 @@ export const useReadyLamps = (
   useEffect(() => {
     if (!lights || !airframe) return;
 
+    let isCurrent = true;
     const [glare] = [lights.glare.material].flat();
     const { scene } = get();
     const renderer = get().gl as unknown as WebGPURenderer;
@@ -66,7 +67,14 @@ export const useReadyLamps = (
       .then(() =>
         compilePasses(renderer, [overlay], { inScene: scene, isAll: true }),
       )
-      .then(() => setReadyAirframe(airframe));
+      .then(() => {
+        // An older airframe may be done last, and must not undo the newer
+        if (isCurrent) setReadyAirframe(airframe);
+      });
+
+    return () => {
+      isCurrent = false;
+    };
   }, [lights, airframe, view, depth, get]);
 
   return airframe !== null && readyAirframe === airframe;

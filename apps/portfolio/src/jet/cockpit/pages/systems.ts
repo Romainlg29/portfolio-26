@@ -66,7 +66,7 @@ const engineGauge = () => {
 
   return {
     label: "ENGINES",
-    value: isOff ? "OFF" : `${fans.join(" / ")} %  ${celsius} °C`,
+    value: isOff ? "OFF" : `${fans.join("/")} % ${celsius} °C`,
     share: isOff ? 0 : fanShare,
   };
 };
