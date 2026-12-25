@@ -1,0 +1,53 @@
+import { create } from "zustand";
+import type {
+  Ended,
+  Matched,
+  Mode,
+  Pilot,
+  Refusal,
+  Skill,
+} from "../net/messages";
+
+/** Where the visitor is: before a fight, in one, or after it. */
+export type Stage = "lobby" | "fight" | "debrief";
+
+/** What was asked for, to ask for the same again. */
+export type Wish =
+  | { type: "train"; skill: Skill }
+  | { type: "queue" }
+  | { type: "host" }
+  | { type: "join"; code: string };
+
+type DogfightState = {
+  stage: Stage;
+  /** Null where the site has no combat server */
+  isOnline: boolean | null;
+  pilot: Pilot | null;
+  /** Since it began to look for somebody, and how many do */
+  queue: { seconds: number; pilotsWaiting: number } | null;
+  /** The code a friend joins by */
+  inviteCode: string | null;
+  refusal: Refusal | null;
+  opponent: Matched["opponent"] | null;
+  mode: Mode | null;
+  isOpponentAway: boolean;
+  result: Ended | null;
+  lastWish: Wish | null;
+  isPaused: boolean;
+};
+
+/** What changes a few times in a fight. What changes each frame is `Combat`'s. */
+export const useDogfight = create<DogfightState>()(() => ({
+  stage: "lobby",
+  isOnline: null,
+  pilot: null,
+  queue: null,
+  inviteCode: null,
+  refusal: null,
+  opponent: null,
+  mode: null,
+  isOpponentAway: false,
+  result: null,
+  lastWish: null,
+  isPaused: false,
+}));

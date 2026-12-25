@@ -1,0 +1,90 @@
+import { Euler, MathUtils, Quaternion, Vector3 } from "three";
+import type { Demand } from "../input/PilotInput";
+
+/** As far as a neck and a harness go. */
+const MOST_YAW = MathUtils.degToRad(150);
+const MOST_UP = MathUtils.degToRad(80);
+const MOST_DOWN = MathUtils.degToRad(50);
+/** How soon the head is where it is meant to be. */
+const FOLLOWS_SECONDS = 0.09;
+/** The seat is behind it: turned this far, a pilot leans to see past it. */
+const LEAN_METERS = 0.12;
+const RADIANS_A_PIXEL = 0.004;
+
+const toFoe = new Vector3();
+const inverse = new Quaternion();
+
+/** Where the pilot looks: ahead, aside with a stick or a drag, or at the foe. */
+export class HeadLook {
+  /** In the cockpit */
+  readonly attitude = new Quaternion();
+  isOnFoe = false;
+
+  protected readonly _angles = new Euler(0, 0, 0, "YXZ");
+  protected _draggedYaw = 0;
+  protected _draggedPitch = 0;
+
+  /** How far the head leans to the side it looks to, metres. */
+  get leanMeters(): number {
+    return (-this._angles.y / MOST_YAW) * LEAN_METERS;
+  }
+
+  reset(): void {
+    this._draggedYaw = 0;
+    this._draggedPitch = 0;
+    this.isOnFoe = false;
+    this._angles.set(0, 0, 0);
+  }
+
+  /** Turns the head by hand, in pixels. */
+  drag(right: number, down: number): void {
+    this.isOnFoe = false;
+    this._draggedYaw = MathUtils.clamp(
+      this._draggedYaw + right * RADIANS_A_PIXEL,
+      -MOST_YAW,
+      MOST_YAW,
+    );
+    this._draggedPitch = MathUtils.clamp(
+      this._draggedPitch + down * RADIANS_A_PIXEL,
+      -MOST_DOWN,
+      MOST_UP,
+    );
+  }
+
+  /** Looks ahead again. */
+  center(): void {
+    this._draggedYaw = 0;
+    this._draggedPitch = 0;
+  }
+
+  /**
+   * @param foe From the eye to the other jet in the world, if it is seen
+   * @hot
+   */
+  turn(
+    { lookRight, lookUp }: Readonly<Demand>,
+    jetAttitude: Quaternion,
+    foe: Vector3 | null,
+    seconds: number,
+  ): void {
+    let yaw = this._draggedYaw - lookRight * MOST_YAW;
+    let pitch = this._draggedPitch + lookUp * MOST_UP;
+
+    if (this.isOnFoe && foe) {
+      toFoe.copy(foe).applyQuaternion(inverse.copy(jetAttitude).invert());
+      yaw = Math.atan2(-toFoe.x, -toFoe.z);
+      pitch = Math.atan2(
+        toFoe.y,
+        Math.sqrt(toFoe.x * toFoe.x + toFoe.z * toFoe.z),
+      );
+    }
+
+    const share = 1 - Math.exp(-seconds / FOLLOWS_SECONDS);
+
+    this._angles.y +=
+      (MathUtils.clamp(yaw, -MOST_YAW, MOST_YAW) - this._angles.y) * share;
+    this._angles.x +=
+      (MathUtils.clamp(pitch, -MOST_DOWN, MOST_UP) - this._angles.x) * share;
+    this.attitude.setFromEuler(this._angles);
+  }
+}

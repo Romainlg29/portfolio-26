@@ -1,0 +1,210 @@
+import { Quaternion, Vector3 } from "three";
+import { shades } from "@/consoles/theme";
+import type { Combat } from "../combat/Combat";
+
+/** The page is drawn in these units, whatever the canvas has in pixels. */
+export const PAGE_WIDTH = 1000;
+
+const RINGS_METERS = [2500, 5000, 10_000] as const;
+const SHOWN_METERS = 11_000;
+const TEXT = 'px "B612 Mono", monospace';
+
+const STORES: Readonly<Record<string, string>> = {
+  aam_long_range: "RADAR",
+  aam_short_range: "HEAT",
+  gbu_small: "BOMB",
+  fuel_tank: "TANK",
+  cruise_missile: "CRUISE",
+};
+
+const nose = new Vector3();
+const away = new Vector3();
+const facing = new Vector3();
+const other = new Quaternion();
+
+/** The plot: north turns, and the nose is always up. */
+type Plot = { x: number; y: number; unitsAMeter: number; heading: number };
+
+type Point = { x: number; y: number };
+
+const placeOn = (plot: Plot, { x, z }: Vector3): Point => {
+  const across = Math.cos(plot.heading) * x - Math.sin(plot.heading) * z;
+  const down = Math.sin(plot.heading) * x + Math.cos(plot.heading) * z;
+
+  return {
+    x: plot.x + across * plot.unitsAMeter,
+    y: plot.y + down * plot.unitsAMeter,
+  };
+};
+
+const paintRings = (
+  context: CanvasRenderingContext2D,
+  plot: Plot,
+  { own, arenaMeters }: Combat,
+): void => {
+  context.lineWidth = 2;
+  context.strokeStyle = shades.line;
+  for (const meters of RINGS_METERS) {
+    context.beginPath();
+    context.arc(plot.x, plot.y, meters * plot.unitsAMeter, 0, Math.PI * 2);
+    context.stroke();
+  }
+
+  if (arenaMeters === 0) return;
+
+  const middle = placeOn(plot, away.copy(own.position).negate());
+
+  context.strokeStyle = shades.dim;
+  context.setLineDash([14, 12]);
+  context.beginPath();
+  context.arc(
+    middle.x,
+    middle.y,
+    arenaMeters * plot.unitsAMeter,
+    0,
+    Math.PI * 2,
+  );
+  context.stroke();
+  context.setLineDash([]);
+};
+
+/** A jet from above, its nose the way it flies. */
+const paintJet = (
+  context: CanvasRenderingContext2D,
+  { x, y }: Point,
+  radians: number,
+  color: string,
+): void => {
+  context.save();
+  context.translate(x, y);
+  context.rotate(radians);
+  context.strokeStyle = color;
+  context.lineWidth = 4;
+  context.beginPath();
+  context.moveTo(-15, 14);
+  context.lineTo(0, -18);
+  context.lineTo(15, 14);
+  context.lineTo(0, 6);
+  context.closePath();
+  context.stroke();
+  context.restore();
+};
+
+const paintOthers = (
+  context: CanvasRenderingContext2D,
+  plot: Plot,
+  { own, foe, view, toFoe, missiles }: Combat,
+): void => {
+  if (view?.foe) {
+    facing.set(0, 0, -1).applyQuaternion(other.copy(foe.attitude));
+
+    const radians = Math.atan2(facing.x, -facing.z) - plot.heading;
+
+    paintJet(context, placeOn(plot, toFoe), radians, shades.bright);
+  }
+
+  for (const { follower, isYours } of missiles.values()) {
+    const { x, y } = placeOn(
+      plot,
+      away.subVectors(follower.position, own.position),
+    );
+
+    context.fillStyle = isYours ? shades.bright : shades.threat;
+    context.beginPath();
+    context.arc(x, y, isYours ? 5 : 9, 0, Math.PI * 2);
+    context.fill();
+  }
+};
+
+/** What is left on each hardpoint, and which of it goes next. */
+const paintLoad = (
+  context: CanvasRenderingContext2D,
+  { view }: Combat,
+): void => {
+  if (!view) return;
+
+  const { stores, weapon, rounds, decoys } = view.you;
+  const counts = new Map<string, number>();
+
+  for (const store of Object.values(stores)) {
+    counts.set(store, (counts.get(store) ?? 0) + 1);
+  }
+  counts.set(weapon, counts.get(weapon) ?? 0);
+
+  const rows = [
+    ...[...counts].map(([store, count]) => ({
+      name: STORES[store] ?? store,
+      count,
+      isChosen: store === weapon,
+    })),
+    { name: "GUN", count: rounds, isChosen: false },
+    { name: "FLARES", count: decoys, isChosen: false },
+  ];
+
+  context.font = `30${TEXT}`;
+  for (const [index, { name, count, isChosen }] of rows.entries()) {
+    const y = 66 + index * 46;
+
+    context.fillStyle = isChosen ? shades.bright : shades.dim;
+    context.textAlign = "left";
+    context.fillText(name, 36, y);
+    context.textAlign = "right";
+    context.fillText(String(count), 250, y);
+    if (isChosen) context.fillRect(16, y - 14, 6, 28);
+  }
+};
+
+const paintState = (
+  context: CanvasRenderingContext2D,
+  { own, view }: Combat,
+): void => {
+  const health = Math.max(view?.you.health ?? 100, 0);
+  const rows = [
+    ["THRUST", `${Math.round(own.throttle * 100)}`],
+    ["LOAD", `${own.loadFactor.toFixed(1)} G`],
+    ["HULL", `${Math.round(health)}`],
+  ] as const;
+
+  context.font = `30${TEXT}`;
+  for (const [index, [name, value]] of rows.entries()) {
+    const y = 66 + index * 46;
+
+    context.fillStyle = shades.dim;
+    context.textAlign = "left";
+    context.fillText(name, 750, y);
+    context.fillStyle =
+      name === "HULL" && health < 40 ? shades.threat : shades.body;
+    context.textAlign = "right";
+    context.fillText(value, 964, y);
+  }
+};
+
+/** Draws the main screen's page: who is where, what is left, how the jet is. */
+export const paintTactical = (
+  context: CanvasRenderingContext2D,
+  combat: Combat,
+  height: number,
+): void => {
+  nose.set(0, 0, -1).applyQuaternion(combat.own.attitude);
+
+  const plot: Plot = {
+    x: PAGE_WIDTH / 2,
+    y: height * 0.46,
+    unitsAMeter: (height * 0.62) / SHOWN_METERS,
+    heading: Math.atan2(nose.x, -nose.z),
+  };
+
+  context.fillStyle = shades.screen;
+  context.fillRect(0, 0, PAGE_WIDTH, height);
+  context.textBaseline = "middle";
+  context.save();
+  context.beginPath();
+  context.rect(270, 0, 460, height);
+  context.clip();
+  paintRings(context, plot, combat);
+  paintOthers(context, plot, combat);
+  paintJet(context, plot, 0, shades.body);
+  context.restore();
+  paintLoad(context, combat);
+  paintState(context, combat);
+};

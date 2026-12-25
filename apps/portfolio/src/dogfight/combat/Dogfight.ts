@@ -1,0 +1,204 @@
+import { useLoadout } from "@/jet/hardpoints";
+import type { Rules } from "../flight/Rules";
+import { Controller } from "../input/Controller";
+import { Keyboard } from "../input/Keyboard";
+import { type Action, PilotInput } from "../input/PilotInput";
+import { TouchPad } from "../input/TouchPad";
+import type { Line } from "../net/Line";
+import type { Loadout, PilotMessage, ServerMessage } from "../net/messages";
+import { ServerLine } from "../net/ServerLine";
+import { TrainingLine } from "../net/TrainingLine";
+import { Combat } from "./Combat";
+import { useDogfight, type Wish } from "./useDogfight";
+
+/** What the visitor hung on the jet in the hangar. */
+const readLoadout = (): Loadout => {
+  const { assignment, arePylonsFitted } = useLoadout.getState();
+
+  return {
+    assignment: assignment as Loadout["assignment"],
+    arePylonsFitted,
+  };
+};
+
+/**
+ * All that is between the visitor and a fight: their hands, the line to the
+ * server, if the site has one, and the fight that is on. Training is flown in
+ * the page itself, with no server.
+ */
+export class Dogfight {
+  readonly combat: Combat;
+  readonly touch = new TouchPad();
+
+  protected readonly _input: PilotInput;
+  protected readonly _server: Line | null;
+  protected readonly _training: Line;
+  protected _loadout = readLoadout();
+
+  /** @param serverAddress The combat server's, or null for training only */
+  constructor(rules: Rules, serverAddress: string | null) {
+    const act = (action: Action) => this._act(action);
+    const send = (message: PilotMessage) => this._line().send(message);
+
+    this._input = new PilotInput([
+      new Keyboard(act),
+      new Controller(act),
+      this.touch,
+    ]);
+    this.combat = new Combat(rules, { send, close: () => {} }, this._input);
+    this._training = new TrainingLine(rules, {
+      onMessage: (message) => this._hear(message),
+    });
+    this._server =
+      serverAddress === null
+        ? null
+        : new ServerLine(serverAddress, {
+            onMessage: (message) => this._hear(message),
+            onOpen: (isOnline) => useDogfight.setState({ isOnline }),
+          });
+    if (this._server) useDogfight.setState({ isOnline: false });
+  }
+
+  /** Asks for a fight. */
+  ask(wish: Wish): void {
+    const loadout = readLoadout();
+
+    this._loadout = loadout;
+    useDogfight.setState({
+      lastWish: wish,
+      refusal: null,
+      queue: wish.type === "queue" ? { seconds: 0, pilotsWaiting: 0 } : null,
+      inviteCode: null,
+      mode: wish.type === "train" ? "training" : null,
+    });
+    (wish.type === "train" ? this._training : this._server)?.send({
+      ...wish,
+      loadout,
+    });
+  }
+
+  /** Looks for nobody any more. */
+  cancel(): void {
+    this._server?.send({ type: "cancel" });
+    useDogfight.setState({ queue: null, inviteCode: null });
+  }
+
+  /** Has another name drawn for the pilot. */
+  rename(): void {
+    this._server?.send({ type: "rename" });
+  }
+
+  /** Gives up the fight that is on. */
+  leaveFight(): void {
+    this._line().send({ type: "leave" });
+  }
+
+  returnToLobby(): void {
+    useDogfight.setState({ stage: "lobby", result: null });
+  }
+
+  dispose(): void {
+    this._input.dispose();
+    this._server?.close();
+    this._training.close();
+  }
+
+  protected _line(): Line {
+    const { mode } = useDogfight.getState();
+
+    return mode === "training" || !this._server ? this._training : this._server;
+  }
+
+  protected _act(action: Action): void {
+    const { stage, isPaused } = useDogfight.getState();
+
+    if (stage !== "fight") return;
+    if (action === "openMenu") useDogfight.setState({ isPaused: !isPaused });
+    else if (!isPaused) this.combat.act(action);
+  }
+
+  protected _hear(message: ServerMessage): void {
+    const { combat } = this;
+
+    switch (message.type) {
+      case "matched":
+        combat.begin(message, this._loadout);
+        useDogfight.setState({
+          stage: "fight",
+          mode: message.mode,
+          opponent: message.opponent,
+          queue: null,
+          inviteCode: null,
+          result: null,
+          isOpponentAway: false,
+          isPaused: false,
+        });
+        break;
+      case "view":
+        combat.take(message);
+        break;
+      case "events":
+        combat.tell(message.events);
+        break;
+      case "ended":
+        combat.end();
+        useDogfight.setState({
+          stage: "debrief",
+          result: message,
+          isPaused: false,
+        });
+        break;
+      case "welcome":
+      case "renamed":
+      case "queued":
+      case "hosting":
+      case "cancelled":
+      case "opponentAway":
+      case "refused":
+      case "closing":
+        hearLobby(message);
+    }
+  }
+}
+
+type LobbyMessage = Exclude<
+  ServerMessage,
+  { type: "matched" | "view" | "events" | "ended" }
+>;
+
+/** What the server says of the pilot and of who waits, and not of a fight. */
+const hearLobby = (message: LobbyMessage): void => {
+  const { pilot } = useDogfight.getState();
+
+  switch (message.type) {
+    case "welcome":
+      useDogfight.setState({ pilot: message.pilot });
+      break;
+    case "renamed":
+      if (pilot) {
+        useDogfight.setState({
+          pilot: { ...pilot, callsign: message.callsign },
+        });
+      }
+      break;
+    case "queued":
+      useDogfight.setState({ queue: message });
+      break;
+    case "hosting":
+      useDogfight.setState({ inviteCode: message.code });
+      break;
+    case "opponentAway":
+      useDogfight.setState({ isOpponentAway: message.isAway });
+      break;
+    case "refused":
+      useDogfight.setState({
+        refusal: message.reason,
+        queue: null,
+        inviteCode: null,
+      });
+      break;
+    case "cancelled":
+    case "closing":
+      useDogfight.setState({ queue: null, inviteCode: null });
+  }
+};

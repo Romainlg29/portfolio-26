@@ -1,0 +1,306 @@
+//! The fight's rules for the page, as `rules.wasm`. It flies the visitor's own jet
+//! ahead of the server's word, and runs a whole fight against a bot without a server.
+//!
+//! The page writes and reads two buffers: `numbers`, laid out as `Numbers`, and `text`,
+//! for JSON. Both stay where they are for good, though the memory they are in may grow.
+use combat::bot::{Bot, Skill};
+use combat::fight::{Ending, Event, Fight, Side};
+use combat::jet::{Burden, CLEAN_MASS_KILOGRAMS, Controls, Jet};
+use combat::loadout::{Loadout, LoadoutRequest};
+use combat::view::View;
+use glam::{Quat, Vec3};
+use serde::Serialize;
+use std::cell::RefCell;
+
+const TEXT_BYTES: usize = 16 * 1024;
+
+/// One flight, as numbers that both sides know the order of. `rules.ts` names them too.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct Numbers {
+    position: [f32; 3],
+    velocity: [f32; 3],
+    /// x, y, z, w
+    attitude: [f32; 4],
+    /// Nose up, right wing down, nose right
+    rates: [f32; 3],
+    throttle: f32,
+    load_factor: f32,
+    angle_of_attack_radians: f32,
+    /// Pitch, roll, yaw, throttle, air brake
+    controls: [f32; 5],
+    mass_kilograms: f32,
+    drag_area_square_meters: f32,
+}
+
+impl Numbers {
+    fn jet(&self) -> Jet {
+        let [pitch_rate, roll_rate, yaw_rate] = self.rates;
+
+        Jet {
+            position: Vec3::from_array(self.position),
+            velocity: Vec3::from_array(self.velocity),
+            attitude: Quat::from_array(self.attitude),
+            pitch_rate,
+            roll_rate,
+            yaw_rate,
+            throttle: self.throttle,
+            angle_of_attack_radians: self.angle_of_attack_radians,
+            load_factor: self.load_factor,
+        }
+    }
+
+    fn set_jet(&mut self, jet: &Jet) {
+        self.position = jet.position.to_array();
+        self.velocity = jet.velocity.to_array();
+        self.attitude = jet.attitude.to_array();
+        self.rates = [jet.pitch_rate, jet.roll_rate, jet.yaw_rate];
+        self.throttle = jet.throttle;
+        self.load_factor = jet.load_factor;
+        self.angle_of_attack_radians = jet.angle_of_attack_radians;
+    }
+
+    fn controls(&self, is_firing: bool) -> Controls {
+        let [pitch, roll, yaw, throttle, airbrake] = self.controls;
+
+        Controls { pitch, roll, yaw, throttle, airbrake, is_firing }.within_reach()
+    }
+
+    fn burden(&self) -> Burden {
+        Burden { mass_kilograms: self.mass_kilograms, drag_area_square_meters: self.drag_area_square_meters }
+    }
+}
+
+/// The visitor flies as `Side::One`.
+struct Training {
+    fight: Fight,
+    bot: Bot,
+}
+
+/// What the page is told of a training fight.
+#[derive(Serialize)]
+struct Report {
+    view: View,
+    events: Vec<Event>,
+    end: Option<End>,
+}
+
+#[derive(Serialize)]
+struct End {
+    winner: Option<Side>,
+    ending: Ending,
+}
+
+impl Training {
+    fn new(loadout: Loadout, skill: Skill, seed: u64) -> Self {
+        Self {
+            fight: Fight::new([loadout, Loadout::default()], seed),
+            bot: Bot::new(Side::Two, skill, seed.wrapping_add(1)),
+        }
+    }
+
+    fn step(&mut self) {
+        self.bot.act(&mut self.fight);
+        self.fight.step();
+    }
+
+    fn report(&mut self) -> Report {
+        // The bot reads the fight itself
+        self.fight.take_events(Side::Two);
+
+        Report {
+            view: self.fight.view(Side::One),
+            events: self.fight.take_events(Side::One),
+            end: self.fight.outcome().map(|outcome| End { winner: outcome.winner, ending: outcome.ending }),
+        }
+    }
+}
+
+struct Page {
+    numbers: Box<Numbers>,
+    text: Box<[u8; TEXT_BYTES]>,
+    training: Option<Training>,
+}
+
+impl Page {
+    /// The load that is written in the text, or the one a jet has unless told otherwise.
+    fn read_loadout(&self, bytes: usize) -> Loadout {
+        self.text
+            .get(..bytes)
+            .and_then(|text| serde_json::from_slice::<LoadoutRequest>(text).ok())
+            .and_then(|request| request.try_into().ok())
+            .unwrap_or_default()
+    }
+}
+
+thread_local! {
+    static PAGE: RefCell<Page> = RefCell::new(Page {
+        numbers: Box::default(),
+        text: Box::new([0; TEXT_BYTES]),
+        training: None,
+    });
+}
+
+fn with_page<T>(work: impl FnOnce(&mut Page) -> T) -> T {
+    PAGE.with_borrow_mut(work)
+}
+
+fn with_training(work: impl FnOnce(&mut Training)) {
+    with_page(|page| {
+        if let Some(training) = &mut page.training {
+            work(training);
+        }
+    });
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn numbers() -> *mut Numbers {
+    with_page(|page| &raw mut *page.numbers)
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn text() -> *mut u8 {
+    with_page(|page| page.text.as_mut_ptr())
+}
+
+/// Hangs on the jet that `fly` flies what the text says.
+#[unsafe(no_mangle)]
+extern "C" fn hang(bytes: usize) {
+    with_page(|page| {
+        let loadout = page.read_loadout(bytes);
+
+        page.numbers.mass_kilograms = CLEAN_MASS_KILOGRAMS + loadout.mass_kilograms();
+        page.numbers.drag_area_square_meters = loadout.drag_area_square_meters();
+    });
+}
+
+/// Flies the jet in the numbers on by one step, by the controls in there.
+#[unsafe(no_mangle)]
+extern "C" fn fly(seconds: f32) {
+    with_page(|Page { numbers, .. }| {
+        let mut jet = numbers.jet();
+
+        jet.step(&numbers.controls(false), &numbers.burden(), seconds);
+        numbers.set_jet(&jet);
+    });
+}
+
+/// Begins a fight against a bot, with the load in the text. `skill` counts up from the
+/// rookie, and `seed` is a whole number.
+#[unsafe(no_mangle)]
+extern "C" fn train(bytes: usize, skill: u32, seed: f64) {
+    with_page(|page| {
+        let skill = match skill {
+            0 => Skill::Rookie,
+            1 => Skill::Veteran,
+            _ => Skill::Ace,
+        };
+
+        page.training = Some(Training::new(page.read_loadout(bytes), skill, seed as u64));
+    });
+}
+
+/// Takes the controls in the numbers into the training fight.
+#[unsafe(no_mangle)]
+extern "C" fn control(number: u32, is_firing: bool) {
+    with_page(|page| {
+        let controls = page.numbers.controls(is_firing);
+
+        if let Some(Training { fight, .. }) = &mut page.training {
+            fight.control(Side::One, number, controls);
+        }
+    });
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn be_ready() {
+    with_training(|training| training.fight.be_ready(Side::One));
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn switch_weapon() {
+    with_training(|training| training.fight.switch_weapon(Side::One));
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn launch() {
+    with_training(|training| training.fight.launch(Side::One));
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn release_decoy() {
+    with_training(|training| training.fight.release_decoy(Side::One));
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn leave() {
+    with_training(|training| training.fight.forfeit(Side::One));
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn step() {
+    with_training(Training::step);
+}
+
+/// Writes what the pilot knows of the fight in the text. Returns its length.
+#[unsafe(no_mangle)]
+extern "C" fn report() -> usize {
+    with_page(|Page { text, training, .. }| {
+        let Some(training) = training else {
+            return 0;
+        };
+        let mut room = &mut text[..];
+
+        match serde_json::to_writer(&mut room, &training.report()) {
+            Ok(()) => TEXT_BYTES - room.len(),
+            Err(_) => 0,
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use combat::fight::STEP_SECONDS;
+
+    /// What the page works out ahead has to be what the fight then says.
+    #[test]
+    fn flies_as_the_fight_does() {
+        train(0, 0, 7.0);
+        hang(0);
+        be_ready();
+
+        let controls = [0.4, -0.3, 0.1, 1.1, 0.0];
+        let mut is_flying = false;
+
+        for number in 1..900 {
+            with_page(|page| page.numbers.controls = controls);
+            control(number, false);
+            step();
+
+            let jet = with_page(|page| page.training.as_mut().unwrap().report().view.you);
+
+            if is_flying {
+                fly(STEP_SECONDS);
+                let ahead = with_page(|page| page.numbers.jet());
+                assert_eq!(ahead.position, jet.motion.position, "at step {number}");
+                assert_eq!(ahead.attitude, jet.motion.attitude);
+            } else if number > 2 {
+                with_page(|page| {
+                    let numbers = &mut page.numbers;
+                    numbers.position = jet.motion.position.to_array();
+                    numbers.velocity = jet.motion.velocity.to_array();
+                    numbers.attitude = jet.motion.attitude.to_array();
+                    numbers.rates = jet.rates.to_array();
+                    numbers.throttle = jet.motion.throttle;
+                });
+                // The countdown is over once it moves
+                is_flying = jet.motion.throttle != 0.8;
+            }
+        }
+
+        assert!(is_flying);
+        assert!(report() > 0);
+        with_page(|page| assert!(page.text.starts_with(b"{\"view\":")));
+    }
+}

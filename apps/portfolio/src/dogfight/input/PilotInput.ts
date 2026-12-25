@@ -1,0 +1,140 @@
+import type { Controls } from "../flight/Rules";
+
+/** What a press does at once, and not for as long as it lasts. */
+export type Action =
+  | "launch"
+  | "releaseDecoy"
+  | "switchWeapon"
+  | "lookAtFoe"
+  | "openMenu";
+
+/** What every device has a share in: the stick, the lever and the head. */
+export type Demand = {
+  pitch: number;
+  roll: number;
+  yaw: number;
+  /** How fast the lever is moved, from -1 to 1 */
+  lever: number;
+  isFiring: boolean;
+  /** Where the head turns, from -1 to 1: right, and up */
+  lookRight: number;
+  lookUp: number;
+};
+
+/** A way to fly: keys, a controller, or a screen that is touched. */
+export type InputDevice = {
+  /**
+   * Adds what is asked for now.
+   * @hot
+   */
+  read: (demand: Demand, seconds: number) => void;
+  /** Lets go of everything */
+  release: () => void;
+  dispose: () => void;
+};
+
+/** What a lever does that moves with the thumb on it. */
+type LeverSetting = { share: number | null };
+
+export const FULL_THROTTLE = 1.1;
+/** From idle to full reheat in 1.4 s, as fast as an arm moves it. */
+const LEVER_RATE = 0.8;
+/** Past dry thrust there is a stop: the lever waits there for this long. */
+const DETENT = 1;
+const DETENT_SECONDS = 0.25;
+const FIRST_THROTTLE = 0.9;
+
+const clamp = (value: number): number => Math.min(Math.max(value, -1), 1);
+
+/**
+ * All the devices as one pair of hands. Any of them can be used, or several,
+ * without a word of which: a hand on a stick wins over one that is not.
+ */
+export class PilotInput {
+  /** What the jet is told, sixty times a second */
+  readonly controls: Controls = {
+    pitch: 0,
+    roll: 0,
+    yaw: 0,
+    throttle: FIRST_THROTTLE,
+    airbrake: 0,
+    isFiring: false,
+  };
+  readonly demand: Demand = {
+    pitch: 0,
+    roll: 0,
+    yaw: 0,
+    lever: 0,
+    isFiring: false,
+    lookRight: 0,
+    lookUp: 0,
+  };
+  /** Where a finger holds the lever, over whatever moves it */
+  readonly lever: LeverSetting = { share: null };
+
+  protected readonly _devices: readonly InputDevice[];
+  protected _detentSeconds = 0;
+
+  constructor(devices: readonly InputDevice[]) {
+    this._devices = devices;
+  }
+
+  /**
+   * Reads every device, once a frame.
+   * @hot
+   */
+  read(seconds: number): void {
+    const { controls, demand } = this;
+
+    demand.pitch = 0;
+    demand.roll = 0;
+    demand.yaw = 0;
+    demand.lever = 0;
+    demand.isFiring = false;
+    demand.lookRight = 0;
+    demand.lookUp = 0;
+    for (const device of this._devices) device.read(demand, seconds);
+
+    controls.pitch = clamp(demand.pitch);
+    controls.roll = clamp(demand.roll);
+    controls.yaw = clamp(demand.yaw);
+    controls.isFiring = demand.isFiring;
+    this._moveLever(clamp(demand.lever), seconds);
+    // Pulled against its stop, the lever asks for the brake
+    controls.airbrake =
+      demand.lever < 0 && controls.throttle === 0 ? -clamp(demand.lever) : 0;
+  }
+
+  /** Takes the hands off, for a new fight or a page that is left. */
+  release(): void {
+    for (const device of this._devices) device.release();
+    this.controls.throttle = FIRST_THROTTLE;
+    this.lever.share = null;
+  }
+
+  dispose(): void {
+    for (const device of this._devices) device.dispose();
+  }
+
+  /** @hot */
+  protected _moveLever(rate: number, seconds: number): void {
+    const { controls, lever } = this;
+
+    if (lever.share !== null) {
+      controls.throttle = lever.share * FULL_THROTTLE;
+
+      return;
+    }
+
+    const before = controls.throttle;
+    const after = before + rate * LEVER_RATE * seconds;
+
+    if (before <= DETENT && after > DETENT) {
+      this._detentSeconds += seconds;
+      controls.throttle = this._detentSeconds < DETENT_SECONDS ? DETENT : after;
+    } else {
+      this._detentSeconds = 0;
+      controls.throttle = Math.min(Math.max(after, 0), FULL_THROTTLE);
+    }
+  }
+}

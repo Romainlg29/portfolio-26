@@ -1,5 +1,6 @@
 //! One fight as it runs: a task of its own that keeps the time, hands in what the
 //! pilots do, and tells them what they see.
+use crate::hands::Hands;
 use crate::lobby::Lobby;
 use crate::protocol::{Mode, Opponent, ToPilot};
 use crate::rating::Score;
@@ -110,6 +111,7 @@ pub enum Contender {
 struct Player {
     contender: Contender,
     away_since: Option<Instant>,
+    hands: Hands,
 }
 
 impl Player {
@@ -156,7 +158,8 @@ impl Arena {
         lobby: Lobby,
     ) -> (Self, [Seat; 2]) {
         let (sender, commands) = mpsc::channel(COMMANDS);
-        let players = contenders.map(|contender| Player { contender, away_since: None });
+        let players =
+            contenders.map(|contender| Player { contender, away_since: None, hands: Hands::default() });
         let seats = Side::BOTH.map(|side| Seat { fight: id, mode, side, commands: sender.clone() });
 
         (Self { id, mode, fight: Fight::new(loadouts, rand::random()), players, commands, lobby }, seats)
@@ -199,9 +202,14 @@ impl Arena {
     }
 
     fn step(&mut self) {
-        for player in &mut self.players {
-            if let Contender::Bot { bot, .. } = &mut player.contender {
-                bot.act(&mut self.fight);
+        for (player, side) in self.players.iter_mut().zip(Side::BOTH) {
+            match &mut player.contender {
+                Contender::Bot { bot, .. } => bot.act(&mut self.fight),
+                Contender::Pilot { .. } => {
+                    if let Some((number, controls)) = player.hands.next() {
+                        self.fight.control(side, number, controls);
+                    }
+                }
             }
         }
 
@@ -230,6 +238,7 @@ impl Arena {
                 // Not when the same pilot has already come back over another line
                 if player.line().is_some_and(|line| line.connection == connection) {
                     player.away_since = Some(Instant::now());
+                    player.hands.let_go();
                     self.fight.let_go(side);
                     self.tell_other(side, ToPilot::OpponentAway { is_away: true });
                 }
@@ -240,7 +249,7 @@ impl Arena {
             }
             Command::Act(side, act) => match act {
                 Act::BeReady => self.fight.be_ready(side),
-                Act::Control(number, controls) => self.fight.control(side, number, controls),
+                Act::Control(number, controls) => self.players[side as usize].hands.take(number, controls),
                 Act::SwitchWeapon => self.fight.switch_weapon(side),
                 Act::Launch => self.fight.launch(side),
                 Act::ReleaseDecoy => self.fight.release_decoy(side),

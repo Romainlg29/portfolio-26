@@ -1,0 +1,27 @@
+import { type FC, useCallback } from "react";
+import type { Dogfight } from "../combat/Dogfight";
+import { useDogfight } from "../combat/useDogfight";
+import { ControlsHelp } from "./ControlsHelp";
+
+const goOn = (): void => useDogfight.setState({ isPaused: false });
+
+/** The menu over a fight. Only training waits behind it. */
+export const PauseMenu: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
+  const isTraining = useDogfight((state) => state.mode === "training");
+  const leave = useCallback(() => dogfight.leaveFight(), [dogfight]);
+
+  return (
+    <main className="panel">
+      <h1>{isTraining ? "Paused" : "The fight goes on"}</h1>
+      <div className="keys">
+        <button type="button" className="key main" onClick={goOn}>
+          Go on
+        </button>
+        <button type="button" className="key" onClick={leave}>
+          Give up
+        </button>
+      </div>
+      <ControlsHelp />
+    </main>
+  );
+};
