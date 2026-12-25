@@ -39,6 +39,9 @@ const PAINT_ROUGHNESS = 0.16;
  */
 const SATIN_SPREAD = 0.25;
 const SHARPEST_SPREAD = 0.04;
+/** For each unit of that: what it loses of a grazing light, and its limit. */
+const GRAZING_LOSS = 1.6;
+const LEAST_MASKING = 0.3;
 
 /** 1 for a mirror, and 0 for any paint and worn steel. */
 export const isMirror = (roughness: Node<"float">): Node<"float"> =>
@@ -72,9 +75,12 @@ const gleamOf = (
   const lean = dot(facing, half).saturate();
   const lobe = lean.mul(lean).mul(narrowed.sub(1)).add(1);
   const slant = dot(toEye, half).saturate().oneMinus().toVar();
-  const fresnel = shine.add(shine.oneMinus().mul(slant.pow(5)));
+  // A rough skin is no mirror where it is grazed: a fire right behind it would
+  // light one spot of the belly up
+  const most = spread.mul(GRAZING_LOSS).oneMinus();
+  const fresnel = shine.add(most.sub(shine).max(0).mul(slant.pow(5)));
   // It sets behind a bend of the skin by and by, as it is no point
-  const lit = dot(facing, toLamp).add(size).div(size.add(1)).saturate();
+  const lit = dot(facing, toLamp).add(size).div(size.add(1)).max(0).pow(2);
   const seen = dot(facing, toEye).abs();
   // The masking of a rough skin, as Schlick has it
   const masking = lit
@@ -85,7 +91,12 @@ const gleamOf = (
   return fresnel.mul(
     spread
       .mul(spread)
-      .div(lobe.mul(lobe).mul(masking.max(0.02)).mul(4))
+      .div(
+        lobe
+          .mul(lobe)
+          .mul(masking.max(spread.mul(LEAST_MASKING)).max(0.02))
+          .mul(4),
+      )
       .mul(lit)
       .div(squared.add(radiusMeters * radiusMeters)),
   );

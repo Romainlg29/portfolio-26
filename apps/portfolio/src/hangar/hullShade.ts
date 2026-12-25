@@ -46,8 +46,9 @@ export const pastHull = (
 const NOZZLE_RADIUS_METERS = 0.47;
 /** Over this much, before its exit and behind it, its shade comes in. */
 const LIP_METERS = 0.5;
-/** Below the wing the hull under the nozzles goes on, and hides that much more. */
+/** Below the wing the hull goes on past them, that much farther and wider. */
 const KEEL_METERS = 0.8;
+const KEEL_ASIDE_METERS = 0.38;
 
 /**
  * How far past a point, along the jet, it first sees the flame it is nearer to:
@@ -61,11 +62,15 @@ export const pastNozzle = (
   apart: Node<"float">,
   facingUp: Node<"float">,
 ): Node<"float"> => {
+  const facingDown = facingUp.negate().max(0).toVar();
   const ahead = float(FLAME.exitMeters)
     .sub(place.z)
-    .add(facingUp.negate().max(0).mul(KEEL_METERS))
+    .add(facingDown.mul(KEEL_METERS))
     .toVar();
-  const clear = apart.sub(NOZZLE_RADIUS_METERS).max(0.02);
+  const clear = apart
+    .sub(NOZZLE_RADIUS_METERS)
+    .sub(facingDown.mul(KEEL_ASIDE_METERS))
+    .max(0.02);
   // The lip is round, and a shade that began at once would be a crease
   const part = ahead.add(LIP_METERS).max(0);
   const shaded = ahead
