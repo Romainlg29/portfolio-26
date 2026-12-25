@@ -49,6 +49,10 @@ the client: only the JSON it fetched is.
 
 - Nothing is drawn when nothing moves. What moves calls `invalidate()`, and
   `reflection.touch()` when the floor shows it.
+- Nobody is left before a black page. The first picture is read back before the
+  loading screen lifts (`isBlank`). If it is black, or if the graphics card goes
+  away later, WebGL draws for the rest of the visit, and after that the text
+  takes over (`leaveRenderer`).
 - No light is worked out for the hangar and the desk: `BakedMaterial` reads a
   lightmap and one blurred view of the hangar. The jet is lit by that view, and
   from below by the floor (`JetLight`). How much of each, and how bright the

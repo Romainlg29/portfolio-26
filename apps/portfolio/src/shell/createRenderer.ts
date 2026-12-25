@@ -7,13 +7,11 @@ import {
 } from "three/webgpu";
 import { keepPipelines } from "@/scene/keepPipelines";
 import { prepareRenderer } from "@/scene/prepareRenderer";
+import { isWebGLAsked, leaveRenderer } from "./fallback";
 
 const POWER_PREFERENCE = "high-performance";
 
 type BackendMaker = (parameters: object) => Backend;
-
-const isWebGLAsked = (): boolean =>
-  new URLSearchParams(location.search).get("renderer") === "webgl";
 
 /** Whether WebGPU has a graphics card here, asked as three will ask. */
 const hasWebGPU = async (): Promise<boolean> => {
@@ -52,6 +50,20 @@ const start = async (
   return Object.assign(renderer, { isWebGPURenderer: true } as const);
 };
 
+/** Whether a renderer is the fallback. */
+export const isWebGL = ({ backend }: WebGPURenderer): boolean =>
+  "isWebGLBackend" in backend;
+
+/** Leaves a renderer whose graphics card went away: it draws nothing more. */
+const watchLoss = (renderer: WebGPURenderer): void => {
+  const lose = renderer.onDeviceLost;
+
+  renderer.onDeviceLost = (info) => {
+    lose.call(renderer, info);
+    leaveRenderer(`Lost: ${info.message}`, isWebGL(renderer));
+  };
+};
+
 /**
  * The renderer's factory, for R3F: WebGPU, or three's WebGL 2 fallback where
  * there is none. `?renderer=webgl` asks for the fallback, to check it. Three's
@@ -73,6 +85,7 @@ export const createRenderer =
       start(await loadWebGL(), parameters),
     );
 
+    watchLoss(renderer);
     keepPipelines(renderer);
     // Whoever waits for it is told if it fails
     prepareRenderer(renderer).catch(() => {});
