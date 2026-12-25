@@ -35,8 +35,7 @@ impl Ticket {
         (self.pilot.rating.rating - other.pilot.rating.rating).abs()
     }
 
-    /// Two in one home, or one who would give the wins to themselves: nobody can tell,
-    /// so they may fight but not for their rating.
+    /// Two in one home, or one with two devices: nobody can tell.
     pub fn shares_address(&self, other: &Self) -> bool {
         self.address.is_some() && self.address == other.address
     }
@@ -81,7 +80,7 @@ impl Queue {
                 .min_by(|one, other| {
                     let [one, other] = [&self.0[*one], &self.0[*other]];
 
-                    // A fight that counts comes first
+                    // Somebody from elsewhere is more surely somebody else
                     ticket
                         .shares_address(one)
                         .cmp(&ticket.shares_address(other))
@@ -102,11 +101,11 @@ impl Queue {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
     use crate::rating::Rating;
 
-    fn ticket(id: PilotId, rating: f64, since: Instant) -> Ticket {
+    pub fn ticket(id: PilotId, rating: f64, since: Instant) -> Ticket {
         let rating = Rating { rating, deviation: 60.0, ..Rating::default() };
         let pilot =
             Pilot { id, callsign: id.to_string(), rating, wins: 0, draws: 0, losses: 0, fought_at: None };
@@ -175,7 +174,7 @@ mod tests {
         let at_home = |id, rating| Ticket { address, ..ticket(id, rating, now) };
         queue.enter(at_home(1, 1500.0));
         queue.enter(at_home(2, 2800.0));
-        assert_eq!(pairs(&mut queue, now), [[1, 2]], "however far apart, as nothing is at stake");
+        assert_eq!(pairs(&mut queue, now), [[1, 2]], "however far apart, as they are there together");
 
         queue.enter(at_home(1, 1500.0));
         queue.enter(at_home(2, 1500.0));

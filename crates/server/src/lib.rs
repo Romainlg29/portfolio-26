@@ -12,3 +12,4 @@ mod queue;
 mod rating;
 pub mod records;
 mod session;
+mod stakes;

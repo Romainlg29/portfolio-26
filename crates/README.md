@@ -58,11 +58,14 @@ A fight lasts five minutes at most, and then goes to whoever is less damaged.
 ## Ranked
 
 Glicko-2 (`rating.rs`, tested by the example of its paper). The queue looks near a
-pilot's own rating first and anywhere after 45 seconds. Two from one address
-meet when nobody else fits, but as a `friendly` fight that changes no rating, or one could
-give the wins to oneself. Whoever
-finds nobody can train against a bot and stay in the queue. The page offers one after
-20 s of waiting, and the ranked fight takes over when somebody comes.
+pilot's own rating first and anywhere after 45 seconds. Two from one address meet
+at once unless somebody else fits. Whoever finds nobody can train against a bot and stay
+in the queue. The page offers one after 20 s of waiting, and the ranked fight takes over
+when somebody comes.
+
+Nobody can tell two friends in one home from one visitor with two devices. So three
+fights a day within an address are rated, and ten between the same two pilots anywhere
+(`stakes.rs`). The rest are `friendly` and change no rating.
 
 There are no accounts. A new pilot gets a token, which the page keeps, and a drawn
 callsign: nobody types a name, so there is nothing to moderate. The server keeps only a

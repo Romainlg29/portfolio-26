@@ -73,8 +73,8 @@ export const Debrief: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
       )}
       {wish?.type === "queue" && mode === "friendly" && (
         <p>
-          You are both on the same network, so the fight does not count for your
-          ratings.
+          Only a few fights a day count between the same two pilots, or on one
+          network. This one was past that, so no rating changed.
         </p>
       )}
       <div className="keys">

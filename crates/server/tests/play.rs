@@ -282,17 +282,22 @@ async fn whoever_stays_away_loses() {
 }
 
 #[tokio::test]
-async fn two_in_one_home_fight_but_not_for_their_rating() {
+async fn two_in_one_home_fight_for_their_rating_a_few_times() {
     let server = Server::start().await;
     let mut one = server.join_from("203.0.113.7", None).await;
     let mut two = server.join_from("203.0.113.7", None).await;
-    one.say(json!({ "type": "queue" })).await;
-    two.say(json!({ "type": "queue" })).await;
-    assert_eq!(one.hear("matched").await["mode"], "friendly");
 
-    two.say(json!({ "type": "leave" })).await;
-    let ended = one.hear("ended").await;
-    assert_eq!((&ended["score"], &ended["rating"]), (&json!("won"), &Value::Null));
+    for mode in ["ranked", "ranked", "ranked", "friendly"] {
+        one.say(json!({ "type": "queue" })).await;
+        two.say(json!({ "type": "queue" })).await;
+        assert_eq!(one.hear("matched").await["mode"], mode);
+
+        two.hear("matched").await;
+        two.say(json!({ "type": "leave" })).await;
+        let ended = one.hear("ended").await;
+        assert_eq!((&ended["score"], ended["rating"].is_null()), (&json!("won"), mode == "friendly"));
+        two.hear("ended").await;
+    }
 }
 
 #[tokio::test]

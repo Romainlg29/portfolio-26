@@ -6,6 +6,7 @@ use crate::notices::Notices;
 use crate::protocol::{Mode, Refusal, ToPilot};
 use crate::queue::{Queue, Ticket};
 use crate::records::{Pilot, PilotId, Records};
+use crate::stakes::Stakes;
 use combat::bot::{Bot, Skill};
 use combat::fight::Side;
 use combat::loadout::Loadout;
@@ -33,6 +34,7 @@ struct Hall {
     /// Open fights by their codes
     hosts: HashMap<String, Ticket>,
     seats: HashMap<PilotId, Seat>,
+    stakes: Stakes,
 }
 
 struct Inner {
@@ -291,8 +293,7 @@ impl Lobby {
             let mut hall = self.hall();
 
             for pair in hall.queue.pair(now) {
-                let is_at_stake = !pair[0].shares_address(&pair[1]);
-                let mode = if is_at_stake { Mode::Ranked } else { Mode::Friendly };
+                let mode = hall.stakes.decide(&pair, now);
                 self.match_up(&mut hall, mode, pair);
             }
 
