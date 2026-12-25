@@ -77,7 +77,7 @@ describe("what the other jet has lost", () => {
 });
 
 describe("the sign that fire is held", () => {
-  const viewOf = (holdSeconds: number | null) => ({ holdSeconds }) as View;
+  const viewOf = (isFireHeld: boolean) => ({ isFireHeld }) as View;
   const saidBy = (sign: HoldSign, view: View): readonly string[] => {
     const words: string[] = [];
     const scope = { text: (word: string) => void words.push(word) };
@@ -87,24 +87,24 @@ describe("the sign that fire is held", () => {
     return words;
   };
 
-  it("counts down, and then says for a moment that the fight is on", () => {
+  it("says so, and then says for a moment that the fight is on", () => {
     const sign = new HoldSign();
 
-    sign.advance(viewOf(31.2), 0.1);
-    expect(saidBy(sign, viewOf(31.2))).toEqual(["HOLD FIRE 32"]);
+    sign.advance(viewOf(true), 0.1);
+    expect(saidBy(sign, viewOf(true))).toEqual(["HOLD FIRE"]);
 
-    sign.advance(viewOf(null), 0.1);
-    expect(saidBy(sign, viewOf(null))).toEqual(["FIGHT'S ON"]);
+    sign.advance(viewOf(false), 0.1);
+    expect(saidBy(sign, viewOf(false))).toEqual(["FIGHT'S ON"]);
 
-    sign.advance(viewOf(null), 3);
-    expect(saidBy(sign, viewOf(null))).toEqual([]);
+    sign.advance(viewOf(false), 3);
+    expect(saidBy(sign, viewOf(false))).toEqual([]);
   });
 
   it("says nothing in a fight that is free from the start", () => {
     const sign = new HoldSign();
 
-    sign.advance(viewOf(null), 0.1);
-    expect(saidBy(sign, viewOf(null))).toEqual([]);
+    sign.advance(viewOf(false), 0.1);
+    expect(saidBy(sign, viewOf(false))).toEqual([]);
   });
 });
 

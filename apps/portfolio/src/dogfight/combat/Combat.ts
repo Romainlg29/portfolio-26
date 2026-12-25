@@ -14,6 +14,7 @@ import type {
   View,
 } from "../net/messages";
 import { HeadLook } from "./HeadLook";
+import { isFireHeld } from "./isFireHeld";
 import { WHOLE } from "./parts";
 import { ShownJet } from "./ShownFight";
 
@@ -84,7 +85,7 @@ export class Combat {
 
     return (
       view?.phase === "live" &&
-      view.holdSeconds === null &&
+      !isFireHeld(view) &&
       input.controls.isFiring &&
       view.you.rounds > 0
     );

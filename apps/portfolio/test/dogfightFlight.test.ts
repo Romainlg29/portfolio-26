@@ -150,7 +150,7 @@ describe("a fight before the merge", () => {
       const { view, isGunFiring } = combat;
 
       if (view?.phase !== "live") continue;
-      if (view.holdSeconds === null) break;
+      if (view.isFireHeld !== true) break;
 
       heldSteps += 1;
       expect(isGunFiring).toBe(false);
@@ -158,7 +158,7 @@ describe("a fight before the merge", () => {
     }
 
     expect(heldSteps).toBeGreaterThan(600);
-    expect(combat.view?.holdSeconds).toBeNull();
+    expect(combat.view?.isFireHeld).toBe(false);
     expect(combat.isGunFiring).toBe(true);
   });
 });

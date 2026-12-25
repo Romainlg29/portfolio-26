@@ -1,5 +1,6 @@
 import { Vector3 } from "three";
 import type { Combat, FlyingMissile } from "../combat/Combat";
+import { isFireHeld } from "../combat/isFireHeld";
 import { isLost, type Part, PARTS, wholenessOf } from "../combat/parts";
 import type { View } from "../net/messages";
 import { columnOffset } from "./paintFlight";
@@ -34,6 +35,10 @@ const DAMAGES: Readonly<Record<Part, string>> = {
   rightEngine: "R ENG HIT",
   nose: "NOSE HIT",
 };
+
+/** As `crates/combat/src/fight.rs` has it. */
+const FULL_HEALTH = 100;
+const CRITICAL_HEALTH = 40;
 
 const MOST_SECONDS_OUTSIDE = 10;
 const BLINKS_A_SECOND = 3;
@@ -80,11 +85,8 @@ const paintLead = (scope: Scope, { own, foe, toFoe }: Combat): void => {
   scope.ring(spot, 1.5);
 };
 
-const paintBox = (
-  scope: Scope,
-  { you: { lock, weapon }, holdSeconds }: View,
-  meters: number,
-) => {
+const paintBox = (scope: Scope, view: View, meters: number) => {
+  const { lock, weapon } = view.you;
   const { x, y } = spot;
   const size = 17 * scope.scale;
   const corner = size * 0.45;
@@ -105,7 +107,7 @@ const paintBox = (
     ]);
   }
   if (lock > 0) scope.ring({ x, y }, 27, "green", lock);
-  if (lock >= 1 && holdSeconds === null && isLit()) {
+  if (lock >= 1 && !isFireHeld(view) && isLit()) {
     scope.text(
       "SHOOT",
       { x, y: y - 40 * scope.scale },
@@ -220,6 +222,10 @@ const paintStores = (
     [`FLR ${you.decoys}`, you.decoys === 0],
     ...(you.isBayOpen ? [["BAY OPEN", false] as const] : []),
     ...PARTS.flatMap((part) => partRows(you.airframe, part)),
+    // Also a hit on no part: said without a number, and in red once it is grave
+    ...(you.health < FULL_HEALTH
+      ? [["AIRFRAME HIT", you.health < CRITICAL_HEALTH] as const]
+      : []),
   ];
 
   if (isPlayground && downed > 0) rows.push([`DOWN ${downed}`, false]);

@@ -45,8 +45,9 @@ export class PilotCamera {
   protected _sink = 0;
   /** Of the last hit's jolt, what is left, 1 to 0 */
   protected _jolt = 0;
-  /** What was missing of the jet when last looked */
+  /** What was missing of the jet when last looked, and how whole it was */
   protected _missing = 0;
+  protected _health = 100;
 
   /** @param isCalm Whether the visitor asked for less movement */
   constructor(combat: Combat, isCalm: boolean) {
@@ -97,9 +98,13 @@ export class PilotCamera {
     const { own, isGunFiring } = this._combat;
     const missing = missingOf(this._combat.shown.own.airframe);
 
-    if (missing > this._missing) this._jolt = 1;
+    const { health } = this._combat.shown.own;
+
+    // A hit on the fuselage breaks no part
+    if (missing > this._missing || health < this._health) this._jolt = 1;
     else this._jolt = Math.max(this._jolt - seconds / HIT_SECONDS, 0);
     this._missing = missing;
+    this._health = health;
 
     const speed = Math.min(own.velocity.length() / TORN_SHAKES_FULLY_SPEED, 1);
     const stall =

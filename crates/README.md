@@ -77,10 +77,9 @@ A fight lasts five minutes at most, and then goes to whoever is less damaged.
 
 Nobody fires gun or missile until the merge, in training, invitations and ranked fights
 alike, as there is no fight beyond visual range yet. The merge is when the jets draw apart
-within 2 km of each other, so have passed. Locks and decoys work meanwhile. Whoever keeps
-away only puts it off, as fire is held for 45 s at most. Two who fly at each other pass
-after some 20 s. `holdSeconds` in a view is what is left of that, and null once anybody may
-fire. Bots pass 250 m aside.
+within 2 km of each other, so have passed. Locks and decoys work meanwhile. Nothing else frees
+it: whoever stays away only runs out the five minutes. `isFireHeld` in a view says whether it
+is still held. Bots pass 250 m aside.
 
 ## Playground
 
@@ -141,17 +140,17 @@ without one the jet has the `air` preset. The controls are `PilotInput` of
 `@aeronautic/flight-model`: stick aft, stick right and right pedal positive, throttle up
 to 1.1. They are analogue, so a keyboard has to move them over some tenths of a second.
 
-| The server says                                                         | When                                                     |
-| ----------------------------------------------------------------------- | -------------------------------------------------------- |
-| `welcome { pilot, token, pushKey }`                                     | `token` only for a new pilot                             |
-| `subscribed { isSubscribed, frequency }`                                | After both of its askings                                |
-| `queued { seconds, pilotsWaiting }`, `hosting { code }`                 |                                                          |
-| `cancelled`, `renamed { callsign }`                                     |                                                          |
-| `matched { fight, mode, side, opponent, isResumed, … }`                 | Also after coming back, for which there are 20 s         |
-| `view { fight, step, phase, seconds, holdSeconds, you, foe, missiles }` | Those of another `fight` are to be left out              |
-| `events { events }`                                                     | `launched`, `decoyReleased`, `hit`, `missileEnded`       |
-| `opponentAway { isAway }`, `ended { score, ending, rating }`            |                                                          |
-| `refused { reason }`, `closing`                                         | A fight that a restart of the server ends does not count |
+| The server says                                                        | When                                                     |
+| ---------------------------------------------------------------------- | -------------------------------------------------------- |
+| `welcome { pilot, token, pushKey }`                                    | `token` only for a new pilot                             |
+| `subscribed { isSubscribed, frequency }`                               | After both of its askings                                |
+| `queued { seconds, pilotsWaiting }`, `hosting { code }`                |                                                          |
+| `cancelled`, `renamed { callsign }`                                    |                                                          |
+| `matched { fight, mode, side, opponent, isResumed, … }`                | Also after coming back, for which there are 20 s         |
+| `view { fight, step, phase, seconds, isFireHeld, you, foe, missiles }` | Those of another `fight` are to be left out              |
+| `events { events }`                                                    | `launched`, `decoyReleased`, `hit`, `missileEnded`       |
+| `opponentAway { isAway }`, `ended { score, ending, rating }`           |                                                          |
+| `refused { reason }`, `closing`                                        | A fight that a restart of the server ends does not count |
 
 The world is three.js's: metres, y up, a jet along its own -z, attitudes as x, y, z, w.
 

@@ -1,3 +1,4 @@
+import { isFireHeld } from "../combat/isFireHeld";
 import type { View } from "../net/messages";
 import type { Scope } from "./Scope";
 
@@ -14,8 +15,8 @@ export class HoldSign {
   }
 
   /** @hot */
-  advance({ holdSeconds }: View, seconds: number): void {
-    const isHeld = holdSeconds !== null;
+  advance(view: View, seconds: number): void {
+    const isHeld = isFireHeld(view);
 
     this._secondsLeft =
       this._isHeld && !isHeld
@@ -24,12 +25,12 @@ export class HoldSign {
     this._isHeld = isHeld;
   }
 
-  paint(scope: Scope, { holdSeconds }: View): void {
+  paint(scope: Scope, view: View): void {
     const { middleX, middleY, scale } = scope;
     const at = { x: middleX, y: middleY - 88 * scale };
 
-    if (holdSeconds !== null) {
-      scope.text(`HOLD FIRE ${Math.ceil(holdSeconds)}`, at, {
+    if (isFireHeld(view)) {
+      scope.text("HOLD FIRE", at, {
         size: 18,
         align: "center",
       });

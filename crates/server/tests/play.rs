@@ -240,7 +240,7 @@ async fn every_fight_holds_fire_until_the_merge() {
     guest.say(json!({ "type": "join", "code": code })).await;
 
     for pilot in [&mut host, &mut guest] {
-        assert!(pilot.hear("view").await["holdSeconds"].is_number());
+        assert_eq!(pilot.hear("view").await["isFireHeld"], true);
         pilot.say(json!({ "type": "leave" })).await;
         pilot.hear("ended").await;
     }
@@ -248,7 +248,7 @@ async fn every_fight_holds_fire_until_the_merge() {
     host.say(json!({ "type": "queue" })).await;
     guest.say(json!({ "type": "queue" })).await;
     assert_eq!(host.hear("matched").await["mode"], "ranked");
-    assert!(host.hear("view").await["holdSeconds"].is_number());
+    assert_eq!(host.hear("view").await["isFireHeld"], true);
 }
 
 #[tokio::test]
