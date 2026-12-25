@@ -112,6 +112,8 @@ pub struct SeenMissile {
     pub is_yours: bool,
     /// Whether it still has its target. Of the other's one only sees that it comes
     pub is_guided: Option<bool>,
+    /// Its motor runs, and leaves smoke
+    pub is_burning: bool,
     #[serde(serialize_with = "rounded_vector")]
     pub position: Vec3,
     #[serde(serialize_with = "rounded_vector")]
@@ -139,6 +141,7 @@ impl Fight {
                 kind: missile.kind,
                 is_yours: missile.by == side,
                 is_guided: (missile.by == side).then_some(missile.is_guided),
+                is_burning: missile.is_burning(),
                 position: missile.position,
                 velocity: missile.velocity,
             })

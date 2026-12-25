@@ -38,7 +38,11 @@ const createFight = (stepsLate: number) => {
   const inbox: { message: ServerMessage; at: number }[] = [];
   let steps = 0;
   const line = new TrainingLine(createRules(), {
-    onMessage: (message) => inbox.push({ message, at: steps + stepsLate }),
+    onMessage: (message) => {
+      inbox.push({ message, at: steps + stepsLate });
+      // As in training: the word comes while the step is still flown
+      if (stepsLate === 0) deliver();
+    },
   } as ConstructorParameters<typeof TrainingLine>[1]);
   const combat = new Combat(rules, line, createPilot());
   const views: View[] = [];
@@ -130,6 +134,46 @@ describe("the visitor's own jet", () => {
 
     expect(jet.position.distanceTo(new Vector3(x, y, z))).toBeLessThan(1);
   });
+});
+
+describe("the two jets", () => {
+  it.each([0, 6])(
+    "are shown at the same moment, %i steps late",
+    (stepsLate) => {
+      const { combat, step } = createFight(stepsLate);
+      const expected = new Vector3();
+      let farthest = 0;
+      let seen = 0;
+
+      for (let i = 0; i < 700; i += 1) {
+        const before = combat.view;
+
+        step();
+
+        const { view } = combat;
+
+        if (!view?.foe || view === before || view.phase !== "live") continue;
+
+        const { you, foe } = view;
+
+        const steps = combat.own.number - you.acknowledged - 1;
+
+        expected
+          .fromArray(foe.velocity)
+          .sub(new Vector3(...you.velocity))
+          .multiplyScalar(steps * STEP_SECONDS)
+          .add(new Vector3(...foe.position))
+          .sub(new Vector3(...you.position));
+        seen += 1;
+        if (seen > 5) {
+          farthest = Math.max(farthest, combat.toFoe.distanceTo(expected));
+        }
+      }
+
+      expect(seen).toBeGreaterThan(50);
+      expect(farthest).toBeLessThan(0.5);
+    },
+  );
 });
 
 describe("another jet", () => {

@@ -134,12 +134,17 @@ export class Effects {
       if (!missiles.has(id)) this._trails.delete(id);
     }
     for (const id of missiles.keys()) {
-      const { follower } = missiles.get(id)!;
+      const { follower, isBurning } = missiles.get(id)!;
       const last = this._trails.get(id) ?? follower.position.clone();
       const meters = last.distanceTo(follower.position);
       const count = Math.min(Math.floor(meters / this._smokeEveryMeters), 24);
 
       this._trails.set(id, last);
+      if (!isBurning) {
+        // Its smoke begins, and ends, where its motor does
+        last.copy(follower.position);
+        continue;
+      }
       flight.copy(follower.velocity).multiplyScalar(0.02);
       for (let i = 1; i <= count; i += 1) {
         place.lerpVectors(last, follower.position, i / count);

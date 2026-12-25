@@ -44,6 +44,8 @@ radius.
   seeing the target until the last 3.5 km. Hides from it: flying square to it, with decoys.
 - **Short range missile:** needs the infrared, and a lock of 0.8 s. Then finds its way by
   itself. Decoys work, but hardly in reheat.
+- **Launch:** from the hardpoint it hung at, where the site's model has it
+  (`Hardpoint::place`). It is pushed down, and its motor burns once it is some 4 m below.
 - **Gun:** 180 rounds, which take their time: aim ahead.
 - **Pylons**, or a bay that has just launched, more than double the range at which a
   radar sees the jet.

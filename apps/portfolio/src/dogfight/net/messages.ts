@@ -58,6 +58,7 @@ const seenMissile = z.object({
   kind: missileKind,
   isYours: z.boolean(),
   isGuided: z.nullable(z.boolean()),
+  isBurning: z.boolean(),
   position: vector,
   velocity: vector,
 });

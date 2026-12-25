@@ -21,6 +21,8 @@ export type FlyingMissile = {
   readonly kind: SeenMissile["kind"];
   readonly isYours: boolean;
   isGuided: boolean | null;
+  /** Whether it leaves smoke */
+  isBurning: boolean;
 };
 
 type FightListener = (event: FightEvent, combat: Combat) => void;
@@ -192,7 +194,8 @@ export class Combat {
 
     const steps = own.number - view.you.acknowledged - 1 + share;
 
-    return Math.max(steps, 0) * STEP_SECONDS;
+    // Its jet is shown on the way to its last step: just before a view at times
+    return Math.max(steps, -1) * STEP_SECONDS;
   }
 
   /** @hot */
@@ -210,17 +213,19 @@ export class Combat {
     else this.foe.lose();
 
     for (const missile of missiles) {
-      const { id, kind, isYours, isGuided } = missile;
+      const { id, kind, isYours, isGuided, isBurning } = missile;
       const known = this.missiles.get(id);
       const flying = known ?? {
         follower: new Follower(),
         kind,
         isYours,
         isGuided,
+        isBurning,
       };
 
       if (!known) this.missiles.set(id, flying);
       flying.isGuided = isGuided;
+      flying.isBurning = isBurning;
       flying.follower.see(missile, step, ahead);
     }
     for (const id of this.missiles.keys()) {
