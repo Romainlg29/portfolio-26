@@ -11,4 +11,9 @@ document.addEventListener("click", (event) => {
 // Once the hangar has been left for the text, the addresses it went to are here
 addEventListener("popstate", () => void showTextOf(location.pathname));
 
-void showView(viewOf(document.documentElement));
+await showView(viewOf(document.documentElement));
+
+// Last: the browser keeps what came before for them
+const { watchVitals } = await import("@/stats/watchVitals");
+
+watchVitals();

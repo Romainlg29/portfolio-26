@@ -314,6 +314,7 @@ script out. Page views and errors are Rybbit's own.
 | `view`, `hangar-failed`                                                         | Hangar or text, and why the hangar gave way                                                                                  |
 | `hangar-ready`, `detailed-jet-ready`                                            | Seconds and megabytes to load, by quality, renderer and graphics family                                                      |
 | `performance`                                                                   | By place: frames a second, the slowest hundredth, the worst frame. Only frames in a row count, as a still picture draws none |
+| `web-vital`                                                                     | Google's five measures of the page and their rating, text version too. Rybbit has its own only in its cloud                  |
 | `time-spent`, `visit-summary`                                                   | Seconds in each place, and the visit in one line                                                                             |
 | `engine`, `automatic-procedure`, `afterburner`                                  | Starts and stops, by hand or not                                                                                             |
 | `canopy`, `weapon-bay`, `jet-light`, `control-check`, `jet-side`, `bench-group` | What is tried of the jet                                                                                                     |
