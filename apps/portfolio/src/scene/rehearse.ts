@@ -170,6 +170,26 @@ const startCompilingOutput = (renderer: WebGPURenderer): Promise<void> => {
   return compiling;
 };
 
+/** Runs some work with some of a scene's objects out of sight. */
+const without = <Result>(
+  scene: Object3D,
+  isLeftOut: (object: Object3D) => boolean,
+  work: () => Result,
+): Result => {
+  const hidden: Object3D[] = [];
+
+  scene.traverse((object) => {
+    if (object.visible && isLeftOut(object)) hidden.push(object);
+  });
+  for (const object of hidden) object.visible = false;
+
+  try {
+    return work();
+  } finally {
+    for (const object of hidden) object.visible = true;
+  }
+};
+
 type Options = {
   /** The scene it is drawn in, when a pass's is only a part of one */
   inScene?: Object3D;
@@ -177,6 +197,8 @@ type Options = {
   isAll?: boolean;
   /** Also the last pass, to the screen */
   hasOutput?: boolean;
+  /** What is made as it is first drawn instead, with all under it */
+  isLeftOut?: (object: Object3D) => boolean;
 };
 
 /**
@@ -186,7 +208,7 @@ type Options = {
 export const compilePasses = async (
   renderer: WebGPURenderer,
   passes: readonly Pass[],
-  { inScene, isAll = false, hasOutput = false }: Options = {},
+  { inScene, isAll = false, hasOutput = false, isLeftOut }: Options = {},
 ): Promise<void> => {
   const pipelines = internalsOf(renderer)._pipelines;
   const made: Promise<void>[] = [];
@@ -199,7 +221,9 @@ export const compilePasses = async (
 
   try {
     for (const pass of passes) {
-      const start = () => startCompiling(renderer, pass, inScene ?? null);
+      const compile = () => startCompiling(renderer, pass, inScene ?? null);
+      const start = () =>
+        isLeftOut ? without(pass.scene, isLeftOut, compile) : compile();
 
       await (isAll ? showingAll(pass.scene, start) : start());
     }

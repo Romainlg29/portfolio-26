@@ -1,7 +1,17 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useEffect, useRef, useState } from "react";
+import type { Object3D } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { compilePasses } from "@/scene/rehearse";
+
+/**
+ * The other jet's flames read how far off the picture behind them is. Until a
+ * frame was drawn there is no such texture, and what WebGPU then refuses, three
+ * takes for the pipeline that it is just making: often the sky's. The frames
+ * drawn unseen make theirs.
+ */
+const isFlame = ({ userData }: Object3D): boolean =>
+  "afterburnerBatch" in userData;
 
 /** Frames drawn with everything made, before anybody is shown one. */
 const FRAMES = 2;
@@ -22,6 +32,7 @@ export const FlightReady: FC<{ onReady: () => void }> = ({ onReady }) => {
 
     void compilePasses(renderer, [{ scene, camera, target: null }], {
       isAll: true,
+      isLeftOut: isFlame,
     }).finally(() => {
       if (isWanted) setIsMade(true);
     });
