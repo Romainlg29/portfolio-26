@@ -8,8 +8,11 @@ import { isBehindBody } from "./hardpoints/behindBody";
 import { markedAt } from "./hardpoints/markers";
 import { type LabelId, markerId, useLabels } from "./hardpoints/useLabels";
 
-/** Past this share of the window's width a name goes to its marker's left. */
-const NAME_LEFT_PAST = 0.6;
+/** Nearer a side of the window than this, a name opens away from it. */
+const NAME_ROOM_PIXELS = 90;
+/** A marker this much above another, and no farther aside, is under its name. */
+const NAME_HEIGHT_PIXELS = 70;
+const NAME_HALF_WIDTH_PIXELS = 90;
 
 const BAY_DOORS = new Vector3(0, -1, -0.8);
 
@@ -30,27 +33,61 @@ const trackAll = (jet: Object3D, side: JetSide): TrackedAnchor[] =>
 
 const projected = new Vector3();
 
-/** Puts each marker on what it marks. */
+type Spot = { marker: HTMLElement; x: number; y: number };
+
+/** Where a marker goes in the window, if it is there and not behind the jet. */
+const spotOf = (
+  { id, at }: TrackedAnchor,
+  camera: Camera,
+  width: number,
+  height: number,
+): Spot | null => {
+  const marker = document.querySelector<HTMLElement>(`#${markerId(id)}`);
+
+  if (marker === null) return null;
+
+  projected.copy(at).project(camera);
+
+  const isSeen = projected.z < 1 && !isBehindBody(camera.position, at);
+
+  marker.toggleAttribute("data-placed", isSeen);
+
+  return isSeen
+    ? {
+        marker,
+        x: ((projected.x + 1) / 2) * width,
+        y: ((1 - projected.y) / 2) * height,
+      }
+    : null;
+};
+
+/** Whether a name opened over a marker would cover another. */
+const hasOneAbove = (spot: Spot, spots: readonly Spot[]): boolean =>
+  spots.some(
+    ({ x, y }) =>
+      y < spot.y &&
+      spot.y - y < NAME_HEIGHT_PIXELS &&
+      Math.abs(x - spot.x) < NAME_HALF_WIDTH_PIXELS,
+  );
+
+/** Puts each marker on what it marks, and says which way its name opens. */
 const moveMarkers = (
   anchors: readonly TrackedAnchor[],
   camera: Camera,
   width: number,
   height: number,
 ): void => {
-  for (const { id, at } of anchors) {
-    const marker = document.querySelector<HTMLElement>(`#${markerId(id)}`);
+  const spots = anchors
+    .map((anchor) => spotOf(anchor, camera, width, height))
+    .filter((spot) => spot !== null);
 
-    if (marker === null) continue;
-
-    projected.copy(at).project(camera);
-
-    const x = ((projected.x + 1) / 2) * width;
-    const y = ((1 - projected.y) / 2) * height;
+  for (const spot of spots) {
+    const { marker, x, y } = spot;
 
     marker.style.transform = `translate(${x}px, ${y}px)`;
-    marker.toggleAttribute("data-placed", projected.z < 1);
-    marker.toggleAttribute("data-behind", isBehindBody(camera.position, at));
-    marker.toggleAttribute("data-left", x > width * NAME_LEFT_PAST);
+    marker.toggleAttribute("data-under", hasOneAbove(spot, spots));
+    marker.toggleAttribute("data-at-left", x < NAME_ROOM_PIXELS);
+    marker.toggleAttribute("data-at-right", x > width - NAME_ROOM_PIXELS);
   }
 };
 

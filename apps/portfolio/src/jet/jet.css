@@ -39,12 +39,6 @@
   transform: rotate(45deg);
 }
 
-/* What it marks is behind the jet */
-.hardpoint[data-behind]::before {
-  border-style: dotted;
-  border-color: #6b7077;
-}
-
 .hardpoint:is(:hover, :focus-visible, [aria-expanded="true"]) {
   z-index: 1;
 }
@@ -54,10 +48,11 @@
   background: var(--bright);
 }
 
+/* Over its marker, or under it where another stands above */
 .hardpoint-name {
   position: absolute;
-  top: 50%;
-  left: 30px;
+  bottom: 30px;
+  left: 50%;
   display: flex;
   flex-direction: column;
   padding: 5px 10px;
@@ -69,13 +64,24 @@
   text-align: left;
   white-space: nowrap;
   opacity: 0;
-  transform: translateY(-50%);
+  transform: translateX(-50%);
   pointer-events: none;
 }
 
-.hardpoint[data-left] .hardpoint-name {
-  right: 30px;
+.hardpoint[data-under] .hardpoint-name {
+  top: 30px;
+  bottom: auto;
+}
+
+.hardpoint[data-at-left] .hardpoint-name {
+  left: 0;
+  transform: none;
+}
+
+.hardpoint[data-at-right] .hardpoint-name {
+  right: 0;
   left: auto;
+  transform: none;
 }
 
 .hardpoint-name strong {

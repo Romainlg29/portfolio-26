@@ -136,7 +136,7 @@ the client: only the JSON it fetched is.
   an arrow key goes round them, and `stations.py` says where each is. Going
   under the bay opens it, and leaving shuts it, unless a hand had opened it.
 - A hardpoint is marked by a point on it, named only while it is pointed at,
-  focused or chosen: names all at once cluttered the picture. The tail's sides
+  focused or chosen, and has none while the jet hides it: names all at once cluttered the picture. The tail's sides
   have none (`markedAt`).
 - `jet/hardpoints` is what the jet carries, a store for each hardpoint, without
   React or three.js but for its zustand stores. It is saved in `jet-loadout` and

@@ -88,11 +88,12 @@ STATIONS = {
         Framing(Vector((-8.2, -10.4, 0.9)), Vector((0.0, -9.9, -0.25)), 36.0, (0.6, 0.3, 0.4)),
         Framing(Vector((1.2, -2.8, 3.4)), Vector((-0.25, -9.4, -0.5)), 64.0, (0.4, 0.25, 0.3)),
     ),
-    # Behind and below, beside the left flame, up into both nozzles
+    # Behind, off the left flame: into both nozzles, with the flames whole down
+    # to the mouth. Upright, from over them
     "jet-nozzles": Station(
         "lit",
-        Framing(Vector((-2.5, -11.5, -0.55)), Vector((0.1, -7.2, 0.0)), 44.0, (0.2, 0.12, 0.15)),
-        Framing(Vector((-1.9, -11.7, -0.1)), Vector((0.1, -7.2, -0.1)), 66.0, (0.15, 0.1, 0.1)),
+        Framing(Vector((-5.0, -11.7, -0.3)), Vector((0.1, -9.3, -0.1)), 44.0, (0.2, 0.12, 0.15)),
+        Framing(Vector((0.0, -12.0, 3.3)), Vector((0.0, -9.0, -0.3)), 66.0, (0.15, 0.1, 0.1)),
     ),
     "doors": Station(
         "daylight",
