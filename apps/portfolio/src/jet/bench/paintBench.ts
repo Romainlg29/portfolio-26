@@ -9,9 +9,9 @@ import { paintSlider } from "./paintSlider";
 import { useBench } from "./useBench";
 
 /** Under the engines' button, over their throttle: names, then two rows. */
-const DIALS = { y: CONTROLS.y + 76, rows: [21, 45], numberWidth: 34 } as const;
+const DIALS = { y: CONTROLS.y + 75, rows: [23, 46], numberWidth: 34 } as const;
 const DIAL = {
-  size: 23,
+  size: 20,
   shade: "bright",
   align: "center",
   isMono: true,
@@ -30,7 +30,7 @@ const paintDials = (painter: Painter, dials: readonly Dial[]): void => {
   for (const [index, [name, first, second]] of dials.entries()) {
     const x = left + (index + 0.5) * width;
 
-    painter.text(name, x, DIALS.y, { size: 18, shade: "dim", align: "center" });
+    painter.text(name, x, DIALS.y, { size: 16, shade: "dim", align: "center" });
     painter.text(first, x, DIALS.y + DIALS.rows[0], DIAL);
     painter.text(second, x, DIALS.y + DIALS.rows[1], DIAL);
   }
