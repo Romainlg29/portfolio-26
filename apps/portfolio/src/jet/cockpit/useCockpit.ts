@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import type { HardpointId } from "../hardpoints";
-import type { ControlId } from "./controls";
+import type { ControlId } from "./controlRow";
 
 /** What the wide screen shows: all of it at once, or one part of it large. */
 export type PageId =
@@ -27,7 +27,7 @@ export const PAGES: readonly PageId[] = [
 ];
 
 /** What the small one shows. */
-export type SmallPageId = "horizon" | "menu" | "weapons" | "systems";
+export type SmallPageId = "horizon" | "menu" | "weapons" | "systems" | "entry";
 
 /** How far the map shows, from the nearest. */
 export const MAP_RANGES_METERS = [15, 30, 60] as const;
@@ -58,19 +58,40 @@ type CockpitState = {
   isLetGo: boolean;
 };
 
+/**
+ * Switches that are on when the jet is left, for who touches none of them. The
+ * power's and the lights' own follow the jet: `powerSwitches`, `lightSwitches`.
+ */
+const LEFT_ON: readonly ControlId[] = [
+  "radar",
+  "anti-ice",
+  "pressurization",
+  "suit-vent",
+  "oxygen-supply",
+];
+
 /** What the pilot has set in the cockpit. The jet itself is in its settings. */
 export const useCockpit = create<CockpitState>()(() => ({
   page: "overview",
   smallPage: "horizon",
   mapRangeMeters: 30,
   hardpoint: "bay-1",
-  switchedOn: new Set(["radar"]),
+  switchedOn: new Set(LEFT_ON),
   pressed: new Set(),
   knobs: {
     brightness: 0.7,
     "panel-volume": 0.5,
     "first-volume": 0.5,
     "second-volume": 0.5,
+    "console-light": 0.5,
+    "flood-light": 0,
+    "navigation-light": 0,
+    "formation-light": 0,
+    "trim-roll": 0.5,
+    "trim-yaw": 0.5,
+    "cabin-temperature": 0.45,
+    "oxygen-flow": 0.65,
+    "oxygen-mixture": 0.4,
   },
   active: null,
   pointedOut: null,
@@ -97,6 +118,13 @@ export const switchTo = (id: ControlId, isIn: boolean): void =>
   useCockpit.setState(({ switchedOn }) => ({
     switchedOn: withOrWithout(switchedOn, id, isIn),
   }));
+
+/** How long a switch that did nothing stays where it was thrown. */
+const SPRINGS_BACK_MILLISECONDS = 260;
+
+/** Puts a switch back off in a moment, as one the jet has refused. */
+export const springOff = (id: ControlId): void =>
+  void setTimeout(() => switchTo(id, false), SPRINGS_BACK_MILLISECONDS);
 
 export const pressTo = (id: ControlId, isDown: boolean): void =>
   useCockpit.setState(({ pressed }) => ({

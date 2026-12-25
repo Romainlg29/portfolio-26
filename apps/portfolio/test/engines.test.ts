@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { type PerspectiveCamera, Scene, Vector3 } from "three";
+import { NozzleCamera } from "@/jet/engine/NozzleCamera";
 import { exitMeters } from "@/jet/engine/nozzleExits";
 import {
   engineReadings,
@@ -185,5 +187,26 @@ describe("the jet's engines", () => {
   it("have nozzles that shut at military power and open for reheat", () => {
     expect(exitMeters(1)).toBeLessThan(exitMeters(0));
     expect(exitMeters(1.1)).toBeGreaterThan(exitMeters(0));
+  });
+});
+
+describe("the nozzles' camera", () => {
+  /** The end of a strip on the ceiling, as tools/hangar has it. */
+  const STRIP_END = new Vector3(0.42, 4.27, -3.33);
+  const camera = new NozzleCamera(1.5).passOf(new Scene())
+    .camera as PerspectiveCamera;
+
+  it("has both nozzles in its picture, and no lamp at its edge", () => {
+    camera.updateMatrixWorld();
+
+    for (const x of [-0.75, 0.75]) {
+      const at = new Vector3(x, 0.05, 7.21).project(camera);
+
+      expect(Math.abs(at.x)).toBeLessThan(0.8);
+      expect(Math.abs(at.y)).toBeLessThan(0.8);
+    }
+
+    // With room for what the camera trembles
+    expect(STRIP_END.clone().project(camera).y).toBeGreaterThan(1.03);
   });
 });

@@ -12,7 +12,7 @@ import { checkControls } from "./controls.js";
 import { checkFlying } from "./flying.js";
 import { checkGeometry, compareBounds, outsideOf } from "./geometry.js";
 import { checkFacing, checkLooks } from "./looks.js";
-import { isShown, loadModel } from "./model.js";
+import { isShown, leaveGround, loadModel } from "./model.js";
 import { readPaints } from "./paint.js";
 import { checkScreens } from "./screens.js";
 import { checkStability } from "./stability.js";
@@ -25,6 +25,7 @@ const poseFlying = (libraries, model) => {
 
   controls.gear(rig);
   rig.update(60);
+  leaveGround(model.scene);
   model.scene.updateMatrixWorld(true);
 };
 

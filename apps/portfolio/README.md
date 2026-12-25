@@ -52,7 +52,8 @@ the client: only the JSON it fetched is.
   can be read at its own station, and walls that show from the seat.
 - What stands in the jet's shadow and the lamps of its weapon bay are baked in
   its points at load (`partLight`), so they cost nothing to draw. The bay's
-  doors lose the light as they open (`bayOpening`).
+  doors lose the strips' light as they open and get what the floor throws back,
+  weaker towards the hinge (`bayOpening`).
 - Under a shut canopy is the coarser jet's cockpit, as one draw without a
   texture (`cockpitStandIn`). The whole cockpit is drawn once it opens, with
   the strips' and its screens' light baked in its points (`openCockpit`).
@@ -61,15 +62,30 @@ the client: only the JSON it fetched is.
   Long waves made at load bend it (`FloorRipples`): the floor's own normal map is
   three steps of a byte high, and leaves squares in a mirror. A wave is gentler
   the farther and the flatter it is seen (`calm`): one that moves a reflection
-  by more than its own length tears it into gravel. Joints and tyre marks are
-  worked out, without a texture (`FloorWear`).
+  by more than its own length tears it into gravel. Joints, tyre marks
+  and the shadow at each wheel are worked out, without a texture (`FloorWear`).
 - `joinParts` joins the jet's still parts at load, by finish, so each finish is
   one draw. What `ControlRig` moves is left as it is exported.
 - The cockpit's controls are the `CTRL_` nodes. `cockpit/controls.ts` is their
-  one table: node, name and what a press does. They too are joined by finish, as
-  a skinned mesh with a bone a control (`joinControls`), and are picked by boxes
-  on the window (`pickControl`). A screen's page is a list of tiles, painted on
-  the screen and repeated as hidden buttons, so the two cannot differ.
+  one table, panel by panel, a side a file: node, name and what its ends are
+  called. What a press does is in a file for what it is about (`powerSwitches`,
+  `lightSwitches`, `flightSwitches`, `defenceSwitches`, `environment`,
+  `dataEntry`), and a test holds that no node is left out. They too are joined
+  by finish, as a skinned mesh with a bone a control (`joinControls`), and are
+  picked by boxes on the window (`pickControl`): the smallest, and of
+  neighbours as large, the nearer. A screen's page is a list of tiles, painted
+  on the screen and repeated as hidden buttons, so the two cannot differ.
+- Tab stops once a panel, at the control last used, and the arrows go through
+  the rest (`PanelKeys`). Up and down are a slider's own.
+- A switch that stands for something else, a light, a source or the control
+  check, follows it, whoever has changed it.
+- A trim knob moves where the stick's springs rest (`trimOf`), so the surfaces
+  stand out by it. The flood light and the legends are uniforms, and the
+  formation strips a glow that is drawn only while it is lit (`formationGlow`).
+- The cockpit's air (`environment`) settles a second at a time, and asks for
+  nothing once it has.
+- The keypad takes a steerpoint, as `045-60`: bearing, then kilometres. Its few
+  other answers are in `dataEntry/codes.ts`.
 - `jet/sensors` is what the jet sees, without React or three.js but for its
   store and its camera. An `AirPicture` gives the contacts of a second; the one
   there is, `exercise`, is a recording that is the same for the same second, and
@@ -107,9 +123,11 @@ the client: only the JSON it fetched is.
   throws one, whichever screen it is on. The jet is parked on the cables, so its
   cockpit is lit for who touches nothing.
 - `checklist.ts` has the two procedures. An item is ticked by the state of the
-  jet, never by the press on it, so any order will do. The red button throws the
-  same switches by itself (`automatic.ts`), until a hand takes one. A shutdown by
-  itself goes back to the cables first, and leaves no one in the dark.
+  jet, never by the press on it, so any order will do. The switches a start
+  needs besides are on as the jet is left, and the cautions name one that is not.
+  The red button throws the same switches by itself (`automatic.ts`), until a
+  hand takes one. A shutdown by itself goes back to the cables first, and leaves
+  no one in the dark.
 - Without power the cockpit's screens and legends are dark, and answer nothing
   (`whileLit`, `lightLegends`). The switches still do, and say why under the
   pointer.
@@ -120,6 +138,11 @@ the client: only the JSON it fetched is.
   by the nearer engine's, the room by the two as one, on the stronger's side.
   The floor reflects two plain cones for them (`ReflectedFlames`), drawn again
   only when the throttle has changed them.
+- How the flames look is `plumeLook.ts`: aeronautic's numbers, and two of its
+  shader hooks. One colours the gas and joins the diamonds by a thread of light;
+  the other shows the flame holder up a nozzle, in place of a white disc. The
+  march's noise goes from pixel to pixel only (`ditherScale: 0`), as
+  `readPlumes` can even that out, and not the comb it makes from place to place.
 - At `/bench` the left monitor shows a camera on the nozzles (`EngineCamera`):
   the scene again, 512 pixels wide and thirty times a second at most. Not at
   low quality.
@@ -237,11 +260,17 @@ it is ready, it holds the page still. So:
   texel (`plainTextures`); the reflection has the picture's format, samples and
   colour space.
 
+Three knows a render target by its format, samples and depth alone. Two with the
+same must have the same colour space: a pipeline is made over several frames, and
+for the space of the target that was drawn last, so it was made again when it was
+first drawn with (`test/lamps.test.ts`).
+
 `check:pipelines` visits every station of a built site in a hidden Chrome,
-presses all of the test bench, hangs each load under a wing, and fails if a
-pipeline is made meanwhile, or a preloaded file is not used. Run it after a
-change to a material, a light or three: `rehearse.ts` uses parts of three's
-renderer that are not public.
+presses all of the test bench but its ways out, starts the engines, shows the
+cockpit's sensors, hangs each load under a wing, and fails if a pipeline is made
+meanwhile, or a preloaded file is not used. Run it after a change to a material,
+a light or three: `rehearse.ts` uses parts of three's renderer that are not
+public.
 
 The jet's textures stay WebP: as KTX2 the skin's three maps would be about 1.6 MB
 (ETC1S, whose blocks show in the gleam) or 9 MB (UASTC), for 1 MB. Their normal

@@ -25,7 +25,7 @@ import {
   scaleTiles,
   trackTiles,
 } from "./sensorParts";
-import { paintTrack } from "./symbols";
+import { paintName, paintSteerpoint, paintTrack } from "./symbols";
 
 const PLAN: Area = { x: 100, y: 46, width: 404, height: 148 };
 /** Low in the picture: what matters is ahead. */
@@ -35,8 +35,8 @@ const REACH = 108;
 const RINGS = 4;
 const SCALE_Y = 92;
 const PICK_REACH = 24;
+const NAME_REACH = 11;
 const JET_LENGTH = 26;
-const EDGE = 8;
 
 const ROWS = {
   box: { x: 520, y: 60, width: 118, height: 23 },
@@ -108,13 +108,20 @@ const paintMarks = (painter: Painter): void => {
       isActive: painter.isActive(`track-${track.id}`),
       headingDegrees: track.headingDegrees,
     });
-    if (at.x < PLAN.x + PLAN.width - EDGE * 4) {
-      painter.text(track.id, at.x + 11, at.y + 1, {
-        size: 9,
-        isMono: true,
-        shade: "body",
-      });
-    }
+    paintName(
+      painter,
+      track.id,
+      { x: at.x, y: at.y + 1 },
+      { picture: PLAN, reach: NAME_REACH, size: 9, shade: "body" },
+    );
+  }
+};
+
+const paintGoal = (painter: Painter): void => {
+  const { steerpoint } = useSensors.getState();
+
+  if (steerpoint) {
+    paintSteerpoint(painter, onPlan(steerpoint, JET, unitsPerMeter()));
   }
 };
 
@@ -155,6 +162,7 @@ export const tacticalPage = (blueprint: Blueprint | null): Page => ({
     painter.scrolled(PLAN, 0, () => {
       paintPlan(painter, blueprint);
       paintLockLine(painter);
+      paintGoal(painter);
       paintMarks(painter);
     });
     painter.outline(PLAN, "line");

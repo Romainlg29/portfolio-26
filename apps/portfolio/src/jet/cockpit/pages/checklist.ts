@@ -10,9 +10,12 @@ import {
   readStatus,
   showChecklist,
   switchEverything,
+  type StartSwitch,
   usePower,
+  wrongSwitch,
 } from "../../power";
 import type { ControlId } from "../controls";
+import { environmentCautions } from "../environment/environmentLines";
 import { pointOut } from "../pointOut";
 import type { Box, Page, Tile } from "../tile";
 import { say } from "../useCockpit";
@@ -23,6 +26,8 @@ const COLUMNS = 4;
 const FOOT = { y: BODY_TOP + 106, height: 27 } as const;
 /** Where the cautions are: the last place, which no item takes. */
 const CAUTIONS = { x: 536, y: BODY_TOP + 60 } as const;
+
+const CAUTION_LINES = 3;
 
 /** The switch in the cockpit for each item. */
 const SWITCHES: Readonly<Record<string, ControlId>> = {
@@ -97,8 +102,31 @@ const automaticTile = (): Tile => {
   };
 };
 
+const START_SWITCHES: Readonly<Record<StartSwitch, ControlId>> = {
+  ignition: "ignition",
+  engineControl: "engine-control",
+  fuelBoost: "fuel-boost",
+};
+
+/** The switch of an item, or the one that would keep it from working. */
+const switchOf = ({ id }: ChecklistItem): ControlId | undefined => {
+  const { power } = readStatus();
+  const { left, right } = power.generatorSwitches;
+  const wrong = wrongSwitch(power);
+
+  if (id === "generators") {
+    if (!left) return "first-generator";
+
+    return right ? undefined : "second-generator";
+  }
+
+  return wrong && (id === "left" || id === "right")
+    ? START_SWITCHES[wrong]
+    : SWITCHES[id];
+};
+
 const whereTile = (next: ChecklistItem | null): Tile => {
-  const control = next && SWITCHES[next.id];
+  const control = next && switchOf(next);
 
   return {
     id: "where",
@@ -116,9 +144,16 @@ const whereTile = (next: ChecklistItem | null): Tile => {
 
 const paintCautions = (painter: Painter): void => {
   const { power, phases } = readStatus();
-  const cautions = cautionsOf(power, phases);
+  const cautions = [...cautionsOf(power, phases), ...environmentCautions()];
+  const isAll = cautions.length <= CAUTION_LINES;
+  const lines = isAll
+    ? cautions
+    : [
+        ...cautions.slice(0, CAUTION_LINES - 1),
+        `+${cautions.length - CAUTION_LINES + 1} MORE`,
+      ];
 
-  for (const [index, caution] of cautions.slice(0, 3).entries()) {
+  for (const [index, caution] of lines.entries()) {
     painter.text(caution, CAUTIONS.x, CAUTIONS.y + index * 14, {
       ...LABEL,
       shade: "bright",

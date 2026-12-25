@@ -21,7 +21,7 @@ import { linearColor } from "@/scene/linearColor";
 import { type FloorStreaks, withoutLamps } from "./FloorStreaks";
 import { engineGlow } from "./engineGlow";
 import { createRipples } from "./FloorRipples";
-import { jointsOnFloor, tyreMarks } from "./FloorWear";
+import { jointsOnFloor, openByWheels, tyreMarks } from "./FloorWear";
 import type { Lighting } from "./Lighting";
 import { type PlanarReflection, REFLECTION_HEIGHT } from "./PlanarReflection";
 
@@ -240,7 +240,8 @@ export class FloorMaterial extends MeshBasicNodeMaterial {
     this.colorNode = linearColor(source.color)
       .mul(light.add(engineGlow(vec3(0, 1, 0))))
       .mul(surface.shade)
-      .add(reflect(reflections, surface, lighting.floorOpenness()));
+      .add(reflect(reflections, surface, lighting.floorOpenness()))
+      .mul(openByWheels());
   }
 
   override dispose(): void {

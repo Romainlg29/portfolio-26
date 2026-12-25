@@ -8,6 +8,7 @@ import { meshesOf } from "@/scene/meshesOf";
 import { controlOf, joinControls } from "./cockpit/joinControls";
 import { finish, type Steps } from "@/scene/steps";
 import { Finishes, joiningByFinish, partIn } from "./joinByFinish";
+import { createFormationGlow } from "./formationGlow";
 import { cockpitLight } from "./JetMaterial";
 import type { JoinedPart } from "./joinGeometry";
 import { joinPetals, petalOf } from "./joinPetals";
@@ -183,6 +184,7 @@ export const joiningParts = function* (
 
   dressSheer(model);
 
+  const glow = createFormationGlow(model, meshesOf(model));
   const { groups, handled, petals } = groupParts(
     model,
     findMoving(model, bayClip),
@@ -204,6 +206,7 @@ export const joiningParts = function* (
   joinControls(model, handled);
   joinPetals(model, petals, finishes);
   for (const mesh of [...handled, ...petals]) replace(mesh);
+  if (glow) model.add(glow);
 };
 
 /**

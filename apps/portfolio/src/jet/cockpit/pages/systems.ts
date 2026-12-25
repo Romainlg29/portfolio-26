@@ -9,7 +9,9 @@ import { onOrOff, readAuxiliary, readStatus } from "../../power";
 import { flight, useJetSettings } from "../../settings";
 import { toggleBay, toggleCanopy } from "../actions";
 import type { Box, Page, Tile } from "../tile";
-import { isOn, say } from "../useCockpit";
+import { environmentLines } from "../environment/environmentLines";
+import { readTrim } from "../trim";
+import { isOn, say, useCockpit } from "../useCockpit";
 import { BODY_TOP, type Column, LABEL, paintGauge, paintLines } from "./lines";
 
 /** Fuel for the flight there may be one day. */
@@ -101,17 +103,26 @@ const paintStick = (painter: Painter, box: Box): void => {
   );
   painter.stroke([box.x, pedals, box.x + box.width, pedals], "line");
   painter.stroke([at, pedals - 5, at, pedals + 5], "bright", 3);
-  painter.text("STICK", box.x + box.width + 12, middle.y, LABEL);
-  painter.text("PEDALS", box.x + box.width + 12, pedals, LABEL);
+  painter.text("STICK AND PEDALS", middle.x, pedals + 15, {
+    ...LABEL,
+    size: 9,
+    tracking: 0,
+    align: "center",
+  });
 };
 
-const GAUGES: Column = { x: 20, width: 210 };
+const GAUGES: Column = { x: 20, width: 186 };
+const ENVIRONMENT: Column = { x: 354, width: 182, spacing: 15.5 };
+const OPENINGS = { x: 560, width: 140, height: 44 } as const;
+
+const trimWords = (knob: "trim-roll" | "trim-yaw"): string =>
+  readTrim(useCockpit.getState().knobs[knob] ?? 0.5);
 
 export const systemsPage: Page = {
   tiles: () => [
-    canopyTile({ x: 500, y: BODY_TOP, width: 200, height: 44 }),
-    bayTile({ x: 500, y: BODY_TOP + 50, width: 200, height: 44 }),
-    gearTile({ x: 500, y: BODY_TOP + 100, width: 200, height: 44 }),
+    canopyTile({ ...OPENINGS, y: BODY_TOP }),
+    bayTile({ ...OPENINGS, y: BODY_TOP + 50 }),
+    gearTile({ ...OPENINGS, y: BODY_TOP + 100 }),
   ],
   paint: (painter) => {
     paintGauges(painter, GAUGES);
@@ -119,13 +130,18 @@ export const systemsPage: Page = {
       painter,
       GAUGES,
       [
-        ["Auxiliary power", readAuxiliary(readStatus())],
-        ["Oxygen", onOrOff(isOn("oxygen"))],
-        ["Air conditioning", onOrOff(isOn("air-conditioning"))],
+        ["APU", readAuxiliary(readStatus())],
         ["Engine master", onOrOff(isOn("engine-master"))],
+        ["Roll trim", trimWords("trim-roll")],
+        ["Yaw trim", trimWords("trim-yaw")],
       ],
       BODY_TOP + 86,
     );
-    paintStick(painter, { x: 278, y: BODY_TOP + 4, width: 104, height: 104 });
+    paintStick(painter, { x: 234, y: BODY_TOP + 4, width: 92, height: 92 });
+    painter.text("ENVIRONMENT", ENVIRONMENT.x, BODY_TOP + 6, {
+      ...LABEL,
+      shade: "body",
+    });
+    paintLines(painter, ENVIRONMENT, environmentLines(), BODY_TOP + 22);
   },
 };

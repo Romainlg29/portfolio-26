@@ -373,7 +373,7 @@ def deck():
     # Its edges burn to what the paint beside them is burnt to
     long = patch.y / 1.45 + 0.02 * patch.noise(0.05, 0.02)
     edge = np.maximum(smooth_step(0.45, 0.98, middle), smooth_step(0.30, 0.70, long))
-    patch.color = mix(patch.color, SCORCHED, 0.92 * edge)
+    patch.color = mix(patch.color, SOOT * 1.1, 0.92 * edge)
     smoke = np.maximum(smoke, 0.9 * edge)
     patch.roughness = 0.60 + 0.02 * patch.noise(0.03, 0.004) + 0.22 * smoke
     # Next to the paint's, or a lamp would show the plate as a pale patch on it

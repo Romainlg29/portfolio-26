@@ -8,6 +8,8 @@ import type { PerspectiveCamera } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { useFloorReflection, WINDOW_LAYER } from "@/hangar";
 import { useInstance } from "@/scene/useInstance";
+import { USUAL_SHARE } from "./cockpit/lightSwitches";
+import { useCockpit } from "./cockpit/useCockpit";
 import { LampView } from "./LampView";
 import { useJetSettings } from "./settings";
 import { useFlashing } from "./useFlashing";
@@ -42,6 +44,14 @@ const lampsOf = (rig: ControlRig) => {
   } as const;
 };
 
+/** How bright the position lights are, by their knob in the cockpit. */
+const useNavigationDials = () => {
+  const share = useCockpit(({ knobs }) => knobs["navigation-light"] ?? 0);
+  const scale = share / USUAL_SHARE;
+
+  return useMemo(() => ({ scale }), [scale]);
+};
+
 /** The lamps themselves, and what of their code is not fetched at first. */
 export const JetLamps: FC = () => {
   const rig = useAirframe();
@@ -63,6 +73,7 @@ export const JetLamps: FC = () => {
     () => ({ navigation, anticollision: false, landing, taxi: landing }),
     [navigation, landing],
   );
+  const dials = useNavigationDials();
   const isReady = useReadyLamps(lights, lamps, view, depth);
   const isSeen = isReady && (navigation || anticollision || landing);
 
@@ -71,7 +82,7 @@ export const JetLamps: FC = () => {
   useLayoutEffect(() => {
     camera.layers.enable(WINDOW_LAYER);
   }, [camera]);
-  useLayoutEffect(invalidate, [invalidate, isSeen, switches]);
+  useLayoutEffect(invalidate, [invalidate, isSeen, switches, dials]);
   // After the floor's own, which says whether anything has moved
   useFrame(({ gl, scene }) => {
     if (!isSeen || !lights) return;
@@ -90,6 +101,7 @@ export const JetLamps: FC = () => {
         ref={setLights}
         airframe={lamps}
         switches={switches}
+        navigation={dials}
         illuminate={ILLUMINATE}
         look={LOOK}
         pass={pass}

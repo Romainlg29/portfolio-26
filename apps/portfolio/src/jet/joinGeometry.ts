@@ -14,30 +14,32 @@ import type { PartLight } from "./partLight";
 export type JoinedPart = { mesh: Mesh; matrix: Matrix4; light?: PartLight };
 
 const LARGEST_BYTE = 255;
-const LARGEST_SIGNED_BYTE = 127;
+const LARGEST_SHORT = 32767;
 const RGBA = 4;
 
 const point = new Vector3();
 const facing = new Vector3();
 const normalMatrix = new Matrix3();
 
-/** The attributes of all the parts, 32 bytes a point. */
+/** The attributes of all the parts, 36 bytes a point. */
 type Target = {
   position: Float32Array;
-  normal: Int8Array;
+  /** In a byte it turns by half a degree, a ripple in a long highlight */
+  normal: Int16Array;
   uv: Float32Array;
   /** The square root of the colour, which a byte holds better, then roughness */
   paint: Uint8Array;
   /**
    * The metalness, how much of the open it sees, the lamps' light, then how
-   * much of the open it loses when the bay's doors open
+   * much of the open it loses when the bay's doors open: with any, its lamps
+   * come on only then
    */
   surface: Uint8Array;
 };
 
 const createTarget = (count: number): Target => ({
   position: new Float32Array(count * 3),
-  normal: new Int8Array(count * 3),
+  normal: new Int16Array(count * 3),
   uv: new Float32Array(count * 2),
   paint: new Uint8Array(count * 4),
   surface: new Uint8Array(count * 4),
@@ -64,9 +66,9 @@ const writePlaces = (
     target.position[at + 2] = point.z;
 
     point.fromBufferAttribute(normal!, i).applyNormalMatrix(normalMatrix);
-    target.normal[at] = Math.round(point.x * LARGEST_SIGNED_BYTE);
-    target.normal[at + 1] = Math.round(point.y * LARGEST_SIGNED_BYTE);
-    target.normal[at + 2] = Math.round(point.z * LARGEST_SIGNED_BYTE);
+    target.normal[at] = Math.round(point.x * LARGEST_SHORT);
+    target.normal[at + 1] = Math.round(point.y * LARGEST_SHORT);
+    target.normal[at + 2] = Math.round(point.z * LARGEST_SHORT);
   }
 };
 

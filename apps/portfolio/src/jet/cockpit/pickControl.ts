@@ -72,19 +72,35 @@ const holds = (box: ScreenBox, x: number, y: number): boolean =>
 const areaOf = ({ left, top, right, bottom }: ScreenBox): number =>
   (right - left) * (bottom - top);
 
-/** What is right under a point: the smallest, being on top of the others. */
+/** How far a point is from a box's middle, squared: 1 at the middle of a side. */
+const offMiddle = (
+  { left, top, right, bottom }: ScreenBox,
+  x: number,
+  y: number,
+): number =>
+  ((x * 2 - left - right) / (right - left)) ** 2 +
+  ((y * 2 - top - bottom) / (bottom - top)) ** 2;
+
+/**
+ * What is right under a point: the smallest, being on top of the others, and
+ * of neighbours as large as each other the one whose middle is nearer.
+ */
 export const pickUnder = <Id>(
   pickables: readonly Pickable<Id>[],
   x: number,
   y: number,
 ): Id | null => {
   let found: Id | null = null;
-  let smallest = Infinity;
+  let least = Infinity;
 
   for (const { id, box } of pickables) {
-    if (holds(box, x, y) && areaOf(box) < smallest) {
+    if (!holds(box, x, y)) continue;
+
+    const size = areaOf(box) * (1 + offMiddle(box, x, y));
+
+    if (size < least) {
       found = id;
-      smallest = areaOf(box);
+      least = size;
     }
   }
 

@@ -88,6 +88,16 @@ export const nameOf = (node) => {
   return "?";
 };
 
+/** Takes away what stands on the ground beside the jet, as a flight does. */
+export const leaveGround = (root) => {
+  const standing = [];
+
+  root.traverse((node) => {
+    if (node.userData.on_ground) standing.push(node);
+  });
+  for (const node of standing) node.removeFromParent();
+};
+
 /** The docs' own filter: the airframe, without the gear, the doors and the bay. */
 const NOT_AIRFRAME = /^(GEAR_|DOOR_|HINGE_Gear|CTRL_Gear|HINGE_Door|CTRL_Door|PYLON_|BAY_)/;
 

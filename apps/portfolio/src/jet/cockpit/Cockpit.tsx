@@ -5,7 +5,7 @@ import { type FC, useEffect } from "react";
 import type { Mesh, PerspectiveCamera } from "three";
 import { useConsole } from "@/consoles";
 import { usePlace } from "@/stage/useAct";
-import { lightLegends } from "../JetMaterial";
+import { floodCockpit, lightLegends } from "../JetMaterial";
 import { usePower } from "../power";
 import { ThermalCamera } from "../sensors/thermal/ThermalCamera";
 import { useJetSettings } from "../settings";
@@ -41,15 +41,21 @@ const useBrightness = (
   });
 };
 
-/** Puts the legends out with the power. */
-const useLegends = (): void => {
+/** How bright the knob makes the legends at the end of its travel. */
+const BRIGHTEST_LEGENDS = 2;
+
+/** Lights the legends and the consoles by their knobs, while there is power. */
+const useCockpitLights = (): void => {
   const isPowered = usePower((state) => state.isPowered);
+  const legends = useCockpit(({ knobs }) => knobs["console-light"] ?? 0);
+  const flood = useCockpit(({ knobs }) => knobs["flood-light"] ?? 0);
   const invalidate = useThree((state) => state.invalidate);
 
   useEffect(() => {
-    lightLegends(isPowered);
+    lightLegends(isPowered ? legends * BRIGHTEST_LEGENDS : 0);
+    floodCockpit(isPowered ? flood : 0);
     invalidate();
-  }, [isPowered, invalidate]);
+  }, [isPowered, legends, flood, invalidate]);
 };
 
 /** Gives the pointer to the cockpit while the visitor is sat in it. */
@@ -96,7 +102,7 @@ const Instruments: FC<{ rig: ControlRig; wideMesh: Mesh; smallMesh: Mesh }> = ({
   useLivePage(wide.screen, isSeated);
   useInfraredGlass(wide.material, wide.screen, isSeen);
   useBrightness([wide.material, small.material]);
-  useLegends();
+  useCockpitLights();
   useDrives(rig);
   useSpringBack();
   useActiveControl(rig, isSeated);

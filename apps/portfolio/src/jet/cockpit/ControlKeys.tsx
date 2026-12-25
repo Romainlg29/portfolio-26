@@ -13,12 +13,16 @@ import type { Control } from "./controls";
 import { describeControl } from "./controlPose";
 import { useCockpit } from "./useCockpit";
 
+/** Its place in the Tab order: a panel's keys share one. */
+type KeyProps = { control: Control; tabIndex: 0 | -1 };
+
 const FOLLOW = { hz: 10 };
 
-/** Lights a control in the picture while its button has the focus. */
+/** Lights a control in the picture while its key has the focus. */
 const useFocusLight = (id: Control["id"]) =>
   useMemo(
     () => ({
+      "data-control": id,
       onFocus: () => useCockpit.setState({ active: id, sought: id }),
       onBlur: () => useCockpit.setState({ active: null, sought: null }),
     }),
@@ -30,7 +34,7 @@ const pressOnce = (event: KeyboardEvent<HTMLButtonElement>): void => {
   if (event.repeat) event.preventDefault();
 };
 
-const PressKey: FC<{ control: Control }> = ({ control }) => {
+const PressKey: FC<KeyProps> = ({ control, tabIndex }) => {
   const { id, label } = control;
   const isSet = useCockpit((state) => state.switchedOn.has(id));
   const isCanopyOpen = useJetSettings((state) => state.isCanopyOpen);
@@ -39,6 +43,7 @@ const PressKey: FC<{ control: Control }> = ({ control }) => {
   return (
     <button
       type="button"
+      tabIndex={tabIndex}
       aria-pressed={id === "canopy" ? isCanopyOpen : isSet}
       onClick={onPress}
       onKeyDown={pressOnce}
@@ -49,7 +54,7 @@ const PressKey: FC<{ control: Control }> = ({ control }) => {
   );
 };
 
-const KnobKey: FC<{ control: Control }> = ({ control }) => {
+const KnobKey: FC<KeyProps> = ({ control, tabIndex }) => {
   const { id, label } = control;
   const share = useCockpit(({ knobs }) => knobs[id] ?? 0);
   const move = useCallback(
@@ -61,7 +66,9 @@ const KnobKey: FC<{ control: Control }> = ({ control }) => {
   return (
     <input
       type="range"
+      tabIndex={tabIndex}
       aria-label={label}
+      aria-valuetext={describeControl(control)}
       min={0}
       max={1}
       step={0.05}
@@ -72,7 +79,7 @@ const KnobKey: FC<{ control: Control }> = ({ control }) => {
   );
 };
 
-const ThrottleKey: FC<{ control: Control }> = ({ control }) => {
+const ThrottleKey: FC<KeyProps> = ({ control, tabIndex }) => {
   const throttle = useFlight(
     useCallback((values) => values.throttle, []),
     FOLLOW,
@@ -86,6 +93,7 @@ const ThrottleKey: FC<{ control: Control }> = ({ control }) => {
   return (
     <input
       type="range"
+      tabIndex={tabIndex}
       aria-label={control.label}
       min={0}
       max={MAXIMUM_THROTTLE}
@@ -98,8 +106,9 @@ const ThrottleKey: FC<{ control: Control }> = ({ control }) => {
 };
 
 /** One way of the stick, which goes back to neutral when it is left. */
-const StickKey: FC<{ control: Control; way: "roll" | "pitch" }> = ({
+const StickKey: FC<KeyProps & { way: "roll" | "pitch" }> = ({
   control,
+  tabIndex,
   way,
 }) => {
   const value = useFlight(
@@ -111,7 +120,7 @@ const StickKey: FC<{ control: Control; way: "roll" | "pitch" }> = ({
       hold({ [way]: event.target.valueAsNumber }),
     [way],
   );
-  const { onFocus, onBlur } = useFocusLight(control.id);
+  const { onBlur, ...light } = useFocusLight(control.id);
   const leave = useCallback(() => {
     onBlur();
     letGo();
@@ -120,30 +129,33 @@ const StickKey: FC<{ control: Control; way: "roll" | "pitch" }> = ({
   return (
     <input
       type="range"
+      tabIndex={tabIndex}
       aria-label={`${control.label}, ${way}`}
       min={-1}
       max={1}
       step={0.1}
       value={value}
       onChange={move}
-      onFocus={onFocus}
+      {...light}
       onBlur={leave}
     />
   );
 };
 
 /** A control of the cockpit, as the button or the slider it is. */
-export const ControlKeys: FC<{ control: Control }> = ({ control }) => {
-  if (control.kind === "knob") return <KnobKey control={control} />;
-  if (control.kind === "throttle") return <ThrottleKey control={control} />;
-  if (control.kind === "stick") {
+export const ControlKeys: FC<KeyProps> = (props) => {
+  const { kind } = props.control;
+
+  if (kind === "knob") return <KnobKey {...props} />;
+  if (kind === "throttle") return <ThrottleKey {...props} />;
+  if (kind === "stick") {
     return (
       <>
-        <StickKey control={control} way="pitch" />
-        <StickKey control={control} way="roll" />
+        <StickKey {...props} way="pitch" />
+        <StickKey {...props} way="roll" />
       </>
     );
   }
 
-  return <PressKey control={control} />;
+  return <PressKey {...props} />;
 };

@@ -5,10 +5,13 @@ import {
   type Point,
   type Track,
   traitsOf,
+  useMeasures,
 } from "../../sensors";
+import { throwOut } from "../defenceSwitches";
+import { pointOut } from "../pointOut";
 import { readTracks } from "../readTracks";
 import type { Box, Page, Tile } from "../tile";
-import { say } from "../useCockpit";
+import { isOn, say } from "../useCockpit";
 import { LABEL, paintLines } from "./lines";
 import { inKilometers, inThreeFigures, paintExercise } from "./sensorParts";
 
@@ -150,23 +153,61 @@ const paintWarning = (
   });
 };
 
-/** What the jet throws out or puts on to be missed. */
 const MEASURES = [
-  { id: "chaff", name: "Chaff", value: "60" },
-  { id: "flares", name: "Flares", value: "48" },
-  { id: "jammer", name: "Jammer", value: "STBY" },
+  { id: "chaff", name: "Chaff" },
+  { id: "flares", name: "Flares" },
+  { id: "jammer", name: "Jammer" },
 ] as const;
 
+type Measure = (typeof MEASURES)[number];
+
+const readMeasure = ({ id }: Measure): string => {
+  if (id === "jammer") return isOn(id) ? "XMIT" : "STBY";
+
+  return `${useMeasures.getState()[id]}`;
+};
+
+/** Shows the switch of what is off: the screen throws none. */
+const askSwitch = ({ id, name }: Measure): void => {
+  say(`${name}: its switch is on the right console`);
+  pointOut(id);
+};
+
+const press = (measure: Measure) => (): void => {
+  if (!isOn(measure.id) || measure.id === "jammer") askSwitch(measure);
+  else throwOut(measure.id);
+};
+
+/** What the jet throws out or puts on to be missed, lit once it is let to. */
 const measureTiles = (): readonly Tile[] =>
-  MEASURES.map(({ id, name, value }, index) => ({
-    id,
-    spoken: `${name}, ${value === "STBY" ? "standby" : `${value} left`}`,
-    box: { x: 520 + index * 62, y: 46, width: 56, height: 44 },
-    text: name.toUpperCase(),
-    value,
-    isOn: true,
-    activate: () => say(`${name}: inhibited, weight on wheels`),
-  }));
+  MEASURES.map((measure, index) => {
+    const { id, name } = measure;
+    const value = readMeasure(measure);
+
+    return {
+      id,
+      spoken: `${name}, ${isOn(id) ? "on" : "off"}, ${id === "jammer" ? value.toLowerCase() : `${value} left`}`,
+      box: { x: 520 + index * 62, y: 46, width: 56, height: 44 },
+      text: name.toUpperCase(),
+      value,
+      isOn: isOn(id),
+      activate: press(measure),
+    };
+  });
+
+/** Where the jammer sends: at each emitter, short of it. */
+const paintJamming = (painter: Painter): void => {
+  for (const track of emitters()) {
+    const reach = reachOf(track) - 10;
+
+    for (const share of [0.45, 0.65, 0.85]) {
+      const from = around(track.bearingDegrees - 7, reach * share);
+      const to = around(track.bearingDegrees + 7, reach * share);
+
+      painter.stroke([from.x, from.y, to.x, to.y], "body", 1.2);
+    }
+  }
+};
 
 const paintList = (painter: Painter): void => {
   painter.text("EMITTERS", EMITTERS.x, 108, LABEL);
@@ -197,6 +238,7 @@ export const defencePage: Page = {
     painter.text("RWR", 20, 53, { ...LABEL, size: 12, shade: "body" });
     painter.text("360°", 20, 70, LABEL);
     paintRose(painter);
+    if (isOn("jammer")) paintJamming(painter);
     if (warning) paintMissileLine(painter, warning);
     for (const track of emitters().toReversed()) paintEmitter(painter, track);
     paintWarning(painter, warning);

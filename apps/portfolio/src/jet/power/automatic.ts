@@ -27,6 +27,38 @@ const BETWEEN_ENGINES_SECONDS = 2.6;
 const canStart = ({ power, phases, throttle }: PowerStatus): boolean =>
   whyNoStart(power, phases, throttle) === null;
 
+/**
+ * What somebody may have switched off, put back on: passed over as a rule, as
+ * it is all on when the jet is left.
+ */
+const PUT_BACK: readonly Step[] = [
+  {
+    action: "ignition-on",
+    afterSeconds: HAND_SECONDS,
+    isDone: ({ power }) => power.ignition,
+  },
+  {
+    action: "control-primary",
+    afterSeconds: HAND_SECONDS,
+    isDone: ({ power }) => power.engineControl,
+  },
+  {
+    action: "boost-on",
+    afterSeconds: HAND_SECONDS,
+    isDone: ({ power }) => power.fuelBoost,
+  },
+  {
+    action: "left-generator-on",
+    afterSeconds: HAND_SECONDS,
+    isDone: ({ power }) => power.generatorSwitches.left,
+  },
+  {
+    action: "right-generator-on",
+    afterSeconds: HAND_SECONDS,
+    isDone: ({ power }) => power.generatorSwitches.right,
+  },
+];
+
 const START: readonly Step[] = [
   {
     action: "throttle-idle",
@@ -45,6 +77,7 @@ const START: readonly Step[] = [
     afterSeconds: HAND_SECONDS,
     isDone: ({ power }) => power.auxiliaryPower,
   },
+  ...PUT_BACK,
   {
     action: "master-on",
     afterSeconds: HAND_SECONDS,

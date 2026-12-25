@@ -10,9 +10,12 @@ export {
 } from "./checklist";
 export {
   cautionsOf,
+  hasStartAir,
   isAuxiliaryRunning,
   isGeneratorOnLine,
   PARKED,
+  type StartSwitch,
+  wrongSwitch,
 } from "./powerModel";
 export {
   act,

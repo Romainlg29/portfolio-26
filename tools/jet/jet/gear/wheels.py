@@ -34,8 +34,8 @@ class WheelSize:
 # Across a groove: where in its width, and whether at its floor
 GROOVE = ((-0.5, 0), (-0.32, 1), (0.32, 1), (0.5, 0))
 
-MAIN = WheelSize(0.410, 0.145, 0.240, (-0.086, -0.031, 0.031, 0.086), 9, 18, 0.012)
-NOSE = WheelSize(0.275, 0.063, 0.152, (-0.022, 0.022), 8, 8, 0.008)
+MAIN = WheelSize(0.410, 0.145, 0.240, (-0.086, -0.031, 0.031, 0.086), 9, 18, 0.018)
+NOSE = WheelSize(0.275, 0.063, 0.152, (-0.022, 0.022), 8, 8, 0.012)
 
 
 def tire(size, level):
@@ -86,7 +86,7 @@ def _loaded(vertices, size):
     radius = np.hypot(out[:, 0], out[:, 1])
     angle = np.arctan2(out[:, 1], -out[:, 0])
     high = np.clip((radius - size.rim_radius) / (size.tire_radius - size.rim_radius), 0, 1)
-    out[:, 2] *= 1 + 0.035 * np.exp(-((angle / 0.36) ** 2)) * np.sin(np.pi * high ** 0.8)
+    out[:, 2] *= 1 + 0.055 * np.exp(-((angle / 0.42) ** 2)) * np.sin(np.pi * high ** 0.8)
     out[:, 0] = np.maximum(out[:, 0], -size.axle_height)
     return out
 

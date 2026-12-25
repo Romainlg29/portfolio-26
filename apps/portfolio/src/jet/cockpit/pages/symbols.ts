@@ -1,6 +1,6 @@
 import type { Painter } from "@/consoles";
 import { shades } from "@/consoles/theme";
-import type { Point, Track } from "../../sensors";
+import type { Area, Point, Track } from "../../sensors";
 
 export type TrackLook = {
   isSelected: boolean;
@@ -84,6 +84,42 @@ export const paintCorners = (
   }
 };
 
+/** Left clear between a track's name and the picture's edge. */
+const NAME_MARGIN = 3;
+
+type NameLook = {
+  /** What it must stay in */
+  picture: Area;
+  /** How far from the track it starts */
+  reach: number;
+  size: number;
+  shade: "bright" | "body";
+};
+
+/**
+ * What a track is called, to its right, or to its left where the picture ends
+ * too soon for it.
+ */
+export const paintName = (
+  painter: Painter,
+  words: string,
+  at: Point,
+  { picture, reach, size, shade }: NameLook,
+): void => {
+  const width = painter.measure(words, { size, isMono: true });
+  const right = picture.x + picture.width - NAME_MARGIN;
+  const isLeft = at.x + reach + width > right;
+  const top = picture.y + size / 2 + NAME_MARGIN;
+  const bottom = picture.y + picture.height - size / 2 - NAME_MARGIN;
+
+  painter.text(
+    words,
+    isLeft ? at.x - reach : at.x + reach,
+    Math.min(Math.max(at.y, top), bottom),
+    { size, shade, isMono: true, align: isLeft ? "right" : "left" },
+  );
+};
+
 /** A track where it is on a picture, and which way it goes. */
 export const paintTrack = (
   painter: Painter,
@@ -109,4 +145,16 @@ export const paintTrack = (
   paintFrame(painter, track, at);
   if (isSelected || isActive) paintCorners(painter, at, 9);
   if (isLocked) painter.ring(at, 9, "bright");
+};
+
+/** The steerpoint: a dot in a square on its corner, as no track is. */
+export const paintSteerpoint = (painter: Painter, { x, y }: Point): void => {
+  const reach = 6;
+
+  painter.stroke(
+    [x, y - reach, x + reach, y, x, y + reach, x - reach, y, x, y - reach],
+    "bright",
+    1.3,
+  );
+  painter.ring({ x, y }, 1, "bright");
 };

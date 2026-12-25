@@ -148,6 +148,16 @@ describe("picking a control", () => {
     expect(pickUnder(pickables, 180, 45)).toBeNull();
   });
 
+  it("tells two guards apart whose boxes lie over each other", () => {
+    const pickables = [
+      { id: "left", box: { left: 0, top: 0, right: 50, bottom: 70 } },
+      { id: "right", box: { left: 24, top: 10, right: 73, bottom: 80 } },
+    ];
+
+    expect(pickUnder(pickables, 25, 35)).toBe("left");
+    expect(pickUnder(pickables, 48, 45)).toBe("right");
+  });
+
   it("gives a finger the nearest of two small switches", () => {
     const pickables = [
       { id: "left", box: { left: 100, top: 100, right: 108, bottom: 108 } },

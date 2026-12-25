@@ -2,7 +2,7 @@
 
 import bpy
 
-from . import bay, clips, doors, finish, gun, kit, links, main, materials, nose, wells
+from . import bay, chocks, clips, doors, finish, gun, kit, links, main, materials, nose, wells
 
 
 def build(root, detail=0):
@@ -14,6 +14,7 @@ def build(root, detail=0):
     bay.build(forward, detail)
     main.build(centre, detail)
     nose.build(forward, detail)
+    chocks.build(root, detail)
     gun.build(forward, detail)
     doors.build(forward, centre, detail)
     finish.shade(root, detail)

@@ -1,4 +1,4 @@
-import { HalfFloatType, RenderTarget } from "three";
+import { HalfFloatType, LinearSRGBColorSpace, RenderTarget } from "three";
 import { screenUV, texture, uniform, vec2, vec4 } from "three/tsl";
 import {
   MeshBasicNodeMaterial,
@@ -93,6 +93,10 @@ export class FloorStreaks {
   readonly target = new RenderTarget(1, 1, {
     type: HalfFloatType,
     depthBuffer: false,
+    // As the lamps' and the flames' pictures have. Three knows a target by its
+    // format alone: theirs, compiled while the floor was drawn, were made for
+    // this one's colour space, and made again at the first lamp switched on
+    colorSpace: LinearSRGBColorSpace,
   });
 
   protected readonly _reflection: PlanarReflection;

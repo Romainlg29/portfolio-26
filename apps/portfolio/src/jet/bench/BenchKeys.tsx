@@ -100,9 +100,11 @@ export const BenchKeys: FC = () => {
         {groups.map((group) => (
           <GroupKeys key={group.id} group={group} />
         ))}
-        {ways.map((way) => (
-          <PressKey key={way.id} group={null} tile={way} />
-        ))}
+        <nav aria-label="From the bench">
+          {ways.map((way) => (
+            <PressKey key={way.id} group={null} tile={way} />
+          ))}
+        </nav>
         <p role="status">
           Engines {phase}. {message}
         </p>

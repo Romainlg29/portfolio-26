@@ -8,9 +8,9 @@ import { usePowerShown } from "../power";
 import { useSensors } from "../sensors";
 import { flight, useJetSettings } from "../settings";
 import { useBlueprint } from "../useBlueprint";
-import { ControlKeys } from "./ControlKeys";
-import { controls, controlNamed } from "./controls";
+import { controlNamed, panels } from "./controls";
 import { describeControl } from "./controlPose";
+import { PanelKeys } from "./PanelKeys";
 import { areScreensLit, useScreenPower } from "./screenPower";
 import { TileKey } from "./TileKey";
 import { CONTROL_LABEL } from "./useActiveControl";
@@ -34,7 +34,8 @@ const useHeadKeys = (): void => {
       const turn = TURNS.get(event.key as "ArrowLeft");
       const target = event.target as Element | null;
 
-      if (!turn || target?.closest?.("input")) return;
+      // A panel's keys have the arrows for themselves
+      if (!turn || event.defaultPrevented || target?.closest?.("input")) return;
 
       useLook.getState().turnBy(turn[0], turn[1]);
       event.preventDefault();
@@ -129,8 +130,8 @@ export const CockpitPanel: FC = () => {
         <h1>Cockpit</h1>
         <ScreenKeys />
         <section aria-label="Controls">
-          {controls.map((control) => (
-            <ControlKeys key={control.id} control={control} />
+          {panels.map((panel) => (
+            <PanelKeys key={panel.id} panel={panel} />
           ))}
         </section>
         <p role="status">{message}</p>

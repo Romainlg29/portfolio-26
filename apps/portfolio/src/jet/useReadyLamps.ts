@@ -43,7 +43,7 @@ export const useReadyLamps = (
   depth: LampDepth,
 ): boolean => {
   const get = useThree((state) => state.get);
-  const [isReady, setIsReady] = useState(false);
+  const [readyAirframe, setReadyAirframe] = useState<object | null>(null);
 
   useEffect(() => {
     if (!lights || !airframe) return;
@@ -66,8 +66,8 @@ export const useReadyLamps = (
       .then(() =>
         compilePasses(renderer, [overlay], { inScene: scene, isAll: true }),
       )
-      .then(() => setIsReady(true));
+      .then(() => setReadyAirframe(airframe));
   }, [lights, airframe, view, depth, get]);
 
-  return isReady;
+  return airframe !== null && readyAirframe === airframe;
 };

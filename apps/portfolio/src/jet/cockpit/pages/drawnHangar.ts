@@ -1,11 +1,14 @@
 import type { Painter } from "@/consoles";
-import { type Area, inPicture, useSensors } from "../../sensors";
+import {
+  type Area,
+  INFRARED_EYE as EYE,
+  inPicture,
+  ROOM,
+  useSensors,
+} from "../../sensors";
 
 type Place = readonly [number, number, number];
 
-/** The infrared's own place, and the hangar round it, metres. */
-const EYE: Place = [0, 0.75, -6.7];
-const ROOM = { left: -18.4, right: 23.6, wall: -31, floor: -2.4, roof: 9 };
 const DESK = { x: -5.4, z: -17.6 } as const;
 const POST_METERS = 3;
 

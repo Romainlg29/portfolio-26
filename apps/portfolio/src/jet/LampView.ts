@@ -24,6 +24,7 @@ const DRAWN_LATE = 10;
 type Drawn = {
   reflectionCount: number;
   switches: LightsHandle["switches"] | null;
+  navigation: LightsHandle["navigation"] | null;
   airframe: LightsHandle["airframe"] | null;
 };
 
@@ -71,6 +72,7 @@ export class LampView {
   protected readonly _drawn: Drawn = {
     reflectionCount: -1,
     switches: null,
+    navigation: null,
     airframe: null,
   };
 
@@ -86,7 +88,7 @@ export class LampView {
   }
 
   /**
-   * Draws them if the camera, the jet or a switch has moved since.
+   * Draws them if the camera, the jet, a switch or a knob has moved since.
    * @param reflectionCount How many times the floor's reflection has been
    * drawn, which is each time that something moved
    * @hot
@@ -94,7 +96,7 @@ export class LampView {
   update(
     renderer: WebGPURenderer,
     camera: PerspectiveCamera,
-    { switches, airframe }: LightsHandle,
+    { switches, navigation, airframe }: LightsHandle,
     reflectionCount: number,
   ): void {
     const drawn = this._drawn;
@@ -105,6 +107,7 @@ export class LampView {
     if (
       !isResized &&
       !isSwitched &&
+      drawn.navigation === navigation &&
       drawn.reflectionCount === reflectionCount
     ) {
       return;
@@ -116,6 +119,7 @@ export class LampView {
 
     drawn.reflectionCount = reflectionCount;
     drawn.switches = switches;
+    drawn.navigation = navigation;
     drawn.airframe = airframe;
     renderer.setRenderTarget(this.target);
     renderer.render(this.scene, camera);

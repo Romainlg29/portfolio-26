@@ -17,8 +17,11 @@ const CANOPY = "CTRL_Canopy_C";
 /** What holds the canopy, and is still until its bolts go. */
 const CANOPY_HINGE = "HINGE_Canopy_C";
 
-/** How far the bay's doors open before their paint is out of the light. */
-const OUT_OF_LIGHT = 0.5;
+/**
+ * How far the bay's doors open before their paint is out of the light: 25
+ * degrees. They hang from half of the clip on, and any left shines on them.
+ */
+const OUT_OF_LIGHT = 0.2;
 /** How far the canopy rises before the strips light the whole cockpit. */
 const CLEAR_OF_LIGHT_DEGREES = 25;
 

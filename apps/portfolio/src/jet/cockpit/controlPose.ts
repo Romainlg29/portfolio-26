@@ -44,13 +44,15 @@ const WORDS: Readonly<Record<ControlKind, (control: Control) => string>> = {
   button: (control) => (isUpOrOn(control) ? "On" : ""),
   guard: (control) => (isUpOrOn(control) ? "Up" : "Shut"),
   toggle: (control) => {
-    if (control.id === "master-arm") {
-      return isUpOrOn(control) ? "Armed" : "Safe";
-    }
+    const [on, off] = control.ends ?? ["On", "Off"];
 
-    return isUpOrOn(control) ? "On" : "Off";
+    return isUpOrOn(control) ? on : off;
   },
-  knob: (control) => `${Math.round(knobShare(control) * 100)} %`,
+  knob: (control) => {
+    const share = knobShare(control);
+
+    return control.read?.(share) ?? `${Math.round(share * 100)} %`;
+  },
   lever: ({ id }) => {
     if (id === "gear") return "Down";
 

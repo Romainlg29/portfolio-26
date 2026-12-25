@@ -3,14 +3,18 @@ import type { Console } from "@/consoles";
 import { onEngineReadings, useEngines } from "../engines";
 import { useLoadout } from "../hardpoints";
 import { onPowerShown } from "../power";
-import { useSensors } from "../sensors";
+import { useMeasures, useSensors } from "../sensors";
 import { useThermal } from "../sensors/thermal/useThermal";
 import { flight, useJetSettings } from "../settings";
 import { useBlueprint } from "../useBlueprint";
+import { onEnvironmentShown } from "./environment/environmentLines";
 import { paintSmallScreen } from "./paintSmallScreen";
 import { paintWideScreen } from "./paintWideScreen";
 import { useScreenPower, whileLit } from "./screenPower";
 import { useCockpit } from "./useCockpit";
+
+/** The pages that show where a knob is. */
+const KNOB_PAGES = new Set(["lights", "systems"]);
 
 /** The set things a screen shows: the rest changes without a new picture. */
 const isShownOtherwise = (
@@ -23,7 +27,7 @@ const isShownOtherwise = (
   state.hardpoint !== before.hardpoint ||
   state.switchedOn !== before.switchedOn ||
   state.message !== before.message ||
-  (state.page === "lights" && state.knobs !== before.knobs);
+  (KNOB_PAGES.has(state.page) && state.knobs !== before.knobs);
 
 const SMALL = whileLit(paintSmallScreen);
 
@@ -65,6 +69,10 @@ export const useScreenPaints = (
       useJetSettings.subscribe(refresh),
       useLoadout.subscribe(refresh),
       useSensors.subscribe(refresh),
+      useMeasures.subscribe(refresh),
+      onEnvironmentShown(() => {
+        if (useCockpit.getState().page === "systems") wide.refresh();
+      }),
       useThermal.subscribe(refresh),
       useEngines.subscribe(refresh),
       onPowerShown(refresh),

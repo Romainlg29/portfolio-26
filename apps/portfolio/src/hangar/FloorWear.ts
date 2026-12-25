@@ -1,4 +1,12 @@
-import { float, fwidth, positionWorld, smoothstep, uv, vec2 } from "three/tsl";
+import {
+  exp,
+  float,
+  fwidth,
+  positionWorld,
+  smoothstep,
+  uv,
+  vec2,
+} from "three/tsl";
 import type { Node } from "three/webgpu";
 
 /** What one of the floor's tiles covers; the slabs are poured as wide. */
@@ -10,8 +18,20 @@ const JOINT_METERS = 0.009;
 const TYRE_METERS = 0.11;
 const TYRE_EDGE_METERS = 0.05;
 /** Where the jet's wheels stand: it came in from the doors, down the hangar. */
-const MAIN_WHEEL = { across: 1.44, along: 2.55 };
+const MAIN_WHEEL = { across: 1.58, along: 2.55 };
 const NOSE_WHEEL_ALONG = -6.35;
+/** What touches the floor there: half its size, and how far off the axle. */
+const MAIN_FOOT = { across: 0.13, along: 0.12 };
+const NOSE_FOOT = { across: 0.17, along: 0.08 };
+const CHOCK = { across: 0.165, along: 0.08 };
+const MAIN_CHOCK_ALONG = 0.43;
+const NOSE_CHOCK_ALONG = 0.36;
+/** The shadow where two things touch: gone in 0.15 m, and black at first. */
+const CONTACT_METERS = 0.045;
+const CONTACT_DARK = 0.94;
+/** The soft one round a wheel, half of it 0.2 m out. */
+const SOFT_METERS = 0.3;
+const SOFT_DARK = 0.42;
 /** An old turn of the tug, past the nose: a ring's middle and radius. */
 const TURN_MIDDLE = { x: -16, z: -8 };
 const TURN_RADIUS_METERS = 12.6;
@@ -68,4 +88,41 @@ export const tyreMarks = (haze: Node<"float">): Node<"float"> => {
     .max(nose.mul(0.6))
     .max(tug.mul(0.7))
     .mul(haze.mul(0.6).add(0.65).saturate());
+};
+
+type Size = { across: number; along: number };
+
+/** How far a place is from a rectangle on the floor, 0 on it. */
+const awayFrom = (
+  place: Node<"vec2">,
+  { across, along }: Size,
+): Node<"float"> => place.abs().sub(vec2(across, along)).max(0).length();
+
+/** The shadow of a wheel and its two chocks, from the wheel's own middle. */
+const shadowOfWheel = (
+  place: Node<"vec2">,
+  foot: Size,
+  chockAlong: number,
+): Node<"float"> => {
+  const chock = vec2(place.x, place.y.abs().sub(chockAlong));
+  const byWheel = awayFrom(place, foot);
+  const nearest = byWheel.min(awayFrom(chock, CHOCK));
+  const contact = exp(nearest.div(-CONTACT_METERS)).mul(CONTACT_DARK);
+  const soft = exp(byWheel.div(SOFT_METERS).pow(2).negate()).mul(SOFT_DARK);
+
+  return contact.oneMinus().mul(soft.oneMinus());
+};
+
+/**
+ * Of the light on the floor, what is left under the jet's wheels and beside
+ * them: the baked map is too coarse to show them touch it.
+ */
+export const openByWheels = (): Node<"float"> => {
+  const { x, z } = positionWorld;
+  const main = vec2(x.abs().sub(MAIN_WHEEL.across), z.sub(MAIN_WHEEL.along));
+  const nose = vec2(x, z.sub(NOSE_WHEEL_ALONG));
+
+  return shadowOfWheel(main, MAIN_FOOT, MAIN_CHOCK_ALONG).mul(
+    shadowOfWheel(nose, NOSE_FOOT, NOSE_CHOCK_ALONG),
+  );
 };

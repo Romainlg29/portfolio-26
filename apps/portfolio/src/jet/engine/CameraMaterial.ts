@@ -18,8 +18,8 @@ import { readPlumes } from "./PlumeView";
 
 /** The camera's lens is open for a dark hangar, and a flame burns it white. */
 const GAIN = 2;
-/** Of the flames, what a filter before it lets in, for their diamonds to show. */
-const FILTERED = 0.3;
+/** Of the flames, what a filter before it lets in, for the flame holders to show. */
+const FILTERED = 0.16;
 const LUMINANCE = vec3(0.2126, 0.7152, 0.0722);
 /** What the sensor makes of the dark, and how it is seen on a monitor. */
 const GRAIN = 0.022;

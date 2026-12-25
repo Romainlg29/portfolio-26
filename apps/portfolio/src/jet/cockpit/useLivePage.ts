@@ -3,6 +3,7 @@ import type { Console } from "@/consoles";
 import { isCalm } from "@/scene/isCalm";
 import { playCue } from "@/sound/cues";
 import { missileWarning, recording } from "../sensors";
+import { answerMissile } from "./defenceSwitches";
 import { readTracks } from "./readTracks";
 import { pageOf } from "./paintWideScreen";
 import { areScreensLit, useScreenPower } from "./screenPower";
@@ -13,11 +14,14 @@ const CALM_MILLISECONDS = 2000;
 
 let wasWarned = false;
 
-/** Sounds the caution once for each missile of the exercise. */
+/** Sounds the caution once for each missile of the exercise, and answers it. */
 const hearWarning = (): void => {
   const isWarned = missileWarning(readTracks()) !== null;
 
-  if (isWarned && !wasWarned) playCue("caution");
+  if (isWarned && !wasWarned) {
+    playCue("caution");
+    answerMissile();
+  }
   wasWarned = isWarned;
 };
 

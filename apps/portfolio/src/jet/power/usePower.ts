@@ -15,13 +15,13 @@ import {
   engineNumber,
   hasMainPower,
   hasPower,
-  hasStartAir,
   isAuxiliaryRunning,
   isGeneratorOnLine,
   PARKED,
   type PowerState,
   stepPower,
   whyNoStart,
+  whyStartLost,
 } from "./powerModel";
 import { powerShown } from "./powerShown";
 
@@ -141,6 +141,29 @@ const turnAuxiliary = (isOn: boolean): void => {
   tell(isOn ? "APU starting" : "APU running down");
 };
 
+/** One of the switches a start needs: nothing follows until a start does. */
+const setStartSwitch =
+  (next: Partial<PowerState>, message: string) => (): void => {
+    change(next);
+    tell(message);
+  };
+
+const turnGenerator = (side: EngineSide, isOn: boolean) => (): void => {
+  const { generatorSwitches, generatorShares } = usePower.getState();
+  const isRunning = useEngines.getState().phases[side] === "running";
+  const name = `Generator ${engineNumber(side)}`;
+
+  change({
+    generatorSwitches: { ...generatorSwitches, [side]: isOn },
+    // Off the line at once, and with it perhaps the last of the current
+    generatorShares: isOn ? generatorShares : { ...generatorShares, [side]: 0 },
+  });
+
+  const state = isRunning ? "coming on line" : "waits for its engine";
+
+  tell(isOn ? `${name} on: ${state}` : `${name} off`);
+};
+
 const ACTIONS: Readonly<Record<PowerAction, () => void>> = {
   "battery-on": () => turnBattery(true),
   "battery-off": () => turnBattery(false),
@@ -150,6 +173,28 @@ const ACTIONS: Readonly<Record<PowerAction, () => void>> = {
   "auxiliary-off": () => turnAuxiliary(false),
   "master-on": () => turnMaster(true),
   "master-off": () => turnMaster(false),
+  "ignition-on": setStartSwitch({ ignition: true }, "Ignition normal"),
+  "ignition-off": setStartSwitch(
+    { ignition: false },
+    "Ignition off: engines will not light",
+  ),
+  "control-primary": setStartSwitch(
+    { engineControl: true },
+    "Engine control on primary",
+  ),
+  "control-secondary": setStartSwitch(
+    { engineControl: false },
+    "Engine control on secondary: no start on it",
+  ),
+  "boost-on": setStartSwitch({ fuelBoost: true }, "Fuel boost automatic"),
+  "boost-off": setStartSwitch(
+    { fuelBoost: false },
+    "Fuel boost off: no pressure to start on",
+  ),
+  "left-generator-on": turnGenerator("left", true),
+  "left-generator-off": turnGenerator("left", false),
+  "right-generator-on": turnGenerator("right", true),
+  "right-generator-off": turnGenerator("right", false),
   "left-on": () => startEngine("left"),
   "left-off": () => stopEngine("left"),
   "right-on": () => startEngine("right"),
@@ -204,18 +249,20 @@ export const useAreEnginesOn = (): boolean => {
   return sequence ? sequence === "start" : isTurning(phase);
 };
 
-/** The start that has lost its air, or its current, before the fuel is lit. */
+/** The start that has lost what it needs before the fuel is lit. */
 const abandonStarts = (): void => {
   const { power, phases } = readStatus();
 
-  if (hasStartAir(power, phases) && hasPower(power)) return;
+  const loss = whyStartLost(power, phases);
+
+  if (loss === null) return;
 
   for (const side of ENGINE_SIDES) {
     if (phases[side] !== "starting" || isEngineLit(side)) continue;
 
     useEngines.getState().stopEngine(side);
     playCue("caution");
-    tell(`Engine ${engineNumber(side)}: start lost, no start air`);
+    tell(`Engine ${engineNumber(side)}: start lost, ${loss}`);
   }
 };
 

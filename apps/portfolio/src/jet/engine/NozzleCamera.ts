@@ -15,7 +15,8 @@ import { shake } from "@/stage/shake";
 const WIDTH_PIXELS = 512;
 /** On its stand, behind the jet and out of the jets of gas. */
 const PLACE = new Vector3(2.9, -0.15, 12.2);
-const AIM = new Vector3(0.35, 0, 7.4);
+/** Low enough for the end of a strip on the ceiling to stay out of it. */
+const AIM = new Vector3(0.35, -0.13, 7.4);
 const FOV_DEGREES = 30;
 /** On its stand it feels them more than the visitor does. */
 const TREMOR = 1.6;

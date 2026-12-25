@@ -2,6 +2,9 @@ import { Lights } from "@aeronautic/lights";
 import { Object3D, PerspectiveCamera } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { describe, expect, it } from "vitest";
+import { FloorStreaks, LAMP_STRETCH } from "@/hangar/FloorStreaks";
+import { PlanarReflection } from "@/hangar/PlanarReflection";
+import { createPlumeTarget } from "@/jet/engine/PlumeView";
 import { LampView } from "@/jet/LampView";
 
 /** A renderer that only counts what it is asked to draw. */
@@ -72,5 +75,20 @@ describe("the lamps' picture", () => {
     view.update(createRenderer(5120, 2880), new PerspectiveCamera(), lights, 1);
 
     expect([view.target.width, view.target.height]).toEqual([960, 540]);
+  });
+});
+
+describe("pictures of one format", () => {
+  // Three has one state for them all: a pipeline made for one of them while
+  // another is drawn is made for the other's colour space, and then again
+  it("have one colour space, for their pipelines to be made ahead", () => {
+    const streaks = new FloorStreaks(new PlanarReflection(0, 1), LAMP_STRETCH);
+    const spaces = [
+      streaks.target,
+      new LampView().target,
+      createPlumeTarget(),
+    ].map(({ texture }) => texture.colorSpace);
+
+    expect(new Set(spaces).size).toBe(1);
   });
 });

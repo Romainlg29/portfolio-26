@@ -137,6 +137,8 @@ export const withPage = async (
       "--headless=new",
       "--remote-debugging-port=0",
       "--no-first-run",
+      // The hangar has sound, and who runs this has ears
+      "--mute-audio",
       "--enable-unsafe-webgpu",
       `--user-data-dir=${profile}`,
       `--window-size=${size.width},${size.height}`,

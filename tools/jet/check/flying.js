@@ -2,6 +2,7 @@
 // reference's
 
 import { hasSameLimits, isRequired } from "./controls.js";
+import { leaveGround } from "./model.js";
 
 const LEVEL_FLIGHT = {
   airspeedMetersPerSecond: 200,
@@ -168,6 +169,7 @@ const checkGear = ({ THREE }, rigged, model, groundMeters) => {
   }
 
   fly(rigged, { gear: 0 });
+  leaveGround(rigged.rig.root);
 
   const up = lowest();
 

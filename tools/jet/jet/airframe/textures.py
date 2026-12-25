@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 from .. import openings, shape
-from . import atlas, frames, markings, panels
+from . import atlas, frames, markings, panels, streaks
 from .drawing import Drawing, dense
 from .noise import Noise
 
@@ -54,7 +54,7 @@ def _skin_joints(upper):
 def _draw():
     """Every drawn layer, 0 to 1."""
     grooves, tape, dots, bright = Drawing(), Drawing(1), Drawing(), Drawing()
-    marks, streaks, rubbed = Drawing(), Drawing(1), Drawing(1)
+    marks, run, rubbed = Drawing(), Drawing(1), Drawing(1)
     rims, slots = Drawing(), Drawing()
     for side, name in itertools.product((1, -1), DOORS):
         rubbed.line(openings.door_outline(name, side), False, 0.040, closed=True)
@@ -77,13 +77,11 @@ def _draw():
         for hatch in markings.hatches(upper):
             grooves.line(hatch, upper, GROOVE_WIDTH * 0.8, 220, closed=True, **thin)
             middle = hatch.mean(0)
-            _bleed(streaks, middle - (0, np.ptp(hatch[:, 1]) / 2), upper, random, 0.5)
+            streaks.bleed(run, middle - (0, np.ptp(hatch[:, 1]) / 2), upper, random, 0.8)
         _draw_screws(rims, slots, upper, random)
         markings.draw_stencils(marks, upper, random)
-        for _ in range(70):
-            x, y = random.uniform(-1.9, 1.9), random.uniform(-6.0, 6.5)
-            if shape.inside_outline(np.abs(x) + 0.1, y):
-                _bleed(streaks, (x, y), upper, random, 0.35)
+        for place in streaks.leaking(upper, random):
+            streaks.bleed(run, place, upper, random, 0.6)
     _draw_vents(grooves, slots)
     _draw_hardpoints(grooves, rims, slots)
     panel, patch = _panels(random)
@@ -97,7 +95,7 @@ def _draw():
         "slots": slots.array(),
         "patch": patch,
         "marks": marks.array(),
-        "streaks": streaks.array(2.2),
+        "streaks": run.array(2.2),
         "panel": panel,
         "rubbed": rubbed.array(2.0),
     }
@@ -186,19 +184,6 @@ def _spread(label):
     return np.repeat(most, np.diff(np.append(starts, flat.size))).reshape(label.shape)
 
 
-def _bleed(streaks, start, upper, random, strength):
-    """What seeps from a joint and is blown aft."""
-    x, y = start
-    for _ in range(random.integers(1, 4)):
-        length = random.uniform(0.15, 0.9)
-        x0 = x + random.normal(0, 0.03)
-        steps = np.linspace(0, 1, 6)
-        points = np.stack([x0 + np.cumsum(random.normal(0, 0.004, 6)), y - steps * length], 1)
-        for k in range(5):
-            value = int(255 * strength * (1 - k / 5) * random.uniform(0.5, 1))
-            streaks.line(points[k : k + 2], upper, 0.010 + 0.012 * k / 5, value)
-
-
 def _wear(x, y, upper, noise):
     """Where crews walk, climb and lean, and what the air polishes: 0 to 1."""
     edge = np.minimum(
@@ -236,7 +221,7 @@ def make():
     leading, hands = _wear(x, y, upper, noise)
     # On top a strip light doubles every step of tone
     for name in ("panel", "patch"):
-        drawn[name] = drawn[name] * np.where(upper, 0.5, 1)
+        drawn[name] = drawn[name] * np.where(upper, 0.75, 1)
     soot = np.where(upper, _soot(x, y), 0)
     # Wiped and blown along the body, then slow drifts, then the spray's grain
     fields = [noise.cloudy(1.6, 2), noise.cloudy(0.045, 2, along=0.9), noise.field(0.011), noise.grain()]
@@ -252,7 +237,7 @@ def make():
 
 # How much darker the deck is beside a nozzle, how far out that reaches from
 # the nozzle's outer skin, and where along its axis the nozzle ends
-SOOT_SHARE, SOOT_REACH, SOOT_FROM, NOZZLE_AFT_Y = 0.46, 1.00, 0.36, -7.15
+SOOT_SHARE, SOOT_REACH, SOOT_FROM, NOZZLE_AFT_Y = 0.58, 1.25, 0.36, -7.15
 
 
 def _soot(x, y):
@@ -292,8 +277,8 @@ FRAME_SHADE = 0.80
 
 def _base_color(drawn, leading, hands, soot, frame, fields):
     broad, flow, peel, grain = fields
-    shade = 1 + 0.045 * drawn["panel"] + 0.03 * broad + 0.032 * flow + 0.012 * peel + 0.012 * grain
-    shade += 0.10 * drawn["patch"] + 0.08 * drawn["tape"] + 0.10 * leading + 0.035 * hands
+    shade = 1 + 0.075 * drawn["panel"] + 0.03 * broad + 0.032 * flow + 0.012 * peel + 0.012 * grain
+    shade += 0.10 * drawn["patch"] + 0.07 * drawn["tape"] + 0.10 * leading + 0.035 * hands
     shade += 0.90 * drawn["rubbed"] * np.clip(0.35 + 0.5 * flow, 0, 1)
     shade *= 1 - 0.35 * drawn["streaks"]
     # A seam is a gap: next to no light comes back out of it
@@ -317,12 +302,12 @@ def _orm(drawn, leading, hands, soot, fields):
     """Even within a panel, and each panel its own: a strip light shows any
     mottling in the roughness as clay."""
     broad, flow, peel, grain = fields
-    rough = 0.41 + 0.06 * drawn["panel"] + 0.012 * broad + 0.011 * flow + 0.003 * (peel + grain)
-    rough += 0.030 * drawn["patch"] - 0.04 * drawn["tape"] - 0.06 * leading - 0.03 * hands
-    rough -= 0.06 * drawn["streaks"]
+    rough = 0.41 + 0.065 * drawn["panel"] + 0.012 * broad + 0.011 * flow + 0.003 * (peel + grain)
+    rough += 0.030 * drawn["patch"] + 0.05 * drawn["tape"] - 0.06 * leading - 0.03 * hands
+    rough -= 0.08 * drawn["streaks"]
     rough += 0.40 * drawn["groove"] + 0.10 * drawn["dots"] - 0.2 * drawn["bright"]
     rough += 0.35 * drawn["slots"] - 0.10 * drawn["rims"]
-    rough += 0.16 * soot - 0.05 * drawn["marks"]
+    rough += 0.32 * soot - 0.05 * drawn["marks"]
     occlusion = 1 - 0.8 * drawn["groove"] - 0.2 * drawn["dots"]
     return np.stack([occlusion, np.clip(rough, 0.24, 0.92), np.zeros_like(rough)], -1)
 

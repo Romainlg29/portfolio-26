@@ -45,6 +45,36 @@ const SWITCHES: readonly PowerSwitch[] = [
     off: "master-off",
   },
   {
+    id: "ignition",
+    isSet: ({ power }) => power.ignition,
+    on: "ignition-on",
+    off: "ignition-off",
+  },
+  {
+    id: "engine-control",
+    isSet: ({ power }) => power.engineControl,
+    on: "control-primary",
+    off: "control-secondary",
+  },
+  {
+    id: "fuel-boost",
+    isSet: ({ power }) => power.fuelBoost,
+    on: "boost-on",
+    off: "boost-off",
+  },
+  {
+    id: "first-generator",
+    isSet: ({ power }) => power.generatorSwitches.left,
+    on: "left-generator-on",
+    off: "left-generator-off",
+  },
+  {
+    id: "second-generator",
+    isSet: ({ power }) => power.generatorSwitches.right,
+    on: "right-generator-on",
+    off: "right-generator-off",
+  },
+  {
     id: "first-engine",
     isSet: ({ phases }) => isTurning(phases.left),
     on: "left-on",

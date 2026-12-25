@@ -30,7 +30,7 @@ import {
   trackTiles,
   tracksOf,
 } from "./sensorParts";
-import { paintTrack } from "./symbols";
+import { paintName, paintSteerpoint, paintTrack } from "./symbols";
 
 const SCOPE: Area = { x: 100, y: 48, width: 316, height: 132 };
 /** What the sweep and the tracks move over. */
@@ -52,6 +52,7 @@ const SWEEP_SECONDS = 3.2;
 const SWEEP_TAIL = 26;
 /** How near a press must come to a track, in the screen's units. */
 const PICK_REACH = 24;
+const NAME_REACH = 11;
 
 const LOOK = { reachDegrees: RADAR_REACH_DEGREES } as const;
 
@@ -153,15 +154,11 @@ const paintMarks = (painter: Painter): void => {
       isActive: painter.isActive(`track-${track.id}`),
       headingDegrees: wayOnScope(track),
     });
-    painter.text(
+    paintName(
+      painter,
       `${Math.round(track.altitudeMeters / 100)}`,
-      at.x + 11,
-      at.y + 1,
-      {
-        size: 9,
-        isMono: true,
-        shade: "body",
-      },
+      { x: at.x, y: at.y + 1 },
+      { picture: SCOPE, reach: NAME_REACH, size: 9, shade: "body" },
     );
   }
   painter.press("scope", SCOPE, (press) => {
@@ -169,6 +166,21 @@ const paintMarks = (painter: Painter): void => {
 
     if (mark) selectTrack(mark.track.id);
   });
+};
+
+const paintGoal = (painter: Painter): void => {
+  const { steerpoint, scaleMeters } = useSensors.getState();
+
+  if (!steerpoint) return;
+
+  // The scope counts from the nose, and not round to it
+  const bearingDegrees = ((steerpoint.bearingDegrees + 180) % 360) - 180;
+  const at = onBearingScope({ ...steerpoint, bearingDegrees }, SCOPE, {
+    ...LOOK,
+    scaleMeters,
+  });
+
+  if (at) paintSteerpoint(painter, at);
 };
 
 /** How high the track picked is, off the nose. */
@@ -253,6 +265,7 @@ export const radarPage: Page = {
     if (isRadarOn()) {
       if (!isCalm()) paintSweep(painter);
       paintElevation(painter);
+      paintGoal(painter);
       paintMarks(painter);
       paintRowFrames(painter, tracksOf("radar"), ROWS);
     } else paintStandby(painter);

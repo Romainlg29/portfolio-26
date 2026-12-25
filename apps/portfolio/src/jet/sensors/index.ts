@@ -6,6 +6,14 @@ export {
   traitsOf,
 } from "./contacts";
 export { exercise } from "./exercise";
+export { hangarRangeMeters, INFRARED_EYE, ROOM } from "./hangarRange";
+export {
+  ABOARD,
+  dispense,
+  type MeasureName,
+  restock,
+  useMeasures,
+} from "./measures";
 export { launchCue, launchZone, type LaunchZone } from "./launchZone";
 export {
   type Area,
@@ -38,6 +46,7 @@ export {
   recording,
   SCALES_METERS,
   selectTrack,
+  type Steerpoint,
   turnGaze,
   useSensors,
 } from "./useSensors";

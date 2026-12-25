@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { press } from "@/jet/cockpit/actions";
 import { pageOf, wideScreenTiles } from "@/jet/cockpit/paintWideScreen";
+import type { Painter } from "@/consoles";
 import { lockedTrack } from "@/jet/cockpit/pages/sensorParts";
+import { paintName } from "@/jet/cockpit/pages/symbols";
 import { PAGES, showPage, useCockpit } from "@/jet/cockpit/useCockpit";
 import { chooseNextWeapon, chosenWeapon } from "@/jet/cockpit/weapon";
 import { useLoadout } from "@/jet/hardpoints";
@@ -316,5 +318,50 @@ describe("the weapons' part of the pages", () => {
       "defence",
       "stores",
     ]);
+  });
+});
+
+describe("a track's name", () => {
+  const picture = { x: 100, y: 40, width: 300, height: 140 };
+  const wide = 30;
+
+  /** Where the name ends up, from its left to its right. */
+  const placeName = (x: number, y: number) => {
+    let place = { left: 0, right: 0, y: 0 };
+    const painter = {
+      measure: () => wide,
+      text: (_words: string, at: number, down: number, { align = "left" }) => {
+        const left = align === "right" ? at - wide : at;
+
+        place = { left, right: left + wide, y: down };
+      },
+    } as unknown as Painter;
+
+    paintName(
+      painter,
+      "01 FTR",
+      { x, y },
+      { picture, reach: 14, size: 10, shade: "bright" },
+    );
+
+    return place;
+  };
+
+  it("is on the track's right, and on its left where the picture ends", () => {
+    expect(placeName(200, 100).left).toBe(214);
+    expect(placeName(390, 100).right).toBe(376);
+  });
+
+  it("stays in the picture wherever the track is", () => {
+    for (const x of [100, 130, 250, 355, 370, 400]) {
+      for (const y of [40, 100, 180]) {
+        const place = placeName(x, y);
+
+        expect(place.left).toBeGreaterThanOrEqual(picture.x);
+        expect(place.right).toBeLessThanOrEqual(picture.x + picture.width);
+        expect(place.y).toBeGreaterThan(picture.y);
+        expect(place.y).toBeLessThan(picture.y + picture.height);
+      }
+    }
   });
 });

@@ -2,6 +2,7 @@ import type { Painter } from "@/consoles";
 import {
   type Area,
   changeField,
+  hangarRangeMeters,
   inPicture,
   isInside,
   lookAhead,
@@ -15,16 +16,18 @@ import {
 } from "../../sensors";
 import { useThermal } from "../../sensors/thermal/useThermal";
 import type { Page, Tile } from "../tile";
+import { isOn } from "../useCockpit";
 import { paintDrawnHangar } from "./drawnHangar";
 import { LABEL } from "./lines";
 import {
+  inKilometers,
   paintExercise,
   paintRowFrames,
   SIDE,
   trackTiles,
   tracksOf,
 } from "./sensorParts";
-import { paintCorners } from "./symbols";
+import { paintCorners, paintName } from "./symbols";
 
 /** Where the camera's picture is on the screen, in its units. */
 export const PICTURE: Area = { x: 92, y: 46, width: 330, height: 148 };
@@ -173,6 +176,9 @@ const paintGazeScales = (painter: Painter): void => {
   );
 };
 
+/** Clear of the corners round the track picked. */
+const NAME_REACH = 14;
+
 const paintTracks = (painter: Painter): void => {
   const { gaze, selectedId } = useSensors.getState();
 
@@ -186,9 +192,10 @@ const paintTracks = (painter: Painter): void => {
       "bright",
     );
     if (track.id === selectedId) paintCorners(painter, at, 10);
-    painter.text(`${track.id} ${traitsOf(track.kind).code}`, at.x + 14, at.y, {
+    paintName(painter, `${track.id} ${traitsOf(track.kind).code}`, at, {
+      picture: PICTURE,
+      reach: NAME_REACH,
       size: 10,
-      isMono: true,
       shade: "bright",
     });
   }
@@ -206,6 +213,32 @@ const paintGazeNumbers = (painter: Painter): void => {
     numbers,
   );
   painter.text(`EL ${Math.round(elevationDegrees)}°`, PAD.x, 187, numbers);
+};
+
+/** As near the cross as a beam has to be to come back off a track. */
+const BEAM = 9;
+
+/** What the laser measures: a track of the exercise under the cross, or the hangar. */
+const paintLaser = (painter: Painter, middle: Point): void => {
+  const { gaze } = useSensors.getState();
+  const right = PICTURE.x + PICTURE.width - 16;
+  const bottom = PICTURE.y + PICTURE.height - 12;
+  const track = tracksOf("infrared").find((each) => {
+    const at = inPicture(each, gaze, PICTURE);
+
+    return at !== null && Math.hypot(at.x - middle.x, at.y - middle.y) < BEAM;
+  });
+  const words = track
+    ? `${inKilometers(track.rangeMeters)} KM SIM`
+    : `${hangarRangeMeters(gaze).toFixed(1)} M`;
+
+  painter.ring(middle, 4, "bright");
+  painter.text(`LASER ${words}`, right, bottom, {
+    size: 10,
+    isMono: true,
+    align: "right",
+    shade: "bright",
+  });
 };
 
 /** A drag takes the picture along, as a hand would. */
@@ -236,6 +269,7 @@ export const infraredPage: Page = {
       paintTracks(painter);
     });
     paintCross(painter, middle);
+    if (isOn("laser")) paintLaser(painter, middle);
     paintGazeScales(painter);
     painter.outline(PICTURE, "dim");
     painter.press("infrared-picture", PICTURE, () => {});

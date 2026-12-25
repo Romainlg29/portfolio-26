@@ -7,7 +7,12 @@ import {
   controlNamed,
   guardOver,
 } from "./controls";
+import { keypadActions } from "./dataEntry/useDataEntry";
+import { defenceActions } from "./defenceSwitches";
 import { pressHandle } from "./ejectPull";
+import { environmentActions } from "./environment/environmentSwitches";
+import { flightActions, flightKnobs } from "./flightSwitches";
+import { lightActions, lightKnobs } from "./lightSwitches";
 import { powerActions } from "./powerSwitches";
 import { pull } from "./weapon";
 import {
@@ -32,28 +37,11 @@ const show = (page: PageId, smallPage: SmallPageId) => (): void => {
   useCockpit.setState({ smallPage });
 };
 
-/** A button that stays on until it is pressed again. */
-const latch = (id: ControlId, name: string) => (): void => {
-  switchTo(id, !isOn(id));
-  say(`${name} ${isOn(id) ? "on" : "off"}`);
-};
-
 /** The radar sweeps, or waits: turned on, its page is what one wants to see. */
 const toggleRadar = (): void => {
   switchTo("radar", !isOn("radar"));
   if (isOn("radar")) showPage("radar");
   say(isOn("radar") ? "Radar on: exercise" : "Radar on standby");
-};
-
-/** The lights all together: on when none is, or else off. */
-const toggleLights = (): void => {
-  const { lights, toggleLight } = useJetSettings.getState();
-  const wereOn = Object.values(lights).some(Boolean);
-
-  for (const light of ["navigation", "anticollision", "landing"] as const) {
-    if (lights[light] === wereOn) toggleLight(light);
-  }
-  say(`Outside lights ${wereOn ? "off" : "on"}`);
 };
 
 const toggleAirBrake = (): void => {
@@ -66,6 +54,11 @@ const toggleAirBrake = (): void => {
 /** What a press does past moving the control. Those not named only click. */
 const actions = new Map<ControlId, () => void>([
   ...powerActions,
+  ...lightActions,
+  ...flightActions,
+  ...defenceActions,
+  ...environmentActions,
+  ...keypadActions,
   ["menu", show("overview", "menu")],
   ["navigation", show("tactical", "horizon")],
   ["weapons", show("stores", "weapons")],
@@ -74,13 +67,9 @@ const actions = new Map<ControlId, () => void>([
   ["canopy", () => toggleCanopy()],
   ["eject", pressHandle],
   ["air-brake", toggleAirBrake],
-  ["all-lights", toggleLights],
-  ["oxygen", latch("oxygen", "Oxygen")],
-  ["air-conditioning", latch("air-conditioning", "Air conditioning")],
   ["radar", toggleRadar],
   ["trigger", pull("Trigger")],
   ["release", pull("Release")],
-  ["trim", () => say("Trim neutral")],
   ["cursor", () => moveCursor()],
   [
     "master-arm",
@@ -88,6 +77,12 @@ const actions = new Map<ControlId, () => void>([
   ],
   ["fuel-dump", () => say("Fuel dump: not on the ground")],
   ["jettison", () => say("Jettison: not on the ground")],
+]);
+
+/** What follows as a knob turns. The others are only read where they matter. */
+const knobActions = new Map<ControlId, (share: number) => void>([
+  ...lightKnobs,
+  ...flightKnobs,
 ]);
 
 /** The throttle's hat goes through the wide screen's pages. */
@@ -118,6 +113,7 @@ export const turnTo = ({ id, kind }: Control, value: number): void => {
 
   if (kind === "knob") {
     useCockpit.setState(({ knobs }) => ({ knobs: { ...knobs, [id]: share } }));
+    knobActions.get(id)?.(share);
   }
   if (kind === "throttle") {
     useJetSettings.getState().checkControls(false);
@@ -131,8 +127,8 @@ export const hold = (pose: {
   pitch?: number;
   yaw?: number;
 }): void => {
-  useCockpit.setState({ isLetGo: false });
   useJetSettings.getState().checkControls(false);
+  useCockpit.setState({ isLetGo: false });
   flight.set({
     roll: MathUtils.clamp(pose.roll ?? 0, -1, 1),
     pitch: MathUtils.clamp(pose.pitch ?? 0, -1, 1),

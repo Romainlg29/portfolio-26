@@ -7,7 +7,10 @@ export type PartLight = {
   share: number;
   /** The same once the weapon bay is open; left out, it does not change */
   shareWhenOpen?: number;
-  /** The lamps' light on a point of the jet at rest, 0 to 1 */
+  /**
+   * The lamps' light on a point of the jet at rest, 0 to 1. With a
+   * `shareWhenOpen`, it comes as the bay opens.
+   */
   lampAt?: (point: Vector3, normal: Vector3) => number;
 };
 
@@ -49,7 +52,21 @@ const SHADED = 0.72;
 /** What a door under the jet has of the strips: as little as its flank. */
 const OUTER_DOOR_SHARE = 0.06;
 const INNER_DOOR_SHARE = 0.09;
-const OPEN_BAY_DOOR_SHARE = 0.03;
+/**
+ * None: seen along it, a door that hangs would send back the strips, white, as
+ * nothing tells it that the wing is over it. It has the floor's light instead.
+ */
+const OPEN_BAY_DOOR_SHARE = 0;
+/** The floor's light on the paint of a hanging door, by its hinge and its foot. */
+const DOOR_HINGE_LIGHT = 0.18;
+const DOOR_FOOT_LIGHT = 0.5;
+/** How far across a door of the bay goes from the jet's middle to its hinge. */
+const BAY_DOOR_METERS = 0.44;
+/** The gear's doors hang from one height to the other, and take less of it. */
+const GEAR_DOOR_HEIGHTS = { hinge: -0.45, foot: -1.1 };
+const GEAR_DOOR_LIGHT = 0.6;
+/** The chocks, under the wing: their paint is no brighter than the floor. */
+const CHOCKS = /^GEAR_Chocks/;
 /** The bay is lit by its lamps, and hardly by the hangar. */
 const IN_BAY_SHARE = 0.2;
 const BAY_DOOR_INSIDE_SHARE = 0.15;
@@ -140,11 +157,32 @@ export const storeLight: PartLight = {
   lampAt: (_point, normal) => 0.05 + 0.16 * Math.max(normal.y, 0),
 };
 
-/** Paint is the brightest thing under the jet, unless the jet's shadow is on it. */
-const paintedShareOf = (name: string): number => {
-  if (!GEAR_DOOR.test(name)) return 1;
+const floorLight = (awayFromHinge: number): number =>
+  MathUtils.lerp(DOOR_HINGE_LIGHT, DOOR_FOOT_LIGHT, awayFromHinge);
 
-  return INNER_DOOR.test(name) ? INNER_DOOR_SHARE : OUTER_DOOR_SHARE;
+/** The outside of the bay's doors. Shut, a door's foot is at the jet's middle. */
+const bayDoorOutside: PartLight = {
+  share: 1,
+  shareWhenOpen: OPEN_BAY_DOOR_SHARE,
+  lampAt: ({ x }) =>
+    floorLight(MathUtils.clamp(1 - Math.abs(x) / BAY_DOOR_METERS, 0, 1)),
+};
+
+/** The outside of the gear's doors, which stand open. */
+const gearDoorOutside = (name: string): PartLight => ({
+  share: INNER_DOOR.test(name) ? INNER_DOOR_SHARE : OUTER_DOOR_SHARE,
+  lampAt: ({ y }) => {
+    const { hinge, foot } = GEAR_DOOR_HEIGHTS;
+
+    return (
+      GEAR_DOOR_LIGHT * floorLight(MathUtils.smoothstep(-y, -hinge, -foot))
+    );
+  },
+});
+
+const chockLight: PartLight = {
+  share: 0.08,
+  lampAt: (_point, normal) => 0.05 + 0.04 * Math.max(normal.y, 0),
 };
 
 /** The light on a part of the jet, by its name, its place and its paint. */
@@ -157,15 +195,15 @@ export const lightOn = (
 
   if (place === "cockpit") return openCockpitLight;
   if (place === "bay") return inBay;
+  if (CHOCKS.test(name)) return chockLight;
   if (BAY_DOOR.test(name) && !isPainted) {
     return BARE_METAL.test(material) ? doorMetal : doorPaint;
   }
 
   if (CANOPY_FRAME.test(name) && !isPainted) return canopyFrameLight;
   if (!isPainted) return { share: UNDER_THE_JET.test(name) ? SHADED : 1 };
-  if (BAY_DOOR.test(name)) {
-    return { share: 1, shareWhenOpen: OPEN_BAY_DOOR_SHARE };
-  }
+  if (BAY_DOOR.test(name)) return bayDoorOutside;
 
-  return { share: paintedShareOf(name) };
+  // Paint is the brightest thing under the jet, unless its shadow is on it
+  return GEAR_DOOR.test(name) ? gearDoorOutside(name) : { share: 1 };
 };

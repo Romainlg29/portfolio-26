@@ -14,6 +14,7 @@ import { ControlCheck } from "./ControlCheck";
 import { EngineTremor } from "./engine/EngineTremor";
 import { EnginePlumes, EngineRunner } from "./engine/Engines";
 import { engineReadings } from "./engines";
+import { FormationLights } from "./FormationLights";
 import { HardpointAnchors } from "./HardpointAnchors";
 import { JetBody } from "./JetBody";
 import { JetLights } from "./JetLights";
@@ -61,6 +62,7 @@ export const Jet: FC = () => {
         <MovingParts />
         <Loadout />
         <JetLights />
+        <FormationLights />
         <Cockpit />
         <EngineTremor />
         <EnginePlumes />

@@ -19,6 +19,9 @@ const FIRST_GAZE: Gaze = {
 /** The first moment of the recording: everyone is on their way. */
 const FIRST_SECONDS = 20;
 
+/** A place to go to, as it is from the jet. */
+export type Steerpoint = { bearingDegrees: number; rangeMeters: number };
+
 type SensorState = {
   scaleMeters: number;
   /** The track whose numbers are shown */
@@ -29,6 +32,8 @@ type SensorState = {
   isBlackHot: boolean;
   /** What the trigger would let go of, if the jet still has one */
   weapon: StoreKind | null;
+  /** What was entered on the keypad, or marked */
+  steerpoint: Steerpoint | null;
 };
 
 /** What the pilot has set of the sensors. */
@@ -39,6 +44,7 @@ export const useSensors = create<SensorState>()(() => ({
   gaze: FIRST_GAZE,
   isBlackHot: false,
   weapon: null,
+  steerpoint: null,
 }));
 
 const stepIn = <Step extends number>(

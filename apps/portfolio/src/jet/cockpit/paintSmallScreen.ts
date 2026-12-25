@@ -2,6 +2,7 @@ import type { Paint, Painter } from "@/consoles";
 import { summarize, useLoadout } from "../hardpoints";
 import { flight, useJetSettings } from "../settings";
 import { press } from "./actions";
+import { paintDataEntry } from "./dataEntry/paintDataEntry";
 import { paintTile, type Tile } from "./tile";
 import { paintAttitude } from "./paintAttitude";
 import { isOn, showPage, type SmallPageId, useCockpit } from "./useCockpit";
@@ -84,6 +85,7 @@ const painters: Readonly<Record<SmallPageId, (painter: Painter) => void>> = {
   },
   weapons: paintWeapons,
   systems: paintSystems,
+  entry: paintDataEntry,
 };
 
 /** The small screen under the wide one. A press on any page is its menu. */

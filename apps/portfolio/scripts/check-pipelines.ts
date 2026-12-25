@@ -13,10 +13,15 @@ const SIZE = { width: 640, height: 480 };
 /** The jet's front, bay and rear. */
 const SIDES = 3;
 
+const BENCH = "/bench";
+
+/** The pages of the cockpit that draw more than words, by their tabs' names. */
+const SENSOR_PAGES = ["Radar", "Infrared search and track", "Defence"];
+
 /** The jet twice: as it stands, then as the bench leaves it, engines lit. */
 const VISITS = [
   "/jet",
-  "/bench",
+  BENCH,
   "/jet",
   "/cockpit",
   "/doors",
@@ -142,10 +147,11 @@ const pressOne = (control: HTMLButtonElement | HTMLInputElement | null) => {
 /**
  * Presses all there is to press on the test bench, one after the other, and
  * pushes its sliders to their end. Once the engines run, the throttle goes to
- * the afterburner. The other checklist is left alone: it would stop them.
+ * the afterburner. The other checklist is left alone: it would stop them. So is
+ * what leads away, which is in no section of the bench.
  */
 const pressAll = async (page: Page): Promise<void> => {
-  const controls = `[...document.querySelectorAll(".bench-keys :is(button, input)")].filter(({ textContent }) => !textContent.endsWith("checklist"))`;
+  const controls = `[...document.querySelectorAll(".bench-keys section :is(button, input)")].filter(({ textContent }) => !textContent.endsWith("checklist"))`;
   const status = `document.querySelector(".bench-keys [role=status]").textContent`;
 
   // Its code is only fetched now
@@ -160,6 +166,10 @@ const pressAll = async (page: Page): Promise<void> => {
     );
     await look(page);
   }
+
+  const path = await page.evaluate<string>("location.pathname");
+
+  if (path !== BENCH) throw new Error(`A press on the bench led to ${path}`);
   // One press may have undone another's
   await page.evaluate(
     `${controls}.find(({ textContent }) => textContent.startsWith("Start the engines"))?.click()`,
@@ -193,6 +203,18 @@ const hangAll = async (page: Page): Promise<void> => {
   }
 };
 
+/** Shows each sensor's page on the cockpit's wide screen. */
+const showSensors = async (page: Page): Promise<void> => {
+  for (const name of SENSOR_PAGES) {
+    const tab = `[...document.querySelectorAll(".cockpit-keys section button")].find(({ textContent }) => textContent.startsWith("${name}"))`;
+
+    // The screens are dark until the jet has power
+    await waitFor(page, `${tab} !== undefined`);
+    await page.evaluate(`${tab}.click()`);
+    await look(page);
+  }
+};
+
 /** Goes all the way round the jet. */
 const goRound = async (page: Page): Promise<void> => {
   for (let side = 0; side < SIDES; side += 1) {
@@ -206,7 +228,8 @@ const goRound = async (page: Page): Promise<void> => {
 const visitAll = async (page: Page): Promise<void> => {
   for (const [index, path] of VISITS.entries()) {
     await goTo(page, path);
-    if (path === "/bench") await pressAll(page);
+    if (path === BENCH) await pressAll(page);
+    if (path === "/cockpit") await showSensors(page);
     if (path === "/jet" && index === 0) await hangAll(page);
     if (path === "/jet") await goRound(page);
   }
@@ -216,6 +239,8 @@ const check = async (page: Page, query: string): Promise<boolean> => {
   await page.send("Log.enable");
   await page.send("Runtime.enable");
   await page.send("Page.enable");
+  await page.send("Network.enable");
+  await page.send("Network.setBlockedURLs", { urls: ["*analytics*"] });
   await page.send("Page.addScriptToEvaluateOnNewDocument", {
     source: `(${watchPipelines.toString()})()`,
   });

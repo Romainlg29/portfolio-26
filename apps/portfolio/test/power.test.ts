@@ -138,6 +138,49 @@ describe("an engine's start", () => {
   });
 });
 
+describe("the switches that are left on", () => {
+  it("needs the switches that are left on, and says which is not", () => {
+    act("battery-on");
+    act("master-on");
+    for (const [off, on, words] of [
+      ["ignition-off", "ignition-on", "ignition is off"],
+      ["control-secondary", "control-primary", "not on primary"],
+      ["boost-off", "boost-on", "fuel boost is off"],
+    ] as const) {
+      act(off);
+      expect(cautionsOf(usePower.getState(), phases())).toHaveLength(3);
+      act("left-on");
+      expect(usePower.getState().message).toContain(words);
+      act(on);
+    }
+    expect(phases().left).toBe("off");
+    act("left-on");
+    turnFor(0.3);
+    act("ignition-off");
+    turnFor(0.1);
+    expect(phases().left).toBe("stopping");
+    expect(usePower.getState().message).toContain("no spark");
+  });
+});
+
+describe("a generator's switch", () => {
+  it("takes it off the line, and the light with the last one", () => {
+    startEverything();
+    turnFor(17);
+    act("battery-off");
+    act("auxiliary-off");
+    turnFor(4);
+    act("left-generator-off");
+    expect(usePower.getState().isPowered).toBe(true);
+    act("right-generator-off");
+    expect(usePower.getState().isPowered).toBe(false);
+    act("left-generator-on");
+    turnFor(2);
+    expect(usePower.getState().generatorShares).toEqual({ left: 1, right: 0 });
+    expect(usePower.getState().isPowered).toBe(true);
+  });
+});
+
 describe("the checklists", () => {
   it("tick themselves in any order, and name the first left", () => {
     act("master-on");
@@ -211,6 +254,17 @@ describe("the automatic sequence", () => {
     expect(nextItem("shutdown", readStatus())).toBeNull();
     expect(wasDark).toBe(false);
     stop();
+  });
+
+  it("puts back what was switched off before it starts", () => {
+    act("ignition-off");
+    act("boost-off");
+    act("control-secondary");
+    act("right-generator-off");
+    startEverything();
+    turnFor(18);
+    expect(nextItem("start", readStatus())).toBeNull();
+    expect(cautionsOf(usePower.getState(), phases())).toEqual([]);
   });
 
   it("leaves the switches to the hand that takes one", () => {

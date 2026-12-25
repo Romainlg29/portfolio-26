@@ -38,8 +38,11 @@ export type LampLight = Node<"vec3"> & { value: Vector3 };
 
 /** The bay's lamps: small, and a little warm beside the hangar's strips. */
 const bayLamps = uniform(new Vector3(0.9, 0.84, 0.76));
-/** Whether the legends have current, 0 to 1. */
+/** How bright the legends are, 1 as they are left, and none without current. */
 const legendLight = uniform(1);
+/** The cockpit's own lamp, read by its finishes: see `floodCockpit`. */
+const floodColor = new Vector3(0, 0, 0);
+const NO_LIGHT = new Vector3(0, 0, 0);
 /** What comes into the open cockpit, none until then: see `openCockpit`. */
 export const cockpitLight = uniform(new Vector3(0, 0, 0));
 
@@ -54,10 +57,23 @@ export const openCockpit = (share: number): void => {
   cockpitLight.value.copy(COCKPIT_COLOR).multiplyScalar(share);
 };
 
-/** Lights the legends of the cockpit's buttons, or puts them out. */
-export const lightLegends = (areLit: boolean): void => {
-  legendLight.value = areLit ? 1 : 0;
+/** Lights the legends of the cockpit's buttons, 1 as they are left. */
+export const lightLegends = (strength: number): void => {
+  legendLight.value = strength;
 };
+
+const FLOOD_COLOR = new Vector3(0.3, 0.36, 0.34);
+
+/**
+ * Turns up the lamp over the pilot's shoulders, which lights the consoles.
+ * @param share Of its light, 0 to 1
+ */
+export const floodCockpit = (share: number): void => {
+  floodColor.copy(FLOOD_COLOR).multiplyScalar(share);
+};
+
+/** Of the flood light, what comes to a surface that faces the floor. */
+const FLOOD_WRAP = 0.25;
 
 /**
  * Slopes of the skin's map that are only its compression, and the ones that
@@ -106,6 +122,8 @@ const bumps = (): Node<"vec3"> => {
 const createNodes = () => {
   const paint = attribute<"vec4">("paint", "vec4");
   const surface = attribute<"vec4">("surface", "vec4");
+  // What the bay's opening puts in the shade, its lamps then light
+  const lampShare = surface.z.mul(mix(1, bayOpening, surface.w.ceil()));
   const relief = ownTexture("_relief");
   const color = ownTexture("_map").rgb.mul(paint.rgb.mul(paint.rgb));
   const normal = normalMap(
@@ -113,9 +131,14 @@ const createNodes = () => {
     own("_bumpScale", "vec2"),
   ) as unknown as Node<"vec3">;
   const bent = normal.add(edgeError()).normalize();
-  const flames = engineGlow(bent.transformDirection(cameraWorldMatrix), true);
+  const facing = bent.transformDirection(cameraWorldMatrix);
+  const flames = engineGlow(facing, true);
+  const flood = facing.y.saturate().add(FLOOD_WRAP);
   const lampLight = color.mul(
-    own("_lampColor", "vec3").mul(surface.z).add(flames),
+    own("_lampColor", "vec3")
+      .mul(varying(lampShare))
+      .add(own("_floodColor", "vec3").mul(flood))
+      .add(flames),
   );
 
   return {
@@ -170,6 +193,7 @@ export class JetMaterial extends MeshStandardNodeMaterial {
   protected readonly _glow: Vector3;
   protected readonly _seamShare: number;
   protected readonly _lampColor: Vector3;
+  protected readonly _floodColor: Vector3;
 
   /**
    * @param source A loaded material, one of those it stands for
@@ -195,6 +219,7 @@ export class JetMaterial extends MeshStandardNodeMaterial {
     this._glow = new Vector3(red, green, blue);
     this._seamShare = isSkin ? 1 : 0;
     this._lampColor = lamps.value;
+    this._floodColor = lamps === cockpitLight ? floodColor : NO_LIGHT;
 
     this.colorNode = nodes.color;
     this.roughnessNode = nodes.roughness;
