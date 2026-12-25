@@ -9,9 +9,17 @@ import type { FC, Ref } from "react";
 import type { Mesh, Object3D } from "three";
 import { useQuality } from "@/quality";
 import { airLight } from "./AirLight";
+import { amounts } from "./amounts";
 
 /** What is inside of the jet does not shape the air round it. */
 const isOutside = (mesh: Mesh): boolean => mesh.visible;
+
+/** Thin and torn: the wing shows through it. */
+const LOOK = {
+  dropletRadiusMeters: 2.4e-6,
+  humiditySpread: 0.16,
+  eddyMeters: 0.9,
+};
 
 type WingVapourProps = {
   flight: Flight;
@@ -24,12 +32,15 @@ type WingVapourProps = {
 export const WingVapour: FC<WingVapourProps> = ({ flight, object, ref }) => {
   const { tier } = useQuality();
 
+  if (!amounts[tier].hasWingVapour) return null;
+
   return (
     <WingVapor
       ref={ref}
       flight={flight}
-      quality={tier === "high" ? "medium" : "low"}
+      quality="medium"
       {...airLight}
+      {...LOOK}
     >
       <WingVaporCapture object={object} filter={isOutside} />
       <WingVaporDefaults />

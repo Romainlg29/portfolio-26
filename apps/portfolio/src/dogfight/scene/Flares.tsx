@@ -38,13 +38,14 @@ type FlaresProps = {
 };
 
 /**
- * The flares that a jet lets go, by aeronautic. They stay in the air when the
- * jet is gone, and are there from the seat too, so they are not of its group.
+ * The flares that a jet lets go, by aeronautic. They are there from the
+ * seat too, so they are not of its group.
  */
 export const Flares: FC<FlaresProps> = ({ combat, theatre, who, flight }) => {
   const { tier } = useQuality();
   const group = useRef<Group>(null);
   const flares = useRef<CountermeasuresHandle>(null);
+  const wasSeen = useRef(false);
 
   useEffect(
     () =>
@@ -62,7 +63,11 @@ export const Flares: FC<FlaresProps> = ({ combat, theatre, who, flight }) => {
 
   useFrame(() => {
     const { shown, pace } = theatre;
-    const { position, attitude } = shown[who];
+    const { position, attitude, isSeen } = shown[who];
+
+    // They are lost in the blast, whose light covers it
+    if (wasSeen.current && !isSeen) flares.current?.clear();
+    wasSeen.current = isSeen;
 
     if (flares.current) flares.current.timeScale = pace;
     if (!group.current) return;

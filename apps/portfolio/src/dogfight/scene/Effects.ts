@@ -2,6 +2,7 @@ import { Vector3 } from "three";
 import type { ShownFight, ShownJet } from "../combat/ShownFight";
 import type { Wreck } from "../combat/wreckOf";
 import type { FightEvent, Side } from "../net/messages";
+import type { Amounts } from "./amounts";
 import { particleKinds } from "./kinds";
 import type { Particles } from "./Particles";
 
@@ -37,6 +38,8 @@ const flight = new Vector3();
 
 const eitherWay = (): number => Math.random() * 2 - 1;
 
+type EffectsOptions = Pick<Amounts, "smokeEveryMeters" | "hasWingVapour">;
+
 /** Turns what happens in the fight into fire and smoke. */
 export class Effects {
   protected readonly _particles: Particles;
@@ -44,10 +47,15 @@ export class Effects {
   /** Where each missile last left smoke */
   protected readonly _trails = new Map<number, Vector3>();
   protected readonly _untilRound = { own: 0, foe: 0 };
-  protected _untilVapour = 0;
+  protected readonly _untilVapour = { own: 0, foe: 0 };
+  protected readonly _hasWingVapour: boolean;
   protected readonly _untilSmoke = { own: 0, foe: 0 };
 
-  constructor(particles: Particles, smokeEveryMeters: number) {
+  constructor(
+    particles: Particles,
+    { smokeEveryMeters, hasWingVapour }: EffectsOptions,
+  ) {
+    this._hasWingVapour = hasWingVapour;
     this._particles = particles;
     this._smokeEveryMeters = smokeEveryMeters;
   }
@@ -60,7 +68,7 @@ export class Effects {
 
   /**
    * @param isFromSeat Whether the visitor's jet is seen from its seat: right
-   *   over the wings, `WingVapour` would fill the picture
+   *   over the wings, `WingVapour` would fill the picture, so particles do
    * @hot
    */
   advance(
@@ -69,7 +77,10 @@ export class Effects {
     isFromSeat: boolean,
   ): void {
     if (own.isSeen) this._tend("own", own, seconds);
-    if (own.isSeen && isFromSeat) this._wring(own, seconds);
+    if (own.isSeen && (isFromSeat || !this._hasWingVapour)) {
+      this._wring("own", own, seconds);
+    }
+    if (foe.isSeen && !this._hasWingVapour) this._wring("foe", foe, seconds);
     if (foe.isSeen) this._tend("foe", foe, seconds);
     this._trail(missiles);
   }
@@ -132,13 +143,17 @@ export class Effects {
    * @hot
    */
   protected _wring(
+    who: "own" | "foe",
     { position, attitude, velocity, loadFactor }: ShownJet,
     seconds: number,
   ): void {
-    this._untilVapour -= velocity.length() * seconds;
-    if (loadFactor < TIPS_SHOW_AT_G || this._untilVapour > 0) return;
+    this._untilVapour[who] -= velocity.length() * seconds;
+    if (loadFactor < TIPS_SHOW_AT_G || this._untilVapour[who] > 0) return;
 
-    this._untilVapour = Math.max(this._untilVapour + VAPOUR_EVERY_METERS, 0);
+    this._untilVapour[who] = Math.max(
+      this._untilVapour[who] + VAPOUR_EVERY_METERS,
+      0,
+    );
     // Nearly at rest, and still along the way that it came
     flight.copy(velocity).multiplyScalar(0.02);
     for (const tip of WING_TIPS) {

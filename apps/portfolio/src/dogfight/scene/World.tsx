@@ -52,13 +52,13 @@ const showEnding = (
 /** Fire and smoke for what happens in the fight, and in its replay. */
 const useEffects = (
   particles: Particles,
-  smokeEveryMeters: number,
+  tier: QualityTier,
   { dogfight, theatre }: Pick<WorldProps, "dogfight" | "theatre">,
 ): Effects => {
   const { combat } = dogfight;
   const effects = useInstance(
-    () => new Effects(particles, smokeEveryMeters),
-    [particles, smokeEveryMeters],
+    () => new Effects(particles, amounts[tier]),
+    [particles, tier],
   );
 
   useEffect(() => theatre.connect(), [theatre]);
@@ -94,7 +94,7 @@ const useMissiles = (tier: QualityTier) => {
 export const World: FC<WorldProps> = ({ dogfight, theatre, display }) => {
   const { combat } = dogfight;
   const { tier } = useQuality();
-  const { clouds: count, particles: most, smokeEveryMeters } = amounts[tier];
+  const { clouds: count, particles: most } = amounts[tier];
   const scene = useThree((state) => state.scene);
   const renderer = useThree((state) => state.gl) as unknown as WebGPURenderer;
   const sky = useInstance(() => new SkyDome(), []);
@@ -103,7 +103,7 @@ export const World: FC<WorldProps> = ({ dogfight, theatre, display }) => {
   const particles = useInstance(() => new Particles(most), [most]);
   const wisps = useInstance(() => new Wisps(), []);
   const { missiles, motors } = useMissiles(tier);
-  const effects = useEffects(particles, smokeEveryMeters, {
+  const effects = useEffects(particles, tier, {
     dogfight,
     theatre,
   });
