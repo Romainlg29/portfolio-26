@@ -45,6 +45,9 @@ const BEAMS = [
   { lamp: "taxi", name: "Taxi_C" },
 ] as const;
 
+/** None lights the scene: the hangar's light is baked, and stays so. */
+const ILLUMINATES = false;
+
 /** Where the model marks a lamp, for aeronautic's to be put on. */
 const markOf = (rig: Airframe, name: string): Object3D | undefined =>
   rig.root.getObjectByName(`LIGHT_${name}_Anchor`);
@@ -70,6 +73,7 @@ const Lamps: FC<{
           side={side}
           target={markOf(airframe, name)}
           on={navigation}
+          illuminates={ILLUMINATES}
           intensityScale={scale}
         />
       ))}
@@ -79,6 +83,7 @@ const Lamps: FC<{
           color={color}
           target={markOf(airframe, name)}
           on={isFlashing}
+          illuminates={ILLUMINATES}
           {...FLASH}
         />
       ))}
@@ -88,6 +93,7 @@ const Lamps: FC<{
           lamp={lamp}
           target={markOf(airframe, name)}
           on={landing}
+          illuminates={ILLUMINATES}
           onGear
         />
       ))}

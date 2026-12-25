@@ -48,7 +48,11 @@ type Internals = {
   _getFrameBufferTarget: () => RenderTarget | null;
   _renderOutput: (target: RenderTarget) => void;
   _renderScene: (scene: Object3D, camera: Camera) => void;
+  _beginPreCompile: (state: CompileState) => void;
 };
+
+/** What a compilation sets on the renderer, each time that it goes on. */
+type CompileState = { outputRenderTarget: RenderTarget | null };
 
 const internalsOf = (renderer: WebGPURenderer): Internals =>
   renderer as unknown as Internals;
@@ -127,6 +131,35 @@ export const recordPasses = (
   draw: () => void,
 ): Pass[] => record(renderer, "render", draw);
 
+/**
+ * Starts a compilation that leaves the renderer's target as it was. Three goes
+ * on with it over many frames, and leaves its own target set in between: what
+ * the page then draws for the canvas would go into that.
+ */
+const compileAside = (
+  renderer: WebGPURenderer,
+  target: RenderTarget | null,
+  compile: () => Promise<void>,
+): Promise<void> => {
+  const internals = internalsOf(renderer);
+  const begin = internals._beginPreCompile;
+  let compiling = Promise.resolve();
+
+  withOverride(
+    internals,
+    "_beginPreCompile",
+    (state: CompileState) => {
+      begin.call(renderer, state);
+      state.outputRenderTarget = target;
+    },
+    () => {
+      compiling = compile();
+    },
+  );
+
+  return compiling;
+};
+
 /** Has a pass be drawn in some material, and gives what puts its own back. */
 const dress = (
   scene: Object3D,
@@ -167,7 +200,9 @@ const startCompiling = (
   renderer.setRenderTarget(target);
   renderer.transparent = !isOpaqueOnly;
   const undress = dress(scene, inScene, material);
-  const compiling = renderer.compileAsync(scene, camera, inScene as never);
+  const compiling = compileAside(renderer, before, () =>
+    renderer.compileAsync(scene, camera, inScene as never),
+  );
 
   renderer.transparent = transparent;
   undress();

@@ -58,7 +58,10 @@ export const OutsideJet: FC<OutsideJetProps> = ({ theatre, who }) => {
   const flames = useRef<AfterburnerBatch>(null);
   const flight = useInstance(() => new Flight({ gear: 0, throttle: 0 }), []);
   const stores = useInstance(() => new OtherStores(), []);
-  const [values] = useState(() => ({ throttle: 0, airspeedMPerS: 0 }));
+  const [values] = useState(() => ({
+    throttle: 0,
+    airspeedMetersPerSecond: 0,
+  }));
 
   useFrame((_state, seconds) => {
     const { current } = group;
@@ -75,7 +78,7 @@ export const OutsideJet: FC<OutsideJetProps> = ({ theatre, who }) => {
     current.position.subVectors(jet.position, shown.own.position);
     current.quaternion.copy(jet.attitude);
     values.throttle = jet.throttle;
-    values.airspeedMPerS = jet.velocity.length();
+    values.airspeedMetersPerSecond = jet.velocity.length();
     flight.set(values);
     stores.show(jet, seconds);
   }, AT_ONCE);
