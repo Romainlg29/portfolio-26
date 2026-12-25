@@ -124,6 +124,9 @@ export class Combat {
     if (action === "lookAtFoe") {
       this.head.isOnFoe = !this.head.isOnFoe;
       this.head.center();
+    } else if (action === "centerLook") {
+      this.head.isOnFoe = false;
+      this.head.center();
     } else {
       this._line.send({ type: action });
     }

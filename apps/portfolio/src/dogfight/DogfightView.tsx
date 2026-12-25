@@ -105,7 +105,7 @@ const Pilot: FC = () => {
   const showPicture = useCallback(() => setIsReady(true), []);
   const stage = useDogfight((state) => state.stage);
   const finest = Math.min(devicePixelRatio, amounts[tier].maximumPixelRatio);
-  const drag = useHeadDrag(dogfight.combat.head);
+  const drag = useHeadDrag(dogfight);
 
   useEffect(() => {
     document.documentElement.dataset.stage = stage;

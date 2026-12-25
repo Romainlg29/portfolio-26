@@ -1,44 +1,54 @@
+import { type Command, commandOn, MENU_KEY } from "./bindings";
 import type { Action, Demand, InputDevice } from "./PilotInput";
+import { useControls } from "./useControls";
 
 /** Shares of the stick's travel a second, as a key is pressed and let go. */
 const PRESS_RATE = 3.5;
 const RELEASE_RATE = 6;
 
-/**
- * Keys by where they are, not by what is on them: WASD is ZQSD on a French
- * keyboard. The stick's own way up: down pulls.
- */
+/** How long a notch of the wheel holds what it is on. */
+const NOTCH_SECONDS = 0.1;
+const MOST_NOTCHES = 3;
+/** What browsers call a notch, in pixels and in lines. */
+const NOTCH_PIXELS = 100;
+const NOTCH_LINES = 3;
+
+/** What is done at once by a press. The other commands last as long as it. */
+const ACTIONS: ReadonlySet<string> = new Set<Action>([
+  "launch",
+  "releaseDecoy",
+  "switchWeapon",
+  "lookAtFoe",
+  "centerLook",
+  "openMenu",
+]);
+
+const isAction = (command: Command): command is Command & Action =>
+  ACTIONS.has(command);
+
 const AXES = {
-  pitch: { more: ["KeyS", "ArrowDown"], less: ["KeyW", "ArrowUp"] },
-  roll: { more: ["KeyD", "ArrowRight"], less: ["KeyA", "ArrowLeft"] },
-  yaw: { more: ["KeyE"], less: ["KeyQ"] },
+  pitch: { more: "pitchUp", less: "pitchDown" },
+  roll: { more: "rollRight", less: "rollLeft" },
+  yaw: { more: "yawRight", less: "yawLeft" },
+  lever: { more: "throttleUp", less: "throttleDown" },
 } as const;
-const LEVER = { more: ["ShiftLeft", "KeyR"], less: ["KeyF"] } as const;
-const FIRE = ["Space"] as const;
 
-const ACTIONS: ReadonlyMap<string, Action> = new Map([
-  ["Enter", "launch"],
-  ["KeyC", "launch"],
-  ["KeyX", "releaseDecoy"],
-  ["KeyZ", "switchWeapon"],
-  ["KeyV", "lookAtFoe"],
-  ["Escape", "openMenu"],
-]);
+type AxisName = Exclude<keyof typeof AXES, "lever">;
 
-const OWN_KEYS: ReadonlySet<string> = new Set([
-  ...Object.values(AXES).flatMap(({ more, less }) => [...more, ...less]),
-  ...LEVER.more,
-  ...LEVER.less,
-  ...FIRE,
-  ...ACTIONS.keys(),
-]);
+type Wheel = { WheelUp: number; WheelDown: number };
 
-type AxisName = keyof typeof AXES;
-type Keys = { more: readonly string[]; less: readonly string[] };
+/** A click on a menu is the menu's. */
+const isOnPicture = ({ target }: Event): boolean =>
+  target instanceof HTMLElement && target.closest(".picture") !== null;
 
-/** The keyboard. Its keys are on or off, so each axis takes time to travel. */
+/**
+ * The keys, and the mouse's buttons and wheel over the picture, by what the visitor has put on each. They are on or off, so each axis takes
+ * time to travel.
+ */
 export class Keyboard implements InputDevice {
   protected readonly _held = new Set<string>();
+  /** For how long each way of the wheel still holds, seconds */
+  protected readonly _wheel: Wheel = { WheelUp: 0, WheelDown: 0 };
   protected readonly _axes: Record<AxisName, number> = {
     pitch: 0,
     roll: 0,
@@ -55,6 +65,14 @@ export class Keyboard implements InputDevice {
     addEventListener("keyup", ({ code }) => this._held.delete(code), {
       signal,
     });
+    addEventListener("mousedown", (event) => this._click(event), { signal });
+    addEventListener("mouseup", ({ button }) => this._letGo(button), {
+      signal,
+    });
+    addEventListener("wheel", (event) => this._roll(event), {
+      signal,
+      passive: false,
+    });
     // A key let go of elsewhere never says so
     addEventListener("blur", () => this._held.clear(), { signal });
   }
@@ -64,12 +82,16 @@ export class Keyboard implements InputDevice {
     demand.pitch += this._travel("pitch", seconds);
     demand.roll += this._travel("roll", seconds);
     demand.yaw += this._travel("yaw", seconds);
-    demand.lever += this._sideOf(LEVER);
-    demand.isFiring ||= this._isHeld(FIRE);
+    demand.lever += this._sideOf("lever");
+    demand.isFiring ||= this.isHeld("fire");
+    this._wheel.WheelUp = Math.max(this._wheel.WheelUp - seconds, 0);
+    this._wheel.WheelDown = Math.max(this._wheel.WheelDown - seconds, 0);
   }
 
   release(): void {
     this._held.clear();
+    this._wheel.WheelUp = 0;
+    this._wheel.WheelDown = 0;
     this._axes.pitch = 0;
     this._axes.roll = 0;
     this._axes.yaw = 0;
@@ -88,33 +110,88 @@ export class Keyboard implements InputDevice {
       (target instanceof HTMLElement &&
         target.closest("input, button, a, select") !== null);
 
-    if (isForThePage || !OWN_KEYS.has(code)) return;
+    if (isForThePage) return;
+
+    const command = this._commandOn(code);
+
+    if (command === null) return;
 
     event.preventDefault();
     if (repeat) return;
 
     this._held.add(code);
+    this._start(command);
+  }
 
-    const action = ACTIONS.get(code);
+  protected _click(event: MouseEvent): void {
+    if (!isOnPicture(event)) return;
 
-    if (action) this._act(action);
+    const code = `Mouse${event.button}`;
+    const command = this._commandOn(code);
+
+    // Some buttons would scroll, or go back a page
+    event.preventDefault();
+    this._held.add(code);
+    if (command) this._start(command);
+  }
+
+  protected _letGo(button: number): void {
+    this._held.delete(`Mouse${button}`);
+  }
+
+  protected _roll(event: WheelEvent): void {
+    if (!isOnPicture(event)) return;
+
+    const { deltaY, deltaMode } = event;
+    const code = deltaY < 0 ? "WheelUp" : "WheelDown";
+    const notch =
+      deltaMode === WheelEvent.DOM_DELTA_PIXEL ? NOTCH_PIXELS : NOTCH_LINES;
+    const before = this._wheel[code];
+
+    event.preventDefault();
+    if (deltaY === 0) return;
+
+    this._wheel[code] = Math.min(
+      before + (Math.abs(deltaY) / notch) * NOTCH_SECONDS,
+      MOST_NOTCHES * NOTCH_SECONDS,
+    );
+
+    const command = this._commandOn(code);
+
+    if (before === 0 && command) this._start(command);
+  }
+
+  protected _commandOn(code: string): Command | null {
+    return code === MENU_KEY
+      ? "openMenu"
+      : commandOn(useControls.getState().bindings, code);
+  }
+
+  protected _start(command: Command): void {
+    if (isAction(command)) this._act(command);
   }
 
   /** @hot */
-  protected _isHeld(codes: readonly string[]): boolean {
-    for (const code of codes) if (this._held.has(code)) return true;
+  isHeld(command: Command): boolean {
+    for (const code of useControls.getState().bindings[command]) {
+      if (this._held.has(code)) return true;
+      if (code === "WheelUp" && this._wheel.WheelUp > 0) return true;
+      if (code === "WheelDown" && this._wheel.WheelDown > 0) return true;
+    }
 
     return false;
   }
 
   /** @hot */
-  protected _sideOf({ more, less }: Keys): number {
-    return Number(this._isHeld(more)) - Number(this._isHeld(less));
+  protected _sideOf(name: keyof typeof AXES): number {
+    const { more, less } = AXES[name];
+
+    return Number(this.isHeld(more)) - Number(this.isHeld(less));
   }
 
   /** @hot */
   protected _travel(name: AxisName, seconds: number): number {
-    const goal = this._sideOf(AXES[name]);
+    const goal = this._sideOf(name);
     const now = this._axes[name];
     // The other way is let go of first, at once as fast
     const rate = goal === 0 || goal * now < 0 ? RELEASE_RATE : PRESS_RATE;

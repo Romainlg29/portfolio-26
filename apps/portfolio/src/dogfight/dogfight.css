@@ -220,6 +220,73 @@ a {
   color: var(--bright);
 }
 
+.look-settings {
+  display: grid;
+  gap: 4px;
+  margin: 16px 0;
+  padding: 0;
+  border: 0;
+}
+
+.look-settings legend {
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--dim);
+  font-size: 14px;
+}
+
+.look-settings label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.look-settings input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--bright);
+}
+
+.bindings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.binding {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--bright);
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.binding:hover {
+  border-color: var(--bright);
+}
+
+.binding[data-waiting] {
+  border-color: var(--bright);
+  color: #050607;
+  background: var(--bright);
+}
+
+.panel .note {
+  min-height: 1.6em;
+  margin: 0;
+  color: var(--bright);
+}
+
+.panel .on-a-phone {
+  margin-top: 16px;
+}
+
 .versus {
   position: fixed;
   z-index: 1;
