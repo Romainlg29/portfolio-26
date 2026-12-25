@@ -29,6 +29,7 @@ stage from what `model` saved in `--workspace` (`/tmp/hangar/build`); a change t
 follows it. `--view desk-portrait` picks stills, written to `--stills` (`/tmp/hangar`). `--map cables` bakes that map
 alone, in both states, and may be repeated: `floor`, `hangar`, `desk`, `cables`, `floor_ao`. `--public /tmp/hangar/draft`
 writes elsewhere than to the page; copy the page's `textures/hangar` there first if you bake or shoot only some of it.
+`--threads` is two unless you say more.
 
 ## What it writes, in `apps/portfolio/public`
 
@@ -39,6 +40,7 @@ writes elsewhere than to the page; copy the page's `textures/hangar` there first
 | `textures/hangar/{lit,daylight}_{floor,hangar,desk,cables}.avif` | lightmaps, on the second UVs |
 | `textures/hangar/{lit,daylight}_environment.avif` | what the jet reflects: 1024 × 512, the logarithm of its light in 8 bits |
 | `textures/hangar/floor_ao.avif` | how open the floor is: to all within 1.5 m, and to the jet over it; on its lightmap UVs |
+| `textures/hangar/tunnel_plate.avif` | seams, rivets, stencils and stains of the tunnel's front, painted by `tunnel_art` |
 | `textures/hangar/legends_azerty.avif` | the keys' legends, cell for cell; the QWERTY ones are in `desk.glb` |
 | `textures/hangar/lighting.json` | each map's file and scale, which material reads it, how much environment it takes |
 
@@ -55,7 +57,10 @@ writes elsewhere than to the page; copy the page's `textures/hangar` there first
   less than half under the belly.
 - **States**: a node with a `states` extra is shown in those states alone. In `daylight` each `DOOR_Hangar_*` moves by its
   `travel_m` along x. The lightmaps hold for these two places of the doors.
-- **The exhaust tunnel**: its outside is part of `HANGAR_Static`. `TUNNEL_Liner`, its lip and its inside, has no texture
+- **The exhaust tunnel**: its outside is `HANGAR_Tunnel`, of `Tunnel_Frame`, on the hangar's lightmap. Its first
+  UVs are one place in the finish's square for each part, and the page wears it by where it is. `tunnel_plate.avif` lies
+  over what faces the jet, 5.8 × 5.44 m from (2.9, 2.97): red is shade (0.5 the paint's own, more a stencil), green relief,
+  blue yellow paint. `TUNNEL_Liner`, its lip and its inside, has no texture
   coordinates and no light baked: the page works them out from where a point is (`TunnelMaterial`), by the numbers that
   `layout.py` (`TUNNEL_*`) and the page's `tunnelFire.ts` both hold. Its frame's front stands at z = 12.2.
 - **Haze** nodes have `blending: "additive"`; do not let them write depth.
@@ -68,6 +73,6 @@ writes elsewhere than to the page; copy the page's `textures/hangar` there first
 
 `layout.py` holds every place and size. `solid.py` makes shapes, `rig.py` joins them into nodes with their finish from
 `palette.py` and their lightmap charts. `shell`, `clutter`, `tunnel`, `desk`, `monitors`, `keyboard`, `cables` and `panel` are the
-parts; `rope.py` lets the cables come to rest on the floor, `hoses.py` hangs them from the belly. `states.py` has the
-lamps, `lightmap.py` lays out and bakes, `occlusion.py` makes `floor_ao.webp`, `baked.py` dresses the scene in
+parts; `tunnel_frame` and `tunnel_rig` are the tunnel's front and what stands round it. `rope.py` lets the cables come to
+rest on the floor, `hoses.py` hangs them from the belly. `states.py` has the lamps, `lightmap.py` lays out and bakes, `occlusion.py` makes `floor_ao.webp`, `baked.py` dresses the scene in
 its own bake for `environment.py` and `stills.py`.

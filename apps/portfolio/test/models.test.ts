@@ -48,6 +48,13 @@ describe("the exhaust tunnel", () => {
       radius_m: TUNNEL.radiusMeters,
     });
   });
+
+  it("has its outside apart from the room's, in the room's baked light", () => {
+    const lighting = readLighting(PUBLIC);
+
+    expect(nodesOf("hangar").has("HANGAR_Tunnel")).toBe(true);
+    expect(lighting?.materials).toMatchObject({ Tunnel_Frame: "hangar" });
+  });
 });
 
 /** What the scene looks for by name, which a new export must keep. */

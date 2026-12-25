@@ -7,7 +7,7 @@ import { addLinksOf, type PageLink } from "./viewLinks.ts";
 /** What the first picture of the hangar is made of. */
 const FIRST_FILES = [
   "models/{hangar,cables,desk,jet-2}.glb",
-  "textures/hangar/{lit_*,floor_ao}.avif",
+  "textures/hangar/{lit_*,floor_ao,tunnel_plate}.avif",
 ];
 const HANGAR_CODE = /\/shell\/mount\.tsx$/;
 

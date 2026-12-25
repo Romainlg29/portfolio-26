@@ -4,6 +4,7 @@
   "materials": {
     "Floor": "floor",
     "Hangar_Palette": "hangar",
+    "Tunnel_Frame": "hangar",
     "Desk_Palette": "desk",
     "Cable_Palette": "cables",
     "Cable_Armour": "cables"
@@ -22,11 +23,11 @@
       "maps": {
         "floor": {
           "file": "lit_floor.avif",
-          "scale": 0.51598
+          "scale": 0.51689
         },
         "hangar": {
           "file": "lit_hangar.avif",
-          "scale": 0.38617
+          "scale": 0.51212
         },
         "desk": {
           "file": "lit_desk.avif",
@@ -45,11 +46,11 @@
       "maps": {
         "floor": {
           "file": "daylight_floor.avif",
-          "scale": 2.07292
+          "scale": 2.05697
         },
         "hangar": {
           "file": "daylight_hangar.avif",
-          "scale": 9.67614
+          "scale": 6.21535
         },
         "desk": {
           "file": "daylight_desk.avif",

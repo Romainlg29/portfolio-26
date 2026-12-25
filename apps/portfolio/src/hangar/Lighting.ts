@@ -16,6 +16,7 @@ import { lampsLeft } from "./tunnelFire";
 
 const FOLDER = "/textures/hangar";
 const FLOOR_OCCLUSION = `${FOLDER}/floor_ao.avif`;
+const TUNNEL_PLATE = `${FOLDER}/tunnel_plate.avif`;
 const LIGHTMAP_UV = 1;
 /** Of the baked day, what the room takes: the gap is bright, not the walls. */
 const DAY_SHARES = new Map([
@@ -99,6 +100,9 @@ export class Lighting {
   readonly daylight = uniform(0);
   readonly mood = new Mood();
 
+  /** What is painted and welded on the exhaust tunnel's front */
+  readonly tunnelPlate: Texture;
+
   protected readonly _lit: BakedLight;
   protected readonly _darkSky = createDarkSky();
   protected readonly _dayEnvironments: Reader[] = [];
@@ -108,14 +112,19 @@ export class Lighting {
 
   protected readonly _floorOcclusion: Texture;
 
-  constructor(lit: BakedLight, floorOcclusion: Texture) {
+  constructor(lit: BakedLight, floorOcclusion: Texture, tunnelPlate: Texture) {
     this._lit = lit;
     this._floorOcclusion = floorOcclusion;
+    this.tunnelPlate = tunnelPlate;
   }
 
   static async load(): Promise<Lighting> {
     return new Lighting(
-      ...(await Promise.all([loadLight("lit"), loadNumbers(FLOOR_OCCLUSION)])),
+      ...(await Promise.all([
+        loadLight("lit"),
+        loadNumbers(FLOOR_OCCLUSION),
+        loadNumbers(TUNNEL_PLATE),
+      ])),
     );
   }
 

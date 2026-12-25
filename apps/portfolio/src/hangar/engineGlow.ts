@@ -11,7 +11,6 @@ import {
 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { FLAME, flameUniforms } from "./flameLines";
-import { litFrame } from "./frameGlow";
 import { fireStrength, TUNNEL } from "./tunnelFire";
 
 const {
@@ -177,12 +176,13 @@ export const engineGlow = (
       const returned = roomLight.mul(bounce);
 
       const kept = isNear ? float(NEAR_SHARE) : pastFrame(place);
-      const all = light
-        .mul(direct.mul(seen).mul(kept))
-        .add(returned)
-        .add(mouthGlow(place, facing));
 
-      lit.assign(isNear ? all : litFrame(all, place, facing));
+      lit.assign(
+        light
+          .mul(direct.mul(seen).mul(kept))
+          .add(returned)
+          .add(mouthGlow(place, facing)),
+      );
     });
 
     return lit;

@@ -5,7 +5,8 @@ import bpy
 from . import lightmap, materials
 
 BAKED = {
-    "Floor": "floor", "Hangar_Palette": "hangar", "Desk_Palette": "desk",
+    "Floor": "floor", "Hangar_Palette": "hangar", "Tunnel_Frame": "hangar",
+    "Desk_Palette": "desk",
     "Cable_Palette": "cables", "Cable_Armour": "cables",
 }
 

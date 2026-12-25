@@ -34,7 +34,7 @@ const PRECISIONS = {
 };
 
 /** They only glow: nothing reads their texture coordinates. */
-const GLOWS = /^(Strip_Light|Daylight|Work_Lamp|Overhead_Light|Indicator|Desk_Light|Key_Glow)$/;
+const GLOWS = /^(Strip_Light|Daylight|Work_Lamp|Overhead_Light|Indicator|Tunnel_Lamp|Desk_Light|Key_Glow)$/;
 /** Nor which way these face: `dropNormals` in the page's `bakedModel.ts`. */
 const NO_NORMALS = /^(Hangar_Palette|Haze_\w+)$/;
 /** The page works the floor's waves out. */

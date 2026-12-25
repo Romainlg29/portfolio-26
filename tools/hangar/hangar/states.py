@@ -6,11 +6,14 @@ from contextlib import contextmanager
 import bpy
 from mathutils import Vector
 
-from . import layout, materials, panel
+from . import layout, materials, panel, tunnel
 from .layout import CENTER_X, DOORS_Y, FLOOR_Z
 
 STATES = ("lit", "daylight")
 LAMPS = "Lamps"
+
+FLOOD_RADIANCE = 23.0
+FLOOD_COLOR = (1.0, 0.74, 0.46)
 
 SUN_ELEVATION_DEGREES = 27
 # From the doors towards the visitor, beside the jet
@@ -99,6 +102,10 @@ def add_lamps(belly_z):
         "Overhead", (lamp.x, lamp.y, lamp.z - 0.03), (0, 0, layout.DESK.to_euler().z),
         layout.OVERHEAD_SIZE, materials.OVERHEAD_RADIANCE, materials.STRIP_COLOR, "",
     )
+    for x in tunnel.FLOODS_X:
+        place = tunnel.PLACE @ Vector((x, tunnel.FLOOD_Y - 0.05, tunnel.FLOOD_DEPTH))
+        # Its light leans aft, to the plate
+        _area("Flood", place, (math.radians(-38), 0, 0), (0.34, 0.08), FLOOD_RADIANCE, FLOOD_COLOR, "")
     fill = layout.from_view(-1.7, -1.0, 2.7)
     towards = (layout.DESK.translation + Vector((0, 0, 1)) - fill).to_track_quat("-Z", "Y")
     _area(

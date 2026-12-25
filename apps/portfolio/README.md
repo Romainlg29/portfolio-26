@@ -155,6 +155,12 @@ the client: only the JSON it fetched is.
   where the fire ends. AgX greys a bright orange to peach, so it is given a
   little less than no blue. Three cuts that off in a `colorNode`: the tunnel, the
   floor and the flames' overlay have a `fragmentNode`.
+- What stands round the mouth (`HANGAR_Tunnel`) is one draw with a material of
+  its own, `TunnelFrameMaterial`: baked light as the hangar's, but with normals,
+  a shine and one picture laid over all that faces the jet (`tunnel_plate.avif`:
+  shade and stencils, relief, yellow paint). Its relief leans the light of the
+  two small lamps over it as well as the fire's. The lip's colours, its sheets
+  and the straps of the liner are worked out (`tunnelSteel`).
 - The plate round the mouth is lit from the lip's crown, so near and so flat that
   it is dark within a metre and each bolt is lit on one side, with soot fanned
   over it (`frameGlow`). The floor mirrors two flames and the mouth by a formula
@@ -324,15 +330,15 @@ The jet's normal maps are kept as two channels on the card, for half the memory.
 With brotli the desk takes some 1.2 MB, half of it code, and nothing more by
 itself but the plan on the monitor (25 kB) and the code of the lamps and flames.
 
-| What                                | Size    | When                                                                               |
-| ----------------------------------- | ------- | ---------------------------------------------------------------------------------- |
-| Hangar, desk, cables, `jet-2`       | 0.52 MB | With the page                                                                      |
-| The night's light                   | 0.15 MB | With the page                                                                      |
-| `jet-plan`, traced for the monitors | 25 kB   | After the first picture                                                            |
-| `jet-1`                             | 1.14 MB | After the first picture, unless the network is slow; else as the visitor goes near |
-| `jet-0`                             | 3.25 MB | At the jet, the seat and the bench of a desktop                                    |
-| `stores`                            | 0.26 MB | At the jet, when the bay opens, or when something hangs under a wing               |
-| The day's light                     | 0.12 MB | When the doors open                                                                |
+| What                                      | Size    | When                                                                               |
+| ----------------------------------------- | ------- | ---------------------------------------------------------------------------------- |
+| Hangar, desk, cables, `jet-2`             | 0.59 MB | With the page                                                                      |
+| The night's light, and the tunnel's plate | 0.17 MB | With the page                                                                      |
+| `jet-plan`, traced for the monitors       | 25 kB   | After the first picture                                                            |
+| `jet-1`                                   | 1.14 MB | After the first picture, unless the network is slow; else as the visitor goes near |
+| `jet-0`                                   | 3.25 MB | At the jet, the seat and the bench of a desktop                                    |
+| `stores`                                  | 0.26 MB | At the jet, when the bay opens, or when something hangs under a wing               |
+| The day's light                           | 0.12 MB | When the doors open                                                                |
 
 - `chooseJetLevel` says which jet. `hasRoomToSpare` measures the network by the
   page's own first files: 5 megabits a second and no wish to save data, or

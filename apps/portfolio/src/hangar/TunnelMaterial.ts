@@ -1,6 +1,7 @@
 import {
   atan,
   cameraWorldMatrix,
+  dot,
   float,
   Fn,
   fwidth,
@@ -20,6 +21,7 @@ import {
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { emberColor } from "./emberColor";
 import type { Lighting } from "./Lighting";
+import { lipHeatOn, lipPaint, spliceAt } from "./tunnelSteel";
 import {
   fireDepth,
   fireSeconds,
@@ -28,13 +30,14 @@ import {
   TUNNEL,
 } from "./tunnelFire";
 
-/** Scorched steel, and what the heat has turned its first metre into. */
+/** Scorched steel. */
 const STEEL = vec3(0.05, 0.047, 0.045);
-const TEMPERED = vec3(0.075, 0.046, 0.028);
-const BLUED = vec3(0.03, 0.035, 0.06);
 /** What of the hangar's light finds its way in, for the mouth to have a shape. */
 const NIGHT = 0.012;
 const LAMP = vec3(1, 0.62, 0.3).mul(0.0065);
+/** The two lamps over the plate, from the lip, and what it gets of them. */
+const TO_FLOODS = vec3(0, 0.79, -0.61);
+const FLOODS = vec3(1, 0.74, 0.46).mul(0.13);
 /** The liner's holes: how far apart, and how large of that. */
 const HOLE_PITCH_METERS = 0.062;
 const HOLE_RADIUS = 0.3;
@@ -58,7 +61,7 @@ const CROWN_METERS = 2.12;
 const LAMP_ANGLE = (TUNNEL.lampDegrees * Math.PI) / 180;
 
 /** A point of the tunnel, by the axis it is round. */
-type TunnelPlace = {
+export type TunnelPlace = {
   /** From the mouth in */
   depth: Node<"float">;
   offset: Node<"vec2">;
@@ -100,6 +103,12 @@ const perforation = ({ depth, angle }: TunnelPlace): Node<"float"> => {
 const linerAt = ({ depth, toRib }: TunnelPlace): Node<"float"> =>
   smoothstep(0.07, 0.09, toRib.abs()).mul(smoothstep(0.42, 0.46, depth));
 
+/** The holes, but under the straps that join the liner's sheets. */
+const holesAt = (place: TunnelPlace): Node<"float"> =>
+  perforation(place)
+    .mul(linerAt(place))
+    .mul(spliceAt(place).abs().mul(3).saturate().oneMinus());
+
 /** Its paint: soot in streaks, tempered at the lip, holes between the ribs. */
 const paintOf = (place: TunnelPlace): Node<"vec3"> => {
   const { depth, angle } = place;
@@ -112,10 +121,9 @@ const paintOf = (place: TunnelPlace): Node<"vec3"> => {
     .mul(0.16)
     .add(0.84);
   const soot = mix(float(1), float(0.5), smoothstep(1, 5, depth));
-  const tempered = mix(TEMPERED, BLUED, smoothstep(0.05, 0.55, depth));
 
   return (
-    mix(tempered, STEEL, smoothstep(0.35, 1.4, depth))
+    mix(lipPaint(place), STEEL, smoothstep(0.35, 1.4, depth))
       .mul(streaks)
       .mul(soot)
       // The vanes at the end are black, but for the fire on them
@@ -124,7 +132,8 @@ const paintOf = (place: TunnelPlace): Node<"vec3"> => {
           .mul(0.7)
           .oneMinus(),
       )
-      .mul(perforation(place).mul(0.8).mul(linerAt(place)).oneMinus())
+      .mul(holesAt(place).mul(0.8).oneMinus())
+      .mul(spliceAt(place).mul(linerAt(place)).add(1))
   );
 };
 
@@ -203,7 +212,8 @@ const fireOn = (place: TunnelPlace): Node<"float"> => {
 };
 
 /** The throat of the lip and the ribs behind it, which the fire leaves hot. */
-const heatOfMetal = ({ depth, radius, toRib }: TunnelPlace): Node<"float"> => {
+const heatOfMetal = (place: TunnelPlace): Node<"float"> => {
+  const { depth, radius, toRib } = place;
   const isRib = smoothstep(0.1, 0.05, toRib.abs()).mul(
     smoothstep(0.42, 0.6, depth),
   );
@@ -217,6 +227,7 @@ const heatOfMetal = ({ depth, radius, toRib }: TunnelPlace): Node<"float"> => {
     .mul(
       throat
         .mul(isLip)
+        .mul(lipHeatOn(place))
         .mul(LIP_ENERGY)
         .add(isRib.mul(nearFire).mul(RIB_ENERGY)),
     );
@@ -252,14 +263,19 @@ export class TunnelMaterial extends MeshBasicNodeMaterial {
 
       If(fireStrength.add(lipHeat).greaterThan(0), () => {
         const onSteel = fireOn(place)
-          .mul(perforation(place).mul(0.85).mul(linerAt(place)).oneMinus())
+          .mul(holesAt(place).mul(0.85).oneMinus())
           .add(heatOfMetal(place))
           .mul(scorched(place));
 
         glow.assign(emberColor(onSteel.add(heatOfEnd(place))));
       });
 
-      return paint.mul(lamps).add(glow).add(shine.mul(onLip).mul(0.025));
+      const lit = dot(normalWorld, TO_FLOODS).max(0).mul(onLip).mul(FLOODS);
+
+      return paint
+        .mul(lamps.add(lit))
+        .add(glow)
+        .add(paint.mul(shine).mul(onLip).mul(0.22));
     })();
 
     // As it is, less than no blue too: see `emberColor`

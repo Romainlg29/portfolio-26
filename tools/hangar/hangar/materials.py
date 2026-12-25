@@ -158,6 +158,7 @@ def make(directory):
         "Indicator": flat("Indicator", emission=(0.75, 0.9, 1.0), strength=6.0),
         "Tunnel_Lamp": flat("Tunnel_Lamp", emission=(1.0, 0.62, 0.30), strength=1.6),
         "Tunnel_Liner": flat("Tunnel_Liner", (0.085, 0.080, 0.076), 0.55),
+        "Tunnel_Frame": textured("Tunnel_Frame", directory, "palette", normal_strength=0),
         "Desk_Light": flat("Desk_Light", emission=(0.72, 0.88, 1.0), strength=5.0),
         "Key_Glow": flat("Key_Glow", emission=(0.60, 0.80, 1.0), strength=KEY_GLOW_RADIANCE),
         "Screen": flat("Screen", (0.004, 0.004, 0.005), 0.16),

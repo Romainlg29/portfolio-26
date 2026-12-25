@@ -12,6 +12,9 @@ const QUALITY = 52;
 /** The visitor is close to the desk alone. */
 const CLOSE = /_desk\.|^legends/;
 const CLOSE_QUALITY = 54;
+/** Numbers in three channels that have nothing to do with each other. */
+const NUMBERS = /^tunnel_plate/;
+const NUMBERS_QUALITY = 39;
 /** `desk.glb` has these already. */
 const UNUSED = /^legends_qwerty/;
 const MANIFEST = "lighting.json";
@@ -46,7 +49,10 @@ for (const file of (await readdir(values.in)).toSorted()) {
     image = avif;
     brightest[file.split("_")[0]] = max;
   } else {
-    image = await toAvif(sharp(from).removeAlpha(), CLOSE.test(file) ? CLOSE_QUALITY : QUALITY, true);
+    const quality = CLOSE.test(file) ? CLOSE_QUALITY : QUALITY;
+    const isNumbers = NUMBERS.test(file);
+
+    image = await toAvif(sharp(from).removeAlpha(), isNumbers ? NUMBERS_QUALITY : quality, !isNumbers);
   }
 
   await writeFile(to, image);

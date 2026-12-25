@@ -4,7 +4,7 @@ import { emberColor } from "./emberColor";
 import { fireStrength, TUNNEL } from "./tunnelFire";
 
 /** The square plate round the mouth, its posts and its bolts. */
-const FRONT_METERS = 11.95;
+const FRONT_METERS = 11.55;
 const BACK_METERS = 12.75;
 const HALF_WIDTH_METERS = 3.1;
 /** Under it is the floor, which has its own light. */
@@ -69,7 +69,7 @@ const frameGlow = (place: Node<"vec3">, facing: Node<"vec3">): Node<"vec3"> => {
   return isFrame(place).select(emberColor(energy.min(6)), vec3(0));
 };
 
-/** The light on the room, with what the tunnel's frame makes of its own. */
+/** The flames' light on the tunnel's frame, with what its lip adds to it. */
 export const litFrame = (
   light: Node<"vec3">,
   place: Node<"vec3">,
