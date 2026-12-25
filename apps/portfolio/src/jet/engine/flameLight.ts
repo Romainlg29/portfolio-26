@@ -8,7 +8,7 @@ import {
 } from "../engines";
 
 /** What the flames and the hot metal behind them give, by their strength. */
-const FLAME = new Vector3(1, 0.4, 0.115);
+const FLAME = new Vector3(1, 0.32, 0.06);
 const HOT_METAL = new Vector3(1, 0.16, 0.03);
 const FLAME_STRENGTH = 13;
 const METAL_STRENGTH = 0.1;

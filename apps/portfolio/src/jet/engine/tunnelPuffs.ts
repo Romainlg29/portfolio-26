@@ -15,7 +15,7 @@ const createSteam = (): Puffs =>
     name: "Steam_Tunnel",
     count: 44,
     lifeSeconds: 0.95,
-    color: new Color(0.95, 0.52, 0.27),
+    color: new Color(1, 0.42, 0.14),
     cover: 0.12,
     isLit: true,
     placeOf: ({ life, seeds: [around, inward, ahead] }) => {

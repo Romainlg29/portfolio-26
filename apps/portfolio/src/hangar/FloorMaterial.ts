@@ -21,6 +21,7 @@ import { linearColor } from "@/scene/linearColor";
 import { type FloorStreaks, withoutLamps } from "./FloorStreaks";
 import { engineGlow } from "./engineGlow";
 import { createRipples } from "./FloorRipples";
+import { flameGloss } from "./flameGloss";
 import { jointsOnFloor, openByWheels, tyreMarks } from "./FloorWear";
 import type { Lighting } from "./Lighting";
 import { type PlanarReflection, REFLECTION_HEIGHT } from "./PlanarReflection";
@@ -70,6 +71,9 @@ const JOINT_DULL = 0.65;
 const STAIN = 0.3;
 /** Of the light met head on: concrete under a coat of resin. */
 const FACING_REFLECTANCE = 0.045;
+
+/** How much more its waves break the image of a flame than that of a leg. */
+const FLAME_PUSH = 9;
 
 type FloorReflections = {
   reflection: PlanarReflection;
@@ -237,11 +241,15 @@ export class FloorMaterial extends MeshBasicNodeMaterial {
     const surface = surfaceOf(source, this._ripples, hasFineRipples);
     const light = lighting.lightOn("Floor") ?? vec3(0);
 
-    this.colorNode = linearColor(source.color)
+    const seen = linearColor(source.color)
       .mul(light.add(engineGlow(vec3(0, 1, 0))))
       .mul(surface.shade)
       .add(reflect(reflections, surface, lighting.floorOpenness()))
+      .add(flameGloss(surface.slopes.mul(FLAME_PUSH)).mul(surface.sheen))
       .mul(openByWheels());
+
+    // As it is, less than no blue too: see `emberColor`
+    this.fragmentNode = vec4(seen, 1);
   }
 
   override dispose(): void {

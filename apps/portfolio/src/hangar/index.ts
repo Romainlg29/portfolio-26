@@ -1,5 +1,6 @@
 export type { BakedMaterial } from "./BakedMaterial";
 export { bakedModel } from "./bakedModel";
+export { deepenOrange } from "./emberColor";
 export { engineGlow, shineEngines } from "./engineGlow";
 export { Hangar } from "./Hangar";
 export { useFloorReflection, useLighting } from "./hangarContext";

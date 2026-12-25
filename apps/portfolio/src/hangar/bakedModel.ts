@@ -6,6 +6,7 @@ import { meshesOf } from "@/scene/meshesOf";
 import { BakedMaterial } from "./BakedMaterial";
 import { GlowMaterial } from "./GlowMaterial";
 import { type Lighting, loadLighting } from "./Lighting";
+import { lampsLeft } from "./tunnelFire";
 import { TunnelMaterial } from "./TunnelMaterial";
 
 /** Drawn by something of their own: the floor's reflection, a console. */
@@ -32,7 +33,7 @@ const shareOf = (states: string, { daylight }: Lighting): Node<"float"> => {
   const byNight = uniform(states === "daylight" ? 0 : 1);
   const byDay = uniform(states === "lit" ? 0 : 1);
 
-  return mix(byNight, byDay, daylight);
+  return mix(byNight, byDay, daylight).mul(lampsLeft);
 };
 
 /**

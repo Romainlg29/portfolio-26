@@ -144,25 +144,42 @@ the client: only the JSON it fetched is.
 - Behind the nozzles stands the exhaust tunnel, as in a hush house (`TUNNEL`).
   Its inside is no baked material: `TunnelMaterial` works out its holes, its
   soot and its small lamps' pools from where a point is, without a texture, and
-  lights it by the fire. `burnTunnel` is all that a frame costs it, four
+  lights it by the fire. `burnTunnel` is all that a frame costs it, a few
   numbers: how far the fire has gone in, so the ribs light up one after the
   other, how strong it is, how hot the lip still is, and a clock.
 - Its lit mouth throws light on the jet and the floor, and its frame shades what
   is behind it (`mouthGlow`, `pastFrame`): both are inside `engineGlow`'s
   branch, so with the engines off no pixel pays for them.
+- What glows has one number, how much light it gives, and `emberColor` makes the
+  colour of it as a black body has it: deep red, orange, and yellow-white only
+  where the fire ends. AgX greys a bright orange to peach, so it is given a
+  little less than no blue. Three cuts that off in a `colorNode`: the tunnel, the
+  floor and the flames' overlay have a `fragmentNode`.
+- The plate round the mouth is lit from the lip's crown, so near and so flat that
+  it is dark within a metre and each bolt is lit on one side, with soot fanned
+  over it (`frameGlow`). The floor mirrors two flames and the mouth by a formula
+  (`flameGloss`), as its drawn reflection holds back what shines like a lamp.
 - `LightUp` is what the moment of lighting adds: one flash of a quarter of a
-  second, never two within a second and a half, sparks, and more of the steam
-  that the spray ring gives (`TunnelPuffs`). The waves on the liner change its
+  second, never two within a second and a half, sparks, more of the steam
+  that the spray ring gives (`TunnelPuffs`), and lamps that lose a fifth of their
+  light for half a second (`lampsLeft`). The waves on the liner change its
   light by less than a tenth: nothing here flashes three times a second (WCAG
   2.3.1). After, the lip cools for some fifteen seconds, and asks for frames
   only till then. With reduced motion there is no moment: the tunnel is lit, and
   still.
 - How the flames look is `plumeLook.ts`: aeronautic's numbers, and two of its
-  shader hooks. One colours the gas, and lays out six diamonds by itself, each
-  shorter and dimmer than the last, for them to have a rhythm: `breathe` spaces
-  them by the reheat. The other shows the flame holder up a nozzle, in place of a white disc. The
+  shader hooks. One lays out the fire by itself, after photographs of engines in
+  test cells: a body that fills its nozzle, blue-white with a hard edge where it
+  leaves, orange and torn by aeronautic's eddies farther on. In it are five
+  diamonds, each half as bright as the last or less, for them to be no string of
+  pearls; `breathe` spaces them by the reheat. The other shows the flame holder
+  up a nozzle, in place of a white disc. The
   march's noise goes from pixel to pixel only (`ditherScale: 0`), as
   `readPlumes` can even that out, and not the comb it makes from place to place.
+- Hot air shimmers as the overlay reads the flames' picture a little beside the
+  point it draws (`shimmerAt`): one more read, and no pass. What is behind the air
+  stands still, as the scene's picture would have to be copied for that. Not at
+  low quality, nor with reduced motion.
 - At `/bench` the left monitor shows a camera on the nozzles (`EngineCamera`):
   the scene again, 512 pixels wide and thirty times a second at most. Not at
   low quality.

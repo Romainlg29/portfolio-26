@@ -17,9 +17,12 @@ import {
 } from "three";
 import {
   float,
+  Fn,
   int,
   positionGeometry,
+  screenSize,
   screenUV,
+  sin,
   texture,
   textureBicubicLevel,
   textureSize,
@@ -32,6 +35,7 @@ import {
   type Node,
   type WebGPURenderer,
 } from "three/webgpu";
+import { deepenOrange } from "@/hangar";
 
 /** Mipmaps up a flame is read again, for what an eye or a lens spreads. */
 const GLARES = [
@@ -100,6 +104,40 @@ export const readPlumes = (
   return vec4(light, read.a).mul(strength);
 };
 
+/** How far hot air moves what is seen through it, as a share of the window. */
+const SHIMMER = 0.0014;
+/** Mipmaps up, a flame's picture is as wide as the hot air round it. */
+const HOT_AIR_LEVEL = 5;
+
+/**
+ * Heat over the plumes: how far it moves the read of them. The scene's own
+ * picture is never read, as that would cost it a pass, so what is behind the
+ * hot air stands still.
+ */
+const shimmerAt = (
+  picture: Texture,
+  place: Node<"vec2">,
+  seconds: Node<"float">,
+): Node<"vec2"> => {
+  const warmth = texture(picture, place).level(float(HOT_AIR_LEVEL)).r;
+  const heat = warmth.div(warmth.add(0.4));
+  // As high as it is wide, whatever the window's shape
+  const at = place.mul(vec2(screenSize.x.div(screenSize.y), 1));
+  const wave = (steps: number, turn: number, pace: number): Node<"float"> =>
+    sin(
+      at.x
+        .mul(steps)
+        .add(at.y.mul(steps * turn))
+        .add(sin(at.y.mul(steps * 0.7).sub(seconds.mul(pace * 0.6))).mul(1.4))
+        .sub(seconds.mul(pace)),
+    );
+
+  return vec2(
+    wave(47, 0.8, 11).add(wave(113, -1.1, 17).mul(0.6)),
+    wave(61, -0.6, 13).add(wave(139, 0.9, 19).mul(0.6)),
+  ).mul(heat.mul(SHIMMER));
+};
+
 /**
  * The plumes, marched at a share of the window's size and laid over the scene:
  * they are soft, and a march costs by the pixel. What hides them is the lamps'
@@ -116,9 +154,14 @@ export class PlumeView {
   /** Off for a camera with nothing before the nozzles */
   protected readonly _isHidden = uniform(1);
   protected readonly _scale: number;
+  /** The clock of the hot air: a still one for who asked for less motion */
+  protected readonly _seconds = uniform(0);
 
-  /** @param scale Of the window, how large they are marched */
-  constructor(scale: number) {
+  /**
+   * @param scale Of the window, how large they are marched
+   * @param hasShimmer Whether hot air is seen round them: one more read
+   */
+  constructor(scale: number, hasShimmer: boolean) {
     this._scale = scale;
 
     const material = new MeshBasicNodeMaterial({
@@ -134,11 +177,8 @@ export class PlumeView {
 
     material.name = "Plumes_Overlay";
     material.vertexNode = vec4(positionGeometry.xy, 0, 1);
-    material.colorNode = readPlumes(
-      this.target.texture,
-      screenUV,
-      this.strength,
-    );
+    // As it is, less than no blue too: see `emberColor`
+    material.fragmentNode = this._layOver(hasShimmer);
     this.overlay = new Mesh(new PlaneGeometry(2, 2), material);
     this.overlay.name = "Plumes_Overlay";
     this.overlay.frustumCulled = false;
@@ -170,9 +210,15 @@ export class PlumeView {
 
   /**
    * Draws them as the window's camera sees them.
+   * @param seconds Any clock's, for the air to shimmer by
    * @hot
    */
-  update(renderer: WebGPURenderer, camera: PerspectiveCamera): void {
+  update(
+    renderer: WebGPURenderer,
+    camera: PerspectiveCamera,
+    seconds: number,
+  ): void {
+    this._seconds.value = seconds;
     renderer.getDrawingBufferSize(windowSize);
 
     const width = Math.max(1, Math.round(windowSize.x * this._scale));
@@ -203,6 +249,24 @@ export class PlumeView {
     this.target.dispose();
     this.overlay.geometry.dispose();
     (this.overlay.material as MeshBasicNodeMaterial).dispose();
+  }
+
+  /** What is laid over the scene, and in its alpha what that hides of it. */
+  protected _layOver(hasShimmer: boolean): Node<"vec4"> {
+    const { texture: picture } = this.target;
+
+    return Fn(() => {
+      const moved = hasShimmer
+        ? shimmerAt(picture, screenUV, this._seconds)
+        : vec2(0);
+      const flames = readPlumes(
+        picture,
+        screenUV.add(moved),
+        this.strength,
+      ).toVar();
+
+      return vec4(deepenOrange(flames.rgb), flames.a);
+    })();
   }
 
   /** @hot */

@@ -2,6 +2,8 @@
 const FLASH_RISES_SECONDS = 0.05;
 const FLASH_FADES_SECONDS = 0.2;
 export const BURST_SECONDS = 1.7;
+const DIP_FALLS_SECONDS = 0.12;
+const DIP_ENDS_SECONDS = 0.4;
 /** Sooner than this after a flash there is no other, however it is asked for. */
 const LEAST_BETWEEN_SECONDS = 1.5;
 /** The tunnel's steel takes the fire's heat faster than it loses it. */
@@ -25,6 +27,12 @@ export const burstAt = (secondsLit: number): number => {
     : Math.min(1, share * 9) * (1 - share) ** 1.4;
 };
 
+/** How far the lamps dip as the igniters and the pumps take the power. @hot */
+export const dipAt = (secondsLit: number): number =>
+  secondsLit < DIP_FALLS_SECONDS
+    ? Math.max(0, secondsLit) / DIP_FALLS_SECONDS
+    : Math.exp((DIP_FALLS_SECONDS - secondsLit) / DIP_ENDS_SECONDS);
+
 /**
  * The lighting of the reheat, and the heat it leaves in the tunnel's lip: what
  * the flames do not tell by themselves, as it depends on when they were lit.
@@ -38,6 +46,10 @@ export class LightUp {
 
   get flash(): number {
     return flashAt(this.secondsLit);
+  }
+
+  get dip(): number {
+    return dipAt(this.secondsLit);
   }
 
   get burst(): number {

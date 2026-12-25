@@ -6,6 +6,7 @@ import {
 import { useAirframe } from "@aeronautic/controls/react";
 import { type FC, useEffect, useMemo, useState } from "react";
 import { useQuality } from "@/quality";
+import { isCalm } from "@/scene/isCalm";
 import { useInstance } from "@/scene/useInstance";
 import { ENGINE_SIDES } from "../engines";
 import { useLampDepth } from "../useLampDepth";
@@ -28,7 +29,10 @@ const EXHAUSTS = { left: "FX_Exhaust_L", right: "FX_Exhaust_R" } as const;
 export const Plumes: FC = () => {
   const rig = useAirframe();
   const { tier } = useQuality();
-  const view = useInstance(() => new PlumeView(SCALES[tier]), [tier]);
+  const view = useInstance(
+    () => new PlumeView(SCALES[tier], tier !== "low" && !isCalm()),
+    [tier],
+  );
   const depth = useLampDepth();
   const flames = useInstance(() => new ReflectedFlames(), []);
   const exits = useInstance(() => new NozzleExits(), []);

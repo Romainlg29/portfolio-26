@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { burnTunnel, lampsLeft } from "../src/hangar/tunnelFire";
 import {
   BURST_SECONDS,
   burstAt,
@@ -7,6 +8,8 @@ import {
 } from "../src/jet/engine/lightUp";
 
 const FRAME_SECONDS = 1 / 60;
+
+const DARK = { reheatShare: 0, flash: 0, heatShare: 0, seconds: 0, dip: 0 };
 
 /** Counts the flashes seen while something moves the reheat. */
 const countFlashes = (
@@ -54,6 +57,24 @@ describe("the reheat's lighting", () => {
     expect(burstAt(BURST_SECONDS)).toBe(0);
   });
 
+  it("has the lamps dip once with it, and gives their light back", () => {
+    const lightUp = new LightUp();
+    let deepest = 0;
+
+    for (let at = 0; at < 3; at += FRAME_SECONDS) {
+      lightUp.step(FRAME_SECONDS, 1);
+      burnTunnel({ ...DARK, reheatShare: 1, dip: lightUp.dip });
+      deepest = Math.max(deepest, 1 - lampsLeft.value);
+    }
+
+    // To be felt, and far from a lamp that flashes
+    expect(deepest).toBeGreaterThan(0.1);
+    expect(deepest).toBeLessThan(0.25);
+    expect(lampsLeft.value).toBeGreaterThan(0.995);
+    burnTunnel(DARK);
+    expect(lampsLeft.value).toBe(1);
+  });
+
   it("leaves the tunnel hot, then lets it go cold, to ask for no frame", () => {
     const lightUp = new LightUp();
 
@@ -76,6 +97,7 @@ describe("the reheat's lighting", () => {
 
     expect(lightUp.flash).toBe(0);
     expect(lightUp.burst).toBe(0);
+    expect(lightUp.dip).toBe(0);
     expect(lightUp.heatShare).toBe(1);
   });
 });

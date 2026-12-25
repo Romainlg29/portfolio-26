@@ -12,6 +12,7 @@ import type { Node } from "three/webgpu";
 import { loadEnvironment, loadNumbers, loadTexture } from "@/loading";
 import { once } from "@/scene/once";
 import { Mood } from "./Mood";
+import { lampsLeft } from "./tunnelFire";
 
 const FOLDER = "/textures/hangar";
 const FLOOR_OCCLUSION = `${FOLDER}/floor_ao.avif`;
@@ -207,7 +208,9 @@ export class Lighting {
   protected _nightScale(name: string, scale: number): Node<"float"> {
     const share = uniform(scale);
 
-    return DAY_SHARES.has(name) ? this.mood.room.mul(share) : share;
+    return DAY_SHARES.has(name)
+      ? this.mood.room.mul(share).mul(lampsLeft)
+      : share;
   }
 
   /** Reads the day's light only once some of it is in. */

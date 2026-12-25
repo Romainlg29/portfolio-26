@@ -10,12 +10,15 @@ import {
   vec3,
 } from "three/tsl";
 import type { Node } from "three/webgpu";
+import { FLAME, flameUniforms } from "./flameLines";
+import { litFrame } from "./frameGlow";
 import { fireStrength, TUNNEL } from "./tunnelFire";
 
-/** Where the jet's exhausts end, and how high and far aside they are. */
-const EXIT_METERS = 7.21;
-const HEIGHT_METERS = 0.05;
-const ASIDE_METERS = 0.75;
+const {
+  exitMeters: EXIT_METERS,
+  heightMeters: HEIGHT_METERS,
+  asideMeters: ASIDE_METERS,
+} = FLAME;
 /** The hot gas inside a nozzle, which its petals see. */
 const INSIDE_METERS = 0.75;
 /** Nearer than this the light is as at this: a flame is no thread. */
@@ -34,7 +37,7 @@ const ROOM_BACK_METERS = 20;
 /** Past this a flame is in the exhaust tunnel, and lights nothing outside. */
 const LONGEST_METERS = TUNNEL.mouthMeters - EXIT_METERS - 0.2;
 /** What the tunnel's mouth throws back at the jet, and at the floor before it. */
-const MOUTH_COLOR = vec3(1, 0.4, 0.13);
+const MOUTH_COLOR = vec3(1, 0.27, 0.02);
 const MOUTH_STRENGTH = 30;
 /** As wide as the mouth is: nearer than this it is no point. */
 const MOUTH_SPREAD_SQUARED = 3.2;
@@ -42,11 +45,7 @@ const MOUTH_SPREAD_SQUARED = 3.2;
 const FLAME_MIDDLE_METERS = 9.7;
 const FRAME_TOP_METERS = 2.85;
 
-/** Each flame's light, in a line behind its nozzle: its colour and strength. */
-const leftLight = uniform(new Vector3());
-const rightLight = uniform(new Vector3());
-const leftMeters = uniform(1);
-const rightMeters = uniform(1);
+const { leftLight, rightLight, leftMeters, rightMeters } = flameUniforms;
 /** The two as the room has them, from far: one line, nearer the stronger. */
 const roomLight = uniform(new Vector3());
 const roomMeters = uniform(1);
@@ -178,13 +177,12 @@ export const engineGlow = (
       const returned = roomLight.mul(bounce);
 
       const kept = isNear ? float(NEAR_SHARE) : pastFrame(place);
+      const all = light
+        .mul(direct.mul(seen).mul(kept))
+        .add(returned)
+        .add(mouthGlow(place, facing));
 
-      lit.assign(
-        light
-          .mul(direct.mul(seen).mul(kept))
-          .add(returned)
-          .add(mouthGlow(place, facing)),
-      );
+      lit.assign(isNear ? all : litFrame(all, place, facing));
     });
 
     return lit;

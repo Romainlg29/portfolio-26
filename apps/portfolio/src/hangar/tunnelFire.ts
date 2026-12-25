@@ -21,6 +21,8 @@ export const fireStrength = uniform(0);
 export const lipHeat = uniform(0);
 /** For what flickers: still when nothing burns. */
 export const fireSeconds = uniform(0);
+/** What the hangar's lamps give, 0 to 1: they dip as the reheat lights. */
+export const lampsLeft = uniform(1);
 
 /** Where the fire's front stands with no reheat, and with all of it. */
 const FRONT_OUT_METERS = -2;
@@ -34,7 +36,12 @@ export type TunnelFire = {
   flash: number;
   heatShare: number;
   seconds: number;
+  /** How far the lamps have dipped, 0 to 1 */
+  dip: number;
 };
+
+/** Of their light, what the lamps lose at the deepest of it: felt, no flash. */
+const DEEPEST_DIP = 0.22;
 
 /**
  * Sets what is seen of the fire in the exhaust tunnel. Its front goes in with
@@ -46,10 +53,12 @@ export const burnTunnel = ({
   flash,
   heatShare,
   seconds,
+  dip,
 }: Readonly<TunnelFire>): void => {
   fireDepth.value =
     FRONT_OUT_METERS + (FRONT_IN_METERS - FRONT_OUT_METERS) * reheatShare;
   fireStrength.value = Math.sqrt(reheatShare) * (1 + flash);
   lipHeat.value = heatShare;
   fireSeconds.value = seconds;
+  lampsLeft.value = 1 - DEEPEST_DIP * dip;
 };

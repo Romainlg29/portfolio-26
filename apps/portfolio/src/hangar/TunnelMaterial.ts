@@ -6,7 +6,6 @@ import {
   fwidth,
   If,
   length,
-  max,
   mix,
   normalView,
   normalWorld,
@@ -16,8 +15,10 @@ import {
   smoothstep,
   vec2,
   vec3,
+  vec4,
 } from "three/tsl";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
+import { emberColor } from "./emberColor";
 import type { Lighting } from "./Lighting";
 import {
   fireDepth,
@@ -28,25 +29,32 @@ import {
 } from "./tunnelFire";
 
 /** Scorched steel, and what the heat has turned its first metre into. */
-const STEEL = vec3(0.075, 0.07, 0.066);
-const TEMPERED = vec3(0.12, 0.074, 0.042);
-const BLUED = vec3(0.045, 0.052, 0.085);
+const STEEL = vec3(0.05, 0.047, 0.045);
+const TEMPERED = vec3(0.075, 0.046, 0.028);
+const BLUED = vec3(0.03, 0.035, 0.06);
 /** What of the hangar's light finds its way in, for the mouth to have a shape. */
 const NIGHT = 0.012;
 const LAMP = vec3(1, 0.62, 0.3).mul(0.0065);
 /** The liner's holes: how far apart, and how large of that. */
 const HOLE_PITCH_METERS = 0.062;
 const HOLE_RADIUS = 0.3;
-/** The fire's colour where it comes in, and where it ends, less burnt. */
-const NEAR_FIRE = vec3(1, 0.36, 0.1);
-const FAR_FIRE = vec3(1, 0.24, 0.045);
-const FIRE_STRENGTH = 6.8;
+/**
+ * The light its steel sends back, by how deep it is: some at the mouth, none a
+ * little farther in, and most where the fire ends.
+ */
+const FIRE = { mouth: 0.42, fades: 0.8, least: 0.05, end: 3.6 } as const;
+const END_GLOW_STARTS_METERS = 2.6;
 /** Where the fire meets the vanes that turn it up: a white hot heart. */
-const HEART = vec3(3.4, 0.95, 0.17);
+const HEART_ENERGY = 11;
 const HEART_STARTS_METERS = TUNNEL.lengthMeters + 0.06;
-/** Metal that glows by itself, dark red to orange. */
-const DULL_RED = vec3(0.9, 0.09, 0.012);
-const ORANGE = vec3(1.15, 0.24, 0.03);
+/** What hot metal gives by itself: the lip's throat, and the ribs. */
+const LIP_ENERGY = 0.52;
+/** The lip faces the cold air: of the fire's light, what it takes. */
+const LIP_FIRE = 0.16;
+const RIB_ENERGY = 0.22;
+/** The lip, from the throat round to its crown and the plate. */
+const THROAT_METERS = 1.72;
+const CROWN_METERS = 2.12;
 const LAMP_ANGLE = (TUNNEL.lampDegrees * Math.PI) / 180;
 
 /** A point of the tunnel, by the axis it is round. */
@@ -88,9 +96,13 @@ const perforation = ({ depth, angle }: TunnelPlace): Node<"float"> => {
   return mix(hole, float(0.3), plain);
 };
 
+/** Where the holes are: between the ribs. */
+const linerAt = ({ depth, toRib }: TunnelPlace): Node<"float"> =>
+  smoothstep(0.07, 0.09, toRib.abs()).mul(smoothstep(0.42, 0.46, depth));
+
 /** Its paint: soot in streaks, tempered at the lip, holes between the ribs. */
 const paintOf = (place: TunnelPlace): Node<"vec3"> => {
-  const { depth, angle, toRib } = place;
+  const { depth, angle } = place;
   const streaks = sin(angle.mul(9).add(sin(angle.mul(4)).mul(2.3)))
     .mul(
       sin(angle.mul(23).add(depth.mul(0.7)))
@@ -100,9 +112,6 @@ const paintOf = (place: TunnelPlace): Node<"vec3"> => {
     .mul(0.16)
     .add(0.84);
   const soot = mix(float(1), float(0.5), smoothstep(1, 5, depth));
-  const isLiner = smoothstep(0.07, 0.09, toRib.abs()).mul(
-    smoothstep(0.42, 0.46, depth),
-  );
   const tempered = mix(TEMPERED, BLUED, smoothstep(0.05, 0.55, depth));
 
   return (
@@ -115,7 +124,7 @@ const paintOf = (place: TunnelPlace): Node<"vec3"> => {
           .mul(0.7)
           .oneMinus(),
       )
-      .mul(perforation(place).mul(0.8).mul(isLiner).oneMinus())
+      .mul(perforation(place).mul(0.8).mul(linerAt(place)).oneMinus())
   );
 };
 
@@ -136,61 +145,90 @@ const lampPools = ({
   return LAMP.div(aside.mul(aside).add(along.mul(along)).add(0.012));
 };
 
+/** Where soot lies thick and where it has burnt off: uneven, along the gas. */
+const scorched = ({ depth, angle }: TunnelPlace): Node<"float"> => {
+  const along = sin(angle.mul(13).add(sin(angle.mul(5)).mul(1.9)));
+  const blotch = sin(
+    angle
+      .mul(7)
+      .add(depth.mul(3.1))
+      .add(sin(depth.mul(5.3)).mul(1.3)),
+  );
+
+  return along.mul(0.2).add(blotch.mul(0.18)).add(0.74).max(0.2);
+};
+
 /**
  * What the fire on its axis lights: as far in as its front has come, waves of
  * it going aft, and brightest where it ends on the turning vanes. The waves
  * change it by less than a tenth, which is no flashing.
+ * @returns How much light it is, for `emberColor`
  */
-const fireOn = ({ depth, radius, toRib }: TunnelPlace): Node<"vec3"> => {
+const fireOn = (place: TunnelPlace): Node<"float"> => {
+  const { depth, radius, toRib } = place;
   const wave = sin(depth.mul(2.3).sub(fireSeconds.mul(21)))
     .mul(0.025)
     .add(sin(depth.mul(4.7).sub(fireSeconds.mul(34.7))).mul(0.018))
     .add(1);
   const reached = smoothstep(fireDepth.sub(1.6), fireDepth, depth).oneMinus();
-  const along = mix(float(1), float(0.36), smoothstep(0, 3.6, depth)).add(
-    smoothstep(3.6, TUNNEL.lengthMeters, depth).mul(1.1),
-  );
-  const inward = normalWorld.xy
+  const inward = depth.max(0);
+  const along = inward
+    .mul(-FIRE.fades)
+    .exp()
+    .mul(FIRE.mouth)
+    .add(FIRE.least)
+    .add(
+      smoothstep(END_GLOW_STARTS_METERS, TUNNEL.lengthMeters, depth)
+        .pow(2)
+        .mul(FIRE.end),
+    );
+  const toAxis = normalWorld.xy
     .dot(positionWorld.xy.sub(vec2(0, TUNNEL.heightMeters)))
     .negate()
     .div(radius)
     .max(0);
   // A rib's face to the fire takes it, and its back is in its own shade
-  const facing = inward.add(normalWorld.z.negate().max(0).mul(0.75));
-  const behindRib = toRib.greaterThan(0).select(toRib, 1);
-  const shade = behindRib.div(-0.16).exp().mul(0.6).oneMinus();
-
-  return mix(NEAR_FIRE, FAR_FIRE, smoothstep(0, 7, depth)).mul(
-    reached
-      .mul(along)
-      .mul(facing)
-      .mul(shade)
-      .mul(wave)
-      .mul(fireStrength)
-      .mul(FIRE_STRENGTH),
+  const facing = toAxis.mul(0.7).add(normalWorld.z.negate().max(0).mul(1.2));
+  const pastRib = toRib
+    .greaterThan(0)
+    .select(toRib, toRib.add(TUNNEL.ribPitchMeters));
+  // The lip has no rib before it
+  const shade = mix(
+    float(LIP_FIRE),
+    smoothstep(0.08, 0.62, pastRib).mul(0.94).add(0.06),
+    smoothstep(0.42, 0.5, depth),
   );
+
+  return reached.mul(along).mul(facing).mul(shade).mul(wave).mul(fireStrength);
 };
 
-/** The lip and the ribs behind it, which the fire leaves glowing. */
-const glowOfMetal = ({ depth, toRib }: TunnelPlace): Node<"vec3"> => {
-  const isRib = smoothstep(0.1, 0.06, toRib.abs()).mul(
+/** The throat of the lip and the ribs behind it, which the fire leaves hot. */
+const heatOfMetal = ({ depth, radius, toRib }: TunnelPlace): Node<"float"> => {
+  const isRib = smoothstep(0.1, 0.05, toRib.abs()).mul(
     smoothstep(0.42, 0.6, depth),
   );
-  const nearLip = max(depth, 0).mul(-0.24).exp();
-  const isLip = smoothstep(0.5, 0.05, depth).mul(0.55);
-  const heat = lipHeat.mul(nearLip).mul(max(isLip, isRib)).toVar();
+  const isLip = smoothstep(0.5, 0.36, depth);
+  // Its crown is in the cold air the jet draws in
+  const throat = smoothstep(CROWN_METERS, THROAT_METERS, radius).pow(3);
+  const nearFire = depth.max(0).mul(-0.3).exp();
 
-  return mix(DULL_RED, ORANGE, heat.mul(heat)).mul(heat.mul(heat));
+  return lipHeat
+    .mul(lipHeat)
+    .mul(
+      throat
+        .mul(isLip)
+        .mul(LIP_ENERGY)
+        .add(isRib.mul(nearFire).mul(RIB_ENERGY)),
+    );
 };
 
 /** The end of the tunnel, once the fire has got there. */
-const glowOfEnd = ({ depth, radius }: TunnelPlace): Node<"vec3"> =>
-  HEART.mul(
-    smoothstep(HEART_STARTS_METERS, HEART_STARTS_METERS + 0.25, depth)
-      .mul(radius.mul(radius).mul(-2.4).exp())
-      .mul(smoothstep(5, 8, fireDepth))
-      .mul(fireStrength),
-  );
+const heatOfEnd = ({ depth, radius }: TunnelPlace): Node<"float"> =>
+  smoothstep(HEART_STARTS_METERS, HEART_STARTS_METERS + 0.25, depth)
+    .mul(radius.mul(radius).mul(-1.9).exp())
+    .mul(smoothstep(5, 8, fireDepth))
+    .mul(fireStrength)
+    .mul(HEART_ENERGY);
 
 /** The exhaust tunnel's inside, dark but for its lamps until a flame fills it. */
 export class TunnelMaterial extends MeshBasicNodeMaterial {
@@ -205,19 +243,26 @@ export class TunnelMaterial extends MeshBasicNodeMaterial {
     // Read before the branch, where it is still the same for all
     const shine = lighting.shineFrom(direction, float(0.38));
 
-    this.colorNode = Fn(() => {
+    const light = Fn(() => {
       const place = placeInTunnel();
       const paint = paintOf(place).toVar();
       const onLip = smoothstep(0.35, -0.02, place.depth);
-      const light = vec3(NIGHT).add(lampPools(place)).toVar();
+      const lamps = vec3(NIGHT).add(lampPools(place));
       const glow = vec3(0).toVar();
 
       If(fireStrength.add(lipHeat).greaterThan(0), () => {
-        light.addAssign(fireOn(place));
-        glow.assign(glowOfMetal(place).add(glowOfEnd(place)));
+        const onSteel = fireOn(place)
+          .mul(perforation(place).mul(0.85).mul(linerAt(place)).oneMinus())
+          .add(heatOfMetal(place))
+          .mul(scorched(place));
+
+        glow.assign(emberColor(onSteel.add(heatOfEnd(place))));
       });
 
-      return paint.mul(light).add(glow).add(shine.mul(onLip).mul(0.05));
+      return paint.mul(lamps).add(glow).add(shine.mul(onLip).mul(0.025));
     })();
+
+    // As it is, less than no blue too: see `emberColor`
+    this.fragmentNode = vec4(light, 1);
   }
 }

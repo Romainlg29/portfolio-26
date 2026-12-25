@@ -96,6 +96,6 @@ export const useBurning = (fire: Fire, isReady: boolean): void => {
     if (shown === 0) return;
 
     depth.update(renderer, scene, eye, reflection.drawCount);
-    view.update(renderer, eye);
+    view.update(renderer, eye, seconds);
   });
 };
