@@ -30,7 +30,7 @@ const RADIANS_PER_PIXEL = 0.0032;
 const ZOOM_PER_WHEEL = 0.0012;
 /** What a press on a small screen of a phone leans in to. */
 const LEANT_IN = 2.3;
-const NARROW_PIXELS = 700;
+const SMALL_PIXELS = 700;
 
 type Point = { x: number; y: number };
 
@@ -298,9 +298,10 @@ export class CockpitPointer {
 
     const { point } = this._find(start, isFinger);
     const { zoom, turnTo: turnHead } = useLook.getState();
-    const isNarrow = this._canvas.clientWidth < NARROW_PIXELS;
+    const { clientWidth, clientHeight } = this._canvas;
+    const isSmall = Math.min(clientWidth, clientHeight) < SMALL_PIXELS;
 
-    if (point && isFinger && isNarrow && zoom === 1) {
+    if (point && isFinger && isSmall && zoom === 1) {
       this._leanInTo(start);
     } else if (point) {
       const { across, down, screen } = point;

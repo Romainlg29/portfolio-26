@@ -1,6 +1,7 @@
 import { MathUtils } from "three";
 import { describe, expect, it } from "vitest";
 import { fitFraming, frameScreen, type Framing } from "@/camera/framing";
+import { shotOf } from "@/camera/shots";
 import { viewOf } from "@/camera/stations";
 import { passageBetween } from "@/camera/useCut";
 import { matchRoute } from "@/router";
@@ -53,6 +54,34 @@ describe("frameScreen", () => {
       2 * distance * Math.tan(MathUtils.degToRad(fov) / 2) * aspect;
 
     expect(across).toBeGreaterThanOrEqual(screen.widthMeters);
+  });
+});
+
+describe("a monitor read at the desk", () => {
+  const screen = {
+    center: [1, 1, 3] as [number, number, number],
+    normal: [0, 0, 1] as [number, number, number],
+    widthMeters: 0.5,
+    heightMeters: 0.33,
+  };
+  const isAlone = (width: number, height: number): boolean => {
+    const { target } = shotOf(
+      matchRoute("/projects"),
+      "front",
+      { width, height },
+      () => screen,
+    );
+
+    return target.every((value, axis) => value === screen.center[axis]);
+  };
+
+  it("has a phone's window to itself, upright or sideways", () => {
+    expect(isAlone(393, 852)).toBe(true);
+    expect(isAlone(852, 393)).toBe(true);
+  });
+
+  it("shares a wide window with the other", () => {
+    expect(isAlone(1440, 900)).toBe(false);
   });
 });
 

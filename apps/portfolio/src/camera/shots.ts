@@ -12,6 +12,8 @@ import type { JetSide } from "./jetSide";
 
 /** Narrower than this, one monitor is framed rather than both. */
 const BOTH_MONITORS_ASPECT = 1.3;
+/** A phone held sideways: two monitors are there, too small to read. */
+const SHORT_WINDOW_PIXELS = 500;
 /** How much of the window's height the overlay leaves to a monitor. */
 const CLEAR_OF_OVERLAY = 0.86;
 /**
@@ -26,14 +28,16 @@ const BENCH_LEAN = 0;
 
 /**
  * What the camera sees for an address: a station, leaning to the monitor of
- * its page, or that monitor alone, for a detail page and on a narrow window.
+ * its page, or that monitor alone, for a detail page and on a small window.
+ * @param size The window's, in CSS pixels
  */
 export const shotOf = (
   route: Route,
   side: JetSide,
-  aspect: number,
+  size: { width: number; height: number },
   screenOf: (page: PageName) => ScreenPlacement | null,
 ): Framing => {
+  const aspect = size.width / size.height;
   const { station, page, slug } = route;
   const view = viewOf(route, side);
   const fitted = fitFraming(framingAt(view, aspect), aspect);
@@ -47,7 +51,10 @@ export const shotOf = (
 
   const close = frameScreen(screen, aspect, CLEAR_OF_OVERLAY);
 
-  return slug !== null || aspect < BOTH_MONITORS_ASPECT
+  const isSmall =
+    aspect < BOTH_MONITORS_ASPECT || size.height < SHORT_WINDOW_PIXELS;
+
+  return slug !== null || isSmall
     ? close
     : blendFramings(framing, close, page === "aircraft" ? BENCH_LEAN : LEAN);
 };

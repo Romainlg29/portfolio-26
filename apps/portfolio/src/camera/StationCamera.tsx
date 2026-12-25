@@ -58,14 +58,14 @@ export const StationCamera: FC<{
   const side = useJetSide((state) => state.side);
 
   useLayoutEffect(() => {
-    const framing = shotOf(route, side, width / height, screenOf);
+    const framing = shotOf(route, side, { width, height }, screenOf);
 
     cut(viewOf(route, side), (passage) => {
       if (passage === "climb") {
         staging.climb(route.station === "cockpit", poseOf(framing));
       } else if (passage !== "stay" || !staging.aimAt(poseOf(framing))) {
         staging.leave();
-        rig.flyTo(framing, passage === "cut");
+        rig.flyTo(framing, passage === "cut" || isCalm());
       }
       invalidate();
     });
