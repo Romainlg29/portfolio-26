@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { canSound, useSound } from "@/sound/useSound";
 import type { Combat } from "../combat/Combat";
 import { useDogfight } from "../combat/useDogfight";
+import { isInVr } from "../vr/useVr";
 import { CockpitSound } from "./CockpitSound";
 
 /** As often as the ear can tell. */
@@ -34,7 +35,7 @@ export const useCockpitSound = (combat: Combat): void => {
         useSound.getState().isOn &&
           stage === "fight" &&
           !isStill &&
-          document.visibilityState === "visible",
+          (isInVr() || document.visibilityState === "visible"),
       );
     };
     const timer = setInterval(follow, FOLLOW_MILLISECONDS);

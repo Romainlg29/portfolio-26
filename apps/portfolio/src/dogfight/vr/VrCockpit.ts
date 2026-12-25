@@ -1,0 +1,178 @@
+import { Group, type PerspectiveCamera, Quaternion, type Vector3 } from "three";
+import type { WebGPURenderer } from "three/webgpu";
+import type { WornHead } from "../combat/HeadLook";
+import type { Dogfight } from "../combat/Dogfight";
+import { isFlying, useDogfight } from "../combat/useDogfight";
+import type { HeadUpDisplay } from "../hud/HeadUpDisplay";
+import { Blackout } from "./Blackout";
+import { markReversed, reverseDepth, seeAll } from "./eyes";
+import { FrameRate } from "./FrameRate";
+import { Pointers } from "./Pointers";
+import { readPage } from "./pages";
+import { VrHands } from "./VrHands";
+import { VrMenu } from "./VrMenu";
+import { VrVisor } from "./VrVisor";
+
+type VrCockpitOptions = {
+  session: XRSession;
+  renderer: WebGPURenderer;
+  camera: PerspectiveCamera;
+  dogfight: Dogfight;
+  display: HeadUpDisplay;
+};
+
+/**
+ * The seat as a headset has it: the wearer's head and hands are in the jet,
+ * wherever in their room they sit. It goes with the jet, and the menu in it.
+ */
+export class VrCockpit extends Group implements WornHead {
+  /** Of the head, in the cockpit */
+  readonly attitude = new Quaternion();
+
+  protected readonly _session: XRSession;
+  protected readonly _renderer: WebGPURenderer;
+  protected readonly _camera: PerspectiveCamera;
+  protected readonly _dogfight: Dogfight;
+  protected readonly _display: HeadUpDisplay;
+  /** The wearer's room, put so that their head is where the pilot's is */
+  protected readonly _room = new Group();
+  protected readonly _rate = new FrameRate();
+  protected readonly _visor = new VrVisor();
+  protected readonly _blackout = new Blackout();
+  protected readonly _menu = new VrMenu();
+  protected readonly _pointers: Pointers;
+  protected readonly _hands: VrHands;
+  protected readonly _letGo: () => void;
+  protected _isCentred = false;
+
+  constructor(options: VrCockpitOptions) {
+    super();
+
+    const { session, renderer, camera, dogfight, display } = options;
+    const { combat } = dogfight;
+
+    this._session = session;
+    this._renderer = renderer;
+    this._camera = camera;
+    this._dogfight = dogfight;
+    this._display = display;
+    this._hands = new VrHands({
+      session,
+      combat,
+      onCenter: () => this.center(),
+      onMenu: () => this._switchMenu(),
+    });
+    this._letGo = combat.input.add(this._hands);
+    this._pointers = new Pointers(session, this._menu);
+    this._room.add(this._pointers);
+    this.add(this._room, this._menu, this._visor, this._blackout);
+    combat.head.worn = this;
+    display.wear(this._visor.face);
+  }
+
+  /** Has the way the wearer looks now be ahead. */
+  center(): void {
+    this._isCentred = false;
+  }
+
+  /**
+   * Takes in where the head and the hands are, before a frame is worked out.
+   * @hot
+   */
+  track(frame: XRFrame, time: number): void {
+    const { xr } = this._renderer;
+    const space = xr.getReferenceSpace();
+    const { near, far } = this._camera;
+
+    this._rate.add(time);
+    const pose = frame.getViewerPose(space);
+
+    // For a moment at first the headset does not know where it is
+    if (pose && !this._isCentred) this._sitDown(pose.transform);
+    if (this._renderer.reversedDepthBuffer) {
+      for (const eye of xr.getCamera().cameras) reverseDepth(eye, near, far);
+      markReversed(xr.getCamera());
+    }
+    this._hands.track(frame, space);
+    this._pointers.track(frame, space);
+  }
+
+  /** @hot */
+  place(
+    camera: PerspectiveCamera,
+    seat: Vector3,
+    jetAttitude: Quaternion,
+  ): void {
+    const { xr } = this._renderer;
+
+    this.position.copy(seat);
+    this.quaternion.copy(jetAttitude);
+    if (camera.parent !== this._room) this._room.add(camera);
+    this.updateMatrixWorld();
+    xr.updateCamera(camera);
+    this.attitude.copy(this._room.quaternion).multiply(camera.quaternion);
+    seeAll(camera, xr.getCamera().cameras);
+
+    this._visor.follow(camera, this);
+    this._blackout.follow(camera, this, this._display.loss);
+    this._showMenu();
+  }
+
+  override dispose(): void {
+    const { combat } = this._dogfight;
+
+    combat.head.worn = null;
+    combat.head.reset();
+    this._letGo();
+    this._display.wear(null);
+    this._camera.removeFromParent();
+    this._camera.scale.setScalar(1);
+    this._visor.dispose();
+    this._blackout.dispose();
+    this._menu.dispose();
+    this._pointers.dispose();
+  }
+
+  protected _showMenu(): void {
+    const isOpen = !isFlying();
+
+    this._visor.visible = !isOpen;
+    this._menu.visible = isOpen;
+    this._pointers.visible = isOpen;
+    if (!isOpen) return;
+
+    this._menu.show(
+      readPage(this._dogfight, {
+        framesPerSecond: this._rate.perSecond,
+        center: this._center,
+        leave: this._leave,
+      }),
+    );
+    this._pointers.point();
+  }
+
+  /** Puts the room where the head is now the pilot's, looking ahead. */
+  protected _sitDown({ position, orientation }: XRRigidTransform): void {
+    const { _room: room } = this;
+    const { y, w: real } = orientation;
+
+    // Only which way it faces: up stays up, however the head is held
+    room.quaternion.set(0, -y, 0, real).normalize();
+    room.position
+      .set(-position.x, -position.y, -position.z)
+      .applyQuaternion(room.quaternion);
+    this._isCentred = true;
+  }
+
+  protected readonly _center = (): void => this.center();
+
+  protected readonly _leave = (): void => void this._session.end();
+
+  protected _switchMenu(): void {
+    const { stage, isPaused } = useDogfight.getState();
+
+    if (stage !== "fight") return;
+    if (isPaused) this._dogfight.goOn();
+    else useDogfight.setState({ isPaused: true });
+  }
+}

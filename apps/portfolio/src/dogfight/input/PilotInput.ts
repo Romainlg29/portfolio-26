@@ -73,11 +73,24 @@ export class PilotInput {
   /** Where a finger holds the lever, over whatever moves it */
   readonly lever: LeverSetting = { share: null };
 
-  protected readonly _devices: readonly InputDevice[];
+  protected readonly _devices: Set<InputDevice>;
   protected _detentSeconds = 0;
 
   constructor(devices: readonly InputDevice[]) {
-    this._devices = devices;
+    this._devices = new Set(devices);
+  }
+
+  /**
+   * Takes in one more device.
+   * @returns How to do without it again
+   */
+  add(device: InputDevice): () => void {
+    this._devices.add(device);
+
+    return () => {
+      this._devices.delete(device);
+      device.dispose();
+    };
   }
 
   /**

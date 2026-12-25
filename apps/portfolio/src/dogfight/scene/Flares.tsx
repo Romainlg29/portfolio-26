@@ -10,6 +10,7 @@ import type { Group } from "three";
 import { useQuality } from "@/quality";
 import type { Combat } from "../combat/Combat";
 import type { Theatre } from "../replay/Theatre";
+import { isInVr } from "../vr/useVr";
 import { airLight, SUN_STRENGTH } from "./AirLight";
 import { AT_ONCE } from "./frames";
 
@@ -35,11 +36,12 @@ const QUALITY = {
 
 /**
  * The glare reads what is before it, for which each frame's depth is copied:
- * too much for one that is not there.
+ * too much for one that is not there. It is laid out for one eye, so in a
+ * headset the other would see it beside its flare.
  * @hot
  */
 const showGlare = ({ glare, state }: CountermeasuresHandle): void => {
-  glare.visible = state.burning + state.pending > 0;
+  glare.visible = !isInVr() && state.burning + state.pending > 0;
 };
 
 type FlaresProps = {

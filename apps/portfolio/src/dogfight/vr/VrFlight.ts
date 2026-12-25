@@ -1,0 +1,173 @@
+import { advance, type RootStore } from "@react-three/fiber";
+import { ArrayCamera, type PerspectiveCamera } from "three";
+import type { WebGPURenderer } from "three/webgpu";
+import { compilePasses } from "@/scene/rehearse";
+import { record } from "@/stats/record";
+import type { Dogfight } from "../combat/Dogfight";
+import { isFlying, useDogfight } from "../combat/useDogfight";
+import type { HeadUpDisplay } from "../hud/HeadUpDisplay";
+import { VrCockpit } from "./VrCockpit";
+import { useVr } from "./useVr";
+
+/** What every Quest keeps up: 90 leaves too little time for two pictures. */
+const FRAMES_A_SECOND = 72;
+/** Of the finest picture's width and height. */
+const PICTURE_SHARE = 0.85;
+
+type VrFlightOptions = {
+  store: RootStore;
+  dogfight: Dogfight;
+  display: HeadUpDisplay;
+};
+
+/** One camera for each eye, as a headset has: shaders are made for that many. */
+const createEyes = (camera: PerspectiveCamera): ArrayCamera =>
+  new ArrayCamera([camera.clone(), camera.clone()]);
+
+/** Asks for the pace that is wanted, if this headset lets itself be asked. */
+const setPace = async (session: XRSession): Promise<void> => {
+  if (session.supportedFrameRates?.includes(FRAMES_A_SECOND) !== true) return;
+
+  try {
+    await session.updateTargetFrameRate(FRAMES_A_SECOND);
+  } catch {
+    // It then keeps its own
+  }
+};
+
+/**
+ * Takes the visitor into the cockpit with a headset, and back to the page. In
+ * between, the headset says when a frame is drawn, and not the window.
+ */
+export class VrFlight {
+  protected readonly _store: RootStore;
+  protected readonly _dogfight: Dogfight;
+  protected readonly _display: HeadUpDisplay;
+  protected _session: XRSession | null = null;
+  protected _cockpit: VrCockpit | null = null;
+  protected _frames = 0;
+  protected _beganAt = 0;
+
+  constructor({ store, dogfight, display }: VrFlightOptions) {
+    this._store = store;
+    this._dogfight = dogfight;
+    this._display = display;
+  }
+
+  /** Has to be called by a press: a browser asks for one. */
+  async enter(): Promise<void> {
+    if (this._session || useVr.getState().isOpen) return;
+
+    useVr.setState({ isOpen: true, hasFailed: false });
+    try {
+      const session = await navigator.xr!.requestSession("immersive-vr", {
+        optionalFeatures: ["layers"],
+      });
+
+      this._session = session;
+      session.addEventListener("end", this._leave, { once: true });
+      await this._open(session);
+    } catch (error) {
+      console.warn("VR did not start.", error);
+      this._giveUp();
+    }
+  }
+
+  dispose(): void {
+    if (this._session) void this._session.end();
+  }
+
+  protected async _open(session: XRSession): Promise<void> {
+    const state = this._store.getState();
+    const { scene, xr, setFrameloop } = state;
+    const renderer = state.renderer as WebGPURenderer;
+    const camera = state.camera as PerspectiveCamera;
+
+    this._cockpit = new VrCockpit({
+      session,
+      renderer,
+      camera,
+      dogfight: this._dogfight,
+      display: this._display,
+    });
+    scene.add(this._cockpit);
+    // The window's frames stop, or the shaders would be made for one eye again
+    setFrameloop("never");
+    await compilePasses(
+      renderer,
+      [{ scene, camera: createEyes(camera), target: null }],
+      { isAll: true },
+    );
+    await setPace(session);
+    // It may have been taken off while that went on
+    if (this._session !== session) return;
+
+    // React Three Fiber asks WebGLRenderer's manager here, which this is not
+    xr.disconnect();
+    renderer.xr.setReferenceSpaceType("local");
+    renderer.xr.setFramebufferScaleFactor(PICTURE_SHARE);
+    renderer.xr.setFoveation(1);
+    await renderer.setAnimationLoop(this._draw);
+    await renderer.xr.setSession(session);
+    renderer.xr.enabled = true;
+    session.addEventListener("visibilitychange", this._pause);
+    this._frames = 0;
+    this._beganAt = performance.now();
+  }
+
+  /** @hot */
+  protected readonly _draw = (time: number, frame?: XRFrame): void => {
+    // The window's own, before the headset takes over
+    if (!frame || !this._cockpit) return;
+
+    this._frames += 1;
+    this._cockpit.track(frame, time);
+    advance(time, true, this._store.getState());
+  };
+
+  /** While the headset's own menu is open, nobody flies. */
+  protected readonly _pause = (): void => {
+    if (this._session?.visibilityState !== "visible" && isFlying()) {
+      useDogfight.setState({ isPaused: true });
+    }
+  };
+
+  /** Gives the page back. The headset can end it too, without a word before. */
+  protected readonly _leave = (): void => {
+    const state = this._store.getState();
+    const renderer = state.renderer as WebGPURenderer;
+    const cockpit = this._cockpit;
+
+    this._session = null;
+    this._cockpit = null;
+    renderer.xr.enabled = false;
+    void renderer.setAnimationLoop(null);
+    if (cockpit) {
+      state.scene.remove(cockpit);
+      cockpit.dispose();
+    }
+    if (isFlying()) useDogfight.setState({ isPaused: true });
+    useVr.setState({ isOpen: false });
+    state.setFrameloop("always");
+    this._tell();
+  };
+
+  protected _tell(): void {
+    const seconds = (performance.now() - this._beganAt) / 1000;
+
+    if (this._frames === 0) return;
+
+    record("dogfight-vr", {
+      seconds: Math.round(seconds),
+      framesPerSecond: Math.round(this._frames / seconds),
+    });
+    this._frames = 0;
+  }
+
+  protected _giveUp(): void {
+    useVr.setState({ hasFailed: true });
+    // Its end gives the page back
+    if (this._session) void this._session.end();
+    else useVr.setState({ isOpen: false });
+  }
+}

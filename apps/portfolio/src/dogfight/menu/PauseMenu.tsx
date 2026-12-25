@@ -3,6 +3,7 @@ import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
 import { ControlsMenu } from "./controls/ControlsMenu";
 import { SoundKey } from "./SoundKey";
+import { VrKey } from "./VrKey";
 
 /** The menu over a fight. Only training waits behind it. */
 export const PauseMenu: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
@@ -21,6 +22,7 @@ export const PauseMenu: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
           Give up
         </button>
       </div>
+      <VrKey />
       <ControlsMenu />
       <SoundKey />
     </main>

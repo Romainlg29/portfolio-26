@@ -5,7 +5,7 @@ import { HitMark } from "./HitMark";
 import { HoldSign } from "./HoldSign";
 import { paintFight } from "./paintFight";
 import { paintFlight } from "./paintFlight";
-import { Scope } from "./Scope";
+import { Scope, type Visor } from "./Scope";
 import { Strain } from "./Strain";
 
 /** Thin lines are as sharp at this, and a phone has three times as many. */
@@ -21,6 +21,7 @@ export class HeadUpDisplay {
   protected readonly _hitMark = new HitMark();
   protected readonly _holdSign = new HoldSign();
   protected _scope: Scope | null = null;
+  protected _worn: Scope | null = null;
 
   constructor(combat: Combat) {
     this._combat = combat;
@@ -40,8 +41,19 @@ export class HeadUpDisplay {
     this._scope = context ? new Scope(context) : null;
   }
 
+  /** What the load takes of the sight, from -1, all red, to 1, all dark. */
+  get loss(): number {
+    return this._strain.loss;
+  }
+
+  /** Draws on a visor in the scene in place of the page's canvas, or no more. */
+  wear(visor: Visor | null): void {
+    this._worn = visor ? new Scope(visor.context, visor) : null;
+  }
+
   draw(camera: PerspectiveCamera, seconds: number): void {
-    const { _scope: scope, _combat: combat, _strain: strain } = this;
+    const { _combat: combat, _strain: strain } = this;
+    const scope = this._worn ?? this._scope;
     const { stage } = useDogfight.getState();
 
     if (!scope) return;
@@ -56,7 +68,8 @@ export class HeadUpDisplay {
     }
 
     strain.advance(combat.own.loadFactor, seconds);
-    strain.paint(scope);
+    // Before a head it is round, and wider than the visor
+    if (!this._worn) strain.paint(scope);
     paintFlight(scope, combat);
     paintFight(scope, combat, combat.view);
     if (combat.view.foe) this._hitMark.watch(combat.view.foe.airframe);

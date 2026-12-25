@@ -2,6 +2,7 @@ import { useLoadout } from "@/jet/hardpoints";
 import type { Rules } from "../flight/Rules";
 import { Controller } from "../input/Controller";
 import { Keyboard } from "../input/Keyboard";
+import { isInVr } from "../vr/useVr";
 import { MouseLook } from "../input/MouseLook";
 import { type Action, PilotInput } from "../input/PilotInput";
 import { TouchPad } from "../input/TouchPad";
@@ -91,13 +92,13 @@ export class Dogfight {
     });
     this._send(wish, loadout);
     // Training is on at once, so the press that asked for it gives the mouse
-    if (isFlying()) this.mouse.take();
+    if (isFlying()) this._giveMouse();
   }
 
   /** Goes on from the menu over a fight. */
   goOn(): void {
     useDogfight.setState({ isPaused: false });
-    this.mouse.take();
+    this._giveMouse();
   }
 
   /** Looks for nobody any more. */
@@ -127,6 +128,11 @@ export class Dogfight {
     this._input.dispose();
     this._server?.close();
     this._training.close();
+  }
+
+  /** In a headset there is nothing to look round for with it. */
+  protected _giveMouse(): void {
+    if (!isInVr()) this.mouse.take();
   }
 
   protected _send(wish: Wish, loadout: Loadout): void {

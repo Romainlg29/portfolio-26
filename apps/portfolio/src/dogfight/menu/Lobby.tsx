@@ -1,31 +1,17 @@
 import { type FC, type SubmitEvent, useCallback } from "react";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
-import type { Refusal, Skill } from "../net/messages";
+import type { Skill } from "../net/messages";
 import { FireRule } from "./FireRule";
 import { GroundCredits } from "./GroundCredits";
 import { ControlsMenu } from "./controls/ControlsMenu";
 import { NoticeKey } from "./NoticeKey";
 import { Leaderboard } from "./Leaderboard";
 import { SoundKey } from "./SoundKey";
+import { LONG_WAIT_SECONDS, REFUSALS, SKILLS } from "./lobbyWords";
+import { VrKey } from "./VrKey";
 
 type LobbyProps = { dogfight: Dogfight };
-
-const SKILLS: readonly { skill: Skill; name: string }[] = [
-  { skill: "rookie", name: "Rookie" },
-  { skill: "veteran", name: "Veteran" },
-  { skill: "ace", name: "Ace" },
-];
-
-const REFUSALS: Readonly<Record<Refusal, string>> = {
-  unclear: "This page is out of date. Reload it.",
-  badLoadout: "What hangs on the jet does not fit. Change it in the hangar.",
-  alreadyFighting: "You are in a fight already.",
-  noSuchCode: "No one is waiting under that code.",
-  tooMany: "Too many tries. Wait a minute.",
-  takenOver: "You have come in from another page. Reload this one to fly here.",
-  unavailable: "The server has trouble. Try again in a while.",
-};
 
 const TrainingKey: FC<LobbyProps & { skill: Skill; name: string }> = ({
   dogfight,
@@ -62,9 +48,6 @@ const PilotCard: FC<LobbyProps> = ({ dogfight }) => {
     </p>
   );
 };
-
-/** Nobody has come by then, and a bot is offered. */
-const LONG_WAIT_SECONDS = 20;
 
 /** A fight with a bot, until somebody comes: that one goes first then. */
 const FillIn: FC<LobbyProps> = ({ dogfight }) => {
@@ -193,6 +176,7 @@ export const Lobby: FC<LobbyProps> = ({ dogfight }) => {
           {REFUSALS[refusal]}
         </p>
       )}
+      <VrKey />
       <Opponents dogfight={dogfight} />
       <section>
         <h2>Training</h2>
