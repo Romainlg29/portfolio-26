@@ -28,10 +28,16 @@ pub enum FromPilot {
         #[serde(default)]
         skill: Skill,
         loadout: Option<LoadoutRequest>,
+        /// Nobody can fire before the merge
+        #[serde(default)]
+        is_fire_held: bool,
     },
     /// Opens a fight for a friend, who joins it by its code
     Host {
         loadout: Option<LoadoutRequest>,
+        /// Nobody can fire before the merge, neither the host nor the guest
+        #[serde(default)]
+        is_fire_held: bool,
     },
     Join {
         code: String,
@@ -192,7 +198,11 @@ mod tests {
         assert!(matches!(serde_json::from_str(queue), Ok(FromPilot::Queue { loadout: Some(_) })));
         assert!(matches!(
             serde_json::from_str(r#"{ "type": "train" }"#),
-            Ok(FromPilot::Train { skill: Skill::Rookie, .. })
+            Ok(FromPilot::Train { skill: Skill::Rookie, is_fire_held: false, .. })
+        ));
+        assert!(matches!(
+            serde_json::from_str(r#"{ "type": "host", "isFireHeld": true }"#),
+            Ok(FromPilot::Host { is_fire_held: true, .. })
         ));
     }
 }

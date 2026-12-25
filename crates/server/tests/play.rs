@@ -232,6 +232,27 @@ async fn a_friend_joins_by_the_code_and_nothing_is_at_stake() {
 }
 
 #[tokio::test]
+async fn an_invitation_holds_the_fire_of_both() {
+    let server = Server::start().await;
+    let (mut host, mut guest) = (server.join(None).await, server.join(None).await);
+    host.say(json!({ "type": "host", "isFireHeld": true })).await;
+    let code = host.hear("hosting").await["code"].clone();
+    guest.say(json!({ "type": "join", "code": code })).await;
+
+    for pilot in [&mut host, &mut guest] {
+        assert!(pilot.hear("view").await["holdSeconds"].is_number());
+        pilot.say(json!({ "type": "leave" })).await;
+        pilot.hear("ended").await;
+    }
+
+    // Ranked fights are the same for all, whatever a page asks for
+    host.say(json!({ "type": "queue", "isFireHeld": true })).await;
+    guest.say(json!({ "type": "queue" })).await;
+    assert_eq!(host.hear("matched").await["mode"], "ranked");
+    assert_eq!(host.hear("view").await["holdSeconds"], Value::Null);
+}
+
+#[tokio::test]
 async fn comes_back_into_a_fight_after_the_line_was_cut() {
     let server = Server::start().await;
     let (mut one, mut two) = (server.join(None).await, server.join(None).await);

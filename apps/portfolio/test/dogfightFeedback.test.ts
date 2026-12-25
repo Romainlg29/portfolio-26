@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { Quaternion, Vector3 } from "three";
 import type { Combat } from "@/dogfight/combat/Combat";
 import { HitMark } from "@/dogfight/hud/HitMark";
+import { HoldSign } from "@/dogfight/hud/HoldSign";
 import type { Scope } from "@/dogfight/hud/Scope";
+import type { View } from "@/dogfight/net/messages";
 import { bearingOf } from "@/dogfight/sound/bearingOf";
 
 const UP = new Vector3(0, 1, 0);
@@ -71,6 +73,38 @@ describe("what the other jet has lost", () => {
     mark.reset();
     mark.watch(wingless);
     expect(drawnBy(mark).words).toBe(1);
+  });
+});
+
+describe("the sign that fire is held", () => {
+  const viewOf = (holdSeconds: number | null) => ({ holdSeconds }) as View;
+  const saidBy = (sign: HoldSign, view: View): readonly string[] => {
+    const words: string[] = [];
+    const scope = { text: (word: string) => void words.push(word) };
+
+    sign.paint(scope as unknown as Scope, view);
+
+    return words;
+  };
+
+  it("counts down, and then says for a moment that the fight is on", () => {
+    const sign = new HoldSign();
+
+    sign.advance(viewOf(31.2), 0.1);
+    expect(saidBy(sign, viewOf(31.2))).toEqual(["HOLD FIRE 32"]);
+
+    sign.advance(viewOf(null), 0.1);
+    expect(saidBy(sign, viewOf(null))).toEqual(["FIGHT'S ON"]);
+
+    sign.advance(viewOf(null), 3);
+    expect(saidBy(sign, viewOf(null))).toEqual([]);
+  });
+
+  it("says nothing in a fight that is free from the start", () => {
+    const sign = new HoldSign();
+
+    sign.advance(viewOf(null), 0.1);
+    expect(saidBy(sign, viewOf(null))).toEqual([]);
   });
 });
 

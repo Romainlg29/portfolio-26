@@ -73,7 +73,7 @@ const paintLead = (scope: Scope, { own, foe, toFoe }: Combat): void => {
 
 const paintBox = (
   scope: Scope,
-  { lock, weapon }: View["you"],
+  { you: { lock, weapon }, holdSeconds }: View,
   meters: number,
 ) => {
   const { x, y } = spot;
@@ -96,7 +96,7 @@ const paintBox = (
     ]);
   }
   if (lock > 0) scope.ring({ x, y }, 27, "green", lock);
-  if (lock >= 1 && isLit()) {
+  if (lock >= 1 && holdSeconds === null && isLit()) {
     scope.text(
       "SHOOT",
       { x, y: y - 40 * scope.scale },
@@ -138,7 +138,7 @@ const paintFoe = (scope: Scope, combat: Combat, view: View): void => {
     -closing.subVectors(foe.velocity, own.velocity).dot(toFoe) / (meters || 1);
   const { scale } = scope;
 
-  paintBox(scope, view.you, meters);
+  paintBox(scope, view, meters);
   scope.text(
     `${(meters * NAUTICAL_MILES).toFixed(1)} NM`,
     { x: x + 26 * scale, y: y + 14 * scale },

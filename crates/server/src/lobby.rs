@@ -8,7 +8,7 @@ use crate::queue::{Queue, Ticket};
 use crate::records::{Pilot, PilotId, Records};
 use crate::stakes::Stakes;
 use combat::bot::{Bot, Skill};
-use combat::fight::Side;
+use combat::fight::{Fight, Side};
 use combat::loadout::Loadout;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -27,12 +27,18 @@ const ROUNDS_BETWEEN_WORDS: u32 = 6;
 const BETWEEN_LOOKS: Duration = Duration::from_secs(1);
 const BETWEEN_CLEARINGS: Duration = Duration::from_secs(24 * 60 * 60);
 
+/// A fight that waits for whoever has its code.
+struct Invitation {
+    host: Ticket,
+    is_fire_held: bool,
+}
+
 #[derive(Default)]
 struct Hall {
     lines: HashMap<PilotId, Line>,
     queue: Queue,
     /// Open fights by their codes
-    hosts: HashMap<String, Ticket>,
+    invitations: HashMap<String, Invitation>,
     seats: HashMap<PilotId, Seat>,
     stakes: Stakes,
 }
@@ -70,14 +76,19 @@ impl Hall {
 
     /// Those who look for a fight themselves, or are in one.
     fn busy(&self) -> Vec<PilotId> {
-        let waiting = self.queue.waiting().iter().chain(self.hosts.values()).map(|ticket| ticket.pilot.id);
+        let hosts = self.invitations.values().map(|invitation| &invitation.host);
+        let waiting = self.queue.waiting().iter().chain(hosts).map(|ticket| ticket.pilot.id);
 
         waiting.chain(self.seats.keys().copied().filter(|pilot| self.is_bound(*pilot))).collect()
     }
 
     fn stop_waiting(&mut self, pilot: PilotId) {
         self.queue.leave(pilot);
-        self.hosts.retain(|_, ticket| ticket.pilot.id != pilot);
+        self.withdraw_invitation(pilot);
+    }
+
+    fn withdraw_invitation(&mut self, pilot: PilotId) {
+        self.invitations.retain(|_, invitation| invitation.host.pilot.id != pilot);
     }
 }
 
@@ -145,7 +156,7 @@ impl Lobby {
             return Err(Refusal::AlreadyFighting);
         }
 
-        hall.hosts.retain(|_, ticket| ticket.pilot.id != pilot.id);
+        hall.withdraw_invitation(pilot.id);
         let line = hall.lines.get(&pilot.id).cloned();
         hall.queue.enter(Ticket { pilot, loadout, address, since: Instant::now() });
 
@@ -160,7 +171,13 @@ impl Lobby {
         self.hall().stop_waiting(pilot);
     }
 
-    pub fn train(&self, pilot: Pilot, loadout: Loadout, skill: Skill) -> Result<(), Refusal> {
+    pub fn train(
+        &self,
+        pilot: Pilot,
+        loadout: Loadout,
+        skill: Skill,
+        is_fire_held: bool,
+    ) -> Result<(), Refusal> {
         let mut hall = self.hall();
 
         if hall.seats.contains_key(&pilot.id) {
@@ -173,13 +190,14 @@ impl Lobby {
             callsign: format!("Simulator, {skill:?}"),
         };
         let contenders = [Contender::Pilot { pilot, line }, bot];
-        self.start(&mut hall, Mode::Training, contenders, [loadout, Loadout::default()]);
+        let fight = new_fight([loadout, Loadout::default()], is_fire_held);
+        self.start(&mut hall, Mode::Training, contenders, fight);
 
         Ok(())
     }
 
     /// Opens a fight for whoever has the code that comes back.
-    pub fn host(&self, pilot: Pilot, loadout: Loadout) -> Result<String, Refusal> {
+    pub fn host(&self, pilot: Pilot, loadout: Loadout, is_fire_held: bool) -> Result<String, Refusal> {
         let mut hall = self.hall();
 
         if hall.is_bound(pilot.id) {
@@ -191,11 +209,12 @@ impl Lobby {
             let letter = |_| LETTERS[rand::random_range(0..LETTERS.len())] as char;
             let code: String = (0..CODE_LENGTH).map(letter).collect();
 
-            if !hall.hosts.contains_key(&code) {
+            if !hall.invitations.contains_key(&code) {
                 break code;
             }
         };
-        hall.hosts.insert(code.clone(), Ticket { pilot, loadout, address: None, since: Instant::now() });
+        let host = Ticket { pilot, loadout, address: None, since: Instant::now() };
+        hall.invitations.insert(code.clone(), Invitation { host, is_fire_held });
 
         Ok(code)
     }
@@ -209,19 +228,19 @@ impl Lobby {
         }
 
         // One's own code is for somebody else
-        if hall.hosts.get(&code).is_none_or(|host| host.pilot.id == pilot.id) {
+        if hall.invitations.get(&code).is_none_or(|invitation| invitation.host.pilot.id == pilot.id) {
             return Err(Refusal::NoSuchCode);
         }
 
-        let host = hall.hosts.remove(&code).ok_or(Refusal::NoSuchCode)?;
+        let Invitation { host, is_fire_held } = hall.invitations.remove(&code).ok_or(Refusal::NoSuchCode)?;
         let guest = Ticket { pilot, loadout, address: None, since: Instant::now() };
-        self.match_up(&mut hall, Mode::Friendly, [host, guest]);
+        self.match_up(&mut hall, Mode::Friendly, [host, guest], is_fire_held);
 
         Ok(())
     }
 
     /// Brings two who are here into a fight, and out of whatever they did meanwhile.
-    fn match_up(&self, hall: &mut Hall, mode: Mode, tickets: [Ticket; 2]) {
+    fn match_up(&self, hall: &mut Hall, mode: Mode, tickets: [Ticket; 2], is_fire_held: bool) {
         let [one, two] = tickets;
         // Whoever leaves takes their ticket along, so both have a line
         let lines = [&one, &two].map(|ticket| hall.lines.get(&ticket.pilot.id).cloned());
@@ -239,15 +258,15 @@ impl Lobby {
             Contender::Pilot { pilot: one.pilot, line: line_one },
             Contender::Pilot { pilot: two.pilot, line: line_two },
         ];
-        self.start(hall, mode, contenders, [one.loadout, two.loadout]);
+        self.start(hall, mode, contenders, new_fight([one.loadout, two.loadout], is_fire_held));
     }
 
-    fn start(&self, hall: &mut Hall, mode: Mode, contenders: [Contender; 2], loadouts: [Loadout; 2]) {
+    fn start(&self, hall: &mut Hall, mode: Mode, contenders: [Contender; 2], fight: Fight) {
         let pilots = [&contenders[0], &contenders[1]].map(|contender| match contender {
             Contender::Pilot { pilot, line } => Some((pilot.id, line.clone())),
             Contender::Bot { .. } => None,
         });
-        let (arena, seats) = Arena::new(self.next_number(), mode, contenders, loadouts, self.clone());
+        let (arena, seats) = Arena::new(self.next_number(), mode, contenders, fight, self.clone());
 
         for (pilot, seat) in pilots.into_iter().zip(seats) {
             if let Some((pilot, line)) = pilot {
@@ -294,7 +313,8 @@ impl Lobby {
 
             for pair in hall.queue.pair(now) {
                 let mode = hall.stakes.decide(&pair, now);
-                self.match_up(&mut hall, mode, pair);
+                // All ratings are won by the same rules
+                self.match_up(&mut hall, mode, pair, false);
             }
 
             if round % ROUNDS_BETWEEN_WORDS == 0 {
@@ -359,4 +379,10 @@ impl Lobby {
     pub fn close(&self) {
         self.hall().lines.values().for_each(|line| line.direct(Directive::Close(ToPilot::Closing)));
     }
+}
+
+fn new_fight(loadouts: [Loadout; 2], is_fire_held: bool) -> Fight {
+    let fight = Fight::new(loadouts, rand::random());
+
+    if is_fire_held { fight.with_fire_held() } else { fight }
 }
