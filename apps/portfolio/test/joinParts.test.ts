@@ -143,6 +143,7 @@ describe("the light on a part", () => {
 
     expect(shadeAt!(new Vector3(0, -0.6, 5), down)).toBeLessThan(0.5);
     expect(shadeAt!(new Vector3(0, -0.6, -3), down)).toBe(1);
+    expect(shadeAt!(new Vector3(-3, -0.2, 5), down)).toBe(1);
     expect(shadeAt!(new Vector3(0, 0.6, 5), up)).toBe(1);
   });
 

@@ -75,6 +75,8 @@ const BAY_DOOR_INSIDE_SHARE = 0.15;
 
 /** The belly behind the bay, between the engines: where it starts, in metres. */
 const TAIL_BELLY = { start: 2.2, end: 3.6 };
+/** Out from the jet's middle: past the engines, a wing keeps its light. */
+const TAIL_BELLY_SIDE = { start: 1.1, end: 1.7 };
 /**
  * Of the hangar's light, what comes to it. It climbs towards the tail, so the
  * strips behind the jet would graze it, had the floor under it not been dark.
@@ -192,12 +194,18 @@ const gearDoorOutside = (name: string): PartLight => ({
 
 const skinLight: PartLight = {
   share: 1,
-  shadeAt: ({ z }, normal) =>
+  shadeAt: ({ x, z }, normal) =>
     MathUtils.lerp(
       1,
       TAIL_BELLY_SHARE,
       MathUtils.smoothstep(z, TAIL_BELLY.start, TAIL_BELLY.end) *
-        MathUtils.smoothstep(-normal.y, 0.6, 0.9),
+        MathUtils.smoothstep(-normal.y, 0.6, 0.9) *
+        (1 -
+          MathUtils.smoothstep(
+            Math.abs(x),
+            TAIL_BELLY_SIDE.start,
+            TAIL_BELLY_SIDE.end,
+          )),
     ),
 };
 
