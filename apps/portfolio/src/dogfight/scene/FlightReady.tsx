@@ -6,13 +6,14 @@ import { compilePasses } from "@/scene/rehearse";
 import type { Ground } from "../ground";
 
 /**
- * The other jet's flames read how far off the picture behind them is. Until a
- * frame was drawn there is no such texture, and what WebGPU then refuses, three
- * takes for the pipeline that it is just making: often the sky's. The frames
- * drawn unseen make theirs, so they show the flames that are out too.
+ * Flames, and the glare of flares, read how far off the picture behind them is.
+ * Until a frame was drawn there is no such texture, and what WebGPU then
+ * refuses, three takes for the pipeline that it is just making: often the
+ * sky's. The frames drawn unseen make theirs, so they show those that are out
+ * too.
  */
-const isFlame = ({ userData }: Object3D): boolean =>
-  "afterburnerBatch" in userData;
+const isFlame = ({ name, userData }: Object3D): boolean =>
+  "afterburnerBatch" in userData || name === "CountermeasuresGlare";
 
 const showFlames = (scene: Object3D): void =>
   scene.traverse((object) => {
