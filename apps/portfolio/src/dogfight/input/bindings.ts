@@ -53,8 +53,11 @@ export const defaultBindings: Bindings = {
 /** Always opens the menu, for there to be a way to it whatever is changed. */
 export const MENU_KEY = "Escape";
 
-/** Kept for the browser, the system and the Tab that goes through the menus. */
-const RESERVED = /^(?:Escape|Tab|Control|Alt|Meta|OS|ContextMenu|$)/;
+/**
+ * Kept for the system and the Tab that goes through the menus. While a Mac's
+ * command key is down, no other key says that it is let go of.
+ */
+const RESERVED = /^(?:Escape|Tab|Meta|OS|ContextMenu|$)/;
 
 export const canBind = (code: string): boolean => !RESERVED.test(code);
 

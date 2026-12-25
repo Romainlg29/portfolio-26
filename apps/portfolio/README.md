@@ -535,7 +535,9 @@ README has the protocol.
 - `input/bindings.ts` is the one table of what each command is on: keys by their
   place, the mouse's buttons and its wheel. `ControlsMenu` changes it, and it is
   kept in `dogfight-controls` and read with care (`useControls`). A key is on one
-  command only, and Escape always opens the menu.
+  command only, and Escape always opens the menu. Ctrl and Alt can be used, and
+  what is pressed with them then is no shortcut, but for the few that a browser
+  keeps: Ctrl and W asks before it closes the page.
 
 At first it is as below. The mouse's buttons and its wheel are free.
 
