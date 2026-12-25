@@ -6,13 +6,12 @@ import { AgXToneMapping } from "three";
 import { useQuality } from "@/quality";
 import { useRoute } from "@/router";
 import { LoadedScene } from "@/scene/LoadedScene";
-import { record } from "@/stats/record";
 import { createSteadyClock } from "@/scene/SteadyClock";
 import { useInstance } from "@/scene/useInstance";
 import { createRenderer } from "./createRenderer";
 import { showHangar } from "./loadingScreen";
 import { Overlay } from "./Overlay";
-import { showView } from "./view";
+import { leaveBrokenHangar } from "./view";
 
 const Hardpoints = lazy(async () => {
   const { HardpointPanel } = await import("@/jet/panel");
@@ -49,9 +48,7 @@ class HangarBoundary extends Component<{ children: ReactNode }> {
   }
 
   override componentDidCatch(error: unknown): void {
-    console.error("The hangar broke: showing the text.", error);
-    record("hangar-failed", { reason: String(error).slice(0, 200) });
-    void showView("text");
+    void leaveBrokenHangar(error);
   }
 
   override render(): ReactNode {
