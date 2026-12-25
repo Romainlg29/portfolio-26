@@ -1,6 +1,7 @@
 import type { PerspectiveCamera } from "three";
 import type { Combat } from "../combat/Combat";
 import { useDogfight } from "../combat/useDogfight";
+import { HitMark } from "./HitMark";
 import { paintFight } from "./paintFight";
 import { paintFlight } from "./paintFlight";
 import { Scope } from "./Scope";
@@ -16,10 +17,18 @@ const MOST_PIXEL_RATIO = 2;
 export class HeadUpDisplay {
   protected readonly _combat: Combat;
   protected readonly _strain = new Strain();
+  protected readonly _hitMark = new HitMark();
   protected _scope: Scope | null = null;
 
   constructor(combat: Combat) {
     this._combat = combat;
+  }
+
+  /** Listens to the fight. Returns how to stop. */
+  connect(): () => void {
+    return this._combat.onEvent((event, { side }) =>
+      this._hitMark.take(event, side),
+    );
   }
 
   /** Draws on a canvas from now on, or on none. */
@@ -38,6 +47,7 @@ export class HeadUpDisplay {
     scope.begin(camera, Math.min(devicePixelRatio, MOST_PIXEL_RATIO));
     if (stage !== "fight" || !combat.view) {
       strain.reset();
+      this._hitMark.reset();
 
       return;
     }
@@ -46,5 +56,7 @@ export class HeadUpDisplay {
     strain.paint(scope);
     paintFlight(scope, combat);
     paintFight(scope, combat, combat.view);
+    this._hitMark.advance(seconds);
+    this._hitMark.paint(scope, combat);
   }
 }

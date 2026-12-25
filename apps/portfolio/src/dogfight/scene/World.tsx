@@ -17,6 +17,7 @@ import { MissileBodies } from "./MissileBodies";
 import { Particles } from "./Particles";
 import { PilotCamera } from "./PilotCamera";
 import { Sea } from "./Sea";
+import { Wisps } from "./Wisps";
 import { SkyDome } from "./SkyDome";
 
 /** The server's clock does not wait, so neither does this one for long. */
@@ -51,6 +52,7 @@ export const World: FC<WorldProps> = ({ dogfight, display }) => {
   const sea = useInstance(() => new Sea(), []);
   const clouds = useInstance(() => new Clouds(count), [count]);
   const particles = useInstance(() => new Particles(most), [most]);
+  const wisps = useInstance(() => new Wisps(), []);
   const missiles = useInstance(() => new MissileBodies(), []);
   const effects = useInstance(
     () => new Effects(particles, combat, smokeEveryMeters),
@@ -60,6 +62,7 @@ export const World: FC<WorldProps> = ({ dogfight, display }) => {
 
   useEffect(() => lightScene(scene, renderer), [scene, renderer]);
   useEffect(() => effects.connect(), [effects]);
+  useEffect(() => display.connect(), [display]);
   useEffect(() => showEnding(effects, dogfight), [effects, dogfight]);
 
   useFrame(({ camera }, delta) => {
@@ -76,6 +79,7 @@ export const World: FC<WorldProps> = ({ dogfight, display }) => {
     seat.place(camera as PerspectiveCamera, seconds);
     sea.follow(position, seconds);
     clouds.follow(position, seconds);
+    wisps.follow(combat.own);
     particles.follow(position, seconds);
     effects.advance(stage === "fight" ? seconds : 0);
     missiles.follow(combat);
@@ -87,6 +91,7 @@ export const World: FC<WorldProps> = ({ dogfight, display }) => {
       <primitive object={sky} />
       <primitive object={sea} />
       <primitive object={clouds} />
+      <primitive object={wisps} />
       <primitive object={particles} />
       <primitive object={missiles} />
     </>

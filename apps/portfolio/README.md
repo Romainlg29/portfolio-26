@@ -481,16 +481,17 @@ A Markdown file in `content/articles`: see the README there.
 hangar loads nothing of it. The rules and the server are in `crates`, whose
 README has the protocol.
 
-| Folder   | What it holds                                                              |
-| -------- | -------------------------------------------------------------------------- |
-| `flight` | The rules as WebAssembly, the visitor's jet ahead of the server, the other |
-| `net`    | The server's words, the line to it, and training without it                |
-| `input`  | Keys, controllers and touch, as one pair of hands                          |
-| `combat` | One fight as the page has it, which the three below read                   |
-| `scene`  | Sky, sea, clouds, jets, missiles, and what they leave in the air           |
-| `hud`    | The head-up display, and what the load does to the eyes                    |
-| `sound`  | The engines, the air, the gun and the tones                                |
-| `menu`   | The pages laid over it                                                     |
+| Folder    | What it holds                                                              |
+| --------- | -------------------------------------------------------------------------- |
+| `flight`  | The rules as WebAssembly, the visitor's jet ahead of the server, the other |
+| `net`     | The server's words, the line to it, and training without it                |
+| `input`   | Keys, controllers and touch, as one pair of hands                          |
+| `combat`  | One fight as the page has it, which the three below read                   |
+| `scene`   | Sky, sea, clouds, jets, missiles, and what they leave in the air           |
+| `hud`     | The head-up display, and what the load does to the eyes                    |
+| `sound`   | The engines, the air, the gun and the tones                                |
+| `menu`    | The pages laid over it                                                     |
+| `notices` | Being told of who looks for a fight, with the page closed too              |
 
 - The jet answers at once. `OwnJet` flies it by the server's own rules, compiled
   from `crates/page`, and each view from the server puts it right: what was held
@@ -499,7 +500,20 @@ README has the protocol.
 - The other jet and the missiles are shown where they will be when the server
   takes in what is held now (`Follower`), so whoever aims at what they see hits.
 - Whatever is put right drifts there in a tenth of a second (`Correction`).
+- What the other jet has under its wings and whether its bay stands open come with
+  each view, and `OtherStores` draws them: its model is made to fly and has none.
+- Sounds outside come from their side of the pilot's head (`bearingOf`).
+- `PictureScale` draws coarser while frames are late, down to 0.6 of the finest,
+  and tries a finer picture again later. Where that makes nothing faster it stays
+  sharp. The visor is a canvas of its own and is always sharp.
+- `Leaderboard` shows the ten best pilots, from the combat server's
+  `/v1/leaderboard`.
+- `src/dogfight/stats` only listens to the fight, as `src/stats` does to the
+  hangar.
 - Training is a whole fight in the page (`TrainingLine`): no server is needed.
+- `Notices` subscribes the browser, which keeps it, and tells the server at each
+  visit. `public/dogfight-notices.js` is the worker that shows a notice. An
+  iPhone allows them only from its Home Screen, hence `dogfight.webmanifest`.
 - After a change to `crates/combat` or `crates/page`, `pnpm rules` compiles them
   again. It needs Rust. `rules.wasm` is committed, and a test tells when it is
   outdated.
@@ -526,8 +540,8 @@ elsewhere turns the head.
 
 `src/stats` tells Rybbit what is done in the hangar and how it runs. It is
 fetched after the first picture and only listens to the stores, so nothing else
-knows that it is there. A local copy sends nothing: `index.html` leaves the
-script out. Page views and errors are Rybbit's own.
+knows that it is there. A local copy sends nothing: `vite/analytics.ts` puts the
+script into both pages, and it leaves itself out there. Page views and errors are Rybbit's own.
 
 | Event                                                                           | Tells                                                                                                                        |
 | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -540,6 +554,8 @@ script out. Page views and errors are Rybbit's own.
 | `canopy`, `weapon-bay`, `jet-light`, `control-check`, `jet-side`, `bench-group` | What is tried of the jet                                                                                                     |
 | `store`, `loadout`                                                              | What is hung on it                                                                                                           |
 | `cockpit-page`, `cockpit-switch`, `radar-lock`, `keypad`, `ejected`             | What is tried in the seat                                                                                                    |
+| `dogfight-ready`, `dogfight-wait`, `dogfight-left`                              | Seconds to load, how long one waited for somebody, and where one left the dogfight                                           |
+| `dogfight-started`, `dogfight-ended`                                            | Against whom, how it ended and after how long, and what was launched and hit                                                 |
 | `link`, `sound`, `red-button`                                                   | Links on the monitors, the sound, the desk's button                                                                          |
 
 `radar-lock` waits for a flight: no radar locks on in the hangar. No event has

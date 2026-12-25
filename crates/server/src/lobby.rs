@@ -1,6 +1,7 @@
 //! Who is here, who waits, and who fights whom.
 use crate::arena::{Arena, Contender, Directive, FightId, Line, Seat};
 use crate::guard::Guard;
+use crate::notices::Notices;
 use crate::protocol::{Mode, Refusal, ToPilot};
 use crate::queue::{Queue, Ticket};
 use crate::records::{Pilot, PilotId, Records};
@@ -8,7 +9,7 @@ use combat::bot::{Bot, Skill};
 use combat::fight::Side;
 use combat::loadout::Loadout;
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -21,6 +22,9 @@ const CODE_LENGTH: usize = 6;
 const BETWEEN_ROUNDS: Duration = Duration::from_millis(500);
 /// Each pilot who waits hears of it once in this many rounds.
 const ROUNDS_BETWEEN_WORDS: u32 = 6;
+const BETWEEN_LOOKS: Duration = Duration::from_secs(1);
+/// Who finds somebody at once, or thinks better of it, is no news to anybody else.
+const NEWS_AFTER: Duration = Duration::from_secs(10);
 const BETWEEN_CLEARINGS: Duration = Duration::from_secs(24 * 60 * 60);
 
 #[derive(Default)]
@@ -36,6 +40,7 @@ struct Inner {
     hall: Mutex<Hall>,
     records: Records,
     guard: Guard,
+    notices: Notices,
     /// Counts connections and fights, so that each has a number of its own
     numbers: AtomicU64,
 }
@@ -57,6 +62,24 @@ impl Hall {
         self.seats.get(&pilot).is_some_and(|seat| seat.mode != Mode::Training)
     }
 
+    /// Whoever has looked for an opponent for so long that others should know, by when
+    /// they began.
+    fn searches(&self, now: Instant) -> HashSet<(PilotId, Instant)> {
+        self.queue
+            .waiting()
+            .iter()
+            .filter(|ticket| now.duration_since(ticket.since) >= NEWS_AFTER)
+            .map(|ticket| (ticket.pilot.id, ticket.since))
+            .collect()
+    }
+
+    /// Those who look for a fight themselves, or are in one.
+    fn busy(&self) -> Vec<PilotId> {
+        let waiting = self.queue.waiting().iter().chain(self.hosts.values()).map(|ticket| ticket.pilot.id);
+
+        waiting.chain(self.seats.keys().copied().filter(|pilot| self.is_bound(*pilot))).collect()
+    }
+
     fn stop_waiting(&mut self, pilot: PilotId) {
         self.queue.leave(pilot);
         self.hosts.retain(|_, ticket| ticket.pilot.id != pilot);
@@ -64,8 +87,8 @@ impl Hall {
 }
 
 impl Lobby {
-    pub fn new(records: Records, guard: Guard) -> Self {
-        Self(Arc::new(Inner { hall: Mutex::default(), records, guard, numbers: AtomicU64::new(1) }))
+    pub fn new(records: Records, guard: Guard, notices: Notices) -> Self {
+        Self(Arc::new(Inner { hall: Mutex::default(), records, guard, notices, numbers: AtomicU64::new(1) }))
     }
 
     pub fn records(&self) -> &Records {
@@ -74,6 +97,10 @@ impl Lobby {
 
     pub fn guard(&self) -> &Guard {
         &self.0.guard
+    }
+
+    pub fn notices(&self) -> &Notices {
+        &self.0.notices
     }
 
     pub fn next_number(&self) -> u64 {
@@ -284,6 +311,39 @@ impl Lobby {
                     }
                 }
             }
+        }
+    }
+
+    /// Tells the subscribers once of each search that finds nobody at first.
+    pub async fn tell_of_searches(self) {
+        let mut looks = interval(BETWEEN_LOOKS);
+        looks.set_missed_tick_behavior(MissedTickBehavior::Skip);
+        let mut told = HashSet::new();
+
+        loop {
+            looks.tick().await;
+            let (searches, busy) = {
+                let hall = self.hall();
+
+                (hall.searches(Instant::now()), hall.busy())
+            };
+
+            if !searches.is_subset(&told) {
+                tokio::spawn(self.clone().tell_subscribers(busy));
+            }
+
+            told = searches;
+        }
+    }
+
+    async fn tell_subscribers(self, busy: Vec<PilotId>) {
+        match self.records().take_whom_to_tell(busy).await {
+            Ok(endpoints) if endpoints.is_empty() => {}
+            Ok(endpoints) => {
+                tracing::info!(subscribers = endpoints.len(), "telling of a search");
+                self.notices().send(self.records(), endpoints).await;
+            }
+            Err(error) => tracing::error!(%error, "could not find whom to tell"),
         }
     }
 

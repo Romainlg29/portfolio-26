@@ -202,8 +202,12 @@ impl Combatant {
         }
     }
 
+    pub fn is_bay_open(&self) -> bool {
+        self.bay_open_seconds > 0.0
+    }
+
     fn is_stealthy(&self) -> bool {
-        self.loadout.is_stealthy() && self.bay_open_seconds <= 0.0
+        self.loadout.is_stealthy() && !self.is_bay_open()
     }
 
     fn is_outside(&self) -> bool {

@@ -4,16 +4,30 @@ import { FrameTimes } from "./FrameTimes";
 import type { Properties } from "./record";
 import { record } from "./record";
 
+/** Where the visitor is, and how to hear of it when they go elsewhere. */
+export type Whereabouts = {
+  read: () => string;
+  subscribe: (listener: () => void) => () => void;
+};
+
+const hangarPlaces: Whereabouts = {
+  read: () => currentRoute().station,
+  subscribe: subscribeToRoute,
+};
+
 /**
  * Times the frames while anything moves, and tells of them by place: as the
  * visitor leaves it, or the page. A picture that is still draws none, which is
  * not a slow frame.
  * @param setup What the pictures are drawn with, told with each
  */
-export const watchFrames = (setup: Properties): (() => void) => {
+export const watchFrames = (
+  setup: Properties,
+  places: Whereabouts = hangarPlaces,
+): (() => void) => {
   const times = new FrameTimes();
   let last = 0;
-  let place = currentRoute().station;
+  let place = places.read();
 
   const tell = (): void => {
     const summary = times.read();
@@ -34,14 +48,14 @@ export const watchFrames = (setup: Properties): (() => void) => {
     });
   };
 
-  const onRoute = (): void => {
-    const { station } = currentRoute();
+  const onMove = (): void => {
+    const next = places.read();
 
-    if (station === place) return;
+    if (next === place) return;
 
     tell();
     times.clear();
-    place = station;
+    place = next;
   };
 
   const onVisibility = (): void => {
@@ -57,7 +71,7 @@ export const watchFrames = (setup: Properties): (() => void) => {
     addTail(() => {
       last = 0;
     }),
-    subscribeToRoute(onRoute),
+    places.subscribe(onMove),
   ];
 
   document.addEventListener("visibilitychange", onVisibility);
