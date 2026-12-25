@@ -13,7 +13,7 @@ import bpy
 
 from . import (
     baked, cables, clutter, desk, environment, export, layout, legends, lightmap, materials,
-    occlusion, rig, shell, states, stations, stills,
+    occlusion, rig, shell, states, stations, stills, tunnel,
 )
 
 TOOLS = Path(__file__).resolve().parent.parent
@@ -73,6 +73,7 @@ def model(jet, workspace):
     still = rig.Builder()
     shell.build(hangar_root, still, made["Hangar"])
     clutter.build(hangar_root, still, made["Hangar"])
+    tunnel.build(hangar_root, still, made["Hangar"])
     still.node("HANGAR_Static", made["Hangar"], hangar_root)
     desk.build(rig.empty("ROOT_Desk", matrix=layout.DESK), made["Desk"])
     cables.build(rig.empty("ROOT_Cables"), made["Cable"], belly_z)
@@ -89,9 +90,17 @@ def model(jet, workspace):
     bpy.ops.wm.save_as_mainfile(filepath=str(workspace / "hangar.blend"))
 
 
+def _without_floor_waves():
+    """The page makes the floor's waves itself: its normal map would be bytes for nothing."""
+    normal = materials.shader_of(bpy.data.materials["Floor"]).inputs["Normal"]
+    for link in list(normal.links):
+        bpy.data.materials["Floor"].node_tree.links.remove(link)
+
+
 def export_models(workspace, public):
     raw = workspace / "raw"
     raw.mkdir(exist_ok=True)
+    _without_floor_waves()
     states.show("lit")
     for name in ("hangar", "desk", "cables"):
         export.write(bpy.data.objects[f"ROOT_{name.capitalize()}"], raw / f"{name}.glb")

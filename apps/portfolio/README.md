@@ -141,9 +141,26 @@ the client: only the JSON it fetched is.
   by the nearer engine's, the room by the two as one, on the stronger's side.
   The floor reflects two plain cones for them (`ReflectedFlames`), drawn again
   only when the throttle has changed them.
+- Behind the nozzles stands the exhaust tunnel, as in a hush house (`TUNNEL`).
+  Its inside is no baked material: `TunnelMaterial` works out its holes, its
+  soot and its small lamps' pools from where a point is, without a texture, and
+  lights it by the fire. `burnTunnel` is all that a frame costs it, four
+  numbers: how far the fire has gone in, so the ribs light up one after the
+  other, how strong it is, how hot the lip still is, and a clock.
+- Its lit mouth throws light on the jet and the floor, and its frame shades what
+  is behind it (`mouthGlow`, `pastFrame`): both are inside `engineGlow`'s
+  branch, so with the engines off no pixel pays for them.
+- `LightUp` is what the moment of lighting adds: one flash of a quarter of a
+  second, never two within a second and a half, sparks, and more of the steam
+  that the spray ring gives (`TunnelPuffs`). The waves on the liner change its
+  light by less than a tenth: nothing here flashes three times a second (WCAG
+  2.3.1). After, the lip cools for some fifteen seconds, and asks for frames
+  only till then. With reduced motion there is no moment: the tunnel is lit, and
+  still.
 - How the flames look is `plumeLook.ts`: aeronautic's numbers, and two of its
-  shader hooks. One colours the gas and joins the diamonds by a thread of light;
-  the other shows the flame holder up a nozzle, in place of a white disc. The
+  shader hooks. One colours the gas, and lays out six diamonds by itself, each
+  shorter and dimmer than the last, for them to have a rhythm: `breathe` spaces
+  them by the reheat. The other shows the flame holder up a nozzle, in place of a white disc. The
   march's noise goes from pixel to pixel only (`ditherScale: 0`), as
   `readPlumes` can even that out, and not the comb it makes from place to place.
 - At `/bench` the left monitor shows a camera on the nozzles (`EngineCamera`):

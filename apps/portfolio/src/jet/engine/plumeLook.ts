@@ -10,6 +10,7 @@ import {
   min,
   mix,
   smoothstep,
+  uniform,
   vec3,
 } from "three/tsl";
 import type { Node } from "three/webgpu";
@@ -45,7 +46,7 @@ export const PROFILE = {
   exposure: 20,
   dryGlow: 0.035,
   coreScale: 0.62,
-  spreadScale: 0.8,
+  spreadScale: 0.62,
   shockRelaxation: 1.1,
   shockPersistence: 1.8,
   // Its noise from place to place would be a comb on the diamonds' edges. What
@@ -53,45 +54,96 @@ export const PROFILE = {
   ditherScale: 0,
 };
 
-/** The hot core that goes from a diamond to the next, in nozzle radii. */
-const CORE = { thinnest: 0.1, widest: 0.2, strength: 2.4 } as const;
-/** Between the diamonds it is this much dimmer than in them. */
-const CORE_BETWEEN = 0.35;
-/** Where in a cell a diamond is, behind the shock that starts it. */
-const DIAMOND_AT = 0.36;
-/** What each diamond loses to the one before it, in light and in width. */
-const FADING = { light: 0.6, width: 0.16 } as const;
+/** Of a nozzle's exit, how far behind it the first diamond is, and the next. */
+const FIRST_RADII = 1.7;
+const PITCH_RADII = { least: 2.1, most: 3.1 } as const;
+/** Each cell is this much shorter for every one before it. */
+const TIGHTENS = 0.045;
+/** A diamond: how long before and behind its middle, in cells, and how wide. */
+const DIAMOND = {
+  ahead: 0.36,
+  behind: 0.17,
+  wide: 0.5,
+  strength: 4.4,
+} as const;
+/** What each loses to the one before it, and after how many there is none. */
+const FADING = { light: 0.34, width: 0.1, last: 6 } as const;
+/** The hot thread the diamonds sit on, in nozzle radii. */
+const CORE = { width: 0.24, strength: 0.75 } as const;
+/** Farther on the fire is one long tongue, up to the tunnel. */
+const TONGUE = { starts: 2, full: 8, ends: 24, strength: 0.75 } as const;
+
+/** How far apart the diamonds are, in nozzle radii: more with the pressure. */
+const pitchRadii = uniform(PITCH_RADII.most);
 
 /**
- * The colours of a clean flame: a blue of burning gas that turns to a faint
- * pink, round a core as orange as its soot. aeronautic's own gives the shape
- * and the shocks; a thread of light joins them, as one jet has them all.
+ * Spaces the diamonds by the reheat, and has them come and go a little, as the
+ * pressure in the pipe does.
+ * @hot
+ */
+export const breathe = (reheatShare: number, seconds: number): void => {
+  const steady =
+    PITCH_RADII.least + (PITCH_RADII.most - PITCH_RADII.least) * reheatShare;
+
+  pitchRadii.value =
+    steady * (1 + 0.012 * Math.sin(seconds * 9.7) * Math.sin(seconds * 3.1));
+};
+
+/** The diamonds: lozenges sharp behind, each shorter and dimmer than the last. */
+const diamondsAt = (
+  behindExit: Node<"float">,
+  aside: Node<"float">,
+): Node<"float"> => {
+  const along = behindExit.sub(FIRST_RADII).div(pitchRadii);
+  const cells = along.mul(along.max(0).mul(TIGHTENS).add(1)).toVar();
+  const index = cells.add(0.5).floor().max(0).toVar();
+  const from = cells.sub(index);
+  const length = from
+    .greaterThan(0)
+    .select(from.div(DIAMOND.behind), from.div(-DIAMOND.ahead));
+  const width = exp(index.mul(-FADING.width)).mul(DIAMOND.wide);
+  const inside = length.add(aside.div(width)).oneMinus();
+
+  return inside
+    .max(0)
+    .pow(1.4)
+    .mul(exp(index.mul(-FADING.light)))
+    .mul(index.lessThan(FADING.last).select(1, 0))
+    .mul(DIAMOND.strength);
+};
+
+/**
+ * The colours of a clean flame: blue where the gas leaves, through a faint
+ * violet to the orange of its soot. aeronautic's own gives the shape and its
+ * turbulence; the diamonds are laid out here, for them to have a rhythm.
  */
 const colorFlame: Emission = (light, { x, radial, context: { jet } }) => {
-  const cells = x.div(jet.shockSpacing).sub(jet.firstDisk).toVar();
-  const down = max(cells, 0).toVar();
-  const wave = cos(cells.sub(DIAMOND_AT).mul(Math.PI * 2))
-    .mul(0.5)
-    .add(0.5)
-    .toVar();
-  const width = mix(float(CORE.thinnest), float(CORE.widest), wave)
-    .mul(exp(down.mul(-FADING.width)))
-    .mul(jet.radius);
-  const core = exp2(radial.div(width).pow2().negate())
-    .mul(wave.mul(wave).add(CORE_BETWEEN))
-    .mul(exp(down.mul(-FADING.light)))
-    .mul(smoothstep(-0.7, 0.3, cells));
-  const aft = smoothstep(-0.4, 2.2, cells);
-  const mantle = mix(vec3(0.36, 0.5, 1), vec3(0.95, 0.38, 0.42), aft);
-  const heat = mix(vec3(1, 0.42, 0.2), vec3(1, 0.24, 0.05), aft);
+  const behindExit = x.div(jet.radius).toVar();
+  const aside = radial.div(jet.radius).toVar();
+  const leaves = smoothstep(0, 0.4, behindExit);
+  const thread = exp2(aside.div(CORE.width).pow2().negate())
+    .mul(exp(behindExit.mul(-0.11)))
+    .mul(CORE.strength);
+  const tongueWidth = behindExit.mul(0.018).add(0.34);
+  const tongue = exp2(aside.div(tongueWidth).pow2().negate())
+    .mul(smoothstep(TONGUE.starts, TONGUE.full, behindExit))
+    .mul(smoothstep(TONGUE.full, TONGUE.ends, behindExit).oneMinus())
+    .mul(TONGUE.strength);
+  const aft = smoothstep(1, 9, behindExit).toVar();
+  const mantle = mix(vec3(0.3, 0.46, 1.1), vec3(1, 0.3, 0.12), aft);
+  // White hot at first, and as orange as the tongue at last
+  const heat = mix(vec3(1, 0.6, 0.36), vec3(1, 0.32, 0.08), aft);
+  const hot = heat
+    .mul(diamondsAt(behindExit, aside).add(thread))
+    .add(vec3(1, 0.22, 0.04).mul(tongue));
 
   return (
     light
       .mul(mantle)
       // Out of the lip it takes form, where a ray would graze its edge
-      .mul(smoothstep(0, jet.radius.mul(0.3), x))
+      .mul(leaves)
       // Lit with the reheat, as the gas is
-      .add(heat.mul(core).mul(jet.bandStrength).mul(CORE.strength))
+      .add(hot.mul(leaves).mul(jet.bandStrength).mul(2.4))
   );
 };
 

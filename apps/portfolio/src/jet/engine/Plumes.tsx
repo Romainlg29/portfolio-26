@@ -16,6 +16,7 @@ import { ReflectedFlames } from "./reflectedFlames";
 import { sharePlumes } from "./sharedPlumes";
 import { useBurning } from "./useBurning";
 import { useReadyPlumes } from "./useReadyPlumes";
+import { useTunnelAir, useTunnelFire } from "./useTunnelFire";
 
 /** The model's exhausts look into their engines. */
 const AFT = [0, 0, -1] as const;
@@ -33,12 +34,15 @@ export const Plumes: FC = () => {
   const exits = useInstance(() => new NozzleExits(), []);
   const pass = useMemo(() => view.passBehind(depth.texture), [view, depth]);
   const [batch, setBatch] = useState<AfterburnerBatchHandle | null>(null);
+  const air = useTunnelAir();
   const fire = useMemo(
-    () => ({ view, depth, flames, exits }),
-    [view, depth, flames, exits],
+    () => ({ view, depth, flames, exits, air }),
+    [view, depth, flames, exits, air],
   );
   const isReady = useReadyPlumes(batch, fire);
 
+  // Before the flames, which take its flash
+  useTunnelFire(air, isReady);
   useBurning(fire, isReady);
   useEffect(() => sharePlumes(isReady ? view : null), [view, isReady]);
 
@@ -46,6 +50,7 @@ export const Plumes: FC = () => {
     <>
       <primitive object={view.overlay} />
       <primitive object={flames.group} />
+      <primitive object={air.puffs.group} />
       <AfterburnerBatch
         ref={setBatch}
         preset="afterburner"

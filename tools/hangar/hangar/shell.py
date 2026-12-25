@@ -249,8 +249,8 @@ def _daylight(root, made):
     builder.node("LIGHT_Daylight", made, root, states="daylight")
 
 
-# From 5 m before a row to just short of the doors behind it
-_HAZE_LENGTH = layout.STRIP_FIRST_Y + 5 - (DOORS_Y + 0.8)
+# From 5 m before a row to just short of the exhaust tunnel, which would cut it
+_HAZE_LENGTH = layout.STRIP_FIRST_Y + 5 - (layout.TUNNEL_Y + 0.5)
 
 
 # How far to each side the air glows about the open doors

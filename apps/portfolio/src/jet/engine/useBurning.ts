@@ -8,14 +8,18 @@ import { ENGINE_SIDES, engineReadings, useEngines } from "../engines";
 import type { LampDepth } from "../LampDepth";
 import { darkenEngines, lightByEngines } from "./flameLight";
 import type { NozzleExits } from "./nozzleExits";
+import { breathe } from "./plumeLook";
 import type { PlumeView } from "./PlumeView";
 import type { ReflectedFlames } from "./reflectedFlames";
+import type { TunnelAir } from "./useTunnelFire";
 
 /** Between these the pipes come out of the dark. */
 const DARK_KELVINS = 480;
 const GLOWING_KELVINS = 760;
 /** Of the flames, more than this and the floor shows them anew. */
 const FLOOR_STEP = 0.015;
+/** What the flash of their lighting adds to the flames. */
+const FLASH_GAIN = 0.9;
 
 /** What there is to draw when the engines burn. */
 export type Fire = {
@@ -23,6 +27,7 @@ export type Fire = {
   depth: LampDepth;
   flames: ReflectedFlames;
   exits: NozzleExits;
+  air: TunnelAir;
 };
 
 const shownAt = (kelvins: number): number =>
@@ -62,7 +67,7 @@ export const useBurning = (fire: Fire, isReady: boolean): void => {
   useFrame(({ gl, scene, camera, clock }) => {
     if (!isReady || useEngines.getState().phase === "off") return;
 
-    const { view, depth, flames, exits } = fire;
+    const { view, depth, flames, exits, air } = fire;
     const { left, right, exhaustKelvins } = engineReadings;
     const seconds = isStill ? 0 : clock.elapsedTime;
     const renderer = gl as unknown as WebGPURenderer;
@@ -71,7 +76,10 @@ export const useBurning = (fire: Fire, isReady: boolean): void => {
     // One number for both, that no trade between them leaves as it was
     const onFloor = left.reheatShare + 2 * right.reheatShare;
 
-    flames.shine(lightByEngines(engineReadings, seconds));
+    const flash = air.lightUp.flash;
+
+    breathe(engineReadings.reheatShare, seconds);
+    flames.shine(lightByEngines(engineReadings, seconds, flash));
     for (const side of ENGINE_SIDES) {
       const { throttle, exhaustKelvins: kelvins } = engineReadings[side];
 
@@ -83,7 +91,7 @@ export const useBurning = (fire: Fire, isReady: boolean): void => {
       reflection.touch();
     }
 
-    view.strength.value = shown;
+    view.strength.value = shown * (1 + flash * FLASH_GAIN);
     view.overlay.visible = shown > 0;
     if (shown === 0) return;
 

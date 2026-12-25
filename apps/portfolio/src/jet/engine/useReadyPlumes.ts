@@ -14,7 +14,7 @@ import type { Fire } from "./useBurning";
  */
 export const useReadyPlumes = (
   batch: AfterburnerBatchHandle | null,
-  { view, depth, flames }: Fire,
+  { view, depth, flames, air }: Fire,
 ): boolean => {
   const get = useThree((state) => state.get);
   const reflection = useFloorReflection();
@@ -45,6 +45,7 @@ export const useReadyPlumes = (
         renderer,
         [
           { scene: view.overlay, camera, target: null },
+          { scene: air.puffs.group, camera, target: null },
           { ...reflected, scene: flames.group },
         ],
         options,
@@ -58,7 +59,7 @@ export const useReadyPlumes = (
     return () => {
       isWanted = false;
     };
-  }, [batch, view, depth, flames, reflection, get]);
+  }, [batch, view, depth, flames, air, reflection, get]);
 
   return isReady;
 };

@@ -6,11 +6,15 @@ import { meshesOf } from "@/scene/meshesOf";
 import { BakedMaterial } from "./BakedMaterial";
 import { GlowMaterial } from "./GlowMaterial";
 import { type Lighting, loadLighting } from "./Lighting";
+import { TunnelMaterial } from "./TunnelMaterial";
 
 /** Drawn by something of their own: the floor's reflection, a console. */
 const LEFT_ALONE = new Set(["Floor", "Screen"]);
 /** Too far and too matt for a shine to be worth a read. */
 const DULL = new Set(["Hangar_Palette"]);
+
+/** The inside of the exhaust tunnel, which only its fire lights. */
+const TUNNEL_LINER = "Tunnel_Liner";
 
 const DOOR_LEAF = /^DOOR_Hangar_/;
 
@@ -52,6 +56,10 @@ const dress = (
   mesh: Object3D,
   lighting: Lighting,
 ): Material => {
+  if (source.name === TUNNEL_LINER) {
+    return new TunnelMaterial(source.name, lighting);
+  }
+
   const isGlowing = source.emissive.getHex() > 0 && !source.emissiveMap;
 
   if (!isGlowing) {

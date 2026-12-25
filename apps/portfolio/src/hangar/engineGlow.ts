@@ -10,6 +10,7 @@ import {
   vec3,
 } from "three/tsl";
 import type { Node } from "three/webgpu";
+import { fireStrength, TUNNEL } from "./tunnelFire";
 
 /** Where the jet's exhausts end, and how high and far aside they are. */
 const EXIT_METERS = 7.21;
@@ -30,6 +31,16 @@ const BOUNCE = 0.006;
 const NEAR_BOUNCE = 0.3;
 const ROOM_FRONT_METERS = -22;
 const ROOM_BACK_METERS = 20;
+/** Past this a flame is in the exhaust tunnel, and lights nothing outside. */
+const LONGEST_METERS = TUNNEL.mouthMeters - EXIT_METERS - 0.2;
+/** What the tunnel's mouth throws back at the jet, and at the floor before it. */
+const MOUTH_COLOR = vec3(1, 0.4, 0.13);
+const MOUTH_STRENGTH = 30;
+/** As wide as the mouth is: nearer than this it is no point. */
+const MOUTH_SPREAD_SQUARED = 3.2;
+/** Where the flames are seen from behind the tunnel's frame, and its top. */
+const FLAME_MIDDLE_METERS = 9.7;
+const FRAME_TOP_METERS = 2.85;
 
 /** Each flame's light, in a line behind its nozzle: its colour and strength. */
 const leftLight = uniform(new Vector3());
@@ -53,10 +64,13 @@ export const shineEngines = (left: Shine, right: Shine): void => {
 
   leftLight.value.copy(left.color);
   rightLight.value.copy(right.color);
-  leftMeters.value = left.meters;
-  rightMeters.value = right.meters;
+  leftMeters.value = Math.min(LONGEST_METERS, left.meters);
+  rightMeters.value = Math.min(LONGEST_METERS, right.meters);
   roomLight.value.copy(left.color).add(right.color).multiplyScalar(0.5);
-  roomMeters.value = Math.max(left.meters, right.meters);
+  roomMeters.value = Math.min(
+    LONGEST_METERS,
+    Math.max(left.meters, right.meters),
+  );
   roomAside.value =
     both > 0 ? (ASIDE_METERS * (right.color.x - left.color.x)) / both : 0;
 };
@@ -64,6 +78,44 @@ export const shineEngines = (left: Shine, right: Shine): void => {
 /** The part of a line of light past a point that reaches across, and along. */
 const beyond = (ahead: Node<"float">, apartSquared: Node<"float">) =>
   ahead.mul(ahead).add(apartSquared).inverseSqrt();
+
+/** What the lit mouth of the exhaust tunnel gives to what is before it. */
+const mouthGlow = (place: Node<"vec3">, facing: Node<"vec3">): Node<"vec3"> => {
+  const to = vec3(0, TUNNEL.heightMeters, TUNNEL.mouthMeters).sub(place);
+  const squared = dot(to, to).toVar();
+  const facingEach = to.z.max(0).mul(dot(to, facing).max(0)).div(squared);
+
+  return MOUTH_COLOR.mul(
+    facingEach
+      .div(squared.add(MOUTH_SPREAD_SQUARED))
+      .mul(fireStrength)
+      .mul(MOUTH_STRENGTH),
+  );
+};
+
+/** The shade the tunnel's frame throws on the floor and the walls behind it. */
+const pastFrame = (place: Node<"vec3">): Node<"float"> => {
+  const behind = place.z.sub(TUNNEL.mouthMeters + 0.4).toVar();
+  const share = behind
+    .div(place.z.sub(FLAME_MIDDLE_METERS).max(0.1))
+    .clamp(0, 1);
+  const across = place.x.mul(share.oneMinus()).abs();
+  const up = place.y.mul(share.oneMinus());
+  const soft = share.mul(0.5).add(0.06);
+  const isOutside = smoothstep(
+    float(TUNNEL.frameHalfWidthMeters).sub(soft),
+    float(TUNNEL.frameHalfWidthMeters).add(soft),
+    across,
+  ).max(
+    smoothstep(
+      float(FRAME_TOP_METERS).sub(soft),
+      float(FRAME_TOP_METERS).add(soft),
+      up,
+    ),
+  );
+
+  return behind.greaterThan(0).select(isOutside, 1);
+};
 
 /**
  * What the flames light, each a line of light behind its nozzle, worked out
@@ -125,8 +177,13 @@ export const engineGlow = (
       // The walls send back what both give
       const returned = roomLight.mul(bounce);
 
+      const kept = isNear ? float(NEAR_SHARE) : pastFrame(place);
+
       lit.assign(
-        light.mul(direct.mul(seen).mul(isNear ? NEAR_SHARE : 1)).add(returned),
+        light
+          .mul(direct.mul(seen).mul(kept))
+          .add(returned)
+          .add(mouthGlow(place, facing)),
       );
     });
 

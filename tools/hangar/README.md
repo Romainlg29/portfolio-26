@@ -55,6 +55,9 @@ writes elsewhere than to the page; copy the page's `textures/hangar` there first
   less than half under the belly.
 - **States**: a node with a `states` extra is shown in those states alone. In `daylight` each `DOOR_Hangar_*` moves by its
   `travel_m` along x. The lightmaps hold for these two places of the doors.
+- **The exhaust tunnel**: its outside is part of `HANGAR_Static`. `TUNNEL_Liner`, its lip and its inside, has no texture
+  coordinates and no light baked: the page works them out from where a point is (`TunnelMaterial`), by the numbers that
+  `layout.py` (`TUNNEL_*`) and the page's `tunnelFire.ts` both hold. Its frame's front stands at z = 12.2.
 - **Haze** nodes have `blending: "additive"`; do not let them write depth.
 - **Keys** share a geometry for each size: draw them as instances with one material, `emissiveMap` a legends atlas, moved
   for each instance by `legend_uv_offset` (glTF's v, downwards). The GLB itself shows blank keys.
@@ -64,7 +67,7 @@ writes elsewhere than to the page; copy the page's `textures/hangar` there first
 ## The scripts
 
 `layout.py` holds every place and size. `solid.py` makes shapes, `rig.py` joins them into nodes with their finish from
-`palette.py` and their lightmap charts. `shell`, `clutter`, `desk`, `monitors`, `keyboard`, `cables` and `panel` are the
+`palette.py` and their lightmap charts. `shell`, `clutter`, `tunnel`, `desk`, `monitors`, `keyboard`, `cables` and `panel` are the
 parts; `rope.py` lets the cables come to rest on the floor, `hoses.py` hangs them from the belly. `states.py` has the
 lamps, `lightmap.py` lays out and bakes, `occlusion.py` makes `floor_ao.webp`, `baked.py` dresses the scene in
 its own bake for `environment.py` and `stills.py`.

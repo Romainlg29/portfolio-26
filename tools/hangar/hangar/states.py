@@ -156,7 +156,7 @@ def only_jet_over(floor):
 
 def prepare_glowing_meshes():
     """They are seen and reflected, but the lamps beside them do the lighting."""
-    for name in ("LIGHT_Strips", "LIGHT_Daylight", "LIGHT_Panel", "LIGHT_Overhead"):
+    for name in ("LIGHT_Strips", "LIGHT_Daylight", "LIGHT_Panel", "LIGHT_Overhead", "LIGHT_Tunnel"):
         node = bpy.data.objects[name]
         node.visible_diffuse = False
         node.visible_shadow = False
