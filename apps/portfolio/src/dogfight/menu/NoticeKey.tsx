@@ -1,6 +1,33 @@
-import { type FC, useCallback } from "react";
+import { type ChangeEvent, type FC, useCallback } from "react";
 import type { Dogfight } from "../combat/Dogfight";
+import type { Frequency } from "../net/messages";
 import { useNotices } from "../notices/useNotices";
+
+const FREQUENCIES: readonly { frequency: Frequency; name: string }[] = [
+  { frequency: "eachTime", name: "Every time" },
+  { frequency: "hourly", name: "Once an hour at most" },
+  { frequency: "daily", name: "Once a day at most" },
+];
+
+/** How often the visitor is told. */
+const FrequencyChoice: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
+  const chosen = useNotices((state) => state.frequency);
+  const choose = useCallback(
+    ({ currentTarget }: ChangeEvent<HTMLSelectElement>) =>
+      void dogfight.notices.choose(currentTarget.value as Frequency),
+    [dogfight],
+  );
+
+  return (
+    <select aria-label="How often" value={chosen} onChange={choose}>
+      {FREQUENCIES.map(({ frequency, name }) => (
+        <option key={frequency} value={frequency}>
+          {name}
+        </option>
+      ))}
+    </select>
+  );
+};
 
 /** Has the visitor told when somebody looks for a fight, or no more. */
 export const NoticeKey: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
@@ -34,13 +61,17 @@ export const NoticeKey: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
 
   if (status === "on") {
     return (
-      <p className="notices" role="status">
-        You get a notification when somebody looks for a fight, once an hour at
-        most.{" "}
-        <button type="button" className="word" onClick={turnOff}>
-          Turn off
-        </button>
-      </p>
+      <div className="notices">
+        <p role="status">
+          You get a notification when somebody looks for a fight.
+        </p>
+        <div className="keys">
+          <FrequencyChoice dogfight={dogfight} />
+          <button type="button" className="key" onClick={turnOff}>
+            Turn off
+          </button>
+        </div>
+      </div>
     );
   }
 

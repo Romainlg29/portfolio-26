@@ -336,9 +336,9 @@ async fn says_so_when_it_stops() {
 
 /// Takes one notice, and answers that its reader is there or gone.
 async fn take_notice(service: &TcpListener, answer: &str) -> String {
-    // Others hear of a search after 10 s
+    // Others hear of a search after 30 s
     let (mut stream, _) =
-        tokio::time::timeout(2 * PATIENCE, service.accept()).await.expect("no notice came").unwrap();
+        tokio::time::timeout(4 * PATIENCE, service.accept()).await.expect("no notice came").unwrap();
     let mut notice = vec![0; 4096];
     let length = stream.read(&mut notice).await.unwrap();
     let answer = format!("HTTP/1.1 {answer}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
@@ -356,8 +356,9 @@ async fn tells_who_subscribed_of_a_search() {
     let (mut seeker, mut reader) = (server.join(None).await, server.join(None).await);
 
     for (pilot, name) in [(&mut seeker, "seeker"), (&mut reader, "reader")] {
-        pilot.say(json!({ "type": "subscribe", "endpoint": endpoint(name) })).await;
-        assert_eq!(pilot.hear("subscribed").await["isSubscribed"], true);
+        pilot.say(json!({ "type": "subscribe", "endpoint": endpoint(name), "frequency": "eachTime" })).await;
+        let answer = pilot.hear("subscribed").await;
+        assert_eq!((&answer["isSubscribed"], &answer["frequency"]), (&json!(true), &json!("eachTime")));
     }
 
     drop(reader);

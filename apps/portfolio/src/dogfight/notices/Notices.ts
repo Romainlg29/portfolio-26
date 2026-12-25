@@ -1,4 +1,4 @@
-import type { PilotMessage } from "../net/messages";
+import type { Frequency, PilotMessage } from "../net/messages";
 import { type NoticeStatus, useNotices } from "./useNotices";
 
 const WORKER = "/dogfight-notices.js";
@@ -127,15 +127,28 @@ export class Notices {
     }
   }
 
+  /** Changes how often, which shows once the server has taken it. */
+  async choose(frequency: Frequency): Promise<void> {
+    const subscription = await findSubscription();
+
+    if (subscription) this._tell(subscription, frequency);
+  }
+
   /** What the server made of it. */
-  hear(isSubscribed: boolean): void {
+  hear(isSubscribed: boolean, frequency?: Frequency | null): void {
+    if (frequency) useNotices.setState({ frequency });
+
     // Only then is it news: one that is on stays on when it is told again
     if (useNotices.getState().status !== "asking") return;
 
     show(isSubscribed ? "on" : "failed");
   }
 
-  protected _tell({ endpoint }: PushSubscription): void {
-    this._send({ type: "subscribe", endpoint });
+  protected _tell({ endpoint }: PushSubscription, frequency?: Frequency): void {
+    this._send({
+      type: "subscribe",
+      endpoint,
+      ...(frequency && { frequency }),
+    });
   }
 }

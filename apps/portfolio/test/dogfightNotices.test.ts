@@ -125,6 +125,28 @@ describe("notices of who looks for a fight", () => {
     expect(browser.isSubscribed()).toBe(false);
     expect(status()).toBe("off");
   });
+});
+
+describe("how often notices come and whether they do", () => {
+  it("come as often as the server has kept it", async () => {
+    const { pushManager } = createBrowser();
+
+    await pushManager.subscribe({ applicationServerKey: KEY });
+    await notices.greet(KEY);
+    notices.hear(true, "daily");
+    expect(useNotices.getState().frequency).toBe("daily");
+
+    await notices.choose("eachTime");
+    expect(said.at(-1)).toEqual({
+      type: "subscribe",
+      endpoint: ENDPOINT,
+      frequency: "eachTime",
+    });
+    expect(useNotices.getState().frequency).toBe("daily");
+
+    notices.hear(true, "eachTime");
+    expect(useNotices.getState().frequency).toBe("eachTime");
+  });
 
   it("are not offered by an older server", async () => {
     createBrowser();

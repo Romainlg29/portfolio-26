@@ -115,6 +115,9 @@ const refusal = z.enum([
   "unavailable",
 ]);
 
+/** How often to be told of who looks for a fight, at most. */
+const frequency = z.enum(["eachTime", "hourly", "daily"]);
+
 const message = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("welcome"),
@@ -124,7 +127,11 @@ const message = z.discriminatedUnion("type", [
     /** Lets the server send this browser notices. An older one has none */
     pushKey: z.optional(z.string()),
   }),
-  z.object({ type: z.literal("subscribed"), isSubscribed: z.boolean() }),
+  z.object({
+    type: z.literal("subscribed"),
+    isSubscribed: z.boolean(),
+    frequency: z.optional(z.nullable(frequency)),
+  }),
   z.object({ type: z.literal("renamed"), callsign: z.string() }),
   z.object({
     type: z.literal("queued"),
@@ -176,6 +183,7 @@ export type FightEvent = z.infer<typeof event>;
 export type Pilot = z.infer<typeof pilot>;
 export type Refusal = z.infer<typeof refusal>;
 export type Mode = z.infer<typeof mode>;
+export type Frequency = z.infer<typeof frequency>;
 export type Side = z.infer<typeof side>;
 export type SeenJet = z.infer<typeof seenJet>;
 export type MissileKind = z.infer<typeof missileKind>;
@@ -194,7 +202,8 @@ export type PilotMessage =
   | { type: "train"; skill: Skill; loadout: Loadout }
   | { type: "host"; loadout: Loadout }
   | { type: "join"; code: string; loadout: Loadout }
-  | { type: "subscribe" | "unsubscribe"; endpoint: string }
+  | { type: "subscribe"; endpoint: string; frequency?: Frequency }
+  | { type: "unsubscribe"; endpoint: string }
   | {
       type: "controls";
       number: number;

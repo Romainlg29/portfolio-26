@@ -1,6 +1,7 @@
 //! Pilots, their ratings and their last fights, in one SQLite file. Of a pilot's
 //! token only its hash is kept, and nothing else tells who somebody is.
 use crate::callsign;
+use crate::protocol::Frequency;
 use crate::rating::{Rating, Score};
 use combat::fight::Ending;
 use rusqlite::{Connection, ErrorCode, OptionalExtension, Row, Transaction, params};
@@ -42,7 +43,8 @@ const TABLES: &str = "
         -- Where the push service of their browser takes a notice for them
         endpoint TEXT PRIMARY KEY,
         pilot INTEGER REFERENCES pilots (id) ON DELETE SET NULL,
-        told_at INTEGER NOT NULL DEFAULT 0
+        told_at INTEGER NOT NULL DEFAULT 0,
+        frequency TEXT NOT NULL DEFAULT 'hourly'
     ) STRICT;
     -- Signs the notices. Browsers take them from this one only
     CREATE TABLE IF NOT EXISTS push_key (
@@ -64,8 +66,6 @@ const KEPT_AT_ALL: i64 = 365;
 const MOST_DRAWS: u32 = 20;
 const RECENT_FIGHTS: u32 = 10;
 const MOST_SUBSCRIBERS: u32 = 5000;
-/// However many look for a fight, a subscriber hears of it once in this time.
-const SECONDS_BETWEEN_NOTICES: i64 = 60 * 60;
 
 #[derive(Debug)]
 pub struct RecordsError(rusqlite::Error);
@@ -192,6 +192,7 @@ impl Records {
         // Nothing but its own folder may be written to
         connection.pragma_update(None, "temp_store", "MEMORY")?;
         connection.execute_batch(TABLES)?;
+        add_frequency(&connection)?;
 
         Ok(Self(Arc::new(Mutex::new(connection))))
     }
@@ -319,15 +320,30 @@ impl Records {
         Ok(connection.query_row("SELECT pkcs8 FROM push_key", [], |row| row.get(0))?)
     }
 
-    /// False when there are too many. Whoever is one already may be another pilot by now.
-    pub async fn subscribe(&self, pilot: PilotId, endpoint: String) -> Result<bool> {
+    /// How often they are told from now on, or none when there are too many. Whoever is
+    /// one already may be another pilot by now.
+    pub async fn subscribe(
+        &self,
+        pilot: PilotId,
+        endpoint: String,
+        frequency: Option<Frequency>,
+    ) -> Result<Option<Frequency>> {
+        let wanted = frequency.map(name);
+
         self.ask(move |connection| {
             let order = "
-                INSERT INTO subscribers (endpoint, pilot) SELECT ?1, ?2
+                INSERT INTO subscribers (endpoint, pilot, frequency) SELECT ?1, ?2, coalesce(?4, 'hourly')
                 WHERE (SELECT count(*) FROM subscribers WHERE endpoint <> ?1) < ?3
-                ON CONFLICT (endpoint) DO UPDATE SET pilot = excluded.pilot";
+                ON CONFLICT (endpoint) DO UPDATE SET pilot = excluded.pilot, frequency = coalesce(?4, frequency)
+                RETURNING frequency";
 
-            Ok(connection.execute(order, params![endpoint, pilot, MOST_SUBSCRIBERS])? > 0)
+            connection
+                .query_row(order, params![endpoint, pilot, MOST_SUBSCRIBERS, wanted], |row| {
+                    let kept: String = row.get(0)?;
+
+                    Ok(serde_json::from_value(kept.into()).expect("only names of it are kept"))
+                })
+                .optional()
         })
         .await
     }
@@ -343,16 +359,16 @@ impl Records {
     /// then on they have had it.
     pub async fn take_whom_to_tell(&self, busy: Vec<PilotId>) -> Result<Vec<String>> {
         self.ask(move |connection| {
-            let now = unix_seconds();
             let busy = serde_json::to_string(&busy).expect("numbers are plain data");
             let order = "
-                UPDATE subscribers SET told_at = ?1 WHERE told_at <= ?2
-                AND (pilot IS NULL OR pilot NOT IN (SELECT value FROM json_each(?3)))
+                UPDATE subscribers SET told_at = ?1 WHERE told_at <= ?1 - CASE frequency
+                    WHEN 'eachTime' THEN 0 WHEN 'daily' THEN 24 * 60 * 60 ELSE 60 * 60 END
+                AND (pilot IS NULL OR pilot NOT IN (SELECT value FROM json_each(?2)))
                 RETURNING endpoint";
 
             connection
                 .prepare_cached(order)?
-                .query_map(params![now, now - SECONDS_BETWEEN_NOTICES, busy], |row| row.get(0))?
+                .query_map(params![unix_seconds(), busy], |row| row.get(0))?
                 .collect()
         })
         .await
@@ -369,6 +385,18 @@ impl Records {
         })
         .await
     }
+}
+
+/// For a file from before one could choose.
+fn add_frequency(connection: &Connection) -> rusqlite::Result<()> {
+    let question = "SELECT count(*) FROM pragma_table_info('subscribers') WHERE name = 'frequency'";
+
+    if connection.query_row(question, [], |row| row.get::<_, u32>(0))? == 0 {
+        connection
+            .execute_batch("ALTER TABLE subscribers ADD COLUMN frequency TEXT NOT NULL DEFAULT 'hourly'")?;
+    }
+
+    Ok(())
 }
 
 fn read_pilot(connection: &Connection, id: PilotId) -> rusqlite::Result<Pilot> {
@@ -489,14 +517,14 @@ mod tests {
         let records = Records::in_memory();
         let (one, _) = records.enlist().await.unwrap();
         let (two, _) = records.enlist().await.unwrap();
-        assert!(records.subscribe(one.id, "one".into()).await.unwrap());
-        assert!(records.subscribe(two.id, "two".into()).await.unwrap());
+        assert_eq!(records.subscribe(one.id, "one".into(), None).await.unwrap(), Some(Frequency::Hourly));
+        records.subscribe(two.id, "two".into(), None).await.unwrap();
 
         assert_eq!(records.take_whom_to_tell(vec![one.id]).await.unwrap(), ["two"], "one is busy");
         assert_eq!(records.take_whom_to_tell(vec![]).await.unwrap(), ["one"], "two has just been told");
 
         // Subscribing again is no way round that
-        assert!(records.subscribe(one.id, "two".into()).await.unwrap());
+        records.subscribe(one.id, "two".into(), None).await.unwrap();
         assert!(records.take_whom_to_tell(vec![]).await.unwrap().is_empty());
 
         let wait = "UPDATE subscribers SET told_at = told_at - 3600";
@@ -504,6 +532,44 @@ mod tests {
         records.unsubscribe("one".into()).await.unwrap();
         records.ask(|connection| connection.execute("DELETE FROM pilots", [])).await.unwrap();
         assert_eq!(records.take_whom_to_tell(vec![one.id]).await.unwrap(), ["two"], "outlives its pilot");
+    }
+
+    #[tokio::test]
+    async fn tells_each_as_often_as_they_like() {
+        let records = Records::in_memory();
+        let (pilot, _) = records.enlist().await.unwrap();
+
+        for frequency in [Frequency::EachTime, Frequency::Hourly, Frequency::Daily] {
+            let kept = records.subscribe(pilot.id, name(frequency), Some(frequency)).await.unwrap();
+            assert_eq!(kept, Some(frequency));
+            // As a page says it at the next visit
+            assert_eq!(records.subscribe(pilot.id, name(frequency), None).await.unwrap(), Some(frequency));
+        }
+
+        let told = async || records.take_whom_to_tell(vec![]).await.unwrap().len();
+        assert_eq!(told().await, 3);
+        assert_eq!(told().await, 1);
+
+        for (seconds, expected) in [(3600, 2), (24 * 3600, 3)] {
+            let wait = format!("UPDATE subscribers SET told_at = told_at - {seconds}");
+            records.ask(move |connection| connection.execute(&wait, [])).await.unwrap();
+            assert_eq!(told().await, expected);
+        }
+    }
+
+    #[test]
+    fn opens_a_file_from_before_one_could_choose() {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE subscribers (endpoint TEXT PRIMARY KEY, pilot INTEGER, told_at INTEGER NOT NULL
+                DEFAULT 0) STRICT; INSERT INTO subscribers (endpoint) VALUES ('one')",
+            )
+            .unwrap();
+        let records = Records::prepare(connection).unwrap();
+        let question = "SELECT frequency FROM subscribers";
+        let kept: String = records.0.lock().unwrap().query_row(question, [], |row| row.get(0)).unwrap();
+        assert_eq!(kept, "hourly");
     }
 
     #[tokio::test]

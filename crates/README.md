@@ -71,10 +71,11 @@ hash of the token.
 ## Notices
 
 Whoever asked for it is told when somebody looks for a ranked fight, also with no page
-open, by web push (`notices.rs`). After 10 seconds without an opponent, one notice goes
-to every subscriber who is not in a fight or looking for one, and to each once an hour at
-most, however many queue. A push service that says a subscriber is gone has them
-forgotten.
+open, by web push (`notices.rs`). After 30 seconds without an opponent, one notice goes
+to every subscriber who is not in a fight or looking for one. Each chooses to hear of it
+every time, once an hour at most or once a day at most. Whoever leaves the queue and
+comes back is not told of again for 5 minutes (`news.rs`). A push service that says a
+subscriber is gone has them forgotten.
 
 The page says where its browser takes notices, so the server sends to the known push
 services only (`SERVICES`). A notice is empty: its words are in
@@ -85,16 +86,16 @@ start and kept in `pilots.db`. A page that finds another key subscribes anew.
 
 JSON over `/v1/play`. `protocol.rs` is the truth of it.
 
-| The page says                                                           | What for                                                  |
-| ----------------------------------------------------------------------- | --------------------------------------------------------- |
-| `hello { token }`                                                       | First, with `null` for somebody new                       |
-| `queue`, `host`, `train { skill }`, `join { code }`, each `{ loadout }` | `skill` is `rookie`, `veteran` or `ace`                   |
-| `cancel`                                                                | Neither waits nor hosts any more                          |
-| `ready`                                                                 | It can show the fight, which begins 4 s after both can    |
-| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring }`   | One for each step that the page flies, sixty a second     |
-| `switchWeapon`, `launch`, `releaseDecoy`, `leave`, `rename`             |                                                           |
-| `subscribe { endpoint }`, `unsubscribe { endpoint }`                    | Notices, at that address of a push service                |
-| `here`                                                                  | Once a minute, if there is nothing else, or it is cut off |
+| The page says                                                           | What for                                                                    |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `hello { token }`                                                       | First, with `null` for somebody new                                         |
+| `queue`, `host`, `train { skill }`, `join { code }`, each `{ loadout }` | `skill` is `rookie`, `veteran` or `ace`                                     |
+| `cancel`                                                                | Neither waits nor hosts any more                                            |
+| `ready`                                                                 | It can show the fight, which begins 4 s after both can                      |
+| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring }`   | One for each step that the page flies, sixty a second                       |
+| `switchWeapon`, `launch`, `releaseDecoy`, `leave`, `rename`             |                                                                             |
+| `subscribe { endpoint, frequency }`, `unsubscribe { endpoint }`         | Notices, at that address of a push service, `eachTime`, `hourly` or `daily` |
+| `here`                                                                  | Once a minute, if there is nothing else, or it is cut off                   |
 
 `loadout` is `{ assignment, arePylonsFitted }` as the site saves it in `jet-loadout`;
 without one the jet has the `air` preset. The controls are `PilotInput` of
@@ -104,7 +105,7 @@ to 1.1. They are analogue, so a keyboard has to move them over some tenths of a 
 | The server says                                              | When                                                     |
 | ------------------------------------------------------------ | -------------------------------------------------------- |
 | `welcome { pilot, token, pushKey }`                          | `token` only for a new pilot                             |
-| `subscribed { isSubscribed }`                                | After both of its askings                                |
+| `subscribed { isSubscribed, frequency }`                     | After both of its askings                                |
 | `queued { seconds, pilotsWaiting }`, `hosting { code }`      |                                                          |
 | `cancelled`, `renamed { callsign }`                          |                                                          |
 | `matched { fight, mode, side, opponent, isResumed, … }`      | Also after coming back, for which there are 20 s         |

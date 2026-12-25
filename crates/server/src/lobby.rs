@@ -1,6 +1,7 @@
 //! Who is here, who waits, and who fights whom.
 use crate::arena::{Arena, Contender, Directive, FightId, Line, Seat};
 use crate::guard::Guard;
+use crate::news::News;
 use crate::notices::Notices;
 use crate::protocol::{Mode, Refusal, ToPilot};
 use crate::queue::{Queue, Ticket};
@@ -9,7 +10,7 @@ use combat::bot::{Bot, Skill};
 use combat::fight::Side;
 use combat::loadout::Loadout;
 use serde::Serialize;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::net::IpAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -23,8 +24,6 @@ const BETWEEN_ROUNDS: Duration = Duration::from_millis(500);
 /// Each pilot who waits hears of it once in this many rounds.
 const ROUNDS_BETWEEN_WORDS: u32 = 6;
 const BETWEEN_LOOKS: Duration = Duration::from_secs(1);
-/// Who finds somebody at once, or thinks better of it, is no news to anybody else.
-const NEWS_AFTER: Duration = Duration::from_secs(10);
 const BETWEEN_CLEARINGS: Duration = Duration::from_secs(24 * 60 * 60);
 
 #[derive(Default)]
@@ -62,15 +61,9 @@ impl Hall {
         self.seats.get(&pilot).is_some_and(|seat| seat.mode != Mode::Training)
     }
 
-    /// Whoever has looked for an opponent for so long that others should know, by when
-    /// they began.
-    fn searches(&self, now: Instant) -> HashSet<(PilotId, Instant)> {
-        self.queue
-            .waiting()
-            .iter()
-            .filter(|ticket| now.duration_since(ticket.since) >= NEWS_AFTER)
-            .map(|ticket| (ticket.pilot.id, ticket.since))
-            .collect()
+    /// Who looks for an opponent, and since when.
+    fn searches(&self) -> Vec<(PilotId, Instant)> {
+        self.queue.waiting().iter().map(|ticket| (ticket.pilot.id, ticket.since)).collect()
     }
 
     /// Those who look for a fight themselves, or are in one.
@@ -320,21 +313,19 @@ impl Lobby {
     pub async fn tell_of_searches(self) {
         let mut looks = interval(BETWEEN_LOOKS);
         looks.set_missed_tick_behavior(MissedTickBehavior::Skip);
-        let mut told = HashSet::new();
+        let mut news = News::default();
 
         loop {
             looks.tick().await;
             let (searches, busy) = {
                 let hall = self.hall();
 
-                (hall.searches(Instant::now()), hall.busy())
+                (hall.searches(), hall.busy())
             };
 
-            if !searches.is_subset(&told) {
+            if news.is_any(&searches, Instant::now()) {
                 tokio::spawn(self.clone().tell_subscribers(busy));
             }
-
-            told = searches;
         }
     }
 
