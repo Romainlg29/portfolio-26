@@ -106,6 +106,7 @@ const event = z.discriminatedUnion("type", [
     missile: z.number(),
     hasHit: z.boolean(),
   }),
+  z.object({ type: z.literal("targetDowned") }),
 ]);
 
 const pilot = z.object({
@@ -163,6 +164,8 @@ const message = z.discriminatedUnion("type", [
       rating: z.nullable(z.number()),
     }),
     isResumed: z.boolean(),
+    /** Flown to get skill: no clock, and what is down is followed by the next */
+    isPlayground: z.optional(z.boolean()),
     stepsPerSecond: z.number(),
     arenaMeters: z.number(),
   }),
@@ -201,6 +204,8 @@ export type Side = z.infer<typeof side>;
 export type SeenJet = z.infer<typeof seenJet>;
 export type MissileKind = z.infer<typeof missileKind>;
 export type Skill = "rookie" | "veteran" | "ace";
+/** What there is to do in the playground: nothing but flying, or a target. */
+export type Drill = "free" | "drones" | "bandit";
 
 /** What hangs on the jet, as the site keeps it. */
 export type Loadout = {
@@ -213,6 +218,7 @@ export type PilotMessage =
   | { type: "hello"; token: string | null }
   | { type: "queue"; loadout: Loadout }
   | { type: "train"; skill: Skill; loadout: Loadout; isFireHeld: boolean }
+  | { type: "playground"; drill: Drill; loadout: Loadout }
   | { type: "host"; loadout: Loadout; isFireHeld: boolean }
   | { type: "join"; code: string; loadout: Loadout }
   | { type: "subscribe"; endpoint: string; frequency?: Frequency }

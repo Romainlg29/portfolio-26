@@ -543,7 +543,8 @@ README has the protocol.
 - The way in is out of the hangar's doors (`src/departure`): "Fly out" at `/doors`,
   which the monitors' prompt finds as `dogfight`, and in the seat once both engines
   run.
-- Training is a whole fight in the page (`TrainingLine`): no server is needed.
+- Training is a whole fight in the page (`TrainingLine`): no server is needed. The playground
+  is flown the same way, with a target that never shoots, or none (`crates/README.md`).
 - `Notices` subscribes the browser, which keeps it, and tells the server at each
   visit. `public/dogfight-notices.js` is the worker that shows a notice. An
   iPhone allows them only from its Home Screen, hence `dogfight.webmanifest`.

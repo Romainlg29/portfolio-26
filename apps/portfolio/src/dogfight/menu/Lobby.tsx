@@ -5,6 +5,7 @@ import type { Skill } from "../net/messages";
 import { FireRule } from "./FireRule";
 import { GroundCredits } from "./GroundCredits";
 import { ControlsMenu } from "./controls/ControlsMenu";
+import { Playground } from "./Playground";
 import { NoticeKey } from "./NoticeKey";
 import { Leaderboard } from "./Leaderboard";
 import { SoundKey } from "./SoundKey";
@@ -178,6 +179,7 @@ export const Lobby: FC<LobbyProps> = ({ dogfight }) => {
       )}
       <VrKey />
       <Opponents dogfight={dogfight} />
+      <Playground dogfight={dogfight} />
       <section>
         <h2>Training</h2>
         <div className="keys">
