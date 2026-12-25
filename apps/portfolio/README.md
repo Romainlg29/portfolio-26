@@ -500,11 +500,18 @@ README has the protocol.
 - Sounds outside come from their side of the pilot's head (`bearingOf`).
 - The land is the Gulf of Porto, in Corsica. Its heights come inside `rules.wasm`,
   so that what is drawn is what one flies into: `Rules.readGround` for all of it,
-  and `Rules.groundHeight` for a place. `tools/ground` makes them and the pictures,
+  and `Rules.groundHeight` for a place. `tools/ground` makes them and the tiles,
   and says what licence they are under: the notice in the lobby has to stay.
-- As few triangles as keep within some metres of the ground (`amounts.ts`) are
-  worked out as the page loads (`triangulate.ts`), and so are the shadows. There is
-  nothing to fetch or to build during a fight.
+- `Ground` has it drawn by [earthkit](https://github.com/romainlg29/earthkit), from
+  3D Tiles in `public/tiles/ground`, which are made ahead from the same heights
+  and kept here: nobody's tile server is asked. Finer ones are fetched where the
+  eye is near, as fine as `amounts.ts` says, and the coarser stay until those are
+  there. `FlightReady` waits for the first. Only earthkit's classes are used: its
+  components need React Three Fiber 10.
+- earthkit puts a tileset on the globe, and `Ground` puts it back about the middle
+  of the arena. All tiles share one shader (`GroundMaterial`), which reads the
+  picture of the one being drawn. The light and the shadows are the page's own, and
+  are worked out as it loads (`shade.ts`).
 - `PictureScale` draws coarser while frames are late, down to 0.6 of the finest,
   and tries a finer picture again later. Where that makes nothing faster it stays
   sharp. The visor is a canvas of its own and is always sharp.

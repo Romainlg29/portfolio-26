@@ -1,31 +1,34 @@
 """Fetches the ground under the dogfight and writes it for the rules and for the page."""
 
+import shutil
 from pathlib import Path
 
-from . import heights, pictures, sources
+from . import heights, pictures, sources, tiles
 from .place import FAR, NEAR
 
 REPOSITORY = Path(__file__).resolve().parents[3]
 RULES = REPOSITORY / "crates/combat/ground"
-PAGE = REPOSITORY / "apps/portfolio/public/textures/ground"
-# Each square's pictures, by their pixels a side
-PICTURES = ((NEAR, (1024, 2048)), (FAR, (512, 1024)))
+PAGE = REPOSITORY / "apps/portfolio/public/tiles/ground"
+# Pixels a side of each square's picture: 12.5 m of ground in one, and 50 m
+PICTURE_PIXELS = 2048
 
 
 def main():
-    for folder in (RULES, PAGE):
-        folder.mkdir(parents=True, exist_ok=True)
+    RULES.mkdir(parents=True, exist_ok=True)
     far = heights.far_steps(sources.read_heights(FAR), FAR)
     near = heights.near_steps(sources.read_heights(NEAR), NEAR, far, FAR)
     steps = {NEAR: near, FAR: far}
+    colors = {}
     for square, corners in steps.items():
         (RULES / f"{square.name}.bin").write_bytes(heights.pack(corners))
         print(f"{square.name}: up to {corners.max() * heights.STEP_METERS} m")
-    for square, sizes in PICTURES:
-        for pixels in sizes:
-            path = PAGE / f"{square.name}_{pixels}.avif"
-            pictures.paint(sources.read_picture(square, pixels), steps[square], square, path)
-            print(f"{path.name}: {path.stat().st_size} bytes")
+        colors[square] = pictures.paint(sources.read_picture(square, PICTURE_PIXELS), corners, square)
+    # None of the last ones is left behind
+    shutil.rmtree(PAGE, ignore_errors=True)
+    PAGE.mkdir(parents=True)
+    tiles.write(steps, colors, PAGE)
+    files = [path.stat().st_size for path in PAGE.rglob("*.glb")]
+    print(f"{len(files)} tiles: {sum(files)} bytes")
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@ const RESOLVED = `\0${MODULE}`;
 const FILES = [
   "models/*.glb",
   "textures/hangar/*.avif",
-  "textures/ground/*.avif",
+  "tiles/ground/tileset.json",
 ];
 
 /** Near enough to what the server sends, and quick. */

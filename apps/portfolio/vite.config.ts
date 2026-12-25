@@ -21,6 +21,9 @@ const LIBRARIES = [
   },
 ];
 
+/** React Three Fiber and earthkit name WebGLRenderer, which three/webgpu does not have. */
+const WITHOUT_WEBGL_RENDERER = { shimMissingExports: true };
+
 export default defineConfig({
   plugins: [
     react(),
@@ -45,12 +48,13 @@ export default defineConfig({
     ],
     dedupe: ["three", "react", "react-dom", "@react-three/fiber"],
   },
+  optimizeDeps: { rolldownOptions: WITHOUT_WEBGL_RENDERER },
   build: {
     target: "es2022",
     // The renderer alone is past the default limit, and loads after the text is on screen
     chunkSizeWarningLimit: 1800,
-    // React Three Fiber names WebGLRenderer, which three/webgpu does not have
     rolldownOptions: {
+      ...WITHOUT_WEBGL_RENDERER,
       input: ["index.html", "dogfight/index.html"],
       checks: { importIsUndefined: false },
       output: { codeSplitting: { groups: LIBRARIES } },

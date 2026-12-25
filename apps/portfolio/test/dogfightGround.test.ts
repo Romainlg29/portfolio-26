@@ -1,14 +1,9 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Rules } from "@/dogfight/flight/Rules";
-import {
-  CELLS,
-  CORNERS,
-  halfMetersOf,
-  type HeightSquare,
-} from "@/dogfight/ground/heights";
+import { CELLS, CORNERS, halfMetersOf } from "@/dogfight/ground/heights";
 import { castShadows } from "@/dogfight/ground/shade";
-import { KEPT, triangulate } from "@/dogfight/ground/triangulate";
 import { SUN_DIRECTION } from "@/dogfight/scene/air";
 
 const module = new WebAssembly.Module(
@@ -17,70 +12,50 @@ const module = new WebAssembly.Module(
 const rules = new Rules(new WebAssembly.Instance(module));
 const { near, far } = rules.readGround();
 
-/** Metres that a mesh is off each of the corners, at most. */
-const measureMesh = (
-  { heights }: HeightSquare,
-  { corners, indices }: ReturnType<typeof triangulate>,
-) => {
-  const seen = new Uint8Array(heights.length);
-  let farthest = 0;
-  let cells = 0;
+type Tile = {
+  boundingVolume: { box: number[] };
+  geometricError: number;
+  content: { uri: string };
+  children?: Tile[];
+};
 
-  for (let index = 0; index < indices.length; index += 3) {
-    const triangle = [0, 1, 2].map((tip) => {
-      const corner = corners[indices[index + tip]!]!;
-      const column = corner % CORNERS;
+const folder = new URL("../public/tiles/ground/", import.meta.url);
+const { root } = JSON.parse(
+  readFileSync(new URL("tileset.json", folder), "utf8"),
+) as { root: Tile };
 
-      return {
-        column,
-        row: (corner - column) / CORNERS,
-        height: heights[corner]!,
-      };
-    });
-    const [one, two, three] = triangle as [
-      (typeof triangle)[0],
-      (typeof triangle)[0],
-      (typeof triangle)[0],
-    ];
-    const area =
-      (two.row - one.row) * (three.column - one.column) -
-      (two.column - one.column) * (three.row - one.row);
+const withChildren = (tile: Tile): Tile[] => [
+  tile,
+  ...(tile.children ?? []).flatMap((child) => withChildren(child)),
+];
+const tiles = withChildren(root);
 
-    cells += area / 2;
+type Contents = {
+  accessors: { count: number }[];
+  bufferViews: { byteOffset: number }[];
+  nodes: { name: string; translation: number[]; scale: number[] }[];
+};
 
-    const columns = triangle.map(({ column }) => column);
-    const rows = triangle.map(({ row }) => row);
+/** Reads the corners of a tile's triangles, in metres about the middle. */
+const readCorners = (file: Buffer) => {
+  const length = file.readUInt32LE(12);
+  const { accessors, bufferViews, nodes } = JSON.parse(
+    file.toString("utf8", 20, 20 + length),
+  ) as Contents;
+  const { name, translation, scale } = nodes[0]!;
+  const start = 28 + length + bufferViews[0]!.byteOffset;
+  const read = (corner: number, axis: number): number =>
+    file.readInt16LE(start + corner * 8 + axis * 2) * scale[axis]! +
+    translation[axis]!;
 
-    for (let row = Math.min(...rows); row <= Math.max(...rows); row += 1) {
-      for (
-        let column = Math.min(...columns);
-        column <= Math.max(...columns);
-        column += 1
-      ) {
-        const second =
-          ((row - one.row) * (three.column - one.column) -
-            (column - one.column) * (three.row - one.row)) /
-          area;
-        const third =
-          ((two.row - one.row) * (column - one.column) -
-            (two.column - one.column) * (row - one.row)) /
-          area;
-
-        if (second < 0 || third < 0 || second + third > 1) continue;
-
-        const height =
-          one.height +
-          (two.height - one.height) * second +
-          (three.height - one.height) * third;
-        const at = row * CORNERS + column;
-
-        seen[at] = 1;
-        farthest = Math.max(farthest, Math.abs(height - heights[at]!));
-      }
-    }
-  }
-
-  return { farthest, cells, isWhole: seen.every((times) => times === 1) };
+  return {
+    name,
+    corners: Array.from({ length: accessors[0]!.count }, (_unused, corner) => ({
+      x: read(corner, 0),
+      y: read(corner, 1),
+      z: read(corner, 2),
+    })),
+  };
 };
 
 describe("the ground", () => {
@@ -118,34 +93,50 @@ describe("the ground", () => {
   });
 });
 
-describe("its triangles", () => {
-  it("cover all of it once, face up, no farther off than they may be", () => {
-    const mesh = triangulate(
-      near.heights,
-      new Float32Array(near.heights.length),
-      6,
-      () => true,
-    );
-    const { farthest, cells, isWhole } = measureMesh(near, mesh);
+describe("its tiles", () => {
+  it("have their corners on the ground that is flown into", () => {
+    let farthest = 0;
 
-    expect(isWhole).toBe(true);
-    expect(cells).toBe(CELLS * CELLS);
-    // What is between the middles of the sides may be off a little more
-    expect(farthest).toBeLessThan(12);
-    expect(mesh.indices.length / 3).toBeLessThan(200_000);
+    for (const { content } of tiles) {
+      const [path] = content.uri.split("?");
+      const { name, corners } = readCorners(
+        readFileSync(new URL(path!, folder)),
+      );
+      const { heights, cellMeters } = name === "near" ? near : far;
+      const seen = new Set<number>();
+
+      for (const { x, y, z } of corners) {
+        const column = x / cellMeters + CELLS / 2;
+        const at = (z / cellMeters + CELLS / 2) * CORNERS + column;
+
+        // Its skirts come after, and hang from the same corners
+        if (!seen.has(at)) {
+          farthest = Math.max(farthest, Math.abs(y - heights[at]!));
+        }
+        seen.add(at);
+      }
+    }
+    expect(farthest).toBeLessThan(0.001);
   });
 
-  it("go through every corner that has to be there", () => {
-    const flat = new Float32Array(CORNERS * CORNERS);
-    const errors = new Float32Array(flat.length);
-    const kept = 100 * CORNERS + 37;
+  it("have addresses that change with what is in them", () => {
+    for (const { content } of tiles) {
+      const [path, version] = content.uri.split("?v=");
+      const file = readFileSync(new URL(path!, folder));
 
-    errors[kept] = KEPT;
+      expect(createHash("sha256").update(file).digest("hex").slice(0, 8)).toBe(
+        version,
+      );
+    }
+  });
 
-    const { corners } = triangulate(flat, errors, 1, () => true);
+  it("get finer from one to those in its place", () => {
+    const areFiner = tiles.every(({ geometricError, children = [] }) =>
+      children.every((child) => child.geometricError < geometricError),
+    );
 
-    expect(corners).toContain(kept);
-    expect(corners.length).toBeLessThan(100);
+    expect(tiles.length).toBeGreaterThan(50);
+    expect(areFiner).toBe(true);
   });
 });
 

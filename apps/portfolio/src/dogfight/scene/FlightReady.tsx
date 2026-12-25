@@ -3,6 +3,7 @@ import { type FC, useEffect, useRef, useState } from "react";
 import type { Object3D } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { compilePasses } from "@/scene/rehearse";
+import type { Ground } from "../ground";
 
 /**
  * The other jet's flames read how far off the picture behind them is. Until a
@@ -18,9 +19,13 @@ const FRAMES = 2;
 
 /**
  * Makes every shader first, what is out of sight with them: none is then left
- * to be made in the midst of a fight, when a missile is first launched.
+ * to be made in the midst of a fight, when a missile is first launched. The land
+ * comes in tiles, and those in sight are waited for.
  */
-export const FlightReady: FC<{ onReady: () => void }> = ({ onReady }) => {
+export const FlightReady: FC<{ ground: Ground; onReady: () => void }> = ({
+  ground,
+  onReady,
+}) => {
   const renderer = useThree((state) => state.gl) as unknown as WebGPURenderer;
   const scene = useThree((state) => state.scene);
   const camera = useThree((state) => state.camera);
@@ -43,7 +48,7 @@ export const FlightReady: FC<{ onReady: () => void }> = ({ onReady }) => {
   }, [renderer, scene, camera]);
 
   useFrame(() => {
-    if (!isMade || frames.current > FRAMES) return;
+    if (!isMade || !ground.isReady || frames.current > FRAMES) return;
 
     frames.current += 1;
     if (frames.current === FRAMES) onReady();

@@ -2,6 +2,7 @@ import { sceneDepth } from "@aeronautic/core";
 import { webgpuGl } from "@aeronautic/core/react";
 import { FloatType } from "three";
 import type { WebGPURenderer } from "three/webgpu";
+import { keepPipelines } from "@/scene/keepPipelines";
 
 /**
  * The renderer's factory, for R3F. Its depth is kept the other way round, which
@@ -14,11 +15,20 @@ export const createDogfightRenderer = (
   // the flames would lack what they are behind, and not be drawn
   sceneDepth().value.type = FloatType;
 
-  return webgpuGl({
+  const create = webgpuGl({
     antialias,
     powerPreference: "high-performance",
     reversedDepthBuffer: true,
     forceWebGL:
       new URLSearchParams(location.search).get("renderer") === "webgl",
   });
+
+  return async (props) => {
+    const renderer = await create(props);
+
+    // Tiles fade in and out, by a pipeline that none may need in between
+    keepPipelines(renderer);
+
+    return renderer;
+  };
 };
