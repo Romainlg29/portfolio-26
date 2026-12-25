@@ -1,5 +1,6 @@
 //! What one pilot is told of the fight, some twenty times a second. The other jet is
 //! only in it while something aboard sees it.
+use crate::airframe::PARTS;
 use crate::fight::{Combatant, Fight, Phase, Side};
 use crate::jet::Jet;
 use crate::loadout::{Hardpoint, MissileKind, Store};
@@ -78,6 +79,9 @@ pub struct OwnJet {
     pub acknowledged: u32,
     #[serde(serialize_with = "rounded")]
     pub health: f32,
+    /// How whole each part is, from 1 to 0, in the order of `Part::ALL`
+    #[serde(serialize_with = "rounded_parts")]
+    pub airframe: [f32; PARTS],
     pub rounds: u32,
     pub decoys: u32,
     pub stores: BTreeMap<Hardpoint, Store>,
@@ -100,6 +104,9 @@ pub struct SeenJet {
     pub motion: Motion,
     #[serde(serialize_with = "rounded")]
     pub health: f32,
+    /// How whole each part is, from 1 to 0, in the order of `Part::ALL`
+    #[serde(serialize_with = "rounded_parts")]
+    pub airframe: [f32; PARTS],
     pub is_firing: bool,
     /// Its bay stands open, to launch from it
     pub is_bay_open: bool,
@@ -159,6 +166,7 @@ impl Fight {
             foe: you.sight.is_any().then(|| SeenJet {
                 motion: (&foe.jet).into(),
                 health: foe.health,
+                airframe: foe.jet.airframe.0,
                 is_firing: foe.is_firing(),
                 is_bay_open: foe.is_bay_open(),
                 wing_stores: foe.loadout.wing_stores(),
@@ -177,6 +185,7 @@ fn own_jet(you: &Combatant, is_tracked: bool) -> OwnJet {
         angle_of_attack_radians: you.jet.angle_of_attack_radians,
         acknowledged: you.acknowledged,
         health: you.health,
+        airframe: you.jet.airframe.0,
         rounds: you.rounds,
         decoys: you.decoys,
         stores: you.loadout.stores().clone(),
@@ -195,6 +204,10 @@ fn round(value: f32) -> f64 {
 
 fn rounded<S: Serializer>(value: &f32, serializer: S) -> Result<S::Ok, S::Error> {
     round(*value).serialize(serializer)
+}
+
+fn rounded_parts<S: Serializer>(parts: &[f32; PARTS], serializer: S) -> Result<S::Ok, S::Error> {
+    parts.map(round).serialize(serializer)
 }
 
 fn rounded_vector<S: Serializer>(vector: &Vec3, serializer: S) -> Result<S::Ok, S::Error> {

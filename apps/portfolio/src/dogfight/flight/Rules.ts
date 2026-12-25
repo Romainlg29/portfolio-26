@@ -35,9 +35,11 @@ export const NUMBER = {
   loadFactor: 14,
   angleOfAttackRadians: 15,
   controls: 16,
+  /** After the weight and the drag, which `hang` writes */
+  airframe: 23,
 } as const;
 
-const NUMBERS = 23;
+const NUMBERS = 28;
 /** As in `crates/combat/src/ground.rs`. */
 const HEIGHT_STEP_METERS = 2;
 const NEAR_CELL_METERS = 50;

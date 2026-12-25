@@ -51,6 +51,29 @@ describe("the mark of a hit", () => {
   });
 });
 
+describe("what the other jet has lost", () => {
+  const wingless = [0, 1, 1, 1, 1] as const;
+
+  it("is said once, and again only in another fight", () => {
+    const mark = new HitMark();
+
+    mark.watch([0.4, 1, 1, 1, 1]);
+    expect(drawnBy(mark).words).toBe(0);
+
+    mark.watch(wingless);
+    mark.advance(0.5);
+    expect(drawnBy(mark).words).toBe(1);
+
+    mark.advance(2);
+    mark.watch(wingless);
+    expect(drawnBy(mark).words).toBe(0);
+
+    mark.reset();
+    mark.watch(wingless);
+    expect(drawnBy(mark).words).toBe(1);
+  });
+});
+
 describe("the side a sound comes from", () => {
   const seat = (jetYaw: number, headYaw: number) => ({
     own: { attitude: new Quaternion().setFromAxisAngle(UP, jetYaw) },

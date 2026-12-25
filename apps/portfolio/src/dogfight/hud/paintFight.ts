@@ -1,5 +1,6 @@
 import { Vector3 } from "three";
 import type { Combat, FlyingMissile } from "../combat/Combat";
+import { isLost, type Part, PARTS } from "../combat/parts";
 import type { View } from "../net/messages";
 import { columnOffset } from "./paintFlight";
 import type { Ink, Scope, Spot } from "./Scope";
@@ -15,6 +16,15 @@ const LEAST_LAUNCH_METERS = {
   aam_short_range: 300,
 } as const;
 const WEAPONS = { aam_long_range: "RADAR", aam_short_range: "HEAT" } as const;
+
+/** What is said of a part that is gone, for as long as it is. */
+const LOSSES: Readonly<Record<Part, string>> = {
+  leftWing: "L WING OFF",
+  rightWing: "R WING OFF",
+  leftEngine: "L ENG OUT",
+  rightEngine: "R ENG OUT",
+  nose: "RADAR OUT",
+};
 
 const MOST_SECONDS_OUTSIDE = 10;
 const BLINKS_A_SECOND = 3;
@@ -202,6 +212,9 @@ const paintStores = (scope: Scope, { you }: View): void => {
     [`GUN ${you.rounds}`, you.rounds === 0],
     [`FLR ${you.decoys}`, you.decoys === 0],
     [`HULL ${Math.max(Math.round(you.health), 0)}`, you.health < 40],
+    ...PARTS.filter((part) => isLost(you.airframe, part)).map(
+      (part) => [LOSSES[part], true] as const,
+    ),
   ];
 
   for (const [index, [value, isBad]] of rows.entries()) {

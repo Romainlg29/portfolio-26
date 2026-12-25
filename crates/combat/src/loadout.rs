@@ -197,6 +197,11 @@ impl Loadout {
         self.pylons == 0
     }
 
+    /// Lets go of what hangs at a hardpoint that is no more.
+    pub fn lose(&mut self, hardpoint: Hardpoint) {
+        self.stores.remove(&hardpoint);
+    }
+
     pub fn wing_stores(&self) -> BTreeMap<Hardpoint, Store> {
         self.stores
             .iter()

@@ -33,9 +33,8 @@ evenly, and lets go of some when too many wait.
 
 A jet of the class of a Rafale: 9 g, a fly-by-wire computer that never lets it stall,
 thrust and drag with height and Mach number. `flies_like_its_class` in `jet.rs` holds
-its speed, turn and climb to published figures. What it leaves out: fuel, wind, damage
-to the handling, and what the load factor does to a pilot, which is for the page to
-show from `loadFactor`.
+its speed, turn and climb to published figures. What it leaves out: fuel, wind, and what
+the load factor does to a pilot, which is for the page to show from `loadFactor`.
 
 Ranges of radar and missiles are far shorter than real ones, as the arena is 12 km in
 radius.
@@ -52,6 +51,22 @@ radius.
   missile sees through it: a ridge breaks a lock. `../tools/ground` makes `combat/ground`.
 - **Pylons**, or a bay that has just launched, more than double the range at which a
   radar sees the jet.
+
+## Damage
+
+A jet has 100 points of hull, and five parts that break by themselves (`airframe.rs`).
+A round strikes the first part on its way. A missile goes off near the jet, not always at
+the same place, and breaks what is near. What strikes a wing costs the hull half as much.
+
+| Lost   | What it does                                                                         |
+| ------ | ------------------------------------------------------------------------------------ |
+| Wing   | A quarter of all lift, less load and roll, more drag. Rolls over the stump in a pull |
+|        | What hung from its outer hardpoint is gone, and a radar sees the stump from far off  |
+| Engine | Half of the thrust. The nose turns towards it, which the pedals hold                 |
+| Nose   | The radar, and with it the lock of long range missiles                               |
+
+A part that is hit but not lost already costs some of that, and an engine under half has
+no reheat. Without either wing the jet is down. Nothing is repaired in a fight.
 
 A fight lasts five minutes at most, and then goes to whoever is less damaged.
 
@@ -118,6 +133,9 @@ to 1.1. They are analogue, so a keyboard has to move them over some tenths of a 
 | `refused { reason }`, `closing`                              | A fight that a restart of the server ends does not count |
 
 The world is three.js's: metres, y up, a jet along its own -z, attitudes as x, y, z, w.
+
+Both jets have an `airframe` in the view: how whole the left wing, the right wing, the left
+engine, the right engine and the nose are, from 1 to 0.
 
 Without a socket: `/v1/status`, `/v1/leaderboard?limit=`, `/v1/pilots/{id}`, `/health`.
 

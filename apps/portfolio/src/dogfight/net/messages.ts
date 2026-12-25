@@ -1,4 +1,5 @@
 import * as z from "zod/mini";
+import { PARTS, WHOLE } from "../combat/parts";
 
 /** What the combat server and a page say to each other: `crates/README.md`. */
 
@@ -23,6 +24,12 @@ const ending = z.enum([
   "forfeited",
 ]);
 
+/** A server from before there was damage to parts says nothing of them. */
+const airframe = z._default(
+  z.tuple([z.number(), z.number(), z.number(), z.number(), z.number()]),
+  [...WHOLE],
+);
+
 const ownJet = z.object({
   ...motion,
   /** Nose up, right wing down and nose right, radians a second */
@@ -32,6 +39,7 @@ const ownJet = z.object({
   /** The number of the last controls that went into it */
   acknowledged: z.number(),
   health: z.number(),
+  airframe,
   rounds: z.number(),
   decoys: z.number(),
   stores: z.record(z.string(), z.string()),
@@ -45,6 +53,7 @@ const ownJet = z.object({
 const seenJet = z.object({
   ...motion,
   health: z.number(),
+  airframe,
   isFiring: z.boolean(),
   isBayOpen: z.boolean(),
   wingStores: z.record(z.string(), z.string()),
@@ -87,6 +96,8 @@ const event = z.discriminatedUnion("type", [
     on: side,
     weapon,
     damage: z.number(),
+    /** Null for the fuselage */
+    part: z.optional(z.nullable(z.enum(PARTS))),
   }),
   z.object({
     type: z.literal("missileEnded"),

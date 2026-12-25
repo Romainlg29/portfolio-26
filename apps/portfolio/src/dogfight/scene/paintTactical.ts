@@ -1,6 +1,7 @@
 import { Quaternion, Vector3 } from "three";
 import { shades } from "@/consoles/theme";
 import type { Combat } from "../combat/Combat";
+import { PARTS, WHOLE } from "../combat/parts";
 
 /** The page is drawn in these units, whatever the canvas has in pixels. */
 export const PAGE_WIDTH = 1000;
@@ -16,6 +17,19 @@ const STORES: Readonly<Record<string, string>> = {
   fuel_tank: "TANK",
   cruise_missile: "CRUISE",
 };
+
+/** The jet from above, half of a square wide, for what is broken: as `PARTS`. */
+const OUTLINES: readonly (readonly number[])[] = [
+  [-0.16, -0.05, -0.16, 0.62, -0.8, 0.56, -0.8, 0.46],
+  [0.16, -0.05, 0.16, 0.62, 0.8, 0.56, 0.8, 0.46],
+  [-0.02, 0.36, -0.02, 0.84, -0.14, 0.84, -0.14, 0.36],
+  [0.02, 0.36, 0.02, 0.84, 0.14, 0.84, 0.14, 0.36],
+  [0, -1, 0.09, -0.62, -0.09, -0.62],
+];
+const FUSELAGE = [-0.09, -0.58, 0.09, -0.58, 0.14, 0.32, -0.14, 0.32] as const;
+/** Under this much of it, a part is about to go. */
+const WEAK = 0.5;
+const PLAN_UNITS = 104;
 
 const nose = new Vector3();
 const away = new Vector3();
@@ -179,6 +193,54 @@ const paintState = (
   }
 };
 
+const trace = (
+  context: CanvasRenderingContext2D,
+  { x, y }: Point,
+  outline: readonly number[],
+): void => {
+  context.beginPath();
+  for (let i = 0; i < outline.length; i += 2) {
+    context.lineTo(
+      x + outline[i]! * PLAN_UNITS,
+      y + outline[i + 1]! * PLAN_UNITS,
+    );
+  }
+  context.closePath();
+};
+
+/** The jet's own parts from above: whole, holed, or gone. */
+const paintParts = (
+  context: CanvasRenderingContext2D,
+  middle: Point,
+  { view }: Combat,
+): void => {
+  const airframe = view?.you.airframe ?? WHOLE;
+
+  context.lineWidth = 3;
+  trace(context, middle, FUSELAGE);
+  context.fillStyle = shades.dim;
+  context.fill();
+  for (const index of PARTS.keys()) {
+    const wholeness = airframe[index]!;
+
+    trace(context, middle, OUTLINES[index]!);
+    if (wholeness > 0) {
+      context.fillStyle =
+        wholeness >= 1
+          ? shades.dim
+          : wholeness > WEAK
+            ? shades.bright
+            : shades.threat;
+      context.fill();
+    } else {
+      context.strokeStyle = shades.threat;
+      context.setLineDash([7, 7]);
+      context.stroke();
+      context.setLineDash([]);
+    }
+  }
+};
+
 /** Draws the main screen's page: who is where, what is left, how the jet is. */
 export const paintTactical = (
   context: CanvasRenderingContext2D,
@@ -207,4 +269,5 @@ export const paintTactical = (
   context.restore();
   paintLoad(context, combat);
   paintState(context, combat);
+  paintParts(context, { x: 857, y: 320 }, combat);
 };

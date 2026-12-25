@@ -136,6 +136,45 @@ describe("the visitor's own jet", () => {
   });
 });
 
+describe("a broken jet", () => {
+  /** How the visitor's jet lies after a second's pull with these parts left. */
+  const rightWingAfterPull = (airframe: View["you"]["airframe"]): number => {
+    const { views, step } = createFight(0);
+
+    for (let i = 0; i < 400; i += 1) step();
+
+    const rules = createRules();
+    const jet = new OwnJet(rules);
+    const view = views.at(-1)!;
+    const { you } = view;
+
+    rules.hang(LOADOUT);
+    jet.correct({
+      ...view,
+      you: {
+        ...you,
+        airframe,
+        attitude: [0, 0, 0, 1],
+        velocity: [0, 0, -230],
+        rates: [0, 0, 0],
+        acknowledged: jet.number,
+      },
+    });
+    for (let i = 0; i < 60; i += 1) {
+      jet.step({ ...createPilot().controls, pitch: 1 });
+    }
+    jet.show(1, 10);
+
+    return new Vector3(1, 0, 0).applyQuaternion(jet.attitude).y;
+  };
+
+  it("rolls over the wing that it lost, in the page as on the server", () => {
+    expect(rightWingAfterPull([1, 1, 1, 1, 1])).toBeCloseTo(0, 1);
+    expect(rightWingAfterPull([0, 1, 1, 1, 1])).toBeGreaterThan(0.2);
+    expect(rightWingAfterPull([1, 0, 1, 1, 1])).toBeLessThan(-0.2);
+  });
+});
+
 describe("the two jets", () => {
   it.each([0, 6])(
     "are shown at the same moment, %i steps late",

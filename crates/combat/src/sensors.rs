@@ -65,7 +65,7 @@ pub fn look(seer: &Jet, seen: &Jet, is_stealthy: bool, ground: &Ground) -> Sight
 
     Sight {
         eyes: meters < EYES_METERS,
-        radar: meters < radar_meters && is_ahead(RADAR_REACH_RADIANS),
+        radar: seer.airframe.has_radar() && meters < radar_meters && is_ahead(RADAR_REACH_RADIANS),
         infrared: meters < infrared_meters && is_ahead(INFRARED_REACH_RADIANS),
     }
 }

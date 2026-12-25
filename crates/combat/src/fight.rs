@@ -1,9 +1,10 @@
 //! Two jets, one arena, and who is left. Whoever runs it hands in what the pilots do
 //! and calls `step`, sixty times for each second.
+use crate::airframe::{Part, Strike};
 use crate::ground::Ground;
 use crate::gun::{self, Round};
 use crate::jet::{Burden, CLEAN_MASS_KILOGRAMS, Controls, Jet};
-use crate::loadout::{Loadout, MissileKind};
+use crate::loadout::{Hardpoint, Loadout, MissileKind};
 use crate::missile::{Fate, Missile};
 use crate::random::Random;
 use crate::sensors::{Sight, is_within, look};
@@ -38,6 +39,8 @@ const SECONDS_BETWEEN_LAUNCHES: f32 = 1.0;
 const BAY_OPEN_SECONDS: f32 = 2.5;
 /// How much faster a lock is lost than won.
 const LOCK_LOSS: f32 = 2.0;
+/// No fuse is exact: a missile goes off up to so far from where it was nearest, each way.
+const FUSE_SPREAD_METERS: f32 = 6.0;
 /// Two jets this near have run into each other.
 const COLLISION_METERS: f32 = 10.0;
 
@@ -128,7 +131,10 @@ pub enum Event {
     Hit {
         on: Side,
         weapon: Weapon,
+        /// What the whole jet feels of it
         damage: f32,
+        /// None for the fuselage
+        part: Option<Part>,
     },
     /// A missile is no more, whether it hit or not
     MissileEnded {
@@ -208,7 +214,7 @@ impl Combatant {
     }
 
     fn is_stealthy(&self) -> bool {
-        self.loadout.is_stealthy() && !self.is_bay_open()
+        self.loadout.is_stealthy() && !self.is_bay_open() && !self.jet.airframe.is_torn()
     }
 
     fn is_outside(&self) -> bool {
@@ -468,8 +474,13 @@ impl Fight {
             let target_jet = &self.combatants[target as usize].jet;
             let fate = missile.step(target_jet, is_target_seen, self.ground, STEP_SECONDS);
 
-            if let Fate::Hits = fate {
-                self.hit(target, missile.kind.into(), missile.kind.traits().damage);
+            if let Fate::Hits(at) = fate {
+                let random = &mut self.random;
+                let off = Vec3::from_array([(); 3].map(|()| random.either_way() * FUSE_SPREAD_METERS));
+                let jet = &mut self.combatants[target as usize].jet;
+                let at = jet.attitude.inverse() * (at + off);
+                let strike = jet.airframe.blast(at, missile.kind.traits().damage);
+                self.hit(target, missile.kind.into(), strike);
             }
 
             let is_flying = matches!(fate, Fate::Flies);
@@ -477,7 +488,7 @@ impl Fight {
             if !is_flying {
                 self.tell_both(Event::MissileEnded {
                     missile: missile.id,
-                    has_hit: matches!(fate, Fate::Hits),
+                    has_hit: matches!(fate, Fate::Hits(_)),
                 });
             }
 
@@ -492,22 +503,37 @@ impl Fight {
 
         rounds.retain_mut(|round| {
             let target = round.by.other();
-            let has_hit = round.step(&self.combatants[target as usize].jet, STEP_SECONDS);
+            let jet = &mut self.combatants[target as usize].jet;
 
-            if has_hit {
-                self.hit(target, Weapon::Gun, gun::DAMAGE);
+            if let Some(way) = round.step(jet, STEP_SECONDS) {
+                let [from, to] = way.map(|place| jet.attitude.inverse() * place);
+                let strike = jet.airframe.shoot(from, to, gun::DAMAGE);
+                self.hit(target, Weapon::Gun, strike);
+
+                return false;
             }
 
-            !has_hit && !round.is_spent(self.ground)
+            !round.is_spent(self.ground)
         });
 
         self.rounds = rounds;
     }
 
-    fn hit(&mut self, on: Side, weapon: Weapon, damage: f32) {
+    fn hit(&mut self, on: Side, weapon: Weapon, Strike { part, hull_damage: damage }: Strike) {
         let combatant = &mut self.combatants[on as usize];
-        combatant.health = (combatant.health - damage).max(0.0);
-        self.tell_both(Event::Hit { on, weapon, damage });
+        let airframe = combatant.jet.airframe;
+        combatant.health = if airframe.can_fly() { (combatant.health - damage).max(0.0) } else { 0.0 };
+
+        // What hung farther out than where a wing breaks goes with it
+        for (wing, hardpoint) in
+            [(Part::LeftWing, Hardpoint::LeftWing2), (Part::RightWing, Hardpoint::RightWing2)]
+        {
+            if airframe.has_lost(wing) {
+                combatant.loadout.lose(hardpoint);
+            }
+        }
+
+        self.tell_both(Event::Hit { on, weapon, damage, part });
     }
 
     fn decide(&self) -> Option<Outcome> {
@@ -646,9 +672,45 @@ mod tests {
         fight.control(Side::One, 7, Controls { is_firing: true, throttle: 0.8, ..Controls::default() });
         run(&mut fight, 4.0);
 
+        let airframe = fight.combatants[1].jet.airframe;
+        assert!(Part::ALL.into_iter().any(|part| airframe.of(part) < 1.0), "{airframe:?}");
         assert_eq!(fight.outcome(), Some(Outcome { winner: Some(Side::One), ending: Ending::ShotDown }));
         assert!(fight.combatants[0].rounds < gun::ROUNDS - 10);
         assert_eq!(fight.combatants[0].acknowledged, 7);
+    }
+
+    #[test]
+    fn a_wing_takes_along_what_hangs_from_it() {
+        let request =
+            r#"{ "assignment": { "left-wing-1": "aam_short_range", "left-wing-2": "aam_short_range" } }"#;
+        let laden: Loadout = serde_json::from_str::<LoadoutRequest>(request).unwrap().try_into().unwrap();
+        let mut fight = Fight::new([laden, Loadout::default()], 1);
+        let strike = fight.combatants[0].jet.airframe.blast(Vec3::new(-8.0, 0.0, 5.0), 55.0);
+        fight.hit(Side::One, Weapon::ShortRange, strike);
+
+        let one = &fight.combatants[0];
+        assert_eq!(one.loadout.stores().keys().collect::<Vec<_>>(), [&Hardpoint::LeftWing1]);
+        assert_eq!(one.health, FULL_HEALTH - 55.0);
+    }
+
+    #[test]
+    fn without_either_wing_it_is_over() {
+        let mut fight = live();
+        fight.combatants[1].jet.airframe.0[Part::LeftWing as usize] = 0.0;
+        fight.combatants[1].jet.airframe.0[Part::RightWing as usize] = 0.0;
+        fight.hit(Side::Two, Weapon::Gun, Strike { part: Some(Part::LeftWing), hull_damage: 1.0 });
+        fight.step();
+        assert_eq!(fight.outcome(), Some(Outcome { winner: Some(Side::One), ending: Ending::ShotDown }));
+    }
+
+    #[test]
+    fn a_blind_radar_locks_nothing() {
+        let mut fight = chasing(3000.0);
+        fight.step();
+        assert!(fight.combatants[0].sight.radar);
+        fight.combatants[0].jet.airframe.0[Part::Nose as usize] = 0.0;
+        fight.step();
+        assert!(!fight.combatants[0].sight.radar && fight.combatants[0].sight.infrared);
     }
 
     #[test]
