@@ -444,17 +444,18 @@ A Markdown file in `content/articles`: see the README there.
 hangar loads nothing of it. The rules and the server are in `crates`, whose
 README has the protocol.
 
-| Folder   | What it holds                                                              |
-| -------- | -------------------------------------------------------------------------- |
-| `flight` | The rules as WebAssembly, the visitor's jet ahead of the server, the other |
-| `net`    | The server's words, the line to it, and training without it                |
-| `input`  | Keys, controllers and touch, as one pair of hands                          |
-| `combat` | One fight as the page has it, which the three below read                   |
-| `ground` | The land: its triangles, its shadows and its colours                       |
-| `scene`  | Sky, sea, clouds, jets, missiles, and what they leave in the air           |
-| `hud`    | The head-up display, and what the load does to the eyes                    |
-| `sound`  | The engines, the air, the gun and the tones                                |
-| `menu`   | The pages laid over it                                                     |
+| Folder    | What it holds                                                              |
+| --------- | -------------------------------------------------------------------------- |
+| `flight`  | The rules as WebAssembly, the visitor's jet ahead of the server, the other |
+| `net`     | The server's words, the line to it, and training without it                |
+| `input`   | Keys, controllers and touch, as one pair of hands                          |
+| `combat`  | One fight as the page has it, which the three below read                   |
+| `ground`  | The land: its triangles, its shadows and its colours                       |
+| `scene`   | Sky, sea, clouds, jets, missiles, and what they leave in the air           |
+| `hud`     | The head-up display, and what the load does to the eyes                    |
+| `sound`   | The engines, the air, the gun and the tones                                |
+| `menu`    | The pages laid over it                                                     |
+| `notices` | Being told of who looks for a fight, with the page closed too              |
 
 - The jet answers at once. `OwnJet` flies it by the server's own rules, compiled
   from `crates/page`, and each view from the server puts it right: what was held
@@ -481,6 +482,9 @@ README has the protocol.
 - `src/dogfight/stats` only listens to the fight, as `src/stats` does to the
   hangar.
 - Training is a whole fight in the page (`TrainingLine`): no server is needed.
+- `Notices` subscribes the browser, which keeps it, and tells the server at each
+  visit. `public/dogfight-notices.js` is the worker that shows a notice. An
+  iPhone allows them only from its Home Screen, hence `dogfight.webmanifest`.
 - After a change to `crates/combat` or `crates/page`, `pnpm rules` compiles them
   again. It needs Rust. `rules.wasm` is committed, and a test tells when it is
   outdated.

@@ -38,6 +38,17 @@ const TABLES: &str = "
         two_change REAL NOT NULL,
         ended_at INTEGER NOT NULL
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS subscribers (
+        -- Where the push service of their browser takes a notice for them
+        endpoint TEXT PRIMARY KEY,
+        pilot INTEGER REFERENCES pilots (id) ON DELETE SET NULL,
+        told_at INTEGER NOT NULL DEFAULT 0
+    ) STRICT;
+    -- Signs the notices. Browsers take them from this one only
+    CREATE TABLE IF NOT EXISTS push_key (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        pkcs8 BLOB NOT NULL
+    ) STRICT;
     CREATE INDEX IF NOT EXISTS pilots_by_standing ON pilots (rating - 2 * deviation) WHERE fought_at IS NOT NULL;
     CREATE INDEX IF NOT EXISTS fights_of_one ON fights (one, id);
     CREATE INDEX IF NOT EXISTS fights_of_two ON fights (two, id);
@@ -52,6 +63,9 @@ const KEPT_AT_ALL: i64 = 365;
 /// How often another callsign is drawn when somebody has the first.
 const MOST_DRAWS: u32 = 20;
 const RECENT_FIGHTS: u32 = 10;
+const MOST_SUBSCRIBERS: u32 = 5000;
+/// However many look for a fight, a subscriber hears of it once in this time.
+const SECONDS_BETWEEN_NOTICES: i64 = 60 * 60;
 
 #[derive(Debug)]
 pub struct RecordsError(rusqlite::Error);
@@ -297,6 +311,53 @@ impl Records {
         .await
     }
 
+    /// The key that signs notices: the one given, unless there is one.
+    pub fn push_key(&self, new: &[u8]) -> Result<Vec<u8>> {
+        let connection = self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        connection.execute("INSERT OR IGNORE INTO push_key (id, pkcs8) VALUES (1, ?1)", [new])?;
+
+        Ok(connection.query_row("SELECT pkcs8 FROM push_key", [], |row| row.get(0))?)
+    }
+
+    /// False when there are too many. Whoever is one already may be another pilot by now.
+    pub async fn subscribe(&self, pilot: PilotId, endpoint: String) -> Result<bool> {
+        self.ask(move |connection| {
+            let order = "
+                INSERT INTO subscribers (endpoint, pilot) SELECT ?1, ?2
+                WHERE (SELECT count(*) FROM subscribers WHERE endpoint <> ?1) < ?3
+                ON CONFLICT (endpoint) DO UPDATE SET pilot = excluded.pilot";
+
+            Ok(connection.execute(order, params![endpoint, pilot, MOST_SUBSCRIBERS])? > 0)
+        })
+        .await
+    }
+
+    pub async fn unsubscribe(&self, endpoint: String) -> Result<()> {
+        self.ask(move |connection| {
+            connection.execute("DELETE FROM subscribers WHERE endpoint = ?1", [endpoint]).map(|_| ())
+        })
+        .await
+    }
+
+    /// Where to send the news to all but those pilots and whoever had some lately. From
+    /// then on they have had it.
+    pub async fn take_whom_to_tell(&self, busy: Vec<PilotId>) -> Result<Vec<String>> {
+        self.ask(move |connection| {
+            let now = unix_seconds();
+            let busy = serde_json::to_string(&busy).expect("numbers are plain data");
+            let order = "
+                UPDATE subscribers SET told_at = ?1 WHERE told_at <= ?2
+                AND (pilot IS NULL OR pilot NOT IN (SELECT value FROM json_each(?3)))
+                RETURNING endpoint";
+
+            connection
+                .prepare_cached(order)?
+                .query_map(params![now, now - SECONDS_BETWEEN_NOTICES, busy], |row| row.get(0))?
+                .collect()
+        })
+        .await
+    }
+
     pub async fn forget_old(&self) -> Result<usize> {
         self.ask(|connection| {
             let now = unix_seconds();
@@ -421,6 +482,28 @@ mod tests {
         assert_eq!(past[0].opponent, one.callsign);
         assert!(past[0].rating_change > 0.0);
         assert_eq!(records.recent_fights(one.id).await.unwrap()[0].score, "lost");
+    }
+
+    #[tokio::test]
+    async fn tells_each_subscriber_once_in_a_while() {
+        let records = Records::in_memory();
+        let (one, _) = records.enlist().await.unwrap();
+        let (two, _) = records.enlist().await.unwrap();
+        assert!(records.subscribe(one.id, "one".into()).await.unwrap());
+        assert!(records.subscribe(two.id, "two".into()).await.unwrap());
+
+        assert_eq!(records.take_whom_to_tell(vec![one.id]).await.unwrap(), ["two"], "one is busy");
+        assert_eq!(records.take_whom_to_tell(vec![]).await.unwrap(), ["one"], "two has just been told");
+
+        // Subscribing again is no way round that
+        assert!(records.subscribe(one.id, "two".into()).await.unwrap());
+        assert!(records.take_whom_to_tell(vec![]).await.unwrap().is_empty());
+
+        let wait = "UPDATE subscribers SET told_at = told_at - 3600";
+        records.ask(move |connection| connection.execute(wait, [])).await.unwrap();
+        records.unsubscribe("one".into()).await.unwrap();
+        records.ask(|connection| connection.execute("DELETE FROM pilots", [])).await.unwrap();
+        assert_eq!(records.take_whom_to_tell(vec![one.id]).await.unwrap(), ["two"], "outlives its pilot");
     }
 
     #[tokio::test]

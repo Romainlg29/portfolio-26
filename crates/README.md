@@ -67,6 +67,19 @@ There are no accounts. A new pilot gets a token, which the page keeps, and a dra
 callsign: nobody types a name, so there is nothing to moderate. The server keeps only a
 hash of the token.
 
+## Notices
+
+Whoever asked for it is told when somebody looks for a ranked fight, also with no page
+open, by web push (`notices.rs`). After 10 seconds without an opponent, one notice goes
+to every subscriber who is not in a fight or looking for one, and to each once an hour at
+most, however many queue. A push service that says a subscriber is gone has them
+forgotten.
+
+The page says where its browser takes notices, so the server sends to the known push
+services only (`SERVICES`). A notice is empty: its words are in
+`apps/portfolio/public/dogfight-notices.js`. The key that signs them is made at the first
+start and kept in `pilots.db`. A page that finds another key subscribes anew.
+
 ## The protocol
 
 JSON over `/v1/play`. `protocol.rs` is the truth of it.
@@ -79,6 +92,7 @@ JSON over `/v1/play`. `protocol.rs` is the truth of it.
 | `ready`                                                                 | It can show the fight, which begins 4 s after both can    |
 | `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring }`   | One for each step that the page flies, sixty a second     |
 | `switchWeapon`, `launch`, `releaseDecoy`, `leave`, `rename`             |                                                           |
+| `subscribe { endpoint }`, `unsubscribe { endpoint }`                    | Notices, at that address of a push service                |
 | `here`                                                                  | Once a minute, if there is nothing else, or it is cut off |
 
 `loadout` is `{ assignment, arePylonsFitted }` as the site saves it in `jet-loadout`;
@@ -88,7 +102,8 @@ to 1.1. They are analogue, so a keyboard has to move them over some tenths of a 
 
 | The server says                                              | When                                                     |
 | ------------------------------------------------------------ | -------------------------------------------------------- |
-| `welcome { pilot, token }`                                   | `token` only for a new pilot                             |
+| `welcome { pilot, token, pushKey }`                          | `token` only for a new pilot                             |
+| `subscribed { isSubscribed }`                                | After both of its askings                                |
 | `queued { seconds, pilotsWaiting }`, `hosting { code }`      |                                                          |
 | `cancelled`, `renamed { callsign }`                          |                                                          |
 | `matched { fight, mode, side, opponent, isResumed, … }`      | Also after coming back, for which there are 20 s         |
@@ -105,13 +120,14 @@ Without a socket: `/v1/status`, `/v1/leaderboard?limit=`, `/v1/pilots/{id}`, `/h
 
 A Compose service from this repository with `crates/server/compose.yaml`, and a domain
 on service `combat`, port 8080, with HTTPS. It has to stand behind a proxy that writes
-`X-Forwarded-For`, by which it tells visitors apart.
+`X-Forwarded-For`, by which it tells visitors apart. It reaches the push services over
+HTTPS, and nothing else outside.
 
-| Setting           | What it is for                                              |
-| ----------------- | ----------------------------------------------------------- |
-| `ALLOWED_ORIGINS` | The sites whose pages may connect, with commas between them |
-| `PORT`            | 8080 in the container, 8788 without one                     |
-| `DATA_DIR`        | Where `pilots.db` is. Losing it loses all ratings           |
+| Setting           | What it is for                                                         |
+| ----------------- | ---------------------------------------------------------------------- |
+| `ALLOWED_ORIGINS` | The sites whose pages may connect, with commas between them            |
+| `PORT`            | 8080 in the container, 8788 without one                                |
+| `DATA_DIR`        | Where `pilots.db` is. Losing it loses all ratings and who gets notices |
 
 Measured with 200 pilots in 100 fights at once: a fifth of one processor core, 16 MB of
 memory, and 14 kB a second to each pilot.
