@@ -177,7 +177,7 @@ const glowOfMetal = ({ depth, toRib }: TunnelPlace): Node<"vec3"> => {
     smoothstep(0.42, 0.6, depth),
   );
   const nearLip = max(depth, 0).mul(-0.24).exp();
-  const isLip = smoothstep(0.5, 0.05, depth).mul(0.72);
+  const isLip = smoothstep(0.5, 0.05, depth).mul(0.55);
   const heat = lipHeat.mul(nearLip).mul(max(isLip, isRib)).toVar();
 
   return mix(DULL_RED, ORANGE, heat.mul(heat)).mul(heat.mul(heat));

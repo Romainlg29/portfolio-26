@@ -141,7 +141,7 @@ const colorFlame: Emission = (light, { x, radial, context: { jet } }) => {
     light
       .mul(mantle)
       // Out of the lip it takes form, where a ray would graze its edge
-      .mul(leaves)
+      .mul(smoothstep(-0.3, 1.6, behindExit))
       // Lit with the reheat, as the gas is
       .add(hot.mul(leaves).mul(jet.bandStrength).mul(2.4))
   );
