@@ -41,8 +41,11 @@ const ROOT_METERS = 0.8;
 const ROOT_GAIN = 30;
 /** Of the fire's light, what the floor it lights sends up to the jet's belly. */
 const FLOOR_BOUNCE = 0.3;
-/** How far from the middle of that a half of it is left. */
-const FLOOR_REACH_SQUARED = 9;
+/** How far from the middle of that a quarter of it is left: none at the nose. */
+const FLOOR_REACH_SQUARED = 20;
+/** What the glow round a flame's root gives the skin just ahead of its nozzle. */
+const NACELLE_GLOW = 0.4;
+const NACELLE_METERS = 0.7;
 /** The jet hides its flames from what is ahead of it: slopes from its axis. */
 const HIDDEN_SLOPE = 0.1;
 const SEEN_SLOPE = 0.3;
@@ -96,15 +99,10 @@ export const shineEngines = (left: Shine, right: Shine): void => {
 const floorGlow = (place: Node<"vec3">, up: Node<"float">): Node<"vec3"> => {
   const away = place.z.sub(FLAME_MIDDLE_METERS);
   const apart = away.mul(away).add(place.x.mul(place.x));
+  const facingIt = up.oneMinus().mul(0.5);
+  const near = float(FLOOR_REACH_SQUARED).div(apart.add(FLOOR_REACH_SQUARED));
 
-  return roomLight.mul(
-    up
-      .oneMinus()
-      .mul(0.5)
-      .pow(2)
-      .mul(FLOOR_BOUNCE * FLOOR_REACH_SQUARED)
-      .div(apart.add(FLOOR_REACH_SQUARED)),
-  );
+  return roomLight.mul(facingIt.mul(near).pow(2).mul(FLOOR_BOUNCE));
 };
 
 /** How far a surface faces a flame as thick as it is, not as a thread. */
@@ -115,6 +113,16 @@ const thickened = (grazed: Node<"float">): Node<"float"> => {
     .greaterThan(NEAR_THICKNESS)
     .select(grazed, part.mul(part).div(4 * NEAR_THICKNESS));
 };
+
+/**
+ * What the lip does not hide of the glow round a flame: the last of a nacelle
+ * is grazed by it, or it would be black beside the brightest thing there is.
+ */
+const nacelleGlow = (
+  ahead: Node<"float">,
+  squared: Node<"float">,
+): Node<"float"> =>
+  ahead.max(0).div(-NACELLE_METERS).exp().mul(NACELLE_GLOW).div(squared.add(1));
 
 /** The jet's own: bright without burning out, and soft where it is grazed. */
 const heldBack = (light: Node<"vec3">): Node<"vec3"> =>
@@ -264,7 +272,7 @@ const jetGlow = (place: Node<"vec3">, facing: Node<"vec3">): Node<"vec3"> => {
 
   return heldBack(
     light
-      .mul(direct.mul(root).mul(NEAR_GAIN))
+      .mul(direct.mul(root).mul(NEAR_GAIN).add(nacelleGlow(ahead, squared)))
       .add(returnedGlow(place, facing.z, true))
       .add(mouthGlow(place, facing).mul(pastHull(place, facing)))
       .add(floorGlow(place, facing.y)),

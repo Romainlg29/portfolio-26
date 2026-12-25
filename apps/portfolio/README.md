@@ -158,7 +158,8 @@ the client: only the JSON it fetched is.
   line of light, in the baked materials (`engineGlow`): the jet by the nearer
   engine's, the room by the two as one, on the stronger's side. Of the jet's, a
   point ahead of the nozzles sees only what clears the nozzle's lip
-  (`pastNozzle`), so the nacelles are dark and the deck beside the fire is not;
+  (`pastNozzle`), so the nacelles are dark, but for a weak graze on their last
+  metre (`nacelleGlow`), and the deck beside the fire is not;
   and the root of a flame, white with heat, gives most of it.
   The jet's paint takes nearly all that falls on it, so most of what is seen of
   them on it is mirrored along the skin (`flameGleam`), in the canopy's mirrors
@@ -169,8 +170,9 @@ the client: only the JSON it fetched is.
 - The march is cut by the small depth only where something stands well before the
   flames, and a little less than it hides. The petals and the wings cut them in
   the overlay, which is tested against the window's own depth at the place where
-  each ray meets a flame (`flameDepth`): no stair at half the size. Their glare is
-  a draw of its own, as it spreads over what stands before them.
+  each ray meets a flame (`flameDepth`): no stair at half the size. That place is
+  never past the tunnel's lip, or its ribs and its end would cut the glow with a
+  hard edge. Their glare is a draw of its own, as it spreads over what stands before them.
 - Nothing is lit ahead of a flame. `FlameFront` is the one place that says how
   far each has come and how bright it is: the igniters' flash, its root, its
   growth aft and a surge 15 % past what its fuel holds. The shader draws it by
@@ -221,9 +223,11 @@ the client: only the JSON it fetched is.
 - How the flames look is `plumeLook.ts`: aeronautic's numbers, and two of its
   shader hooks. One lays out the fire by itself, after photographs of engines in
   test cells: a body that fills its nozzle, blue-white with a hard edge where it
-  leaves, its fuel's colour and torn by aeronautic's eddies farther on. In it are
-  diamonds with a sharp face and a fading tail, each about half as bright as the
-  last, for them to be no string of pearls. More reheat has them farther apart, six
+  leaves, its fuel's colour and torn by aeronautic's eddies farther on. It narrows
+  as it goes, for the two to stay two, and its threads both streak and tear it. In it
+  are diamonds, a small core in a glow without an edge (with one they were kites
+  laid on the flame), on a hot thread, each about half as bright as the last, for
+  them to be no string of pearls. More reheat has them farther apart, six
   and not three, in a flame twice as long and less red. The other shows the flame holder
   up a nozzle, in place of a white disc. The
   march's noise goes from pixel to pixel only (`ditherScale: 0`), as

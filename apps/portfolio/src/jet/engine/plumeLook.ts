@@ -57,16 +57,20 @@ const PITCH_RADII = { least: 1.35, whole: 3.05 } as const;
 /** Each cell is this much shorter for every one before it. */
 const TIGHTENS = 0.045;
 /**
- * A diamond, in cells: the gas lights up at once behind a shock, and fades and
- * narrows from there. So its face is sharp, and its tail long.
+ * A diamond, in cells: the gas lights up behind a shock, and fades and narrows
+ * from there. So its face is short and its tail long, with a small core in a
+ * glow that has no edge: one with an edge is a kite laid on the flame.
  */
 const DIAMOND = {
-  face: 0.07,
-  leans: 0.2,
-  tail: 0.62,
-  wide: 0.66,
-  crisp: 0.2,
-  strength: 13,
+  face: 0.16,
+  leans: 0.24,
+  tail: 0.6,
+  wide: 0.6,
+  round: 0.5,
+  glow: 3,
+  core: 14,
+  coreShare: 0.75,
+  strength: 9,
 } as const;
 /** What each loses to the one before it. */
 const FADING = { light: 0.58, width: 0.09 } as const;
@@ -74,22 +78,28 @@ const FADING = { light: 0.58, width: 0.09 } as const;
 const COUNT = { least: -2.2, byPower: 8.2 } as const;
 /**
  * The fire itself, in nozzle radii: it fills the nozzle to its lip, has a hard
- * edge there and a ragged one farther on, and goes into the tunnel thick.
+ * edge there and a torn one farther on, and stays apart from the other one.
  */
 const BODY = {
   wide: 0.95,
-  widens: 0.036,
+  narrows: 0.02,
+  narrowest: 0.62,
   edge: 0.07,
-  softens: 0.017,
-  softest: 0.34,
+  softens: 0.03,
+  softest: 0.38,
   ragged: 5,
+  // How far its threads eat into it, and never out: past the volume that is
+  // marched it would be cut off straight
+  tears: 0.45,
 } as const;
 /** How bright it is: at the lip, and what is left of that far behind. */
-const BODY_LIGHT = { root: 0.78, kept: 0.22, fades: 0.26 } as const;
+const BODY_LIGHT = { root: 0.44, kept: 0.38, fades: 0.2 } as const;
+/** Of its light, what its threads add and take. */
+const THREADS_LIGHT = 0.75;
 /** Of its length, where it starts to go out. */
 const BODY_ENDS = 0.59;
 /** The hot thread the diamonds sit on, in nozzle radii. */
-const CORE = { width: 0.42, strength: 0.5, fades: 0.17 } as const;
+const CORE = { width: 0.2, strength: 1.6, fades: 0.13 } as const;
 /** How soon it whitens and cools, of a short flame and of a whole one. */
 const RIPENS = { least: 0.5, byPower: 0.5 } as const;
 /** The igniters' flash at the lip: how far it reaches, and its light. */
@@ -153,16 +163,26 @@ const diamondsAt = (
     .greaterThan(0)
     .select(from.div(DIAMOND.tail), from.div(-DIAMOND.face));
   const width = exp(index.mul(-FADING.width)).mul(DIAMOND.wide);
-  const inside = along01.add(aside.div(width)).oneMinus().max(0);
+  const across01 = aside.div(width);
+  // Between a lozenge and an egg
+  const away = mix(
+    along01.add(across01).pow2(),
+    along01.mul(along01).add(across01.mul(across01)),
+    DIAMOND.round,
+  ).toVar();
 
-  return smoothstep(0, DIAMOND.crisp, inside)
-    .mul(inside.pow(1.6).mul(0.94).add(0.06))
+  return exp2(away.mul(-DIAMOND.glow))
+    .mul(1 - DIAMOND.coreShare)
+    .add(exp2(away.mul(-DIAMOND.core)).mul(DIAMOND.coreShare))
     .mul(exp(index.mul(-FADING.light)))
     .mul(power.mul(COUNT.byPower).add(COUNT.least).sub(index).saturate())
     .mul(DIAMOND.strength);
 };
 
-/** Threads drawn out along the gas, faster than an eye can follow one. */
+/**
+ * Threads drawn out along the gas, faster than an eye can follow one.
+ * @returns -1 to 1, and 0 at the lip
+ */
 const threadsAt = (
   behindExit: Node<"float">,
   lateral: Node<"vec2">,
@@ -170,10 +190,9 @@ const threadsAt = (
 ): Node<"float"> => {
   const run = behindExit.mul(0.55).sub(seconds.mul(19));
 
-  return sin(lateral.x.mul(7.3).add(sin(run).mul(1.1)))
-    .mul(sin(lateral.y.mul(8.1).add(sin(run.mul(0.73).add(1.7)).mul(1.3))))
-    .mul(smoothstep(0.5, 7, behindExit).mul(0.6))
-    .add(1);
+  return sin(lateral.x.mul(4.7).add(sin(run).mul(1.6)))
+    .mul(sin(lateral.y.mul(5.3).add(sin(run.mul(0.73).add(1.7)).mul(1.9))))
+    .mul(smoothstep(1, 7, behindExit));
 };
 
 /**
@@ -210,8 +229,11 @@ const colorFlame: Emission = (light, sample) => {
   const aside = radial.div(jet.radius).toVar();
   // The eddies push its edge about, but not at the lip
   const pushed = across.mul(halfWidth).div(jet.radius);
-  const torn = mix(aside, pushed, smoothstep(0.4, BODY.ragged, behindExit));
-  const wide = behindExit.mul(BODY.widens).add(BODY.wide);
+  const threads = threadsAt(behindExit, lateral.div(jet.radius), time).toVar();
+  const torn = mix(aside, pushed, smoothstep(0.4, BODY.ragged, behindExit)).add(
+    threads.negate().max(0).mul(BODY.tears),
+  );
+  const wide = behindExit.mul(-BODY.narrows).add(BODY.wide).max(BODY.narrowest);
   const edge = behindExit.mul(BODY.softens).add(BODY.edge).min(BODY.softest);
   const inside = smoothstep(wide.add(edge), wide.sub(edge), torn);
   const left = smoothstep(radii.mul(BODY_ENDS), radii, behindExit)
@@ -226,9 +248,7 @@ const colorFlame: Emission = (light, sample) => {
     .mul(exp(behindExit.mul(-CORE.fades)))
     .mul(left)
     .mul(CORE.strength);
-  const body = inside
-    .mul(lasts)
-    .mul(threadsAt(behindExit, lateral.div(jet.radius), time));
+  const body = inside.mul(lasts).mul(threads.mul(THREADS_LIGHT).add(1));
   // Its outside cools first, and a short one sooner
   const cooled = behindExit
     .add(aside.mul(1.8))
@@ -251,7 +271,7 @@ const colorFlame: Emission = (light, sample) => {
   return (
     light
       .mul(halo)
-      .mul(smoothstep(0, 2.5, behindExit).mul(0.5))
+      .mul(smoothstep(0, 2.5, behindExit).mul(0.3))
       .mul(brightness)
       .mul(smoothstep(radii.mul(1.2), radii.mul(0.7), behindExit))
       // Lit with the reheat, as the gas is

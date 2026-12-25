@@ -4,6 +4,7 @@ import {
   cameraPosition,
   cameraProjectionMatrixInverse,
   cameraWorldMatrix,
+  float,
   positionGeometry,
   varying,
   vec2,
@@ -12,12 +13,18 @@ import {
 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { FLAME } from "@/hangar";
+import { TUNNEL } from "@/hangar/tunnelFire";
 
 /** A flame, within its petals at the exit, and how it widens behind them. */
 const RADIUS_METERS = 0.33;
 const WIDENS = 0.036;
 /** Less than this before the exit is still behind it. */
 const EXIT_SPARE_METERS = 0.03;
+/**
+ * No ray meets one farther aft than the lip of the tunnel. A ray along the jet
+ * comes nearest to it behind the tunnel's end, and the end cut its glow there.
+ */
+const LAST_METERS = TUNNEL.mouthMeters + 0.55;
 
 /** Where a ray meets a flame: how far off, by how much, and whether it does. */
 type Meeting = {
@@ -51,9 +58,11 @@ const meetFlame = (ray: Node<"vec3">, asideMeters: number): Meeting => {
   const entry = nearest.sub(inside.max(0).div(slant).sqrt()).max(0.1);
   // From ahead of the jet the gas is met no sooner than it is let out
   const atExit = cameraPosition.z.sub(FLAME.exitMeters).negate().div(ray.z);
+  const toLast = float(LAST_METERS).sub(cameraPosition.z);
+  const atLast = toLast.greaterThan(0).select(toLast.div(ray.z), entry);
   const meters = ray.z
     .greaterThan(1e-4)
-    .select(entry.max(atExit), entry)
+    .select(entry.max(atExit).min(atLast), entry)
     .toVar();
   const place = cameraPosition.z.add(ray.z.mul(meters));
 
