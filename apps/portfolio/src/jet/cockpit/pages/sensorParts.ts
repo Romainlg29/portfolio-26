@@ -2,6 +2,7 @@ import type { Painter } from "@/consoles";
 import { playCue } from "@/sound/cues";
 import {
   changeScale,
+  isOnWheels,
   lockTrack,
   type Point,
   SCALES_METERS,
@@ -34,7 +35,7 @@ export const inKilometers = (meters: number): string =>
 export const inThreeFigures = (degrees: number): string =>
   `${((Math.round(degrees) % 360) + 360) % 360}`.padStart(3, "0");
 
-/** Says that what is shown is not there: a parked jet has no one round it. */
+/** Says what kind of picture it is: SIM for what is not there. */
 export const paintExercise = (
   painter: Painter,
   { x, y }: Point,
@@ -52,7 +53,7 @@ export const radarTile = (): Tile => {
 
   return {
     id: "radar-power",
-    spoken: `Radar, ${isRadarOn() ? "on" : "standby"}`,
+    spoken: `Radar, ${isRadarOn() ? "on" : "standby"}${isOnWheels() ? ": weight on wheels, radiate inhibited" : ""}`,
     box: { ...SIDE, height: 38 },
     text: "RADAR",
     value,

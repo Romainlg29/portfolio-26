@@ -1,7 +1,7 @@
 import type { Painter } from "@/consoles";
 import {
   type Area,
-  INFRARED_EYE as EYE,
+  directionTo,
   inPicture,
   ROOM,
   useSensors,
@@ -17,18 +17,6 @@ const COOL = "#1b1e20";
 const LINE = "#2c3033";
 const WARM = "#8d9298";
 const HOT = "#d7dadd";
-const RADIANS = 180 / Math.PI;
-
-const directionTo = ([x, y, z]: Place) => {
-  const across = x - EYE[0];
-  const ahead = EYE[2] - z;
-
-  return {
-    bearingDegrees: Math.atan2(across, ahead) * RADIANS,
-    elevationDegrees:
-      Math.atan2(y - EYE[1], Math.hypot(across, ahead)) * RADIANS,
-  };
-};
 
 /** Fills a shape of the hangar, but for one that is part behind the camera. */
 const fillShape = (

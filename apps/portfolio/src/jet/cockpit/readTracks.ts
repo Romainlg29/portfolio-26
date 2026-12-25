@@ -1,6 +1,12 @@
-import { exercise, recording, type Track, tracksAt } from "../sensors";
+import {
+  exercise,
+  isOnWheels,
+  recording,
+  type Track,
+  tracksAt,
+} from "../sensors";
 import { usePower } from "../power";
-import { isOn } from "./useCockpit";
+import { isWorking } from "./heldSwitches";
 
 type Reading = {
   seconds: number;
@@ -10,12 +16,19 @@ type Reading = {
 
 let last: Reading = { seconds: Number.NaN, isRadarOn: false, tracks: [] };
 
-/** Whether the radar sweeps: switched on, with more than the battery's power. */
+/** Whether the radar sweeps: let to, with more than the battery's power. */
 export const isRadarOn = (): boolean =>
-  isOn("radar") && usePower.getState().isMainPowered;
+  isWorking("radar") && usePower.getState().isMainPowered;
 
-/** What the jet's sensors see now, worked out once for a moment. */
+const NOTHING: readonly Track[] = [];
+
+/**
+ * What the jet's sensors see now, worked out once for a moment. In its hangar
+ * there is no one round it to see, and none is made up.
+ */
 export const readTracks = (): readonly Track[] => {
+  if (isOnWheels()) return NOTHING;
+
   const { seconds } = recording;
   const isSweeping = isRadarOn();
 

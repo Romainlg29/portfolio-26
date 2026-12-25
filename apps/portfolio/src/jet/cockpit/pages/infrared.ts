@@ -5,6 +5,7 @@ import {
   hangarRangeMeters,
   inPicture,
   isInside,
+  isOnWheels,
   lookAhead,
   lookTo,
   type Point,
@@ -16,7 +17,7 @@ import {
 } from "../../sensors";
 import { useThermal } from "../../sensors/thermal/useThermal";
 import type { Page, Tile } from "../tile";
-import { isOn } from "../useCockpit";
+import { isWorking } from "../heldSwitches";
 import { paintDrawnHangar } from "./drawnHangar";
 import { LABEL } from "./lines";
 import {
@@ -27,6 +28,7 @@ import {
   trackTiles,
   tracksOf,
 } from "./sensorParts";
+import { paintSightsTitle, sightTiles } from "./sights";
 import { paintCorners, paintName } from "./symbols";
 
 /** Where the camera's picture is on the screen, in its units. */
@@ -241,6 +243,15 @@ const paintLaser = (painter: Painter, middle: Point): void => {
   });
 };
 
+/** The one part of it that would send something out. */
+const paintLaserSafe = (painter: Painter): void =>
+  painter.text(
+    isOnWheels() ? "LASER SAFE: ON WHEELS" : "LASER SAFE",
+    PICTURE.x + PICTURE.width - 16,
+    PICTURE.y + PICTURE.height - 12,
+    { size: 10, isMono: true, align: "right", shade: "bright" },
+  );
+
 /** A drag takes the picture along, as a hand would. */
 const pan = (across: number, down: number): void => {
   const degrees = useSensors.getState().gaze.fieldDegrees / PICTURE.width;
@@ -248,14 +259,25 @@ const pan = (across: number, down: number): void => {
   turnGaze(-across * degrees, down * degrees);
 };
 
-/** The infrared camera on the nose, and what the exercise puts in its sky. */
+/**
+ * The infrared camera on the nose. It only takes heat in, so it is on in the
+ * hangar too; the exercise puts its tracks in the sky once in the air.
+ */
 export const infraredPage: Page = {
-  live: { milliseconds: 250, part: PICTURE, wholeEvery: 4 },
+  live: {
+    milliseconds: 250,
+    part: PICTURE,
+    wholeEvery: 4,
+    // Its picture has a grain, as a real one
+    isOnGround: true,
+  },
   tiles: () => [
     fieldTile(),
     polarityTile(),
     ...padTiles(),
-    ...trackTiles(tracksOf("infrared"), ROWS, lookAt),
+    ...(isOnWheels()
+      ? sightTiles(ROWS.box, ROWS.gap)
+      : trackTiles(tracksOf("infrared"), ROWS, lookAt)),
   ],
   paint: (painter) => {
     const isTrue = useThermal.getState().view !== null;
@@ -269,7 +291,8 @@ export const infraredPage: Page = {
       paintTracks(painter);
     });
     paintCross(painter, middle);
-    if (isOn("laser")) paintLaser(painter, middle);
+    if (isWorking("laser")) paintLaser(painter, middle);
+    else paintLaserSafe(painter);
     paintGazeScales(painter);
     painter.outline(PICTURE, "dim");
     painter.press("infrared-picture", PICTURE, () => {});
@@ -285,8 +308,13 @@ export const infraredPage: Page = {
       },
     );
     paintGazeNumbers(painter);
-    painter.text("TRACKS", ROWS.box.x, 53, LABEL);
-    paintRowFrames(painter, tracksOf("infrared"), ROWS);
-    paintExercise(painter, { x: 20, y: 187 }, "TRK SIM");
+    if (isOnWheels()) {
+      paintSightsTitle(painter, ROWS.box.x);
+      paintExercise(painter, { x: 20, y: 187 }, "PASSIVE");
+    } else {
+      painter.text("TRACKS", ROWS.box.x, 53, LABEL);
+      paintRowFrames(painter, tracksOf("infrared"), ROWS);
+      paintExercise(painter, { x: 20, y: 187 }, "TRK SIM");
+    }
   },
 };

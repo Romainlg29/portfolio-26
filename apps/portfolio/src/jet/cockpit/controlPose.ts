@@ -1,5 +1,6 @@
 import { useJetSettings } from "../settings";
 import type { Control, ControlKind } from "./controls";
+import { heldState } from "./heldSwitches";
 import { useCockpit } from "./useCockpit";
 
 const KNOB_TRAVEL_DEGREES = 300;
@@ -64,6 +65,15 @@ const WORDS: Readonly<Record<ControlKind, (control: Control) => string>> = {
   handle: () => "Pull it up",
 };
 
-/** How a control stands, in a word, for its label. */
-export const describeControl = (control: Control): string =>
-  WORDS[control.kind](control);
+/** The first letter as a sentence has it: a label starts with it. */
+const capitalize = (words: string): string =>
+  `${words.at(0)!.toUpperCase()}${words.slice(1)}`;
+
+/** How a control stands, in a few words, for its label. */
+export const describeControl = (control: Control): string => {
+  const held = heldState(control.id);
+
+  return held === null
+    ? WORDS[control.kind](control)
+    : `${capitalize(held)}: weight on wheels`;
+};

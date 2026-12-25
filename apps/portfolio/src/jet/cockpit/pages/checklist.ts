@@ -16,10 +16,12 @@ import {
 } from "../../power";
 import type { ControlId } from "../controls";
 import { environmentCautions } from "../environment/environmentLines";
+import { isOnWheels } from "../../sensors";
 import { pointOut } from "../pointOut";
 import type { Box, Page, Tile } from "../tile";
 import { say } from "../useCockpit";
 import { BODY_TOP, LABEL } from "./lines";
+import { interlockWords } from "./parked/interlocks";
 
 const ITEM = { width: 164, height: 46, gap: 8 } as const;
 const COLUMNS = 4;
@@ -185,6 +187,15 @@ export const checklistPage: Page = {
     const next = nextItem(checklist, readStatus());
 
     paintCautions(painter);
+    if (isOnWheels()) {
+      painter.text(interlockWords(), 360, 191, {
+        ...LABEL,
+        size: 10,
+        tracking: 0,
+        align: "center",
+        shade: "body",
+      });
+    }
     if (!next) return;
 
     const { x, y, width, height } = boxOf(checklists[checklist].indexOf(next));

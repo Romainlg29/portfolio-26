@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { usePower } from "../../power";
-import { type Steerpoint, useSensors } from "../../sensors";
+import { isOnWheels, type Steerpoint, useSensors } from "../../sensors";
 import { KEYPAD_KEYS, type KeypadId, type KeypadKey } from "../controlRow";
 import { runControlTest } from "../flightSwitches";
 import { readTracks } from "../readTracks";
@@ -78,7 +78,11 @@ const mark = (): void => {
   const track = readTracks().find(({ id }) => id === selectedId);
 
   if (!track) {
-    answer("Mark: choose a track first");
+    answer(
+      isOnWheels()
+        ? "Mark: nothing tracked, weight on wheels"
+        : "Mark: choose a track first",
+    );
 
     return;
   }

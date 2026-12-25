@@ -30,6 +30,7 @@ import {
   hangarRangeMeters,
   useMeasures,
   useSensors,
+  useWeightOnWheels,
 } from "@/jet/sensors";
 import { useJetSettings } from "@/jet/settings";
 
@@ -69,6 +70,7 @@ beforeEach(() => {
   usePower.setState(parked, true);
   useCockpit.setState(first, true);
   useSensors.setState({ steerpoint: null });
+  useWeightOnWheels.setState({ isOnWheels: true });
   useDataEntry.setState({ line: "", answer: "" });
 });
 
@@ -181,6 +183,7 @@ describe("what the jet defends itself with", () => {
       .activate();
 
   it("throws chaff out only while its switch lets it, and has it all back", () => {
+    useWeightOnWheels.setState({ isOnWheels: false });
     showPage("defence");
     pressTile("chaff");
     expect(useMeasures.getState().chaff).toBe(ABOARD.chaff);
@@ -220,6 +223,10 @@ describe("the keypad", () => {
   });
 
   it("marks the chosen track, and takes back one character at a time", () => {
+    type(["MRK"]);
+    // On the ground there is none
+    expect(useSensors.getState().steerpoint).toBeNull();
+    useWeightOnWheels.setState({ isOnWheels: false });
     type(["MRK"]);
     expect(useSensors.getState().steerpoint?.rangeMeters).toBeGreaterThan(0);
     type(["1", "2", "CLR"]);

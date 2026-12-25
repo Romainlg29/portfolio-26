@@ -11,6 +11,7 @@ import { throwOut } from "../defenceSwitches";
 import { pointOut } from "../pointOut";
 import { readTracks } from "../readTracks";
 import type { Box, Page, Tile } from "../tile";
+import { isWorking } from "../heldSwitches";
 import { isOn, say } from "../useCockpit";
 import { LABEL, paintLines } from "./lines";
 import { inKilometers, inThreeFigures, paintExercise } from "./sensorParts";
@@ -26,12 +27,16 @@ const WARNING: Box = { x: 286, y: 46, width: 212, height: 58 };
 const EMITTERS = { x: 520, width: 180, spacing: 14.5 } as const;
 const LISTED = 4;
 
-const around = (bearingDegrees: number, reach: number): Point => {
+const around = (
+  bearingDegrees: number,
+  reach: number,
+  center: Point = SCOPE.center,
+): Point => {
   const angle = (bearingDegrees * Math.PI) / 180;
 
   return {
-    x: SCOPE.center.x + Math.sin(angle) * reach,
-    y: SCOPE.center.y - Math.cos(angle) * reach,
+    x: center.x + Math.sin(angle) * reach,
+    y: center.y - Math.cos(angle) * reach,
   };
 };
 
@@ -43,15 +48,19 @@ const reachOf = ({ rangeMeters }: Track): number =>
   SCOPE.radius *
   (INNER + (OUTER - INNER) * Math.min(rangeMeters / FARTHEST_METERS, 1));
 
-const paintRose = (painter: Painter): void => {
-  const { center, radius } = SCOPE;
+/** What the emitters are laid out on, all round the jet. */
+export const paintRose = (
+  painter: Painter,
+  center: Point = SCOPE.center,
+): void => {
+  const { radius } = SCOPE;
 
   painter.ring(center, radius, "dim");
   painter.ring(center, radius * 0.6, "line");
   for (let bearing = 0; bearing < 360; bearing += TICK_DEGREES) {
     const isMain = bearing % 90 === 0;
-    const from = around(bearing, radius);
-    const to = around(bearing, radius - (isMain ? 9 : 5));
+    const from = around(bearing, radius, center);
+    const to = around(bearing, radius - (isMain ? 9 : 5), center);
 
     painter.stroke([from.x, from.y, to.x, to.y], isMain ? "bright" : "body");
   }
@@ -162,7 +171,7 @@ const MEASURES = [
 type Measure = (typeof MEASURES)[number];
 
 const readMeasure = ({ id }: Measure): string => {
-  if (id === "jammer") return isOn(id) ? "XMIT" : "STBY";
+  if (id === "jammer") return isWorking(id) ? "XMIT" : "STBY";
 
   return `${useMeasures.getState()[id]}`;
 };
@@ -238,7 +247,7 @@ export const defencePage: Page = {
     painter.text("RWR", 20, 53, { ...LABEL, size: 12, shade: "body" });
     painter.text("360°", 20, 70, LABEL);
     paintRose(painter);
-    if (isOn("jammer")) paintJamming(painter);
+    if (isWorking("jammer")) paintJamming(painter);
     if (warning) paintMissileLine(painter, warning);
     for (const track of emitters().toReversed()) paintEmitter(painter, track);
     paintWarning(painter, warning);

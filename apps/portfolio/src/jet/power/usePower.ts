@@ -9,6 +9,7 @@ import {
   useEngines,
 } from "../engines";
 import { flight } from "../settings";
+import { isOnWheels } from "../sensors/weightOnWheels";
 import { type AutomaticRun, goOn } from "./automatic";
 import type { ChecklistId, PowerAction, PowerStatus } from "./checklist";
 import {
@@ -290,7 +291,14 @@ const goOnWithSequence = (deltaSeconds: number): void => {
   if (run) return;
 
   playCue("tone");
-  tell(automatic.id === "start" ? "Start-up complete" : "Shutdown complete");
+  if (automatic.id === "shutdown") tell("Shutdown complete");
+  else {
+    tell(
+      isOnWheels()
+        ? "Start-up complete: emitters held, weight on wheels"
+        : "Start-up complete",
+    );
+  }
 };
 
 /** Tells of a source as it comes on the line: its relay is heard. */

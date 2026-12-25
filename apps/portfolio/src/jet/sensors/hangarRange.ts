@@ -49,6 +49,21 @@ const crossing = (
   return [enters, leaves];
 };
 
+/** Which way something in the hangar is, from the infrared's own place. */
+export const directionTo = ([x, y, z]: Place): Pick<
+  Gaze,
+  "bearingDegrees" | "elevationDegrees"
+> => {
+  const across = x - INFRARED_EYE[0];
+  const ahead = INFRARED_EYE[2] - z;
+  const up = y - INFRARED_EYE[1];
+
+  return {
+    bearingDegrees: Math.atan2(across, ahead) / RADIANS,
+    elevationDegrees: Math.atan2(up, Math.hypot(across, ahead)) / RADIANS,
+  };
+};
+
 /** What a laser along the infrared's gaze measures: the desk, or a wall. */
 export const hangarRangeMeters = ({
   bearingDegrees,

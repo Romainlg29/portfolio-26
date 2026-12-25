@@ -2,7 +2,11 @@ import type { Paint } from "@/consoles";
 import type { Blueprint } from "../blueprint";
 import { checklistPage } from "./pages/checklist";
 import { lightsPage } from "./pages/lights";
+import { isOnWheels } from "../sensors";
 import { LABEL } from "./pages/lines";
+import { parkedDefencePage } from "./pages/parked/defence";
+import { parkedRadarPage } from "./pages/parked/radar";
+import { parkedTacticalPage } from "./pages/parked/tactical";
 import { defencePage } from "./pages/defence";
 import { infraredPage } from "./pages/infrared";
 import { masterArmLine } from "./pages/masterArm";
@@ -20,7 +24,7 @@ const TABS: Readonly<Record<PageId, Tab>> = {
   overview: { name: "ALL", spoken: "Overview" },
   systems: { name: "SYS", spoken: "Systems" },
   checklist: { name: "CHECK", spoken: "Checklist" },
-  tactical: { name: "TAC", spoken: "Tactical, all sensors" },
+  tactical: { name: "TAC", spoken: "Tactical" },
   radar: { name: "RADAR", spoken: "Radar" },
   infrared: { name: "IRST", spoken: "Infrared search and track" },
   defence: { name: "DEF", spoken: "Defence" },
@@ -36,10 +40,12 @@ export const pageOf = (page: PageId, blueprint: Blueprint | null): Page =>
     overview: overviewPage(blueprint),
     systems: systemsPage,
     checklist: checklistPage,
-    tactical: tacticalPage(blueprint),
-    radar: radarPage,
+    tactical: isOnWheels()
+      ? parkedTacticalPage(blueprint)
+      : tacticalPage(blueprint),
+    radar: isOnWheels() ? parkedRadarPage : radarPage,
     infrared: infraredPage,
-    defence: defencePage,
+    defence: isOnWheels() ? parkedDefencePage : defencePage,
     stores: storesPage,
     lights: lightsPage,
   })[page];

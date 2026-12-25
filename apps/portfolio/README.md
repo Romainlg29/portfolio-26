@@ -93,10 +93,23 @@ the client: only the JSON it fetched is.
   store and its camera. An `AirPicture` gives the contacts of a second; the one
   there is, `exercise`, is a recording that is the same for the same second, and
   a dogfight can give its own. `observe` makes tracks of them, with who sees
-  each. The screens say SIM wherever they show them.
+  each. It is for a jet in the air: the screens then say SIM wherever they show
+  them, and in the hangar nothing of it is shown, as nobody is there.
+- Nothing radiates, burns or fires in the hangar. `weightOnWheels` is the one
+  rule, a switch in the gear, and `INTERLOCKS` its table: the radar and the
+  jammer on standby, the warning receiver off, chaff, flares and the laser safe.
+  What reads a switch for its effect asks `isWorking`, never `isOn`. A switch
+  that is held moves, falls back and says why (`refuseHeld`). Nothing here lifts
+  the wheels but the tests (`useWeightOnWheels`): a flight would.
+- The infrared stays on, as it only takes heat in. Its laser does not.
+- On the wheels the tactical, the radar's and the defence pages are others, in
+  `cockpit/pages/parked`: the plan, the hangar, the interlocks as a diagram, and
+  built-in tests (`builtInTest`) that never drive a transmitter.
 - A cockpit page with a `live` goes on by itself while it is seen
   (`useLivePage`): how often, and which part of it is drawn again. The others
-  ask for no frame. The radar's is drawn ten times a second, its scope only.
+  ask for no frame, and in the hangar only the infrared's does (`isOnGround`),
+  for its grain. In the air the radar's is drawn ten times a second, its scope
+  only.
 - The infrared's picture is true: the hangar's own meshes, each with a
   temperature, drawn 384 pixels wide in a scene of its own (`ThermalView`) and
   only when the camera turns. `SensorGlass` lays it under the page, wherever the
@@ -430,4 +443,5 @@ script out. Page views and errors are Rybbit's own.
 | `cockpit-page`, `cockpit-switch`, `radar-lock`, `keypad`, `ejected`             | What is tried in the seat                                                                                                    |
 | `link`, `sound`, `red-button`                                                   | Links on the monitors, the sound, the desk's button                                                                          |
 
-No event has what a visitor types. Each kind is sent 40 times a visit at most.
+`radar-lock` waits for a flight: no radar locks on in the hangar. No event has
+what a visitor types. Each kind is sent 40 times a visit at most.

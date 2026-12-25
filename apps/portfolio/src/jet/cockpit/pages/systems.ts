@@ -6,6 +6,7 @@ import {
   useEngines,
 } from "../../engines";
 import { onOrOff, readAuxiliary, readStatus } from "../../power";
+import { isOnWheels } from "../../sensors";
 import { flight, useJetSettings } from "../../settings";
 import { toggleBay, toggleCanopy } from "../actions";
 import type { Box, Page, Tile } from "../tile";
@@ -49,10 +50,12 @@ export const bayTile = (box: Box): Tile => {
 
 const gearTile = (box: Box): Tile => ({
   id: "gear",
-  spoken: "Landing gear, down",
+  spoken: isOnWheels()
+    ? "Landing gear, down, weight on wheels"
+    : "Landing gear, down",
   box,
   text: "GEAR",
-  value: "DOWN",
+  value: isOnWheels() ? "ON WHEELS" : "DOWN",
   isOn: true,
   activate: () => say("Gear locked down: weight on wheels"),
 });
@@ -113,6 +116,7 @@ const paintStick = (painter: Painter, box: Box): void => {
 };
 
 const GAUGES: Column = { x: 20, width: 186 };
+const SWITCH_LINES: Column = { ...GAUGES, spacing: 14 };
 const ENVIRONMENT: Column = { x: 354, width: 182, spacing: 15.5 };
 const OPENINGS = { x: 560, width: 140, height: 44 } as const;
 
@@ -129,14 +133,15 @@ export const systemsPage: Page = {
     paintGauges(painter, GAUGES);
     paintLines(
       painter,
-      GAUGES,
+      SWITCH_LINES,
       [
         ["APU", readAuxiliary(readStatus())],
         ["Engine master", onOrOff(isOn("engine-master"))],
         ["Roll trim", trimWords("trim-roll")],
         ["Yaw trim", trimWords("trim-yaw")],
+        ["Interlocks", isOnWheels() ? "On wheels" : "Free"],
       ],
-      BODY_TOP + 86,
+      BODY_TOP + 82,
     );
     paintStick(painter, { x: 234, y: BODY_TOP + 4, width: 92, height: 92 });
     painter.text("ENVIRONMENT", ENVIRONMENT.x, BODY_TOP + 6, {
