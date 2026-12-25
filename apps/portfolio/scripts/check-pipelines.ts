@@ -10,8 +10,8 @@ const STEP_MILLISECONDS = 250;
 /** Small, to be quick, but with room for the names round the jet. */
 const SIZE = { width: 640, height: 480 };
 
-/** The jet's front, bay and rear. */
-const SIDES = 3;
+/** The jet's front, bay, and three of its tail. */
+const SIDES = 5;
 
 const BENCH = "/bench";
 

@@ -290,6 +290,88 @@
         }
       }
     },
+    "jet-flames": {
+      "state": "lit",
+      "wide": {
+        "position": [
+          -8.2,
+          0.9,
+          10.4
+        ],
+        "target": [
+          0.0,
+          -0.25,
+          9.9
+        ],
+        "fov": 36.0,
+        "aspect": 1.7778,
+        "motion": {
+          "right": 0.6,
+          "up": 0.3,
+          "forward": 0.4
+        }
+      },
+      "portrait": {
+        "position": [
+          1.2,
+          3.4,
+          2.8
+        ],
+        "target": [
+          -0.25,
+          -0.5,
+          9.4
+        ],
+        "fov": 64.0,
+        "aspect": 0.4615,
+        "motion": {
+          "right": 0.4,
+          "up": 0.25,
+          "forward": 0.3
+        }
+      }
+    },
+    "jet-nozzles": {
+      "state": "lit",
+      "wide": {
+        "position": [
+          -5.0,
+          -0.3,
+          11.7
+        ],
+        "target": [
+          0.1,
+          -0.1,
+          9.3
+        ],
+        "fov": 44.0,
+        "aspect": 1.7778,
+        "motion": {
+          "right": 0.2,
+          "up": 0.12,
+          "forward": 0.15
+        }
+      },
+      "portrait": {
+        "position": [
+          0.0,
+          3.3,
+          12.0
+        ],
+        "target": [
+          0.0,
+          -0.3,
+          9.0
+        ],
+        "fov": 66.0,
+        "aspect": 0.4615,
+        "motion": {
+          "right": 0.15,
+          "up": 0.1,
+          "forward": 0.1
+        }
+      }
+    },
     "doors": {
       "state": "daylight",
       "wide": {

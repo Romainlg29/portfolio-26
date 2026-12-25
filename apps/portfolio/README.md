@@ -131,6 +131,13 @@ the client: only the JSON it fetched is.
   (`watchBench`).
 - A console's place can slide: `Painter.press` takes a `Slide`, which a drag
   moves, past the edge of the glass too, and the left and right arrows step.
+- The jet has five sides (`JetSide`): its nose, under its bay, and three of its
+  tail, from over the wing, abeam of the exhausts and up the nozzles. A drag or
+  an arrow key goes round them, and `stations.py` says where each is. Going
+  under the bay opens it, and leaving shuts it, unless a hand had opened it.
+- A hardpoint is marked by a point on it, named only while it is pointed at,
+  focused or chosen, and has none while the jet hides it: names all at once cluttered the picture. The tail's sides
+  have none (`markedAt`).
 - `jet/hardpoints` is what the jet carries, a store for each hardpoint, without
   React or three.js but for its zustand stores. It is saved in `jet-loadout` and
   read with care. `StoreRack` has room for a full load from the start, so a

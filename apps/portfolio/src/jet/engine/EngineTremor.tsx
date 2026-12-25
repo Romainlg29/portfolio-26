@@ -1,7 +1,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useMemo } from "react";
 import type { PerspectiveCamera } from "three";
-import { useJetSide } from "@/camera/jetSide";
+import { isAft, useJetSide } from "@/camera/jetSide";
 import { mains } from "@/consoles/ScreenMaterial";
 import { isCalm } from "@/scene/isCalm";
 import { ejection } from "@/stage/ejection";
@@ -31,7 +31,7 @@ const LEAST = 0.01;
  */
 export const EngineTremor: FC = () => {
   const place = usePlace();
-  const isBehind = useJetSide(({ side }) => side === "rear");
+  const isBehind = useJetSide(({ side }) => isAft(side));
   const invalidate = useThree((state) => state.invalidate);
   const isStill = useMemo(isCalm, []);
   const lit = useMemo(() => ({ seconds: LONG_AGO }), []);

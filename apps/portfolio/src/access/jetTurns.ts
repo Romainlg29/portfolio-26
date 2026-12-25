@@ -1,7 +1,7 @@
 import type { JetSide } from "@/camera/jetSide";
 
 /** Round the jet, from its nose. */
-const SIDES: readonly JetSide[] = ["front", "bay", "rear"];
+const SIDES: readonly JetSide[] = ["front", "bay", "rear", "flames", "nozzles"];
 
 /** Less than this is a press, or a hand that is not steady. */
 const LEAST_PIXELS = 48;

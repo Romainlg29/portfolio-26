@@ -4,12 +4,19 @@ import type { Framing } from "./framing";
 import type { JetSide } from "./jetSide";
 
 /** Every place the camera has: a station, or a side of the jet. */
-export type ViewName = StationName | "jet-bay" | "jet-rear";
+export type ViewName =
+  | StationName
+  | "jet-bay"
+  | "jet-rear"
+  | "jet-flames"
+  | "jet-nozzles";
 
 const SIDES: Readonly<Record<JetSide, ViewName>> = {
   front: "jet",
   bay: "jet-bay",
   rear: "jet-rear",
+  flames: "jet-flames",
+  nozzles: "jet-nozzles",
 };
 
 /** Where the camera stands for an address: at the jet, on the side chosen. */
