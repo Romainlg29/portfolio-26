@@ -23,12 +23,24 @@ const DISPENSERS = [
 const SUN_LUX = 100_000;
 const EXPOSURE = SUN_STRENGTH / SUN_LUX;
 
-/** Only the strongest have the jets lit by them. */
+/**
+ * No light on what is round them: by day it hardly shows, and all that is drawn
+ * would have to ask for it, also while there is none.
+ */
 const QUALITY = {
-  high: { flares: 32, chaff: 1, lights: 1 },
+  high: { flares: 32, chaff: 1, lights: 0 },
   medium: { flares: 24, chaff: 1, lights: 0 },
   low: { flares: 12, chaff: 1, lights: 0 },
 } as const;
+
+/**
+ * The glare reads what is before it, for which each frame's depth is copied:
+ * too much for one that is not there.
+ * @hot
+ */
+const showGlare = ({ glare, state }: CountermeasuresHandle): void => {
+  glare.visible = state.burning + state.pending > 0;
+};
 
 type FlaresProps = {
   combat: Combat;
@@ -69,7 +81,10 @@ export const Flares: FC<FlaresProps> = ({ combat, theatre, who, flight }) => {
     if (wasSeen.current && !isSeen) flares.current?.clear();
     wasSeen.current = isSeen;
 
-    if (flares.current) flares.current.timeScale = pace;
+    if (flares.current) {
+      flares.current.timeScale = pace;
+      showGlare(flares.current);
+    }
     if (!group.current) return;
 
     group.current.position.subVectors(position, shown.own.position);
