@@ -7,7 +7,8 @@ import {
   type Scene,
 } from "three";
 import { ScreenMaterial } from "@/consoles/ScreenMaterial";
-import { loadModel, loadOwnModel } from "@/loading";
+import { clone } from "three/addons/utils/SkeletonUtils.js";
+import { loadModel } from "@/loading";
 import { FIRST_LEVEL, type JetLevel } from "@/quality";
 import { meshesOf } from "@/scene/meshesOf";
 import { once } from "@/scene/once";
@@ -40,15 +41,42 @@ const standInOf = ({ scene }: JetModel): Mesh => {
   return standIn;
 };
 
+type ReadJet = {
+  parked: Object3D;
+  flying: Object3D;
+  animations: readonly AnimationClip[];
+};
+
+const reads = new Map<string, Promise<ReadJet>>();
+
+const copyJet = async (file: string): Promise<ReadJet> => {
+  const { scene, animations } = await loadModel(`/models/${file}.glb`);
+
+  return { parked: scene, flying: clone(scene), animations };
+};
+
+/**
+ * A jet's file, read once, with a copy of its nodes for the flying jet, whose
+ * parts are joined otherwise. Both share the textures, which are most of it.
+ * The copy is taken before anyone has changed a part.
+ */
+const readJet = (file: string): Promise<ReadJet> => {
+  const known = reads.get(file) ?? copyJet(file);
+
+  reads.set(file, known);
+
+  return known;
+};
+
 /** @param isFlying With its gear folded away for good */
 const load = async (
   level: JetLevel,
   file: string,
   isFlying = false,
 ): Promise<JetModel> => {
-  // The parked jet and the flying one are joined differently
-  const read = isFlying ? loadOwnModel : loadModel;
-  const { scene, animations } = await read(`/models/${file}.glb`);
+  const read = await readJet(file);
+  const scene = isFlying ? read.flying : read.parked;
+  const { animations } = read;
   const bayClip = animations.find(({ name }) => name === BAY_CLIP);
 
   // The first level is here before any other: its cockpit stands in for theirs
@@ -57,7 +85,9 @@ const load = async (
 
   const prepare = async (): Promise<void> => {
     standIn ??= createStandIn(scene);
-    bendMirrors(scene);
+    // It bends the file's own points, which both share: once, and nobody sees
+    // into the flying jet's cockpit
+    if (!isFlying) bendMirrors(scene);
     switchOffScreens(scene);
     await inSlices(joiningParts(scene, bayClip));
   };

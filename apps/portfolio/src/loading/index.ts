@@ -2,7 +2,6 @@ export {
   addressOf,
   loadEnvironment,
   loadModel,
-  loadOwnModel,
   loadTexture,
   loadNumbers,
 } from "./files";
