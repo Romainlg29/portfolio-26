@@ -3,6 +3,7 @@
 //!
 //! The page writes and reads two buffers: `numbers`, laid out as `Numbers`, and `text`,
 //! for JSON. Both stay where they are for good, though the memory they are in may grow.
+use combat::airframe::{Airframe, PARTS};
 use combat::bot::{Bot, Skill};
 use combat::fight::{Ending, Event, Fight, Side};
 use combat::ground::Ground;
@@ -32,6 +33,8 @@ struct Numbers {
     controls: [f32; 5],
     mass_kilograms: f32,
     drag_area_square_meters: f32,
+    /// How whole each part of the jet is, in the order of `Part::ALL`
+    airframe: [f32; PARTS],
 }
 
 impl Numbers {
@@ -48,6 +51,7 @@ impl Numbers {
             throttle: self.throttle,
             angle_of_attack_radians: self.angle_of_attack_radians,
             load_factor: self.load_factor,
+            airframe: Airframe(self.airframe),
         }
     }
 
@@ -136,7 +140,7 @@ impl Page {
 
 thread_local! {
     static PAGE: RefCell<Page> = RefCell::new(Page {
-        numbers: Box::default(),
+        numbers: Box::new(Numbers { airframe: Airframe::default().0, ..Numbers::default() }),
         text: Box::new([0; TEXT_BYTES]),
         training: None,
     });

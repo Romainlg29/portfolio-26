@@ -56,6 +56,7 @@ export class HeadUpDisplay {
     strain.paint(scope);
     paintFlight(scope, combat);
     paintFight(scope, combat, combat.view);
+    if (combat.view.foe) this._hitMark.watch(combat.view.foe.airframe);
     this._hitMark.advance(seconds);
     this._hitMark.paint(scope, combat);
   }

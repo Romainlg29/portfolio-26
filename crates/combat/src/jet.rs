@@ -3,6 +3,7 @@
 //! numbers are of the class of a Rafale, and `flies_like_its_class` holds them to what
 //! is published of that and of the F-16.
 use crate::air::{GRAVITY, density, relative_density, speed_of_sound};
+use crate::airframe::{Airframe, Part};
 use glam::{Quat, Vec3};
 use libm::{atan2f, powf};
 use serde::Deserialize;
@@ -34,6 +35,14 @@ const MOST_LOAD_FACTOR: f32 = 9.0;
 const LEAST_LOAD_FACTOR: f32 = -3.2;
 const ROLL_RATE: f32 = 4.2;
 const PEDAL_SIDESLIP_RADIANS: f32 = 0.1;
+/// How far one engine alone turns the nose, and one wing alone, as the elevons are too
+/// far in to hold all of it. Pedals do.
+const ENGINE_SIDESLIP_RADIANS: f32 = 0.06;
+const WING_SIDESLIP_RADIANS: f32 = 0.05;
+/// How fast it would roll at its most lift, were there a wing on one side only.
+const LEAN_ROLL_RATE: f32 = 5.0;
+/// How much of that the computer takes out by itself.
+const TRIMMED_ROLL_RATE: f32 = 0.6;
 const MOST_PITCH_RATE: f32 = 1.4;
 /// Pascals from which the surfaces have all their force.
 const FULL_AUTHORITY_PRESSURE: f32 = 12_000.0;
@@ -101,6 +110,8 @@ pub struct Jet {
     pub throttle: f32,
     pub angle_of_attack_radians: f32,
     pub load_factor: f32,
+    /// What it still has to fly with
+    pub airframe: Airframe,
 }
 
 impl Jet {
@@ -115,6 +126,7 @@ impl Jet {
             throttle: 0.8,
             angle_of_attack_radians: 0.0,
             load_factor: 1.0,
+            airframe: Airframe::default(),
         }
     }
 
@@ -123,7 +135,7 @@ impl Jet {
     }
 
     pub fn is_in_reheat(&self) -> bool {
-        self.throttle > 1.0
+        self.throttle > 1.0 && self.airframe.has_reheat()
     }
 
     pub fn step(&mut self, controls: &Controls, burden: &Burden, seconds: f32) {
@@ -138,7 +150,8 @@ impl Jet {
         let wing_force = pressure * WING_SQUARE_METERS;
 
         // Lift
-        let lift_coefficient = lift_coefficient(alpha);
+        let lift_share = self.airframe.lift_share();
+        let lift_coefficient = lift_coefficient(alpha) * lift_share;
         let lift = wing_force * lift_coefficient;
         let along_path = self.velocity / speed;
         let lift_direction = right.cross(along_path).normalize_or(up);
@@ -146,21 +159,36 @@ impl Jet {
         // Drag
         let mach = speed / speed_of_sound(self.position.y);
         let drag_coefficient = straight_drag(mach)
-            + INDUCED_DRAG * lift_coefficient * lift_coefficient
+            + self.airframe.torn_drag()
+            // The shorter the wings, the more it costs to be held up by them
+            + INDUCED_DRAG * lift_coefficient * lift_coefficient / (lift_share * lift_share)
             + AIRBRAKE_DRAG * controls.airbrake
             + sideslip * sideslip;
         let drag = wing_force * drag_coefficient + pressure * burden.drag_area_square_meters;
 
         let side = -wing_force * SIDE_SLOPE_PER_RADIAN * sideslip.clamp(-1.0, 1.0);
-        let force = self.nose() * thrust(self.throttle, self.position.y, mach) + lift_direction * lift
-            - along_path * drag
+        let engines = [Part::LeftEngine, Part::RightEngine].map(|engine| {
+            let throttle = self.throttle.min(self.airframe.most_throttle(engine));
+
+            self.airframe.thrust_share(engine) * thrust(throttle, self.position.y, mach) / 2.0
+        });
+        let force = self.nose() * (engines[0] + engines[1]) + lift_direction * lift - along_path * drag
             + right * side;
         let mass = burden.mass_kilograms;
         let weight = mass * GRAVITY;
 
         self.turn(
             controls,
-            &Flow { alpha, sideslip, speed, pressure, wing_force, lift, side, weight },
+            &Flow {
+                alpha,
+                sideslip,
+                speed,
+                pressure,
+                wing_force: wing_force * lift_share,
+                lift,
+                side,
+                weight,
+            },
             up.y,
             right.y,
             seconds,
@@ -175,7 +203,9 @@ impl Jet {
     /// The flight computer: the stick asks for a load, the pedals for a sideslip,
     /// and the nose follows the path as it bends.
     fn turn(&mut self, controls: &Controls, flow: &Flow, up_share: f32, right_share: f32, seconds: f32) {
-        let end = if controls.pitch >= 0.0 { MOST_LOAD_FACTOR } else { LEAST_LOAD_FACTOR };
+        let airframe = self.airframe;
+        let end =
+            airframe.load_share() * if controls.pitch >= 0.0 { MOST_LOAD_FACTOR } else { LEAST_LOAD_FACTOR };
         // A stick let go holds the path, whichever way up
         let load_factor = up_share + (end - up_share) * controls.pitch.abs();
         let wanted_alpha = (load_factor * flow.weight / (flow.wing_force * LIFT_SLOPE_PER_RADIAN).max(1.0))
@@ -185,13 +215,21 @@ impl Jet {
         let path_yaw_rate = bend(flow.side / flow.weight - right_share);
 
         let pitch_rate = path_pitch_rate + ANGLE_GAIN * (wanted_alpha - flow.alpha);
-        let yaw_rate = path_yaw_rate + ANGLE_GAIN * (flow.sideslip + controls.yaw * PEDAL_SIDESLIP_RADIANS);
+        let engines_lean = airframe.thrust_share(Part::LeftEngine) - airframe.thrust_share(Part::RightEngine);
+        let pulled_aside = engines_lean * self.throttle.min(1.0) * ENGINE_SIDESLIP_RADIANS
+            + airframe.lean() * WING_SIDESLIP_RADIANS;
+        let yaw_rate = path_yaw_rate
+            + ANGLE_GAIN * (flow.sideslip + controls.yaw * PEDAL_SIDESLIP_RADIANS + pulled_aside);
         let authority = (flow.pressure / FULL_AUTHORITY_PRESSURE).clamp(LEAST_AUTHORITY, 1.0);
+        // The harder it pulls, the more the better wing rolls it over the other one
+        let leaning = airframe.lean() * flow.alpha / MOST_ALPHA_RADIANS * LEAN_ROLL_RATE;
+        let untrimmed = leaning - leaning.clamp(-TRIMMED_ROLL_RATE, TRIMMED_ROLL_RATE);
+        let roll_rate = (controls.roll * ROLL_RATE * airframe.roll_share() + untrimmed) * authority;
         let response = (seconds / RESPONSE_SECONDS).min(1.0);
 
         self.pitch_rate += (pitch_rate.clamp(-MOST_PITCH_RATE, MOST_PITCH_RATE) - self.pitch_rate) * response;
         self.yaw_rate += (yaw_rate.clamp(-1.0, 1.0) - self.yaw_rate) * response;
-        self.roll_rate += (controls.roll * ROLL_RATE * authority - self.roll_rate) * response;
+        self.roll_rate += (roll_rate - self.roll_rate) * response;
 
         let turned = Vec3::new(self.pitch_rate, -self.yaw_rate, -self.roll_rate) * seconds;
         self.attitude = (self.attitude * Quat::from_scaled_axis(turned)).normalize();
@@ -204,6 +242,7 @@ struct Flow {
     sideslip: f32,
     speed: f32,
     pressure: f32,
+    /// With what is left of the wings
     wing_force: f32,
     lift: f32,
     side: f32,
@@ -300,6 +339,58 @@ mod tests {
         let mut jet = level(3000.0, 250.0);
         fly(&mut jet, Controls { yaw: 1.0, throttle: 0.8, ..Controls::default() }, 1.0);
         assert!(jet.nose().x > 0.05, "a right pedal turns the nose right: {jet:?}");
+    }
+
+    fn without(part: Part) -> Airframe {
+        let mut airframe = Airframe::default();
+        airframe.0[part as usize] = 0.0;
+
+        airframe
+    }
+
+    #[test]
+    fn flies_on_with_one_wing_but_far_worse() {
+        let mut jet = Jet { airframe: without(Part::LeftWing), ..level(3000.0, 230.0) };
+        fly(&mut jet, Controls { throttle: 0.9, ..Controls::default() }, 20.0);
+        assert!((jet.position.y - 3000.0).abs() < 250.0, "the computer still holds it level: {jet:?}");
+        assert!((jet.attitude * Vec3::X).y.abs() < 0.2, "{jet:?}");
+
+        let turned = |airframe: Airframe| {
+            let mut jet = Jet { airframe, ..level(3000.0, 230.0) };
+            let mut most: f32 = 0.0;
+
+            for _ in 0..90 {
+                jet.step(&Controls { pitch: 1.0, throttle: 1.1, ..Controls::default() }, &CLEAN, STEP);
+                most = most.max(jet.load_factor);
+            }
+
+            (most, (jet.attitude * Vec3::X).y, jet.velocity.length())
+        };
+        let ((whole, _, _), (torn, right_up, _)) =
+            (turned(Airframe::default()), turned(without(Part::LeftWing)));
+        assert!(torn < whole * 0.8, "{torn} {whole}");
+        assert!(right_up > 0.3, "it rolls over the stump: {right_up}");
+        let (_, mirrored, _) = turned(without(Part::RightWing));
+        assert!((mirrored + right_up).abs() < 0.05, "either way: {mirrored} {right_up}");
+    }
+
+    #[test]
+    fn an_engine_less_costs_speed_and_turns_the_nose() {
+        let after = |airframe: Airframe| {
+            let mut jet = Jet { airframe, ..level(3000.0, 230.0) };
+            fly(&mut jet, Controls { throttle: 1.1, ..Controls::default() }, 15.0);
+
+            jet
+        };
+        let (both, one) = (after(Airframe::default()), after(without(Part::RightEngine)));
+        assert!(one.velocity.length() < both.velocity.length() - 60.0, "{one:?}");
+        assert!(one.velocity.length() > 200.0, "it still holds itself up: {one:?}");
+        assert!(one.velocity.x > 5.0, "towards the engine that stopped: {one:?}");
+
+        let mut none = without(Part::RightEngine);
+        none.0[Part::LeftEngine as usize] = 0.0;
+        let glider = after(none);
+        assert!(glider.velocity.length() < 200.0 && !glider.is_in_reheat(), "{glider:?}");
     }
 
     #[test]

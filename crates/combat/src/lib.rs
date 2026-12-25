@@ -4,6 +4,7 @@
 //! The world is three.js's, in metres: x east, y up, z south. A jet points along
 //! its own -z, its right wing along x.
 mod air;
+pub mod airframe;
 pub mod bot;
 pub mod fight;
 pub mod ground;

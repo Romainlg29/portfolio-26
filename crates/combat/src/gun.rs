@@ -3,7 +3,7 @@ use crate::air::GRAVITY;
 use crate::fight::Side;
 use crate::ground::Ground;
 use crate::jet::Jet;
-use crate::missile::passes_within;
+use crate::missile::nearest_pass;
 use crate::random::Random;
 use glam::Vec3;
 
@@ -38,14 +38,16 @@ impl Round {
         }
     }
 
-    /// Goes on, and tells whether it hit.
-    pub fn step(&mut self, target: &Jet, seconds: f32) -> bool {
+    /// Goes on, and tells where it hit: the way that it went by the target's middle.
+    pub fn step(&mut self, target: &Jet, seconds: f32) -> Option<[Vec3; 2]> {
         let before = self.position - (target.position - target.velocity * seconds);
         self.velocity.y -= GRAVITY * seconds;
         self.position += self.velocity * seconds;
         self.seconds_left -= seconds;
 
-        passes_within(before, self.position - target.position, JET_RADIUS_METERS)
+        let after = self.position - target.position;
+
+        nearest_pass(before, after, JET_RADIUS_METERS).map(|_| [before, after])
     }
 
     /// Whether its time is up, or it is in the ground.

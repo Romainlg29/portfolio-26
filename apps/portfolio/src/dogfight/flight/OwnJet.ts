@@ -242,6 +242,7 @@ export class OwnJet {
     numbers.set(you.velocity, NUMBER.velocity);
     numbers.set(you.attitude, NUMBER.attitude);
     numbers.set(you.rates, NUMBER.rates);
+    numbers.set(you.airframe, NUMBER.airframe);
     numbers[NUMBER.throttle] = you.throttle;
     numbers[NUMBER.loadFactor] = you.loadFactor;
     numbers[NUMBER.angleOfAttackRadians] = you.angleOfAttackRadians;

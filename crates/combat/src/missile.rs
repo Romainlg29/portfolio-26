@@ -97,7 +97,8 @@ pub struct Missile {
 
 pub enum Fate {
     Flies,
-    Hits,
+    /// Going off so far from the middle of its target, in the world's directions
+    Hits(Vec3),
     Ends,
 }
 
@@ -154,8 +155,14 @@ impl Missile {
 
         let target_before = target.position - target.velocity * seconds;
 
-        if is_armed && passes_within(before - target_before, self.position - target.position, FUSE_METERS) {
-            return Fate::Hits;
+        if is_armed
+            && let Some(near) =
+                nearest_pass(before - target_before, self.position - target.position, FUSE_METERS)
+        {
+            let along = (self.velocity - target.velocity).normalize_or_zero();
+
+            // Its fuse waits until it is beside the jet
+            return Fate::Hits(near - along * near.dot(along));
         }
 
         let is_spent = self.age_seconds > traits.burn_seconds && speed < LEAST_SPEED;
@@ -199,12 +206,14 @@ impl Missile {
     }
 }
 
-/// Whether something that moves from one place to another comes that near to the origin.
-pub fn passes_within(from: Vec3, to: Vec3, meters: f32) -> bool {
+/// How near something that moves from one place to another comes to the origin: the place,
+/// if it is within so many metres.
+pub fn nearest_pass(from: Vec3, to: Vec3, meters: f32) -> Option<Vec3> {
     let way = to - from;
     let share = (-from.dot(way) / way.length_squared().max(f32::EPSILON)).clamp(0.0, 1.0);
+    let nearest = from + way * share;
 
-    (from + way * share).length_squared() <= meters * meters
+    (nearest.length_squared() <= meters * meters).then_some(nearest)
 }
 
 #[cfg(test)]
@@ -233,7 +242,7 @@ mod tests {
 
             match missile.step(&target, true, Ground::get(), STEP) {
                 Fate::Flies => {}
-                Fate::Hits => return Some(step as f32 * STEP),
+                Fate::Hits(_) => return Some(step as f32 * STEP),
                 Fate::Ends => return None,
             }
         }
@@ -310,8 +319,11 @@ mod tests {
 
     #[test]
     fn notices_what_it_passes_between_two_steps() {
-        assert!(passes_within(Vec3::new(-20.0, 5.0, 0.0), Vec3::new(20.0, 5.0, 0.0), 9.0));
-        assert!(!passes_within(Vec3::new(-20.0, 10.0, 0.0), Vec3::new(20.0, 10.0, 0.0), 9.0));
-        assert!(!passes_within(Vec3::new(10.0, 0.0, 0.0), Vec3::new(50.0, 0.0, 0.0), 9.0));
+        assert_eq!(
+            nearest_pass(Vec3::new(-20.0, 5.0, 0.0), Vec3::new(20.0, 5.0, 0.0), 9.0),
+            Some(Vec3::Y * 5.0)
+        );
+        assert_eq!(nearest_pass(Vec3::new(-20.0, 10.0, 0.0), Vec3::new(20.0, 10.0, 0.0), 9.0), None);
+        assert_eq!(nearest_pass(Vec3::new(10.0, 0.0, 0.0), Vec3::new(50.0, 0.0, 0.0), 9.0), None);
     }
 }

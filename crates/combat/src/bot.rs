@@ -1,9 +1,10 @@
 //! A pilot for whoever finds nobody to fight. It reads the same view as a player, so
 //! it knows no more, and holds the same stick.
+use crate::airframe::{Airframe, Part};
 use crate::fight::{ARENA_METERS, Fight, Side};
 use crate::ground::Ground;
 use crate::gun::MUZZLE_METERS_PER_SECOND;
-use crate::jet::Controls;
+use crate::jet::{Controls, MAXIMUM_THROTTLE};
 use crate::loadout::MissileKind;
 use crate::random::Random;
 use crate::view::{Motion, PhaseName, View};
@@ -151,6 +152,20 @@ fn lowest_meters(own: &Motion) -> f32 {
     Ground::get().highest_ahead(own.position, own.velocity, LOOKS_AHEAD_SECONDS) + LOWEST_METERS
 }
 
+/// How far it pulls the stick at most with a wing gone: the other one soon rolls it over.
+const MOST_TORN_PITCH: f32 = 0.6;
+/// Of the arena, from where it turns back, and from where with a jet that turns badly.
+const NEAR_EDGE_SHARE: f32 = 0.85;
+const NEAR_EDGE_CRIPPLED_SHARE: f32 = 0.7;
+/// How much sooner a jet that climbs badly minds the ground.
+const CRIPPLED_CARE: f32 = 1.5;
+
+/// Whether it turns or climbs far worse than a whole jet.
+fn is_crippled(airframe: &Airframe) -> bool {
+    airframe.is_torn()
+        || [Part::LeftEngine, Part::RightEngine].into_iter().any(|part| airframe.has_lost(part))
+}
+
 pub struct Bot {
     side: Side,
     traits: Traits,
@@ -212,11 +227,15 @@ impl Bot {
         }
 
         let from_middle = own.position.with_y(0.0);
-        let is_near_edge = from_middle.length() > ARENA_METERS * 0.85;
+        let is_crippled = is_crippled(&Airframe(view.you.airframe));
+        let edge_share = if is_crippled { NEAR_EDGE_CRIPPLED_SHARE } else { NEAR_EDGE_SHARE };
+        let is_near_edge = from_middle.length() > ARENA_METERS * edge_share;
         let level = if is_near_edge { -from_middle } else { own.velocity.with_y(0.0) };
         let level = level.normalize_or(Vec3::NEG_Z);
 
-        if own.position.y + own.velocity.y * SINKS_SECONDS < lowest_meters(own) {
+        let sinks_seconds = if is_crippled { SINKS_SECONDS * CRIPPLED_CARE } else { SINKS_SECONDS };
+
+        if own.position.y + own.velocity.y * sinks_seconds < lowest_meters(own) {
             return (level + Vec3::Y).normalize();
         }
 
@@ -260,7 +279,18 @@ impl Bot {
         let speed = own.velocity.length();
         let is_braking = self.in_move == Some(Move::Brake);
         let airbrake = f32::from(is_braking);
+        // What it still has to pull and to roll with
+        let airframe = Airframe(view.you.airframe);
+        let most_pitch = if airframe.is_torn() {
+            self.traits.most_pitch.min(MOST_TORN_PITCH)
+        } else {
+            self.traits.most_pitch
+        };
         let throttle = match () {
+            // One engine alone has none to spare
+            () if airframe.has_lost(Part::LeftEngine) || airframe.has_lost(Part::RightEngine) => {
+                MAXIMUM_THROTTLE
+            }
             () if is_braking => 0.0,
             () if off_nose > 0.5 && speed > CORNER_SPEED * 1.4 => 0.7,
             () => 1.05,
@@ -282,7 +312,7 @@ impl Bot {
         let pull = (off_nose * 2.5).min(1.0) * cosf(bank_off).max(0.0);
 
         Controls {
-            pitch: pull * self.traits.most_pitch,
+            pitch: pull * most_pitch,
             roll: (bank_off * 1.4).clamp(-1.0, 1.0),
             yaw: 0.0,
             throttle,
@@ -298,7 +328,10 @@ impl Bot {
         let meters = foe.motion.position.distance(view.you.motion.position);
         let nearby =
             if meters < SHORT_RANGE_WITHIN_METERS { MissileKind::ShortRange } else { MissileKind::LongRange };
-        let wanted = if has(nearby) { nearby } else { nearby.other() };
+        // A radar that is gone locks nothing any more
+        let is_of_use =
+            |kind| has(kind) && (kind == MissileKind::ShortRange || Airframe(view.you.airframe).has_radar());
+        let wanted = if is_of_use(nearby) { nearby } else { nearby.other() };
 
         if wanted != view.you.weapon {
             fight.switch_weapon(self.side);
@@ -434,6 +467,24 @@ mod tests {
         for seed in 0..20 {
             assert_ne!(play([Skill::Rookie; 2], seed).0.ending, Ending::Crashed);
         }
+    }
+
+    #[test]
+    fn leaves_a_blind_radar_and_goes_by_heat() {
+        let mut fight = Fight::new(Default::default(), 1);
+        let mut bot = Bot::new(Side::One, Skill::Ace, 1);
+        let mut chosen_for = |fight: &mut Fight| {
+            bot.use_missiles(&fight.view(Side::One), fight);
+
+            fight.view(Side::One).you.weapon
+        };
+        // Near enough to be seen, and too far for heat
+        fight.combatants[1].jet.position = fight.combatants[0].jet.position + Vec3::NEG_Z * 4_500.0;
+        fight.combatants[0].sight.eyes = true;
+        assert_eq!(chosen_for(&mut fight), MissileKind::LongRange);
+
+        fight.combatants[0].jet.airframe.0[Part::Nose as usize] = 0.0;
+        assert_eq!(chosen_for(&mut fight), MissileKind::ShortRange);
     }
 
     #[test]
