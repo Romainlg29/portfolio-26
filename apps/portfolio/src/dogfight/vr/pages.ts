@@ -1,8 +1,18 @@
 import type { Dogfight } from "../combat/Dogfight";
-import { useDogfight } from "../combat/useDogfight";
+import { isPlayground, useDogfight } from "../combat/useDogfight";
 import { useFightRules } from "../combat/useFightRules";
-import { ENDINGS, TITLES } from "../menu/endings";
-import { LONG_WAIT_SECONDS, REFUSALS, SKILLS } from "../menu/lobbyWords";
+import {
+  describeDowned,
+  ENDINGS,
+  PLAYGROUND_TITLE,
+  TITLES,
+} from "../menu/endings";
+import {
+  DRILLS,
+  LONG_WAIT_SECONDS,
+  REFUSALS,
+  SKILLS,
+} from "../menu/lobbyWords";
 
 /** Something to be pressed on the menu. */
 export type MenuKey = {
@@ -76,6 +86,10 @@ const readLobby = (dogfight: Dogfight): MenuPage => {
     lines: [...(refusal ? [REFUSALS[refusal]] : []), ...CONTROLS],
     keys: [
       ...(isOnline === true ? [[ranked]] : []),
+      DRILLS.map(({ drill, name }) => ({
+        name,
+        press: () => dogfight.ask({ type: "playground", drill }),
+      })),
       SKILLS.map(({ skill, name }) => ({
         name,
         press: () => dogfight.ask({ type: "train", skill }),
@@ -98,7 +112,10 @@ const readPause = (dogfight: Dogfight): MenuPage => ({
   keys: [
     [
       { name: "Go on", isMain: true, press: () => dogfight.goOn() },
-      { name: "Give up", press: () => dogfight.leaveFight() },
+      {
+        name: isPlayground(useDogfight.getState()) ? "Stop flying" : "Give up",
+        press: () => dogfight.leaveFight(),
+      },
     ],
   ],
   foot: "",
@@ -106,6 +123,7 @@ const readPause = (dogfight: Dogfight): MenuPage => ({
 
 const readDebrief = (dogfight: Dogfight): MenuPage => {
   const { result, lastWish } = useDogfight.getState();
+  const isAlone = isPlayground(useDogfight.getState());
   const isInvited = lastWish?.type === "join" || lastWish?.type === "host";
   const back: MenuKey = {
     name: "Back",
@@ -118,7 +136,7 @@ const readDebrief = (dogfight: Dogfight): MenuPage => {
 
   const { score, ending, rating } = result;
   const again: MenuKey = {
-    name: "Fight again",
+    name: isAlone ? "Fly again" : "Fight again",
     isMain: true,
     press: () => {
       dogfight.returnToLobby();
@@ -127,9 +145,14 @@ const readDebrief = (dogfight: Dogfight): MenuPage => {
   };
 
   return {
-    title: TITLES[score],
+    title: isAlone ? PLAYGROUND_TITLE : TITLES[score],
     lines: [
-      ENDINGS[ending][score],
+      isAlone && ending === "forfeited"
+        ? "You stopped flying."
+        : ENDINGS[ending][score],
+      ...(isAlone && dogfight.combat.downed > 0
+        ? [describeDowned(dogfight.combat.downed)]
+        : []),
       ...(rating
         ? [
             `Your rating went from ${Math.round(rating.before)} to ${Math.round(rating.after)}`,

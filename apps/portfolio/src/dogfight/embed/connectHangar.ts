@@ -58,6 +58,9 @@ const reportStatus = (signal: AbortSignal): void => {
 const leave = (path: string | null): void =>
   post(window.parent, { type: "leave", path });
 
+/** Puts the menu away, and leaves the visitor where they were. */
+export const closeHangarMenu = (): void => leave(null);
+
 /** A link to the hangar leads back to it, and does not load it in the frame. */
 const followBack = (event: MouseEvent): void => {
   const anchor = (event.target as Element | null)?.closest?.("a");

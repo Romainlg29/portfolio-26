@@ -1,11 +1,13 @@
 import { type FC, type SubmitEvent, useCallback } from "react";
 import type { Dogfight } from "../combat/Dogfight";
+import { closeHangarMenu } from "../embed/connectHangar";
 import { isEmbedded } from "../embed/useEmbed";
 import { useDogfight } from "../combat/useDogfight";
 import type { Skill } from "../net/messages";
 import { FireRule } from "./FireRule";
 import { GroundCredits } from "./GroundCredits";
 import { ControlsMenu } from "./controls/ControlsMenu";
+import { Playground } from "./Playground";
 import { NoticeKey } from "./NoticeKey";
 import { Leaderboard } from "./Leaderboard";
 import { SoundKey } from "./SoundKey";
@@ -168,9 +170,9 @@ export const Lobby: FC<LobbyProps> = ({ dogfight }) => {
   return (
     <main className="panel">
       {isEmbedded && (
-        <a className="key" href="/jet">
+        <button type="button" className="key close" onClick={closeHangarMenu}>
           Back to the hangar
-        </a>
+        </button>
       )}
       <h1>Dogfight</h1>
       <p>
@@ -184,6 +186,7 @@ export const Lobby: FC<LobbyProps> = ({ dogfight }) => {
       )}
       <VrKey />
       <Opponents dogfight={dogfight} />
+      <Playground dogfight={dogfight} />
       <section>
         <h2>Training</h2>
         <div className="keys">

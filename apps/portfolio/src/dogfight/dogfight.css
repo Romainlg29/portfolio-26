@@ -145,6 +145,10 @@ a {
   overflow-wrap: anywhere;
 }
 
+.panel .close {
+  margin-bottom: 20px;
+}
+
 .refusal {
   color: var(--threat);
 }

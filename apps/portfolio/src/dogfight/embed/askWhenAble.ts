@@ -7,7 +7,11 @@ import { useDogfight, type Wish } from "../combat/useDogfight";
  * @returns How to give up waiting for it
  */
 export const askWhenAble = (dogfight: Dogfight, wish: Wish): (() => void) => {
-  if (wish.type === "train" || useDogfight.getState().isOnline === true) {
+  if (
+    wish.type === "train" ||
+    wish.type === "playground" ||
+    useDogfight.getState().isOnline === true
+  ) {
     dogfight.ask(wish);
 
     return () => {};

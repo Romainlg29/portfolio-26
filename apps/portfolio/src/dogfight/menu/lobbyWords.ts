@@ -1,9 +1,15 @@
-import type { Refusal, Skill } from "../net/messages";
+import type { Drill, Refusal, Skill } from "../net/messages";
 
 export const SKILLS: readonly { skill: Skill; name: string }[] = [
   { skill: "rookie", name: "Rookie" },
   { skill: "veteran", name: "Veteran" },
   { skill: "ace", name: "Ace" },
+];
+
+export const DRILLS: readonly { drill: Drill; name: string }[] = [
+  { drill: "free", name: "Free flight" },
+  { drill: "drones", name: "Target drones" },
+  { drill: "bandit", name: "Dodging bandit" },
 ];
 
 export const REFUSALS: Readonly<Record<Refusal, string>> = {

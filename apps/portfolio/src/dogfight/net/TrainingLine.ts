@@ -1,6 +1,7 @@
 import type { Rules } from "../flight/Rules";
 import type { Line, LineListener } from "./Line";
 import {
+  type Drill,
   type Ended,
   type PilotMessage,
   type Skill,
@@ -18,6 +19,12 @@ const CALLSIGNS: Readonly<Record<Skill, string>> = {
   rookie: "Rookie",
   veteran: "Veteran",
   ace: "Ace",
+};
+
+const TARGETS: Readonly<Record<Drill, string>> = {
+  free: "Nobody",
+  drones: "Drone",
+  bandit: "Bandit",
 };
 
 /** What a press does. The rest is of no use to a fight that is on. */
@@ -55,7 +62,10 @@ export class TrainingLine implements Line {
 
     if (message.type === "train") {
       rules.train(message);
-      this._begin(message.skill);
+      this._begin(CALLSIGNS[message.skill], false);
+    } else if (message.type === "playground") {
+      rules.practise(message);
+      this._begin(TARGETS[message.drill], true);
     }
     if (!this._isOn) return;
 
@@ -73,7 +83,7 @@ export class TrainingLine implements Line {
     this._isOn = false;
   }
 
-  protected _begin(skill: Skill): void {
+  protected _begin(callsign: string, isPlayground: boolean): void {
     fights += 1;
     // The server's fights count up from one: none of them is below it
     this._fight = -fights;
@@ -84,8 +94,9 @@ export class TrainingLine implements Line {
       fight: this._fight,
       mode: "training",
       side: OWN_SIDE,
-      opponent: { callsign: CALLSIGNS[skill], rating: null },
+      opponent: { callsign, rating: null },
       isResumed: false,
+      isPlayground,
       stepsPerSecond: STEPS_PER_SECOND,
       arenaMeters: ARENA_METERS,
     });

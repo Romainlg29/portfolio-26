@@ -53,6 +53,7 @@ export const readPost = <Said extends HangarMessage | FrameMessage>(
 /** A wish as an address can carry it: an invitation's code is not carried. */
 export const writeWish = (wish: Wish): string | null => {
   if (wish.type === "train") return wish.skill;
+  if (wish.type === "playground") return wish.drill;
 
   return wish.type === "join" ? null : wish.type;
 };
@@ -61,6 +62,9 @@ export const readWish = (word: string | null): Wish | null => {
   if (word === "queue" || word === "host") return { type: word };
   if (word === "rookie" || word === "veteran" || word === "ace") {
     return { type: "train", skill: word };
+  }
+  if (word === "free" || word === "drones" || word === "bandit") {
+    return { type: "playground", drill: word };
   }
 
   return null;

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type {
+  Drill,
   Ended,
   Matched,
   Mode,
@@ -14,6 +15,7 @@ export type Stage = "lobby" | "fight" | "debrief";
 /** What was asked for, to ask for the same again. */
 export type Wish =
   | { type: "train"; skill: Skill }
+  | { type: "playground"; drill: Drill }
   | { type: "queue" }
   | { type: "host" }
   | { type: "join"; code: string };
@@ -57,6 +59,13 @@ export const useDogfight = create<DogfightState>()(() => ({
   isMouseTaken: false,
   isReplaying: false,
 }));
+
+/** Whether what is flown, or was last, is the playground and not a fight. */
+export const isPlayground = ({
+  mode,
+  lastWish,
+}: Pick<DogfightState, "mode" | "lastWish">): boolean =>
+  mode === "training" && lastWish?.type === "playground";
 
 /** Whether there is a fight, and no menu over it. */
 export const isFlying = (

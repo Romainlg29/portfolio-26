@@ -6,13 +6,15 @@ import {
   openDogfight,
   useDeck,
 } from "@/deck/useDeck";
-import { REFUSALS, SKILLS } from "@/dogfight/menu/lobbyWords";
+import { DRILLS, REFUSALS, SKILLS } from "@/dogfight/menu/lobbyWords";
 import type { Page, Tile } from "../tile";
 import { BODY_TOP, LABEL } from "./lines";
 
-const WIDE = { width: 222, height: 52, gap: 7 } as const;
-const PEOPLE_TOP = BODY_TOP + 22;
-const TRAINING_TOP = BODY_TOP + 98;
+const WIDE = { width: 222, height: 36, gap: 7 } as const;
+/** Three rows of keys, each under its name, above the master arm's line */
+const PEOPLE_TOP = BODY_TOP + 14;
+const TRAINING_TOP = PEOPLE_TOP + 50;
+const PLAYGROUND_TOP = TRAINING_TOP + 50;
 
 const column = (index: number): number => 20 + index * (WIDE.width + WIDE.gap);
 
@@ -82,8 +84,9 @@ const statusLine = (status: FrameStatus | null): string => {
 const paint = (painter: Painter): void => {
   const { status } = useDeck.getState();
 
-  painter.text(statusLine(status), 20, BODY_TOP + 8, LABEL);
-  painter.text("TRAINING", 20, TRAINING_TOP - 12, LABEL);
+  painter.text(statusLine(status), 20, PEOPLE_TOP - 7, LABEL);
+  painter.text("TRAINING", 20, TRAINING_TOP - 7, LABEL);
+  painter.text("PLAYGROUND", 20, PLAYGROUND_TOP - 7, LABEL);
 };
 
 /** The dogfight, asked for from the seat. */
@@ -111,6 +114,18 @@ export const dogfightPage: Page = {
           y: TRAINING_TOP,
         },
         () => askDogfight({ type: "train", skill }),
+      ),
+    ),
+    ...DRILLS.map(({ drill, name }, index) =>
+      key(
+        `fly-${drill}`,
+        name.toUpperCase(),
+        {
+          spoken: `Playground: ${name.toLowerCase()}`,
+          x: column(index),
+          y: PLAYGROUND_TOP,
+        },
+        () => askDogfight({ type: "playground", drill }),
       ),
     ),
   ],
