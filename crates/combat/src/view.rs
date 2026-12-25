@@ -89,6 +89,8 @@ pub struct OwnJet {
     pub decoys: u32,
     pub stores: BTreeMap<Hardpoint, Store>,
     pub weapon: MissileKind,
+    /// Its bay stands open, to launch from it
+    pub is_bay_open: bool,
     /// From 0 to 1, from where the missile can go
     #[serde(serialize_with = "rounded")]
     pub lock: f32,
@@ -194,6 +196,7 @@ fn own_jet(you: &Combatant, is_firing: bool, is_tracked: bool) -> OwnJet {
         decoys: you.decoys,
         stores: you.loadout.stores().clone(),
         weapon: you.weapon,
+        is_bay_open: you.is_bay_open(),
         lock: you.lock,
         is_firing,
         is_tracked,

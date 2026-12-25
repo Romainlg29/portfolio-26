@@ -4,12 +4,8 @@ import {
   CylinderGeometry,
   Group,
   InstancedMesh,
-  MathUtils,
   Matrix4,
-  Mesh,
-  MeshBasicMaterial,
   MeshStandardMaterial,
-  PlaneGeometry,
   Quaternion,
   Vector3,
 } from "three";
@@ -36,12 +32,6 @@ const SIZES: Readonly<Record<string, readonly [number, number]>> = {
 const PYLON = { width: 0.09, height: 0.3, length: 1.5 };
 const MOST = Object.keys(WING_PLACES).length;
 
-/** The bay's doors, as the finer models have them. */
-const BAY = { hinge: 0.443, y: -0.93, from: -3.54, length: 6.24 };
-const DOOR_THICKNESS = 0.04;
-const OPEN_RADIANS = MathUtils.degToRad(100);
-const OPENS_SECONDS = 0.2;
-
 const UPRIGHT = new Quaternion();
 const place = new Vector3();
 const size = new Vector3();
@@ -65,14 +55,12 @@ const createBody = (): BufferGeometry => {
 };
 
 /**
- * What the other jet shows of its weapons: the stores under its wings, and its
- * bay as it launches. Its own model is made to fly, and has neither.
+ * What a jet seen from outside shows under its wings. Its model hangs nothing
+ * there by itself.
  */
 export class OtherStores extends Group {
   protected readonly _bodies: InstancedMesh;
   protected readonly _pylons: InstancedMesh;
-  protected readonly _bay = new Group();
-  protected readonly _doors: readonly Mesh[];
   protected readonly _paint = new MeshStandardMaterial({
     color: 0x4b4f54,
     roughness: 0.7,
@@ -81,9 +69,7 @@ export class OtherStores extends Group {
     color: 0xb9bdc0,
     roughness: 0.5,
   });
-  protected readonly _dark = new MeshBasicMaterial({ color: 0x060708 });
   protected _shown: SeenJet["wingStores"] | null = null;
-  protected _openShare = 0;
 
   constructor() {
     super();
@@ -97,36 +83,12 @@ export class OtherStores extends Group {
       mesh.count = 0;
       mesh.frustumCulled = false;
     }
-    this._doors = [-1, 1].map((side) => this._hangDoor(side));
-
-    const inside = new Mesh(
-      new PlaneGeometry(BAY.hinge * 2, BAY.length).rotateX(Math.PI / 2),
-      this._dark,
-    );
-
-    inside.position.set(0, BAY.y - 0.005, BAY.from + BAY.length / 2);
-    this._bay.add(inside, ...this._doors);
-    this._bay.visible = false;
-    this.add(this._bodies, this._pylons, this._bay);
+    this.add(this._bodies, this._pylons);
   }
 
   /** @hot */
-  show(
-    { wingStores, isBayOpen }: Pick<SeenJet, "wingStores" | "isBayOpen">,
-    seconds: number,
-  ): void {
+  show({ wingStores }: Pick<SeenJet, "wingStores">): void {
     if (wingStores !== this._shown) this._hang(wingStores);
-
-    const step = seconds / OPENS_SECONDS;
-
-    this._openShare = MathUtils.clamp(
-      this._openShare + (isBayOpen ? step : -step),
-      0,
-      1,
-    );
-    this._bay.visible = this._openShare > 0;
-    this._doors[0]!.rotation.z = -OPEN_RADIANS * this._openShare;
-    this._doors[1]!.rotation.z = OPEN_RADIANS * this._openShare;
   }
 
   override dispose(): void {
@@ -134,10 +96,8 @@ export class OtherStores extends Group {
       mesh.geometry.dispose();
       mesh.dispose();
     }
-    for (const mesh of this._bay.children as Mesh[]) mesh.geometry.dispose();
     this._paint.dispose();
     this._body.dispose();
-    this._dark.dispose();
   }
 
   /** Every view has a list of its own, mostly with the same in it. */
@@ -169,18 +129,5 @@ export class OtherStores extends Group {
       mesh.count = count;
       mesh.instanceMatrix.needsUpdate = true;
     }
-  }
-
-  /** @param side -1 for the left one, which hangs from its outer edge */
-  protected _hangDoor(side: number): Mesh {
-    const door = new BoxGeometry(BAY.hinge, DOOR_THICKNESS, BAY.length);
-
-    door.translate((-side * BAY.hinge) / 2, 0, BAY.from + BAY.length / 2);
-
-    const mesh = new Mesh(door, this._paint);
-
-    mesh.position.set(side * BAY.hinge, BAY.y, 0);
-
-    return mesh;
   }
 }

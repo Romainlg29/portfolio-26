@@ -18,8 +18,10 @@ import {
 } from "react";
 import type { Group, Object3D } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import type { JetModel } from "@/jet/jetModels";
+import { bayOpening } from "@/jet/JetMaterial";
+import { BAY_CLIP, type JetModel } from "@/jet/jetModels";
 import { showParts } from "@/jet/visibleParts";
+import { useQuality } from "@/quality";
 import { useInstance } from "@aeronautic/core/react";
 import type { Combat } from "../combat/Combat";
 import {
@@ -31,7 +33,7 @@ import {
 import type { ShownJet } from "../combat/ShownFight";
 import type { Theatre } from "../replay/Theatre";
 import { createFlight, writeFlight } from "./airspeed";
-import { loadBreakableJet, OUTSIDE_LEVEL } from "./breakableJet";
+import { loadOutsideJet } from "./breakableJet";
 import { Flares } from "./Flares";
 import { AT_ONCE } from "./frames";
 import { OtherStores } from "./OtherStores";
@@ -40,13 +42,42 @@ import { ShownWings } from "./ShownWings";
 import { WingVapour } from "./WingVapour";
 
 const SHUT = { isInCockpit: false, isCanopyOpen: false, isBayOpen: false };
+const OPEN = { ...SHUT, isBayOpen: true };
 
-const Outside: FC = () => {
+/** Shares of their travel a second: quicker than on the ground, to launch. */
+const BAY_RATE = 3;
+/** How far the doors turn before their paint is out of the light. */
+const OUT_OF_LIGHT = 0.2;
+
+/** Shows the jet as it flies, and opens its bay as it launches. */
+const Outside: FC<{ theatre: Theatre; who: "own" | "foe" }> = ({
+  theatre,
+  who,
+}) => {
   const rig = useAirframe();
+  const wasOpen = useRef(false);
 
   useLayoutEffect(() => {
+    wasOpen.current = false;
     showParts(rig.root, SHUT);
   }, [rig]);
+
+  useFrame(() => {
+    const { isBayOpen, isSeen } = theatre.shown[who];
+
+    rig.setClip(BAY_CLIP, isSeen && isBayOpen ? 1 : 0, BAY_RATE);
+
+    const share = rig.clips.get(BAY_CLIP)?.position ?? 0;
+    const isOpen = share > 0;
+
+    // The hangar's light on a shut bay is the same for every jet drawn
+    if (isOpen) bayOpening.value = Math.min(share / OUT_OF_LIGHT, 1);
+    if (isOpen === wasOpen.current) return;
+    if (!isOpen) bayOpening.value = 0;
+
+    wasOpen.current = isOpen;
+    showParts(rig.root, isOpen ? OPEN : SHUT);
+  }, AT_ONCE);
 
   return null;
 };
@@ -103,7 +134,8 @@ const createCopy = (model: JetModel): Object3D => clone(model.scene);
  * their own.
  */
 export const OutsideJet: FC<OutsideJetProps> = ({ combat, theatre, who }) => {
-  const model = use(loadBreakableJet(OUTSIDE_LEVEL));
+  const { finestJetLevel } = useQuality();
+  const model = use(loadOutsideJet(finestJetLevel));
   const object = useMemo(() => createCopy(model), [model]);
   const group = useRef<Group>(null);
   const flames = useRef<AfterburnerBatch>(null);
@@ -112,7 +144,7 @@ export const OutsideJet: FC<OutsideJetProps> = ({ combat, theatre, who }) => {
   const stores = useInstance(() => new OtherStores(), []);
   const [throttles] = useState(() => ENGINES.map(() => 0));
 
-  useFrame((_state, seconds) => {
+  useFrame(() => {
     const { current } = group;
     const { shown, isReplaying, pace } = theatre;
     const jet = shown[who];
@@ -131,7 +163,7 @@ export const OutsideJet: FC<OutsideJetProps> = ({ combat, theatre, who }) => {
     if (!isShown) return;
 
     writeThrottles(throttles, jet);
-    stores.show(jet, seconds);
+    stores.show(jet);
   }, AT_ONCE);
 
   return (
@@ -142,7 +174,7 @@ export const OutsideJet: FC<OutsideJetProps> = ({ combat, theatre, who }) => {
           <AirframeElevons />
           <AirframeLeadingEdgeFlaps />
           <AirframeAirbrakes />
-          <Outside />
+          <Outside theatre={theatre} who={who} />
           <ShownWings fight={theatre} who={who} />
           <Reheat ref={flames} flight={flight} throttles={throttles} />
         </Airframe>

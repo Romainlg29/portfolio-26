@@ -274,8 +274,7 @@ a {
   font-size: 14px;
 }
 
-.look-settings label,
-.fire-rule label {
+.look-settings label {
   display: flex;
   gap: 10px;
   align-items: center;
@@ -283,8 +282,7 @@ a {
   cursor: pointer;
 }
 
-.look-settings input,
-.fire-rule input {
+.look-settings input {
   flex: none;
   margin: 0;
   accent-color: var(--bright);
@@ -293,12 +291,6 @@ a {
 .look-settings input[type="range"] {
   flex: 1;
   min-width: 0;
-}
-
-#fire-rule-note {
-  margin: 0;
-  color: var(--dim);
-  font-size: 14px;
 }
 
 /* Where a finger looks round there is no mouse to offer */

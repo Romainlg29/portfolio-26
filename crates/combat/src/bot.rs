@@ -316,12 +316,22 @@ impl Bot {
                 && off_nose < self.traits.gun_radians
         });
 
+        // What a torn jet rolls by itself, held against as a pilot would
+        let trim = airframe.roll_trim();
+
         // So near to it that a roll would only throw it off
         if off_nose < 0.06 {
             let (pitch, yaw) = (to_course.y * 6.0, to_course.x * 6.0);
             let level = own.attitude.inverse() * Vec3::Y;
 
-            return Controls { pitch, yaw, roll: level.x * 0.3, throttle, airbrake, is_firing };
+            return Controls {
+                pitch,
+                yaw,
+                roll: (level.x * 0.3 + trim).clamp(-1.0, 1.0),
+                throttle,
+                airbrake,
+                is_firing,
+            };
         }
 
         let bank_off = atan2f(to_course.x, to_course.y);
@@ -329,7 +339,7 @@ impl Bot {
 
         Controls {
             pitch: pull * most_pitch,
-            roll: (bank_off * 1.4).clamp(-1.0, 1.0),
+            roll: (bank_off * 1.4 + trim).clamp(-1.0, 1.0),
             yaw: 0.0,
             throttle,
             airbrake,
@@ -368,7 +378,7 @@ impl Bot {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fight::{Ending, Outcome, STEPS_PER_SECOND};
+    use crate::fight::{Outcome, STEPS_PER_SECOND};
     use glam::Quat;
     use std::collections::BTreeMap;
 
@@ -414,7 +424,7 @@ mod tests {
             .into_iter()
             .flat_map(|skill| (0..20).map(move |seed| (skill, seed)))
         {
-            let mut fight = Fight::new(Default::default(), seed).with_fire_held();
+            let mut fight = Fight::new(Default::default(), seed);
             let mut bots = [Bot::new(Side::One, skill, seed * 2), Bot::new(Side::Two, skill, seed * 2 + 1)];
             let mut held_seconds = 0.0;
 
@@ -502,7 +512,22 @@ mod tests {
     #[test]
     fn minds_the_ground() {
         for seed in 0..20 {
-            assert_ne!(play([Skill::Rookie; 2], seed).0.ending, Ending::Crashed);
+            let mut fight = Fight::new(Default::default(), seed);
+            let mut bots =
+                [Side::One, Side::Two].map(|side| Bot::new(side, Skill::Rookie, seed * 2 + side as u64));
+
+            while fight.outcome().is_none() {
+                bots.iter_mut().for_each(|bot| bot.act(&mut fight));
+                fight.step();
+            }
+
+            // A wreck may go down: a jet that still flies well may not
+            for combatant in &fight.combatants {
+                let jet = combatant.jet;
+                let has_crashed = Ground::get().holds(jet.position);
+
+                assert!(!has_crashed || is_crippled(&jet.airframe), "{seed}: {jet:?}");
+            }
         }
     }
 

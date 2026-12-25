@@ -44,6 +44,7 @@ const ownJet = z.object({
   decoys: z.number(),
   stores: z.record(z.string(), z.string()),
   weapon: missileKind,
+  isBayOpen: z._default(z.boolean(), false),
   lock: z.number(),
   isFiring: z.boolean(),
   isTracked: z.boolean(),
@@ -212,8 +213,8 @@ export type Loadout = {
 export type PilotMessage =
   | { type: "hello"; token: string | null }
   | { type: "queue"; loadout: Loadout }
-  | { type: "train"; skill: Skill; loadout: Loadout; isFireHeld: boolean }
-  | { type: "host"; loadout: Loadout; isFireHeld: boolean }
+  | { type: "train"; skill: Skill; loadout: Loadout }
+  | { type: "host"; loadout: Loadout }
   | { type: "join"; code: string; loadout: Loadout }
   | { type: "subscribe"; endpoint: string; frequency?: Frequency }
   | { type: "unsubscribe"; endpoint: string }

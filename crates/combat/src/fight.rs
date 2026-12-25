@@ -32,10 +32,12 @@ const START_ALTITUDE_METERS: f32 = 4_500.0;
 const START_SPEED: f32 = 260.0;
 
 pub const FULL_HEALTH: f32 = 100.0;
-const DECOYS: u32 = 24;
+const DECOYS: u32 = 48;
 const SECONDS_BETWEEN_DECOYS: f32 = 0.4;
 const SECONDS_BETWEEN_LAUNCHES: f32 = 1.0;
-/// How long the open bay shows on a radar after a launch.
+/// How long the doors take before what is in the bay can be let go.
+const BAY_OPENS_SECONDS: f32 = 0.35;
+/// How long the bay stands open after that, and shows on a radar.
 const BAY_OPEN_SECONDS: f32 = 2.5;
 /// How much faster a lock is lost than won.
 const LOCK_LOSS: f32 = 2.0;
@@ -167,6 +169,8 @@ pub(crate) struct Combatant {
     seconds_to_decoy: f32,
     seconds_to_launch: f32,
     bay_open_seconds: f32,
+    /// What waits in the bay for its doors, and how long still
+    release: Option<(MissileKind, Hardpoint, f32)>,
 }
 
 impl Combatant {
@@ -204,6 +208,7 @@ impl Combatant {
             seconds_to_decoy: 0.0,
             seconds_to_launch: 0.0,
             bay_open_seconds: 0.0,
+            release: None,
         }
     }
 
@@ -274,7 +279,7 @@ impl Fight {
             missiles: Vec::new(),
             rounds: Vec::new(),
             phase: Phase::Waiting { seconds: 0.0 },
-            hold_seconds: None,
+            hold_seconds: Some(MOST_SECONDS_HELD),
             steps: 0,
             missiles_launched: 0,
             random: Random::new(seed),
@@ -283,9 +288,10 @@ impl Fight {
         }
     }
 
-    /// Nobody can fire before the merge: the first time that the jets pass each other.
-    pub fn with_fire_held(mut self) -> Self {
-        self.hold_seconds = Some(MOST_SECONDS_HELD);
+    /// Every fight holds fire until the merge: the first time that the jets pass each
+    /// other. This one does not, for practice and tests.
+    pub fn with_fire_free(mut self) -> Self {
+        self.hold_seconds = None;
 
         self
     }
@@ -359,11 +365,32 @@ impl Fight {
             return;
         };
 
-        if hardpoint.is_in_bay() {
-            combatant.bay_open_seconds = BAY_OPEN_SECONDS;
-        }
-
         combatant.seconds_to_launch = SECONDS_BETWEEN_LAUNCHES;
+
+        // The doors first
+        if hardpoint.is_in_bay() {
+            combatant.bay_open_seconds = BAY_OPENS_SECONDS + BAY_OPEN_SECONDS;
+            combatant.release = Some((kind, hardpoint, BAY_OPENS_SECONDS));
+        } else {
+            self.let_go_missile(side, kind, hardpoint);
+        }
+    }
+
+    /// Lets go of what has waited for the bay's doors.
+    fn release_from_bay(&mut self, side: Side) {
+        let combatant = &mut self.combatants[side as usize];
+        let Some((kind, hardpoint, seconds)) = combatant.release else { return };
+
+        if seconds > STEP_SECONDS {
+            combatant.release = Some((kind, hardpoint, seconds - STEP_SECONDS));
+        } else {
+            combatant.release = None;
+            self.let_go_missile(side, kind, hardpoint);
+        }
+    }
+
+    fn let_go_missile(&mut self, side: Side, kind: MissileKind, hardpoint: Hardpoint) {
+        let combatant = &self.combatants[side as usize];
         self.missiles_launched += 1;
         let missile = Missile::launch(self.missiles_launched, kind, side, &combatant.jet, hardpoint);
         let event = Event::Launched { by: side, missile: missile.id, weapon: kind.into() };
@@ -459,6 +486,7 @@ impl Fight {
 
         for side in Side::BOTH {
             self.watch(side);
+            self.release_from_bay(side);
             self.fire(side);
         }
 
@@ -628,7 +656,7 @@ mod tests {
 
     /// A fight that is on, with both jets flying level.
     fn live() -> Fight {
-        let mut fight = Fight::new(Default::default(), 1);
+        let mut fight = Fight::new(Default::default(), 1).with_fire_free();
         Side::BOTH.into_iter().for_each(|side| fight.be_ready(side));
 
         while !fight.is_live() {
@@ -688,8 +716,10 @@ mod tests {
         assert_eq!(fight.combatants[0].lock, 1.0);
         fight.launch(Side::One);
         fight.launch(Side::One);
-        assert_eq!(fight.missiles.len(), 1, "the second has to wait");
+        assert!(fight.missiles.is_empty(), "the doors are still opening");
         assert!(!fight.combatants[0].is_stealthy(), "its bay is open");
+        run(&mut fight, BAY_OPENS_SECONDS + STEP_SECONDS);
+        assert_eq!(fight.missiles.len(), 1, "the second has to wait");
 
         fight.launch(Side::Two);
         assert_eq!(fight.missiles.len(), 1, "nobody locks on to what is behind");
@@ -749,7 +779,8 @@ mod tests {
 
     /// Both pilots hold their triggers, and side one has a lock.
     fn held(meters: f32) -> Fight {
-        let mut fight = chasing(meters).with_fire_held();
+        let mut fight = chasing(meters);
+        fight.hold_seconds = Some(MOST_SECONDS_HELD);
         let controls = Controls { is_firing: true, throttle: 0.8, ..Controls::default() };
         Side::BOTH.into_iter().for_each(|side| fight.control(side, 1, controls));
         fight.combatants[0].lock = 1.0;
@@ -763,7 +794,7 @@ mod tests {
 
     #[test]
     fn nobody_fires_before_the_merge() {
-        let mut fight = Fight::new(Default::default(), 1).with_fire_held();
+        let mut fight = Fight::new(Default::default(), 1);
         let controls = Controls { is_firing: true, throttle: 0.8, ..Controls::default() };
 
         for side in Side::BOTH {

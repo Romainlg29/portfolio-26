@@ -232,10 +232,10 @@ async fn a_friend_joins_by_the_code_and_nothing_is_at_stake() {
 }
 
 #[tokio::test]
-async fn an_invitation_holds_the_fire_of_both() {
+async fn every_fight_holds_fire_until_the_merge() {
     let server = Server::start().await;
     let (mut host, mut guest) = (server.join(None).await, server.join(None).await);
-    host.say(json!({ "type": "host", "isFireHeld": true })).await;
+    host.say(json!({ "type": "host" })).await;
     let code = host.hear("hosting").await["code"].clone();
     guest.say(json!({ "type": "join", "code": code })).await;
 
@@ -245,11 +245,10 @@ async fn an_invitation_holds_the_fire_of_both() {
         pilot.hear("ended").await;
     }
 
-    // Ranked fights are the same for all, whatever a page asks for
-    host.say(json!({ "type": "queue", "isFireHeld": true })).await;
+    host.say(json!({ "type": "queue" })).await;
     guest.say(json!({ "type": "queue" })).await;
     assert_eq!(host.hear("matched").await["mode"], "ranked");
-    assert_eq!(host.hear("view").await["holdSeconds"], Value::Null);
+    assert!(host.hear("view").await["holdSeconds"].is_number());
 }
 
 #[tokio::test]

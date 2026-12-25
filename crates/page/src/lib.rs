@@ -97,11 +97,9 @@ struct End {
 }
 
 impl Training {
-    fn new(loadout: Loadout, skill: Skill, is_fire_held: bool, seed: u64) -> Self {
-        let fight = Fight::new([loadout, Loadout::default()], seed);
-
+    fn new(loadout: Loadout, skill: Skill, seed: u64) -> Self {
         Self {
-            fight: if is_fire_held { fight.with_fire_held() } else { fight },
+            fight: Fight::new([loadout, Loadout::default()], seed),
             bot: Bot::new(Side::Two, skill, seed.wrapping_add(1)),
         }
     }
@@ -207,9 +205,9 @@ extern "C" fn fly(seconds: f32) {
 }
 
 /// Begins a fight against a bot, with the load in the text. `skill` counts up from the
-/// rookie, and `seed` is a whole number. With `is_fire_held` nobody fires before the merge.
+/// rookie, and `seed` is a whole number.
 #[unsafe(no_mangle)]
-extern "C" fn train(bytes: usize, skill: u32, is_fire_held: bool, seed: f64) {
+extern "C" fn train(bytes: usize, skill: u32, seed: f64) {
     with_page(|page| {
         let skill = match skill {
             0 => Skill::Rookie,
@@ -217,7 +215,7 @@ extern "C" fn train(bytes: usize, skill: u32, is_fire_held: bool, seed: f64) {
             _ => Skill::Ace,
         };
 
-        page.training = Some(Training::new(page.read_loadout(bytes), skill, is_fire_held, seed as u64));
+        page.training = Some(Training::new(page.read_loadout(bytes), skill, seed as u64));
     });
 }
 
@@ -287,7 +285,7 @@ mod tests {
     /// What the page works out ahead has to be what the fight then says.
     #[test]
     fn flies_as_the_fight_does() {
-        train(0, 0, true, 7.0);
+        train(0, 0, 7.0);
         hang(0);
         be_ready();
 

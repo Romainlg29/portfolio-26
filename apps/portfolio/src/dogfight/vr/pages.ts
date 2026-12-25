@@ -1,6 +1,5 @@
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
-import { useFightRules } from "../combat/useFightRules";
 import { ENDINGS, TITLES } from "../menu/endings";
 import { LONG_WAIT_SECONDS, REFUSALS, SKILLS } from "../menu/lobbyWords";
 
@@ -64,7 +63,6 @@ const readWait = (dogfight: Dogfight): MenuPage | null => {
 
 const readLobby = (dogfight: Dogfight): MenuPage => {
   const { isOnline, refusal } = useDogfight.getState();
-  const { isFireHeld } = useFightRules.getState();
   const ranked: MenuKey = {
     name: "Ranked fight",
     isMain: true,
@@ -80,12 +78,6 @@ const readLobby = (dogfight: Dogfight): MenuPage => {
         name,
         press: () => dogfight.ask({ type: "train", skill }),
       })),
-      [
-        {
-          name: `Hold fire until the merge: ${isFireHeld ? "on" : "off"}`,
-          press: () => useFightRules.setState({ isFireHeld: !isFireHeld }),
-        },
-      ],
     ],
     foot: "",
   };

@@ -17,7 +17,7 @@ import { inSlices } from "@/scene/steps";
 import { bendMirrors } from "./bendMirrors";
 import { createStandIn } from "./cockpitStandIn";
 import { joiningParts } from "./joinParts";
-import { whileParked } from "./parkedPose";
+import { poseInFlight, whileParked } from "./parkedPose";
 import { STAND_IN } from "./visibleParts";
 
 export type JetModel = {
@@ -40,7 +40,12 @@ const standInOf = ({ scene }: JetModel): Mesh => {
   return standIn;
 };
 
-const load = async (level: JetLevel, file: string): Promise<JetModel> => {
+/** @param isFlying With its gear folded away for good */
+const load = async (
+  level: JetLevel,
+  file: string,
+  isFlying = false,
+): Promise<JetModel> => {
   const { scene, animations } = await loadModel(`/models/${file}.glb`);
   const bayClip = animations.find(({ name }) => name === BAY_CLIP);
 
@@ -48,12 +53,19 @@ const load = async (level: JetLevel, file: string): Promise<JetModel> => {
   let standIn =
     level === FIRST_LEVEL ? null : standInOf(await loadJet(FIRST_LEVEL));
 
-  await whileParked(scene, animations, async () => {
+  const prepare = async (): Promise<void> => {
     standIn ??= createStandIn(scene);
     bendMirrors(scene);
     switchOffScreens(scene);
     await inSlices(joiningParts(scene, bayClip));
-  });
+  };
+
+  if (isFlying) {
+    poseInFlight(scene, animations);
+    await prepare();
+  } else {
+    await whileParked(scene, animations, prepare);
+  }
   scene.add(standIn!);
 
   return { level, scene, animations };
@@ -71,6 +83,14 @@ const switchOffScreens = (model: Object3D): void => {
 const levels = ([0, 1, 2, 3, 4] as const).map((level) =>
   once(() => load(level, `jet-${level}`)),
 );
+
+const flying = ([0, 1, 2, 3, 4] as const).map((level) =>
+  once(() => load(level, `jet-${level}`, true)),
+);
+
+/** A level of the jet as it flies: a model of its own, its gear folded away. */
+export const loadFlyingJet = (level: JetLevel): Promise<JetModel> =>
+  flying[level]!();
 
 /** Level 3 without its finish, a tenth of the first level: only to be traced. */
 export const loadJetToTrace = once(() => load(3, "jet-plan"));

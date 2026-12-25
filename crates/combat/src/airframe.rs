@@ -73,18 +73,21 @@ const LEAST_WHOLENESS: f32 = 0.01;
 /// Of its lift, what a wing has once it broke off outside of its root.
 const STUMP_LIFT: f32 = 0.5;
 /// Of its lift, what holes take from a wing that is about to break.
-const HOLED_LIFT_LOSS: f32 = 0.15;
+const HOLED_LIFT_LOSS: f32 = 0.3;
 /// Of its force on a roll, what is left with the outer elevon gone, and what holes take.
 const STUMP_ROLL: f32 = 0.3;
-const HOLED_ROLL_LOSS: f32 = 0.2;
+const HOLED_ROLL_LOSS: f32 = 0.35;
 /// Of the load that it may pull, what the computer keeps from a wing that is broken.
-const WEAK_WING_LOAD_LOSS: f32 = 0.35;
+const WEAK_WING_LOAD_LOSS: f32 = 0.45;
+/// Of how fast it pitches and how soon it answers, what a broken wing and nose take.
+const WEAK_WING_PITCH_LOSS: f32 = 0.4;
+const NOSE_PITCH_LOSS: f32 = 0.15;
 /// Of its thrust, what an engine about to stop has lost.
 const HOLED_THRUST_LOSS: f32 = 0.4;
 /// Under this an engine lights no reheat.
 const REHEAT_WHOLENESS: f32 = 0.5;
 /// What each part that is torn open adds to the drag.
-const TORN_DRAG: f32 = 0.01;
+const TORN_DRAG: f32 = 0.022;
 
 /// How whole each part is, from 1 to 0, in the order of `Part::ALL`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -206,6 +209,13 @@ impl Airframe {
         let weaker = self.of(Part::LeftWing).min(self.of(Part::RightWing));
 
         1.0 - WEAK_WING_LOAD_LOSS * (1.0 - weaker)
+    }
+
+    /// Of how fast a whole jet pitches and answers the stick, what is left.
+    pub fn pitch_share(&self) -> f32 {
+        let weaker = self.of(Part::LeftWing).min(self.of(Part::RightWing));
+
+        1.0 - WEAK_WING_PITCH_LOSS * (1.0 - weaker) - NOSE_PITCH_LOSS * (1.0 - self.of(Part::Nose))
     }
 
     /// Of its thrust, what one engine still has.

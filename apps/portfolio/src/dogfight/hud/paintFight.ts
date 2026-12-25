@@ -1,6 +1,6 @@
 import { Vector3 } from "three";
 import type { Combat, FlyingMissile } from "../combat/Combat";
-import { isLost, type Part, PARTS } from "../combat/parts";
+import { isLost, type Part, PARTS, wholenessOf } from "../combat/parts";
 import type { View } from "../net/messages";
 import { columnOffset } from "./paintFlight";
 import type { Ink, Scope, Spot } from "./Scope";
@@ -24,6 +24,15 @@ const LOSSES: Readonly<Record<Part, string>> = {
   leftEngine: "L ENG OUT",
   rightEngine: "R ENG OUT",
   nose: "RADAR OUT",
+};
+
+/** And of one that is hit, but still there. */
+const DAMAGES: Readonly<Record<Part, string>> = {
+  leftWing: "L WING HIT",
+  rightWing: "R WING HIT",
+  leftEngine: "L ENG HIT",
+  rightEngine: "R ENG HIT",
+  nose: "NOSE HIT",
 };
 
 const MOST_SECONDS_OUTSIDE = 10;
@@ -154,22 +163,6 @@ const paintFoe = (scope: Scope, combat: Combat, view: View): void => {
     { x: x + 26 * scale, y: y - 1 * scale },
     { size: 11, ink: "dim" },
   );
-  // What is left of it
-  scope.line(
-    [x - 17 * scale, y + 25 * scale, x + 17 * scale, y + 25 * scale],
-    "dim",
-    1,
-  );
-  scope.line(
-    [
-      x - 17 * scale,
-      y + 25 * scale,
-      x + (-17 + 0.34 * Math.max(view.foe.health, 0)) * scale,
-      y + 25 * scale,
-    ],
-    "green",
-    3,
-  );
   paintLead(scope, combat);
 };
 
@@ -201,6 +194,16 @@ const paintMissile = (
   );
 };
 
+/** What a part that is holed or gone is called, and nothing for a whole one. */
+const partRows = (
+  airframe: View["you"]["airframe"],
+  part: Part,
+): readonly (readonly [string, boolean])[] => {
+  if (isLost(airframe, part)) return [[LOSSES[part], true]];
+
+  return wholenessOf(airframe, part) < 1 ? [[DAMAGES[part], false]] : [];
+};
+
 const paintStores = (scope: Scope, { you }: View): void => {
   const { middleX, scale } = scope;
   const x = middleX + columnOffset(scope) + 37 * scale;
@@ -211,10 +214,8 @@ const paintStores = (scope: Scope, { you }: View): void => {
     [`${WEAPONS[you.weapon]} ${count}`, count === 0],
     [`GUN ${you.rounds}`, you.rounds === 0],
     [`FLR ${you.decoys}`, you.decoys === 0],
-    [`HULL ${Math.max(Math.round(you.health), 0)}`, you.health < 40],
-    ...PARTS.filter((part) => isLost(you.airframe, part)).map(
-      (part) => [LOSSES[part], true] as const,
-    ),
+    ...(you.isBayOpen ? [["BAY OPEN", false] as const] : []),
+    ...PARTS.flatMap((part) => partRows(you.airframe, part)),
   ];
 
   for (const [index, [value, isBad]] of rows.entries()) {

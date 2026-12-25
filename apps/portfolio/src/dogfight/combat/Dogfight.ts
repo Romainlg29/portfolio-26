@@ -14,7 +14,6 @@ import { TrainingLine } from "../net/TrainingLine";
 import { Combat } from "./Combat";
 import { fallenOf } from "./fallenOf";
 import { isFlying, useDogfight, type Wish } from "./useDogfight";
-import { useFightRules } from "./useFightRules";
 
 /** The Escape that frees the mouse can still arrive after that. */
 const SAME_PRESS_MILLISECONDS = 300;
@@ -136,12 +135,8 @@ export class Dogfight {
   }
 
   protected _send(wish: Wish, loadout: Loadout): void {
-    const { isFireHeld } = useFightRules.getState();
-
     if (wish.type === "train") {
-      this._training.send({ ...wish, loadout, isFireHeld });
-    } else if (wish.type === "host") {
-      this._server?.send({ ...wish, loadout, isFireHeld });
+      this._training.send({ ...wish, loadout });
     } else {
       this._server?.send({ ...wish, loadout });
     }

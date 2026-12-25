@@ -222,6 +222,7 @@ export class Combat {
     shownOwn.isSeen = true;
     shownOwn.health = view?.you.health ?? 100;
     shownOwn.airframe = view?.you.airframe ?? WHOLE;
+    shownOwn.isBayOpen = view?.you.isBayOpen ?? false;
     shownOwn.isFiring = this.isGunFiring;
     shownOwn.loadFactor = own.loadFactor;
     shownOwn.throttle = own.throttle;
