@@ -1,0 +1,155 @@
+import { enableBackgroundCompilation } from "@earthkit/globe/rendering";
+import {
+  DepthTexture,
+  FloatType,
+  HalfFloatType,
+  Mesh,
+  type PerspectiveCamera,
+  PlaneGeometry,
+  RenderTarget,
+  type Scene,
+  Vector2,
+  type Vector3,
+} from "three";
+import { positionGeometry, screenUV, texture, vec4 } from "three/tsl";
+import { MeshBasicNodeMaterial, type WebGPURenderer } from "three/webgpu";
+import { CloudSky } from "./CloudSky";
+
+/** Before all else that is seen through. */
+const RENDER_ORDER = -1e9;
+
+/** The part of three 0.187's renderer that draws the picture to the screen. */
+type Output = { _renderOutput: (target: RenderTarget) => void };
+
+/**
+ * Draws a frame with clouds in it. First all that is solid, into a picture of
+ * its own with its depth. Then that picture, the clouds over it, and on top what
+ * is seen through: flames, smoke and flares are not lost in a cloud behind them.
+ */
+export class CloudView {
+  protected readonly _sky = new CloudSky();
+  protected readonly _solid: RenderTarget;
+  protected readonly _quad: Mesh<PlaneGeometry, MeshBasicNodeMaterial>;
+  protected readonly _size = new Vector2();
+  protected readonly _made: { dispose: () => void }[] = [];
+  protected _isComposed = false;
+  protected _kept: WebGPURenderer | null = null;
+
+  constructor(samples: number) {
+    const depth = new DepthTexture(1, 1, FloatType);
+
+    this._solid = new RenderTarget(1, 1, {
+      type: HalfFloatType,
+      depthTexture: depth,
+      samples,
+    });
+
+    const material = new MeshBasicNodeMaterial({
+      transparent: true,
+      depthTest: false,
+      fog: false,
+    });
+
+    // Over all of the screen
+    material.vertexNode = vec4(positionGeometry.xy, 0, 1);
+    this._quad = new Mesh(new PlaneGeometry(2, 2), material);
+    this._quad.frustumCulled = false;
+    this._quad.renderOrder = RENDER_ORDER;
+    this._quad.visible = false;
+  }
+
+  /** The picture of what is solid: shaders are to be made for it as well. */
+  get target(): RenderTarget {
+    return this._solid;
+  }
+
+  /** To be in the scene, out of sight but while it draws. */
+  get object(): Mesh {
+    return this._quad;
+  }
+
+  /** @hot */
+  follow(
+    eye: Vector3,
+    seconds: number,
+    camera: PerspectiveCamera,
+    renderer: WebGPURenderer,
+  ): void {
+    this._sky.follow(eye, seconds, camera, renderer);
+  }
+
+  /** @hot */
+  render(
+    renderer: WebGPURenderer,
+    scene: Scene,
+    camera: PerspectiveCamera,
+  ): void {
+    const { transparent, opaque } = renderer;
+
+    renderer.getDrawingBufferSize(this._size);
+    this._solid.setSize(this._size.x, this._size.y);
+    this._compose(camera);
+
+    renderer.setRenderTarget(this._solid);
+    renderer.transparent = false;
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+
+    renderer.transparent = transparent;
+    this._keepOutput(renderer);
+    renderer.opaque = false;
+    this._quad.visible = true;
+    renderer.render(scene, camera);
+    this._quad.visible = false;
+    renderer.opaque = opaque;
+  }
+
+  dispose(): void {
+    this._sky.dispose();
+    for (const made of this._made) made.dispose();
+    this._solid.dispose();
+    this._quad.geometry.dispose();
+    this._quad.material.dispose();
+  }
+
+  /**
+   * Three turns a picture to the screen's colours with a solid quad of its own,
+   * which would be left out with all that is solid.
+   */
+  protected _keepOutput(renderer: WebGPURenderer): void {
+    if (this._kept === renderer) return;
+
+    this._kept = renderer;
+    // The clouds' shader is the longest to make, and they show once it is:
+    // earthkit says so to a renderer that it was told of
+    enableBackgroundCompilation(renderer);
+
+    const internals = renderer as unknown as Output;
+    const turn = internals._renderOutput.bind(renderer);
+
+    internals._renderOutput = (target) => {
+      renderer.opaque = true;
+      turn(target);
+    };
+  }
+
+  /** Builds the picture's shader, once. */
+  protected _compose(camera: PerspectiveCamera): void {
+    if (this._isComposed) return;
+
+    this._isComposed = true;
+    const color = texture(this._solid.texture, screenUV);
+    const depth = texture(this._solid.depthTexture!, screenUV);
+    const composed = this._sky.compose(camera, {
+      color,
+      depth: depth as never,
+      disposeOnRebuild: (made) => this._made.push(made),
+    });
+    const { material } = this._quad;
+
+    material.colorNode = vec4(composed.xyz, 1);
+    // What is seen through is hidden by what is solid, as it was
+    material.depthNode = depth.x;
+    material.needsUpdate = true;
+  }
+}

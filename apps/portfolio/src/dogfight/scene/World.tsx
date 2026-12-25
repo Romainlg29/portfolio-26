@@ -1,9 +1,12 @@
-import { useFrame, useThree } from "@react-three/fiber";
+import { type RootState, useFrame, useThree } from "@react-three/fiber";
 import { type FC, useEffect } from "react";
-import type { PerspectiveCamera } from "three";
+import type { PerspectiveCamera, Vector3 } from "three";
+import type { WebGPURenderer } from "three/webgpu";
 import { type QualityTier, useQuality } from "@/quality";
 import { isCalm } from "@/scene/isCalm";
 import { useInstance } from "@aeronautic/core/react";
+import { CloudView } from "../clouds/cloudView";
+import { isInVr } from "../vr/useVr";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
 import { fallenOf } from "../combat/fallenOf";
@@ -22,6 +25,8 @@ import { Particles } from "./Particles";
 import { PilotCamera } from "./PilotCamera";
 import { Wisps } from "./Wisps";
 import { SkyDome } from "./SkyDome";
+import type { Ground } from "../ground";
+import type { Sea } from "./Sea";
 import { useSurface } from "./useSurface";
 
 /** The server's clock does not wait, so neither does this one for long. */
@@ -89,6 +94,61 @@ const useMissiles = (tier: QualityTier) => {
   return { missiles, motors };
 };
 
+/** Lights the scene, and has the display follow the fight. */
+const useLit = (display: HeadUpDisplay): void => {
+  const scene = useThree((state) => state.scene);
+  const renderer = useThree((state) => state.renderer);
+
+  useEffect(() => lightScene(scene, renderer), [scene, renderer]);
+  useEffect(() => display.connect(), [display]);
+};
+
+/** earthkit's clouds, and the simple ones for what cannot draw those. */
+type Skies = { clouds: Clouds; sky: CloudView };
+
+/**
+ * Makes both kinds of clouds, and takes the drawing of the frame from React
+ * Three Fiber. A headset draws two pictures at once, where earthkit's clouds
+ * cannot go.
+ */
+const useClouds = (tier: QualityTier, antialias: boolean): Skies => {
+  const { clouds: count } = amounts[tier];
+  const scene = useThree((state) => state.scene);
+  const renderer = useThree((state) => state.renderer);
+  const clouds = useInstance(() => new Clouds(count), [count]);
+  const sky = useInstance(() => new CloudView(antialias ? 4 : 0), [antialias]);
+
+  useFrame(
+    ({ camera }) => {
+      if (isInVr()) renderer.render(scene, camera);
+      else sky.render(renderer, scene, camera as PerspectiveCamera);
+    },
+    { phase: "render" },
+  );
+
+  return { clouds, sky };
+};
+
+/** What goes by under the eye and over it. */
+type Surroundings = { ground: Ground; sea: Sea; skies: Skies };
+
+/** @hot */
+const followSurroundings = (
+  { ground, sea, skies }: Surroundings,
+  eye: Vector3,
+  seconds: number,
+  state: RootState,
+): void => {
+  const camera = state.camera as PerspectiveCamera;
+  const renderer = state.renderer as WebGPURenderer;
+
+  ground.follow(eye, camera, renderer);
+  sea.follow(eye, seconds, camera, renderer);
+  skies.clouds.visible = isInVr();
+  if (skies.clouds.visible) skies.clouds.follow(eye, seconds);
+  else skies.sky.follow(eye, seconds, camera, renderer);
+};
+
 /**
  * All that is outside of the two jets, and what turns the fight by a frame.
  * The visitor's jet is always at the middle: it is the world that goes by.
@@ -100,21 +160,20 @@ export const World: FC<WorldProps> = ({
   onReady,
 }) => {
   const { combat } = dogfight;
-  const { tier } = useQuality();
-  const { clouds: count, particles: most } = amounts[tier];
-  const scene = useThree((state) => state.scene);
-  const renderer = useThree((state) => state.renderer);
-  const sky = useInstance(() => new SkyDome(), []);
+  const { tier, antialias } = useQuality();
+  const { particles: most } = amounts[tier];
+  const dome = useInstance(() => new SkyDome(), []);
   const { ground, sea } = useSurface(dogfight.rules, tier);
-  const clouds = useInstance(() => new Clouds(count), [count]);
+  const skies = useClouds(tier, antialias);
   const particles = useInstance(() => new Particles(most), [most]);
   const wisps = useInstance(() => new Wisps(), []);
   const { missiles, motors } = useMissiles(tier);
   const effects = useEffects(particles, tier, { dogfight, theatre });
   const seat = useInstance(() => new PilotCamera(combat, isCalm()), [combat]);
 
-  useEffect(() => lightScene(scene, renderer), [scene, renderer]);
-  useEffect(() => display.connect(), [display]);
+  const surroundings = { ground, sea, skies };
+
+  useLit(display);
 
   useFrame((state, delta) => {
     const camera = state.camera as PerspectiveCamera;
@@ -132,9 +191,7 @@ export const World: FC<WorldProps> = ({
 
     if (isReplaying) theatre.place(camera, seconds);
     else seat.place(camera, seconds);
-    ground.follow(position, camera, renderer);
-    sea.follow(position, seconds);
-    clouds.follow(position, seconds);
+    followSurroundings(surroundings, position, seconds, state);
     wisps.follow(own);
     particles.follow(position, seconds);
     if (stage === "fight" || isReplaying) {
@@ -147,15 +204,20 @@ export const World: FC<WorldProps> = ({
 
   return (
     <>
-      <primitive object={sky} />
+      <primitive object={dome} />
+      <primitive object={skies.sky.object} />
       <primitive object={ground} />
       <primitive object={sea} />
-      <primitive object={clouds} />
+      <primitive object={skies.clouds} />
       <primitive object={wisps} />
       <primitive object={particles} />
       <primitive object={missiles} />
       <primitive object={motors} />
-      <FlightReady ground={ground} onReady={onReady} />
+      <FlightReady
+        ground={ground}
+        target={skies.sky.target}
+        onReady={onReady}
+      />
     </>
   );
 };

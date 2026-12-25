@@ -53,9 +53,15 @@ importers:
       '@aeronautic/wing-vapor':
         specifier: 1.0.0-beta.0
         version: 1.0.0-beta.0(@aeronautic/core@1.0.0-beta.0(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
+      '@earthkit/clouds':
+        specifier: 0.1.0-beta.7
+        version: 0.1.0-beta.7(@earthkit/globe@0.1.0-beta.7(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
       '@earthkit/globe':
         specifier: 0.1.0-beta.7
         version: 0.1.0-beta.7(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
+      '@earthkit/water':
+        specifier: 0.1.0-beta.7
+        version: 0.1.0-beta.7(@earthkit/globe@0.1.0-beta.7(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
       '@fontsource/b612':
         specifier: 5.3.1
         version: 5.3.1
@@ -227,6 +233,16 @@ packages:
   '@dimforge/rapier3d-compat@0.12.0':
     resolution: {integrity: sha512-uekIGetywIgopfD97oDL5PfeezkFpNhwlzlaEYNOA0N6ghdsOvh/HYjSMek5Q2O1PYvRSDFcqFVJl4r4ZBwOow==}
 
+  '@earthkit/clouds@0.1.0-beta.7':
+    resolution: {integrity: sha512-x32CLYtUfRfN0GuAm9e8OSKykBCeqaLxp9EQcIxfsUGLND+u7fvIUkklOgARZZ+LRk8GSj91Fj8xDdXhpl9gTQ==}
+    peerDependencies:
+      '@earthkit/globe': '>=0.1.0-alpha.0 <1.0.0'
+      react: '>=19.2 <19.4'
+      three: '>=0.187.0 <0.188.0'
+    peerDependenciesMeta:
+      react:
+        optional: true
+
   '@earthkit/globe@0.1.0-beta.7':
     resolution: {integrity: sha512-LQ4PR55JFSAJEX9nNISgcRMTVeHKnd3bYSNwshKe6SbzSES870wttfd/g6cP6K98XJ7da4pcI3bxTtSuevVmRA==}
     peerDependencies:
@@ -243,6 +259,16 @@ packages:
       react:
         optional: true
       react-dom:
+        optional: true
+
+  '@earthkit/water@0.1.0-beta.7':
+    resolution: {integrity: sha512-8PayP6Y38cAz+c69YhjOFmBTopGbmss0myA3M8+/qfTC6U95+8YrFfOTw1+vUmoBcnNNUwZLwNH55cKd/4XQLg==}
+    peerDependencies:
+      '@earthkit/globe': '>=0.1.0-alpha.0 <1.0.0'
+      react: '>=19.2 <19.4'
+      three: '>=0.187.0 <0.188.0'
+    peerDependenciesMeta:
+      react:
         optional: true
 
   '@es-joy/escodegen@5.0.1':
@@ -1782,6 +1808,13 @@ snapshots:
 
   '@dimforge/rapier3d-compat@0.12.0': {}
 
+  '@earthkit/clouds@0.1.0-beta.7(@earthkit/globe@0.1.0-beta.7(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)':
+    dependencies:
+      '@earthkit/globe': 0.1.0-beta.7(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
+      three: 0.187.0
+    optionalDependencies:
+      react: 19.3.1
+
   '@earthkit/globe@0.1.0-beta.7(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)':
     dependencies:
       3d-tiles-renderer: 0.5.4(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
@@ -1805,6 +1838,13 @@ snapshots:
       - '@babylonjs/loaders'
       - '@types/react'
       - playcanvas
+
+  '@earthkit/water@0.1.0-beta.7(@earthkit/globe@0.1.0-beta.7(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)':
+    dependencies:
+      '@earthkit/globe': 0.1.0-beta.7(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
+      three: 0.187.0
+    optionalDependencies:
+      react: 19.3.1
 
   '@es-joy/escodegen@5.0.1':
     dependencies:

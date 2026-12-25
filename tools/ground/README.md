@@ -15,7 +15,7 @@ pnpm --filter portfolio rules           # the heights are compiled into the page
 | `crates/combat/ground/far.bin`        | as many, 200 m apart: the land round it, which sinks into the sea at its edges |
 | `apps/portfolio/public/tiles/ground/` | both as [3D Tiles](https://www.ogc.org/standards/3dtiles/), for the page       |
 
-- **Tiles** (`tiles.py`) halve from one level to the next, from all of the land in one to 3.2 km of it, 12.5 m of ground in
+- **Tiles** (`tiles.py`) halve from one level to the next, from all of the land in one to 800 m of it, 3 m of ground in
   a pixel of its picture. A tile's triangles are as few as keep it within about a pixel of the heights (`triangles.py`),
   and its corners are on them: in steps and cells, which its node makes metres. Skirts hide what is between two that are
   not as fine. There are none for the open sea. Each has a part of its hash in its address, so that it can be kept for
@@ -38,8 +38,9 @@ Both may be kept, changed and passed on, by anyone who shows these notices, as t
   "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under
   COPERNICUS by the European Union and ESA; all rights reserved", and "The organisations in charge of the Copernicus
   programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30".
-- [Sentinel-2](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice): "contains modified
-  Copernicus Sentinel data 2026".
+- [IGN BD ORTHO](https://www.data.gouv.fr/datasets/bd-ortho-r/), the aerial photographs, flown over Corse-du-Sud on
+  10 July 2024, under the [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/): who made them
+  and when has to be said, as the lobby does. They are asked of IGN's Géoplateforme once, as the tiles are made.
 
 What earthkit's examples stream would not do here: the terms of Google's 3D tiles forbid to keep them, and the newer
 cloudless pictures of EOX are not for commercial use.

@@ -1,10 +1,10 @@
-"""Where the fight is: the Gulf of Porto, in Corsica, and what was seen of it from space."""
+"""Where the fight is: the Gulf of Porto, in Corsica, and what was seen of it from above."""
 
 from dataclasses import dataclass
 
 LATITUDE = 42.27
 LONGITUDE = 8.665
-# Metres east and north, as Sentinel-2 has its pictures of Corsica
+# Metres east and north: the map zone of Corsica
 MAP = "EPSG:32632"
 
 # Copernicus GLO-30, in tiles of a degree
@@ -16,15 +16,12 @@ HEIGHTS = [
     for east in (8, 9)
 ]
 
-# One pass of Sentinel-2B on a clear morning, with snow left on the summits
-_PICTURE = (
-    "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs"
-    "/32/T/{square}/2026/4/S2B_32T{square}_20260425_0_L2A/TCI.tif"
-)
-PICTURES = [_PICTURE.format(square=square) for square in ("MN", "MM", "NN", "NM")]
-# Where the sun was then, in degrees: over the horizon, and from north by east
-SUN_ELEVATION = 58.5
-SUN_AZIMUTH = 151.0
+# IGN's aerial photographs, flown at 20 cm a pixel, as its map server resamples them
+PHOTOGRAPHS = "https://data.geopf.fr/wms-r/wms"
+PHOTOGRAPHS_LAYER = "ORTHOIMAGERY.ORTHOPHOTOS"
+# Where the sun was in them, Corse-du-Sud on 10 July 2024: over the horizon, and from north by east
+SUN_ELEVATION = 62.0
+SUN_AZIMUTH = 140.0
 
 
 @dataclass(frozen=True)
