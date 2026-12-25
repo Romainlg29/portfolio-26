@@ -1,6 +1,13 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { type FC, useCallback, useEffect, useLayoutEffect } from "react";
+import {
+  type FC,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import type { PerspectiveCamera } from "three";
+import { useDeparture } from "@/departure/useDeparture";
 import { useWayOut } from "@/departure/useWayOut";
 import { type PageName, useRoute } from "@/router";
 import { isCalm } from "@/scene/isCalm";
@@ -58,7 +65,15 @@ export const StationCamera: FC<{
   const route = useRoute();
   const side = useJetSide((state) => state.side);
 
+  const isHome = useDeparture((state) => state.phase === null);
+  const wasHome = useRef(true);
+
   useLayoutEffect(() => {
+    // Who comes back in from the doors is put back, not flown through the jet
+    const isBack = isHome && !wasHome.current;
+
+    wasHome.current = isHome;
+
     const framing = shotOf(route, side, { width, height }, screenOf);
 
     cut(viewOf(route, side), (passage) => {
@@ -66,11 +81,22 @@ export const StationCamera: FC<{
         staging.climb(route.station === "cockpit", poseOf(framing));
       } else if (passage !== "stay" || !staging.aimAt(poseOf(framing))) {
         staging.leave();
-        rig.flyTo(framing, passage === "cut" || isCalm());
+        rig.flyTo(framing, isBack || passage === "cut" || isCalm());
       }
       invalidate();
     });
-  }, [rig, staging, route, side, width, height, screenOf, cut, invalidate]);
+  }, [
+    rig,
+    staging,
+    route,
+    side,
+    width,
+    height,
+    screenOf,
+    cut,
+    invalidate,
+    isHome,
+  ]);
 
   useWayOut(rig, staging);
   useSkip(staging);
