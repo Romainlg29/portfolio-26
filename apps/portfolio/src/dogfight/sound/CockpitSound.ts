@@ -169,12 +169,11 @@ export class CockpitSound {
 
   /** Follows the fight, once a frame. */
   follow(combat: Combat, isHeard: boolean): void {
-    const { own, view, input } = combat;
+    const { own, view, isGunFiring } = combat;
     const { throttle } = own;
     const speedShare = Math.min(own.velocity.length() / LOUDEST_SPEED, 1.4);
     const load = Math.max(own.loadFactor - 1, 0);
     const isLive = view?.phase === "live";
-    const isFiring = isLive && input.controls.isFiring && view.you.rounds > 0;
 
     this._glide(this._output.gain, isHeard ? VOLUME : 0);
     this._glide(this._engine.level.gain, 0.5 + 0.7 * Math.min(throttle, 1));
@@ -182,7 +181,7 @@ export class CockpitSound {
     this._glide(this._reheat.level.gain, throttle > 1 ? 0.55 : 0);
     this._glide(this._air.level.gain, 0.35 * speedShare ** 2 + 0.045 * load);
     this._glide(this._air.filter.frequency, 450 + 900 * speedShare + 90 * load);
-    this._glide(this._gun.level.gain, isFiring ? 1.1 : 0, 0.01);
+    this._glide(this._gun.level.gain, isGunFiring ? 1.1 : 0, 0.01);
     this._passBy(combat);
     this._sing(combat, isLive);
   }

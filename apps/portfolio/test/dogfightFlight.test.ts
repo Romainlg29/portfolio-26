@@ -32,7 +32,7 @@ const createPilot = (): PilotInput => {
 };
 
 /** A training fight whose words reach the page some steps late. */
-const createFight = (stepsLate: number) => {
+const createFight = (stepsLate: number, isFireHeld = false) => {
   const rules = createRules();
   // The page flies ahead with rules of its own, as it does against a server
   const inbox: { message: ServerMessage; at: number }[] = [];
@@ -58,7 +58,7 @@ const createFight = (stepsLate: number) => {
     }
   };
 
-  line.send({ type: "train", skill: "rookie", loadout: LOADOUT });
+  line.send({ type: "train", skill: "rookie", loadout: LOADOUT, isFireHeld });
   steps += stepsLate;
   deliver();
   combat.beReady();
@@ -133,6 +133,33 @@ describe("the visitor's own jet", () => {
     const [x, y, z] = view.you.position;
 
     expect(jet.position.distanceTo(new Vector3(x, y, z))).toBeLessThan(1);
+  });
+});
+
+describe("a fight with fire held", () => {
+  it("lets the gun go only once the jets have passed each other", () => {
+    const { combat, step } = createFight(0, true);
+    let heldSteps = 0;
+
+    combat.input.controls.isFiring = true;
+    for (let i = 0; i < 60 * 60; i += 1) {
+      step();
+      // The pilot flies on without a trigger of their own
+      combat.input.controls.isFiring = true;
+
+      const { view, isGunFiring } = combat;
+
+      if (view?.phase !== "live") continue;
+      if (view.holdSeconds === null) break;
+
+      heldSteps += 1;
+      expect(isGunFiring).toBe(false);
+      expect(view.you.rounds).toBe(180);
+    }
+
+    expect(heldSteps).toBeGreaterThan(600);
+    expect(combat.view?.holdSeconds).toBeNull();
+    expect(combat.isGunFiring).toBe(true);
   });
 });
 

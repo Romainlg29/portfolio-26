@@ -13,6 +13,7 @@ import { TrainingLine } from "../net/TrainingLine";
 import { Combat } from "./Combat";
 import { fallenOf } from "./fallenOf";
 import { isFlying, useDogfight, type Wish } from "./useDogfight";
+import { useFightRules } from "./useFightRules";
 
 /** The Escape that frees the mouse can still arrive after that. */
 const SAME_PRESS_MILLISECONDS = 300;
@@ -88,10 +89,7 @@ export class Dogfight {
       inviteCode: null,
       mode: wish.type === "train" ? "training" : null,
     });
-    (wish.type === "train" ? this._training : this._server)?.send({
-      ...wish,
-      loadout,
-    });
+    this._send(wish, loadout);
     // Training is on at once, so the press that asked for it gives the mouse
     if (isFlying()) this.mouse.take();
   }
@@ -129,6 +127,18 @@ export class Dogfight {
     this._input.dispose();
     this._server?.close();
     this._training.close();
+  }
+
+  protected _send(wish: Wish, loadout: Loadout): void {
+    const { isFireHeld } = useFightRules.getState();
+
+    if (wish.type === "train") {
+      this._training.send({ ...wish, loadout, isFireHeld });
+    } else if (wish.type === "host") {
+      this._server?.send({ ...wish, loadout, isFireHeld });
+    } else {
+      this._server?.send({ ...wish, loadout });
+    }
   }
 
   protected _line(): Line {

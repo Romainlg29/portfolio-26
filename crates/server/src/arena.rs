@@ -8,7 +8,6 @@ use crate::records::{Pilot, PilotId, RankedResult, RatingChange};
 use combat::bot::Bot;
 use combat::fight::{ARENA_METERS, Fight, Outcome, STEP_SECONDS, STEPS_PER_SECOND, Side};
 use combat::jet::Controls;
-use combat::loadout::Loadout;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, watch};
@@ -154,7 +153,7 @@ impl Arena {
         id: FightId,
         mode: Mode,
         contenders: [Contender; 2],
-        loadouts: [Loadout; 2],
+        fight: Fight,
         lobby: Lobby,
     ) -> (Self, [Seat; 2]) {
         let (sender, commands) = mpsc::channel(COMMANDS);
@@ -162,7 +161,7 @@ impl Arena {
             contenders.map(|contender| Player { contender, away_since: None, hands: Hands::default() });
         let seats = Side::BOTH.map(|side| Seat { fight: id, mode, side, commands: sender.clone() });
 
-        (Self { id, mode, fight: Fight::new(loadouts, rand::random()), players, commands, lobby }, seats)
+        (Self { id, mode, fight, players, commands, lobby }, seats)
     }
 
     pub async fn run(mut self) {
