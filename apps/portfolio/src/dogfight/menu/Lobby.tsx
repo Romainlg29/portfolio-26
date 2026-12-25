@@ -2,6 +2,7 @@ import { type FC, type SubmitEvent, useCallback } from "react";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
 import type { Refusal, Skill } from "../net/messages";
+import { FireRule } from "./FireRule";
 import { GroundCredits } from "./GroundCredits";
 import { ControlsMenu } from "./controls/ControlsMenu";
 import { NoticeKey } from "./NoticeKey";
@@ -206,6 +207,7 @@ export const Lobby: FC<LobbyProps> = ({ dogfight }) => {
           ))}
         </div>
       </section>
+      <FireRule />
       <Leaderboard />
       <ControlsMenu />
       <SoundKey />
