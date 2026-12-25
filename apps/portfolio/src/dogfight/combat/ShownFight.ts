@@ -1,5 +1,6 @@
 import { Quaternion, Vector3 } from "three";
 import type { SeenJet } from "../net/messages";
+import { type Airframe, WHOLE } from "./parts";
 
 const NO_STORES: SeenJet["wingStores"] = {};
 
@@ -11,6 +12,7 @@ export class ShownJet {
   throttle = 0;
   loadFactor = 1;
   health = 100;
+  airframe: Airframe = WHOLE;
   isSeen = false;
   isFiring = false;
   isBayOpen = false;
@@ -24,6 +26,7 @@ export class ShownJet {
     this.throttle = jet.throttle;
     this.loadFactor = jet.loadFactor;
     this.health = jet.health;
+    this.airframe = jet.airframe;
     this.isSeen = jet.isSeen;
     this.isFiring = jet.isFiring;
     this.isBayOpen = jet.isBayOpen;

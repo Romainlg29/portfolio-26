@@ -7,6 +7,8 @@ export const PARTS = [
   "nose",
 ] as const;
 
+export const ENGINES = ["leftEngine", "rightEngine"] as const;
+
 export type Part = (typeof PARTS)[number];
 
 /** How whole each part is, from 1 to 0, in the order of `PARTS`. */

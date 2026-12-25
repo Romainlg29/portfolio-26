@@ -1,9 +1,15 @@
 import type { AfterburnerBatch as Flames } from "@aeronautic/afterburner";
-import { Afterburner, AfterburnerBatch } from "@aeronautic/afterburner/react";
+import {
+  Afterburner,
+  AfterburnerBatch,
+  type AfterburnerHandle,
+} from "@aeronautic/afterburner/react";
 import type { Flight } from "@aeronautic/core";
 import { useAirframe } from "@aeronautic/controls/react";
-import type { FC, Ref } from "react";
+import { useFrame } from "@react-three/fiber";
+import { type FC, type Ref, useMemo, useRef } from "react";
 import { useQuality } from "@/quality";
+import { AFTER_JETS } from "./frames";
 
 /** The model's exhausts look into their engines. */
 const AFT = [0, 0, -1] as const;
@@ -14,12 +20,34 @@ const EXPOSURE = 60;
 const DETAIL_METERS = 150;
 const CHEAP_METERS = 500;
 
-type ReheatProps = { flight: Flight; ref: Ref<Flames> };
+type ReheatProps = {
+  flight: Flight;
+  /** Each engine's own, the left one first */
+  throttles: readonly number[];
+  ref: Ref<Flames>;
+};
 
 /** The other jet's flames, by aeronautic: its exhaust as physics has it. */
-export const Reheat: FC<ReheatProps> = ({ flight, ref }) => {
+export const Reheat: FC<ReheatProps> = ({ flight, throttles, ref }) => {
   const rig = useAirframe();
   const { tier } = useQuality();
+  const engines = useRef<(AfterburnerHandle | null)[]>([]);
+  const keepers = useMemo(
+    () =>
+      EXHAUSTS.map((_name, index) => (engine: AfterburnerHandle | null) => {
+        engines.current[index] = engine;
+      }),
+    [],
+  );
+
+  // One can be out while the other burns
+  useFrame(() => {
+    for (let index = 0; index < EXHAUSTS.length; index += 1) {
+      const engine = engines.current[index];
+
+      if (engine) engine.throttle = throttles[index]!;
+    }
+  }, AFTER_JETS);
 
   return (
     <AfterburnerBatch
@@ -32,11 +60,13 @@ export const Reheat: FC<ReheatProps> = ({ flight, ref }) => {
       detailDistanceMeters={DETAIL_METERS}
       cheapDistanceMeters={CHEAP_METERS}
     >
-      {EXHAUSTS.map((name) => (
+      {EXHAUSTS.map((name, index) => (
         <Afterburner
           key={name}
           target={rig.root.getObjectByName(name) ?? null}
           direction={AFT}
+          throttle={0}
+          ref={keepers[index]!}
           {...NOZZLE}
         />
       ))}

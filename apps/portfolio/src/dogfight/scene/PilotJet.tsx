@@ -8,13 +8,14 @@ import {
 import { useFrame } from "@react-three/fiber";
 import { type FC, use, useLayoutEffect, useRef, useState } from "react";
 import type { Group, Mesh } from "three";
-import { loadJet } from "@/jet/jetModels";
 import { showParts } from "@/jet/visibleParts";
 import { useQuality } from "@/quality";
 import { useInstance } from "@aeronautic/core/react";
 import type { Combat } from "../combat/Combat";
 import type { Theatre } from "../replay/Theatre";
+import { loadBreakableJet } from "./breakableJet";
 import { AT_ONCE } from "./frames";
+import { ShownWings } from "./ShownWings";
 import { TacticalScreen } from "./TacticalScreen";
 
 const SEEN_FROM_THE_SEAT = {
@@ -62,7 +63,7 @@ export const PilotJet: FC<{ combat: Combat; theatre: Theatre }> = ({
   theatre,
 }) => {
   const { finestJetLevel } = useQuality();
-  const model = use(loadJet(finestJetLevel));
+  const model = use(loadBreakableJet(finestJetLevel));
   const group = useRef<Group>(null);
   const flight = useInstance(() => new Flight({ gear: 0, throttle: 0 }), []);
   const [values] = useState(() => ({ pitch: 0, roll: 0, yaw: 0, throttle: 0 }));
@@ -92,6 +93,7 @@ export const PilotJet: FC<{ combat: Combat; theatre: Theatre }> = ({
         <AirframeCockpit />
         <AirframeElevons />
         <SeatView />
+        <ShownWings fight={combat} who="own" />
         <MainScreen combat={combat} />
       </Airframe>
     </group>

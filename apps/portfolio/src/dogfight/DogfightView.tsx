@@ -25,6 +25,7 @@ import { createDogfightRenderer } from "./scene/createDogfightRenderer";
 import { FlightReady } from "./scene/FlightReady";
 import { Theatre } from "./replay/Theatre";
 import { KeepsUp } from "./scene/KeepsUp";
+import { LooseWings } from "./scene/LooseWings";
 import { OutsideJet } from "./scene/OutsideJet";
 import { PilotJet } from "./scene/PilotJet";
 import { FightStats } from "./stats/FightStats";
@@ -162,6 +163,7 @@ const Pilot: FC = () => {
             <PilotJet combat={dogfight.combat} theatre={theatre} />
             <OutsideJet theatre={theatre} who="foe" />
             <OutsideJet theatre={theatre} who="own" />
+            <LooseWings theatre={theatre} />
             <FlightReady onReady={showPicture} />
             {isReady && <Minders dogfight={dogfight} finest={finest} />}
           </Suspense>
