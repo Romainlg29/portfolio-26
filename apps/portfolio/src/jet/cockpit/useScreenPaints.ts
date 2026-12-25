@@ -62,8 +62,8 @@ export const useScreenPaints = (
       small.refresh();
     };
     const stops = [
-      useDeck.subscribe(({ status }, before) => {
-        if (status !== before.status) refresh();
+      useDeck.subscribe(({ status, asked }, before) => {
+        if (status !== before.status || asked !== before.asked) refresh();
       }),
       useCockpit.subscribe((state, before) => {
         if (isShownOtherwise(state, before)) refresh();

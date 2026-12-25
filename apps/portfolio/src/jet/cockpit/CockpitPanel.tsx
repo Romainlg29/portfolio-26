@@ -100,6 +100,7 @@ const ScreenKeys: FC = () => {
   const page = useCockpit((state) => state.page);
 
   useDeck((state) => state.status);
+  useDeck((state) => state.asked);
   // Who looks at the dogfight's page is likely to ask for it
   useEffect(() => {
     if (page === "dogfight") preloadDeck();

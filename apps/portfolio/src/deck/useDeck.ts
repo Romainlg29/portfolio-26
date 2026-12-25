@@ -23,8 +23,8 @@ type Deck = {
   view: DeckView;
   /** The frame's last word, or null until it listens */
   status: FrameStatus | null;
-  /** What it is to be told once it listens */
-  waiting: readonly HangarMessage[];
+  /** Asked from the hangar, and not heard of from the frame since */
+  asked: Wish | null;
   send: ((message: HangarMessage) => void) | null;
 };
 
@@ -32,7 +32,7 @@ const EMPTY: Deck = {
   isLoaded: false,
   view: "rest",
   status: null,
-  waiting: [],
+  asked: null,
   send: null,
 };
 
@@ -51,14 +51,9 @@ const goToPage = (wish?: Wish): void => {
   flyOut(() => location.assign(word === null ? PAGE : `${PAGE}&wish=${word}`));
 };
 
-const tell = (message: HangarMessage): void => {
-  const { send } = useDeck.getState();
-
-  if (send) send(message);
-  else {
-    useDeck.setState(({ waiting }) => ({ waiting: [...waiting, message] }));
-  }
-};
+/** Lost on a frame that does not listen yet: its hello is answered in full. */
+const tell = (message: HangarMessage): void =>
+  useDeck.getState().send?.(message);
 
 const show = (view: DeckView): void => {
   useDeck.setState({ view });
@@ -91,10 +86,46 @@ export const askDogfight = (wish: Wish): void => {
   }
 
   preloadDeck();
+  useDeck.setState({ asked: wish });
   tell({ type: "ask", wish });
 };
 
-export const cancelSearch = (): void => tell({ type: "cancel" });
+export const cancelSearch = (): void => {
+  useDeck.setState({ asked: null });
+  tell({ type: "cancel" });
+};
+
+/**
+ * Whether somebody is waited for and the server has not said so yet: it has not
+ * answered, or the frame is not there.
+ */
+export const waitsForServer = ({ asked, status }: Deck): boolean => {
+  const wish = asked ?? status?.wish ?? null;
+  const isAgainstPeople =
+    wish !== null && wish.type !== "train" && wish.type !== "playground";
+
+  return (
+    isAgainstPeople &&
+    (status?.queueSeconds ?? null) === null &&
+    (status?.inviteCode ?? null) === null
+  );
+};
+
+/**
+ * Answers a page that has just opened, the first time or again: where it
+ * stands, and what is still to be met.
+ */
+export const hearHello = (send: (message: HangarMessage) => void): void => {
+  const { view, asked, status } = useDeck.getState();
+  const wish = asked ?? status?.wish ?? null;
+  const isOut = view === "leaving" || view === "flight";
+
+  // What was on its way out, or out, is gone with the page before
+  if (isOut) stay();
+  useDeck.setState({ send, status: null, asked: wish });
+  show(isOut ? "menu" : view);
+  if (wish) tell({ type: "ask", wish });
+};
 
 const enterFight = (): void => {
   show("flight");
@@ -104,9 +135,12 @@ const enterFight = (): void => {
 
 /** Takes in what the frame says, and moves between hangar and fight by it. */
 export const hearStatus = (status: FrameStatus): void => {
-  const { view } = useDeck.getState();
+  const { view, asked } = useDeck.getState();
+  // From here on the frame says itself what is waited for
+  const isHeard =
+    status.wish !== null || status.refusal !== null || status.stage === "fight";
 
-  useDeck.setState({ status });
+  useDeck.setState({ status, asked: isHeard ? null : asked });
 
   if (status.stage === "fight" && (view === "rest" || view === "menu")) {
     show("leaving");

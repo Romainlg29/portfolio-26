@@ -5,6 +5,7 @@ import {
   cancelSearch,
   openDogfight,
   useDeck,
+  waitsForServer,
 } from "@/deck/useDeck";
 import { DRILLS, REFUSALS, SKILLS } from "@/dogfight/menu/lobbyWords";
 import type { Page, Tile } from "../tile";
@@ -35,8 +36,9 @@ const key = (
 });
 
 const isWaiting = (status: FrameStatus | null): boolean =>
-  status !== null &&
-  (status.queueSeconds !== null || status.inviteCode !== null);
+  waitsForServer(useDeck.getState()) ||
+  (status !== null &&
+    (status.queueSeconds !== null || status.inviteCode !== null));
 
 /** Against people, once the server has answered: or what is waited for. */
 const peopleTiles = (status: FrameStatus | null): readonly Tile[] => {
@@ -66,6 +68,7 @@ const peopleTiles = (status: FrameStatus | null): readonly Tile[] => {
 
 /** What is said over the keys against people. */
 const statusLine = (status: FrameStatus | null): string => {
+  if (waitsForServer(useDeck.getState())) return "WAITING FOR THE SERVER";
   if (!status) return "AGAINST PEOPLE";
   if (status.inviteCode !== null) {
     return `YOUR FRIEND JOINS WITH ${status.inviteCode}`;

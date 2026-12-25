@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { readWish } from "@/deck/protocol";
 import type { Dogfight } from "../combat/Dogfight";
-import { askWhenAble } from "./askWhenAble";
+import { askWhenAble, giveUpHeld } from "./askWhenAble";
 import { connectHangar } from "./connectHangar";
 import { isEmbedded, useEmbed } from "./useEmbed";
 
@@ -46,6 +46,8 @@ export const useHangarLink = (dogfight: Dogfight, isReady: boolean): void => {
 
     const wish = takeWish();
 
-    return wish ? askWhenAble(dogfight, wish) : undefined;
+    if (wish) askWhenAble(dogfight, wish);
+
+    return giveUpHeld;
   }, [dogfight]);
 };

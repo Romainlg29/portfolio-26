@@ -22,6 +22,8 @@ export type FrameStatus = {
   inviteCode: string | null;
   refusal: Refusal | null;
   callsign: string | null;
+  /** What is waited for: a page that opens again is to be asked it again */
+  wish: Wish | null;
 };
 
 export type HangarMessage =
@@ -30,6 +32,8 @@ export type HangarMessage =
   | { type: "cancel" };
 
 export type FrameMessage =
+  /** A page that has just opened, and knows nothing yet */
+  | { type: "hello" }
   | { type: "status"; status: FrameStatus }
   | { type: "leave"; path: string | null }
   | { type: "broke" };

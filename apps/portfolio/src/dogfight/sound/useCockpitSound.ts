@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { canSound, useSound } from "@/sound/useSound";
 import type { Combat } from "../combat/Combat";
 import { useDogfight } from "../combat/useDogfight";
+import { useEmbed } from "../embed/useEmbed";
 import { isInVr } from "../vr/useVr";
 import { CockpitSound } from "./CockpitSound";
 
@@ -11,6 +12,7 @@ const FOLLOW_MILLISECONDS = 33;
 /**
  * Makes the fight heard, from the visitor's first press on: browsers allow
  * none before. It has a clock of its own, for a slow picture not to slow it.
+ * In the hangar's frame the press was in the hangar: it starts as it is shown.
  */
 export const useCockpitSound = (combat: Combat): void => {
   const sound = useRef<CockpitSound | null>(null);
@@ -20,7 +22,11 @@ export const useCockpitSound = (combat: Combat): void => {
 
     const listening = new AbortController();
     const { signal } = listening;
+    let isStarted = false;
     const start = async (): Promise<void> => {
+      if (isStarted) return;
+
+      isStarted = true;
       const made = await CockpitSound.create();
 
       if (signal.aborted) made.dispose();
@@ -43,12 +49,21 @@ export const useCockpitSound = (combat: Combat): void => {
       sound.current?.strike(event, combat),
     );
 
+    const startIfAllowed = (): void => {
+      const isShown = useEmbed.getState().view === "flight";
+
+      if (isShown && navigator.userActivation?.hasBeenActive) void start();
+    };
+    const stopShown = useEmbed.subscribe(startIfAllowed);
+
     addEventListener("click", () => void start(), { once: true, signal });
+    startIfAllowed();
 
     return () => {
       listening.abort();
       clearInterval(timer);
       stop();
+      stopShown();
       sound.current?.dispose();
       sound.current = null;
     };

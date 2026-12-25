@@ -1,28 +1,42 @@
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight, type Wish } from "../combat/useDogfight";
+import { useEmbed } from "./useEmbed";
+
+const nothing = (): void => {};
+let stopWaiting = nothing;
+
+/** Forgets what waits for the server. */
+export const giveUpHeld = (): void => {
+  stopWaiting();
+  stopWaiting = nothing;
+  useEmbed.setState({ held: null });
+};
 
 /**
  * Asks for a fight, against people only once the server answers: what is asked
- * before that is lost.
- * @returns How to give up waiting for it
+ * before that is lost. Only the last one asked is waited for.
  */
-export const askWhenAble = (dogfight: Dogfight, wish: Wish): (() => void) => {
-  if (
-    wish.type === "train" ||
-    wish.type === "playground" ||
-    useDogfight.getState().isOnline === true
-  ) {
+export const askWhenAble = (dogfight: Dogfight, wish: Wish): void => {
+  giveUpHeld();
+
+  const { isOnline, lastWish } = useDogfight.getState();
+  const isInPage = wish.type === "train" || wish.type === "playground";
+
+  if (isInPage || isOnline === true) {
     dogfight.ask(wish);
 
-    return () => {};
+    return;
   }
 
-  const stop = useDogfight.subscribe(({ isOnline }) => {
-    if (isOnline !== true) return;
+  useDogfight.setState({ refusal: null });
+  useEmbed.setState({ held: wish });
+  stopWaiting = useDogfight.subscribe((state) => {
+    // Something else was asked for meanwhile: this one is not wanted any more
+    const isPassedOver = state.stage !== "lobby" || state.lastWish !== lastWish;
 
-    stop();
-    dogfight.ask(wish);
+    if (!isPassedOver && state.isOnline !== true) return;
+
+    giveUpHeld();
+    if (!isPassedOver) dogfight.ask(wish);
   });
-
-  return stop;
 };

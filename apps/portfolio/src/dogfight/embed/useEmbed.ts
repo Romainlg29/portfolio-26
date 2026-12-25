@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { FrameView } from "@/deck/protocol";
+import type { Wish } from "../combat/useDogfight";
 
 /** Whether this page is in the hangar's frame, not on its own. */
 export const isEmbedded =
@@ -12,9 +13,12 @@ type Embed = {
   view: FrameView;
   /** Whether the picture is made */
   isReady: boolean;
+  /** Asked before the server answered, and sent once it does */
+  held: Wish | null;
 };
 
 export const useEmbed = create<Embed>()(() => ({
   view: isEmbedded ? "rest" : "flight",
   isReady: false,
+  held: null,
 }));

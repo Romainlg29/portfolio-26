@@ -1,7 +1,14 @@
 import { type FC, useEffect, useRef } from "react";
 import "./deck.css";
 import { type FrameMessage, post, readPost } from "./protocol";
-import { dropDeck, hearStatus, leaveDeck, resetDeck, useDeck } from "./useDeck";
+import {
+  dropDeck,
+  hearHello,
+  hearStatus,
+  leaveDeck,
+  resetDeck,
+  useDeck,
+} from "./useDeck";
 
 const SOURCE = "/dogfight/?embed";
 
@@ -13,18 +20,8 @@ const hear = (event: MessageEvent, frame: Window | null | undefined): void => {
 
   if (message.type === "leave") leaveDeck(message.path);
   else if (message.type === "broke") dropDeck();
-  else {
-    const { send, waiting } = useDeck.getState();
-
-    // Its first word says that it listens
-    if (!send) {
-      const tellFrame = (told: Parameters<typeof post>[1]) => post(frame, told);
-
-      for (const told of waiting) tellFrame(told);
-      useDeck.setState({ send: tellFrame, waiting: [] });
-    }
-    hearStatus(message.status);
-  }
+  else if (message.type === "status") hearStatus(message.status);
+  else hearHello((told) => post(frame, told));
 };
 
 const Frame: FC = () => {

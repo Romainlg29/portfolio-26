@@ -7,24 +7,31 @@ import {
 import { parseSaved, useLoadout } from "@/jet/hardpoints/useLoadout";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
-import { askWhenAble } from "./askWhenAble";
+import { askWhenAble, giveUpHeld } from "./askWhenAble";
 import { useEmbed } from "./useEmbed";
 
 /** The links of this page that lead back into the hangar. */
 const HANGAR_PATHS: ReadonlySet<string> = new Set(["/", "/jet"]);
 
 const readStatus = (): FrameStatus => {
-  const { stage, isOnline, queue, inviteCode, refusal, pilot } =
-    useDogfight.getState();
+  const state = useDogfight.getState();
+  const { stage, isOnline, queue, inviteCode, refusal, pilot } = state;
+  const { isReady, held } = useEmbed.getState();
+  // A fight flown in the page is lost with it until it has been seen
+  const isUnmet =
+    queue !== null ||
+    inviteCode !== null ||
+    (stage === "fight" && !isReady && state.mode === "training");
 
   return {
-    isReady: useEmbed.getState().isReady,
+    isReady,
     stage,
     isOnline,
     queueSeconds: queue?.seconds ?? null,
     inviteCode,
     refusal,
     callsign: pilot?.callsign ?? null,
+    wish: held ?? (isUnmet ? state.lastWish : null),
   };
 };
 
@@ -71,9 +78,13 @@ const followBack = (event: MouseEvent): void => {
   leave(anchor.pathname);
 };
 
-/** Escape puts the menu away, as it does the hangar's own. */
+/**
+ * Escape puts the menu away, as it does the hangar's own. The jet's keys take it
+ * first and hold it back from the browser, and a key that is being bound is
+ * not heard here at all.
+ */
 const closeMenu = (event: KeyboardEvent): void => {
-  if (event.key !== "Escape" || event.defaultPrevented) return;
+  if (event.key !== "Escape") return;
   if (useEmbed.getState().view === "menu") leave(null);
 };
 
@@ -86,18 +97,13 @@ const followLoadout = ({ key, newValue }: StorageEvent): void => {
 export const connectHangar = (dogfight: Dogfight): (() => void) => {
   const listening = new AbortController();
   const { signal } = listening;
-  let stopAsking = (): void => {};
   const hear = (event: MessageEvent): void => {
     const message = readPost<HangarMessage>(event, window.parent);
 
     if (message?.type === "view") useEmbed.setState({ view: message.view });
-    if (message?.type === "ask") {
-      // One that was waited for gives way to the last one asked
-      stopAsking();
-      stopAsking = askWhenAble(dogfight, message.wish);
-    }
+    if (message?.type === "ask") askWhenAble(dogfight, message.wish);
     if (message?.type === "cancel") {
-      stopAsking();
+      giveUpHeld();
       dogfight.cancel();
     }
   };
@@ -106,10 +112,11 @@ export const connectHangar = (dogfight: Dogfight): (() => void) => {
   addEventListener("click", followBack, { signal });
   addEventListener("keydown", closeMenu, { signal });
   addEventListener("storage", followLoadout, { signal });
+  post(window.parent, { type: "hello" });
   reportStatus(signal);
 
   return () => {
-    stopAsking();
+    giveUpHeld();
     listening.abort();
   };
 };
