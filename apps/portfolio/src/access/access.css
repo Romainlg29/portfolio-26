@@ -128,6 +128,11 @@
   background: none;
   font: inherit;
   font-size: 14px;
+  /* Over the keyboard or the switches, which would show through it */
+  text-shadow:
+    0 0 4px #000,
+    0 0 10px #000,
+    0 0 16px #000;
   cursor: pointer;
 }
 

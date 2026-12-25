@@ -118,6 +118,12 @@ const layOut = (
     .place(placeLabels(anchors, freeArea(width, height), labelSizeFor(width)));
 };
 
+/** Takes the labels away, to be placed again however short the flight was. */
+const clear = (anchors: readonly TrackedAnchor[]): void => {
+  for (const anchor of anchors) anchor.placedX = Infinity;
+  useLabels.getState().place([]);
+};
+
 /** Runs a line from the nearest point of its label's edge to what it names. */
 const moveLine = (
   { id, left, top }: LabelPlace,
@@ -168,8 +174,8 @@ export const HardpointAnchors: FC = () => {
     [anchors, isFlying, areLabelsThere, invalidate],
   );
   useEffect(() => {
-    if (isFlying) useLabels.getState().place([]);
-  }, [isFlying]);
+    if (isFlying) clear(anchors);
+  }, [isFlying, anchors]);
   // The lines are new when the labels are: they have no end until told
   useEffect(() => moveLines(anchors), [anchors, places]);
   useEffect(() => () => useLabels.getState().place([]), []);

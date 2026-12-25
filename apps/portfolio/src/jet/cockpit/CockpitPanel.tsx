@@ -115,6 +115,9 @@ const ScreenKeys: FC = () => {
   );
 };
 
+/** Whether the visitor has a finger, and no wheel. */
+const isTouch = (): boolean => matchMedia("(pointer: coarse)").matches;
+
 /**
  * The cockpit for the keyboard and for screen readers: a real button for all
  * that can be pressed in the picture, where the one with the focus is lit.
@@ -138,7 +141,8 @@ export const CockpitPanel: FC = () => {
       </div>
       <ControlLabel />
       <p className="cockpit-hint">
-        Everything answers. Drag to look round, scroll to lean in.
+        Everything answers. Drag to look round,{" "}
+        {isTouch() ? "tap a screen" : "scroll"} to lean in.
       </p>
     </FlightProvider>
   );

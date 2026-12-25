@@ -174,6 +174,17 @@
   animation: cockpit-hint 1s ease-in 8s forwards;
 }
 
+/* On a phone: at the top, off the screens and the handle */
+@media (max-width: 800px), (max-height: 500px) {
+  .cockpit-hint {
+    top: max(16px, env(safe-area-inset-top));
+    right: 24px;
+    bottom: auto;
+    left: 24px;
+    text-align: center;
+  }
+}
+
 @keyframes cockpit-hint {
   to {
     opacity: 0;
