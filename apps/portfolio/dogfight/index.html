@@ -22,6 +22,10 @@
       if (new URLSearchParams(location.search).get("from") === "hangar") {
         document.documentElement.dataset.arriving = "";
       }
+      // In the hangar's frame, nothing is shown of it until it is asked to be
+      if (window.parent !== window && /[?&]embed\b/.test(location.search)) {
+        document.documentElement.dataset.deck = "rest";
+      }
     </script>
     <!--analytics-->
   </head>

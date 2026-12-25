@@ -1,5 +1,8 @@
 import { type FC, type SubmitEvent, useCallback } from "react";
 import type { Dogfight } from "../combat/Dogfight";
+import { giveUpHeld } from "../embed/askWhenAble";
+import { closeHangarMenu } from "../embed/connectHangar";
+import { isEmbedded, useEmbed } from "../embed/useEmbed";
 import { useDogfight } from "../combat/useDogfight";
 import type { Skill } from "../net/messages";
 import { GroundCredits } from "./GroundCredits";
@@ -96,6 +99,26 @@ const Waiting: FC<LobbyProps> = ({ dogfight }) => {
   );
 };
 
+/** Until the server answers: what was asked for can still be taken back. */
+const Calling: FC = () => {
+  const isHeld = useEmbed((state) => state.held !== null);
+
+  return (
+    <section>
+      <h2>Against people</h2>
+      <p role="status">
+        Calling the server
+        {isHeld && ": your fight is asked for once it answers"}
+      </p>
+      {isHeld && (
+        <button type="button" className="key" onClick={giveUpHeld}>
+          Cancel
+        </button>
+      )}
+    </section>
+  );
+};
+
 /** Fights against people, for a site that has a server for them. */
 const Opponents: FC<LobbyProps> = ({ dogfight }) => {
   const isOnline = useDogfight((state) => state.isOnline);
@@ -118,14 +141,7 @@ const Opponents: FC<LobbyProps> = ({ dogfight }) => {
   );
 
   if (isOnline === null) return null;
-  if (!isOnline) {
-    return (
-      <section>
-        <h2>Against people</h2>
-        <p role="status">Calling the server</p>
-      </section>
-    );
-  }
+  if (!isOnline) return <Calling />;
 
   return (
     <section>
@@ -166,6 +182,11 @@ export const Lobby: FC<LobbyProps> = ({ dogfight }) => {
 
   return (
     <main className="panel">
+      {isEmbedded && (
+        <button type="button" className="key close" onClick={closeHangarMenu}>
+          Back to the hangar
+        </button>
+      )}
       <h1>Dogfight</h1>
       <p>
         One jet against another, five minutes at most. Yours carries what you

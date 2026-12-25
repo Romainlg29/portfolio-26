@@ -1,8 +1,6 @@
 import { Canvas, type RootState } from "@react-three/fiber";
 import {
-  Component,
   type FC,
-  type ReactNode,
   Suspense,
   use,
   useCallback,
@@ -16,13 +14,10 @@ import type { Combat } from "./combat/Combat";
 import type { Dogfight } from "./combat/Dogfight";
 import { loadDogfight } from "./combat/loadDogfight";
 import { useDogfight } from "./combat/useDogfight";
-import {
-  describeError,
-  openAgain,
-  recordFailure,
-  recordRetry,
-  takeFirstReason,
-} from "./failure";
+import { Rests } from "./embed/Rests";
+import { useEmbed } from "./embed/useEmbed";
+import { useHangarLink } from "./embed/useHangarLink";
+import { PictureBoundary } from "./PictureBoundary";
 import { HeadUpDisplay } from "./hud/HeadUpDisplay";
 import { Menu } from "./menu/Menu";
 import { MouseHint } from "./menu/MouseHint";
@@ -49,63 +44,6 @@ const prepare = ({ renderer, camera }: RootState): void => {
   // The theatre places it, and passes of their own draw from it at once
   camera.removeFromParent();
 };
-
-type Failure = { hasFailed: boolean; reasons: readonly string[] };
-
-/** A picture that cannot be drawn says so and why, and leads back to the site. */
-class PictureBoundary extends Component<{ children: ReactNode }, Failure> {
-  override state: Failure = { hasFailed: false, reasons: [] };
-
-  protected _firstReason: string | null = null;
-
-  static getDerivedStateFromError(): Partial<Failure> {
-    return { hasFailed: true };
-  }
-
-  override componentDidMount(): void {
-    this._firstReason ??= takeFirstReason();
-    if (this._firstReason !== null) recordRetry(this._firstReason);
-  }
-
-  override componentDidCatch(error: unknown): void {
-    console.warn("The dogfight broke.", error);
-    void this._giveUp(error);
-  }
-
-  override render(): ReactNode {
-    const { hasFailed, reasons } = this.state;
-
-    if (!hasFailed) return this.props.children;
-    // It is black until the page is there again
-    if (reasons.length === 0) return null;
-
-    return (
-      <main className="panel">
-        <h1>The jet does not start</h1>
-        <p>This browser could not draw the dogfight, or lost its files.</p>
-        <a className="key" href="/">
-          Back to the hangar
-        </a>
-        {reasons.map((reason) => (
-          <p key={reason} className="reason">
-            {reason}
-          </p>
-        ))}
-      </main>
-    );
-  }
-
-  protected async _giveUp(error: unknown): Promise<void> {
-    if (await openAgain(error)) return;
-
-    const last = describeError(error);
-    const first = this._firstReason ?? takeFirstReason();
-    const reasons = first === null || first === last ? [last] : [first, last];
-
-    recordFailure(reasons);
-    this.setState({ reasons });
-  }
-}
 
 const Loading: FC = () => (
   <p className="loading" role="status">
@@ -161,6 +99,27 @@ const Jets: FC<{ combat: Combat; theatre: Theatre }> = ({
   </>
 );
 
+/** What is laid over the picture: in the hangar's frame, the menu comes first. */
+const Laid: FC<{ dogfight: Dogfight; isReady: boolean }> = ({
+  dogfight,
+  isReady,
+}) => {
+  const isFlight = useEmbed((state) => state.view === "flight");
+
+  return (
+    <>
+      {isReady && isFlight && (
+        <>
+          <TouchControls dogfight={dogfight} />
+          <MouseHint />
+        </>
+      )}
+      {(isReady || !isFlight) && <Menu dogfight={dogfight} />}
+      {!isReady && <Loading />}
+    </>
+  );
+};
+
 const Pilot: FC = () => {
   const dogfight = use(loadDogfight());
   const { antialias, tier } = useQuality();
@@ -186,6 +145,7 @@ const Pilot: FC = () => {
   const look = useHeadLook(dogfight);
 
   useStageMark();
+  useHangarLink(dogfight, isReady);
 
   return (
     <>
@@ -197,6 +157,7 @@ const Pilot: FC = () => {
           camera={CAMERA}
           onCreated={prepare}
         >
+          <Rests />
           <Suspense fallback={null}>
             <World
               dogfight={dogfight}
@@ -212,15 +173,7 @@ const Pilot: FC = () => {
         </Canvas>
         <canvas ref={showDisplay} className="visor" aria-hidden />
       </div>
-      {isReady ? (
-        <>
-          <TouchControls dogfight={dogfight} />
-          <MouseHint />
-          <Menu dogfight={dogfight} />
-        </>
-      ) : (
-        <Loading />
-      )}
+      <Laid dogfight={dogfight} isReady={isReady} />
     </>
   );
 };

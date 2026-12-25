@@ -12,7 +12,8 @@ export type PageId =
   | "infrared"
   | "defence"
   | "stores"
-  | "lights";
+  | "lights"
+  | "dogfight";
 /** In the order of their tabs, which the throttle's hat goes through. */
 export const PAGES: readonly PageId[] = [
   "overview",
@@ -24,6 +25,7 @@ export const PAGES: readonly PageId[] = [
   "defence",
   "stores",
   "lights",
+  "dogfight",
 ];
 
 /** What the small one shows. */

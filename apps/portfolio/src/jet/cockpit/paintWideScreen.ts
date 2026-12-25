@@ -1,5 +1,6 @@
 import type { Paint } from "@/consoles";
 import type { Blueprint } from "../blueprint";
+import { dogfightPage } from "./pages/dogfight";
 import { checklistPage } from "./pages/checklist";
 import { lightsPage } from "./pages/lights";
 import { isOnWheels } from "../sensors";
@@ -30,6 +31,7 @@ const TABS: Readonly<Record<PageId, Tab>> = {
   defence: { name: "DEF", spoken: "Defence" },
   stores: { name: "STORES", spoken: "Stores" },
   lights: { name: "LIGHTS", spoken: "Lights" },
+  dogfight: { name: "FIGHT", spoken: "Dogfight" },
 };
 const TAB_ROW = { x: 20, width: 680, height: 30, gap: 4 } as const;
 const TAB_WIDTH =
@@ -48,6 +50,7 @@ export const pageOf = (page: PageId, blueprint: Blueprint | null): Page =>
     defence: isOnWheels() ? parkedDefencePage : defencePage,
     stores: storesPage,
     lights: lightsPage,
+    dogfight: dogfightPage,
   })[page];
 
 const tabTiles = (current: PageId): readonly Tile[] =>

@@ -480,7 +480,8 @@ A Markdown file in `content/articles`: see the README there.
 ## The dogfight
 
 `/dogfight` is a page of its own (`dogfight/index.html`, `src/dogfight`): the
-hangar loads nothing of it. The rules and the server are in `crates`, whose
+hangar's code holds none of it. On a computer the hangar keeps that page in a
+frame over itself (`src/deck`), with its own renderer, styles and keys. The rules and the server are in `crates`, whose
 README has the protocol.
 
 | Folder    | What it holds                                                              |
@@ -542,9 +543,15 @@ README has the protocol.
   `Recording` kept them, with the same smoke and fire set off again, slower round
   the end. `ReplayCamera` is behind whoever shoots and then beside the other.
   Whoever asked for less motion stays in the seat.
-- The way in is out of the hangar's doors (`src/departure`): "Fly out" at `/doors`,
-  which the monitors' prompt finds as `dogfight`, and in the seat once both engines
-  run.
+- The fight is asked for from the hangar: the "Dogfight" key at `/doors` (which
+  the monitors' prompt finds as `dogfight`) and in the seat, or the FIGHT page of
+  the cockpit's wide screen. Either has the frame load, out of sight, so that its
+  picture is made by the time a fight is found. Then the camera goes out through
+  the doors (`src/departure`) and the frame is shown, white as the day, then the
+  picture. The two talk by `deck/protocol.ts` only. The page says `ready` to the
+  server once it is shown, and a picture out of sight draws nothing. A phone or a
+  headset has no memory for both: it goes to the page itself, and carries what was
+  asked for in the address (`?wish=`).
 - Training is a whole fight in the page (`TrainingLine`): no server is needed. The playground
   is flown the same way, with a target that never shoots, or none (`crates/README.md`).
 - `Notices` subscribes the browser, which keeps it, and tells the server at each

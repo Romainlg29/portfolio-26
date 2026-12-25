@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo } from "react";
 import type { Console } from "@/consoles";
+import { useDeck } from "@/deck/useDeck";
 import { onEngineReadings, useEngines } from "../engines";
 import { useLoadout } from "../hardpoints";
 import { onPowerShown } from "../power";
@@ -61,6 +62,9 @@ export const useScreenPaints = (
       small.refresh();
     };
     const stops = [
+      useDeck.subscribe(({ status, asked }, before) => {
+        if (status !== before.status || asked !== before.asked) refresh();
+      }),
       useCockpit.subscribe((state, before) => {
         if (isShownOtherwise(state, before)) refresh();
         if (state.focusedTile !== before.focusedTile) {

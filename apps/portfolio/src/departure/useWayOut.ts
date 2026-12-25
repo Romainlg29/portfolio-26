@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import type { CameraRig } from "@/camera/CameraRig";
 import type { Framing } from "@/camera/framing";
 import type { Staging } from "@/stage/Staging";
-import { goToDogfight, stay, useDeparture } from "./useDeparture";
+import { stay, useDeparture } from "./useDeparture";
 
 const STILL = { right: 0, up: 0, forward: 0 };
 
@@ -51,7 +51,7 @@ export const useWayOut = (rig: CameraRig, staging: Staging): void => {
         BLINDS_AFTER,
         () => (document.documentElement.dataset.leaving = ""),
       ),
-      after(LEAVES_AFTER, goToDogfight),
+      after(LEAVES_AFTER, () => useDeparture.getState().arrive()),
     ];
 
     return () => {
