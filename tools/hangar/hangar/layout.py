@@ -35,6 +35,13 @@ STRIP_FIRST_Y = 3.6
 PANEL_X, PANEL_Y = -0.80, 0.15
 PANEL_SIZE = (0.62, 0.54)
 
+# The exhaust tunnel behind the nozzles, on the jet's axis: where its mouth is,
+# how wide it is there and at its end, and how far apart its ribs are
+TUNNEL_Y, TUNNEL_Z = -12.2, 0.05
+TUNNEL_RADIUS, TUNNEL_END_RADIUS = 1.75, 1.18
+TUNNEL_LENGTH = 6.1
+TUNNEL_RIB_PITCH = 0.7
+
 # The first thing a visitor sees: the jet's axis runs away to the right
 VIEW_YAW = math.radians(27.6)
 VIEW_FORWARD = Vector((math.sin(VIEW_YAW), -math.cos(VIEW_YAW), 0))

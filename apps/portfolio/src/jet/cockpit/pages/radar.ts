@@ -32,12 +32,12 @@ import {
 } from "./sensorParts";
 import { paintName, paintSteerpoint, paintTrack } from "./symbols";
 
-const SCOPE: Area = { x: 100, y: 48, width: 316, height: 132 };
+export const SCOPE: Area = { x: 100, y: 48, width: 316, height: 132 };
 /** What the sweep and the tracks move over. */
 const SCOPE_PART: Box = { x: 98, y: 44, width: 338, height: 140 };
 const RANGE_LINES = 4;
 const BEARING_STEP_DEGREES = 30;
-const SCALE_Y = 92;
+export const SCALE_Y = 92;
 
 const ELEVATION = { x: 424, reachDegrees: 30 } as const;
 const ROWS = {
@@ -61,7 +61,7 @@ const xAt = (bearingDegrees: number): number =>
 
 const yAt = (share: number): number => SCOPE.y + SCOPE.height * (1 - share);
 
-const paintGrid = (painter: Painter): void => {
+export const paintGrid = (painter: Painter): void => {
   const { scaleMeters } = useSensors.getState();
   const right = SCOPE.x + SCOPE.width;
   const small = { ...LABEL, size: 9, tracking: 0 } as const;
@@ -168,7 +168,8 @@ const paintMarks = (painter: Painter): void => {
   });
 };
 
-const paintGoal = (painter: Painter): void => {
+/** Where the steerpoint is on the scope. */
+export const paintGoal = (painter: Painter): void => {
   const { steerpoint, scaleMeters } = useSensors.getState();
 
   if (!steerpoint) return;

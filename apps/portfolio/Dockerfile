@@ -13,14 +13,13 @@ COPY apps/portfolio apps/portfolio
 ARG VITE_COMBAT_SERVER=""
 RUN VITE_COMBAT_SERVER="$VITE_COMBAT_SERVER" pnpm --filter portfolio build
 
-# Precompress once at build time, served by nginx's gzip_static
-RUN find apps/portfolio/dist -type f -size +1k \
-  \( -name '*.html' -o -name '*.js' -o -name '*.css' -o -name '*.glb' -o -name '*.exr' -o -name '*.wasm' \) \
-  -exec gzip -9 -k {} +
+# Compressed once, at the build: nginx.conf says which is sent to whom
+RUN node apps/portfolio/scripts/compress.ts apps/portfolio/dist apps/portfolio/brotli
 
 FROM nginx:1.31.10-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae AS runtime
 
 COPY --from=builder /repository/apps/portfolio/dist /usr/share/nginx/html
+COPY --from=builder /repository/apps/portfolio/brotli /usr/share/nginx/brotli
 COPY apps/portfolio/nginx.conf /etc/nginx/nginx.conf
 
 EXPOSE 80

@@ -11,6 +11,7 @@ import { keypadActions } from "./dataEntry/useDataEntry";
 import { defenceActions } from "./defenceSwitches";
 import { pressHandle } from "./ejectPull";
 import { environmentActions } from "./environment/environmentSwitches";
+import { refuseHeld } from "./heldSwitches";
 import { flightActions, flightKnobs } from "./flightSwitches";
 import { lightActions, lightKnobs } from "./lightSwitches";
 import { powerActions } from "./powerSwitches";
@@ -39,6 +40,11 @@ const show = (page: PageId, smallPage: SmallPageId) => (): void => {
 
 /** The radar sweeps, or waits: turned on, its page is what one wants to see. */
 const toggleRadar = (): void => {
+  if (refuseHeld("radar")) {
+    showPage("radar");
+
+    return;
+  }
   switchTo("radar", !isOn("radar"));
   if (isOn("radar")) showPage("radar");
   say(isOn("radar") ? "Radar on: exercise" : "Radar on standby");

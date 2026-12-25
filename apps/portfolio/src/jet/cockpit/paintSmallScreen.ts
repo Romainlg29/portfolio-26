@@ -1,5 +1,6 @@
 import type { Paint, Painter } from "@/consoles";
 import { summarize, useLoadout } from "../hardpoints";
+import { isOnWheels } from "../sensors";
 import { flight, useJetSettings } from "../settings";
 import { press } from "./actions";
 import { paintDataEntry } from "./dataEntry/paintDataEntry";
@@ -34,6 +35,7 @@ const paintWeapons = (painter: Painter): void => {
     ["STORES", `${storeCount}`],
     ["LOAD", `${massKilograms} KG`],
     ["BAY", useJetSettings.getState().isBayOpen ? "OPEN" : "SHUT"],
+    ["RELEASE", isOnWheels() ? "INHIBITED" : "FREE"],
   ]);
 };
 
@@ -42,6 +44,7 @@ const paintSystems = (painter: Painter): void =>
     ["FUEL", "5 940 KG"],
     ["THROTTLE", `${Math.round(flight.values.throttle * 100)} %`],
     ["CANOPY", useJetSettings.getState().isCanopyOpen ? "OPEN" : "SHUT"],
+    ["WHEELS", isOnWheels() ? "ON GROUND" : "FREE"],
   ]);
 
 const MENU = [

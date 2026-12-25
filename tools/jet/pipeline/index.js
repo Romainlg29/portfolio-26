@@ -1,10 +1,10 @@
-// node pipeline/index.js [--in <dir>] [--out <dir>] [--level 0..4]… [--stores]
+// node pipeline/index.js [--in <dir>] [--out <dir>] [--level 0..4]… [--stores] [--plan]
 
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { LEVELS, STORES } from "./levels.js";
+import { LEVELS, PLAN, STORES } from "./levels.js";
 import { createIO, optimize } from "./optimize.js";
 import { MODELS, RAW } from "./paths.js";
 
@@ -14,17 +14,21 @@ const { values } = parseArgs({
     out: { type: "string", default: MODELS },
     level: { type: "string", multiple: true },
     stores: { type: "boolean", default: false },
+    plan: { type: "boolean", default: false },
   },
 });
 
-const chosen = values.level ?? (values.stores ? [] : ["0", "1", "2", "3", "4"]);
+const isAll = !values.level && !values.stores && !values.plan;
+const chosen = values.level ?? (!isAll ? [] : ["0", "1", "2", "3", "4"]);
 const jobs = chosen.map((level) => ({
   name: `jet-${level}`,
+  source: `jet-${level}`,
   level: LEVELS[Number(level)],
   index: Number(level),
 }));
 
-if (values.stores || !values.level) jobs.push({ name: "stores", level: STORES, index: 0 });
+if (isAll || values.plan) jobs.push({ name: "jet-plan", source: "jet-3", level: PLAN, index: 3 });
+if (isAll || values.stores) jobs.push({ name: "stores", source: "stores", level: STORES, index: 0 });
 
 const megabytes = (bytes) => `${(bytes / 1e6).toFixed(2)} MB`;
 
@@ -36,8 +40,8 @@ const isEmpty = async (file) => {
 
 await mkdir(values.out, { recursive: true });
 
-for (const { name, level, index } of jobs) {
-  const from = path.join(values.in, `${name}.glb`);
+for (const { name, source, level, index } of jobs) {
+  const from = path.join(values.in, `${source}.glb`);
 
   if (!existsSync(from)) {
     console.error(`${name}: ${from} is not there; run python -m jet.export first`);
@@ -51,18 +55,26 @@ for (const { name, level, index } of jobs) {
     continue;
   }
 
-  const { before, after, fitted, repeats, mirrored, textures } = await optimize(
+  const { before, after, skin, fitted, repeats, mirrored, textureBytes } = await optimize(
     from,
     path.join(values.out, `${name}.glb`),
     level,
     index,
+    path.join(values.in, "jet-0.glb"),
   );
 
   console.log(
     `${name}: ${before.triangles} → ${after.triangles} triangles, ` +
       `${megabytes(before.bytes)} → ${megabytes(after.bytes)}, ` +
-      `${repeats} repeats shared, textures at quality ${textures.quality}`,
+      `${repeats} repeats shared, ${(textureBytes / 1e3).toFixed(0)} kB of textures`,
   );
+
+  if (skin) {
+    console.log(
+      `${name}: level 0's skin in ${skin.triangles} triangles, ` +
+        `at ${(skin.errorMeters * 1000).toFixed(2)} mm of error`,
+    );
+  }
 
   if (fitted) {
     console.warn(

@@ -135,8 +135,8 @@ const missileAt = (seconds: number): Contact | null => {
 };
 
 /**
- * The exercise a parked jet shows, for there is nothing round it: the same for
- * the same second, and without an end.
+ * An exercise for a jet in the air: the same for the same second, and without
+ * an end. In the hangar nothing of it is shown.
  */
 export const exercise: AirPicture = {
   contactsAt: (seconds) => {

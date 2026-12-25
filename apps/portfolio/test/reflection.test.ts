@@ -72,4 +72,27 @@ describe("the floor's reflection", () => {
     reflection.update(renderer, scene, camera);
     expect(cameras).toHaveLength(2);
   });
+
+  it("asks WebGL for no mipmaps of a picture that is not on the card yet", () => {
+    const { renderer } = createRenderer();
+    const reflection = new PlanarReflection(FLOOR, 0.5);
+    const camera = createCamera(new Vector3(-7.4, -1, -20), jet);
+    const data: { textureGPU?: object } = {};
+    let blurs = 0;
+
+    Object.assign(renderer, {
+      backend: {
+        isWebGLBackend: true,
+        get: () => data,
+        generateMipmaps: () => (blurs += 1),
+      },
+    });
+    reflection.update(renderer, new Scene(), camera);
+    expect(blurs).toBe(0);
+
+    data.textureGPU = {};
+    reflection.touch();
+    reflection.update(renderer, new Scene(), camera);
+    expect(blurs).toBe(1);
+  });
 });

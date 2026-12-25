@@ -184,7 +184,7 @@ describe("a generator's switch", () => {
 describe("the checklists", () => {
   it("tick themselves in any order, and name the first left", () => {
     act("master-on");
-    expect(doneOf("start")).toEqual(["master"]);
+    expect(doneOf("start")).toEqual(["external", "master"]);
     expect(nextItem("start", readStatus())?.id).toBe("battery");
     act("battery-on");
     expect(nextItem("start", readStatus())?.id).toBe("auxiliary");
@@ -192,9 +192,16 @@ describe("the checklists", () => {
     act("right-on");
     turnFor(8);
     // Both engines run without it: there is nothing left to start with it
-    expect(nextItem("start", readStatus())?.id).toBe("external");
+    expect(nextItem("start", readStatus())?.id).toBe("unplug");
     act("external-off");
     expect(nextItem("start", readStatus())).toBeNull();
+  });
+
+  it("open on the desk's cables, and ask for them back without generators", () => {
+    expect(doneOf("start")).toEqual(["external"]);
+    act("external-off");
+    expect(nextItem("start", readStatus())?.id).toBe("external");
+    expect(doneOf("start")).toEqual([]);
   });
 
   it.each(["start", "shutdown"] as const)(

@@ -1,4 +1,6 @@
+import { Mesh, PlaneGeometry, Texture } from "three";
 import { describe, expect, it } from "vitest";
+import { KeyboardRig } from "@/desk/KeyboardRig";
 import { codeOfNode, keyOfCode } from "@/desk/keys";
 import { KeySprings } from "@/desk/KeySprings";
 
@@ -24,6 +26,26 @@ describe("the keys' names", () => {
     expect(keyOfCode("Digit7")).toBe("7");
     expect(keyOfCode("NumpadEnter")).toBe("Enter");
     expect(keyOfCode("ArrowUp")).toBe("ArrowUp");
+  });
+});
+
+describe("the legends of another layout", () => {
+  it("take the place of the first on the card, whatever their size", () => {
+    const glowMap = new Texture();
+    const mesh = new Mesh(new PlaneGeometry(), { glowMap } as never);
+    const rig = new KeyboardRig([
+      { code: "KeyQ", mesh, travelMeters: 0.004, legendOffset: [0, 0] },
+    ]);
+    const larger = new Texture({ width: 1248, height: 1040 });
+    const versions: number[] = [];
+
+    glowMap.addEventListener("dispose", () => versions.push(glowMap.version));
+    rig.print(larger);
+
+    // The card's own goes first: one of another size does not fit in it
+    expect(versions).toEqual([0]);
+    expect(glowMap.version).toBe(1);
+    expect(glowMap.image).toBe(larger.image);
   });
 });
 

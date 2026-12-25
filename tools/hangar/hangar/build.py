@@ -13,7 +13,7 @@ import bpy
 
 from . import (
     baked, cables, clutter, desk, environment, export, layout, legends, lightmap, materials,
-    occlusion, rig, shell, states, stations, stills,
+    occlusion, rig, shell, states, stations, stills, tunnel, tunnel_art,
 )
 
 TOOLS = Path(__file__).resolve().parent.parent
@@ -73,6 +73,7 @@ def model(jet, workspace):
     still = rig.Builder()
     shell.build(hangar_root, still, made["Hangar"])
     clutter.build(hangar_root, still, made["Hangar"])
+    tunnel.build(hangar_root, made["Hangar"])
     still.node("HANGAR_Static", made["Hangar"], hangar_root)
     desk.build(rig.empty("ROOT_Desk", matrix=layout.DESK), made["Desk"])
     cables.build(rig.empty("ROOT_Cables"), made["Cable"], belly_z)
@@ -89,9 +90,17 @@ def model(jet, workspace):
     bpy.ops.wm.save_as_mainfile(filepath=str(workspace / "hangar.blend"))
 
 
+def _without_floor_waves():
+    """The page makes the floor's waves itself: its normal map would be bytes for nothing."""
+    normal = materials.shader_of(bpy.data.materials["Floor"]).inputs["Normal"]
+    for link in list(normal.links):
+        bpy.data.materials["Floor"].node_tree.links.remove(link)
+
+
 def export_models(workspace, public):
     raw = workspace / "raw"
     raw.mkdir(exist_ok=True)
+    _without_floor_waves()
     states.show("lit")
     for name in ("hangar", "desk", "cables"):
         export.write(bpy.data.objects[f"ROOT_{name.capitalize()}"], raw / f"{name}.glb")
@@ -101,6 +110,7 @@ def export_models(workspace, public):
     stations.write(public / "models/stations.json")
     for name in legends.LAYOUTS:
         _save_webp(workspace / f"textures/legends_{name}.png", textures / f"legends_{name}.webp", 84)
+    tunnel_art.paint(textures / f"{tunnel_art.NAME}.webp")
     subprocess.run(
         ["node", "pipeline/optimize.js", "--in", raw, "--out", public / "models"], cwd=TOOLS, check=True
     )
@@ -216,6 +226,7 @@ def main():
     parser.add_argument("--view", action="append", help="a station, or station-wide, station-portrait")
     parser.add_argument("--workspace", type=Path, default=Path("/tmp/hangar/build"))
     parser.add_argument("--stills", type=Path, default=Path("/tmp/hangar"))
+    parser.add_argument("--threads", type=int, default=THREADS)
     arguments = parser.parse_args()
     stages = arguments.only or STAGES
     share, public = QUALITY[arguments.quality], arguments.public.resolve()
@@ -234,6 +245,7 @@ def main():
             continue
         # Each stage dresses the scene for itself: start from the clean one
         bpy.ops.wm.open_mainfile(filepath=str(arguments.workspace / "hangar.blend"))
+        bpy.context.scene.render.threads = arguments.threads
         start = time.time()
         run[stage]()
         print(f"{stage} took {time.time() - start:.0f} s", flush=True)

@@ -6,6 +6,7 @@ import {
 import { useAirframe } from "@aeronautic/controls/react";
 import { type FC, useEffect, useMemo, useState } from "react";
 import { useQuality } from "@/quality";
+import { isCalm } from "@/scene/isCalm";
 import { useInstance } from "@/scene/useInstance";
 import { ENGINE_SIDES } from "../engines";
 import { useLampDepth } from "../useLampDepth";
@@ -16,6 +17,7 @@ import { ReflectedFlames } from "./reflectedFlames";
 import { sharePlumes } from "./sharedPlumes";
 import { useBurning } from "./useBurning";
 import { useReadyPlumes } from "./useReadyPlumes";
+import { useTunnelAir, useTunnelFire } from "./useTunnelFire";
 
 /** The model's exhausts look into their engines. */
 const AFT = [0, 0, -1] as const;
@@ -27,18 +29,24 @@ const EXHAUSTS = { left: "FX_Exhaust_L", right: "FX_Exhaust_R" } as const;
 export const Plumes: FC = () => {
   const rig = useAirframe();
   const { tier } = useQuality();
-  const view = useInstance(() => new PlumeView(SCALES[tier]), [tier]);
+  const view = useInstance(
+    () => new PlumeView(SCALES[tier], tier !== "low" && !isCalm()),
+    [tier],
+  );
   const depth = useLampDepth();
   const flames = useInstance(() => new ReflectedFlames(), []);
   const exits = useInstance(() => new NozzleExits(), []);
   const pass = useMemo(() => view.passBehind(depth.texture), [view, depth]);
   const [batch, setBatch] = useState<AfterburnerBatchHandle | null>(null);
+  const air = useTunnelAir();
   const fire = useMemo(
-    () => ({ view, depth, flames, exits }),
-    [view, depth, flames, exits],
+    () => ({ view, depth, flames, exits, air }),
+    [view, depth, flames, exits, air],
   );
   const isReady = useReadyPlumes(batch, fire);
 
+  // Before the flames, which take its flash
+  useTunnelFire(air, isReady);
   useBurning(fire, isReady);
   useEffect(() => sharePlumes(isReady ? view : null), [view, isReady]);
 
@@ -46,6 +54,7 @@ export const Plumes: FC = () => {
     <>
       <primitive object={view.overlay} />
       <primitive object={flames.group} />
+      <primitive object={air.puffs.group} />
       <AfterburnerBatch
         ref={setBatch}
         preset="afterburner"

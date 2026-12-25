@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { TUNNEL } from "@/hangar/tunnelFire";
 import { controls } from "@/jet/cockpit/controls";
 import {
   hardpoints,
@@ -36,6 +37,25 @@ const nodesOf = (model: string) => {
       .nodes.map(({ name, extras }) => [name, extras ?? {}]),
   );
 };
+
+describe("the exhaust tunnel", () => {
+  it("stands where its fire is worked out", () => {
+    expect(nodesOf("hangar").get("TUNNEL_Liner")).toMatchObject({
+      mouth_m: TUNNEL.mouthMeters,
+      height_m: TUNNEL.heightMeters,
+      length_m: TUNNEL.lengthMeters,
+      rib_pitch_m: TUNNEL.ribPitchMeters,
+      radius_m: TUNNEL.radiusMeters,
+    });
+  });
+
+  it("has its outside apart from the room's, in the room's baked light", () => {
+    const lighting = readLighting(PUBLIC);
+
+    expect(nodesOf("hangar").has("HANGAR_Tunnel")).toBe(true);
+    expect(lighting?.materials).toMatchObject({ Tunnel_Frame: "hangar" });
+  });
+});
 
 /** What the scene looks for by name, which a new export must keep. */
 describe("the models", () => {

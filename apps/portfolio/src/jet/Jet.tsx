@@ -2,8 +2,13 @@ import { FlightProvider } from "@aeronautic/core/react";
 import { useThree } from "@react-three/fiber";
 import { type FC, useEffect, useState } from "react";
 import { JetTargets } from "@/access";
-import { distanceToJet } from "@/camera";
-import { chooseJetLevel, type JetLevel, useQuality } from "@/quality";
+import { hasRoomToSpare, useIsWarm } from "@/loading";
+import {
+  chooseJetLevel,
+  FIRST_LEVEL,
+  type JetLevel,
+  useQuality,
+} from "@/quality";
 import { useRoute } from "@/router";
 import { MovingParts } from "@/sound/Ears";
 import { Blasts } from "@/stage/Blasts";
@@ -18,6 +23,7 @@ import { FormationLights } from "./FormationLights";
 import { HardpointAnchors } from "./HardpointAnchors";
 import { JetBody } from "./JetBody";
 import { JetLights } from "./JetLights";
+import { JetToCome } from "./JetToCome";
 import { Loadout } from "./Loadout";
 import { ReflectedJet } from "./ReflectedJet";
 import { flight } from "./settings";
@@ -26,17 +32,24 @@ import { useJetModel } from "./useJetModel";
 /** What the two engines are spooled to. */
 const throttleNow = (): number => engineReadings.throttle;
 
-/** The finest level this device should show from where the camera stands. */
+/**
+ * The level this device should show from where the visitor goes: it is asked
+ * for as they leave, for it to be there as they arrive.
+ */
 const useLevel = (): JetLevel => {
-  const { station } = useRoute();
-  const { finestJetLevel } = useQuality();
-  const [level, setLevel] = useState<JetLevel>(finestJetLevel);
+  const { station, page } = useRoute();
+  const quality = useQuality();
+  const isWarm = useIsWarm();
+  // At the test bench a camera is on its nozzles
+  const isClose =
+    station === "jet" || station === "cockpit" || page === "aircraft";
+  const [level, setLevel] = useState<JetLevel>(FIRST_LEVEL);
 
   useEffect(() => {
-    setLevel((current) =>
-      chooseJetLevel(distanceToJet(station), finestJetLevel, current),
-    );
-  }, [station, finestJetLevel]);
+    const view = { isClose, hasRoom: isWarm && hasRoomToSpare() };
+
+    setLevel((current) => chooseJetLevel(view, quality, current));
+  }, [isClose, isWarm, quality]);
 
   return level;
 };
@@ -71,6 +84,7 @@ export const Jet: FC = () => {
         {isAtJet && !isActing && <HardpointAnchors />}
       </JetBody>
       <ReflectedJet />
+      <JetToCome />
     </FlightProvider>
   );
 };

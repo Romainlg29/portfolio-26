@@ -94,10 +94,23 @@ the client: only the JSON it fetched is.
   store and its camera. An `AirPicture` gives the contacts of a second; the one
   there is, `exercise`, is a recording that is the same for the same second, and
   a dogfight can give its own. `observe` makes tracks of them, with who sees
-  each. The screens say SIM wherever they show them.
+  each. It is for a jet in the air: the screens then say SIM wherever they show
+  them, and in the hangar nothing of it is shown, as nobody is there.
+- Nothing radiates, burns or fires in the hangar. `weightOnWheels` is the one
+  rule, a switch in the gear, and `INTERLOCKS` its table: the radar and the
+  jammer on standby, the warning receiver off, chaff, flares and the laser safe.
+  What reads a switch for its effect asks `isWorking`, never `isOn`. A switch
+  that is held moves, falls back and says why (`refuseHeld`). Nothing here lifts
+  the wheels but the tests (`useWeightOnWheels`): a flight would.
+- The infrared stays on, as it only takes heat in. Its laser does not.
+- On the wheels the tactical, the radar's and the defence pages are others, in
+  `cockpit/pages/parked`: the plan, the hangar, the interlocks as a diagram, and
+  built-in tests (`builtInTest`) that never drive a transmitter.
 - A cockpit page with a `live` goes on by itself while it is seen
   (`useLivePage`): how often, and which part of it is drawn again. The others
-  ask for no frame. The radar's is drawn ten times a second, its scope only.
+  ask for no frame, and in the hangar only the infrared's does (`isOnGround`),
+  for its grain. In the air the radar's is drawn ten times a second, its scope
+  only.
 - The infrared's picture is true: the hangar's own meshes, each with a
   temperature, drawn 384 pixels wide in a scene of its own (`ThermalView`) and
   only when the camera turns. `SensorGlass` lays it under the page, wherever the
@@ -127,7 +140,9 @@ the client: only the JSON it fetched is.
   throws one, whichever screen it is on. The jet is parked on the cables, so its
   cockpit is lit for who touches nothing.
 - `checklist.ts` has the two procedures. An item is ticked by the state of the
-  jet, never by the press on it, so any order will do. The switches a start
+  jet, never by the press on it, so any order will do. The start opens with the
+  external power ticked, as the jet is parked on it, and ends by unplugging it
+  once both generators carry the jet. The switches a start
   needs besides are on as the jet is left, and the cautions name one that is not.
   The red button throws the same switches by itself (`automatic.ts`), until a
   hand takes one. A shutdown by itself goes back to the cables first, and leaves
@@ -140,13 +155,64 @@ the client: only the JSON it fetched is.
   hides them is `LampDepth`. They light the hangar and the jet by one formula, a
   line of light with no shadow, in the baked materials (`engineGlow`): the jet
   by the nearer engine's, the room by the two as one, on the stronger's side.
+  The jet's paint takes nearly all that falls on it, so most of what is seen of
+  them on it is mirrored along the skin (`flameGleam`), in the canopy's mirrors
+  too. What the jet hides from itself is a rule of thumb (`pastHull`), and the
+  strips' light on it is held back while it burns, as an eye would.
+- The march is cut by the small depth only where something stands well before the
+  flames, and a little less than it hides. The petals and the wings cut them in
+  the overlay, which is tested against the window's own depth at the place where
+  each ray meets a flame (`flameDepth`): no stair at half the size. Their glare is
+  a draw of its own, as it spreads over what stands before them.
+- The library lights a flame over a quarter of a second, and the steel is lit at
+  once, so a plume is given a throttle that is past that (`plumeThrottle`).
   The floor reflects two plain cones for them (`ReflectedFlames`), drawn again
   only when the throttle has changed them.
+- Behind the nozzles stands the exhaust tunnel, as in a hush house (`TUNNEL`).
+  Its inside is no baked material: `TunnelMaterial` works out its holes, its
+  soot and its small lamps' pools from where a point is, without a texture, and
+  lights it by the fire. `burnTunnel` is all that a frame costs it, a few
+  numbers: how far the fire has gone in, so the ribs light up one after the
+  other, how strong it is, how hot the lip still is, and a clock.
+- Its lit mouth throws light on the jet and the floor, and its frame shades what
+  is behind it (`mouthGlow`, `pastFrame`): both are inside `engineGlow`'s
+  branch, so with the engines off no pixel pays for them.
+- What glows has one number, how much light it gives, and `emberColor` makes the
+  colour of it as a black body has it: deep red, orange, and yellow-white only
+  where the fire ends. AgX greys a bright orange to peach, so it is given a
+  little less than no blue. Three cuts that off in a `colorNode`: the tunnel, the
+  floor and the flames' overlay have a `fragmentNode`.
+- What stands round the mouth (`HANGAR_Tunnel`) is one draw with a material of
+  its own, `TunnelFrameMaterial`: baked light as the hangar's, but with normals,
+  a shine and one picture laid over all that faces the jet (`tunnel_plate.avif`:
+  shade and stencils, relief, yellow paint). Its relief leans the light of the
+  two small lamps over it as well as the fire's. The lip's colours, its sheets
+  and the straps of the liner are worked out (`tunnelSteel`).
+- The plate round the mouth is lit from the lip's crown, so near and so flat that
+  it is dark within a metre and each bolt is lit on one side, with soot fanned
+  over it (`frameGlow`). The floor mirrors two flames and the mouth by a formula
+  (`flameGloss`), as its drawn reflection holds back what shines like a lamp.
+- `LightUp` is what the moment of lighting adds: one flash of a quarter of a
+  second, never two within a second and a half, sparks, more of the steam
+  that the spray ring gives (`TunnelPuffs`), and lamps that lose a fifth of their
+  light for half a second (`lampsLeft`). The waves on the liner change its
+  light by less than a tenth: nothing here flashes three times a second (WCAG
+  2.3.1). After, the lip cools for some fifteen seconds, and asks for frames
+  only till then. With reduced motion there is no moment: the tunnel is lit, and
+  still.
 - How the flames look is `plumeLook.ts`: aeronautic's numbers, and two of its
-  shader hooks. One colours the gas and joins the diamonds by a thread of light;
-  the other shows the flame holder up a nozzle, in place of a white disc. The
+  shader hooks. One lays out the fire by itself, after photographs of engines in
+  test cells: a body that fills its nozzle, blue-white with a hard edge where it
+  leaves, orange and torn by aeronautic's eddies farther on. In it are five
+  diamonds, each half as bright as the last or less, for them to be no string of
+  pearls; `breathe` spaces them by the reheat. The other shows the flame holder
+  up a nozzle, in place of a white disc. The
   march's noise goes from pixel to pixel only (`ditherScale: 0`), as
   `readPlumes` can even that out, and not the comb it makes from place to place.
+- Hot air shimmers as the overlay reads the flames' picture a little beside the
+  point it draws (`shimmerAt`): one more read, and no pass. What is behind the air
+  stands still, as the scene's picture would have to be copied for that. Not at
+  low quality, nor with reduced motion.
 - At `/bench` the left monitor shows a camera on the nozzles (`EngineCamera`):
   the scene again, 512 pixels wide and thirty times a second at most. Not at
   low quality.
@@ -169,8 +235,10 @@ the client: only the JSON it fetched is.
   (`tremorCurves.ts`), none of it where a page is read. It comes after the
   floor's reflection has been drawn, which would otherwise be drawn anew at every
   frame. Dust and smoke are `Puffs`, one draw each, moved by the vertex shader.
-- The first picture waits for the coarser jet only. The finest one comes
-  after it and replaces it.
+  Near the tunnel's steel they fade by a formula (`clearOfTunnel`), not to be cut.
+- The first picture waits for the coarser jet only. A finer one is fetched for
+  who goes to the jet, its seat or the test bench, and replaces it there: see
+  "What is downloaded, and when".
 - The lamps' light is a small picture of its own, laid over the scene
   (`LampView`): beams and glares cover the whole window several times over. It
   is drawn when the camera, the jet or a switch moves, so any other frame pays
@@ -252,12 +320,29 @@ A shader takes a graphics card up to half a second to compile. Drawn with before
 it is ready, it holds the page still. So:
 
 - `vite/hangarPreloads.ts` asks for the code and the first files with the page.
+- three is taken file by file (`three/src`), so that what nothing uses is left
+  out, and its WebGL backend is a chunk that only a device without WebGPU
+  fetches (`createRenderer`).
+- `HangarCanvas` stands for R3F's `<Canvas>`, which knows all of three by name
+  and so ships it. An element that is no `<primitive>` has to be given to
+  `extend` there.
 - `FirstPicture` keeps R3F's loop stopped, records what the first frame would
   draw (`recordPasses`), and has all its pipelines made at once
   (`compilePasses`). Only then is anything drawn.
 - `warmUp` is a queue for idle time, one thing after another: every pipeline out
-  of sight, the day's light, the finest jet, its cockpit, the stores, the lamps.
-  What appears later and has a material of its own must be compiled there too.
+  of sight, the lamps, the flames, and what draws files that may never be
+  fetched. For those `JetToCome` makes a jet and a store of a few triangles, by
+  the code that makes the real ones (`standIns`): the finer jets, their cockpits,
+  the stores and the infrared then find all of theirs made. A finish drawn in a
+  new way there (another attribute, a glow, glass) wants a part in it.
+  What comes later is compiled again before it is shown (`prepareJet`,
+  `usePrepareOnJet`): with nothing left to make, that is its nodes only.
+- One pipeline does for all that is drawn alike, and stays (`sharePipelines`,
+  `shareBufferNames`). Three tells them apart by all the attributes there are,
+  read or not, names buffers by a count of the page's, and lets go of a pipeline
+  with its last user, just before the finer jet asks for it again. So that
+  shaders are alike, all skeletons have room for the same number of bones
+  (`joinToBones`) and all stores for as many of a kind (`MOST_OF_A_KIND`).
 - Few shaders are made. A number that differs between materials is a `uniform`,
   not a constant; every finish of the jet shares one set of nodes, which read
   the material being drawn (`JetMaterial`); a mesh without a texture reads a
@@ -276,9 +361,59 @@ meanwhile, or a preloaded file is not used. Run it after a change to a material,
 a light or three: `rehearse.ts` uses parts of three's renderer that are not
 public.
 
-The jet's textures stay WebP: as KTX2 the skin's three maps would be about 1.6 MB
-(ETC1S, whose blocks show in the gleam) or 9 MB (UASTC), for 1 MB. Their normal
-maps are kept as two channels on the card, for half the memory.
+The jet's normal maps are kept as two channels on the card, for half the memory.
+
+## What is downloaded, and when
+
+With brotli the desk takes some 1.2 MB, half of it code, and nothing more by
+itself but the plan on the monitor (25 kB) and the code of the lamps and flames.
+
+| What                                      | Size    | When                                                                               |
+| ----------------------------------------- | ------- | ---------------------------------------------------------------------------------- |
+| Hangar, desk, cables, `jet-2`             | 0.65 MB | With the page                                                                      |
+| The night's light, and the tunnel's plate | 0.17 MB | With the page                                                                      |
+| `jet-plan`, traced for the monitors       | 25 kB   | After the first picture                                                            |
+| `jet-1`                                   | 1.22 MB | After the first picture, unless the network is slow; else as the visitor goes near |
+| `jet-0`                                   | 3.25 MB | At the jet, the seat and the bench of a desktop                                    |
+| `stores`                                  | 0.26 MB | At the jet, when the bay opens, or when something hangs under a wing               |
+| The day's light                           | 0.12 MB | When the doors open                                                                |
+
+- `chooseJetLevel` says which jet. `hasRoomToSpare` measures the network by the
+  page's own first files: 2.5 megabits a second and no wish to save data, or
+  nothing is fetched ahead. The browser's own number is only asked for where the
+  page has none, as Chrome says 1.5 in a new profile, on any line.
+- The skin of `jet-1` and `jet-2` is level 0's, reduced by meshoptimizer with its
+  normals weighed as its shape is (`tools/jet/pipeline/skin.js`), and its normals
+  are kept in ten bits: a dent of half a degree is seen in a lamp's reflection.
+- The models' points are laid out by `tools/hangar/pipeline/pack` for brotli, and
+  read back by `planes.ts` as three wants them: a third smaller than meshopt's
+  codec leaves them. It is an extension of our own (`PORTFOLIO_planes`), so other
+  viewers want the file through `unpack` first. All normals become shorts,
+  for one pipeline to draw them all.
+- Places are whole steps of a power of two: 1 mm in the hall, 0.5 mm for the
+  cables and 0.1 mm on the desk.
+- Pictures are AVIF: at the same error half of WebP's bytes, and no blocks in a
+  gleam. As KTX2 the skin alone would be 1.6 MB.
+- A panorama of light is an 8 bit AVIF of its logarithm (`panorama.ts`), 17 kB
+  for the 208 of an EXR, and needs no EXR reader. It is read off a canvas. Where a
+  browser gives noise for that, the jet shines with an even grey.
+- The loading screen counts what is on the way (`sentBytes`), not what it unpacks
+  to. nginx sends files that are compressed at the build (`scripts/compress.ts`).
+
+## The loading screen
+
+The jet is drawn as lines where the first picture will show it, lit from nose to
+tail by what is loaded, and gives way to the jet itself.
+
+- `vite/jetLines.json` has the lines as points in the hangar, in metres, by how
+  bright they are. They were traced once from `jet-1.glb` as it is parked: its
+  outlines from the desk, and its edges. A jet of another shape needs new ones.
+- `vite/jetDrawing.ts` writes them in the page at the build, as the desk's two
+  cameras see them, so a station that is moved moves the drawing too. It asks
+  for no file, and is there with the first paint.
+- `loading.css` moves transforms and opacities only: a window that goes along
+  the jet, and what is in it as far back.
+- It takes no time of its own: the hangar is shown as soon as it is there.
 
 ## The text version
 
@@ -370,4 +505,5 @@ script out. Page views and errors are Rybbit's own.
 | `cockpit-page`, `cockpit-switch`, `radar-lock`, `keypad`, `ejected`             | What is tried in the seat                                                                                                    |
 | `link`, `sound`, `red-button`                                                   | Links on the monitors, the sound, the desk's button                                                                          |
 
-No event has what a visitor types. Each kind is sent 40 times a visit at most.
+`radar-lock` waits for a flight: no radar locks on in the hangar. No event has
+what a visitor types. Each kind is sent 40 times a visit at most.

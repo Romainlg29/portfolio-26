@@ -3,10 +3,11 @@ import type { Console } from "@/consoles";
 import { onEngineReadings, useEngines } from "../engines";
 import { useLoadout } from "../hardpoints";
 import { onPowerShown } from "../power";
-import { useMeasures, useSensors } from "../sensors";
+import { useMeasures, useSensors, useWeightOnWheels } from "../sensors";
 import { useThermal } from "../sensors/thermal/useThermal";
 import { flight, useJetSettings } from "../settings";
 import { useBlueprint } from "../useBlueprint";
+import { useBuiltInTests } from "./builtInTest";
 import { onEnvironmentShown } from "./environment/environmentLines";
 import { paintSmallScreen } from "./paintSmallScreen";
 import { paintWideScreen } from "./paintWideScreen";
@@ -70,6 +71,8 @@ export const useScreenPaints = (
       useLoadout.subscribe(refresh),
       useSensors.subscribe(refresh),
       useMeasures.subscribe(refresh),
+      useWeightOnWheels.subscribe(refresh),
+      useBuiltInTests.subscribe(refresh),
       onEnvironmentShown(() => {
         if (useCockpit.getState().page === "systems") wide.refresh();
       }),

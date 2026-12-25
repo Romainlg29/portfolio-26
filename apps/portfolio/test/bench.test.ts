@@ -17,7 +17,13 @@ import { slideOf } from "@/jet/bench/paintSlider";
 import { outlineOf } from "@/jet/bench/planSurfaces";
 import { showGroup } from "@/jet/bench/useBench";
 import { atMostEvery } from "@/jet/bench/watchBench";
-import { useEngines } from "@/jet/engines";
+import {
+  isReheatLit,
+  MAXIMUM_THROTTLE,
+  onEngineReadings,
+  turnEngines,
+  useEngines,
+} from "@/jet/engines";
 import { hardpointOf } from "@/jet/hardpoints";
 import { isBehindBody } from "@/jet/hardpoints/behindBody";
 import { flight, useJetSettings } from "@/jet/settings";
@@ -94,6 +100,30 @@ describe("the bench's page for screen readers", () => {
       }
     }
     for (const { spoken } of ways) expect(page).toContain(spoken);
+  });
+
+  it("is told of an afterburner that goes out, and does not call it lit", () => {
+    const words = () =>
+      groups.find(({ id }) => id === "engines")!.tiles()[0]!.spoken;
+    const settle = (throttle: number): void => {
+      flight.set({ throttle });
+      for (let i = 0; i < 20 * 60; i += 1) turnEngines(1 / 60);
+    };
+    let isToldOut = false;
+
+    showGroup("engines");
+
+    const stop = onEngineReadings(() => (isToldOut = !isReheatLit()));
+
+    useEngines.getState().start();
+    settle(MAXIMUM_THROTTLE);
+    expect(words()).toContain("afterburner lit");
+    expect(isToldOut).toBe(false);
+
+    settle(0);
+    expect(words()).toMatch(/running$/);
+    expect(isToldOut).toBe(true);
+    stop();
   });
 });
 

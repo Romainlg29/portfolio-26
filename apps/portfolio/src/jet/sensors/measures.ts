@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { isOnWheels } from "./weightOnWheels";
 
 /** What the jet throws out to be missed by a missile. */
 export type MeasureName = "chaff" | "flares";
@@ -18,8 +19,13 @@ export const useMeasures = create<Record<MeasureName, number>>()(() => ({
   ...ABOARD,
 }));
 
-/** Throws out a salvo in the exercise. Returns how many went, none at last. */
+/**
+ * Throws out a salvo in the exercise.
+ * @returns How many went: none at last, and none on the ground
+ */
 export const dispense = (name: MeasureName): number => {
+  if (isOnWheels()) return 0;
+
   const left = useMeasures.getState()[name];
   const count = Math.min(SALVO, left);
 

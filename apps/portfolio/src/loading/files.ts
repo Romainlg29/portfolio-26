@@ -1,32 +1,14 @@
 import { files } from "virtual:assets";
-import {
-  DataTexture,
-  EquirectangularReflectionMapping,
-  ImageBitmapLoader,
-  LinearFilter,
-  LinearSRGBColorSpace,
-  SRGBColorSpace,
-  Texture,
-} from "three";
-import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { SRGBColorSpace, Texture } from "three";
 import { type GLTF, GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { planesPlugin } from "./planesPlugin";
 import { reportTransfer } from "./progress";
-import { readPanorama } from "./readPanorama";
-
-const DECODERS = 2;
+import { type LightRange, readPanorama } from "./panorama";
+import { readImage } from "./readImage";
 
 const models = new Map<string, Promise<GLTF>>();
 const textures = new Map<string, Promise<Texture>>();
-const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-/** Off the page's own thread, as the models' images are. */
-const imageLoader = new ImageBitmapLoader().setOptions({
-  colorSpaceConversion: "none",
-  premultiplyAlpha: "none",
-});
-
-// The models' points are decoded in workers too
-// oxlint-disable-next-line react-hooks/rules-of-hooks -- it is no hook of React's
-MeshoptDecoder.useWorkers?.(DECODERS);
+const gltfLoader = new GLTFLoader().register(planesPlugin);
 
 const describeFile = (path: string) => {
   const file = files.get(path);
@@ -44,14 +26,17 @@ export const loadModel = (path: string): Promise<GLTF> => {
 
   if (known) return known;
 
-  const { url, bytes } = describeFile(path);
+  const { url, bytes, sentBytes } = describeFile(path);
+  const report = (share: number): void =>
+    reportTransfer(url, share * sentBytes, sentBytes);
 
-  reportTransfer(url, 0, bytes);
+  report(0);
 
   const model = gltfLoader
-    .loadAsync(url, ({ loaded }) => reportTransfer(url, loaded, bytes))
+    // Told in bytes that are unpacked already
+    .loadAsync(url, ({ loaded }) => report(Math.min(loaded / bytes, 1)))
     .then((gltf) => {
-      reportTransfer(url, bytes, bytes);
+      report(1);
 
       return gltf;
     });
@@ -70,12 +55,12 @@ const loadOnce = (
 
   if (known) return known;
 
-  const { url, bytes } = describeFile(path);
+  const { url, sentBytes } = describeFile(path);
 
-  reportTransfer(url, 0, bytes);
+  reportTransfer(url, 0, sentBytes);
 
   const texture = load(url).then((loaded) => {
-    reportTransfer(url, bytes, bytes);
+    reportTransfer(url, sentBytes, sentBytes);
 
     return loaded;
   });
@@ -86,7 +71,7 @@ const loadOnce = (
 };
 
 const loadImage = async (url: string): Promise<Texture> => {
-  const texture = new Texture(await imageLoader.loadAsync(url));
+  const texture = new Texture(await readImage(url));
 
   texture.flipY = false;
   texture.needsUpdate = true;
@@ -109,16 +94,15 @@ export const loadNumbers = (path: string): Promise<Texture> =>
   loadOnce(path, loadImage);
 
 /** Loads a panorama of light, once however many ask. */
-export const loadEnvironment = (path: string): Promise<Texture> =>
+export const loadEnvironment = (
+  path: string,
+  range: LightRange,
+): Promise<Texture> =>
   loadOnce(path, async (url) => {
-    const { data, width, height, format, type } = await readPanorama(url);
-    const texture = new DataTexture(data, width, height, format, type);
+    const image = await readImage(url);
+    const texture = readPanorama(image, range);
 
-    texture.mapping = EquirectangularReflectionMapping;
-    texture.colorSpace = LinearSRGBColorSpace;
-    texture.minFilter = LinearFilter;
-    texture.magFilter = LinearFilter;
-    texture.needsUpdate = true;
+    image.close();
 
     return texture;
   });

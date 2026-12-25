@@ -35,6 +35,8 @@ export type Live = {
   part: Box | null;
   /** All of it is drawn once in so many times */
   wholeEvery: number;
+  /** Whether it goes on in the hangar too, where no track moves */
+  isOnGround?: boolean;
 };
 
 /** Left clear on each side of a tile's text, of the tile's width. */

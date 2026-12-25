@@ -1,10 +1,15 @@
 import type { Painter } from "@/consoles";
 import { storeOf } from "../../hardpoints";
-import { launchCue, launchZone, type LaunchZone } from "../../sensors";
+import {
+  INTERLOCKS,
+  isOnWheels,
+  launchCue,
+  launchZone,
+  type LaunchZone,
+} from "../../sensors";
 import type { Box, Tile } from "../tile";
-import { isOn } from "../useCockpit";
 import { chooseNextWeapon, chosenWeapon, weaponsAboard } from "../weapon";
-import { LABEL } from "./lines";
+import { LABEL, paintLines } from "./lines";
 import { inKilometers, lockedTrack } from "./sensorParts";
 
 const LEFT = 582;
@@ -76,8 +81,34 @@ const paintZone = (
   });
 };
 
+/** What keeps every store where it hangs, armed or not. */
+const paintHeld = (painter: Painter): void => {
+  painter.text("RELEASE INHIBITED", LEFT, 153, {
+    ...LABEL,
+    size: 10,
+    tracking: 0,
+    shade: "bright",
+  });
+  paintLines(
+    painter,
+    { x: LEFT, width: WIDTH, spacing: 14 },
+    [
+      ["Gear", "On ground"],
+      ["Radar", INTERLOCKS.radar.state],
+      ["Laser", INTERLOCKS.laser.state],
+    ],
+    168,
+  );
+};
+
 /** Whether a missile would reach what the radar is locked on. */
 export const paintLaunch = (painter: Painter): void => {
+  if (isOnWheels()) {
+    paintHeld(painter);
+
+    return;
+  }
+
   const target = lockedTrack();
   const weapon = chosenWeapon();
   const zone = target && weapon ? launchZone(weapon, target) : null;
@@ -98,11 +129,5 @@ export const paintLaunch = (painter: Painter): void => {
       { ...small, align: "right" },
     );
     paintZone(painter, zone, target.rangeMeters);
-  }
-  if (isOn("master-arm") && !zone) {
-    painter.text("INHIBIT: ON WHEELS", LEFT, 174, {
-      ...small,
-      shade: "bright",
-    });
   }
 };

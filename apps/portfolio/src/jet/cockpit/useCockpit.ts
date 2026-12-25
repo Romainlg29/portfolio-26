@@ -59,11 +59,11 @@ type CockpitState = {
 };
 
 /**
- * Switches that are on when the jet is left, for who touches none of them. The
+ * Switches that are on when the jet is left, for who touches none of them:
+ * nothing that radiates, which the pilot turns on once in the air. The
  * power's and the lights' own follow the jet: `powerSwitches`, `lightSwitches`.
  */
 const LEFT_ON: readonly ControlId[] = [
-  "radar",
   "anti-ice",
   "pressurization",
   "suit-vent",

@@ -12,9 +12,11 @@ import type { Node } from "three/webgpu";
 import { loadEnvironment, loadNumbers, loadTexture } from "@/loading";
 import { once } from "@/scene/once";
 import { Mood } from "./Mood";
+import { lampsLeft } from "./tunnelFire";
 
 const FOLDER = "/textures/hangar";
-const FLOOR_OCCLUSION = `${FOLDER}/floor_ao.webp`;
+const FLOOR_OCCLUSION = `${FOLDER}/floor_ao.avif`;
+const TUNNEL_PLATE = `${FOLDER}/tunnel_plate.avif`;
 const LIGHTMAP_UV = 1;
 /** Of the baked day, what the room takes: the gap is bright, not the walls. */
 const DAY_SHARES = new Map([
@@ -71,9 +73,10 @@ const fallOff = (light: Node<"vec3">, isAsked: boolean): Node<"vec3"> =>
 
 /** Loads all the light of a state. */
 const loadLight = async (state: LightState): Promise<BakedLight> => {
-  const { environment, maps } = readManifest().states[state];
+  const { environment_gain: gain, states } = readManifest();
+  const { environment, environment_max: max, maps } = states[state];
   const [sky, ...lightmaps] = await Promise.all([
-    loadEnvironment(`${FOLDER}/${environment}`),
+    loadEnvironment(`${FOLDER}/${environment}`, { gain, max }),
     ...Object.values(maps).map(({ file }) => loadTexture(`${FOLDER}/${file}`)),
   ]);
 
@@ -90,12 +93,15 @@ const loadLight = async (state: LightState): Promise<BakedLight> => {
 
 /**
  * The hangar's light, all of it baked, and how far it has turned from one
- * state to the other. The day's light is fetched after the first picture.
+ * state to the other. The day's light is fetched when the doors first open.
  */
 export class Lighting {
   /** 0 by the strips' light, 1 by day */
   readonly daylight = uniform(0);
   readonly mood = new Mood();
+
+  /** What is painted and welded on the exhaust tunnel's front */
+  readonly tunnelPlate: Texture;
 
   protected readonly _lit: BakedLight;
   protected readonly _darkSky = createDarkSky();
@@ -106,14 +112,19 @@ export class Lighting {
 
   protected readonly _floorOcclusion: Texture;
 
-  constructor(lit: BakedLight, floorOcclusion: Texture) {
+  constructor(lit: BakedLight, floorOcclusion: Texture, tunnelPlate: Texture) {
     this._lit = lit;
     this._floorOcclusion = floorOcclusion;
+    this.tunnelPlate = tunnelPlate;
   }
 
   static async load(): Promise<Lighting> {
     return new Lighting(
-      ...(await Promise.all([loadLight("lit"), loadNumbers(FLOOR_OCCLUSION)])),
+      ...(await Promise.all([
+        loadLight("lit"),
+        loadNumbers(FLOOR_OCCLUSION),
+        loadNumbers(TUNNEL_PLATE),
+      ])),
     );
   }
 
@@ -206,7 +217,9 @@ export class Lighting {
   protected _nightScale(name: string, scale: number): Node<"float"> {
     const share = uniform(scale);
 
-    return DAY_SHARES.has(name) ? this.mood.room.mul(share) : share;
+    return DAY_SHARES.has(name)
+      ? this.mood.room.mul(share).mul(lampsLeft)
+      : share;
   }
 
   /** Reads the day's light only once some of it is in. */

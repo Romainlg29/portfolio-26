@@ -2,6 +2,8 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { brotliCompressSync, constants } from "node:zlib";
+import { unpack } from "../../hangar/pipeline/pack/index.js";
 
 /**
  * @typedef {object} Model
@@ -11,8 +13,14 @@ import path from "node:path";
  * @property {import("three").Object3D} scene
  * @property {import("three").AnimationClip[]} animations
  * @property {Map<string, import("three").Object3D>} nodes By name
- * @property {number} bytes
+ * @property {number} bytes As a visitor downloads it
  */
+
+/** Quicker than the site's own compression, and a few per cent larger. */
+const downloadBytes = (bytes) =>
+  brotliCompressSync(bytes, {
+    params: { [constants.BROTLI_PARAM_QUALITY]: 9, [constants.BROTLI_PARAM_LGWIN]: 24 },
+  }).length;
 
 const materialPlugin = ({ THREE }) => (parser) => ({
   name: "materials_without_images",
@@ -39,13 +47,14 @@ const materialPlugin = ({ THREE }) => (parser) => ({
  */
 export const loadModel = async (libraries, file, level) => {
   const bytes = readFileSync(file);
+  const plain = unpack(bytes);
   const loader = new libraries.GLTFLoader();
 
   loader.setMeshoptDecoder(libraries.MeshoptDecoder);
   loader.register(materialPlugin(libraries));
 
   const { scene, animations } = await loader.parseAsync(
-    bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+    plain.buffer.slice(plain.byteOffset, plain.byteOffset + plain.byteLength),
     "",
   );
   const nodes = new Map();
@@ -55,7 +64,7 @@ export const loadModel = async (libraries, file, level) => {
   });
   scene.updateMatrixWorld(true);
 
-  return { name: path.basename(file, ".glb"), file, level, scene, animations, nodes, bytes: bytes.length };
+  return { name: path.basename(file, ".glb"), file, level, scene, animations, nodes, bytes: downloadBytes(bytes) };
 };
 
 export const meshesUnder = (node) => {

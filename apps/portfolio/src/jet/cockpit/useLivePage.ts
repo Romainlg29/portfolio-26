@@ -2,15 +2,28 @@ import { useEffect } from "react";
 import type { Console } from "@/consoles";
 import { isCalm } from "@/scene/isCalm";
 import { playCue } from "@/sound/cues";
-import { missileWarning, recording } from "../sensors";
+import {
+  isOnWheels,
+  missileWarning,
+  recording,
+  useWeightOnWheels,
+} from "../sensors";
 import { answerMissile } from "./defenceSwitches";
 import { readTracks } from "./readTracks";
 import { pageOf } from "./paintWideScreen";
 import { areScreensLit, useScreenPower } from "./screenPower";
+import type { Live } from "./tile";
 import { type PageId, useCockpit } from "./useCockpit";
 
 /** With less motion asked for, everything jumps once in a while instead. */
 const CALM_MILLISECONDS = 2000;
+
+/** What goes on by itself on a page now, or undefined for a still one. */
+export const liveOf = (page: PageId): Live | undefined => {
+  const { live } = pageOf(page, null);
+
+  return live && isOnWheels() && live.isOnGround !== true ? undefined : live;
+};
 
 let wasWarned = false;
 
@@ -27,7 +40,7 @@ const hearWarning = (): void => {
 
 /** Goes on with one page until it is told to stop. */
 const play = (wide: Console, page: PageId): (() => void) | undefined => {
-  const { live } = pageOf(page, null);
+  const live = liveOf(page);
 
   if (!live) return undefined;
 
@@ -51,9 +64,10 @@ const play = (wide: Console, page: PageId): (() => void) | undefined => {
  */
 export const useLivePage = (wide: Console, isSeated: boolean): void => {
   const page = useCockpit((state) => state.page);
+  const isParked = useWeightOnWheels((state) => state.isOnWheels);
 
   useEffect(
     () => (isSeated ? play(wide, page) : undefined),
-    [wide, isSeated, page],
+    [wide, isSeated, page, isParked],
   );
 };

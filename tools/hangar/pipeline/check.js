@@ -16,7 +16,7 @@ const MOST_BYTES = 5_000_000;
 const KEYS = 105;
 
 const NEEDED = {
-  hangar: ["FLOOR_Hangar", "HANGAR_Static", "DOOR_Hangar_L", "DOOR_Hangar_R", "LIGHT_Strips", "LIGHT_Daylight", "HAZE_Strips", "HAZE_Daylight"],
+  hangar: ["FLOOR_Hangar", "HANGAR_Static", "HANGAR_Tunnel", "TUNNEL_Liner", "DOOR_Hangar_L", "DOOR_Hangar_R", "LIGHT_Strips", "LIGHT_Daylight", "HAZE_Strips", "HAZE_Daylight"],
   desk: ["DESK_Static", "SCREEN_Left", "SCREEN_Right", "KEY_KeyA", "KEY_Space", "KEY_Enter", "MOUSE_Body", "MOUSE_Button_L", "MOUSE_Button_R", "MOUSE_Wheel", "BUTTON_Jet", "BUTTON_Jet_Guard"],
   cables: ["CABLE_Armoured", "CABLE_Fittings"],
 };
@@ -50,7 +50,7 @@ const checkScreen = (node) => {
 
 const checkLightmapUv = (node) => {
   for (const primitive of node.getMesh().listPrimitives()) {
-    if (!/Palette|Floor|Armour/.test(primitive.getMaterial().getName())) continue;
+    if (!/Palette|Floor|Armour|Tunnel_Frame/.test(primitive.getMaterial().getName())) continue;
 
     const uv = primitive.getAttribute("TEXCOORD_1");
 
@@ -87,7 +87,12 @@ for (const name of NAMES) {
   for (const node of nodes) checkLightmapUv(node);
   for (const node of nodes) if (node.getName().startsWith("SCREEN_")) checkScreen(node);
   if (name === "desk") expect(keys.length === KEYS, `desk: ${keys.length} keys`);
-  if (name === "hangar") expect(Math.abs(min[1] + 2.426) < 0.02, `hangar: floor at ${min[1]}`);
+  if (name === "hangar") {
+    // The floor's own: the tunnel's rails are let into it
+    const floor = getBounds(nodes.find((node) => node.getName() === "FLOOR_Hangar")).min[1];
+
+    expect(Math.abs(floor + 2.426) < 0.02, `hangar: floor at ${floor}`);
+  }
 
   console.log(
     `${name}: ${(size / 1e3).toFixed(0)} kB, ${drawn} triangles, ${draws} draws` +

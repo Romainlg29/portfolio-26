@@ -102,7 +102,7 @@ export const paintLoad = (
     column,
     [
       ["Load", `${massKilograms} kg`],
-      ["Radar", isStealth ? "Stealth" : "Seen"],
+      ["Signature", isStealth ? "Stealth" : "Seen"],
       ["Master arm", isOn("master-arm") ? "Arm" : "Safe"],
     ],
     top,

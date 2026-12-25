@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { press } from "@/jet/cockpit/actions";
-import { pageOf, wideScreenTiles } from "@/jet/cockpit/paintWideScreen";
+import { wideScreenTiles } from "@/jet/cockpit/paintWideScreen";
 import type { Painter } from "@/consoles";
 import { lockedTrack } from "@/jet/cockpit/pages/sensorParts";
 import { paintName } from "@/jet/cockpit/pages/symbols";
 import { PAGES, showPage, useCockpit } from "@/jet/cockpit/useCockpit";
+import { liveOf } from "@/jet/cockpit/useLivePage";
 import { chooseNextWeapon, chosenWeapon } from "@/jet/cockpit/weapon";
 import { useLoadout } from "@/jet/hardpoints";
 import {
@@ -26,6 +27,7 @@ import {
   tracksAt,
   turnGaze,
   useSensors,
+  useWeightOnWheels,
 } from "@/jet/sensors";
 import { flyRacetrack } from "@/jet/sensors/racetrack";
 
@@ -35,8 +37,15 @@ const sensors = useSensors.getState();
 beforeEach(() => {
   useCockpit.setState(cockpit, true);
   useSensors.setState(sensors, true);
+  useWeightOnWheels.setState({ isOnWheels: true });
   recording.seconds = 20;
 });
+
+/** In the air the pilot has the radar on, and the exercise round them. */
+const fly = (): void => {
+  useWeightOnWheels.setState({ isOnWheels: false });
+  press("radar");
+};
 
 const contact = (change: Partial<Contact> = {}): Contact => ({
   id: "01",
@@ -246,7 +255,9 @@ describe("a launch zone", () => {
 const tileNamed = (id: string) =>
   wideScreenTiles(null).find((tile) => tile.id === id)!;
 
-describe("the sensors' pages", () => {
+describe("the sensors' pages in the air", () => {
+  beforeEach(fly);
+
   it("lock on the track picked, for as long as the radar is on", () => {
     showPage("radar");
     selectTrack("02");
@@ -309,9 +320,11 @@ describe("the weapons' part of the pages", () => {
   });
 
   it("draw again only the pages that go on by themselves", () => {
-    const live = PAGES.filter((page) => pageOf(page, null).live);
+    const live = () => PAGES.filter((page) => liveOf(page) !== undefined);
 
-    expect(live).toEqual([
+    expect(live()).toEqual(["infrared"]);
+    fly();
+    expect(live()).toEqual([
       "tactical",
       "radar",
       "infrared",

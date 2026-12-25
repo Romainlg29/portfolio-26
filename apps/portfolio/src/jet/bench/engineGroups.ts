@@ -1,6 +1,7 @@
 import {
   type EngineSide,
   engineReadings,
+  isReheatLit,
   MAXIMUM_THROTTLE,
   REHEAT_THROTTLE,
   toCelsius,
@@ -31,7 +32,7 @@ const lastMessage = (): string => usePower.getState().message;
 const describeEngines = (): string => {
   const { phase } = useEngines.getState();
 
-  return phase === "running" && engineReadings.reheatShare > 0
+  return phase === "running" && isReheatLit()
     ? "running, afterburner lit"
     : phase;
 };
@@ -136,7 +137,7 @@ const itemTile = (
     textSize: ITEM.textSize,
     isPlain: true,
     activate: () => {
-      if (action && !isDone) act(action);
+      if (!isDone) act(action);
     },
   };
 };

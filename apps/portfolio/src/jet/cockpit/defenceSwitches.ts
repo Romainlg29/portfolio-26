@@ -6,6 +6,7 @@ import {
   useMeasures,
 } from "../sensors";
 import type { ControlId } from "./controlRow";
+import { isWorking, refuseHeld } from "./heldSwitches";
 import { isOn, say, showPage } from "./useCockpit";
 
 const NAMES: Readonly<Record<MeasureName, string>> = {
@@ -15,7 +16,8 @@ const NAMES: Readonly<Record<MeasureName, string>> = {
 
 /** Off again, what the exercise has thrown out is seen to be aboard still. */
 const arm = (name: MeasureName) => (): void => {
-  if (isOn(name)) {
+  if (refuseHeld(name)) showPage("defence");
+  else if (isOn(name)) {
     showPage("defence");
     say(`${NAMES[name]} automatic: out by themselves at a missile`);
   } else {
@@ -26,11 +28,15 @@ const arm = (name: MeasureName) => (): void => {
 
 const transmit = (): void => {
   if (isOn("jammer")) showPage("defence");
+  if (refuseHeld("jammer")) return;
+
   say(isOn("jammer") ? "Jammer transmitting: exercise" : "Jammer on standby");
 };
 
 const armLaser = (): void => {
   if (isOn("laser")) showPage("infrared");
+  if (refuseHeld("laser")) return;
+
   say(
     isOn("laser")
       ? "Laser armed: ranges what the infrared looks at"
@@ -40,6 +46,8 @@ const armLaser = (): void => {
 
 /** Throws a salvo out by hand, if its switch lets it. */
 export const throwOut = (name: MeasureName): void => {
+  if (refuseHeld(name)) return;
+
   const count = dispense(name);
   const left = useMeasures.getState()[name];
 
@@ -53,7 +61,7 @@ export const throwOut = (name: MeasureName): void => {
 /** What is on automatic goes out by itself as a missile is seen. */
 export const answerMissile = (): void => {
   const thrown = (["chaff", "flares"] as const).filter(
-    (name) => isOn(name) && dispense(name) > 0,
+    (name) => isWorking(name) && dispense(name) > 0,
   );
 
   if (thrown.length > 0) {

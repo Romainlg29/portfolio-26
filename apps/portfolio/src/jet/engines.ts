@@ -156,6 +156,9 @@ export const onEngineReadings = (listener: () => void): (() => void) => {
   return () => void listeners.delete(listener);
 };
 
+/** Whether any of the afterburner's fuel burns. */
+export const isReheatLit = (): boolean => engineReadings.reheatShare > 0;
+
 const DEMANDS = {
   off: "stop",
   starting: "start",

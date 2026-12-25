@@ -48,8 +48,8 @@ export type ChecklistItem = {
   /** How it stands now, in a word or two */
   read: (status: PowerStatus) => string;
   isDone: (status: PowerStatus) => boolean;
-  /** What a press on it does, or null for what comes by itself */
-  action: PowerAction | null;
+  /** What a press on it does */
+  action: PowerAction;
 };
 
 const areBothRunning = ({ phases }: PowerStatus): boolean =>
@@ -75,17 +75,38 @@ export const readAuxiliary = ({ power }: PowerStatus): string => {
   return `${Math.round(power.auxiliaryShare * 10) * 10} %`;
 };
 
-const readGenerators = ({ power }: PowerStatus): string => {
-  const isFirst = isGeneratorOnLine(power, "left");
-  const isSecond = isGeneratorOnLine(power, "right");
+const areGeneratorsOnLine = ({ power }: PowerStatus): boolean =>
+  isGeneratorOnLine(power, "left") && isGeneratorOnLine(power, "right");
 
-  if (isFirst && isSecond) return "On line";
-  if (isFirst) return "1 on line";
+const readGroundPower = (status: PowerStatus): string => {
+  if (status.power.externalPower) return "On";
 
-  return isSecond ? "2 on line" : "Off";
+  return areGeneratorsOnLine(status) ? "Not needed" : "Off";
+};
+
+/** The desk's cable, or what is missing for the jet to live without it. */
+const readCable = (status: PowerStatus): string => {
+  if (status.power.externalPower) return "Plugged in";
+  if (areGeneratorsOnLine(status)) return "Unplugged";
+
+  const isOneOnLine =
+    isGeneratorOnLine(status.power, "left") ||
+    isGeneratorOnLine(status.power, "right");
+
+  return isOneOnLine ? "1 generator" : "No generator";
 };
 
 const START: readonly ChecklistItem[] = [
+  {
+    id: "external",
+    name: "External power",
+    read: readGroundPower,
+    // The jet is parked on the desk's cables, and needs them until its own
+    // generators carry it
+    isDone: (status) =>
+      status.power.externalPower || areGeneratorsOnLine(status),
+    action: "external-on",
+  },
   {
     id: "battery",
     name: "Battery",
@@ -124,18 +145,11 @@ const START: readonly ChecklistItem[] = [
     action: "right-on",
   },
   {
-    id: "generators",
-    name: "Generators",
-    read: readGenerators,
-    isDone: ({ power }) =>
-      isGeneratorOnLine(power, "left") && isGeneratorOnLine(power, "right"),
-    action: null,
-  },
-  {
-    id: "external",
-    name: "External power",
-    read: ({ power }) => onOrOff(power.externalPower),
-    isDone: ({ power }) => !power.externalPower,
+    id: "unplug",
+    name: "Unplug power",
+    read: readCable,
+    isDone: (status) =>
+      !status.power.externalPower && areGeneratorsOnLine(status),
     action: "external-off",
   },
 ];

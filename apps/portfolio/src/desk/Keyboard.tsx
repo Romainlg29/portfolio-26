@@ -36,7 +36,7 @@ export const Keyboard: FC = () => {
       layout.current = found;
       if (found === "qwerty") return;
 
-      rig.print(await loadTexture("/textures/hangar/legends_azerty.webp"));
+      rig.print(await loadTexture("/textures/hangar/legends_azerty.avif"));
       invalidate();
     });
   }, [rig, invalidate]);

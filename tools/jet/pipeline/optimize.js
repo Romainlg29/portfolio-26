@@ -1,26 +1,44 @@
 // One file: from what Blender wrote to what the page loads
 
 import { readFile, stat, writeFile } from "node:fs/promises";
-import { Logger, NodeIO } from "@gltf-transform/core";
+import { Logger, NodeIO, VertexLayout } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
-import { dedup, meshopt, prune, resample, weld } from "@gltf-transform/functions";
+import { dedup, prune, reorder, resample, weld } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
-import { dropUnread } from "./attributes.js";
+import { pack, unpack } from "../../hangar/pipeline/pack/index.js";
+import { dropFinish, dropShade, dropUnread } from "./attributes.js";
 import { countTriangles, fitTriangles } from "./fit.js";
 import { joinStatic } from "./join.js";
+import { makeCockpitPlain } from "./plainCockpit.js";
 import { shareRepeats } from "./repeats.js";
+import { takeSkin } from "./skin.js";
 import { compressTextures } from "./textures.js";
 
-/** Kept free of the budget, for the headers the textures' bytes do not count. */
-const SLACK_BYTES = 4_000;
-
+/** Reads what Blender wrote, or what the page has, and packs it for the page. */
 export const createIO = async () => {
   await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready]);
 
-  return new NodeIO().setLogger(new Logger(Logger.Verbosity.ERROR)).registerExtensions(ALL_EXTENSIONS).registerDependencies({
-    "meshopt.decoder": MeshoptDecoder,
-    "meshopt.encoder": MeshoptEncoder,
-  });
+  const io = new NodeIO()
+    .setLogger(new Logger(Logger.Verbosity.ERROR))
+    .setVertexLayout(VertexLayout.SEPARATE)
+    .registerExtensions(ALL_EXTENSIONS)
+    .registerDependencies({ "meshopt.decoder": MeshoptDecoder });
+
+  return {
+    read: async (file) => io.readBinary(unpack(await readFile(file))),
+    /** @param {import("./levels.js").Level} level */
+    write: async (file, document, { positionExponent, partExponent, texcoordExponent, normalBits, colorStep }) => {
+      const precision = {
+        positionExponent: (meters) =>
+          Math.min(positionExponent, Math.ceil(Math.log2(meters)) - partExponent),
+        texcoordExponents: { TEXCOORD_0: texcoordExponent },
+        normalBits,
+        colorStep,
+      };
+
+      await writeFile(file, pack(await io.writeBinary(document), { precision }));
+    },
+  };
 };
 
 const cleaned = () => [
@@ -29,29 +47,25 @@ const cleaned = () => [
   prune({ keepLeaves: true, keepAttributes: true, keepExtras: true }),
 ];
 
-/** The bytes of everything but the textures, once written. */
-const geometryBytes = async (io, document) => {
-  const written = await io.writeBinary(document);
-  const textures = document
-    .getRoot()
-    .listTextures()
-    .reduce((sum, texture) => sum + texture.getImage().byteLength, 0);
-
-  return written.byteLength - textures;
-};
-
 /**
  * Optimize one file.
  * @param {string} from
  * @param {string} to
  * @param {import("./levels.js").Level} level
  * @param {number} index Which level it is; 0 for the stores
+ * @param {string} finest What Blender wrote of level 0, for a level with its skin
  */
-export const optimize = async (from, to, level, index) => {
+export const optimize = async (from, to, level, index, finest) => {
   const io = await createIO();
   const document = await io.read(from);
   const before = { bytes: (await stat(from)).size, triangles: countTriangles(document) };
 
+  const skin = level.skinTriangles
+    ? await takeSkin(document, await io.read(finest), level.skinTriangles)
+    : null;
+
+  if (level.hasPlainCockpit) makeCockpitPlain(document);
+  if (level.isPlan) dropFinish(document);
   dropUnread(document);
   await document.transform(...cleaned(), weld());
 
@@ -62,31 +76,22 @@ export const optimize = async (from, to, level, index) => {
   const fitted = await fitTriangles(document, level.triangles);
   const repeats = shareRepeats(document);
 
-  await document.transform(
-    ...cleaned(),
-    resample(),
-    meshopt({
-      encoder: MeshoptEncoder,
-      level: "high",
-      quantizationVolume: "mesh",
-      quantizePosition: level.positionBits,
-      quantizeNormal: level.normalBits,
-      quantizeTexcoord: level.texcoordBits,
-    }),
-  );
+  if (level.isPlan) dropShade(document);
 
-  const room = level.bytes - (await geometryBytes(io, document)) - SLACK_BYTES;
-  const textures = await compressTextures(document, level, Math.max(room, 0));
+  await document.transform(...cleaned(), weld(), resample(), reorder({ encoder: MeshoptEncoder, target: "size" }));
 
-  await io.write(to, document);
+  const textureBytes = await compressTextures(document, level);
+
+  await io.write(to, document, level);
 
   return {
     before,
     after: { bytes: (await stat(to)).size, triangles: countTriangles(document) },
+    skin,
     fitted,
     repeats,
     mirrored,
-    textures,
+    textureBytes,
   };
 };
 

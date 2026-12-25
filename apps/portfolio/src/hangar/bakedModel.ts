@@ -6,11 +6,20 @@ import { meshesOf } from "@/scene/meshesOf";
 import { BakedMaterial } from "./BakedMaterial";
 import { GlowMaterial } from "./GlowMaterial";
 import { type Lighting, loadLighting } from "./Lighting";
+import { lampsLeft } from "./tunnelFire";
+import { TunnelFrameMaterial } from "./TunnelFrameMaterial";
+import { TunnelMaterial } from "./TunnelMaterial";
 
 /** Drawn by something of their own: the floor's reflection, a console. */
 const LEFT_ALONE = new Set(["Floor", "Screen"]);
 /** Too far and too matt for a shine to be worth a read. */
 const DULL = new Set(["Hangar_Palette"]);
+
+/** The inside of the exhaust tunnel, which only its fire lights. */
+const TUNNEL_LINER = "Tunnel_Liner";
+
+/** Its outside, and all that stands round it. */
+const TUNNEL_FRAME = "Tunnel_Frame";
 
 const DOOR_LEAF = /^DOOR_Hangar_/;
 
@@ -28,7 +37,7 @@ const shareOf = (states: string, { daylight }: Lighting): Node<"float"> => {
   const byNight = uniform(states === "daylight" ? 0 : 1);
   const byDay = uniform(states === "lit" ? 0 : 1);
 
-  return mix(byNight, byDay, daylight);
+  return mix(byNight, byDay, daylight).mul(lampsLeft);
 };
 
 /**
@@ -52,6 +61,14 @@ const dress = (
   mesh: Object3D,
   lighting: Lighting,
 ): Material => {
+  if (source.name === TUNNEL_LINER) {
+    return new TunnelMaterial(source.name, lighting);
+  }
+
+  if (source.name === TUNNEL_FRAME) {
+    return new TunnelFrameMaterial(source, lighting);
+  }
+
   const isGlowing = source.emissive.getHex() > 0 && !source.emissiveMap;
 
   if (!isGlowing) {

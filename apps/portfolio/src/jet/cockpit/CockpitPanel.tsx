@@ -5,9 +5,10 @@ import { useEngines } from "../engines";
 import { useLoadout } from "../hardpoints";
 import "../jet.css";
 import { usePowerShown } from "../power";
-import { useSensors } from "../sensors";
+import { useSensors, useWeightOnWheels } from "../sensors";
 import { flight, useJetSettings } from "../settings";
 import { useBlueprint } from "../useBlueprint";
+import { useBuiltInTests } from "./builtInTest";
 import { controlNamed, panels } from "./controls";
 import { describeControl } from "./controlPose";
 import { PanelKeys } from "./PanelKeys";
@@ -78,12 +79,16 @@ const ControlLabel: FC = () => {
 /** Reads the tracks out as they were a moment ago: they never stand still. */
 const useTracksToRead = (): void => {
   const [, readAgain] = useReducer((count: number) => count + 1, 0);
+  const isParked = useWeightOnWheels((state) => state.isOnWheels);
 
   useEffect(() => {
+    // In the hangar there are none
+    if (isParked) return;
+
     const timer = setInterval(readAgain, READ_MILLISECONDS);
 
     return () => clearInterval(timer);
-  }, []);
+  }, [isParked]);
 };
 
 /** Each place of the wide screen as a button, in its own order. */
@@ -98,6 +103,7 @@ const ScreenKeys: FC = () => {
   useJetSettings();
   useLoadout();
   useSensors();
+  useBuiltInTests();
   useTracksToRead();
   usePowerShown();
   useEngines((state) => state.phases);

@@ -2,12 +2,12 @@ import { useEffect, useState } from "react";
 import { firstPicture } from "@/loading";
 import { once } from "@/scene/once";
 import { type Blueprint, traceBlueprint } from "./blueprint";
-import { loadJet } from "./jetModels";
+import { loadJetToTrace } from "./jetModels";
 
 const loadBlueprint = once(async () => {
   await firstPicture;
 
-  return traceBlueprint((await loadJet(3)).scene);
+  return traceBlueprint((await loadJetToTrace()).scene);
 });
 
 /** The jet's plan, traced off a light model once the hangar is on screen. */

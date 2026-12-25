@@ -6,7 +6,12 @@ export {
   traitsOf,
 } from "./contacts";
 export { exercise } from "./exercise";
-export { hangarRangeMeters, INFRARED_EYE, ROOM } from "./hangarRange";
+export {
+  directionTo,
+  hangarRangeMeters,
+  INFRARED_EYE,
+  ROOM,
+} from "./hangarRange";
 export {
   ABOARD,
   dispense,
@@ -50,3 +55,10 @@ export {
   turnGaze,
   useSensors,
 } from "./useSensors";
+export {
+  type InterlockName,
+  INTERLOCKS,
+  isOnWheels,
+  useWeightOnWheels,
+  whyInhibited,
+} from "./weightOnWheels";

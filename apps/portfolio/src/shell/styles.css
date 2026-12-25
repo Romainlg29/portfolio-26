@@ -36,14 +36,20 @@ a {
 .skip {
   position: fixed;
   z-index: 5;
-  right: 24px;
-  bottom: 24px;
-  padding: 10px 16px;
-  border: 1px solid var(--line);
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
   color: var(--body);
-  background: var(--screen);
-  font-size: 14px;
-  text-decoration: none;
+  background: #000;
+  font-size: 13px;
+  text-decoration-color: var(--dim);
+}
+
+.skip:hover {
+  color: var(--bright);
 }
 
 /* The hangar and the text have their own ways: this one comes back for the keyboard */
@@ -52,6 +58,7 @@ a {
 [data-view="text"] .skip:not(:focus-visible) {
   width: 1px;
   height: 1px;
+  min-height: 0;
   margin: 0;
   padding: 0;
   border: 0;
@@ -75,6 +82,11 @@ a {
   padding: 0;
   overflow: hidden;
   clip-path: inset(50%);
+}
+
+/* What is only heard asks for no typeface */
+[data-view="hangar"] #document:not(:focus-within) * {
+  font-family: monospace !important;
 }
 
 [data-view="hangar"] #document:focus-within {
@@ -105,62 +117,6 @@ a {
   opacity: 0;
 }
 
-#loading {
-  position: fixed;
-  z-index: 3;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 24px;
-  background: #000;
-  transition:
-    opacity 900ms ease-out,
-    visibility 900ms;
-}
-
-[data-ready] #loading {
-  visibility: hidden;
-  opacity: 0;
-}
-
-#loading p {
-  margin: 0;
-}
-
-#loading .loading-name {
-  color: var(--bright);
-  font-size: clamp(2rem, 6vw, 3.6rem);
-  line-height: 1.1;
-}
-
-#loading-stage {
-  color: var(--dim);
-  font-size: 14px;
-}
-
-#loading progress {
-  width: min(320px, 60vw);
-  height: 2px;
-  margin-top: 24px;
-  border: 0;
-  background: var(--line);
-  appearance: none;
-}
-
-#loading progress::-webkit-progress-bar {
-  background: var(--line);
-}
-
-#loading progress::-webkit-progress-value {
-  background: var(--bright);
-}
-
-#loading progress::-moz-progress-bar {
-  background: var(--bright);
-}
-
 /* Over the hangar */
 .streaming {
   position: fixed;
@@ -176,5 +132,6 @@ a {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition-duration: 1ms !important;
+    transition-delay: 0s !important;
   }
 }

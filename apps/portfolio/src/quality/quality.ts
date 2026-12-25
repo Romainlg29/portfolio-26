@@ -88,25 +88,33 @@ export const qualityByName = (name: string | null): Quality | null =>
     ? TIERS[name as QualityTier]
     : null;
 
-/** Past this many metres each level gives way to the next: SPEC.md's budgets. */
-const LEVEL_ENDS_METERS = [40, 120, 500, 2000] as const;
+/**
+ * The lightest level that stands on its wheels, at 200 kB: the ones after it
+ * are for a jet in flight, and have no landing gear.
+ */
+export const FIRST_LEVEL: JetLevel = 2;
+/** From the desk no finer one can be told from it: 20 m off, a pixel is 5 mm. */
+const LEVEL_FROM_AFAR: JetLevel = 1;
 
-/** A level is kept this much past its end, so it does not flicker there. */
-const HYSTERESIS = 1.1;
+type JetView = {
+  /** Beside the jet, in it, or before a camera on it */
+  isClose: boolean;
+  /** Whether files can be fetched before they are needed */
+  hasRoom: boolean;
+};
 
 /**
- * The jet's level of detail at a distance, never finer than the device allows.
+ * The jet to fetch and show: the finest there may be where it is looked at.
+ * From the desk the first one does, or a finer one if it costs no wait. One
+ * that is there already is kept.
  */
 export const chooseJetLevel = (
-  distanceMeters: number,
-  finest: JetLevel,
-  current: JetLevel = 4,
+  { isClose, hasRoom }: JetView,
+  { finestJetLevel }: Quality,
+  current: JetLevel = FIRST_LEVEL,
 ): JetLevel => {
-  const far = LEVEL_ENDS_METERS.findIndex(
-    (end, level) =>
-      distanceMeters <= (level === current ? end * HYSTERESIS : end),
-  );
-  const level = (far === -1 ? LEVEL_ENDS_METERS.length : far) as JetLevel;
+  const fromAfar = hasRoom ? LEVEL_FROM_AFAR : FIRST_LEVEL;
+  const level = isClose ? finestJetLevel : fromAfar;
 
-  return level < finest ? finest : level;
+  return Math.min(level, current) as JetLevel;
 };

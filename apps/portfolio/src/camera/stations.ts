@@ -33,7 +33,3 @@ export const framingAt = (name: ViewName, aspect: number): Framing => {
 
   return aspect < PORTRAIT_ASPECT ? portrait : wide;
 };
-
-/** How far a station is from the jet, whose middle is the scene's. */
-export const distanceToJet = (name: StationName): number =>
-  Math.hypot(...viewNamed(name).wide.position);

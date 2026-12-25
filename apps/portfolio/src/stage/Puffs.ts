@@ -1,6 +1,18 @@
 import { AdditiveBlending, Color, NormalBlending, Sprite } from "three";
-import { hash, instanceIndex, uniform, uv, vec2, vec3 } from "three/tsl";
+import {
+  cameraWorldMatrix,
+  hash,
+  instanceIndex,
+  positionView,
+  smoothstep,
+  uniform,
+  uv,
+  vec2,
+  vec3,
+  vec4,
+} from "three/tsl";
 import { type Node, SpriteNodeMaterial } from "three/webgpu";
+import { clearOfTunnel } from "./clearOfTunnel";
 
 /** One puff: its life so far, 0 to 1, and four numbers of its own. */
 type Puff = {
@@ -19,7 +31,20 @@ type Look = {
   isLit: boolean;
   placeOf: (puff: Puff) => Node<"vec3">;
   metersOf: (puff: Puff) => Node<"float">;
+  /** How far a place is from the steel round it, for a puff not to be cut by it */
+  clearanceAt?: (place: Node<"vec3">) => Node<"float">;
 };
+
+/** From a wall on, a puff comes back over this much. */
+const FADE_METERS = 0.4;
+
+/** A puff is flat: its own points are where the eye's frame has them. */
+const fadeBy = (clearanceAt: NonNullable<Look["clearanceAt"]>) =>
+  smoothstep(
+    0,
+    FADE_METERS,
+    clearanceAt(cameraWorldMatrix.mul(vec4(positionView, 1)).xyz),
+  );
 
 /**
  * Soft round puffs that go their way in the vertex shader: dust, or smoke. All
@@ -50,7 +75,8 @@ export class Puffs {
     material.opacityNode = soft
       .mul(thickness)
       .mul(this._strength)
-      .mul(look.cover);
+      .mul(look.cover)
+      .mul(look.clearanceAt ? fadeBy(look.clearanceAt) : 1);
     material.depthWrite = false;
     material.blending = look.isLit ? AdditiveBlending : NormalBlending;
 
@@ -77,11 +103,12 @@ export class Puffs {
 }
 
 const NOZZLES_METERS = 7.8;
+const TO_TUNNEL_METERS = 4.6;
 const FLOOR_METERS = -2.4;
 /** The cockpit's floor, where the seat's rocket burns. */
 const SEAT = { y: 0.3, z: -3.4 };
 
-/** What the jet blast drives over the floor behind the nozzles. */
+/** What the jet blast drives over the floor, up to the tunnel that takes it. */
 export const createFloorDust = (): Puffs =>
   new Puffs({
     name: "Dust_Floor",
@@ -90,16 +117,19 @@ export const createFloorDust = (): Puffs =>
     color: new Color(1, 0.62, 0.36),
     cover: 0.075,
     isLit: true,
+    clearanceAt: clearOfTunnel,
     placeOf: ({ life, seeds: [across, high] }) => {
-      const spread = life.mul(3.2).add(1.1);
+      // The tunnel draws it in again
+      const spread = life.mul(life.oneMinus()).mul(7).add(1.3);
 
       return vec3(
         across.sub(0.5).mul(2).mul(spread),
         high
+          .mul(0.5)
+          .add(life.pow(3).mul(2.2))
           .mul(life)
-          .mul(1.1)
           .add(FLOOR_METERS + 0.15),
-        life.mul(9).add(NOZZLES_METERS),
+        life.mul(TO_TUNNEL_METERS).add(NOZZLES_METERS),
       ) as Node<"vec3">;
     },
     metersOf: ({ life, seeds: [, , size] }) =>

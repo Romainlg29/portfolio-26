@@ -22,6 +22,7 @@
       title="The articles of Romain Le Gall"
     />
     <link rel="stylesheet" href="/src/shell/styles.css" />
+    <link rel="stylesheet" href="/src/shell/loading.css" />
     <link rel="stylesheet" href="/src/document/dossier.css" />
 
     <!-- Which view to show, before the first paint: the text without scripts -->
@@ -63,11 +64,58 @@
   <body>
     <a class="skip" href="#text" data-view="text">Skip to the text</a>
     <div id="hangar"></div>
-    <div id="loading" role="status">
-      <p class="loading-name">Romain Le Gall</p>
-      <p class="loading-line">Software engineer, Brest, France</p>
-      <progress id="loading-progress" max="1" aria-label="Loading"></progress>
-      <p id="loading-stage">Opening the hangar</p>
+    <div id="loading">
+      <!-- Drawn at the build, where the first picture will show the jet -->
+      <svg class="loading-lines" aria-hidden="true">
+        <defs>
+          <linearGradient id="jet-light" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#2a2e32" />
+            <stop offset="0.6" stop-color="#0d0f10" />
+            <stop offset="1" stop-color="#000" />
+          </linearGradient>
+          <!--jet-->
+        </defs>
+      </svg>
+      <div class="loading-jet" aria-hidden="true">
+        <svg class="drawing drawing-lamps" viewBox="0 0 4000 4000">
+          <use class="when-wide" href="#lamps-wide" />
+          <use class="when-upright" href="#lamps-upright" />
+        </svg>
+        <svg class="drawing drawing-unlit" viewBox="0 0 4000 4000">
+          <use class="when-wide" href="#jet-wide" />
+          <use class="when-upright" href="#jet-upright" />
+        </svg>
+        <div class="beam">
+          <div class="beam-held">
+            <svg class="drawing" viewBox="0 0 4000 4000">
+              <g class="jet-body">
+                <use class="when-wide" href="#body-wide" />
+                <use class="when-upright" href="#body-upright" />
+              </g>
+              <use class="when-wide" href="#jet-wide" />
+              <use class="when-upright" href="#jet-upright" />
+            </svg>
+            <div class="sheen">
+              <div class="sheen-held">
+                <svg class="drawing" viewBox="0 0 4000 4000">
+                  <use class="when-wide" href="#jet-wide" />
+                  <use class="when-upright" href="#jet-upright" />
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="loading-words">
+        <p class="loading-name">Romain Le Gall</p>
+        <p class="loading-line">Software engineer, Brest, France</p>
+        <progress id="loading-progress" max="1" aria-label="Loading"></progress>
+        <div class="loading-track"></div>
+        <div class="loading-state">
+          <p id="loading-stage" role="status">Opening the hangar</p>
+          <p id="loading-share" aria-hidden="true"></p>
+        </div>
+      </div>
     </div>
     <div id="document"><!--text--><!--/text--></div>
     <script type="module" src="/src/main.ts"></script>

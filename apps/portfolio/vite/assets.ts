@@ -1,19 +1,36 @@
 import { createHash } from "node:crypto";
 import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { brotliCompressSync, constants } from "node:zlib";
 import type { Plugin } from "vite";
 import { readLighting, readStations } from "./hangarFiles.ts";
 
 const MODULE = "virtual:assets";
 const RESOLVED = `\0${MODULE}`;
-const FILES = ["models/*.glb", "textures/{hangar,jet}/*.{webp,exr}"];
+const FILES = ["models/*.glb", "textures/hangar/*.avif"];
 
-/** Where a file of `public/` is fetched from, and how large it is. */
-export const describeAsset = (folder: string, path: string) => {
+/** Near enough to what the server sends, and quick. */
+const BROTLI = { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } };
+
+/** Where a file of `public/` is fetched from. */
+export const addressOf = (path: string, bytes: Uint8Array): string =>
+  `/${path}?v=${createHash("sha256").update(bytes).digest("hex").slice(0, 8)}`;
+
+/**
+ * Where a file of `public/` is fetched from, how large it is, and how much of
+ * that is on the way: a model's points shrink to a tenth.
+ */
+const describeAsset = (folder: string, path: string) => {
   const bytes = readFileSync(join(folder, path));
-  const version = createHash("sha256").update(bytes).digest("hex").slice(0, 8);
+  const sent = path.endsWith(".glb")
+    ? brotliCompressSync(bytes, BROTLI)
+    : bytes;
 
-  return { url: `/${path}?v=${version}`, bytes: bytes.length };
+  return {
+    url: addressOf(path, bytes),
+    bytes: bytes.length,
+    sentBytes: sent.length,
+  };
 };
 
 /**
