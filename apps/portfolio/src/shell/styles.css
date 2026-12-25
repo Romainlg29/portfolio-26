@@ -108,8 +108,12 @@ a {
   display: none;
 }
 
+/* Three gives it its pixels, and nobody its size: on a screen of several pixels
+   to one of the page it would be laid out as many times too large */
 #hangar canvas {
   display: block;
+  width: 100%;
+  height: 100%;
   transition: opacity 240ms ease-in;
 }
 
