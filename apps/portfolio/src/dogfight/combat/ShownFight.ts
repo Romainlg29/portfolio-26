@@ -1,0 +1,61 @@
+import { Quaternion, Vector3 } from "three";
+import type { SeenJet } from "../net/messages";
+
+const NO_STORES: SeenJet["wingStores"] = {};
+
+/** A jet as it is to be drawn from outside, now or in a replay. */
+export class ShownJet {
+  readonly position = new Vector3();
+  readonly attitude = new Quaternion();
+  readonly velocity = new Vector3();
+  throttle = 0;
+  loadFactor = 1;
+  health = 100;
+  isSeen = false;
+  isFiring = false;
+  isBayOpen = false;
+  wingStores = NO_STORES;
+
+  /** @hot */
+  copy(jet: Readonly<ShownJet>): this {
+    this.position.copy(jet.position);
+    this.attitude.copy(jet.attitude);
+    this.velocity.copy(jet.velocity);
+    this.throttle = jet.throttle;
+    this.loadFactor = jet.loadFactor;
+    this.health = jet.health;
+    this.isSeen = jet.isSeen;
+    this.isFiring = jet.isFiring;
+    this.isBayOpen = jet.isBayOpen;
+    this.wingStores = jet.wingStores;
+
+    return this;
+  }
+
+  /**
+   * As it was between two moments.
+   * @hot
+   */
+  between(
+    before: Readonly<ShownJet>,
+    after: Readonly<ShownJet>,
+    share: number,
+  ): void {
+    this.copy(before);
+    this.position.lerp(after.position, share);
+    this.attitude.slerp(after.attitude, share);
+    this.velocity.lerp(after.velocity, share);
+  }
+}
+
+export type ShownMissile = {
+  readonly follower: { readonly position: Vector3; readonly velocity: Vector3 };
+  readonly isBurning: boolean;
+};
+
+/** All that the scene draws of a fight, whether it is on or told again. */
+export type ShownFight = {
+  readonly own: ShownJet;
+  readonly foe: ShownJet;
+  readonly missiles: ReadonlyMap<number, ShownMissile>;
+};

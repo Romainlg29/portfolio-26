@@ -1,7 +1,8 @@
+import type { AfterburnerBatch as Flames } from "@aeronautic/afterburner";
 import { Afterburner, AfterburnerBatch } from "@aeronautic/afterburner/react";
 import type { Flight } from "@aeronautic/core";
 import { useAirframe } from "@aeronautic/controls/react";
-import type { FC } from "react";
+import type { FC, Ref } from "react";
 import { useQuality } from "@/quality";
 
 /** The model's exhausts look into their engines. */
@@ -13,13 +14,16 @@ const PROFILE = { exposure: 60 };
 const DETAIL_METERS = 150;
 const CHEAP_METERS = 500;
 
+type ReheatProps = { flight: Flight; ref: Ref<Flames> };
+
 /** The other jet's flames, by aeronautic: its exhaust as physics has it. */
-export const Reheat: FC<{ flight: Flight }> = ({ flight }) => {
+export const Reheat: FC<ReheatProps> = ({ flight, ref }) => {
   const rig = useAirframe();
   const { tier } = useQuality();
 
   return (
     <AfterburnerBatch
+      ref={ref}
       preset="afterburner"
       profile={PROFILE}
       quality={tier === "high" ? "medium" : "low"}

@@ -488,6 +488,7 @@ README has the protocol.
 | `input`   | Keys, controllers and touch, as one pair of hands                          |
 | `combat`  | One fight as the page has it, which the three below read                   |
 | `ground`  | The land: its triangles, its shadows and its colours                       |
+| `replay`  | The last seconds of a fight, recorded and shown again from outside         |
 | `scene`   | Sky, sea, clouds, jets, missiles, and what they leave in the air           |
 | `hud`     | The head-up display, and what the load does to the eyes                    |
 | `sound`   | The engines, the air, the gun and the tones                                |
@@ -518,6 +519,14 @@ README has the protocol.
   `/v1/leaderboard`.
 - `src/dogfight/stats` only listens to the fight, as `src/stats` does to the
   hangar.
+- The scene draws a `ShownFight`, and does not know whether it is on. `Theatre`
+  gives it the fight, or once a jet was lost `Replay`: the last nine seconds as
+  `Recording` kept them, with the same smoke and fire set off again, slower round
+  the end. `ReplayCamera` is behind whoever shoots and then beside the other.
+  Whoever asked for less motion stays in the seat.
+- The way in is out of the hangar's doors (`src/departure`): "Fly out" at `/doors`,
+  which the monitors' prompt finds as `dogfight`, and in the seat once both engines
+  run.
 - Training is a whole fight in the page (`TrainingLine`): no server is needed.
 - `Notices` subscribes the browser, which keeps it, and tells the server at each
   visit. `public/dogfight-notices.js` is the worker that shows a notice. An

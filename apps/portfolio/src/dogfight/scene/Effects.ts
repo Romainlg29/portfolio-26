@@ -1,6 +1,7 @@
-import { type Quaternion, Vector3 } from "three";
-import type { Combat } from "../combat/Combat";
-import type { FightEvent } from "../net/messages";
+import { Vector3 } from "three";
+import type { ShownFight, ShownJet } from "../combat/ShownFight";
+import type { Wreck } from "../combat/wreckOf";
+import type { FightEvent, Side } from "../net/messages";
 import { particleKinds } from "./kinds";
 import type { Particles } from "./Particles";
 
@@ -18,8 +19,11 @@ const FLARES_A_DECOY = 3;
 const SMOKES_UNDER_HEALTH = 55;
 const SECONDS_BETWEEN_DAMAGE_SMOKE = 0.05;
 const HIT_SPARKS = 14;
+/** Of its speed, what is left of a jet has. The air slows it as `kinds` says. */
+export const BLAST_PACE = 0.6;
 const BLAST_SPARKS = 26;
-const BLAST_BALLS = 9;
+const BLAST_BALLS = 20;
+const BLAST_METERS_PER_SECOND = 20;
 
 /** The model's `FX_Wingtip_…`, and over the wing's root. */
 const WING_TIPS = [new Vector3(-6.8, -0.21, 6.1), new Vector3(6.8, -0.21, 6.1)];
@@ -35,17 +39,9 @@ const flight = new Vector3();
 
 const eitherWay = (): number => Math.random() * 2 - 1;
 
-/** A jet that shoots, burns or lets go of its decoys. */
-type Shooter = {
-  position: Vector3;
-  attitude: Quaternion;
-  velocity: Vector3;
-};
-
 /** Turns what happens in the fight into fire and smoke. */
 export class Effects {
   protected readonly _particles: Particles;
-  protected readonly _combat: Combat;
   protected readonly _smokeEveryMeters: number;
   /** Where each missile last left smoke */
   protected readonly _trails = new Map<number, Vector3>();
@@ -53,55 +49,58 @@ export class Effects {
   protected readonly _untilVapour = { own: 0, foe: 0 };
   protected readonly _untilSmoke = { own: 0, foe: 0 };
 
-  constructor(particles: Particles, combat: Combat, smokeEveryMeters: number) {
+  constructor(particles: Particles, smokeEveryMeters: number) {
     this._particles = particles;
-    this._combat = combat;
     this._smokeEveryMeters = smokeEveryMeters;
   }
 
-  /** Listens to the fight. Returns how to stop. */
-  connect(): () => void {
-    return this._combat.onEvent((event) => this._show(event));
+  /** All smoke is gone at once: what is shown next is another moment. */
+  clear(): void {
+    this._particles.vanish();
+    this._trails.clear();
   }
 
   /** @hot */
-  advance(seconds: number): void {
-    const { view, own, foe, input } = this._combat;
+  advance({ own, foe, missiles }: ShownFight, seconds: number): void {
+    if (own.isSeen) this._tend("own", own, seconds);
+    if (foe.isSeen) this._tend("foe", foe, seconds);
+    this._trail(missiles);
+  }
 
-    if (!view) return;
-
-    const isLive = view.phase === "live";
-
-    if (isLive && input.controls.isFiring && view.you.rounds > 0) {
-      this._shoot("own", own, seconds);
-    }
-    if (view.foe) {
-      if (view.foe.isFiring && isLive) this._shoot("foe", foe, seconds);
-      this._smoulder("foe", foe, view.foe.health, seconds);
-      this._wring("foe", foe, foe.loadFactor, seconds);
-    }
-    this._wring("own", own, own.loadFactor, seconds);
-    this._smoulder("own", own, view.you.health, seconds);
-    this._trail();
+  /** @hot */
+  protected _tend(who: "own" | "foe", jet: ShownJet, seconds: number): void {
+    if (jet.isFiring) this._shoot(who, jet, seconds);
+    this._smoulder(who, jet, seconds);
+    this._wring(who, jet, seconds);
   }
 
   /** The end of a jet. */
-  explode({ position, velocity }: Shooter): void {
+  explode({ position, velocity }: Wreck): void {
     const { _particles: particles } = this;
 
     for (let i = 0; i < BLAST_BALLS; i += 1) {
-      scatter(place.copy(position), 5);
-      scatter(flight.copy(velocity).multiplyScalar(0.6), 25);
-      particles.emit(particleKinds.fireball, place, flight);
-      particles.emit(particleKinds.blackSmoke, place, flight);
+      scatter(place.copy(position), 4);
+      scatter(
+        flight.copy(velocity).multiplyScalar(BLAST_PACE),
+        // Most stay at its heart
+        BLAST_METERS_PER_SECOND * ((i + 1) / BLAST_BALLS) ** 2,
+      );
+      // What is set off last is drawn over the others: some burn in the smoke
+      particles.emit(particleKinds.embers, place, flight);
+      if (i % 2 === 0) {
+        particles.emit(particleKinds.blackSmoke, place, flight);
+      }
     }
+    flight.copy(velocity).multiplyScalar(BLAST_PACE);
+    particles.emit(particleKinds.fireball, position, flight);
+    particles.emit(particleKinds.flash, position, flight);
     this._spark(position, velocity, BLAST_SPARKS, 110);
   }
 
   /** @hot */
   protected _shoot(
     who: "own" | "foe",
-    { position, attitude, velocity }: Shooter,
+    { position, attitude, velocity }: ShownJet,
     seconds: number,
   ): void {
     this._untilRound[who] -= seconds;
@@ -128,8 +127,7 @@ export class Effects {
    */
   protected _wring(
     who: "own" | "foe",
-    { position, attitude, velocity }: Shooter,
-    loadFactor: number,
+    { position, attitude, velocity, loadFactor }: ShownJet,
     seconds: number,
   ): void {
     this._untilVapour[who] -= velocity.length() * seconds;
@@ -157,8 +155,7 @@ export class Effects {
   /** @hot */
   protected _smoulder(
     who: "own" | "foe",
-    { position, attitude, velocity }: Shooter,
-    health: number,
+    { position, attitude, velocity, health }: ShownJet,
     seconds: number,
   ): void {
     this._untilSmoke[who] -= seconds;
@@ -171,9 +168,7 @@ export class Effects {
   }
 
   /** @hot */
-  protected _trail(): void {
-    const { missiles } = this._combat;
-
+  protected _trail(missiles: ShownFight["missiles"]): void {
     for (const id of this._trails.keys()) {
       if (!missiles.has(id)) this._trails.delete(id);
     }
@@ -218,9 +213,11 @@ export class Effects {
     }
   }
 
-  protected _show(event: FightEvent): void {
-    const { side, own, foe, view } = this._combat;
-
+  /**
+   * Shows what happened.
+   * @param side The visitor's
+   */
+  show(event: FightEvent, side: Side, { own, foe }: ShownFight): void {
     switch (event.type) {
       case "decoyReleased":
         this._releaseFlares(event.by === side ? own : foe);
@@ -228,7 +225,7 @@ export class Effects {
       case "hit": {
         const struck = event.on === side ? own : foe;
 
-        if (struck === own || view?.foe) {
+        if (struck.isSeen) {
           this._spark(struck.position, struck.velocity, HIT_SPARKS, 60);
         }
         break;
@@ -251,7 +248,7 @@ export class Effects {
     this._particles.emit(particleKinds.blackSmoke, position, flight);
   }
 
-  protected _releaseFlares({ position, attitude, velocity }: Shooter): void {
+  protected _releaseFlares({ position, attitude, velocity }: ShownJet): void {
     for (let i = 0; i < FLARES_A_DECOY; i += 1) {
       place.copy(BELLY).applyQuaternion(attitude).add(position);
       flight

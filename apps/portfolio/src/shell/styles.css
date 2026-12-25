@@ -117,6 +117,26 @@ a {
   opacity: 0;
 }
 
+/* Out through the doors, into the day */
+[data-leaving] #hangar::after {
+  position: fixed;
+  z-index: 9;
+  inset: 0;
+  background: #dfe6ec;
+  content: "";
+  animation: day-blinds 0.7s ease-in both;
+}
+
+[data-departing] .overlay {
+  visibility: hidden;
+}
+
+@keyframes day-blinds {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Over the hangar */
 .streaming {
   position: fixed;

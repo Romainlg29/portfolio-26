@@ -22,8 +22,9 @@ import { useHeadDrag } from "./menu/useHeadDrag";
 import { amounts } from "./scene/amounts";
 import { createDogfightRenderer } from "./scene/createDogfightRenderer";
 import { FlightReady } from "./scene/FlightReady";
+import { Theatre } from "./replay/Theatre";
 import { KeepsUp } from "./scene/KeepsUp";
-import { OtherJet } from "./scene/OtherJet";
+import { OutsideJet } from "./scene/OutsideJet";
 import { PilotJet } from "./scene/PilotJet";
 import { FightStats } from "./stats/FightStats";
 import { useCockpitSound } from "./sound/useCockpitSound";
@@ -37,9 +38,24 @@ const prepare = ({ gl }: RootState): void => {
   gl.toneMappingExposure = EXPOSURE;
 };
 
+/**
+ * Draws through WebGL from here on, where WebGPU has failed.
+ * @returns Whether that is still to be tried
+ */
+const retryWithWebGL = (): boolean => {
+  const address = new URL(location.href);
+
+  if (address.searchParams.get("renderer") === "webgl") return false;
+
+  address.searchParams.set("renderer", "webgl");
+  location.replace(address);
+
+  return true;
+};
+
 /** A picture that cannot be drawn says so, and leads back to the site. */
 class PictureBoundary extends Component<{ children: ReactNode }> {
-  override state = { hasFailed: false };
+  override state = { hasFailed: false, isLost: false };
 
   static getDerivedStateFromError(): { hasFailed: boolean } {
     return { hasFailed: true };
@@ -47,10 +63,16 @@ class PictureBoundary extends Component<{ children: ReactNode }> {
 
   override componentDidCatch(error: unknown): void {
     console.warn("The dogfight broke.", error);
+    if (!retryWithWebGL()) this.setState({ isLost: true });
   }
 
   override render(): ReactNode {
-    return this.state.hasFailed ? (
+    const { hasFailed, isLost } = this.state;
+
+    // It is black until the page is there again
+    if (hasFailed && !isLost) return null;
+
+    return isLost ? (
       <main className="panel">
         <h1>The jet does not start</h1>
         <p>This browser could not draw the dogfight, or lost its files.</p>
@@ -72,16 +94,27 @@ const Loading: FC = () => (
 
 const fuelling = <Loading />;
 
+/** Whoever has come through the hangar's doors is no longer blinded. */
+const arrive = (): void => {
+  const { dataset } = document.documentElement;
+
+  if (dataset.arriving !== undefined) dataset.arriving = "seen";
+};
+
 /** What minds the picture, once there is one. */
 const Minders: FC<{ dogfight: Dogfight; finest: number }> = ({
   dogfight,
   finest,
-}) => (
-  <>
-    <KeepsUp finest={finest} />
-    <FightStats dogfight={dogfight} />
-  </>
-);
+}) => {
+  useEffect(arrive, []);
+
+  return (
+    <>
+      <KeepsUp finest={finest} />
+      <FightStats dogfight={dogfight} />
+    </>
+  );
+};
 
 const Pilot: FC = () => {
   const dogfight = use(loadDogfight());
@@ -93,6 +126,7 @@ const Pilot: FC = () => {
     () => new HeadUpDisplay(dogfight.combat),
     [dogfight],
   );
+  const theatre = useInstance(() => new Theatre(dogfight), [dogfight]);
   const renderer = useInstance(
     () => createDogfightRenderer(antialias),
     [antialias],
@@ -123,9 +157,10 @@ const Pilot: FC = () => {
           onCreated={prepare}
         >
           <Suspense fallback={null}>
-            <World dogfight={dogfight} display={display} />
-            <PilotJet combat={dogfight.combat} />
-            <OtherJet combat={dogfight.combat} />
+            <World dogfight={dogfight} theatre={theatre} display={display} />
+            <PilotJet combat={dogfight.combat} theatre={theatre} />
+            <OutsideJet theatre={theatre} who="foe" />
+            <OutsideJet theatre={theatre} who="own" />
             <FlightReady onReady={showPicture} />
             {isReady && <Minders dogfight={dogfight} finest={finest} />}
           </Suspense>

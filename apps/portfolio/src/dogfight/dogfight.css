@@ -69,6 +69,28 @@ a {
   background: #000;
 }
 
+/* Out of the hangar's doors, the eyes get used to the day */
+[data-arriving] .loading {
+  color: #4a5259;
+  background: #dfe6ec;
+}
+
+[data-arriving="seen"] body::after {
+  position: fixed;
+  z-index: 3;
+  inset: 0;
+  background: #dfe6ec;
+  content: "";
+  animation: eyes-adapt 1.6s ease-out both;
+  pointer-events: none;
+}
+
+@keyframes eyes-adapt {
+  to {
+    opacity: 0;
+  }
+}
+
 /* The menus */
 .panel {
   position: fixed;
@@ -309,6 +331,22 @@ a {
 @keyframes versus-leaves {
   to {
     opacity: 0;
+  }
+}
+
+/* What is told again, over the picture beside the debrief */
+.replay {
+  position: fixed;
+  top: max(28px, env(safe-area-inset-top));
+  right: max(28px, env(safe-area-inset-right));
+  color: var(--bright);
+}
+
+/* The debrief is short: on a phone the last seconds are seen over it */
+@media (max-width: 600px) and (orientation: portrait) {
+  .debrief {
+    top: auto;
+    max-height: 60%;
   }
 }
 
