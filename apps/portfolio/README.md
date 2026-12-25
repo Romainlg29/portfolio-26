@@ -543,7 +543,7 @@ README has the protocol.
   kept in `dogfight-controls` and read with care (`useControls`). A key is on one
   command only, and Escape always opens the menu.
 
-At first it is as below. The mouse's wheel and its other buttons are free.
+At first it is as below. The mouse's buttons and its wheel are free.
 
 | To                        | Keys, by their place on QWERTY | Controller             |
 | ------------------------- | ------------------------------ | ---------------------- |
@@ -555,11 +555,16 @@ At first it is as below. The mouse's wheel and its other buttons are free.
 | Flares                    | X                              | X                      |
 | Other missile             | Z                              | Right stick pressed, ↑ |
 | Look at the other jet     | V                              | Y                      |
+| Look ahead                | B, or a double click           |                        |
 | Menu                      | Escape                         | Start                  |
 
 On a screen that is touched there are a stick, a lever and buttons, and a drag
-elsewhere turns the head. A mouse does that with its left button: down looks
-down, and right pulls the picture along. Both ways can be inverted.
+elsewhere turns the head.
+
+A mouse only looks round (`MouseLook`): a click in a fight gives it to the
+picture (pointer lock), and it then turns the head as it moves, without a button
+held. Escape frees it, and opens the menu. While the pilot looks at the other jet
+it does nothing, as it never rests. Its speed and both ways can be changed.
 
 ## Statistics
 

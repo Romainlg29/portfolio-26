@@ -2,6 +2,7 @@ import { useLoadout } from "@/jet/hardpoints";
 import type { Rules } from "../flight/Rules";
 import { Controller } from "../input/Controller";
 import { Keyboard } from "../input/Keyboard";
+import { MouseLook } from "../input/MouseLook";
 import { type Action, PilotInput } from "../input/PilotInput";
 import { TouchPad } from "../input/TouchPad";
 import type { Line } from "../net/Line";
@@ -11,7 +12,10 @@ import { ServerLine } from "../net/ServerLine";
 import { TrainingLine } from "../net/TrainingLine";
 import { Combat } from "./Combat";
 import { fallenOf } from "./fallenOf";
-import { useDogfight, type Wish } from "./useDogfight";
+import { isFlying, useDogfight, type Wish } from "./useDogfight";
+
+/** The Escape that frees the mouse can still arrive after that. */
+const SAME_PRESS_MILLISECONDS = 300;
 
 /** What the visitor hung on the jet in the hangar. */
 const readLoadout = (): Loadout => {
@@ -33,12 +37,15 @@ export class Dogfight {
   readonly touch = new TouchPad();
   readonly rules: Rules;
   readonly keyboard = new Keyboard((action) => this._act(action));
+  readonly mouse = new MouseLook((isTaken) => this._takeMouse(isTaken));
   readonly notices = new Notices((message) => this._server?.send(message));
 
   protected readonly _input: PilotInput;
   protected readonly _server: Line | null;
   protected readonly _training: Line;
+  protected readonly _stopWatching: () => void;
   protected _loadout = readLoadout();
+  protected _mouseLostAt = -Infinity;
 
   /** @param serverAddress The combat server's, or null for training only */
   constructor(rules: Rules, serverAddress: string | null) {
@@ -52,6 +59,10 @@ export class Dogfight {
       this.touch,
     ]);
     this.combat = new Combat(rules, { send, close: () => {} }, this._input);
+    // A menu is pressed with the pointer
+    this._stopWatching = useDogfight.subscribe((state) => {
+      if (!isFlying(state)) this.mouse.letGo();
+    });
     this._training = new TrainingLine(rules, {
       onMessage: (message) => this._hear(message),
     });
@@ -81,6 +92,14 @@ export class Dogfight {
       ...wish,
       loadout,
     });
+    // Training is on at once, so the press that asked for it gives the mouse
+    if (isFlying()) this.mouse.take();
+  }
+
+  /** Goes on from the menu over a fight. */
+  goOn(): void {
+    useDogfight.setState({ isPaused: false });
+    this.mouse.take();
   }
 
   /** Looks for nobody any more. */
@@ -105,6 +124,8 @@ export class Dogfight {
   }
 
   dispose(): void {
+    this._stopWatching();
+    this.mouse.dispose();
     this._input.dispose();
     this._server?.close();
     this._training.close();
@@ -120,8 +141,24 @@ export class Dogfight {
     const { stage, isPaused } = useDogfight.getState();
 
     if (stage !== "fight") return;
-    if (action === "openMenu") useDogfight.setState({ isPaused: !isPaused });
-    else if (!isPaused) this.combat.act(action);
+    if (action !== "openMenu") {
+      if (!isPaused) this.combat.act(action);
+    } else if (
+      performance.now() - this._mouseLostAt >
+      SAME_PRESS_MILLISECONDS
+    ) {
+      useDogfight.setState({ isPaused: !isPaused });
+    }
+  }
+
+  /** The browser frees the mouse with Escape, and says nothing of the key. */
+  protected _takeMouse(isMouseTaken: boolean): void {
+    useDogfight.setState({ isMouseTaken });
+    if (!isFlying()) this.mouse.letGo();
+    else if (!isMouseTaken) {
+      this._mouseLostAt = performance.now();
+      useDogfight.setState({ isPaused: true });
+    }
   }
 
   protected _hear(message: ServerMessage): void {

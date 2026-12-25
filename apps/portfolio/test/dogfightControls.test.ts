@@ -29,6 +29,7 @@ const createPage = () => {
   vi.stubGlobal("HTMLElement", Picture);
   vi.stubGlobal("WheelEvent", { DOM_DELTA_PIXEL: 0 });
   vi.stubGlobal("addEventListener", listen);
+  vi.stubGlobal("Element", vi.fn());
 
   return (type: string, event: object): void =>
     listeners.get(type)!({
@@ -96,6 +97,7 @@ describe("the kept controls", () => {
       ),
     ).toEqual({
       bindings: { ...defaultBindings, fire: ["KeyL"] },
+      mouseSpeed: 1,
       isLookUpInverted: true,
       isLookAsideInverted: false,
     });
@@ -110,6 +112,16 @@ describe("the kept controls", () => {
       });
     },
   );
+});
+
+describe("controls kept by an older page", () => {
+  it("lose only what is no command any more", () => {
+    const { bindings } = parseControls(
+      JSON.stringify({ bindings: { fire: ["KeyL"], lookRound: ["Mouse0"] } }),
+    );
+
+    expect(bindings).toEqual({ ...defaultBindings, fire: ["KeyL"] });
+  });
 });
 
 describe("a drag", () => {
