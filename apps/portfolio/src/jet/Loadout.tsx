@@ -3,7 +3,7 @@ import { useThree } from "@react-three/fiber";
 import { type FC, useEffect, useState } from "react";
 import type { WebGPURenderer } from "three/webgpu";
 import { useFloorReflection } from "@/hangar";
-import { firstPicture, loadModel, useIsWarm } from "@/loading";
+import { firstPicture, loadModel } from "@/loading";
 import { useRoute } from "@/router";
 import { compilePasses } from "@/scene/rehearse";
 import { carriedBy, useLoadout } from "./hardpoints";
@@ -19,11 +19,11 @@ const useAreStoresSeen = (): boolean => {
     ({ assignment, arePylonsFitted }) =>
       arePylonsFitted || carriedBy(assignment, "wing").length > 0,
   );
-  const isWarm = useIsWarm();
+  const isBeside = useRoute().station === "jet";
   const [wereSeen, setWereSeen] = useState(false);
 
-  // Or once all is quiet, for the bay to open without a long frame
-  if (!wereSeen && (isWarm || isBayOpen || isAnyUnderWing)) setWereSeen(true);
+  // Or once they may be, for the bay to open on what is already there
+  if (!wereSeen && (isBeside || isBayOpen || isAnyUnderWing)) setWereSeen(true);
 
   return wereSeen;
 };

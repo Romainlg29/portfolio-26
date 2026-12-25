@@ -1,9 +1,9 @@
 import { useThree } from "@react-three/fiber";
 import { use, useEffect, useState } from "react";
 import type { WebGPURenderer } from "three/webgpu";
-import { warmUp } from "@/loading";
-import type { JetLevel } from "@/quality";
-import { FIRST_LEVEL, type JetModel, loadJet, prepareJet } from "./jetModels";
+import { firstPicture, warmUp } from "@/loading";
+import { FIRST_LEVEL, type JetLevel } from "@/quality";
+import { type JetModel, loadJet, prepareJet } from "./jetModels";
 
 /**
  * The jet at a level: a light one with the first picture, then the level asked
@@ -20,9 +20,7 @@ export const useJetModel = (level: JetLevel): JetModel => {
   useEffect(() => {
     let isWanted = true;
 
-    const show = async (): Promise<void> => {
-      const loaded = await loadJet(level);
-
+    const show = async (loaded: JetModel): Promise<void> => {
       if (!isWanted) return;
       await prepareJet(loaded, renderer, camera, scene);
       if (!isWanted) return;
@@ -33,7 +31,10 @@ export const useJetModel = (level: JetLevel): JetModel => {
       void warmUp(() => prepareJet(loaded, renderer, camera, scene));
     };
 
-    void warmUp(show);
+    // Fetched beside the rest that is made ready, which has not to wait for it
+    void firstPicture
+      .then(() => loadJet(level))
+      .then((loaded) => warmUp(() => show(loaded)));
 
     return () => {
       isWanted = false;

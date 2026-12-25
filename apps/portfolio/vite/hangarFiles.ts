@@ -33,11 +33,13 @@ const map = z.object({ file: z.string(), scale: z.number().positive() });
 
 const lightingState = z.object({
   environment: z.string(),
+  environment_max: z.number().positive(),
   maps: z.record(z.string(), map),
 });
 
 const lighting = z.object({
   materials: z.record(z.string(), z.string()),
+  environment_gain: z.number().positive(),
   states: z.object({ lit: lightingState, daylight: lightingState }),
   environment_intensity: z.record(z.string(), z.number()),
 });

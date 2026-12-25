@@ -1,6 +1,7 @@
 export {
   chooseJetLevel,
   chooseQuality,
+  FIRST_LEVEL,
   type DeviceProfile,
   type JetLevel,
   type Quality,

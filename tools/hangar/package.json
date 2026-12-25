@@ -5,6 +5,7 @@
   "scripts": {
     "build": "/opt/bl/bin/python -m hangar.build",
     "optimize": "node pipeline/optimize.js",
+    "textures": "node pipeline/textures.js",
     "check": "node pipeline/check.js"
   },
   "dependencies": {

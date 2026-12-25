@@ -32,3 +32,26 @@ export const dropUnread = (document) => {
     }
   }
 };
+
+/**
+ * Take every texture out: what is only traced needs none.
+ * @param {import("@gltf-transform/core").Document} document
+ */
+export const dropFinish = (document) => {
+  for (const texture of document.getRoot().listTextures()) texture.dispose();
+};
+
+/**
+ * Take out the tint and the shade of each point, which `joinStatic` gives it,
+ * and have them all face one way: the points of an edge are then one.
+ */
+export const dropShade = (document) => {
+  for (const mesh of document.getRoot().listMeshes()) {
+    for (const primitive of mesh.listPrimitives()) {
+      const normal = primitive.getAttribute("NORMAL");
+
+      primitive.setAttribute("COLOR_0", null);
+      normal?.setArray(normal.getArray().map((_value, index) => (index % 3 === 1 ? 1 : 0)));
+    }
+  }
+};

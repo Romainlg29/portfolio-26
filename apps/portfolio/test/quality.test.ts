@@ -3,6 +3,7 @@ import {
   chooseJetLevel,
   chooseQuality,
   type DeviceProfile,
+  FIRST_LEVEL,
   qualityByName,
 } from "@/quality/quality";
 
@@ -50,21 +51,27 @@ describe("chooseQuality", () => {
 });
 
 describe("chooseJetLevel", () => {
-  it("coarsens with distance", () => {
-    const levels = [5, 100, 400, 1500, 9000].map((meters) =>
-      chooseJetLevel(meters, 0),
-    );
+  const high = qualityByName("high")!;
+  const low = qualityByName("low")!;
+  const desk = { isClose: false, hasRoom: false };
+  const beside = { isClose: true, hasRoom: false };
 
-    expect(levels).toEqual([0, 1, 2, 3, 4]);
+  it("fetches no finer jet for the desk on a slow network, nor on a phone", () => {
+    expect(chooseJetLevel(desk, high)).toBe(FIRST_LEVEL);
+    expect(chooseJetLevel({ ...desk, hasRoom: true }, low)).toBe(FIRST_LEVEL);
   });
 
-  it("never goes finer than the device may", () => {
-    expect(chooseJetLevel(5, 1)).toBe(1);
+  it("gets the next one ready where that costs no wait, not the largest", () => {
+    expect(chooseJetLevel({ ...desk, hasRoom: true }, high)).toBe(1);
   });
 
-  it("does not flicker at a level's edge", () => {
-    expect(chooseJetLevel(42, 0, 0)).toBe(0);
-    expect(chooseJetLevel(42, 0, 1)).toBe(1);
-    expect(chooseJetLevel(45, 0, 0)).toBe(1);
+  it("gives the finest the device may have beside the jet", () => {
+    expect(chooseJetLevel(beside, high)).toBe(0);
+    expect(chooseJetLevel(beside, low)).toBe(low.finestJetLevel);
+  });
+
+  it("keeps what is there on the way back", () => {
+    expect(chooseJetLevel(desk, high, 0)).toBe(0);
+    expect(chooseJetLevel(beside, high, 1)).toBe(0);
   });
 });

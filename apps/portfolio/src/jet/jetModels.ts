@@ -7,7 +7,7 @@ import {
   type Scene,
 } from "three";
 import { loadModel } from "@/loading";
-import type { JetLevel } from "@/quality";
+import { FIRST_LEVEL, type JetLevel } from "@/quality";
 import { once } from "@/scene/once";
 import { compilePasses } from "@/scene/rehearse";
 import { inSlices } from "@/scene/steps";
@@ -23,12 +23,6 @@ export type JetModel = {
   animations: readonly AnimationClip[];
 };
 
-/**
- * The lightest level that stands on its wheels, at 800 kB: the ones after it
- * are for a jet in flight, and have no landing gear.
- */
-export const FIRST_LEVEL: JetLevel = 2;
-
 /** The clip that opens the weapon bay. */
 export const BAY_CLIP = "ANIM_Bay_Open";
 
@@ -41,8 +35,8 @@ const standInOf = ({ scene }: JetModel): Mesh => {
   return standIn;
 };
 
-const load = async (level: JetLevel): Promise<JetModel> => {
-  const { scene, animations } = await loadModel(`/models/jet-${level}.glb`);
+const load = async (level: JetLevel, file: string): Promise<JetModel> => {
+  const { scene, animations } = await loadModel(`/models/${file}.glb`);
   const bayClip = animations.find(({ name }) => name === BAY_CLIP);
 
   // The first level is here before any other: its cockpit stands in for theirs
@@ -60,8 +54,11 @@ const load = async (level: JetLevel): Promise<JetModel> => {
 };
 
 const levels = ([0, 1, 2, 3, 4] as const).map((level) =>
-  once(() => load(level)),
+  once(() => load(level, `jet-${level}`)),
 );
+
+/** Level 3 without its finish, a tenth of the first level: only to be traced. */
+export const loadJetToTrace = once(() => load(3, "jet-plan"));
 
 /** Loads a level of the jet, its parts joined: once, however many ask. */
 export const loadJet = (level: JetLevel): Promise<JetModel> => levels[level]!();

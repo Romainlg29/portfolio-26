@@ -1,22 +1,27 @@
-// WebP at the level's size, at the best quality that fits the level's file
+// AVIF at the level's size and quality
 
-import { EXTTextureWebP } from "@gltf-transform/extensions";
+import { EXTTextureAVIF } from "@gltf-transform/extensions";
 import { listTextureSlots } from "@gltf-transform/functions";
 import sharp from "sharp";
+import { toAvif } from "../../hangar/pipeline/pack/textures.js";
 
-const QUALITIES = [92, 88, 84, 80, 75, 70, 64, 56, 48];
 const SKIN = /airframe|atlas/i;
-const EFFORT = 5;
 
 sharp.concurrency(2);
 
 const isSkin = (texture) => SKIN.test(texture.getName()) || SKIN.test(texture.getURI());
 
-/** Slopes this many steps off level are noise, which WebP would turn to blocks. */
+/** Slopes this many steps off level are noise, which would turn to blocks. */
 const FLAT_STEPS = 2;
 const LEVEL = 128;
 
+/** Blocks in a normal map show in every reflection. */
+const NORMAL_BONUS = 12;
+
+const COLORS = ["baseColorTexture", "emissiveTexture"];
+
 const isNormalMap = (texture) => listTextureSlots(texture).includes("normalTexture");
+const isColor = (texture) => listTextureSlots(texture).every((slot) => COLORS.includes(slot));
 
 /** Level where it nearly is, for a gleam to show no blocks there. */
 const flatten = (data, channels) => {
@@ -28,66 +33,50 @@ const flatten = (data, channels) => {
   }
 };
 
-/** How much more is spent on what shows most when it is spoilt. */
-const qualityFor = (texture, quality) =>
-  // Blocks in a normal map show in every reflection
-  isNormalMap(texture) ? Math.min(quality + 6, 95) : quality;
-
 const resized = async (texture, level) => {
   const most = isSkin(texture) ? level.skinPixels : level.otherPixels;
   const image = sharp(texture.getImage(), { limitInputPixels: false });
-  const { width, height, hasAlpha } = await image.metadata();
+  const { width, height } = await image.metadata();
   const scale = Math.min(1, most / Math.max(width, height));
-  const { data, info } = await image
+
+  return image
     .resize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)), {
       kernel: "lanczos3",
     })
     .raw()
     .toBuffer({ resolveWithObject: true });
-
-  if (isNormalMap(texture)) flatten(data, info.channels);
-
-  return { texture, data, info, hasAlpha };
 };
-
-const encoded = ({ texture, data, info }, quality) =>
-  sharp(data, { raw: { width: info.width, height: info.height, channels: info.channels } })
-    .webp({ quality: qualityFor(texture, quality), smartSubsample: true, effort: EFFORT })
-    .toBuffer();
 
 /**
  * Compress every texture.
  * @param {import("@gltf-transform/core").Document} document
  * @param {import("./levels.js").Level} level
- * @param {number} mostBytes What is left of the file for them
- * @returns {Promise<{ quality: number, bytes: number }>}
+ * @returns {Promise<number>} Their bytes
  */
-export const compressTextures = async (document, level, mostBytes) => {
-  const sources = [];
+export const compressTextures = async (document, level) => {
+  const textures = document.getRoot().listTextures();
+  let bytes = 0;
 
-  for (const texture of document.getRoot().listTextures()) {
-    sources.push(await resized(texture, level));
+  if (textures.length === 0) return bytes;
+
+  document.createExtension(EXTTextureAVIF).setRequired(true);
+
+  for (const texture of textures) {
+    const { data, info } = await resized(texture, level);
+    const isNormal = isNormalMap(texture);
+
+    if (isNormal) flatten(data, info.channels);
+
+    const { width, height, channels } = info;
+    const image = await toAvif(
+      sharp(data, { raw: { width, height, channels } }),
+      level.textureQuality + (isNormal ? NORMAL_BONUS : 0),
+      isColor(texture),
+    );
+
+    texture.setImage(image).setMimeType("image/avif").setURI("");
+    bytes += image.length;
   }
 
-  if (sources.length === 0) return { quality: 100, bytes: 0 };
-
-  let best = { quality: 0, bytes: 0, images: [] };
-
-  for (const quality of QUALITIES) {
-    const images = [];
-
-    for (const source of sources) images.push(await encoded(source, quality));
-
-    best = { quality, images, bytes: images.reduce((sum, image) => sum + image.length, 0) };
-
-    if (best.bytes <= mostBytes) break;
-  }
-
-  document.createExtension(EXTTextureWebP).setRequired(true);
-
-  for (const [index, { texture }] of sources.entries()) {
-    texture.setImage(best.images[index]).setMimeType("image/webp").setURI("");
-  }
-
-  return { quality: best.quality, bytes: best.bytes };
+  return bytes;
 };

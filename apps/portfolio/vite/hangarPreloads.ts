@@ -1,12 +1,13 @@
-import { globSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Plugin, Rolldown } from "vite";
-import { describeAsset } from "./assets.ts";
+import { addressOf } from "./assets.ts";
 import { addLinksOf, type PageLink } from "./viewLinks.ts";
 
 /** What the first picture of the hangar is made of. */
 const FIRST_FILES = [
   "models/{hangar,cables,desk,jet-2}.glb",
-  "textures/hangar/{lit_*,floor_ao}.{webp,exr}",
+  "textures/hangar/{lit_*,floor_ao}.avif",
 ];
 const HANGAR_CODE = /\/shell\/mount\.tsx$/;
 
@@ -44,7 +45,7 @@ export const hangarPreloads = (): Plugin => {
           .toSorted()
           .map((path): PageLink => ({
             rel: "preload",
-            href: describeAsset(folder, path).url,
+            href: addressOf(path, readFileSync(join(folder, path))),
             as: "fetch",
           }));
 

@@ -2,7 +2,6 @@
 
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { Logger } from "@gltf-transform/core";
 import { LEVELS, STORES } from "../pipeline/levels.js";
 import { createIO } from "../pipeline/optimize.js";
 import { checkAnchors } from "./anchors.js";
@@ -129,7 +128,7 @@ export const runChecks = async ({ directory, levels, stores = false, only }) => 
   const libraries = await loadAeronautic();
   const io = await createIO();
   const results = [];
-  const context = { libraries, directory, io: io.setLogger(new Logger(Logger.Verbosity.ERROR)), only, before: null };
+  const context = { libraries, directory, io, only, before: null };
 
   for (const level of levels) results.push({ name: `level ${level}`, ...(await runLevel(context, level)) });
 

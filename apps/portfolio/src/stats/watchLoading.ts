@@ -18,6 +18,14 @@ const bytesFetched = (): number => {
   return bytes;
 };
 
+/** Only what is beside the jet, or has a fast network, has a finer one. */
+const FINER_JET = /\/jet-[01]\.glb/;
+
+const hasFinerJet = (): boolean =>
+  performance
+    .getEntriesByType("resource")
+    .some(({ name }) => FINER_JET.test(name));
+
 /** How long the first picture took, then the finest jet. */
 export const watchLoading = (setup: Properties): (() => void) => {
   const asked = timeOf("hangar-asked") ?? 0;
@@ -31,7 +39,7 @@ export const watchLoading = (setup: Properties): (() => void) => {
   });
 
   const stop = onProgress(({ isComplete }) => {
-    if (!isComplete) return;
+    if (!isComplete || !hasFinerJet()) return;
 
     stop();
     record("detailed-jet-ready", {

@@ -1,5 +1,5 @@
 {
-  "encoding": "8 bit sRGB WebP; light = srgbToLinear(texel) * scale, the radiance of a white surface",
+  "encoding": "8 bit sRGB AVIF; light = srgbToLinear(texel) * scale, the radiance of a white surface",
   "three": "lightMap: SRGBColorSpace, flipY false, channel 1; lightMapIntensity: scale * PI",
   "materials": {
     "Floor": "floor",
@@ -9,7 +9,7 @@
     "Cable_Armour": "cables"
   },
   "environment_intensity": {
-    "floor": 0.0,
+    "floor": 0,
     "hangar": 0.12,
     "desk": 0.22,
     "cables": 0.35,
@@ -17,54 +17,57 @@
   },
   "states": {
     "lit": {
-      "doors_travel": 0.0,
-      "environment": "lit_environment.exr",
+      "doors_travel": 0,
+      "environment": "lit_environment.avif",
       "maps": {
         "floor": {
-          "file": "lit_floor.webp",
+          "file": "lit_floor.avif",
           "scale": 0.59757
         },
         "hangar": {
-          "file": "lit_hangar.webp",
+          "file": "lit_hangar.avif",
           "scale": 0.25943
         },
         "desk": {
-          "file": "lit_desk.webp",
+          "file": "lit_desk.avif",
           "scale": 0.17915
         },
         "cables": {
-          "file": "lit_cables.webp",
+          "file": "lit_cables.avif",
           "scale": 0.59546
         }
-      }
+      },
+      "environment_max": 38
     },
     "daylight": {
-      "doors_travel": 1.0,
-      "environment": "daylight_environment.exr",
+      "doors_travel": 1,
+      "environment": "daylight_environment.avif",
       "maps": {
         "floor": {
-          "file": "daylight_floor.webp",
+          "file": "daylight_floor.avif",
           "scale": 3.03632
         },
         "hangar": {
-          "file": "daylight_hangar.webp",
+          "file": "daylight_hangar.avif",
           "scale": 9.27626
         },
         "desk": {
-          "file": "daylight_desk.webp",
+          "file": "daylight_desk.avif",
           "scale": 0.21085
         },
         "cables": {
-          "file": "daylight_cables.webp",
+          "file": "daylight_cables.avif",
           "scale": 0.59726
         }
-      }
+      },
+      "environment_max": 27.734375
     }
   },
   "floor_occlusion": {
-    "file": "floor_ao.webp",
+    "file": "floor_ao.avif",
     "encoding": "8 bit linear, 1 is open; same UVs as the floor's lightmap",
     "reach_m": 1.5,
     "jet_reach_m": 2.7
-  }
+  },
+  "environment_gain": 1000
 }

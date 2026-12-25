@@ -3,7 +3,10 @@ declare module "virtual:assets" {
   type Stations = typeof import("../vite/hangarFiles").readStations;
 
   /** What is in `public/`, by path. */
-  export const files: ReadonlyMap<string, { url: string; bytes: number }>;
+  export const files: ReadonlyMap<
+    string,
+    { url: string; bytes: number; sentBytes: number }
+  >;
   /** What `tools/hangar` wrote beside its models, null until it has. */
   export const stations: ReturnType<Stations>;
   export const lighting: ReturnType<Lighting>;

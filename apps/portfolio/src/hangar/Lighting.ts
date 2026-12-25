@@ -14,7 +14,7 @@ import { once } from "@/scene/once";
 import { Mood } from "./Mood";
 
 const FOLDER = "/textures/hangar";
-const FLOOR_OCCLUSION = `${FOLDER}/floor_ao.webp`;
+const FLOOR_OCCLUSION = `${FOLDER}/floor_ao.avif`;
 const LIGHTMAP_UV = 1;
 /** Of the baked day, what the room takes: the gap is bright, not the walls. */
 const DAY_SHARES = new Map([
@@ -71,9 +71,10 @@ const fallOff = (light: Node<"vec3">, isAsked: boolean): Node<"vec3"> =>
 
 /** Loads all the light of a state. */
 const loadLight = async (state: LightState): Promise<BakedLight> => {
-  const { environment, maps } = readManifest().states[state];
+  const { environment_gain: gain, states } = readManifest();
+  const { environment, environment_max: max, maps } = states[state];
   const [sky, ...lightmaps] = await Promise.all([
-    loadEnvironment(`${FOLDER}/${environment}`),
+    loadEnvironment(`${FOLDER}/${environment}`, { gain, max }),
     ...Object.values(maps).map(({ file }) => loadTexture(`${FOLDER}/${file}`)),
   ]);
 
@@ -90,7 +91,7 @@ const loadLight = async (state: LightState): Promise<BakedLight> => {
 
 /**
  * The hangar's light, all of it baked, and how far it has turned from one
- * state to the other. The day's light is fetched after the first picture.
+ * state to the other. The day's light is fetched when the doors first open.
  */
 export class Lighting {
   /** 0 by the strips' light, 1 by day */

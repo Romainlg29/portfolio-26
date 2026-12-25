@@ -168,8 +168,9 @@ the client: only the JSON it fetched is.
   (`tremorCurves.ts`), none of it where a page is read. It comes after the
   floor's reflection has been drawn, which would otherwise be drawn anew at every
   frame. Dust and smoke are `Puffs`, one draw each, moved by the vertex shader.
-- The first picture waits for the coarser jet only. The finest one comes
-  after it and replaces it.
+- The first picture waits for the coarser jet only. A finer one is fetched for
+  who goes to the jet, its seat or the test bench, and replaces it there: see
+  "What is downloaded, and when".
 - The lamps' light is a small picture of its own, laid over the scene
   (`LampView`): beams and glares cover the whole window several times over. It
   is drawn when the camera, the jet or a switch moves, so any other frame pays
@@ -255,7 +256,8 @@ it is ready, it holds the page still. So:
   draw (`recordPasses`), and has all its pipelines made at once
   (`compilePasses`). Only then is anything drawn.
 - `warmUp` is a queue for idle time, one thing after another: every pipeline out
-  of sight, the day's light, the finest jet, its cockpit, the stores, the lamps.
+  of sight, the lamps, and once they are fetched the finer jet, its cockpit and
+  the stores.
   What appears later and has a material of its own must be compiled there too.
 - Few shaders are made. A number that differs between materials is a `uniform`,
   not a constant; every finish of the jet shares one set of nodes, which read
@@ -275,9 +277,40 @@ meanwhile, or a preloaded file is not used. Run it after a change to a material,
 a light or three: `rehearse.ts` uses parts of three's renderer that are not
 public.
 
-The jet's textures stay WebP: as KTX2 the skin's three maps would be about 1.6 MB
-(ETC1S, whose blocks show in the gleam) or 9 MB (UASTC), for 1 MB. Their normal
-maps are kept as two channels on the card, for half the memory.
+The jet's normal maps are kept as two channels on the card, for half the memory.
+
+## What is downloaded, and when
+
+With brotli the desk takes some 1.2 MB, half of it code, and nothing more by
+itself but the plan on the monitor (25 kB) and the code of the lamps and flames.
+
+| What                                | Size    | When                                                                              |
+| ----------------------------------- | ------- | --------------------------------------------------------------------------------- |
+| Hangar, desk, cables, `jet-2`       | 0.52 MB | With the page                                                                     |
+| The night's light                   | 0.15 MB | With the page                                                                     |
+| `jet-plan`, traced for the monitors | 25 kB   | After the first picture                                                           |
+| `jet-1`                             | 1.14 MB | At the jet, the seat and the bench of a phone; ahead of it on a desktop, if quick |
+| `jet-0`                             | 3.25 MB | At the jet, the seat and the bench of a desktop                                   |
+| `stores`                            | 0.26 MB | At the jet, when the bay opens, or when something hangs under a wing              |
+| The day's light                     | 0.12 MB | When the doors open                                                               |
+
+- `chooseJetLevel` says which jet. `hasRoomToSpare` measures the network by the
+  page's own first files: 20 megabits a second and no wish to save data, or
+  nothing is fetched ahead.
+- The models' points are laid out by `tools/hangar/pipeline/pack` for brotli, and
+  read back by `planes.ts` as three wants them: a third smaller than meshopt's
+  codec leaves them. It is an extension of our own (`PORTFOLIO_planes`), so other
+  viewers want the file through `unpack` first. All normals become shorts: three
+  drew two meshes of one material by one pipeline, one in bytes and one in shorts.
+- Places are whole steps of a power of two: 1 mm in the hall, 0.5 mm for the
+  cables and 0.1 mm on the desk.
+- Pictures are AVIF: at the same error half of WebP's bytes, and no blocks in a
+  gleam. As KTX2 the skin alone would be 1.6 MB.
+- A panorama of light is an 8 bit AVIF of its logarithm (`panorama.ts`), 17 kB
+  for the 208 of an EXR, and needs no EXR reader. It is read off a canvas. Where a
+  browser gives noise for that, the jet shines with an even grey.
+- The loading screen counts what is on the way (`sentBytes`), not what it unpacks
+  to. nginx sends files that are compressed at the build (`scripts/compress.ts`).
 
 ## The text version
 

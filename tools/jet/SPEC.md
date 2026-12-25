@@ -81,19 +81,21 @@ shows where it goes. The places are `layout.WING_HARDPOINTS`; the seams and the 
 | `pylon` | `STORE_Pylon` | 110 kg | `HP_Wing_*` |
 | `trolley` | `STORE_Trolley` | 95 kg | the ground |
 
-The file is at most 1.1 MB. The tank, the cruise missile and the pylon have at most 5,000 triangles and 4 materials each,
+The file is at most a 0.3 MB download. The tank, the cruise missile and the pylon have at most 5,000 triangles and 4 materials each,
 all of them the small stores' own, so that they need no new pipeline. `stores/surface.py` lays seams, panels and stencils
 on them.
 
 ## Budgets
 
-| level | triangles | file | where |
+| level | triangles | download | where |
 | --- | --- | --- | --- |
-| 0 | up to 400,000 | 9 MB | the hangar on a desktop, the cockpit |
-| 1 | 120,000 | 3 MB | the hangar on a phone, a close chase |
-| 2 | 30,000 | 800 kB | the opponent, a few lengths away |
-| 3 | 6,000 | 200 kB | past 500 m |
-| 4 | 600 | 40 kB | a speck, shadows |
+| 0 | up to 400,000 | 4 MB | the hangar on a desktop, the cockpit |
+| 1 | 120,000 | 1.3 MB | the hangar on a phone, a close chase |
+| 2 | 30,000 | 200 kB | the opponent, a few lengths away |
+| 3 | 6,000 | 110 kB | past 500 m |
+| 4 | 600 | 15 kB | a speck, shadows |
+
+The download is the file through brotli, as nginx sends it; the file itself is about three times that.
 
 Levels 0 to 2 keep every `CTRL_`, `FX_`, `LIGHT_` and `HP_` node the flight drives, by the same names. 3 keeps the control
 surfaces and `FX_`. 4 is one mesh. Fewer draw calls matter more than fewer triangles: join what never moves apart and
