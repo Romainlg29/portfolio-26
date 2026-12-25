@@ -6,6 +6,7 @@ import { AgXToneMapping } from "three";
 import { useQuality } from "@/quality";
 import { useRoute } from "@/router";
 import { LoadedScene } from "@/scene/LoadedScene";
+import { record } from "@/stats/record";
 import { createSteadyClock } from "@/scene/SteadyClock";
 import { useInstance } from "@/scene/useInstance";
 import { createRenderer } from "./createRenderer";
@@ -49,6 +50,7 @@ class HangarBoundary extends Component<{ children: ReactNode }> {
 
   override componentDidCatch(error: unknown): void {
     console.error("The hangar broke: showing the text.", error);
+    record("hangar-failed", { reason: String(error).slice(0, 200) });
     void showView("text");
   }
 

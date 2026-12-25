@@ -16,7 +16,10 @@ const readDevice = (): DeviceProfile => ({
 let quality: Quality | null = null;
 
 /** This device's quality, chosen once a visit. `?quality=low` overrides it. */
-export const useQuality = (): Quality =>
+export const readQuality = (): Quality =>
   (quality ??=
     qualityByName(new URLSearchParams(location.search).get("quality")) ??
     chooseQuality(readDevice()));
+
+/** The same, for a component. */
+export const useQuality = readQuality;

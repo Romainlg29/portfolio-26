@@ -7,7 +7,7 @@ export const profile = {
   headline: "I'm a software engineer based in Brest, France.",
   description:
     "Hi, I'm Romain Le Gall, a software engineer based in Brest, France.",
-  siteUrl: "https://romain-legall.com",
+  siteUrl: "https://romain-legall.fr",
   gitHubLogin: "Romainlg29",
   tools: ["TypeScript", "React", "three.js", "WebGPU", "Go", "Bun"],
   interests:

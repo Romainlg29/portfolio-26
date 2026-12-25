@@ -1,3 +1,4 @@
+import { record } from "@/stats/record";
 import { showTextOf } from "./pageText";
 
 export type View = "hangar" | "text";
@@ -30,6 +31,7 @@ const showText = async (): Promise<void> => {
 export const showView = async (view: View): Promise<void> => {
   document.documentElement.dataset.view = view;
   remember(view);
+  record("view", { view });
 
   if (view === "text") {
     await showText();
@@ -37,12 +39,14 @@ export const showView = async (view: View): Promise<void> => {
     return;
   }
 
+  performance.mark("hangar-asked");
   try {
     const { mountHangar } = await import("./mount");
 
     unmount ??= mountHangar(document.querySelector("#hangar")!);
   } catch (error) {
     console.warn("The hangar could not be drawn: showing the text.", error);
+    record("hangar-failed", { reason: String(error).slice(0, 200) });
     await showView("text");
   }
 };

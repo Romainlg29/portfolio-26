@@ -58,4 +58,7 @@ export const firstPicture = new Promise<void>((resolve) => {
 });
 
 /** Says the first picture is on screen. */
-export const reportFirstPicture = (): void => show();
+export const reportFirstPicture = (): void => {
+  performance.mark("hangar-ready");
+  show();
+};

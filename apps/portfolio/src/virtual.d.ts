@@ -18,6 +18,9 @@ declare module "virtual:articles" {
 interface Window {
   /** The analytics, undefined when blocked. */
   rybbit?: {
-    event: (name: string, properties?: Record<string, string>) => void;
+    event: (
+      name: string,
+      properties?: Readonly<Record<string, string | number>>,
+    ) => void;
   };
 }
