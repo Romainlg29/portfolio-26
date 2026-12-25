@@ -3,7 +3,8 @@ export const canTakeMouse = (): boolean =>
   "requestPointerLock" in Element.prototype &&
   matchMedia("(any-pointer: fine)").matches;
 
-export const isMouseTaken = (): boolean => document.pointerLockElement !== null;
+/** An iPhone takes no mouse, and has no such element at all. */
+export const isMouseTaken = (): boolean => Boolean(document.pointerLockElement);
 
 /**
  * The mouse, taken by the picture for the pilot to look round with: its pointer

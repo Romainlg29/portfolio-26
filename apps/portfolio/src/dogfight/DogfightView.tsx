@@ -16,6 +16,13 @@ import type { Combat } from "./combat/Combat";
 import type { Dogfight } from "./combat/Dogfight";
 import { loadDogfight } from "./combat/loadDogfight";
 import { useDogfight } from "./combat/useDogfight";
+import {
+  describeError,
+  openAgain,
+  recordFailure,
+  recordRetry,
+  takeFirstReason,
+} from "./failure";
 import { HeadUpDisplay } from "./hud/HeadUpDisplay";
 import { Menu } from "./menu/Menu";
 import { MouseHint } from "./menu/MouseHint";
@@ -42,51 +49,60 @@ const prepare = ({ renderer, camera }: RootState): void => {
   camera.removeFromParent();
 };
 
-/**
- * Draws through WebGL from here on, where WebGPU has failed.
- * @returns Whether that is still to be tried
- */
-const retryWithWebGL = (): boolean => {
-  const address = new URL(location.href);
+type Failure = { hasFailed: boolean; reasons: readonly string[] };
 
-  if (address.searchParams.get("renderer") === "webgl") return false;
+/** A picture that cannot be drawn says so and why, and leads back to the site. */
+class PictureBoundary extends Component<{ children: ReactNode }, Failure> {
+  override state: Failure = { hasFailed: false, reasons: [] };
 
-  address.searchParams.set("renderer", "webgl");
-  location.replace(address);
+  protected _firstReason: string | null = null;
 
-  return true;
-};
-
-/** A picture that cannot be drawn says so, and leads back to the site. */
-class PictureBoundary extends Component<{ children: ReactNode }> {
-  override state = { hasFailed: false, isLost: false };
-
-  static getDerivedStateFromError(): { hasFailed: boolean } {
+  static getDerivedStateFromError(): Partial<Failure> {
     return { hasFailed: true };
+  }
+
+  override componentDidMount(): void {
+    this._firstReason ??= takeFirstReason();
+    if (this._firstReason !== null) recordRetry(this._firstReason);
   }
 
   override componentDidCatch(error: unknown): void {
     console.warn("The dogfight broke.", error);
-    if (!retryWithWebGL()) this.setState({ isLost: true });
+    void this._giveUp(error);
   }
 
   override render(): ReactNode {
-    const { hasFailed, isLost } = this.state;
+    const { hasFailed, reasons } = this.state;
 
+    if (!hasFailed) return this.props.children;
     // It is black until the page is there again
-    if (hasFailed && !isLost) return null;
+    if (reasons.length === 0) return null;
 
-    return isLost ? (
+    return (
       <main className="panel">
         <h1>The jet does not start</h1>
         <p>This browser could not draw the dogfight, or lost its files.</p>
         <a className="key" href="/">
           Back to the hangar
         </a>
+        {reasons.map((reason) => (
+          <p key={reason} className="reason">
+            {reason}
+          </p>
+        ))}
       </main>
-    ) : (
-      this.props.children
     );
+  }
+
+  protected async _giveUp(error: unknown): Promise<void> {
+    if (await openAgain(error)) return;
+
+    const last = describeError(error);
+    const first = this._firstReason ?? takeFirstReason();
+    const reasons = first === null || first === last ? [last] : [first, last];
+
+    recordFailure(reasons);
+    this.setState({ reasons });
   }
 }
 
