@@ -7,7 +7,7 @@ import {
   type Scene,
 } from "three";
 import { ScreenMaterial } from "@/consoles/ScreenMaterial";
-import { loadModel } from "@/loading";
+import { loadModel, loadOwnModel } from "@/loading";
 import { FIRST_LEVEL, type JetLevel } from "@/quality";
 import { meshesOf } from "@/scene/meshesOf";
 import { once } from "@/scene/once";
@@ -46,7 +46,9 @@ const load = async (
   file: string,
   isFlying = false,
 ): Promise<JetModel> => {
-  const { scene, animations } = await loadModel(`/models/${file}.glb`);
+  // The parked jet and the flying one are joined differently
+  const read = isFlying ? loadOwnModel : loadModel;
+  const { scene, animations } = await read(`/models/${file}.glb`);
   const bayClip = animations.find(({ name }) => name === BAY_CLIP);
 
   // The first level is here before any other: its cockpit stands in for theirs
