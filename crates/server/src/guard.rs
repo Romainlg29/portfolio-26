@@ -15,6 +15,8 @@ const MOST_REMEMBERED: usize = 1000;
 const CONNECTING: Limit = Limit { at_once: 30.0, a_second: 0.5 };
 /// New pilots and new callsigns, each of which is written to the disk.
 const ENLISTING: Limit = Limit { at_once: 10.0, a_second: 1.0 / 60.0 };
+/// A page says once in a visit where its notices go.
+const SUBSCRIBING: Limit = Limit { at_once: 10.0, a_second: 1.0 / 60.0 };
 
 #[derive(Clone, Copy)]
 struct Limit {
@@ -61,6 +63,7 @@ struct Visitor {
     sockets: usize,
     connecting: Allowance,
     enlisting: Allowance,
+    subscribing: Allowance,
 }
 
 #[derive(Default)]
@@ -119,7 +122,10 @@ impl Guard {
         if let Some(address) = address {
             if visitors.known.len() >= MOST_REMEMBERED {
                 visitors.known.retain(|_, visitor| {
-                    visitor.sockets > 0 || !visitor.connecting.is_full(now) || !visitor.enlisting.is_full(now)
+                    visitor.sockets > 0
+                        || !visitor.connecting.is_full(now)
+                        || !visitor.enlisting.is_full(now)
+                        || !visitor.subscribing.is_full(now)
                 });
             }
 
@@ -127,6 +133,7 @@ impl Guard {
                 sockets: 0,
                 connecting: Allowance::new(CONNECTING, now),
                 enlisting: Allowance::new(ENLISTING, now),
+                subscribing: Allowance::new(SUBSCRIBING, now),
             });
 
             if visitor.sockets >= MOST_SOCKETS_EACH || !visitor.connecting.take(now) {
@@ -167,11 +174,19 @@ impl Guard {
 
 impl Pass {
     pub fn may_enlist(&self) -> bool {
+        self.take(|visitor| &mut visitor.enlisting)
+    }
+
+    pub fn may_subscribe(&self) -> bool {
+        self.take(|visitor| &mut visitor.subscribing)
+    }
+
+    fn take(&self, allowance: fn(&mut Visitor) -> &mut Allowance) -> bool {
         let mut visitors = self.guard.open();
 
         self.address
             .and_then(|address| visitors.known.get_mut(&address))
-            .is_none_or(|visitor| visitor.enlisting.take(Instant::now()))
+            .is_none_or(|visitor| allowance(visitor).take(Instant::now()))
     }
 }
 

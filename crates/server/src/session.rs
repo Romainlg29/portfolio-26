@@ -78,7 +78,9 @@ async fn serve(mut socket: WebSocket, lobby: Lobby, pass: Pass) {
         }
     };
 
-    if !say(&mut socket, &ToPilot::Welcome { pilot: pilot.clone(), token }).await {
+    let push_key = lobby.notices().public_key();
+
+    if !say(&mut socket, &ToPilot::Welcome { pilot: pilot.clone(), token, push_key }).await {
         return;
     }
 
@@ -265,6 +267,16 @@ impl Session {
 
                 return Ok(Some(ToPilot::Cancelled));
             }
+            FromPilot::Subscribe { endpoint } => {
+                let is_subscribed = self.subscribe(endpoint).await;
+
+                return Ok(Some(ToPilot::Subscribed { is_subscribed }));
+            }
+            FromPilot::Unsubscribe { endpoint } => {
+                self.lobby.records().unsubscribe(endpoint).await.map_err(unavailable)?;
+
+                return Ok(Some(ToPilot::Subscribed { is_subscribed: false }));
+            }
             FromPilot::Ready => self.act(Act::BeReady),
             FromPilot::Controls { number, controls } => self.act(Act::Control(number, controls)),
             FromPilot::SwitchWeapon => self.act(Act::SwitchWeapon),
@@ -274,6 +286,19 @@ impl Session {
         }
 
         Ok(None)
+    }
+
+    /// Never a refusal, as that would take a page out of the queue it is in.
+    async fn subscribe(&mut self, endpoint: String) -> bool {
+        if !self.lobby.notices().accepts(&endpoint) || !self.pass.may_subscribe() {
+            return false;
+        }
+
+        self.lobby.records().subscribe(self.pilot.id, endpoint).await.unwrap_or_else(|error| {
+            tracing::error!(%error);
+
+            false
+        })
     }
 
     fn act(&self, act: Act) {

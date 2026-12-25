@@ -39,6 +39,13 @@ pub enum FromPilot {
     },
     /// Neither waits nor hosts any more
     Cancel,
+    /// Wants a notice at that push service's address when somebody looks for a fight
+    Subscribe {
+        endpoint: String,
+    },
+    Unsubscribe {
+        endpoint: String,
+    },
     /// The page can show the fight
     Ready,
     Controls {
@@ -98,6 +105,11 @@ pub enum ToPilot {
         pilot: Pilot,
         /// Only for a new pilot. The page keeps it, and says it in its next hello
         token: Option<String>,
+        /// What a browser asks for before it lets this server send it notices
+        push_key: String,
+    },
+    Subscribed {
+        is_subscribed: bool,
     },
     Renamed {
         callsign: String,
