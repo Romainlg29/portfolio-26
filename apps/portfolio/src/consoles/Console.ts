@@ -1,4 +1,5 @@
 import { CanvasTexture, SRGBColorSpace, type Vector4 } from "three";
+import type { ScreenBox } from "@/desk";
 import { type ConsoleView, Painter } from "./Painter";
 import { CONSOLE_WIDTH, nextRegion, type Region, regionAt } from "./regions";
 import { caretPosition } from "./screens/caret";
@@ -186,6 +187,32 @@ export class Console {
     const { regions } = this._painter;
 
     return regions.find((region) => region.id === this._focusedId) ?? null;
+  }
+
+  /** Where a region is, as shares of the screen, or null for one not drawn. */
+  boxOf(id: string): ScreenBox | null {
+    const region = this._painter.regions.find((found) => found.id === id);
+
+    return region
+      ? {
+          left: region.x / CONSOLE_WIDTH,
+          right: (region.x + region.width) / CONSOLE_WIDTH,
+          top: region.y / this._height,
+          bottom: (region.y + region.height) / this._height,
+        }
+      : null;
+  }
+
+  /**
+   * Moves the slider the arrow keys are on by a step.
+   * @returns Whether they are on one
+   */
+  stepFocused(direction: 1 | -1): boolean {
+    const slide = this.focused?.slide;
+
+    slide?.step(direction);
+
+    return slide !== undefined;
   }
 
   type(query: string): void {

@@ -10,21 +10,21 @@ type LabelsState = {
   places: readonly LabelPlace[];
   /** The hardpoint whose store is being chosen */
   choosing: HardpointId | null;
-  /** Whether the settings are there, for the labels to keep clear of them */
-  arePanelsThere: boolean;
+  /** Whether the page has the labels, for the scene to run their lines */
+  areLabelsThere: boolean;
   place: (places: readonly LabelPlace[]) => void;
   choose: (id: HardpointId | null) => void;
-  reportPanels: (arePanelsThere: boolean) => void;
+  reportLabels: (areLabelsThere: boolean) => void;
 };
 
 /** The hardpoints' names over the jet, and the one being changed. */
 export const useLabels = create<LabelsState>()((set) => ({
   places: [],
   choosing: null,
-  arePanelsThere: false,
+  areLabelsThere: false,
   place: (places) => set({ places }),
   choose: (choosing) => set({ choosing }),
-  reportPanels: (arePanelsThere) => set({ arePanelsThere }),
+  reportLabels: (areLabelsThere) => set({ areLabelsThere }),
 }));
 
 /** The element the scene moves the end of, for a label. */

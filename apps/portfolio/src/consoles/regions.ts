@@ -1,3 +1,14 @@
+/** What a place that slides does, by a drag along it or by the arrow keys. */
+export type Slide = {
+  /** Its track, from its least to its most, in the console's units */
+  from: number;
+  to: number;
+  /** Goes to a share of the track, 0 to 1 */
+  moveTo: (share: number) => void;
+  /** Goes a little one way */
+  step: (direction: 1 | -1) => void;
+};
+
 /** A place on a console that can be pressed, in the console's own units. */
 export type Region = {
   id: string;
@@ -9,6 +20,8 @@ export type Region = {
   shownFrom: number;
   shownTo: number;
   activate: () => void;
+  /** For one that slides rather than being pressed */
+  slide?: Slide;
 };
 
 /** Every console is this many units wide; its height follows its screen. */
@@ -45,6 +58,10 @@ export const regionAt = (
 
   return null;
 };
+
+/** How far along a slide's track a point of the mesh is, 0 to 1. */
+export const shareAlong = ({ from, to }: Slide, across: number): number =>
+  Math.min(Math.max((across * CONSOLE_WIDTH - from) / (to - from), 0), 1);
 
 /** The region `step` places after one, going round; the first when none is. */
 export const nextRegion = (

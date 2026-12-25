@@ -1,2 +1,3 @@
+export { BenchKeys } from "./bench/BenchKeys";
 export { CockpitPanel } from "./cockpit/CockpitPanel";
-export { JetSettingsPanel } from "./JetSettingsPanel";
+export { HardpointPanel } from "./HardpointPanel";

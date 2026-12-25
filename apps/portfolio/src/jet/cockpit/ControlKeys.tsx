@@ -1,5 +1,6 @@
 import { useFlight } from "@aeronautic/core/react";
 import { type ChangeEvent, type FC, useCallback, useMemo } from "react";
+import { MAXIMUM_THROTTLE } from "../engines";
 import { useJetSettings } from "../settings";
 import { hold, letGo, press, turnTo } from "./actions";
 import type { Control } from "./controls";
@@ -75,7 +76,7 @@ const ThrottleKey: FC<{ control: Control }> = ({ control }) => {
       type="range"
       aria-label={control.label}
       min={0}
-      max={1}
+      max={MAXIMUM_THROTTLE}
       step={0.05}
       value={throttle}
       onChange={move}

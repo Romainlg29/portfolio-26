@@ -124,6 +124,32 @@ const locate = (
   return into.copy(corner).applyMatrix4(mesh.matrixWorld);
 };
 
+/** A part of a screen, as shares of its width and its height, going down. */
+export type ScreenBox = {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+};
+
+const WHOLE: ScreenBox = { left: 0, top: 0, right: 1, bottom: 1 };
+
+/** The four corners of a part of a screen in the scene, going round it. */
+export const screenCorners = (
+  mesh: Mesh,
+  { left, top, right, bottom }: ScreenBox = WHOLE,
+): Vector3[] => {
+  mesh.updateWorldMatrix(true, false);
+  locate(mesh, 0, 0, origin);
+  locate(mesh, 1, 0, across).sub(origin);
+  locate(mesh, 0, 1, down).sub(origin);
+
+  const at = (column: number, row: number): Vector3 =>
+    origin.clone().addScaledVector(across, column).addScaledVector(down, row);
+
+  return [at(left, top), at(right, top), at(right, bottom), at(left, bottom)];
+};
+
 /** Where a screen is in the scene, by the corners of its coordinates. */
 export const placeScreen = (mesh: Mesh) => {
   mesh.updateWorldMatrix(true, false);

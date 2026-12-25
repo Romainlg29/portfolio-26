@@ -10,6 +10,7 @@ import {
 } from "three";
 import {
   attribute,
+  cameraWorldMatrix,
   materialReference,
   mix,
   normalLocal,
@@ -22,6 +23,7 @@ import {
   vec3,
 } from "three/tsl";
 import { MeshStandardNodeMaterial, type Node } from "three/webgpu";
+import { engineGlow } from "@/hangar/engineGlow";
 import {
   plainColor,
   plainNormals,
@@ -103,14 +105,18 @@ const createNodes = () => {
     bumps(),
     own("_bumpScale", "vec2"),
   ) as unknown as Node<"vec3">;
-  const lampLight = color.mul(surface.z).mul(own("_lampColor", "vec3"));
+  const bent = normal.add(edgeError()).normalize();
+  const flames = engineGlow(bent.transformDirection(cameraWorldMatrix), true);
+  const lampLight = color.mul(
+    own("_lampColor", "vec3").mul(surface.z).add(flames),
+  );
 
   return {
     color,
     roughness: relief.y.mul(paint.a),
     metalness: relief.z.mul(surface.x),
     openness: varying(surface.y.mul(surface.w.mul(bayOpening).oneMinus())),
-    normal: normal.add(edgeError()).normalize(),
+    normal: bent,
     lampLight,
     /** For what glows by itself too, a button's legend */
     glow: ownTexture("_glowMap").rgb.mul(own("_glow", "vec3")).add(lampLight),

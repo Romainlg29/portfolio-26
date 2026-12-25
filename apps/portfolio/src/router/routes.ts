@@ -33,7 +33,8 @@ export const routes: readonly Route[] = [
   station("/articles", "Articles", "console", "articles"),
   station("/about", "About", "console", "about"),
   station("/contact", "Contact", "console", "contact"),
-  station("/jet", "Jet", "jet", "aircraft"),
+  station("/bench", "Test bench", "console", "aircraft"),
+  station("/jet", "Jet", "jet"),
   station("/doors", "Doors", "doors"),
   station("/cockpit", "Cockpit", "cockpit"),
 ];
@@ -69,6 +70,9 @@ export const pagePath = (page: PageName, slug?: string): string => {
     : `${route.path}/${encodeURIComponent(slug)}`;
 };
 
-/** One level up: a project's list, then the desk. */
-export const parentPath = (route: Route): string =>
-  route.page !== null && route.slug !== null ? pagePath(route.page) : "/";
+/** One level up: a project's list, the jet from its seat, then the desk. */
+export const parentPath = ({ station: name, page, slug }: Route): string => {
+  if (name === "cockpit") return "/jet";
+
+  return page !== null && slug !== null ? pagePath(page) : "/";
+};

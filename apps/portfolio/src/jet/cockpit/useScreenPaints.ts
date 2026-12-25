@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo } from "react";
 import type { Console } from "@/consoles";
+import { onEngineReadings, useEngines } from "../engines";
 import { useLoadout } from "../hardpoints";
 import { flight, useJetSettings } from "../settings";
 import { useBlueprint } from "../useBlueprint";
@@ -55,6 +56,10 @@ export const useScreenPaints = (
       }),
       useJetSettings.subscribe(refresh),
       useLoadout.subscribe(refresh),
+      useEngines.subscribe(refresh),
+      onEngineReadings(() => {
+        if (showsTheStick(useCockpit.getState().page)) wide.refresh();
+      }),
       flight.subscribe(() => {
         const { page, smallPage } = useCockpit.getState();
 

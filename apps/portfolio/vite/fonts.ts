@@ -1,27 +1,54 @@
-import type { HtmlTagDescriptor, Plugin } from "vite";
+import type { Plugin } from "vite";
+import { addLinksOf, addToHead, type PageLink } from "./viewLinks.ts";
 
-/** What both the text and the consoles are written with. */
-const TYPEFACES =
-  /(?:b612(?:-mono)?-latin-400|courier-prime-latin-(?:400|700))-normal-[\w-]+\.woff2$/;
+/** What the consoles and the hangar's page are written with. */
+const HANGAR_TYPEFACES = /\/b612(?:-mono)?-latin-400-normal-[\w-]+\.woff2$/;
+/** What the text is typed with. */
+const TEXT_TYPEFACES =
+  /\/courier-prime-latin-(?:400|700)-normal-[\w-]+\.woff2$/;
 
-/** Asks for the typefaces with the page, so the text is never set twice. */
+const linksTo = (files: readonly string[], typefaces: RegExp): PageLink[] =>
+  files
+    .filter((file) => typefaces.test(file))
+    .map((file) => ({
+      rel: "preload",
+      href: `/${file}`,
+      as: "font",
+      type: "font/woff2",
+    }));
+
+/** The same for a browser without scripts, which only shows the text. */
+const withoutScripts = (links: readonly PageLink[]): string =>
+  `<noscript>${links
+    .map(
+      ({ rel, href, as, type }) =>
+        `<link rel="${rel}" href="${href}" as="${as}" type="${type}" crossorigin />`,
+    )
+    .join("")}</noscript>`;
+
+/**
+ * Asks for a view's own typefaces with the page, so no line is set twice, and
+ * for none of the other's.
+ */
 export const preloadedFonts = (): Plugin => ({
   name: "portfolio:fonts",
   transformIndexHtml: {
     order: "post",
-    handler: (_html, { bundle }) =>
-      Object.keys(bundle ?? {})
-        .filter((file) => TYPEFACES.test(file))
-        .map((file): HtmlTagDescriptor => ({
-          tag: "link",
-          attrs: {
-            rel: "preload",
-            href: `/${file}`,
-            as: "font",
-            type: "font/woff2",
-            crossorigin: "",
-          },
-          injectTo: "head-prepend",
-        })),
+    handler: (html, { bundle }) => {
+      if (!bundle) return html;
+
+      const files = Object.keys(bundle);
+      const textLinks = linksTo(files, TEXT_TYPEFACES);
+      const withHangar = addLinksOf(
+        "hangar",
+        html,
+        linksTo(files, HANGAR_TYPEFACES),
+      );
+
+      return addToHead(
+        addLinksOf("text", withHangar, textLinks),
+        withoutScripts(textLinks),
+      );
+    },
   },
 });

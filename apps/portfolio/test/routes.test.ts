@@ -39,4 +39,8 @@ describe("parentPath", () => {
     expect(parentPath(matchRoute("/projects/earthkit"))).toBe("/projects");
     expect(parentPath(matchRoute("/projects"))).toBe("/");
   });
+
+  it("climbs down from the cockpit beside the jet", () => {
+    expect(parentPath(matchRoute("/cockpit"))).toBe("/jet");
+  });
 });

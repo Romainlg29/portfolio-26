@@ -1,4 +1,4 @@
-import { CONSOLE_WIDTH, type Region } from "./regions";
+import { CONSOLE_WIDTH, type Region, type Slide } from "./regions";
 import { type Shade, shades } from "./theme";
 
 type TextOptions = {
@@ -185,8 +185,8 @@ export class Painter {
     context.stroke();
   }
 
-  /** Makes a place that can be pressed. */
-  press(id: string, box: Box, activate: () => void): void {
+  /** Makes a place that can be pressed, or that slides under a drag. */
+  press(id: string, box: Box, activate: () => void, slide?: Slide): void {
     const y = box.y - this._offset;
 
     this.regions.push({
@@ -196,6 +196,7 @@ export class Painter {
       shownFrom: y,
       shownTo: y + box.height,
       activate,
+      slide,
     });
   }
 

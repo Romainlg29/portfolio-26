@@ -13,6 +13,8 @@ export type Tile = {
   value: string | null;
   isOn: boolean;
   textSize?: number;
+  /** Whether it is written as the page's words are, not as a dial's */
+  isPlain?: boolean;
   activate: () => void;
 };
 
@@ -22,9 +24,34 @@ export type Page = {
   paint: (painter: Painter) => void;
 };
 
+/** Left clear on each side of a tile's text, of the tile's width. */
+const MARGIN_SHARE = 0.06;
+
+/** The size a tile's text is written at: its own, or as much as there is room for. */
+const fitText = (
+  painter: Painter,
+  text: string,
+  { size, isMono }: { size: number; isMono: boolean },
+  width: number,
+): number => {
+  const room = width * (1 - MARGIN_SHARE * 2);
+  const wide = painter.measure(text, { size, isMono });
+
+  return wide > room ? (size * room) / wide : size;
+};
+
 /** Draws a tile, brighter under the pointer, and makes it answer. */
 export const paintTile = (painter: Painter, tile: Tile): void => {
-  const { id, box, text, value, isOn, textSize = 12, activate } = tile;
+  const {
+    id,
+    box,
+    text,
+    value,
+    isOn,
+    textSize = 12,
+    isPlain = false,
+    activate,
+  } = tile;
   const isActive = painter.isActive(id);
   const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   const shade = isActive || isOn ? "bright" : "body";
@@ -33,18 +60,26 @@ export const paintTile = (painter: Painter, tile: Tile): void => {
   else if (isOn) painter.fillBox(box, "faint");
   painter.outline(box, isActive ? "bright" : isOn ? "body" : "line");
 
-  const style = { size: textSize, isMono: true, align: "center" } as const;
+  const isMono = !isPlain;
+  const fit = (words: string, size: number) =>
+    ({
+      size: fitText(painter, words, { size, isMono }, box.width),
+      isMono,
+      align: "center",
+    }) as const;
 
   if (value === null) {
-    painter.text(text, middle.x, middle.y + 0.5, { ...style, shade });
+    painter.text(text, middle.x, middle.y + 0.5, {
+      ...fit(text, textSize),
+      shade,
+    });
   } else {
     painter.text(text, middle.x, middle.y - textSize * 0.6, {
-      ...style,
-      size: textSize * 0.8,
-      shade: "dim",
+      ...fit(text, textSize * 0.8),
+      shade: isActive || isPlain ? "body" : "dim",
     });
     painter.text(value, middle.x, middle.y + textSize * 0.7, {
-      ...style,
+      ...fit(value, textSize),
       shade,
     });
   }

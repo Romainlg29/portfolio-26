@@ -1,6 +1,7 @@
 import { globSync } from "node:fs";
 import type { Plugin, Rolldown } from "vite";
 import { describeAsset } from "./assets.ts";
+import { addLinksOf, type PageLink } from "./viewLinks.ts";
 
 /** What the first picture of the hangar is made of. */
 const FIRST_FILES = [
@@ -9,12 +10,10 @@ const FIRST_FILES = [
 ];
 const HANGAR_CODE = /\/shell\/mount\.tsx$/;
 
-type Link = { rel: string; href: string; as?: string };
-
 const isHangar = (file: Rolldown.OutputAsset | Rolldown.OutputChunk) =>
   file.type === "chunk" && HANGAR_CODE.test(file.facadeModuleId ?? "");
 
-const codeLinks = (bundle: Rolldown.OutputBundle): Link[] => {
+const codeLinks = (bundle: Rolldown.OutputBundle): PageLink[] => {
   const chunk = Object.values(bundle).find((file) => isHangar(file)) as
     | Rolldown.OutputChunk
     | undefined;
@@ -23,16 +22,6 @@ const codeLinks = (bundle: Rolldown.OutputBundle): Link[] => {
     .filter((file) => file !== undefined)
     .map((file) => ({ rel: "modulepreload", href: `/${file}` }));
 };
-
-/** Written in the page: the text, for its part, asks for none of it. */
-const addLinks = (links: readonly Link[]): string =>
-  `if (document.documentElement.dataset.view === "hangar") {
-  for (const link of ${JSON.stringify(links)}) {
-    document.head.append(
-      Object.assign(document.createElement("link"), link, { crossOrigin: "anonymous" }),
-    );
-  }
-}`;
 
 /**
  * Asks for the hangar's code and files with the page, when the page is to show
@@ -48,25 +37,18 @@ export const hangarPreloads = (): Plugin => {
     },
     transformIndexHtml: {
       order: "post",
-      handler: (_html, { bundle }) => {
-        if (!bundle) return [];
+      handler: (html, { bundle }) => {
+        if (!bundle) return html;
 
         const files = globSync(FIRST_FILES, { cwd: folder })
           .toSorted()
-          .map((path): Link => ({
+          .map((path): PageLink => ({
             rel: "preload",
             href: describeAsset(folder, path).url,
             as: "fetch",
           }));
 
-        return [
-          {
-            tag: "script",
-            children: addLinks([...codeLinks(bundle), ...files]),
-            // After the one that chooses the view
-            injectTo: "head",
-          },
-        ];
+        return addLinksOf("hangar", html, [...codeLinks(bundle), ...files]);
       },
     },
   };

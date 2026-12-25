@@ -13,6 +13,7 @@ import { useCaret } from "./useCaret";
 import { useConsole } from "./useConsole";
 import { useConsoleKeys } from "./useConsoleKeys";
 import { useConsolePointer } from "./useConsolePointer";
+import { useMonitorOutlines } from "./useMonitorOutlines";
 import { placeMonitor } from "./useScreenOf";
 import { useShownPage } from "./useShownPage";
 
@@ -34,15 +35,14 @@ export const Monitor: FC<{ side: MonitorSide; children: ReactNode }> = ({
   useLayoutEffect(() => placeMonitor(side, placeScreen(mesh)), [side, mesh]);
   useConsoleKeys(screen, isBeingRead);
   useCaret(screen, material, isBeingRead);
+  useMonitorOutlines(side, mesh, screen);
 
   const handlers = useConsolePointer({
     screen,
     material,
+    page: shown,
     isOpen: isAtConsole,
-    onOpen: useCallback(
-      () => navigate(pagePath(shown === "aircraft" ? "github" : shown)),
-      [shown],
-    ),
+    onOpen: useCallback(() => navigate(pagePath(shown)), [shown]),
   });
   const monitor = useMemo(
     () => ({ console: screen, page: shown }),

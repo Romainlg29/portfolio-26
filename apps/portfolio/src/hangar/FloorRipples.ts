@@ -5,117 +5,189 @@ import {
   RepeatWrapping,
 } from "three";
 
-const TEXELS = 128;
+const TEXELS = 256;
 const COUNT = TEXELS * TEXELS;
-/** How many times noise is smoothed for each size of ripple, small to large. */
-const SMOOTHINGS = [2, 5, 14] as const;
-/** Of a slope's or a sheen's spread, what fills a byte. */
+const TURN = Math.PI * 2;
+/** Of a slope's or a haze's spread, what fills a byte. */
 const BYTE_SPREAD = 3;
 
+/** Plane waves summed into a tile, each a whole number of times across it. */
+type Swell = {
+  waves: number;
+  /** Times across the tile, at least and at most */
+  slowest: number;
+  fastest: number;
+  /** How fast they weaken as they shorten: a power of their number */
+  fall: number;
+  /** How much longer they are down the tile than across, as a trowel goes */
+  stretch: number;
+};
+
+/** Long and smooth: a short wave would fold a reflection over itself. */
+const HEIGHTS: Swell = {
+  waves: 22,
+  slowest: 1,
+  fastest: 6,
+  fall: 2,
+  stretch: 1.6,
+};
+/** Where the polish is a little duller, in clouds. */
+const HAZE: Swell = {
+  waves: 40,
+  slowest: 3,
+  fastest: 48,
+  fall: 0.4,
+  stretch: 2.6,
+};
+
+const SCRATCHES = 80;
+/** Their length at least and what may be added, as shares of the tile. */
+const SCRATCH_LENGTH = { least: 0.08, more: 0.35 };
+
+type Random = () => number;
+
 /** The same floor at each visit. */
-const createNoise = (): Float32Array => {
+const createRandom = (): Random => {
   let state = 7;
 
-  return Float32Array.from({ length: COUNT }, () => {
+  return () => {
     state = (state * 16807) % 2147483647;
 
-    return state / 2147483647 - 0.5;
-  });
+    return state / 2147483647;
+  };
 };
 
 const wrap = (place: number): number => (place + TEXELS) % TEXELS;
 
 /** Brings a tile's spread to 1. */
 const level = (tile: Float32Array): Float32Array => {
-  const spread = Math.sqrt(
-    tile.reduce((sum, value) => sum + value * value, 0) / COUNT,
-  );
+  let sum = 0;
 
-  return tile.map((value) => value / spread);
+  for (let i = 0; i < COUNT; i += 1) sum += tile[i]! * tile[i]!;
+
+  const spread = Math.sqrt(sum / COUNT);
+
+  for (let i = 0; i < COUNT; i += 1) tile[i]! /= spread;
+
+  return tile;
 };
 
-/** The sum of the texels a step away on both sides, the first one times a sign. */
-const addSides = (
-  source: Float32Array,
-  target: Float32Array,
-  step: { x: number; y: number },
-  sign: 1 | -1,
+/** Adds one plane wave, by products: a sine a texel would hold up the load. */
+const addWave = (
+  tile: Float32Array,
+  { across, down }: { across: number; down: number },
+  { size, phase }: { size: number; phase: number },
 ): void => {
+  const sines = new Float32Array(TEXELS);
+  const cosines = new Float32Array(TEXELS);
+
+  for (let x = 0; x < TEXELS; x += 1) {
+    const angle = (TURN * across * x) / TEXELS + phase;
+
+    sines[x] = Math.sin(angle) * size;
+    cosines[x] = Math.cos(angle) * size;
+  }
+
   for (let y = 0; y < TEXELS; y += 1) {
+    const angle = (TURN * down * y) / TEXELS;
+    const sine = Math.sin(angle);
+    const cosine = Math.cos(angle);
     const row = y * TEXELS;
-    const before = wrap(y - step.y) * TEXELS;
-    const after = wrap(y + step.y) * TEXELS;
 
     for (let x = 0; x < TEXELS; x += 1) {
-      target[row + x]! +=
-        source[before + wrap(x - step.x)]! * sign +
-        source[after + wrap(x + step.x)]!;
+      tile[row + x]! += sines[x]! * cosine + cosines[x]! * sine;
     }
   }
 };
 
-const ACROSS = { x: 1, y: 0 };
-const DOWN = { x: 0, y: 1 };
-
-const smooth = (source: Float32Array): Float32Array => {
-  const target = source.map((value) => value * 4);
-
-  addSides(source, target, ACROSS, 1);
-  addSides(source, target, DOWN, 1);
-
-  return target.map((value) => value / 8);
-};
-
-const slopesOf = (
-  heights: Float32Array,
-  step: { x: number; y: number },
+const createSwell = (
+  { waves, slowest, fastest, fall, stretch }: Swell,
+  random: Random,
 ): Float32Array => {
-  const slopes = new Float32Array(COUNT);
+  const tile = new Float32Array(COUNT);
 
-  addSides(heights, slopes, step, -1);
+  for (let i = 0; i < waves; i += 1) {
+    const times = slowest * (fastest / slowest) ** ((i + 0.5) / waves);
+    const angle = random() * TURN;
+    const across = Math.round(Math.cos(angle) * times);
+    const down = Math.round((Math.sin(angle) * times) / stretch);
 
-  return level(slopes);
-};
+    if (across === 0 && down === 0) continue;
 
-/** Ripples of a few sizes, each as steep as the others. */
-const createHeights = (): Float32Array => {
-  const heights = new Float32Array(COUNT);
-  let noise = createNoise();
-  let done = 0;
-
-  for (const smoothings of SMOOTHINGS) {
-    for (; done < smoothings; done += 1) {
-      noise = smooth(noise);
-    }
-
-    const ripples = level(noise);
-    const size = Math.sqrt(smoothings);
-
-    for (let i = 0; i < COUNT; i += 1) heights[i]! += ripples[i]! * size;
+    addWave(
+      tile,
+      { across, down },
+      { size: Math.hypot(across, down) ** -fall, phase: random() * TURN },
+    );
   }
 
-  return level(heights);
+  return level(tile);
+};
+
+/** Hairlines, from a trolley or a boot: how dull each texel is, 0 to 1. */
+const createScratches = (random: Random): Float32Array => {
+  const tile = new Float32Array(COUNT);
+
+  for (let i = 0; i < SCRATCHES; i += 1) {
+    const angle = random() * TURN;
+    const length =
+      (SCRATCH_LENGTH.least + SCRATCH_LENGTH.more * random() ** 3) * TEXELS;
+    const depth = 0.25 + 0.75 * random() ** 2;
+    const bow = (random() - 0.5) * 0.3;
+    let x = random() * TEXELS;
+    let y = random() * TEXELS;
+
+    for (let step = 0; step < length; step += 1) {
+      const share = step / length;
+      const heading = angle + bow * share;
+      const texel = wrap(Math.floor(y)) * TEXELS + wrap(Math.floor(x));
+
+      x = wrap(x + Math.cos(heading));
+      y = wrap(y + Math.sin(heading));
+      // Both its ends come out of nothing
+      tile[texel] = Math.max(tile[texel]!, depth * Math.sin(share * Math.PI));
+    }
+  }
+
+  return tile;
 };
 
 const toByte = (spread: number): number =>
   Math.min(255, Math.max(0, Math.round((spread / BYTE_SPREAD) * 127 + 128)));
 
 /**
- * A tile of small ripples: their slopes across and down, then how dull they
- * are. The floor's own bumps are three steps of a byte high, and so gave its
- * reflection the edges of their compression.
+ * A tile of a polished floor: how its long waves lean across and down, then
+ * how hazy it is, then its scratches. The floor's own bumps are three steps of
+ * a byte high, and so gave its reflection the edges of their compression.
  */
 export const createRipples = (): DataTexture => {
-  const heights = createHeights();
-  const across = slopesOf(heights, ACROSS);
-  const down = slopesOf(heights, DOWN);
+  const random = createRandom();
+  const heights = createSwell(HEIGHTS, random);
+  const haze = createSwell(HAZE, random);
+  const scratches = createScratches(random);
+  const across = new Float32Array(COUNT);
+  const down = new Float32Array(COUNT);
+
+  for (let y = 0; y < TEXELS; y += 1) {
+    const row = y * TEXELS;
+
+    for (let x = 0; x < TEXELS; x += 1) {
+      const height = heights[row + x]!;
+
+      across[row + x] = heights[row + wrap(x + 1)]! - height;
+      down[row + x] = heights[wrap(y + 1) * TEXELS + x]! - height;
+    }
+  }
+
+  const slopesAcross = level(across);
+  const slopesDown = level(down);
   const bytes = new Uint8Array(COUNT * 4);
 
   for (let i = 0; i < COUNT; i += 1) {
-    bytes[i * 4] = toByte(across[i]!);
-    bytes[i * 4 + 1] = toByte(down[i]!);
-    bytes[i * 4 + 2] = toByte(heights[i]!);
-    bytes[i * 4 + 3] = 255;
+    bytes[i * 4] = toByte(slopesAcross[i]!);
+    bytes[i * 4 + 1] = toByte(slopesDown[i]!);
+    bytes[i * 4 + 2] = toByte(haze[i]!);
+    bytes[i * 4 + 3] = Math.round(scratches[i]! * 255);
   }
 
   const ripples = new DataTexture(bytes, TEXELS, TEXELS);

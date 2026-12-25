@@ -10,6 +10,7 @@ export {
 } from "./pageConsoles";
 export type { Painter } from "./Painter";
 export { paintFrame } from "./screens/frame";
+export type { Slide } from "./regions";
 export { layout } from "./theme";
 export { useConsole } from "./useConsole";
 export { useScreenOf } from "./useScreenOf";

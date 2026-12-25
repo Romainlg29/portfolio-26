@@ -4,7 +4,10 @@ import { pagePath, routes } from "@/router";
 export type Command = { name: string; path: string };
 
 const commands: readonly Command[] = [
-  ...routes.map(({ title, path }) => ({ name: title.toLowerCase(), path })),
+  // The doors are kept for later: nothing leads there yet
+  ...routes
+    .filter(({ station }) => station !== "doors")
+    .map(({ title, path }) => ({ name: title.toLowerCase(), path })),
   ...projects.map(({ name, slug }) => ({
     name: name.toLowerCase(),
     path: pagePath("projects", slug),

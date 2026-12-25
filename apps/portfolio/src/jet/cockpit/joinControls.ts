@@ -1,16 +1,14 @@
 import {
   Box3,
   type Bone,
-  BufferAttribute,
   type Mesh,
   type MeshStandardMaterial,
   type Object3D,
   Skeleton,
-  SkinnedMesh,
 } from "three";
 import { finishKey } from "../JetMaterial";
 import { partIn } from "../joinByFinish";
-import { joinGeometry, type JoinedPart } from "../joinGeometry";
+import { type BoundPart, joinToBones } from "../joinToBones";
 import { lightOn } from "../partLight";
 import { ControlMaterial } from "./ControlMaterial";
 
@@ -67,29 +65,6 @@ const growTouchBox = (control: Object3D, mesh: Mesh): void => {
   extras.touchBox = (extras.touchBox ?? new Box3()).union(box);
 };
 
-/** Binds each part whole to the control it turns with. */
-const bindParts = (
-  parts: readonly (JoinedPart & { bone: number })[],
-): { bones: Uint8Array; weights: Uint8Array } => {
-  const counts = parts.map(
-    ({ mesh }) => mesh.geometry.attributes.position!.count,
-  );
-  const points = counts.reduce((sum, count) => sum + count, 0);
-  const bones = new Uint8Array(points * 4);
-  const weights = new Uint8Array(points * 4);
-  let start = 0;
-
-  for (const [index, { bone }] of parts.entries()) {
-    for (let i = start; i < start + counts[index]!; i += 1) {
-      bones[i * 4] = bone;
-      weights[i * 4] = 255;
-    }
-    start += counts[index]!;
-  }
-
-  return { bones, weights };
-};
-
 /**
  * Joins the cockpit's controls by finish, each part bound to its own `CTRL_`
  * node as skin is to a bone: thirty switches that move by themselves are a
@@ -102,7 +77,7 @@ export const joinControls = (
   meshes: readonly Mesh[],
 ): void => {
   const controls = [...new Set(meshes.map((mesh) => controlOf(mesh)!))];
-  const groups = new Map<string, (JoinedPart & { bone: number })[]>();
+  const groups = new Map<string, BoundPart[]>();
 
   if (controls.length === 0) return;
 
@@ -123,17 +98,10 @@ export const joinControls = (
   const skeleton = new Skeleton(controls as Bone[]);
 
   for (const parts of groups.values()) {
-    const { bones, weights } = bindParts(parts);
-    const geometry = joinGeometry(parts);
     const source = parts[0]!.mesh.material as MeshStandardMaterial;
-    const joined = new SkinnedMesh(geometry, new ControlMaterial(source));
+    const material = new ControlMaterial(source);
 
-    geometry.setAttribute("skinIndex", new BufferAttribute(bones, 4));
-    geometry.setAttribute("skinWeight", new BufferAttribute(weights, 4, true));
-    joined.name = `CKPT_Controls_${source.name}`;
-    // Its bounds would be those of the pose it was joined in
-    joined.frustumCulled = false;
-    model.add(joined);
-    joined.bind(skeleton, model.matrixWorld.clone());
+    joinToBones(model, parts, skeleton, material).name =
+      `CKPT_Controls_${source.name}`;
   }
 };

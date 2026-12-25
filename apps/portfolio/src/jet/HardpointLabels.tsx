@@ -110,14 +110,14 @@ const Line: FC<{ id: string }> = ({ id }) => (
  */
 export const HardpointLabels: FC = () => {
   const places = useLabels((state) => state.places);
-  const reportPanels = useLabels((state) => state.reportPanels);
+  const reportLabels = useLabels((state) => state.reportLabels);
 
   useHardpointKeys();
   useEffect(() => {
-    reportPanels(true);
+    reportLabels(true);
 
-    return () => reportPanels(false);
-  }, [reportPanels]);
+    return () => reportLabels(false);
+  }, [reportLabels]);
 
   return (
     <div className="hardpoints">

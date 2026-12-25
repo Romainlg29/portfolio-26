@@ -51,9 +51,17 @@ describe("the pages", () => {
     }
 
     for (const path of paths) {
-      if (/^\/(?:jet|doors|cockpit)$/.test(path)) continue;
+      if (/^\/(?:jet|bench|doors|cockpit)$/.test(path)) continue;
       expect(linked).toContain(path);
     }
+  });
+
+  it("lead to the doors from nowhere, for as long as nothing is there", () => {
+    const leading = pages
+      .filter(({ path }) => path !== "/doors")
+      .filter(({ text }) => text.includes('href="/doors'));
+
+    expect(leading).toEqual([]);
   });
 
   it("say what they are in data a search engine can read", () => {
@@ -113,7 +121,9 @@ describe("the files for machines", () => {
     expect(sitemap).toContain(
       `<loc>${profile.siteUrl}/projects/earthkit</loc>`,
     );
-    expect(sitemap).not.toContain("/cockpit");
+    for (const place of ["/cockpit", "/bench", "/doors"]) {
+      expect(sitemap).not.toContain(place);
+    }
     expect(renderRobots()).toContain(`Sitemap: ${profile.siteUrl}/sitemap.xml`);
     expect(renderFeed()).toMatch(/^<\?xml[\s\S]*<rss[\s\S]*<\/rss>\n$/);
   });

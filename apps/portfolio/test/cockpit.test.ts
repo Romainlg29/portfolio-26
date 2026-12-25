@@ -69,7 +69,7 @@ describe("the controls", () => {
     expect(flight.values.roll).toBe(1);
     expect(flight.values.pitch).toBe(-1);
     turnTo(controlNamed("throttle"), 1.7);
-    expect(flight.values.throttle).toBe(1);
+    expect(flight.values.throttle).toBe(1.1);
     letGo();
     expect(useCockpit.getState().isLetGo).toBe(true);
   });

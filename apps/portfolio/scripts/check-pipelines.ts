@@ -1,15 +1,22 @@
-// Fails if the hangar makes a pipeline while it is visited: `pnpm check:pipelines [address]`.
-// A pipeline made as something is first drawn holds the picture still, for up to a second.
-// Build and serve the site first. A machine with no graphics card needs a longer QUIET_SECONDS.
+// Fails if the hangar makes a pipeline while it is visited, which holds the picture still.
+// Build and serve the site first, then `pnpm check:pipelines [address]`.
+// With no graphics card: QUIET_SECONDS=10, CHROME_FLAGS=--force-prefers-reduced-motion.
 import { type Page, withPage } from "./browser.ts";
 
 const [, , address = "http://localhost:4173"] = process.argv;
 const QUIET_MILLISECONDS = Number(process.env.QUIET_SECONDS ?? 5) * 1000;
 const LONGEST_WAIT_MILLISECONDS = 240_000;
 const STEP_MILLISECONDS = 250;
-const SIZE = { width: 480, height: 270 };
+/** Small, to be quick, but with room for the names round the jet. */
+const SIZE = { width: 640, height: 480 };
 
+/** The jet's front, bay and rear. */
+const SIDES = 3;
+
+/** The jet twice: as it stands, then as the bench leaves it, engines lit. */
 const VISITS = [
+  "/jet",
+  "/bench",
   "/jet",
   "/cockpit",
   "/doors",
@@ -116,9 +123,28 @@ const goTo = async (page: Page, path: string): Promise<void> => {
   await look(page);
 };
 
-/** Presses all there is to press on the jet's panel, one after the other. */
+/** Runs in the page: a press, or a slider to its end as a hand would. */
+const pressOne = (control: HTMLButtonElement | HTMLInputElement | null) => {
+  if (!(control instanceof HTMLInputElement)) {
+    control?.click();
+
+    return;
+  }
+
+  // React only hears of a value that is set past its own setter
+  Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    "value",
+  )!.set!.call(control, control.max);
+  control.dispatchEvent(new Event("input", { bubbles: true }));
+};
+
+/**
+ * Presses all there is to press on the test bench, one after the other, and
+ * pushes its sliders to their end: the throttle goes to the afterburner.
+ */
 const pressAll = async (page: Page): Promise<void> => {
-  const controls = `[...document.querySelectorAll(".panel :is(button, input):not(:disabled)")]`;
+  const controls = `[...document.querySelectorAll(".bench-keys :is(button, input)")]`;
 
   // Its code is only fetched now
   await waitFor(page, `${controls}.length > 0`);
@@ -127,15 +153,51 @@ const pressAll = async (page: Page): Promise<void> => {
 
   console.log(`  pressing ${count} controls`);
   for (let index = 0; index < count; index += 1) {
-    await page.evaluate(`${controls}[${index}]?.click()`);
+    await page.evaluate(
+      `(${pressOne.toString()})(${controls}[${index}] ?? null)`,
+    );
+    await look(page);
+  }
+};
+
+/** Hangs all there is under a wing, one load after the other. */
+const hangAll = async (page: Page): Promise<void> => {
+  const label = `document.querySelector(".hardpoint[aria-expanded]")`;
+  const loads = `[...document.querySelectorAll(".store-choice [aria-pressed]")]`;
+  const click = async (control: string) => {
+    await page.evaluate(`${control}?.click()`);
+    await look(page);
+  };
+
+  await waitFor(page, `${label} !== null`);
+  await click(label);
+
+  const count = await page.evaluate<number>(`${loads}.length`);
+
+  console.log(`  hanging ${count} loads`);
+  for (let index = 0; index < count; index += 1) {
+    await click(`${loads}[${index}]`);
+    // The choice has shut its list
+    if (index < count - 1) await click(label);
+  }
+};
+
+/** Goes all the way round the jet. */
+const goRound = async (page: Page): Promise<void> => {
+  for (let side = 0; side < SIDES; side += 1) {
+    await page.evaluate(
+      `dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }))`,
+    );
     await look(page);
   }
 };
 
 const visitAll = async (page: Page): Promise<void> => {
-  for (const path of VISITS) {
+  for (const [index, path] of VISITS.entries()) {
     await goTo(page, path);
-    if (path === "/jet") await pressAll(page);
+    if (path === "/bench") await pressAll(page);
+    if (path === "/jet" && index === 0) await hangAll(page);
+    if (path === "/jet") await goRound(page);
   }
 };
 

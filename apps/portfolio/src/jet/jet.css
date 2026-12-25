@@ -17,6 +17,15 @@
   stroke: #7d838a;
 }
 
+/* What it names is behind the jet: the line goes there, and marks nothing */
+.hardpoints [data-behind] line {
+  stroke-dasharray: 2 5;
+}
+
+.hardpoints [data-behind] rect {
+  display: none;
+}
+
 .hardpoint {
   position: absolute;
   display: flex;
@@ -51,11 +60,11 @@
   opacity: 0;
 }
 
-/* What fits on the hardpoint pressed, beside the settings */
+/* What fits on the hardpoint pressed */
 .store-choice {
   position: fixed;
   z-index: 3;
-  right: calc(min(33vw, 400px) + 16px);
+  right: 24px;
   bottom: 64px;
   display: grid;
   grid-template-columns: 1fr auto;
@@ -105,52 +114,6 @@
   font-size: 13px;
 }
 
-/* The loadout in the settings: presets in a square, then a row for each */
-.panel .readout {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  margin: 0 0 12px;
-  font-size: 14px;
-}
-
-.panel .readout strong {
-  color: var(--bright);
-  font-weight: 400;
-}
-
-.panel .presets {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.panel .hardpoint-rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.panel .hardpoint-rows button {
-  display: flex;
-  justify-content: space-between;
-  padding: 8px 0;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  background: none;
-  color: var(--body);
-}
-
-.panel .hardpoint-rows strong {
-  color: var(--bright);
-  font-weight: 400;
-}
-
-.panel .hardpoint-rows button:is(:hover, [aria-expanded="true"]) {
-  border-color: var(--bright);
-}
-
 @media (max-width: 800px) {
   .hardpoint {
     padding: 0 6px;
@@ -169,8 +132,8 @@
   }
 }
 
-/* The cockpit for the keyboard: the picture shows what has the focus */
-.cockpit-keys {
+/* The cockpit and the bench for the keyboard: the picture shows what has the focus */
+:is(.cockpit-keys, .bench-keys) {
   position: fixed;
   width: 1px;
   height: 1px;

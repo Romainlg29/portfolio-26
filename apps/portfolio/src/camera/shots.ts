@@ -15,12 +15,14 @@ const BOTH_MONITORS_ASPECT = 1.3;
 /** How much of the window's height the overlay leaves to a monitor. */
 const CLEAR_OF_OVERLAY = 0.86;
 /**
- * How far the camera turns at the front of the jet, for its near wing and what
- * hangs there to come out from behind the settings.
+ * How far the camera turns at the front of the jet, for all of it to stand in
+ * the middle, as far from the names on its one side as on the other.
  */
-const CLEAR_OF_SETTINGS_DEGREES = 6.5;
+const CENTERED_DEGREES = 5;
 /** How far the camera leans from the desk to the monitor it reads. */
 const LEAN = 0.3;
+/** At the test bench less: the other monitor shows the jet's engines. */
+const BENCH_LEAN = 0;
 
 /**
  * What the camera sees for an address: a station, leaning to the monitor of
@@ -37,7 +39,7 @@ export const shotOf = (
   const fitted = fitFraming(framingAt(view, aspect), aspect);
   const framing =
     view === "jet" && aspect >= 1
-      ? turnFraming(fitted, CLEAR_OF_SETTINGS_DEGREES)
+      ? turnFraming(fitted, CENTERED_DEGREES)
       : fitted;
   const screen = station === "console" && page !== null ? screenOf(page) : null;
 
@@ -47,5 +49,5 @@ export const shotOf = (
 
   return slug !== null || aspect < BOTH_MONITORS_ASPECT
     ? close
-    : blendFramings(framing, close, LEAN);
+    : blendFramings(framing, close, page === "aircraft" ? BENCH_LEAN : LEAN);
 };

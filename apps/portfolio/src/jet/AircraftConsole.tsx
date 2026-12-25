@@ -1,27 +1,38 @@
-import { type FC, useMemo } from "react";
+import { type FC, useEffect, useMemo } from "react";
 import { useConsolePage } from "@/consoles";
-import { paintAircraft } from "./paintAircraft";
-import { useJetState } from "./settings";
+import { useRoute } from "@/router";
+import { paintBench } from "./bench/paintBench";
+import { useBench } from "./bench/useBench";
+import { watchBench } from "./bench/watchBench";
 import { useBlueprint } from "./useBlueprint";
 
-/** The jet's plan and its state, on a monitor. */
+/**
+ * The test bench, on a monitor: the jet's plan, and what can be tried on it. It
+ * is painted again when something on it changes, and not from the cockpit, out
+ * of whose sight it is.
+ */
 export const AircraftConsole: FC = () => {
   const blueprint = useBlueprint();
-  const { isCanopyOpen, isBayOpen, assignment, arePylonsFitted } =
-    useJetState();
-
-  useConsolePage(
+  const isSeen = useRoute().station !== "cockpit";
+  const screen = useConsolePage(
     "aircraft",
-    useMemo(
-      () =>
-        paintAircraft(blueprint, {
-          isCanopyOpen,
-          isBayOpen,
-          assignment,
-          arePylonsFitted,
-        }),
-      [blueprint, isCanopyOpen, isBayOpen, assignment, arePylonsFitted],
-    ),
+    useMemo(() => paintBench(blueprint), [blueprint]),
+  );
+
+  useEffect(() => {
+    if (screen === null || !isSeen) return;
+
+    screen.refresh();
+
+    return watchBench(() => screen.refresh());
+  }, [screen, isSeen]);
+
+  useEffect(
+    () =>
+      useBench.subscribe(({ focused }, before) => {
+        if (focused !== before.focused) screen?.focus(focused);
+      }),
+    [screen],
   );
 
   return null;

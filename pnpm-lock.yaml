@@ -35,6 +35,9 @@ importers:
 
   apps/portfolio:
     dependencies:
+      '@aeronautic/afterburner':
+        specifier: 0.5.1
+        version: 0.5.1(@aeronautic/core@0.1.3(@react-three/fiber@9.8.2(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.186.1))(react@19.3.1)(three@0.186.1))(@react-three/fiber@9.8.2(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.186.1))(react@19.3.1)(three@0.186.1)
       '@aeronautic/controls':
         specifier: 0.1.0
         version: 0.1.0(@aeronautic/core@0.1.3(@react-three/fiber@9.8.2(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.186.1))(react@19.3.1)(three@0.186.1))(@react-three/fiber@9.8.2(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.186.1))(react@19.3.1)(three@0.186.1)
@@ -51,7 +54,7 @@ importers:
         specifier: 5.3.1
         version: 5.3.1
       '@fontsource/courier-prime':
-        specifier: ^5.3.1
+        specifier: 5.3.1
         version: 5.3.1
       '@react-three/fiber':
         specifier: 9.8.2
@@ -95,6 +98,19 @@ importers:
         version: 4.6.7
 
 packages:
+
+  '@aeronautic/afterburner@0.5.1':
+    resolution: {integrity: sha512-5X/G0IsVSNAGE3yj1spVGsrMCtUrHBHLXeukwcorTaIeKrQYl+e8DP3EIKhCDudPzGzdX9XFzXLEvVTMEEc6YA==}
+    peerDependencies:
+      '@aeronautic/core': ^0.1.3
+      '@react-three/fiber': ^9.0.0 || ^10.0.0-alpha.0
+      react: ^19.0.0
+      three: '>=0.186.0 <0.187.0'
+    peerDependenciesMeta:
+      '@react-three/fiber':
+        optional: true
+      react:
+        optional: true
 
   '@aeronautic/controls@0.1.0':
     resolution: {integrity: sha512-sSbcnfVjOVM60VHOwq1LO+5o3U/16HvtNunCw09Y1QxRi0no2dkvXEFG4Vp+40B82dXtGTJqw/hgBzQRP7DNpA==}
@@ -1555,6 +1571,14 @@ packages:
         optional: true
 
 snapshots:
+
+  '@aeronautic/afterburner@0.5.1(@aeronautic/core@0.1.3(@react-three/fiber@9.8.2(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.186.1))(react@19.3.1)(three@0.186.1))(@react-three/fiber@9.8.2(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.186.1))(react@19.3.1)(three@0.186.1)':
+    dependencies:
+      '@aeronautic/core': 0.1.3(@react-three/fiber@9.8.2(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.186.1))(react@19.3.1)(three@0.186.1)
+      three: 0.186.1
+    optionalDependencies:
+      '@react-three/fiber': 9.8.2(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.186.1)
+      react: 19.3.1
 
   '@aeronautic/controls@0.1.0(@aeronautic/core@0.1.3(@react-three/fiber@9.8.2(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.186.1))(react@19.3.1)(three@0.186.1))(@react-three/fiber@9.8.2(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.186.1))(react@19.3.1)(three@0.186.1)':
     dependencies:

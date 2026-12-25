@@ -2,6 +2,7 @@ import { EdgesGeometry, type Mesh, type Object3D, Vector3 } from "three";
 import type { Painter } from "@/consoles";
 import { readNumber } from "@/scene/extras";
 import { meshesOf } from "@/scene/meshesOf";
+import { type PlanSurface, tracePlanSurfaces } from "./bench/planSurfaces";
 
 /** Edges flatter than this are the skin's own curve, not a line of the jet. */
 const CREASE_DEGREES = 32;
@@ -13,6 +14,8 @@ export type Blueprint = {
   spanMeters: number;
   /** Half way from its nose to its tail */
   middleZ: number;
+  /** What moves on its wings */
+  surfaces: readonly PlanSurface[];
 };
 
 const start = new Vector3();
@@ -51,18 +54,18 @@ export const traceBlueprint = (model: Object3D): Blueprint => {
     lengthMeters: readNumber(root, "length_m"),
     spanMeters: readNumber(root, "span_m"),
     middleZ: (nose + tail) / 2,
+    surfaces: tracePlanSurfaces(model),
   };
 };
 
 /** Draws it nose up round a point, `length` units long. */
 export const paintBlueprint = (
-  painter: Painter,
+  { context }: Pick<Painter, "context">,
   { lines, lengthMeters, middleZ }: Blueprint,
   center: { x: number; y: number },
   length: number,
 ): void => {
   const scale = length / lengthMeters;
-  const { context } = painter;
 
   context.strokeStyle = "#8d9298";
   context.lineWidth = 0.7;

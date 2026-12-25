@@ -1,21 +1,14 @@
-import {
-  type FC,
-  type KeyboardEvent as ReactKeyboardEvent,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type FC, useCallback, useEffect, useState } from "react";
+import { AccessKeys } from "@/access/AccessKeys";
+import "@/access/access.css";
+import { Outlines } from "@/access/Outlines";
+import { useFirstCue } from "@/access/useFirstCue";
+import { useJetTurns } from "@/access/useJetTurns";
+import { type JetSide, useJetSide } from "@/camera";
 import { profile } from "@/content";
 import { onProgress } from "@/loading";
-import { navigate, parentPath, type Route, routes, useRoute } from "@/router";
+import { navigate, parentPath, type Route, useRoute } from "@/router";
 import { showView } from "./view";
-
-/** The cockpit is reached from the jet, which it is part of. */
-const linked = routes.filter(({ station }) => station !== "cockpit");
-
-const isUnder = (route: Route, path: string): boolean =>
-  route.path === path || (path !== "/" && route.path.startsWith(`${path}/`));
 
 /** Says what is still coming once the hangar is up: the finer jet. */
 const Streaming: FC = () => {
@@ -54,67 +47,45 @@ const useWayBack = (route: Route): void => {
   }, [route]);
 };
 
-const MENU = "menu";
-
-/** The browser shuts the menu on Escape, which is then not the way back too. */
-const keepEscape = (event: ReactKeyboardEvent<HTMLElement>): void => {
-  const isOpen = event.currentTarget.querySelector(":popover-open") !== null;
-
-  if (event.key === "Escape" && isOpen) event.stopPropagation();
+const SIDES: Readonly<Record<JetSide, string>> = {
+  front: "from the front",
+  bay: "at its weapon bay",
+  rear: "from the rear",
 };
 
-/**
- * Every place of the site, behind one button. The hangar itself leads to all of
- * them, but only for who can see it and point at it: this is for everyone.
- */
-const Menu: FC<{ route: Route }> = ({ route }) => {
-  const list = useRef<HTMLElement>(null);
-  const close = useCallback(() => list.current?.hidePopover(), []);
-  const readText = useCallback(() => void showView("text"), []);
+/** Says where the visitor is, each time they come somewhere. */
+const Place: FC<{ route: Route }> = ({ route: { station, title } }) => {
+  const side = useJetSide((state) => state.side);
 
   return (
-    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- it only stops a key pressed inside
-    <div className="menu" onKeyDown={keepEscape}>
-      <button type="button" popoverTarget={MENU}>
-        Menu
-      </button>
-      <nav ref={list} id={MENU} popover="auto" aria-label="Stations">
-        {linked.map(({ path, title }) => (
-          <a
-            key={path}
-            href={path}
-            aria-current={isUnder(route, path) ? "page" : undefined}
-            onClick={close}
-          >
-            {title}
-          </a>
-        ))}
-        <button type="button" onClick={readText}>
-          Text version
-        </button>
-      </nav>
-    </div>
+    <p className="spoken" role="status">
+      {station === "jet" ? `${title}, ${SIDES[side]}` : title}
+    </p>
   );
 };
 
-/** What is laid over the hangar: the menu, the way back, what is loading. */
+/**
+ * What is laid over the hangar: the outlines of what is pointed at, the
+ * buttons for who has no pointer, the way back, and what is loading.
+ */
 export const Overlay: FC = () => {
   const route = useRoute();
+  const isAtJet = route.station === "jet";
+  const readText = useCallback(() => void showView("text"), []);
 
   useTitle(route);
   useWayBack(route);
+  useJetTurns(isAtJet);
+  useFirstCue();
 
   return (
     <div className="overlay">
-      <Menu route={route} />
-      {route.path !== "/" && (
-        <a className="back" href={parentPath(route)}>
-          Back
-        </a>
+      <Outlines />
+      <AccessKeys onReadText={readText} />
+      {isAtJet && (
+        <p className="jet-hint">Drag sideways to go round the jet.</p>
       )}
-      <p className="spoken" role="status">
-        {route.title}
-      </p>
+      <Place route={route} />
       <Streaming />
     </div>
   );

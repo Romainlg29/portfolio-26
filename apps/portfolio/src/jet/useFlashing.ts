@@ -2,7 +2,7 @@ import type { LightsHandle } from "@aeronautic/lights/react";
 import { default_anticollision } from "@aeronautic/lights";
 import { perceived_duration } from "@aeronautic/lights/physics";
 import { useThree } from "@react-three/fiber";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { isCalm } from "@/scene/isCalm";
 
 const { pulse, flashesPerMinute } = default_anticollision();
@@ -19,6 +19,12 @@ export const useFlashing = (
   isOn: boolean,
 ): void => {
   const invalidate = useThree((state) => state.invalidate);
+
+  // Its clock stopped at the first instant of a flash, a beacon is lit whenever
+  // it is switched on. Before any lamp is drawn: that alone sets it going
+  useLayoutEffect(() => {
+    if (lights) lights.timeScale = 0;
+  }, [lights]);
 
   useEffect(() => {
     if (!lights || !isOn) return;
@@ -38,9 +44,6 @@ export const useFlashing = (
       );
     };
 
-    // Its clock stopped at the first instant of a flash, a beacon is lit
-    // whenever it is switched on
-    lights.timeScale = 0;
     beat();
 
     return () => {

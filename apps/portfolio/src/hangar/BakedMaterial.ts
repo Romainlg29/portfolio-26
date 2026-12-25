@@ -1,10 +1,13 @@
 import { type MeshStandardMaterial, type Texture, Vector2 } from "three";
 import {
+  cameraPosition,
   cameraWorldMatrix,
+  cross,
   mix,
   normalMap,
   normalView,
   positionViewDirection,
+  positionWorld,
   texture,
   uniform,
   vec3,
@@ -12,6 +15,7 @@ import {
 } from "three/tsl";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { linearColor } from "@/scene/linearColor";
+import { engineGlow, seenSide } from "./engineGlow";
 import type { Lighting } from "./Lighting";
 
 const DIELECTRIC_REFLECTANCE = 0.04;
@@ -58,6 +62,13 @@ const reflectanceOf = (
     .add(grazing.mul(1.04).add(fit.w));
 };
 
+/** Which way a wall faces: it has no normals, but its place tells. */
+const wallFacing = (): Node<"vec3"> =>
+  seenSide(
+    cross(positionWorld.dFdx(), positionWorld.dFdy()).normalize(),
+    cameraPosition.sub(positionWorld),
+  );
+
 /**
  * A material whose light is all baked: its paint by its lightmap, and one read
  * of the blurred hangar for its shine. No lamp is worked out for it.
@@ -85,7 +96,12 @@ export class BakedMaterial extends MeshBasicNodeMaterial {
 
     const { paint, roughness, metalness, normal } = surfaceOf(source);
     const light = lighting.lightOn(source.name, isByTheGap) ?? vec3(0);
-    let output: Node<"vec3"> = paint.mul(light).mul(metalness.oneMinus());
+    const facing = hasShine
+      ? normal.transformDirection(cameraWorldMatrix)
+      : wallFacing();
+    let output: Node<"vec3"> = paint
+      .mul(light.add(engineGlow(facing)))
+      .mul(metalness.oneMinus());
 
     if (this.glowMap) {
       output = output.add(
@@ -99,12 +115,12 @@ export class BakedMaterial extends MeshBasicNodeMaterial {
         .reflect(normal)
         .transformDirection(cameraWorldMatrix);
       const base = mix(vec3(DIELECTRIC_REFLECTANCE), paint, metalness);
-      const facing = normal.dot(positionViewDirection).saturate();
+      const headOn = normal.dot(positionViewDirection).saturate();
 
       output = output.add(
         lighting
           .shineFrom(direction, roughness)
-          .mul(reflectanceOf(facing, base, roughness))
+          .mul(reflectanceOf(headOn, base, roughness))
           .mul(lighting.shareOfShine(source.name)),
       );
     }

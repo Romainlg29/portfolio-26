@@ -16,6 +16,11 @@ type Stretch = {
   length: number;
   /** Share of the window's width it spreads over */
   width: number;
+  /**
+   * So few texels cover its width, for the samples to leave no weave: a small
+   * lamp far away lights one alone, and each sample that meets it is a puff
+   */
+  texelsAcross: number;
   /** Rows, as a share of the reflection's: it is too blurred to need more */
   texelsDown: number;
   /** Whether lamps are left out of it, which have a streak of their own */
@@ -27,6 +32,7 @@ export const LAMP_STRETCH: Stretch = {
   samples: 64,
   length: 0.5,
   width: 0.05,
+  texelsAcross: 1.5,
   texelsDown: 0.25,
   hasNoLamps: false,
 };
@@ -34,21 +40,24 @@ export const LAMP_STRETCH: Stretch = {
 export const SHAPE_STRETCH: Stretch = {
   samples: 16,
   length: 0.13,
-  width: 0.014,
+  // So few samples are a chain, as wide as a texel: set aside, they are puffs
+  width: 0.005,
+  texelsAcross: 0.7,
   texelsDown: 0.5,
   hasNoLamps: true,
 };
 
-/** So few texels cover its width, for the samples to leave no weave. */
-const TEXELS_ACROSS = 3;
 /** Sets each sample aside from the last, and no two alike. */
 const GOLDEN = 0.618034;
-/** What shines as this in the reflection is half a lamp. */
-const LAMP_LIGHT = 0.12;
+/** What shines more than this in the reflection is a lamp. */
+const LAMP_LIGHT = 0.08;
 
-/** A reflection without its lamps, which fade out of it and leave no edge. */
+/**
+ * A reflection whose lamps shine no more than what they light. To fade them
+ * out of it would leave their halo, as a ring.
+ */
 export const withoutLamps = (light: Node<"vec3">): Node<"vec3"> =>
-  light.div(light.y.div(LAMP_LIGHT).pow(2).add(1));
+  light.mul(light.y.div(LAMP_LIGHT).pow(2).add(1).inverseSqrt());
 
 /** A soft column of the reflection, the far samples counting for less. */
 const drawOut = (
@@ -106,7 +115,8 @@ export class FloorStreaks {
    */
   update(renderer: WebGPURenderer): void {
     const { width, height } = this._reflection.target;
-    const { samples, length, width: spread, texelsDown } = this._stretch;
+    const { samples, length, width: spread } = this._stretch;
+    const { texelsAcross, texelsDown } = this._stretch;
     const rows = Math.max(1, Math.round(height * texelsDown));
 
     if (this.target.width !== width || this.target.height !== rows) {
@@ -114,7 +124,7 @@ export class FloorStreaks {
       this._level.value = Math.max(
         0,
         Math.log2((height * length) / REFLECTION_HEIGHT / samples),
-        Math.log2((width * spread) / TEXELS_ACROSS),
+        Math.log2((width * spread) / texelsAcross),
       );
     }
 

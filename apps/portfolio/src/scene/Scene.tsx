@@ -1,4 +1,5 @@
 import { type FC, Suspense } from "react";
+import { OutlineTracker } from "@/access";
 import { StationCamera } from "@/camera";
 import {
   AboutConsole,
@@ -11,7 +12,7 @@ import {
 } from "@/consoles";
 import { Desk } from "@/desk";
 import { Hangar } from "@/hangar";
-import { AircraftConsole, Jet } from "@/jet";
+import { AircraftConsole, EngineCamera, Jet } from "@/jet";
 import { FirstPicture } from "./FirstPicture";
 import { WarmUp } from "./WarmUp";
 
@@ -33,7 +34,9 @@ export const Scene: FC<{ onReady: () => void }> = ({ onReady }) => (
             <ArticlesConsole />
             <ContactConsole />
           </Monitor>
+          <EngineCamera />
         </Desk>
+        <OutlineTracker />
         <FirstPicture onReady={onReady} />
         <WarmUp />
       </Hangar>

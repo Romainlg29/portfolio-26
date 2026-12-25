@@ -1,4 +1,3 @@
-import type { VolumePass } from "@aeronautic/core";
 import {
   DepthTexture,
   DoubleSide,
@@ -6,16 +5,11 @@ import {
   PerspectiveCamera,
   RenderTarget,
   type Scene,
-  Vector2,
 } from "three";
-import { texture, vec3 } from "three/tsl";
+import { vec3 } from "three/tsl";
 import { MeshBasicNodeMaterial, type WebGPURenderer } from "three/webgpu";
 import { REFLECTION_LAYER, SCREEN_LAYER } from "@/hangar";
-
-/** Of the canvas: a lamp is hidden or not, and needs no finer edge. */
-const SCALE = 0.5;
-
-const size = new Vector2();
+import { sizeForLamps } from "./lampSize";
 
 /**
  * How far off each thing on the screen is, for the lamps to be hidden by it.
@@ -43,11 +37,9 @@ export class LampDepth {
     this._material.side = DoubleSide;
   }
 
-  /** Where aeronautic's lights are drawn, and what hides them there. */
-  passIn(scene: Scene): VolumePass {
-    const depth = texture(this._target.depthTexture!);
-
-    return { scene, backdrop: { depth } } as unknown as VolumePass;
+  /** How far off it all is, over the window. */
+  get texture(): DepthTexture {
+    return this._target.depthTexture!;
   }
 
   /**
@@ -77,7 +69,7 @@ export class LampDepth {
     const { overrideMaterial } = scene;
 
     this._aim(camera);
-    this._resize(renderer);
+    sizeForLamps(renderer, this._target);
     // Glass and the air's glow hide nothing
     renderer.transparent = false;
     scene.overrideMaterial = this._material;
@@ -102,17 +94,5 @@ export class LampDepth {
     own.matrixWorldInverse.copy(camera.matrixWorldInverse);
     own.projectionMatrix.copy(camera.projectionMatrix);
     own.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
-  }
-
-  /** @hot */
-  protected _resize(renderer: WebGPURenderer): void {
-    renderer.getDrawingBufferSize(size);
-
-    const width = Math.max(1, Math.round(size.x * SCALE));
-    const height = Math.max(1, Math.round(size.y * SCALE));
-
-    if (width !== this._target.width || height !== this._target.height) {
-      this._target.setSize(width, height);
-    }
   }
 }

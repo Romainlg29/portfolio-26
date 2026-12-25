@@ -34,6 +34,7 @@ const LETTERS = new Map([
   ["/jet", "H-1"],
   ["/doors", "H-2"],
   ["/cockpit", "H-3"],
+  ["/bench", "H-4"],
 ]);
 
 const DESCRIPTIONS = new Map([
@@ -98,4 +99,5 @@ export const countSheets = (): number =>
 
 /** Whether an address has words of its own, rather than a place in the hangar. */
 export const isRead = ({ route }: Sheet): boolean =>
-  route.station === "console" || route.path === "/";
+  route.path === "/" ||
+  (route.station === "console" && route.page !== "aircraft");

@@ -1,4 +1,5 @@
 import { MathUtils } from "three";
+import { MAXIMUM_THROTTLE, useEngines } from "../engines";
 import { summarize, useLoadout } from "../hardpoints";
 import { flight, moveControl, useJetSettings } from "../settings";
 import {
@@ -61,6 +62,36 @@ const pull = (what: string) => (): void => {
   else say(`${what}: held, the jet is on its wheels`);
 };
 
+const startEngines = (): void => {
+  const { phase, start } = useEngines.getState();
+
+  if (phase === "starting" || phase === "running") {
+    say(`Engine start: already ${phase}`);
+
+    return;
+  }
+
+  start();
+  say("Engines starting");
+};
+
+/** The master cuts the fuel. On, it lets the engines start, and starts none. */
+const turnEngineMaster = (): void => {
+  if (isOn("engine-master")) {
+    say("Engine master on: press engine start");
+
+    return;
+  }
+
+  useEngines.getState().stop();
+  say("Engine master off: engines running down");
+};
+
+// The test bench runs them too, and the switch then stands as if thrown here
+useEngines.subscribe(({ phase }) =>
+  switchTo("engine-master", phase === "starting" || phase === "running"),
+);
+
 /** What a press does past moving the control. Those not named only click. */
 const actions = new Map<ControlId, () => void>([
   ["menu", show("overview", "menu")],
@@ -75,7 +106,7 @@ const actions = new Map<ControlId, () => void>([
   ["oxygen", latch("oxygen", "Oxygen")],
   ["air-conditioning", latch("air-conditioning", "Air conditioning")],
   ["radar", latch("radar", "Radar")],
-  ["engine-start", () => say("Engine start: not inside the hangar")],
+  ["engine-start", startEngines],
   ["trigger", pull("Trigger")],
   ["release", pull("Release")],
   ["trim", () => say("Trim neutral")],
@@ -84,10 +115,7 @@ const actions = new Map<ControlId, () => void>([
     "master-arm",
     () => say(isOn("master-arm") ? "Master arm: armed" : "Master arm: safe"),
   ],
-  [
-    "engine-master",
-    () => say(`Engine master ${isOn("engine-master") ? "on" : "off"}`),
-  ],
+  ["engine-master", turnEngineMaster],
   ["fuel-dump", () => say("Fuel dump: not on the ground")],
   ["jettison", () => say("Jettison: not on the ground")],
 ]);
@@ -123,7 +151,8 @@ export const toggleBay = (): void => {
 
 /** Moves a knob, the throttle or a pedal to a share of its travel. */
 export const turnTo = ({ id, kind }: Control, value: number): void => {
-  const share = MathUtils.clamp(value, 0, 1);
+  const most = kind === "throttle" ? MAXIMUM_THROTTLE : 1;
+  const share = MathUtils.clamp(value, 0, most);
 
   if (kind === "knob") {
     useCockpit.setState(({ knobs }) => ({ knobs: { ...knobs, [id]: share } }));

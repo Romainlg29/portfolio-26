@@ -6,12 +6,15 @@ import { layout } from "../theme";
 
 const TAB = { size: 19, tracking: 3 } as const;
 const TAB_GAP = 26;
+/** A page's name on its tab, where it is not the address's. */
+const TAB_NAMES: Partial<Record<PageName, string>> = { aircraft: "BENCH" };
+
 const paintTabs = (painter: Painter, page: PageName): void => {
   let { margin: x }: { margin: number } = layout;
 
   for (const name of monitorPages[sideOf(page)]) {
     const id = `tab:${name}`;
-    const label = name.toUpperCase();
+    const label = TAB_NAMES[name] ?? name.toUpperCase();
     const width = painter.measure(label, TAB);
     const isShown = name === page;
 

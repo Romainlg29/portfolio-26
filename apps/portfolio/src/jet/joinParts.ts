@@ -10,11 +10,12 @@ import { finish, type Steps } from "@/scene/steps";
 import { Finishes, joiningByFinish, partIn } from "./joinByFinish";
 import { cockpitLight } from "./JetMaterial";
 import type { JoinedPart } from "./joinGeometry";
+import { joinPetals, petalOf } from "./joinPetals";
 import { lightOn } from "./partLight";
 import { isSheer, SheerMaterial } from "./SheerMaterial";
 import { isHiddenByDefault, type PartPlace, placeOf } from "./visibleParts";
 
-/** What nothing in the hangar moves: the jet stands on its wheels, engines off. */
+/** What nothing in the hangar moves: the jet stands on its wheels. */
 const STILL_GROUPS = new Set([
   "console_buttons",
   "gear",
@@ -104,14 +105,19 @@ type Group = {
 
 /**
  * Every mesh to be joined, by what it is joined with; glass stays apart, and
- * so does what the pilot's hands move.
+ * so do what the pilot's hands move and the nozzles' petals.
  */
 const groupParts = (
   model: Object3D,
   moving: ReadonlySet<Object3D>,
-): { groups: Iterable<Group>; handled: readonly Mesh[] } => {
+): {
+  groups: Iterable<Group>;
+  handled: readonly Mesh[];
+  petals: readonly Mesh[];
+} => {
   const groups = new Map<string, Group>();
   const handled: Mesh[] = [];
+  const petals: Mesh[] = [];
 
   for (const mesh of meshesOf(model)) {
     const place = placeIn(mesh, model);
@@ -122,6 +128,8 @@ const groupParts = (
       continue;
     } else if (place === "cockpit" && controlOf(mesh)) {
       handled.push(mesh);
+    } else if (petalOf(mesh)) {
+      petals.push(mesh);
     } else if (!LEFT_ALONE.test(mesh.name)) {
       const holder = holderOf(mesh, moving);
       const key = `${holder.uuid} ${place}`;
@@ -138,7 +146,7 @@ const groupParts = (
     }
   }
 
-  return { groups: groups.values(), handled };
+  return { groups: groups.values(), handled, petals };
 };
 
 /** Takes a mesh out, leaving what hangs from it where it is. */
@@ -175,7 +183,10 @@ export const joiningParts = function* (
 
   dressSheer(model);
 
-  const { groups, handled } = groupParts(model, findMoving(model, bayClip));
+  const { groups, handled, petals } = groupParts(
+    model,
+    findMoving(model, bayClip),
+  );
 
   for (const { place, holder, parts } of groups) {
     const isCockpit = place === "cockpit" || holder.name === CANOPY;
@@ -191,7 +202,8 @@ export const joiningParts = function* (
   }
 
   joinControls(model, handled);
-  for (const mesh of handled) replace(mesh);
+  joinPetals(model, petals, finishes);
+  for (const mesh of [...handled, ...petals]) replace(mesh);
 };
 
 /**

@@ -4,8 +4,10 @@ import { type FC, useEffect, useMemo, useRef } from "react";
 import { type Camera, MathUtils, type Object3D, Vector3 } from "three";
 import { useIsFlying, useJetSide } from "@/camera";
 import { type HardpointId, hardpoints } from "./hardpoints";
+import { isBehindBody } from "./hardpoints/behindBody";
 import {
   type Anchor,
+  type Area,
   type LabelPlace,
   type LabelSize,
   placeLabels,
@@ -18,10 +20,9 @@ import {
   useLabels,
 } from "./hardpoints/useLabels";
 
-/** The window's edges, the site's links and the way back stay clear. */
+/** The window's edges and the way back stay clear. */
 const MARGIN = 16;
 const CLEAR_TOP = 72;
-const CLEAR_TOP_NARROW = 108;
 const CLEAR_BOTTOM = 64;
 /** Past this many pixels the lines are too far off for the labels to stay. */
 const FAR_OFF_PIXELS = 130;
@@ -31,6 +32,8 @@ const BAY_DOORS = new Vector3(0, -1, -0.8);
 type TrackedAnchor = Anchor & {
   id: LabelId;
   at: Vector3;
+  /** Whether the jet's body is before it: it is on the far wing */
+  isHidden: boolean;
   /** Where it was in the window when the labels were placed */
   placedX: number;
   placedY: number;
@@ -39,6 +42,7 @@ type TrackedAnchor = Anchor & {
 const track = (id: LabelId, at: Vector3): TrackedAnchor => ({
   id,
   at,
+  isHidden: false,
   x: 0,
   y: 0,
   placedX: Infinity,
@@ -74,6 +78,8 @@ const projectAll = (
 
     const isAhead = projected.z < 1;
 
+    anchor.isHidden = isBehindBody(camera.position, anchor.at);
+
     anchor.x = isAhead ? ((projected.x + 1) / 2) * width : -1;
     anchor.y = isAhead ? ((1 - projected.y) / 2) * height : -1;
   }
@@ -89,18 +95,13 @@ const isFarOff = (anchors: readonly TrackedAnchor[]): boolean => {
   return false;
 };
 
-/** What the settings leave of the window. */
-const freeArea = (width: number, height: number) => {
-  const panel = document.querySelector(".panel")?.getBoundingClientRect();
-  const isBeside = panel !== undefined && panel.left > MARGIN;
-
-  return {
-    left: MARGIN,
-    top: isBeside ? CLEAR_TOP : CLEAR_TOP_NARROW,
-    right: (isBeside ? panel.left : width) - MARGIN,
-    bottom: isBeside || !panel ? height - CLEAR_BOTTOM : panel.top - MARGIN,
-  };
-};
+/** What the way back and the jet's own sides leave of the window. */
+const freeArea = (width: number, height: number): Area => ({
+  left: MARGIN,
+  top: CLEAR_TOP,
+  right: width - MARGIN,
+  bottom: height - CLEAR_BOTTOM,
+});
 
 const layOut = (
   anchors: readonly TrackedAnchor[],
@@ -120,7 +121,7 @@ const layOut = (
 /** Runs a line from the nearest point of its label's edge to what it names. */
 const moveLine = (
   { id, left, top }: LabelPlace,
-  { x, y }: Anchor,
+  { x, y, isHidden }: TrackedAnchor,
   { width, height }: LabelSize,
 ): void => {
   const line = document.querySelector(`#${lineId(id)}`);
@@ -131,6 +132,7 @@ const moveLine = (
   line?.setAttribute("x2", `${x}`);
   line?.setAttribute("y2", `${y}`);
   mark?.setAttribute("transform", `translate(${x} ${y})`);
+  line?.parentElement?.toggleAttribute("data-behind", isHidden);
 };
 
 /** Keeps the lines on what they name, in every frame that is drawn. */
@@ -153,7 +155,7 @@ export const HardpointAnchors: FC = () => {
   const isAtBay = useJetSide((state) => state.side === "bay");
   const isFlying = useIsFlying((state) => state.isFlying);
   const places = useLabels((state) => state.places);
-  const arePanelsThere = useLabels((state) => state.arePanelsThere);
+  const areLabelsThere = useLabels((state) => state.areLabelsThere);
   const invalidate = useThree((state) => state.invalidate);
   const size = useRef({ width: 0, height: 0 });
   const anchors = useMemo(
@@ -163,7 +165,7 @@ export const HardpointAnchors: FC = () => {
 
   useEffect(
     () => invalidate(),
-    [anchors, isFlying, arePanelsThere, invalidate],
+    [anchors, isFlying, areLabelsThere, invalidate],
   );
   useEffect(() => {
     if (isFlying) useLabels.getState().place([]);
@@ -177,7 +179,7 @@ export const HardpointAnchors: FC = () => {
       width !== size.current.width || height !== size.current.height;
 
     projectAll(anchors, camera, width, height);
-    if (isFlying || !arePanelsThere) return;
+    if (isFlying || !areLabelsThere) return;
 
     if (isResized || isFarOff(anchors)) {
       size.current.width = width;

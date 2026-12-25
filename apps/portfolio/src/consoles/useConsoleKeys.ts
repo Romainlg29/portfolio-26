@@ -6,11 +6,16 @@ import type { Console } from "./Console";
 const LINE_UNITS = 60;
 const PAGE_UNITS = 420;
 
+/** Left and right move the slider they are on, or else the page. */
+const goAcross = (screen: Console, direction: 1 | -1): void => {
+  if (!screen.stepFocused(direction)) screen.scrollBy(direction * LINE_UNITS);
+};
+
 const actions = new Map<string, (screen: Console) => void>([
   ["ArrowDown", (screen) => screen.focusNext(1)],
   ["ArrowUp", (screen) => screen.focusNext(-1)],
-  ["ArrowRight", (screen) => screen.scrollBy(LINE_UNITS)],
-  ["ArrowLeft", (screen) => screen.scrollBy(-LINE_UNITS)],
+  ["ArrowRight", (screen) => goAcross(screen, 1)],
+  ["ArrowLeft", (screen) => goAcross(screen, -1)],
   ["PageDown", (screen) => screen.scrollBy(PAGE_UNITS)],
   ["PageUp", (screen) => screen.scrollBy(-PAGE_UNITS)],
   [
@@ -32,6 +37,11 @@ const actions = new Map<string, (screen: Console) => void>([
 ]);
 
 const PRESSES = new Set(["Enter", " "]);
+/** A slider of the page has only these to itself. */
+const SLIDES = /^(?:Arrow|Page|Home|End|Tab)/;
+
+const isRange = (target: Element | null): boolean =>
+  target?.matches?.("input[type=range]") === true;
 
 /**
  * Whether a key is for the page and not the console: a shortcut, a field's,
@@ -44,7 +54,9 @@ const isForPage = (event: KeyboardEvent): boolean => {
     event.ctrlKey ||
     event.metaKey ||
     event.altKey ||
-    target?.closest?.("input, select, textarea") != null ||
+    (isRange(target)
+      ? SLIDES.test(event.key)
+      : target?.closest?.("input, select, textarea") != null) ||
     (PRESSES.has(event.key) && target?.closest?.("a, button") != null)
   );
 };

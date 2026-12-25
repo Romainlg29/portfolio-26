@@ -1,17 +1,19 @@
 import { FlightProvider } from "@aeronautic/core/react";
 import { useThree } from "@react-three/fiber";
 import { type FC, useEffect, useState } from "react";
+import { JetTargets } from "@/access";
 import { distanceToJet } from "@/camera";
 import { chooseJetLevel, type JetLevel, useQuality } from "@/quality";
 import { useRoute } from "@/router";
 import { Cockpit } from "./cockpit/Cockpit";
 import { ControlCheck } from "./ControlCheck";
+import { EnginePlumes, EngineRunner } from "./engine/Engines";
 import { HardpointAnchors } from "./HardpointAnchors";
 import { JetBody } from "./JetBody";
 import { JetLights } from "./JetLights";
 import { Loadout } from "./Loadout";
 import { ReflectedJet } from "./ReflectedJet";
-import { flight, useJetSettings } from "./settings";
+import { flight } from "./settings";
 import { useJetModel } from "./useJetModel";
 
 /** The finest level this device should show from where the camera stands. */
@@ -35,9 +37,6 @@ const useLevel = (): JetLevel => {
  */
 export const Jet: FC = () => {
   const model = useJetModel(useLevel());
-  const areHardpointsShown = useJetSettings(
-    (state) => state.areHardpointsShown,
-  );
   const { station } = useRoute();
   const invalidate = useThree((state) => state.invalidate);
 
@@ -46,11 +45,14 @@ export const Jet: FC = () => {
   return (
     <FlightProvider flight={flight}>
       <ControlCheck />
+      <EngineRunner />
       <JetBody model={model}>
         <Loadout />
         <JetLights />
         <Cockpit />
-        {station === "jet" && areHardpointsShown && <HardpointAnchors />}
+        <EnginePlumes />
+        <JetTargets />
+        {station === "jet" && <HardpointAnchors />}
       </JetBody>
       <ReflectedJet />
     </FlightProvider>

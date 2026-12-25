@@ -1,4 +1,10 @@
 import type { Painter } from "@/consoles";
+import {
+  engineReadings,
+  MAXIMUM_THROTTLE,
+  toCelsius,
+  useEngines,
+} from "../../engines";
 import { flight, useJetSettings } from "../../settings";
 import { toggleBay, toggleCanopy } from "../actions";
 import type { Box, Page, Tile } from "../tile";
@@ -48,22 +54,31 @@ const gearTile = (box: Box): Tile => ({
   activate: () => say("Gear locked down: weight on wheels"),
 });
 
-/** Fuel and engines, which are off however far the throttle goes. */
+/** How fast the fans turn, and how hot what they send out is. */
+const engineGauge = () => {
+  const { fanShare, exhaustKelvins } = engineReadings;
+  const isOff = useEngines.getState().phase === "off";
+  const celsius = Math.round(toCelsius(exhaustKelvins) / 5) * 5;
+
+  return {
+    label: "ENGINES",
+    value: isOff ? "OFF" : `${Math.round(fanShare * 100)} %  ${celsius} °C`,
+    share: isOff ? 0 : fanShare,
+  };
+};
+
+/** Fuel and engines, and what the lever asks of them. */
 export const paintGauges = (painter: Painter, column: Column): void => {
   const throttle = Math.round(flight.values.throttle * 100);
   const lever = {
     label: "THROTTLE",
     value: `${throttle} %`,
-    share: throttle / 100,
+    share: Math.min(flight.values.throttle / MAXIMUM_THROTTLE, 1),
   };
 
   paintGauge(painter, column, BODY_TOP + 6, FUEL);
   paintGauge(painter, column, BODY_TOP + 30, lever);
-  paintGauge(painter, column, BODY_TOP + 54, {
-    label: "ENGINES",
-    value: "0 %",
-    share: 0,
-  });
+  paintGauge(painter, column, BODY_TOP + 54, engineGauge());
 };
 
 /** Where the stick is in its travel, and the pedals under it. */

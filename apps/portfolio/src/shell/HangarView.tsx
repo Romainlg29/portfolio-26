@@ -13,10 +13,16 @@ import { showHangar } from "./loadingScreen";
 import { Overlay } from "./Overlay";
 import { showView } from "./view";
 
-const JetSettings = lazy(async () => {
-  const { JetSettingsPanel } = await import("@/jet/panel");
+const Hardpoints = lazy(async () => {
+  const { HardpointPanel } = await import("@/jet/panel");
 
-  return { default: JetSettingsPanel };
+  return { default: HardpointPanel };
+});
+
+const Bench = lazy(async () => {
+  const { BenchKeys } = await import("@/jet/panel");
+
+  return { default: BenchKeys };
 });
 
 const Cockpit = lazy(async () => {
@@ -51,10 +57,10 @@ class HangarBoundary extends Component<{ children: ReactNode }> {
   }
 }
 
-/** The hangar, with the links and the panel laid over it. */
+/** The hangar, with the links and what each station has laid over it. */
 export const HangarView: FC = () => {
   const { antialias, maximumPixelRatio } = useQuality();
-  const { station } = useRoute();
+  const { station, page } = useRoute();
   const renderer = useInstance(() => createRenderer(antialias), [antialias]);
 
   return (
@@ -73,7 +79,8 @@ export const HangarView: FC = () => {
       </Canvas>
       <Overlay />
       <Suspense fallback={null}>
-        {station === "jet" && <JetSettings />}
+        {station === "jet" && <Hardpoints />}
+        {page === "aircraft" && <Bench />}
         {station === "cockpit" && <Cockpit />}
       </Suspense>
     </HangarBoundary>
