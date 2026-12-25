@@ -1,0 +1,245 @@
+"""The ground as 3D Tiles, which the page's earthkit draws: finer ones nearer to the eye, each with its picture."""
+
+import hashlib
+import io
+import json
+import struct
+from dataclasses import dataclass
+
+import numpy
+from PIL import Image
+from scipy import ndimage
+
+from .heights import STEP_METERS
+from .place import FAR, NEAR
+from .triangles import triangulate
+
+# Each level halves the tiles of the one before. The first has all of the far square in one
+FAR_LEVEL = 3
+NEAR_LEVEL = 5
+PIXELS = 256
+QUALITY = 60
+# A tile's triangles are off by about this many of its pixels
+MESH_PIXELS = 1.0
+# Skirts hang from a tile's sides, to hide what is between it and a coarser one. In the same share
+SKIRT_PIXELS = 1.5
+
+_FLOAT, _SHORT, _UNSIGNED_SHORT, _UNSIGNED_INT = 5126, 5122, 5123, 5125
+_VERTICES, _INDICES = 34962, 34963
+
+
+@dataclass(frozen=True)
+class Tile:
+    level: int
+    column: int
+    row: int
+
+    @property
+    def side_meters(self):
+        return 2 * FAR.half_meters / 2**self.level
+
+    @property
+    def west_meters(self):
+        return self.column * self.side_meters - FAR.half_meters
+
+    @property
+    def north_meters(self):
+        """South of the middle, as the page counts it: z."""
+        return self.row * self.side_meters - FAR.half_meters
+
+    @property
+    def square(self):
+        """Whose heights and colours it has: the near square's, once it is all in there."""
+        ends = (self.west_meters, self.north_meters)
+        reach = max(max(abs(at), abs(at + self.side_meters)) for at in ends)
+        return NEAR if reach <= NEAR.half_meters else FAR
+
+    @property
+    def pixel_meters(self):
+        return self.side_meters / PIXELS
+
+    @property
+    def children(self):
+        if self.level >= FAR_LEVEL and (self.level == NEAR_LEVEL or self.square is FAR):
+            return []
+        level, column, row = self.level + 1, self.column * 2, self.row * 2
+        return [Tile(level, column + east, row + south) for south in (0, 1) for east in (0, 1)]
+
+
+def _cut(tile, steps):
+    """The heights at the corners of its cells, in metres."""
+    square = tile.square
+    column = round((tile.west_meters + square.half_meters) / square.cell_meters)
+    row = round((tile.north_meters + square.half_meters) / square.cell_meters)
+    cells = round(tile.side_meters / square.cell_meters)
+    return steps[square][row : row + cells + 1, column : column + cells + 1] * float(STEP_METERS)
+
+
+def _paint(tile, colors):
+    """Its picture. Its outermost pixels are on its very sides, so that it goes on in the next one without a seam."""
+    square = tile.square
+    color = colors[square]
+    across = color.shape[1] / (2 * square.half_meters)
+    along = numpy.linspace(0, tile.side_meters, PIXELS)
+    rows = (tile.north_meters + square.half_meters + along) * across - 0.5
+    columns = (tile.west_meters + square.half_meters + along) * across - 0.5
+    finer = tile.pixel_meters * across
+    grid = numpy.meshgrid(rows, columns, indexing="ij")
+    picture = [
+        ndimage.map_coordinates(_evened(square.name, colors, band, finer), grid, order=1, mode="nearest")
+        for band in range(3)
+    ]
+    file = io.BytesIO()
+    image = Image.fromarray(numpy.round(numpy.moveaxis(picture, 0, -1)).astype(numpy.uint8))
+    image.save(file, "AVIF", quality=QUALITY, speed=2)
+    return file.getvalue()
+
+
+_EVENED = {}
+
+
+def _evened(name, colors, band, finer):
+    """A band of a square's colours without what is too fine for some pixels, once for all tiles of a level."""
+    key = (name, band, finer)
+    if key not in _EVENED:
+        color = next(color for square, color in colors.items() if square.name == name)[..., band].astype(float)
+        _EVENED[key] = ndimage.uniform_filter(color, round(finer), mode="nearest") if finer >= 2 else color
+    return _EVENED[key]
+
+
+def _hang_skirts(corners, triangles, cells):
+    """Doubles the corners along its sides, and walls them down. The second half of what is returned hangs."""
+    sides = numpy.sort(numpy.stack([triangles, numpy.roll(triangles, -1, axis=1)], axis=-1), axis=-1)
+    walls = []
+    for triangle, pairs in zip(triangles, sides, strict=True):
+        for corner, pair in enumerate(pairs):
+            start, end = corners[pair[0]], corners[pair[1]]
+            if any(start[axis] == end[axis] and start[axis] in (0, cells) for axis in (0, 1)):
+                walls.append((triangle[corner], triangle[(corner + 1) % 3]))
+    walls = numpy.array(walls, int).reshape(-1, 2)
+    hanging = numpy.unique(walls)
+    below = numpy.full(len(corners), -1)
+    below[hanging] = len(corners) + numpy.arange(len(hanging))
+    start, end = walls[:, 0], walls[:, 1]
+    skirts = [numpy.stack([start, below[start], end], 1), numpy.stack([end, below[start], below[end]], 1)]
+    return hanging, numpy.concatenate([triangles, *skirts])
+
+
+def _build_mesh(tile, meters):
+    corners, triangles = triangulate(meters, tile.pixel_meters * MESH_PIXELS)
+    if len(triangles) == 0:
+        return None
+    cells = meters.shape[0] - 1
+    hanging, triangles = _hang_skirts(corners, triangles, cells)
+    heights = meters[corners[:, 0], corners[:, 1]]
+    skirt = tile.pixel_meters * SKIRT_PIXELS
+    corners = numpy.concatenate([corners, corners[hanging]])
+    heights = numpy.concatenate([heights, heights[hanging] - skirt])
+    # In cells and in steps, which the node makes metres
+    points = numpy.zeros((len(corners), 4), "<i2")
+    points[:, 0] = corners[:, 1]
+    points[:, 1] = numpy.floor(heights / STEP_METERS)
+    points[:, 2] = corners[:, 0]
+    middles = 0.5 + corners[:, ::-1] / cells * (PIXELS - 1)
+    places = numpy.round(middles / PIXELS * 65535).astype("<u2")
+    return points, places, triangles
+
+
+def _pack(tile, mesh, picture):
+    """A glTF 2.0 file: x east, y up and z south, as the page has them."""
+    points, places, triangles = mesh
+    is_small = len(points) < 65536
+    parts = [
+        (points.tobytes(), {"byteStride": 8, "target": _VERTICES}),
+        (places.tobytes(), {"byteStride": 4, "target": _VERTICES}),
+        (triangles.astype("<u2" if is_small else "<u4").tobytes(), {"target": _INDICES}),
+        (picture, {}),
+    ]
+    data, views = b"", []
+    for part, view in parts:
+        views.append({"buffer": 0, "byteOffset": len(data), "byteLength": len(part), **view})
+        data += part + b"\0" * (-len(part) % 4)
+    cell_meters = tile.square.cell_meters
+    count = len(points)
+    document = {
+        "asset": {"version": "2.0"},
+        "extensionsUsed": ["KHR_mesh_quantization", "KHR_materials_unlit", "EXT_texture_avif"],
+        "extensionsRequired": ["KHR_mesh_quantization", "EXT_texture_avif"],
+        "scene": 0,
+        "scenes": [{"nodes": [0]}],
+        "nodes": [
+            {
+                "name": tile.square.name,
+                "mesh": 0,
+                "translation": [tile.west_meters, 0, tile.north_meters],
+                "scale": [cell_meters, STEP_METERS, cell_meters],
+            }
+        ],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "TEXCOORD_0": 1}, "indices": 2, "material": 0}]}],
+        "materials": [
+            {"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}, "extensions": {"KHR_materials_unlit": {}}}
+        ],
+        "textures": [{"sampler": 0, "extensions": {"EXT_texture_avif": {"source": 0}}}],
+        "samplers": [{"magFilter": 9729, "minFilter": 9987, "wrapS": 33071, "wrapT": 33071}],
+        "images": [{"bufferView": 3, "mimeType": "image/avif"}],
+        "accessors": [
+            {
+                "bufferView": 0,
+                "componentType": _SHORT,
+                "count": count,
+                "type": "VEC3",
+                "min": points[:, :3].min(axis=0).tolist(),
+                "max": points[:, :3].max(axis=0).tolist(),
+            },
+            {"bufferView": 1, "componentType": _UNSIGNED_SHORT, "normalized": True, "count": count, "type": "VEC2"},
+            {
+                "bufferView": 2,
+                "componentType": _UNSIGNED_SHORT if is_small else _UNSIGNED_INT,
+                "count": triangles.size,
+                "type": "SCALAR",
+            },
+        ],
+        "bufferViews": views,
+        "buffers": [{"byteLength": len(data)}],
+    }
+    text = json.dumps(document, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    chunks = struct.pack("<II", len(text), 0x4E4F534A) + text + struct.pack("<II", len(data), 0x004E4942) + data
+    return struct.pack("<4sII", b"glTF", 2, 12 + len(chunks)) + chunks
+
+
+def _box(tile, lowest, highest):
+    """The box round it, by its middle and half of each side: x east, y north and z up, as 3D Tiles have them."""
+    half = tile.side_meters / 2
+    middle = [tile.west_meters + half, -(tile.north_meters + half), (highest + lowest) / 2]
+    return [*middle, half, 0, 0, 0, half, 0, 0, 0, (highest - lowest) / 2]
+
+
+def _write(tile, steps, colors, folder):
+    """Writes a tile and all that are finer, and returns what the tileset says of it. Nothing for one of only sea."""
+    mesh = _build_mesh(tile, _cut(tile, steps))
+    if mesh is None:
+        return None
+    children = [_write(child, steps, colors, folder) for child in tile.children]
+    children = [child for child in children if child is not None]
+    file = _pack(tile, mesh, _paint(tile, colors))
+    path = folder / str(tile.level) / str(tile.column) / f"{tile.row}.glb"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(file)
+    heights = mesh[0][:, 1] * STEP_METERS
+    # One that changes has another address, so that each can be kept for good
+    version = hashlib.sha256(file).hexdigest()[:8]
+    entry = {
+        "boundingVolume": {"box": _box(tile, int(heights.min()), int(heights.max()))},
+        "geometricError": tile.pixel_meters if children else 0,
+        "content": {"uri": f"{path.relative_to(folder).as_posix()}?v={version}"},
+    }
+    return {**entry, "children": children} if children else entry
+
+
+def write(steps, colors, folder):
+    """Writes all of them. `colors` are of each square, row by row, as the screen has them: 0 to 255."""
+    _EVENED.clear()
+    root = _write(Tile(0, 0, 0), steps, colors, folder)
+    tileset = {"asset": {"version": "1.1"}, "geometricError": 4 * FAR.half_meters / PIXELS, "root": {**root, "refine": "REPLACE"}}
+    (folder / "tileset.json").write_text(json.dumps(tileset, separators=(",", ":")) + "\n")

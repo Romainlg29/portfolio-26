@@ -18,6 +18,7 @@
     "@aeronautic/controls": "1.0.0-beta.0",
     "@aeronautic/core": "1.0.0-beta.0",
     "@aeronautic/lights": "1.0.0-beta.0",
+    "@earthkit/globe": "0.1.0-beta.7",
     "@fontsource/b612": "5.3.1",
     "@fontsource/b612-mono": "5.3.1",
     "@fontsource/courier-prime": "5.3.1",

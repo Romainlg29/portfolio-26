@@ -11,6 +11,7 @@ minimumReleaseAgeExclude:
   - "@aeronautic/controls@1.0.0-beta.0"
   - "@aeronautic/core@1.0.0-beta.0"
   - "@aeronautic/lights@1.0.0-beta.0"
+  - "@earthkit/globe@0.1.0-beta.7"
 
 # Refuse a version whose trust evidence is weaker than an earlier release
 trustPolicy: no-downgrade
@@ -23,3 +24,8 @@ strictDepBuilds: true
 
 # Peers must agree: one three minor for every library
 strictPeerDependencies: true
+
+peerDependencyRules:
+  allowedVersions:
+    # Only earthkit's own components need React Three Fiber 10, which is a beta. The page takes its classes
+    "@earthkit/globe>@react-three/fiber": "9"
