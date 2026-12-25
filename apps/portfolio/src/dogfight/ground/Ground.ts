@@ -1,130 +1,59 @@
+import { Tileset, type TilesetFrame } from "@earthkit/globe";
 import {
-  BufferAttribute,
-  BufferGeometry,
-  Mesh,
+  type Camera,
+  Group,
+  Matrix4,
+  type Mesh,
   Object3D,
   type Texture,
   type Vector3,
 } from "three";
+import type { MeshBasicNodeMaterial, WebGPURenderer } from "three/webgpu";
 import { SUN_DIRECTION } from "../scene/air";
-import { GroundMaterial } from "./GroundMaterial";
 import {
-  CELLS,
-  CORNERS,
-  type GroundHeights,
-  type HeightSquare,
-  halfMetersOf,
-} from "./heights";
+  createGroundColor,
+  eyePlace,
+  GroundMaterial,
+  type GroundShade,
+} from "./GroundMaterial";
+import type { GroundHeights } from "./heights";
 import { createRockTexture } from "./rockTexture";
-import { castShadows, createShadeTexture } from "./shade";
-import { type IsWanted, KEPT, triangulate } from "./triangulate";
+import { castShadows, createShadeTexture, shadeScaleOf } from "./shade";
 
-/** Pictures of the two squares from space. */
-export type GroundPictures = { near: Texture; far: Texture };
+/** Where it is on the globe, for earthkit: anywhere would do. */
+const MIDDLE: [number, number] = [8.665, 42.27];
+/** After the jet that hides it, and before the sea that it hides. */
+const RENDER_ORDER = 0.4;
+/** Tiles have north where the page has up, and up where it has south. */
+const FROM_TILES = new Matrix4().makeRotationX(-Math.PI / 2);
+const ANISOTROPY = 8;
 
-/** Metres that the drawn ground may be off the one that is flown into. */
-export type GroundFineness = { near: number; far: number };
-
-/** Below the sea, which hides it. */
-const isSunk = (heights: Float32Array, corners: readonly number[]): boolean =>
-  corners.every((corner) => heights[corner]! <= 0);
-
-const createGeometry = (
-  { heights, cellMeters }: HeightSquare,
-  errors: Float32Array,
-  mostMetersOff: number,
-  isWanted: IsWanted,
-): BufferGeometry => {
-  const { corners: used, indices } = triangulate(
-    heights,
-    errors,
-    mostMetersOff,
-    (...corners) => !isSunk(heights, corners) && isWanted(...corners),
-  );
-  const positions = new Float32Array(used.length * 3);
-
-  for (const [index, corner] of used.entries()) {
-    const column = corner % CORNERS;
-    const row = (corner - column) / CORNERS;
-
-    positions[index * 3] = (column - CELLS / 2) * cellMeters;
-    positions[index * 3 + 1] = heights[corner]!;
-    positions[index * 3 + 2] = (row - CELLS / 2) * cellMeters;
-  }
-
-  const geometry = new BufferGeometry();
-
-  geometry.setAttribute("position", new BufferAttribute(positions, 3));
-  geometry.setIndex(new BufferAttribute(indices, 1));
-
-  return geometry;
+export type GroundOptions = {
+  heights: GroundHeights;
+  /** Of its `tileset.json` */
+  address: string;
+  /** How many pixels of the screen one of a tile's picture may be spread on */
+  coarsestPixels: number;
+  /** Told when there is no land to be had */
+  onFailure: (error: Error) => void;
 };
 
 /**
- * The two squares, joined without a gap: along the edge of the near one both
- * have just the corners of the far one, between which the heights are straight.
+ * The land of the Gulf of Porto, drawn by earthkit from tiles that are kept
+ * with the page: finer ones where the eye is near. It goes by under the eye, as
+ * the sea does.
  */
-const createGeometries = (
-  { near, far }: GroundHeights,
-  fineness: GroundFineness,
-): [BufferGeometry, BufferGeometry] => {
-  const hole = halfMetersOf(near) / far.cellMeters;
-  const first = CELLS / 2 - hole;
-  const last = CELLS / 2 + hole;
-  const finer = far.cellMeters / near.cellMeters;
-  const nearErrors = new Float32Array(near.heights.length);
-  const farErrors = new Float32Array(far.heights.length);
-
-  for (let along = 0; along <= CELLS; along += finer) {
-    for (const edge of [0, CELLS]) {
-      nearErrors[edge * CORNERS + along] = KEPT;
-      nearErrors[along * CORNERS + edge] = KEPT;
-    }
-  }
-  for (let along = first; along <= last; along += 1) {
-    for (const edge of [first, last]) {
-      farErrors[edge * CORNERS + along] = KEPT;
-      farErrors[along * CORNERS + edge] = KEPT;
-    }
-  }
-
-  const isInHole = (corners: readonly number[]): boolean => {
-    const isBetween = (sum: number): boolean =>
-      sum > first * corners.length && sum < last * corners.length;
-    let columns = 0;
-    let rows = 0;
-
-    for (const corner of corners) {
-      columns += corner % CORNERS;
-      rows += Math.floor(corner / CORNERS);
-    }
-
-    return isBetween(columns) && isBetween(rows);
-  };
-
-  return [
-    createGeometry(near, nearErrors, fineness.near, () => true),
-    createGeometry(
-      far,
-      farErrors,
-      fineness.far,
-      (...corners) => !isInHole(corners),
-    ),
-  ];
-};
-
-/** The land of the Gulf of Porto. It goes by under the eye, as the sea does. */
 export class Ground extends Object3D {
   /** Which way the arena's ground leans and how it is lit, and where its coast is */
   readonly shade: Texture;
-  protected readonly _meshes: Mesh<BufferGeometry, GroundMaterial>[];
+  protected readonly _tileset: Tileset;
+  /** Puts the middle of the arena back from its place on the globe */
+  protected readonly _arena = new Group();
   protected readonly _textures: Texture[];
+  protected readonly _frame: Partial<TilesetFrame> = { atmosphere: null };
+  protected _isReady = false;
 
-  constructor(
-    heights: GroundHeights,
-    pictures: GroundPictures,
-    fineness: GroundFineness,
-  ) {
+  constructor({ heights, address, coarsestPixels, onFailure }: GroundOptions) {
     super();
 
     const { near, far } = heights;
@@ -132,43 +61,74 @@ export class Ground extends Object3D {
     const nearShadow = castShadows(near, SUN_DIRECTION, farShadow);
     const farShade = createShadeTexture(farShadow);
     const rock = createRockTexture();
-    const [nearGeometry, farGeometry] = createGeometries(heights, fineness);
+    const color = createGroundColor(rock, farShade);
 
     this.shade = createShadeTexture(nearShadow);
     this._textures = [this.shade, farShade, rock];
-    this._meshes = [
-      new Mesh(
-        nearGeometry,
-        new GroundMaterial(near, {
-          color: pictures.near,
-          shade: this.shade,
-          rock,
-        }),
-      ),
-      new Mesh(
-        farGeometry,
-        new GroundMaterial(far, { color: pictures.far, shade: farShade, rock }),
-      ),
-    ];
 
-    for (const mesh of this._meshes) {
-      mesh.frustumCulled = false;
-      // After the jet that hides it, and before the sea that it hides
-      mesh.renderOrder = 0.4;
-      this.add(mesh);
-    }
+    const shades: Record<string, GroundShade> = {
+      near: { texture: this.shade, scale: shadeScaleOf(near).scale },
+      far: { texture: farShade, scale: shadeScaleOf(far).scale },
+    };
+
+    this._tileset = new Tileset({
+      url: address,
+      position: MIDDLE,
+      errorTargetPixels: coarsestPixels,
+      material: (own, object) => {
+        const { map } = own as MeshBasicNodeMaterial;
+        const shade = shades[object.name];
+
+        if (!map || !shade) {
+          throw new Error(`No light for the tile "${object.name}"`);
+        }
+
+        map.anisotropy = ANISOTROPY;
+        (object as Mesh).renderOrder = RENDER_ORDER;
+
+        return new GroundMaterial(color, map, shade);
+      },
+      onLoad: ({ object }) => {
+        this._arena.matrix.copy(object.matrix).invert().premultiply(FROM_TILES);
+      },
+      onError: ({ error, url }) => {
+        console.warn(`${url} did not load.`, error);
+        // Without a tile a coarser one stays. Without the first there are none
+        if (!this._tileset.ready) onFailure(error);
+      },
+    });
+    this._arena.matrixAutoUpdate = false;
+    this._arena.add(this._tileset.object);
+    this.add(this._arena);
   }
 
-  /** @hot */
-  follow(eye: Vector3): void {
+  /** Whether all is there that was to be seen at first. */
+  get isReady(): boolean {
+    this._isReady ||= this._tileset.ready && !this._tileset.loading;
+
+    return this._isReady;
+  }
+
+  /**
+   * Puts it under the eye, and picks the tiles that the camera sees.
+   * @hot
+   */
+  follow(eye: Vector3, camera: Camera, renderer: WebGPURenderer): void {
     this.position.copy(eye).negate();
+    eyePlace.value.set(eye.x, eye.z);
+    this.updateMatrixWorld();
+    // Its tiles are taken to stay where they are on the globe
+    for (const tile of this._tileset.object.children) {
+      tile.updateMatrixWorld(true);
+    }
+    camera.updateMatrixWorld();
+    this._frame.camera = camera;
+    this._frame.renderer = renderer;
+    this._tileset.update(this._frame as TilesetFrame);
   }
 
   override dispose(): void {
-    for (const { geometry, material } of this._meshes) {
-      geometry.dispose();
-      material.dispose();
-    }
+    this._tileset.dispose();
     for (const texture of this._textures) texture.dispose();
   }
 }

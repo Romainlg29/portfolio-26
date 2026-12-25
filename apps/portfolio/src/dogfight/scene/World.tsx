@@ -15,6 +15,7 @@ import { lightScene } from "./AirLight";
 import { amounts } from "./amounts";
 import { Clouds } from "./Clouds";
 import { Effects } from "./Effects";
+import { FlightReady } from "./FlightReady";
 import { FIRST } from "./frames";
 import { MissileBodies } from "./MissileBodies";
 import { MissileMotors } from "./MissileMotors";
@@ -31,6 +32,8 @@ type WorldProps = {
   dogfight: Dogfight;
   theatre: Theatre;
   display: HeadUpDisplay;
+  /** Called once there is a picture to be shown */
+  onReady: () => void;
 };
 
 /** Fire for whoever does not come home. */
@@ -91,7 +94,12 @@ const useMissiles = (tier: QualityTier) => {
  * All that is outside of the two jets, and what turns the fight by a frame.
  * The visitor's jet is always at the middle: it is the world that goes by.
  */
-export const World: FC<WorldProps> = ({ dogfight, theatre, display }) => {
+export const World: FC<WorldProps> = ({
+  dogfight,
+  theatre,
+  display,
+  onReady,
+}) => {
   const { combat } = dogfight;
   const { tier } = useQuality();
   const { clouds: count, particles: most } = amounts[tier];
@@ -103,10 +111,7 @@ export const World: FC<WorldProps> = ({ dogfight, theatre, display }) => {
   const particles = useInstance(() => new Particles(most), [most]);
   const wisps = useInstance(() => new Wisps(), []);
   const { missiles, motors } = useMissiles(tier);
-  const effects = useEffects(particles, tier, {
-    dogfight,
-    theatre,
-  });
+  const effects = useEffects(particles, tier, { dogfight, theatre });
   const seat = useInstance(() => new PilotCamera(combat, isCalm()), [combat]);
 
   useEffect(() => lightScene(scene, renderer), [scene, renderer]);
@@ -128,7 +133,7 @@ export const World: FC<WorldProps> = ({ dogfight, theatre, display }) => {
 
     if (isReplaying) theatre.place(camera, seconds);
     else seat.place(camera, seconds);
-    ground.follow(position);
+    ground.follow(position, camera, renderer);
     sea.follow(position, seconds);
     clouds.follow(position, seconds);
     wisps.follow(own);
@@ -151,6 +156,7 @@ export const World: FC<WorldProps> = ({ dogfight, theatre, display }) => {
       <primitive object={particles} />
       <primitive object={missiles} />
       <primitive object={motors} />
+      <FlightReady ground={ground} onReady={onReady} />
     </>
   );
 };

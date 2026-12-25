@@ -1,12 +1,10 @@
 """The colours of the ground, without the light that was on it."""
 
 import numpy
-from PIL import Image
 from scipy import ndimage
 
 from . import place
 
-QUALITY = 58
 # How far light that comes from the whole sky evens out the slopes: 0 is none
 SKY_LIGHT = 0.45
 LEAST_LIGHT = 0.35
@@ -30,8 +28,8 @@ def _sunlight(meters, pixel_meters):
     return numpy.maximum(light, LEAST_LIGHT)
 
 
-def paint(reflectance, corners, square, path):
-    """Writes what the ground itself sends back. The sea is another's to draw: the coast goes on under it."""
+def paint(reflectance, corners, square):
+    """What the ground itself sends back, as the screen has it: 0 to 255. The sea is another's to draw: the coast goes on under it."""
     pixels = reflectance.shape[-1]
     meters = _enlarge(corners, pixels)
     color = numpy.nan_to_num(reflectance) / _sunlight(numpy.maximum(meters, 0), square.half_meters * 2 / pixels)
@@ -44,5 +42,4 @@ def paint(reflectance, corners, square, path):
     share = numpy.clip(distance / 400, 0, 1)
     color = numpy.clip(color * (1 - share) + plain * share, 0, 1)
     encoded = numpy.where(color <= 0.0031308, color * 12.92, 1.055 * color ** (1 / 2.4) - 0.055)
-    image = Image.fromarray(numpy.moveaxis(numpy.round(encoded * 255), 0, -1).astype(numpy.uint8))
-    image.save(path, quality=QUALITY, speed=2)
+    return numpy.moveaxis(encoded * 255, 0, -1)

@@ -22,7 +22,6 @@ import { TouchControls } from "./menu/TouchControls";
 import { useHeadLook } from "./menu/useHeadLook";
 import { amounts } from "./scene/amounts";
 import { createDogfightRenderer } from "./scene/createDogfightRenderer";
-import { FlightReady } from "./scene/FlightReady";
 import { Theatre } from "./replay/Theatre";
 import { KeepsUp } from "./scene/KeepsUp";
 import { OutsideJet } from "./scene/OutsideJet";
@@ -117,6 +116,15 @@ const Minders: FC<{ dogfight: Dogfight; finest: number }> = ({
   );
 };
 
+/** Says on the page how far the fight is, for the styles. */
+const useStageMark = (): void => {
+  const stage = useDogfight((state) => state.stage);
+
+  useEffect(() => {
+    document.documentElement.dataset.stage = stage;
+  }, [stage]);
+};
+
 const Pilot: FC = () => {
   const dogfight = use(loadDogfight());
   const { antialias, tier } = useQuality();
@@ -138,13 +146,10 @@ const Pilot: FC = () => {
   );
   const [isReady, setIsReady] = useState(false);
   const showPicture = useCallback(() => setIsReady(true), []);
-  const stage = useDogfight((state) => state.stage);
   const finest = Math.min(devicePixelRatio, amounts[tier].maximumPixelRatio);
   const look = useHeadLook(dogfight);
 
-  useEffect(() => {
-    document.documentElement.dataset.stage = stage;
-  }, [stage]);
+  useStageMark();
 
   return (
     <>
@@ -158,11 +163,15 @@ const Pilot: FC = () => {
           onCreated={prepare}
         >
           <Suspense fallback={null}>
-            <World dogfight={dogfight} theatre={theatre} display={display} />
+            <World
+              dogfight={dogfight}
+              theatre={theatre}
+              display={display}
+              onReady={showPicture}
+            />
             <PilotJet combat={dogfight.combat} theatre={theatre} />
             <OutsideJet combat={dogfight.combat} theatre={theatre} who="foe" />
             <OutsideJet combat={dogfight.combat} theatre={theatre} who="own" />
-            <FlightReady onReady={showPicture} />
             {isReady && <Minders dogfight={dogfight} finest={finest} />}
           </Suspense>
         </Canvas>

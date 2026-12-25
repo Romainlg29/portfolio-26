@@ -20,6 +20,9 @@ const describeFile = (path: string) => {
   return file;
 };
 
+/** Where a file of `public/` is fetched from, for who loads it on their own. */
+export const addressOf = (path: string): string => describeFile(path).url;
+
 /** Loads a model once, however many ask, and counts it in the progress. */
 export const loadModel = (path: string): Promise<GLTF> => {
   const known = models.get(path);
