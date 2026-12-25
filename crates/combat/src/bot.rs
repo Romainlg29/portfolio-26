@@ -288,7 +288,7 @@ impl Bot {
                 let away = foe.motion.position - own.position;
 
                 // There is nothing to aim yet, and they would run into each other
-                if view.hold_seconds.is_some() {
+                if view.is_fire_held {
                     return (away + aside(own, away) * PASSES_ASIDE_METERS).normalize_or(Vec3::NEG_Z);
                 }
 
@@ -329,12 +329,22 @@ impl Bot {
                 && off_nose < self.traits.gun_radians
         });
 
+        // What a torn jet rolls by itself, held against as a pilot would
+        let trim = airframe.roll_trim();
+
         // So near to it that a roll would only throw it off
         if off_nose < 0.06 {
             let (pitch, yaw) = (to_course.y * 6.0, to_course.x * 6.0);
             let level = own.attitude.inverse() * Vec3::Y;
 
-            return Controls { pitch, yaw, roll: level.x * 0.3, throttle, airbrake, is_firing };
+            return Controls {
+                pitch,
+                yaw,
+                roll: (level.x * 0.3 + trim).clamp(-1.0, 1.0),
+                throttle,
+                airbrake,
+                is_firing,
+            };
         }
 
         let bank_off = atan2f(to_course.x, to_course.y);
@@ -342,7 +352,7 @@ impl Bot {
 
         Controls {
             pitch: pull * most_pitch,
-            roll: (bank_off * 1.4).clamp(-1.0, 1.0),
+            roll: (bank_off * 1.4 + trim).clamp(-1.0, 1.0),
             yaw: 0.0,
             throttle,
             airbrake,
@@ -364,7 +374,7 @@ impl Bot {
 
         if wanted != view.you.weapon {
             fight.switch_weapon(self.side);
-        } else if view.hold_seconds.is_none() && view.you.lock >= 1.0 && self.seconds_to_launch <= 0.0 {
+        } else if !view.is_fire_held && view.you.lock >= 1.0 && self.seconds_to_launch <= 0.0 {
             fight.launch(self.side);
             self.seconds_to_launch = self.traits.seconds_between_launches;
         }
@@ -381,7 +391,7 @@ impl Bot {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fight::{Ending, Outcome, STEPS_PER_SECOND};
+    use crate::fight::{Outcome, STEPS_PER_SECOND};
     use glam::Quat;
     use std::collections::BTreeMap;
 
@@ -423,22 +433,45 @@ mod tests {
 
     #[test]
     fn passes_by_while_fire_is_held() {
-        for (skill, seed) in [Skill::Rookie, Skill::Veteran, Skill::Ace]
-            .into_iter()
-            .flat_map(|skill| (0..20).map(move |seed| (skill, seed)))
-        {
-            let mut fight = Fight::new(Default::default(), seed).with_fire_held();
-            let mut bots = [Bot::new(Side::One, skill, seed * 2), Bot::new(Side::Two, skill, seed * 2 + 1)];
-            let mut held_seconds = 0.0;
+        let skills = [Skill::Rookie, Skill::Veteran, Skill::Ace];
 
-            while let Some(seconds) = fight.hold_seconds() {
-                held_seconds = seconds;
+        for (one, two, seed) in skills
+            .into_iter()
+            .flat_map(|one| skills.into_iter().flat_map(move |two| (0..20).map(move |seed| (one, two, seed))))
+        {
+            let mut fight = Fight::new(Default::default(), seed);
+            let mut bots = [Bot::new(Side::One, one, seed * 2), Bot::new(Side::Two, two, seed * 2 + 1)];
+
+            // Nothing frees their fire but the pass itself
+            while fight.is_fire_held() {
                 bots.iter_mut().for_each(|bot| bot.act(&mut fight));
                 fight.step();
-                assert_eq!(fight.outcome(), None, "{skill:?}, {seed}");
+                assert_eq!(fight.outcome(), None, "never passed: {one:?}, {two:?}, {seed}");
             }
+        }
+    }
 
-            assert!(held_seconds > 1.0, "they never passed: {skill:?}, {seed}");
+    #[test]
+    fn goes_to_the_merge_with_one_who_circles_at_home() {
+        for (skill, seed) in [Skill::Rookie, Skill::Veteran, Skill::Ace]
+            .into_iter()
+            .flat_map(|skill| (0..10).map(move |seed| (skill, seed)))
+        {
+            let mut fight = Fight::new(Default::default(), seed);
+            let mut bot = Bot::new(Side::Two, skill, seed);
+            fight.be_ready(Side::One);
+
+            while fight.is_fire_held() {
+                let jet = fight.combatants[0].jet;
+                // A level turn at 60 degrees of bank
+                let roll = (((jet.attitude * Vec3::X).y + 0.87) * 3.0).clamp(-1.0, 1.0);
+                let pitch = 0.18 + (4_500.0 - jet.position.y) * 0.0005 - jet.velocity.y * 0.004;
+                let controls = Controls { pitch, roll, throttle: 0.5, ..Controls::default() };
+                fight.control(Side::One, fight.steps(), controls.within_reach());
+                bot.act(&mut fight);
+                fight.step();
+                assert_eq!(fight.outcome(), None, "never passed: {skill:?}, {seed}");
+            }
         }
     }
 
@@ -515,7 +548,22 @@ mod tests {
     #[test]
     fn minds_the_ground() {
         for seed in 0..20 {
-            assert_ne!(play([Skill::Rookie; 2], seed).0.ending, Ending::Crashed);
+            let mut fight = Fight::new(Default::default(), seed);
+            let mut bots =
+                [Side::One, Side::Two].map(|side| Bot::new(side, Skill::Rookie, seed * 2 + side as u64));
+
+            while fight.outcome().is_none() {
+                bots.iter_mut().for_each(|bot| bot.act(&mut fight));
+                fight.step();
+            }
+
+            // A wreck may go down: a jet that still flies well may not
+            for combatant in &fight.combatants {
+                let jet = combatant.jet;
+                let has_crashed = Ground::get().holds(jet.position);
+
+                assert!(!has_crashed || is_crippled(&jet.airframe), "{seed}: {jet:?}");
+            }
         }
     }
 

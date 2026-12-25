@@ -9,6 +9,7 @@ import {
   type JetLevel,
   useQuality,
 } from "@/quality";
+import { useJetSide } from "@/camera";
 import { useRoute } from "@/router";
 import { MovingParts } from "@/sound/Ears";
 import { Blasts } from "@/stage/Blasts";
@@ -26,7 +27,7 @@ import { JetLights } from "./JetLights";
 import { JetToCome } from "./JetToCome";
 import { Loadout } from "./Loadout";
 import { ReflectedJet } from "./ReflectedJet";
-import { flight } from "./settings";
+import { flight, lookUnderJet } from "./settings";
 import { useJetModel } from "./useJetModel";
 
 /** What the two engines are spooled to. */
@@ -54,6 +55,13 @@ const useLevel = (): JetLevel => {
   return level;
 };
 
+const useBayUnderJet = (): void => {
+  const isAtJet = useRoute().station === "jet";
+  const isAtBay = useJetSide((state) => state.side === "bay");
+
+  useEffect(() => lookUnderJet(isAtJet && isAtBay), [isAtJet, isAtBay]);
+};
+
 /**
  * The jet, parked. aeronautic's controls move every part of it from its
  * flight, as they would in the air; its settings are what the pilot sets.
@@ -65,6 +73,7 @@ export const Jet: FC = () => {
   const invalidate = useThree((state) => state.invalidate);
 
   useEffect(() => flight.subscribe(() => invalidate()), [invalidate]);
+  useBayUnderJet();
 
   return (
     <FlightProvider flight={flight}>

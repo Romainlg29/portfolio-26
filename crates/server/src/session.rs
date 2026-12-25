@@ -247,13 +247,13 @@ impl Session {
                 let pilot = self.as_of_now().await?;
                 self.lobby.queue(pilot, loadout, self.pass.address)?;
             }
-            FromPilot::Train { skill, loadout, is_fire_held } => {
-                self.lobby.train(self.pilot.clone(), read_loadout(loadout)?, skill, is_fire_held)?;
+            FromPilot::Train { skill, loadout } => {
+                self.lobby.train(self.pilot.clone(), read_loadout(loadout)?, skill)?;
             }
-            FromPilot::Host { loadout, is_fire_held } => {
+            FromPilot::Host { loadout } => {
                 let loadout = read_loadout(loadout)?;
                 let pilot = self.as_of_now().await?;
-                let code = self.lobby.host(pilot, loadout, is_fire_held)?;
+                let code = self.lobby.host(pilot, loadout)?;
 
                 return Ok(Some(ToPilot::Hosting { code }));
             }

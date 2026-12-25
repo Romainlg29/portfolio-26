@@ -170,13 +170,11 @@ const paintLoad = (
 
 const paintState = (
   context: CanvasRenderingContext2D,
-  { own, view }: Combat,
+  { own }: Combat,
 ): void => {
-  const health = Math.max(view?.you.health ?? 100, 0);
   const rows = [
     ["THRUST", `${Math.round(own.throttle * 100)}`],
     ["LOAD", `${own.loadFactor.toFixed(1)} G`],
-    ["HULL", `${Math.round(health)}`],
   ] as const;
 
   context.font = `30${TEXT}`;
@@ -186,8 +184,7 @@ const paintState = (
     context.fillStyle = shades.dim;
     context.textAlign = "left";
     context.fillText(name, 750, y);
-    context.fillStyle =
-      name === "HULL" && health < 40 ? shades.threat : shades.body;
+    context.fillStyle = shades.body;
     context.textAlign = "right";
     context.fillText(value, 964, y);
   }

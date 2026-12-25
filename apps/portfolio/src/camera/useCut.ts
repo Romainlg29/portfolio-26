@@ -23,13 +23,29 @@ const liftDark = (): void => {
 export type Passage = "stay" | "fly" | "climb" | "cut";
 
 /** Beside the jet, where one can climb from. */
-const BESIDE_THE_JET: ReadonlySet<ViewName> = new Set(["jet", "jet-rear"]);
+const BESIDE_THE_JET: ReadonlySet<ViewName> = new Set([
+  "jet",
+  "jet-rear",
+  "jet-flames",
+  "jet-nozzles",
+]);
+
+/** The views of the tail. */
+const AFT: ReadonlySet<ViewName> = new Set([
+  "jet-rear",
+  "jet-flames",
+  "jet-nozzles",
+]);
 
 /** Whether a straight flight between two views goes through the jet. */
 const isThroughJet = (from: ViewName, to: ViewName): boolean => {
   const ends = new Set([from, to]);
 
-  return ends.has("cockpit") || (ends.has("jet-rear") && ends.has("jet-bay"));
+  if (ends.has("cockpit")) return true;
+  // Up the nozzles from the nose is under the whole wing
+  if (ends.has("jet") && ends.has("jet-nozzles")) return true;
+
+  return ends.has("jet-bay") && [...ends].some((end) => AFT.has(end));
 };
 
 const isClimb = (from: ViewName, to: ViewName): boolean =>

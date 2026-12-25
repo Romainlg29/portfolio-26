@@ -24,6 +24,8 @@ const stations = z.object({
     jet: view,
     "jet-bay": view,
     "jet-rear": view,
+    "jet-flames": view,
+    "jet-nozzles": view,
     doors: view,
     cockpit: view,
   }),

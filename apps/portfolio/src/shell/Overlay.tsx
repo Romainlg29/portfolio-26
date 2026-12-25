@@ -54,6 +54,8 @@ const SIDES: Readonly<Record<JetSide, string>> = {
   front: "from the front",
   bay: "at its weapon bay",
   rear: "from the rear",
+  flames: "abeam of its exhausts",
+  nozzles: "at its nozzles",
 };
 
 /** Says where the visitor is, each time they come somewhere. */

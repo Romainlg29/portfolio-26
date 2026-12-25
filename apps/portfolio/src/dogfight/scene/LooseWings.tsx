@@ -1,17 +1,12 @@
 import { useInstance } from "@aeronautic/core/react";
+import { useQuality } from "@/quality";
 import { useFrame } from "@react-three/fiber";
 import { type FC, use } from "react";
 import { Group, type Object3D } from "three";
 import type { ShownFight, ShownJet } from "../combat/ShownFight";
 import { isLost } from "../combat/parts";
 import type { Theatre } from "../replay/Theatre";
-import {
-  copyWing,
-  loadBreakableJet,
-  OUTSIDE_LEVEL,
-  WINGS,
-  type Wing,
-} from "./breakableJet";
+import { copyWing, loadOutsideJet, WINGS, type Wing } from "./breakableJet";
 import { AT_ONCE } from "./frames";
 import { LooseWing } from "./LooseWing";
 
@@ -70,7 +65,8 @@ class Loose extends Group {
 }
 
 export const LooseWings: FC<{ theatre: Theatre }> = ({ theatre }) => {
-  const { scene } = use(loadBreakableJet(OUTSIDE_LEVEL));
+  const { finestJetLevel } = useQuality();
+  const { scene } = use(loadOutsideJet(finestJetLevel));
   const loose = useInstance(() => new Loose(scene), [scene]);
 
   useFrame(() => loose.follow(theatre.shown, theatre.passedSeconds), AT_ONCE);

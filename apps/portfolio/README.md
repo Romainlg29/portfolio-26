@@ -131,6 +131,13 @@ the client: only the JSON it fetched is.
   (`watchBench`).
 - A console's place can slide: `Painter.press` takes a `Slide`, which a drag
   moves, past the edge of the glass too, and the left and right arrows step.
+- The jet has five sides (`JetSide`): its nose, under its bay, and three of its
+  tail, from over the wing, abeam of the exhausts and up the nozzles. A drag or
+  an arrow key goes round them, and `stations.py` says where each is. Going
+  under the bay opens it, and leaving shuts it, unless a hand had opened it.
+- A hardpoint is marked by a point on it, named only while it is pointed at,
+  focused or chosen, and has none while the jet hides it: names all at once cluttered the picture. The tail's sides
+  have none (`markedAt`).
 - `jet/hardpoints` is what the jet carries, a store for each hardpoint, without
   React or three.js but for its zustand stores. It is saved in `jet-loadout` and
   read with care. `StoreRack` has room for a full load from the start, so a
@@ -507,8 +514,10 @@ README has the protocol.
 - The other jet and the missiles are shown where they will be when the server
   takes in what is held now (`Follower`), so whoever aims at what they see hits.
 - Whatever is put right drifts there in a tenth of a second (`Correction`).
-- What the other jet has under its wings and whether its bay stands open come with
-  each view, and `OtherStores` draws them: its model is made to fly and has none.
+- A jet seen from outside is the same model as the pilot's own, as fine as the
+  device takes, with its gear hidden. What it has under its wings and whether its
+  bay stands open come with each view: the bay is opened by the model's own clip,
+  and `OtherStores` draws the stores.
 - Sounds outside come from their side of the pilot's head (`bearingOf`).
 - The land is the Gulf of Porto, in Corsica. Its heights come inside `rules.wasm`,
   so that what is drawn is what one flies into: `Rules.readGround` for all of it,

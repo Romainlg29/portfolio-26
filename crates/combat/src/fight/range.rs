@@ -40,7 +40,7 @@ impl Fight {
         });
         fight.remove_target();
         // There is no merge to wait for
-        fight.hold_seconds = None;
+        fight.is_fire_held = false;
         // There is nobody else to wait for
         fight.be_ready(Side::Two);
 
@@ -100,7 +100,8 @@ impl Fight {
             if fallen != Some(Ending::LeftArena) {
                 self.tell_both(Event::TargetDowned);
             }
-            // What still flies at it has nowhere to go
+            // What still waits in the bay or flies at it has nowhere to go
+            self.combatants[0].release = None;
             for missile in std::mem::take(&mut self.missiles) {
                 self.tell_both(Event::MissileEnded { missile: missile.id, has_hit: false });
             }

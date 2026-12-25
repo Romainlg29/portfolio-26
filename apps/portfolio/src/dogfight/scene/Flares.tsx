@@ -14,11 +14,20 @@ import { isInVr } from "../vr/useVr";
 import { airLight, SUN_STRENGTH } from "./AirLight";
 import { AT_ONCE } from "./frames";
 
-/** Under the tail, one on each side: each decoy is one from both. */
+/** Under the tail, one on each side, which take turns. */
 const DISPENSERS = [
   { position: [-0.9, -0.5, 4.5], direction: [-0.6, -1, 0] },
   { position: [0.9, -0.5, 4.5], direction: [0.6, -1, 0] },
 ] as const;
+
+/** What one press lets go: a string of them, left and right in turn. */
+const SALVO = {
+  burst: 1,
+  salvo: 8,
+  salvoIntervalSeconds: 0.06,
+  alternate: true,
+  payload: "flare",
+} as const;
 
 /** What a full sun gives, in lux, is `SUN_STRENGTH` here. */
 const SUN_LUX = 100_000;
@@ -29,9 +38,9 @@ const EXPOSURE = SUN_STRENGTH / SUN_LUX;
  * would have to ask for it, also while there is none.
  */
 const QUALITY = {
-  high: { flares: 32, chaff: 1, lights: 0 },
-  medium: { flares: 24, chaff: 1, lights: 0 },
-  low: { flares: 12, chaff: 1, lights: 0 },
+  high: { flares: 128, chaff: 1, lights: 0 },
+  medium: { flares: 80, chaff: 1, lights: 0 },
+  low: { flares: 40, chaff: 1, lights: 0 },
 } as const;
 
 /**
@@ -69,7 +78,7 @@ export const Flares: FC<FlaresProps> = ({ combat, theatre, who, flight }) => {
           if (event.type !== "decoyReleased") return;
           if ((event.by === combat.side) !== (who === "own")) return;
 
-          for (const index of DISPENSERS.keys()) flares.current?.release(index);
+          flares.current?.fire(SALVO);
         },
       }),
     [combat, theatre, who],
