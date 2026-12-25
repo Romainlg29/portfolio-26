@@ -81,6 +81,15 @@ a view is what is left of that, and null once anybody may fire. Bots pass 250 m 
 Ranked fights never hold fire: ratings compare only under one rule for all, two rules
 would split a short queue, and long range missiles are there for the way to the merge.
 
+## Playground
+
+To get the feel of the jet, a pilot flies alone (`Fight::range`), in the page only: free
+flight, drones that circle level at 4,000 m and
+some 210 m/s, 2.5 km in radius, or a bandit that dodges and drops flares.
+Nobody shoots back. There is no clock, a target that is down is followed by the next after
+4 s, and spent rounds, flares and missiles come back after 5 s. Only the ground, the edge
+of the arena and giving up end it. Running into a target does not.
+
 ## Ranked
 
 Glicko-2 (`rating.rs`, tested by the example of its paper). The queue looks near a

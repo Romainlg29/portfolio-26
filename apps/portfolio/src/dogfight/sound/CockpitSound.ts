@@ -209,6 +209,9 @@ export class CockpitSound {
         // It is only heard near by
         if (toFoe.length() < 800) this._burst(BURSTS.blast, toSide);
         break;
+      case "targetDowned":
+        this._burst(BURSTS.blast, toSide, nearness(toFoe.length()));
+        break;
     }
   }
 
