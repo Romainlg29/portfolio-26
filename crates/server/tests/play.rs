@@ -44,7 +44,14 @@ impl Server {
     }
 
     async fn join(&self, token: Option<&str>) -> Pilot {
-        let (socket, _) = connect_async(format!("ws://{}/v1/play", self.address)).await.unwrap();
+        self.join_from("10.0.0.1", token).await
+    }
+
+    /// As the proxy says where somebody is. An address from inside is nobody's.
+    async fn join_from(&self, address: &str, token: Option<&str>) -> Pilot {
+        let mut request = format!("ws://{}/v1/play", self.address).into_client_request().unwrap();
+        request.headers_mut().insert("x-forwarded-for", address.parse().unwrap());
+        let (socket, _) = connect_async(request).await.unwrap();
         let mut pilot = Pilot { socket, id: 0, token: String::new() };
         pilot.say(json!({ "type": "hello", "token": token })).await;
         let welcome = pilot.hear("welcome").await;
@@ -272,6 +279,20 @@ async fn whoever_stays_away_loses() {
     };
     let ended = tokio::time::timeout(Duration::from_secs(30), wait).await.unwrap();
     assert_eq!((&ended["score"], &ended["ending"]), (&json!("won"), &json!("forfeited")));
+}
+
+#[tokio::test]
+async fn two_in_one_home_fight_but_not_for_their_rating() {
+    let server = Server::start().await;
+    let mut one = server.join_from("203.0.113.7", None).await;
+    let mut two = server.join_from("203.0.113.7", None).await;
+    one.say(json!({ "type": "queue" })).await;
+    two.say(json!({ "type": "queue" })).await;
+    assert_eq!(one.hear("matched").await["mode"], "friendly");
+
+    two.say(json!({ "type": "leave" })).await;
+    let ended = one.hear("ended").await;
+    assert_eq!((&ended["score"], &ended["rating"]), (&json!("won"), &Value::Null));
 }
 
 #[tokio::test]

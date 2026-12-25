@@ -35,9 +35,10 @@ impl Ticket {
         (self.pilot.rating.rating - other.pilot.rating.rating).abs()
     }
 
-    /// Two at one address are most likely one, who gives the wins to themselves.
-    fn may_meet(&self, other: &Self) -> bool {
-        self.address.is_none() || self.address != other.address
+    /// Two in one home, or one who would give the wins to themselves: nobody can tell,
+    /// so they may fight but not for their rating.
+    pub fn shares_address(&self, other: &Self) -> bool {
+        self.address.is_some() && self.address == other.address
     }
 }
 
@@ -75,10 +76,16 @@ impl Queue {
             let window = ticket.window(now);
             let nearest = (index + 1..self.0.len())
                 .filter(|other| {
-                    ticket.may_meet(&self.0[*other]) && ticket.distance(&self.0[*other]) <= window
+                    ticket.shares_address(&self.0[*other]) || ticket.distance(&self.0[*other]) <= window
                 })
                 .min_by(|one, other| {
-                    ticket.distance(&self.0[*one]).total_cmp(&ticket.distance(&self.0[*other]))
+                    let [one, other] = [&self.0[*one], &self.0[*other]];
+
+                    // A fight that counts comes first
+                    ticket
+                        .shares_address(one)
+                        .cmp(&ticket.shares_address(other))
+                        .then_with(|| ticket.distance(one).total_cmp(&ticket.distance(other)))
                 });
 
             match nearest {
@@ -157,11 +164,22 @@ mod tests {
         queue.enter(ticket(1, 1500.0, now));
         queue.enter(ticket(1, 1500.0, now));
         assert_eq!(queue.waiting().len(), 1);
+        assert!(queue.leave(1) && !queue.leave(1));
+    }
 
+    #[test]
+    fn two_at_one_address_meet_unless_somebody_else_is_there() {
+        let now = Instant::now();
+        let mut queue = Queue::default();
         let address = "203.0.113.7".parse().ok();
-        queue.enter(Ticket { address, ..ticket(1, 1500.0, now) });
-        queue.enter(Ticket { address, ..ticket(2, 1500.0, now) });
-        assert!(pairs(&mut queue, now + ANYBODY_AFTER).is_empty());
-        assert!(queue.leave(2) && !queue.leave(2));
+        let at_home = |id, rating| Ticket { address, ..ticket(id, rating, now) };
+        queue.enter(at_home(1, 1500.0));
+        queue.enter(at_home(2, 2800.0));
+        assert_eq!(pairs(&mut queue, now), [[1, 2]], "however far apart, as nothing is at stake");
+
+        queue.enter(at_home(1, 1500.0));
+        queue.enter(at_home(2, 1500.0));
+        queue.enter(ticket(3, 1590.0, now));
+        assert_eq!(pairs(&mut queue, now), [[1, 3]]);
     }
 }
