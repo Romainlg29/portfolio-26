@@ -1,4 +1,4 @@
-import { advance, useThree } from "@react-three/fiber";
+import { useThree } from "@react-three/fiber";
 import { type FC, useEffect } from "react";
 import type { WebGPURenderer } from "three/webgpu";
 import { useFloorReflection } from "@/hangar";
@@ -17,13 +17,13 @@ export const FirstPicture: FC<{ onReady: () => void }> = ({ onReady }) => {
 
   useEffect(() => {
     let isWanted = true;
-    const renderer = get().gl as unknown as WebGPURenderer;
+    const renderer = get().renderer as WebGPURenderer;
 
     const compile = async (): Promise<void> => {
       await prepareRenderer(renderer);
 
       // A frame of no time at all: it places the camera and paints the screens
-      const passes = recordPasses(renderer, () => advance(0, false, get()));
+      const passes = recordPasses(renderer, () => get().advance(0));
 
       await compilePasses(renderer, passes, { hasOutput: true });
     };

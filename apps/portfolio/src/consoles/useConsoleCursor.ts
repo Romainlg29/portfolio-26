@@ -15,7 +15,7 @@ export const useConsoleCursor = (
   material: ScreenMaterial,
   isOpen: boolean,
 ) => {
-  const canvas = useThree((state) => state.gl.domElement);
+  const canvas = useThree((state) => state.renderer.domElement);
   const invalidate = useThree((state) => state.invalidate);
   const point = useCallback(
     (region: Region | null) => {

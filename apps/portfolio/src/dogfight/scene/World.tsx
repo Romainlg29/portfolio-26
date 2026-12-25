@@ -1,7 +1,6 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useEffect } from "react";
 import type { PerspectiveCamera } from "three";
-import type { WebGPURenderer } from "three/webgpu";
 import { type QualityTier, useQuality } from "@/quality";
 import { isCalm } from "@/scene/isCalm";
 import { useInstance } from "@aeronautic/core/react";
@@ -104,7 +103,7 @@ export const World: FC<WorldProps> = ({
   const { tier } = useQuality();
   const { clouds: count, particles: most } = amounts[tier];
   const scene = useThree((state) => state.scene);
-  const renderer = useThree((state) => state.gl) as unknown as WebGPURenderer;
+  const renderer = useThree((state) => state.renderer);
   const sky = useInstance(() => new SkyDome(), []);
   const { ground, sea } = useSurface(dogfight.rules, tier);
   const clouds = useInstance(() => new Clouds(count), [count]);

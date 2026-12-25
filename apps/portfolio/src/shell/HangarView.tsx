@@ -6,7 +6,7 @@ import { AgXToneMapping } from "three";
 import { useQuality } from "@/quality";
 import { useRoute } from "@/router";
 import { LoadedScene } from "@/scene/LoadedScene";
-import { createSteadyClock } from "@/scene/SteadyClock";
+import { steadyFrames } from "@/scene/steadyFrames";
 import { useInstance } from "@aeronautic/core/react";
 import { createRenderer } from "./createRenderer";
 import { HangarBoundary } from "./HangarBoundary";
@@ -33,9 +33,11 @@ const Cockpit = lazy(async () => {
 });
 
 /** The consoles' frames only come when asked for, and none is ever long. */
-const prepare = ({ gl, set }: RootState): void => {
-  gl.toneMapping = AgXToneMapping;
-  set({ clock: createSteadyClock() });
+const prepare = (state: RootState): void => {
+  state.renderer.toneMapping = AgXToneMapping;
+  // Passes of their own draw from it too, and would have it a frame late
+  state.camera.removeFromParent();
+  steadyFrames(state);
 };
 
 /** The hangar, with the links and what each station has laid over it. */

@@ -3,6 +3,7 @@ import { webgpuGl } from "@aeronautic/core/react";
 import { FloatType } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { keepPipelines } from "@/scene/keepPipelines";
+import { countBindings } from "./countBindings";
 
 /**
  * The renderer's factory, for R3F. Its depth is kept the other way round, which
@@ -28,6 +29,7 @@ export const createDogfightRenderer = (
 
     // Tiles fade in and out, by a pipeline that none may need in between
     keepPipelines(renderer);
+    countBindings(renderer);
 
     return renderer;
   };

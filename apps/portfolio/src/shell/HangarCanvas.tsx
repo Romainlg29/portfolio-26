@@ -5,7 +5,7 @@ import {
   type RootState,
 } from "@react-three/fiber";
 import { type FC, type ReactNode, useEffect, useRef } from "react";
-import { Group, PCFShadowMap } from "three";
+import { Group } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { HangarBoundary } from "./HangarBoundary";
 import { leaveBrokenHangar } from "./view";
@@ -13,8 +13,6 @@ import { leaveBrokenHangar } from "./view";
 // What aeronautic's components name in their JSX, besides primitives
 extend({ Group });
 
-/** Nothing casts one. R3F's own choice of a kind is one that three has dropped. */
-const NO_SHADOWS = { enabled: false, type: PCFShadowMap };
 const CAMERA = { near: 0.05, far: 120, fov: 32 };
 
 type HangarCanvasProps = {
@@ -23,6 +21,11 @@ type HangarCanvasProps = {
   onCreated: (state: RootState) => void;
   /** The scene. It is made once, then follows the stores by itself */
   children: ReactNode;
+};
+
+/** A frame that fails is kept in the state, where nobody would hear of it. */
+const tellError = ({ error }: RootState, before: RootState): void => {
+  if (error && error !== before.error) reportError(error);
 };
 
 /** Makes the scene in a canvas. Returns how to take it away. */
@@ -34,9 +37,7 @@ const startScene = (
   const place = canvas.parentElement!;
   const store = root
     .configure({
-      gl: createRenderer as never,
-      flat: true,
-      shadows: NO_SHADOWS,
+      renderer: createRenderer,
       // Until the first picture can be drawn at once: `FirstPicture` starts it
       frameloop: "never",
       dpr: pixelRatio,
@@ -57,7 +58,7 @@ const startScene = (
   const observer = new ResizeObserver(() => void fit());
 
   observer.observe(place);
-  store.catch(leaveBrokenHangar);
+  store.then((state) => state.subscribe(tellError)).catch(leaveBrokenHangar);
 
   return () => {
     observer.disconnect();

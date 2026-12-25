@@ -24,10 +24,10 @@ export const JetToCome: FC = () => {
       // Drawn by hand for a device short of power
       if (tier === "low") return;
 
-      const { gl } = get();
+      const renderer = get().renderer as WebGPURenderer;
       const view = createThermalStandIn();
 
-      await compilePasses(gl as unknown as WebGPURenderer, [view.pass], {
+      await compilePasses(renderer, [view.pass], {
         isAll: true,
       });
       view.dispose();

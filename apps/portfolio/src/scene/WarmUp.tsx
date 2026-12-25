@@ -15,13 +15,14 @@ export const WarmUp: FC = () => {
 
   useEffect(() => {
     void warmUp(() => {
-      const { gl, scene, camera } = get();
+      const { scene, camera } = get();
+      const renderer = get().renderer as WebGPURenderer;
       const passes = [
         { scene, camera, target: null },
         reflection.passOf(scene),
       ];
 
-      return compilePasses(gl as unknown as WebGPURenderer, passes, {
+      return compilePasses(renderer, passes, {
         isAll: true,
       });
     });

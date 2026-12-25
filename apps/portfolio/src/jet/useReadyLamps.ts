@@ -27,7 +27,7 @@ export const useReadyLamps = (
     let isCurrent = true;
     const [glare] = [lights.glare.material].flat();
     const { scene } = get();
-    const renderer = get().gl as unknown as WebGPURenderer;
+    const renderer = get().renderer as WebGPURenderer;
     const camera = get().camera as PerspectiveCamera;
     const hiding = recordPasses(renderer, () =>
       depth.draw(renderer, scene, camera),

@@ -23,15 +23,12 @@ export const Blasts: FC<BlastsProps> = ({ readThrottle }) => {
   const smoke = useInstance(createRocketSmoke, []);
   const isStill = useMemo(isCalm, []);
 
-  useFrame(({ clock }) => {
+  useFrame(({ elapsed }) => {
     if (isStill) return;
 
     const fired = ejection.isOn ? ejection.seconds - ROCKET_SECONDS : 0;
 
-    dust.blow(
-      during(readThrottle(), LIFTS_THROTTLE, MOST_THROTTLE),
-      clock.elapsedTime,
-    );
+    dust.blow(during(readThrottle(), LIFTS_THROTTLE, MOST_THROTTLE), elapsed);
     smoke.blow(during(fired, 0, SMOKE_BUILDS_SECONDS), ejection.seconds);
   });
 

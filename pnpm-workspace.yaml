@@ -29,5 +29,5 @@ strictPeerDependencies: true
 
 peerDependencyRules:
   allowedVersions:
-    # Only earthkit's own components need React Three Fiber 10, which is a beta. The page takes its classes
-    "@earthkit/globe>@react-three/fiber": "9"
+    # Only its own components need React Three Fiber, and none is used: earthkit takes its classes
+    "3d-tiles-renderer>@react-three/fiber": "10.0.0-beta.1"

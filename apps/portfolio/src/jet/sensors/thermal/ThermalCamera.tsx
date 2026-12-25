@@ -46,7 +46,7 @@ export const ThermalCamera: FC<{ aspect: number }> = ({ aspect }) => {
     void warmUp(async () => {
       if (!isWanted) return;
 
-      const renderer = get().gl as unknown as WebGPURenderer;
+      const renderer = get().renderer as WebGPURenderer;
       const view = await prepareView(renderer, aspect);
 
       if (isWanted) useThermal.setState({ view });

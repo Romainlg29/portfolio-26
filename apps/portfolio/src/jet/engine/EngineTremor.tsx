@@ -36,7 +36,7 @@ export const EngineTremor: FC = () => {
   const isStill = useMemo(isCalm, []);
   const lit = useMemo(() => ({ seconds: LONG_AGO }), []);
 
-  useFrame(({ camera, clock }, deltaSeconds) => {
+  useFrame(({ camera, elapsed }, deltaSeconds) => {
     const isOff = useEngines.getState().phase === "off";
 
     // The desk's screens are read from the console, and are steady there
@@ -58,8 +58,8 @@ export const EngineTremor: FC = () => {
 
     if (strength < LEAST) return;
 
-    if (place === "desk") mains.value = mainsLeft(engines, clock.elapsedTime);
-    shake(camera as PerspectiveCamera, strength, clock.elapsedTime);
+    if (place === "desk") mains.value = mainsLeft(engines, elapsed);
+    shake(camera as PerspectiveCamera, strength, elapsed);
     invalidate();
   });
 

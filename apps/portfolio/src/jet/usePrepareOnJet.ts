@@ -22,7 +22,7 @@ export const usePrepareOnJet = (): ((
     async (parts) => {
       const { scene } = get();
       const camera = get().camera as PerspectiveCamera;
-      const renderer = get().gl as unknown as WebGPURenderer;
+      const renderer = get().renderer as WebGPURenderer;
       const ofAll = [
         { scene, camera, target: null },
         reflection.passOf(scene),

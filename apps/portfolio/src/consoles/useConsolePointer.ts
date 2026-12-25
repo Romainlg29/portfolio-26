@@ -101,7 +101,7 @@ const usePress = ({ screen, isOpen, onOpen }: PointerOptions) =>
  */
 export const useConsolePointer = (options: PointerOptions) => {
   const { screen, material, page, isOpen } = options;
-  const canvas = useThree((state) => state.gl.domElement);
+  const canvas = useThree((state) => state.renderer.domElement);
   const invalidate = useThree((state) => state.invalidate);
   const point = useConsoleCursor(screen, material, isOpen);
   const press = usePress(options);

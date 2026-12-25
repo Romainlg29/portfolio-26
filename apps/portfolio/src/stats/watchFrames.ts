@@ -1,4 +1,5 @@
-import { addAfterEffect, addTail } from "@react-three/fiber";
+/* oxlint-disable typescript/no-deprecated -- a frame loop that has stopped is told of in no other way */
+import { getScheduler } from "@react-three/fiber";
 import { currentRoute, subscribeToRoute } from "@/router";
 import { FrameTimes } from "./FrameTimes";
 import type { Properties } from "./record";
@@ -25,6 +26,7 @@ export const watchFrames = (
   setup: Properties,
   places: Whereabouts = hangarPlaces,
 ): (() => void) => {
+  const scheduler = getScheduler();
   const times = new FrameTimes();
   let last = 0;
   let place = places.read();
@@ -64,11 +66,11 @@ export const watchFrames = (
   };
 
   const stops = [
-    addAfterEffect((timestamp) => {
+    scheduler.registerGlobal("after", "frame-times", (timestamp) => {
       if (last > 0 && timestamp > last) times.add(timestamp - last);
       last = timestamp;
     }),
-    addTail(() => {
+    scheduler.onIdle(() => {
       last = 0;
     }),
     places.subscribe(onMove),

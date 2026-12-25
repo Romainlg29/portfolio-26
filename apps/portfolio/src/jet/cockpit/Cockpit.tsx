@@ -65,7 +65,7 @@ const useCockpitPointer = (
   small: CockpitScreen,
   isSeated: boolean,
 ): void => {
-  const canvas = useThree((state) => state.gl.domElement);
+  const canvas = useThree((state) => state.renderer.domElement);
   const camera = useThree((state) => state.camera) as PerspectiveCamera;
   const setEvents = useThree((state) => state.setEvents);
 

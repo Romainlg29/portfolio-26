@@ -1,7 +1,6 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useLayoutEffect } from "react";
 import type { Mesh, PerspectiveCamera } from "three";
-import type { WebGPURenderer } from "three/webgpu";
 import { useQuality } from "@/quality";
 import { useInstance } from "@aeronautic/core/react";
 import { FloorMaterial } from "./FloorMaterial";
@@ -12,7 +11,7 @@ import { useHangar } from "./hangarContext";
 export const Floor: FC<{ mesh: Mesh }> = ({ mesh }) => {
   const { lighting, reflection } = useHangar();
   const { hasFineRipples } = useQuality();
-  const renderer = useThree((state) => state.gl) as unknown as WebGPURenderer;
+  const renderer = useThree((state) => state.renderer);
   const streaks = useInstance(
     () => new FloorStreaks(reflection, LAMP_STRETCH),
     [reflection],
