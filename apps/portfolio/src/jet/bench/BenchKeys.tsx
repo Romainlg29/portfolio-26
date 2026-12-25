@@ -9,7 +9,6 @@ import {
 } from "react";
 import type { Tile } from "../cockpit/tile";
 import { isReheatLit, onEngineReadings, useEngines } from "../engines";
-import { useFuel } from "../fuel";
 import "../jet.css";
 import { usePower, usePowerShown } from "../power";
 import { flight, useJetSettings } from "../settings";
@@ -91,7 +90,6 @@ export const BenchKeys: FC = () => {
 
   // Any of these can change what a button says
   useJetSettings();
-  useFuel();
   usePowerShown();
   useEngines((state) => state.phases);
   useSyncExternalStore(onEngineReadings, isReheatLit, isReheatLit);
