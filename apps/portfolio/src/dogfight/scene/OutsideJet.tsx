@@ -8,23 +8,36 @@ import {
   useAirframe,
 } from "@aeronautic/controls/react";
 import { useFrame } from "@react-three/fiber";
-import { type FC, use, useLayoutEffect, useMemo, useRef } from "react";
+import {
+  type FC,
+  use,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { Group, Object3D } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import { type JetModel, loadJet } from "@/jet/jetModels";
+import type { JetModel } from "@/jet/jetModels";
 import { showParts } from "@/jet/visibleParts";
 import { useInstance } from "@aeronautic/core/react";
 import type { Combat } from "../combat/Combat";
+import {
+  type Airframe as Parts,
+  ENGINES,
+  isLost,
+  wholenessOf,
+} from "../combat/parts";
+import type { ShownJet } from "../combat/ShownFight";
 import type { Theatre } from "../replay/Theatre";
 import { createFlight, writeFlight } from "./airspeed";
+import { loadBreakableJet, OUTSIDE_LEVEL } from "./breakableJet";
 import { Flares } from "./Flares";
 import { AT_ONCE } from "./frames";
 import { OtherStores } from "./OtherStores";
 import { Reheat } from "./Reheat";
+import { ShownWings } from "./ShownWings";
 import { WingVapour } from "./WingVapour";
-
-/** The first of those without a landing gear, which are made to fly. */
-const LEVEL = 3;
 
 const SHUT = { isInCockpit: false, isCanopyOpen: false, isBayOpen: false };
 
@@ -37,6 +50,33 @@ const Outside: FC = () => {
 
   return null;
 };
+
+/** Under this an engine lights no reheat, as in `crates/combat/src/airframe.rs`. */
+const REHEAT_WHOLENESS = 0.5;
+
+/** What one engine makes of the lever. */
+const throttleOf = (throttle: number, wholeness: number): number => {
+  if (wholeness <= 0) return 0;
+
+  return wholeness > REHEAT_WHOLENESS ? throttle : Math.min(throttle, 1);
+};
+
+/** @hot */
+const writeThrottles = (
+  throttles: number[],
+  { throttle, airframe }: ShownJet,
+): void => {
+  for (let index = 0; index < ENGINES.length; index += 1) {
+    throttles[index] = throttleOf(
+      throttle,
+      wholenessOf(airframe, ENGINES[index]!),
+    );
+  }
+};
+
+/** The vapour is that of both wings, and would hang where one is gone. */
+const hasWings = (airframe: Parts): boolean =>
+  !isLost(airframe, "leftWing") && !isLost(airframe, "rightWing");
 
 /**
  * They are drawn beside the jet, and go by a clock of their own.
@@ -63,13 +103,14 @@ const createCopy = (model: JetModel): Object3D => clone(model.scene);
  * their own.
  */
 export const OutsideJet: FC<OutsideJetProps> = ({ combat, theatre, who }) => {
-  const model = use(loadJet(LEVEL));
+  const model = use(loadBreakableJet(OUTSIDE_LEVEL));
   const object = useMemo(() => createCopy(model), [model]);
   const group = useRef<Group>(null);
   const flames = useRef<AfterburnerBatch>(null);
+  const vapour = useRef<WingVapor>(null);
   const flight = useInstance(() => createFlight(), []);
   const stores = useInstance(() => new OtherStores(), []);
-  const vapour = useRef<WingVapor>(null);
+  const [throttles] = useState(() => ENGINES.map(() => 0));
 
   useFrame((_state, seconds) => {
     const { current } = group;
@@ -79,14 +120,17 @@ export const OutsideJet: FC<OutsideJetProps> = ({ combat, theatre, who }) => {
     if (!current) return;
 
     // From the seat, their own jet is another model
-    current.visible = jet.isSeen && (who === "foe" || isReplaying);
-    showEffect(flames.current, current.visible, pace);
-    showEffect(vapour.current, current.visible, pace);
+    const isShown = jet.isSeen && (who === "foe" || isReplaying);
+
+    current.visible = isShown;
+    showEffect(flames.current, isShown, pace);
+    showEffect(vapour.current, isShown && hasWings(jet.airframe), pace);
     current.position.subVectors(jet.position, shown.own.position);
     current.quaternion.copy(jet.attitude);
     writeFlight(flight, jet);
-    if (!current.visible) return;
+    if (!isShown) return;
 
+    writeThrottles(throttles, jet);
     stores.show(jet, seconds);
   }, AT_ONCE);
 
@@ -99,7 +143,8 @@ export const OutsideJet: FC<OutsideJetProps> = ({ combat, theatre, who }) => {
           <AirframeLeadingEdgeFlaps />
           <AirframeAirbrakes />
           <Outside />
-          <Reheat ref={flames} flight={flight} />
+          <ShownWings fight={theatre} who={who} />
+          <Reheat ref={flames} flight={flight} throttles={throttles} />
         </Airframe>
         <primitive object={stores} />
         <WingVapour ref={vapour} object={object} flight={flight} />

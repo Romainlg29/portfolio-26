@@ -12,6 +12,7 @@ import {
 import { AgXToneMapping } from "three";
 import { useQuality } from "@/quality";
 import { useInstance } from "@aeronautic/core/react";
+import type { Combat } from "./combat/Combat";
 import type { Dogfight } from "./combat/Dogfight";
 import { loadDogfight } from "./combat/loadDogfight";
 import { useDogfight } from "./combat/useDogfight";
@@ -24,6 +25,7 @@ import { amounts } from "./scene/amounts";
 import { createDogfightRenderer } from "./scene/createDogfightRenderer";
 import { Theatre } from "./replay/Theatre";
 import { KeepsUp } from "./scene/KeepsUp";
+import { LooseWings } from "./scene/LooseWings";
 import { OutsideJet } from "./scene/OutsideJet";
 import { PilotJet } from "./scene/PilotJet";
 import { FightStats } from "./stats/FightStats";
@@ -125,6 +127,19 @@ const useStageMark = (): void => {
   }, [stage]);
 };
 
+/** The two jets, and what breaks off them. */
+const Jets: FC<{ combat: Combat; theatre: Theatre }> = ({
+  combat,
+  theatre,
+}) => (
+  <>
+    <PilotJet combat={combat} theatre={theatre} />
+    <OutsideJet combat={combat} theatre={theatre} who="foe" />
+    <OutsideJet combat={combat} theatre={theatre} who="own" />
+    <LooseWings theatre={theatre} />
+  </>
+);
+
 const Pilot: FC = () => {
   const dogfight = use(loadDogfight());
   const { antialias, tier } = useQuality();
@@ -169,9 +184,7 @@ const Pilot: FC = () => {
               display={display}
               onReady={showPicture}
             />
-            <PilotJet combat={dogfight.combat} theatre={theatre} />
-            <OutsideJet combat={dogfight.combat} theatre={theatre} who="foe" />
-            <OutsideJet combat={dogfight.combat} theatre={theatre} who="own" />
+            <Jets combat={dogfight.combat} theatre={theatre} />
             {isReady && <Minders dogfight={dogfight} finest={finest} />}
           </Suspense>
         </Canvas>

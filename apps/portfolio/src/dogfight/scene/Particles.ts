@@ -12,6 +12,7 @@ import {
 } from "three";
 import {
   attribute,
+  cameraPosition,
   cameraWorldMatrix,
   cross,
   exp,
@@ -174,7 +175,9 @@ export class Particles extends Mesh<
       const radius = extent.x.add(extent.y.mul(age)).mul(0.5);
       const isLong = extent.w.greaterThan(0);
       const along = normalize(flight.xyz.add(vec3(0, 1e-4, 0)));
-      const aside = normalize(cross(along, normalize(center)));
+      // Its flat side to the camera, which is not at the jet in a replay
+      const sight = normalize(center.sub(cameraPosition));
+      const aside = normalize(cross(along, sight));
       const right = vec3(1, 0, 0).transformDirection(cameraWorldMatrix);
       const up = vec3(0, 1, 0).transformDirection(cameraWorldMatrix);
       const halfLength = extent.w.mul(0.5);
