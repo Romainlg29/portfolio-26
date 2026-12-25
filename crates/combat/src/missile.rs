@@ -139,15 +139,14 @@ impl Missile {
 
             self.turn_to(to_target, target.velocity - self.velocity).clamp_length_max(most)
         } else {
-            // It falls until its fins take hold
-            Vec3::NEG_Y * if is_armed { 0.0 } else { GRAVITY }
+            Vec3::ZERO
         };
 
         let burn = if self.is_burning() { traits.burn_acceleration } else { 0.0 };
         let drag = DRAG_PER_METER * relative_density(self.position.y) * speed * speed
             + TURNING_COST * turning.length();
         let before = self.position;
-        self.velocity += (along * (burn - drag) + turning) * seconds;
+        self.velocity += (along * (burn - drag) + turning + Vec3::NEG_Y * GRAVITY) * seconds;
         self.position += self.velocity * seconds;
         self.age_seconds += seconds;
 
@@ -272,6 +271,19 @@ mod tests {
                     missile.step(&far, true, STEP);
                 }
             }
+        }
+    }
+
+    /// Its smoke would else hang over the jet that flies after it.
+    #[test]
+    fn does_not_climb_over_the_line_to_its_target() {
+        let shooter = Jet::new(Vec3::Y * 4000.0, Quat::IDENTITY, 280.0);
+        let target = Jet::new(Vec3::new(0.0, 4000.0, -6000.0), Quat::IDENTITY, 0.0);
+        let mut missile = Missile::launch(1, MissileKind::LongRange, Side::One, &shooter, Hardpoint::Bay2);
+
+        while missile.position.z > -5500.0 {
+            assert!(matches!(missile.step(&target, true, STEP), Fate::Flies));
+            assert!(missile.position.y < 4001.0, "{}", missile.position);
         }
     }
 
