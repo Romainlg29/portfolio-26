@@ -9,7 +9,7 @@ import {
   summarize,
 } from "@/jet/hardpoints/assignment";
 import { fittingAt, hardpoints } from "@/jet/hardpoints/hardpoints";
-import { type Anchor, placeLabels } from "@/jet/hardpoints/labelLayout";
+import { markedAt } from "@/jet/hardpoints/markers";
 import { presetNamed, presetOf, presets } from "@/jet/hardpoints/presets";
 import { PYLON_MASS_KILOGRAMS, storeOf } from "@/jet/hardpoints/storeKinds";
 
@@ -118,69 +118,24 @@ describe("the saved loadout", () => {
   });
 });
 
-describe("placeLabels", () => {
-  const area = { left: 16, top: 72, right: 860, bottom: 650 };
-  const size = { width: 172, height: 44 };
+describe("the markers on the jet", () => {
+  it("are every hardpoint under the bay", () => {
+    expect(markedAt("bay")).toEqual(hardpoints.map(({ id }) => id));
+  });
 
-  const overlaps = (places: ReturnType<typeof placeLabels>): boolean =>
-    places.some((first, index) =>
-      places
-        .slice(index + 1)
-        .some(
-          (second) =>
-            first.left === second.left &&
-            Math.abs(first.top - second.top) < size.height,
-        ),
-    );
+  it("are the wings and the bay as one from the front", () => {
+    expect(markedAt("front")).toEqual([
+      "bay",
+      "left-wing-1",
+      "left-wing-2",
+      "right-wing-1",
+      "right-wing-2",
+    ]);
+  });
 
-  it("keeps every label in the area and off the others", () => {
-    const crowds: Anchor[][] = [
-      hardpoints.map(({ id }, index) => ({ id, x: 430 + index, y: 640 })),
-      hardpoints.map(({ id }, index) => ({ id, x: 80, y: 80 + index })),
-      hardpoints.map(({ id }, index) => ({
-        id,
-        x: 100 + index * 70,
-        y: 100 + index * 50,
-      })),
-    ];
-
-    for (const anchors of crowds) {
-      const places = placeLabels(anchors, area, size);
-
-      expect(places).toHaveLength(anchors.length);
-      expect(overlaps(places)).toBe(false);
-      for (const { left, top } of places) {
-        expect(left).toBeGreaterThanOrEqual(area.left);
-        expect(left + size.width).toBeLessThanOrEqual(area.right);
-        expect(top).toBeGreaterThanOrEqual(area.top);
-        expect(top + size.height).toBeLessThanOrEqual(area.bottom);
-        for (const { x, y } of anchors) {
-          const isHidden =
-            x > left &&
-            x < left + size.width &&
-            y > top &&
-            y < top + size.height;
-
-          expect(isHidden).toBe(false);
-        }
-      }
+  it("leave the views of the tail clear", () => {
+    for (const side of ["rear", "flames", "nozzles"] as const) {
+      expect(markedAt(side)).toEqual([]);
     }
-  });
-
-  it("names nothing that is out of the area", () => {
-    const behindSettings = [{ id: "right-wing-2", x: 1000, y: 300 }];
-
-    expect(placeLabels(behindSettings, area, size)).toEqual([]);
-  });
-
-  it("drops what a small window has no room for", () => {
-    const anchors = hardpoints.map(({ id }, index) => ({
-      id,
-      x: 40 + index * 30,
-      y: 150,
-    }));
-    const small = { left: 16, top: 108, right: 374, bottom: 258 };
-
-    expect(overlaps(placeLabels(anchors, small, size))).toBe(false);
   });
 });

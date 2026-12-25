@@ -41,6 +41,8 @@ describe("the hidden buttons", () => {
       "Front",
       "Weapon bay",
       "Rear",
+      "Exhausts from the side",
+      "Nozzles",
       "Sit in the cockpit",
       "Text version",
     ]);
@@ -146,8 +148,8 @@ describe("a part found by its boxes", () => {
 describe("turning round the jet", () => {
   it("goes all the way round, either way", () => {
     expect(sideAfter("front", 1)).toBe("bay");
-    expect(sideAfter("rear", 1)).toBe("front");
-    expect(sideAfter("front", -1)).toBe("rear");
+    expect(sideAfter("nozzles", 1)).toBe("front");
+    expect(sideAfter("front", -1)).toBe("nozzles");
   });
 
   it("takes a drag across, and neither a press nor one up", () => {

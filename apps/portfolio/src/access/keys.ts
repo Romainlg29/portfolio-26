@@ -53,6 +53,8 @@ const sides: readonly AccessKey[] = [
   { label: "Front", does: "turn", side: "front" },
   { label: "Weapon bay", does: "turn", side: "bay" },
   { label: "Rear", does: "turn", side: "rear" },
+  { label: "Exhausts from the side", does: "turn", side: "flames" },
+  { label: "Nozzles", does: "turn", side: "nozzles" },
 ];
 
 const climbIn: AccessKey = {

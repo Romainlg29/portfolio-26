@@ -94,6 +94,10 @@ describe("the sides of the jet", () => {
   it("are flown between, but for a flight through the jet", () => {
     expect(passageBetween("jet", "jet-rear", false)).toBe("fly");
     expect(passageBetween("jet-bay", "jet-rear", false)).toBe("cut");
+    expect(passageBetween("jet-rear", "jet-flames", false)).toBe("fly");
+    expect(passageBetween("jet-flames", "jet-nozzles", false)).toBe("fly");
+    expect(passageBetween("jet-nozzles", "jet", false)).toBe("cut");
+    expect(passageBetween("jet-flames", "jet-bay", false)).toBe("cut");
   });
 
   it("are climbed from, into the cockpit and back, but from under it", () => {

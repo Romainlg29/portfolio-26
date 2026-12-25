@@ -1,4 +1,5 @@
-import { type FC, useCallback, useEffect, useMemo } from "react";
+import { type FC, useCallback, useEffect } from "react";
+import { useIsFlying, useJetSide } from "@/camera";
 import {
   carriedBy,
   describeAt,
@@ -7,14 +8,8 @@ import {
   hardpoints,
   useLoadout,
 } from "./hardpoints";
-import type { LabelPlace } from "./hardpoints/labelLayout";
-import {
-  isNarrow,
-  labelSizeFor,
-  lineId,
-  markId,
-  useLabels,
-} from "./hardpoints/useLabels";
+import { markedAt } from "./hardpoints/markers";
+import { type LabelId, markerId, useLabels } from "./hardpoints/useLabels";
 import { useJetSettings } from "./settings";
 
 /** What takes a number itself; a switch or a slider has no use for one. */
@@ -48,9 +43,7 @@ const HardpointName: FC<{ id: HardpointId }> = ({ id }) => {
   return (
     <>
       <span>{hardpointOf(id).name}</span>
-      <strong>
-        {isNarrow(innerWidth) ? carried.replace(" missile", "") : carried}
-      </strong>
+      <strong>{carried}</strong>
     </>
   );
 };
@@ -69,50 +62,49 @@ const BayName: FC = () => {
   );
 };
 
-const Label: FC<{ place: LabelPlace }> = ({ place: { id, left, top } }) => {
+/** A point on what it names, which is told only while it is pointed at. */
+const Marker: FC<{ id: LabelId }> = ({ id }) => {
   const isBay = id === "bay";
   const openBay = useJetSettings((state) => state.showBay);
   const choose = useLabels((state) => state.choose);
   const isChosen = useLabels((state) => state.choosing === id);
-  const style = useMemo(
-    () => ({ left, top, ...labelSizeFor(innerWidth) }),
-    [left, top],
-  );
   const press = useCallback(() => {
     if (isBay) openBay();
-    else choose(id as HardpointId);
+    else choose(id);
   }, [isBay, openBay, choose, id]);
 
   return (
     <button
       type="button"
+      id={markerId(id)}
       className="hardpoint"
-      style={style}
       aria-expanded={isBay ? undefined : isChosen}
       onClick={press}
     >
-      {isBay ? <BayName /> : <HardpointName id={id as HardpointId} />}
+      <span className="hardpoint-name">
+        {isBay ? <BayName /> : <HardpointName id={id} />}
+      </span>
     </button>
   );
 };
 
-/** From a label to its hardpoint, both ends of which the scene moves. */
-const Line: FC<{ id: string }> = ({ id }) => (
-  <g>
-    <line id={lineId(id)} />
-    <rect id={markId(id)} x={-3} y={-3} width={6} height={6} />
-  </g>
-);
-
 /**
- * The jet's hardpoints named over it, a line from each to what it carries.
- * See `HardpointAnchors` for where they go.
+ * The jet's hardpoints marked on it, each named one at a time. See
+ * `HardpointAnchors` for where they go.
  */
 export const HardpointLabels: FC = () => {
-  const places = useLabels((state) => state.places);
-  const reportLabels = useLabels((state) => state.reportLabels);
+  const side = useJetSide((state) => state.side);
+  const isFlying = useIsFlying((state) => state.isFlying);
 
   useHardpointKeys();
+
+  return isFlying ? null : <Markers key={side} ids={markedAt(side)} />;
+};
+
+/** Tells the scene they are there to be placed, each time they are new. */
+const Markers: FC<{ ids: readonly LabelId[] }> = ({ ids }) => {
+  const reportLabels = useLabels((state) => state.reportLabels);
+
   useEffect(() => {
     reportLabels(true);
 
@@ -121,13 +113,8 @@ export const HardpointLabels: FC = () => {
 
   return (
     <div className="hardpoints">
-      <svg aria-hidden>
-        {places.map((place) => (
-          <Line key={place.id} id={place.id} />
-        ))}
-      </svg>
-      {places.map((place) => (
-        <Label key={place.id} place={place} />
+      {ids.map((id) => (
+        <Marker key={id} id={id} />
       ))}
     </div>
   );
