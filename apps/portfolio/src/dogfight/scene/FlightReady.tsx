@@ -1,6 +1,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useEffect, useRef, useState } from "react";
 import type { Object3D } from "three";
+import type { WebGPURenderer } from "three/webgpu";
 import { compilePasses } from "@/scene/rehearse";
 import type { Ground } from "../ground";
 
@@ -26,19 +27,25 @@ const FRAMES = 2;
  * Makes every shader first, what is out of sight with them: none is then left
  * to be made in the midst of a fight, when a missile is first launched. The land
  * comes in tiles, and those in sight are waited for.
+ *
+ * It begins after the first frame, not with the scene: an `Airframe` puts its jet
+ * in just after that, and what is not in it yet is left out.
  */
 export const FlightReady: FC<{ ground: Ground; onReady: () => void }> = ({
   ground,
   onReady,
 }) => {
-  const renderer = useThree((state) => state.renderer);
-  const scene = useThree((state) => state.scene);
-  const camera = useThree((state) => state.camera);
+  const get = useThree((state) => state.get);
+  const [hasBegun, setHasBegun] = useState(false);
   const [isMade, setIsMade] = useState(false);
   const frames = useRef(0);
 
   useEffect(() => {
+    if (!hasBegun) return;
+
     let isWanted = true;
+    const { scene, camera } = get();
+    const renderer = get().renderer as WebGPURenderer;
 
     void compilePasses(renderer, [{ scene, camera, target: null }], {
       isAll: true,
@@ -50,9 +57,10 @@ export const FlightReady: FC<{ ground: Ground; onReady: () => void }> = ({
     return () => {
       isWanted = false;
     };
-  }, [renderer, scene, camera]);
+  }, [hasBegun, get]);
 
-  useFrame(() => {
+  useFrame(({ scene }) => {
+    if (!hasBegun) setHasBegun(true);
     if (!isMade || !ground.isReady || frames.current > FRAMES) return;
 
     frames.current += 1;
