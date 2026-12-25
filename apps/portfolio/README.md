@@ -465,6 +465,13 @@ README has the protocol.
 - What the other jet has under its wings and whether its bay stands open come with
   each view, and `OtherStores` draws them: its model is made to fly and has none.
 - Sounds outside come from their side of the pilot's head (`bearingOf`).
+- `PictureScale` draws coarser while frames are late, down to 0.6 of the finest,
+  and tries a finer picture again later. Where that makes nothing faster it stays
+  sharp. The visor is a canvas of its own and is always sharp.
+- `Leaderboard` shows the ten best pilots, from the combat server's
+  `/v1/leaderboard`.
+- `src/dogfight/stats` only listens to the fight, as `src/stats` does to the
+  hangar.
 - Training is a whole fight in the page (`TrainingLine`): no server is needed.
 - After a change to `crates/combat` or `crates/page`, `pnpm rules` compiles them
   again. It needs Rust. `rules.wasm` is committed, and a test tells when it is
@@ -492,8 +499,8 @@ elsewhere turns the head.
 
 `src/stats` tells Rybbit what is done in the hangar and how it runs. It is
 fetched after the first picture and only listens to the stores, so nothing else
-knows that it is there. A local copy sends nothing: `index.html` leaves the
-script out. Page views and errors are Rybbit's own.
+knows that it is there. A local copy sends nothing: `vite/analytics.ts` puts the
+script into both pages, and it leaves itself out there. Page views and errors are Rybbit's own.
 
 | Event                                                                           | Tells                                                                                                                        |
 | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -506,6 +513,8 @@ script out. Page views and errors are Rybbit's own.
 | `canopy`, `weapon-bay`, `jet-light`, `control-check`, `jet-side`, `bench-group` | What is tried of the jet                                                                                                     |
 | `store`, `loadout`                                                              | What is hung on it                                                                                                           |
 | `cockpit-page`, `cockpit-switch`, `radar-lock`, `keypad`, `ejected`             | What is tried in the seat                                                                                                    |
+| `dogfight-ready`, `dogfight-wait`, `dogfight-left`                              | Seconds to load, how long one waited for somebody, and where one left the dogfight                                           |
+| `dogfight-started`, `dogfight-ended`                                            | Against whom, how it ended and after how long, and what was launched and hit                                                 |
 | `link`, `sound`, `red-button`                                                   | Links on the monitors, the sound, the desk's button                                                                          |
 
 `radar-lock` waits for a flight: no radar locks on in the hangar. No event has

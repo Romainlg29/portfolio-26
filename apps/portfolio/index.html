@@ -47,19 +47,7 @@
     </script>
     <!--links-->
 
-    <!-- Analytics, but not for our own visits to a local copy -->
-    <script>
-      if (
-        !/^(localhost|127(\.\d+){3}|\[::1\])$|\.local$/.test(location.hostname)
-      ) {
-        const script = document.createElement("script");
-
-        script.src =
-          "https://analytics.romain-legall.fr/api/script.js?siteId=0c068dde3577";
-        script.async = true;
-        document.head.append(script);
-      }
-    </script>
+    <!--analytics-->
   </head>
   <body>
     <a class="skip" href="#text" data-view="text">Skip to the text</a>
