@@ -18,16 +18,16 @@ import {
 } from "react";
 import type { Group, Object3D } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import { type JetModel, loadJet } from "@/jet/jetModels";
+import type { JetModel } from "@/jet/jetModels";
 import { showParts } from "@/jet/visibleParts";
 import { useInstance } from "@aeronautic/core/react";
+import { ENGINES, wholenessOf } from "../combat/parts";
 import type { Theatre } from "../replay/Theatre";
+import { loadBreakableJet, OUTSIDE_LEVEL } from "./breakableJet";
 import { AT_ONCE } from "./frames";
 import { OtherStores } from "./OtherStores";
 import { Reheat } from "./Reheat";
-
-/** The first of those without a landing gear, which are made to fly. */
-const LEVEL = 3;
+import { ShownWings } from "./ShownWings";
 
 const SHUT = { isInCockpit: false, isCanopyOpen: false, isBayOpen: false };
 
@@ -41,6 +41,16 @@ const Outside: FC = () => {
   return null;
 };
 
+/** Under this an engine lights no reheat, as in `crates/combat/src/airframe.rs`. */
+const REHEAT_WHOLENESS = 0.5;
+
+/** What one engine makes of the lever. */
+const throttleOf = (throttle: number, wholeness: number): number => {
+  if (wholeness <= 0) return 0;
+
+  return wholeness > REHEAT_WHOLENESS ? throttle : Math.min(throttle, 1);
+};
+
 type OutsideJetProps = { theatre: Theatre; who: "own" | "foe" };
 
 /** Bones and all: one model cannot be in two places. */
@@ -51,7 +61,7 @@ const createCopy = (model: JetModel): Object3D => clone(model.scene);
  * their own.
  */
 export const OutsideJet: FC<OutsideJetProps> = ({ theatre, who }) => {
-  const model = use(loadJet(LEVEL));
+  const model = use(loadBreakableJet(OUTSIDE_LEVEL));
   const object = useMemo(() => createCopy(model), [model]);
   const group = useRef<Group>(null);
   // They are drawn beside the group, not in it
@@ -62,6 +72,8 @@ export const OutsideJet: FC<OutsideJetProps> = ({ theatre, who }) => {
     throttle: 0,
     airspeedMetersPerSecond: 0,
   }));
+
+  const [throttles] = useState(() => ENGINES.map(() => 0));
 
   useFrame((_state, seconds) => {
     const { current } = group;
@@ -79,6 +91,12 @@ export const OutsideJet: FC<OutsideJetProps> = ({ theatre, who }) => {
     current.quaternion.copy(jet.attitude);
     values.throttle = jet.throttle;
     values.airspeedMetersPerSecond = jet.velocity.length();
+    for (let index = 0; index < ENGINES.length; index += 1) {
+      throttles[index] = throttleOf(
+        jet.throttle,
+        wholenessOf(jet.airframe, ENGINES[index]!),
+      );
+    }
     flight.set(values);
     stores.show(jet, seconds);
   }, AT_ONCE);
@@ -91,7 +109,8 @@ export const OutsideJet: FC<OutsideJetProps> = ({ theatre, who }) => {
         <AirframeLeadingEdgeFlaps />
         <AirframeAirbrakes />
         <Outside />
-        <Reheat ref={flames} flight={flight} />
+        <ShownWings fight={theatre} who={who} />
+        <Reheat ref={flames} flight={flight} throttles={throttles} />
       </Airframe>
       <primitive object={stores} />
     </group>

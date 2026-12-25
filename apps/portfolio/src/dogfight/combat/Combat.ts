@@ -14,6 +14,7 @@ import type {
   View,
 } from "../net/messages";
 import { HeadLook } from "./HeadLook";
+import { WHOLE } from "./parts";
 import { ShownJet } from "./ShownFight";
 
 /** A missile in the air, as it is shown. */
@@ -220,6 +221,7 @@ export class Combat {
     this._place();
     shownOwn.isSeen = true;
     shownOwn.health = view?.you.health ?? 100;
+    shownOwn.airframe = view?.you.airframe ?? WHOLE;
     shownOwn.isFiring = this.isGunFiring;
     shownOwn.loadFactor = own.loadFactor;
     shownOwn.throttle = own.throttle;
@@ -227,6 +229,7 @@ export class Combat {
     if (!view?.foe) return;
 
     shownFoe.health = view.foe.health;
+    shownFoe.airframe = view.foe.airframe;
     shownFoe.isFiring = isLive && view.foe.isFiring;
     shownFoe.loadFactor = foe.loadFactor;
     shownFoe.throttle = view.foe.throttle;

@@ -1,9 +1,10 @@
 import { Vector3 } from "three";
 import type { ShownFight, ShownJet } from "../combat/ShownFight";
+import { isLost, type Part, PARTS, wholenessOf } from "../combat/parts";
 import type { Wreck } from "../combat/wreckOf";
 import type { FightEvent, Side } from "../net/messages";
 import { particleKinds } from "./kinds";
-import type { Particles } from "./Particles";
+import type { ParticleKind, Particles } from "./Particles";
 
 /** As the server's gun: `crates/combat/src/gun.rs`. */
 const SECONDS_BETWEEN_ROUNDS = 1 / 28;
@@ -17,7 +18,37 @@ const TAIL = new Vector3(0, 0.1, 7);
 const FLARES_A_DECOY = 3;
 /** Under this much health it trails smoke. */
 const SMOKES_UNDER_HEALTH = 55;
-const SECONDS_BETWEEN_DAMAGE_SMOKE = 0.05;
+/** Its puffs are smaller than those of a missile, and closer. */
+const DAMAGE_SMOKE_SPACING = 0.5;
+/** Under this much of it, a part smokes, or lets fuel out. */
+const PART_SMOKES_UNDER = 0.6;
+/** Where each part is torn, as `airframe.rs` has them, and what comes out. */
+const TORN: Readonly<
+  Record<Part, { place: Vector3; smoke: ParticleKind; isEngine?: true }>
+> = {
+  leftWing: {
+    place: new Vector3(-3.1, 0, 4.4),
+    smoke: particleKinds.fuelMist,
+  },
+  rightWing: {
+    place: new Vector3(3.1, 0, 4.4),
+    smoke: particleKinds.fuelMist,
+  },
+  leftEngine: {
+    place: new Vector3(-0.75, 0.1, 6.4),
+    smoke: particleKinds.damageSmoke,
+    isEngine: true,
+  },
+  rightEngine: {
+    place: new Vector3(0.75, 0.1, 6.4),
+    smoke: particleKinds.damageSmoke,
+    isEngine: true,
+  },
+  nose: {
+    place: new Vector3(0, 0.1, -7),
+    smoke: particleKinds.damageSmoke,
+  },
+};
 const HIT_SPARKS = 14;
 /** Of its speed, what is left of a jet has. The air slows it as `kinds` says. */
 export const BLAST_PACE = 0.6;
@@ -36,6 +67,7 @@ const VAPOUR_EVERY_METERS = 9;
 
 const place = new Vector3();
 const flight = new Vector3();
+const thrown = new Vector3();
 
 const eitherWay = (): number => Math.random() * 2 - 1;
 
@@ -127,7 +159,7 @@ export class Effects {
    */
   protected _wring(
     who: "own" | "foe",
-    { position, attitude, velocity, loadFactor }: ShownJet,
+    { position, attitude, velocity, loadFactor, airframe }: ShownJet,
     seconds: number,
   ): void {
     this._untilVapour[who] -= velocity.length() * seconds;
@@ -139,8 +171,11 @@ export class Effects {
     );
     // Nearly at rest, and still along the way that it came
     flight.copy(velocity).multiplyScalar(0.02);
-    for (const tip of WING_TIPS) {
-      place.copy(tip).applyQuaternion(attitude).add(position);
+    for (let index = 0; index < WING_TIPS.length; index += 1) {
+      // No tip, no trail: the wings come first of all parts
+      if (isLost(airframe, PARTS[index]!)) continue;
+
+      place.copy(WING_TIPS[index]!).applyQuaternion(attitude).add(position);
       this._particles.emit(particleKinds.tipVapour, place, flight);
     }
     if (loadFactor < WINGS_SHOW_AT_G) return;
@@ -155,16 +190,64 @@ export class Effects {
   /** @hot */
   protected _smoulder(
     who: "own" | "foe",
-    { position, attitude, velocity, health }: ShownJet,
+    jet: ShownJet,
     seconds: number,
   ): void {
-    this._untilSmoke[who] -= seconds;
-    if (health > SMOKES_UNDER_HEALTH || this._untilSmoke[who] > 0) return;
+    const every = this._smokeEveryMeters * DAMAGE_SMOKE_SPACING;
+    const speed = jet.velocity.length();
+    let until = this._untilSmoke[who] - speed * seconds;
 
-    this._untilSmoke[who] = SECONDS_BETWEEN_DAMAGE_SMOKE;
-    place.copy(TAIL).applyQuaternion(attitude).add(position);
+    // As many as its way since the last frame has room for
+    for (; until <= 0; until += every) {
+      this._puff(jet, speed > 0 ? until / speed : 0);
+    }
+    this._untilSmoke[who] = until;
+  }
+
+  /**
+   * Lets one puff out of each torn part.
+   * @param since When, in seconds from now: none, or less
+   * @hot
+   */
+  protected _puff(jet: ShownJet, since: number): void {
+    const { health, airframe, velocity } = jet;
+    let isTorn = false;
+
+    for (const part of PARTS) {
+      if (wholenessOf(airframe, part) >= PART_SMOKES_UNDER) continue;
+
+      const { place: tear, smoke, isEngine } = TORN[part];
+
+      isTorn = true;
+      this._leak(jet, tear, smoke, since);
+      if (isEngine === true && isLost(airframe, part)) {
+        // The fire stays with the jet, where the smoke is left behind
+        place.addScaledVector(velocity, -since);
+        this._particles.emit(particleKinds.engineFire, place, velocity);
+      }
+    }
+    if (!isTorn && health <= SMOKES_UNDER_HEALTH) {
+      this._leak(jet, TAIL, particleKinds.damageSmoke, since);
+    }
+  }
+
+  /**
+   * Lets smoke out of a place on a jet.
+   * @hot
+   */
+  protected _leak(
+    { position, attitude, velocity }: ShownJet,
+    tear: Vector3,
+    smoke: ParticleKind,
+    since: number,
+  ): void {
+    place
+      .copy(tear)
+      .applyQuaternion(attitude)
+      .add(position)
+      .addScaledVector(velocity, since);
     flight.copy(velocity).multiplyScalar(0.25);
-    this._particles.emit(particleKinds.damageSmoke, place, flight);
+    this._particles.emit(smoke, place, flight);
   }
 
   /** @hot */
@@ -226,7 +309,14 @@ export class Effects {
         const struck = event.on === side ? own : foe;
 
         if (struck.isSeen) {
-          this._spark(struck.position, struck.velocity, HIT_SPARKS, 60);
+          place.copy(struck.position);
+          if (event.part) {
+            thrown
+              .copy(TORN[event.part].place)
+              .applyQuaternion(struck.attitude);
+            place.add(thrown);
+          }
+          this._spark(place, struck.velocity, HIT_SPARKS, 60);
         }
         break;
       }

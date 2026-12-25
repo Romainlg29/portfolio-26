@@ -4,3 +4,5 @@
  */
 export const FIRST = -3;
 export const AT_ONCE = -2;
+/** For what reads what the jets have just been given. */
+export const AFTER_JETS = -1;

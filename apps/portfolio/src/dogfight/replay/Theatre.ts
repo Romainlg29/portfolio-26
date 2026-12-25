@@ -31,6 +31,9 @@ const readRoom = (): { right: number; down: number } => {
  * seconds again from outside. The scene draws both the same way.
  */
 export class Theatre {
+  /** What went by for what is shown, in the frame that is being drawn */
+  passedSeconds = 0;
+
   protected readonly _combat: Combat;
   protected readonly _recording = new Recording();
   protected readonly _camera: ReplayCamera;
@@ -99,6 +102,13 @@ export class Theatre {
    * @hot
    */
   advance(camera: PerspectiveCamera, seconds: number): number {
+    this.passedSeconds = this._advance(camera, seconds);
+
+    return this.passedSeconds;
+  }
+
+  /** @hot */
+  protected _advance(camera: PerspectiveCamera, seconds: number): number {
     const { _combat: combat } = this;
     const { stage } = useDogfight.getState();
 
