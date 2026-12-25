@@ -4,3 +4,6 @@
 **/.tanstack
 
 **/.env
+# Rust
+/target
+/data

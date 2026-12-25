@@ -1,0 +1,705 @@
+//! Two jets, one arena, and who is left. Whoever runs it hands in what the pilots do
+//! and calls `step`, sixty times for each second.
+use crate::gun::{self, Round};
+use crate::jet::{Burden, CLEAN_MASS_KILOGRAMS, Controls, Jet};
+use crate::loadout::{Loadout, MissileKind};
+use crate::missile::{Fate, Missile};
+use crate::random::Random;
+use crate::sensors::{Sight, is_within, look};
+use glam::{Quat, Vec3};
+use libm::hypotf;
+use serde::Serialize;
+
+pub const STEPS_PER_SECOND: u32 = 60;
+pub const STEP_SECONDS: f32 = 1.0 / STEPS_PER_SECOND as f32;
+
+/// How far from the middle the arena reaches, and how high.
+pub const ARENA_METERS: f32 = 12_000.0;
+pub const CEILING_METERS: f32 = 12_000.0;
+/// How long a jet may stay outside.
+pub const MOST_SECONDS_OUTSIDE: f32 = 10.0;
+/// How long a page may take to load before the fight begins without it.
+const MOST_SECONDS_WAITING: f32 = 25.0;
+const COUNTDOWN_SECONDS: f32 = 4.0;
+const FIGHT_SECONDS: f32 = 300.0;
+
+const START_METERS_FROM_MIDDLE: f32 = 5_500.0;
+/// Each begins to the other's right, so that nobody has to swerve at the first pass.
+const START_METERS_ASIDE: f32 = 400.0;
+const START_ALTITUDE_METERS: f32 = 4_500.0;
+const START_SPEED: f32 = 260.0;
+
+pub const FULL_HEALTH: f32 = 100.0;
+const DECOYS: u32 = 24;
+const SECONDS_BETWEEN_DECOYS: f32 = 0.4;
+const SECONDS_BETWEEN_LAUNCHES: f32 = 1.0;
+/// How long the open bay shows on a radar after a launch.
+const BAY_OPEN_SECONDS: f32 = 2.5;
+/// How much faster a lock is lost than won.
+const LOCK_LOSS: f32 = 2.0;
+/// Two jets this near have run into each other.
+const COLLISION_METERS: f32 = 10.0;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Side {
+    One,
+    Two,
+}
+
+impl Side {
+    pub const BOTH: [Self; 2] = [Self::One, Self::Two];
+
+    pub fn other(self) -> Self {
+        match self {
+            Self::One => Self::Two,
+            Self::Two => Self::One,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Phase {
+    /// The jets stand still in the air until both pages can show them
+    Waiting {
+        seconds: f32,
+    },
+    /// And then until both know that it begins
+    Countdown {
+        seconds_left: f32,
+    },
+    Live {
+        seconds_left: f32,
+    },
+    Over(Outcome),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Outcome {
+    /// Nobody, for a draw
+    pub winner: Option<Side>,
+    pub ending: Ending,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Ending {
+    ShotDown,
+    /// Into the ground
+    Crashed,
+    Collided,
+    LeftArena,
+    TimeUp,
+    /// Gave up, or never came back
+    Forfeited,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Weapon {
+    Gun,
+    LongRange,
+    ShortRange,
+}
+
+impl From<MissileKind> for Weapon {
+    fn from(kind: MissileKind) -> Self {
+        match kind {
+            MissileKind::LongRange => Self::LongRange,
+            MissileKind::ShortRange => Self::ShortRange,
+        }
+    }
+}
+
+/// Something that happens at once, for sounds and flashes. Each side only hears of
+/// what it could know.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Event {
+    Launched {
+        by: Side,
+        missile: u32,
+        weapon: Weapon,
+    },
+    DecoyReleased {
+        by: Side,
+    },
+    Hit {
+        on: Side,
+        weapon: Weapon,
+        damage: f32,
+    },
+    /// A missile is no more, whether it hit or not
+    MissileEnded {
+        missile: u32,
+        has_hit: bool,
+    },
+}
+
+pub(crate) struct Combatant {
+    pub jet: Jet,
+    pub controls: Controls,
+    /// The number of the last controls that were taken in
+    pub acknowledged: u32,
+    pub loadout: Loadout,
+    pub rounds: u32,
+    pub decoys: u32,
+    pub health: f32,
+    pub weapon: MissileKind,
+    /// From 0 to 1, from where a missile can go
+    pub lock: f32,
+    pub sight: Sight,
+    pub seconds_outside: f32,
+    is_ready: bool,
+    seconds_to_round: f32,
+    seconds_to_decoy: f32,
+    seconds_to_launch: f32,
+    bay_open_seconds: f32,
+}
+
+impl Combatant {
+    fn new(side: Side, loadout: Loadout) -> Self {
+        // Nose to nose, one flying north and one flying south
+        let (towards, attitude) = match side {
+            Side::One => (1.0, Quat::IDENTITY),
+            Side::Two => (-1.0, Quat::from_rotation_y(std::f32::consts::PI)),
+        };
+        let position = Vec3::new(
+            -START_METERS_ASIDE * towards,
+            START_ALTITUDE_METERS,
+            START_METERS_FROM_MIDDLE * towards,
+        );
+        let weapon = if loadout.has(MissileKind::LongRange) {
+            MissileKind::LongRange
+        } else {
+            MissileKind::ShortRange
+        };
+
+        Self {
+            jet: Jet::new(position, attitude, START_SPEED),
+            controls: Controls { throttle: 0.8, ..Controls::default() },
+            acknowledged: 0,
+            loadout,
+            rounds: gun::ROUNDS,
+            decoys: DECOYS,
+            health: FULL_HEALTH,
+            weapon,
+            lock: 0.0,
+            sight: Sight::default(),
+            seconds_outside: 0.0,
+            is_ready: false,
+            seconds_to_round: 0.0,
+            seconds_to_decoy: 0.0,
+            seconds_to_launch: 0.0,
+            bay_open_seconds: 0.0,
+        }
+    }
+
+    fn burden(&self) -> Burden {
+        Burden {
+            mass_kilograms: CLEAN_MASS_KILOGRAMS + self.loadout.mass_kilograms(),
+            drag_area_square_meters: self.loadout.drag_area_square_meters(),
+        }
+    }
+
+    fn is_stealthy(&self) -> bool {
+        self.loadout.is_stealthy() && self.bay_open_seconds <= 0.0
+    }
+
+    fn is_outside(&self) -> bool {
+        let Vec3 { x, y, z } = self.jet.position;
+
+        hypotf(x, z) > ARENA_METERS || y > CEILING_METERS
+    }
+
+    pub fn is_firing(&self) -> bool {
+        self.controls.is_firing && self.rounds > 0
+    }
+
+    fn rest(&mut self, seconds: f32) {
+        for wait in [
+            &mut self.seconds_to_round,
+            &mut self.seconds_to_decoy,
+            &mut self.seconds_to_launch,
+            &mut self.bay_open_seconds,
+        ] {
+            *wait = (*wait - seconds).max(0.0);
+        }
+    }
+
+    /// Whether the chosen missile could go for the other jet from here.
+    fn is_aimed_at(&self, other: &Jet) -> bool {
+        let traits = self.weapon.traits();
+        let meters = self.jet.position.distance(other.position);
+
+        self.loadout.has(self.weapon)
+            && self.sight.is_seen_for(self.weapon)
+            && (traits.least_meters..traits.most_meters).contains(&meters)
+            && is_within(self.jet.position, self.jet.nose(), other.position, traits.cone_radians)
+    }
+}
+
+pub struct Fight {
+    pub(crate) combatants: [Combatant; 2],
+    pub(crate) missiles: Vec<Missile>,
+    rounds: Vec<Round>,
+    phase: Phase,
+    steps: u32,
+    missiles_launched: u32,
+    random: Random,
+    events: [Vec<Event>; 2],
+}
+
+impl Fight {
+    pub fn new(loadouts: [Loadout; 2], seed: u64) -> Self {
+        let [one, two] = loadouts;
+
+        Self {
+            combatants: [Combatant::new(Side::One, one), Combatant::new(Side::Two, two)],
+            missiles: Vec::new(),
+            rounds: Vec::new(),
+            phase: Phase::Waiting { seconds: 0.0 },
+            steps: 0,
+            missiles_launched: 0,
+            random: Random::new(seed),
+            events: Default::default(),
+        }
+    }
+
+    pub fn phase(&self) -> Phase {
+        self.phase
+    }
+
+    pub fn steps(&self) -> u32 {
+        self.steps
+    }
+
+    pub fn outcome(&self) -> Option<Outcome> {
+        match self.phase {
+            Phase::Over(outcome) => Some(outcome),
+            _ => None,
+        }
+    }
+
+    fn is_live(&self) -> bool {
+        matches!(self.phase, Phase::Live { .. })
+    }
+
+    /// The page can show the fight.
+    pub fn be_ready(&mut self, side: Side) {
+        self.combatants[side as usize].is_ready = true;
+    }
+
+    /// What a pilot holds from now on. `number` counts up, and comes back in the view.
+    pub fn control(&mut self, side: Side, number: u32, controls: Controls) {
+        let combatant = &mut self.combatants[side as usize];
+        combatant.controls = controls.within_reach();
+        combatant.acknowledged = number;
+    }
+
+    /// Lets go of stick and trigger, for a pilot who is away.
+    pub fn let_go(&mut self, side: Side) {
+        let combatant = &mut self.combatants[side as usize];
+        combatant.controls =
+            Controls { throttle: combatant.controls.throttle.min(1.0), ..Controls::default() };
+    }
+
+    /// Changes over to the other kind of missile.
+    pub fn switch_weapon(&mut self, side: Side) {
+        let combatant = &mut self.combatants[side as usize];
+        combatant.weapon = combatant.weapon.other();
+        combatant.lock = 0.0;
+    }
+
+    /// Launches the chosen missile, once it is locked.
+    pub fn launch(&mut self, side: Side) {
+        let is_live = self.is_live();
+        let combatant = &mut self.combatants[side as usize];
+
+        if !is_live || combatant.lock < 1.0 || combatant.seconds_to_launch > 0.0 {
+            return;
+        }
+
+        let kind = combatant.weapon;
+        let Some(hardpoint) = combatant.loadout.take(kind) else {
+            return;
+        };
+
+        if hardpoint.is_in_bay() {
+            combatant.bay_open_seconds = BAY_OPEN_SECONDS;
+        }
+
+        combatant.seconds_to_launch = SECONDS_BETWEEN_LAUNCHES;
+        self.missiles_launched += 1;
+        let missile = Missile::launch(self.missiles_launched, kind, side, &combatant.jet);
+        let event = Event::Launched { by: side, missile: missile.id, weapon: kind.into() };
+        self.missiles.push(missile);
+        self.tell_of(side, event);
+    }
+
+    pub fn release_decoy(&mut self, side: Side) {
+        let is_live = self.is_live();
+        let combatant = &mut self.combatants[side as usize];
+
+        if !is_live || combatant.decoys == 0 || combatant.seconds_to_decoy > 0.0 {
+            return;
+        }
+
+        combatant.decoys -= 1;
+        combatant.seconds_to_decoy = SECONDS_BETWEEN_DECOYS;
+
+        for missile in self.missiles.iter_mut().filter(|missile| missile.by != side) {
+            missile.meet_decoy(&combatant.jet, &mut self.random);
+        }
+
+        self.tell_of(side, Event::DecoyReleased { by: side });
+    }
+
+    /// Ends the fight for the other one.
+    pub fn forfeit(&mut self, side: Side) {
+        if self.outcome().is_none() {
+            self.phase = Phase::Over(Outcome { winner: Some(side.other()), ending: Ending::Forfeited });
+        }
+    }
+
+    /// What one side has yet to hear of.
+    pub fn take_events(&mut self, side: Side) -> Vec<Event> {
+        std::mem::take(&mut self.events[side as usize])
+    }
+
+    /// Tells whoever does something, and the other one if they can see it.
+    fn tell_of(&mut self, side: Side, event: Event) {
+        self.events[side as usize].push(event);
+
+        if self.combatants[side.other() as usize].sight.eyes {
+            self.events[side.other() as usize].push(event);
+        }
+    }
+
+    fn tell_both(&mut self, event: Event) {
+        self.events.iter_mut().for_each(|events| events.push(event));
+    }
+
+    pub fn step(&mut self) {
+        match self.phase {
+            Phase::Over(_) => return,
+            Phase::Waiting { seconds } => {
+                let is_ready = self.combatants.iter().all(|combatant| combatant.is_ready);
+
+                self.phase = if is_ready || seconds >= MOST_SECONDS_WAITING {
+                    Phase::Countdown { seconds_left: COUNTDOWN_SECONDS }
+                } else {
+                    Phase::Waiting { seconds: seconds + STEP_SECONDS }
+                };
+            }
+            Phase::Countdown { seconds_left } => {
+                self.phase = if seconds_left > STEP_SECONDS {
+                    Phase::Countdown { seconds_left: seconds_left - STEP_SECONDS }
+                } else {
+                    Phase::Live { seconds_left: FIGHT_SECONDS }
+                };
+            }
+            Phase::Live { seconds_left } => {
+                self.phase = Phase::Live { seconds_left: (seconds_left - STEP_SECONDS).max(0.0) };
+                self.fly();
+
+                if let Some(outcome) = self.decide() {
+                    self.phase = Phase::Over(outcome);
+                }
+            }
+        }
+
+        self.steps += 1;
+    }
+
+    fn fly(&mut self) {
+        for combatant in &mut self.combatants {
+            let burden = combatant.burden();
+            combatant.jet.step(&combatant.controls, &burden, STEP_SECONDS);
+            combatant.rest(STEP_SECONDS);
+            combatant.seconds_outside =
+                if combatant.is_outside() { combatant.seconds_outside + STEP_SECONDS } else { 0.0 };
+        }
+
+        for side in Side::BOTH {
+            self.watch(side);
+            self.fire(side);
+        }
+
+        self.step_missiles();
+        self.step_rounds();
+    }
+
+    /// What a side sees now, and how far that takes its lock.
+    fn watch(&mut self, side: Side) {
+        let other = &self.combatants[side.other() as usize];
+        let (jet, is_stealthy) = (other.jet, other.is_stealthy());
+        let combatant = &mut self.combatants[side as usize];
+        combatant.sight = look(&combatant.jet, &jet, is_stealthy);
+
+        let step = STEP_SECONDS / combatant.weapon.traits().lock_seconds;
+        let change = if combatant.is_aimed_at(&jet) { step } else { -step * LOCK_LOSS };
+        combatant.lock = (combatant.lock + change).clamp(0.0, 1.0);
+    }
+
+    fn fire(&mut self, side: Side) {
+        let combatant = &mut self.combatants[side as usize];
+
+        if combatant.is_firing() && combatant.seconds_to_round <= 0.0 {
+            combatant.rounds -= 1;
+            combatant.seconds_to_round += gun::SECONDS_BETWEEN_ROUNDS;
+            self.rounds.push(Round::fire(side, &combatant.jet, &mut self.random));
+        }
+    }
+
+    fn step_missiles(&mut self) {
+        let mut missiles = std::mem::take(&mut self.missiles);
+
+        missiles.retain_mut(|missile| {
+            let target = missile.by.other();
+            let is_target_seen = self.combatants[missile.by as usize].sight.is_seen_for(missile.kind);
+            let fate = missile.step(&self.combatants[target as usize].jet, is_target_seen, STEP_SECONDS);
+
+            if let Fate::Hits = fate {
+                self.hit(target, missile.kind.into(), missile.kind.traits().damage);
+            }
+
+            let is_flying = matches!(fate, Fate::Flies);
+
+            if !is_flying {
+                self.tell_both(Event::MissileEnded {
+                    missile: missile.id,
+                    has_hit: matches!(fate, Fate::Hits),
+                });
+            }
+
+            is_flying
+        });
+
+        self.missiles = missiles;
+    }
+
+    fn step_rounds(&mut self) {
+        let mut rounds = std::mem::take(&mut self.rounds);
+
+        rounds.retain_mut(|round| {
+            let target = round.by.other();
+            let has_hit = round.step(&self.combatants[target as usize].jet, STEP_SECONDS);
+
+            if has_hit {
+                self.hit(target, Weapon::Gun, gun::DAMAGE);
+            }
+
+            !has_hit && !round.is_spent()
+        });
+
+        self.rounds = rounds;
+    }
+
+    fn hit(&mut self, on: Side, weapon: Weapon, damage: f32) {
+        let combatant = &mut self.combatants[on as usize];
+        combatant.health = (combatant.health - damage).max(0.0);
+        self.tell_both(Event::Hit { on, weapon, damage });
+    }
+
+    fn decide(&self) -> Option<Outcome> {
+        let [one, two] = &self.combatants;
+
+        if one.jet.position.distance(two.jet.position) < COLLISION_METERS {
+            return Some(Outcome { winner: None, ending: Ending::Collided });
+        }
+
+        // Whoever is out in the same step as the other one has not won
+        let fallen = Side::BOTH.map(|side| self.fall_of(side));
+
+        match fallen {
+            [Some(ending), Some(_)] => {
+                return Some(Outcome { winner: None, ending });
+            }
+            [Some(ending), None] => {
+                return Some(Outcome { winner: Some(Side::Two), ending });
+            }
+            [None, Some(ending)] => {
+                return Some(Outcome { winner: Some(Side::One), ending });
+            }
+            [None, None] => {}
+        }
+
+        if let Phase::Live { seconds_left: 0.0 } = self.phase {
+            let winner = if one.health == two.health {
+                None
+            } else {
+                Some(if one.health > two.health { Side::One } else { Side::Two })
+            };
+
+            return Some(Outcome { winner, ending: Ending::TimeUp });
+        }
+
+        None
+    }
+
+    fn fall_of(&self, side: Side) -> Option<Ending> {
+        let combatant = &self.combatants[side as usize];
+
+        if combatant.health <= 0.0 {
+            Some(Ending::ShotDown)
+        } else if combatant.jet.position.y <= 0.0 {
+            Some(Ending::Crashed)
+        } else if combatant.seconds_outside > MOST_SECONDS_OUTSIDE {
+            Some(Ending::LeftArena)
+        } else {
+            None
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::loadout::LoadoutRequest;
+
+    /// A fight that is on, with both jets flying level.
+    fn live() -> Fight {
+        let mut fight = Fight::new(Default::default(), 1);
+        Side::BOTH.into_iter().for_each(|side| fight.be_ready(side));
+
+        while !fight.is_live() {
+            fight.step();
+        }
+
+        fight
+    }
+
+    /// Side two flies ahead of side one, the same way.
+    fn chasing(meters: f32) -> Fight {
+        let mut fight = live();
+        // Until each has found the angle that carries it
+        run(&mut fight, 2.0);
+        let ahead = fight.combatants[0].jet;
+        fight.combatants[1].jet = Jet { position: ahead.position + ahead.nose() * meters, ..ahead };
+
+        fight
+    }
+
+    fn run(fight: &mut Fight, seconds: f32) {
+        for _ in 0..(seconds * STEPS_PER_SECOND as f32) as u32 {
+            fight.step();
+        }
+    }
+
+    #[test]
+    fn waits_for_both_pages_but_not_for_ever() {
+        let mut fight = Fight::new(Default::default(), 1);
+        let start = fight.combatants[0].jet.position;
+        fight.be_ready(Side::One);
+        run(&mut fight, MOST_SECONDS_WAITING - 1.0);
+        assert!(matches!(fight.phase(), Phase::Waiting { .. }));
+        assert_eq!(fight.combatants[0].jet.position, start);
+        run(&mut fight, COUNTDOWN_SECONDS + 2.0);
+        assert!(fight.is_live());
+    }
+
+    #[test]
+    fn begins_the_same_for_both() {
+        let fight = live();
+        let [one, two] = &fight.combatants;
+        assert_eq!(one.jet.position.y, two.jet.position.y);
+        assert!((one.jet.position + two.jet.position).with_y(0.0).length() < 0.1);
+        assert!((one.jet.velocity + two.jet.velocity).length() < 0.1);
+        assert_eq!(one.sight, two.sight);
+    }
+
+    #[test]
+    fn launches_only_what_is_locked_and_aboard() {
+        let mut fight = chasing(2000.0);
+        fight.switch_weapon(Side::One);
+        fight.launch(Side::One);
+        assert!(fight.missiles.is_empty(), "there was no time for a lock");
+
+        run(&mut fight, 1.0);
+        assert_eq!(fight.combatants[0].lock, 1.0);
+        fight.launch(Side::One);
+        fight.launch(Side::One);
+        assert_eq!(fight.missiles.len(), 1, "the second has to wait");
+        assert!(!fight.combatants[0].is_stealthy(), "its bay is open");
+
+        fight.launch(Side::Two);
+        assert_eq!(fight.missiles.len(), 1, "nobody locks on to what is behind");
+
+        run(&mut fight, 8.0);
+        assert!(fight.combatants[1].health < FULL_HEALTH);
+        let events = fight.take_events(Side::Two);
+        assert!(events.contains(&Event::MissileEnded { missile: 1, has_hit: true }), "{events:?}");
+    }
+
+    #[test]
+    fn a_gun_run_brings_the_other_down() {
+        let mut fight = chasing(400.0);
+        fight.control(Side::One, 7, Controls { is_firing: true, throttle: 0.8, ..Controls::default() });
+        run(&mut fight, 4.0);
+
+        assert_eq!(fight.outcome(), Some(Outcome { winner: Some(Side::One), ending: Ending::ShotDown }));
+        assert!(fight.combatants[0].rounds < gun::ROUNDS - 10);
+        assert_eq!(fight.combatants[0].acknowledged, 7);
+    }
+
+    #[test]
+    fn the_ground_and_the_edge_end_it() {
+        let mut fight = live();
+        fight.combatants[0].jet.position.y = -1.0;
+        fight.step();
+        assert_eq!(fight.outcome(), Some(Outcome { winner: Some(Side::Two), ending: Ending::Crashed }));
+
+        let mut fight = live();
+        fight.combatants[1].jet.position.x = ARENA_METERS * 3.0;
+        run(&mut fight, MOST_SECONDS_OUTSIDE - 1.0);
+        assert!(fight.is_live());
+        run(&mut fight, 2.0);
+        assert_eq!(fight.outcome(), Some(Outcome { winner: Some(Side::One), ending: Ending::LeftArena }));
+    }
+
+    #[test]
+    fn nobody_wins_what_ends_both() {
+        let mut fight = live();
+        fight.combatants.iter_mut().for_each(|combatant| combatant.health = 0.0);
+        fight.step();
+        assert_eq!(fight.outcome(), Some(Outcome { winner: None, ending: Ending::ShotDown }));
+
+        let mut fight = chasing(5.0);
+        fight.step();
+        assert_eq!(fight.outcome(), Some(Outcome { winner: None, ending: Ending::Collided }));
+    }
+
+    #[test]
+    fn time_goes_to_whoever_is_better_off() {
+        let end = |health: f32| {
+            let mut fight = live();
+            fight.combatants[1].health = health;
+            fight.phase = Phase::Live { seconds_left: STEP_SECONDS };
+            fight.step();
+
+            fight.outcome().unwrap()
+        };
+
+        assert_eq!(end(FULL_HEALTH), Outcome { winner: None, ending: Ending::TimeUp });
+        assert_eq!(end(40.0), Outcome { winner: Some(Side::One), ending: Ending::TimeUp });
+    }
+
+    #[test]
+    fn giving_up_counts_once() {
+        let mut fight = live();
+        fight.forfeit(Side::One);
+        fight.forfeit(Side::Two);
+        assert_eq!(fight.outcome(), Some(Outcome { winner: Some(Side::Two), ending: Ending::Forfeited }));
+    }
+
+    #[test]
+    fn without_missiles_there_is_still_the_gun() {
+        let bare: Loadout = LoadoutRequest::default().try_into().unwrap();
+        let mut fight = Fight::new([bare.clone(), bare], 1);
+        Side::BOTH.into_iter().for_each(|side| fight.be_ready(side));
+        run(&mut fight, 10.0);
+        fight.launch(Side::One);
+        assert!(fight.missiles.is_empty() && fight.combatants[0].lock == 0.0);
+    }
+}

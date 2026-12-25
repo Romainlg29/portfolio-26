@@ -1,0 +1,308 @@
+//! Who is here, who waits, and who fights whom.
+use crate::arena::{Arena, Contender, Directive, FightId, Line, Seat};
+use crate::guard::Guard;
+use crate::protocol::{Mode, Refusal, ToPilot};
+use crate::queue::{Queue, Ticket};
+use crate::records::{Pilot, PilotId, Records};
+use combat::bot::{Bot, Skill};
+use combat::fight::Side;
+use combat::loadout::Loadout;
+use serde::Serialize;
+use std::collections::HashMap;
+use std::net::IpAddr;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
+use tokio::time::{Instant, MissedTickBehavior, interval};
+
+/// No letters or digits that look like another.
+const LETTERS: &[u8] = b"ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const CODE_LENGTH: usize = 6;
+const BETWEEN_ROUNDS: Duration = Duration::from_millis(500);
+/// Each pilot who waits hears of it once in this many rounds.
+const ROUNDS_BETWEEN_WORDS: u32 = 6;
+const BETWEEN_CLEARINGS: Duration = Duration::from_secs(24 * 60 * 60);
+
+#[derive(Default)]
+struct Hall {
+    lines: HashMap<PilotId, Line>,
+    queue: Queue,
+    /// Open fights by their codes
+    hosts: HashMap<String, Ticket>,
+    seats: HashMap<PilotId, Seat>,
+}
+
+struct Inner {
+    hall: Mutex<Hall>,
+    records: Records,
+    guard: Guard,
+    /// Counts connections and fights, so that each has a number of its own
+    numbers: AtomicU64,
+}
+
+#[derive(Clone)]
+pub struct Lobby(Arc<Inner>);
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Presence {
+    pub pilots_online: usize,
+    pub pilots_waiting: usize,
+    pub pilots_fighting: usize,
+}
+
+impl Hall {
+    /// Whether the pilot is in a fight that would be lost by going elsewhere.
+    fn is_bound(&self, pilot: PilotId) -> bool {
+        self.seats.get(&pilot).is_some_and(|seat| seat.mode != Mode::Training)
+    }
+
+    fn stop_waiting(&mut self, pilot: PilotId) {
+        self.queue.leave(pilot);
+        self.hosts.retain(|_, ticket| ticket.pilot.id != pilot);
+    }
+}
+
+impl Lobby {
+    pub fn new(records: Records, guard: Guard) -> Self {
+        Self(Arc::new(Inner { hall: Mutex::default(), records, guard, numbers: AtomicU64::new(1) }))
+    }
+
+    pub fn records(&self) -> &Records {
+        &self.0.records
+    }
+
+    pub fn guard(&self) -> &Guard {
+        &self.0.guard
+    }
+
+    pub fn next_number(&self) -> u64 {
+        self.0.numbers.fetch_add(1, Ordering::Relaxed)
+    }
+
+    /// Never held across an await, nor while a fight is told anything it waits for.
+    fn hall(&self) -> MutexGuard<'_, Hall> {
+        self.0.hall.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Lets a pilot in, in place of the same one elsewhere, and back into their fight.
+    pub fn enter(&self, pilot: PilotId, line: Line) {
+        let mut hall = self.hall();
+
+        if let Some(seat) = hall.seats.get(&pilot) {
+            line.direct(Directive::Seat(seat.clone()));
+            seat.attach(line.clone());
+        }
+
+        if let Some(old) = hall.lines.insert(pilot, line) {
+            hall.stop_waiting(pilot);
+            old.direct(Directive::Close(ToPilot::Refused { reason: Refusal::TakenOver }));
+        }
+    }
+
+    pub fn leave(&self, pilot: PilotId, connection: u64) {
+        let mut hall = self.hall();
+
+        if hall.lines.get(&pilot).is_none_or(|line| line.connection != connection) {
+            return;
+        }
+
+        hall.lines.remove(&pilot);
+        hall.stop_waiting(pilot);
+
+        if let Some(seat) = hall.seats.get(&pilot) {
+            seat.detach(connection);
+        }
+    }
+
+    /// Waits for a ranked fight. A training fight goes on meanwhile.
+    pub fn queue(&self, pilot: Pilot, loadout: Loadout, address: Option<IpAddr>) -> Result<(), Refusal> {
+        let mut hall = self.hall();
+
+        if hall.is_bound(pilot.id) {
+            return Err(Refusal::AlreadyFighting);
+        }
+
+        hall.hosts.retain(|_, ticket| ticket.pilot.id != pilot.id);
+        let line = hall.lines.get(&pilot.id).cloned();
+        hall.queue.enter(Ticket { pilot, loadout, address, since: Instant::now() });
+
+        if let Some(line) = line {
+            line.say(ToPilot::Queued { seconds: 0, pilots_waiting: hall.queue.waiting().len() });
+        }
+
+        Ok(())
+    }
+
+    pub fn cancel(&self, pilot: PilotId) {
+        self.hall().stop_waiting(pilot);
+    }
+
+    pub fn train(&self, pilot: Pilot, loadout: Loadout, skill: Skill) -> Result<(), Refusal> {
+        let mut hall = self.hall();
+
+        if hall.seats.contains_key(&pilot.id) {
+            return Err(Refusal::AlreadyFighting);
+        }
+
+        let line = hall.lines.get(&pilot.id).cloned().ok_or(Refusal::Unavailable)?;
+        let bot = Contender::Bot {
+            bot: Box::new(Bot::new(Side::Two, skill, rand::random())),
+            callsign: format!("Simulator, {skill:?}"),
+        };
+        let contenders = [Contender::Pilot { pilot, line }, bot];
+        self.start(&mut hall, Mode::Training, contenders, [loadout, Loadout::default()]);
+
+        Ok(())
+    }
+
+    /// Opens a fight for whoever has the code that comes back.
+    pub fn host(&self, pilot: Pilot, loadout: Loadout) -> Result<String, Refusal> {
+        let mut hall = self.hall();
+
+        if hall.is_bound(pilot.id) {
+            return Err(Refusal::AlreadyFighting);
+        }
+
+        hall.stop_waiting(pilot.id);
+        let code = loop {
+            let letter = |_| LETTERS[rand::random_range(0..LETTERS.len())] as char;
+            let code: String = (0..CODE_LENGTH).map(letter).collect();
+
+            if !hall.hosts.contains_key(&code) {
+                break code;
+            }
+        };
+        hall.hosts.insert(code.clone(), Ticket { pilot, loadout, address: None, since: Instant::now() });
+
+        Ok(code)
+    }
+
+    pub fn join(&self, code: &str, pilot: Pilot, loadout: Loadout) -> Result<(), Refusal> {
+        let code = code.trim().to_uppercase();
+        let mut hall = self.hall();
+
+        if hall.is_bound(pilot.id) {
+            return Err(Refusal::AlreadyFighting);
+        }
+
+        // One's own code is for somebody else
+        if hall.hosts.get(&code).is_none_or(|host| host.pilot.id == pilot.id) {
+            return Err(Refusal::NoSuchCode);
+        }
+
+        let host = hall.hosts.remove(&code).ok_or(Refusal::NoSuchCode)?;
+        let guest = Ticket { pilot, loadout, address: None, since: Instant::now() };
+        self.match_up(&mut hall, Mode::Friendly, [host, guest]);
+
+        Ok(())
+    }
+
+    /// Brings two who are here into a fight, and out of whatever they did meanwhile.
+    fn match_up(&self, hall: &mut Hall, mode: Mode, tickets: [Ticket; 2]) {
+        let [one, two] = tickets;
+        // Whoever leaves takes their ticket along, so both have a line
+        let lines = [&one, &two].map(|ticket| hall.lines.get(&ticket.pilot.id).cloned());
+        let [Some(line_one), Some(line_two)] = lines else { return };
+
+        for pilot in [one.pilot.id, two.pilot.id] {
+            hall.stop_waiting(pilot);
+
+            if let Some(training) = hall.seats.remove(&pilot) {
+                training.vacate();
+            }
+        }
+
+        let contenders = [
+            Contender::Pilot { pilot: one.pilot, line: line_one },
+            Contender::Pilot { pilot: two.pilot, line: line_two },
+        ];
+        self.start(hall, mode, contenders, [one.loadout, two.loadout]);
+    }
+
+    fn start(&self, hall: &mut Hall, mode: Mode, contenders: [Contender; 2], loadouts: [Loadout; 2]) {
+        let pilots = [&contenders[0], &contenders[1]].map(|contender| match contender {
+            Contender::Pilot { pilot, line } => Some((pilot.id, line.clone())),
+            Contender::Bot { .. } => None,
+        });
+        let (arena, seats) = Arena::new(self.next_number(), mode, contenders, loadouts, self.clone());
+
+        for (pilot, seat) in pilots.into_iter().zip(seats) {
+            if let Some((pilot, line)) = pilot {
+                line.direct(Directive::Seat(seat.clone()));
+                hall.seats.insert(pilot, seat);
+            }
+        }
+
+        tokio::spawn(arena.run());
+    }
+
+    pub fn close_fight(&self, fight: FightId, pilots: &[PilotId]) {
+        let mut hall = self.hall();
+
+        for pilot in pilots {
+            // They may be in another one by now
+            if hall.seats.get(pilot).is_some_and(|seat| seat.fight == fight) {
+                hall.seats.remove(pilot);
+            }
+        }
+    }
+
+    pub fn presence(&self) -> Presence {
+        let hall = self.hall();
+
+        Presence {
+            pilots_online: hall.lines.len(),
+            pilots_waiting: hall.queue.waiting().len(),
+            pilots_fighting: hall.seats.len(),
+        }
+    }
+
+    /// Brings together who fits, twice a second.
+    pub async fn make_matches(self) {
+        let mut rounds = interval(BETWEEN_ROUNDS);
+        rounds.set_missed_tick_behavior(MissedTickBehavior::Skip);
+        let mut round = 0;
+
+        loop {
+            rounds.tick().await;
+            round += 1;
+            let now = Instant::now();
+            let mut hall = self.hall();
+
+            for pair in hall.queue.pair(now) {
+                self.match_up(&mut hall, Mode::Ranked, pair);
+            }
+
+            if round % ROUNDS_BETWEEN_WORDS == 0 {
+                let waiting = hall.queue.waiting();
+
+                for ticket in waiting {
+                    if let Some(line) = hall.lines.get(&ticket.pilot.id) {
+                        let seconds = now.duration_since(ticket.since).as_secs();
+                        line.say(ToPilot::Queued { seconds, pilots_waiting: waiting.len() });
+                    }
+                }
+            }
+        }
+    }
+
+    /// Forgets who never came back, at the start and then every day.
+    pub async fn clear_out(self) {
+        let mut days = interval(BETWEEN_CLEARINGS);
+
+        loop {
+            days.tick().await;
+
+            match self.records().forget_old().await {
+                Ok(forgotten) => tracing::info!(forgotten, "cleared out old pilots"),
+                Err(error) => tracing::error!(%error, "could not clear out old pilots"),
+            }
+        }
+    }
+
+    /// Tells everybody that the server stops.
+    pub fn close(&self) {
+        self.hall().lines.values().for_each(|line| line.direct(Directive::Close(ToPilot::Closing)));
+    }
+}

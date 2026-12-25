@@ -1,0 +1,15 @@
+//! What happens between two jets. It knows nothing of sockets, clocks or files: a
+//! step is always as long, and whatever is random comes from the fight's own seed.
+//!
+//! The world is three.js's, in metres: x east, y up, z south. A jet points along
+//! its own -z, its right wing along x.
+mod air;
+pub mod bot;
+pub mod fight;
+mod gun;
+pub mod jet;
+pub mod loadout;
+mod missile;
+mod random;
+mod sensors;
+pub mod view;

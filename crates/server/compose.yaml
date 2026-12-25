@@ -1,0 +1,30 @@
+# How the combat server runs on Dokploy, which puts its proxy with HTTPS in front of
+# port 8080. Only one of it, as fights live in its memory.
+services:
+  combat:
+    build:
+      context: ../..
+      dockerfile: crates/server/Dockerfile
+    restart: unless-stopped
+    environment:
+      ALLOWED_ORIGINS: https://romain-legall.fr,https://www.romain-legall.fr
+    expose:
+      - "8080"
+    volumes:
+      - pilots:/data
+    # All it can write to is the volume
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 1
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+volumes:
+  pilots:
