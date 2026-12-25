@@ -37,12 +37,17 @@ const ROLL_RATE: f32 = 4.2;
 const PEDAL_SIDESLIP_RADIANS: f32 = 0.1;
 /// How far one engine alone turns the nose, and one wing alone, as the elevons are too
 /// far in to hold all of it. Pedals do.
-const ENGINE_SIDESLIP_RADIANS: f32 = 0.06;
-const WING_SIDESLIP_RADIANS: f32 = 0.05;
+const ENGINE_SIDESLIP_RADIANS: f32 = 0.09;
+const WING_SIDESLIP_RADIANS: f32 = 0.09;
 /// How fast it would roll at its most lift, were there a wing on one side only.
-const LEAN_ROLL_RATE: f32 = 5.0;
+const LEAN_ROLL_RATE: f32 = 4.0;
 /// How much of that the computer takes out by itself.
-const TRIMMED_ROLL_RATE: f32 = 0.6;
+const TRIMMED_ROLL_RATE: f32 = 0.25;
+/// And how fast at any angle: a torn jet wants to roll even when it flies level, and
+/// the pilot has to hold it up.
+const DRIFT_ROLL_RATE: f32 = 0.9;
+/// The same for engines, were one alone at full thrust.
+const ENGINE_ROLL_RATE: f32 = 0.15;
 const MOST_PITCH_RATE: f32 = 1.4;
 /// Pascals from which the surfaces have all their force.
 const FULL_AUTHORITY_PRESSURE: f32 = 12_000.0;
@@ -87,6 +92,13 @@ impl Controls {
             airbrake: clean(self.airbrake, 0.0, 1.0),
             is_firing: self.is_firing,
         }
+    }
+}
+
+impl Airframe {
+    /// The stick that holds a torn jet level, in level flight.
+    pub(crate) fn roll_trim(&self) -> f32 {
+        -self.lean() * DRIFT_ROLL_RATE / (ROLL_RATE * self.roll_share())
     }
 }
 
@@ -214,6 +226,8 @@ impl Jet {
         let path_pitch_rate = bend(flow.lift / flow.weight - up_share);
         let path_yaw_rate = bend(flow.side / flow.weight - right_share);
 
+        // What is torn answers later, and turns its nose slower
+        let agility = airframe.pitch_share();
         let pitch_rate = path_pitch_rate + ANGLE_GAIN * (wanted_alpha - flow.alpha);
         let engines_lean = airframe.thrust_share(Part::LeftEngine) - airframe.thrust_share(Part::RightEngine);
         let pulled_aside = engines_lean * self.throttle.min(1.0) * ENGINE_SIDESLIP_RADIANS
@@ -223,11 +237,14 @@ impl Jet {
         let authority = (flow.pressure / FULL_AUTHORITY_PRESSURE).clamp(LEAST_AUTHORITY, 1.0);
         // The harder it pulls, the more the better wing rolls it over the other one
         let leaning = airframe.lean() * flow.alpha / MOST_ALPHA_RADIANS * LEAN_ROLL_RATE;
-        let untrimmed = leaning - leaning.clamp(-TRIMMED_ROLL_RATE, TRIMMED_ROLL_RATE);
+        let untrimmed = leaning - leaning.clamp(-TRIMMED_ROLL_RATE, TRIMMED_ROLL_RATE)
+            + airframe.lean() * DRIFT_ROLL_RATE
+            + engines_lean * self.throttle.min(1.0) * ENGINE_ROLL_RATE;
         let roll_rate = (controls.roll * ROLL_RATE * airframe.roll_share() + untrimmed) * authority;
-        let response = (seconds / RESPONSE_SECONDS).min(1.0);
+        let response = (seconds / RESPONSE_SECONDS * agility).min(1.0);
+        let most_pitch_rate = MOST_PITCH_RATE * agility;
 
-        self.pitch_rate += (pitch_rate.clamp(-MOST_PITCH_RATE, MOST_PITCH_RATE) - self.pitch_rate) * response;
+        self.pitch_rate += (pitch_rate.clamp(-most_pitch_rate, most_pitch_rate) - self.pitch_rate) * response;
         self.yaw_rate += (yaw_rate.clamp(-1.0, 1.0) - self.yaw_rate) * response;
         self.roll_rate += (roll_rate - self.roll_rate) * response;
 
@@ -351,8 +368,18 @@ mod tests {
     #[test]
     fn flies_on_with_one_wing_but_far_worse() {
         let mut jet = Jet { airframe: without(Part::LeftWing), ..level(3000.0, 230.0) };
-        fly(&mut jet, Controls { throttle: 0.9, ..Controls::default() }, 20.0);
-        assert!((jet.position.y - 3000.0).abs() < 250.0, "the computer still holds it level: {jet:?}");
+        fly(&mut jet, Controls { throttle: 0.9, ..Controls::default() }, 1.0);
+        assert!((jet.attitude * Vec3::X).y > 0.2, "a stick let go lets it roll over the stump: {jet:?}");
+
+        // The pilot holds it up against that
+        let mut jet = Jet { airframe: without(Part::LeftWing), ..level(3000.0, 230.0) };
+
+        for _ in 0..60 * 20 {
+            let roll = ((jet.attitude * Vec3::X).y * 3.0 + 0.16).clamp(-1.0, 1.0);
+            jet.step(&Controls { roll, throttle: 0.9, ..Controls::default() }, &CLEAN, STEP);
+        }
+
+        assert!((jet.position.y - 3000.0).abs() < 400.0, "and can fly on: {jet:?}");
         assert!((jet.attitude * Vec3::X).y.abs() < 0.2, "{jet:?}");
 
         let turned = |airframe: Airframe| {
@@ -372,6 +399,24 @@ mod tests {
         assert!(right_up > 0.3, "it rolls over the stump: {right_up}");
         let (_, mirrored, _) = turned(without(Part::RightWing));
         assert!((mirrored + right_up).abs() < 0.05, "either way: {mirrored} {right_up}");
+    }
+
+    #[test]
+    fn what_is_holed_is_felt_before_it_breaks() {
+        let mut holed = Airframe::default();
+        holed.0[Part::LeftWing as usize] = 0.5;
+        let after = |airframe: Airframe, controls: Controls, seconds: f32| {
+            let mut jet = Jet { airframe, ..level(3000.0, 230.0) };
+            fly(&mut jet, controls, seconds);
+
+            jet
+        };
+        let let_go = Controls { throttle: 0.9, ..Controls::default() };
+        assert!((after(holed, let_go, 2.0).attitude * Vec3::X).y > 0.1, "it drifts that way");
+        let pull = Controls { pitch: 1.0, throttle: 1.1, ..Controls::default() };
+        let (whole, torn) = (after(Airframe::default(), pull, 2.0), after(holed, pull, 2.0));
+        assert!(torn.load_factor < whole.load_factor * 0.85, "{torn:?} {whole:?}");
+        assert!(torn.velocity.length() < whole.velocity.length() + 30.0, "{torn:?}");
     }
 
     #[test]

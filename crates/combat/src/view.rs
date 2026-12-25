@@ -21,9 +21,8 @@ pub struct View {
     /// Until the phase is over, or, while it waits, since it began
     #[serde(serialize_with = "rounded")]
     pub seconds: f32,
-    /// How long fire is held at most, or none once anybody may fire
-    #[serde(serialize_with = "maybe_rounded")]
-    pub hold_seconds: Option<f32>,
+    /// Nobody may fire until the jets have passed each other
+    pub is_fire_held: bool,
     pub you: OwnJet,
     pub foe: Option<SeenJet>,
     pub missiles: Vec<SeenMissile>,
@@ -89,6 +88,8 @@ pub struct OwnJet {
     pub decoys: u32,
     pub stores: BTreeMap<Hardpoint, Store>,
     pub weapon: MissileKind,
+    /// Its bay stands open, to launch from it
+    pub is_bay_open: bool,
     /// From 0 to 1, from where the missile can go
     #[serde(serialize_with = "rounded")]
     pub lock: f32,
@@ -165,7 +166,7 @@ impl Fight {
             step: self.steps(),
             phase,
             seconds,
-            hold_seconds: self.hold_seconds(),
+            is_fire_held: self.is_fire_held(),
             you: own_jet(you, self.is_firing(side), foe.sight.radar),
             foe: you.sight.is_any().then(|| SeenJet {
                 motion: (&foe.jet).into(),
@@ -194,6 +195,7 @@ fn own_jet(you: &Combatant, is_firing: bool, is_tracked: bool) -> OwnJet {
         decoys: you.decoys,
         stores: you.loadout.stores().clone(),
         weapon: you.weapon,
+        is_bay_open: you.is_bay_open(),
         lock: you.lock,
         is_firing,
         is_tracked,
@@ -208,10 +210,6 @@ fn round(value: f32) -> f64 {
 
 fn rounded<S: Serializer>(value: &f32, serializer: S) -> Result<S::Ok, S::Error> {
     round(*value).serialize(serializer)
-}
-
-fn maybe_rounded<S: Serializer>(value: &Option<f32>, serializer: S) -> Result<S::Ok, S::Error> {
-    value.map(round).serialize(serializer)
 }
 
 fn rounded_parts<S: Serializer>(parts: &[f32; PARTS], serializer: S) -> Result<S::Ok, S::Error> {

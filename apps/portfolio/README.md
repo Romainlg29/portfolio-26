@@ -506,8 +506,10 @@ README has the protocol.
 - The other jet and the missiles are shown where they will be when the server
   takes in what is held now (`Follower`), so whoever aims at what they see hits.
 - Whatever is put right drifts there in a tenth of a second (`Correction`).
-- What the other jet has under its wings and whether its bay stands open come with
-  each view, and `OtherStores` draws them: its model is made to fly and has none.
+- A jet seen from outside is the same model as the pilot's own, as fine as the
+  device takes, with its gear hidden. What it has under its wings and whether its
+  bay stands open come with each view: the bay is opened by the model's own clip,
+  and `OtherStores` draws the stores.
 - Sounds outside come from their side of the pilot's head (`bearingOf`).
 - The land is the Gulf of Porto, in Corsica. Its heights come inside `rules.wasm`,
   so that what is drawn is what one flies into: `Rules.readGround` for all of it,

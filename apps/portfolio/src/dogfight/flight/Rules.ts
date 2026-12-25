@@ -14,12 +14,7 @@ type Exports = {
   ground_height: (x: number, z: number) => number;
   hang: (bytes: number) => void;
   fly: (seconds: number) => void;
-  train: (
-    bytes: number,
-    skill: number,
-    isFireHeld: boolean,
-    seed: number,
-  ) => void;
+  train: (bytes: number, skill: number, seed: number) => void;
   practise: (bytes: number, drill: number, seed: number) => void;
   control: (number: number, isFiring: boolean) => void;
   be_ready: () => void;
@@ -70,8 +65,6 @@ export type Controls = {
 type Training = {
   loadout: Loadout;
   skill: Skill;
-  /** Nobody can fire before the merge */
-  isFireHeld: boolean;
 };
 
 /** The server's own rules, compiled for the page: how a jet flies and fights. */
@@ -154,11 +147,10 @@ export class Rules {
   }
 
   /** Begins a fight against a bot. */
-  train({ loadout, skill, isFireHeld }: Training): void {
+  train({ loadout, skill }: Training): void {
     this._exports.train(
       this._write(loadout),
       SKILLS.indexOf(skill),
-      isFireHeld,
       drawSeed(),
     );
   }

@@ -5,7 +5,6 @@ import { closeHangarMenu } from "../embed/connectHangar";
 import { isEmbedded, useEmbed } from "../embed/useEmbed";
 import { useDogfight } from "../combat/useDogfight";
 import type { Skill } from "../net/messages";
-import { FireRule } from "./FireRule";
 import { GroundCredits } from "./GroundCredits";
 import { ControlsMenu } from "./controls/ControlsMenu";
 import { Playground } from "./Playground";
@@ -214,7 +213,6 @@ export const Lobby: FC<LobbyProps> = ({ dogfight }) => {
           ))}
         </div>
       </section>
-      <FireRule />
       <Leaderboard />
       <ControlsMenu />
       <SoundKey />

@@ -8,15 +8,12 @@ import {
   type Object3D,
   Vector3,
 } from "three";
-import { type JetModel, loadJet } from "@/jet/jetModels";
+import { type JetModel, loadFlyingJet, loadJet } from "@/jet/jetModels";
 import type { JetLevel } from "@/quality";
 import { meshesOf } from "@/scene/meshesOf";
 import { once } from "@/scene/once";
 import { type Airframe, isLost } from "../combat/parts";
 import { breakGeometry, type Cut } from "./breakGeometry";
-
-/** Of the jets seen from outside: the first without a landing gear, made to fly. */
-export const OUTSIDE_LEVEL = 3;
 
 export const WINGS = ["leftWing", "rightWing"] as const;
 
@@ -164,6 +161,23 @@ const levels = ([0, 1, 2, 3, 4] as const).map((level) =>
 /** A jet whose wings can come off, loaded once. */
 export const loadBreakableJet = (level: JetLevel): Promise<JetModel> =>
   levels[level]!();
+
+const outsides = ([0, 1, 2, 3, 4] as const).map((level) =>
+  once(async (): Promise<JetModel> => {
+    const model = await loadFlyingJet(level);
+
+    breakWings(model.scene);
+
+    return model;
+  }),
+);
+
+/**
+ * The jet that others are seen as: as fine as the pilot's own, with its gear
+ * folded away. To be copied, not shown.
+ */
+export const loadOutsideJet = (level: JetLevel): Promise<JetModel> =>
+  outsides[level]!();
 
 const partOf = ({ userData }: Object3D): BrokenPart => userData as BrokenPart;
 

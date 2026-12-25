@@ -7,6 +7,7 @@ import {
   type Scene,
 } from "three";
 import { ScreenMaterial } from "@/consoles/ScreenMaterial";
+import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { loadModel } from "@/loading";
 import { FIRST_LEVEL, type JetLevel } from "@/quality";
 import { meshesOf } from "@/scene/meshesOf";
@@ -17,7 +18,7 @@ import { inSlices } from "@/scene/steps";
 import { bendMirrors } from "./bendMirrors";
 import { createStandIn } from "./cockpitStandIn";
 import { joiningParts } from "./joinParts";
-import { whileParked } from "./parkedPose";
+import { poseInFlight, whileParked } from "./parkedPose";
 import { STAND_IN } from "./visibleParts";
 
 export type JetModel = {
@@ -40,20 +41,63 @@ const standInOf = ({ scene }: JetModel): Mesh => {
   return standIn;
 };
 
-const load = async (level: JetLevel, file: string): Promise<JetModel> => {
+type ReadJet = {
+  parked: Object3D;
+  flying: Object3D;
+  animations: readonly AnimationClip[];
+};
+
+const reads = new Map<string, Promise<ReadJet>>();
+
+const copyJet = async (file: string): Promise<ReadJet> => {
   const { scene, animations } = await loadModel(`/models/${file}.glb`);
+
+  return { parked: scene, flying: clone(scene), animations };
+};
+
+/**
+ * A jet's file, read once, with a copy of its nodes for the flying jet, whose
+ * parts are joined otherwise. Both share the textures, which are most of it.
+ * The copy is taken before anyone has changed a part.
+ */
+const readJet = (file: string): Promise<ReadJet> => {
+  const known = reads.get(file) ?? copyJet(file);
+
+  reads.set(file, known);
+
+  return known;
+};
+
+/** @param isFlying With its gear folded away for good */
+const load = async (
+  level: JetLevel,
+  file: string,
+  isFlying = false,
+): Promise<JetModel> => {
+  const read = await readJet(file);
+  const scene = isFlying ? read.flying : read.parked;
+  const { animations } = read;
   const bayClip = animations.find(({ name }) => name === BAY_CLIP);
 
   // The first level is here before any other: its cockpit stands in for theirs
   let standIn =
     level === FIRST_LEVEL ? null : standInOf(await loadJet(FIRST_LEVEL));
 
-  await whileParked(scene, animations, async () => {
+  const prepare = async (): Promise<void> => {
     standIn ??= createStandIn(scene);
-    bendMirrors(scene);
+    // It bends the file's own points, which both share: once, and nobody sees
+    // into the flying jet's cockpit
+    if (!isFlying) bendMirrors(scene);
     switchOffScreens(scene);
     await inSlices(joiningParts(scene, bayClip));
-  });
+  };
+
+  if (isFlying) {
+    poseInFlight(scene, animations);
+    await prepare();
+  } else {
+    await whileParked(scene, animations, prepare);
+  }
   scene.add(standIn!);
 
   return { level, scene, animations };
@@ -71,6 +115,14 @@ const switchOffScreens = (model: Object3D): void => {
 const levels = ([0, 1, 2, 3, 4] as const).map((level) =>
   once(() => load(level, `jet-${level}`)),
 );
+
+const flying = ([0, 1, 2, 3, 4] as const).map((level) =>
+  once(() => load(level, `jet-${level}`, true)),
+);
+
+/** A level of the jet as it flies: a model of its own, its gear folded away. */
+export const loadFlyingJet = (level: JetLevel): Promise<JetModel> =>
+  flying[level]!();
 
 /** Level 3 without its finish, a tenth of the first level: only to be traced. */
 export const loadJetToTrace = once(() => load(3, "jet-plan"));
