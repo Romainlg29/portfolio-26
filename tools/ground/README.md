@@ -9,11 +9,11 @@ python3 -m ground                       # a minute or two, over the network
 pnpm --filter portfolio rules           # the heights are compiled into the page's rules
 ```
 
-| file                                       | what                                                                           |
-| ------------------------------------------ | ------------------------------------------------------------------------------ |
-| `crates/combat/ground/near.bin`            | 513 × 513 heights, 50 m apart: the arena, 12 km in radius                      |
-| `crates/combat/ground/far.bin`             | as many, 200 m apart: the land round it, which sinks into the sea at its edges |
-| `apps/portfolio/public/tiles/ground/`      | both as [3D Tiles](https://www.ogc.org/standards/3dtiles/), for the page       |
+| file                                  | what                                                                           |
+| ------------------------------------- | ------------------------------------------------------------------------------ |
+| `crates/combat/ground/near.bin`       | 513 × 513 heights, 50 m apart: the arena, 12 km in radius                      |
+| `crates/combat/ground/far.bin`        | as many, 200 m apart: the land round it, which sinks into the sea at its edges |
+| `apps/portfolio/public/tiles/ground/` | both as [3D Tiles](https://www.ogc.org/standards/3dtiles/), for the page       |
 
 - **Tiles** (`tiles.py`) halve from one level to the next, from all of the land in one to 3.2 km of it, 12.5 m of ground in
   a pixel of its picture. A tile's triangles are as few as keep it within about a pixel of the heights (`triangles.py`),
