@@ -31,6 +31,7 @@ export class Dogfight {
   readonly combat: Combat;
   readonly touch = new TouchPad();
   readonly rules: Rules;
+  readonly keyboard = new Keyboard((action) => this._act(action));
   readonly notices = new Notices((message) => this._server?.send(message));
 
   protected readonly _input: PilotInput;
@@ -45,7 +46,7 @@ export class Dogfight {
 
     this.rules = rules;
     this._input = new PilotInput([
-      new Keyboard(act),
+      this.keyboard,
       new Controller(act),
       this.touch,
     ]);

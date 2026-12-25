@@ -36,7 +36,7 @@ export class HeadLook {
     this._angles.set(0, 0, 0);
   }
 
-  /** Turns the head by hand, in pixels. */
+  /** Turns the head by a drag, in pixels: down looks down. */
   drag(right: number, down: number): void {
     this.isOnFoe = false;
     this._draggedYaw = MathUtils.clamp(
@@ -45,7 +45,7 @@ export class HeadLook {
       MOST_YAW,
     );
     this._draggedPitch = MathUtils.clamp(
-      this._draggedPitch + down * RADIANS_A_PIXEL,
+      this._draggedPitch - down * RADIANS_A_PIXEL,
       -MOST_DOWN,
       MOST_UP,
     );
