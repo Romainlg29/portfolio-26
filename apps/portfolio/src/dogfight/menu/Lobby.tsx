@@ -3,6 +3,7 @@ import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
 import type { Refusal, Skill } from "../net/messages";
 import { ControlsHelp } from "./ControlsHelp";
+import { NoticeKey } from "./NoticeKey";
 import { Leaderboard } from "./Leaderboard";
 import { SoundKey } from "./SoundKey";
 
@@ -169,6 +170,7 @@ const Opponents: FC<LobbyProps> = ({ dogfight }) => {
           </form>
         </div>
       )}
+      <NoticeKey dogfight={dogfight} />
     </section>
   );
 };

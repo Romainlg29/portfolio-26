@@ -6,6 +6,7 @@ import { type Action, PilotInput } from "../input/PilotInput";
 import { TouchPad } from "../input/TouchPad";
 import type { Line } from "../net/Line";
 import type { Loadout, PilotMessage, ServerMessage } from "../net/messages";
+import { Notices } from "../notices/Notices";
 import { ServerLine } from "../net/ServerLine";
 import { TrainingLine } from "../net/TrainingLine";
 import { Combat } from "./Combat";
@@ -29,6 +30,7 @@ const readLoadout = (): Loadout => {
 export class Dogfight {
   readonly combat: Combat;
   readonly touch = new TouchPad();
+  readonly notices = new Notices((message) => this._server?.send(message));
 
   protected readonly _input: PilotInput;
   protected readonly _server: Line | null;
@@ -148,7 +150,13 @@ export class Dogfight {
           isPaused: false,
         });
         break;
+      case "subscribed":
+        this.notices.hear(message.isSubscribed);
+        break;
       case "welcome":
+        void this.notices.greet(message.pushKey);
+        hearLobby(message);
+        break;
       case "renamed":
       case "queued":
       case "hosting":
@@ -163,7 +171,7 @@ export class Dogfight {
 
 type LobbyMessage = Exclude<
   ServerMessage,
-  { type: "matched" | "view" | "events" | "ended" }
+  { type: "matched" | "view" | "events" | "ended" | "subscribed" }
 >;
 
 /** What the server says of the pilot and of who waits, and not of a fight. */

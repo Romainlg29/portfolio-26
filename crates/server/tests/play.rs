@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use server::api;
 use server::guard::Guard;
 use server::lobby::Lobby;
+use server::notices::Notices;
 use server::records::Records;
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -29,12 +30,15 @@ impl Server {
         let number = FOLDERS.fetch_add(1, Ordering::Relaxed);
         let folder = std::env::temp_dir().join(format!("portfolio-play-{}-{number}", std::process::id()));
         let records = Records::open(&folder.join("pilots.db")).unwrap();
-        let lobby = Lobby::new(records, Guard::new("https://site.example"));
+        // The push service of these tests is one of their own
+        let notices = Notices::new(&records, |_| true).unwrap();
+        let lobby = Lobby::new(records, Guard::new("https://site.example"), notices);
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let router = api::router(lobby.clone());
         tokio::spawn(async { axum::serve(listener, router).await });
         tokio::spawn(lobby.clone().make_matches());
+        tokio::spawn(lobby.clone().tell_of_searches());
 
         Self { address, folder, lobby }
     }
@@ -307,4 +311,45 @@ async fn says_so_when_it_stops() {
     pilot.hear("queued").await;
     server.lobby.close();
     pilot.hear("closing").await;
+}
+
+/// Takes one notice, and answers that its reader is there or gone.
+async fn take_notice(service: &TcpListener, answer: &str) -> String {
+    // Others hear of a search after 10 s
+    let (mut stream, _) =
+        tokio::time::timeout(2 * PATIENCE, service.accept()).await.expect("no notice came").unwrap();
+    let mut notice = vec![0; 4096];
+    let length = stream.read(&mut notice).await.unwrap();
+    let answer = format!("HTTP/1.1 {answer}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+    stream.write_all(answer.as_bytes()).await.unwrap();
+
+    String::from_utf8(notice[..length].to_vec()).unwrap()
+}
+
+#[tokio::test]
+async fn tells_who_subscribed_of_a_search() {
+    let server = Server::start().await;
+    let service = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = service.local_addr().unwrap();
+    let endpoint = |name: &str| format!("http://{address}/{name}");
+    let (mut seeker, mut reader) = (server.join(None).await, server.join(None).await);
+
+    for (pilot, name) in [(&mut seeker, "seeker"), (&mut reader, "reader")] {
+        pilot.say(json!({ "type": "subscribe", "endpoint": endpoint(name) })).await;
+        assert_eq!(pilot.hear("subscribed").await["isSubscribed"], true);
+    }
+
+    drop(reader);
+    seeker.say(json!({ "type": "queue" })).await;
+    let notice = take_notice(&service, "410 Gone").await.to_lowercase();
+    assert!(notice.starts_with("post /reader http/1.1"), "not to who searches: {notice}");
+    assert!(notice.contains("authorization: vapid t=") && notice.contains("ttl: "), "{notice}");
+
+    // Whoever is gone is forgotten, and who searches hears of the others
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let left = server.lobby.records().take_whom_to_tell(vec![]).await.unwrap();
+    assert_eq!(left, [endpoint("seeker")]);
+
+    seeker.say(json!({ "type": "unsubscribe", "endpoint": endpoint("seeker") })).await;
+    assert_eq!(seeker.hear("subscribed").await["isSubscribed"], false);
 }

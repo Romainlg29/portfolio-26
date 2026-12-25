@@ -121,7 +121,10 @@ const message = z.discriminatedUnion("type", [
     pilot,
     /** Only for a new pilot */
     token: z.nullable(z.string()),
+    /** Lets the server send this browser notices. An older one has none */
+    pushKey: z.optional(z.string()),
   }),
+  z.object({ type: z.literal("subscribed"), isSubscribed: z.boolean() }),
   z.object({ type: z.literal("renamed"), callsign: z.string() }),
   z.object({
     type: z.literal("queued"),
@@ -191,6 +194,7 @@ export type PilotMessage =
   | { type: "train"; skill: Skill; loadout: Loadout }
   | { type: "host"; loadout: Loadout }
   | { type: "join"; code: string; loadout: Loadout }
+  | { type: "subscribe" | "unsubscribe"; endpoint: string }
   | {
       type: "controls";
       number: number;

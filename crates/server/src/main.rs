@@ -3,6 +3,7 @@
 use server::api;
 use server::guard::Guard;
 use server::lobby::Lobby;
+use server::notices::{Notices, is_push_service};
 use server::records::Records;
 use std::env;
 use std::io;
@@ -27,10 +28,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let data = env::var("DATA_DIR").unwrap_or_else(|_| "data".into());
     let origins = env::var("ALLOWED_ORIGINS").unwrap_or_default();
     let records = Records::open(&Path::new(&data).join("pilots.db"))?;
-    let lobby = Lobby::new(records, Guard::new(&origins));
+    let notices = Notices::new(&records, is_push_service)?;
+    let lobby = Lobby::new(records, Guard::new(&origins), notices);
     let listener = TcpListener::bind(format!("0.0.0.0:{port}")).await?;
     tracing::info!("listening on port {port}");
     tokio::spawn(lobby.clone().make_matches());
+    tokio::spawn(lobby.clone().tell_of_searches());
     tokio::spawn(lobby.clone().clear_out());
 
     // Sockets stay open for as long as somebody plays, so nothing would come of

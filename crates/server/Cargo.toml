@@ -5,9 +5,13 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+# The one that reqwest brings along
+aws-lc-rs = "1"
 axum = { version = "0.8", features = ["ws"] }
+base64 = "0.22"
 combat = { path = "../combat" }
 rand = "0.10"
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
