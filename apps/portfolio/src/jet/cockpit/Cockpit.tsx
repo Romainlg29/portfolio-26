@@ -1,4 +1,4 @@
-import type { ControlRig } from "@aeronautic/controls";
+import type { Airframe } from "@aeronautic/controls";
 import { useAirframe } from "@aeronautic/controls/react";
 import { useThree } from "@react-three/fiber";
 import { type FC, useEffect } from "react";
@@ -60,7 +60,7 @@ const useCockpitLights = (): void => {
 
 /** Gives the pointer to the cockpit while the visitor is sat in it. */
 const useCockpitPointer = (
-  rig: ControlRig,
+  rig: Airframe,
   wide: CockpitScreen,
   small: CockpitScreen,
   isSeated: boolean,
@@ -87,7 +87,7 @@ const useCockpitPointer = (
   }, [rig, wide.console, small.console, isSeated, canvas, camera, setEvents]);
 };
 
-const Instruments: FC<{ rig: ControlRig; wideMesh: Mesh; smallMesh: Mesh }> = ({
+const Instruments: FC<{ rig: Airframe; wideMesh: Mesh; smallMesh: Mesh }> = ({
   rig,
   wideMesh,
   smallMesh,
@@ -122,13 +122,13 @@ const Instruments: FC<{ rig: ControlRig; wideMesh: Mesh; smallMesh: Mesh }> = ({
  */
 export const Cockpit: FC = () => {
   const rig = useAirframe();
-  const wideMesh = rig?.root.getObjectByName("CKPT_Screen_Main_C");
-  const smallMesh = rig?.root.getObjectByName("CKPT_Screen_Standby_C");
+  const wideMesh = rig.root.getObjectByName("CKPT_Screen_Main_C");
+  const smallMesh = rig.root.getObjectByName("CKPT_Screen_Standby_C");
   const isSeated = usePlace() === "cockpit";
   // The first level has a cockpit to be seen, not one to be sat in for long
-  const isWhole = rig?.root.getObjectByName(controls[0]!.node) !== undefined;
+  const isWhole = rig.root.getObjectByName(controls[0]!.node) !== undefined;
 
-  return rig && wideMesh && smallMesh && (isWhole || isSeated) ? (
+  return wideMesh && smallMesh && (isWhole || isSeated) ? (
     <Instruments
       rig={rig}
       wideMesh={wideMesh as Mesh}

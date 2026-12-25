@@ -1,7 +1,7 @@
 import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import { type FC, useCallback, useEffect, useRef } from "react";
 import { loadTexture } from "@/loading";
-import { useInstance } from "@/scene/useInstance";
+import { useInstance } from "@aeronautic/core/react";
 import { useDesk } from "./deskContext";
 import { KeyboardRig } from "./KeyboardRig";
 import { findLayout, keyOfCode, type KeyLayout } from "./keys";

@@ -200,7 +200,7 @@ describe("the throttle a plume is given", () => {
   });
 
   it("tells the shader the power it was given", () => {
-    // aeronautic's burner, as its `plume_jet` has it, and `powerOf` undone
+    // aeronautic's burner, as its `plumeJet` has it, and `powerOf` undone
     const smooth = (share: number): number => share * share * (3 - 2 * share);
     const least = 0.35 + 0.65 * smooth(0.3);
 

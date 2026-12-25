@@ -1,12 +1,5 @@
 import { lighting as manifest } from "virtual:assets";
-import {
-  CubeUVReflectionMapping,
-  DataTexture,
-  HalfFloatType,
-  LinearFilter,
-  RGBAFormat,
-  type Texture,
-} from "three";
+import { CubeTexture, type Texture } from "three";
 import {
   Fn,
   If,
@@ -66,14 +59,12 @@ const readManifest = () => {
  * one already blurred, and black for being never drawn.
  */
 const createDarkSky = (): Texture => {
-  const sky = new DataTexture(null, 336, 64, RGBAFormat, HalfFloatType);
+  const sky = new CubeTexture();
 
-  sky.mapping = CubeUVReflectionMapping;
-  sky.minFilter = LinearFilter;
-  sky.magFilter = LinearFilter;
+  sky.mipmaps = [{ width: 1, height: 1 }] as never;
   sky.isRenderTargetTexture = true;
 
-  return sky;
+  return Object.assign(sky, { isPMREMTexture: true });
 };
 
 /** Darkens what is dim, and hardly what is bright, if it is asked to. */

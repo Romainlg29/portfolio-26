@@ -1,12 +1,12 @@
 import {
-  Airbrakes,
+  AirframeAirbrakes,
   Airframe,
-  Cockpit,
-  DragRudders,
-  Elevons,
-  Engine,
-  Gear,
-  LeadingEdgeFlaps,
+  AirframeCockpit,
+  AirframeDragRudders,
+  AirframeElevons,
+  AirframeEngine,
+  AirframeGear,
+  AirframeLeadingEdgeFlaps,
 } from "@aeronautic/controls/react";
 import type { FC, ReactNode } from "react";
 import { NozzleFollower, SPOOLED } from "./engine/Engines";
@@ -20,21 +20,21 @@ import { useOpenings } from "./useOpenings";
  */
 const FlightControls: FC = () => (
   <>
-    <Elevons />
-    <LeadingEdgeFlaps />
-    <Airbrakes />
-    <DragRudders />
-    <Gear />
-    <Cockpit />
+    <AirframeElevons />
+    <AirframeLeadingEdgeFlaps />
+    <AirframeAirbrakes />
+    <AirframeDragRudders />
+    <AirframeGear />
+    <AirframeCockpit />
     {ENGINE_SIDES.map((side) => (
-      <Engine key={side} side={side} throttle={SPOOLED[side]}>
+      <AirframeEngine key={side} side={side} throttle={SPOOLED[side]}>
         <NozzleFollower side={side} />
-      </Engine>
+      </AirframeEngine>
     ))}
   </>
 );
 
-/** Opens what the settings open: a part of the airframe, as `<Elevons />` is. */
+/** Opens what the settings open: a part of the airframe, as `<AirframeElevons />` is. */
 const Openings: FC = () => {
   useOpenings();
 

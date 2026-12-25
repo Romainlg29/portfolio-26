@@ -1,6 +1,7 @@
-import { webgpu_gl } from "@aeronautic/core/react";
+import { sceneDepth } from "@aeronautic/core";
+import { webgpuGl } from "@aeronautic/core/react";
+import { FloatType } from "three";
 import type { WebGPURenderer } from "three/webgpu";
-import { shareBufferNames } from "@/scene/shareBufferNames";
 
 /**
  * The renderer's factory, for R3F. Its depth is kept the other way round, which
@@ -9,19 +10,15 @@ import { shareBufferNames } from "@/scene/shareBufferNames";
 export const createDogfightRenderer = (
   antialias: boolean,
 ): ((props: object) => Promise<WebGPURenderer>) => {
-  const create = webgpu_gl({
+  // Three keeps such a depth as floats, and WebGL copies it to nothing else:
+  // the flames would lack what they are behind, and not be drawn
+  sceneDepth().value.type = FloatType;
+
+  return webgpuGl({
     antialias,
     powerPreference: "high-performance",
     reversedDepthBuffer: true,
     forceWebGL:
       new URLSearchParams(location.search).get("renderer") === "webgl",
   });
-
-  return async (props) => {
-    const renderer = await create(props);
-
-    shareBufferNames(renderer);
-
-    return renderer;
-  };
 };

@@ -1,4 +1,4 @@
-import { useEngine } from "@aeronautic/controls/react";
+import { useAirframeEngine } from "@aeronautic/controls/react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, lazy, Suspense, useEffect, useRef } from "react";
 import { useIsWarm } from "@/loading";
@@ -29,7 +29,7 @@ const LEAST_CHANGE = 0.0005;
 
 /** Has the engine it is in read its throttle again, as the flight stays still. */
 export const NozzleFollower: FC<{ side: EngineSide }> = ({ side }) => {
-  const engine = useEngine();
+  const engine = useAirframeEngine();
   const last = useRef(0);
 
   useFrame(() => {

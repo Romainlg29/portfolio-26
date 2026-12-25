@@ -1,7 +1,7 @@
 import { useFrame } from "@react-three/fiber";
 import { type FC, useMemo } from "react";
 import { isCalm } from "@/scene/isCalm";
-import { useInstance } from "@/scene/useInstance";
+import { useInstance } from "@aeronautic/core/react";
 import { during } from "./curves";
 import { ejection } from "./ejection";
 import { ROCKET_SECONDS } from "./ejectionCurves";

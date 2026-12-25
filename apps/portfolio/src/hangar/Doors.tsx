@@ -5,7 +5,7 @@ import { whenIdle } from "@/loading";
 import { useDeparture } from "@/departure/useDeparture";
 import { useRoute } from "@/router";
 import { isCalm } from "@/scene/isCalm";
-import { useInstance } from "@/scene/useInstance";
+import { useInstance } from "@aeronautic/core/react";
 import { DoorRig } from "./DoorRig";
 import { useHangar } from "./hangarContext";
 

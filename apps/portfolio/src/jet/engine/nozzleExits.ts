@@ -1,6 +1,6 @@
 import type { AfterburnerHandle } from "@aeronautic/afterburner/react";
 import type { RefObject } from "react";
-import { exitMeters } from "./nozzle";
+import { exitMeters, NOZZLE } from "./nozzle";
 import { plumeThrottle } from "./plumePower";
 
 /** The least of the petals' moving to see. */
@@ -14,7 +14,7 @@ const IN_PLACE = { position: [0, 0, 0] } as const;
 export class NozzleExit {
   readonly plume: RefObject<AfterburnerHandle | null> = { current: null };
 
-  protected readonly _exit = { nozzleRadiusM: 0 };
+  protected readonly _exit = { ...NOZZLE, nozzleRadiusMeters: 0 };
   protected _isShown = true;
 
   /**
@@ -34,12 +34,14 @@ export class NozzleExit {
       this._isShown = isShown;
       plume.setOffset(isShown ? IN_PLACE : PUT_AWAY);
     }
-    if (Math.abs(radiusMeters - this._exit.nozzleRadiusM) <= LEAST_OPENING) {
+    if (
+      Math.abs(radiusMeters - this._exit.nozzleRadiusMeters) <= LEAST_OPENING
+    ) {
       return;
     }
 
-    this._exit.nozzleRadiusM = radiusMeters;
-    plume.updateParams(this._exit);
+    this._exit.nozzleRadiusMeters = radiusMeters;
+    plume.setSettings(this._exit);
   }
 }
 

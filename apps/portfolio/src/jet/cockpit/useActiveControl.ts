@@ -1,4 +1,4 @@
-import type { ControlRig } from "@aeronautic/controls";
+import type { Airframe } from "@aeronautic/controls";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect } from "react";
 import { type Camera, MathUtils, type Object3D, Vector3 } from "three";
@@ -21,7 +21,7 @@ const eye = new Vector3();
 
 /** Where a control's middle is in the scene, or null for one not there. */
 const middleOf = (
-  rig: ControlRig,
+  rig: Airframe,
   id: ControlId,
 ): { node: Object3D; at: Vector3 } | null => {
   const node = rig.root.getObjectByName(controlNamed(id).node);
@@ -70,7 +70,7 @@ const moveLabel = (
 };
 
 /** Lights the control that is active, and keeps its name beside it. */
-export const useActiveControl = (rig: ControlRig, isSeated: boolean): void => {
+export const useActiveControl = (rig: Airframe, isSeated: boolean): void => {
   const camera = useThree((state) => state.camera);
   const invalidate = useThree((state) => state.invalidate);
 

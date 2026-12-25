@@ -1,4 +1,4 @@
-import { ControlRig, fighter_controls } from "@aeronautic/controls";
+import { Airframe, fighterControls } from "@aeronautic/controls";
 import type { AnimationClip, Object3D } from "three";
 import { flight } from "./settings";
 
@@ -18,8 +18,8 @@ export const whileParked = async (
     poses.push({ node, before: node.clone(false) });
   });
 
-  const rig = new ControlRig(model, { animations, source: flight });
-  const controls = fighter_controls(rig);
+  const rig = new Airframe(model, { animations, flight });
+  const controls = fighterControls(rig);
 
   rig.update(0);
   model.updateWorldMatrix(true, true);

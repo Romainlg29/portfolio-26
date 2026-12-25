@@ -1,8 +1,8 @@
 import {
   type ControlSurface,
-  default_control_mixing,
-  find_surfaces,
-  mix_surface,
+  defaultControlMixing,
+  findSurfaces,
+  mixSurface,
 } from "@aeronautic/controls";
 import type { FlightValues } from "@aeronautic/core";
 import { type Object3D, Vector3 } from "three";
@@ -61,7 +61,7 @@ const placesOf = (part: Object3D): Place[] => {
 };
 
 /** What the stick, the pedals and the air brake move. */
-const MARKED = new Set<string>(["elevon", "airbrake", "drag_rudder"]);
+const MARKED = new Set<string>(["elevon", "airbrake", "dragRudder"]);
 
 /** Finds what moves on the jet's wings, by the names its controls use. */
 export const tracePlanSurfaces = (model: Object3D): PlanSurface[] => {
@@ -70,19 +70,19 @@ export const tracePlanSurfaces = (model: Object3D): PlanSurface[] => {
 
   copy.updateWorldMatrix(true, true);
 
-  return find_surfaces(copy, { names: false })
+  return findSurfaces(copy, { names: false })
     .filter(({ kind }) => MARKED.has(kind))
     .map((part) => ({ part, outline: outlineOf(placesOf(part.node)) }));
 };
 
-const MIXING = default_control_mixing();
+const MIXING = defaultControlMixing();
 
 /** How far a part is out of its place, -1 to 1, by the jet's own mixing. */
 export const shareOut = (
   part: ControlSurface,
   values: Readonly<FlightValues>,
 ): number => {
-  const value = mix_surface(part, values, MIXING) ?? 0;
+  const value = mixSurface(part, values, MIXING) ?? 0;
 
   return value / (value < 0 ? -part.min : part.max);
 };

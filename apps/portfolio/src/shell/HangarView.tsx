@@ -7,7 +7,7 @@ import { useQuality } from "@/quality";
 import { useRoute } from "@/router";
 import { LoadedScene } from "@/scene/LoadedScene";
 import { createSteadyClock } from "@/scene/SteadyClock";
-import { useInstance } from "@/scene/useInstance";
+import { useInstance } from "@aeronautic/core/react";
 import { createRenderer } from "./createRenderer";
 import { HangarBoundary } from "./HangarBoundary";
 import { HangarCanvas } from "./HangarCanvas";

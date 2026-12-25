@@ -125,7 +125,7 @@ export class PlanarReflection {
   }
 
   /**
-   * On WebGL three 0.186 makes the mipmaps of a target before it resolves its
+   * On WebGL three 0.187 makes the mipmaps of a target before it resolves its
    * samples: they are the last picture's, which a cut leaves in the floor.
    * @hot
    */

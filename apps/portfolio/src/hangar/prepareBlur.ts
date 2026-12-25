@@ -34,13 +34,17 @@ export const prepareBlur = async (renderer: WebGPURenderer): Promise<void> => {
   picture.needsUpdate = true;
 
   const passes = recordPasses(renderer, () => {
-    generator.fromEquirectangular(picture);
+    generator.fromEquirectangular(picture).dispose();
   });
+  // Each of its few materials draws the six faces of a cube, at many sizes
+  const passesByMaterial = new Map(
+    passes.map((pass) => [pass.material, pass] as const),
+  );
 
   // The pipelines go with the last who holds them: three's own, from then on
   void firstPicture.then(() => {
     generator.dispose();
     picture.dispose();
   });
-  await compilePasses(renderer, passes);
+  await compilePasses(renderer, [...passesByMaterial.values()]);
 };

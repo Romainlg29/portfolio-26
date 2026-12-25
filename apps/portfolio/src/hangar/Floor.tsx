@@ -3,7 +3,7 @@ import { type FC, useLayoutEffect } from "react";
 import type { Mesh, PerspectiveCamera } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { useQuality } from "@/quality";
-import { useInstance } from "@/scene/useInstance";
+import { useInstance } from "@aeronautic/core/react";
 import { FloorMaterial } from "./FloorMaterial";
 import { FloorStreaks, LAMP_STRETCH, SHAPE_STRETCH } from "./FloorStreaks";
 import { useHangar } from "./hangarContext";

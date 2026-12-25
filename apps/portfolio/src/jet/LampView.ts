@@ -1,5 +1,4 @@
 import type { VolumePass } from "@aeronautic/core";
-import type { LightsHandle } from "@aeronautic/lights/react";
 import {
   CustomBlending,
   HalfFloatType,
@@ -19,14 +18,6 @@ import { sizeForLamps } from "./lampSize";
 
 /** After all that is seen through, and before the engines' flames. */
 const DRAWN_LATE = 10;
-
-/** What a picture of the lamps was drawn of: aeronautic makes each anew. */
-type Drawn = {
-  reflectionCount: number;
-  switches: LightsHandle["switches"] | null;
-  navigation: LightsHandle["navigation"] | null;
-  airframe: LightsHandle["airframe"] | null;
-};
 
 const createOverlay = (picture: Texture): Mesh => {
   const material = new MeshBasicNodeMaterial({
@@ -69,12 +60,9 @@ export class LampView {
   /** What lays them over the scene, for the window's camera only */
   readonly overlay = createOverlay(this.target.texture);
 
-  protected readonly _drawn: Drawn = {
-    reflectionCount: -1,
-    switches: null,
-    navigation: null,
-    airframe: null,
-  };
+  /** How many times the floor's was drawn, when they last were */
+  protected _reflectionCount = -1;
+  protected _isSwitched = true;
 
   /**
    * The pass aeronautic's lights are given.
@@ -87,6 +75,11 @@ export class LampView {
     } as unknown as VolumePass;
   }
 
+  /** Says that a lamp was switched, or is another. */
+  touch(): void {
+    this._isSwitched = true;
+  }
+
   /**
    * Draws them if the camera, the jet, a switch or a knob has moved since.
    * @param reflectionCount How many times the floor's reflection has been
@@ -96,31 +89,24 @@ export class LampView {
   update(
     renderer: WebGPURenderer,
     camera: PerspectiveCamera,
-    { switches, navigation, airframe }: LightsHandle,
     reflectionCount: number,
   ): void {
-    const drawn = this._drawn;
     const isResized = sizeForLamps(renderer, this.target);
-    const isSwitched =
-      drawn.switches !== switches || drawn.airframe !== airframe;
 
     if (
       !isResized &&
-      !isSwitched &&
-      drawn.navigation === navigation &&
-      drawn.reflectionCount === reflectionCount
+      !this._isSwitched &&
+      this._reflectionCount === reflectionCount
     ) {
       return;
     }
 
     // aeronautic shows a beam that was switched on from the next frame, which
     // may never be asked for: it is dark, and there, until its lamp is read
-    if (isSwitched) this._showAll();
+    if (this._isSwitched) this._showAll();
 
-    drawn.reflectionCount = reflectionCount;
-    drawn.switches = switches;
-    drawn.navigation = navigation;
-    drawn.airframe = airframe;
+    this._isSwitched = false;
+    this._reflectionCount = reflectionCount;
     renderer.setRenderTarget(this.target);
     renderer.render(this.scene, camera);
     renderer.setRenderTarget(null);

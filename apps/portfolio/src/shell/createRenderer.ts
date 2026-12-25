@@ -5,9 +5,8 @@ import {
   WebGPUBackend,
   type WebGPURenderer,
 } from "three/webgpu";
+import { keepPipelines } from "@/scene/keepPipelines";
 import { prepareRenderer } from "@/scene/prepareRenderer";
-import { shareBufferNames } from "@/scene/shareBufferNames";
-import { sharePipelines } from "@/scene/sharePipelines";
 
 const POWER_PREFERENCE = "high-performance";
 
@@ -74,8 +73,7 @@ export const createRenderer =
       start(await loadWebGL(), parameters),
     );
 
-    shareBufferNames(renderer);
-    sharePipelines(renderer);
+    keepPipelines(renderer);
     // Whoever waits for it is told if it fails
     prepareRenderer(renderer).catch(() => {});
 

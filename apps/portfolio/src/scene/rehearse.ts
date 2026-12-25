@@ -1,4 +1,11 @@
-import type { Camera, Material, Object3D, RenderTarget, Scene } from "three";
+import type {
+  Camera,
+  Material,
+  Mesh,
+  Object3D,
+  RenderTarget,
+  Scene,
+} from "three";
 import type { NodeMaterial, QuadMesh, WebGPURenderer } from "three/webgpu";
 import { showingAll } from "./showingAll";
 
@@ -22,19 +29,30 @@ type PipelineMaker = (
 type RenderContext = { depth: boolean; stencil: boolean };
 
 /**
- * The parts of three 0.186's renderer that it keeps to itself. The build fails
+ * The parts of three 0.187's renderer that it keeps to itself. The build fails
  * on none of them if they change: `scripts/check-pipelines.ts` does.
  */
 type Internals = {
   depth: boolean;
   stencil: boolean;
   _pipelines: { getForRender: PipelineMaker };
-  _renderContexts: { get: (target: RenderTarget | null) => RenderContext };
+  _renderContexts: {
+    get: (
+      target: RenderTarget | null,
+      mrt: null,
+      callDepth: number,
+      camera: Camera,
+    ) => RenderContext;
+  };
   needsFrameBufferTarget: boolean;
   _getFrameBufferTarget: () => RenderTarget | null;
   _renderOutput: (target: RenderTarget) => void;
   _renderScene: (scene: Object3D, camera: Camera) => void;
+  _beginPreCompile: (state: CompileState) => void;
 };
+
+/** What a compilation sets on the renderer, each time that it goes on. */
+type CompileState = { outputRenderTarget: RenderTarget | null };
 
 const internalsOf = (renderer: WebGPURenderer): Internals =>
   renderer as unknown as Internals;
@@ -66,6 +84,8 @@ type QuadLook = {
   vertexNode: NodeMaterial["vertexNode"];
 };
 
+const isMesh = (scene: Object3D): scene is Mesh => "isMesh" in scene;
+
 const isQuad = (scene: Object3D): scene is QuadMesh => "isQuadMesh" in scene;
 
 /**
@@ -84,7 +104,10 @@ const record = (
       scene,
       camera,
       target: renderer.getRenderTarget(),
-      material: (scene as Partial<Scene>).overrideMaterial ?? null,
+      // One mesh may be drawn several times, and in something else each time
+      material: isMesh(scene)
+        ? (scene.material as Material)
+        : ((scene as Partial<Scene>).overrideMaterial ?? null),
       isOpaqueOnly: !renderer.transparent,
     });
     if (!isQuad(scene)) return;
@@ -109,6 +132,59 @@ export const recordPasses = (
 ): Pass[] => record(renderer, "render", draw);
 
 /**
+ * Starts a compilation that leaves the renderer's target as it was. Three goes
+ * on with it over many frames, and leaves its own target set in between: what
+ * the page then draws for the canvas would go into that.
+ */
+const compileAside = (
+  renderer: WebGPURenderer,
+  target: RenderTarget | null,
+  compile: () => Promise<void>,
+): Promise<void> => {
+  const internals = internalsOf(renderer);
+  const begin = internals._beginPreCompile;
+  let compiling = Promise.resolve();
+
+  withOverride(
+    internals,
+    "_beginPreCompile",
+    (state: CompileState) => {
+      begin.call(renderer, state);
+      state.outputRenderTarget = target;
+    },
+    () => {
+      compiling = compile();
+    },
+  );
+
+  return compiling;
+};
+
+/** Has a pass be drawn in some material, and gives what puts its own back. */
+const dress = (
+  scene: Object3D,
+  inScene: Object3D | null,
+  material: Material | null,
+): (() => void) => {
+  if (material === null) return () => {};
+
+  if (isMesh(scene)) {
+    const { material: own } = scene;
+
+    scene.material = material;
+
+    return () => void (scene.material = own);
+  }
+
+  const world = (inScene ?? scene) as Partial<Scene>;
+  const { overrideMaterial = null } = world;
+
+  world.overrideMaterial = material;
+
+  return () => void (world.overrideMaterial = overrideMaterial);
+};
+
+/**
  * Asks for one pass's pipelines. The renderer reads all of the scene before
  * its first pause, so what is set for it only has to last until this returns.
  */
@@ -117,29 +193,28 @@ const startCompiling = (
   { scene, camera, target, material = null, isOpaqueOnly = false }: Pass,
   inScene: Object3D | null,
 ): Promise<void> => {
-  const world = (inScene ?? scene) as Partial<Scene>;
   const { transparent } = renderer;
-  const { overrideMaterial } = world;
   const { _renderContexts: contexts, depth, stencil } = internalsOf(renderer);
   const before = renderer.getRenderTarget();
 
   renderer.setRenderTarget(target);
   renderer.transparent = !isOpaqueOnly;
-  if (material) world.overrideMaterial = material;
-
-  const compiling = renderer.compileAsync(scene, camera, inScene as never);
+  const undress = dress(scene, inScene, material);
+  const compiling = compileAside(renderer, before, () =>
+    renderer.compileAsync(scene, camera, inScene as never),
+  );
 
   renderer.transparent = transparent;
-  if (material) world.overrideMaterial = overrideMaterial ?? null;
+  undress();
 
   if (target !== null) {
     // It takes every target for one with a depth, and makes its pipelines so
-    const context = contexts.get(target);
+    const context = contexts.get(target, null, 0, camera);
 
     context.depth = target.depthBuffer;
     context.stencil = target.stencilBuffer;
   } else {
-    const context = contexts.get(null);
+    const context = contexts.get(null, null, 0, camera);
 
     context.depth = depth;
     context.stencil = stencil;

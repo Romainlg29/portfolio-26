@@ -157,17 +157,14 @@ const moveLines = (anchors: readonly TrackedAnchor[]): void => {
  * is there and stay, and only their lines follow as it sways.
  */
 export const HardpointAnchors: FC = () => {
-  const root = useAirframe()?.root;
+  const root = useAirframe().root;
   const isAtBay = useJetSide((state) => state.side === "bay");
   const isFlying = useIsFlying((state) => state.isFlying);
   const places = useLabels((state) => state.places);
   const areLabelsThere = useLabels((state) => state.areLabelsThere);
   const invalidate = useThree((state) => state.invalidate);
   const size = useRef({ width: 0, height: 0 });
-  const anchors = useMemo(
-    () => (root ? trackAll(root, isAtBay) : []),
-    [root, isAtBay],
-  );
+  const anchors = useMemo(() => trackAll(root, isAtBay), [root, isAtBay]);
 
   useEffect(
     () => invalidate(),

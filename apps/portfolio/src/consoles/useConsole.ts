@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect } from "react";
 import type { Mesh, Texture } from "three";
 import { placeScreen } from "@/desk";
 import { useQuality } from "@/quality";
-import { useInstance } from "@/scene/useInstance";
+import { useInstance } from "@aeronautic/core/react";
 import { Console } from "./Console";
 import { ScreenMaterial } from "./ScreenMaterial";
 
