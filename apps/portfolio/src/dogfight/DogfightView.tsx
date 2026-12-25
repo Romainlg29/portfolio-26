@@ -12,6 +12,7 @@ import {
 import { AgXToneMapping } from "three";
 import { useQuality } from "@/quality";
 import { useInstance } from "@/scene/useInstance";
+import type { Dogfight } from "./combat/Dogfight";
 import { loadDogfight } from "./combat/loadDogfight";
 import { useDogfight } from "./combat/useDogfight";
 import { HeadUpDisplay } from "./hud/HeadUpDisplay";
@@ -21,8 +22,10 @@ import { useHeadDrag } from "./menu/useHeadDrag";
 import { amounts } from "./scene/amounts";
 import { createDogfightRenderer } from "./scene/createDogfightRenderer";
 import { FlightReady } from "./scene/FlightReady";
+import { KeepsUp } from "./scene/KeepsUp";
 import { OtherJet } from "./scene/OtherJet";
 import { PilotJet } from "./scene/PilotJet";
+import { FightStats } from "./stats/FightStats";
 import { useCockpitSound } from "./sound/useCockpitSound";
 import { World } from "./scene/World";
 
@@ -69,6 +72,17 @@ const Loading: FC = () => (
 
 const fuelling = <Loading />;
 
+/** What minds the picture, once there is one. */
+const Minders: FC<{ dogfight: Dogfight; finest: number }> = ({
+  dogfight,
+  finest,
+}) => (
+  <>
+    <KeepsUp finest={finest} />
+    <FightStats dogfight={dogfight} />
+  </>
+);
+
 const Pilot: FC = () => {
   const dogfight = use(loadDogfight());
   const { antialias, tier } = useQuality();
@@ -90,6 +104,7 @@ const Pilot: FC = () => {
   const [isReady, setIsReady] = useState(false);
   const showPicture = useCallback(() => setIsReady(true), []);
   const stage = useDogfight((state) => state.stage);
+  const finest = Math.min(devicePixelRatio, amounts[tier].maximumPixelRatio);
   const drag = useHeadDrag(dogfight.combat.head);
 
   useEffect(() => {
@@ -103,7 +118,7 @@ const Pilot: FC = () => {
           aria-hidden
           gl={renderer as never}
           flat
-          dpr={Math.min(devicePixelRatio, amounts[tier].maximumPixelRatio)}
+          dpr={finest}
           camera={CAMERA}
           onCreated={prepare}
         >
@@ -112,6 +127,7 @@ const Pilot: FC = () => {
             <PilotJet combat={dogfight.combat} />
             <OtherJet combat={dogfight.combat} />
             <FlightReady onReady={showPicture} />
+            {isReady && <Minders dogfight={dogfight} finest={finest} />}
           </Suspense>
         </Canvas>
         <canvas ref={showDisplay} className="visor" aria-hidden />
