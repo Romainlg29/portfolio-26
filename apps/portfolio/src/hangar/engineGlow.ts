@@ -10,6 +10,7 @@ import {
   vec3,
 } from "three/tsl";
 import type { Node } from "three/webgpu";
+import { flameColors, strongestOf } from "./flameColors";
 import { FLAME, flameUniforms } from "./flameLines";
 import { pastHull, pastNozzle } from "./hullShade";
 import { fireStrength, TUNNEL } from "./tunnelFire";
@@ -33,8 +34,6 @@ const FLAME_RADIUS_SQUARED = 0.1;
 const NEAR_LIMIT = 40;
 /** What an eye that is used to the fire makes of it, on a paint so dark. */
 const NEAR_GAIN = 4;
-/** Less than no blue, for a grey paint not to make its orange a tan. */
-const NEAR_COLOR = vec3(1, 0.55, -1.4);
 /** A thick flame still lights a skin that a line would only graze, in metres. */
 const NEAR_THICKNESS = 0.45;
 /** Where a flame is white with heat, behind its exit, and how much more it gives. */
@@ -56,7 +55,6 @@ const ROOM_BACK_METERS = 20;
 /** Past this a flame is in the exhaust tunnel, and lights nothing outside. */
 const LONGEST_METERS = TUNNEL.mouthMeters - EXIT_METERS - 0.2;
 /** What the tunnel's mouth throws back at the jet, and at the floor before it. */
-const MOUTH_COLOR = vec3(1, 0.27, 0.02);
 const MOUTH_STRENGTH = 30;
 /** As wide as the mouth is: nearer than this it is no point. */
 const MOUTH_SPREAD_SQUARED = 3.2;
@@ -78,7 +76,9 @@ type Shine = { color: Vector3; meters: number };
  * @hot
  */
 export const shineEngines = (left: Shine, right: Shine): void => {
-  const both = left.color.x + right.color.x;
+  const onLeft = Math.max(left.color.x, left.color.y, left.color.z);
+  const onRight = Math.max(right.color.x, right.color.y, right.color.z);
+  const both = onLeft + onRight;
 
   leftLight.value.copy(left.color);
   rightLight.value.copy(right.color);
@@ -89,8 +89,7 @@ export const shineEngines = (left: Shine, right: Shine): void => {
     LONGEST_METERS,
     Math.max(left.meters, right.meters),
   );
-  roomAside.value =
-    both > 0 ? (ASIDE_METERS * (right.color.x - left.color.x)) / both : 0;
+  roomAside.value = both > 0 ? (ASIDE_METERS * (onRight - onLeft)) / both : 0;
 };
 
 /** What comes up from the floor under the flames, which faces the sky. */
@@ -119,7 +118,7 @@ const thickened = (grazed: Node<"float">): Node<"float"> => {
 
 /** The jet's own: bright without burning out, and soft where it is grazed. */
 const heldBack = (light: Node<"vec3">): Node<"vec3"> =>
-  light.mul(NEAR_COLOR).div(light.x.div(NEAR_LIMIT).add(1));
+  light.mul(flameColors.onPaint).div(strongestOf(light).div(NEAR_LIMIT).add(1));
 
 /** The part of a line of light past a point that reaches across, and along. */
 const beyond = (ahead: Node<"float">, apartSquared: Node<"float">) =>
@@ -131,7 +130,7 @@ const mouthGlow = (place: Node<"vec3">, facing: Node<"vec3">): Node<"vec3"> => {
   const squared = dot(to, to).toVar();
   const facingEach = to.z.max(0).mul(dot(to, facing).max(0)).div(squared);
 
-  return MOUTH_COLOR.mul(
+  return flameColors.mouth.mul(
     facingEach
       .div(squared.add(MOUTH_SPREAD_SQUARED))
       .mul(fireStrength)
@@ -290,7 +289,7 @@ export const engineGlow = (
     const faced = facing.toVar();
     const place = positionWorld.toVar();
 
-    If(roomLight.x.greaterThan(0), () => {
+    If(strongestOf(roomLight).greaterThan(0), () => {
       lit.assign(isNear ? jetGlow(place, faced) : roomGlow(place, faced));
     });
 

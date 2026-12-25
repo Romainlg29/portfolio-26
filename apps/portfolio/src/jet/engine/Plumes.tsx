@@ -17,6 +17,7 @@ import { PlumeView } from "./PlumeView";
 import { ReflectedFlames } from "./reflectedFlames";
 import { sharePlumes } from "./sharedPlumes";
 import { useBurning } from "./useBurning";
+import { useFuelBlend } from "./useFuelBlend";
 import { useReadyPlumes } from "./useReadyPlumes";
 import { useTunnelAir, useTunnelFire } from "./useTunnelFire";
 
@@ -46,6 +47,8 @@ export const Plumes: FC = () => {
   );
   const isReady = useReadyPlumes(batch, fire);
 
+  // Before all that has its colours
+  useFuelBlend();
   // Before the flames, which take its flash
   useTunnelFire(air, isReady);
   useBurning(fire, isReady);

@@ -6,6 +6,7 @@ import {
   onEngineReadings,
   useEngines,
 } from "@/jet/engines";
+import { useFuel } from "@/jet/fuel";
 import { hardpoints } from "@/jet/hardpoints";
 import { useLoadout } from "@/jet/hardpoints/useLoadout";
 import { usePower } from "@/jet/power";
@@ -101,6 +102,9 @@ export const watchJet = (): (() => void) => {
     watchLoadout(),
     useJetSide.subscribe(({ side }, before) => {
       if (side !== before.side) record("jet-side", { side });
+    }),
+    useFuel.subscribe(({ fuel }, before) => {
+      if (fuel !== before.fuel) record("engine-fuel", { fuel });
     }),
     useBench.subscribe(({ group }, before) => {
       if (group !== before.group) record("bench-group", { group });

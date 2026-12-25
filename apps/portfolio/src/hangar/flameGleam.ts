@@ -11,6 +11,7 @@ import {
   vec3,
 } from "three/tsl";
 import type { Node } from "three/webgpu";
+import { flameColors, strongestOf } from "./flameColors";
 import { FLAME, flameUniforms } from "./flameLines";
 import { pastHull, pastNozzle } from "./hullShade";
 import { fireStrength, TUNNEL } from "./tunnelFire";
@@ -19,12 +20,6 @@ import { fireStrength, TUNNEL } from "./tunnelFire";
 const FLAME_RADIUS_METERS = 0.4;
 const MOUTH_RADIUS_METERS = 1.5;
 const FLAME_STRENGTH = 2;
-/**
- * A grey paint, and AgX after it, would leave their orange a tan: it is given a
- * little less than no blue, as in `emberColor`, which the strips' has to spare.
- */
-const SKIN_COLOR = vec3(1, 0.65, -0.8);
-const MOUTH_COLOR = vec3(1, 0.2, -0.05);
 const MOUTH_STRENGTH = 90;
 /** A flame ends in the tunnel, where the mouth goes on for it. */
 const END_METERS = TUNNEL.mouthMeters;
@@ -156,7 +151,7 @@ export const flameGleam = (
     };
     const { leftLight, rightLight, leftMeters, rightMeters } = flameUniforms;
 
-    If(leftLight.x.add(rightLight.x).greaterThan(0), () => {
+    If(strongestOf(leftLight.add(rightLight)).greaterThan(0), () => {
       const isRight = place.x.greaterThan(0);
       const light = vec3(isRight.select(rightLight, leftLight));
       const lengthMeters = float(isRight.select(rightMeters, leftMeters)).min(
@@ -177,11 +172,12 @@ export const flameGleam = (
 
       gleam.assign(
         light
-          .mul(SKIN_COLOR)
+          .mul(flameColors.inPaint)
           .mul(flame)
           .mul(FLAME_STRENGTH)
           .add(
-            MOUTH_COLOR.mul(mouth)
+            flameColors.mouthInPaint
+              .mul(mouth)
               .mul(fireStrength.mul(MOUTH_STRENGTH))
               .mul(seen),
           ),

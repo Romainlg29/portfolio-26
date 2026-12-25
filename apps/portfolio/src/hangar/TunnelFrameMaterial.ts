@@ -20,6 +20,7 @@ import {
 } from "three/tsl";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { engineGlow } from "./engineGlow";
+import { strongestOf } from "./flameColors";
 import { litFrame } from "./frameGlow";
 import type { Lighting } from "./Lighting";
 import { reflectanceOf } from "./reflectance";
@@ -162,7 +163,7 @@ export class TunnelFrameMaterial extends MeshBasicNodeMaterial {
     this.fragmentNode = Fn(() => {
       const fire = vec3(flames).toVar();
 
-      If(fire.x.greaterThan(0), () => {
+      If(strongestOf(fire).greaterThan(0), () => {
         fire.assign(litFrame(fire, positionWorld, normal));
       });
 

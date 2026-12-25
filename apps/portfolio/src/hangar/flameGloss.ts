@@ -6,6 +6,7 @@ import {
   Fn,
   If,
   length,
+  mix,
   positionWorld,
   smoothstep,
   vec2,
@@ -13,6 +14,7 @@ import {
 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { emberColor } from "./emberColor";
+import { flameColors } from "./flameColors";
 import { FLAME, flameUniforms } from "./flameLines";
 import { fireStrength, TUNNEL } from "./tunnelFire";
 
@@ -56,17 +58,18 @@ const streakOf = (
     );
 };
 
-/** The mouth's image: its glowing lip as a ring, with the fire in it. */
-const ringOf = (place: Node<"vec3">, ray: Node<"vec3">): Node<"float"> => {
+/** The mouth's image: the ring of its hot lip, and the fire seen in it. */
+const mouthOf = (place: Node<"vec3">, ray: Node<"vec3">) => {
   const reach = float(TUNNEL.mouthMeters).sub(place.z).div(ray.z.max(0.05));
   const hit = place.xy.add(ray.xy.mul(reach));
   const radius = length(hit.sub(vec2(0, TUNNEL.heightMeters)));
   const lip = exp2(radius.sub(RING.radius).div(RING.width).pow2().negate());
+  const isAhead = smoothstep(0, 0.4, reach);
 
-  return lip
-    .mul(RING.energy)
-    .add(smoothstep(RING.radius, 0.4, radius).mul(RING.inside))
-    .mul(smoothstep(0, 0.4, reach));
+  return {
+    lip: lip.mul(RING.energy).mul(isAhead),
+    fire: smoothstep(RING.radius, 0.4, radius).mul(RING.inside).mul(isAhead),
+  };
 };
 
 /**
@@ -94,18 +97,25 @@ export const flameGloss = (wave: Node<"vec2">): Node<"vec3"> =>
       const flames = streakOf(place, ray, -FLAME.asideMeters, leftMeters)
         .add(streakOf(place, ray, FLAME.asideMeters, rightMeters))
         .mul(FLAME_ENERGY);
+      const mouth = mouthOf(place, ray);
       const grazing = toEye.y.oneMinus().pow(3).mul(GRAZING_GAIN).add(1);
 
+      const share = smoothstep(HIDDEN_METERS, SEEN_METERS, place.z)
+        .mul(smoothstep(BEHIND_METERS, BEFORE_METERS, place.z))
+        // Beside the tunnel's frame the floor goes on
+        .mul(smoothstep(PAST_FRAME_METERS, BY_FRAME_METERS, place.x.abs()))
+        .mul(grazing)
+        .mul(fireStrength);
+      const ofFire = flames.add(mouth.fire).mul(share).toVar();
+      const all = mouth.lip.mul(share).add(ofFire).toVar();
+      const { inFloor, inFloorBright } = flameColors;
+
+      // The mouth's steel keeps its own colour: only the fire has the fuel's
       shown.assign(
-        emberColor(
-          flames
-            .add(ringOf(place, ray))
-            .mul(smoothstep(HIDDEN_METERS, SEEN_METERS, place.z))
-            .mul(smoothstep(BEHIND_METERS, BEFORE_METERS, place.z))
-            // Beside the tunnel's frame the floor goes on
-            .mul(smoothstep(PAST_FRAME_METERS, BY_FRAME_METERS, place.x.abs()))
-            .mul(grazing)
-            .mul(fireStrength),
+        mix(
+          emberColor(all),
+          inFloor.add(inFloorBright.mul(all)).mul(all),
+          ofFire.div(all.max(1e-6)),
         ),
       );
     });

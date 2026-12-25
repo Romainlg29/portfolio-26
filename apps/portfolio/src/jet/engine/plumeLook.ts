@@ -15,6 +15,7 @@ import {
   vec3,
 } from "three/tsl";
 import type { Node } from "three/webgpu";
+import { flameColors } from "@/hangar/flameColors";
 import type { QualityTier } from "@/quality";
 import { LENGTH_CURVE, LIGHT_CURVE, LONGEST_RADII } from "./flameFront";
 import { burnerOf, isDry, powerOf } from "./plumePower";
@@ -89,13 +90,7 @@ const BODY_LIGHT = { root: 0.78, kept: 0.22, fades: 0.26 } as const;
 const BODY_ENDS = 0.59;
 /** The hot thread the diamonds sit on, in nozzle radii. */
 const CORE = { width: 0.42, strength: 0.5, fades: 0.17 } as const;
-/** Its colours: a flame's own blue, white, then soot's orange, by the light. */
-const ROOT_COLOR = vec3(0.3, 0.6, 1.75);
-const WHITE_COLOR = vec3(1.2, 0.58, 0.2);
-const SOOT_COLOR = vec3(1.3, 0.12, 0);
-/** With less fuel it is lean: less soot, and more of the flame's own blue. */
-const LEAN_COLOR = vec3(0.95, 0.11, 0.045);
-/** How soon it whitens and reddens, of a short flame and of a whole one. */
+/** How soon it whitens and cools, of a short flame and of a whole one. */
 const RIPENS = { least: 0.5, byPower: 0.5 } as const;
 /** The igniters' flash at the lip: how far it reaches, and its light. */
 const FLASH = { radii: 1.7, strength: 4.5, upThePipe: 3 } as const;
@@ -182,8 +177,28 @@ const threadsAt = (
 };
 
 /**
+ * The colours of the gas, its diamonds and its halo, as far as it has whitened
+ * and cooled. They are the fuel's; with less of it a flame is lean.
+ */
+const colorsAt = (
+  whitens: Node<"float">,
+  cools: Node<"float">,
+  power: Node<"float">,
+) => {
+  const { root, middle, end, leanEnd } = flameColors;
+  const { hotRoot, hotEnd, haloRoot, haloEnd } = flameColors;
+  const last = mix(leanEnd, end, smoothstep(0.45, 0.95, power));
+
+  return {
+    color: mix(mix(root, middle, whitens), last, cools),
+    hot: mix(hotRoot, hotEnd, cools),
+    halo: mix(haloRoot, haloEnd, cools),
+  };
+};
+
+/**
  * A fire that fills its nozzle: blue white and hard-edged where it leaves,
- * white, then the orange of its soot, ragged. aeronautic's own gives only its
+ * white, then the colour its fuel has as it cools, ragged. aeronautic's own gives only its
  * eddies and a halo; body and diamonds are laid out here, for them to be dense
  * and to have a rhythm.
  */
@@ -219,10 +234,8 @@ const colorFlame: Emission = (light, sample) => {
     .add(aside.mul(1.8))
     .div(power.mul(RIPENS.byPower).add(RIPENS.least));
   const whitens = smoothstep(1, 4.4, cooled);
-  const reddens = smoothstep(2.8, 9, cooled).toVar();
-  const soot = mix(LEAN_COLOR, SOOT_COLOR, smoothstep(0.45, 0.95, power));
-  const color = mix(mix(ROOT_COLOR, WHITE_COLOR, whitens), soot, reddens);
-  const hot = mix(vec3(0.95, 0.88, 1), vec3(1.3, 0.24, 0.02), reddens);
+  const cools = smoothstep(2.8, 9, cooled).toVar();
+  const { color, hot, halo } = colorsAt(whitens, cools, power);
   const own = color
     .mul(body)
     .add(hot.mul(diamondsAt(behindExit, aside, power).add(core).mul(inside)))
@@ -237,7 +250,7 @@ const colorFlame: Emission = (light, sample) => {
 
   return (
     light
-      .mul(mix(vec3(0.3, 0.46, 1.1), vec3(1, 0.24, 0.02), reddens))
+      .mul(halo)
       .mul(smoothstep(0, 2.5, behindExit).mul(0.5))
       .mul(brightness)
       .mul(smoothstep(radii.mul(1.2), radii.mul(0.7), behindExit))
@@ -291,7 +304,7 @@ const showPipe: Radiance = (light, { context: { jet }, origin, direction }) => {
   const place = placeAt(HOLDER.depth).toVar();
   const reach = length(place).toVar();
   const fire = mix(
-    vec3(0.62, 0.36, 0.18),
+    flameColors.pipe,
     vec3(0.13, 0.045, 0.014),
     holderAt(place, reach),
   ).mul(exp2(reach.pow2().mul(-0.7)));

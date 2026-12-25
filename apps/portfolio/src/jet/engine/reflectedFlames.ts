@@ -59,7 +59,7 @@ export class ReflectedFlames {
 
       color.value.copy(light.color);
       mesh.scale.z = light.meters;
-      mesh.visible = light.color.x > 0;
+      mesh.visible = light.color.lengthSq() > 0;
       isAnyLit ||= mesh.visible;
     }
     this.group.visible = isAnyLit;

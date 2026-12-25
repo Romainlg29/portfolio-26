@@ -1,7 +1,8 @@
-import { Color, Group } from "three";
+import { Group } from "three";
 import { cos, sin, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { TUNNEL } from "@/hangar";
+import { flameColors } from "@/hangar/flameColors";
 import { clearOfTunnel } from "@/stage/clearOfTunnel";
 import { Puffs } from "@/stage/Puffs";
 
@@ -19,7 +20,7 @@ const createSteam = (): Puffs =>
     name: "Steam_Tunnel",
     count: 44,
     lifeSeconds: 0.95,
-    color: new Color(1, 0.42, 0.14),
+    color: flameColors.steam,
     cover: 0.15,
     isLit: true,
     clearanceAt: clearOfTunnel,
@@ -51,7 +52,7 @@ const createSparks = (): Puffs =>
     name: "Sparks_Nozzles",
     count: 36,
     lifeSeconds: 0.62,
-    color: new Color(14, 6.4, 2),
+    color: vec3(14, 6.4, 2),
     cover: 1,
     isLit: true,
     placeOf: ({ life, seeds: [across, up, speed, side] }) => {

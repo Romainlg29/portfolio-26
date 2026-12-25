@@ -19,6 +19,7 @@ import {
 } from "three/tsl";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { emberColor } from "./emberColor";
+import { flameColors } from "./flameColors";
 import type { Lighting } from "./Lighting";
 import { lipHeatOn, lipPaint, spliceAt, toSplice } from "./tunnelSteel";
 import {
@@ -63,8 +64,8 @@ const HEART_STARTS_METERS = TUNNEL.lengthMeters + 0.06;
 const LIP_ENERGY = 0.52;
 /** The lip faces the cold air: of the fire's light, what it takes. */
 const LIP_FIRE = 0.16;
-/** It is too cold there to glow much: the light is seen on its own colours. */
-const LIP_LIGHT = vec3(1, 0.26, 0.04).mul(7);
+/** It is too cold there to glow much: the flames' light is seen on its colours. */
+const LIP_LIGHT = 7;
 const LIP_EMBER = 0.55;
 /** What the plate round it sends back, on the side no flame sees. */
 const LIP_BOUNCE = 0.02;
@@ -306,7 +307,7 @@ export class TunnelMaterial extends MeshBasicNodeMaterial {
         glow.assign(
           emberColor(onSteel.add(heatOfEnd(place))).add(
             paint
-              .mul(LIP_LIGHT)
+              .mul(flameColors.onLip.mul(LIP_LIGHT))
               .mul(fire.add(fireStrength.mul(LIP_BOUNCE)))
               .mul(onLip),
           ),

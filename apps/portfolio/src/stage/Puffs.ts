@@ -1,4 +1,4 @@
-import { AdditiveBlending, Color, NormalBlending, Sprite } from "three";
+import { AdditiveBlending, NormalBlending, Sprite } from "three";
 import {
   cameraWorldMatrix,
   hash,
@@ -12,6 +12,7 @@ import {
   vec4,
 } from "three/tsl";
 import { type Node, SpriteNodeMaterial } from "three/webgpu";
+import { flameColors } from "@/hangar/flameColors";
 import { clearOfTunnel } from "./clearOfTunnel";
 
 /** One puff: its life so far, 0 to 1, and four numbers of its own. */
@@ -24,7 +25,7 @@ type Look = {
   name: string;
   count: number;
   lifeSeconds: number;
-  color: Color;
+  color: Node<"vec3">;
   /** Of a puff at its thickest */
   cover: number;
   /** Whether it takes its light from the flames, and gives none of its own */
@@ -76,7 +77,7 @@ export class Puffs {
     material.name = look.name;
     material.positionNode = look.placeOf(puff);
     material.scaleNode = vec2(look.metersOf(puff));
-    material.colorNode = vec3(look.color.r, look.color.g, look.color.b);
+    material.colorNode = look.color;
     material.opacityNode = soft
       .mul(thickness)
       .mul(this._strength)
@@ -118,7 +119,7 @@ export const createFloorDust = (): Puffs =>
     name: "Dust_Floor",
     count: 40,
     lifeSeconds: 1.1,
-    color: new Color(1, 0.62, 0.36),
+    color: flameColors.dust,
     cover: 0.075,
     isLit: true,
     clearanceAt: clearOfTunnel,
@@ -146,7 +147,7 @@ export const createRocketSmoke = (): Puffs =>
     name: "Smoke_Seat",
     count: 36,
     lifeSeconds: 0.9,
-    color: new Color(0.34, 0.31, 0.29),
+    color: vec3(0.34, 0.31, 0.29),
     cover: 0.55,
     isLit: false,
     placeOf: ({ life, seeds: [across, along, high] }) =>
