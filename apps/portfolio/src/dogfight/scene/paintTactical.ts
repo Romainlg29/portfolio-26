@@ -29,7 +29,7 @@ const OUTLINES: readonly (readonly number[])[] = [
 const FUSELAGE = [-0.09, -0.58, 0.09, -0.58, 0.14, 0.32, -0.14, 0.32] as const;
 /** Under this much of it, a part is about to go. */
 const WEAK = 0.5;
-const PLAN_UNITS = 104;
+const PLAN_UNITS = 74;
 
 const nose = new Vector3();
 const away = new Vector3();
@@ -269,5 +269,5 @@ export const paintTactical = (
   context.restore();
   paintLoad(context, combat);
   paintState(context, combat);
-  paintParts(context, { x: 857, y: 320 }, combat);
+  paintParts(context, { x: 857, y: height - 88 }, combat);
 };
