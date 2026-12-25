@@ -31,6 +31,8 @@
   --nose: -0.2;
   --tail: 0.89;
   --soft: 0.12;
+  --above: 0.24;
+  --below: 0.17;
 
   position: absolute;
   inset: 0;
@@ -47,6 +49,8 @@
     --nose: -0.08;
     --tail: 0.49;
     --soft: 0.07;
+    --above: 0.1;
+    --below: 0.14;
   }
 
   .when-wide {
@@ -118,11 +122,12 @@
   transition: opacity 700ms ease-out;
 }
 
-/* A window goes along the jet, and what is in it goes back as far: it stays */
+/* A window goes along the jet, and what is in it goes back as far: it stays.
+   No higher than the jet, as a graphics card lays it out anew for its mask */
 .beam {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  top: calc(50cqh - var(--above) * var(--window));
+  height: calc((var(--above) + var(--below)) * var(--window));
   left: calc(50cqw + var(--nose) * var(--window));
   width: calc((var(--tail) - var(--nose) + var(--soft)) * var(--window));
   overflow: hidden;
@@ -143,11 +148,12 @@
 }
 
 .beam-held .drawing {
+  top: calc(var(--above) * var(--window));
   left: calc(var(--nose) * var(--window) * -1);
   opacity: 0.75;
 }
 
-/* The light that goes along what is lit, the same way */
+/* The light that goes along what is lit, the same way, and rests in between */
 .sheen {
   position: absolute;
   top: 0;
@@ -155,14 +161,14 @@
   left: 0;
   width: 25%;
   overflow: hidden;
-  animation: sheen 3600ms linear infinite;
+  animation: sheen 5200ms linear infinite;
   mask-image: linear-gradient(90deg, transparent, #000 70%, transparent);
 }
 
 .sheen-held {
   position: absolute;
   inset: 0;
-  animation: sheen-held 3600ms linear infinite;
+  animation: sheen-held 5200ms linear infinite;
 }
 
 .sheen .drawing {
@@ -175,6 +181,7 @@
     transform: translateX(-100%);
   }
 
+  30%,
   to {
     transform: translateX(500%);
   }
@@ -185,6 +192,7 @@
     transform: translateX(100%);
   }
 
+  30%,
   to {
     transform: translateX(-500%);
   }
@@ -251,6 +259,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* No room for it beside the link: the line above says as much */
+@media (max-width: 359px) {
+  #loading-share {
+    display: none;
+  }
+}
+
 [data-ready] #loading {
   visibility: hidden;
   pointer-events: none;
@@ -259,6 +274,10 @@
 [data-ready] #loading::before,
 [data-ready] :is(.loading-jet, .loading-words) {
   opacity: 0;
+}
+
+[data-ready] :is(.sheen, .sheen-held) {
+  animation-play-state: paused;
 }
 
 /* Only the desk is seen from where it is drawn */
