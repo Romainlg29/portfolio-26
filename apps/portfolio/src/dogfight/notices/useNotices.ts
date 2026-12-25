@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { Frequency } from "../net/messages";
 
 /**
  * Whether this browser is told of who looks for a fight. `needsHomeScreen` is
@@ -13,6 +14,11 @@ export type NoticeStatus =
   | "failed"
   | "on";
 
-export const useNotices = create<{ status: NoticeStatus }>()(() => ({
+export const useNotices = create<{
+  status: NoticeStatus;
+  /** As the server keeps it */
+  frequency: Frequency;
+}>()(() => ({
   status: "unavailable",
+  frequency: "hourly",
 }));

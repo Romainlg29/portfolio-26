@@ -42,6 +42,8 @@ pub enum FromPilot {
     /// Wants a notice at that push service's address when somebody looks for a fight
     Subscribe {
         endpoint: String,
+        /// Without one it stays as it was
+        frequency: Option<Frequency>,
     },
     Unsubscribe {
         endpoint: String,
@@ -61,6 +63,15 @@ pub enum FromPilot {
     Leave,
     /// From a page that has nothing else to say, so that the line stays open
     Here,
+}
+
+/// How often a subscriber hears of somebody who looks for a fight, at most.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Frequency {
+    EachTime,
+    Hourly,
+    Daily,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
@@ -110,6 +121,8 @@ pub enum ToPilot {
     },
     Subscribed {
         is_subscribed: bool,
+        /// None without a subscription
+        frequency: Option<Frequency>,
     },
     Renamed {
         callsign: String,

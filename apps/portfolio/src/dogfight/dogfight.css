@@ -160,6 +160,16 @@ a {
   margin-top: 16px;
 }
 
+.notices select {
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--bright);
+  background: var(--screen);
+  font: inherit;
+}
+
 .join {
   display: flex;
   width: 100%;

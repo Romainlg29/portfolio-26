@@ -154,7 +154,7 @@ export class Dogfight {
         });
         break;
       case "subscribed":
-        this.notices.hear(message.isSubscribed);
+        this.notices.hear(message.isSubscribed, message.frequency);
         break;
       case "welcome":
         void this.notices.greet(message.pushKey);
