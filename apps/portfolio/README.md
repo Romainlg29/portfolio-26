@@ -133,7 +133,8 @@ the client: only the JSON it fetched is.
   moves, past the edge of the glass too, and the left and right arrows step.
 - The jet has five sides (`JetSide`): its nose, under its bay, and three of its
   tail, from over the wing, abeam of the exhausts and up the nozzles. A drag or
-  an arrow key goes round them, and `stations.py` says where each is.
+  an arrow key goes round them, and `stations.py` says where each is. Going
+  under the bay opens it, and leaving shuts it, unless a hand had opened it.
 - A hardpoint is marked by a point on it, named only while it is pointed at,
   focused or chosen: names all at once cluttered the picture. The tail's sides
   have none (`markedAt`).

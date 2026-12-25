@@ -19,6 +19,9 @@ type JetSettings = {
   checkControls: (isChecking: boolean) => void;
 };
 
+/** Whether the bay opened because the visitor went under it, and by no hand. */
+let isOpenForTheLook = false;
+
 /**
  * The jet's flight. It is parked, so this is only what its controls read:
  * where the stick is, and the gear, which its own weight keeps down.
@@ -40,6 +43,9 @@ export const useJetSettings = create<JetSettings>()((set, get) => ({
   toggleCanopy: () =>
     set(({ isCanopyOpen }) => ({ isCanopyOpen: !isCanopyOpen })),
   toggleBay: () => {
+    // Whoever throws it has it from then on
+    isOpenForTheLook = false;
+
     const isBayOpen = !get().isBayOpen;
     const { side, lookAt } = useJetSide.getState();
 
@@ -48,10 +54,26 @@ export const useJetSettings = create<JetSettings>()((set, get) => ({
     else if (side === "bay") lookAt("front");
   },
   showBay: () => {
-    set({ isBayOpen: true });
     useJetSide.getState().lookAt("bay");
+    // For who is under it already, and has shut it
+    set({ isBayOpen: true });
   },
   toggleLight: (light) =>
     set(({ lights }) => ({ lights: { ...lights, [light]: !lights[light] } })),
   checkControls: (isCheckingControls) => set({ isCheckingControls }),
 }));
+
+/** Going under the jet opens its bay, and coming out shuts what that opened. */
+useJetSide.subscribe(({ side }, before) => {
+  if (side === before.side) return;
+
+  const { isBayOpen } = useJetSettings.getState();
+
+  if (side === "bay" && !isBayOpen) {
+    isOpenForTheLook = true;
+    useJetSettings.setState({ isBayOpen: true });
+  } else if (before.side === "bay" && isOpenForTheLook) {
+    isOpenForTheLook = false;
+    useJetSettings.setState({ isBayOpen: false });
+  }
+});
