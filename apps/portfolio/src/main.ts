@@ -1,0 +1,14 @@
+import { showTextOf } from "@/shell/pageText";
+import { showView, viewOf } from "@/shell/view";
+
+document.addEventListener("click", (event) => {
+  // "Skip to the text": it is laid out before the browser follows the link
+  if ((event.target as Element | null)?.closest?.("a[data-view=text]")) {
+    void showView("text");
+  }
+});
+
+// Once the hangar has been left for the text, the addresses it went to are here
+addEventListener("popstate", () => void showTextOf(location.pathname));
+
+void showView(viewOf(document.documentElement));

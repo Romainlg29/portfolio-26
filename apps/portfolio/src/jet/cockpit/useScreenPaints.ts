@@ -1,0 +1,97 @@
+import { useEffect, useLayoutEffect, useMemo } from "react";
+import type { Console } from "@/consoles";
+import { onEngineReadings, useEngines } from "../engines";
+import { useLoadout } from "../hardpoints";
+import { onPowerShown } from "../power";
+import { useMeasures, useSensors } from "../sensors";
+import { useThermal } from "../sensors/thermal/useThermal";
+import { flight, useJetSettings } from "../settings";
+import { useBlueprint } from "../useBlueprint";
+import { onEnvironmentShown } from "./environment/environmentLines";
+import { paintSmallScreen } from "./paintSmallScreen";
+import { paintWideScreen } from "./paintWideScreen";
+import { useScreenPower, whileLit } from "./screenPower";
+import { useCockpit } from "./useCockpit";
+
+/** The pages that show where a knob is. */
+const KNOB_PAGES = new Set(["lights", "systems"]);
+
+/** The set things a screen shows: the rest changes without a new picture. */
+const isShownOtherwise = (
+  state: ReturnType<typeof useCockpit.getState>,
+  before: ReturnType<typeof useCockpit.getState>,
+): boolean =>
+  state.page !== before.page ||
+  state.smallPage !== before.smallPage ||
+  state.mapRangeMeters !== before.mapRangeMeters ||
+  state.hardpoint !== before.hardpoint ||
+  state.switchedOn !== before.switchedOn ||
+  state.message !== before.message ||
+  (KNOB_PAGES.has(state.page) && state.knobs !== before.knobs);
+
+const SMALL = whileLit(paintSmallScreen);
+
+const showsTheStick = (page: string): boolean =>
+  page === "systems" || page === "overview";
+
+/**
+ * Draws both screens again when something they show has changed, for as long
+ * as they are in sight, and once when they come into it.
+ */
+export const useScreenPaints = (
+  wide: Console,
+  small: Console,
+  isSeen: boolean,
+): void => {
+  const blueprint = useBlueprint();
+  const paint = useMemo(
+    () => whileLit(paintWideScreen(blueprint)),
+    [blueprint],
+  );
+
+  useLayoutEffect(() => wide.show(paint), [wide, paint]);
+  useLayoutEffect(() => small.show(SMALL), [small]);
+
+  useEffect(() => {
+    if (!isSeen) return;
+
+    const refresh = () => {
+      wide.refresh();
+      small.refresh();
+    };
+    const stops = [
+      useCockpit.subscribe((state, before) => {
+        if (isShownOtherwise(state, before)) refresh();
+        if (state.focusedTile !== before.focusedTile) {
+          wide.focus(state.focusedTile);
+        }
+      }),
+      useJetSettings.subscribe(refresh),
+      useLoadout.subscribe(refresh),
+      useSensors.subscribe(refresh),
+      useMeasures.subscribe(refresh),
+      onEnvironmentShown(() => {
+        if (useCockpit.getState().page === "systems") wide.refresh();
+      }),
+      useThermal.subscribe(refresh),
+      useEngines.subscribe(refresh),
+      onPowerShown(refresh),
+      useScreenPower.subscribe(refresh),
+      onEngineReadings(() => {
+        if (showsTheStick(useCockpit.getState().page)) wide.refresh();
+      }),
+      flight.subscribe(() => {
+        const { page, smallPage } = useCockpit.getState();
+
+        if (showsTheStick(page)) wide.refresh();
+        if (smallPage === "systems") small.refresh();
+      }),
+    ];
+
+    refresh();
+
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [wide, small, isSeen]);
+};

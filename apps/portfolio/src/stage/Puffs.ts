@@ -1,0 +1,126 @@
+import { AdditiveBlending, Color, NormalBlending, Sprite } from "three";
+import { hash, instanceIndex, uniform, uv, vec2, vec3 } from "three/tsl";
+import { type Node, SpriteNodeMaterial } from "three/webgpu";
+
+/** One puff: its life so far, 0 to 1, and four numbers of its own. */
+type Puff = {
+  life: Node<"float">;
+  seeds: readonly [Node<"float">, Node<"float">, Node<"float">, Node<"float">];
+};
+
+type Look = {
+  name: string;
+  count: number;
+  lifeSeconds: number;
+  color: Color;
+  /** Of a puff at its thickest */
+  cover: number;
+  /** Whether it takes its light from the flames, and gives none of its own */
+  isLit: boolean;
+  placeOf: (puff: Puff) => Node<"vec3">;
+  metersOf: (puff: Puff) => Node<"float">;
+};
+
+/**
+ * Soft round puffs that go their way in the vertex shader: dust, or smoke. All
+ * of them are one draw, and a frame costs two numbers.
+ */
+export class Puffs {
+  readonly sprite: Sprite;
+  protected readonly _seconds = uniform(0);
+  protected readonly _strength = uniform(0);
+
+  constructor(look: Look) {
+    const material = new SpriteNodeMaterial();
+    const seed = (offset: number): Node<"float"> =>
+      hash(instanceIndex.add(offset * look.count)) as unknown as Node<"float">;
+    const seeds = [seed(1), seed(2), seed(3), seed(4)] as const;
+    const life = this._seconds.div(look.lifeSeconds).add(seed(0)).fract();
+    const puff: Puff = { life, seeds };
+    const fromMiddle = uv().sub(0.5).length().mul(2);
+    const soft = fromMiddle.oneMinus().saturate().pow(1.6);
+    // It comes from nothing and thins out
+    const age = life.toVarying();
+    const thickness = age.mul(6).min(1).mul(age.oneMinus());
+
+    material.name = look.name;
+    material.positionNode = look.placeOf(puff);
+    material.scaleNode = vec2(look.metersOf(puff));
+    material.colorNode = vec3(look.color.r, look.color.g, look.color.b);
+    material.opacityNode = soft
+      .mul(thickness)
+      .mul(this._strength)
+      .mul(look.cover);
+    material.depthWrite = false;
+    material.blending = look.isLit ? AdditiveBlending : NormalBlending;
+
+    this.sprite = new Sprite(material);
+    this.sprite.name = look.name;
+    this.sprite.count = look.count;
+    this.sprite.frustumCulled = false;
+    this.sprite.visible = false;
+  }
+
+  /**
+   * @param strength 0 for none, which is then not drawn
+   * @hot
+   */
+  blow(strength: number, seconds: number): void {
+    this.sprite.visible = strength > 0;
+    this._strength.value = strength;
+    this._seconds.value = seconds;
+  }
+
+  dispose(): void {
+    this.sprite.material.dispose();
+  }
+}
+
+const NOZZLES_METERS = 7.8;
+const FLOOR_METERS = -2.4;
+/** The cockpit's floor, where the seat's rocket burns. */
+const SEAT = { y: 0.3, z: -3.4 };
+
+/** What the jet blast drives over the floor behind the nozzles. */
+export const createFloorDust = (): Puffs =>
+  new Puffs({
+    name: "Dust_Floor",
+    count: 40,
+    lifeSeconds: 1.1,
+    color: new Color(1, 0.62, 0.36),
+    cover: 0.075,
+    isLit: true,
+    placeOf: ({ life, seeds: [across, high] }) => {
+      const spread = life.mul(3.2).add(1.1);
+
+      return vec3(
+        across.sub(0.5).mul(2).mul(spread),
+        high
+          .mul(life)
+          .mul(1.1)
+          .add(FLOOR_METERS + 0.15),
+        life.mul(9).add(NOZZLES_METERS),
+      ) as Node<"vec3">;
+    },
+    metersOf: ({ life, seeds: [, , size] }) =>
+      life.mul(1.7).add(0.35).mul(size.add(0.6)) as Node<"float">,
+  });
+
+/** What the seat's rocket leaves in the cockpit and over it. */
+export const createRocketSmoke = (): Puffs =>
+  new Puffs({
+    name: "Smoke_Seat",
+    count: 36,
+    lifeSeconds: 0.9,
+    color: new Color(0.34, 0.31, 0.29),
+    cover: 0.55,
+    isLit: false,
+    placeOf: ({ life, seeds: [across, along, high] }) =>
+      vec3(
+        across.sub(0.5).mul(life.mul(3).add(0.3)),
+        high.mul(life).mul(2.6).add(SEAT.y),
+        along.sub(0.5).mul(life.mul(3).add(0.3)).add(SEAT.z),
+      ) as Node<"vec3">,
+    metersOf: ({ life, seeds: [, , , size] }) =>
+      life.mul(1.5).add(0.3).mul(size.add(0.5)) as Node<"float">,
+  });

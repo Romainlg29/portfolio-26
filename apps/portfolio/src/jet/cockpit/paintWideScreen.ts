@@ -1,0 +1,92 @@
+import type { Paint } from "@/consoles";
+import type { Blueprint } from "../blueprint";
+import { checklistPage } from "./pages/checklist";
+import { lightsPage } from "./pages/lights";
+import { LABEL } from "./pages/lines";
+import { defencePage } from "./pages/defence";
+import { infraredPage } from "./pages/infrared";
+import { masterArmLine } from "./pages/masterArm";
+import { overviewPage } from "./pages/overview";
+import { radarPage } from "./pages/radar";
+import { storesPage } from "./pages/stores";
+import { systemsPage } from "./pages/systems";
+import { tacticalPage } from "./pages/tactical";
+import { type Page, paintTile, type Tile } from "./tile";
+import { type PageId, PAGES, showPage, useCockpit } from "./useCockpit";
+
+type Tab = { name: string; spoken: string };
+
+const TABS: Readonly<Record<PageId, Tab>> = {
+  overview: { name: "ALL", spoken: "Overview" },
+  systems: { name: "SYS", spoken: "Systems" },
+  checklist: { name: "CHECK", spoken: "Checklist" },
+  tactical: { name: "TAC", spoken: "Tactical, all sensors" },
+  radar: { name: "RADAR", spoken: "Radar" },
+  infrared: { name: "IRST", spoken: "Infrared search and track" },
+  defence: { name: "DEF", spoken: "Defence" },
+  stores: { name: "STORES", spoken: "Stores" },
+  lights: { name: "LIGHTS", spoken: "Lights" },
+};
+const TAB_ROW = { x: 20, width: 680, height: 30, gap: 4 } as const;
+const TAB_WIDTH =
+  (TAB_ROW.width - TAB_ROW.gap * (PAGES.length - 1)) / PAGES.length;
+
+export const pageOf = (page: PageId, blueprint: Blueprint | null): Page =>
+  ({
+    overview: overviewPage(blueprint),
+    systems: systemsPage,
+    checklist: checklistPage,
+    tactical: tacticalPage(blueprint),
+    radar: radarPage,
+    infrared: infraredPage,
+    defence: defencePage,
+    stores: storesPage,
+    lights: lightsPage,
+  })[page];
+
+const tabTiles = (current: PageId): readonly Tile[] =>
+  PAGES.map((page, index) => ({
+    id: `page-${page}`,
+    spoken: `${TABS[page].spoken}${page === current ? ", shown" : ""}`,
+    box: {
+      x: TAB_ROW.x + index * (TAB_WIDTH + TAB_ROW.gap),
+      y: 8,
+      width: TAB_WIDTH,
+      height: TAB_ROW.height,
+    },
+    text: TABS[page].name,
+    value: null,
+    isOn: page === current,
+    activate: () => showPage(page),
+  }));
+
+/** Everything on the wide screen that can be pressed, as it is now. */
+export const wideScreenTiles = (
+  blueprint: Blueprint | null,
+): readonly Tile[] => {
+  const { page } = useCockpit.getState();
+
+  return [
+    ...tabTiles(page),
+    ...pageOf(page, blueprint).tiles(),
+    // The stores' page has it large
+    ...(page === "stores" ? [] : [masterArmLine()]),
+  ];
+};
+
+/** The cockpit's wide screen, read from what is set when it is drawn. */
+export const paintWideScreen =
+  (blueprint: Blueprint | null): Paint =>
+  (painter) => {
+    const { page, message } = useCockpit.getState();
+
+    pageOf(page, blueprint).paint(painter);
+    for (const tile of wideScreenTiles(blueprint)) paintTile(painter, tile);
+    painter.text(message.toUpperCase(), 360, 211, {
+      ...LABEL,
+      size: 10,
+      align: "center",
+    });
+
+    return 0;
+  };

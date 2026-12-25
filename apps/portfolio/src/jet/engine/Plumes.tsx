@@ -1,0 +1,73 @@
+import {
+  Afterburner,
+  AfterburnerBatch,
+  type AfterburnerBatchHandle,
+} from "@aeronautic/afterburner/react";
+import { useAirframe } from "@aeronautic/controls/react";
+import { type FC, useEffect, useMemo, useState } from "react";
+import { useQuality } from "@/quality";
+import { useInstance } from "@/scene/useInstance";
+import { ENGINE_SIDES } from "../engines";
+import { useLampDepth } from "../useLampDepth";
+import { NozzleExits } from "./nozzleExits";
+import { HOOKS, NOZZLE, PROFILE, SCALES } from "./plumeLook";
+import { PlumeView } from "./PlumeView";
+import { ReflectedFlames } from "./reflectedFlames";
+import { sharePlumes } from "./sharedPlumes";
+import { useBurning } from "./useBurning";
+import { useReadyPlumes } from "./useReadyPlumes";
+
+/** The model's exhausts look into their engines. */
+const AFT = [0, 0, -1] as const;
+/** The engine has its own lag. */
+const RESPONSE_SECONDS = 0.04;
+const EXHAUSTS = { left: "FX_Exhaust_L", right: "FX_Exhaust_R" } as const;
+
+/** The flames of both engines, and all that they light. */
+export const Plumes: FC = () => {
+  const rig = useAirframe();
+  const { tier } = useQuality();
+  const view = useInstance(() => new PlumeView(SCALES[tier]), [tier]);
+  const depth = useLampDepth();
+  const flames = useInstance(() => new ReflectedFlames(), []);
+  const exits = useInstance(() => new NozzleExits(), []);
+  const pass = useMemo(() => view.passBehind(depth.texture), [view, depth]);
+  const [batch, setBatch] = useState<AfterburnerBatchHandle | null>(null);
+  const fire = useMemo(
+    () => ({ view, depth, flames, exits }),
+    [view, depth, flames, exits],
+  );
+  const isReady = useReadyPlumes(batch, fire);
+
+  useBurning(fire, isReady);
+  useEffect(() => sharePlumes(isReady ? view : null), [view, isReady]);
+
+  return (
+    <>
+      <primitive object={view.overlay} />
+      <primitive object={flames.group} />
+      <AfterburnerBatch
+        ref={setBatch}
+        preset="afterburner"
+        profile={PROFILE}
+        hooks={HOOKS}
+        pass={pass}
+        quality={tier}
+        haze={false}
+        source={null}
+        responseS={RESPONSE_SECONDS}
+      >
+        {ENGINE_SIDES.map((side) => (
+          <Afterburner
+            key={side}
+            ref={exits[side].plume}
+            target={rig?.root.getObjectByName(EXHAUSTS[side]) ?? null}
+            direction={AFT}
+            params={NOZZLE}
+            throttle={0}
+          />
+        ))}
+      </AfterburnerBatch>
+    </>
+  );
+};

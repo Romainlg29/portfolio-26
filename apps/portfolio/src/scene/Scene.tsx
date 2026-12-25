@@ -1,0 +1,47 @@
+import { type FC, Suspense } from "react";
+import { OutlineTracker } from "@/access";
+import { StationCamera } from "@/camera";
+import {
+  AboutConsole,
+  ArticlesConsole,
+  ContactConsole,
+  GitHubConsole,
+  Monitor,
+  ProjectsConsole,
+  useScreenOf,
+} from "@/consoles";
+import { Desk } from "@/desk";
+import { Hangar } from "@/hangar";
+import { AircraftConsole, EngineCamera, Jet } from "@/jet";
+import { Ears } from "@/sound/Ears";
+import { FirstPicture } from "./FirstPicture";
+import { WarmUp } from "./WarmUp";
+
+/** Everything there is: a hangar, a jet, and a desk with two monitors. */
+export const Scene: FC<{ onReady: () => void }> = ({ onReady }) => (
+  <>
+    <StationCamera screenOf={useScreenOf()} />
+    <Suspense fallback={null}>
+      <Hangar>
+        <Jet />
+        <Desk>
+          <Monitor side="left">
+            <ProjectsConsole />
+            <AboutConsole />
+          </Monitor>
+          <Monitor side="right">
+            <AircraftConsole />
+            <GitHubConsole />
+            <ArticlesConsole />
+            <ContactConsole />
+          </Monitor>
+          <EngineCamera />
+        </Desk>
+        <OutlineTracker />
+        <Ears />
+        <FirstPicture onReady={onReady} />
+        <WarmUp />
+      </Hangar>
+    </Suspense>
+  </>
+);

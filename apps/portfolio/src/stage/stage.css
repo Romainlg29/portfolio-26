@@ -1,0 +1,54 @@
+.stage-note {
+  position: fixed;
+  z-index: 2;
+  bottom: 24px;
+  left: 50%;
+  margin: 0;
+  padding: 6px 14px;
+  color: var(--bright);
+  background: rgb(5 6 7 / 80%);
+  font-size: 15px;
+  transform: translateX(-50%);
+}
+
+/* Clear of the buttons in the corners */
+@media (max-width: 800px) {
+  .stage-note {
+    bottom: 64px;
+  }
+}
+
+.stage-note[hidden] {
+  display: none;
+}
+
+/* The names on the jet, and what is pointed at, while the camera is carried */
+[data-act] :is(.hardpoints, .outlines, .jet-hint, .cockpit-hint) {
+  opacity: 0;
+}
+
+/* The dark of an ejection comes at once */
+[data-act="ejection"] #hangar canvas {
+  transition: none;
+}
+
+/* The seat's rocket, over the window: cheaper than any light in the scene */
+[data-rocket] #hangar::after {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 50% 110%,
+    rgb(255 236 205) 0%,
+    rgb(255 160 70 / 85%) 35%,
+    rgb(120 60 30 / 25%) 80%
+  );
+  content: "";
+  animation: rocket 620ms ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes rocket {
+  to {
+    opacity: 0;
+  }
+}

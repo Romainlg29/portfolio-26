@@ -1,0 +1,192 @@
+/* The hardpoints named over the jet, each at the end of a line */
+.hardpoints {
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+}
+
+.hardpoints svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+
+.hardpoints :is(line, rect) {
+  fill: none;
+  stroke: #7d838a;
+}
+
+/* What it names is behind the jet: the line goes there, and marks nothing */
+.hardpoints [data-behind] line {
+  stroke-dasharray: 2 5;
+}
+
+.hardpoints [data-behind] rect {
+  display: none;
+}
+
+.hardpoint {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 10px;
+  border: 1px solid #43484d;
+  color: var(--dim);
+  background: rgb(5 6 7 / 90%);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: left;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.hardpoint strong {
+  overflow: hidden;
+  color: var(--bright);
+  font-size: 13px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hardpoint:is(:hover, [aria-expanded="true"]) {
+  border-color: var(--bright);
+}
+
+[data-cut] .hardpoints {
+  opacity: 0;
+}
+
+/* What fits on the hardpoint pressed */
+.store-choice {
+  position: fixed;
+  z-index: 3;
+  right: 24px;
+  bottom: 64px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  align-items: center;
+  width: 280px;
+  padding: 14px;
+  border: 1px solid #43484d;
+  background: var(--screen);
+  font-size: 15px;
+}
+
+.store-choice h2 {
+  margin: 0;
+  color: var(--bright);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.store-choice button {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #2b2e31;
+  color: var(--body);
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.store-choice .store-choice-close {
+  grid-column: 2;
+  border-color: transparent;
+  color: var(--dim);
+}
+
+.store-choice button:is(:hover, [aria-pressed="true"]) {
+  border-color: var(--bright);
+  color: var(--bright);
+}
+
+.store-choice small {
+  color: var(--dim);
+  font-size: 13px;
+}
+
+@media (max-width: 800px) {
+  .hardpoint {
+    padding: 0 6px;
+    font-size: 11px;
+  }
+
+  .hardpoint strong {
+    font-size: 11px;
+  }
+
+  .store-choice {
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+    width: auto;
+  }
+}
+
+/* The cockpit and the bench for the keyboard: the picture shows what has the focus */
+:is(.cockpit-keys, .bench-keys) {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.control-label {
+  position: fixed;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid #43484d;
+  color: var(--bright);
+  background: rgb(5 6 7 / 90%);
+  font-size: 14px;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.control-label span:not(:empty) {
+  margin-left: 10px;
+  color: var(--dim);
+}
+
+.cockpit-hint {
+  position: fixed;
+  z-index: 1;
+  right: 24px;
+  bottom: 62px;
+  margin: 0;
+  color: var(--dim);
+  font-size: 13px;
+  pointer-events: none;
+  animation: cockpit-hint 1s ease-in 8s forwards;
+}
+
+/* On a phone: at the top, off the screens and the handle */
+@media (max-width: 800px), (max-height: 500px) {
+  .cockpit-hint {
+    top: max(16px, env(safe-area-inset-top));
+    right: 24px;
+    bottom: auto;
+    left: 24px;
+    text-align: center;
+  }
+}
+
+@keyframes cockpit-hint {
+  to {
+    opacity: 0;
+  }
+}

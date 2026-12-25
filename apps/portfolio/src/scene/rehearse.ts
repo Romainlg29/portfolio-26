@@ -1,0 +1,212 @@
+import type { Camera, Material, Object3D, RenderTarget, Scene } from "three";
+import type { NodeMaterial, QuadMesh, WebGPURenderer } from "three/webgpu";
+import { showingAll } from "./showingAll";
+
+/** One pass: what is drawn, from where, and into what. */
+export type Pass = {
+  scene: Object3D;
+  camera: Camera;
+  /** Null for the canvas */
+  target: RenderTarget | null;
+  /** What all of it is drawn with, in place of its own */
+  material?: Material | null;
+  /** Whether what is seen through is left out */
+  isOpaqueOnly?: boolean;
+};
+
+type PipelineMaker = (
+  renderObject: unknown,
+  promises?: Promise<void>[] | null,
+) => unknown;
+
+type RenderContext = { depth: boolean; stencil: boolean };
+
+/**
+ * The parts of three 0.186's renderer that it keeps to itself. The build fails
+ * on none of them if they change: `scripts/check-pipelines.ts` does.
+ */
+type Internals = {
+  depth: boolean;
+  stencil: boolean;
+  _pipelines: { getForRender: PipelineMaker };
+  _renderContexts: { get: (target: RenderTarget | null) => RenderContext };
+  needsFrameBufferTarget: boolean;
+  _getFrameBufferTarget: () => RenderTarget | null;
+  _renderOutput: (target: RenderTarget) => void;
+  _renderScene: (scene: Object3D, camera: Camera) => void;
+};
+
+const internalsOf = (renderer: WebGPURenderer): Internals =>
+  renderer as unknown as Internals;
+
+/** Runs some work with one of an object's members taken over. */
+const withOverride = <Host extends object>(
+  host: Host,
+  name: keyof Host,
+  value: unknown,
+  work: () => void,
+): void => {
+  Object.defineProperty(host, name, {
+    value,
+    configurable: true,
+    writable: true,
+  });
+
+  try {
+    work();
+  } finally {
+    // What is taken over is the class's own, which is seen again
+    delete host[name];
+  }
+};
+
+/** What a quad's own `render` gives its material, only while it draws. */
+type QuadLook = {
+  material: NodeMaterial;
+  vertexNode: NodeMaterial["vertexNode"];
+};
+
+const isQuad = (scene: Object3D): scene is QuadMesh => "isQuadMesh" in scene;
+
+/**
+ * Runs what draws, and gives the passes it asked for without drawing them.
+ * @param method Of the renderer, what is called to draw one
+ */
+const record = (
+  renderer: WebGPURenderer,
+  method: "render" | "_renderScene",
+  draw: () => void,
+): Pass[] => {
+  const passes: Pass[] = [];
+  const quads: QuadLook[] = [];
+  const note = (scene: Object3D, camera: Camera): void => {
+    passes.push({
+      scene,
+      camera,
+      target: renderer.getRenderTarget(),
+      material: (scene as Partial<Scene>).overrideMaterial ?? null,
+      isOpaqueOnly: !renderer.transparent,
+    });
+    if (!isQuad(scene)) return;
+
+    const material = scene.material as NodeMaterial;
+
+    quads.push({ material, vertexNode: material.vertexNode });
+  };
+
+  withOverride(internalsOf(renderer) as object, method as never, note, draw);
+  for (const { material, vertexNode } of quads) {
+    material.vertexNode = vertexNode;
+  }
+
+  return passes;
+};
+
+/** Runs what draws, and gives the passes it asked for without drawing them. */
+export const recordPasses = (
+  renderer: WebGPURenderer,
+  draw: () => void,
+): Pass[] => record(renderer, "render", draw);
+
+/**
+ * Asks for one pass's pipelines. The renderer reads all of the scene before
+ * its first pause, so what is set for it only has to last until this returns.
+ */
+const startCompiling = (
+  renderer: WebGPURenderer,
+  { scene, camera, target, material = null, isOpaqueOnly = false }: Pass,
+  inScene: Object3D | null,
+): Promise<void> => {
+  const world = (inScene ?? scene) as Partial<Scene>;
+  const { transparent } = renderer;
+  const { overrideMaterial } = world;
+  const { _renderContexts: contexts, depth, stencil } = internalsOf(renderer);
+  const before = renderer.getRenderTarget();
+
+  renderer.setRenderTarget(target);
+  renderer.transparent = !isOpaqueOnly;
+  if (material) world.overrideMaterial = material;
+
+  const compiling = renderer.compileAsync(scene, camera, inScene as never);
+
+  renderer.transparent = transparent;
+  if (material) world.overrideMaterial = overrideMaterial ?? null;
+
+  if (target !== null) {
+    // It takes every target for one with a depth, and makes its pipelines so
+    const context = contexts.get(target);
+
+    context.depth = target.depthBuffer;
+    context.stencil = target.stencilBuffer;
+  } else {
+    const context = contexts.get(null);
+
+    context.depth = depth;
+    context.stencil = stencil;
+  }
+
+  renderer.setRenderTarget(before);
+
+  return compiling;
+};
+
+/** Asks for the pass that turns the picture to the screen's colours. */
+const startCompilingOutput = (renderer: WebGPURenderer): Promise<void> => {
+  const internals = internalsOf(renderer);
+  const picture = internals._getFrameBufferTarget();
+
+  if (picture === null) return Promise.resolve();
+
+  const [output] = record(renderer, "_renderScene", () =>
+    internals._renderOutput(picture),
+  );
+  let compiling = Promise.resolve();
+
+  // Straight to the canvas, and not to be turned again
+  withOverride(internals, "needsFrameBufferTarget", false, () => {
+    if (output) compiling = startCompiling(renderer, output, null);
+  });
+
+  return compiling;
+};
+
+type Options = {
+  /** The scene it is drawn in, when a pass's is only a part of one */
+  inScene?: Object3D;
+  /** Also what is hidden now, or out of sight */
+  isAll?: boolean;
+  /** Also the last pass, to the screen */
+  hasOutput?: boolean;
+};
+
+/**
+ * Makes every pipeline of some passes, all at once. Three's own
+ * `compileAsync` waits for each object's before it asks for the next one's.
+ */
+export const compilePasses = async (
+  renderer: WebGPURenderer,
+  passes: readonly Pass[],
+  { inScene, isAll = false, hasOutput = false }: Options = {},
+): Promise<void> => {
+  const pipelines = internalsOf(renderer)._pipelines;
+  const made: Promise<void>[] = [];
+  const make = pipelines.getForRender.bind(pipelines);
+
+  const collect: PipelineMaker = (renderObject, promises = null) =>
+    make(renderObject, promises === null ? null : made);
+
+  pipelines.getForRender = collect;
+
+  try {
+    for (const pass of passes) {
+      const start = () => startCompiling(renderer, pass, inScene ?? null);
+
+      await (isAll ? showingAll(pass.scene, start) : start());
+    }
+    if (hasOutput) await startCompilingOutput(renderer);
+  } finally {
+    pipelines.getForRender = make;
+  }
+
+  await Promise.all(made);
+};

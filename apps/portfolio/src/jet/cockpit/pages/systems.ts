@@ -1,0 +1,148 @@
+import type { Painter } from "@/consoles";
+import {
+  engineReadings,
+  MAXIMUM_THROTTLE,
+  toCelsius,
+  useEngines,
+} from "../../engines";
+import { onOrOff, readAuxiliary, readStatus } from "../../power";
+import { flight, useJetSettings } from "../../settings";
+import { toggleBay, toggleCanopy } from "../actions";
+import type { Box, Page, Tile } from "../tile";
+import { environmentLines } from "../environment/environmentLines";
+import { readTrim } from "../trim";
+import { isOn, say, useCockpit } from "../useCockpit";
+import { BODY_TOP, type Column, LABEL, paintGauge, paintLines } from "./lines";
+
+/** Fuel for the flight there may be one day. */
+const FUEL = { label: "FUEL", value: "5 940 KG", share: 0.72 } as const;
+
+export const canopyTile = (box: Box): Tile => {
+  const { isCanopyOpen } = useJetSettings.getState();
+  const value = isCanopyOpen ? "OPEN" : "SHUT";
+
+  return {
+    id: "canopy",
+    spoken: `Canopy, ${value.toLowerCase()}`,
+    box,
+    text: "CANOPY",
+    value,
+    isOn: isCanopyOpen,
+    activate: toggleCanopy,
+  };
+};
+
+export const bayTile = (box: Box): Tile => {
+  const { isBayOpen } = useJetSettings.getState();
+  const value = isBayOpen ? "OPEN" : "SHUT";
+
+  return {
+    id: "bay",
+    spoken: `Weapon bay, ${value.toLowerCase()}`,
+    box,
+    text: "WPN BAY",
+    value,
+    isOn: isBayOpen,
+    activate: toggleBay,
+  };
+};
+
+const gearTile = (box: Box): Tile => ({
+  id: "gear",
+  spoken: "Landing gear, down",
+  box,
+  text: "GEAR",
+  value: "DOWN",
+  isOn: true,
+  activate: () => say("Gear locked down: weight on wheels"),
+});
+
+/** How fast each fan turns, and how hot what the hotter sends out is. */
+const engineGauge = () => {
+  const { left, right, fanShare, exhaustKelvins } = engineReadings;
+  const fans = [left, right].map((each) => Math.round(each.fanShare * 100));
+  const isOff = useEngines.getState().phase === "off";
+  const celsius = Math.round(toCelsius(exhaustKelvins) / 5) * 5;
+
+  return {
+    // Its value takes nearly the whole line, once both turn
+    label: "ENG",
+    value: isOff ? "OFF" : `${fans.join("/")} % ${celsius} °C`,
+    share: isOff ? 0 : fanShare,
+  };
+};
+
+/** Fuel and engines, and what the lever asks of them. */
+export const paintGauges = (painter: Painter, column: Column): void => {
+  const throttle = Math.round(flight.values.throttle * 100);
+  const lever = {
+    label: "THROTTLE",
+    value: `${throttle} %`,
+    share: Math.min(flight.values.throttle / MAXIMUM_THROTTLE, 1),
+  };
+
+  paintGauge(painter, column, BODY_TOP + 6, FUEL);
+  paintGauge(painter, column, BODY_TOP + 30, lever);
+  paintGauge(painter, column, BODY_TOP + 54, engineGauge());
+};
+
+/** Where the stick is in its travel, and the pedals under it. */
+const paintStick = (painter: Painter, box: Box): void => {
+  const { roll, pitch, yaw } = flight.values;
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const reach = box.width / 2;
+  const pedals = box.y + box.height + 14;
+  const at = middle.x + yaw * reach;
+
+  painter.outline(box, "dim");
+  painter.stroke([middle.x, box.y, middle.x, box.y + box.height], "line");
+  painter.stroke([box.x, middle.y, box.x + box.width, middle.y], "line");
+  painter.ring(
+    { x: middle.x + roll * reach, y: middle.y + pitch * reach },
+    5,
+    "bright",
+  );
+  painter.stroke([box.x, pedals, box.x + box.width, pedals], "line");
+  painter.stroke([at, pedals - 5, at, pedals + 5], "bright", 3);
+  painter.text("STICK AND PEDALS", middle.x, pedals + 15, {
+    ...LABEL,
+    size: 9,
+    tracking: 0,
+    align: "center",
+  });
+};
+
+const GAUGES: Column = { x: 20, width: 186 };
+const ENVIRONMENT: Column = { x: 354, width: 182, spacing: 15.5 };
+const OPENINGS = { x: 560, width: 140, height: 44 } as const;
+
+const trimWords = (knob: "trim-roll" | "trim-yaw"): string =>
+  readTrim(useCockpit.getState().knobs[knob] ?? 0.5);
+
+export const systemsPage: Page = {
+  tiles: () => [
+    canopyTile({ ...OPENINGS, y: BODY_TOP }),
+    bayTile({ ...OPENINGS, y: BODY_TOP + 50 }),
+    gearTile({ ...OPENINGS, y: BODY_TOP + 100 }),
+  ],
+  paint: (painter) => {
+    paintGauges(painter, GAUGES);
+    paintLines(
+      painter,
+      GAUGES,
+      [
+        ["APU", readAuxiliary(readStatus())],
+        ["Engine master", onOrOff(isOn("engine-master"))],
+        ["Roll trim", trimWords("trim-roll")],
+        ["Yaw trim", trimWords("trim-yaw")],
+      ],
+      BODY_TOP + 86,
+    );
+    paintStick(painter, { x: 234, y: BODY_TOP + 4, width: 92, height: 92 });
+    painter.text("ENVIRONMENT", ENVIRONMENT.x, BODY_TOP + 6, {
+      ...LABEL,
+      shade: "body",
+    });
+    paintLines(painter, ENVIRONMENT, environmentLines(), BODY_TOP + 22);
+  },
+};

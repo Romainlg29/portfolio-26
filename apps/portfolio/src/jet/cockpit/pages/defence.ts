@@ -1,0 +1,247 @@
+import type { Painter } from "@/consoles";
+import {
+  type MissileWarning,
+  missileWarning,
+  type Point,
+  type Track,
+  traitsOf,
+  useMeasures,
+} from "../../sensors";
+import { throwOut } from "../defenceSwitches";
+import { pointOut } from "../pointOut";
+import { readTracks } from "../readTracks";
+import type { Box, Page, Tile } from "../tile";
+import { isOn, say } from "../useCockpit";
+import { LABEL, paintLines } from "./lines";
+import { inKilometers, inThreeFigures, paintExercise } from "./sensorParts";
+
+const SCOPE = { center: { x: 178, y: 120 }, radius: 72 } as const;
+/** Farther than this an emitter is at the edge, and never in the middle. */
+const FARTHEST_METERS = 130_000;
+const INNER = 0.3;
+const OUTER = 0.82;
+const TICK_DEGREES = 30;
+
+const WARNING: Box = { x: 286, y: 46, width: 212, height: 58 };
+const EMITTERS = { x: 520, width: 180, spacing: 14.5 } as const;
+const LISTED = 4;
+
+const around = (bearingDegrees: number, reach: number): Point => {
+  const angle = (bearingDegrees * Math.PI) / 180;
+
+  return {
+    x: SCOPE.center.x + Math.sin(angle) * reach,
+    y: SCOPE.center.y - Math.cos(angle) * reach,
+  };
+};
+
+const emitters = (): readonly Track[] =>
+  readTracks().filter(({ seenBy }) => seenBy.warning);
+
+/** The more it could harm, the nearer the middle: and so by how far it is. */
+const reachOf = ({ rangeMeters }: Track): number =>
+  SCOPE.radius *
+  (INNER + (OUTER - INNER) * Math.min(rangeMeters / FARTHEST_METERS, 1));
+
+const paintRose = (painter: Painter): void => {
+  const { center, radius } = SCOPE;
+
+  painter.ring(center, radius, "dim");
+  painter.ring(center, radius * 0.6, "line");
+  for (let bearing = 0; bearing < 360; bearing += TICK_DEGREES) {
+    const isMain = bearing % 90 === 0;
+    const from = around(bearing, radius);
+    const to = around(bearing, radius - (isMain ? 9 : 5));
+
+    painter.stroke([from.x, from.y, to.x, to.y], isMain ? "bright" : "body");
+  }
+  // The jet, in the middle
+  painter.stroke([center.x, center.y - 6, center.x, center.y + 6], "body", 1.4);
+  painter.stroke(
+    [
+      center.x - 6,
+      center.y + 3,
+      center.x,
+      center.y - 1,
+      center.x + 6,
+      center.y + 3,
+    ],
+    "body",
+    1.4,
+  );
+};
+
+/** An emitter by its letter; in the air it has a hat, and a missile a box. */
+const paintEmitter = (painter: Painter, track: Track): void => {
+  const { kind, bearingDegrees } = track;
+  const { x, y } = around(bearingDegrees, reachOf(track));
+  const isMissile = kind === "missile";
+  const shade = isMissile ? "threat" : "bright";
+
+  painter.fillBox({ x: x - 7, y: y - 7, width: 14, height: 14 }, "screen");
+  painter.text(traitsOf(kind).emitter ?? "U", x, y + 0.5, {
+    size: 13,
+    isMono: true,
+    align: "center",
+    shade,
+  });
+  if (isMissile) {
+    painter.outline({ x: x - 8, y: y - 8, width: 16, height: 16 }, shade);
+  } else if (kind !== "groundRadar") {
+    painter.stroke([x - 6, y - 7, x, y - 11, x + 6, y - 7], shade);
+  }
+};
+
+const paintMissileLine = (
+  painter: Painter,
+  { track }: MissileWarning,
+): void => {
+  const from = around(track.bearingDegrees, SCOPE.radius);
+  const to = around(track.bearingDegrees, reachOf(track) + 12);
+
+  painter.context.setLineDash([4, 3]);
+  painter.stroke([from.x, from.y, to.x, to.y], "threat", 1.2);
+  painter.context.setLineDash([]);
+};
+
+/** The one thing on the screens that has a colour, when there is one. */
+const paintWarning = (
+  painter: Painter,
+  warning: MissileWarning | null,
+): void => {
+  const middle = WARNING.x + WARNING.width / 2;
+
+  if (warning) painter.fillBox(WARNING, "threat");
+  painter.outline(WARNING, warning ? "threat" : "dim");
+  painter.text("MISSILE APPROACH", middle, WARNING.y + 14, {
+    ...LABEL,
+    align: "center",
+    shade: warning ? "screen" : "dim",
+  });
+  painter.text(
+    warning ? `${Math.ceil(warning.secondsLeft)} S` : "CLEAR",
+    middle,
+    WARNING.y + 38,
+    {
+      size: 24,
+      isMono: true,
+      align: "center",
+      shade: warning ? "screen" : "body",
+    },
+  );
+  paintLines(
+    painter,
+    { x: WARNING.x, width: WARNING.width, spacing: 14.5 },
+    [
+      [
+        "Bearing",
+        warning ? `${inThreeFigures(warning.track.bearingDegrees)}°` : "–",
+      ],
+      [
+        "Range",
+        warning ? `${inKilometers(warning.track.rangeMeters)} km` : "–",
+      ],
+      ["Advice", warning ? `Break ${warning.turn}` : "None"],
+    ],
+    120,
+  );
+  paintExercise(painter, { x: WARNING.x, y: 187 });
+  painter.text("EXERCISE, NO REAL THREAT", WARNING.x + 36, 187, {
+    ...LABEL,
+    size: 9,
+    tracking: 0,
+  });
+};
+
+const MEASURES = [
+  { id: "chaff", name: "Chaff" },
+  { id: "flares", name: "Flares" },
+  { id: "jammer", name: "Jammer" },
+] as const;
+
+type Measure = (typeof MEASURES)[number];
+
+const readMeasure = ({ id }: Measure): string => {
+  if (id === "jammer") return isOn(id) ? "XMIT" : "STBY";
+
+  return `${useMeasures.getState()[id]}`;
+};
+
+/** Shows the switch of what is off: the screen throws none. */
+const askSwitch = ({ id, name }: Measure): void => {
+  say(`${name}: its switch is on the right console`);
+  pointOut(id);
+};
+
+const press = (measure: Measure) => (): void => {
+  if (!isOn(measure.id) || measure.id === "jammer") askSwitch(measure);
+  else throwOut(measure.id);
+};
+
+/** What the jet throws out or puts on to be missed, lit once it is let to. */
+const measureTiles = (): readonly Tile[] =>
+  MEASURES.map((measure, index) => {
+    const { id, name } = measure;
+    const value = readMeasure(measure);
+
+    return {
+      id,
+      spoken: `${name}, ${isOn(id) ? "on" : "off"}, ${id === "jammer" ? value.toLowerCase() : `${value} left`}`,
+      box: { x: 520 + index * 62, y: 46, width: 56, height: 44 },
+      text: name.toUpperCase(),
+      value,
+      isOn: isOn(id),
+      activate: press(measure),
+    };
+  });
+
+/** Where the jammer sends: at each emitter, short of it. */
+const paintJamming = (painter: Painter): void => {
+  for (const track of emitters()) {
+    const reach = reachOf(track) - 10;
+
+    for (const share of [0.45, 0.65, 0.85]) {
+      const from = around(track.bearingDegrees - 7, reach * share);
+      const to = around(track.bearingDegrees + 7, reach * share);
+
+      painter.stroke([from.x, from.y, to.x, to.y], "body", 1.2);
+    }
+  }
+};
+
+const paintList = (painter: Painter): void => {
+  painter.text("EMITTERS", EMITTERS.x, 108, LABEL);
+  painter.text("BRG", EMITTERS.x + EMITTERS.width, 108, {
+    ...LABEL,
+    align: "right",
+  });
+  paintLines(
+    painter,
+    EMITTERS,
+    emitters()
+      .slice(0, LISTED)
+      .map(({ kind, bearingDegrees }) => [
+        `${traitsOf(kind).emitter} ${traitsOf(kind).name.replace(" aircraft", "")}`,
+        `${inThreeFigures(bearingDegrees)}°`,
+      ]),
+    126,
+  );
+};
+
+/** Who looks at the jet, from where, and what it has against them. */
+export const defencePage: Page = {
+  live: { milliseconds: 250, part: null, wholeEvery: 1 },
+  tiles: measureTiles,
+  paint: (painter) => {
+    const warning = missileWarning(readTracks());
+
+    painter.text("RWR", 20, 53, { ...LABEL, size: 12, shade: "body" });
+    painter.text("360°", 20, 70, LABEL);
+    paintRose(painter);
+    if (isOn("jammer")) paintJamming(painter);
+    if (warning) paintMissileLine(painter, warning);
+    for (const track of emitters().toReversed()) paintEmitter(painter, track);
+    paintWarning(painter, warning);
+    paintList(painter);
+  },
+};
