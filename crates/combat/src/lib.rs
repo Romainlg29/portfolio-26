@@ -6,6 +6,7 @@
 mod air;
 pub mod airframe;
 pub mod bot;
+pub mod drone;
 pub mod fight;
 pub mod ground;
 mod gun;

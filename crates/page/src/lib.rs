@@ -5,6 +5,7 @@
 //! for JSON. Both stay where they are for good, though the memory they are in may grow.
 use combat::airframe::{Airframe, PARTS};
 use combat::bot::{Bot, Skill};
+use combat::drone::Drone;
 use combat::fight::{Ending, Event, Fight, Side};
 use combat::ground::Ground;
 use combat::jet::{Burden, CLEAN_MASS_KILOGRAMS, Controls, Jet};
@@ -80,7 +81,12 @@ impl Numbers {
 struct Training {
     fight: Fight,
     /// Nobody, where there is nothing to fly at
-    bot: Option<Bot>,
+    foe: Option<Foe>,
+}
+
+enum Foe {
+    Bot(Bot),
+    Drone(Drone),
 }
 
 /// What the page is told of a training fight.
@@ -103,24 +109,26 @@ impl Training {
 
         Self {
             fight: if is_fire_held { fight.with_fire_held() } else { fight },
-            bot: Some(Bot::new(Side::Two, skill, seed.wrapping_add(1))),
+            foe: Some(Foe::Bot(Bot::new(Side::Two, skill, seed.wrapping_add(1)))),
         }
     }
 
     /// A range with nothing on it for `drill` 0, drones for 1, and a bandit after that.
     fn range(loadout: Loadout, drill: u32, seed: u64) -> Self {
-        let bot = match drill {
+        let foe = match drill {
             0 => None,
-            1 => Some(Bot::drone(Side::Two, seed.wrapping_add(1))),
-            _ => Some(Bot::bandit(Side::Two, seed.wrapping_add(1))),
+            1 => Some(Foe::Drone(Drone::new(Side::Two))),
+            _ => Some(Foe::Bot(Bot::bandit(Side::Two, seed.wrapping_add(1)))),
         };
 
-        Self { fight: Fight::range(loadout, bot.is_some(), seed), bot }
+        Self { fight: Fight::range(loadout, foe.is_some(), seed), foe }
     }
 
     fn step(&mut self) {
-        if let Some(bot) = self.bot.as_mut().filter(|_| self.fight.has_target()) {
-            bot.act(&mut self.fight);
+        match self.foe.as_mut().filter(|_| self.fight.has_target()) {
+            Some(Foe::Bot(bot)) => bot.act(&mut self.fight),
+            Some(Foe::Drone(drone)) => drone.act(&mut self.fight),
+            None => {}
         }
         self.fight.step();
     }
