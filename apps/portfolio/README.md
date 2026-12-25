@@ -14,6 +14,9 @@ pnpm content    # fetches GitHub's activity into src/content/github.json
 docker build -f apps/portfolio/Dockerfile .
 ```
 
+A host needs the root of the repository as the build's folder, and that file.
+The image listens on port 80.
+
 `pnpm content` reads `GITHUB_TOKEN` when there is one. The token is never in
 the client: only the JSON it fetched is.
 
@@ -306,16 +309,16 @@ fetched after the first picture and only listens to the stores, so nothing else
 knows that it is there. A local copy sends nothing: `index.html` leaves the
 script out. Page views and errors are Rybbit's own.
 
-| Event | Tells |
-| --- | --- |
-| `view`, `hangar-failed` | Hangar or text, and why the hangar gave way |
-| `hangar-ready`, `detailed-jet-ready` | Seconds and megabytes to load, by quality, renderer and graphics family |
-| `performance` | By place: frames a second, the slowest hundredth, the worst frame. Only frames in a row count, as a still picture draws none |
-| `time-spent`, `visit-summary` | Seconds in each place, and the visit in one line |
-| `engine`, `automatic-procedure`, `afterburner` | Starts and stops, by hand or not |
-| `canopy`, `weapon-bay`, `jet-light`, `control-check`, `jet-side`, `bench-group` | What is tried of the jet |
-| `store`, `loadout` | What is hung on it |
-| `cockpit-page`, `cockpit-switch`, `radar-lock`, `keypad`, `ejected` | What is tried in the seat |
-| `link`, `sound`, `red-button` | Links on the monitors, the sound, the desk's button |
+| Event                                                                           | Tells                                                                                                                        |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `view`, `hangar-failed`                                                         | Hangar or text, and why the hangar gave way                                                                                  |
+| `hangar-ready`, `detailed-jet-ready`                                            | Seconds and megabytes to load, by quality, renderer and graphics family                                                      |
+| `performance`                                                                   | By place: frames a second, the slowest hundredth, the worst frame. Only frames in a row count, as a still picture draws none |
+| `time-spent`, `visit-summary`                                                   | Seconds in each place, and the visit in one line                                                                             |
+| `engine`, `automatic-procedure`, `afterburner`                                  | Starts and stops, by hand or not                                                                                             |
+| `canopy`, `weapon-bay`, `jet-light`, `control-check`, `jet-side`, `bench-group` | What is tried of the jet                                                                                                     |
+| `store`, `loadout`                                                              | What is hung on it                                                                                                           |
+| `cockpit-page`, `cockpit-switch`, `radar-lock`, `keypad`, `ejected`             | What is tried in the seat                                                                                                    |
+| `link`, `sound`, `red-button`                                                   | Links on the monitors, the sound, the desk's button                                                                          |
 
 No event has what a visitor types. Each kind is sent 40 times a visit at most.
