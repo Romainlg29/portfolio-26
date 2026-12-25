@@ -59,6 +59,28 @@ const PilotCard: FC<LobbyProps> = ({ dogfight }) => {
   );
 };
 
+/** Nobody has come by then, and a bot is offered. */
+const LONG_WAIT_SECONDS = 20;
+
+/** A fight with a bot, until somebody comes: that one goes first then. */
+const FillIn: FC<LobbyProps> = ({ dogfight }) => {
+  const isLong = useDogfight(
+    ({ queue }) => (queue?.seconds ?? 0) >= LONG_WAIT_SECONDS,
+  );
+  const fight = useCallback(
+    () => dogfight.ask({ type: "train", skill: "veteran" }),
+    [dogfight],
+  );
+
+  if (!isLong) return null;
+
+  return (
+    <button type="button" className="key main" onClick={fight}>
+      Fight a bot meanwhile
+    </button>
+  );
+};
+
 /** While somebody is looked for. */
 const Waiting: FC<LobbyProps> = ({ dogfight }) => {
   const queue = useDogfight((state) => state.queue);
@@ -77,9 +99,12 @@ const Waiting: FC<LobbyProps> = ({ dogfight }) => {
           Your friend joins with the code <strong>{code}</strong>
         </p>
       )}
-      <button type="button" className="key" onClick={cancel}>
-        Cancel
-      </button>
+      <div className="keys">
+        <FillIn dogfight={dogfight} />
+        <button type="button" className="key" onClick={cancel}>
+          Cancel
+        </button>
+      </div>
     </div>
   );
 };

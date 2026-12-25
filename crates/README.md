@@ -57,7 +57,8 @@ A fight lasts five minutes at most, and then goes to whoever is less damaged.
 Glicko-2 (`rating.rs`, tested by the example of its paper). The queue looks near a
 pilot's own rating first and anywhere after 45 seconds. Two from one address never meet
 in it, or one could give the wins to oneself: that is what an invitation is for. Whoever
-finds nobody can train against a bot and stay in the queue.
+finds nobody can train against a bot and stay in the queue. The page offers one after
+20 s of waiting, and the ranked fight takes over when somebody comes.
 
 There are no accounts. A new pilot gets a token, which the page keeps, and a drawn
 callsign: nobody types a name, so there is nothing to moderate. The server keeps only a

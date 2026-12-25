@@ -5,7 +5,7 @@ use crate::gun::MUZZLE_METERS_PER_SECOND;
 use crate::jet::Controls;
 use crate::loadout::MissileKind;
 use crate::random::Random;
-use crate::view::{PhaseName, View};
+use crate::view::{Motion, PhaseName, View};
 use glam::Vec3;
 use libm::{acosf, atan2f, cosf};
 use serde::{Deserialize, Serialize};
@@ -30,6 +30,21 @@ struct Traits {
     gun_meters: f32,
     /// How far beside its mark it fires already
     gun_radians: f32,
+    /// What it knows to do beside pointing at the other one
+    moves: &'static [Move],
+}
+
+/// What a trained pilot does at some moments, in place of flying at the other one.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Move {
+    /// Turns across whoever is behind it, which spoils their aim
+    Break,
+    /// Brakes hard in that turn, for one who comes in too fast to shoot past
+    Brake,
+    /// Goes up over a turn that it is too fast to follow, and comes down behind it
+    YoYo,
+    /// Lets the nose down for speed, as nothing turns without it
+    Dive,
 }
 
 impl Skill {
@@ -42,6 +57,7 @@ impl Skill {
                 decoy_chance: 0.008,
                 gun_meters: 600.0,
                 gun_radians: 0.05,
+                moves: &[],
             },
             Self::Veteran => Traits {
                 most_pitch: 0.75,
@@ -50,6 +66,7 @@ impl Skill {
                 decoy_chance: 0.02,
                 gun_meters: 800.0,
                 gun_radians: 0.03,
+                moves: &[Move::Break, Move::Dive],
             },
             Self::Ace => Traits {
                 most_pitch: 1.0,
@@ -58,8 +75,55 @@ impl Skill {
                 decoy_chance: 0.05,
                 gun_meters: 1_000.0,
                 gun_radians: 0.015,
+                moves: &[Move::Brake, Move::Break, Move::Dive, Move::YoYo],
             },
         }
+    }
+}
+
+impl Move {
+    /// Whether this is the moment for it.
+    fn is_due(self, own: &Motion, foe: &Motion) -> bool {
+        let away = foe.position - own.position;
+        let meters = away.length();
+        let to_foe = away.normalize_or(Vec3::NEG_Z);
+        let (own_nose, foe_nose) = (own.attitude * Vec3::NEG_Z, foe.attitude * Vec3::NEG_Z);
+        // It is behind, and looks this way
+        let is_chased = own_nose.dot(to_foe) < -0.3 && foe_nose.dot(-to_foe) > 0.85;
+        let closing = (own.velocity - foe.velocity).dot(to_foe);
+
+        match self {
+            Self::Brake => is_chased && meters < PASSED_WITHIN_METERS && closing > 15.0,
+            Self::Break => is_chased && meters < CHASED_WITHIN_METERS,
+            Self::Dive => {
+                own.velocity.length() < SLOW_SPEED && own.position.y > LOWEST_METERS * 2.0 && meters > 600.0
+            }
+            Self::YoYo => {
+                let is_crossing = foe_nose.dot(to_foe).abs() < 0.7;
+
+                closing > 90.0 && meters < YO_YO_WITHIN_METERS && is_crossing && own_nose.dot(to_foe) > 0.5
+            }
+        }
+    }
+
+    /// Where it leads, a unit vector.
+    fn course(self, own: &Motion, foe: &Motion) -> Vec3 {
+        let to_foe = (foe.position - own.position).normalize_or(Vec3::NEG_Z);
+        let level = own.velocity.with_y(0.0).normalize_or(Vec3::NEG_Z);
+        let course = match self {
+            // The side that its wings already lean to: rolling over takes too long
+            Self::Break | Self::Brake => {
+                let lift = own.attitude * Vec3::Y;
+                let across = lift - to_foe * lift.dot(to_foe);
+
+                across.normalize_or(level) + to_foe * 0.4 + Vec3::NEG_Y * 0.15
+            }
+            // Behind it, and over it
+            Self::YoYo => to_foe - foe.velocity.normalize_or(Vec3::ZERO) * 0.35 + Vec3::Y * 0.55,
+            Self::Dive => to_foe.with_y(0.0).normalize_or(level) + Vec3::NEG_Y * 0.35,
+        };
+
+        course.normalize_or(level)
     }
 }
 
@@ -69,6 +133,12 @@ const LOOKS_AHEAD_SECONDS: f32 = 6.0;
 const SHORT_RANGE_WITHIN_METERS: f32 = 3_500.0;
 const FEARS_MISSILES_WITHIN_METERS: f32 = 3_000.0;
 const CORNER_SPEED: f32 = 190.0;
+/// Slower than this it has to dive to turn at all.
+const SLOW_SPEED: f32 = 135.0;
+/// Somebody behind is a threat within this, and so near that they may shoot past.
+const CHASED_WITHIN_METERS: f32 = 1_800.0;
+const PASSED_WITHIN_METERS: f32 = 550.0;
+const YO_YO_WITHIN_METERS: f32 = 1_200.0;
 
 pub struct Bot {
     side: Side,
@@ -76,6 +146,8 @@ pub struct Bot {
     random: Random,
     /// Where it wants to go, a unit vector
     course: Vec3,
+    /// The move that it is in, if it is in one
+    in_move: Option<Move>,
     steps_to_thought: u32,
     seconds_to_launch: f32,
     /// Where it last saw the other one
@@ -89,6 +161,7 @@ impl Bot {
             traits: skill.traits(),
             random: Random::new(seed),
             course: Vec3::ZERO,
+            in_move: None,
             steps_to_thought: 0,
             seconds_to_launch: 2.0,
             last_seen: Vec3::Y * 4_000.0,
@@ -121,6 +194,7 @@ impl Bot {
 
     fn think(&mut self, view: &View) -> Vec3 {
         let own = &view.you.motion;
+        self.in_move = None;
 
         if let Some(foe) = &view.foe {
             self.last_seen = foe.motion.position;
@@ -151,6 +225,13 @@ impl Bot {
 
         match &view.foe {
             Some(foe) => {
+                self.in_move =
+                    self.traits.moves.iter().copied().find(|a_move| a_move.is_due(own, &foe.motion));
+
+                if let Some(a_move) = self.in_move {
+                    return a_move.course(own, &foe.motion);
+                }
+
                 let away = foe.motion.position - own.position;
                 let seconds = away.length() / (MUZZLE_METERS_PER_SECOND + own.velocity.length());
 
@@ -166,7 +247,13 @@ impl Bot {
         let to_course = own.attitude.inverse() * self.course;
         let off_nose = acosf((-to_course.z).clamp(-1.0, 1.0));
         let speed = own.velocity.length();
-        let throttle = if off_nose > 0.5 && speed > CORNER_SPEED * 1.4 { 0.7 } else { 1.05 };
+        let is_braking = self.in_move == Some(Move::Brake);
+        let airbrake = f32::from(is_braking);
+        let throttle = match () {
+            () if is_braking => 0.0,
+            () if off_nose > 0.5 && speed > CORNER_SPEED * 1.4 => 0.7,
+            () => 1.05,
+        };
         let is_firing = view.foe.as_ref().is_some_and(|foe| {
             foe.motion.position.distance(own.position) < self.traits.gun_meters
                 && off_nose < self.traits.gun_radians
@@ -177,7 +264,7 @@ impl Bot {
             let (pitch, yaw) = (to_course.y * 6.0, to_course.x * 6.0);
             let level = own.attitude.inverse() * Vec3::Y;
 
-            return Controls { pitch, yaw, roll: level.x * 0.3, throttle, airbrake: 0.0, is_firing };
+            return Controls { pitch, yaw, roll: level.x * 0.3, throttle, airbrake, is_firing };
         }
 
         let bank_off = atan2f(to_course.x, to_course.y);
@@ -188,7 +275,7 @@ impl Bot {
             roll: (bank_off * 1.4).clamp(-1.0, 1.0),
             yaw: 0.0,
             throttle,
-            airbrake: 0.0,
+            airbrake,
             is_firing,
         }
     }
@@ -277,6 +364,53 @@ mod tests {
 
         println!("ace {}, rookie {}", wins[0], wins[1]);
         assert!(wins[0] > wins[1] * 2, "{wins:?}");
+    }
+
+    #[test]
+    fn a_trained_pilot_beats_one_who_only_points() {
+        let mut wins = [0; 2];
+
+        for seed in 0..80 {
+            let is_swapped = seed % 2 == 1;
+            let skills = if is_swapped { [Skill::Veteran, Skill::Ace] } else { [Skill::Ace, Skill::Veteran] };
+            let ace = if is_swapped { Side::Two } else { Side::One };
+
+            if let Some(winner) = play(skills, seed).0.winner {
+                wins[usize::from(winner != ace)] += 1;
+            }
+        }
+
+        println!("ace {}, veteran {}", wins[0], wins[1]);
+        assert!(wins[0] > wins[1] * 5 / 4, "{wins:?}");
+    }
+
+    /// A jet at 4 km that flies the way it points.
+    fn flying(place: Vec3, nose: Vec3, speed: f32) -> Motion {
+        Motion {
+            position: place + Vec3::Y * 4_000.0,
+            velocity: nose * speed,
+            attitude: Quat::from_rotation_arc(Vec3::NEG_Z, nose),
+            throttle: 1.0,
+        }
+    }
+
+    #[test]
+    fn knows_the_moment_for_each_move() {
+        let own = flying(Vec3::ZERO, Vec3::NEG_Z, 220.0);
+        let due = |own: &Motion, foe: Motion| {
+            Skill::Ace.traits().moves.iter().copied().find(|a_move| a_move.is_due(own, &foe))
+        };
+        let behind = |meters: f32, speed: f32| flying(Vec3::Z * meters, Vec3::NEG_Z, speed);
+
+        assert_eq!(due(&own, behind(1_000.0, 230.0)), Some(Move::Break));
+        assert_eq!(due(&own, behind(300.0, 280.0)), Some(Move::Brake));
+        assert_eq!(due(&own, flying(Vec3::NEG_Z * 800.0, Vec3::X, 180.0)), Some(Move::YoYo));
+        assert_eq!(due(&own, flying(Vec3::NEG_Z * 2_500.0, Vec3::Z, 220.0)), None);
+
+        let slow = flying(Vec3::ZERO, Vec3::NEG_Z, 110.0);
+        assert_eq!(due(&slow, flying(Vec3::NEG_Z * 2_500.0, Vec3::Z, 220.0)), Some(Move::Dive));
+        assert!(Move::Dive.course(&slow, &behind(3_000.0, 200.0)).y < 0.0);
+        assert!(Move::YoYo.course(&own, &flying(Vec3::NEG_Z * 800.0, Vec3::X, 180.0)).y > 0.2);
     }
 
     #[test]

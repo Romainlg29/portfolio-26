@@ -20,6 +20,25 @@ export const particleKinds = {
     color: [6, 4, 2],
     glow: 1,
   },
+  /** What a hard turn wrings out of the air over the wings */
+  wingVapour: {
+    lifeSeconds: 0.22,
+    meters: 2.6,
+    growth: 5,
+    drag: 0.4,
+    lengthMeters: 0,
+    color: [1.5, 1.6, 1.72],
+    glow: 0,
+  },
+  tipVapour: {
+    lifeSeconds: 1.1,
+    meters: 0.35,
+    growth: 0.9,
+    drag: 0.8,
+    lengthMeters: 12,
+    color: [1.7, 1.78, 1.88],
+    glow: 0,
+  },
   smoke: {
     lifeSeconds: 8,
     meters: 4,
