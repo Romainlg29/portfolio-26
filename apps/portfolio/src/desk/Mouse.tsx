@@ -1,6 +1,6 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useEffect } from "react";
-import { useInstance } from "@/scene/useInstance";
+import { useInstance } from "@aeronautic/core/react";
 import { playCue } from "@/sound/cues";
 import { MOUSE_AT } from "@/sound/places";
 import { useDesk } from "./deskContext";

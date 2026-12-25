@@ -14,7 +14,7 @@ import { Console } from "@/consoles/Console";
 import { placeScreen, useDesk } from "@/desk";
 import { warmUp } from "@/loading";
 import { compilePasses } from "@/scene/rehearse";
-import { useInstance } from "@/scene/useInstance";
+import { useInstance } from "@aeronautic/core/react";
 import {
   engineReadings,
   type EngineSide,

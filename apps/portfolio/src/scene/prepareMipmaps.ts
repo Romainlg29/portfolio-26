@@ -9,7 +9,7 @@ const FORMATS = [
 ] as const;
 const DIMENSION = "2d-array";
 
-/** The part of three 0.186's WebGPU backend that draws mipmaps. */
+/** The part of three 0.187's WebGPU backend that draws mipmaps. */
 type MipmapPasses = {
   mipmapShaderModule: GPUShaderModule;
   transferPipelines: Record<string, GPURenderPipeline>;

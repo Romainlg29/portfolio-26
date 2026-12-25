@@ -11,7 +11,7 @@ import {
 } from "react";
 import { AgXToneMapping } from "three";
 import { useQuality } from "@/quality";
-import { useInstance } from "@/scene/useInstance";
+import { useInstance } from "@aeronautic/core/react";
 import type { Dogfight } from "./combat/Dogfight";
 import { loadDogfight } from "./combat/loadDogfight";
 import { useDogfight } from "./combat/useDogfight";

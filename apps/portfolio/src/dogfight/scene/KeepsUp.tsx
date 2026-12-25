@@ -1,6 +1,6 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useRef } from "react";
-import { useInstance } from "@/scene/useInstance";
+import { useInstance } from "@aeronautic/core/react";
 import { AT_ONCE } from "./frames";
 import { PictureScale } from "./PictureScale";
 

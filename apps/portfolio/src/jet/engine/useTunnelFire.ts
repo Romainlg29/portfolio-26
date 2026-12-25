@@ -7,7 +7,7 @@ import {
   warmthOf,
 } from "@/hangar";
 import { isCalm } from "@/scene/isCalm";
-import { useInstance } from "@/scene/useInstance";
+import { useInstance } from "@aeronautic/core/react";
 import { engineReadings, useEngines } from "../engines";
 import { FlameFronts } from "./flameFront";
 import { LightUp } from "./lightUp";

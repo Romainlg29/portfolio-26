@@ -1,8 +1,8 @@
 import { Flight } from "@aeronautic/core";
 import {
   Airframe,
-  Cockpit,
-  Elevons,
+  AirframeCockpit,
+  AirframeElevons,
   useAirframe,
 } from "@aeronautic/controls/react";
 import { useFrame } from "@react-three/fiber";
@@ -11,7 +11,7 @@ import type { Group, Mesh } from "three";
 import { loadJet } from "@/jet/jetModels";
 import { showParts } from "@/jet/visibleParts";
 import { useQuality } from "@/quality";
-import { useInstance } from "@/scene/useInstance";
+import { useInstance } from "@aeronautic/core/react";
 import type { Combat } from "../combat/Combat";
 import { AT_ONCE } from "./frames";
 import { TacticalScreen } from "./TacticalScreen";
@@ -39,7 +39,7 @@ const Screen: FC<{ mesh: Mesh; combat: Combat }> = ({ mesh, combat }) => {
 
 /** The main screen, once the jet it is in is there. */
 const MainScreen: FC<{ combat: Combat }> = ({ combat }) => {
-  const mesh = useAirframe()?.root.getObjectByName(SCREEN) as Mesh | undefined;
+  const mesh = useAirframe().root.getObjectByName(SCREEN) as Mesh | undefined;
 
   return mesh ? <Screen mesh={mesh} combat={combat} /> : null;
 };
@@ -49,7 +49,7 @@ const SeatView: FC = () => {
   const rig = useAirframe();
 
   useLayoutEffect(() => {
-    if (rig) showParts(rig.root, SEEN_FROM_THE_SEAT);
+    showParts(rig.root, SEEN_FROM_THE_SEAT);
   }, [rig]);
 
   return null;
@@ -79,11 +79,11 @@ export const PilotJet: FC<{ combat: Combat }> = ({ combat }) => {
       <Airframe
         object={model.scene}
         animations={model.animations}
-        source={flight}
+        flight={flight}
       >
         <primitive object={model.scene} />
-        <Cockpit />
-        <Elevons />
+        <AirframeCockpit />
+        <AirframeElevons />
         <SeatView />
         <MainScreen combat={combat} />
       </Airframe>

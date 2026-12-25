@@ -5,7 +5,7 @@ import type { Box3, Mesh, Object3D, Vector3 } from "three";
 import { useJetSide } from "@/camera/jetSide";
 import { loadFirstJet } from "@/jet/jetModels";
 import { navigate, useRoute } from "@/router";
-import { useInstance } from "@/scene/useInstance";
+import { useInstance } from "@aeronautic/core/react";
 import { BoxTarget } from "./BoxTarget";
 import { type OutlineName, placeOutline } from "./outlined";
 import { boxesOf, furthestPoints } from "./partBoxes";
@@ -79,14 +79,13 @@ const JetPart: FC<PartProps> = ({ name, node, light, cellMeters, path }) => {
 
 /** What answers on the jet: all of it from the desk, its canopy beside it. */
 export const JetTargets: FC = () => {
-  const root = useAirframe()?.root;
-  const canopy = root?.getObjectByName(CANOPY);
+  const root = useAirframe().root;
+  const canopy = root.getObjectByName(CANOPY);
   const { scene } = use(loadFirstJet());
   const { station } = useRoute();
   const side = useJetSide((state) => state.side);
 
   return (
-    root &&
     canopy && (
       <>
         <JetPart

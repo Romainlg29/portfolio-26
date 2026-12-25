@@ -16,7 +16,7 @@ import { flight, useJetSettings } from "../settings";
 import { type Group, groups, type Slider, ways } from "./benchControls";
 import { focusControl, type GroupId, leaveControl, useBench } from "./useBench";
 
-const FOLLOW = { hz: 10 };
+const FOLLOW = { maximumHertz: 10 };
 
 /** Marks a control on the screen while its twin on the page has the focus. */
 const useMark = (group: GroupId | null, id: string) =>

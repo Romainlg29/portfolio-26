@@ -1,5 +1,5 @@
 import { Lights } from "@aeronautic/lights";
-import { Object3D, PerspectiveCamera } from "three";
+import { PerspectiveCamera } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { describe, expect, it } from "vitest";
 import { FloorStreaks, LAMP_STRETCH } from "@/hangar/FloorStreaks";
@@ -22,15 +22,13 @@ const createRenderer = (width: number, height: number) => {
   return renderer as typeof renderer & WebGPURenderer;
 };
 
-const createLamps = (view: LampView): Lights => {
-  const lights = new Lights({
-    airframe: { beams: [{ at: new Object3D(), lamp: "landing" }] },
-    switches: { landing: false },
-  });
+const createLamps = (view: LampView) => {
+  const lights = new Lights();
+  const beam = lights.addLandingLight({ at: [0, 0, 0], on: false });
 
   view.scene.add(lights.volumes);
 
-  return lights;
+  return { lights, beam };
 };
 
 describe("the lamps' picture", () => {
@@ -38,41 +36,42 @@ describe("the lamps' picture", () => {
     const renderer = createRenderer(1280, 720);
     const camera = new PerspectiveCamera();
     const view = new LampView();
-    const lights = createLamps(view);
+    const { beam } = createLamps(view);
 
-    view.update(renderer, camera, lights, 1);
-    view.update(renderer, camera, lights, 1);
+    view.update(renderer, camera, 1);
+    view.update(renderer, camera, 1);
     expect(renderer.drawCount).toBe(1);
 
-    lights.updateSwitches({ landing: true });
-    view.update(renderer, camera, lights, 1);
+    beam.on = true;
+    view.touch();
+    view.update(renderer, camera, 1);
     expect(renderer.drawCount).toBe(2);
 
-    view.update(renderer, camera, lights, 2);
-    view.update(renderer, camera, lights, 2);
+    view.update(renderer, camera, 2);
+    view.update(renderer, camera, 2);
     expect(renderer.drawCount).toBe(3);
   });
 
   it("has a beam in the very frame that switches it on", () => {
     const view = new LampView();
-    const lights = createLamps(view);
-    const beam = lights.volumes.children.find(
+    const { lights, beam } = createLamps(view);
+    const cone = lights.volumes.children.find(
       ({ name }) => name === "LightsBeam",
     )!;
 
     // As aeronautic leaves a beam that is off
-    beam.visible = false;
-    lights.updateSwitches({ landing: true });
-    view.update(createRenderer(1280, 720), new PerspectiveCamera(), lights, 1);
+    cone.visible = false;
+    beam.on = true;
+    view.touch();
+    view.update(createRenderer(1280, 720), new PerspectiveCamera(), 1);
 
-    expect(beam.visible).toBe(true);
+    expect(cone.visible).toBe(true);
   });
 
   it("does not grow with the window past what a lamp's disc needs", () => {
     const view = new LampView();
-    const lights = createLamps(view);
 
-    view.update(createRenderer(5120, 2880), new PerspectiveCamera(), lights, 1);
+    view.update(createRenderer(5120, 2880), new PerspectiveCamera(), 1);
 
     expect([view.target.width, view.target.height]).toEqual([960, 540]);
   });

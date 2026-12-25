@@ -7,9 +7,9 @@ import { useQuality } from "@/quality";
 /** The model's exhausts look into their engines. */
 const AFT = [0, 0, -1] as const;
 const EXHAUSTS = ["FX_Exhaust_L", "FX_Exhaust_R"] as const;
-const NOZZLE = { nozzleRadiusM: 0.36, pressureRatio: 1.5 };
+const NOZZLE = { nozzleRadiusMeters: 0.36, pressureRatio: 1.5 };
 /** Under full daylight a flame has to hold its own. */
-const PROFILE = { exposure: 60 };
+const EXPOSURE = 60;
 const DETAIL_METERS = 150;
 const CHEAP_METERS = 500;
 
@@ -21,22 +21,21 @@ export const Reheat: FC<{ flight: Flight }> = ({ flight }) => {
   return (
     <AfterburnerBatch
       preset="afterburner"
-      profile={PROFILE}
+      exposure={EXPOSURE}
       quality={tier === "high" ? "medium" : "low"}
       haze={false}
-      source={flight}
-      detailDistanceM={DETAIL_METERS}
-      cheapDistanceM={CHEAP_METERS}
+      flight={flight}
+      detailDistanceMeters={DETAIL_METERS}
+      cheapDistanceMeters={CHEAP_METERS}
     >
-      {rig &&
-        EXHAUSTS.map((name) => (
-          <Afterburner
-            key={name}
-            target={rig.root.getObjectByName(name) ?? null}
-            direction={AFT}
-            params={NOZZLE}
-          />
-        ))}
+      {EXHAUSTS.map((name) => (
+        <Afterburner
+          key={name}
+          target={rig.root.getObjectByName(name) ?? null}
+          direction={AFT}
+          {...NOZZLE}
+        />
+      ))}
     </AfterburnerBatch>
   );
 };

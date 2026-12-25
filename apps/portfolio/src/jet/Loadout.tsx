@@ -70,10 +70,10 @@ export const Loadout: FC = () => {
   const isInCockpit = useRoute().station === "cockpit";
   const assignment = useLoadout((state) => state.assignment);
   const arePylonsFitted = useLoadout((state) => state.arePylonsFitted);
-  const jet: Object3D | null = rig?.root ?? null;
+  const jet: Object3D = rig.root;
 
   useEffect(() => {
-    if (!rack || !jet) return;
+    if (!rack) return;
 
     rack.moveTo(jet);
     rack.hang(assignment, arePylonsFitted);
@@ -82,7 +82,7 @@ export const Loadout: FC = () => {
   }, [rack, jet, assignment, arePylonsFitted, reflection, invalidate]);
 
   useEffect(() => {
-    if (!rig || !rack) return;
+    if (!rack) return;
 
     // What opens on it may have moved before it came
     rack.bay.visible = isPartSeen(rack.bay.name, openingsOf(rig, isInCockpit));

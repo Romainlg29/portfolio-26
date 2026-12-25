@@ -4,7 +4,7 @@ import { furthestPoints, placeOutline, useHoverOutline } from "@/access";
 import { showGroup } from "@/jet/bench/useBench";
 import { areEnginesOn, switchEverything } from "@/jet/power";
 import { navigate } from "@/router";
-import { useInstance } from "@/scene/useInstance";
+import { useInstance } from "@aeronautic/core/react";
 import { playCue } from "@/sound/cues";
 import { RED_BUTTON_AT } from "@/sound/places";
 import { ButtonRig } from "./ButtonRig";

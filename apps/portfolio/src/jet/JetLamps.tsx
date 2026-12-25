@@ -1,58 +1,101 @@
-import type { ControlRig } from "@aeronautic/controls";
+import type { Airframe } from "@aeronautic/controls";
 import { useAirframe } from "@aeronautic/controls/react";
-import { exposure_ev100 } from "@aeronautic/lights";
-import { Lights, type LightsHandle } from "@aeronautic/lights/react";
+import { exposureEv100 } from "@aeronautic/lights";
+import {
+  AntiCollisionLight,
+  LandingLight,
+  Lights,
+  type LightsHandle,
+  NavigationLight,
+} from "@aeronautic/lights/react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useLayoutEffect, useMemo, useState } from "react";
-import type { PerspectiveCamera } from "three";
+import type { Object3D, PerspectiveCamera } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { useFloorReflection, WINDOW_LAYER } from "@/hangar";
-import { useInstance } from "@/scene/useInstance";
+import { useInstance } from "@aeronautic/core/react";
 import { USUAL_SHARE } from "./cockpit/lightSwitches";
 import { useCockpit } from "./cockpit/useCockpit";
 import { LampView } from "./LampView";
 import { useJetSettings } from "./settings";
-import { useFlashing } from "./useFlashing";
+import { FLASH, useFlashing } from "./useFlashing";
 import { useLampDepth } from "./useLampDepth";
 import { useReadyLamps } from "./useReadyLamps";
 
-/** None lights the scene: the hangar's light is baked, and stays so. */
-const ILLUMINATE = { navigation: false, anticollision: false, beams: false };
-
 /** The eye in a hangar whose strips are on, and not on a dark ramp. */
-const LOOK = { exposure: exposure_ev100(5.5) };
+const EXPOSURE = exposureEv100(5.5);
 
-/** The lamps the model marks, for aeronautic's lights to be put on. */
-const lampsOf = (rig: ControlRig) => {
-  const at = (name: string) =>
-    rig.root.getObjectByName(`LIGHT_${name}_Anchor`)!;
+/**
+ * Its clock stopped at the first instant of a flash, a beacon is lit whenever
+ * it is switched on.
+ */
+const TIME_SCALE = 0;
 
-  return {
-    navigation: [
-      { side: "left", at: at("Nav_L") },
-      { side: "right", at: at("Nav_R") },
-      { side: "aft", at: at("Nav_Tail_C") },
-    ],
-    anticollision: [
-      { at: at("Strobe_Top_C"), color: "white" },
-      { at: at("Strobe_Bottom_C"), color: "red" },
-    ],
-    beams: [
-      { at: at("Landing_C"), lamp: "landing", onGear: true },
-      { at: at("Taxi_C"), lamp: "taxi", onGear: true },
-    ],
-  } as const;
-};
+const POSITIONS = [
+  { side: "left", name: "Nav_L" },
+  { side: "right", name: "Nav_R" },
+  { side: "aft", name: "Nav_Tail_C" },
+] as const;
+const BEACONS = [
+  { color: "white", name: "Strobe_Top_C" },
+  { color: "red", name: "Strobe_Bottom_C" },
+] as const;
+const BEAMS = [
+  { lamp: "landing", name: "Landing_C" },
+  { lamp: "taxi", name: "Taxi_C" },
+] as const;
+
+/** Where the model marks a lamp, for aeronautic's to be put on. */
+const markOf = (rig: Airframe, name: string): Object3D | undefined =>
+  rig.root.getObjectByName(`LIGHT_${name}_Anchor`);
 
 /** How bright the position lights are, by their knob in the cockpit. */
-const useNavigationDials = () => {
-  const share = useCockpit(({ knobs }) => knobs["navigation-light"] ?? 0);
-  const scale = share / USUAL_SHARE;
+const useNavigationScale = (): number =>
+  useCockpit(({ knobs }) => knobs["navigation-light"] ?? 0) / USUAL_SHARE;
 
-  return useMemo(() => ({ scale }), [scale]);
+/** Every lamp of a jet, on where its model marks it. */
+const Lamps: FC<{
+  airframe: Airframe;
+  isFlashing: boolean;
+  /** How bright the position lights are */
+  scale: number;
+}> = ({ airframe, isFlashing, scale }) => {
+  const { navigation, landing } = useJetSettings((state) => state.lights);
+
+  return (
+    <>
+      {POSITIONS.map(({ side, name }) => (
+        <NavigationLight
+          key={side}
+          side={side}
+          target={markOf(airframe, name)}
+          on={navigation}
+          intensityScale={scale}
+        />
+      ))}
+      {BEACONS.map(({ color, name }) => (
+        <AntiCollisionLight
+          key={color}
+          color={color}
+          target={markOf(airframe, name)}
+          on={isFlashing}
+          {...FLASH}
+        />
+      ))}
+      {BEAMS.map(({ lamp, name }) => (
+        <LandingLight
+          key={lamp}
+          lamp={lamp}
+          target={markOf(airframe, name)}
+          on={landing}
+          onGear
+        />
+      ))}
+    </>
+  );
 };
 
-/** The lamps themselves, and what of their code is not fetched at first. */
+/** The lamps, and what of their code is not fetched at first. */
 export const JetLamps: FC = () => {
   const rig = useAirframe();
   const camera = useThree((state) => state.camera);
@@ -63,49 +106,44 @@ export const JetLamps: FC = () => {
   const depth = useLampDepth();
   const view = useInstance(() => new LampView(), []);
   const pass = useMemo(() => view.passBehind(depth.texture), [view, depth]);
-  const lamps = useMemo(
-    () =>
-      rig?.root.getObjectByName("LIGHT_Landing_C_Anchor") ? lampsOf(rig) : null,
-    [rig],
-  );
+  const airframe = markOf(rig, "Landing_C") ? rig : null;
   const { navigation, anticollision, landing } = switched;
-  const switches = useMemo(
-    () => ({ navigation, anticollision: false, landing, taxi: landing }),
-    [navigation, landing],
-  );
-  const dials = useNavigationDials();
-  const isReady = useReadyLamps(lights, lamps, view, depth);
+  const isFlashing = useFlashing(anticollision);
+  const scale = useNavigationScale();
+  const isReady = useReadyLamps(lights, airframe, view, depth);
   const isSeen = isReady && (navigation || anticollision || landing);
 
-  useFlashing(lights, anticollision);
   useLayoutEffect(() => {
     camera.layers.enable(WINDOW_LAYER);
   }, [camera]);
-  useLayoutEffect(invalidate, [invalidate, isSeen, switches, dials]);
+  // After the lamps' own, which switch them
+  useLayoutEffect(() => {
+    view.touch();
+    invalidate();
+  }, [view, invalidate, airframe, isSeen, isFlashing, scale, switched]);
   // After the floor's own, which says whether anything has moved
   useFrame(({ gl, scene }) => {
-    if (!isSeen || !lights) return;
+    if (!isSeen) return;
 
     const renderer = gl as unknown as WebGPURenderer;
     const eye = camera as PerspectiveCamera;
 
     depth.update(renderer, scene, eye, reflection.drawCount);
-    view.update(renderer, eye, lights, reflection.drawCount);
+    view.update(renderer, eye, reflection.drawCount);
   });
 
-  return lamps === null ? null : (
+  return airframe === null ? null : (
     <>
       <primitive object={view.overlay} visible={isSeen} />
       <Lights
         ref={setLights}
-        airframe={lamps}
-        switches={switches}
-        navigation={dials}
-        illuminate={ILLUMINATE}
-        look={LOOK}
+        exposure={EXPOSURE}
+        timeScale={TIME_SCALE}
         pass={pass}
         quality="low"
-      />
+      >
+        <Lamps airframe={airframe} isFlashing={isFlashing} scale={scale} />
+      </Lights>
     </>
   );
 };

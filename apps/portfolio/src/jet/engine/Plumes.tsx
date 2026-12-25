@@ -7,7 +7,7 @@ import { useAirframe } from "@aeronautic/controls/react";
 import { type FC, useEffect, useMemo, useState } from "react";
 import { useQuality } from "@/quality";
 import { isCalm } from "@/scene/isCalm";
-import { useInstance } from "@/scene/useInstance";
+import { useInstance } from "@aeronautic/core/react";
 import { ENGINE_SIDES } from "../engines";
 import { useLampDepth } from "../useLampDepth";
 import { NozzleExits } from "./nozzleExits";
@@ -62,21 +62,21 @@ export const Plumes: FC = () => {
       <AfterburnerBatch
         ref={setBatch}
         preset="afterburner"
-        profile={PROFILE}
+        {...PROFILE}
         hooks={HOOKS}
         pass={pass}
         quality={tier}
         haze={false}
-        source={null}
-        responseS={RESPONSE_SECONDS}
+        flight={null}
+        responseSeconds={RESPONSE_SECONDS}
       >
         {ENGINE_SIDES.map((side) => (
           <Afterburner
             key={side}
             ref={exits[side].plume}
-            target={rig?.root.getObjectByName(EXHAUSTS[side]) ?? null}
+            target={rig.root.getObjectByName(EXHAUSTS[side]) ?? null}
             direction={AFT}
-            params={NOZZLE}
+            {...NOZZLE}
             throttle={0}
           />
         ))}

@@ -4,7 +4,7 @@ import type { PerspectiveCamera } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { useQuality } from "@/quality";
 import { isCalm } from "@/scene/isCalm";
-import { useInstance } from "@/scene/useInstance";
+import { useInstance } from "@aeronautic/core/react";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
 import type { HeadUpDisplay } from "../hud/HeadUpDisplay";

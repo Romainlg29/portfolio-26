@@ -1,6 +1,6 @@
 import { use, useMemo } from "react";
 import type { QualityTier } from "@/quality";
-import { useInstance } from "@/scene/useInstance";
+import { useInstance } from "@aeronautic/core/react";
 import type { Rules } from "../flight/Rules";
 import { Ground, loadPictures } from "../ground";
 import { amounts } from "./amounts";

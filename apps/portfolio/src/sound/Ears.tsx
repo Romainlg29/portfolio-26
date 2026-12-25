@@ -1,4 +1,4 @@
-import type { ControlRig } from "@aeronautic/controls";
+import type { Airframe } from "@aeronautic/controls";
 import { useAirframe } from "@aeronautic/controls/react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useEffect } from "react";
@@ -21,7 +21,7 @@ export const Ears: FC = () => {
 
 /** Where a part is, 0 to 1 of its travel. @hot */
 const readShare = (
-  rig: ControlRig,
+  rig: Airframe,
   { nodes, clip }: MovingPart,
   index: number,
 ): number => {
@@ -39,10 +39,8 @@ const readShare = (
 const LONGEST_SECONDS = 0.1;
 const SHORTEST_SECONDS = 1 / 240;
 
-const useMotions = (rig: ControlRig | null): void => {
+const useMotions = (rig: Airframe): void => {
   useEffect(() => {
-    if (!rig) return;
-
     const watch = new MotionWatch(movingParts, (part, index) =>
       readShare(rig, part, index),
     );

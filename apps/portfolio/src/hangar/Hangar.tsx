@@ -1,6 +1,6 @@
 import { type FC, type ReactNode, use, useMemo } from "react";
 import { useQuality } from "@/quality";
-import { useInstance } from "@/scene/useInstance";
+import { useInstance } from "@aeronautic/core/react";
 import { Doors } from "./Doors";
 import { Environment } from "./Environment";
 import { Floor } from "./Floor";

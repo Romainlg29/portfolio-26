@@ -16,7 +16,7 @@ import { useCockpit } from "./useCockpit";
 /** Its place in the Tab order: a panel's keys share one. */
 type KeyProps = { control: Control; tabIndex: 0 | -1 };
 
-const FOLLOW = { hz: 10 };
+const FOLLOW = { maximumHertz: 10 };
 
 /** Lights a control in the picture while its key has the focus. */
 const useFocusLight = (id: Control["id"]) =>

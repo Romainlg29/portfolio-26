@@ -1,4 +1,4 @@
-import type { ControlRig } from "@aeronautic/controls";
+import type { Airframe } from "@aeronautic/controls";
 import { useThree } from "@react-three/fiber";
 import { useEffect } from "react";
 import { useJetSettings } from "../settings";
@@ -15,7 +15,7 @@ const RATES = [
 ] as const;
 
 /** Has the cockpit's controls go where what is set puts them. */
-export const useDrives = (rig: ControlRig): void => {
+export const useDrives = (rig: Airframe): void => {
   const invalidate = useThree((state) => state.invalidate);
 
   useEffect(() => {

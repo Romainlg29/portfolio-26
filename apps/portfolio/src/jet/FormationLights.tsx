@@ -11,8 +11,6 @@ export const FormationLights: FC = () => {
   const invalidate = useThree((state) => state.invalidate);
 
   useLayoutEffect(() => {
-    if (!rig) return;
-
     lightFormation(rig.root, share);
     invalidate();
   }, [rig, share, invalidate]);

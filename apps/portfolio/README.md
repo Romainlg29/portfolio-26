@@ -374,12 +374,11 @@ it is ready, it holds the page still. So:
   new way there (another attribute, a glow, glass) wants a part in it.
   What comes later is compiled again before it is shown (`prepareJet`,
   `usePrepareOnJet`): with nothing left to make, that is its nodes only.
-- One pipeline does for all that is drawn alike, and stays (`sharePipelines`,
-  `shareBufferNames`). Three tells them apart by all the attributes there are,
-  read or not, names buffers by a count of the page's, and lets go of a pipeline
-  with its last user, just before the finer jet asks for it again. So that
-  shaders are alike, all skeletons have room for the same number of bones
-  (`joinToBones`) and all stores for as many of a kind (`MOST_OF_A_KIND`).
+- One pipeline does for all that is drawn alike, and stays (`keepPipelines`).
+  Three lets go of one with its last user, just before the finer jet asks for it
+  again. So that shaders are alike, all skeletons have room for the same number
+  of bones (`joinToBones`) and all stores for as many of a kind
+  (`MOST_OF_A_KIND`).
 - Few shaders are made. A number that differs between materials is a `uniform`,
   not a constant; every finish of the jet shares one set of nodes, which read
   the material being drawn (`JetMaterial`); a mesh without a texture reads a

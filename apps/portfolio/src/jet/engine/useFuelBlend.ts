@@ -3,7 +3,7 @@ import { useEffect, useMemo } from "react";
 import { useFloorReflection } from "@/hangar";
 import { FuelBlend } from "@/hangar/flameColors";
 import { isCalm } from "@/scene/isCalm";
-import { useInstance } from "@/scene/useInstance";
+import { useInstance } from "@aeronautic/core/react";
 import { useEngines } from "../engines";
 import { useFuel } from "../fuel";
 

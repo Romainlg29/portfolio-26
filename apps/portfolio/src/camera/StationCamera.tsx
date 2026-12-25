@@ -3,7 +3,7 @@ import { type FC, useCallback, useEffect, useLayoutEffect } from "react";
 import type { PerspectiveCamera } from "three";
 import { type PageName, useRoute } from "@/router";
 import { isCalm } from "@/scene/isCalm";
-import { useInstance } from "@/scene/useInstance";
+import { useInstance } from "@aeronautic/core/react";
 import { poseOf } from "@/stage/climbPath";
 import { Staging } from "@/stage/Staging";
 import { useAct } from "@/stage/useAct";

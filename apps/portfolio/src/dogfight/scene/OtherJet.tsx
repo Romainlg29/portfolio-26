@@ -1,9 +1,9 @@
 import { Flight } from "@aeronautic/core";
 import {
-  Airbrakes,
+  AirframeAirbrakes,
   Airframe,
-  Elevons,
-  LeadingEdgeFlaps,
+  AirframeElevons,
+  AirframeLeadingEdgeFlaps,
   useAirframe,
 } from "@aeronautic/controls/react";
 import { useFrame } from "@react-three/fiber";
@@ -11,7 +11,7 @@ import { type FC, use, useLayoutEffect, useRef, useState } from "react";
 import type { Group } from "three";
 import { loadJet } from "@/jet/jetModels";
 import { showParts } from "@/jet/visibleParts";
-import { useInstance } from "@/scene/useInstance";
+import { useInstance } from "@aeronautic/core/react";
 import type { Combat } from "../combat/Combat";
 import { useDogfight } from "../combat/useDogfight";
 import { AT_ONCE } from "./frames";
@@ -27,7 +27,7 @@ const Outside: FC = () => {
   const rig = useAirframe();
 
   useLayoutEffect(() => {
-    if (rig) showParts(rig.root, SHUT);
+    showParts(rig.root, SHUT);
   }, [rig]);
 
   return null;
@@ -48,7 +48,10 @@ export const OtherJet: FC<{ combat: Combat }> = ({ combat }) => {
   const group = useRef<Group>(null);
   const flight = useInstance(() => new Flight({ gear: 0, throttle: 0 }), []);
   const stores = useInstance(() => new OtherStores(), []);
-  const [values] = useState(() => ({ throttle: 0, airspeedMPerS: 0 }));
+  const [values] = useState(() => ({
+    throttle: 0,
+    airspeedMetersPerSecond: 0,
+  }));
 
   useFrame((_state, seconds) => {
     const { current } = group;
@@ -62,7 +65,7 @@ export const OtherJet: FC<{ combat: Combat }> = ({ combat }) => {
     current.position.copy(toFoe);
     current.quaternion.copy(foe.attitude);
     values.throttle = view.foe.throttle;
-    values.airspeedMPerS = foe.velocity.length();
+    values.airspeedMetersPerSecond = foe.velocity.length();
     flight.set(values);
     stores.show(view.foe, seconds);
   }, AT_ONCE);
@@ -72,12 +75,12 @@ export const OtherJet: FC<{ combat: Combat }> = ({ combat }) => {
       <Airframe
         object={model.scene}
         animations={model.animations}
-        source={flight}
+        flight={flight}
       >
         <primitive object={model.scene} />
-        <Elevons />
-        <LeadingEdgeFlaps />
-        <Airbrakes />
+        <AirframeElevons />
+        <AirframeLeadingEdgeFlaps />
+        <AirframeAirbrakes />
         <Outside />
         <Reheat flight={flight} />
       </Airframe>
