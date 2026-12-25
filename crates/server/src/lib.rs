@@ -3,6 +3,7 @@ pub mod api;
 mod arena;
 mod callsign;
 pub mod guard;
+mod hands;
 pub mod lobby;
 mod protocol;
 mod queue;

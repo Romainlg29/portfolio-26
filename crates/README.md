@@ -1,12 +1,13 @@
 # The dogfight
 
-Two crates in the image of `cats`: rules that know nothing of a network, and a
-server that runs them.
+Three crates in the image of `cats`: rules that know nothing of a network, a server
+that runs them, and the same rules for the page.
 
 | Folder   | What it holds                                                                   |
 | -------- | ------------------------------------------------------------------------------- |
 | `combat` | The fight: flight, sensors, missiles, gun, decoys, a bot, and what a pilot sees |
 | `server` | Pilots, the ranked queue, invitations, running fights, ratings (axum, SQLite)   |
+| `page`   | `combat` as WebAssembly, for `apps/portfolio/src/dogfight` (`pnpm rules` there) |
 
 ```sh
 cargo run                       # on port 8788, with its pilots in ./data
@@ -24,7 +25,9 @@ while nothing aboard sees it, so a changed page finds out no more than an honest
 
 `combat` compiles to `wasm32-unknown-unknown` and works out its sines itself, so that a
 page can fly its own jet ahead of the server by the same rules, and correct it by
-`acknowledged`. That is still to be written, and without it a cockpit feels the delay.
+`acknowledged`. For the two to agree, a fight flies one step by each `controls` it gets:
+`hands.rs` keeps those that come early for the next step, as a line never brings them
+evenly, and lets go of some when too many wait.
 
 ## The flight
 
@@ -41,6 +44,8 @@ radius.
   seeing the target until the last 3.5 km. Hides from it: flying square to it, with decoys.
 - **Short range missile:** needs the infrared, and a lock of 0.8 s. Then finds its way by
   itself. Decoys work, but hardly in reheat.
+- **Launch:** from the hardpoint it hung at, where the site's model has it
+  (`Hardpoint::place`). It is pushed down, and its motor burns once it is some 4 m below.
 - **Gun:** 180 rounds, which take their time: aim ahead.
 - **Pylons**, or a bay that has just launched, more than double the range at which a
   radar sees the jet.
@@ -68,7 +73,7 @@ JSON over `/v1/play`. `protocol.rs` is the truth of it.
 | `queue`, `host`, `train { skill }`, `join { code }`, each `{ loadout }` | `skill` is `rookie`, `veteran` or `ace`                   |
 | `cancel`                                                                | Neither waits nor hosts any more                          |
 | `ready`                                                                 | It can show the fight, which begins 4 s after both can    |
-| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring }`   | Whenever they change, sixty times a second at most        |
+| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring }`   | One for each step that the page flies, sixty a second     |
 | `switchWeapon`, `launch`, `releaseDecoy`, `leave`, `rename`             |                                                           |
 | `here`                                                                  | Once a minute, if there is nothing else, or it is cut off |
 

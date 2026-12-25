@@ -1,0 +1,251 @@
+import { Vector3 } from "three";
+import { type Ahead, Follower } from "../flight/Follower";
+import { OwnJet, STEP_SECONDS } from "../flight/OwnJet";
+import type { Rules } from "../flight/Rules";
+import type { Action, PilotInput } from "../input/PilotInput";
+import type { Line } from "../net/Line";
+import type {
+  FightEvent,
+  Loadout,
+  Matched,
+  PilotMessage,
+  SeenMissile,
+  Side,
+  View,
+} from "../net/messages";
+import { HeadLook } from "./HeadLook";
+
+/** A missile in the air, as it is shown. */
+export type FlyingMissile = {
+  readonly follower: Follower;
+  readonly kind: SeenMissile["kind"];
+  readonly isYours: boolean;
+  isGuided: boolean | null;
+  /** Whether it leaves smoke */
+  isBurning: boolean;
+};
+
+type FightListener = (event: FightEvent, combat: Combat) => void;
+
+type ControlsMessage = Extract<PilotMessage, { type: "controls" }>;
+
+/**
+ * One fight as the page has it: what the pilot does goes out, what the server
+ * says comes in, and each frame says where everything is to be shown. It is
+ * read by the scene, the head-up display and the sounds, which it does not know.
+ */
+export class Combat {
+  readonly own: OwnJet;
+  readonly foe = new Follower();
+  readonly missiles = new Map<number, FlyingMissile>();
+  readonly head = new HeadLook();
+  readonly input: PilotInput;
+  /** From the visitor's jet to the other one */
+  readonly toFoe = new Vector3();
+  side: Side = "one";
+  arenaMeters = 0;
+  /** The last word of the server, or null before the first */
+  view: View | null = null;
+
+  protected readonly _rules: Rules;
+  protected readonly _line: Line;
+  protected readonly _listeners = new Set<FightListener>();
+  protected readonly _message: ControlsMessage;
+  protected _loadout: Loadout | null = null;
+  /** What hangs there by the last word, or null before the first */
+  protected _stores: string | null = null;
+  protected _fight: number | null = null;
+  protected _seconds = 0;
+
+  constructor(rules: Rules, line: Line, input: PilotInput) {
+    this._rules = rules;
+    this._line = line;
+    this.own = new OwnJet(rules);
+    this.input = input;
+    this._message = { type: "controls", number: 0, ...input.controls };
+  }
+
+  /** Calls back for each launch, hit and decoy. Returns how to stop. */
+  onEvent(listener: FightListener): () => void {
+    this._listeners.add(listener);
+
+    return () => void this._listeners.delete(listener);
+  }
+
+  /** A fight begins, or goes on after the line was cut. */
+  begin(matched: Matched, loadout: Loadout): void {
+    const { fight, side, arenaMeters, isResumed } = matched;
+
+    this._fight = fight;
+    this._loadout = loadout;
+    this._stores = null;
+    this.side = side;
+    this.arenaMeters = arenaMeters;
+    this.view = null;
+    this.own.reset();
+    this.foe.lose();
+    this.missiles.clear();
+    if (!isResumed) {
+      this.head.reset();
+      this.input.release();
+    }
+  }
+
+  /** Has the fight begin, once the page can show it. */
+  beReady(): void {
+    this._line.send({ type: "ready" });
+  }
+
+  end(): void {
+    this._fight = null;
+  }
+
+  /** Takes in what the server says of the fight. */
+  take(view: View): void {
+    // One of the fight before can still be on its way
+    if (view.fight !== this._fight) return;
+
+    const share = this._seconds / STEP_SECONDS;
+    const beforeSeconds = this._aheadSeconds(share);
+
+    this.view = view;
+    this._hang(view.you.stores);
+    this.own.correct(view);
+    this._see(view, { beforeSeconds, seconds: this._aheadSeconds(share) });
+  }
+
+  tell(events: readonly FightEvent[]): void {
+    for (const event of events) {
+      for (const listener of this._listeners) listener(event, this);
+    }
+  }
+
+  act(action: Exclude<Action, "openMenu">): void {
+    if (action === "lookAtFoe") {
+      this.head.isOnFoe = !this.head.isOnFoe;
+      this.head.center();
+    } else {
+      this._line.send({ type: action });
+    }
+  }
+
+  /**
+   * Goes on by a frame.
+   * @param seconds Not long: each step in them is flown and told
+   * @hot
+   */
+  advance(seconds: number): void {
+    const { input, own, head } = this;
+
+    if (this._fight === null) return;
+
+    input.read(seconds);
+    this._seconds += seconds;
+    while (this._seconds >= STEP_SECONDS) {
+      this._seconds -= STEP_SECONDS;
+      this._step();
+    }
+    // The first steps are flown before there is a word of the fight
+    if (!this.view) return;
+
+    const share = this._seconds / STEP_SECONDS;
+
+    own.show(share, seconds);
+    this._showOthers(share, seconds);
+    this.toFoe.subVectors(this.foe.position, own.position);
+    head.turn(
+      input.demand,
+      own.attitude,
+      this.view.foe ? this.toFoe : null,
+      seconds,
+    );
+  }
+
+  /**
+   * Flies on by itself, straight and level, while there is no fight.
+   * @hot
+   */
+  coast(seconds: number): void {
+    const { own, foe, head, input } = this;
+
+    own.coast(seconds);
+    foe.position.addScaledVector(foe.velocity, seconds);
+    this.toFoe.subVectors(foe.position, own.position);
+    head.turn(input.demand, own.attitude, null, seconds);
+  }
+
+  /** @hot */
+  protected _step(): void {
+    const { input, own, _message: message } = this;
+
+    message.number = own.step(input.controls);
+    Object.assign(message, input.controls);
+    this._line.send(message);
+  }
+
+  /**
+   * How far ahead of the last view the visitor's jet is shown.
+   * @hot
+   */
+  protected _aheadSeconds(share: number): number {
+    const { view, own } = this;
+
+    if (view?.phase !== "live") return 0;
+
+    const steps = own.number - view.you.acknowledged - 1 + share;
+
+    // Its jet is shown on the way to its last step: just before a view at times
+    return Math.max(steps, -1) * STEP_SECONDS;
+  }
+
+  /** @hot */
+  protected _showOthers(share: number, seconds: number): void {
+    const aheadSeconds = this._aheadSeconds(share);
+
+    if (this.view?.foe) this.foe.show(aheadSeconds, seconds);
+    for (const { follower } of this.missiles.values()) {
+      follower.show(aheadSeconds, seconds);
+    }
+  }
+
+  protected _see({ foe, missiles, step }: View, ahead: Ahead): void {
+    if (foe) this.foe.see(foe, step, ahead);
+    else this.foe.lose();
+
+    for (const missile of missiles) {
+      const { id, kind, isYours, isGuided, isBurning } = missile;
+      const known = this.missiles.get(id);
+      const flying = known ?? {
+        follower: new Follower(),
+        kind,
+        isYours,
+        isGuided,
+        isBurning,
+      };
+
+      if (!known) this.missiles.set(id, flying);
+      flying.isGuided = isGuided;
+      flying.isBurning = isBurning;
+      flying.follower.see(missile, step, ahead);
+    }
+    for (const id of this.missiles.keys()) {
+      if (!missiles.some((missile) => missile.id === id)) {
+        this.missiles.delete(id);
+      }
+    }
+  }
+
+  /** Has the jet fly with what is left under its wings. */
+  protected _hang(assignment: Loadout["assignment"]): void {
+    const stores = Object.keys(assignment).join(" ");
+
+    if (stores === this._stores || !this._loadout) return;
+
+    const arePylonsFitted =
+      this._loadout.arePylonsFitted ||
+      Object.keys(this._loadout.assignment).some((id) => !id.startsWith("bay"));
+
+    this._stores = stores;
+    this._rules.hang({ assignment, arePylonsFitted });
+  }
+}

@@ -1,0 +1,76 @@
+import { type PerspectiveCamera, Quaternion, Vector3 } from "three";
+import type { Combat } from "../combat/Combat";
+
+/** The pilot's eye, in the jet's frame. */
+const EYE = new Vector3(0, 1, -3.74);
+/** Of the height of the picture, on a wide screen and on an upright one. */
+const WIDE_DEGREES = 58;
+const TALL_DEGREES = 78;
+
+/** What pulls the head down into the seat, metres for each g over one. */
+const SINK_METERS = 0.006;
+const MOST_SINK_METERS = 0.045;
+const SINKS_SECONDS = 0.25;
+/** The air breaks away from the wing before it stalls, and shakes the jet. */
+const SHAKES_FROM_RADIANS = 0.3;
+const SHAKES_FULLY_RADIANS = 0.42;
+const SHAKE_METERS = 0.006;
+const GUN_SHAKE_METERS = 0.0025;
+
+const place = new Vector3();
+const attitude = new Quaternion();
+
+/** Sits the camera in the seat, where the pilot's head is. */
+export class PilotCamera {
+  protected readonly _combat: Combat;
+  protected readonly _isCalm: boolean;
+  protected _sink = 0;
+
+  /** @param isCalm Whether the visitor asked for less movement */
+  constructor(combat: Combat, isCalm: boolean) {
+    this._combat = combat;
+    this._isCalm = isCalm;
+  }
+
+  /** @hot */
+  place(camera: PerspectiveCamera, seconds: number): void {
+    const { own, head } = this._combat;
+    const goal = Math.min(
+      Math.max((own.loadFactor - 1) * SINK_METERS, -MOST_SINK_METERS),
+      MOST_SINK_METERS,
+    );
+
+    this._sink += (goal - this._sink) * Math.min(seconds / SINKS_SECONDS, 1);
+    place.copy(EYE);
+    place.x += head.leanMeters;
+    place.y -= this._sink;
+    if (!this._isCalm) this._shake(place);
+
+    camera.position.copy(place.applyQuaternion(own.attitude));
+    camera.quaternion.copy(attitude.copy(own.attitude).multiply(head.attitude));
+
+    const degrees = camera.aspect < 1 ? TALL_DEGREES : WIDE_DEGREES;
+
+    if (camera.fov !== degrees) {
+      camera.fov = degrees;
+      camera.updateProjectionMatrix();
+    }
+    camera.updateMatrixWorld();
+  }
+
+  /** @hot */
+  protected _shake(eye: Vector3): void {
+    const { own, input, view } = this._combat;
+    const stall =
+      (own.angleOfAttackRadians - SHAKES_FROM_RADIANS) /
+      (SHAKES_FULLY_RADIANS - SHAKES_FROM_RADIANS);
+    const isFiring =
+      view?.phase === "live" && input.controls.isFiring && view.you.rounds > 0;
+    const meters =
+      Math.min(Math.max(stall, 0), 1) * SHAKE_METERS +
+      Number(isFiring) * GUN_SHAKE_METERS;
+
+    eye.x += (Math.random() - 0.5) * meters;
+    eye.y += (Math.random() - 0.5) * meters;
+  }
+}

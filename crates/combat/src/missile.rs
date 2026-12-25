@@ -3,7 +3,7 @@
 use crate::air::{GRAVITY, relative_density};
 use crate::fight::Side;
 use crate::jet::Jet;
-use crate::loadout::MissileKind;
+use crate::loadout::{Hardpoint, MissileKind};
 use crate::random::Random;
 use crate::sensors::is_within;
 use glam::Vec3;
@@ -12,6 +12,9 @@ use glam::Vec3;
 const FUSE_METERS: f32 = 9.0;
 /// It neither turns nor goes off until it is clear of its own jet.
 const ARMS_AFTER_SECONDS: f32 = 0.5;
+/// It is pushed down off its jet, and only burns once it is well below.
+const EJECTED_METERS_PER_SECOND: f32 = 8.0;
+const IGNITES_AFTER_SECONDS: f32 = 0.35;
 /// How hard it turns with the line to its target.
 const NAVIGATION: f32 = 4.0;
 /// Slower than this it falls out of the fight.
@@ -98,19 +101,26 @@ pub enum Fate {
 }
 
 impl Missile {
-    pub fn launch(id: u32, kind: MissileKind, by: Side, jet: &Jet) -> Self {
-        let below = jet.attitude * Vec3::new(0.0, -3.0, 0.0);
+    pub fn launch(id: u32, kind: MissileKind, by: Side, jet: &Jet, from: Hardpoint) -> Self {
+        let down = jet.attitude * Vec3::NEG_Y;
 
         Self {
             id,
             kind,
             by,
-            position: jet.position + below,
-            velocity: jet.velocity + jet.nose() * 20.0,
+            position: jet.position + jet.attitude * from.place(),
+            velocity: jet.velocity + down * EJECTED_METERS_PER_SECOND,
             is_drawn_off: false,
             is_guided: true,
             age_seconds: 0.0,
         }
+    }
+
+    /// Whether its motor runs, and leaves smoke.
+    pub fn is_burning(&self) -> bool {
+        let burned_out = IGNITES_AFTER_SECONDS + self.kind.traits().burn_seconds;
+
+        (IGNITES_AFTER_SECONDS..burned_out).contains(&self.age_seconds)
     }
 
     pub fn step(&mut self, target: &Jet, is_target_seen: bool, seconds: f32) -> Fate {
@@ -132,11 +142,11 @@ impl Missile {
             Vec3::ZERO
         };
 
-        let burn = if self.age_seconds < traits.burn_seconds { traits.burn_acceleration } else { 0.0 };
+        let burn = if self.is_burning() { traits.burn_acceleration } else { 0.0 };
         let drag = DRAG_PER_METER * relative_density(self.position.y) * speed * speed
             + TURNING_COST * turning.length();
         let before = self.position;
-        self.velocity += (along * (burn - drag) + turning) * seconds;
+        self.velocity += (along * (burn - drag) + turning + Vec3::NEG_Y * GRAVITY) * seconds;
         self.position += self.velocity * seconds;
         self.age_seconds += seconds;
 
@@ -213,7 +223,7 @@ mod tests {
     ) -> Option<f32> {
         let shooter = Jet::new(Vec3::Y * 4000.0, Quat::IDENTITY, 280.0);
         let mut target = Jet::new(Vec3::new(0.0, 4000.0, -meters), Quat::IDENTITY, 280.0);
-        let mut missile = Missile::launch(1, kind, Side::One, &shooter);
+        let mut missile = Missile::launch(1, kind, Side::One, &shooter, Hardpoint::Bay2);
         spoils(&mut missile);
 
         for step in 0..60 * 40 {
@@ -236,6 +246,44 @@ mod tests {
         for (kind, meters) in [(MissileKind::ShortRange, 1500.0), (MissileKind::LongRange, 4000.0)] {
             let seconds = chase(kind, meters, level, |_| {});
             assert!(seconds.is_some_and(|seconds| (2.0..15.0).contains(&seconds)), "{kind:?} {seconds:?}");
+        }
+    }
+
+    /// From a bay or a wing, straight on, in a hard turn or on its back: seen from its
+    /// jet it goes down, and is never above it before it is well ahead.
+    #[test]
+    fn leaves_from_below_its_jet() {
+        let far = Jet::new(Vec3::new(0.0, 4000.0, -9000.0), Quat::IDENTITY, 280.0);
+
+        for from in [Hardpoint::Bay1, Hardpoint::Bay5, Hardpoint::LeftWing2] {
+            for (pitch, roll) in [(0.0, 0.0), (1.0, 0.0), (0.6, 1.4), (0.0, 3.1)] {
+                let mut jet = Jet::new(Vec3::Y * 4000.0, Quat::from_rotation_z(roll), 280.0);
+                let controls = Controls { pitch, throttle: 1.0, ..Controls::default() };
+                (0..60).for_each(|_| jet.step(&controls, &CLEAN, STEP));
+                let mut missile = Missile::launch(1, MissileKind::ShortRange, Side::One, &jet, from);
+
+                for step in 0..60 {
+                    let seen = jet.attitude.inverse() * (missile.position - jet.position);
+                    let is_ahead = seen.z < -30.0;
+                    assert!(is_ahead || seen.y <= from.place().y + 1e-3, "{from:?} {roll} {step} {seen}");
+                    assert!(!missile.is_burning() || is_ahead || seen.y < -2.0, "{from:?} {roll} {seen}");
+                    jet.step(&controls, &CLEAN, STEP);
+                    missile.step(&far, true, STEP);
+                }
+            }
+        }
+    }
+
+    /// Its smoke would else hang over the jet that flies after it.
+    #[test]
+    fn does_not_climb_over_the_line_to_its_target() {
+        let shooter = Jet::new(Vec3::Y * 4000.0, Quat::IDENTITY, 280.0);
+        let target = Jet::new(Vec3::new(0.0, 4000.0, -6000.0), Quat::IDENTITY, 0.0);
+        let mut missile = Missile::launch(1, MissileKind::LongRange, Side::One, &shooter, Hardpoint::Bay2);
+
+        while missile.position.z > -5500.0 {
+            assert!(matches!(missile.step(&target, true, STEP), Fate::Flies));
+            assert!(missile.position.y < 4001.0, "{}", missile.position);
         }
     }
 

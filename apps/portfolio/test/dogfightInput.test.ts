@@ -1,0 +1,159 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Controller, shapeStick } from "@/dogfight/input/Controller";
+import { Keyboard } from "@/dogfight/input/Keyboard";
+import {
+  type Action,
+  FULL_THROTTLE,
+  PilotInput,
+} from "@/dogfight/input/PilotInput";
+import { readMessage } from "@/dogfight/net/messages";
+
+const FRAME_SECONDS = 1 / 60;
+
+/** A device that holds the lever one way. */
+const createLever = (lever: number) => ({
+  read: (demand: { lever: number }) => {
+    demand.lever += lever;
+  },
+  release: () => {},
+  dispose: () => {},
+});
+
+const readFor = (input: PilotInput, seconds: number): void => {
+  for (let i = 0; i < Math.round(seconds / FRAME_SECONDS); i += 1) {
+    input.read(FRAME_SECONDS);
+  }
+};
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("a stick", () => {
+  it("rests near the middle, and reaches all of it at the rim", () => {
+    expect(shapeStick(0.1)).toBe(0);
+    expect(shapeStick(1)).toBe(1);
+    expect(shapeStick(-1)).toBe(-1);
+  });
+
+  it("is finer near the middle than at the rim", () => {
+    const near = shapeStick(0.4) - shapeStick(0.3);
+    const far = shapeStick(1) - shapeStick(0.9);
+
+    expect(near).toBeGreaterThan(0);
+    expect(near).toBeLessThan(far);
+  });
+});
+
+describe("the lever", () => {
+  it("waits at the stop before reheat, then goes past it", () => {
+    const input = new PilotInput([createLever(1)]);
+
+    // From 0.9 it is at the stop in an eighth of a second
+    readFor(input, 0.25);
+    expect(input.controls.throttle).toBe(1);
+    readFor(input, 1);
+    expect(input.controls.throttle).toBeCloseTo(FULL_THROTTLE);
+  });
+
+  it("asks for the brake once it is all the way back", () => {
+    const input = new PilotInput([createLever(-1)]);
+
+    readFor(input, 0.5);
+    expect(input.controls.airbrake).toBe(0);
+    readFor(input, 1);
+    expect(input.controls).toMatchObject({ throttle: 0, airbrake: 1 });
+  });
+});
+
+describe("a keyboard", () => {
+  const create = () => {
+    const listeners = new Map<string, (event: object) => void>();
+    const actions: Action[] = [];
+
+    vi.stubGlobal("HTMLElement", vi.fn());
+    vi.stubGlobal(
+      "addEventListener",
+      (type: string, listener: (event: object) => void) =>
+        listeners.set(type, listener),
+    );
+
+    const input = new PilotInput([new Keyboard((act) => actions.push(act))]);
+    const send = (type: string, code: string, more = {}): void =>
+      listeners.get(type)!({ code, preventDefault: () => {}, ...more });
+
+    return { input, actions, send };
+  };
+
+  it("moves the stick over some tenths of a second, and lets it back", () => {
+    const { input, send } = create();
+
+    send("keydown", "KeyS");
+    input.read(FRAME_SECONDS);
+    expect(input.controls.pitch).toBeGreaterThan(0);
+    expect(input.controls.pitch).toBeLessThan(0.2);
+    readFor(input, 0.5);
+    expect(input.controls.pitch).toBe(1);
+
+    send("keyup", "KeyS");
+    readFor(input, 0.3);
+    expect(input.controls.pitch).toBe(0);
+  });
+
+  it("launches once for a key that stays down", () => {
+    const { actions, send } = create();
+
+    send("keydown", "Enter");
+    send("keydown", "Enter", { repeat: true });
+
+    expect(actions).toEqual(["launch"]);
+  });
+
+  it("lets go of everything when the page is left", () => {
+    const { input, send } = create();
+
+    send("keydown", "Space");
+    input.read(FRAME_SECONDS);
+    expect(input.controls.isFiring).toBe(true);
+
+    send("blur", "");
+    input.read(FRAME_SECONDS);
+    expect(input.controls.isFiring).toBe(false);
+  });
+});
+
+describe("a controller", () => {
+  it("launches once a press, and flies by its stick", () => {
+    const buttons = Array.from({ length: 17 }, () => ({ value: 0 }));
+    const pad = {
+      connected: true,
+      mapping: "standard",
+      axes: [1, -1, 0, 0],
+      buttons,
+    };
+    const actions: Action[] = [];
+    const input = new PilotInput([new Controller((act) => actions.push(act))]);
+
+    vi.stubGlobal("navigator", { getGamepads: () => [null, pad] });
+    buttons[1]!.value = 1;
+    readFor(input, 0.2);
+    expect(input.controls).toMatchObject({ roll: 1, pitch: -1 });
+    expect(actions).toEqual(["launch"]);
+
+    buttons[1]!.value = 0;
+    input.read(FRAME_SECONDS);
+    buttons[1]!.value = 1;
+    input.read(FRAME_SECONDS);
+    expect(actions).toHaveLength(2);
+  });
+});
+
+describe("the server's words", () => {
+  it("are read, and what is none of them is left out", () => {
+    expect(readMessage('{"type":"hosting","code":"KEMP"}')).toEqual({
+      type: "hosting",
+      code: "KEMP",
+    });
+    expect(readMessage('{"type":"hosting"}')).toBeNull();
+    expect(readMessage('{"type":"of a later server"}')).toBeNull();
+    expect(readMessage("not JSON")).toBeNull();
+  });
+});

@@ -1,0 +1,50 @@
+import type { PerspectiveCamera } from "three";
+import type { Combat } from "../combat/Combat";
+import { useDogfight } from "../combat/useDogfight";
+import { paintFight } from "./paintFight";
+import { paintFlight } from "./paintFlight";
+import { Scope } from "./Scope";
+import { Strain } from "./Strain";
+
+/** Thin lines are as sharp at this, and a phone has three times as many. */
+const MOST_PIXEL_RATIO = 2;
+
+/**
+ * What the pilot reads on the visor, drawn over the picture. The horizon and
+ * the boxes are where they are in the world, so they go with the camera.
+ */
+export class HeadUpDisplay {
+  protected readonly _combat: Combat;
+  protected readonly _strain = new Strain();
+  protected _scope: Scope | null = null;
+
+  constructor(combat: Combat) {
+    this._combat = combat;
+  }
+
+  /** Draws on a canvas from now on, or on none. */
+  show(canvas: HTMLCanvasElement | null): void {
+    const context = canvas?.getContext("2d");
+
+    this._scope = context ? new Scope(context) : null;
+  }
+
+  draw(camera: PerspectiveCamera, seconds: number): void {
+    const { _scope: scope, _combat: combat, _strain: strain } = this;
+    const { stage } = useDogfight.getState();
+
+    if (!scope) return;
+
+    scope.begin(camera, Math.min(devicePixelRatio, MOST_PIXEL_RATIO));
+    if (stage !== "fight" || !combat.view) {
+      strain.reset();
+
+      return;
+    }
+
+    strain.advance(combat.own.loadFactor, seconds);
+    strain.paint(scope);
+    paintFlight(scope, combat);
+    paintFight(scope, combat, combat.view);
+  }
+}

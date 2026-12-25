@@ -331,7 +331,7 @@ impl Fight {
 
         combatant.seconds_to_launch = SECONDS_BETWEEN_LAUNCHES;
         self.missiles_launched += 1;
-        let missile = Missile::launch(self.missiles_launched, kind, side, &combatant.jet);
+        let missile = Missile::launch(self.missiles_launched, kind, side, &combatant.jet, hardpoint);
         let event = Event::Launched { by: side, missile: missile.id, weapon: kind.into() };
         self.missiles.push(missile);
         self.tell_of(side, event);

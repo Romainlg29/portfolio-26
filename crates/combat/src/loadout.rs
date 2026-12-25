@@ -1,5 +1,6 @@
 //! What hangs from a jet. The names are those of the site's `jet/hardpoints`, which
 //! sends its assignment as it is.
+use glam::Vec3;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -32,6 +33,25 @@ impl Hardpoint {
         use Hardpoint::*;
 
         matches!(self, Bay1 | Bay2 | Bay3 | Bay4 | Bay5 | Bay6)
+    }
+
+    /// Where it is on the jet, in the jet's own frame, as the site's model has it:
+    /// its nodes `HP_Bay_C_…` and `HP_Wing_…`.
+    pub fn place(self) -> Vec3 {
+        use Hardpoint::*;
+
+        match self {
+            Bay1 => Vec3::new(0.31, -0.34, -1.95),
+            Bay2 => Vec3::new(0.0, -0.52, -2.05),
+            Bay3 => Vec3::new(-0.31, -0.34, -1.95),
+            Bay4 => Vec3::new(0.31, -0.34, 1.05),
+            Bay5 => Vec3::new(0.0, -0.52, 0.95),
+            Bay6 => Vec3::new(-0.31, -0.34, 1.05),
+            LeftWing1 => Vec3::new(-2.6, -0.18, 1.2),
+            LeftWing2 => Vec3::new(-4.1, -0.21, 2.7),
+            RightWing1 => Vec3::new(2.6, -0.18, 1.2),
+            RightWing2 => Vec3::new(4.1, -0.21, 2.7),
+        }
     }
 }
 

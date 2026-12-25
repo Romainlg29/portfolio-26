@@ -32,6 +32,9 @@ export default defineConfig({
     // The renderer alone is past the default limit, and loads after the text is on screen
     chunkSizeWarningLimit: 1800,
     // React Three Fiber names WebGLRenderer, which three/webgpu does not have
-    rolldownOptions: { checks: { importIsUndefined: false } },
+    rolldownOptions: {
+      input: ["index.html", "dogfight/index.html"],
+      checks: { importIsUndefined: false },
+    },
   },
 });
