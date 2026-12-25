@@ -10,7 +10,6 @@ import {
 } from "./hardpoints";
 import { markedAt } from "./hardpoints/markers";
 import { type LabelId, markerId, useLabels } from "./hardpoints/useLabels";
-import { useJetSettings } from "./settings";
 
 /** What takes a number itself; a switch or a slider has no use for one. */
 const FIELDS = "input[type=text], select, textarea";
@@ -65,13 +64,13 @@ const BayName: FC = () => {
 /** A point on what it names, which is told only while it is pointed at. */
 const Marker: FC<{ id: LabelId }> = ({ id }) => {
   const isBay = id === "bay";
-  const openBay = useJetSettings((state) => state.showBay);
+  const lookAt = useJetSide((state) => state.lookAt);
   const choose = useLabels((state) => state.choose);
   const isChosen = useLabels((state) => state.choosing === id);
   const press = useCallback(() => {
-    if (isBay) openBay();
+    if (isBay) lookAt("bay");
     else choose(id);
-  }, [isBay, openBay, choose, id]);
+  }, [isBay, lookAt, choose, id]);
 
   return (
     <button

@@ -13,8 +13,6 @@ type JetSettings = {
   toggleCanopy: () => void;
   /** Opens the bay and looks into it, or shuts it */
   toggleBay: () => void;
-  /** Opens the bay if it is shut, and looks into it */
-  showBay: () => void;
   toggleLight: (light: LightSwitch) => void;
   checkControls: (isChecking: boolean) => void;
 };
@@ -53,27 +51,23 @@ export const useJetSettings = create<JetSettings>()((set, get) => ({
     if (isBayOpen) lookAt("bay");
     else if (side === "bay") lookAt("front");
   },
-  showBay: () => {
-    useJetSide.getState().lookAt("bay");
-    // For who is under it already, and has shut it
-    set({ isBayOpen: true });
-  },
   toggleLight: (light) =>
     set(({ lights }) => ({ lights: { ...lights, [light]: !lights[light] } })),
   checkControls: (isCheckingControls) => set({ isCheckingControls }),
 }));
 
-/** Going under the jet opens its bay, and coming out shuts what that opened. */
-useJetSide.subscribe(({ side }, before) => {
-  if (side === before.side) return;
-
+/**
+ * Going under the jet opens its bay, and coming out, by another side or by
+ * leaving the jet, shuts what that opened. Told each time either happens.
+ */
+export const lookUnderJet = (isUnder: boolean): void => {
   const { isBayOpen } = useJetSettings.getState();
 
-  if (side === "bay" && !isBayOpen) {
+  if (isUnder && !isBayOpen) {
     isOpenForTheLook = true;
     useJetSettings.setState({ isBayOpen: true });
-  } else if (before.side === "bay" && isOpenForTheLook) {
+  } else if (!isUnder && isOpenForTheLook) {
     isOpenForTheLook = false;
     useJetSettings.setState({ isBayOpen: false });
   }
-});
+};

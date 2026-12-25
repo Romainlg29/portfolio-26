@@ -1,36 +1,38 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { useJetSide } from "@/camera/jetSide";
-import { useJetSettings } from "@/jet/settings";
+import { lookUnderJet, useJetSettings } from "@/jet/settings";
 
 const isOpen = () => useJetSettings.getState().isBayOpen;
-const lookAt = useJetSide.getState().lookAt;
+const throwBay = () => useJetSettings.getState().toggleBay();
 
 describe("the weapon bay under the jet", () => {
   beforeEach(() => {
-    lookAt("front");
-    if (isOpen()) useJetSettings.getState().toggleBay();
+    lookUnderJet(false);
+    if (isOpen()) throwBay();
+    useJetSide.getState().lookAt("front");
   });
 
-  it("opens as the visitor goes under it, and shuts as they leave", () => {
-    lookAt("bay");
+  it("opens as the visitor goes under it, and shuts as they come out", () => {
+    lookUnderJet(true);
     expect(isOpen()).toBe(true);
-    lookAt("rear");
+    lookUnderJet(false);
     expect(isOpen()).toBe(false);
+    lookUnderJet(true);
+    expect(isOpen()).toBe(true);
   });
 
   it("stays open where a hand had opened it", () => {
-    useJetSettings.getState().toggleBay();
-    lookAt("front");
-    lookAt("bay");
-    lookAt("front");
+    throwBay();
+    lookUnderJet(true);
+    lookUnderJet(false);
     expect(isOpen()).toBe(true);
   });
 
-  it("can be shut from under it, and opened again", () => {
-    lookAt("bay");
-    useJetSettings.getState().toggleBay();
+  it("can be shut from under it, which turns to the nose", () => {
+    useJetSide.getState().lookAt("bay");
+    lookUnderJet(true);
+    throwBay();
     expect(isOpen()).toBe(false);
-    useJetSettings.getState().showBay();
-    expect(isOpen()).toBe(true);
+    expect(useJetSide.getState().side).toBe("front");
   });
 });
