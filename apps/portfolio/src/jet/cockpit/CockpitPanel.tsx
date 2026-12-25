@@ -1,6 +1,7 @@
 import { type FC, useEffect, useReducer } from "react";
 import { FlightProvider } from "@aeronautic/core/react";
 import { useLook } from "@/camera";
+import { preloadDeck, useDeck } from "@/deck/useDeck";
 import { useEngines } from "../engines";
 import { useLoadout } from "../hardpoints";
 import "../jet.css";
@@ -96,7 +97,13 @@ const ScreenKeys: FC = () => {
   const blueprint = useBlueprint();
 
   // Any of these can change what the screen offers
-  useCockpit((state) => state.page);
+  const page = useCockpit((state) => state.page);
+
+  useDeck((state) => state.status);
+  // Who looks at the dogfight's page is likely to ask for it
+  useEffect(() => {
+    if (page === "dogfight") preloadDeck();
+  }, [page]);
   useCockpit((state) => state.hardpoint);
   useCockpit((state) => state.mapRangeMeters);
   useCockpit((state) => state.switchedOn);

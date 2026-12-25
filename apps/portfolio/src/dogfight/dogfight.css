@@ -91,6 +91,15 @@ a {
   }
 }
 
+/* In the hangar's frame, only the menu is over the hangar until a fight */
+[data-deck]:not([data-deck="flight"]) {
+  background: transparent;
+}
+
+[data-deck]:not([data-deck="flight"]) :is(.picture, .loading) {
+  visibility: hidden;
+}
+
 /* The menus */
 .panel {
   position: fixed;

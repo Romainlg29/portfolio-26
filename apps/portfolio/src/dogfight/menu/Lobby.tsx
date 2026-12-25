@@ -1,5 +1,6 @@
 import { type FC, type SubmitEvent, useCallback } from "react";
 import type { Dogfight } from "../combat/Dogfight";
+import { isEmbedded } from "../embed/useEmbed";
 import { useDogfight } from "../combat/useDogfight";
 import type { Skill } from "../net/messages";
 import { FireRule } from "./FireRule";
@@ -166,6 +167,11 @@ export const Lobby: FC<LobbyProps> = ({ dogfight }) => {
 
   return (
     <main className="panel">
+      {isEmbedded && (
+        <a className="key" href="/jet">
+          Back to the hangar
+        </a>
+      )}
       <h1>Dogfight</h1>
       <p>
         One jet against another, five minutes at most. Yours carries what you

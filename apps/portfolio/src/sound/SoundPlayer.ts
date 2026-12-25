@@ -1,6 +1,7 @@
 import type { Camera } from "three";
 import type { LiveSoundscape } from "./LiveSoundscape";
 import type { MovingPart } from "./movingParts";
+import { useDeck } from "@/deck/useDeck";
 import { canSound, useSound } from "./useSound";
 
 /** What a browser takes for a visitor's wish to hear something. */
@@ -30,6 +31,9 @@ class SoundPlayer {
     const listeners = new AbortController();
     const { signal } = listeners;
     const stopWatching = useSound.subscribe(this._sync);
+    const stopWatchingDeck = useDeck.subscribe((state, before) => {
+      if (state.view !== before.view) this._sync();
+    });
 
     for (const gesture of GESTURES) {
       addEventListener(gesture, this._onGesture, {
@@ -43,6 +47,7 @@ class SoundPlayer {
     return () => {
       listeners.abort();
       stopWatching();
+      stopWatchingDeck();
       this._end();
     };
   }
@@ -73,7 +78,10 @@ class SoundPlayer {
   };
 
   protected get _isWanted(): boolean {
-    return useSound.getState().isOn && !document.hidden;
+    // A fight that covers the hangar is all there is to hear
+    const isCovered = useDeck.getState().view === "flight";
+
+    return useSound.getState().isOn && !document.hidden && !isCovered;
   }
 
   /**
