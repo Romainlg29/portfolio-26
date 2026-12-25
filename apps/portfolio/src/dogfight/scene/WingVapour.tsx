@@ -16,7 +16,7 @@ const isOutside = (mesh: Mesh): boolean => mesh.visible;
 
 /** Thin and torn: the wing shows through it. */
 const LOOK = {
-  dropletRadiusMeters: 2.4e-6,
+  dropletRadiusMeters: 4.5e-6,
   humiditySpread: 0.16,
   eddyMeters: 0.9,
 };
