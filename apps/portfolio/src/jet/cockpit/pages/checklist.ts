@@ -39,6 +39,7 @@ const SWITCHES: Readonly<Record<string, ControlId>> = {
   left: "first-engine",
   right: "second-engine",
   external: "external-power",
+  unplug: "external-power",
   throttle: "throttle",
   engines: "engine-master",
 };
@@ -69,8 +70,7 @@ const itemTile = (
     isOn: isDone,
     textSize: 14,
     activate: () => {
-      if (action === null) say(`${name}: they follow their engines`);
-      else if (isDone) say(`${name}: checked`);
+      if (isDone) say(`${name}: checked`);
       else act(action);
     },
   };
@@ -116,11 +116,9 @@ const switchOf = ({ id }: ChecklistItem): ControlId | undefined => {
   const { left, right } = power.generatorSwitches;
   const wrong = wrongSwitch(power);
 
-  if (id === "generators") {
-    if (!left) return "first-generator";
-
-    return right ? undefined : "second-generator";
-  }
+  // The jet's own power first: unplugged without it, everything goes dark
+  if (id === "unplug" && !left) return "first-generator";
+  if (id === "unplug" && !right) return "second-generator";
 
   return wrong && (id === "left" || id === "right")
     ? START_SWITCHES[wrong]
@@ -139,7 +137,7 @@ const whereTile = (next: ChecklistItem | null): Tile => {
     isOn: false,
     activate: () => {
       if (control) pointOut(control);
-      else say(next ? "Generators come by themselves" : "Checklist complete");
+      else say("Checklist complete");
     },
   };
 };

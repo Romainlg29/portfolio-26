@@ -137,7 +137,7 @@ const itemTile = (
     textSize: ITEM.textSize,
     isPlain: true,
     activate: () => {
-      if (action && !isDone) act(action);
+      if (!isDone) act(action);
     },
   };
 };

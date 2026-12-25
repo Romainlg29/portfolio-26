@@ -139,7 +139,9 @@ the client: only the JSON it fetched is.
   throws one, whichever screen it is on. The jet is parked on the cables, so its
   cockpit is lit for who touches nothing.
 - `checklist.ts` has the two procedures. An item is ticked by the state of the
-  jet, never by the press on it, so any order will do. The switches a start
+  jet, never by the press on it, so any order will do. The start opens with the
+  external power ticked, as the jet is parked on it, and ends by unplugging it
+  once both generators carry the jet. The switches a start
   needs besides are on as the jet is left, and the cautions name one that is not.
   The red button throws the same switches by itself (`automatic.ts`), until a
   hand takes one. A shutdown by itself goes back to the cables first, and leaves
