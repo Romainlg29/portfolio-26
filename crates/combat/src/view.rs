@@ -1,0 +1,225 @@
+//! What one pilot is told of the fight, some twenty times a second. The other jet is
+//! only in it while something aboard sees it.
+use crate::fight::{Combatant, Fight, Phase, Side};
+use crate::jet::Jet;
+use crate::loadout::{Hardpoint, MissileKind, Store};
+use crate::sensors::Sight;
+use glam::{Quat, Vec3};
+use serde::{Serialize, Serializer};
+use std::collections::BTreeMap;
+
+/// Nearer than this a pilot sees a missile, or is warned of it.
+const MISSILE_SEEN_METERS: f32 = 8_000.0;
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct View {
+    /// Counts the steps of the fight, sixty a second
+    pub step: u32,
+    pub phase: PhaseName,
+    /// Until the phase is over, or, while it waits, since it began
+    #[serde(serialize_with = "rounded")]
+    pub seconds: f32,
+    pub you: OwnJet,
+    pub foe: Option<SeenJet>,
+    pub missiles: Vec<SeenMissile>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PhaseName {
+    Waiting,
+    Countdown,
+    Live,
+    Over,
+}
+
+/// Where a jet is, and how it moves.
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Motion {
+    #[serde(serialize_with = "rounded_vector")]
+    pub position: Vec3,
+    /// Metres a second
+    #[serde(serialize_with = "rounded_vector")]
+    pub velocity: Vec3,
+    /// x, y, z, w
+    #[serde(serialize_with = "rounded_attitude")]
+    pub attitude: Quat,
+    /// What its engines have reached, to 1.1
+    #[serde(serialize_with = "rounded")]
+    pub throttle: f32,
+}
+
+impl From<&Jet> for Motion {
+    fn from(jet: &Jet) -> Self {
+        Self {
+            position: jet.position,
+            velocity: jet.velocity,
+            attitude: jet.attitude,
+            throttle: jet.throttle,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OwnJet {
+    #[serde(flatten)]
+    pub motion: Motion,
+    /// Nose up, right wing down and nose right, radians a second
+    #[serde(serialize_with = "rounded_vector")]
+    pub rates: Vec3,
+    #[serde(serialize_with = "rounded")]
+    pub load_factor: f32,
+    #[serde(serialize_with = "rounded")]
+    pub angle_of_attack_radians: f32,
+    /// The number of the last controls that went into it
+    pub acknowledged: u32,
+    #[serde(serialize_with = "rounded")]
+    pub health: f32,
+    pub rounds: u32,
+    pub decoys: u32,
+    pub stores: BTreeMap<Hardpoint, Store>,
+    pub weapon: MissileKind,
+    /// From 0 to 1, from where the missile can go
+    #[serde(serialize_with = "rounded")]
+    pub lock: f32,
+    pub is_firing: bool,
+    /// The warning receiver hears the other radar
+    pub is_tracked: bool,
+    /// How long it has been outside of the arena
+    #[serde(serialize_with = "rounded")]
+    pub seconds_outside: f32,
+}
+
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeenJet {
+    #[serde(flatten)]
+    pub motion: Motion,
+    #[serde(serialize_with = "rounded")]
+    pub health: f32,
+    pub is_firing: bool,
+    pub seen_by: Sight,
+}
+
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeenMissile {
+    pub id: u32,
+    pub kind: MissileKind,
+    pub is_yours: bool,
+    /// Whether it still has its target. Of the other's one only sees that it comes
+    pub is_guided: Option<bool>,
+    /// Its motor runs, and leaves smoke
+    pub is_burning: bool,
+    #[serde(serialize_with = "rounded_vector")]
+    pub position: Vec3,
+    #[serde(serialize_with = "rounded_vector")]
+    pub velocity: Vec3,
+}
+
+impl Fight {
+    pub fn view(&self, side: Side) -> View {
+        let you = &self.combatants[side as usize];
+        let foe = &self.combatants[side.other() as usize];
+        let (phase, seconds) = match self.phase() {
+            Phase::Waiting { seconds } => (PhaseName::Waiting, seconds),
+            Phase::Countdown { seconds_left } => (PhaseName::Countdown, seconds_left),
+            Phase::Live { seconds_left } => (PhaseName::Live, seconds_left),
+            Phase::Over(_) => (PhaseName::Over, 0.0),
+        };
+        let missiles = self
+            .missiles
+            .iter()
+            .filter(|missile| {
+                missile.by == side || missile.position.distance(you.jet.position) < MISSILE_SEEN_METERS
+            })
+            .map(|missile| SeenMissile {
+                id: missile.id,
+                kind: missile.kind,
+                is_yours: missile.by == side,
+                is_guided: (missile.by == side).then_some(missile.is_guided),
+                is_burning: missile.is_burning(),
+                position: missile.position,
+                velocity: missile.velocity,
+            })
+            .collect();
+
+        View {
+            step: self.steps(),
+            phase,
+            seconds,
+            you: own_jet(you, foe.sight.radar),
+            foe: you.sight.is_any().then(|| SeenJet {
+                motion: (&foe.jet).into(),
+                health: foe.health,
+                is_firing: foe.is_firing(),
+                seen_by: you.sight,
+            }),
+            missiles,
+        }
+    }
+}
+
+fn own_jet(you: &Combatant, is_tracked: bool) -> OwnJet {
+    OwnJet {
+        motion: (&you.jet).into(),
+        rates: Vec3::new(you.jet.pitch_rate, you.jet.roll_rate, you.jet.yaw_rate),
+        load_factor: you.jet.load_factor,
+        angle_of_attack_radians: you.jet.angle_of_attack_radians,
+        acknowledged: you.acknowledged,
+        health: you.health,
+        rounds: you.rounds,
+        decoys: you.decoys,
+        stores: you.loadout.stores().clone(),
+        weapon: you.weapon,
+        lock: you.lock,
+        is_firing: you.is_firing(),
+        is_tracked,
+        seconds_outside: you.seconds_outside,
+    }
+}
+
+/// Four digits are a tenth of a millimetre, and half of what a float would take up.
+fn round(value: f32) -> f64 {
+    (f64::from(value) * 1e4).round() / 1e4
+}
+
+fn rounded<S: Serializer>(value: &f32, serializer: S) -> Result<S::Ok, S::Error> {
+    round(*value).serialize(serializer)
+}
+
+fn rounded_vector<S: Serializer>(vector: &Vec3, serializer: S) -> Result<S::Ok, S::Error> {
+    vector.to_array().map(round).serialize(serializer)
+}
+
+fn rounded_attitude<S: Serializer>(attitude: &Quat, serializer: S) -> Result<S::Ok, S::Error> {
+    attitude.to_array().map(round).serialize(serializer)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keeps_a_jet_that_nobody_sees_to_itself() {
+        let mut fight = Fight::new(Default::default(), 1);
+        let hidden = serde_json::to_value(fight.view(Side::One)).unwrap();
+        assert!(hidden["foe"].is_null(), "{hidden}");
+
+        Side::BOTH.into_iter().for_each(|side| fight.be_ready(side));
+
+        while fight.view(Side::One).foe.is_none() {
+            fight.step();
+            assert!(fight.outcome().is_none());
+        }
+
+        let seen = serde_json::to_value(fight.view(Side::One)).unwrap();
+        assert_eq!(seen["foe"]["seenBy"]["radar"], true, "{seen}");
+        assert_eq!(seen["you"]["isTracked"], true, "both noses point at each other: {seen}");
+        assert_eq!(seen["you"]["stores"]["bay-1"], "aam_long_range");
+        assert!(seen.to_string().len() < 1500, "{}", seen.to_string().len());
+    }
+}

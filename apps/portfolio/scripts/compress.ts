@@ -7,7 +7,7 @@ import { brotliCompressSync, constants, gzipSync } from "node:zlib";
  * is: `node compress.ts <site> <folder of brotli>`. The gzip files are beside
  * the others, for who takes no brotli.
  */
-const FILES = "**/*.{html,js,css,glb,svg,xml,json,txt}";
+const FILES = "**/*.{html,js,css,glb,svg,xml,json,txt,wasm}";
 const LEAST_BYTES = 1000;
 /** Less is not worth unpacking. */
 const MOST_SHARE = 0.97;

@@ -1,0 +1,173 @@
+//! What travels between the server and a page, as JSON. The README lists it for whoever
+//! writes the other end.
+use crate::arena::FightId;
+use crate::rating::Score;
+use crate::records::{Pilot, RatingChange};
+use combat::bot::Skill;
+use combat::fight::{Ending, Event, Side};
+use combat::jet::Controls;
+use combat::loadout::LoadoutRequest;
+use combat::view::View;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum FromPilot {
+    /// The first message. Without a token, or with one nobody knows, a new pilot is made
+    Hello {
+        token: Option<String>,
+    },
+    /// Draws another callsign
+    Rename,
+    /// Waits for a ranked opponent, also during a training fight
+    Queue {
+        loadout: Option<LoadoutRequest>,
+    },
+    /// Fights a bot
+    Train {
+        #[serde(default)]
+        skill: Skill,
+        loadout: Option<LoadoutRequest>,
+    },
+    /// Opens a fight for a friend, who joins it by its code
+    Host {
+        loadout: Option<LoadoutRequest>,
+    },
+    Join {
+        code: String,
+        loadout: Option<LoadoutRequest>,
+    },
+    /// Neither waits nor hosts any more
+    Cancel,
+    /// The page can show the fight
+    Ready,
+    Controls {
+        /// Counts up, and comes back as `acknowledged`
+        number: u32,
+        #[serde(flatten)]
+        controls: Controls,
+    },
+    SwitchWeapon,
+    Launch,
+    ReleaseDecoy,
+    /// Gives up the fight
+    Leave,
+    /// From a page that has nothing else to say, so that the line stays open
+    Here,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Mode {
+    /// The only one that changes a rating
+    Ranked,
+    Friendly,
+    Training,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Opponent {
+    pub callsign: String,
+    /// None for a bot
+    pub rating: Option<f64>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Refusal {
+    /// The first message was not a hello
+    Unclear,
+    /// The loadout has something where it does not fit
+    BadLoadout,
+    /// A fight is on: leave it first
+    AlreadyFighting,
+    NoSuchCode,
+    /// One visitor has asked for too much of it
+    TooMany,
+    /// The same pilot has come in elsewhere. This line is closed
+    TakenOver,
+    /// Something is wrong here, not there
+    Unavailable,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum ToPilot {
+    Welcome {
+        pilot: Pilot,
+        /// Only for a new pilot. The page keeps it, and says it in its next hello
+        token: Option<String>,
+    },
+    Renamed {
+        callsign: String,
+    },
+    /// Every few seconds while it waits
+    Queued {
+        seconds: u64,
+        pilots_waiting: usize,
+    },
+    Hosting {
+        code: String,
+    },
+    Cancelled,
+    /// A fight begins, or goes on after the line was cut
+    Matched {
+        /// Comes back in each of its views
+        fight: FightId,
+        mode: Mode,
+        side: Side,
+        opponent: Opponent,
+        is_resumed: bool,
+        steps_per_second: u32,
+        arena_meters: f32,
+    },
+    View {
+        fight: FightId,
+        #[serde(flatten)]
+        view: Box<View>,
+    },
+    Events {
+        events: Vec<Event>,
+    },
+    OpponentAway {
+        is_away: bool,
+    },
+    Ended {
+        score: Score,
+        ending: Ending,
+        rating: Option<RatingChange>,
+    },
+    Refused {
+        reason: Refusal,
+    },
+    /// The server stops. A fight that was on does not count
+    Closing,
+}
+
+impl ToPilot {
+    pub fn to_json(&self) -> String {
+        serde_json::to_string(self).expect("messages are plain data")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_what_a_page_sends() {
+        let message = r#"{ "type": "controls", "number": 4, "pitch": 0.5, "roll": -1, "throttle": 1.1, "isFiring": true }"#;
+        let Ok(FromPilot::Controls { number: 4, controls }) = serde_json::from_str(message) else {
+            panic!("{:?}", serde_json::from_str::<FromPilot>(message));
+        };
+        assert!(controls.is_firing && controls.pitch == 0.5 && controls.yaw == 0.0);
+
+        let queue = r#"{ "type": "queue", "loadout": { "assignment": { "bay-1": "gbu_small" }, "arePylonsFitted": true } }"#;
+        assert!(matches!(serde_json::from_str(queue), Ok(FromPilot::Queue { loadout: Some(_) })));
+        assert!(matches!(
+            serde_json::from_str(r#"{ "type": "train" }"#),
+            Ok(FromPilot::Train { skill: Skill::Rookie, .. })
+        ));
+    }
+}

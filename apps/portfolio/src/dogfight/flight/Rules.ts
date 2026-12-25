@@ -1,0 +1,151 @@
+import type { Loadout, Skill } from "../net/messages";
+
+/** What `crates/page` exports. */
+type Exports = {
+  memory: WebAssembly.Memory;
+  numbers: () => number;
+  text: () => number;
+  hang: (bytes: number) => void;
+  fly: (seconds: number) => void;
+  train: (bytes: number, skill: number, seed: number) => void;
+  control: (number: number, isFiring: boolean) => void;
+  be_ready: () => void;
+  switch_weapon: () => void;
+  launch: () => void;
+  release_decoy: () => void;
+  leave: () => void;
+  step: () => void;
+  report: () => number;
+};
+
+/** Where each thing is among the numbers, as `Numbers` in `crates/page`. */
+export const NUMBER = {
+  position: 0,
+  velocity: 3,
+  attitude: 6,
+  rates: 10,
+  throttle: 13,
+  loadFactor: 14,
+  angleOfAttackRadians: 15,
+  controls: 16,
+} as const;
+
+const NUMBERS = 23;
+const SKILLS: readonly Skill[] = ["rookie", "veteran", "ace"];
+const MOST_SEEDS = 2 ** 32;
+
+/** What a pilot holds: stick aft, stick right and right pedal are positive. */
+export type Controls = {
+  pitch: number;
+  roll: number;
+  yaw: number;
+  /** 0 to 1, and in reheat to 1.1 */
+  throttle: number;
+  airbrake: number;
+  isFiring: boolean;
+};
+
+/** The server's own rules, compiled for the page: how a jet flies and fights. */
+export class Rules {
+  protected readonly _exports: Exports;
+  protected readonly _encoder = new TextEncoder();
+  protected readonly _decoder = new TextDecoder();
+  /** Where the two are for good. Asked for once: the first time takes memory */
+  protected readonly _numbersAt: number;
+  protected readonly _textAt: number;
+  protected _numbers = new Float32Array(0);
+
+  constructor({ exports }: WebAssembly.Instance) {
+    this._exports = exports as unknown as Exports;
+    this._numbersAt = this._exports.numbers();
+    this._textAt = this._exports.text();
+  }
+
+  /** The jet that is being flown. Read it anew each time: the memory moves. */
+  get numbers(): Float32Array {
+    const { memory } = this._exports;
+
+    if (this._numbers.buffer !== memory.buffer) {
+      this._numbers = new Float32Array(memory.buffer, this._numbersAt, NUMBERS);
+    }
+
+    return this._numbers;
+  }
+
+  /** @hot */
+  hold({ pitch, roll, yaw, throttle, airbrake }: Readonly<Controls>): void {
+    const { numbers } = this;
+
+    numbers[NUMBER.controls] = pitch;
+    numbers[NUMBER.controls + 1] = roll;
+    numbers[NUMBER.controls + 2] = yaw;
+    numbers[NUMBER.controls + 3] = throttle;
+    numbers[NUMBER.controls + 4] = airbrake;
+  }
+
+  /** Flies the jet in the numbers on, by the controls that are held. */
+  fly(seconds: number): void {
+    this._exports.fly(seconds);
+  }
+
+  /** Hangs a load on the jet that is flown: its weight and its drag. */
+  hang(loadout: Loadout): void {
+    this._exports.hang(this._write(loadout));
+  }
+
+  /** Begins a fight against a bot. */
+  train(loadout: Loadout, skill: Skill): void {
+    const seed = Math.floor(Math.random() * MOST_SEEDS);
+
+    this._exports.train(this._write(loadout), SKILLS.indexOf(skill), seed);
+  }
+
+  /** Hands the controls that are held to the training fight. */
+  control(number: number, isFiring: boolean): void {
+    this._exports.control(number, isFiring);
+  }
+
+  beReady(): void {
+    this._exports.be_ready();
+  }
+
+  switchWeapon(): void {
+    this._exports.switch_weapon();
+  }
+
+  launch(): void {
+    this._exports.launch();
+  }
+
+  releaseDecoy(): void {
+    this._exports.release_decoy();
+  }
+
+  leave(): void {
+    this._exports.leave();
+  }
+
+  /** Has the training fight go on by a step. */
+  step(): void {
+    this._exports.step();
+  }
+
+  /** What the pilot knows of the training fight, as JSON says it. */
+  report(): unknown {
+    const bytes = this._exports.report();
+
+    return JSON.parse(this._decoder.decode(this._text().subarray(0, bytes)));
+  }
+
+  protected _text(): Uint8Array {
+    return new Uint8Array(this._exports.memory.buffer, this._textAt);
+  }
+
+  protected _write(value: unknown): number {
+    const text = this._encoder.encode(JSON.stringify(value));
+
+    this._text().set(text);
+
+    return text.length;
+  }
+}

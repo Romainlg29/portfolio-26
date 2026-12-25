@@ -33,6 +33,7 @@ the client: only the JSON it fetched is.
 | `src/camera`   | The stations, and the flights between them                          |
 | `src/stage`    | What happens to the visitor: climbing in, the ejection, the tremor  |
 | `src/sound`    | What is heard, made in the page: no file of it is downloaded        |
+| `src/dogfight` | The hidden fight, a page of its own at `/dogfight`                  |
 | `src/router`   | An address for each station and each page                           |
 | `src/content`  | What the site says                                                  |
 | `src/document` | The same as a file of HTML pages, one for each address              |
@@ -436,6 +437,53 @@ a server.
 ## An article
 
 A Markdown file in `content/articles`: see the README there.
+
+## The dogfight
+
+`/dogfight` is a page of its own (`dogfight/index.html`, `src/dogfight`): the
+hangar loads nothing of it. The rules and the server are in `crates`, whose
+README has the protocol.
+
+| Folder   | What it holds                                                              |
+| -------- | -------------------------------------------------------------------------- |
+| `flight` | The rules as WebAssembly, the visitor's jet ahead of the server, the other |
+| `net`    | The server's words, the line to it, and training without it                |
+| `input`  | Keys, controllers and touch, as one pair of hands                          |
+| `combat` | One fight as the page has it, which the three below read                   |
+| `scene`  | Sky, sea, clouds, jets, missiles, and what they leave in the air           |
+| `hud`    | The head-up display, and what the load does to the eyes                    |
+| `sound`  | The engines, the air, the gun and the tones                                |
+| `menu`   | The pages laid over it                                                     |
+
+- The jet answers at once. `OwnJet` flies it by the server's own rules, compiled
+  from `crates/page`, and each view from the server puts it right: what was held
+  since is flown again from there. The two agree to the last bit, so a slow line
+  shows nothing of it on one's own jet.
+- The other jet and the missiles are shown where they will be when the server
+  takes in what is held now (`Follower`), so whoever aims at what they see hits.
+- Whatever is put right drifts there in a tenth of a second (`Correction`).
+- Training is a whole fight in the page (`TrainingLine`): no server is needed.
+- After a change to `crates/combat` or `crates/page`, `pnpm rules` compiles them
+  again. It needs Rust. `rules.wasm` is committed, and a test tells when it is
+  outdated.
+- `VITE_COMBAT_SERVER` is the server's address as the site is built, such as
+  `wss://…/v1/play`, a build argument of the Dockerfile. Without it there is only
+  training.
+
+| To                        | Keys, by their place on QWERTY | Controller             |
+| ------------------------- | ------------------------------ | ---------------------- |
+| Pitch and roll            | W S A D, or the arrows         | Left stick             |
+| Rudder                    | Q E                            | Shoulders              |
+| Throttle, brake when idle | Shift or R, F                  | Triggers               |
+| Gun                       | Space                          | A                      |
+| Launch                    | Enter or C                     | B                      |
+| Flares                    | X                              | X                      |
+| Other missile             | Z                              | Right stick pressed, ↑ |
+| Look at the other jet     | V                              | Y                      |
+| Menu                      | Escape                         | Start                  |
+
+On a screen that is touched there are a stick, a lever and buttons, and a drag
+elsewhere turns the head.
 
 ## Statistics
 

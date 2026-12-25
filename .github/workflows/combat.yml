@@ -1,0 +1,30 @@
+name: combat
+
+on:
+  push:
+    branches: [main]
+    paths:
+      ["crates/**", "Cargo.*", "rustfmt.toml", ".github/workflows/combat.yml"]
+  pull_request:
+    paths:
+      ["crates/**", "Cargo.*", "rustfmt.toml", ".github/workflows/combat.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: combat-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      # The dogfight's page flies by the same rules
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo build --locked --package page --lib --profile small --target wasm32-unknown-unknown

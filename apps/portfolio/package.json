@@ -10,7 +10,8 @@
     "content": "node scripts/fetch-github.ts",
     "check:pipelines": "node scripts/check-pipelines.ts",
     "test": "vitest run",
-    "typecheck": "node ../../node_modules/tsrs/bin/tsrs --noEmit"
+    "typecheck": "node ../../node_modules/tsrs/bin/tsrs --noEmit",
+    "rules": "node scripts/build-rules.ts"
   },
   "dependencies": {
     "@aeronautic/afterburner": "0.5.1",
@@ -25,6 +26,7 @@
     "react-dom": "19.3.1",
     "three": "0.186.1",
     "web-vitals": "^6.2.3",
+    "zod": "4.6.7",
     "zustand": "5.1.0"
   },
   "devDependencies": {
@@ -34,7 +36,6 @@
     "@types/three": "0.186.0",
     "@vitejs/plugin-react": "6.3.0",
     "marked": "18.4.2",
-    "vite": "8.4.4",
-    "zod": "4.6.7"
+    "vite": "8.4.4"
   }
 }

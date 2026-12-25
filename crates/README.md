@@ -1,0 +1,113 @@
+# The dogfight
+
+Three crates in the image of `cats`: rules that know nothing of a network, a server
+that runs them, and the same rules for the page.
+
+| Folder   | What it holds                                                                   |
+| -------- | ------------------------------------------------------------------------------- |
+| `combat` | The fight: flight, sensors, missiles, gun, decoys, a bot, and what a pilot sees |
+| `server` | Pilots, the ranked queue, invitations, running fights, ratings (axum, SQLite)   |
+| `page`   | `combat` as WebAssembly, for `apps/portfolio/src/dogfight` (`pnpm rules` there) |
+
+```sh
+cargo run                       # on port 8788, with its pilots in ./data
+cargo test
+cargo clippy --all-targets
+docker compose -f crates/server/compose.yaml up --build
+```
+
+## Who decides what
+
+The server decides everything. A page sends what its pilot holds (`controls`) and
+presses, never where its jet is. The fight goes on sixty times a second, and each
+pilot gets a `view` of it twenty times a second. The other jet is `null` in there
+while nothing aboard sees it, so a changed page finds out no more than an honest one.
+
+`combat` compiles to `wasm32-unknown-unknown` and works out its sines itself, so that a
+page can fly its own jet ahead of the server by the same rules, and correct it by
+`acknowledged`. For the two to agree, a fight flies one step by each `controls` it gets:
+`hands.rs` keeps those that come early for the next step, as a line never brings them
+evenly, and lets go of some when too many wait.
+
+## The flight
+
+A jet of the class of a Rafale: 9 g, a fly-by-wire computer that never lets it stall,
+thrust and drag with height and Mach number. `flies_like_its_class` in `jet.rs` holds
+its speed, turn and climb to published figures. What it leaves out: fuel, wind, damage
+to the handling, and what the load factor does to a pilot, which is for the page to
+show from `loadFactor`.
+
+Ranges of radar and missiles are far shorter than real ones, as the arena is 12 km in
+radius.
+
+- **Long range missile:** needs the radar, and a lock of 1.6 s. Its jet has to go on
+  seeing the target until the last 3.5 km. Hides from it: flying square to it, with decoys.
+- **Short range missile:** needs the infrared, and a lock of 0.8 s. Then finds its way by
+  itself. Decoys work, but hardly in reheat.
+- **Launch:** from the hardpoint it hung at, where the site's model has it
+  (`Hardpoint::place`). It is pushed down, and its motor burns once it is some 4 m below.
+- **Gun:** 180 rounds, which take their time: aim ahead.
+- **Pylons**, or a bay that has just launched, more than double the range at which a
+  radar sees the jet.
+
+A fight lasts five minutes at most, and then goes to whoever is less damaged.
+
+## Ranked
+
+Glicko-2 (`rating.rs`, tested by the example of its paper). The queue looks near a
+pilot's own rating first and anywhere after 45 seconds. Two from one address never meet
+in it, or one could give the wins to oneself: that is what an invitation is for. Whoever
+finds nobody can train against a bot and stay in the queue.
+
+There are no accounts. A new pilot gets a token, which the page keeps, and a drawn
+callsign: nobody types a name, so there is nothing to moderate. The server keeps only a
+hash of the token.
+
+## The protocol
+
+JSON over `/v1/play`. `protocol.rs` is the truth of it.
+
+| The page says                                                           | What for                                                  |
+| ----------------------------------------------------------------------- | --------------------------------------------------------- |
+| `hello { token }`                                                       | First, with `null` for somebody new                       |
+| `queue`, `host`, `train { skill }`, `join { code }`, each `{ loadout }` | `skill` is `rookie`, `veteran` or `ace`                   |
+| `cancel`                                                                | Neither waits nor hosts any more                          |
+| `ready`                                                                 | It can show the fight, which begins 4 s after both can    |
+| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring }`   | One for each step that the page flies, sixty a second     |
+| `switchWeapon`, `launch`, `releaseDecoy`, `leave`, `rename`             |                                                           |
+| `here`                                                                  | Once a minute, if there is nothing else, or it is cut off |
+
+`loadout` is `{ assignment, arePylonsFitted }` as the site saves it in `jet-loadout`;
+without one the jet has the `air` preset. The controls are `PilotInput` of
+`@aeronautic/flight-model`: stick aft, stick right and right pedal positive, throttle up
+to 1.1. They are analogue, so a keyboard has to move them over some tenths of a second.
+
+| The server says                                              | When                                                     |
+| ------------------------------------------------------------ | -------------------------------------------------------- |
+| `welcome { pilot, token }`                                   | `token` only for a new pilot                             |
+| `queued { seconds, pilotsWaiting }`, `hosting { code }`      |                                                          |
+| `cancelled`, `renamed { callsign }`                          |                                                          |
+| `matched { fight, mode, side, opponent, isResumed, … }`      | Also after coming back, for which there are 20 s         |
+| `view { fight, step, phase, seconds, you, foe, missiles }`   | Those of another `fight` are to be left out              |
+| `events { events }`                                          | `launched`, `decoyReleased`, `hit`, `missileEnded`       |
+| `opponentAway { isAway }`, `ended { score, ending, rating }` |                                                          |
+| `refused { reason }`, `closing`                              | A fight that a restart of the server ends does not count |
+
+The world is three.js's: metres, y up, a jet along its own -z, attitudes as x, y, z, w.
+
+Without a socket: `/v1/status`, `/v1/leaderboard?limit=`, `/v1/pilots/{id}`, `/health`.
+
+## Hosting
+
+A Compose service from this repository with `crates/server/compose.yaml`, and a domain
+on service `combat`, port 8080, with HTTPS. It has to stand behind a proxy that writes
+`X-Forwarded-For`, by which it tells visitors apart.
+
+| Setting           | What it is for                                              |
+| ----------------- | ----------------------------------------------------------- |
+| `ALLOWED_ORIGINS` | The sites whose pages may connect, with commas between them |
+| `PORT`            | 8080 in the container, 8788 without one                     |
+| `DATA_DIR`        | Where `pilots.db` is. Losing it loses all ratings           |
+
+Measured with 200 pilots in 100 fights at once: a fifth of one processor core, 16 MB of
+memory, and 14 kB a second to each pilot.

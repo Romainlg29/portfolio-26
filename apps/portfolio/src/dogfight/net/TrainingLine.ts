@@ -1,0 +1,122 @@
+import type { Rules } from "../flight/Rules";
+import type { Line, LineListener } from "./Line";
+import {
+  type Ended,
+  type PilotMessage,
+  type Skill,
+  trainingReport,
+} from "./messages";
+
+/** As the server has it: a view every third step. */
+const STEPS_BETWEEN_VIEWS = 3;
+const STEPS_PER_SECOND = 60;
+const ARENA_METERS = 12_000;
+/** The visitor's, in every training fight. */
+const OWN_SIDE = "one";
+
+const CALLSIGNS: Readonly<Record<Skill, string>> = {
+  rookie: "Rookie",
+  veteran: "Veteran",
+  ace: "Ace",
+};
+
+/** What a press does. The rest is of no use to a fight that is on. */
+const ACTS: Readonly<
+  Partial<Record<PilotMessage["type"], (rules: Rules) => void>>
+> = {
+  ready: (rules) => rules.beReady(),
+  switchWeapon: (rules) => rules.switchWeapon(),
+  launch: (rules) => rules.launch(),
+  releaseDecoy: (rules) => rules.releaseDecoy(),
+  leave: (rules) => rules.leave(),
+};
+
+let fights = 0;
+
+/**
+ * A fight against a bot in the page itself, by the server's rules and with its
+ * messages: whoever listens cannot tell the two apart. It goes on by a step
+ * for each `controls`, so it stops with the page.
+ */
+export class TrainingLine implements Line {
+  protected readonly _rules: Rules;
+  protected readonly _listener: LineListener;
+  protected _fight = 0;
+  protected _steps = 0;
+  protected _isOn = false;
+
+  constructor(rules: Rules, listener: LineListener) {
+    this._rules = rules;
+    this._listener = listener;
+  }
+
+  send(message: PilotMessage): void {
+    const { _rules: rules } = this;
+
+    if (message.type === "train") {
+      rules.train(message.loadout, message.skill);
+      this._begin(message.skill);
+    }
+    if (!this._isOn) return;
+
+    if (message.type === "controls") {
+      rules.hold(message);
+      rules.control(message.number, message.isFiring);
+      this._step();
+    } else {
+      ACTS[message.type]?.(rules);
+      if (message.type === "leave") this._report();
+    }
+  }
+
+  close(): void {
+    this._isOn = false;
+  }
+
+  protected _begin(skill: Skill): void {
+    fights += 1;
+    // The server's fights count up from one: none of them is below it
+    this._fight = -fights;
+    this._steps = 0;
+    this._isOn = true;
+    this._listener.onMessage({
+      type: "matched",
+      fight: this._fight,
+      mode: "training",
+      side: OWN_SIDE,
+      opponent: { callsign: CALLSIGNS[skill], rating: null },
+      isResumed: false,
+      stepsPerSecond: STEPS_PER_SECOND,
+      arenaMeters: ARENA_METERS,
+    });
+  }
+
+  protected _step(): void {
+    this._rules.step();
+    this._steps += 1;
+    if (this._steps % STEPS_BETWEEN_VIEWS === 0) this._report();
+  }
+
+  protected _report(): void {
+    const { onMessage } = this._listener;
+    const { view, events, end } = trainingReport.parse(this._rules.report());
+
+    onMessage({ type: "view", fight: this._fight, ...view });
+    if (events.length > 0) onMessage({ type: "events", events });
+    if (!end) return;
+
+    this._isOn = false;
+    onMessage({
+      type: "ended",
+      score: scoreOf(end.winner),
+      ending: end.ending,
+      rating: null,
+    });
+  }
+}
+
+const scoreOf = (winner: string | null): Ended["score"] => {
+  if (winner === null) return "drawn";
+
+  return winner === OWN_SIDE ? "won" : "lost";
+};

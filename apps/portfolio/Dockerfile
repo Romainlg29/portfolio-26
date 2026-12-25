@@ -9,7 +9,9 @@ COPY apps/portfolio/package.json apps/portfolio/
 RUN pnpm install --frozen-lockfile --filter portfolio
 
 COPY apps/portfolio apps/portfolio
-RUN pnpm --filter portfolio build
+# The dogfight's server. Without one the page only offers training
+ARG VITE_COMBAT_SERVER=""
+RUN VITE_COMBAT_SERVER="$VITE_COMBAT_SERVER" pnpm --filter portfolio build
 
 # Compressed once, at the build: nginx.conf says which is sent to whom
 RUN node apps/portfolio/scripts/compress.ts apps/portfolio/dist apps/portfolio/brotli

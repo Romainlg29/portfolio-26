@@ -49,6 +49,7 @@ export default defineConfig({
     chunkSizeWarningLimit: 1800,
     // React Three Fiber names WebGLRenderer, which three/webgpu does not have
     rolldownOptions: {
+      input: ["index.html", "dogfight/index.html"],
       checks: { importIsUndefined: false },
       output: { codeSplitting: { groups: LIBRARIES } },
     },
