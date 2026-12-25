@@ -23,6 +23,7 @@ import { FormationLights } from "./FormationLights";
 import { HardpointAnchors } from "./HardpointAnchors";
 import { JetBody } from "./JetBody";
 import { JetLights } from "./JetLights";
+import { JetToCome } from "./JetToCome";
 import { Loadout } from "./Loadout";
 import { ReflectedJet } from "./ReflectedJet";
 import { flight } from "./settings";
@@ -83,6 +84,7 @@ export const Jet: FC = () => {
         {isAtJet && !isActing && <HardpointAnchors />}
       </JetBody>
       <ReflectedJet />
+      <JetToCome />
     </FlightProvider>
   );
 };

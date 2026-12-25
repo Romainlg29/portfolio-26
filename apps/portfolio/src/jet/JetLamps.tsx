@@ -14,7 +14,7 @@ import { LampView } from "./LampView";
 import { useJetSettings } from "./settings";
 import { useFlashing } from "./useFlashing";
 import { useLampDepth } from "./useLampDepth";
-import { useReadyDepth, useReadyLamps } from "./useReadyLamps";
+import { useReadyLamps } from "./useReadyLamps";
 
 /** None lights the scene: the hangar's light is baked, and stays so. */
 const ILLUMINATE = { navigation: false, anticollision: false, beams: false };
@@ -77,7 +77,6 @@ export const JetLamps: FC = () => {
   const isReady = useReadyLamps(lights, lamps, view, depth);
   const isSeen = isReady && (navigation || anticollision || landing);
 
-  useReadyDepth(depth, rig?.root ?? null);
   useFlashing(lights, anticollision);
   useLayoutEffect(() => {
     camera.layers.enable(WINDOW_LAYER);

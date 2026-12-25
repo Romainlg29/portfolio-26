@@ -5,7 +5,7 @@ import {
   type RootState,
 } from "@react-three/fiber";
 import { type FC, type ReactNode, useEffect, useRef } from "react";
-import { Group } from "three";
+import { Group, PCFShadowMap } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { HangarBoundary } from "./HangarBoundary";
 import { leaveBrokenHangar } from "./view";
@@ -13,6 +13,8 @@ import { leaveBrokenHangar } from "./view";
 // What aeronautic's components name in their JSX, besides primitives
 extend({ Group });
 
+/** Nothing casts one. R3F's own choice of a kind is one that three has dropped. */
+const NO_SHADOWS = { enabled: false, type: PCFShadowMap };
 const CAMERA = { near: 0.05, far: 120, fov: 32 };
 
 type HangarCanvasProps = {
@@ -34,6 +36,7 @@ const startScene = (
     .configure({
       gl: createRenderer as never,
       flat: true,
+      shadows: NO_SHADOWS,
       // Until the first picture can be drawn at once: `FirstPicture` starts it
       frameloop: "never",
       dpr: pixelRatio,

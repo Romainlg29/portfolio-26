@@ -1,6 +1,18 @@
 import { AdditiveBlending, Color, NormalBlending, Sprite } from "three";
-import { hash, instanceIndex, uniform, uv, vec2, vec3 } from "three/tsl";
+import {
+  cameraWorldMatrix,
+  hash,
+  instanceIndex,
+  positionView,
+  smoothstep,
+  uniform,
+  uv,
+  vec2,
+  vec3,
+  vec4,
+} from "three/tsl";
 import { type Node, SpriteNodeMaterial } from "three/webgpu";
+import { clearOfTunnel } from "./clearOfTunnel";
 
 /** One puff: its life so far, 0 to 1, and four numbers of its own. */
 type Puff = {
@@ -19,7 +31,20 @@ type Look = {
   isLit: boolean;
   placeOf: (puff: Puff) => Node<"vec3">;
   metersOf: (puff: Puff) => Node<"float">;
+  /** How far a place is from the steel round it, for a puff not to be cut by it */
+  clearanceAt?: (place: Node<"vec3">) => Node<"float">;
 };
+
+/** From a wall on, a puff comes back over this much. */
+const FADE_METERS = 0.4;
+
+/** A puff is flat: its own points are where the eye's frame has them. */
+const fadeBy = (clearanceAt: NonNullable<Look["clearanceAt"]>) =>
+  smoothstep(
+    0,
+    FADE_METERS,
+    clearanceAt(cameraWorldMatrix.mul(vec4(positionView, 1)).xyz),
+  );
 
 /**
  * Soft round puffs that go their way in the vertex shader: dust, or smoke. All
@@ -50,7 +75,8 @@ export class Puffs {
     material.opacityNode = soft
       .mul(thickness)
       .mul(this._strength)
-      .mul(look.cover);
+      .mul(look.cover)
+      .mul(look.clearanceAt ? fadeBy(look.clearanceAt) : 1);
     material.depthWrite = false;
     material.blending = look.isLit ? AdditiveBlending : NormalBlending;
 
@@ -91,6 +117,7 @@ export const createFloorDust = (): Puffs =>
     color: new Color(1, 0.62, 0.36),
     cover: 0.075,
     isLit: true,
+    clearanceAt: clearOfTunnel,
     placeOf: ({ life, seeds: [across, high] }) => {
       // The tunnel draws it in again
       const spread = life.mul(life.oneMinus()).mul(7).add(1.3);

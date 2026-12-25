@@ -5,9 +5,10 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useSyncExternalStore,
 } from "react";
 import type { Tile } from "../cockpit/tile";
-import { useEngines } from "../engines";
+import { isReheatLit, onEngineReadings, useEngines } from "../engines";
 import "../jet.css";
 import { usePower, usePowerShown } from "../power";
 import { flight, useJetSettings } from "../settings";
@@ -91,6 +92,7 @@ export const BenchKeys: FC = () => {
   useJetSettings();
   usePowerShown();
   useEngines((state) => state.phases);
+  useSyncExternalStore(onEngineReadings, isReheatLit, isReheatLit);
   useEffect(() => leaveControl, []);
 
   return (

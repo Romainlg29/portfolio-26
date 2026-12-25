@@ -24,6 +24,7 @@ export const REFLECTION_HEIGHT = 1.5;
 /** The part of three's WebGL backend that its renderer keeps to itself. */
 type MipmapBackend = {
   isWebGLBackend?: boolean;
+  get: (texture: Texture) => { textureGPU?: WebGLTexture };
   generateMipmaps: (texture: Texture) => void;
 };
 
@@ -129,7 +130,11 @@ export class PlanarReflection {
   protected _blurAgain({ backend }: WebGPURenderer): void {
     const webgl = backend as unknown as MipmapBackend | undefined;
 
-    if (webgl?.isWebGLBackend === true) {
+    // Not on the card yet, when nothing was drawn in it
+    if (
+      webgl?.isWebGLBackend === true &&
+      webgl.get(this.target.texture).textureGPU !== undefined
+    ) {
       webgl.generateMipmaps(this.target.texture);
     }
   }

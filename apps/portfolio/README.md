@@ -232,6 +232,7 @@ the client: only the JSON it fetched is.
   (`tremorCurves.ts`), none of it where a page is read. It comes after the
   floor's reflection has been drawn, which would otherwise be drawn anew at every
   frame. Dust and smoke are `Puffs`, one draw each, moved by the vertex shader.
+  Near the tunnel's steel they fade by a formula (`clearOfTunnel`), not to be cut.
 - The first picture waits for the coarser jet only. A finer one is fetched for
   who goes to the jet, its seat or the test bench, and replaces it there: see
   "What is downloaded, and when".
@@ -326,9 +327,19 @@ it is ready, it holds the page still. So:
   draw (`recordPasses`), and has all its pipelines made at once
   (`compilePasses`). Only then is anything drawn.
 - `warmUp` is a queue for idle time, one thing after another: every pipeline out
-  of sight, the lamps, and once they are fetched the finer jet, its cockpit and
-  the stores.
-  What appears later and has a material of its own must be compiled there too.
+  of sight, the lamps, the flames, and what draws files that may never be
+  fetched. For those `JetToCome` makes a jet and a store of a few triangles, by
+  the code that makes the real ones (`standIns`): the finer jets, their cockpits,
+  the stores and the infrared then find all of theirs made. A finish drawn in a
+  new way there (another attribute, a glow, glass) wants a part in it.
+  What comes later is compiled again before it is shown (`prepareJet`,
+  `usePrepareOnJet`): with nothing left to make, that is its nodes only.
+- One pipeline does for all that is drawn alike, and stays (`sharePipelines`,
+  `shareBufferNames`). Three tells them apart by all the attributes there are,
+  read or not, names buffers by a count of the page's, and lets go of a pipeline
+  with its last user, just before the finer jet asks for it again. So that
+  shaders are alike, all skeletons have room for the same number of bones
+  (`joinToBones`) and all stores for as many of a kind (`MOST_OF_A_KIND`).
 - Few shaders are made. A number that differs between materials is a `uniform`,
   not a constant; every finish of the jet shares one set of nodes, which read
   the material being drawn (`JetMaterial`); a mesh without a texture reads a
@@ -365,16 +376,17 @@ itself but the plan on the monitor (25 kB) and the code of the lamps and flames.
 | The day's light                           | 0.12 MB | When the doors open                                                                |
 
 - `chooseJetLevel` says which jet. `hasRoomToSpare` measures the network by the
-  page's own first files: 5 megabits a second and no wish to save data, or
-  nothing is fetched ahead.
+  page's own first files: 2.5 megabits a second and no wish to save data, or
+  nothing is fetched ahead. The browser's own number is only asked for where the
+  page has none, as Chrome says 1.5 in a new profile, on any line.
 - The skin of `jet-1` and `jet-2` is level 0's, reduced by meshoptimizer with its
   normals weighed as its shape is (`tools/jet/pipeline/skin.js`), and its normals
   are kept in ten bits: a dent of half a degree is seen in a lamp's reflection.
 - The models' points are laid out by `tools/hangar/pipeline/pack` for brotli, and
   read back by `planes.ts` as three wants them: a third smaller than meshopt's
   codec leaves them. It is an extension of our own (`PORTFOLIO_planes`), so other
-  viewers want the file through `unpack` first. All normals become shorts: three
-  drew two meshes of one material by one pipeline, one in bytes and one in shorts.
+  viewers want the file through `unpack` first. All normals become shorts,
+  for one pipeline to draw them all.
 - Places are whole steps of a power of two: 1 mm in the hall, 0.5 mm for the
   cables and 0.1 mm on the desk.
 - Pictures are AVIF: at the same error half of WebP's bytes, and no blocks in a

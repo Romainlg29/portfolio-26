@@ -7,6 +7,7 @@ import {
 } from "three/webgpu";
 import { prepareRenderer } from "@/scene/prepareRenderer";
 import { shareBufferNames } from "@/scene/shareBufferNames";
+import { sharePipelines } from "@/scene/sharePipelines";
 
 const POWER_PREFERENCE = "high-performance";
 
@@ -47,8 +48,9 @@ const start = async (
   renderer.library = new StandardNodeLibrary();
   await renderer.init();
 
-  // The class is the same but for its choice of a backend, which is made here
-  return renderer as WebGPURenderer;
+  // The class is the same but for its choice of a backend, which is made here,
+  // and for the mark that aeronautic knows it by
+  return Object.assign(renderer, { isWebGPURenderer: true } as const);
 };
 
 /**
@@ -73,6 +75,7 @@ export const createRenderer =
     );
 
     shareBufferNames(renderer);
+    sharePipelines(renderer);
     // Whoever waits for it is told if it fails
     prepareRenderer(renderer).catch(() => {});
 

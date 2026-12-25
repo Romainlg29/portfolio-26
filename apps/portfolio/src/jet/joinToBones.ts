@@ -10,6 +10,24 @@ import { joinGeometry, type JoinedPart } from "./joinGeometry";
 /** A part, and which bone it turns with. */
 export type BoundPart = JoinedPart & { bone: number };
 
+/** Room for the cockpit's controls, the most there are, and a few more. */
+const BONES = 96;
+
+/**
+ * Fills a skeleton up to the same number for all of them: a shader has it
+ * written in, and there would be one for the petals and one for the controls.
+ */
+const makeRoom = (skeleton: Skeleton): void => {
+  if (skeleton.bones.length >= BONES) return;
+
+  const missing = BONES - skeleton.bones.length;
+
+  // Three takes one that is not there for one that stands still
+  skeleton.bones.push(...Array.from({ length: missing }, () => null as never));
+  skeleton.boneInverses = [];
+  skeleton.init();
+};
+
 /** Binds each part whole to its bone. */
 const bindParts = (
   parts: readonly BoundPart[],
@@ -54,6 +72,7 @@ export const joinToBones = (
   // Its bounds would be those of the pose it was joined in
   joined.frustumCulled = false;
   model.add(joined);
+  makeRoom(skeleton);
   joined.bind(skeleton, model.matrixWorld.clone());
 
   return joined;

@@ -22,6 +22,15 @@ const PYLON_HOOK = "HP_Pylon_C";
 /** Under a wing: half the strips' light, and none of the bay's lamps. */
 const underWing: PartLight = { share: 0.55 };
 
+/**
+ * As many as a place can have, and the same in both: a shader has it written
+ * in, and there would be one for the bay and one for the wings.
+ */
+export const MOST_OF_A_KIND = Math.max(
+  hardpoints.filter(({ place }) => place === "bay").length,
+  hardpoints.filter(({ place }) => place === "wing").length,
+);
+
 type Hung = StoreKind | typeof PYLON;
 
 /** The draws of one kind in one place, for as many of it as there can be. */
@@ -62,25 +71,22 @@ const findPlaces = (jet: Object3D): ReadonlyMap<HardpointId, Matrix4> => {
 
 /**
  * What hangs from the jet. Every kind is made once, as one instanced mesh for
- * each of its finishes, so another loadout only moves them: nothing is built.
+ * each of its finishes, so another loadout only moves them, as does a finer
+ * jet in the place of the coarser one: nothing is built.
  */
 export class StoreRack {
   readonly bay = new Group();
   readonly wings = new Group();
 
-  protected readonly _places: ReadonlyMap<HardpointId, Matrix4>;
+  protected _places: ReadonlyMap<HardpointId, Matrix4> = new Map();
   /** From a wing's hardpoint to where its pylon holds a store */
   protected readonly _hook = new Matrix4();
   protected readonly _batches = new Map<string, Batch>();
 
-  /**
-   * @param library The scene of `stores.glb`
-   * @param jet The model it hangs from
-   */
-  constructor(library: Object3D, jet: Object3D) {
+  /** @param library The scene of `stores.glb` */
+  constructor(library: Object3D) {
     this.bay.name = BAY_STORES;
     this.wings.name = WING_STORES;
-    this._places = findPlaces(jet);
     library.updateWorldMatrix(true, true);
 
     const pylon = findStore(library, PYLON);
@@ -94,6 +100,12 @@ export class StoreRack {
     for (const kind of [...fittingAt("left-wing-1"), PYLON] as const) {
       this._prepare(this.wings, library, kind, underWing);
     }
+  }
+
+  /** Puts it on a model of the jet, off the one it was on. */
+  moveTo(jet: Object3D): void {
+    this._places = findPlaces(jet);
+    jet.add(this.bay, this.wings);
   }
 
   /** Hangs what is assigned, and nothing else. */
@@ -119,19 +131,6 @@ export class StoreRack {
     }
   }
 
-  /** Every draw there may be, hung or not, for its shaders to be made. */
-  get meshes(): readonly InstancedMesh[] {
-    return [...this._batches.values()].flatMap(({ meshes }) => meshes);
-  }
-
-  dispose(): void {
-    for (const { meshes } of this._batches.values()) {
-      for (const mesh of meshes) mesh.dispose();
-    }
-    this.bay.removeFromParent();
-    this.wings.removeFromParent();
-  }
-
   /** Makes the draws of a kind; an old `stores.glb` may not have it. */
   protected _prepare(
     group: Group,
@@ -144,13 +143,10 @@ export class StoreRack {
     if (store === null) return;
 
     const isBay = group === this.bay;
-    const count = hardpoints.filter(
-      ({ place }) => (place === "bay") === isBay,
-    ).length;
     const parts = meshesOf(store).map((mesh) => partIn(mesh, store, light));
     const meshes = joinByFinish(parts, finishes).map(
       ({ geometry, material }) => {
-        const mesh = new InstancedMesh(geometry, material, count);
+        const mesh = new InstancedMesh(geometry, material, MOST_OF_A_KIND);
 
         // In its place from now on, for its shaders to be made ahead: hidden by
         // its count, as `showParts` shows what it has no name for

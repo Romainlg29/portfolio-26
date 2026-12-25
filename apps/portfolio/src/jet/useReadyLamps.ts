@@ -1,35 +1,11 @@
 import type { LightsHandle } from "@aeronautic/lights/react";
 import { useThree } from "@react-three/fiber";
 import { useEffect, useState } from "react";
-import type { Object3D, PerspectiveCamera } from "three";
+import type { PerspectiveCamera } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { compilePasses, recordPasses } from "@/scene/rehearse";
 import type { LampDepth } from "./LampDepth";
 import type { LampView } from "./LampView";
-
-/** Makes the pipelines of the lamps' depth, for all that the jet has on it. */
-export const useReadyDepth = (depth: LampDepth, jet: Object3D | null): void => {
-  const get = useThree((state) => state.get);
-
-  useEffect(() => {
-    if (!jet) return;
-
-    const prepare = (): void => {
-      const { gl, scene, camera } = get();
-      const renderer = gl as unknown as WebGPURenderer;
-      const passes = recordPasses(renderer, () =>
-        depth.draw(renderer, scene, camera as PerspectiveCamera),
-      );
-
-      void compilePasses(renderer, passes, { isAll: true });
-    };
-
-    // Its stores come later, when they do
-    jet.addEventListener("childadded", prepare);
-
-    return () => jet.removeEventListener("childadded", prepare);
-  }, [depth, jet, get]);
-};
 
 /**
  * Makes all that the lamps are drawn with, and again for another airframe:

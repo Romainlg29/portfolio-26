@@ -39,6 +39,8 @@ export class KeyboardRig {
 
     if (glowMap === null) return;
 
+    // One of another size does not go in the place that the first has on the card
+    glowMap.dispose();
     glowMap.image = legends.image;
     glowMap.needsUpdate = true;
   }

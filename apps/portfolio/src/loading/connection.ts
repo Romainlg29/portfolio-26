@@ -13,10 +13,12 @@ type TimedFile = Pick<
 
 /** Smaller files are all waiting, and tell nothing. */
 const LEAST_BYTES = 30_000;
-/** The next level in some two seconds, behind the picture: megabits a second. */
-const FAST_MEGABITS = 5;
-/** Where the browser itself has seen this little, it is not fast. */
-const SLOW_DOWNLINK = 4;
+/**
+ * Enough for the next level in some four seconds, megabits a second. Nobody
+ * waits for it, as the picture is there; and what a line of 5 gives the first
+ * files is a little under 5.
+ */
+const FAST_MEGABITS = 2.5;
 const BITS = 8;
 
 /**
@@ -35,14 +37,15 @@ export const measureMegabits = (files: readonly TimedFile[]): number | null => {
   return (bytes * BITS) / 1000 / Math.max(end - start, 1);
 };
 
-/** Whether what may be wanted next can be fetched before it is. */
+/**
+ * Whether what may be wanted next can be fetched before it is. The browser's
+ * own word is only taken where the page has none: in a new profile Chrome says
+ * 1.5 on any line.
+ */
 export const isRoomToSpare = (
   megabits: number | null,
   { saveData = false, downlink = Infinity }: NetworkInformation = {},
-): boolean =>
-  !saveData &&
-  downlink >= SLOW_DOWNLINK &&
-  (megabits === null || megabits >= FAST_MEGABITS);
+): boolean => !saveData && (megabits ?? downlink) >= FAST_MEGABITS;
 
 /** The same of this visit, by how its first files came. */
 export const hasRoomToSpare = (): boolean =>

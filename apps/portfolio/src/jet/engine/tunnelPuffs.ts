@@ -2,6 +2,7 @@ import { Color, Group } from "three";
 import { cos, sin, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { TUNNEL } from "@/hangar";
+import { clearOfTunnel } from "@/stage/clearOfTunnel";
 import { Puffs } from "@/stage/Puffs";
 
 /** Where the nozzles end. */
@@ -16,8 +17,9 @@ const createSteam = (): Puffs =>
     count: 44,
     lifeSeconds: 0.95,
     color: new Color(1, 0.42, 0.14),
-    cover: 0.12,
+    cover: 0.15,
     isLit: true,
+    clearanceAt: clearOfTunnel,
     placeOf: ({ life, seeds: [around, inward, ahead] }) => {
       const drawn = life.mul(life);
       const radius = drawn

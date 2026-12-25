@@ -25,9 +25,18 @@ describe("the network", () => {
 
   it("has no room when it is slow, or its data is to be saved", () => {
     expect(isRoomToSpare(50)).toBe(true);
-    expect(isRoomToSpare(3)).toBe(false);
-    expect(isRoomToSpare(50, { downlink: 1.5 })).toBe(false);
+    expect(isRoomToSpare(2)).toBe(false);
     expect(isRoomToSpare(50, { saveData: true })).toBe(false);
+  });
+
+  it("has room on a line of 5 megabits, of which files get a little less", () => {
+    expect(isRoomToSpare(4.6)).toBe(true);
+  });
+
+  it("takes the browser's word only where it has measured nothing itself", () => {
+    expect(isRoomToSpare(50, { downlink: 1.5 })).toBe(true);
+    expect(isRoomToSpare(null, { downlink: 1.5 })).toBe(false);
+    expect(isRoomToSpare(null, { downlink: 10 })).toBe(true);
   });
 });
 

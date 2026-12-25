@@ -6,9 +6,12 @@ import {
   type Object3D,
   type Scene,
 } from "three";
+import { ScreenMaterial } from "@/consoles/ScreenMaterial";
 import { loadModel } from "@/loading";
 import { FIRST_LEVEL, type JetLevel } from "@/quality";
+import { meshesOf } from "@/scene/meshesOf";
 import { once } from "@/scene/once";
+import { plainBlack } from "@/scene/plainTextures";
 import { compilePasses } from "@/scene/rehearse";
 import { inSlices } from "@/scene/steps";
 import { bendMirrors } from "./bendMirrors";
@@ -25,6 +28,8 @@ export type JetModel = {
 
 /** The clip that opens the weapon bay. */
 export const BAY_CLIP = "ANIM_Bay_Open";
+
+const SCREEN = /^CKPT_Screen_/;
 
 const standInOf = ({ scene }: JetModel): Mesh => {
   const { geometry, material, name } = scene.getObjectByName(STAND_IN) as Mesh;
@@ -46,11 +51,21 @@ const load = async (level: JetLevel, file: string): Promise<JetModel> => {
   await whileParked(scene, animations, async () => {
     standIn ??= createStandIn(scene);
     bendMirrors(scene);
+    switchOffScreens(scene);
     await inSlices(joiningParts(scene, bayClip));
   });
   scene.add(standIn!);
 
   return { level, scene, animations };
+};
+
+/** Its screens are the monitors' switched off, until the cockpit lights them. */
+const switchOffScreens = (model: Object3D): void => {
+  const dark = new ScreenMaterial(plainBlack, 1);
+
+  for (const mesh of meshesOf(model)) {
+    if (SCREEN.test(mesh.name)) mesh.material = dark;
+  }
 };
 
 const levels = ([0, 1, 2, 3, 4] as const).map((level) =>
