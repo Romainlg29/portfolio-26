@@ -10,6 +10,7 @@ import { Notices } from "../notices/Notices";
 import { ServerLine } from "../net/ServerLine";
 import { TrainingLine } from "../net/TrainingLine";
 import { Combat } from "./Combat";
+import { fallenOf } from "./fallenOf";
 import { useDogfight, type Wish } from "./useDogfight";
 
 /** What the visitor hung on the jet in the hangar. */
@@ -99,6 +100,7 @@ export class Dogfight {
   }
 
   returnToLobby(): void {
+    this.combat.loseFoe();
     useDogfight.setState({ stage: "lobby", result: null });
   }
 
@@ -146,7 +148,7 @@ export class Dogfight {
         combat.tell(message.events);
         break;
       case "ended":
-        combat.end();
+        combat.end(fallenOf(message).foe);
         useDogfight.setState({
           stage: "debrief",
           result: message,

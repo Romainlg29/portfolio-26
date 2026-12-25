@@ -34,6 +34,8 @@ type DogfightState = {
   result: Ended | null;
   lastWish: Wish | null;
   isPaused: boolean;
+  /** Whether the end of the fight is shown again, from outside */
+  isReplaying: boolean;
 };
 
 /** What changes a few times in a fight. What changes each frame is `Combat`'s. */
@@ -50,4 +52,5 @@ export const useDogfight = create<DogfightState>()(() => ({
   result: null,
   lastWish: null,
   isPaused: false,
+  isReplaying: false,
 }));

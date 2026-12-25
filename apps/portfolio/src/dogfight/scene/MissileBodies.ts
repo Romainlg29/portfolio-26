@@ -6,7 +6,7 @@ import {
   Quaternion,
   Vector3,
 } from "three";
-import type { Combat } from "../combat/Combat";
+import type { ShownFight } from "../combat/ShownFight";
 
 /** More than two jets can launch before the first are spent. */
 const MOST = 12;
@@ -45,7 +45,7 @@ export class MissileBodies extends InstancedMesh<
   }
 
   /** @hot */
-  follow({ missiles, own }: Combat): void {
+  follow({ missiles, own }: ShownFight): void {
     let count = 0;
 
     for (const { follower } of missiles.values()) {

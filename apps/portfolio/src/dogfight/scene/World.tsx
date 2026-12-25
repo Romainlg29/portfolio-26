@@ -7,6 +7,9 @@ import { isCalm } from "@/scene/isCalm";
 import { useInstance } from "@/scene/useInstance";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
+import { fallenOf } from "../combat/fallenOf";
+import { wreckOf } from "../combat/wreckOf";
+import type { Theatre } from "../replay/Theatre";
 import type { HeadUpDisplay } from "../hud/HeadUpDisplay";
 import { lightScene } from "./AirLight";
 import { amounts } from "./amounts";
@@ -23,26 +26,66 @@ import { useSurface } from "./useSurface";
 /** The server's clock does not wait, so neither does this one for long. */
 const LONGEST_FRAME_SECONDS = 0.25;
 
-type WorldProps = { dogfight: Dogfight; display: HeadUpDisplay };
+type WorldProps = {
+  dogfight: Dogfight;
+  theatre: Theatre;
+  display: HeadUpDisplay;
+};
 
 /** Fire for whoever does not come home. */
-const showEnding = (effects: Effects, { combat }: Dogfight): (() => void) =>
+const showEnding = (
+  effects: Effects,
+  { combat, rules }: Dogfight,
+): (() => void) =>
   useDogfight.subscribe(({ result }, before) => {
     if (!result || result === before.result) return;
 
-    const { score, ending } = result;
-    const isBlast = ["shotDown", "crashed", "collided"].includes(ending);
+    const fallen = fallenOf(result);
 
-    if (!isBlast) return;
-    if (score !== "won") effects.explode(combat.own);
-    if (score !== "lost") effects.explode(combat.foe);
+    if (fallen.own) effects.explode(combat.own);
+    if (fallen.foe) {
+      effects.explode(wreckOf(combat.foe, (x, z) => rules.groundHeight(x, z)));
+    }
   });
+
+/** Fire and smoke for what happens in the fight, and in its replay. */
+const useEffects = (
+  particles: Particles,
+  smokeEveryMeters: number,
+  { dogfight, theatre }: Pick<WorldProps, "dogfight" | "theatre">,
+): Effects => {
+  const { combat } = dogfight;
+  const effects = useInstance(
+    () => new Effects(particles, smokeEveryMeters),
+    [particles, smokeEveryMeters],
+  );
+
+  useEffect(
+    () =>
+      combat.onEvent((event, { side, shown }) =>
+        effects.show(event, side, shown),
+      ),
+    [effects, combat],
+  );
+  useEffect(
+    () =>
+      theatre.connect({
+        onCut: () => effects.clear(),
+        onEvent: (event) => effects.show(event, combat.side, theatre.shown),
+        onFall: (wreck) => effects.explode(wreck),
+      }),
+    [theatre, effects, combat],
+  );
+  useEffect(() => showEnding(effects, dogfight), [effects, dogfight]);
+
+  return effects;
+};
 
 /**
  * All that is outside of the two jets, and what turns the fight by a frame.
  * The visitor's jet is always at the middle: it is the world that goes by.
  */
-export const World: FC<WorldProps> = ({ dogfight, display }) => {
+export const World: FC<WorldProps> = ({ dogfight, theatre, display }) => {
   const { combat } = dogfight;
   const { tier } = useQuality();
   const { clouds: count, particles: most, smokeEveryMeters } = amounts[tier];
@@ -54,37 +97,36 @@ export const World: FC<WorldProps> = ({ dogfight, display }) => {
   const particles = useInstance(() => new Particles(most), [most]);
   const wisps = useInstance(() => new Wisps(), []);
   const missiles = useInstance(() => new MissileBodies(), []);
-  const effects = useInstance(
-    () => new Effects(particles, combat, smokeEveryMeters),
-    [particles, combat, smokeEveryMeters],
-  );
+  const effects = useEffects(particles, smokeEveryMeters, {
+    dogfight,
+    theatre,
+  });
   const seat = useInstance(() => new PilotCamera(combat, isCalm()), [combat]);
 
   useEffect(() => lightScene(scene, renderer), [scene, renderer]);
-  useEffect(() => effects.connect(), [effects]);
   useEffect(() => display.connect(), [display]);
-  useEffect(() => showEnding(effects, dogfight), [effects, dogfight]);
 
-  useFrame(({ camera }, delta) => {
+  useFrame((state, delta) => {
+    const camera = state.camera as PerspectiveCamera;
     const { stage, mode, isPaused } = useDogfight.getState();
     // Only a fight in the page can wait for the visitor
     const isStill = isPaused && mode === "training";
-    const seconds = isStill ? 0 : Math.min(delta, LONGEST_FRAME_SECONDS);
+    const passed = isStill ? 0 : Math.min(delta, LONGEST_FRAME_SECONDS);
+    const seconds = isStill ? 0 : theatre.advance(camera, passed);
+    const { shown, isReplaying } = theatre;
+    const { own } = shown;
+    const { position } = own;
 
-    if (stage !== "fight") combat.coast(seconds);
-    else if (!isStill) combat.advance(seconds);
-
-    const { position } = combat.own;
-
-    seat.place(camera as PerspectiveCamera, seconds);
+    if (isReplaying) theatre.place(camera, seconds);
+    else seat.place(camera, seconds);
     ground.follow(position);
     sea.follow(position, seconds);
     clouds.follow(position, seconds);
-    wisps.follow(combat.own);
+    wisps.follow(own);
     particles.follow(position, seconds);
-    effects.advance(stage === "fight" ? seconds : 0);
-    missiles.follow(combat);
-    display.draw(camera as PerspectiveCamera, seconds);
+    if (stage === "fight" || isReplaying) effects.advance(shown, seconds);
+    missiles.follow(shown);
+    display.draw(camera, seconds);
   }, FIRST);
 
   return (

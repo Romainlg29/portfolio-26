@@ -61,6 +61,8 @@ export class Particles extends Mesh<
   protected readonly _texture: DataTexture;
   protected readonly _eye = uniform(new Vector3());
   protected readonly _now = uniform(0);
+  /** What began before is not to be seen any more */
+  protected readonly _clearedAt = uniform(0);
   protected readonly _starts: InstancedBufferAttribute;
   protected readonly _flights: InstancedBufferAttribute;
   protected readonly _sizes: InstancedBufferAttribute;
@@ -130,6 +132,11 @@ export class Particles extends Mesh<
     }
   }
 
+  /** Has all that is in the air be gone. */
+  vanish(): void {
+    this._clearedAt.value = this._now.value;
+  }
+
   /** @hot */
   follow(eye: Vector3, seconds: number): void {
     this._eye.value.copy(eye);
@@ -155,7 +162,8 @@ export class Particles extends Mesh<
       const isAlive = share
         .greaterThanEqual(0)
         .and(share.lessThan(1))
-        .and(flight.w.greaterThan(0));
+        .and(flight.w.greaterThan(0))
+        .and(start.w.greaterThanEqual(this._clearedAt));
       // Slowed by the air, it comes to rest and does not turn back
       const drag = extent.z.max(1e-3);
       const travelled = exp(age.mul(drag).negate()).oneMinus().div(drag);

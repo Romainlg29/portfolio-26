@@ -1,6 +1,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useCallback, useEffect, useLayoutEffect } from "react";
 import type { PerspectiveCamera } from "three";
+import { useWayOut } from "@/departure/useWayOut";
 import { type PageName, useRoute } from "@/router";
 import { isCalm } from "@/scene/isCalm";
 import { useInstance } from "@/scene/useInstance";
@@ -71,6 +72,7 @@ export const StationCamera: FC<{
     });
   }, [rig, staging, route, side, width, height, screenOf, cut, invalidate]);
 
+  useWayOut(rig, staging);
   useSkip(staging);
   useEffect(() => useAct.subscribe(() => invalidate()), [invalidate]);
   useHead(rig, route.station === "cockpit");

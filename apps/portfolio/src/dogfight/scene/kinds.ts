@@ -27,8 +27,9 @@ export const particleKinds = {
     growth: 5,
     drag: 0.4,
     lengthMeters: 0,
-    color: [1.5, 1.6, 1.72],
-    glow: 0,
+    color: [0.6, 0.64, 0.7],
+    // Thin: the wing shows through
+    glow: 0.65,
   },
   tipVapour: {
     lifeSeconds: 1.1,
@@ -84,6 +85,16 @@ export const particleKinds = {
     color: [10, 6, 2.4],
     glow: 1,
   },
+  /** The first moment of a blast */
+  flash: {
+    lifeSeconds: 0.22,
+    meters: 34,
+    growth: 90,
+    drag: 1.2,
+    lengthMeters: 0,
+    color: [9, 6.5, 4],
+    glow: 1,
+  },
   fireball: {
     lifeSeconds: 0.7,
     meters: 8,
@@ -93,11 +104,21 @@ export const particleKinds = {
     color: [7, 3, 0.9],
     glow: 1,
   },
+  /** What still burns after it */
+  embers: {
+    lifeSeconds: 1.6,
+    meters: 6,
+    growth: 10,
+    drag: 1.2,
+    lengthMeters: 0,
+    color: [2.4, 0.5, 0.06],
+    glow: 0.35,
+  },
   blackSmoke: {
     lifeSeconds: 6,
     meters: 5,
     growth: 6,
-    drag: 0.9,
+    drag: 1.2,
     lengthMeters: 0,
     color: [0.05, 0.05, 0.055],
     glow: 0,
