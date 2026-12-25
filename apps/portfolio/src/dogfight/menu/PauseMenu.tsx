@@ -1,6 +1,6 @@
 import { type FC, useCallback } from "react";
 import type { Dogfight } from "../combat/Dogfight";
-import { useDogfight } from "../combat/useDogfight";
+import { isPlayground, useDogfight } from "../combat/useDogfight";
 import { ControlsMenu } from "./controls/ControlsMenu";
 import { SoundKey } from "./SoundKey";
 import { VrKey } from "./VrKey";
@@ -8,6 +8,7 @@ import { VrKey } from "./VrKey";
 /** The menu over a fight. Only training waits behind it. */
 export const PauseMenu: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
   const isTraining = useDogfight((state) => state.mode === "training");
+  const isAlone = useDogfight(isPlayground);
   const goOn = useCallback(() => dogfight.goOn(), [dogfight]);
   const leave = useCallback(() => dogfight.leaveFight(), [dogfight]);
 
@@ -19,7 +20,7 @@ export const PauseMenu: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
           Go on
         </button>
         <button type="button" className="key" onClick={leave}>
-          Give up
+          {isAlone ? "Stop flying" : "Give up"}
         </button>
       </div>
       <VrKey />

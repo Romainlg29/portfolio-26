@@ -87,7 +87,8 @@ export class Dogfight {
       refusal: null,
       queue: wish.type === "queue" ? { seconds: 0, pilotsWaiting: 0 } : null,
       inviteCode: null,
-      mode: wish.type === "train" ? "training" : null,
+      mode:
+        wish.type === "train" || wish.type === "playground" ? "training" : null,
     });
     this._send(wish, loadout);
     // Training is on at once, so the press that asked for it gives the mouse
@@ -136,6 +137,8 @@ export class Dogfight {
 
   protected _send(wish: Wish, loadout: Loadout): void {
     if (wish.type === "train") {
+      this._training.send({ ...wish, loadout });
+    } else if (wish.type === "playground") {
       this._training.send({ ...wish, loadout });
     } else {
       this._server?.send({ ...wish, loadout });

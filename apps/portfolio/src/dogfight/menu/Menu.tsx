@@ -1,6 +1,6 @@
 import { type FC, useEffect } from "react";
 import type { Dogfight } from "../combat/Dogfight";
-import { useDogfight } from "../combat/useDogfight";
+import { isPlayground, useDogfight } from "../combat/useDogfight";
 import { Debrief } from "./Debrief";
 import { Lobby } from "./Lobby";
 import { PauseMenu } from "./PauseMenu";
@@ -9,6 +9,7 @@ import { PauseMenu } from "./PauseMenu";
 const Ready: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
   const opponent = useDogfight((state) => state.opponent);
   const isAway = useDogfight((state) => state.isOpponentAway);
+  const isAlone = useDogfight(isPlayground);
 
   useEffect(() => dogfight.combat.beReady(), [dogfight, opponent]);
 
@@ -16,7 +17,9 @@ const Ready: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
     <p className="versus" role="status" data-away={isAway || undefined}>
       {isAway
         ? `${opponent?.callsign} has lost the line`
-        : `Against ${opponent?.callsign}`}
+        : isAlone
+          ? "Playground"
+          : `Against ${opponent?.callsign}`}
     </p>
   );
 };

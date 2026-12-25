@@ -188,6 +188,8 @@ pub struct Bot {
     seconds_to_launch: f32,
     /// Where it last saw the other one
     last_seen: Vec3,
+    /// Whether it uses its gun and missiles: a target does not
+    is_armed: bool,
 }
 
 impl Bot {
@@ -201,7 +203,13 @@ impl Bot {
             steps_to_thought: 0,
             seconds_to_launch: 2.0,
             last_seen: Vec3::Y * 4_000.0,
+            is_armed: true,
         }
+    }
+
+    /// A target that flies and dodges as a trained pilot does, and never shoots.
+    pub fn bandit(side: Side, seed: u64) -> Self {
+        Self { is_armed: false, ..Self::new(side, Skill::Veteran, seed) }
     }
 
     /// Does its part, before each step of the fight.
@@ -220,8 +228,13 @@ impl Bot {
         }
 
         self.steps_to_thought -= 1;
-        fight.control(self.side, view.step, self.fly(&view));
-        self.use_missiles(&view, fight);
+        let mut controls = self.fly(&view);
+        controls.is_firing &= self.is_armed;
+        fight.control(self.side, view.step, controls);
+
+        if self.is_armed {
+            self.use_missiles(&view, fight);
+        }
 
         if self.is_hunted(&view) && self.random.happens(self.traits.decoy_chance) {
             fight.release_decoy(self.side);

@@ -1,13 +1,35 @@
 import { type FC, useCallback } from "react";
 import type { Dogfight } from "../combat/Dogfight";
-import { useDogfight } from "../combat/useDogfight";
-import { ENDINGS, TITLES } from "./endings";
+import { isPlayground, useDogfight } from "../combat/useDogfight";
+import type { Ended } from "../net/messages";
+import { describeDowned, ENDINGS, PLAYGROUND_TITLE, TITLES } from "./endings";
+
+/** How it ended, and in the playground how many targets it brought down. */
+const Outcome: FC<{ result: Ended; dogfight: Dogfight }> = ({
+  result: { score, ending },
+  dogfight,
+}) => {
+  const isAlone = useDogfight(isPlayground);
+  const { downed } = dogfight.combat;
+
+  return (
+    <>
+      <p role="status">
+        {isAlone && ending === "forfeited"
+          ? "You stopped flying."
+          : ENDINGS[ending][score]}
+      </p>
+      {isAlone && downed > 0 && <p>{describeDowned(downed)}</p>}
+    </>
+  );
+};
 
 /** How a fight went, and what to do next. */
 export const Debrief: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
   const result = useDogfight((state) => state.result);
   const wish = useDogfight((state) => state.lastWish);
   const mode = useDogfight((state) => state.mode);
+  const isAlone = useDogfight(isPlayground);
   const isInvited = wish?.type === "join" || wish?.type === "host";
   const again = useCallback(() => {
     dogfight.returnToLobby();
@@ -18,12 +40,12 @@ export const Debrief: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
 
   if (!result) return null;
 
-  const { score, ending, rating } = result;
+  const { score, rating } = result;
 
   return (
     <main className="panel debrief" data-score={score}>
-      <h1>{TITLES[score]}</h1>
-      <p role="status">{ENDINGS[ending][score]}</p>
+      <h1>{isAlone ? PLAYGROUND_TITLE : TITLES[score]}</h1>
+      <Outcome result={result} dogfight={dogfight} />
       {rating && (
         <p>
           Your rating went from {Math.round(rating.before)} to{" "}
@@ -39,7 +61,7 @@ export const Debrief: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
       <div className="keys">
         {!isInvited && (
           <button type="button" className="key main" onClick={again}>
-            Fight again
+            {isAlone ? "Fly again" : "Fight again"}
           </button>
         )}
         <button type="button" className="key" onClick={leave}>

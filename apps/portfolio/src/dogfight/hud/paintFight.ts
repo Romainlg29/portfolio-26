@@ -204,19 +204,25 @@ const partRows = (
   return wholenessOf(airframe, part) < 1 ? [[DAMAGES[part], false]] : [];
 };
 
-const paintStores = (scope: Scope, { you }: View): void => {
+const paintStores = (
+  scope: Scope,
+  { isPlayground, downed }: Combat,
+  { you }: View,
+): void => {
   const { middleX, scale } = scope;
   const x = middleX + columnOffset(scope) + 37 * scale;
   const count = Object.values(you.stores).filter(
     (store) => store === you.weapon,
   ).length;
-  const rows: readonly (readonly [string, boolean])[] = [
+  const rows: (readonly [string, boolean])[] = [
     [`${WEAPONS[you.weapon]} ${count}`, count === 0],
     [`GUN ${you.rounds}`, you.rounds === 0],
     [`FLR ${you.decoys}`, you.decoys === 0],
     ...(you.isBayOpen ? [["BAY OPEN", false] as const] : []),
     ...PARTS.flatMap((part) => partRows(you.airframe, part)),
   ];
+
+  if (isPlayground && downed > 0) rows.push([`DOWN ${downed}`, false]);
 
   for (const [index, [value, isBad]] of rows.entries()) {
     scope.text(
@@ -290,7 +296,10 @@ export const paintFight = (scope: Scope, combat: Combat, view: View): void => {
   for (const missile of combat.missiles.values()) {
     paintMissile(scope, combat, missile);
   }
-  paintStores(scope, view);
-  paintClock(scope, view);
+  paintStores(scope, combat, view);
+  // The playground has no clock, but it counts down to its start like a fight
+  if (!combat.isPlayground || view.phase === "countdown") {
+    paintClock(scope, view);
+  }
   if (view.phase === "live") paintWarning(scope, combat, view);
 };

@@ -8,6 +8,12 @@ export const TITLES: Readonly<Record<Ended["score"], string>> = {
 
 type Told = Readonly<Record<Ended["score"], string>>;
 
+/** The playground is not won or lost. It only ends. */
+export const PLAYGROUND_TITLE = "Flight over";
+
+export const describeDowned = (downed: number): string =>
+  `You brought down ${downed} ${downed === 1 ? "target" : "targets"}.`;
+
 export const ENDINGS: Readonly<Record<Ended["ending"], Told>> = {
   shotDown: {
     won: "The other jet is down.",

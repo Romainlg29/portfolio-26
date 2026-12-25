@@ -340,6 +340,10 @@ export class Effects {
         if (last) this._burst(last);
         break;
       }
+      case "targetDowned":
+        // Where it was last shown, if it ever was
+        if (foe.position.lengthSq() > 0) this.explode(foe);
+        break;
       case "launched":
       case "decoyReleased":
         // Its trail tells, and `Flares` shows them
