@@ -4,14 +4,21 @@ import { useThree } from "@react-three/fiber";
 import { type FC, useEffect } from "react";
 import type { Mesh, PerspectiveCamera } from "three";
 import { useConsole } from "@/consoles";
-import { useRoute } from "@/router";
+import { usePlace } from "@/stage/useAct";
+import { lightLegends } from "../JetMaterial";
+import { usePower } from "../power";
+import { ThermalCamera } from "../sensors/thermal/ThermalCamera";
 import { useJetSettings } from "../settings";
 import { CockpitPointer } from "./CockpitPointer";
 import { controls } from "./controls";
+import { PICTURE } from "./pages/infrared";
 import type { CockpitScreen } from "./screens";
+import { SensorGlass } from "./SensorGlass";
 import { useActiveControl } from "./useActiveControl";
 import { useCockpit } from "./useCockpit";
 import { useDrives } from "./useDrives";
+import { useInfraredGlass } from "./useInfraredGlass";
+import { useLivePage } from "./useLivePage";
 import { useScreenPaints } from "./useScreenPaints";
 import { useSpringBack } from "./useSpringBack";
 
@@ -32,6 +39,17 @@ const useBrightness = (
     }
     invalidate();
   });
+};
+
+/** Puts the legends out with the power. */
+const useLegends = (): void => {
+  const isPowered = usePower((state) => state.isPowered);
+  const invalidate = useThree((state) => state.invalidate);
+
+  useEffect(() => {
+    lightLegends(isPowered);
+    invalidate();
+  }, [isPowered, invalidate]);
 };
 
 /** Gives the pointer to the cockpit while the visitor is sat in it. */
@@ -68,14 +86,17 @@ const Instruments: FC<{ rig: ControlRig; wideMesh: Mesh; smallMesh: Mesh }> = ({
   wideMesh,
   smallMesh,
 }) => {
-  const isSeated = useRoute().station === "cockpit";
+  const isSeated = usePlace() === "cockpit";
   const isCanopyOpen = useJetSettings((state) => state.isCanopyOpen);
   const isSeen = isSeated || isCanopyOpen;
-  const wide = useConsole(wideMesh, Infinity, isSeen);
+  const wide = useConsole(wideMesh, Infinity, isSeen, SensorGlass);
   const small = useConsole(smallMesh, SMALL_SCREEN_PIXELS, isSeen);
 
   useScreenPaints(wide.screen, small.screen, isSeen);
+  useLivePage(wide.screen, isSeated);
+  useInfraredGlass(wide.material, wide.screen, isSeen);
   useBrightness([wide.material, small.material]);
+  useLegends();
   useDrives(rig);
   useSpringBack();
   useActiveControl(rig, isSeated);
@@ -86,7 +107,7 @@ const Instruments: FC<{ rig: ControlRig; wideMesh: Mesh; smallMesh: Mesh }> = ({
     isSeated,
   );
 
-  return null;
+  return <ThermalCamera aspect={PICTURE.width / PICTURE.height} />;
 };
 
 /**
@@ -97,7 +118,7 @@ export const Cockpit: FC = () => {
   const rig = useAirframe();
   const wideMesh = rig?.root.getObjectByName("CKPT_Screen_Main_C");
   const smallMesh = rig?.root.getObjectByName("CKPT_Screen_Standby_C");
-  const isSeated = useRoute().station === "cockpit";
+  const isSeated = usePlace() === "cockpit";
   // The first level has a cockpit to be seen, not one to be sat in for long
   const isWhole = rig?.root.getObjectByName(controls[0]!.node) !== undefined;
 

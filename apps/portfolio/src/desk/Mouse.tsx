@@ -1,6 +1,8 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useEffect } from "react";
 import { useInstance } from "@/scene/useInstance";
+import { playCue } from "@/sound/cues";
+import { MOUSE_AT } from "@/sound/places";
 import { useDesk } from "./deskContext";
 import { MouseRig } from "./MouseRig";
 import { useIsAtComputer } from "./useIsAtComputer";
@@ -24,6 +26,7 @@ export const Mouse: FC = () => {
     };
     const onButton = ({ button, type }: PointerEvent) => {
       rig.setButton(button === 2 ? 1 : 0, type === "pointerdown");
+      if (type === "pointerdown") playCue("mouse", MOUSE_AT);
       invalidate();
     };
     const onWheel = ({ deltaY }: WheelEvent) => {

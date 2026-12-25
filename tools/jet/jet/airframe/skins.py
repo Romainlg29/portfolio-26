@@ -113,6 +113,7 @@ class Skins:
         # Behind the opening the spine starts at once: never cut on that very step
         holes.append(self._sampled(self.sill(), "sill", False, True, margin=layout.BEVEL))
         self._add_radome(regions, holes)
+        self._add_gaps(regions, holes, True)
         end = layout.nacelle_end()
         self.labels.append(("nacelle", end[:1], end[1:]))
         line = sheet.sample_edges(end, [shape.nacelle_deck_z, shape.tail_deck_z], self.density.tolerance, 0.06, False)
@@ -180,6 +181,18 @@ class Skins:
             else:
                 store.append(made)
 
+    def _add_gaps(self, regions, holes, upper):
+        """The long seams, close up: drawn, they would waver and step. Each is
+        a region too, for its floor."""
+        if self.detail > 0:
+            return
+        height = shape.nacelle_deck_z if upper else shape.lower_z
+        for line in panels.gaps(upper):
+            for each in (line, line * (-1, 1)):
+                polygon = self._sampled(panels.slot(each, self.margin, height), "gap", False, upper)
+                regions[f"Gap_{len(regions)}"] = polygon
+                holes.append(polygon)
+
     def _cut_lower(self):
         regions, holes = self._through(-1), list(self._through(1).values())
         for name in DOORS_BELOW:
@@ -203,6 +216,7 @@ class Skins:
             holes.append(sheet.sample_edges(lip, [], 1.0, self.density.longest_edge))
             self.labels.append(("mouth", lip, np.roll(lip, -1, axis=0)))
         self._add_radome(regions, holes)
+        self._add_gaps(regions, holes, False)
         lines = [self._nose_ridge(shape.lower_z), *self._creases_below()]
         return sheet.Sheet(lower_position, self.outline, regions, holes, lines, self.density.cells, self._ignored_below)
 

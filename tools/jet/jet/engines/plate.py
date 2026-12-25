@@ -3,7 +3,7 @@ cut by, and what the stain round it is painted from."""
 
 import numpy as np
 
-from .. import shape
+from .. import shape, tail
 from . import numbers as eng
 
 HALF_ANGLE = np.radians(50)
@@ -35,6 +35,11 @@ def outline(detail):
     inboard = _side_line(x[0], FRONT_Y, aft[0], rows)
     outboard = _side_line(x[-1], aft[-1], FRONT_Y, rows)
     return np.vstack([inboard, np.stack([x, aft], axis=1)[1:-1], outboard])
+
+
+def teeth_line_y(x):
+    """The straight line the tail deck's teeth stand on."""
+    return np.interp(x, *tail.LINE[::-1].T)
 
 
 def edge_distance(points, loop):

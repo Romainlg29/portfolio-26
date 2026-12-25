@@ -19,9 +19,12 @@ export type Region = {
   /** The part of its height that shows: a row can be cut by the page's edge */
   shownFrom: number;
   shownTo: number;
-  activate: () => void;
+  /** @param at Where it was pressed, for one that is more than a button */
+  activate: (at?: { x: number; y: number }) => void;
   /** For one that slides rather than being pressed */
   slide?: Slide;
+  /** For a picture that a drag moves, by so many units each way */
+  pan?: (across: number, down: number) => void;
 };
 
 /** Every console is this many units wide; its height follows its screen. */

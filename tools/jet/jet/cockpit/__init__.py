@@ -20,7 +20,7 @@ def build(root, detail=0):
     grips.add(fixed, root, detail)
     # The seat never leaves the tub: one mesh, but where it is looked at closely
     chair = Part() if detail.is_hero else fixed
-    seat.add(chair, detail)
+    seat.add(chair, root, detail)
     fixed.finish("CKPT_Tub_C", root)
     if detail.is_hero:
         chair.finish("CKPT_Seat_C", root)

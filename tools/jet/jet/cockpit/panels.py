@@ -14,13 +14,17 @@ class Item:
     x: float
     y: float
     label: str = ""
-    # The control's node, without prefix, when it moves; else it is scenery
+    # The control's node, without prefix, for all that moves
     control: str = None
     # What stands on either side of a toggle, away from the pilot first
     ends: tuple = ()
     size: float = 1.0
     # Where the eye looks down on a knob, it hides what is written below it
     is_label_above: bool = False
+    # And a lever pushed away from the pilot, what is written ahead of it
+    is_label_below: bool = False
+    # Where it stands before anyone moves it, in degrees
+    rest: float = 0
 
 
 @dataclass(frozen=True)
@@ -33,7 +37,20 @@ class Panel:
     marks: tuple = field(default=())
 
 
+# A toggle's two ends: away from the pilot is on
+ON, OFF = -25, 25
+
 KEYS = ("1", "2", "3", "BIT", "4", "5", "6", "MRK", "7", "8", "9", "CLR", "-", "0", ".", "ENT")
+# What a node's name cannot be made of
+KEY_NAMES = {"-": "Dash", ".": "Point"}
+
+# Print that says stop
+RED = (0.55, 0.035, 0.02)
+
+
+def _key(index):
+    return f"Btn_Keypad_L_{KEY_NAMES.get(KEYS[index], KEYS[index])}"
+
 
 PANELS = {
     "engine_start": Panel(
@@ -44,10 +61,10 @@ PANELS = {
             Item("button", -0.068, 0.018, "APU", "Btn_Console_L_01"),
             Item("button", -0.036, 0.018, "ENG START", "Btn_Console_L_02"),
             Item("button", -0.004, 0.018, "LIGHTS", "Btn_Console_L_03"),
-            Item("knob", 0.052, 0.012, "CONSOLE LT", size=1.1),
-            Item("toggle", -0.068, -0.030, "IGN", ends=("NORM", "OFF")),
-            Item("toggle", -0.036, -0.030, "ECU", ends=("PRI", "SEC")),
-            Item("toggle", -0.004, -0.030, "FUEL BST", ends=("AUTO", "OFF")),
+            Item("knob", 0.052, 0.012, "CONSOLE LT", "Knob_ConsoleLight_L", size=1.1, rest=40),
+            Item("toggle", -0.068, -0.030, "IGN", "Ignition_L", ("NORM", "OFF"), rest=ON),
+            Item("toggle", -0.036, -0.030, "ECU", "EngineControl_L", ("PRI", "SEC"), rest=ON),
+            Item("toggle", -0.004, -0.030, "FUEL BST", "FuelBoost_L", ("AUTO", "OFF"), rest=ON),
             Item("lamp", 0.034, -0.034, "RUN"),
             Item("lamp", 0.056, -0.034, "GEN"),
             Item("lamp", 0.078, -0.034, "HYD"),
@@ -58,7 +75,7 @@ PANELS = {
         0.112,
         "DATA ENTRY",
         tuple(
-            Item("key", (column - 1.5) * 0.0205, 0.024 - row * 0.0195, KEYS[row * 4 + column])
+            Item("key", (column - 1.5) * 0.0205, 0.024 - row * 0.0195, KEYS[row * 4 + column], _key(row * 4 + column))
             for row in range(4)
             for column in range(4)
         ),
@@ -68,10 +85,10 @@ PANELS = {
         0.112,
         "TRIM",
         (
-            Item("knob", -0.017, 0.018, "ROLL", size=0.8),
-            Item("knob", 0.019, 0.018, "YAW", size=0.8),
-            Item("toggle", -0.017, -0.030, "A/P", ends=("ON", "DISC")),
-            Item("toggle", 0.019, -0.030, "FCS", ends=("RESET", "NORM")),
+            Item("knob", -0.017, 0.018, "ROLL", "Knob_TrimRoll_L", size=0.8),
+            Item("knob", 0.019, 0.018, "YAW", "Knob_TrimYaw_L", size=0.8),
+            Item("toggle", -0.017, -0.030, "A/P", "Autopilot_L", ("ON", "DISC"), rest=OFF),
+            Item("toggle", 0.019, -0.030, "FCS", "FlightControls_L", ("RESET", "NORM"), rest=OFF),
         ),
     ),
     "power": Panel(
@@ -79,13 +96,42 @@ PANELS = {
         0.316,
         "ELEC",
         (
-            Item("toggle", 0.0, 0.108, "BATT", ends=("ON", "OFF")),
-            Item("toggle", 0.0, 0.062, "GEN 1", ends=("ON", "OFF")),
-            Item("toggle", 0.0, 0.016, "GEN 2", ends=("ON", "OFF")),
-            Item("toggle", 0.0, -0.030, "ANTI ICE", ends=("AUTO", "OFF")),
-            Item("knob", 0.0, -0.078, "FLOOD", size=0.9),
+            # On the ground: fed through the cables, all of its own switched off
+            Item(
+                "toggle", -0.0145, 0.106, "BATT", "Battery_L", ("ON", "OFF"), size=1.3,
+                is_label_below=True, rest=OFF,
+            ),
+            Item(
+                "toggle", 0.0145, 0.106, "EXT PWR", "ExternalPower_L", ("ON", "OFF"), size=1.3,
+                is_label_below=True, rest=ON,
+            ),
+            Item(
+                "toggle", -0.0145, 0.036, "ENG 1", "Engine_01_L", ("RUN", "OFF"), size=1.3,
+                is_label_below=True, rest=OFF,
+            ),
+            Item(
+                "toggle", 0.0145, 0.036, "ENG 2", "Engine_02_L", ("RUN", "OFF"), size=1.3,
+                is_label_below=True, rest=OFF,
+            ),
+            Item(
+                "toggle", -0.0145, -0.032, "GEN 1", "Generator_01_L", ("ON", "OFF"),
+                is_label_below=True, rest=ON,
+            ),
+            Item(
+                "toggle", 0.0145, -0.032, "GEN 2", "Generator_02_L", ("ON", "OFF"),
+                is_label_below=True, rest=ON,
+            ),
+            Item(
+                "toggle", -0.0145, -0.078, "A/ICE", "AntiIce_L", ("AUTO", "OFF"),
+                is_label_below=True, rest=ON,
+            ),
+            Item("knob", 0.0135, -0.078, "FLOOD", "Knob_FloodLight_L", size=0.8, rest=-30),
             Item("lamp", -0.012, -0.130, "BUS A"),
             Item("lamp", 0.012, -0.130, "BUS B"),
+        ),
+        (
+            ("box", 0.0, 0.0330, 0.0535, 0.064, 0.003, 0.0006),
+            ("line", -0.022, -0.110, 0.022, -0.110, 0.0004),
         ),
     ),
     "lights": Panel(
@@ -93,9 +139,9 @@ PANELS = {
         0.090,
         "EXT LIGHTS",
         (
-            Item("knob", -0.040, 0.006, "NAV", size=0.9),
-            Item("knob", -0.004, 0.006, "FORM", size=0.9),
-            Item("toggle", 0.036, 0.004, "STROBE", ends=("ON", "OFF")),
+            Item("knob", -0.040, 0.006, "NAV", "Knob_NavigationLight_L", size=0.9, rest=-60),
+            Item("knob", -0.004, 0.006, "FORM", "Knob_FormationLight_L", size=0.9, rest=75),
+            Item("toggle", 0.036, 0.004, "STROBE", "Strobe_L", ("ON", "OFF"), rest=OFF),
             Item("lamp", -0.040, -0.030, "ON"),
         ),
     ),
@@ -126,17 +172,24 @@ PANELS = {
     "arming": Panel(
         0.188,
         0.150,
-        "ARMAMENT",
+        "",
         (
-            Item("guard", -0.064, 0.006, "MASTER ARM", "MasterArm_R"),
-            Item("knob", 0.064, 0.030, "COM 1", "Knob_Console_R_01"),
-            Item("knob", 0.064, -0.026, "COM 2", "Knob_Console_R_02"),
-            Item("toggle", -0.022, 0.024, "CHAFF", ends=("AUTO", "OFF")),
-            Item("toggle", 0.014, 0.024, "FLARE", ends=("AUTO", "OFF")),
-            Item("toggle", -0.022, -0.030, "ECM", ends=("XMIT", "STBY")),
-            Item("toggle", 0.014, -0.030, "LASER", ends=("ARM", "SAFE")),
-            Item("lamp", -0.078, -0.049, "SAFE"),
-            Item("lamp", -0.050, -0.049, "ARM"),
+            Item("guard", -0.060, 0.010, "MASTER ARM", "MasterArm_R"),
+            Item("knob", 0.066, 0.026, "COM 1", "Knob_Console_R_01"),
+            Item("knob", 0.066, -0.030, "COM 2", "Knob_Console_R_02"),
+            Item("toggle", -0.018, 0.020, "CHAFF", "Chaff_R", ("AUTO", "OFF"), rest=OFF),
+            Item("toggle", 0.018, 0.020, "FLARE", "Flare_R", ("AUTO", "OFF"), rest=OFF),
+            Item("toggle", -0.018, -0.034, "ECM", "Jammer_R", ("XMIT", "STBY"), rest=OFF),
+            Item("toggle", 0.018, -0.034, "LASER", "Laser_R", ("ARM", "SAFE"), rest=OFF),
+            Item("lamp", -0.071, -0.054, "SAFE"),
+            Item("lamp", -0.049, -0.054, "ARM"),
+        ),
+        (
+            ("text", 0.028, 0.0605, "ARMAMENT", 0.0044),
+            ("text", -0.060, 0.0670, "MASTER ARM", 0.0052),
+            ("text", -0.060, 0.0585, "ARM", 0.0042, RED),
+            ("text", -0.060, -0.0395, "SAFE", 0.0042),
+            ("line", -0.0335, 0.066, -0.0335, -0.066, 0.0005),
         ),
     ),
     "stick_base": Panel(
@@ -161,10 +214,10 @@ PANELS = {
             Item("button", -0.068, 0.020, "O2", "Btn_Console_R_01"),
             Item("button", -0.036, 0.020, "ECS", "Btn_Console_R_02"),
             Item("button", -0.004, 0.020, "RADAR", "Btn_Console_R_03"),
-            Item("knob", 0.054, 0.014, "CABIN TEMP", size=1.1),
-            Item("toggle", -0.068, -0.032, "PRESS", ends=("NORM", "DUMP")),
-            Item("toggle", -0.036, -0.032, "DEFOG", ends=("HI", "LO")),
-            Item("toggle", -0.004, -0.032, "SUIT", ends=("AUTO", "OFF")),
+            Item("knob", 0.054, 0.014, "CABIN TEMP", "Knob_CabinTemperature_R", size=1.1, rest=20),
+            Item("toggle", -0.068, -0.032, "PRESS", "Pressurization_R", ("NORM", "DUMP"), rest=ON),
+            Item("toggle", -0.036, -0.032, "DEFOG", "Defog_R", ("HI", "LO"), rest=OFF),
+            Item("toggle", -0.004, -0.032, "SUIT", "SuitVent_R", ("AUTO", "OFF"), rest=ON),
             Item("lamp", 0.034, -0.036, "O2 LOW"),
             Item("lamp", 0.056, -0.036, "CABIN"),
             Item("lamp", 0.078, -0.036, "ECS"),
@@ -175,10 +228,10 @@ PANELS = {
         0.112,
         "OXYGEN REGULATOR",
         (
-            Item("knob", -0.058, 0.010, "FLOW", size=1.3),
-            Item("knob", 0.002, 0.010, "MIXTURE", size=1.3),
-            Item("toggle", 0.052, 0.012, "SUPPLY", ends=("ON", "OFF")),
-            Item("toggle", 0.052, -0.034, "EMERG", ends=("100%", "NORM")),
+            Item("knob", -0.058, 0.010, "FLOW", "Knob_OxygenFlow_R", size=1.3, rest=-45),
+            Item("knob", 0.002, 0.010, "MIXTURE", "Knob_OxygenMixture_R", size=1.3, rest=30),
+            Item("toggle", 0.052, 0.012, "SUPPLY", "OxygenSupply_R", ("ON", "OFF"), rest=ON),
+            Item("toggle", 0.052, -0.034, "EMERG", "OxygenEmergency_R", ("100%", "NORM"), rest=OFF),
             Item("lamp", -0.058, -0.038, "FLOW"),
             Item("lamp", 0.002, -0.038, "PRESS"),
         ),

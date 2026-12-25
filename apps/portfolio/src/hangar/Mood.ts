@@ -18,11 +18,11 @@ type Shares = {
   haze: number;
 };
 
-/** Enough light to trace the jet, no more. */
+/** Enough light to trace the jet, and to tell its flank from its belly. */
 const SILHOUETTE: Shares = {
   shine: 1.4,
   glow: 0.014,
-  bounce: 0,
+  bounce: 0.14,
   room: 1,
   haze: 1,
 };

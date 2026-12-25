@@ -4,6 +4,10 @@ import type { PerspectiveCamera } from "three";
 import { type PageName, useRoute } from "@/router";
 import { isCalm } from "@/scene/isCalm";
 import { useInstance } from "@/scene/useInstance";
+import { poseOf } from "@/stage/climbPath";
+import { Staging } from "@/stage/Staging";
+import { useAct } from "@/stage/useAct";
+import { useSkip } from "@/stage/useSkip";
 import { CameraRig } from "./CameraRig";
 import type { ScreenPlacement } from "./framing";
 import { reportFlight } from "./flight";
@@ -36,8 +40,8 @@ const useHead = (rig: CameraRig, isSeated: boolean): void => {
 
 /**
  * The camera, at the station the address names, and at the jet on the side
- * chosen. It flies there from wherever
- * it is, and cuts into the cockpit and out of it, through the dark.
+ * chosen. It flies there from wherever it is, climbs into the cockpit and out
+ * of it, and goes through the dark where it can do neither.
  */
 export const StationCamera: FC<{
   /** Where the monitor of a page is, to read it from close */
@@ -48,6 +52,7 @@ export const StationCamera: FC<{
   const width = useThree((state) => state.size.width);
   const height = useThree((state) => state.size.height);
   const rig = useInstance(() => new CameraRig(), []);
+  const staging = useInstance(() => new Staging(rig), [rig]);
   const cut = useCut();
   const route = useRoute();
   const side = useJetSide((state) => state.side);
@@ -55,12 +60,19 @@ export const StationCamera: FC<{
   useLayoutEffect(() => {
     const framing = shotOf(route, side, width / height, screenOf);
 
-    cut(viewOf(route, side), (isCut) => {
-      rig.flyTo(framing, isCut);
+    cut(viewOf(route, side), (passage) => {
+      if (passage === "climb") {
+        staging.climb(route.station === "cockpit", poseOf(framing));
+      } else if (passage !== "stay" || !staging.aimAt(poseOf(framing))) {
+        staging.leave();
+        rig.flyTo(framing, passage === "cut");
+      }
       invalidate();
     });
-  }, [rig, route, side, width, height, screenOf, cut, invalidate]);
+  }, [rig, staging, route, side, width, height, screenOf, cut, invalidate]);
 
+  useSkip(staging);
+  useEffect(() => useAct.subscribe(() => invalidate()), [invalidate]);
   useHead(rig, route.station === "cockpit");
   usePointerSway(
     useCallback(
@@ -73,8 +85,10 @@ export const StationCamera: FC<{
   );
 
   useFrame((_state, deltaSeconds) => {
-    if (rig.update(camera, deltaSeconds)) invalidate();
-    reportFlight(rig.isFlying);
+    const isStaged = staging.update(deltaSeconds);
+
+    if (rig.update(camera, deltaSeconds) || isStaged) invalidate();
+    reportFlight(rig.isFlying || isStaged);
   });
 
   return null;

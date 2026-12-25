@@ -7,7 +7,8 @@ export type ControlKind =
   | "lever"
   | "stick"
   | "throttle"
-  | "pedal";
+  | "pedal"
+  | "handle";
 
 /** What each control answers to. */
 export type ControlId =
@@ -18,6 +19,10 @@ export type ControlId =
   | "brightness"
   | "panel-volume"
   | "gear"
+  | "battery"
+  | "external-power"
+  | "first-engine"
+  | "second-engine"
   | "engine-guard"
   | "engine-master"
   | "fuel-guard"
@@ -43,7 +48,8 @@ export type ControlId =
   | "trim"
   | "left-pedal"
   | "right-pedal"
-  | "canopy";
+  | "canopy"
+  | "eject";
 
 export type Control = {
   id: ControlId;
@@ -86,8 +92,17 @@ export const controls: readonly Control[] = [
   control("brightness", "Knob_Panel_C_01", "Display brightness", "knob"),
   control("panel-volume", "Knob_Panel_C_02", "Radio volume", "knob"),
   control("gear", "Lever_Gear_L", "Landing gear", "lever"),
+  control("battery", "Toggle_Battery_L", "Battery", "toggle"),
+  control(
+    "external-power",
+    "Toggle_ExternalPower_L",
+    "External power",
+    "toggle",
+  ),
   guard("engine-guard", "Console_L_03", "Engine master guard", "engine-master"),
   control("engine-master", "Toggle_Console_L_03", "Engine master", "toggle"),
+  control("first-engine", "Toggle_Engine_01_L", "Engine 1", "toggle"),
+  control("second-engine", "Toggle_Engine_02_L", "Engine 2", "toggle"),
   guard("fuel-guard", "Console_L_02", "Fuel dump guard", "fuel-dump"),
   control("fuel-dump", "Toggle_Console_L_02", "Fuel dump", "toggle"),
   guard("jettison-guard", "Console_L_01", "Jettison guard", "jettison"),
@@ -96,7 +111,12 @@ export const controls: readonly Control[] = [
   control("air-brake", "Btn_Throttle_01", "Air brake", "button"),
   control("cursor", "Hat_Throttle_01", "Screen cursor", "button"),
   control("auxiliary-power", "Btn_Console_L_01", "Auxiliary power", "button"),
-  control("engine-start", "Btn_Console_L_02", "Engine start", "button"),
+  control(
+    "engine-start",
+    "Btn_Console_L_02",
+    "Automatic engine start",
+    "button",
+  ),
   control("all-lights", "Btn_Console_L_03", "Outside lights", "button"),
   guard("arm-guard", "MasterArm_R", "Master arm guard", "master-arm"),
   control("master-arm", "Toggle_MasterArm_R", "Master arm", "toggle"),
@@ -110,6 +130,7 @@ export const controls: readonly Control[] = [
   control("air-conditioning", "Btn_Console_R_02", "Air conditioning", "button"),
   control("radar", "Btn_Console_R_03", "Radar", "button"),
   control("canopy", "Handle_Canopy_R", "Canopy handle", "lever"),
+  control("eject", "Handle_Eject_C", "Eject", "handle"),
   {
     ...control("left-pedal", "Pedal_L", "Left pedal", "pedal"),
     isOutOfSight: true,

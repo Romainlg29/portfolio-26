@@ -150,7 +150,8 @@ def _add_edge(surface, skin, outline, lift):
 def _soot(skin, shield):
     """A stain on the paint round the plate and aft of it, clear at its edges."""
     x = np.linspace(*plate.SHEET_X, 15)
-    aft = np.stack([x, shape.trailing_edge_y(x) + 0.012], axis=1)
+    # Not on the teeth: its edge would run across them as a second sheet's
+    aft = np.stack([x, plate.teeth_line_y(x) + 0.012], axis=1)
     outline = np.vstack([[x[0], SHROUD_END_Y], aft, [x[-1], SHROUD_END_Y]])
     under = inset(shield, 0.012)
     points, faces = _cut(skin.made, outline, under)

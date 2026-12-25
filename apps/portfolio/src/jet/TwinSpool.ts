@@ -15,7 +15,7 @@ export type EngineReadings = {
   fanShare: number;
   /** Of the gas as it leaves, the afterburner's flame included */
   exhaustKelvins: number;
-  /** One engine's: an estimate, for an engine of this thrust */
+  /** An estimate, for an engine of this thrust */
   fuelKilogramsPerSecond: number;
   /** What it gives of what the lever asks: 0 to 1, then to 1.1 with reheat */
   throttle: number;
@@ -79,7 +79,7 @@ const toward = (value: number, goal: number, step: number): number =>
 const closing = (rate: number, seconds: number): number =>
   1 - Math.exp(-rate * seconds);
 
-/** One engine, or two that do the same. */
+/** One engine. The jet has two, each with its own. */
 export class TwinSpool {
   readonly readings: EngineReadings = {
     coreShare: 0,
@@ -91,6 +91,11 @@ export class TwinSpool {
   };
 
   protected _isLit = false;
+
+  /** Whether its fuel burns: from then on it needs no starter's air. */
+  get isLit(): boolean {
+    return this._isLit;
+  }
 
   /** Whether a start has come to idle, for the engine to be the lever's. */
   get isAtIdle(): boolean {

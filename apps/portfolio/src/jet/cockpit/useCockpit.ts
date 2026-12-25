@@ -3,7 +3,29 @@ import type { HardpointId } from "../hardpoints";
 import type { ControlId } from "./controls";
 
 /** What the wide screen shows: all of it at once, or one part of it large. */
-export type PageId = "overview" | "systems" | "map" | "stores" | "lights";
+export type PageId =
+  | "overview"
+  | "systems"
+  | "checklist"
+  | "tactical"
+  | "radar"
+  | "infrared"
+  | "defence"
+  | "stores"
+  | "lights";
+/** In the order of their tabs, which the throttle's hat goes through. */
+export const PAGES: readonly PageId[] = [
+  "overview",
+  "systems",
+  "checklist",
+  "tactical",
+  "radar",
+  "infrared",
+  "defence",
+  "stores",
+  "lights",
+];
+
 /** What the small one shows. */
 export type SmallPageId = "horizon" | "menu" | "weapons" | "systems";
 
@@ -14,7 +36,6 @@ type CockpitState = {
   page: PageId;
   smallPage: SmallPageId;
   mapRangeMeters: number;
-  areRingsShown: boolean;
   /** The hardpoint the stores' page is on */
   hardpoint: HardpointId;
   /** What is switched on, guards that are up included */
@@ -25,6 +46,8 @@ type CockpitState = {
   knobs: Readonly<Partial<Record<ControlId, number>>>;
   /** The control under the pointer, or that the keyboard is on */
   active: ControlId | null;
+  /** The control the screens show the place of, for a while */
+  pointedOut: ControlId | null;
   /** The control the keyboard came to, for the head to turn to it */
   sought: ControlId | null;
   /** The place on the wide screen the keyboard is on */
@@ -40,9 +63,8 @@ export const useCockpit = create<CockpitState>()(() => ({
   page: "overview",
   smallPage: "horizon",
   mapRangeMeters: 30,
-  areRingsShown: true,
   hardpoint: "bay-1",
-  switchedOn: new Set(),
+  switchedOn: new Set(["radar"]),
   pressed: new Set(),
   knobs: {
     brightness: 0.7,
@@ -51,6 +73,7 @@ export const useCockpit = create<CockpitState>()(() => ({
     "second-volume": 0.5,
   },
   active: null,
+  pointedOut: null,
   sought: null,
   focusedTile: null,
   message: "",

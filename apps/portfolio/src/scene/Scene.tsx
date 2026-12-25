@@ -13,6 +13,7 @@ import {
 import { Desk } from "@/desk";
 import { Hangar } from "@/hangar";
 import { AircraftConsole, EngineCamera, Jet } from "@/jet";
+import { Ears } from "@/sound/Ears";
 import { FirstPicture } from "./FirstPicture";
 import { WarmUp } from "./WarmUp";
 
@@ -37,6 +38,7 @@ export const Scene: FC<{ onReady: () => void }> = ({ onReady }) => (
           <EngineCamera />
         </Desk>
         <OutlineTracker />
+        <Ears />
         <FirstPicture onReady={onReady} />
         <WarmUp />
       </Hangar>

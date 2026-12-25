@@ -66,6 +66,22 @@ export class CameraRig {
     this._hasStarted = true;
   }
 
+  /** Where it is on its flight: position, target, field of view and lean. */
+  get pose(): Float64Array {
+    return this._flight.values;
+  }
+
+  /**
+   * Puts it somewhere for a frame, for who moves it by hand. It still leans
+   * and turns its head from there.
+   * @hot
+   */
+  carry(pose: Float64Array): void {
+    this._flight.goals.set(pose);
+    this._flight.settle();
+    this._hasStarted = true;
+  }
+
   /** Leans with the pointer, -1 to 1 each way. */
   sway(swayAcross: number, swayUp: number): void {
     this._sway.goals[0] = swayAcross;

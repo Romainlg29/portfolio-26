@@ -13,35 +13,44 @@ export const exitMeters = (throttle: number): number =>
   SHUT_METERS +
   (OPEN_METERS - SHUT_METERS) * nozzle_opening(throttle, SCHEDULE);
 
-type Nozzle = RefObject<AfterburnerHandle | null>;
+/** Out of sight, where an engine that is cold has its plume. */
+const PUT_AWAY = { position: [0, -500, 0] } as const;
+const IN_PLACE = { position: [0, 0, 0] } as const;
 
-/** Runs both plumes at a throttle, each as wide as its petals let it out. */
-export class NozzleExits {
-  readonly left: Nozzle = { current: null };
-  readonly right: Nozzle = { current: null };
+/** Runs one plume at a throttle, as wide as its petals let it out. */
+export class NozzleExit {
+  readonly plume: RefObject<AfterburnerHandle | null> = { current: null };
 
   protected readonly _exit = { nozzleRadiusM: 0 };
+  protected _isShown = true;
 
-  /** @hot */
-  follow(throttle: number): void {
+  /**
+   * @param isShown Whether its engine is hot enough to have one
+   * @hot
+   */
+  follow(throttle: number, isShown: boolean): void {
+    const { current: plume } = this.plume;
+
+    if (!plume) return;
+
     const radiusMeters = exitMeters(throttle);
-    const isOpening =
-      Math.abs(radiusMeters - this._exit.nozzleRadiusM) > LEAST_OPENING;
 
-    if (isOpening) this._exit.nozzleRadiusM = radiusMeters;
-    this._run(this.left.current, throttle, isOpening);
-    this._run(this.right.current, throttle, isOpening);
+    plume.throttle = throttle;
+    if (isShown !== this._isShown) {
+      this._isShown = isShown;
+      plume.setOffset(isShown ? IN_PLACE : PUT_AWAY);
+    }
+    if (Math.abs(radiusMeters - this._exit.nozzleRadiusM) <= LEAST_OPENING) {
+      return;
+    }
+
+    this._exit.nozzleRadiusM = radiusMeters;
+    plume.updateParams(this._exit);
   }
+}
 
-  /** @hot */
-  protected _run(
-    nozzle: AfterburnerHandle | null,
-    throttle: number,
-    isOpening: boolean,
-  ): void {
-    if (!nozzle) return;
-
-    nozzle.throttle = throttle;
-    if (isOpening) nozzle.updateParams(this._exit);
-  }
+/** The nozzles of both engines. */
+export class NozzleExits {
+  readonly left = new NozzleExit();
+  readonly right = new NozzleExit();
 }

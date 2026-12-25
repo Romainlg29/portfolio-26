@@ -33,7 +33,6 @@ describe("the hidden buttons", () => {
       "Contact",
       "Red button",
       "Jet",
-      "Text version",
     ]);
   });
 
@@ -66,9 +65,11 @@ describe("the hidden buttons", () => {
     );
   });
 
-  it("have the way back and the text everywhere but where they lead", () => {
+  it("have the way back and the text wherever no button for them is seen", () => {
     for (const route of routes) {
-      expect(keysAt(route).some(({ does }) => does === "read")).toBe(true);
+      const hasText = keysAt(route).some(({ does }) => does === "read");
+
+      expect(hasText).toBe(route.station !== "desk");
       expect(wayBack(route) === null).toBe(route.path === "/");
     }
     expect(wayBack(matchRoute("/projects/earthkit"))).toEqual({

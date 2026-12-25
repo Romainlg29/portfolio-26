@@ -1,6 +1,7 @@
 import { Vector3 } from "three";
 import {
   dot,
+  float,
   Fn,
   If,
   positionWorld,
@@ -30,23 +31,34 @@ const NEAR_BOUNCE = 0.3;
 const ROOM_FRONT_METERS = -22;
 const ROOM_BACK_METERS = 20;
 
-/** Both flames' light, in a line behind the jet: its colour and strength. */
-const light = uniform(new Vector3());
-const lengthMeters = uniform(1);
+/** Each flame's light, in a line behind its nozzle: its colour and strength. */
+const leftLight = uniform(new Vector3());
+const rightLight = uniform(new Vector3());
+const leftMeters = uniform(1);
+const rightMeters = uniform(1);
+/** The two as the room has them, from far: one line, nearer the stronger. */
+const roomLight = uniform(new Vector3());
+const roomMeters = uniform(1);
+const roomAside = uniform(0);
+
+/** What one engine gives, and how far behind its nozzle it shines. */
+type Shine = { color: Vector3; meters: number };
 
 /**
  * Sets the light of the engines' flames. All black, it costs nothing.
- * @param metersLong How far behind the nozzles they shine
  * @hot
  */
-export const shineEngines = (
-  red: number,
-  green: number,
-  blue: number,
-  metersLong: number,
-): void => {
-  light.value.set(red, green, blue);
-  lengthMeters.value = metersLong;
+export const shineEngines = (left: Shine, right: Shine): void => {
+  const both = left.color.x + right.color.x;
+
+  leftLight.value.copy(left.color);
+  rightLight.value.copy(right.color);
+  leftMeters.value = left.meters;
+  rightMeters.value = right.meters;
+  roomLight.value.copy(left.color).add(right.color).multiplyScalar(0.5);
+  roomMeters.value = Math.max(left.meters, right.meters);
+  roomAside.value =
+    both > 0 ? (ASIDE_METERS * (right.color.x - left.color.x)) / both : 0;
 };
 
 /** The part of a line of light past a point that reaches across, and along. */
@@ -71,8 +83,17 @@ export const engineGlow = (
     const { x, y, z } = facing.toVar();
     const place = positionWorld.toVar();
 
-    If(light.x.greaterThan(0), () => {
-      const aside = isNear ? place.x.abs().sub(ASIDE_METERS) : place.x;
+    If(roomLight.x.greaterThan(0), () => {
+      const isRight = place.x.greaterThan(0);
+      const light = isNear
+        ? vec3(isRight.select(rightLight, leftLight))
+        : roomLight;
+      const lengthMeters = isNear
+        ? float(isRight.select(rightMeters, leftMeters))
+        : roomMeters;
+      const aside = isNear
+        ? place.x.abs().sub(ASIDE_METERS)
+        : place.x.sub(roomAside);
       const turned = isNear ? x.mul(place.x.sign()) : x;
       const up = place.y.sub(HEIGHT_METERS);
       const apart = aside
@@ -99,16 +120,13 @@ export const engineGlow = (
         .select(1, smoothstep(HIDDEN_SLOPE, SEEN_SLOPE, slope));
       const bounce = smoothstep(ROOM_FRONT_METERS, ROOM_BACK_METERS, place.z)
         .mul(isNear ? z.max(0).pow(2).mul(NEAR_BOUNCE) : z.mul(0.5).add(0.5))
-        .mul(lengthMeters)
+        .mul(roomMeters)
         .mul(BOUNCE);
+      // The walls send back what both give
+      const returned = roomLight.mul(bounce);
 
       lit.assign(
-        light.mul(
-          direct
-            .mul(seen)
-            .mul(isNear ? NEAR_SHARE : 1)
-            .add(bounce),
-        ),
+        light.mul(direct.mul(seen).mul(isNear ? NEAR_SHARE : 1)).add(returned),
       );
     });
 

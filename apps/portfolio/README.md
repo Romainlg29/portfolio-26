@@ -28,6 +28,8 @@ the client: only the JSON it fetched is.
 | `src/jet`      | The jet on `@aeronautic/controls` and `lights`, and its test bench  |
 | `src/access`   | What is outlined in the scene, and the hidden buttons that lead it  |
 | `src/camera`   | The stations, and the flights between them                          |
+| `src/stage`    | What happens to the visitor: climbing in, the ejection, the tremor  |
+| `src/sound`    | What is heard, made in the page: no file of it is downloaded        |
 | `src/router`   | An address for each station and each page                           |
 | `src/content`  | What the site says                                                  |
 | `src/document` | The same as a file of HTML pages, one for each address              |
@@ -68,6 +70,19 @@ the client: only the JSON it fetched is.
   a skinned mesh with a bone a control (`joinControls`), and are picked by boxes
   on the window (`pickControl`). A screen's page is a list of tiles, painted on
   the screen and repeated as hidden buttons, so the two cannot differ.
+- `jet/sensors` is what the jet sees, without React or three.js but for its
+  store and its camera. An `AirPicture` gives the contacts of a second; the one
+  there is, `exercise`, is a recording that is the same for the same second, and
+  a dogfight can give its own. `observe` makes tracks of them, with who sees
+  each. The screens say SIM wherever they show them.
+- A cockpit page with a `live` goes on by itself while it is seen
+  (`useLivePage`): how often, and which part of it is drawn again. The others
+  ask for no frame. The radar's is drawn ten times a second, its scope only.
+- The infrared's picture is true: the hangar's own meshes, each with a
+  temperature, drawn 384 pixels wide in a scene of its own (`ThermalView`) and
+  only when the camera turns. `SensorGlass` lays it under the page, wherever the
+  page has drawn nothing. At low quality it is drawn on the canvas
+  (`drawnHangar`).
 - The test bench is the right monitor's page, `/bench`. `bench/benchControls.ts`
   is its one table: the screen paints it (`paintBench`), and the page repeats it
   as hidden buttons and sliders (`BenchKeys`), whose focus marks the control on
@@ -81,21 +96,52 @@ the client: only the JSON it fetched is.
   React or three.js but for its zustand stores. It is saved in `jet-loadout` and
   read with care. `StoreRack` has room for a full load from the start, so a
   change makes no new mesh.
-- The engines are a model of their own (`TwinSpool`), turned a frame at a time by
-  `turnEngines`. The levers follow the flight's throttle, and the nozzles, the
-  flames and the dials what is spooled (`engineReadings`). Off, or dry and
-  settled, they ask for no frame.
+- Each engine is a model of its own (`TwinSpool`), turned a frame at a time by
+  `turnEngines`. One lever, the flight's throttle, asks both; the nozzles, the
+  flames, their light and the dials follow what each has spooled
+  (`engineReadings.left` and `right`). Off, or at idle and settled, they ask for
+  no frame.
+- `jet/power` is what feeds them: a battery, the cables from the desk, a small
+  turbine (the APU) and a generator an engine. `powerModel` holds its rules,
+  and why a start is refused, in words. `usePower` holds its switches, and `act`
+  throws one, whichever screen it is on. The jet is parked on the cables, so its
+  cockpit is lit for who touches nothing.
+- `checklist.ts` has the two procedures. An item is ticked by the state of the
+  jet, never by the press on it, so any order will do. The red button throws the
+  same switches by itself (`automatic.ts`), until a hand takes one. A shutdown by
+  itself goes back to the cables first, and leaves no one in the dark.
+- Without power the cockpit's screens and legends are dark, and answer nothing
+  (`whileLit`, `lightLegends`). The switches still do, and say why under the
+  pointer.
 - The flames are `@aeronautic/afterburner`'s, marched at half the window's size
   or less in a pass of their own (`PlumeView`) and laid over the scene. What
   hides them is `LampDepth`. They light the hangar and the jet by one formula, a
-  line of light with no shadow, in the baked materials (`engineGlow`). The floor
-  reflects two plain cones for them (`ReflectedFlames`), drawn again only when
-  the throttle has changed them.
+  line of light with no shadow, in the baked materials (`engineGlow`): the jet
+  by the nearer engine's, the room by the two as one, on the stronger's side.
+  The floor reflects two plain cones for them (`ReflectedFlames`), drawn again
+  only when the throttle has changed them.
 - At `/bench` the left monitor shows a camera on the nozzles (`EngineCamera`):
   the scene again, 512 pixels wide and thirty times a second at most. Not at
   low quality.
 - The petals are a skinned mesh, a bone each, as the cockpit's controls are
   (`joinToBones`).
+- The canopy is moved by `Canopy`, once for all of the jet's models, along the
+  curves of `canopyCurves.ts`: a rig moves what it has no rate for in one frame,
+  and a finer jet that takes the coarser one's place finds it half open. The
+  handle, the screens and the bench only say whether it should be open.
+- An act (`useAct`) is what the visitor's own body does: climbing in or out, or
+  an ejection. `Staging` then carries the camera, and any key or press goes to
+  the end. The address changes first; `usePlace` says where the visitor still
+  is, for the light and for what of the jet is shown. An address that is opened
+  directly has no act, and neither has reduced motion, which cuts.
+- The eject handle takes a pull, a hold of 0.6 s or two presses (`ejectPull`).
+  The curves of an ejection are in `ejectionCurves.ts`; its flash is the page's,
+  not the scene's.
+- All that shakes the picture goes through `shake`, from `EngineTremor`: by what
+  is spooled, the reheat's lighting and the place it is felt from
+  (`tremorCurves.ts`), none of it where a page is read. It comes after the
+  floor's reflection has been drawn, which would otherwise be drawn anew at every
+  frame. Dust and smoke are `Puffs`, one draw each, moved by the vertex shader.
 - The first picture waits for the coarser jet only. The finest one comes
   after it and replaces it.
 - The lamps' light is a small picture of its own, laid over the scene
@@ -122,6 +168,8 @@ The scene is the way round the site: what is pressed in it leads somewhere.
 `src/access` makes that hold for a mouse, a finger, a keyboard and a screen
 reader.
 
+- The way back, the sound and, at the desk, the text version are buttons that
+  are seen.
 - `keys.ts` is the table of each place's hidden buttons. A press on one does what
   a press on its thing does. They are buttons and not links, as Safari's Tab goes
   past links. A console, the bench and the cockpit have hidden buttons of their
@@ -141,6 +189,35 @@ reader.
   the bench.
 - `/doors` answers, but nothing leads there for now. A test holds that, and that
   the buttons reach every other place.
+
+## Sound
+
+All of it is synthesis: noises, tones and short sounds computed when they are
+first wanted (`synthesis`), and nodes of the Web Audio API that filter and place
+them (`graph`). It is a chunk of its own, some 8 kB, fetched at the visitor's
+first press while the sound is on, as browsers let nothing sound before one.
+
+- `player` (`SoundPlayer`) is the page's side: the context is made in the press
+  itself, for Safari, and is suspended when the sound is off or the tab hidden,
+  and closed for the text. Then nothing of it runs. It never asks for a frame.
+- `Soundscape` is the hangar as it is heard. It is told what is there (`Hearing`)
+  and works on any context, so a scene can be recorded with
+  `OfflineAudioContext` and measured. `LiveSoundscape` tells it of the page, in
+  each frame that is drawn (`Ears`).
+- Things stand at their `places`, heard through HRTF panners, with a cone for the
+  intakes and the nozzles. The hall answers through a generated impulse response
+  (`makeHall`), the low end goes all ways, and the cockpit is a low-pass filter
+  the canopy opens (`hearThroughCanopy`).
+- What an engine's readings sound like is one function without a sound in it,
+  `mixEngine`. Each engine has its own voice, only while it turns, and the right
+  one turns a thousandth faster, for the two to beat.
+- A part of the jet that moves is heard by its motion (`movingParts`,
+  `MotionWatch`), and the cockpit's controls by their state (`cockpitCues`).
+  Anything else asks for a short sound with `playCue(name, position)`, which
+  costs nothing when nobody listens. `strikes.ts` is their one table.
+- A number follows another by a `Glide`: set at once it would click. The output
+  is compressed, limited, then bent under -1 dB of full scale (`Output`).
+- M turns it on and off, but at a console, which takes what is typed.
 
 ## Shaders, and the first picture
 

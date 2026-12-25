@@ -6,12 +6,7 @@ import { controlNamed, controls, guardOver } from "@/jet/cockpit/controls";
 import { poseOf } from "@/jet/cockpit/controlPose";
 import { wideScreenTiles } from "@/jet/cockpit/paintWideScreen";
 import { boxOnScreen, pickNear, pickUnder } from "@/jet/cockpit/pickControl";
-import {
-  isOn,
-  type PageId,
-  showPage,
-  useCockpit,
-} from "@/jet/cockpit/useCockpit";
+import { isOn, PAGES, showPage, useCockpit } from "@/jet/cockpit/useCockpit";
 import { useLoadout } from "@/jet/hardpoints";
 import { flight, useJetSettings } from "@/jet/settings";
 
@@ -76,15 +71,7 @@ describe("the controls", () => {
 });
 
 describe("the wide screen", () => {
-  const pages: readonly PageId[] = [
-    "overview",
-    "systems",
-    "map",
-    "stores",
-    "lights",
-  ];
-
-  it.each(pages)("has tiles on %s that do not lie over each other", (page) => {
+  it.each(PAGES)("has tiles on %s that do not lie over each other", (page) => {
     showPage(page);
 
     const tiles = wideScreenTiles(null);
@@ -92,7 +79,7 @@ describe("the wide screen", () => {
     for (const [index, { id, box }] of tiles.entries()) {
       expect(box.x, id).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width, id).toBeLessThanOrEqual(720);
-      expect(box.y + box.height, id).toBeLessThanOrEqual(200);
+      expect(box.y + box.height, id).toBeLessThanOrEqual(222);
 
       for (const other of tiles.slice(index + 1)) {
         const isApart =

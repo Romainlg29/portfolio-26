@@ -1,5 +1,7 @@
 import { useThree } from "@react-three/fiber";
 import { useEffect } from "react";
+import { playCue } from "@/sound/cues";
+import { KEYBOARD_AT } from "@/sound/places";
 import type { KeyboardRig } from "./KeyboardRig";
 import { onTap, TAP_MILLISECONDS } from "./taps";
 
@@ -13,8 +15,14 @@ export const useTyping = (rig: KeyboardRig, isAtComputer: boolean): void => {
   useEffect(() => {
     if (!isAtComputer) return;
 
-    const onKeyDown = ({ code }: KeyboardEvent) => {
-      if (rig.press(code)) invalidate();
+    const press = (code: string) => {
+      if (!rig.press(code)) return;
+
+      playCue("key", KEYBOARD_AT);
+      invalidate();
+    };
+    const onKeyDown = ({ code, repeat }: KeyboardEvent) => {
+      if (!repeat) press(code);
     };
     const onKeyUp = ({ code }: KeyboardEvent) => {
       rig.release(code);
@@ -25,7 +33,7 @@ export const useTyping = (rig: KeyboardRig, isAtComputer: boolean): void => {
       invalidate();
     };
     const stopTaps = onTap((code) => {
-      if (rig.press(code)) invalidate();
+      press(code);
       setTimeout(() => {
         rig.release(code);
         invalidate();

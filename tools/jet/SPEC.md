@@ -39,6 +39,19 @@ its parts under `root`, and can be run alone through `python -m jet.<module>` to
 Openings are the airframe's. What fills one meets it at the numbers in `jet/openings.py`, which the airframe module owns and
 writes first; until it is there, read the reference tree's numbers.
 
+## The cockpit's switches
+
+Everything on a panel moves by itself, to level 1: `cockpit/panels.py` lists it, and `Item.rest` is how it stands on a cold
+jet fed through its cables. A toggle is `CTRL_Toggle_<Name>_<side>`, ±25°, away from the pilot (−25) for on; a knob
+`CTRL_Knob_<Name>_<side>`; a key of the keypad `CTRL_Btn_Keypad_L_<key>`. `CTRL_Handle_Eject_C` slides 60 mm up. Paint the
+legends again after a change to a panel: `python -m jet.cockpit.textures`.
+
+## Seams
+
+Seams are drawn in the skin's textures, and the mesh has edges along them close up, or they would waver. The longest, those
+of `Joint.is_cut` in `airframe/panels.py`, are real gaps through level 0's skin, 5 mm wide with broken edges, and only a
+faint line in the textures, for the levels that have no gap.
+
 ## Hardpoints and stores
 
 A hardpoint is an empty with the jet's own axes. Whatever hangs there is modelled at the origin with its lugs' tops there,

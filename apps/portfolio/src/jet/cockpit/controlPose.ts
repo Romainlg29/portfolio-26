@@ -20,6 +20,7 @@ const POSES: Readonly<
   Partial<Record<ControlKind, (control: Control, limits: Limits) => number>>
 > = {
   button: (control, { min, max }) => (isDown(control) ? max : min),
+  handle: (control, { min, max }) => (isDown(control) ? max : min),
   guard: (control, { min, max }) => (isUpOrOn(control) ? max : min),
   // Aft is positive, and off
   toggle: (control) =>
@@ -58,6 +59,7 @@ const WORDS: Readonly<Record<ControlKind, (control: Control) => string>> = {
   stick: () => "Drag it",
   throttle: () => "Drag it",
   pedal: () => "",
+  handle: () => "Pull it up",
 };
 
 /** How a control stands, in a word, for its label. */

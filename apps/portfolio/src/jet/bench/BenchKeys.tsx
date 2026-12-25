@@ -9,6 +9,7 @@ import {
 import type { Tile } from "../cockpit/tile";
 import { useEngines } from "../engines";
 import "../jet.css";
+import { usePower, usePowerShown } from "../power";
 import { flight, useJetSettings } from "../settings";
 import { type Group, groups, type Slider, ways } from "./benchControls";
 import { focusControl, type GroupId, leaveControl, useBench } from "./useBench";
@@ -60,7 +61,7 @@ const SlideKey: FC<{ group: GroupId; slider: Slider }> = ({
 };
 
 const GroupKeys: FC<{ group: Group }> = ({
-  group: { id, name, tiles, sliders, note },
+  group: { id, name, tiles, sliders, line, note },
 }) => (
   <section aria-label={name.toLowerCase()}>
     {tiles().map((tile) => (
@@ -69,6 +70,7 @@ const GroupKeys: FC<{ group: Group }> = ({
     {sliders.map((slider) => (
       <SlideKey key={slider.id} group={id} slider={slider} />
     ))}
+    {line && <p>{line.read().join(", ").toLowerCase()}</p>}
     {note && (
       <p>
         {note.title}, {note.value.toLowerCase()}. {note.reason}
@@ -83,9 +85,12 @@ const GroupKeys: FC<{ group: Group }> = ({
  */
 export const BenchKeys: FC = () => {
   const phase = useEngines((state) => state.phase);
+  const message = usePower((state) => state.message);
 
   // Any of these can change what a button says
   useJetSettings();
+  usePowerShown();
+  useEngines((state) => state.phases);
   useEffect(() => leaveControl, []);
 
   return (
@@ -98,7 +103,9 @@ export const BenchKeys: FC = () => {
         {ways.map((way) => (
           <PressKey key={way.id} group={null} tile={way} />
         ))}
-        <p role="status">Engines {phase}</p>
+        <p role="status">
+          Engines {phase}. {message}
+        </p>
       </div>
     </FlightProvider>
   );

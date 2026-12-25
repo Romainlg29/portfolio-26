@@ -38,6 +38,8 @@ export type LampLight = Node<"vec3"> & { value: Vector3 };
 
 /** The bay's lamps: small, and a little warm beside the hangar's strips. */
 const bayLamps = uniform(new Vector3(0.9, 0.84, 0.76));
+/** Whether the legends have current, 0 to 1. */
+const legendLight = uniform(1);
 /** What comes into the open cockpit, none until then: see `openCockpit`. */
 export const cockpitLight = uniform(new Vector3(0, 0, 0));
 
@@ -50,6 +52,11 @@ const COCKPIT_COLOR = new Vector3(0.86, 0.95, 1.05);
  */
 export const openCockpit = (share: number): void => {
   cockpitLight.value.copy(COCKPIT_COLOR).multiplyScalar(share);
+};
+
+/** Lights the legends of the cockpit's buttons, or puts them out. */
+export const lightLegends = (areLit: boolean): void => {
+  legendLight.value = areLit ? 1 : 0;
 };
 
 /**
@@ -119,7 +126,9 @@ const createNodes = () => {
     normal: bent,
     lampLight,
     /** For what glows by itself too, a button's legend */
-    glow: ownTexture("_glowMap").rgb.mul(own("_glow", "vec3")).add(lampLight),
+    glow: ownTexture("_glowMap")
+      .rgb.mul(own("_glow", "vec3").mul(legendLight))
+      .add(lampLight),
   };
 };
 

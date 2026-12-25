@@ -16,38 +16,75 @@ const liftDark = (): void => {
   );
 };
 
+/**
+ * How the camera goes from a view to another: not at all, in a straight flight,
+ * by climbing into the jet or out of it, or by a cut.
+ */
+export type Passage = "stay" | "fly" | "climb" | "cut";
+
+/** Beside the jet, where one can climb from. */
+const BESIDE_THE_JET: ReadonlySet<ViewName> = new Set(["jet", "jet-rear"]);
+
 /** Whether a straight flight between two views goes through the jet. */
-export const isThroughJet = (from: ViewName | null, to: ViewName): boolean => {
+const isThroughJet = (from: ViewName, to: ViewName): boolean => {
   const ends = new Set([from, to]);
 
   return ends.has("cockpit") || (ends.has("jet-rear") && ends.has("jet-bay"));
 };
 
+const isClimb = (from: ViewName, to: ViewName): boolean =>
+  (to === "cockpit" && BESIDE_THE_JET.has(from)) ||
+  (from === "cockpit" && BESIDE_THE_JET.has(to));
+
+/** How to go between two views. The first view of all is cut to. */
+export const passageBetween = (
+  from: ViewName | null,
+  to: ViewName,
+  isStill: boolean,
+): Passage => {
+  if (from === to) return "stay";
+  if (from === null || isStill) return "cut";
+  if (isClimb(from, to)) return "climb";
+
+  return isThroughJet(from, to) ? "cut" : "fly";
+};
+
 /**
- * Takes the camera to a station: straight away when it can fly there, or in
- * the dark when a flight would go through the jet or is not wanted.
+ * Takes the camera to a view, in the dark when it can be neither flown nor
+ * climbed to.
  */
 export const useCut = () => {
   const last = useRef<ViewName | null>(null);
   const pending = useRef(0);
 
-  return useCallback((view: ViewName, move: (isCut: boolean) => void) => {
+  return useCallback((view: ViewName, move: (passage: Passage) => void) => {
     const from = last.current;
-    const isSame = from === null || from === view;
+    const isWaiting = pending.current !== 0;
+    // Resized in the dark, before the cut: it is still to be made
+    const passage =
+      isWaiting && from === view ? "cut" : passageBetween(from, view, isCalm());
 
     last.current = view;
-    window.clearTimeout(pending.current);
-    delete document.documentElement.dataset.cut;
+    if (passage === "stay") {
+      move(passage);
 
-    if (isSame || !(isThroughJet(from, view) || isCalm())) {
-      move(from === null);
+      return;
+    }
+
+    window.clearTimeout(pending.current);
+    pending.current = 0;
+
+    if (from === null || passage !== "cut") {
+      delete document.documentElement.dataset.cut;
+      move(passage);
 
       return;
     }
 
     document.documentElement.dataset.cut = "";
     pending.current = window.setTimeout(() => {
-      move(true);
+      pending.current = 0;
+      move("cut");
       liftDark();
     }, FADE_MILLISECONDS);
   }, []);

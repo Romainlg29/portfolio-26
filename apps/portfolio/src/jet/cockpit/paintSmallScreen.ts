@@ -3,34 +3,11 @@ import { summarize, useLoadout } from "../hardpoints";
 import { flight, useJetSettings } from "../settings";
 import { press } from "./actions";
 import { paintTile, type Tile } from "./tile";
+import { paintAttitude } from "./paintAttitude";
 import { isOn, showPage, type SmallPageId, useCockpit } from "./useCockpit";
 
 const BIG = { size: 46, isMono: true, align: "center" } as const;
 const ROW = { size: 38, isMono: true } as const;
-
-/** A level horizon, for a jet that is parked. */
-const paintHorizon = (painter: Painter): void => {
-  const { width, height } = painter;
-  const middle = height / 2;
-
-  painter.fillBox({ x: 0, y: middle, width, height: height - middle }, "faint");
-  painter.stroke([0, middle, width, middle], "body", 4);
-  painter.stroke(
-    [width * 0.36, middle, width * 0.45, middle, width * 0.5, middle + 34],
-    "bright",
-    8,
-  );
-  painter.stroke(
-    [width * 0.5, middle + 34, width * 0.55, middle, width * 0.64, middle],
-    "bright",
-    8,
-  );
-  painter.text("PARKED", width / 2, height - 70, {
-    ...BIG,
-    shade: "dim",
-    tracking: 8,
-  });
-};
 
 const paintRows = (
   painter: Painter,
@@ -101,7 +78,7 @@ const menuTiles = (): readonly Tile[] => [
 ];
 
 const painters: Readonly<Record<SmallPageId, (painter: Painter) => void>> = {
-  horizon: paintHorizon,
+  horizon: paintAttitude,
   menu: (painter) => {
     for (const tile of menuTiles()) paintTile(painter, tile);
   },

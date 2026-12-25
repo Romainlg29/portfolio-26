@@ -13,17 +13,22 @@ GLASS_ALPHA = {"Canopy_Glass_Gold": 0.5, "Canopy_Glass_Inner": 0.05}
 PAINT = "Airframe_RAM_Grey"
 SEAL = "Cockpit_Rubber"
 LINER = "Canopy_Frame"
+BOLT = "Metal_Steel"
 GLASS_THICKNESS = 0.014
 FRAME_DEPTH = 0.034
 SEAL_GAP = 0.004
 BOW_HALF_WIDTH = 0.047
 # The pane lies this far under the frame, whose edge round it is broken
 GLASS_BED, GLASS_BEVEL = 0.007, 0.005
-# The apron the frame lies on the body with, right half, from the front point
-SKIRT = np.array(
-    [(0.0, 6.24), (0.225, 6.00), (0.49, 5.42), (0.73, 4.62), (0.795, 3.40), (0.765, 2.84), (0.664, 2.765)]
-)
-SKIRT_LIFT, SKIRT_THICKNESS, SKIRT_BEVEL = 0.0055, 0.004, 0.002
+# The apron the frame lies on the body with: how far it reaches past the sill,
+# all along it, and its corners behind, where it is cut back to the spine
+SKIRT_WIDTH, SKIRT_SAMPLES = 0.085, 40
+SKIRT_CORNER = np.array([(0.722, 2.815), (0.703, 2.780), (0.664, 2.765)])
+SKIRT_LIFT, SKIRT_THICKNESS, SKIRT_BEVEL = 0.0070, 0.006, 0.003
+# On its underside, seen once it stands open: a bead of seal, a doubler with a
+# step, and its bolts between them. Metres past the sill, and proud of it
+UNDER_SEAL, UNDER_DOUBLER = (0.010, 0.024, 0.006), (0.052, 0.074, 0.003)
+BOLTS_AT, BOLT_PITCH, BOLT_RADIUS, BOLT_HEIGHT = 0.038, 0.070, 0.0046, 0.0014
 # Rows of vertices along the skirt, this far outside the sill: its inner edge
 # is in the dark inside the frame, and the dark would run out over the skirt
 SKIRT_ROWS = (0.004, 0.022, 0.050)
@@ -31,6 +36,35 @@ SKIRT_ROWS = (0.004, 0.022, 0.050)
 OPENING = ((0.0, 0.0), (0.25, 2.0), (2.0, openings.CANOPY_OPEN_DEGREES))
 FRAMES_PER_SECOND = 30
 FRONT_Y, AFT_Y = 5.994, openings.CANOPY_SILL[-1, 1] + SEAL_GAP
+
+
+def _beside_sill(distance):
+    """The right half of a line this far outside the sill, from the front."""
+    sill = openings.CANOPY_SILL[:-1]
+    along = np.gradient(sill, axis=0)
+    # It crosses the centre line square
+    along[0] = (1, 0)
+    points = sill + unit(np.column_stack([-along[:, 1], along[:, 0]])) * distance
+    points = points[(points[:, 1] > SKIRT_CORNER[0, 1] + 0.02) & (np.arange(len(points)) % 2 == 0)]
+    return _smoothed(points)
+
+
+def _smoothed(points):
+    """Points evenly along the parabolas through each three of some others."""
+    run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))]
+    slopes = np.gradient(points, run, axis=0)
+    slopes[0] = (1, 0)
+    at = np.linspace(0, run[-1], SKIRT_SAMPLES)
+    index = np.clip(np.searchsorted(run, at, side="right") - 1, 0, len(run) - 2)
+    length = (run[index + 1] - run[index])[:, None]
+    t = ((at - run[index])[:, None]) / length
+    return (
+        points[index] * (1 + 2 * t) * (1 - t) ** 2 + slopes[index] * length * t * (1 - t) ** 2
+        + points[index + 1] * t**2 * (3 - 2 * t) - slopes[index + 1] * length * t**2 * (1 - t)
+    )
+
+
+SKIRT = np.vstack([_beside_sill(SKIRT_WIDTH), SKIRT_CORNER])
 
 
 def _point(share, y, lift=0.0):
@@ -184,7 +218,7 @@ def _skirt_rows(sill_y):
         yield np.column_stack([x, y])
         yield np.column_stack([-x, y])
     # Ahead of the glass, or a long triangle would dip into the round back there
-    for across, tip in ((-0.07, 6.13), (0.0, 6.21), (0.07, 6.13)):
+    for across, tip in ((-0.07, SKIRT[0, 1] - 0.03), (0.0, SKIRT[0, 1] - 0.02), (0.07, SKIRT[0, 1] - 0.03)):
         y = np.linspace(tip, sill_y[0] - 0.02, 5)
         yield np.column_stack([np.full(5, across), y])
 
@@ -216,6 +250,50 @@ def _build_skirt(skins, frame):
     placed, normals = np.column_stack([points, top(*points.T)]), solids.height_normals(top, points)
     steps = min(skins.density.bevel_steps, 2)
     solids.add_rim(frame, placed, normals, SKIRT_BEVEL if steps else 0.0, SKIRT_THICKNESS, True, True, steps)
+    if skins.detail == 0:
+        _dress_underside(frame, back)
+
+
+def _dress_underside(frame, back):
+    """What makes a plate of the apron's underside: its seal, doubler and bolts."""
+    for (inner, outer, proud), bevel, material in ((UNDER_SEAL, 0.004, 2), (UNDER_DOUBLER, 0.001, 1)):
+        for side in (1, -1):
+            _add_bead(frame, back, (inner, outer), proud, bevel, side, material)
+    line = _beside_sill(BOLTS_AT)
+    run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
+    at = np.arange(BOLT_PITCH / 2, run[-1], BOLT_PITCH)
+    right = np.column_stack([np.interp(at, run, line[:, axis]) for axis in (0, 1)])
+    for x, y in np.vstack([right, right * (-1, 1)]):
+        _add_bolt(frame, np.array([x, y, back(x, y)]), solids.height_normals(back, np.array([[x, y]]))[0])
+
+
+def _add_bead(frame, back, edges, proud, bevel, side, material):
+    """A flat bead with broken corners, hanging from a height along the sill."""
+    inner, outer = edges
+    section = ((inner, 0), (inner, proud - bevel), (inner + bevel, proud), (outer - bevel, proud), (outer, proud - bevel), (outer, 0))
+    rings = []
+    for distance, down in section:
+        line = _beside_sill(distance) * (side, 1)
+        rings.append(np.column_stack([line, back(*line.T) - down]))
+    rings = np.array(rings)
+    uvs = np.array([_uv(ring) for ring in rings])
+    for one, two in zip(range(len(rings)), range(1, len(rings))):
+        pair = rings[[one, two]]
+        across, along = pair[1] - pair[0], np.gradient(pair[0], axis=0)
+        facing = unit(np.cross(along, across)) * side
+        solids.strip(frame, pair, np.array([facing, facing]), uvs[[one, two]], False, material)
+
+
+def _add_bolt(frame, place, up, sides=8):
+    """A bolt's flat head, seen from below."""
+    across = unit(np.cross(up, (0, 1, 0)))
+    angles = np.linspace(0, 2 * np.pi, sides, endpoint=False)[:, None]
+    ring = np.cos(angles) * across + np.sin(angles) * np.cross(up, across)
+    foot, head = place + ring * BOLT_RADIUS, place + ring * BOLT_RADIUS * 0.85 - up * BOLT_HEIGHT
+    uvs = _uv(np.array([foot, head]).reshape(-1, 3)).reshape(2, sides, 2)
+    solids.strip(frame, np.array([foot, head]), np.array([ring, ring]), uvs, True, 3)
+    faces = np.stack([np.zeros(sides - 2, int), np.arange(1, sides - 1), np.arange(2, sides)], 1)
+    frame.add(head, np.repeat(-up[None], sides, 0), uvs[1], faces, 3)
 
 
 def _key_opening(control):
@@ -250,7 +328,7 @@ def build(skins, parent):
     _add_edges(frame, region, 0.0, bevels, FRAME_DEPTH, steps, (0, 2))
     if skins.detail < 2:
         _build_skirt(skins, frame)
-    frame.object("CANOPY_Frame_C", [PAINT, LINER, SEAL], hinge)
+    frame.object("CANOPY_Frame_C", [PAINT, LINER, SEAL, BOLT], hinge)
     glass = Shell()
     for name in ("Windscreen", "Aft"):
         pane = made.region(name)

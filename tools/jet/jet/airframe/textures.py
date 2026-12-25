@@ -6,6 +6,7 @@ Arrays here have V = 0 in their first row; pictures are flipped when saved.
 """
 
 import itertools
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -24,6 +25,8 @@ DETAIL_NAME, DETAIL_METERS = "airframe_detail_normal.png", 0.40
 
 # Metres. A line is never thinner than this many texels, or it would break up
 GROOVE_WIDTH, GROOVE_DEPTH, FEWEST_TEXELS = 0.0065, 0.0005, 1.5
+# What is drawn of a seam the mesh has a gap for, 0 to 255: far levels have none
+GROOVE_STAIN = 190
 FASTENER_RADIUS, FASTENER_DEPTH = 0.0042, 0.0002
 # One seam in so many shows its fasteners: the others are filled over. Beside the
 # forebody and the intakes, where one stands next to the jet, every one does
@@ -45,7 +48,7 @@ def _fastener_rows(joint, offset=0.017):
 def _skin_joints(upper):
     for joint in panels.upper_joints() if upper else panels.lower_joints():
         yield joint
-        yield panels.Joint(panels.mirrored(joint.points), joint.tape, joint.pitch, joint.both_sides, joint.groove)
+        yield replace(joint, points=panels.mirrored(joint.points))
 
 
 def _draw():
@@ -60,7 +63,7 @@ def _draw():
     for upper in (True, False):
         for index, joint in enumerate(_skin_joints(upper)):
             if joint.groove:
-                grooves.line(joint.points, upper, GROOVE_WIDTH, **thin)
+                grooves.line(joint.points, upper, GROOVE_WIDTH, GROOVE_STAIN if joint.is_cut else 255, **thin)
             if joint.tape:
                 tape.line(joint.points, upper, joint.tape)
             # Both sides of the jet alike: they come in pairs
@@ -249,7 +252,7 @@ def make():
 
 # How much darker the deck is beside a nozzle, how far out that reaches from
 # the nozzle's outer skin, and where along its axis the nozzle ends
-SOOT_SHARE, SOOT_REACH, SOOT_FROM, NOZZLE_AFT_Y = 0.38, 0.80, 0.42, -7.15
+SOOT_SHARE, SOOT_REACH, SOOT_FROM, NOZZLE_AFT_Y = 0.46, 1.00, 0.36, -7.15
 
 
 def _soot(x, y):

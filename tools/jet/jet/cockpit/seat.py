@@ -9,9 +9,11 @@ from dataclasses import replace
 import numpy as np
 from mathutils import Matrix
 
+from .. import rig
 from . import layout
 from .cushion import Cushion
 from .fittings import connector, corner_places, ladder_buckle, screws, strap
+from .part import Part
 from .solids import (
     basis,
     box,
@@ -24,13 +26,16 @@ from .solids import (
     sweep,
     tube,
 )
+from .switches import axes, hit, visible
 
 PAN_TILT_DEGREES = 8.0
 PAN_LENGTH = 0.40
 STRAP_WIDTH = 0.044
+# As far as the loop comes out of its housing before the seat goes
+EJECT_PULL_METERS = 0.06
 
 
-def add(part, detail):
+def add(part, parent, detail):
     seat = layout.seat_matrix()
     pan = Matrix.Translation((0, 3.905, 0.236)) @ Matrix.Rotation(np.radians(PAN_TILT_DEGREES), 4, "X")
     back = _back_cushion(seat)
@@ -39,7 +44,8 @@ def add(part, detail):
     _headbox(part, seat, detail)
     _backrest(part, seat, back, detail)
     _pan(part, pan, base, detail)
-    _handles(part, pan, detail)
+    _eject_handle(part, parent, pan, detail)
+    _seat_levers(part, pan, detail)
     _harness(part, seat, back, base, detail)
     if not detail.is_far:
         _leg_restraints(part, pan, detail)
@@ -338,27 +344,58 @@ def _striped(solid):
     return solid
 
 
-def _handles(part, pan, detail):
-    # Between the thighs, a loop for both hands
+def _eject_handle(part, parent, pan, detail):
+    """The loop between the thighs for both hands, pulled straight up."""
     loop = curve(
         [
-            (-0.030, 0.212, -0.040),
-            (-0.036, 0.218, 0.020),
-            (-0.046, 0.222, 0.058),
-            (-0.032, 0.226, 0.088),
-            (0.0, 0.227, 0.095),
-            (0.032, 0.226, 0.088),
-            (0.046, 0.222, 0.058),
-            (0.036, 0.218, 0.020),
-            (0.030, 0.212, -0.040),
+            (-0.034, 0.214, -0.040),
+            (-0.041, 0.220, 0.022),
+            (-0.054, 0.225, 0.066),
+            (-0.040, 0.229, 0.102),
+            (0.0, 0.230, 0.111),
+            (0.040, 0.229, 0.102),
+            (0.054, 0.225, 0.066),
+            (0.041, 0.220, 0.022),
+            (0.034, 0.214, -0.040),
         ],
         detail.pick(56, 20, 8),
     )
-    part.add(_striped(sweep(loop, circle(0.0070, detail.sides(14)))).at(pan), "Panel_Black", "stripes")
+    grip = _striped(sweep(loop, circle(0.0082, detail.sides(14)))).at(pan)
+    if detail.is_far:
+        part.add(grip, "Panel_Black", "stripes")
+        return
+    origin, _right, forward, up = axes(pan @ Matrix.Translation((0, 0.214, -0.040)))
+    node = rig.control(
+        "Handle_Eject_C",
+        origin,
+        up,
+        (0, EJECT_PULL_METERS),
+        "levers",
+        "up",
+        parent,
+        up=forward,
+        kind="translation",
+        unit="m",
+        ctrl_id="handle_eject",
+    )
+    own = Part()
+    own.add(grip, "Panel_Black", "stripes")
+    # Across the loop, tipped up to the pilot's eyes
+    towards = np.array((0, -0.80, 0.60))
+    plate = basis((0, 0.2215, 0.040), (1, 0, 0), np.cross(towards, (1, 0, 0)))
+    tag = prism(round_rectangle(0.088, 0.024, 0.004, detail.pick(4, 2, 1)), 0.0030, 0.0008, detail.fine_bevel)
+    own.add(tag.at(pan @ plate), "Cockpit_MetalDark")
+    legend = prism(round_rectangle(0.046, 0.017, 0.002, 2), 0.0004).planar()
+    own.add(legend.at(pan @ plate @ Matrix.Translation((0, 0, 0.0030))), "Panel_Black", "placard_eject")
+    visible(own, node, "CKPT_Handle_Eject_C", "handle_eject", "lever", "EJECT", detail, vr_grab=True)
+    hit(node.parent, "handle_eject", (0.130, 0.050, 0.130), pan @ Matrix.Translation((0, 0.225, 0.055)))
+    housing = box((0.100, 0.026, 0.034), (0, 0.216, -0.040), 0.006, detail.bevel)
+    part.add(housing.at(pan), "Cockpit_MetalDark")
+
+
+def _seat_levers(part, pan, detail):
     if detail.is_far:
         return
-    housing = box((0.092, 0.022, 0.034), (0, 0.214, -0.040), 0.006, detail.bevel)
-    part.add(housing.at(pan), "Cockpit_MetalDark")
     # Right: the arming lever, forward for safe. Left: manual separation
     for sign, cell in ((1, "placard_safe"), (-1, None)):
         spot = pan @ Matrix.Translation((sign * 0.2190, 0.085, 0.016))

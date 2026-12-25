@@ -141,10 +141,12 @@ const pressOne = (control: HTMLButtonElement | HTMLInputElement | null) => {
 
 /**
  * Presses all there is to press on the test bench, one after the other, and
- * pushes its sliders to their end: the throttle goes to the afterburner.
+ * pushes its sliders to their end. Once the engines run, the throttle goes to
+ * the afterburner. The other checklist is left alone: it would stop them.
  */
 const pressAll = async (page: Page): Promise<void> => {
-  const controls = `[...document.querySelectorAll(".bench-keys :is(button, input)")]`;
+  const controls = `[...document.querySelectorAll(".bench-keys :is(button, input)")].filter(({ textContent }) => !textContent.endsWith("checklist"))`;
+  const status = `document.querySelector(".bench-keys [role=status]").textContent`;
 
   // Its code is only fetched now
   await waitFor(page, `${controls}.length > 0`);
@@ -158,6 +160,15 @@ const pressAll = async (page: Page): Promise<void> => {
     );
     await look(page);
   }
+  // One press may have undone another's
+  await page.evaluate(
+    `${controls}.find(({ textContent }) => textContent.startsWith("Start the engines"))?.click()`,
+  );
+  await waitFor(page, `${status}.startsWith("Engines running")`);
+  await page.evaluate(
+    `(${pressOne.toString()})(document.querySelector("[aria-label=Throttle]"))`,
+  );
+  await look(page);
 };
 
 /** Hangs all there is under a wing, one load after the other. */

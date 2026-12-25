@@ -1,0 +1,78 @@
+import { RenderTarget, type Texture, Vector4 } from "three";
+import {
+  dot,
+  float,
+  fract,
+  mix,
+  sin,
+  smoothstep,
+  step,
+  texture,
+  uniform,
+  uv,
+  vec2,
+  vec3,
+} from "three/tsl";
+import type { Node } from "three/webgpu";
+import { ScreenMaterial } from "@/consoles/ScreenMaterial";
+
+const LUMINANCE = vec3(0.2126, 0.7152, 0.0722);
+const NO_PICTURE = new RenderTarget(1, 1);
+/** Under the lines drawn over it, for them to be read. */
+const BRIGHTEST = 0.55;
+/** Where cold is white most of it is, and white lines must still be read. */
+const BLACK_HOT_SHARE = 0.36;
+const GRAIN = 0.035;
+const GRAINS = vec2(838, 264);
+/** A page's black, and what is drawn on it, as light. */
+const BLACK = 0.004;
+const DRAWN = 0.05;
+
+const grainAt = (place: Node<"vec2">, seconds: Node<"float">): Node<"float"> =>
+  fract(
+    sin(dot(place.mul(GRAINS).floor(), vec2(12.9898, 78.233)).add(seconds)).mul(
+      43758.5453,
+    ),
+  ).sub(0.5);
+
+/**
+ * The wide screen's glass: its page, and in a part of it a camera's picture,
+ * wherever the page has drawn nothing. The picture is a read, never a redraw.
+ */
+export class SensorGlass extends ScreenMaterial {
+  /** Which part, as shares of the screen: left, top, right, bottom */
+  readonly part = uniform(new Vector4(0, 0, 1, 1));
+  readonly isPictureShown = uniform(0);
+  readonly isBlackHot = uniform(0);
+  /** Changes the grain, as each picture of a camera does */
+  readonly seconds = uniform(0);
+  /** Given its texture once there is a camera, of the same kind as this */
+  readonly picture = texture(NO_PICTURE.texture);
+
+  constructor(page: Texture, aspect: number) {
+    super(page, aspect);
+    this.name = "Cockpit_Screen";
+
+    const place = uv();
+    const within = step(this.part.x, place.x)
+      .mul(step(this.part.y, place.y))
+      .mul(step(place.x, this.part.z))
+      .mul(step(place.y, this.part.w));
+    const spot = place.sub(this.part.xy).div(this.part.zw.sub(this.part.xy));
+    const signal = this.picture.sample(spot).r;
+    const polar = mix(signal, signal.oneMinus().mul(0.8), this.isBlackHot);
+    const grainy = polar.add(grainAt(place, this.seconds).mul(GRAIN)).max(0.01);
+    const light = grainy
+      .pow(1.7)
+      .mul(mix(float(1), float(BLACK_HOT_SHARE), this.isBlackHot))
+      .mul(BRIGHTEST);
+    const drawn = dot(texture(page, place).rgb, LUMINANCE);
+    const share = within
+      .mul(this.isPictureShown)
+      .mul(smoothstep(float(BLACK), float(DRAWN), drawn).oneMinus());
+
+    this.emissiveNode = (this.emissiveNode as Node<"vec3">).add(
+      vec3(light).mul(share).mul(this.brightness),
+    );
+  }
+}

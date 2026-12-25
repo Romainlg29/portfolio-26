@@ -1,9 +1,5 @@
-import { useEngines } from "@/jet/engines";
+import { useAreEnginesOn } from "@/jet/power";
 
 /** What the red button does next: it says so before it is pressed. */
 export const useButtonName = (): string =>
-  useEngines(({ phase }) =>
-    phase === "off" || phase === "stopping"
-      ? "Start the engines"
-      : "Stop the engines",
-  );
+  useAreEnginesOn() ? "Stop the engines" : "Start the engines";

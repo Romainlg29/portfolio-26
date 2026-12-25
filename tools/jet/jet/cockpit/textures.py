@@ -202,6 +202,8 @@ def _paint_cell(sheet, name):
     whole = [left - MARGIN_FILL, top - MARGIN_FILL, left + width + MARGIN_FILL, top + height + MARGIN_FILL]
     if cell.base == "cap":
         color.rectangle(whole, fill=_bytes((0.035, 0.037, 0.040)))
+    elif cell.base == "yellow":
+        color.rectangle(whole, fill=_bytes((0.50, 0.33, 0.022)))
     thin = max(round(0.0005 * scale), 1)
     for kind, *rest in cell.marks:
         if kind == "frame":
@@ -213,8 +215,8 @@ def _paint_cell(sheet, name):
                 width=thin,
             )
         elif kind == "text":
-            x, y, words, size = rest
-            sheet.text(at(x, y), words, size)
+            x, y, words, size, *color_of = rest
+            sheet.text(at(x, y), words, size, *color_of)
         elif kind == "cap":
             words = rest[0].replace(" ", "\n")
             size = 0.0040 if len(rest[0]) < 5 else 0.0033

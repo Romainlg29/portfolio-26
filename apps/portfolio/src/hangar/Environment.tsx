@@ -1,8 +1,8 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useEffect, useLayoutEffect } from "react";
 import type { Scene } from "three/webgpu";
-import { useRoute } from "@/router";
 import { isCalm } from "@/scene/isCalm";
+import { usePlace } from "@/stage/useAct";
 import { useHangar } from "./hangarContext";
 import { lightTheJet } from "./JetLight";
 
@@ -14,7 +14,7 @@ export const Environment: FC = () => {
   const { lighting, reflection } = useHangar();
   const scene = useThree((state) => state.scene) as unknown as Scene;
   const invalidate = useThree((state) => state.invalidate);
-  const { station } = useRoute();
+  const station = usePlace();
 
   useLayoutEffect(() => {
     scene.environmentNode = lightTheJet(lighting);

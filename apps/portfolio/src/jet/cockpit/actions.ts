@@ -1,6 +1,5 @@
 import { MathUtils } from "three";
-import { MAXIMUM_THROTTLE, useEngines } from "../engines";
-import { summarize, useLoadout } from "../hardpoints";
+import { MAXIMUM_THROTTLE } from "../engines";
 import { flight, moveControl, useJetSettings } from "../settings";
 import {
   type Control,
@@ -8,6 +7,9 @@ import {
   controlNamed,
   guardOver,
 } from "./controls";
+import { pressHandle } from "./ejectPull";
+import { powerActions } from "./powerSwitches";
+import { pull } from "./weapon";
 import {
   isOn,
   pressTo,
@@ -15,6 +17,7 @@ import {
   showPage,
   type SmallPageId,
   switchTo,
+  PAGES,
   type PageId,
   useCockpit,
 } from "./useCockpit";
@@ -35,6 +38,13 @@ const latch = (id: ControlId, name: string) => (): void => {
   say(`${name} ${isOn(id) ? "on" : "off"}`);
 };
 
+/** The radar sweeps, or waits: turned on, its page is what one wants to see. */
+const toggleRadar = (): void => {
+  switchTo("radar", !isOn("radar"));
+  if (isOn("radar")) showPage("radar");
+  say(isOn("radar") ? "Radar on: exercise" : "Radar on standby");
+};
+
 /** The lights all together: on when none is, or else off. */
 const toggleLights = (): void => {
   const { lights, toggleLight } = useJetSettings.getState();
@@ -53,60 +63,21 @@ const toggleAirBrake = (): void => {
   say(`Air brake ${isOut ? "in" : "out"}`);
 };
 
-const pull = (what: string) => (): void => {
-  const { assignment, arePylonsFitted } = useLoadout.getState();
-  const { storeCount } = summarize(assignment, arePylonsFitted);
-
-  if (!isOn("master-arm")) say(`${what}: master arm is safe`);
-  else if (storeCount === 0) say(`${what}: nothing to release`);
-  else say(`${what}: held, the jet is on its wheels`);
-};
-
-const startEngines = (): void => {
-  const { phase, start } = useEngines.getState();
-
-  if (phase === "starting" || phase === "running") {
-    say(`Engine start: already ${phase}`);
-
-    return;
-  }
-
-  start();
-  say("Engines starting");
-};
-
-/** The master cuts the fuel. On, it lets the engines start, and starts none. */
-const turnEngineMaster = (): void => {
-  if (isOn("engine-master")) {
-    say("Engine master on: press engine start");
-
-    return;
-  }
-
-  useEngines.getState().stop();
-  say("Engine master off: engines running down");
-};
-
-// The test bench runs them too, and the switch then stands as if thrown here
-useEngines.subscribe(({ phase }) =>
-  switchTo("engine-master", phase === "starting" || phase === "running"),
-);
-
 /** What a press does past moving the control. Those not named only click. */
 const actions = new Map<ControlId, () => void>([
+  ...powerActions,
   ["menu", show("overview", "menu")],
-  ["navigation", show("map", "horizon")],
+  ["navigation", show("tactical", "horizon")],
   ["weapons", show("stores", "weapons")],
   ["systems", show("systems", "systems")],
   ["gear", () => say("Gear locked down: weight on wheels")],
   ["canopy", () => toggleCanopy()],
+  ["eject", pressHandle],
   ["air-brake", toggleAirBrake],
   ["all-lights", toggleLights],
-  ["auxiliary-power", latch("auxiliary-power", "Auxiliary power")],
   ["oxygen", latch("oxygen", "Oxygen")],
   ["air-conditioning", latch("air-conditioning", "Air conditioning")],
-  ["radar", latch("radar", "Radar")],
-  ["engine-start", startEngines],
+  ["radar", toggleRadar],
   ["trigger", pull("Trigger")],
   ["release", pull("Release")],
   ["trim", () => say("Trim neutral")],
@@ -115,18 +86,9 @@ const actions = new Map<ControlId, () => void>([
     "master-arm",
     () => say(isOn("master-arm") ? "Master arm: armed" : "Master arm: safe"),
   ],
-  ["engine-master", turnEngineMaster],
   ["fuel-dump", () => say("Fuel dump: not on the ground")],
   ["jettison", () => say("Jettison: not on the ground")],
 ]);
-
-const PAGES: readonly PageId[] = [
-  "overview",
-  "systems",
-  "map",
-  "stores",
-  "lights",
-];
 
 /** The throttle's hat goes through the wide screen's pages. */
 const moveCursor = (): void => {

@@ -8,6 +8,8 @@ import { type JetSide, useJetSide } from "@/camera";
 import { profile } from "@/content";
 import { onProgress } from "@/loading";
 import { navigate, parentPath, type Route, useRoute } from "@/router";
+import { SoundKey } from "@/sound/SoundKey";
+import { StageNote } from "@/stage/StageNote";
 import { showView } from "./view";
 
 /** Says what is still coming once the hangar is up: the finer jet. */
@@ -64,6 +66,21 @@ const Place: FC<{ route: Route }> = ({ route: { station, title } }) => {
   );
 };
 
+/** What can always be reached by hand: the text from the desk, and the sound. */
+const Corner: FC<{ isAtDesk: boolean; onReadText: () => void }> = ({
+  isAtDesk,
+  onReadText,
+}) => (
+  <div className="corner">
+    {isAtDesk && (
+      <button type="button" className="corner-key" onClick={onReadText}>
+        Text version
+      </button>
+    )}
+    <SoundKey />
+  </div>
+);
+
 /**
  * What is laid over the hangar: the outlines of what is pointed at, the
  * buttons for who has no pointer, the way back, and what is loading.
@@ -86,7 +103,9 @@ export const Overlay: FC = () => {
         <p className="jet-hint">Drag sideways to go round the jet.</p>
       )}
       <Place route={route} />
+      <StageNote />
       <Streaming />
+      <Corner isAtDesk={route.station === "desk"} onReadText={readText} />
     </div>
   );
 };

@@ -8,7 +8,7 @@ export {
   GitHubConsole,
   ProjectsConsole,
 } from "./pageConsoles";
-export type { Painter } from "./Painter";
+export type { Box, Painter } from "./Painter";
 export { paintFrame } from "./screens/frame";
 export type { Slide } from "./regions";
 export { layout } from "./theme";

@@ -1,6 +1,11 @@
 import { Vector3 } from "three";
 import { shineEngines } from "@/hangar";
-import type { EngineReadings } from "../engines";
+import {
+  ENGINE_SIDES,
+  type EngineReadings,
+  type EngineSide,
+  type JetEngineReadings,
+} from "../engines";
 
 /** What the flames and the hot metal behind them give, by their strength. */
 const FLAME = new Vector3(1, 0.46, 0.16);
@@ -15,7 +20,16 @@ const FLAME_METERS = 3.4;
 /** A flame is never quite steady. */
 const FLICKER = 0.07;
 
-const color = new Vector3();
+/** What one engine gives: the colour and strength of its light, and its reach. */
+export type EngineLight = { color: Vector3; meters: number };
+
+/** What each engine gives, written in place. */
+const lights: Readonly<Record<EngineSide, EngineLight>> = {
+  left: { color: new Vector3(), meters: SHORTEST_METERS },
+  right: { color: new Vector3(), meters: SHORTEST_METERS },
+};
+/** Apart in its flicker, for the two not to beat as one. */
+const RIGHT_LATER_SECONDS = 3.1;
 
 /** How much a pipe glows by itself, 0 to 1. */
 export const metalGlow = (kelvins: number): number =>
@@ -27,24 +41,12 @@ export const metalGlow = (kelvins: number): number =>
 export const flameMeters = (reheatShare: number): number =>
   SHORTEST_METERS + reheatShare * FLAME_METERS;
 
-/**
- * Lights the hangar and the jet by the engines.
- * @param readings Null for engines that are off, and give none
- * @param seconds Any clock's, for the flicker
- * @returns The colour of the light, and its strength: the same object always
- * @hot
- */
-export const lightByEngines = (
-  readings: Readonly<EngineReadings> | null,
+/** @hot */
+const readLight = (
+  { color }: EngineLight,
+  { exhaustKelvins, reheatShare }: Readonly<EngineReadings>,
   seconds: number,
-): Vector3 => {
-  if (readings === null) {
-    shineEngines(0, 0, 0, 1);
-
-    return color.set(0, 0, 0);
-  }
-
-  const { exhaustKelvins, reheatShare } = readings;
+): void => {
   const flicker =
     1 +
     FLICKER *
@@ -57,7 +59,34 @@ export const lightByEngines = (
     .copy(FLAME)
     .multiplyScalar(flame)
     .addScaledVector(HOT_METAL, metalGlow(exhaustKelvins) * METAL_STRENGTH);
-  shineEngines(color.x, color.y, color.z, flameMeters(reheatShare));
+};
 
-  return color;
+/**
+ * Lights the hangar and the jet by the engines, each from its own side.
+ * @param seconds Any clock's, for the flicker
+ * @returns What each gives: the same objects always
+ * @hot
+ */
+export const lightByEngines = (
+  readings: Readonly<JetEngineReadings>,
+  seconds: number,
+): typeof lights => {
+  for (const side of ENGINE_SIDES) {
+    const light = lights[side];
+    const later = side === "right" ? RIGHT_LATER_SECONDS : 0;
+
+    readLight(light, readings[side], seconds === 0 ? 0 : seconds + later);
+    light.meters = flameMeters(readings[side].reheatShare);
+  }
+  shineEngines(lights.left, lights.right);
+
+  return lights;
+};
+
+/** Takes the light of both away. */
+export const darkenEngines = (): typeof lights => {
+  for (const side of ENGINE_SIDES) lights[side].color.set(0, 0, 0);
+  shineEngines(lights.left, lights.right);
+
+  return lights;
 };

@@ -112,11 +112,15 @@
   transform: translateX(-50%);
 }
 
-.back {
+.corner {
   position: fixed;
   z-index: 2;
+  right: 12px;
   bottom: max(12px, env(safe-area-inset-bottom));
-  left: 12px;
+  display: flex;
+}
+
+:is(.back, .corner-key) {
   min-height: 44px;
   padding: 10px 14px;
   border: 0;
@@ -127,7 +131,18 @@
   cursor: pointer;
 }
 
-.back:hover {
+.corner-key[aria-pressed="false"] {
+  color: var(--dim);
+}
+
+.back {
+  position: fixed;
+  z-index: 2;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 12px;
+}
+
+:is(.back, .corner-key):hover {
   color: var(--bright);
 }
 

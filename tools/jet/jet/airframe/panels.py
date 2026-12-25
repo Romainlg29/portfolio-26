@@ -25,6 +25,8 @@ class Joint:
     # The mesh has edges along it: a long seam that crosses its triangles
     # wavers, as each lays the texture out straight
     traced: bool = False
+    # A gap through the skin itself, close up, and its drawing only a stain
+    is_cut: bool = False
 
 
 TRACED_PITCH = 0.09
@@ -76,11 +78,11 @@ def _wing(ribs):
     tip = _line((6.36, -4.40), (6.36, -7.20))
     aft, fore = _carried_to(aft, tip), _carried_to(fore, tip)
     for line in (aft, fore):
-        yield Joint(line, 0.045, 0.045, False, loose=True)
+        yield Joint(line, 0.045, 0.045, False, loose=True, is_cut=line is aft)
     across = _line((5.05, -4.75), (4.72, -2.95))
     across = _carried_to(_carried_to(across, fore)[::-1], aft)
     yield Joint(_teeth(across[0], across[-1], 0.28), 0.05, 0.0, loose=True)
-    yield Joint(_line((2.42, 0.95), (2.42, -5.9)), 0.05, 0.050)
+    yield Joint(_line((2.42, 0.95), (2.42, -5.9)), 0.05, 0.050, is_cut=True)
     yield Joint(_line((3.70, -1.00), (3.62, -4.70)), 0.0, 0.055)
     yield Joint(_line((6.36, -4.75), (6.36, -6.80)), 0.035, 0.040, False)
     yield Joint(_line(*ribs), 0.0, 0.055, False)
@@ -92,10 +94,10 @@ def _upper():
     yield Joint(_line((0.27, 7.45), (0.27, 6.95)), 0.0, 0.045)
     yield Joint(_line((0.32, 6.92), (0.36, 5.75)), 0.0, 0.045, False)
     yield _radome_band()
-    yield Joint(_curve((0.60, 6.99), (0.755, 6.10), (0.88, 4.98)), 0.045, 0.040, traced=True)
+    yield Joint(_curve((0.60, 6.99), (0.755, 6.10), (0.88, 4.98)), 0.045, 0.040, is_cut=True)
     yield Joint(_line((0.36, 6.26), (0.70, 6.36)), 0.0, 0.040)
     yield Joint(_line((0.46, 5.50), (0.80, 5.62)), 0.0, 0.040, False)
-    yield Joint(_line((0.90, 4.92), (0.98, 3.76)), 0.045, 0.040, traced=True)
+    yield Joint(_line((0.90, 4.92), (0.98, 3.76)), 0.045, 0.040, is_cut=True)
     yield Joint(_curve((0.965, 3.74), (0.985, 2.80), (0.94, 1.96)), 0.0, 0.045)
     yield Joint(_line((1.58, 3.02), (1.96, 2.92)), 0.045, 0.040)
     yield from _canopy_frame()
@@ -122,12 +124,12 @@ def _lower():
     yield Joint(_line((0.0, 7.10), (0.30, 6.98), (0.62, 7.08)), 0.045, 0.040)
     yield Joint(_line((0.32, 6.97), (0.42, 5.10), (0.60, 4.86)), 0.045, 0.045)
     yield _radome_band()
-    yield Joint(_curve(*_level(-0.19, (7.05, 6.2, 5.10))), 0.045, 0.040, traced=True)
+    yield Joint(_curve(*_level(-0.19, (7.05, 6.2, 5.10))), 0.045, 0.040, is_cut=True)
     yield Joint(_line((0.42, 6.20), (0.90, 6.42)), 0.04, 0.045)
     yield Joint(_line((0.43, 5.42), (0.98, 5.66)), 0.0, 0.045)
     yield Joint(_line((0.36, 6.72), (0.72, 6.82)), 0.0, 0.045)
     yield Joint(_line((0.0, 4.20), (0.42, 4.30), (0.62, 4.62)), 0.045, 0.045)
-    yield Joint(_line((0.56, 4.20), (0.56, -3.20)), 0.05, 0.045)
+    yield Joint(_line((0.56, 4.20), (0.56, -3.20)), 0.05, 0.045, is_cut=True)
     yield Joint(_line((0.56, 3.05), (1.30, 2.72), (1.92, 2.98)), 0.05, 0.045)
     yield Joint(_teeth((1.28, 2.72), (1.28, -0.20), 0.42, 0.10), 0.055)
     yield Joint(_line((0.56, 1.10), (1.28, 0.86)), 0.0, 0.050)
@@ -135,7 +137,7 @@ def _lower():
     yield Joint(_line((1.28, 2.12), (1.98, 2.30)), 0.0, 0.045)
     yield Joint(_line((1.28, 0.02), (2.02, 0.22)), 0.0, 0.045)
     # Along the intake's flank at one height
-    yield Joint(_line((1.735, 2.93), (1.745, 2.22), (1.735, 1.50), (1.735, 0.12)), 0.0, 0.045, traced=True)
+    yield Joint(_line((1.735, 2.93), (1.745, 2.22), (1.735, 1.50), (1.735, 0.12)), 0.0, 0.045, is_cut=True)
     yield Joint(_line((1.00, -0.20), (1.90, -0.20), (1.90, -3.20), (1.00, -3.20)), 0.05, 0.042)
     yield Joint(_line((0.0, -2.92), (0.56, -3.20), (1.00, -3.42)), 0.045, 0.045)
     yield Joint(_teeth((0.20, -7.10), (0.20, -3.55), 0.40, 0.10), 0.055)
@@ -188,13 +190,67 @@ def lower_joints():
     return _ended_on_seams([*_lower()], cuts(False))
 
 
+def _evenly(points, pitch):
+    """A line with a point at least every so many metres."""
+    made = [points[:1]]
+    for start, end in zip(points[:-1], points[1:]):
+        count = max(int(np.ceil(np.linalg.norm(end - start) / pitch)), 1)
+        made.append(start + (end - start) * np.linspace(0, 1, count + 1)[1:, None])
+    return np.vstack(made)
+
+
 def traced(upper):
     """The seams the mesh follows, right half, as lines of close points."""
     for joint in upper_joints() if upper else lower_joints():
-        if joint.traced:
-            run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(joint.points, axis=0), axis=1))]
-            at = np.linspace(0, run[-1], int(run[-1] / TRACED_PITCH) + 2)
-            yield np.column_stack([np.interp(at, run, axis) for axis in joint.points.T])
+        if joint.traced or (joint.groove and not joint.is_cut):
+            yield _evenly(joint.points, TRACED_PITCH)
+
+
+# How near another gap a cut seam ends, the shortest worth cutting, and how
+# finely it is measured
+CUT_CLEARANCE, SHORTEST_CUT, CUT_STEP, SLOPE_STEP = 0.022, 0.30, 0.005, 0.01
+
+
+def gaps(upper):
+    """The seams cut through the skin, right half, clear of every other gap."""
+    lines = [joint.points for joint in (upper_joints() if upper else lower_joints()) if joint.is_cut]
+    others = [*cuts(upper), *([] if upper else [_closed(openings.door_outline("Ladder") * (-1, 1))])]
+    for index, line in enumerate(lines):
+        points = _evenly(line, CUT_STEP)
+        near = others + lines[:index]
+        is_clear = np.min([_distance(points, np.abs(other) * (1, 0) + other * (0, 1)) for other in near], 0) > CUT_CLEARANCE
+        for run in np.split(np.arange(len(points)), np.flatnonzero(np.diff(is_clear)) + 1):
+            if is_clear[run[0]] and len(run) * CUT_STEP > SHORTEST_CUT:
+                yield _straightened(points[run])
+
+
+def _distance(points, line):
+    a, along = line[:-1], np.diff(line, axis=0)
+    offset = points[:, None] - a[None]
+    share = np.clip((offset * along).sum(-1) / np.maximum((along**2).sum(-1), 1e-12), 0, 1)
+    return np.linalg.norm(offset - share[..., None] * along, axis=-1).min(1)
+
+
+def _straightened(points):
+    """A line without the points that lie on the straight between others."""
+    turn = np.diff(points, axis=0)
+    turn /= np.linalg.norm(turn, axis=1)[:, None]
+    bends = np.abs(turn[1:, 0] * turn[:-1, 1] - turn[1:, 1] * turn[:-1, 0]) > 1e-6
+    return points[np.r_[True, bends, True]]
+
+
+def slot(line, half_width, height):
+    """The closed outline, from above, of a gap this wide in a skin along a
+    line: narrower there where the skin is steep."""
+    along = np.diff(line, axis=0)
+    along /= np.linalg.norm(along, axis=1)[:, None]
+    normal = np.stack([along[:, 1], -along[:, 0]], 1)
+    before, after = np.vstack([normal[:1], normal]), np.vstack([normal, normal[-1:]])
+    # Mitred at its corners
+    across = (before + after) / (1 + (before * after).sum(1))[:, None]
+    rise = height(*(line + across * SLOPE_STEP).T) - height(*(line - across * SLOPE_STEP).T)
+    across *= half_width / np.hypot(1, rise / (2 * SLOPE_STEP))[:, None]
+    return np.vstack([line + across, (line - across)[::-1]])
 
 
 def _closed(polygon):

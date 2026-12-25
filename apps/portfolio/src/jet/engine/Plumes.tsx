@@ -7,6 +7,7 @@ import { useAirframe } from "@aeronautic/controls/react";
 import { type FC, useEffect, useMemo, useState } from "react";
 import { type QualityTier, useQuality } from "@/quality";
 import { useInstance } from "@/scene/useInstance";
+import { ENGINE_SIDES } from "../engines";
 import { useLampDepth } from "../useLampDepth";
 import { NozzleExits } from "./nozzleExits";
 import { PlumeView } from "./PlumeView";
@@ -47,7 +48,7 @@ const PROFILE = {
 };
 /** The engine has its own lag. */
 const RESPONSE_SECONDS = 0.04;
-const EXHAUSTS = ["FX_Exhaust_L", "FX_Exhaust_R"] as const;
+const EXHAUSTS = { left: "FX_Exhaust_L", right: "FX_Exhaust_R" } as const;
 
 /** The flames of both engines, and all that they light. */
 export const Plumes: FC = () => {
@@ -82,11 +83,11 @@ export const Plumes: FC = () => {
         source={null}
         responseS={RESPONSE_SECONDS}
       >
-        {EXHAUSTS.map((name, index) => (
+        {ENGINE_SIDES.map((side) => (
           <Afterburner
-            key={name}
-            ref={index === 0 ? exits.left : exits.right}
-            target={rig?.root.getObjectByName(name) ?? null}
+            key={side}
+            ref={exits[side].plume}
+            target={rig?.root.getObjectByName(EXHAUSTS[side]) ?? null}
             direction={AFT}
             params={NOZZLE}
             throttle={0}

@@ -1,5 +1,7 @@
 import { type FC, useCallback } from "react";
 import { useLook } from "@/camera";
+import { playCue } from "@/sound/cues";
+import { PANEL_AT } from "@/sound/places";
 import { useCockpit } from "./useCockpit";
 
 /** One place of the wide screen, as a button out of sight. */
@@ -16,9 +18,13 @@ export const TileKey: FC<{
     () => useCockpit.setState({ focusedTile: null }),
     [],
   );
+  const press = useCallback(() => {
+    playCue("tile", PANEL_AT);
+    onPress();
+  }, [onPress]);
 
   return (
-    <button type="button" onFocus={focus} onBlur={blur} onClick={onPress}>
+    <button type="button" onFocus={focus} onBlur={blur} onClick={press}>
       {spoken}
     </button>
   );

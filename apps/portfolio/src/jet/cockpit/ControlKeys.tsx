@@ -1,5 +1,11 @@
 import { useFlight } from "@aeronautic/core/react";
-import { type ChangeEvent, type FC, useCallback, useMemo } from "react";
+import {
+  type ChangeEvent,
+  type FC,
+  type KeyboardEvent,
+  useCallback,
+  useMemo,
+} from "react";
 import { MAXIMUM_THROTTLE } from "../engines";
 import { useJetSettings } from "../settings";
 import { hold, letGo, press, turnTo } from "./actions";
@@ -19,6 +25,11 @@ const useFocusLight = (id: Control["id"]) =>
     [id],
   );
 
+/** A key that is kept down presses once: twice would eject. */
+const pressOnce = (event: KeyboardEvent<HTMLButtonElement>): void => {
+  if (event.repeat) event.preventDefault();
+};
+
 const PressKey: FC<{ control: Control }> = ({ control }) => {
   const { id, label } = control;
   const isSet = useCockpit((state) => state.switchedOn.has(id));
@@ -30,6 +41,7 @@ const PressKey: FC<{ control: Control }> = ({ control }) => {
       type="button"
       aria-pressed={id === "canopy" ? isCanopyOpen : isSet}
       onClick={onPress}
+      onKeyDown={pressOnce}
       {...useFocusLight(id)}
     >
       {label} {describeControl(control)}

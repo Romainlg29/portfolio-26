@@ -7,6 +7,9 @@ const POINTER_RADIUS = 0.0055;
 /** A place outside the glass, where the dot does not show. */
 const AWAY = -1;
 
+/** What the jet leaves of the mains, 1 when it leaves them alone. */
+export const mains = uniform(1);
+
 /**
  * A monitor's glass: the console glowing behind it, with the pointer and the
  * prompt's caret drawn by the shader, so neither draws the console again.
@@ -37,7 +40,8 @@ export class ScreenMaterial extends MeshStandardNodeMaterial {
 
     this.emissiveNode = texture(page, place)
       .rgb.add(dot.add(caretDot).mul(0.8))
-      .mul(this.brightness);
+      .mul(this.brightness)
+      .mul(mains);
   }
 
   hidePointer(): void {

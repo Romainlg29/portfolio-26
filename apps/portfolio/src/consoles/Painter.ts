@@ -10,7 +10,7 @@ type TextOptions = {
   isMono?: boolean;
 };
 
-type Box = { x: number; y: number; width: number; height: number };
+export type Box = { x: number; y: number; width: number; height: number };
 
 /** What a page can read of the console it is drawn on. */
 export type ConsoleView = {
@@ -37,8 +37,11 @@ export class Painter {
     this.context = context;
   }
 
-  /** Starts a page: its units, a black screen and no region. */
-  begin(height: number, view: ConsoleView): void {
+  /**
+   * Starts a page: its units, a black screen and no region.
+   * @param part All that is to change of the picture, or null for all of it
+   */
+  begin(height: number, view: ConsoleView, part: Box | null = null): void {
     const { context } = this;
     const scale = context.canvas.width / this.width;
 
@@ -47,7 +50,18 @@ export class Painter {
     this.regions.length = 0;
     this._offset = 0;
     context.setTransform(scale, 0, 0, scale, 0, 0);
+    context.save();
+    if (part) {
+      context.beginPath();
+      context.rect(part.x, part.y, part.width, part.height);
+      context.clip();
+    }
     this.fillBox({ x: 0, y: 0, width: this.width, height }, "screen");
+  }
+
+  /** Ends the page that was begun. */
+  end(): void {
+    this.context.restore();
   }
 
   /** Draws inside a box, moved up by `scroll` units. */
@@ -186,7 +200,12 @@ export class Painter {
   }
 
   /** Makes a place that can be pressed, or that slides under a drag. */
-  press(id: string, box: Box, activate: () => void, slide?: Slide): void {
+  press(
+    id: string,
+    box: Box,
+    activate: Region["activate"],
+    slide?: Slide,
+  ): void {
     const y = box.y - this._offset;
 
     this.regions.push({
@@ -198,6 +217,13 @@ export class Painter {
       activate,
       slide,
     });
+  }
+
+  /** Has a drag move what is in the place made last. */
+  pan(moveBy: NonNullable<Region["pan"]>): void {
+    const region = this.regions.at(-1);
+
+    if (region) region.pan = moveBy;
   }
 
   isActive(id: string): boolean {

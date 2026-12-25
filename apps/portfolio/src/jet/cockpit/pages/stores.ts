@@ -14,7 +14,9 @@ import {
 } from "../../hardpoints";
 import type { Box, Page, Tile } from "../tile";
 import { isOn, useCockpit } from "../useCockpit";
+import { launchPart, paintLaunch, weaponTile } from "./launch";
 import { BODY_TOP, type Column, LABEL, paintLines } from "./lines";
+import { masterArmTile } from "./masterArm";
 
 /** From above, nose up: a wing, the bay's three across, and the other wing. */
 const ROWS: readonly (readonly HardpointId[])[] = [
@@ -107,8 +109,9 @@ export const paintLoad = (
   );
 };
 
-const OPTION = { width: 131, height: 34, gap: 5 } as const;
-const OPTIONS_X = 433;
+const OPTION = { width: 100, height: 34, gap: 5 } as const;
+const OPTIONS_X = 362;
+const OPTIONS_RIGHT = OPTIONS_X + OPTION.width * 2 + OPTION.gap;
 
 const optionTile = (
   id: HardpointId,
@@ -144,7 +147,7 @@ const presetTiles = (): readonly Tile[] =>
     return {
       id: `preset-${id}`,
       spoken: `Load ${name}`,
-      box: { x: 20 + index * 100, y: BODY_TOP + 112, width: 94, height: 34 },
+      box: { x: 20 + index * 84, y: BODY_TOP + 112, width: 78, height: 34 },
       text: name.toUpperCase(),
       value: null,
       isOn: presetOf(assignment)?.id === id,
@@ -153,14 +156,18 @@ const presetTiles = (): readonly Tile[] =>
     };
   });
 
-/** Every hardpoint, and what fits on the one chosen. */
+const ARM: Box = { x: 582, y: BODY_TOP, width: 118, height: 54 };
+
+/** Every hardpoint, what fits on the one chosen, and what may leave it. */
 export const storesPage: Page = {
+  // The target it could be launched at moves
+  live: { milliseconds: 500, part: launchPart, wholeEvery: 4 },
   tiles: () => {
     const { hardpoint } = useCockpit.getState();
 
     return [
       ...hardpointTiles(
-        { x: 20, y: BODY_TOP, width: 74, height: 50, gap: 6 },
+        { x: 20, y: BODY_TOP, width: 62, height: 50, gap: 5 },
         13,
         (id) => useCockpit.setState({ hardpoint: id }),
         hardpoint,
@@ -169,6 +176,8 @@ export const storesPage: Page = {
         optionTile(hardpoint, kind, index),
       ),
       ...presetTiles(),
+      masterArmTile(ARM),
+      weaponTile(),
     ];
   },
   paint: (painter) => {
@@ -182,15 +191,12 @@ export const storesPage: Page = {
       BODY_TOP + 5,
       { ...LABEL, shade: "bright" },
     );
-    painter.text(isOn("master-arm") ? "ARM" : "SAFE", 700, BODY_TOP + 5, {
-      ...LABEL,
-      shade: isOn("master-arm") ? "bright" : "dim",
-      align: "right",
-    });
-    painter.text(`${massKilograms} KG`, OPTIONS_X, BODY_TOP + 138, LABEL);
-    painter.text(isStealth ? "STEALTH" : "SEEN BY RADAR", 700, BODY_TOP + 138, {
-      ...LABEL,
-      align: "right",
-    });
+    painter.text(
+      `${massKilograms} KG  ${isStealth ? "STEALTH" : "SEEN"}`,
+      OPTIONS_RIGHT,
+      BODY_TOP + 5,
+      { ...LABEL, size: 10, tracking: 0, align: "right" },
+    );
+    paintLaunch(painter);
   },
 };

@@ -1,23 +1,18 @@
 import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import { type FC, useCallback, useEffect, useRef } from "react";
 import { furthestPoints, placeOutline, useHoverOutline } from "@/access";
-import { useEngines } from "@/jet/engines";
+import { showGroup } from "@/jet/bench/useBench";
+import { areEnginesOn, switchEverything } from "@/jet/power";
 import { navigate } from "@/router";
 import { useInstance } from "@/scene/useInstance";
+import { playCue } from "@/sound/cues";
+import { RED_BUTTON_AT } from "@/sound/places";
 import { ButtonRig } from "./ButtonRig";
 import { onJetButton } from "./buttonPresses";
 import { useDesk } from "./deskContext";
 
 const PRESS_MILLISECONDS = 220;
 const LEAVE_MILLISECONDS = 460;
-
-/** Starts the engines, or stops them if they run or are about to. */
-const switchEngines = (): void => {
-  const { phase, start, stop } = useEngines.getState();
-
-  if (phase === "off" || phase === "stopping") start();
-  else stop();
-};
 
 /**
  * The guarded button: its cover lifts, it goes down, and the engines start or
@@ -39,9 +34,12 @@ export const JetButton: FC = () => {
 
     isPressed.current = true;
     rig.liftGuard();
+    playCue("guard", RED_BUTTON_AT);
     setTimeout(() => {
       rig.press();
-      switchEngines();
+      playCue("button", RED_BUTTON_AT);
+      if (!areEnginesOn()) showGroup("start-up");
+      switchEverything();
       invalidate();
     }, PRESS_MILLISECONDS);
     setTimeout(() => {

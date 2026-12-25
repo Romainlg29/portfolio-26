@@ -1,7 +1,7 @@
 """Everything that stands on a panel: buttons, knobs, toggles, guards, lamps.
 
-An item with a control's name gets its `HINGE_`, `CTRL_`, visible and hit
-nodes; one without is scenery, joined into the panel it is on.
+All that moves gets its `HINGE_`, `CTRL_`, visible and hit nodes. Lamps and the
+bases switches stand in are joined into the panel they are on.
 """
 
 import numpy as np
@@ -18,6 +18,8 @@ PLATE = 0.0035
 PRESS_METERS = 0.003
 GUARD_HINGE = (0.030, 0.0045)
 GUARD_SIZE = (0.030, 0.056, 0.027)
+
+TOGGLE_DEGREES = 25
 
 # Where the reference rig words a control otherwise than its panel does
 LABELS = {"Knob_Console_R_01": "VOL COM1", "Knob_Console_R_02": "VOL COM2"}
@@ -223,18 +225,23 @@ def add_panel(part, parent, name, matrix, detail, corner=0.004):
 
 def _knob(part, parent, item, spot, detail):
     solids = knob_solids(item.size, detail)
-    if not item.control or detail.is_far:
-        if detail.is_far:
-            return
-        # Scenery knobs do not all point the same way
-        spot = spot @ Matrix.Rotation(np.sin(item.x * 900 + item.y * 700) * 1.6, 4, "Z")
-        for solid, cell in solids:
-            part.add(solid.at(spot), "Button_Plastic", cell)
+    if detail.is_far:
         return
     origin, _, up, out = axes(spot)
     ctrl_id = control_id(item.control)
     seen = "ccw_seen_by_pilot" if "Panel" in item.control else "ccw_from_above"
-    node = rig.control(item.control, origin, out, (-150, 150), "knobs", seen, parent, up=up, ctrl_id=ctrl_id)
+    node = rig.control(
+        item.control,
+        origin,
+        out,
+        (-150, 150),
+        "knobs",
+        seen,
+        parent,
+        up=up,
+        rest=item.rest,
+        ctrl_id=ctrl_id,
+    )
     own = Part()
     for solid, cell in solids:
         own.add(solid.at(spot), "Button_Plastic", cell)
@@ -244,17 +251,8 @@ def _knob(part, parent, item, spot, detail):
     hit(node.parent, ctrl_id, (0.036, 0.036, 0.028), spot @ Matrix.Translation((0, 0, 0.011)))
 
 
-def _button(part, parent, item, spot, detail):
-    width, length = legends.BUTTON_SIZE
-    if detail.is_far:
-        return
-    outer = round_rectangle(width + 0.0052, length + 0.0052, 0.0026, detail.pick(3, 1, 1))
-    inner = round_rectangle(width + 0.0004, length + 0.0004, 0.0018, detail.pick(3, 1, 1))
-    rings = [(outer, 0), (outer * 0.985, 0.0030), (inner, 0.0030), (inner, 0)]
-    frame = grid(np.stack([np.column_stack([ring, np.full(len(ring), z)]) for ring, z in rings]), closed=True)
-    frame.faces = [face[::-1] for face in frame.faces]
-    part.add(frame.at(spot), "Cockpit_MetalDark")
-    cap = button_cap(item.label, (width, length), 0.0068, detail).at(spot)
+def _pressed(parent, item, spot, cap, material, size, detail):
+    """A cap that goes into its panel, with what finds it."""
     origin, _, up, out = axes(spot)
     ctrl_id = control_id(item.control)
     group = "panel_buttons" if "Panel" in item.control else "console_buttons"
@@ -272,28 +270,77 @@ def _button(part, parent, item, spot, detail):
         ctrl_id=ctrl_id,
     )
     own = Part()
-    glows = item.label in ("MENU", "WPN")
-    own.add(cap, "Button_Glow" if glows else "Button_Plastic", f"cap_{item.label}")
+    own.add(cap.at(spot), material, f"cap_{item.label}")
     visible(own, node, f"CKPT_{item.control}", ctrl_id, "button", item.label, detail)
-    hit(
-        node.parent, ctrl_id, (width + 0.012, length + 0.012, 0.020), spot @ Matrix.Translation((0, 0, 0.006))
-    )
+    hit(node.parent, ctrl_id, size, spot @ Matrix.Translation((0, 0, 0.006)))
+
+
+def _button(part, parent, item, spot, detail):
+    width, length = legends.BUTTON_SIZE
+    if detail.is_far:
+        return
+    outer = round_rectangle(width + 0.0052, length + 0.0052, 0.0026, detail.pick(3, 1, 1))
+    inner = round_rectangle(width + 0.0004, length + 0.0004, 0.0018, detail.pick(3, 1, 1))
+    rings = [(outer, 0), (outer * 0.985, 0.0030), (inner, 0.0030), (inner, 0)]
+    frame = grid(np.stack([np.column_stack([ring, np.full(len(ring), z)]) for ring, z in rings]), closed=True)
+    frame.faces = [face[::-1] for face in frame.faces]
+    part.add(frame.at(spot), "Cockpit_MetalDark")
+    cap = button_cap(item.label, (width, length), 0.0068, detail)
+    material = "Button_Glow" if item.label in ("MENU", "WPN") else "Button_Plastic"
+    _pressed(parent, item, spot, cap, material, (width + 0.012, length + 0.012, 0.020), detail)
 
 
 def _key(part, parent, item, spot, detail):
     if detail.is_far:
         return
-    cap = button_cap(item.label, legends.KEY_SIZE, 0.0042, detail)
-    part.add(cap.at(spot), "Button_Plastic", f"cap_{item.label}")
+    width, length = legends.KEY_SIZE
+    cap = button_cap(item.label, legends.KEY_SIZE, 0.0050, detail)
+    _pressed(parent, item, spot, cap, "Button_Plastic", (width + 0.004, length + 0.004, 0.020), detail)
+
+
+def _lever(part, parent, item, spot, detail, **extras):
+    """A toggle and the base it stands in: its node, its id and its pivot."""
+    toggle_id = f"tgl_{control_id(item.control)}"
+    size = Matrix.Scale(item.size, 4)
+    pivot = spot @ Matrix.Translation((0, 0, 0.0030 * item.size))
+    _origin, right, _up, out = axes(spot)
+    node = rig.control(
+        f"Toggle_{item.control}",
+        pivot.translation,
+        right,
+        (-TOGGLE_DEGREES, TOGGLE_DEGREES),
+        "toggles",
+        "aft",
+        parent,
+        up=out,
+        rest=item.rest,
+        ctrl_id=toggle_id,
+    )
+    part.add(toggle_base(detail).at(spot @ size), "Metal_Steel")
+    own = Part()
+    own.add(toggle_bat(detail).at(pivot @ size), "Metal_Steel" if item.kind == "toggle" else "Metal_Hot")
+    visible(
+        own,
+        node,
+        f"CKPT_Toggle_{item.control}",
+        toggle_id,
+        "toggle",
+        item.label,
+        detail,
+        positions=[-TOGGLE_DEGREES, TOGGLE_DEGREES],
+        **extras,
+    )
+    reach = (0.026, 0.030, 0.034 * item.size)
+    hit(node.parent, toggle_id, reach, spot @ Matrix.Translation((0, 0, 0.018 * item.size)))
+    return toggle_id
 
 
 def _toggle(part, parent, item, spot, detail):
     if detail.is_far:
         return
-    part.add(toggle_base(detail).at(spot), "Metal_Steel")
-    thrown = np.sin(item.x * 1300 + item.y * 1900) > -0.2
-    tilt = Matrix.Rotation(np.radians(-22 if thrown else 22), 4, "X")
-    part.add(toggle_bat(detail).at(spot @ Matrix.Translation((0, 0, 0.0030)) @ tilt), "Metal_Steel")
+    # Away from the pilot first, as they are written
+    states = {"states": list(item.ends)} if item.ends else {}
+    _lever(part, parent, item, spot, detail, **states)
 
 
 def _lamp(part, parent, item, spot, detail):
@@ -313,38 +360,11 @@ def _guard(part, parent, item, spot, detail):
     """A toggle under a red cover hinged on its far side."""
     if detail.is_far:
         return
-    name, suffix = item.control, control_id(item.control)
-    toggle_id, guard_id = f"tgl_{suffix}", f"grd_{suffix}"
+    name, guard_id = item.control, f"grd_{control_id(item.control)}"
+    is_arming = name.startswith("MasterArm")
+    states = {"states": ["SAFE", "ARM"]} if is_arming else {}
+    toggle_id = _lever(part, parent, item, spot, detail, guarded_by=guard_id, **states)
     _origin, right, _up, out = axes(spot)
-    pivot = spot @ Matrix.Translation((0, 0, 0.0030))
-    toggle = rig.control(
-        f"Toggle_{name}",
-        pivot.translation,
-        right,
-        (-25, 25),
-        "toggles",
-        "aft",
-        parent,
-        up=out,
-        ctrl_id=toggle_id,
-    )
-    part.add(toggle_base(detail).at(spot), "Metal_Steel")
-    own = Part()
-    own.add(toggle_bat(detail).at(pivot), "Metal_Hot")
-    states = {"states": ["SAFE", "ARM"]} if name.startswith("MasterArm") else {}
-    visible(
-        own,
-        toggle,
-        f"CKPT_Toggle_{name}",
-        toggle_id,
-        "toggle",
-        item.label,
-        detail,
-        positions=[-25, 25],
-        guarded_by=guard_id,
-        **states,
-    )
-    hit(toggle.parent, toggle_id, (0.026, 0.030, 0.034), spot @ Matrix.Translation((0, 0, 0.018)))
 
     hinge = spot @ Matrix.Translation((0, *GUARD_HINGE))
     guard = rig.control(
@@ -359,7 +379,7 @@ def _guard(part, parent, item, spot, detail):
         ctrl_id=guard_id,
     )
     own = Part()
-    own.add(guard_lid(detail).at(hinge), "Guard_Red", "guard")
+    own.add(guard_lid(detail).at(hinge), "Guard_Red", "guard_arm" if is_arming else "guard")
     visible(
         own, guard, f"CKPT_Guard_{name}", guard_id, "guard", f"{item.label} guard", detail, guards=toggle_id
     )

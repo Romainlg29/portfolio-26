@@ -5,6 +5,7 @@ import {
   toCelsius,
   useEngines,
 } from "../../engines";
+import { onOrOff, readAuxiliary, readStatus } from "../../power";
 import { flight, useJetSettings } from "../../settings";
 import { toggleBay, toggleCanopy } from "../actions";
 import type { Box, Page, Tile } from "../tile";
@@ -54,15 +55,16 @@ const gearTile = (box: Box): Tile => ({
   activate: () => say("Gear locked down: weight on wheels"),
 });
 
-/** How fast the fans turn, and how hot what they send out is. */
+/** How fast each fan turns, and how hot what the hotter sends out is. */
 const engineGauge = () => {
-  const { fanShare, exhaustKelvins } = engineReadings;
+  const { left, right, fanShare, exhaustKelvins } = engineReadings;
+  const fans = [left, right].map((each) => Math.round(each.fanShare * 100));
   const isOff = useEngines.getState().phase === "off";
   const celsius = Math.round(toCelsius(exhaustKelvins) / 5) * 5;
 
   return {
     label: "ENGINES",
-    value: isOff ? "OFF" : `${Math.round(fanShare * 100)} %  ${celsius} °C`,
+    value: isOff ? "OFF" : `${fans.join(" / ")} %  ${celsius} °C`,
     share: isOff ? 0 : fanShare,
   };
 };
@@ -103,8 +105,6 @@ const paintStick = (painter: Painter, box: Box): void => {
   painter.text("PEDALS", box.x + box.width + 12, pedals, LABEL);
 };
 
-const onOrOff = (isSet: boolean): string => (isSet ? "On" : "Off");
-
 const GAUGES: Column = { x: 20, width: 210 };
 
 export const systemsPage: Page = {
@@ -119,7 +119,7 @@ export const systemsPage: Page = {
       painter,
       GAUGES,
       [
-        ["Auxiliary power", onOrOff(isOn("auxiliary-power"))],
+        ["Auxiliary power", readAuxiliary(readStatus())],
         ["Oxygen", onOrOff(isOn("oxygen"))],
         ["Air conditioning", onOrOff(isOn("air-conditioning"))],
         ["Engine master", onOrOff(isOn("engine-master"))],

@@ -5,9 +5,15 @@ import { JetTargets } from "@/access";
 import { distanceToJet } from "@/camera";
 import { chooseJetLevel, type JetLevel, useQuality } from "@/quality";
 import { useRoute } from "@/router";
+import { MovingParts } from "@/sound/Ears";
+import { Blasts } from "@/stage/Blasts";
+import { useAct } from "@/stage/useAct";
+import { CanopyRunner } from "./CanopyRunner";
 import { Cockpit } from "./cockpit/Cockpit";
 import { ControlCheck } from "./ControlCheck";
+import { EngineTremor } from "./engine/EngineTremor";
 import { EnginePlumes, EngineRunner } from "./engine/Engines";
+import { engineReadings } from "./engines";
 import { HardpointAnchors } from "./HardpointAnchors";
 import { JetBody } from "./JetBody";
 import { JetLights } from "./JetLights";
@@ -15,6 +21,9 @@ import { Loadout } from "./Loadout";
 import { ReflectedJet } from "./ReflectedJet";
 import { flight } from "./settings";
 import { useJetModel } from "./useJetModel";
+
+/** What the two engines are spooled to. */
+const throttleNow = (): number => engineReadings.throttle;
 
 /** The finest level this device should show from where the camera stands. */
 const useLevel = (): JetLevel => {
@@ -37,7 +46,8 @@ const useLevel = (): JetLevel => {
  */
 export const Jet: FC = () => {
   const model = useJetModel(useLevel());
-  const { station } = useRoute();
+  const isAtJet = useRoute().station === "jet";
+  const isActing = useAct(({ act }) => act !== null);
   const invalidate = useThree((state) => state.invalidate);
 
   useEffect(() => flight.subscribe(() => invalidate()), [invalidate]);
@@ -46,13 +56,17 @@ export const Jet: FC = () => {
     <FlightProvider flight={flight}>
       <ControlCheck />
       <EngineRunner />
+      <CanopyRunner />
       <JetBody model={model}>
+        <MovingParts />
         <Loadout />
         <JetLights />
         <Cockpit />
+        <EngineTremor />
         <EnginePlumes />
+        <Blasts readThrottle={throttleNow} />
         <JetTargets />
-        {station === "jet" && <HardpointAnchors />}
+        {isAtJet && !isActing && <HardpointAnchors />}
       </JetBody>
       <ReflectedJet />
     </FlightProvider>

@@ -10,7 +10,7 @@ import type { WebGPURenderer } from "three/webgpu";
 import type { Pass } from "@/scene/rehearse";
 import type { PlumeView } from "./PlumeView";
 import { createPlumeTarget } from "./PlumeView";
-import { shake } from "./shake";
+import { shake } from "@/stage/shake";
 
 const WIDTH_PIXELS = 512;
 /** On its stand, behind the jet and out of the jets of gas. */
@@ -18,7 +18,7 @@ const PLACE = new Vector3(2.9, -0.15, 12.2);
 const AIM = new Vector3(0.35, 0, 7.4);
 const FOV_DEGREES = 30;
 /** On its stand it feels them more than the visitor does. */
-const TREMOR = 5;
+const TREMOR = 1.6;
 
 /** The camera of the test bench, and what it sees. */
 export class NozzleCamera {
@@ -58,9 +58,7 @@ export class NozzleCamera {
   aim(reheatShare: number, seconds: number): void {
     this._camera.position.copy(PLACE);
     this._camera.lookAt(AIM);
-    for (let i = 0; i < TREMOR; i += 1) {
-      shake(this._camera, reheatShare, seconds + i * 0.013);
-    }
+    shake(this._camera, reheatShare * TREMOR, seconds);
     this._camera.updateMatrixWorld();
   }
 

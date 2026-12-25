@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { exitMeters } from "@/jet/engine/nozzleExits";
-import { onEngineReadings, turnEngines, useEngines } from "@/jet/engines";
+import {
+  engineReadings,
+  onEngineReadings,
+  turnEngines,
+  useEngines,
+} from "@/jet/engines";
 import { flight } from "@/jet/settings";
 import { type EngineDemand, TwinSpool } from "@/jet/TwinSpool";
 
@@ -148,6 +153,33 @@ describe("the jet's engines", () => {
     turnFor(14);
     expect(phaseOf()).toBe("off");
     stop();
+  });
+
+  it("run apart, each with its own fire", () => {
+    const { startEngine, stopEngine } = useEngines.getState();
+
+    startEngine("left");
+    turnFor(6);
+    expect(useEngines.getState().phases).toEqual({
+      left: "running",
+      right: "off",
+    });
+    flight.set({ throttle: 1.1 });
+    turnFor(8);
+    expect(engineReadings.left.reheatShare).toBe(1);
+    expect(engineReadings.right.reheatShare).toBe(0);
+    expect(engineReadings.right.coreShare).toBe(0);
+    expect(engineReadings.reheatShare).toBe(0.5);
+
+    startEngine("right");
+    expect(phaseOf()).toBe("starting");
+    stopEngine("left");
+    // The other still has the lever
+    expect(flight.values.throttle).toBe(1.1);
+    stopEngine("right");
+    expect(flight.values.throttle).toBe(0);
+    turnFor(14);
+    expect(phaseOf()).toBe("off");
   });
 
   it("have nozzles that shut at military power and open for reheat", () => {

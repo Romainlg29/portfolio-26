@@ -2,10 +2,14 @@ import { useEffect, useLayoutEffect, useMemo } from "react";
 import type { Console } from "@/consoles";
 import { onEngineReadings, useEngines } from "../engines";
 import { useLoadout } from "../hardpoints";
+import { onPowerShown } from "../power";
+import { useSensors } from "../sensors";
+import { useThermal } from "../sensors/thermal/useThermal";
 import { flight, useJetSettings } from "../settings";
 import { useBlueprint } from "../useBlueprint";
 import { paintSmallScreen } from "./paintSmallScreen";
 import { paintWideScreen } from "./paintWideScreen";
+import { useScreenPower, whileLit } from "./screenPower";
 import { useCockpit } from "./useCockpit";
 
 /** The set things a screen shows: the rest changes without a new picture. */
@@ -16,11 +20,12 @@ const isShownOtherwise = (
   state.page !== before.page ||
   state.smallPage !== before.smallPage ||
   state.mapRangeMeters !== before.mapRangeMeters ||
-  state.areRingsShown !== before.areRingsShown ||
   state.hardpoint !== before.hardpoint ||
   state.switchedOn !== before.switchedOn ||
   state.message !== before.message ||
   (state.page === "lights" && state.knobs !== before.knobs);
+
+const SMALL = whileLit(paintSmallScreen);
 
 const showsTheStick = (page: string): boolean =>
   page === "systems" || page === "overview";
@@ -35,10 +40,13 @@ export const useScreenPaints = (
   isSeen: boolean,
 ): void => {
   const blueprint = useBlueprint();
-  const paint = useMemo(() => paintWideScreen(blueprint), [blueprint]);
+  const paint = useMemo(
+    () => whileLit(paintWideScreen(blueprint)),
+    [blueprint],
+  );
 
   useLayoutEffect(() => wide.show(paint), [wide, paint]);
-  useLayoutEffect(() => small.show(paintSmallScreen), [small]);
+  useLayoutEffect(() => small.show(SMALL), [small]);
 
   useEffect(() => {
     if (!isSeen) return;
@@ -56,7 +64,11 @@ export const useScreenPaints = (
       }),
       useJetSettings.subscribe(refresh),
       useLoadout.subscribe(refresh),
+      useSensors.subscribe(refresh),
+      useThermal.subscribe(refresh),
       useEngines.subscribe(refresh),
+      onPowerShown(refresh),
+      useScreenPower.subscribe(refresh),
       onEngineReadings(() => {
         if (showsTheStick(useCockpit.getState().page)) wide.refresh();
       }),

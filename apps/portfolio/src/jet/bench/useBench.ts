@@ -1,7 +1,12 @@
 import { create } from "zustand";
 
 /** What the bench tests, one part of the jet at a time. */
-export type GroupId = "engines" | "surfaces" | "systems" | "lights";
+export type GroupId =
+  | "engines"
+  | "start-up"
+  | "surfaces"
+  | "systems"
+  | "lights";
 
 type BenchState = {
   /** The group on the screen */

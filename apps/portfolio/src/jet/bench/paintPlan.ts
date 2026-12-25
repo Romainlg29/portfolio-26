@@ -1,6 +1,11 @@
 import type { Painter } from "@/consoles";
 import { type Blueprint, paintBlueprint } from "../blueprint";
-import { engineReadings, useEngines } from "../engines";
+import {
+  ENGINE_SIDES,
+  engineReadings,
+  type EngineSide,
+  useEngines,
+} from "../engines";
 import { flight, useJetSettings } from "../settings";
 import { type PlanSurface, shareOut } from "./planSurfaces";
 
@@ -119,10 +124,10 @@ const paintOpenings = (pen: Pen): void => {
 };
 
 /** A nozzle glows as its engine turns, and its flame is as long as its thrust. */
-const paintEngine = (pen: Pen, side: 1 | -1): void => {
+const paintEngine = (pen: Pen, side: EngineSide): void => {
   const { context } = pen;
-  const { coreShare, throttle, reheatShare } = engineReadings;
-  const x = side * NOZZLE.x;
+  const { coreShare, throttle, reheatShare } = engineReadings[side];
+  const x = side === "left" ? -NOZZLE.x : NOZZLE.x;
   const { z, halfWidth } = NOZZLE;
   const reach = 0.5 + throttle * 0.7 + reheatShare * 1.3;
 
@@ -169,6 +174,7 @@ const paintLamps = (pen: Pen): void => {
 /** The jet from above, what moves, turns, is open or is lit marked on it. */
 export const paintPlan = (painter: Painter, blueprint: Blueprint): void => {
   const { context } = painter;
+  const { phases } = useEngines.getState();
   const { x, y, length } = PLAN;
   const size = length + 6;
   const metres = blueprint.lengthMeters / length;
@@ -190,9 +196,8 @@ export const paintPlan = (painter: Painter, blueprint: Blueprint): void => {
   context.lineWidth = metres * 1.2;
   for (const surface of blueprint.surfaces) paintSurface(pen, surface);
   paintOpenings(pen);
-  if (useEngines.getState().phase !== "off") {
-    paintEngine(pen, -1);
-    paintEngine(pen, 1);
+  for (const side of ENGINE_SIDES) {
+    if (phases[side] !== "off") paintEngine(pen, side);
   }
   paintLamps(pen);
   context.restore();

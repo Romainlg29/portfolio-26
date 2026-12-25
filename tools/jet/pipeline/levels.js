@@ -23,8 +23,9 @@ export const LEVELS = [
   {
     triangles: 400_000,
     bytes: 9 * MEGABYTE,
-    // A cockpit's every switch moves by itself; the site joins what does not
-    drawCalls: 440,
+    // A cockpit's every switch and key moves by itself: the site binds them to
+    // bones, and draws them by finish
+    drawCalls: 490,
     textureMegabytes: 420,
     skinPixels: 4096,
     otherPixels: 2048,
@@ -36,7 +37,7 @@ export const LEVELS = [
   {
     triangles: 120_000,
     bytes: 3 * MEGABYTE,
-    drawCalls: 380,
+    drawCalls: 435,
     textureMegabytes: 110,
     skinPixels: 2048,
     otherPixels: 512,

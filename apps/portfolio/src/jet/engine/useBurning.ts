@@ -4,13 +4,12 @@ import type { PerspectiveCamera } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { useFloorReflection } from "@/hangar";
 import { isCalm } from "@/scene/isCalm";
-import { engineReadings, useEngines } from "../engines";
+import { ENGINE_SIDES, engineReadings, useEngines } from "../engines";
 import type { LampDepth } from "../LampDepth";
-import { flameMeters, lightByEngines } from "./flameLight";
+import { darkenEngines, lightByEngines } from "./flameLight";
 import type { NozzleExits } from "./nozzleExits";
 import type { PlumeView } from "./PlumeView";
 import type { ReflectedFlames } from "./reflectedFlames";
-import { shake } from "./shake";
 
 /** Between these the pipes come out of the dark. */
 const DARK_KELVINS = 480;
@@ -43,7 +42,7 @@ const useGoingOut = ({ view, flames }: Fire): void => {
 
       if (phase !== "off") return;
 
-      flames.shine(lightByEngines(null, 0), 1);
+      flames.shine(darkenEngines());
       view.overlay.visible = false;
       reflection.touch();
       invalidate();
@@ -64,20 +63,23 @@ export const useBurning = (fire: Fire, isReady: boolean): void => {
     if (!isReady || useEngines.getState().phase === "off") return;
 
     const { view, depth, flames, exits } = fire;
-    const { throttle, exhaustKelvins, reheatShare } = engineReadings;
+    const { left, right, exhaustKelvins } = engineReadings;
     const seconds = isStill ? 0 : clock.elapsedTime;
     const renderer = gl as unknown as WebGPURenderer;
     const eye = camera as PerspectiveCamera;
     const shown = shownAt(exhaustKelvins);
+    // One number for both, that no trade between them leaves as it was
+    const onFloor = left.reheatShare + 2 * right.reheatShare;
 
-    flames.shine(
-      lightByEngines(engineReadings, seconds),
-      flameMeters(reheatShare),
-    );
-    exits.follow(throttle);
+    flames.shine(lightByEngines(engineReadings, seconds));
+    for (const side of ENGINE_SIDES) {
+      const { throttle, exhaustKelvins: kelvins } = engineReadings[side];
 
-    if (Math.abs(reheatShare - floorShows.current) > FLOOR_STEP) {
-      floorShows.current = reheatShare;
+      exits[side].follow(throttle, shownAt(kelvins) > 0);
+    }
+
+    if (Math.abs(onFloor - floorShows.current) > FLOOR_STEP) {
+      floorShows.current = onFloor;
       reflection.touch();
     }
 
@@ -85,7 +87,6 @@ export const useBurning = (fire: Fire, isReady: boolean): void => {
     view.overlay.visible = shown > 0;
     if (shown === 0) return;
 
-    if (!isStill) shake(eye, reheatShare, seconds);
     depth.update(renderer, scene, eye, reflection.drawCount);
     view.update(renderer, eye);
   });

@@ -8,12 +8,20 @@ import {
 import { normalView, positionViewDirection, uniform, uv } from "three/tsl";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { showOnlyReflected } from "@/hangar";
+import { ENGINE_SIDES, type EngineSide } from "../engines";
+import type { EngineLight } from "./flameLight";
 
 const ASIDE_METERS = 0.75;
 const HEIGHT_METERS = 0.05;
 const EXIT_METERS = 7.21;
 const ROOT_RADIUS_METERS = 0.3;
 const TIP_RADIUS_METERS = 0.12;
+
+type Flame = {
+  mesh: Mesh;
+  material: MeshBasicNodeMaterial;
+  color: { value: Vector3 };
+};
 
 /**
  * The flames as the floor shows them: a glow in the shape of each. The floor
@@ -22,8 +30,7 @@ const TIP_RADIUS_METERS = 0.12;
 export class ReflectedFlames {
   readonly group = new Group();
 
-  protected readonly _color = uniform(new Vector3());
-  protected readonly _material = new MeshBasicNodeMaterial();
+  protected readonly _flames: Readonly<Record<EngineSide, Flame>>;
   protected readonly _geometry = new CylinderGeometry(
     TIP_RADIUS_METERS,
     ROOT_RADIUS_METERS,
@@ -34,38 +41,53 @@ export class ReflectedFlames {
   );
 
   constructor() {
-    const facing = normalView.dot(positionViewDirection).saturate();
-
-    this._material.colorNode = this._color
-      // From the desk they are seen nearly end on
-      .mul(facing.mul(0.6).add(0.4))
-      .mul(uv().y.oneMinus().pow(1.5));
-    this._material.transparent = true;
-    this._material.depthWrite = false;
-    this._material.blending = AdditiveBlending;
     // From its root on, down the jet's axis
     this._geometry.translate(0, 0.5, 0).rotateX(Math.PI / 2);
-
-    for (const side of [-1, 1]) {
-      const flame = new Mesh(this._geometry, this._material);
-
-      flame.position.set(side * ASIDE_METERS, HEIGHT_METERS, EXIT_METERS);
-      this.group.add(flame);
-    }
+    this._flames = { left: this._createFlame(-1), right: this._createFlame(1) };
 
     showOnlyReflected(this.group);
     this.group.visible = false;
   }
 
   /** @hot */
-  shine(color: Vector3, metersLong: number): void {
-    this._color.value.copy(color);
-    for (const flame of this.group.children) flame.scale.z = metersLong;
-    this.group.visible = color.x > 0;
+  shine(lights: Readonly<Record<EngineSide, EngineLight>>): void {
+    let isAnyLit = false;
+
+    for (const side of ENGINE_SIDES) {
+      const { mesh, color } = this._flames[side];
+      const light = lights[side];
+
+      color.value.copy(light.color);
+      mesh.scale.z = light.meters;
+      mesh.visible = light.color.x > 0;
+      isAnyLit ||= mesh.visible;
+    }
+    this.group.visible = isAnyLit;
   }
 
   dispose(): void {
     this._geometry.dispose();
-    this._material.dispose();
+    for (const side of ENGINE_SIDES) this._flames[side].material.dispose();
+  }
+
+  protected _createFlame(aside: 1 | -1): Flame {
+    const color = uniform(new Vector3());
+    const facing = normalView.dot(positionViewDirection).saturate();
+    const material = new MeshBasicNodeMaterial();
+
+    material.colorNode = color
+      // From the desk they are seen nearly end on
+      .mul(facing.mul(0.6).add(0.4))
+      .mul(uv().y.oneMinus().pow(1.5));
+    material.transparent = true;
+    material.depthWrite = false;
+    material.blending = AdditiveBlending;
+
+    const mesh = new Mesh(this._geometry, material);
+
+    mesh.position.set(aside * ASIDE_METERS, HEIGHT_METERS, EXIT_METERS);
+    this.group.add(mesh);
+
+    return { mesh, material, color };
   }
 }

@@ -15,6 +15,8 @@ export type Tile = {
   textSize?: number;
   /** Whether it is written as the page's words are, not as a dial's */
   isPlain?: boolean;
+  /** Filled bright for a state that must not be missed */
+  look?: "plain" | "alarm";
   activate: () => void;
 };
 
@@ -22,10 +24,23 @@ export type Tile = {
 export type Page = {
   tiles: () => readonly Tile[];
   paint: (painter: Painter) => void;
+  /** For a page that goes on by itself */
+  live?: Live;
+};
+
+/** How often a page is drawn again while it is seen, and what of it. */
+export type Live = {
+  milliseconds: number;
+  /** All that changes each time, or null for all of it */
+  part: Box | null;
+  /** All of it is drawn once in so many times */
+  wholeEvery: number;
 };
 
 /** Left clear on each side of a tile's text, of the tile's width. */
 const MARGIN_SHARE = 0.06;
+/** However large its value, a dial's name stays a label. */
+const LARGEST_NAME = 12;
 
 /** The size a tile's text is written at: its own, or as much as there is room for. */
 const fitText = (
@@ -40,6 +55,21 @@ const fitText = (
   return wide > room ? (size * room) / wide : size;
 };
 
+const nameSize = (textSize: number, isPlain: boolean): number =>
+  isPlain ? textSize * 0.8 : Math.min(textSize * 0.8, LARGEST_NAME);
+
+/** Its ground and its outline, for how it stands. */
+const paintEdges = (
+  painter: Painter,
+  { box, isOn, look }: Tile,
+  isActive: boolean,
+): void => {
+  if (look === "alarm") painter.fillBox(box, isActive ? "bright" : "body");
+  else if (isActive) painter.fillBox(box, "line");
+  else if (isOn) painter.fillBox(box, "faint");
+  painter.outline(box, isActive ? "bright" : isOn ? "body" : "line");
+};
+
 /** Draws a tile, brighter under the pointer, and makes it answer. */
 export const paintTile = (painter: Painter, tile: Tile): void => {
   const {
@@ -50,15 +80,15 @@ export const paintTile = (painter: Painter, tile: Tile): void => {
     isOn,
     textSize = 12,
     isPlain = false,
+    look = "plain",
     activate,
   } = tile;
   const isActive = painter.isActive(id);
   const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  const shade = isActive || isOn ? "bright" : "body";
+  const isAlarm = look === "alarm";
+  const shade = isAlarm ? "screen" : isActive || isOn ? "bright" : "body";
 
-  if (isActive) painter.fillBox(box, "line");
-  else if (isOn) painter.fillBox(box, "faint");
-  painter.outline(box, isActive ? "bright" : isOn ? "body" : "line");
+  paintEdges(painter, tile, isActive);
 
   const isMono = !isPlain;
   const fit = (words: string, size: number) =>
@@ -74,11 +104,14 @@ export const paintTile = (painter: Painter, tile: Tile): void => {
       shade,
     });
   } else {
+    // A large value leaves its name the top of the tile, and stays inside it
+    const fall = Math.min(textSize * 0.7, box.height / 2 - textSize * 0.58);
+
     painter.text(text, middle.x, middle.y - textSize * 0.6, {
-      ...fit(text, textSize * 0.8),
-      shade: isActive || isPlain ? "body" : "dim",
+      ...fit(text, nameSize(textSize, isPlain)),
+      shade: isAlarm ? shade : isActive || isPlain ? "body" : "dim",
     });
-    painter.text(value, middle.x, middle.y + textSize * 0.7, {
+    painter.text(value, middle.x, middle.y + fall, {
       ...fit(value, textSize),
       shade,
     });

@@ -345,6 +345,10 @@ class Sheet(Patch):
         super().__init__(atlas.Rect(0, 0, size[0] / atlas.SIZE, size[1] / atlas.SIZE, meters), rng)
 
 
+# Of the bare metal's colour, what heat has left
+PLATE_SHADE = 0.55
+
+
 def deck():
     """The tail deck's plates: titanium under the nozzles, blackened aft."""
     rng = np.random.default_rng(41)
@@ -353,25 +357,27 @@ def deck():
     row = np.clip(patch.y / 1.45 * rows, 0, rows - 1e-6)
     bay = patch.x / 0.95 * columns + 0.5 * (np.floor(row) % 2)
     number = (np.floor(row).astype(int) * 7 + np.floor(bay).astype(int)) % 40
-    tone = rng.uniform(0.76, 1.2, 40)[number]
+    tone = rng.uniform(0.90, 1.08, 40)[number]
     middle = np.abs(patch.x / 0.95 - 0.5) * 2
     warm = 0.10 + 0.42 * patch.y / 1.45 - 0.16 * middle
-    warm = warm + 0.05 * patch.noise(0.15, 0.09) + 0.03 * patch.noise(0.05, 0.03)
+    # Drawn out along the flow, and faint: blotches would read as a print
+    warm = warm + 0.025 * patch.noise(0.30, 0.09) + 0.012 * patch.noise(0.12, 0.03)
     tint = ramp(warm, [(0.0, BARE * 0.62), (0.2, STRAW * 0.62), (0.38, BRONZE * 0.8), (0.52, PURPLE)])
     patch.color = muted(tint, 0.62)
     patch.color *= (
-        0.85 * (tone * (1 + 0.05 * patch.noise(0.05, 0.0015) + 0.07 * patch.noise(0.02, 0.02)))[..., None]
+        PLATE_SHADE * (tone * (1 + 0.05 * patch.noise(0.05, 0.0015) + 0.07 * patch.noise(0.02, 0.02)))[..., None]
     )
-    # A bloom, not streaks: those would read as scratches
-    smoke = smooth_step(-0.2, 2.0, 0.45 * patch.noise(0.20, 0.13) + 1.5 * (1 - middle) * patch.y / 0.9 - 0.3)
-    patch.color = mix(patch.color, SOOT * 1.3, 0.82 * smoke)
+    # Blackest under the nozzle's lip, and thinning out aft over most of the plate
+    smoke = 1 - smooth_step(0.10, 1.15, patch.y + 0.05 * patch.noise(0.35, 0.10) + 0.25 * middle)
+    patch.color = mix(patch.color, SOOT * 1.3, 0.80 * smoke)
     # Its edges burn to what the paint beside them is burnt to
     long = patch.y / 1.45 + 0.02 * patch.noise(0.05, 0.02)
-    edge = np.maximum(smooth_step(0.72, 0.98, middle), smooth_step(0.50, 0.68, long))
-    patch.color = mix(patch.color, SCORCHED, 0.85 * edge)
+    edge = np.maximum(smooth_step(0.45, 0.98, middle), smooth_step(0.30, 0.70, long))
+    patch.color = mix(patch.color, SCORCHED, 0.92 * edge)
     smoke = np.maximum(smoke, 0.9 * edge)
-    patch.roughness = 0.46 + 0.04 * patch.noise(0.03, 0.004) + 0.36 * smoke
-    patch.metalness = 0.9 - 0.65 * smoke
+    patch.roughness = 0.60 + 0.02 * patch.noise(0.03, 0.004) + 0.22 * smoke
+    # Next to the paint's, or a lamp would show the plate as a pale patch on it
+    patch.metalness = 0.45 - 0.40 * smoke
     patch.height += 0.0007 * patch.noise(0.05, 0.05)
     patch.groove((row - np.round(row)) / rows * 1.45, 0.0018, 0.0009)
     patch.groove((bay - np.round(bay)) / columns * 0.95, 0.0018, 0.0009)
@@ -406,6 +412,7 @@ def soot():
     # Nothing at the sheet's own front and outer edges, whatever the noise says
     opacity *= 1 - smooth_step(size[0] - 0.12, size[0] - 0.02, patch.x)
     opacity *= 1 - smooth_step(-0.22, -0.03, y - plate.SHEET_Y[1])
+    opacity *= smooth_step(0.02, 0.16, y - plate.teeth_line_y(x))
     color = mix(SCORCHED, SOOT, smooth_step(0.04, 0.26, ragged))
     return np.dstack([color, np.clip(opacity, 0, 0.95)])
 

@@ -70,7 +70,8 @@ const climbIn: AccessKey = {
 export const keysAt = (route: Route): readonly AccessKey[] => {
   switch (route.station) {
     case "desk":
-      return [...pages, redButton, toJet, toText];
+      // The way to the text is a button that is seen there
+      return [...pages, redButton, toJet];
     case "console":
       // The bench has a key of its own that walks to the jet
       return [...pages, ...(route.page === "aircraft" ? [] : [toJet]), toText];

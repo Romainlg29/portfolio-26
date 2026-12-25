@@ -99,7 +99,10 @@ describe("the bench's page for screen readers", () => {
 
 describe("the bench's sliders", () => {
   afterEach(() => {
-    useEngines.setState({ phase: "off" });
+    useEngines.setState({
+      phase: "off",
+      phases: { left: "off", right: "off" },
+    });
     flight.set({ throttle: 0, pitch: 0 });
   });
 

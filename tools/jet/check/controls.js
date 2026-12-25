@@ -12,6 +12,8 @@ const LAST_LEVEL_WITH_A_PILOT = 1;
 const PETALS = /^CTRL_Nozzle_[LR]_Petal_/;
 /** Its larger wheels lie flat in their wells well before the reference's do. */
 const OWN_LIMITS = /^CTRL_Gear_Main_[LR]_Twist$/;
+/** What this jet's cockpit moves and the reference's only shows. */
+const OWN_SWITCHES = /^CTRL_(Btn|Handle|Knob|Toggle)_\w+_[CLR](_\w+)?$/;
 const SAME = ["kind", "group", "unit", "side", "positive", "motion"];
 const LIMITS = ["min", "max", "rest", "scale"];
 
@@ -184,7 +186,7 @@ export const checkControls = (libraries, reference, model) => {
 
     if (surface.foundBy !== "rig") {
       problems.push(`${surface.name}: taken for a ${surface.kind} by its name; rename it`);
-    } else if (!known.has(surface.name)) {
+    } else if (!known.has(surface.name) && !OWN_SWITCHES.test(surface.name)) {
       problems.push(`${surface.name}: the reference has no such control`);
     }
   }

@@ -1,6 +1,6 @@
 import { CanvasTexture, SRGBColorSpace, type Vector4 } from "three";
 import type { ScreenBox } from "@/desk";
-import { type ConsoleView, Painter } from "./Painter";
+import { type Box, type ConsoleView, Painter } from "./Painter";
 import { CONSOLE_WIDTH, nextRegion, type Region, regionAt } from "./regions";
 import { caretPosition } from "./screens/caret";
 import { layout } from "./theme";
@@ -37,6 +37,8 @@ export class Console {
   protected _scroll = 0;
   protected _bodyHeight = 0;
   protected _isStale = true;
+  /** What of it is stale, null for all */
+  protected _stalePart: Box | null = null;
 
   /**
    * @param widthPixels The canvas's width
@@ -94,8 +96,13 @@ export class Console {
     this.refresh();
   }
 
-  /** Draws the page again before the next frame. */
-  refresh(): void {
+  /**
+   * Draws the page again before the next frame.
+   * @param part What alone has changed, which costs less than all of it
+   */
+  refresh(part: Box | null = null): void {
+    // Two parts at once are rare, and all of it is then as good
+    this._stalePart = this._isStale && this._stalePart !== part ? null : part;
     this._isStale = true;
     this.onChange?.();
   }
@@ -119,9 +126,11 @@ export class Console {
       query: this._query,
     };
 
+    this._painter.begin(this._height, view, this._stalePart);
     this._isStale = false;
-    this._painter.begin(this._height, view);
+    this._stalePart = null;
     this._bodyHeight = this._paint(this._painter, this._scroll);
+    this._painter.end();
   }
 
   /** Reads what is under the pointer again. Returns whether it changed. */

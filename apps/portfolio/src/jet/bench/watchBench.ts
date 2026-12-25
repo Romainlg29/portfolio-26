@@ -1,7 +1,8 @@
 import { engineReadings, onEngineReadings, useEngines } from "../engines";
+import { onPowerShown, usePower } from "../power";
 import { flight, useJetSettings } from "../settings";
 import { groupNamed } from "./benchControls";
-import { useBench } from "./useBench";
+import { showGroup, useBench } from "./useBench";
 
 /** As often as the screen follows what moves: a drag, or the control check. */
 const FOLLOW_MILLISECONDS = 40;
@@ -48,10 +49,16 @@ const shownOfFlight = (): string => {
 };
 
 const shownOfEngines = (): string => {
-  const { throttle, reheatShare } = engineReadings;
+  const { left, right } = engineReadings;
   const dials = groupNamed("engines").dials!().flat();
 
-  return [...dials, throttle.toFixed(2), reheatShare.toFixed(1)].join(" ");
+  return [
+    ...dials,
+    left.throttle.toFixed(2),
+    right.throttle.toFixed(2),
+    left.reheatShare.toFixed(1),
+    right.reheatShare.toFixed(1),
+  ].join(" ");
 };
 
 /** Calls back only when what is read has changed. */
@@ -68,6 +75,28 @@ const onChangeOf = (read: () => string, call: () => void): (() => void) => {
   };
 };
 
+/** For the last tick to be seen. */
+const AFTER_START_MILLISECONDS = 1600;
+
+/** Goes from the list to the throttle once the automatic start is through. */
+const followStart = (): (() => void) => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stop = usePower.subscribe(({ automatic }, before) => {
+    if (automatic !== before.automatic) clearTimeout(timer);
+    if (automatic || before.automatic?.id !== "start") return;
+    if (useEngines.getState().phase !== "running") return;
+
+    timer = setTimeout(() => {
+      if (useBench.getState().group === "start-up") showGroup("engines");
+    }, AFTER_START_MILLISECONDS);
+  });
+
+  return () => {
+    stop();
+    clearTimeout(timer);
+  };
+};
+
 /**
  * Calls back when something the bench shows has changed, and no more often than
  * it is worth painting.
@@ -81,6 +110,8 @@ export const watchBench = (repaint: () => void): (() => void) => {
     }),
     useJetSettings.subscribe(repaint),
     useEngines.subscribe(repaint),
+    onPowerShown(repaint),
+    followStart(),
     flight.subscribe(onChangeOf(shownOfFlight, moving.ask)),
     onEngineReadings(onChangeOf(shownOfEngines, moving.ask)),
     moving.stop,

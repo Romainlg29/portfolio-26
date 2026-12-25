@@ -13,6 +13,7 @@ import numpy as np
 from .panels import PANELS
 
 SIZE = 2048
+BLACK = (0.012, 0.012, 0.012)
 MARGIN = 6
 
 
@@ -40,13 +41,18 @@ def _panel_marks(panel):
             away = 0.0240 if item.is_label_above else -0.0215 * item.size
             marks.append(("text", item.x, item.y + away, item.label, 0.0034))
         elif item.kind == "toggle":
-            marks.append(("ring", item.x, item.y, 0.0078))
-            marks.append(("text", item.x, item.y + 0.0185, item.label, 0.0034))
+            marks.append(("ring", item.x, item.y, 0.0078 * item.size))
+            away = -0.0205 if item.is_label_below else 0.0185
+            marks.append(("text", item.x, item.y + away * item.size, item.label, 0.0034 * item.size**0.5))
             for end, away in zip(item.ends, (0.0115, -0.0125)):
-                marks.append(("text", item.x, item.y + away, end, 0.0026))
+                marks.append(("text", item.x, item.y + away * item.size, end, 0.0026 * item.size))
         elif item.kind == "lamp":
             marks.append(("text", item.x, item.y - 0.0088, item.label, 0.0024))
         elif item.kind == "guard":
+            if item.control.startswith("MasterArm"):
+                # Its panel writes its own legends round it, larger
+                marks.append(("hazard", item.x, item.y + 0.002, 0.046, 0.082, 0.0080))
+                continue
             marks.append(("hazard", item.x, item.y + 0.002, 0.038, 0.070, 0.0045))
             marks.append(("text", item.x, item.y + 0.0425, item.label, 0.0034))
     return tuple(marks) + panel.marks
@@ -63,6 +69,7 @@ def _all_cells():
         "plain": Cell(0.026, 0.026, (), "cap"),
         "white": Cell(0.006, 0.006, (("fill", (0.62, 0.62, 0.60)),)),
         "guard": Cell(0.092, 0.064, (("guard",),)),
+        "guard_arm": Cell(0.092, 0.064, (("guard",), ("text", 0.0, 0.0085, "MASTER\nARM", 0.0042))),
         "stripes": Cell(0.330, 0.024, (("stripes", 0.020),)),
         "worn_edge": Cell(0.560, 0.0060, (("worn",),)),
         "lamp_lit": Cell(0.006, 0.006, (("lit", (1.0, 0.72, 0.42)),)),
@@ -105,6 +112,7 @@ def _all_cells():
                 ("box", 0, 0, 0.047, 0.015, 0.002, 0.0005),
             ),
         ),
+        "placard_eject": Cell(0.046, 0.017, (("text", 0.0, 0.0, "EJECT", 0.0086, BLACK),), "yellow"),
         "placard_canopy": Cell(
             0.060,
             0.020,

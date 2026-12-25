@@ -11,6 +11,9 @@ PAINT = "Airframe_RAM_Grey"
 COVE_CLEARANCE = 0.010
 # Deep enough that nothing is seen past a fixed joint's walls
 JOINT_DEPTH = 0.03
+# A seam's gap ends on the frame behind it
+GAP_DEPTH, GAP_FLOOR = 0.012, 0.010
+DEPTHS = {"rim": openings.RIM_DEPTH, "sill": openings.RIM_DEPTH, "joint": JOINT_DEPTH, "gap": GAP_DEPTH}
 LEDGE_BELOW = 0.012
 
 
@@ -33,11 +36,12 @@ def build_body(skins, parent):
     solids.add_skin(shell, lower, shape.lower_z, False)
     for points, label, closed in skins.runs(upper):
         _close_upper(shell, skins, points, label, closed)
+    _add_gap_floors(shell, skins.upper, _just(shape.nacelle_deck_z, -GAP_FLOOR), True)
+    _add_gap_floors(shell, skins.lower, _just(shape.lower_z, GAP_FLOOR), False)
     mouths = []
     for points, label, closed in skins.runs(lower):
-        if label in ("rim", "joint"):
-            depth = JOINT_DEPTH if label == "joint" else openings.RIM_DEPTH
-            _rim(shell, skins, points, shape.lower_z, False, depth, closed)
+        if label in ("rim", "joint", "gap"):
+            _rim(shell, skins, points, shape.lower_z, False, DEPTHS[label], closed)
         elif label == "mouth":
             mouths.append(points)
     for points in mouths:
@@ -46,12 +50,18 @@ def build_body(skins, parent):
     return shell.object("AIRFRAME_Skin_C", [PAINT], parent)
 
 
+def _add_gap_floors(shell, cut, height, upper):
+    for name in cut.parts:
+        if name.startswith("Gap_"):
+            solids.add_skin(shell, cut.region(name), height, upper)
+
+
 def _close_upper(shell, skins, points, label, closed):
     steps = skins.density.round_steps
     if label == "outline":
         solids.add_outline(shell, _flat(points), shape.upper_z, shape.outline_lower_z, max(steps // 3, 1), closed)
-    elif label in ("rim", "joint", "sill"):
-        depth = JOINT_DEPTH if label == "joint" else openings.RIM_DEPTH
+    elif label in ("rim", "joint", "gap", "sill"):
+        depth = DEPTHS[label]
         foot = _rim(shell, skins, points, shape.nacelle_deck_z, True, depth, closed)
         if label == "sill":
             _add_ledge(shell, foot + solids.UP * (depth - LEDGE_BELOW))

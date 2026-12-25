@@ -6,6 +6,8 @@ export const shades = {
   line: "#34373a",
   faint: "#17191b",
   screen: "#050607",
+  /** The one colour there is: what means harm, on the jet's screens */
+  threat: "#ff5230",
 } as const;
 
 export type Shade = keyof typeof shades;

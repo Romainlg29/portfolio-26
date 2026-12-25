@@ -1,18 +1,24 @@
-import { type FC, useEffect } from "react";
+import { type FC, useEffect, useReducer } from "react";
 import { FlightProvider } from "@aeronautic/core/react";
 import { useLook } from "@/camera";
+import { useEngines } from "../engines";
 import { useLoadout } from "../hardpoints";
 import "../jet.css";
+import { usePowerShown } from "../power";
+import { useSensors } from "../sensors";
 import { flight, useJetSettings } from "../settings";
 import { useBlueprint } from "../useBlueprint";
 import { ControlKeys } from "./ControlKeys";
 import { controls, controlNamed } from "./controls";
 import { describeControl } from "./controlPose";
+import { areScreensLit, useScreenPower } from "./screenPower";
 import { TileKey } from "./TileKey";
 import { CONTROL_LABEL } from "./useActiveControl";
 import { useCockpit } from "./useCockpit";
 import { wideScreenTiles } from "./paintWideScreen";
 
+/** How often the hidden buttons are written again with the tracks they pick. */
+const READ_MILLISECONDS = 5000;
 const TURN_RADIANS = 0.14;
 const TURNS = new Map([
   ["ArrowLeft", [TURN_RADIANS, 0]],
@@ -49,6 +55,8 @@ const ControlLabel: FC = () => {
   useCockpit((state) => state.knobs);
   useJetSettings((state) => state.isCanopyOpen);
 
+  const isDark = useScreenPower((state) => state.isDark);
+  const message = useCockpit((state) => state.message);
   const control = active && controlNamed(active);
 
   return (
@@ -60,8 +68,21 @@ const ControlLabel: FC = () => {
     >
       {control && control.label}
       {control && <span>{describeControl(control)}</span>}
+      {/* The screens cannot say it */}
+      {control && isDark && <span>{message}</span>}
     </p>
   );
+};
+
+/** Reads the tracks out as they were a moment ago: they never stand still. */
+const useTracksToRead = (): void => {
+  const [, readAgain] = useReducer((count: number) => count + 1, 0);
+
+  useEffect(() => {
+    const timer = setInterval(readAgain, READ_MILLISECONDS);
+
+    return () => clearInterval(timer);
+  }, []);
 };
 
 /** Each place of the wide screen as a button, in its own order. */
@@ -72,9 +93,17 @@ const ScreenKeys: FC = () => {
   useCockpit((state) => state.page);
   useCockpit((state) => state.hardpoint);
   useCockpit((state) => state.mapRangeMeters);
-  useCockpit((state) => state.areRingsShown);
+  useCockpit((state) => state.switchedOn);
   useJetSettings();
   useLoadout();
+  useSensors();
+  useTracksToRead();
+  usePowerShown();
+  useEngines((state) => state.phases);
+
+  if (!useScreenPower(areScreensLit)) {
+    return <p>The screens are dark: turn a source of power on</p>;
+  }
 
   return (
     <section aria-label="Wide screen">

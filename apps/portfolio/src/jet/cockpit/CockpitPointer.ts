@@ -1,5 +1,8 @@
 import type { Object3D, PerspectiveCamera } from "three";
 import { useLook } from "@/camera";
+import { CONSOLE_WIDTH, type Region } from "@/consoles/regions";
+import { playCue } from "@/sound/cues";
+import { PANEL_AT } from "@/sound/places";
 import { flight } from "../settings";
 import { hold, isCovered, letGo, press, turnTo } from "./actions";
 import {
@@ -9,6 +12,7 @@ import {
   controls,
 } from "./controls";
 import { touchBoxOf } from "./joinControls";
+import { dropHandle, pullHandle, takeHandle } from "./ejectPull";
 import { boxOnScreen, type Pickable, pickNear, pickUnder } from "./pickControl";
 import { type CockpitScreen, type ScreenPoint, screenPointAt } from "./screens";
 import { useCockpit } from "./useCockpit";
@@ -38,9 +42,12 @@ type Held = {
   from: number;
   isDragging: boolean;
   isFinger: boolean;
+  /** Where on a screen it is, and what a drag there moves */
+  at: ScreenPoint | null;
+  pan?: Region["pan"];
 };
 
-const DRAGGED_KINDS = new Set(["stick", "throttle", "knob"]);
+const DRAGGED_KINDS = new Set(["stick", "throttle", "knob", "handle"]);
 
 const shareOf = ({ id, kind }: Control): number =>
   kind === "throttle"
@@ -96,6 +103,7 @@ export class CockpitPointer {
       listeners.abort();
       this._onLeave();
       if (this._held?.control) letGo();
+      if (this._held?.control?.kind === "handle") dropHandle();
     };
   }
 
@@ -104,13 +112,17 @@ export class CockpitPointer {
     const { clientWidth: width, clientHeight: height } = this._canvas;
     const pickables = this._pickables({ width, height });
     const under = pickUnder(pickables, x, y);
-    const point = under
-      ? null
-      : screenPointAt(this._screens, this._camera, x / width, y / height);
+    const point = under ? null : this._screenPoint({ x, y });
     const size = isFinger ? FINGER_PIXELS : MOUSE_PIXELS;
     const id = under ?? (point ? null : pickNear(pickables, x, y, size));
 
     return { control: id === null ? null : controlNamed(id), point };
+  }
+
+  protected _screenPoint({ x, y }: Point): ScreenPoint | null {
+    const { clientWidth: width, clientHeight: height } = this._canvas;
+
+    return screenPointAt(this._screens, this._camera, x / width, y / height);
   }
 
   protected _pickables(size: {
@@ -154,9 +166,10 @@ export class CockpitPointer {
   }
 
   protected _light(control: Control | null): void {
-    const active = control?.id ?? null;
+    const { active: before, pointedOut } = useCockpit.getState();
+    const active = control?.id ?? pointedOut;
 
-    if (useCockpit.getState().active !== active) {
+    if (before !== active) {
       useCockpit.setState({ active });
     }
   }
@@ -164,7 +177,7 @@ export class CockpitPointer {
   protected readonly _onDown = (event: PointerEvent): void => {
     const place = this._pointFrom(event);
     const isFinger = event.pointerType === "touch";
-    const { control } = this._find(place, isFinger);
+    const { control, point } = this._find(place, isFinger);
 
     this._canvas.setPointerCapture(event.pointerId);
     this._fingers.set(event.pointerId, place);
@@ -184,7 +197,10 @@ export class CockpitPointer {
       from: control ? shareOf(control) : 0,
       isDragging: false,
       isFinger,
+      at: point,
+      pan: point?.screen.console.regionAt(point.across, point.down)?.pan,
     };
+    if (control?.kind === "handle") takeHandle();
   };
 
   protected readonly _onMove = (event: PointerEvent): void => {
@@ -234,8 +250,20 @@ export class CockpitPointer {
       hold({ roll: across / STICK_PIXELS, pitch: down / STICK_PIXELS });
     } else if (control?.kind === "throttle") {
       turnTo(control, held.from - down / THROTTLE_PIXELS);
+    } else if (control?.kind === "handle") {
+      pullHandle(-down);
     } else if (control?.kind === "knob") {
       turnTo(control, held.from + (across - down) / KNOB_PIXELS);
+    } else if (held.pan) {
+      const point = this._screenPoint(place);
+
+      if (!point || !held.at) return;
+
+      held.pan(
+        (point.across - held.at.across) * CONSOLE_WIDTH,
+        (point.down - held.at.down) * point.screen.console.height,
+      );
+      held.at = point;
     } else {
       // The head goes the other way, as what is dragged follows the hand
       const { zoom, turnBy } = useLook.getState();
@@ -254,13 +282,14 @@ export class CockpitPointer {
     this._canvas.style.cursor = "";
     if (!held) return;
     if (held.control?.kind === "stick") letGo();
+    if (held.control?.kind === "handle") dropHandle();
     if (!held.isDragging) this._press(held);
     if (held.isFinger) this._light(null);
   };
 
   protected _press({ start, control, isFinger }: Held): void {
     if (control) {
-      if (control.kind !== "stick" && control.kind !== "throttle") {
+      if (!["stick", "throttle", "handle"].includes(control.kind)) {
         press(control.id);
       }
 
@@ -274,7 +303,13 @@ export class CockpitPointer {
     if (point && isFinger && isNarrow && zoom === 1) {
       this._leanInTo(start);
     } else if (point) {
-      point.screen.console.regionAt(point.across, point.down)?.activate();
+      const { across, down, screen } = point;
+      const { height } = screen.console;
+
+      playCue("tile", PANEL_AT);
+      screen.console
+        .regionAt(across, down)
+        ?.activate({ x: across * CONSOLE_WIDTH, y: down * height });
     } else if (zoom > 1) {
       turnHead({ yawRadians: 0, pitchRadians: 0, zoom: 1 });
     }
@@ -298,6 +333,7 @@ export class CockpitPointer {
   protected readonly _onCancel = (event: PointerEvent): void => {
     this._fingers.delete(event.pointerId);
     if (this._held?.control?.kind === "stick") letGo();
+    if (this._held?.control?.kind === "handle") dropHandle();
     this._held = null;
   };
 

@@ -2,7 +2,7 @@ import { MathUtils } from "three";
 import { describe, expect, it } from "vitest";
 import { fitFraming, frameScreen, type Framing } from "@/camera/framing";
 import { viewOf } from "@/camera/stations";
-import { isThroughJet } from "@/camera/useCut";
+import { passageBetween } from "@/camera/useCut";
 import { matchRoute } from "@/router";
 import { Spring } from "@/scene/Spring";
 
@@ -63,9 +63,21 @@ describe("the sides of the jet", () => {
   });
 
   it("are flown between, but for a flight through the jet", () => {
-    expect(isThroughJet("jet", "jet-rear")).toBe(false);
-    expect(isThroughJet("jet-bay", "jet-rear")).toBe(true);
-    expect(isThroughJet("cockpit", "jet")).toBe(true);
+    expect(passageBetween("jet", "jet-rear", false)).toBe("fly");
+    expect(passageBetween("jet-bay", "jet-rear", false)).toBe("cut");
+  });
+
+  it("are climbed from, into the cockpit and back, but from under it", () => {
+    expect(passageBetween("jet", "cockpit", false)).toBe("climb");
+    expect(passageBetween("cockpit", "jet-rear", false)).toBe("climb");
+    expect(passageBetween("jet-bay", "cockpit", false)).toBe("cut");
+    expect(passageBetween("cockpit", "desk", false)).toBe("cut");
+  });
+
+  it("are cut to for who asked for less motion, and at the first view", () => {
+    expect(passageBetween("jet", "cockpit", true)).toBe("cut");
+    expect(passageBetween(null, "cockpit", false)).toBe("cut");
+    expect(passageBetween("jet", "jet", true)).toBe("stay");
   });
 });
 

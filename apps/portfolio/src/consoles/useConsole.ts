@@ -1,11 +1,13 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect } from "react";
-import type { Mesh } from "three";
+import type { Mesh, Texture } from "three";
 import { placeScreen } from "@/desk";
 import { useQuality } from "@/quality";
 import { useInstance } from "@/scene/useInstance";
 import { Console } from "./Console";
 import { ScreenMaterial } from "./ScreenMaterial";
+
+type GlassOf<Material> = new (page: Texture, aspect: number) => Material;
 
 /** Waits for the consoles' typeface, then draws what was drawn without it. */
 const useTypeface = (screen: Console): void => {
@@ -22,11 +24,13 @@ const useTypeface = (screen: Console): void => {
  * It is drawn only in a frame where something on it changed.
  * @param largestWidthPixels Less than the quality's, for a small screen
  * @param isSeen Whether it is in sight: out of it, it is drawn once and waits
+ * @param Glass What shows it, for a screen that shows more than its page
  */
-export const useConsole = (
+export const useConsole = <Material extends ScreenMaterial = ScreenMaterial>(
   mesh: Mesh,
   largestWidthPixels = Infinity,
   isSeen = true,
+  Glass: GlassOf<Material> = ScreenMaterial as unknown as GlassOf<Material>,
 ) => {
   const invalidate = useThree((state) => state.invalidate);
   const quality = useQuality();
@@ -37,8 +41,8 @@ export const useConsole = (
     return new Console(widthPixels, widthMeters / heightMeters);
   }, [mesh, widthPixels]);
   const material = useInstance(
-    () => new ScreenMaterial(screen.texture, screen.aspect),
-    [screen],
+    () => new Glass(screen.texture, screen.aspect),
+    [screen, Glass],
   );
 
   useLayoutEffect(() => {

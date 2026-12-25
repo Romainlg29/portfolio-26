@@ -1,13 +1,8 @@
 import type { Painter } from "@/consoles";
 import { type Blueprint, paintBlueprint } from "../../blueprint";
-import type { Box, Page, Tile } from "../tile";
-import {
-  changeRange,
-  isOn,
-  MAP_RANGES_METERS,
-  useCockpit,
-} from "../useCockpit";
-import { BODY_TOP, LABEL } from "./lines";
+import type { Box, Tile } from "../tile";
+import { changeRange, MAP_RANGES_METERS, useCockpit } from "../useCockpit";
+import { LABEL } from "./lines";
 
 /** The hangar round the jet, in the jet's frame, metres. */
 const HANGAR = { left: -18.4, right: 23.6, front: -31, back: 22 } as const;
@@ -98,13 +93,13 @@ export const paintMap = (
   blueprint: Blueprint | null,
   box: Box,
 ): void => {
-  const { mapRangeMeters, areRingsShown } = useCockpit.getState();
+  const { mapRangeMeters } = useCockpit.getState();
   const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   const radius = box.height / 2 - 2;
   const unitsPerMeter = radius / mapRangeMeters;
 
   painter.scrolled(box, 0, () => {
-    if (areRingsShown) paintRings(painter, center, radius, mapRangeMeters);
+    paintRings(painter, center, radius, mapRangeMeters);
     paintHangar(painter, center, unitsPerMeter);
     if (blueprint) {
       paintBlueprint(
@@ -144,44 +139,3 @@ export const rangeTiles = (closer: Box, farther: Box): readonly Tile[] => {
     },
   ];
 };
-
-const ringsTile = (box: Box): Tile => {
-  const { areRingsShown } = useCockpit.getState();
-
-  return {
-    id: "rings",
-    spoken: `Range rings, ${areRingsShown ? "on" : "off"}`,
-    box,
-    text: "RINGS",
-    value: areRingsShown ? "ON" : "OFF",
-    isOn: areRingsShown,
-    activate: () => useCockpit.setState({ areRingsShown: !areRingsShown }),
-  };
-};
-
-export const mapPage = (blueprint: Blueprint | null): Page => ({
-  tiles: () => [
-    ...rangeTiles(
-      { x: 560, y: BODY_TOP, width: 67, height: 50 },
-      { x: 633, y: BODY_TOP, width: 67, height: 50 },
-    ),
-    ringsTile({ x: 560, y: BODY_TOP + 56, width: 140, height: 44 }),
-  ],
-  paint: (painter) => {
-    const { mapRangeMeters } = useCockpit.getState();
-
-    paintMap(painter, blueprint, {
-      x: 20,
-      y: BODY_TOP - 4,
-      width: 520,
-      height: painter.height - BODY_TOP - 16,
-    });
-    painter.text(`${mapRangeMeters} M`, 560, BODY_TOP + 122, LABEL);
-    painter.text(
-      isOn("radar") ? "RADAR ON" : "RADAR STANDBY",
-      560,
-      BODY_TOP + 138,
-      LABEL,
-    );
-  },
-});

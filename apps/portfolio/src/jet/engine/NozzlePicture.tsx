@@ -15,7 +15,12 @@ import { placeScreen, useDesk } from "@/desk";
 import { warmUp } from "@/loading";
 import { compilePasses } from "@/scene/rehearse";
 import { useInstance } from "@/scene/useInstance";
-import { engineReadings, onEngineReadings, toCelsius } from "../engines";
+import {
+  engineReadings,
+  type EngineSide,
+  onEngineReadings,
+  toCelsius,
+} from "../engines";
 import { CameraMaterial } from "./CameraMaterial";
 import { NozzleCamera } from "./NozzleCamera";
 import type { PlumeView } from "./PlumeView";
@@ -29,25 +34,26 @@ const MARGIN = 34;
 const SMALL = { size: 17, isMono: true, tracking: 2 } as const;
 const LARGE = { size: 26, isMono: true, tracking: 1, shade: "bright" } as const;
 
+const describe = (side: EngineSide): string => {
+  const { throttle, exhaustKelvins } = engineReadings[side];
+  const celsius = Math.round(toCelsius(exhaustKelvins) / 5) * 5;
+
+  return `${Math.round(throttle * 100)} %  ${celsius} °C`;
+};
+
 /** What is written over the picture. */
 const paintWords: Paint = (painter) => {
   const { height, width } = painter;
-  const { throttle, exhaustKelvins } = engineReadings;
   const bottom = height - MARGIN;
 
   painter.context.clearRect(0, 0, width, height);
   painter.text("CAM 2  NOZZLES", MARGIN, MARGIN, SMALL);
   painter.text("LIVE", width - MARGIN, MARGIN, { ...SMALL, align: "right" });
-  painter.text(`${Math.round(throttle * 100)} %`, MARGIN, bottom, LARGE);
-  painter.text(
-    `${Math.round(toCelsius(exhaustKelvins) / 5) * 5} °C`,
-    width - MARGIN,
-    bottom,
-    {
-      ...LARGE,
-      align: "right",
-    },
-  );
+  painter.text(`1  ${describe("left")}`, MARGIN, bottom, LARGE);
+  painter.text(`2  ${describe("right")}`, width - MARGIN, bottom, {
+    ...LARGE,
+    align: "right",
+  });
 
   return 0;
 };
