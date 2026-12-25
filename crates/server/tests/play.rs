@@ -1,0 +1,310 @@
+//! Pilots over real sockets, against a server that only lacks a disk.
+use futures_util::{SinkExt, StreamExt};
+use serde_json::{Value, json};
+use server::api;
+use server::guard::Guard;
+use server::lobby::Lobby;
+use server::records::Records;
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
+use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async};
+
+const PATIENCE: Duration = Duration::from_secs(12);
+
+struct Server {
+    address: SocketAddr,
+    folder: PathBuf,
+    lobby: Lobby,
+}
+
+impl Server {
+    async fn start() -> Self {
+        static FOLDERS: AtomicU32 = AtomicU32::new(0);
+        let number = FOLDERS.fetch_add(1, Ordering::Relaxed);
+        let folder = std::env::temp_dir().join(format!("portfolio-play-{}-{number}", std::process::id()));
+        let records = Records::open(&folder.join("pilots.db")).unwrap();
+        let lobby = Lobby::new(records, Guard::new("https://site.example"));
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let router = api::router(lobby.clone());
+        tokio::spawn(async { axum::serve(listener, router).await });
+        tokio::spawn(lobby.clone().make_matches());
+
+        Self { address, folder, lobby }
+    }
+
+    async fn join(&self, token: Option<&str>) -> Pilot {
+        let (socket, _) = connect_async(format!("ws://{}/v1/play", self.address)).await.unwrap();
+        let mut pilot = Pilot { socket, id: 0, token: String::new() };
+        pilot.say(json!({ "type": "hello", "token": token })).await;
+        let welcome = pilot.hear("welcome").await;
+        pilot.id = welcome["pilot"]["id"].as_i64().unwrap();
+        pilot.token = welcome["token"].as_str().or(token).unwrap().into();
+
+        pilot
+    }
+
+    async fn get(&self, path: &str) -> String {
+        let mut stream = TcpStream::connect(self.address).await.unwrap();
+        let request = format!(
+            "GET {path} HTTP/1.1\r\nHost: combat\r\nOrigin: https://site.example\r\nConnection: close\r\n\r\n"
+        );
+        stream.write_all(request.as_bytes()).await.unwrap();
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).await.unwrap();
+
+        answer
+    }
+
+    async fn read(&self, path: &str) -> Value {
+        let answer = self.get(path).await;
+        let (head, body) = answer.split_once("\r\n\r\n").unwrap();
+        assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+
+        serde_json::from_str(body).unwrap()
+    }
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.folder);
+    }
+}
+
+struct Pilot {
+    socket: WebSocketStream<MaybeTlsStream<TcpStream>>,
+    id: i64,
+    token: String,
+}
+
+impl Pilot {
+    async fn say(&mut self, message: Value) {
+        self.socket.send(Message::text(message.to_string())).await.unwrap();
+    }
+
+    async fn next(&mut self) -> Option<Value> {
+        let message = tokio::time::timeout(PATIENCE, self.socket.next()).await.expect("nothing was said");
+
+        match message? {
+            Ok(Message::Text(text)) => Some(serde_json::from_str(&text).unwrap()),
+            _ => None,
+        }
+    }
+
+    async fn hear_that(&mut self, what: &str, is_it: impl Fn(&Value) -> bool) -> Value {
+        let wait = async {
+            while let Some(message) = self.next().await {
+                if is_it(&message) {
+                    return message;
+                }
+            }
+
+            panic!("hung up before {what}");
+        };
+
+        tokio::time::timeout(PATIENCE, wait).await.unwrap_or_else(|_| panic!("never heard {what}"))
+    }
+
+    async fn hear(&mut self, kind: &str) -> Value {
+        self.hear_that(kind, |message| message["type"] == kind).await
+    }
+
+    async fn hear_phase(&mut self, phase: &str) -> Value {
+        self.hear_that(phase, |message| message["phase"] == phase).await
+    }
+}
+
+#[tokio::test]
+async fn a_ranked_fight_from_the_queue_to_the_leaderboard() {
+    let server = Server::start().await;
+    let (mut one, mut two) = (server.join(None).await, server.join(None).await);
+    one.say(json!({ "type": "queue" })).await;
+    assert_eq!(one.hear("queued").await["pilotsWaiting"], 1);
+    assert_eq!(
+        server.read("/v1/status").await,
+        json!({ "pilotsOnline": 2, "pilotsWaiting": 1, "pilotsFighting": 0 })
+    );
+
+    two.say(json!({ "type": "queue", "loadout": { "assignment": { "left-wing-1": "aam_short_range" } } }))
+        .await;
+    let matched = one.hear("matched").await;
+    assert_eq!((&matched["mode"], &matched["side"]), (&json!("ranked"), &json!("one")));
+    assert_eq!(matched["opponent"]["rating"], 1500.0);
+    assert_eq!(two.hear("matched").await["fight"], matched["fight"]);
+
+    one.say(json!({ "type": "ready" })).await;
+    two.say(json!({ "type": "ready" })).await;
+    one.hear_phase("live").await;
+    one.say(json!({ "type": "controls", "number": 9, "pitch": 1, "roll": 0, "throttle": 1.1 })).await;
+    let climbing = one
+        .hear_that("a climb", |message| {
+            message["you"]["acknowledged"] == 9 && message["you"]["loadFactor"].as_f64() > Some(5.0)
+        })
+        .await;
+    assert_eq!(climbing["fight"], matched["fight"]);
+    // The pylon under its wing gives the other one away
+    assert_eq!(climbing["foe"]["seenBy"]["radar"], true, "{climbing}");
+    assert_eq!(two.hear_phase("live").await["you"]["stores"], json!({ "left-wing-1": "aam_short_range" }));
+
+    two.say(json!({ "type": "leave" })).await;
+    let ended = one.hear("ended").await;
+    assert_eq!((&ended["score"], &ended["ending"]), (&json!("won"), &json!("forfeited")));
+    assert!(ended["rating"]["after"].as_f64() > ended["rating"]["before"].as_f64());
+    assert_eq!(two.hear("ended").await["score"], "lost");
+
+    let board = server.read("/v1/leaderboard").await;
+    assert_eq!((&board[0]["id"], &board[1]["id"]), (&json!(one.id), &json!(two.id)));
+    let profile = server.read(&format!("/v1/pilots/{}", two.id)).await;
+    assert_eq!((&profile["losses"], &profile["recentFights"][0]["score"]), (&json!(1), &json!("lost")));
+    assert!(server.get("/v1/pilots/999").await.starts_with("HTTP/1.1 404"));
+
+    // And again, from the rating that it left
+    one.say(json!({ "type": "queue" })).await;
+    two.say(json!({ "type": "queue" })).await;
+    assert_eq!(two.hear("matched").await["opponent"]["rating"], ended["rating"]["after"]);
+}
+
+#[tokio::test]
+async fn trains_until_somebody_comes() {
+    let server = Server::start().await;
+    let (mut one, mut two) = (server.join(None).await, server.join(None).await);
+    one.say(json!({ "type": "train", "skill": "ace" })).await;
+    let training = one.hear("matched").await;
+    assert_eq!((&training["mode"], &training["opponent"]["rating"]), (&json!("training"), &Value::Null));
+    one.say(json!({ "type": "ready" })).await;
+    one.hear_phase("live").await;
+
+    one.say(json!({ "type": "train" })).await;
+    assert_eq!(one.hear("refused").await["reason"], "alreadyFighting");
+
+    one.say(json!({ "type": "queue" })).await;
+    two.say(json!({ "type": "queue" })).await;
+    let ranked = one.hear_that("the ranked fight", |message| message["type"] == "matched").await;
+    assert_eq!(ranked["mode"], "ranked");
+
+    // Nothing of the training comes after it
+    for _ in 0..40 {
+        let message = one.next().await.unwrap();
+        assert_ne!(message["type"], "ended");
+        assert!(message["type"] != "view" || message["fight"] == ranked["fight"], "{message}");
+    }
+}
+
+#[tokio::test]
+async fn a_friend_joins_by_the_code_and_nothing_is_at_stake() {
+    let server = Server::start().await;
+    let (mut host, mut guest) = (server.join(None).await, server.join(None).await);
+    host.say(json!({ "type": "host" })).await;
+    let code = host.hear("hosting").await["code"].as_str().unwrap().to_lowercase();
+
+    host.say(json!({ "type": "join", "code": code })).await;
+    assert_eq!(host.hear("refused").await["reason"], "noSuchCode", "nobody fights themselves");
+    guest.say(json!({ "type": "join", "code": code })).await;
+    assert_eq!(guest.hear("matched").await["mode"], "friendly");
+    assert_eq!(host.hear("matched").await["mode"], "friendly");
+
+    host.say(json!({ "type": "queue" })).await;
+    assert_eq!(host.hear("refused").await["reason"], "alreadyFighting");
+    guest.say(json!({ "type": "leave" })).await;
+    let ended = host.hear("ended").await;
+    assert_eq!((&ended["score"], &ended["rating"]), (&json!("won"), &Value::Null));
+    assert_eq!(server.read("/v1/leaderboard").await, json!([]));
+
+    guest.say(json!({ "type": "join", "code": code })).await;
+    assert_eq!(guest.hear("refused").await["reason"], "noSuchCode", "it was good for once");
+}
+
+#[tokio::test]
+async fn comes_back_into_a_fight_after_the_line_was_cut() {
+    let server = Server::start().await;
+    let (mut one, mut two) = (server.join(None).await, server.join(None).await);
+    one.say(json!({ "type": "queue" })).await;
+    two.say(json!({ "type": "queue" })).await;
+    let fight = one.hear("matched").await["fight"].clone();
+    two.hear("matched").await;
+
+    let (id, token) = (one.id, one.token.clone());
+    drop(one);
+    assert_eq!(two.hear("opponentAway").await["isAway"], true);
+    let mut one = server.join(Some(&token)).await;
+    assert_eq!(one.id, id);
+    let matched = one.hear("matched").await;
+    assert_eq!((&matched["fight"], &matched["isResumed"]), (&fight, &json!(true)));
+    assert_eq!(two.hear("opponentAway").await["isAway"], false);
+    one.hear("view").await;
+
+    // The same pilot in another tab takes over
+    let mut other_tab = server.join(Some(&token)).await;
+    assert_eq!(one.hear("refused").await["reason"], "takenOver");
+    assert!(one.next().await.is_none());
+    other_tab.hear("view").await;
+    other_tab.say(json!({ "type": "leave" })).await;
+    assert_eq!(two.hear("ended").await["score"], "won");
+}
+
+#[tokio::test]
+async fn whoever_stays_away_loses() {
+    let server = Server::start().await;
+    let (mut one, mut two) = (server.join(None).await, server.join(None).await);
+    one.say(json!({ "type": "queue" })).await;
+    two.say(json!({ "type": "queue" })).await;
+    two.hear("matched").await;
+    drop(one);
+
+    let wait = async {
+        loop {
+            let message = two.next().await.unwrap();
+
+            if message["type"] == "ended" {
+                return message;
+            }
+        }
+    };
+    let ended = tokio::time::timeout(Duration::from_secs(30), wait).await.unwrap();
+    assert_eq!((&ended["score"], &ended["ending"]), (&json!("won"), &json!("forfeited")));
+}
+
+#[tokio::test]
+async fn turns_away_what_it_should() {
+    let server = Server::start().await;
+    let connect = async |origin: &str| {
+        let mut request = format!("ws://{}/v1/play", server.address).into_client_request().unwrap();
+        request.headers_mut().insert("origin", origin.parse().unwrap());
+
+        connect_async(request).await.is_ok()
+    };
+    assert!(connect("https://site.example").await);
+    assert!(!connect("https://elsewhere.example").await);
+    assert!(server.get("/v1/status").await.contains("access-control-allow-origin: https://site.example"));
+    assert!(server.get("/health").await.ends_with("airborne"));
+
+    let mut pilot = server.join(None).await;
+    pilot.say(json!({ "type": "queue", "loadout": { "assignment": { "bay-1": "fuel_tank" } } })).await;
+    assert_eq!(pilot.hear("refused").await["reason"], "badLoadout");
+    pilot.say(json!("nonsense")).await;
+    pilot.say(json!({ "type": "launch" })).await;
+    pilot.say(json!({ "type": "rename" })).await;
+    assert!(pilot.hear("renamed").await["callsign"].is_string(), "none of that hung up on it");
+
+    let (mut socket, _) = connect_async(format!("ws://{}/v1/play", server.address)).await.unwrap();
+    socket.send(Message::text(json!({ "type": "launch" }).to_string())).await.unwrap();
+    let answer = socket.next().await.unwrap().unwrap().into_text().unwrap();
+    assert!(answer.contains("unclear"), "{answer}");
+}
+
+#[tokio::test]
+async fn says_so_when_it_stops() {
+    let server = Server::start().await;
+    let mut pilot = server.join(None).await;
+    // Until it is in, there is nobody to tell
+    pilot.say(json!({ "type": "queue" })).await;
+    pilot.hear("queued").await;
+    server.lobby.close();
+    pilot.hear("closing").await;
+}

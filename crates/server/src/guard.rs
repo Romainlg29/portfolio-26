@@ -1,0 +1,255 @@
+//! Keeps one visitor from spoiling the game for everybody else. From `cats`, but that
+//! the page may come from another site than the server: `ALLOWED_ORIGINS`.
+use axum::http::{HeaderMap, HeaderValue, StatusCode, Uri, header};
+use std::collections::HashMap;
+use std::net::{IpAddr, Ipv6Addr};
+use std::sync::{Arc, Mutex, MutexGuard};
+use tokio::time::Instant;
+
+const MOST_SOCKETS: usize = 1000;
+/// A whole household or school may share one address.
+const MOST_SOCKETS_EACH: usize = 20;
+/// Past this many addresses, those that have been quiet are forgotten.
+const MOST_REMEMBERED: usize = 1000;
+/// How many at once, and how many a second after that.
+const CONNECTING: Limit = Limit { at_once: 30.0, a_second: 0.5 };
+/// New pilots and new callsigns, each of which is written to the disk.
+const ENLISTING: Limit = Limit { at_once: 10.0, a_second: 1.0 / 60.0 };
+
+#[derive(Clone, Copy)]
+struct Limit {
+    at_once: f32,
+    a_second: f32,
+}
+
+/// Fills up again with time, and is empty for whoever asks too often.
+struct Allowance {
+    left: f32,
+    since: Instant,
+    limit: Limit,
+}
+
+impl Allowance {
+    fn new(limit: Limit, now: Instant) -> Self {
+        Self { left: limit.at_once, since: now, limit }
+    }
+
+    fn left(&self, now: Instant) -> f32 {
+        let gained = now.duration_since(self.since).as_secs_f32() * self.limit.a_second;
+
+        (self.left + gained).min(self.limit.at_once)
+    }
+
+    fn is_full(&self, now: Instant) -> bool {
+        self.left(now) >= self.limit.at_once
+    }
+
+    fn take(&mut self, now: Instant) -> bool {
+        self.left = self.left(now);
+        self.since = now;
+        let is_enough = self.left >= 1.0;
+
+        if is_enough {
+            self.left -= 1.0;
+        }
+
+        is_enough
+    }
+}
+
+struct Visitor {
+    sockets: usize,
+    connecting: Allowance,
+    enlisting: Allowance,
+}
+
+#[derive(Default)]
+struct Visitors {
+    sockets: usize,
+    known: HashMap<IpAddr, Visitor>,
+}
+
+#[derive(Clone, Default)]
+pub struct Guard {
+    visitors: Arc<Mutex<Visitors>>,
+    /// Other sites whose pages may connect, such as `https://romain-legall.fr`
+    origins: Arc<[String]>,
+}
+
+/// Lets one socket in, for as long as it is kept.
+pub struct Pass {
+    guard: Guard,
+    pub address: Option<IpAddr>,
+}
+
+impl Guard {
+    /// From a list with commas between the origins.
+    pub fn new(origins: &str) -> Self {
+        let origins = origins
+            .split(',')
+            .map(|origin| origin.trim().trim_end_matches('/').to_ascii_lowercase())
+            .filter(|origin| !origin.is_empty())
+            .collect();
+
+        Self { visitors: Arc::default(), origins }
+    }
+
+    /// The same sites, for those who may read the leaderboard from their page.
+    pub fn origins(&self) -> Vec<HeaderValue> {
+        self.origins.iter().filter_map(|origin| origin.parse().ok()).collect()
+    }
+
+    fn open(&self) -> MutexGuard<'_, Visitors> {
+        self.visitors.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    pub fn admit(&self, headers: &HeaderMap) -> Result<Pass, StatusCode> {
+        if !self.is_welcome(headers) {
+            return Err(StatusCode::FORBIDDEN);
+        }
+
+        let now = Instant::now();
+        let address = address_of(headers);
+        let mut visitors = self.open();
+
+        if visitors.sockets >= MOST_SOCKETS {
+            return Err(StatusCode::SERVICE_UNAVAILABLE);
+        }
+
+        if let Some(address) = address {
+            if visitors.known.len() >= MOST_REMEMBERED {
+                visitors.known.retain(|_, visitor| {
+                    visitor.sockets > 0 || !visitor.connecting.is_full(now) || !visitor.enlisting.is_full(now)
+                });
+            }
+
+            let visitor = visitors.known.entry(address).or_insert_with(|| Visitor {
+                sockets: 0,
+                connecting: Allowance::new(CONNECTING, now),
+                enlisting: Allowance::new(ENLISTING, now),
+            });
+
+            if visitor.sockets >= MOST_SOCKETS_EACH || !visitor.connecting.take(now) {
+                return Err(StatusCode::TOO_MANY_REQUESTS);
+            }
+
+            visitor.sockets += 1;
+        }
+
+        visitors.sockets += 1;
+
+        Ok(Pass { guard: self.clone(), address })
+    }
+
+    /// Browsers say which page opens a socket, and let any page do it. Without an
+    /// origin it is not a browser.
+    fn is_welcome(&self, headers: &HeaderMap) -> bool {
+        let Some(origin) = headers.get(header::ORIGIN) else {
+            return true;
+        };
+        let Ok(origin) = origin.to_str() else {
+            return false;
+        };
+
+        if self.origins.iter().any(|allowed| origin.eq_ignore_ascii_case(allowed)) {
+            return true;
+        }
+
+        let origin = origin.parse::<Uri>().ok();
+        let host = headers.get(header::HOST).and_then(|host| host.to_str().ok());
+
+        match (origin.as_ref().and_then(Uri::authority), host) {
+            (Some(origin), Some(host)) => origin.as_str().eq_ignore_ascii_case(host),
+            _ => false,
+        }
+    }
+}
+
+impl Pass {
+    pub fn may_enlist(&self) -> bool {
+        let mut visitors = self.guard.open();
+
+        self.address
+            .and_then(|address| visitors.known.get_mut(&address))
+            .is_none_or(|visitor| visitor.enlisting.take(Instant::now()))
+    }
+}
+
+impl Drop for Pass {
+    fn drop(&mut self) {
+        let mut visitors = self.guard.open();
+        visitors.sockets -= 1;
+
+        if let Some(visitor) = self.address.and_then(|address| visitors.known.get_mut(&address)) {
+            visitor.sockets -= 1;
+        }
+    }
+}
+
+/// Whoever the proxy in front says it is. It adds its own word last, and what comes
+/// before may be made up. An address from inside stands for the proxy itself, and must
+/// not count as one single visitor.
+fn address_of(headers: &HeaderMap) -> Option<IpAddr> {
+    let forwarded = headers.get_all("x-forwarded-for").iter().next_back()?.to_str().ok()?;
+    let address = forwarded.rsplit(',').next()?.trim().parse::<IpAddr>().ok()?.to_canonical();
+
+    match address {
+        IpAddr::V4(address) => {
+            let is_inside = address.is_private() || address.is_loopback() || address.is_link_local();
+
+            (!is_inside).then_some(address.into())
+        }
+        IpAddr::V6(address)
+            if address.is_loopback() || address.is_unique_local() || address.is_unicast_link_local() =>
+        {
+            None
+        }
+        // One household gets at least this many of them to itself
+        IpAddr::V6(address) => Some(Ipv6Addr::from_bits(address.to_bits() & !u128::from(u64::MAX)).into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::HeaderName;
+
+    fn headers(pairs: &[(&'static str, &str)]) -> HeaderMap {
+        pairs.iter().map(|(name, value)| (HeaderName::from_static(name), value.parse().unwrap())).collect()
+    }
+
+    #[test]
+    fn lets_in_only_the_pages_it_knows() {
+        let guard = Guard::new("https://romain-legall.fr/, https://www.romain-legall.fr");
+        let admits =
+            |origin: &str| guard.admit(&headers(&[("host", "combat.example"), ("origin", origin)])).is_ok();
+
+        assert!(admits("https://romain-legall.fr") && admits("https://www.romain-legall.fr"));
+        assert!(admits("https://combat.example"), "its own");
+        assert!(!admits("https://romain-legall.fr.evil.example") && !admits("null"));
+        assert_eq!(guard.origins().len(), 2);
+    }
+
+    #[test]
+    fn limits_what_one_address_may_do() {
+        let guard = Guard::default();
+        let headers = headers(&[("x-forwarded-for", "10.0.0.1, 203.0.113.7")]);
+        let passes: Vec<_> = (0..MOST_SOCKETS_EACH).map(|_| guard.admit(&headers).ok().unwrap()).collect();
+        assert_eq!(guard.admit(&headers).err(), Some(StatusCode::TOO_MANY_REQUESTS));
+
+        let enlisted = (0..30).filter(|_| passes[0].may_enlist()).count();
+        assert_eq!(enlisted, ENLISTING.at_once as usize);
+
+        drop(passes);
+        assert!(guard.admit(&headers).is_ok());
+    }
+
+    #[test]
+    fn knows_who_is_behind_the_proxy() {
+        let address = |forwarded| address_of(&headers(&[("x-forwarded-for", forwarded)]));
+
+        assert_eq!(address("2001:db8:1:2:3:4:5:6"), address("2001:db8:1:2::1"));
+        assert_eq!(address("10.0.0.2"), None);
+        assert_eq!(address("nonsense"), None);
+    }
+}
