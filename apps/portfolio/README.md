@@ -63,6 +63,8 @@ the client: only the JSON it fetched is.
   the strips' and its screens' light baked in its points (`openCockpit`).
 - The floor's reflection is drawn small, with a coarser jet, then blurred twice
   from top to bottom (`FloorStreaks`): long for the lamps, short for the legs.
+  While the fire burns, the short one is as wide as the floor is looked down on:
+  a fire in narrow columns shows their sides as steps.
   Long waves made at load bend it (`FloorRipples`): the floor's own normal map is
   three steps of a byte high, and leaves squares in a mirror. A wave is gentler
   the farther and the flatter it is seen (`calm`): one that moves a reflection
@@ -153,27 +155,45 @@ the client: only the JSON it fetched is.
 - The flames are `@aeronautic/afterburner`'s, marched at half the window's size
   or less in a pass of their own (`PlumeView`) and laid over the scene. What
   hides them is `LampDepth`. They light the hangar and the jet by one formula, a
-  line of light with no shadow, in the baked materials (`engineGlow`): the jet
-  by the nearer engine's, the room by the two as one, on the stronger's side.
+  line of light, in the baked materials (`engineGlow`): the jet by the nearer
+  engine's, the room by the two as one, on the stronger's side. Of the jet's, a
+  point ahead of the nozzles sees only what clears the nozzle's lip
+  (`pastNozzle`), so the nacelles are dark, but for a weak graze on their last
+  metre (`nacelleGlow`), and the deck beside the fire is not;
+  and the root of a flame, white with heat, gives most of it.
   The jet's paint takes nearly all that falls on it, so most of what is seen of
   them on it is mirrored along the skin (`flameGleam`), in the canopy's mirrors
-  too. What the jet hides from itself is a rule of thumb (`pastHull`), and the
+  too, by a lobe as wide as a satin paint's: with a narrower one a single panel
+  that leans its way shines, far from the fire. What the jet hides of the
+  tunnel's mouth is a rule of thumb (`pastHull`), and the
   strips' light on it is held back while it burns, as an eye would.
 - The march is cut by the small depth only where something stands well before the
   flames, and a little less than it hides. The petals and the wings cut them in
   the overlay, which is tested against the window's own depth at the place where
-  each ray meets a flame (`flameDepth`): no stair at half the size. Their glare is
-  a draw of its own, as it spreads over what stands before them.
-- The library lights a flame over a quarter of a second, and the steel is lit at
-  once, so a plume is given a throttle that is past that (`plumeThrottle`).
-  The floor reflects two plain cones for them (`ReflectedFlames`), drawn again
-  only when the throttle has changed them.
+  each ray meets a flame (`flameDepth`): no stair at half the size. That place is
+  never past the tunnel's lip, or its ribs and its end would cut the glow with a
+  hard edge. Their glare is a draw of its own, as it spreads over what stands before them.
+- Nothing is lit ahead of a flame. `FlameFront` is the one place that says how
+  far each has come and how bright it is: the igniters' flash, its root, its
+  growth aft and a surge 15 % past what its fuel holds. The shader draws it by
+  that power, and the jet, the floor and the tunnel take their light from it, not
+  from the fuel (`lightByEngines`, `burnTunnel`); `test/flames.test.ts` holds
+  that. The power goes to the shader as aeronautic's throttle (`plumeThrottle`),
+  for each engine to have its own. The engine's stayed under the library's
+  threshold while the fan spooled up, with the reheat lit: no flame, and all of
+  its light.
+- The floor reflects two plain cones for them (`ReflectedFlames`), drawn again
+  only when they have changed.
 - Behind the nozzles stands the exhaust tunnel, as in a hush house (`TUNNEL`).
   Its inside is no baked material: `TunnelMaterial` works out its holes, its
   soot and its small lamps' pools from where a point is, without a texture, and
   lights it by the fire. `burnTunnel` is all that a frame costs it, a few
   numbers: how far the fire has gone in, so the ribs light up one after the
-  other, how strong it is, how hot the lip still is, and a clock.
+  other, how strong it is, how hot the lip still is, and a clock. A hole of its
+  liner is there whole or not at all, by where its middle is, or a rib cut teeth.
+- The two lamps over the frame light it, the lip and the floor before it by a
+  formula (`workLamps`): their baked light is in the hangar's lightmaps, which
+  each station's mood holds back.
 - Its lit mouth throws light on the jet and the floor, and its frame shades what
   is behind it (`mouthGlow`, `pastFrame`): both are inside `engineGlow`'s
   branch, so with the engines off no pixel pays for them.
@@ -203,12 +223,29 @@ the client: only the JSON it fetched is.
 - How the flames look is `plumeLook.ts`: aeronautic's numbers, and two of its
   shader hooks. One lays out the fire by itself, after photographs of engines in
   test cells: a body that fills its nozzle, blue-white with a hard edge where it
-  leaves, orange and torn by aeronautic's eddies farther on. In it are five
-  diamonds, each half as bright as the last or less, for them to be no string of
-  pearls; `breathe` spaces them by the reheat. The other shows the flame holder
+  leaves, its fuel's colour and torn by aeronautic's eddies farther on. It narrows
+  as it goes, for the two to stay two, and its threads both streak and tear it. In it
+  are diamonds, a small core in a glow without an edge (with one they were kites
+  laid on the flame), on a hot thread, each about half as bright as the last, for
+  them to be no string of pearls. More reheat has them farther apart, six
+  and not three, in a flame twice as long and less red. The other shows the flame holder
   up a nozzle, in place of a white disc. The
   march's noise goes from pixel to pixel only (`ditherScale: 0`), as
   `readPlumes` can even that out, and not the comb it makes from place to place.
+- What the engines burn is chosen at the bench (`useFuel`), pink until another is,
+  and only for the visit. `flameColors.ts` has one entry a fuel, with the colour
+  of all that is of the flame: the gas, its light on the hangar and on the jet,
+  its images in the paint and the floor, the steam. The shaders read them as
+  uniforms, and `FuelBlend` goes from one fuel to the next in half a second: no
+  new pipeline, and no React. What glows by its own heat has no part in it: the
+  liner, the lip and the pipes stay orange, and take the flame's colour only as
+  light on them. Yellow paint, on the rails and the stairs, is still yellow.
+- A flame is orange by its soot. Without soot there is only the gas's own light,
+  blue at the nozzle and violet round it, which is what the two "soot-free" fuels
+  are after. The magenta that the pink one ends in is taste, and no
+  fuel that is sold. AgX greys what is bright, so the pink's gas is
+  given a little less than no green, as the orange's light is no blue. A light
+  may have hardly any red: ask `strongestOf` whether there is one, not `x`.
 - Hot air shimmers as the overlay reads the flames' picture a little beside the
   point it draws (`shimmerAt`): one more read, and no pass. What is behind the air
   stands still, as the scene's picture would have to be copied for that. Not at
@@ -521,7 +558,7 @@ script into both pages, and it leaves itself out there. Page views and errors ar
 | `performance`                                                                   | By place: frames a second, the slowest hundredth, the worst frame. Only frames in a row count, as a still picture draws none |
 | `web-vital`                                                                     | Google's five measures of the page and their rating, text version too. Rybbit has its own only in its cloud                  |
 | `time-spent`, `visit-summary`                                                   | Seconds in each place, and the visit in one line                                                                             |
-| `engine`, `automatic-procedure`, `afterburner`                                  | Starts and stops, by hand or not                                                                                             |
+| `engine`, `automatic-procedure`, `afterburner`, `engine-fuel`                   | Starts and stops, by hand or not, and what they burn                                                                         |
 | `canopy`, `weapon-bay`, `jet-light`, `control-check`, `jet-side`, `bench-group` | What is tried of the jet                                                                                                     |
 | `store`, `loadout`                                                              | What is hung on it                                                                                                           |
 | `cockpit-page`, `cockpit-switch`, `radar-lock`, `keypad`, `ejected`             | What is tried in the seat                                                                                                    |

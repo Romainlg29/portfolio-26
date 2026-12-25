@@ -1,7 +1,8 @@
-import { Color, Group } from "three";
+import { Group } from "three";
 import { cos, sin, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { TUNNEL } from "@/hangar";
+import { flameColors } from "@/hangar/flameColors";
 import { clearOfTunnel } from "@/stage/clearOfTunnel";
 import { Puffs } from "@/stage/Puffs";
 
@@ -10,13 +11,16 @@ const EXIT_METERS = 7.21;
 /** The ring of water round the tunnel's mouth. */
 const SPRAY_RADIUS_METERS = 2.3;
 
+/** A third of a whole fire shows the steam as it is; less, less of it. */
+const STEAM_LIT_BY = 3;
+
 /** The steam of the spray ring, which the jet draws into the tunnel. */
 const createSteam = (): Puffs =>
   new Puffs({
     name: "Steam_Tunnel",
     count: 44,
     lifeSeconds: 0.95,
-    color: new Color(1, 0.42, 0.14),
+    color: flameColors.steam,
     cover: 0.15,
     isLit: true,
     clearanceAt: clearOfTunnel,
@@ -48,7 +52,7 @@ const createSparks = (): Puffs =>
     name: "Sparks_Nozzles",
     count: 36,
     lifeSeconds: 0.62,
-    color: new Color(14, 6.4, 2),
+    color: vec3(14, 6.4, 2),
     cover: 1,
     isLit: true,
     placeOf: ({ life, seeds: [across, up, speed, side] }) => {
@@ -81,12 +85,13 @@ export class TunnelPuffs {
   }
 
   /**
+   * @param warmth What the mouth gets of the flames, which light the steam
    * @param burst What the reheat's lighting adds, 0 to 1
    * @hot
    */
-  blow(reheatShare: number, burst: number, seconds: number): void {
+  blow(warmth: number, burst: number, seconds: number): void {
     this._steam.blow(
-      reheatShare > 0 ? 0.35 + 0.65 * reheatShare + burst * 1.6 : 0,
+      Math.min(1, warmth * STEAM_LIT_BY) * (0.35 + 0.65 * warmth + burst * 0.7),
       seconds,
     );
     this._sparks.blow(burst, seconds);

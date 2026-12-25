@@ -10,8 +10,9 @@ import {
   vec3,
 } from "three/tsl";
 import type { Node } from "three/webgpu";
+import { flameColors, strongestOf } from "./flameColors";
 import { FLAME, flameUniforms } from "./flameLines";
-import { pastHull } from "./hullShade";
+import { pastHull, pastNozzle } from "./hullShade";
 import { fireStrength, TUNNEL } from "./tunnelFire";
 
 const {
@@ -21,6 +22,8 @@ const {
 } = FLAME;
 /** The hot gas inside a nozzle, which its petals see. */
 const INSIDE_METERS = 0.75;
+/** Nearer to a flame's axis than this, what faces it is a nozzle's inside. */
+const INSIDE_RADIUS_METERS = 0.47;
 /** Nearer than this the light is as at this: a flame is no thread. */
 const FLAME_RADIUS_SQUARED = 0.1;
 /**
@@ -28,17 +31,21 @@ const FLAME_RADIUS_SQUARED = 0.1;
  * not to burn out, and is as it falls where there is little of it: one share
  * for all left the wings and the tails with a tenth of what they see.
  */
-const NEAR_LIMIT = 9;
+const NEAR_LIMIT = 40;
 /** What an eye that is used to the fire makes of it, on a paint so dark. */
-const NEAR_GAIN = 8;
-/** Less than no blue, for a grey paint not to make its orange a tan. */
-const NEAR_COLOR = vec3(1, 0.68, -0.8);
+const NEAR_GAIN = 4;
 /** A thick flame still lights a skin that a line would only graze, in metres. */
 const NEAR_THICKNESS = 0.45;
+/** Where a flame is white with heat, behind its exit, and how much more it gives. */
+const ROOT_METERS = 0.8;
+const ROOT_GAIN = 30;
 /** Of the fire's light, what the floor it lights sends up to the jet's belly. */
 const FLOOR_BOUNCE = 0.3;
-/** How far from the middle of that a half of it is left. */
-const FLOOR_REACH_SQUARED = 9;
+/** How far from the middle of that a quarter of it is left: none at the nose. */
+const FLOOR_REACH_SQUARED = 20;
+/** What the glow round a flame's root gives the skin just ahead of its nozzle. */
+const NACELLE_GLOW = 0.4;
+const NACELLE_METERS = 0.7;
 /** The jet hides its flames from what is ahead of it: slopes from its axis. */
 const HIDDEN_SLOPE = 0.1;
 const SEEN_SLOPE = 0.3;
@@ -51,7 +58,6 @@ const ROOM_BACK_METERS = 20;
 /** Past this a flame is in the exhaust tunnel, and lights nothing outside. */
 const LONGEST_METERS = TUNNEL.mouthMeters - EXIT_METERS - 0.2;
 /** What the tunnel's mouth throws back at the jet, and at the floor before it. */
-const MOUTH_COLOR = vec3(1, 0.27, 0.02);
 const MOUTH_STRENGTH = 30;
 /** As wide as the mouth is: nearer than this it is no point. */
 const MOUTH_SPREAD_SQUARED = 3.2;
@@ -73,7 +79,9 @@ type Shine = { color: Vector3; meters: number };
  * @hot
  */
 export const shineEngines = (left: Shine, right: Shine): void => {
-  const both = left.color.x + right.color.x;
+  const onLeft = Math.max(left.color.x, left.color.y, left.color.z);
+  const onRight = Math.max(right.color.x, right.color.y, right.color.z);
+  const both = onLeft + onRight;
 
   leftLight.value.copy(left.color);
   rightLight.value.copy(right.color);
@@ -84,23 +92,17 @@ export const shineEngines = (left: Shine, right: Shine): void => {
     LONGEST_METERS,
     Math.max(left.meters, right.meters),
   );
-  roomAside.value =
-    both > 0 ? (ASIDE_METERS * (right.color.x - left.color.x)) / both : 0;
+  roomAside.value = both > 0 ? (ASIDE_METERS * (onRight - onLeft)) / both : 0;
 };
 
 /** What comes up from the floor under the flames, which faces the sky. */
 const floorGlow = (place: Node<"vec3">, up: Node<"float">): Node<"vec3"> => {
   const away = place.z.sub(FLAME_MIDDLE_METERS);
   const apart = away.mul(away).add(place.x.mul(place.x));
+  const facingIt = up.oneMinus().mul(0.5);
+  const near = float(FLOOR_REACH_SQUARED).div(apart.add(FLOOR_REACH_SQUARED));
 
-  return roomLight.mul(
-    up
-      .oneMinus()
-      .mul(0.5)
-      .pow(2)
-      .mul(FLOOR_BOUNCE * FLOOR_REACH_SQUARED)
-      .div(apart.add(FLOOR_REACH_SQUARED)),
-  );
+  return roomLight.mul(facingIt.mul(near).pow(2).mul(FLOOR_BOUNCE));
 };
 
 /** How far a surface faces a flame as thick as it is, not as a thread. */
@@ -112,9 +114,19 @@ const thickened = (grazed: Node<"float">): Node<"float"> => {
     .select(grazed, part.mul(part).div(4 * NEAR_THICKNESS));
 };
 
+/**
+ * What the lip does not hide of the glow round a flame: the last of a nacelle
+ * is grazed by it, or it would be black beside the brightest thing there is.
+ */
+const nacelleGlow = (
+  ahead: Node<"float">,
+  squared: Node<"float">,
+): Node<"float"> =>
+  ahead.max(0).div(-NACELLE_METERS).exp().mul(NACELLE_GLOW).div(squared.add(1));
+
 /** The jet's own: bright without burning out, and soft where it is grazed. */
 const heldBack = (light: Node<"vec3">): Node<"vec3"> =>
-  light.mul(NEAR_COLOR).div(light.x.div(NEAR_LIMIT).add(1));
+  light.mul(flameColors.onPaint).div(strongestOf(light).div(NEAR_LIMIT).add(1));
 
 /** The part of a line of light past a point that reaches across, and along. */
 const beyond = (ahead: Node<"float">, apartSquared: Node<"float">) =>
@@ -126,24 +138,12 @@ const mouthGlow = (place: Node<"vec3">, facing: Node<"vec3">): Node<"vec3"> => {
   const squared = dot(to, to).toVar();
   const facingEach = to.z.max(0).mul(dot(to, facing).max(0)).div(squared);
 
-  return MOUTH_COLOR.mul(
+  return flameColors.mouth.mul(
     facingEach
       .div(squared.add(MOUTH_SPREAD_SQUARED))
       .mul(fireStrength)
       .mul(MOUTH_STRENGTH),
   );
-};
-
-/** What a point ahead of the nozzles sees of the flames past the jet. */
-const pastNozzle = (
-  apartSquared: Node<"float">,
-  from: Node<"float">,
-): Node<"float"> => {
-  const slope = apartSquared.sqrt().div(from.add(1).max(0.01));
-
-  return from
-    .lessThan(-1)
-    .select(1, smoothstep(HIDDEN_SLOPE, SEEN_SLOPE, slope));
 };
 
 /** What the walls send back of both, on the jet from behind it only. */
@@ -188,12 +188,103 @@ const pastFrame = (place: Node<"vec3">): Node<"float"> => {
   return behind.greaterThan(0).select(isOutside, 1);
 };
 
+/** The light of a line along the jet on a surface, as it is seen from there. */
+type Line = {
+  /** Its ends, from the point on, along the jet */
+  from: Node<"float">;
+  to: Node<"float">;
+  apartSquared: Node<"float">;
+  /** How far its axis stands over the surface's plane, straight across */
+  over: Node<"float">;
+  facingAft: Node<"float">;
+};
+
+/** What a real line gives a surface that faces it, summed along it. */
+const lineGlow = (line: Line): Node<"float"> => {
+  const { from, to, apartSquared, over, facingAft } = line;
+  const near = beyond(from, apartSquared).toVar();
+  const far = beyond(to, apartSquared).toVar();
+  const across = to.mul(far).sub(from.mul(near)).div(apartSquared);
+
+  return over
+    .mul(across)
+    .add(facingAft.mul(near.sub(far)))
+    .max(0);
+};
+
+/** The flames on the room, as one, with the shade of the tunnel's frame. */
+const roomGlow = (place: Node<"vec3">, facing: Node<"vec3">): Node<"vec3"> => {
+  const aside = place.x.sub(roomAside);
+  const up = place.y.sub(HEIGHT_METERS);
+  const from = place.z.negate().add(EXIT_METERS).toVar();
+  const apartSquared = aside
+    .mul(aside)
+    .add(up.mul(up))
+    .add(FLAME_RADIUS_SQUARED)
+    .toVar();
+  const slope = apartSquared.sqrt().div(from.add(1).max(0.01));
+  const seen = from
+    .lessThan(-1)
+    .select(1, smoothstep(HIDDEN_SLOPE, SEEN_SLOPE, slope));
+  const direct = lineGlow({
+    from,
+    to: from.add(roomMeters),
+    apartSquared,
+    over: facing.x.mul(aside).add(facing.y.mul(up)).negate(),
+    facingAft: facing.z,
+  });
+
+  return roomLight
+    .mul(direct.mul(seen).mul(pastFrame(place)))
+    .add(returnedGlow(place, facing.z, false))
+    .add(mouthGlow(place, facing));
+};
+
+/** The nearer flame on the jet, cut off by its nozzle, and the mouth's fire. */
+const jetGlow = (place: Node<"vec3">, facing: Node<"vec3">): Node<"vec3"> => {
+  const isRight = place.x.greaterThan(0);
+  const light = vec3(isRight.select(rightLight, leftLight));
+  const lengthMeters = float(isRight.select(rightMeters, leftMeters));
+  const aside = place.x.sub(isRight.select(ASIDE_METERS, -ASIDE_METERS));
+  const up = place.y.sub(HEIGHT_METERS);
+  const squared = aside.mul(aside).add(up.mul(up)).toVar();
+  const apart = squared.sqrt().toVar();
+  const over = facing.x.mul(aside).add(facing.y.mul(up)).negate().toVar();
+  const ahead = place.z.negate().add(EXIT_METERS).toVar();
+  const isInNozzle = apart
+    .lessThan(INSIDE_RADIUS_METERS)
+    .and(over.greaterThan(0));
+  const to = ahead.add(lengthMeters).toVar();
+  const from = isInNozzle
+    .select(ahead.sub(INSIDE_METERS), pastNozzle(place, apart, facing.y))
+    .min(to);
+  const fromRoot = ahead.add(ROOT_METERS);
+  const root = float(ROOT_GAIN)
+    .div(squared.add(fromRoot.mul(fromRoot)).add(1))
+    .add(1);
+  const direct = lineGlow({
+    from: from.toVar(),
+    to,
+    apartSquared: squared.add(FLAME_RADIUS_SQUARED).toVar(),
+    over: thickened(over),
+    facingAft: facing.z,
+  });
+
+  return heldBack(
+    light
+      .mul(direct.mul(root).mul(NEAR_GAIN).add(nacelleGlow(ahead, squared)))
+      .add(returnedGlow(place, facing.z, true))
+      .add(mouthGlow(place, facing).mul(pastHull(place, facing)))
+      .add(floorGlow(place, facing.y)),
+  );
+};
+
 /**
  * What the flames light, each a line of light behind its nozzle, worked out
- * whole and with no shadow: a surface facing them takes what a real line gives.
+ * whole: a surface facing them takes what a real line gives.
  * @param facing Which way the surface faces, in the scene
- * @param isNear Whether it is the jet: it tells one flame from the other, and
- * sees into the nozzles
+ * @param isNear Whether it is the jet: it tells one flame from the other, sees
+ * into the nozzles, and lies in their shade
  */
 export const engineGlow = (
   facing: Node<"vec3">,
@@ -203,53 +294,11 @@ export const engineGlow = (
     const lit = vec3(0).toVar();
 
     // Read before the branch, where it is still the same for all
-    const { x, y, z } = facing.toVar();
+    const faced = facing.toVar();
     const place = positionWorld.toVar();
 
-    If(roomLight.x.greaterThan(0), () => {
-      const isRight = place.x.greaterThan(0);
-      const light = isNear
-        ? vec3(isRight.select(rightLight, leftLight))
-        : roomLight;
-      const lengthMeters = isNear
-        ? float(isRight.select(rightMeters, leftMeters))
-        : roomMeters;
-      const aside = isNear
-        ? place.x.abs().sub(ASIDE_METERS)
-        : place.x.sub(roomAside);
-      const turned = isNear ? x.mul(place.x.sign()) : x;
-      const up = place.y.sub(HEIGHT_METERS);
-      const apart = aside
-        .mul(aside)
-        .add(up.mul(up))
-        .add(FLAME_RADIUS_SQUARED)
-        .toVar();
-      const from = place.z
-        .negate()
-        .add(EXIT_METERS - (isNear ? INSIDE_METERS : 0))
-        .toVar();
-      const to = place.z.negate().add(EXIT_METERS).add(lengthMeters).toVar();
-      const near = beyond(from, apart).toVar();
-      const far = beyond(to, apart).toVar();
-      const across = to.mul(far).sub(from.mul(near)).div(apart);
-      const grazed = turned.mul(aside).add(y.mul(up)).negate();
-      const toFlame = isNear ? thickened(grazed.toVar()) : grazed;
-      const direct = toFlame
-        .mul(across)
-        .add(z.mul(near.sub(far)))
-        .max(0);
-      const seen = pastNozzle(apart, from);
-      const kept = isNear ? float(NEAR_GAIN) : pastFrame(place);
-      const all = light
-        .mul(direct.mul(seen).mul(kept))
-        .add(returnedGlow(place, z, isNear))
-        .add(
-          isNear
-            ? mouthGlow(place, facing).mul(pastHull(place, facing))
-            : mouthGlow(place, facing),
-        );
-
-      lit.assign(isNear ? heldBack(all.add(floorGlow(place, y))) : all);
+    If(strongestOf(roomLight).greaterThan(0), () => {
+      lit.assign(isNear ? jetGlow(place, faced) : roomGlow(place, faced));
     });
 
     return lit;

@@ -1,6 +1,7 @@
 import { abs, float, mix, sin, smoothstep, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import type { TunnelPlace } from "./TunnelMaterial";
+import { TUNNEL } from "./tunnelFire";
 
 /** The lip's sections, whose joints are under straps that the model has. */
 const SECTIONS = 16;
@@ -33,6 +34,14 @@ const toJoint = (
   apartRadians: number,
 ): Node<"float"> =>
   angle.div(apartRadians).fract().sub(0.5).mul(apartRadians).mul(radius);
+
+/** How far round the liner an angle is from the nearest strap, in metres. */
+export const toSplice = (angle: Node<"float">): Node<"float"> =>
+  angle
+    .div(SPLICE_RADIANS)
+    .fract()
+    .sub(0.5)
+    .mul(SPLICE_RADIANS * TUNNEL.radiusMeters);
 
 /** Where the lip's own straps are. */
 const strapAt = (place: TunnelPlace): Node<"float"> =>

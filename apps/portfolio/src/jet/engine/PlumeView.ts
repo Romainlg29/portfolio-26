@@ -38,6 +38,7 @@ import {
   type WebGPURenderer,
 } from "three/webgpu";
 import { deepenOrange } from "@/hangar";
+import { strongestOf } from "@/hangar/flameColors";
 import { flameDepth } from "./flameDepth";
 
 /** Mipmaps up a flame is read again, for what an eye or a lens spreads. */
@@ -168,7 +169,9 @@ const shimmerAt = (
   place: Node<"vec2">,
   seconds: Node<"float">,
 ): Node<"vec2"> => {
-  const warmth = texture(picture, place).level(float(HOT_AIR_LEVEL)).r;
+  const warmth = strongestOf(
+    texture(picture, place).level(float(HOT_AIR_LEVEL)).rgb,
+  );
   const heat = warmth.div(warmth.add(0.4));
   // As high as it is wide, whatever the window's shape
   const at = place.mul(vec2(screenSize.x.div(screenSize.y), 1));

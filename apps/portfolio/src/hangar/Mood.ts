@@ -16,6 +16,8 @@ type Shares = {
   room: number;
   /** Of the glow of the air under the strips */
   haze: number;
+  /** Of the work lamps before the exhaust tunnel */
+  lamps: number;
 };
 
 /** Enough light to trace the jet, and to tell its flank from its belly. */
@@ -25,6 +27,7 @@ const SILHOUETTE: Shares = {
   bounce: 0.14,
   room: 1,
   haze: 1,
+  lamps: 0.3,
 };
 /** Its dark side can be read, before walls that are no brighter than it. */
 const AT_WORK: Shares = {
@@ -33,6 +36,7 @@ const AT_WORK: Shares = {
   bounce: 0.25,
   room: 0.35,
   haze: 0.35,
+  lamps: 1,
 };
 /** Eyes used to the dark see the walls. The haze is a card by the seat. */
 const FROM_THE_SEAT: Shares = {
@@ -41,6 +45,7 @@ const FROM_THE_SEAT: Shares = {
   bounce: 0.06,
   room: 18,
   haze: 0,
+  lamps: 0.5,
 };
 
 /** Against the day, whose gap gives it a rim. */
@@ -50,6 +55,7 @@ const BY_DAY: Shares = {
   bounce: 0.03,
   room: 1,
   haze: 1,
+  lamps: 0.3,
 };
 
 const MOODS: Readonly<Partial<Record<StationName, Shares>>> = {
@@ -58,8 +64,8 @@ const MOODS: Readonly<Partial<Record<StationName, Shares>>> = {
   doors: BY_DAY,
 };
 
-const inOrder = ({ shine, glow, bounce, room, haze }: Shares) =>
-  [shine, glow, bounce, room, haze] as const;
+const inOrder = ({ shine, glow, bounce, room, haze, lamps }: Shares) =>
+  [shine, glow, bounce, room, haze, lamps] as const;
 
 /** The light of each station, and the turn from one to the next. */
 export class Mood {
@@ -68,6 +74,7 @@ export class Mood {
   readonly bounce = uniform(SILHOUETTE.bounce);
   readonly room = uniform(SILHOUETTE.room);
   readonly haze = uniform(SILHOUETTE.haze);
+  readonly lamps = uniform(SILHOUETTE.lamps);
 
   protected readonly _uniforms = [
     this.shine,
@@ -75,6 +82,7 @@ export class Mood {
     this.bounce,
     this.room,
     this.haze,
+    this.lamps,
   ];
   protected readonly _spring = new Spring(this._uniforms.length, STIFFNESS);
   protected _hasStarted = false;

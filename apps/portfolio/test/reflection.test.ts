@@ -58,6 +58,23 @@ describe("the floor's reflection", () => {
     expectMirrored(cameras[1]!, atDesk);
   });
 
+  it("says how steeply it is looked at, for its blur to be as wide", () => {
+    const { renderer } = createRenderer();
+    const reflection = new PlanarReflection(FLOOR, 0.5);
+    const from = (heightMeters: number): number => {
+      const eye = new Vector3(0, jet.y + heightMeters, -13);
+
+      reflection.update(renderer, new Scene(), createCamera(eye, jet));
+
+      return reflection.steepness;
+    };
+
+    expect(from(0)).toBeCloseTo(0, 5);
+    expect(from(12)).toBeGreaterThan(0.6);
+    // Looked up from below the jet, it is no steeper than level
+    expect(from(-2)).toBe(0);
+  });
+
   it("is drawn again only when something moved", () => {
     const { renderer, cameras } = createRenderer();
     const reflection = new PlanarReflection(FLOOR, 0.5);

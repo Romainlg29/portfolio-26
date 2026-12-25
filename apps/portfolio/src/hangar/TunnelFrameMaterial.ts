@@ -20,10 +20,12 @@ import {
 } from "three/tsl";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { engineGlow } from "./engineGlow";
+import { strongestOf } from "./flameColors";
 import { litFrame } from "./frameGlow";
 import type { Lighting } from "./Lighting";
 import { reflectanceOf } from "./reflectance";
 import { TUNNEL } from "./tunnelFire";
+import { workLight } from "./workLamps";
 
 /** Where `tools/hangar`'s `tunnel_art` lays its picture over the front. */
 const PLATE = {
@@ -139,9 +141,9 @@ export class TunnelFrameMaterial extends MeshBasicNodeMaterial {
       .mul(mix(float(1), shade.mul(2.3).add(stencil), share));
     const paint = mix(steel, YELLOW.mul(shade.mul(2)), yellow).toVar();
     const relief = dot(normal, TO_LAMPS).max(0).div(TO_PLATE);
-    const baked = (lighting.lightOn(source.name) ?? vec3(0)).mul(
-      mix(float(1), relief.min(3), share),
-    );
+    const baked = (lighting.lightOn(source.name) ?? vec3(0))
+      .mul(mix(float(1), relief.min(3), share))
+      .add(workLight(positionWorld, normal).mul(lighting.mood.lamps));
     const toEye = positionViewDirection
       .transformDirection(cameraWorldMatrix)
       .toVar();
@@ -161,7 +163,7 @@ export class TunnelFrameMaterial extends MeshBasicNodeMaterial {
     this.fragmentNode = Fn(() => {
       const fire = vec3(flames).toVar();
 
-      If(fire.x.greaterThan(0), () => {
+      If(strongestOf(fire).greaterThan(0), () => {
         fire.assign(litFrame(fire, positionWorld, normal));
       });
 

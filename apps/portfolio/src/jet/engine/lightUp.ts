@@ -56,8 +56,11 @@ export class LightUp {
     return burstAt(this.secondsLit);
   }
 
-  /** @hot */
-  step(deltaSeconds: number, reheatShare: number): void {
+  /**
+   * @param warmth What the lip gets of the flames, about 1 at most
+   * @hot
+   */
+  step(deltaSeconds: number, reheatShare: number, warmth = reheatShare): void {
     const isBurning = reheatShare > 0;
 
     this.secondsLit += deltaSeconds;
@@ -70,17 +73,17 @@ export class LightUp {
     }
     this._wasBurning = isBurning;
 
-    const seconds =
-      reheatShare > this.heatShare ? HEATS_SECONDS : COOLS_SECONDS;
+    const heat = Math.min(1, warmth);
+    const seconds = heat > this.heatShare ? HEATS_SECONDS : COOLS_SECONDS;
 
     this.heatShare +=
-      (reheatShare - this.heatShare) * (1 - Math.exp(-deltaSeconds / seconds));
+      (heat - this.heatShare) * (1 - Math.exp(-deltaSeconds / seconds));
     if (!isBurning && this.heatShare < COLD) this.heatShare = 0;
   }
 
   /** As it is once all has settled, for who asked for less motion. */
-  settle(reheatShare: number): void {
+  settle(reheatShare: number, warmth = reheatShare): void {
     this.secondsLit = Number.POSITIVE_INFINITY;
-    this.heatShare = reheatShare;
+    this.heatShare = Math.min(1, warmth);
   }
 }

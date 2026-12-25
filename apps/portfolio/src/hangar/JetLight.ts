@@ -19,7 +19,7 @@ const STRIPS_BY_DAY = 0.2;
 const SHADE_UNDER = 0.9;
 
 /** Of the strips' light, what an eye loses that has the reheat before it. */
-const DAZZLED = 0.6;
+const DAZZLED = 0.25;
 
 /**
  * The light on the jet: the hangar's, held back for it to be a silhouette, a
