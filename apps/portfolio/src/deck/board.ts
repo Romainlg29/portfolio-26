@@ -15,6 +15,7 @@ export type PictureName =
   | "rookie"
   | "veteran"
   | "ace"
+  | "ai"
   | "dogfight"
   | "bvr"
   | "day"

@@ -405,7 +405,7 @@ export type Side = z.infer<typeof side>;
 export type SeenJet = z.infer<typeof seenJet>;
 export type OtherJet = z.infer<typeof otherJet>;
 export type MissileKind = z.infer<typeof missileKind>;
-export type Skill = "rookie" | "veteran" | "ace";
+export type Skill = "rookie" | "veteran" | "ace" | "ai";
 /** What there is to do in the playground: nothing but flying, or a target. */
 export type Drill = "free" | "drones" | "bandit";
 

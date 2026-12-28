@@ -9,6 +9,7 @@ mod hands;
 pub mod lobby;
 mod news;
 pub mod notices;
+pub mod pilot;
 mod protocol;
 mod queue;
 mod rating;

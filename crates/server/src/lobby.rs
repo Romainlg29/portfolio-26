@@ -10,7 +10,7 @@ use crate::rooms::{ListedRoom, Party, RoomError, Rooms, Terms};
 use crate::stakes::Stakes;
 use combat::arms::Arms;
 use combat::battle::Battle;
-use combat::bot::{Bot, Skill};
+use combat::bot::{Bot, Network, Skill};
 use combat::fight::{Fight, Side};
 use combat::loadout::Loadout;
 use combat::sky::Sky;
@@ -59,6 +59,8 @@ struct Inner {
     notices: Notices,
     /// Those of every fight
     arms: Arms,
+    /// What the trained bot flies by. Without one it flies as an ace does
+    pilot: Option<Arc<Network>>,
     /// Counts connections and fights, so that each has a number of its own
     numbers: AtomicU64,
     /// True once the server stops
@@ -147,6 +149,7 @@ impl Lobby {
             guard,
             notices,
             arms: Arms::default(),
+            pilot: crate::pilot::built_in(),
             numbers: AtomicU64::new(1),
             is_closed: watch::Sender::new(false),
         }))
@@ -157,6 +160,23 @@ impl Lobby {
         Arc::get_mut(&mut self.0).expect("the lobby is already shared").arms = arms;
 
         self
+    }
+
+    /// With another trained bot than the one that the server was built with.
+    pub fn with_pilot(mut self, pilot: Arc<Network>) -> Self {
+        Arc::get_mut(&mut self.0).expect("the lobby is already shared").pilot = Some(pilot);
+
+        self
+    }
+
+    /// A bot of that skill, the trained one with what it flies by.
+    fn bot(&self, side: Side, skill: Skill) -> Bot {
+        let bot = Bot::new(side, skill, rand::random());
+
+        match &self.0.pilot {
+            Some(network) if skill == Skill::Ai => bot.with_network(network.clone()),
+            _ => bot,
+        }
     }
 
     fn new_fight(&self, battle: Battle, sky: Sky, loadouts: [Loadout; 2]) -> Fight {
@@ -263,9 +283,10 @@ impl Lobby {
         }
 
         let line = hall.lines.get(&pilot.id).cloned().ok_or(Refusal::Unavailable)?;
+        let name = if skill == Skill::Ai { "AI".to_owned() } else { format!("{skill:?}") };
         let bot = Contender::Bot {
-            bot: Box::new(Bot::new(Side::Two, skill, rand::random())),
-            callsign: format!("Simulator, {skill:?}"),
+            bot: Box::new(self.bot(Side::Two, skill)),
+            callsign: format!("Simulator, {name}"),
         };
         let contenders = vec![Contender::Pilot { pilot, line }, bot];
         let fight = self.new_fight(battle, sky, [loadout, Loadout::default()]);
@@ -390,7 +411,7 @@ impl Lobby {
                         bots += 1;
 
                         Contender::Bot {
-                            bot: Box::new(Bot::new(side, terms.skill, rand::random())),
+                            bot: Box::new(self.bot(side, terms.skill)),
                             callsign: format!("{:?} {bots}", terms.skill),
                         }
                     }

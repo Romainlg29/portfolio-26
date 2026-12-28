@@ -271,10 +271,10 @@ describe("the questions on the way to a fight", () => {
   it("lead to every fight there is, and to each only once", () => {
     const wishes = wishesFrom("home");
 
-    // Two battles against four and three drills, each under four skies, two
+    // Two battles against five and three drills, each under four skies, two
     // ranked battles, whose sky is drawn, and a friend's code
-    expect(new Set(wishes).size).toBe(47);
-    expect(wishes).toHaveLength(47);
+    expect(new Set(wishes).size).toBe(55);
+    expect(wishes).toHaveLength(55);
     expect(wishes).not.toContain("null");
   });
 

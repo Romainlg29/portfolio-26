@@ -47,6 +47,7 @@ type Exports = {
   record: () => number;
   file: () => number;
   make_file: (bytes: number) => number;
+  learn: () => number;
   open_recording: () => number;
   show_frame: (frame: number, isSideTwo: boolean) => number;
 };
@@ -95,7 +96,7 @@ const NUMBERS = 54;
 const STILL_AIR = -1;
 /** As in `crates/combat/src/ground.rs`. */
 const HEIGHT_STEP_METERS = 2;
-const SKILLS: readonly Skill[] = ["rookie", "veteran", "ace"];
+const SKILLS: readonly Skill[] = ["rookie", "veteran", "ace", "ai"];
 const BATTLES: readonly Battle[] = ["dogfight", "bvr"];
 const DRILLS: readonly Drill[] = ["free", "drones", "bandit"];
 const MOST_SEEDS = 2 ** 32;
@@ -403,6 +404,18 @@ export class Rules {
       this._exports.file(),
       bytes,
     ).slice();
+  }
+
+  /**
+   * Takes in what the trained bot flies by. Returns false for a model that these rules
+   * cannot fly: that bot then flies as an ace does.
+   */
+  learn(model: Uint8Array): boolean {
+    const at = this._exports.make_file(model.length);
+
+    new Uint8Array(this._exports.memory.buffer, at, model.length).set(model);
+
+    return this._exports.learn() !== 0;
   }
 
   /** Opens a recording, for `showFrame`. Returns how many frames it has. */

@@ -6,7 +6,7 @@
 use combat::airframe::{Airframe, PARTS, SYSTEMS};
 use combat::arms::Arms;
 use combat::battle::Battle;
-use combat::bot::{Bot, Skill};
+use combat::bot::{Bot, Network, Skill};
 use combat::drone::Drone;
 use combat::fight::{Ending, Event, Fight, STEP_SECONDS, Side};
 use combat::ground::{Ground, MAP_METERS, Square};
@@ -20,6 +20,7 @@ use combat::wind::Winds;
 use glam::{Quat, Vec3};
 use serde::Serialize;
 use std::cell::RefCell;
+use std::sync::Arc;
 
 const TEXT_BYTES: usize = 16 * 1024;
 
@@ -155,10 +156,10 @@ struct End {
 }
 
 impl Training {
-    fn new(loadout: Loadout, skill: Skill, battle: Battle, sky: Sky, seed: u64) -> Self {
+    fn new(loadout: Loadout, bot: Bot, battle: Battle, sky: Sky, seed: u64) -> Self {
         Self {
             fight: Fight::of(battle, [loadout, Loadout::default()], seed).under(sky).in_wind().recorded(),
-            foe: Some(Foe::Bot(Bot::new(Side::Two, skill, seed.wrapping_add(1)))),
+            foe: Some(Foe::Bot(bot)),
         }
     }
 
@@ -205,6 +206,8 @@ struct Page {
     /// The wind along the world's axes, then how strong its gusts are
     air: Box<[f32; 4]>,
     reach_finder: Option<ReachFinder>,
+    /// What the trained bot flies by, once the page has handed it in
+    network: Option<Arc<Network>>,
 }
 
 impl Page {
@@ -243,6 +246,7 @@ thread_local! {
         shot: Box::default(),
         air: Box::default(),
         reach_finder: None,
+        network: None,
     });
 }
 
@@ -401,8 +405,19 @@ fn sky_at(place: u32) -> Sky {
     Sky::ALL.get(place as usize).copied().unwrap_or_default()
 }
 
+/// Takes the model in the file for the trained bot, and lets go of the file. Returns
+/// whether it can be flown: else that bot flies as an ace does.
+#[unsafe(no_mangle)]
+extern "C" fn learn() -> bool {
+    with_page(|page| {
+        page.network = Network::read(&std::mem::take(&mut page.file)).ok().map(Arc::new);
+
+        page.network.is_some()
+    })
+}
+
 /// Begins a fight against a bot, with the load in the text. `skill` counts up from the
-/// rookie, `seed` is a whole number, and `battle` is 0 for a dogfight and 1 for one
+/// rookie to the ace, and then comes the trained one, `seed` is a whole number, and `battle` is 0 for a dogfight and 1 for one
 /// beyond visual range. `sky` is a place in `Sky::ALL`.
 #[unsafe(no_mangle)]
 extern "C" fn train(bytes: usize, skill: u32, seed: f64, battle: u32, sky: u32) {
@@ -410,11 +425,19 @@ extern "C" fn train(bytes: usize, skill: u32, seed: f64, battle: u32, sky: u32) 
         let skill = match skill {
             0 => Skill::Rookie,
             1 => Skill::Veteran,
-            _ => Skill::Ace,
+            2 => Skill::Ace,
+            _ => Skill::Ai,
         };
+        let mut bot = Bot::new(Side::Two, skill, (seed as u64).wrapping_add(1));
+
+        if skill == Skill::Ai
+            && let Some(network) = &page.network
+        {
+            bot = bot.with_network(network.clone());
+        }
 
         page.training =
-            Some(Training::new(page.read_loadout(bytes), skill, battle_at(battle), sky_at(sky), seed as u64));
+            Some(Training::new(page.read_loadout(bytes), bot, battle_at(battle), sky_at(sky), seed as u64));
     });
 }
 

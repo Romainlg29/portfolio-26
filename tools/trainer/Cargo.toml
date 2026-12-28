@@ -1,0 +1,27 @@
+# Its own workspace: what it takes to train is no part of what the server and the page are
+# built from, and cannot change the rules that they fly by.
+[workspace]
+
+[package]
+name = "trainer"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+burn = { version = "=0.22.1", default-features = false, features = [
+  "std",
+  "optim",
+  "flex",
+  "simd",
+  "rayon",
+] }
+combat = { path = "../../crates/combat" }
+glam = { version = "0.34", features = ["libm", "scalar-math"] }
+
+[features]
+# Learns on the graphics card: Metal on a Mac, DirectX or Vulkan on Windows
+gpu = ["burn/wgpu"]
+
+[profile.release]
+lto = "thin"
