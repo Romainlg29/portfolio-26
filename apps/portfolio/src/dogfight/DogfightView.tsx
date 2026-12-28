@@ -91,7 +91,7 @@ const Jets: FC<{
   </>
 );
 
-/** What is laid over the picture: in the hangar's frame, the menu comes first. */
+/** What is laid over the picture: the menu itself is on a screen in it. */
 const Laid: FC<{ dogfight: Dogfight; isReady: boolean }> = ({
   dogfight,
   isReady,
@@ -107,7 +107,7 @@ const Laid: FC<{ dogfight: Dogfight; isReady: boolean }> = ({
           <MouseHint />
         </>
       )}
-      {(isReady || !isFlight) && <Menu dogfight={dogfight} />}
+      <Menu dogfight={dogfight} />
       {!isReady && <Loading />}
     </>
   );

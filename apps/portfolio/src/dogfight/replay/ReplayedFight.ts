@@ -12,7 +12,7 @@ import type { FightEvent } from "../net/messages";
 import type { RecordedFrame } from "./Recording";
 
 /** After the end, to see it go down. */
-export const AFTERMATH_SECONDS = 7;
+export const AFTERMATH_SECONDS = 6;
 
 export type ReplayListener = {
   /** What was in the air before is not of this showing. */
@@ -58,6 +58,8 @@ export class ReplayedFight implements ShownFight {
     after: RecordedFrame,
     share: number,
   ): void {
+    const length = after.seconds - before.seconds;
+
     for (const id of this._missiles.keys()) {
       if (!before.missileOf(id)) this._missiles.delete(id);
     }
@@ -70,6 +72,8 @@ export class ReplayedFight implements ShownFight {
       shown.follower.position.copy(position);
       shown.follower.velocity.copy(velocity);
       if (next) shown.follower.position.lerp(next.position, share);
+      // It ends before the next frame, and does not wait there until then
+      else shown.follower.position.addScaledVector(velocity, share * length);
     }
   }
 

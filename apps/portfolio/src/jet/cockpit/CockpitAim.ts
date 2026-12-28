@@ -1,4 +1,14 @@
-import { MathUtils, type Object3D, type PerspectiveCamera } from "three";
+import {
+  Box3,
+  type Intersection,
+  MathUtils,
+  Matrix4,
+  type Object3D,
+  type PerspectiveCamera,
+  Ray,
+  type Raycaster,
+  Vector3,
+} from "three";
 import { CONSOLE_WIDTH, type Region } from "@/consoles/regions";
 import { playCue } from "@/sound/cues";
 import { PANEL_AT } from "@/sound/places";
@@ -17,12 +27,38 @@ import { useCockpit } from "./useCockpit";
 /** The least a target is across, for a mouse and for a finger. */
 const MOUSE_PIXELS = 20;
 const FINGER_PIXELS = 44;
+/** How much larger than itself a control is to a hand that reaches for it. */
+const HAND_METERS = 0.008;
+
+const inverse = new Matrix4();
+const inNode = new Ray();
+const grown = new Box3();
+const hit = new Vector3();
 
 /** A place of the picture, in pixels from its corner. */
 export type Point = { x: number; y: number };
 
 /** What there is at a place: a control, or a point of a screen, or neither. */
 export type Aimed = { control: Control | null; point: ScreenPoint | null };
+
+/** What a hand's ray meets, and how far off, in metres. To be written into. */
+export type Reached = {
+  control: Control | null;
+  /** The point of a screen, when it is no control: `spot`, or null */
+  point: ScreenPoint | null;
+  readonly spot: ScreenPoint;
+  distance: number;
+};
+
+/** One that nothing was written into yet. */
+export const createReached = (): Reached => ({
+  control: null,
+  point: null,
+  spot: { screen: null as never, across: 0, down: 0 },
+  distance: 0,
+});
+
+const met: Intersection[] = [];
 
 /**
  * Finds what is at a place of the picture, in the hangar and in the air. It
@@ -74,6 +110,63 @@ export class CockpitAim {
     const id = under ?? (point ? null : pickNear(pickables, x, y, size));
 
     return { control: id === null ? null : controlNamed(id), point };
+  }
+
+  /**
+   * The nearest control or point of a screen on a ray, no farther than its far,
+   * whatever the camera sees: what a hand reaches in a headset.
+   * @returns Whether there is something, which is written into `into`
+   * @hot
+   */
+  reachAlong(raycaster: Raycaster, into: Reached): boolean {
+    into.control = null;
+    into.point = null;
+    into.distance = raycaster.far;
+    for (const id of this._nodes.keys()) this._meetControl(id, raycaster, into);
+    for (const screen of this._screens) {
+      met.length = 0;
+
+      const hit = raycaster.intersectObject(screen.mesh, false, met)[0];
+
+      if (!hit?.uv || hit.distance > into.distance) continue;
+      // A bare patch of glass must not take the trigger from the gun
+      if (!screen.console.regionAt(hit.uv.x, hit.uv.y)) continue;
+
+      into.control = null;
+      into.spot.screen = screen;
+      into.spot.across = hit.uv.x;
+      into.spot.down = hit.uv.y;
+      into.point = into.spot;
+      into.distance = hit.distance;
+    }
+
+    return into.control !== null || into.point !== null;
+  }
+
+  /** @hot */
+  protected _meetControl(
+    id: ControlId,
+    raycaster: Raycaster,
+    into: Reached,
+  ): void {
+    const node = this._nodes.get(id)!;
+    const box = isCovered(id) ? null : touchBoxOf(node);
+
+    if (!box) return;
+
+    inverse.copy(node.matrixWorld).invert();
+    inNode.copy(raycaster.ray).applyMatrix4(inverse);
+    grown.copy(box).expandByScalar(HAND_METERS);
+    if (!inNode.intersectBox(grown, hit)) return;
+
+    const distance = hit
+      .applyMatrix4(node.matrixWorld)
+      .distanceTo(raycaster.ray.origin);
+
+    if (distance > into.distance) return;
+
+    into.control = controlNamed(id);
+    into.distance = distance;
   }
 
   screenPoint({ x, y }: Point): ScreenPoint | null {

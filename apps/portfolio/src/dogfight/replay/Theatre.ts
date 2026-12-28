@@ -22,6 +22,8 @@ import { useFlightReplay } from "./useFlightReplay";
 const STARTS_AFTER_SECONDS = 2.2;
 /** Shorter ones show nothing. */
 const FEWEST_FRAMES = 45;
+/** The debrief is not kept waiting any longer. */
+const END_SEEN = { isEndSeen: true };
 
 export type TheatreListener = Partial<
   ReplayListener & {
@@ -29,18 +31,6 @@ export type TheatreListener = Partial<
     onLand: (falling: Falling) => void;
   }
 >;
-
-/** How far the debrief moves the middle of what is left of the picture. */
-const readRoom = (): { right: number; down: number } => {
-  const panel = document.querySelector(".debrief")?.getBoundingClientRect();
-
-  if (!panel) return { right: 0, down: 0 };
-
-  // A sheet from the lower edge, or a panel at the left
-  return panel.width >= innerWidth
-    ? { right: 0, down: -(innerHeight - panel.top) / 2 }
-    : { right: panel.right / 2, down: 0 };
-};
 
 /**
  * What the scene shows: the fight that is on, or once a jet was lost, its last
@@ -66,6 +56,8 @@ export class Theatre {
   /** What the camera was last told to stay clear of, and in which window */
   protected _room = { width: 0, height: 0, covered: 0 };
   protected _untilReplay = 0;
+  /** What went by for the visitor, while a replay is slower or waits */
+  protected _handSeconds = 0;
   /** How fast time goes by in what is shown: slower in a replay, 0 while it waits */
   pace = 1;
 
@@ -100,6 +92,11 @@ export class Theatre {
 
   get isReplaying(): boolean {
     return this._replaying !== null;
+  }
+
+  /** Whether the picture is not from the visitor's seat. */
+  get isOutside(): boolean {
+    return this.isReplaying || this._combat.missileWatch.watched !== null;
   }
 
   get shown(): ShownFight {
@@ -141,10 +138,13 @@ export class Theatre {
         onEvent: (event) =>
           this._tell(seenFrom(event, this._film.side, this._combat.side)),
       }),
-      useFlightReplay.subscribe(({ followed, shot }, before) => {
-        if (followed !== before.followed || shot !== before.shot) {
-          this._camera.cut();
-        }
+      useFlightReplay.subscribe(({ followed, missile, shot }, before) => {
+        const isAsBefore =
+          followed === before.followed &&
+          missile === before.missile &&
+          shot === before.shot;
+
+        if (!isAsBefore) this._camera.cut();
       }),
     ];
 
@@ -159,6 +159,7 @@ export class Theatre {
    * @hot
    */
   advance(camera: PerspectiveCamera, seconds: number): number {
+    this._handSeconds = seconds;
     this.passedSeconds = this._advance(camera, seconds);
     this.wreckage.advance(this.shown, this.passedSeconds);
 
@@ -189,6 +190,9 @@ export class Theatre {
 
       return this._replay.advance(seconds);
     }
+    if (stage === "debrief" && this._isEndOver()) {
+      useDogfight.setState(END_SEEN);
+    }
 
     this._leave(camera);
     combat.coast(seconds);
@@ -198,7 +202,12 @@ export class Theatre {
 
   /** @hot */
   place(camera: PerspectiveCamera, seconds: number): void {
-    if (this._replaying) this._camera.place(camera, this._replaying, seconds);
+    const { _replaying: replaying, _film: film } = this;
+
+    if (!replaying) return;
+
+    this._camera.place(camera, replaying, seconds, this._handSeconds);
+    if (replaying === film) film.labels.place(camera, film);
   }
 
   /** @hot */
@@ -270,23 +279,44 @@ export class Theatre {
   protected _isDue(seconds: number): boolean {
     this._untilReplay -= seconds;
     // Seen from a camera that flies about, it would make a headset's wearer sick
-    if (isInVr()) return false;
-    if (this._replaying === this._replay) return true;
-    if (this._untilReplay > 0 || this._recording.length < FEWEST_FRAMES) {
-      return false;
-    }
+    if (isInVr() || useDogfight.getState().isEndSeen) return false;
+    if (this._replaying === this._replay) return !this._replay.isOver;
 
+    return this._untilReplay <= 0 && this._hasReplay();
+  }
+
+  /** @hot */
+  protected _hasReplay(): boolean {
     const { result } = useDogfight.getState();
 
-    return result !== null && isKill(result) && !isCalm();
+    return (
+      this._recording.length >= FEWEST_FRAMES &&
+      result !== null &&
+      isKill(result) &&
+      !isCalm()
+    );
+  }
+
+  /**
+   * Whether there is no more to see: it was shown again, or will not be.
+   * @hot
+   */
+  protected _isEndOver(): boolean {
+    const { isEndSeen } = useDogfight.getState();
+
+    if (isEndSeen) return false;
+
+    return (
+      this._replaying === this._replay ||
+      this._untilReplay <= 0 ||
+      !this._hasReplay()
+    );
   }
 
   protected _enter(camera: PerspectiveCamera): void {
-    const { right, down } = readRoom();
-
     this._leave(camera);
     this._replaying = this._replay;
-    this._camera.makeRoom(camera, right, down);
+    this._camera.makeRoom(camera, 0, 0);
     this._replay.start(fallenOf(useDogfight.getState().result!));
     useDogfight.setState({ isReplaying: true });
   }

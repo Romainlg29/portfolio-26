@@ -46,3 +46,12 @@ export const ENDINGS: Readonly<Record<Ended["ending"], Told>> = {
     lost: "You gave up.",
   },
 };
+
+/** How it ended, in words. The playground is only ever left. */
+export const describeEnding = (
+  { ending, score }: Pick<Ended, "ending" | "score">,
+  isAlone: boolean,
+): string =>
+  isAlone && ending === "forfeited"
+    ? "You stopped flying."
+    : ENDINGS[ending][score];

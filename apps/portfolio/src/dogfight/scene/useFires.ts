@@ -54,10 +54,10 @@ class Fires {
    * @hot
    */
   advance(seconds: number, areJetsOn: boolean): void {
-    const { shown, wreckage, pace, isReplaying } = this._theatre;
+    const { shown, wreckage, pace, isOutside } = this._theatre;
 
     this.particles.follow(shown.own.position, seconds);
-    if (areJetsOn) this._effects.advance(shown, seconds, !isReplaying);
+    if (areJetsOn) this._effects.advance(shown, seconds, !isOutside);
     this._wreckFire.burn(wreckage, seconds);
     this._blasts.follow(shown.own.position, pace);
   }

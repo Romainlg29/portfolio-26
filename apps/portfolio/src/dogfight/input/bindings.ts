@@ -39,6 +39,7 @@ export const commands = [
   "seeThrough",
   "nightView",
   "helmetMarks",
+  "watchMissile",
   "openMenu",
 ] as const;
 
@@ -46,9 +47,16 @@ export type Command = (typeof commands)[number];
 
 /**
  * What each command is on: a key by its place, as `KeyboardEvent.code` has it,
- * `Mouse0` for a button by its number, `WheelUp` or `WheelDown`.
+ * `Mouse0` for a button by its number, `WheelUp` or `WheelDown`. What is held
+ * with it stands before it: `Alt+KeyX`. Several commands can be on one press,
+ * which then does them all.
  */
 export type Bindings = Readonly<Record<Command, readonly string[]>>;
+
+/** What can be held with a press, in the order it is written. */
+export const modifiers = ["Control", "Alt", "Shift"] as const;
+
+export type Modifier = (typeof modifiers)[number];
 
 /** As many as a command can be on. */
 export const MOST_CODES = 3;
@@ -97,6 +105,7 @@ export const defaultBindings: Bindings = {
   seeThrough: ["KeyU"],
   nightView: ["KeyN"],
   helmetMarks: ["KeyI"],
+  watchMissile: ["KeyO"],
   openMenu: [],
 };
 
@@ -109,45 +118,111 @@ export const MENU_KEY = "Escape";
  */
 const RESERVED = /^(?:Escape|Tab|Meta|OS|ContextMenu|$)/;
 
-export const canBind = (code: string): boolean => !RESERVED.test(code);
+/** Which modifier a key is, on either side of the keyboard. */
+export const modifierOf = (code: string): Modifier | null =>
+  modifiers.find((modifier) => code.startsWith(modifier)) ?? null;
 
-export const commandOn = (bindings: Bindings, code: string): Command | null =>
-  commands.find((command) => bindings[command].includes(code)) ?? null;
+/** A press as it is written: `Alt+KeyX`. */
+export const writePress = (code: string, held: ReadonlySet<Modifier>): string =>
+  [...modifiers.filter((modifier) => held.has(modifier)), code].join("+");
+
+/** The key, the button or the wheel of a press, and what is held with it. */
+export const readPress = (
+  press: string,
+): { code: string; held: ReadonlySet<Modifier> } => {
+  const parts = press.split("+");
+
+  return {
+    code: parts.at(-1)!,
+    held: new Set(
+      modifiers.filter((modifier) => parts.slice(0, -1).includes(modifier)),
+    ),
+  };
+};
+
+export const canBind = (press: string): boolean => {
+  const { code, held } = readPress(press);
+
+  return (
+    !RESERVED.test(code) &&
+    writePress(code, held) === press &&
+    (held.size === 0 || modifierOf(code) === null)
+  );
+};
+
+export const commandsOn = (
+  bindings: Bindings,
+  press: string,
+): readonly Command[] =>
+  commands.filter((command) => bindings[command].includes(press));
+
+/** Whether a modifier is the pilot's: on its own, or held with another key. */
+export const isModifierUsed = (
+  bindings: Bindings,
+  modifier: Modifier,
+): boolean =>
+  commands.some((command) =>
+    bindings[command].some(
+      (press) =>
+        modifierOf(press) === modifier || readPress(press).held.has(modifier),
+    ),
+  );
 
 /**
- * Puts a command on a key, in the place of another of its keys or after them.
- * Whatever was on that key before is taken off it.
+ * Which of the presses that are bound a key makes, by what is held with it: the
+ * one that asks for the most of that. So Shift can work the throttle and the
+ * other keys still fly, and Alt and X is not X as well.
+ */
+export const pressMade = (
+  bindings: Bindings,
+  code: string,
+  held: ReadonlySet<Modifier>,
+): string | null => {
+  let made: string | null = null;
+  let most = -1;
+
+  for (const press of commands.flatMap((command) => bindings[command])) {
+    const wanted = readPress(press);
+
+    if (
+      wanted.code === code &&
+      wanted.held.size > most &&
+      [...wanted.held].every((modifier) => held.has(modifier))
+    ) {
+      made = press;
+      most = wanted.held.size;
+    }
+  }
+
+  return made;
+};
+
+/**
+ * Puts a command on a press, in the place of another of its own or after them.
+ * What was on that press before stays on it.
  */
 export const bind = (
   bindings: Bindings,
   command: Command,
-  { code, place }: { code: string; place: number },
+  { code: press, place }: { code: string; place: number },
 ): Bindings => {
-  if (!canBind(code)) return bindings;
+  if (!canBind(press)) return bindings;
 
-  const owner = commandOn(bindings, code);
-  const freed =
-    owner !== null && owner !== command
-      ? {
-          ...bindings,
-          [owner]: bindings[owner].filter((other) => other !== code),
-        }
-      : bindings;
-  const codes = [...freed[command]];
+  const presses = [...bindings[command]];
 
-  codes[Math.min(place, codes.length)] = code;
+  presses[Math.min(place, presses.length)] = press;
 
   return {
-    ...freed,
-    [command]: [...new Set(codes)].slice(0, MOST_CODES),
+    ...bindings,
+    [command]: [...new Set(presses)].slice(0, MOST_CODES),
   };
 };
 
 export const unbind = (
   bindings: Bindings,
   command: Command,
-  code: string,
+  press: string,
 ): Bindings => ({
   ...bindings,
-  [command]: bindings[command].filter((other) => other !== code),
+  [command]: bindings[command].filter((other) => other !== press),
 });

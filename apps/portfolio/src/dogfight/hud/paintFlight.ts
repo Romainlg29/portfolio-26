@@ -35,7 +35,7 @@ export type FlightLook = {
 const pixelsADegree = ({ scale, width }: Scope): number =>
   Math.min(TAPE_PIXELS_A_DEGREE * scale, (width * 0.24) / TAPE_REACH_DEGREES);
 
-const speedOfSound = (meters: number): number =>
+export const speedOfSound = (meters: number): number =>
   Math.sqrt(
     1.4 * 287.05 * (288.15 - 0.0065 * Math.min(meters, TROPOPAUSE_METERS)),
   );
@@ -212,8 +212,11 @@ const paintWindow = (
   scope.text(
     unit,
     // Upright the rows are over the number, so its unit goes under it
-    { x: outer, y: boxY + (scope.isOverThumbs ? 20 : -20) * scale },
-    { size: 10, ink: "dim", align: side < 0 ? "left" : "right" },
+    {
+      x: side < 0 ? inner - 4 * scale : outer,
+      y: boxY + (scope.isOverThumbs ? 20 : -20) * scale,
+    },
+    { size: 10, ink: "dim", align: "right" },
   );
 
   const reach =

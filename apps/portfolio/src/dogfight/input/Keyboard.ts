@@ -1,5 +1,14 @@
-import { type Command, commandOn, MENU_KEY } from "./bindings";
+import {
+  type Command,
+  commandsOn,
+  isModifierUsed,
+  MENU_KEY,
+  type Modifier,
+  modifierOf,
+  pressMade,
+} from "./bindings";
 import { canTakeMouse, isMouseTaken } from "./MouseLook";
+import { turnOf } from "./turnOf";
 import {
   type Action,
   type Demand,
@@ -28,6 +37,7 @@ const ACTIONS: ReadonlySet<string> = new Set<Action>([
   "lookAtFoe",
   "centerLook",
   "toggleLimiter",
+  "watchMissile",
   "openMenu",
   ...SEAT_KEYS,
 ]);
@@ -51,6 +61,25 @@ const ASIDE_SHARE = 0.6;
 
 type Wheel = { WheelUp: number; WheelDown: number };
 
+type WithModifiers = Pick<MouseEvent, "ctrlKey" | "altKey" | "shiftKey">;
+
+const modifiersOf = ({
+  ctrlKey,
+  altKey,
+  shiftKey,
+}: WithModifiers): ReadonlySet<Modifier> => {
+  const held = new Set<Modifier>();
+
+  if (ctrlKey) held.add("Control");
+  if (altKey) held.add("Alt");
+  if (shiftKey) held.add("Shift");
+
+  return held;
+};
+
+const isUsed = (modifier: Modifier): boolean =>
+  isModifierUsed(useControls.getState().bindings, modifier);
+
 /** A click on a menu is the menu's. */
 const isOnPicture = ({ target }: Event): boolean =>
   target instanceof HTMLElement && target.closest(".picture") !== null;
@@ -61,7 +90,12 @@ const isOnPicture = ({ target }: Event): boolean =>
  * travel.
  */
 export class Keyboard implements InputDevice {
-  protected readonly _held = new Set<string>();
+  /**
+   * What is down, by its code, and the press it made as it went down: letting
+   * go of Alt first does not end what Alt and a key do.
+   */
+  protected readonly _held = new Map<string, string>();
+  protected _isControlDown = false;
   /** For how long each way of the wheel still holds, seconds */
   protected readonly _wheel: Wheel = { WheelUp: 0, WheelDown: 0 };
   protected readonly _axes: Record<AxisName, number> = {
@@ -83,9 +117,7 @@ export class Keyboard implements InputDevice {
     this._act = act;
     this._isHandBusy = isHandBusy;
     addEventListener("keydown", (event) => this._press(event), { signal });
-    addEventListener("keyup", ({ code }) => this._held.delete(code), {
-      signal,
-    });
+    addEventListener("keyup", (event) => this._lift(event), { signal });
     addEventListener("mousedown", (event) => this._click(event), { signal });
     addEventListener("mouseup", ({ button }) => this._letGo(button), {
       signal,
@@ -98,12 +130,12 @@ export class Keyboard implements InputDevice {
     addEventListener(
       "beforeunload",
       (event) => {
-        if (this._isHolding("Control", "")) event.preventDefault();
+        if (this._isControlDown && isUsed("Control")) event.preventDefault();
       },
       { signal },
     );
     // A key let go of elsewhere never says so
-    addEventListener("blur", () => this._held.clear(), { signal });
+    addEventListener("blur", () => this._letGoOfAll(), { signal });
   }
 
   /** @hot */
@@ -118,14 +150,12 @@ export class Keyboard implements InputDevice {
     demand.lookRight += this._isHeld("lookBehind")
       ? 1
       : this._sideOf("lookRight") * ASIDE_SHARE;
-    this._wheel.WheelUp = Math.max(this._wheel.WheelUp - seconds, 0);
-    this._wheel.WheelDown = Math.max(this._wheel.WheelDown - seconds, 0);
+    this._stopWheel("WheelUp", seconds);
+    this._stopWheel("WheelDown", seconds);
   }
 
   release(): void {
-    this._held.clear();
-    this._wheel.WheelUp = 0;
-    this._wheel.WheelDown = 0;
+    this._letGoOfAll();
     this._axes.pitch = 0;
     this._axes.roll = 0;
     this._axes.yaw = 0;
@@ -135,45 +165,54 @@ export class Keyboard implements InputDevice {
     this._listening.abort();
   }
 
+  protected _letGoOfAll(): void {
+    this._held.clear();
+    this._wheel.WheelUp = 0;
+    this._wheel.WheelDown = 0;
+    this._isControlDown = false;
+  }
+
+  /** @hot */
+  protected _stopWheel(way: keyof Wheel, seconds: number): void {
+    if (this._wheel[way] === 0) return;
+
+    this._wheel[way] = Math.max(this._wheel[way] - seconds, 0);
+    if (this._wheel[way] === 0) this._held.delete(way);
+  }
+
   protected _press(event: KeyboardEvent): void {
     const { code, repeat, target, ctrlKey, metaKey, altKey } = event;
+    // Pressed with a modifier that is none of the pilot's, it is a shortcut
     const isForThePage =
       metaKey ||
-      (ctrlKey && !this._isHolding("Control", code)) ||
-      (altKey && !this._isHolding("Alt", code)) ||
+      (ctrlKey && !isUsed("Control")) ||
+      (altKey && !isUsed("Alt")) ||
       (target instanceof HTMLElement &&
         target.closest("input, button, a, select") !== null);
 
     if (isForThePage) return;
 
-    const command = this._commandOn(code);
+    const modifier = modifierOf(code);
 
-    if (command === null) return;
-
-    event.preventDefault();
-    if (repeat) return;
-
-    this._held.add(code);
-    this._start(command);
+    this._isControlDown = ctrlKey;
+    // Alt alone would go to the browser's own menu
+    if (modifier !== null && isUsed(modifier)) event.preventDefault();
+    if (repeat) {
+      if (this._held.has(code)) event.preventDefault();
+    } else if (this._start(code, event)) event.preventDefault();
   }
 
-  /**
-   * Whether a modifier is down as a key of the pilot's: what is pressed with it
-   * is then no shortcut.
-   */
-  protected _isHolding(modifier: "Control" | "Alt", pressed: string): boolean {
-    return (
-      pressed.startsWith(modifier) ||
-      this._held.has(`${modifier}Left`) ||
-      this._held.has(`${modifier}Right`)
-    );
+  protected _lift(event: KeyboardEvent): void {
+    const { code, ctrlKey } = event;
+
+    this._isControlDown = ctrlKey;
+    this._held.delete(code);
+    // Alt let go of would go to the browser's own menu as well
+    if (modifierOf(code) === "Alt" && isUsed("Alt")) event.preventDefault();
   }
 
   protected _click(event: MouseEvent): void {
     if (!isOnPicture(event)) return;
-
-    const code = `Mouse${event.button}`;
-    const command = this._commandOn(code);
 
     // Some buttons would scroll, or go back a page
     event.preventDefault();
@@ -181,8 +220,7 @@ export class Keyboard implements InputDevice {
     if (canTakeMouse() && !isMouseTaken()) return;
     if (event.button === 0 && this._isHandBusy()) return;
 
-    this._held.add(code);
-    if (command) this._start(command);
+    this._start(`Mouse${event.button}`, event);
   }
 
   protected _letGo(button: number): void {
@@ -192,41 +230,52 @@ export class Keyboard implements InputDevice {
   protected _roll(event: WheelEvent): void {
     if (!isOnPicture(event)) return;
 
-    const { deltaY, deltaMode } = event;
-    const code = deltaY < 0 ? "WheelUp" : "WheelDown";
+    const { deltaMode } = event;
+    const turned = turnOf(event);
+    const code = turned < 0 ? "WheelUp" : "WheelDown";
     const notch =
       deltaMode === WheelEvent.DOM_DELTA_PIXEL ? NOTCH_PIXELS : NOTCH_LINES;
     const before = this._wheel[code];
 
     event.preventDefault();
-    if (deltaY === 0) return;
+    if (turned === 0) return;
 
     this._wheel[code] = Math.min(
-      before + (Math.abs(deltaY) / notch) * NOTCH_SECONDS,
+      before + (Math.abs(turned) / notch) * NOTCH_SECONDS,
       MOST_NOTCHES * NOTCH_SECONDS,
     );
 
-    const command = this._commandOn(code);
-
-    if (before === 0 && command) this._start(command);
+    if (before === 0) this._start(code, event);
   }
 
-  protected _commandOn(code: string): Command | null {
-    return code === MENU_KEY
-      ? "openMenu"
-      : commandOn(useControls.getState().bindings, code);
-  }
+  /** Does what a key, a button or the wheel is on. Returns whether it is. */
+  protected _start(code: string, event: WithModifiers): boolean {
+    const { bindings } = useControls.getState();
 
-  protected _start(command: Command): void {
-    if (isAction(command)) this._act(command);
+    if (code === MENU_KEY) {
+      this._act("openMenu");
+
+      return true;
+    }
+
+    const press = pressMade(bindings, code, modifiersOf(event));
+
+    if (press === null) return false;
+
+    this._held.set(code, press);
+    for (const command of commandsOn(bindings, press)) {
+      if (isAction(command)) this._act(command);
+    }
+
+    return true;
   }
 
   /** @hot */
   protected _isHeld(command: Command): boolean {
-    for (const code of useControls.getState().bindings[command]) {
-      if (this._held.has(code)) return true;
-      if (code === "WheelUp" && this._wheel.WheelUp > 0) return true;
-      if (code === "WheelDown" && this._wheel.WheelDown > 0) return true;
+    const presses = useControls.getState().bindings[command];
+
+    for (const press of this._held.values()) {
+      if (presses.includes(press)) return true;
     }
 
     return false;

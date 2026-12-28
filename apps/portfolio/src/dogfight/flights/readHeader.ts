@@ -8,7 +8,12 @@ const header = z.object({
   /** False where one flies alone, null for a fight between two */
   rangeHasTargets: z.nullable(z.boolean()),
   /** By the step that each happened at */
-  events: z.array(z.tuple([z.number(), z.object({ type: z.string() })])),
+  events: z.array(
+    z.tuple([
+      z.number(),
+      z.object({ type: z.string(), missile: z.optional(z.number()) }),
+    ]),
+  ),
 });
 
 export type FlightHeader = z.infer<typeof header>;

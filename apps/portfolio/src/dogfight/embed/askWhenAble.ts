@@ -12,6 +12,12 @@ export const giveUpHeld = (): void => {
   useEmbed.setState({ held: null });
 };
 
+/** Looks for nobody any more, asked for already or not yet. */
+export const giveUpSearch = (dogfight: Dogfight): void => {
+  giveUpHeld();
+  dogfight.cancel();
+};
+
 /**
  * Asks for a fight, against people only once the server answers: what is asked
  * before that is lost. Only the last one asked is waited for.

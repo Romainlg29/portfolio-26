@@ -1,0 +1,82 @@
+import { useEffect } from "react";
+import type { Dogfight } from "../combat/Dogfight";
+import { useDogfight } from "../combat/useDogfight";
+import { mergeFlights } from "../flights/mergeFlights";
+import { fetchLeaderboard } from "../net/fetchLeaderboard";
+import { fetchFlights } from "../net/flightServer";
+import { serverAddress } from "../serverAddress";
+import { useJustFlown } from "./useJustFlown";
+import { type FlightList, useBoard } from "./useBoard";
+
+/** The flights of this browser at once, and those of the server once it answers. */
+const useFlightList = ({ flights }: Dogfight): void => {
+  const isOpen = useBoard((state) => state.page === "flights");
+  const pilot = useDogfight((state) => state.pilot?.id);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const stopping = new AbortController();
+    const { signal } = stopping;
+    const address = serverAddress();
+    const show = (list: FlightList): void => {
+      if (!signal.aborted) useBoard.setState({ list });
+    };
+    const read = async (): Promise<void> => {
+      const local = mergeFlights(await flights.list(), []);
+
+      show({ flights: local, isPartial: false });
+      if (address === null || pilot === undefined) return;
+
+      try {
+        const server = await fetchFlights(address, pilot, signal);
+
+        // Read again: one can have been sent in meanwhile
+        const merged = mergeFlights(await flights.list(), server);
+
+        show({ flights: merged, isPartial: false });
+      } catch {
+        show({ flights: local, isPartial: true });
+      }
+    };
+
+    void read();
+
+    return () => stopping.abort();
+  }, [flights, pilot, isOpen]);
+};
+
+/** Reads them anew each time that they are looked at. */
+const useStandings = (): void => {
+  const isOpen = useBoard((state) => state.page === "pilots");
+
+  useEffect(() => {
+    const address = serverAddress();
+
+    if (!isOpen || address === null) return;
+
+    const stopping = new AbortController();
+
+    fetchLeaderboard(address, stopping.signal).then(
+      (standings) => useBoard.setState({ standings }),
+      () => {
+        // Without it there is still a fight to be had
+      },
+    );
+
+    return () => stopping.abort();
+  }, [isOpen]);
+};
+
+const useFlown = (): void => {
+  const flown = useJustFlown();
+
+  useEffect(() => useBoard.setState({ flown }), [flown]);
+};
+
+/** Fetches what the pages of the menu tell of, while they are open. */
+export const useBoardData = (dogfight: Dogfight): void => {
+  useFlightList(dogfight);
+  useStandings();
+  useFlown();
+};

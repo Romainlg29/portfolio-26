@@ -40,9 +40,19 @@ type HeadsetMenu = {
 /** Said wherever there is time to read it. */
 const CONTROLS = [
   "Right stick: pitch and roll. Left stick: throttle, rudder",
-  "Right trigger: gun. A: missile. B: other missile",
-  "Left trigger or X: flares. Y: menu",
+  "Right trigger: gun. A: missile. X: flares, held: chaff",
+  "Y: menu, held: radar. B: other missile, held: see through",
   "Or squeeze the grips and hold stick and throttle",
+] as const;
+
+/** Over a fight there is room for all of them. */
+const ALL_CONTROLS = [
+  ...CONTROLS,
+  "Right stick pressed: centre the view, held: night view",
+  "Left stick pressed: angle limiter, held: helmet marks",
+  "Touch a switch or a screen of the cockpit, pull the trigger",
+  "Red guards and the handle: hold the left trigger on them",
+  "Lever back at idle: air brake",
 ] as const;
 
 const readWait = (dogfight: Dogfight): MenuPage | null => {
@@ -110,14 +120,18 @@ const readLobby = (dogfight: Dogfight): MenuPage => {
   };
 };
 
-/** The views of the helmet that a headset has: the night view is a page's. */
+/** The views of the helmet. */
 const helmetKeys = (): readonly MenuKey[] => {
-  const { isSeeThrough, isMarking } = useHelmet.getState();
+  const { isSeeThrough, isNightView, isMarking } = useHelmet.getState();
 
   return [
     {
       name: isSeeThrough ? "See through: on" : "See through: off",
       press: () => toggleHelmet("seeThrough"),
+    },
+    {
+      name: isNightView ? "Night view: on" : "Night view: off",
+      press: () => toggleHelmet("nightView"),
     },
     {
       name: isMarking ? "Marks: on" : "Marks: off",
@@ -129,7 +143,7 @@ const helmetKeys = (): readonly MenuKey[] => {
 const readPause = (dogfight: Dogfight): MenuPage => ({
   title:
     useDogfight.getState().mode === "training" ? "Paused" : "The fight goes on",
-  lines: CONTROLS,
+  lines: ALL_CONTROLS,
   keys: [
     [
       { name: "Go on", isMain: true, press: () => dogfight.goOn() },
