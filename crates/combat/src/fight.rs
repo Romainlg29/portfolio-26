@@ -789,7 +789,7 @@ impl Fight {
                 self.events[missile.by as usize].push(event);
 
                 // Nobody hears of a missile that they never knew of
-                if has_hit || self.combatants[target as usize].picture.has_warned_of(missile.id) {
+                if has_hit || self.combatants[target as usize].picture.has_in_sight(missile.id) {
                     self.events[target as usize].push(event);
                 }
             }

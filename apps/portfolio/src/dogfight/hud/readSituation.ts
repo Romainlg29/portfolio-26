@@ -104,21 +104,15 @@ const targetOf = (combat: Combat, view: View): Target | null => {
   };
 };
 
-/** The missiles that come: those in sight, and those the cameras point to. */
-const threatsOf = ({ own, missiles }: Combat, view: View): Vector3[] => {
-  const threats: Vector3[] = [];
+/** The missiles that come: where they are, or else where the cameras point. */
+const threatsOf = ({ own, missiles }: Combat, view: View): Vector3[] =>
+  view.sensors.missileWarnings.map(({ id, direction }) => {
+    const inSight = missiles.get(id);
 
-  for (const { follower, isYours } of missiles.values()) {
-    if (isYours) continue;
-
-    threats.push(new Vector3().subVectors(follower.position, own.position));
-  }
-  for (const { id, direction } of view.sensors.missileWarnings) {
-    if (!missiles.has(id)) threats.push(new Vector3().fromArray(direction));
-  }
-
-  return threats;
-};
+    return inSight
+      ? new Vector3().subVectors(inSight.follower.position, own.position)
+      : new Vector3().fromArray(direction);
+  });
 
 /** What would kill the pilot first. Only that one is said. */
 const warningOf = (
