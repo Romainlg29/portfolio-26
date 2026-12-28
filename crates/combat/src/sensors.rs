@@ -173,24 +173,36 @@ pub fn look(seer: &Jet, is_radar_on: bool, seen: &Seen, ground: &Ground, sky: Sk
     let radar = is_radar_on
         && seer.airframe.has_radar()
         && is_ahead(RADAR_REACH_RADIANS)
-        && meters < radar_meters(seer.position, seen)
+        && meters < radar_meters(seer.position, seen) * seer.airframe.radar_share()
         && !is_in_notch(seer.position, seen.jet, ground);
-    let infrared = is_through_air && meters < INFRARED_METERS * heat && is_ahead(INFRARED_REACH_RADIANS);
+    let infrared = is_through_air
+        && meters < INFRARED_METERS * heat * seer.airframe.infrared_share()
+        && is_ahead(INFRARED_REACH_RADIANS);
 
     Sight {
         eyes,
         radar,
         infrared,
-        das: is_through_air && meters < DAS_METERS * heat,
+        das: is_through_air && meters < DAS_METERS * heat * seer.airframe.cameras_share(),
         has_range: eyes || radar || infrared && meters < LASER_METERS,
     }
 }
 
-/// Whether the cameras of a jet at `from` see a missile, wherever it comes from.
-pub fn sees_missile(from: Vec3, missile: Vec3, is_burning: bool, ground: &Ground, sky: Sky) -> bool {
+/// Whether the cameras of a jet see a missile, wherever it comes from.
+pub fn sees_missile(seer: &Jet, missile: Vec3, is_burning: bool, ground: &Ground, sky: Sky) -> bool {
+    let from = seer.position;
     let most_meters = if is_burning { DAS_BURNING_METERS } else { DAS_COASTING_METERS };
 
-    from.distance(missile) < most_meters * sky.heat_share(from, missile)
+    from.distance(missile) < most_meters * sky.heat_share(from, missile) * seer.airframe.cameras_share()
+        && sky.is_clear(from, missile)
+        && ground.is_clear(from, missile)
+}
+
+/// Whether its pilot could see that missile from the cockpit, with no camera.
+pub fn eyes_see_missile(seer: &Jet, missile: Vec3, is_burning: bool, ground: &Ground, sky: Sky) -> bool {
+    let from = seer.position;
+
+    from.distance(missile) < sky.eyes_meters(from, missile, is_burning)
         && sky.is_clear(from, missile)
         && ground.is_clear(from, missile)
 }
@@ -198,6 +210,7 @@ pub fn sees_missile(from: Vec3, missile: Vec3, is_burning: bool, ground: &Ground
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::airframe::{Part, System};
     use glam::Quat;
 
     fn jet(z: f32, throttle: f32) -> Jet {
@@ -326,9 +339,36 @@ mod tests {
     }
 
     #[test]
+    fn a_struck_jet_sees_less_far() {
+        let struck = |part: Option<Part>, system: Option<System>, share: f32| {
+            let mut jet = at(HIGH, 0.0);
+            part.into_iter().for_each(|part| jet.airframe.wear_part(part, share));
+            system.into_iter().for_each(|system| jet.airframe.wear_system(system, share));
+
+            jet
+        };
+        let ahead = |meters: f32| at(HIGH + Vec3::NEG_Z * meters, 180.0);
+        let whole = at(HIGH, 0.0);
+        let holed = struck(Some(Part::Nose), None, 0.6);
+        assert!(see(&whole, &ahead(100_000.0), LOADED).radar);
+        assert!(!see(&holed, &ahead(100_000.0), LOADED).radar && see(&holed, &ahead(50_000.0), LOADED).radar);
+
+        let noseless = struck(Some(Part::Nose), None, 1.0);
+        let near = see(&noseless, &ahead(6_000.0), CLEAN);
+        assert!(!near.radar && near.infrared, "its missiles still find what is near");
+        assert!(!see(&noseless, &ahead(30_000.0), CLEAN).infrared);
+
+        let unread = struck(None, Some(System::Avionics), 1.0);
+        assert!(!see(&unread, &ahead(6_000.0), CLEAN).das);
+        let (ground, sky, missile) = (Ground::get(), Sky::Day, HIGH + Vec3::X * 3_000.0);
+        assert!(!sees_missile(&unread, missile, true, ground, sky));
+        assert!(eyes_see_missile(&unread, missile, true, ground, sky), "eyes need no camera");
+    }
+
+    #[test]
     fn a_missile_is_seen_from_less_far_in_the_rain() {
-        let (from, missile) = (Vec3::Y * 4_000.0, Vec3::new(0.0, 4_000.0, 30_000.0));
-        let sees = |sky| sees_missile(from, missile, true, Ground::get(), sky);
+        let (seer, missile) = (jet(0.0, 0.8), Vec3::new(0.0, 4_000.0, 30_000.0));
+        let sees = |sky| sees_missile(&seer, missile, true, Ground::get(), sky);
 
         assert!(sees(Sky::Day) && !sees(Sky::Storm));
     }

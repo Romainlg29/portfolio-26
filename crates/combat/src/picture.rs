@@ -2,9 +2,10 @@
 //! radars and missiles. It is made anew in each step, and only remembers a lost track.
 use crate::fight::{Combatant, STEP_SECONDS, Side};
 use crate::ground::Ground;
+use crate::jet::Jet;
 use crate::loadout::MissileKind;
 use crate::missile::Missile;
-use crate::sensors::{LockSensor, Sight, is_within, sees_missile, tuning};
+use crate::sensors::{LockSensor, Sight, eyes_see_missile, is_within, sees_missile, tuning};
 use crate::sky::Sky;
 use crate::view::{round, rounded, rounded_vector};
 use glam::Vec3;
@@ -106,7 +107,7 @@ pub struct Picture {
     pub radar_warnings: Vec<RadarWarning>,
     /// Those that may still reach this jet
     pub missile_warnings: Vec<MissileWarning>,
-    /// All that the cameras see, those that have passed too
+    /// All that the cameras or the pilot see, those that have passed too
     #[serde(skip)]
     missiles_in_sight: Vec<u32>,
 }
@@ -151,19 +152,23 @@ pub(crate) fn picture(
 ) -> Picture {
     let tracks: Vec<Track> = track(side.other() as u32, you, foe).into_iter().collect();
     let is_locking = you.lock > 0.0 || you.is_helmet_locked;
-    let in_sight: Vec<&Missile> = missiles
-        .iter()
-        .filter(|missile| missile.by != side)
-        .filter(|missile| sees_missile(you.jet.position, missile.position, missile.is_burning(), ground, sky))
-        .collect();
+    let sees = |by: fn(&Jet, Vec3, bool, &Ground, Sky) -> bool| -> Vec<&Missile> {
+        missiles
+            .iter()
+            .filter(|missile| missile.by != side)
+            .filter(|missile| by(&you.jet, missile.position, missile.is_burning(), ground, sky))
+            .collect()
+    };
+    // Eyes find one that the cameras do not, but nothing warns of it
+    let (filmed, eyed) = (sees(sees_missile), sees(eyes_see_missile));
 
     Picture {
-        radar: Radar { mode: radar_mode(you), ..Picture::default().radar },
+        radar: radar_of(you),
         selected_track_id: tracks.first().filter(|_| is_locking).map(|track| track.id),
         tracks,
         radar_warnings: radar_warnings(side, you, foe, missiles, is_in_clear),
-        missiles_in_sight: in_sight.iter().map(|missile| missile.id).collect(),
-        missile_warnings: in_sight.into_iter().filter_map(|missile| missile_warning(you, missile)).collect(),
+        missiles_in_sight: filmed.iter().chain(&eyed).map(|missile| missile.id).collect(),
+        missile_warnings: filmed.into_iter().filter_map(|missile| missile_warning(you, missile)).collect(),
     }
 }
 
@@ -181,6 +186,15 @@ fn missile_warning(you: &Combatant, missile: &Missile) -> Option<MissileWarning>
         is_burning: missile.is_burning(),
         seconds_left,
     })
+}
+
+fn radar_of(you: &Combatant) -> Radar {
+    let radar = Picture::default().radar;
+    let share = you.jet.airframe.radar_share();
+    // One that is broken has no range to tell: its mode says all
+    let range_meters = if share > 0.0 { roundf(radar.range_meters * share) } else { radar.range_meters };
+
+    Radar { mode: radar_mode(you), range_meters, ..radar }
 }
 
 fn radar_mode(of: &Combatant) -> RadarMode {
@@ -311,7 +325,6 @@ mod tests {
     use super::*;
     use crate::battle::Battle;
     use crate::fight::Fight;
-    use crate::jet::Jet;
     use glam::Quat;
 
     /// Both high over the gulf and nose to nose, so many metres apart.

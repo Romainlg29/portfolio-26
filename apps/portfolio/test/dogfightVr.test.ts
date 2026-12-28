@@ -202,6 +202,7 @@ describe("a button that is held", () => {
     expect(act.mock.calls.map(([action]) => action)).toEqual(["switchRadar"]);
     expect(onMenu).not.toHaveBeenCalled();
     expect(useHelmet.getState()).toEqual({
+      hasCameras: true,
       isMarking: false,
       isSeeThrough: true,
       isNightView: true,

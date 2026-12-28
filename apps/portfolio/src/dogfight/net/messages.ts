@@ -407,6 +407,7 @@ export type PilotMessage =
         | "launch"
         | "releaseDecoy"
         | "releaseChaff"
+        | "putOutFire"
         | "switchRadar"
         | "leave"
         | "rename"

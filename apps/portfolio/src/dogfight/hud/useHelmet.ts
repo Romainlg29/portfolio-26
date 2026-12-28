@@ -11,6 +11,8 @@ export type Helmet = Readonly<{
   isNightView: boolean;
   /** Whether it is shown by its warmth alone, whatever light there is */
   isThermalView: boolean;
+  /** Whether the jet's own cameras still give it a picture */
+  hasCameras: boolean;
 }>;
 
 const AS_PUT_ON: Helmet = {
@@ -18,20 +20,29 @@ const AS_PUT_ON: Helmet = {
   isSeeThrough: false,
   isNightView: false,
   isThermalView: false,
+  hasCameras: true,
 };
 
 export const useHelmet = create<Helmet>()(() => AS_PUT_ON);
 
-const KEYS: Readonly<Record<HelmetSetting, keyof Helmet>> = {
+const KEYS: Readonly<
+  Record<HelmetSetting, Exclude<keyof Helmet, "hasCameras">>
+> = {
   helmetMarks: "isMarking",
   seeThrough: "isSeeThrough",
   nightView: "isNightView",
   thermalView: "isThermalView",
 };
 
-/** Turns one of the helmet's views on, or off again. */
+/** What the jet's cameras see: the night view is the helmet's own. */
+const needsCameras = (setting: HelmetSetting): boolean =>
+  setting === "seeThrough" || setting === "thermalView";
+
+/** Turns one of the helmet's views on, or off again, if it has a picture. */
 export const toggleHelmet = (setting: HelmetSetting): void => {
   const key = KEYS[setting];
+
+  if (needsCameras(setting) && !useHelmet.getState().hasCameras) return;
 
   useHelmet.setState((helmet) => ({
     // One picture at a time: either camera puts the other away
@@ -50,17 +61,29 @@ const isCamera = (setting: HelmetSetting): boolean =>
  * picture, and back to the bare eyes.
  */
 export const nextCamera = (): "nightView" | "thermalView" => {
-  const { isNightView, isThermalView } = useHelmet.getState();
+  const { isNightView, isThermalView, hasCameras } = useHelmet.getState();
+
+  if (!hasCameras) return "nightView";
 
   return isNightView || isThermalView ? "thermalView" : "nightView";
 };
 
+/** Says whether the jet's cameras work: what they show goes with them. */
+export const setCameras = (hasCameras: boolean): void => {
+  if (useHelmet.getState().hasCameras === hasCameras) return;
+
+  useHelmet.setState({
+    hasCameras,
+    ...(!hasCameras && { isSeeThrough: false, isThermalView: false }),
+  });
+};
+
 /** Has the helmet as it was put on. */
 export const resetHelmet = (): void => {
-  const { isMarking, isSeeThrough, isNightView, isThermalView } =
-    useHelmet.getState();
+  const helmet = useHelmet.getState();
+  const isAsPutOn = Object.entries(AS_PUT_ON).every(
+    ([key, value]) => helmet[key as keyof Helmet] === value,
+  );
 
-  if (!isMarking || isSeeThrough || isNightView || isThermalView) {
-    useHelmet.setState(AS_PUT_ON);
-  }
+  if (!isAsPutOn) useHelmet.setState(AS_PUT_ON);
 };

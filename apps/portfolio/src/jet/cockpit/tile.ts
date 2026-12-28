@@ -15,8 +15,8 @@ export type Tile = {
   textSize?: number;
   /** Whether it is written as the page's words are, not as a dial's */
   isPlain?: boolean;
-  /** Filled bright for a state that must not be missed, or as a card is */
-  look?: "plain" | "alarm" | "card";
+  /** Filled bright for a state that must not be missed, red for a fire, or as a card is */
+  look?: "plain" | "alarm" | "fire" | "card";
   /** Draws what is on it, for one that is more than its text */
   draw?: (painter: Painter, tile: Tile, isActive: boolean) => void;
   activate: () => void;
@@ -85,6 +85,8 @@ const paintEdges = (
   if (look === "card") paintCardEdges(painter, box, isActive);
   else if (look === "alarm") {
     painter.fillBox(box, isActive ? "bright" : "body");
+  } else if (look === "fire") {
+    painter.fillBox(box, isActive ? "bright" : "threat");
   } else if (isActive) painter.fillBox(box, "line");
   else if (isOn) painter.fillBox(box, "faint");
   painter.outline(box, isActive ? "bright" : isOn ? "body" : "line");
@@ -102,7 +104,7 @@ const paintFace = (painter: Painter, tile: Tile, isActive: boolean): void => {
     look = "plain",
   } = tile;
   const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  const isAlarm = look === "alarm";
+  const isAlarm = look === "alarm" || look === "fire";
   const shade = isAlarm ? "screen" : isActive || isOn ? "bright" : "body";
   const isMono = !isPlain;
   const fit = (words: string, size: number) =>

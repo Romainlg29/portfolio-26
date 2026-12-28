@@ -5,16 +5,20 @@ import type {
   Flown,
   FlyingSeat,
   HelmetSetting,
+  JetCondition,
   RadarMode,
   SeatAction,
 } from "@/jet/cockpit/seat";
 import type { Emitter, Sighting, Track } from "@/jet/sensors";
 import type { Combat } from "../combat/Combat";
 import { secondsToTurnBack } from "../combat/edge";
+import { NO_DAMAGE, WHOLE } from "../combat/parts";
 import { cautionsAboard } from "../hud/cautions";
+import { conditionAboard, conditionOf } from "../hud/conditionOf";
 import { toggleHelmet, useHelmet } from "../hud/useHelmet";
 import { onCompass, SensorReader } from "./SensorReader";
 
+const SOUND = conditionOf(WHOLE, NO_DAMAGE);
 const NO_ARMS: Arms = {
   stores: {},
   weapon: "aam_short_range",
@@ -31,6 +35,7 @@ const COMBAT_ACTIONS = {
   nextWeapon: "switchWeapon",
   releaseFlares: "releaseDecoy",
   releaseChaff: "releaseChaff",
+  putOutFire: "putOutFire",
   switchRadar: "switchRadar",
   toggleLimiter: "toggleLimiter",
 } as const;
@@ -85,6 +90,9 @@ export class CombatSeat implements FlyingSeat {
 
   readonly readRadarReach = (): number =>
     MathUtils.radToDeg(this._combat.view?.sensors.radar.reachRadians ?? 0);
+
+  readonly readRadarRange = (): number =>
+    this._combat.view?.sensors.radar.rangeMeters ?? 0;
 
   readonly readArms = (): Readonly<Arms> => {
     const you = this._combat.view?.you;
@@ -159,5 +167,11 @@ export class CombatSeat implements FlyingSeat {
     const { view } = this._combat;
 
     return view ? cautionsAboard(view) : [];
+  };
+
+  readonly readCondition = (): JetCondition => {
+    const { view } = this._combat;
+
+    return view ? conditionAboard(view) : SOUND;
   };
 }

@@ -37,6 +37,7 @@ type Exports = {
   launch: () => void;
   release_decoy: () => void;
   release_chaff: () => void;
+  put_out_fire: () => void;
   switch_radar: () => void;
   lock: (x: number, y: number, z: number) => void;
   leave: () => void;
@@ -353,6 +354,11 @@ export class Rules {
 
   releaseChaff(): void {
     this._exports.release_chaff();
+  }
+
+  /** Shuts the engine that burns the most for good, and puts its fire out. */
+  putOutFire(): void {
+    this._exports.put_out_fire();
   }
 
   /** Has the radar look, or be silent. */

@@ -469,6 +469,12 @@ extern "C" fn switch_radar() {
     with_training(|training| training.fight.switch_radar(Side::One));
 }
 
+/// Shuts down the engine that burns, and puts its fire out.
+#[unsafe(no_mangle)]
+extern "C" fn put_out_fire() {
+    with_training(|training| training.fight.put_out_fire(Side::One));
+}
+
 /// Presses the helmet lock, looking so along the world's axes, or along the nose for
 /// all zeros.
 #[unsafe(no_mangle)]

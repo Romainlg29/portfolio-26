@@ -21,7 +21,7 @@ const ACTIONS: readonly Button[] = [
   { button: 1, action: "launch" },
   { button: 2, action: "releaseDecoy" },
   { button: 3, action: "lookAtFoe", held: "watchMissile" },
-  { button: 8, action: "toggleLimiter" },
+  { button: 8, action: "toggleLimiter", held: "putOutFire" },
   { button: 9, action: "openMenu" },
   { button: 10, action: "toggleBrake" },
   // Held, it zooms
