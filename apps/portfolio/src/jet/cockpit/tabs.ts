@@ -10,9 +10,10 @@ type Tab = {
 /** What each page is called: on its tab, and when it is read out. */
 export const TABS: Readonly<Record<PageId, Tab>> = {
   home: { name: "HOME", spoken: "Home", title: "Your jet" },
-  overview: { name: "ALL", spoken: "Overview", title: "Overview" },
+  overview: { name: "JET", spoken: "Whole jet", title: "Whole jet" },
   systems: { name: "SYS", spoken: "Systems", title: "Systems" },
-  checklist: { name: "CHECK", spoken: "Checklist", title: "Start-up" },
+  checklist: { name: "START", spoken: "Start-up", title: "Start-up" },
+  engines: { name: "ENGINES", spoken: "Engines", title: "Engines" },
   tactical: { name: "TAC", spoken: "Tactical", title: "Map" },
   radar: { name: "RADAR", spoken: "Radar", title: "Radar" },
   infrared: {
@@ -34,5 +35,6 @@ export const TABS: Readonly<Record<PageId, Tab>> = {
 /** Pages that belong together: each has the others beside its title. */
 export const GROUPS: readonly (readonly PageId[])[] = [
   ["tactical", "radar", "infrared", "defence"],
-  ["overview", "systems", "lights", "setup"],
+  ["systems", "lights", "setup"],
+  ["checklist", "engines", "overview"],
 ];

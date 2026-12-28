@@ -7,9 +7,11 @@ export {
   type PowerAction,
   type PowerStatus,
   readAuxiliary,
+  readEngine,
 } from "./checklist";
 export {
   cautionsOf,
+  hasPower,
   hasStartAir,
   isAuxiliaryRunning,
   isGeneratorOnLine,

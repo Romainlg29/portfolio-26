@@ -5,7 +5,6 @@ import * as fights from "./fights";
 import * as jets from "./jet";
 import * as lights from "./lights";
 import * as others from "./people";
-import * as power from "./power";
 import * as screens from "./screens";
 import * as settings from "./settings";
 import * as skies from "./skies";
@@ -16,7 +15,7 @@ const HEIGHT = 90;
 /** A sign is about as wide as it is high. */
 const SIGN_WIDTH = 104;
 
-const SIGNS = { ...settings, ...power, ...lights, ...screens };
+const SIGNS = { ...settings, ...lights, ...screens };
 
 const PICTURES: Readonly<Record<PictureName, (painter: Painter) => void>> = {
   ...fights,

@@ -1,4 +1,4 @@
-import { type EnginePhases, isTurning } from "../engines";
+import { type EnginePhases, type EngineSide, isTurning } from "../engines";
 import {
   isAuxiliaryRunning,
   isGeneratorOnLine,
@@ -51,6 +51,10 @@ export type ChecklistItem = {
   /** What a press on it does */
   action: PowerAction;
 };
+
+/** One engine, in a word. */
+export const readEngine = ({ phases }: PowerStatus, side: EngineSide): string =>
+  PHASE_WORDS[phases[side]];
 
 const areBothRunning = ({ phases }: PowerStatus): boolean =>
   phases.left === "running" && phases.right === "running";

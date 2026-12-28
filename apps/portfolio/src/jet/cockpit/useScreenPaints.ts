@@ -31,15 +31,14 @@ const isShownOtherwise = (
   state.smallPage !== before.smallPage ||
   state.mapRangeMeters !== before.mapRangeMeters ||
   state.hardpoint !== before.hardpoint ||
-  state.isByHand !== before.isByHand ||
   state.switchedOn !== before.switchedOn ||
   state.message !== before.message ||
   (KNOB_PAGES.has(state.page) && state.knobs !== before.knobs);
 
 const SMALL = whileLit(paintSmallScreen);
 
-const showsTheStick = (page: string): boolean =>
-  page === "systems" || page === "overview";
+/** The pages that show what the engines read, and where the lever is. */
+const ENGINE_PAGES = new Set(["systems", "engines", "overview"]);
 
 /** Both screens show the dogfight in some way, and its menu is on the wide one. */
 const whenFightChanges = (wide: Console, refresh: () => void) => [
@@ -99,7 +98,7 @@ export const useScreenPaints = (
       useScreenPower.subscribe(refresh),
       onEngineReadings(() => {
         if (flyingSeat()) return;
-        if (showsTheStick(useCockpit.getState().page)) wide.refresh();
+        if (ENGINE_PAGES.has(useCockpit.getState().page)) wide.refresh();
       }),
       flight.subscribe(() => {
         // Told each frame in the air, where the pages have a pace of their own
@@ -107,7 +106,7 @@ export const useScreenPaints = (
 
         const { page, smallPage } = useCockpit.getState();
 
-        if (showsTheStick(page)) wide.refresh();
+        if (ENGINE_PAGES.has(page)) wide.refresh();
         if (smallPage === "systems") small.refresh();
       }),
     ];

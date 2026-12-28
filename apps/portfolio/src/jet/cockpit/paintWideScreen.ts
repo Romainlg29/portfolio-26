@@ -5,7 +5,8 @@ import { boardTiles, paintBoard, roomOf } from "./pages/board";
 import { headerTiles, paintTitle } from "./pages/header";
 import { homePage } from "./pages/home";
 import { dogfightPage } from "./pages/dogfight";
-import { checklistPage } from "./pages/checklist";
+import { powerMapPage } from "./pages/powerMap";
+import { testBenchPage } from "./pages/testBench";
 import { flyingStoresPage } from "./pages/flyingStores";
 import { lightsPage } from "./pages/lights";
 import { isOnWheels } from "../sensors";
@@ -33,9 +34,10 @@ const TAB_ROW = { end: 700, height: 30, gap: 4 } as const;
 export const pageOf = (page: PageId, blueprint: Blueprint | null): Page =>
   ({
     home: homePage,
-    overview: overviewPage(blueprint),
+    overview: overviewPage,
     systems: systemsPage,
-    checklist: checklistPage,
+    checklist: powerMapPage,
+    engines: testBenchPage,
     tactical: isOnWheels()
       ? parkedTacticalPage(blueprint)
       : tacticalPage(blueprint),
