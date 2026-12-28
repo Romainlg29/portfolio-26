@@ -14,9 +14,9 @@ const besideOf = (page: PageId): readonly PageId[] =>
 
 /** From a page's second question to its first, and from that to all pages. */
 const wayBack = (): Pick<Tile, "id" | "spoken" | "activate"> => {
-  const { hardpoint, isByHand } = useCockpit.getState();
+  const { hardpoint } = useCockpit.getState();
 
-  return hardpoint === null && !isByHand
+  return hardpoint === null
     ? {
         id: "page-home",
         spoken: "Back to the first page",
@@ -25,8 +25,7 @@ const wayBack = (): Pick<Tile, "id" | "spoken" | "activate"> => {
     : {
         id: "step-back",
         spoken: "Back by a step",
-        activate: () =>
-          useCockpit.setState({ hardpoint: null, isByHand: false }),
+        activate: () => useCockpit.setState({ hardpoint: null }),
       };
 };
 

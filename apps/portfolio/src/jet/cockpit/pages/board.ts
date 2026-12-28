@@ -106,7 +106,7 @@ const paintEntries = (
 const STEP = { width: 18, height: 4, gap: 5 } as const;
 
 /** One mark for each step, bright as far as one is. */
-export const paintSteps = (
+const paintSteps = (
   painter: Painter,
   { at, count }: BoardProgress,
   { x, y }: NonNullable<BoardLayout["steps"]>,

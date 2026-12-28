@@ -2,7 +2,7 @@ import type { Painter } from "@/consoles";
 import type { Board, BoardKey } from "@/deck/board";
 import { areEnginesOn } from "../../power";
 import { summarize, useLoadout } from "../../hardpoints";
-import { GROUPS, TABS } from "../tabs";
+import { TABS } from "../tabs";
 import type { Page } from "../tile";
 import { type PageId, PAGES, readPage } from "../useCockpit";
 import { boardTiles, paintWords } from "./board";
@@ -50,8 +50,16 @@ const readCards = (): readonly BoardKey[] => [
 ];
 
 /** The pages that are looked at now and then, small under the cards. */
+const SMALL: readonly PageId[] = [
+  "engines",
+  "overview",
+  "systems",
+  "lights",
+  "setup",
+];
+
 const readTabs = (): readonly BoardKey[] =>
-  GROUPS[1]!.map((page) => ({
+  SMALL.map((page) => ({
     id: `${PAGE}${page}`,
     name: page === "setup" ? "Fight screens" : TABS[page].title,
     spoken: TABS[page].spoken,

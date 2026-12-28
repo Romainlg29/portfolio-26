@@ -297,7 +297,7 @@ describe("the weapons' part of the pages", () => {
   it("draw again only the pages that go on by themselves", () => {
     const live = () => PAGES.filter((page) => liveOf(page) !== undefined);
 
-    expect(live()).toEqual(["infrared"]);
+    expect(live()).toEqual(["checklist", "infrared"]);
     fly();
     // The fuel is beside the tabs of each of them
     expect(live()).toEqual(PAGES);

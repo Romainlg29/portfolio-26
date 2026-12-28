@@ -23,7 +23,8 @@ const HALF_JET: readonly (readonly [number, number])[] = [
   [0.05, 0.82],
   [0, 0.86],
 ];
-const JET_OUTLINE = [
+/** All round it, nose first: across, then from nose to tail. */
+export const JET_OUTLINE = [
   ...HALF_JET,
   ...HALF_JET.toReversed().map(([x, y]) => [-x, y] as const),
 ];

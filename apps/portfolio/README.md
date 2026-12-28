@@ -118,8 +118,8 @@ the client: only the JSON it fetched is.
   a switch brings up (`showPage`). In the air every page is a tab, as there is no time.
 - A cockpit page with a `live` goes on by itself while it is seen
   (`useLivePage`): how often, and which part of it is drawn again. The others
-  ask for no frame, and in the hangar only the infrared's does (`isOnGround`),
-  for its grain. In the air the radar's is drawn ten times a second, its scope
+  ask for no frame, and in the hangar only two do (`isOnGround`): the infrared's,
+  for its grain, and the start-up's, for what flows in its wires. In the air the radar's is drawn ten times a second, its scope
   only.
 - The infrared's picture is true: the hangar's own meshes, each with a
   temperature, drawn 384 pixels wide in a scene of its own (`ThermalView`) and
@@ -175,6 +175,12 @@ the client: only the JSON it fetched is.
   The red button throws the same switches by itself (`automatic.ts`), until a
   hand takes one. A shutdown by itself goes back to the cables first, and leaves
   no one in the dark.
+- The cockpit shows it on three pages, each a tab of the others. The start-up is
+  a map (`powerMap`), with a switch for each part (`powerNodes`) and what a start
+  needs next marked by `checklist.ts`. The last source of power is not switched
+  off from the screen, which would go dark with it. The engines are on a test
+  stand (`testBench`), with half a minute of their readings (`engineTraces`), and
+  the whole jet is seen through (`overview`), each part a way to its own page.
 - Without power the cockpit's screens and legends are dark, and answer nothing
   (`whileLit`, `lightLegends`). The switches still do, and say why under the
   pointer.
