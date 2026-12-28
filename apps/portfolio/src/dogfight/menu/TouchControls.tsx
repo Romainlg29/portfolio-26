@@ -1,6 +1,7 @@
 import type { FC, MouseEvent, PointerEvent } from "react";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
+import { TapTicks } from "../haptics/TouchTicks";
 import { useVibration } from "../haptics/useVibration";
 import {
   ChaffKey,
@@ -62,6 +63,7 @@ const Controls: FC<TouchProps> = ({ dogfight }) => {
         <GunKey dogfight={dogfight} />
       </div>
       <MoreDrawer dogfight={dogfight} />
+      <TapTicks />
     </div>
   );
 };

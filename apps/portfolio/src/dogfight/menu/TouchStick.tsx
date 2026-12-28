@@ -1,6 +1,7 @@
 import { type FC, type PointerEvent, useCallback, useRef } from "react";
 import { TOUCH_DRAG_PIXELS } from "@/access/touches";
 import type { Dogfight } from "../combat/Dogfight";
+import { HoldTicks } from "../haptics/TouchTicks";
 import { isMeantTap } from "../input/meantTap";
 import { keepTouch } from "./keepTouch";
 
@@ -109,6 +110,7 @@ export const TouchStick: FC<TouchProps> = ({ dogfight }) => {
       <span className="touch-ring">
         <span ref={knob} className="touch-knob" />
       </span>
+      <HoldTicks />
     </div>
   );
 };
