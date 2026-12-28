@@ -93,6 +93,7 @@ export class TrainingLine implements Line {
       type: "matched",
       fight: this._fight,
       mode: "training",
+      battle: "dogfight",
       side: OWN_SIDE,
       opponent: { callsign, rating: null },
       isResumed: false,
