@@ -28,6 +28,8 @@ const point = new Vector3();
 /** Roughness and metalness, a byte each. */
 const FINISH = "finish";
 const LARGEST_BYTE = 255;
+/** What the map of the paint's grain makes of its roughness, all in all. */
+const GRAIN_ROUGHNESS = 0.5;
 
 /** The points of a mesh, with the colour and the finish of what it is made of. */
 const paint = (mesh: Mesh, matrix: Matrix4): BufferGeometry => {
@@ -35,10 +37,12 @@ const paint = (mesh: Mesh, matrix: Matrix4): BufferGeometry => {
   const {
     color: base,
     roughness,
+    roughnessMap,
     metalness,
   } = mesh.material as MeshStandardMaterial;
   const { color: tint } = attributes;
   const { count } = attributes.position!;
+  const shine = roughness * (roughnessMap ? GRAIN_ROUGHNESS : 1);
   const places = new Float32Array(count * 3);
   const normals = new Float32Array(count * 3);
   const colors = new Float32Array(count * 3);
@@ -58,7 +62,7 @@ const paint = (mesh: Mesh, matrix: Matrix4): BufferGeometry => {
     colors[i * 3] = base.r * (tint?.getX(i) ?? 1);
     colors[i * 3 + 1] = base.g * (tint?.getY(i) ?? 1);
     colors[i * 3 + 2] = base.b * (tint?.getZ(i) ?? 1);
-    finishes[i * 2] = roughness * LARGEST_BYTE;
+    finishes[i * 2] = shine * LARGEST_BYTE;
     finishes[i * 2 + 1] = metalness * LARGEST_BYTE;
   }
 

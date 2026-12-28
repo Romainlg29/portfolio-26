@@ -10,6 +10,8 @@ export type Place = {
   throttle?: number;
   /** Where another jet flies along, metres to the right, up and ahead */
   foe?: [number, number, number];
+  /** What that one has under its wings, by where: see `OtherStores` */
+  wingStores?: Record<string, string>;
   /** Looks from there at `foe`, or without one at the jet, not from its seat */
   eye?: [number, number, number];
   /** What `eye` looks at instead: metres to the jet's right, up and ahead */
@@ -27,6 +29,26 @@ export type Place = {
   beside?: [number, number, number];
   /** Flares let go so many seconds before it */
   flares?: number;
+};
+
+/** Some of all that a jet can have there. */
+const LOADED = {
+  "left-wing-1": "aam_short_range_3",
+  "right-wing-1": "aam_long_range_2",
+  "left-wing-2": "aam_long_range",
+  "right-wing-2": "fuel_tank",
+};
+/** As much of it as there can be. */
+const FULL = {
+  "left-wing-1": "aam_short_range_3",
+  "right-wing-1": "aam_long_range_3",
+  "left-wing-2": "aam_long_range_3",
+  "right-wing-2": "aam_short_range_3",
+};
+const OPEN_SKY = {
+  position: [400, 4500, 5500] as [number, number, number],
+  headingDegrees: 0,
+  speed: 260,
 };
 
 export const PLACES: Readonly<Record<string, Place>> = {
@@ -125,6 +147,78 @@ export const PLACES: Readonly<Record<string, Place>> = {
     speed: 260,
     missile: { kind: "aam_long_range", age: 2.5 },
     beside: [9, 2, -9],
+  },
+  // So near that all of a missile is to be made out, burning and burnt out
+  longClose: {
+    ...OPEN_SKY,
+    missile: { kind: "aam_long_range", age: 2.5 },
+    beside: [3.2, 0.9, 1],
+  },
+  shortClose: {
+    ...OPEN_SKY,
+    missile: { kind: "aam_short_range", age: 2 },
+    beside: [2.6, 0.8, 0.8],
+  },
+  longOut: {
+    ...OPEN_SKY,
+    missile: { kind: "aam_long_range", age: 11 },
+    beside: [2.6, 1, -2.2],
+  },
+  shortOut: {
+    ...OPEN_SKY,
+    missile: { kind: "aam_short_range", age: 5 },
+    beside: [2.2, 0.8, -1.8],
+  },
+  // Into its nozzle, and where its flame begins
+  longNozzle: {
+    ...OPEN_SKY,
+    missile: { kind: "aam_long_range", age: 2.5 },
+    beside: [1.1, 0.5, -2.6],
+  },
+  shortNozzle: {
+    ...OPEN_SKY,
+    missile: { kind: "aam_short_range", age: 2 },
+    beside: [1, 0.4, -2.2],
+  },
+  // Another jet with loads under its wings, from below, beside and behind
+  loadedBelow: {
+    ...OPEN_SKY,
+    foe: [0, 0, 60],
+    wingStores: LOADED,
+    eye: [-9, -5, 68],
+  },
+  loadedAside: {
+    ...OPEN_SKY,
+    foe: [0, 0, 60],
+    wingStores: LOADED,
+    eye: [9, -1.6, 66],
+  },
+  loadedPylon: {
+    ...OPEN_SKY,
+    foe: [0, 0, 60],
+    wingStores: LOADED,
+    eye: [-7, -1.4, 62],
+    looks: [-3, -0.6, 58],
+  },
+  loadedRack: {
+    ...OPEN_SKY,
+    foe: [0, 0, 60],
+    wingStores: LOADED,
+    eye: [6.5, -1.2, 62],
+    looks: [3, -0.7, 58],
+  },
+  loadedBehind: {
+    ...OPEN_SKY,
+    foe: [0, 0, 60],
+    wingStores: LOADED,
+    eye: [3, -2.5, 48],
+  },
+  // To be timed: all that there can be
+  loadedFull: {
+    ...OPEN_SKY,
+    foe: [0, 0, 60],
+    wingStores: FULL,
+    eye: [-9, -5, 68],
   },
   smokeAside: {
     position: [400, 4500, 5500],
