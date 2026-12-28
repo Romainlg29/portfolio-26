@@ -1,3 +1,4 @@
+import type { PictureName } from "@/deck/board";
 import {
   type FightKind,
   FLYING_PAGES,
@@ -13,111 +14,117 @@ import {
 import { TABS } from "../tabs";
 import type { Page, Tile } from "../tile";
 import type { PageId, SmallPageId } from "../useCockpit";
+import { cardTile } from "./cardTile";
 import { BODY_TOP, LABEL } from "./lines";
 
-const PAGE_TILE = { width: 108, height: 46, gap: 6.4 } as const;
-const PAGES_TOP = BODY_TOP + 16;
-const CHOICE = { width: 165, height: 46, gap: 6.4 } as const;
-const CHOICES_TOP = PAGES_TOP + 78;
+const GAP = 6;
+const PAGE_CARD = { width: 108.3, height: 72 } as const;
+const PAGES_TOP = BODY_TOP + 12;
+const CHOICE = { width: 165.5, height: 58 } as const;
+const CHOICES_TOP = PAGES_TOP + PAGE_CARD.height + GAP;
 
-const SMALL_NAMES: Readonly<Partial<Record<SmallPageId, string>>> = {
-  horizon: "HORIZON",
-  weapons: "WEAPONS",
-  systems: "SYSTEMS",
+const PICTURES: Readonly<Partial<Record<PageId, PictureName>>> = {
+  tactical: "map",
+  radar: "search",
+  defence: "shield",
+  stores: "weapons",
+  systems: "gauge",
+  lights: "bulb",
+};
+
+type Small = { name: string; picture: PictureName };
+
+const SMALL_PAGES: Readonly<Partial<Record<SmallPageId, Small>>> = {
+  horizon: { name: "Horizon", picture: "horizon" },
+  weapons: { name: "Weapons", picture: "weapons" },
+  systems: { name: "Systems", picture: "gauge" },
 };
 
 const FIGHT_NAMES: Readonly<Record<FightKind, string>> = {
-  dogfight: "dogfight",
-  bvr: "BVR fight",
+  dogfight: "Dogfight",
+  bvr: "BVR",
 };
 
 const pageTile = (page: PageId, index: number): Tile => {
   const place = screenSetup().pages.indexOf(page) + 1;
 
-  return {
+  return cardTile({
     id: `setup-${page}`,
     spoken: `${TABS[page].spoken}, ${place > 0 ? `tab ${place} in a fight` : "off in a fight"}`,
     box: {
-      x: 20 + index * (PAGE_TILE.width + PAGE_TILE.gap),
+      x: 20 + index * (PAGE_CARD.width + GAP),
       y: PAGES_TOP,
-      width: PAGE_TILE.width,
-      height: PAGE_TILE.height,
+      ...PAGE_CARD,
     },
-    text: TABS[page].name,
-    value: place > 0 ? `${place}` : "OFF",
+    text: place > 0 ? `${place}  ${TABS[page].name}` : TABS[page].name,
+    picture: PICTURES[page] ?? "map",
     isOn: place > 0,
-    textSize: 14,
     activate: () => togglePage(page),
-  };
+  });
 };
 
-const choiceTile = (
-  index: number,
-  tile: Pick<Tile, "id" | "spoken" | "text" | "value" | "activate">,
-): Tile => ({
-  ...tile,
-  box: {
-    x: 20 + index * (CHOICE.width + CHOICE.gap),
-    y: CHOICES_TOP,
-    width: CHOICE.width,
-    height: CHOICE.height,
-  },
-  isOn: false,
-  textSize: 14,
-});
+type Choice = Omit<Parameters<typeof cardTile>[0], "box">;
+
+const choices = (): readonly Choice[] => {
+  const { smallPage, scaleMeters } = screenSetup();
+  const { fight } = useScreenSetup.getState();
+  const kilometers = scaleMeters / 1000;
+  const small = SMALL_PAGES[smallPage]!;
+
+  return [
+    {
+      id: "setup-fight",
+      spoken: `Screens of a ${FIGHT_NAMES[fight]} fight`,
+      text: FIGHT_NAMES[fight],
+      note: "Which fight",
+      picture: fight,
+      activate: nextFight,
+    },
+    {
+      id: "setup-small",
+      spoken: `Small screen opens on ${small.name.toLowerCase()}`,
+      text: small.name,
+      note: "Small screen",
+      picture: small.picture,
+      activate: nextSmallPage,
+    },
+    {
+      id: "setup-range",
+      spoken: `Radar and tactical range ${kilometers} kilometres`,
+      text: `${kilometers} km`,
+      note: "Radar range",
+      picture: "search",
+      activate: nextScale,
+    },
+    {
+      id: "setup-reset",
+      spoken: `Screens as built${isAsBuilt() ? ", as they are" : ""}`,
+      text: "As built",
+      picture: "reset",
+      isOn: isAsBuilt(),
+      activate: resetSetup,
+    },
+  ];
+};
 
 /** How the screens are to be in a fight, set while there is time to. */
 export const screenSetupPage: Page = {
-  tiles: () => {
-    const { smallPage, scaleMeters } = screenSetup();
-    const { fight } = useScreenSetup.getState();
-    const kilometers = scaleMeters / 1000;
-    const small = SMALL_NAMES[smallPage]!;
-
-    return [
-      ...FLYING_PAGES.map((page, index) => pageTile(page, index)),
-      choiceTile(0, {
-        id: "setup-fight",
-        spoken: `Screens of a ${FIGHT_NAMES[fight]}`,
-        text: "SCREENS FOR",
-        value: FIGHT_NAMES[fight].toUpperCase(),
-        activate: nextFight,
+  tiles: () => [
+    ...FLYING_PAGES.map((page, index) => pageTile(page, index)),
+    ...choices().map((choice, index) =>
+      cardTile({
+        ...choice,
+        box: {
+          x: 20 + index * (CHOICE.width + GAP),
+          y: CHOICES_TOP,
+          ...CHOICE,
+        },
       }),
-      choiceTile(1, {
-        id: "setup-small",
-        spoken: `Small screen opens on ${small.toLowerCase()}`,
-        text: "SMALL SCREEN",
-        value: small,
-        activate: nextSmallPage,
-      }),
-      choiceTile(2, {
-        id: "setup-range",
-        spoken: `Radar and tactical range ${kilometers} kilometres`,
-        text: "RADAR AND TAC RANGE",
-        value: `${kilometers} KM`,
-        activate: nextScale,
-      }),
-      choiceTile(3, {
-        id: "setup-reset",
-        spoken: "Screens as built",
-        text: "AS BUILT",
-        value: isAsBuilt() ? "SET" : "RESET",
-        activate: resetSetup,
-      }),
-    ];
-  },
-  paint: (painter) => {
-    painter.text(
-      "TABS IN A FIGHT: THE FIRST ONE OPENS",
-      20,
-      BODY_TOP + 4,
-      LABEL,
-    );
-    painter.text(
-      "WHICH FIGHT, AND WHAT ELSE IT STARTS WITH",
-      20,
-      CHOICES_TOP - 12,
-      LABEL,
-    );
-  },
+    ),
+  ],
+  paint: (painter) =>
+    painter.text("TABS IN A FIGHT, IN ORDER", 20, BODY_TOP + 3, {
+      ...LABEL,
+      size: 10,
+    }),
 };
