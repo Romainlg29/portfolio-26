@@ -129,6 +129,12 @@ export const tracksOf = (sensor: SensorName | null): readonly Track[] =>
     ? readTracks()
     : readTracks().filter(({ seenBy }) => seenBy[sensor] === true);
 
+/** Shows a track's numbers. In a fight its jet is then the target as well. */
+export const pickTrack = (id: string): void => {
+  selectTrack(id);
+  flyingSeat()?.goFor(id);
+};
+
 type Rows = { box: Box; count: number; gap: number };
 
 const FRAME_WIDTH = 16;
@@ -137,7 +143,7 @@ const FRAME_WIDTH = 16;
 export const trackTiles = (
   tracks: readonly Track[],
   { box, count, gap }: Rows,
-  onPick: (track: Track) => void = ({ id }) => selectTrack(id),
+  onPick: (track: Track) => void = ({ id }) => pickTrack(id),
 ): readonly Tile[] => {
   const { selectedId } = useSensors.getState();
 
@@ -176,7 +182,7 @@ export const sightingTiles = (
     value: null,
     isOn: id === useSensors.getState().selectedId,
     textSize: 11,
-    activate: () => selectTrack(id),
+    activate: () => pickTrack(id),
   }));
 
 /** What each row's track is, beside it. */

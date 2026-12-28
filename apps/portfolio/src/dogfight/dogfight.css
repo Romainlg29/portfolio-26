@@ -663,6 +663,11 @@ a {
   --up: 178px;
 }
 
+.touch-key[data-action="nextTarget"] {
+  --right: 134px;
+  --up: 236px;
+}
+
 .touch-key[data-action="putOutFire"] {
   --right: 191px;
   --up: 209px;
@@ -953,6 +958,7 @@ a {
       .touch-lever,
       .touch-key[data-action="lock"],
       .touch-key[data-action="lookAtFoe"],
+      .touch-key[data-action="nextTarget"],
       .touch-key[data-action="watchMissile"]
     ),
   [data-leaning="in"]

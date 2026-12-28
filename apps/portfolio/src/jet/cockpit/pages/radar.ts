@@ -6,7 +6,6 @@ import {
   pickNearest,
   type Point,
   recording,
-  selectTrack,
   sweepShare,
   type Track,
   traitsOf,
@@ -25,6 +24,7 @@ import {
   paintExercise,
   paintRowFrames,
   paintScale,
+  pickTrack,
   radarTile,
   scaleTiles,
   selectedTrack,
@@ -166,7 +166,7 @@ const paintMarks = (painter: Painter): void => {
   painter.press("scope", SCOPE, (press) => {
     const mark = press && pickNearest(marks(), press, PICK_REACH);
 
-    if (mark) selectTrack(mark.track.id);
+    if (mark) pickTrack(mark.track.id);
   });
 };
 

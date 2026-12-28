@@ -107,17 +107,23 @@ const missile = (isYours: boolean, isGuided: boolean) => ({
 });
 /** What the server says of the first missile while it comes. */
 const coming = { id: 0, direction: [0, 0, -1], isBurning: true };
-const combatWith = (missiles: unknown[], height = 4000) =>
-  ({
+const combatWith = (missiles: unknown[], height = 4000) => {
+  const foe = {
+    position: new Vector3(0, height, -2000),
+    velocity: new Vector3(0, 0, 150),
+  };
+
+  return {
     own: {
       position: new Vector3(0, height, 0),
       velocity: new Vector3(0, 0, -250),
       attitude: new Quaternion(),
     },
-    foe: { velocity: new Vector3(0, 0, 150) },
-    toFoe: new Vector3(0, 0, -2000),
+    foe,
+    others: { seen: new Map([[1, foe]]) },
     missiles: new Map(missiles.entries()),
-  }) as unknown as Combat;
+  } as unknown as Combat;
+};
 const track = (changes: object = {}) => ({
   id: 1,
   sources: ["radar", "das"],
@@ -171,7 +177,10 @@ describe("what the display is told of others", () => {
       foe: null,
       tracks: [track({ sources: [], ageSeconds: 4 })],
     });
-    const { target } = readSituation(combatWith([]), view);
+    const combat = combatWith([]);
+
+    combat.others.seen.clear();
+    const { target } = readSituation(combat, view);
 
     expect(target?.towards.x).toBe(2000);
     expect(target?.ageSeconds).toBe(4);
