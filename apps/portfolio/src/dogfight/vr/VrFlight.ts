@@ -2,6 +2,7 @@ import { advance, type RootStore } from "@react-three/fiber";
 import { ArrayCamera, type PerspectiveCamera } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { compilePasses } from "@/scene/rehearse";
+import { compileGhost } from "../scene/compileGhost";
 import { record } from "@/stats/record";
 import type { Dogfight } from "../combat/Dogfight";
 import { isFlying, useDogfight } from "../combat/useDogfight";
@@ -96,11 +97,12 @@ export class VrFlight {
     scene.add(this._cockpit);
     // The page is not drawn now, or the shaders would be made for one eye again
     setFrameloop("never");
-    await compilePasses(
-      renderer,
-      [{ scene, camera: createEyes(camera), target: null }],
-      { isAll: true },
-    );
+    const eyes = createEyes(camera);
+
+    await compilePasses(renderer, [{ scene, camera: eyes, target: null }], {
+      isAll: true,
+    });
+    await compileGhost(renderer, scene, eyes);
     // It may have been taken off while that went on
     if (this._session !== session) return;
 

@@ -402,8 +402,8 @@ a {
 .mouse-hint {
   position: fixed;
   z-index: 1;
-  /* Under the heading: the screens are at the bottom */
-  top: 84px;
+  /* Under the heading and its marks: the screens are at the bottom */
+  top: 132px;
   right: 0;
   left: 0;
   margin: 0;
@@ -735,6 +735,36 @@ a {
 .touch-menu.fullscreen {
   right: calc(max(12px, env(safe-area-inset-right)) + 64px);
   padding: 0 10px;
+}
+
+/* What the helmet shows, at the top left: off the thumbs and the numbers */
+.touch-helmet {
+  position: fixed;
+  z-index: 1;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  display: grid;
+  gap: 8px;
+}
+
+.touch-helmet-key {
+  width: 56px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid rgb(141 255 164 / 45%);
+  border-radius: 0;
+  color: #8dffa4;
+  background: rgb(5 6 7 / 35%);
+  font: inherit;
+  font-size: 12px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.touch-helmet-key[aria-pressed="true"] {
+  border-color: #8dffa4;
+  background: rgb(141 255 164 / 35%);
 }
 
 /* A screen that was brought near is there to be read. The stick brings the

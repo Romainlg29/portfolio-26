@@ -5,6 +5,7 @@ import { type QualityTier, useQuality } from "@/quality";
 import { useInstance } from "@aeronautic/core/react";
 import { CloudView } from "../clouds/cloudView";
 import type { Rules } from "../flight/Rules";
+import { useHelmet } from "../hud/useHelmet";
 import type { Ground } from "../ground";
 import { isInVr } from "../vr/useVr";
 import { amounts } from "./amounts";
@@ -57,6 +58,7 @@ export const followSurroundings = (
   ground.follow(eye, camera, renderer);
   sea.follow(eye, seconds, camera, renderer);
   skies.clouds.visible = isInVr();
+  skies.sky.showNight(useHelmet.getState().isNightView);
   if (skies.clouds.visible) skies.clouds.follow(eye, seconds);
   else skies.sky.follow(eye, seconds, camera, renderer);
 };

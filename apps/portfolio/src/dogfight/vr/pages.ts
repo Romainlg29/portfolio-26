@@ -1,5 +1,6 @@
 import type { Dogfight } from "../combat/Dogfight";
 import { battleOf, isPlayground, useDogfight } from "../combat/useDogfight";
+import { toggleHelmet, useHelmet } from "../hud/useHelmet";
 import {
   describeDowned,
   ENDINGS,
@@ -109,6 +110,22 @@ const readLobby = (dogfight: Dogfight): MenuPage => {
   };
 };
 
+/** The views of the helmet that a headset has: the night view is a page's. */
+const helmetKeys = (): readonly MenuKey[] => {
+  const { isSeeThrough, isMarking } = useHelmet.getState();
+
+  return [
+    {
+      name: isSeeThrough ? "See through: on" : "See through: off",
+      press: () => toggleHelmet("seeThrough"),
+    },
+    {
+      name: isMarking ? "Marks: on" : "Marks: off",
+      press: () => toggleHelmet("helmetMarks"),
+    },
+  ];
+};
+
 const readPause = (dogfight: Dogfight): MenuPage => ({
   title:
     useDogfight.getState().mode === "training" ? "Paused" : "The fight goes on",
@@ -121,6 +138,7 @@ const readPause = (dogfight: Dogfight): MenuPage => ({
         press: () => dogfight.leaveFight(),
       },
     ],
+    helmetKeys(),
   ],
   foot: "",
 });

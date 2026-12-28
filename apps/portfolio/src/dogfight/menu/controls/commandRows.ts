@@ -75,6 +75,21 @@ export const commandRows: readonly CommandRow[] = [
   { command: "shorterRange", name: "Radar range, shorter", controller: "" },
   { command: "longerRange", name: "Radar range, longer", controller: "" },
   { command: "eject", name: "Eject, pressed twice", controller: "" },
+  {
+    command: "seeThrough",
+    name: "Helmet: see through the jet",
+    controller: "Up, held",
+  },
+  {
+    command: "nightView",
+    name: "Helmet: night view",
+    controller: "Left, held",
+  },
+  {
+    command: "helmetMarks",
+    name: "Helmet: marks on tracks",
+    controller: "Right, held",
+  },
   { command: "openMenu", name: "Menu, as Escape", controller: "Start" },
 ];
 

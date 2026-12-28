@@ -28,7 +28,10 @@ export type Arms = {
 /** Off is silent: it is not heard, and finds nothing. */
 export type RadarMode = "off" | "search" | "track" | "broken";
 
-/** What a hand in the cockpit has the jet do. */
+/** What the pilot's helmet can be set to show: each is on or off. */
+export type HelmetSetting = "helmetMarks" | "seeThrough" | "nightView";
+
+/** What a hand in the cockpit has the jet, or the helmet, do. */
 export type SeatAction =
   | "launch"
   | "fire"
@@ -37,7 +40,8 @@ export type SeatAction =
   | "releaseChaff"
   | "switchRadar"
   | "toggleLimiter"
-  | "giveUp";
+  | "giveUp"
+  | HelmetSetting;
 
 /** One light of the caution panel: a warning asks for something at once. */
 export type FlightCaution = Readonly<{
@@ -64,6 +68,8 @@ export type FlyingSeat = {
   readArms: () => Readonly<Arms>;
   readRadar: () => RadarMode;
   act: (action: SeatAction) => void;
+  /** Which of the helmet's views are on */
+  readHelmet: () => Readonly<Record<HelmetSetting, boolean>>;
   /** Moves the lever to a share of dry thrust, reheat past 1 */
   moveLever: (throttle: number) => void;
   /** Lets the weapons go, or holds them all */

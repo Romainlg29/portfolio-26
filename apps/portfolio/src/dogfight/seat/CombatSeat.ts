@@ -4,6 +4,7 @@ import type {
   FlightCaution,
   Flown,
   FlyingSeat,
+  HelmetSetting,
   RadarMode,
   SeatAction,
 } from "@/jet/cockpit/seat";
@@ -11,6 +12,8 @@ import type { Emitter, Sighting, Track } from "@/jet/sensors";
 import type { Combat } from "../combat/Combat";
 import { secondsToTurnBack } from "../combat/edge";
 import { cautionsAboard } from "../hud/cautions";
+import { toggleHelmet, useHelmet } from "../hud/useHelmet";
+import { isInVr } from "../vr/useVr";
 import { onCompass, SensorReader } from "./SensorReader";
 
 const NO_ARMS: Arms = {
@@ -32,6 +35,9 @@ const COMBAT_ACTIONS = {
   switchRadar: "switchRadar",
   toggleLimiter: "toggleLimiter",
 } as const;
+
+const isHelmetSetting = (action: SeatAction): action is HelmetSetting =>
+  action === "helmetMarks" || action === "seeThrough" || action === "nightView";
 
 /** The cockpit's word of a fight: how its jet flies, and who is round it. */
 export class CombatSeat implements FlyingSeat {
@@ -100,9 +106,22 @@ export class CombatSeat implements FlyingSeat {
   readonly act = (action: SeatAction): void => {
     const combat = this._combat;
 
-    if (action === "fire") combat.input.fireBurst();
+    if (isHelmetSetting(action)) {
+      // A headset has no night view to show
+      if (action !== "nightView" || !isInVr()) toggleHelmet(action);
+    } else if (action === "fire") combat.input.fireBurst();
     else if (action === "giveUp") combat.giveUp();
     else combat.act(COMBAT_ACTIONS[action]);
+  };
+
+  readonly readHelmet = (): Readonly<Record<HelmetSetting, boolean>> => {
+    const { isMarking, isSeeThrough, isNightView } = useHelmet.getState();
+
+    return {
+      helmetMarks: isMarking,
+      seeThrough: isSeeThrough,
+      nightView: isNightView && !isInVr(),
+    };
   };
 
   readonly moveLever = (throttle: number): void =>

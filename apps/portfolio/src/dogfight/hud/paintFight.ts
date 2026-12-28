@@ -1,69 +1,141 @@
-import { Vector3 } from "three";
-import { countLeft } from "@/jet/hardpoints";
-import type { Combat, FlyingMissile } from "../combat/Combat";
-import { secondsToTurnBack } from "../combat/edge";
+import { MathUtils, Vector3 } from "three";
+import type { Combat } from "../combat/Combat";
 import { isFireHeld } from "../combat/isFireHeld";
 import type { View } from "../net/messages";
 import { isLit } from "./isLit";
-import { paintCautions } from "./paintCautions";
-import { columnOffset } from "./paintFlight";
+import { type LaunchZone, launchZoneOf } from "./launchZone";
+import { columnEdge, tapeY } from "./layout";
+import type { Situation, Target, Warning } from "./readSituation";
 import type { Ink, Scope, Spot } from "./Scope";
 
 const NAUTICAL_MILES = 1 / 1852;
-const FEET = 3.280_84;
+const KNOTS = 1.943_84;
 const GRAVITY = 9.80665;
-/** As the server's gun and its missiles: `crates/combat/src`. */
+/** As the server's gun: `crates/combat/src/gun.rs`. */
 const MUZZLE_METERS_PER_SECOND = 1050;
 const GUN_METERS = 1300;
-const LEAST_LAUNCH_METERS = {
-  aam_long_range: 1200,
-  aam_short_range: 300,
-} as const;
+/** With the nose farther off, no round goes near the target. */
+const GUN_RADIANS = MathUtils.degToRad(25);
 const WEAPONS = { aam_long_range: "RADAR", aam_short_range: "HEAT" } as const;
 
+const ZONE_PIXELS = 84;
+/** Round the middle, in shares of the shorter side. */
+const LOCATOR = 0.15;
+const THREATS = 0.27;
+
 const spot: Spot = { x: 0, y: 0, isAhead: false };
+const pipper: Spot = { x: 0, y: 0, isAhead: false };
 const lead = new Vector3();
-const closing = new Vector3();
-const toMissile = new Vector3();
+const nose = new Vector3();
 
-/** Points the way to what is out of the picture, from round the middle. */
-const paintArrow = (scope: Scope, ink: Ink): void => {
-  const { middleX, middleY, scale } = scope;
-  const angle = Math.atan2(spot.y - middleY, spot.x - middleX);
-  const radius = Math.min(scope.width, scope.height) * 0.3;
-  const at = (reach: number, turn: number): [number, number] => [
-    middleX + Math.cos(angle + turn) * (radius + reach * scale),
-    middleY + Math.sin(angle + turn) * (radius + reach * scale),
-  ];
-
-  scope.line([...at(0, -0.05), ...at(16, 0), ...at(0, 0.05)], ink, 2.5);
+/** What a fight's symbols are drawn from. */
+export type FightPicture = {
+  combat: Combat;
+  view: View;
+  situation: Situation;
+  /** Whether the pilot looks away from where the nose points */
+  isAside: boolean;
+  /** Whether the helmet marks the tracks */
+  isMarking: boolean;
+  /** Whether the visitor asked for less movement: then nothing blinks */
+  isCalm: boolean;
 };
 
-/** Where to put the nose for the rounds to be there when the jet is. */
-const paintLead = (scope: Scope, { own, foe, toFoe }: Combat): void => {
-  const meters = toFoe.length();
+const signed = (value: number): string =>
+  `${value >= 0 ? "+" : "−"}${Math.abs(Math.round(value))}`;
 
-  if (meters > GUN_METERS) return;
+/**
+ * Points the way to what is out of the picture, from round the middle.
+ * @param radius Where the point is, in shares of the shorter side
+ */
+const paintArrow = (scope: Scope, ink: Ink, radius: number): number => {
+  const { middleX, middleY, scale } = scope;
+  const angle = Math.atan2(spot.y - middleY, spot.x - middleX);
+  const far = Math.min(scope.width, scope.height) * radius;
+  const at = (reach: number, side: number): [number, number] => [
+    middleX +
+      Math.cos(angle) * (far + reach * scale) -
+      Math.sin(angle) * side * scale,
+    middleY +
+      Math.sin(angle) * (far + reach * scale) +
+      Math.cos(angle) * side * scale,
+  ];
+
+  scope.line([...at(0, -8), ...at(13, 0), ...at(0, 8)], ink, 2.2);
+
+  return angle;
+};
+
+/** The line to a target out of the picture, and how far to turn for it. */
+const paintLocator = (scope: Scope, { towards }: Target): void => {
+  const { middleX, middleY, scale } = scope;
+  const angle = paintArrow(scope, "green", LOCATOR);
+  const far = Math.min(scope.width, scope.height) * LOCATOR + 11 * scale;
+  const near = 58 * scale;
+  const [x, y] = [Math.cos(angle), Math.sin(angle)];
+  const degrees = MathUtils.radToDeg(scope.radiansFromSight(towards));
+
+  scope.line([
+    middleX + x * near,
+    middleY + y * near,
+    middleX + x * far,
+    middleY + y * far,
+  ]);
+
+  // Beside the line and over it: past its point are the columns of numbers
+  const half = (near + far) / 2;
+  const side = x < 0 ? -1 : 1;
+
+  scope.text(
+    `${Math.round(degrees)}°`,
+    {
+      x: middleX + x * half + y * side * 24 * scale,
+      y: middleY + y * half - x * side * 15 * scale,
+    },
+    { size: 14, align: "center" },
+  );
+};
+
+/**
+ * Where to put the nose for the rounds to be there when the jet is. It shows
+ * only when a burst can hit, which takes knowing how far the jet is.
+ */
+const paintPipper = (scope: Scope, target: Target, view: View): void => {
+  const { drift, meters, towards } = target;
+
+  if (drift === null || meters === null || meters >= GUN_METERS) return;
+  if (nose.angleTo(towards) >= GUN_RADIANS) return;
+  if (view.you.rounds === 0 || isFireHeld(view)) return;
 
   const seconds = meters / MUZZLE_METERS_PER_SECOND;
 
-  lead
-    .subVectors(foe.velocity, own.velocity)
-    .multiplyScalar(seconds)
-    .add(toFoe);
+  lead.copy(drift).multiplyScalar(seconds).add(towards);
   lead.y += (GRAVITY * seconds * seconds) / 2;
-  scope.spotOf(lead, spot);
-  if (!spot.isAhead) return;
+  scope.spotOf(lead, pipper);
+  if (!pipper.isAhead) return;
 
-  scope.ring(spot, 16, "green", 1 - meters / GUN_METERS);
-  scope.ring(spot, 1.5);
+  const { x, y } = pipper;
+  const { scale } = scope;
+  const radius = 21;
+
+  scope.ring(pipper, radius, "dim");
+  // What is left of the gun's reach runs back to the top as it closes
+  scope.ring(pipper, radius, "green", {
+    share: meters / GUN_METERS,
+    thickness: 3,
+  });
+  scope.ring(pipper, 1.4, "green", { thickness: 2.4 });
+  scope.strokes([
+    [x - (radius + 5) * scale, y, x - radius * scale, y],
+    [x + radius * scale, y, x + (radius + 5) * scale, y],
+    [x, y + radius * scale, x, y + (radius + 5) * scale],
+  ]);
 };
 
-const paintBox = (scope: Scope, view: View, meters: number) => {
-  const { lock, weapon } = view.you;
-  const { x, y } = spot;
-  const size = 17 * scope.scale;
-  const corner = size * 0.45;
+/** Corners round a jet that is seen now. */
+const paintBrackets = (scope: Scope, { x, y }: Spot, isLocked: boolean) => {
+  const size = 15 * scope.scale;
+  const corner = size * 0.5;
 
   for (const [across, down] of [
     [-1, -1],
@@ -71,172 +143,252 @@ const paintBox = (scope: Scope, view: View, meters: number) => {
     [1, 1],
     [-1, 1],
   ] as const) {
-    scope.line([
-      x + across * (size - corner),
-      y + down * size,
-      x + across * size,
-      y + down * size,
-      x + across * size,
-      y + down * (size - corner),
-    ]);
-  }
-  if (lock > 0) scope.ring({ x, y }, 27, "green", lock);
-  if (lock >= 1 && !isFireHeld(view) && isLit()) {
-    scope.text(
-      "SHOOT",
-      { x, y: y - 40 * scope.scale },
-      { size: 15, align: "center" },
-    );
-  } else if (meters < LEAST_LAUNCH_METERS[weapon]) {
-    scope.text(
-      "TOO CLOSE",
-      { x, y: y - 40 * scope.scale },
-      { size: 11, ink: "dim", align: "center" },
+    scope.line(
+      [
+        x + across * (size - corner),
+        y + down * size,
+        x + across * size,
+        y + down * size,
+        x + across * size,
+        y + down * (size - corner),
+      ],
+      "green",
+      isLocked ? 2.4 : 1.5,
     );
   }
 };
 
-/** What aboard sees it: each missile needs its own sensor for a lock. */
-const sensorsOf = ({ seenBy }: NonNullable<View["foe"]>): string => {
-  if (seenBy.radar) return seenBy.infrared ? "RDR IR" : "RDR";
+/** A broken diamond where a jet that no sensor has was last known to fly. */
+const paintMemory = (scope: Scope, { x, y }: Spot): void => {
+  const size = 14 * scope.scale;
 
-  return seenBy.infrared ? "IR" : "EYES";
+  scope.context.setLineDash([4 * scope.scale, 4 * scope.scale]);
+  scope.line(
+    [x, y - size, x + size, y, x, y + size, x - size, y, x, y - size],
+    "dim",
+  );
+  scope.context.setLineDash([]);
 };
 
-/** The other jet: a box on it, how far it is, and how fast that shrinks. */
-const paintFoe = (scope: Scope, combat: Combat, view: View): void => {
-  const { own, foe, toFoe } = combat;
-
-  if (!view.foe) return;
-
-  const meters = toFoe.length();
-
-  scope.spotOf(toFoe, spot);
-  if (!scope.isOnPicture(spot, 24)) {
-    paintArrow(scope, "green");
-
-    return;
-  }
-
+/** What the seeker says over the box: how far its lock is, or why it has none. */
+const paintSeeker = (scope: Scope, view: View, zone: LaunchZone): void => {
+  const { lock } = view.you;
   const { x, y } = spot;
-  const speed =
-    -closing.subVectors(foe.velocity, own.velocity).dot(toFoe) / (meters || 1);
   const { scale } = scope;
+  const words = { x, y: y - 32 * scale };
 
-  paintBox(scope, view, meters);
-  scope.text(
-    `${(meters * NAUTICAL_MILES).toFixed(1)} NM`,
-    { x: x + 26 * scale, y: y + 14 * scale },
-    { size: 12 },
-  );
-  scope.text(
-    `${speed >= 0 ? "+" : "−"}${Math.abs(Math.round(speed * 1.94384))}`,
-    { x: x + 26 * scale, y: y + 29 * scale },
-    { size: 11, ink: "dim" },
-  );
-  scope.text(
-    sensorsOf(view.foe),
-    { x: x + 26 * scale, y: y - 1 * scale },
-    { size: 11, ink: "dim" },
-  );
-  paintLead(scope, combat);
+  if (lock > 0) {
+    const size = 24 * scale;
+    // The diamond closes in on the box as the lock comes
+    const reach = size * (1.9 - 0.9 * lock);
+
+    scope.faded(0.35 + 0.65 * lock, () =>
+      scope.line(
+        [x, y - reach, x + reach, y, x, y + reach, x - reach, y, x, y - reach],
+        "green",
+        lock >= 1 ? 2.2 : 1.4,
+      ),
+    );
+  }
+  if (lock >= 1 && !isFireHeld(view)) {
+    if (isLit()) scope.text("SHOOT", words, { size: 16, align: "center" });
+  } else if (zone.refusal) {
+    scope.text(zone.refusal, words, { size: 11, ink: "dim", align: "center" });
+  }
 };
 
-const paintMissile = (
+/** From how near to how far the missile can be launched, and the target there. */
+const paintZone = (
   scope: Scope,
-  { own }: Combat,
-  { follower, isYours, isGuided }: FlyingMissile,
+  zone: LaunchZone & { target: number },
+  closing: number | null,
 ): void => {
-  scope.spotOf(toMissile.subVectors(follower.position, own.position), spot);
+  const { scale, middleX } = scope;
+  const x = middleX + columnEdge(scope) - 96 * scale;
+  const under = scope.floorUnder(x - 20, x + 20) - 8 * scale;
+  const foot = Math.min(
+    scope.rowY(1) - 7 * scale + ZONE_PIXELS * scale,
+    scope.isOverThumbs ? scope.boxY - 24 * scale : under,
+  );
+  const yOf = (share: number): number => foot - share * ZONE_PIXELS * scale;
+  const y = yOf(zone.target);
+  const wide = 7 * scale;
 
-  if (isYours) {
-    if (spot.isAhead && isGuided === true) scope.ring(spot, 5, "dim");
+  scope.strokes([[x, foot, x, yOf(1)]], "dim", 1.2);
+  scope.line(
+    [
+      x + wide,
+      yOf(zone.most),
+      x,
+      yOf(zone.most),
+      x,
+      yOf(zone.least),
+      x + wide,
+      yOf(zone.least),
+    ],
+    "green",
+    2.4,
+  );
+  scope.line(
+    [
+      x - 9 * scale,
+      y - 5 * scale,
+      x - 2 * scale,
+      y,
+      x - 9 * scale,
+      y + 5 * scale,
+    ],
+    "green",
+    2,
+  );
+  if (closing === null) return;
+
+  scope.text(
+    signed(closing * KNOTS),
+    { x: x - 13 * scale, y: y + 1 },
+    { size: 11, align: "right" },
+  );
+};
+
+/** How many of the chosen missile are left. */
+const countOf = ({ stores, weapon }: View["you"]): number =>
+  Object.values(stores).filter((store) => store === weapon).length;
+
+/** Under the mark: who has the jet, and how far it is when that is known. */
+const paintFigures = (
+  scope: Scope,
+  { words, meters, closing, ageSeconds }: Target,
+  hasZone: boolean,
+): void => {
+  const { x, y } = spot;
+  const { scale } = scope;
+  const isLost = ageSeconds >= 1;
+  const rows = [
+    ...(meters === null ? [] : [`${(meters * NAUTICAL_MILES).toFixed(1)} NM`]),
+    // The launch zone has it beside its mark
+    ...(closing === null || hasZone ? [] : [signed(closing * KNOTS)]),
+    isLost ? `LAST ${Math.round(ageSeconds)}S` : words,
+  ].filter(Boolean);
+
+  for (const [index, row] of rows.entries()) {
+    scope.text(
+      row,
+      { x, y: y + (34 + index * 14) * scale },
+      {
+        size: index === 0 && meters !== null ? 12 : 10,
+        ink: index === 0 && !isLost ? "green" : "dim",
+        align: "center",
+      },
+    );
+  }
+};
+
+/** The other jet: its mark, or the way to it, and what the weapons say. */
+const paintTarget = (
+  scope: Scope,
+  target: Target,
+  { view, combat, isAside, isMarking }: FightPicture,
+): void => {
+  const { you } = view;
+  const { towards, ageSeconds } = target;
+  const isArmed = countOf(you) > 0 && ageSeconds < 1;
+
+  nose.set(0, 0, -1).applyQuaternion(combat.own.attitude);
+
+  const zone = launchZoneOf(you.weapon, target, nose.angleTo(towards));
+  const hasZone = !isAside && isArmed && zone.target !== null;
+
+  if (hasZone) {
+    paintZone(scope, { ...zone, target: zone.target! }, target.closing);
+  }
+  scope.spotOf(towards, spot);
+  if (!scope.isOnPicture(spot, 24)) {
+    if (isMarking) paintLocator(scope, target);
 
     return;
   }
+
+  if (isMarking) {
+    if (ageSeconds >= 1) paintMemory(scope, spot);
+    else paintBrackets(scope, spot, you.lock >= 1);
+    paintFigures(scope, target, hasZone);
+  }
+  if (isArmed) paintSeeker(scope, view, zone);
+  paintPipper(scope, target, view);
+};
+
+/** A missile that comes: marked where it is, or pointed at. */
+const paintThreat = (scope: Scope, towards: Vector3): void => {
+  scope.spotOf(towards, spot);
   if (!scope.isOnPicture(spot, 24)) {
-    paintArrow(scope, "threat");
+    paintArrow(scope, "threat", THREATS);
 
     return;
   }
 
   const { x, y } = spot;
-  const size = 13 * scope.scale;
+  const size = 12 * scope.scale;
 
   scope.line(
     [x, y - size, x + size, y + size, x - size, y + size, x, y - size],
     "threat",
-    2,
+    2.2,
   );
 };
 
-/** What is left to fight with. Returns how many rows that took. */
 const paintStores = (
   scope: Scope,
-  { isPlayground, downed }: Combat,
-  { you }: View,
-): number => {
-  const { middleX, scale } = scope;
-  const x = middleX + columnOffset(scope) + 37 * scale;
-  const count = countLeft(you.stores, you.weapon);
+  { combat, view, isAside }: FightPicture,
+): void => {
+  const { you } = view;
+  const { isPlayground, downed } = combat;
+  const x = scope.middleX + columnEdge(scope);
+  const count = countOf(you);
   const rows: (readonly [string, boolean])[] = [
     [`${WEAPONS[you.weapon]} ${count}`, count === 0],
-    [`GUN ${you.rounds}`, you.rounds === 0],
-    [`FLR ${you.decoys}`, you.decoys === 0],
-    [`CHF ${you.chaff}`, you.chaff === 0],
-    ...(you.isBayOpen ? [["BAY OPEN", false] as const] : []),
   ];
 
-  if (isPlayground && downed > 0) rows.push([`DOWN ${downed}`, false]);
+  if (!isAside) rows.push([`GUN ${you.rounds}`, you.rounds === 0]);
+  // Wanted most while the pilot looks round at what comes
+  rows.push(
+    [`FLR ${you.decoys}`, you.decoys === 0],
+    [`CHF ${you.chaff}`, you.chaff === 0],
+  );
+  if (!isAside) {
+    if (you.isBayOpen) rows.push(["BAY OPEN", false]);
+    if (isPlayground && downed > 0) rows.push([`DOWN ${downed}`, false]);
+  }
 
-  for (const [index, [value, isBad]] of rows.entries()) {
+  for (const [index, [value, isSpent]] of rows.entries()) {
     scope.text(
       value,
       { x, y: scope.rowY(index + 1) },
-      { ink: isBad ? "threat" : "green", align: "right" },
+      { size: 13, ink: isSpent ? "threat" : "green", align: "right" },
     );
   }
-
-  return rows.length;
 };
 
-/** What would kill the pilot first. Only that one is said. */
-const warningOf = (combat: Combat, view: View): string | null => {
-  const { own, missiles } = combat;
-  const { isTracked } = view.you;
-  const secondsLeft = secondsToTurnBack(view);
-  const secondsToSea =
-    own.velocity.y < 0 ? own.position.y / -own.velocity.y : Infinity;
+/** What would kill the pilot, under the middle and over the screens. */
+const paintWarning = (
+  scope: Scope,
+  { words, isUrgent }: Warning,
+  { isAside, isCalm }: FightPicture,
+): void => {
+  if (isUrgent && !isCalm && !isLit()) return;
 
-  for (const { isYours } of missiles.values()) {
-    if (!isYours) return "MISSILE";
-  }
-  if (secondsToSea < 6 || own.position.y * FEET < 300) return "PULL UP";
-  if (secondsLeft !== null) return `TURN BACK ${secondsLeft}`;
-
-  return isTracked ? "TRACKED" : null;
-};
-
-/** Whether it says something that will not wait. */
-export const isUrgentlyWarned = (combat: Combat): boolean => {
-  const warning = combat.view ? warningOf(combat, combat.view) : null;
-
-  return warning !== null && warning !== "TRACKED";
-};
-
-const paintWarning = (scope: Scope, combat: Combat, view: View): void => {
-  const warning = warningOf(combat, view);
-
-  if (warning === null) return;
-
-  const isUrgent = warning !== "TRACKED";
-
-  if (isUrgent && !isLit()) return;
+  const { middleX, middleY, scale } = scope;
+  // Aside of the nose the jet's own attitude is under the middle
+  const low = scope.isOverThumbs
+    ? middleY + 118 * scale
+    : isAside
+      ? middleY + 70 * scale
+      : scope.rowY(1) + (ZONE_PIXELS + 17) * scale;
+  const floor = scope.floorUnder(middleX - 80, middleX + 80) - 16 * scale;
 
   scope.text(
-    warning,
-    { x: scope.middleX, y: scope.middleY + 120 * scope.scale },
-    { size: isUrgent ? 24 : 15, ink: "threat", align: "center" },
+    words,
+    { x: middleX, y: Math.max(Math.min(low, floor), middleY + 40 * scale) },
+    { size: isUrgent ? 24 : 15, ink: "threat", align: "center", isUrgent },
   );
 };
 
@@ -255,37 +407,29 @@ const paintClock = (scope: Scope, { phase, seconds }: View): void => {
 
     scope.text(
       `${Math.floor(whole / 60)}:${rest}`,
-      { x: middleX, y: 24 * scale },
-      { size: 13, ink: "dim", align: "center" },
+      { x: middleX, y: tapeY(scope) - 42 * scale },
+      { size: 12, ink: "dim", align: "center" },
     );
   }
 };
 
-/**
- * What a fight adds: who is there, what is locked, what is coming, and what
- * the visitor's own jet warns of.
- * @param isCalm Whether the visitor asked for less movement
- */
-export const paintFight = (
-  scope: Scope,
-  combat: Combat,
-  isCalm: boolean,
-): void => {
-  const { view } = combat;
+/** What a fight adds: who is there, what is locked, and what is coming. */
+export const paintFight = (scope: Scope, picture: FightPicture): void => {
+  const { combat, view, situation, isMarking } = picture;
 
-  if (!view) return;
-
-  paintFoe(scope, combat, view);
-  for (const missile of combat.missiles.values()) {
-    paintMissile(scope, combat, missile);
+  if (situation.target) paintTarget(scope, situation.target, picture);
+  if (isMarking) {
+    for (const towards of situation.guided) {
+      scope.spotOf(towards, spot);
+      if (spot.isAhead) scope.ring(spot, 5, "dim");
+    }
   }
-
-  const rows = paintStores(scope, combat, view);
-
-  paintCautions(scope, view, { firstRow: rows + 1, isCalm });
+  // What comes for the pilot is pointed at however the helmet is set
+  for (const towards of situation.threats) paintThreat(scope, towards);
+  paintStores(scope, picture);
   // The playground has no clock, but it counts down to its start like a fight
   if (!combat.isPlayground || view.phase === "countdown") {
     paintClock(scope, view);
   }
-  if (view.phase === "live") paintWarning(scope, combat, view);
+  if (situation.warning) paintWarning(scope, situation.warning, picture);
 };
