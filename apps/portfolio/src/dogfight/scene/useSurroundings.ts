@@ -7,7 +7,7 @@ import { CloudView } from "../clouds/cloudView";
 import type { Rules } from "../flight/Rules";
 import { useHelmet } from "../hud/useHelmet";
 import type { Ground } from "../ground";
-import { isInVr } from "../vr/useVr";
+import { isInVr, useVr } from "../vr/useVr";
 import { amounts } from "./amounts";
 import { Clouds } from "./Clouds";
 import type { Sea } from "./Sea";
@@ -57,6 +57,7 @@ export const followSurroundings = (
   const renderer = state.renderer as WebGPURenderer;
 
   dome.follow(camera);
+  ground.alsoShow(useVr.getState().picture);
   ground.follow(eye, camera, renderer);
   sea.follow(eye, seconds, camera, renderer);
   skies.clouds.visible = isInVr();

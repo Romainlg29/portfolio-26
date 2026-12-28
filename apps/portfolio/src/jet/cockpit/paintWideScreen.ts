@@ -76,10 +76,14 @@ export const wideScreenTiles = (
 
   if (board) return boardTiles(board, roomOf(board), press);
 
+  const shown = pageOf(page, blueprint);
+
+  if (shown.hasWholeScreen === true) return shown.tiles();
+
   return [
     ...(seat ? flightStateTiles(seat) : []),
     ...tabTiles(page),
-    ...pageOf(page, blueprint).tiles(),
+    ...shown.tiles(),
     // The stores' page has it large
     ...(page === "stores" ? [] : [masterArmLine()]),
   ];
@@ -98,8 +102,12 @@ export const paintWideScreen =
       return 0;
     }
 
-    pageOf(page, blueprint).paint(painter);
+    const shown = pageOf(page, blueprint);
+
+    shown.paint(painter);
     for (const tile of wideScreenTiles(blueprint)) paintTile(painter, tile);
+    if (shown.hasWholeScreen === true) return 0;
+
     painter.text(message.toUpperCase(), 360, 211, {
       ...LABEL,
       size: 10,

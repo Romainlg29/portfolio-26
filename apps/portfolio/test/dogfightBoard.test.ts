@@ -1,6 +1,7 @@
 import { Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { askGroups, battleOn, peopleKeys, wishOn } from "@/deck/askGroups";
+import { readStep, wishOn } from "@/deck/fightSteps";
+import { goToStep, type Step, stepOn, useStep } from "@/deck/useStep";
 import type { Board } from "@/deck/board";
 import { hearOnBoard } from "@/dogfight/board/hearOnBoard";
 import { pressKey } from "@/dogfight/board/pressKey";
@@ -13,10 +14,10 @@ import { useControls } from "@/dogfight/input/useControls";
 import {
   COMPACT_ROOM,
   FLYING_ROOM,
-  HANGAR_ROOM,
   layOutBoard,
   type Room,
   SIDEWAYS_ROOM,
+  WORN_ROOM,
 } from "@/jet/cockpit/pages/boardLayout";
 
 const LOBBY_PAGES: readonly BoardPage[] = [
@@ -37,11 +38,20 @@ const dogfight = {
 } as unknown as Dogfight;
 
 const read = (isCompact: boolean): Board =>
-  toBoard(readBoard({ dogfight, isCompact, isSideways: false, layout: null }));
+  toBoard(
+    readBoard({
+      dogfight,
+      isCompact,
+      isSideways: false,
+      isWorn: false,
+      layout: null,
+    }),
+  );
 
 /** Every key within the room, and none over another. */
 const expectToFit = (board: Board, room: Room): void => {
-  const { keys, lines, entries } = layOutBoard(board, room);
+  const { title, steps, keys, lines, entries } = layOutBoard(board, room);
+  const letters = room.scale ?? (board.isCompact ? 0.8 : 1);
   const bottom = room.y + room.height + 0.01;
 
   for (const { key, box } of keys) {
@@ -63,6 +73,11 @@ const expectToFit = (board: Board, room: Room): void => {
       expect(isApart, `${key.id} and ${other.id}`).toBe(true);
     }
   }
+  // By the widest that its letters are on average
+  const end = title.x + board.title.length * 17 * 0.56 * letters;
+  const marks = steps ? 70 * letters : 0;
+
+  expect(end, board.title).toBeLessThan(room.x + room.width - marks);
   for (const { y } of lines) expect(y).toBeLessThan(bottom);
   for (const { box } of entries) {
     expect(box.y + box.height).toBeLessThanOrEqual(bottom);
@@ -71,7 +86,6 @@ const expectToFit = (board: Board, room: Room): void => {
 
 const expectToFitAnywhere = (): void => {
   expectToFit(read(false), FLYING_ROOM);
-  expectToFit(read(false), HANGAR_ROOM);
   expectToFit(read(true), COMPACT_ROOM);
   expectToFit(read(true), SIDEWAYS_ROOM);
 };
@@ -85,6 +99,7 @@ beforeEach(() => {
   asked.length = 0;
   useDogfight.setState(useDogfight.getInitialState());
   useBoard.setState(useBoard.getInitialState());
+  goToStep("home");
   useControls.getState().reset();
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -141,26 +156,107 @@ describe("the dogfight's menu on a screen of the jet", () => {
 describe("a key of the dogfight's menu", () => {
   it("does what its keys say, and nothing for one that is gone", () => {
     pressKey(dogfight, "ask-ace");
+    expect(asked).toEqual([]);
+
+    pressKey(dogfight, "step-ace");
+    pressKey(dogfight, "ask-ace");
     pressKey(dogfight, "go-on");
     expect(asked).toEqual([{ type: "train", skill: "ace" }]);
     expect(dogfight.goOn).not.toHaveBeenCalled();
 
     pressKey(dogfight, "tab-keys");
-    expect(read(false).tabs.find(({ isOn }) => isOn === true)?.id).toBe(
-      "tab-keys",
-    );
+    expect(read(false).title).toBe("Controls");
+    pressKey(dogfight, "back");
+    expect(read(false).tabs.map(({ id }) => id)).toContain("tab-keys");
   });
 
-  it("asks for each fight by a name that both documents read alike", () => {
-    const keys = askGroups({
-      battle: "bvr",
-      people: peopleKeys("bvr"),
-    }).flatMap((group) => group.keys);
+  it("moves on by a step at once, and not while one flies", () => {
+    pressKey(dogfight, "step-ace");
+    expect(useStep.getState().step).toBe("ace");
+    pressKey(dogfight, "ask-bvr-ace");
+    expect(asked).toEqual([{ type: "train", skill: "ace", battle: "bvr" }]);
+    expect(useStep.getState().step).toBe("home");
 
-    expect(keys.length).toBeGreaterThan(8);
-    for (const { id } of keys) {
-      expect(wishOn(id) ?? battleOn(id), id).not.toBeNull();
-    }
+    useDogfight.setState({ stage: "fight" });
+    pressKey(dogfight, "step-ace");
+    expect(useStep.getState().step).toBe("home");
+  });
+});
+
+describe("the questions on the way to a fight", () => {
+  /** Every way there is through them, to what is asked for at its end. */
+  const wishesFrom = (step: Step): readonly string[] => {
+    const { back, keys } = readStep(step);
+
+    if (step !== "home") expect(back && stepOn(back.id), step).not.toBeNull();
+
+    return keys.flatMap(({ id }) => {
+      const next = stepOn(id);
+
+      if (next) return wishesFrom(next);
+
+      return [id === "join" ? id : JSON.stringify(wishOn(id))];
+    });
+  };
+
+  it("lead to every fight there is, and to each only once", () => {
+    const wishes = wishesFrom("home");
+
+    // Two battles against five, three drills, and a friend's code
+    expect(new Set(wishes).size).toBe(14);
+    expect(wishes).toHaveLength(14);
+    expect(wishes).not.toContain("null");
+  });
+
+  it.each(["home", "people", "bots", "drills", "queue", "ace"] as const)(
+    "have room for %s, on any screen",
+    (step) => {
+      goToStep(step);
+      expectToFitAnywhere();
+    },
+  );
+
+  it("give way to what is waited for", () => {
+    useDogfight.setState({ inviteCode: "ABCDEF" });
+    expect(read(false).hero?.text).toBe("A B C D E F");
+    expectToFitAnywhere();
+
+    useDogfight.setState({ inviteCode: null, queue: { seconds: 75 } as never });
+    expect(read(false).hero?.text).toBe("1:15");
+    expectToFitAnywhere();
+  });
+});
+
+describe("the menu in a headset", () => {
+  const readWorn = (): Board =>
+    toBoard(
+      readBoard({
+        dogfight,
+        isCompact: false,
+        isSideways: false,
+        isWorn: true,
+        layout: null,
+      }),
+    );
+
+  it.each([...LOBBY_PAGES, "pause"] as const)("has room for %s", (page) => {
+    useDogfight.setState({
+      isOnline: true,
+      stage: page === "pause" ? "fight" : "lobby",
+      mode: "training",
+    });
+    openPage(page);
+    expectToFit(readWorn(), WORN_ROOM);
+  });
+
+  it("leads out of it, and to nothing that needs a page", () => {
+    expect(readWorn().back?.id).toBe("leave-vr");
+    expect(readWorn().tabs.map(({ id }) => id)).toEqual([
+      "tab-pilots",
+      "tab-keys",
+      "tab-setup",
+      "tab-about",
+    ]);
   });
 });
 
@@ -169,6 +265,7 @@ describe("a friend's code on the menu", () => {
     hearOnBoard(dogfight, { code, text });
 
   it("is typed, corrected and sent", () => {
+    useDogfight.setState({ isOnline: true });
     openPage("join");
     // Neither 0 nor O is ever in one
     for (const text of ["a", "b", "0", "o", "2"]) type("Key", text);

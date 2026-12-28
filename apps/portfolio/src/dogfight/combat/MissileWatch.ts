@@ -4,6 +4,8 @@ import { useMissileWatch } from "./useMissileWatch";
 
 /** How long its end is looked at before the pilot is back in the seat. */
 const LINGERS_SECONDS = 1.8;
+/** How long after it was asked for one may still leave the bay. */
+const AWAITS_SECONDS = 1.5;
 
 /** The missile that is followed, and for how long after its end. */
 export type Watched = {
@@ -23,6 +25,7 @@ export class MissileWatch {
   watched: Watched | null = null;
 
   protected readonly _missiles: ReadonlyMap<number, FlyingMissile>;
+  protected _awaits = 0;
 
   constructor(missiles: ReadonlyMap<number, FlyingMissile>) {
     this._missiles = missiles;
@@ -31,23 +34,18 @@ export class MissileWatch {
   /** Goes to the last missile launched, or back to the seat. */
   toggle(): void {
     if (this.watched) this.stop();
-    else {
-      const id = this._newest();
+    else this._begin(this._newest());
+  }
 
-      if (id === null) return;
-
-      this.watched = {
-        id,
-        missile: this._missiles.get(id)!,
-        endedSeconds: null,
-        hasHit: null,
-      };
-      this._tell();
-    }
+  /** Goes to the last one launched, also if that is just about to be. */
+  follow(): void {
+    this._awaits = AWAITS_SECONDS;
+    this._goToNewest();
   }
 
   stop(): void {
     this.watched = null;
+    this._awaits = 0;
     this._tell();
   }
 
@@ -60,12 +58,36 @@ export class MissileWatch {
 
   /** @hot */
   advance(seconds: number): void {
+    if (this._awaits > 0) {
+      this._awaits -= seconds;
+      this._goToNewest();
+    }
+
     const { watched } = this;
 
     if (watched && !this._missiles.has(watched.id)) {
       watched.endedSeconds = (watched.endedSeconds ?? 0) + seconds;
       if (watched.endedSeconds > LINGERS_SECONDS) this.watched = null;
     }
+    this._tell();
+  }
+
+  /** @hot */
+  protected _goToNewest(): void {
+    const id = this._newest();
+
+    if (id !== null && id !== this.watched?.id) this._begin(id);
+  }
+
+  protected _begin(id: number | null): void {
+    if (id === null) return;
+
+    this.watched = {
+      id,
+      missile: this._missiles.get(id)!,
+      endedSeconds: null,
+      hasHit: null,
+    };
     this._tell();
   }
 

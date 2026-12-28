@@ -55,7 +55,7 @@ const watchKeys = (dogfight: Dogfight): readonly LiveKey[] => {
 };
 
 /** How a fight went, and what to do next. */
-export const readDebrief: ReadPage = ({ dogfight }) => {
+export const readDebrief: ReadPage = ({ dogfight, isWorn }) => {
   const state = useDogfight.getState();
   const { result, lastWish, mode } = state;
   const isAlone = isPlayground(state);
@@ -63,18 +63,24 @@ export const readDebrief: ReadPage = ({ dogfight }) => {
   const { failed } = useFlightReplay.getState();
   const back: LiveKey = {
     id: "back",
-    name: "Back",
+    name: "Back to the menu",
     press: () => dogfight.returnToLobby(),
   };
 
-  if (!result) return { groups: [{ columns: 1, keys: [back] }] };
+  if (!result) {
+    return { title: "After the fight", groups: [{ columns: 1, keys: [back] }] };
+  }
 
   const { score, rating } = result;
   const { downed } = dogfight.combat;
   const isUnranked = lastWish?.type === "queue" && mode === "friendly";
 
   return {
-    title: isAlone ? PLAYGROUND_TITLE : TITLES[score],
+    title: "After the fight",
+    hero: {
+      picture: isAlone ? "playground" : score,
+      text: isAlone ? PLAYGROUND_TITLE : TITLES[score],
+    },
     lines: [
       describeEnding(result, isAlone),
       ...(isAlone && downed > 0 ? [describeDowned(downed)] : []),
@@ -92,7 +98,7 @@ export const readDebrief: ReadPage = ({ dogfight }) => {
     alert: flown?.key === failed ? CANNOT_SHOW : null,
     groups: [
       { columns: 1, keys: againKeys(dogfight, lastWish, isAlone) },
-      { columns: 2, keys: [...watchKeys(dogfight), back] },
+      { columns: 2, keys: [...(isWorn ? [] : watchKeys(dogfight)), back] },
     ],
   };
 };

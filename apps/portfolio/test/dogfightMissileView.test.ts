@@ -67,6 +67,29 @@ describe("watching a missile", () => {
   });
 });
 
+describe("asking for the missile just launched", () => {
+  it("goes on to one that is only just being launched", () => {
+    const missiles = new Map([[1, missile()]]);
+    const watch = new MissileWatch(missiles);
+
+    watch.follow();
+    expect(watch.watched?.id).toBe(1);
+    missiles.set(2, missile());
+    watch.advance(FRAME);
+    expect(watch.watched?.id).toBe(2);
+    // Later ones are to be asked for again
+    watch.advance(2);
+    missiles.set(3, missile());
+    watch.advance(FRAME);
+    expect(watch.watched?.id).toBe(2);
+
+    watch.follow();
+    watch.stop();
+    watch.advance(FRAME);
+    expect(watch.watched).toBeNull();
+  });
+});
+
 describe("the camera behind a missile", () => {
   const position = new Vector3(0, 5000, -30_000);
   const velocity = new Vector3(0, 0, -900);
@@ -89,6 +112,31 @@ describe("the camera behind a missile", () => {
       eye.position.clone().add(middle).distanceTo(position),
     ).toBeGreaterThan(40);
   });
+
+  it.each([16 / 9, 1, 9 / 19.5])(
+    "has the missile in a picture of %f to 1",
+    (aspect) => {
+      const eye = new PerspectiveCamera(50, aspect);
+
+      new MissileCamera(() => 0).place(
+        eye,
+        { position, velocity, isOver: false },
+        middle,
+        FRAME,
+      );
+
+      for (const along of [-2, 0]) {
+        const { x, y } = position
+          .clone()
+          .sub(middle)
+          .add(new Vector3(0, 0, along))
+          .project(eye);
+
+        expect(Math.abs(x)).toBeLessThan(0.95);
+        expect(Math.abs(y)).toBeLessThan(0.95);
+      }
+    },
+  );
 
   it("stays over the ground", () => {
     const eye = new PerspectiveCamera();

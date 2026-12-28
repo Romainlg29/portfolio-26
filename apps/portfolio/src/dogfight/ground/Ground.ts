@@ -28,6 +28,9 @@ const RENDER_ORDER = 0.4;
 const FROM_TILES = new Matrix4().makeRotationX(-Math.PI / 2);
 const ANISOTROPY = 8;
 
+/** A square picture that is drawn beside the page's own. */
+export type SecondView = { camera: Camera; pixels: number };
+
 export type GroundOptions = {
   heights: GroundHeights;
   /** Of its `tileset.json` */
@@ -52,6 +55,7 @@ export class Ground extends Object3D {
   protected readonly _textures: Texture[];
   protected readonly _frame: Partial<TilesetFrame> = { atmosphere: null };
   protected _isReady = false;
+  protected _second: SecondView | null = null;
 
   constructor({ heights, address, coarsestPixels, onFailure }: GroundOptions) {
     super();
@@ -111,6 +115,20 @@ export class Ground extends Object3D {
     this._isReady ||= this._tileset.ready && !this._tileset.loading;
 
     return this._isReady;
+  }
+
+  /** Has it be fine for a second camera too, or for none any more. */
+  alsoShow(second: SecondView | null): void {
+    if (second === this._second) return;
+
+    const { tiles } = this._tileset;
+
+    if (this._second) tiles.deleteCamera(this._second.camera);
+    this._second = second;
+    if (!second) return;
+
+    tiles.setCamera(second.camera);
+    tiles.setResolution(second.camera, second.pixels, second.pixels);
   }
 
   /**

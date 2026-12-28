@@ -1,16 +1,26 @@
 import { type PerspectiveCamera, Vector3 } from "three";
+import type { Watched } from "../combat/MissileWatch";
 import type { GroundHeight } from "../combat/wreckOf";
 
 /** Of the picture's height, on a wide screen and on an upright one. */
-const WIDE_DEGREES = 52;
+export const WIDE_DEGREES = 52;
 const TALL_DEGREES = 72;
+type Stand = { behind: number; aside: number; up: number };
+
 /**
  * Close behind it, over it and beside it: right behind it there would be nothing
- * to see but its fire and its smoke.
+ * to see but its fire and its smoke. Once it is gone, far enough for the fire to
+ * be in the picture.
  */
-const CHASE = { behind: 6, aside: 3.4, up: 2.6 };
-/** Once it is gone: far enough for the fire to be in the picture. */
-const AFTER = { behind: 55, aside: 12, up: 10 };
+const WIDE: Record<"chase" | "after", Stand> = {
+  chase: { behind: 6, aside: 3.4, up: 2.6 },
+  after: { behind: 55, aside: 12, up: 10 },
+};
+/** In a picture no wider than it is high, both would be cut off at the side. */
+const NARROW: typeof WIDE = {
+  chase: { behind: 7.5, aside: 1.3, up: 2.6 },
+  after: { behind: 95, aside: 12, up: 16 },
+};
 const LOOKS_AHEAD_METERS = 60;
 /** How soon it follows a turn of the missile. */
 const FOLLOWS_SECONDS = 0.18;
@@ -34,11 +44,35 @@ export type ChasedMissile = {
 export class MissileCamera {
   protected readonly _along = new Vector3();
   protected readonly _groundHeight: GroundHeight;
+  protected readonly _chased = {
+    position: new Vector3(),
+    velocity: new Vector3(),
+    isOver: false,
+  };
   protected _isNew = true;
 
   /** @param groundHeight Metres over the sea, at x and z */
   constructor(groundHeight: GroundHeight) {
     this._groundHeight = groundHeight;
+  }
+
+  /**
+   * Follows one that the visitor watches.
+   * @param middle What the scene has at its middle: the visitor's jet
+   * @hot
+   */
+  watch(
+    camera: PerspectiveCamera,
+    { missile: { follower }, endedSeconds }: Watched,
+    middle: Vector3,
+    seconds: number,
+  ): void {
+    const { _chased: chased } = this;
+
+    chased.position = follower.position;
+    chased.velocity = follower.velocity;
+    chased.isOver = endedSeconds !== null;
+    this.place(camera, chased, middle, seconds);
   }
 
   /** Begins anew behind the next one that it is given. */
@@ -56,7 +90,8 @@ export class MissileCamera {
     middle: Vector3,
     seconds: number,
   ): void {
-    const { behind, aside: beside, up } = isOver ? AFTER : CHASE;
+    const stands = camera.aspect > 1 ? WIDE : NARROW;
+    const { behind, aside: beside, up } = isOver ? stands.after : stands.chase;
 
     if (!isOver || this._isNew) this._follow(velocity, seconds);
     aside.crossVectors(this._along, UP).normalize();

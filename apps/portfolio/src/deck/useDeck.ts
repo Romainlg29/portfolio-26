@@ -1,11 +1,10 @@
 import { create } from "zustand";
 import type { Wish } from "@/dogfight/combat/useDogfight";
-import { useBattle } from "@/dogfight/menu/useBattle";
 import { isHeadset } from "@/quality/isHeadset";
 import { showPage } from "@/jet/cockpit/useCockpit";
 import { act, usePower } from "@/jet/power";
 import { navigate } from "@/router";
-import { battleOn, CANCEL, wishOn } from "./askGroups";
+import { CANCEL, wishOn } from "./fightSteps";
 import type { Heard } from "./board";
 import {
   type FrameStatus,
@@ -13,11 +12,12 @@ import {
   type HangarMessage,
   writeWish,
 } from "./protocol";
+import { goToStep, stepKeyId, type Step, stepOn, useStep } from "./useStep";
 
 const PAGE = "/dogfight/";
 const SEAT = "/cockpit";
-/** The key that leads to what only the dogfight itself has. */
-export const OPEN_PAGE = "open-page";
+/** The key that leads from the menu to the jet's own pages. */
+export const LEAVE_MENU = "leave-menu";
 
 type Deck = {
   /** Whether the frame is there: it then loads, or has */
@@ -27,6 +27,8 @@ type Deck = {
   status: FrameStatus | null;
   /** Asked from the hangar, and not heard of from the frame since */
   asked: Wish | null;
+  /** A key that was pressed before the frame was there to hear of it */
+  missed: string | null;
   send: ((message: HangarMessage) => void) | null;
 };
 
@@ -35,6 +37,7 @@ const EMPTY: Deck = {
   view: "rest",
   status: null,
   asked: null,
+  missed: null,
   send: null,
 };
 
@@ -105,22 +108,35 @@ export const cancelSearch = (): void => {
   tell({ type: "cancel" });
 };
 
-/** The rest of the menu comes with the frame, or is on the page itself. */
-const openRest = (): void => {
-  if (canEmbed()) preloadDeck();
-  else goToPage();
+/** Only the dogfight itself knows this key, and may not be there yet. */
+const passOn = (id: string): void => {
+  if (!canEmbed()) goToPage();
+  else if (useDeck.getState().send) tell({ type: "press", id });
+  else {
+    preloadDeck();
+    useDeck.setState({ missed: id });
+  }
+};
+
+/** The hangar keeps count too, for a frame that opens later or again. */
+const takeStep = (step: Step): void => {
+  goToStep(step);
+  useDeck.setState({ missed: null });
+  tell({ type: "press", id: stepKeyId(step) });
 };
 
 /** Presses a key of the menu that the jet's screen shows. */
 export const pressBoard = (id: string): void => {
   const wish = wishOn(id);
-  const battle = battleOn(id);
+  const step = stepOn(id);
 
-  if (battle) useBattle.getState().choose(battle);
-  if (wish) askDogfight(wish);
-  else if (id === CANCEL) cancelSearch();
-  else if (id === OPEN_PAGE) openRest();
-  else tell({ type: "press", id });
+  if (step) takeStep(step);
+  else if (wish) {
+    goToStep("home");
+    askDogfight(wish);
+  } else if (id === CANCEL) cancelSearch();
+  else if (id === LEAVE_MENU) showPage("overview");
+  else passOn(id);
 };
 
 export const typeOnBoard = (heard: Heard): void =>
@@ -147,13 +163,15 @@ export const waitsForServer = ({ asked, status }: Deck): boolean => {
  * stands, and what is still to be met.
  */
 export const hearHello = (send: (message: HangarMessage) => void): void => {
-  const { view, asked, status } = useDeck.getState();
+  const { view, asked, status, missed } = useDeck.getState();
   const wish = asked ?? status?.wish ?? null;
-  useDeck.setState({ send, status: null, asked: wish });
+  useDeck.setState({ send, status: null, asked: wish, missed: null });
   // A fight that was flown is gone with the page before
   show("rest");
   if (view === "flight") showMenu();
   if (wish) tell({ type: "ask", wish });
+  tell({ type: "press", id: stepKeyId(useStep.getState().step) });
+  if (missed !== null) tell({ type: "press", id: missed });
 };
 
 /** Takes in what the frame says, and moves between hangar and fight by it. */

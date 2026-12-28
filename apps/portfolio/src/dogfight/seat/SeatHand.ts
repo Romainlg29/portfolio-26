@@ -98,6 +98,14 @@ export class SeatHand {
     return kind !== "stick" && kind !== "throttle";
   }
 
+  /**
+   * The same from as far as the hand is, and only for the screens: a menu.
+   * @hot
+   */
+  pointAlong(ray: Raycaster, into: Reached): boolean {
+    return this._aim?.screenAlong(ray, into) === true;
+  }
+
   /** Lights what such a hand is on, or nothing. */
   lightReached(found: Reached | null): void {
     this._aim?.hover(found?.point ?? null);

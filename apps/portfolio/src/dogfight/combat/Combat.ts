@@ -17,7 +17,7 @@ import type {
 import { HeadLook } from "./HeadLook";
 import { isFireHeld } from "./isFireHeld";
 import { LaunchReach } from "./LaunchReach";
-import { MissileWatch } from "./MissileWatch";
+import { MissileWatch, type Watched } from "./MissileWatch";
 import { INTERNAL_FUEL_KILOGRAMS } from "./startingFuel";
 import { NO_DAMAGE, WHOLE } from "./parts";
 import { ShownJet } from "./ShownFight";
@@ -200,11 +200,19 @@ export class Combat {
 
       controls.isLimiterOff = !controls.isLimiterOff;
     } else if (action === "watchMissile") {
-      // Whoever moves a head that is worn makes its wearer sick
-      if (!this.head.worn) this.missileWatch.toggle();
+      this.missileWatch.toggle();
     } else if (action !== "launch" || !this.input.isSafe) {
       this._line.send({ type: action });
     }
+  }
+
+  /**
+   * The missile that the visitor's eyes go along with, or null in the seat. Who
+   * moves a head that is worn makes its wearer sick: a headset has a picture of
+   * the missile in the cockpit instead (`MissilePicture`).
+   */
+  get ridden(): Watched | null {
+    return this.head.worn ? null : this.missileWatch.watched;
   }
 
   /** Leaves the fight that is on. */
@@ -276,9 +284,8 @@ export class Combat {
    * @hot
    */
   protected _watch(seconds: number): void {
-    if (this.head.worn && this.missileWatch.watched) this.missileWatch.stop();
     this.missileWatch.advance(seconds);
-    this.head.isHeld = this.missileWatch.watched !== null;
+    this.head.isHeld = this.ridden !== null;
   }
 
   /** @hot */
