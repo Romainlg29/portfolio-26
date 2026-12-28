@@ -5,6 +5,7 @@ use crate::ground::Ground;
 use crate::jet::Jet;
 use crate::loadout::MissileKind;
 use crate::rcs::{GivenAway, Rcs};
+use crate::sky::Sky;
 use glam::Vec3;
 use libm::{cosf, powf};
 use serde::Serialize;
@@ -12,8 +13,6 @@ use serde::Serialize;
 /// Every number that a sensor is tuned by.
 pub mod tuning {
     const RADIANS: f32 = std::f32::consts::PI / 180.0;
-
-    pub const EYES_METERS: f32 = 5_000.0;
 
     /// How far off the nose the radar looks, each way: 140 degrees in all.
     pub const RADAR_REACH_RADIANS: f32 = 70.0 * RADIANS;
@@ -126,37 +125,41 @@ fn heat(from: Vec3, jet: &Jet) -> f32 {
 }
 
 /// What `seer` has of the other jet, with its radar sending or silent. No sensor sees
-/// through a mountain.
-pub fn look(seer: &Jet, is_radar_on: bool, seen: &Seen, ground: &Ground) -> Sight {
+/// through a mountain, and only radar through a storm's cloud.
+pub fn look(seer: &Jet, is_radar_on: bool, seen: &Seen, ground: &Ground, sky: Sky) -> Sight {
     if !seen.is_in_clear {
         return Sight::default();
     }
 
     let meters = seer.position.distance(seen.jet.position);
-    let heat = heat(seer.position, seen.jet);
+    let (from, to) = (seer.position, seen.jet.position);
+    let is_through_air = sky.is_clear(from, to);
+    let heat = heat(from, seen.jet) * sky.heat_share(from, to);
     let is_ahead = |reach| is_within(seer.position, seer.nose(), seen.jet.position, reach);
-    let eyes = meters < EYES_METERS;
+    let eyes = is_through_air && meters < sky.eyes_meters(from, to, seen.jet.is_in_reheat());
     let radar = is_radar_on
         && seer.airframe.has_radar()
         && is_ahead(RADAR_REACH_RADIANS)
         && meters < radar_meters(seer.position, seen)
         && !is_in_notch(seer.position, seen.jet, ground);
-    let infrared = meters < INFRARED_METERS * heat && is_ahead(INFRARED_REACH_RADIANS);
+    let infrared = is_through_air && meters < INFRARED_METERS * heat && is_ahead(INFRARED_REACH_RADIANS);
 
     Sight {
         eyes,
         radar,
         infrared,
-        das: meters < DAS_METERS * heat,
+        das: is_through_air && meters < DAS_METERS * heat,
         has_range: eyes || radar || infrared && meters < LASER_METERS,
     }
 }
 
 /// Whether the cameras of a jet at `from` see a missile, wherever it comes from.
-pub fn sees_missile(from: Vec3, missile: Vec3, is_burning: bool, ground: &Ground) -> bool {
+pub fn sees_missile(from: Vec3, missile: Vec3, is_burning: bool, ground: &Ground, sky: Sky) -> bool {
     let most_meters = if is_burning { DAS_BURNING_METERS } else { DAS_COASTING_METERS };
 
-    from.distance(missile) < most_meters && ground.is_clear(from, missile)
+    from.distance(missile) < most_meters * sky.heat_share(from, missile)
+        && sky.is_clear(from, missile)
+        && ground.is_clear(from, missile)
 }
 
 #[cfg(test)]
@@ -174,10 +177,14 @@ mod tests {
     }
 
     fn see(seer: &Jet, jet: &Jet, given_away: GivenAway) -> Sight {
+        see_under(Sky::Day, seer, jet, given_away)
+    }
+
+    fn see_under(sky: Sky, seer: &Jet, jet: &Jet, given_away: GivenAway) -> Sight {
         let ground = Ground::get();
         let is_in_clear = ground.is_clear(seer.position, jet.position);
 
-        look(seer, true, &Seen { jet, given_away, is_in_clear }, ground)
+        look(seer, true, &Seen { jet, given_away, is_in_clear }, ground, sky)
     }
 
     const CLEAN: GivenAway = GivenAway {
@@ -227,8 +234,13 @@ mod tests {
     #[test]
     fn a_silent_radar_finds_nothing_but_heat_still_shows() {
         let (seer, seen) = (at(HIGH, 0.0), at(HIGH + Vec3::NEG_Z * 30_000.0, 180.0));
-        let sight =
-            look(&seer, false, &Seen { jet: &seen, given_away: LOADED, is_in_clear: true }, Ground::get());
+        let sight = look(
+            &seer,
+            false,
+            &Seen { jet: &seen, given_away: LOADED, is_in_clear: true },
+            Ground::get(),
+            Sky::Day,
+        );
 
         assert!(!sight.radar && sight.infrared && !sight.has_range);
     }
@@ -259,6 +271,33 @@ mod tests {
         assert!(behind.das && !behind.infrared && !behind.radar && !behind.has_range);
         assert!(see(&seer, &jet(3_000.0, 0.8), LOADED).eyes);
         assert!(!see(&seer, &jet(50_000.0, 1.1), LOADED).is_any());
+    }
+
+    #[test]
+    fn only_radar_sees_through_a_storms_cloud() {
+        let low = HIGH.with_y(4_000.0) + Vec3::NEG_Z * 8_000.0;
+        let through = |sky| see_under(sky, &at(HIGH, 0.0), &at(low, 180.0), LOADED);
+
+        assert!(through(Sky::Day).infrared && through(Sky::Day).das);
+        let sight = through(Sky::Storm);
+        assert!(sight.radar && !sight.infrared && !sight.das && !sight.eyes);
+    }
+
+    #[test]
+    fn a_dark_jet_is_lost_to_the_eyes_at_night_until_it_lights_its_reheat() {
+        let seer = jet(3_000.0, 0.8);
+
+        assert!(see(&seer, &jet(0.0, 0.8), LOADED).eyes);
+        assert!(!see_under(Sky::Night, &seer, &jet(0.0, 0.8), LOADED).eyes);
+        assert!(see_under(Sky::Night, &seer, &jet(0.0, 1.1), LOADED).eyes);
+    }
+
+    #[test]
+    fn a_missile_is_seen_from_less_far_in_the_rain() {
+        let (from, missile) = (Vec3::Y * 4_000.0, Vec3::new(0.0, 4_000.0, 30_000.0));
+        let sees = |sky| sees_missile(from, missile, true, Ground::get(), sky);
+
+        assert!(sees(Sky::Day) && !sees(Sky::Storm));
     }
 
     #[test]

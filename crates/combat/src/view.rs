@@ -6,6 +6,7 @@ use crate::jet::{Jet, Surfaces};
 use crate::loadout::{Hardpoint, Load, MissileKind};
 use crate::picture::Picture;
 use crate::sensors::Sight;
+use crate::sky::Sky;
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
@@ -24,6 +25,8 @@ pub struct View {
     pub seconds: f32,
     /// Nobody may fire until the jets have passed each other
     pub is_fire_held: bool,
+    /// The same for both, and all along
+    pub sky: Sky,
     pub you: OwnJet,
     /// The other jet itself, while a sensor also knows how far off it is
     pub foe: Option<SeenJet>,
@@ -218,6 +221,7 @@ impl Fight {
             phase,
             seconds,
             is_fire_held: self.is_fire_held(),
+            sky: self.sky(),
             you: own_jet(you, self.is_firing(side)),
             foe: you.sight.has_range.then(|| SeenJet {
                 motion: (&foe.jet).into(),

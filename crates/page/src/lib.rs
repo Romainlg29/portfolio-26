@@ -14,6 +14,7 @@ use combat::jet::{Burden, Controls, Jet, Surfaces};
 use combat::loadout::{Loadout, LoadoutRequest, MissileKind};
 use combat::reach::{ReachFinder, Shot};
 use combat::recording::Recording;
+use combat::sky::Sky;
 use combat::view::View;
 use glam::{Quat, Vec3};
 use serde::Serialize;
@@ -148,22 +149,22 @@ struct End {
 }
 
 impl Training {
-    fn new(loadout: Loadout, skill: Skill, battle: Battle, seed: u64) -> Self {
+    fn new(loadout: Loadout, skill: Skill, battle: Battle, sky: Sky, seed: u64) -> Self {
         Self {
-            fight: Fight::of(battle, [loadout, Loadout::default()], seed).recorded(),
+            fight: Fight::of(battle, [loadout, Loadout::default()], seed).under(sky).recorded(),
             foe: Some(Foe::Bot(Bot::new(Side::Two, skill, seed.wrapping_add(1)))),
         }
     }
 
     /// A range with nothing on it for `drill` 0, drones for 1, and a bandit after that.
-    fn range(loadout: Loadout, drill: u32, seed: u64) -> Self {
+    fn range(loadout: Loadout, drill: u32, sky: Sky, seed: u64) -> Self {
         let foe = match drill {
             0 => None,
             1 => Some(Foe::Drone(Drone::new(Side::Two))),
             _ => Some(Foe::Bot(Bot::bandit(Side::Two, seed.wrapping_add(1)))),
         };
 
-        Self { fight: Fight::range(loadout, foe.is_some(), seed).recorded(), foe }
+        Self { fight: Fight::range(loadout, foe.is_some(), seed).under(sky).recorded(), foe }
     }
 
     fn step(&mut self) {
@@ -347,11 +348,15 @@ extern "C" fn fly(seconds: f32) {
     });
 }
 
+fn sky_at(place: u32) -> Sky {
+    Sky::ALL.get(place as usize).copied().unwrap_or_default()
+}
+
 /// Begins a fight against a bot, with the load in the text. `skill` counts up from the
 /// rookie, `seed` is a whole number, and `battle` is 0 for a dogfight and 1 for one
-/// beyond visual range.
+/// beyond visual range. `sky` is a place in `Sky::ALL`.
 #[unsafe(no_mangle)]
-extern "C" fn train(bytes: usize, skill: u32, seed: f64, battle: u32) {
+extern "C" fn train(bytes: usize, skill: u32, seed: f64, battle: u32, sky: u32) {
     with_page(|page| {
         let skill = match skill {
             0 => Skill::Rookie,
@@ -360,14 +365,17 @@ extern "C" fn train(bytes: usize, skill: u32, seed: f64, battle: u32) {
         };
         let battle = if battle == 1 { Battle::Bvr } else { Battle::Dogfight };
 
-        page.training = Some(Training::new(page.read_loadout(bytes), skill, battle, seed as u64));
+        page.training =
+            Some(Training::new(page.read_loadout(bytes), skill, battle, sky_at(sky), seed as u64));
     });
 }
 
 /// Begins to fly on a range with the load in the text, as `Training::range` reads `drill`.
 #[unsafe(no_mangle)]
-extern "C" fn practise(bytes: usize, drill: u32, seed: f64) {
-    with_page(|page| page.training = Some(Training::range(page.read_loadout(bytes), drill, seed as u64)));
+extern "C" fn practise(bytes: usize, drill: u32, seed: f64, sky: u32) {
+    with_page(|page| {
+        page.training = Some(Training::range(page.read_loadout(bytes), drill, sky_at(sky), seed as u64));
+    });
 }
 
 /// Takes the controls in the numbers into the training fight.
@@ -501,7 +509,7 @@ mod tests {
     /// What the page works out ahead has to be what the fight then says.
     #[test]
     fn flies_as_the_fight_does() {
-        train(0, 0, 7.0, 0);
+        train(0, 0, 7.0, 0, 0);
         hang(0);
         be_ready();
 
@@ -547,14 +555,24 @@ mod tests {
     #[test]
     fn trains_for_the_battle_that_the_page_asks_for() {
         for (number, battle) in [(0, Battle::Dogfight), (1, Battle::Bvr)] {
-            train(0, 0, 7.0, number);
+            train(0, 0, 7.0, number, 0);
             with_training(|training| assert_eq!(training.fight.battle(), battle));
         }
     }
 
     #[test]
+    fn flies_under_the_sky_that_the_page_asks_for() {
+        for (number, sky) in (0..).zip(Sky::ALL) {
+            train(0, 0, 7.0, 0, number);
+            with_training(|training| assert_eq!(training.fight.sky(), sky));
+            practise(0, 0, 7.0, number);
+            with_training(|training| assert_eq!(training.fight.sky(), sky));
+        }
+    }
+
+    #[test]
     fn chaff_goes_once_the_fight_is_on() {
-        train(0, 0, 7.0, 1);
+        train(0, 0, 7.0, 1, 0);
         be_ready();
         release_chaff();
         let is_released = || {
@@ -576,7 +594,7 @@ mod tests {
     #[test]
     fn a_target_on_the_range_never_shoots() {
         for drill in 0..3 {
-            practise(0, drill, 3.0);
+            practise(0, drill, 3.0, 0);
             be_ready();
 
             for _ in 0..60 * 90 {
@@ -591,7 +609,7 @@ mod tests {
 
     #[test]
     fn shows_a_training_flight_again() {
-        train(0, 2, 5.0, 1);
+        train(0, 2, 5.0, 1, 2);
         be_ready();
 
         for _ in 0..60 * 20 {

@@ -7,6 +7,7 @@ use crate::jet::Jet;
 use crate::loadout::{MissileKind, Station};
 use crate::random::Random;
 use crate::sensors::{is_in_notch, is_within};
+use crate::sky::Sky;
 use glam::Vec3;
 
 /// It neither turns nor goes off until it is clear of its own jet.
@@ -250,13 +251,24 @@ impl Missile {
     }
 
     /// Whether what guides it has the target: its jet, or its own seeker.
-    fn has_found(&self, target: &Jet, is_target_seen: bool, ground: &Ground) -> bool {
-        is_target_seen
-            || self.is_seeking(target)
-                && (self.kind == MissileKind::ShortRange || !is_in_notch(self.position, target, ground))
+    fn has_found(&self, target: &Jet, is_target_seen: bool, ground: &Ground, sky: Sky) -> bool {
+        match self.kind {
+            // It goes by its own seeker alone, which sees heat, and through no cloud
+            MissileKind::ShortRange => sky.is_clear(self.position, target.position),
+            MissileKind::LongRange => {
+                is_target_seen || self.is_seeking(target) && !is_in_notch(self.position, target, ground)
+            }
+        }
     }
 
-    pub fn step(&mut self, target: &Jet, is_target_seen: bool, ground: &Ground, seconds: f32) -> Fate {
+    pub fn step(
+        &mut self,
+        target: &Jet,
+        is_target_seen: bool,
+        ground: &Ground,
+        sky: Sky,
+        seconds: f32,
+    ) -> Fate {
         let traits = self.traits;
         let to_target = target.position - self.position;
         let along = self.velocity.normalize_or(Vec3::NEG_Z);
@@ -264,7 +276,7 @@ impl Missile {
         self.is_guided = !self.is_drawn_off
             && is_within(self.position, along, target.position, traits.seeker_radians)
             && ground.is_clear(self.position, target.position)
-            && self.has_found(target, is_target_seen, ground);
+            && self.has_found(target, is_target_seen, ground, sky);
 
         let wanted = if self.is_guided && is_armed {
             self.turn_to(to_target, target.velocity - self.velocity)
@@ -456,7 +468,7 @@ mod tests {
                 }
                 target.position += target.velocity * STEP;
 
-                let fate = missile.step(&target, true, Ground::get(), STEP);
+                let fate = missile.step(&target, true, Ground::get(), Sky::Day, STEP);
                 flown.seconds += STEP;
                 flown.end_speed = missile.velocity.length();
                 flown.most_speed = flown.most_speed.max(flown.end_speed);
@@ -490,7 +502,7 @@ mod tests {
         for step in 0..60 * 150 {
             target.step(&controls, &CLEAN, STEP);
 
-            match missile.step(&target, true, Ground::get(), STEP) {
+            match missile.step(&target, true, Ground::get(), Sky::Day, STEP) {
                 Fate::Flies => {}
                 Fate::Hits(_) => return Some(step as f32 * STEP),
                 Fate::Ends => return None,
@@ -513,7 +525,7 @@ mod tests {
         let mut most: f32 = 0.0;
 
         for _ in 0..30 {
-            missile.step(&target, true, Ground::get(), STEP);
+            missile.step(&target, true, Ground::get(), Sky::Day, STEP);
             most = most.max(missile.turning.length() / GRAVITY);
         }
 
@@ -644,10 +656,11 @@ mod tests {
                 missile.velocity = Vec3::NEG_Z * 700.0;
                 jet.velocity = Vec3::ZERO;
                 jet.position = missile.position + Vec3::new(aside, 0.0, -100.0);
-                let burst = (0..20).find_map(|_| match missile.step(&jet, true, Ground::get(), STEP) {
-                    Fate::Hits(at) => Some(at),
-                    _ => None,
-                });
+                let burst =
+                    (0..20).find_map(|_| match missile.step(&jet, true, Ground::get(), Sky::Day, STEP) {
+                        Fate::Hits(at) => Some(at),
+                        _ => None,
+                    });
 
                 assert_eq!(burst.is_some(), is_near, "{kind:?} {aside}");
                 if let Some(at) = burst {
@@ -687,7 +700,7 @@ mod tests {
                     assert!(is_ahead || seen.y <= from.place().y + 1e-3, "{from:?} {roll} {step} {seen}");
                     assert!(!missile.is_burning() || is_ahead || seen.y < -2.0, "{from:?} {roll} {seen}");
                     jet.step(&controls, &CLEAN, STEP);
-                    missile.step(&far, true, Ground::get(), STEP);
+                    missile.step(&far, true, Ground::get(), Sky::Day, STEP);
                 }
             }
         }
@@ -702,7 +715,7 @@ mod tests {
             Missile::launch(1, MissileKind::LongRange, Side::One, &shooter, Hardpoint::Bay2, &LONG_RANGE);
 
         while missile.position.z > -5500.0 {
-            assert!(matches!(missile.step(&target, true, Ground::get(), STEP), Fate::Flies));
+            assert!(matches!(missile.step(&target, true, Ground::get(), Sky::Day, STEP), Fate::Flies));
             assert!(missile.position.y < 4001.0, "{}", missile.position);
         }
     }
