@@ -5,12 +5,12 @@ version = 4
 [[package]]
 name = "aeronautic-flight-data"
 version = "0.1.0"
-source = "git+https://github.com/Romainlg29/aeronautic#fa3144505baf3bc6971359bb753c37bd8b3f600c"
+source = "git+https://github.com/Romainlg29/aeronautic#a774a8c894c3b0482f3f3ab49f1d17b3d7bc38cf"
 
 [[package]]
 name = "aeronautic-radar-cross-section"
 version = "0.1.0"
-source = "git+https://github.com/Romainlg29/aeronautic#fa3144505baf3bc6971359bb753c37bd8b3f600c"
+source = "git+https://github.com/Romainlg29/aeronautic#a774a8c894c3b0482f3f3ab49f1d17b3d7bc38cf"
 
 [[package]]
 name = "android_system_properties"
