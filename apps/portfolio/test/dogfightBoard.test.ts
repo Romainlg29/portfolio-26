@@ -190,6 +190,43 @@ describe("a command on the menu", () => {
     expect(useControls.getState().bindings.pitchUp[0]).toBe("KeyU");
     expect(read(false).listens).toBeNull();
   });
+
+  it("can be on a combination, and share it with another", () => {
+    const wait = (command: string): void => {
+      pressKey(dogfight, "all-keys");
+      pressKey(dogfight, `command-${command}`);
+      pressKey(dogfight, "binding-0");
+    };
+    const holdAltAndPressX = (): void => {
+      hearOnBoard(dogfight, { code: "AltLeft", text: "Alt" });
+      expect(read(false).lines).toContain("Alt + …");
+      hearOnBoard(dogfight, { code: "KeyX", text: "x" });
+    };
+
+    openPage("keys");
+    wait("pitchUp");
+    holdAltAndPressX();
+    wait("pitchDown");
+    holdAltAndPressX();
+
+    const { pitchUp, pitchDown } = useControls.getState().bindings;
+
+    expect([pitchUp[0], pitchDown[0]]).toEqual(["Alt+KeyX", "Alt+KeyX"]);
+    expect(read(false).lines).toContain("Alt + X does Nose up too.");
+    openPage("keys");
+    pressKey(dogfight, "command-pitchUp");
+    expect(read(false).lines).toContain("Shared with Nose down.");
+  });
+
+  it("can be on a modifier alone, once that is let go of", () => {
+    openPage("keys");
+    pressKey(dogfight, "command-pitchUp");
+    pressKey(dogfight, "binding-0");
+    hearOnBoard(dogfight, { code: "AltLeft", text: "Alt" });
+    hearOnBoard(dogfight, { code: "AltLeft", text: "", isLift: true });
+
+    expect(useControls.getState().bindings.pitchUp[0]).toBe("AltLeft");
+  });
 });
 
 describe("how the pilot looks at the menu", () => {

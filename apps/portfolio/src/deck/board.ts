@@ -53,4 +53,6 @@ export type Heard = {
   code: string;
   /** What it writes, or all that was pasted */
   text: string;
+  /** Whether it was let go of, and not pressed */
+  isLift?: boolean;
 };

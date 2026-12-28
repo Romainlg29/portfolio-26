@@ -88,7 +88,7 @@ const readSaved = (): ControlSettings => {
 };
 
 type ControlsState = ControlSettings & {
-  /** Puts a command on a key, and takes off it what was there */
+  /** Puts a command on a press, beside whatever else is on it */
   bind: (command: Command, code: string, place: number) => void;
   unbind: (command: Command, code: string) => void;
   /** All as at first */

@@ -1,8 +1,9 @@
 import type { Heard } from "@/deck/board";
-import { canBind, commandOn, MOST_CODES } from "../../input/bindings";
+import { type Command, commandsOn, MOST_CODES } from "../../input/bindings";
+import { PressReader } from "../../input/PressReader";
 import { useControls } from "../../input/useControls";
 import { commandRows, nameOfCommand } from "../commandRows";
-import { type LayoutMap, nameOfCode } from "../keyNames";
+import { type LayoutMap, nameOfCode, nameOfHeld } from "../keyNames";
 import {
   type BoardContext,
   type LivePage,
@@ -20,24 +21,43 @@ const readWarning = (codes: readonly string[]): string | null => {
     : "With Ctrl held, W closes the tab, T and N open others.";
 };
 
-const choose = (rebinding: Rebinding | null, note = ""): void =>
-  useBoard.setState({ rebinding, note });
+/** What is held while a press is waited for. */
+let reader = new PressReader();
 
-const bindTo = (code: string, layout: LayoutMap | null): void => {
+const choose = (rebinding: Rebinding | null, note = ""): void => {
+  reader = new PressReader();
+  useBoard.setState({ rebinding, note });
+};
+
+/** What else a press does, beside the command that is changed. */
+const othersOn = (
+  presses: readonly string[],
+  command: Command,
+): readonly string[] => {
+  const { bindings } = useControls.getState();
+  const others = new Set(
+    presses.flatMap((press) => commandsOn(bindings, press)),
+  );
+
+  others.delete(command);
+
+  return [...others].map((other) => nameOfCommand(other));
+};
+
+const bindTo = (press: string, layout: LayoutMap | null): void => {
   const { rebinding } = useBoard.getState();
 
-  if (typeof rebinding?.place !== "number" || !canBind(code)) return;
+  if (typeof rebinding?.place !== "number") return;
 
   const { command, place } = rebinding;
-  const { bindings, bind } = useControls.getState();
-  const owner = commandOn(bindings, code);
+  const others = othersOn([press], command);
 
-  bind(command, code, place);
+  useControls.getState().bind(command, press, place);
   choose(
     { command, place: null },
-    owner === null || owner === command
+    others.length === 0
       ? ""
-      : `${nameOfCode(code, layout)} was on “${nameOfCommand(owner)}” before.`,
+      : `${nameOfCode(press, layout)} does ${others.join(" and ")} too.`,
   );
 };
 
@@ -60,11 +80,25 @@ const giveUp = (): void => {
   if (rebinding) choose({ ...rebinding, place: null });
 };
 
-/** Takes in the key that a command is to be on. */
-export const hearKey = ({ code }: Heard, layout: LayoutMap | null): void => {
-  if (code === "Escape") giveUp();
-  else if (code === "Delete" || code === "Backspace") takeOff();
-  else bindTo(code, layout);
+/** The press is whole, or there is more of it to come. */
+const goOnWith = (press: string | null, layout: LayoutMap | null): void => {
+  if (press !== null) bindTo(press, layout);
+  else if (reader.held.size > 0) {
+    useBoard.setState({ note: `${nameOfHeld(reader.held)} + …` });
+  }
+};
+
+/** Takes in the keys that a command is to be on, one by one. */
+export const hearKey = (
+  { code, isLift }: Heard,
+  layout: LayoutMap | null,
+): void => {
+  const isAlone = reader.held.size === 0;
+
+  if (isLift === true) goOnWith(reader.up(code), layout);
+  else if (code === "Escape") giveUp();
+  else if (isAlone && (code === "Delete" || code === "Backspace")) takeOff();
+  else goOnWith(reader.down(code), layout);
 };
 
 /** One key waits for another. */
@@ -73,10 +107,12 @@ const readWaiting = (
   layout: LayoutMap | null,
 ): LivePage => {
   const code = useControls.getState().bindings[command][place];
+  const { note } = useBoard.getState();
 
   return {
     lines: [
-      `${nameOfCommand(command)}: press a key, a mouse button, or turn the wheel. Escape changes nothing.`,
+      `${nameOfCommand(command)}: press a key, a mouse button or the wheel, alone or with Ctrl, Alt or Shift held. Escape changes nothing.`,
+      ...(note === "" ? [] : [note]),
     ],
     listens: "anything",
     groups: [
@@ -87,7 +123,7 @@ const readWaiting = (
           {
             id: "left-click",
             name: "Left click",
-            press: () => bindTo("Mouse0", layout),
+            press: () => goOnWith(reader.whole("Mouse0"), layout),
           },
           ...(code === undefined
             ? []
@@ -113,13 +149,18 @@ const readCommand = (
   const codes = useControls.getState().bindings[command];
   const { controller } = commandRows.find((row) => row.command === command)!;
   const warning = readWarning(codes);
+  const others = othersOn(codes, command);
   const { note } = useBoard.getState();
 
   return {
     lines: [
       `${nameOfCommand(command)}: press a key below to change it.`,
       ...(controller === "" ? [] : [`On a controller: ${controller}.`]),
+      // The note says it of the key that was just chosen
       ...(note === "" ? [] : [note]),
+      ...(note !== "" || others.length === 0
+        ? []
+        : [`Shared with ${others.join(", ")}.`]),
       ...(warning === null ? [] : [warning]),
     ],
     groups: [

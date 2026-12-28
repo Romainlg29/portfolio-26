@@ -636,10 +636,14 @@ README has the protocol.
 
 - `input/bindings.ts` is the one table of what each command is on: keys by their
   place, the mouse's buttons and its wheel. `ControlsMenu` changes it, and it is
-  kept in `dogfight-controls` and read with care (`useControls`). A key is on one
-  command only, and Escape always opens the menu. Ctrl and Alt can be used, and
-  what is pressed with them then is no shortcut, but for the few that a browser
-  keeps: Ctrl and W asks before it closes the page.
+  kept in `dogfight-controls` and read with care (`useControls`). A
+  command can be on a combination, `Alt+KeyX`, and a press can be on several
+  commands, which it then does all. Of what is bound to a key, the combination
+  that asks for the most of what is held counts (`pressMade`), so Shift can work
+  the throttle while the other keys fly. Escape always opens the menu. Once Ctrl
+  or Alt is used, what is pressed with it is no shortcut, but for the few that a
+  browser keeps: Ctrl and W asks before it closes the page. `PressReader` makes
+  a press of the keys that go down while one is chosen.
 
 At first it is as below. The mouse's buttons and its wheel are free.
 

@@ -1,3 +1,4 @@
+import { turnOf } from "@/dogfight/input/turnOf";
 import type { Board, Heard } from "./board";
 
 const LETTER = /^[a-z\d]$/i;
@@ -46,12 +47,44 @@ const hearLetters = (
   );
 };
 
+/**
+ * Hears each key let go of that was heard to go down. What went down last is
+ * let go of after the listening has ended, and is not for the page either.
+ */
+const createLifts = (hear: (heard: Heard) => void, signal: AbortSignal) => {
+  const down = new Set<string>();
+  const stop = (): void => {
+    if (signal.aborted && down.size === 0) {
+      removeEventListener("keyup", lift, true);
+      removeEventListener("blur", forget);
+    }
+  };
+  const lift = (event: KeyboardEvent): void => {
+    if (!down.delete(event.code)) return;
+
+    swallow(event);
+    if (signal.aborted) stop();
+    else hear({ code: event.code, text: "", isLift: true });
+  };
+  const forget = (): void => {
+    down.clear();
+    stop();
+  };
+
+  addEventListener("keyup", lift, true);
+  addEventListener("blur", forget);
+  signal.addEventListener("abort", stop);
+
+  return down;
+};
+
 /** Tab still goes through the keys. A left click presses what it is on. */
 const hearAnything = (
   hear: (heard: Heard) => void,
   signal: AbortSignal,
 ): void => {
   const options = { capture: true, passive: false, signal } as const;
+  const down = createLifts(hear, signal);
 
   addEventListener(
     "keydown",
@@ -60,8 +93,7 @@ const hearAnything = (
 
       swallow(event);
       if (event.repeat) return;
-      // A button is pressed as the space bar is let go of
-      addEventListener("keyup", swallow, { capture: true, once: true });
+      down.add(event.code);
       hear({ code: event.code, text: event.key });
     },
     options,
@@ -82,10 +114,12 @@ const hearAnything = (
   addEventListener(
     "wheel",
     (event) => {
-      swallow(event);
-      if (event.deltaY === 0) return;
+      const turned = turnOf(event);
 
-      hear({ code: event.deltaY < 0 ? "WheelUp" : "WheelDown", text: "" });
+      swallow(event);
+      if (turned === 0) return;
+
+      hear({ code: turned < 0 ? "WheelUp" : "WheelDown", text: "" });
     },
     options,
   );
