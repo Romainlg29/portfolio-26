@@ -14,6 +14,7 @@ mod protocol;
 mod queue;
 mod rating;
 pub mod records;
+pub mod rooms;
 mod session;
 mod stakes;
 mod upload;

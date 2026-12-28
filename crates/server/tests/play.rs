@@ -569,3 +569,92 @@ async fn takes_in_a_training_flight_from_a_page() {
     let (head, _) = server.ask("OPTIONS /v1/flights", preflight, b"").await;
     assert!(head.starts_with("HTTP/1.1 200") && head.contains("authorization,content-type"), "{head}");
 }
+
+/// What a pilot asks a room for.
+fn room(is_public: bool, format: &str, jets: usize) -> Value {
+    json!({ "type": "openRoom", "isPublic": is_public, "format": format, "jets": jets })
+}
+
+#[tokio::test]
+async fn friends_fight_bots_together_in_a_private_room() {
+    let server = Server::start().await;
+    let (mut host, mut guest) = (server.join(None).await, server.join(None).await);
+    host.say(room(false, "teams", 4)).await;
+    let opened = host.hear("room").await;
+    assert_eq!((&opened["isHost"], &opened["startsInSeconds"]), (&json!(true), &Value::Null));
+
+    guest.say(json!({ "type": "listRooms" })).await;
+    assert_eq!(guest.hear("rooms").await["rooms"], json!([]), "it is private");
+    guest.say(json!({ "type": "enterRoom", "code": opened["code"] })).await;
+    assert_eq!(guest.hear("room").await["members"].as_array().unwrap().len(), 2);
+    host.hear("room").await;
+    guest.say(json!({ "type": "chooseTeam", "team": 0 })).await;
+    let chosen = host.hear("room").await;
+    assert!(chosen["members"].as_array().unwrap().iter().all(|member| member["team"] == 0), "{chosen}");
+
+    host.say(json!({ "type": "beginRoom" })).await;
+    let matched = host.hear("matched").await;
+    assert_eq!((&matched["mode"], &matched["side"]), (&json!("room"), &json!("one")));
+    let players = matched["players"].as_array().unwrap();
+    let teams: Vec<_> = players.iter().map(|player| player["team"].as_str().unwrap()).collect();
+    assert_eq!(teams, ["one", "one", "three", "three"]);
+    assert_eq!(players.iter().filter(|player| player["isBot"] == true).count(), 2);
+    assert_eq!(guest.hear("matched").await["side"], "two");
+
+    // The guest goes, and the host fights on
+    guest.say(json!({ "type": "leave" })).await;
+    let ended = guest.hear("ended").await;
+    assert_eq!((&ended["score"], &ended["ending"]), (&json!("lost"), &json!("forfeited")));
+    assert_eq!(ended["standings"].as_array().unwrap().len(), 4);
+    guest.say(room(false, "freeForAll", 3)).await;
+    guest.hear("room").await;
+
+    host.say(json!({ "type": "ready" })).await;
+    loop {
+        let view = host.hear("view").await;
+
+        if view["phase"] == "live" {
+            assert_eq!(view["seconds"].as_f64().unwrap().round(), 600.0);
+            break;
+        }
+    }
+    host.say(json!({ "type": "leave" })).await;
+    host.hear("ended").await;
+}
+
+#[tokio::test]
+async fn anybody_finds_a_public_room_while_it_has_a_seat() {
+    let server = Server::start().await;
+    let mut pilots = [server.join(None).await, server.join(None).await, server.join(None).await];
+    pilots[0].say(room(true, "freeForAll", 2)).await;
+    let code = pilots[0].hear("room").await["code"].clone();
+
+    pilots[1].say(json!({ "type": "listRooms" })).await;
+    let listed = pilots[1].hear("rooms").await["rooms"][0].clone();
+    assert_eq!((&listed["code"], &listed["pilots"], &listed["jets"]), (&code, &json!(1), &json!(2)));
+    pilots[1].say(json!({ "type": "enterRoom", "code": code })).await;
+    pilots[1].hear("room").await;
+    pilots[2].say(json!({ "type": "enterRoom", "code": code })).await;
+    assert_eq!(pilots[2].hear("refused").await["reason"], "roomFull");
+
+    // It is full, so nobody has to begin it
+    assert_eq!(pilots[0].hear("matched").await["players"].as_array().unwrap().len(), 2);
+    pilots[1].hear("matched").await;
+}
+
+#[tokio::test]
+async fn who_leaves_a_room_is_not_in_its_fight() {
+    let server = Server::start().await;
+    let (mut host, mut guest) = (server.join(None).await, server.join(None).await);
+    host.say(room(false, "freeForAll", 3)).await;
+    let code = host.hear("room").await["code"].clone();
+    guest.say(json!({ "type": "join", "code": code })).await;
+    assert_eq!(guest.hear("room").await["isHost"], false);
+    host.say(json!({ "type": "cancel" })).await;
+    host.hear("cancelled").await;
+    assert_eq!(guest.hear("room").await["isHost"], true);
+
+    guest.say(json!({ "type": "beginRoom" })).await;
+    let players = guest.hear("matched").await["players"].clone();
+    assert_eq!(players.as_array().unwrap().iter().filter(|player| player["isBot"] == true).count(), 2);
+}

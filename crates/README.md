@@ -183,8 +183,8 @@ goes low and square to a missile that comes. A rookie does neither of the last t
 
 ## Among many
 
-`fight/group.rs` has up to eight jets in one fight, each for itself or in teams. No room
-opens one yet: only `Fight::among` does.
+`fight/group.rs` has up to eight jets in one fight, each for itself or in teams. The server's
+rooms open one, see "Rooms".
 
 - **Sides:** each jet has a number, from `one` to `eight`, and a team goes by the first of its
   jets. Between two, that is the jet itself, so an outcome's `winner` means the same.
@@ -205,6 +205,20 @@ opens one yet: only `Fight::among` does.
 
 Measured with eight bots: 40 to 100 µs for a step, so a fight takes some half a percent of a
 core, and 2.5 to 4 kB for a view.
+
+## Rooms
+
+`server/src/rooms.rs` has the rooms in which up to eight meet for a fight among many. Its
+opener says what is flown: `freeForAll` or `teams`, dogfight or BVR, the sky, how many jets,
+and how good the bots are that take the seats left empty.
+
+- **A public one** is on the list, and starts by itself: 45 s after it was opened, or 5 s after
+  its last seat was taken.
+- **A private one** is entered by its code, and starts when its host says so. If the host
+  leaves, the next one in is the host. One that never starts is closed after an hour.
+- **Who is lost** or leaves is out, and the rest fight on. Once no pilot is connected, the
+  fight is over.
+- **No rating** comes of it, and its recording is on no pilot's list yet.
 
 ## Four skies
 
@@ -453,18 +467,9 @@ JSON over `/v1/play`. `protocol.rs` is the truth of it.
 | `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring, isLimiterOff }`                      | One for each step that the page flies, sixty a second                                                                                                     |
 | `switchWeapon`, `launch`, `releaseDecoy`, `releaseChaff`, `switchRadar`, `putOutFire`, `leave`, `rename` | `releaseDecoy` lets a flare go, `putOutFire` shuts down the engine that burns                                                                             |
 | `lock { look }`                                                                                          | The helmet lock, see "Locking". `look` is the head's direction `[x, y, z]`, or left out                                                                   |
-| `subscribe { endpoint, frequency }`, `unsubscribe { endpoint }`                                          | Notices, at that address of a push service, `eachTime`, `hourly` or `daily`                                                                               |
-| `here`                                                                                                   | Once a minute, if there is nothing else, or it is cut off                                                                                                 |
-| The page says                                                                                            | What for                                                                                                                                                  |
-| -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------       |
-| `hello { token }`                                                                                        | First, with `null` for somebody new                                                                                                                       |
-| `queue`, `host`, `train { skill }`, `join { code }`, each `{ loadout }`                                  | `skill` is `rookie`, `veteran` or `ace`. All but `join` take a `battle`, `dogfight` without one. `host` and `train` take a `sky`, `day` without one       |
-| `cancel`                                                                                                 | Neither waits nor hosts any more                                                                                                                          |
-| `ready`                                                                                                  | It can show the fight, which begins 4 s after both can                                                                                                    |
-| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring, isLimiterOff }`                      | One for each step that the page flies, sixty a second                                                                                                     |
-| `switchWeapon`, `launch`, `releaseDecoy`, `releaseChaff`, `switchRadar`, `putOutFire`, `leave`, `rename` | `releaseDecoy` lets a flare go, `putOutFire` shuts down the engine that burns                                                                             |
-| `lock { look }`                                                                                          | The helmet lock, see "Locking". `look` is the head's direction `[x, y, z]`, or left out                                                                   |
 | `select { id }`                                                                                          | Goes for another jet, see "Among many"                                                                                                                    |
+| `openRoom { isPublic, format, battle, sky, jets, skill }`, `enterRoom { code }`, each `{ loadout }`      | See "Rooms"                                                                                                                                               |
+| `chooseTeam { team }`, `beginRoom`, `listRooms`                                                          | In a room, its team and for its host the start. The list is of the public ones                                                                            |
 | `subscribe { endpoint, frequency }`, `unsubscribe { endpoint }`                                          | Notices, at that address of a push service, `eachTime`, `hourly` or `daily`                                                                               |
 | `here`                                                                                                   | Once a minute, if there is nothing else, or it is cut off                                                                                                 |
 
@@ -481,6 +486,7 @@ them over some tenths of a second.
 | `subscribed { isSubscribed, frequency }`                                        | After both of its askings                                           |
 | `queued { seconds, pilotsWaiting }`, `hosting { code }`                         |                                                                     |
 | `cancelled`, `renamed { callsign }`                                             |                                                                     |
+| `room { code, members, isHost, startsInSeconds, … }`, `rooms { rooms }`         | At each change of the room that one is in, and as asked             |
 | `matched { fight, mode, battle, side, opponent, isResumed, … }`                 | Also after coming back, for which there are 20 s                    |
 | `view { fight, step, phase, seconds, isFireHeld, you, foe, missiles, sensors }` | Those of another `fight` are to be left out                         |
 | `events { events }`                                                             | `launched`, `decoyReleased`, `chaffReleased`, `hit`, `missileEnded` |
@@ -488,7 +494,8 @@ them over some tenths of a second.
 | `refused { reason }`, `closing`                                                 | A fight that a restart of the server ends does not count            |
 
 Among many a view also has `others`, each a jet as `foe` with its `id` and `isFriend`, and
-`fallen` once the own jet is lost. `downed { side, ending, by }` is one more event there.
+`fallen` once the own jet is lost. `matched` then has all `players`, each with its `side`, `team`,
+`callsign` and `isBot`, and `ended` has the `standings`, the best first. `downed { side, ending, by }` is one more event there.
 
 The world is three.js's: metres, y up, a jet along its own -z, attitudes as x, y, z, w.
 
