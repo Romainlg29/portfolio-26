@@ -156,18 +156,6 @@ export const commandRows: readonly CommandRow[] = [
   },
   {
     section: "fighting",
-    command: "shorterRange",
-    name: "Range shorter",
-    controller: "",
-  },
-  {
-    section: "fighting",
-    command: "longerRange",
-    name: "Range longer",
-    controller: "",
-  },
-  {
-    section: "fighting",
     command: "lookAtFoe",
     name: "Look at foe",
     controller: "Y or triangle",
@@ -254,6 +242,18 @@ export const commandRows: readonly CommandRow[] = [
     section: "utility",
     command: "nextSmallPage",
     name: "Small screen",
+    controller: "",
+  },
+  {
+    section: "utility",
+    command: "shorterRange",
+    name: "Range shorter",
+    controller: "",
+  },
+  {
+    section: "utility",
+    command: "longerRange",
+    name: "Range longer",
     controller: "",
   },
   {
