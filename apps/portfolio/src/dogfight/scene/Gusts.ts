@@ -1,6 +1,7 @@
 import { CameraShake } from "@aeronautic/core";
 import type { PerspectiveCamera } from "three";
 import type { Dogfight } from "../combat/Dogfight";
+import { stormOver } from "../sky/airOf";
 import { createFlight, writeFlight } from "./airspeed";
 
 /** Gentle enough to aim: of what a real seat would do to a head. */
@@ -10,6 +11,8 @@ const GUSTS = 0.5;
 /** What there is more of just over the ground, and gone at this height. */
 const LOW_GUSTS = 0.9;
 const LOW_UNDER_METERS = 90;
+/** And what a storm adds, under its clouds and in them. */
+const STORM_GUSTS = 1.4;
 /** Steps in which the gusts change: each is a new setting of the shake. */
 const GUST_STEP = 0.2;
 
@@ -67,7 +70,10 @@ export class Gusts {
     const { x, y, z } = this._combat.shown.own.position;
     const height = y - this._rules.groundHeight(x, z);
     const nearness = Math.min(Math.max(1 - height / LOW_UNDER_METERS, 0), 1);
-    const wanted = GUSTS + nearness * LOW_GUSTS;
+    const wanted =
+      GUSTS +
+      nearness * LOW_GUSTS +
+      stormOver(this._combat.sky, y) * STORM_GUSTS;
 
     if (Math.abs(wanted - this._gusts) < GUST_STEP) return;
 

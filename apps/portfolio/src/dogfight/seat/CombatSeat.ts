@@ -36,7 +36,10 @@ const COMBAT_ACTIONS = {
 } as const;
 
 const isHelmetSetting = (action: SeatAction): action is HelmetSetting =>
-  action === "helmetMarks" || action === "seeThrough" || action === "nightView";
+  action === "helmetMarks" ||
+  action === "seeThrough" ||
+  action === "nightView" ||
+  action === "thermalView";
 
 /** The cockpit's word of a fight: how its jet flies, and who is round it. */
 export class CombatSeat implements FlyingSeat {
@@ -113,12 +116,14 @@ export class CombatSeat implements FlyingSeat {
   };
 
   readonly readHelmet = (): Readonly<Record<HelmetSetting, boolean>> => {
-    const { isMarking, isSeeThrough, isNightView } = useHelmet.getState();
+    const { isMarking, isSeeThrough, isNightView, isThermalView } =
+      useHelmet.getState();
 
     return {
       helmetMarks: isMarking,
       seeThrough: isSeeThrough,
       nightView: isNightView,
+      thermalView: isThermalView,
     };
   };
 

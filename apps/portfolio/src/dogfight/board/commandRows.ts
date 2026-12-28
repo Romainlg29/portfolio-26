@@ -210,6 +210,12 @@ export const commandRows: readonly CommandRow[] = [
   },
   {
     section: "view",
+    command: "thermalView",
+    name: "Thermal view",
+    controller: "Left, held twice",
+  },
+  {
+    section: "view",
     command: "helmetMarks",
     name: "Helmet marks",
     controller: "Right, held",

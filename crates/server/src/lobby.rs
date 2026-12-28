@@ -12,6 +12,7 @@ use combat::battle::Battle;
 use combat::bot::{Bot, Skill};
 use combat::fight::{Fight, Side};
 use combat::loadout::Loadout;
+use combat::sky::Sky;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::net::IpAddr;
@@ -30,9 +31,13 @@ const ROUNDS_BETWEEN_WORDS: u32 = 6;
 const BETWEEN_LOOKS: Duration = Duration::from_secs(1);
 const BETWEEN_CLEARINGS: Duration = Duration::from_secs(24 * 60 * 60);
 
+/// What a ranked fight is flown under is drawn from these: half of them by a fair day.
+const DRAWN_SKIES: [Sky; 6] = [Sky::Day, Sky::Day, Sky::Day, Sky::Night, Sky::Storm, Sky::NightStorm];
+
 /// A fight that waits for whoever has its code.
 struct Invitation {
     host: Ticket,
+    sky: Sky,
 }
 
 #[derive(Default)]
@@ -118,8 +123,8 @@ impl Lobby {
         self
     }
 
-    fn new_fight(&self, battle: Battle, loadouts: [Loadout; 2]) -> Fight {
-        Fight::of(battle, loadouts, rand::random()).with_arms(self.0.arms.clone()).recorded()
+    fn new_fight(&self, battle: Battle, sky: Sky, loadouts: [Loadout; 2]) -> Fight {
+        Fight::of(battle, loadouts, rand::random()).with_arms(self.0.arms.clone()).under(sky).recorded()
     }
 
     pub fn records(&self) -> &Records {
@@ -202,7 +207,14 @@ impl Lobby {
         self.hall().stop_waiting(pilot);
     }
 
-    pub fn train(&self, pilot: Pilot, loadout: Loadout, battle: Battle, skill: Skill) -> Result<(), Refusal> {
+    pub fn train(
+        &self,
+        pilot: Pilot,
+        loadout: Loadout,
+        battle: Battle,
+        sky: Sky,
+        skill: Skill,
+    ) -> Result<(), Refusal> {
         let mut hall = self.hall();
 
         if hall.seats.contains_key(&pilot.id) {
@@ -215,14 +227,14 @@ impl Lobby {
             callsign: format!("Simulator, {skill:?}"),
         };
         let contenders = [Contender::Pilot { pilot, line }, bot];
-        let fight = self.new_fight(battle, [loadout, Loadout::default()]);
+        let fight = self.new_fight(battle, sky, [loadout, Loadout::default()]);
         self.start(&mut hall, Mode::Training, contenders, fight);
 
         Ok(())
     }
 
     /// Opens a fight for whoever has the code that comes back.
-    pub fn host(&self, pilot: Pilot, loadout: Loadout, battle: Battle) -> Result<String, Refusal> {
+    pub fn host(&self, pilot: Pilot, loadout: Loadout, battle: Battle, sky: Sky) -> Result<String, Refusal> {
         let mut hall = self.hall();
 
         if hall.is_bound(pilot.id) {
@@ -239,12 +251,12 @@ impl Lobby {
             }
         };
         let host = Ticket { pilot, loadout, battle, address: None, since: Instant::now() };
-        hall.invitations.insert(code.clone(), Invitation { host });
+        hall.invitations.insert(code.clone(), Invitation { host, sky });
 
         Ok(code)
     }
 
-    /// Into the battle that the host has chosen.
+    /// Into the battle that the host has chosen, under their sky.
     pub fn join(&self, code: &str, pilot: Pilot, loadout: Loadout) -> Result<(), Refusal> {
         let code = code.trim().to_uppercase();
         let mut hall = self.hall();
@@ -258,16 +270,16 @@ impl Lobby {
             return Err(Refusal::NoSuchCode);
         }
 
-        let Invitation { host } = hall.invitations.remove(&code).ok_or(Refusal::NoSuchCode)?;
+        let Invitation { host, sky } = hall.invitations.remove(&code).ok_or(Refusal::NoSuchCode)?;
         let guest = Ticket { pilot, loadout, battle: host.battle, address: None, since: Instant::now() };
-        self.match_up(&mut hall, Mode::Friendly, [host, guest]);
+        self.match_up(&mut hall, Mode::Friendly, sky, [host, guest]);
 
         Ok(())
     }
 
     /// Brings two who want the same battle into a fight, and out of whatever they did
     /// meanwhile.
-    fn match_up(&self, hall: &mut Hall, mode: Mode, tickets: [Ticket; 2]) {
+    fn match_up(&self, hall: &mut Hall, mode: Mode, sky: Sky, tickets: [Ticket; 2]) {
         let [one, two] = tickets;
         // Whoever leaves takes their ticket along, so both have a line
         let lines = [&one, &two].map(|ticket| hall.lines.get(&ticket.pilot.id).cloned());
@@ -285,7 +297,7 @@ impl Lobby {
             Contender::Pilot { pilot: one.pilot, line: line_one },
             Contender::Pilot { pilot: two.pilot, line: line_two },
         ];
-        self.start(hall, mode, contenders, self.new_fight(one.battle, [one.loadout, two.loadout]));
+        self.start(hall, mode, contenders, self.new_fight(one.battle, sky, [one.loadout, two.loadout]));
     }
 
     fn start(&self, hall: &mut Hall, mode: Mode, contenders: [Contender; 2], fight: Fight) {
@@ -341,7 +353,8 @@ impl Lobby {
             for pair in hall.queue.pair(now) {
                 let mode = hall.stakes.decide(&pair, now);
                 // All ratings are won by the same rules
-                self.match_up(&mut hall, mode, pair);
+                let sky = DRAWN_SKIES[rand::random_range(0..DRAWN_SKIES.len())];
+                self.match_up(&mut hall, mode, sky, pair);
             }
 
             if round % ROUNDS_BETWEEN_WORDS == 0 {
@@ -428,7 +441,7 @@ mod tests {
         assert_ne!(arms, Arms::default());
 
         let lobby = Lobby::new(records, Guard::new(""), notices).with_arms(arms.clone());
-        assert_eq!(lobby.new_fight(Battle::Bvr, Default::default()).arms(), &arms);
+        assert_eq!(lobby.new_fight(Battle::Bvr, Sky::Day, Default::default()).arms(), &arms);
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

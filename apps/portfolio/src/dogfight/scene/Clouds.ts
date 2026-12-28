@@ -31,6 +31,7 @@ import {
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import {
   eyeDirection,
+  skyLight,
   sunLight,
   sunDirection,
   throughAir,
@@ -39,6 +40,8 @@ import {
 import { createPuffTexture } from "./puffTexture";
 import { addNumbers, createQuads } from "./quads";
 import { createShares } from "./random";
+import { CLEAR_DAY } from "../sky/airOf";
+import { asWorn } from "./sight";
 
 /** The clouds come again after this many metres, too far off to be seen. */
 const PERIOD_METERS = 36_000;
@@ -52,7 +55,7 @@ const BASE_METERS = 1900;
 const SORT_SECONDS = 0.2;
 
 const SHADE = vec3(0.55, 0.69, 0.88);
-const LIT = vec3(2.5, 2.38, 2.2);
+const LIT = vec3(2.5, 2.38, 2.2).div(vec3(...CLEAR_DAY.sun));
 
 export type CloudCount = { clouds: number; puffs: number };
 
@@ -225,7 +228,13 @@ export class Clouds extends Mesh<
         .mul(thickness.oneMinus())
         .mul(1.2);
 
-      return throughAir(mix(SHADE, LIT, light).add(sunLight.mul(through)));
+      return asWorn(
+        throughAir(
+          mix(SHADE.mul(skyLight), LIT.mul(sunLight), light).add(
+            sunLight.mul(through),
+          ),
+        ),
+      );
     })();
     this.material.opacityNode = thickness
       .mul(varying(look.z))

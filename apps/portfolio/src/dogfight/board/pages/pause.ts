@@ -14,11 +14,13 @@ const helmetKey = (setting: HelmetSetting, name: string, isOn: boolean) => ({
 
 /** The helmet's views. On a page they have keys, and tiles beside the menu. */
 const helmetKeys = (): readonly LiveKey[] => {
-  const { isSeeThrough, isNightView, isMarking } = useHelmet.getState();
+  const { isSeeThrough, isNightView, isThermalView, isMarking } =
+    useHelmet.getState();
 
   return [
     helmetKey("seeThrough", "See through", isSeeThrough),
     helmetKey("nightView", "Night view", isNightView),
+    helmetKey("thermalView", "Thermal view", isThermalView),
     helmetKey("helmetMarks", "Marks", isMarking),
   ];
 };
@@ -58,7 +60,7 @@ export const readPause: ReadPage = ({ dogfight, isCompact, isWorn }) => {
           },
         ],
       },
-      { label: "Helmet", columns: 3, keys: isWorn ? helmetKeys() : [] },
+      { label: "Helmet", columns: 4, keys: isWorn ? helmetKeys() : [] },
     ],
   };
 };

@@ -13,6 +13,7 @@ use crate::random::Random;
 use crate::rcs::GivenAway;
 use crate::recording::{Input, Recorder, numbers_of};
 use crate::sensors::{LockSensor, Seen, Sight, look};
+use crate::sky::Sky;
 use crate::tanks::Tanks;
 use crate::view::{read_vector, rounded_vector};
 use glam::{Quat, Vec3};
@@ -318,6 +319,7 @@ impl Combatant {
 
 pub struct Fight {
     battle: Battle,
+    sky: Sky,
     pub(crate) combatants: [Combatant; 2],
     pub(crate) missiles: Vec<Missile>,
     rounds: Vec<Round>,
@@ -349,6 +351,7 @@ impl Fight {
 
         Self {
             battle,
+            sky: Sky::default(),
             combatants: [Combatant::new(Side::One, one, terms), Combatant::new(Side::Two, two, terms)],
             missiles: Vec::new(),
             rounds: Vec::new(),
@@ -374,6 +377,17 @@ impl Fight {
         self
     }
 
+    /// Under another sky than a fair day's. A recording has to know of it from the start.
+    pub fn under(mut self, sky: Sky) -> Self {
+        self.sky = sky;
+
+        self
+    }
+
+    pub fn sky(&self) -> Sky {
+        self.sky
+    }
+
     pub fn arms(&self) -> &Arms {
         &self.arms
     }
@@ -385,6 +399,7 @@ impl Fight {
         let mut recorder =
             Recorder::new(self.battle, self.seed, loadouts, self.is_fire_held, range_has_targets);
         recorder.set_arms(&self.arms);
+        recorder.set_sky(self.sky);
         self.recorder = Some(recorder);
 
         self
@@ -730,7 +745,7 @@ impl Fight {
 
         for side in Side::BOTH {
             let [you, foe] = [side, side.other()].map(|side| &self.combatants[side as usize]);
-            let known = picture(side, you, foe, &self.missiles, is_in_clear, self.ground);
+            let known = picture(side, you, foe, &self.missiles, is_in_clear, self.ground, self.sky);
             self.combatants[side as usize].picture = known;
         }
     }
@@ -754,7 +769,7 @@ impl Fight {
         let (jet, given_away) = (other.jet, other.given_away());
         let combatant = &mut self.combatants[side as usize];
         let seen = Seen { jet: &jet, given_away, is_in_clear };
-        combatant.sight = look(&combatant.jet, combatant.is_radar_on, &seen, self.ground);
+        combatant.sight = look(&combatant.jet, combatant.is_radar_on, &seen, self.ground, self.sky);
         combatant.follow_lock(&jet, self.arms.traits(combatant.weapon));
     }
 
@@ -777,7 +792,7 @@ impl Fight {
             let target = missile.by.other();
             let is_target_seen = self.combatants[missile.by as usize].sight.is_seen_for(missile.kind);
             let target_jet = &self.combatants[target as usize].jet;
-            let fate = missile.step(target_jet, is_target_seen, self.ground, STEP_SECONDS);
+            let fate = missile.step(target_jet, is_target_seen, self.ground, self.sky, STEP_SECONDS);
 
             if let Fate::Hits(at) = fate {
                 let random = &mut self.random;
@@ -936,6 +951,30 @@ mod tests {
         for _ in 0..(seconds * STEPS_PER_SECOND as f32) as u32 {
             fight.step();
         }
+    }
+
+    /// Once it flies, only its own seeker leads it.
+    #[test]
+    fn a_missile_that_goes_by_heat_loses_who_dives_into_a_storms_cloud() {
+        let guided_under = |sky| {
+            let mut fight = Fight::new(Default::default(), 1).with_fire_free().under(sky);
+            Side::BOTH.into_iter().for_each(|side| fight.be_ready(side));
+            while !fight.is_live() {
+                fight.step();
+            }
+
+            let [one, two] = &mut fight.combatants;
+            one.jet.position = Vec3::new(0.0, 9_000.0, 4_000.0);
+            two.jet.position = Vec3::new(0.0, 7_000.0, 0.0);
+            let (kind, jet) = (MissileKind::ShortRange, one.jet);
+            let missile = Missile::launch(1, kind, Side::One, &jet, Hardpoint::Bay2, fight.arms.traits(kind));
+            fight.missiles.push(missile);
+            fight.step();
+
+            fight.missiles[0].is_guided
+        };
+
+        assert!(guided_under(Sky::Night) && !guided_under(Sky::Storm));
     }
 
     #[test]

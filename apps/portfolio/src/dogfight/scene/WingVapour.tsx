@@ -8,7 +8,7 @@ import {
 import type { FC, Ref } from "react";
 import type { Mesh, Object3D } from "three";
 import { useQuality } from "@/quality";
-import { airLight } from "./AirLight";
+import { useAirLight } from "./AirLight";
 import { amounts } from "./amounts";
 
 /** What is inside of the jet does not shape the air round it. */
@@ -31,6 +31,7 @@ type WingVapourProps = {
 /** What a hard turn wrings out of the air, by aeronautic. */
 export const WingVapour: FC<WingVapourProps> = ({ flight, object, ref }) => {
   const { tier } = useQuality();
+  const airLight = useAirLight();
 
   if (!amounts[tier].hasWingVapour) return null;
 

@@ -1,10 +1,11 @@
-// Flies over some places of the dogfight by itself, to look at them and to measure them.
-// With `pnpm dev` on: `node scripts/fly-over.ts [address] [folder for the pictures]`,
-// and HUD=off, RENDERER=webgl, SIZE=phone, QUALITY=low|medium|high, PLACES=sea,cloud and SECONDS=6 to choose.
+// Flies over some places of the dogfight by itself, with `pnpm dev` on, to look and to measure:
+// `node scripts/fly-over.ts [address] [folder]`, and HUD, RENDERER, SIZE, QUALITY, SCALE, EXTRAS,
+// PLACES=sea,cloud, SKY=storm, SIGHT=thermal and SECONDS=6 to choose, as they are read below.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { PerspectiveCamera } from "three";
 import type { loadDogfight as LoadDogfight } from "../src/dogfight/combat/loadDogfight";
+import type { Sky } from "../src/dogfight/net/messages";
 import type { PilotCamera as Seat } from "../src/dogfight/scene/PilotCamera";
 import { type Page, withPage } from "./browser.ts";
 import {
@@ -71,7 +72,7 @@ type Host = {
 };
 
 /** Runs in the page: begins a flight, and has the jet be where it is put. */
-const takeOver = async (): Promise<void> => {
+const takeOver = async (sky: Sky): Promise<void> => {
   const { loadDogfight } = (await import(
     // @ts-expect-error An address of the page, not of this script
     "/src/dogfight/combat/loadDogfight.ts"
@@ -87,7 +88,7 @@ const takeOver = async (): Promise<void> => {
   const host = globalThis as unknown as Host;
 
   dogfight.mouse.take = () => {};
-  dogfight.ask({ type: "playground", drill: "free" });
+  dogfight.ask({ type: "playground", drill: "free", sky });
   combat.advance = (passed: number) => {
     combat.missiles.clear();
     advance(passed);
@@ -149,6 +150,18 @@ const holdExtras = async (isOn: boolean): Promise<void> => {
 
   useExtras.setState({ isOn });
   useExtras.setState = () => {};
+};
+
+/** Runs in the page: turns one of the helmet's cameras on. */
+const lookThrough = async (sight: "night" | "thermal"): Promise<void> => {
+  const { name } = performance
+    .getEntriesByType("resource")
+    .find((entry) => entry.name.includes("/hud/useHelmet.ts"))!;
+  const { toggleHelmet } = (await import(name)) as {
+    toggleHelmet: (setting: string) => void;
+  };
+
+  toggleHelmet(`${sight}View`);
 };
 
 /**
@@ -370,7 +383,9 @@ await withPage(size, async (page) => {
   console.log(
     `ready in ${Date.now() - start} ms, ${size.width}x${size.height}, ${quality}`,
   );
-  await page.evaluate(`(${takeOver.toString()})()`);
+  await page.evaluate(
+    `(${takeOver.toString()})(${JSON.stringify(process.env.SKY ?? "day")})`,
+  );
   for (const take of [takeMotors, takeFlares, takeCamera, takeMissiles]) {
     await page.evaluate(`(${take.toString()})()`);
   }
@@ -385,6 +400,11 @@ await withPage(size, async (page) => {
   if (process.env.EXTRAS !== undefined) {
     await page.evaluate(
       `(${holdExtras.toString()})(${process.env.EXTRAS === "on"})`,
+    );
+  }
+  if (process.env.SIGHT !== undefined) {
+    await page.evaluate(
+      `(${lookThrough.toString()})(${JSON.stringify(process.env.SIGHT)})`,
     );
   }
   for (const name of chosen) await fly(page, name);

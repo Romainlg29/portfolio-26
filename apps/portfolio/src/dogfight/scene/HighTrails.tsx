@@ -7,7 +7,7 @@ import type { Object3D } from "three";
 import { useQuality } from "@/quality";
 import type { Theatre } from "../replay/Theatre";
 import { isInVr } from "../vr/useVr";
-import { airLight } from "./AirLight";
+import { useAirLight } from "./AirLight";
 import { amounts } from "./amounts";
 import { AT_ONCE } from "./frames";
 
@@ -34,6 +34,7 @@ export const HighTrails: FC<HighTrailsProps> = ({
   object,
 }) => {
   const { tier } = useQuality();
+  const airLight = useAirLight();
   const { contrails: quality } = amounts[tier];
   const trails = useRef<Trails>(null);
 

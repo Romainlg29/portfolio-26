@@ -140,6 +140,25 @@ A bot in BVR (`bot/beyond.rs`) flies to what its sensors tell, launches from a s
 farthest that a missile locks, then turns off to the side while its radar guides it, and
 goes low and square to a missile that comes. A rookie does neither of the last two.
 
+## Four skies
+
+`sky.rs` has what a fight is flown under: `day`, `night`, `storm` or `nightStorm`. It is the
+same for both pilots, is said in every view, and goes into a recording. Radar minds none of it.
+
+| Sky          | Eyes see a jet from       | Heat                                          |
+| ------------ | ------------------------- | --------------------------------------------- |
+| `day`        | 5 km                      | As under "Sensors"                            |
+| `night`      | 1.5 km, or 5 km in reheat | The same                                      |
+| `storm`      | 3 km in the rain          | Half as far in the rain, and through no cloud |
+| `nightStorm` | 1.5 km, or 3 km in reheat | The same as in a storm                        |
+
+A storm is one deck of cloud over all of the map, from 5,200 to 8,000 m. It rains below it,
+and above it the sky is clear. More than 500 m of it hides a jet from eyes, IRST and DAS, and
+the target from a missile that goes by heat.
+
+Whoever trains or hosts chooses the sky, and `day` is what an older page gets. For a ranked
+fight it is drawn (`DRAWN_SKIES`): half of them are by day, the rest one of the other three.
+
 ## Sensors
 
 The server works them out (`sensors.rs`), and a page is only told what comes of it
@@ -330,17 +349,17 @@ start and kept in `pilots.db`. A page that finds another key subscribes anew.
 
 JSON over `/v1/play`. `protocol.rs` is the truth of it.
 
-| The page says                                                                              | What for                                                                                        |
-| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `hello { token }`                                                                          | First, with `null` for somebody new                                                             |
-| `queue`, `host`, `train { skill }`, `join { code }`, each `{ loadout }`                    | `skill` is `rookie`, `veteran` or `ace`. All but `join` take a `battle`, `dogfight` without one |
-| `cancel`                                                                                   | Neither waits nor hosts any more                                                                |
-| `ready`                                                                                    | It can show the fight, which begins 4 s after both can                                          |
-| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring, isLimiterOff }`        | One for each step that the page flies, sixty a second                                           |
-| `switchWeapon`, `launch`, `releaseDecoy`, `releaseChaff`, `switchRadar`, `leave`, `rename` | `releaseDecoy` lets a flare go                                                                  |
-| `lock { look }`                                                                            | The helmet lock, see "Locking". `look` is the head's direction `[x, y, z]`, or left out         |
-| `subscribe { endpoint, frequency }`, `unsubscribe { endpoint }`                            | Notices, at that address of a push service, `eachTime`, `hourly` or `daily`                     |
-| `here`                                                                                     | Once a minute, if there is nothing else, or it is cut off                                       |
+| The page says                                                                              | What for                                                                                                                                            |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hello { token }`                                                                          | First, with `null` for somebody new                                                                                                                 |
+| `queue`, `host`, `train { skill }`, `join { code }`, each `{ loadout }`                    | `skill` is `rookie`, `veteran` or `ace`. All but `join` take a `battle`, `dogfight` without one. `host` and `train` take a `sky`, `day` without one |
+| `cancel`                                                                                   | Neither waits nor hosts any more                                                                                                                    |
+| `ready`                                                                                    | It can show the fight, which begins 4 s after both can                                                                                              |
+| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring, isLimiterOff }`        | One for each step that the page flies, sixty a second                                                                                               |
+| `switchWeapon`, `launch`, `releaseDecoy`, `releaseChaff`, `switchRadar`, `leave`, `rename` | `releaseDecoy` lets a flare go                                                                                                                      |
+| `lock { look }`                                                                            | The helmet lock, see "Locking". `look` is the head's direction `[x, y, z]`, or left out                                                             |
+| `subscribe { endpoint, frequency }`, `unsubscribe { endpoint }`                            | Notices, at that address of a push service, `eachTime`, `hourly` or `daily`                                                                         |
+| `here`                                                                                     | Once a minute, if there is nothing else, or it is cut off                                                                                           |
 
 `loadout` is `{ assignment, arePylonsFitted }` as the site saves it in `jet-loadout`;
 without one the jet has the `air` preset. A rack is named after its store, as

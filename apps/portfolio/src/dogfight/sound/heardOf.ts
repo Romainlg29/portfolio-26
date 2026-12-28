@@ -15,7 +15,8 @@ export type SoundName =
   | "round"
   | "missile"
   | "boom"
-  | "farLaunch";
+  | "farLaunch"
+  | "thunder";
 
 /** One sound to make. */
 export type Heard = Readonly<{

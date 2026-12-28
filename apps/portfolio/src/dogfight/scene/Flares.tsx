@@ -12,7 +12,7 @@ import { isHeadset } from "@/quality/isHeadset";
 import type { Combat } from "../combat/Combat";
 import type { Theatre } from "../replay/Theatre";
 import { isInVr } from "../vr/useVr";
-import { airLight, SUN_STRENGTH } from "./AirLight";
+import { SUN_STRENGTH, useAirLight } from "./AirLight";
 import { AT_ONCE } from "./frames";
 import { useFlareSmoke } from "./useFlareSmoke";
 
@@ -70,6 +70,7 @@ type FlaresProps = {
  */
 export const Flares: FC<FlaresProps> = ({ combat, theatre, who, flight }) => {
   const { tier } = useQuality();
+  const airLight = useAirLight();
   const group = useRef<Group>(null);
   const flares = useRef<CountermeasuresHandle>(null);
   const wasSeen = useRef(false);

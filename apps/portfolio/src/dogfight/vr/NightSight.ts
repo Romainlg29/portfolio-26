@@ -12,7 +12,7 @@ import {
   Vector3,
   ZeroFactor,
 } from "three";
-import { OWN_METERS } from "../clouds/cloudView";
+import { gain, OWN_METERS } from "../scene/sight";
 import { ORDER } from "./overlay";
 
 /**
@@ -21,6 +21,14 @@ import { ORDER } from "./overlay";
  * blue: a blend cannot weigh one colour by another.
  */
 export const PHOSPHOR = new Color().setRGB(0.1, 0.9, 0.16);
+/**
+ * Writes the tint for the light there is. It is more than 1 by night: what is
+ * behind it gets that much brighter.
+ * @hot
+ */
+export const nightTint = (color: Color): Color =>
+  color.setRGB(PHOSPHOR.r * gain.x, PHOSPHOR.g * gain.y, PHOSPHOR.b * gain.z);
+
 const DETAIL = 2;
 
 const eyes = new Vector3();
@@ -64,6 +72,8 @@ export class NightSight extends Mesh<IcosahedronGeometry, MeshBasicMaterial> {
   follow(camera: PerspectiveCamera, inside: Object3D, isOn: boolean): void {
     this.visible = isOn;
     if (!isOn) return;
+
+    nightTint(this.material.color);
 
     this.position.copy(inside.worldToLocal(camera.getWorldPosition(eyes)));
   }

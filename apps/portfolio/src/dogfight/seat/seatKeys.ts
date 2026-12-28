@@ -8,6 +8,7 @@ import {
   useCockpit,
 } from "@/jet/cockpit/useCockpit";
 import { changeScale } from "@/jet/sensors";
+import { nextCamera } from "../hud/useHelmet";
 import { type Action, SEAT_KEYS, type SeatKey } from "../input/PilotInput";
 
 const NAMES: ReadonlySet<string> = new Set(SEAT_KEYS);
@@ -54,6 +55,8 @@ const KEYS: Readonly<Record<SeatKey, () => void>> = {
   eject: () => press("eject"),
   seeThrough: () => toggleHelmetView("seeThrough"),
   nightView: () => toggleHelmetView("nightView"),
+  thermalView: () => toggleHelmetView("thermalView"),
+  nextCamera: () => toggleHelmetView(nextCamera()),
   helmetMarks: () => toggleHelmetView("helmetMarks"),
 };
 

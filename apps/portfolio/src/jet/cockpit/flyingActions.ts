@@ -72,6 +72,7 @@ export const followLimiter = (): void => {
 export const HELMET_VIEWS: Readonly<Record<HelmetSetting, string>> = {
   seeThrough: "See through",
   nightView: "Night view",
+  thermalView: "Thermal view",
   helmetMarks: "Helmet marks",
 };
 

@@ -272,17 +272,18 @@ async fn a_friend_joins_by_the_code_and_nothing_is_at_stake() {
 }
 
 #[tokio::test]
-async fn whoever_joins_by_the_code_gets_the_battle_of_the_host() {
+async fn whoever_joins_by_the_code_gets_the_battle_and_the_sky_of_the_host() {
     let server = Server::start().await;
     let (mut host, mut guest) = (server.join(None).await, server.join(None).await);
-    host.say(json!({ "type": "host", "battle": "bvr" })).await;
+    host.say(json!({ "type": "host", "battle": "bvr", "sky": "nightStorm" })).await;
     let code = host.hear("hosting").await["code"].clone();
     guest.say(json!({ "type": "join", "code": code })).await;
 
     for pilot in [&mut host, &mut guest] {
         let matched = pilot.hear("matched").await;
         assert_eq!((&matched["battle"], &matched["arenaMeters"]), (&json!("bvr"), &json!(120_000.0)));
-        assert_eq!(pilot.hear("view").await["isFireHeld"], false);
+        let view = pilot.hear("view").await;
+        assert_eq!((&view["isFireHeld"], &view["sky"]), (&json!(false), &json!("nightStorm")));
         pilot.say(json!({ "type": "ready" })).await;
     }
 

@@ -10,7 +10,7 @@ import type { ShownFight } from "../combat/ShownFight";
 import type { Theatre } from "../replay/Theatre";
 import { solidScene } from "../clouds/solidScene";
 import { isInVr } from "../vr/useVr";
-import { airLight } from "./AirLight";
+import { keepLit } from "./AirLight";
 import type { Amounts } from "./amounts";
 
 type Flare = Countermeasures["_burning"][number];
@@ -79,6 +79,7 @@ const burnOf = (
  */
 export class FlareSmoke extends Group {
   protected readonly _smoke: MissileSmoke;
+  protected readonly _stopLight: () => void;
   protected readonly _burning = new Map<Flare, Burning>();
   /** Where the jet was in the frame before, which its flares are told from */
   protected readonly _lastPosition = new Vector3();
@@ -93,8 +94,8 @@ export class FlareSmoke extends Group {
       backdrop: solidScene,
       turbulenceSquareMetersPerCubicSecond: TURBULENCE,
       smokeSeconds: SMOKE_SECONDS,
-      ...airLight,
     });
+    this._stopLight = keepLit(this._smoke);
     this._smoke.mesh.visible = false;
   }
 
@@ -127,6 +128,7 @@ export class FlareSmoke extends Group {
 
   /** Frees the graphics card of it. */
   free(): void {
+    this._stopLight();
     this._smoke.dispose();
   }
 

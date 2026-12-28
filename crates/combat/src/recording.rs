@@ -15,6 +15,7 @@ use crate::loadout::{Hardpoint, Load, Loadout, MissileKind};
 use crate::missile::Missile;
 use crate::picture::{Picture, Radar, RadarMode};
 use crate::sensors::Sight;
+use crate::sky::Sky;
 use crate::view::{Damage, Motion, OwnJet, PhaseName, SeenJet, SeenMissile, View};
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
@@ -41,6 +42,9 @@ pub struct Header {
     #[serde(with = "as_text")]
     pub seed: u64,
     pub battle: Battle,
+    /// Files from before there was another have none, and were flown by day
+    #[serde(default)]
+    pub sky: Sky,
     pub loadouts: [Loadout; 2],
     /// What differs from the usual guns and missiles
     pub arms: Arms,
@@ -220,6 +224,7 @@ impl Recorder {
                 rules: RULES.into(),
                 seed,
                 battle,
+                sky: Sky::default(),
                 loadouts,
                 arms: Arms::default(),
                 is_fire_held,
@@ -240,6 +245,10 @@ impl Recorder {
 
     pub fn set_arms(&mut self, arms: &Arms) {
         self.header.arms = arms.clone();
+    }
+
+    pub fn set_sky(&mut self, sky: Sky) {
+        self.header.sky = sky;
     }
 
     /// What a side had hung on it when it all began.
@@ -410,7 +419,7 @@ impl Recording {
 
     /// Flies it again by today's rules, and hands over the fight after each step.
     pub fn fly_again(&self, mut each: impl FnMut(&Fight)) -> Fight {
-        let Header { battle, seed, loadouts, arms, is_fire_held, range_has_targets, steps, .. } =
+        let Header { battle, sky, seed, loadouts, arms, is_fire_held, range_has_targets, steps, .. } =
             self.header.clone();
         let [one, two] = loadouts;
         let mut fight = match range_has_targets {
@@ -418,7 +427,8 @@ impl Recording {
             None if is_fire_held => Fight::of(battle, [one, two], seed),
             None => Fight::of(battle, [one, two], seed).with_fire_free(),
         }
-        .with_arms(arms);
+        .with_arms(arms)
+        .under(sky);
         let mut inputs = self.inputs.iter().peekable();
 
         for step in 0..=steps {
@@ -469,6 +479,7 @@ impl Recording {
             phase: if is_last { PhaseName::Over } else { PhaseName::Live },
             seconds: 0.0,
             is_fire_held: false,
+            sky: self.header.sky,
             you: you.as_own(),
             foe: foe.is_there.then(|| foe.as_seen()),
             missiles: missiles
@@ -810,7 +821,11 @@ mod tests {
     }
 
     fn flown(battle: Battle, seed: u64) -> Fight {
-        let mut fight = Fight::of(battle, Default::default(), seed).with_arms(arms()).recorded();
+        flown_under(Sky::Day, battle, seed)
+    }
+
+    fn flown_under(sky: Sky, battle: Battle, seed: u64) -> Fight {
+        let mut fight = Fight::of(battle, Default::default(), seed).with_arms(arms()).under(sky).recorded();
         let mut bots = Side::BOTH.map(|side| Bot::new(side, Skill::Veteran, seed + side as u64));
 
         while fight.outcome().is_none() {
@@ -848,6 +863,20 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn keeps_the_sky_it_was_flown_under() {
+        let fight = flown_under(Sky::NightStorm, Battle::Bvr, 5);
+        let recording = Recording::read(&fight.recording().unwrap()).unwrap();
+        let again = recording.fly_again(|_| {});
+
+        assert_eq!((recording.header.sky, again.sky()), (Sky::NightStorm, Sky::NightStorm));
+        assert_eq!((again.outcome(), again.steps()), (fight.outcome(), fight.steps()));
+
+        let mut old = serde_json::to_value(&recording.header).unwrap();
+        old.as_object_mut().unwrap().remove("sky");
+        assert_eq!(serde_json::from_value::<Header>(old).unwrap().sky, Sky::Day);
     }
 
     #[test]

@@ -8,6 +8,7 @@ use combat::bot::Skill;
 use combat::fight::{Ending, Event, Side};
 use combat::jet::Controls;
 use combat::loadout::LoadoutRequest;
+use combat::sky::Sky;
 use combat::view::View;
 use serde::{Deserialize, Serialize};
 
@@ -33,12 +34,17 @@ pub enum FromPilot {
         skill: Skill,
         #[serde(default)]
         battle: Battle,
+        /// A page from before there were some says none
+        #[serde(default)]
+        sky: Sky,
         loadout: Option<LoadoutRequest>,
     },
     /// Opens a fight for a friend, who joins it by its code
     Host {
         #[serde(default)]
         battle: Battle,
+        #[serde(default)]
+        sky: Sky,
         loadout: Option<LoadoutRequest>,
     },
     Join {

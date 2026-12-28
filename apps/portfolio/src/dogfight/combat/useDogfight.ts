@@ -8,6 +8,7 @@ import type {
   Pilot,
   Refusal,
   Skill,
+  Sky,
 } from "../net/messages";
 
 /** Where the visitor is: before a fight, in one, or after it. */
@@ -15,10 +16,10 @@ export type Stage = "lobby" | "fight" | "debrief";
 
 /** What was asked for, to ask for the same again. Without a battle: a dogfight. */
 export type Wish =
-  | { type: "train"; skill: Skill; battle?: Battle }
-  | { type: "playground"; drill: Drill }
+  | { type: "train"; skill: Skill; battle?: Battle; sky?: Sky }
+  | { type: "playground"; drill: Drill; sky?: Sky }
   | { type: "queue"; battle?: Battle }
-  | { type: "host"; battle?: Battle }
+  | { type: "host"; battle?: Battle; sky?: Sky }
   | { type: "join"; code: string };
 
 type DogfightState = {

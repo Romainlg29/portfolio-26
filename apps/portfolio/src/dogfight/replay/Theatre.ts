@@ -8,7 +8,8 @@ import { type Fallen, fallenOf, isKill } from "../combat/fallenOf";
 import { useDogfight } from "../combat/useDogfight";
 import { type Who, Wreckage } from "../combat/Wreckage";
 import { type GroundHeight, type Wreck, wreckOf } from "../combat/wreckOf";
-import type { FightEvent } from "../net/messages";
+import type { FightEvent, Sky } from "../net/messages";
+import { STEP_SECONDS } from "../flight/OwnJet";
 import { isInVr } from "../vr/useVr";
 import type { FlightReplay } from "./FlightReplay";
 import { Recording } from "./Recording";
@@ -97,6 +98,22 @@ export class Theatre {
   /** Whether the picture is not from the visitor's seat. */
   get isOutside(): boolean {
     return this.isReplaying || this._combat.ridden !== null;
+  }
+
+  /** The sky over what is shown. */
+  get sky(): Sky {
+    return this._isFilm ? this._film.sky : this._combat.sky;
+  }
+
+  /** The time in that fight, which its lightning goes by. */
+  get skySeconds(): number {
+    if (this._isFilm) return this._film.skySeconds;
+
+    return (this._combat.view?.step ?? 0) * STEP_SECONDS;
+  }
+
+  protected get _isFilm(): boolean {
+    return this._replaying === this._film;
   }
 
   get shown(): ShownFight {

@@ -130,7 +130,7 @@ export const pressBoard = (id: string): void => {
   const wish = wishOn(id);
   const step = stepOn(id);
 
-  if (step) takeStep(step);
+  if (step !== null) takeStep(step);
   else if (wish) {
     goToStep("home");
     askDogfight(wish);

@@ -18,7 +18,8 @@ import {
   vec3,
 } from "three/tsl";
 import { MeshBasicNodeMaterial, type Node, type NodeFrame } from "three/webgpu";
-import { sunDirection, sunLight, throughAir } from "../scene/air";
+import { skyLight, sunDirection, sunLight, throughAir } from "../scene/air";
+import { asWorn } from "../scene/sight";
 
 /** What the sun gives to what faces it, as `AirLight` has it for the jets. */
 const SUN_STRENGTH = 2.6;
@@ -93,10 +94,12 @@ export const createGroundColor = (
       ),
     ).toVar();
     const sun = max(dot(normal, sunDirection), 0).mul(lit.z);
-    const sky = SKY_LIGHT.mul(lit.w).mul(normal.y.mul(0.4).add(0.6));
+    const sky = SKY_LIGHT.mul(skyLight)
+      .mul(lit.w)
+      .mul(normal.y.mul(0.4).add(0.6));
     const light = sunLight.mul(SUN_STRENGTH).mul(sun).add(sky);
 
-    return throughAir(ground.mul(stain.mul(near).add(1)).mul(light));
+    return asWorn(throughAir(ground.mul(stain.mul(near).add(1)).mul(light)));
   })();
 
 /** One tile's own ground: what differs is only what the shared nodes read. */

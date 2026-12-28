@@ -280,6 +280,7 @@ describe("the helmet", () => {
     expect(seat.readHelmet()).toEqual({
       seeThrough: true,
       nightView: true,
+      thermalView: false,
       helmetMarks: false,
     });
     leave();
@@ -289,6 +290,7 @@ describe("the helmet", () => {
       isMarking: true,
       isSeeThrough: false,
       isNightView: false,
+      isThermalView: false,
     });
   });
 
