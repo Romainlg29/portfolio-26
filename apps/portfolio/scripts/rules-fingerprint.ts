@@ -12,6 +12,7 @@ const SOURCES = [
   "crates/combat/build.rs",
   "crates/{combat,page}/src/**/*.rs",
   "crates/combat/ground/*.bin",
+  "crates/combat/rcs/*.rcs",
 ];
 
 /** Changes with the rules, for a test to tell when `rules.wasm` is outdated. */

@@ -5,6 +5,8 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+# Reads `rcs/jet.rcs`. The branch goes once aeronautic's pull request 86 is merged
+aeronautic-radar-cross-section = { git = "https://github.com/Romainlg29/aeronautic", branch = "claude/project-thread-8v09la" }
 # Its own sines and no SIMD, so that a page can work out the same flight as the server
 glam = { version = "0.34", features = ["libm", "scalar-math"] }
 libm = "0.2"

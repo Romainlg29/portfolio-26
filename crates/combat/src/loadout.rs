@@ -210,9 +210,9 @@ impl Loadout {
         under_wings + self.pylons as f32 * PYLON_DRAG_AREA_SQUARE_METERS
     }
 
-    /// Nothing under its wings for a radar to see.
-    pub fn is_stealthy(&self) -> bool {
-        self.pylons == 0
+    /// Of the pylons that the wings can have, how many it has: from 0 to 1.
+    pub fn pylon_share(&self) -> f32 {
+        self.pylons as f32 / WING_HARDPOINTS as f32
     }
 
     /// Lets go of what hangs at a hardpoint that is no more.
@@ -262,9 +262,9 @@ mod tests {
 
         assert_eq!(loadout.mass_kilograms(), 160.0 + 150.0 + 110.0);
         assert_eq!(loadout.fuel_kilograms(), 950.0);
-        assert!(!loadout.is_stealthy());
-        assert!(read(r#"{ "assignment": { "bay-1": "aam_long_range" } }"#).unwrap().is_stealthy());
-        assert!(!read(r#"{ "arePylonsFitted": true }"#).unwrap().is_stealthy());
+        assert_eq!(loadout.pylon_share(), 0.25);
+        assert_eq!(read(r#"{ "assignment": { "bay-1": "aam_long_range" } }"#).unwrap().pylon_share(), 0.0);
+        assert_eq!(read(r#"{ "arePylonsFitted": true }"#).unwrap().pylon_share(), 1.0);
     }
 
     #[test]
@@ -283,7 +283,7 @@ mod tests {
                 .unwrap();
 
         assert_eq!(loadout.take(MissileKind::ShortRange), Some(Hardpoint::RightWing2));
-        assert!(!loadout.is_stealthy());
+        assert_eq!(loadout.pylon_share(), 0.25);
         assert_eq!(loadout.take(MissileKind::ShortRange), Some(Hardpoint::Bay1));
         assert_eq!(loadout.take(MissileKind::ShortRange), None);
     }

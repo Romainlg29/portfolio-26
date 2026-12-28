@@ -4,7 +4,7 @@
 use crate::ground::Ground;
 use crate::jet::Jet;
 use crate::loadout::MissileKind;
-use crate::rcs::Rcs;
+use crate::rcs::{GivenAway, Rcs};
 use glam::Vec3;
 use libm::{cosf, powf};
 use serde::Serialize;
@@ -20,8 +20,6 @@ pub mod tuning {
     /// How far its screen goes, which is also how far it sees `RADAR_SQUARE_METERS`.
     pub const RADAR_METERS: f32 = 120_000.0;
     pub const RADAR_SQUARE_METERS: f32 = 1.0;
-    /// What pylons, an open bay or the stump of a wing add to what a radar sees.
-    pub const GIVEN_AWAY_SQUARE_METERS: f32 = 1.0;
     /// A jet that comes or goes slower than this, along the beam, moves no more than the
     /// ground does, and a Doppler radar leaves it out with that.
     pub const NOTCH_METERS_PER_SECOND: f32 = 45.0;
@@ -101,17 +99,15 @@ pub fn is_in_notch(from: Vec3, seen: &Jet, ground: &Ground) -> bool {
 /// The other jet, as a sensor meets it.
 pub struct Seen<'a> {
     pub jet: &'a Jet,
-    /// Without pylons, an open bay or a stump
-    pub is_stealthy: bool,
+    pub given_away: GivenAway,
     /// Whether nothing stands between the two
     pub is_in_clear: bool,
 }
 
 /// How far off a radar at `from` finds a jet, by the side that it shows.
-fn radar_meters(from: Vec3, Seen { jet, is_stealthy, .. }: &Seen) -> f32 {
+fn radar_meters(from: Vec3, Seen { jet, given_away, .. }: &Seen) -> f32 {
     let towards = jet.attitude.inverse() * (from - jet.position);
-    let given_away = if *is_stealthy { 0.0 } else { GIVEN_AWAY_SQUARE_METERS };
-    let square_meters = Rcs::get().square_meters(towards) + given_away;
+    let square_meters = Rcs::get().square_meters(towards, *given_away);
 
     // An echo pales with the fourth power of the way
     (RADAR_METERS * powf(square_meters / RADAR_SQUARE_METERS, 0.25)).min(RADAR_METERS)

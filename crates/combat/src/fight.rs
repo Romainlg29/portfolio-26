@@ -11,6 +11,7 @@ use crate::missile::{Decoy, Fate, Missile, Traits};
 use crate::picture::{Picture, picture};
 use crate::random::Random;
 use crate::recording::{Input, Recorder, numbers_of};
+use crate::rcs::GivenAway;
 use crate::sensors::{Seen, Sight, is_within, look};
 use crate::tanks::Tanks;
 use crate::view::{read_vector, rounded_vector};
@@ -250,8 +251,13 @@ impl Combatant {
         self.bay_open_seconds > 0.0
     }
 
-    fn is_stealthy(&self) -> bool {
-        self.loadout.is_stealthy() && !self.is_bay_open() && !self.jet.airframe.is_torn()
+    /// What a radar sees of it besides the clean jet.
+    fn given_away(&self) -> GivenAway {
+        GivenAway {
+            pylon_share: self.loadout.pylon_share(),
+            is_bay_open: self.is_bay_open(),
+            is_torn: self.jet.airframe.is_torn(),
+        }
     }
 
     fn is_outside(&self, arena_meters: f32) -> bool {
@@ -732,9 +738,9 @@ impl Fight {
     /// What a side sees now, and how far that takes its lock.
     fn watch(&mut self, side: Side, is_in_clear: bool) {
         let other = &self.combatants[side.other() as usize];
-        let (jet, is_stealthy) = (other.jet, other.is_stealthy());
+        let (jet, given_away) = (other.jet, other.given_away());
         let combatant = &mut self.combatants[side as usize];
-        let seen = Seen { jet: &jet, is_stealthy, is_in_clear };
+        let seen = Seen { jet: &jet, given_away, is_in_clear };
         combatant.sight = look(&combatant.jet, combatant.is_radar_on, &seen, self.ground);
 
         let traits = self.arms.traits(combatant.weapon);
@@ -957,7 +963,7 @@ mod tests {
         fight.launch(Side::One);
         fight.launch(Side::One);
         assert!(fight.missiles.is_empty(), "the doors are still opening");
-        assert!(!fight.combatants[0].is_stealthy(), "its bay is open");
+        assert!(fight.combatants[0].given_away().is_bay_open);
         run(&mut fight, BAY_OPENS_SECONDS + STEP_SECONDS);
         assert_eq!(fight.missiles.len(), 1, "the second has to wait");
 
