@@ -118,8 +118,8 @@ the client: only the JSON it fetched is.
   a switch brings up (`showPage`). In the air every page is a tab, as there is no time.
 - A cockpit page with a `live` goes on by itself while it is seen
   (`useLivePage`): how often, and which part of it is drawn again. The others
-  ask for no frame, and in the hangar only the infrared's does (`isOnGround`),
-  for its grain. In the air the radar's is drawn ten times a second, its scope
+  ask for no frame, and in the hangar only two do (`isOnGround`): the infrared's,
+  for its grain, and the start-up's, for what flows in its wires. In the air the radar's is drawn ten times a second, its scope
   only.
 - The infrared's picture is true: the hangar's own meshes, each with a
   temperature, drawn 384 pixels wide in a scene of its own (`ThermalView`) and
