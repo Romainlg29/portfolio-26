@@ -1,5 +1,7 @@
 import type { Heard } from "@/deck/board";
+import { goToStep } from "@/deck/useStep";
 import type { Dogfight } from "../../combat/Dogfight";
+import { askWhenAble } from "../../embed/askWhenAble";
 import type { ReadPage } from "../liveBoard";
 import { openPage, useBoard } from "../useBoard";
 
@@ -18,13 +20,18 @@ const add = (text: string): void =>
 
 const remove = (): void => write(useBoard.getState().code.slice(0, -1));
 
+const goBack = (): void => {
+  openPage("fight");
+  goToStep("people");
+};
+
 const join = (dogfight: Dogfight): void => {
   const { code } = useBoard.getState();
 
   if (code.length < CODE_LENGTH) return;
 
   openPage("fight");
-  dogfight.ask({ type: "join", code });
+  askWhenAble(dogfight, { type: "join", code });
 };
 
 /** Takes in what is typed on a keyboard, or pasted. */
@@ -42,9 +49,8 @@ export const readJoin: ReadPage = ({ dogfight, isCompact }) => {
   const isWhole = code.length === CODE_LENGTH;
 
   return {
-    lines: [
-      `Your friend's code:  ${[...code.padEnd(CODE_LENGTH, "_")].join(" ")}`,
-    ],
+    title: `Their code:  ${[...code.padEnd(CODE_LENGTH, "_")].join(" ")}`,
+    back: { id: "back", name: "Back", press: goBack },
     listens: "letters",
     groups: [
       {
@@ -56,9 +62,8 @@ export const readJoin: ReadPage = ({ dogfight, isCompact }) => {
         })),
       },
       {
-        columns: 3,
+        columns: 2,
         keys: [
-          { id: "back", name: "Back", press: () => openPage("fight") },
           { id: "delete", name: "Delete", press: remove },
           {
             id: "join-code",

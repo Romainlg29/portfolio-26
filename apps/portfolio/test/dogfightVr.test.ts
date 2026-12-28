@@ -5,7 +5,6 @@ import { drawsByWebGL } from "@/dogfight/drawsByWebGL";
 import { useHelmet } from "@/dogfight/hud/useHelmet";
 import { FULL_THROTTLE, PilotInput } from "@/dogfight/input/PilotInput";
 import { reverseDepth, seeAll } from "@/dogfight/vr/eyes";
-import { layOutKeys, MENU_SIZE } from "@/dogfight/vr/paintMenu";
 import { VrHands } from "@/dogfight/vr/VrHands";
 
 const FRAME_SECONDS = 1 / 72;
@@ -358,34 +357,6 @@ describe("the eyes of a headset", () => {
 
     expect(up).toBeCloseTo(1.2);
     expect(up * both.aspect).toBeCloseTo(1.4);
-  });
-});
-
-describe("the menu in the cockpit", () => {
-  it("keeps every key on the panel, and none over another", () => {
-    const key = { name: "", press: () => {} };
-    const boxes = layOutKeys({
-      title: "",
-      lines: [],
-      keys: [[key], [key, key, key], [key, key]],
-      foot: "",
-    });
-
-    expect(boxes).toHaveLength(6);
-    for (const [index, box] of boxes.entries()) {
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(MENU_SIZE.width);
-      expect(box.y).toBeGreaterThanOrEqual(0);
-      expect(box.y + box.height).toBeLessThanOrEqual(MENU_SIZE.height);
-
-      const next = boxes[index + 1];
-
-      if (next?.y === box.y) {
-        expect(next.x).toBeGreaterThan(box.x + box.width);
-      } else if (next) {
-        expect(next.y).toBeGreaterThan(box.y + box.height);
-      }
-    }
   });
 });
 

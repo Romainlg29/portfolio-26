@@ -58,6 +58,7 @@ export const readFlights: ReadPage = ({ dogfight, isCompact }) => {
   const { failed } = useFlightReplay.getState();
 
   return {
+    title: "Your flights",
     lines: readLines(list),
     alert: flights.some(({ key }) => key === failed) ? CANNOT_SHOW : null,
     groups: [

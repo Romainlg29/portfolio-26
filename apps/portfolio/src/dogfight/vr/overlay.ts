@@ -8,8 +8,7 @@ export const ORDER = {
   words: 1001,
   blackout: 1002,
   visor: 1003,
-  menu: 1004,
-  ray: 1005,
+  ray: 1004,
 };
 
 /** Has a mesh be drawn over the world, whatever stands before it. */
