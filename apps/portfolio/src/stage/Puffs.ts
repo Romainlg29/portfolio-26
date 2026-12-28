@@ -13,6 +13,7 @@ import {
 } from "three/tsl";
 import { type Node, SpriteNodeMaterial } from "three/webgpu";
 import { flameColors } from "@/hangar/flameColors";
+import { FLOOR_METERS } from "@/hangar/layout";
 import { clearOfTunnel } from "./clearOfTunnel";
 
 /** One puff: its life so far, 0 to 1, and four numbers of its own. */
@@ -39,14 +40,12 @@ type Look = {
 /** From a wall on, a puff comes back over this much. */
 const FADE_METERS = 0.4;
 
-/** The floor cuts a puff that reaches it in a straight line, as a wall does. */
-const FLOOR_METERS = -2.426;
-
 /** A puff is flat: its own points are where the eye's frame has them. */
 const fadeBy = (
   clearanceAt: NonNullable<Look["clearanceAt"]>,
 ): Node<"float"> => {
   const place = cameraWorldMatrix.mul(vec4(positionView, 1)).xyz.toVar();
+  // The floor cuts one that reaches it in a straight line, as a wall does
   const overFloor = place.y.sub(FLOOR_METERS);
 
   return smoothstep(0, FADE_METERS, clearanceAt(place).min(overFloor));

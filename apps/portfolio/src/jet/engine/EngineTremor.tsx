@@ -3,7 +3,7 @@ import { type FC, useMemo } from "react";
 import type { PerspectiveCamera } from "three";
 import { isAft, useJetSide } from "@/camera/jetSide";
 import { mains } from "@/consoles/ScreenMaterial";
-import { isCalm } from "@/scene/isCalm";
+import { isCameraStill } from "@/camera/isCameraStill";
 import { ejection } from "@/stage/ejection";
 import { ejectionShake } from "@/stage/ejectionCurves";
 import { shake } from "@/stage/shake";
@@ -33,7 +33,6 @@ export const EngineTremor: FC = () => {
   const place = usePlace();
   const isBehind = useJetSide(({ side }) => isAft(side));
   const invalidate = useThree((state) => state.invalidate);
-  const isStill = useMemo(isCalm, []);
   const lit = useMemo(() => ({ seconds: LONG_AGO }), []);
 
   useFrame(({ camera, elapsed }, deltaSeconds) => {
@@ -41,7 +40,7 @@ export const EngineTremor: FC = () => {
 
     // The desk's screens are read from the console, and are steady there
     mains.value = 1;
-    if (isStill || (isOff && !ejection.isOn)) return;
+    if (isCameraStill() || (isOff && !ejection.isOn)) return;
 
     const { throttle, reheatShare } = engineReadings;
 

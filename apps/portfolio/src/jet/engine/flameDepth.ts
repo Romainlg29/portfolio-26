@@ -2,18 +2,14 @@ import {
   cameraFar,
   cameraNear,
   cameraPosition,
-  cameraProjectionMatrixInverse,
-  cameraWorldMatrix,
   float,
-  positionGeometry,
-  varying,
   vec2,
-  vec4,
   viewZToPerspectiveDepth,
 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { FLAME } from "@/hangar";
 import { TUNNEL } from "@/hangar/tunnelFire";
+import { rayThroughWindow } from "@/headset/pictureLens";
 
 /** A flame, within its petals at the exit, and how it widens behind them. */
 const RADIUS_METERS = 0.33;
@@ -32,17 +28,6 @@ type Meeting = {
   /** Of the flame's radius squared, what the ray leaves on its near side */
   inside: Node<"float">;
   isMet: Node<"bool">;
-};
-
-/** Through each pixel of a quad over the window, a metre deep, in the scene. */
-const rayThroughWindow = (): Node<"vec3"> => {
-  const ahead = cameraProjectionMatrixInverse.mul(
-    vec4(positionGeometry.xy, 0.5, 1),
-  );
-
-  return varying(
-    cameraWorldMatrix.mul(vec4(ahead.xyz.div(ahead.z.negate()), 0)).xyz,
-  );
 };
 
 const meetFlame = (ray: Node<"vec3">, asideMeters: number): Meeting => {

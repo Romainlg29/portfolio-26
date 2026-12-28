@@ -2,7 +2,8 @@ import { useEffect } from "react";
 import { useJetSide } from "@/camera/jetSide";
 import { sideAfter, turnOfDrag } from "./jetTurns";
 
-const turn = (step: 1 | -1): void => {
+/** Goes to the next side of the jet, one way round it or the other. */
+export const turnRound = (step: 1 | -1): void => {
   const { side, lookAt } = useJetSide.getState();
 
   lookAt(sideAfter(side, step));
@@ -23,7 +24,7 @@ const onKeyDown = (event: KeyboardEvent): void => {
   if (step === undefined || target?.closest?.(OTHERS)) return;
   if (event.ctrlKey || event.metaKey || event.altKey) return;
 
-  turn(step);
+  turnRound(step);
   event.preventDefault();
 };
 
@@ -55,7 +56,7 @@ const followDrags = (): (() => void) => {
     if (step === null) return;
 
     held = null;
-    turn(step);
+    turnRound(step);
   };
   const letGo = () => {
     held = null;

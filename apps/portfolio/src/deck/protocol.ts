@@ -64,6 +64,9 @@ export const readPost = <Said extends HangarMessage | FrameMessage>(
 export const isInPage = (wish: Wish): boolean =>
   wish.type === "train" || wish.type === "playground";
 
+/** Of the address: the hangar was seen in a headset, and so is the fight to be. */
+export const WORN = "worn";
+
 /** Before what is asked for, where it is not a dogfight. */
 const BVR = "bvr-";
 

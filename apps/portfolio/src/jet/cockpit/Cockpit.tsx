@@ -4,6 +4,7 @@ import { useThree } from "@react-three/fiber";
 import { type FC, useEffect, useLayoutEffect } from "react";
 import type { Mesh, PerspectiveCamera } from "three";
 import { useConsole } from "@/consoles";
+import { putInReach } from "@/headset/cockpitInReach";
 import { usePlace } from "@/stage/useAct";
 import { floodCockpit, lightLegends } from "../JetMaterial";
 import { usePower } from "../power";
@@ -78,14 +79,19 @@ const useCockpitPointer = (
   useEffect(() => {
     if (!isSeated) return;
 
-    const pointer = new CockpitPointer(canvas, camera, rig.root, [wide, small]);
+    const screens = [wide, small];
+    const pointer = new CockpitPointer(canvas, camera, rig.root, screens);
     const disconnect = pointer.connect();
+    const takeAway = putInReach(
+      new CockpitAim(canvas, camera, rig.root, screens),
+    );
 
     // Nothing of the desk or the hangar answers through the jet's side
     setEvents({ enabled: false });
 
     return () => {
       disconnect();
+      takeAway();
       setEvents({ enabled: true });
     };
     // The screens are the same for as long as their meshes are

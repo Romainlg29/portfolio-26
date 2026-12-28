@@ -38,6 +38,7 @@ repository's Actions.
 | `src/access`   | What is outlined in the scene, and the hidden buttons that lead it  |
 | `src/camera`   | The stations, and the flights between them                          |
 | `src/stage`    | What happens to the visitor: climbing in, the ejection, the tremor  |
+| `src/headset`  | The hangar in a headset, which only a headset fetches               |
 | `src/sound`    | What is heard, made in the page: no file of it is downloaded        |
 | `src/dogfight` | The hidden fight, a page of its own at `/dogfight`                  |
 | `src/router`   | An address for each station and each page                           |
@@ -318,7 +319,8 @@ repository's Actions.
   size (`LampDepth`), which the engines' flames share. The beacons flash in two
   frames, lit and dark (`useFlashing`); a steady lamp asks for none.
 - What is laid out for the window is on `WINDOW_LAYER`, so that no other camera
-  draws it.
+  draws it. The hangar's own layers begin at 3: three gives 1 and 2 to a headset's
+  eyes, and what is on one of those is seen by one eye only.
 - The keyboard and the mouse on the desk follow the visitor's hands at the
   console's addresses only (`useIsAtComputer`). The mouse's cord is a piece of
   the desk's mesh: at load each of its points is told how much it follows the
@@ -363,6 +365,52 @@ reader.
   the bench.
 - `/doors` answers, but nothing leads there for now. A test holds that, and that
   the buttons reach every other place.
+
+## The hangar in a headset
+
+In a headset's own browser (`isHeadset`) the page has "Enter VR" beside its other
+buttons. It puts the visitor in the hangar, at the station they were reading. No
+other browser fetches `HangarVisit`, which leads the rest of `src/headset`.
+
+| To                                     | Controllers                              |
+| -------------------------------------- | ---------------------------------------- |
+| Press a thing, a link or a switch      | Point either one at it, pull its trigger |
+| Pull a slider, the stick, a handle     | The same, with the trigger held          |
+| Go back, and from the desk to the page | B or Y, or the plate at the lower left   |
+| Go round the jet                       | Either stick sideways, or the plate      |
+| Scroll a page                          | Either stick, up and down                |
+| Face ahead again                       | Either stick pressed                     |
+
+- The visitor is taken to a station with their eyes shut (`eyelids`): the hangar
+  goes dark, `Wearer` moves the room, and it comes back. The camera never flies,
+  shakes or sinks, as that makes one sick (`isCameraStill`).
+- `stances.ts` says where they are at each station: standing over the station's
+  view, sitting between the monitors, or in the seat with their eyes where the
+  page's camera is. How tall they are does not count. From there on their head
+  moves as it does in their room.
+- A hand is a mouse to the rest of the hangar. `SceneHand` gives React Three Fiber
+  the events of one, and `CockpitHand` aims the cockpit's own pointer
+  (`cockpitInReach`), so that whatever answers a mouse answers a hand. What is new
+  in the scene needs nothing for it.
+- What HTML shows over the picture is not seen there. The name of what is aimed at
+  is a `Plate` by the hand, and the ways out are plates in the room (`WayPlates`).
+- The floor's reflection, the lamps' light and what hides the flames are pictures
+  for one eye. They are drawn once for both, from between them (`PictureEye`), and
+  each eye finds its place in them by the point it looks at (`pictureLens`), not by
+  its pixel. They are a little wider than what is seen, half as wide in pixels, and
+  drawn anew in every other frame that the head moves in. On the page the lens is
+  the pixel, as before.
+- Three keeps its shaders and buffers by the format of what it draws into, and the
+  reflection's is the eyes'. `keepEyesApart` has it keep both, or each would throw
+  out the other's in every frame.
+- A new shader that reads `screenUV` of such a picture has to go through that lens,
+  or it is right for neither eye.
+- A session belongs to its page, and the fight is another one. A fight that is
+  asked for in the headset goes to `/dogfight/` with `worn` in the address. A
+  browser may let the page go on in VR (`sessiongranted`). Otherwise the fight
+  waits, and begins with a press on "Fly in VR" (`askOnceWorn`).
+- What "On a Meta Quest" says of WebGL, of the window's frames and of depth holds
+  here too, and `headset/session.ts` is shared by both.
 
 ## Sound
 
@@ -1054,7 +1102,7 @@ script into both pages, and it leaves itself out there. Page views and errors ar
 | `cockpit-page`, `cockpit-switch`, `radar-lock`, `keypad`, `ejected`             | What is tried in the seat                                                                                                    |
 | `dogfight-ready`, `dogfight-wait`, `dogfight-left`                              | Seconds to load, how long one waited for somebody, and where one left the dogfight                                           |
 | `dogfight-started`, `dogfight-ended`                                            | Against whom, how it ended and after how long, and what was launched and hit                                                 |
-| `dogfight-vr`                                                                   | Seconds in the headset, and its frames a second                                                                              |
+| `hangar-vr`, `dogfight-vr`                                                      | Seconds in the headset, and its frames a second                                                                              |
 | `link`, `sound`, `red-button`                                                   | Links on the monitors, the sound, the desk's button                                                                          |
 
 `radar-lock` waits for a flight: no radar locks on in the hangar. No event has

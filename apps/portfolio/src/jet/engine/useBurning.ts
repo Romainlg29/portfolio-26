@@ -2,6 +2,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import type { PerspectiveCamera } from "three";
 import { useFloorReflection } from "@/hangar";
+import { pictureEye } from "@/headset/PictureEye";
 import { isCalm } from "@/scene/isCalm";
 import { ENGINE_SIDES, engineReadings, useEngines } from "../engines";
 import type { LampDepth } from "../LampDepth";
@@ -67,7 +68,7 @@ export const useBurning = (fire: Fire, isReady: boolean): void => {
     const { view, depth, flames, exits, air } = fire;
     const { exhaustKelvins } = engineReadings;
     const seconds = isStill ? 0 : elapsed;
-    const eye = camera as PerspectiveCamera;
+    const eye = pictureEye.of(camera as PerspectiveCamera);
     const shown = shownAt(exhaustKelvins);
     const { fronts, lightUp } = air;
     // One number for both, that no trade between them leaves as it was
@@ -88,7 +89,7 @@ export const useBurning = (fire: Fire, isReady: boolean): void => {
 
     view.strength.value = shown;
     view.overlay.visible = shown > 0;
-    if (shown === 0) return;
+    if (shown === 0 || !pictureEye.isDue) return;
 
     depth.update(renderer, scene, eye, reflection.drawCount);
     view.update(renderer, eye, seconds);

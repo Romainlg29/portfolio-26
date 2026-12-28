@@ -1,22 +1,14 @@
 import type { AnimationEvent, FC } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { routes } from "@/router";
 import { useButtonName } from "./buttonName";
 import { labelId, pathId } from "./outlineIds";
+import { OUTLINE_NAMES } from "./outlineNames";
 import {
   type OutlineName,
   outlinesOf,
   traceOutlines,
   useOutlines,
 } from "./outlined";
-
-const NAMES: ReadonlyMap<OutlineName, string> = new Map([
-  ...routes.flatMap(({ page, title }) =>
-    page === null ? [] : [[page, title] as const],
-  ),
-  ["jet", "Jet"],
-  ["canopy", "Cockpit"],
-]);
 
 /** The first cue is over once its lines are gone. */
 const endCue = ({ animationName }: AnimationEvent): void => {
@@ -30,7 +22,7 @@ const Name: FC<{ name: OutlineName; isFocused: boolean }> = ({
   isFocused,
 }) => (
   <p id={labelId(name)} className={isFocused ? "is-focused" : undefined}>
-    {name === "button" ? <ButtonName /> : NAMES.get(name)}
+    {name === "button" ? <ButtonName /> : OUTLINE_NAMES.get(name)}
   </p>
 );
 

@@ -1,5 +1,6 @@
 import { useCallback, useRef } from "react";
-import { isCalm } from "@/scene/isCalm";
+import { openEyes, shutEyes } from "@/headset/eyelids";
+import { isCameraStill } from "./isCameraStill";
 import type { ViewName } from "./stations";
 
 const FADE_MILLISECONDS = 260;
@@ -12,6 +13,7 @@ const liftDark = (): void => {
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
       delete document.documentElement.dataset.cut;
+      openEyes();
     }),
   );
 };
@@ -78,7 +80,9 @@ export const useCut = () => {
     const isWaiting = pending.current !== 0;
     // Resized in the dark, before the cut: it is still to be made
     const passage =
-      isWaiting && from === view ? "cut" : passageBetween(from, view, isCalm());
+      isWaiting && from === view
+        ? "cut"
+        : passageBetween(from, view, isCameraStill());
 
     last.current = view;
     if (passage === "stay") {
@@ -98,6 +102,7 @@ export const useCut = () => {
     }
 
     document.documentElement.dataset.cut = "";
+    shutEyes();
     pending.current = window.setTimeout(() => {
       pending.current = 0;
       move("cut");
