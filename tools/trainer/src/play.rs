@@ -1,12 +1,16 @@
 //! Flies the fights that a pilot learns from, many at once, and keeps what it was told,
-//! what it chose and how well that went.
+//! what it chose and how well that went. No two are alike: how many jets and in which
+//! teams, against whom and beside whom, what they carry, how whole they are and where
+//! they come from, and the sky.
 use combat::battle::Battle;
 use combat::bot::{Bot, Choice, HEADS, Network, OBSERVATIONS, Skill};
-use combat::fight::{Ending, Event, Fight, STEPS_PER_SECOND, Side};
+use combat::fight::{Ending, Entrant, Event, Fight, STEPS_PER_SECOND, Side, Standing, Start};
+use combat::loadout::{Hardpoint, Load, Loadout, LoadoutRequest};
 use combat::random::Random;
 use combat::sky::Sky;
 use combat::view::View;
 use glam::Vec3;
+use std::f32::consts::{PI, TAU};
 use std::sync::Arc;
 
 /// How much a choice counts for the one before it.
@@ -14,6 +18,11 @@ pub const DISCOUNT: f32 = 0.997;
 const TRACE: f32 = 0.95;
 /// Of one fight, what the hull of one jet is worth, beside 1 for who wins.
 const HULL_WORTH: f32 = 0.5;
+/// Beside its own hull, what those of its team are worth to it.
+const FRIEND_SHARE: f32 = 0.3;
+/// Among many, for bringing one down, and for being brought down.
+const KILL_WORTH: f32 = 0.3;
+const FALL_WORTH: f32 = 0.5;
 /// For a missile that came and hit nothing, which tells of a dodge long before the end.
 const DODGE_WORTH: f32 = 0.1;
 /// For being behind the other one and near, which no win tells of until much later.
@@ -43,15 +52,6 @@ pub struct Learner {
     pub critic: Network,
 }
 
-/// Who flies against the one that learns.
-#[derive(Clone)]
-enum Opponent {
-    /// Itself, and both sides learn
-    Itself,
-    Earlier(Arc<Network>),
-    Scripted(Skill),
-}
-
 /// What came of the fights of one round, for those that learn.
 #[derive(Clone, Copy, Default)]
 pub struct Tally {
@@ -77,24 +77,130 @@ impl Tally {
 }
 
 struct Seat {
+    side: Side,
     bot: Bot,
     /// Those that it has yet to learn from, and none if it does not learn
     moments: Option<Vec<Moment>>,
     /// All that it has earned in this fight
     earned: f32,
+    /// How near it was to a good place at the last look
+    place: f32,
+    /// The missiles that it has let go of
+    launched: Vec<u32>,
+    /// It was brought down, among many, and has been told so
+    is_down: bool,
 }
 
 /// One fight after another.
 pub struct Room {
     fight: Fight,
-    seats: [Seat; 2],
-    opponent: Opponent,
-    /// How well each stood at the last look, for what has changed since
-    hulls: [f32; 2],
-    places: [f32; 2],
-    /// The missiles that each side has let go of
-    launched: [Vec<u32>; 2],
+    seats: Vec<Seat>,
+    /// All of the other teams are of the latest network, so that winning tells nothing
+    is_against_itself: bool,
+    /// How well each jet stood at the last look, for what has changed since
+    standings: Vec<Standing>,
     random: Random,
+}
+
+/// How many are in each team of a fight, the first of which is the one that learns.
+fn teams(random: &mut Random) -> Vec<usize> {
+    let sizes: [(f32, &[usize]); 8] = [
+        (0.55, &[1, 1]),
+        (0.15, &[2, 2]),
+        (0.05, &[1, 1, 1]),
+        (0.05, &[1, 1, 1, 1]),
+        (0.04, &[1, 2]),
+        (0.04, &[2, 1]),
+        (0.07, &[3, 3]),
+        (0.05, &[4, 4]),
+    ];
+    let mut left = random.share();
+    let sizes = sizes.iter().find(|(share, _)| {
+        left -= share;
+        left < 0.0
+    });
+
+    sizes.map_or(&[1, 1][..], |(_, sizes)| sizes).to_vec()
+}
+
+fn seed(random: &mut Random) -> u64 {
+    u64::from(random.share().to_bits()) << 32 | u64::from(random.share().to_bits())
+}
+
+/// The load of the game, or anything else that the jet can carry.
+fn loadout(random: &mut Random) -> Loadout {
+    use Hardpoint::*;
+
+    if random.happens(0.4) {
+        return Loadout::default();
+    }
+
+    let load = |name: &str| Load::try_from(name.to_owned()).expect("a store of the game");
+    let mut assignment = std::collections::BTreeMap::new();
+
+    for bay in [Bay1, Bay2, Bay3, Bay4, Bay5, Bay6] {
+        let share = random.share();
+
+        if share < 0.85 {
+            let name = if share < 0.5 { "aam_long_range" } else { "aam_short_range" };
+            assignment.insert(bay, load(name));
+        }
+    }
+
+    // Alike on both wings
+    for pair in [[LeftWing1, RightWing1], [LeftWing2, RightWing2]] {
+        let names =
+            ["aam_long_range", "aam_long_range_2", "aam_short_range", "aam_short_range_2", "fuel_tank"];
+
+        if random.happens(0.3) {
+            let name = names[index(random, names.len())];
+            assignment.extend(pair.map(|hardpoint| (hardpoint, load(name))));
+        }
+    }
+
+    let request = LoadoutRequest { assignment, are_pylons_fitted: random.happens(0.2) };
+
+    Loadout::try_from(request).expect("only missiles in the bay")
+}
+
+/// Mostly as a fight begins, but often somewhere else, and now and then not whole.
+fn start(random: &mut Random) -> Start {
+    let mut start = Start::default();
+
+    if random.happens(0.5) {
+        start.aside = Vec3::new(
+            random.either_way() * 2_000.0,
+            random.either_way() * 1_800.0,
+            random.either_way() * 3_000.0,
+        );
+        start.turn_radians = random.either_way() * if random.happens(0.2) { PI } else { TAU / 6.0 };
+        start.faster = random.either_way() * 70.0;
+    }
+
+    if random.happens(0.3) {
+        start.fuel_share = 0.3 + 0.7 * random.share();
+    }
+
+    if random.happens(0.15) {
+        start.health = 40.0 + 60.0 * random.share();
+
+        for _ in 0..1 + index(random, 2) {
+            let system = index(random, start.systems.len());
+            start.systems[system] = 0.3 + 0.7 * random.share();
+        }
+    }
+
+    start
+}
+
+fn scripted(random: &mut Random) -> Skill {
+    let share = random.share();
+
+    match () {
+        () if share < 0.6 => Skill::Ace,
+        () if share < 0.85 => Skill::Veteran,
+        () => Skill::Rookie,
+    }
 }
 
 /// The logarithm of how likely the network holds a choice.
@@ -131,77 +237,106 @@ fn index(random: &mut Random, count: usize) -> usize {
 }
 
 impl Room {
-    pub fn new(seed: u64, battle: Option<Battle>, earlier: &[Arc<Network>]) -> Self {
-        let mut random = Random::new(seed);
-        let fight_seed = (u64::from(random.share().to_bits()) << 32) | u64::from(random.share().to_bits());
+    pub fn new(seed_of_room: u64, battle: Option<Battle>, earlier: &[Arc<Network>]) -> Self {
+        let mut random = Random::new(seed_of_room);
+        let fight_seed = seed(&mut random);
         let battle = battle.unwrap_or(if random.happens(0.1) { Battle::Bvr } else { Battle::Dogfight });
         let sky = if random.happens(0.6) { Sky::Day } else { Sky::ALL[1 + index(&mut random, 3)] };
-        let fight = Fight::of(battle, Default::default(), fight_seed).under(sky).in_wind();
-        let share = random.share();
-        let opponent = if share < 0.3 {
-            let skill = random.share();
-            Opponent::Scripted(match () {
-                () if skill < 0.6 => Skill::Ace,
-                () if skill < 0.85 => Skill::Veteran,
-                () => Skill::Rookie,
-            })
-        } else if share < 0.5 && !earlier.is_empty() {
-            Opponent::Earlier(earlier[index(&mut random, earlier.len())].clone())
+        let sizes = teams(&mut random);
+        let entrants: Vec<Entrant> = sizes
+            .iter()
+            .enumerate()
+            .flat_map(|(team, size)| std::iter::repeat_n(team, *size))
+            .map(|team| Entrant { loadout: loadout(&mut random), team })
+            .collect();
+        let teams: Vec<usize> = entrants.iter().map(|entrant| entrant.team).collect();
+        let fight = if let [one, two] = &entrants[..] {
+            Fight::of(battle, [one.loadout.clone(), two.loadout.clone()], fight_seed)
         } else {
-            Opponent::Itself
+            Fight::among(battle, entrants, fight_seed).expect("two teams or more, of eight at most")
         };
-        // Either side, so that it learns to begin from both
-        let first = usize::from(random.happens(0.5));
-        let seats = Side::BOTH.map(|side| {
-            let seed = fight_seed.wrapping_add(side as u64 + 1);
-            let learns = side as usize == first || matches!(opponent, Opponent::Itself);
-            let bot = match &opponent {
-                _ if learns => Bot::guided(side, seed),
-                Opponent::Scripted(skill) => Bot::new(side, *skill, seed),
-                Opponent::Earlier(network) => Bot::new(side, Skill::Ai, seed).with_network(network.clone()),
-                Opponent::Itself => Bot::guided(side, seed),
-            };
+        let mut fight = fight.under(sky).in_wind();
+        // Whoever flies a team, but for the first one, which always learns
+        let pilots: Vec<u32> = sizes
+            .iter()
+            .enumerate()
+            .map(|(team, _)| {
+                let share = random.share();
 
-            Seat { bot, moments: learns.then(Vec::new), earned: 0.0 }
-        });
+                match () {
+                    () if team == 0 => 0,
+                    () if share < 0.3 => 1,
+                    () if share < 0.5 && !earlier.is_empty() => 2,
+                    () => 0,
+                }
+            })
+            .collect();
+        let is_duel = teams.len() == 2;
+        // In a duel either side, so that it learns to begin from both
+        let is_swapped = is_duel && random.happens(0.5);
+        let seats: Vec<Seat> = fight
+            .sides()
+            .zip(0..)
+            .map(|(side, place)| {
+                let team = teams[if is_swapped { 1 - place } else { place }];
+                let mut pilot = pilots[team];
 
-        Self {
-            fight,
-            seats,
-            opponent,
-            hulls: [100.0; 2],
-            places: [0.0; 2],
-            launched: Default::default(),
-            random,
-        }
+                // A wingman is now and then not of its kind
+                if pilot == 0 && place > 0 && teams[place - 1] == team && random.happens(0.25) {
+                    pilot = if random.happens(0.7) || earlier.is_empty() { 1 } else { 2 };
+                }
+
+                let seed = fight_seed.wrapping_add(place as u64 + 1);
+                let bot = match pilot {
+                    1 => {
+                        let bot = Bot::new(side, scripted(&mut random), seed);
+
+                        if random.happens(0.6) { bot.varied() } else { bot }
+                    }
+                    2 => Bot::new(side, Skill::Ai, seed)
+                        .with_network(earlier[index(&mut random, earlier.len())].clone()),
+                    _ => Bot::guided(side, seed),
+                };
+                fight.start_as(side, start(&mut random));
+
+                Seat {
+                    side,
+                    bot,
+                    moments: (pilot == 0).then(Vec::new),
+                    earned: 0.0,
+                    place: 0.0,
+                    launched: Vec::new(),
+                    is_down: false,
+                }
+            })
+            .collect();
+        let is_against_itself = pilots.iter().all(|pilot| *pilot == 0);
+        let standings = fight.standings();
+
+        Self { fight, seats, is_against_itself, standings, random }
     }
 
-    /// Pays for each missile of the other one that is no more and did no harm.
+    /// Pays for each missile of another one that is no more and did no harm.
     fn note_dodges(&mut self) {
-        for side in Side::BOTH {
-            let events = self.fight.take_events(side);
-            let dodged = events
-                .iter()
-                .filter(|event| match event {
-                    Event::MissileEnded { missile, has_hit: false } => {
-                        !self.launched[side as usize].contains(missile)
-                    }
-                    _ => false,
-                })
-                .count();
+        for seat in &mut self.seats {
+            let events = self.fight.take_events(seat.side);
+            let mut dodged = 0;
 
             for event in &events {
-                if let Event::Launched { by, missile, .. } = event
-                    && *by == side
-                {
-                    self.launched[side as usize].push(*missile);
+                match event {
+                    Event::Launched { by, missile, .. } if *by == seat.side => seat.launched.push(*missile),
+                    Event::MissileEnded { missile, has_hit: false } if !seat.launched.contains(missile) => {
+                        dodged += 1;
+                    }
+                    _ => {}
                 }
             }
 
             let reward = DODGE_WORTH * dodged as f32;
-            let seat = &mut self.seats[side as usize];
 
-            if let Some(moment) = seat.moments.as_mut().and_then(|moments| moments.last_mut()) {
+            if let Some(moment) = seat.moments.as_mut().and_then(|moments| moments.last_mut())
+                && !moment.is_last
+            {
                 moment.reward += reward;
                 seat.earned += reward;
             }
@@ -210,46 +345,81 @@ impl Room {
 
     /// What each has earned since it was last asked, for those that learn.
     fn pay(&mut self) {
-        let views = Side::BOTH.map(|side| self.fight.view(side));
+        let views: Vec<View> = self.seats.iter().map(|seat| self.fight.view(seat.side)).collect();
+        let standings = self.fight.standings();
         let outcome = self.fight.outcome();
-        let hulls = [0, 1].map(|side| views[side].you.health);
+        let lost: Vec<f32> = standings
+            .iter()
+            .zip(&self.standings)
+            .map(|(now, before)| now.damage_taken - before.damage_taken)
+            .collect();
 
-        for side in 0..2 {
-            let other = 1 - side;
-            let dealt = self.hulls[other] - hulls[other];
-            let taken = self.hulls[side] - hulls[side];
-            let place = place_of(&views[side], &views[other]) * PLACE_WORTH;
-            let mut reward = HULL_WORTH * (dealt - taken) / 100.0;
+        for (place, seat) in self.seats.iter_mut().enumerate() {
+            let own = standings[place];
+            let is_friend = |other: &Standing| other.team == own.team;
+            let team_size = standings.iter().filter(|other| is_friend(other)).count() as f32;
+            let dealt: f32 = standings
+                .iter()
+                .zip(&lost)
+                .filter(|(other, _)| !is_friend(other))
+                .map(|(_, lost)| lost)
+                .sum();
+            let friends: f32 = standings
+                .iter()
+                .zip(&lost)
+                .filter(|(other, _)| is_friend(other) && other.side != own.side)
+                .map(|(_, lost)| lost)
+                .sum();
+            let taken = lost[place] + FRIEND_SHARE * friends / (team_size - 1.0).max(1.0);
+            let mut reward = HULL_WORTH * (dealt / team_size - taken) / 100.0;
+
+            // Where it is beside the one that it goes for
+            let target = views[place].sensors.target_id.map(|id| id as usize).filter(|id| *id < views.len());
+            let now = target
+                .filter(|target| standings[*target].fallen.is_none())
+                .map_or(0.0, |target| place_of(&views[place], &views[target]) * PLACE_WORTH);
             // Only what changes is paid, so that staying in a place earns nothing
-            reward += if outcome.is_some() { 0.0 } else { DISCOUNT * place } - self.places[side];
-            self.places[side] = place;
+            reward += if outcome.is_some() { 0.0 } else { DISCOUNT * now } - seat.place;
+            seat.place = now;
+
+            let has_fallen = own.fallen.is_some() && !seat.is_down;
+            seat.is_down |= has_fallen;
+
+            if self.fight.is_group() {
+                // A wreck that is hit again goes to who hit it last, so a count can go down
+                reward += KILL_WORTH * own.kills.saturating_sub(self.standings[place].kills) as f32;
+                reward -= if has_fallen { FALL_WORTH } else { 0.0 };
+            }
 
             if let Some(outcome) = outcome {
                 let full = if outcome.ending == Ending::TimeUp { 0.5 } else { 1.0 };
                 reward += match outcome.winner {
-                    Some(winner) if winner as usize == side => full,
+                    Some(winner) if self.fight.is_friend(winner, seat.side) => full,
                     Some(_) => -full,
                     // Nothing is gained by staying away
                     None => -0.3,
                 };
             }
 
-            let seat = &mut self.seats[side];
-
             if let Some(moment) = seat.moments.as_mut().and_then(|moments| moments.last_mut())
                 && !moment.is_last
             {
                 moment.reward += reward;
                 seat.earned += reward;
-                moment.is_last = outcome.is_some();
+                moment.is_last = outcome.is_some() || seat.is_down;
             }
         }
 
-        self.hulls = hulls;
+        self.standings = standings;
     }
 
-    /// Flies until every learner has so many more choices to learn from, and begins anew
-    /// whenever a fight is over. The last choice of each stays for the next time.
+    /// Whether nobody is left to learn from this fight.
+    fn is_over_for_learners(&self) -> bool {
+        self.seats.iter().filter(|seat| seat.moments.is_some()).all(|seat| seat.is_down)
+    }
+
+    /// Flies until there are so many more choices to learn from, and begins anew whenever
+    /// a fight is over. The last choice of each stays for the next time.
     pub fn play(
         &mut self,
         choices: usize,
@@ -262,21 +432,23 @@ impl Room {
         let mut made = 0;
 
         while made < choices {
-            let due = [0, 1].map(|side| {
-                let seat = &self.seats[side];
-                seat.moments.as_ref().and_then(|_| seat.bot.observe(&self.fight))
-            });
+            let due: Vec<(usize, [f32; OBSERVATIONS])> = self
+                .seats
+                .iter()
+                .enumerate()
+                .filter(|(_, seat)| seat.moments.is_some() && !seat.is_down)
+                .filter_map(|(place, seat)| Some((place, seat.bot.observe(&self.fight)?)))
+                .collect();
 
-            if due.iter().any(Option::is_some) {
+            if !due.is_empty() {
                 self.pay();
-                made += 1;
+                made += due.len();
             }
 
-            for (side, told) in due.into_iter().enumerate() {
-                let Some(told) = told else { continue };
+            for (place, told) in due {
                 let logits = learner.actor.forward(&told);
                 let choice = Choice::draw(&logits, &mut self.random);
-                let seat = &mut self.seats[side];
+                let seat = &mut self.seats[place];
                 seat.bot.choose(choice);
 
                 if let Some(moments) = &mut seat.moments {
@@ -297,31 +469,18 @@ impl Room {
             self.fight.step();
             self.note_dodges();
 
-            if let Some(outcome) = self.fight.outcome() {
+            let has_newly_fallen = self
+                .seats
+                .iter()
+                .any(|seat| !seat.is_down && self.fight.is_group() && self.fight.has_fallen(seat.side));
+
+            if has_newly_fallen {
                 self.pay();
+            }
 
-                if !matches!(self.opponent, Opponent::Itself) {
-                    let learns = self.seats.iter().position(|seat| seat.moments.is_some());
-
-                    match outcome.winner {
-                        Some(winner) if Some(winner as usize) == learns => tally.wins += 1,
-                        Some(_) => tally.losses += 1,
-                        None => tally.draws += 1,
-                    }
-                }
-
-                for seat in &mut self.seats {
-                    if seat.moments.is_some() {
-                        tally.fights += 1;
-                        tally.returns += seat.earned;
-                        tally.seconds += self.fight.steps() as f32 / STEPS_PER_SECOND as f32;
-                    }
-
-                    learned.extend(seat.moments.take().map(weighed).unwrap_or_default());
-                }
-
-                let seed =
-                    u64::from(self.random.share().to_bits()) << 32 | u64::from(self.random.share().to_bits());
+            if self.fight.outcome().is_some() || self.is_over_for_learners() {
+                self.finish(&mut tally, learned);
+                let seed = seed(&mut self.random);
                 *self = Self::new(seed, battle, earlier);
             }
         }
@@ -330,7 +489,9 @@ impl Room {
         for seat in &mut self.seats {
             let Some(moments) = &mut seat.moments else { continue };
 
-            if moments.len() > 1 {
+            if moments.last().is_some_and(|last| last.is_last) {
+                learned.extend(weighed(std::mem::take(moments)));
+            } else if moments.len() > 1 {
                 let mut done = weighed(std::mem::take(moments));
 
                 if let Some(last) = done.pop() {
@@ -342,6 +503,32 @@ impl Room {
         }
 
         tally
+    }
+
+    /// Counts a fight that is over, and takes what is to be learned from it.
+    fn finish(&mut self, tally: &mut Tally, learned: &mut Vec<Moment>) {
+        if let Some(outcome) = self.fight.outcome() {
+            self.pay();
+
+            if !self.is_against_itself
+                && let Some(first) = self.seats.iter().find(|seat| seat.moments.is_some())
+            {
+                match outcome.winner {
+                    Some(winner) if self.fight.is_friend(winner, first.side) => tally.wins += 1,
+                    Some(_) => tally.losses += 1,
+                    None => tally.draws += 1,
+                }
+            }
+        }
+
+        for seat in &mut self.seats {
+            if let Some(moments) = seat.moments.take() {
+                tally.fights += 1;
+                tally.returns += seat.earned;
+                tally.seconds += self.fight.steps() as f32 / STEPS_PER_SECOND as f32;
+                learned.extend(weighed(moments));
+            }
+        }
     }
 }
 

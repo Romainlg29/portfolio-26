@@ -1,6 +1,6 @@
 //! Two jets or up to eight, one arena, and who is left. Whoever runs it hands in what the
 //! pilots do and calls `step`, sixty times for each second.
-use crate::airframe::{Airframe, Part, Strike};
+use crate::airframe::{Airframe, Part, SYSTEMS, Strike};
 use crate::arms::Arms;
 use crate::battle::{Battle, Terms};
 use crate::ground::{Ground, MAP_METERS};
@@ -188,6 +188,36 @@ pub enum Event {
     },
     /// On a range: the target is no more, and the next one is on its way
     TargetDowned,
+}
+
+/// How a jet comes into a fight that it does not begin whole or in its usual place, for
+/// training a pilot. A recording knows nothing of it.
+#[derive(Clone, Copy, Debug)]
+pub struct Start {
+    /// Beside its usual place, in metres
+    pub aside: Vec3,
+    /// Turned to the left of its usual way
+    pub turn_radians: f32,
+    /// Beside its usual speed, in metres a second
+    pub faster: f32,
+    /// Of the fuel that it would have
+    pub fuel_share: f32,
+    pub health: f32,
+    /// How whole each is, in the order of `System::ALL`
+    pub systems: [f32; SYSTEMS],
+}
+
+impl Default for Start {
+    fn default() -> Self {
+        Self {
+            aside: Vec3::ZERO,
+            turn_radians: 0.0,
+            faster: 0.0,
+            fuel_share: 1.0,
+            health: FULL_HEALTH,
+            systems: [1.0; SYSTEMS],
+        }
+    }
 }
 
 pub(crate) struct Combatant {
@@ -575,6 +605,24 @@ impl Fight {
 
     pub(crate) fn is_live(&self) -> bool {
         matches!(self.phase, Phase::Live { .. })
+    }
+
+    /// Has one of them come in otherwise, before the first step.
+    pub fn start_as(&mut self, side: Side, start: Start) {
+        if self.steps > 0 {
+            return;
+        }
+
+        let combatant = &mut self.combatants[side as usize];
+        let turn = Quat::from_rotation_y(start.turn_radians);
+        let jet = &mut combatant.jet;
+        let speed = jet.velocity.length();
+        jet.position += start.aside;
+        jet.velocity = turn * jet.velocity * ((speed + start.faster) / speed.max(1.0));
+        jet.attitude = turn * jet.attitude;
+        jet.fuel_kilograms *= start.fuel_share;
+        jet.airframe.1 = start.systems;
+        combatant.health = start.health;
     }
 
     /// The page can show the fight.

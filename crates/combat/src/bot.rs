@@ -20,7 +20,7 @@ mod neural;
 mod target;
 
 pub use network::{INTERFACE, Layer, ModelError, Network};
-pub use neural::{Choice, HEADS, LOGITS, OBSERVATIONS, STEPS_BETWEEN_CHOICES};
+pub use neural::{CONTACTS, Choice, FEATURES, HEADS, LOGITS, OBSERVATIONS, OWN, STEPS_BETWEEN_CHOICES};
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -279,6 +279,22 @@ impl Bot {
     }
 
     /// Does its part, before each step of the fight.
+    /// A scripted bot with habits of its own, some way off those of its skill, so that a
+    /// pilot that is trained against it cannot learn it by heart.
+    pub fn varied(mut self) -> Self {
+        let mut around = |value: f32| value * (0.7 + 0.6 * self.random.share());
+        let traits = &mut self.traits;
+        traits.most_pitch = around(traits.most_pitch).min(1.0);
+        traits.steps_between_thoughts = around(traits.steps_between_thoughts as f32).max(1.0) as u32;
+        traits.seconds_between_launches = around(traits.seconds_between_launches);
+        traits.decoy_chance = around(traits.decoy_chance);
+        traits.bears_fire = around(traits.bears_fire);
+        traits.gun_meters = around(traits.gun_meters);
+        traits.gun_radians = around(traits.gun_radians);
+
+        self
+    }
+
     pub fn act(&mut self, fight: &mut Fight) {
         let view = fight.view(self.side);
 
@@ -292,12 +308,6 @@ impl Bot {
             mind.remember(&view);
 
             if !neural::is_beyond_sight(&view, fight.battle()) {
-                if mind.is_due()
-                    && let Some(target) = target::better_target(&view)
-                {
-                    fight.select(self.side, target);
-                }
-
                 return self.fly_by_choice(&view, fight);
             }
         }
