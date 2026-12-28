@@ -525,6 +525,7 @@ README has the protocol.
 | `combat`  | One fight as the page has it, which the three below read                   |
 | `ground`  | The land: its triangles, its shadows and its colours                       |
 | `replay`  | The last seconds of a fight, recorded and shown again from outside         |
+| `clips`   | A moment of a replay, made into a video to be shared                       |
 | `scene`   | Sky, sea, jets, missiles, and what they leave in the air                   |
 | `sky`     | Night and storm: the air by the hour and the height, rain, lightning       |
 | `clouds`  | earthkit's clouds, drawn without an earthkit globe                         |
@@ -699,6 +700,17 @@ README has the protocol.
   and then the jet from before is followed again. `FilmLabels` names what is not
   followed, and a press on a name follows it. Keys: space, the arrows, 1 to 3 for whom,
   C for the camera, W, A, S and D to turn, plus and minus to zoom, Escape.
+- A clip is a video of a replay (`ClipStudio`), made in the page and sent nowhere: a
+  file still plays once the rules or the site have changed, which a link to a flight
+  would not promise. `planClip` takes the kill near to where the replay is, or that
+  moment itself. A kill is seen from the missile that made it, or else as `Cinema` has
+  it, slower round the end. A camera in `Orbit` is left as it was put. While it films,
+  the flight goes on by a thirtieth of a second for each frame drawn (`stepOf` in
+  `World`), and waits while the encoder is busy: a slow device needs longer for it and
+  makes the same clip. `ClipRecorder` cuts the picture to 16:9, or 9:16 on an upright
+  phone, and is loaded with `mediabunny` only then. `ClipSound` notes what is to be
+  heard, and `renderSound` makes it at once at the end. H.264 has AAC beside it or no
+  sound: few players take another.
 - The fight is asked for from the hangar: the "Dogfight" key at `/doors` (which
   the monitors' prompt finds as `dogfight`) sits the visitor down before the FIGHT
   page of the cockpit's wide screen. That has the frame load, out of sight, so that its
