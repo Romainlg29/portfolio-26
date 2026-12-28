@@ -3,7 +3,7 @@ import type { Board, BoardKey } from "@/deck/board";
 import { areEnginesOn } from "../../power";
 import { summarize, useLoadout } from "../../hardpoints";
 import { TABS } from "../tabs";
-import type { Page } from "../tile";
+import { MOVING_PICTURE, type Page } from "../tile";
 import { type PageId, PAGES, readPage } from "../useCockpit";
 import { boardTiles, paintWords } from "./board";
 import { FLYING_ROOM } from "./boardLayout";
@@ -95,6 +95,7 @@ const open = (id: string): void => {
 /** What there is to do in the parked jet: the first page of its wide screen. */
 export const homePage: Page = {
   hasWholeScreen: true,
+  live: MOVING_PICTURE,
   tiles: () => boardTiles(readHome(), FLYING_ROOM, open),
   paint: (painter: Painter) => paintWords(painter, readHome(), FLYING_ROOM),
 };

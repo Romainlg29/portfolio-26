@@ -12,7 +12,7 @@ import {
   useScreenSetup,
 } from "../screenSetup";
 import { TABS } from "../tabs";
-import type { Page, Tile } from "../tile";
+import { MOVING_PICTURE, type Page, type Tile } from "../tile";
 import type { PageId, SmallPageId } from "../useCockpit";
 import { cardTile } from "./cardTile";
 import { BODY_TOP, LABEL } from "./lines";
@@ -109,6 +109,7 @@ const choices = (): readonly Choice[] => {
 
 /** How the screens are to be in a fight, set while there is time to. */
 export const screenSetupPage: Page = {
+  live: MOVING_PICTURE,
   tiles: () => [
     ...FLYING_PAGES.map((page, index) => pageTile(page, index)),
     ...choices().map((choice, index) =>
