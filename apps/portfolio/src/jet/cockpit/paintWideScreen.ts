@@ -89,8 +89,8 @@ export const wideScreenTiles = (
       ? [...flightStateTiles(seat), ...tabTiles(page)]
       : headerTiles(page)),
     ...shown.tiles(),
-    // The stores' page has it large
-    ...(page === "stores" ? [] : [masterArmLine()]),
+    // The weapons' page in the air has it large
+    ...(seat && page === "stores" ? [] : [masterArmLine()]),
   ];
 };
 

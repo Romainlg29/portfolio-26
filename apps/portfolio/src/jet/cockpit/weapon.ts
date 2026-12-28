@@ -1,5 +1,4 @@
 import { carriedBy, type StoreKind, storeOf, useLoadout } from "../hardpoints";
-import { useSensors } from "../sensors";
 import { isOn, say } from "./useCockpit";
 
 /** What the jet has to let go of, each kind once, with how many. */
@@ -15,31 +14,9 @@ export const weaponsAboard = (): ReadonlyMap<StoreKind, number> => {
   return counts;
 };
 
-/** The weapon chosen, or the first there is once it is gone. */
-export const chosenWeapon = (): StoreKind | null => {
-  const { weapon } = useSensors.getState();
-  const aboard = weaponsAboard();
-
-  if (weapon !== null && aboard.has(weapon)) return weapon;
-
-  return aboard.keys().next().value ?? null;
-};
-
-export const chooseNextWeapon = (): void => {
-  const kinds = [...weaponsAboard().keys()];
-  const chosen = chosenWeapon();
-
-  if (chosen === null) {
-    say("Weapon: none aboard");
-
-    return;
-  }
-
-  const weapon = kinds[(kinds.indexOf(chosen) + 1) % kinds.length]!;
-
-  useSensors.setState({ weapon });
-  say(`Weapon: ${storeOf(weapon).name}`);
-};
+/** The first weapon there is to let go of. */
+export const chosenWeapon = (): StoreKind | null =>
+  weaponsAboard().keys().next().value ?? null;
 
 /** Pulls the trigger, or presses release: a parked jet lets nothing go. */
 export const pull = (what: string) => (): void => {
