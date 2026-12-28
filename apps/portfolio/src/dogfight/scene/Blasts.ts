@@ -1,6 +1,8 @@
 import { Explosions, EXPLOSIONS_QUALITY } from "@aeronautic/damage";
 import { type Object3D, Vector3 } from "three";
 import type { QualityTier } from "@/quality";
+import { isHeadset } from "@/quality/isHeadset";
+import { solidScene } from "../clouds/solidScene";
 import { isInVr } from "../vr/useVr";
 import { airLight } from "./AirLight";
 import { particleKinds } from "./kinds";
@@ -33,6 +35,8 @@ export class Blasts {
       quality: { ...EXPLOSIONS_QUALITY[tier], lights: 0 },
       radiusMeters: RADIUS_METERS,
       smokeSeconds: SMOKE_SECONDS,
+      // On its flat page a headset has no other depth to hide them by
+      backdrop: isHeadset() ? solidScene : undefined,
       ...airLight,
     });
     this.object = this._explosions.group;

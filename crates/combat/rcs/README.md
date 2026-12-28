@@ -22,14 +22,15 @@ puts the pylons, racks and stores together itself: the page draws those by code
 (`apps/portfolio/scripts/capture-rcs.ts`).
 
 That is half the tool's resolution, and what the file here was made with, from the models of
-commit `d309b61` with the tool of `dd673d0`. Once the jet's shape has settled, take it at full
+commit `6d51548` with the tool of `fa31445`. Once the jet's shape has settled, take it at full
 resolution, in some 3 hours:
 
 ```sh
 pnpm --filter portfolio rcs
 ```
 
-It will change little. For the clean jet, the averages within 30° of the nose, the side, the
+It will change little. For the clean jet of `d309b61`, before its larger control
+surfaces, the averages within 30° of the nose, the side, the
 tail, below and above were 0.1 to 0.5 dB apart. A quarter (`--side 17`) is up to 2.3 dB off, and
 is only good to see whether it works.
 
@@ -43,6 +44,17 @@ is only good to see whether it works.
 | `racks`    | The preset `missiles`: two long range on each inner one, three short outside |
 | `heavy`    | The preset `heavy`: a cruise missile on each inner one, a fuel tank outside  |
 | `bay open` | The doors open on the six missiles of the preset `air`, nothing on the wings |
+
+Their averages within 30° of each axis, in m²:
+
+| State      | Front | Side | Rear | Below | Above |
+| ---------- | ----- | ---- | ---- | ----- | ----- |
+| `clean`    | 0.078 | 3.97 | 1.61 | 26.6  | 43.0  |
+| `pylons`   | 0.107 | 9.08 | 1.63 | 28.8  | 43.0  |
+| `singles`  | 0.125 | 10.8 | 1.84 | 31.5  | 43.0  |
+| `racks`    | 0.875 | 13.9 | 2.66 | 35.1  | 43.0  |
+| `heavy`    | 0.141 | 13.6 | 2.19 | 41.1  | 43.1  |
+| `bay open` | 4.26  | 9.16 | 5.85 | 47.7  | 42.8  |
 
 A fight adds up what a jet has. Each pylon is a quarter of what `pylons` has more than
 `clean`, each load a quarter of what its state has more than `pylons`, and the open bay is what

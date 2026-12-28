@@ -569,6 +569,9 @@ README has the protocol.
   device takes, with its gear hidden. What it has under its wings and whether its
   bay stands open come with each view: the bay is opened by the model's own clip,
   and `OtherStores` draws the stores and the racks, with what is left on them.
+- What hangs from a jet and the missiles in the air (`MissileBodies`) are the models of the
+  hangar, from `stores.glb`. `storeShapes.ts` joins each into one draw, with its colours in
+  its points and without the grain of its paint, so that one shader is enough for all.
 - Sounds outside come from their side of the pilot's head (`bearingOf`).
 - The land is all of Corsica, and jets meet over the Gulf of Porto. Its heights come inside `rules.wasm`,
   so that what is drawn is what one flies into: `Rules.readGround` for all of it,
@@ -811,6 +814,14 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 - An effect that is laid out on the picture itself, and not in the world, has no
   eye to be laid out for: three then stops with an error. The glare of the flares
   is one, and is left out.
+- An effect of aeronautic that is hidden by a copy of the depth (`sceneDepth`), and
+  not by the depth itself, finds that copy empty on a headset. `fitHeadset` fills it
+  once with "as far as can be", anew when its size changes: what WebGL leaves in a
+  new one can also read as "right before the eye", which hides the effect
+  everywhere. Such an effect then draws over the cockpit, unless something else
+  hides it. For flames `testFlames` turns the depth test on. On the headset's flat
+  page, blasts and smoke are given the depth that `CloudView` keeps (`solidScene`),
+  and the glare is left out. A new effect needs one of these.
 
 ## Statistics
 

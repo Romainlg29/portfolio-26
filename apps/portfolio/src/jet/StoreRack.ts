@@ -22,6 +22,7 @@ import {
   stationsOf,
   type StoreKind,
 } from "./hardpoints";
+import { findStore } from "./findStore";
 import { Finishes, joinByFinish, partIn } from "./joinByFinish";
 import { type PartLight, storeLight } from "./partLight";
 import { createRack } from "./rackGeometry";
@@ -45,8 +46,6 @@ export const MOST_OF_A_KIND = Math.max(
   hardpoints.filter(({ place }) => place === "wing").length * MOST_ON_A_RACK,
 );
 
-type Hung = StoreKind | typeof PYLON;
-
 /** Where to draw each batch, by its name. */
 type Places = Map<string, Matrix4[]>;
 
@@ -60,18 +59,6 @@ const rackNamed = (count: number): string => `rack ${count}`;
 type Batch = { meshes: readonly InstancedMesh[] };
 
 const finishes = new Finishes();
-
-const findStore = (library: Object3D, kind: Hung): Object3D | null => {
-  let store: Object3D | null = null;
-
-  library.traverse((node) => {
-    if ((node.userData as { store_kind?: string }).store_kind === kind) {
-      store = node;
-    }
-  });
-
-  return store;
-};
 
 /** The stores that hang at a place, each once, alone or on a rack. */
 const kindsAt = (id: HardpointId): ReadonlySet<StoreKind> =>
