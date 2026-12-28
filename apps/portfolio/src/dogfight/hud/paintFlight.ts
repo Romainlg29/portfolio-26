@@ -148,7 +148,10 @@ const paintTape = (
   const ticks: Segment[] = [];
   const first = Math.ceil((now - TAPE_REACH_DEGREES) / 5);
 
-  for (let step = first; step * 5 <= now + TAPE_REACH_DEGREES; step += 1) {
+  // A phone has the heading and the marks, and no tape behind them
+  const last = scope.isCompact ? -Infinity : now + TAPE_REACH_DEGREES;
+
+  for (let step = first; step * 5 <= last; step += 1) {
     const x = middleX + (step * 5 - now) * pixels;
 
     ticks.push([x, y, x, y - (step % 2 === 0 ? 8 : 4) * scale]);

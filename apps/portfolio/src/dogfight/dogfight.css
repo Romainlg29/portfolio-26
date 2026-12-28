@@ -730,6 +730,8 @@ a {
 
 .touch-drawer {
   display: grid;
+  /* Beside the lever, never over it */
+  margin-right: 56px;
   grid-template-columns: repeat(4, 64px);
   gap: 6px;
   padding: 8px;

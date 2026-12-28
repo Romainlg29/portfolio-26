@@ -666,8 +666,9 @@ missile, chaff, flares and looking at the other jet. All else is behind "More":
 the helmet's views, radar, the other missile, the angle limiter, fullscreen and
 the menu (`MoreDrawer`). A drag elsewhere pulls the picture along, up and down as
 sideways, as in the hangar's cockpit. On a phone's screen the display writes less
-(`Scope.isCompact`): speed, height, the chosen missile, flares and chaff, the
-target and the warnings.
+(`Scope.isCompact`): speed, height, heading, clock, horizon, the chosen
+missile, flares and chaff, the target and the warnings. No compass tape, pitch
+ladder or launch scale.
 
 A mouse only looks round (`MouseLook`): a click in a fight gives it to the
 picture (pointer lock), and it then turns the head as it moves, without a button

@@ -4,6 +4,7 @@ import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
 import { type Helmet, useHelmet } from "../hud/useHelmet";
 import { pressSeatKey } from "../seat/seatKeys";
+import { usePress } from "./usePress";
 
 type HelmetKeyProps = {
   setting: "seeThrough" | "nightView" | "helmetMarks";
@@ -13,14 +14,14 @@ type HelmetKeyProps = {
 
 const HelmetKey: FC<HelmetKeyProps> = ({ setting, state, name }) => {
   const isOn = useHelmet((helmet) => helmet[state]);
-  const press = useCallback(() => pressSeatKey(setting), [setting]);
+  const press = usePress(useCallback(() => pressSeatKey(setting), [setting]));
 
   return (
     <button
       type="button"
       className="touch-drawer-key"
       aria-pressed={isOn}
-      onClick={press}
+      {...press}
     >
       {name}
     </button>
@@ -34,13 +35,12 @@ type JetKeyProps = {
 };
 
 const JetKey: FC<JetKeyProps> = ({ dogfight, action, name }) => {
-  const press = useCallback(
-    () => dogfight.combat.act(action),
-    [dogfight, action],
+  const press = usePress(
+    useCallback(() => dogfight.combat.act(action), [dogfight, action]),
   );
 
   return (
-    <button type="button" className="touch-drawer-key" onClick={press}>
+    <button type="button" className="touch-drawer-key" {...press}>
       {name}
     </button>
   );
@@ -54,7 +54,7 @@ const openMenu = (): void => useDogfight.setState({ isPaused: true });
  */
 export const MoreDrawer: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const flip = useCallback(() => setIsOpen((was) => !was), []);
+  const flip = usePress(useCallback(() => setIsOpen((was) => !was), []));
 
   return (
     <div className="touch-more">
@@ -62,7 +62,7 @@ export const MoreDrawer: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
         type="button"
         className="touch-drawer-key"
         aria-expanded={isOpen}
-        onClick={flip}
+        {...flip}
       >
         {isOpen ? "Close" : "More"}
       </button>

@@ -143,15 +143,15 @@ export const paintLadder = (scope: Scope, { nose, velocity }: Course): void => {
   heading.normalize();
   aside.crossVectors(heading, UP);
   paintHorizon(scope);
+  // A phone has the horizon alone
+  if (scope.isCompact) return;
 
   const path = degreesOver(velocity);
-  // Half as many rungs on a phone's screen
-  const every = scope.isCompact ? RUNG_STEP_DEGREES * 2 : RUNG_STEP_DEGREES;
-  const lowest = Math.ceil((path - LADDER_REACH_DEGREES) / every);
-  const highest = Math.floor((path + LADDER_REACH_DEGREES) / every);
+  const lowest = Math.ceil((path - LADDER_REACH_DEGREES) / RUNG_STEP_DEGREES);
+  const highest = Math.floor((path + LADDER_REACH_DEGREES) / RUNG_STEP_DEGREES);
 
   for (let step = lowest; step <= highest; step += 1) {
-    const degrees = step * every;
+    const degrees = step * RUNG_STEP_DEGREES;
 
     if (degrees === 0 || Math.abs(degrees) > 85) continue;
 
