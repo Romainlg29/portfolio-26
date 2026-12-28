@@ -96,8 +96,12 @@ const SIZES = {
   desktop: { width: 1440, height: 900, deviceScaleFactor: 2, mobile: false },
   phone: { width: 844, height: 390, deviceScaleFactor: 3, mobile: true },
 };
-const size = SIZES[(process.env.SIZE ?? "desktop") as keyof typeof SIZES];
+const size = {
+  ...SIZES[(process.env.SIZE ?? "desktop") as keyof typeof SIZES],
+};
 const quality = process.env.QUALITY ?? "high";
+// SCALE=1 is for a busy graphics card, that would leave the best out
+if (process.env.SCALE) size.deviceScaleFactor = Number(process.env.SCALE);
 const seconds = Number(process.env.SECONDS ?? 6);
 const chosen = (process.env.PLACES ?? "start,sea,cloud,high").split(",");
 const LONGEST_WAIT_MILLISECONDS = 120_000;
@@ -269,6 +273,45 @@ const timeFrames = (milliseconds: number): Promise<number[]> =>
     requestAnimationFrame(next);
   });
 
+/**
+ * Runs in the page, before its own scripts: no frame begins before the graphics
+ * card has drawn the last. It would fall seconds behind, and the times be of
+ * frames that were only asked for.
+ */
+const waitForCard = (): void => {
+  if (!("GPUQueue" in globalThis)) return;
+
+  type Queue = { submit: (...all: unknown[]) => void } & {
+    onSubmittedWorkDone: () => Promise<void>;
+  };
+  const { prototype } = (
+    globalThis as unknown as { GPUQueue: { prototype: Queue } }
+  ).GPUQueue;
+  const { submit } = prototype;
+  const ask = globalThis.requestAnimationFrame.bind(globalThis);
+  const cancel = globalThis.cancelAnimationFrame.bind(globalThis);
+  const cancelled = new Set<number>();
+  let isDrawn = (): Promise<void> => Promise.resolve();
+
+  prototype.submit = function (this: Queue, ...all) {
+    isDrawn = () => this.onSubmittedWorkDone();
+    submit.apply(this, all);
+  };
+  globalThis.requestAnimationFrame = (draw) => {
+    const id = ask(() => {
+      void isDrawn().then(() => {
+        if (!cancelled.delete(id)) draw(performance.now());
+      });
+    });
+
+    return id;
+  };
+  globalThis.cancelAnimationFrame = (id) => {
+    cancelled.add(id);
+    cancel(id);
+  };
+};
+
 /** Counts what comes over the network, by what it is. */
 const readBytes = (page: Page) =>
   page.evaluate<{ tiles: number; tilesCount: number; rules: number }>(`(() => {
@@ -338,7 +381,7 @@ await withPage(size, async (page) => {
     await page.send("Emulation.setTouchEmulationEnabled", { enabled: true });
   }
   await page.send("Page.addScriptToEvaluateOnNewDocument", {
-    source: "performance.setResourceTimingBufferSize(20000)",
+    source: `performance.setResourceTimingBufferSize(20000); (${waitForCard.toString()})()`,
   });
 
   const start = Date.now();
