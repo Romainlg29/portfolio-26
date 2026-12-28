@@ -1,6 +1,7 @@
 import { advance, type RootStore } from "@react-three/fiber";
-import { ArrayCamera, type PerspectiveCamera } from "three";
+import type { PerspectiveCamera } from "three";
 import type { WebGPURenderer } from "three/webgpu";
+import { createEyes, PICTURE_SHARE, setPace } from "@/headset/session";
 import { compilePasses } from "@/scene/rehearse";
 import { compileHelmet } from "../scene/compileHelmet";
 import { record } from "@/stats/record";
@@ -11,30 +12,10 @@ import { keepWindowFrames } from "./keepWindowFrames";
 import { VrCockpit } from "./VrCockpit";
 import { useVr } from "./useVr";
 
-/** What every Quest keeps up: 90 leaves too little time for two pictures. */
-const FRAMES_A_SECOND = 72;
-/** Of the finest picture's width and height. */
-const PICTURE_SHARE = 0.85;
-
 type VrFlightOptions = {
   store: RootStore;
   dogfight: Dogfight;
   display: HeadUpDisplay;
-};
-
-/** One camera for each eye, as a headset has: shaders are made for that many. */
-const createEyes = (camera: PerspectiveCamera): ArrayCamera =>
-  new ArrayCamera([camera.clone(), camera.clone()]);
-
-/** Asks for the pace that is wanted, if this headset lets itself be asked. */
-const setPace = async (session: XRSession): Promise<void> => {
-  if (session.supportedFrameRates?.includes(FRAMES_A_SECOND) !== true) return;
-
-  try {
-    await session.updateTargetFrameRate(FRAMES_A_SECOND);
-  } catch {
-    // It then keeps its own
-  }
 };
 
 /**
@@ -126,6 +107,7 @@ export class VrFlight {
     session.addEventListener("visibilitychange", this._pause);
     this._frames = 0;
     this._beganAt = performance.now();
+    useVr.setState({ isShown: true });
   }
 
   /** @hot */
@@ -162,7 +144,7 @@ export class VrFlight {
       cockpit.dispose();
     }
     if (isFlying()) useDogfight.setState({ isPaused: true });
-    useVr.setState({ isOpen: false });
+    useVr.setState({ isOpen: false, isShown: false });
     state.setFrameloop("always");
     this._tell();
   };

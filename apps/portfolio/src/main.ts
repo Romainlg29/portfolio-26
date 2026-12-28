@@ -1,5 +1,8 @@
+import { listenForGrant } from "@/headset/granted";
 import { showTextOf } from "@/shell/pageText";
 import { showView, viewOf } from "@/shell/view";
+
+listenForGrant();
 
 document.addEventListener("click", (event) => {
   // "Skip to the text": it is laid out before the browser follows the link

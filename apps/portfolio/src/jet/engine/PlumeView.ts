@@ -22,7 +22,6 @@ import {
   int,
   positionGeometry,
   screenSize,
-  screenUV,
   sin,
   texture,
   textureBicubicLevel,
@@ -37,8 +36,10 @@ import {
   type Node,
   type WebGPURenderer,
 } from "three/webgpu";
-import { deepenOrange } from "@/hangar";
+import { deepenOrange, FLAME } from "@/hangar";
 import { strongestOf } from "@/hangar/flameColors";
+import { placeOverWindow } from "@/headset/pictureLens";
+import { pictureSizeOf } from "@/headset/pictureSize";
 import { flameDepth } from "./flameDepth";
 
 /** Mipmaps up a flame is read again, for what an eye or a lens spreads. */
@@ -56,6 +57,8 @@ const BEHIND = 0.92;
 const HIDDEN_ROUND = 1.6;
 /** After all that is seen through. */
 const DRAWN_LAST = 20;
+/** Between the two, where they are at their brightest. */
+const FLAMES_AT = [0, FLAME.heightMeters, FLAME.exitMeters + 1] as const;
 
 const windowSize = new Vector2();
 const clearColor = new Color();
@@ -260,7 +263,7 @@ export class PlumeView {
     seconds: number,
   ): void {
     this._seconds.value = seconds;
-    renderer.getDrawingBufferSize(windowSize);
+    pictureSizeOf(renderer, windowSize);
 
     const width = Math.max(1, Math.round(windowSize.x * this._scale));
     const height = Math.max(1, Math.round(windowSize.y * this._scale));
@@ -299,10 +302,11 @@ export class PlumeView {
     const { texture: picture } = this.target;
 
     return Fn(() => {
+      const place = placeOverWindow(FLAMES_AT).toVar();
       const moved = hasShimmer
-        ? shimmerAt(picture, screenUV, this._seconds)
+        ? shimmerAt(picture, place, this._seconds)
         : vec2(0);
-      const flames = readFlames(picture, screenUV.add(moved))
+      const flames = readFlames(picture, place.add(moved))
         .mul(this.strength)
         .toVar();
 
@@ -314,7 +318,9 @@ export class PlumeView {
   protected _spread(): Node<"vec4"> {
     return vec4(
       deepenOrange(
-        readGlare(this.target.texture, screenUV).mul(this.strength).toVar(),
+        readGlare(this.target.texture, placeOverWindow(FLAMES_AT))
+          .mul(this.strength)
+          .toVar(),
       ),
       0,
     );

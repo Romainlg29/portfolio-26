@@ -12,6 +12,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useLayoutEffect, useMemo, useState } from "react";
 import type { Object3D, PerspectiveCamera } from "three";
 import { useFloorReflection, WINDOW_LAYER } from "@/hangar";
+import { pictureEye } from "@/headset/PictureEye";
 import { useInstance } from "@aeronautic/core/react";
 import { USUAL_SHARE } from "./cockpit/lightSwitches";
 import { useCockpit } from "./cockpit/useCockpit";
@@ -128,8 +129,8 @@ export const JetLamps: FC = () => {
   }, [view, invalidate, airframe, isSeen, isFlashing, scale, switched]);
   // After the floor's own, which says whether anything has moved
   useFrame(({ renderer, scene }) => {
-    if (!isSeen) return;
-    const eye = camera as PerspectiveCamera;
+    if (!isSeen || !pictureEye.isDue) return;
+    const eye = pictureEye.of(camera as PerspectiveCamera);
 
     depth.update(renderer, scene, eye, reflection.drawCount);
     view.update(renderer, eye, reflection.drawCount);

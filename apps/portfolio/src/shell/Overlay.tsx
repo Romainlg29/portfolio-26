@@ -7,6 +7,7 @@ import { useJetTurns } from "@/access/useJetTurns";
 import { type JetSide, useJetSide } from "@/camera";
 import { profile } from "@/content";
 import { DogfightKey } from "@/deck/DogfightKey";
+import { EnterVrKey } from "@/headset/EnterVrKey";
 import { onProgress } from "@/loading";
 import { navigate, parentPath, type Route, useRoute } from "@/router";
 import { SoundKey } from "@/sound/SoundKey";
@@ -81,6 +82,7 @@ const Corner: FC<{ isAtDesk: boolean; onReadText: () => void }> = ({
         Text version
       </button>
     )}
+    <EnterVrKey />
     <DogfightKey />
     <SoundKey />
     <FullscreenKey className="corner-key" />

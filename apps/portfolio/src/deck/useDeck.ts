@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { Wish } from "@/dogfight/combat/useDogfight";
 import { useLook } from "@/camera/look";
+import { isWorn } from "@/headset/useHeadset";
 import { isHeadset } from "@/quality/isHeadset";
 import { readPage, showPage, useCockpit } from "@/jet/cockpit/useCockpit";
 import { act, usePower } from "@/jet/power";
@@ -18,6 +19,7 @@ import {
   type FrameView,
   type HangarMessage,
   isInPage,
+  WORN,
   writeWish,
 } from "./protocol";
 import { goToStep, stepKeyId, type Step, stepOn, useStep } from "./useStep";
@@ -89,9 +91,13 @@ export const stayInHangar = (): void => {
 const goToPage = (wish?: Wish): void => {
   const word = wish ? writeWish(wish) : null;
 
-  leaveInTheDark(() =>
-    location.assign(word === null ? PAGE : `${PAGE}?wish=${word}`),
-  );
+  leaveInTheDark(() => {
+    const asked = new URLSearchParams(word === null ? {} : { wish: word });
+
+    // The headset gives each page back to its browser: the next one is to know
+    if (isWorn()) asked.set(WORN, "");
+    location.assign(asked.size === 0 ? PAGE : `${PAGE}?${asked}`);
+  });
 };
 
 /** Lost on a frame that does not listen yet: its hello is answered in full. */

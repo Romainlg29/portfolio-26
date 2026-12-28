@@ -7,7 +7,6 @@ import {
   mix,
   positionView,
   positionViewDirection,
-  screenUV,
   smoothstep,
   texture,
   textureBicubicLevel,
@@ -17,6 +16,7 @@ import {
   vec4,
 } from "three/tsl";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
+import { placeBehindSurface } from "@/headset/pictureLens";
 import { linearColor } from "@/scene/linearColor";
 import { type FloorStreaks, withoutLamps } from "./FloorStreaks";
 import { engineGlow } from "./engineGlow";
@@ -26,6 +26,8 @@ import { jointsOnFloor, openByWheels, tyreMarks } from "./FloorWear";
 import type { Lighting } from "./Lighting";
 import { type PlanarReflection, REFLECTION_HEIGHT } from "./PlanarReflection";
 
+/** How far past the floor what it reflects is, about: the jet and the lamps. */
+const MIRRORED_METERS = 5;
 /** Mipmaps up, at best and for each unit of roughness, where it is smooth. */
 const SHARPEST_LEVEL = 1;
 const BLUR = 7;
@@ -135,7 +137,8 @@ const reflect = (
   openness: Node<"float">,
 ): Node<"vec3"> => {
   const level = roughness.mul(BLUR).add(SHARPEST_LEVEL);
-  const mirrored = vec2(screenUV.x.oneMinus(), screenUV.y);
+  const seen = placeBehindSurface(MIRRORED_METERS);
+  const mirrored = vec2(seen.x.oneMinus(), seen.y);
   const push = bend(slopes);
   const texel = mirrored.add(push).div(vec2(1, REFLECTION_HEIGHT));
   const lampTexel = mirrored

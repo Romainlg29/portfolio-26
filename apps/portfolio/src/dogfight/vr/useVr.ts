@@ -9,6 +9,8 @@ type Vr = {
   enter: (() => Promise<void>) | null;
   /** From the press until the headset gives the page back */
   isOpen: boolean;
+  /** Whether the headset has its picture: it comes a while after the press */
+  isShown: boolean;
   hasFailed: boolean;
   /** For the land to be fine there too, while there is one */
   picture: VrPicture | null;
@@ -25,6 +27,7 @@ const nothing = (): void => {};
 export const useVr = create<Vr>()(() => ({
   enter: null,
   isOpen: false,
+  isShown: false,
   hasFailed: false,
   picture: null,
   framesPerSecond: 0,

@@ -11,13 +11,15 @@ import {
   Scene,
   type Texture,
 } from "three";
-import { positionGeometry, screenUV, texture, vec4 } from "three/tsl";
+import { positionGeometry, texture, vec4 } from "three/tsl";
 import { MeshBasicNodeMaterial, type WebGPURenderer } from "three/webgpu";
 import { WINDOW_LAYER } from "@/hangar/layout";
+import { placeOverWindow } from "@/headset/pictureLens";
 import { sizeForLamps } from "./lampSize";
 
 /** After all that is seen through, and before the engines' flames. */
 const DRAWN_LATE = 10;
+const JET_MIDDLE = [0, 0, 0] as const;
 
 const createOverlay = (picture: Texture): Mesh => {
   const material = new MeshBasicNodeMaterial({
@@ -32,7 +34,10 @@ const createOverlay = (picture: Texture): Mesh => {
 
   material.name = "Lamps_Overlay";
   material.vertexNode = vec4(positionGeometry.xy, 0, 1);
-  material.fragmentNode = vec4(texture(picture, screenUV).rgb, 0);
+  material.fragmentNode = vec4(
+    texture(picture, placeOverWindow(JET_MIDDLE)).rgb,
+    0,
+  );
   overlay.name = "Lamps_Overlay";
   overlay.frustumCulled = false;
   overlay.renderOrder = DRAWN_LATE;

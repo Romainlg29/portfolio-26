@@ -2,6 +2,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useCallback, useEffect, useLayoutEffect } from "react";
 import type { PerspectiveCamera } from "three";
 import { hangarLight } from "@/deck/hangarLight";
+import { useHeadset } from "@/headset/useHeadset";
 import { type PageName, useRoute } from "@/router";
 import { isCalm } from "@/scene/isCalm";
 import { useInstance } from "@aeronautic/core/react";
@@ -12,6 +13,7 @@ import { useSkip } from "@/stage/useSkip";
 import { CameraRig } from "./CameraRig";
 import type { ScreenPlacement } from "./framing";
 import { reportFlight } from "./flight";
+import { isCameraStill } from "./isCameraStill";
 import { useJetSide } from "./jetSide";
 import { useLook } from "./look";
 import { shotOf } from "./shots";
@@ -45,7 +47,8 @@ const useHead = (rig: CameraRig, isSeated: boolean): void => {
 /**
  * The camera, at the station the address names, and at the jet on the side
  * chosen. It flies there from wherever it is, climbs into the cockpit and out
- * of it, and goes through the dark where it can do neither.
+ * of it, and goes through the dark where it can do neither. A headset's wearer
+ * is only put there, and moves it by themselves.
  */
 export const StationCamera: FC<{
   /** Where the monitor of a page is, to read it from close */
@@ -69,7 +72,8 @@ export const StationCamera: FC<{
         staging.climb(route.station === "cockpit", poseOf(framing));
       } else if (passage !== "stay" || !staging.aimAt(poseOf(framing))) {
         staging.leave();
-        rig.flyTo(framing, passage === "cut" || isCalm());
+        rig.flyTo(framing, passage === "cut" || isCameraStill());
+        useHeadset.getState().wearer?.standAt(viewOf(route, side));
       }
       invalidate();
     });
@@ -90,6 +94,14 @@ export const StationCamera: FC<{
 
   useFrame((_state, deltaSeconds) => {
     const isStaged = staging.update(deltaSeconds);
+    const { wearer } = useHeadset.getState();
+
+    if (wearer) {
+      wearer.look(camera);
+      reportFlight(false);
+
+      return;
+    }
 
     if (rig.update(camera, deltaSeconds) || isStaged) invalidate();
     reportFlight(rig.isFlying || isStaged);
