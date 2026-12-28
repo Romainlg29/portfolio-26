@@ -540,6 +540,9 @@ README has the protocol.
   clouds over it, then what is seen through, so that flames and smoke are not
   lost in a cloud behind them. A headset cannot be drawn so, and has the simple
   clouds of `scene/Clouds.ts`.
+- Where a device is too slow for clouds with a volume, earthkit gives that up and
+  draws a flat layer. `CloudSky` then asks for fewer and thinner ones, which would
+  otherwise be a white sheet over the land.
 - earthkit puts a tileset on the globe, and `Ground` puts it back about the middle
   of the arena. All tiles share one shader (`GroundMaterial`), which reads the
   picture of the one being drawn. The light and the shadows are the page's own, and

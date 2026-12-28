@@ -24,6 +24,20 @@ const WEATHER = {
   seed: 23,
 } as const;
 
+/**
+ * The same sky where the device is too slow for clouds with a volume, and
+ * earthkit draws a flat layer. That has no gaps in a cloud, nor soft edges: as
+ * many and as thick ones were a white sheet over the land.
+ */
+const FLAT_WEATHER = {
+  ...WEATHER,
+  coverage: 0.17,
+  cloudSizeMeters: 900,
+  densityScale: 0.04,
+} as const;
+/** How often it is looked whether earthkit gave the volume up, or took it back. */
+const LOOKS_EVERY_SECONDS = 0.5;
+
 /** Any day: the wind does not follow it. */
 const DATE = new Date("2026-04-25T14:00:00Z");
 
@@ -49,6 +63,8 @@ export class CloudSky {
   protected readonly _camera = new PerspectiveCamera();
   protected readonly _air: Atmosphere;
   protected readonly _leaving: (() => void)[] = [];
+  protected _isFlat = false;
+  protected _untilLook = 0;
   protected _build: Build | null = null;
   /** What the plugin is told of each frame, written over for each */
   protected readonly _frameTold = {
@@ -108,11 +124,25 @@ export class CloudSky {
     this._frameTold.deltaSeconds = seconds;
     this._frameTold.renderer = renderer;
     this._update?.(this._frameTold as unknown as PluginFrame);
+    this._untilLook -= seconds;
+    if (this._untilLook <= 0) this._suitVolume();
   }
 
   dispose(): void {
     for (const leave of this._leaving) leave();
     this._leaving.length = 0;
+  }
+
+  /** Has the weather be the one for what earthkit draws the clouds by. */
+  protected _suitVolume(): void {
+    const isFlat = this._clouds.inspect().volume === "off";
+
+    this._untilLook = LOOKS_EVERY_SECONDS;
+    if (isFlat === this._isFlat) return;
+
+    this._isFlat = isFlat;
+    // Numbers for the same shader: nothing is made anew
+    this._clouds.setSettings(isFlat ? FLAT_WEATHER : WEATHER);
   }
 
   /** @hot */
