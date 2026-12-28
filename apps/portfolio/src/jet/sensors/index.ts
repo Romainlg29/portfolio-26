@@ -39,6 +39,7 @@ export {
   SENSORS,
   type SensorName,
   type Track,
+  trackOf,
   tracksAt,
 } from "./tracks";
 export {

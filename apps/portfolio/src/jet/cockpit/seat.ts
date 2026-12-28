@@ -1,0 +1,60 @@
+import type { Assignment, StoreKind } from "../hardpoints";
+import type { Track } from "../sensors";
+
+/** How the jet flies, as its instruments read it. */
+export type Flown = {
+  /** Nose up, and right wing down */
+  pitchDegrees: number;
+  bankDegrees: number;
+  /** Clockwise from north, 0 to 360 */
+  headingDegrees: number;
+  metersPerSecond: number;
+  altitudeMeters: number;
+};
+
+/** What the jet has left to use. */
+export type Arms = {
+  stores: Assignment;
+  weapon: StoreKind;
+  rounds: number;
+  flares: number;
+  /** How far the seeker is to its lock, 0 to 1 */
+  lockShare: number;
+  isBayOpen: boolean;
+};
+
+/**
+ * What the cockpit is told while it flies. Whoever flies the jet gives it: the
+ * cockpit knows nothing of the fight it is in.
+ */
+export type FlyingSeat = {
+  readFlown: () => Readonly<Flown>;
+  /** What the sensors have now, the nearest first */
+  readTracks: () => readonly Track[];
+  readArms: () => Readonly<Arms>;
+};
+
+/** Nose up two degrees, as the jet stands on its gear. */
+const PARKED: Flown = {
+  pitchDegrees: 2,
+  bankDegrees: 0,
+  headingDegrees: 0,
+  metersPerSecond: 0,
+  altitudeMeters: 0,
+};
+
+let seat: FlyingSeat | null = null;
+
+/** The seat of a jet that flies, or null for the one in its hangar. */
+export const flyingSeat = (): FlyingSeat | null => seat;
+
+/** @returns How to leave it, back to the parked jet */
+export const takeSeat = (taken: FlyingSeat): (() => void) => {
+  seat = taken;
+
+  return () => {
+    if (seat === taken) seat = null;
+  };
+};
+
+export const readFlown = (): Readonly<Flown> => seat?.readFlown() ?? PARKED;
