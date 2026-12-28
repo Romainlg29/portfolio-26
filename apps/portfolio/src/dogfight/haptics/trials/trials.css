@@ -1,0 +1,73 @@
+.trials {
+  position: fixed;
+  inset: 0;
+  overflow: hidden auto;
+  padding: calc(env(safe-area-inset-top) + 16px) 16px 48px;
+  color: #eee;
+  background: #14171c;
+  font: 14px/1.4 system-ui;
+}
+
+.trials h1 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.trials ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trials li {
+  margin-top: 24px;
+}
+
+.trials p {
+  margin: 8px 0;
+}
+
+.trials output {
+  color: #a3adba;
+  font-size: 12px;
+}
+
+.trial-places {
+  display: flex;
+  gap: 16px;
+}
+
+/* The rest of the page is left to scroll by */
+.trial-pad,
+.trial-key {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 150px;
+  height: 120px;
+  border-radius: 16px;
+  background: #2b323d;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.trial-key {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: #3a5b8c;
+}
+
+.trial-switch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: 50%;
+  opacity: 0;
+  clip-path: circle();
+  touch-action: none;
+}

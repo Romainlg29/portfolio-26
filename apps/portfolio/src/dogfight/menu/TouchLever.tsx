@@ -7,6 +7,7 @@ import {
   useMemo,
 } from "react";
 import type { Dogfight } from "../combat/Dogfight";
+import { HoldTicks } from "../haptics/TouchTicks";
 import { LeverGrip } from "../input/LeverGrip";
 import { FULL_THROTTLE } from "../input/PilotInput";
 import { DRY_SHARE, shareOfThrottle } from "../input/throttleTrack";
@@ -69,6 +70,7 @@ export const TouchLever: FC<{ dogfight: Dogfight }> = ({
     >
       <span className="touch-way" />
       <span className="touch-grip">{isReheat ? "AB" : percent}</span>
+      <HoldTicks />
     </div>
   );
 };

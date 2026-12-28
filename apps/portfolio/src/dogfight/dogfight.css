@@ -545,16 +545,23 @@ a {
 }
 
 /* Safari's own switch, which has to be touched itself to tick */
+.touch-ticks {
+  display: contents;
+}
+
 .touch-tick {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   margin: 0;
-  border-radius: 50%;
   opacity: 0;
-  clip-path: circle();
   touch-action: none;
+}
+
+.touch-key .touch-tick {
+  border-radius: 50%;
+  clip-path: circle();
 }
 
 .touch-key[data-action="gun"] {

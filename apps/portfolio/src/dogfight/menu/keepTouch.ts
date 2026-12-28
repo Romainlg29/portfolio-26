@@ -1,4 +1,11 @@
+import { TICK_CLASS } from "../haptics/holdTicks";
+
+const isTickSwitch = (target: EventTarget | null): boolean =>
+  target !== null && "className" in target && target.className === TICK_CLASS;
+
 const keep = (event: Event): void => {
+  // The switch of `HoldTicks` keeps it too, and only ticks if it is left to
+  if (isTickSwitch(event.target)) return;
   if (event.cancelable) event.preventDefault();
 };
 

@@ -5,7 +5,7 @@ import { isFlying, useDogfight } from "../combat/useDogfight";
 import { useEmbed } from "../embed/useEmbed";
 import { isInVr } from "../vr/useVr";
 import { feelOf, readGoing } from "./feelOf";
-import { canVibrate, isVibrationOn, vibrator } from "./vibration";
+import { canFeel, isVibrationOn, vibrator } from "./vibration";
 
 const FOLLOW_MILLISECONDS = 50;
 /** The strongest first. */
@@ -20,7 +20,7 @@ const isShown = (): boolean =>
 /** Makes the fight felt in the hand that holds the phone. */
 export const useVibration = (combat: Combat): void => {
   useEffect(() => {
-    if (!canVibrate()) return;
+    if (!canFeel()) return;
 
     const follow = (): void => {
       const now = performance.now();

@@ -6,7 +6,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import { TickSwitch } from "../haptics/TickSwitch";
+import { HoldTicks } from "../haptics/TouchTicks";
 import { feelPress } from "../haptics/vibration";
 import type { KeyState } from "./readTouchKeys";
 import { TouchPicture, type TouchPictureName } from "./TouchPicture";
@@ -73,8 +73,8 @@ const useKeyPress = (onPress: () => void, onLetGo?: () => void) => {
 
 /**
  * A key under a thumb. What is touched is larger than the face that is seen on
- * it, and hears the finger itself: on an iPhone a switch lies over the button.
- * A key that is slid on has none, as it would tick all along the way.
+ * it, and hears the finger itself: on an iPhone something may lie over the button
+ * of one that is slid on (`HoldTicks`).
  */
 export const TouchKey: FC<TouchKeyProps> = ({
   action,
@@ -115,7 +115,7 @@ export const TouchKey: FC<TouchKeyProps> = ({
           {count === undefined ? null : <b>{count}</b>}
         </span>
       </button>
-      {onSlide ? null : <TickSwitch />}
+      {onSlide ? <HoldTicks /> : null}
     </span>
   );
 };

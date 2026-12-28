@@ -790,11 +790,20 @@ the other way. `Vibrator` limits how often, and all of it stops with the picture
 paused or hidden, in a replay and in the menu. "Vibration" in the drawer turns it off,
 as it is at first for who asked for less motion.
 
-An iPhone has no such thing for a page. Its only tick is the system's own, when a real
-finger flips a real switch, so each key but the gun has a clear one in it
-(`TickSwitch`), hidden from readers. The key does not wait for it. Whether it ticks is
-up to the version of iOS, and it may not while another finger is down. Hits, launches,
-warnings and the gun can't be felt on an iPhone at all.
+An iPhone has no such thing for a page, only the tick of Safari's own switch as it
+flips. The same patterns become runs of ticks there (`TickRun`), which wait for one of
+two ways to make them:
+
+- `holdTicks`: a thumb that moves. An unseen switch lies over the stick, the throttle
+  and the gun, and jumps to the finger's other side for each tick, which Safari takes
+  for a flip. The finger's events still go up to the control, which reads the same.
+- `tapTicks`: a tap on anything, for most of a second after it. Safari only allows it
+  for a short tap with no other finger down, so never while the other thumb steers.
+
+A key pressed while steering is thus felt by the thumb that steers. Nothing can be
+felt from a thumb that rests quite still, in the first 0.2 s of a touch, or with no
+finger down. `/dogfight/?ticks` has each way to try by itself (`haptics/trials`),
+downloaded only there: a simulator can't tell what is felt.
 
 A mouse only looks round (`MouseLook`): a click in a fight gives it to the
 picture (pointer lock), and it then turns the head as it moves, without a button

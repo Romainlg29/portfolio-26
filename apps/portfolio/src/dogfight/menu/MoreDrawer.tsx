@@ -4,7 +4,7 @@ import { FullscreenKey } from "@/shell/FullscreenKey";
 import { usePress } from "@/shell/usePress";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
-import { canTick, canVibrate, isVibrationOn } from "../haptics/vibration";
+import { canFeel, isVibrationOn } from "../haptics/vibration";
 import { useControls } from "../input/useControls";
 import { type Helmet, useHelmet } from "../hud/useHelmet";
 import { pressSeatKey } from "../seat/seatKeys";
@@ -96,7 +96,7 @@ const VibrationKey: FC = () => {
     useCallback(() => useControls.setState({ isVibrationOn: !isOn }), [isOn]),
   );
 
-  if (!canVibrate() && !canTick()) return null;
+  if (!canFeel()) return null;
 
   return (
     <button
