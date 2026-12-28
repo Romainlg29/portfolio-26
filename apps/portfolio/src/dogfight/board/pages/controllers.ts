@@ -7,6 +7,8 @@ const CONTROLLERS: readonly BoardEntry[] = [
   { name: "Throttle, rudder", value: "Left stick" },
   { name: "Gun", value: "Right trigger" },
   { name: "Missile", value: "A" },
+  { name: "Watch the missile", value: "A, held" },
+  { name: "Put its picture away", value: "Touch it, trigger" },
   { name: "Other missile", value: "B" },
   { name: "See through the jet", value: "B, held" },
   { name: "Flares", value: "X" },

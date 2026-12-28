@@ -36,6 +36,14 @@ type Pointer = {
   /** Where that is written, frame after frame */
   readonly found: Reached;
   name: string | null;
+  /** Whether it is on the missile's picture, to put it away */
+  isOnPicture: boolean;
+};
+
+/** What a hand can put away. */
+export type ReachedPicture = {
+  distanceAlong: (ray: Raycaster) => number | null;
+  close: () => void;
 };
 
 /** A hand that squeezes its grip flies with it, and reaches for nothing. */
@@ -80,6 +88,7 @@ const tick = ({ gamepad }: XRInputSource): void => {
  */
 export class Pointers extends Group {
   protected readonly _session: XRSession;
+  protected readonly _picture: ReachedPicture;
   protected readonly _pointers: readonly Pointer[];
   protected readonly _geometry = new BoxGeometry(1, 1, 1).translate(0, 0, -0.5);
   protected readonly _material = new MeshBasicMaterial({
@@ -91,9 +100,10 @@ export class Pointers extends Group {
   protected _cockpit: CockpitHand | null = null;
   protected _isMenu = false;
 
-  constructor(session: XRSession) {
+  constructor(session: XRSession, picture: ReachedPicture) {
     super();
     this._session = session;
+    this._picture = picture;
     this._pointers = [0, 1].map(() => {
       const ray = new Mesh(this._geometry, this._material);
 
@@ -108,6 +118,7 @@ export class Pointers extends Group {
         reached: null,
         found: createReached(),
         name: null,
+        isOnPicture: false,
       };
     });
     session.addEventListener("select", this._select);
@@ -169,7 +180,13 @@ export class Pointers extends Group {
       ({ source }) => source?.handedness === side,
     );
 
-    if (!this._cockpit || this._isMenu || !pointer?.reached) return false;
+    if (!this._cockpit || this._isMenu) return false;
+    if (pointer?.isOnPicture === true) {
+      if (!isSure) this._picture.close();
+
+      return true;
+    }
+    if (!pointer?.reached) return false;
     // What is guarded, and the handle, only by a trigger held on it
     if (isGuarded(pointer.reached) !== isSure) return false;
 
@@ -205,23 +222,48 @@ export class Pointers extends Group {
     isMenu: boolean,
   ): void {
     const { ray, source, found } = pointer;
+    const toPicture = isMenu || !cockpit ? null : this._toPicture(pointer);
     const isReaching =
       cockpit !== null &&
       source !== null &&
+      // It hangs before all that is of the cockpit
+      toPicture === null &&
       (isMenu
         ? cockpit.pointAlong(this._aimAlong(ray, Infinity), found)
         : canTouch(source) &&
           cockpit.reachAlong(this._aimAlong(ray, TOUCH_METERS), found));
 
     pointer.reached = isReaching ? found : null;
-    ray.visible = isReaching || (isMenu && source !== null);
-    ray.scale.z = isReaching ? found.distance : REACH_METERS;
+    pointer.isOnPicture = toPicture !== null;
+    this._showRay(pointer, toPicture, isMenu);
 
-    const name = nameOf(pointer.reached);
+    const name = pointer.isOnPicture ? "picture" : nameOf(pointer.reached);
 
     // A tick as the hand comes to something else
     if (source && name !== null && name !== pointer.name) tick(source);
     pointer.name = name;
+  }
+
+  /**
+   * How far the missile's picture is from a hand that is by it, or null.
+   * @hot
+   */
+  protected _toPicture({ ray, source }: Pointer): number | null {
+    if (!source || !canTouch(source)) return null;
+
+    return this._picture.distanceAlong(this._aimAlong(ray, TOUCH_METERS));
+  }
+
+  /** @hot */
+  protected _showRay(
+    { ray, source, reached }: Pointer,
+    toPicture: number | null,
+    isMenu: boolean,
+  ): void {
+    const meters = reached?.distance ?? toPicture;
+
+    ray.visible = meters !== null || (isMenu && source !== null);
+    ray.scale.z = meters ?? REACH_METERS;
   }
 
   /** A press of the trigger, or two fingertips of a bare hand together. */

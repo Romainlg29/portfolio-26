@@ -6,16 +6,18 @@ import {
   PlaneGeometry,
   Object3D,
   PerspectiveCamera,
+  Quaternion,
   Raycaster,
   SrcColorFactor,
   Vector3,
 } from "three";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { OWN_METERS } from "@/dogfight/clouds/cloudView";
 import type { HeadLook } from "@/dogfight/combat/HeadLook";
 import { SeatHand } from "@/dogfight/seat/SeatHand";
 import { NightSight } from "@/dogfight/vr/NightSight";
 import { ORDER } from "@/dogfight/vr/overlay";
+import { Pointers, type ReachedPicture } from "@/dogfight/vr/Pointers";
 import { CockpitAim, createReached } from "@/jet/cockpit/CockpitAim";
 import { controlNamed } from "@/jet/cockpit/controls";
 
@@ -56,6 +58,66 @@ describe("the night view in a headset", () => {
     expect(renderOrder).toBeLessThan(ORDER.blackout);
     expect(renderOrder).toBeLessThan(ORDER.visor);
     expect(renderOrder).toBeLessThan(ORDER.ray);
+  });
+});
+
+/** One hand held out along the nose, by a cockpit with nothing else in it. */
+const holdOutHand = (picture: ReachedPicture) => {
+  const cockpit = {
+    reachAlong: vi.fn<() => boolean>(() => false),
+    pointAlong: () => false,
+    lightReached: () => {},
+    pressReached: () => {},
+  };
+  const session = {
+    addEventListener: () => {},
+    inputSources: [
+      {
+        handedness: "right",
+        gamepad: { buttons: [{ value: 0 }, { value: 0 }] },
+      },
+    ],
+  };
+  const pointers = new Pointers(session as never, picture);
+
+  pointers.track(
+    {
+      getPose: () => ({
+        transform: { position: new Vector3(), orientation: new Quaternion() },
+      }),
+    } as never,
+    {} as never,
+  );
+  pointers.reach(cockpit, false);
+
+  return { pointers, cockpit };
+};
+
+describe("a hand on the missile's picture", () => {
+  it("puts it away, and presses nothing behind it", () => {
+    const close = vi.fn<() => void>();
+    const { pointers, cockpit } = holdOutHand({
+      distanceAlong: () => 0.1,
+      close,
+    });
+
+    expect(cockpit.reachAlong).not.toHaveBeenCalled();
+    expect(pointers.press("left", false)).toBe(false);
+    expect(close).not.toHaveBeenCalled();
+    expect(pointers.press("right", false)).toBe(true);
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("is on the cockpit where there is no picture", () => {
+    const close = vi.fn<() => void>();
+    const { pointers, cockpit } = holdOutHand({
+      distanceAlong: () => null,
+      close,
+    });
+
+    expect(cockpit.reachAlong).toHaveBeenCalled();
+    expect(pointers.press("right", false)).toBe(false);
+    expect(close).not.toHaveBeenCalled();
   });
 });
 

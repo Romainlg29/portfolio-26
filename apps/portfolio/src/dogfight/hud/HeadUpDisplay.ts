@@ -97,11 +97,11 @@ export class HeadUpDisplay {
 
     strain.advance(own, seconds);
 
-    const { watched } = combat.missileWatch;
+    const { ridden } = combat;
 
-    if (watched) {
+    if (ridden) {
       paintMissileView(scope, combat, view, {
-        watched,
+        watched: ridden,
         eye: camera.position,
         isCalm: this._isCalm,
       });

@@ -20,7 +20,7 @@ import { ORDER } from "./overlay";
  * an image tube has it. Not quite the page's picture, which also darkens what is
  * blue: a blend cannot weigh one colour by another.
  */
-const PHOSPHOR = new Color().setRGB(0.1, 0.9, 0.16);
+export const PHOSPHOR = new Color().setRGB(0.1, 0.9, 0.16);
 const DETAIL = 2;
 
 const eyes = new Vector3();

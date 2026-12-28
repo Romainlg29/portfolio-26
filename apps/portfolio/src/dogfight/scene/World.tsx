@@ -41,12 +41,7 @@ const useSeat = (dogfight: Dogfight) =>
       const chase = new MissileCamera((x, z) =>
         dogfight.rules.groundHeight(x, z),
       );
-      const { missileWatch, own } = dogfight.combat;
-      const chased = {
-        position: own.position,
-        velocity: own.velocity,
-        isOver: false,
-      };
+      const { combat } = dogfight;
 
       return {
         /** @hot */
@@ -55,13 +50,10 @@ const useSeat = (dogfight: Dogfight) =>
           seconds: number,
           eyeSeconds: number,
         ): void {
-          const { watched } = missileWatch;
+          const { ridden } = combat;
 
-          if (watched) {
-            chased.position = watched.missile.follower.position;
-            chased.velocity = watched.missile.follower.velocity;
-            chased.isOver = watched.endedSeconds !== null;
-            chase.place(camera, chased, own.position, seconds);
+          if (ridden) {
+            chase.watch(camera, ridden, combat.own.position, seconds);
 
             return;
           }
