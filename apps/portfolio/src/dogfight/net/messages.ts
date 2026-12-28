@@ -22,7 +22,23 @@ const motion = {
 };
 
 const missileKind = z.enum(["aam_long_range", "aam_short_range"]);
-const side = z.enum(["one", "two"]);
+
+/**
+ * The jets of a fight, in the order that the rules number them: `Side::ALL` in
+ * `crates/combat/src/fight.rs`. A fight between two has the first two.
+ */
+export const SIDES = [
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+] as const;
+
+const side = z.enum(SIDES);
 const weapon = z.enum(["gun", "longRange", "shortRange"]);
 const ending = z.enum([
   "shotDown",
@@ -133,10 +149,19 @@ const seenJet = z.object({
   }),
 });
 
+/** Among many: a jet beside the one that the visitor goes for. */
+const otherJet = z.extend(seenJet, {
+  /** Its place in `SIDES`, as its track has it */
+  id: z.number(),
+  isFriend: z.boolean(),
+});
+
 const seenMissile = z.object({
   id: z.number(),
   kind: missileKind,
   isYours: z.boolean(),
+  /** Of the visitor's team, and not their own. Only said when it is */
+  isFriend: z._default(z.boolean(), false),
   isGuided: z.nullable(z.boolean()),
   isBurning: z.boolean(),
   position: vector,
@@ -146,8 +171,9 @@ const seenMissile = z.object({
 /** Which sensor has a contact: by eye, radar, IRST, or the cameras all round. */
 const contactSource = z.enum(["eyes", "radar", "infrared", "das"]);
 
-/** What a pilot knows of the other jet, all sensors taken together. */
+/** What a pilot knows of another jet, all sensors taken together. */
 const sensorTrack = z.object({
+  /** The jet's place in `SIDES` */
   id: z.number(),
   /** Who has it now. None, while it is only remembered */
   sources: z.array(contactSource),
@@ -188,6 +214,8 @@ const sensors = z.object({
   tracks: z.array(sensorTrack),
   /** The track that a missile is locked on, or a lock is being built on */
   selectedTrackId: z.nullable(z.number()),
+  /** The track that the pilot goes for, whether or not a lock is being built */
+  targetId: z._default(z.nullable(z.number()), null),
   radarWarnings: z.array(radarWarning),
   missileWarnings: z.array(missileWarning),
 });
@@ -197,6 +225,7 @@ const NO_SENSORS: z.infer<typeof sensors> = {
   radar: { mode: "search", rangeMeters: 0, reachRadians: 0 },
   tracks: [],
   selectedTrackId: null,
+  targetId: null,
   radarWarnings: [],
   missileWarnings: [],
 };
@@ -223,7 +252,12 @@ const view = {
   /** From a server that still holds fire by a clock, in place of the above */
   holdSeconds: z.optional(z.nullable(z.number())),
   you: ownJet,
+  /** The jet that the visitor goes for, while a sensor has it */
   foe: z.nullable(seenJet),
+  /** All others that a sensor has, and those of the visitor's team */
+  others: z._default(z.array(otherJet), () => []),
+  /** How the visitor's jet was lost, while the others go on */
+  fallen: z._default(z.nullable(ending), null),
   missiles: z.array(seenMissile),
   sensors: z._default(sensors, () => structuredClone(NO_SENSORS)),
 };
@@ -251,6 +285,14 @@ const event = z.discriminatedUnion("type", [
     hasHit: z.boolean(),
   }),
   z.object({ type: z.literal("targetDowned") }),
+  /** Among many: one is out, and the others go on */
+  z.object({
+    type: z.literal("downed"),
+    side,
+    ending,
+    /** Who hit it last */
+    by: z.nullable(side),
+  }),
 ]);
 
 const pilot = z.object({
@@ -359,6 +401,7 @@ export type RadarWarning = z.infer<typeof radarWarning>;
 export type MissileWarning = z.infer<typeof missileWarning>;
 export type Side = z.infer<typeof side>;
 export type SeenJet = z.infer<typeof seenJet>;
+export type OtherJet = z.infer<typeof otherJet>;
 export type MissileKind = z.infer<typeof missileKind>;
 export type Skill = "rookie" | "veteran" | "ace" | "ai";
 /** What there is to do in the playground: nothing but flying, or a target. */
@@ -399,6 +442,8 @@ export type PilotMessage =
     }
   /** The helmet lock is pressed. `look` is the head's direction in the world */
   | { type: "lock"; look?: [number, number, number] }
+  /** Goes for another jet, by the `id` of its track */
+  | { type: "select"; id: number }
   | {
       type:
         | "cancel"

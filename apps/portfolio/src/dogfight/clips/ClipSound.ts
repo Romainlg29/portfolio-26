@@ -87,6 +87,7 @@ export class ClipSound {
         this.blowUp(at);
         break;
       case "chaffReleased":
+      case "downed":
     }
   }
 

@@ -83,6 +83,10 @@ pub enum FromPilot {
         /// The head's direction along the world's axes. Without one, the nose's
         look: Option<[f32; 3]>,
     },
+    /// Goes for another jet, by the number that its track has
+    Select {
+        id: u32,
+    },
     /// Gives up the fight
     Leave,
     /// From a page that has nothing else to say, so that the line stays open

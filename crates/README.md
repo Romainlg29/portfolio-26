@@ -171,6 +171,31 @@ A bot in BVR (`bot/beyond.rs`) flies to what its sensors tell, launches from a s
 farthest that a missile locks, then turns off to the side while its radar guides it, and
 goes low and square to a missile that comes. A rookie does neither of the last two.
 
+## Among many
+
+`fight/group.rs` has up to eight jets in one fight, each for itself or in teams. No room
+opens one yet: only `Fight::among` does.
+
+- **Sides:** each jet has a number, from `one` to `eight`, and a team goes by the first of its
+  jets. Between two, that is the jet itself, so an outcome's `winner` means the same.
+- **The end:** who is lost stays out, and the last team with a jet in the air wins. It lasts
+  10 minutes at most. Then the team with the most jets left wins, and among those the one that
+  has taken the least damage, for which a jet that is lost counts whole.
+- **The start:** the teams stand all round the middle, noses to it, those of one team abreast.
+  Where fire is held, the first two enemies who pass each other free it for all.
+- **The target:** each pilot goes for one jet, and `foe`, the lock and every launch are about
+  that one. `select { id }` takes another that there is a track of, and drops the lock. So
+  does the helmet lock on another one in its circle. One is only chosen for the pilot while
+  there is no track of their own. A missile stays with the jet that it was launched at.
+- **Friends:** those of one team always know where the others are, and there is no track of
+  them. Rounds go by them, and no warning tells of their missiles. But who flies into a friend
+  is lost with them.
+- **Bots** change over to a jet that is far easier to get at, unless they are locked on
+  (`bot/target.rs`).
+
+Measured with eight bots: 40 to 100 µs for a step, so a fight takes some half a percent of a
+core, and 2.5 to 4 kB for a view.
+
 ## Four skies
 
 `sky.rs` has what a fight is flown under: `day`, `night`, `storm` or `nightStorm`. It is the
@@ -229,9 +254,8 @@ the ground.
 - **Tracks:** all sensors make one track of a jet. When the last loses it, the track flies on
   as it was for 10 s, with no `sources` and a growing `ageSeconds`.
 - **Selected track:** `selectedTrackId` is the one a lock is being built or held on, by the
-  helmet or the nose. There
-  are only ever two jets in a fight, so there is nothing to select between, and no data link
-  as there are no teams.
+  helmet or the nose, and `targetId` the one that the pilot goes for, with a lock or without.
+  A track's `id` is the number of its jet, from 0.
 - `foe` in a view is the jet itself, for the page to draw. It is `null` while only its
   direction is known. A missile that comes is in `missiles`, with its place, within 8 km, and
   before that only in `missileWarnings`.
@@ -409,6 +433,18 @@ JSON over `/v1/play`. `protocol.rs` is the truth of it.
 | `lock { look }`                                                                                          | The helmet lock, see "Locking". `look` is the head's direction `[x, y, z]`, or left out                                                                   |
 | `subscribe { endpoint, frequency }`, `unsubscribe { endpoint }`                                          | Notices, at that address of a push service, `eachTime`, `hourly` or `daily`                                                                               |
 | `here`                                                                                                   | Once a minute, if there is nothing else, or it is cut off                                                                                                 |
+| The page says                                                                                            | What for                                                                                                                                                  |
+| -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------       |
+| `hello { token }`                                                                                        | First, with `null` for somebody new                                                                                                                       |
+| `queue`, `host`, `train { skill }`, `join { code }`, each `{ loadout }`                                  | `skill` is `rookie`, `veteran` or `ace`. All but `join` take a `battle`, `dogfight` without one. `host` and `train` take a `sky`, `day` without one       |
+| `cancel`                                                                                                 | Neither waits nor hosts any more                                                                                                                          |
+| `ready`                                                                                                  | It can show the fight, which begins 4 s after both can                                                                                                    |
+| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring, isLimiterOff }`                      | One for each step that the page flies, sixty a second                                                                                                     |
+| `switchWeapon`, `launch`, `releaseDecoy`, `releaseChaff`, `switchRadar`, `putOutFire`, `leave`, `rename` | `releaseDecoy` lets a flare go, `putOutFire` shuts down the engine that burns                                                                             |
+| `lock { look }`                                                                                          | The helmet lock, see "Locking". `look` is the head's direction `[x, y, z]`, or left out                                                                   |
+| `select { id }`                                                                                          | Goes for another jet, see "Among many"                                                                                                                    |
+| `subscribe { endpoint, frequency }`, `unsubscribe { endpoint }`                                          | Notices, at that address of a push service, `eachTime`, `hourly` or `daily`                                                                               |
+| `here`                                                                                                   | Once a minute, if there is nothing else, or it is cut off                                                                                                 |
 
 `loadout` is `{ assignment, arePylonsFitted }` as the site saves it in `jet-loadout`;
 without one the jet has the `air` preset. A rack is named after its store, as
@@ -428,6 +464,9 @@ them over some tenths of a second.
 | `events { events }`                                                             | `launched`, `decoyReleased`, `chaffReleased`, `hit`, `missileEnded` |
 | `opponentAway { isAway }`, `ended { score, ending, rating }`                    |                                                                     |
 | `refused { reason }`, `closing`                                                 | A fight that a restart of the server ends does not count            |
+
+Among many a view also has `others`, each a jet as `foe` with its `id` and `isFriend`, and
+`fallen` once the own jet is lost. `downed { side, ending, by }` is one more event there.
 
 The world is three.js's: metres, y up, a jet along its own -z, attitudes as x, y, z, w.
 
@@ -457,6 +496,8 @@ that was cut short, whose `ending` is then null. None is ever deleted.
   same fly it again. Some 200 kB a minute, and 20 minutes at most. A press of the helmet lock
   is one more kind of input: recordings from before it still read, and a server from before it
   refuses one that has it, as no recording.
+- **Among many** the file is of version 3, as its sides take more bits. One between two is
+  still of version 2.
 - **The server** keeps `flights/<id>.flight` in `DATA_DIR`, and who flew it in the table
   `flights` of `pilots.db`.
 - **A page** flies training by itself. It keeps the last flights in the browser, and sends

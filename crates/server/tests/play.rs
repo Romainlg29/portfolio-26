@@ -493,7 +493,7 @@ async fn a_fight_can_be_seen_again_by_both() {
     let recording = Recording::read(&bytes).unwrap();
     assert!(recording.frames() > 0);
     assert_eq!(recording.header.winner, Some(Side::One));
-    assert_eq!(recording.fly_again(|_| {}).outcome().unwrap().winner, Some(Side::One));
+    assert_eq!(recording.fly_again(|_| {}).unwrap().outcome().unwrap().winner, Some(Side::One));
 
     for unknown in ["999", "-1"] {
         assert!(server.get(&format!("/v1/flights/{unknown}")).await.starts_with("HTTP/1.1 404"));

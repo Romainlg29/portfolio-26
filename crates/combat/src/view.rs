@@ -1,10 +1,10 @@
 //! What one pilot is told of the fight, some twenty times a second. The other jet is
 //! only in it while something aboard sees it.
 use crate::airframe::{Airframe, PARTS, SYSTEMS};
-use crate::fight::{Combatant, Fight, LaunchRefusal, LockOn, Phase, Side};
+use crate::fight::{Combatant, Ending, Fight, LaunchRefusal, LockOn, Phase, Side};
 use crate::jet::{Jet, Surfaces};
 use crate::loadout::{Hardpoint, Load, MissileKind};
-use crate::picture::Picture;
+use crate::picture::{Picture, Track};
 use crate::sensors::{Sight, tuning};
 use crate::sky::Sky;
 use glam::{Quat, Vec3};
@@ -32,8 +32,14 @@ pub struct View {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wind_seed: Option<u32>,
     pub you: OwnJet,
-    /// The other jet itself, while a sensor also knows how far off it is
+    /// The jet that its pilot goes for, while a sensor also knows how far off it is
     pub foe: Option<SeenJet>,
+    /// Among many: all other jets that a sensor has so, and those of the own team
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub others: Vec<OtherJet>,
+    /// Among many: how the own jet was lost, while the others go on
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fallen: Option<Ending>,
     pub missiles: Vec<SeenMissile>,
     pub sensors: Picture,
 }
@@ -186,12 +192,26 @@ pub struct SeenJet {
     pub seen_by: Sight,
 }
 
+/// Beside the one that the pilot goes for.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OtherJet {
+    /// The number of its side, as its track has it
+    pub id: u32,
+    pub is_friend: bool,
+    #[serde(flatten)]
+    pub jet: SeenJet,
+}
+
 #[derive(Clone, Copy, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SeenMissile {
     pub id: u32,
     pub kind: MissileKind,
     pub is_yours: bool,
+    /// Of the own team, and not one's own
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub is_friend: bool,
     /// Whether it still has its target. Of the other's one only sees that it comes
     pub is_guided: Option<bool>,
     /// Its motor runs, and leaves smoke
@@ -202,10 +222,16 @@ pub struct SeenMissile {
     pub velocity: Vec3,
 }
 
+impl View {
+    /// What is known of the jet that the pilot goes for.
+    pub fn target_track(&self) -> Option<&Track> {
+        self.sensors.tracks.iter().find(|track| Some(track.id) == self.sensors.target_id)
+    }
+}
+
 impl Fight {
     pub fn view(&self, side: Side) -> View {
         let you = &self.combatants[side as usize];
-        let foe = &self.combatants[side.other() as usize];
         let (phase, seconds) = match self.phase() {
             Phase::Waiting { seconds } => (PhaseName::Waiting, seconds),
             Phase::Countdown { seconds_left } => (PhaseName::Countdown, seconds_left),
@@ -217,6 +243,7 @@ impl Fight {
             .iter()
             .filter(|missile| {
                 missile.by == side
+                    || self.is_friend(missile.by, side)
                     || you.picture.has_in_sight(missile.id)
                         && missile.position.distance(you.jet.position) < MISSILE_SEEN_METERS
             })
@@ -224,6 +251,7 @@ impl Fight {
                 id: missile.id,
                 kind: missile.kind,
                 is_yours: missile.by == side,
+                is_friend: missile.by != side && self.is_friend(missile.by, side),
                 is_guided: (missile.by == side).then_some(missile.is_guided),
                 is_burning: missile.is_burning(),
                 position: missile.position,
@@ -239,19 +267,48 @@ impl Fight {
             sky: self.sky(),
             wind_seed: self.winds().map(|winds| winds.seed()),
             you: self.own_jet(side),
-            foe: you.sight.has_range.then(|| SeenJet {
-                motion: (&foe.jet).into(),
-                health: foe.health,
-                airframe: foe.jet.airframe.0,
-                damage: Damage::of(foe),
-                is_firing: self.is_firing(side.other()),
-                is_bay_open: foe.is_bay_open(),
-                wing_stores: foe.loadout.wing_stores(),
-                seen_by: you.sight,
-            }),
+            foe: you.sight.has_range.then(|| self.seen_jet(you.target, you.sight)),
+            others: self.other_jets(side),
+            fallen: you.fallen,
             missiles,
             sensors: you.picture.clone(),
         }
+    }
+
+    fn seen_jet(&self, side: Side, seen_by: Sight) -> SeenJet {
+        let combatant = &self.combatants[side as usize];
+
+        SeenJet {
+            motion: (&combatant.jet).into(),
+            health: combatant.health,
+            airframe: combatant.jet.airframe.0,
+            damage: Damage::of(combatant),
+            is_firing: self.is_firing(side),
+            is_bay_open: combatant.is_bay_open(),
+            wing_stores: combatant.loadout.wing_stores(),
+            seen_by,
+        }
+    }
+
+    /// Those of one team tell each other where they are, and whoever is lost only watches.
+    fn other_jets(&self, side: Side) -> Vec<OtherJet> {
+        let you = &self.combatants[side as usize];
+
+        self.flying()
+            .filter(|other| *other != side)
+            .filter_map(|other| {
+                let is_friend = self.is_friend(side, other);
+                let sight = you.sights[other as usize];
+                let is_target = other == you.target && sight.has_range;
+                let is_told = is_friend || you.fallen.is_some() || sight.has_range;
+
+                (is_told && !is_target).then(|| OtherJet {
+                    id: other as u32,
+                    is_friend,
+                    jet: self.seen_jet(other, sight),
+                })
+            })
+            .collect()
     }
 }
 

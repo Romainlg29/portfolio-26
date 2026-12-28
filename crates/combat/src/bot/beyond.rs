@@ -65,7 +65,7 @@ pub(super) fn course(view: &View, side: Side, habits: &Habits) -> Option<Vec3> {
         return Some(notch(own, missile));
     }
 
-    let Some(track) = view.sensors.tracks.first() else {
+    let Some(track) = view.target_track() else {
         return Some(cruise(own, search(view, side)));
     };
 

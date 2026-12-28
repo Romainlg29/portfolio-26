@@ -105,6 +105,11 @@ impl Mind {
         }
     }
 
+    /// Whether it chooses again in this step.
+    pub(super) fn is_due(&self) -> bool {
+        self.steps_to_choice == 0
+    }
+
     pub(super) fn remember(&mut self, view: &View) {
         if let Some(foe) = &view.foe {
             self.seen = Some((foe.motion.position, foe.motion.velocity));
@@ -124,7 +129,7 @@ impl Mind {
             return (foe.motion.position - own.position).normalize_or(Vec3::NEG_Z);
         }
 
-        if let Some(track) = view.sensors.tracks.first() {
+        if let Some(track) = view.target_track() {
             return track.direction.normalize_or(Vec3::NEG_Z);
         }
 
@@ -163,7 +168,7 @@ impl Mind {
 pub(super) fn is_beyond_sight(view: &View, battle: Battle) -> bool {
     let meters = match &view.foe {
         Some(foe) => Some(foe.motion.position.distance(view.you.motion.position)),
-        None => view.sensors.tracks.first().and_then(|track| track.range_meters),
+        None => view.target_track().and_then(|track| track.range_meters),
     };
 
     battle == Battle::Bvr && meters.is_none_or(|meters| meters >= NEAR_METERS)
@@ -322,7 +327,7 @@ impl Bot {
         told.all(heading.turn(to_foe));
         told.one((own.attitude * Vec3::NEG_Z).dot(to_foe));
         told.flag(view.foe.is_some());
-        told.flag(view.foe.is_some() || !view.sensors.tracks.is_empty());
+        told.flag(view.foe.is_some() || view.target_track().is_some());
         told.one(mind.seconds_since_seen.min(30.0) / 30.0);
 
         match &view.foe {
