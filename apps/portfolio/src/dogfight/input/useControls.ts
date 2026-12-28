@@ -32,6 +32,8 @@ const saved = z.object({
   isLookUpInverted: orElse(z.boolean(), false),
   /** Else a mouse to the right looks right, and a finger pulls the picture */
   isLookAsideInverted: orElse(z.boolean(), false),
+  /** Null until it is chosen: it is then as the system asks for motion */
+  isVibrationOn: orElse(z.nullable(z.boolean()), null),
 });
 
 export type ControlSettings = Omit<z.infer<typeof saved>, "bindings"> & {
@@ -108,7 +110,13 @@ export const useControls = create<ControlsState>()((set) => ({
 }));
 
 useControls.subscribe((state) => {
-  const { bindings, mouseSpeed, isLookUpInverted, isLookAsideInverted } = state;
+  const {
+    bindings,
+    mouseSpeed,
+    isLookUpInverted,
+    isLookAsideInverted,
+    isVibrationOn,
+  } = state;
 
   try {
     localStorage.setItem(
@@ -118,6 +126,7 @@ useControls.subscribe((state) => {
         mouseSpeed,
         isLookUpInverted,
         isLookAsideInverted,
+        isVibrationOn,
       }),
     );
   } catch {

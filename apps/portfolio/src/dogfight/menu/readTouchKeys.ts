@@ -1,0 +1,83 @@
+import { isFireHeld } from "../combat/isFireHeld";
+import type { View } from "../net/messages";
+
+/** What a key says of what it fires. */
+export type KeyState =
+  /** It would go now, and is worth it */
+  | "ready"
+  /** There is some of it */
+  | "loaded"
+  /** Not now: nobody may fire, or the missile has no shot */
+  | "waiting"
+  | "empty";
+
+/** All that the keys under the thumbs show. */
+export type TouchKeys = Readonly<{
+  gun: KeyState;
+  rounds: number;
+  missile: KeyState;
+  missiles: number;
+  weapon: View["you"]["weapon"];
+  flares: number;
+  chaff: number;
+  /** From 0 to 1, in tenths */
+  lockProgress: number;
+  isOnFoe: boolean;
+  isRadarOn: boolean;
+  isLimiterOff: boolean;
+  throttlePercent: number;
+}>;
+
+type Read = {
+  view: Pick<View, "isFireHeld" | "holdSeconds" | "sensors"> & {
+    you: Pick<
+      View["you"],
+      | "stores"
+      | "weapon"
+      | "rounds"
+      | "decoys"
+      | "chaff"
+      | "lock"
+      | "lockOn"
+      | "launchRefusal"
+    >;
+  };
+  isSafe: boolean;
+  isOnFoe: boolean;
+  isLimiterOff: boolean;
+  throttle: number;
+};
+
+const countStores = (stores: View["you"]["stores"], kind: string): number =>
+  Object.values(stores).filter((store) => store === kind).length;
+
+export const readTouchKeys = ({
+  view,
+  isSafe,
+  isOnFoe,
+  isLimiterOff,
+  throttle,
+}: Read): TouchKeys => {
+  const { you, sensors } = view;
+  const missiles = countStores(you.stores, you.weapon);
+  const isHeld = isSafe || isFireHeld(view as View);
+  // An older server only says how far the lock is
+  const progress = you.lockOn?.progress ?? you.lock;
+  const isShot = you.launchRefusal === null && progress >= 1;
+
+  return {
+    gun: you.rounds === 0 ? "empty" : isHeld ? "waiting" : "loaded",
+    rounds: you.rounds,
+    missile: missiles === 0 ? "empty" : isHeld || !isShot ? "waiting" : "ready",
+    missiles,
+    weapon: you.weapon,
+    flares: you.decoys,
+    chaff: you.chaff,
+    lockProgress: Math.floor(Math.min(Math.max(progress, 0), 1) * 10) / 10,
+    isOnFoe,
+    isRadarOn:
+      sensors.radar.mode === "search" || sensors.radar.mode === "track",
+    isLimiterOff,
+    throttlePercent: Math.round(throttle * 100),
+  };
+};

@@ -357,22 +357,26 @@ const paintStores = (
   const { isPlayground, downed } = combat;
   const x = scope.middleX + columnEdge(scope);
   const count = countOf(you);
-  const rows: (readonly [string, boolean])[] = [
-    [`${WEAPONS[you.weapon]} ${count}`, count === 0],
-  ];
+  const rows: (readonly [string, boolean])[] = [];
+
+  // On a phone each count is on its own key, under the thumb
+  if (!scope.isCompact) {
+    rows.push([`${WEAPONS[you.weapon]} ${count}`, count === 0]);
+  }
 
   const locked = lockWords(you);
 
   if (locked !== null) rows.push([locked, false]);
-  // A phone has the rounds on its stores page: only a spent gun is said
-  if (!isAside && (!scope.isCompact || you.rounds === 0)) {
+  if (!isAside && !scope.isCompact) {
     rows.push([`GUN ${you.rounds}`, you.rounds === 0]);
   }
   // Wanted most while the pilot looks round at what comes
-  rows.push(
-    [`FLR ${you.decoys}`, you.decoys === 0],
-    [`CHF ${you.chaff}`, you.chaff === 0],
-  );
+  if (!scope.isCompact) {
+    rows.push(
+      [`FLR ${you.decoys}`, you.decoys === 0],
+      [`CHF ${you.chaff}`, you.chaff === 0],
+    );
+  }
   if (!isAside) {
     if (you.isBayOpen) rows.push(["BAY OPEN", false]);
     if (isPlayground && downed > 0) rows.push([`DOWN ${downed}`, false]);

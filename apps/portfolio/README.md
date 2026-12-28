@@ -532,6 +532,7 @@ README has the protocol.
 | `hud`     | The helmet's display, its cautions, and what the load does to the eyes     |
 | `sound`   | The engines, the air, the gun and the tones                                |
 | `board`   | The menu, as the cockpit's wide screen shows it                            |
+| `haptics` | What a phone's vibration tells the hand, and when                          |
 | `menu`    | What is still laid over the picture: a caption, a replay's bar, touch keys |
 | `notices` | Being told of who looks for a fight, with the page closed too              |
 | `vr`      | The seat, the visor, the hands and the menu for who wears a Meta Quest     |
@@ -756,13 +757,39 @@ A lock takes what a sensor has inside the circle on the visor, round where the
 head is turned, and keeps it while the sensor does (`crates/README.md`).
 
 On a screen that is touched there are a stick, a lever and keys for the gun,
-missile, lock, chaff, flares and looking at the other jet. All else is behind "More":
-the helmet's views, radar, the other missile, the angle limiter, fullscreen and
-the menu (`MoreDrawer`). A drag elsewhere pulls the picture along, up and down as
+missile, lock, chaff, flares and looking at the other jet, and one to watch a missile
+while one is in the air. All else is behind the key with three dots: the helmet's
+views, radar, the other missile, the angle limiter, vibration, fullscreen and the
+menu (`MoreDrawer`).
+
+- The gun and the missile are the largest and lie where the right thumb rests, the
+  others round them. No key ever moves or is taken away under a thumb. A key has a
+  picture and what is left (`TouchPicture`), its name is for readers. It is white
+  when it is on or ready, fills up while a lock is won, and is dim when it can do
+  nothing now (`readTouchKeys`).
+- A key acts as the finger comes down, once. A finger that lands between two keys
+  has the nearest (`nearestKey`), and not the picture behind. The thumb on the gun
+  can slide to look round while it fires. A thumb that only rests on the stick is
+  no tap on the cockpit (`meantTap`).
+
+A drag elsewhere pulls the picture along, up and down as
 sideways, as in the hangar's cockpit. On a phone's screen the display writes less
 (`Scope.isCompact`): speed, height, heading, clock, horizon, the chosen
 missile, flares and chaff, the target and the warnings. No compass tape, pitch
 ladder or launch scale.
+
+Where a browser lets a page vibrate (Android's, mostly), the phone does at a key, the
+gun, a launch, a missile coming, a hit, a hard turn or a stall, and a crash. `feels.ts`
+has the patterns, weakest first: a stronger one takes the place of a weaker, never
+the other way. `Vibrator` limits how often, and all of it stops with the picture
+paused or hidden, in a replay and in the menu. "Vibration" in the drawer turns it off,
+as it is at first for who asked for less motion.
+
+An iPhone has no such thing for a page. Its only tick is the system's own, when a real
+finger flips a real switch, so each key but the gun has a clear one in it
+(`TickSwitch`), hidden from readers. The key does not wait for it. Whether it ticks is
+up to the version of iOS, and it may not while another finger is down. Hits, launches,
+warnings and the gun can't be felt on an iPhone at all.
 
 A mouse only looks round (`MouseLook`): a click in a fight gives it to the
 picture (pointer lock), and it then turns the head as it moves, without a button
