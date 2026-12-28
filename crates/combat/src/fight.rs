@@ -1,5 +1,5 @@
-//! Two jets, one arena, and who is left. Whoever runs it hands in what the pilots do
-//! and calls `step`, sixty times for each second.
+//! Two jets or up to eight, one arena, and who is left. Whoever runs it hands in what the
+//! pilots do and calls `step`, sixty times for each second.
 use crate::airframe::{Airframe, Part, Strike};
 use crate::arms::Arms;
 use crate::battle::{Battle, Terms};
@@ -8,7 +8,7 @@ use crate::gun::{self, Round};
 use crate::jet::{Controls, Jet};
 use crate::loadout::{Hardpoint, Loadout, MissileKind, Station};
 use crate::missile::{Decoy, Fate, Missile, Traits};
-use crate::picture::{Picture, picture};
+use crate::picture::{Clear, Picture, Surroundings, picture};
 use crate::random::Random;
 use crate::rcs::GivenAway;
 use crate::recording::{Input, Recorder, numbers_of};
@@ -21,9 +21,11 @@ use glam::{Quat, Vec3};
 use libm::hypotf;
 use serde::{Deserialize, Serialize};
 
+mod group;
 mod lock;
 mod range;
 
+pub use group::{Entrant, Standing};
 pub use lock::{LaunchRefusal, LockBy, LockOn};
 
 pub const STEPS_PER_SECOND: u32 = 60;
@@ -67,15 +69,28 @@ const COLLISION_METERS: f32 = 10.0;
 pub enum Side {
     One,
     Two,
+    Three,
+    Four,
+    Five,
+    Six,
+    Seven,
+    Eight,
 }
 
-impl Side {
-    pub const BOTH: [Self; 2] = [Self::One, Self::Two];
+/// The most jets in one fight.
+pub const MOST_JETS: usize = Side::ALL.len();
 
+impl Side {
+    /// Of a fight between two
+    pub const BOTH: [Self; 2] = [Self::One, Self::Two];
+    pub const ALL: [Self; 8] =
+        [Self::One, Self::Two, Self::Three, Self::Four, Self::Five, Self::Six, Self::Seven, Self::Eight];
+
+    /// The other one of a fight between two.
     pub fn other(self) -> Self {
         match self {
             Self::One => Self::Two,
-            Self::Two => Self::One,
+            _ => Self::One,
         }
     }
 }
@@ -98,7 +113,7 @@ pub enum Phase {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Outcome {
-    /// Nobody, for a draw
+    /// Nobody, for a draw. A team goes by the first of its jets
     pub winner: Option<Side>,
     pub ending: Ending,
 }
@@ -164,11 +179,26 @@ pub enum Event {
         missile: u32,
         has_hit: bool,
     },
+    /// Among many: a jet is out, and the fight goes on without it
+    Downed {
+        side: Side,
+        ending: Ending,
+        /// Who hit it last, if anybody did
+        by: Option<Side>,
+    },
     /// On a range: the target is no more, and the next one is on its way
     TargetDowned,
 }
 
 pub(crate) struct Combatant {
+    /// The first jet of its team, which is itself for one who flies alone
+    pub team: Side,
+    /// How it was lost. Only among many, as a fight between two ends with that
+    pub fallen: Option<Ending>,
+    /// Who hit it last
+    pub hit_by: Option<Side>,
+    /// The one that its lock and its missiles are for
+    pub target: Side,
     pub jet: Jet,
     pub controls: Controls,
     /// The number of the last controls that were taken in
@@ -190,7 +220,10 @@ pub(crate) struct Combatant {
     pub lock_by: LockSensor,
     /// Its pilot chose the other jet with the helmet, so the nose need not point at it
     pub is_helmet_locked: bool,
+    /// Of its target
     pub sight: Sight,
+    /// Of each jet, by its number
+    pub sights: [Sight; MOST_JETS],
     /// What its pilot is told of others
     pub picture: Picture,
     pub seconds_outside: f32,
@@ -214,7 +247,7 @@ impl Combatant {
         // Nose to nose, one flying north and one flying south
         let (towards, attitude) = match side {
             Side::One => (1.0, Quat::IDENTITY),
-            Side::Two => (-1.0, Quat::from_rotation_y(std::f32::consts::PI)),
+            _ => (-1.0, Quat::from_rotation_y(std::f32::consts::PI)),
         };
         let position = Vec3::new(
             -START_METERS_ASIDE * towards,
@@ -228,6 +261,10 @@ impl Combatant {
         };
 
         Self {
+            team: side,
+            fallen: None,
+            hit_by: None,
+            target: side.other(),
             jet: Jet {
                 fuel_kilograms: fuel_of(&loadout, terms),
                 ..Jet::new(position, attitude, terms.start_speed)
@@ -246,6 +283,7 @@ impl Combatant {
             lock_by: LockSensor::of(weapon),
             is_helmet_locked: false,
             sight: Sight::default(),
+            sights: [Sight::default(); MOST_JETS],
             picture: Picture::default(),
             seconds_outside: 0.0,
             is_ready: false,
@@ -334,7 +372,10 @@ pub struct Fight {
     sky: Sky,
     /// Whether the air moves
     is_windy: bool,
-    pub(crate) combatants: [Combatant; 2],
+    /// By the number of their side
+    pub(crate) combatants: Vec<Combatant>,
+    /// More than two may be in it, and it goes on until one team is left
+    is_group: bool,
     pub(crate) missiles: Vec<Missile>,
     rounds: Vec<Round>,
     phase: Phase,
@@ -344,7 +385,7 @@ pub struct Fight {
     missiles_launched: u32,
     random: Random,
     ground: &'static Ground,
-    events: [Vec<Event>; 2],
+    events: [Vec<Event>; MOST_JETS],
     /// Set where one flies to get skill, and not against anyone
     range: Option<range::Range>,
     seed: u64,
@@ -367,7 +408,8 @@ impl Fight {
             battle,
             sky: Sky::default(),
             is_windy: false,
-            combatants: [Combatant::new(Side::One, one, terms), Combatant::new(Side::Two, two, terms)],
+            combatants: vec![Combatant::new(Side::One, one, terms), Combatant::new(Side::Two, two, terms)],
+            is_group: false,
             missiles: Vec::new(),
             rounds: Vec::new(),
             phase: Phase::Waiting { seconds: 0.0 },
@@ -428,10 +470,15 @@ impl Fight {
 
     /// Keeps all of it, from here on: to be asked for before anything else happens.
     pub fn recorded(mut self) -> Self {
-        let loadouts = self.combatants.each_ref().map(|combatant| combatant.loadout.clone());
+        let loadouts = self.combatants.iter().map(|combatant| combatant.loadout.clone()).collect();
+        let teams = if self.is_group {
+            self.combatants.iter().map(|combatant| combatant.team).collect()
+        } else {
+            Vec::new()
+        };
         let range_has_targets = self.range.as_ref().map(range::Range::has_targets);
         let mut recorder =
-            Recorder::new(self.battle, self.seed, loadouts, self.is_fire_held, range_has_targets);
+            Recorder::new(self.battle, self.seed, loadouts, teams, self.is_fire_held, range_has_targets);
         recorder.set_arms(&self.arms);
         recorder.set_sky(self.sky);
         recorder.set_wind(self.is_windy);
@@ -464,6 +511,7 @@ impl Fight {
             Input::SwitchRadar => self.switch_radar(side),
             Input::PutOutFire => self.put_out_fire(side),
             Input::HelmetLock { look } => self.press_helmet_lock(side, look),
+            Input::Select { target } => self.select(side, target),
             Input::Forfeit => self.forfeit(side),
         }
     }
@@ -471,13 +519,16 @@ impl Fight {
     /// A frame of the recording, if there is one.
     fn film(&mut self) {
         let Some(mut recorder) = self.recorder.take() else { return };
-        let jets = Side::BOTH.map(|side| {
-            let is_there = side == Side::One || self.has_target();
-            let combatant = &self.combatants[side as usize];
+        let jets: Vec<_> = self
+            .sides()
+            .map(|side| {
+                let combatant = &self.combatants[side as usize];
+                let is_there = combatant.fallen.is_none() && (side == Side::One || self.has_target());
 
-            numbers_of(combatant, recorder.initial(side), self.is_firing(side), is_there)
-        });
-        recorder.watch(self.steps, jets, &self.missiles, self.outcome());
+                numbers_of(combatant, recorder.initial(side), self.is_firing(side), is_there)
+            })
+            .collect();
+        recorder.watch(self.steps, &jets, &self.missiles, self.outcome());
         self.recorder = Some(recorder);
     }
 
@@ -501,6 +552,7 @@ impl Fight {
         let combatant = &self.combatants[side as usize];
 
         !self.is_fire_held
+            && combatant.fallen.is_none()
             && combatant.controls.is_firing
             && combatant.rounds > 0
             && !combatant.jet.is_pilot_out()
@@ -560,7 +612,7 @@ impl Fight {
     /// Launches the chosen missile, once it is locked.
     pub fn launch(&mut self, side: Side) {
         self.note(side, Input::Launch);
-        let may_fire = self.is_live() && !self.is_fire_held;
+        let may_fire = self.may_act(side) && !self.is_fire_held;
 
         if !may_fire || self.combatants[side as usize].jet.is_pilot_out() || !self.is_locked(side) {
             return;
@@ -601,7 +653,9 @@ impl Fight {
         let combatant = &self.combatants[side as usize];
         self.missiles_launched += 1;
         let traits = self.arms.traits(kind);
-        let missile = Missile::launch(self.missiles_launched, kind, side, &combatant.jet, station, traits);
+        let mut missile =
+            Missile::launch(self.missiles_launched, kind, side, &combatant.jet, station, traits);
+        missile.target = combatant.target;
         let event = Event::Launched { by: side, missile: missile.id, weapon: kind.into() };
         self.missiles.push(missile);
         self.tell_of(side, event);
@@ -610,7 +664,7 @@ impl Fight {
     /// Lets a flare go, against what flies by heat.
     pub fn release_decoy(&mut self, side: Side) {
         self.note(side, Input::ReleaseDecoy);
-        let is_live = self.is_live();
+        let is_live = self.may_act(side);
         let combatant = &mut self.combatants[side as usize];
 
         if !is_live
@@ -624,7 +678,7 @@ impl Fight {
         combatant.decoys -= 1;
         combatant.seconds_to_decoy = SECONDS_BETWEEN_DECOYS;
 
-        for missile in self.missiles.iter_mut().filter(|missile| missile.by != side) {
+        for missile in self.missiles.iter_mut().filter(|missile| missile.target == side) {
             missile.meet_decoy(Decoy::Flare, &combatant.jet, &mut self.random);
         }
 
@@ -634,7 +688,7 @@ impl Fight {
     /// Lets a bundle of chaff go, against radars and what they guide.
     pub fn release_chaff(&mut self, side: Side) {
         self.note(side, Input::ReleaseChaff);
-        let is_live = self.is_live();
+        let is_live = self.may_act(side);
         let combatant = &mut self.combatants[side as usize];
 
         if !is_live
@@ -649,16 +703,19 @@ impl Fight {
         combatant.seconds_to_chaff = SECONDS_BETWEEN_DECOYS;
         let jet = combatant.jet;
 
-        for missile in self.missiles.iter_mut().filter(|missile| missile.by != side) {
+        for missile in self.missiles.iter_mut().filter(|missile| missile.target == side) {
             missile.meet_decoy(Decoy::Chaff, &jet, &mut self.random);
         }
 
-        let hunter = &mut self.combatants[side.other() as usize];
-        let along = (jet.position - hunter.jet.position).normalize_or_zero();
-        let is_beside = jet.velocity.normalize_or_zero().dot(along).abs() < BEAM_SHARE;
+        for hunter in self.enemies(side) {
+            let hunter = &mut self.combatants[hunter as usize];
+            let along = (jet.position - hunter.jet.position).normalize_or_zero();
+            let is_beside = jet.velocity.normalize_or_zero().dot(along).abs() < BEAM_SHARE;
+            let is_by_radar = hunter.target == side && hunter.lock_by == LockSensor::Radar;
 
-        if hunter.lock_by == LockSensor::Radar && is_beside && self.random.happens(CHAFF_BREAKS_LOCK) {
-            hunter.lock = 0.0;
+            if is_by_radar && is_beside && self.random.happens(CHAFF_BREAKS_LOCK) {
+                hunter.lock = 0.0;
+            }
         }
 
         self.tell_of(side, Event::ChaffReleased { by: side });
@@ -674,7 +731,7 @@ impl Fight {
     /// Shuts down the engine that burns, and puts its fire out.
     pub fn put_out_fire(&mut self, side: Side) {
         self.note(side, Input::PutOutFire);
-        let is_live = self.is_live();
+        let is_live = self.may_act(side);
         let combatant = &mut self.combatants[side as usize];
 
         if is_live && !combatant.jet.is_pilot_out() {
@@ -682,9 +739,13 @@ impl Fight {
         }
     }
 
-    /// Ends the fight for the other one.
+    /// Ends the fight for the other one. Among many it goes on, without who gives up.
     pub fn forfeit(&mut self, side: Side) {
         self.note(side, Input::Forfeit);
+
+        if self.is_group {
+            return self.give_up(side);
+        }
         if self.outcome().is_none() {
             self.phase = Phase::Over(Outcome { winner: Some(side.other()), ending: Ending::Forfeited });
         }
@@ -695,17 +756,19 @@ impl Fight {
         std::mem::take(&mut self.events[side as usize])
     }
 
-    /// Tells whoever does something, and the other one if they can see it.
+    /// Tells whoever does something, and the others who can see it.
     fn tell_of(&mut self, side: Side, event: Event) {
         self.hear(event);
         self.events[side as usize].push(event);
 
-        if self.combatants[side.other() as usize].sight.eyes {
-            self.events[side.other() as usize].push(event);
+        for (seer, events) in self.combatants.iter().zip(&mut self.events) {
+            if seer.sights[side as usize].eyes {
+                events.push(event);
+            }
         }
     }
 
-    fn tell_both(&mut self, event: Event) {
+    fn tell_all(&mut self, event: Event) {
         self.hear(event);
         self.events.iter_mut().for_each(|events| events.push(event));
     }
@@ -734,7 +797,7 @@ impl Fight {
                 self.phase = if seconds_left > STEP_SECONDS {
                     Phase::Countdown { seconds_left: seconds_left - STEP_SECONDS }
                 } else {
-                    Phase::Live { seconds_left: self.battle.terms().fight_seconds }
+                    Phase::Live { seconds_left: self.fight_seconds() }
                 };
             }
             Phase::Live { seconds_left } => {
@@ -765,7 +828,7 @@ impl Fight {
         let winds = self.winds();
         let seconds = self.steps as f32 * STEP_SECONDS;
 
-        for combatant in &mut self.combatants {
+        for combatant in self.combatants.iter_mut().filter(|combatant| combatant.fallen.is_none()) {
             let burden = combatant.loadout.burden(fuel_kilograms);
             let breeze = winds.map_or_else(Breeze::default, |winds| combatant.jet.breeze_in(&winds, seconds));
             combatant.jet.step_in(&breeze, &combatant.controls, &burden, STEP_SECONDS);
@@ -782,12 +845,10 @@ impl Fight {
 
         self.hold_until_merge();
 
-        let [one, two] = self.combatants.each_ref().map(|combatant| combatant.jet.position);
-        // The same both ways, and the dearest of all that is worked out here
-        let is_in_clear = self.ground.is_clear(one, two);
+        let clear = self.find_clear();
 
-        for side in Side::BOTH {
-            self.watch(side, is_in_clear);
+        for side in self.flying() {
+            self.watch(side, &clear);
             self.release_from_bay(side);
             self.fire(side);
         }
@@ -795,11 +856,34 @@ impl Fight {
         self.step_missiles();
         self.step_rounds();
 
-        for side in Side::BOTH {
-            let [you, foe] = [side, side.other()].map(|side| &self.combatants[side as usize]);
-            let known = picture(side, you, foe, &self.missiles, is_in_clear, self.ground, self.sky);
-            self.combatants[side as usize].picture = known;
+        for side in self.flying() {
+            let surroundings = Surroundings {
+                combatants: &self.combatants,
+                missiles: &self.missiles,
+                clear: &clear[side as usize],
+                ground: self.ground,
+                sky: self.sky,
+            };
+            self.combatants[side as usize].picture = picture(side, &surroundings);
+            self.mind_target(side);
         }
+    }
+
+    /// Between which of the jets nothing stands. It is the same both ways, and the dearest
+    /// of all that is worked out in a step.
+    fn find_clear(&self) -> Clear {
+        let mut clear = Clear::default();
+
+        for one in self.flying() {
+            for two in self.flying().filter(|two| *two as usize > one as usize) {
+                let [from, to] = [one, two].map(|side| self.combatants[side as usize].jet.position);
+                let is_clear = self.ground.is_clear(from, to);
+                clear[one as usize][two as usize] = is_clear;
+                clear[two as usize][one as usize] = is_clear;
+            }
+        }
+
+        clear
     }
 
     fn hold_until_merge(&mut self) {
@@ -807,22 +891,39 @@ impl Fight {
             return;
         }
 
-        let [one, two] = self.combatants.each_ref().map(|combatant| &combatant.jet);
-        let away = two.position - one.position;
-        let is_drawing_apart = away.dot(two.velocity - one.velocity) > 0.0;
-        let have_passed = is_drawing_apart && away.length() < PASS_METERS;
+        // Among many, the first two who pass free it for all
+        let have_passed = self.flying().any(|side| {
+            let one = &self.combatants[side as usize].jet;
+
+            self.enemies(side).any(|enemy| {
+                let two = &self.combatants[enemy as usize].jet;
+                let away = two.position - one.position;
+                let is_drawing_apart = away.dot(two.velocity - one.velocity) > 0.0;
+
+                is_drawing_apart && away.length() < PASS_METERS
+            })
+        });
 
         self.is_fire_held = !have_passed;
     }
 
     /// What a side sees now, and how far that takes its lock.
-    fn watch(&mut self, side: Side, is_in_clear: bool) {
-        let other = &self.combatants[side.other() as usize];
-        let (jet, given_away) = (other.jet, other.given_away());
+    fn watch(&mut self, side: Side, clear: &Clear) {
+        let you = &self.combatants[side as usize];
+        let mut sights = [Sight::default(); MOST_JETS];
+
+        for other in self.flying().filter(|other| *other != side) {
+            let combatant = &self.combatants[other as usize];
+            let is_in_clear = clear[side as usize][other as usize];
+            let seen = Seen { jet: &combatant.jet, given_away: combatant.given_away(), is_in_clear };
+            sights[other as usize] = look(&you.jet, you.is_radar_on, &seen, self.ground, self.sky);
+        }
+
+        let target = self.combatants[you.target as usize].jet;
         let combatant = &mut self.combatants[side as usize];
-        let seen = Seen { jet: &jet, given_away, is_in_clear };
-        combatant.sight = look(&combatant.jet, combatant.is_radar_on, &seen, self.ground, self.sky);
-        combatant.follow_lock(&jet, self.arms.traits(combatant.weapon));
+        combatant.sights = sights;
+        combatant.sight = sights[combatant.target as usize];
+        combatant.follow_lock(&target, self.arms.traits(combatant.weapon));
     }
 
     fn fire(&mut self, side: Side) {
@@ -844,8 +945,10 @@ impl Fight {
         missiles.retain_mut(|missile| {
             // Too fast for any gust to matter
             missile.wind = winds.map_or(Vec3::ZERO, |winds| winds.steady(missile.position.y));
-            let target = missile.by.other();
-            let is_target_seen = self.combatants[missile.by as usize].sight.is_seen_for(missile.kind);
+            let target = missile.target;
+            let guide = &self.combatants[missile.by as usize];
+            let is_target_seen =
+                guide.fallen.is_none() && guide.sights[target as usize].is_seen_for(missile.kind);
             let target_jet = &self.combatants[target as usize].jet;
             let fate = missile.step(target_jet, is_target_seen, self.ground, self.sky, STEP_SECONDS);
 
@@ -857,7 +960,7 @@ impl Fight {
                 let Traits { damage, lethal_meters, .. } = missile.traits;
                 let before = jet.airframe;
                 let strike = jet.airframe.blast(at, damage, lethal_meters, random);
-                self.hit(target, missile.kind.into(), &before, strike);
+                self.hit(target, missile.by, missile.kind.into(), &before, strike);
             }
 
             let is_flying = matches!(fate, Fate::Flies);
@@ -883,15 +986,17 @@ impl Fight {
         let mut rounds = std::mem::take(&mut self.rounds);
 
         rounds.retain_mut(|round| {
-            let target = round.by.other();
-            let jet = &mut self.combatants[target as usize].jet;
+            round.step(STEP_SECONDS);
 
-            if let Some(way) = round.step(jet, STEP_SECONDS) {
+            // It goes by those of its own team
+            for target in self.enemies(round.by) {
+                let jet = &mut self.combatants[target as usize].jet;
+                let Some(way) = round.way_by(jet, STEP_SECONDS) else { continue };
                 let [from, to] = way.map(|place| jet.attitude.inverse() * place);
                 let before = jet.airframe;
 
                 if let Some(strike) = jet.airframe.shoot(from, to, self.arms.gun.damage) {
-                    self.hit(target, Weapon::Gun, &before, strike);
+                    self.hit(target, round.by, Weapon::Gun, &before, strike);
 
                     return false;
                 }
@@ -903,17 +1008,22 @@ impl Fight {
         self.rounds = rounds;
     }
 
-    fn hit(&mut self, on: Side, weapon: Weapon, before: &Airframe, strike: Strike) {
+    fn hit(&mut self, on: Side, by: Side, weapon: Weapon, before: &Airframe, strike: Strike) {
         let Strike { place, hull_damage: damage } = strike;
         let internal_kilograms = self.battle.terms().fuel_kilograms;
         let combatant = &mut self.combatants[on as usize];
         combatant.suffer(before, damage, &mut self.random);
         combatant.shed(internal_kilograms);
-        self.tell_both(Event::Hit { on, weapon, damage, place });
+        combatant.hit_by = Some(by);
+        self.tell_all(Event::Hit { on, weapon, damage, place });
     }
 
-    fn decide(&self) -> Option<Outcome> {
-        let [one, two] = &self.combatants;
+    fn decide(&mut self) -> Option<Outcome> {
+        if self.is_group {
+            return self.decide_group();
+        }
+
+        let [one, two] = &self.combatants[..] else { return None };
 
         if one.jet.position.distance(two.jet.position) < COLLISION_METERS {
             return Some(Outcome { winner: None, ending: Ending::Collided });
@@ -1008,7 +1118,7 @@ mod tests {
                 fight.step();
             }
 
-            let [one, two] = &mut fight.combatants;
+            let [one, two] = &mut fight.combatants[..] else { unreachable!() };
             one.jet.position = Vec3::new(0.0, 9_000.0, 4_000.0);
             two.jet.position = Vec3::new(0.0, 7_000.0, 0.0);
             let (kind, jet) = (MissileKind::ShortRange, one.jet);
@@ -1072,7 +1182,7 @@ mod tests {
     #[test]
     fn begins_the_same_for_both() {
         let fight = live();
-        let [one, two] = &fight.combatants;
+        let [one, two] = &fight.combatants[..] else { unreachable!() };
         assert_eq!(one.jet.position.y, two.jet.position.y);
         assert!((one.jet.position + two.jet.position).with_y(0.0).length() < 0.1);
         assert!((one.jet.velocity + two.jet.velocity).length() < 0.1);
@@ -1156,7 +1266,13 @@ mod tests {
         let mut fight = Fight::new([laden, Loadout::default()], 1);
         let before = fight.combatants[0].jet.airframe;
         fight.combatants[0].jet.airframe.wear_part(Part::LeftWing, 1.0);
-        fight.hit(Side::One, Weapon::ShortRange, &before, Strike { place: Vec3::ZERO, hull_damage: 55.0 });
+        fight.hit(
+            Side::One,
+            Side::Two,
+            Weapon::ShortRange,
+            &before,
+            Strike { place: Vec3::ZERO, hull_damage: 55.0 },
+        );
 
         let one = &fight.combatants[0];
         assert_eq!(one.loadout.stores().keys().collect::<Vec<_>>(), [&Hardpoint::LeftWing1]);
@@ -1183,7 +1299,7 @@ mod tests {
         fight.combatants[0].jet.airframe.wear_system(System::BodyTank, 0.8);
         run(&mut fight, 5.0);
         // Both burned the same
-        let [one, two] = fight.combatants.each_ref().map(|combatant| combatant.jet.fuel_kilograms);
+        let [one, two] = [0, 1].map(|index: usize| fight.combatants[index].jet.fuel_kilograms);
         assert!((90.0..110.0).contains(&(two - one)), "{one} {two}");
         assert_eq!(f64::from(one).round(), f64::from(fight.view(Side::One).you.fuel_kilograms).round());
         assert_eq!(fight.combatants[0].health, FULL_HEALTH, "a leak alone breaks nothing");
@@ -1231,7 +1347,7 @@ mod tests {
         assert!(fight.is_fire_held());
 
         run(&mut fight, 15.0);
-        let [one, two] = &fight.combatants;
+        let [one, two] = &fight.combatants[..] else { unreachable!() };
         assert!(one.jet.position.z < two.jet.position.z, "they are past each other");
         assert!(!fight.is_fire_held() && has_fired(&fight));
     }
@@ -1257,7 +1373,7 @@ mod tests {
     #[test]
     fn whoever_stays_away_from_the_merge_never_fires() {
         let mut fight = held(PASS_METERS * 2.0);
-        let places = fight.combatants.each_ref().map(|combatant| combatant.jet.position);
+        let places = [0, 1].map(|index: usize| fight.combatants[index].jet.position);
 
         // Far longer than two who fly at each other take to pass
         for _ in 0..STEPS_PER_SECOND * 120 {
@@ -1393,7 +1509,7 @@ mod tests {
     #[test]
     fn beyond_sight_they_begin_far_apart_and_free_to_fire() {
         let fight = Fight::of(Battle::Bvr, Default::default(), 1);
-        let [one, two] = fight.combatants.each_ref().map(|combatant| combatant.jet.position);
+        let [one, two] = [0, 1].map(|index: usize| fight.combatants[index].jet.position);
 
         assert!(one.distance(two) >= 80_000.0 && !fight.is_fire_held());
         assert!(!fight.combatants[0].is_outside(Battle::Bvr.terms().arena_meters));

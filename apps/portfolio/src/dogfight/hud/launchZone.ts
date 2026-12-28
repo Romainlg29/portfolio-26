@@ -6,8 +6,11 @@ type Bounds = { least: number; most: number; coneRadians: number };
 
 const BOUNDS: Readonly<Record<MissileKind, Bounds>> = {
   aam_long_range: { least: 600, most: 70_000, coneRadians: 1.05 },
-  aam_short_range: { least: 300, most: 5000, coneRadians: 1.2 },
+  aam_short_range: { least: 300, most: 35_000, coneRadians: Math.PI },
 };
+
+/** How much farther off what is straight behind has to be, as `BEHIND_METERS` there. */
+const BEHIND_METERS = 2200;
 
 /** What the scale shows over the farthest launch, as a share of it. */
 const OVER = 1.25;
@@ -43,12 +46,12 @@ type Aimed = {
   meters: number | null;
   /** From how far the missile gets to it, once that is worked out */
   reach: Readonly<Reach> | null;
-  sensors: Readonly<{ radar: boolean; infrared: boolean }>;
+  sensors: Readonly<{ radar: boolean; infrared: boolean; das: boolean }>;
 };
 
 /** By the bounds of a launch, which stay as they are however the jets fly. */
 const zoneOf = (
-  { least, most }: Bounds,
+  { least, most }: Pick<Bounds, "least" | "most">,
   meters: number | null,
 ): LaunchZone | null => {
   if (meters === null) return null;
@@ -60,6 +63,13 @@ const zoneOf = (
     most: most / top,
     target: Math.min(meters / top, 1),
   };
+};
+
+/** The nearest launch at what is so far off the nose. */
+const leastAt = ({ least }: Bounds, offNoseRadians: number): number => {
+  const behind = offNoseRadians / (Math.PI / 2) - 1;
+
+  return least + BEHIND_METERS * Math.min(Math.max(behind, 0), 1);
 };
 
 const cueOf = ({ meters, reach }: Pick<Aimed, "meters" | "reach">): Cue => {
@@ -80,7 +90,8 @@ export const launchOf = (
   aimed: Aimed,
   offNoseRadians: number,
 ): Launch => {
-  const { least, most, coneRadians } = BOUNDS[kind];
+  const { most, coneRadians } = BOUNDS[kind];
+  const least = leastAt(BOUNDS[kind], offNoseRadians);
   const { meters, sensors } = aimed;
   const refusalOf = (): Refusal | null => {
     if (meters !== null && meters < least) return "TOO CLOSE";
@@ -88,11 +99,11 @@ export const launchOf = (
     if (offNoseRadians > coneRadians) return "OFF AXIS";
     if (kind === "aam_long_range") return sensors.radar ? null : "NO RADAR";
 
-    return sensors.infrared ? null : "NO HEAT";
+    return sensors.infrared || sensors.das ? null : "NO HEAT";
   };
 
   return {
-    zone: zoneOf(BOUNDS[kind], meters),
+    zone: zoneOf({ least, most }, meters),
     cue: cueOf(aimed),
     refusal: refusalOf(),
   };

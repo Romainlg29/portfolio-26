@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 
 mod beyond;
 mod helmet;
+mod target;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -258,6 +259,9 @@ impl Bot {
         }
 
         if self.steps_to_thought == 0 {
+            if let Some(target) = target::better_target(&view) {
+                fight.select(self.side, target);
+            }
             self.course = self.think(&view, fight.battle());
             self.steps_to_thought = self.traits.steps_between_thoughts;
         }
@@ -319,7 +323,7 @@ impl Bot {
         }
 
         // Square to a missile that is nearly there, which is hardest to follow
-        if let Some(missile) = view.missiles.iter().find(|missile| !missile.is_yours)
+        if let Some(missile) = view.missiles.iter().find(|missile| !missile.is_yours && !missile.is_friend)
             && missile.position.distance(own.position) < FEARS_MISSILES_WITHIN_METERS
         {
             let across = missile.velocity.cross(Vec3::Y).normalize_or(Vec3::X);
@@ -452,6 +456,7 @@ impl Bot {
     fn is_hunted(&self, view: &View) -> bool {
         view.missiles.iter().any(|missile| {
             !missile.is_yours
+                && !missile.is_friend
                 && missile.position.distance(view.you.motion.position) < FEARS_MISSILES_WITHIN_METERS
         })
     }

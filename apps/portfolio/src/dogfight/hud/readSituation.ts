@@ -26,7 +26,7 @@ export type Target = {
   /** How fast that shrinks, metres a second */
   closing: number | null;
   /** Which sensors have it: each missile needs its own for a lock */
-  sensors: { radar: boolean; infrared: boolean };
+  sensors: { radar: boolean; infrared: boolean; das: boolean };
   /** Those sensors, in words */
   words: string;
   /** Since any sensor had it: where it is now is then a guess */
@@ -75,11 +75,11 @@ const remembered = ({ direction, rangeMeters, closingSpeed }: SensorTrack) => ({
 const targetUntold = (combat: Combat, view: View): Target | null => {
   if (!view.foe || view.sensors.radar.rangeMeters > 0) return null;
 
-  const { radar, infrared } = view.foe.seenBy;
+  const { radar, infrared, das } = view.foe.seenBy;
 
   return {
     ...seen(combat, true),
-    sensors: { radar, infrared },
+    sensors: { radar, infrared, das },
     words: "",
     ageSeconds: 0,
   };
@@ -98,6 +98,7 @@ const targetOf = (combat: Combat, view: View): Target | null => {
     sensors: {
       radar: sources.includes("radar"),
       infrared: sources.includes("infrared"),
+      das: sources.includes("das"),
     },
     words: sources.map((source) => SENSOR_WORDS[source]).join(" "),
     ageSeconds,

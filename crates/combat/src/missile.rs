@@ -6,18 +6,29 @@ use crate::ground::Ground;
 use crate::jet::Jet;
 use crate::loadout::{MissileKind, Station};
 use crate::random::Random;
-use crate::sensors::{is_in_notch, is_within};
+use crate::sensors::{heat, is_in_notch, is_within};
 use crate::sky::Sky;
 use glam::Vec3;
+use libm::{cosf, sinf};
+use std::f32::consts::{FRAC_PI_2, PI};
 
 /// It neither turns nor goes off until it is clear of its own jet.
 const ARMS_AFTER_SECONDS: f32 = 0.5;
+/// It turns round to what is behind its jet only once that is well behind it too.
+const TURNS_IN_AFTER_SECONDS: f32 = 0.8;
+/// How much nearer nothing can be launched at when it is straight behind: it would still be
+/// turning round as that flew past. From square to the nose on, it is ever more of this.
+const BEHIND_METERS: f32 = 2_200.0;
+/// How fast it swings its nose round as it does.
+const SWINGS_RADIANS_PER_SECOND: f32 = 5.0;
+/// Within this of straight behind, it turns round to the side.
+const RIGHT_BEHIND_RADIANS: f32 = 0.3;
+/// Launched at what is farther off its way than this, it first turns there as hard as it can.
+const TURNED_IN_RADIANS: f32 = 0.7;
 /// It is pushed down off its jet, and its motor waits until it is well below.
 const EJECTED_METERS_PER_SECOND: f32 = 8.0;
 /// How hard it turns with the line to its target.
 const NAVIGATION: f32 = 4.0;
-/// Slower than this it falls out of the fight.
-const LEAST_SPEED: f32 = 260.0;
 /// Of its force sideways, what a turn costs in drag when it is all that its fins can give.
 /// Half such a turn costs a quarter of that.
 const TURNING_DRAG_SHARE: f32 = 0.6;
@@ -60,12 +71,18 @@ pub struct Traits {
     /// press on its fins for that. It turns less with less.
     pub most_load_factor: f32,
     pub full_turn_kilopascals: f32,
+    /// How far off its way it can turn its nose, and its push with it, to come round to its
+    /// target
+    pub flip_radians: f32,
+    /// Slower than this it falls out of the fight, once its motor is out
+    least_speed: f32,
     /// How far its fins are behind what its guidance wants
     pub lag_seconds: f32,
     /// How long its battery lasts
     pub lives_seconds: f32,
     seeker_radians: f32,
-    /// Within this it finds its target by itself. Farther out its jet has to see it
+    /// Within this it finds its target by itself: a jet nose on and without reheat, for one
+    /// that goes by heat. Farther out its jet has to see it
     finds_within_meters: f32,
 }
 
@@ -91,6 +108,8 @@ pub const LONG_RANGE: Traits = Traits {
     drag_area_square_meters: 0.018,
     most_load_factor: 40.0,
     full_turn_kilopascals: 170.0,
+    flip_radians: 0.0,
+    least_speed: 260.0,
     lag_seconds: 0.12,
     lives_seconds: 80.0,
     // Past the cone, with room to spare for the other jet to move on
@@ -101,10 +120,10 @@ pub const LONG_RANGE: Traits = Traits {
 /// Of the class of a Sidewinder: 13 cm across, and a motor of some 66 kN s.
 pub const SHORT_RANGE: Traits = Traits {
     least_meters: 300.0,
-    most_meters: 5_000.0,
-    // Within what its seeker turns to (1.3) and the infrared sensor covers, with room
-    // to spare for the other jet to move on
-    cone_radians: 1.2,
+    // What is said of an AIM-9X, and nearly what it reaches a jet from that flies at it, high up
+    most_meters: 35_000.0,
+    // All round: its jet's cameras tell it where to turn, until its seeker has the target
+    cone_radians: PI,
     lock_seconds: 0.8,
     damage: 150.0,
     fuse_meters: 7.0,
@@ -119,13 +138,24 @@ pub const SHORT_RANGE: Traits = Traits {
     drag_area_square_meters: 0.011,
     most_load_factor: 50.0,
     full_turn_kilopascals: 130.0,
+    // Vanes in its jet, as an AIM-9X or an IRIS-T has them
+    flip_radians: FRAC_PI_2,
+    // It is light, and has less far to go after such a turn
+    least_speed: 180.0,
     lag_seconds: 0.08,
     lives_seconds: 40.0,
     seeker_radians: 1.3,
-    finds_within_meters: f32::INFINITY,
+    finds_within_meters: 10_000.0,
 };
 
 impl Traits {
+    /// The nearest launch at what is so far off the nose.
+    pub fn least_meters_at(&self, off_nose_radians: f32) -> f32 {
+        let behind = off_nose_radians / FRAC_PI_2 - 1.0;
+
+        self.least_meters + BEHIND_METERS * behind.clamp(0.0, 1.0)
+    }
+
     /// Its push after so many seconds of flight.
     fn thrust_newtons(&self, age_seconds: f32) -> f32 {
         let burning = age_seconds - self.ignition_seconds;
@@ -184,11 +214,17 @@ pub struct Missile {
     pub id: u32,
     pub kind: MissileKind,
     pub by: Side,
+    /// The one that it was launched at, whoever its pilot turns to since
+    pub target: Side,
     pub position: Vec3,
     pub velocity: Vec3,
     pub is_drawn_off: bool,
     /// Whether it turns after its target just now
     pub is_guided: bool,
+    /// Whether it has yet flown nearly towards its target
+    has_turned_in: bool,
+    /// Where its nose points as it comes round to its target. Else that is its way
+    pushes_to: Option<Vec3>,
     pub traits: Traits,
     age_seconds: f32,
     /// What its fins do just now, in metres a second squared
@@ -220,10 +256,13 @@ impl Missile {
             id,
             kind,
             by,
+            target: by.other(),
             position: jet.position + jet.attitude * from.into().place(),
             velocity: jet.velocity + down * EJECTED_METERS_PER_SECOND,
             is_drawn_off: false,
             is_guided: true,
+            has_turned_in: false,
+            pushes_to: None,
             traits: *traits,
             age_seconds: 0.0,
             turning: Vec3::ZERO,
@@ -245,6 +284,19 @@ impl Missile {
         self.position.distance(target.position) < self.traits.finds_within_meters
     }
 
+    /// Whether it was launched at what is far beside or behind it, and has yet to turn there.
+    fn is_turning_in(&self) -> bool {
+        self.kind == MissileKind::ShortRange && !self.has_turned_in
+    }
+
+    /// Whether its seeker has the heat of its target, if it is turned to it.
+    fn has_heat(&self, target: &Jet, sky: Sky) -> bool {
+        let (from, to) = (self.position, target.position);
+        let finds_within = self.traits.finds_within_meters * heat(from, target) * sky.heat_share(from, to);
+
+        from.distance(to) < finds_within && sky.is_clear(from, to)
+    }
+
     /// Whether it may still get to a jet, by how it flies: that is ahead of its seeker, and
     /// comes nearer fast enough. One that has passed does not.
     pub fn may_reach(&self, target: &Jet) -> bool {
@@ -253,7 +305,7 @@ impl Missile {
         let closing = (self.velocity - target.velocity).dot(to_target.normalize_or(along));
         let seconds_left = self.traits.lives_seconds - self.age_seconds;
 
-        is_within(self.position, along, target.position, self.traits.seeker_radians)
+        (self.is_turning_in() || is_within(self.position, along, target.position, self.traits.seeker_radians))
             // Its motor may still make it fast enough
             && (self.is_burning() || closing * seconds_left > to_target.length())
     }
@@ -261,8 +313,7 @@ impl Missile {
     /// Whether what guides it has the target: its jet, or its own seeker.
     fn has_found(&self, target: &Jet, is_target_seen: bool, ground: &Ground, sky: Sky) -> bool {
         match self.kind {
-            // It goes by its own seeker alone, which sees heat, and through no cloud
-            MissileKind::ShortRange => sky.is_clear(self.position, target.position),
+            MissileKind::ShortRange => is_target_seen || self.has_heat(target, sky),
             MissileKind::LongRange => {
                 is_target_seen || self.is_seeking(target) && !is_in_notch(self.position, target, ground)
             }
@@ -281,13 +332,18 @@ impl Missile {
         let to_target = target.position - self.position;
         let along = self.velocity.normalize_or(Vec3::NEG_Z);
         let is_armed = self.is_armed();
+        let is_facing = is_within(self.position, along, target.position, traits.seeker_radians);
+        self.has_turned_in |= is_within(self.position, along, target.position, TURNED_IN_RADIANS);
+        self.pushes_to = None;
         self.is_guided = !self.is_drawn_off
-            && is_within(self.position, along, target.position, traits.seeker_radians)
-            && ground.is_clear(self.position, target.position)
-            && self.has_found(target, is_target_seen, ground, sky);
+            // Until its seeker faces the target, only its jet can tell it where to turn
+            && (self.is_turning_in() && is_target_seen
+                || is_facing
+                    && ground.is_clear(self.position, target.position)
+                    && self.has_found(target, is_target_seen, ground, sky));
 
         let wanted = if self.is_guided && is_armed {
-            self.turn_to(to_target, target.velocity - self.velocity)
+            self.steer(to_target, target.velocity - self.velocity)
         } else {
             Vec3::ZERO
         };
@@ -312,7 +368,7 @@ impl Missile {
 
     /// Whether it is too slow by now to fly on, or its battery is empty.
     pub(crate) fn is_spent(&self, speed: f32) -> bool {
-        let is_slow = self.age_seconds > self.traits.burned_out_seconds() && speed < LEAST_SPEED;
+        let is_slow = self.age_seconds > self.traits.burned_out_seconds() && speed < self.traits.least_speed;
 
         is_slow || self.age_seconds > self.traits.lives_seconds
     }
@@ -339,21 +395,49 @@ impl Missile {
         self.turning = (self.turning - along * self.turning.dot(along)).clamp_length_max(most);
 
         let mass = self.mass();
-        let push = traits.thrust_newtons(self.age_seconds) / mass;
+        let push = self.pushes_to.unwrap_or(along) * traits.thrust_newtons(self.age_seconds) / mass;
         let mach = speed / speed_of_sound(altitude);
         let drag = pascals * traits.drag_area_square_meters * drag_share(mach) / mass
             + TURNING_DRAG_SHARE * self.turning.length_squared() / to_be_had.max(f32::EPSILON);
 
-        self.velocity += (along * (push - drag) + self.turning + Vec3::NEG_Y * GRAVITY) * seconds;
+        self.velocity += (push - along * drag + self.turning + Vec3::NEG_Y * GRAVITY) * seconds;
         self.position += self.velocity * seconds;
         self.age_seconds += seconds;
 
         speed
     }
 
+    /// Where its guidance wants it to turn: round to its target first, as hard as it can, and
+    /// then after it.
+    pub(crate) fn steer(&mut self, to_target: Vec3, closing: Vec3) -> Vec3 {
+        self.pushes_to = None;
+        let along = self.velocity.normalize_or(Vec3::NEG_Z);
+        self.has_turned_in |= is_within(Vec3::ZERO, along, to_target, TURNED_IN_RADIANS);
+
+        if !self.is_turning_in() {
+            return self.turn_to(to_target, closing);
+        }
+        let is_facing = is_within(Vec3::ZERO, along, to_target, self.traits.seeker_radians);
+
+        if !is_facing && self.age_seconds < TURNS_IN_AFTER_SECONDS {
+            return Vec3::ZERO;
+        }
+
+        let aside = to_target - along * to_target.dot(along);
+        let is_right_behind = is_within(Vec3::ZERO, -along, to_target, RIGHT_BEHIND_RADIANS);
+        // Either side is as near then, and a dive or a climb would only cost it
+        let aside = if is_right_behind { along.cross(Vec3::Y) } else { aside }.normalize_or(Vec3::X);
+        // Its vanes swing it round far faster than its way comes round
+        let swung = (self.age_seconds - ARMS_AFTER_SECONDS) * SWINGS_RADIANS_PER_SECOND;
+        let off = to_target.angle_between(along).min(self.traits.flip_radians).min(swung);
+        self.pushes_to = Some(along * cosf(off) + aside * sinf(off));
+
+        aside * self.traits.most_load_factor * GRAVITY + Vec3::Y * GRAVITY
+    }
+
     /// Proportional navigation: turns as fast as the line to the target does, times
     /// a few, and holds itself up against its weight.
-    pub(crate) fn turn_to(&self, to_target: Vec3, closing: Vec3) -> Vec3 {
+    fn turn_to(&self, to_target: Vec3, closing: Vec3) -> Vec3 {
         let line_rate = to_target.cross(closing) / to_target.length_squared().max(1.0);
 
         closing.cross(line_rate) * NAVIGATION + Vec3::Y * GRAVITY
@@ -363,9 +447,14 @@ impl Missile {
     pub fn meet_decoy(&mut self, decoy: Decoy, target: &Jet, random: &mut Random) {
         let to_target = target.position - self.position;
 
+        let along = self.velocity.normalize_or(Vec3::NEG_Z);
+        let is_facing = is_within(self.position, along, target.position, self.traits.seeker_radians);
+
         if decoy.fools() != self.kind
             || self.is_drawn_off
             || !self.is_guided
+            // What it cannot see yet does not fool it
+            || !is_facing
             || to_target.length() > DECOYED_WITHIN_METERS
         {
             return;
@@ -733,6 +822,49 @@ mod tests {
             assert!(matches!(missile.step(&target, true, Ground::get(), Sky::Day, STEP), Fate::Flies));
             assert!(missile.position.y < 4001.0, "{}", missile.position);
         }
+    }
+
+    /// Launched at what is behind, it goes by its jet's cameras until it has come round. No
+    /// flare draws it off before its seeker looks there.
+    #[test]
+    fn turns_round_only_as_long_as_its_jet_sees_the_target() {
+        let jet = Jet::new(Vec3::Y * 4_000.0, Quat::IDENTITY, 260.0);
+        let behind = Jet::new(Vec3::new(0.0, 4_000.0, 2_900.0), Quat::IDENTITY, 260.0);
+        let way_after = |is_seen: bool| {
+            let mut missile =
+                Missile::launch(1, MissileKind::ShortRange, Side::One, &jet, Hardpoint::Bay2, &SHORT_RANGE);
+            missile.meet_decoy(Decoy::Flare, &behind, &mut Random::new(1));
+            assert!(!missile.is_drawn_off);
+            for step in 0..180 {
+                missile.step(&behind, is_seen, Ground::get(), Sky::Day, STEP);
+                assert!(step != 60 || missile.may_reach(&behind), "it is warned of as it turns");
+            }
+
+            missile.velocity.normalize().z
+        };
+
+        let (led, blind) = (way_after(true), way_after(false));
+        assert!(led > 0.5 && blind < -0.9, "{led} {blind}");
+    }
+
+    /// Farther off than its own seeker sees, it needs its jet to.
+    #[test]
+    fn finds_the_heat_of_a_reheat_from_farther() {
+        let jet = Jet::new(Vec3::Y * 9_000.0, Quat::IDENTITY, 260.0);
+        let is_guided_to = |meters: f32, throttle: f32, is_seen: bool| {
+            let comes = Quat::from_rotation_y(PI);
+            let target = Jet { throttle, ..Jet::new(jet.position + Vec3::NEG_Z * meters, comes, 260.0) };
+            let mut missile =
+                Missile::launch(1, MissileKind::ShortRange, Side::One, &jet, Hardpoint::Bay2, &SHORT_RANGE);
+            missile.step(&target, is_seen, Ground::get(), Sky::Day, STEP);
+            // Past its first turn, which only its jet leads
+            missile.step(&target, is_seen, Ground::get(), Sky::Day, STEP);
+
+            missile.is_guided
+        };
+
+        assert!(is_guided_to(9_000.0, 0.8, false) && !is_guided_to(15_000.0, 0.8, false));
+        assert!(is_guided_to(15_000.0, 1.1, false) && is_guided_to(15_000.0, 0.8, true));
     }
 
     #[test]

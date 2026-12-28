@@ -92,6 +92,7 @@ const wordsOn = (page: (typeof PAGES)[number]): string => {
     text: (word: string) => words.push(word),
     scrolled: (_box: unknown, _scroll: number, draw: () => void) => draw(),
     measure: () => 10,
+    readSeconds: () => 0,
     isActive: () => false,
     press: (id: string, _box: unknown, activate: Press) =>
       places.set(id, activate),

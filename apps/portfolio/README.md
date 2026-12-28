@@ -125,10 +125,11 @@ repository's Actions.
   None of the ground's pages (home, start-up, the dogfight's menu) opens there.
 - A cockpit page with a `live` goes on by itself while it is seen
   (`useLivePage`): how often, and which part of it is drawn again. The others
-  ask for no frame, and in the hangar only four do (`isOnGround`): the infrared's,
-  for its grain, the start-up's, for what flows in its wires, and the menu's and
-  the fight screens', for the radar that goes round on a card. In the air the
-  radar's is drawn ten times a second, its scope only.
+  ask for no frame, and in the hangar only the infrared's does (`isOnGround`), for
+  its grain. In the air the radar's is drawn ten times a second, its scope only.
+- A picture that moves takes its time from `painter.readSeconds()`, never from the
+  clock itself. That alone has its screen drawn ten times a second for as long as it
+  is on it (`keepMoving`), on a page of the jet or in the dogfight's menu.
 - The infrared's picture is true: the hangar's own meshes, each with a
   temperature, drawn 384 pixels wide in a scene of its own (`ThermalView`) and
   only when the camera turns. `SensorGlass` lays it under the page, wherever the
@@ -752,7 +753,10 @@ README has the protocol.
   picture is made by the time a fight is found. Then the
   hangar's lights go out (`hangarLight`), and the frame is shown over it once all is
   dark but the screens and there is a picture of the fight. On the way back the lights
-  come on again. The two talk by `deck/protocol.ts` only. A picture out of sight draws nothing. A phone or a
+  come on again. The two talk by `deck/protocol.ts` only. A picture out of sight draws nothing. Nor
+  does one that is being made: `FlightReady` has no frame drawn (`beginDrawing`) until every
+  shader and the first land are there. A frame that waits for a shader holds up the
+  graphics card for the hangar too, and with it whoever has just pressed FIGHT. A phone or a
   headset has no memory for both: it goes to the page itself, and carries what was
   asked for in the address (`?wish=`, with `bvr-` before it for BVR, and before that
   `night-`, `storm-` or `nightStorm-`), once its lights are out as well.
@@ -813,7 +817,9 @@ At first it is as below. The mouse's buttons and its wheel are free.
 | Menu                      | Escape                         | Start                  |
 
 A lock takes what a sensor has inside the circle on the visor, round where the
-head is turned, and keeps it while the sensor does (`crates/README.md`).
+head is turned, and keeps it while the sensor does (`crates/README.md`). A missile
+that goes by heat locks and fires all round the jet, by the DAS. While the other jet
+is out of the picture, SHOOT or why not is said beside the line that points to it.
 
 On a screen that is touched there are a stick, a lever and keys for the gun,
 missile, lock, chaff, flares and looking at the other jet, and one to watch a missile

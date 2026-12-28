@@ -73,8 +73,14 @@ their `stamina`, and the page darkens the sight by it.
   seeing the target until the last 10 km, where its own radar finds it. Hides from both:
   the notch. Draws it off: chaff. Turns at up to 40 g and reaches Mach 3.3 at 5,000 m, Mach
   4.4 when fired high and fast.
-- **Short range missile:** needs the infrared, and a lock of 0.8 s. Then finds its way by
-  itself. Flares draw it off, but hardly in reheat. Turns at up to 50 g, and reaches Mach 3.3.
+- **Short range missile:** goes by heat, and needs the infrared sensor or the DAS, and a lock
+  of 0.8 s. Its own seeker finds a jet within 10 km nose on, and farther off from behind or in
+  reheat, as `heat` in `sensors.rs` has it. Its jet has to go on seeing one that is farther.
+  Flares draw it off, but hardly in reheat. Turns at up to 50 g, and reaches Mach 3.3.
+- **Over the shoulder:** launched at what is beside or behind its jet, a short range missile
+  falls clear, swings its nose up to 90° off its way and has its motor push it round. The DAS
+  leads it until its seeker faces the target. The turn takes most of its motor's burn, so it
+  then flies slower, and is easier to outrun or to outturn.
 - **In flight:** a missile weighs less as it burns, then coasts and slows down in the air,
   sooner when low. Its fins need speed and thick air for their full load, and a hard turn
   costs speed. So it seldom misses who breaks at 9 g well within its range, and never gets to
@@ -121,9 +127,9 @@ A missile is only launched at a locked jet. There are two ways to a lock
 it has come.
 
 - **Boresight**, what there is without the helmet: the lock builds by itself while the
-  chosen missile's sensor has the jet, anywhere in its cone and however near, but no farther
-  off than the missile's range. It runs out twice as fast as it builds once that is over.
-- **Helmet:** the pilot looks at the jet and presses `lock`. Whatever radar or infrared has
+  chosen missile's sensor has the jet, anywhere that it covers and however near, but no farther
+  off than the missile's range. For heat that is the infrared sensor ahead and the DAS all round. It runs out twice as fast as it builds once that is over.
+- **Helmet:** the pilot looks at the jet and presses `lock`. Whatever radar, infrared or DAS has
   within 8° of the head's direction is taken (`helmetRadians`, the circle on the visor), and
   held wherever the head and the nose go, for as long as one of the two has it. The same
   press drops it. It goes by the chosen missile's sensor where that has the jet, and else by
@@ -134,10 +140,14 @@ A lock builds at angles, and near by, where no launch is allowed. A pass that is
 only holds the launch back, and the lock is still there after it. The launch is allowed so
 far from the nose, by either lock:
 
-| Missile     | From the nose             | Its seeker turns to |
-| ----------- | ------------------------- | ------------------- |
-| Long range  | 1.05 rad, 120° in all     | 1.25 rad            |
-| Short range | 1.2 rad, some 137° in all | 1.3 rad             |
+| Missile     | From the nose         | Its seeker turns to |
+| ----------- | --------------------- | ------------------- |
+| Long range  | 1.05 rad, 120° in all | 1.25 rad            |
+| Short range | All round             | 1.3 rad             |
+
+A short range missile cannot come round in time to what is close behind. Its nearest launch is
+300 m up to square to the nose, and from there grows to 2,500 m straight behind
+(`least_meters_at`).
 
 `you.launchRefusal` says why the chosen missile cannot go now, the first of `noMissile`,
 `fireHeld`, `noRadar` or `noHeat`, `tooClose`, `tooFar`, `offAxis`, `noLock`, `reloading`, and
@@ -170,6 +180,31 @@ host's, and both count for the same rating. The playground is a dogfight.
 A bot in BVR (`bot/beyond.rs`) flies to what its sensors tell, launches from a share of the
 farthest that a missile locks, then turns off to the side while its radar guides it, and
 goes low and square to a missile that comes. A rookie does neither of the last two.
+
+## Among many
+
+`fight/group.rs` has up to eight jets in one fight, each for itself or in teams. No room
+opens one yet: only `Fight::among` does.
+
+- **Sides:** each jet has a number, from `one` to `eight`, and a team goes by the first of its
+  jets. Between two, that is the jet itself, so an outcome's `winner` means the same.
+- **The end:** who is lost stays out, and the last team with a jet in the air wins. It lasts
+  10 minutes at most. Then the team with the most jets left wins, and among those the one that
+  has taken the least damage, for which a jet that is lost counts whole.
+- **The start:** the teams stand all round the middle, noses to it, those of one team abreast.
+  Where fire is held, the first two enemies who pass each other free it for all.
+- **The target:** each pilot goes for one jet, and `foe`, the lock and every launch are about
+  that one. `select { id }` takes another that there is a track of, and drops the lock. So
+  does the helmet lock on another one in its circle. One is only chosen for the pilot while
+  there is no track of their own. A missile stays with the jet that it was launched at.
+- **Friends:** those of one team always know where the others are, and there is no track of
+  them. Rounds go by them, and no warning tells of their missiles. But who flies into a friend
+  is lost with them.
+- **Bots** change over to a jet that is far easier to get at, unless they are locked on
+  (`bot/target.rs`).
+
+Measured with eight bots: 40 to 100 µs for a step, so a fight takes some half a percent of a
+core, and 2.5 to 4 kB for a view.
 
 ## Four skies
 
@@ -229,9 +264,8 @@ the ground.
 - **Tracks:** all sensors make one track of a jet. When the last loses it, the track flies on
   as it was for 10 s, with no `sources` and a growing `ageSeconds`.
 - **Selected track:** `selectedTrackId` is the one a lock is being built or held on, by the
-  helmet or the nose. There
-  are only ever two jets in a fight, so there is nothing to select between, and no data link
-  as there are no teams.
+  helmet or the nose, and `targetId` the one that the pilot goes for, with a lock or without.
+  A track's `id` is the number of its jet, from 0.
 - `foe` in a view is the jet itself, for the page to draw. It is `null` while only its
   direction is known. A missile that comes is in `missiles`, with its place, within 8 km, and
   before that only in `missileWarnings`.
@@ -303,8 +337,8 @@ The speed of the rounds cannot be changed, as the page shows where to aim by it.
 
 | `longRange`, `shortRange` | Unit   | Long  | Short | From, to     | What it is                                      |
 | ------------------------- | ------ | ----- | ----- | ------------ | ----------------------------------------------- |
-| `leastMeters`             | m      | 600   | 300   | 0, 10000     | No launch from nearer                           |
-| `mostMeters`              | m      | 70000 | 5000  | 500, 100000  | No launch from farther. More than `leastMeters` |
+| `leastMeters`             | m      | 600   | 300   | 0, 10000     | No launch from nearer. Farther behind the jet   |
+| `mostMeters`              | m      | 70000 | 35000 | 500, 100000  | No launch from farther. More than `leastMeters` |
 | `damage`                  | points | 260   | 150   | 0, 5000      | What it takes from what it touches              |
 | `fuseMeters`              | m      | 10    | 7     | 1, 50        | How near it has to pass. At most `lethalMeters` |
 | `lethalMeters`            | m      | 14    | 9     | 1, 100       | How far its fragments do harm                   |
@@ -318,6 +352,7 @@ The speed of the rounds cannot be changed, as the page shows where to aim by it.
 | `dragAreaSquareMeters`    | m²     | 0.018 | 0.011 | 0.001, 0.1   | As a plate, just past the speed of sound        |
 | `mostLoadFactor`          | g      | 40    | 50    | 5, 80        | How hard it turns at most                       |
 | `fullTurnKilopascals`     | kPa    | 170   | 130   | 10, 1000     | How hard the air has to press for that          |
+| `flipRadians`             | rad    | 0     | 1.57  | 0, 3.14      | How far off its way it swings to come round     |
 | `lagSeconds`              | s      | 0.12  | 0.08  | 0.02, 1      | How far its fins are behind its guidance        |
 | `livesSeconds`            | s      | 80    | 40    | 5, 120       | How long its battery lasts                      |
 
@@ -336,7 +371,18 @@ away at 7 g at the launch. A lock says nothing of it: `mostMeters` is only the f
 `reach.rs` finds this out for any two jets, by flying the missile itself from one distance
 after another. The page has it work out the launch zone on the pilot's display, a try a frame
 (`seek_reach`, `advance_reach`), always by the usual arms and never from farther than
-`mostMeters`. So the short range missile's zone is nearly always all of its 5 km.
+`mostMeters`. So how far a short range missile gets goes by height, speed and which way the other
+jet flies: low and from behind that is a fourth of what it is high up and head-on.
+
+The same missile at a jet that comes from straight behind, by how both fly:
+
+| Height, speed    | Flies on after you | Turns and runs |
+| ---------------- | ------------------ | -------------- |
+| 9,000 m, 300 m/s | 23 km              | Never          |
+| 4,500 m, 260 m/s | 22 km              | 4.5 km         |
+| 500 m, 250 m/s   | 21 km              | 4.5 km         |
+
+The DAS sees such a jet from 15 km, or 33 km in reheat, which is where it may be launched at.
 
 ## Fire held until the merge
 
@@ -398,6 +444,7 @@ JSON over `/v1/play`. `protocol.rs` is the truth of it.
 | `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring, isLimiterOff }`                      | One for each step that the page flies, sixty a second                                                                                               |
 | `switchWeapon`, `launch`, `releaseDecoy`, `releaseChaff`, `switchRadar`, `putOutFire`, `leave`, `rename` | `releaseDecoy` lets a flare go, `putOutFire` shuts down the engine that burns                                                                       |
 | `lock { look }`                                                                                          | The helmet lock, see "Locking". `look` is the head's direction `[x, y, z]`, or left out                                                             |
+| `select { id }`                                                                                          | Goes for another jet, see "Among many"                                                                                                              |
 | `subscribe { endpoint, frequency }`, `unsubscribe { endpoint }`                                          | Notices, at that address of a push service, `eachTime`, `hourly` or `daily`                                                                         |
 | `here`                                                                                                   | Once a minute, if there is nothing else, or it is cut off                                                                                           |
 
@@ -419,6 +466,9 @@ them over some tenths of a second.
 | `events { events }`                                                             | `launched`, `decoyReleased`, `chaffReleased`, `hit`, `missileEnded` |
 | `opponentAway { isAway }`, `ended { score, ending, rating }`                    |                                                                     |
 | `refused { reason }`, `closing`                                                 | A fight that a restart of the server ends does not count            |
+
+Among many a view also has `others`, each a jet as `foe` with its `id` and `isFriend`, and
+`fallen` once the own jet is lost. `downed { side, ending, by }` is one more event there.
 
 The world is three.js's: metres, y up, a jet along its own -z, attitudes as x, y, z, w.
 
@@ -448,6 +498,8 @@ that was cut short, whose `ending` is then null. None is ever deleted.
   same fly it again. Some 200 kB a minute, and 20 minutes at most. A press of the helmet lock
   is one more kind of input: recordings from before it still read, and a server from before it
   refuses one that has it, as no recording.
+- **Among many** the file is of version 3, as its sides take more bits. One between two is
+  still of version 2.
 - **The server** keeps `flights/<id>.flight` in `DATA_DIR`, and who flew it in the table
   `flights` of `pilots.db`.
 - **A page** flies training by itself. It keeps the last flights in the browser, and sends
