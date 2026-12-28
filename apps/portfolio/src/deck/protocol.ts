@@ -54,15 +54,20 @@ export const readPost = <Said extends HangarMessage | FrameMessage>(
   return (data as { [MARK]?: Said } | null)?.[MARK] ?? null;
 };
 
+/** Before what is asked for, where it is not a dogfight. */
+const BVR = "bvr-";
+
 /** A wish as an address can carry it: an invitation's code is not carried. */
 export const writeWish = (wish: Wish): string | null => {
-  if (wish.type === "train") return wish.skill;
+  if (wish.type === "join") return null;
   if (wish.type === "playground") return wish.drill;
 
-  return wish.type === "join" ? null : wish.type;
+  const word = wish.type === "train" ? wish.skill : wish.type;
+
+  return wish.battle === "bvr" ? `${BVR}${word}` : word;
 };
 
-export const readWish = (word: string | null): Wish | null => {
+const readDogfight = (word: string | null): Wish | null => {
   if (word === "queue" || word === "host") return { type: word };
   if (word === "rookie" || word === "veteran" || word === "ace") {
     return { type: "train", skill: word };
@@ -72,4 +77,15 @@ export const readWish = (word: string | null): Wish | null => {
   }
 
   return null;
+};
+
+export const readWish = (word: string | null): Wish | null => {
+  if (word === null || !word.startsWith(BVR)) return readDogfight(word);
+
+  const wish = readDogfight(word.slice(BVR.length));
+
+  // The playground is always a dogfight
+  if (!wish || wish.type === "playground" || wish.type === "join") return null;
+
+  return { ...wish, battle: "bvr" };
 };
