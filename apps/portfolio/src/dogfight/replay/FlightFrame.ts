@@ -86,12 +86,13 @@ export class FlightFrame extends RecordedFrame {
     this.ownMissiles.clear();
     for (const [
       index,
-      { id, isBurning, isYours, ...missile },
+      { id, kind, isBurning, isYours, ...missile },
     ] of missiles.entries()) {
       const kept = (this.missiles[index] ??= createMissile());
 
       if (isYours) this.ownMissiles.add(id);
       kept.id = id;
+      kept.kind = kind;
       kept.isBurning = isBurning;
       kept.position.fromArray(missile.position);
       kept.velocity.fromArray(missile.velocity);

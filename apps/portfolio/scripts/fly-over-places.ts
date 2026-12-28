@@ -1,0 +1,213 @@
+/** Where `fly-over.ts` can fly, and what is there with the jet. */
+export type Place = {
+  /** Metres east, over the sea, and south of the middle */
+  position: [number, number, number];
+  headingDegrees: number;
+  pitchDegrees?: number;
+  rollDegrees?: number;
+  speed: number;
+  loadFactor?: number;
+  throttle?: number;
+  /** Where another jet flies along, metres to the right, up and ahead */
+  foe?: [number, number, number];
+  /** Looks from there at `foe`, or without one at the jet, not from its seat */
+  eye?: [number, number, number];
+  /** What `eye` looks at instead: metres to the jet's right, up and ahead */
+  looks?: [number, number, number];
+  /**
+   * A missile that left it so many seconds before the picture is taken, or
+   * several, one a second
+   */
+  missile?: {
+    kind: "aam_long_range" | "aam_short_range";
+    age: number;
+    count?: number;
+  };
+  /** Looks at the first missile from there, metres to its right, up and ahead */
+  beside?: [number, number, number];
+  /** Flares let go so many seconds before it */
+  flares?: number;
+};
+
+export const PLACES: Readonly<Record<string, Place>> = {
+  start: { position: [400, 4500, 5500], headingDegrees: 0, speed: 260 },
+  sea: { position: [-17_000, 18, 4000], headingDegrees: 75, speed: 270 },
+  cloud: { position: [2000, 2550, 9000], headingDegrees: 20, speed: 230 },
+  /** The sun is there to be looked at */
+  sun: {
+    position: [2000, 4500, 9000],
+    headingDegrees: 36,
+    pitchDegrees: 10,
+    speed: 230,
+  },
+  /** Through a cloud, and out of it wet */
+  wet: { position: [-3730, 2600, 0], headingDegrees: 36, speed: 200 },
+  high: {
+    position: [9000, 9500, 12_000],
+    headingDegrees: 70,
+    pitchDegrees: -14,
+    speed: 280,
+  },
+  // Low passes, from behind the other jet and over the own one's tail
+  skim: {
+    position: [-17_000, 14, 4000],
+    headingDegrees: 255,
+    speed: 260,
+    throttle: 1.1,
+    foe: [32, -5, 150],
+  },
+  wake: {
+    position: [-17_000, 7, 4000],
+    headingDegrees: 255,
+    speed: 260,
+    throttle: 1.1,
+    eye: [28, 16, 45],
+  },
+  // Cold enough for contrails, and as fast as sound
+  trails: {
+    position: [-9000, 11_000, 12_000],
+    headingDegrees: 70,
+    speed: 280,
+    foe: [120, 40, 420],
+  },
+  cone: {
+    position: [-17_000, 300, 4000],
+    headingDegrees: 255,
+    speed: 338,
+    throttle: 1.1,
+    foe: [0, 0, 60],
+    eye: [-26, 4, 40],
+  },
+  trailsAside: {
+    position: [-9000, 11_000, 12_000],
+    headingDegrees: 70,
+    speed: 280,
+    foe: [0, 0, 60],
+    eye: [-150, 60, 120],
+  },
+  // Just off the jet, well ahead of it as it still burns, and burnt out
+  launch: {
+    position: [400, 4500, 5500],
+    headingDegrees: 0,
+    speed: 260,
+    missile: { kind: "aam_short_range", age: 1.8 },
+  },
+  boost: {
+    position: [400, 4500, 5500],
+    headingDegrees: 0,
+    speed: 260,
+    missile: { kind: "aam_long_range", age: 3.6 },
+  },
+  smoke: {
+    position: [400, 4500, 5500],
+    headingDegrees: 0,
+    speed: 260,
+    missile: { kind: "aam_long_range", age: 13 },
+  },
+  motorAside: {
+    position: [400, 4500, 5500],
+    headingDegrees: 0,
+    speed: 260,
+    missile: { kind: "aam_short_range", age: 2 },
+    beside: [16, 4, -4],
+  },
+  // As a replay has it that flies along with the missile
+  chase: {
+    position: [400, 4500, 5500],
+    headingDegrees: 0,
+    speed: 260,
+    missile: { kind: "aam_long_range", age: 2.5 },
+    beside: [3.4, 2.6, -6],
+  },
+  chaseAside: {
+    position: [400, 4500, 5500],
+    headingDegrees: 0,
+    speed: 260,
+    missile: { kind: "aam_long_range", age: 2.5 },
+    beside: [9, 2, -9],
+  },
+  smokeAside: {
+    position: [400, 4500, 5500],
+    headingDegrees: 0,
+    speed: 260,
+    missile: { kind: "aam_short_range", age: 3 },
+    beside: [420, 90, -380],
+  },
+  // From behind, for the flame to be a point and the trail to be long
+  motorFar: {
+    position: [400, 4500, 5500],
+    headingDegrees: 0,
+    speed: 260,
+    missile: { kind: "aam_long_range", age: 4 },
+    beside: [900, 150, -2500],
+  },
+  longAside: {
+    position: [400, 4500, 5500],
+    headingDegrees: 0,
+    speed: 260,
+    missile: { kind: "aam_long_range", age: 7 },
+    beside: [500, 100, -700],
+  },
+  // The same as `smoke`, with nothing in the air
+  smokeNone: {
+    position: [400, 4500, 5500],
+    headingDegrees: 0,
+    speed: 260,
+  },
+  salvo: {
+    position: [400, 4500, 5500],
+    headingDegrees: 0,
+    speed: 260,
+    missile: { kind: "aam_long_range", age: 7, count: 6 },
+  },
+  // A salvo of flares as it burns, and the smoke it leaves
+  flares: {
+    position: [400, 4500, 5500],
+    headingDegrees: 0,
+    speed: 260,
+    flares: 1.5,
+    eye: [45, 12, -170],
+    looks: [0, -25, -290],
+  },
+  // Seen from over its nose, as its flares go
+  flaresSeat: {
+    position: [400, 4500, -9000],
+    headingDegrees: 0,
+    speed: 260,
+    flares: 2.5,
+    eye: [0, 6, 14],
+    looks: [0, -4, -60],
+  },
+  flaresOut: {
+    position: [8400, 4500, 5500],
+    headingDegrees: 0,
+    speed: 260,
+    flares: 5,
+    eye: [150, 30, -800],
+    looks: [0, -60, -1090],
+  },
+  flaresOld: {
+    position: [-7600, 4500, 5500],
+    headingDegrees: 0,
+    speed: 260,
+    flares: 11,
+    eye: [220, 40, -2300],
+    looks: [0, -60, -2650],
+  },
+  mountains: { position: [24_000, 2300, 0], headingDegrees: 60, speed: 250 },
+  ajaccio: { position: [4000, 900, 42_000], headingDegrees: 60, speed: 240 },
+  bastia: { position: [66_000, 900, -40_000], headingDegrees: 330, speed: 240 },
+  /** By the map's edge, where numbers are at their coarsest */
+  edge: {
+    position: [20_000, 14, 114_000],
+    headingDegrees: 10,
+    speed: 260,
+    throttle: 1.1,
+    foe: [32, -5, 150],
+  },
+  bonifacio: {
+    position: [38_000, 700, 95_000],
+    headingDegrees: 60,
+    speed: 240,
+  },
+};

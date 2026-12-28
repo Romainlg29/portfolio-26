@@ -13,6 +13,7 @@ import type { Theatre } from "../replay/Theatre";
 import { isInVr } from "../vr/useVr";
 import { airLight, SUN_STRENGTH } from "./AirLight";
 import { AT_ONCE } from "./frames";
+import { useFlareSmoke } from "./useFlareSmoke";
 
 /** Under the tail, one on each side, which take turns. */
 const DISPENSERS = [
@@ -69,6 +70,7 @@ export const Flares: FC<FlaresProps> = ({ combat, theatre, who, flight }) => {
   const group = useRef<Group>(null);
   const flares = useRef<CountermeasuresHandle>(null);
   const wasSeen = useRef(false);
+  const smoke = useFlareSmoke(tier, flight, theatre);
 
   useEffect(
     () =>
@@ -95,6 +97,7 @@ export const Flares: FC<FlaresProps> = ({ combat, theatre, who, flight }) => {
     if (flares.current) {
       flares.current.timeScale = pace;
       showGlare(flares.current);
+      smoke.follow(flares.current, who, theatre);
     }
     if (!group.current) return;
 
@@ -103,21 +106,25 @@ export const Flares: FC<FlaresProps> = ({ combat, theatre, who, flight }) => {
   }, AT_ONCE);
 
   return (
-    <group ref={group}>
-      <Countermeasures
-        ref={flares}
-        flight={flight}
-        quality={QUALITY[tier]}
-        exposure={EXPOSURE}
-        {...airLight}
-      >
-        {DISPENSERS.map((dispenser) => (
-          <CountermeasuresDispenser
-            key={dispenser.position[0]}
-            {...dispenser}
-          />
-        ))}
-      </Countermeasures>
-    </group>
+    <>
+      <primitive object={smoke} />
+      <primitive object={smoke.mesh} />
+      <group ref={group}>
+        <Countermeasures
+          ref={flares}
+          flight={flight}
+          quality={QUALITY[tier]}
+          exposure={EXPOSURE}
+          {...airLight}
+        >
+          {DISPENSERS.map((dispenser) => (
+            <CountermeasuresDispenser
+              key={dispenser.position[0]}
+              {...dispenser}
+            />
+          ))}
+        </Countermeasures>
+      </group>
+    </>
   );
 };

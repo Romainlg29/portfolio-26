@@ -1,5 +1,5 @@
 import { Quaternion, Vector3, Vector4 } from "three";
-import type { SeenJet } from "../net/messages";
+import type { SeenJet, SeenMissile } from "../net/messages";
 import { type Airframe, type Damage, NO_DAMAGE, WHOLE } from "./parts";
 
 const NO_STORES: SeenJet["wingStores"] = {};
@@ -59,6 +59,7 @@ export class ShownJet {
 
 export type ShownMissile = {
   readonly follower: { readonly position: Vector3; readonly velocity: Vector3 };
+  readonly kind: SeenMissile["kind"];
   readonly isBurning: boolean;
 };
 

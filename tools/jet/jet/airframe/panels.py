@@ -67,6 +67,10 @@ def _carried_to(line, other):
     return np.vstack([line[:-1], line[-2] + share[np.abs(share - 1).argmin()] * (line[-1] - line[-2])])
 
 
+# Where the tip's own piece begins, just past the drag rudder
+TIP_SEAM_X = 6.56
+
+
 def _wing(ribs):
     """Joints both skins of the wing share, but for the one across its middle."""
     named = {each.key: each for each in layout.surfaces()}
@@ -75,16 +79,16 @@ def _wing(ribs):
     corner = _meeting(inner, outer)
     aft = np.vstack([named["Elevon_Inner_R"].hinge[:1], inner[:1], [corner], outer[1:], _beside(named["DragRudder_R"], 0.10)])
     fore = np.vstack([_beside(named["LEFlap_Inner_R"], 0.13), _beside(named["LEFlap_Outer_R"], 0.11)])
-    tip = _line((6.36, -4.40), (6.36, -7.20))
+    tip = _line((TIP_SEAM_X, -4.40), (TIP_SEAM_X, -7.20))
     aft, fore = _carried_to(aft, tip), _carried_to(fore, tip)
     for line in (aft, fore):
         yield Joint(line, 0.045, 0.045, False, loose=True, is_cut=line is aft)
     across = _line((5.05, -4.75), (4.72, -2.95))
     across = _carried_to(_carried_to(across, fore)[::-1], aft)
     yield Joint(_teeth(across[0], across[-1], 0.28), 0.05, 0.0, loose=True)
-    yield Joint(_line((2.42, 0.95), (2.42, -5.9)), 0.05, 0.050, is_cut=True)
-    yield Joint(_line((3.70, -1.00), (3.62, -4.70)), 0.0, 0.055)
-    yield Joint(_line((6.36, -4.75), (6.36, -6.80)), 0.035, 0.040, False)
+    yield Joint(_line((2.42, 0.95), (2.42, -5.35)), 0.05, 0.050, is_cut=True)
+    yield Joint(_line((3.70, -1.00), (3.63, -4.20)), 0.0, 0.055)
+    yield Joint(_line((TIP_SEAM_X, -4.95), (TIP_SEAM_X, -6.45)), 0.035, 0.040, False)
     yield Joint(_line(*ribs), 0.0, 0.055, False)
 
 
