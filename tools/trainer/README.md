@@ -26,27 +26,44 @@ The networks are small and the fights take most of the time, so try the processo
 
 ## What it learns
 
-The network does not move the stick. Five times a second it makes seven choices, and the
+The network does not move the stick. Five times a second it makes eight choices, and the
 game's own autopilot flies them:
 
-| Choice | Ways | What it means                                           |
-| ------ | ---- | ------------------------------------------------------- |
-| turn   | 11   | How far left or right of the mark                       |
-| climb  | 5    | How steeply, or straight at the mark                    |
-| mark   | 2    | Turn from the other jet, or from the missile that comes |
-| power  | 4    | Air brake, cruise, full, reheat                         |
-| pull   | 3    | How hard, which costs the pilot stamina                 |
-| launch | 5    | From how far off, once locked. One way holds fire       |
-| decoys | 2    | Flares and chaff                                        |
+| Choice | Ways | What it means                                                |
+| ------ | ---- | ------------------------------------------------------------ |
+| turn   | 11   | How far left or right of the mark                            |
+| climb  | 5    | How steeply, or straight at the mark                         |
+| mark   | 2    | Turn from the other jet, or from the missile that comes      |
+| power  | 4    | Air brake, cruise, full, reheat                              |
+| pull   | 3    | How hard, which costs the pilot stamina                      |
+| launch | 5    | From how far off, once locked. One way holds fire            |
+| decoys | 4    | None, flares, chaff or both, and only while something comes  |
+| target | 3    | The easiest to get at, the nearest, or the one that looks at |
 
 The gun, the helmet lock, the choice of missile, putting out fires and staying off the ground
-are reflexes, as in the other bots. It is told 96 numbers, all from its own view of the fight:
-what its sensors do not know, it does not know either.
+are reflexes, as in the other bots. It reads only its own view of the fight: what its sensors
+do not know, it does not know either. It is told two things:
 
-## How it learns, for who knows PyTorch
+- 128 numbers about itself (speed, height, weapons, what is broken, fires, leaks, what its
+  warnings hear) and about the jet that it goes for.
+- A list of up to 12 contacts of 28 numbers each: the other jets, friend or foe, every missile
+  and every warning.
 
-It is PPO, with two MLPs of 96 × 96 and `tanh`: the actor, whose seven heads are seven
-independent `Categorical` distributions, and the critic.
+## The network, for who knows PyTorch
+
+The actor and the critic are each a small "deep set". One layer of 32, the encoder, reads
+every contact by itself, and the maximum over the contacts, place by place, goes beside the
+128 numbers into an MLP of 96 × 96 with `tanh`. In PyTorch:
+
+```python
+e = torch.tanh(encoder(contacts))                  # [batch, 12, 32]
+e = e.masked_fill(~present, -1).amax(dim=1)        # [batch, 32]
+logits = trunk(torch.cat([own, e], dim=1))
+```
+
+The same weights read every contact, so their order does not matter, and one model flies a duel
+and a fight of eight. The actor's eight heads are eight independent `Categorical`
+distributions. It learns by PPO.
 
 | Here                                 | In PyTorch                                              |
 | ------------------------------------ | ------------------------------------------------------- |
@@ -62,21 +79,36 @@ There is no `zero_grad`: each backward pass has its own gradients.
 
 Where to read:
 
-1. `src/play.rs` is the environment and the rollout buffer. 512 fights run at once. A rollout is
-   128 choices of each, then `weighed` works out GAE.
-2. `src/learn.rs` is the update: `grade` has the whole PPO loss.
+1. `src/play.rs` is the environment and the rollout buffer. 512 fights run at once, and
+   `weighed` works out GAE.
+2. `src/learn.rs` is the update: `Net::forward` is the network, and `grade` has the PPO loss.
 3. `crates/combat/src/bot/neural.rs` has the observations and the choices.
-4. `crates/combat/src/bot/network.rs` runs the trained network in the game, in forty lines and
-   without Burn, so that the page stays small. It is what `model(x)` does under `no_grad`.
+4. `crates/combat/src/bot/network.rs` runs the trained network in the game, without Burn, so
+   that the page stays small. It is what `model(x)` does under `no_grad`.
 
-Half of the fights are against itself, a fifth against earlier selves, and the rest against the
-scripted rookie, veteran and ace. The reward is who wins, the hull that each loses, and a little
-for getting behind the other one.
+## What it trains against
+
+No two fights are alike, or it would learn one of them by heart:
+
+- **Numbers:** a little over half are duels, the rest 2v2, 1v2, 3v3, 4v4 and free-for-alls of
+  three or four.
+- **Opponents:** the latest network, earlier snapshots of it, and the scripted rookie,
+  veteran and ace, most of them with habits of their own (`Bot::varied`). Wingmen are now and
+  then scripted or an earlier self.
+- **Loads:** the game's own, or missiles and tanks drawn by chance.
+- **Starts:** half somewhere else, turned, faster or slower; some short of fuel, some with a
+  damaged hull and systems.
+- **Sky:** day, or else another, with wind.
+
+The reward is who wins, the hull that each side loses, a little for dodging and for getting
+behind, and among many for bringing one down and staying up. Each flare, each bundle of chaff
+and each missile that hits nothing costs a little, so that they are not thrown away.
 
 ## The curves
 
 Each run writes `runs/pilot/curves.csv`, a line a round, and `curves.html`, which draws it and
-loads again every 30 seconds: open it in a browser while it trains. The CSV is there for
+loads again every 30 seconds: open it in a browser while it trains. It has the duels against each
+scripted bot, and the fights of many against aces. The CSV is there for
 `pandas` or a notebook. Test fights are flown every 25 rounds, always the same ones.
 
 ## When to train again

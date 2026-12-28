@@ -6,7 +6,7 @@ use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 
 /// The columns of the file, in order.
-pub const COLUMNS: [&str; 18] = [
+pub const COLUMNS: [&str; 21] = [
     "choices",
     "seconds",
     "win_share",
@@ -25,13 +25,16 @@ pub const COLUMNS: [&str; 18] = [
     "bvr_rookie",
     "bvr_veteran",
     "bvr_ace",
+    "two_on_two",
+    "four_on_four",
+    "free_for_all",
 ];
 
 /// The numbers of one round. Those that were not measured in it are NaN, and left empty.
 pub type Row = [f64; COLUMNS.len()];
 
 /// One chart: its title, what to look for, and the columns in it.
-const CHARTS: [(&str, &str, &[&str]); 10] = [
+const CHARTS: [(&str, &str, &[&str]); 11] = [
     (
         "Dogfight: share won in test fights",
         "The one that matters. A draw counts half. 0.5 is as good as the bot it faces.",
@@ -41,6 +44,11 @@ const CHARTS: [(&str, &str, &[&str]); 10] = [
         "BVR: share won in test fights",
         "The same, beyond visual range.",
         &["bvr_rookie", "bvr_veteran", "bvr_ace"],
+    ),
+    (
+        "Many jets: share won in test fights",
+        "Against aces. 0.5 is as good as they are in teams, and 0.25 in the free-for-all of four.",
+        &["two_on_two", "four_on_four", "free_for_all"],
     ),
     (
         "Return per fight",
@@ -179,7 +187,12 @@ fn chart(rows: &[Row], columns: &[&str]) -> String {
     }
 
     // Shares are drawn on the same scale, to compare the charts
-    if columns.iter().all(|name| name.starts_with("dogfight") || name.starts_with("bvr")) {
+    if columns.iter().all(|name| {
+        name.starts_with("dogfight")
+            || name.starts_with("bvr")
+            || name.contains("_on_")
+            || *name == "free_for_all"
+    }) {
         (low, high) = (0.0, 1.0);
     }
 

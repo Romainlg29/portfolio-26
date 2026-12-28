@@ -3,10 +3,16 @@
 //! gun, the helmet and staying off the ground are the same hands as the other bots have.
 //! It reads nothing but its view, so it knows no more than a player.
 //!
+//! What it is told is in two parts: some numbers about itself and the one it goes for, and
+//! a list of contacts, one for each other jet, missile and warning. The network reads each
+//! contact by the same layers and takes the most of each, so that it takes any number of
+//! them, in any order: a duel and a fight of eight are the same to it.
+//!
 //! Beyond sight it does not choose yet, and flies as the ace does: in training it never
 //! learned to break away from a missile that it cannot see.
 use super::network::Network;
-use super::{Bot, Move, Skill};
+use super::{Bot, Move, Skill, target};
+use crate::airframe::SYSTEMS;
 use crate::battle::{Battle, Terms};
 use crate::fight::{Fight, LaunchRefusal, STEP_SECONDS, Side};
 use crate::gun::{self, MUZZLE_METERS_PER_SECOND};
@@ -14,19 +20,25 @@ use crate::jet::Controls;
 use crate::loadout::MissileKind;
 use crate::picture::WarningKind;
 use crate::random::Random;
-use crate::view::{PhaseName, SeenMissile, View};
+use crate::view::{PhaseName, SeenJet, SeenMissile, View};
 use glam::Vec3;
 use libm::{asinf, cosf, expf, sinf};
 use std::f32::consts::{FRAC_PI_2, PI};
 use std::sync::Arc;
 
+/// How many numbers about itself and the one it goes for.
+pub const OWN: usize = 128;
+/// The most contacts it is told of.
+pub const CONTACTS: usize = 12;
+/// The numbers of each contact, the first of which tells that there is one.
+pub const FEATURES: usize = 28;
 /// How many numbers it is told.
-pub const OBSERVATIONS: usize = 96;
+pub const OBSERVATIONS: usize = OWN + CONTACTS * FEATURES;
 /// How many ways each of its choices can go: the turn, the climb, what the turn is from,
-/// the power, the pull, how far off it launches and decoys.
-pub const HEADS: [usize; 7] = [11, 5, 2, 4, 3, 5, 2];
+/// the power, the pull, how far off it launches, which decoys it lets go, and which jet it goes for.
+pub const HEADS: [usize; 8] = [11, 5, 2, 4, 3, 5, 4, 3];
 /// One number for each way of each choice.
-pub const LOGITS: usize = 11 + 5 + 2 + 4 + 3 + 5 + 2;
+pub const LOGITS: usize = 11 + 5 + 2 + 4 + 3 + 5 + 4 + 3;
 /// It chooses again after this many steps, five times a second.
 pub const STEPS_BETWEEN_CHOICES: u32 = 12;
 
@@ -54,7 +66,7 @@ pub struct Choice(pub [usize; HEADS.len()]);
 impl Default for Choice {
     /// Straight at the other one, at full power.
     fn default() -> Self {
-        Self([5, 2, 0, 3, 2, 0, 0])
+        Self([5, 2, 0, 3, 2, 0, 0, 0])
     }
 }
 
@@ -87,6 +99,8 @@ pub(super) struct Mind {
     network: Option<Arc<Network>>,
     choice: Choice,
     steps_to_choice: u32,
+    /// The choice is new, so that whom it goes for is still to be done
+    is_fresh: bool,
     /// Where the other one last was, and how it moved, if it was ever seen
     seen: Option<(Vec3, Vec3)>,
     seconds_since_seen: f32,
@@ -99,15 +113,11 @@ impl Mind {
             network,
             choice: Choice::default(),
             steps_to_choice: 0,
+            is_fresh: false,
             seen: None,
             seconds_since_seen: 0.0,
             seconds_since_launch: 60.0,
         }
-    }
-
-    /// Whether it chooses again in this step.
-    pub(super) fn is_due(&self) -> bool {
-        self.steps_to_choice == 0
     }
 
     pub(super) fn remember(&mut self, view: &View) {
@@ -180,7 +190,9 @@ fn coming(view: &View) -> Option<&SeenMissile> {
 
     view.missiles
         .iter()
-        .filter(|missile| !missile.is_yours)
+        .filter(|missile| !missile.is_yours && !missile.is_friend)
+        // One that has gone by is no more to be feared
+        .filter(|missile| (missile.velocity - view.you.motion.velocity).dot(own - missile.position) > 0.0)
         .min_by(|a, b| a.position.distance_squared(own).total_cmp(&b.position.distance_squared(own)))
 }
 
@@ -240,6 +252,199 @@ impl Told {
     }
 }
 
+/// Another jet, a missile or a warning, as far as anything is known of it.
+#[derive(Clone, Copy, Default)]
+struct Contact {
+    is_jet: bool,
+    is_friend: bool,
+    is_missile: bool,
+    is_warning: bool,
+    is_mine: bool,
+    is_target: bool,
+    /// The way to it, a unit vector
+    direction: Vec3,
+    meters: Option<f32>,
+    /// How it moves beside the own jet
+    velocity: Option<Vec3>,
+    /// Where its nose points, or where a missile flies
+    nose: Option<Vec3>,
+    health: f32,
+    /// A missile's motor runs, or a jet's bay is open
+    is_hot: bool,
+    is_firing: bool,
+    is_long_range: bool,
+    warning: Option<WarningKind>,
+    strength: f32,
+    /// Those of the lowest are told first, when there is no room for all
+    rank: u8,
+}
+
+impl Contact {
+    fn jet(view: &View, id: Option<u32>, jet: &SeenJet, is_friend: bool) -> Self {
+        let own = &view.you.motion;
+        let away = jet.motion.position - own.position;
+
+        Self {
+            is_jet: true,
+            is_friend,
+            is_target: id.is_none() || id == view.sensors.target_id,
+            direction: away.normalize_or(Vec3::NEG_Z),
+            meters: Some(away.length()),
+            velocity: Some(jet.motion.velocity - own.velocity),
+            nose: Some(jet.motion.attitude * Vec3::NEG_Z),
+            health: jet.health / 100.0,
+            is_hot: jet.is_bay_open,
+            is_firing: jet.is_firing,
+            rank: if is_friend { 3 } else { 1 },
+            ..Self::default()
+        }
+    }
+
+    fn missile(view: &View, missile: &SeenMissile) -> Self {
+        let own = &view.you.motion;
+        let away = missile.position - own.position;
+        let is_enemy = !missile.is_yours && !missile.is_friend;
+
+        Self {
+            is_missile: true,
+            is_friend: !is_enemy,
+            is_mine: missile.is_yours,
+            direction: away.normalize_or(Vec3::NEG_Z),
+            meters: Some(away.length()),
+            velocity: Some(missile.velocity - own.velocity),
+            nose: missile.velocity.try_normalize(),
+            is_hot: missile.is_burning,
+            is_long_range: missile.kind == MissileKind::LongRange,
+            rank: if is_enemy { 0 } else { 4 },
+            ..Self::default()
+        }
+    }
+
+    fn tell(&self, view: &View, heading: &Heading, told: &mut Told) {
+        let towards = |way: Option<Vec3>| heading.turn(way.unwrap_or(Vec3::ZERO));
+        let meters = self.meters.unwrap_or_default();
+        let is_near = self.meters.map_or(0.0, |meters| 1.0 / (1.0 + meters / 2_000.0));
+        let closing = self.velocity.map_or(0.0, |velocity| -velocity.dot(self.direction));
+        told.flag(true);
+        told.flag(self.is_jet);
+        told.flag(self.is_friend);
+        told.flag(self.is_missile);
+        told.flag(self.is_warning);
+        told.flag(self.is_mine);
+        told.flag(self.is_target);
+        told.all(heading.turn(self.direction));
+        told.one(meters / 40_000.0);
+        told.one(is_near);
+        told.flag(self.meters.is_some());
+        told.all(towards(self.velocity.map(|velocity| velocity / 300.0)));
+        told.all(towards(self.nose));
+        told.one(self.nose.map_or(0.0, |nose| -nose.dot(self.direction)));
+        told.one((view.you.motion.attitude * Vec3::NEG_Z).dot(self.direction));
+        told.one(closing / 400.0);
+        told.one(self.health);
+        told.flag(self.is_hot);
+        told.flag(self.is_firing || self.is_long_range);
+        told.one(self.strength);
+        told.flag(self.warning == Some(WarningKind::Track));
+        told.flag(self.warning == Some(WarningKind::Launch));
+    }
+}
+
+fn bearing_direction(bearing_radians: f32) -> Vec3 {
+    Vec3::new(sinf(bearing_radians), 0.0, -cosf(bearing_radians))
+}
+
+/// All that there is beside the own jet, the most pressing first.
+fn contacts(view: &View) -> Vec<Contact> {
+    let foe = view.foe.iter().map(|foe| Contact::jet(view, None, foe, false));
+    let others =
+        view.others.iter().map(|other| Contact::jet(view, Some(other.id), &other.jet, other.is_friend));
+    // Those of which only the way there is known, or what is remembered
+    let is_seen = |id: u32| {
+        view.others.iter().any(|other| other.id == id)
+            || (view.foe.is_some() && view.sensors.target_id == Some(id))
+    };
+    let tracks = view.sensors.tracks.iter().filter(|track| !is_seen(track.id)).map(|track| Contact {
+        is_jet: true,
+        is_target: view.sensors.target_id == Some(track.id),
+        direction: track.direction.normalize_or(Vec3::NEG_Z),
+        meters: track.range_meters,
+        velocity: track.velocity.map(|velocity| velocity - view.you.motion.velocity),
+        rank: 1,
+        ..Contact::default()
+    });
+    let missiles = view.missiles.iter().map(|missile| Contact::missile(view, missile));
+    let is_in_view = |id: u32| view.missiles.iter().any(|missile| missile.id == id);
+    let missile_warnings =
+        view.sensors.missile_warnings.iter().filter(|warning| !is_in_view(warning.id)).map(|warning| {
+            Contact {
+                is_missile: true,
+                is_warning: true,
+                direction: warning.direction,
+                is_hot: warning.is_burning,
+                rank: 0,
+                ..Contact::default()
+            }
+        });
+    let radar_warnings = view.sensors.radar_warnings.iter().map(|warning| Contact {
+        is_warning: true,
+        direction: bearing_direction(warning.bearing_radians),
+        warning: Some(warning.kind),
+        strength: warning.strength,
+        rank: if warning.kind == WarningKind::Search { 5 } else { 2 },
+        ..Contact::default()
+    });
+    let mut contacts: Vec<Contact> = foe
+        .chain(others)
+        .chain(tracks)
+        .chain(missiles)
+        .chain(missile_warnings)
+        .chain(radar_warnings)
+        .collect();
+    let meters = |contact: &Contact| contact.meters.unwrap_or(f32::INFINITY);
+    contacts.sort_by(|one, two| one.rank.cmp(&two.rank).then(meters(one).total_cmp(&meters(two))));
+    contacts.truncate(CONTACTS);
+
+    contacts
+}
+
+/// The number of the jet that the choice says to go for, if it says another one.
+fn chosen_target(view: &View, choice: usize) -> Option<u32> {
+    let own = view.you.motion.position;
+    let chosen = match choice {
+        0 => return target::better_target(view),
+        1 => view
+            .sensors
+            .tracks
+            .iter()
+            .filter_map(|track| Some((track.range_meters?, track.id)))
+            .min_by(|(one, _), (two, _)| one.total_cmp(two))
+            .map(|(_, id)| id),
+        // The one that looks most this way, and is near: how much of a threat it is
+        _ => view
+            .others
+            .iter()
+            .filter(|other| !other.is_friend)
+            .map(|other| {
+                let away = own - other.jet.motion.position;
+                let nose = other.jet.motion.attitude * Vec3::NEG_Z;
+                let threat = (1.0 + nose.dot(away.normalize_or(Vec3::Z))) / (1.0 + away.length() / 3_000.0);
+
+                (threat, other.id)
+            })
+            .chain(view.foe.iter().zip(view.sensors.target_id).map(|(foe, id)| {
+                let away = own - foe.motion.position;
+                let nose = foe.motion.attitude * Vec3::NEG_Z;
+
+                ((1.0 + nose.dot(away.normalize_or(Vec3::Z))) / (1.0 + away.length() / 3_000.0), id)
+            }))
+            .max_by(|(one, _), (two, _)| one.total_cmp(two))
+            .map(|(_, id)| id),
+    };
+
+    chosen.filter(|id| Some(*id) != view.sensors.target_id)
+}
+
 impl Bot {
     /// A trained pilot that is told what to choose, for training it.
     pub fn guided(side: Side, seed: u64) -> Self {
@@ -266,6 +471,7 @@ impl Bot {
     pub fn choose(&mut self, choice: Choice) {
         if let Some(mind) = &mut self.mind {
             mind.choice = choice;
+            mind.is_fresh = true;
             mind.steps_to_choice = STEPS_BETWEEN_CHOICES;
         }
     }
@@ -280,6 +486,7 @@ impl Bot {
         let speed = own.velocity.length();
         let from_middle = own.position.with_y(0.0);
         let mut told = Told { numbers: [0.0; OBSERVATIONS], at: 0 };
+        let damage = you.damage;
 
         // Itself
         told.one(own.position.y / 10_000.0);
@@ -349,8 +556,13 @@ impl Bot {
                 told.one(foe.health / 100.0);
                 let nose_off = |way: Vec3| (own.attitude * Vec3::NEG_Z).dot(way);
                 told.one(Mind::lead(view).map_or(0.0, |lead| (1.0 - nose_off(lead)) * 20.0));
+                told.all(foe.airframe);
+                told.flag(foe.damage.is_some_and(|damage| damage.fires.iter().any(|fire| *fire > 0.0)));
+                told.flag(foe.is_firing);
+                told.flag(foe.is_bay_open);
+                told.one(foe.wing_stores.len() as f32 / 4.0);
             }
-            None => told.all([0.0; 18]),
+            None => told.all([0.0; 27]),
         }
 
         // Missiles
@@ -376,15 +588,40 @@ impl Bot {
         }
 
         // What hears it
-        let warning = view.sensors.radar_warnings.first();
-        told.flag(warning.is_some_and(|warning| warning.kind == WarningKind::Search));
-        told.flag(warning.is_some_and(|warning| warning.kind == WarningKind::Track));
-        told.flag(warning.is_some_and(|warning| warning.kind == WarningKind::Launch));
-        told.all(heading.turn(warning.map_or(Vec3::ZERO, |warning| {
-            Vec3::new(sinf(warning.bearing_radians), 0.0, -cosf(warning.bearing_radians))
-        })));
+        let warnings = &view.sensors.radar_warnings;
+        let hears = |kind| warnings.iter().any(|warning| warning.kind == kind);
+        told.flag(hears(WarningKind::Search));
+        told.flag(hears(WarningKind::Track));
+        told.flag(hears(WarningKind::Launch));
+        told.one(warnings.len() as f32 / 4.0);
+        told.one(view.sensors.missile_warnings.len() as f32 / 2.0);
+        told.all(
+            heading.turn(
+                warnings.first().map_or(Vec3::ZERO, |warning| bearing_direction(warning.bearing_radians)),
+            ),
+        );
 
-        debug_assert!(told.at <= OBSERVATIONS);
+        // What is broken
+        told.all(you.airframe);
+        told.all(damage.map_or([1.0; SYSTEMS], |damage| damage.systems));
+        told.all(damage.map_or([0.0; 3], |damage| damage.fires));
+        told.all(damage.map_or([0.0; 3], |damage| damage.leaks));
+        told.one(you.chaff as f32 / 48.0);
+        told.one(you.stores.len() as f32 / 10.0);
+        told.flag(you.is_bay_open);
+        told.one(you.seconds_outside / 10.0);
+
+        // Who else there is
+        let friends = view.others.iter().filter(|other| other.is_friend).count();
+        told.one(friends as f32 / 4.0);
+        told.one(view.sensors.tracks.len() as f32 / 4.0);
+
+        debug_assert!(told.at <= OWN, "{}", told.at);
+
+        for (place, contact) in contacts(view).iter().enumerate() {
+            told.at = OWN + place * FEATURES;
+            contact.tell(view, &heading, &mut told);
+        }
 
         told.numbers
     }
@@ -420,10 +657,17 @@ impl Bot {
             let logits = network.forward(&self.tell(&mind, view, fight));
             mind.choice = Choice::draw(&logits, &mut self.random);
             mind.steps_to_choice = STEPS_BETWEEN_CHOICES;
+            mind.is_fresh = true;
         }
 
         mind.steps_to_choice = mind.steps_to_choice.saturating_sub(1);
-        let [.., power, pull, launch, decoys] = mind.choice.0;
+        let [_, _, _, power, pull, launch, decoys, target] = mind.choice.0;
+
+        if std::mem::take(&mut mind.is_fresh)
+            && let Some(id) = chosen_target(view, target)
+        {
+            fight.select(self.side, id);
+        }
 
         // Kept off the ground and inside of the arena, whatever it chose
         let safe = super::safety(view, fight.battle());
@@ -468,9 +712,15 @@ impl Bot {
 
         self.put_out_fires(view, fight);
 
-        if decoys == 1 {
-            fight.release_decoy(self.side);
-            fight.release_chaff(self.side);
+        // Whatever it chose, none are let go while nothing comes: there are not so many
+        if threat(view).is_some() {
+            if decoys == 1 || decoys == 3 {
+                fight.release_decoy(self.side);
+            }
+
+            if decoys >= 2 {
+                fight.release_chaff(self.side);
+            }
         }
 
         self.mind = Some(mind);
@@ -481,6 +731,8 @@ impl Bot {
 mod tests {
     use super::*;
     use crate::bot::network::Layer;
+    use crate::fight::Entrant;
+    use crate::loadout::Loadout;
 
     #[test]
     fn says_as_many_numbers_as_it_counts() {
@@ -498,6 +750,26 @@ mod tests {
     }
 
     #[test]
+    fn tells_of_every_jet_and_missile_in_a_fight_of_many() {
+        let entrants = [0, 0, 1, 1].map(|team| Entrant { loadout: Loadout::default(), team });
+        let mut fight = Fight::among(Battle::Dogfight, entrants.to_vec(), 4).unwrap();
+        let mut bots: Vec<Bot> = fight.sides().map(|side| Bot::guided(side, side as u64)).collect();
+
+        while fight.steps() < 60 * 5 || bots[0].observe(&fight).is_none() {
+            bots.iter_mut().for_each(|bot| bot.act(&mut fight));
+            fight.step();
+        }
+
+        let numbers = bots[0].observe(&fight).unwrap();
+        let contacts = numbers[OWN..].chunks(FEATURES).filter(|contact| contact[0] == 1.0);
+        let [friends, foes] = [1.0, 0.0].map(|is_friend| {
+            contacts.clone().filter(|contact| contact[1] == 1.0 && contact[2] == is_friend).count()
+        });
+
+        assert_eq!((friends, foes), (1, 2));
+    }
+
+    #[test]
     fn leaves_the_flying_beyond_sight_to_the_ace() {
         let mut fight = Fight::of(Battle::Bvr, Default::default(), 1);
         let mut bot = Bot::guided(Side::One, 1);
@@ -509,6 +781,23 @@ mod tests {
             fight.step();
             assert_eq!(bot.observe(&fight), None);
         }
+    }
+
+    #[test]
+    fn keeps_its_decoys_while_nothing_comes() {
+        let mut fight = Fight::new(Default::default(), 1);
+        let mut bot = Bot::guided(Side::One, 1);
+        let mut other = Bot::new(Side::Two, Skill::Rookie, 2);
+
+        for _ in 0..60 * 8 {
+            bot.choose(Choice([5, 2, 0, 3, 2, 0, 3, 0]));
+            bot.act(&mut fight);
+            other.act(&mut fight);
+            fight.step();
+        }
+
+        let view = fight.view(Side::One);
+        assert_eq!((view.you.decoys, view.you.chaff), (48, 48));
     }
 
     #[test]
@@ -526,13 +815,17 @@ mod tests {
 
     #[test]
     fn flies_by_its_network_the_same_way_from_the_same_seed() {
-        let layer = Layer {
-            inputs: OBSERVATIONS,
-            outputs: LOGITS,
-            weights: vec![0.0; OBSERVATIONS * LOGITS],
-            biases: vec![0.0; LOGITS],
+        let blank = |inputs: usize, outputs| Layer {
+            inputs,
+            outputs,
+            weights: vec![0.0; inputs * outputs],
+            biases: vec![0.0; outputs],
         };
-        let network = Arc::new(Network { layers: vec![layer], rules: String::new() });
+        let network = Arc::new(Network {
+            encoder: vec![blank(FEATURES, 4)],
+            layers: vec![blank(OWN + 4, LOGITS)],
+            rules: String::new(),
+        });
         let play = || {
             let mut fight = Fight::new(Default::default(), 5).in_wind();
             let mut bot = Bot::new(Side::One, Skill::Ai, 7).with_network(network.clone());
