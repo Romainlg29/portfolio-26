@@ -212,8 +212,11 @@ const paintWindow = (
   scope.text(
     unit,
     // Upright the rows are over the number, so its unit goes under it
-    { x: outer, y: boxY + (scope.isOverThumbs ? 20 : -20) * scale },
-    { size: 10, ink: "dim", align: side < 0 ? "left" : "right" },
+    {
+      x: side < 0 ? inner - 4 * scale : outer,
+      y: boxY + (scope.isOverThumbs ? 20 : -20) * scale,
+    },
+    { size: 10, ink: "dim", align: "right" },
   );
 
   const reach =

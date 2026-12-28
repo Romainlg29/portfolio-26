@@ -2,7 +2,13 @@ import type { Mesh, Object3D, PerspectiveCamera } from "three";
 import { Quaternion, Vector3 } from "three";
 
 /** After all that is in the world, in this order. */
-export const ORDER = { blackout: 1000, visor: 1001, menu: 1002, ray: 1003 };
+export const ORDER = {
+  night: 999,
+  blackout: 1000,
+  visor: 1001,
+  menu: 1002,
+  ray: 1003,
+};
 
 /** Has a mesh be drawn over the world, whatever stands before it. */
 export const OVER_ALL = {

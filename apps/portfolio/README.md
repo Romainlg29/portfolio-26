@@ -534,8 +534,9 @@ README has the protocol.
 - The helmet has three views (`useHelmet`), put on anew for each fight: its marks
   on tracks, seeing through the jet (the jet fades to a ghost, `ghost.ts`, the
   screens stay) and a night view, which shows what is outside as an infrared
-  camera would (`CloudView`, so a headset has none). Each has a tile on the wide
-  screen, a key, a hold on the controller and a button on a touched screen.
+  camera would (`CloudView`, and in a headset `NightSight`). Each has a tile on
+  the wide screen, a key, a hold on the controller and a button on a touched
+  screen.
 - There are two battles, chosen in the lobby (`BattleChoice`) for ranked fights,
   invitations and training alike. A dogfight begins within sight, in an arena of
   12 km, with fire held until the jets have passed each other. BVR, beyond visual
@@ -690,11 +691,32 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 | Throttle, brake when idle       | Left stick, or squeeze the left grip and push the hand   |
 | Rudder                          | Left stick, sideways                                     |
 | Gun                             | Right trigger                                            |
-| Launch, other missile           | A, B                                                     |
-| Flares                          | Left trigger, or X                                       |
-| Menu                            | Y, then either hand points and its trigger presses       |
-| Sit straight before the display | Right stick pressed                                      |
+| Launch                          | A                                                        |
+| Other missile                   | B                                                        |
+| Flares, and chaff               | X; held, chaff too                                       |
+| See through the jet             | B, held                                                  |
+| Night view                      | Right stick pressed, held                                |
+| Helmet marks                    | Left stick pressed, held                                 |
+| Radar on or silent              | Y, held                                                  |
 | Angle limiter off and on        | Left stick pressed                                       |
+| Sit straight before the display | Right stick pressed                                      |
+| Menu                            | Y, then either hand points and its trigger presses       |
+| The cockpit's switches, screens | Bring a controller to one, and pull its trigger          |
+
+- A button that does a second thing when held does its first as it is let go of,
+  but X, whose flares cannot wait. The left trigger is left for locking by the
+  helmet.
+- A guard, what it covers and the handle of the seat answer only to the left
+  trigger held on them: a shot by the gun's hand can neither eject nor safe the
+  master arm.
+- The rest of the flat page's commands are the cockpit's: the screens' tabs and
+  the radar's range by their tiles, the small screen's pages, the air brake, the
+  master arm and the handle of the seat (pulled twice) by their switches. A hand
+  reaches `Pointers`' ray a quarter of a metre past its controller, and not while
+  it squeezes its grip. A trigger that pressed something fires no shot.
+- Three are left out. The head looks round by itself, so there is no key to look
+  aside or behind, and none to turn it to the other jet, which would make its
+  wearer sick. Nor do the eyes zoom in.
 
 - A headset draws by WebGL (`drawsByWebGL`) and in the low tier: its browser has
   had WebXR for WebGL for years, and for WebGPU only just.
@@ -712,7 +734,12 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
   floats, where three takes 24 bit whole numbers. Without both the land flickers.
 - `VrVisor` is the same head-up display (`HeadUpDisplay.wear`), hung 80 m ahead of
   the head, so that both eyes read it without looking near. `Blackout` darkens the
-  rim under load. The pause menu sets seeing through the jet and the marks.
+  rim under load. The pause menu sets the helmet's three views.
+- The night view cannot be a term of the composite there, which a headset does
+  not draw through. `NightSight` is a sphere round the head at the distance past
+  which all is outside (`OWN_METERS`), drawn after the world, tested against its
+  depth and multiplied over it: one draw, and no copy of the picture. It tints the
+  world green, and does not darken the sky as the page's infrared picture does.
 - The pages cannot be seen in a headset. `pages.ts` says what the menu has at each
   stage, `paintMenu` draws it, and `Pointers` presses its keys.
 - An effect that is laid out on the picture itself, and not in the world, has no
