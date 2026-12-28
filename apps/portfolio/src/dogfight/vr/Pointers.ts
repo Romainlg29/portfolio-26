@@ -6,23 +6,79 @@ import {
   Raycaster,
   Vector3,
 } from "three";
+import { createReached, type Reached } from "@/jet/cockpit/CockpitAim";
+import { guardOver } from "@/jet/cockpit/controls";
 import type { MenuKey } from "./pages";
 import { ORDER, OVER_ALL } from "./overlay";
 import type { VrMenu } from "./VrMenu";
+import type { Side } from "./VrHands";
 
 /** How far a ray is drawn that meets nothing. */
 const REACH_METERS = 1.2;
 const THICKNESS_METERS = 0.0025;
+/** How far a hand reaches past its controller in flight: no farther. */
+const TOUCH_METERS = 0.25;
+const GRIP = 1;
+const PRESSED = 0.5;
+const TICK = { strength: 0.25, milliseconds: 12 };
+
+/** What presses the cockpit: the pilot's hand. */
+export type CockpitHand = {
+  reachAlong: (ray: Raycaster, into: Reached) => boolean;
+  lightReached: (found: Reached | null) => void;
+  pressReached: (found: Reached) => void;
+};
 
 type Pointer = {
   readonly ray: Mesh<BoxGeometry, MeshBasicMaterial>;
   source: XRInputSource | null;
   key: MenuKey | null;
+  /** What of the cockpit it is on, in flight */
+  reached: Reached | null;
+  /** Where that is written, frame after frame */
+  readonly found: Reached;
+  name: string | null;
+};
+
+/** A hand that squeezes its grip flies with it, and reaches for nothing. */
+const canTouch = ({ gamepad, hand }: XRInputSource): boolean =>
+  gamepad !== undefined &&
+  !hand &&
+  (gamepad.buttons[GRIP]?.value ?? 0) < PRESSED;
+
+const isGuarded = ({ control }: Reached): boolean =>
+  control !== null &&
+  (control.kind === "handle" ||
+    control.guards !== undefined ||
+    guardOver(control.id) !== null);
+
+const nameOf = (reached: Reached | null): string | null =>
+  reached &&
+  (reached.control?.id ??
+    reached.point!.screen.console.regionAt(
+      reached.point!.across,
+      reached.point!.down,
+    )?.id ??
+    null);
+
+const tick = ({ gamepad }: XRInputSource): void => {
+  const motors = (
+    gamepad as
+      | {
+          hapticActuators?: {
+            pulse?: (value: number, time: number) => unknown;
+          }[];
+        }
+      | undefined
+  )?.hapticActuators;
+
+  motors?.[0]?.pulse?.(TICK.strength, TICK.milliseconds);
 };
 
 /**
- * A ray from each hand, held or bare, to choose from the menu with. It is of
- * the wearer's room, as their hands are.
+ * A ray from each hand, held or bare, to choose from the menu with, and in
+ * flight a short one from a controller, to press the cockpit with. It is of the
+ * wearer's room, as their hands are.
  */
 export class Pointers extends Group {
   protected readonly _session: XRSession;
@@ -35,6 +91,7 @@ export class Pointers extends Group {
   });
   protected readonly _raycaster = new Raycaster();
   protected readonly _direction = new Vector3();
+  protected _cockpit: CockpitHand | null = null;
 
   constructor(session: XRSession, menu: VrMenu) {
     super();
@@ -48,7 +105,14 @@ export class Pointers extends Group {
       ray.scale.set(THICKNESS_METERS, THICKNESS_METERS, REACH_METERS);
       this.add(ray);
 
-      return { ray, source: null, key: null };
+      return {
+        ray,
+        source: null,
+        key: null,
+        reached: null,
+        found: createReached(),
+        name: null,
+      };
     });
     session.addEventListener("select", this._select);
   }
@@ -87,6 +151,42 @@ export class Pointers extends Group {
     this._menu.mark(this._pointers.map(({ key }) => key));
   }
 
+  /**
+   * Finds what of the cockpit each hand is on, and lights it. The cockpit must
+   * still be where it was last drawn, as the jet's own parts are.
+   * @param cockpit None while the menu is up
+   * @hot
+   */
+  reach(cockpit: CockpitHand | null): void {
+    let lit: Reached | null = null;
+
+    for (const pointer of this._pointers) {
+      this._reachWith(pointer, cockpit);
+      lit ??= pointer.reached;
+    }
+    // As the menu comes up, what was lit goes out
+    (cockpit ?? this._cockpit)?.lightReached(lit);
+    this._cockpit = cockpit;
+  }
+
+  /**
+   * Presses what a hand is on.
+   * @returns Whether there was something, and the trigger is spent
+   */
+  press(side: Side, isSure: boolean): boolean {
+    const pointer = this._pointers.find(
+      ({ source }) => source?.handedness === side,
+    );
+
+    if (!this._cockpit || !pointer?.reached) return false;
+    // What is guarded, and the handle, only by a trigger held on it
+    if (isGuarded(pointer.reached) !== isSure) return false;
+
+    this._cockpit.pressReached(pointer.reached);
+
+    return true;
+  }
+
   override dispose(): void {
     this._session.removeEventListener("select", this._select);
     this._geometry.dispose();
@@ -97,15 +197,10 @@ export class Pointers extends Group {
     ray.scale.z = REACH_METERS;
     if (!source) return null;
 
-    const { _raycaster: raycaster, _direction: direction } = this;
-
-    ray.updateWorldMatrix(true, false);
-    raycaster.ray.origin.setFromMatrixPosition(ray.matrixWorld);
-    raycaster.ray.direction.copy(
-      direction.set(0, 0, -1).transformDirection(ray.matrixWorld),
+    const [hit] = this._aimAlong(ray, Infinity).intersectObject(
+      this._menu,
+      false,
     );
-
-    const [hit] = raycaster.intersectObject(this._menu, false);
 
     if (!hit?.uv) return null;
 
@@ -114,9 +209,46 @@ export class Pointers extends Group {
     return this._menu.keyAt(hit.uv);
   }
 
+  /** @hot */
+  protected _aimAlong(ray: Mesh, far: number): Raycaster {
+    const { _raycaster: raycaster, _direction: direction } = this;
+
+    ray.updateWorldMatrix(true, false);
+    raycaster.far = far;
+    raycaster.ray.origin.setFromMatrixPosition(ray.matrixWorld);
+    raycaster.ray.direction.copy(
+      direction.set(0, 0, -1).transformDirection(ray.matrixWorld),
+    );
+
+    return raycaster;
+  }
+
+  /** @hot */
+  protected _reachWith(pointer: Pointer, cockpit: CockpitHand | null): void {
+    const { ray, source, found } = pointer;
+    const isReaching =
+      cockpit !== null &&
+      source !== null &&
+      canTouch(source) &&
+      cockpit.reachAlong(this._aimAlong(ray, TOUCH_METERS), found);
+
+    pointer.reached = isReaching ? found : null;
+    if (cockpit) {
+      ray.visible = isReaching;
+      if (isReaching) ray.scale.z = found.distance;
+    }
+
+    const name = nameOf(pointer.reached);
+
+    // A tick as the hand comes to something else
+    if (source && name !== null && name !== pointer.name) tick(source);
+    pointer.name = name;
+  }
+
   /** A press of the trigger, or two fingertips of a bare hand together. */
   protected readonly _select = ({ inputSource }: XRInputSourceEvent): void => {
-    if (!this.visible) return;
+    // In flight the trigger is the hands' own: see `VrHands`
+    if (this._cockpit) return;
 
     const pointer = this._pointers.find(({ source }) => source === inputSource);
 

@@ -117,6 +117,9 @@ pub struct OwnJet {
     pub angle_of_attack_radians: f32,
     #[serde(serialize_with = "rounded")]
     pub fuel_kilograms: f32,
+    /// What is left of the pilot, from 1, rested, to 0, spent by pulling hard
+    #[serde(serialize_with = "rounded")]
+    pub stamina: f32,
     /// The number of the last controls that went into it
     pub acknowledged: u32,
     #[serde(serialize_with = "rounded")]
@@ -270,6 +273,7 @@ fn own_jet(you: &Combatant, is_firing: bool) -> OwnJet {
         load_factor: you.jet.load_factor,
         angle_of_attack_radians: you.jet.angle_of_attack_radians,
         fuel_kilograms: you.jet.fuel_kilograms,
+        stamina: you.jet.stamina,
         acknowledged: you.acknowledged,
         health: you.health,
         airframe: you.jet.airframe.0,

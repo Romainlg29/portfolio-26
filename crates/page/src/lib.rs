@@ -45,6 +45,8 @@ struct Numbers {
     fuel_kilograms: f32,
     /// 1 while the pilot has it off, else 0
     is_limiter_off: f32,
+    /// What is left of the pilot, from 1 to 0
+    stamina: f32,
 }
 
 impl Numbers {
@@ -64,6 +66,7 @@ impl Numbers {
             airframe: Airframe(self.airframe, self.systems),
             surfaces: Surfaces::from_array(self.surfaces),
             fuel_kilograms: self.fuel_kilograms,
+            stamina: self.stamina,
         }
     }
 
@@ -77,6 +80,7 @@ impl Numbers {
         self.angle_of_attack_radians = jet.angle_of_attack_radians;
         self.surfaces = jet.surfaces.to_array();
         self.fuel_kilograms = jet.fuel_kilograms;
+        self.stamina = jet.stamina;
     }
 
     fn controls(&self, is_firing: bool) -> Controls {
@@ -477,6 +481,7 @@ mod tests {
                     numbers.angle_of_attack_radians = jet.angle_of_attack_radians;
                     numbers.surfaces = jet.motion.surfaces.to_array();
                     numbers.fuel_kilograms = jet.fuel_kilograms;
+                    numbers.stamina = jet.stamina;
                 });
                 // The countdown is over once it moves
                 is_flying = jet.motion.throttle != 0.8;

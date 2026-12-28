@@ -37,8 +37,8 @@ reads it. `combat/flight/README.md` tells how to make it again after the model's
 moving parts change, and what was corrected. Mass, fuel and engines are of the class of a
 Rafale: 9 g, and thrust with height and Mach number. `flies_like_its_class` in `jet.rs` holds
 its speed, turn and climb to published figures.
-What it leaves out: wind, and what the load factor does to a pilot, which is for the page
-to show from `loadFactor`.
+What it leaves out: wind. What the load does to the pilot is `pilot.rs`: the jet carries
+their `stamina`, and the page darkens the sight by it.
 
 - **Moments:** the jet is a stiff body. The computer never turns it by itself: it moves the
   elevons, the split rudders and the nozzles, and what those can do depends on the air.
@@ -48,7 +48,12 @@ to show from `loadFactor`.
   slower the harder it pulls, and slip no further than it can hold.
 - **The computer** keeps the wing under its stall and the load under 9 g. `isLimiterOff`
   lets the nose go past that, for a cobra or a turn on the nozzles. The wing then stalls,
-  and the speed is gone. The load is still held.
+  and the speed is gone. The load is still held, to 13 g instead of 9.
+- **The pilot:** has a `stamina` from 1 to 0. Six g cost nothing. Nine drain all of it in
+  some twelve seconds and thirteen in two, and pushing past -1.5 g does too. Under 0.35 the
+  pilot can pull less and less, down to 5.5 g. Level flight brings all of it back in fifteen
+  seconds. Bots grow tired by the same rule, ease off before they are spent, and never
+  switch the limiter off.
 - **Fuel:** 3,000 kg, or 4,200 in BVR, and 950 more in each tank under a wing. It is part
   of the jet's mass. Reheat takes some three times as much as full dry thrust, a holed tank
   loses its share, and an empty jet glides.

@@ -172,6 +172,12 @@ const NEAR_EDGE_CRIPPLED_SHARE: f32 = 0.7;
 /// How much sooner a jet that climbs badly minds the ground.
 const CRIPPLED_CARE: f32 = 1.5;
 
+/// With less than this left of itself it stops to pull hard, up to when it has this much.
+const SPENT_STAMINA: f32 = 0.35;
+const FIT_STAMINA: f32 = 0.6;
+/// Some four and a half g, at which it rests.
+const RESTING_PITCH: f32 = 0.45;
+
 /// Of how a whole jet answers the stick, what is little enough to fly it with care.
 const BADLY_TURNING: f32 = 0.6;
 
@@ -202,6 +208,8 @@ pub struct Bot {
     course: Vec3,
     /// The move that it is in, if it is in one
     in_move: Option<Move>,
+    /// It has pulled too hard for too long, and eases off until it is fit again
+    is_resting: bool,
     steps_to_thought: u32,
     seconds_to_launch: f32,
     /// How long it has had a jet off its nose that the helmet could take
@@ -221,6 +229,7 @@ impl Bot {
             random: Random::new(seed),
             course: Vec3::ZERO,
             in_move: None,
+            is_resting: false,
             steps_to_thought: 0,
             seconds_to_launch: 2.0,
             seconds_looking: 0.0,
@@ -250,6 +259,7 @@ impl Bot {
         }
 
         self.steps_to_thought -= 1;
+        self.is_resting = view.you.stamina < if self.is_resting { FIT_STAMINA } else { SPENT_STAMINA };
         let mut controls = self.fly(&view);
         controls.is_firing &= self.is_armed;
         fight.control(self.side, view.step, controls);
@@ -346,6 +356,10 @@ impl Bot {
         } else {
             self.traits.most_pitch
         };
+        // Whoever is behind it, or a missile, does not wait for that
+        let is_pressed = self.in_move == Some(Move::Break) || is_braking || self.is_hunted(view);
+        let most_pitch =
+            if self.is_resting && !is_pressed { most_pitch.min(RESTING_PITCH) } else { most_pitch };
         let throttle = match () {
             // One engine alone has none to spare
             () if airframe.has_lost(Part::LeftEngine) || airframe.has_lost(Part::RightEngine) => {

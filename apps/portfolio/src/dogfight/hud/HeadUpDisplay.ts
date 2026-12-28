@@ -94,7 +94,7 @@ export class HeadUpDisplay {
       return;
     }
 
-    strain.advance(own.loadFactor, seconds);
+    strain.advance(own, seconds);
     // Before a head it is round, and wider than the visor
     if (!this._worn) strain.paint(scope);
     this._flicker.advance(seconds);
@@ -168,9 +168,7 @@ export class HeadUpDisplay {
   /** Says what the helmet adds to the eyes: the world is not as it seems. */
   protected _paintModes(scope: Scope): void {
     const { isSeeThrough, isNightView } = useHelmet.getState();
-    // A visor worn in a headset has no night view behind it
-    const isNight = isNightView && !this._worn;
-    const modes = [isSeeThrough && "DAS", isNight && "NIGHT"]
+    const modes = [isSeeThrough && "DAS", isNightView && "NIGHT"]
       .filter(Boolean)
       .join("  ");
 

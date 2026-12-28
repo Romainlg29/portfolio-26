@@ -1,13 +1,19 @@
+import { MathUtils } from "three";
 import type { Scope } from "./Scope";
 
-/** What a trained pilot in a suit takes for good, in g. */
-const BEARABLE_LOAD = 6.8;
-const BEARABLE_PUSH = -1.6;
-/** For one g too many, how much of the sight goes in a second. */
-const LOSS_RATE = 0.16;
-const RECOVERY_RATE = 0.55;
+/** With less than this left of the pilot, the sight starts to go. */
+const SEES_WELL_STAMINA = 0.6;
+/** It comes back as soon as they ease off: all of it goes from here on, in g. */
+const HEAVY_LOAD = 6;
+/** And none of it under this. */
+const LIGHT_LOAD = 3;
+const BEARABLE_PUSH = -1.5;
+/** For one g too few, how much of the sight goes red in a second. */
+const REDDENS_RATE = 0.32;
+/** How soon the blood follows. */
+const FOLLOWS_SECONDS = 0.5;
 /** The middle of the sight goes last, and never quite: it is a game. */
-const MOST_LOSS = 0.92;
+const MOST_LOSS = 0.85;
 
 /** What the blood does under load: the sight goes from its edges. */
 export class Strain {
@@ -23,19 +29,22 @@ export class Strain {
     this._loss = 0;
   }
 
-  advance(loadFactor: number, seconds: number): void {
-    if (loadFactor > BEARABLE_LOAD) {
-      this._loss += (loadFactor - BEARABLE_LOAD) * LOSS_RATE * seconds;
-    } else if (loadFactor < BEARABLE_PUSH) {
-      this._loss += (loadFactor - BEARABLE_PUSH) * LOSS_RATE * 2 * seconds;
+  advance(
+    { loadFactor, stamina }: { loadFactor: number; stamina: number },
+    seconds: number,
+  ): void {
+    if (loadFactor < BEARABLE_PUSH) {
+      this._loss += (loadFactor - BEARABLE_PUSH) * REDDENS_RATE * seconds;
     } else {
-      const back = RECOVERY_RATE * seconds;
+      const spent = MathUtils.clamp(1 - stamina / SEES_WELL_STAMINA, 0, 1);
+      const dark =
+        spent * MathUtils.smoothstep(loadFactor, LIGHT_LOAD, HEAVY_LOAD);
 
-      this._loss -=
-        Math.sign(this._loss) * Math.min(Math.abs(this._loss), back);
+      this._loss +=
+        (dark - this._loss) * (1 - Math.exp(-seconds / FOLLOWS_SECONDS));
     }
 
-    this._loss = Math.min(Math.max(this._loss, -MOST_LOSS), MOST_LOSS);
+    this._loss = MathUtils.clamp(this._loss, -MOST_LOSS, MOST_LOSS);
   }
 
   paint({ context, width, height, middleX, middleY }: Scope): void {

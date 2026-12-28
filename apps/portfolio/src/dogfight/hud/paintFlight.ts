@@ -148,7 +148,10 @@ const paintTape = (
   const ticks: Segment[] = [];
   const first = Math.ceil((now - TAPE_REACH_DEGREES) / 5);
 
-  for (let step = first; step * 5 <= now + TAPE_REACH_DEGREES; step += 1) {
+  // A phone has the heading and the marks, and no tape behind them
+  const last = scope.isCompact ? -Infinity : now + TAPE_REACH_DEGREES;
+
+  for (let step = first; step * 5 <= last; step += 1) {
     const x = middleX + (step * 5 - now) * pixels;
 
     ticks.push([x, y, x, y - (step % 2 === 0 ? 8 : 4) * scale]);
@@ -199,49 +202,32 @@ const paintWindow = (
 ): void => {
   const { middleX, boxY, scale } = scope;
   const outer = middleX + side * columnEdge(scope);
-  const inner = outer - side * 78 * scale;
-  const half = 14 * scale;
-  const tip = inner - side * 8 * scale;
+  const inner = outer - side * 70 * scale;
 
-  scope.line([
-    outer,
-    boxY - half,
-    inner,
-    boxY - half,
-    tip,
-    boxY,
-    inner,
-    boxY + half,
-    outer,
-    boxY + half,
-  ]);
   scope.text(
     value.toLocaleString("en"),
     { x: side < 0 ? inner - 4 * scale : outer, y: boxY + 1 },
-    { size: 18, align: "right" },
+    { size: 19, align: "right" },
   );
   scope.text(
     unit,
-    // Upright the rows are over the box, so its unit goes under it
-    { x: outer, y: boxY + (scope.isOverThumbs ? 24 : -24) * scale },
-    { size: 10, ink: "dim", align: side < 0 ? "left" : "right" },
+    // Upright the rows are over the number, so its unit goes under it
+    {
+      x: side < 0 ? inner - 4 * scale : outer,
+      y: boxY + (scope.isOverThumbs ? 20 : -20) * scale,
+    },
+    { size: 10, ink: "dim", align: "right" },
   );
 
   const reach =
     MathUtils.clamp(trend, -MOST_TREND_PIXELS, MOST_TREND_PIXELS) * scale;
 
-  if (Math.abs(reach) < 3 * scale) return;
+  if (scope.isCompact || Math.abs(reach) < 3 * scale) return;
 
+  // Where it will be soon: a bar that grows up or down, with no head
   const x = outer + side * 8 * scale;
-  const end = boxY - reach;
-  const back = Math.sign(reach) * 5 * scale;
 
-  scope.line([x, boxY, x, end], "green", 2);
-  scope.line(
-    [x - 4 * scale, end + back, x, end, x + 4 * scale, end + back],
-    "green",
-    2,
-  );
+  scope.line([x, boxY, x, boxY - reach], "green", 2);
 };
 
 const powerOf = ({
@@ -263,6 +249,13 @@ const limiterRows = (
   isAside: boolean,
 ): readonly string[] =>
   controls.isLimiterOff && (isAside || !scope.seesScreens) ? ["LIM OFF"] : [];
+
+/** From here on a pilot is told what is left of them. */
+const RESTED_STAMINA = 0.95;
+
+/** Last in its column, for no other row to move as it comes and goes. */
+const staminaRows = ({ stamina }: Combat["own"]): readonly string[] =>
+  stamina < RESTED_STAMINA ? [`STAMINA ${Math.round(stamina * 100)}%`] : [];
 
 const paintNumbers = (
   scope: Scope,
@@ -287,16 +280,18 @@ const paintNumbers = (
 
   const x = scope.middleX - columnEdge(scope);
   const load = `G ${own.loadFactor.toFixed(1)}`;
+  // A phone has its lever under the thumb, and the rest on the screens
   const rows = [
-    load,
+    ...(scope.isCompact ? [] : [load]),
     ...limiterRows(scope, input, isAside),
-    ...(isAside
+    ...(isAside || scope.isCompact
       ? []
       : [
           `M ${(speed / speedOfSound(own.position.y)).toFixed(2)}`,
           `α ${MathUtils.radToDeg(own.angleOfAttackRadians).toFixed(0)}°`,
           powerOf(input.controls),
         ]),
+    ...staminaRows(own),
   ];
 
   for (const [index, row] of rows.entries()) {

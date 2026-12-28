@@ -38,7 +38,7 @@ const LEAST_BLUE = 0.004;
 /** What the helmet's picture is tinted with, as such pictures are. */
 const PHOSPHOR = vec3(0.72, 1, 0.8);
 /** What is nearer is the pilot's own cockpit and jet, seen as they are. */
-const OWN_METERS = 14;
+export const OWN_METERS = 14;
 
 /** The part of three 0.187's renderer that draws the picture to the screen. */
 type Output = { _renderOutput: (target: RenderTarget) => void };

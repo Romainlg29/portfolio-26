@@ -7,6 +7,7 @@
 use crate::aerodynamics::{self, Push};
 use crate::air::{GRAVITY, TROPOPAUSE_METERS, density, relative_density, speed_of_sound};
 use crate::airframe::{Airframe, Part};
+use crate::pilot;
 use aeronautic_flight_data::{Air, Controls as Deflections};
 use glam::{Quat, Vec3};
 use libm::{asinf, atan2f, cosf, powf, sinf};
@@ -49,6 +50,9 @@ const MOST_FORCE_SQUARE_METERS: f32 = 135.0;
 const FINLESS_CUBIC_METERS: f32 = 13.0;
 
 const MOST_LOAD_FACTOR: f32 = 9.0;
+/// With the limiter off, which is just what the wings are built to bear: half as much
+/// again as they are flown to. The pilot holds it for a moment only.
+const FREE_LOAD_FACTOR: f32 = 13.0;
 const LEAST_LOAD_FACTOR: f32 = -3.2;
 const ROLL_RATE: f32 = 4.2;
 /// How much of that is gone at the most angle.
@@ -190,6 +194,8 @@ pub struct Jet {
     pub angle_of_attack_radians: f32,
     pub load_factor: f32,
     pub fuel_kilograms: f32,
+    /// What is left of its pilot, from 1, rested, to 0, spent by pulling hard
+    pub stamina: f32,
     pub surfaces: Surfaces,
     /// What it still has to fly with
     pub airframe: Airframe,
@@ -208,6 +214,7 @@ impl Jet {
             angle_of_attack_radians: 0.0,
             load_factor: 1.0,
             fuel_kilograms: FIGHT_FUEL_KILOGRAMS,
+            stamina: 1.0,
             surfaces: Surfaces::default(),
             airframe: Airframe::default(),
         }
@@ -305,6 +312,7 @@ impl Jet {
 
         self.angle_of_attack_radians = alpha;
         self.load_factor = from_air.dot(up) / weight;
+        self.stamina = pilot::stamina_after(self.stamina, self.load_factor, seconds);
         self.velocity += (force / mass - Vec3::Y * GRAVITY) * seconds;
         self.position += self.velocity * seconds;
     }
@@ -318,10 +326,17 @@ impl Jet {
     /// the nose follows the path as it bends. How fast each should turn goes to `steer`.
     fn turn(&mut self, controls: &Controls, flow: &Flow, up_share: f32, right_share: f32, seconds: f32) {
         let airframe = self.airframe;
-        let end =
-            airframe.load_share() * if controls.pitch >= 0.0 { MOST_LOAD_FACTOR } else { LEAST_LOAD_FACTOR };
+        let rated = match () {
+            () if controls.pitch < 0.0 => LEAST_LOAD_FACTOR,
+            () if controls.is_limiter_off => FREE_LOAD_FACTOR,
+            () => MOST_LOAD_FACTOR,
+        };
+        // Neither what is torn nor a pilot who is spent bears as much
+        let [most, least] = pilot::bearable_loads(self.stamina);
+        let bearable = |load_factor: f32| load_factor.clamp(least, most);
+        let end = airframe.load_share() * rated;
         // A stick let go holds the path, whichever way up
-        let load_factor = up_share + (end - up_share) * controls.pitch.abs();
+        let load_factor = bearable(up_share + (end - up_share) * controls.pitch.abs());
         let alpha_for = |load_factor: f32| {
             let square_meters =
                 |newtons: f32| newtons / (flow.pressure * flow.lift_share).max(LEAST_LIFTING_PRESSURE);
@@ -368,7 +383,8 @@ impl Jet {
         // Too fast for that, the wings would come off: the load is still limited. A plate
         // across the wind takes more of it than the wing does before it stalls
         let is_free = controls.is_limiter_off
-            && flow.pressure * flow.lift_share * MOST_FORCE_SQUARE_METERS <= end.abs() * flow.weight;
+            && flow.pressure * flow.lift_share * MOST_FORCE_SQUARE_METERS
+                <= bearable(end).abs() * flow.weight;
         let pitch_rate = if controls.is_limiter_off {
             // The further the stick, the less the angle holds the nose back, until nothing
             // does and it goes right round
@@ -897,7 +913,48 @@ mod tests {
             most = most.max(jet.load_factor);
         }
 
-        assert!((8.0..11.0).contains(&most), "{most}");
+        assert!((12.0..14.5).contains(&most), "{most}");
+    }
+
+    /// How long a pull at full stick stays over each load, and what it has come to.
+    fn pulled(is_limiter_off: bool, over: f32, seconds: f32) -> (f32, Jet) {
+        let mut jet = level(1000.0, 320.0);
+        let mut held = 0.0;
+
+        for _ in 0..(seconds / STEP) as u32 {
+            jet.step(
+                &Controls { pitch: 1.0, throttle: 1.1, is_limiter_off, ..Controls::default() },
+                &CLEAN,
+                STEP,
+            );
+            // As fast as before, so that only the pilot gives way
+            jet.velocity = jet.velocity.normalize() * 320.0;
+            jet.position.y = 1000.0;
+
+            if jet.load_factor > over {
+                held += STEP;
+            }
+        }
+
+        (held, jet)
+    }
+
+    #[test]
+    fn holds_thirteen_g_for_a_moment_only() {
+        let (held, jet) = pulled(true, 12.0, 10.0);
+
+        assert!((0.8..2.5).contains(&held), "{held}");
+        assert!((5.0..7.0).contains(&jet.load_factor), "then the pilot is spent: {jet:?}");
+    }
+
+    #[test]
+    fn a_pilot_who_pulls_too_long_has_to_rest() {
+        let (held, mut jet) = pulled(false, 8.5, 25.0);
+        assert!((7.0..14.0).contains(&held), "{held}");
+        assert!((5.0..7.0).contains(&jet.load_factor), "{jet:?}");
+
+        fly(&mut jet, Controls { throttle: 0.8, ..Controls::default() }, 16.0);
+        assert!(jet.stamina > 0.9, "{jet:?}");
     }
 
     /// All the ways to hold the stick and the pedals, from all speeds.
@@ -979,6 +1036,8 @@ mod tests {
                 };
 
                 for _ in 0..30 {
+                    // A pilot who grew tired would spare the jet
+                    jet.stamina = 1.0;
                     jet.step(&controls, &CLEAN, STEP);
 
                     if jet.velocity.length() > 110.0 {
@@ -1008,10 +1067,37 @@ mod tests {
     }
 
     #[test]
-    fn keeps_to_nine_g_with_the_limiter_off() {
+    fn keeps_to_what_its_wings_bear_with_the_limiter_off() {
         for altitude in [1000.0, 3000.0, 6000.0] {
             let (load, ..) = hardest(true, altitude);
-            assert!(load < 10.5, "{load}");
+            assert!(load < 14.5, "{load}");
+        }
+    }
+
+    #[test]
+    fn keeps_its_wings_on_in_whatever_the_pilot_does_with_the_limiter_off() {
+        let mut random = crate::random::Random::new(11);
+
+        for run in 0..300 {
+            let mut jet = level(2000.0, 150.0 + (run % 6) as f32 * 50.0);
+
+            for _ in 0..40 {
+                let mut hard = || (4.0 * random.share() - 2.0).clamp(-1.0, 1.0);
+                let controls = Controls {
+                    pitch: hard(),
+                    roll: hard(),
+                    yaw: hard(),
+                    throttle: 1.1,
+                    is_limiter_off: true,
+                    ..Controls::default()
+                };
+
+                for _ in 0..30 {
+                    jet.stamina = 1.0;
+                    jet.step(&controls, &CLEAN, STEP);
+                    assert!(jet.load_factor.abs() < 15.5, "{run} {controls:?} {jet:?}");
+                }
+            }
         }
     }
 
