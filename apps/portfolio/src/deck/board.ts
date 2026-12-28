@@ -10,6 +10,7 @@ export type PictureName =
   | "bots"
   | "playground"
   | "ranked"
+  | "rooms"
   | "invite"
   | "join"
   | "rookie"

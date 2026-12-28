@@ -2,7 +2,6 @@ import { useInstance } from "@aeronautic/core/react";
 import { useEffect } from "react";
 import type { Object3D } from "three";
 import type { QualityTier } from "@/quality";
-import type { Dogfight } from "../combat/Dogfight";
 import type { Theatre } from "../replay/Theatre";
 import { amounts } from "./amounts";
 import { Blasts } from "./Blasts";
@@ -38,12 +37,18 @@ class Fires {
   }
 
   /** Returns how to stop. */
-  connect({ combat }: Dogfight): () => void {
+  connect(): () => void {
     const { _effects: effects, _theatre: theatre } = this;
 
     return theatre.listen({
       onCut: () => effects.clear(),
-      onEvent: (event) => effects.show(event, combat.side, theatre.shown),
+      onEvent: (event) =>
+        effects.show(
+          event,
+          (side) => theatre.seatOfSide(side),
+          theatre.shown,
+          theatre.seatOf("nearest"),
+        ),
       onFall: (wreck) => effects.explode(wreck),
       onLand: (falling) => this._wreckFire.land(falling),
     });
@@ -57,7 +62,14 @@ class Fires {
     const { shown, wreckage, pace, isOutside } = this._theatre;
 
     this.particles.follow(shown.own.position, seconds);
-    if (areJetsOn) this._effects.advance(shown, seconds, !isOutside);
+    if (areJetsOn) {
+      this._effects.advance(
+        shown,
+        seconds,
+        !isOutside,
+        this._theatre.seatOf("nearest"),
+      );
+    }
     this._wreckFire.burn(wreckage, seconds);
     this._blasts.follow(shown.own.position, pace);
   }
@@ -68,11 +80,7 @@ class Fires {
 }
 
 /** Fire and smoke for what happens in the fight, and in its replay. */
-export const useFires = (
-  tier: QualityTier,
-  dogfight: Dogfight,
-  theatre: Theatre,
-): Fires => {
+export const useFires = (tier: QualityTier, theatre: Theatre): Fires => {
   const fires = useInstance(
     () => new Fires(theatre, tier),
     [theatre, tier],
@@ -80,7 +88,7 @@ export const useFires = (
   );
 
   useEffect(() => theatre.connect(), [theatre]);
-  useEffect(() => fires.connect(dogfight), [fires, dogfight]);
+  useEffect(() => fires.connect(), [fires]);
 
   return fires;
 };

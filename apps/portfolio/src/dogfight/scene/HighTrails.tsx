@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { type FC, useEffect, useRef } from "react";
 import type { Object3D } from "three";
 import { useQuality } from "@/quality";
-import type { Theatre } from "../replay/Theatre";
+import type { InFull, Theatre } from "../replay/Theatre";
 import { isInVr } from "../vr/useVr";
 import { useAirLight } from "./AirLight";
 import { amounts } from "./amounts";
@@ -20,7 +20,7 @@ const COLD_FROM_METERS = 9000;
 
 type HighTrailsProps = {
   theatre: Theatre;
-  who: "own" | "foe";
+  who: InFull;
   flight: Flight;
   /** The jet, with its exhausts in it */
   object: Object3D;
@@ -43,9 +43,11 @@ export const HighTrails: FC<HighTrailsProps> = ({
     () =>
       theatre.listen({
         onCut: () => trails.current?.reset(),
-        onEvent: () => {},
+        onNearest: () => {
+          if (who === "nearest") trails.current?.reset();
+        },
       }),
-    [theatre],
+    [theatre, who],
   );
 
   useFrame(() => {
@@ -53,14 +55,13 @@ export const HighTrails: FC<HighTrailsProps> = ({
 
     if (!current) return;
 
-    const { shown, pace } = theatre;
-    const { isSeen, position } = shown[who];
+    const { isSeen, position } = theatre.jetOf(who);
     const isShown = isSeen && position.y > COLD_FROM_METERS && !isInVr();
 
     // While it is out of sight it does not fly on
     if (isShown && !current.mesh.visible) current.reset();
     current.mesh.visible = isShown;
-    current.timeScale = pace;
+    current.timeScale = theatre.pace;
   }, AT_ONCE);
 
   if (!quality) return null;

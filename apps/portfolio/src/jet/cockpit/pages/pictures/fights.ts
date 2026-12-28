@@ -13,6 +13,22 @@ export const people: Draw = (painter) => {
   jet(painter, { x: 40, y: 0, length: 56, degrees: -90, shade: "threat" });
 };
 
+/** Many, each at another. */
+export const rooms: Draw = (painter) => {
+  painter.ring({ x: 0, y: 0 }, 12, "line");
+  for (const [index, degrees] of [20, 80, 140, 200, 260, 320].entries()) {
+    const radians = (degrees * Math.PI) / 180;
+
+    jet(painter, {
+      x: Math.sin(radians) * 50,
+      y: -Math.cos(radians) * 28,
+      length: 28,
+      degrees: degrees + 180,
+      shade: index === 3 ? "bright" : index % 2 === 0 ? "threat" : "body",
+    });
+  }
+};
+
 /** One in the sights, with nobody in it. */
 export const bots: Draw = (painter) => {
   painter.ring({ x: 0, y: 0 }, 37, "line");

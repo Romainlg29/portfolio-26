@@ -1,3 +1,4 @@
+import { isInPage } from "@/deck/protocol";
 import { goToStep } from "@/deck/useStep";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight, type Wish } from "../combat/useDogfight";
@@ -40,15 +41,15 @@ export const askWhenAble = (dogfight: Dogfight, wish: Wish): void => {
   giveUpHeld();
 
   const { isOnline, lastWish } = useDogfight.getState();
-  const isInPage = wish.type === "train" || wish.type === "playground";
+  const isHere = isInPage(wish);
 
   // It is on at once, and somewhere else: the visor is dark by then
-  if (isInPage && isSeen()) {
+  if (isHere && isSeen()) {
     dogfight.boot.leave(() => ask(dogfight, wish));
 
     return;
   }
-  if (isInPage || isOnline === true) {
+  if (isHere || isOnline === true) {
     ask(dogfight, wish);
 
     return;

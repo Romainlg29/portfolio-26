@@ -20,6 +20,8 @@ export const useJustFlown = (): ListedFlight | null => {
     const address = serverAddress();
 
     if (!isOver || !mode || mode === "training" || address === null) return;
+    // One among many is on nobody's list
+    if (mode === "room") return;
     if (pilot === undefined || opponent === undefined) return;
 
     const stopping = new AbortController();

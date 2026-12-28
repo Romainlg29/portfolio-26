@@ -308,16 +308,56 @@ const pilot = z.object({
   losses: z.number(),
 });
 
-const mode = z.enum(["ranked", "friendly", "training"]);
+/** `room` is a fight among many: `crates/README.md`, "Rooms". */
+const mode = z.enum(["ranked", "friendly", "training", "room"]);
 const refusal = z.enum([
   "unclear",
   "badLoadout",
   "alreadyFighting",
   "noSuchCode",
+  "roomFull",
   "tooMany",
   "takenOver",
   "unavailable",
 ]);
+
+/** What whoever opens a room chooses. */
+const terms = {
+  isPublic: z.boolean(),
+  format: z.enum(["freeForAll", "teams"]),
+  battle,
+  sky: z.enum(SKIES),
+  /** How many jets, bots too */
+  jets: z.number(),
+  /** The bots' */
+  skill: z.string(),
+};
+
+const listedRoom = z.object({
+  code: z.string(),
+  ...terms,
+  pilots: z.number(),
+  startsInSeconds: z.nullable(z.number()),
+});
+
+/** Among many: who flies, a pilot or a bot. */
+const player = z.object({
+  side,
+  /** The first side of the team */
+  team: side,
+  isBot: z.boolean(),
+  callsign: z.string(),
+});
+
+/** Among many: how one jet did, the best first. */
+const standing = z.object({
+  side,
+  team: side,
+  kills: z.number(),
+  damageTaken: z.number(),
+  /** How it was lost, or null if it was not */
+  fallen: z.nullable(ending),
+});
 
 /** How often to be told of who looks for a fight, at most. */
 const frequency = z.enum(["eachTime", "hourly", "daily"]);
@@ -344,6 +384,24 @@ const message = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("hosting"), code: z.string() }),
   z.object({ type: z.literal("cancelled") }),
+  /** The room that the pilot is in, at each change of it */
+  z.object({
+    type: z.literal("room"),
+    code: z.string(),
+    ...terms,
+    members: z.array(
+      z.object({
+        callsign: z.string(),
+        /** 0 or 1, where there are teams */
+        team: z.number(),
+        isYou: z.boolean(),
+      }),
+    ),
+    /** Whether it is for this pilot to begin it */
+    isHost: z.boolean(),
+    startsInSeconds: z.nullable(z.number()),
+  }),
+  z.object({ type: z.literal("rooms"), rooms: z.array(listedRoom) }),
   z.object({
     type: z.literal("matched"),
     fight: z.number(),
@@ -358,6 +416,8 @@ const message = z.discriminatedUnion("type", [
     isResumed: z.boolean(),
     /** Flown to get skill: no clock, and what is down is followed by the next */
     isPlayground: z.optional(z.boolean()),
+    /** Among many, all of them */
+    players: z.optional(z.array(player)),
     stepsPerSecond: z.number(),
     arenaMeters: z.number(),
   }),
@@ -369,6 +429,8 @@ const message = z.discriminatedUnion("type", [
     score: z.enum(["won", "drawn", "lost"]),
     ending,
     rating: z.nullable(z.object({ before: z.number(), after: z.number() })),
+    /** Among many */
+    standings: z.optional(z.array(standing)),
   }),
   z.object({ type: z.literal("refused"), reason: refusal }),
   z.object({ type: z.literal("closing") }),
@@ -388,6 +450,11 @@ export type Ended = Extract<ServerMessage, { type: "ended" }>;
 export type Motion = Pick<View["you"], keyof typeof motion>;
 export type SeenMissile = z.infer<typeof seenMissile>;
 export type FightEvent = z.infer<typeof event>;
+export type Room = Extract<ServerMessage, { type: "room" }>;
+export type ListedRoom = z.infer<typeof listedRoom>;
+export type Player = z.infer<typeof player>;
+export type Standing = z.infer<typeof standing>;
+export type Format = Room["format"];
 export type Pilot = z.infer<typeof pilot>;
 export type Refusal = z.infer<typeof refusal>;
 export type Mode = z.infer<typeof mode>;
@@ -409,57 +476,7 @@ export type Skill = "rookie" | "veteran" | "ace" | "ai";
 /** What there is to do in the playground: nothing but flying, or a target. */
 export type Drill = "free" | "drones" | "bandit";
 
-/** What hangs on the jet, as the site keeps it. */
-export type Loadout = {
-  assignment: Readonly<Record<string, string>>;
-  arePylonsFitted: boolean;
-};
-
-/** What a page asks for, and what its pilot does. */
-export type PilotMessage =
-  | { type: "hello"; token: string | null }
-  | { type: "queue"; battle?: Battle; loadout: Loadout }
-  | {
-      type: "train";
-      skill: Skill;
-      battle?: Battle;
-      sky?: Sky;
-      loadout: Loadout;
-    }
-  | { type: "playground"; drill: Drill; sky?: Sky; loadout: Loadout }
-  | { type: "host"; battle?: Battle; sky?: Sky; loadout: Loadout }
-  | { type: "join"; code: string; loadout: Loadout }
-  | { type: "subscribe"; endpoint: string; frequency?: Frequency }
-  | { type: "unsubscribe"; endpoint: string }
-  | {
-      type: "controls";
-      number: number;
-      pitch: number;
-      roll: number;
-      yaw: number;
-      throttle: number;
-      airbrake: number;
-      isFiring: boolean;
-      isLimiterOff: boolean;
-    }
-  /** The helmet lock is pressed. `look` is the head's direction in the world */
-  | { type: "lock"; look?: [number, number, number] }
-  /** Goes for another jet, by the `id` of its track */
-  | { type: "select"; id: number }
-  | {
-      type:
-        | "cancel"
-        | "ready"
-        | "switchWeapon"
-        | "launch"
-        | "releaseDecoy"
-        | "releaseChaff"
-        | "putOutFire"
-        | "switchRadar"
-        | "leave"
-        | "rename"
-        | "here";
-    };
+export type { Loadout, PilotMessage, RoomTerms } from "./pilotMessages";
 
 /** Reads a message, or null if it is none a page of this age knows. */
 export const readMessage = (text: string): ServerMessage | null => {

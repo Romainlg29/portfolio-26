@@ -6,7 +6,8 @@ import {
 import type { Countermeasures } from "@aeronautic/countermeasures";
 import type { Flight } from "@aeronautic/core";
 import { Group, Object3D, Vector3 } from "three";
-import type { ShownFight } from "../combat/ShownFight";
+import type { Who } from "../combat/seats";
+import { jetOf, type ShownFight } from "../combat/ShownFight";
 import type { Theatre } from "../replay/Theatre";
 import { solidScene } from "../clouds/solidScene";
 import { isInVr } from "../vr/useVr";
@@ -112,11 +113,11 @@ export class FlareSmoke extends Group {
    */
   follow(
     flares: Countermeasures,
-    who: "own" | "foe",
+    who: Who,
     { shown, passedSeconds, pace }: Shown,
   ): void {
     this._smokeOn(flares, shown.own, passedSeconds, pace);
-    this._lastPosition.copy(shown[who].position);
+    this._lastPosition.copy(jetOf(shown, who).position);
   }
 
   /** All smoke is gone at once: what is shown next is another moment. */

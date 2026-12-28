@@ -3,12 +3,15 @@ import { goToStep } from "@/deck/useStep";
 import type { ListedFlight } from "../flights/flight";
 import type { Command } from "../input/bindings";
 import type { Standing } from "../net/fetchLeaderboard";
+import type { RoomTerms } from "../net/messages";
 import type { Section } from "./commandRows";
 
 /** The pages of the menu. Those of a fight that waits come last. */
 export type BoardPage =
   | "fight"
   | "join"
+  | "rooms"
+  | "openRoom"
   | "flights"
   | "pilots"
   | "keys"
@@ -38,6 +41,8 @@ type BoardState = {
   part: number;
   /** As much of an invitation's code as was typed */
   code: string;
+  /** What the next room is opened with */
+  terms: RoomTerms;
   /** Which kind of controls is shown */
   section: Section;
   rebinding: Rebinding | null;
@@ -55,6 +60,14 @@ export const useBoard = create<BoardState>()(() => ({
   page: "fight",
   part: 0,
   code: "",
+  terms: {
+    isPublic: true,
+    format: "freeForAll",
+    battle: "dogfight",
+    sky: "day",
+    jets: 8,
+    skill: "veteran",
+  },
   section: "flying",
   rebinding: null,
   note: "",
@@ -73,5 +86,5 @@ export const openPage = (page: BoardPage): void => {
     note: "",
   });
   // Whoever goes elsewhere has left the questions, but for a friend's code
-  goToStep(page === "join" ? "people" : "home");
+  goToStep(page === "join" || page === "rooms" ? "people" : "home");
 };

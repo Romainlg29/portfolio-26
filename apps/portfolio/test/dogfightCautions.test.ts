@@ -169,6 +169,7 @@ const fightWith = (you: Suffering, foe: Suffering): Combat => {
         secondsOutside: 0,
       },
       foe: { ...foe, seenBy: { eyes: true, radar: true, infrared: false } },
+      others: [],
       sensors: {
         radar: { mode: "search", rangeMeters: 50_000, reachRadians: 1 },
         tracks: [

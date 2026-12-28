@@ -1,0 +1,133 @@
+import { useInstance } from "@aeronautic/core/react";
+import { useFrame } from "@react-three/fiber";
+import { type FC, use, useCallback, useRef } from "react";
+import { Group, type Object3D, Vector3 } from "three";
+import { clone } from "three/addons/utils/SkeletonUtils.js";
+import { SHUT, showParts } from "@/jet/visibleParts";
+import { ENGINES, wholenessOf } from "../combat/parts";
+import { OTHERS, type Other } from "../combat/seats";
+import { jetOf, type ShownJet } from "../combat/ShownFight";
+import type { Theatre } from "../replay/Theatre";
+import { loadOutsideJet, WingParts } from "./breakableJet";
+import { AT_ONCE } from "./frames";
+import { LooseParts } from "./LooseParts";
+import { MotorGlints } from "./MotorGlints";
+import { useHeat } from "./useHeat";
+
+/** Some 6,000 triangles, and some 600: from the second on, a jet is few pixels. */
+const NEAR_LEVEL = 3;
+const FAR_LEVEL = 4;
+const FAR_FROM_METERS = 1500;
+
+/** The model's `FX_Exhaust_…`, the left one first as in `ENGINES`. */
+const EXHAUSTS = [new Vector3(-0.75, 0, 7), new Vector3(0.75, 0, 7)];
+/** Over this the engines burn with a flame that is seen from far off. */
+const REHEAT_FROM = 1;
+
+const place = new Vector3();
+
+/** A jet as it is drawn from some way off, by how far that is. */
+class FarJet extends Group {
+  protected readonly _near: Object3D;
+  protected readonly _far: Object3D;
+  protected readonly _wings: readonly WingParts[];
+
+  constructor(near: Object3D, far: Object3D) {
+    super();
+    this._near = clone(near);
+    this._far = clone(far);
+    for (const model of [this._near, this._far]) showParts(model, SHUT);
+    this._wings = [new WingParts(this._near), new WingParts(this._far)];
+    this.add(this._near, this._far);
+    this.visible = false;
+  }
+
+  /**
+   * @param middle What is at the middle of the picture
+   * @hot
+   */
+  follow(jet: ShownJet, middle: Vector3): void {
+    this.position.subVectors(jet.position, middle);
+    this.quaternion.copy(jet.attitude);
+
+    const isFar = this.position.length() > FAR_FROM_METERS;
+
+    this._near.visible = !isFar;
+    this._far.visible = isFar;
+    for (const wings of this._wings) wings.show(jet.airframe);
+  }
+}
+
+const OneFarJet: FC<{ theatre: Theatre; who: Other }> = ({ theatre, who }) => {
+  const near = use(loadOutsideJet(NEAR_LEVEL));
+  const far = use(loadOutsideJet(FAR_LEVEL));
+  const jet = useInstance(() => new FarJet(near.scene, far.scene), [near, far]);
+  const group = useRef<Group>(jet);
+
+  useFrame(() => {
+    const { shown } = theatre;
+    const seen = jetOf(shown, who);
+
+    jet.visible = seen.isSeen && theatre.seatOf("nearest") !== who;
+    if (jet.visible) jet.follow(seen, shown.own.position);
+  }, AT_ONCE);
+  useHeat(
+    group,
+    useCallback(() => jetOf(theatre.shown, who).throttle, [theatre, who]),
+  );
+
+  return <primitive ref={group} object={jet} />;
+};
+
+/** The reheat of the jets that are drawn simply: a point of light for each engine. */
+const FarFlames: FC<{ theatre: Theatre }> = ({ theatre }) => {
+  const glints = useInstance(
+    () => new MotorGlints(OTHERS.length * EXHAUSTS.length),
+    [],
+    (made) => made.free(),
+  );
+
+  useFrame(() => {
+    const { shown } = theatre;
+    let count = 0;
+
+    for (const who of OTHERS) {
+      const jet = jetOf(shown, who);
+      const isBurning = jet.isSeen && jet.throttle > REHEAT_FROM;
+
+      if (!isBurning || theatre.seatOf("nearest") === who) continue;
+
+      for (let index = 0; index < EXHAUSTS.length; index += 1) {
+        if (wholenessOf(jet.airframe, ENGINES[index]!) <= 0) continue;
+
+        place
+          .copy(EXHAUSTS[index]!)
+          .applyQuaternion(jet.attitude)
+          .add(jet.position)
+          .sub(shown.own.position);
+        glints.light(count, place);
+        count += 1;
+      }
+    }
+    glints.putOut(count);
+  }, AT_ONCE);
+
+  return <primitive object={glints} />;
+};
+
+/**
+ * All other jets of a fight among many but the nearest, which `OutsideJet` draws.
+ * They are simple models, so that a phone has the strength for seven.
+ */
+export const FarJets: FC<{ theatre: Theatre }> = ({ theatre }) => (
+  <>
+    {OTHERS.map((who) => (
+      <OneFarJet key={who} theatre={theatre} who={who} />
+    ))}
+    <FarFlames theatre={theatre} />
+    <LooseParts theatre={theatre} whose={FAR} level={NEAR_LEVEL} />
+  </>
+);
+
+/** Those whose pieces are simple too: the first of the others has fine ones. */
+const FAR = OTHERS.slice(1);

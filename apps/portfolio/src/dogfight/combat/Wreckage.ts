@@ -1,11 +1,8 @@
 import { Falling, type PieceName, PIECES } from "./Falling";
 import { isLost } from "./parts";
-import type { ShownFight, ShownJet } from "./ShownFight";
+import { SEATS, type Who } from "./seats";
+import { jetOf, type ShownFight, type ShownJet } from "./ShownFight";
 import type { GroundHeight } from "./wreckOf";
-
-export const JETS = ["own", "foe"] as const;
-
-export type Who = (typeof JETS)[number];
 
 /** One piece of one of the jets. */
 export type Piece = {
@@ -20,11 +17,11 @@ const isWing = (name: PieceName): name is "leftWing" | "rightWing" =>
   name === "leftWing" || name === "rightWing";
 
 /**
- * All that broke off the two jets, and falls: a wing that was shot off, or
+ * All that broke off the jets, and falls: a wing that was shot off, or
  * every piece of a jet that blew up.
  */
 export class Wreckage {
-  readonly pieces: readonly Piece[] = JETS.flatMap((who) =>
+  readonly pieces: readonly Piece[] = SEATS.flatMap((who) =>
     PIECES.map((name) => ({ who, falling: new Falling(name), wasThere: null })),
   );
 
@@ -63,7 +60,7 @@ export class Wreckage {
   /** @hot */
   advance(shown: ShownFight, seconds: number): void {
     for (const piece of this.pieces) {
-      this._watch(piece, shown[piece.who]);
+      this._watch(piece, jetOf(shown, piece.who));
       if (piece.falling.advance(seconds, this._groundHeight)) {
         this._onLand(piece.falling);
       }

@@ -6,6 +6,8 @@ export const inks = {
   dim: "rgba(157, 255, 176, 0.75)",
   bright: "#ffffff",
   threat: "#ff5230",
+  /** Of one's own team, and of nothing else */
+  friend: "#7cc8ff",
 } as const;
 
 export type Ink = keyof typeof inks;

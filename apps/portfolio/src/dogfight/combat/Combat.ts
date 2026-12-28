@@ -1,4 +1,4 @@
-import { Vector3, Vector4 } from "three";
+import { Vector3 } from "three";
 import { type Ahead, Follower } from "../flight/Follower";
 import { OwnJet, STEP_SECONDS } from "../flight/OwnJet";
 import type { Rules } from "../flight/Rules";
@@ -23,7 +23,9 @@ import { MissileWatch, type Watched } from "./MissileWatch";
 import { INTERNAL_FUEL_KILOGRAMS } from "./startingFuel";
 import { OtherJets } from "./OtherJets";
 import { NO_DAMAGE, WHOLE } from "./parts";
-import { ShownJet } from "./ShownFight";
+import { seatOf, type Who } from "./seats";
+import { ShownJets } from "./ShownJets";
+import { Spectator } from "./Spectator";
 import { TargetChoice } from "./TargetChoice";
 
 /** A missile in the air, as it is shown. */
@@ -40,11 +42,14 @@ export type FlyingMissile = {
 
 const look = new Vector3();
 
-/** The other one's surfaces are told of twenty times a second, and move on between. */
-const SURFACES_SECONDS = 0.05;
-const seenSurfaces = new Vector4();
-
-const WHO = ["own", "foe"] as const;
+/** What takes a pilot who is lost on to the next jet to watch. */
+const WATCHES_NEXT: ReadonlySet<JetAction | "switchRadar"> = new Set([
+  "nextTarget",
+  "nearestTarget",
+  "launch",
+  "switchWeapon",
+  "lookAtFoe",
+]);
 
 type FightListener = (event: FightEvent, combat: Combat) => void;
 
@@ -67,15 +72,14 @@ export class Combat {
   readonly input: PilotInput;
   /** From the visitor's jet to the one they go for */
   readonly toFoe = new Vector3();
-  /** What is drawn of it from outside */
-  readonly shown = {
-    own: new ShownJet(),
-    foe: new ShownJet(),
-    missiles: this.missiles,
-  };
+  /** What is drawn of it from outside, each jet in its seat */
+  readonly shown = Object.assign(new ShownJets(), { missiles: this.missiles });
+  readonly spectator = new Spectator();
   side: Side = "one";
   arenaMeters = 0;
   isPlayground = false;
+  /** Whether there are more than two in it */
+  isAmongMany = false;
   /** Which kind of fight it is */
   battle: Battle = "dogfight";
   /** What it is fought in. The last one stays, until the next is told of */
@@ -99,6 +103,8 @@ export class Combat {
   protected _fight: number | null = null;
   protected readonly _choice = new TargetChoice();
   protected _seconds = 0;
+  /** Since the last word of the server */
+  protected _untoldSeconds = 0;
 
   constructor(rules: Rules, line: Line, input: PilotInput) {
     this._rules = rules;
@@ -112,6 +118,18 @@ export class Combat {
   /** The jet that the pilot goes for. It is another one once they choose so. */
   get foe(): Follower {
     return this.others.foe;
+  }
+
+  /** Whether the visitor is lost, and watches the others fight on. */
+  get isOut(): boolean {
+    return this._fight !== null && (this.view?.fallen ?? null) !== null;
+  }
+
+  /** Where a jet is drawn: the one that is watched is in the visitor's seat. */
+  seatOf(side: Side): Who {
+    const seat = seatOf(side, this.side);
+
+    return seat === this.spectator.watched ? "own" : seat;
   }
 
   /** Whether rounds leave the visitor's jet, which the page knows ahead of any word. */
@@ -144,6 +162,7 @@ export class Combat {
     this.side = side;
     this.arenaMeters = arenaMeters;
     this.isPlayground = matched.isPlayground === true;
+    this.isAmongMany = (matched.players?.length ?? 0) > 2;
     this.battle = matched.battle;
     this.fullFuelKilograms = INTERNAL_FUEL_KILOGRAMS[matched.battle];
     this.downed = 0;
@@ -151,6 +170,8 @@ export class Combat {
     this.own.reset();
     this.others.reset();
     this._choice.reset();
+    this.shown.reset();
+    this.spectator.reset();
     this.missiles.clear();
     this.missileWatch.stop();
     this.launchReach.reset();
@@ -170,16 +191,18 @@ export class Combat {
   end(isFoeDown: boolean): void {
     this._fight = null;
     this.missiles.clear();
-    this.shown.own.isFiring = false;
-    this.shown.foe.isFiring = false;
+    this.spectator.reset();
+    // The pilot is back in the seat, to read how it went
+    if (this.isAmongMany) this._present();
+    this.shown.holdFire();
     // The one that brought it down is looked at to its end
-    if (isFoeDown) this.loseFoe();
+    if (isFoeDown && !this.isAmongMany) this.shown.foe.isSeen = false;
     else this.missileWatch.stop();
   }
 
   /** There is no other jet to be seen from now on. */
-  loseFoe(): void {
-    this.shown.foe.isSeen = false;
+  loseOthers(): void {
+    this.shown.reset();
   }
 
   /** Takes in what the server says of the fight. */
@@ -199,7 +222,9 @@ export class Combat {
     );
     this._hang(view.you.stores);
     this.own.correct(view);
+    this._untoldSeconds = 0;
     this._see(view, { beforeSeconds, seconds: this._aheadSeconds(share) });
+    this.shown.see(view, this.side, this.isAmongMany);
   }
 
   tell(events: readonly FightEvent[]): void {
@@ -212,7 +237,9 @@ export class Combat {
 
   /** `lock` takes what the head is turned to, or drops the helmet lock. */
   act(action: JetAction | "switchRadar"): void {
-    if (action === "lookAtFoe") {
+    if (this.isOut) {
+      if (WATCHES_NEXT.has(action)) this.spectator.next(this.shown);
+    } else if (action === "lookAtFoe") {
       this.head.isOnFoe = !this.head.isOnFoe;
       this.head.center();
     } else if (action === "centerLook") {
@@ -272,6 +299,13 @@ export class Combat {
 
     if (this._fight === null) return;
 
+    this._untoldSeconds += seconds;
+    if (this.view && this.isOut) {
+      this._watchOthers(this.view, seconds);
+
+      return;
+    }
+
     input.read(seconds);
     this._seconds += seconds;
     while (this._seconds >= STEP_SECONDS) {
@@ -295,8 +329,7 @@ export class Combat {
       this.view.foe ? this.toFoe : null,
       seconds,
     );
-    this._present();
-    this._moveSurfaces(seconds);
+    this._present(seconds);
   }
 
   /**
@@ -308,6 +341,7 @@ export class Combat {
 
     own.coast(seconds);
     foe.position.addScaledVector(foe.velocity, seconds);
+    this.shown.coast(seconds);
     this.toFoe.subVectors(foe.position, own.position);
     this._watch(seconds);
     head.turn(input.demand, own.attitude, null, seconds);
@@ -355,58 +389,47 @@ export class Combat {
     this.head.isHeld = this.ridden !== null;
   }
 
-  /** @hot */
-  protected _present(): void {
-    const { view, own, foe } = this;
-    const { own: shownOwn, foe: shownFoe } = this.shown;
-    const isLive = view?.phase === "live";
-
-    this._place();
-    shownOwn.isSeen = true;
-    shownOwn.health = view?.you.health ?? 100;
-    shownOwn.airframe = view?.you.airframe ?? WHOLE;
-    shownOwn.damage = view?.you.damage ?? NO_DAMAGE;
-    shownOwn.isBayOpen = view?.you.isBayOpen ?? false;
-    shownOwn.isFiring = this.isGunFiring;
-    shownOwn.loadFactor = own.loadFactor;
-    shownOwn.throttle = own.throttle;
-    if (view) shownOwn.wingStores = view.you.stores;
-    shownFoe.isSeen = Boolean(view?.foe);
-    if (!view?.foe) return;
-
-    shownFoe.health = view.foe.health;
-    shownFoe.airframe = view.foe.airframe;
-    shownFoe.damage = view.foe.damage;
-    shownFoe.isFiring = isLive && view.foe.isFiring;
-    shownFoe.loadFactor = foe.loadFactor;
-    shownFoe.throttle = view.foe.throttle;
-    shownFoe.isBayOpen = view.foe.isBayOpen;
-    shownFoe.wingStores = view.foe.wingStores;
+  /**
+   * The others fight on, and one of them is watched.
+   * @hot
+   */
+  protected _watchOthers(view: View, seconds: number): void {
+    // No picture that flies along with another is for one who wears it
+    if (this.head.worn) this.giveUp();
+    this._showOthers(0, seconds);
+    this.missileWatch.stop();
+    this.shown.follow(this.others, view, this.side, seconds);
+    this.spectator.advance(this.shown, view, this.side, seconds);
   }
 
   /** @hot */
-  protected _moveSurfaces(seconds: number): void {
+  protected _present(seconds = 0): void {
     const { view, own, shown } = this;
+    const jet = shown.own;
 
-    shown.own.surfaces.copy(own.surfaces);
-    if (!view?.foe) return;
+    this._place();
+    jet.isSeen = true;
+    jet.health = view?.you.health ?? 100;
+    jet.airframe = view?.you.airframe ?? WHOLE;
+    jet.damage = view?.you.damage ?? NO_DAMAGE;
+    jet.isBayOpen = view?.you.isBayOpen ?? false;
+    jet.isFiring = this.isGunFiring;
+    jet.loadFactor = own.loadFactor;
+    jet.throttle = own.throttle;
+    jet.surfaces.copy(own.surfaces);
+    if (!view) return;
 
-    shown.foe.surfaces.lerp(
-      seenSurfaces.fromArray(view.foe.surfaces),
-      1 - Math.exp(-seconds / SURFACES_SECONDS),
-    );
+    jet.wingStores = view.you.stores;
+    shown.follow(this.others, view, this.side, seconds);
   }
 
   /** @hot */
   protected _place(): void {
-    for (const who of WHO) {
-      const jet = this[who];
-      const shown = this.shown[who];
+    const { own, shown } = this;
 
-      shown.position.copy(jet.position);
-      shown.attitude.copy(jet.attitude);
-      shown.velocity.copy(jet.velocity);
-    }
+    shown.own.position.copy(own.position);
+    shown.own.attitude.copy(own.attitude);
+    shown.own.velocity.copy(own.velocity);
   }
 
   /** @hot */
@@ -426,6 +449,8 @@ export class Combat {
     const { view, own } = this;
 
     if (view?.phase !== "live") return 0;
+    // Whoever flies nothing sees the others where they are
+    if (this.isOut) return this._untoldSeconds;
 
     const steps = own.number - view.you.acknowledged - 1 + share;
 

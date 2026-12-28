@@ -60,6 +60,10 @@ export const readPost = <Said extends HangarMessage | FrameMessage>(
   return (data as { [MARK]?: Said } | null)?.[MARK] ?? null;
 };
 
+/** Whether a wish is flown in the page itself, with no server. */
+export const isInPage = (wish: Wish): boolean =>
+  wish.type === "train" || wish.type === "playground";
+
 /** Before what is asked for, where it is not a dogfight. */
 const BVR = "bvr-";
 
@@ -68,20 +72,23 @@ export type WishUnderSky = Extract<Wish, { sky?: Sky }>;
 
 /** Whether the sky is the visitor's to choose. For a ranked fight it is drawn. */
 export const hasSky = (wish: Wish): wish is WishUnderSky =>
-  wish.type !== "queue" && wish.type !== "join";
+  wish.type !== "queue" && wish.type !== "join" && wish.type !== "room";
 
 /** Before all of it, where it is not flown on a clear day: `night-bvr-ace`. */
 const writeSky = (sky: Sky | undefined): string =>
   sky === undefined || sky === "day" ? "" : `${sky}-`;
 
+/** What is asked for by one key. The rest takes a code, or a page of its own. */
+export type PlainWish = Exclude<Wish, { type: "join" | "room" }>;
+
 /** A wish as an address can carry it: an invitation's code is not carried. */
 export const writeWish = (wish: Wish): string | null => {
-  if (wish.type === "join") return null;
+  if (wish.type === "join" || wish.type === "room") return null;
 
   return `${hasSky(wish) ? writeSky(wish.sky) : ""}${writeFight(wish)}`;
 };
 
-const writeFight = (wish: Exclude<Wish, { type: "join" }>): string => {
+const writeFight = (wish: PlainWish): string => {
   if (wish.type === "playground") return wish.drill;
 
   const word = wish.type === "train" ? wish.skill : wish.type;
@@ -89,7 +96,7 @@ const writeFight = (wish: Exclude<Wish, { type: "join" }>): string => {
   return wish.battle === "bvr" ? `${BVR}${word}` : word;
 };
 
-const readDogfight = (word: string): Wish | null => {
+const readDogfight = (word: string): PlainWish | null => {
   if (word === "queue" || word === "host") return { type: word };
   if (
     word === "rookie" ||
@@ -124,7 +131,7 @@ const readFight = (word: string): Wish | null => {
   const wish = readDogfight(word.slice(BVR.length));
 
   // The playground is always a dogfight
-  if (!wish || wish.type === "playground" || wish.type === "join") return null;
+  if (!wish || wish.type === "playground") return null;
 
   return { ...wish, battle: "bvr" };
 };

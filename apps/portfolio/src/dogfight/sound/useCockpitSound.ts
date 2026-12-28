@@ -42,6 +42,8 @@ export const useCockpitSound = ({ combat, boot }: Dogfight): void => {
         useSound.getState().isOn &&
         stage === "fight" &&
         !isStill &&
+        // There is no seat any more to hear it from
+        !combat.isOut &&
         (isInVr() || document.visibilityState === "visible");
       const passedNow = boot.isTesting ? passedAt(boot.seconds) : 0;
 

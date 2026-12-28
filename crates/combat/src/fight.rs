@@ -61,6 +61,9 @@ const BEAM_SHARE: f32 = 0.35;
 const FUSE_SPREAD_METERS: f32 = 1.5;
 /// With fire held, jets that draw apart again within this have passed each other.
 const PASS_METERS: f32 = 2_000.0;
+/// Among many it is held no longer than it takes to cross the middle: jets that all
+/// keep out of each other's way may never pass.
+const LONGEST_GROUP_HOLD_SECONDS: f32 = 20.0;
 /// Two jets this near have run into each other.
 const COLLISION_METERS: f32 = 10.0;
 
@@ -888,6 +891,11 @@ impl Fight {
         clear
     }
 
+    fn is_hold_over(&self) -> bool {
+        matches!(self.phase, Phase::Live { seconds_left }
+            if self.is_group && self.fight_seconds() - seconds_left > LONGEST_GROUP_HOLD_SECONDS)
+    }
+
     fn hold_until_merge(&mut self) {
         if !self.is_fire_held {
             return;
@@ -906,7 +914,7 @@ impl Fight {
             })
         });
 
-        self.is_fire_held = !have_passed;
+        self.is_fire_held = !have_passed && !self.is_hold_over();
     }
 
     /// What a side sees now, and how far that takes its lock.
