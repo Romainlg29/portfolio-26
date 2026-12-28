@@ -824,7 +824,8 @@ README has the protocol.
   as a clip does), among many only round the one that the camera is on. What the visitor likes to see is kept in their browser (`useFilmOptions`).
   The sky and the picture can be others than they were: `shownViews` has the scene go
   by the replay's choice, and by the helmet only in a fight. The controls go after a few
-  seconds without a hand on them. The `?` key shows all the keys (`FilmKeysSheet`).
+  seconds without a hand on them, and are back once it waits or ends. A touch screen keeps a key
+  to close it and one for the controls (`FilmWayOut`). The `?` key shows all the keys (`FilmKeysSheet`).
 - The Missile key goes from one missile to the next, and to the next launch when none is in
   the air. `TrackedMissile` stays for a moment where one ended, or on the jet that it hit,
   and then the jet from before is followed again.

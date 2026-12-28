@@ -32,6 +32,10 @@ export const toggleSheet = (sheet: Sheet): void =>
     sheet: panel.sheet === sheet ? null : sheet,
   }));
 
+/** Has the controls back, however they went. */
+export const showControls = (): void =>
+  useFilmPanel.setState({ isIdle: false, isBare: false });
+
 export const closeSheet = (): void => useFilmPanel.setState({ sheet: null });
 
 /** Whether nothing but the picture is shown. */

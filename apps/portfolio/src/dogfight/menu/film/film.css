@@ -775,7 +775,27 @@
   margin: 0;
 }
 
+/* A mouse brings all back as it moves */
+.film-way-out {
+  display: none;
+}
+
 @media (pointer: coarse) {
+  .film-way-out {
+    position: absolute;
+    top: max(12px, env(safe-area-inset-top));
+    right: max(var(--edge), env(safe-area-inset-right));
+    left: max(var(--edge), env(safe-area-inset-left));
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .film-way-out .film-key {
+    color: var(--bright);
+    background: rgb(5 6 7 / 45%);
+    pointer-events: auto;
+  }
+
   .film-only-mouse,
   .film kbd,
   .film-hint {

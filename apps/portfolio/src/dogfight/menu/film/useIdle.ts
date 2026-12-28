@@ -29,6 +29,13 @@ export const useIdle = (): void => {
       wait();
     };
 
+    // It has come to its end, or waits: there is something to choose again
+    const stopWatching = useFlightReplay.subscribe(
+      ({ isPlaying }, { isPlaying: wasPlaying }) => {
+        if (wasPlaying && !isPlaying) wake();
+      },
+    );
+
     wait();
     addEventListener("keydown", wake, { signal, capture: true });
     addEventListener("focusin", wake, { signal });
@@ -42,6 +49,7 @@ export const useIdle = (): void => {
 
     return () => {
       listening.abort();
+      stopWatching();
       clearTimeout(timer);
     };
   }, []);
