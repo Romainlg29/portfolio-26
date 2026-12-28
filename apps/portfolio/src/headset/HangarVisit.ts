@@ -11,7 +11,8 @@ import { record } from "@/stats/record";
 import { eyelids, openEyes } from "./eyelids";
 import { Hands } from "./Hands";
 import { pictureEye } from "./PictureEye";
-import { EdgeBlur } from "./EdgeBlur";
+import { blurEdges } from "./edgeBlur";
+import { Savings } from "./Savings";
 import { createEyes, keepEyesApart, PICTURE_SHARE, setPace } from "./session";
 import type { Stance } from "./stances";
 import { useHeadset } from "./useHeadset";
@@ -37,7 +38,7 @@ export class HangarVisit {
   /** Where the ways out were last hung */
   protected _stance: Stance | null = null;
   protected _route: Route | null = null;
-  protected _blur: EdgeBlur | null = null;
+  protected _savings: Savings | null = null;
   protected _frames = 0;
   protected _beganAt = 0;
 
@@ -101,7 +102,7 @@ export class HangarVisit {
     xr.disconnect();
     renderer.xr.setReferenceSpaceType("local");
     renderer.xr.setFramebufferScaleFactor(PICTURE_SHARE);
-    this._blur = new EdgeBlur(renderer, session);
+    this._savings = new Savings(session, blurEdges(renderer));
     await renderer.setAnimationLoop(this._draw);
     await renderer.xr.setSession(session);
     renderer.xr.enabled = true;
@@ -128,7 +129,7 @@ export class HangarVisit {
     if (!frame || !this._wearer || !this._hands) return;
 
     this._frames += 1;
-    this._blur?.track(time);
+    this._savings?.track(time);
     this._wearer.track(frame);
     this._arrive();
     const state = this._store.getState();
@@ -156,7 +157,7 @@ export class HangarVisit {
     const renderer = state.renderer as WebGPURenderer;
 
     this._session = null;
-    this._blur = null;
+    this._savings = null;
     renderer.xr.enabled = false;
     renderer.xr.setReferenceSpace(null as never);
     void renderer.setAnimationLoop(null);

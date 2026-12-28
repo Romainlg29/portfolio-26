@@ -1,8 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { Vector3 } from "three";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { drawsBuildings } from "@/dogfight/drawsBuildings";
+import { describe, expect, it } from "vitest";
 import { Rules } from "@/dogfight/flight/Rules";
 import {
   type BuildingCell,
@@ -140,19 +139,5 @@ describe("a square of buildings", () => {
 
       expect(face.dot(out)).toBeGreaterThan(0);
     }
-  });
-});
-
-describe("a headset", () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  it.each([
-    ["OculusBrowser", "", false],
-    ["OculusBrowser", "?buildings", true],
-    ["Chrome", "", true],
-  ])("%s at the address %s", (userAgent, search, isDrawn) => {
-    vi.stubGlobal("navigator", { userAgent, xr: {} });
-    vi.stubGlobal("location", { href: `https://a.test/dogfight/${search}` });
-    expect(drawsBuildings()).toBe(isDrawn);
   });
 });

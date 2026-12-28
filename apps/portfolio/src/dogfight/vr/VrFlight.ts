@@ -1,7 +1,8 @@
 import { advance, type RootStore } from "@react-three/fiber";
 import type { PerspectiveCamera } from "three";
 import type { WebGPURenderer } from "three/webgpu";
-import { EdgeBlur } from "@/headset/EdgeBlur";
+import { blurEdges } from "@/headset/edgeBlur";
+import { type Saving, Savings } from "@/headset/Savings";
 import { createEyes, PICTURE_SHARE, setPace } from "@/headset/session";
 import { compilePasses } from "@/scene/rehearse";
 import { compileHelmet } from "../scene/compileHelmet";
@@ -12,11 +13,36 @@ import type { HeadUpDisplay } from "../hud/HeadUpDisplay";
 import { keepWindowFrames } from "./keepWindowFrames";
 import { VrCockpit } from "./VrCockpit";
 import { useVr } from "./useVr";
+import {
+  COARSER_CLOUDS,
+  COARSER_LAND,
+  COARSEST_CLOUDS,
+  NO_BUILDINGS,
+  PUFFS,
+  restoreDetail,
+} from "./wornDetail";
 
 type VrFlightOptions = {
   store: RootStore;
   dogfight: Dogfight;
   display: HeadUpDisplay;
+};
+
+/** What a fight is drawn without once frames come late, the least missed first. */
+const saveBy = (renderer: WebGPURenderer): readonly Saving[] => {
+  const [more, most] = blurEdges(renderer);
+
+  restoreDetail();
+
+  return [
+    more,
+    COARSER_CLOUDS,
+    COARSER_LAND,
+    most,
+    COARSEST_CLOUDS,
+    NO_BUILDINGS,
+    PUFFS,
+  ];
 };
 
 /**
@@ -30,7 +56,7 @@ export class VrFlight {
   protected _session: XRSession | null = null;
   protected _cockpit: VrCockpit | null = null;
   protected _restoreFrames: (() => void) | null = null;
-  protected _blur: EdgeBlur | null = null;
+  protected _savings: Savings | null = null;
   protected _frames = 0;
   protected _beganAt = 0;
 
@@ -104,7 +130,7 @@ export class VrFlight {
     xr.disconnect();
     renderer.xr.setReferenceSpaceType("local");
     renderer.xr.setFramebufferScaleFactor(PICTURE_SHARE);
-    this._blur = new EdgeBlur(renderer, session);
+    this._savings = new Savings(session, saveBy(renderer));
     await renderer.setAnimationLoop(this._draw);
     await renderer.xr.setSession(session);
     renderer.xr.enabled = true;
@@ -123,7 +149,7 @@ export class VrFlight {
     if (!frame || !this._cockpit) return;
 
     this._frames += 1;
-    this._blur?.track(time);
+    this._savings?.track(time);
     this._cockpit.track(frame, time);
     this._cockpit.drawPicture(this._store.getState().scene, time);
     advance(time, true, this._store.getState());
@@ -143,7 +169,7 @@ export class VrFlight {
     const cockpit = this._cockpit;
 
     this._session = null;
-    this._blur = null;
+    this._savings = null;
     this._cockpit = null;
     this._endFrames();
     renderer.xr.enabled = false;

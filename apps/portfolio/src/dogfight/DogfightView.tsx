@@ -23,7 +23,7 @@ import { Menu } from "./menu/Menu";
 import { MouseHint } from "./menu/MouseHint";
 import { TouchControls } from "./menu/TouchControls";
 import { useHeadLook } from "./menu/useHeadLook";
-import { amounts } from "./scene/amounts";
+import { amountsOf } from "./scene/amounts";
 import { createDogfightRenderer } from "./scene/createDogfightRenderer";
 import { Theatre } from "./replay/Theatre";
 import { ClipCapture } from "./scene/ClipCapture";
@@ -158,7 +158,7 @@ const Pilot: FC = () => {
   );
   const [isReady, setIsReady] = useState(false);
   const showPicture = useCallback(() => setIsReady(true), []);
-  const finest = Math.min(devicePixelRatio, amounts[tier].maximumPixelRatio);
+  const finest = Math.min(devicePixelRatio, amountsOf(tier).maximumPixelRatio);
   const look = useHeadLook(dogfight);
 
   useStageMark();
