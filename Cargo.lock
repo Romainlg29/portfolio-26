@@ -5,7 +5,7 @@ version = 4
 [[package]]
 name = "aeronautic-radar-cross-section"
 version = "0.1.0"
-source = "git+https://github.com/Romainlg29/aeronautic?branch=claude%2Fproject-thread-8v09la#dd673d0eb55a51b036e2339c7f8a566e6abe3d8b"
+source = "git+https://github.com/Romainlg29/aeronautic?branch=claude%2Fproject-thread-8v09la#346b5c1f285e1aeecd48fdd529a61429ea460852"
 
 [[package]]
 name = "android_system_properties"
