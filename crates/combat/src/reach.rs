@@ -141,7 +141,7 @@ impl Shot {
             let seconds = if is_near { LAST_STEP_SECONDS } else { STEP_SECONDS };
             let to_target = target.position - missile.position;
             let wanted = if missile.is_armed() {
-                missile.turn_to(to_target, target.velocity - missile.velocity)
+                missile.steer(to_target, target.velocity - missile.velocity)
             } else {
                 Vec3::ZERO
             };
@@ -276,7 +276,23 @@ mod tests {
         let (Reach { most_meters, no_escape_meters }, _) =
             reach_by(shot(9_000.0, 300.0, COMES), MissileKind::ShortRange, &Arms::default());
 
-        assert_eq!((most_meters, no_escape_meters), (5_000.0, 5_000.0));
+        assert_eq!(most_meters, 35_000.0);
+        assert!((18_000.0..24_000.0).contains(&no_escape_meters), "{no_escape_meters}");
+    }
+
+    /// The turn takes most of what its motor gives.
+    #[test]
+    fn gets_far_less_far_to_what_is_behind() {
+        for (altitude, speed) in [(4_500.0, 260.0), (500.0, 250.0)] {
+            let ahead = shot(altitude, speed, COMES);
+            let behind =
+                Shot { target: ahead.from + Vec3::Z * 20_000.0, target_velocity: GOES * speed, ..ahead };
+            let [ahead, behind] =
+                [ahead, behind].map(|shot| reach_by(shot, MissileKind::ShortRange, &unbound()).0);
+            assert!(behind.no_escape_meters > 3_500.0, "{behind:?}");
+            assert!(behind.most_meters < 0.8 * ahead.most_meters, "{ahead:?} {behind:?}");
+            assert!(behind.no_escape_meters < 0.45 * ahead.no_escape_meters, "{ahead:?} {behind:?}");
+        }
     }
 
     /// A target that is far above or below has no level way to it that is as short.

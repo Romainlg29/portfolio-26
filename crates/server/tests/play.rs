@@ -648,7 +648,7 @@ async fn who_leaves_a_room_is_not_in_its_fight() {
     let (mut host, mut guest) = (server.join(None).await, server.join(None).await);
     host.say(room(false, "freeForAll", 3)).await;
     let code = host.hear("room").await["code"].clone();
-    guest.say(json!({ "type": "enterRoom", "code": code })).await;
+    guest.say(json!({ "type": "join", "code": code })).await;
     assert_eq!(guest.hear("room").await["isHost"], false);
     host.say(json!({ "type": "cancel" })).await;
     host.hear("cancelled").await;

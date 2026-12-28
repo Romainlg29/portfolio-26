@@ -290,10 +290,16 @@ impl Lobby {
         Ok(code)
     }
 
-    /// Into the battle that the host has chosen, under their sky.
+    /// Into the battle that the host has chosen, under their sky. The code of a room does
+    /// as well: whoever types one need not know which it is.
     pub fn join(&self, code: &str, pilot: Pilot, loadout: Loadout) -> Result<(), Refusal> {
         let code = code.trim().to_uppercase();
         let mut hall = self.hall();
+
+        if hall.rooms.has(&code) {
+            drop(hall);
+            return self.enter_room(&code, pilot, loadout);
+        }
 
         if hall.is_bound(pilot.id) {
             return Err(Refusal::AlreadyFighting);

@@ -1,7 +1,9 @@
 import { type RootState, useFrame, useThree } from "@react-three/fiber";
-import type { PerspectiveCamera } from "three";
+import { useCallback, useMemo, useRef } from "react";
+import type { PerspectiveCamera, Scene } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { type QualityTier, useQuality } from "@/quality";
+import { recordPasses } from "@/scene/rehearse";
 import { useInstance } from "@aeronautic/core/react";
 import { CloudView } from "../clouds/cloudView";
 import type { Rules } from "../flight/Rules";
@@ -19,12 +21,30 @@ import { SkyDome } from "./SkyDome";
 import { useSurface } from "./useSurface";
 
 /** earthkit's clouds, and the simple ones for what cannot draw those. */
-type CloudsOfBothKinds = { puffs: Clouds; sky: CloudView };
+export type CloudsOfBothKinds = {
+  puffs: Clouds;
+  sky: CloudView;
+  /** Lets frames be drawn from now on */
+  beginDrawing: () => void;
+};
+
+/** All of a frame but the drawing: the pictures' sizes, and what they are of. */
+const prepareDrawing = (
+  sky: CloudView,
+  renderer: WebGPURenderer,
+  scene: Scene,
+  camera: PerspectiveCamera,
+): void =>
+  void recordPasses(renderer, () => sky.render(renderer, scene, camera));
 
 /**
  * Makes both kinds of clouds, and takes the drawing of the frame from React
  * Three Fiber. A headset draws two pictures at once, where earthkit's clouds
  * cannot go.
+ *
+ * Nothing is drawn until it is told to. A frame that lacks a shader waits for it,
+ * and so does all else that the graphics card is asked for: also the hangar
+ * that this page may be made behind.
  */
 const useClouds = (
   tier: QualityTier,
@@ -36,15 +56,25 @@ const useClouds = (
   const puffs = useInstance(() => new Clouds(count), [count]);
   const sky = useInstance(() => new CloudView(antialias ? 4 : 0), [antialias]);
 
+  const isDrawn = useRef(false);
+  const beginDrawing = useCallback(() => void (isDrawn.current = true), []);
+
   useFrame(
     ({ camera }) => {
-      if (isInVr()) renderer.render(scene, camera);
-      else sky.render(renderer, scene, camera as PerspectiveCamera);
+      const eye = camera as PerspectiveCamera;
+
+      if (isInVr()) renderer.render(scene, eye);
+      else if (isDrawn.current) sky.render(renderer, scene, eye);
+      else prepareDrawing(sky, renderer as WebGPURenderer, scene, eye);
     },
     { phase: "render" },
   );
 
-  return { puffs, sky };
+  // The same for as long as they are, for what is to begin only once
+  return useMemo(
+    () => ({ puffs, sky, beginDrawing }),
+    [puffs, sky, beginDrawing],
+  );
 };
 
 /** What goes by under the eye and over it. */
