@@ -1,20 +1,26 @@
 import { AfterburnerBatch } from "@aeronautic/afterburner";
+import type { Flight } from "@aeronautic/core";
 import { Group, Object3D, Vector3 } from "three";
 import type { QualityTier } from "@/quality";
 import type { ShownFight } from "../combat/ShownFight";
 import { LENGTH_METERS, MOST_MISSILES, RADIUS_METERS } from "./MissileBodies";
+import { MotorGlints } from "./MotorGlints";
 
 /** Under full daylight a flame has to hold its own. */
-const EXPOSURE = 40;
+const EXPOSURE = 10;
+/** Over its smoke, which is all round it and would hide it from close by. */
+const RENDER_ORDER = 2;
 const NOSE = new Vector3(0, 0, -1);
 const along = new Vector3();
 
 /** The flames of the missiles whose motors burn, by aeronautic. */
 export class MissileMotors extends Group {
   protected readonly _batch: AfterburnerBatch;
+  protected readonly _glints = new MotorGlints(MOST_MISSILES);
   protected readonly _tails: Object3D[] = [];
 
-  constructor(tier: QualityTier) {
+  /** @param flight The air they fly in */
+  constructor(tier: QualityTier, flight: Flight) {
     super();
     this._batch = new AfterburnerBatch({
       preset: "solid-booster",
@@ -22,7 +28,9 @@ export class MissileMotors extends Group {
       quality: tier === "high" ? "medium" : "low",
       haze: false,
     });
-    this.add(this._batch.mesh);
+    this._batch.flight = flight;
+    this._batch.mesh.renderOrder = RENDER_ORDER;
+    this.add(this._batch.mesh, this._glints);
     for (let i = 0; i < MOST_MISSILES; i += 1) {
       const tail = new Object3D();
 
@@ -53,8 +61,10 @@ export class MissileMotors extends Group {
         .subVectors(follower.position, own.position)
         .addScaledVector(along, -LENGTH_METERS / 2);
       tail.scale.setScalar(1);
+      this._glints.light(count, tail.position);
       count += 1;
     }
+    this._glints.putOut(count);
     this._batch.mesh.visible = count > 0;
     // The others are out: too small to be seen. One is always as large as it
     // is, for `FlightReady` to have its shader made
@@ -66,5 +76,6 @@ export class MissileMotors extends Group {
   /** Frees the graphics card of them. */
   free(): void {
     this._batch.dispose();
+    this._glints.free();
   }
 }

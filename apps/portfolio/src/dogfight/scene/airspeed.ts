@@ -37,6 +37,12 @@ const moved = {
   airbrake: 0,
 };
 
+const air = {
+  altitudeMeters: 0,
+  airspeedMetersPerSecond: 0,
+  relativeHumidity: RELATIVE_HUMIDITY,
+};
+
 /** @hot */
 const shareBetween = (value: number, from: number, to: number): number =>
   Math.min(Math.max((value - from) / (to - from), 0), 1);
@@ -82,6 +88,21 @@ export const writeSurfaces = (
   putSurfaces(moved, surfaces);
   moved.angleOfAttackRadians = angleOfAttackRadians;
   flight.set(moved);
+};
+
+/**
+ * Only the air that something flies through, and how fast.
+ * @hot
+ */
+export const writeAir = (
+  flight: Flight,
+  height: number,
+  airspeedMetersPerSecond: number,
+): void => {
+  air.altitudeMeters = Math.max(height, 0);
+  air.airspeedMetersPerSecond = airspeedMetersPerSecond;
+  air.relativeHumidity = humidityAt(air.altitudeMeters);
+  flight.set(air);
 };
 
 /** @hot */

@@ -151,6 +151,7 @@ describe("a missile that is watched", () => {
       position: new Vector3(0, 0, 0),
       velocity: new Vector3(900, 0, 0),
     },
+    kind: "aam_long_range" as const,
     isBurning: false,
   };
 
