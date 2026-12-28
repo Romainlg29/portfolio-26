@@ -54,6 +54,8 @@ export type BoardKey = {
   note?: string;
   /** How far something is turned up, from 0 to 1: a bar on a card */
   level?: number;
+  /** The keys of a keyboard that it is on, each drawn beside its name */
+  caps?: readonly string[];
   /** Under the name, for a key that says how something stands */
   value?: string;
   /** What a screen reader says, where the name is not enough */

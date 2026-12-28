@@ -1,15 +1,21 @@
 import type { Heard } from "@/deck/board";
-import { type Command, commandsOn, MOST_CODES } from "../../input/bindings";
+import {
+  type Command,
+  commandsOn,
+  MENU_KEY,
+  MOST_CODES,
+} from "../../input/bindings";
 import { PressReader } from "../../input/PressReader";
 import { useControls } from "../../input/useControls";
 import { commandRows, nameOfCommand } from "../commandRows";
 import { type LayoutMap, nameOfCode, nameOfHeld } from "../keyNames";
 import {
   type BoardContext,
+  type LiveKey,
   type LivePage,
-  partOf,
   type ReadPage,
 } from "../liveBoard";
+import { sectionKeys } from "../sectionKeys";
 import { readControllers } from "./controllers";
 import { type Rebinding, useBoard } from "../useBoard";
 
@@ -114,7 +120,7 @@ const readWaiting = (
     title: nameOfCommand(command),
     back: { id: "give-up", name: "Cancel", press: giveUp },
     lines: [
-      `Press a key, a mouse button or the wheel, alone or with Ctrl, Alt or Shift held. Escape changes nothing.`,
+      "Press a key, a mouse button or the wheel. Escape cancels.",
       ...(note === "" ? [] : [note]),
     ],
     listens: "anything",
@@ -158,8 +164,7 @@ const readCommand = (
     title: nameOfCommand(command),
     back: { id: "all-keys", name: "Back", press: () => choose(null) },
     lines: [
-      "Press a key below to change it.",
-      ...(controller === "" ? [] : [`On a controller: ${controller}.`]),
+      ...(controller === "" ? [] : [`Controller: ${controller}.`]),
       // The note says it of the key that was just chosen
       ...(note === "" ? [] : [note]),
       ...(note !== "" || others.length === 0
@@ -192,42 +197,44 @@ const readCommand = (
   };
 };
 
-/** Every command, by the order it is read in. */
-const readAll = ({ isCompact, layout }: BoardContext): LivePage => {
+const resetKey = (): LiveKey => ({
+  id: "reset-keys",
+  name: "Reset all",
+  spoken: "Reset all controls",
+  press: () => {
+    useControls.getState().reset();
+    choose(null, "All controls are as at first.");
+  },
+});
+
+/** The commands of one kind, each with the keys that it is on. */
+const readSection = ({ isCompact, layout }: BoardContext): LivePage => {
   const { bindings } = useControls.getState();
-  const { note } = useBoard.getState();
-  const { shown, pager } = partOf(commandRows, isCompact ? 6 : 10);
+  const { note, section } = useBoard.getState();
 
   return {
-    title: "Controls",
-    lines: [note === "" ? "Press a control to change its keys." : note],
+    title: "Change a control",
+    lines: note === "" ? [] : [note],
+    tabs: [...sectionKeys(), resetKey()],
     groups: [
       {
-        columns: isCompact ? 2 : 5,
-        keys: shown.map(({ command, name }) => ({
-          id: `command-${command}`,
-          name,
-          value:
-            bindings[command]
-              .map((code) => nameOfCode(code, layout))
-              .join(" / ") || "None",
-          press: () => choose({ command, place: null }),
-        })),
-      },
-      {
-        columns: isCompact ? 3 : 5,
-        keys: [
-          ...pager,
-          {
-            id: "reset-keys",
-            name: "Reset all",
-            spoken: "Reset all controls",
-            press: () => {
-              useControls.getState().reset();
-              choose(null, "All controls are as at first.");
-            },
-          },
-        ],
+        columns: isCompact ? 2 : 4,
+        keys: commandRows
+          .filter((row) => row.section === section)
+          .map(({ command, name }) => {
+            const caps = [
+              ...(command === "openMenu" ? [MENU_KEY] : []),
+              ...bindings[command],
+            ].map((code) => nameOfCode(code, layout));
+
+            return {
+              id: `command-${command}`,
+              name,
+              value: caps.join(" / ") || "None",
+              caps,
+              press: () => choose({ command, place: null }),
+            };
+          }),
       },
     ],
   };
@@ -239,7 +246,7 @@ export const readKeys: ReadPage = (context) => {
 
   const { rebinding } = useBoard.getState();
 
-  if (rebinding === null) return readAll(context);
+  if (rebinding === null) return readSection(context);
 
   const { command, place } = rebinding;
 
