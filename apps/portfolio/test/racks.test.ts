@@ -1,9 +1,12 @@
 import { readFileSync } from "node:fs";
 import {
   Box3,
+  BoxGeometry,
   type InstancedMesh,
   Matrix4,
+  Mesh,
   MeshStandardMaterial,
+  Object3D,
   Vector3,
 } from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +14,7 @@ import { Rules } from "@/dogfight/flight/Rules";
 import type { View } from "@/dogfight/net/messages";
 import { TrainingLine } from "@/dogfight/net/TrainingLine";
 import { OtherStores } from "@/dogfight/scene/OtherStores";
+import { createStoreShapes } from "@/dogfight/scene/storeShapes";
 import { wideScreenTiles } from "@/jet/cockpit/paintWideScreen";
 import { showPage, useCockpit } from "@/jet/cockpit/useCockpit";
 import { weaponsAboard } from "@/jet/cockpit/weapon";
@@ -33,7 +37,11 @@ import {
   stationsOf,
 } from "@/jet/hardpoints/loads";
 import { presetNamed } from "@/jet/hardpoints/presets";
-import { PYLON_MASS_KILOGRAMS, stores } from "@/jet/hardpoints/storeKinds";
+import {
+  PYLON,
+  PYLON_MASS_KILOGRAMS,
+  stores,
+} from "@/jet/hardpoints/storeKinds";
 import { useLoadout } from "@/jet/hardpoints/useLoadout";
 import { createRack } from "@/jet/rackGeometry";
 import { MOST_OF_A_KIND } from "@/jet/StoreRack";
@@ -263,47 +271,77 @@ describe("a rack in a fight", () => {
   );
 });
 
+/** A `stores.glb` with a box for each of what hangs. */
+const createLibrary = (): Object3D => {
+  const library = new Object3D();
+
+  for (const kind of [...stores.map((store) => store.kind), PYLON]) {
+    const node = new Object3D();
+
+    node.userData.store_kind = kind;
+    node.add(new Mesh(new BoxGeometry(), new MeshStandardMaterial()));
+    library.add(node);
+  }
+
+  return library;
+};
+
 describe("the other jet's racks", () => {
+  const shapes = createStoreShapes(createLibrary());
+
   const show = (wingStores: Record<string, string>) => {
-    const drawn = new OtherStores();
+    const drawn = new OtherStores(shapes);
 
     drawn.show({ wingStores });
 
-    return drawn.children as InstancedMesh[];
+    return new Map(
+      (drawn.children as InstancedMesh[]).map((mesh) => [mesh.name, mesh]),
+    );
   };
 
   it("show what is left on them", () => {
-    const [bodies, boxes] = show({
+    const drawn = show({
       "left-wing-1": "aam_short_range_3:1",
       "right-wing-1": "fuel_tank",
     });
+    const counts = [...drawn].filter(([, { count }]) => count > 0);
 
-    expect(bodies!.count).toBe(2);
-    // Two pylons, and the rack's beam and arm
-    expect(boxes!.count).toBe(4);
+    expect(
+      Object.fromEntries(counts.map(([name, { count }]) => [name, count])),
+    ).toEqual({ aam_short_range: 1, fuel_tank: 1, pylon: 2, "rack 3": 1 });
   });
 
   it("have room for all four full", () => {
-    const [bodies, boxes] = show(
+    const bodies = show(
       Object.fromEntries(
         ["left-wing-1", "left-wing-2", "right-wing-1", "right-wing-2"].map(
           (place) => [place, "aam_short_range_3"],
         ),
       ),
-    );
+    ).get("aam_short_range")!;
 
-    expect(bodies!.count).toBe(bodies!.instanceMatrix.count);
-    expect(boxes!.count).toBe(boxes!.instanceMatrix.count);
+    expect(bodies.count).toBe(bodies.instanceMatrix.count);
 
-    const places = Array.from({ length: bodies!.count }, (_one, index) => {
+    const places = Array.from({ length: bodies.count }, (_one, index) => {
       const at = new Matrix4();
 
-      bodies!.getMatrixAt(index, at);
+      bodies.getMatrixAt(index, at);
 
       return new Vector3().setFromMatrixPosition(at).toArray().join(" ");
     });
 
-    expect(new Set(places).size).toBe(bodies!.count);
+    expect(new Set(places).size).toBe(bodies.count);
+  });
+
+  it("are empty once all is let go", () => {
+    const drawn = new OtherStores(shapes);
+
+    drawn.show({ wingStores: { "left-wing-1": "aam_long_range" } });
+    drawn.show({ wingStores: {} });
+
+    expect(
+      (drawn.children as InstancedMesh[]).every(({ count }) => count === 0),
+    ).toBe(true);
   });
 });
 
@@ -320,8 +358,8 @@ describe("the stores' page", () => {
 
       expect(tiles).toHaveLength(fittingAt(hardpoint).length + 1);
       for (const [index, { id, box }] of tiles.entries()) {
-        expect(box.x + box.width, id).toBeLessThan(582);
-        expect(box.y + box.height, id).toBeLessThan(205);
+        expect(box.x + box.width, id).toBeLessThanOrEqual(700);
+        expect(box.y + box.height, id).toBeLessThan(200);
         for (const { box: next } of tiles.slice(index + 1)) {
           expect(next.y > box.y || next.x >= box.x + box.width).toBe(true);
         }

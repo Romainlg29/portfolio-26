@@ -19,7 +19,6 @@ export {
   restock,
   useMeasures,
 } from "./measures";
-export { launchCue, launchZone, type LaunchZone } from "./launchZone";
 export {
   type Area,
   type Gaze,

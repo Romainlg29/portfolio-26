@@ -11,6 +11,7 @@ import { type BoardPage, openPage, useBoard } from "@/dogfight/board/useBoard";
 import type { Dogfight } from "@/dogfight/combat/Dogfight";
 import { useDogfight, type Wish } from "@/dogfight/combat/useDogfight";
 import { useControls } from "@/dogfight/input/useControls";
+import { useNotices } from "@/dogfight/notices/useNotices";
 import {
   COMPACT_ROOM,
   FLYING_ROOM,
@@ -27,7 +28,7 @@ const LOBBY_PAGES: readonly BoardPage[] = [
   "pilots",
   "keys",
   "setup",
-  "about",
+  "credits",
 ];
 const asked: Wish[] = [];
 const dogfight = {
@@ -153,6 +154,40 @@ describe("the dogfight's menu on a screen of the jet", () => {
   });
 });
 
+describe("the set-up on the menu", () => {
+  it.each(["on", "blocked", "needsHomeScreen", "failed"] as const)(
+    "has room for its settings while notices are %s",
+    (status) => {
+      useNotices.setState({ status });
+      useDogfight.setState({
+        pilot: { callsign: "Cobalt Tempest 35" } as never,
+      });
+      openPage("setup");
+      expectToFitAnywhere();
+      useNotices.setState(useNotices.getInitialState());
+    },
+  );
+
+  it("shows how fast the mouse is, and leads to the maps' notices", () => {
+    const levelOf = (id: string) =>
+      read(false)
+        .groups.flatMap(({ keys }) => keys)
+        .find((key) => key.id === id)?.level;
+
+    openPage("setup");
+
+    const before = levelOf("faster")!;
+
+    pressKey(dogfight, "faster");
+    expect(levelOf("faster")).toBeGreaterThan(before);
+
+    pressKey(dogfight, "credits");
+    expect(read(false).lines.join(" ")).toMatch(/Copernicus.*IGN/);
+    pressKey(dogfight, "back");
+    expect(read(false).title).toBe("Setup");
+  });
+});
+
 describe("a key of the dogfight's menu", () => {
   it("does what its keys say, and nothing for one that is gone", () => {
     pressKey(dogfight, "ask-ace");
@@ -255,7 +290,6 @@ describe("the menu in a headset", () => {
       "tab-pilots",
       "tab-keys",
       "tab-setup",
-      "tab-about",
     ]);
   });
 });

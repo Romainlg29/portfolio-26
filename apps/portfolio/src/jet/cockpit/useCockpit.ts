@@ -50,8 +50,8 @@ type CockpitState = {
   isReading: boolean;
   smallPage: SmallPageId;
   mapRangeMeters: number;
-  /** The hardpoint the stores' page is on */
-  hardpoint: HardpointId;
+  /** The place that the weapons' page is to hang something on, or none yet */
+  hardpoint: HardpointId | null;
   /** What is switched on, guards that are up included */
   switchedOn: ReadonlySet<ControlId>;
   /** Buttons that are down now */
@@ -90,7 +90,7 @@ export const useCockpit = create<CockpitState>()(() => ({
   isReading: false,
   smallPage: "horizon",
   mapRangeMeters: 30,
-  hardpoint: "bay-1",
+  hardpoint: null,
   switchedOn: new Set(LEFT_ON),
   pressed: new Set(),
   knobs: {

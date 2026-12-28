@@ -12,7 +12,7 @@ export type BoardPage =
   | "pilots"
   | "keys"
   | "setup"
-  | "about"
+  | "credits"
   | "pause";
 
 /** A command whose keys are changed. */

@@ -196,7 +196,7 @@ export const CALLING = {
 } as const;
 
 export type LobbyTab = {
-  page: "flights" | "pilots" | "keys" | "setup" | "about";
+  page: "flights" | "pilots" | "keys" | "setup";
   name: string;
   spoken: string;
 };
@@ -218,7 +218,6 @@ export const LOBBY_TABS: readonly LobbyTab[] = [
   { page: "pilots", name: "Pilots", spoken: "Best pilots" },
   KEYS_TAB,
   SETUP_TAB,
-  { page: "about", name: "About", spoken: "About the dogfight" },
 ];
 
 export const tabKeyOf = ({ page, name, spoken }: LobbyTab): BoardKey => ({
