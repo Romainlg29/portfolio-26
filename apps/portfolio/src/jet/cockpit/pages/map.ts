@@ -1,7 +1,8 @@
 import type { Painter } from "@/consoles";
 import { type Blueprint, paintBlueprint } from "../../blueprint";
 import type { Box, Tile } from "../tile";
-import { changeRange, MAP_RANGES_METERS, useCockpit } from "../useCockpit";
+import { MAP_RANGES_METERS } from "../screenSetup";
+import { changeRange, useCockpit } from "../useCockpit";
 import { LABEL } from "./lines";
 
 /** The hangar round the jet, in the jet's frame, metres. */

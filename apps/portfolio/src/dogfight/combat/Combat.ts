@@ -167,9 +167,14 @@ export class Combat {
     } else if (action === "centerLook") {
       this.head.isOnFoe = false;
       this.head.center();
-    } else {
+    } else if (action !== "launch" || !this.input.isSafe) {
       this._line.send({ type: action });
     }
+  }
+
+  /** Leaves the fight that is on. */
+  giveUp(): void {
+    this._line.send({ type: "leave" });
   }
 
   /**

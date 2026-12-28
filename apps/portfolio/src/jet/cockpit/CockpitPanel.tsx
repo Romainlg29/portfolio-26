@@ -10,12 +10,12 @@ import { useSensors, useWeightOnWheels } from "../sensors";
 import { flight, useJetSettings } from "../settings";
 import { useBlueprint } from "../useBlueprint";
 import { useBuiltInTests } from "./builtInTest";
-import { controlNamed, panels } from "./controls";
-import { describeControl } from "./controlPose";
+import { ControlLabel } from "./ControlLabel";
+import { panels } from "./controls";
 import { PanelKeys } from "./PanelKeys";
 import { areScreensLit, useScreenPower } from "./screenPower";
+import { useScreenSetup } from "./screenSetup";
 import { TileKey } from "./TileKey";
-import { CONTROL_LABEL } from "./useActiveControl";
 import { useCockpit } from "./useCockpit";
 import { wideScreenTiles } from "./paintWideScreen";
 
@@ -47,34 +47,6 @@ const useHeadKeys = (): void => {
 
     return () => removeEventListener("keydown", onKeyDown);
   }, []);
-};
-
-/** The name of the control under the pointer: the scene moves it there. */
-const ControlLabel: FC = () => {
-  const active = useCockpit((state) => state.active);
-
-  // Read again when what it says of the control changes
-  useCockpit((state) => state.switchedOn);
-  useCockpit((state) => state.knobs);
-  useJetSettings((state) => state.isCanopyOpen);
-
-  const isDark = useScreenPower((state) => state.isDark);
-  const message = useCockpit((state) => state.message);
-  const control = active && controlNamed(active);
-
-  return (
-    <p
-      id={CONTROL_LABEL}
-      className="control-label"
-      aria-hidden
-      hidden={!control}
-    >
-      {control && control.label}
-      {control && <span>{describeControl(control)}</span>}
-      {/* The screens cannot say it */}
-      {control && isDark && <span>{message}</span>}
-    </p>
-  );
 };
 
 /** Reads the tracks out as they were a moment ago: they never stand still. */
@@ -110,6 +82,7 @@ const ScreenKeys: FC = () => {
   useCockpit((state) => state.switchedOn);
   useJetSettings();
   useLoadout();
+  useScreenSetup();
   useSensors();
   useBuiltInTests();
   useTracksToRead();

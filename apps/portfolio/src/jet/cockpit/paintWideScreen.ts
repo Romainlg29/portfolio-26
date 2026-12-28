@@ -14,26 +14,14 @@ import { infraredPage } from "./pages/infrared";
 import { masterArmLine } from "./pages/masterArm";
 import { overviewPage } from "./pages/overview";
 import { radarPage } from "./pages/radar";
+import { screenSetupPage } from "./pages/screenSetup";
 import { storesPage } from "./pages/stores";
 import { systemsPage } from "./pages/systems";
 import { tacticalPage } from "./pages/tactical";
+import { TABS } from "./tabs";
 import { type Page, paintTile, type Tile } from "./tile";
 import { type PageId, pagesShown, showPage, useCockpit } from "./useCockpit";
 
-type Tab = { name: string; spoken: string };
-
-const TABS: Readonly<Record<PageId, Tab>> = {
-  overview: { name: "ALL", spoken: "Overview" },
-  systems: { name: "SYS", spoken: "Systems" },
-  checklist: { name: "CHECK", spoken: "Checklist" },
-  tactical: { name: "TAC", spoken: "Tactical" },
-  radar: { name: "RADAR", spoken: "Radar" },
-  infrared: { name: "IRST", spoken: "Infrared search and track" },
-  defence: { name: "DEF", spoken: "Defence" },
-  stores: { name: "STORES", spoken: "Stores" },
-  lights: { name: "LIGHTS", spoken: "Lights" },
-  dogfight: { name: "FIGHT", spoken: "Dogfight" },
-};
 const TAB_ROW = { x: 20, width: 680, height: 30, gap: 4 } as const;
 export const pageOf = (page: PageId, blueprint: Blueprint | null): Page =>
   ({
@@ -48,6 +36,7 @@ export const pageOf = (page: PageId, blueprint: Blueprint | null): Page =>
     defence: isOnWheels() ? parkedDefencePage : defencePage,
     stores: isOnWheels() ? storesPage : flyingStoresPage,
     lights: lightsPage,
+    setup: screenSetupPage,
     dogfight: dogfightPage,
   })[page];
 

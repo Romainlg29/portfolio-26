@@ -23,6 +23,8 @@ const TORN_SHAKES_FULLY_SPEED = 250;
 /** A hit jolts the head, and dies away. */
 const HIT_SHAKE_METERS = 0.03;
 const HIT_SECONDS = 0.5;
+/** How fast the eyes go to what they lean in to, a second. */
+const ZOOM_RATE = 9;
 
 const place = new Vector3();
 const attitude = new Quaternion();
@@ -48,6 +50,7 @@ export class PilotCamera {
   /** What was missing of the jet when last looked, and how whole it was */
   protected _missing = 0;
   protected _health = 100;
+  protected _zoom = 1;
 
   /** @param isCalm Whether the visitor asked for less movement */
   constructor(combat: Combat, isCalm: boolean) {
@@ -84,7 +87,12 @@ export class PilotCamera {
     camera.position.copy(place.applyQuaternion(own.attitude));
     camera.quaternion.copy(attitude.copy(own.attitude).multiply(head.attitude));
 
-    const degrees = camera.aspect < 1 ? TALL_DEGREES : WIDE_DEGREES;
+    const whole = camera.aspect < 1 ? TALL_DEGREES : WIDE_DEGREES;
+
+    this._zoom += (head.zoom - this._zoom) * Math.min(seconds * ZOOM_RATE, 1);
+    if (Math.abs(head.zoom - this._zoom) < 0.001) this._zoom = head.zoom;
+
+    const degrees = whole / this._zoom;
 
     if (camera.fov !== degrees) {
       camera.fov = degrees;

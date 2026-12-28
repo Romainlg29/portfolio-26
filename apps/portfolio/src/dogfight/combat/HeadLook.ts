@@ -41,6 +41,8 @@ export class HeadLook {
   /** In the cockpit */
   readonly attitude = new Quaternion();
   isOnFoe = false;
+  /** How much nearer things look than they are, for the eyes to go to */
+  zoom = 1;
   /** The visitor's own head, while they wear a headset */
   worn: WornHead | null = null;
 
@@ -53,7 +55,22 @@ export class HeadLook {
     return (-this._angles.y / MOST_YAW) * LEAN_METERS;
   }
 
+  /** Turns to something in sight, and leans in to it. */
+  leanInTo({
+    rightRadians,
+    upRadians,
+    zoom,
+  }: {
+    rightRadians: number;
+    upRadians: number;
+    zoom: number;
+  }): void {
+    this.drag(-rightRadians / RADIANS_A_PIXEL, -upRadians / RADIANS_A_PIXEL);
+    this.zoom = zoom;
+  }
+
   reset(): void {
+    this.zoom = 1;
     this._draggedYaw = 0;
     this._draggedPitch = 0;
     this.isOnFoe = false;
@@ -77,6 +94,7 @@ export class HeadLook {
 
   /** Looks ahead again. */
   center(): void {
+    this.zoom = 1;
     this._draggedYaw = 0;
     this._draggedPitch = 0;
   }
