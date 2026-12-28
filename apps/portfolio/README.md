@@ -771,6 +771,11 @@ menu (`MoreDrawer`).
   has the nearest (`nearestKey`), and not the picture behind. The thumb on the gun
   can slide to look round while it fires. A thumb that only rests on the stick is
   no tap on the cockpit (`meantTap`).
+- iPhones make no click while the other thumb is down, so no key here may wait for
+  one: `usePress` hears the finger itself. The menu and fullscreen act as it lifts.
+- The throttle and the three dots keep off a bare edge, and the throttle lies over
+  the plate that catches what lands between the keys. The stick, the throttle and
+  the dots keep their touch from the browser's swipes (`keepTouch`).
 
 A drag elsewhere pulls the picture along, up and down as
 sideways, as in the hangar's cockpit. On a phone's screen the display writes less
