@@ -6,7 +6,7 @@ import {
   switchEverything,
   usePower,
 } from "../../power";
-import type { Box, Page, Tile } from "../tile";
+import { type Box, MOVING_PICTURE, type Page, type Tile } from "../tile";
 import { isOn } from "../useCockpit";
 import { line } from "./pictures/marks";
 import {
@@ -265,7 +265,7 @@ const paintRails = (painter: Painter, status: PowerStatus): void => {
  */
 export const powerMapPage: Page = {
   // What flows is seen to
-  live: { milliseconds: 100, part: null, wholeEvery: 1, isOnGround: true },
+  live: MOVING_PICTURE,
   tiles: () => {
     const status = readStatus();
     const next = nextNode();

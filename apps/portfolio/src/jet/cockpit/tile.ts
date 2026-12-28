@@ -43,6 +43,14 @@ export type Live = {
   isOnGround?: boolean;
 };
 
+/** For a page with a picture that moves, such as the radar that goes round. */
+export const MOVING_PICTURE: Live = {
+  milliseconds: 100,
+  part: null,
+  wholeEvery: 1,
+  isOnGround: true,
+};
+
 /** Left clear on each side of a tile's text, of the tile's width. */
 const MARGIN_SHARE = 0.06;
 /** However large its value, a dial's name stays a label. */
