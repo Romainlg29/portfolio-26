@@ -1,0 +1,52 @@
+name: github activity
+
+# A commit to main has the host build the site again, with the day's activity
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+  # Fetches without committing, to see that it still can
+  pull_request:
+    paths:
+      [
+        "apps/portfolio/scripts/fetch-github.ts",
+        "apps/portfolio/scripts/github-responses.ts",
+        ".github/workflows/github-activity.yml",
+      ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-activity-${{ github.ref }}
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile --filter portfolio
+      - name: Fetch without a token, as the image does
+        if: github.event_name == 'pull_request'
+        run: pnpm content
+      - name: Fetch
+        run: pnpm content
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Commit
+        if: github.event_name != 'pull_request'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/portfolio/src/content/github.json
+          git commit -m "Update the GitHub activity"
+          git pull --rebase
+          git push

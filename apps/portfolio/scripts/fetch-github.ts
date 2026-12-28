@@ -71,31 +71,20 @@ const fetchRepositories = async () => {
   return readRepositories(await response.json());
 };
 
-const [contributions, repositories] = await Promise.allSettled([
+// Both or neither: a refusal throws here and keeps the file as it was, as an old
+// answer is better than none, and is dated
+const [contributions, repositories] = await Promise.all([
   fetchContributions(),
   fetchRepositories(),
 ]);
 
-for (const result of [contributions, repositories]) {
-  if (result.status === "rejected") {
-    console.error(`Not fetched: ${String(result.reason)}`);
-    process.exitCode = 1;
-  }
-}
+const activity: GitHubActivity = {
+  fetchedAt: new Date().toISOString(),
+  contributions,
+  repositories,
+};
 
-// A refusal keeps the file as it was: an old answer is better than none, and is dated
-if (
-  contributions.status === "fulfilled" ||
-  repositories.status === "fulfilled"
-) {
-  const activity: GitHubActivity = {
-    fetchedAt: new Date().toISOString(),
-    contributions:
-      contributions.status === "fulfilled" ? contributions.value : null,
-    repositories:
-      repositories.status === "fulfilled" ? repositories.value : null,
-  };
-
-  writeFileSync(OUTPUT, `${JSON.stringify(activity, null, 2)}\n`);
-  console.log(`Wrote ${OUTPUT.pathname}`);
-}
+writeFileSync(OUTPUT, `${JSON.stringify(activity, null, 2)}\n`);
+console.log(
+  `Wrote ${OUTPUT.pathname}: ${contributions.total} contributions, ${repositories.length} repositories`,
+);
