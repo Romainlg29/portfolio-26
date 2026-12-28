@@ -18,11 +18,14 @@ import { screenSetupPage } from "./pages/screenSetup";
 import { storesPage } from "./pages/stores";
 import { systemsPage } from "./pages/systems";
 import { tacticalPage } from "./pages/tactical";
+import { flightStateTiles, TABS_X } from "./pages/flightState";
+import { flyingSeat } from "./seat";
 import { TABS } from "./tabs";
 import { type Page, paintTile, type Tile } from "./tile";
 import { type PageId, pagesShown, showPage, useCockpit } from "./useCockpit";
 
-const TAB_ROW = { x: 20, width: 680, height: 30, gap: 4 } as const;
+const TAB_ROW = { x: 20, end: 700, height: 30, gap: 4 } as const;
+
 export const pageOf = (page: PageId, blueprint: Blueprint | null): Page =>
   ({
     overview: overviewPage(blueprint),
@@ -42,13 +45,14 @@ export const pageOf = (page: PageId, blueprint: Blueprint | null): Page =>
 
 const tabTiles = (current: PageId): readonly Tile[] => {
   const pages = pagesShown();
-  const width = (TAB_ROW.width + TAB_ROW.gap) / pages.length - TAB_ROW.gap;
+  const x = flyingSeat() ? TABS_X : TAB_ROW.x;
+  const width = (TAB_ROW.end - x + TAB_ROW.gap) / pages.length - TAB_ROW.gap;
 
   return pages.map((page, index) => ({
     id: `page-${page}`,
     spoken: `${TABS[page].spoken}${page === current ? ", shown" : ""}`,
     box: {
-      x: TAB_ROW.x + index * (width + TAB_ROW.gap),
+      x: x + index * (width + TAB_ROW.gap),
       y: 8,
       width,
       height: TAB_ROW.height,
@@ -65,8 +69,10 @@ export const wideScreenTiles = (
   blueprint: Blueprint | null,
 ): readonly Tile[] => {
   const { page } = useCockpit.getState();
+  const seat = flyingSeat();
 
   return [
+    ...(seat ? flightStateTiles(seat) : []),
     ...tabTiles(page),
     ...pageOf(page, blueprint).tiles(),
     // The stores' page has it large

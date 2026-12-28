@@ -32,8 +32,14 @@ export const commandRows: readonly CommandRow[] = [
   },
   { command: "switchWeapon", name: "Other missile", controller: "Up" },
   { command: "releaseDecoy", name: "Flares", controller: "X or square" },
-  { command: "releaseChaff", name: "Chaff", controller: "" },
-  { command: "switchRadar", name: "Radar on or silent", controller: "" },
+  { command: "releaseChaff", name: "Chaff", controller: "Down" },
+  { command: "switchRadar", name: "Radar on or silent", controller: "Right" },
+  {
+    command: "toggleBrake",
+    name: "Air brake",
+    controller: "Press the left stick",
+  },
+  { command: "toggleMasterArm", name: "Master arm", controller: "" },
   {
     command: "lookAtFoe",
     name: "Look at the foe",
@@ -49,6 +55,26 @@ export const commandRows: readonly CommandRow[] = [
     name: "Angle limiter off and on",
     controller: "Back or select",
   },
+  { command: "lookLeft", name: "Look left", controller: "Right stick" },
+  { command: "lookRight", name: "Look right", controller: "Right stick" },
+  { command: "lookUp", name: "Look up", controller: "Right stick" },
+  { command: "lookDown", name: "Look down", controller: "Right stick" },
+  { command: "lookBehind", name: "Look behind", controller: "" },
+  {
+    command: "zoomIn",
+    name: "Zoom in, while held",
+    controller: "Press the right stick",
+  },
+  ...([1, 2, 3, 4, 5, 6] as const).map((place): CommandRow => ({
+    command: `showPage${place}`,
+    name: `Screen: tab ${place}`,
+    controller: "",
+  })),
+  { command: "nextPage", name: "Screen: next tab", controller: "Left" },
+  { command: "nextSmallPage", name: "Small screen: next", controller: "" },
+  { command: "shorterRange", name: "Radar range, shorter", controller: "" },
+  { command: "longerRange", name: "Radar range, longer", controller: "" },
+  { command: "eject", name: "Eject, pressed twice", controller: "" },
   { command: "openMenu", name: "Menu, as Escape", controller: "Start" },
 ];
 

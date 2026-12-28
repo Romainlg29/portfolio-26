@@ -16,6 +16,8 @@ const FOLLOWS_SECONDS = 0.09;
 /** The seat is behind it: turned this far, a pilot leans to see past it. */
 const LEAN_METERS = 0.12;
 const RADIANS_A_PIXEL = 0.004;
+/** How near the eyes bring what is far, while they are asked to. */
+const ZOOMED_IN = 2.5;
 
 const toFoe = new Vector3();
 const inverse = new Quaternion();
@@ -46,9 +48,15 @@ export class HeadLook {
   /** The visitor's own head, while they wear a headset */
   worn: WornHead | null = null;
 
+  protected _isZooming = false;
   protected readonly _angles = new Euler(0, 0, 0, "YXZ");
   protected _draggedYaw = 0;
   protected _draggedPitch = 0;
+
+  /** The nearer of what a finger leant in to, and what the eyes go to. */
+  get closeness(): number {
+    return this._isZooming ? Math.max(this.zoom, ZOOMED_IN) : this.zoom;
+  }
 
   /** How far the head leans to the side it looks to, metres. */
   get leanMeters(): number {
@@ -71,6 +79,7 @@ export class HeadLook {
 
   reset(): void {
     this.zoom = 1;
+    this._isZooming = false;
     this._draggedYaw = 0;
     this._draggedPitch = 0;
     this.isOnFoe = false;
@@ -104,11 +113,13 @@ export class HeadLook {
    * @hot
    */
   turn(
-    { lookRight, lookUp }: Readonly<Demand>,
+    { lookRight, lookUp, isZooming }: Readonly<Demand>,
     jetAttitude: Quaternion,
     foe: Vector3 | null,
     seconds: number,
   ): void {
+    // A headset shows the world as large as it is
+    this._isZooming = isZooming && !this.worn;
     if (this.worn) {
       this.attitude.copy(this.worn.attitude);
 

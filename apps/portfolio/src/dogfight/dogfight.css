@@ -402,8 +402,9 @@ a {
 .mouse-hint {
   position: fixed;
   z-index: 1;
+  /* Under the heading: the screens are at the bottom */
+  top: 84px;
   right: 0;
-  bottom: 24px;
   left: 0;
   margin: 0;
   color: #8dffa4;

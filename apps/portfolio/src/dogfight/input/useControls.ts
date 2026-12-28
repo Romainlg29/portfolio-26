@@ -38,18 +38,30 @@ export type ControlSettings = Omit<z.infer<typeof saved>, "bindings"> & {
   bindings: Bindings;
 };
 
-/** A command that is spoilt, or that an older page did not have, is as at first. */
-const readBindings = (kept: Readonly<Record<string, unknown>>): Bindings =>
-  Object.fromEntries(
-    commands.map((command) => {
-      const { data = defaultBindings[command] } = z.safeParse(
-        codes,
-        kept[command],
-      );
+/**
+ * A command that is spoilt, or that an older page did not have, is as at first:
+ * but for the keys that the visitor has put something else on.
+ */
+const readBindings = (kept: Readonly<Record<string, unknown>>): Bindings => {
+  const bindings: Record<Command, readonly string[]> = { ...defaultBindings };
+  const chosen = new Map<Command, readonly string[]>();
 
-      return [command, data];
-    }),
-  ) as Bindings;
+  for (const command of commands) {
+    const { data } = z.safeParse(codes, kept[command]);
+
+    if (data) chosen.set(command, data);
+  }
+
+  const taken = new Set([...chosen.values()].flat());
+
+  for (const command of commands) {
+    bindings[command] =
+      chosen.get(command) ??
+      defaultBindings[command].filter((key) => !taken.has(key));
+  }
+
+  return bindings;
+};
 
 /** Reads what was kept of a visit before, which anything may have written. */
 export const parseControls = (text: string | null): ControlSettings => {

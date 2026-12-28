@@ -150,7 +150,11 @@ export const nextFight = (): void =>
   chooseFight(after(FIGHT_KINDS, useScreenSetup.getState().fight));
 
 export const nextSmallPage = (): void =>
-  change({ smallPage: after(FLYING_SMALL_PAGES, screenSetup().smallPage) });
+  change({ smallPage: smallPageAfter(screenSetup().smallPage) });
+
+/** Which comes after one, of those there are in a fight. */
+export const smallPageAfter = (page: SmallPageId): SmallPageId =>
+  after(FLYING_SMALL_PAGES, page);
 
 export const nextScale = (): void =>
   change({

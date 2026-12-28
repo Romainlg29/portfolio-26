@@ -1,16 +1,37 @@
 import type { Controls } from "../flight/Rules";
 
 /** What a press does at once, and not for as long as it lasts. */
-export type Action =
+export type Action = JetAction | SeatKey | "openMenu";
+
+/** What the jet does, or the pilot's head. */
+export type JetAction =
   | "launch"
   | "releaseDecoy"
   | "releaseChaff"
-  | "switchRadar"
   | "switchWeapon"
   | "lookAtFoe"
   | "centerLook"
-  | "toggleLimiter"
-  | "openMenu";
+  | "toggleLimiter";
+
+/** What a key does by moving something in the cockpit. */
+export const SEAT_KEYS = [
+  "switchRadar",
+  "toggleBrake",
+  "toggleMasterArm",
+  "showPage1",
+  "showPage2",
+  "showPage3",
+  "showPage4",
+  "showPage5",
+  "showPage6",
+  "nextPage",
+  "nextSmallPage",
+  "shorterRange",
+  "longerRange",
+  "eject",
+] as const;
+
+export type SeatKey = (typeof SEAT_KEYS)[number];
 
 /** What every device has a share in: the stick, the lever and the head. */
 export type Demand = {
@@ -23,6 +44,8 @@ export type Demand = {
   /** Where the head turns, from -1 to 1: right, and up */
   lookRight: number;
   lookUp: number;
+  /** The eyes go to what is far */
+  isZooming: boolean;
 };
 
 /** A way to fly: keys, a controller, or a screen that is touched. */
@@ -74,6 +97,7 @@ export class PilotInput {
     isFiring: false,
     lookRight: 0,
     lookUp: 0,
+    isZooming: false,
   };
   /** Where a finger holds the lever, over whatever moves it */
   readonly lever: LeverSetting = { share: null };
@@ -117,6 +141,7 @@ export class PilotInput {
     demand.isFiring = false;
     demand.lookRight = 0;
     demand.lookUp = 0;
+    demand.isZooming = false;
     for (const device of this._devices) device.read(demand, seconds);
 
     controls.pitch = clamp(demand.pitch);

@@ -1,5 +1,6 @@
 import type { Paint, Painter } from "@/consoles";
 import { storeOf, summarize, useLoadout } from "../hardpoints";
+import { FULL_FUEL_KILOGRAMS, inFuelKilograms } from "../fuel";
 import { isOnWheels } from "../sensors";
 import { flight, useJetSettings } from "../settings";
 import { press } from "./actions";
@@ -58,7 +59,10 @@ const paintWeapons = (painter: Painter): void => {
 
 const paintSystems = (painter: Painter): void =>
   paintRows(painter, "SYSTEMS", [
-    ...(isOnWheels() ? ([["FUEL", "5 940 KG"]] as const) : []),
+    [
+      "FUEL",
+      `${inFuelKilograms(flyingSeat()?.readFuelKilograms() ?? FULL_FUEL_KILOGRAMS)} KG`,
+    ],
     ["THROTTLE", `${Math.round(flight.values.throttle * 100)} %`],
     ["CANOPY", useJetSettings.getState().isCanopyOpen ? "OPEN" : "SHUT"],
     ["WHEELS", isOnWheels() ? "ON GROUND" : "FREE"],

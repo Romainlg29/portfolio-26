@@ -36,6 +36,7 @@ export type SeatAction =
   | "releaseFlares"
   | "releaseChaff"
   | "switchRadar"
+  | "toggleLimiter"
   | "giveUp";
 
 /** One light of the caution panel: a warning asks for something at once. */
@@ -72,6 +73,11 @@ export type FlyingSeat = {
    * @returns Whether it is out now
    */
   toggleBrake: () => boolean;
+  readFuelKilograms: () => number;
+  /** Whether the stick may take the wings past the angle they stall at */
+  readIsLimiterOff: () => boolean;
+  /** The seconds left to turn back into the fight, or null inside of it */
+  readSecondsToTurnBack: () => number | null;
   /** What the sensors aboard warn of, the most urgent first */
   readCautions: () => readonly FlightCaution[];
 };
