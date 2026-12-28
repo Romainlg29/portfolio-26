@@ -21,6 +21,8 @@ export type Rebinding = {
   command: Command;
   /** Which of its keys waits for another, or null while none does */
   place: number | null;
+  /** Whether that is to be a long press */
+  isLong?: boolean;
 };
 
 export type FlightList = {

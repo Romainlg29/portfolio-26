@@ -1,19 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { press } from "@/jet/cockpit/actions";
-import {
-  paintWideScreen,
-  wideScreenTiles,
-} from "@/jet/cockpit/paintWideScreen";
-import { Painter } from "@/consoles/Painter";
+import { wideScreenTiles } from "@/jet/cockpit/paintWideScreen";
+import type { Painter } from "@/consoles";
 import { shownTrack } from "@/jet/cockpit/pages/radar";
 import { lockedTrack } from "@/jet/cockpit/pages/sensorParts";
 import { paintName } from "@/jet/cockpit/pages/symbols";
-import {
-  type PageId,
-  PAGES,
-  showPage,
-  useCockpit,
-} from "@/jet/cockpit/useCockpit";
+import { PAGES, showPage, useCockpit } from "@/jet/cockpit/useCockpit";
 import { liveOf } from "@/jet/cockpit/useLivePage";
 import { chosenWeapon } from "@/jet/cockpit/weapon";
 import { useLoadout } from "@/jet/hardpoints";
@@ -305,45 +297,10 @@ describe("the weapons' part of the pages", () => {
   it("draw again only the pages that go on by themselves", () => {
     const live = () => PAGES.filter((page) => liveOf(page) !== undefined);
 
-    expect(live()).toEqual(["home", "checklist", "infrared", "setup"]);
+    expect(live()).toEqual(["infrared"]);
     fly();
     // The fuel is beside the tabs of each of them
     expect(live()).toEqual(PAGES);
-  });
-});
-
-describe("a page in the hangar", () => {
-  afterEach(() => void vi.restoreAllMocks());
-
-  /** All that a page asks of its canvas, at a moment. */
-  const drawAt = (page: PageId, milliseconds: number): string => {
-    const calls: unknown[] = [];
-    const context = new Proxy(
-      { canvas: { width: 720 }, measureText: () => ({ width: 10 }) },
-      {
-        get: (known, name): unknown =>
-          Reflect.get(known, name) ??
-          ((...values: unknown[]) => void calls.push([name, ...values])),
-        set: (_known, name, value) => calls.push([name, value]) > 0,
-      },
-    ) as unknown as CanvasRenderingContext2D;
-    const painter = new Painter(context);
-
-    vi.spyOn(performance, "now").mockReturnValue(milliseconds);
-    showPage(page);
-    painter.begin(222, { activeId: null, query: "" });
-    paintWideScreen(null)(painter, 0);
-
-    return JSON.stringify(calls);
-  };
-
-  it("is drawn again by itself if anything on it moves", () => {
-    const moving = PAGES.filter(
-      (page) => drawAt(page, 0) !== drawAt(page, 700),
-    );
-
-    expect(moving).toContain("home");
-    expect(moving.filter((page) => liveOf(page) === undefined)).toEqual([]);
   });
 });
 

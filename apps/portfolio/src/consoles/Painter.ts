@@ -28,6 +28,8 @@ export class Painter {
   readonly regions: Region[] = [];
   readonly width = CONSOLE_WIDTH;
   height = 0;
+  /** Whether the page read the clock: it is another picture in a moment */
+  isMoving = false;
   view: ConsoleView = { activeId: null, query: "" };
 
   readonly context: CanvasRenderingContext2D;
@@ -47,6 +49,7 @@ export class Painter {
 
     this.height = height;
     this.view = view;
+    this.isMoving = false;
     this.regions.length = 0;
     this._offset = 0;
     context.setTransform(scale, 0, 0, scale, 0, 0);
@@ -57,6 +60,16 @@ export class Painter {
       context.clip();
     }
     this.fillBox({ x: 0, y: 0, width: this.width, height }, "screen");
+  }
+
+  /**
+   * The time, for a picture that moves by itself. All of them take it from
+   * here, as this is what has their page drawn again.
+   */
+  readSeconds(): number {
+    this.isMoving = true;
+
+    return performance.now() / 1000;
   }
 
   /** Ends the page that was begun. */

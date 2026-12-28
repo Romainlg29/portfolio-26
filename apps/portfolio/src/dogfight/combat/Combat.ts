@@ -3,6 +3,7 @@ import { type Ahead, Follower } from "../flight/Follower";
 import { OwnJet, STEP_SECONDS } from "../flight/OwnJet";
 import type { Rules } from "../flight/Rules";
 import type { JetAction, PilotInput } from "../input/PilotInput";
+import type { HoldAction } from "../input/ways";
 import type { Line } from "../net/Line";
 import type {
   FightEvent,
@@ -217,6 +218,14 @@ export class Combat {
     } else if (action !== "launch" || !this.input.isSafe) {
       this._line.send({ type: action });
     }
+  }
+
+  /** Keeps on what a press would turn on, for as long as it is held. */
+  hold(action: HoldAction & JetAction, isHeld: boolean): void {
+    if (action === "watchMissile") this.missileWatch.hold(isHeld);
+    else if (action === "toggleLimiter") {
+      this.input.controls.isLimiterOff = isHeld;
+    } else if (this.head.isOnFoe !== isHeld) this.act("lookAtFoe");
   }
 
   /**

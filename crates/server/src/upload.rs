@@ -116,6 +116,12 @@ fn keep(
 /// that its frames show.
 fn read_header(bytes: &[u8]) -> Option<Header> {
     let recording = Recording::read(bytes)?;
+
+    // A page alone flies against one bot at most
+    if !recording.header.teams.is_empty() {
+        return None;
+    }
+
     let last = recording.step_of(recording.frames().checked_sub(1)?)?;
     let steps = recording.header.steps;
     let is_likely = steps <= MOST_SECONDS * STEPS_PER_SECOND && steps.abs_diff(last) < STEPS_PER_SECOND;

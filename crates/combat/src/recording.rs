@@ -9,14 +9,14 @@
 use crate::airframe::{PARTS, SYSTEMS};
 use crate::arms::Arms;
 use crate::battle::Battle;
-use crate::fight::{Combatant, Ending, Event, Fight, Outcome, Side};
+use crate::fight::{Combatant, Ending, Entrant, Event, Fight, MOST_JETS, Outcome, Side};
 use crate::jet::{Controls, Surfaces};
 use crate::loadout::{Hardpoint, Load, Loadout, MissileKind};
 use crate::missile::Missile;
 use crate::picture::{Picture, Radar, RadarMode};
 use crate::sensors::Sight;
 use crate::sky::Sky;
-use crate::view::{Damage, Motion, OwnJet, PhaseName, SeenJet, SeenMissile, View};
+use crate::view::{Damage, Motion, OtherJet, OwnJet, PhaseName, SeenJet, SeenMissile, View};
 use crate::wind::Winds;
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
@@ -26,11 +26,14 @@ use std::collections::BTreeMap;
 pub const RULES: &str = env!("RULES");
 const MARK: &[u8; 6] = b"FLIGHT";
 const VERSION: u8 = 2;
+/// Of a fight among many, whose sides take more room. One between two stays as it was, so
+/// that a page or a server from before there were others still reads it.
+const GROUP_VERSION: u8 = 3;
 /// So fifteen a second.
 const STEPS_TO_FRAME: u32 = 4;
 /// A range has no end, but its recording has: twenty minutes of flight.
 const MOST_FRAMES: u32 = 20 * 60 * 15;
-/// More than both pilots can do in that time. A file with more was made up.
+/// More than two pilots can do in that time. A file with more was made up.
 const MOST_INPUTS: usize = 400_000;
 
 /// What a flight begins from, and how it went.
@@ -49,7 +52,11 @@ pub struct Header {
     /// Whether the air moved, by the seed. It stood still in files from before it could
     #[serde(default)]
     pub is_windy: bool,
-    pub loadouts: [Loadout; 2],
+    /// By the number of the side
+    pub loadouts: Vec<Loadout>,
+    /// Among many, the first jet of each one's team. Empty for a fight between two
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub teams: Vec<Side>,
     /// What differs from the usual guns and missiles
     pub arms: Arms,
     pub is_fire_held: bool,
@@ -65,6 +72,22 @@ pub struct Header {
 }
 
 impl Header {
+    fn is_group(&self) -> bool {
+        !self.teams.is_empty()
+    }
+
+    /// How many bits say whose something is.
+    fn side_bits(&self) -> u32 {
+        if self.is_group() { 3 } else { 1 }
+    }
+
+    /// Whether each of its jets has a load, and a team where there are some.
+    fn is_sound(&self) -> bool {
+        let jets = self.loadouts.len();
+
+        if self.is_group() { self.teams.len() == jets && jets <= MOST_JETS } else { jets == 2 }
+    }
+
     fn end(&mut self, outcome: Option<Outcome>) {
         self.winner = outcome.and_then(|outcome| outcome.winner);
         self.ending = outcome.map(|outcome| outcome.ending);
@@ -102,6 +125,10 @@ pub enum Input {
         look: [i32; 3],
     },
     PutOutFire,
+    /// Another jet to go for, by its number
+    Select {
+        target: u32,
+    },
     Forfeit,
 }
 
@@ -120,6 +147,7 @@ impl Input {
     /// After the controls, so that what was recorded before there was one still reads
     const HELMET_LOCK: usize = Self::CONTROL + 1;
     const PUT_OUT_FIRE: usize = Self::HELMET_LOCK + 1;
+    const SELECT: usize = Self::PUT_OUT_FIRE + 1;
 }
 
 /// Position, velocity, attitude, rates, throttle, load, angle, surfaces, fuel, health,
@@ -193,7 +221,7 @@ struct MissileFrame {
 #[derive(Clone, Debug)]
 struct Frame {
     step: u32,
-    jets: [Numbers; 2],
+    jets: Vec<Numbers>,
     missiles: Vec<MissileFrame>,
 }
 
@@ -203,28 +231,31 @@ pub(crate) struct Recorder {
     inputs: Vec<u8>,
     frames: Vec<u8>,
     last_input: LastInput,
-    last_jets: [Numbers; 2],
+    last_jets: Vec<Numbers>,
     last_frame_step: u32,
 }
 
 struct LastInput {
     step: u32,
-    numbers: [u32; 2],
-    controls: [[i32; 6]; 2],
+    numbers: [u32; MOST_JETS],
+    controls: [[i32; 6]; MOST_JETS],
 }
 
 impl LastInput {
-    const NONE: Self = Self { step: 0, numbers: [0; 2], controls: [[0; 6]; 2] };
+    const NONE: Self = Self { step: 0, numbers: [0; MOST_JETS], controls: [[0; 6]; MOST_JETS] };
 }
 
 impl Recorder {
     pub fn new(
         battle: Battle,
         seed: u64,
-        loadouts: [Loadout; 2],
+        loadouts: Vec<Loadout>,
+        teams: Vec<Side>,
         is_fire_held: bool,
         range_has_targets: Option<bool>,
     ) -> Self {
+        let last_jets = vec![[0; NUMBERS]; loadouts.len()];
+
         Self {
             header: Header {
                 rules: RULES.into(),
@@ -233,6 +264,7 @@ impl Recorder {
                 sky: Sky::default(),
                 is_windy: false,
                 loadouts,
+                teams,
                 arms: Arms::default(),
                 is_fire_held,
                 range_has_targets,
@@ -245,7 +277,7 @@ impl Recorder {
             inputs: Vec::new(),
             frames: Vec::new(),
             last_input: LastInput::NONE,
-            last_jets: [[0; NUMBERS]; 2],
+            last_jets,
             last_frame_step: 0,
         }
     }
@@ -279,10 +311,11 @@ impl Recorder {
         let kind = match input {
             Input::HelmetLock { .. } => Input::HELMET_LOCK,
             Input::PutOutFire => Input::PUT_OUT_FIRE,
+            Input::Select { .. } => Input::SELECT,
             _ => Input::PLAIN.iter().position(|plain| *plain == input).unwrap_or(Input::CONTROL),
         };
         write(&mut self.inputs, step - self.last_input.step);
-        self.inputs.push((kind << 1 | side as usize) as u8);
+        self.inputs.push((kind << self.header.side_bits() | side as usize) as u8);
         self.last_input.step = step;
 
         if let Input::Control { number, controls } = input {
@@ -294,6 +327,9 @@ impl Recorder {
         if let Input::HelmetLock { look } = input {
             look.into_iter().for_each(|part| write(&mut self.inputs, fold(part)));
         }
+        if let Input::Select { target } = input {
+            write(&mut self.inputs, target);
+        }
     }
 
     pub fn hear(&mut self, step: u32, event: Event) {
@@ -303,7 +339,7 @@ impl Recorder {
     }
 
     /// After each step of a fight that has begun.
-    pub fn watch(&mut self, step: u32, jets: [Numbers; 2], missiles: &[Missile], outcome: Option<Outcome>) {
+    pub fn watch(&mut self, step: u32, jets: &[Numbers], missiles: &[Missile], outcome: Option<Outcome>) {
         if self.is_full() || !(outcome.is_some() || step.is_multiple_of(STEPS_TO_FRAME)) {
             return;
         }
@@ -313,17 +349,18 @@ impl Recorder {
         write(&mut self.frames, step - self.last_frame_step);
         self.last_frame_step = step;
 
-        for (last, jet) in self.last_jets.iter_mut().zip(&jets) {
+        for (last, jet) in self.last_jets.iter_mut().zip(jets) {
             write_changes(&mut self.frames, last, jet);
         }
 
         write(&mut self.frames, missiles.len() as u32);
 
         for missile in missiles {
+            let bits = self.header.side_bits();
             let flags = missile.by as u32
-                | u32::from(missile.kind == MissileKind::ShortRange) << 1
-                | u32::from(missile.is_guided) << 2
-                | u32::from(missile.is_burning()) << 3;
+                | u32::from(missile.kind == MissileKind::ShortRange) << bits
+                | u32::from(missile.is_guided) << (bits + 1)
+                | u32::from(missile.is_burning()) << (bits + 2);
             write(&mut self.frames, missile.id);
             write(&mut self.frames, flags);
 
@@ -347,7 +384,7 @@ impl Recorder {
 
         let header = serde_json::to_vec(&header).unwrap_or_default();
         let mut bytes = MARK.to_vec();
-        bytes.push(VERSION);
+        bytes.push(if self.header.is_group() { GROUP_VERSION } else { VERSION });
 
         for part in [&header, &self.inputs, &self.frames] {
             bytes.extend((part.len() as u32).to_le_bytes());
@@ -419,38 +456,58 @@ pub struct Recording {
 impl Recording {
     /// None for whatever is not a whole recording.
     pub fn read(bytes: &[u8]) -> Option<Self> {
-        let mut rest = Reader(bytes.strip_prefix(MARK)?.strip_prefix(&[VERSION])?);
+        let (version, rest) = bytes.strip_prefix(MARK)?.split_first()?;
+        let mut rest = Reader(rest);
         let (header, inputs, frames) = (rest.part()?, rest.part()?, rest.part()?);
+        let header: Header = serde_json::from_slice(header).ok()?;
+        let wanted = if header.is_group() { GROUP_VERSION } else { VERSION };
+
+        if *version != wanted || !header.is_sound() {
+            return None;
+        }
 
         Some(Self {
-            header: serde_json::from_slice(header).ok()?,
-            inputs: read_inputs(Reader(inputs))?,
-            frames: read_frames(Reader(frames))?,
+            inputs: read_inputs(Reader(inputs), &header)?,
+            frames: read_frames(Reader(frames), &header)?,
+            header,
         })
     }
 
-    /// Flies it again by today's rules, and hands over the fight after each step.
-    pub fn fly_again(&self, mut each: impl FnMut(&Fight)) -> Fight {
+    /// Flies it again by today's rules, and hands over the fight after each step. None if
+    /// there never was such a fight.
+    pub fn fly_again(&self, mut each: impl FnMut(&Fight)) -> Option<Fight> {
         let Header {
             battle,
             sky,
             is_windy,
             seed,
             loadouts,
+            teams,
             arms,
             is_fire_held,
             range_has_targets,
             steps,
             ..
         } = self.header.clone();
-        let [one, two] = loadouts;
-        let mut fight = match range_has_targets {
-            Some(has_targets) => Fight::range(one, has_targets, seed),
-            None if is_fire_held => Fight::of(battle, [one, two], seed),
-            None => Fight::of(battle, [one, two], seed).with_fire_free(),
+        let mut fight = if teams.is_empty() {
+            let [one, two] = loadouts.try_into().ok()?;
+
+            match range_has_targets {
+                Some(has_targets) => Fight::range(one, has_targets, seed),
+                None => Fight::of(battle, [one, two], seed),
+            }
+        } else {
+            let entrants = loadouts.into_iter().zip(teams);
+            let entrants = entrants.map(|(loadout, team)| Entrant { loadout, team: team as usize });
+
+            Fight::among(battle, entrants.collect(), seed)?
         }
         .with_arms(arms)
         .under(sky);
+
+        if !is_fire_held {
+            fight = fight.with_fire_free();
+        }
 
         if is_windy {
             fight = fight.in_wind();
@@ -468,7 +525,11 @@ impl Recording {
             }
         }
 
-        fight
+        Some(fight)
+    }
+
+    fn team_of(&self, side: Side) -> Option<Side> {
+        self.header.teams.get(side as usize).copied()
     }
 
     pub fn frames(&self) -> usize {
@@ -497,9 +558,16 @@ impl Recording {
     pub fn view(&self, frame: usize, side: Side) -> Option<View> {
         let is_last = frame + 1 == self.frames.len();
         let Frame { step, jets, missiles } = self.frames.get(frame)?;
-        let you = Shown::read(&jets[side as usize], &self.header.loadouts[side as usize]);
-        let other = side.other() as usize;
-        let foe = Shown::read(&jets[other], &self.header.loadouts[other]);
+        let shown = |side: Side| {
+            Some(Shown::read(jets.get(side as usize)?, self.header.loadouts.get(side as usize)?))
+        };
+        let you = shown(side)?;
+        let is_friend = |other: Side| {
+            other == side || self.header.is_group() && self.team_of(other) == self.team_of(side)
+        };
+        // Among many there is none that it is all about
+        let foe = if self.header.is_group() { None } else { shown(side.other()) };
+        let others = Side::ALL.into_iter().filter(|other| self.header.is_group() && *other != side);
 
         Some(View {
             step: *step,
@@ -512,13 +580,22 @@ impl Recording {
                 .is_windy
                 .then(|| Winds::of_fight(self.header.seed, self.header.sky).seed()),
             you: you.as_own(),
-            foe: foe.is_there.then(|| foe.as_seen()),
+            foe: foe.filter(|foe| foe.is_there).map(|foe| foe.as_seen()),
+            others: others
+                .filter_map(|other| {
+                    let jet = shown(other).filter(|jet| jet.is_there)?.as_seen();
+
+                    Some(OtherJet { id: other as u32, is_friend: is_friend(other), jet })
+                })
+                .collect(),
+            fallen: None,
             missiles: missiles
                 .iter()
                 .map(|missile| SeenMissile {
                     id: missile.id,
                     kind: missile.kind,
                     is_yours: missile.by == side,
+                    is_friend: missile.by != side && is_friend(missile.by),
                     is_guided: Some(missile.is_guided),
                     is_burning: missile.is_burning,
                     position: missile.position,
@@ -685,22 +762,25 @@ fn from_whole([pitch, roll, yaw, throttle, airbrake, switches]: [i32; 6]) -> Con
     }
 }
 
-fn read_inputs(mut reader: Reader) -> Option<Vec<(u32, Side, Input)>> {
+fn read_inputs(mut reader: Reader, header: &Header) -> Option<Vec<(u32, Side, Input)>> {
     let mut inputs = Vec::new();
     let mut last = LastInput::NONE;
+    let bits = header.side_bits();
+    let sides = &Side::ALL[..header.loadouts.len()];
 
     while !reader.0.is_empty() {
         last.step = last.step.checked_add(reader.number()?)?;
         let tag = reader.byte()? as usize;
-        let side = Side::BOTH[tag & 1];
-        let input = if tag >> 1 == Input::CONTROL {
+        let side = *sides.get(tag & ((1 << bits) - 1))?;
+        let kind = tag >> bits;
+        let input = if kind == Input::CONTROL {
             let number = &mut last.numbers[side as usize];
             *number = number.wrapping_add(reader.number()?);
             let controls = &mut last.controls[side as usize];
             reader.changes(controls)?;
 
             Input::Control { number: *number, controls: from_whole(*controls) }
-        } else if tag >> 1 == Input::HELMET_LOCK {
+        } else if kind == Input::HELMET_LOCK {
             let mut look = [0; 3];
 
             for part in &mut look {
@@ -708,13 +788,15 @@ fn read_inputs(mut reader: Reader) -> Option<Vec<(u32, Side, Input)>> {
             }
 
             Input::HelmetLock { look }
-        } else if tag >> 1 == Input::PUT_OUT_FIRE {
+        } else if kind == Input::PUT_OUT_FIRE {
             Input::PutOutFire
+        } else if kind == Input::SELECT {
+            Input::Select { target: reader.number()? }
         } else {
-            *Input::PLAIN.get(tag >> 1)?
+            *Input::PLAIN.get(kind)?
         };
 
-        if inputs.len() >= MOST_INPUTS {
+        if inputs.len() >= MOST_INPUTS / 2 * sides.len() {
             return None;
         }
 
@@ -724,9 +806,12 @@ fn read_inputs(mut reader: Reader) -> Option<Vec<(u32, Side, Input)>> {
     Some(inputs)
 }
 
-fn read_frames(mut reader: Reader) -> Option<Vec<Frame>> {
+fn read_frames(mut reader: Reader, header: &Header) -> Option<Vec<Frame>> {
     let mut frames = Vec::new();
-    let (mut step, mut jets) = (0u32, [[0; NUMBERS]; 2]);
+    let (mut step, mut jets) = (0u32, vec![[0; NUMBERS]; header.loadouts.len()]);
+    let bits = header.side_bits();
+    let sides = &Side::ALL[..header.loadouts.len()];
+    let side_at = |number: u32| sides.get(number as usize & ((1 << bits) - 1)).copied();
 
     while !reader.0.is_empty() {
         if frames.len() >= MOST_FRAMES as usize {
@@ -746,18 +831,19 @@ fn read_frames(mut reader: Reader) -> Option<Vec<Frame>> {
             }
 
             let [x, y, z, along_x, along_y, along_z] = place;
+            let (by, has) = (side_at(flags)?, |place: u32| flags >> (bits + place) & 1 != 0);
             missiles.push(MissileFrame {
                 id,
-                by: Side::BOTH[flags as usize & 1],
-                kind: if flags & 2 != 0 { MissileKind::ShortRange } else { MissileKind::LongRange },
-                is_guided: flags & 4 != 0,
-                is_burning: flags & 8 != 0,
+                by,
+                kind: if has(0) { MissileKind::ShortRange } else { MissileKind::LongRange },
+                is_guided: has(1),
+                is_burning: has(2),
                 position: Vec3::new(x, y, z),
                 velocity: Vec3::new(along_x, along_y, along_z),
             });
         }
 
-        frames.push(Frame { step, jets, missiles });
+        frames.push(Frame { step, jets: jets.clone(), missiles });
     }
 
     Some(frames)
@@ -881,7 +967,7 @@ mod tests {
         for battle in [Battle::Dogfight, Battle::Bvr] {
             let fight = flown(battle, 7);
             let recording = Recording::read(&fight.recording().unwrap()).unwrap();
-            let again = recording.fly_again(|_| {});
+            let again = recording.fly_again(|_| {}).unwrap();
 
             assert_eq!(again.battle(), battle);
             assert_eq!(again.outcome(), fight.outcome());
@@ -904,7 +990,7 @@ mod tests {
     fn keeps_the_sky_it_was_flown_under() {
         let fight = flown_under(Sky::NightStorm, Battle::Bvr, 5);
         let recording = Recording::read(&fight.recording().unwrap()).unwrap();
-        let again = recording.fly_again(|_| {});
+        let again = recording.fly_again(|_| {}).unwrap();
 
         assert_eq!((recording.header.sky, again.sky()), (Sky::NightStorm, Sky::NightStorm));
         assert_eq!((again.outcome(), again.steps()), (fight.outcome(), fight.steps()));
@@ -918,10 +1004,11 @@ mod tests {
 
     #[test]
     fn does_not_say_how_it_ended_after_it_was_full() {
-        let mut recorder = Recorder::new(Battle::Dogfight, 1, Default::default(), true, None);
+        let mut recorder =
+            Recorder::new(Battle::Dogfight, 1, vec![Loadout::default(); 2], Vec::new(), true, None);
         let forfeited = Outcome { winner: None, ending: Ending::Forfeited };
         recorder.header.frames = MOST_FRAMES - 1;
-        recorder.watch(400, [[0; NUMBERS]; 2], &[], None);
+        recorder.watch(400, &[[0; NUMBERS]; 2], &[], None);
 
         let header =
             Recording::read(&recorder.to_bytes(500, Some(forfeited))).map(|recording| recording.header);
@@ -1001,9 +1088,10 @@ mod tests {
         let still = vec![0; 1 + 2 * NUMBERS.div_ceil(8) + 1];
         let most = still.repeat(MOST_FRAMES as usize);
 
-        assert_eq!(read_frames(Reader(&most)).unwrap().len(), MOST_FRAMES as usize);
-        assert!(read_frames(Reader(&[most, still].concat())).is_none());
-        assert!(read_inputs(Reader(&[0; 2 * MOST_INPUTS])).is_some());
-        assert!(read_inputs(Reader(&[0; 2 * (MOST_INPUTS + 1)])).is_none());
+        let header = Recording::read(&flown(Battle::Dogfight, 1).recording().unwrap()).unwrap().header;
+        assert_eq!(read_frames(Reader(&most), &header).unwrap().len(), MOST_FRAMES as usize);
+        assert!(read_frames(Reader(&[most, still].concat()), &header).is_none());
+        assert!(read_inputs(Reader(&[0; 2 * MOST_INPUTS]), &header).is_some());
+        assert!(read_inputs(Reader(&[0; 2 * (MOST_INPUTS + 1)]), &header).is_none());
     }
 }

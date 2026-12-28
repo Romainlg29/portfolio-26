@@ -67,6 +67,24 @@ describe("watching a missile", () => {
   });
 });
 
+describe("holding the key of the missile's view", () => {
+  it("takes one that is launched meanwhile, and goes back when let go of", () => {
+    const missiles = new Map<number, FlyingMissile>();
+    const watch = new MissileWatch(missiles);
+
+    watch.hold(true);
+    watch.advance(5);
+    expect(watch.watched).toBeNull();
+    missiles.set(1, missile());
+    watch.advance(FRAME);
+    expect(watch.watched?.id).toBe(1);
+
+    watch.hold(false);
+    watch.advance(FRAME);
+    expect(watch.watched).toBeNull();
+  });
+});
+
 describe("asking for the missile just launched", () => {
   it("goes on to one that is only just being launched", () => {
     const missiles = new Map([[1, missile()]]);

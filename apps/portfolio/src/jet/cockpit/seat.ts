@@ -102,6 +102,7 @@ export type FlyingSeat = {
    * @returns Whether it is out now
    */
   toggleBrake: () => boolean;
+  readIsBrakeOut: () => boolean;
   readFuelKilograms: () => number;
   /** What it took off with, which fills the gauge */
   readFullFuelKilograms: () => number;

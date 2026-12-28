@@ -6,7 +6,7 @@ import {
   switchEverything,
   usePower,
 } from "../../power";
-import { type Box, MOVING_PICTURE, type Page, type Tile } from "../tile";
+import type { Box, Page, Tile } from "../tile";
 import { isOn } from "../useCockpit";
 import { line } from "./pictures/marks";
 import {
@@ -139,7 +139,7 @@ const wire = (
 
   context.save();
   context.lineDashOffset =
-    -((performance.now() / 1000) * unitsPerSecond) % (dash + gap);
+    -(painter.readSeconds() * unitsPerSecond) % (dash + gap);
   line(
     painter,
     { shade: "bright", thickness: 2, dashes: [dash, gap] },
@@ -264,8 +264,6 @@ const paintRails = (painter: Painter, status: PowerStatus): void => {
  * right. Each part is its own switch, and what a start needs next is marked.
  */
 export const powerMapPage: Page = {
-  // What flows is seen to
-  live: MOVING_PICTURE,
   tiles: () => {
     const status = readStatus();
     const next = nextNode();

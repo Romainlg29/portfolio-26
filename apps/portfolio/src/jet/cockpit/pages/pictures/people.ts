@@ -91,11 +91,12 @@ export const leave: Draw = (painter) => {
   });
 };
 
-const SWEEP_MILLISECONDS = 5000;
+const SWEEP_SECONDS = 5;
 
-/** A radar that goes round, as often as the screen is drawn. */
+/** A radar that goes round. */
 export const search: Draw = (painter) => {
-  const angle = ((performance.now() % SWEEP_MILLISECONDS) * Math.PI * 2) / 5000;
+  const turns = (painter.readSeconds() / SWEEP_SECONDS) % 1;
+  const angle = turns * Math.PI * 2;
 
   area(painter, "faint", (path) => path.arc(0, 0, 42, 0, 7));
   area(painter, "line", (path) => {

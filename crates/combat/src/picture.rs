@@ -1,6 +1,6 @@
 //! What a pilot is told of others, from all sensors together: tracks, and warnings of
 //! radars and missiles. It is made anew in each step, and only remembers a lost track.
-use crate::fight::{Combatant, STEP_SECONDS, Side};
+use crate::fight::{Combatant, MOST_JETS, STEP_SECONDS, Side};
 use crate::ground::Ground;
 use crate::jet::Jet;
 use crate::loadout::MissileKind;
@@ -101,7 +101,11 @@ pub struct MissileWarning {
 #[serde(rename_all = "camelCase")]
 pub struct Picture {
     pub radar: Radar,
+    /// One for each jet of the other teams, by the number of its side
     pub tracks: Vec<Track>,
+    /// The track that the pilot goes for, whether or not a lock is being built
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target_id: Option<u32>,
     /// The track that a missile is locked on, or a lock is being built on
     pub selected_track_id: Option<u32>,
     pub radar_warnings: Vec<RadarWarning>,
@@ -121,6 +125,7 @@ impl Default for Picture {
                 reach_radians: tuning::RADAR_REACH_RADIANS,
             },
             tracks: Vec::new(),
+            target_id: None,
             selected_track_id: None,
             radar_warnings: Vec::new(),
             missile_warnings: Vec::new(),
@@ -140,22 +145,42 @@ impl Picture {
     }
 }
 
-/// What `you` know in this step, after what was known in the one before.
-pub(crate) fn picture(
-    side: Side,
-    you: &Combatant,
-    foe: &Combatant,
-    missiles: &[Missile],
-    is_in_clear: bool,
-    ground: &Ground,
-    sky: Sky,
-) -> Picture {
-    let tracks: Vec<Track> = track(side.other() as u32, you, foe).into_iter().collect();
+/// Between which jets nothing stands, by the numbers of their sides.
+pub(crate) type Clear = [[bool; MOST_JETS]; MOST_JETS];
+
+/// All that there is to be known about.
+pub(crate) struct Surroundings<'a> {
+    pub combatants: &'a [Combatant],
+    pub missiles: &'a [Missile],
+    /// Whether nothing stands between this jet and each of them
+    pub clear: &'a [bool; MOST_JETS],
+    pub ground: &'a Ground,
+    pub sky: Sky,
+}
+
+impl Surroundings<'_> {
+    /// Those of other teams that still fly.
+    fn enemies(&self, side: Side) -> impl Iterator<Item = (Side, &Combatant)> {
+        let team = self.combatants[side as usize].team;
+
+        Side::ALL
+            .into_iter()
+            .zip(self.combatants)
+            .filter(move |(_, other)| other.team != team && other.fallen.is_none())
+    }
+}
+
+/// What the pilot of `side` knows in this step, after what was known in the one before.
+pub(crate) fn picture(side: Side, around: &Surroundings) -> Picture {
+    let Surroundings { combatants, missiles, ground, sky, .. } = *around;
+    let you = &combatants[side as usize];
+    let tracks: Vec<Track> = around.enemies(side).filter_map(|(enemy, foe)| track(enemy, you, foe)).collect();
+    let target_id = tracks.iter().map(|track| track.id).find(|id| *id == you.target as u32);
     let is_locking = you.lock > 0.0 || you.is_helmet_locked;
     let sees = |by: fn(&Jet, Vec3, bool, &Ground, Sky) -> bool| -> Vec<&Missile> {
         missiles
             .iter()
-            .filter(|missile| missile.by != side)
+            .filter(|missile| combatants[missile.by as usize].team != you.team)
             .filter(|missile| by(&you.jet, missile.position, missile.is_burning(), ground, sky))
             .collect()
     };
@@ -164,9 +189,10 @@ pub(crate) fn picture(
 
     Picture {
         radar: radar_of(you),
-        selected_track_id: tracks.first().filter(|_| is_locking).map(|track| track.id),
+        selected_track_id: target_id.filter(|_| is_locking),
+        target_id,
         tracks,
-        radar_warnings: radar_warnings(side, you, foe, missiles, is_in_clear),
+        radar_warnings: radar_warnings(side, around),
         missiles_in_sight: filmed.iter().chain(&eyed).map(|missile| missile.id).collect(),
         missile_warnings: filmed.into_iter().filter_map(|missile| missile_warning(you, missile)).collect(),
     }
@@ -222,18 +248,20 @@ fn sources(sight: Sight) -> Vec<Source> {
 }
 
 /// The other jet as the sensors have it, or as it would have flown on since.
-fn track(id: u32, you: &Combatant, foe: &Combatant) -> Option<Track> {
-    if !you.sight.is_any() {
-        return remember(you);
+fn track(enemy: Side, you: &Combatant, foe: &Combatant) -> Option<Track> {
+    let (id, sight) = (enemy as u32, you.sights[enemy as usize]);
+
+    if !sight.is_any() {
+        return remember(id, you);
     }
 
     let away = foe.jet.position - you.jet.position;
     let direction = away.normalize_or(you.jet.nose());
-    let ranged = you.sight.has_range.then_some(());
+    let ranged = sight.has_range.then_some(());
 
     Some(Track {
         id,
-        sources: sources(you.sight),
+        sources: sources(sight),
         direction,
         range_meters: ranged.map(|()| away.length()),
         velocity: ranged.map(|()| foe.jet.velocity),
@@ -242,8 +270,8 @@ fn track(id: u32, you: &Combatant, foe: &Combatant) -> Option<Track> {
     })
 }
 
-fn remember(you: &Combatant) -> Option<Track> {
-    let last = you.picture.tracks.first()?;
+fn remember(id: u32, you: &Combatant) -> Option<Track> {
+    let last = you.picture.tracks.iter().find(|track| track.id == id)?;
     let age_seconds = last.age_seconds + STEP_SECONDS;
 
     if age_seconds > tuning::REMEMBERED_SECONDS {
@@ -266,34 +294,51 @@ fn remember(you: &Combatant) -> Option<Track> {
     Some(Track { sources: Vec::new(), age_seconds, ..flown_on.unwrap_or_else(|| last.clone()) })
 }
 
-fn radar_warnings(
-    side: Side,
-    you: &Combatant,
-    foe: &Combatant,
-    missiles: &[Missile],
-    is_in_clear: bool,
-) -> Vec<RadarWarning> {
-    let own = &you.jet;
-    let is_at_you = |missile: &&Missile| {
-        missile.by != side && missile.kind == MissileKind::LongRange && missile.is_guided
-    };
+/// Every radar that is heard, and then the seekers of missiles.
+fn radar_warnings(side: Side, around: &Surroundings) -> Vec<RadarWarning> {
+    let own = &around.combatants[side as usize].jet;
+    let seekers = around
+        .missiles
+        .iter()
+        .filter(|missile| is_radar_guided_at(side, missile) && missile.is_seeking(own))
+        .map(|missile| warning(WarningKind::Launch, own.position, missile.position));
+
+    around
+        .enemies(side)
+        .filter_map(|(enemy, foe)| {
+            let kind = heard(side, enemy, around)?;
+
+            Some(warning(kind, own.position, foe.jet.position))
+        })
+        .chain(seekers)
+        .collect()
+}
+
+fn is_radar_guided_at(side: Side, missile: &Missile) -> bool {
+    missile.target == side && missile.kind == MissileKind::LongRange && missile.is_guided
+}
+
+/// What the radar of one enemy sounds like here, if it is heard.
+fn heard(side: Side, enemy: Side, around: &Surroundings) -> Option<WarningKind> {
+    let [own, foe] = [side, enemy].map(|side| &around.combatants[side as usize]);
+    let own = &own.jet;
+    let is_in_clear = around.clear[enemy as usize];
     let is_heard = is_in_clear
         && own.position.distance(foe.jet.position) < tuning::WARNED_WITHIN_METERS
         && is_within(foe.jet.position, foe.jet.nose(), own.position, tuning::RADAR_REACH_RADIANS);
-    let is_guiding = || missiles.iter().filter(is_at_you).any(|missile| !missile.is_seeking(own));
-    let kind = match radar_mode(foe) {
+    let is_guiding = || {
+        around.missiles.iter().any(|missile| {
+            missile.by == enemy && is_radar_guided_at(side, missile) && !missile.is_seeking(own)
+        })
+    };
+
+    match radar_mode(foe) {
         _ if !is_heard => None,
         RadarMode::Off | RadarMode::Broken => None,
-        _ if foe.sight.radar && is_guiding() => Some(WarningKind::Launch),
-        RadarMode::Track => Some(WarningKind::Track),
-        RadarMode::Search => Some(WarningKind::Search),
-    };
-    let seekers = missiles.iter().filter(is_at_you).filter(|missile| missile.is_seeking(own));
-
-    kind.map(|kind| warning(kind, own.position, foe.jet.position))
-        .into_iter()
-        .chain(seekers.map(|missile| warning(WarningKind::Launch, own.position, missile.position)))
-        .collect()
+        _ if foe.sights[side as usize].radar && is_guiding() => Some(WarningKind::Launch),
+        RadarMode::Track if foe.target == side => Some(WarningKind::Track),
+        RadarMode::Track | RadarMode::Search => Some(WarningKind::Search),
+    }
 }
 
 fn warning(kind: WarningKind, at: Vec3, from: Vec3) -> RadarWarning {

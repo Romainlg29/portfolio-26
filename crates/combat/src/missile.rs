@@ -184,6 +184,8 @@ pub struct Missile {
     pub id: u32,
     pub kind: MissileKind,
     pub by: Side,
+    /// The one that it was launched at, whoever its pilot turns to since
+    pub target: Side,
     pub position: Vec3,
     pub velocity: Vec3,
     pub is_drawn_off: bool,
@@ -220,6 +222,7 @@ impl Missile {
             id,
             kind,
             by,
+            target: by.other(),
             position: jet.position + jet.attitude * from.into().place(),
             velocity: jet.velocity + down * EJECTED_METERS_PER_SECOND,
             is_drawn_off: false,

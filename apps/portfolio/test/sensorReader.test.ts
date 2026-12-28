@@ -24,6 +24,7 @@ const picture: SensorPicture = {
   radar: { mode: "search", rangeMeters: 160_000, reachRadians: 1.2 },
   tracks: [track],
   selectedTrackId: null,
+  targetId: null,
   radarWarnings: [],
   missileWarnings: [],
 };

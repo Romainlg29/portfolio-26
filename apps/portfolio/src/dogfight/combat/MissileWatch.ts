@@ -26,6 +26,7 @@ export class MissileWatch {
 
   protected readonly _missiles: ReadonlyMap<number, FlyingMissile>;
   protected _awaits = 0;
+  protected _isHeld = false;
 
   constructor(missiles: ReadonlyMap<number, FlyingMissile>) {
     this._missiles = missiles;
@@ -43,9 +44,22 @@ export class MissileWatch {
     this._goToNewest();
   }
 
+  /** Follows one for as long as it is asked to, also one launched meanwhile. */
+  hold(isHeld: boolean): void {
+    if (!isHeld) {
+      this.stop();
+
+      return;
+    }
+
+    this._isHeld = true;
+    if (!this.watched) this._goToNewest();
+  }
+
   stop(): void {
     this.watched = null;
     this._awaits = 0;
+    this._isHeld = false;
     this._tell();
   }
 
@@ -61,7 +75,7 @@ export class MissileWatch {
     if (this._awaits > 0) {
       this._awaits -= seconds;
       this._goToNewest();
-    }
+    } else if (this._isHeld && !this.watched) this._goToNewest();
 
     const { watched } = this;
 
