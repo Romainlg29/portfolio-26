@@ -25,7 +25,7 @@ const findPage = (): WebkitDocument => {
   }
 };
 
-const isFullscreen = (): boolean => {
+export const isFullscreen = (): boolean => {
   const page = findPage();
 
   return (page.fullscreenElement ?? page.webkitFullscreenElement) != null;

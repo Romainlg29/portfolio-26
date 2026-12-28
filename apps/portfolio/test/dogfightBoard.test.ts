@@ -1,0 +1,213 @@
+import { Vector3 } from "three";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { askGroups, battleOn, peopleKeys, wishOn } from "@/deck/askGroups";
+import type { Board } from "@/deck/board";
+import { hearOnBoard } from "@/dogfight/board/hearOnBoard";
+import { pressKey } from "@/dogfight/board/pressKey";
+import { readBoard, toBoard } from "@/dogfight/board/readBoard";
+import { readingOf } from "@/dogfight/board/readingOf";
+import { type BoardPage, openPage, useBoard } from "@/dogfight/board/useBoard";
+import type { Dogfight } from "@/dogfight/combat/Dogfight";
+import { useDogfight, type Wish } from "@/dogfight/combat/useDogfight";
+import { useControls } from "@/dogfight/input/useControls";
+import {
+  COMPACT_ROOM,
+  FLYING_ROOM,
+  HANGAR_ROOM,
+  layOutBoard,
+  type Room,
+  SIDEWAYS_ROOM,
+} from "@/jet/cockpit/pages/boardLayout";
+
+const LOBBY_PAGES: readonly BoardPage[] = [
+  "fight",
+  "join",
+  "flights",
+  "pilots",
+  "keys",
+  "setup",
+  "about",
+];
+const asked: Wish[] = [];
+const dogfight = {
+  ask: (wish: Wish) => asked.push(wish),
+  goOn: vi.fn<() => void>(),
+  combat: { downed: 2 },
+} as unknown as Dogfight;
+
+const read = (isCompact: boolean): Board =>
+  toBoard(readBoard({ dogfight, isCompact, isSideways: false, layout: null }));
+
+/** Every key within the room, and none over another. */
+const expectToFit = (board: Board, room: Room): void => {
+  const { keys, lines, entries } = layOutBoard(board, room);
+  const bottom = room.y + room.height + 0.01;
+
+  for (const { key, box } of keys) {
+    expect(box.x, key.id).toBeGreaterThanOrEqual(room.x);
+    expect(box.x + box.width, key.id).toBeLessThanOrEqual(
+      room.x + room.width + 0.01,
+    );
+    expect(box.y + box.height, key.id).toBeLessThanOrEqual(bottom);
+    expect(box.height, key.id).toBeGreaterThan(15);
+  }
+  for (const [index, { key, box }] of keys.entries()) {
+    for (const { key: other, box: beside } of keys.slice(index + 1)) {
+      const isApart =
+        beside.x >= box.x + box.width ||
+        box.x >= beside.x + beside.width ||
+        beside.y >= box.y + box.height ||
+        box.y >= beside.y + beside.height;
+
+      expect(isApart, `${key.id} and ${other.id}`).toBe(true);
+    }
+  }
+  for (const { y } of lines) expect(y).toBeLessThan(bottom);
+  for (const { box } of entries) {
+    expect(box.y + box.height).toBeLessThanOrEqual(bottom);
+  }
+};
+
+const expectToFitAnywhere = (): void => {
+  expectToFit(read(false), FLYING_ROOM);
+  expectToFit(read(false), HANGAR_ROOM);
+  expectToFit(read(true), COMPACT_ROOM);
+  expectToFit(read(true), SIDEWAYS_ROOM);
+};
+
+beforeEach(() => {
+  vi.stubGlobal("navigator", { userAgent: "", maxTouchPoints: 0 });
+  vi.stubGlobal("document", { fullscreenEnabled: true });
+  vi.stubGlobal("window", { parent: { document } });
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  vi.stubGlobal("AudioContext", vi.fn());
+  asked.length = 0;
+  useDogfight.setState(useDogfight.getInitialState());
+  useBoard.setState(useBoard.getInitialState());
+  useControls.getState().reset();
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("the dogfight's menu on a screen of the jet", () => {
+  it.each(LOBBY_PAGES)("has room for all of its %s page", (page) => {
+    const flight = {
+      opponent: "Somebody",
+      endedAt: 0,
+      seconds: 90,
+      score: "won",
+    };
+    const flights = Array.from({ length: 20 }, (_item, key) => ({
+      ...flight,
+      key: `${key}`,
+    }));
+    const standings = Array.from({ length: 10 }, (_item, index) => ({
+      callsign: `Pilot ${index}`,
+      wins: 10,
+      losses: 3,
+      rating: 1500,
+    }));
+
+    useDogfight.setState({ isOnline: true, refusal: "unclear" });
+    openPage(page);
+    useBoard.setState({
+      list: { flights, isPartial: true },
+      standings,
+    } as never);
+    expectToFitAnywhere();
+  });
+
+  it("has room for what is said while one flies, and after", () => {
+    useDogfight.setState({ stage: "fight", mode: "training" });
+    openPage("fight");
+    expect(read(false).title).toBe("Paused");
+    expectToFitAnywhere();
+  });
+
+  it("does what its keys say, and nothing for one that is gone", () => {
+    pressKey(dogfight, "ask-ace");
+    pressKey(dogfight, "go-on");
+    expect(asked).toEqual([{ type: "train", skill: "ace" }]);
+    expect(dogfight.goOn).not.toHaveBeenCalled();
+
+    pressKey(dogfight, "tab-keys");
+    expect(read(false).tabs.find(({ isOn }) => isOn === true)?.id).toBe(
+      "tab-keys",
+    );
+  });
+
+  it("asks for each fight by a name that both documents read alike", () => {
+    const keys = askGroups({
+      battle: "bvr",
+      people: peopleKeys("bvr"),
+    }).flatMap((group) => group.keys);
+
+    expect(keys.length).toBeGreaterThan(8);
+    for (const { id } of keys) {
+      expect(wishOn(id) ?? battleOn(id), id).not.toBeNull();
+    }
+  });
+});
+
+describe("a friend's code on the menu", () => {
+  const type = (code: string, text = "") =>
+    hearOnBoard(dogfight, { code, text });
+
+  it("is typed, corrected and sent", () => {
+    openPage("join");
+    // Neither 0 nor O is ever in one
+    for (const text of ["a", "b", "0", "o", "2"]) type("Key", text);
+    type("Backspace");
+    expect(useBoard.getState().code).toBe("AB");
+
+    type("Enter");
+    expect(asked).toEqual([]);
+
+    type("Paste", " qrs-tuv ");
+    type("Enter");
+    expect(asked).toEqual([{ type: "join", code: "QRSTUV" }]);
+  });
+
+  it("is not listened for on another page", () => {
+    type("KeyA", "a");
+    expect(useBoard.getState().code).toBe("");
+  });
+});
+
+describe("a command on the menu", () => {
+  it("is put on the next key that is pressed, or left as it was", () => {
+    openPage("keys");
+    pressKey(dogfight, "command-pitchUp");
+    pressKey(dogfight, "binding-0");
+    expect(read(false).listens).toBe("anything");
+
+    const before = useControls.getState().bindings.pitchUp;
+
+    hearOnBoard(dogfight, { code: "Escape", text: "" });
+    expect(useControls.getState().bindings.pitchUp).toEqual(before);
+
+    pressKey(dogfight, "binding-0");
+    hearOnBoard(dogfight, { code: "KeyU", text: "u" });
+    expect(useControls.getState().bindings.pitchUp[0]).toBe("KeyU");
+    expect(read(false).listens).toBeNull();
+  });
+});
+
+describe("how the pilot looks at the menu", () => {
+  /** A screen half a metre before the eye, and a little under it. */
+  const screen = [
+    [-0.25, 0.7],
+    [0.25, 0.7],
+    [0.25, 0.54],
+    [-0.25, 0.54],
+  ].map(([x, y]) => new Vector3(x, y, -0.6));
+
+  it("is down at it, and nearer on a narrow picture that shows a part", () => {
+    const wide = readingOf(screen, 16 / 9, null);
+    const phone = readingOf(screen, 390 / 844, COMPACT_ROOM);
+
+    expect(wide.yawRadians).toBe(0);
+    expect(Number.isFinite(wide.pitchRadians)).toBe(true);
+    expect(wide.zoom).toBeGreaterThan(1);
+    expect(phone.zoom).toBeGreaterThan(wide.zoom);
+  });
+});

@@ -1,11 +1,18 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   type FrameStatus,
   type HangarMessage,
   readWish,
   writeWish,
 } from "../src/deck/protocol";
-import { hearHello, hearStatus, resetDeck, useDeck } from "../src/deck/useDeck";
+import {
+  hearHello,
+  hearStatus,
+  pressBoard,
+  resetDeck,
+  useDeck,
+} from "../src/deck/useDeck";
+import { useCockpit } from "../src/jet/cockpit/useCockpit";
 
 const LOBBY: FrameStatus = {
   isReady: true,
@@ -16,6 +23,7 @@ const LOBBY: FrameStatus = {
   refusal: null,
   callsign: null,
   wish: null,
+  board: null,
 };
 const FIGHT: FrameStatus = { ...LOBBY, stage: "fight" };
 
@@ -40,27 +48,69 @@ describe("a wish carried in the dogfight's address", () => {
   });
 });
 
-describe("a fight that is found from the hangar", () => {
+/** The hangar, and what its frame is told. */
+const openHangar = (): HangarMessage[] => {
   const heard: HangarMessage[] = [];
+  const goTo = (_state: null, _title: string, path: string): void => {
+    vi.stubGlobal("location", { pathname: path });
+  };
 
-  beforeEach(() => {
-    resetDeck();
-    heard.length = 0;
-    hearHello((message) => heard.push(message));
-  });
+  vi.stubGlobal("location", { pathname: "/" });
+  vi.stubGlobal("history", { pushState: goTo });
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  vi.stubGlobal("navigator", { userAgent: "" });
+  resetDeck();
+  useCockpit.setState({ page: "overview" });
+  hearHello((message) => heard.push(message));
 
-  it("is shown at once, and leads back to the menu", () => {
+  return heard;
+};
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("a fight that is found from the hangar", () => {
+  it("is shown at once, and leads back to the menu on the jet's screen", () => {
+    const heard = openHangar();
+
     hearStatus(FIGHT);
     expect(useDeck.getState().view).toBe("flight");
     expect(heard.at(-1)).toEqual({ type: "view", view: "flight" });
 
     hearStatus(LOBBY);
-    expect(useDeck.getState().view).toBe("menu");
+    expect(useDeck.getState().view).toBe("rest");
+    expect(location.pathname).toBe("/cockpit");
+    expect(useCockpit.getState().page).toBe("dogfight");
   });
 
   it("is gone with the page that flew it", () => {
+    const heard = openHangar();
+
     hearStatus(FIGHT);
     hearHello((message) => heard.push(message));
-    expect(useDeck.getState().view).toBe("menu");
+    expect(useDeck.getState().view).toBe("rest");
+    expect(location.pathname).toBe("/cockpit");
+  });
+});
+
+describe("a key on the jet's screen in the hangar", () => {
+  it("asks for its fight, and takes it back", () => {
+    const heard = openHangar();
+
+    pressBoard("ask-bvr-queue");
+    expect(heard.at(-1)).toEqual({
+      type: "ask",
+      wish: { type: "queue", battle: "bvr" },
+    });
+
+    pressBoard("cancel");
+    expect(heard.at(-1)).toEqual({ type: "cancel" });
+    expect(useDeck.getState().asked).toBeNull();
+  });
+
+  it("is passed on by its name where only the dogfight knows it", () => {
+    const heard = openHangar();
+
+    pressBoard("tab-keys");
+    expect(heard.at(-1)).toEqual({ type: "press", id: "tab-keys" });
   });
 });

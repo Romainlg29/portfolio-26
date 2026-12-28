@@ -89,8 +89,12 @@ const useSeat = (dogfight: Dogfight) =>
 
       return {
         /** @hot */
-        place(camera: PerspectiveCamera, seconds: number): void {
-          pilot.place(camera, seconds);
+        place(
+          camera: PerspectiveCamera,
+          seconds: number,
+          eyeSeconds: number,
+        ): void {
+          pilot.place(camera, seconds, eyeSeconds);
           gusts.shake(camera, seconds);
         },
         free: () => pilot.free(),
@@ -152,13 +156,14 @@ export const World: FC<WorldProps> = ({
     const passed = isStill ? 0 : Math.min(delta, LONGEST_FRAME_SECONDS);
     const seconds = isStill ? 0 : theatre.advance(camera, passed);
 
+    // The pilot still turns to what there is to read
+    if (isStill) combat.lookOn(delta);
     theatre.pace = delta > 0 ? seconds / delta : 1;
 
     const { shown, isReplaying } = theatre;
     const { own } = shown;
 
-    if (isReplaying) theatre.place(camera, seconds);
-    else seat.place(camera, seconds);
+    (isReplaying ? theatre : seat).place(camera, seconds, delta);
     followSurroundings(surroundings, own.position, seconds, state);
     wisps.follow(own);
     particles.follow(own.position, seconds);

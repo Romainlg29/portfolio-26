@@ -1,7 +1,9 @@
 import { type FC, useEffect, useReducer } from "react";
 import { FlightProvider } from "@aeronautic/core/react";
 import { useLook } from "@/camera";
-import { preloadDeck, useDeck } from "@/deck/useDeck";
+import { listenToKeys } from "@/deck/listenToKeys";
+import { preloadDeck, typeOnBoard, useDeck } from "@/deck/useDeck";
+import { useBattle } from "@/dogfight/menu/useBattle";
 import { useEngines } from "../engines";
 import { useLoadout } from "../hardpoints";
 import "../jet.css";
@@ -16,7 +18,7 @@ import { PanelKeys } from "./PanelKeys";
 import { areScreensLit, useScreenPower } from "./screenPower";
 import { useScreenSetup } from "./screenSetup";
 import { TileKey } from "./TileKey";
-import { useCockpit } from "./useCockpit";
+import { type PageId, useCockpit } from "./useCockpit";
 import { wideScreenTiles } from "./paintWideScreen";
 
 /** How often the hidden buttons are written again with the tracks they pick. */
@@ -64,6 +66,19 @@ const useTracksToRead = (): void => {
   }, [isParked]);
 };
 
+/** Passes on what is typed for the dogfight's menu, while it is before one. */
+const useBoardTyping = (page: PageId): void => {
+  const listens = useDeck(({ view, status }) =>
+    view === "rest" ? status?.board?.listens : null,
+  );
+
+  useEffect(() => {
+    if (page !== "dogfight" || !listens) return;
+
+    return listenToKeys(listens, typeOnBoard);
+  }, [page, listens]);
+};
+
 /** Each place of the wide screen as a button, in its own order. */
 const ScreenKeys: FC = () => {
   const blueprint = useBlueprint();
@@ -77,6 +92,8 @@ const ScreenKeys: FC = () => {
   useEffect(() => {
     if (page === "dogfight") preloadDeck();
   }, [page]);
+  useBoardTyping(page);
+  useBattle();
   useCockpit((state) => state.hardpoint);
   useCockpit((state) => state.mapRangeMeters);
   useCockpit((state) => state.switchedOn);
