@@ -27,6 +27,8 @@ DETAIL_NAME, DETAIL_METERS = "airframe_detail_normal.png", 0.40
 GROOVE_WIDTH, GROOVE_DEPTH, FEWEST_TEXELS = 0.0065, 0.0005, 1.5
 # What is drawn of a seam the mesh has a gap for, 0 to 255: far levels have none
 GROOVE_STAIN = 190
+# A close-set joint of a new airframe: as thin as holds, and half as dark
+FINE_WIDTH, FINE_STAIN = 0.0040, 135
 FASTENER_RADIUS, FASTENER_DEPTH = 0.0042, 0.0002
 # One seam in so many shows its fasteners: the others are filled over. Beside the
 # forebody and the intakes, where one stands next to the jet, every one does
@@ -55,7 +57,7 @@ def _draw():
     """Every drawn layer, 0 to 1."""
     grooves, tape, dots, bright = Drawing(), Drawing(1), Drawing(), Drawing()
     marks, run, rubbed = Drawing(), Drawing(1), Drawing(1)
-    rims, slots = Drawing(), Drawing()
+    rims, slots, aerials = Drawing(), Drawing(), Drawing()
     for side, name in itertools.product((1, -1), DOORS):
         rubbed.line(openings.door_outline(name, side), False, 0.040, closed=True)
     random = np.random.default_rng(5)
@@ -74,6 +76,13 @@ def _draw():
                     worn = row[random.random(len(row)) < 0.10]
                     if len(worn):
                         bright.dots(worn, upper, FASTENER_RADIUS * 0.8)
+        for line, side in itertools.product(panels.fine(upper), (1, -1)):
+            grooves.line(line * (side, 1), upper, FINE_WIDTH, FINE_STAIN, **thin)
+        for outline in markings.aerials(upper):
+            aerials.fill(outline, upper)
+            grooves.line(outline, upper, FINE_WIDTH, 220, closed=True, **thin)
+            middle = outline.mean(0)
+            dots.dots(dense(np.vstack([outline, outline[:1]]) * 0.90 + middle * 0.10, 0.055), upper, FASTENER_RADIUS * 0.7)
         for hatch in markings.hatches(upper):
             grooves.line(hatch, upper, GROOVE_WIDTH * 0.8, 220, closed=True, **thin)
             middle = hatch.mean(0)
@@ -94,6 +103,7 @@ def _draw():
         "rims": rims.array(),
         "slots": slots.array(),
         "patch": patch,
+        "aerials": aerials.array(),
         "marks": marks.array(),
         "streaks": run.array(2.2),
         "panel": panel,
@@ -278,6 +288,8 @@ FRAME_SHADE = 0.80
 def _base_color(drawn, leading, hands, soot, frame, fields):
     broad, flow, peel, grain = fields
     shade = 1 + 0.075 * drawn["panel"] + 0.03 * broad + 0.032 * flow + 0.012 * peel + 0.012 * grain
+    # An antenna's cover lets through what the rest of the coating soaks up
+    shade -= 0.17 * drawn["aerials"]
     shade += 0.10 * drawn["patch"] + 0.07 * drawn["tape"] + 0.10 * leading + 0.035 * hands
     shade += 0.90 * drawn["rubbed"] * np.clip(0.35 + 0.5 * flow, 0, 1)
     shade *= 1 - 0.35 * drawn["streaks"]
@@ -303,6 +315,7 @@ def _orm(drawn, leading, hands, soot, fields):
     mottling in the roughness as clay."""
     broad, flow, peel, grain = fields
     rough = 0.41 + 0.065 * drawn["panel"] + 0.012 * broad + 0.011 * flow + 0.003 * (peel + grain)
+    rough += 0.07 * drawn["aerials"]
     rough += 0.030 * drawn["patch"] + 0.05 * drawn["tape"] - 0.06 * leading - 0.03 * hands
     rough -= 0.08 * drawn["streaks"]
     rough += 0.40 * drawn["groove"] + 0.10 * drawn["dots"] - 0.2 * drawn["bright"]

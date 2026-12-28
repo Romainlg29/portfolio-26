@@ -4,7 +4,7 @@ import bpy
 import numpy as np
 
 from .. import openings, rig, shape
-from . import sheet
+from . import drawing, markings, panels, sheet
 
 
 def world_points(node):
@@ -77,6 +77,33 @@ def _goes_up(name, positive):
     if positive in DOWN:
         return False
     return any(word in name for word in ("Canopy", "Airbrake", "Gun", "Upper"))
+
+
+def crossed_covers():
+    """The flush windows and antennas that lie across a door, a moving part or a
+    real gap: each hangs from one part of the skin."""
+    from . import fittings
+
+    covers = [
+        (name, upper, outline * 1.10 + (x, y))
+        for name, x, y, upper, _, _, outline in (*fittings._windows(), *fittings._antennas())
+    ]
+    covers += [
+        (f"aerial at {outline.mean(0).round(2)}", upper, outline)
+        for upper in (True, False)
+        for outline in markings.aerials(upper)
+    ]
+    found = []
+    for name, upper, outline in covers:
+        # The centre line is only where the two halves of the drawing meet
+        gaps = [cut for cut in panels.cuts(upper) if np.abs(cut[:, 0]).max() > 0]
+        edge = drawing.dense(np.vstack([outline, outline[:1]]), 0.01)
+        for gap in (*gaps, *(panels.mirrored(gap) for gap in gaps)):
+            line = drawing.dense(gap, 0.005)
+            if sheet.inside(outline, line).any() or np.linalg.norm(edge[:, None] - line, axis=-1).min() < 0.01:
+                found.append(name)
+                break
+    return found
 
 
 def wrong_senses():

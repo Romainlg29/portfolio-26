@@ -139,6 +139,7 @@ def main(detail=0, wanted=()):
     meshes = [each for each in bpy.data.objects if each.type == "MESH"]
     print("detail", detail, "triangles", sum(len(p.vertices) - 2 for m in meshes for p in m.data.polygons), "meshes", len(meshes))
     print("moving the wrong way:", checks.wrong_senses() or "none")
+    print("sensors across a gap:", checks.crossed_covers() or "none")
     print("doors that cut the skin:", checks.doors_in_skin() or "none")
     bpy.data.objects["CTRL_Canopy_C"].animation_data_clear()
     _show_glass_from_its_own_side()

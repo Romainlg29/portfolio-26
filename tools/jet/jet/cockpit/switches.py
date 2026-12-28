@@ -22,7 +22,12 @@ GUARD_SIZE = (0.030, 0.056, 0.027)
 TOGGLE_DEGREES = 25
 
 # Where the reference rig words a control otherwise than its panel does
-LABELS = {"Knob_Console_R_01": "VOL COM1", "Knob_Console_R_02": "VOL COM2"}
+LABELS = {
+    "Knob_Console_R_01": "VOL COM1",
+    "Knob_Console_R_02": "VOL COM2",
+    "Knob_Panel_C_01": "DISP BRT",
+    "Knob_Panel_C_02": "COM VOL",
+}
 
 
 def control_id(name):
@@ -96,26 +101,24 @@ def knob_solids(size, detail):
 
 
 def toggle_base(detail):
+    profile = [(0.0068, 0), (0.0066, 0.0018), (0.0046, 0.0026), (0.0040, 0.0040)]
+    return lathe(detail.pick(profile, [profile[0], profile[2]], profile), detail.pick(12, 6, 6))
+
+
+def toggle_solids(detail, tip):
+    """A flat lever straight up its Z from the pivot, and the lit band round
+    its end that says how it stands."""
+    steps = detail.pick(2, 1, 1)
+
+    def ring(width, thick, z):
+        outline = round_rectangle(width, thick, min(width, thick) * 0.45, steps)
+        return np.column_stack([outline, np.full(len(outline), z)])
+
+    shaft = [ring(0.0036, 0.0034, 0), ring(0.0058, 0.0036, 0.0075), ring(0.0074, 0.0040, 0.0145)]
+    end = [ring(0.0074, 0.0040, 0.0145), ring(0.0076, 0.0040, 0.0185), ring(0.0066, 0.0030, 0.0194)]
     if not detail.is_hero:
-        return lathe([(0.0068, 0), (0.0058, 0.0024), (0.0040, 0.0064)], 5)
-    return joined(
-        lathe([(0.0068, 0), (0.0068, 0.0020), (0.0062, 0.0024)], 6),
-        lathe([(0.0046, 0.0020), (0.0046, 0.0058), (0.0040, 0.0064)], 10),
-    )
-
-
-def toggle_bat(detail):
-    """The lever itself, straight up its Z from the pivot."""
-    profile = [
-        (0.0017, 0),
-        (0.0019, 0.010),
-        (0.0029, 0.0195),
-        (0.0030, 0.0215),
-        (0.0022, 0.0234),
-        (0.0008, 0.0240),
-    ]
-    chosen = detail.pick(profile, [profile[0], profile[3], profile[4]], [profile[0], profile[3]])
-    return lathe(chosen, detail.pick(8, 4, 6))
+        shaft, end = [shaft[0], shaft[2]], end[:2]
+    return [(loft(shaft, cap_start=False, cap_end=False), "plain"), (loft(end, cap_start=False), tip)]
 
 
 def button_cap(label, size, height, detail):
@@ -135,23 +138,12 @@ def button_cap(label, size, height, detail):
     return loft(outline, cap_start=False).planar()
 
 
-def lamp_cell(label):
-    lit = {
-        "NOSE": "lamp_green",
-        "LEFT": "lamp_green",
-        "RIGHT": "lamp_green",
-        "SAFE": "lamp_lit",
-        "BUS A": "lamp_lit",
-    }
-    return lit.get(label, "lamp_dark")
-
-
 def guard_lid(detail):
     """A hinged cover over a toggle: its hinge on X at the origin, its lid
     running back along -Y."""
     width, length, height = GUARD_SIZE
     half, thick, sink = width / 2, 0.0016, GUARD_HINGE[1] - 0.0006
-    y = -np.linspace(0.0, length, detail.pick(9, 4, 2))
+    y = -np.linspace(0.0, length, detail.pick(9, 3, 2))
     rise = np.interp(-y / length, (0, 0.18, 0.6, 1), (0.010, height * 0.90, height, height * 0.86))
     round_steps = np.linspace(0, np.pi / 2, detail.pick(4, 2, 1))
     corner = 0.0045
@@ -209,13 +201,13 @@ def guard_lid(detail):
 def add_panel(part, parent, name, matrix, detail, corner=0.004):
     """A panel, its legends, its screws and all that stands on it."""
     panel = PANELS[name]
-    outline = round_rectangle(panel.width, panel.length, corner, detail.pick(4, 2, 1))
+    outline = round_rectangle(panel.width, panel.length, corner, detail.pick(4, 1, 1))
     part.add(prism(outline, PLATE, 0.0011, detail.fine_bevel).planar().at(matrix), "Panel_Black", name)
     face = matrix @ Matrix.Translation((0, 0, PLATE))
     if not detail.is_far:
         between = 1 if panel.length > 0.14 else 0
         screws(
-            part, face, corner_places(panel.width, panel.length, 0.0062, -0.0002, between), detail, sides=8
+            part, face, corner_places(panel.width, panel.length, 0.0062, -0.0002, between), detail, sides=detail.pick(8, 6, 6)
         )
     for item in panel.items:
         spot = face @ Matrix.Translation((item.x, item.y, 0))
@@ -251,7 +243,7 @@ def _knob(part, parent, item, spot, detail):
     hit(node.parent, ctrl_id, (0.036, 0.036, 0.028), spot @ Matrix.Translation((0, 0, 0.011)))
 
 
-def _pressed(parent, item, spot, cap, material, size, detail):
+def _pressed(parent, item, spot, cap, size, detail):
     """A cap that goes into its panel, with what finds it."""
     origin, _, up, out = axes(spot)
     ctrl_id = control_id(item.control)
@@ -270,7 +262,7 @@ def _pressed(parent, item, spot, cap, material, size, detail):
         ctrl_id=ctrl_id,
     )
     own = Part()
-    own.add(cap.at(spot), material, f"cap_{item.label}")
+    own.add(cap.at(spot), "Button_Plastic", f"cap_{item.label}")
     visible(own, node, f"CKPT_{item.control}", ctrl_id, "button", item.label, detail)
     hit(node.parent, ctrl_id, size, spot @ Matrix.Translation((0, 0, 0.006)))
 
@@ -286,8 +278,7 @@ def _button(part, parent, item, spot, detail):
     frame.faces = [face[::-1] for face in frame.faces]
     part.add(frame.at(spot), "Cockpit_MetalDark")
     cap = button_cap(item.label, (width, length), 0.0068, detail)
-    material = "Button_Glow" if item.label in ("MENU", "WPN") else "Button_Plastic"
-    _pressed(parent, item, spot, cap, material, (width + 0.012, length + 0.012, 0.020), detail)
+    _pressed(parent, item, spot, cap, (width + 0.012, length + 0.012, 0.020), detail)
 
 
 def _key(part, parent, item, spot, detail):
@@ -295,14 +286,13 @@ def _key(part, parent, item, spot, detail):
         return
     width, length = legends.KEY_SIZE
     cap = button_cap(item.label, legends.KEY_SIZE, 0.0050, detail)
-    _pressed(parent, item, spot, cap, "Button_Plastic", (width + 0.004, length + 0.004, 0.020), detail)
+    _pressed(parent, item, spot, cap, (width + 0.004, length + 0.004, 0.020), detail)
 
 
 def _lever(part, parent, item, spot, detail, **extras):
     """A toggle and the base it stands in: its node, its id and its pivot."""
     toggle_id = f"tgl_{control_id(item.control)}"
-    size = Matrix.Scale(item.size, 4)
-    pivot = spot @ Matrix.Translation((0, 0, 0.0030 * item.size))
+    pivot = spot @ Matrix.Translation((0, 0, 0.0030))
     _origin, right, _up, out = axes(spot)
     node = rig.control(
         f"Toggle_{item.control}",
@@ -316,9 +306,10 @@ def _lever(part, parent, item, spot, detail, **extras):
         rest=item.rest,
         ctrl_id=toggle_id,
     )
-    part.add(toggle_base(detail).at(spot @ size), "Metal_Steel")
+    part.add(toggle_base(detail).at(spot), "Cockpit_MetalDark")
     own = Part()
-    own.add(toggle_bat(detail).at(pivot @ size), "Metal_Steel" if item.kind == "toggle" else "Metal_Hot")
+    for solid, cell in toggle_solids(detail, "white" if item.kind == "toggle" else "amber"):
+        own.add(solid.at(pivot), "Button_Plastic", cell)
     visible(
         own,
         node,
@@ -330,8 +321,7 @@ def _lever(part, parent, item, spot, detail, **extras):
         positions=[-TOGGLE_DEGREES, TOGGLE_DEGREES],
         **extras,
     )
-    reach = (0.026, 0.030, 0.034 * item.size)
-    hit(node.parent, toggle_id, reach, spot @ Matrix.Translation((0, 0, 0.018 * item.size)))
+    hit(node.parent, toggle_id, (0.026, 0.030, 0.034), spot @ Matrix.Translation((0, 0, 0.018)))
     return toggle_id
 
 
@@ -344,20 +334,19 @@ def _toggle(part, parent, item, spot, detail):
 
 
 def _lamp(part, parent, item, spot, detail):
+    """A flat caption that is dark while all is well."""
     if detail.is_far:
         return
-    sides = detail.pick(10, 5, 6)
-    bezel = [(0.0050, 0), (0.0049, 0.0022), (0.0040, 0.0028), (0.0037, 0.0018)]
-    dome = [(0.0037, 0.0016), (0.0028, 0.0026), (0.0012, 0.0031)]
-    if not detail.is_hero:
-        bezel, dome = [bezel[0], bezel[2]], [(0.0040, 0.0027), (0.0012, 0.0033)]
-    part.add(lathe(bezel, sides, cap_end=False).at(spot), "Cockpit_MetalDark")
-    lens = lathe(dome, sides)
-    part.add(lens.at(spot), "Panel_Black", lamp_cell(item.label))
+    width, length = legends.LAMP_SIZE
+    frame = box((width + 0.0020, length + 0.0020, 0.0014), (0, 0, 0.0007), 0.0005, detail.fine_bevel)
+    part.add(frame.at(spot), "Cockpit_MetalDark")
+    lens = [(-width / 2, -length / 2), (width / 2, -length / 2), (width / 2, length / 2), (-width / 2, length / 2)]
+    face = Solid(np.column_stack([lens, np.full(4, 0.0016)]), [(0, 1, 2, 3)]).planar()
+    part.add(face.at(spot), "Panel_Black", f"lamp_{item.label}")
 
 
 def _guard(part, parent, item, spot, detail):
-    """A toggle under a red cover hinged on its far side."""
+    """A toggle under a dark cover hinged on its far side."""
     if detail.is_far:
         return
     name, guard_id = item.control, f"grd_{control_id(item.control)}"
@@ -379,7 +368,7 @@ def _guard(part, parent, item, spot, detail):
         ctrl_id=guard_id,
     )
     own = Part()
-    own.add(guard_lid(detail).at(hinge), "Guard_Red", "guard_arm" if is_arming else "guard")
+    own.add(guard_lid(detail).at(hinge), "Button_Plastic", f"guard_{item.label}")
     visible(
         own, guard, f"CKPT_Guard_{name}", guard_id, "guard", f"{item.label} guard", detail, guards=toggle_id
     )

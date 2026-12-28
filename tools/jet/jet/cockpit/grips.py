@@ -618,7 +618,7 @@ def _gear_lever(part, parent, detail):
 
 
 def _canopy_handle(part, parent, detail):
-    """A striped bail on the right wall, pulled up and back to open."""
+    """A bail on the right wall, pulled up and back to open."""
     origin = (0.4530, 3.560, 0.4780)
     node = rig.control(
         "Handle_Canopy_R", origin, (1, 0, 0), (0, 60), "levers", "open", parent, ctrl_id="handle_canopy"
@@ -641,7 +641,7 @@ def _canopy_handle(part, parent, detail):
         [(0.0070, 0), (0.0092, 0.003), (0.0092, 0.043), (0.0070, 0.046)], detail.sides(16), cap_start=True
     )
     turn = place @ basis((0, 0.047, -0.004), (1, 0, 0), (0, 0, -1))
-    own.add(grip.at(turn), "Panel_Black", "stripes")
+    own.add(grip.at(turn), "Panel_Black", "plain")
     visible(own, node, "CKPT_Handle_Canopy_R", "handle_canopy", "lever", "CANOPY", detail, vr_grab=True)
     hit(node.parent, "handle_canopy", (0.040, 0.110, 0.060), place @ Matrix.Translation((0, 0.050, 0.0)))
     boss = lathe([(0.0150, 0), (0.0150, 0.006), (0.0110, 0.012), (0.0090, 0.013)], detail.sides(20))

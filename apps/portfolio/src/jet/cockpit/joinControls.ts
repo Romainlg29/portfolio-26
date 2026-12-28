@@ -12,8 +12,9 @@ import { type BoundPart, joinToBones } from "../joinToBones";
 import { lightOn } from "../partLight";
 import { ControlMaterial } from "./ControlMaterial";
 
-/** The rig's groups that the pilot's hands and feet move. */
+/** The rig's groups that the pilot's hands and feet move, and the compass. */
 const HANDLED_GROUPS = new Set([
+  "compass",
   "console_buttons",
   "guards",
   "knobs",
