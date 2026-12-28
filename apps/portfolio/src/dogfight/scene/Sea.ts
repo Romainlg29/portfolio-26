@@ -4,7 +4,6 @@ import {
   BufferAttribute,
   BufferGeometry,
   type Camera,
-  type Texture,
   Mesh,
   Vector2,
   type Vector3,
@@ -38,8 +37,7 @@ import {
   sunDirection,
   throughAir,
 } from "./air";
-import type { HeightSquare } from "../ground";
-import { shadeScaleOf } from "../ground/shade";
+import type { GroundShade } from "../ground";
 import { SeaFrame } from "./seaFrame";
 
 /** To the horizon, in rings that grow: what is near needs small triangles. */
@@ -75,8 +73,8 @@ const FOAM = vec3(0.55, 0.6, 0.62);
 /** Over sand and rock, where it is not deep. */
 const SHALLOW = vec3(0.01, 0.15, 0.17);
 
-/** The coast, for the water by it. */
-export type Coast = { shade: Texture; square: HeightSquare };
+/** The coast, for the water by it: the fine one in the middle, then all the island's. */
+export type Coast = readonly [near: GroundShade, far: GroundShade];
 
 /** What a device has the strength for: texels a side of the waves' cascades. */
 export type SeaDetail = { waveGrid: number; framesPerStep: number };
@@ -119,12 +117,23 @@ const createDisc = (): BufferGeometry => {
 const eyePlace = uniform(new Vector2());
 
 /** How near the coast is: 0 far out, and about a half where the waves break. */
-const createCoast = ({ shade, square }: Coast): Node<"float"> => {
-  const { scale, offset } = shadeScaleOf(square);
-  const place = positionWorld.xz.add(eyePlace).mul(scale).toVar();
-  const isInside = step(max(place.x.abs(), place.y.abs()), 0.499);
+const createCoast = ([near, far]: Coast): Node<"float"> => {
+  const meters = positionWorld.xz.add(eyePlace).toVar();
+  const read = ({ texture: shade, scale }: GroundShade) => {
+    const place = meters.mul(scale).toVar();
 
-  return texture(shade, place.add(offset)).w.mul(isInside);
+    return {
+      nearness: texture(shade, place.add(0.5)).w,
+      isInside: step(max(place.x.abs(), place.y.abs()), 0.499),
+    };
+  };
+  const [fine, coarse] = [read(near), read(far)];
+
+  return mix(
+    coarse.nearness.mul(coarse.isInside),
+    fine.nearness,
+    fine.isInside,
+  );
 };
 
 /** The sun on the facets that lie just so, of all that the waves have. */

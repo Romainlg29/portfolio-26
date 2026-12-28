@@ -39,13 +39,13 @@ export type GroundOptions = {
 };
 
 /**
- * The land of the Gulf of Porto, drawn by earthkit from tiles that are kept
+ * The land of Corsica, drawn by earthkit from tiles that are kept
  * with the page: finer ones where the eye is near. It goes by under the eye, as
  * the sea does.
  */
 export class Ground extends Object3D {
-  /** Which way the arena's ground leans and how it is lit, and where its coast is */
-  readonly shade: Texture;
+  /** Which way the ground leans and how it is lit, and where its coast is: near, then far */
+  readonly shades: readonly [GroundShade, GroundShade];
   protected readonly _tileset: Tileset;
   /** Puts the middle of the arena back from its place on the globe */
   protected readonly _arena = new Group();
@@ -63,13 +63,17 @@ export class Ground extends Object3D {
     const rock = createRockTexture();
     const color = createGroundColor(rock, farShade);
 
-    this.shade = createShadeTexture(nearShadow);
-    this._textures = [this.shade, farShade, rock];
+    const nearShade = createShadeTexture(nearShadow);
 
-    const shades: Record<string, GroundShade> = {
-      near: { texture: this.shade, scale: shadeScaleOf(near).scale },
+    this._textures = [nearShade, farShade, rock];
+
+    const shades: Partial<Record<string, GroundShade>> &
+      Record<"near" | "far", GroundShade> = {
+      near: { texture: nearShade, scale: shadeScaleOf(near).scale },
       far: { texture: farShade, scale: shadeScaleOf(far).scale },
     };
+
+    this.shades = [shades.near, shades.far];
 
     this._tileset = new Tileset({
       url: address,

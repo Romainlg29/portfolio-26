@@ -1,5 +1,5 @@
 import type { Dogfight } from "../combat/Dogfight";
-import { isPlayground, useDogfight } from "../combat/useDogfight";
+import { battleOf, isPlayground, useDogfight } from "../combat/useDogfight";
 import {
   describeDowned,
   ENDINGS,
@@ -12,6 +12,7 @@ import {
   REFUSALS,
   SKILLS,
 } from "../menu/lobbyWords";
+import { useBattle } from "../menu/useBattle";
 
 /** Something to be pressed on the menu. */
 export type MenuKey = {
@@ -52,7 +53,12 @@ const readWait = (dogfight: Dogfight): MenuPage | null => {
   const fight: MenuKey = {
     name: "Fight a bot meanwhile",
     isMain: true,
-    press: () => dogfight.ask({ type: "train", skill: "veteran" }),
+    press: () =>
+      dogfight.ask({
+        type: "train",
+        skill: "veteran",
+        battle: battleOf(useDogfight.getState()),
+      }),
   };
 
   return {
@@ -73,15 +79,21 @@ const readWait = (dogfight: Dogfight): MenuPage | null => {
 
 const readLobby = (dogfight: Dogfight): MenuPage => {
   const { isOnline, refusal } = useDogfight.getState();
+  const { battle } = useBattle.getState();
   const ranked: MenuKey = {
     name: "Ranked fight",
     isMain: true,
-    press: () => dogfight.ask({ type: "queue" }),
+    press: () => dogfight.ask({ type: "queue", battle }),
   };
 
   return {
     title: "Dogfight",
-    lines: [...(refusal ? [REFUSALS[refusal]] : []), ...CONTROLS],
+    lines: [
+      ...(refusal ? [REFUSALS[refusal]] : []),
+      // It is chosen on the page, which is not seen from here
+      ...(battle === "bvr" ? ["Fights and training are BVR"] : []),
+      ...CONTROLS,
+    ],
     keys: [
       ...(isOnline === true ? [[ranked]] : []),
       DRILLS.map(({ drill, name }) => ({
@@ -90,7 +102,7 @@ const readLobby = (dogfight: Dogfight): MenuPage => {
       })),
       SKILLS.map(({ skill, name }) => ({
         name,
-        press: () => dogfight.ask({ type: "train", skill }),
+        press: () => dogfight.ask({ type: "train", skill, battle }),
       })),
     ],
     foot: "",

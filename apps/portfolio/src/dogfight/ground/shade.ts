@@ -4,10 +4,10 @@ import {
   LinearMipmapLinearFilter,
   type Vector3,
 } from "three";
-import { CELLS, CORNERS, type HeightSquare, halfMetersOf } from "./heights";
+import { type HeightSquare, halfMetersOf } from "./heights";
 
-/** How far round it a place's openness to the sky is judged, in cells. */
-const ROUND_CELLS = 6;
+/** How far round it a place's openness to the sky is judged, and the coast is felt. */
+const ROUND_METERS = 300;
 /** Over which a shadow's edge goes from dark to light, metres up. */
 const SHADOW_EDGE_METERS = 30;
 const DEEPEST = 0.35;
@@ -21,18 +21,20 @@ const clamp = (value: number, least: number, most: number): number =>
 /** Reads heights between the corners. The place has to be in the square. */
 const readBetween = (
   values: Float32Array,
+  cells: number,
   column: number,
   row: number,
 ): number => {
-  const west = Math.min(Math.floor(column), CELLS - 1);
-  const north = Math.min(Math.floor(row), CELLS - 1);
+  const corners = cells + 1;
+  const west = Math.min(Math.floor(column), cells - 1);
+  const north = Math.min(Math.floor(row), cells - 1);
   const east = column - west;
   const south = row - north;
-  const at = north * CORNERS + west;
+  const at = north * corners + west;
 
   return (
     (values[at]! * (1 - east) + values[at + 1]! * east) * (1 - south) +
-    (values[at + CORNERS]! * (1 - east) + values[at + CORNERS + 1]! * east) *
+    (values[at + corners]! * (1 - east) + values[at + corners + 1]! * east) *
       south
   );
 };
@@ -51,29 +53,30 @@ export const castShadows = (
     throw new Error("Shadows are cast from the north: the sun is elsewhere");
   }
 
-  const { heights, cellMeters } = square;
+  const { heights, cells, cellMeters } = square;
+  const corners = cells + 1;
   const tops = new Float32Array(heights.length);
   const across = sun.x / -sun.z;
   const drop = (sun.y / -sun.z) * cellMeters;
   const readAround = (column: number, row: number): number => {
     if (!around) return 0;
 
-    const scale = cellMeters / around.square.cellMeters;
+    const { cells: farCells, cellMeters: farMeters } = around.square;
     const toFar = (place: number): number =>
-      (place - CELLS / 2) * scale + CELLS / 2;
+      ((place - cells / 2) * cellMeters) / farMeters + farCells / 2;
 
-    return readBetween(around.tops, toFar(column), toFar(row));
+    return readBetween(around.tops, farCells, toFar(column), toFar(row));
   };
 
-  for (let row = 0; row < CORNERS; row += 1) {
-    for (let column = 0; column < CORNERS; column += 1) {
+  for (let row = 0; row < corners; row += 1) {
+    for (let column = 0; column < corners; column += 1) {
       const from = column + across;
-      const isInside = row > 0 && from >= 0 && from <= CELLS;
+      const isInside = row > 0 && from >= 0 && from <= cells;
       let top = 0;
 
       if (isInside) {
-        const west = Math.min(Math.floor(from), CELLS - 1);
-        const at = (row - 1) * CORNERS + west;
+        const west = Math.min(Math.floor(from), cells - 1);
+        const at = (row - 1) * corners + west;
         const share = from - west;
         const left = Math.max(tops[at]!, heights[at]!);
         const right = Math.max(tops[at + 1]!, heights[at + 1]!);
@@ -82,36 +85,40 @@ export const castShadows = (
       } else {
         top = readAround(column, row);
       }
-      tops[row * CORNERS + column] = Math.max(top, 0);
+      tops[row * corners + column] = Math.max(top, 0);
     }
   }
 
   return { tops, square };
 };
 
-/** Evens out values over the cells round each corner, by rows and by columns. */
-const blur = (values: Float32Array): Float32Array => {
+/** Evens out values over some cells round each corner, by rows and by columns. */
+const blur = (
+  values: Float32Array,
+  corners: number,
+  round: number,
+): Float32Array => {
   const pass = (from: Float32Array, step: number, lineStep: number) => {
     const to = new Float32Array(from.length);
-    const width = ROUND_CELLS * 2 + 1;
+    const width = round * 2 + 1;
 
-    for (let line = 0; line < CORNERS; line += 1) {
+    for (let line = 0; line < corners; line += 1) {
       const start = line * lineStep;
       const read = (index: number): number =>
-        from[start + clamp(index, 0, CELLS) * step]!;
+        from[start + clamp(index, 0, corners - 1) * step]!;
       let sum = 0;
 
-      for (let i = -ROUND_CELLS; i <= ROUND_CELLS; i += 1) sum += read(i);
-      for (let i = 0; i < CORNERS; i += 1) {
+      for (let i = -round; i <= round; i += 1) sum += read(i);
+      for (let i = 0; i < corners; i += 1) {
         to[start + i * step] = sum / width;
-        sum += read(i + ROUND_CELLS + 1) - read(i - ROUND_CELLS);
+        sum += read(i + round + 1) - read(i - round);
       }
     }
 
     return to;
   };
 
-  return pass(pass(values, 1, CORNERS), CORNERS, 1);
+  return pass(pass(values, 1, corners), corners, 1);
 };
 
 /**
@@ -120,29 +127,35 @@ const blur = (values: Float32Array): Float32Array => {
  * is to the sky. Where the sea is, the last tells how near the coast is.
  */
 export const createShadeTexture = ({ tops, square }: Shadow): DataTexture => {
-  const { heights, cellMeters } = square;
+  const { heights, cells, cellMeters } = square;
+  const corners = cells + 1;
+  const round = Math.max(Math.round(ROUND_METERS / cellMeters), 2);
   const land = heights.map((height) => Math.max(height, 0));
-  const landRound = blur(land);
-  const coastRound = blur(heights.map((height) => (height > 0 ? 1 : 0)));
-  const data = new Uint8Array(CORNERS * CORNERS * 4);
+  const landRound = blur(land, corners, round);
+  const coastRound = blur(
+    heights.map((height) => (height > 0 ? 1 : 0)),
+    corners,
+    round,
+  );
+  const data = new Uint8Array(corners * corners * 4);
 
-  for (let row = 0; row < CORNERS; row += 1) {
-    const north = Math.max(row - 1, 0) * CORNERS;
-    const south = Math.min(row + 1, CELLS) * CORNERS;
+  for (let row = 0; row < corners; row += 1) {
+    const north = Math.max(row - 1, 0) * corners;
+    const south = Math.min(row + 1, cells) * corners;
 
-    for (let column = 0; column < CORNERS; column += 1) {
+    for (let column = 0; column < corners; column += 1) {
       const west = Math.max(column - 1, 0);
-      const east = Math.min(column + 1, CELLS);
-      const at = row * CORNERS + column;
+      const east = Math.min(column + 1, cells);
+      const at = row * corners + column;
       const height = land[at]!;
       const leanEast =
-        (land[row * CORNERS + west]! - land[row * CORNERS + east]!) /
+        (land[row * corners + west]! - land[row * corners + east]!) /
         (2 * cellMeters);
       const leanSouth =
         (land[north + column]! - land[south + column]!) / (2 * cellMeters);
       const length = Math.hypot(leanEast, 1, leanSouth);
       const sun = clamp(0.5 - (tops[at]! - height) / SHADOW_EDGE_METERS, 0, 1);
-      const rise = (height - landRound[at]!) / (ROUND_CELLS * cellMeters);
+      const rise = (height - landRound[at]!) / (round * cellMeters);
       const openness =
         heights[at]! > 0 ? clamp(0.8 + rise, DEEPEST, 1) : coastRound[at]!;
 
@@ -153,7 +166,7 @@ export const createShadeTexture = ({ tops, square }: Shadow): DataTexture => {
     }
   }
 
-  const texture = new DataTexture(data, CORNERS, CORNERS);
+  const texture = new DataTexture(data, corners, corners);
 
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearMipmapLinearFilter;
@@ -165,7 +178,9 @@ export const createShadeTexture = ({ tops, square }: Shadow): DataTexture => {
 };
 
 /** Where a place is on such a texture, from its metres off the middle. */
-export const shadeScaleOf = (square: HeightSquare) => ({
-  scale: CELLS / CORNERS / (2 * halfMetersOf(square)),
+export const shadeScaleOf = (
+  square: Pick<HeightSquare, "cells" | "cellMeters">,
+) => ({
+  scale: square.cells / (square.cells + 1) / (2 * halfMetersOf(square)),
   offset: 0.5,
 });

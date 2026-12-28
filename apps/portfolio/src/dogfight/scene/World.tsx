@@ -3,6 +3,7 @@ import { type FC, useEffect } from "react";
 import type { PerspectiveCamera, Vector3 } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { type QualityTier, useQuality } from "@/quality";
+import { isCalm } from "@/scene/isCalm";
 import { useInstance } from "@aeronautic/core/react";
 import { CloudView } from "../clouds/cloudView";
 import { isInVr } from "../vr/useVr";
@@ -21,6 +22,7 @@ import { FIRST } from "./frames";
 import { MissileBodies } from "./MissileBodies";
 import { MissileMotors } from "./MissileMotors";
 import { Particles } from "./Particles";
+import { Gusts } from "./Gusts";
 import { PilotCamera } from "./PilotCamera";
 import { LowPasses } from "./LowPasses";
 import { Wisps } from "./Wisps";
@@ -82,6 +84,26 @@ const useEffects = (
 
   return effects;
 };
+
+/** Holds the camera in the visitor's own cockpit, where the air shakes it. */
+const useSeat = (dogfight: Dogfight) =>
+  useInstance(
+    () => {
+      const pilot = new PilotCamera(dogfight.combat, isCalm());
+      const gusts = new Gusts(dogfight, isCalm());
+
+      return {
+        /** @hot */
+        place(camera: PerspectiveCamera, seconds: number): void {
+          pilot.place(camera, seconds);
+          gusts.shake(camera, seconds);
+        },
+        free: () => pilot.free(),
+      };
+    },
+    [dogfight],
+    (seat) => seat.free(),
+  );
 
 const useMissiles = (tier: QualityTier) => {
   const missiles = useInstance(() => new MissileBodies(), []);
@@ -168,7 +190,7 @@ export const World: FC<WorldProps> = ({
   const wisps = useInstance(() => new Wisps(), []);
   const { missiles, motors } = useMissiles(tier);
   const effects = useEffects(particles, tier, { dogfight, theatre });
-  const seat = useInstance(() => new PilotCamera(dogfight), [dogfight]);
+  const seat = useSeat(dogfight);
 
   const surroundings = { ground, sea, skies };
 

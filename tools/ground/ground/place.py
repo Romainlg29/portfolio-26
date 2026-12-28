@@ -1,4 +1,4 @@
-"""Where the fight is: the Gulf of Porto, in Corsica, and what was seen of it from above."""
+"""Where the fight is: Corsica, about the Gulf of Porto, and what was seen of it from above."""
 
 from dataclasses import dataclass
 
@@ -12,14 +12,14 @@ _HEIGHTS = "https://copernicus-dem-30m.s3.amazonaws.com/{name}/{name}.tif"
 _HEIGHTS_NAME = "Copernicus_DSM_COG_10_N{north}_00_E{east:03d}_00_DEM"
 HEIGHTS = [
     _HEIGHTS.format(name=_HEIGHTS_NAME.format(north=north, east=east))
-    for north in (41, 42)
-    for east in (8, 9)
+    # The north of Cap Corse has one of its own, and west of it there is only sea
+    for north, east in ((41, 8), (41, 9), (42, 8), (42, 9), (43, 9))
 ]
 
 # IGN's aerial photographs, flown at 20 cm a pixel, as its map server resamples them
 PHOTOGRAPHS = "https://data.geopf.fr/wms-r/wms"
 PHOTOGRAPHS_LAYER = "ORTHOIMAGERY.ORTHOPHOTOS"
-# Where the sun was in them, Corse-du-Sud on 10 July 2024: over the horizon, and from north by east
+# Where the sun was in them, the south on 10 July 2024 and the north on the 17th: over the horizon, and from north by east
 SUN_ELEVATION = 62.0
 SUN_AZIMUTH = 140.0
 
@@ -37,6 +37,6 @@ class Square:
         return self.cells * self.cell_meters / 2
 
 
-# The arena is 12 km in radius. `crates/combat/src/ground.rs` has the same two
+# Where the jets meet, and the whole island. `crates/combat/src/ground.rs` has the same two
 NEAR = Square("near", 512, 50.0)
-FAR = Square("far", 512, 200.0)
+FAR = Square("far", 2048, 100.0)

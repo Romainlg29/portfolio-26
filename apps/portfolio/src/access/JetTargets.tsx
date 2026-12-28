@@ -9,9 +9,10 @@ import { useInstance } from "@aeronautic/core/react";
 import { BoxTarget } from "./BoxTarget";
 import { type OutlineName, placeOutline } from "./outlined";
 import { boxesOf, furthestPoints } from "./partBoxes";
+import { TOUCH_DRAG_PIXELS } from "./touches";
 import { useHoverOutline } from "./useHoverOutline";
 
-/** A press that moved more than this was a drag, which turns round the jet. */
+/** A press of a mouse that moved more than this was a drag, round the jet. */
 const DRAG_PIXELS = 8;
 const JET_CELL_METERS = 2;
 const CANOPY_CELL_METERS = 0.5;
@@ -40,8 +41,11 @@ const Target: FC<{ target: BoxTarget; name: OutlineName; path: string }> = ({
   const hover = useHoverOutline(name);
   const go = useCallback(
     (event: ThreeEvent<MouseEvent>) => {
+      const { pointerType } = event.nativeEvent as Partial<PointerEvent>;
+      const least = pointerType === "touch" ? TOUCH_DRAG_PIXELS : DRAG_PIXELS;
+
       event.stopPropagation();
-      if (event.delta <= DRAG_PIXELS) navigate(path);
+      if (event.delta <= least) navigate(path);
     },
     [path],
   );

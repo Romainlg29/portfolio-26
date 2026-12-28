@@ -3,8 +3,14 @@ import { inSlices } from "@/scene/steps";
 import { createFilter, createGain, playLoop } from "@/sound/graph/nodes";
 import { type LoopName, makeLoop } from "@/sound/synthesis/noise";
 import type { Combat } from "../combat/Combat";
-import { bearingOf } from "./bearingOf";
+import { cautionsAboard } from "../hud/cautions";
 import type { FightEvent } from "../net/messages";
+import { buffetOf, roughnessOf } from "../scene/buffet";
+import { type Alert, Annunciator } from "./Annunciator";
+import { bearingOf } from "./bearingOf";
+import { type Burst, type Strike, STRIKES } from "./bursts";
+import { type Heard, heardOf, nearness } from "./heardOf";
+import { runningOf } from "./runningOf";
 
 const LOOP_SECONDS = 4.1;
 const VOLUME = 0.5;
@@ -21,23 +27,29 @@ const WARNINGS_A_SECOND = 5;
 const TRACKED_HERTZ = 640;
 
 /** Each round that strikes would be a buzz. */
-const SECONDS_BETWEEN_STRIKES = 0.07;
-/** Where the other jet's engine is half as loud, and at the seat. */
-const OTHER_METERS = 160;
+const SECONDS_BETWEEN_ROUNDS_HEARD = 0.07;
+/** How far to a side a hit is heard, for each metre from the jet's middle. */
+const SIDE_A_METER = 0.15;
+const MOST_SIDE = 0.6;
+/** The other jet's engine, at the seat. */
 const OTHER_LEVEL = 1.6;
 const SOUND_METERS_PER_SECOND = 335;
 
-type Burst = { hertz: number; seconds: number; level: number };
+/** Engines that stopped still turn in the wind. */
+const WINDMILL_LEVEL = 0.12;
+/** How far an engine that runs rough falls away, at the worst. */
+const STUMBLE = 0.55;
+const STUMBLE_GLIDE_SECONDS = 0.025;
+const RUMBLE_LEVEL = 0.8;
 
-const BURSTS = {
-  launch: { hertz: 900, seconds: 1.5, level: 0.7 },
-  flare: { hertz: 380, seconds: 0.16, level: 0.6 },
-  hit: { hertz: 220, seconds: 0.7, level: 1.4 },
-  /** The visitor's own: a round that struck, and a missile */
-  strike: { hertz: 2600, seconds: 0.045, level: 0.9 },
-  kill: { hertz: 300, seconds: 0.9, level: 1.5 },
-  blast: { hertz: 130, seconds: 1.8, level: 1 },
-} as const satisfies Record<string, Burst>;
+/** Tones of the caution panel: hertz of each, one after the other. */
+const ALERTS: Readonly<
+  Record<Alert, Readonly<{ hertz: readonly number[]; seconds: number }>>
+> = {
+  caution: { hertz: [660, 520], seconds: 0.16 },
+  warning: { hertz: [780, 980, 780, 980], seconds: 0.11 },
+};
+const ALERT_LEVEL = 0.09;
 
 /** A noise that never ends, through a filter and at a level that glide. */
 class Voice {
@@ -78,10 +90,7 @@ const createTone = (
 
 const towards = new Vector3();
 const toMissile = new Vector3();
-
-/** How much of a sound is left from so far off. */
-const nearness = (meters: number): number =>
-  1 / (1 + (meters / OTHER_METERS) ** 2);
+const toEvent = new Vector3();
 
 /**
  * What is heard in the seat: the engines behind it, the air, the gun, and the
@@ -100,6 +109,10 @@ export class CockpitSound {
   protected readonly _warningSide: StereoPannerNode;
   protected readonly _other: Voice;
   protected readonly _otherSide: StereoPannerNode;
+  /** The air that tears at what is broken */
+  protected readonly _rumble: Voice;
+  protected readonly _annunciator = new Annunciator();
+  protected _followedAt = 0;
   protected _struckAt = 0;
 
   protected constructor(
@@ -124,6 +137,10 @@ export class CockpitSound {
     this._air = new Voice(context, loops.pink, output, {
       type: "bandpass",
       hertz: 700,
+    });
+    this._rumble = new Voice(context, loops.deep, output, {
+      type: "lowpass",
+      hertz: 110,
     });
     this._gun = new Voice(context, loops.pink, output, {
       type: "lowpass",
@@ -169,50 +186,59 @@ export class CockpitSound {
 
   /** Follows the fight, once a frame. */
   follow(combat: Combat, isHeard: boolean): void {
-    const { own, view, isGunFiring } = combat;
-    const { throttle } = own;
+    const { own, view, isGunFiring, shown } = combat;
+    const { airframe, damage } = shown.own;
     const speedShare = Math.min(own.velocity.length() / LOUDEST_SPEED, 1.4);
     const load = Math.max(own.loadFactor - 1, 0);
     const isLive = view?.phase === "live";
 
     this._glide(this._output.gain, isHeard ? VOLUME : 0);
-    this._glide(this._engine.level.gain, 0.5 + 0.7 * Math.min(throttle, 1));
-    this._glide(this._engine.filter.frequency, 140 + 260 * throttle);
-    this._glide(this._reheat.level.gain, throttle > 1 ? 0.55 : 0);
+    this._run(combat);
+    this._glide(
+      this._rumble.level.gain,
+      RUMBLE_LEVEL * buffetOf(airframe, damage) * Math.min(speedShare, 1) ** 2,
+    );
     this._glide(this._air.level.gain, 0.35 * speedShare ** 2 + 0.045 * load);
     this._glide(this._air.filter.frequency, 450 + 900 * speedShare + 90 * load);
     this._glide(this._gun.level.gain, isGunFiring ? 1.1 : 0, 0.01);
     this._passBy(combat);
     this._sing(combat, isLive);
+    this._alert(combat, isHeard);
   }
 
   /** Makes what happened heard. */
   strike(event: FightEvent, combat: Combat): void {
-    const { side, toFoe, view } = combat;
-    const toSide = bearingOf(toFoe, combat);
+    const isFarLaunch = event.type === "launched" && event.by !== combat.side;
 
-    switch (event.type) {
-      case "launched":
-        if (event.by === side) this._burst(BURSTS.launch);
-        else if (view?.foe) {
-          this._burst(BURSTS.launch, toSide, nearness(toFoe.length()));
-        }
-        break;
-      case "decoyReleased":
-        if (event.by === side) this._burst(BURSTS.flare);
-        break;
-      case "hit":
-        if (event.on === side) this._burst(BURSTS.hit);
-        else this._tellStrike(event.weapon);
-        break;
-      case "missileEnded":
-        // It is only heard near by
-        if (toFoe.length() < 800) this._burst(BURSTS.blast, toSide);
-        break;
-      case "targetDowned":
-        this._burst(BURSTS.blast, toSide, nearness(toFoe.length()));
-        break;
+    toEvent.copy(combat.toFoe);
+    if (event.type === "missileEnded") {
+      const missile = combat.missiles.get(event.missile);
+
+      if (missile) {
+        toEvent.subVectors(missile.follower.position, combat.own.position);
+      }
     }
+
+    const heard = heardOf(event, combat.side, toEvent.length());
+
+    if (!heard || (isFarLaunch && !combat.view?.foe)) return;
+
+    if (event.type !== "hit") {
+      this._make(heard, heard.isAboard ? 0 : bearingOf(toEvent, combat));
+
+      return;
+    }
+
+    const now = this._context.currentTime;
+
+    if (event.weapon === "gun") {
+      if (now - this._struckAt < SECONDS_BETWEEN_ROUNDS_HEARD) return;
+
+      this._struckAt = now;
+    }
+    const side = (event.place?.[0] ?? 0) * SIDE_A_METER;
+
+    this._make(heard, Math.min(Math.max(side, -MOST_SIDE), MOST_SIDE));
   }
 
   dispose(): void {
@@ -243,16 +269,55 @@ export class CockpitSound {
     chop.start();
   }
 
-  /** The visitor hears that they have hit, however far off it is. */
-  protected _tellStrike(weapon: "gun" | "longRange" | "shortRange"): void {
-    const now = this._context.currentTime;
+  /** The visitor's own engines, which die away or stumble once they are hit. */
+  protected _run({ own, view, shown }: Combat): void {
+    const { throttle } = own;
+    const { airframe, damage } = shown.own;
+    const running = runningOf(airframe, view?.you.fuelKilograms);
+    const roughness = running > 0 ? roughnessOf(airframe, damage) : 0;
+    // Another each time that this is asked, some thirty times a second
+    const steady = 1 - roughness * STUMBLE * Math.random();
+    const level = Math.max(running * steady, WINDMILL_LEVEL);
+    const glide = roughness > 0 ? STUMBLE_GLIDE_SECONDS : GLIDE_SECONDS;
 
-    if (weapon !== "gun") {
-      this._burst(BURSTS.strike);
-      this._burst(BURSTS.kill);
-    } else if (now - this._struckAt > SECONDS_BETWEEN_STRIKES) {
-      this._struckAt = now;
-      this._burst(BURSTS.strike);
+    this._glide(
+      this._engine.level.gain,
+      (0.5 + 0.7 * Math.min(throttle, 1)) * level,
+      glide,
+    );
+    this._glide(
+      this._engine.filter.frequency,
+      140 + 260 * throttle * running * steady,
+      glide,
+    );
+    this._glide(
+      this._reheat.level.gain,
+      throttle > 1 ? 0.55 * running * steady : 0,
+      glide,
+    );
+  }
+
+  /** The tones of the caution panel. */
+  protected _alert({ view }: Combat, isHeard: boolean): void {
+    const now = this._context.currentTime;
+    const seconds = now - this._followedAt;
+
+    this._followedAt = now;
+    if (view?.phase !== "live") {
+      this._annunciator.reset();
+
+      return;
+    }
+    if (!isHeard) return;
+
+    const alert = this._annunciator.advance(cautionsAboard(view), seconds);
+
+    if (!alert) return;
+
+    const { hertz, seconds: each } = ALERTS[alert];
+
+    for (const [index, tone] of hertz.entries()) {
+      this._ring(tone, { seconds: each, level: ALERT_LEVEL }, index * each);
     }
   }
 
@@ -327,10 +392,39 @@ export class CockpitSound {
   }
 
   /** @param side From -1, on the left, to 1 */
+  protected _make({ name, share }: Heard, side: number): void {
+    const { bursts, ring }: Strike = STRIKES[name];
+
+    for (const burst of bursts) this._burst(burst, side, share);
+    if (!ring) return;
+
+    for (const hertz of ring.hertz) this._ring(hertz, ring);
+  }
+
+  /** Strikes one tone, which dies away by itself. */
+  protected _ring(
+    hertz: number,
+    { seconds, level }: { seconds: number; level: number },
+    afterSeconds = 0,
+  ): void {
+    const { _context: context } = this;
+    const start = context.currentTime + afterSeconds;
+    const source = context.createOscillator();
+    const gain = createGain(context, 0);
+
+    source.type = "triangle";
+    source.frequency.value = hertz;
+    gain.gain.setTargetAtTime(level, start, 0.003);
+    gain.gain.setTargetAtTime(0, start + seconds / 3, seconds / 4);
+    source.connect(gain).connect(this._output);
+    source.start(start);
+    source.stop(start + seconds * 2);
+  }
+
   protected _burst(
     { hertz, seconds, level }: Burst,
-    side = 0,
-    share = 1,
+    side: number,
+    share: number,
   ): void {
     const { _context: context } = this;
     const now = context.currentTime;

@@ -1,11 +1,11 @@
 // Flies over some places of the dogfight by itself, to look at them and to measure them.
-// After `pnpm dev`: `node scripts/fly-over.ts [address] [folder for the pictures]`.
-// SIZE=phone, QUALITY=low|medium|high, PLACES=sea,cloud and SECONDS=6 choose what is flown.
+// With `pnpm dev` on: `node scripts/fly-over.ts [address] [folder for the pictures]`,
+// and SIZE=phone, QUALITY=low|medium|high, PLACES=sea,cloud and SECONDS=6 to choose.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { PerspectiveCamera } from "three";
-import type { Dogfight } from "../src/dogfight/combat/Dogfight.ts";
-import type { PilotCamera as Seat } from "../src/dogfight/scene/PilotCamera.ts";
+import type { loadDogfight as LoadDogfight } from "../src/dogfight/combat/loadDogfight";
+import type { PilotCamera as Seat } from "../src/dogfight/scene/PilotCamera";
 import { type Page, withPage } from "./browser.ts";
 
 const [, , address = "http://localhost:5173", folder = "fly-over"] =
@@ -108,15 +108,18 @@ const waitFor = async (page: Page, condition: string): Promise<void> => {
   throw new Error(`Never true: ${condition}\n${page.complaints.join("\n")}`);
 };
 
-/** What this script and the page tell each other. */
-type Host = { flown?: ReturnType<typeof flownFrom>; dogfight: Dogfight };
+/** What the page and this script tell each other. */
+type Host = {
+  flown?: ReturnType<typeof flownFrom>;
+  dogfight?: Awaited<ReturnType<typeof LoadDogfight>>;
+};
 
 /** Runs in the page: begins a flight, and has the jet be where it is put. */
 const takeOver = async (): Promise<void> => {
   const { loadDogfight } = (await import(
     // @ts-expect-error An address of the page, not of this script
     "/src/dogfight/combat/loadDogfight.ts"
-  )) as { loadDogfight: () => Promise<Dogfight> };
+  )) as { loadDogfight: typeof LoadDogfight };
   const dogfight = await loadDogfight();
   const { PilotCamera } = (await import(
     // @ts-expect-error An address of the page, not of this script
@@ -141,8 +144,8 @@ const takeOver = async (): Promise<void> => {
     own.velocity.fromArray(flown.velocity);
     own.position
       .fromArray(flown.position)
-      .addScaledVector(own.velocity, passed)
-      .toArray(flown.position);
+      .addScaledVector(own.velocity, passed);
+    flown.position = own.position.toArray();
     own.attitude.fromArray(flown.attitude);
     own.loadFactor = flown.loadFactor;
     own.throttle = flown.throttle;

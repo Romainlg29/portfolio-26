@@ -1,0 +1,93 @@
+import type { Painter } from "@/consoles";
+import {
+  carriedBy,
+  type HardpointId,
+  type StoreKind,
+  storeOf,
+} from "../../hardpoints";
+import { type Arms, flyingSeat } from "../seat";
+import type { Box, Page } from "../tile";
+import { BODY_TOP, LABEL, paintLines } from "./lines";
+import { masterArmTile } from "./masterArm";
+import { ROWS } from "./stores";
+
+const PLACE = { x: 20, y: BODY_TOP, width: 62, height: 50, gap: 5 } as const;
+const LINES = { x: 372, width: 186 } as const;
+const ARM: Box = { x: 582, y: BODY_TOP, width: 118, height: 54 };
+const LOCK: Box = { x: 372, y: 176, width: 328, height: 10 };
+
+const paintPlace = (
+  painter: Painter,
+  { stores, weapon }: Readonly<Arms>,
+  id: HardpointId,
+  box: Box,
+): void => {
+  const kind = stores[id];
+  const isChosen = kind === weapon;
+  const middle = box.x + box.width / 2;
+
+  if (isChosen) painter.fillBox(box, "faint");
+  painter.outline(box, isChosen ? "bright" : kind ? "body" : "line");
+  painter.text(`${id.at(0)!.toUpperCase()}${id.at(-1)}`, middle, box.y + 14, {
+    ...LABEL,
+    align: "center",
+  });
+  painter.text(kind ? storeOf(kind).shortName : "–", middle, box.y + 34, {
+    size: 13,
+    isMono: true,
+    align: "center",
+    shade: isChosen ? "bright" : kind ? "body" : "dim",
+  });
+};
+
+const countOf = ({ stores }: Readonly<Arms>, kind: StoreKind): number =>
+  carriedBy(stores).filter((store) => store.kind === kind).length;
+
+const paintArms = (painter: Painter, arms: Readonly<Arms>): void => {
+  const { weapon, rounds, flares, lockShare, isBayOpen } = arms;
+
+  for (const [row, ids] of ROWS.entries()) {
+    for (const [column, id] of ids.entries()) {
+      paintPlace(painter, arms, id, {
+        x: PLACE.x + column * (PLACE.width + PLACE.gap),
+        y: PLACE.y + row * (PLACE.height + PLACE.gap),
+        width: PLACE.width,
+        height: PLACE.height,
+      });
+    }
+  }
+  paintLines(
+    painter,
+    LINES,
+    [
+      ["Weapon", storeOf(weapon).shortName],
+      ["Left", `${countOf(arms, weapon)}`],
+      ["Gun", `${rounds} rounds`],
+      ["Flares", `${flares}`],
+      ["Weapon bay", isBayOpen ? "Open" : "Shut"],
+    ],
+    BODY_TOP + 6,
+  );
+  painter.text(
+    lockShare >= 1 ? "SEEKER LOCKED" : "SEEKER",
+    LOCK.x,
+    LOCK.y - 12,
+    { ...LABEL, shade: lockShare >= 1 ? "bright" : "dim" },
+  );
+  painter.outline(LOCK, "dim");
+  painter.fillBox(
+    { ...LOCK, width: LOCK.width * Math.min(lockShare, 1) },
+    lockShare >= 1 ? "bright" : "body",
+  );
+};
+
+/** What is left to use in the air, where nothing is hung any more. */
+export const flyingStoresPage: Page = {
+  live: { milliseconds: 250, part: null, wholeEvery: 1 },
+  tiles: () => [masterArmTile(ARM)],
+  paint: (painter) => {
+    const seat = flyingSeat();
+
+    if (seat) paintArms(painter, seat.readArms());
+  },
+};

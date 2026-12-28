@@ -3,17 +3,21 @@
 import numpy
 from scipy import ndimage
 
-from . import place
+from . import place, sources
 
 # How far light that comes from the whole sky evens out the slopes: 0 is none
 SKY_LIGHT = 0.75
 LEAST_LIGHT = 0.35
+# How far out the coast's own colours go on under the sea, before the mean one
+SPREADS_METERS = 400
 
 
-def _enlarge(corners, pixels):
-    """The heights at the corners, in the middle of each pixel."""
-    along = (numpy.arange(pixels) + 0.5) / pixels * (corners.shape[0] - 1)
-    return ndimage.map_coordinates(corners.astype(float), numpy.meshgrid(along, along, indexing="ij"), order=1)
+def _enlarge(corners, pixels, rows, columns):
+    """The heights at the corners, in the middle of each pixel of a part of the picture."""
+    along = [
+        (numpy.arange(part.start, part.stop) + 0.5) / pixels * (corners.shape[0] - 1) for part in (rows, columns)
+    ]
+    return ndimage.map_coordinates(corners.astype(numpy.float32), numpy.meshgrid(*along, indexing="ij"), order=1)
 
 
 def _sunlight(meters, pixel_meters):
@@ -28,20 +32,60 @@ def _sunlight(meters, pixel_meters):
     return numpy.maximum(light, LEAST_LIGHT)
 
 
-def paint(reflectance, corners, square):
-    """What the ground itself sends back, as the screen has it: 0 to 255. The sea is another's to draw: the coast goes on under it."""
-    pixels = reflectance.shape[-1]
-    meters = _enlarge(corners, pixels)
+def _encode(color):
+    """As the screen has it: 0 to 255."""
+    encoded = numpy.where(color <= 0.0031308, color * 12.92, 1.055 * numpy.maximum(color, 0) ** (1 / 2.4) - 0.055)
+    return numpy.round(encoded * 255).astype(numpy.uint8)
+
+
+def _bare(corners, square, pixels, rows, columns):
+    """A part of the picture without the sun that was on it, and where the sea is in it."""
+    meters = _enlarge(corners, pixels, rows, columns)
     light = _sunlight(numpy.maximum(meters, 0), square.half_meters * 2 / pixels).astype(numpy.float32)
-    color = reflectance.astype(numpy.float32) / light
-    del light
-    is_sea = meters <= 0
-    nearest = ndimage.distance_transform_edt(is_sea, return_distances=False, return_indices=True)
-    color = color[:, nearest[0], nearest[1]]
-    # No neighbours to speak of far out at sea, and nothing to pay for there
-    distance = ndimage.distance_transform_edt(is_sea) * square.half_meters * 2 / pixels
-    plain = color[:, ~is_sea].mean(axis=1)[:, None, None]
-    share = numpy.clip(distance / 400, 0, 1).astype(numpy.float32)
-    color = numpy.clip(color * (1 - share) + plain.astype(numpy.float32) * share, 0, 1)
-    encoded = numpy.where(color <= 0.0031308, color * 12.92, 1.055 * color ** (1 / 2.4) - 0.055)
-    return numpy.moveaxis(numpy.round(encoded * 255).astype(numpy.uint8), 0, -1)
+    return sources.read_picture(square, pixels, rows, columns) / light, meters <= 0
+
+
+def mean_color(corners, square):
+    """What all of the land is on the whole, for where there is none."""
+    whole = slice(0, sources.MOST_PIXELS)
+    color, is_sea = _bare(corners, square, sources.MOST_PIXELS, whole, whole)
+    return color[:, ~is_sea].mean(axis=1)[:, None, None]
+
+
+def paint(corners, square, pixels, plain):
+    """
+    What the ground itself sends back, as the screen has it, `pixels` a side. It is made part by part: all of the
+    island at once is more than a computer holds. The sea is another's to draw: the coast goes on under it.
+    """
+    pixel_meters = square.half_meters * 2 / pixels
+    margin = int(numpy.ceil(SPREADS_METERS / pixel_meters)) + 1
+    side = sources.MOST_PIXELS - 2 * margin
+    cells = pixels / (corners.shape[0] - 1)
+    picture = numpy.empty((pixels, pixels, 3), numpy.uint8)
+    picture[:] = _encode(plain)[:, 0, 0]
+    for row in range(0, pixels, side):
+        for column in range(0, pixels, side):
+            rows, columns = (
+                slice(max(start - margin, 0), min(start + side + margin, pixels)) for start in (row, column)
+            )
+            around = [slice(int(part.start / cells), int(numpy.ceil(part.stop / cells)) + 1) for part in (rows, columns)]
+            # Out at sea there is nothing to fetch
+            if corners[tuple(around)].max() > 0:
+                part = _paint_part(corners, square, pixels, rows, columns, plain)
+                inner = [slice(start, min(start + side, pixels)) for start in (row, column)]
+                picture[tuple(inner)] = part[
+                    inner[0].start - rows.start : inner[0].stop - rows.start,
+                    inner[1].start - columns.start : inner[1].stop - columns.start,
+                ]
+    return picture
+
+
+def _paint_part(corners, square, pixels, rows, columns, plain):
+    color, is_sea = _bare(corners, square, pixels, rows, columns)
+    if is_sea.any() and not is_sea.all():
+        distance, nearest = ndimage.distance_transform_edt(is_sea, return_indices=True)
+        share = numpy.clip(distance * square.half_meters * 2 / pixels / SPREADS_METERS, 0, 1).astype(numpy.float32)
+        color = color[:, nearest[0], nearest[1]] * (1 - share) + plain.astype(numpy.float32) * share
+    elif is_sea.all():
+        color = numpy.broadcast_to(plain, color.shape)
+    return numpy.moveaxis(_encode(numpy.clip(color, 0, 1)), 0, -1)

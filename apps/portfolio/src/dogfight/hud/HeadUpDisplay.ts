@@ -1,7 +1,9 @@
 import type { PerspectiveCamera } from "three";
+import { isCalm as askIsCalm } from "@/scene/isCalm";
 import type { Combat } from "../combat/Combat";
+import { systemOf } from "../combat/parts";
 import { useDogfight } from "../combat/useDogfight";
-import { HitMark } from "./HitMark";
+import { Flicker } from "./Flicker";
 import { HoldSign } from "./HoldSign";
 import { paintFight } from "./paintFight";
 import { paintFlight } from "./paintFlight";
@@ -17,21 +19,24 @@ const MOST_PIXEL_RATIO = 2;
  */
 export class HeadUpDisplay {
   protected readonly _combat: Combat;
+  protected readonly _isCalm: boolean;
   protected readonly _strain = new Strain();
-  protected readonly _hitMark = new HitMark();
+  protected readonly _flicker = new Flicker();
   protected readonly _holdSign = new HoldSign();
   protected _scope: Scope | null = null;
   protected _worn: Scope | null = null;
 
-  constructor(combat: Combat) {
+  /** @param isCalm Whether the visitor asked for less movement */
+  constructor(combat: Combat, isCalm = askIsCalm()) {
     this._combat = combat;
+    this._isCalm = isCalm;
   }
 
-  /** Listens to the fight. Returns how to stop. */
+  /** Listens for what strikes the visitor's jet. Returns how to stop. */
   connect(): () => void {
-    return this._combat.onEvent((event, { side }) =>
-      this._hitMark.take(event, side),
-    );
+    return this._combat.onEvent((event, { side }) => {
+      if (event.type === "hit" && event.on === side) this._flicker.strike();
+    });
   }
 
   /** Draws on a canvas from now on, or on none. */
@@ -61,7 +66,7 @@ export class HeadUpDisplay {
     scope.begin(camera, Math.min(devicePixelRatio, MOST_PIXEL_RATIO));
     if (stage !== "fight" || !combat.view) {
       strain.reset();
-      this._hitMark.reset();
+      this._flicker.reset();
       this._holdSign.reset();
 
       return;
@@ -70,12 +75,16 @@ export class HeadUpDisplay {
     strain.advance(combat.own.loadFactor, seconds);
     // Before a head it is round, and wider than the visor
     if (!this._worn) strain.paint(scope);
+    this._flicker.advance(seconds);
+    if (!this._isCalm) {
+      scope.context.globalAlpha = this._flicker.strengthOf(
+        systemOf(combat.view.you.damage, "avionics"),
+      );
+    }
     paintFlight(scope, combat);
-    paintFight(scope, combat, combat.view);
-    if (combat.view.foe) this._hitMark.watch(combat.view.foe.airframe);
+    paintFight(scope, combat, this._isCalm);
     this._holdSign.advance(combat.view, seconds);
     this._holdSign.paint(scope, combat.view);
-    this._hitMark.advance(seconds);
-    this._hitMark.paint(scope, combat);
+    scope.context.globalAlpha = 1;
   }
 }

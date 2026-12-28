@@ -14,6 +14,7 @@ import {
 } from "../../sensors";
 import { press } from "../actions";
 import { isRadarOn, readTracks } from "../readTracks";
+import { flyingSeat } from "../seat";
 import type { Box, Tile } from "../tile";
 import { say } from "../useCockpit";
 import { LABEL } from "./lines";
@@ -35,12 +36,14 @@ export const inKilometers = (meters: number): string =>
 export const inThreeFigures = (degrees: number): string =>
   `${((Math.round(degrees) % 360) + 360) % 360}`.padStart(3, "0");
 
-/** Says what kind of picture it is: SIM for what is not there. */
+/** Says what kind of picture it is: SIM for what is not there, as in no fight. */
 export const paintExercise = (
   painter: Painter,
   { x, y }: Point,
   words = "SIM",
 ): void => {
+  if (flyingSeat()) return;
+
   const width = painter.measure(words, { size: 9, isMono: true }) + 10;
 
   painter.outline({ x, y: y - 7, width, height: 14 }, "dim");
@@ -48,6 +51,9 @@ export const paintExercise = (
 };
 
 /** The radar's own button, on the screen as on the console. */
+export const radarTiles = (): readonly Tile[] =>
+  flyingSeat() ? [] : [radarTile()];
+
 export const radarTile = (): Tile => {
   const value = isRadarOn() ? "ON" : "STBY";
 
@@ -191,7 +197,11 @@ const toggleLock = (): void => {
   } else say("Radar: nothing to lock on");
 };
 
-export const lockTile = (box: Box): Tile => {
+/** None in the air, where the seeker locks by itself on what it is held on. */
+export const lockTiles = (box: Box): readonly Tile[] =>
+  flyingSeat() ? [] : [lockTile(box)];
+
+const lockTile = (box: Box): Tile => {
   const locked = lockedTrack();
 
   return {

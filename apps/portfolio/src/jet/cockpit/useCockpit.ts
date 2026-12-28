@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { HardpointId } from "../hardpoints";
 import type { ControlId } from "./controlRow";
+import { flyingSeat } from "./seat";
 
 /** What the wide screen shows: all of it at once, or one part of it large. */
 export type PageId =
@@ -27,6 +28,20 @@ export const PAGES: readonly PageId[] = [
   "lights",
   "dogfight",
 ];
+
+/** In the air: nothing of the ground, nor of what is set up on it. */
+const FLYING_PAGES: readonly PageId[] = [
+  "tactical",
+  "radar",
+  "defence",
+  "stores",
+  "systems",
+  "lights",
+];
+
+/** The pages there are now. */
+export const pagesShown = (): readonly PageId[] =>
+  flyingSeat() ? FLYING_PAGES : PAGES;
 
 /** What the small one shows. */
 export type SmallPageId = "horizon" | "menu" | "weapons" | "systems" | "entry";

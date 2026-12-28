@@ -307,13 +307,18 @@ reader.
 
 - The way back, the sound and, at the desk, the text version are buttons that
   are seen.
+- Beside them, "Fullscreen" gives the page the whole screen (`shell/fullscreen.ts`),
+  as in the dogfight's menus and over a fight flown by touch. In the hangar's frame
+  it is the hangar that goes fullscreen, and the fight with it. An iPhone lets no
+  page do so: there a line says that the Home Screen opens it without bars, hence
+  `hangar.webmanifest`. A headset is not offered it.
 - `keys.ts` is the table of each place's hidden buttons. A press on one does what
   a press on its thing does. They are buttons and not links, as Safari's Tab goes
   past links. A console, the bench and the cockpit have hidden buttons of their
   own for what they hold, so there the table only has the ways out.
 - While a button has the focus, its thing is outlined and named. One that stands
-  for no thing, such as the text version, shows itself. The mouse gets the same
-  outline, and a first visitor sees each drawn once (`useFirstCue`), but for who
+  for no thing, such as the text version, shows itself. The mouse, or a headset's
+  ray, gets the same outline, and a first visitor sees each drawn once (`useFirstCue`), but for who
   asked for less motion.
 - An outline is an SVG path over the canvas: it has no shader, is a hair wide at
   any distance, and costs nothing while nothing is outlined. Whoever has the
@@ -501,12 +506,18 @@ README has the protocol.
 | `replay`  | The last seconds of a fight, recorded and shown again from outside         |
 | `scene`   | Sky, sea, jets, missiles, and what they leave in the air                   |
 | `clouds`  | earthkit's clouds, drawn without an earthkit globe                         |
-| `hud`     | The head-up display, and what the load does to the eyes                    |
+| `hud`     | The head-up display, its cautions, and what the load does to the eyes      |
 | `sound`   | The engines, the air, the gun and the tones                                |
 | `menu`    | The pages laid over it                                                     |
 | `notices` | Being told of who looks for a fight, with the page closed too              |
 | `vr`      | The seat, the visor, the hands and the menu for who wears a Meta Quest     |
 
+- There are two battles, chosen in the lobby (`BattleChoice`) for ranked fights,
+  invitations and training alike. A dogfight begins within sight, in an arena of
+  12 km, with fire held until the jets have passed each other. BVR, beyond visual
+  range, begins 80 km apart in one of 60 km, with radar and long range missiles,
+  and anybody may fire from the start. Who joins by a code gets the host's
+  battle, and the playground is a dogfight. The arena's size comes with `matched`.
 - The jet answers at once. `OwnJet` flies it by the server's own rules, compiled
   from `crates/page`, and each view from the server puts it right: what was held
   since is flown again from there. The two agree to the last bit, so a slow line
@@ -519,7 +530,7 @@ README has the protocol.
   bay stands open come with each view: the bay is opened by the model's own clip,
   and `OtherStores` draws the stores.
 - Sounds outside come from their side of the pilot's head (`bearingOf`).
-- The land is the Gulf of Porto, in Corsica. Its heights come inside `rules.wasm`,
+- The land is all of Corsica, and jets meet over the Gulf of Porto. Its heights come inside `rules.wasm`,
   so that what is drawn is what one flies into: `Rules.readGround` for all of it,
   and `Rules.groundHeight` for a place. `tools/ground` makes them and the tiles,
   and says what licence they are under: the notice in the lobby has to stay.
@@ -557,6 +568,11 @@ README has the protocol.
   in a replay. The vapour is only particles on phones, for which the other is too
   much, and over one's own wings from the seat, where it would fill the picture.
   Guns, sparks, blasts and the smoke of missiles are `Particles`.
+- What a damaged jet gives off is in `outlets.ts`: dark smoke only from a fire, a faint haze
+  from an engine that is failing, pale vapour from a leaking tank, and nothing from holes.
+- Nothing says what was hit, on either jet. The pilot has how the jet flies, a jolt
+  (`Jolt`), the buffet of what is torn (`buffet.ts`), a rough engine, and the cockpit's
+  own cautions (`cautions.ts`, with the tones of `Annunciator`).
 - The scene draws a `ShownFight`, and does not know whether it is on. `Theatre`
   gives it the fight, or once a jet was lost `Replay`: the last nine seconds as
   `Recording` kept them, with the same smoke and fire set off again, slower round
@@ -570,7 +586,7 @@ README has the protocol.
   picture. The two talk by `deck/protocol.ts` only. The page says `ready` to the
   server once it is shown, and a picture out of sight draws nothing. A phone or a
   headset has no memory for both: it goes to the page itself, and carries what was
-  asked for in the address (`?wish=`).
+  asked for in the address (`?wish=`, with `bvr-` before it for BVR).
 - Training is a whole fight in the page (`TrainingLine`): no server is needed. The playground
   is flown the same way, with a target that never shoots, or none (`crates/README.md`).
 - `Notices` subscribes the browser, which keeps it, and tells the server at each
@@ -600,13 +616,16 @@ At first it is as below. The mouse's buttons and its wheel are free.
 | Gun                       | Space                          | A                      |
 | Launch                    | Enter or C                     | B                      |
 | Flares                    | X                              | X                      |
+| Chaff, against radars     | G                              |                        |
+| Radar on or silent        | T                              |                        |
 | Other missile             | Z                              | Right stick pressed, ↑ |
 | Look at the other jet     | V                              | Y                      |
 | Look ahead                | B, or a double click           |                        |
 | Menu                      | Escape                         | Start                  |
 
 On a screen that is touched there are a stick, a lever and buttons, and a drag
-elsewhere turns the head.
+elsewhere pulls the picture along, up and down as sideways, as in the hangar's
+cockpit.
 
 A mouse only looks round (`MouseLook`): a click in a fight gives it to the
 picture (pointer lock), and it then turns the head as it moves, without a button
@@ -633,6 +652,10 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
   had WebXR for WebGL for years, and for WebGPU only just.
 - `VrFlight` opens and ends the session. While it is on, the headset's own frames
   drive the scene, and React Three Fiber's loop stands still.
+- The headset stops the window's own frames meanwhile, and shows black until it is
+  given a picture. Three waits for its shaders by those frames, and the land for
+  its tiles, so `keepWindowFrames` has them go on by a clock. An emulator in a
+  desktop browser stops nothing, and does not show what waits for ever.
 - `VrCockpit` puts the visitor's head where the pilot's is, whatever the height of
   their chair. The head is only ever moved by the visitor: no shaking, no sinking
   under load, no look at the other jet, and no replay from outside.

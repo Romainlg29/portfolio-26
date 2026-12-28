@@ -1,0 +1,43 @@
+import type { SoundName } from "./heardOf";
+
+/** Noise that dies away, duller as it goes. */
+export type Burst = Readonly<{
+  hertz: number;
+  seconds: number;
+  level: number;
+}>;
+
+/** What a sound is made of. */
+export type Strike = Readonly<{
+  bursts: readonly Burst[];
+  /** The airframe's own ring, as metal has it: tones that fit no chord */
+  ring?: Readonly<{
+    hertz: readonly number[];
+    seconds: number;
+    level: number;
+  }>;
+}>;
+
+export const STRIKES: Readonly<Record<SoundName, Strike>> = {
+  launch: { bursts: [{ hertz: 900, seconds: 1.5, level: 0.7 }] },
+  farLaunch: { bursts: [{ hertz: 900, seconds: 1.5, level: 0.7 }] },
+  flare: { bursts: [{ hertz: 380, seconds: 0.16, level: 0.6 }] },
+  /** A cannon round into the visitor's own jet: a crack, and a knock */
+  round: {
+    bursts: [
+      { hertz: 2200, seconds: 0.05, level: 0.6 },
+      { hertz: 190, seconds: 0.25, level: 0.9 },
+    ],
+    ring: { hertz: [430, 1130, 1870], seconds: 0.18, level: 0.05 },
+  },
+  /** A missile that bursts beside it: splinters, and a blow that stays */
+  missile: {
+    bursts: [
+      { hertz: 1500, seconds: 0.25, level: 0.8 },
+      { hertz: 110, seconds: 1.5, level: 1.5 },
+    ],
+    ring: { hertz: [170, 390, 910], seconds: 0.7, level: 0.09 },
+  },
+  /** Far off, and dull */
+  boom: { bursts: [{ hertz: 100, seconds: 1.8, level: 0.9 }] },
+};
