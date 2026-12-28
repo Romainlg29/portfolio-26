@@ -4,6 +4,7 @@ import {
   describeGroupEnding,
   describeStanding,
   TITLES,
+  WATCHED_TITLE,
 } from "../../menu/endings";
 import {
   type Ended,
@@ -59,10 +60,35 @@ const inOrder = (standings: readonly Standing[]): readonly Standing[] => {
   });
 };
 
-/** After a fight among many: how each has done, the best first. */
+/** For one who only watched. The best side has more in the air, or less damage. */
+const describeWinner = (
+  standings: readonly Standing[],
+  teams: readonly Side[],
+): string => {
+  const [best, next] = [...standingOfTeams(standings)].map(([side, sum]) => ({
+    side,
+    ...sum,
+  }));
+
+  if (!best || best.flying === 0) return "Nobody is left in the air.";
+  if (next?.flying === best.flying && next.damageTaken === best.damageTaken) {
+    return "Time is up, and nobody is ahead.";
+  }
+
+  const team = teams.indexOf(best.side);
+  const name =
+    team < 0 ? callsignOf(SIDES.indexOf(best.side)) : `Team ${team + 1}`;
+
+  return `${name ?? "The last jet"} has won.`;
+};
+
+/**
+ * After a fight among many: how each has done, the best first.
+ * @param own The visitor's jet, or null for one who only watched
+ */
 export const readStandings = (
   result: Ended,
-  own: Side,
+  own: Side | null,
   keys: readonly LiveKey[],
 ): LivePage => {
   const standings = inOrder(result.standings ?? []);
@@ -79,8 +105,12 @@ export const readStandings = (
   };
 
   return {
-    title: TITLES[result.score],
-    lines: [describeGroupEnding(result, own)],
+    title: own === null ? WATCHED_TITLE : TITLES[result.score],
+    lines: [
+      own === null
+        ? describeWinner(standings, teams)
+        : describeGroupEnding(result, own),
+    ],
     entries: standings.map((standing, index) => entryOf(standing, index)),
     groups: [{ columns: keys.length, keys }],
   };

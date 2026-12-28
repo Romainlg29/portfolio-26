@@ -32,6 +32,7 @@ export type PilotMessage =
   | { type: "join"; code: string; loadout: Loadout }
   | ({ type: "openRoom"; loadout: Loadout } & RoomTerms)
   | { type: "enterRoom"; code: string; loadout: Loadout }
+  | { type: "watchRoom"; code: string }
   | { type: "chooseTeam"; team: number }
   | { type: "subscribe"; endpoint: string; frequency?: Frequency }
   | { type: "unsubscribe"; endpoint: string }

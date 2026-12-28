@@ -279,6 +279,36 @@ impl Fight {
         }
     }
 
+    /// What somebody sees who flies none of the jets, and only watches: all of them, and every
+    /// missile. As its first jet is among the others too, `you` stands for nothing.
+    pub fn view_from_outside(&self) -> View {
+        let others = self.flying().map(|side| OtherJet {
+            id: side as u32,
+            is_friend: false,
+            jet: self.seen_jet(side, Sight::default()),
+        });
+        let missiles = self.missiles.iter().map(|missile| SeenMissile {
+            id: missile.id,
+            kind: missile.kind,
+            is_yours: false,
+            is_friend: false,
+            is_guided: None,
+            target: None,
+            is_burning: missile.is_burning(),
+            position: missile.position,
+            velocity: missile.velocity,
+        });
+
+        View {
+            foe: None,
+            others: others.collect(),
+            fallen: Some(Ending::Forfeited),
+            missiles: missiles.collect(),
+            sensors: Picture::default(),
+            ..self.view(Side::One)
+        }
+    }
+
     fn seen_jet(&self, side: Side, seen_by: Sight) -> SeenJet {
         let combatant = &self.combatants[side as usize];
 
@@ -401,6 +431,8 @@ fn rounded_attitude<S: Serializer>(attitude: &Quat, serializer: S) -> Result<S::
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::battle::Battle;
+    use crate::fight::{Entrant, Event};
 
     #[test]
     fn keeps_a_jet_that_nobody_sees_to_itself() {
@@ -421,5 +453,34 @@ mod tests {
         assert_eq!(seen["you"]["isTracked"], true, "both noses point at each other: {seen}");
         assert_eq!(seen["you"]["stores"]["bay-1"], "aam_long_range");
         assert!(seen.to_string().len() < 1600, "{}", seen.to_string().len());
+    }
+
+    #[test]
+    fn whoever_watches_from_outside_sees_all_there_is() {
+        let entrants = (0..4).map(|team| Entrant { loadout: Default::default(), team }).collect();
+        let mut fight = Fight::among(Battle::Dogfight, entrants, 1).unwrap();
+        fight.sides().for_each(|side| fight.be_ready(side));
+
+        while fight.view(Side::One).phase != PhaseName::Live {
+            fight.step();
+        }
+
+        let ids = |fight: &Fight| -> Vec<u32> {
+            fight.view_from_outside().others.iter().map(|other| other.id).collect()
+        };
+        assert_eq!(ids(&fight), [0, 1, 2, 3]);
+
+        fight.forfeit(Side::One);
+        fight.release_decoy(Side::Three);
+        assert_eq!(ids(&fight), [1, 2, 3], "one that is lost is no more to be seen");
+        let events = fight.take_all_events();
+        assert!(
+            matches!(
+                events[..],
+                [Event::Downed { side: Side::One, .. }, Event::DecoyReleased { by: Side::Three }]
+            ),
+            "{events:?}"
+        );
+        assert!(fight.take_all_events().is_empty());
     }
 }

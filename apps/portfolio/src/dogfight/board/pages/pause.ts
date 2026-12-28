@@ -29,8 +29,11 @@ const helmetKeys = (): readonly LiveKey[] => {
 export const readPause: ReadPage = ({ dogfight, isCompact, isWorn }) => {
   const state = useDogfight.getState();
   const isTraining = state.mode === "training";
+  const isWatching = state.watching !== null;
+  const leaveWords = isPlayground(state) ? "Stop flying" : "Give up";
 
-  const toHeadset = headsetKeys();
+  // Such a camera is not for one who wears it
+  const toHeadset = isWatching ? [] : headsetKeys();
 
   return {
     lines: isCompact
@@ -53,7 +56,7 @@ export const readPause: ReadPage = ({ dogfight, isCompact, isWorn }) => {
           },
           {
             id: "leave",
-            name: isPlayground(state) ? "Stop flying" : "Give up",
+            name: isWatching ? "Stop watching" : leaveWords,
             note: "Back to the menu",
             picture: "leave",
             press: () => dogfight.leaveFight(),

@@ -1,12 +1,12 @@
 //! Who is here, who waits, and who fights whom.
-use crate::arena::{Arena, Contender, Directive, FightId, Line, Seat};
+use crate::arena::{Arena, Contender, Directive, FightId, Line, MOST_WATCHERS, Seat, Stand};
 use crate::guard::Guard;
 use crate::news::News;
 use crate::notices::Notices;
 use crate::protocol::{Mode, Refusal, ToPilot};
 use crate::queue::{Queue, Ticket};
 use crate::records::{Pilot, PilotId, Records};
-use crate::rooms::{ListedRoom, Party, RoomError, Rooms, Terms};
+use crate::rooms::{ListedFight, Party, RoomError, Rooms, Terms};
 use crate::stakes::Stakes;
 use combat::arms::Arms;
 use combat::battle::Battle;
@@ -41,6 +41,14 @@ struct Invitation {
     sky: Sky,
 }
 
+/// The fight of a room that has begun, for whoever wants to watch it.
+struct Shown {
+    stand: Stand,
+    terms: Terms,
+    pilots: usize,
+    since: Instant,
+}
+
 #[derive(Default)]
 struct Hall {
     lines: HashMap<PilotId, Line>,
@@ -48,6 +56,10 @@ struct Hall {
     /// Open fights by their codes
     invitations: HashMap<String, Invitation>,
     rooms: Rooms,
+    /// Fights that are on, by the codes that their rooms had
+    shown: HashMap<String, Shown>,
+    /// Where those are who only watch
+    stands: HashMap<PilotId, Stand>,
     seats: HashMap<PilotId, Seat>,
     stakes: Stakes,
 }
@@ -124,7 +136,11 @@ impl Hall {
             let letter = |_| LETTERS[rand::random_range(0..LETTERS.len())] as char;
             let code: String = (0..CODE_LENGTH).map(letter).collect();
 
-            if !self.invitations.contains_key(&code) && !self.rooms.has(&code) {
+            let is_taken = self.invitations.contains_key(&code)
+                || self.rooms.has(&code)
+                || self.shown.contains_key(&code);
+
+            if !is_taken {
                 return code;
             }
         }
@@ -134,6 +150,17 @@ impl Hall {
         if let Some(training) = self.seats.remove(&pilot) {
             training.vacate();
         }
+    }
+
+    /// False for somebody who watched nothing.
+    fn stop_watching(&mut self, pilot: PilotId) -> bool {
+        let stand = self.stands.remove(&pilot);
+
+        if let Some(stand) = &stand {
+            stand.leave(pilot);
+        }
+
+        stand.is_some()
     }
 
     fn withdraw_invitation(&mut self, pilot: PilotId) {
@@ -219,6 +246,7 @@ impl Lobby {
 
         if let Some(old) = hall.lines.insert(pilot, line) {
             hall.stop_waiting(pilot);
+            hall.stop_watching(pilot);
             old.direct(Directive::Close(ToPilot::Refused { reason: Refusal::TakenOver }));
         }
     }
@@ -232,6 +260,7 @@ impl Lobby {
 
         hall.lines.remove(&pilot);
         hall.stop_waiting(pilot);
+        hall.stop_watching(pilot);
 
         if let Some(seat) = hall.seats.get(&pilot) {
             seat.detach(connection);
@@ -290,7 +319,7 @@ impl Lobby {
         };
         let contenders = vec![Contender::Pilot { pilot, line }, bot];
         let fight = self.new_fight(battle, sky, [loadout, Loadout::default()]);
-        self.start(&mut hall, Mode::Training, contenders, fight);
+        self.start(&mut hall, Mode::Training, contenders, fight, None);
 
         Ok(())
     }
@@ -312,7 +341,8 @@ impl Lobby {
     }
 
     /// Into the battle that the host has chosen, under their sky. The code of a room does
-    /// as well: whoever types one need not know which it is.
+    /// as well, also of one whose fight is on, to watch it: whoever types one need not know
+    /// which it is.
     pub fn join(&self, code: &str, pilot: Pilot, loadout: Loadout) -> Result<(), Refusal> {
         let code = code.trim().to_uppercase();
         let mut hall = self.hall();
@@ -320,6 +350,10 @@ impl Lobby {
         if hall.rooms.has(&code) {
             drop(hall);
             return self.enter_room(&code, pilot, loadout);
+        }
+        if hall.shown.contains_key(&code) {
+            drop(hall);
+            return self.watch_room(&code, pilot.id);
         }
 
         if hall.is_bound(pilot.id) {
@@ -380,6 +414,36 @@ impl Lobby {
         Ok(())
     }
 
+    /// Watches the fight that a room has begun. Nothing else can be done meanwhile.
+    pub fn watch_room(&self, code: &str, pilot: PilotId) -> Result<(), Refusal> {
+        let code = code.trim().to_uppercase();
+        let mut hall = self.hall();
+
+        if hall.is_bound(pilot) {
+            return Err(Refusal::AlreadyFighting);
+        }
+
+        let stand = hall.shown.get(&code).map(|shown| shown.stand.clone()).ok_or(Refusal::NoSuchCode)?;
+        let line = hall.lines.get(&pilot).cloned().ok_or(Refusal::Unavailable)?;
+        hall.stop_watching(pilot);
+
+        if hall.stands.values().filter(|other| other.fight == stand.fight).count() >= MOST_WATCHERS {
+            return Err(Refusal::RoomFull);
+        }
+
+        hall.stop_waiting(pilot);
+        hall.vacate_training(pilot);
+        stand.enter(pilot, line);
+        hall.stands.insert(pilot, stand);
+
+        Ok(())
+    }
+
+    /// False for somebody who watched nothing.
+    pub fn stop_watching(&self, pilot: PilotId) -> bool {
+        self.hall().stop_watching(pilot)
+    }
+
     pub fn choose_team(&self, pilot: PilotId, team: usize) {
         let mut hall = self.hall();
 
@@ -392,12 +456,29 @@ impl Lobby {
         self.hall().rooms.begin(pilot, Instant::now());
     }
 
-    pub fn list_rooms(&self) -> Vec<ListedRoom> {
-        self.hall().rooms.listed(Instant::now())
+    /// The public ones, those that wait and those whose fight is on.
+    pub fn list_rooms(&self) -> ToPilot {
+        let hall = self.hall();
+        let now = Instant::now();
+        let mut fights: Vec<_> = hall
+            .shown
+            .iter()
+            .filter(|(_, shown)| shown.terms.is_public)
+            .map(|(code, shown)| ListedFight {
+                code: code.clone(),
+                terms: shown.terms,
+                pilots: shown.pilots,
+                seconds: now.duration_since(shown.since).as_secs(),
+            })
+            .collect();
+        // Those with the most still to come first
+        fights.sort_by(|one, two| (one.seconds, &one.code).cmp(&(two.seconds, &two.code)));
+
+        ToPilot::Rooms { rooms: hall.rooms.listed(now), fights }
     }
 
     /// Has a room's pilots fight, with bots where there are none.
-    fn start_party(&self, hall: &mut Hall, Party { terms, seats }: Party) {
+    fn start_party(&self, hall: &mut Hall, Party { code, terms, seats }: Party) {
         let mut bots = 0;
         let (contenders, entrants): (Vec<_>, Vec<_>) = seats
             .into_iter()
@@ -430,7 +511,10 @@ impl Lobby {
                 hall.vacate_training(pilot.id);
             }
         }
-        self.start(hall, Mode::Room, contenders, self.prepare(fight, terms.sky));
+        let pilots = contenders.len() - bots;
+        let fight = self.prepare(fight, terms.sky);
+        let stand = self.start(hall, Mode::Room, contenders, fight, Some(code.clone()));
+        hall.shown.insert(code, Shown { stand, terms, pilots, since: Instant::now() });
     }
 
     /// Brings two who want the same battle into a fight, and out of whatever they did
@@ -451,10 +535,19 @@ impl Lobby {
             Contender::Pilot { pilot: one.pilot, line: line_one },
             Contender::Pilot { pilot: two.pilot, line: line_two },
         ];
-        self.start(hall, mode, contenders, self.new_fight(one.battle, sky, [one.loadout, two.loadout]));
+        let fight = self.new_fight(one.battle, sky, [one.loadout, two.loadout]);
+        self.start(hall, mode, contenders, fight, None);
     }
 
-    fn start(&self, hall: &mut Hall, mode: Mode, contenders: Vec<Contender>, fight: Fight) {
+    /// With a code, it can be watched by that.
+    fn start(
+        &self,
+        hall: &mut Hall,
+        mode: Mode,
+        contenders: Vec<Contender>,
+        fight: Fight,
+        code: Option<String>,
+    ) -> Stand {
         let pilots: Vec<_> = contenders
             .iter()
             .map(|contender| match contender {
@@ -462,16 +555,26 @@ impl Lobby {
                 Contender::Bot { .. } => None,
             })
             .collect();
-        let (arena, seats) = Arena::new(self.next_number(), mode, contenders, fight, self.clone());
+        let (arena, seats, stand) = Arena::new(self.next_number(), mode, contenders, fight, self.clone());
 
         for (pilot, seat) in pilots.into_iter().zip(seats) {
             if let Some((pilot, line)) = pilot {
+                hall.stop_watching(pilot);
                 line.direct(Directive::Seat(seat.clone()));
                 hall.seats.insert(pilot, seat);
             }
         }
 
-        tokio::spawn(arena.run());
+        tokio::spawn(arena.watched_by(code).run());
+
+        stand
+    }
+
+    /// Nobody can watch it any more.
+    pub fn close_stand(&self, fight: FightId) {
+        let mut hall = self.hall();
+        hall.shown.retain(|_, shown| shown.stand.fight != fight);
+        hall.stands.retain(|_, stand| stand.fight != fight);
     }
 
     pub fn close_fight(&self, fight: FightId, pilots: &[PilotId]) {

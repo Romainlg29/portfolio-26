@@ -665,9 +665,14 @@ README has the protocol.
   nearer to take over, or two would take turns.
 - Friends have a blue ring with their callsign and no other mark (`paintFriends`), and are
   blue on the tactical page. No key ever goes for one.
+- A room's fight that is on can be watched by who flies none of its jets: a public one from the
+  list, a private one by its code, and one's own again after giving up. The server sends
+  `matched` with `watching`, and from then on views of all jets.
 - Whoever is lost sees their own wreck for four seconds and then follows the others
-  (`Spectator`): the jet that is watched is put into the own seat, round which all is drawn,
-  and the missile key goes on to the next. Nobody sits in it, so there is no cockpit and no
+  (`Spectator`): the jet that is watched is put into the own seat, round which all is drawn.
+  For one who came to watch another jet has that seat, so the two change places. `WatchBar`
+  goes on to the next jet, or the next camera (`SpectatorCamera`, with those of the replay),
+  and so do the missile key and the key that looks at the foe. Nobody sits in it, so there is no cockpit and no
   sound of one. A headset goes back to the menu at once, as such a camera makes one sick.
 - A fight among many is not shown again at its end by itself: the debrief and the list of
   flights have it whole.
