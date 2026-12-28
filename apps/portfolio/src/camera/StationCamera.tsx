@@ -73,7 +73,10 @@ export const StationCamera: FC<{
       } else if (passage !== "stay" || !staging.aimAt(poseOf(framing))) {
         staging.leave();
         rig.flyTo(framing, passage === "cut" || isCameraStill());
-        useHeadset.getState().wearer?.standAt(viewOf(route, side));
+        // From page to page of a place its wearer stays as they stand
+        if (passage !== "stay") {
+          useHeadset.getState().wearer?.standAt(viewOf(route, side));
+        }
       }
       invalidate();
     });
