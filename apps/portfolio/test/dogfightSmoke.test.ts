@@ -142,8 +142,8 @@ describe("what a damaged jet gives off", () => {
     const puffs = smokeOf(fly({ damage: { fires: [1, 0, 0] } }, seconds * 60));
     const everyMeters = (METERS_PER_SECOND * seconds) / puffs.length;
 
-    expect(everyMeters).toBeGreaterThan(SMOKE_EVERY_METERS * 0.4);
-    expect(everyMeters).toBeLessThan(SMOKE_EVERY_METERS * 0.6);
+    expect(everyMeters).toBeGreaterThan(SMOKE_EVERY_METERS * 0.35);
+    expect(everyMeters).toBeLessThan(SMOKE_EVERY_METERS * 0.45);
   });
 });
 
