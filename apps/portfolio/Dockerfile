@@ -9,6 +9,10 @@ COPY apps/portfolio/package.json apps/portfolio/
 RUN pnpm install --frozen-lockfile --filter portfolio
 
 COPY apps/portfolio apps/portfolio
+# GitHub as it is now. When it does not answer, the site is built with the last
+# activity that .github/workflows/github-activity.yml committed
+RUN pnpm --filter portfolio content || echo "GitHub did not answer: its committed activity is used"
+
 # The dogfight's server. Without one the page only offers training
 ARG VITE_COMBAT_SERVER=""
 RUN VITE_COMBAT_SERVER="$VITE_COMBAT_SERVER" pnpm --filter portfolio build

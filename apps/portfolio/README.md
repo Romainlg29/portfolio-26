@@ -20,6 +20,12 @@ The image listens on port 80.
 `pnpm content` reads `GITHUB_TOKEN` when there is one. The token is never in
 the client: only the JSON it fetched is.
 
+The image fetches it too, at every build of the site's files. If GitHub does not
+answer, the committed file is used: the build does not fail for it. Every morning
+`github-activity.yml` commits a new one to `main`, which has the host build the
+site again, so what is shown is a day old at most. It can be run by hand from the
+repository's Actions.
+
 ## Where things are
 
 | Folder         | What it holds                                                       |
