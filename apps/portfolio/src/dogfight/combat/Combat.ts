@@ -16,6 +16,7 @@ import type {
 } from "../net/messages";
 import { HeadLook } from "./HeadLook";
 import { isFireHeld } from "./isFireHeld";
+import { INTERNAL_FUEL_KILOGRAMS } from "./startingFuel";
 import { NO_DAMAGE, WHOLE } from "./parts";
 import { ShownJet } from "./ShownFight";
 
@@ -63,6 +64,8 @@ export class Combat {
   isPlayground = false;
   /** Which kind of fight it is */
   battle: Battle = "dogfight";
+  /** The fuel the visitor's jet began with, its tanks too: a full gauge */
+  fullFuelKilograms = INTERNAL_FUEL_KILOGRAMS.dogfight;
   /** Targets brought down in the playground */
   downed = 0;
   /** The last word of the server, or null before the first */
@@ -116,6 +119,7 @@ export class Combat {
     this.arenaMeters = arenaMeters;
     this.isPlayground = matched.isPlayground === true;
     this.battle = matched.battle;
+    this.fullFuelKilograms = INTERNAL_FUEL_KILOGRAMS[matched.battle];
     this.downed = 0;
     this.view = null;
     this.own.reset();
@@ -156,6 +160,10 @@ export class Combat {
     const beforeSeconds = this._aheadSeconds(share);
 
     this.view = view;
+    this.fullFuelKilograms = Math.max(
+      this.fullFuelKilograms,
+      view.you.fuelKilograms,
+    );
     this._hang(view.you.stores);
     this.own.correct(view);
     this._see(view, { beforeSeconds, seconds: this._aheadSeconds(share) });

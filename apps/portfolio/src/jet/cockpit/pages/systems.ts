@@ -17,13 +17,15 @@ import { readTrim } from "../trim";
 import { isOn, say, useCockpit } from "../useCockpit";
 import { BODY_TOP, type Column, LABEL, paintGauge, paintLines } from "./lines";
 
-const fuelGauge = () => {
-  const kilograms = flyingSeat()?.readFuelKilograms() ?? FULL_FUEL_KILOGRAMS;
+export const fuelGauge = () => {
+  const seat = flyingSeat();
+  const full = seat?.readFullFuelKilograms() ?? FULL_FUEL_KILOGRAMS;
+  const kilograms = seat?.readFuelKilograms() ?? full;
 
   return {
     label: "FUEL",
     value: `${inFuelKilograms(kilograms)} KG`,
-    share: Math.min(Math.max(kilograms / FULL_FUEL_KILOGRAMS, 0), 1),
+    share: Math.min(Math.max(kilograms / full, 0), 1),
   };
 };
 

@@ -122,6 +122,8 @@ export class CombatSeat implements FlyingSeat {
 
   readonly readFuelKilograms = (): number => this._combat.own.fuelKilograms;
 
+  readonly readFullFuelKilograms = (): number => this._combat.fullFuelKilograms;
+
   readonly readIsLimiterOff = (): boolean =>
     this._combat.input.controls.isLimiterOff;
 

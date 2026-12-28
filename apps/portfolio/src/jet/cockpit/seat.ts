@@ -74,6 +74,8 @@ export type FlyingSeat = {
    */
   toggleBrake: () => boolean;
   readFuelKilograms: () => number;
+  /** What it took off with, which fills the gauge */
+  readFullFuelKilograms: () => number;
   /** Whether the stick may take the wings past the angle they stall at */
   readIsLimiterOff: () => boolean;
   /** The seconds left to turn back into the fight, or null inside of it */
