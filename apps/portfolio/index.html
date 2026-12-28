@@ -27,6 +27,16 @@
     <link rel="stylesheet" href="/src/shell/loading.css" />
     <link rel="stylesheet" href="/src/document/dossier.css" />
 
+    <script>
+      // From one page to the next a headset goes on in VR, if it is asked at once
+      navigator.xr?.addEventListener("sessiongranted", () => {
+        window.grantedVr = navigator.xr.requestSession("immersive-vr", {
+          optionalFeatures: ["layers", "hand-tracking"],
+        });
+        // Whoever takes it is told
+        window.grantedVr.catch(() => {});
+      });
+    </script>
     <!-- Which view to show, before the first paint: the text without scripts -->
     <script>
       {

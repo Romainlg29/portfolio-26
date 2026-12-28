@@ -29,7 +29,10 @@ export const Headset: FC = () => {
 
         signal.addEventListener("abort", () => visit.dispose());
         useHeadset.setState({ enter: () => visit.enter() });
-        if (takeGrant()) void visit.enter();
+
+        const session = await takeGrant();
+
+        if (session) void visit.enter(session);
       } catch (error) {
         // The page goes on without it
         console.warn("VR did not load.", error);

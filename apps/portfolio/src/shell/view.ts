@@ -1,3 +1,4 @@
+import { dropGrant } from "@/headset/granted";
 import { record } from "@/stats/record";
 import { isMissingCode, reloadOutdated } from "./outdated";
 import { showTextOf } from "./pageText";
@@ -64,6 +65,7 @@ export const showView = async (view: View): Promise<void> => {
   record("view", { view });
 
   if (view === "text") {
+    void dropGrant();
     await showText();
 
     return;

@@ -46,16 +46,21 @@ export class HangarVisit {
     this._reflection = reflection;
   }
 
-  /** Has to be called by a press: a browser asks for one. */
-  async enter(): Promise<void> {
+  /**
+   * Has to be called by a press: a browser asks for one.
+   * @param granted The session of the page before, which needs none
+   */
+  async enter(granted?: XRSession): Promise<void> {
     if (useHeadset.getState().isOpen) return;
 
     useHeadset.setState({ isOpen: true, hasFailed: false });
     this._restoreFrames = keepWindowFrames();
     try {
-      const session = await navigator.xr!.requestSession("immersive-vr", {
-        optionalFeatures: ["layers", "hand-tracking"],
-      });
+      const session =
+        granted ??
+        (await navigator.xr!.requestSession("immersive-vr", {
+          optionalFeatures: ["layers", "hand-tracking"],
+        }));
 
       this._session = session;
       session.addEventListener("end", this._leave, { once: true });

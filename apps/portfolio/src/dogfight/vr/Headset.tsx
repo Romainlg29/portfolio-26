@@ -27,7 +27,10 @@ export const Headset: FC<HeadsetProps> = ({ dogfight, display }) => {
 
         signal.addEventListener("abort", () => flight.dispose());
         useVr.setState({ enter: () => flight.enter() });
-        if (takeGrant()) void flight.enter();
+
+        const session = await takeGrant();
+
+        if (session) void flight.enter(session);
       } catch (error) {
         // The page goes on without it
         console.warn("VR did not load.", error);
