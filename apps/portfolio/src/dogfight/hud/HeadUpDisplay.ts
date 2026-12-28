@@ -26,7 +26,7 @@ const ASIDE_RADIANS = MathUtils.degToRad(30);
 /** And looks ahead again only here, or a head held still would flicker. */
 const AHEAD_RADIANS = MathUtils.degToRad(26);
 const SMOOTHS_SECONDS = 0.5;
-/** How long the first mark of a fight takes to close in on its jet. */
+/** How long the mark of a new target takes to close in on its jet. */
 const MARKS_SECONDS = 0.7;
 
 const nose = new Vector3();
@@ -51,7 +51,8 @@ export class HeadUpDisplay {
   /** The speed when last looked, or null at the start of a fight */
   protected _speed: number | null = null;
   protected _acceleration = 0;
-  /** Since there was a target for the first time in this fight */
+  /** Whom the pilot goes for, and since when */
+  protected _markedId: number | null = null;
   protected _markedSeconds = 0;
 
   /** @param isCalm Whether the visitor asked for less movement */
@@ -153,7 +154,7 @@ export class HeadUpDisplay {
     const situation = readSituation(combat, view);
     const { isMarking } = useHelmet.getState();
 
-    if (situation.target) this._markedSeconds += seconds;
+    if (situation.target) this._mark(situation.target.id, seconds);
 
     paintFlight(
       scope,
@@ -175,6 +176,14 @@ export class HeadUpDisplay {
     this._paintModes(scope);
   }
 
+  protected _mark(id: number | null, seconds: number): void {
+    if (id !== this._markedId) {
+      this._markedId = id;
+      this._markedSeconds = 0;
+    }
+    this._markedSeconds += seconds;
+  }
+
   protected _reset(): void {
     this._strain.reset();
     this._flicker.reset();
@@ -182,6 +191,7 @@ export class HeadUpDisplay {
     this._isAside = false;
     this._speed = null;
     this._acceleration = 0;
+    this._markedId = null;
     this._markedSeconds = 0;
     resetHelmet();
   }

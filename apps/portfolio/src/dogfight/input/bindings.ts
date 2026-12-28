@@ -18,6 +18,8 @@ export const commands = [
   "toggleBrake",
   "toggleMasterArm",
   "lock",
+  "nextTarget",
+  "nearestTarget",
   "lookAtFoe",
   "centerLook",
   "toggleLimiter",
@@ -103,6 +105,9 @@ export const defaultBindings: Bindings = {
   toggleBrake: ["KeyH"],
   toggleMasterArm: ["KeyM"],
   lock: ["KeyP", "Mouse1"],
+  // The first is under the right hand, the other beside the 1 under the left
+  nextTarget: ["Comma", "Backquote"],
+  nearestTarget: ["Long+Comma", "Long+Backquote"],
   lookAtFoe: ["KeyV"],
   centerLook: ["KeyB"],
   toggleLimiter: ["KeyL"],

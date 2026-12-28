@@ -24,13 +24,13 @@ const ACTIONS: readonly Button[] = [
   { button: 2, action: "releaseDecoy" },
   { button: 3, action: "lookAtFoe", held: "watchMissile" },
   { button: 8, action: "toggleLimiter", held: "putOutFire" },
-  { button: 9, action: "openMenu" },
+  { button: 9, action: "openMenu", held: "nextPage" },
   { button: 10, action: "toggleBrake" },
   // Held, it zooms
   { button: ZOOM, action: "lock", isTap: true },
   { button: 12, action: "switchWeapon", held: "seeThrough" },
   { button: 13, action: "releaseChaff" },
-  { button: 14, action: "nextPage", held: "nextCamera" },
+  { button: 14, action: "nextTarget", held: "nextCamera" },
   { button: 15, action: "switchRadar", held: "helmetMarks" },
 ];
 const AXES = { roll: 0, pitch: 1, lookRight: 2, lookUp: 3 } as const;

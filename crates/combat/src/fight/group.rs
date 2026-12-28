@@ -510,6 +510,27 @@ mod tests {
     }
 
     #[test]
+    fn the_helmet_goes_over_to_another_one_that_is_looked_at() {
+        let mut fight = live(&[0, 1, 2]);
+        let places = [(1, 4_000.0, -1_500.0), (2, 4_000.0, 1_500.0)];
+        put_ahead(&mut fight, &places);
+        run(&mut fight, 0.1);
+        let press = |fight: &mut Fight, at: usize| {
+            put_ahead(fight, &places);
+            let way = fight.combatants[at].jet.position - fight.combatants[0].jet.position;
+            fight.helmet_lock(Side::One, Some(way.to_array()));
+
+            (fight.combatants[0].target as usize, fight.combatants[0].is_helmet_locked)
+        };
+
+        assert_eq!(press(&mut fight, 1), (1, true));
+        fight.combatants[0].lock = 1.0;
+        assert_eq!(press(&mut fight, 2), (2, true));
+        assert_eq!(fight.combatants[0].lock, 0.0, "the other has a lock of its own to build");
+        assert_eq!(press(&mut fight, 2), (2, false), "the same press drops it");
+    }
+
+    #[test]
     fn a_missile_stays_with_the_one_it_was_launched_at() {
         let mut fight = live(&[0, 1, 2]);
         fight.switch_weapon(Side::One);
@@ -522,6 +543,9 @@ mod tests {
         assert_eq!(fight.missiles.len(), 1);
 
         fight.select(Side::One, 2);
+        fight.step();
+        let view = fight.view(Side::One);
+        assert_eq!((view.sensors.target_id, view.missiles[0].target), (Some(2), Some(1)));
         run(&mut fight, 8.0);
         assert!(fight.combatants[1].damage_taken() > 0.0);
         assert_eq!(fight.combatants[2].damage_taken(), 0.0);

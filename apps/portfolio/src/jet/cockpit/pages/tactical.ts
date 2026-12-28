@@ -8,7 +8,6 @@ import {
   pickNearest,
   type Point,
   SENSORS,
-  selectTrack,
   type Track,
   useSensors,
 } from "../../sensors";
@@ -27,6 +26,7 @@ import {
   paintExercise,
   paintRowFrames,
   paintScale,
+  pickTrack,
   radarTile,
   scaleTiles,
   sightingTiles,
@@ -227,7 +227,7 @@ export const tacticalPage = (blueprint: Blueprint | null): Page => ({
     painter.press("plan", PLAN, (press) => {
       const mark = press && pickNearest(marks(), press, PICK_REACH);
 
-      if (mark) selectTrack(mark.track.id);
+      if (mark) pickTrack(mark.track.id);
     });
     painter.text("TRACKS", ROWS.box.x, 52, LABEL);
     paintRowFrames(painter, rows, ROWS);

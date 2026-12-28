@@ -252,7 +252,7 @@ describe("a controller", () => {
     hold(12, 0.2);
     hold(14, 0.2);
     hold(15, 0.2);
-    expect(actions).toEqual(["switchWeapon", "nextPage", "switchRadar"]);
+    expect(actions).toEqual(["switchWeapon", "nextTarget", "switchRadar"]);
   });
 
   it("sets the helmet with one that is held, and does that once", () => {

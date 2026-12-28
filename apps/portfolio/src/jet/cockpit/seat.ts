@@ -84,6 +84,10 @@ export type FlyingSeat = {
   readEmitters: () => readonly Emitter[];
   /** The track the radar stays on */
   readLockedId: () => string | null;
+  /** The track of the jet that the pilot goes for */
+  readTargetId: () => string | null;
+  /** Goes for a track, if it is a jet that can be gone for */
+  goFor: (trackId: string) => void;
   /** How far off the nose the radar sees, each way */
   readRadarReach: () => number;
   /** How far it sees, metres. 0 where that is not known */

@@ -7,14 +7,14 @@ import {
   trackOf,
 } from "@/jet/sensors";
 import type { Combat } from "../combat/Combat";
-import type { SensorTrack } from "../net/messages";
+import { type SensorTrack, SIDES } from "../net/messages";
 
 type Who = Pick<Contact, "id" | "kind" | "allegiance">;
 type Heard = Pick<Sighting, "seenBy" | "ageSeconds" | "isBurning">;
 
 const UP = new Vector3(0, 1, 0);
 /** Missiles count on from the jets' own numbers. */
-const FIRST_MISSILE = 2;
+const FIRST_MISSILE = SIDES.length;
 
 /** A turn as a compass has it, 0 to 360. */
 export const onCompass = (degrees: number): number =>
@@ -150,6 +150,20 @@ export class SensorReader {
     const id = sensors?.selectedTrackId ?? null;
 
     return sensors?.radar.mode === "track" && id !== null ? numbered(id) : null;
+  }
+
+  /** The track of whom the pilot goes for. */
+  targetId(): string | null {
+    const id = this._combat.view?.sensors.targetId ?? null;
+
+    return id === null ? null : numbered(id);
+  }
+
+  /** The place in `SIDES` of the jet that a track is of, or null for others. */
+  jetOf(trackId: string): number | null {
+    const tracks = this._combat.view?.sensors.tracks ?? [];
+
+    return tracks.find(({ id }) => numbered(id) === trackId)?.id ?? null;
   }
 
   protected _sighting(

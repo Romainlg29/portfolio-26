@@ -40,6 +40,7 @@ type Exports = {
   put_out_fire: () => void;
   switch_radar: () => void;
   lock: (x: number, y: number, z: number) => void;
+  select: (target: number) => void;
   leave: () => void;
   step: () => void;
   report: () => number;
@@ -370,6 +371,11 @@ export class Rules {
   /** Presses the helmet lock, looking so in the world, or along the nose. */
   lock(look: readonly [number, number, number] = [0, 0, 0]): void {
     this._exports.lock(...look);
+  }
+
+  /** Goes for the jet with that number. */
+  select(target: number): void {
+    this._exports.select(target);
   }
 
   leave(): void {

@@ -25,6 +25,8 @@ export type TouchKeys = Readonly<{
   /** From 0 to 1, in tenths */
   lockProgress: number;
   isOnFoe: boolean;
+  /** Whether there is another jet to go for */
+  hasChoice: boolean;
   isRadarOn: boolean;
   isEngineBurning: boolean;
   isLimiterOff: boolean;
@@ -48,6 +50,7 @@ type Read = {
   };
   isSafe: boolean;
   isOnFoe: boolean;
+  hasChoice: boolean;
   isLimiterOff: boolean;
   throttle: number;
 };
@@ -56,6 +59,7 @@ export const readTouchKeys = ({
   view,
   isSafe,
   isOnFoe,
+  hasChoice,
   isLimiterOff,
   throttle,
 }: Read): TouchKeys => {
@@ -76,6 +80,7 @@ export const readTouchKeys = ({
     chaff: you.chaff,
     lockProgress: Math.floor(Math.min(Math.max(progress, 0), 1) * 10) / 10,
     isOnFoe,
+    hasChoice,
     isRadarOn:
       sensors.radar.mode === "search" || sensors.radar.mode === "track",
     isEngineBurning: isEngineBurning(you),
