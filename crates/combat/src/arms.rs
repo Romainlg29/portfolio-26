@@ -109,7 +109,7 @@ fn gun_settings(gun: &mut GunSettings) -> [Setting<'_>; 3] {
 }
 
 /// All but what its seeker does.
-fn missile_settings(missile: &mut Traits) -> [Setting<'_>; 17] {
+fn missile_settings(missile: &mut Traits) -> [Setting<'_>; 18] {
     [
         setting("leastMeters", &mut missile.least_meters, 0.0..=10_000.0),
         setting("mostMeters", &mut missile.most_meters, 500.0..=100_000.0),
@@ -127,6 +127,7 @@ fn missile_settings(missile: &mut Traits) -> [Setting<'_>; 17] {
         setting("dragAreaSquareMeters", &mut missile.drag_area_square_meters, 0.001..=0.1),
         setting("mostLoadFactor", &mut missile.most_load_factor, 5.0..=80.0),
         setting("fullTurnKilopascals", &mut missile.full_turn_kilopascals, 10.0..=1_000.0),
+        setting("flipRadians", &mut missile.flip_radians, 0.0..=std::f32::consts::PI),
         setting("lagSeconds", &mut missile.lag_seconds, 0.02..=1.0),
         setting("livesSeconds", &mut missile.lives_seconds, 5.0..=120.0),
     ]
@@ -219,8 +220,8 @@ mod tests {
             ),
             (r#"{ "laser": {} }"#, r#"there is no "laser", only gun, longRange and shortRange"#),
             (
-                r#"{ "shortRange": { "leastMeters": 6000 } }"#,
-                "shortRange.leastMeters must be less than mostMeters: 6000, 5000",
+                r#"{ "shortRange": { "leastMeters": 9000, "mostMeters": 8000 } }"#,
+                "shortRange.leastMeters must be less than mostMeters: 9000, 8000",
             ),
             (
                 r#"{ "longRange": { "fuseMeters": 20 } }"#,

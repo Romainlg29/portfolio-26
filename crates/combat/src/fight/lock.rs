@@ -1,5 +1,6 @@
 //! What a missile may be launched at. A lock builds by itself on a jet that the chosen
-//! missile's sensor has, anywhere in its cone and however near: boresight. Or the pilot
+//! missile's sensor has, anywhere that it covers and however near: boresight. For heat that
+//! is all round the jet, by the cameras of the DAS. Or the pilot
 //! looks at the jet and takes it with the helmet, and then it holds at any range, for as
 //! long as radar or infrared has it. Whether a missile gets there is asked at the launch.
 use crate::fight::{Combatant, Fight, LOCK_LOSS, STEP_SECONDS, Side};
@@ -60,7 +61,9 @@ impl Combatant {
 
         let meters = self.jet.position.distance(other.position);
 
-        if meters < traits.least_meters {
+        let off_nose = self.jet.nose().angle_between(other.position - self.jet.position);
+
+        if meters < traits.least_meters_at(off_nose) {
             Some(LaunchRefusal::TooClose)
         } else if meters >= traits.most_meters {
             Some(LaunchRefusal::TooFar)
@@ -356,7 +359,7 @@ mod tests {
     #[test]
     fn the_nose_locks_all_over_the_sensors_cone_however_near() {
         for (is_short_range, sensor, edge) in
-            [(false, LockSensor::Radar, 68.0), (true, LockSensor::Infrared, 73.0)]
+            [(false, LockSensor::Radar, 68.0), (true, LockSensor::Infrared, 180.0)]
         {
             for (meters, degrees) in
                 [(150.0, 0.0), (150.0, edge), (500.0, -edge), (1_000.0, edge), (4_000.0, -edge)]
@@ -370,14 +373,55 @@ mod tests {
                 let wanted = Some((LockBy::Boresight, sensor, true));
                 assert_eq!(lock_on(&fight), wanted, "{meters} m, {degrees} degrees");
             }
-
-            let mut fight = chasing(1_000.0, edge + 8.0);
-            if is_short_range {
-                short_range(&mut fight);
-            }
-            hold(&mut fight, 1_000.0, edge + 8.0, 2.0);
-            assert_eq!(lock_on(&fight), None, "outside of what {sensor:?} covers");
         }
+
+        let mut fight = chasing(1_000.0, 76.0);
+        hold(&mut fight, 1_000.0, 76.0, 2.0);
+        assert_eq!(lock_on(&fight), None, "outside of what the radar covers");
+    }
+
+    /// Launched at one that hunts the jet from behind, or flies beside it.
+    #[test]
+    fn a_short_range_missile_gets_to_who_is_beside_or_behind() {
+        for (meters, degrees) in
+            [(400.0, 90.0), (1_100.0, 120.0), (1_800.0, 150.0), (3_000.0, 180.0), (5_000.0, 180.0)]
+        {
+            let mut fight = chasing(meters, degrees);
+            short_range(&mut fight);
+            hold(&mut fight, meters, degrees, 1.0);
+            assert!(!fight.combatants[0].sight.infrared && fight.combatants[0].sight.das);
+            assert_eq!(fight.launch_refusal(Side::One), None);
+            fight.launch(Side::One);
+            run(&mut fight, 12.0);
+
+            let events = fight.take_events(Side::One);
+            let has_hit = |event: &Event| matches!(event, Event::MissileEnded { has_hit: true, .. });
+            assert!(events.iter().any(has_hit), "{meters} m, {degrees} degrees: {events:?}");
+        }
+    }
+
+    /// It would still be turning round as the other jet flew past it.
+    #[test]
+    fn launches_at_nothing_close_behind() {
+        let mut fight = chasing(1_500.0, 180.0);
+        short_range(&mut fight);
+        hold(&mut fight, 1_500.0, 180.0, 1.0);
+        assert_eq!(lock_on(&fight), Some((LockBy::Boresight, LockSensor::Infrared, true)));
+        assert_eq!(fight.launch_refusal(Side::One), Some(LaunchRefusal::TooClose));
+
+        hold(&mut fight, 1_500.0, 60.0, STEP_SECONDS * 1.5);
+        assert_eq!(fight.launch_refusal(Side::One), None, "beside the nose it is not");
+    }
+
+    #[test]
+    fn locks_nothing_behind_once_the_cameras_are_lost() {
+        let mut fight = chasing(2_000.0, 180.0);
+        short_range(&mut fight);
+        fight.combatants[0].jet.airframe.wear_system(crate::airframe::System::Avionics, 1.0);
+        hold(&mut fight, 2_000.0, 180.0, 1.0);
+
+        assert_eq!(lock_on(&fight), None);
+        assert_eq!(fight.launch_refusal(Side::One), Some(LaunchRefusal::NoHeat));
     }
 
     #[test]
@@ -436,9 +480,9 @@ mod tests {
     fn says_why_a_locked_jet_cannot_be_launched_at() {
         for (meters, degrees, refusal) in [
             (200.0, 10.0, LaunchRefusal::TooClose),
-            (6_000.0, 10.0, LaunchRefusal::TooFar),
-            (2_000.0, 72.0, LaunchRefusal::OffAxis),
-            (2_000.0, 85.0, LaunchRefusal::NoHeat),
+            (36_000.0, 10.0, LaunchRefusal::TooFar),
+            // Out of the cameras' reach, which see less far than what looks ahead
+            (30_000.0, 120.0, LaunchRefusal::NoHeat),
         ] {
             let mut fight = chasing(2_000.0, 30.0);
             short_range(&mut fight);

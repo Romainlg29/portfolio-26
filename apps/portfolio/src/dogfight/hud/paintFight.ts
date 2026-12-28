@@ -25,6 +25,8 @@ const ZONE_PIXELS = 84;
 const LOCATOR = 0.15;
 const THREATS = 0.27;
 
+type Place = Pick<Spot, "x" | "y">;
+
 const spot: Spot = { x: 0, y: 0, isAhead: false };
 const pipper: Spot = { x: 0, y: 0, isAhead: false };
 const lead = new Vector3();
@@ -70,8 +72,11 @@ const paintArrow = (scope: Scope, ink: Ink, radius: number): number => {
   return angle;
 };
 
-/** The line to a target out of the picture, and how far to turn for it. */
-const paintLocator = (scope: Scope, { towards }: Target): void => {
+/**
+ * The line to a target out of the picture, and how far to turn for it.
+ * @returns Where there is room for a word over that
+ */
+const paintLocator = (scope: Scope, { towards }: Target): Place => {
   const { middleX, middleY, scale } = scope;
   const angle = paintArrow(scope, "green", LOCATOR);
   const far = Math.min(scope.width, scope.height) * LOCATOR + 11 * scale;
@@ -90,14 +95,14 @@ const paintLocator = (scope: Scope, { towards }: Target): void => {
   const half = (near + far) / 2;
   const side = x < 0 ? -1 : 1;
 
-  scope.text(
-    `${Math.round(degrees)}°`,
-    {
-      x: middleX + x * half + y * side * 24 * scale,
-      y: middleY + y * half - x * side * 15 * scale,
-    },
-    { size: 14, align: "center" },
-  );
+  const place = {
+    x: middleX + x * half + y * side * 24 * scale,
+    y: middleY + y * half - x * side * 15 * scale,
+  };
+
+  scope.text(`${Math.round(degrees)}°`, place, { size: 14, align: "center" });
+
+  return { x: place.x, y: place.y - 18 * scale };
 };
 
 /**
@@ -181,6 +186,27 @@ const paintMemory = (scope: Scope, { x, y }: Spot): void => {
   scope.context.setLineDash([]);
 };
 
+/** What there is to do with a lock, or why there is nothing to. */
+const paintCue = (
+  scope: Scope,
+  view: View,
+  { cue, refusal: reckoned }: Launch,
+  place: Place,
+): void => {
+  if (view.you.lock >= 1 && !isFireHeld(view)) {
+    // Only what calls for the trigger blinks
+    if (cue !== "SHOOT") scope.text(cue, place, { size: 13, align: "center" });
+    else if (isLit()) scope.text(cue, place, { size: 16, align: "center" });
+    return;
+  }
+
+  const refusal = refusalWords(view.you, reckoned);
+
+  if (refusal !== null) {
+    scope.text(refusal, place, { size: 11, ink: "dim", align: "center" });
+  }
+};
+
 /** What the seeker says over the box: how far its lock is, or why it has none. */
 const paintSeeker = (scope: Scope, view: View, launch: Launch): void => {
   const { lock, lockOn } = view.you;
@@ -188,7 +214,6 @@ const paintSeeker = (scope: Scope, view: View, launch: Launch): void => {
   const held = lockOn?.progress ?? lock;
   const { x, y } = spot;
   const { scale } = scope;
-  const words = { x, y: y - 32 * scale };
 
   if (held > 0) {
     const size = 24 * scale;
@@ -203,20 +228,7 @@ const paintSeeker = (scope: Scope, view: View, launch: Launch): void => {
       ),
     );
   }
-  if (lock >= 1 && !isFireHeld(view)) {
-    const { cue } = launch;
-
-    // Only what calls for the trigger blinks
-    if (cue !== "SHOOT") scope.text(cue, words, { size: 13, align: "center" });
-    else if (isLit()) scope.text(cue, words, { size: 16, align: "center" });
-    return;
-  }
-
-  const refusal = refusalWords(view.you, launch.refusal);
-
-  if (refusal !== null) {
-    scope.text(refusal, words, { size: 11, ink: "dim", align: "center" });
-  }
+  paintCue(scope, view, launch, { x, y: y - 32 * scale });
 };
 
 /** From how near to how far the missile can be launched, and the target there. */
@@ -324,7 +336,12 @@ const paintTarget = (
   if (zone) paintZone(scope, zone, target.closing);
   scope.spotOf(towards, spot);
   if (!scope.isOnPicture(spot, 24)) {
-    if (isMarking) paintLocator(scope, target);
+    if (isMarking) {
+      const place = paintLocator(scope, target);
+
+      // A missile that turns round goes at what is behind too
+      if (isArmed) paintCue(scope, view, launch, place);
+    }
 
     return;
   }

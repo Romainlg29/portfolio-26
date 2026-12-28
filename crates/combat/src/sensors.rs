@@ -81,7 +81,8 @@ impl Sight {
     pub fn has(self, sensor: LockSensor) -> bool {
         match sensor {
             LockSensor::Radar => self.radar,
-            LockSensor::Infrared => self.infrared,
+            // The one ahead sees far, the cameras all round
+            LockSensor::Infrared => self.infrared || self.das,
         }
     }
 
@@ -91,7 +92,8 @@ impl Sight {
     }
 }
 
-/// The two sensors that lock a jet: a radar is heard by it, infrared is silent.
+/// What locks a jet: a radar, which is heard by it, or its heat, which is silent: by the
+/// infrared sensor ahead or by the cameras all round.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum LockSensor {
@@ -118,7 +120,9 @@ impl LockSensor {
 
 /// Whether `target` lies within an angle of `ahead`, a unit vector at `from`.
 pub fn is_within(from: Vec3, ahead: Vec3, target: Vec3, reach_radians: f32) -> bool {
-    (target - from).normalize_or(ahead).dot(ahead) >= cosf(reach_radians)
+    // A cosine that is rounded may be just under -1
+    reach_radians >= std::f32::consts::PI
+        || (target - from).normalize_or(ahead).dot(ahead) >= cosf(reach_radians)
 }
 
 /// Whether a radar at `from` takes a jet for the ground behind it: one that flies square
@@ -150,7 +154,7 @@ fn radar_meters(from: Vec3, Seen { jet, given_away, .. }: &Seen) -> f32 {
 }
 
 /// How many times farther than nose on and without reheat a jet's heat is seen.
-fn heat(from: Vec3, jet: &Jet) -> f32 {
+pub fn heat(from: Vec3, jet: &Jet) -> f32 {
     let from_behind = (jet.position - from).normalize_or(jet.nose()).dot(jet.nose()).max(0.0);
     let reheat = if jet.is_in_reheat() { REHEAT_SCALE } else { 1.0 };
 
