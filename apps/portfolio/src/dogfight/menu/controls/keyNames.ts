@@ -1,3 +1,4 @@
+import { type Modifier, readPress } from "../../input/bindings";
 import { useEffect, useState } from "react";
 
 /** What a browser says is written on each key. */
@@ -21,8 +22,7 @@ const NAMES: ReadonlyMap<string, string> = new Map([
   ["WheelDown", "Wheel down"],
 ]);
 
-/** What a key or a button is called, by the visitor's own layout if known. */
-export const nameOfCode = (code: string, layout: LayoutMap | null): string => {
+const nameOfKey = (code: string, layout: LayoutMap | null): string => {
   const written = NAMES.get(code) ?? layout?.get(code)?.toUpperCase();
 
   if (written !== undefined && written.trim() !== "") return written;
@@ -31,6 +31,20 @@ export const nameOfCode = (code: string, layout: LayoutMap | null): string => {
   return code
     .replace(/^(?:Key|Digit)/, "")
     .replaceAll(/(?<=[a-z])(?=[A-Z\d])/g, " ");
+};
+
+const MODIFIER_NAMES = { Control: "Ctrl", Alt: "Alt", Shift: "Shift" } as const;
+
+/** What is held with a press, as it is read: "Ctrl + Alt". */
+export const nameOfHeld = (held: ReadonlySet<Modifier>): string =>
+  [...held].map((modifier) => MODIFIER_NAMES[modifier]).join(" + ");
+
+/** What a press is called, by the visitor's own layout if known: "Alt + X". */
+export const nameOfCode = (press: string, layout: LayoutMap | null): string => {
+  const { code, held } = readPress(press);
+  const name = nameOfKey(code, layout);
+
+  return held.size === 0 ? name : `${nameOfHeld(held)} + ${name}`;
 };
 
 /** The visitor's own keyboard, where the browser tells of it. */
