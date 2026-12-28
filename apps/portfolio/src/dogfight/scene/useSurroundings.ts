@@ -11,6 +11,7 @@ import { isInVr } from "../vr/useVr";
 import { amounts } from "./amounts";
 import { Clouds } from "./Clouds";
 import type { Sea } from "./Sea";
+import { SkyDome } from "./SkyDome";
 import { useSurface } from "./useSurface";
 
 /** earthkit's clouds, and the simple ones for what cannot draw those. */
@@ -40,14 +41,14 @@ const useClouds = (tier: QualityTier, antialias: boolean): Skies => {
 };
 
 /** What goes by under the eye and over it. */
-type Surroundings = { ground: Ground; sea: Sea; skies: Skies };
+type Surroundings = { dome: SkyDome; ground: Ground; sea: Sea; skies: Skies };
 
 /**
  * Has it all go by under the eye.
  * @hot
  */
 export const followSurroundings = (
-  { ground, sea, skies }: Surroundings,
+  { dome, ground, sea, skies }: Surroundings,
   eye: Vector3,
   seconds: number,
   state: RootState,
@@ -55,6 +56,7 @@ export const followSurroundings = (
   const camera = state.camera as PerspectiveCamera;
   const renderer = state.renderer as WebGPURenderer;
 
+  dome.follow(camera);
   ground.follow(eye, camera, renderer);
   sea.follow(eye, seconds, camera, renderer);
   skies.clouds.visible = isInVr();
@@ -66,8 +68,9 @@ export const followSurroundings = (
 /** The land, the sea and the clouds, as fine as the device has the strength for. */
 export const useSurroundings = (rules: Rules): Surroundings => {
   const { tier, antialias } = useQuality();
+  const dome = useInstance(() => new SkyDome(), []);
   const { ground, sea } = useSurface(rules, tier);
   const skies = useClouds(tier, antialias);
 
-  return { ground, sea, skies };
+  return { dome, ground, sea, skies };
 };
