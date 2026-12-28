@@ -1,12 +1,16 @@
 import { Color, type Texture, Vector2, Vector4 } from "three";
 import { float, step, texture, uniform, uv, vec2 } from "three/tsl";
 import { MeshStandardNodeMaterial } from "three/webgpu";
+import { isHeadset } from "@/quality/isHeadset";
 import { screenGlow } from "@/scene/leaveLight";
 
 /** The pointer's dot, as shares of the screen's width. */
 const POINTER_RADIUS = 0.0055;
 /** A place outside the glass, where the dot does not show. */
 const AWAY = -1;
+
+/** A step finer than a headset would take: the lenses soften it once more. */
+const BIAS = isHeadset() ? -0.6 : 0;
 
 /** What the jet leaves of the mains, 1 when it leaves them alone. */
 export const mains = uniform(1);
@@ -40,6 +44,7 @@ export class ScreenMaterial extends MeshStandardNodeMaterial {
       .mul(this.isCaretLit);
 
     this.emissiveNode = texture(page, place)
+      .bias(float(BIAS))
       .rgb.add(dot.add(caretDot).mul(0.8))
       .mul(this.brightness)
       .mul(mains)

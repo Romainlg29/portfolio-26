@@ -1,6 +1,7 @@
 import { advance, type RootStore } from "@react-three/fiber";
 import type { PerspectiveCamera } from "three";
 import type { WebGPURenderer } from "three/webgpu";
+import { EdgeBlur } from "@/headset/EdgeBlur";
 import { createEyes, PICTURE_SHARE, setPace } from "@/headset/session";
 import { compilePasses } from "@/scene/rehearse";
 import { compileHelmet } from "../scene/compileHelmet";
@@ -29,6 +30,7 @@ export class VrFlight {
   protected _session: XRSession | null = null;
   protected _cockpit: VrCockpit | null = null;
   protected _restoreFrames: (() => void) | null = null;
+  protected _blur: EdgeBlur | null = null;
   protected _frames = 0;
   protected _beganAt = 0;
 
@@ -97,7 +99,7 @@ export class VrFlight {
     xr.disconnect();
     renderer.xr.setReferenceSpaceType("local");
     renderer.xr.setFramebufferScaleFactor(PICTURE_SHARE);
-    renderer.xr.setFoveation(1);
+    this._blur = new EdgeBlur(renderer, session);
     await renderer.setAnimationLoop(this._draw);
     await renderer.xr.setSession(session);
     renderer.xr.enabled = true;
@@ -116,6 +118,7 @@ export class VrFlight {
     if (!frame || !this._cockpit) return;
 
     this._frames += 1;
+    this._blur?.track(time);
     this._cockpit.track(frame, time);
     this._cockpit.drawPicture(this._store.getState().scene, time);
     advance(time, true, this._store.getState());
@@ -135,6 +138,7 @@ export class VrFlight {
     const cockpit = this._cockpit;
 
     this._session = null;
+    this._blur = null;
     this._cockpit = null;
     this._endFrames();
     renderer.xr.enabled = false;

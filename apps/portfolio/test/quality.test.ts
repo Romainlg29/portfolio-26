@@ -33,6 +33,15 @@ describe("chooseQuality", () => {
     expect(chooseQuality({ ...desktop, isHeadset: true }).tier).toBe("low");
   });
 
+  it("gives a headset screens that can be read all the same", () => {
+    const { consoleWidthPixels } = chooseQuality({
+      ...desktop,
+      isHeadset: true,
+    });
+
+    expect(consoleWidthPixels).toBe(chooseQuality(desktop).consoleWidthPixels);
+  });
+
   it("takes a step down for few cores or little memory", () => {
     expect(chooseQuality({ ...desktop, processorCores: 4 }).tier).toBe(
       "medium",
