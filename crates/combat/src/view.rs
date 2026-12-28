@@ -117,7 +117,8 @@ pub struct OwnJet {
     pub angle_of_attack_radians: f32,
     #[serde(serialize_with = "rounded")]
     pub fuel_kilograms: f32,
-    /// What is left of the pilot, from 1, rested, to 0, spent by pulling hard
+    /// What is left of the pilot, from 1, rested, to 0, spent by pulling hard. Below that
+    /// they have fainted
     #[serde(serialize_with = "rounded")]
     pub stamina: f32,
     /// The number of the last controls that went into it

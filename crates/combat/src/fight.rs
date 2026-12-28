@@ -449,7 +449,10 @@ impl Fight {
     pub fn is_firing(&self, side: Side) -> bool {
         let combatant = &self.combatants[side as usize];
 
-        !self.is_fire_held && combatant.controls.is_firing && combatant.rounds > 0
+        !self.is_fire_held
+            && combatant.controls.is_firing
+            && combatant.rounds > 0
+            && !combatant.jet.is_pilot_out()
     }
 
     pub fn phase(&self) -> Phase {
@@ -508,7 +511,11 @@ impl Fight {
         let may_fire = self.is_live() && !self.is_fire_held;
         let combatant = &mut self.combatants[side as usize];
 
-        if !may_fire || combatant.lock < 1.0 || combatant.seconds_to_launch > 0.0 {
+        if !may_fire
+            || combatant.jet.is_pilot_out()
+            || combatant.lock < 1.0
+            || combatant.seconds_to_launch > 0.0
+        {
             return;
         }
 
@@ -557,7 +564,11 @@ impl Fight {
         let is_live = self.is_live();
         let combatant = &mut self.combatants[side as usize];
 
-        if !is_live || combatant.decoys == 0 || combatant.seconds_to_decoy > 0.0 {
+        if !is_live
+            || combatant.jet.is_pilot_out()
+            || combatant.decoys == 0
+            || combatant.seconds_to_decoy > 0.0
+        {
             return;
         }
 
@@ -577,7 +588,11 @@ impl Fight {
         let is_live = self.is_live();
         let combatant = &mut self.combatants[side as usize];
 
-        if !is_live || combatant.chaff == 0 || combatant.seconds_to_chaff > 0.0 {
+        if !is_live
+            || combatant.jet.is_pilot_out()
+            || combatant.chaff == 0
+            || combatant.seconds_to_chaff > 0.0
+        {
             return;
         }
 
