@@ -641,10 +641,14 @@ impl Fight {
             let is_flying = matches!(fate, Fate::Flies);
 
             if !is_flying {
-                self.tell_both(Event::MissileEnded {
-                    missile: missile.id,
-                    has_hit: matches!(fate, Fate::Hits(_)),
-                });
+                let has_hit = matches!(fate, Fate::Hits(_));
+                let event = Event::MissileEnded { missile: missile.id, has_hit };
+                self.events[missile.by as usize].push(event);
+
+                // Nobody hears of a missile that they never knew of
+                if has_hit || self.combatants[target as usize].picture.has_warned_of(missile.id) {
+                    self.events[target as usize].push(event);
+                }
             }
 
             is_flying
