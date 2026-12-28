@@ -501,7 +501,7 @@ README has the protocol.
 | `replay`  | The last seconds of a fight, recorded and shown again from outside         |
 | `scene`   | Sky, sea, jets, missiles, and what they leave in the air                   |
 | `clouds`  | earthkit's clouds, drawn without an earthkit globe                         |
-| `hud`     | The head-up display, and what the load does to the eyes                    |
+| `hud`     | The head-up display, its cautions, and what the load does to the eyes      |
 | `sound`   | The engines, the air, the gun and the tones                                |
 | `menu`    | The pages laid over it                                                     |
 | `notices` | Being told of who looks for a fight, with the page closed too              |
@@ -557,6 +557,11 @@ README has the protocol.
   in a replay. The vapour is only particles on phones, for which the other is too
   much, and over one's own wings from the seat, where it would fill the picture.
   Guns, sparks, blasts and the smoke of missiles are `Particles`.
+- What a damaged jet gives off is in `outlets.ts`: dark smoke only from a fire, a faint haze
+  from an engine that is failing, pale vapour from a leaking tank, and nothing from holes.
+- Nothing says what was hit, on either jet. The pilot has how the jet flies, a jolt
+  (`Jolt`), the buffet of what is torn (`buffet.ts`), a rough engine, and the cockpit's
+  own cautions (`cautions.ts`, with the tones of `Annunciator`).
 - The scene draws a `ShownFight`, and does not know whether it is on. `Theatre`
   gives it the fight, or once a jet was lost `Replay`: the last nine seconds as
   `Recording` kept them, with the same smoke and fire set off again, slower round

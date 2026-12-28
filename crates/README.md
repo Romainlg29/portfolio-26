@@ -56,22 +56,39 @@ radius.
 
 ## Damage
 
-A jet has 100 points of hull, and five parts that break by themselves (`airframe.rs`).
-A round strikes the first part on its way. A missile goes off near the jet, not always at
-the same place, and breaks what is near. What strikes a wing costs the hull half as much.
+A round flies through the jet itself (`airframe.rs`), which is 18 ellipsoids: skin, wings,
+engines and what lies inside them. It strikes what is on its way, first the skin and then,
+weaker each time, what is within 3 m behind, or nothing at all: a round between a wing and
+the fin is a miss. A missile's fragments reach all that is near, less with the square of
+the distance and less behind something else. A round does 14 points.
 
-| Lost   | What it does                                                                        |
-| ------ | ----------------------------------------------------------------------------------- |
-| Wing   | A quarter of all lift, far less load and pitch, more drag. Rolls over the stump,    |
-|        | gently when level, which the stick has to hold, and hard in a pull                  |
-|        | What hung from its outer hardpoint is gone, and a radar sees the stump from far off |
-| Engine | Half of the thrust. The nose turns towards it, which the pedals hold                |
-| Nose   | The radar, and with it the lock of long range missiles                              |
+| Struck             | Points | What it does                                                             |
+| ------------------ | ------ | ------------------------------------------------------------------------ |
+| Wing               | 62     | Less lift, load and pitch, more drag, and it rolls to that side. Lost, a |
+|                    |        | quarter of all lift goes, with its outer store, its tank and most of its |
+|                    |        | elevon, and a radar sees the stump from far off                          |
+| Engine             | 34     | Less thrust, no reheat under half, then none. The nose turns towards it  |
+| Nose               | 27     | The radar, and with it the lock of long range missiles                   |
+| Elevon             | 26     | Less roll and pitch, and a jet out of balance                            |
+| Fin                | 45     | The nose hardly finds back into the wind, and the pedals do little       |
+| Tank, wing or body | 40, 60 | Fuel runs out, up to 25 kg/s. The jet gets lighter, and without any fuel |
+|                    |        | both engines stop                                                        |
+| Hydraulics         | 24     | Every surface has less force. Dry, 22 % of it is left                    |
+| Avionics           | 24     | The radar, and a slower answer to the stick                              |
+| Pilot              | 14     | Stands less load. Dead, the jet is down                                  |
 
-A part that is hit but not lost already costs some of that, and an engine under half has
-no reheat. Without either wing the jet is down. Nothing is repaired in a fight.
+Fire (`tanks.rs`) may break out where an engine or the body's tank is struck. An engine's
+fire grows with the throttle, wears the engine, the elevon beside it and the hydraulics, and
+goes out once the engine is dead or the lever is pulled back for long enough. A fire of the
+body's tank is fed by its leak, and sooner or later the jet is gone.
 
-A fight lasts five minutes at most, and then goes to whoever is less damaged.
+The hull has 100 points, which strikes on the skin and fires take. A jet is down without
+hull, without either wing or without its pilot. Nothing is repaired in a fight.
+
+The page never says what was struck, on either jet. The pilot has the jet's own behaviour,
+the sound, the shake and the cautions of the cockpit for that.
+
+A fight lasts five minutes at most, and then goes to whoever has more hull left.
 
 ## Fire held until the merge
 
@@ -156,6 +173,12 @@ The world is three.js's: metres, y up, a jet along its own -z, attitudes as x, y
 
 Both jets have an `airframe` in the view: how whole the left wing, the right wing, the left
 engine, the right engine and the nose are, from 1 to 0.
+
+A jet that is damaged inside also has a `damage`: `systems`, how whole the left elevon, the
+right elevon, the fin, the left tank, the right tank, the body's tank, the hydraulics, the
+avionics and the pilot are; `fires`, how hard the left engine, the right engine and the
+body's tank burn; and `leaks`, how fast the left, the right and the body's tank lose fuel,
+all from 0 to 1. A `hit` tells its `place`, in the frame of the jet that was struck.
 
 Without a socket: `/v1/status`, `/v1/leaderboard?limit=`, `/v1/pilots/{id}`, `/health`.
 

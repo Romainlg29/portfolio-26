@@ -1,5 +1,5 @@
 import * as z from "zod/mini";
-import { PARTS, WHOLE } from "../combat/parts";
+import { FIRES, LEAKS, NO_DAMAGE, SYSTEMS, WHOLE } from "../combat/parts";
 
 /** What the combat server and a page say to each other: `crates/README.md`. */
 
@@ -30,6 +30,22 @@ const airframe = z._default(
   [...WHOLE],
 );
 
+const shares = (count: number) => z.array(z.number()).check(z.length(count));
+
+/** Only said of a jet that has some, and never by an older server. */
+const damage = z._default(
+  z.object({
+    systems: shares(SYSTEMS.length),
+    fires: shares(FIRES.length),
+    leaks: shares(LEAKS.length),
+  }),
+  () => ({
+    systems: [...NO_DAMAGE.systems],
+    fires: [...NO_DAMAGE.fires],
+    leaks: [...NO_DAMAGE.leaks],
+  }),
+);
+
 const ownJet = z.object({
   ...motion,
   /** Nose up, right wing down and nose right, radians a second */
@@ -40,6 +56,9 @@ const ownJet = z.object({
   acknowledged: z.number(),
   health: z.number(),
   airframe,
+  damage,
+  /** What is left in its tanks. An older server does not tell */
+  fuelKilograms: z.optional(z.number()),
   rounds: z.number(),
   decoys: z.number(),
   stores: z.record(z.string(), z.string()),
@@ -55,6 +74,7 @@ const seenJet = z.object({
   ...motion,
   health: z.number(),
   airframe,
+  damage,
   isFiring: z.boolean(),
   isBayOpen: z.boolean(),
   wingStores: z.record(z.string(), z.string()),
@@ -101,8 +121,8 @@ const event = z.discriminatedUnion("type", [
     on: side,
     weapon,
     damage: z.number(),
-    /** Null for the fuselage */
-    part: z.optional(z.nullable(z.enum(PARTS))),
+    /** Where on the jet, in its own frame. An older server does not tell */
+    place: z.optional(vector),
   }),
   z.object({
     type: z.literal("missileEnded"),

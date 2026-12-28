@@ -1,13 +1,15 @@
 //! Two jets, one arena, and who is left. Whoever runs it hands in what the pilots do
 //! and calls `step`, sixty times for each second.
-use crate::airframe::{Part, Strike};
+use crate::airframe::{Airframe, Part, Strike};
 use crate::ground::Ground;
 use crate::gun::{self, Round};
 use crate::jet::{Burden, CLEAN_MASS_KILOGRAMS, Controls, Jet};
 use crate::loadout::{Hardpoint, Loadout, MissileKind};
-use crate::missile::{Fate, Missile};
+use crate::missile::{Fate, Missile, Traits};
 use crate::random::Random;
 use crate::sensors::{Sight, is_within, look};
+use crate::tanks::Tanks;
+use crate::view::rounded_vector;
 use glam::{Quat, Vec3};
 use libm::hypotf;
 use serde::Serialize;
@@ -44,7 +46,7 @@ const BAY_OPEN_SECONDS: f32 = 2.5;
 /// How much faster a lock is lost than won.
 const LOCK_LOSS: f32 = 2.0;
 /// No fuse is exact: a missile goes off up to so far from where it was nearest, each way.
-const FUSE_SPREAD_METERS: f32 = 6.0;
+const FUSE_SPREAD_METERS: f32 = 1.5;
 /// With fire held, jets that draw apart again within this have passed each other.
 const PASS_METERS: f32 = 2_000.0;
 /// Two jets this near have run into each other.
@@ -139,8 +141,9 @@ pub enum Event {
         weapon: Weapon,
         /// What the whole jet feels of it
         damage: f32,
-        /// None for the fuselage
-        part: Option<Part>,
+        /// Where on the jet, in its own frame
+        #[serde(serialize_with = "rounded_vector")]
+        place: Vec3,
     },
     /// A missile is no more, whether it hit or not
     MissileEnded {
@@ -159,7 +162,9 @@ pub(crate) struct Combatant {
     pub loadout: Loadout,
     pub rounds: u32,
     pub decoys: u32,
+    /// What holds the jet together, from `FULL_HEALTH`
     pub health: f32,
+    pub tanks: Tanks,
     pub weapon: MissileKind,
     /// From 0 to 1, from where a missile can go
     pub lock: f32,
@@ -200,6 +205,7 @@ impl Combatant {
             rounds: gun::ROUNDS,
             decoys: DECOYS,
             health: FULL_HEALTH,
+            tanks: Tanks::default(),
             weapon,
             lock: 0.0,
             sight: Sight::default(),
@@ -215,7 +221,8 @@ impl Combatant {
 
     fn burden(&self) -> Burden {
         Burden {
-            mass_kilograms: CLEAN_MASS_KILOGRAMS + self.loadout.mass_kilograms(),
+            mass_kilograms: CLEAN_MASS_KILOGRAMS + self.loadout.mass_kilograms()
+                - self.tanks.lost_kilograms(),
             drag_area_square_meters: self.loadout.drag_area_square_meters(),
         }
     }
@@ -232,6 +239,23 @@ impl Combatant {
         let Vec3 { x, y, z } = self.jet.position;
 
         hypotf(x, z) > ARENA_METERS || y > CEILING_METERS
+    }
+
+    /// Takes a hit, which may light what it broke.
+    fn suffer(&mut self, before: &Airframe, hull_damage: f32, random: &mut Random) {
+        self.tanks.catch_fire(before, &self.jet.airframe, random);
+        self.weaken(hull_damage);
+    }
+
+    /// What leaks and burns goes on, whatever else happens.
+    fn smoulder(&mut self, random: &mut Random) {
+        let damage = self.tanks.step(&mut self.jet.airframe, self.jet.throttle, random, STEP_SECONDS);
+
+        self.weaken(damage);
+    }
+
+    fn weaken(&mut self, damage: f32) {
+        self.health = if self.jet.airframe.can_fly() { (self.health - damage).max(0.0) } else { 0.0 };
     }
 
     fn rest(&mut self, seconds: f32) {
@@ -485,6 +509,7 @@ impl Fight {
         for combatant in &mut self.combatants {
             let burden = combatant.burden();
             combatant.jet.step(&combatant.controls, &burden, STEP_SECONDS);
+            combatant.smoulder(&mut self.random);
             combatant.rest(STEP_SECONDS);
             combatant.seconds_outside =
                 if combatant.is_outside() { combatant.seconds_outside + STEP_SECONDS } else { 0.0 };
@@ -552,8 +577,10 @@ impl Fight {
                 let off = Vec3::from_array([(); 3].map(|()| random.either_way() * FUSE_SPREAD_METERS));
                 let jet = &mut self.combatants[target as usize].jet;
                 let at = jet.attitude.inverse() * (at + off);
-                let strike = jet.airframe.blast(at, missile.kind.traits().damage);
-                self.hit(target, missile.kind.into(), strike);
+                let Traits { damage, lethal_meters, .. } = *missile.kind.traits();
+                let before = jet.airframe;
+                let strike = jet.airframe.blast(at, damage, lethal_meters, random);
+                self.hit(target, missile.kind.into(), &before, strike);
             }
 
             let is_flying = matches!(fate, Fate::Flies);
@@ -580,10 +607,13 @@ impl Fight {
 
             if let Some(way) = round.step(jet, STEP_SECONDS) {
                 let [from, to] = way.map(|place| jet.attitude.inverse() * place);
-                let strike = jet.airframe.shoot(from, to, gun::DAMAGE);
-                self.hit(target, Weapon::Gun, strike);
+                let before = jet.airframe;
 
-                return false;
+                if let Some(strike) = jet.airframe.shoot(from, to, gun::DAMAGE) {
+                    self.hit(target, Weapon::Gun, &before, strike);
+
+                    return false;
+                }
             }
 
             !round.is_spent(self.ground)
@@ -592,10 +622,11 @@ impl Fight {
         self.rounds = rounds;
     }
 
-    fn hit(&mut self, on: Side, weapon: Weapon, Strike { part, hull_damage: damage }: Strike) {
+    fn hit(&mut self, on: Side, weapon: Weapon, before: &Airframe, strike: Strike) {
+        let Strike { place, hull_damage: damage } = strike;
         let combatant = &mut self.combatants[on as usize];
+        combatant.suffer(before, damage, &mut self.random);
         let airframe = combatant.jet.airframe;
-        combatant.health = if airframe.can_fly() { (combatant.health - damage).max(0.0) } else { 0.0 };
 
         // What hung farther out than where a wing breaks goes with it
         for (wing, hardpoint) in
@@ -606,7 +637,7 @@ impl Fight {
             }
         }
 
-        self.tell_both(Event::Hit { on, weapon, damage, part });
+        self.tell_both(Event::Hit { on, weapon, damage, place });
     }
 
     fn decide(&self) -> Option<Outcome> {
@@ -663,6 +694,7 @@ impl Fight {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::airframe::System;
     use crate::loadout::LoadoutRequest;
 
     /// A fight that is on, with both jets flying level.
@@ -745,12 +777,21 @@ mod tests {
     fn a_gun_run_brings_the_other_down() {
         let mut fight = chasing(400.0);
         fight.control(Side::One, 7, Controls { is_firing: true, throttle: 0.8, ..Controls::default() });
-        run(&mut fight, 4.0);
+        run(&mut fight, 1.5);
 
-        let airframe = fight.combatants[1].jet.airframe;
-        assert!(Part::ALL.into_iter().any(|part| airframe.of(part) < 1.0), "{airframe:?}");
-        assert_eq!(fight.outcome(), Some(Outcome { winner: Some(Side::One), ending: Ending::ShotDown }));
-        assert!(fight.combatants[0].rounds < gun::ROUNDS - 10);
+        // From behind it is the engines that take most of it
+        let two = &fight.combatants[1];
+        let airframe = two.jet.airframe;
+        let engines = [Part::LeftEngine, Part::RightEngine];
+        assert!(
+            engines.into_iter().any(|engine| airframe.has_lost(engine)) || two.tanks.fires != [0.0; 3],
+            "{airframe:?}"
+        );
+        assert!(two.jet.velocity.length() < fight.combatants[0].jet.velocity.length());
+
+        run(&mut fight, 8.0);
+        assert_eq!(fight.outcome().and_then(|outcome| outcome.winner), Some(Side::One));
+        assert!(fight.combatants[0].rounds > gun::ROUNDS / 4, "it does not take them all");
         assert_eq!(fight.combatants[0].acknowledged, 7);
     }
 
@@ -760,8 +801,9 @@ mod tests {
             r#"{ "assignment": { "left-wing-1": "aam_short_range", "left-wing-2": "aam_short_range" } }"#;
         let laden: Loadout = serde_json::from_str::<LoadoutRequest>(request).unwrap().try_into().unwrap();
         let mut fight = Fight::new([laden, Loadout::default()], 1);
-        let strike = fight.combatants[0].jet.airframe.blast(Vec3::new(-8.0, 0.0, 5.0), 55.0);
-        fight.hit(Side::One, Weapon::ShortRange, strike);
+        let before = fight.combatants[0].jet.airframe;
+        fight.combatants[0].jet.airframe.wear_part(Part::LeftWing, 1.0);
+        fight.hit(Side::One, Weapon::ShortRange, &before, Strike { place: Vec3::ZERO, hull_damage: 55.0 });
 
         let one = &fight.combatants[0];
         assert_eq!(one.loadout.stores().keys().collect::<Vec<_>>(), [&Hardpoint::LeftWing1]);
@@ -773,9 +815,24 @@ mod tests {
         let mut fight = live();
         fight.combatants[1].jet.airframe.0[Part::LeftWing as usize] = 0.0;
         fight.combatants[1].jet.airframe.0[Part::RightWing as usize] = 0.0;
-        fight.hit(Side::Two, Weapon::Gun, Strike { part: Some(Part::LeftWing), hull_damage: 1.0 });
         fight.step();
         assert_eq!(fight.outcome(), Some(Outcome { winner: Some(Side::One), ending: Ending::ShotDown }));
+
+        let mut fight = live();
+        fight.combatants[1].jet.airframe.wear_system(System::Pilot, 1.0);
+        fight.step();
+        assert_eq!(fight.outcome(), Some(Outcome { winner: Some(Side::One), ending: Ending::ShotDown }));
+    }
+
+    #[test]
+    fn what_leaks_makes_the_jet_lighter() {
+        let mut fight = live();
+        let full = fight.combatants[0].burden().mass_kilograms;
+        fight.combatants[0].jet.airframe.wear_system(System::BodyTank, 0.8);
+        run(&mut fight, 5.0);
+        let lost = full - fight.combatants[0].burden().mass_kilograms;
+        assert!((90.0..110.0).contains(&lost), "{lost}");
+        assert_eq!(fight.combatants[0].health, FULL_HEALTH, "a leak alone breaks nothing");
     }
 
     #[test]

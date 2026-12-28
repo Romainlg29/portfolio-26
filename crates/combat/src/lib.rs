@@ -15,4 +15,5 @@ pub mod loadout;
 mod missile;
 mod random;
 mod sensors;
+mod tanks;
 pub mod view;

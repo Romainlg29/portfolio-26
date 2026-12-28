@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from "three";
 import { shades } from "@/consoles/theme";
 import type { Combat } from "../combat/Combat";
-import { PARTS, WHOLE } from "../combat/parts";
+import { cautionsAboard } from "../hud/cautions";
 
 /** The page is drawn in these units, whatever the canvas has in pixels. */
 export const PAGE_WIDTH = 1000;
@@ -18,18 +18,9 @@ const STORES: Readonly<Record<string, string>> = {
   cruise_missile: "CRUISE",
 };
 
-/** The jet from above, half of a square wide, for what is broken: as `PARTS`. */
-const OUTLINES: readonly (readonly number[])[] = [
-  [-0.16, -0.05, -0.16, 0.62, -0.8, 0.56, -0.8, 0.46],
-  [0.16, -0.05, 0.16, 0.62, 0.8, 0.56, 0.8, 0.46],
-  [-0.02, 0.36, -0.02, 0.84, -0.14, 0.84, -0.14, 0.36],
-  [0.02, 0.36, 0.02, 0.84, 0.14, 0.84, 0.14, 0.36],
-  [0, -1, 0.09, -0.62, -0.09, -0.62],
-];
-const FUSELAGE = [-0.09, -0.58, 0.09, -0.58, 0.14, 0.32, -0.14, 0.32] as const;
-/** Under this much of it, a part is about to go. */
-const WEAK = 0.5;
-const PLAN_UNITS = 74;
+/** Under the engines' numbers, as far down as the page goes. */
+const CAUTIONS_Y = 176;
+const CAUTION_UNITS = 42;
 
 const nose = new Vector3();
 const away = new Vector3();
@@ -190,55 +181,27 @@ const paintState = (
   }
 };
 
-const trace = (
+/** Every caution of the visitor's own jet, as its systems page lists them. */
+const paintSystems = (
   context: CanvasRenderingContext2D,
-  { x, y }: Point,
-  outline: readonly number[],
-): void => {
-  context.beginPath();
-  for (let i = 0; i < outline.length; i += 2) {
-    context.lineTo(
-      x + outline[i]! * PLAN_UNITS,
-      y + outline[i + 1]! * PLAN_UNITS,
-    );
-  }
-  context.closePath();
-};
-
-/** The jet's own parts from above: whole, holed, or gone. */
-const paintParts = (
-  context: CanvasRenderingContext2D,
-  middle: Point,
   { view }: Combat,
+  height: number,
 ): void => {
-  const airframe = view?.you.airframe ?? WHOLE;
+  if (!view) return;
 
-  context.lineWidth = 3;
-  trace(context, middle, FUSELAGE);
-  context.fillStyle = shades.dim;
-  context.fill();
-  for (const index of PARTS.keys()) {
-    const wholeness = airframe[index]!;
+  context.font = `30${TEXT}`;
+  context.textAlign = "right";
+  for (const [index, { word, level }] of cautionsAboard(view).entries()) {
+    const y = CAUTIONS_Y + index * CAUTION_UNITS;
 
-    trace(context, middle, OUTLINES[index]!);
-    if (wholeness > 0) {
-      context.fillStyle =
-        wholeness >= 1
-          ? shades.dim
-          : wholeness > WEAK
-            ? shades.bright
-            : shades.threat;
-      context.fill();
-    } else {
-      context.strokeStyle = shades.threat;
-      context.setLineDash([7, 7]);
-      context.stroke();
-      context.setLineDash([]);
-    }
+    if (y > height - CAUTION_UNITS / 2) return;
+
+    context.fillStyle = level === "warning" ? shades.threat : shades.bright;
+    context.fillText(word, 964, y);
   }
 };
 
-/** Draws the main screen's page: who is where, what is left, how the jet is. */
+/** Draws the main screen's page: who is where, what is left, what the jet warns of. */
 export const paintTactical = (
   context: CanvasRenderingContext2D,
   combat: Combat,
@@ -266,5 +229,5 @@ export const paintTactical = (
   context.restore();
   paintLoad(context, combat);
   paintState(context, combat);
-  paintParts(context, { x: 857, y: height - 88 }, combat);
+  paintSystems(context, combat, height);
 };

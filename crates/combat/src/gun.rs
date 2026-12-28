@@ -9,12 +9,12 @@ use glam::Vec3;
 
 pub const ROUNDS: u32 = 180;
 pub const SECONDS_BETWEEN_ROUNDS: f32 = 1.0 / 28.0;
-pub const DAMAGE: f32 = 9.0;
+pub const DAMAGE: f32 = 14.0;
 pub const MUZZLE_METERS_PER_SECOND: f32 = 1_050.0;
 const LIVES_SECONDS: f32 = 1.4;
 const SPREAD: f32 = 0.0025;
 /// How near to its middle a round hits a jet.
-const JET_RADIUS_METERS: f32 = 6.5;
+const JET_RADIUS_METERS: f32 = 9.0;
 /// Where it leaves the jet, beyond what it could hit of its own.
 const MUZZLE_METERS_AHEAD: f32 = 8.0;
 

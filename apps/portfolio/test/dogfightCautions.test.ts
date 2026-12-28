@@ -1,0 +1,242 @@
+import { describe, expect, it } from "vitest";
+import type { Combat } from "@/dogfight/combat/Combat";
+import {
+  type Airframe,
+  type Damage,
+  NO_DAMAGE,
+  type System,
+  SYSTEMS,
+  WHOLE,
+} from "@/dogfight/combat/parts";
+import { cautionsOf } from "@/dogfight/hud/cautions";
+import { Flicker } from "@/dogfight/hud/Flicker";
+import { paintFight } from "@/dogfight/hud/paintFight";
+import type { Scope, Spot } from "@/dogfight/hud/Scope";
+import { paintTactical } from "@/dogfight/scene/paintTactical";
+import { Quaternion, Vector3 } from "three";
+
+const FULL_TANKS = 6000;
+
+const broken = (shares: Partial<Record<System, number>>): Damage => ({
+  ...NO_DAMAGE,
+  systems: SYSTEMS.map((system) => shares[system] ?? 1),
+});
+
+/** The panel as `word level`, for a jet with enough fuel unless told. */
+const panelOf = (
+  damage: Damage,
+  airframe: Airframe = WHOLE,
+  fuelKilograms: number | undefined = FULL_TANKS,
+): readonly string[] =>
+  cautionsOf(airframe, damage, fuelKilograms).map(
+    ({ word, level }) => `${word} ${level}`,
+  );
+
+describe("the caution panel", () => {
+  it("is dark on a whole jet, also with a server that tells no fuel", () => {
+    expect(panelOf(NO_DAMAGE)).toEqual([]);
+    expect(cautionsOf(WHOLE, NO_DAMAGE)).toEqual([]);
+  });
+
+  it("warns of each fire by its place", () => {
+    expect(panelOf({ ...NO_DAMAGE, fires: [0.5, 0, 0] })).toEqual([
+      "L ENG FIRE warning",
+    ]);
+    expect(panelOf({ ...NO_DAMAGE, fires: [0, 1, 0.3] })).toEqual([
+      "R ENG FIRE warning",
+      "FUEL FIRE warning",
+    ]);
+  });
+
+  it("turns from a caution to a warning as the hydraulics run out", () => {
+    expect(panelOf(broken({ hydraulics: 0.8 }))).toEqual([]);
+    expect(panelOf(broken({ hydraulics: 0.4 }))).toEqual(["HYD caution"]);
+    expect(panelOf(broken({ hydraulics: 0.05 }))).toEqual(["HYD warning"]);
+  });
+
+  it("says of a lost wing only that the jet does not answer, unblinking", () => {
+    expect(cautionsOf([0, 1, 1, 1, 1], NO_DAMAGE, FULL_TANKS)).toEqual([
+      { word: "FLT CTRL", level: "warning", isBlinking: false },
+    ]);
+    expect(panelOf(NO_DAMAGE, [0.4, 1, 1, 1, 1])).toEqual([]);
+  });
+
+  it("warns of the flight controls by the worst of them", () => {
+    expect(panelOf(broken({ leftElevon: 0.6 }))).toEqual(["FLT CTRL caution"]);
+    expect(panelOf(broken({ leftElevon: 0.6, fin: 0.1 }))).toEqual([
+      "FLT CTRL warning",
+    ]);
+  });
+
+  it("goes by the fuel gauges, and never names a leak", () => {
+    const leaking = { ...NO_DAMAGE, leaks: [0.6, 0, 0] };
+
+    expect(panelOf(leaking)).toEqual(["FUEL caution"]);
+    expect(panelOf({ ...NO_DAMAGE, leaks: [0.1, 0, 0] })).toEqual([]);
+    expect(panelOf(leaking, WHOLE, 800)).toEqual(["FUEL LOW caution"]);
+    expect(panelOf(leaking, WHOLE, 200)).toEqual(["FUEL LOW warning"]);
+  });
+
+  it("tells of engines that stopped, by a hit or without fuel", () => {
+    expect(panelOf(NO_DAMAGE, [1, 1, 0.3, 0, 1])).toEqual(["R ENG caution"]);
+    expect(panelOf(NO_DAMAGE, WHOLE, 0)).toEqual([
+      "FUEL LOW warning",
+      "L ENG caution",
+      "R ENG caution",
+    ]);
+  });
+
+  it("loses the radar with the nose, or with the avionics", () => {
+    expect(panelOf(NO_DAMAGE, [1, 1, 1, 1, 0])).toEqual(["RADAR caution"]);
+    expect(panelOf(broken({ avionics: 0.3 }))).toContain("AVIONICS caution");
+    expect(panelOf(broken({ avionics: 0.3 }))).not.toContain("RADAR caution");
+    expect(panelOf(broken({ avionics: 0 }))).toContain("RADAR caution");
+  });
+});
+
+describe("the order of the cautions", () => {
+  it("puts every warning before every caution", () => {
+    const levels = cautionsOf(
+      [1, 1, 0, 1, 0],
+      { ...broken({ hydraulics: 0.4, fin: 0 }), fires: [0, 1, 0] },
+      100,
+    ).map(({ level }) => level);
+
+    expect(levels).toEqual([...levels].sort().reverse());
+    expect(levels[0]).toBe("warning");
+  });
+});
+
+const RUINED: Damage = {
+  systems: SYSTEMS.map(() => 0),
+  fires: [1, 1, 1],
+  leaks: [1, 1, 1],
+};
+const GONE: Airframe = [0, 0, 0, 0, 0];
+
+type Suffering = { health: number; airframe: Airframe; damage: Damage };
+
+const FIT: Suffering = { health: 100, airframe: WHOLE, damage: NO_DAMAGE };
+const DYING: Suffering = { health: 5, airframe: GONE, damage: RUINED };
+
+const fightWith = (you: Suffering, foe: Suffering): Combat => {
+  const jet = {
+    position: new Vector3(0, 3000, 0),
+    velocity: new Vector3(0, 0, -250),
+    attitude: new Quaternion(),
+    throttle: 0.8,
+    loadFactor: 1,
+  };
+
+  return {
+    own: jet,
+    foe: jet,
+    toFoe: new Vector3(0, 0, -900),
+    missiles: new Map(),
+    arenaMeters: 0,
+    isPlayground: false,
+    downed: 0,
+    view: {
+      phase: "live",
+      seconds: 100,
+      you: {
+        ...you,
+        fuelKilograms: FULL_TANKS,
+        stores: {},
+        weapon: "aam_short_range",
+        rounds: 100,
+        decoys: 10,
+        lock: 0,
+        isBayOpen: false,
+        isTracked: false,
+        secondsOutside: 0,
+      },
+      foe: { ...foe, seenBy: { eyes: true, radar: true, infrared: false } },
+    },
+  } as unknown as Combat;
+};
+
+const ignore = (): void => {};
+
+/** Every word on the visor. */
+const visorOf = (combat: Combat): readonly string[] => {
+  const words: string[] = [];
+  const scope = {
+    width: 1000,
+    height: 800,
+    middleX: 500,
+    middleY: 400,
+    scale: 1,
+    text: (word: string) => void words.push(word),
+    line: ignore,
+    ring: ignore,
+    rowY: (row: number) => row,
+    isOnPicture: () => true,
+    spotOf: (_direction: Vector3, spot: Spot) =>
+      Object.assign(spot, { x: 500, y: 400, isAhead: true }),
+  } as unknown as Scope;
+
+  paintFight(scope, combat, true);
+
+  return words;
+};
+
+/** Every word on the cockpit's main screen. */
+const screenOf = (combat: Combat): readonly string[] => {
+  const words: string[] = [];
+  const context = new Proxy(
+    { fillText: (word: string) => void words.push(word) },
+    {
+      get: (target, key) => (key === "fillText" ? target.fillText : ignore),
+      set: () => true,
+    },
+  );
+
+  paintTactical(context as unknown as CanvasRenderingContext2D, combat, 640);
+
+  return words;
+};
+
+describe("what the displays tell", () => {
+  it("is the same whether the other jet is whole or falls apart", () => {
+    expect(visorOf(fightWith(FIT, DYING))).toEqual(
+      visorOf(fightWith(FIT, FIT)),
+    );
+    expect(screenOf(fightWith(FIT, DYING))).toEqual(
+      screenOf(fightWith(FIT, FIT)),
+    );
+  });
+
+  it("is never a hit, a lost part or a figure of one's own jet", () => {
+    const words = [
+      ...visorOf(fightWith(DYING, FIT)),
+      ...screenOf(fightWith(DYING, FIT)),
+    ];
+
+    expect(words).toContain("L ENG FIRE");
+    expect(words.join("\n")).not.toMatch(/HIT|OFF|OUT|LEAK|WING|AIRFRAME/);
+    expect(visorOf(fightWith({ ...FIT, health: 5 }, FIT))).toEqual(
+      visorOf(fightWith(FIT, FIT)),
+    );
+  });
+});
+
+describe("the flicker of the head-up display", () => {
+  it("only comes with bad avionics, ends, and stays readable", () => {
+    const flicker = new Flicker();
+    let faintest = 1;
+
+    flicker.strike();
+    for (let i = 0; i < 40; i += 1) {
+      flicker.advance(0.02);
+      expect(flicker.strengthOf(1)).toBe(1);
+      faintest = Math.min(faintest, flicker.strengthOf(0.2));
+    }
+
+    expect(faintest).toBeLessThan(0.7);
+    expect(faintest).toBeGreaterThan(0.4);
+
+    flicker.advance(0.1);
+    expect(flicker.strengthOf(0.2)).toBe(1);
+  });
+});

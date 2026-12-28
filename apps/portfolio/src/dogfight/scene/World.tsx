@@ -169,7 +169,11 @@ export const World: FC<WorldProps> = ({
   const wisps = useInstance(() => new Wisps(), []);
   const { missiles, motors } = useMissiles(tier);
   const effects = useEffects(particles, tier, { dogfight, theatre });
-  const seat = useInstance(() => new PilotCamera(combat, isCalm()), [combat]);
+  const seat = useInstance(
+    () => new PilotCamera(combat, isCalm()),
+    [combat],
+    (made) => made.free(),
+  );
 
   const surroundings = { ground, sea, skies };
 
