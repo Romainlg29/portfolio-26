@@ -11,10 +11,14 @@ import { filmEnd } from "../../clips/filmClip";
 import { canFilm } from "../../clips/useClip";
 import { isKill } from "../../combat/fallenOf";
 import { useFlightReplay } from "../../replay/useFlightReplay";
+import type { Side } from "../../net/messages";
 import type { LiveKey, ReadPage } from "../liveBoard";
 import { useBoard } from "../useBoard";
 import { readStandings } from "./standings";
 import { CANNOT_SHOW, watchKey } from "./flights";
+
+/** Each by a code that is then used up. */
+const ONCE: ReadonlySet<Wish["type"]> = new Set(["join", "host", "watch"]);
 
 /** The same again, but for one with a friend: its code is used up. */
 const againKeys = (
@@ -22,7 +26,7 @@ const againKeys = (
   wish: Wish | null,
   isAlone: boolean,
 ): readonly LiveKey[] =>
-  wish === null || wish.type === "join" || wish.type === "host"
+  wish === null || ONCE.has(wish.type)
     ? []
     : [
         {
@@ -33,6 +37,26 @@ const againKeys = (
             dogfight.boot.leave(() => {
               dogfight.returnToLobby();
               dogfight.ask(wish);
+            }),
+        },
+      ];
+
+/** Back to a fight that goes on without the visitor, to see how it ends. */
+const watchLiveKeys = (
+  dogfight: Dogfight,
+  code: string | undefined,
+): readonly LiveKey[] =>
+  code === undefined
+    ? []
+    : [
+        {
+          id: "watch-live",
+          name: "Watch live",
+          spoken: "Watch the others fight on",
+          press: () =>
+            dogfight.boot.leave(() => {
+              dogfight.returnToLobby();
+              dogfight.ask({ type: "watch", code });
             }),
         },
       ];
@@ -81,6 +105,21 @@ const watchKeys = (dogfight: Dogfight): readonly LiveKey[] => {
   ];
 };
 
+/** What there is to see from outside. Of a fight that is on nothing is kept yet. */
+const readOutside = (
+  dogfight: Dogfight,
+  code: string | undefined,
+): readonly LiveKey[] => {
+  if (code !== undefined) return watchLiveKeys(dogfight, code);
+
+  // One who only watched has not flown it
+  return useDogfight.getState().watching === null ? watchKeys(dogfight) : [];
+};
+
+/** The jet that the visitor flew, or null for one who only watched. */
+const ownSide = ({ combat }: Dogfight): Side | null =>
+  useDogfight.getState().watching === null ? combat.side : null;
+
 /** How a fight went, and what to do next. */
 export const readDebrief: ReadPage = ({ dogfight, isWorn }) => {
   const state = useDogfight.getState();
@@ -99,9 +138,9 @@ export const readDebrief: ReadPage = ({ dogfight, isWorn }) => {
   }
 
   if (dogfight.combat.isAmongMany) {
-    return readStandings(result, dogfight.combat.side, [
+    return readStandings(result, ownSide(dogfight), [
       ...againKeys(dogfight, lastWish, isAlone),
-      ...(isWorn ? [] : watchKeys(dogfight)),
+      ...(isWorn ? [] : readOutside(dogfight, result.goesOn)),
       back,
     ]);
   }

@@ -89,6 +89,8 @@ export class Theatre {
   protected _handSeconds = 0;
   /** Which of the others is drawn in full */
   protected _nearest: Who = "foe";
+  /** Whom the visitor watches, who flies nothing */
+  protected _watched: Who | null = null;
   /** How long each jet has been out of sight */
   protected readonly _unseenSeconds = new Map<Who, number>();
   /** How fast time goes by in what is shown: slower in a replay, 0 while it waits */
@@ -272,6 +274,7 @@ export class Theatre {
     if (stage === "fight") {
       this._leave(camera);
       combat.advance(seconds);
+      this._mindWatched();
       // Only the end of a fight between two is shown again
       if (combat.view?.phase === "live" && !combat.isAmongMany) {
         this._recording.add(combat.shown, seconds);
@@ -297,6 +300,19 @@ export class Theatre {
     combat.coast(seconds);
 
     return seconds;
+  }
+
+  /**
+   * Another jet in the visitor's seat is a cut: no trail leads from one to the other.
+   * @hot
+   */
+  protected _mindWatched(): void {
+    const { watched } = this._combat.spectator;
+
+    if (watched === this._watched) return;
+
+    this._watched = watched;
+    this._cut();
   }
 
   /** @hot */

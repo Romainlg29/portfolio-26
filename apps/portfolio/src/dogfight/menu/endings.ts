@@ -8,6 +8,9 @@ export const TITLES: Readonly<Record<Ended["score"], string>> = {
 
 type Told = Readonly<Record<Ended["score"], string>>;
 
+/** Nor does who only watched win or lose. */
+export const WATCHED_TITLE = "Fight over";
+
 /** The playground is not won or lost. It only ends. */
 export const PLAYGROUND_TITLE = "Flight over";
 

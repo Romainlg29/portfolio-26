@@ -67,7 +67,7 @@ export const watchFights = ({ combat }: Dogfight): (() => void) => {
 
   const stops = [
     combat.onEvent((event, { side }) => tally.take(event, side)),
-    useDogfight.subscribe(({ queue, stage, result }, before) => {
+    useDogfight.subscribe(({ queue, stage, result, watching }, before) => {
       if (queue && !before.queue) waitsSince = performance.now();
       if (!queue && before.queue) {
         record("dogfight-wait", {
@@ -75,6 +75,8 @@ export const watchFights = ({ combat }: Dogfight): (() => void) => {
           outcome: endOfWait(),
         });
       }
+      // Whoever only watches fights nobody
+      if (watching !== null) return;
       if (stage === "fight" && before.stage !== "fight") {
         beganAt = performance.now();
         fights += 1;

@@ -2,7 +2,7 @@ import { Vector4 } from "three";
 import type { Follower } from "../flight/Follower";
 import type { SeenJet, Side, View } from "../net/messages";
 import type { OtherJets } from "./OtherJets";
-import { OTHERS, type Other, SEATS, seatAt, type Who } from "./seats";
+import { OTHERS, SEATS, seatAt, type Who } from "./seats";
 import { ShownJet } from "./ShownFight";
 
 /** The others' surfaces are told of twenty times a second, and move on between. */
@@ -22,7 +22,7 @@ export class ShownJets implements Readonly<Record<Who, ShownJet>> {
   readonly jet8 = new ShownJet();
 
   /** Of the jets that are seen now, by their seat */
-  protected readonly _seen = new Map<Other, SeenJet>();
+  protected readonly _seen = new Map<Who, SeenJet>();
 
   /** What was seen before is of another fight. */
   reset(): void {
@@ -38,7 +38,10 @@ export class ShownJets implements Readonly<Record<Who, ShownJet>> {
     for (const who of SEATS) this[who].isFiring = false;
   }
 
-  /** Takes in who is seen by the last word of the server. */
+  /**
+   * Takes in who is seen by the last word of the server. The own seat is only told of
+   * to whoever watches from outside.
+   */
   see({ foe, others, sensors }: View, side: Side, isAmongMany: boolean): void {
     this._seen.clear();
     if (foe) {
@@ -49,10 +52,13 @@ export class ShownJets implements Readonly<Record<Who, ShownJet>> {
       if (who !== "own") this._seen.set(who, foe);
     }
     for (const other of others) {
-      const who = seatAt(other.id, side);
-
-      if (who !== "own") this._seen.set(who, other);
+      this._seen.set(seatAt(other.id, side), other);
     }
+  }
+
+  /** Whether the server told of the jet in a seat by its last word. */
+  isToldOf(who: Who): boolean {
+    return this._seen.has(who);
   }
 
   /**
@@ -71,9 +77,8 @@ export class ShownJets implements Readonly<Record<Who, ShownJet>> {
     }
     for (const { id } of view.others) {
       const jet = others.seen.get(id);
-      const who = seatAt(id, side);
 
-      if (jet && who !== "own") this._place(who, jet);
+      if (jet) this._place(seatAt(id, side), jet);
     }
     for (const who of this._seen.keys()) {
       const seen = this._seen.get(who)!;
@@ -102,7 +107,7 @@ export class ShownJets implements Readonly<Record<Who, ShownJet>> {
 
   /** @hot */
   protected _place(
-    who: Other,
+    who: Who,
     { position, attitude, velocity, loadFactor }: Follower,
   ): void {
     const jet = this[who];

@@ -12,7 +12,7 @@ import { isHeadset } from "@/quality/isHeadset";
 import { needsHomeScreen } from "@/shell/fullscreen";
 import { battleOf, useDogfight } from "../../combat/useDogfight";
 import { useEmbed } from "../../embed/useEmbed";
-import { LONG_WAIT_SECONDS, REFUSALS } from "../../menu/lobbyWords";
+import { describeRefusal, LONG_WAIT_SECONDS } from "../../menu/lobbyWords";
 import { serverAddress } from "../../serverAddress";
 import { useVr } from "../../vr/useVr";
 import type { BoardContext, LiveKey, LivePage, ReadPage } from "../liveBoard";
@@ -87,9 +87,9 @@ export const headsetKeys = (): readonly LiveKey[] => {
 };
 
 const readAlert = (): string | null => {
-  const { refusal } = useDogfight.getState();
+  const { refusal, lastWish } = useDogfight.getState();
 
-  if (refusal) return REFUSALS[refusal];
+  if (refusal) return describeRefusal(refusal, lastWish);
 
   return useVr.getState().hasFailed
     ? "VR did not start. Reload the page to try again."

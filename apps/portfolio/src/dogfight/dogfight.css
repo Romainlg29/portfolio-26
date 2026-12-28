@@ -241,6 +241,26 @@ a {
   }
 }
 
+/* Under a fight that is only watched */
+.watch-bar {
+  position: fixed;
+  z-index: 2;
+  right: 0;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  padding: 0 12px;
+  /* What is between the keys is the picture's */
+  pointer-events: none;
+}
+
+.watch-bar > .key {
+  pointer-events: auto;
+}
+
 /* The last seconds, seen from outside where no screen is */
 .ending {
   position: fixed;
