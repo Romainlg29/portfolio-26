@@ -49,6 +49,7 @@ const TORN: Readonly<
   },
 };
 const HIT_SPARKS = 14;
+const CHAFF_PIECES = 16;
 /** Of its speed, what is left of a jet has. The air slows it as `kinds` says. */
 export const BLAST_PACE = 0.6;
 const BLAST_SPARKS = 26;
@@ -344,10 +345,24 @@ export class Effects {
         // Where it was last shown, if it ever was
         if (foe.position.lengthSq() > 0) this.explode(foe);
         break;
+      case "chaffReleased":
+        this._glitter(event.by === side ? own : foe);
+        break;
       case "launched":
       case "decoyReleased":
         // Its trail tells, and `Flares` shows them
         break;
+    }
+  }
+
+  /** Lets a little cloud of chaff out under the tail. */
+  protected _glitter({ isSeen, position, attitude, velocity }: ShownJet): void {
+    if (!isSeen) return;
+
+    place.copy(TAIL).applyQuaternion(attitude).add(position);
+    for (let i = 0; i < CHAFF_PIECES; i += 1) {
+      scatter(flight.copy(velocity).multiplyScalar(0.25), 9);
+      this._particles.emit(particleKinds.chaff, place, flight);
     }
   }
 
