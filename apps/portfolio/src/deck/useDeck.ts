@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { Wish } from "@/dogfight/combat/useDogfight";
 import { isHeadset } from "@/quality/isHeadset";
-import { showPage } from "@/jet/cockpit/useCockpit";
+import { readPage, showPage } from "@/jet/cockpit/useCockpit";
 import { act, usePower } from "@/jet/power";
 import { navigate } from "@/router";
 import { CANCEL, wishOn } from "./fightSteps";
@@ -74,7 +74,7 @@ export const preloadDeck = (): void => {
 const showMenu = (): void => {
   // A screen without power shows nothing
   if (!usePower.getState().isPowered) act("external-on");
-  showPage("dogfight");
+  readPage("dogfight");
   navigate(SEAT);
 };
 
@@ -135,7 +135,7 @@ export const pressBoard = (id: string): void => {
     goToStep("home");
     askDogfight(wish);
   } else if (id === CANCEL) cancelSearch();
-  else if (id === LEAVE_MENU) showPage("overview");
+  else if (id === LEAVE_MENU) showPage("home");
   else passOn(id);
 };
 

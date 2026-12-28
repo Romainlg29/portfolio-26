@@ -2,6 +2,8 @@ import type { Paint } from "@/consoles";
 import type { Blueprint } from "../blueprint";
 import { useBoardOnScreen } from "./boardOnScreen";
 import { boardTiles, paintBoard, roomOf } from "./pages/board";
+import { headerTiles, paintTitle } from "./pages/header";
+import { homePage } from "./pages/home";
 import { dogfightPage } from "./pages/dogfight";
 import { checklistPage } from "./pages/checklist";
 import { flyingStoresPage } from "./pages/flyingStores";
@@ -26,10 +28,11 @@ import { TABS } from "./tabs";
 import { type Page, paintTile, type Tile } from "./tile";
 import { type PageId, pagesShown, showPage, useCockpit } from "./useCockpit";
 
-const TAB_ROW = { x: 20, end: 700, height: 30, gap: 4 } as const;
+const TAB_ROW = { end: 700, height: 30, gap: 4 } as const;
 
 export const pageOf = (page: PageId, blueprint: Blueprint | null): Page =>
   ({
+    home: homePage,
     overview: overviewPage(blueprint),
     systems: systemsPage,
     checklist: checklistPage,
@@ -45,16 +48,17 @@ export const pageOf = (page: PageId, blueprint: Blueprint | null): Page =>
     dogfight: dogfightPage,
   })[page];
 
+/** In the air every page is one press away. */
 const tabTiles = (current: PageId): readonly Tile[] => {
   const pages = pagesShown();
-  const x = flyingSeat() ? TABS_X : TAB_ROW.x;
-  const width = (TAB_ROW.end - x + TAB_ROW.gap) / pages.length - TAB_ROW.gap;
+  const width =
+    (TAB_ROW.end - TABS_X + TAB_ROW.gap) / pages.length - TAB_ROW.gap;
 
   return pages.map((page, index) => ({
     id: `page-${page}`,
     spoken: `${TABS[page].spoken}${page === current ? ", shown" : ""}`,
     box: {
-      x: x + index * (width + TAB_ROW.gap),
+      x: TABS_X + index * (width + TAB_ROW.gap),
       y: 8,
       width,
       height: TAB_ROW.height,
@@ -81,8 +85,9 @@ export const wideScreenTiles = (
   if (shown.hasWholeScreen === true) return shown.tiles();
 
   return [
-    ...(seat ? flightStateTiles(seat) : []),
-    ...tabTiles(page),
+    ...(seat
+      ? [...flightStateTiles(seat), ...tabTiles(page)]
+      : headerTiles(page)),
     ...shown.tiles(),
     // The stores' page has it large
     ...(page === "stores" ? [] : [masterArmLine()]),
@@ -107,6 +112,7 @@ export const paintWideScreen =
     shown.paint(painter);
     for (const tile of wideScreenTiles(blueprint)) paintTile(painter, tile);
     if (shown.hasWholeScreen === true) return 0;
+    if (!flyingSeat()) paintTitle(painter, page);
 
     painter.text(message.toUpperCase(), 360, 211, {
       ...LABEL,

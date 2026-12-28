@@ -112,6 +112,10 @@ the client: only the JSON it fetched is.
 - On the wheels the tactical, the radar's and the defence pages are others, in
   `cockpit/pages/parked`: the plan, the hangar, the interlocks as a diagram, and
   built-in tests (`builtInTest`) that never drive a transmitter.
+- On the ground the wide screen opens on a menu of cards (`pages/home.ts`), and each
+  page behind it has what leads back and its neighbours over it (`pages/header.ts`, by
+  `GROUPS`). The pilot leans in to a page opened there (`readPage`), and not to one that
+  a switch brings up (`showPage`). In the air every page is a tab, as there is no time.
 - A cockpit page with a `live` goes on by itself while it is seen
   (`useLivePage`): how often, and which part of it is drawn again. The others
   ask for no frame, and in the hangar only the infrared's does (`isOnGround`),
