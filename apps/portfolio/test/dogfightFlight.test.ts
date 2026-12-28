@@ -140,16 +140,18 @@ describe("the angle limiter", () => {
   /** The furthest angle of a full pull, in degrees, and how the fight has it. */
   const pull = (isLimiterOff: boolean) => {
     const { combat, views, step } = createFight(6);
-    // It has to be slow for it: any faster, the load is still held at 9 g
+    let most = 0;
+    let steps = 0;
+    // It has to be slow for it: any faster, the load is still held at 9 g. Then
+    // its nozzles need thrust to push the nose up with
     const read = (demand: Demand): void => {
       demand.pitch = 1;
-      demand.lever = -1;
+      demand.lever = steps < 600 ? -1 : 1;
     };
-    let most = 0;
 
     combat.input.add({ read, release: () => {}, dispose: () => {} });
     if (isLimiterOff) combat.act("toggleLimiter");
-    for (let i = 0; i < 500; i += 1) {
+    for (; steps < 800; steps += 1) {
       step();
       most = Math.max(most, combat.own.angleOfAttackRadians);
     }

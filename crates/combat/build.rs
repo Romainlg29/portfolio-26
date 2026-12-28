@@ -6,8 +6,8 @@ use std::{fs, io};
 const LOCK: &str = "../../Cargo.lock";
 /// How large the jet is to a radar.
 const ECHO: &str = "rcs/jet.rcs";
-/// Another version of these can round another way: the sines, the turns and the echoes.
-const ROUNDING: [&str; 3] = ["glam", "libm", "aeronautic-radar-cross-section"];
+/// Another version of these can round another way: the sines, the turns, the air and the echoes.
+const ROUNDING: [&str; 4] = ["glam", "libm", "aeronautic-flight-data", "aeronautic-radar-cross-section"];
 
 fn files_in(folder: &Path, found: &mut Vec<PathBuf>) -> io::Result<()> {
     for entry in fs::read_dir(folder)? {
@@ -26,7 +26,7 @@ fn files_in(folder: &Path, found: &mut Vec<PathBuf>) -> io::Result<()> {
 fn main() -> io::Result<()> {
     let mut files = Vec::new();
 
-    for folder in ["src", "ground"] {
+    for folder in ["src", "flight", "ground"] {
         println!("cargo::rerun-if-changed={folder}");
         files_in(Path::new(folder), &mut files)?;
     }
