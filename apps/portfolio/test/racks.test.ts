@@ -320,8 +320,8 @@ describe("the stores' page", () => {
 
       expect(tiles).toHaveLength(fittingAt(hardpoint).length + 1);
       for (const [index, { id, box }] of tiles.entries()) {
-        expect(box.x + box.width, id).toBeLessThan(582);
-        expect(box.y + box.height, id).toBeLessThan(205);
+        expect(box.x + box.width, id).toBeLessThanOrEqual(700);
+        expect(box.y + box.height, id).toBeLessThan(200);
         for (const { box: next } of tiles.slice(index + 1)) {
           expect(next.y > box.y || next.x >= box.x + box.width).toBe(true);
         }

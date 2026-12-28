@@ -1,6 +1,5 @@
 import { MathUtils } from "three";
 import { create } from "zustand";
-import type { StoreKind } from "../hardpoints";
 import type { Gaze } from "./scope";
 import { INFRARED_REACH_DEGREES } from "./tracks";
 
@@ -30,8 +29,6 @@ type SensorState = {
   lockedId: string | null;
   gaze: Gaze;
   isBlackHot: boolean;
-  /** What the trigger would let go of, if the jet still has one */
-  weapon: StoreKind | null;
   /** What was entered on the keypad, or marked */
   steerpoint: Steerpoint | null;
 };
@@ -43,7 +40,6 @@ export const useSensors = create<SensorState>()(() => ({
   lockedId: null,
   gaze: FIRST_GAZE,
   isBlackHot: false,
-  weapon: null,
   steerpoint: null,
 }));
 
