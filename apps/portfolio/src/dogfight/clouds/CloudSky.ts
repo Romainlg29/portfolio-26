@@ -6,6 +6,7 @@ import type { Node, WebGPURenderer } from "three/webgpu";
 import { SUN_DIRECTION } from "../scene/air";
 import { SeaFrame } from "../scene/seaFrame";
 import { createCloudAir } from "./cloudAir";
+import { CloudProbe } from "./CloudProbe";
 
 const MIDDLE = { longitude: 8.665, latitude: 42.27 };
 
@@ -23,6 +24,20 @@ const WEATHER = {
   shadows: false,
   seed: 23,
 } as const;
+
+/**
+ * The same sky where the device is too slow for clouds with a volume, and
+ * earthkit draws a flat layer. That has no gaps in a cloud, nor soft edges: as
+ * many and as thick ones were a white sheet over the land.
+ */
+const FLAT_WEATHER = {
+  ...WEATHER,
+  coverage: 0.17,
+  cloudSizeMeters: 900,
+  densityScale: 0.04,
+} as const;
+/** How often it is looked whether earthkit gave the volume up, or took it back. */
+const LOOKS_EVERY_SECONDS = 0.5;
 
 /** Any day: the wind does not follow it. */
 const DATE = new Date("2026-04-25T14:00:00Z");
@@ -49,6 +64,9 @@ export class CloudSky {
   protected readonly _camera = new PerspectiveCamera();
   protected readonly _air: Atmosphere;
   protected readonly _leaving: (() => void)[] = [];
+  protected readonly _sun = SUN_DIRECTION.clone();
+  protected _isFlat = false;
+  protected _untilLook = 0;
   protected _build: Build | null = null;
   /** What the plugin is told of each frame, written over for each */
   protected readonly _frameTold = {
@@ -60,16 +78,14 @@ export class CloudSky {
   protected _update: ((frame: PluginFrame) => unknown) | null = null;
 
   constructor() {
-    const sun = SUN_DIRECTION.clone();
-
     this._camera.matrixAutoUpdate = false;
     this._camera.matrixWorldAutoUpdate = false;
     // The sun's way, from the arena's axes to the globe's
     this._frame.follow(this._camera.position);
-    sun.transformDirection(
+    this._sun.transformDirection(
       this._fromScene.copy(this._frame.matrixWorld).invert(),
     );
-    this._air = createCloudAir(sun);
+    this._air = createCloudAir(this._sun);
     // Nothing above 'high', which already is more than the jets leave room for
     this._clouds = new Clouds({ ...WEATHER, highestQuality: "high" });
     this._clouds.install(this._createContext());
@@ -93,6 +109,18 @@ export class CloudSky {
     }) as Node<"vec4">;
   }
 
+  /** What tells of the clouds where the eye is. */
+  createProbe(): CloudProbe {
+    const { altitudeMeters, thicknessMeters } = WEATHER;
+
+    return new CloudProbe(
+      this._clouds,
+      this._camera,
+      this._sun,
+      altitudeMeters + thicknessMeters,
+    );
+  }
+
   /**
    * Moves the camera to where the eye is, and the clouds on with the wind.
    * @hot
@@ -108,11 +136,25 @@ export class CloudSky {
     this._frameTold.deltaSeconds = seconds;
     this._frameTold.renderer = renderer;
     this._update?.(this._frameTold as unknown as PluginFrame);
+    this._untilLook -= seconds;
+    if (this._untilLook <= 0) this._suitVolume();
   }
 
   dispose(): void {
     for (const leave of this._leaving) leave();
     this._leaving.length = 0;
+  }
+
+  /** Has the weather be the one for what earthkit draws the clouds by. */
+  protected _suitVolume(): void {
+    const isFlat = this._clouds.inspect().volume === "off";
+
+    this._untilLook = LOOKS_EVERY_SECONDS;
+    if (isFlat === this._isFlat) return;
+
+    this._isFlat = isFlat;
+    // Numbers for the same shader: nothing is made anew
+    this._clouds.setSettings(isFlat ? FLAT_WEATHER : WEATHER);
   }
 
   /** @hot */

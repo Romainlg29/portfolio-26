@@ -5,11 +5,11 @@ import { createFlight, writeFlight } from "@/dogfight/scene/airspeed";
 
 const NOSE_UP = 0.2;
 
-const fly = (velocity: Vector3) => {
+const fly = (velocity: Vector3, altitudeMeters = 3000) => {
   const jet = new ShownJet();
   const flight = createFlight();
 
-  jet.position.set(0, 3000, 0);
+  jet.position.set(0, altitudeMeters, 0);
   jet.velocity.copy(velocity);
   jet.attitude.copy(
     new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), NOSE_UP),
@@ -37,4 +37,13 @@ it("makes no nonsense of a jet that stands still", () => {
 
   expect(Number.isFinite(angleOfAttackRadians)).toBe(true);
   expect(Number.isFinite(sideslipRadians)).toBe(true);
+});
+
+it("has moister air over the sea and under the ceiling than between", () => {
+  const humidityAt = (altitudeMeters: number) =>
+    fly(new Vector3(0, 0, -200), altitudeMeters).relativeHumidity;
+
+  expect(humidityAt(50)).toBeGreaterThan(humidityAt(3000));
+  expect(humidityAt(11_000)).toBeGreaterThan(humidityAt(3000));
+  expect(humidityAt(11_000)).toBeLessThan(1);
 });

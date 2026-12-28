@@ -1,0 +1,71 @@
+import { type RootState, useFrame, useThree } from "@react-three/fiber";
+import type { PerspectiveCamera, Vector3 } from "three";
+import type { WebGPURenderer } from "three/webgpu";
+import { type QualityTier, useQuality } from "@/quality";
+import { useInstance } from "@aeronautic/core/react";
+import { CloudView } from "../clouds/cloudView";
+import type { Rules } from "../flight/Rules";
+import type { Ground } from "../ground";
+import { isInVr } from "../vr/useVr";
+import { amounts } from "./amounts";
+import { Clouds } from "./Clouds";
+import type { Sea } from "./Sea";
+import { useSurface } from "./useSurface";
+
+/** earthkit's clouds, and the simple ones for what cannot draw those. */
+type Skies = { clouds: Clouds; sky: CloudView };
+
+/**
+ * Makes both kinds of clouds, and takes the drawing of the frame from React
+ * Three Fiber. A headset draws two pictures at once, where earthkit's clouds
+ * cannot go.
+ */
+const useClouds = (tier: QualityTier, antialias: boolean): Skies => {
+  const { clouds: count } = amounts[tier];
+  const scene = useThree((state) => state.scene);
+  const renderer = useThree((state) => state.renderer);
+  const clouds = useInstance(() => new Clouds(count), [count]);
+  const sky = useInstance(() => new CloudView(antialias ? 4 : 0), [antialias]);
+
+  useFrame(
+    ({ camera }) => {
+      if (isInVr()) renderer.render(scene, camera);
+      else sky.render(renderer, scene, camera as PerspectiveCamera);
+    },
+    { phase: "render" },
+  );
+
+  return { clouds, sky };
+};
+
+/** What goes by under the eye and over it. */
+type Surroundings = { ground: Ground; sea: Sea; skies: Skies };
+
+/**
+ * Has it all go by under the eye.
+ * @hot
+ */
+export const followSurroundings = (
+  { ground, sea, skies }: Surroundings,
+  eye: Vector3,
+  seconds: number,
+  state: RootState,
+): void => {
+  const camera = state.camera as PerspectiveCamera;
+  const renderer = state.renderer as WebGPURenderer;
+
+  ground.follow(eye, camera, renderer);
+  sea.follow(eye, seconds, camera, renderer);
+  skies.clouds.visible = isInVr();
+  if (skies.clouds.visible) skies.clouds.follow(eye, seconds);
+  else skies.sky.follow(eye, seconds, camera, renderer);
+};
+
+/** The land, the sea and the clouds, as fine as the device has the strength for. */
+export const useSurroundings = (rules: Rules): Surroundings => {
+  const { tier, antialias } = useQuality();
+  const { ground, sea } = useSurface(rules, tier);
+  const skies = useClouds(tier, antialias);
+
+  return { ground, sea, skies };
+};

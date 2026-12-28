@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Rules } from "@/dogfight/flight/Rules";
-import { CELLS, CORNERS, halfMetersOf } from "@/dogfight/ground/heights";
+import { halfMetersOf } from "@/dogfight/ground/heights";
 import { castShadows } from "@/dogfight/ground/shade";
 import { SUN_DIRECTION } from "@/dogfight/scene/air";
 
@@ -60,34 +60,69 @@ const readCorners = (file: Buffer) => {
 
 describe("the ground", () => {
   it("is drawn where the rules have it", () => {
-    const half = CELLS / 2;
-
     for (const square of [near, far]) {
+      const half = square.cells / 2;
+
       for (const [column, row] of [
         [half + 60, half + 62],
         [half + 120, half - 100],
         [half - 90, half + 11],
+        // For the island's: Monte Cinto's side, Cap Corse, and the far south
+        [half + 230, half - 150],
+        [half + 620, half - 560],
+        [half + 400, half + 700],
       ] as const) {
         const x = (column - half) * square.cellMeters;
         const z = (row - half) * square.cellMeters;
         const isNear = Math.max(Math.abs(x), Math.abs(z)) < halfMetersOf(near);
 
-        if (square === far && isNear) continue;
+        if ((square === far) === isNear) continue;
         expect(rules.groundHeight(x, z)).toBeCloseTo(
-          Math.max(square.heights[row * CORNERS + column]!, 0),
+          Math.max(square.heights[row * (square.cells + 1) + column]!, 0),
           3,
         );
       }
     }
   });
 
+  it("is the same land for a computer that reads fewer heights", () => {
+    const { far: fewer } = rules.readGround(2);
+
+    expect(halfMetersOf(fewer)).toBe(halfMetersOf(far));
+    for (const [column, row] of [
+      [630, 480],
+      [800, 230],
+      [700, 860],
+    ] as const) {
+      expect(fewer.heights[row * (fewer.cells + 1) + column]).toBe(
+        far.heights[2 * row * (far.cells + 1) + 2 * column],
+      );
+    }
+  });
+
+  it("is all on the map, with the sea round it", () => {
+    const corners = far.cells + 1;
+    let farthest = 0;
+
+    for (const [at, height] of far.heights.entries()) {
+      if (height <= 0) continue;
+      const column = (at % corners) - far.cells / 2;
+      const row = Math.floor(at / corners) - far.cells / 2;
+
+      farthest = Math.max(farthest, Math.hypot(column, row) * far.cellMeters);
+    }
+    expect(farthest).toBeGreaterThan(110_000);
+    expect(farthest).toBeLessThan(rules.mapMeters);
+  });
+
   it("goes on at the edge of the arena's square just as it was", () => {
     const finer = far.cellMeters / near.cellMeters;
-    const first = CELLS / 2 - halfMetersOf(near) / far.cellMeters;
+    const corners = far.cells + 1;
+    const first = far.cells / 2 - halfMetersOf(near) / far.cellMeters;
 
-    for (let along = 0; along <= CELLS; along += finer) {
+    for (let along = 0; along <= near.cells; along += finer) {
       expect(near.heights[along]).toBe(
-        far.heights[first * CORNERS + first + along / finer],
+        far.heights[first * corners + first + along / finer],
       );
     }
   });
@@ -102,12 +137,13 @@ describe("its tiles", () => {
       const { name, corners } = readCorners(
         readFileSync(new URL(path!, folder)),
       );
-      const { heights, cellMeters } = name === "near" ? near : far;
+      const { heights, cells, cellMeters } = name === "near" ? near : far;
       const seen = new Set<number>();
 
       for (const { x, y, z } of corners) {
-        const column = x / cellMeters + CELLS / 2;
-        const at = (z / cellMeters + CELLS / 2) * CORNERS + column;
+        const column = Math.round(x / cellMeters + cells / 2);
+        const row = Math.round(z / cellMeters + cells / 2);
+        const at = row * (cells + 1) + column;
 
         // Its skirts come after, and hang from the same corners
         if (!seen.has(at)) {
@@ -142,22 +178,24 @@ describe("its tiles", () => {
 
 describe("the shadows", () => {
   it("fall away from the sun, as long as the sun is low", () => {
-    const heights = new Float32Array(CORNERS * CORNERS);
+    const cells = 512;
+    const corners = cells + 1;
+    const heights = new Float32Array(corners * corners);
     const column = 200;
     const row = 200;
 
     // A ridge from east to west
-    heights.fill(500, row * CORNERS, (row + 1) * CORNERS);
+    heights.fill(500, row * corners, (row + 1) * corners);
 
     const { tops } = castShadows(
-      { heights, cellMeters: 50 },
+      { heights, cells, cellMeters: 50 },
       SUN_DIRECTION,
       null,
     );
     const lengthCells =
       ((500 / SUN_DIRECTION.y) * Math.abs(SUN_DIRECTION.z)) / 50;
     const isDark = (rowsAway: number): boolean =>
-      tops[(row + rowsAway) * CORNERS + column]! > 0;
+      tops[(row + rowsAway) * corners + column]! > 0;
 
     expect(isDark(-1)).toBe(false);
     expect(isDark(Math.floor(lengthCells) - 1)).toBe(true);

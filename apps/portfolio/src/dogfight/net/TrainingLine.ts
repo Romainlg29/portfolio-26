@@ -13,11 +13,6 @@ import {
 /** As the server has it: a view every third step. */
 const STEPS_BETWEEN_VIEWS = 3;
 const STEPS_PER_SECOND = 60;
-/** As `crates/combat/src/battle.rs` has them. */
-const ARENA_METERS: Readonly<Record<Battle, number>> = {
-  dogfight: 12_000,
-  bvr: 60_000,
-};
 /** The visitor's, in every training fight. */
 const OWN_SIDE = "one";
 
@@ -149,7 +144,7 @@ export class TrainingLine implements Line {
       isResumed: false,
       isPlayground,
       stepsPerSecond: STEPS_PER_SECOND,
-      arenaMeters: ARENA_METERS[battle],
+      arenaMeters: this._rules.mapMeters,
     });
   }
 

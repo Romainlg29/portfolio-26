@@ -68,8 +68,9 @@ to show from `loadFactor`.
   and its drag, until its wing goes.
 - **Flares and chaff:** 48 of each to a jet, one of each at most every 0.4 s.
 - **Gun:** 180 rounds, 28 a second, which take their time: aim ahead.
-- **The ground:** the Gulf of Porto, in Corsica (`ground.rs`), a height every 50 m in the
-  arena and every 200 m round it. Jets, missiles and rounds end in it, and no sensor or
+- **The ground:** all of Corsica (`ground.rs`), a height every 50 m about the Gulf of Porto,
+  where jets meet, and every 100 m elsewhere. The map ends 120 km from there, for every
+  battle (`MAP_METERS`). Jets, missiles and rounds end in it, and no sensor or
   missile sees through it: a ridge breaks a lock. `../tools/ground` makes `combat/ground`.
 
 ## Two battles
@@ -80,7 +81,6 @@ to show from `loadFactor`.
 | ------------------------- | -------------------- | -------------------------- |
 | Between the jets at first | 11 km                | 80 km                      |
 | Height and speed at first | 4,500 m, 260 m/s     | 9,000 m, 300 m/s           |
-| Arena, from its middle    | 12 km                | 60 km                      |
 | At most                   | 5 minutes            | 10 minutes                 |
 | Fire                      | Held until the merge | Free from the start        |
 

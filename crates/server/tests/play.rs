@@ -281,7 +281,7 @@ async fn whoever_joins_by_the_code_gets_the_battle_of_the_host() {
 
     for pilot in [&mut host, &mut guest] {
         let matched = pilot.hear("matched").await;
-        assert_eq!((&matched["battle"], &matched["arenaMeters"]), (&json!("bvr"), &json!(60_000.0)));
+        assert_eq!((&matched["battle"], &matched["arenaMeters"]), (&json!("bvr"), &json!(120_000.0)));
         assert_eq!(pilot.hear("view").await["isFireHeld"], false);
         pilot.say(json!({ "type": "ready" })).await;
     }

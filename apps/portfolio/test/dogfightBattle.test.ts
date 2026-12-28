@@ -5,6 +5,7 @@ import { Rules } from "@/dogfight/flight/Rules";
 import { readMessage, type ServerMessage } from "@/dogfight/net/messages";
 import { TrainingLine } from "@/dogfight/net/TrainingLine";
 
+const MAP_METERS = 120_000;
 const LOADOUT = { assignment: {}, arePylonsFitted: false };
 
 /** The rules as the page calls them, with nothing behind. */
@@ -12,6 +13,7 @@ const createExports = () => ({
   memory: new WebAssembly.Memory({ initial: 1 }),
   numbers: () => 0,
   text: () => 1024,
+  map_meters: () => MAP_METERS,
   train: vi.fn<(...told: number[]) => void>(),
   practise: vi.fn<(...told: number[]) => void>(),
   release_chaff: vi.fn<() => void>(),
@@ -36,12 +38,12 @@ const createTraining = () => {
 
 describe("training in the page", () => {
   it.each([
-    { asked: "bvr", battle: "bvr", number: 1, arenaMeters: 60_000 },
-    { asked: "dogfight", battle: "dogfight", number: 0, arenaMeters: 12_000 },
-    { asked: undefined, battle: "dogfight", number: 0, arenaMeters: 12_000 },
+    { asked: "bvr", battle: "bvr", number: 1 },
+    { asked: "dogfight", battle: "dogfight", number: 0 },
+    { asked: undefined, battle: "dogfight", number: 0 },
   ] as const)(
     "is the battle that was asked for: $asked",
-    ({ asked, battle, number, arenaMeters }) => {
+    ({ asked, battle, number }) => {
       const { exports, messages, line } = createTraining();
 
       line.send({
@@ -55,7 +57,7 @@ describe("training in the page", () => {
       expect(messages[0]).toMatchObject({
         type: "matched",
         battle,
-        arenaMeters,
+        arenaMeters: MAP_METERS,
       });
     },
   );

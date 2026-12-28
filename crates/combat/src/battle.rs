@@ -1,5 +1,6 @@
 //! What kind of fight it is: from how far off it begins, how long it lasts, and whether
 //! anybody may fire before the jets have passed each other.
+use crate::ground::MAP_METERS;
 use crate::jet::FIGHT_FUEL_KILOGRAMS;
 use serde::{Deserialize, Serialize};
 
@@ -30,7 +31,7 @@ pub struct Terms {
 }
 
 const DOGFIGHT: Terms = Terms {
-    arena_meters: 12_000.0,
+    arena_meters: MAP_METERS,
     start_meters_from_middle: 5_500.0,
     start_altitude_meters: 4_500.0,
     start_speed: 260.0,
@@ -41,7 +42,7 @@ const DOGFIGHT: Terms = Terms {
 
 /// The jets begin 80 km apart, over the coast on either side of the gulf.
 const BVR: Terms = Terms {
-    arena_meters: 60_000.0,
+    arena_meters: MAP_METERS,
     start_meters_from_middle: 40_000.0,
     start_altitude_meters: 9_000.0,
     start_speed: 300.0,

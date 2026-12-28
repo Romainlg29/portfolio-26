@@ -1,5 +1,5 @@
 import { useInstance } from "@aeronautic/core/react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { addressOf } from "@/loading";
 import type { QualityTier } from "@/quality";
 import type { Rules } from "../flight/Rules";
@@ -9,27 +9,31 @@ import { Sea } from "./Sea";
 
 const TILES = "/tiles/ground/tileset.json";
 
-/** What is under the fight: the land by the rules' own heights, and the sea round it. */
+/** What is under the fight: the island by the rules' own heights, and the sea round it. */
 export const useSurface = (
   rules: Rules,
   tier: QualityTier,
 ): { ground: Ground; sea: Sea } => {
-  const { groundPixels: coarsestPixels, sea: detail } = amounts[tier];
+  const {
+    groundPixels: coarsestPixels,
+    shadeStride,
+    sea: detail,
+  } = amounts[tier];
   const [failure, setFailure] = useState<Error | null>(null);
-  const heights = useMemo(() => rules.readGround(), [rules]);
   const ground = useInstance(
     () =>
       new Ground({
-        heights,
+        // Not kept: it is a lot, and the shades have what they need of it
+        heights: rules.readGround(shadeStride),
         address: addressOf(TILES),
         coarsestPixels,
         onFailure: setFailure,
       }),
-    [heights, coarsestPixels],
+    [rules, shadeStride, coarsestPixels],
   );
   const sea = useInstance(
-    () => new Sea({ shade: ground.shade, square: heights.near }, detail),
-    [ground, heights, detail],
+    () => new Sea(ground.shades, detail),
+    [ground, detail],
   );
 
   // Nobody is to fly into mountains that they cannot see
