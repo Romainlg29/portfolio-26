@@ -157,8 +157,8 @@ export const damageLooks = {
   soot: {
     least: {
       lifeSeconds: 2.8,
-      meters: 1.3,
-      growth: 2.6,
+      meters: 2.2,
+      growth: 3,
       drag: 2,
       lengthMeters: 0,
       color: [0.09, 0.09, 0.095],
@@ -166,8 +166,8 @@ export const damageLooks = {
     },
     most: {
       lifeSeconds: 8,
-      meters: 2.4,
-      growth: 4.2,
+      meters: 4.6,
+      growth: 4.6,
       drag: 2,
       lengthMeters: 0,
       color: [0.022, 0.021, 0.021],

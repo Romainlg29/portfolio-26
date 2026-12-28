@@ -23,7 +23,7 @@ const SPREAD = 0.0025;
 const MUZZLE = new Vector3(0.95, 0.35, -4.2);
 
 /** What a damaged jet leaves is closer together than a missile's smoke. */
-const DAMAGE_SMOKE_SPACING = 0.5;
+const DAMAGE_SMOKE_SPACING = 0.4;
 /** Of that, how much more or less from one puff to the next, and of its size. */
 const SPACING_VARIES = 0.4;
 const SIZE_VARIES = 0.35;
