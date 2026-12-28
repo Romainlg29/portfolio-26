@@ -194,7 +194,9 @@ const createColor = (surface: WaveSurface, coast: Coast): Node<"vec3"> => {
     smoothstep(0.12, 0.6, nearness).mul(0.8),
   );
   const surf = smoothstep(0.36, 0.6, nearness);
-  const foam = max(waves.foam, surface.patternFoam(waves.plane, surf.mul(0.8)));
+  // Not the waves' own foam: in this breeze it is a 300th of the sea, but the
+  // one of this beta piles up until all that is near is white
+  const foam = surface.patternFoam(waves.plane, surf.mul(0.8));
   const glint = createGlint(normal, direction, unseen);
   const color = mix(water, sky, mirrored).add(
     sunLight.mul(SUN_STRENGTH * GLINT_SHARE).mul(glint),

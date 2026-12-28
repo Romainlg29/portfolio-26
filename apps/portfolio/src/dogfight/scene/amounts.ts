@@ -22,6 +22,10 @@ export type Amounts = {
    * for as long as the frames leave room for them (`Extras`)
    */
   hasGlassEffects: boolean;
+  /** `Contrails`, high up: none for a phone */
+  contrails: "low" | "medium" | null;
+  /** Of a low pass over the sea: no spray at all with 0 metres */
+  skimming: { wakePieces: number; sprayEveryMeters: number };
   /** Device pixels a CSS pixel: the sea and the clouds fill all of them */
   maximumPixelRatio: number;
 };
@@ -36,6 +40,8 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     smokeEveryMeters: 8,
     hasWingVapour: true,
     hasGlassEffects: true,
+    contrails: "medium",
+    skimming: { wakePieces: 384, sprayEveryMeters: 3 },
     maximumPixelRatio: 2,
   },
   medium: {
@@ -47,6 +53,8 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     smokeEveryMeters: 11,
     hasWingVapour: false,
     hasGlassEffects: false,
+    contrails: "low",
+    skimming: { wakePieces: 256, sprayEveryMeters: 6 },
     maximumPixelRatio: 1.5,
   },
   low: {
@@ -58,6 +66,8 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     smokeEveryMeters: 15,
     hasWingVapour: false,
     hasGlassEffects: false,
+    contrails: null,
+    skimming: { wakePieces: 160, sprayEveryMeters: 0 },
     maximumPixelRatio: 1.25,
   },
 };

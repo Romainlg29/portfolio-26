@@ -23,7 +23,9 @@ import { FIRST } from "./frames";
 import { MissileBodies } from "./MissileBodies";
 import { MissileMotors } from "./MissileMotors";
 import { Particles } from "./Particles";
+import { Gusts } from "./Gusts";
 import { PilotCamera } from "./PilotCamera";
+import { LowPasses } from "./LowPasses";
 import { Wisps } from "./Wisps";
 import { SkyDome } from "./SkyDome";
 import type { Ground } from "../ground";
@@ -84,11 +86,23 @@ const useEffects = (
   return effects;
 };
 
-/** The camera in the visitor's own cockpit. */
-const useSeat = (combat: Dogfight["combat"]): PilotCamera =>
+/** Holds the camera in the visitor's own cockpit, where the air shakes it. */
+const useSeat = (dogfight: Dogfight) =>
   useInstance(
-    () => new PilotCamera(combat, isCalm()),
-    [combat],
+    () => {
+      const pilot = new PilotCamera(dogfight.combat, isCalm());
+      const gusts = new Gusts(dogfight, isCalm());
+
+      return {
+        /** @hot */
+        place(camera: PerspectiveCamera, seconds: number): void {
+          pilot.place(camera, seconds);
+          gusts.shake(camera, seconds);
+        },
+        free: () => pilot.free(),
+      };
+    },
+    [dogfight],
     (seat) => seat.free(),
   );
 
@@ -168,7 +182,6 @@ export const World: FC<WorldProps> = ({
   display,
   onReady,
 }) => {
-  const { combat } = dogfight;
   const { tier, antialias } = useQuality();
   const { particles: most } = amounts[tier];
   const dome = useInstance(() => new SkyDome(), []);
@@ -178,7 +191,7 @@ export const World: FC<WorldProps> = ({
   const wisps = useInstance(() => new Wisps(), []);
   const { missiles, motors } = useMissiles(tier);
   const effects = useEffects(particles, tier, { dogfight, theatre });
-  const seat = useSeat(combat);
+  const seat = useSeat(dogfight);
   const surroundings = { ground, sea, skies };
 
   useLit(display);
@@ -218,6 +231,7 @@ export const World: FC<WorldProps> = ({
       <primitive object={skies.clouds} />
       <primitive object={wisps} />
       <primitive object={particles} />
+      <LowPasses dogfight={dogfight} theatre={theatre} particles={particles} />
       <primitive object={missiles} />
       <primitive object={motors} />
       <CockpitGlass combat={combat} theatre={theatre} sky={skies.sky} />

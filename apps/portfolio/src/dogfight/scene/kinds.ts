@@ -135,6 +135,36 @@ export const particleKinds = {
     color: [0.5, 0.5, 0.52],
     glow: 0.3,
   },
+  /** Sea water, thrown up behind a jet */
+  spray: {
+    lifeSeconds: 1.3,
+    meters: 0.5,
+    growth: 13,
+    drag: 1.5,
+    lengthMeters: 0,
+    color: [0.95, 1.03, 1.12],
+    glow: 0.45,
+  },
+  /** The heavier of it, in streaks */
+  sprayStreak: {
+    lifeSeconds: 0.8,
+    meters: 0.7,
+    growth: 3,
+    drag: 1.1,
+    lengthMeters: 9,
+    color: [1.4, 1.48, 1.56],
+    glow: 0.15,
+  },
+  /** Drops off the waves' tops, as they go by the canopy */
+  seaMist: {
+    lifeSeconds: 0.6,
+    meters: 0.35,
+    growth: 0.5,
+    drag: 0,
+    lengthMeters: 9,
+    color: [1.3, 1.38, 1.46],
+    glow: 0.3,
+  },
 } as const satisfies Record<string, ParticleKind>;
 
 /**
