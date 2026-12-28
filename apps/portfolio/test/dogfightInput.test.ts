@@ -120,6 +120,72 @@ describe("a keyboard", () => {
   });
 });
 
+describe("the keys of a picture that lost them", () => {
+  class FakeElement {
+    blur = vi.fn();
+    closest = (selector: string) => (selector === ".picture" ? this : null);
+  }
+
+  const create = ({ isMouseTaken = false } = {}) => {
+    const listeners = new Map<string, (event: object) => void>();
+    const activeElement = new FakeElement();
+    const focus = vi.fn();
+
+    vi.stubGlobal("HTMLElement", FakeElement);
+    vi.stubGlobal("Element", FakeElement);
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    vi.stubGlobal("window", { focus });
+    vi.stubGlobal("document", {
+      activeElement,
+      hasFocus: () => false,
+      pointerLockElement: isMouseTaken ? {} : null,
+    });
+    vi.stubGlobal(
+      "addEventListener",
+      (type: string, listener: (event: object) => void) =>
+        listeners.set(type, listener),
+    );
+
+    const input = new PilotInput([new Keyboard(() => {})]);
+    const send = (type: string, more: object) => {
+      const preventDefault = vi.fn();
+
+      listeners.get(type)!({ preventDefault, ...more });
+
+      return preventDefault;
+    };
+
+    return { input, activeElement, focus, send };
+  };
+
+  it("come back with a click on it", () => {
+    const { activeElement, focus, send } = create();
+
+    send("mousedown", { button: 0, target: new FakeElement() });
+
+    expect(focus).toHaveBeenCalledOnce();
+    // A button that keeps the focus would have the keys for itself
+    expect(activeElement.blur).toHaveBeenCalledOnce();
+  });
+
+  it("are left where they are by a click elsewhere", () => {
+    const { activeElement, focus, send } = create();
+
+    send("mousedown", { button: 0, target: null });
+
+    expect(focus).not.toHaveBeenCalled();
+    expect(activeElement.blur).not.toHaveBeenCalled();
+  });
+
+  it("are not lost to a Tab while the picture has the mouse", () => {
+    const tab = { code: "Tab", target: null };
+    const flying = create({ isMouseTaken: true });
+
+    expect(flying.send("keydown", tab)).toHaveBeenCalled();
+    expect(create().send("keydown", tab)).not.toHaveBeenCalled();
+  });
+});
+
 describe("a controller", () => {
   it("launches once a press, and flies by its stick", () => {
     const buttons = Array.from({ length: 17 }, () => ({ value: 0 }));

@@ -10,9 +10,9 @@ const LOW_SECONDS = 6;
 /** What each sensor aboard is called on the display. */
 const SENSOR_WORDS = {
   radar: "RDR",
-  infrared: "IR",
+  infrared: "IRST",
   das: "DAS",
-  eyes: "EYE",
+  eyes: "TALLY",
 } as const;
 
 /** The jet that the display marks, as far as the sensors know it. */

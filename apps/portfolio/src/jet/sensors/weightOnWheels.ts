@@ -44,7 +44,7 @@ export const INTERLOCKS: Readonly<Record<InterlockName, Interlock>> = {
   // It radiates nothing: it is off as its alarms mean nothing on the ground
   warning: {
     code: "RWR",
-    name: "Warning receiver",
+    name: "Radar warning receiver",
     state: "OFF",
     spokenState: "off",
     inhibits: "ALERTS OFF",

@@ -34,7 +34,7 @@ const TAB_ROW = { end: 700, height: 30, gap: 4 } as const;
 export const pageOf = (page: PageId, blueprint: Blueprint | null): Page =>
   ({
     home: homePage,
-    overview: overviewPage,
+    overview: overviewPage(blueprint),
     systems: systemsPage,
     checklist: powerMapPage,
     engines: testBenchPage,

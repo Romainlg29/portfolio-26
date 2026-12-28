@@ -1,5 +1,5 @@
 import type { Painter } from "@/consoles";
-import { type Blueprint, paintBlueprint } from "../blueprint";
+import { type Blueprint, paintDrawing } from "../blueprint";
 import {
   ENGINE_SIDES,
   engineReadings,
@@ -37,42 +37,6 @@ type Pen = {
   context: CanvasRenderingContext2D;
   /** One of the screen's units, in metres */
   unit: number;
-};
-
-const drawings = new WeakMap<Blueprint, HTMLCanvasElement>();
-
-/**
- * The jet's lines as a picture: they are thousands, and never change, so they
- * are drawn once and copied from then on.
- */
-const drawingOf = (
-  painter: Painter,
-  blueprint: Blueprint,
-  size: number,
-): HTMLCanvasElement => {
-  const before = drawings.get(blueprint);
-  const scale = painter.context.canvas.width / painter.width;
-  const pixels = Math.round(size * scale);
-
-  if (before?.width === pixels) return before;
-
-  const drawing = document.createElement("canvas");
-
-  drawing.width = pixels;
-  drawing.height = pixels;
-
-  const context = drawing.getContext("2d")!;
-
-  context.scale(scale, scale);
-  paintBlueprint(
-    { context },
-    blueprint,
-    { x: size / 2, y: size / 2 },
-    PLAN.length,
-  );
-  drawings.set(blueprint, drawing);
-
-  return drawing;
 };
 
 const fillAt = ({ context }: Pen, strength: number): void => {
@@ -178,18 +142,11 @@ export const paintPlan = (painter: Painter, blueprint: Blueprint): void => {
   const { context } = painter;
   const { phases } = useEngines.getState();
   const { x, y, length } = PLAN;
-  const size = length + 6;
   const metres = blueprint.lengthMeters / length;
   const pen: Pen = { context, unit: metres };
 
   context.globalAlpha = LINES_STRENGTH;
-  context.drawImage(
-    drawingOf(painter, blueprint, size),
-    x - size / 2,
-    y - size / 2,
-    size,
-    size,
-  );
+  paintDrawing(painter, blueprint, { x, y }, length);
   context.globalAlpha = 1;
   context.save();
   context.translate(x, y);

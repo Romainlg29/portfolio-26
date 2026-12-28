@@ -4,27 +4,35 @@ import { type Shade, shades } from "@/consoles/theme";
 /** What a picture is drawn with. Its middle is at 0, 0. */
 export type Place = { x: number; y: number };
 
-/** A jet from above, nose up: its right half, as shares of half its length. */
-const HALF_JET: readonly (readonly [number, number])[] = [
-  [0, -1],
-  [0.05, -0.84],
-  [0.09, -0.58],
-  [0.2, -0.34],
-  [0.25, -0.12],
-  [0.7, 0.36],
-  [0.7, 0.48],
-  [0.36, 0.5],
-  [0.34, 0.58],
-  [0.52, 0.86],
-  [0.5, 0.95],
-  [0.24, 0.86],
-  [0.2, 0.98],
-  [0.09, 0.98],
-  [0.05, 0.82],
-  [0, 0.86],
+/** The jet of the hangar from above: its right half, `x, z` in its metres. */
+const HALF_JET_METERS: readonly (readonly [number, number])[] = [
+  [0, -8.9],
+  [0.53, -7.5],
+  [0.82, -6.5],
+  [1.14, -4.54],
+  [1.81, -3.75],
+  [2.06, -2.65],
+  [2.62, -1.47],
+  [2.88, -1.04],
+  [6.8, 4.7],
+  [6.8, 6.3],
+  [6.3, 7.25],
+  [3.93, 5.92],
+  [2.32, 7.7],
+  [1.9, 8.15],
+  [1.6, 7.75],
+  [0, 7.9],
 ];
-/** All round it, nose first: across, then from nose to tail. */
-export const JET_OUTLINE = [
+const HALF_LENGTH_METERS = 8.525;
+/** From the model's origin to half way along the jet. */
+const MIDDLE_METERS = -0.375;
+/** The same as shares of half its length. */
+const HALF_JET = HALF_JET_METERS.map(
+  ([x, z]) =>
+    [x / HALF_LENGTH_METERS, (z - MIDDLE_METERS) / HALF_LENGTH_METERS] as const,
+);
+/** All round it, nose first. */
+const JET_OUTLINE = [
   ...HALF_JET,
   ...HALF_JET.toReversed().map(([x, y]) => [-x, y] as const),
 ];

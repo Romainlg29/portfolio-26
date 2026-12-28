@@ -210,7 +210,7 @@ export class HeadUpDisplay {
     const { isSeeThrough, isNightView, isThermalView } = useHelmet.getState();
     const modes = [
       isSeeThrough && "DAS",
-      isNightView && "NIGHT",
+      isNightView && "NVC",
       isThermalView && "THERMAL",
     ]
       .filter(Boolean)
