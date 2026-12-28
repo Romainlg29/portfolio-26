@@ -1,7 +1,7 @@
 import { type MouseEvent, type PointerEvent, useMemo } from "react";
 import type { Dogfight } from "../combat/Dogfight";
 import { isFlying, useDogfight } from "../combat/useDogfight";
-import { commandOn } from "../input/bindings";
+import { commandsOn } from "../input/bindings";
 import { canTakeMouse, isMouseTaken } from "../input/MouseLook";
 import { useControls } from "../input/useControls";
 
@@ -104,7 +104,7 @@ export const createLookHandlers = ({
       const { bindings } = useControls.getState();
 
       // Else two quick shots would do it
-      if (commandOn(bindings, "Mouse0") === null) combat.head.center();
+      if (commandsOn(bindings, "Mouse0").length === 0) combat.head.center();
     },
     onContextMenu: (event) => event.preventDefault(),
   };

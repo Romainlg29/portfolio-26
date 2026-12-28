@@ -8,11 +8,10 @@ import {
   useState,
 } from "react";
 import { TOUCH_DRAG_PIXELS } from "@/access/touches";
-import { FullscreenKey } from "@/shell/FullscreenKey";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
 import { FULL_THROTTLE } from "../input/PilotInput";
-import { HelmetKeys } from "./HelmetKeys";
+import { MoreDrawer } from "./MoreDrawer";
 
 type TouchProps = { dogfight: Dogfight };
 
@@ -138,12 +137,7 @@ const Lever: FC<TouchProps> = ({ dogfight: { combat } }) => {
 
 type KeyProps = TouchProps & {
   name: string;
-  action:
-    | "launch"
-    | "releaseDecoy"
-    | "switchWeapon"
-    | "lookAtFoe"
-    | "toggleLimiter";
+  action: "launch" | "releaseDecoy" | "releaseChaff" | "lookAtFoe";
 };
 
 const ActionKey: FC<KeyProps> = ({ dogfight, name, action }) => {
@@ -190,8 +184,6 @@ const GunKey: FC<TouchProps> = ({ dogfight: { touch } }) => {
   );
 };
 
-const openMenu = (): void => useDogfight.setState({ isPaused: true });
-
 /** Stick, throttle and buttons under the thumbs, for a screen that is touched. */
 export const TouchControls: FC<TouchProps> = ({ dogfight }) => {
   const isFlying = useDogfight(
@@ -205,18 +197,13 @@ export const TouchControls: FC<TouchProps> = ({ dogfight }) => {
       <Stick dogfight={dogfight} />
       <Lever dogfight={dogfight} />
       <div className="touch-keys">
-        <ActionKey dogfight={dogfight} name="Limiter" action="toggleLimiter" />
         <ActionKey dogfight={dogfight} name="Look" action="lookAtFoe" />
-        <ActionKey dogfight={dogfight} name="Swap" action="switchWeapon" />
+        <ActionKey dogfight={dogfight} name="Chaff" action="releaseChaff" />
         <ActionKey dogfight={dogfight} name="Flares" action="releaseDecoy" />
         <ActionKey dogfight={dogfight} name="Missile" action="launch" />
         <GunKey dogfight={dogfight} />
       </div>
-      <HelmetKeys />
-      <button type="button" className="touch-menu" onClick={openMenu}>
-        Menu
-      </button>
-      <FullscreenKey className="touch-menu fullscreen" />
+      <MoreDrawer dogfight={dogfight} />
     </div>
   );
 };

@@ -23,6 +23,8 @@ export type Place = {
   };
   /** Looks at the first missile from there, metres to its right, up and ahead */
   beside?: [number, number, number];
+  /** Flares let go so many seconds before it */
+  flares?: number;
 };
 
 export const PLACES: Readonly<Record<string, Place>> = {
@@ -140,6 +142,28 @@ export const PLACES: Readonly<Record<string, Place>> = {
     headingDegrees: 0,
     speed: 260,
     missile: { kind: "aam_long_range", age: 7, count: 6 },
+  },
+  // A salvo of flares as it burns, and the smoke it leaves
+  flares: {
+    position: [400, 4500, 5500],
+    headingDegrees: 0,
+    speed: 260,
+    flares: 1.5,
+    eye: [70, 25, 60],
+  },
+  flaresOut: {
+    position: [400, 4500, 5500],
+    headingDegrees: 0,
+    speed: 260,
+    flares: 5,
+    eye: [120, 40, 700],
+  },
+  flaresOld: {
+    position: [400, 4500, 5500],
+    headingDegrees: 0,
+    speed: 260,
+    flares: 11,
+    eye: [260, 80, 1900],
   },
   mountains: { position: [24_000, 2300, 0], headingDegrees: 60, speed: 250 },
   ajaccio: { position: [4000, 900, 42_000], headingDegrees: 60, speed: 240 },

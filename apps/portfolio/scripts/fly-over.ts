@@ -10,6 +10,7 @@ import { type Page, withPage } from "./browser.ts";
 import {
   type Launched,
   takeCamera,
+  takeFlares,
   takeMissiles,
   takeMotors,
 } from "./fly-over-missile.ts";
@@ -92,6 +93,7 @@ const takeOver = async (): Promise<void> => {
     if (!flown) return;
 
     const { own, shown } = combat;
+    const { loadFactor, throttle } = flown;
 
     own.velocity.fromArray(flown.velocity);
     own.position
@@ -99,14 +101,12 @@ const takeOver = async (): Promise<void> => {
       .addScaledVector(own.velocity, passed);
     flown.position = own.position.toArray();
     own.attitude.fromArray(flown.attitude);
-    own.loadFactor = flown.loadFactor;
-    own.throttle = flown.throttle;
+    Object.assign(own, { loadFactor, throttle });
     shown.own.position.copy(own.position);
     shown.own.velocity.copy(own.velocity);
     shown.own.attitude.copy(own.attitude);
-    shown.own.loadFactor = flown.loadFactor;
-    shown.own.throttle = flown.throttle;
-    if (flown.missile) host.launch?.(flown, passed);
+    Object.assign(shown.own, { loadFactor, throttle });
+    host.launch?.(flown, passed);
     if (!flown.foe) return;
 
     shown.foe.copy(shown.own);
@@ -148,10 +148,10 @@ const holdExtras = async (isOn: boolean): Promise<void> => {
 
 /**
  * How long the tiles may come, for the picture to get as fine as it can be. A
- * missile needs all of its time in the air.
+ * missile and flares need all of their time in the air.
  */
-const settleSeconds = ({ missile }: Place): number =>
-  Math.max(5, (missile?.age ?? 0) - seconds + 0.5);
+const settleSeconds = ({ missile, flares = 0 }: Place): number =>
+  Math.max(5, (missile?.age ?? flares) - seconds + 0.5);
 
 /** The way a jet looks, as x, y, z and w, and how it goes. */
 const flownFrom = (place: Place) => {
@@ -167,6 +167,7 @@ const flownFrom = (place: Place) => {
     eye,
     missile,
     beside,
+    flares,
   } = place;
   const [y, x, z] = [-headingDegrees, pitchDegrees, -rollDegrees].map(
     (degrees) => (degrees * Math.PI) / 360,
@@ -197,7 +198,8 @@ const flownFrom = (place: Place) => {
     eye,
     missile,
     beside,
-    /** Until the picture is taken: a missile is seen from its first moment */
+    flares,
+    /** Until the picture is taken: all is seen from its first moment */
     waits: settleSeconds(place) + seconds,
   };
 };
@@ -343,7 +345,7 @@ await withPage(size, async (page) => {
     `ready in ${Date.now() - start} ms, ${size.width}x${size.height}, ${quality}`,
   );
   await page.evaluate(`(${takeOver.toString()})()`);
-  for (const take of [takeMotors, takeCamera, takeMissiles]) {
+  for (const take of [takeMotors, takeFlares, takeCamera, takeMissiles]) {
     await page.evaluate(`(${take.toString()})()`);
   }
   await waitFor(page, `globalThis.dogfight?.combat.view?.phase === "live"`);

@@ -608,6 +608,10 @@ README has the protocol.
   much of it as its motor burns just then (`motorBurn.ts`, the numbers of
   `crates/combat/src/missile.rs`). It stays in the air, so `MissileTrails` is what goes
   by the jet. In a headset it is particles, as aeronautic lays it out for one eye.
+- The smoke of flares is the same puffs (`FlareSmoke`), fed with what a flare burns.
+  The smoke that `Countermeasures` itself draws is one smooth ribbon a flare, and is
+  only for a headset. Where the flares are is read from its `_burning`, which it does
+  not promise to keep: look there first when a newer one is taken.
 - What a damaged jet gives off is in `outlets.ts`: dark smoke only from a fire, a faint haze
   from an engine that is failing, pale vapour from a leaking tank, and nothing from holes.
 - Nothing says what was hit, on either jet. The pilot has how the jet flies, a jolt
@@ -640,10 +644,14 @@ README has the protocol.
 
 - `input/bindings.ts` is the one table of what each command is on: keys by their
   place, the mouse's buttons and its wheel. `ControlsMenu` changes it, and it is
-  kept in `dogfight-controls` and read with care (`useControls`). A key is on one
-  command only, and Escape always opens the menu. Ctrl and Alt can be used, and
-  what is pressed with them then is no shortcut, but for the few that a browser
-  keeps: Ctrl and W asks before it closes the page.
+  kept in `dogfight-controls` and read with care (`useControls`). A
+  command can be on a combination, `Alt+KeyX`, and a press can be on several
+  commands, which it then does all. Of what is bound to a key, the combination
+  that asks for the most of what is held counts (`pressMade`), so Shift can work
+  the throttle while the other keys fly. Escape always opens the menu. Once Ctrl
+  or Alt is used, what is pressed with it is no shortcut, but for the few that a
+  browser keeps: Ctrl and W asks before it closes the page. `PressReader` makes
+  a press of the keys that go down while one is chosen.
 
 At first it is as below. The mouse's buttons and its wheel are free.
 
@@ -665,10 +673,14 @@ At first it is as below. The mouse's buttons and its wheel are free.
 | Look ahead                | B, or a double click           |                        |
 | Menu                      | Escape                         | Start                  |
 
-On a screen that is touched there are a stick, a lever and buttons, three more
-at the top left for the helmet (DAS, Night, Marks), and a drag
-elsewhere pulls the picture along, up and down as sideways, as in the hangar's
-cockpit.
+On a screen that is touched there are a stick, a lever and keys for the gun,
+missile, chaff, flares and looking at the other jet. All else is behind "More":
+the helmet's views, radar, the other missile, the angle limiter, fullscreen and
+the menu (`MoreDrawer`). A drag elsewhere pulls the picture along, up and down as
+sideways, as in the hangar's cockpit. On a phone's screen the display writes less
+(`Scope.isCompact`): speed, height, heading, clock, horizon, the chosen
+missile, flares and chaff, the target and the warnings. No compass tape, pitch
+ladder or launch scale.
 
 A mouse only looks round (`MouseLook`): a click in a fight gives it to the
 picture (pointer lock), and it then turns the head as it moves, without a button

@@ -6,6 +6,7 @@ export type Launched = { position: Vector3; velocity: Vector3 };
 
 type Flown = {
   missile?: Place["missile"];
+  flares?: Place["flares"];
   /** Seconds until the picture is taken */
   waits: number;
 };
@@ -17,6 +18,7 @@ type Host = {
   /** Metres a second that a missile gains each second, by its age */
   pushAt?: (kind: Kind, age: number) => number;
   launch?: (flown: Flown, passed: number) => void;
+  flareUp?: () => void;
   lookBeside?: (
     camera: PerspectiveCamera,
     beside: NonNullable<Place["beside"]>,
@@ -82,6 +84,22 @@ export const takeCamera = (): void => {
   };
 };
 
+/** Runs in the page: a salvo of flares, as the server would tell of it. */
+export const takeFlares = (): void => {
+  const host = globalThis as unknown as Host;
+  const { combat } = host.dogfight;
+
+  host.flareUp = () => {
+    const { _listeners: listeners } = combat as unknown as {
+      _listeners: Set<(event: object, combat: Combat) => void>;
+    };
+
+    for (const listener of listeners) {
+      listener({ type: "decoyReleased", by: combat.side }, combat);
+    }
+  };
+};
+
 /** Runs in the page: how the missiles of a place fly, which no server knows. */
 export const takeMissiles = (): void => {
   const host = globalThis as unknown as Host;
@@ -131,11 +149,17 @@ export const takeMissiles = (): void => {
   };
 
   host.launch = (flown, passed) => {
-    const { kind, age, count = 1 } = flown.missile!;
-
     // Another place has begun
     if (host.missile === undefined) inAir.clear();
     flown.waits -= passed;
+    if (flown.waits <= (flown.flares ?? -Infinity)) {
+      flown.flares = undefined;
+      host.flareUp?.();
+    }
+    if (!flown.missile) return;
+
+    const { kind, age, count = 1 } = flown.missile;
+
     for (let index = 0; index < count; index += 1) {
       const seconds = age - flown.waits - index * SECONDS_APART;
 
