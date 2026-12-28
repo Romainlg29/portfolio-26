@@ -1,5 +1,5 @@
 import type { Assignment, StoreKind } from "../hardpoints";
-import type { Track } from "../sensors";
+import type { Emitter, Sighting, Track } from "../sensors";
 
 /** How the jet flies, as its instruments read it. */
 export type Flown = {
@@ -51,6 +51,14 @@ export type FlyingSeat = {
   readFlown: () => Readonly<Flown>;
   /** What the sensors have now, the nearest first */
   readTracks: () => readonly Track[];
+  /** What is known by its direction only */
+  readSightings: () => readonly Sighting[];
+  /** The radars that the jet hears */
+  readEmitters: () => readonly Emitter[];
+  /** The track the radar stays on */
+  readLockedId: () => string | null;
+  /** How far off the nose the radar sees, each way */
+  readRadarReach: () => number;
   readArms: () => Readonly<Arms>;
   readRadar: () => RadarMode;
   act: (action: SeatAction) => void;

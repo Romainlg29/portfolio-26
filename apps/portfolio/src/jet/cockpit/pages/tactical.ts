@@ -2,17 +2,23 @@ import type { Painter } from "@/consoles";
 import { type Blueprint, paintBlueprint } from "../../blueprint";
 import {
   type Area,
+  FLYING_SENSORS,
   isInside,
   onPlan,
   pickNearest,
   type Point,
-  RADAR_REACH_DEGREES,
   SENSORS,
   selectTrack,
   type Track,
   useSensors,
 } from "../../sensors";
-import { isRadarOn, readTracks } from "../readTracks";
+import {
+  isRadarOn,
+  radarReach,
+  readSightings,
+  readTracks,
+} from "../readTracks";
+import { flyingSeat } from "../seat";
 import type { Page } from "../tile";
 import { LABEL } from "./lines";
 import {
@@ -23,6 +29,7 @@ import {
   paintScale,
   radarTile,
   scaleTiles,
+  sightingTiles,
   trackTiles,
 } from "./sensorParts";
 import { paintName, paintSteerpoint, paintTrack } from "./symbols";
@@ -76,7 +83,7 @@ const paintPlan = (painter: Painter, blueprint: Blueprint | null): void => {
   }
   // What the radar's face can see
   if (isRadarOn()) {
-    for (const bearingDegrees of [-RADAR_REACH_DEGREES, RADAR_REACH_DEGREES]) {
+    for (const bearingDegrees of [-radarReach(), radarReach()]) {
       const from = onPlan({ bearingDegrees, rangeMeters: 18 }, JET, 1);
       const to = onPlan({ bearingDegrees, rangeMeters: 400 }, JET, 1);
 
@@ -127,6 +134,26 @@ const paintMarks = (painter: Painter): void => {
   }
 };
 
+/** Farther than the plan's corners, in its units. */
+const BEYOND = 400;
+
+/** A line the way something is that nobody knows the range of. */
+const paintSightings = (painter: Painter): void => {
+  for (const { kind, bearingDegrees, ageSeconds } of readSightings()) {
+    const from = onPlan({ bearingDegrees, rangeMeters: 18 }, JET, 1);
+    const to = onPlan({ bearingDegrees, rangeMeters: BEYOND }, JET, 1);
+    const shade = kind === "missile" ? "threat" : "body";
+
+    painter.context.setLineDash([7, 5]);
+    painter.stroke(
+      [from.x, from.y, to.x, to.y],
+      ageSeconds > 0 ? "dim" : shade,
+      1.2,
+    );
+    painter.context.setLineDash([]);
+  }
+};
+
 const paintGoal = (painter: Painter): void => {
   const { steerpoint } = useSensors.getState();
 
@@ -136,19 +163,23 @@ const paintGoal = (painter: Painter): void => {
 };
 
 /** Which sensor sees each track: a full dot under its letter. */
-const paintSources = (painter: Painter, tracks: readonly Track[]): void => {
+const paintSources = (
+  painter: Painter,
+  tracks: readonly Pick<Track, "seenBy">[],
+): void => {
   const { box, count, gap } = ROWS;
   const { context } = painter;
+  const sensors = flyingSeat() ? FLYING_SENSORS : SENSORS;
 
-  for (const [column, { letter, name }] of SENSORS.entries()) {
+  for (const [column, { letter, name }] of sensors.entries()) {
     const x = COLUMNS_X + column * COLUMN_WIDTH;
 
     painter.text(letter, x, 52, { ...LABEL, tracking: 0, align: "center" });
     for (const [index, { seenBy }] of tracks.slice(0, count).entries()) {
       const y = box.y + index * (box.height + gap) + box.height / 2;
 
-      painter.ring({ x, y }, 3, seenBy[name] ? "bright" : "line");
-      if (!seenBy[name]) continue;
+      painter.ring({ x, y }, 3, seenBy[name] === true ? "bright" : "line");
+      if (seenBy[name] !== true) continue;
 
       context.fillStyle = context.strokeStyle;
       context.fill();
@@ -156,16 +187,32 @@ const paintSources = (painter: Painter, tracks: readonly Track[]): void => {
   }
 };
 
+/** The rows that are left for the tracks, under those of the sightings. */
+const rowsAfter = (taken: number) => {
+  const { box, count, gap } = ROWS;
+
+  return {
+    box: { ...box, y: box.y + taken * (box.height + gap) },
+    count: count - taken,
+    gap,
+  };
+};
+
 /** Everything every sensor knows, in one picture, from above. */
 export const tacticalPage = (blueprint: Blueprint | null): Page => ({
   live: { milliseconds: 500, part: null, wholeEvery: 1 },
-  tiles: () => [
-    radarTile(),
-    ...scaleTiles(SCALE_Y),
-    ...trackTiles(readTracks(), ROWS),
-  ],
+  tiles: () => {
+    const sightings = readSightings().slice(0, ROWS.count);
+
+    return [
+      radarTile(),
+      ...scaleTiles(SCALE_Y),
+      ...sightingTiles(sightings, ROWS),
+      ...trackTiles(readTracks(), rowsAfter(sightings.length)),
+    ];
+  },
   paint: (painter) => {
-    const tracks = readTracks();
+    const rows = [...readSightings(), ...readTracks()];
 
     paintScale(painter, SCALE_Y);
     paintExercise(painter, { x: 20, y: 187 });
@@ -173,6 +220,7 @@ export const tacticalPage = (blueprint: Blueprint | null): Page => ({
       paintPlan(painter, blueprint);
       paintLockLine(painter);
       paintGoal(painter);
+      paintSightings(painter);
       paintMarks(painter);
     });
     painter.outline(PLAN, "line");
@@ -182,7 +230,7 @@ export const tacticalPage = (blueprint: Blueprint | null): Page => ({
       if (mark) selectTrack(mark.track.id);
     });
     painter.text("TRACKS", ROWS.box.x, 52, LABEL);
-    paintRowFrames(painter, tracks, ROWS);
-    paintSources(painter, tracks);
+    paintRowFrames(painter, rows, ROWS);
+    paintSources(painter, rows);
   },
 });

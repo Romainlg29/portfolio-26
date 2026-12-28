@@ -10,17 +10,20 @@ export type TrackLook = {
   headingDegrees: number | null;
 };
 
+/** As much of a track as its frame tells. */
+export type Framed = Pick<Track, "kind" | "allegiance" | "ageSeconds">;
+
 const SIZE = 5;
 const LEADER = 13;
 const LINE = 1.3;
 
-const isHarmful = ({ kind, allegiance }: Track): boolean =>
+const isHarmful = ({ kind, allegiance }: Framed): boolean =>
   kind === "missile" && allegiance === "hostile";
 
 /** NATO's frames: a peak over a foe, a dome over a friend, a box for neither. */
 const traceFrame = (
   { context }: Painter,
-  { allegiance }: Track,
+  { allegiance }: Framed,
   { x, y }: Point,
   size: number,
 ): void => {
@@ -39,16 +42,23 @@ const traceFrame = (
   }
 };
 
+/** What is no longer seen is dim: it need not be there. */
+const shadeOf = (track: Framed) => {
+  if ((track.ageSeconds ?? 0) > 0) return "dim";
+
+  return isHarmful(track) ? "threat" : "bright";
+};
+
 /** A track's frame, with a dot where it is. */
 export const paintFrame = (
   painter: Painter,
-  track: Track,
+  track: Framed,
   at: Point,
   size = SIZE,
 ): void => {
   const { context } = painter;
 
-  context.strokeStyle = shades[isHarmful(track) ? "threat" : "bright"];
+  context.strokeStyle = shades[shadeOf(track)];
   context.fillStyle = context.strokeStyle;
   context.lineWidth = LINE;
   context.lineCap = "butt";
