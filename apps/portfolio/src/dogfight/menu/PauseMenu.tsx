@@ -1,4 +1,5 @@
 import { type FC, useCallback } from "react";
+import { FullscreenKey } from "@/shell/FullscreenKey";
 import type { Dogfight } from "../combat/Dogfight";
 import { isPlayground, useDogfight } from "../combat/useDogfight";
 import { ControlsMenu } from "./controls/ControlsMenu";
@@ -14,6 +15,7 @@ export const PauseMenu: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
 
   return (
     <main className="panel">
+      <FullscreenKey className="key fullscreen" />
       <h1>{isTraining ? "Paused" : "The fight goes on"}</h1>
       <div className="keys">
         <button type="button" className="key main" onClick={goOn}>

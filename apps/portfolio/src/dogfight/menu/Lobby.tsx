@@ -1,4 +1,5 @@
 import { type FC, type SubmitEvent, useCallback } from "react";
+import { FullscreenKey, HomeScreenHint } from "@/shell/FullscreenKey";
 import type { Dogfight } from "../combat/Dogfight";
 import { giveUpHeld } from "../embed/askWhenAble";
 import { closeHangarMenu } from "../embed/connectHangar";
@@ -182,6 +183,7 @@ export const Lobby: FC<LobbyProps> = ({ dogfight }) => {
 
   return (
     <main className="panel">
+      <FullscreenKey className="key fullscreen" />
       {isEmbedded && (
         <button type="button" className="key close" onClick={closeHangarMenu}>
           Back to the hangar
@@ -216,6 +218,7 @@ export const Lobby: FC<LobbyProps> = ({ dogfight }) => {
       <Leaderboard />
       <ControlsMenu />
       <SoundKey />
+      <HomeScreenHint className="notices" />
       <GroundCredits />
     </main>
   );

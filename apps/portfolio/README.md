@@ -307,13 +307,18 @@ reader.
 
 - The way back, the sound and, at the desk, the text version are buttons that
   are seen.
+- Beside them, "Fullscreen" gives the page the whole screen (`shell/fullscreen.ts`),
+  as in the dogfight's menus and over a fight flown by touch. In the hangar's frame
+  it is the hangar that goes fullscreen, and the fight with it. An iPhone lets no
+  page do so: there a line says that the Home Screen opens it without bars, hence
+  `hangar.webmanifest`. A headset is not offered it.
 - `keys.ts` is the table of each place's hidden buttons. A press on one does what
   a press on its thing does. They are buttons and not links, as Safari's Tab goes
   past links. A console, the bench and the cockpit have hidden buttons of their
   own for what they hold, so there the table only has the ways out.
 - While a button has the focus, its thing is outlined and named. One that stands
-  for no thing, such as the text version, shows itself. The mouse gets the same
-  outline, and a first visitor sees each drawn once (`useFirstCue`), but for who
+  for no thing, such as the text version, shows itself. The mouse, or a headset's
+  ray, gets the same outline, and a first visitor sees each drawn once (`useFirstCue`), but for who
   asked for less motion.
 - An outline is an SVG path over the canvas: it has no shader, is a hair wide at
   any distance, and costs nothing while nothing is outlined. Whoever has the
@@ -606,7 +611,8 @@ At first it is as below. The mouse's buttons and its wheel are free.
 | Menu                      | Escape                         | Start                  |
 
 On a screen that is touched there are a stick, a lever and buttons, and a drag
-elsewhere turns the head.
+elsewhere pulls the picture along, up and down as sideways, as in the hangar's
+cockpit.
 
 A mouse only looks round (`MouseLook`): a click in a fight gives it to the
 picture (pointer lock), and it then turns the head as it moves, without a button
@@ -633,6 +639,10 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
   had WebXR for WebGL for years, and for WebGPU only just.
 - `VrFlight` opens and ends the session. While it is on, the headset's own frames
   drive the scene, and React Three Fiber's loop stands still.
+- The headset stops the window's own frames meanwhile, and shows black until it is
+  given a picture. Three waits for its shaders by those frames, and the land for
+  its tiles, so `keepWindowFrames` has them go on by a clock. An emulator in a
+  desktop browser stops nothing, and does not show what waits for ever.
 - `VrCockpit` puts the visitor's head where the pilot's is, whatever the height of
   their chair. The head is only ever moved by the visitor: no shaking, no sinking
   under load, no look at the other jet, and no replay from outside.

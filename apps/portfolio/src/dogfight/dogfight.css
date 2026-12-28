@@ -145,6 +145,11 @@ a {
   overflow-wrap: anywhere;
 }
 
+.panel .fullscreen {
+  float: right;
+  margin-left: 12px;
+}
+
 .panel .close {
   margin-bottom: 20px;
 }
@@ -528,8 +533,14 @@ a {
   top: max(12px, env(safe-area-inset-top));
   right: max(12px, env(safe-area-inset-right));
   min-width: 56px;
-  height: 36px;
+  height: 44px;
   border-radius: 0;
+}
+
+/* Beside the menu's, over the lever and off the thumbs */
+.touch-menu.fullscreen {
+  right: calc(max(12px, env(safe-area-inset-right)) + 64px);
+  padding: 0 10px;
 }
 
 @media (orientation: portrait) {
