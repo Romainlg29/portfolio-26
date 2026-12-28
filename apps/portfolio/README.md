@@ -512,6 +512,12 @@ README has the protocol.
 | `notices` | Being told of who looks for a fight, with the page closed too              |
 | `vr`      | The seat, the visor, the hands and the menu for who wears a Meta Quest     |
 
+- There are two battles, chosen in the lobby (`BattleChoice`) for ranked fights,
+  invitations and training alike. A dogfight begins within sight, in an arena of
+  12 km, with fire held until the jets have passed each other. BVR, beyond visual
+  range, begins 80 km apart in one of 60 km, with radar and long range missiles,
+  and anybody may fire from the start. Who joins by a code gets the host's
+  battle, and the playground is a dogfight. The arena's size comes with `matched`.
 - The jet answers at once. `OwnJet` flies it by the server's own rules, compiled
   from `crates/page`, and each view from the server puts it right: what was held
   since is flown again from there. The two agree to the last bit, so a slow line
@@ -575,7 +581,7 @@ README has the protocol.
   picture. The two talk by `deck/protocol.ts` only. The page says `ready` to the
   server once it is shown, and a picture out of sight draws nothing. A phone or a
   headset has no memory for both: it goes to the page itself, and carries what was
-  asked for in the address (`?wish=`).
+  asked for in the address (`?wish=`, with `bvr-` before it for BVR).
 - Training is a whole fight in the page (`TrainingLine`): no server is needed. The playground
   is flown the same way, with a target that never shoots, or none (`crates/README.md`).
 - `Notices` subscribes the browser, which keeps it, and tells the server at each
@@ -605,6 +611,8 @@ At first it is as below. The mouse's buttons and its wheel are free.
 | Gun                       | Space                          | A                      |
 | Launch                    | Enter or C                     | B                      |
 | Flares                    | X                              | X                      |
+| Chaff, against radars     | G                              |                        |
+| Radar on or silent        | T                              |                        |
 | Other missile             | Z                              | Right stick pressed, ↑ |
 | Look at the other jet     | V                              | Y                      |
 | Look ahead                | B, or a double click           |                        |

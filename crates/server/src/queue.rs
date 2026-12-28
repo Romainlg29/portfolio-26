@@ -1,6 +1,7 @@
 //! Who waits for a ranked fight, and who fits whom. The longer somebody waits, the
-//! farther from their own rating an opponent may be.
+//! farther from their own rating an opponent may be. Each battle has opponents of its own.
 use crate::records::{Pilot, PilotId};
+use combat::battle::Battle;
 use combat::loadout::Loadout;
 use std::net::IpAddr;
 use std::time::Duration;
@@ -16,6 +17,7 @@ const ANYBODY_AFTER: Duration = Duration::from_secs(45);
 pub struct Ticket {
     pub pilot: Pilot,
     pub loadout: Loadout,
+    pub battle: Battle,
     pub address: Option<IpAddr>,
     pub since: Instant,
 }
@@ -35,6 +37,11 @@ impl Ticket {
         (self.pilot.rating.rating - other.pilot.rating.rating).abs()
     }
 
+    /// Whether the other one wants the same battle, and is near enough.
+    fn suits(&self, other: &Self, window: f64) -> bool {
+        self.battle == other.battle && (self.shares_address(other) || self.distance(other) <= window)
+    }
+
     /// Two in one home, or one with two devices: nobody can tell.
     pub fn shares_address(&self, other: &Self) -> bool {
         self.address.is_some() && self.address == other.address
@@ -45,7 +52,8 @@ impl Ticket {
 pub struct Queue(Vec<Ticket>);
 
 impl Queue {
-    /// Lines up at the end. Whoever is in already keeps their place, with the new load.
+    /// Lines up at the end. Whoever is in already keeps their place, with the new load
+    /// and for the new battle.
     pub fn enter(&mut self, ticket: Ticket) {
         match self.0.iter_mut().find(|waiting| waiting.pilot.id == ticket.pilot.id) {
             Some(waiting) => *waiting = Ticket { since: waiting.since, ..ticket },
@@ -74,9 +82,7 @@ impl Queue {
             let ticket = &self.0[index];
             let window = ticket.window(now);
             let nearest = (index + 1..self.0.len())
-                .filter(|other| {
-                    ticket.shares_address(&self.0[*other]) || ticket.distance(&self.0[*other]) <= window
-                })
+                .filter(|other| ticket.suits(&self.0[*other], window))
                 .min_by(|one, other| {
                     let [one, other] = [&self.0[*one], &self.0[*other]];
 
@@ -110,7 +116,7 @@ pub mod tests {
         let pilot =
             Pilot { id, callsign: id.to_string(), rating, wins: 0, draws: 0, losses: 0, fought_at: None };
 
-        Ticket { pilot, loadout: Loadout::default(), address: None, since }
+        Ticket { pilot, loadout: Loadout::default(), battle: Battle::Dogfight, address: None, since }
     }
 
     fn pairs(queue: &mut Queue, now: Instant) -> Vec<[PilotId; 2]> {
@@ -164,6 +170,35 @@ pub mod tests {
         queue.enter(ticket(1, 1500.0, now));
         assert_eq!(queue.waiting().len(), 1);
         assert!(queue.leave(1) && !queue.leave(1));
+    }
+
+    #[test]
+    fn nobody_is_drawn_into_another_battle() {
+        let start = Instant::now();
+        let mut queue = Queue::default();
+        let address = "203.0.113.7".parse().ok();
+        let at_home = |id, battle| Ticket { address, battle, ..ticket(id, 1500.0, start) };
+        queue.enter(at_home(1, Battle::Dogfight));
+        queue.enter(at_home(2, Battle::Bvr));
+        assert!(pairs(&mut queue, start + ANYBODY_AFTER).is_empty(), "not even at one address");
+
+        queue.enter(Ticket { battle: Battle::Bvr, ..ticket(3, 1590.0, start) });
+        assert_eq!(pairs(&mut queue, start), [[2, 3]], "past the one who came first");
+        assert_eq!(queue.waiting().len(), 1);
+    }
+
+    #[test]
+    fn whoever_changes_their_mind_waits_for_the_new_battle() {
+        let start = Instant::now();
+        let mut queue = Queue::default();
+        queue.enter(ticket(1, 1500.0, start));
+        queue.enter(Ticket { battle: Battle::Bvr, ..ticket(1, 1500.0, start + Duration::from_secs(5)) });
+        assert_eq!(queue.waiting()[0].since, start, "in the place they had");
+
+        queue.enter(ticket(2, 1500.0, start));
+        assert!(pairs(&mut queue, start).is_empty());
+        queue.enter(Ticket { battle: Battle::Bvr, ..ticket(3, 1500.0, start) });
+        assert_eq!(pairs(&mut queue, start), [[1, 3]]);
     }
 
     #[test]

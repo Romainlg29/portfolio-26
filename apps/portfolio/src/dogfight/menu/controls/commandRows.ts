@@ -32,6 +32,8 @@ export const commandRows: readonly CommandRow[] = [
   },
   { command: "switchWeapon", name: "Other missile", controller: "Up" },
   { command: "releaseDecoy", name: "Flares", controller: "X or square" },
+  { command: "releaseChaff", name: "Chaff", controller: "" },
+  { command: "switchRadar", name: "Radar on or silent", controller: "" },
   {
     command: "lookAtFoe",
     name: "Look at the foe",
