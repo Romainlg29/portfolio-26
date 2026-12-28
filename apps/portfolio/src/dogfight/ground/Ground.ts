@@ -1,14 +1,15 @@
 import { Tileset, type TilesetFrame } from "@earthkit/globe";
 import {
+  type BufferGeometry,
   type Camera,
   Group,
   Matrix4,
-  type Mesh,
+  Mesh,
   Object3D,
   type Texture,
   type Vector3,
 } from "three";
-import type { MeshBasicNodeMaterial, WebGPURenderer } from "three/webgpu";
+import type { MeshBasicNodeMaterial, Node, WebGPURenderer } from "three/webgpu";
 import { SUN_DIRECTION } from "../scene/air";
 import {
   createGroundColor,
@@ -27,6 +28,37 @@ const RENDER_ORDER = 0.4;
 /** Tiles have north where the page has up, and up where it has south. */
 const FROM_TILES = new Matrix4().makeRotationX(-Math.PI / 2);
 const ANISOTROPY = 8;
+
+type Tile = Mesh<BufferGeometry, GroundMaterial>;
+
+const isTile = (object: Object3D): object is Tile =>
+  object instanceof Mesh && object.material instanceof GroundMaterial;
+
+/** The switch that earthkit puts on a tile's material, to have it fade. */
+type Fading = { FEATURE_FADE: number };
+
+const createFadingTile = ({ geometry, material }: Tile): Mesh => {
+  const { colorNode, map, userData, defines } = material;
+  const switches = defines as unknown as Fading;
+  const { FEATURE_FADE: before } = switches;
+  const fading = new GroundMaterial(colorNode as Node<"vec3">, map!, {
+    texture: userData.shade as Texture,
+    scale: userData.shadeScale as number,
+  });
+
+  // It gives the material another output for as long as it is on
+  switches.FEATURE_FADE = 1;
+  fading.outputNode = material.outputNode;
+  switches.FEATURE_FADE = before;
+  // Three has one shader do for two materials only if both have the same fields
+  fading.defines = {};
+
+  const mesh = new Mesh(geometry, fading);
+
+  mesh.frustumCulled = false;
+
+  return mesh;
+};
 
 /** A square picture that is drawn beside the page's own. */
 export type SecondView = { camera: Camera; pixels: number };
@@ -120,6 +152,21 @@ export class Ground extends Object3D {
   /** Whether some of what is to be seen now is still on its way. */
   get isLoading(): boolean {
     return !this._tileset.ready || this._tileset.loading;
+  }
+
+  /**
+   * A tile as it is drawn while another one takes its place, by a shader of its
+   * own. None may do so yet, and in a fight it is too late to make it. It
+   * is not to be drawn, and has nothing of its own to be let go of.
+   */
+  createFading(): Mesh | null {
+    const tiles: Tile[] = [];
+
+    this._tileset.object.traverse((object) => {
+      if (isTile(object)) tiles.push(object);
+    });
+
+    return tiles[0] ? createFadingTile(tiles[0]) : null;
   }
 
   /** Has it be fine for a second camera too, or for none any more. */
