@@ -429,6 +429,10 @@ other browser fetches `HangarVisit`, which leads the rest of `src/headset`.
   asked for in the headset goes to `/dogfight/` with `worn` in the address. A
   browser may let the page go on in VR (`sessiongranted`). Otherwise the fight
   waits, and begins with a press on "Fly in VR" (`askOnceWorn`).
+- Texts are what a headset shows worst. Its picture is as fine as it proposes
+  (`PICTURE_SHARE`), the consoles are as wide as on a desktop and are read a step
+  finer, and what is written by the switches is filtered aslant. The picture's
+  edges are drawn coarser only once frames come late (`EdgeBlur`), in a fight too.
 - What "On a Meta Quest" says of WebGL, of the window's frames and of depth holds
   here too, and `headset/session.ts` is shared by both.
 

@@ -3,6 +3,7 @@ import {
   type AnimationClip,
   type Camera,
   Mesh,
+  MeshStandardMaterial,
   type Object3D,
   type Scene,
 } from "three";
@@ -31,6 +32,9 @@ export type JetModel = {
 export const BAY_CLIP = "ANIM_Bay_Open";
 
 const SCREEN = /^CKPT_Screen_/;
+/** The material of the panels, which has all that is written on them. */
+const LEGENDS = "Panel_Black";
+const LEGENDS_ANISOTROPY = 8;
 
 const standInOf = ({ scene }: JetModel): Mesh => {
   const { geometry, material, name } = scene.getObjectByName(STAND_IN) as Mesh;
@@ -89,6 +93,7 @@ const load = async (
     // into the flying jet's cockpit
     if (!isFlying) bendMirrors(scene);
     switchOffScreens(scene);
+    sharpenLegends(scene);
     await inSlices(joiningParts(scene, bayClip));
   };
 
@@ -109,6 +114,18 @@ const switchOffScreens = (model: Object3D): void => {
 
   for (const mesh of meshesOf(model)) {
     if (SCREEN.test(mesh.name)) mesh.material = dark;
+  }
+};
+
+/** What is written by the switches is read aslant, from the seat. */
+const sharpenLegends = (model: Object3D): void => {
+  for (const { material } of meshesOf(model)) {
+    if (!(material instanceof MeshStandardMaterial)) continue;
+    if (material.name !== LEGENDS) continue;
+
+    for (const map of [material.map, material.emissiveMap]) {
+      if (map) map.anisotropy = LEGENDS_ANISOTROPY;
+    }
   }
 };
 

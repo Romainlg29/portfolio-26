@@ -8,8 +8,11 @@ import type { MRTNode, WebGPURenderer } from "three/webgpu";
 
 /** What every Quest keeps up: 90 leaves too little time for two pictures. */
 const FRAMES_A_SECOND = 72;
-/** Of the finest picture's width and height. */
-export const PICTURE_SHARE = 0.85;
+/**
+ * Of the width and height a headset proposes. Less is quicker, but then the
+ * cockpit's small texts are not read.
+ */
+export const PICTURE_SHARE = 1;
 
 /** One camera for each eye, as a headset has: shaders are made for that many. */
 export const createEyes = (camera: PerspectiveCamera): ArrayCamera => {
