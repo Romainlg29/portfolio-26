@@ -264,6 +264,13 @@ const limiterRows = (
 ): readonly string[] =>
   controls.isLimiterOff && (isAside || !scope.seesScreens) ? ["LIM OFF"] : [];
 
+/** From here on a pilot is told what is left of them. */
+const RESTED_STAMINA = 0.95;
+
+/** Last in its column, for no other row to move as it comes and goes. */
+const staminaRows = ({ stamina }: Combat["own"]): readonly string[] =>
+  stamina < RESTED_STAMINA ? [`STAMINA ${Math.round(stamina * 100)}%`] : [];
+
 const paintNumbers = (
   scope: Scope,
   { own, input }: Combat,
@@ -297,6 +304,7 @@ const paintNumbers = (
           `α ${MathUtils.radToDeg(own.angleOfAttackRadians).toFixed(0)}°`,
           powerOf(input.controls),
         ]),
+    ...staminaRows(own),
   ];
 
   for (const [index, row] of rows.entries()) {

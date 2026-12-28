@@ -55,6 +55,8 @@ export class OwnJet {
   /** Elevons as they pitch and as they roll, split rudders, air brake */
   readonly surfaces = new Vector4();
   fuelKilograms = 0;
+  /** What is left of the pilot, from 1, rested, to 0, spent by pulling hard */
+  stamina = 1;
 
   protected readonly _rules: Rules;
   protected readonly _correction = new Correction();
@@ -148,6 +150,7 @@ export class OwnJet {
     this.angleOfAttackRadians = numbers[NUMBER.angleOfAttackRadians]!;
     this.surfaces.fromArray(numbers, NUMBER.surfaces);
     this.fuelKilograms = numbers[NUMBER.fuelKilograms]!;
+    this.stamina = numbers[NUMBER.stamina]!;
   }
 
   /**
@@ -256,5 +259,6 @@ export class OwnJet {
     numbers[NUMBER.angleOfAttackRadians] = you.angleOfAttackRadians;
     numbers.set(you.surfaces, NUMBER.surfaces);
     numbers[NUMBER.fuelKilograms] = you.fuelKilograms;
+    numbers[NUMBER.stamina] = you.stamina;
   }
 }

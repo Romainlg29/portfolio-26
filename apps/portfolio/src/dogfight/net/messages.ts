@@ -63,6 +63,8 @@ const ownJet = z.object({
   angleOfAttackRadians: z.number(),
   /** What is left in its tanks: an older server does not say */
   fuelKilograms: z._default(z.number(), FULL_FUEL_KILOGRAMS),
+  /** What is left of the pilot, from 1 to 0: an older server lets none grow tired */
+  stamina: z._default(z.number(), 1),
   /** The number of the last controls that went into it */
   acknowledged: z.number(),
   health: z.number(),
