@@ -28,7 +28,7 @@ export type Page = {
   paint: (painter: Painter) => void;
   /** For one that has neither the tabs nor the master arm round it */
   hasWholeScreen?: boolean;
-  /** For a page that goes on by itself */
+  /** For a page whose numbers go on by themselves: a picture that moves needs none */
   live?: Live;
 };
 
@@ -41,14 +41,6 @@ export type Live = {
   wholeEvery: number;
   /** Whether it goes on in the hangar too, where no track moves */
   isOnGround?: boolean;
-};
-
-/** For a page with a picture that moves, such as the radar that goes round. */
-export const MOVING_PICTURE: Live = {
-  milliseconds: 100,
-  part: null,
-  wholeEvery: 1,
-  isOnGround: true,
 };
 
 /** Left clear on each side of a tile's text, of the tile's width. */

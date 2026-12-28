@@ -125,10 +125,11 @@ repository's Actions.
   None of the ground's pages (home, start-up, the dogfight's menu) opens there.
 - A cockpit page with a `live` goes on by itself while it is seen
   (`useLivePage`): how often, and which part of it is drawn again. The others
-  ask for no frame, and in the hangar only four do (`isOnGround`): the infrared's,
-  for its grain, the start-up's, for what flows in its wires, and the menu's and
-  the fight screens', for the radar that goes round on a card. In the air the
-  radar's is drawn ten times a second, its scope only.
+  ask for no frame, and in the hangar only the infrared's does (`isOnGround`), for
+  its grain. In the air the radar's is drawn ten times a second, its scope only.
+- A picture that moves takes its time from `painter.readSeconds()`, never from the
+  clock itself. That alone has its screen drawn ten times a second for as long as it
+  is on it (`keepMoving`), on a page of the jet or in the dogfight's menu.
 - The infrared's picture is true: the hangar's own meshes, each with a
   temperature, drawn 384 pixels wide in a scene of its own (`ThermalView`) and
   only when the camera turns. `SensorGlass` lays it under the page, wherever the

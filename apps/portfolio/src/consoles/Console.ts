@@ -70,6 +70,11 @@ export class Console {
     return CONSOLE_WIDTH / this._height;
   }
 
+  /** Whether something on it moved by itself when it was last drawn. */
+  get isMoving(): boolean {
+    return this._painter.isMoving;
+  }
+
   /** The region at a point of the mesh. */
   regionAt(across: number, down: number): Region | null {
     return regionAt(this._painter.regions, across, down, this._height);
