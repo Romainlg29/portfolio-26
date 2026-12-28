@@ -17,14 +17,23 @@ MOST_PIXELS = 2048
 _ATTEMPTS = 4
 
 
-def _middle():
+def find_middle():
+    """Where the middle is on the map: metres east and north."""
     (east,), (north,) = transform("EPSG:4326", place.MAP, [place.LONGITUDE], [place.LATITUDE])
     return east, north
 
 
+def find_places():
+    """The places of more detail, by how far east and south of the middle they are, and how far round they go."""
+    east, north = find_middle()
+    longitudes, latitudes, reaches = zip(*place.DETAILED.values(), strict=True)
+    places = zip(*transform("EPSG:4326", place.MAP, longitudes, latitudes), reaches, strict=True)
+    return [(x - east, north - y, reach) for x, y, reach in places]
+
+
 def _read(urls, bands, half_meters, pixels, nothing):
     """Averages what the files have over each pixel, north up. Where one ends the next goes on."""
-    east, north = _middle()
+    east, north = find_middle()
     pixel_meters = 2 * half_meters / pixels
     grid = from_origin(east - half_meters, north + half_meters, pixel_meters, pixel_meters)
     picture = numpy.full((bands, pixels, pixels), numpy.nan, numpy.float32)
@@ -62,7 +71,7 @@ def read_picture(square, pixels, rows, columns):
     A part of the photographs of a square that has some pixels a side, north up: how much of red, green and blue
     the ground sends back, 0 to 1. `rows` and `columns` are slices of no more than `MOST_PIXELS`.
     """
-    east, north = _middle()
+    east, north = find_middle()
     pixel_meters = 2 * square.half_meters / pixels
     west, top = east - square.half_meters, north + square.half_meters
     box = (

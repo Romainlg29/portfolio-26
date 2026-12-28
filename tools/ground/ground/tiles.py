@@ -5,17 +5,20 @@ import io
 import json
 import struct
 from dataclasses import dataclass
+from functools import cache
 
 import numpy
 from PIL import Image
 from scipy import ndimage
 
+from . import pictures, sources
 from .heights import STEP_METERS
 from .place import FAR, NEAR
 from .triangles import triangulate
 
 # Each level halves the tiles of the one before. The first has all of the far square in one
 FAR_LEVEL = 6
+# Where the jets meet, and at the places of more detail
 NEAR_LEVEL = 8
 PIXELS = 256
 QUALITY = 60
@@ -28,6 +31,19 @@ SKIRT_PIXELS = 1.5
 
 _FLOAT, _SHORT, _UNSIGNED_SHORT, _UNSIGNED_INT = 5126, 5122, 5123, 5125
 _VERTICES, _INDICES = 34962, 34963
+
+
+_find_places = cache(sources.find_places)
+
+
+@dataclass(frozen=True)
+class Picture:
+    """Some of a square's colours, and where on it they begin, in metres from its north-west corner."""
+
+    color: numpy.ndarray
+    pixel_meters: float
+    north_meters: float = 0
+    west_meters: float = 0
 
 
 @dataclass(frozen=True)
@@ -61,8 +77,21 @@ class Tile:
         return self.side_meters / PIXELS
 
     @property
+    def is_detailed(self):
+        """Whether it is of a place whose pictures are finer than the island's, and goes on being halved."""
+        if self.level < FAR_LEVEL or self.square is not FAR:
+            return False
+        above = Tile(FAR_LEVEL, self.column >> (self.level - FAR_LEVEL), self.row >> (self.level - FAR_LEVEL))
+        return any(above.is_within(*place) for place in _find_places())
+
+    def is_within(self, east, south, reach):
+        west, north, side = self.west_meters, self.north_meters, self.side_meters
+        nearest = min(max(east, west), west + side), min(max(south, north), north + side)
+        return numpy.hypot(nearest[0] - east, nearest[1] - south) < reach
+
+    @property
     def children(self):
-        if self.level >= FAR_LEVEL and (self.level == NEAR_LEVEL or self.square is FAR):
+        if self.level == NEAR_LEVEL or (self.level >= FAR_LEVEL and self.square is FAR and not self.is_detailed):
             return []
         level, column, row = self.level + 1, self.column * 2, self.row * 2
         return [Tile(level, column + east, row + south) for south in (0, 1) for east in (0, 1)]
@@ -77,27 +106,29 @@ def _cut(tile, steps):
     return steps[square][row : row + cells + 1, column : column + cells + 1] * float(STEP_METERS)
 
 
-def _paint(tile, colors):
+def _paint(tile, painted):
     """Its picture. Its outermost pixels are on its very sides, so that it goes on in the next one without a seam."""
     square = tile.square
-    finest = colors[square][0].shape[1] / (2 * square.half_meters)
+    finest = painted[0].pixel_meters
     # The one whose pixels are as wide as the tile's
-    color = colors[square][round(numpy.log2(tile.pixel_meters * finest))]
-    across = color.shape[1] / (2 * square.half_meters)
+    picture = painted[round(numpy.log2(tile.pixel_meters / finest))]
+    color = picture.color
     along = numpy.linspace(0, tile.side_meters, PIXELS)
-    rows = (tile.north_meters + square.half_meters + along) * across - 0.5
-    columns = (tile.west_meters + square.half_meters + along) * across - 0.5
+    north = tile.north_meters + square.half_meters - picture.north_meters
+    west = tile.west_meters + square.half_meters - picture.west_meters
+    rows = (north + along) / picture.pixel_meters - 0.5
+    columns = (west + along) / picture.pixel_meters - 0.5
     # Only what is under it, and what that is evened out with
     first = [max(int(places[0]), 0) for places in (rows, columns)]
     part = color[tuple(slice(start, start + PIXELS + 2) for start in first)]
     rows, columns = rows - first[0], columns - first[1]
     grid = numpy.meshgrid(rows, columns, indexing="ij")
-    picture = [
+    bands = [
         ndimage.map_coordinates(part[..., band].astype(numpy.float32), grid, order=1, mode="nearest")
         for band in range(3)
     ]
     file = io.BytesIO()
-    image = Image.fromarray(numpy.round(numpy.moveaxis(picture, 0, -1)).astype(numpy.uint8))
+    image = Image.fromarray(numpy.round(numpy.moveaxis(bands, 0, -1)).astype(numpy.uint8))
     image.save(file, "AVIF", quality=QUALITY, speed=6, max_threads=1)
     return file.getvalue()
 
@@ -108,12 +139,22 @@ def _halve(color):
     return ((sums + 2) // 4).astype(numpy.uint8)
 
 
-def _coarsen(color):
-    """A picture and all that are coarser, down to one tile's."""
-    levels = [color]
-    while levels[-1].shape[0] > PIXELS:
-        levels.append(_halve(levels[-1]))
+def _coarsen(picture, least_pixels):
+    """A picture and all that are coarser, down to some pixels a side."""
+    levels = [picture]
+    while levels[-1].color.shape[0] > least_pixels:
+        last = levels[-1]
+        levels.append(Picture(_halve(last.color), 2 * last.pixel_meters, last.north_meters, last.west_meters))
     return levels
+
+
+def _paint_detail(tile, steps, plain):
+    """The colours of one tile's own ground, as fine as the finest that are to be in its place."""
+    finest = PIXELS << (NEAR_LEVEL - tile.level)
+    rows, columns = (slice(at * finest, (at + 1) * finest) for at in (tile.row, tile.column))
+    color, row, column = pictures.paint_around(steps[FAR], FAR, PIXELS << NEAR_LEVEL, rows, columns, plain)
+    pixel_meters = tile.side_meters / finest
+    return _coarsen(Picture(color, pixel_meters, row * pixel_meters, column * pixel_meters), 2 * PIXELS)
 
 
 def _hang_skirts(corners, triangles, cells):
@@ -225,14 +266,16 @@ def _box(tile, lowest, highest):
     return [*middle, half, 0, 0, 0, half, 0, 0, 0, (highest - lowest) / 2]
 
 
-def _write(tile, steps, colors, folder):
+def _write(tile, steps, painted, plain, folder):
     """Writes a tile and all that are finer, and returns what the tileset says of it. Nothing for one of only sea."""
     mesh = _build_mesh(tile, _cut(tile, steps))
     if mesh is None:
         return None
-    children = [_write(child, steps, colors, folder) for child in tile.children]
+    if tile.level == FAR_LEVEL and tile.is_detailed:
+        painted = {FAR: _paint_detail(tile, steps, plain)}
+    children = [_write(child, steps, painted, plain, folder) for child in tile.children]
     children = [child for child in children if child is not None]
-    file = _pack(tile, mesh, _paint(tile, colors))
+    file = _pack(tile, mesh, _paint(tile, painted[tile.square]))
     path = folder / str(tile.level) / str(tile.column) / f"{tile.row}.glb"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(file)
@@ -247,9 +290,36 @@ def _write(tile, steps, colors, folder):
     return {**entry, "children": children} if children else entry
 
 
-def write(steps, colors, folder):
-    """Writes all of them. `colors` are of each square, row by row, as the screen has them: 0 to 255."""
-    colors = {square: _coarsen(color) for square, color in colors.items()}
-    root = _write(Tile(0, 0, 0), steps, colors, folder)
-    tileset = {"asset": {"version": "1.1"}, "geometricError": 4 * FAR.half_meters / PIXELS, "root": {**root, "refine": "REPLACE"}}
+def _save(root, folder):
+    tileset = {"asset": {"version": "1.1"}, "geometricError": 4 * FAR.half_meters / PIXELS, "root": root}
     (folder / "tileset.json").write_text(json.dumps(tileset, separators=(",", ":")) + "\n")
+
+
+def write(steps, colors, plain, folder):
+    """Writes all of them. `colors` are of each square, row by row, as the screen has them: 0 to 255."""
+    painted = {
+        square: _coarsen(Picture(color, 2 * square.half_meters / color.shape[0]), PIXELS)
+        for square, color in colors.items()
+    }
+    root = _write(Tile(0, 0, 0), steps, painted, plain, folder)
+    _save({**root, "refine": "REPLACE"}, folder)
+
+
+def write_details(steps, plain, folder):
+    """Makes only the places of more detail anew, in the tiles that are there."""
+    tileset = json.loads((folder / "tileset.json").read_text())
+
+    def renew(tile, entry):
+        if tile.level == FAR_LEVEL:
+            return _write(tile, steps, {}, plain, folder) if tile.is_detailed else entry
+        if "children" not in entry:
+            return entry
+        by_place = {tuple(child["content"]["uri"].split("?")[0].split("/")): child for child in entry["children"]}
+        children = [
+            renew(child, by_place[name])
+            for child in tile.children
+            if (name := (str(child.level), str(child.column), f"{child.row}.glb")) in by_place
+        ]
+        return {**entry, "children": children}
+
+    _save(renew(Tile(0, 0, 0), tileset["root"]), folder)

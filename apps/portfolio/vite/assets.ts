@@ -11,6 +11,7 @@ const FILES = [
   "models/*.glb",
   "textures/hangar/*.avif",
   "tiles/ground/tileset.json",
+  "tiles/buildings/index.json",
 ];
 
 /** Near enough to what the server sends, and quick. */

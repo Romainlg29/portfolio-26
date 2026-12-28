@@ -616,6 +616,12 @@ README has the protocol.
   eye is near, as fine as `amounts.ts` says, and the coarser stay until those are
   there. `FlightReady` waits for the first. Only earthkit's classes are used, not
   its components.
+- `Buildings` stands Corsica's houses on it, a file and a draw for each 3.2 km of land, within `buildingMeters`
+  (`amounts.ts`) of the camera. One house (`buildingShape.ts`) is drawn as often as a file says, and the vertices give it
+  its place, its size, its roof and its light, so a pixel only costs the air before it. Far off they sink into the
+  ground, for none to pop up. They are only seen: nothing flies into them. Without a file the land is as it was. A headset has none until its frames were measured
+  over a town: there `?buildings` at the end of the address shows them (`drawsBuildings`). A house without a
+  size is in the scene from the start, for `FlightReady` to make their shader.
 - The sea's waves and its water's colour are [earthkit's](https://github.com/romainlg29/earthkit)
   `WaveSurface`, under this page's own sky (`Sea`). `SeaFrame` stands in for the
   globe that it is laid on. They are simulated on the GPU with WebGPU, and on the
