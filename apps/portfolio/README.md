@@ -136,8 +136,9 @@ the client: only the JSON it fetched is.
   an arrow key goes round them, and `stations.py` says where each is. Going
   under the bay opens it, and leaving shuts it, unless a hand had opened it.
 - A hardpoint is marked by a point on it, named only while it is pointed at,
-  focused or chosen, and has none while the jet hides it: names all at once cluttered the picture. The tail's sides
-  have none (`markedAt`).
+  focused or chosen, and has none while the jet hides it: names all at once cluttered the picture. It
+  fades in once it has its place (`jet.css`). The tail's sides have none
+  (`markedAt`).
 - `jet/hardpoints` is what the jet carries, a store for each hardpoint, without
   React or three.js but for its zustand stores. It is saved in `jet-loadout` and
   read with care. `StoreRack` has room for a full load from the start, so a
@@ -565,9 +566,8 @@ README has the protocol.
 - The fight is asked for from the hangar: the "Dogfight" key at `/doors` (which
   the monitors' prompt finds as `dogfight`) and in the seat, or the FIGHT page of
   the cockpit's wide screen. Either has the frame load, out of sight, so that its
-  picture is made by the time a fight is found. Then the camera goes out through
-  the doors (`src/departure`) and the frame is shown, white as the day, then the
-  picture. The two talk by `deck/protocol.ts` only. The page says `ready` to the
+  picture is made by the time a fight is found. Then the frame is
+  shown over the hangar, at once. The two talk by `deck/protocol.ts` only. The page says `ready` to the
   server once it is shown, and a picture out of sight draws nothing. A phone or a
   headset has no memory for both: it goes to the page itself, and carries what was
   asked for in the address (`?wish=`).

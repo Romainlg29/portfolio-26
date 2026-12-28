@@ -1,17 +1,10 @@
-import { Box3, type Object3D } from "three";
+import type { Object3D } from "three";
 import { readNumber } from "@/scene/extras";
 import { Spring } from "@/scene/Spring";
 import type { Lighting } from "./Lighting";
 
 /** Tonnes of door: some four seconds to open */
 const STIFFNESS = 1.1;
-
-/** For the day to come in, or for a jet to go out, in shares of the first. */
-const OPENINGS = { shut: 0, gap: 1, wide: 14 } as const;
-/** The day behind the doors is as wide as the gap was made for. */
-const WIDE_DAY = 3;
-
-export type Opening = keyof typeof OPENINGS;
 
 type Leaf = { node: Object3D; closedX: number; travelMeters: number };
 
@@ -38,9 +31,8 @@ export class DoorRig {
   }
 
   /** @param isCut At once, for who asked for less motion */
-  setOpen(opening: Opening, isCut = false): void {
-    this._spring.goals[0] = OPENINGS[opening];
-    if (opening === "wide") this._widenDay();
+  setOpen(isOpen: boolean, isCut = false): void {
+    this._spring.goals[0] = isOpen ? 1 : 0;
     this._isCut = isCut;
   }
 
@@ -68,7 +60,7 @@ export class DoorRig {
   protected _place(): void {
     const share = this._spring.values[0]!;
 
-    this._lighting.daylight.value = Math.min(share, 1);
+    this._lighting.daylight.value = share;
     if (this._daylight) this._daylight.visible = share > 0;
 
     for (let i = 0; i < this._leaves.length; i += 1) {
@@ -76,17 +68,5 @@ export class DoorRig {
 
       node.position.x = closedX + travelMeters * share;
     }
-  }
-
-  /** Stretches it about its middle: it was baked where it stands. */
-  protected _widenDay(): void {
-    if (!this._daylight) return;
-
-    const { min, max } = new Box3().setFromObject(this._daylight);
-
-    if (this._daylight.scale.x === WIDE_DAY) return;
-
-    this._daylight.scale.x = WIDE_DAY;
-    this._daylight.position.x = ((min.x + max.x) / 2) * (1 - WIDE_DAY);
   }
 }

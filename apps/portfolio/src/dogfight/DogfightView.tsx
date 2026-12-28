@@ -53,29 +53,18 @@ const Loading: FC = () => (
 
 const fuelling = <Loading />;
 
-/** Whoever has come through the hangar's doors is no longer blinded. */
-const arrive = (): void => {
-  const { dataset } = document.documentElement;
-
-  if (dataset.arriving !== undefined) dataset.arriving = "seen";
-};
-
 /** What minds the picture, once there is one. */
 const Minders: FC<{
   dogfight: Dogfight;
   display: HeadUpDisplay;
   finest: number;
-}> = ({ dogfight, display, finest }) => {
-  useEffect(arrive, []);
-
-  return (
-    <>
-      <KeepsUp finest={finest} />
-      <FightStats dogfight={dogfight} />
-      <Headset dogfight={dogfight} display={display} />
-    </>
-  );
-};
+}> = ({ dogfight, display, finest }) => (
+  <>
+    <KeepsUp finest={finest} />
+    <FightStats dogfight={dogfight} />
+    <Headset dogfight={dogfight} display={display} />
+  </>
+);
 
 /** Says on the page how far the fight is, for the styles. */
 const useStageMark = (): void => {

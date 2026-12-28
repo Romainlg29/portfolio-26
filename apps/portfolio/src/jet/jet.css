@@ -19,12 +19,18 @@
   background: none;
   font: inherit;
   cursor: pointer;
+  opacity: 0;
   visibility: hidden;
   pointer-events: auto;
+  transition:
+    opacity 120ms ease-out,
+    visibility 0s 120ms;
 }
 
 .hardpoint[data-placed] {
+  opacity: 1;
   visibility: visible;
+  transition: opacity 420ms ease-out;
 }
 
 .hardpoint::before {
@@ -36,7 +42,23 @@
   border: 1px solid #b4bac1;
   background: rgb(5 6 7 / 70%);
   content: "";
+  transform: rotate(45deg) scale(0.3);
+  transition: transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.hardpoint[data-placed]::before {
   transform: rotate(45deg);
+}
+
+/* One that is given its place before it was ever drawn comes in all the same */
+@starting-style {
+  .hardpoint[data-placed] {
+    opacity: 0;
+  }
+
+  .hardpoint[data-placed]::before {
+    transform: rotate(45deg) scale(0.3);
+  }
 }
 
 .hardpoint:is(:hover, :focus-visible, [aria-expanded="true"]) {
@@ -65,6 +87,7 @@
   white-space: nowrap;
   opacity: 0;
   transform: translateX(-50%);
+  transition: opacity 140ms ease-out;
   pointer-events: none;
 }
 
