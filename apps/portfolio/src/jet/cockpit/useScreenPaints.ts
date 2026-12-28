@@ -42,8 +42,13 @@ const ENGINE_PAGES = new Set(["systems", "engines", "overview"]);
 
 /** Both screens show the dogfight in some way, and its menu is on the wide one. */
 const whenFightChanges = (wide: Console, refresh: () => void) => [
-  useDeck.subscribe(({ status, asked }, before) => {
-    if (status !== before.status || asked !== before.asked) refresh();
+  useDeck.subscribe(({ status, asked, isLeaving }, before) => {
+    const isAsBefore =
+      status === before.status &&
+      asked === before.asked &&
+      isLeaving === before.isLeaving;
+
+    if (!isAsBefore) refresh();
   }),
   useStep.subscribe(refresh),
   useBoardOnScreen.subscribe(() => wide.refresh()),

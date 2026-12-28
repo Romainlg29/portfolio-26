@@ -38,6 +38,8 @@ export type FightPicture = {
   isAside: boolean;
   /** Whether the helmet marks the tracks */
   isMarking: boolean;
+  /** How far the first mark of a fight has closed in on its jet, 0 to 1 */
+  markShare: number;
   /** Whether the visitor asked for less movement: then nothing blinks */
   isCalm: boolean;
 };
@@ -133,10 +135,17 @@ const paintPipper = (scope: Scope, target: Target, view: View): void => {
   ]);
 };
 
+/** How many times larger than the jet's own mark the first one begins. */
+const FIRST_WIDE = 9;
+
 /** Corners round a jet that is seen now. */
-const paintBrackets = (scope: Scope, { x, y }: Spot, isLocked: boolean) => {
-  const size = 15 * scope.scale;
-  const corner = size * 0.5;
+const paintBrackets = (
+  scope: Scope,
+  { x, y }: Spot,
+  { isLocked, share }: { isLocked: boolean; share: number },
+): void => {
+  const size = 15 * scope.scale * (1 + FIRST_WIDE * (1 - share) ** 3);
+  const corner = 7.5 * scope.scale;
 
   for (const [across, down] of [
     [-1, -1],
@@ -297,7 +306,7 @@ const paintFigures = (
 const paintTarget = (
   scope: Scope,
   target: Target,
-  { view, combat, isAside, isMarking }: FightPicture,
+  { view, combat, isAside, isMarking, markShare }: FightPicture,
 ): void => {
   const { you } = view;
   const { towards, ageSeconds } = target;
@@ -322,8 +331,10 @@ const paintTarget = (
   }
 
   if (isMarking) {
+    const mark = { isLocked: you.lock >= 1, share: markShare };
+
     if (ageSeconds >= 1) paintMemory(scope, spot);
-    else paintBrackets(scope, spot, you.lock >= 1);
+    else paintBrackets(scope, spot, mark);
     paintFigures(scope, target, zone !== null);
   }
   if (isArmed) paintSeeker(scope, view, launch);

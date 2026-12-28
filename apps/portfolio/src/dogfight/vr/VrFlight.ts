@@ -120,6 +120,7 @@ export class VrFlight {
     await renderer.setAnimationLoop(this._draw);
     await renderer.xr.setSession(session);
     renderer.xr.enabled = true;
+    this._dogfight.boot.wake();
     // Not waited for: the headset shows nothing until it has a picture
     void setPace(session);
     session.addEventListener("visibilitychange", this._pause);

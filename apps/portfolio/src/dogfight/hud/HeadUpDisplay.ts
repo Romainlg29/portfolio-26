@@ -1,5 +1,6 @@
 import { MathUtils, type PerspectiveCamera, Vector3 } from "three";
 import { isCalm as askIsCalm } from "@/scene/isCalm";
+import type { HelmetBoot } from "../boot/HelmetBoot";
 import type { Combat } from "../combat/Combat";
 import { systemOf } from "../combat/parts";
 import { useDogfight } from "../combat/useDogfight";
@@ -7,6 +8,7 @@ import type { View } from "../net/messages";
 import { Flicker } from "./Flicker";
 import { HoldSign } from "./HoldSign";
 import { COLUMN_ROWS, columnEdge, tapeY } from "./layout";
+import { paintBoot } from "./paintBoot";
 import { paintCautions } from "./paintCautions";
 import { paintCondition } from "./paintCondition";
 import { paintFight } from "./paintFight";
@@ -24,6 +26,8 @@ const ASIDE_RADIANS = MathUtils.degToRad(30);
 /** And looks ahead again only here, or a head held still would flicker. */
 const AHEAD_RADIANS = MathUtils.degToRad(26);
 const SMOOTHS_SECONDS = 0.5;
+/** How long the first mark of a fight takes to close in on its jet. */
+const MARKS_SECONDS = 0.7;
 
 const nose = new Vector3();
 
@@ -34,6 +38,7 @@ const nose = new Vector3();
  */
 export class HeadUpDisplay {
   protected readonly _combat: Combat;
+  protected readonly _boot: HelmetBoot;
   protected readonly _isCalm: boolean;
   protected readonly _strain = new Strain();
   protected readonly _flicker = new Flicker();
@@ -46,10 +51,13 @@ export class HeadUpDisplay {
   /** The speed when last looked, or null at the start of a fight */
   protected _speed: number | null = null;
   protected _acceleration = 0;
+  /** Since there was a target for the first time in this fight */
+  protected _markedSeconds = 0;
 
   /** @param isCalm Whether the visitor asked for less movement */
-  constructor(combat: Combat, isCalm = askIsCalm()) {
+  constructor(combat: Combat, boot: HelmetBoot, isCalm = askIsCalm()) {
     this._combat = combat;
+    this._boot = boot;
     this._isCalm = isCalm;
   }
 
@@ -96,6 +104,15 @@ export class HeadUpDisplay {
       return;
     }
 
+    if (this._boot.isTesting) {
+      for (const corners of this._screens) {
+        scope.keepClear(corners, own.attitude);
+      }
+      paintBoot(scope, this._boot.seconds, this._isCalm);
+
+      return;
+    }
+
     strain.advance(own, seconds);
 
     const { ridden } = combat;
@@ -125,16 +142,18 @@ export class HeadUpDisplay {
     }
     scope.fit(COLUMN_ROWS, columnEdge(scope));
     this._follow(scope, seconds);
-    this._paint(scope, view);
+    this._paint(scope, view, seconds);
     this._holdSign.advance(view, seconds);
     this._holdSign.paint(scope, view);
     scope.context.globalAlpha = 1;
   }
 
-  protected _paint(scope: Scope, view: View): void {
+  protected _paint(scope: Scope, view: View, seconds: number): void {
     const { _combat: combat, _isCalm: isCalm, _isAside: isAside } = this;
     const situation = readSituation(combat, view);
     const { isMarking } = useHelmet.getState();
+
+    if (situation.target) this._markedSeconds += seconds;
 
     paintFlight(
       scope,
@@ -148,6 +167,7 @@ export class HeadUpDisplay {
       situation,
       isAside,
       isMarking,
+      markShare: isCalm ? 1 : Math.min(this._markedSeconds / MARKS_SECONDS, 1),
       isCalm,
     });
     paintCautions(scope, view, isCalm);
@@ -162,6 +182,7 @@ export class HeadUpDisplay {
     this._isAside = false;
     this._speed = null;
     this._acceleration = 0;
+    this._markedSeconds = 0;
     resetHelmet();
   }
 

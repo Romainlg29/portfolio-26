@@ -10,6 +10,7 @@ import {
   ProjectsConsole,
   useScreenOf,
 } from "@/consoles";
+import { DeckLights } from "@/deck/DeckLights";
 import { DeckRests } from "@/deck/DeckRests";
 import { Desk } from "@/desk";
 import { Hangar } from "@/hangar";
@@ -24,6 +25,7 @@ export const Scene: FC<{ onReady: OnReady }> = ({ onReady }) => (
   <>
     <StationCamera screenOf={useScreenOf()} />
     <DeckRests />
+    <DeckLights />
     <Suspense fallback={null}>
       <Hangar>
         <Jet />

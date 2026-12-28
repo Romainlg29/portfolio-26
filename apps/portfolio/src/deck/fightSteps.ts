@@ -255,6 +255,12 @@ export const CALLING = {
   ],
 } as const;
 
+/** What is read in the dark, until the visor is on. */
+export const LEAVING = {
+  title: "Helmet on",
+  hero: { picture: "headset" satisfies PictureName, text: "Visor down" },
+} as const;
+
 export type LobbyTab = {
   page: "flights" | "pilots" | "keys" | "setup";
   name: string;

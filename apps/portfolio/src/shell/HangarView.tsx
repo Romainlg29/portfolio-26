@@ -10,6 +10,7 @@ import { LoadedScene } from "@/scene/LoadedScene";
 import { steadyFrames } from "@/scene/steadyFrames";
 import { useInstance } from "@aeronautic/core/react";
 import { DogfightDeck } from "@/deck/DogfightDeck";
+import { welcomeBack } from "@/deck/hangarLight";
 import { createRenderer, isWebGL } from "./createRenderer";
 import { leaveRenderer } from "./fallback";
 import { HangarBoundary } from "./HangarBoundary";
@@ -49,6 +50,7 @@ const showFirstPicture: OnReady = (renderer) => {
   if (isBlank(renderer.domElement as HTMLCanvasElement)) {
     leaveRenderer("The first picture is black", isWebGL(renderer));
   } else {
+    welcomeBack();
     showHangar();
   }
 };

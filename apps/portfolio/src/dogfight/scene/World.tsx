@@ -4,6 +4,7 @@ import type { PerspectiveCamera } from "three";
 import { useQuality } from "@/quality";
 import { isCalm } from "@/scene/isCalm";
 import { useInstance } from "@aeronautic/core/react";
+import { VisorLight } from "../boot/VisorLight";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
 import type { Theatre } from "../replay/Theatre";
@@ -44,6 +45,7 @@ const useSeat = (dogfight: Dogfight) =>
       const { combat } = dogfight;
 
       return {
+        visor: new VisorLight(dogfight.boot),
         /** @hot */
         place(
           camera: PerspectiveCamera,
@@ -116,6 +118,7 @@ export const World: FC<WorldProps> = ({
     wisps.follow(own);
     fires.advance(seconds, stage === "fight" || isReplaying);
     followMissiles(missiles, shown, seconds, theatre.pace);
+    seat.visor.follow(state.renderer, ground, seconds, delta);
     display.draw(camera, seconds);
   }, FIRST);
 

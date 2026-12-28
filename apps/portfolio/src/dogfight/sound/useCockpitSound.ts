@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { canSound, useSound } from "@/sound/useSound";
-import type { Combat } from "../combat/Combat";
+import type { Dogfight } from "../combat/Dogfight";
+import { passedAt } from "../boot/selfTest";
 import { useDogfight } from "../combat/useDogfight";
 import { useEmbed } from "../embed/useEmbed";
 import { isInVr } from "../vr/useVr";
@@ -14,7 +15,7 @@ const FOLLOW_MILLISECONDS = 33;
  * none before. It has a clock of its own, for a slow picture not to slow it.
  * In the hangar's frame the press was in the hangar: it starts as it is shown.
  */
-export const useCockpitSound = (combat: Combat): void => {
+export const useCockpitSound = ({ combat, boot }: Dogfight): void => {
   const sound = useRef<CockpitSound | null>(null);
 
   useEffect(() => {
@@ -23,6 +24,7 @@ export const useCockpitSound = (combat: Combat): void => {
     const listening = new AbortController();
     const { signal } = listening;
     let isStarted = false;
+    let passed = 0;
     const start = async (): Promise<void> => {
       if (isStarted) return;
 
@@ -36,13 +38,16 @@ export const useCockpitSound = (combat: Combat): void => {
       const { stage, isPaused, mode } = useDogfight.getState();
       const isStill = isPaused && mode === "training";
 
-      sound.current?.follow(
-        combat,
+      const isHeard =
         useSound.getState().isOn &&
-          stage === "fight" &&
-          !isStill &&
-          (isInVr() || document.visibilityState === "visible"),
-      );
+        stage === "fight" &&
+        !isStill &&
+        (isInVr() || document.visibilityState === "visible");
+      const passedNow = boot.isTesting ? passedAt(boot.seconds) : 0;
+
+      sound.current?.follow(combat, isHeard, boot.light.share);
+      if (passedNow > passed && isHeard) sound.current?.passTest();
+      passed = passedNow;
     };
     const timer = setInterval(follow, FOLLOW_MILLISECONDS);
     const stop = combat.onEvent((event) =>
@@ -67,5 +72,5 @@ export const useCockpitSound = (combat: Combat): void => {
       sound.current?.dispose();
       sound.current = null;
     };
-  }, [combat]);
+  }, [combat, boot]);
 };

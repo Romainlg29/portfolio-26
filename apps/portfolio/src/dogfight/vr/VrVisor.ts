@@ -8,6 +8,7 @@ import {
   PlaneGeometry,
   SRGBColorSpace,
 } from "three";
+import { screenGlow } from "@/scene/leaveLight";
 import type { Visor } from "../hud/Scope";
 import { hangBefore, ORDER, OVER_ALL } from "./overlay";
 
@@ -42,7 +43,6 @@ export class VrVisor extends Mesh<PlaneGeometry, MeshBasicMaterial> {
       new PlaneGeometry(side, side),
       new MeshBasicMaterial({ ...OVER_ALL, map: texture }),
     );
-    this.material.color.setScalar(BRIGHTNESS);
     this.renderOrder = ORDER.visor;
     this.frustumCulled = false;
     this._texture = texture;
@@ -60,6 +60,8 @@ export class VrVisor extends Mesh<PlaneGeometry, MeshBasicMaterial> {
    */
   follow(camera: PerspectiveCamera, inside: Object3D): void {
     hangBefore(this, camera, inside, METERS);
+    // It is a screen as well, whatever it lets through
+    this.material.color.setScalar(BRIGHTNESS * screenGlow.value);
     this._texture.needsUpdate = true;
   }
 

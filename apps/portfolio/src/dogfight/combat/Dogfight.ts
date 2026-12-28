@@ -1,3 +1,4 @@
+import { HelmetBoot } from "../boot/HelmetBoot";
 import { ClipStudio } from "../clips/ClipStudio";
 import { useLoadout } from "@/jet/hardpoints";
 import type { Rules } from "../flight/Rules";
@@ -41,6 +42,8 @@ const readLoadout = (): Loadout => {
  */
 export class Dogfight {
   readonly combat: Combat;
+  /** What is seen between the hangar and a fight, or a menu */
+  readonly boot: HelmetBoot;
   readonly touch = new TouchPad();
   readonly rules: Rules;
   readonly keyboard = new Keyboard(
@@ -84,6 +87,7 @@ export class Dogfight {
       this.touch,
     ]);
     this.combat = new Combat(rules, { send, close: () => {} }, this._input);
+    this.boot = new HelmetBoot(this.combat);
     this.hand = new SeatHand(this.combat.head);
     // A menu is pressed with the pointer
     this._stopWatching = useDogfight.subscribe((state) => {
@@ -153,6 +157,7 @@ export class Dogfight {
   }
 
   dispose(): void {
+    this.boot.stay();
     this._stopWatching();
     this.mouse.dispose();
     this._input.dispose();
@@ -219,6 +224,7 @@ export class Dogfight {
         this.film.close();
         this.flights.forgetLast();
         combat.begin(message, this._loadout);
+        this.boot.start(message.isResumed);
         useDogfight.setState({
           stage: "fight",
           mode: message.mode,

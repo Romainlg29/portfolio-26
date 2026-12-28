@@ -101,6 +101,7 @@ describe("a fight that is asked for", () => {
     vi.stubGlobal("WebSocket", OpenSocket);
     vi.stubGlobal("addEventListener", () => {});
     vi.stubGlobal("document", { addEventListener: () => {} });
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
   });
   afterEach(() => {
     vi.unstubAllGlobals();

@@ -11,13 +11,11 @@ import { FilmPlayer } from "./FilmPlayer";
 
 type MenuProps = { dogfight: Dogfight };
 
-/** Has the fight begin as soon as this page can show it. */
-const Ready: FC<MenuProps> = ({ dogfight }) => {
+/** Says who the visitor flies against. */
+const Versus: FC = () => {
   const opponent = useDogfight((state) => state.opponent);
   const isAway = useDogfight((state) => state.isOpponentAway);
   const isAlone = useDogfight(isPlayground);
-
-  useEffect(() => dogfight.combat.beReady(), [dogfight, opponent]);
 
   return (
     <p className="versus" role="status" data-away={isAway || undefined}>
@@ -87,8 +85,7 @@ export const Menu: FC<MenuProps> = ({ dogfight }) => {
   return (
     <>
       <BoardMenu dogfight={dogfight} />
-      {/* Nothing of a fight is begun before the hangar has let it be seen */}
-      {isFlight && stage === "fight" && <Ready dogfight={dogfight} />}
+      {isFlight && stage === "fight" && <Versus />}
       {isFlight && stage === "debrief" && !isEndSeen && !flight && <Ending />}
       {isFlight && stage !== "fight" && flight && (
         <Film dogfight={dogfight} flight={flight} hasClip={hasClip} />

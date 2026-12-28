@@ -19,23 +19,42 @@ export const giveUpSearch = (dogfight: Dogfight): void => {
   dogfight.cancel();
 };
 
+/** Whether there is a picture, and somebody who sees it. */
+const isSeen = (): boolean => {
+  const { view, isReady } = useEmbed.getState();
+
+  return isReady && view === "flight";
+};
+
+const ask = (dogfight: Dogfight, wish: Wish): void => {
+  // The questions are answered: they begin anew once this is over
+  goToStep("home");
+  dogfight.ask(wish);
+};
+
 /**
  * Asks for a fight, against people only once the server answers: what is asked
  * before that is lost. Only the last one asked is waited for.
  */
 export const askWhenAble = (dogfight: Dogfight, wish: Wish): void => {
   giveUpHeld();
-  // The questions are answered: they begin anew once this is over
-  goToStep("home");
 
   const { isOnline, lastWish } = useDogfight.getState();
   const isInPage = wish.type === "train" || wish.type === "playground";
 
-  if (isInPage || isOnline === true) {
-    dogfight.ask(wish);
+  // It is on at once, and somewhere else: the visor is dark by then
+  if (isInPage && isSeen()) {
+    dogfight.boot.leave(() => ask(dogfight, wish));
 
     return;
   }
+  if (isInPage || isOnline === true) {
+    ask(dogfight, wish);
+
+    return;
+  }
+
+  goToStep("home");
 
   useDogfight.setState({ refusal: null });
   useEmbed.setState({ held: wish });

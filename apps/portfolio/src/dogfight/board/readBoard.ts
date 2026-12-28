@@ -55,12 +55,12 @@ const readTabs = ({ isWorn }: BoardContext): readonly LobbyTab[] =>
     ({ page }) => !isWorn || !PAGE_ONLY.has(page),
   );
 
-const HANGAR: LiveKey = {
+const hangarKey = ({ dogfight }: BoardContext): LiveKey => ({
   id: "hangar",
   name: "Hangar",
   spoken: "Back to the hangar",
-  press: () => location.assign("/cockpit"),
-};
+  press: () => dogfight.boot.leave(() => location.assign("/cockpit"), true),
+});
 
 const BACK: LiveKey = {
   id: "back",
@@ -91,12 +91,12 @@ const readFirst = (context: BoardContext): LivePage =>
   ](context);
 
 /** What leads out of the whole menu, from its first page. */
-const readWayOut = ({ isWorn }: BoardContext): LiveKey | null => {
+const readWayOut = (context: BoardContext): LiveKey | null => {
   if (useDogfight.getState().stage !== "lobby") return null;
-  if (isWorn) return leaveVrKey();
+  if (context.isWorn) return leaveVrKey();
 
   // In the hangar's frame it is the hangar that has one
-  return isEmbedded ? null : HANGAR;
+  return isEmbedded ? null : hangarKey(context);
 };
 
 /** Small, and only under a first page: another one leads back to that. */

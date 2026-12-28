@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { hangarLight, LIGHTS_OUT_SECONDS } from "../src/deck/hangarLight";
 import {
   type FrameStatus,
   type HangarMessage,
@@ -66,29 +67,89 @@ const openHangar = (): HangarMessage[] => {
   return heard;
 };
 
-afterEach(() => vi.unstubAllGlobals());
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => {
+  resetDeck();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const waitForDark = (): void =>
+  void vi.advanceTimersByTime(LIGHTS_OUT_SECONDS * 1000);
 
 describe("a fight that is found from the hangar", () => {
-  it("is shown at once, and leads back to the menu on the jet's screen", () => {
+  it("is shown once the hangar is dark, and leads back to a lit one", () => {
     const heard = openHangar();
 
     hearStatus(FIGHT);
+    expect(useDeck.getState().view).toBe("rest");
+    expect(hangarLight.goal).toBe(0);
+
+    waitForDark();
     expect(useDeck.getState().view).toBe("flight");
     expect(heard.at(-1)).toEqual({ type: "view", view: "flight" });
+    // Its picture stands still by now, however far it had come
+    expect(hangarLight.share).toBe(0);
 
     hearStatus(LOBBY);
-    expect(useDeck.getState().view).toBe("rest");
+    expect(useDeck.getState()).toMatchObject({
+      view: "rest",
+      isLeaving: false,
+    });
+    expect(hangarLight.goal).toBe(1);
     expect(location.pathname).toBe("/cockpit");
     expect(useCockpit.getState().page).toBe("dogfight");
+  });
+
+  it("is waited for in the dark until there is a picture of it", () => {
+    openHangar();
+    hearStatus({ ...FIGHT, isReady: false });
+    waitForDark();
+    expect(useDeck.getState().view).toBe("rest");
+
+    hearStatus(FIGHT);
+    expect(useDeck.getState().view).toBe("flight");
+  });
+
+  it("brings the light back if it is gone before it was shown", () => {
+    openHangar();
+    hearStatus(FIGHT);
+    hearStatus(LOBBY);
+    waitForDark();
+    expect(useDeck.getState()).toMatchObject({
+      view: "rest",
+      isLeaving: false,
+    });
+    expect(hangarLight.goal).toBe(1);
   });
 
   it("is gone with the page that flew it", () => {
     const heard = openHangar();
 
     hearStatus(FIGHT);
+    waitForDark();
     hearHello((message) => heard.push(message));
-    expect(useDeck.getState().view).toBe("rest");
+    expect(useDeck.getState()).toMatchObject({
+      view: "rest",
+      isLeaving: false,
+    });
     expect(location.pathname).toBe("/cockpit");
+  });
+});
+
+describe("a fight asked for on a phone", () => {
+  it("goes to its own page once, and only in the dark", () => {
+    const goTo = vi.fn<(address: string) => void>();
+
+    openHangar();
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    vi.stubGlobal("location", { pathname: "/cockpit", assign: goTo });
+    pressBoard("ask-bvr-ace");
+    pressBoard("ask-ace");
+    expect(goTo).not.toHaveBeenCalled();
+
+    waitForDark();
+    expect(goTo.mock.calls).toEqual([["/dogfight/?wish=bvr-ace"]]);
   });
 });
 

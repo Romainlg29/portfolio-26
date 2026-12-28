@@ -1,6 +1,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useCallback, useEffect, useLayoutEffect } from "react";
 import type { PerspectiveCamera } from "three";
+import { hangarLight } from "@/deck/hangarLight";
 import { type PageName, useRoute } from "@/router";
 import { isCalm } from "@/scene/isCalm";
 import { useInstance } from "@aeronautic/core/react";
@@ -18,13 +19,16 @@ import { viewOf } from "./stations";
 import { useCut } from "./useCut";
 import { usePointerSway } from "./usePointerSway";
 
+/** Less light than this hides that the head is somewhere else at once. */
+const DARK_SHARE = 0.05;
+
 /** Turns the head as the pilot asks, and ahead again once out of the seat. */
 const useHead = (rig: CameraRig, isSeated: boolean): void => {
   const invalidate = useThree((state) => state.invalidate);
 
   useEffect(() => {
     const stop = useLook.subscribe((look) => {
-      rig.look(look, isCalm());
+      rig.look(look, isCalm() || hangarLight.share < DARK_SHARE);
       invalidate();
     });
 
