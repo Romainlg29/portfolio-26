@@ -3,7 +3,7 @@
 use crate::arena::FightId;
 use crate::rating::Score;
 use crate::records::{Pilot, RatingChange};
-use crate::rooms::{ListedRoom, RoomView, Terms};
+use crate::rooms::{ListedFight, ListedRoom, RoomView, Terms};
 use combat::battle::Battle;
 use combat::bot::Skill;
 use combat::fight::{Ending, Event, Side, Standing};
@@ -63,6 +63,10 @@ pub enum FromPilot {
         code: String,
         loadout: Option<LoadoutRequest>,
     },
+    /// Watches the fight that a room with that code has begun, and flies none of its jets
+    WatchRoom {
+        code: String,
+    },
     /// Goes over to team 0 or 1
     ChooseTeam {
         team: usize,
@@ -107,7 +111,7 @@ pub enum FromPilot {
     Select {
         id: u32,
     },
-    /// Gives up the fight
+    /// Gives up the fight, or watches it no longer
     Leave,
     /// From a page that has nothing else to say, so that the line stays open
     Here,
@@ -206,6 +210,8 @@ pub enum ToPilot {
     },
     Rooms {
         rooms: Vec<ListedRoom>,
+        /// Those that are on, to be watched
+        fights: Vec<ListedFight>,
     },
     /// A fight begins, or goes on after the line was cut
     Matched {
@@ -219,6 +225,9 @@ pub enum ToPilot {
         #[serde(skip_serializing_if = "Vec::is_empty")]
         players: Vec<Player>,
         is_resumed: bool,
+        /// Only for whoever watches: the code of the fight. `side` and `opponent` mean nothing
+        #[serde(skip_serializing_if = "Option::is_none")]
+        watching: Option<String>,
         steps_per_second: u32,
         arena_meters: f32,
     },
@@ -240,6 +249,9 @@ pub enum ToPilot {
         /// Among many: how each has done
         #[serde(skip_serializing_if = "Vec::is_empty")]
         standings: Vec<Standing>,
+        /// The code to watch it by, where the others fight on
+        #[serde(skip_serializing_if = "Option::is_none")]
+        goes_on: Option<String>,
     },
     Refused {
         reason: Refusal,

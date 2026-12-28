@@ -223,7 +223,10 @@ describe("a pilot who is lost", () => {
       ),
     );
     combat.advance(FRAME);
-    combat.advance(FRAME);
+    expect(combat.spectator.watched).toBe("jet3");
+    expect(combat.shown.own.isSeen).toBe(false);
+
+    combat.advance(3);
     expect(combat.spectator.watched).not.toBe("jet3");
     expect(combat.shown.own.isSeen).toBe(true);
   });

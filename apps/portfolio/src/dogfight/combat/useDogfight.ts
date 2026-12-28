@@ -5,6 +5,7 @@ import {
   type Ended,
   type Matched,
   type Mode,
+  type ListedFight,
   type ListedRoom,
   type Pilot,
   type Player,
@@ -26,7 +27,9 @@ export type Wish =
   | { type: "queue"; battle?: Battle }
   | { type: "host"; battle?: Battle; sky?: Sky }
   | { type: "join"; code: string }
-  | { type: "room"; terms: RoomTerms };
+  | { type: "room"; terms: RoomTerms }
+  /** Looks on, at the fight of a room */
+  | { type: "watch"; code: string };
 
 type DogfightState = {
   stage: Stage;
@@ -43,10 +46,16 @@ type DogfightState = {
   room: Room | null;
   /** The public ones, or null until the server tells of them */
   rooms: readonly ListedRoom[] | null;
+  /** The public fights that are on, to be watched */
+  fights: readonly ListedFight[];
   /** Among many, all who fly. Between two it is empty */
   players: readonly Player[];
   mode: Mode | null;
   isOpponentAway: boolean;
+  /** The code of the fight that is only watched, or was last */
+  watching: string | null;
+  /** Whether the others are watched, by one who is lost or flies none of them */
+  isOut: boolean;
   result: Ended | null;
   lastWish: Wish | null;
   isPaused: boolean;
@@ -69,9 +78,12 @@ export const useDogfight = create<DogfightState>()(() => ({
   opponent: null,
   room: null,
   rooms: null,
+  fights: [],
   players: [],
   mode: null,
   isOpponentAway: false,
+  watching: null,
+  isOut: false,
   result: null,
   lastWish: null,
   isPaused: false,

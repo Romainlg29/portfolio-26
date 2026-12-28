@@ -59,6 +59,13 @@ export const pullLook = (
   );
 };
 
+/** Whether a click gives the mouse to the picture. One who only watches keeps it. */
+const isMouseWanted = (pointerType: string): boolean =>
+  pointerType === "mouse" &&
+  isFlying() &&
+  !useDogfight.getState().isOut &&
+  canTakeMouse();
+
 /** What a pointer does to a menu that is on the screen. */
 const createBoardTouch = (hand: SeatHand) => {
   /** Where a press began, which a drag is not */
@@ -134,7 +141,7 @@ export const createLookHandlers = ({
       }
       if (isMouseTaken()) {
         if (button === 0 && isFlying()) hand.take(null);
-      } else if (pointerType === "mouse" && isFlying() && canTakeMouse()) {
+      } else if (isMouseWanted(pointerType)) {
         mouse.take();
       } else {
         movement.begin(event);
@@ -187,4 +194,6 @@ export const useHeadLook = (dogfight: Dogfight): LookHandlers =>
 
 /** Says how to look round, while the browser has not given the mouse. */
 export const useIsMouseOffered = (): boolean =>
-  useDogfight((state) => isFlying(state) && !state.isMouseTaken);
+  useDogfight(
+    (state) => isFlying(state) && !state.isMouseTaken && !state.isOut,
+  );
