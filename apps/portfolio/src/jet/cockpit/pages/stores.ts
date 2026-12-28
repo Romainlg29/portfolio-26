@@ -19,7 +19,7 @@ import { BODY_TOP, type Column, LABEL, paintLines } from "./lines";
 import { masterArmTile } from "./masterArm";
 
 /** From above, nose up: a wing, the bay's three across, and the other wing. */
-const ROWS: readonly (readonly HardpointId[])[] = [
+export const ROWS: readonly (readonly HardpointId[])[] = [
   ["left-wing-1", "bay-3", "bay-2", "bay-1", "right-wing-1"],
   ["left-wing-2", "bay-6", "bay-5", "bay-4", "right-wing-2"],
 ];

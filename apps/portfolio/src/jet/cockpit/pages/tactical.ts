@@ -21,7 +21,7 @@ import {
   paintExercise,
   paintRowFrames,
   paintScale,
-  radarTile,
+  radarTiles,
   scaleTiles,
   trackTiles,
 } from "./sensorParts";
@@ -47,6 +47,15 @@ const COLUMNS_X = 650;
 const COLUMN_WIDTH = 15;
 
 const unitsPerMeter = (): number => REACH / useSensors.getState().scaleMeters;
+
+/** The jet, where there is no plan of it to draw. */
+const paintJetMark = (painter: Painter): void => {
+  const { x, y } = JET;
+
+  painter.stroke([x, y - 10, x, y + 9], "bright", 1.8);
+  painter.stroke([x - 9, y + 3, x, y - 2, x + 9, y + 3], "bright", 1.8);
+  painter.stroke([x - 4, y + 9, x, y + 6, x + 4, y + 9], "bright", 1.4);
+};
 
 const paintPlan = (painter: Painter, blueprint: Blueprint | null): void => {
   const { scaleMeters } = useSensors.getState();
@@ -75,6 +84,7 @@ const paintPlan = (painter: Painter, blueprint: Blueprint | null): void => {
     }
   }
   if (blueprint) paintBlueprint(painter, blueprint, JET, JET_LENGTH);
+  else paintJetMark(painter);
 };
 
 type Mark = { track: Track; at: Point };
@@ -150,7 +160,7 @@ const paintSources = (painter: Painter, tracks: readonly Track[]): void => {
 export const tacticalPage = (blueprint: Blueprint | null): Page => ({
   live: { milliseconds: 500, part: null, wholeEvery: 1 },
   tiles: () => [
-    radarTile(),
+    ...radarTiles(),
     ...scaleTiles(SCALE_Y),
     ...trackTiles(readTracks(), ROWS),
   ],

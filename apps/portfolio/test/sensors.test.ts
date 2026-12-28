@@ -325,6 +325,7 @@ describe("the weapons' part of the pages", () => {
     expect(live()).toEqual(["infrared"]);
     fly();
     expect(live()).toEqual([
+      "systems",
       "tactical",
       "radar",
       "infrared",
