@@ -20,6 +20,8 @@ export type BoardLayout = {
   lines: readonly (PlacedText & { isAlert: boolean })[];
   labels: readonly PlacedText[];
   entries: readonly PlacedEntry[];
+  /** Where the best pilots stand, if they are shown */
+  pilots: Box | null;
 };
 
 export const LINE_SIZE = 12;
@@ -320,6 +322,7 @@ const layOut = (board: Board, room: Room): BoardLayout => {
     labels: groups.labels,
     lines,
     entries: placed,
+    pilots: board.pilots.length > 0 ? rest : null,
   };
 };
 
@@ -345,11 +348,12 @@ export const layOutBoard = (board: Board, room: Room): BoardLayout => {
       height: enlarge(placed.box.height),
     },
   });
-  const { title, steps, hero, keys, lines, labels, entries } = layOut(board, {
+  const placed = layOut(board, {
     ...room,
     width: room.width / scale,
     height: room.height / scale,
   });
+  const { title, steps, hero, keys, lines, labels, entries, pilots } = placed;
 
   return {
     title: place(title),
@@ -362,5 +366,6 @@ export const layOutBoard = (board: Board, room: Room): BoardLayout => {
     lines: lines.map((line) => place(line)),
     labels: labels.map((label) => place(label)),
     entries: entries.map((entry) => placeBox(entry)),
+    pilots: pilots && placeBox({ box: pilots }).box,
   };
 };

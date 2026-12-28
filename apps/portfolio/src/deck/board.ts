@@ -78,6 +78,17 @@ export type BoardGroup = {
 /** A line of a table: a name at the left, and what there is to it at the right. */
 export type BoardEntry = { name: string; value: string; isOwn?: boolean };
 
+/** Somebody among those who fly best. */
+export type BoardPilot = {
+  /** From 1, or null for a visitor who is not among them */
+  place: number | null;
+  name: string;
+  wins: number;
+  losses: number;
+  rating: number;
+  isOwn?: boolean;
+};
+
 /** What a page is about, large: a picture, and a word or a code beside it. */
 export type BoardHero = { picture: PictureName; text: string };
 
@@ -96,6 +107,8 @@ export type Board = {
   /** A line that must not be missed */
   alert: string | null;
   entries: readonly BoardEntry[];
+  /** The best first */
+  pilots: readonly BoardPilot[];
   groups: readonly BoardGroup[];
   /** What it waits to hear of the keyboard: letters, or any key at all */
   listens: "letters" | "anything" | null;
