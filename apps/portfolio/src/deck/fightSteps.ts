@@ -1,51 +1,24 @@
-import type { Wish } from "@/dogfight/combat/useDogfight";
-import type { Board, BoardKey, PictureName } from "./board";
-import {
-  hasSky,
-  type PlainWish,
-  readWish,
-  type WishUnderSky,
-  writeWish,
-} from "./protocol";
+import type { BoardKey, PictureName } from "./board";
+import { hasSky, type PlainWish, type WishUnderSky } from "./protocol";
+import { readSchool } from "./schoolSteps";
+import { askKey, backTo, stepKey, type StepPage } from "./stepKeys";
 import {
   isOpponent,
+  isSchoolStep,
   isSkyStep,
   type Opponent,
   type SkyStep,
   skyStepOf,
   type Step,
-  stepKeyId,
   wishUnder,
 } from "./useStep";
 
-const ASK = "ask-";
 /** Takes back what is waited for. */
 export const CANCEL = "cancel";
 /** Where the code of an invitation is typed. */
 export const JOIN = "join";
 /** Where fights among many are met for. */
 export const ROOMS = "rooms";
-
-/** The wish that a key asks for, or null for one that asks for none. */
-export const wishOn = (id: string): Wish | null =>
-  id.startsWith(ASK) ? readWish(id.slice(ASK.length)) : null;
-
-/** A key that asks for a fight. */
-export const askKey = (
-  wish: PlainWish,
-  key: Omit<BoardKey, "id">,
-): BoardKey => ({ id: `${ASK}${writeWish(wish)}`, ...key });
-
-export type StepPage = Pick<Board, "title" | "back" | "progress"> & {
-  keys: readonly BoardKey[];
-};
-
-const stepKey = (step: Step, key: Omit<BoardKey, "id">): BoardKey => ({
-  id: stepKeyId(step),
-  ...key,
-});
-
-const backTo = (step: Step): BoardKey => stepKey(step, { name: "Back" });
 
 /** Asks for the sky next, or for the fight where that is not the visitor's to say. */
 const nextKey = (wish: PlainWish, key: Omit<BoardKey, "id">): BoardKey =>
@@ -61,6 +34,11 @@ const HOME: readonly BoardKey[] = [
     name: "Bots",
     note: "Three levels, and an AI",
     picture: "bots",
+  }),
+  stepKey("school", {
+    name: "School",
+    note: "Learn to dogfight",
+    picture: "school",
   }),
   stepKey("drills", {
     name: "Playground",
@@ -216,6 +194,7 @@ const readSkyStep = (step: SkyStep): StepPage => {
 /** One question at a time, each with a few large answers. */
 export const readStep = (step: Step): StepPage => {
   if (isSkyStep(step)) return readSkyStep(step);
+  if (isSchoolStep(step)) return readSchool(step);
   if (isOpponent(step)) {
     const isAgainstPeople = step === "queue" || step === "host";
 

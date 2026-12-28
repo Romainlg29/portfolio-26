@@ -1,15 +1,17 @@
 import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
 import type { Board } from "@/deck/board";
-import { useStep } from "@/deck/useStep";
+import { useRecords } from "@/deck/useRecords";
+import { goToStep, useStep } from "@/deck/useStep";
 import { useIsFullscreen } from "@/shell/fullscreen";
 import { useSound } from "@/sound/useSound";
 import type { Dogfight } from "../combat/Dogfight";
-import { useDogfight } from "../combat/useDogfight";
+import { flownLesson, useDogfight } from "../combat/useDogfight";
 import { useEmbed } from "../embed/useEmbed";
 import { useHelmet } from "../hud/useHelmet";
 import { useControls } from "../input/useControls";
 import { useNotices } from "../notices/useNotices";
 import { useFlightReplay } from "../replay/useFlightReplay";
+import { useSchool } from "../school/useSchool";
 import { useVr } from "../vr/useVr";
 import { boardContext, SIDEWAYS_QUERY, SMALL_QUERY } from "./boardContext";
 import { askLayout } from "./keyNames";
@@ -51,7 +53,13 @@ const useFirstPage = (): void => {
   const stage = useDogfight((state) => state.stage);
   const isPaused = useDogfight((state) => state.isPaused);
 
-  useEffect(() => openPage("fight"), [stage, isPaused]);
+  useEffect(() => {
+    openPage("fight");
+    // Whoever comes from a lesson is still at school
+    if (stage === "lobby" && flownLesson(useDogfight.getState()) !== null) {
+      goToStep("school");
+    }
+  }, [stage, isPaused]);
 };
 
 /** Draws the component again when anything changes that the menu tells of. */
@@ -60,6 +68,8 @@ const useAllItTells = (): void => {
   useDogfight();
   useEmbed();
   useStep();
+  useRecords();
+  useSchool();
   useControls();
   useFlightReplay(({ loading, failed }) => `${loading} ${failed}`);
   useNotices();

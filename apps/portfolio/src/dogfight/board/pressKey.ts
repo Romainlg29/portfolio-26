@@ -1,4 +1,5 @@
-import { CANCEL, wishOn } from "@/deck/fightSteps";
+import { CANCEL } from "@/deck/fightSteps";
+import { wishOn } from "@/deck/stepKeys";
 import { goToStep, stepOn } from "@/deck/useStep";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";

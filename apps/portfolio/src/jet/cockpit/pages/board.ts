@@ -1,5 +1,6 @@
 import type { Painter } from "@/consoles";
 import type { Board, BoardKey, BoardProgress } from "@/deck/board";
+import { MOST_STARS } from "@/deck/lessons";
 import { paintTile, type Tile } from "../tile";
 import { paintCaps } from "./paintCaps";
 import { paintCard } from "./paintCard";
@@ -27,11 +28,12 @@ export const speakKey = ({
   name,
   note,
   value,
+  stars,
   spoken,
   isOn,
 }: BoardKey): string =>
   spoken ??
-  `${name}${note === undefined ? "" : `: ${note}`}${value === undefined ? "" : `, ${value}`}${isOn === true ? ", on" : ""}`;
+  `${name}${note === undefined ? "" : `: ${note}`}${value === undefined ? "" : `, ${value}`}${stars === undefined ? "" : `, ${stars} of ${MOST_STARS} stars`}${isOn === true ? ", on" : ""}`;
 
 export const roomOf = ({ isCompact, isSideways, isWorn }: Board): Room => {
   if (isWorn) return WORN_ROOM;
@@ -47,10 +49,10 @@ const lookOf = (key: BoardKey, isWorn: boolean): Tile["look"] => {
 };
 
 const drawOf = (
-  { picture, note, level, caps }: BoardKey,
+  { picture, note, level, stars, caps }: BoardKey,
   scale: number,
 ): Tile["draw"] => {
-  if (picture) return paintCard({ picture, note, level, scale });
+  if (picture) return paintCard({ picture, note, level, stars, scale });
 
   return caps && paintCaps(caps);
 };

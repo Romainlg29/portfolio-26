@@ -1,7 +1,8 @@
 import { type FC, useCallback, useEffect } from "react";
 import { BoardMenu } from "../board/BoardMenu";
 import type { Dogfight } from "../combat/Dogfight";
-import { isPlayground, useDogfight } from "../combat/useDogfight";
+import { type LessonId, lessonOf } from "@/deck/lessons";
+import { flownLesson, isPlayground, useDogfight } from "../combat/useDogfight";
 import { useEmbed } from "../embed/useEmbed";
 import { type OpenFlight, useFlightReplay } from "../replay/useFlightReplay";
 import { describeEnding, PLAYGROUND_TITLE, TITLES } from "./endings";
@@ -12,11 +13,22 @@ import { WatchBar } from "./WatchBar";
 
 type MenuProps = { dogfight: Dogfight };
 
+const whatIsFlown = (
+  lesson: LessonId | null,
+  isAlone: boolean,
+  callsign = "nobody",
+): string => {
+  if (lesson !== null) return `School: ${lessonOf(lesson).name}`;
+
+  return isAlone ? "Playground" : `Against ${callsign}`;
+};
+
 /** Says who the visitor flies against. */
 const Versus: FC = () => {
   const opponent = useDogfight((state) => state.opponent);
   const isAway = useDogfight((state) => state.isOpponentAway);
   const isAlone = useDogfight(isPlayground);
+  const lesson = useDogfight(flownLesson);
   const isWatching = useDogfight((state) => state.watching !== null);
 
   // The picture itself says so
@@ -26,9 +38,7 @@ const Versus: FC = () => {
     <p className="versus" role="status" data-away={isAway || undefined}>
       {isAway
         ? `${opponent?.callsign} has lost the line`
-        : isAlone
-          ? "Playground"
-          : `Against ${opponent?.callsign}`}
+        : whatIsFlown(lesson, isAlone, opponent?.callsign)}
     </p>
   );
 };

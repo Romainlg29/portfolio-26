@@ -1,5 +1,6 @@
 import type { Painter } from "@/consoles";
 import type { BoardKey, PictureName } from "@/deck/board";
+import { MOST_STARS } from "@/deck/lessons";
 import type { Box, Tile } from "../tile";
 import { paintPicture } from "./pictures/paintPicture";
 
@@ -7,6 +8,7 @@ type Card = {
   picture: PictureName;
   note: BoardKey["note"];
   level: BoardKey["level"];
+  stars?: BoardKey["stars"];
   /** How much larger it is written than on a page */
   scale: number;
 };
@@ -20,6 +22,7 @@ const FOOT = { name: 24, whole: 38 } as const;
 /** Lower than this, a picture says less than words do. */
 const LEAST_PICTURE = 28;
 const BAR = { share: 0.7, height: 5 } as const;
+const STAR_RADIUS = 6;
 /** A note that would be smaller than this is left out. */
 const LEAST_NOTE = 6.4;
 
@@ -78,12 +81,35 @@ const footOf = ({ note, level, scale }: Card, height: number): number => {
     : FOOT.name * scale;
 };
 
+/** In the top right corner, those that are missing dark. */
+const paintStars = (
+  painter: Painter,
+  stars: number,
+  { x, y, width }: Box,
+  scale: number,
+): void => {
+  const radius = STAR_RADIUS * scale;
+
+  for (let i = 0; i < MOST_STARS; i += 1) {
+    painter.star(
+      {
+        x: x + width - (MOST_STARS - i - 0.5) * radius * 2.2,
+        y: y + radius * 1.3,
+      },
+      radius,
+      i < stars ? "bright" : "line",
+    );
+  }
+};
+
 /** A key as a picture with its name under it, or beside it on a flat one. */
 export const paintCard =
   (card: Card): NonNullable<Tile["draw"]> =>
   (painter, tile) => {
     const { picture, scale } = card;
     const box = inset(tile.box, MARGIN * 0.75);
+
+    if (card.stars !== undefined) paintStars(painter, card.stars, box, scale);
 
     if (box.width > box.height * WIDE_SHARE) {
       const hasMore = card.note !== undefined || card.level !== undefined;

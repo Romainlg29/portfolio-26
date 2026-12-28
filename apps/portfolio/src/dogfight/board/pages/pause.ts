@@ -1,4 +1,8 @@
-import { isPlayground, useDogfight } from "../../combat/useDogfight";
+import {
+  flownLesson,
+  isPlayground,
+  useDogfight,
+} from "../../combat/useDogfight";
 import type { HelmetSetting } from "@/jet/cockpit/seat";
 import { toggleHelmet, useHelmet } from "../../hud/useHelmet";
 import type { LiveKey, ReadPage } from "../liveBoard";
@@ -30,7 +34,9 @@ export const readPause: ReadPage = ({ dogfight, isCompact, isWorn }) => {
   const state = useDogfight.getState();
   const isTraining = state.mode === "training";
   const isWatching = state.watching !== null;
-  const leaveWords = isPlayground(state) ? "Stop flying" : "Give up";
+  const isLesson = flownLesson(state) !== null;
+  const leaveWords =
+    isPlayground(state) || isLesson ? "Stop flying" : "Give up";
 
   // Such a camera is not for one who wears it
   const toHeadset = isWatching ? [] : headsetKeys();
@@ -48,7 +54,9 @@ export const readPause: ReadPage = ({ dogfight, isCompact, isWorn }) => {
             id: "go-on",
             name: "Go on",
             note: isTraining
-              ? "The fight waits for you"
+              ? isLesson
+                ? "The lesson waits for you"
+                : "The fight waits for you"
               : "It goes on without you",
             picture: "goOn",
             isMain: true,

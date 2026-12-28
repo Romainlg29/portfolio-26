@@ -3,6 +3,7 @@ import { createFilter, createGain, playLoop } from "@/sound/graph/nodes";
 import type { Combat } from "../combat/Combat";
 import { STEP_SECONDS } from "../flight/OwnJet";
 import { cautionsAboard } from "../hud/cautions";
+import type { Chime } from "../school/School";
 import type { FightEvent } from "../net/messages";
 import { roughnessOf } from "../scene/buffet";
 import { rainAt } from "../sky/airOf";
@@ -59,6 +60,17 @@ const ALERTS: Readonly<
   warning: { hertz: [780, 980, 780, 980], seconds: 0.11 },
 };
 const ALERT_LEVEL = 0.09;
+
+/** What an instructor is pleased with: tones of one chord, upwards. */
+const CHIMES: Readonly<
+  Record<Chime, Readonly<{ hertz: readonly number[]; seconds: number }>>
+> = {
+  move: { hertz: [880], seconds: 0.09 },
+  goal: { hertz: [659, 880], seconds: 0.12 },
+  perfect: { hertz: [659, 880, 1109, 1319], seconds: 0.1 },
+  pass: { hertz: [440, 554, 659, 880, 1109, 1319], seconds: 0.16 },
+};
+const CHIME_LEVEL = 0.2;
 
 /** A noise that never ends, through a filter and at a level that glide. */
 class Voice {
@@ -243,6 +255,15 @@ export class CockpitSound {
   /** Says that a part of the helmet works. */
   passTest(): void {
     this._ring(PASSED.hertz, PASSED);
+  }
+
+  /** Says how a lesson goes: the better, the higher it climbs. */
+  chime(chime: Chime): void {
+    const { hertz, seconds } = CHIMES[chime];
+
+    for (const [index, tone] of hertz.entries()) {
+      this._ring(tone, { seconds, level: CHIME_LEVEL }, index * seconds * 0.8);
+    }
   }
 
   /** Makes what happened heard. */

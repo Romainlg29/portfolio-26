@@ -15,7 +15,7 @@ const FOLLOW_MILLISECONDS = 33;
  * none before. It has a clock of its own, for a slow picture not to slow it.
  * In the hangar's frame the press was in the hangar: it starts as it is shown.
  */
-export const useCockpitSound = ({ combat, boot }: Dogfight): void => {
+export const useCockpitSound = ({ combat, boot, school }: Dogfight): void => {
   const sound = useRef<CockpitSound | null>(null);
 
   useEffect(() => {
@@ -56,6 +56,7 @@ export const useCockpitSound = ({ combat, boot }: Dogfight): void => {
       sound.current?.strike(event, combat),
     );
 
+    const stopChimes = school.onChime((chime) => sound.current?.chime(chime));
     const startIfAllowed = (): void => {
       const isShown = useEmbed.getState().view === "flight";
 
@@ -70,9 +71,10 @@ export const useCockpitSound = ({ combat, boot }: Dogfight): void => {
       listening.abort();
       clearInterval(timer);
       stop();
+      stopChimes();
       stopShown();
       sound.current?.dispose();
       sound.current = null;
     };
-  }, [combat, boot]);
+  }, [combat, boot, school]);
 };

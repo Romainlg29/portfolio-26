@@ -26,6 +26,16 @@ export type PictureName =
   | "free"
   | "drones"
   | "bandit"
+  | "school"
+  | "locked"
+  | "gates"
+  | "hardTurn"
+  | "loop"
+  | "gunPass"
+  | "checkride"
+  | "oneStar"
+  | "twoStars"
+  | "threeStars"
   | "weapons"
   | "engine"
   | "headset"
@@ -71,6 +81,8 @@ export type BoardKey = {
   note?: string;
   /** How far something is turned up, from 0 to 1: a bar on a card */
   level?: number;
+  /** How many of three stars a card has. Without a count it shows none at all */
+  stars?: number;
   /** The keys of a keyboard that it is on, each drawn beside its name */
   caps?: readonly string[];
   /** Under the name, for a key that says how something stands */

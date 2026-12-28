@@ -1,6 +1,7 @@
 import type { Stage, Wish } from "@/dogfight/combat/useDogfight";
 import { type Refusal, SKIES, type Sky } from "@/dogfight/net/messages";
 import type { Board, Heard } from "./board";
+import { isLesson } from "./lessons";
 
 /*
  * What the hangar and the dogfight in its frame say to each other. They are two
@@ -62,10 +63,13 @@ export const readPost = <Said extends HangarMessage | FrameMessage>(
 
 /** Whether a wish is flown in the page itself, with no server. */
 export const isInPage = (wish: Wish): boolean =>
-  wish.type === "train" || wish.type === "playground";
+  wish.type === "train" || wish.type === "playground" || wish.type === "lesson";
 
 /** Of the address: the hangar was seen in a headset, and so is the fight to be. */
 export const WORN = "worn";
+
+/** Before the name of a lesson. */
+const LESSON = "lesson-";
 
 /** Before what is asked for, where it is not a dogfight. */
 const BVR = "bvr-";
@@ -80,7 +84,10 @@ const isByCode = (
 
 /** Whether the sky is the visitor's to choose. For a ranked fight it is drawn. */
 export const hasSky = (wish: Wish): wish is WishUnderSky =>
-  wish.type !== "queue" && !isByCode(wish) && wish.type !== "room";
+  wish.type !== "queue" &&
+  wish.type !== "lesson" &&
+  !isByCode(wish) &&
+  wish.type !== "room";
 
 /** Before all of it, where it is not flown on a clear day: `night-bvr-ace`. */
 const writeSky = (sky: Sky | undefined): string =>
@@ -98,13 +105,21 @@ export const writeWish = (wish: Wish): string | null => {
 
 const writeFight = (wish: PlainWish): string => {
   if (wish.type === "playground") return wish.drill;
+  if (wish.type === "lesson") return `${LESSON}${wish.lesson}`;
 
   const word = wish.type === "train" ? wish.skill : wish.type;
 
   return wish.battle === "bvr" ? `${BVR}${word}` : word;
 };
 
+const readLesson = (word: string): PlainWish | null => {
+  const lesson = word.slice(LESSON.length);
+
+  return isLesson(lesson) ? { type: "lesson", lesson } : null;
+};
+
 const readDogfight = (word: string): PlainWish | null => {
+  if (word.startsWith(LESSON)) return readLesson(word);
   if (word === "queue" || word === "host") return { type: word };
   if (
     word === "rookie" ||
@@ -138,8 +153,10 @@ const readFight = (word: string): Wish | null => {
 
   const wish = readDogfight(word.slice(BVR.length));
 
-  // The playground is always a dogfight
-  if (!wish || wish.type === "playground") return null;
+  // The playground is always a dogfight, and a lesson what it is
+  if (!wish || wish.type === "playground" || wish.type === "lesson") {
+    return null;
+  }
 
   return { ...wish, battle: "bvr" };
 };
