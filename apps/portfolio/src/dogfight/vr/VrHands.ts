@@ -41,7 +41,8 @@ type HeldAction =
   | HelmetSetting
   | "switchRadar"
   | "openMenu"
-  | "touch";
+  | "touch"
+  | "touchHeld";
 
 /**
  * A button that does a second thing when it is held does its first as it is let
@@ -60,7 +61,13 @@ type Press = {
  * cockpit has, and the left trigger, which is left for locking by the helmet.
  */
 const PRESSES: readonly Press[] = [
-  { side: "right", button: TRIGGER, action: "touch" },
+  {
+    side: "right",
+    button: TRIGGER,
+    action: "touch",
+    held: "touchHeld",
+    isAtOnce: true,
+  },
   { side: "right", button: LOWER, action: "launch" },
   {
     side: "right",
@@ -69,7 +76,13 @@ const PRESSES: readonly Press[] = [
     held: "seeThrough",
   },
   { side: "right", button: STICK, action: "centerLook", held: "nightView" },
-  { side: "left", button: TRIGGER, action: "touch" },
+  {
+    side: "left",
+    button: TRIGGER,
+    action: "touch",
+    held: "touchHeld",
+    isAtOnce: true,
+  },
   {
     side: "left",
     button: LOWER,
@@ -140,7 +153,7 @@ export type VrHandsOptions = {
    * Presses what a hand is on in the cockpit.
    * @returns Whether there was something, so that its trigger does no more
    */
-  onTouch: (side: Side) => boolean;
+  onTouch: (side: Side, isSure: boolean) => boolean;
 };
 
 /**
@@ -307,7 +320,9 @@ export class VrHands implements InputDevice {
       const press = PRESSES[index]!;
       const { side, button } = press;
 
-      if (pressOf(this._hands[side], button) > PRESSED) {
+      // A controller that drops out has let go of nothing: no tap
+      if (!this._hands[side].pad) this._since[index] = UP;
+      else if (pressOf(this._hands[side], button) > PRESSED) {
         this._down(index, press, milliseconds);
       } else this._up(index, press);
     }
@@ -376,7 +391,12 @@ export class VrHands implements InputDevice {
 
     if (action === "touch") {
       // A trigger that pressed a switch fires no shot
-      if (onTouch(side) && side === "right") this._isTriggerFree = false;
+      if (onTouch(side, false) && side === "right") {
+        this._isTriggerFree = false;
+      }
+    } else if (action === "touchHeld") {
+      // Guards and the handle of the seat: never by the hand that shoots
+      if (side === "left") onTouch(side, true);
     } else if (
       action === "seeThrough" ||
       action === "nightView" ||

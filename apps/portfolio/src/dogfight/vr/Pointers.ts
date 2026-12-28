@@ -7,6 +7,7 @@ import {
   Vector3,
 } from "three";
 import { createReached, type Reached } from "@/jet/cockpit/CockpitAim";
+import { guardOver } from "@/jet/cockpit/controls";
 import type { MenuKey } from "./pages";
 import { ORDER, OVER_ALL } from "./overlay";
 import type { VrMenu } from "./VrMenu";
@@ -44,6 +45,12 @@ const canTouch = ({ gamepad, hand }: XRInputSource): boolean =>
   gamepad !== undefined &&
   !hand &&
   (gamepad.buttons[GRIP]?.value ?? 0) < PRESSED;
+
+const isGuarded = ({ control }: Reached): boolean =>
+  control !== null &&
+  (control.kind === "handle" ||
+    control.guards !== undefined ||
+    guardOver(control.id) !== null);
 
 const nameOf = (reached: Reached | null): string | null =>
   reached &&
@@ -166,12 +173,14 @@ export class Pointers extends Group {
    * Presses what a hand is on.
    * @returns Whether there was something, and the trigger is spent
    */
-  press(side: Side): boolean {
+  press(side: Side, isSure: boolean): boolean {
     const pointer = this._pointers.find(
       ({ source }) => source?.handedness === side,
     );
 
     if (!this._cockpit || !pointer?.reached) return false;
+    // What is guarded, and the handle, only by a trigger held on it
+    if (isGuarded(pointer.reached) !== isSure) return false;
 
     this._cockpit.pressReached(pointer.reached);
 

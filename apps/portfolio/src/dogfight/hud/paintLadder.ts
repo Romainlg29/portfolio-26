@@ -131,6 +131,20 @@ const paintHorizon = (scope: Scope): void => {
   scope.strokes(halves);
 };
 
+/** Where the two numbers and their units are: see `paintWindow`. */
+const numberPlaces = (scope: Scope) => {
+  const { middleX, boxY, scale } = scope;
+  const column = columnEdge(scope);
+  const [width, height] = [76 * scale, 44 * scale];
+  // The unit is under its number upright, and over it otherwise
+  const top = boxY - (scope.isOverThumbs ? 14 : 30) * scale;
+
+  return [
+    [middleX - column + 70 * scale - width, top, width, height],
+    [middleX + column - width, top, width, height],
+  ] as const;
+};
+
 const degreesOver = ({ x, y, z }: Vector3): number =>
   MathUtils.radToDeg(Math.atan2(y, Math.hypot(x, z)));
 
@@ -142,7 +156,8 @@ export const paintLadder = (scope: Scope, { nose, velocity }: Course): void => {
 
   heading.normalize();
   aside.crossVectors(heading, UP);
-  paintHorizon(scope);
+  // The horizon breaks for the speed and the height, never runs through them
+  scope.outside(numberPlaces(scope), () => paintHorizon(scope));
   // A phone has the horizon alone
   if (scope.isCompact) return;
 

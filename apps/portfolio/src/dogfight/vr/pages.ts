@@ -51,6 +51,7 @@ const ALL_CONTROLS = [
   "Right stick pressed: centre the view, held: night view",
   "Left stick pressed: angle limiter, held: helmet marks",
   "Touch a switch or a screen of the cockpit, pull the trigger",
+  "Red guards and the handle: hold the left trigger on them",
   "Lever back at idle: air brake",
 ] as const;
 

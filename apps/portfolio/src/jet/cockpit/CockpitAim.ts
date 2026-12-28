@@ -129,6 +129,8 @@ export class CockpitAim {
       const hit = raycaster.intersectObject(screen.mesh, false, met)[0];
 
       if (!hit?.uv || hit.distance > into.distance) continue;
+      // A bare patch of glass must not take the trigger from the gun
+      if (!screen.console.regionAt(hit.uv.x, hit.uv.y)) continue;
 
       into.control = null;
       into.spot.screen = screen;

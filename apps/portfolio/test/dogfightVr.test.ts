@@ -42,7 +42,9 @@ const wearHeadset = () => {
   const act = vi.fn<(action: string) => void>();
   const onCenter = vi.fn<() => void>();
   const onMenu = vi.fn<() => void>();
-  const onTouch = vi.fn<(side: string) => boolean>(() => false);
+  const onTouch = vi.fn<(side: string, isSure: boolean) => boolean>(
+    () => false,
+  );
   let milliseconds = 0;
   const hands = new VrHands({
     session: {
@@ -224,7 +226,10 @@ describe("a trigger by the cockpit", () => {
     right.press(TRIGGER);
     left.press(TRIGGER);
     pass(5);
-    expect(onTouch.mock.calls).toEqual([["right"], ["left"]]);
+    expect(onTouch.mock.calls).toEqual([
+      ["right", false],
+      ["left", false],
+    ]);
     expect(input.controls.isFiring).toBe(false);
 
     onTouch.mockReturnValue(false);
@@ -233,6 +238,35 @@ describe("a trigger by the cockpit", () => {
     right.press(TRIGGER);
     pass();
     expect(input.controls.isFiring).toBe(true);
+  });
+});
+
+describe("a trigger held by the cockpit", () => {
+  it("reaches the guarded switches, from the left hand alone", () => {
+    const { left, right, onTouch, pass } = wearHeadset();
+
+    pass();
+    right.press(TRIGGER);
+    left.press(TRIGGER);
+    pass(60);
+    expect(onTouch.mock.calls).toEqual([
+      ["right", false],
+      ["left", false],
+      ["left", true],
+    ]);
+  });
+});
+
+describe("a controller that drops out", () => {
+  it("has tapped nothing", () => {
+    const { left, onMenu, pass } = wearHeadset();
+
+    pass();
+    left.press(UPPER);
+    pass();
+    left.source.gamepad = null as never;
+    pass();
+    expect(onMenu).not.toHaveBeenCalled();
   });
 });
 

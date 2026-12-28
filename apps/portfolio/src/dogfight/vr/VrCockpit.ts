@@ -67,7 +67,7 @@ export class VrCockpit extends Group implements WornHead {
       combat,
       onCenter: () => this.center(),
       onMenu: () => this._switchMenu(),
-      onTouch: (side) => this._pointers.press(side),
+      onTouch: (side, isSure) => this._pointers.press(side, isSure),
     });
     this._letGo = combat.input.add(this._hands);
     this._pointers = new Pointers(session, this._menu);
@@ -140,6 +140,8 @@ export class VrCockpit extends Group implements WornHead {
     this._blackout.dispose();
     this._night.dispose();
     this._menu.dispose();
+    // A session can end with a hand on a switch: nothing stays lit
+    this._pointers.reach(null);
     this._pointers.dispose();
   }
 

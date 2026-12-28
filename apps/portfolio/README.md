@@ -702,6 +702,9 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 - A button that does a second thing when held does its first as it is let go of,
   but X, whose flares cannot wait. The left trigger is left for locking by the
   helmet.
+- A guard, what it covers and the handle of the seat answer only to the left
+  trigger held on them: a shot by the gun's hand can neither eject nor safe the
+  master arm.
 - The rest of the flat page's commands are the cockpit's: the screens' tabs and
   the radar's range by their tiles, the small screen's pages, the air brake, the
   master arm and the handle of the seat (pulled twice) by their switches. A hand
