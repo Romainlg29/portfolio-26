@@ -23,6 +23,10 @@ const FRIEND_SHARE: f32 = 0.3;
 /// Among many, for bringing one down, and for being brought down.
 const KILL_WORTH: f32 = 0.3;
 const FALL_WORTH: f32 = 0.5;
+/// What each flare or bundle of chaff costs, and each missile that hits nothing, so that
+/// they are kept for when they can do something.
+const DECOY_COST: f32 = 0.002;
+const WASTED_MISSILE_COST: f32 = 0.03;
 /// For a missile that came and hit nothing, which tells of a dodge long before the end.
 const DODGE_WORTH: f32 = 0.1;
 /// For being behind the other one and near, which no win tells of until much later.
@@ -87,6 +91,8 @@ struct Seat {
     place: f32,
     /// The missiles that it has let go of
     launched: Vec<u32>,
+    /// Flares and chaff that it had left at the last look
+    decoys: u32,
     /// It was brought down, among many, and has been told so
     is_down: bool,
 }
@@ -203,6 +209,11 @@ fn scripted(random: &mut Random) -> Skill {
     }
 }
 
+/// Flares and chaff that a jet has left.
+fn left(view: &View) -> u32 {
+    view.you.decoys + view.you.chaff
+}
+
 /// The logarithm of how likely the network holds a choice.
 fn likelihood(logits: &[f32], choice: Choice) -> f32 {
     let mut at = 0;
@@ -306,6 +317,7 @@ impl Room {
                     earned: 0.0,
                     place: 0.0,
                     launched: Vec::new(),
+                    decoys: left(&fight.view(side)),
                     is_down: false,
                 }
             })
@@ -316,11 +328,13 @@ impl Room {
         Self { fight, seats, is_against_itself, standings, random }
     }
 
-    /// Pays for each missile of another one that is no more and did no harm.
+    /// Pays for each missile of another one that is no more and did no harm, and takes for
+    /// each of one's own that did none.
     fn note_dodges(&mut self) {
         for seat in &mut self.seats {
             let events = self.fight.take_events(seat.side);
             let mut dodged = 0;
+            let mut wasted = 0;
 
             for event in &events {
                 match event {
@@ -328,11 +342,12 @@ impl Room {
                     Event::MissileEnded { missile, has_hit: false } if !seat.launched.contains(missile) => {
                         dodged += 1;
                     }
+                    Event::MissileEnded { has_hit: false, .. } => wasted += 1,
                     _ => {}
                 }
             }
 
-            let reward = DODGE_WORTH * dodged as f32;
+            let reward = DODGE_WORTH * dodged as f32 - WASTED_MISSILE_COST * wasted as f32;
 
             if let Some(moment) = seat.moments.as_mut().and_then(|moments| moments.last_mut())
                 && !moment.is_last
@@ -381,6 +396,10 @@ impl Room {
             // Only what changes is paid, so that staying in a place earns nothing
             reward += if outcome.is_some() { 0.0 } else { DISCOUNT * now } - seat.place;
             seat.place = now;
+
+            let decoys = left(&views[place]);
+            reward -= DECOY_COST * seat.decoys.saturating_sub(decoys) as f32;
+            seat.decoys = decoys;
 
             let has_fallen = own.fallen.is_some() && !seat.is_down;
             seat.is_down |= has_fallen;

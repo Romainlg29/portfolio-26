@@ -35,10 +35,10 @@ pub const FEATURES: usize = 28;
 /// How many numbers it is told.
 pub const OBSERVATIONS: usize = OWN + CONTACTS * FEATURES;
 /// How many ways each of its choices can go: the turn, the climb, what the turn is from,
-/// the power, the pull, how far off it launches, decoys, and which jet it goes for.
-pub const HEADS: [usize; 8] = [11, 5, 2, 4, 3, 5, 2, 3];
+/// the power, the pull, how far off it launches, which decoys it lets go, and which jet it goes for.
+pub const HEADS: [usize; 8] = [11, 5, 2, 4, 3, 5, 4, 3];
 /// One number for each way of each choice.
-pub const LOGITS: usize = 11 + 5 + 2 + 4 + 3 + 5 + 2 + 3;
+pub const LOGITS: usize = 11 + 5 + 2 + 4 + 3 + 5 + 4 + 3;
 /// It chooses again after this many steps, five times a second.
 pub const STEPS_BETWEEN_CHOICES: u32 = 12;
 
@@ -190,7 +190,9 @@ fn coming(view: &View) -> Option<&SeenMissile> {
 
     view.missiles
         .iter()
-        .filter(|missile| !missile.is_yours)
+        .filter(|missile| !missile.is_yours && !missile.is_friend)
+        // One that has gone by is no more to be feared
+        .filter(|missile| (missile.velocity - view.you.motion.velocity).dot(own - missile.position) > 0.0)
         .min_by(|a, b| a.position.distance_squared(own).total_cmp(&b.position.distance_squared(own)))
 }
 
@@ -710,9 +712,15 @@ impl Bot {
 
         self.put_out_fires(view, fight);
 
-        if decoys == 1 {
-            fight.release_decoy(self.side);
-            fight.release_chaff(self.side);
+        // Whatever it chose, none are let go while nothing comes: there are not so many
+        if threat(view).is_some() {
+            if decoys == 1 || decoys == 3 {
+                fight.release_decoy(self.side);
+            }
+
+            if decoys >= 2 {
+                fight.release_chaff(self.side);
+            }
         }
 
         self.mind = Some(mind);
@@ -773,6 +781,23 @@ mod tests {
             fight.step();
             assert_eq!(bot.observe(&fight), None);
         }
+    }
+
+    #[test]
+    fn keeps_its_decoys_while_nothing_comes() {
+        let mut fight = Fight::new(Default::default(), 1);
+        let mut bot = Bot::guided(Side::One, 1);
+        let mut other = Bot::new(Side::Two, Skill::Rookie, 2);
+
+        for _ in 0..60 * 8 {
+            bot.choose(Choice([5, 2, 0, 3, 2, 0, 3, 0]));
+            bot.act(&mut fight);
+            other.act(&mut fight);
+            fight.step();
+        }
+
+        let view = fight.view(Side::One);
+        assert_eq!((view.you.decoys, view.you.chaff), (48, 48));
     }
 
     #[test]

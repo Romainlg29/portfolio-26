@@ -154,7 +154,7 @@ fn fresh(outputs: usize, last_scale: f32, random: &mut Random) -> Network {
 fn fresh_actor(random: &mut Random) -> Network {
     let mut actor = fresh(LOGITS, 0.01, random);
     // In the order of `HEADS`: the way of each that it leans to, and how much
-    let leans = [(5, 3.0), (2, 2.5), (0, 1.5), (3, 1.5), (2, 1.5), (3, 1.5), (0, 1.5), (0, 1.5)];
+    let leans = [(5, 3.0), (2, 2.5), (0, 1.5), (3, 1.5), (2, 1.5), (3, 1.5), (0, 2.5), (0, 1.5)];
     let mut at = 0;
 
     if let Some(last) = actor.layers.last_mut() {

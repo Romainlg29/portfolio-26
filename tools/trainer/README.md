@@ -37,7 +37,7 @@ game's own autopilot flies them:
 | power  | 4    | Air brake, cruise, full, reheat                              |
 | pull   | 3    | How hard, which costs the pilot stamina                      |
 | launch | 5    | From how far off, once locked. One way holds fire            |
-| decoys | 2    | Flares and chaff                                             |
+| decoys | 4    | None, flares, chaff or both, and only while something comes  |
 | target | 3    | The easiest to get at, the nearest, or the one that looks at |
 
 The gun, the helmet lock, the choice of missile, putting out fires and staying off the ground
@@ -101,7 +101,8 @@ No two fights are alike, or it would learn one of them by heart:
 - **Sky:** day, or else another, with wind.
 
 The reward is who wins, the hull that each side loses, a little for dodging and for getting
-behind, and among many for bringing one down and staying up.
+behind, and among many for bringing one down and staying up. Each flare, each bundle of chaff
+and each missile that hits nothing costs a little, so that they are not thrown away.
 
 ## The curves
 
