@@ -42,7 +42,7 @@ const GlassEffects: FC<CockpitGlassProps> = ({ combat, theatre, sky }) => {
     const { current: shown } = now;
     const { probe } = sky;
     const { attitude, position, velocity } = combat.own;
-    const isWanted = hasExtras() && !theatre.isReplaying && !isInVr();
+    const isWanted = hasExtras() && !theatre.isOutside && !isInVr();
     const step = delta / FADES_SECONDS;
 
     shown.strength = Math.min(
@@ -53,7 +53,7 @@ const GlassEffects: FC<CockpitGlassProps> = ({ combat, theatre, sky }) => {
     if (isWanted || !probe.isReady) {
       probe.follow(position.y, delta, renderer as WebGPURenderer);
     }
-    if (shown.strength === 0 || theatre.isReplaying || isInVr()) {
+    if (shown.strength === 0 || theatre.isOutside || isInVr()) {
       water.dry();
       glare.visible = false;
       drops.visible = false;

@@ -21,6 +21,8 @@ const FlyingBoard: FC<BoardMenuProps & { board: Board }> = ({
   const press = useCallback((id: string) => pressKey(dogfight, id), [dogfight]);
 
   useEffect(() => useBoardOnScreen.setState({ board, press }), [board, press]);
+  // The screen is only seen from the seat, not from behind a missile
+  useEffect(() => dogfight.combat.missileWatch.stop(), [dogfight]);
   useEffect(
     () => () => {
       useBoardOnScreen.setState({ board: null });

@@ -90,6 +90,11 @@ export const commandRows: readonly CommandRow[] = [
     name: "Helmet: marks on tracks",
     controller: "Right, held",
   },
+  {
+    command: "watchMissile",
+    name: "Watch your missile, and back",
+    controller: "Y or triangle, held",
+  },
   { command: "openMenu", name: "Menu, as Escape", controller: "Start" },
 ];
 

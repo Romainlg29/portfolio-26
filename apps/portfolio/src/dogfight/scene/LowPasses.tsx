@@ -39,7 +39,7 @@ export const LowPasses: FC<LowPassesProps> = ({
     // A headset has to draw all of it twice
     if (isInVr()) return;
 
-    sea.follow(theatre.shown, theatre.passedSeconds, !theatre.isReplaying);
+    sea.follow(theatre.shown, theatre.passedSeconds, !theatre.isOutside);
   }, AT_ONCE);
 
   return <primitive object={sea} />;

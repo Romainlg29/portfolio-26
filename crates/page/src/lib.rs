@@ -4,13 +4,15 @@
 //! The page writes and reads two buffers: `numbers`, laid out as `Numbers`, and `text`,
 //! for JSON. Both stay where they are for good, though the memory they are in may grow.
 use combat::airframe::{Airframe, PARTS, SYSTEMS};
+use combat::arms::Arms;
 use combat::battle::Battle;
 use combat::bot::{Bot, Skill};
 use combat::drone::Drone;
 use combat::fight::{Ending, Event, Fight, Side};
 use combat::ground::{Ground, MAP_METERS, Square};
 use combat::jet::{Burden, Controls, Jet, Surfaces};
-use combat::loadout::{Loadout, LoadoutRequest};
+use combat::loadout::{Loadout, LoadoutRequest, MissileKind};
+use combat::reach::{ReachFinder, Shot};
 use combat::recording::Recording;
 use combat::view::View;
 use glam::{Quat, Vec3};
@@ -96,6 +98,29 @@ impl Numbers {
     }
 }
 
+/// What the page asks about a launch, and what it is told. `Rules.ts` names them too.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct ShotNumbers {
+    from: [f32; 3],
+    velocity: [f32; 3],
+    target: [f32; 3],
+    target_velocity: [f32; 3],
+    most_meters: f32,
+    no_escape_meters: f32,
+}
+
+impl ShotNumbers {
+    fn shot(&self) -> Shot {
+        Shot {
+            from: Vec3::from_array(self.from),
+            velocity: Vec3::from_array(self.velocity),
+            target: Vec3::from_array(self.target),
+            target_velocity: Vec3::from_array(self.target_velocity),
+        }
+    }
+}
+
 /// The visitor flies as `Side::One`.
 struct Training {
     fight: Fight,
@@ -169,6 +194,8 @@ struct Page {
     /// The bytes of a recording, on their way in or out
     file: Vec<u8>,
     recording: Option<Recording>,
+    shot: Box<ShotNumbers>,
+    reach_finder: Option<ReachFinder>,
 }
 
 impl Page {
@@ -203,6 +230,8 @@ thread_local! {
         training: None,
         file: Vec::new(),
         recording: None,
+        shot: Box::default(),
+        reach_finder: None,
     });
 }
 
@@ -226,6 +255,38 @@ extern "C" fn numbers() -> *mut Numbers {
 #[unsafe(no_mangle)]
 extern "C" fn text() -> *mut u8 {
     with_page(|page| page.text.as_mut_ptr())
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn shot() -> *mut ShotNumbers {
+    with_page(|page| &raw mut *page.shot)
+}
+
+/// Begins to work out from how far a missile gets there, between the two jets in the shot.
+/// It goes by the usual arms, as nothing else is known here of a server's.
+#[unsafe(no_mangle)]
+extern "C" fn seek_reach(is_long_range: bool) {
+    with_page(|page| {
+        let kind = if is_long_range { MissileKind::LongRange } else { MissileKind::ShortRange };
+
+        page.reach_finder = Some(ReachFinder::new(page.shot.shot(), kind, &Arms::default()));
+    });
+}
+
+/// Goes on with that by one try. Returns whether it is done, and in the shot.
+#[unsafe(no_mangle)]
+extern "C" fn advance_reach() -> bool {
+    with_page(|page| {
+        let Some(reach) = page.reach_finder.as_mut().and_then(ReachFinder::advance) else {
+            return false;
+        };
+
+        page.shot.most_meters = reach.most_meters;
+        page.shot.no_escape_meters = reach.no_escape_meters;
+        page.reach_finder = None;
+
+        true
+    })
 }
 
 /// The fine heights about the middle, or those of all the island.
@@ -557,5 +618,24 @@ mod tests {
 
         make_file(8);
         assert_eq!(open_recording(), 0, "zeros are no recording");
+    }
+
+    #[test]
+    fn tells_the_reach_of_a_missile_over_some_frames() {
+        with_page(|page| {
+            *page.shot = ShotNumbers {
+                from: [0.0, 9_000.0, 0.0],
+                velocity: [0.0, 0.0, -300.0],
+                target: [0.0, 9_000.0, -30_000.0],
+                target_velocity: [0.0, 0.0, 300.0],
+                ..ShotNumbers::default()
+            };
+        });
+        seek_reach(true);
+        assert!((0..60).any(|_| advance_reach()));
+        assert!(!advance_reach(), "it is told once");
+
+        let shot = with_page(|page| *page.shot);
+        assert!(shot.most_meters > 2.0 * shot.no_escape_meters && shot.no_escape_meters > 20_000.0);
     }
 }
