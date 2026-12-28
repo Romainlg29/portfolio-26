@@ -43,7 +43,7 @@ LOWER_HATCHES = (
     (-0.80, -1.70, 0.20, 0.30, 0.04), (0.72, -4.55, 0.34, 0.42, 0.07), (-0.72, -4.45, 0.34, 0.42, 0.07),
     (0.74, -6.30, 0.26, 0.30, 0.05), (-0.70, -6.42, 0.30, 0.26, 0.05), (2.90, -3.40, 0.18, 0.18, 0.05),
     (-3.05, -2.10, 0.18, 0.26, 0.05), (4.25, -3.95, 0.16, 0.16, 0.04), (-4.30, -4.10, 0.16, 0.16, 0.04),
-    (0.22, 6.78, 0.12, 0.16, 0.03), (0.58, 5.35, 0.12, 0.12, 0.03), (-0.56, 5.95, 0.12, 0.16, 0.03),
+    (0.58, 5.35, 0.12, 0.12, 0.03), (-0.56, 5.95, 0.12, 0.16, 0.03),
 )
 
 
@@ -65,6 +65,21 @@ def hatches(upper):
         if not upper and lean < FLANK_LEAN:
             outline[:, 0] += outline[:, 1] * _sweep(y, float(shape.lower_z(x, y))) * np.sign(x)
         yield outline + (x, y)
+
+
+# x, y, half width, half length, corner cut: antennas under the skin itself, on
+# the right half and again on the left
+UPPER_AERIALS = ((0.89, 5.36, 0.07, 0.24, 0.04), (1.14, -0.10, 0.16, 0.30, 0.07), (1.20, -4.76, 0.14, 0.24, 0.06))
+LOWER_AERIALS = ((0.62, 6.12, 0.10, 0.20, 0.05), (0.92, 0.62, 0.15, 0.20, 0.06), (0.46, -5.86, 0.12, 0.26, 0.06))
+
+
+def aerials(upper):
+    """The conformal antennas' panels as closed outlines, both sides."""
+    for x, y, w, h, cut in UPPER_AERIALS if upper else LOWER_AERIALS:
+        outline = np.array([(0, h), (w, h - cut), (w, cut - h), (0, -h), (-w, cut - h), (-w, h - cut)])
+        for side in (1, -1):
+            middle = np.array((side * x, y))
+            yield outline * (_lean(*middle, upper), 1) + middle
 
 
 # The plate that closes a wing's hardpoint: narrower than a pylon, which hides it

@@ -58,7 +58,7 @@ export const LEVELS = [
     texcoordExponent: -13,
     colorStep: 1,
     normalBits: 10,
-    skinTriangles: 27_000,
+    skinTriangles: 26_600,
     switchMeters: 25,
   },
   {

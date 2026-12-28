@@ -44,13 +44,32 @@ writes first; until it is there, read the reference tree's numbers.
 Everything on a panel moves by itself, to level 1: `cockpit/panels.py` lists it, and `Item.rest` is how it stands on a cold
 jet fed through its cables. A toggle is `CTRL_Toggle_<Name>_<side>`, ±25°, away from the pilot (−25) for on; a knob
 `CTRL_Knob_<Name>_<side>`; a key of the keypad `CTRL_Btn_Keypad_L_<key>`. `CTRL_Handle_Eject_C` slides 60 mm up. Paint the
-legends again after a change to a panel: `python -m jet.cockpit.textures`.
+legends again after a change to a panel: `python -m jet.cockpit.textures`. It stops if a legend is cut or lies on another.
+`JET_FONT` names the font's file.
+
+The jet is a prototype, so nothing in it is worn, and amber always means something: what is guarded or warns.
+Every other legend is white. What belongs together shares a panel, with a title: weapons, defence and sensors ahead
+of the stick; power and engines, then the engines' start, beside the throttle; emergency apart, under guards. A blank plate
+keeps the place of a control that does nothing yet: the AOA limiter's beside the flight controls and the countermeasures' counts
+beside the sensors. Never put a dead control there.
+
+`CTRL_Compass_C` is the card of the compass on the dash. It turns by the heading itself, 0 to 360, clockwise from above.
 
 ## Seams
 
 Seams are drawn in the skin's textures, and the mesh has edges along them close up, or they would waver. The longest, those
 of `Joint.is_cut` in `airframe/panels.py`, are real gaps through level 0's skin, 5 mm wide with broken edges, and only a
 faint line in the textures, for the levels that have no gap.
+
+Between them run finer joints, `panels.fine`, that are only drawn.
+
+## Sensors
+
+`airframe/fittings.py` places them, and nothing of them stands in the air but the vanes and two faceted windows: `SNS_IRST_C`
+ahead of the windscreen and `SNS_EOTS_C`, the one that looks ahead and down, under the nose. The six infrared windows that
+see all around (`SNS_DAS_*`), the warners (`SNS_MAWS_*`), the antennas of GPS, satellite and IFF lie flush with the skin.
+`markings.aerials` are antennas under the skin itself: only a shade and a joint in the textures. `python -m jet.airframe`
+says if one of them lies across a gap.
 
 ## Hardpoints and stores
 

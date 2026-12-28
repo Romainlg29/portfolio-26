@@ -15,7 +15,7 @@ def build(root, detail=0):
     fixed = Part()
     tub.add(fixed, detail)
     tub.add_hoses(fixed, detail)
-    dashboard.add(fixed, detail)
+    dashboard.add(fixed, root, detail)
     consoles.add(fixed, root, detail)
     grips.add(fixed, root, detail)
     # The seat never leaves the tub: one mesh, but where it is looked at closely

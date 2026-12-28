@@ -16,12 +16,13 @@ import {
 } from "./environment/environmentModel";
 
 const AUTO_OR_OFF = ["Auto", "Off"] as const;
+const RELEASE_OR_OFF = ["Release", "Off"] as const;
 
 /** What the pilot's right hand reaches, from ahead to beside the seat. */
 export const rightPanels: readonly ControlPanel[] = [
   {
     id: "armament",
-    name: "Armament",
+    name: "Weapons, defence and sensors",
     controls: [
       guard("arm-guard", "MasterArm_R", "Master arm guard", {
         guards: "master-arm",
@@ -29,14 +30,21 @@ export const rightPanels: readonly ControlPanel[] = [
       toggle("master-arm", "MasterArm_R", "Master arm", {
         ends: ["Armed", "Safe"],
       }),
-      toggle("chaff", "Chaff_R", "Chaff", { ends: AUTO_OR_OFF }),
-      toggle("flares", "Flare_R", "Flares", { ends: AUTO_OR_OFF }),
+      toggle("chaff", "Chaff_R", "Chaff", { ends: RELEASE_OR_OFF }),
+      toggle("flares", "Flare_R", "Flares", { ends: RELEASE_OR_OFF }),
       toggle("jammer", "Jammer_R", "Jammer", {
         ends: ["Transmitting", "Standby"],
       }),
+      button("radar", "Console_R_03", "Radar"),
       toggle("laser", "Laser_R", "Laser rangefinder", {
         ends: ["Armed", "Safe"],
       }),
+    ],
+  },
+  {
+    id: "radios",
+    name: "Radios",
+    controls: [
       knob("first-volume", "Console_R_01", "Radio 1 volume"),
       knob("second-volume", "Console_R_02", "Radio 2 volume"),
     ],
@@ -57,7 +65,6 @@ export const rightPanels: readonly ControlPanel[] = [
     controls: [
       button("oxygen", "Console_R_01", "Oxygen"),
       button("air-conditioning", "Console_R_02", "Air conditioning"),
-      button("radar", "Console_R_03", "Radar"),
       knob("cabin-temperature", "CabinTemperature_R", "Cabin temperature", {
         read: (share) => `${Math.round(cabinCelsiusAt(share))} °C`,
       }),

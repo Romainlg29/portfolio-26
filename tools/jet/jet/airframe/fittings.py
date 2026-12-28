@@ -32,6 +32,30 @@ def _placed(matrix, points, directions=False):
     return moved if directions else moved + array[:3, 3]
 
 
+def _draped(x, y, upper, points):
+    """Points of the frame there laid on the skin, and the skin's normals."""
+    height, out = (shape.upper_z, 1) if upper else (shape.lower_z, -1)
+    laid = _placed(on_skin(x, y, upper), np.column_stack([points, np.zeros(len(points))]))
+    laid[:, 2] = height(laid[:, 0], laid[:, 1])
+    return laid, solids.height_normals(height, laid[:, :2]) * out
+
+
+def _add_flush(shell, x, y, upper, outline, profile, uv, material=0):
+    """A lid that follows the skin: rings of (share of the outline, height over
+    the skin) from its edge inwards, the last closed over its middle."""
+    outline = np.asarray(outline, float)
+    count = len(outline)
+    laid = [_draped(x, y, upper, outline * share) for share, _ in profile]
+    rings = np.array([points + normals * lift for (points, normals), (_, lift) in zip(laid, profile)])
+    normals = np.array([each for _, each in laid])
+    uvs = np.array([np.tile(uv, (count, 1)) + outline * share * 0.02 for share, _ in profile])
+    solids.strip(shell, rings, normals, uvs, True, material)
+    (middle, up), lift = _draped(x, y, upper, np.zeros((1, 2))), profile[-1][1]
+    faces = np.stack([np.arange(count), (np.arange(count) + 1) % count, np.full(count, count)], 1)
+    crown = np.vstack([rings[-1], middle + up * lift])
+    shell.add(crown, np.vstack([normals[-1], up]), np.vstack([uvs[-1], np.reshape(uv, (1, 2))]), faces, material)
+
+
 def add_dome(shell, matrix, outline, height, inset, material=0, rings=2, lift=0.0008, uv=None):
     """A low lens over an outline on the skin: a bevelled edge, then a crown."""
     outline = np.asarray(outline, float)
@@ -156,12 +180,15 @@ def _build_lights(groups, painted, detail):
 
 DAS = ("das_ir", 95)
 MAWS = ("maws_lws", 110)
-HEXAGON = _polygon(6, 0.125, 0.150)
-DISC = _polygon(16, 0.13, 0.13)
+HEXAGON = _polygon(6, 0.150, 0.180)
+# The antennas' covers: long ones with their corners cut
+SATCOM = _polygon(8, 0.34, 0.46, 0.5)
+GPS = _polygon(8, 0.19, 0.19, 0.5)
+IFF = _polygon(6, 0.13, 0.30)
 
 
 def _windows():
-    """name, x, y, upper, group, extras, anchor name, outline, crown height."""
+    """name, x, y, upper, group, extras, outline."""
     rows = [
         ("SNS_DAS_Aperture_R_01", 0.50, 6.70, True, "FwdFuselage_C", DAS, "das_1"),
         ("SNS_DAS_Aperture_L_02", -0.50, 6.70, True, "FwdFuselage_C", DAS, "das_2"),
@@ -176,17 +203,23 @@ def _windows():
     for name, x, y, upper, group, (kind, view), identity in rows:
         extras = {"sensor_type": kind, "sensor_id": identity, "fov_deg_hint": view}
         size = 0.62 if kind == "maws_lws" else 1.0
-        yield name, x, y, upper, group, extras, HEXAGON * size, 0.006
-    antenna = ("FwdFuselage_C", True)
-    yield "SNS_Antenna_GPS_C", -0.30, 0.95, antenna[1], antenna[0], {"sensor_type": "gps", "sensor_id": "gps"}, DISC, 0.004
-    yield "SNS_Antenna_SATCOM_C", 0.30, 0.10, antenna[1], antenna[0], {"sensor_type": "satcom_datalink", "sensor_id": "satcom"}, DISC * 1.5, 0.004
+        yield name, x, y, upper, group, extras, HEXAGON * size
+
+
+def _antennas():
+    """What lies under covers of the skin's own paint, as `_windows` gives it."""
+    fore, aft = "FwdFuselage_C", "AftBody_C"
+    yield "SNS_Antenna_GPS_C", -0.21, 0.95, True, fore, {"sensor_type": "gps", "sensor_id": "gps"}, GPS
+    yield "SNS_Antenna_SATCOM_C", 0.20, 0.10, True, fore, {"sensor_type": "satcom_datalink", "sensor_id": "satcom"}, SATCOM
+    yield "SNS_IFF_Blade_C_01", 0.0, 0.62, True, fore, {"sensor_type": "iff", "sensor_id": "iff_top"}, IFF
+    yield "SNS_IFF_Blade_C_02", 0.0, -3.30, False, aft, {"sensor_type": "iff", "sensor_id": "iff_bottom"}, IFF
 
 
 def _anchor_name(name):
     for whole, short in (("DAS_Aperture", "DAS_Anchor"), ("Antenna_GPS", "GPS_Anchor"), ("Antenna_SATCOM", "SATCOM_Anchor")):
         if whole in name:
             return name.replace(whole, short)
-    for kind in ("MAWS", "IRST", "IFF_Blade", "ESM_Fairing"):
+    for kind in ("MAWS", "IRST", "EOTS", "IFF_Blade", "ESM_Fairing"):
         if kind in name:
             return name.replace(kind, f"{kind.split('_')[0]}_Anchor")
     raise KeyError(name)
@@ -202,16 +235,56 @@ def _sensor(name, matrix, extras, parent):
 def _build_sensors(groups, painted, root):
     """Every window is one mesh: they never move and share a material."""
     glass, metal = Shell(), Shell()
-    for name, x, y, upper, group, extras, outline, crown in _windows():
-        matrix = on_skin(x, y, upper)
-        _sensor(name, matrix, extras, groups[group])
-        add_dome(glass, matrix, outline, crown, 0.06)
+    paint = atlas.uv(0.25, 7.05, True)
+    for name, x, y, upper, group, extras, outline in _windows():
+        _sensor(name, on_skin(x, y, upper), extras, groups[group])
+        # In a thin frame, and no higher than it
+        _add_flush(painted, x, y, upper, outline * 1.10, ((1.0, -0.003), (0.985, 0.0022), (0.92, 0.0022)), paint)
+        _add_flush(glass, x, y, upper, outline, ((1.0, 0.0020), (0.97, 0.0032)), (0.0, 0.0))
+    for name, x, y, upper, group, extras, outline in _antennas():
+        _sensor(name, on_skin(x, y, upper), extras, groups[group])
+        _add_flush(painted, x, y, upper, outline, ((1.0, -0.003), (0.985, 0.0022), (0.6, 0.0026)), paint)
     _build_irst(glass, painted, groups["FwdFuselage_C"])
-    _build_blades(painted, groups)
+    _build_targeting(glass, painted, groups["FwdFuselage_C"])
     _build_air_data(metal, groups["FwdFuselage_C"])
     glass.object("SNS_Windows_C", [WINDOW], root)
     painted.object("SNS_Blades_C", [PAINT], root)
     metal.object("SNS_AirData_C", [DARK], root)
+
+
+def _add_facets(glass, painted, matrix, base, top, height):
+    """A window of flat panes in the thin frame that holds them."""
+    count, paint = len(base), atlas.uv(0.25, 7.05, True)
+
+    def ring(outline, up):
+        return _placed(matrix, np.column_stack([outline, np.full(count, up)]))
+
+    # Its foot runs down into the skin, which curves away under it
+    _slab(ring(base * 1.10, -0.055), ring(base * 1.05, 0.005), painted, uv=paint)
+    low, high = ring(base, 0.002), ring(top, height)
+    _slab(low, high, painted, uv=paint)
+    middle = np.vstack([low, high]).mean(0)
+    after = np.roll(np.arange(count), -1)
+    sides = [np.array([low[i], low[j], high[j], high[i]]) for i, j in enumerate(after)]
+    for pane in (*sides, high):
+        _add_pane(glass, pane, middle)
+
+
+# How much of a frame shows round a pane, and how far it stands out: metres
+PANE_EDGE, PANE_LIFT = 0.0055, 0.0012
+
+
+def _add_pane(glass, corners, middle):
+    centre = corners.mean(0)
+    normal = solids.unit(np.cross(corners[1] - corners[0], corners[2] - corners[0])[None])[0]
+    normal *= np.sign(normal @ (centre - middle))
+    along = solids.unit(np.roll(corners, -1, 0) - corners)
+    inward = np.cross(normal, along)
+    inward *= np.sign(((centre - corners) * inward).sum(1))[:, None]
+    before = np.roll(inward, 1, 0)
+    # Mitred, so that the frame is as wide along every edge
+    shift = (before + inward) / (1 + (before * inward).sum(1))[:, None]
+    _flat(glass, corners + shift * PANE_EDGE + normal * PANE_LIFT, middle, 0, (0.0, 0.0))
 
 
 def _build_irst(glass, painted, parent):
@@ -219,42 +292,27 @@ def _build_irst(glass, painted, parent):
     matrix = on_skin(0, 6.56, True)
     extras = {"sensor_type": "irst_eo", "sensor_id": "irst", "fov_deg_hint": 60}
     _sensor("SNS_IRST_C", matrix, extras, parent)
-    base = np.array([(-0.075, -0.13), (0.075, -0.13), (0.10, 0.0), (0.055, 0.105), (-0.055, 0.105), (-0.10, 0.0)]) * 0.8
-    top = base * 0.55 + (0, -0.030)
-    low = _placed(matrix, np.column_stack([base * 1.14, np.full(6, -0.012)]))
-    rim = _placed(matrix, np.column_stack([base * 1.08, np.full(6, 0.006)]))
-    _slab(low, rim, painted, uv=atlas.uv(0.25, 7.05, True))
-    foot = _placed(matrix, np.column_stack([base, np.full(6, 0.004)]))
-    crown = _placed(matrix, np.column_stack([top, np.full(6, 0.044)]))
-    _slab(foot, crown, glass)
+    base = np.array([(-0.060, -0.104), (0.060, -0.104), (0.080, 0.0), (0.044, 0.084), (-0.044, 0.084), (-0.080, 0.0)])
+    _add_facets(glass, painted, matrix, base, base * 0.55 + (0, -0.030), 0.044)
 
 
-def _build_blades(painted, groups):
-    """The identification antennas' blades, raked back."""
-    paint = atlas.uv(0.25, 7.05, True)
-    for name, y, upper, group in (
-        ("SNS_IFF_Blade_C_01", 0.62, True, "FwdFuselage_C"),
-        ("SNS_IFF_Blade_C_02", -3.30, False, "AftBody_C"),
-    ):
-        matrix = on_skin(0, y, upper)
-        identity = "iff_top" if upper else "iff_bottom"
-        _sensor(name, matrix, {"sensor_type": "iff", "sensor_id": identity}, groups[group])
-        section = np.array([(0, 0.075), (0.007, 0.03), (0.008, -0.03), (0, -0.075), (-0.008, -0.03), (-0.007, 0.03)])
-        low = _placed(matrix, np.column_stack([section, np.full(6, -0.01)]))
-        tip = section * (0.75, 0.62) + (0, -0.055)
-        high = _placed(matrix, np.column_stack([tip, np.full(6, 0.115)]))
-        _slab(low, high, painted, uv=paint)
-        plate = np.array([(-0.03, -0.12), (0.03, -0.12), (0.04, 0.0), (0.0, 0.13), (-0.04, 0.0)])
-        _slab(
-            _placed(matrix, np.column_stack([plate, np.full(5, -0.01)])),
-            _placed(matrix, np.column_stack([plate * 0.96, np.full(5, 0.0025)])),
-            painted,
-            uv=paint,
-        )
+# Under the nose, ahead of the nose gear's well
+TARGETING_Y = 6.86
+
+
+def _build_targeting(glass, painted, parent):
+    """The infrared window that looks ahead and down: a cut stone, its point
+    forward."""
+    matrix = on_skin(0, TARGETING_Y, False)
+    extras = {"sensor_type": "eo_targeting", "sensor_id": "eots", "fov_deg_hint": 70}
+    _sensor("SNS_EOTS_C", matrix, extras, parent)
+    base = np.array([(0, 0.235), (0.125, 0.095), (0.150, -0.050), (0.085, -0.215), (-0.085, -0.215), (-0.150, -0.050), (-0.125, 0.095)])
+    top = np.array([(0, 0.075), (0.060, 0.030), (0.078, -0.045), (0.050, -0.130), (-0.050, -0.130), (-0.078, -0.045), (-0.060, 0.030)])
+    _add_facets(glass, painted, matrix, base, top, 0.088)
 
 
 def _build_air_data(metal, parent):
-    """Pressure probes, static plates and the angle-of-attack vanes."""
+    """Ports flush with the skin, and the angle of attack's vanes."""
     places = (
         ("SNS_Pitot", 7.30, 0.04, ("R_01", "L_02"), "air_data", ("pitot_1", "pitot_2")),
         ("SNS_Static", 7.08, 0.16, ("R_03", "L_04"), "air_data", ("static_1", "static_2")),
@@ -265,16 +323,27 @@ def _build_air_data(metal, parent):
             matrix = on_skin(side * (float(shape.edge_x(y)) - below), y, name == "SNS_AoA_Vane")
             extras = {"sensor_type": kind, "sensor_id": identity}
             rig.empty(f"{name}_{letter}", parent, matrix=matrix, extras=extras)
-            add_dome(metal, matrix, _polygon(12, 0.05, 0.05), 0.003, 0.1, rings=1)
-            if name == "SNS_Static":
+            if name == "SNS_AoA_Vane":
+                add_dome(metal, matrix, _polygon(12, 0.046, 0.046), 0.003, 0.1, rings=1)
+                foot = np.array([(-0.0035, -0.020), (0.0035, -0.020), (0.0015, 0.020), (-0.0015, 0.020)])
+                tip = foot * (0.5, 0.55) + (0, -0.030)
+                low, high = (np.column_stack([each, np.full(4, up)]) for each, up in ((foot, 0.0), (tip, 0.034)))
+                _slab(_placed(matrix, low), _placed(matrix, high), metal)
                 continue
-            rake = 0.045 if name == "SNS_Pitot" else -0.045
-            foot = np.array([(-0.005, -0.012), (0.005, -0.012), (0.003, 0.014), (-0.003, 0.014)])
-            _slab(
-                _placed(matrix, np.column_stack([foot, np.full(4, 0.0)])),
-                _placed(matrix, np.column_stack([foot * 0.7 + (0, rake), np.full(4, 0.045)])),
-                metal,
-            )
+            _add_port(metal, matrix, 0.020 if name == "SNS_Pitot" else 0.026)
+
+
+def _add_port(metal, matrix, radius):
+    """A polished plate with a hole that the air presses on."""
+    around = _polygon(14, 2, 2)
+    profile = ((radius, -0.003), (radius * 0.94, 0.0018), (radius * 0.30, 0.0022), (radius * 0.24, -0.006))
+    out = np.column_stack([around, np.zeros(14)])
+    rings = np.array([np.column_stack([around * r, np.full(14, z)]) for r, z in profile])
+    normals = np.array([out + solids.UP, 0.2 * out + solids.UP, -0.4 * out + solids.UP, -out + 0.2 * solids.UP])
+    uvs = rings[..., :2] * 0.02
+    solids.strip(metal, _placed(matrix, rings), _placed(matrix, solids.unit(normals.reshape(-1, 3)).reshape(normals.shape), True), uvs, True)
+    # The hole's floor
+    _flat(metal, _placed(matrix, rings[-1]), np.array(matrix)[:3, 3] - np.array(matrix)[:3, 2], 0, (0.0, 0.0))
 
 
 def _build_emitters(detail):

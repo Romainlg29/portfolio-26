@@ -13,7 +13,7 @@ const PETALS = /^CTRL_Nozzle_[LR]_Petal_/;
 /** Its larger wheels lie flat in their wells well before the reference's do. */
 const OWN_LIMITS = /^CTRL_Gear_Main_[LR]_Twist$/;
 /** What this jet's cockpit moves and the reference's only shows. */
-const OWN_SWITCHES = /^CTRL_(Btn|Handle|Knob|Toggle)_\w+_[CLR](_\w+)?$/;
+const OWN_SWITCHES = /^CTRL_((Btn|Handle|Knob|Toggle)_\w+_[CLR](_\w+)?|Compass_C)$/;
 const SAME = ["kind", "group", "unit", "side", "positive", "motion"];
 const LIMITS = ["min", "max", "rest", "scale"];
 

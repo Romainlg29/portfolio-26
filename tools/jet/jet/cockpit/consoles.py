@@ -12,10 +12,10 @@ def add(part, parent, detail):
     # Left: starting, data entry, power, and the emergency row by the screen
     for name, x, y in (
         ("engine_start", left, 3.793),
-        ("data_entry", -0.303, 3.677),
-        ("trim", -0.404, 3.677),
+        ("data_entry", -0.300, 3.677),
+        ("flight", -0.4015, 3.677),
         ("power", -0.281, 4.014),
-        ("lights", -0.377, 4.127),
+        ("lights", -0.379, 4.124),
         ("stick_base", right, 4.099),
         ("environment", right, 3.957),
         ("oxygen", right, 3.552),

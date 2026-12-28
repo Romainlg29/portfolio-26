@@ -1,5 +1,5 @@
 import type { Paint, Painter } from "@/consoles";
-import { storeOf, summarize, useLoadout } from "../hardpoints";
+import { countLeft, storeOf, summarize, useLoadout } from "../hardpoints";
 import { FULL_FUEL_KILOGRAMS, inFuelKilograms } from "../fuel";
 import { isOnWheels } from "../sensors";
 import { flight, useJetSettings } from "../settings";
@@ -29,12 +29,15 @@ const paintRows = (
   }
 };
 
-const paintArms = (painter: Painter, arms: Readonly<Arms>): void =>
+const paintArms = (
+  painter: Painter,
+  { stores, weapon, rounds, flares, isBayOpen }: Readonly<Arms>,
+): void =>
   paintRows(painter, isOn("master-arm") ? "ARM" : "SAFE", [
-    ["WEAPON", storeOf(arms.weapon).shortName],
-    ["GUN", `${arms.rounds}`],
-    ["FLARES", `${arms.flares}`],
-    ["BAY", arms.isBayOpen ? "OPEN" : "SHUT"],
+    [storeOf(weapon).shortName, `${countLeft(stores, weapon)} LEFT`],
+    ["GUN", `${rounds}`],
+    ["FLARES", `${flares}`],
+    ["BAY", isBayOpen ? "OPEN" : "SHUT"],
   ]);
 
 const paintWeapons = (painter: Painter): void => {
