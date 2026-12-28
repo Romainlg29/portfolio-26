@@ -133,6 +133,28 @@ describe("the dogfight's menu on a screen of the jet", () => {
     expectToFitAnywhere();
   });
 
+  it("has room for what is said while one flies, and after", () => {
+    useDogfight.setState({ stage: "fight", mode: "training" });
+    openPage("fight");
+    expect(read(false).title).toBe("Paused");
+    expectToFitAnywhere();
+  });
+
+  it("offers another fight and the recording once one is over", () => {
+    useDogfight.setState({
+      mode: "training",
+      stage: "debrief",
+      result: { score: "won", ending: "shotDown", rating: null } as never,
+      lastWish: { type: "train", skill: "ace" },
+    });
+    expect(
+      read(false).groups.flatMap(({ keys }) => keys.map(({ id }) => id)),
+    ).toEqual(["again", "watch-flown", "back"]);
+    expectToFitAnywhere();
+  });
+});
+
+describe("the set-up on the menu", () => {
   it.each(["on", "blocked", "needsHomeScreen", "failed"] as const)(
     "has room for its settings while notices are %s",
     (status) => {
@@ -163,26 +185,6 @@ describe("the dogfight's menu on a screen of the jet", () => {
     expect(read(false).lines.join(" ")).toMatch(/Copernicus.*IGN/);
     pressKey(dogfight, "back");
     expect(read(false).title).toBe("Setup");
-  });
-
-  it("has room for what is said while one flies, and after", () => {
-    useDogfight.setState({ stage: "fight", mode: "training" });
-    openPage("fight");
-    expect(read(false).title).toBe("Paused");
-    expectToFitAnywhere();
-  });
-
-  it("offers another fight and the recording once one is over", () => {
-    useDogfight.setState({
-      mode: "training",
-      stage: "debrief",
-      result: { score: "won", ending: "shotDown", rating: null } as never,
-      lastWish: { type: "train", skill: "ace" },
-    });
-    expect(
-      read(false).groups.flatMap(({ keys }) => keys.map(({ id }) => id)),
-    ).toEqual(["again", "watch-flown", "back"]);
-    expectToFitAnywhere();
   });
 });
 
