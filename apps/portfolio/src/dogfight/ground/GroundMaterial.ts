@@ -55,6 +55,22 @@ const shadeScale = materialReference(
 ) as unknown as Node<"float">;
 
 /**
+ * The light that falls on what stands or lies on the land.
+ * @param shade Of its place: how much of the sun gets there, and how open it is
+ */
+export const landLight = (
+  normal: Node<"vec3">,
+  shade: Node<"vec4">,
+): Node<"vec3"> => {
+  const sun = max(dot(normal, sunDirection), 0).mul(shade.z);
+  const sky = SKY_LIGHT.mul(skyLight)
+    .mul(shade.w)
+    .mul(normal.y.mul(0.4).add(0.6));
+
+  return sunLight.mul(SUN_STRENGTH).mul(sun).add(sky);
+};
+
+/**
  * The ground's colour, by the sun and the sky, and seen through the air. The
  * tiles share it, so one shader does for all: it reads the picture and the shade
  * of the one that is being drawn.
@@ -93,11 +109,7 @@ export const createGroundColor = (
         vec3(slopes.x, 0, slopes.y).mul(near).mul(0.6),
       ),
     ).toVar();
-    const sun = max(dot(normal, sunDirection), 0).mul(lit.z);
-    const sky = SKY_LIGHT.mul(skyLight)
-      .mul(lit.w)
-      .mul(normal.y.mul(0.4).add(0.6));
-    const light = sunLight.mul(SUN_STRENGTH).mul(sun).add(sky);
+    const light = landLight(normal, lit);
 
     return asWorn(throughAir(ground.mul(stain.mul(near).add(1)).mul(light)));
   })();

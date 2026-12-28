@@ -11,6 +11,7 @@ import {
 } from "three";
 import type { MeshBasicNodeMaterial, Node, WebGPURenderer } from "three/webgpu";
 import { SUN_DIRECTION } from "../scene/air";
+import { Buildings, type BuildingsOptions } from "./Buildings";
 import {
   createGroundColor,
   eyePlace,
@@ -69,6 +70,8 @@ export type GroundOptions = {
   address: string;
   /** How many pixels of the screen one of a tile's picture may be spread on */
   coarsestPixels: number;
+  /** None at all with null */
+  buildings: Pick<BuildingsOptions, "address" | "reachMeters"> | null;
   /** Told when there is no land to be had */
   onFailure: (error: Error) => void;
 };
@@ -81,6 +84,8 @@ export type GroundOptions = {
 export class Ground extends Object3D {
   /** Which way the ground leans and how it is lit, and where its coast is: near, then far */
   readonly shades: readonly [GroundShade, GroundShade];
+  /** What stands on it, near the eye */
+  protected readonly _buildings: Buildings | null;
   protected readonly _tileset: Tileset;
   /** Puts the middle of the arena back from its place on the globe */
   protected readonly _arena = new Group();
@@ -89,7 +94,13 @@ export class Ground extends Object3D {
   protected _isReady = false;
   protected _second: SecondView | null = null;
 
-  constructor({ heights, address, coarsestPixels, onFailure }: GroundOptions) {
+  constructor({
+    heights,
+    address,
+    coarsestPixels,
+    buildings,
+    onFailure,
+  }: GroundOptions) {
     super();
 
     const { near, far } = heights;
@@ -110,6 +121,8 @@ export class Ground extends Object3D {
     };
 
     this.shades = [shades.near, shades.far];
+    this._buildings =
+      buildings && new Buildings({ ...buildings, shade: shades.far });
 
     this._tileset = new Tileset({
       url: address,
@@ -140,6 +153,7 @@ export class Ground extends Object3D {
     this._arena.matrixAutoUpdate = false;
     this._arena.add(this._tileset.object);
     this.add(this._arena);
+    if (this._buildings) this.add(this._buildings);
   }
 
   /** Whether all is there that was to be seen at first. */
@@ -196,6 +210,7 @@ export class Ground extends Object3D {
       tile.updateMatrixWorld(true);
     }
     camera.updateMatrixWorld();
+    this._buildings?.follow(eye, camera);
     this._frame.camera = camera;
     this._frame.renderer = renderer;
     this._tileset.update(this._frame as TilesetFrame);
@@ -203,6 +218,7 @@ export class Ground extends Object3D {
 
   override dispose(): void {
     this._tileset.dispose();
+    this._buildings?.dispose();
     for (const texture of this._textures) texture.dispose();
   }
 }
