@@ -7,7 +7,8 @@ const SAY_HERE_MILLISECONDS = 30_000;
 const FIRST_RETRY_MILLISECONDS = 500;
 const LONGEST_RETRY_MILLISECONDS = 8000;
 
-const readToken = (): string | null => {
+/** Who the pilot is to the server, as an earlier visit was told. */
+export const readToken = (): string | null => {
   try {
     return localStorage.getItem(TOKEN_KEY);
   } catch {

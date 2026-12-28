@@ -50,7 +50,7 @@ export class RecordedFrame {
   }
 }
 
-const createMissile = (): RecordedMissile => ({
+export const createMissile = (): RecordedMissile => ({
   id: 0,
   isBurning: false,
   position: new Vector3(),

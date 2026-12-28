@@ -202,11 +202,11 @@ on service `combat`, port 8080, with HTTPS. It has to stand behind a proxy that 
 `X-Forwarded-For`, by which it tells visitors apart. It reaches the push services over
 HTTPS, and nothing else outside.
 
-| Setting           | What it is for                                                         |
-| ----------------- | ---------------------------------------------------------------------- |
-| `ALLOWED_ORIGINS` | The sites whose pages may connect, with commas between them            |
-| `PORT`            | 8080 in the container, 8788 without one                                |
-| `DATA_DIR`        | Where `pilots.db` and the recordings are. Losing it loses all of them  |
+| Setting           | What it is for                                                        |
+| ----------------- | --------------------------------------------------------------------- |
+| `ALLOWED_ORIGINS` | The sites whose pages may connect, with commas between them           |
+| `PORT`            | 8080 in the container, 8788 without one                               |
+| `DATA_DIR`        | Where `pilots.db` and the recordings are. Losing it loses all of them |
 
 Measured with 200 pilots in 100 fights at once: a fifth of one processor core, 16 MB of
 memory, and 14 kB a second to each pilot.

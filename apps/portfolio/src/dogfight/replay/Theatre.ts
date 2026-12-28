@@ -7,9 +7,13 @@ import { fallenOf, isKill } from "../combat/fallenOf";
 import { useDogfight } from "../combat/useDogfight";
 import type { FightEvent } from "../net/messages";
 import { isInVr } from "../vr/useVr";
+import type { FlightReplay } from "./FlightReplay";
 import { Recording } from "./Recording";
-import { Replay, type ReplayListener } from "./Replay";
+import { Replay } from "./Replay";
 import { ReplayCamera } from "./ReplayCamera";
+import type { ReplayListener } from "./ReplayedFight";
+import { seenFrom } from "./seenFrom";
+import { useFlightReplay } from "./useFlightReplay";
 
 /** First the end is seen from the seat. */
 const STARTS_AFTER_SECONDS = 2.2;
@@ -17,8 +21,7 @@ const STARTS_AFTER_SECONDS = 2.2;
 const FEWEST_FRAMES = 45;
 
 /** Who falls in the fight itself is told by its result. */
-export type TheatreListener = Pick<ReplayListener, "onCut" | "onEvent"> &
-  Partial<ReplayListener>;
+export type TheatreListener = Partial<ReplayListener>;
 
 /** How far the debrief moves the middle of what is left of the picture. */
 const readRoom = (): { right: number; down: number } => {
@@ -34,7 +37,8 @@ const readRoom = (): { right: number; down: number } => {
 
 /**
  * What the scene shows: the fight that is on, or once a jet was lost, its last
- * seconds again from outside. The scene draws both the same way.
+ * seconds again from outside, or a whole flight that the visitor asked for. The
+ * scene draws them all the same way.
  */
 export class Theatre {
   /** What went by for what is shown, in the frame that is being drawn */
@@ -44,40 +48,47 @@ export class Theatre {
   protected readonly _recording = new Recording();
   protected readonly _camera: ReplayCamera;
   protected readonly _replay: Replay;
+  protected readonly _film: FlightReplay;
+  protected readonly _listener: ReplayListener;
   protected readonly _listeners = new Set<TheatreListener>();
-  protected _isReplaying = false;
+  /** The replay that is on, or null for the fight itself */
+  protected _replaying: Replay | FlightReplay | null = null;
+  /** What the camera was last told to stay clear of, and in which window */
+  protected _room = { width: 0, height: 0, covered: 0 };
   protected _untilReplay = 0;
   /** How fast time goes by in what is shown: slower in a replay, 0 while it waits */
   pace = 1;
 
-  constructor({ combat, rules }: Pick<Dogfight, "combat" | "rules">) {
+  constructor({
+    combat,
+    rules,
+    film,
+  }: Pick<Dogfight, "combat" | "rules" | "film">) {
     this._combat = combat;
+    this._film = film;
 
     const groundHeight = (x: number, z: number) => rules.groundHeight(x, z);
 
     this._camera = new ReplayCamera(groundHeight);
-    this._replay = new Replay(
-      this._recording,
-      {
-        onCut: () => {
-          this._camera.cut();
-          for (const listener of this._listeners) listener.onCut();
-        },
-        onEvent: (event) => this._tell(event),
-        onFall: (wreck) => {
-          for (const listener of this._listeners) listener.onFall?.(wreck);
-        },
+    this._listener = {
+      onCut: () => {
+        this._camera.cut();
+        this._cut();
       },
-      groundHeight,
-    );
+      onEvent: (event) => this._tell(event),
+      onFall: (wreck) => {
+        for (const listener of this._listeners) listener.onFall?.(wreck);
+      },
+    };
+    this._replay = new Replay(this._recording, this._listener, groundHeight);
   }
 
   get isReplaying(): boolean {
-    return this._isReplaying;
+    return this._replaying !== null;
   }
 
   get shown(): ShownFight {
-    return this._isReplaying ? this._replay : this._combat.shown;
+    return this._replaying ?? this._combat.shown;
   }
 
   /**
@@ -106,6 +117,16 @@ export class Theatre {
         }
         if (result !== before.result) {
           this._untilReplay = STARTS_AFTER_SECONDS;
+        }
+      }),
+      this._film.listen({
+        ...this._listener,
+        onEvent: (event) =>
+          this._tell(seenFrom(event, this._film.side, this._combat.side)),
+      }),
+      useFlightReplay.subscribe(({ followed, shot }, before) => {
+        if (followed !== before.followed || shot !== before.shot) {
+          this._camera.cut();
         }
       }),
     ];
@@ -140,8 +161,13 @@ export class Theatre {
 
       return seconds;
     }
+    if (this._film.isOpen) {
+      // As the end of a fight, it is nothing to see from within a headset
+      if (isInVr()) this._film.close();
+      else return this._showFilm(camera, seconds);
+    }
     if (stage === "debrief" && this._isDue(seconds)) {
-      if (!this._isReplaying) this._enter(camera);
+      if (this._replaying !== this._replay) this._enter(camera);
 
       return this._replay.advance(seconds);
     }
@@ -154,11 +180,49 @@ export class Theatre {
 
   /** @hot */
   place(camera: PerspectiveCamera, seconds: number): void {
-    this._camera.place(camera, this._replay, seconds);
+    if (this._replaying) this._camera.place(camera, this._replaying, seconds);
+  }
+
+  /** @hot */
+  protected _showFilm(camera: PerspectiveCamera, seconds: number): number {
+    if (this._replaying !== this._film) {
+      this._leave(camera);
+      this._replaying = this._film;
+      this._listener.onCut();
+      this._room.width = 0;
+    }
+    this._followRoom(camera);
+
+    return this._film.advance(seconds);
+  }
+
+  /**
+   * A flight lasts long enough for a phone to be turned meanwhile.
+   * @hot
+   */
+  protected _followRoom(camera: PerspectiveCamera): void {
+    const { _room: room } = this;
+    const { coveredPixels } = this._film;
+    const isAsBefore =
+      room.width === innerWidth &&
+      room.height === innerHeight &&
+      room.covered === coveredPixels;
+
+    if (isAsBefore) return;
+
+    room.width = innerWidth;
+    room.height = innerHeight;
+    room.covered = coveredPixels;
+    // From behind, a jet is well under the middle: half of it is not enough
+    this._camera.makeRoom(camera, 0, -coveredPixels);
   }
 
   protected _tell(event: FightEvent): void {
-    for (const listener of this._listeners) listener.onEvent(event);
+    for (const listener of this._listeners) listener.onEvent?.(event);
+  }
+
+  protected _cut(): void {
+    for (const listener of this._listeners) listener.onCut?.();
   }
 
   /** @hot */
@@ -166,7 +230,7 @@ export class Theatre {
     this._untilReplay -= seconds;
     // Seen from a camera that flies about, it would make a headset's wearer sick
     if (isInVr()) return false;
-    if (this._isReplaying) return true;
+    if (this._replaying === this._replay) return true;
     if (this._untilReplay > 0 || this._recording.length < FEWEST_FRAMES) {
       return false;
     }
@@ -179,18 +243,19 @@ export class Theatre {
   protected _enter(camera: PerspectiveCamera): void {
     const { right, down } = readRoom();
 
-    this._isReplaying = true;
+    this._leave(camera);
+    this._replaying = this._replay;
     this._camera.makeRoom(camera, right, down);
     this._replay.start(fallenOf(useDogfight.getState().result!));
     useDogfight.setState({ isReplaying: true });
   }
 
   protected _leave(camera: PerspectiveCamera): void {
-    if (!this._isReplaying) return;
+    if (!this._replaying) return;
 
-    this._isReplaying = false;
+    this._replaying = null;
     this._camera.leave(camera);
-    for (const listener of this._listeners) listener.onCut();
+    this._cut();
     useDogfight.setState({ isReplaying: false });
   }
 }
