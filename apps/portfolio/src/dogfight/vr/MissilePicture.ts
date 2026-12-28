@@ -14,6 +14,7 @@ import {
   SRGBColorSpace,
 } from "three";
 import type { WebGPURenderer } from "three/webgpu";
+import { type Item, meetObject, type Met, type Panel } from "@/headset/panel";
 import type { Pass } from "@/scene/rehearse";
 import type { Dogfight } from "../combat/Dogfight";
 import type { Watched } from "../combat/MissileWatch";
@@ -70,7 +71,7 @@ const createScreen = (): PlaneGeometry => {
  * picture that hangs in the cockpit. Their own eyes stay in the seat, as whoever
  * moves them makes the wearer sick.
  */
-export class MissilePicture extends Group {
+export class MissilePicture extends Group implements Panel {
   protected readonly _dogfight: Dogfight;
   protected readonly _isCalm: boolean;
   protected readonly _eye = new PerspectiveCamera(WIDE_DEGREES, 1);
@@ -83,6 +84,11 @@ export class MissilePicture extends Group {
   protected readonly _cockpit: Object3D;
   protected readonly _jet: Object3D | undefined;
   protected readonly _dome: SkyDome | undefined;
+  /** A press puts it away until it is asked for again */
+  protected readonly _away: Item = {
+    name: "Put away",
+    press: () => this._dogfight.combat.missileWatch.stop(),
+  };
   protected _untilPicture = 0;
   protected _drawnAt = 0;
 
@@ -150,17 +156,14 @@ export class MissilePicture extends Group {
     return { scene, camera: this._eye, target: this._target };
   }
 
-  /** Puts it away until it is asked for again. */
-  close(): void {
-    this._dogfight.combat.missileWatch.stop();
+  meet(raycaster: Raycaster): Met | null {
+    const hit = this.visible ? meetObject(raycaster, this._screen) : null;
+
+    return hit && { item: this._away, distance: hit.distance };
   }
 
-  /** How far along a ray it is, or null where the ray misses it. */
-  distanceAlong(ray: Raycaster): number | null {
-    if (!this.visible) return null;
-
-    return ray.intersectObject(this._screen, false)[0]?.distance ?? null;
-  }
+  /** Nothing of it lights: its name is said by the hand. */
+  light(): void {}
 
   /**
    * Shows the scene as the missile's follower sees it, before the frame of the

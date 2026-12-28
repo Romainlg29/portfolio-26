@@ -1,51 +1,40 @@
-import { Quaternion } from "three";
 import type { Combat } from "../combat/Combat";
 import { isFlying } from "../combat/useDogfight";
 import { nextCamera, toggleHelmet } from "../hud/useHelmet";
 import type { HelmetSetting } from "@/jet/cockpit/seat";
-import { hasBoard } from "@/jet/cockpit/boardOnScreen";
-import { shapeStick } from "../input/Controller";
+import { BUTTONS, isDown, pulse } from "@/headset/gamepad";
+import {
+  type GrippingHands,
+  type HandSide,
+  SeatGrips,
+} from "@/headset/SeatGrips";
 import {
   type JetAction,
   type Demand,
   FULL_THROTTLE,
   type InputDevice,
 } from "../input/PilotInput";
-import { type Lean, leanOf, PUSH_METERS } from "./lean";
-
-export type Side = "left" | "right";
-
-/** The buttons of the browser's "xr-standard" layout. */
-const TRIGGER = 0;
-const GRIP = 1;
-const STICK = 3;
-const LOWER = 4;
-const UPPER = 5;
-const AXES = { across: 2, down: 3 } as const;
-const PRESSED = 0.5;
-
-/** How fast a thumb moves the lever that its hand holds, of all it has. */
-const THUMB_SHARE_A_SECOND = 0.6;
 
 const GUN_PULSE = { strength: 0.35, milliseconds: 40, everySeconds: 0.06 };
 const HIT_PULSE = { strength: 1, milliseconds: 180 };
 const LAUNCH_PULSE = { strength: 0.7, milliseconds: 90 };
-/** As a hand closes round the stick or the lever. */
-const GRAB_PULSE = { strength: 0.4, milliseconds: 25 };
-const HOLD_PULSE = { strength: 0.5, milliseconds: 30 };
+const CHOICE_PULSE = { strength: 0.5, milliseconds: 30 };
 
 /** Held so long, a button does its other thing. */
 const HELD_MILLISECONDS = 450;
 const UP = -1;
+/** A frame that came late moves no lever farther than this. */
+const LONGEST_SECONDS = 0.1;
 
 type HeldAction =
   | JetAction
   | HelmetSetting
   | "switchRadar"
+  | "toggleBrake"
   | "nextCamera"
   | "openMenu"
-  | "touch"
-  | "touchHeld"
+  | "fire"
+  | "nextArm"
   | "showMissile";
 
 /**
@@ -53,187 +42,132 @@ type HeldAction =
  * go of, but the one that cannot wait.
  */
 type Press = {
-  side: Side;
+  side: HandSide;
   button: number;
+  /** Whether that hand has its lever, or has not. Left out, either will do */
+  isHolding?: boolean;
   action: HeldAction;
   held?: HeldAction;
   isAtOnce?: boolean;
 };
 
+const { trigger, stick, lower, upper } = BUTTONS;
+
 /**
- * Where each command of the flat page is, but those a switch or a screen of the
- * cockpit has, and the left trigger, which is left for locking by the helmet.
+ * What the buttons do. As on the real stick and throttle, what fights is only
+ * there for a hand that holds them. One that does not is free for the cockpit:
+ * its trigger is the pointer's own (`HandPair`).
  */
 const PRESSES: readonly Press[] = [
+  { side: "right", button: trigger, isHolding: true, action: "fire" },
   {
     side: "right",
-    button: TRIGGER,
-    action: "touch",
-    held: "touchHeld",
-    isAtOnce: true,
-  },
-  {
-    side: "right",
-    button: LOWER,
-    action: "launch",
+    button: lower,
+    isHolding: true,
+    action: "nextArm",
     held: "showMissile",
-    isAtOnce: true,
   },
   {
     side: "right",
-    button: UPPER,
-    action: "switchWeapon",
-    held: "seeThrough",
+    button: upper,
+    isHolding: true,
+    action: "lock",
+    held: "nextTarget",
   },
-  { side: "right", button: STICK, action: "centerLook", held: "nextCamera" },
+  { side: "right", button: upper, isHolding: false, action: "openMenu" },
+  { side: "right", button: stick, action: "centerLook", held: "nextCamera" },
   {
     side: "left",
-    button: TRIGGER,
-    action: "touch",
-    held: "touchHeld",
-    isAtOnce: true,
-  },
-  {
-    side: "left",
-    button: LOWER,
+    button: trigger,
+    isHolding: true,
     action: "releaseDecoy",
     held: "releaseChaff",
     isAtOnce: true,
   },
-  { side: "left", button: UPPER, action: "openMenu", held: "switchRadar" },
   {
     side: "left",
-    button: STICK,
-    action: "toggleLimiter",
-    held: "helmetMarks",
+    button: lower,
+    isHolding: true,
+    action: "toggleBrake",
+    held: "toggleLimiter",
   },
+  {
+    side: "left",
+    button: upper,
+    isHolding: true,
+    action: "switchRadar",
+    held: "seeThrough",
+  },
+  { side: "left", button: upper, isHolding: false, action: "openMenu" },
+  { side: "left", button: stick, action: "centerLook", held: "helmetMarks" },
 ];
 
-/** One hand's controller, and how it is held. */
-type Hand = {
-  pad: Gamepad | null;
-  isTracked: boolean;
-  readonly attitude: Quaternion;
-  /** Along the jet, metres: ahead is less */
-  along: number;
-  /** Where it took hold of its stick or lever */
-  readonly heldAttitude: Quaternion;
-  heldAlong: number;
-  heldShare: number;
-  isHolding: boolean;
-};
-
-const createHand = (): Hand => ({
-  pad: null,
-  isTracked: false,
-  attitude: new Quaternion(),
-  along: 0,
-  heldAttitude: new Quaternion(),
-  heldAlong: 0,
-  heldShare: 0,
-  isHolding: false,
-});
-
-/** @hot */
-const pressOf = ({ pad }: Hand, button: number): number =>
-  pad?.buttons[button]?.value ?? 0;
-
-/** @hot */
-const tiltOf = ({ pad }: Hand, axis: number): number =>
-  shapeStick(pad?.axes[axis] ?? 0);
-
-const pulse = ({ pad }: Hand, strength: number, milliseconds: number): void => {
-  const motors = (
-    pad as {
-      hapticActuators?: { pulse?: (value: number, time: number) => unknown }[];
-    } | null
-  )?.hapticActuators;
-
-  motors?.[0]?.pulse?.(strength, milliseconds);
-};
-
-const clampShare = (share: number): number => Math.min(Math.max(share, 0), 1);
+/** What the trigger can be set to, in the order that A goes through them. */
+const ARMS = ["gun", "aam_long_range", "aam_short_range"] as const;
 
 export type VrHandsOptions = {
-  session: Pick<XRSession, "inputSources">;
-  combat: Pick<Combat, "input" | "act" | "onEvent" | "isGunFiring">;
+  combat: Pick<Combat, "input" | "act" | "onEvent" | "isGunFiring" | "view">;
   onCenter: () => void;
   onMenu: () => void;
   /** Shows the missile that was launched last */
   onShowMissile: () => void;
-  /**
-   * Presses what a hand is on in the cockpit.
-   * @returns Whether there was something, so that its trigger does no more
-   */
-  onTouch: (side: Side, isSure: boolean) => boolean;
 };
 
 /**
- * A headset's two controllers as stick and throttle. The thumbs fly, or whoever
- * squeezes a grip has the stick in that hand, or the lever.
+ * A headset's two controllers as stick and throttle: whoever squeezes a grip has
+ * the stick in that hand, or the lever, and its buttons with it. The thumbs fly
+ * without.
  */
 export class VrHands implements InputDevice {
   protected readonly _options: VrHandsOptions;
-  protected readonly _hands: Readonly<Record<Side, Hand>> = {
-    left: createHand(),
-    right: createHand(),
-  };
+  protected readonly _grips = new SeatGrips();
+  protected _hands: GrippingHands | null = null;
   /** By its place in the list: since when it is down, or `UP` */
   protected readonly _since = new Float64Array(PRESSES.length).fill(UP);
   /** And whether it was down long enough to do its other thing */
   protected readonly _wasHeld: boolean[] = PRESSES.map(() => false);
-  protected readonly _lean: Lean = { pitch: 0, roll: 0 };
+  /** Whether its button was down in the frame before, whatever that did */
+  protected readonly _wasDown: boolean[] = PRESSES.map(() => true);
   protected readonly _stopFeeling: () => void;
-  /** The trigger that chose the fight in the menu is no shot yet */
-  protected _isTriggerFree = false;
+  protected _isGunHeld = false;
+  protected _hadLever = false;
   protected _untilPulse = 0;
+  protected _last = 0;
 
   constructor(options: VrHandsOptions) {
     this._options = options;
+    options.combat.input.trigger = "gun";
     this._stopFeeling = options.combat.onEvent((event, { side }) => {
       if (event.type !== "hit" || event.on !== side) return;
 
-      for (const hand of Object.values(this._hands)) {
-        pulse(hand, HIT_PULSE.strength, HIT_PULSE.milliseconds);
-      }
+      this._pulse("left", HIT_PULSE);
+      this._pulse("right", HIT_PULSE);
     });
   }
 
+  /** Whether a hand has its lever, and points at nothing meanwhile. */
+  isHolding(side: HandSide): boolean {
+    return this._grips.isHolding(side);
+  }
+
   /**
-   * Takes in where the hands are, once a frame.
+   * Takes in what the hands do, once a frame.
    * @hot
    */
-  track(
-    frame: Pick<XRFrame, "getPose">,
-    space: XRReferenceSpace,
-    milliseconds: number,
-  ): void {
-    this._hands.left.pad = null;
-    this._hands.right.pad = null;
-    for (const source of this._options.session.inputSources) {
-      const { handedness, gamepad, gripSpace } = source;
+  track(hands: GrippingHands, milliseconds: number): void {
+    const { controls } = this._options.combat.input;
+    const seconds = Math.min(
+      LONGEST_SECONDS,
+      (milliseconds - this._last) / 1000,
+    );
 
-      // A bare hand has no buttons to fly by
-      if (handedness === "none" || !gamepad || source.hand) continue;
-
-      const hand = this._hands[handedness];
-      const pose = gripSpace ? frame.getPose(gripSpace, space) : null;
-
-      hand.pad = gamepad;
-      hand.isTracked = Boolean(pose);
-      if (!pose) continue;
-
-      const { orientation, position } = pose.transform;
-
-      hand.attitude.set(
-        orientation.x,
-        orientation.y,
-        orientation.z,
-        orientation.w,
-      );
-      hand.along = position.z;
-    }
-    if (!isFlying()) this.release();
+    this._last = milliseconds;
+    this._hands = hands;
+    if (isFlying()) {
+      this._grips.track(hands, controls.throttle / FULL_THROTTLE, seconds);
+      this._moveLever();
+    } else this.release();
+    if (!this._grips.isHolding("right")) this._isGunHeld = false;
     this._press(milliseconds);
   }
 
@@ -241,183 +175,123 @@ export class VrHands implements InputDevice {
   read(demand: Demand, seconds: number): void {
     if (!isFlying()) return;
 
-    const { left, right } = this._hands;
+    const { pose, leverRate } = this._grips;
 
-    demand.roll += tiltOf(right, AXES.across);
-    demand.pitch += tiltOf(right, AXES.down);
-    this._readLeftThumb(demand);
-    this._holdStick(right, demand);
-    this._holdLever(left, seconds);
-
-    const isTriggerIn = pressOf(right, TRIGGER) > PRESSED;
-
-    if (!isTriggerIn) this._isTriggerFree = true;
-    demand.isFiring ||= isTriggerIn && this._isTriggerFree;
+    demand.roll += pose.roll;
+    demand.pitch += pose.pitch;
+    demand.yaw += pose.yaw;
+    demand.lever += leverRate;
+    demand.isFiring ||= this._isGunHeld;
     this._feelGun(seconds);
   }
 
   release(): void {
-    const { left, right } = this._hands;
-
-    if (left.isHolding) this._options.combat.input.lever.share = null;
-    left.isHolding = false;
-    right.isHolding = false;
-    this._isTriggerFree = false;
+    this._grips.release();
+    this._moveLever();
+    this._isGunHeld = false;
   }
 
   dispose(): void {
     this.release();
+    this._options.combat.input.trigger = null;
     this._stopFeeling();
   }
 
-  /**
-   * A thumb that pushes the lever also slips aside: only the way it goes most
-   * counts, or each change of speed would turn the nose.
-   * @hot
-   */
-  protected _readLeftThumb(demand: Demand): void {
-    const { left } = this._hands;
-    const across = tiltOf(left, AXES.across);
-    const down = tiltOf(left, AXES.down);
+  /** The lever follows the hand that holds it. Where it is let go it stays. */
+  protected _moveLever(): void {
+    const { lever } = this._options.combat.input;
+    const { leverShare } = this._grips;
 
-    if (Math.abs(across) > Math.abs(down)) demand.yaw += across;
-    else demand.lever -= down;
+    if (leverShare !== null) lever.share = leverShare;
+    else if (this._hadLever) lever.share = null;
+    this._hadLever = leverShare !== null;
   }
 
-  /** @hot */
-  protected _holdStick(hand: Hand, demand: Demand): void {
-    if (pressOf(hand, GRIP) < PRESSED || !hand.isTracked) {
-      hand.isHolding = false;
-
-      return;
-    }
-    if (!hand.isHolding) {
-      hand.isHolding = true;
-      hand.heldAttitude.copy(hand.attitude).invert();
-      pulse(hand, GRAB_PULSE.strength, GRAB_PULSE.milliseconds);
-    }
-
-    const lean = leanOf(hand.attitude, hand.heldAttitude, this._lean);
-
-    demand.pitch += shapeStick(lean.pitch);
-    demand.roll += shapeStick(lean.roll);
-  }
-
-  /**
-   * The lever follows the hand that holds it, and that hand's thumb as well.
-   * @hot
-   */
-  protected _holdLever(hand: Hand, seconds: number): void {
-    const { controls, lever } = this._options.combat.input;
-
-    if (pressOf(hand, GRIP) < PRESSED || !hand.isTracked) {
-      // Where it is let go it stays
-      if (hand.isHolding) lever.share = null;
-      hand.isHolding = false;
-
-      return;
-    }
-    if (!hand.isHolding) {
-      hand.isHolding = true;
-      hand.heldAlong = hand.along;
-      hand.heldShare = controls.throttle / FULL_THROTTLE;
-      pulse(hand, GRAB_PULSE.strength, GRAB_PULSE.milliseconds);
-    }
-
-    const down = tiltOf(hand, AXES.down);
-
-    // As the rudder has it: only the way that the thumb goes most
-    if (Math.abs(down) > Math.abs(tiltOf(hand, AXES.across))) {
-      hand.heldShare = clampShare(
-        hand.heldShare - down * THUMB_SHARE_A_SECOND * seconds,
-      );
-    }
-
-    lever.share = clampShare(
-      hand.heldShare + (hand.heldAlong - hand.along) / PUSH_METERS,
-    );
+  protected _pulse(
+    side: HandSide,
+    { strength, milliseconds }: { strength: number; milliseconds: number },
+  ): void {
+    pulse(this._hands?.[side].source ?? null, strength, milliseconds);
   }
 
   /** @hot */
   protected _press(milliseconds: number): void {
     for (let index = 0; index < PRESSES.length; index += 1) {
       const press = PRESSES[index]!;
-      const { side, button } = press;
+      const source = this._hands?.[press.side].source ?? null;
+      const isPressed = isDown(source, press.button);
 
       // A controller that drops out has let go of nothing: no tap
-      if (!this._hands[side].pad) this._since[index] = UP;
-      else if (pressOf(this._hands[side], button) > PRESSED) {
+      if (!source) this._since[index] = UP;
+      else if (this._since[index] !== UP) {
+        if (isPressed) this._stayDown(index, press, milliseconds);
+        else this._up(index, press);
+      } else if (isPressed && this._wasDown[index] === false) {
         this._down(index, press, milliseconds);
-      } else this._up(index, press);
+      }
+      this._wasDown[index] = isPressed || !source;
     }
   }
 
-  /** @hot */
-  protected _down(
-    index: number,
-    { side, action, held, isAtOnce }: Press,
-    milliseconds: number,
-  ): void {
-    const since = this._since[index]!;
+  /** What went down for one thing does no other as the hand takes its lever. */
+  protected _down(index: number, press: Press, milliseconds: number): void {
+    const { side, action, held, isHolding, isAtOnce } = press;
 
-    if (since === UP) {
-      this._since[index] = milliseconds;
-      this._wasHeld[index] = false;
-      if (held === undefined || isAtOnce === true) this._act(action, side);
-
+    if (isHolding !== undefined && isHolding !== this._grips.isHolding(side)) {
       return;
     }
+    this._since[index] = milliseconds;
+    this._wasHeld[index] = false;
+    if (held === undefined || isAtOnce === true) this._act(action);
+  }
+
+  /** @hot */
+  protected _stayDown(
+    index: number,
+    { side, held }: Press,
+    milliseconds: number,
+  ): void {
     // While the menu is up there is nothing to hold for
     if (
       held === undefined ||
       this._wasHeld[index] === true ||
-      milliseconds - since < HELD_MILLISECONDS ||
+      milliseconds - this._since[index]! < HELD_MILLISECONDS ||
       !isFlying()
     ) {
       return;
     }
 
     this._wasHeld[index] = true;
-    this._act(held, side);
-    pulse(this._hands[side], HOLD_PULSE.strength, HOLD_PULSE.milliseconds);
+    this._act(held);
+    this._pulse(side, CHOICE_PULSE);
   }
 
-  /** @hot */
-  protected _up(index: number, { side, action, held, isAtOnce }: Press): void {
-    if (this._since[index] === UP) return;
+  protected _up(index: number, { action, held, isAtOnce }: Press): void {
+    const isTap = held !== undefined && isAtOnce !== true;
 
     this._since[index] = UP;
-    if (
-      held !== undefined &&
-      isAtOnce !== true &&
-      this._wasHeld[index] !== true
-    ) {
-      this._act(action, side);
-    }
+    if (action === "fire") this._isGunHeld = false;
+    if (isTap && this._wasHeld[index] !== true) this._act(action);
   }
 
-  protected _act(action: HeldAction, side: Side): void {
-    const { onCenter, onMenu, onTouch } = this._options;
+  protected _act(action: HeldAction): void {
+    const { onCenter, onMenu } = this._options;
 
     if (action === "openMenu") onMenu();
     // It centres the view from the menu too
     else if (action === "centerLook") onCenter();
-    else if (isFlying()) this._fly(action, side, onTouch);
+    else if (isFlying()) this._fly(action);
   }
 
   /** What only a jet that flies is asked. */
-  protected _fly(
-    action: Exclude<HeldAction, "openMenu" | "centerLook">,
-    side: Side,
-    onTouch: VrHandsOptions["onTouch"],
-  ): void {
-    const { combat } = this._options;
+  protected _fly(action: Exclude<HeldAction, "openMenu" | "centerLook">): void {
+    const { combat, onShowMissile } = this._options;
+    const { input } = combat;
 
-    if (action === "touch") this._touch(side, onTouch);
-    else if (action === "touchHeld") {
-      // Guards and the handle of the seat: never by the hand that shoots
-      if (side === "left") onTouch(side, true);
-    } else if (action === "showMissile") this._options.onShowMissile();
+    if (action === "fire") this._fire();
+    else if (action === "nextArm") this._chooseNextArm();
+    else if (action === "showMissile") onShowMissile();
+    else if (action === "toggleBrake") input.isBrakeOut = !input.isBrakeOut;
     else if (action === "nextCamera") toggleHelmet(nextCamera());
     else if (
       action === "seeThrough" ||
@@ -426,28 +300,33 @@ export class VrHands implements InputDevice {
       action === "helmetMarks"
     ) {
       toggleHelmet(action);
-    } else {
-      combat.act(action);
-      if (action === "launch") {
-        const { right } = this._hands;
-
-        pulse(right, LAUNCH_PULSE.strength, LAUNCH_PULSE.milliseconds);
-      }
-    }
+    } else combat.act(action);
   }
 
-  /** A trigger, on a switch or on nothing. */
-  protected _touch(side: Side, onTouch: VrHandsOptions["onTouch"]): void {
-    const hasPressed = onTouch(side, false);
+  /** The trigger has what was chosen go: rounds as long as it is held. */
+  protected _fire(): void {
+    const { combat } = this._options;
 
-    if (side === "right") {
-      // One that pressed a switch fires no shot
-      if (hasPressed) this._isTriggerFree = false;
-    } else if (!hasPressed && !hasBoard()) {
-      // The left one locks, when it is on nothing of the cockpit, and no menu
-      // is up for it to press
-      this._options.combat.act("lock");
+    if (combat.input.trigger === "gun") {
+      this._isGunHeld = true;
+
+      return;
     }
+
+    combat.act("launch");
+    this._pulse("right", LAUNCH_PULSE);
+  }
+
+  /** The gun, the missile led by radar, and the one led by heat, in turn. */
+  protected _chooseNextArm(): void {
+    const { combat } = this._options;
+    const weapon = combat.view?.you.weapon ?? "aam_short_range";
+    const chosen = combat.input.trigger === "gun" ? "gun" : weapon;
+    const next = ARMS[(ARMS.indexOf(chosen) + 1) % ARMS.length]!;
+
+    combat.input.trigger = next === "gun" ? "gun" : "missile";
+    if (next !== "gun" && next !== weapon) combat.act("switchWeapon");
+    this._pulse("right", CHOICE_PULSE);
   }
 
   /** @hot */
@@ -456,6 +335,6 @@ export class VrHands implements InputDevice {
     if (!this._options.combat.isGunFiring || this._untilPulse > 0) return;
 
     this._untilPulse = GUN_PULSE.everySeconds;
-    pulse(this._hands.right, GUN_PULSE.strength, GUN_PULSE.milliseconds);
+    this._pulse("right", GUN_PULSE);
   }
 }

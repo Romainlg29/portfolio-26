@@ -69,6 +69,8 @@ export class CockpitAim {
   protected readonly _camera: PerspectiveCamera;
   protected readonly _nodes: ReadonlyMap<ControlId, Object3D>;
   protected readonly _screens: readonly CockpitScreen[];
+  /** Where the model has a hand hold the stick, and the throttle */
+  readonly grips: Readonly<Record<"left" | "right", Object3D | null>>;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -79,6 +81,10 @@ export class CockpitAim {
     this._canvas = canvas;
     this._camera = camera;
     this._screens = screens;
+    this.grips = {
+      left: model.getObjectByName("VR_Grip_Throttle_L") ?? null,
+      right: model.getObjectByName("VR_Grip_Stick_R") ?? null,
+    };
     this._nodes = new Map(
       controls.flatMap(({ id, node, isOutOfSight }) => {
         const found = model.getObjectByName(node);
@@ -129,7 +135,7 @@ export class CockpitAim {
       const hit = raycaster.intersectObject(screen.mesh, false, met)[0];
 
       if (!hit?.uv || hit.distance > into.distance) continue;
-      // A bare patch of glass must not take the trigger from the gun
+      // There is nothing to press on a bare patch of glass
       if (!screen.console.regionAt(hit.uv.x, hit.uv.y)) continue;
 
       into.control = null;

@@ -121,6 +121,11 @@ export class PilotInput {
   /** Where a finger holds the lever, over whatever moves it */
   readonly lever: LeverSetting = { share: null };
 
+  /**
+   * What the one trigger there is lets go, for hands that have no other button
+   * for it. Null has the gun and the missiles each on their own.
+   */
+  trigger: "gun" | "missile" | null = null;
   /** The master arm is off: nothing fires, whoever asks */
   isSafe = false;
   isBrakeOut = false;
