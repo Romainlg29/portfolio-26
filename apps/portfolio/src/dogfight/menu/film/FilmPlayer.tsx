@@ -32,6 +32,10 @@ const useRoom = (film: FlightReplay, isAlone: boolean) => {
 
     const { current } = dock;
     const observer = new ResizeObserver(() => {
+      current.parentElement?.style.setProperty(
+        "--dock",
+        `${current.offsetHeight}px`,
+      );
       film.coveredPixels = isAlone ? 0 : current.offsetHeight;
     });
 

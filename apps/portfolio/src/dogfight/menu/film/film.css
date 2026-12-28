@@ -241,10 +241,15 @@
   top: calc(max(12px, env(safe-area-inset-top)) + 56px);
   left: max(var(--edge), env(safe-area-inset-left));
   width: 196px;
+  /* As far as to the controls under it, which have the graph's name on top */
+  max-height: calc(100% - var(--dock, 160px) - 84px);
   margin: 0;
   padding: 0;
+  overflow: hidden auto;
   background: var(--glass);
   list-style: none;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
 }
 
 .film-jets li + li {
@@ -809,6 +814,8 @@
 
   .film-jets {
     width: 148px;
+    /* Of many the rest is a scroll away, for the jet to be seen beside them */
+    max-height: min(264px, 100% - var(--dock, 160px) - 84px);
     font-size: 13px;
   }
 

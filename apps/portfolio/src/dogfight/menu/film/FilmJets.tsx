@@ -1,5 +1,5 @@
 import { useInstance } from "@aeronautic/core/react";
-import { type FC, memo, useCallback } from "react";
+import { type FC, memo, useCallback, useEffect, useRef } from "react";
 import type { Who } from "../../combat/seats";
 import {
   FilmNumbers,
@@ -77,9 +77,15 @@ const Row: FC<RowProps> = ({
 }) => {
   const isFollowed = useFlightReplay((state) => state.followed === who);
   const hasNumbers = useFilmOptions((state) => state.hasNumbers);
+  const row = useRef<HTMLLIElement>(null);
+
+  useEffect(() => {
+    // Where the list is longer than a small screen has room for
+    if (isFollowed) row.current?.scrollIntoView({ block: "nearest" });
+  }, [isFollowed]);
 
   return (
-    <li data-team={team}>
+    <li ref={row} data-team={team}>
       <button
         type="button"
         title={`${title} (${shortcut})`}
