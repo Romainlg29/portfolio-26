@@ -4,7 +4,7 @@ import { isLit } from "./isLit";
 import { columnOffset } from "./paintFlight";
 import type { Scope } from "./Scope";
 
-/** The visor has room for the gravest: the main screen lists them all. */
+/** The visor has room for the gravest: the systems page lists them all. */
 const MOST_ROWS = 5;
 
 /** Where the panel goes, and how it behaves. */

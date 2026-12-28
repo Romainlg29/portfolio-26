@@ -1,7 +1,7 @@
 import type { Airframe } from "@aeronautic/controls";
 import { useAirframe } from "@aeronautic/controls/react";
 import { useThree } from "@react-three/fiber";
-import { type FC, useEffect } from "react";
+import { type FC, useEffect, useLayoutEffect } from "react";
 import type { Mesh, PerspectiveCamera } from "three";
 import { useConsole } from "@/consoles";
 import { usePlace } from "@/stage/useAct";
@@ -22,6 +22,10 @@ import { useLivePage } from "./useLivePage";
 import { useScreenPaints } from "./useScreenPaints";
 import { useSpringBack } from "./useSpringBack";
 
+type ScreenMeshes = { wideMesh: Mesh; smallMesh: Mesh };
+
+/** As sharp as the quality has it. */
+const WIDE_SCREEN_PIXELS = Infinity;
 const SMALL_SCREEN_PIXELS = 512;
 const DIMMEST = 0.15;
 const BRIGHTEST = 1.36;
@@ -87,7 +91,32 @@ const useCockpitPointer = (
   }, [rig, wide.console, small.console, isSeated, canvas, camera, setEvents]);
 };
 
-const Instruments: FC<{ rig: Airframe; wideMesh: Mesh; smallMesh: Mesh }> = ({
+type Sat = {
+  isSeated: boolean;
+  /** Whether the screens are in sight, from the seat or from outside */
+  isSeen: boolean;
+};
+
+/** Everything of the cockpit but the pointer, for whoever sits in it. */
+const useInstruments = (
+  rig: Airframe,
+  { wideMesh, smallMesh }: ScreenMeshes,
+  { isSeated, isSeen }: Sat,
+) => {
+  const wide = useConsole(wideMesh, WIDE_SCREEN_PIXELS, isSeen, SensorGlass);
+  const small = useConsole(smallMesh, SMALL_SCREEN_PIXELS, isSeen);
+
+  useScreenPaints(wide.screen, small.screen, isSeen);
+  useLivePage(wide.screen, small.screen, isSeated);
+  useBrightness([wide.material, small.material]);
+  useCockpitLights();
+  useDrives(rig);
+  useActiveControl(rig, isSeated);
+
+  return { wide, small };
+};
+
+const ParkedInstruments: FC<{ rig: Airframe } & ScreenMeshes> = ({
   rig,
   wideMesh,
   smallMesh,
@@ -95,17 +124,14 @@ const Instruments: FC<{ rig: Airframe; wideMesh: Mesh; smallMesh: Mesh }> = ({
   const isSeated = usePlace() === "cockpit";
   const isCanopyOpen = useJetSettings((state) => state.isCanopyOpen);
   const isSeen = isSeated || isCanopyOpen;
-  const wide = useConsole(wideMesh, Infinity, isSeen, SensorGlass);
-  const small = useConsole(smallMesh, SMALL_SCREEN_PIXELS, isSeen);
+  const { wide, small } = useInstruments(
+    rig,
+    { wideMesh, smallMesh },
+    { isSeated, isSeen },
+  );
 
-  useScreenPaints(wide.screen, small.screen, isSeen);
-  useLivePage(wide.screen, isSeated);
   useInfraredGlass(wide.material, wide.screen, isSeen);
-  useBrightness([wide.material, small.material]);
-  useCockpitLights();
-  useDrives(rig);
   useSpringBack();
-  useActiveControl(rig, isSeated);
   useCockpitPointer(
     rig,
     { mesh: wideMesh, console: wide.screen },
@@ -116,23 +142,52 @@ const Instruments: FC<{ rig: Airframe; wideMesh: Mesh; smallMesh: Mesh }> = ({
   return <ThermalCamera aspect={PICTURE.width / PICTURE.height} />;
 };
 
+const FLYING = { isSeated: true, isSeen: true } as const;
+
+const FlyingInstruments: FC<{ rig: Airframe } & ScreenMeshes> = ({
+  rig,
+  ...meshes
+}) => {
+  const { wide, small } = useInstruments(rig, meshes, FLYING);
+
+  useLayoutEffect(() => {
+    // The haze is that of the miles outside
+    wide.material.fog = false;
+    small.material.fog = false;
+  }, [wide.material, small.material]);
+
+  return null;
+};
+
+const meshesOf = ({ root }: Airframe): ScreenMeshes | null => {
+  const wideMesh = root.getObjectByName("CKPT_Screen_Main_C");
+  const smallMesh = root.getObjectByName("CKPT_Screen_Standby_C");
+
+  return wideMesh && smallMesh
+    ? { wideMesh: wideMesh as Mesh, smallMesh: smallMesh as Mesh }
+    : null;
+};
+
 /**
  * What answers in the cockpit: its two screens and its controls. It is there
  * from the start, so sitting down makes nothing new.
  */
 export const Cockpit: FC = () => {
   const rig = useAirframe();
-  const wideMesh = rig.root.getObjectByName("CKPT_Screen_Main_C");
-  const smallMesh = rig.root.getObjectByName("CKPT_Screen_Standby_C");
+  const meshes = meshesOf(rig);
   const isSeated = usePlace() === "cockpit";
   // The first level has a cockpit to be seen, not one to be sat in for long
   const isWhole = rig.root.getObjectByName(controls[0]!.node) !== undefined;
 
-  return wideMesh && smallMesh && (isWhole || isSeated) ? (
-    <Instruments
-      rig={rig}
-      wideMesh={wideMesh as Mesh}
-      smallMesh={smallMesh as Mesh}
-    />
+  return meshes && (isWhole || isSeated) ? (
+    <ParkedInstruments rig={rig} {...meshes} />
   ) : null;
+};
+
+/** The same cockpit in a jet that flies, for the pilot who sits in it. */
+export const FlyingCockpit: FC = () => {
+  const rig = useAirframe();
+  const meshes = meshesOf(rig);
+
+  return meshes ? <FlyingInstruments rig={rig} {...meshes} /> : null;
 };

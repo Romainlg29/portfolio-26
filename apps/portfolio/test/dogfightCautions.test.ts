@@ -12,7 +12,10 @@ import { cautionsOf } from "@/dogfight/hud/cautions";
 import { Flicker } from "@/dogfight/hud/Flicker";
 import { paintFight } from "@/dogfight/hud/paintFight";
 import type { Scope, Spot } from "@/dogfight/hud/Scope";
-import { paintTactical } from "@/dogfight/scene/paintTactical";
+import { CombatSeat } from "@/dogfight/seat/CombatSeat";
+import type { Painter } from "@/consoles";
+import { systemsPage } from "@/jet/cockpit/pages/systems";
+import { takeSeat } from "@/jet/cockpit/seat";
 import { Quaternion, Vector3 } from "three";
 
 const FULL_TANKS = 6000;
@@ -181,18 +184,17 @@ const visorOf = (combat: Combat): readonly string[] => {
   return words;
 };
 
-/** Every word on the cockpit's main screen. */
+/** Every word on the cockpit's systems page. */
 const screenOf = (combat: Combat): readonly string[] => {
   const words: string[] = [];
-  const context = new Proxy(
-    { fillText: (word: string) => void words.push(word) },
-    {
-      get: (target, key) => (key === "fillText" ? target.fillText : ignore),
-      set: () => true,
-    },
+  const painter = new Proxy(
+    { text: (word: string) => void words.push(word) },
+    { get: (target, key) => (key === "text" ? target.text : ignore) },
   );
+  const leave = takeSeat(new CombatSeat(combat));
 
-  paintTactical(context as unknown as CanvasRenderingContext2D, combat, 640);
+  systemsPage.paint(painter as unknown as Painter);
+  leave();
 
   return words;
 };
@@ -208,12 +210,10 @@ describe("what the displays tell", () => {
   });
 
   it("is never a hit, a lost part or a figure of one's own jet", () => {
-    const words = [
-      ...visorOf(fightWith(DYING, FIT)),
-      ...screenOf(fightWith(DYING, FIT)),
-    ];
+    const words = visorOf(fightWith(DYING, FIT));
 
-    expect(words).toContain("L ENG FIRE");
+    expect(visorOf(fightWith(DYING, FIT))).toContain("L ENG FIRE");
+    expect(screenOf(fightWith(DYING, FIT))).toContain("L ENG FIRE");
     expect(words.join("\n")).not.toMatch(/HIT|OFF|OUT|LEAK|WING|AIRFRAME/);
     expect(visorOf(fightWith({ ...FIT, health: 5 }, FIT))).toEqual(
       visorOf(fightWith(FIT, FIT)),
