@@ -107,7 +107,12 @@ the ground.
 - **Echo:** `rcs.rs` reads how large the jet is to a radar, by the direction it is seen from
   and by what it carries, out of `combat/rcs/jet.rcs`, captured from the site's models
   (`combat/rcs/README.md` tells how, and when to do it again). Pylons, stores, racks and an
-  open bay each add their own echo, and the stump of a wing a guessed 1 m². RANGES
+  open bay each add their own echo, and the stump of a wing a guessed 1 m². Within 10° of its
+  nose, a clean jet is mostly found from 76 km, one with bare pylons from 81 km, one with a
+  missile on each from 88 km, and one with racks or its bay open from the full 120 km. From
+  10° to 30° off, where the fewest echoes are, these are 53, 60, 65 and 120 km. A little
+  turn changes an echo much, so at 30 to 60 km a contact may go for half a second. Tracks
+  and locks outlast that.
 - **Notch:** a Doppler radar takes what moves less than 45 m/s along its beam for the ground,
   if there is ground within 15 km behind it. So a jet hides by flying square to the radar
   and below it, but not against the sky, nor within 2 km. The missile's own radar is
