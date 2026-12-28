@@ -91,6 +91,7 @@ export class VrFlight {
       session,
       renderer,
       camera,
+      scene,
       dogfight: this._dogfight,
       display: this._display,
     });
@@ -103,6 +104,11 @@ export class VrFlight {
       isAll: true,
     });
     await compileGhost(renderer, scene, eyes);
+    // It is drawn without the seat, by an eye of its own
+    await compilePasses(renderer, [this._cockpit.picturePass(scene)], {
+      isAll: true,
+      isLeftOut: (object) => object === this._cockpit,
+    });
     // It may have been taken off while that went on
     if (this._session !== session) return;
 
@@ -128,6 +134,7 @@ export class VrFlight {
 
     this._frames += 1;
     this._cockpit.track(frame, time);
+    this._cockpit.drawPicture(this._store.getState().scene, time);
     advance(time, true, this._store.getState());
   };
 

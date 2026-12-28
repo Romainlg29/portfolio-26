@@ -23,6 +23,7 @@ import {
 import { MeshBasicNodeMaterial, type WebGPURenderer } from "three/webgpu";
 import type { CloudProbe } from "./CloudProbe";
 import { CloudSky } from "./CloudSky";
+import { solidScene } from "./solidScene";
 
 /** Before all else that is seen through. */
 const RENDER_ORDER = -1e9;
@@ -61,11 +62,9 @@ export class CloudView {
   protected _kept: WebGPURenderer | null = null;
 
   constructor(samples: number) {
-    const depth = new DepthTexture(1, 1, FloatType);
-
     this._solid = new RenderTarget(1, 1, {
       type: HalfFloatType,
-      depthTexture: depth,
+      depthTexture: new DepthTexture(1, 1, FloatType),
       samples,
     });
 
@@ -131,6 +130,7 @@ export class CloudView {
     renderer.getDrawingBufferSize(this._size);
     this._solid.setSize(this._size.x, this._size.y);
     this._compose(camera, renderer.reversedDepthBuffer);
+    solidScene.depth.value = this.depth;
 
     renderer.setRenderTarget(this._solid);
     renderer.transparent = false;
@@ -182,7 +182,7 @@ export class CloudView {
 
     this._isComposed = true;
     const color = texture(this._solid.texture, screenUV);
-    const depth = texture(this._solid.depthTexture!, screenUV);
+    const depth = texture(this.depth, screenUV);
     const composed = this._sky.compose(camera, {
       color,
       depth: depth as never,

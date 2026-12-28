@@ -3,7 +3,7 @@ import { FlightProvider } from "@aeronautic/core/react";
 import { useLook } from "@/camera";
 import { listenToKeys } from "@/deck/listenToKeys";
 import { preloadDeck, typeOnBoard, useDeck } from "@/deck/useDeck";
-import { useBattle } from "@/dogfight/menu/useBattle";
+import { useStep } from "@/deck/useStep";
 import { useEngines } from "../engines";
 import { useLoadout } from "../hardpoints";
 import "../jet.css";
@@ -94,7 +94,7 @@ const ScreenKeys: FC = () => {
     if (page === "dogfight") preloadDeck();
   }, [page]);
   useBoardTyping(page);
-  useBattle();
+  useStep();
   useCockpit((state) => state.hardpoint);
   useCockpit((state) => state.mapRangeMeters);
   useCockpit((state) => state.switchedOn);

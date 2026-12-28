@@ -1,6 +1,6 @@
 import { Vector3 } from "three";
 import { type ShownFight, ShownJet } from "../combat/ShownFight";
-import type { FightEvent } from "../net/messages";
+import type { FightEvent, SeenMissile } from "../net/messages";
 
 /** The end of a fight is what is worth seeing again. */
 const KEPT_SECONDS = 9;
@@ -9,6 +9,7 @@ const MOST_FRAMES = KEPT_SECONDS * FRAMES_A_SECOND;
 
 export type RecordedMissile = {
   id: number;
+  kind: SeenMissile["kind"];
   isBurning: boolean;
   readonly position: Vector3;
   readonly velocity: Vector3;
@@ -29,10 +30,11 @@ export class RecordedFrame {
     this.foe.copy(foe);
     this.count = 0;
     for (const id of missiles.keys()) {
-      const { follower, isBurning } = missiles.get(id)!;
+      const { follower, kind, isBurning } = missiles.get(id)!;
       const kept = (this.missiles[this.count] ??= createMissile());
 
       kept.id = id;
+      kept.kind = kind;
       kept.isBurning = isBurning;
       kept.position.copy(follower.position);
       kept.velocity.copy(follower.velocity);
@@ -52,6 +54,7 @@ export class RecordedFrame {
 
 export const createMissile = (): RecordedMissile => ({
   id: 0,
+  kind: "aam_short_range",
   isBurning: false,
   position: new Vector3(),
   velocity: new Vector3(),

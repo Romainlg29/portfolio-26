@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo } from "react";
 import type { Console } from "@/consoles";
 import { useDeck } from "@/deck/useDeck";
-import { useBattle } from "@/dogfight/menu/useBattle";
+import { useStep } from "@/deck/useStep";
 import { onEngineReadings, useEngines } from "../engines";
 import { useLoadout } from "../hardpoints";
 import { onPowerShown } from "../power";
@@ -45,7 +45,7 @@ const whenFightChanges = (wide: Console, refresh: () => void) => [
   useDeck.subscribe(({ status, asked }, before) => {
     if (status !== before.status || asked !== before.asked) refresh();
   }),
-  useBattle.subscribe(refresh),
+  useStep.subscribe(refresh),
   useBoardOnScreen.subscribe(() => wide.refresh()),
 ];
 

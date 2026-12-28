@@ -1,37 +1,64 @@
 import { isPlayground, useDogfight } from "../../combat/useDogfight";
-import type { ReadPage } from "../liveBoard";
+import type { HelmetSetting } from "@/jet/cockpit/seat";
+import { toggleHelmet, useHelmet } from "../../hud/useHelmet";
+import type { LiveKey, ReadPage } from "../liveBoard";
 import { headsetKeys } from "./fight";
 
+const helmetKey = (setting: HelmetSetting, name: string, isOn: boolean) => ({
+  id: setting,
+  name,
+  value: isOn ? "On" : "Off",
+  isOn,
+  press: () => toggleHelmet(setting),
+});
+
+/** The helmet's views. On a page they have keys, and tiles beside the menu. */
+const helmetKeys = (): readonly LiveKey[] => {
+  const { isSeeThrough, isNightView, isMarking } = useHelmet.getState();
+
+  return [
+    helmetKey("seeThrough", "See through", isSeeThrough),
+    helmetKey("nightView", "Night view", isNightView),
+    helmetKey("helmetMarks", "Marks", isMarking),
+  ];
+};
+
 /** Over a fight. Only training waits behind it. */
-export const readPause: ReadPage = ({ dogfight, isCompact }) => {
+export const readPause: ReadPage = ({ dogfight, isCompact, isWorn }) => {
   const state = useDogfight.getState();
   const isTraining = state.mode === "training";
 
+  const toHeadset = headsetKeys();
+
   return {
-    lines: [
-      isTraining
-        ? "The fight waits for you."
-        : "The fight goes on without you.",
-      ...(isCompact ? [] : ["Escape takes you back to it."]),
-    ],
+    lines: isCompact
+      ? []
+      : [`${isWorn ? "Y" : "Escape"} takes you back to the fight.`],
     groups: [
-      { columns: 1, keys: headsetKeys() },
       {
-        columns: 2,
+        columns: toHeadset.length + 2,
         keys: [
+          ...toHeadset,
           {
             id: "go-on",
             name: "Go on",
+            note: isTraining
+              ? "The fight waits for you"
+              : "It goes on without you",
+            picture: "goOn",
             isMain: true,
             press: () => dogfight.goOn(),
           },
           {
             id: "leave",
             name: isPlayground(state) ? "Stop flying" : "Give up",
+            note: "Back to the menu",
+            picture: "leave",
             press: () => dogfight.leaveFight(),
           },
         ],
       },
+      { label: "Helmet", columns: 3, keys: isWorn ? helmetKeys() : [] },
     ],
   };
 };

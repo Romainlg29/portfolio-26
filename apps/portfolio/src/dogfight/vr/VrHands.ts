@@ -3,6 +3,7 @@ import type { Combat } from "../combat/Combat";
 import { isFlying } from "../combat/useDogfight";
 import { toggleHelmet } from "../hud/useHelmet";
 import type { HelmetSetting } from "@/jet/cockpit/seat";
+import { hasBoard } from "@/jet/cockpit/boardOnScreen";
 import { shapeStick } from "../input/Controller";
 import {
   type JetAction,
@@ -42,7 +43,8 @@ type HeldAction =
   | "switchRadar"
   | "openMenu"
   | "touch"
-  | "touchHeld";
+  | "touchHeld"
+  | "showMissile";
 
 /**
  * A button that does a second thing when it is held does its first as it is let
@@ -68,7 +70,13 @@ const PRESSES: readonly Press[] = [
     held: "touchHeld",
     isAtOnce: true,
   },
-  { side: "right", button: LOWER, action: "launch" },
+  {
+    side: "right",
+    button: LOWER,
+    action: "launch",
+    held: "showMissile",
+    isAtOnce: true,
+  },
   {
     side: "right",
     button: UPPER,
@@ -149,6 +157,8 @@ export type VrHandsOptions = {
   combat: Pick<Combat, "input" | "act" | "onEvent" | "isGunFiring">;
   onCenter: () => void;
   onMenu: () => void;
+  /** Shows the missile that was launched last */
+  onShowMissile: () => void;
   /**
    * Presses what a hand is on in the cockpit.
    * @returns Whether there was something, so that its trigger does no more
@@ -395,14 +405,16 @@ export class VrHands implements InputDevice {
 
       if (side === "right") {
         if (hasPressed) this._isTriggerFree = false;
-      } else if (!hasPressed) {
-        // The left trigger locks, when it is on nothing of the cockpit
+      } else if (!hasPressed && !hasBoard()) {
+        // The left trigger locks, when it is on nothing of the cockpit, and no
+        // menu is up for it to press
         combat.act("lock");
       }
     } else if (action === "touchHeld") {
       // Guards and the handle of the seat: never by the hand that shoots
       if (side === "left") onTouch(side, true);
-    } else if (
+    } else if (action === "showMissile") this._options.onShowMissile();
+    else if (
       action === "seeThrough" ||
       action === "nightView" ||
       action === "helmetMarks"

@@ -54,9 +54,9 @@ const MOST_LOAD_FACTOR: f32 = 9.0;
 /// again as they are flown to. The pilot holds it for a moment only.
 const FREE_LOAD_FACTOR: f32 = 13.0;
 const LEAST_LOAD_FACTOR: f32 = -3.2;
-const ROLL_RATE: f32 = 4.2;
+const ROLL_RATE: f32 = 4.5;
 /// How much of that is gone at the most angle.
-const HIGH_ANGLE_ROLL_LOSS: f32 = 0.6;
+const HIGH_ANGLE_ROLL_LOSS: f32 = 0.4;
 const PEDAL_SIDESLIP_RADIANS: f32 = 0.1;
 /// How far one engine alone turns the nose, and one wing alone, as the elevons are too
 /// far in to hold all of it. Pedals do.
@@ -77,7 +77,7 @@ const FREE_PITCH_RATE: f32 = 2.0;
 /// And a pedal turns it about, once it hangs on its engines.
 const FREE_YAW_RATE: f32 = 0.8;
 /// Pascals from which it rolls as fast as it can.
-const FULL_AUTHORITY_PRESSURE: f32 = 12_000.0;
+const FULL_AUTHORITY_PRESSURE: f32 = 9_000.0;
 const LEAST_AUTHORITY: f32 = 0.15;
 /// How soon it turns as asked, seconds, as long as the surfaces have the force.
 const RESPONSE_SECONDS: f32 = 0.14;
@@ -94,7 +94,7 @@ const COUNTED_ON: f32 = 0.3;
 /// Of what the rudders and nozzles can do, how much a pull may use up while it rolls, how
 /// much a roll may while it pulls, and what is always left to change its angle with.
 const PULLS_IN_A_ROLL: f32 = 0.3;
-const ROLLS_IN_A_PULL: f32 = 0.3;
+const ROLLS_IN_A_PULL: f32 = 0.5;
 const LEAST_SPARED: f32 = 0.1;
 /// Pascals under which no wing lifts anything worth telling.
 const LEAST_LIFTING_PRESSURE: f32 = 1.0;
@@ -945,6 +945,31 @@ mod tests {
 
         assert!((0.8..2.5).contains(&held), "{held}");
         assert!((5.0..7.0).contains(&jet.load_factor), "then the pilot is spent: {jet:?}");
+    }
+
+    /// Its most, radians a second, pulled at `pitch` as it rolls.
+    fn roll_rate(speed: f32, pitch: f32) -> f32 {
+        let mut jet = level(1000.0, speed);
+        fly(&mut jet, Controls { pitch, throttle: 1.0, ..Controls::default() }, 1.0);
+        let mut most: f32 = 0.0;
+
+        for _ in 0..(1.5 / STEP) as u32 {
+            jet.step(&Controls { pitch, roll: 1.0, throttle: 1.0, ..Controls::default() }, &CLEAN, STEP);
+            let flow = jet.attitude.inverse() * jet.velocity;
+
+            most = most.max(jet.turning().z.abs());
+            assert!((flow.x / flow.length()).abs() < 0.12, "it rolls about its path: {jet:?}");
+        }
+
+        most
+    }
+
+    #[test]
+    fn rolls_fast_and_still_well_in_a_full_pull() {
+        assert!((3.4..4.0).contains(&roll_rate(200.0, 0.0)), "{}", roll_rate(200.0, 0.0));
+        assert!((4.2..4.6).contains(&roll_rate(300.0, 0.0)), "{}", roll_rate(300.0, 0.0));
+        assert!((1.5..2.2).contains(&roll_rate(200.0, 1.0)), "{}", roll_rate(200.0, 1.0));
+        assert!((3.8..4.5).contains(&roll_rate(300.0, 1.0)), "{}", roll_rate(300.0, 1.0));
     }
 
     #[test]

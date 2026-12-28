@@ -10,6 +10,7 @@ import {
   partOf,
   type ReadPage,
 } from "../liveBoard";
+import { readControllers } from "./controllers";
 import { type Rebinding, useBoard } from "../useBoard";
 
 /** What the browser or the system still does with Ctrl, whatever a page says. */
@@ -110,14 +111,16 @@ const readWaiting = (
   const { note } = useBoard.getState();
 
   return {
+    title: nameOfCommand(command),
+    back: { id: "give-up", name: "Cancel", press: giveUp },
     lines: [
-      `${nameOfCommand(command)}: press a key, a mouse button or the wheel, alone or with Ctrl, Alt or Shift held. Escape changes nothing.`,
+      `Press a key, a mouse button or the wheel, alone or with Ctrl, Alt or Shift held. Escape changes nothing.`,
       ...(note === "" ? [] : [note]),
     ],
     listens: "anything",
     groups: [
       {
-        columns: 3,
+        columns: 2,
         keys: [
           // A click presses what it is on, so it is asked for by its name
           {
@@ -134,7 +137,6 @@ const readWaiting = (
                   press: takeOff,
                 },
               ]),
-          { id: "give-up", name: "Cancel", press: giveUp },
         ],
       },
     ],
@@ -153,8 +155,10 @@ const readCommand = (
   const { note } = useBoard.getState();
 
   return {
+    title: nameOfCommand(command),
+    back: { id: "all-keys", name: "Back", press: () => choose(null) },
     lines: [
-      `${nameOfCommand(command)}: press a key below to change it.`,
+      "Press a key below to change it.",
       ...(controller === "" ? [] : [`On a controller: ${controller}.`]),
       // The note says it of the key that was just chosen
       ...(note === "" ? [] : [note]),
@@ -184,12 +188,6 @@ const readCommand = (
             : []),
         ],
       },
-      {
-        columns: MOST_CODES,
-        keys: [
-          { id: "all-keys", name: "All controls", press: () => choose(null) },
-        ],
-      },
     ],
   };
 };
@@ -201,6 +199,7 @@ const readAll = ({ isCompact, layout }: BoardContext): LivePage => {
   const { shown, pager } = partOf(commandRows, isCompact ? 6 : 10);
 
   return {
+    title: "Controls",
     lines: [note === "" ? "Press a control to change its keys." : note],
     groups: [
       {
@@ -236,6 +235,8 @@ const readAll = ({ isCompact, layout }: BoardContext): LivePage => {
 
 /** What does what, each key of it to be changed. */
 export const readKeys: ReadPage = (context) => {
+  if (context.isWorn) return readControllers(context);
+
   const { rebinding } = useBoard.getState();
 
   if (rebinding === null) return readAll(context);

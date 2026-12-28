@@ -5,8 +5,9 @@ import { drawsByWebGL } from "@/dogfight/drawsByWebGL";
 import { useHelmet } from "@/dogfight/hud/useHelmet";
 import { FULL_THROTTLE, PilotInput } from "@/dogfight/input/PilotInput";
 import { reverseDepth, seeAll } from "@/dogfight/vr/eyes";
-import { layOutKeys, MENU_SIZE } from "@/dogfight/vr/paintMenu";
 import { VrHands } from "@/dogfight/vr/VrHands";
+import { useBoardOnScreen } from "@/jet/cockpit/boardOnScreen";
+import type { Board } from "@/deck/board";
 
 const FRAME_SECONDS = 1 / 72;
 const QUEST =
@@ -42,6 +43,7 @@ const wearHeadset = () => {
   const act = vi.fn<(action: string) => void>();
   const onCenter = vi.fn<() => void>();
   const onMenu = vi.fn<() => void>();
+  const onShowMissile = vi.fn<() => void>();
   const onTouch = vi.fn<(side: string, isSure: boolean) => boolean>(
     () => false,
   );
@@ -53,6 +55,7 @@ const wearHeadset = () => {
     combat: { input, act, onEvent: () => () => {}, isGunFiring: false },
     onCenter,
     onMenu,
+    onShowMissile,
     onTouch,
   });
   const frame = {
@@ -68,6 +71,7 @@ const wearHeadset = () => {
     act,
     onCenter,
     onMenu,
+    onShowMissile,
     onTouch,
     pass: (frames = 1) => {
       for (let i = 0; i < frames; i += 1) {
@@ -217,6 +221,26 @@ describe("a button that is held", () => {
   });
 });
 
+describe("the button that launches", () => {
+  it("does so at once, and shows the missile only while it is held on", () => {
+    const { right, act, onShowMissile, pass } = wearHeadset();
+
+    right.press(LOWER);
+    pass();
+    expect(act.mock.calls).toEqual([["launch"]]);
+    right.press(LOWER, 0);
+    pass(60);
+    expect(onShowMissile).not.toHaveBeenCalled();
+
+    right.press(LOWER);
+    pass(60);
+    right.press(LOWER, 0);
+    pass();
+    expect(act).toHaveBeenCalledTimes(2);
+    expect(onShowMissile).toHaveBeenCalledOnce();
+  });
+});
+
 describe("a trigger by the cockpit", () => {
   it("presses what the hand is on, and fires nothing", () => {
     const { left, right, input, onTouch, pass } = wearHeadset();
@@ -238,6 +262,28 @@ describe("a trigger by the cockpit", () => {
     right.press(TRIGGER);
     pass();
     expect(input.controls.isFiring).toBe(true);
+  });
+});
+
+describe("the left trigger on nothing of the cockpit", () => {
+  it("locks, and not while a menu is up", () => {
+    const { left, act, pass } = wearHeadset();
+    const pull = () => {
+      left.press(TRIGGER);
+      pass();
+      left.press(TRIGGER, 0);
+      pass();
+    };
+
+    pull();
+    expect(act.mock.calls).toEqual([["lock"]]);
+
+    act.mockClear();
+    // Only that there is one counts
+    useBoardOnScreen.setState({ board: {} as Board });
+    pull();
+    expect(act).not.toHaveBeenCalled();
+    useBoardOnScreen.setState(useBoardOnScreen.getInitialState());
   });
 });
 
@@ -335,34 +381,6 @@ describe("the eyes of a headset", () => {
 
     expect(up).toBeCloseTo(1.2);
     expect(up * both.aspect).toBeCloseTo(1.4);
-  });
-});
-
-describe("the menu in the cockpit", () => {
-  it("keeps every key on the panel, and none over another", () => {
-    const key = { name: "", press: () => {} };
-    const boxes = layOutKeys({
-      title: "",
-      lines: [],
-      keys: [[key], [key, key, key], [key, key]],
-      foot: "",
-    });
-
-    expect(boxes).toHaveLength(6);
-    for (const [index, box] of boxes.entries()) {
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(MENU_SIZE.width);
-      expect(box.y).toBeGreaterThanOrEqual(0);
-      expect(box.y + box.height).toBeLessThanOrEqual(MENU_SIZE.height);
-
-      const next = boxes[index + 1];
-
-      if (next?.y === box.y) {
-        expect(next.x).toBeGreaterThan(box.x + box.width);
-      } else if (next) {
-        expect(next.y).toBeGreaterThan(box.y + box.height);
-      }
-    }
   });
 });
 

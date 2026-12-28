@@ -548,9 +548,8 @@ README has the protocol.
   under the thumb while one flies), stay for a moment where it ends, and go back
   to the seat. The jet is flown on meanwhile, the head stays as it was, and what
   would kill the pilot is still written. `MissileCamera` knows only of something
-  that flies, so replays can use it. Not in a headset, where a camera that flies
-  about would make its wearer sick.
-- There are two battles, chosen on the menu (`askGroups`) for ranked fights,
+  that flies, so replays can use it. A headset has `MissilePicture` instead.
+- There are two battles, chosen on the menu (`fightSteps`) for ranked fights,
   invitations and training alike. A dogfight begins within sight, in an arena of
   12 km, with fire held until the jets have passed each other. BVR, beyond visual
   range, begins 80 km apart in one of 60 km, with radar and long range missiles,
@@ -612,13 +611,22 @@ README has the protocol.
   `/v1/leaderboard`.
 - `src/dogfight/stats` only listens to the fight, as `src/stats` does to the
   hangar.
-- Flares (`Flares`), the vapour of hard turns (`WingVapour`) and all flames
-  (`Reheat`, `MissileMotors`) are aeronautic's, by the numbers of how each jet
+- Flares (`Flares`), the vapour of hard turns (`WingVapour`) all flames
+  (`Reheat`, `MissileMotors`) and the smoke of missiles (`MissileTrails`) are aeronautic's, by the numbers of how each jet
   flies (`airspeed.ts`). They keep clocks of their own, which `Theatre.pace` slows
   in a replay. The vapour is only particles on phones, for which the other is too
   much, and over one's own wings from the seat, where it would fill the picture.
   So are the blasts (`Blasts`), but in a headset, which has particles for them.
-  Guns, sparks and the smoke of missiles are `Particles`.
+  Guns and sparks are `Particles`.
+- A missile's smoke is laid along its way for as long as `isBurning` says, and as
+  much of it as its motor burns just then (`motorBurn.ts`, the numbers of
+  `crates/combat/src/missile.rs`). It stays in the air, so `MissileTrails` is what goes
+  by the jet. In a headset it is particles: `fitHeadset` leaves the
+  puffs no depth to read, by which they would show through what is before them.
+- The smoke of flares is the same puffs (`FlareSmoke`), fed with what a flare burns.
+  The smoke that `Countermeasures` itself draws is one smooth ribbon a flare, and is
+  only for a headset. Where the flares are is read from its `_burning`, which it does
+  not promise to keep: look there first when a newer one is taken.
 - What a damaged jet gives off is in `outlets.ts`: dark smoke only from a fire, a faint haze
   from an engine that is failing, pale vapour from a leaking tank, and nothing from holes.
 - A jet that is lost does not vanish: `Wreckage` breaks it into its body, its nose and
@@ -638,12 +646,17 @@ README has the protocol.
   Whoever asked for less motion stays in the seat. It is shown once, and can be
   skipped. Then the pilot is back in the seat, with the debrief on the screen.
 - The menu is on the cockpit's wide screen and nowhere else. `readBoard` writes it
-  as a `Board` (`deck/board.ts`): words and keys, and nothing drawn.
-  `boardLayout.ts` finds each its place. On the dogfight's own page, in a pause and
+  as a `Board` (`deck/board.ts`): words, keys and the names of pictures, and nothing
+  drawn. `boardLayout.ts` finds each its place, and `pages/pictures` draws the cards. On the dogfight's own page, in a pause and
   after a fight it is on the screen of the jet that flies, and the pilot looks at
   it (`HeadLook.reading`). In the hangar it is the FIGHT page: the frame posts its
   `Board`, and is told which key was pressed or what was typed. So a page of the
   menu is written once, in `board/pages`.
+- A fight is chosen one question at a time (`deck/fightSteps.ts`): against whom, how,
+  and which battle, each with two to four cards. The last answer starts it. The hangar
+  asks the same questions before its frame is there. `useStep` keeps how far one is in
+  each document, and `hearHello` hands it to a frame that opens, with a key that was
+  pressed too early.
 - Each key of it is a real button as well, out of sight (`BoardKeys`, and
   `ScreenKeys` in the hangar), for keyboards and screen readers. On a small screen
   the keys are in the middle of the screen, as large as a finger.
@@ -738,6 +751,7 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 | Rudder                          | Left stick, sideways                                     |
 | Gun                             | Right trigger                                            |
 | Launch                          | A                                                        |
+| Watch your missile              | A, held on; touch its picture to put it away             |
 | Other missile                   | B                                                        |
 | Flares, and chaff               | X; held, chaff too                                       |
 | See through the jet             | B, held                                                  |
@@ -750,8 +764,8 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 | The cockpit's switches, screens | Bring a controller to one, and pull its trigger          |
 
 - A button that does a second thing when held does its first as it is let go of,
-  but X, whose flares cannot wait. The left trigger locks by the helmet, or
-  drops the lock, when its hand is on nothing of the cockpit.
+  but X and A, whose flares and missile cannot wait. The left trigger locks by
+  the helmet, or drops the lock, when its hand is on nothing of the cockpit.
 - A guard, what it covers and the handle of the seat answer only to the left
   trigger held on them: a shot by the gun's hand can neither eject nor safe the
   master arm.
@@ -781,13 +795,19 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 - `VrVisor` is the same head-up display (`HeadUpDisplay.wear`), hung 80 m ahead of
   the head, so that both eyes read it without looking near. `Blackout` darkens the
   rim under load. The pause menu sets the helmet's three views.
+- `MissilePicture` shows the view from behind the visitor's missile on a small
+  picture that hangs left of the nose, as a camera that flies about would make its
+  wearer sick (`Combat.ridden` is null in a headset). It draws the world once
+  more, without the seat, in every third frame and only while it is up; the land
+  is then loaded for its camera too (`Ground.alsoShow`).
 - The night view cannot be a term of the composite there, which a headset does
   not draw through. `NightSight` is a sphere round the head at the distance past
   which all is outside (`OWN_METERS`), drawn after the world, tested against its
   depth and multiplied over it: one draw, and no copy of the picture. It tints the
   world green, and does not darken the sky as the page's infrared picture does.
-- In a headset the menu hangs before the seat. `pages.ts` says what the menu has at each
-  stage, `paintMenu` draws it, and `Pointers` presses its keys.
+- The menu is on the wide screen in a headset too, written larger (`WORN_ROOM`), with
+  the controllers' buttons in place of the keyboard's and without what needs the page.
+  `Pointers` presses its keys from any distance, and the visor is hidden meanwhile.
 - An effect that is laid out on the picture itself, and not in the world, has no
   eye to be laid out for: three then stops with an error. The glare of the flares
   is one, and is left out.
