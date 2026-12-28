@@ -87,10 +87,13 @@ beforeEach(() => {
   vi.stubGlobal(
     "XRRigidTransform",
     class {
-      constructor(
-        readonly position: Transform["position"],
-        readonly orientation: Quaternion,
-      ) {}
+      readonly position: Transform["position"];
+      readonly orientation: Quaternion;
+
+      constructor(position: Transform["position"], orientation: Quaternion) {
+        this.position = position;
+        this.orientation = orientation;
+      }
     },
   );
 });
