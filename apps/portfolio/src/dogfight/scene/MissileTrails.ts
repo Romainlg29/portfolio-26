@@ -6,7 +6,7 @@ import { solidScene } from "../clouds/solidScene";
 import { isInVr } from "../vr/useVr";
 import { airLight } from "./AirLight";
 import type { Amounts } from "./amounts";
-import { LENGTH_METERS } from "./MissileBodies";
+import { MISSILES } from "./MissileBodies";
 import { motorOf } from "./motorBurn";
 
 /**
@@ -110,7 +110,7 @@ export class MissileTrails extends Group {
 
     nozzle.position
       .copy(follower.velocity)
-      .setLength(-LENGTH_METERS / 2 - FLAME_METERS)
+      .setLength(-MISSILES[kind].tailMeters - FLAME_METERS)
       .add(follower.position);
     burning.seconds += seconds;
 

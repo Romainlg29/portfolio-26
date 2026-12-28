@@ -566,6 +566,9 @@ README has the protocol.
   device takes, with its gear hidden. What it has under its wings and whether its
   bay stands open come with each view: the bay is opened by the model's own clip,
   and `OtherStores` draws the stores and the racks, with what is left on them.
+- What hangs from a jet and the missiles in the air (`MissileBodies`) are the models of the
+  hangar, from `stores.glb`. `storeShapes.ts` joins each into one draw, with its colours in
+  its points and without the grain of its paint, so that one shader is enough for all.
 - Sounds outside come from their side of the pilot's head (`bearingOf`).
 - The land is all of Corsica, and jets meet over the Gulf of Porto. Its heights come inside `rules.wasm`,
   so that what is drawn is what one flies into: `Rules.readGround` for all of it,

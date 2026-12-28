@@ -3,13 +3,15 @@ import type { Flight } from "@aeronautic/core";
 import { Group, Object3D, Vector3 } from "three";
 import type { QualityTier } from "@/quality";
 import type { ShownFight } from "../combat/ShownFight";
-import { LENGTH_METERS, MOST_MISSILES, RADIUS_METERS } from "./MissileBodies";
+import { MISSILES, MOST_MISSILES } from "./MissileBodies";
 import { MotorGlints } from "./MotorGlints";
 
 /** Under full daylight a flame has to hold its own. */
 const EXPOSURE = 10;
 /** Over its smoke, which is all round it and would hide it from close by. */
 const RENDER_ORDER = 2;
+/** What all flames are made for. Each is then as wide as its nozzle. */
+const RADIUS_METERS = 0.1;
 const NOSE = new Vector3(0, 0, -1);
 const along = new Vector3();
 
@@ -49,18 +51,19 @@ export class MissileMotors extends Group {
     let count = 0;
 
     this._batch.timeScale = pace;
-    for (const { follower, isBurning } of missiles.values()) {
+    for (const { follower, isBurning, kind } of missiles.values()) {
       if (count === MOST_MISSILES) break;
       if (!isBurning) continue;
 
       const tail = this._tails[count]!;
+      const { tailMeters, nozzleMeters } = MISSILES[kind];
 
       along.copy(follower.velocity).normalize();
       tail.quaternion.setFromUnitVectors(NOSE, along);
       tail.position
         .subVectors(follower.position, own.position)
-        .addScaledVector(along, -LENGTH_METERS / 2);
-      tail.scale.setScalar(1);
+        .addScaledVector(along, -tailMeters);
+      tail.scale.setScalar(nozzleMeters / RADIUS_METERS);
       this._glints.light(count, tail.position);
       count += 1;
     }
