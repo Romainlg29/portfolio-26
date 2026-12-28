@@ -38,11 +38,9 @@ import { World } from "./scene/World";
 import { Headset } from "./vr/Headset";
 
 const CAMERA = { near: 0.05, far: 400_000, fov: 58 };
-const EXPOSURE = 0.9;
 
 const prepare = ({ renderer, camera }: RootState): void => {
   renderer.toneMapping = AgXToneMapping;
-  renderer.toneMappingExposure = EXPOSURE;
   // The theatre places it, and passes of their own draw from it at once
   camera.removeFromParent();
 };
@@ -120,10 +118,10 @@ const Pilot: FC = () => {
   const dogfight = use(loadDogfight());
   const { antialias, tier } = useQuality();
 
-  useCockpitSound(dogfight.combat);
+  useCockpitSound(dogfight);
 
   const display = useInstance(
-    () => new HeadUpDisplay(dogfight.combat),
+    () => new HeadUpDisplay(dogfight.combat, dogfight.boot),
     [dogfight],
   );
   const theatre = useInstance(() => new Theatre(dogfight), [dogfight]);

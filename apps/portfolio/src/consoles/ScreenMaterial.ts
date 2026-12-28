@@ -1,6 +1,7 @@
 import { Color, type Texture, Vector2, Vector4 } from "three";
 import { float, step, texture, uniform, uv, vec2 } from "three/tsl";
 import { MeshStandardNodeMaterial } from "three/webgpu";
+import { screenGlow } from "@/scene/leaveLight";
 
 /** The pointer's dot, as shares of the screen's width. */
 const POINTER_RADIUS = 0.0055;
@@ -41,7 +42,8 @@ export class ScreenMaterial extends MeshStandardNodeMaterial {
     this.emissiveNode = texture(page, place)
       .rgb.add(dot.add(caretDot).mul(0.8))
       .mul(this.brightness)
-      .mul(mains);
+      .mul(mains)
+      .mul(screenGlow);
   }
 
   hidePointer(): void {

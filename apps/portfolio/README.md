@@ -523,6 +523,7 @@ README has the protocol.
 | `net`     | The server's words, the line to it, and training without it                |
 | `input`   | Keys, controllers and touch, as one pair of hands                          |
 | `combat`  | One fight as the page has it, which the three below read                   |
+| `boot`    | The visor that is dark between two places, and the helmet's test of itself |
 | `ground`  | The land: its triangles, its shadows and its colours                       |
 | `replay`  | The last seconds of a fight, recorded and shown again from outside         |
 | `clips`   | A moment of a replay, made into a video to be shared                       |
@@ -728,12 +729,23 @@ README has the protocol.
 - The fight is asked for from the hangar: the "Dogfight" key at `/doors` (which
   the monitors' prompt finds as `dogfight`) sits the visitor down before the FIGHT
   page of the cockpit's wide screen. That has the frame load, out of sight, so that its
-  picture is made by the time a fight is found. Then the frame is
-  shown over the hangar, at once. The two talk by `deck/protocol.ts` only. The page says `ready` to the
-  server once it is shown, and a picture out of sight draws nothing. A phone or a
+  picture is made by the time a fight is found. Then the
+  hangar's lights go out (`hangarLight`), and the frame is shown over it once all is
+  dark but the screens and there is a picture of the fight. On the way back the lights
+  come on again. The two talk by `deck/protocol.ts` only. A picture out of sight draws nothing. A phone or a
   headset has no memory for both: it goes to the page itself, and carries what was
   asked for in the address (`?wish=`, with `bvr-` before it for BVR, and before that
-  `night-`, `storm-` or `nightStorm-`).
+  `night-`, `storm-` or `nightStorm-`), once its lights are out as well.
+- Between hangar and fight the pilot puts the helmet on (`HelmetBoot`). Its visor is
+  dark, and it tests itself for as long as the rules count down, when the jets
+  hang still. The page says `ready` to the server once it is seen and its land
+  is there, or after 8 seconds: what loads is in the dark. The sky comes as the jets fly, in 2.8
+  seconds for BVR and in 0.9 for a dogfight, with a dazzle that who asked for less
+  motion does not get. What else changes all there is to see, such as another fight
+  or the way out, goes by `HelmetBoot.leave`.
+- Dark is an exposure of nearly nothing (`leaveLight`). The materials of screens
+  and of the visor are brighter by as much (`screenGlow`), so they alone are seen. A new
+  material that shines by itself in the cockpit has to do the same.
 - Training is a whole fight in the page (`TrainingLine`): no server is needed. The playground
   is flown the same way, with a target that never shoots, or none (`crates/README.md`).
 - `Notices` subscribes the browser, which keeps it, and tells the server at each
@@ -887,7 +899,8 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 - `VrCockpit` puts the visitor's head where the pilot's is, whatever the height of
   their chair. The head is only ever moved by the visitor: no shaking, no sinking
   under load, no look at the other jet, and no replay from outside. In rough air only the
-  jet itself moves, by 1 to 2 degrees a second in a storm.
+  jet itself moves, by 1 to 2 degrees a second in a storm. The sky takes 1.8 seconds
+  or more to come through the visor, and never dazzles.
 - The scene keeps its depth reversed, and a headset hands out projections that do
   not. `eyes.ts` turns them round, and `fitHeadset` asks for depth in 32 bit
   floats, where three takes 24 bit whole numbers. Without both the land flickers.

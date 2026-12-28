@@ -28,10 +28,11 @@ const againKeys = (
           id: "again",
           name: isAlone ? "Fly again" : "Fight again",
           isMain: true,
-          press: () => {
-            dogfight.returnToLobby();
-            dogfight.ask(wish);
-          },
+          press: () =>
+            dogfight.boot.leave(() => {
+              dogfight.returnToLobby();
+              dogfight.ask(wish);
+            }),
         },
       ];
 
@@ -80,7 +81,7 @@ export const readDebrief: ReadPage = ({ dogfight, isWorn }) => {
   const back: LiveKey = {
     id: "back",
     name: "Menu",
-    press: () => dogfight.returnToLobby(),
+    press: () => dogfight.boot.leave(() => dogfight.returnToLobby()),
   };
 
   if (!result) {

@@ -112,9 +112,14 @@ export class Ground extends Object3D {
 
   /** Whether all is there that was to be seen at first. */
   get isReady(): boolean {
-    this._isReady ||= this._tileset.ready && !this._tileset.loading;
+    this._isReady ||= !this.isLoading;
 
     return this._isReady;
+  }
+
+  /** Whether some of what is to be seen now is still on its way. */
+  get isLoading(): boolean {
+    return !this._tileset.ready || this._tileset.loading;
   }
 
   /** Has it be fine for a second camera too, or for none any more. */

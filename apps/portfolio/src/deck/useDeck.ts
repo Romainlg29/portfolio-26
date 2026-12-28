@@ -1,11 +1,18 @@
 import { create } from "zustand";
 import type { Wish } from "@/dogfight/combat/useDogfight";
+import { useLook } from "@/camera/look";
 import { isHeadset } from "@/quality/isHeadset";
-import { readPage, showPage } from "@/jet/cockpit/useCockpit";
+import { readPage, showPage, useCockpit } from "@/jet/cockpit/useCockpit";
 import { act, usePower } from "@/jet/power";
 import { navigate } from "@/router";
 import { CANCEL, wishOn } from "./fightSteps";
 import type { Heard } from "./board";
+import {
+  hangarLight,
+  LIGHTS_OUT_SECONDS,
+  turnLightsOff,
+  turnLightsOn,
+} from "./hangarLight";
 import {
   type FrameStatus,
   type FrameView,
@@ -30,6 +37,8 @@ type Deck = {
   /** A key that was pressed before the frame was there to hear of it */
   missed: string | null;
   send: ((message: HangarMessage) => void) | null;
+  /** Whether the hangar goes dark, or is, for the visitor to be taken away */
+  isLeaving: boolean;
 };
 
 const EMPTY: Deck = {
@@ -39,6 +48,7 @@ const EMPTY: Deck = {
   asked: null,
   missed: null,
   send: null,
+  isLeaving: false,
 };
 
 export const useDeck = create<Deck>()(() => EMPTY);
@@ -50,10 +60,37 @@ export const useDeck = create<Deck>()(() => EMPTY);
 export const canEmbed = (): boolean =>
   !matchMedia("(pointer: coarse)").matches && !isHeadset();
 
+let untilDark: ReturnType<typeof setTimeout> | undefined;
+
+/** Has the lights go out, and then takes the visitor out of the hangar. */
+const leaveInTheDark = (leave: () => void): void => {
+  if (useDeck.getState().isLeaving) return;
+
+  useDeck.setState({ isLeaving: true });
+  // The pilot sits up, as in the jet that flies
+  useCockpit.setState({ isReading: false });
+  useLook.getState().lookAhead();
+  turnLightsOff();
+  untilDark = setTimeout(() => {
+    untilDark = undefined;
+    leave();
+  }, LIGHTS_OUT_SECONDS * 1000);
+};
+
+/** Has the lights come on again, whether anybody has left or not. */
+export const stayInHangar = (): void => {
+  clearTimeout(untilDark);
+  untilDark = undefined;
+  useDeck.setState({ isLeaving: false });
+  turnLightsOn();
+};
+
 const goToPage = (wish?: Wish): void => {
   const word = wish ? writeWish(wish) : null;
 
-  location.assign(word === null ? PAGE : `${PAGE}?wish=${word}`);
+  leaveInTheDark(() =>
+    location.assign(word === null ? PAGE : `${PAGE}?wish=${word}`),
+  );
 };
 
 /** Lost on a frame that does not listen yet: its hello is answered in full. */
@@ -63,6 +100,18 @@ const tell = (message: HangarMessage): void =>
 const show = (view: FrameView): void => {
   useDeck.setState({ view });
   tell({ type: "view", view });
+};
+
+/** Goes over to the fight, once the hangar is dark and there is a picture of it. */
+const enterFight = (): void => {
+  const { isLeaving, status } = useDeck.getState();
+  const isDark = isLeaving && untilDark === undefined;
+
+  if (!isDark || status?.stage !== "fight" || !status.isReady) return;
+
+  // It is not drawn from here on: a slow one would be left in half light
+  hangarLight.cutTo(0);
+  show("flight");
 };
 
 /** Has the dogfight get ready, out of sight. */
@@ -127,6 +176,9 @@ const takeStep = (step: Step): void => {
 
 /** Presses a key of the menu that the jet's screen shows. */
 export const pressBoard = (id: string): void => {
+  // Nobody is there to press it any more
+  if (useDeck.getState().isLeaving) return;
+
   const wish = wishOn(id);
   const step = stepOn(id);
 
@@ -163,11 +215,12 @@ export const waitsForServer = ({ asked, status }: Deck): boolean => {
  * stands, and what is still to be met.
  */
 export const hearHello = (send: (message: HangarMessage) => void): void => {
-  const { view, asked, status, missed } = useDeck.getState();
+  const { view, asked, status, missed, isLeaving } = useDeck.getState();
   const wish = asked ?? status?.wish ?? null;
   useDeck.setState({ send, status: null, asked: wish, missed: null });
   // A fight that was flown is gone with the page before
   show("rest");
+  if (isLeaving) stayInHangar();
   if (view === "flight") showMenu();
   if (wish) tell({ type: "ask", wish });
   tell({ type: "press", id: stepKeyId(useStep.getState().step) });
@@ -176,7 +229,7 @@ export const hearHello = (send: (message: HangarMessage) => void): void => {
 
 /** Takes in what the frame says, and moves between hangar and fight by it. */
 export const hearStatus = (status: FrameStatus): void => {
-  const { view, asked } = useDeck.getState();
+  const { view, asked, isLeaving } = useDeck.getState();
   // From here on the frame says itself what is waited for
   const isHeard =
     status.wish !== null || status.refusal !== null || status.stage === "fight";
@@ -184,10 +237,12 @@ export const hearStatus = (status: FrameStatus): void => {
   useDeck.setState({ status, asked: isHeard ? null : asked });
 
   if (status.stage === "fight" && view !== "flight") {
-    show("flight");
-  } else if (status.stage === "lobby" && view === "flight") {
+    leaveInTheDark(enterFight);
+    enterFight();
+  } else if (status.stage === "lobby" && (view === "flight" || isLeaving)) {
     show("rest");
     showMenu();
+    stayInHangar();
   }
 };
 
@@ -197,8 +252,13 @@ export const dropDeck = (): void => {
   const isWanted =
     view !== "rest" || asked !== null || (status?.wish ?? null) !== null;
 
-  useDeck.setState(EMPTY);
-  if (isWanted) location.assign(PAGE);
+  if (isWanted) {
+    useDeck.setState(EMPTY);
+    location.assign(PAGE);
+  } else resetDeck();
 };
 
-export const resetDeck = (): void => useDeck.setState(EMPTY);
+export const resetDeck = (): void => {
+  useDeck.setState(EMPTY);
+  stayInHangar();
+};

@@ -62,6 +62,22 @@ const Frame: FC = () => {
   );
 };
 
+/** Says on the page that its lights are out, for the styles. */
+const useDarkMark = (): void => {
+  const isLeaving = useDeck((state) => state.isLeaving);
+
+  useEffect(() => {
+    if (!isLeaving) return;
+
+    document.documentElement.dataset.dark = "";
+
+    return () => void delete document.documentElement.dataset.dark;
+  }, [isLeaving]);
+};
+
 /** The dogfight in a frame over the hangar, once it has been asked for. */
-export const DogfightDeck: FC = () =>
-  useDeck((state) => state.isLoaded) ? <Frame /> : null;
+export const DogfightDeck: FC = () => {
+  useDarkMark();
+
+  return useDeck((state) => state.isLoaded) ? <Frame /> : null;
+};

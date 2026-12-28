@@ -15,6 +15,7 @@ import {
 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { ScreenMaterial } from "@/consoles/ScreenMaterial";
+import { screenGlow } from "@/scene/leaveLight";
 
 const LUMINANCE = vec3(0.2126, 0.7152, 0.0722);
 const NO_PICTURE = new RenderTarget(1, 1);
@@ -72,7 +73,7 @@ export class SensorGlass extends ScreenMaterial {
       .mul(smoothstep(float(BLACK), float(DRAWN), drawn).oneMinus());
 
     this.emissiveNode = (this.emissiveNode as Node<"vec3">).add(
-      vec3(light).mul(share).mul(this.brightness),
+      vec3(light).mul(share).mul(this.brightness).mul(screenGlow),
     );
   }
 }

@@ -18,6 +18,10 @@ import { playBurst } from "./playBurst";
 import { runningOf } from "./runningOf";
 
 const VOLUME = 0.5;
+/** What is heard of it behind a dark visor. */
+const QUIET = 0.3;
+/** One part of the helmet has passed its test. */
+const PASSED = { hertz: 1560, seconds: 0.05, level: 0.16 } as const;
 /** How soon what is heard follows what is flown. */
 const GLIDE_SECONDS = 0.08;
 
@@ -202,8 +206,11 @@ export class CockpitSound {
     });
   }
 
-  /** Follows the fight, once a frame. */
-  follow(combat: Combat, isHeard: boolean): void {
+  /**
+   * Follows the fight, once a frame.
+   * @param light How much the visor lets through: behind a dark one it is quiet
+   */
+  follow(combat: Combat, isHeard: boolean, light = 1): void {
     const { own, view, isGunFiring } = combat;
     const speedShare = Math.min(own.velocity.length() / LOUDEST_SPEED, 1.4);
     const load = Math.max(own.loadFactor - 1, 0);
@@ -212,7 +219,10 @@ export class CockpitSound {
     const seconds = now - this._followedAt;
 
     this._followedAt = now;
-    this._glide(this._output.gain, isHeard ? VOLUME : 0);
+    this._glide(
+      this._output.gain,
+      isHeard ? VOLUME * (QUIET + (1 - QUIET) * light) : 0,
+    );
     this._run(combat);
     this._glide(this._rumble.level.gain, rumbleOf(combat, speedShare));
     this._glide(
@@ -228,6 +238,11 @@ export class CockpitSound {
     this._alert(combat, isHeard, seconds);
     this._breathe(combat, isLive, seconds);
     if (isLive) this._roll(combat);
+  }
+
+  /** Says that a part of the helmet works. */
+  passTest(): void {
+    this._ring(PASSED.hertz, PASSED);
   }
 
   /** Makes what happened heard. */

@@ -1,6 +1,12 @@
 import type { Painter } from "@/consoles";
 import type { Board, BoardKey } from "@/deck/board";
-import { CALLING, LOBBY_TABS, readStep, tabKeyOf } from "@/deck/fightSteps";
+import {
+  CALLING,
+  LEAVING,
+  LOBBY_TABS,
+  readStep,
+  tabKeyOf,
+} from "@/deck/fightSteps";
 import {
   LEAVE_MENU,
   pressBoard,
@@ -54,7 +60,12 @@ const firstBoard = (): Board => {
 };
 
 const readBoard = (): Board => {
-  const board = useDeck.getState().status?.board ?? firstBoard();
+  const { isLeaving, status } = useDeck.getState();
+
+  // There is no way back from here
+  if (isLeaving) return { ...EMPTY, ...LEAVING };
+
+  const board = status?.board ?? firstBoard();
 
   return { ...board, back: board.back ?? LEAVE };
 };

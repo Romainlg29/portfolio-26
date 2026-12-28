@@ -13,6 +13,12 @@
   color-scheme: dark;
 }
 
+/* Both are dark but for their screens: these go over into one another. Back in
+   the hangar it is gone at once, as its own picture is */
+.deck[data-view="flight"] {
+  transition: opacity 260ms ease-out;
+}
+
 .deck[data-view="rest"] {
   opacity: 0;
   pointer-events: none;
@@ -20,4 +26,14 @@
 
 [data-deck="flight"] .overlay {
   visibility: hidden;
+}
+
+/* What is written over the hangar goes out with its lights */
+:is(.overlay, .cockpit-hint, .control-label) {
+  transition: opacity 400ms;
+}
+
+[data-dark] :is(.overlay, .cockpit-hint, .control-label) {
+  opacity: 0;
+  pointer-events: none;
 }

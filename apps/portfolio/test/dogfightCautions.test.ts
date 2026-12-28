@@ -225,6 +225,7 @@ const visorOf = (combat: Combat): readonly string[] => {
     situation: readSituation(combat, view),
     isAside: false,
     isMarking: true,
+    markShare: 1,
     isCalm: true,
   });
   paintCautions(scope, view, true);
