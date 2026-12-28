@@ -1,7 +1,8 @@
 //! What a missile may be launched at. A lock builds by itself on a jet that the chosen
-//! missile's sensor has, anywhere in its cone and however near: boresight. Or the pilot
+//! missile's sensor has, anywhere that it covers and however near: boresight. For heat that
+//! is all round the jet, by the cameras of the DAS. Or the pilot
 //! looks at the jet and takes it with the helmet, and then it holds at any range, for as
-//! long as radar or infrared has it. Whether a missile gets there is asked at the launch.
+//! long as radar, infrared or DAS has it. Whether a missile gets there is asked at the launch.
 use crate::fight::{Combatant, Fight, LOCK_LOSS, STEP_SECONDS, Side};
 use crate::jet::{Controls, Jet};
 use crate::missile::Traits;
@@ -59,8 +60,9 @@ impl Combatant {
         }
 
         let meters = self.jet.position.distance(other.position);
+        let off_nose = self.jet.nose().angle_between(other.position - self.jet.position);
 
-        if meters < traits.least_meters {
+        if meters < traits.least_meters_at(off_nose) {
             Some(LaunchRefusal::TooClose)
         } else if meters >= traits.most_meters {
             Some(LaunchRefusal::TooFar)
@@ -105,7 +107,7 @@ impl Combatant {
         let change = if is_held { step } else { -step * LOCK_LOSS };
         self.lock = (self.lock + change).clamp(0.0, 1.0);
 
-        if self.lock == 0.0 && !self.sight.radar && !self.sight.infrared {
+        if self.lock == 0.0 && !self.sight.may_lock() {
             self.is_helmet_locked = false;
         }
     }
@@ -123,9 +125,9 @@ impl Combatant {
 
 impl Fight {
     /// The pilot presses the helmet lock while looking `look`, along the world's axes: it
-    /// takes what radar or infrared has in the helmet's circle. With nothing there but what
-    /// it has taken already, it drops that. Without a direction it looks along the nose. One
-    /// that is none, as with a zero or an infinity in it, does nothing.
+    /// takes what radar, infrared or DAS has in the helmet's circle. With nothing there but
+    /// what it has taken already, it drops that. Without a direction it looks along the nose.
+    /// One that is none, as with a zero or an infinity in it, does nothing.
     pub fn helmet_lock(&mut self, side: Side, look: Option<[f32; 3]>) {
         // Rounded as a recording holds it, so that it flies the same again
         let whole = match look.map(|look| Vec3::from_array(look).try_normalize()) {
@@ -167,7 +169,7 @@ impl Fight {
         combatant.is_helmet_locked = true;
     }
 
-    /// The one nearest to where the pilot looks, of those that radar or infrared has in
+    /// The one nearest to where the pilot looks, of those that radar, infrared or DAS has in
     /// the helmet's circle.
     fn enemy_in_circle(&self, side: Side, look: [i32; 3]) -> Option<Side> {
         let you = &self.combatants[side as usize];
@@ -180,8 +182,7 @@ impl Fight {
                 let sight = you.sights[*enemy as usize];
                 let place = self.combatants[*enemy as usize].jet.position;
 
-                (sight.radar || sight.infrared)
-                    && is_within(you.jet.position, look, place, tuning::HELMET_REACH_RADIANS)
+                sight.may_lock() && is_within(you.jet.position, look, place, tuning::HELMET_REACH_RADIANS)
             })
             .max_by(|one, two| {
                 let [one, two] = [*one, *two].map(|enemy| way(enemy).normalize_or_zero().dot(look));
@@ -378,7 +379,7 @@ mod tests {
     #[test]
     fn the_nose_locks_all_over_the_sensors_cone_however_near() {
         for (is_short_range, sensor, edge) in
-            [(false, LockSensor::Radar, 68.0), (true, LockSensor::Infrared, 73.0)]
+            [(false, LockSensor::Radar, 68.0), (true, LockSensor::Infrared, 180.0)]
         {
             for (meters, degrees) in
                 [(150.0, 0.0), (150.0, edge), (500.0, -edge), (1_000.0, edge), (4_000.0, -edge)]
@@ -392,14 +393,71 @@ mod tests {
                 let wanted = Some((LockBy::Boresight, sensor, true));
                 assert_eq!(lock_on(&fight), wanted, "{meters} m, {degrees} degrees");
             }
-
-            let mut fight = chasing(1_000.0, edge + 8.0);
-            if is_short_range {
-                short_range(&mut fight);
-            }
-            hold(&mut fight, 1_000.0, edge + 8.0, 2.0);
-            assert_eq!(lock_on(&fight), None, "outside of what {sensor:?} covers");
         }
+
+        let mut fight = chasing(1_000.0, 76.0);
+        hold(&mut fight, 1_000.0, 76.0, 2.0);
+        assert_eq!(lock_on(&fight), None, "outside of what the radar covers");
+    }
+
+    /// Launched at one that hunts the jet from behind, or flies beside it.
+    #[test]
+    fn a_short_range_missile_gets_to_who_is_beside_or_behind() {
+        for (meters, degrees) in
+            [(400.0, 90.0), (1_100.0, 120.0), (1_800.0, 150.0), (3_000.0, 180.0), (5_000.0, 180.0)]
+        {
+            let mut fight = chasing(meters, degrees);
+            short_range(&mut fight);
+            hold(&mut fight, meters, degrees, 1.0);
+            assert!(!fight.combatants[0].sight.infrared && fight.combatants[0].sight.das);
+            assert_eq!(fight.launch_refusal(Side::One), None);
+            fight.launch(Side::One);
+            run(&mut fight, 12.0);
+
+            let events = fight.take_events(Side::One);
+            let has_hit = |event: &Event| matches!(event, Event::MissileEnded { has_hit: true, .. });
+            assert!(events.iter().any(has_hit), "{meters} m, {degrees} degrees: {events:?}");
+        }
+    }
+
+    #[test]
+    fn the_helmet_takes_what_is_behind_and_the_missile_gets_there() {
+        let mut fight = chasing(3_500.0, 170.0);
+        short_range(&mut fight);
+        let look = towards(&fight);
+        press(&mut fight, look);
+        hold(&mut fight, 3_500.0, 170.0, 1.0);
+        assert_eq!(lock_on(&fight), Some((LockBy::Helmet, LockSensor::Infrared, true)));
+        fight.launch(Side::One);
+        run(&mut fight, 12.0);
+
+        let events = fight.take_events(Side::One);
+        let has_hit = |event: &Event| matches!(event, Event::MissileEnded { has_hit: true, .. });
+        assert!(events.iter().any(has_hit), "{events:?}");
+    }
+
+    /// It would still be turning round as the other jet flew past it.
+    #[test]
+    fn launches_at_nothing_close_behind() {
+        let mut fight = chasing(1_500.0, 180.0);
+        short_range(&mut fight);
+        hold(&mut fight, 1_500.0, 180.0, 1.0);
+        assert_eq!(lock_on(&fight), Some((LockBy::Boresight, LockSensor::Infrared, true)));
+        assert_eq!(fight.launch_refusal(Side::One), Some(LaunchRefusal::TooClose));
+
+        hold(&mut fight, 1_500.0, 60.0, STEP_SECONDS * 1.5);
+        assert_eq!(fight.launch_refusal(Side::One), None, "beside the nose it is not");
+    }
+
+    #[test]
+    fn locks_nothing_behind_once_the_cameras_are_lost() {
+        let mut fight = chasing(2_000.0, 180.0);
+        short_range(&mut fight);
+        fight.combatants[0].jet.airframe.wear_system(crate::airframe::System::Avionics, 1.0);
+        hold(&mut fight, 2_000.0, 180.0, 1.0);
+
+        assert_eq!(lock_on(&fight), None);
+        assert_eq!(fight.launch_refusal(Side::One), Some(LaunchRefusal::NoHeat));
     }
 
     #[test]
@@ -458,9 +516,9 @@ mod tests {
     fn says_why_a_locked_jet_cannot_be_launched_at() {
         for (meters, degrees, refusal) in [
             (200.0, 10.0, LaunchRefusal::TooClose),
-            (6_000.0, 10.0, LaunchRefusal::TooFar),
-            (2_000.0, 72.0, LaunchRefusal::OffAxis),
-            (2_000.0, 85.0, LaunchRefusal::NoHeat),
+            (36_000.0, 10.0, LaunchRefusal::TooFar),
+            // Out of the cameras' reach, which see less far than what looks ahead
+            (30_000.0, 120.0, LaunchRefusal::NoHeat),
         ] {
             let mut fight = chasing(2_000.0, 30.0);
             short_range(&mut fight);
@@ -494,11 +552,11 @@ mod tests {
         press(&mut fight, look);
         hold(&mut fight, 3_000.0, 20.0, 2.0);
 
-        // Behind: a blink that it outlasts
-        hold(&mut fight, 3_000.0, 180.0, 0.5);
+        // Behind, too far for its cameras: a blink that it outlasts
+        hold(&mut fight, 60_000.0, 180.0, 0.5);
         assert!(fight.combatants[0].is_helmet_locked);
 
-        hold(&mut fight, 3_000.0, 180.0, 1.0);
+        hold(&mut fight, 60_000.0, 180.0, 1.0);
         assert_eq!(lock_on(&fight), None);
     }
 

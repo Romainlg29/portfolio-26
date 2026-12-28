@@ -22,7 +22,7 @@ import { takeSeat } from "@/jet/cockpit/seat";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the launch zone", () => {
-  const BOTH = { radar: true, infrared: true };
+  const BOTH = { radar: true, infrared: true, das: true };
   const reach = { mostMeters: 40_000, noEscapeMeters: 18_000 };
   const launchAt = (meters: number | null, offNose = 0, sensors = BOTH) =>
     launchOf("aam_long_range", { meters, sensors, reach }, offNose);
@@ -33,7 +33,7 @@ describe("the launch zone", () => {
     expect(launchAt(80_000).refusal).toBe("TOO FAR");
     expect(launchAt(20_000, 1).refusal).toBeNull();
     expect(launchAt(20_000, 1.1).refusal).toBe("OFF AXIS");
-    expect(launchAt(20_000, 0, { radar: false, infrared: true }).refusal).toBe(
+    expect(launchAt(20_000, 0, { ...BOTH, radar: false }).refusal).toBe(
       "NO RADAR",
     );
   });
@@ -75,13 +75,28 @@ describe("the launch zone", () => {
       zoneFor(reach),
     );
   });
+});
+
+describe("the launch zone of a missile that goes by heat", () => {
+  const BOTH = { radar: true, infrared: true, das: true };
+  const reach = { mostMeters: 40_000, noEscapeMeters: 18_000 };
 
   it("goes by the missile that is chosen", () => {
     const heat = (sensors: typeof BOTH) =>
       launchOf("aam_short_range", { meters: 900, sensors, reach }, 0.8).refusal;
 
-    expect(heat({ radar: false, infrared: true })).toBeNull();
-    expect(heat({ radar: true, infrared: false })).toBe("NO HEAT");
+    expect(heat({ radar: false, infrared: true, das: false })).toBeNull();
+    expect(heat({ radar: true, infrared: false, das: false })).toBe("NO HEAT");
+  });
+
+  it("lets a missile that goes by heat go for what the cameras see behind", () => {
+    const sensors = { radar: false, infrared: false, das: true };
+    const behind = (meters: number) =>
+      launchOf("aam_short_range", { meters, sensors, reach }, Math.PI).refusal;
+
+    expect(behind(3000)).toBeNull();
+    expect(behind(1500)).toBe("TOO CLOSE");
+    expect(behind(36_000)).toBe("TOO FAR");
   });
 });
 
@@ -169,7 +184,11 @@ describe("what the display is told of others", () => {
 
     expect(target?.towards.x).toBe(2000);
     expect(target?.ageSeconds).toBe(4);
-    expect(target?.sensors).toEqual({ radar: false, infrared: false });
+    expect(target?.sensors).toEqual({
+      radar: false,
+      infrared: false,
+      das: false,
+    });
   });
 
   it("has no target that the sensors do not have", () => {
