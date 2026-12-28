@@ -13,6 +13,8 @@ SEAM_CELLS = 20
 SINKS_WITHIN_METERS = 500
 # Nor is there any past Corsica's own: Capraia, off Cap Corse, is on no French photograph
 REACHES_METERS = 116_000
+# Water smaller than this is a field or an airfield as low as the sea, and not a lagoon
+LEAST_WATER_SQUARE_METERS = 1_000_000
 
 
 def _smooth(share):
@@ -25,6 +27,18 @@ def _to_steps(meters):
     return numpy.where(meters < 1, SEABED, numpy.maximum(numpy.round(meters / STEP_METERS), 1)).astype(int)
 
 
+def _dry(steps, square):
+    """The low fields behind the shore as land, which the sea would otherwise show through."""
+    sea = steps < 0
+    around = numpy.ones((3, 3))
+    # What hangs on the sea by a ditch only is none of it
+    parts, _ = ndimage.label(ndimage.binary_opening(sea, around, border_value=1))
+    is_water = numpy.bincount(parts.ravel()) * square.cell_meters**2 >= LEAST_WATER_SQUARE_METERS
+    is_water[0] = False
+    water = ndimage.binary_dilation(is_water[parts], around, iterations=2)
+    return numpy.where(sea & ~water, 1, steps)
+
+
 def far_steps(meters, square):
     """The whole island, with nothing but the sea at the square's edges."""
     index = numpy.arange(square.cells + 1)
@@ -32,7 +46,7 @@ def far_steps(meters, square):
     to_edge = numpy.minimum(to_edge[:, None], to_edge[None, :])
     away = numpy.hypot(*numpy.meshgrid(*[index * square.cell_meters - square.half_meters] * 2))
     share = _smooth(to_edge / SINKS_WITHIN_METERS) * _smooth((REACHES_METERS - away) / SINKS_WITHIN_METERS)
-    return _to_steps(meters * share)
+    return _dry(_to_steps(meters * share), square)
 
 
 def near_steps(meters, square, around, around_square):
@@ -43,7 +57,7 @@ def near_steps(meters, square, around, around_square):
     index = numpy.arange(square.cells + 1)
     to_edge = numpy.minimum(index, square.cells - index)
     share = _smooth(numpy.minimum(to_edge[:, None], to_edge[None, :]) / SEAM_CELLS)
-    return numpy.round(coarse + (_to_steps(meters) - coarse) * share).astype(int)
+    return numpy.round(coarse + (_dry(_to_steps(meters), square) - coarse) * share).astype(int)
 
 
 def _write_number(number, file):
