@@ -108,19 +108,23 @@ export const paintLoad = (
   );
 };
 
-/** Every place on a drawing of the jet, and beside it what can hang there. */
+/** The jet with all that hangs on it, or what can hang on the place chosen. */
 export const storesPage: Page = {
-  tiles: () => [...placeTiles(), ...choiceTiles()],
+  tiles: () => {
+    const { hardpoint } = useCockpit.getState();
+
+    return hardpoint === null ? placeTiles() : choiceTiles(hardpoint);
+  },
   paint: (painter) => {
     const { hardpoint } = useCockpit.getState();
     const { assignment, arePylonsFitted } = useLoadout.getState();
     const { massKilograms, isStealth } = summarize(assignment, arePylonsFitted);
 
-    paintPlan(painter);
+    if (hardpoint === null) paintPlan(painter);
     painter.text(
       hardpoint === null
-        ? "Take a whole load, or press a place on the jet."
-        : `${hardpointOf(hardpoint).name}: what is to hang there?`,
+        ? "Press a place on the jet"
+        : hardpointOf(hardpoint).name,
       HINT.x,
       HINT.y,
       { size: 12 },

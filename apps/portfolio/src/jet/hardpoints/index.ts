@@ -26,7 +26,6 @@ export {
   readLoad,
   stationsOf,
 } from "./loads";
-export { type Preset, presetOf, presets } from "./presets";
 export {
   PYLON,
   PYLON_MASS_KILOGRAMS,
@@ -36,3 +35,4 @@ export {
   stores,
 } from "./storeKinds";
 export { useLoadout } from "./useLoadout";
+export { presets } from "./presets";

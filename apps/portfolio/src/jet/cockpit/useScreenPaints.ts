@@ -31,6 +31,7 @@ const isShownOtherwise = (
   state.smallPage !== before.smallPage ||
   state.mapRangeMeters !== before.mapRangeMeters ||
   state.hardpoint !== before.hardpoint ||
+  state.isByHand !== before.isByHand ||
   state.switchedOn !== before.switchedOn ||
   state.message !== before.message ||
   (KNOB_PAGES.has(state.page) && state.knobs !== before.knobs);
