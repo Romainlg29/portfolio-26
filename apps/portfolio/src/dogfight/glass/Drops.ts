@@ -37,7 +37,7 @@ const RUN_HEAD = 0.8;
 const BENDS = 1.1;
 /** The land and the sea, as dim as they are in a drop. */
 const LAND = vec3(0.1, 0.14, 0.17);
-const CLOUD = vec3(0.72, 0.77, 0.83);
+const CLOUD = vec3(0.42, 0.45, 0.49);
 /** What drops too fine to be seen take of the view. */
 const FILM = 0.06;
 
