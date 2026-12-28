@@ -9,7 +9,7 @@ import { glideJet } from "./glide";
 import { NOBODY, ReplayedFight } from "./ReplayedFight";
 
 /** As the rules record: every fourth step of sixty a second. */
-const FRAMES_A_SECOND = 15;
+export const FRAMES_A_SECOND = 15;
 
 /**
  * A recording of a whole flight, at one moment of it. Only the two frames round

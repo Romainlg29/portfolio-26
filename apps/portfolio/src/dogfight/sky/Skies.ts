@@ -3,7 +3,7 @@ import type { WebGPURenderer } from "three/webgpu";
 import { isCalm } from "@/scene/isCalm";
 import { SKIES } from "../net/messages";
 import type { Theatre } from "../replay/Theatre";
-import { useHelmet } from "../hud/useHelmet";
+import { isThermalShown } from "../replay/shownViews";
 import { breathe, glareShare } from "../scene/air";
 import { AirLight } from "../scene/AirLight";
 import { suitSight } from "../scene/sight";
@@ -68,7 +68,7 @@ export class Skies extends Group {
     const step = Math.round(storm * LIGHT_STEPS);
 
     // The moon and the stars give light, and no warmth
-    if (isDark(sky) && useHelmet.getState().isThermalView) {
+    if (isDark(sky) && isThermalShown()) {
       air.stars = 0;
       glareShare.value = 0;
     } else glareShare.value = 1;

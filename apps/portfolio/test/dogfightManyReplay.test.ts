@@ -179,7 +179,8 @@ describe("the replay of a fight among many", () => {
     expect(followed()).toBe("own");
     expect(film.subject).toBe(film.own);
 
-    play(film, 2);
+    // It went by slower round the loss
+    play(film, 5);
     expect(followed()).toBe("jet3");
     expect(film.subject).toBe(film.jet3);
   });
@@ -193,6 +194,19 @@ describe("the replay of a fight among many", () => {
     film.seek(5);
     expect(followed()).toBe("own");
     expect(film.own.isSeen).toBe(true);
+  });
+
+  it("looks for nobody who was lost before the moment it is taken to", () => {
+    const { film } = open("two");
+
+    film.seek(19);
+    play(film, 5);
+    expect(film.victim).toBe(film.jet3);
+
+    film.seek(21);
+    film.advance(FRAME);
+    expect(film.victim).not.toBe(film.jet3);
+    expect(film.victim.isSeen).toBe(true);
   });
 
   it("goes round the others that still fly", () => {
@@ -218,7 +232,7 @@ describe("the replay of a fight among many", () => {
     expect(film.jet4.isSeen).toBe(false);
     expect(film.victim).toBe(film.jet4);
     expect(film.shooter).toBe(film.own);
-    play(film, 5);
+    play(film, 8);
     expect(useFlightReplay.getState().isPlaying).toBe(false);
   });
 });

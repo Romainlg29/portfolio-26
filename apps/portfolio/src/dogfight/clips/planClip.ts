@@ -1,3 +1,6 @@
+import { paceRound } from "../replay/slowMotion";
+import type { Section } from "../replay/useFlightReplay";
+
 /** What a clip shows of a flight, in seconds from the flight's start. */
 export type ClipPlan = {
   fromSeconds: number;
@@ -16,10 +19,8 @@ const AROUND_SECONDS = 5;
 const EARLY_SECONDS = 10;
 const LATE_SECONDS = 1;
 
-/** Slower round the moment itself, as in the replay of an end. */
-const SLOW_FROM_SECONDS = -0.9;
-const SLOW_UNTIL_SECONDS = 0.7;
-const SLOW_PACE = 0.35;
+/** A longer one takes a phone's memory, and nobody's patience. */
+export const LONGEST_CLIP_SECONDS = 60;
 
 const nearTo = (seconds: number, kills: readonly number[]): number | null => {
   const apartFrom = (kill: number): number => Math.abs(kill - seconds);
@@ -73,12 +74,20 @@ export const planClip = (
  * How fast the flight goes by in the clip.
  * @hot
  */
-export const paceAt = (seconds: number, { killSeconds }: ClipPlan): number => {
-  if (killSeconds === null) return 1;
+export const paceAt = (seconds: number, { killSeconds }: ClipPlan): number =>
+  killSeconds === null ? 1 : paceRound(seconds - killSeconds);
 
-  const since = seconds - killSeconds;
+/** What the visitor marked themselves, from its start if it is too long. */
+export const planSection = (
+  { fromSeconds, untilSeconds }: Section,
+  kills: readonly number[],
+): ClipPlan => {
+  const until = Math.min(untilSeconds, fromSeconds + LONGEST_CLIP_SECONDS);
 
-  return since > SLOW_FROM_SECONDS && since < SLOW_UNTIL_SECONDS
-    ? SLOW_PACE
-    : 1;
+  return {
+    fromSeconds,
+    untilSeconds: until,
+    killSeconds:
+      kills.findLast((kill) => kill >= fromSeconds && kill <= until) ?? null,
+  };
 };

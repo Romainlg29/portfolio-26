@@ -19,8 +19,12 @@ const header = z.object({
       z.object({
         type: z.string(),
         missile: z.optional(z.number()),
+        weapon: z.optional(z.string()),
+        hasHit: z.optional(z.boolean()),
         /** Who did it, or who hit the one last that is lost */
         by: z.optional(z.nullable(side)),
+        /** Whom it was done to */
+        on: z.optional(side),
         /** Who is lost, among many */
         side: z.optional(side),
       }),

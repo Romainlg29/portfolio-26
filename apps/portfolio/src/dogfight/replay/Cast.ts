@@ -72,16 +72,19 @@ export class Cast {
   choose(who: Who, seconds: number): void {
     this._chosen = who;
     if (!this._isLost(who, seconds)) this._jet = who;
+    this._look();
   }
 
   /** Follows a jet for the moment. */
   goTo(who: Who): void {
     this._jet = who;
+    this._look();
   }
 
   /** Whose missile is followed from now on. */
   chooseLauncher(who: Who): void {
     this._launcher = who;
+    this._look();
   }
 
   /** After a jump to another moment. */

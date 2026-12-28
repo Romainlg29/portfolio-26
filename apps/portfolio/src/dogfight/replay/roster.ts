@@ -3,13 +3,13 @@ import type { ListedFlight } from "../flights/flight";
 import type { FlightHeader } from "../flights/readHeader";
 import { type Side, SIDES } from "../net/messages";
 
-const STEPS_PER_SECOND = 60;
+export type Team = "own" | "friend" | "foe";
 
 /** A jet of a flight that is shown again, by the seat that it is drawn in. */
 export type FilmedJet = {
   who: Who;
   callsign: string;
-  team: "own" | "friend" | "foe";
+  team: Team;
 };
 
 /** Among many, a jet that was lost while others flew on. */
@@ -55,21 +55,3 @@ export const rosterOf = (
 
   return header.rangeHasTargets === false ? jets.slice(0, 1) : jets;
 };
-
-/** Who was lost on the way, in the order that it happened. */
-export const lossesOf = (
-  { events }: Pick<FlightHeader, "events">,
-  side: Side,
-  startSeconds: number,
-): readonly Loss[] =>
-  events.flatMap(([step, event]) =>
-    event.type === "downed" && event.side !== undefined
-      ? [
-          {
-            seconds: step / STEPS_PER_SECOND - startSeconds,
-            who: seatOf(event.side, side),
-            by: event.by ? seatOf(event.by, side) : null,
-          },
-        ]
-      : [],
-  );

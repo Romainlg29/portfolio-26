@@ -19,7 +19,7 @@ import { Replay } from "./Replay";
 import { ReplayCamera } from "./ReplayCamera";
 import type { ReplayListener } from "./ReplayedFight";
 import { seenFrom } from "./seenFrom";
-import { useFlightReplay } from "./useFlightReplay";
+import { type Angle, useFlightReplay } from "./useFlightReplay";
 
 /** First the end is seen from the seat. */
 const STARTS_AFTER_SECONDS = 2.2;
@@ -31,6 +31,22 @@ const END_SEEN = { isEndSeen: true };
 const TAKES_OVER_SHARE = 0.7;
 /** A jet out of sight for longer is lost where nobody saw it. */
 const SEEN_BEFORE_SECONDS = 1;
+
+/** How soon the picture has moved for the controls. */
+const MAKES_ROOM_SECONDS = 0.18;
+
+/** These have a jet well under the middle, where half of it is not enough. */
+const LOW: ReadonlySet<Angle> = new Set(["chase", "cinematic", "tail"]);
+
+/** How far the picture moves up from under the controls of a replay. */
+const roomFor = (coveredPixels: number): number => {
+  // A clip has no controls over it
+  if (isFilming()) return 0;
+
+  return LOW.has(useFlightReplay.getState().angle)
+    ? coveredPixels
+    : coveredPixels / 2;
+};
 
 /** One of the two jets that are drawn in full from outside. */
 export type InFull = "own" | "nearest";
@@ -105,6 +121,7 @@ export class Theatre {
         this._tellFall(wreck, who);
       },
     };
+    film.hand = this._camera;
     this._replay = new Replay(this._recording, this._listener, groundHeight);
   }
 
@@ -217,11 +234,11 @@ export class Theatre {
           this._tell(seenFrom(event, this._film.side, this._combat.side)),
         onTurn: () => this._camera.cut(),
       }),
-      useFlightReplay.subscribe(({ followed, missile, shot }, before) => {
+      useFlightReplay.subscribe(({ followed, missile, angle }, before) => {
         const isAsBefore =
           followed === before.followed &&
           missile === before.missile &&
-          shot === before.shot;
+          angle === before.angle;
 
         if (!isAsBefore) this._camera.cut();
       }),
@@ -289,7 +306,7 @@ export class Theatre {
     if (!replaying) return;
 
     this._camera.place(camera, replaying, seconds, this._handSeconds);
-    if (replaying === film) film.labels.place(camera, film);
+    if (replaying === film) film.show(camera);
   }
 
   /** @hot */
@@ -306,25 +323,26 @@ export class Theatre {
   }
 
   /**
-   * A flight lasts long enough for a phone to be turned meanwhile.
+   * A flight lasts long enough for a phone to be turned meanwhile, and its
+   * controls come and go: the picture makes room for them by and by.
    * @hot
    */
   protected _followRoom(camera: PerspectiveCamera): void {
     const { _room: room } = this;
-    // A clip has no controls over it
-    const coveredPixels = isFilming() ? 0 : this._film.coveredPixels;
-    const isAsBefore =
-      room.width === innerWidth &&
-      room.height === innerHeight &&
-      room.covered === coveredPixels;
+    const wanted = roomFor(this._film.coveredPixels);
+    const isSameWindow =
+      room.width === innerWidth && room.height === innerHeight;
 
-    if (isAsBefore) return;
+    if (isSameWindow && room.covered === wanted) return;
 
+    const isNear = Math.abs(wanted - room.covered) < 1;
+    const share = 1 - Math.exp(-this._handSeconds / MAKES_ROOM_SECONDS);
+
+    if (!isSameWindow || isNear || isFilming()) room.covered = wanted;
+    else room.covered += (wanted - room.covered) * share;
     room.width = innerWidth;
     room.height = innerHeight;
-    room.covered = coveredPixels;
-    // From behind, a jet is well under the middle: half of it is not enough
-    this._camera.makeRoom(camera, 0, -coveredPixels);
+    this._camera.makeRoom(camera, 0, -room.covered);
   }
 
   protected _tell(event: FightEvent): void {
