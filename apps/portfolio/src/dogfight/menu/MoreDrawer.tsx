@@ -82,7 +82,7 @@ const JetKeys: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
       <JetKey
         dogfight={dogfight}
         action="toggleLimiter"
-        name="Limiter"
+        name="AoA limiter"
         isOn={!isLimiterOff}
       />
     </>
@@ -150,19 +150,19 @@ export const MoreDrawer: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
           <HelmetKey
             setting="seeThrough"
             state="isSeeThrough"
-            name="See through"
+            name="DAS view"
           />
           <HelmetKey
             setting="nightView"
             state="isNightView"
-            name="Night view"
+            name="Night vision"
           />
           <HelmetKey
             setting="thermalView"
             state="isThermalView"
             name="Thermal view"
           />
-          <HelmetKey setting="helmetMarks" state="isMarking" name="Marks" />
+          <HelmetKey setting="helmetMarks" state="isMarking" name="Symbology" />
           <VibrationKey />
           <FullscreenKey className="touch-drawer-key" />
           <MenuKey />

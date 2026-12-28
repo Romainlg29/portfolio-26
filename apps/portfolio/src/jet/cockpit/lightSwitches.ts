@@ -33,7 +33,7 @@ const throwStrobe = (): void => {
   const isLit = isOn("strobe");
 
   setLight("anticollision", isLit);
-  say(`Beacons ${isLit ? "on" : "off"}`);
+  say(`Anti-collision lights ${isLit ? "on" : "off"}`);
 };
 
 /** The knob dims the lights, and shut it puts them out. */

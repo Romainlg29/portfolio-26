@@ -13,7 +13,7 @@ const SWITCHES: readonly {
   picture: PictureName;
 }[] = [
   { light: "navigation", name: "Position", picture: "positionLights" },
-  { light: "anticollision", name: "Beacons", picture: "beacons" },
+  { light: "anticollision", name: "Anti-collision", picture: "beacons" },
   { light: "landing", name: "Landing", picture: "landingLights" },
 ];
 const GAP = 7;

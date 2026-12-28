@@ -80,7 +80,7 @@ const surfaces: Group = {
 
 const LIGHTS: readonly { light: LightSwitch; name: string }[] = [
   { light: "navigation", name: "Position lights" },
-  { light: "anticollision", name: "Beacons" },
+  { light: "anticollision", name: "Anti-collision" },
   { light: "landing", name: "Landing lights" },
 ];
 
