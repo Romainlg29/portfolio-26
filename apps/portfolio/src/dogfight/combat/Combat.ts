@@ -264,6 +264,14 @@ export class Combat {
   }
 
   /**
+   * Turns the head alone, while the rest waits.
+   * @hot
+   */
+  lookOn(seconds: number): void {
+    this.head.turn(this.input.demand, this.own.attitude, null, seconds);
+  }
+
+  /**
    * The head stays as it is while the eyes are elsewhere.
    * @hot
    */

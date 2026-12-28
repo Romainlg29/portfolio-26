@@ -230,6 +230,25 @@ export class SeatHand {
     if (this.take(place)) this.letGo();
   }
 
+  /**
+   * Points at a place of a screen, and at none of the controls round it.
+   * @param place Where in the picture, or null for nowhere
+   * @returns Whether there is something to press
+   */
+  pointAt(place: Point | null): boolean {
+    const aim = this._aim;
+
+    return aim?.hover(place && aim.screenPoint(place)) ?? false;
+  }
+
+  /** Presses what a screen has at a place of the picture. */
+  pressAt(place: Point): void {
+    const aim = this._aim;
+    const point = aim?.screenPoint(place);
+
+    if (aim && point && aim.regionAt(point) !== null) aim.pressScreen(point);
+  }
+
   /** Sits back from a screen that was brought near. */
   leanOut(): void {
     this._head.leanOut();

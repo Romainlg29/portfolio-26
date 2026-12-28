@@ -16,8 +16,8 @@ import { Keyboard } from "@/dogfight/input/Keyboard";
 import { PressReader } from "@/dogfight/input/PressReader";
 import { type Action, PilotInput } from "@/dogfight/input/PilotInput";
 import { parseControls, useControls } from "@/dogfight/input/useControls";
-import { commandRows } from "@/dogfight/menu/controls/commandRows";
-import { nameOfCode } from "@/dogfight/menu/controls/keyNames";
+import { commandRows } from "@/dogfight/board/commandRows";
+import { nameOfCode } from "@/dogfight/board/keyNames";
 
 /** A page whose picture is under the mouse, and what it listens to. */
 const createPage = () => {

@@ -1,0 +1,88 @@
+import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
+import type { Board } from "@/deck/board";
+import { useIsFullscreen } from "@/shell/fullscreen";
+import { useSound } from "@/sound/useSound";
+import type { Dogfight } from "../combat/Dogfight";
+import { useDogfight } from "../combat/useDogfight";
+import { useEmbed } from "../embed/useEmbed";
+import { useControls } from "../input/useControls";
+import { useBattle } from "../menu/useBattle";
+import { useNotices } from "../notices/useNotices";
+import { useFlightReplay } from "../replay/useFlightReplay";
+import { useVr } from "../vr/useVr";
+import { boardContext, SIDEWAYS_QUERY, SMALL_QUERY } from "./boardContext";
+import { askLayout } from "./keyNames";
+import { readBoard, toBoard } from "./readBoard";
+import { openPage, useBoard } from "./useBoard";
+
+const SHAPES = [SMALL_QUERY, SIDEWAYS_QUERY] as const;
+
+const followShape = (onChange: () => void): (() => void) => {
+  const queries = SHAPES.map((shape) => matchMedia(shape));
+
+  for (const query of queries) query.addEventListener("change", onChange);
+
+  return () => {
+    for (const query of queries) query.removeEventListener("change", onChange);
+  };
+};
+
+/** One word, for a component to compare. */
+const readShape = (): string =>
+  SHAPES.map((shape) => matchMedia(shape).matches).join(" ");
+
+/** Whether there is a menu now: not while one flies, or sees a flight again. */
+const useIsWanted = (): boolean => {
+  const isFilm = useFlightReplay((state) => state.flight !== null);
+  const isInFlight = useDogfight(
+    ({ stage, isPaused }) => stage === "fight" && !isPaused,
+  );
+  // The end is seen first, and then talked about
+  const isEnding = useDogfight(
+    ({ stage, isEndSeen }) => stage === "debrief" && !isEndSeen,
+  );
+
+  return !isFilm && !isInFlight && !isEnding;
+};
+
+/** A fight, or a pause of one, leaves the menu at its first page. */
+const useFirstPage = (): void => {
+  const stage = useDogfight((state) => state.stage);
+  const isPaused = useDogfight((state) => state.isPaused);
+
+  useEffect(() => openPage("fight"), [stage, isPaused]);
+};
+
+/** Draws the component again when anything changes that the menu tells of. */
+const useAllItTells = (): void => {
+  useBoard();
+  useDogfight();
+  useEmbed();
+  useBattle();
+  useControls();
+  useFlightReplay(({ loading, failed }) => `${loading} ${failed}`);
+  useNotices();
+  useSound();
+  useVr();
+  useIsFullscreen();
+  useSyncExternalStore(followShape, readShape);
+};
+
+/** The menu as it is to be shown, the same one for as long as it says the same. */
+export const useShownBoard = (dogfight: Dogfight): Board | null => {
+  const [, readAgain] = useReducer((count: number) => count + 1, 0);
+  const isWanted = useIsWanted();
+
+  useAllItTells();
+  useFirstPage();
+  useEffect(() => void askLayout().then(readAgain), []);
+
+  const board = isWanted ? toBoard(readBoard(boardContext(dogfight))) : null;
+  const [shown, setShown] = useState(board);
+
+  if (JSON.stringify(shown) === JSON.stringify(board)) return shown;
+
+  setShown(board);
+
+  return board;
+};

@@ -1,4 +1,4 @@
-import type { Command } from "../../input/bindings";
+import type { Command } from "../input/bindings";
 
 type CommandRow = { command: Command; name: string; controller: string };
 

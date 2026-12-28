@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
 import type { ListedFlight } from "../flights/flight";
 import { findJustFlown } from "../flights/findJustFlown";
@@ -9,11 +8,9 @@ import { serverAddress } from "../serverAddress";
 /** The server writes it down after it has said how it ended. */
 const ASKS_AFTER_MILLISECONDS = [500, 3000, 8000];
 
-/**
- * The fight that the visitor comes from, once there is a recording of it to be
- * had. A trained one is here, and one against somebody is at the server.
- */
-export const useJustFlown = ({ flights }: Dogfight): ListedFlight | null => {
+/** The fight against somebody that has just ended, once the server has it. */
+export const useJustFlown = (): ListedFlight | null => {
+  const isOver = useDogfight((state) => state.stage === "debrief");
   const mode = useDogfight((state) => state.mode);
   const opponent = useDogfight((state) => state.opponent?.callsign);
   const pilot = useDogfight((state) => state.pilot?.id);
@@ -22,7 +19,7 @@ export const useJustFlown = ({ flights }: Dogfight): ListedFlight | null => {
   useEffect(() => {
     const address = serverAddress();
 
-    if (!mode || mode === "training" || address === null) return;
+    if (!isOver || !mode || mode === "training" || address === null) return;
     if (pilot === undefined || opponent === undefined) return;
 
     const stopping = new AbortController();
@@ -44,8 +41,9 @@ export const useJustFlown = ({ flights }: Dogfight): ListedFlight | null => {
     return () => {
       for (const timer of timers) clearTimeout(timer);
       stopping.abort();
+      setFound(null);
     };
-  }, [mode, opponent, pilot]);
+  }, [isOver, mode, opponent, pilot]);
 
-  return mode === "training" ? flights.last : found;
+  return found;
 };

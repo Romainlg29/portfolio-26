@@ -10,10 +10,11 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
-import { type Group, type Mesh, type Object3D, Vector3 } from "three";
+import type { Group } from "three";
 import type { CockpitAim } from "@/jet/cockpit/CockpitAim";
 import { followSetup } from "@/jet/cockpit/screenSetup";
 import { FlyingCockpit } from "@/jet/cockpit/Cockpit";
@@ -23,6 +24,7 @@ import { flight } from "@/jet/settings";
 import { showParts } from "@/jet/visibleParts";
 import { useQuality } from "@/quality";
 import type { Dogfight } from "../combat/Dogfight";
+import { BoardReading } from "../board/BoardReading";
 import { useDogfight } from "../combat/useDogfight";
 import type { Theatre } from "../replay/Theatre";
 import type { HeadUpDisplay } from "../hud/HeadUpDisplay";
@@ -31,6 +33,7 @@ import { loadBreakableJet } from "./breakableJet";
 import { AT_ONCE } from "./frames";
 import { PILOT_JET } from "./ghost";
 import { SeeThrough } from "./SeeThrough";
+import { screenCorners } from "./screenCorners";
 import { SeatSurfaces } from "./SeatSurfaces";
 import { ShownWings } from "./ShownWings";
 
@@ -51,37 +54,6 @@ const SeatView: FC = () => {
   return null;
 };
 
-const SCREENS = ["CKPT_Screen_Main_C", "CKPT_Screen_Standby_C"];
-
-/** The corners of the box round each screen, in the frame of the jet. */
-const screenCorners = (model: Object3D): Vector3[][] => {
-  model.updateWorldMatrix(true, true);
-
-  return SCREENS.flatMap((name) => {
-    const screen = model.getObjectByName(name) as Mesh | undefined;
-
-    if (!screen?.geometry) return [];
-
-    screen.geometry.computeBoundingBox();
-
-    const { min, max } = screen.geometry.boundingBox!;
-
-    return [
-      Array.from({ length: 8 }, (_none, i) =>
-        model
-          .worldToLocal(
-            new Vector3(
-              i % 2 === 0 ? min.x : max.x,
-              i % 4 < 2 ? min.y : max.y,
-              i < 4 ? min.z : max.z,
-            ).applyMatrix4(screen.matrixWorld),
-          )
-          .applyMatrix4(model.matrix),
-      ),
-    ];
-  });
-};
-
 /** The visitor's jet, round their seat: its stick and lever go with theirs. */
 export const PilotJet: FC<{
   dogfight: Dogfight;
@@ -100,10 +72,9 @@ export const PilotJet: FC<{
   );
 
   useEffect(followSetup, []);
-  useEffect(
-    () => display.keepClear(screenCorners(model.scene)),
-    [display, model],
-  );
+  const corners = useMemo(() => screenCorners(model.scene), [model]);
+
+  useEffect(() => display.keepClear(corners), [display, corners]);
   useEffect(
     () =>
       useDogfight.subscribe(({ stage }, before) => {
@@ -143,6 +114,7 @@ export const PilotJet: FC<{
         <SeatView />
         <ShownWings fight={combat} who="own" />
         <FlyingCockpit onReach={reach} />
+        <BoardReading head={combat.head} corners={corners[0]} />
       </Airframe>
       <SeeThrough jet={group} />
     </group>

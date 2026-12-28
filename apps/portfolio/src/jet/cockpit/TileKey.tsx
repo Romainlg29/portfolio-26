@@ -12,7 +12,10 @@ export const TileKey: FC<{
 }> = ({ id, spoken, onPress }) => {
   const focus = useCallback(() => {
     useCockpit.setState({ focusedTile: id });
-    useLook.getState().turnTo({ yawRadians: 0, pitchRadians: 0 });
+    // Who reads the dogfight's menu looks at the screen as it is
+    if (useCockpit.getState().page !== "dogfight") {
+      useLook.getState().turnTo({ yawRadians: 0, pitchRadians: 0 });
+    }
   }, [id]);
   const blur = useCallback(
     () => useCockpit.setState({ focusedTile: null }),
