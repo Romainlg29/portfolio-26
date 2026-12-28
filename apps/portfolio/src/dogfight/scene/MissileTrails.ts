@@ -8,6 +8,12 @@ import type { Amounts } from "./amounts";
 import { LENGTH_METERS } from "./MissileBodies";
 import { motorOf } from "./motorBurn";
 
+/**
+ * How much the air stirs what is left in it: as on a day with sun on the land. By
+ * itself it is as calm as up where airliners fly, and old smoke stays a thread.
+ */
+const TURBULENCE = 0.03;
+
 type Burning = {
   /** Where its smoke leaves, in the air it is left in */
   nozzle: Object3D;
@@ -27,11 +33,16 @@ export class MissileTrails extends Group {
   protected readonly _burning = new Map<number, Burning>();
 
   /** @param flight The air they fly in */
-  constructor(quality: Amounts["missileSmoke"], flight: Flight) {
+  constructor(
+    { missiles, puffs, seconds }: Amounts["missileSmoke"],
+    flight: Flight,
+  ) {
     super();
     this._smoke = new MissileSmoke({
       object: this,
-      quality,
+      quality: { missiles, puffs },
+      smokeSeconds: seconds,
+      turbulenceSquareMetersPerCubicSecond: TURBULENCE,
       flight,
       ...airLight,
     });

@@ -30,8 +30,12 @@ const MOTORS: Readonly<Record<Kind, Motor>> = {
   },
 };
 
-/** Longer than any burns here: the server says when one is out, and may differ. */
-const BURN_SECONDS = 20;
+/**
+ * How much longer than it burns aeronautic is told: the server says when it is
+ * out. No longer than that, for a trail's puffs are spread over all of its burn,
+ * and too far apart they are a string of balls.
+ */
+const SPARE_SECONDS = 0.5;
 
 /** What aeronautic is to be told of a burn. It burns the more the harder it pushes. */
 const settingsOf = (
@@ -40,11 +44,12 @@ const settingsOf = (
 ): MissileMotorSettings => {
   const push =
     boost.newtons * boost.seconds + sustain.newtons * sustain.seconds;
+  const burnSeconds = boost.seconds + sustain.seconds + SPARE_SECONDS;
 
   return {
     propellant: "aluminized",
-    propellantKilograms: (propellantKilograms * newtons * BURN_SECONDS) / push,
-    burnSeconds: BURN_SECONDS,
+    propellantKilograms: (propellantKilograms * newtons * burnSeconds) / push,
+    burnSeconds,
     thrustNewtons: newtons,
     nozzleDiameterMeters,
   };

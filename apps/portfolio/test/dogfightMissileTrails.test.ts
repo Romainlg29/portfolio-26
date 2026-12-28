@@ -43,7 +43,10 @@ const createFight = () => {
   };
   const missiles = new Map<number, ShownMissile>([[7, missile]]);
   const shown = { own: new ShownJet(), foe: new ShownJet(), missiles };
-  const trails = new MissileTrails({ missiles: 2, puffs: 64 }, createFlight());
+  const trails = new MissileTrails(
+    { missiles: 2, puffs: 64, seconds: 30 },
+    createFlight(),
+  );
   const smoke = trails.mesh.userData.missileSmoke as {
     trails: { burning: boolean }[];
   };
