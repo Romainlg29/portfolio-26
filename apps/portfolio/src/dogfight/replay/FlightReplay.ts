@@ -8,7 +8,7 @@ import type { Side, Sky } from "../net/messages";
 import type { ChasedMissile } from "../scene/MissileCamera";
 import { FlightFrame, isSameJet, loadBetween } from "./FlightFrame";
 import { FilmLabels } from "./FilmLabels";
-import { launchesOf, markFlight } from "./markFlight";
+import { downedIn, launchesOf, markFlight } from "./markFlight";
 import { Orbit } from "./Orbit";
 import type { Filmed, Subject } from "./ReplayCamera";
 import {
@@ -49,6 +49,8 @@ const silent: ReplayListener = {
 export class FlightReplay extends ReplayedFight implements Filmed {
   /** How much of the picture its controls are over, from below */
   coveredPixels = 0;
+  /** How fast a clip has it go by, beside the speed that was chosen */
+  pace = 1;
   readonly orbit = new Orbit();
   readonly labels = new FilmLabels();
 
@@ -65,6 +67,7 @@ export class FlightReplay extends ReplayedFight implements Filmed {
   protected _seconds = 0;
   protected _hasEnded = false;
   protected _launches: readonly Launch[] = [];
+  protected _kills: readonly number[] = [];
   protected readonly _tracked = new TrackedMissile();
   /** The jet to come back to from a missile */
   protected _jet: "own" | "foe" = "own";
@@ -82,6 +85,25 @@ export class FlightReplay extends ReplayedFight implements Filmed {
   /** The visitor's, in the fight that is shown. */
   get side(): Side {
     return this._side;
+  }
+
+  /** In seconds from the start of the flight, and past its end. */
+  get seconds(): number {
+    return this._seconds;
+  }
+
+  get endSeconds(): number {
+    return this._endSeconds;
+  }
+
+  /** When jets were lost, the last of them perhaps at the end. */
+  get kills(): readonly number[] {
+    return this._kills;
+  }
+
+  /** Whether it is the other one who is lost at a moment of `kills`. */
+  isWonAt(kill: number): boolean {
+    return kill < this._endSeconds || this._fallen.foe;
   }
 
   /** What the flight was flown in. */
@@ -213,6 +235,11 @@ export class FlightReplay extends ReplayedFight implements Filmed {
     const { _startSeconds: startSeconds, _endSeconds: endSeconds } = this;
 
     this._launches = launchesOf(header.events, startSeconds);
+    this._kills = [
+      ...downedIn(header.events, startSeconds),
+      ...(this._hasFall ? [endSeconds] : []),
+    ];
+    this.pace = 1;
     this._jet = "own";
     useFlightReplay.setState({
       flight: {
@@ -346,7 +373,7 @@ export class FlightReplay extends ReplayedFight implements Filmed {
 
     if (!isPlaying) return 0;
 
-    const passed = seconds * speed;
+    const passed = seconds * speed * this.pace;
 
     this._seconds += passed;
     if (this._hasEnded) this._flyOn(passed);

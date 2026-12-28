@@ -38,3 +38,12 @@ export const markFlight = (
 
   return { launches: sharesOf("launched"), hits: sharesOf("hit") };
 };
+
+/** When each target of a range went down, in seconds from the start. */
+export const downedIn = (
+  events: FlightHeader["events"],
+  startSeconds: number,
+): readonly number[] =>
+  events.flatMap(([step, { type }]) =>
+    type === "targetDowned" ? [step / STEPS_PER_SECOND - startSeconds] : [],
+  );

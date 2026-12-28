@@ -3,8 +3,10 @@ import { BoardMenu } from "../board/BoardMenu";
 import type { Dogfight } from "../combat/Dogfight";
 import { isPlayground, useDogfight } from "../combat/useDogfight";
 import { useEmbed } from "../embed/useEmbed";
-import { useFlightReplay } from "../replay/useFlightReplay";
+import { type OpenFlight, useFlightReplay } from "../replay/useFlightReplay";
 import { describeEnding, PLAYGROUND_TITLE, TITLES } from "./endings";
+import { useClip } from "../clips/useClip";
+import { ClipSheet } from "./ClipSheet";
 import { FilmPlayer } from "./FilmPlayer";
 
 type MenuProps = { dogfight: Dogfight };
@@ -62,12 +64,25 @@ const Ending: FC = () => {
   );
 };
 
+/** A whole flight again, or the clip that is made of it. */
+const Film: FC<MenuProps & { flight: OpenFlight; hasClip: boolean }> = ({
+  dogfight: { film, clips },
+  flight,
+  hasClip,
+}) =>
+  hasClip ? (
+    <ClipSheet clips={clips} />
+  ) : (
+    <FilmPlayer film={film} clips={clips} flight={flight} />
+  );
+
 /** What there is beside the picture, by where the visitor is. */
 export const Menu: FC<MenuProps> = ({ dogfight }) => {
   const stage = useDogfight((state) => state.stage);
   const isEndSeen = useDogfight((state) => state.isEndSeen);
   const isFlight = useEmbed((state) => state.view === "flight");
   const flight = useFlightReplay((state) => state.flight);
+  const hasClip = useClip((state) => state.stage !== null);
 
   return (
     <>
@@ -76,7 +91,7 @@ export const Menu: FC<MenuProps> = ({ dogfight }) => {
       {isFlight && stage === "fight" && <Ready dogfight={dogfight} />}
       {isFlight && stage === "debrief" && !isEndSeen && !flight && <Ending />}
       {isFlight && stage !== "fight" && flight && (
-        <FilmPlayer film={dogfight.film} flight={flight} />
+        <Film dogfight={dogfight} flight={flight} hasClip={hasClip} />
       )}
     </>
   );
