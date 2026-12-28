@@ -3,7 +3,6 @@ import { type FC, useEffect } from "react";
 import type { PerspectiveCamera, Vector3 } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { type QualityTier, useQuality } from "@/quality";
-import { isCalm } from "@/scene/isCalm";
 import { useInstance } from "@aeronautic/core/react";
 import { CloudView } from "../clouds/cloudView";
 import { isInVr } from "../vr/useVr";
@@ -159,7 +158,6 @@ export const World: FC<WorldProps> = ({
   display,
   onReady,
 }) => {
-  const { combat } = dogfight;
   const { tier, antialias } = useQuality();
   const { particles: most } = amounts[tier];
   const dome = useInstance(() => new SkyDome(), []);
@@ -169,7 +167,7 @@ export const World: FC<WorldProps> = ({
   const wisps = useInstance(() => new Wisps(), []);
   const { missiles, motors } = useMissiles(tier);
   const effects = useEffects(particles, tier, { dogfight, theatre });
-  const seat = useInstance(() => new PilotCamera(combat, isCalm()), [combat]);
+  const seat = useInstance(() => new PilotCamera(dogfight), [dogfight]);
 
   const surroundings = { ground, sea, skies };
 
