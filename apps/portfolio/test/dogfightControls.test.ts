@@ -16,8 +16,8 @@ import { Keyboard } from "@/dogfight/input/Keyboard";
 import { PressReader } from "@/dogfight/input/PressReader";
 import { type Action, PilotInput } from "@/dogfight/input/PilotInput";
 import { parseControls, useControls } from "@/dogfight/input/useControls";
-import { commandRows } from "@/dogfight/menu/controls/commandRows";
-import { nameOfCode } from "@/dogfight/menu/controls/keyNames";
+import { commandRows } from "@/dogfight/board/commandRows";
+import { nameOfCode } from "@/dogfight/board/keyNames";
 
 /** A page whose picture is under the mouse, and what it listens to. */
 const createPage = () => {
@@ -110,7 +110,7 @@ describe("a combination", () => {
     expect(pressMade(bindings, "KeyX", new Set(["Alt"]))).toBe("Alt+KeyX");
     expect(pressMade(bindings, "KeyX", new Set())).toBe("KeyX");
     expect(pressMade(bindings, "KeyX", new Set(["Shift"]))).toBe("KeyX");
-    expect(pressMade(bindings, "KeyO", new Set(["Alt"]))).toBeNull();
+    expect(pressMade(bindings, "Semicolon", new Set(["Alt"]))).toBeNull();
   });
 
   it("is chosen by holding Alt and pressing a key, or Alt by itself", () => {
@@ -138,13 +138,13 @@ describe("the kept controls", () => {
     expect(
       parseControls(
         JSON.stringify({
-          bindings: { fire: ["KeyO"] },
+          bindings: { fire: ["Semicolon"] },
           isLookUpInverted: true,
           isLookAsideInverted: "nonsense",
         }),
       ),
     ).toEqual({
-      bindings: { ...defaultBindings, fire: ["KeyO"] },
+      bindings: { ...defaultBindings, fire: ["Semicolon"] },
       mouseSpeed: 1,
       isLookUpInverted: true,
       isLookAsideInverted: false,
@@ -165,10 +165,12 @@ describe("the kept controls", () => {
 describe("controls kept by an older page", () => {
   it("lose only what is no command any more", () => {
     const { bindings } = parseControls(
-      JSON.stringify({ bindings: { fire: ["KeyO"], lookRound: ["Mouse0"] } }),
+      JSON.stringify({
+        bindings: { fire: ["Semicolon"], lookRound: ["Mouse0"] },
+      }),
     );
 
-    expect(bindings).toEqual({ ...defaultBindings, fire: ["KeyO"] });
+    expect(bindings).toEqual({ ...defaultBindings, fire: ["Semicolon"] });
   });
 
   it("keep their keys from what is new", () => {
@@ -213,9 +215,9 @@ describe("keys and buttons", () => {
     const actions: Action[] = [];
     const input = new PilotInput([new Keyboard((act) => actions.push(act))]);
 
-    useControls.getState().bind("launch", "KeyO", 0);
+    useControls.getState().bind("launch", "Semicolon", 0);
     useControls.getState().bind("fire", "Mouse4", 0);
-    send("keydown", { code: "KeyO" });
+    send("keydown", { code: "Semicolon" });
     send("keydown", { code: "Enter" });
     send("mousedown", { button: 4 });
     input.read(STEP_SECONDS);

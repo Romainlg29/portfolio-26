@@ -1,11 +1,23 @@
+import type { Vector3Like } from "three";
 import type { GroundHeights, HeightSquare } from "../ground/heights";
-import type { Battle, Drill, Loadout, Side, Skill } from "../net/messages";
+import type {
+  Battle,
+  Drill,
+  Loadout,
+  MissileKind,
+  Side,
+  Skill,
+} from "../net/messages";
 
 /** What `crates/page` exports. */
 type Exports = {
   memory: WebAssembly.Memory;
   numbers: () => number;
   text: () => number;
+  shot: () => number;
+  seek_reach: (isLongRange: boolean) => void;
+  /** 1 once it is done */
+  advance_reach: () => number;
   ground_heights: (isNear: boolean) => number;
   ground_cells: (isNear: boolean) => number;
   ground_cell_meters: (isNear: boolean) => number;
@@ -53,6 +65,17 @@ export const NUMBER = {
   stamina: 43,
 } as const;
 
+/** Where each thing is in the shot, as `ShotNumbers` in `crates/page`. */
+const SHOT = {
+  from: 0,
+  velocity: 3,
+  target: 6,
+  targetVelocity: 9,
+  mostMeters: 12,
+  noEscapeMeters: 13,
+} as const;
+const SHOT_NUMBERS = 14;
+
 const NUMBERS = 44;
 /** As in `crates/combat/src/ground.rs`. */
 const HEIGHT_STEP_METERS = 2;
@@ -82,6 +105,22 @@ type Training = {
   battle?: Battle;
 };
 
+/** Two jets as they fly just now, one of which has a missile. */
+export type Shot = {
+  readonly from: Vector3Like;
+  readonly velocity: Vector3Like;
+  readonly target: Vector3Like;
+  readonly targetVelocity: Vector3Like;
+};
+
+/** From how far a missile gets to its target: from nowhere, it is 0. */
+export type Reach = {
+  /** To one that flies on as it does */
+  mostMeters: number;
+  /** To one that turns away at the launch and runs */
+  noEscapeMeters: number;
+};
+
 /** The server's own rules, compiled for the page: how a jet flies and fights. */
 export class Rules {
   protected readonly _exports: Exports;
@@ -90,12 +129,14 @@ export class Rules {
   /** Where the two are for good. Asked for once: the first time takes memory */
   protected readonly _numbersAt: number;
   protected readonly _textAt: number;
+  protected readonly _shotAt: number;
   protected _numbers = new Float32Array(0);
 
   constructor({ exports }: WebAssembly.Instance) {
     this._exports = exports as unknown as Exports;
     this._numbersAt = this._exports.numbers();
     this._textAt = this._exports.text();
+    this._shotAt = this._exports.shot();
   }
 
   /** The jet that is being flown. Read it anew each time: the memory moves. */
@@ -149,6 +190,35 @@ export class Rules {
     return {
       near: this._readSquare(true, 1),
       far: this._readSquare(false, farStride),
+    };
+  }
+
+  /** Begins to work out from how far a missile gets there, in place of the last. */
+  seekReach(kind: MissileKind, shot: Shot): void {
+    const numbers = this._shot();
+
+    for (const name of [
+      "from",
+      "velocity",
+      "target",
+      "targetVelocity",
+    ] as const) {
+      const { x, y, z } = shot[name];
+
+      numbers.set([x, y, z], SHOT[name]);
+    }
+    this._exports.seek_reach(kind === "aam_long_range");
+  }
+
+  /** Goes on with that by one missile flown. Null until it is done. */
+  advanceReach(): Reach | null {
+    if (!this._exports.advance_reach()) return null;
+
+    const numbers = this._shot();
+
+    return {
+      mostMeters: numbers[SHOT.mostMeters]!,
+      noEscapeMeters: numbers[SHOT.noEscapeMeters]!,
     };
   }
 
@@ -276,6 +346,14 @@ export class Rules {
       cells,
       cellMeters: exports.ground_cell_meters(isNear) * stride,
     };
+  }
+
+  protected _shot(): Float32Array {
+    return new Float32Array(
+      this._exports.memory.buffer,
+      this._shotAt,
+      SHOT_NUMBERS,
+    );
   }
 
   protected _text(): Uint8Array {

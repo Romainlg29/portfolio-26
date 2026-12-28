@@ -59,10 +59,12 @@ def _panel_marks(panel):
             for end, away in zip(item.ends, (0.0048, -0.0048)):
                 marks.append(("side", item.x + side * 0.0098, item.y + away, end, END, "lm" if side > 0 else "rm"))
         elif item.kind == "guard":
-            marks.append(("edge", item.x, item.y + 0.002, 0.0370, 0.0690, 0.0040, 0.0007))
-            if not item.control.startswith("MasterArm"):
-                # That one's panel says which way is which round it
-                marks.append(("text", item.x, item.y - 0.0400, item.label.replace(" ", "\n"), LABEL))
+            if item.control.startswith("MasterArm"):
+                # Its name is on its cover, and its panel says which way is which round it
+                marks.append(("hazard", item.x, item.y + 0.002, 0.046, 0.074, 0.0080))
+                continue
+            marks.append(("hazard", item.x, item.y + 0.002, 0.038, 0.070, 0.0045))
+            marks.append(("text", item.x, item.y - 0.0410, item.label.replace(" ", "\n"), LABEL))
     return tuple(marks) + panel.marks
 
 
@@ -89,14 +91,14 @@ def _all_cells():
             if item.kind in ("button", "key"):
                 size = BUTTON_SIZE if item.kind == "button" else KEY_SIZE
                 cells[f"cap_{item.label}"] = Cell(*size, (("cap", item.label),), "cap")
-            elif item.kind == "guard":
-                cells[f"guard_{item.label}"] = Cell(*GUARD_CELL, (("guard", item.label),), "cap")
             elif item.kind == "lamp":
                 cells[f"lamp_{item.label}"] = Cell(*LAMP_SIZE, (("lamp", item.label),))
     cells |= {
         "plain": Cell(0.026, 0.026, (), "cap"),
         "white": Cell(0.006, 0.006, (("fill", (0.62, 0.62, 0.60)),)),
         "amber": Cell(0.006, 0.006, (("lit", AMBER),)),
+        "guard": Cell(*GUARD_CELL, (("guard",),)),
+        "guard_arm": Cell(*GUARD_CELL, (("guard",), ("text", 0.0, 0.0085, "MASTER\nARM", 0.0055))),
         "stripes": Cell(0.330, 0.024, (("stripes", 0.020),)),
         "arch": Cell(
             0.128,

@@ -9,7 +9,7 @@ import {
   Vector3,
 } from "three";
 import type { Combat } from "@/dogfight/combat/Combat";
-import { launchZoneOf } from "@/dogfight/hud/launchZone";
+import { launchOf } from "@/dogfight/hud/launchZone";
 import { readSituation } from "@/dogfight/hud/readSituation";
 import { Scope } from "@/dogfight/hud/Scope";
 import { resetHelmet, useHelmet } from "@/dogfight/hud/useHelmet";
@@ -22,34 +22,62 @@ import { takeSeat } from "@/jet/cockpit/seat";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the launch zone", () => {
-  const refusalAt = (meters: number | null, offNose = 0, sensors = BOTH) =>
-    launchZoneOf("aam_long_range", { meters, sensors }, offNose).refusal;
   const BOTH = { radar: true, infrared: true };
+  const reach = { mostMeters: 40_000, noEscapeMeters: 18_000 };
+  const launchAt = (meters: number | null, offNose = 0, sensors = BOTH) =>
+    launchOf("aam_long_range", { meters, sensors, reach }, offNose);
 
   it("says why a target cannot be locked", () => {
-    expect(refusalAt(20_000)).toBeNull();
-    expect(refusalAt(900)).toBe("TOO CLOSE");
-    expect(refusalAt(80_000)).toBe("TOO FAR");
-    expect(refusalAt(20_000, 1)).toBe("OFF AXIS");
-    expect(refusalAt(20_000, 0, { radar: false, infrared: true })).toBe(
+    expect(launchAt(20_000).refusal).toBeNull();
+    expect(launchAt(900).refusal).toBe("TOO CLOSE");
+    expect(launchAt(80_000).refusal).toBe("TOO FAR");
+    expect(launchAt(20_000, 1).refusal).toBe("OFF AXIS");
+    expect(launchAt(20_000, 0, { radar: false, infrared: true }).refusal).toBe(
       "NO RADAR",
     );
   });
 
-  it("claims nothing of a range that nothing tells", () => {
-    const zone = launchZoneOf(
-      "aam_long_range",
-      { meters: null, sensors: BOTH },
-      0,
-    );
+  it("calls to shoot only where the target cannot outrun it", () => {
+    expect([10_000, 30_000, 50_000].map((at) => launchAt(at).cue)).toEqual([
+      "SHOOT",
+      "IN RANGE",
+      "TOO FAR",
+    ]);
+  });
 
-    expect(zone.target).toBeNull();
-    expect(zone.refusal).toBeNull();
+  it("has its marks in order, with the target among them", () => {
+    const { least, target, most } = launchAt(30_000).zone!;
+
+    expect(least).toBeLessThan(target);
+    expect(target).toBeLessThan(most);
+    expect(most).toBeLessThan(1);
+    expect(launchAt(500_000).zone?.target).toBe(1);
+  });
+
+  it("claims nothing of a range that nothing tells", () => {
+    const { zone, refusal } = launchAt(null);
+
+    expect(zone).toBeNull();
+    expect(refusal).toBeNull();
+  });
+
+  it("keeps its scale, however far the missile gets just now", () => {
+    const zoneFor = (known: typeof reach | null) =>
+      launchOf(
+        "aam_long_range",
+        { meters: 20_000, sensors: BOTH, reach: known },
+        0,
+      ).zone;
+
+    expect(zoneFor(null)).toEqual(zoneFor(reach));
+    expect(zoneFor({ mostMeters: 0, noEscapeMeters: 0 })).toEqual(
+      zoneFor(reach),
+    );
   });
 
   it("goes by the missile that is chosen", () => {
     const heat = (sensors: typeof BOTH) =>
-      launchZoneOf("aam_short_range", { meters: 900, sensors }, 0.8).refusal;
+      launchOf("aam_short_range", { meters: 900, sensors, reach }, 0.8).refusal;
 
     expect(heat({ radar: false, infrared: true })).toBeNull();
     expect(heat({ radar: true, infrared: false })).toBe("NO HEAT");
@@ -61,6 +89,8 @@ const missile = (isYours: boolean, isGuided: boolean) => ({
   isYours,
   isGuided,
 });
+/** What the server says of the first missile while it comes. */
+const coming = { id: 0, direction: [0, 0, -1], isBurning: true };
 const combatWith = (missiles: unknown[], height = 4000) =>
   ({
     own: {
@@ -146,10 +176,23 @@ describe("what the display is told of what comes", () => {
       missile(true, true),
       missile(true, false),
     ]);
-    const { threats, guided } = readSituation(combat, viewWith());
+    const { threats, guided } = readSituation(
+      combat,
+      viewWith({ missileWarnings: [coming] }),
+    );
 
-    expect(threats).toHaveLength(1);
+    expect(threats.map((towards) => towards.toArray())).toEqual([[0, 0, -900]]);
     expect(guided).toHaveLength(1);
+  });
+
+  it("says no more of a missile that has passed, though it is in sight", () => {
+    const { threats, warning } = readSituation(
+      combatWith([missile(false, true)]),
+      viewWith(),
+    );
+
+    expect(threats).toEqual([]);
+    expect(warning).toBeNull();
   });
 
   it("points to a missile that only the cameras have", () => {
@@ -165,8 +208,10 @@ describe("what the display is told of what comes", () => {
   it("warns of what kills first, and only that", () => {
     const wordsOf = (combat: Combat, you?: object) =>
       readSituation(combat, viewWith({}, you)).warning?.words;
+    const low = combatWith([missile(false, true)], 50);
+    const warned = viewWith({ missileWarnings: [coming] });
 
-    expect(wordsOf(combatWith([missile(false, true)], 50))).toBe("MISSILE");
+    expect(readSituation(low, warned).warning?.words).toBe("MISSILE");
     expect(wordsOf(combatWith([], 50), { isTracked: true })).toBe("PULL UP");
     expect(wordsOf(combatWith([]), { secondsOutside: 3.5 })).toBe(
       "TURN BACK 27",

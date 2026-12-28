@@ -138,7 +138,7 @@ const radarWarning = z.object({
   strength: z.number(),
 });
 
-/** A missile that the cameras all round see come. */
+/** A missile that the cameras all round see come, until it has passed. */
 const missileWarning = z.object({
   id: z.number(),
   direction: vector,

@@ -49,12 +49,31 @@ a {
   display: block;
 }
 
+/* Over what of the menu can be pressed */
+.picture.on-key {
+  cursor: pointer;
+}
+
 .visor {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
+}
+
+/* The menu is on a screen of the cockpit. This is for keyboards and readers */
+.spoken {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:root:has(.spoken) .visor {
+  visibility: hidden;
 }
 
 .loading {
@@ -69,7 +88,7 @@ a {
   background: #000;
 }
 
-/* In the hangar's frame, only the menu is over the hangar until a fight */
+/* In the hangar's frame nothing is seen until a fight */
 [data-deck]:not([data-deck="flight"]) {
   background: transparent;
 }
@@ -78,7 +97,7 @@ a {
   visibility: hidden;
 }
 
-/* The menus */
+/* Said where there is no picture to have a screen in */
 .panel {
   position: fixed;
   z-index: 2;
@@ -100,20 +119,8 @@ a {
   line-height: 1.15;
 }
 
-.panel h2 {
-  margin: 28px 0 8px;
-  color: var(--bright);
-  font-size: 1rem;
-  font-weight: 400;
-}
-
 .panel p {
   margin: 0 0 12px;
-}
-
-.panel strong {
-  color: var(--bright);
-  font-weight: 400;
 }
 
 .panel .reason {
@@ -121,25 +128,6 @@ a {
   color: var(--dim);
   font-size: 13px;
   overflow-wrap: anywhere;
-}
-
-.panel .fullscreen {
-  float: right;
-  margin-left: 12px;
-}
-
-.panel .close {
-  margin-bottom: 20px;
-}
-
-.refusal {
-  color: var(--threat);
-}
-
-.keys {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
 }
 
 .key {
@@ -163,202 +151,6 @@ a {
   border-color: var(--bright);
   color: #050607;
   background: var(--bright);
-}
-
-.word {
-  padding: 0;
-  border: 0;
-  color: var(--bright);
-  background: none;
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  cursor: pointer;
-}
-
-.word:disabled {
-  color: var(--dim);
-  cursor: default;
-}
-
-.panel .notices {
-  margin-top: 16px;
-}
-
-.notices select {
-  min-height: 44px;
-  padding: 9px 12px;
-  border: 1px solid var(--line);
-  border-radius: 0;
-  color: var(--bright);
-  background: var(--screen);
-  font: inherit;
-}
-
-.battles {
-  margin: 28px 0 0;
-  padding: 0;
-  border: 0;
-}
-
-.battles legend {
-  margin-bottom: 8px;
-  padding: 0;
-  color: var(--bright);
-}
-
-.battles .key {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-
-.battles .key:has(:checked) {
-  border-color: var(--bright);
-}
-
-.battles .key:has(:focus-visible) {
-  outline: 2px solid var(--bright);
-  outline-offset: 3px;
-}
-
-.battles input {
-  /* Else the one that is not chosen is a white dot */
-  color-scheme: dark;
-  flex: none;
-  margin: 0;
-  outline: none;
-  accent-color: var(--bright);
-}
-
-.battles p {
-  margin: 12px 0 0;
-}
-
-.join {
-  display: flex;
-  width: 100%;
-}
-
-.join input {
-  flex: 1;
-  min-width: 0;
-  padding: 9px 12px;
-  border: 1px solid var(--line);
-  border-right: 0;
-  border-radius: 0;
-  color: var(--bright);
-  background: var(--screen);
-  font: inherit;
-  text-transform: uppercase;
-}
-
-.help {
-  margin-top: 28px;
-}
-
-.help summary {
-  color: var(--bright);
-  cursor: pointer;
-}
-
-.standings,
-.help table {
-  width: 100%;
-  margin: 12px 0;
-  border-collapse: collapse;
-  font-size: 14px;
-  line-height: 1.4;
-}
-
-.standings :is(th, td),
-.help :is(th, td) {
-  padding: 7px 10px 7px 0;
-  border-bottom: 1px solid #2b2e31;
-  font-weight: 400;
-  text-align: left;
-  vertical-align: top;
-}
-
-.standings thead th,
-.help thead th {
-  color: var(--dim);
-}
-
-.standings :is(th, td):not(:first-child) {
-  padding-right: 0;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.standings [data-own] {
-  color: var(--bright);
-}
-
-.flights {
-  margin: 0 0 12px;
-  padding: 0;
-  list-style: none;
-}
-
-.flights li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  align-items: center;
-  padding: 8px 0;
-  border-bottom: 1px solid #2b2e31;
-}
-
-.flights p {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.flights span {
-  display: block;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-
-.flights .refusal {
-  flex-basis: 100%;
-}
-
-.look-settings {
-  display: grid;
-  gap: 4px;
-  margin: 16px 0;
-  padding: 0;
-  border: 0;
-}
-
-.look-settings legend {
-  margin-bottom: 4px;
-  padding: 0;
-  color: var(--dim);
-  font-size: 14px;
-}
-
-.look-settings label {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  min-height: 32px;
-  cursor: pointer;
-}
-
-.look-settings input {
-  flex: none;
-  margin: 0;
-  accent-color: var(--bright);
-}
-
-.look-settings input[type="range"] {
-  flex: 1;
-  min-width: 0;
 }
 
 /* Where a finger looks round there is no mouse to offer */
@@ -420,49 +212,6 @@ a {
   }
 }
 
-.bindings {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.binding {
-  min-width: 32px;
-  min-height: 32px;
-  padding: 3px 8px;
-  border: 1px solid var(--line);
-  border-radius: 0;
-  color: var(--bright);
-  background: none;
-  font: inherit;
-  cursor: pointer;
-}
-
-.binding:hover {
-  border-color: var(--bright);
-}
-
-.binding[data-waiting] {
-  border-color: var(--bright);
-  color: #050607;
-  background: var(--bright);
-}
-
-.panel .warning {
-  margin: 0;
-  font-size: 13px;
-}
-
-.panel .note {
-  min-height: 1.6em;
-  margin: 0;
-  color: var(--bright);
-}
-
-.panel .on-a-phone {
-  margin-top: 16px;
-}
-
 .versus {
   position: fixed;
   z-index: 1;
@@ -488,12 +237,25 @@ a {
   }
 }
 
-/* What is told again, over the picture beside the debrief */
-.replay {
+/* The last seconds, seen from outside where no screen is */
+.ending {
   position: fixed;
-  top: max(28px, env(safe-area-inset-top));
-  right: max(28px, env(safe-area-inset-right));
+  z-index: 2;
+  right: 0;
+  bottom: max(28px, env(safe-area-inset-bottom));
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 20px;
+}
+
+.ending p {
+  margin: 0;
   color: var(--bright);
+  text-shadow: 0 0 6px #000;
 }
 
 /* The picture of a flight that is shown again, which a hand can turn */
@@ -672,14 +434,6 @@ a {
   }
 }
 
-/* The debrief is short: on a phone the last seconds are seen over it */
-@media (max-width: 600px) and (orientation: portrait) {
-  .debrief {
-    top: auto;
-    max-height: 60%;
-  }
-}
-
 /* Under the thumbs, only on a screen that is touched */
 .touch {
   display: none;
@@ -787,7 +541,7 @@ a {
   background: rgb(141 255 164 / 35%);
 }
 
-/* At the edge's side: the place beside it is left free */
+/* At the edge's side: the place beside it is for the missile's view */
 .touch-key[data-action="lookAtFoe"] {
   grid-column: 2;
 }

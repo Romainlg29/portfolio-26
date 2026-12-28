@@ -35,7 +35,7 @@ export type FlightLook = {
 const pixelsADegree = ({ scale, width }: Scope): number =>
   Math.min(TAPE_PIXELS_A_DEGREE * scale, (width * 0.24) / TAPE_REACH_DEGREES);
 
-const speedOfSound = (meters: number): number =>
+export const speedOfSound = (meters: number): number =>
   Math.sqrt(
     1.4 * 287.05 * (288.15 - 0.0065 * Math.min(meters, TROPOPAUSE_METERS)),
   );

@@ -90,6 +90,9 @@ pub struct MissileWarning {
     #[serde(serialize_with = "rounded_vector")]
     pub direction: Vec3,
     pub is_burning: bool,
+    /// How long it still lasts, unless the missile comes again
+    #[serde(skip)]
+    seconds_left: f32,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -100,7 +103,11 @@ pub struct Picture {
     /// The track that a missile is locked on, or a lock is being built on
     pub selected_track_id: Option<u32>,
     pub radar_warnings: Vec<RadarWarning>,
+    /// Those that may still reach this jet
     pub missile_warnings: Vec<MissileWarning>,
+    /// All that the cameras see, those that have passed too
+    #[serde(skip)]
+    missiles_in_sight: Vec<u32>,
 }
 
 impl Default for Picture {
@@ -115,6 +122,7 @@ impl Default for Picture {
             selected_track_id: None,
             radar_warnings: Vec::new(),
             missile_warnings: Vec::new(),
+            missiles_in_sight: Vec::new(),
         }
     }
 }
@@ -125,8 +133,8 @@ impl Picture {
         self.radar_warnings.iter().any(|warning| warning.kind != WarningKind::Search)
     }
 
-    pub fn has_warned_of(&self, missile: u32) -> bool {
-        self.missile_warnings.iter().any(|warning| warning.id == missile)
+    pub fn has_in_sight(&self, missile: u32) -> bool {
+        self.missiles_in_sight.contains(&missile)
     }
 }
 
@@ -141,23 +149,36 @@ pub(crate) fn picture(
 ) -> Picture {
     let tracks: Vec<Track> = track(side.other() as u32, you, foe).into_iter().collect();
     let is_locking = you.lock > 0.0;
+    let in_sight: Vec<&Missile> = missiles
+        .iter()
+        .filter(|missile| missile.by != side)
+        .filter(|missile| sees_missile(you.jet.position, missile.position, missile.is_burning(), ground))
+        .collect();
 
     Picture {
         radar: Radar { mode: radar_mode(you), ..Picture::default().radar },
         selected_track_id: tracks.first().filter(|_| is_locking).map(|track| track.id),
         tracks,
         radar_warnings: radar_warnings(side, you, foe, missiles, is_in_clear),
-        missile_warnings: missiles
-            .iter()
-            .filter(|missile| missile.by != side)
-            .filter(|missile| sees_missile(you.jet.position, missile.position, missile.is_burning(), ground))
-            .map(|missile| MissileWarning {
-                id: missile.id,
-                direction: (missile.position - you.jet.position).normalize_or_zero(),
-                is_burning: missile.is_burning(),
-            })
-            .collect(),
+        missiles_in_sight: in_sight.iter().map(|missile| missile.id).collect(),
+        missile_warnings: in_sight.into_iter().filter_map(|missile| missile_warning(you, missile)).collect(),
     }
+}
+
+fn missile_warning(you: &Combatant, missile: &Missile) -> Option<MissileWarning> {
+    let seconds_left = if missile.may_reach(&you.jet) {
+        tuning::WARNING_LASTS_SECONDS
+    } else {
+        let before = you.picture.missile_warnings.iter().find(|warning| warning.id == missile.id)?;
+        before.seconds_left - STEP_SECONDS
+    };
+
+    (seconds_left > 0.0).then(|| MissileWarning {
+        id: missile.id,
+        direction: (missile.position - you.jet.position).normalize_or_zero(),
+        is_burning: missile.is_burning(),
+        seconds_left,
+    })
 }
 
 fn radar_mode(of: &Combatant) -> RadarMode {
@@ -391,6 +412,32 @@ mod tests {
         assert!(warning.is_burning && warning.direction.z > 0.9, "{warning:?}");
         let told = fight.view(Side::Two);
         assert!(told.missiles.is_empty(), "only whence it comes, and not where it is");
+    }
+
+    /// It is still drawn, and heard of when it ends, but no longer warned of.
+    #[test]
+    fn warns_of_a_missile_only_until_it_has_passed() {
+        let mut fight = facing(9_000.0);
+        launch(&mut fight);
+        run(&mut fight, 1.0);
+        assert_eq!(known(&fight, Side::Two).missile_warnings.len(), 1);
+
+        let jet = fight.combatants[1].jet;
+        let beside = Vec3::X * 300.0;
+        fight.missiles[0].is_drawn_off = true;
+        fight.missiles[0].velocity = Vec3::Z * -900.0;
+        fight.missiles[0].position = jet.position + beside + Vec3::Z * 1_500.0;
+        fight.step();
+        assert_eq!(known(&fight, Side::Two).missile_warnings.len(), 1, "nobody can tell that it was fooled");
+
+        fight.missiles[0].position = jet.position + beside - Vec3::Z * 1_500.0;
+        fight.step();
+        assert_eq!(known(&fight, Side::Two).missile_warnings.len(), 1, "it does not come and go");
+        run(&mut fight, 0.5);
+        let told = fight.view(Side::Two);
+        assert!(told.sensors.missile_warnings.is_empty(), "{:?}", told.sensors);
+        assert!(!told.sensors.radar_warnings.iter().any(|warning| warning.kind == WarningKind::Launch));
+        assert_eq!(told.missiles.len(), 1, "it is still there to be seen");
     }
 
     /// Once it finds its target by itself, it needs no radar of its jet's.

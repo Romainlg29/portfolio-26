@@ -12,7 +12,6 @@ from PIL import Image, ImageDraw, ImageFont
 
 from . import legends
 from .materials import TEXTURES
-from .panels import AMBER
 
 TILE = 512
 FONT = os.environ.get("JET_FONT", "/usr/share/fonts/opentype/inter/Inter-SemiBold.otf")
@@ -141,6 +140,8 @@ class _Sheet:
         self.color = Image.new("RGB", (size, size), _bytes((0.018, 0.019, 0.021)))
         self.glow = Image.new("RGB", (size, size))
         self.groove = Image.new("L", (size, size))
+        # Where a guard is worn through: nothing else is
+        self.metal = Image.new("L", (size, size))
         self.layers = [ImageDraw.Draw(each) for each in (self.color, self.glow, self.groove)]
         self.fonts = {}
         # Of the cell being painted: where it is, and what is written in it
@@ -249,16 +250,7 @@ def _paint_cell(sheet, name):
             color.rectangle(whole, fill=_bytes((0.022, 0.020, 0.018)))
             sheet.text(at(0, 0), rest[0], legends.LABEL, LAMP_OUT, glow=0.5, room=cell.width - 0.0025)
         elif kind == "guard":
-            _guard(sheet, at, around, rest[0])
-        elif kind == "edge":
-            x, y, w, h, radius, line = rest
-            for draw, strength in ((color, 1), (glow, 0.5)):
-                draw.rounded_rectangle(
-                    around(x, y, w / 2, h / 2),
-                    radius=radius * scale,
-                    outline=_bytes([c * strength for c in AMBER]),
-                    width=round(line * scale),
-                )
+            _guard(sheet, left, top, width, height, (cell.width, cell.height))
         elif kind == "blank":
             # A cover over the place of what is still to come
             x, y, w, h = rest
@@ -289,6 +281,8 @@ def _paint_cell(sheet, name):
                     fill=_bytes([c * strength for c in WHITE]),
                     width=max(round(line * scale), 1),
                 )
+        elif kind == "hazard":
+            _hazard(color, around, rest)
         elif kind == "fill":
             color.rectangle(whole, fill=_bytes(rest[0]))
         elif kind == "lit":
@@ -309,12 +303,27 @@ def _paint_cell(sheet, name):
 MARGIN_FILL = legends.MARGIN * OVERSAMPLE // 2
 
 
-def _paste_stripes(color, box, pitch):
+def _paste_stripes(color, box, pitch, mask_of=None):
     """Stripes that stop at the box's edges."""
     left, top, right, bottom = (round(edge) for edge in box)
     patch = Image.new("RGB", (right - left, bottom - top))
     _stripes(ImageDraw.Draw(patch), [0, 0, *patch.size], pitch)
-    color._image.paste(patch, (left, top))
+    color._image.paste(patch, (left, top), mask_of(patch) if mask_of else None)
+
+
+def _hazard(color, around, mark):
+    """Yellow and black bars round a guarded switch."""
+    x, y, width, height, band = mark
+    box = around(x, y, width / 2, height / 2)
+    pitch = (box[2] - box[0]) / 7
+    _paste_stripes(color, box, pitch, lambda patch: _border(patch.size, band / width))
+
+
+def _border(size, share):
+    mask = Image.new("L", size, 255)
+    line = round(share * size[0])
+    ImageDraw.Draw(mask).rounded_rectangle([line, line, size[0] - line, size[1] - line], radius=line, fill=0)
+    return mask
 
 
 def _stripes(color, box, pitch):
@@ -335,20 +344,38 @@ def _stripes(color, box, pitch):
         start += pitch
 
 
-def _guard(sheet, at, around, words):
-    """A guard's cover: dark, an amber line round its top, its name lit."""
+def _guard(sheet, left, top, width, height, size_meters):
+    """A guard's faded red, rubbed down to primer and metal where a glove lifts
+    it and along the edges of its top."""
     from .switches import GUARD_SIZE
 
-    width, length, _ = GUARD_SIZE
-    for draw, strength in ((sheet.layers[0], 1), (sheet.layers[1], 0.7)):
-        draw.rounded_rectangle(
-            # Short of the hinge, where the cover narrows
-            around(0, -0.0045, width / 2 - 0.0022, length / 2 - 0.0067),
-            radius=0.0030 * sheet.scale,
-            outline=_bytes([c * strength for c in AMBER]),
-            width=round(0.0008 * sheet.scale),
-        )
-    sheet.text(at(0, 0.0040), words.replace(" ", "\n"), 0.0062, glow=1.0, room=width - 0.0080)
+    margin = MARGIN_FILL
+    rows, columns = round(height) + 2 * margin, round(width) + 2 * margin
+    scale = width / size_meters[0]
+    x = np.abs((np.arange(columns)[None] + 0.5 - columns / 2) / scale)
+    y = (rows / 2 - np.arange(rows)[:, None] - 0.5) / scale
+    size = 1024
+    # Some of the wear is broad and some is chips
+    broad = _noise(size, 220, 40, 61, slope=1.2)[:rows, :columns]
+    chips = _noise(size, 26, 4, 62, slope=0.8)[:rows, :columns]
+    drag = _noise(size, 400, 6, 63, slope=0.9)[:rows, :columns]
+    edge = np.exp(-(((x - GUARD_SIZE[0] / 2 + 0.0015) / 0.0016) ** 2))
+    pulled = np.exp(-(((y + GUARD_SIZE[1] / 2 - 0.001) / 0.0040) ** 2)) * (x < 0.017)
+    wear = 0.95 * edge + 1.25 * pulled + 0.38 * chips + 0.20 * broad
+    primer = np.clip((wear - 0.72) / 0.12, 0, 1)[..., None]
+    metal = np.clip((wear - 1.18) / 0.15, 0, 1)
+    red = np.array([0.120, 0.0105, 0.0085]) * (1 + 0.16 * broad + 0.07 * drag)[..., None]
+    # Grime settles low on the sides and by the hinge
+    red = (
+        red
+        * (1 - 0.45 * np.clip((x - 0.024) / 0.018, 0, 1) - 0.3 * np.clip((y - 0.012) / 0.02, 0, 1))[..., None]
+    )
+    color = red * (1 - primer) + np.array([0.050, 0.040, 0.034]) * primer
+    color = color * (1 - metal[..., None]) + np.array([0.15, 0.15, 0.155]) * metal[..., None]
+    coded = np.where(color <= 0.0031308, color * 12.92, 1.055 * np.clip(color, 1e-6, 1) ** (1 / 2.4) - 0.055)
+    corner = (round(left) - margin, round(top) - margin)
+    sheet.color.paste(Image.fromarray((np.clip(coded, 0, 1) * 255).astype(np.uint8)), corner)
+    sheet.metal.paste(Image.fromarray((metal * 210).astype(np.uint8)), corner)
 
 
 def _legends():
@@ -358,17 +385,18 @@ def _legends():
     small = (legends.SIZE, legends.SIZE)
     color = np.asarray(sheet.color.resize(small, Image.LANCZOS), float) / 255
     groove = np.asarray(sheet.groove.resize(small, Image.LANCZOS), float) / 255
+    metal = np.asarray(sheet.metal.resize(small, Image.LANCZOS), float) / 255
     size = legends.SIZE
     grain = _noise(size, 7, 2, 42, slope=0.2)
     _save("legends_color", color * (1 + 0.03 * grain[..., None]))
-    height = 0.16 * grain - 3.0 * groove
+    height = 0.16 * grain - 3.0 * groove - 1.2 * metal
 
     def half(field):
         return field.reshape(size // 2, 2, size // 2, 2).mean((1, 3))
 
     _save("legends_normal", _normal(half(height), 0.55))
-    rough = half(0.56 + 0.03 * grain)
-    _save("legends_orm", np.dstack([np.ones_like(rough), rough, np.zeros_like(rough)]))
+    rough = half(0.56 + 0.03 * grain - 0.2 * metal)
+    _save("legends_orm", np.dstack([np.ones_like(rough), rough, half(metal)]))
     sheet.glow.resize((size // 2,) * 2, Image.LANCZOS).save(
         TEXTURES / "cockpit_legends_glow.png", optimize=True
     )

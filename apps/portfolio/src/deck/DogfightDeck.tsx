@@ -1,14 +1,8 @@
 import { type FC, useEffect, useRef } from "react";
+import { followSound } from "@/sound/useSound";
 import "./deck.css";
 import { type FrameMessage, post, readPost } from "./protocol";
-import {
-  dropDeck,
-  hearHello,
-  hearStatus,
-  leaveDeck,
-  resetDeck,
-  useDeck,
-} from "./useDeck";
+import { dropDeck, hearHello, hearStatus, resetDeck, useDeck } from "./useDeck";
 
 const SOURCE = "/dogfight/?embed";
 
@@ -18,8 +12,7 @@ const hear = (event: MessageEvent, frame: Window | null | undefined): void => {
 
   if (!message || !frame) return;
 
-  if (message.type === "leave") leaveDeck(message.path);
-  else if (message.type === "broke") dropDeck();
+  if (message.type === "broke") dropDeck();
   else if (message.type === "status") hearStatus(message.status);
   else hearHello((told) => post(frame, told));
 };
@@ -27,7 +20,7 @@ const hear = (event: MessageEvent, frame: Window | null | undefined): void => {
 const Frame: FC = () => {
   const view = useDeck((state) => state.view);
   const frame = useRef<HTMLIFrameElement>(null);
-  const isShown = view === "menu" || view === "flight";
+  const isShown = view === "flight";
 
   useEffect(() => {
     const listening = new AbortController();
@@ -37,6 +30,7 @@ const Frame: FC = () => {
       (event) => hear(event, frame.current?.contentWindow),
       { signal: listening.signal },
     );
+    addEventListener("storage", followSound, { signal: listening.signal });
 
     return () => {
       listening.abort();

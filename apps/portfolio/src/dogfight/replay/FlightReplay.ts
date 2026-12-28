@@ -1,5 +1,5 @@
 import type { ShownJet } from "../combat/ShownFight";
-import { type Fallen, fallenOf } from "../combat/fallenOf";
+import { fallenOf } from "../combat/fallenOf";
 import { readHeader } from "../flights/readHeader";
 import { scoreOf } from "../flights/scoreOf";
 import type { ListedFlight } from "../flights/flight";
@@ -13,6 +13,7 @@ import { Orbit } from "./Orbit";
 import type { Filmed, Subject } from "./ReplayCamera";
 import {
   AFTERMATH_SECONDS,
+  NOBODY,
   ReplayedFight,
   type ReplayListener,
 } from "./ReplayedFight";
@@ -32,7 +33,6 @@ const TELLS_EVERY_SECONDS = 1 / 8;
 const AFTER_LAUNCH_SECONDS = 0.8;
 /** As far as the fastest missile comes between two frames, and a little more. */
 const HITS_WITHIN_METERS = 200;
-const NOBODY: Fallen = { own: false, foe: false };
 /** From here on the one who falls is looked at, as in the replay of an end. */
 const LOOKS_AT_END_SECONDS = 4;
 
@@ -61,7 +61,6 @@ export class FlightReplay extends ReplayedFight implements Filmed {
   protected _frames = 0;
   protected _startSeconds = 0;
   protected _endSeconds = 0;
-  protected _fallen = NOBODY;
   /** Since the start of the flight, and past its end while a jet burns */
   protected _seconds = 0;
   protected _hasEnded = false;
@@ -488,7 +487,7 @@ export class FlightReplay extends ReplayedFight implements Filmed {
     if (this._isOnMissile && !this._tracked.hasHit && this._hasFall) {
       this.follow(this._fallen.foe ? "foe" : "own");
     }
-    this._fall(this._fallen, this._listener.onFall);
+    this._fall(this._listener.onFall);
   }
 
   protected _stopWhenDone(): void {

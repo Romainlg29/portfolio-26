@@ -71,7 +71,7 @@ export class MissileTrails extends Group {
   follow({ missiles, own }: ShownFight, seconds: number, pace: number): void {
     this.position.copy(own.position).negate();
     this._smoke.timeScale = pace;
-    // It is laid out for one eye: in a headset `Effects` has puffs
+    // A headset has no depth for it to be hidden by: there `Effects` has puffs
     if (isInVr()) {
       if (this._smoke.trails.length > 0) this.clearSmoke();
       this.mesh.visible = false;

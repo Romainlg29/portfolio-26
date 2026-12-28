@@ -26,7 +26,7 @@ import { amounts } from "./scene/amounts";
 import { createDogfightRenderer } from "./scene/createDogfightRenderer";
 import { Theatre } from "./replay/Theatre";
 import { KeepsUp } from "./scene/KeepsUp";
-import { LooseWings } from "./scene/LooseWings";
+import { LooseParts } from "./scene/LooseParts";
 import { OutsideJet } from "./scene/OutsideJet";
 import { PilotJet } from "./scene/PilotJet";
 import { SeatCursor } from "./seat/SeatCursor";
@@ -87,11 +87,11 @@ const Jets: FC<{
     <PilotJet dogfight={dogfight} theatre={theatre} display={display} />
     <OutsideJet combat={dogfight.combat} theatre={theatre} who="foe" />
     <OutsideJet combat={dogfight.combat} theatre={theatre} who="own" />
-    <LooseWings theatre={theatre} />
+    <LooseParts theatre={theatre} />
   </>
 );
 
-/** What is laid over the picture: in the hangar's frame, the menu comes first. */
+/** What is laid over the picture: the menu itself is on a screen in it. */
 const Laid: FC<{ dogfight: Dogfight; isReady: boolean }> = ({
   dogfight,
   isReady,
@@ -107,7 +107,7 @@ const Laid: FC<{ dogfight: Dogfight; isReady: boolean }> = ({
           <MouseHint />
         </>
       )}
-      {(isReady || !isFlight) && <Menu dogfight={dogfight} />}
+      <Menu dogfight={dogfight} />
       {!isReady && <Loading />}
     </>
   );

@@ -1,5 +1,7 @@
 import type { Paint } from "@/consoles";
 import type { Blueprint } from "../blueprint";
+import { useBoardOnScreen } from "./boardOnScreen";
+import { boardTiles, paintBoard, roomOf } from "./pages/board";
 import { dogfightPage } from "./pages/dogfight";
 import { checklistPage } from "./pages/checklist";
 import { flyingStoresPage } from "./pages/flyingStores";
@@ -69,7 +71,10 @@ export const wideScreenTiles = (
   blueprint: Blueprint | null,
 ): readonly Tile[] => {
   const { page } = useCockpit.getState();
+  const { board, press } = useBoardOnScreen.getState();
   const seat = flyingSeat();
+
+  if (board) return boardTiles(board, roomOf(board), press);
 
   return [
     ...(seat ? flightStateTiles(seat) : []),
@@ -85,6 +90,13 @@ export const paintWideScreen =
   (blueprint: Blueprint | null): Paint =>
   (painter) => {
     const { page, message } = useCockpit.getState();
+    const { board, press } = useBoardOnScreen.getState();
+
+    if (board) {
+      paintBoard(painter, board, press);
+
+      return 0;
+    }
 
     pageOf(page, blueprint).paint(painter);
     for (const tile of wideScreenTiles(blueprint)) paintTile(painter, tile);

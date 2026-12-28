@@ -12,7 +12,7 @@ const SLOW_FROM_SECONDS = -0.9;
 const SLOW_UNTIL_SECONDS = 0.7;
 const SLOW_PACE = 0.35;
 
-/** Shows the end of a fight again, over and over, from what was recorded. */
+/** Shows the end of a fight again, from what was recorded. */
 export class Replay extends ReplayedFight {
   /** The end of this one is what is told */
   victim = this.foe;
@@ -20,7 +20,6 @@ export class Replay extends ReplayedFight {
 
   protected readonly _recording: Recording;
   protected readonly _listener: ReplayListener;
-  protected _fallen: Fallen = { own: false, foe: false };
   protected _seconds = 0;
   protected _frame = 0;
   protected _event = 0;
@@ -41,6 +40,11 @@ export class Replay extends ReplayedFight {
     return this._seconds - this._recording.endSeconds;
   }
 
+  /** Whether it was shown to its end. */
+  get isOver(): boolean {
+    return this._hasEnded && this.secondsFromEnd > AFTERMATH_SECONDS;
+  }
+
   /** @param fallen Who does not come home */
   start(fallen: Fallen): void {
     this._fallen = fallen;
@@ -55,8 +59,6 @@ export class Replay extends ReplayedFight {
    * @hot
    */
   advance(seconds: number): number {
-    if (this.secondsFromEnd > AFTERMATH_SECONDS) this._rewind();
-
     const now = this.secondsFromEnd;
     const isSlow = now > SLOW_FROM_SECONDS && now < SLOW_UNTIL_SECONDS;
     const passed = seconds * (isSlow ? SLOW_PACE : 1);
@@ -122,6 +124,6 @@ export class Replay extends ReplayedFight {
     this._hasEnded = true;
     // The last hit is told after the last picture of it
     this._tellEvents(Infinity);
-    this._fall(this._fallen, this._listener.onFall);
+    this._fall(this._listener.onFall);
   }
 }
