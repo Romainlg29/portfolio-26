@@ -40,6 +40,7 @@ export const commandRows: readonly CommandRow[] = [
     controller: "Press the left stick",
   },
   { command: "toggleMasterArm", name: "Master arm", controller: "" },
+  { command: "lock", name: "Lock, by the helmet", controller: "Y, held" },
   {
     command: "lookAtFoe",
     name: "Look at the foe",

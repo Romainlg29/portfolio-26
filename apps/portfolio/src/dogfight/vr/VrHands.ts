@@ -391,8 +391,13 @@ export class VrHands implements InputDevice {
 
     if (action === "touch") {
       // A trigger that pressed a switch fires no shot
-      if (onTouch(side, false) && side === "right") {
-        this._isTriggerFree = false;
+      const hasPressed = onTouch(side, false);
+
+      if (side === "right") {
+        if (hasPressed) this._isTriggerFree = false;
+      } else if (!hasPressed) {
+        // The left trigger locks, when it is on nothing of the cockpit
+        combat.act("lock");
       }
     } else if (action === "touchHeld") {
       // Guards and the handle of the seat: never by the hand that shoots

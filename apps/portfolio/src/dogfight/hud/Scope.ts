@@ -218,6 +218,11 @@ export class Scope {
     return spot;
   }
 
+  /** How far from the middle of the picture an angle off the sight falls. */
+  pixelsOff(radians: number): number {
+    return Math.tan(radians) * this._focalPixels;
+  }
+
   /** How far a direction of the world is from where the pilot looks. */
   radiansFromSight(towards: Vector3): number {
     direction.copy(towards).normalize().applyQuaternion(toCamera);

@@ -14,7 +14,7 @@ type Button = { button: number; action: Action; held?: Action };
 const ACTIONS: readonly Button[] = [
   { button: 1, action: "launch" },
   { button: 2, action: "releaseDecoy" },
-  { button: 3, action: "lookAtFoe" },
+  { button: 3, action: "lookAtFoe", held: "lock" },
   { button: 8, action: "toggleLimiter" },
   { button: 9, action: "openMenu" },
   { button: 10, action: "toggleBrake" },

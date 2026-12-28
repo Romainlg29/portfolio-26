@@ -48,6 +48,7 @@ const CONTROLS = [
 /** Over a fight there is room for all of them. */
 const ALL_CONTROLS = [
   ...CONTROLS,
+  "Left trigger: lock what you look at, or drop it",
   "Right stick pressed: centre the view, held: night view",
   "Left stick pressed: angle limiter, held: helmet marks",
   "Touch a switch or a screen of the cockpit, pull the trigger",

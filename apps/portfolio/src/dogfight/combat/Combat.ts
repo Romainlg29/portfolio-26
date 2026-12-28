@@ -179,7 +179,7 @@ export class Combat {
   }
 
   /** `lock` takes what the head is turned to, or drops the helmet lock. */
-  act(action: JetAction | "switchRadar" | "lock"): void {
+  act(action: JetAction | "switchRadar"): void {
     if (action === "lookAtFoe") {
       this.head.isOnFoe = !this.head.isOnFoe;
       this.head.center();

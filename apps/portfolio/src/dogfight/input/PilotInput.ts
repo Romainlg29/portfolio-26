@@ -10,6 +10,7 @@ export type JetAction =
   | "releaseChaff"
   | "switchWeapon"
   | "lookAtFoe"
+  | "lock"
   | "centerLook"
   | "toggleLimiter";
 

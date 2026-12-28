@@ -5,6 +5,7 @@ import type { View } from "../net/messages";
 import { isLit } from "./isLit";
 import { type LaunchZone, launchZoneOf } from "./launchZone";
 import { columnEdge, tapeY } from "./layout";
+import { lockWords, paintHelmetCircle, refusalWords } from "./paintLock";
 import type { Situation, Target, Warning } from "./readSituation";
 import type { Ink, Scope, Spot } from "./Scope";
 
@@ -192,8 +193,13 @@ const paintSeeker = (scope: Scope, view: View, zone: LaunchZone): void => {
   }
   if (lock >= 1 && !isFireHeld(view)) {
     if (isLit()) scope.text("SHOOT", words, { size: 16, align: "center" });
-  } else if (zone.refusal) {
-    scope.text(zone.refusal, words, { size: 11, ink: "dim", align: "center" });
+    return;
+  }
+
+  const refusal = refusalWords(view.you, zone.refusal);
+
+  if (refusal !== null) {
+    scope.text(refusal, words, { size: 11, ink: "dim", align: "center" });
   }
 };
 
@@ -350,6 +356,9 @@ const paintStores = (
     [`${WEAPONS[you.weapon]} ${count}`, count === 0],
   ];
 
+  const locked = lockWords(you);
+
+  if (locked !== null) rows.push([locked, false]);
   // A phone has the rounds on its stores page: only a spent gun is said
   if (!isAside && (!scope.isCompact || you.rounds === 0)) {
     rows.push([`GUN ${you.rounds}`, you.rounds === 0]);
@@ -422,6 +431,7 @@ const paintClock = (scope: Scope, { phase, seconds }: View): void => {
 export const paintFight = (scope: Scope, picture: FightPicture): void => {
   const { combat, view, situation, isMarking } = picture;
 
+  paintHelmetCircle(scope, view);
   if (situation.target) paintTarget(scope, situation.target, picture);
   if (isMarking) {
     for (const towards of situation.guided) {
