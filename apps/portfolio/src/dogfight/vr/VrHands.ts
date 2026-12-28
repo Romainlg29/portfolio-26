@@ -1,6 +1,8 @@
 import { Quaternion } from "three";
 import type { Combat } from "../combat/Combat";
 import { isFlying } from "../combat/useDogfight";
+import { toggleHelmet } from "../hud/useHelmet";
+import type { HelmetSetting } from "@/jet/cockpit/seat";
 import { shapeStick } from "../input/Controller";
 import {
   type JetAction,
@@ -9,7 +11,7 @@ import {
   type InputDevice,
 } from "../input/PilotInput";
 
-type Side = "left" | "right";
+export type Side = "left" | "right";
 
 /** The buttons of the browser's "xr-standard" layout. */
 const TRIGGER = 0;
@@ -28,17 +30,73 @@ const PUSH_METERS = 0.22;
 const GUN_PULSE = { strength: 0.35, milliseconds: 40, everySeconds: 0.06 };
 const HIT_PULSE = { strength: 1, milliseconds: 180 };
 const LAUNCH_PULSE = { strength: 0.7, milliseconds: 90 };
+const HOLD_PULSE = { strength: 0.5, milliseconds: 30 };
 
-type HeldAction = JetAction | "switchRadar" | "center" | "openMenu";
+/** Held so long, a button does its other thing. */
+const HELD_MILLISECONDS = 450;
+const UP = -1;
 
-const PRESSES: readonly { side: Side; button: number; action: HeldAction }[] = [
+type HeldAction =
+  | JetAction
+  | HelmetSetting
+  | "switchRadar"
+  | "openMenu"
+  | "touch"
+  | "touchHeld";
+
+/**
+ * A button that does a second thing when it is held does its first as it is let
+ * go of, but the one that cannot wait.
+ */
+type Press = {
+  side: Side;
+  button: number;
+  action: HeldAction;
+  held?: HeldAction;
+  isAtOnce?: boolean;
+};
+
+/**
+ * Where each command of the flat page is, but those a switch or a screen of the
+ * cockpit has, and the left trigger, which is left for locking by the helmet.
+ */
+const PRESSES: readonly Press[] = [
+  {
+    side: "right",
+    button: TRIGGER,
+    action: "touch",
+    held: "touchHeld",
+    isAtOnce: true,
+  },
   { side: "right", button: LOWER, action: "launch" },
-  { side: "right", button: UPPER, action: "switchWeapon" },
-  { side: "right", button: STICK, action: "center" },
-  { side: "left", button: LOWER, action: "releaseDecoy" },
-  { side: "left", button: TRIGGER, action: "releaseDecoy" },
-  { side: "left", button: UPPER, action: "openMenu" },
-  { side: "left", button: STICK, action: "toggleLimiter" },
+  {
+    side: "right",
+    button: UPPER,
+    action: "switchWeapon",
+    held: "seeThrough",
+  },
+  { side: "right", button: STICK, action: "centerLook", held: "nightView" },
+  {
+    side: "left",
+    button: TRIGGER,
+    action: "touch",
+    held: "touchHeld",
+    isAtOnce: true,
+  },
+  {
+    side: "left",
+    button: LOWER,
+    action: "releaseDecoy",
+    held: "releaseChaff",
+    isAtOnce: true,
+  },
+  { side: "left", button: UPPER, action: "openMenu", held: "switchRadar" },
+  {
+    side: "left",
+    button: STICK,
+    action: "toggleLimiter",
+    held: "helmetMarks",
+  },
 ];
 
 /** One hand's controller, and how it is held. */
@@ -91,6 +149,11 @@ export type VrHandsOptions = {
   combat: Pick<Combat, "input" | "act" | "onEvent" | "isGunFiring">;
   onCenter: () => void;
   onMenu: () => void;
+  /**
+   * Presses what a hand is on in the cockpit.
+   * @returns Whether there was something, so that its trigger does no more
+   */
+  onTouch: (side: Side, isSure: boolean) => boolean;
 };
 
 /**
@@ -103,7 +166,10 @@ export class VrHands implements InputDevice {
     left: createHand(),
     right: createHand(),
   };
-  protected readonly _wasPressed = new Set<number>();
+  /** By its place in the list: since when it is down, or `UP` */
+  protected readonly _since = new Float64Array(PRESSES.length).fill(UP);
+  /** And whether it was down long enough to do its other thing */
+  protected readonly _wasHeld: boolean[] = PRESSES.map(() => false);
   protected readonly _turn = new Quaternion();
   protected readonly _stopFeeling: () => void;
   /** The trigger that chose the fight in the menu is no shot yet */
@@ -125,7 +191,11 @@ export class VrHands implements InputDevice {
    * Takes in where the hands are, once a frame.
    * @hot
    */
-  track(frame: Pick<XRFrame, "getPose">, space: XRReferenceSpace): void {
+  track(
+    frame: Pick<XRFrame, "getPose">,
+    space: XRReferenceSpace,
+    milliseconds: number,
+  ): void {
     this._hands.left.pad = null;
     this._hands.right.pad = null;
     for (const source of this._options.session.inputSources) {
@@ -152,7 +222,7 @@ export class VrHands implements InputDevice {
       hand.along = position.z;
     }
     if (!isFlying()) this.release();
-    this._press();
+    this._press(milliseconds);
   }
 
   /** @hot */
@@ -245,25 +315,95 @@ export class VrHands implements InputDevice {
   }
 
   /** @hot */
-  protected _press(): void {
+  protected _press(milliseconds: number): void {
     for (let index = 0; index < PRESSES.length; index += 1) {
-      const { side, button, action } = PRESSES[index]!;
+      const press = PRESSES[index]!;
+      const { side, button } = press;
 
-      if (pressOf(this._hands[side], button) <= PRESSED) {
-        this._wasPressed.delete(index);
-      } else if (!this._wasPressed.has(index)) {
-        this._wasPressed.add(index);
-        this._act(action);
-      }
+      // A controller that drops out has let go of nothing: no tap
+      if (!this._hands[side].pad) this._since[index] = UP;
+      else if (pressOf(this._hands[side], button) > PRESSED) {
+        this._down(index, press, milliseconds);
+      } else this._up(index, press);
     }
   }
 
-  protected _act(action: HeldAction): void {
-    const { combat, onCenter, onMenu } = this._options;
+  /** @hot */
+  protected _down(
+    index: number,
+    { side, action, held, isAtOnce }: Press,
+    milliseconds: number,
+  ): void {
+    const since = this._since[index]!;
 
-    if (action === "center") onCenter();
-    else if (action === "openMenu") onMenu();
-    else if (isFlying()) {
+    if (since === UP) {
+      this._since[index] = milliseconds;
+      this._wasHeld[index] = false;
+      if (held === undefined || isAtOnce === true) this._act(action, side);
+
+      return;
+    }
+    // While the menu is up there is nothing to hold for
+    if (
+      held === undefined ||
+      this._wasHeld[index] === true ||
+      milliseconds - since < HELD_MILLISECONDS ||
+      !isFlying()
+    ) {
+      return;
+    }
+
+    this._wasHeld[index] = true;
+    this._act(held, side);
+    pulse(this._hands[side], HOLD_PULSE.strength, HOLD_PULSE.milliseconds);
+  }
+
+  /** @hot */
+  protected _up(index: number, { side, action, held, isAtOnce }: Press): void {
+    if (this._since[index] === UP) return;
+
+    this._since[index] = UP;
+    if (
+      held !== undefined &&
+      isAtOnce !== true &&
+      this._wasHeld[index] !== true
+    ) {
+      this._act(action, side);
+    }
+  }
+
+  protected _act(action: HeldAction, side: Side): void {
+    const { onCenter, onMenu, onTouch } = this._options;
+
+    if (action === "openMenu") onMenu();
+    // It centres the view from the menu too
+    else if (action === "centerLook") onCenter();
+    else if (isFlying()) this._fly(action, side, onTouch);
+  }
+
+  /** What only a jet that flies is asked. */
+  protected _fly(
+    action: Exclude<HeldAction, "openMenu" | "centerLook">,
+    side: Side,
+    onTouch: VrHandsOptions["onTouch"],
+  ): void {
+    const { combat } = this._options;
+
+    if (action === "touch") {
+      // A trigger that pressed a switch fires no shot
+      if (onTouch(side, false) && side === "right") {
+        this._isTriggerFree = false;
+      }
+    } else if (action === "touchHeld") {
+      // Guards and the handle of the seat: never by the hand that shoots
+      if (side === "left") onTouch(side, true);
+    } else if (
+      action === "seeThrough" ||
+      action === "nightView" ||
+      action === "helmetMarks"
+    ) {
+      toggleHelmet(action);
+    } else {
       combat.act(action);
       if (action === "launch") {
         const { right } = this._hands;
