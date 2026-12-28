@@ -18,10 +18,10 @@ const helmetKeys = (): readonly LiveKey[] => {
     useHelmet.getState();
 
   return [
-    helmetKey("seeThrough", "See through", isSeeThrough),
-    helmetKey("nightView", "Night view", isNightView),
+    helmetKey("seeThrough", "DAS view", isSeeThrough),
+    helmetKey("nightView", "Night vision", isNightView),
     helmetKey("thermalView", "Thermal view", isThermalView),
-    helmetKey("helmetMarks", "Marks", isMarking),
+    helmetKey("helmetMarks", "Symbology", isMarking),
   ];
 };
 

@@ -16,16 +16,16 @@ type Sensor = { name: SensorName; letter: string; spoken: string };
 
 export const SENSORS: readonly Sensor[] = [
   { name: "radar", letter: "R", spoken: "radar" },
-  { name: "infrared", letter: "I", spoken: "infrared" },
-  { name: "warning", letter: "W", spoken: "warning receiver" },
+  { name: "infrared", letter: "I", spoken: "infrared search and track" },
+  { name: "warning", letter: "W", spoken: "radar warning receiver" },
   { name: "link", letter: "L", spoken: "data link" },
 ];
 
 /** What there is in a fight, where nobody else is there to tell of anything. */
 export const FLYING_SENSORS: readonly Sensor[] = [
   { name: "radar", letter: "R", spoken: "radar" },
-  { name: "infrared", letter: "I", spoken: "infrared" },
-  { name: "das", letter: "D", spoken: "cameras all round" },
+  { name: "infrared", letter: "I", spoken: "infrared search and track" },
+  { name: "das", letter: "D", spoken: "distributed aperture system" },
   { name: "eyes", letter: "E", spoken: "eyes" },
 ];
 

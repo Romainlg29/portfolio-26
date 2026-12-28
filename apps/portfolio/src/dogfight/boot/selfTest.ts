@@ -2,7 +2,7 @@
 export const TESTS = [
   { name: "DISPLAY", passedAt: 0.9 },
   { name: "TRACKER", passedAt: 1.6 },
-  { name: "CAMERAS", passedAt: 2.3 },
+  { name: "DAS", passedAt: 2.3 },
   { name: "DATA LINK", passedAt: 3.1 },
 ] as const;
 

@@ -54,8 +54,8 @@ const switchLimiter = (seat: FlyingSeat): void => {
   seat.act("toggleLimiter");
   say(
     seat.readIsLimiterOff()
-      ? "Angle limiter off: it can stall"
-      : "Angle limiter on",
+      ? "AoA limiter off: it can stall"
+      : "AoA limiter on",
   );
 };
 
@@ -84,10 +84,10 @@ const shutEngine =
 
 /** What each of the helmet's views is called when it is set. */
 export const HELMET_VIEWS: Readonly<Record<HelmetSetting, string>> = {
-  seeThrough: "See through",
-  nightView: "Night view",
+  seeThrough: "DAS view",
+  nightView: "Night vision",
   thermalView: "Thermal view",
-  helmetMarks: "Helmet marks",
+  helmetMarks: "Helmet symbology",
 };
 
 /** Turns one of the helmet's views on or off, and says which it now is. */
