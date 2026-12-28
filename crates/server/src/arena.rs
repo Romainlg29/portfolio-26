@@ -74,6 +74,7 @@ pub enum Act {
     SwitchRadar,
     PutOutFire,
     Lock(Option<[f32; 3]>),
+    Select(u32),
     Leave,
 }
 
@@ -284,6 +285,7 @@ impl Arena {
                 Act::SwitchRadar => self.fight.switch_radar(side),
                 Act::PutOutFire => self.fight.put_out_fire(side),
                 Act::Lock(look) => self.fight.helmet_lock(side, look),
+                Act::Select(target) => self.fight.select(side, target),
                 Act::Leave => self.fight.forfeit(side),
             },
         }

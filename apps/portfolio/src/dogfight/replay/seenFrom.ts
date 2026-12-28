@@ -14,6 +14,8 @@ export const seenFrom = (
 ): FightEvent => {
   if (flown === known) return event;
   if (event.type === "hit") return { ...event, on: otherOf(event.on) };
+  // Only among many, whose sides nobody trades
+  if (event.type === "downed") return event;
   if ("by" in event) return { ...event, by: otherOf(event.by) };
 
   return event;

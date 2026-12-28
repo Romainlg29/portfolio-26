@@ -192,5 +192,8 @@ describe("a server from before there was BVR", () => {
     expect(first.you.chaff).toBe(0);
     expect(first.sensors).toMatchObject({ tracks: [], selectedTrackId: null });
     expect(first.sensors.tracks).not.toBe(second.sensors.tracks);
+    // Nor does it know of fights among many
+    expect(first).toMatchObject({ others: [], fallen: null });
+    expect(first.sensors.targetId).toBeNull();
   });
 });
