@@ -77,6 +77,11 @@ impl Sight {
         self.eyes || self.radar || self.infrared || self.das
     }
 
+    /// Whether anything that can lock has the other jet.
+    pub fn may_lock(self) -> bool {
+        self.has(LockSensor::Radar) || self.has(LockSensor::Infrared)
+    }
+
     /// Whether a sensor that can lock has the other jet.
     pub fn has(self, sensor: LockSensor) -> bool {
         match sensor {

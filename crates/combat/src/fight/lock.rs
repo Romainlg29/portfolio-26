@@ -2,7 +2,7 @@
 //! missile's sensor has, anywhere that it covers and however near: boresight. For heat that
 //! is all round the jet, by the cameras of the DAS. Or the pilot
 //! looks at the jet and takes it with the helmet, and then it holds at any range, for as
-//! long as radar or infrared has it. Whether a missile gets there is asked at the launch.
+//! long as radar, infrared or DAS has it. Whether a missile gets there is asked at the launch.
 use crate::fight::{Combatant, Fight, LOCK_LOSS, STEP_SECONDS, Side};
 use crate::jet::{Controls, Jet};
 use crate::missile::Traits;
@@ -60,7 +60,6 @@ impl Combatant {
         }
 
         let meters = self.jet.position.distance(other.position);
-
         let off_nose = self.jet.nose().angle_between(other.position - self.jet.position);
 
         if meters < traits.least_meters_at(off_nose) {
@@ -108,7 +107,7 @@ impl Combatant {
         let change = if is_held { step } else { -step * LOCK_LOSS };
         self.lock = (self.lock + change).clamp(0.0, 1.0);
 
-        if self.lock == 0.0 && !self.sight.radar && !self.sight.infrared {
+        if self.lock == 0.0 && !self.sight.may_lock() {
             self.is_helmet_locked = false;
         }
     }
@@ -126,7 +125,7 @@ impl Combatant {
 
 impl Fight {
     /// The pilot presses the helmet lock while looking `look`, along the world's axes: it
-    /// drops the helmet lock that there is, or else takes what radar or infrared has in the
+    /// drops the helmet lock that there is, or else takes what radar, infrared or DAS has in the
     /// helmet's circle. Without a direction it looks along the nose. One that is none, as
     /// with a zero or an infinity in it, does nothing.
     pub fn helmet_lock(&mut self, side: Side, look: Option<[f32; 3]>) {
@@ -142,8 +141,8 @@ impl Fight {
 
     pub(super) fn press_helmet_lock(&mut self, side: Side, look: [i32; 3]) {
         self.note(side, Input::HelmetLock { look });
-        let is_live = self.is_live();
-        let other = self.combatants[side.other() as usize].jet.position;
+        let is_live = self.may_act(side);
+        let taken = self.enemy_in_circle(side, look);
         let combatant = &mut self.combatants[side as usize];
 
         // Who has fainted presses nothing
@@ -159,22 +158,43 @@ impl Fight {
             return;
         }
 
-        let look = Vec3::from_array(look.map(|part| part as f32 / Controls::STEPS));
-        let look = look.try_normalize().unwrap_or(combatant.jet.nose());
+        let Some(taken) = taken.filter(|_| is_live) else { return };
+
+        combatant.aim_at(taken);
         // What its sensor has already lost is not what the helmet takes now
         if !combatant.sight.has(combatant.lock_by) {
             combatant.lock = 0.0;
         }
 
-        combatant.is_helmet_locked = is_live
-            && (combatant.sight.radar || combatant.sight.infrared)
-            && is_within(combatant.jet.position, look, other, tuning::HELMET_REACH_RADIANS);
+        combatant.is_helmet_locked = true;
+    }
+
+    /// The one nearest to where the pilot looks, of those that radar, infrared or DAS has in
+    /// the helmet's circle.
+    fn enemy_in_circle(&self, side: Side, look: [i32; 3]) -> Option<Side> {
+        let you = &self.combatants[side as usize];
+        let look = Vec3::from_array(look.map(|part| part as f32 / Controls::STEPS));
+        let look = look.try_normalize().unwrap_or(you.jet.nose());
+        let way = |enemy: Side| self.combatants[enemy as usize].jet.position - you.jet.position;
+
+        self.enemies(side)
+            .filter(|enemy| {
+                let sight = you.sights[*enemy as usize];
+                let place = self.combatants[*enemy as usize].jet.position;
+
+                sight.may_lock() && is_within(you.jet.position, look, place, tuning::HELMET_REACH_RADIANS)
+            })
+            .max_by(|one, two| {
+                let [one, two] = [*one, *two].map(|enemy| way(enemy).normalize_or_zero().dot(look));
+
+                one.total_cmp(&two)
+            })
     }
 
     /// Whether the chosen missile may leave its jet now, but for fire that is held.
     pub(super) fn is_locked(&self, side: Side) -> bool {
         let combatant = &self.combatants[side as usize];
-        let other = &self.combatants[side.other() as usize].jet;
+        let other = &self.combatants[combatant.target as usize].jet;
         let traits = self.arms.traits(combatant.weapon);
 
         // A lock also holds where no missile gets to
@@ -186,7 +206,7 @@ impl Fight {
     /// How far the lock has come towards a launch.
     pub(crate) fn shown_lock(&self, side: Side) -> f32 {
         let combatant = &self.combatants[side as usize];
-        let other = &self.combatants[side.other() as usize].jet;
+        let other = &self.combatants[combatant.target as usize].jet;
         let traits = self.arms.traits(combatant.weapon);
 
         if combatant.out_of_reach(other, traits).is_some() { 0.0 } else { combatant.lock }
@@ -194,12 +214,12 @@ impl Fight {
 
     pub(crate) fn launch_refusal(&self, side: Side) -> Option<LaunchRefusal> {
         let combatant = &self.combatants[side as usize];
-        let other = &self.combatants[side.other() as usize].jet;
+        let other = &self.combatants[combatant.target as usize].jet;
         let out_of_reach = combatant.out_of_reach(other, self.arms.traits(combatant.weapon));
 
         match out_of_reach {
             Some(LaunchRefusal::NoMissile) => out_of_reach,
-            _ if !self.is_live() || self.is_fire_held => Some(LaunchRefusal::FireHeld),
+            _ if !self.may_act(side) || self.is_fire_held => Some(LaunchRefusal::FireHeld),
             Some(_) => out_of_reach,
             None if combatant.lock < 1.0 => Some(LaunchRefusal::NoLock),
             None if combatant.seconds_to_launch > 0.0 => Some(LaunchRefusal::Reloading),
@@ -400,6 +420,22 @@ mod tests {
         }
     }
 
+    #[test]
+    fn the_helmet_takes_what_is_behind_and_the_missile_gets_there() {
+        let mut fight = chasing(3_500.0, 170.0);
+        short_range(&mut fight);
+        let look = towards(&fight);
+        press(&mut fight, look);
+        hold(&mut fight, 3_500.0, 170.0, 1.0);
+        assert_eq!(lock_on(&fight), Some((LockBy::Helmet, LockSensor::Infrared, true)));
+        fight.launch(Side::One);
+        run(&mut fight, 12.0);
+
+        let events = fight.take_events(Side::One);
+        let has_hit = |event: &Event| matches!(event, Event::MissileEnded { has_hit: true, .. });
+        assert!(events.iter().any(has_hit), "{events:?}");
+    }
+
     /// It would still be turning round as the other jet flew past it.
     #[test]
     fn launches_at_nothing_close_behind() {
@@ -516,11 +552,11 @@ mod tests {
         press(&mut fight, look);
         hold(&mut fight, 3_000.0, 20.0, 2.0);
 
-        // Behind: a blink that it outlasts
-        hold(&mut fight, 3_000.0, 180.0, 0.5);
+        // Behind, too far for its cameras: a blink that it outlasts
+        hold(&mut fight, 60_000.0, 180.0, 0.5);
         assert!(fight.combatants[0].is_helmet_locked);
 
-        hold(&mut fight, 3_000.0, 180.0, 1.0);
+        hold(&mut fight, 60_000.0, 180.0, 1.0);
         assert_eq!(lock_on(&fight), None);
     }
 
@@ -561,7 +597,7 @@ mod tests {
         assert!(fight.combatants[0].is_helmet_locked);
 
         let recording = Recording::read(&fight.recording().unwrap()).unwrap();
-        let again = recording.fly_again(|_| {});
+        let again = recording.fly_again(|_| {}).unwrap();
         assert!(again.combatants[0].is_helmet_locked);
         assert_eq!(again.combatants[0].lock, fight.combatants[0].lock);
         assert_eq!(again.combatants[0].jet.position, fight.combatants[0].jet.position);

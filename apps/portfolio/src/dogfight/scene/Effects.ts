@@ -336,6 +336,7 @@ export class Effects {
       case "launched":
       case "decoyReleased":
       case "targetDowned":
+      case "downed":
         // Its trail tells, `Flares` shows them, and `Theatre` tells who falls
         break;
     }

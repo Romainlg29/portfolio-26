@@ -65,5 +65,7 @@ export const heardOf = (
     case "missileEnded":
     case "targetDowned":
       return outside("boom", nearness(meters, BOOM_METERS));
+    case "downed":
+      return null;
   }
 };

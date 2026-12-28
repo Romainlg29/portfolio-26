@@ -286,6 +286,7 @@ impl Session {
             FromPilot::SwitchRadar => self.act(Act::SwitchRadar),
             FromPilot::PutOutFire => self.act(Act::PutOutFire),
             FromPilot::Lock { look } => self.act(Act::Lock(look)),
+            FromPilot::Select { id } => self.act(Act::Select(id)),
             FromPilot::Leave => self.act(Act::Leave),
         }
 

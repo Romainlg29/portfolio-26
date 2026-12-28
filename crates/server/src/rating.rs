@@ -45,7 +45,7 @@ impl Score {
     pub fn of_first(winner: Option<Side>) -> Self {
         match winner {
             Some(Side::One) => Self::Won,
-            Some(Side::Two) => Self::Lost,
+            Some(_) => Self::Lost,
             None => Self::Drawn,
         }
     }
