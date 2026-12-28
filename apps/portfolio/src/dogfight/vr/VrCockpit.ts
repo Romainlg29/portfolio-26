@@ -4,6 +4,7 @@ import type { WornHead } from "../combat/HeadLook";
 import type { Dogfight } from "../combat/Dogfight";
 import { isFlying, useDogfight } from "../combat/useDogfight";
 import type { HeadUpDisplay } from "../hud/HeadUpDisplay";
+import { hasBoard } from "@/jet/cockpit/boardOnScreen";
 import { Blackout } from "./Blackout";
 import { useHelmet } from "../hud/useHelmet";
 import type { SeatHand } from "../seat/SeatHand";
@@ -11,9 +12,8 @@ import { markReversed, reverseDepth, seeAll } from "./eyes";
 import { FrameRate } from "./FrameRate";
 import { NightSight } from "./NightSight";
 import { Pointers } from "./Pointers";
-import { readPage } from "./pages";
 import { VrHands } from "./VrHands";
-import { VrMenu } from "./VrMenu";
+import { useVr } from "./useVr";
 import { VrVisor } from "./VrVisor";
 
 type VrCockpitOptions = {
@@ -26,7 +26,7 @@ type VrCockpitOptions = {
 
 /**
  * The seat as a headset has it: the wearer's head and hands are in the jet,
- * wherever in their room they sit. It goes with the jet, and the menu in it.
+ * wherever in their room they sit. The menu is on the wide screen, as on the page.
  */
 export class VrCockpit extends Group implements WornHead {
   /** Of the head, in the cockpit */
@@ -44,7 +44,6 @@ export class VrCockpit extends Group implements WornHead {
   protected readonly _blackout = new Blackout();
   protected readonly _night = new NightSight();
   protected readonly _pilotHand: SeatHand;
-  protected readonly _menu = new VrMenu();
   protected readonly _pointers: Pointers;
   protected readonly _hands: VrHands;
   protected readonly _letGo: () => void;
@@ -70,10 +69,11 @@ export class VrCockpit extends Group implements WornHead {
       onTouch: (side, isSure) => this._pointers.press(side, isSure),
     });
     this._letGo = combat.input.add(this._hands);
-    this._pointers = new Pointers(session, this._menu);
+    this._pointers = new Pointers(session);
     this._room.add(this._pointers);
-    this.add(this._room, this._menu, this._night, this._visor, this._blackout);
+    this.add(this._room, this._night, this._visor, this._blackout);
     combat.head.worn = this;
+    useVr.setState({ center: this._center, leave: this._leave });
     display.wear(this._visor.face);
   }
 
@@ -101,7 +101,9 @@ export class VrCockpit extends Group implements WornHead {
       markReversed(xr.getCamera());
     }
     this._pointers.track(frame, space);
-    this._pointers.reach(isFlying() ? this._pilotHand : null);
+    const isMenu = hasBoard();
+
+    this._pointers.reach(isMenu || isFlying() ? this._pilotHand : null, isMenu);
     this._hands.track(frame, space, time);
   }
 
@@ -124,7 +126,8 @@ export class VrCockpit extends Group implements WornHead {
     this._visor.follow(camera, this);
     this._blackout.follow(camera, this, this._display.loss);
     this._night.follow(camera, this, useHelmet.getState().isNightView);
-    this._showMenu();
+    this._visor.visible = !hasBoard();
+    this._tellRate();
   }
 
   override dispose(): void {
@@ -139,27 +142,25 @@ export class VrCockpit extends Group implements WornHead {
     this._visor.dispose();
     this._blackout.dispose();
     this._night.dispose();
-    this._menu.dispose();
     // A session can end with a hand on a switch: nothing stays lit
-    this._pointers.reach(null);
+    this._pointers.reach(null, false);
     this._pointers.dispose();
   }
 
-  protected _showMenu(): void {
-    const isOpen = !isFlying();
+  /**
+   * For the menu, once a second at most.
+   * @hot
+   */
+  protected _tellRate(): void {
+    const { perSecond } = this._rate;
 
-    this._visor.visible = !isOpen;
-    this._menu.visible = isOpen;
-    if (!isOpen) return;
+    if (!hasBoard() || useVr.getState().framesPerSecond === perSecond) return;
 
-    this._menu.show(
-      readPage(this._dogfight, {
-        framesPerSecond: this._rate.perSecond,
-        center: this._center,
-        leave: this._leave,
-      }),
-    );
-    this._pointers.point();
+    this._writeRate(perSecond);
+  }
+
+  protected _writeRate(framesPerSecond: number): void {
+    useVr.setState({ framesPerSecond });
   }
 
   /** Puts the room where the head is now the pilot's, looking ahead. */

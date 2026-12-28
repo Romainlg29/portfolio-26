@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { goToStep } from "@/deck/useStep";
 import type { ListedFlight } from "../flights/flight";
 import type { Command } from "../input/bindings";
 import type { Standing } from "../net/fetchLeaderboard";
@@ -56,5 +57,8 @@ export const useBoard = create<BoardState>()(() => ({
   flown: null,
 }));
 
-export const openPage = (page: BoardPage): void =>
+export const openPage = (page: BoardPage): void => {
   useBoard.setState({ page, part: 0, code: "", rebinding: null, note: "" });
+  // Whoever goes elsewhere has left the questions, but for a friend's code
+  goToStep(page === "join" ? "people" : "home");
+};

@@ -143,6 +143,41 @@ export class CockpitAim {
     return into.control !== null || into.point !== null;
   }
 
+  /**
+   * The point of a screen on a ray, and none of the controls: for a menu.
+   * @returns Whether there is one, which is written into `into`
+   * @hot
+   */
+  screenAlong(raycaster: Raycaster, into: Reached): boolean {
+    into.control = null;
+    into.point = null;
+    into.distance = raycaster.far;
+    for (const screen of this._screens) {
+      this._meetScreen(screen, raycaster, into);
+    }
+
+    return into.point !== null;
+  }
+
+  /** @hot */
+  protected _meetScreen(
+    screen: CockpitScreen,
+    raycaster: Raycaster,
+    into: Reached,
+  ): void {
+    met.length = 0;
+
+    const found = raycaster.intersectObject(screen.mesh, false, met)[0];
+
+    if (!found?.uv || found.distance > into.distance) return;
+
+    into.spot.screen = screen;
+    into.spot.across = found.uv.x;
+    into.spot.down = found.uv.y;
+    into.point = into.spot;
+    into.distance = found.distance;
+  }
+
   /** @hot */
   protected _meetControl(
     id: ControlId,

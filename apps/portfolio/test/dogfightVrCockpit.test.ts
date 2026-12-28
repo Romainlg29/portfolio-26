@@ -2,6 +2,8 @@ import {
   Box3,
   CustomBlending,
   Group,
+  Mesh,
+  PlaneGeometry,
   Object3D,
   PerspectiveCamera,
   Raycaster,
@@ -53,7 +55,7 @@ describe("the night view in a headset", () => {
     });
     expect(renderOrder).toBeLessThan(ORDER.blackout);
     expect(renderOrder).toBeLessThan(ORDER.visor);
-    expect(renderOrder).toBeLessThan(ORDER.menu);
+    expect(renderOrder).toBeLessThan(ORDER.ray);
   });
 });
 
@@ -114,5 +116,26 @@ describe("a hand held out to the cockpit", () => {
     expect(createCockpit().reachAlong(rayFrom(0.5), createReached())).toBe(
       false,
     );
+  });
+
+  it("points at the menu's screen from anywhere, past the switches", () => {
+    const mesh = new Mesh(new PlaneGeometry(1, 0.5));
+
+    mesh.position.z = -3;
+    mesh.updateMatrixWorld();
+
+    const aim = new CockpitAim(
+      {} as HTMLCanvasElement,
+      new PerspectiveCamera(),
+      new Group(),
+      [{ mesh } as never],
+    );
+    const found = createReached();
+
+    expect(aim.screenAlong(rayFrom(0, Infinity), found)).toBe(true);
+    expect(found.point?.across).toBeCloseTo(0.5);
+    expect(found.distance).toBeCloseTo(2.2);
+    expect(aim.screenAlong(rayFrom(0.6, Infinity), found)).toBe(false);
+    expect(found.point).toBeNull();
   });
 });

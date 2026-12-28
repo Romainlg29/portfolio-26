@@ -550,7 +550,7 @@ README has the protocol.
   would kill the pilot is still written. `MissileCamera` knows only of something
   that flies, so replays can use it. Not in a headset, where a camera that flies
   about would make its wearer sick.
-- There are two battles, chosen on the menu (`askGroups`) for ranked fights,
+- There are two battles, chosen on the menu (`fightSteps`) for ranked fights,
   invitations and training alike. A dogfight begins within sight, in an arena of
   12 km, with fire held until the jets have passed each other. BVR, beyond visual
   range, begins 80 km apart in one of 60 km, with radar and long range missiles,
@@ -647,12 +647,17 @@ README has the protocol.
   Whoever asked for less motion stays in the seat. It is shown once, and can be
   skipped. Then the pilot is back in the seat, with the debrief on the screen.
 - The menu is on the cockpit's wide screen and nowhere else. `readBoard` writes it
-  as a `Board` (`deck/board.ts`): words and keys, and nothing drawn.
-  `boardLayout.ts` finds each its place. On the dogfight's own page, in a pause and
+  as a `Board` (`deck/board.ts`): words, keys and the names of pictures, and nothing
+  drawn. `boardLayout.ts` finds each its place, and `pages/pictures` draws the cards. On the dogfight's own page, in a pause and
   after a fight it is on the screen of the jet that flies, and the pilot looks at
   it (`HeadLook.reading`). In the hangar it is the FIGHT page: the frame posts its
   `Board`, and is told which key was pressed or what was typed. So a page of the
   menu is written once, in `board/pages`.
+- A fight is chosen one question at a time (`deck/fightSteps.ts`): against whom, how,
+  and which battle, each with two to four cards. The last answer starts it. The hangar
+  asks the same questions before its frame is there. `useStep` keeps how far one is in
+  each document, and `hearHello` hands it to a frame that opens, with a key that was
+  pressed too early.
 - Each key of it is a real button as well, out of sight (`BoardKeys`, and
   `ScreenKeys` in the hangar), for keyboards and screen readers. On a small screen
   the keys are in the middle of the screen, as large as a finger.
@@ -791,8 +796,9 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
   which all is outside (`OWN_METERS`), drawn after the world, tested against its
   depth and multiplied over it: one draw, and no copy of the picture. It tints the
   world green, and does not darken the sky as the page's infrared picture does.
-- In a headset the menu hangs before the seat. `pages.ts` says what the menu has at each
-  stage, `paintMenu` draws it, and `Pointers` presses its keys.
+- The menu is on the wide screen in a headset too, written larger (`WORN_ROOM`), with
+  the controllers' buttons in place of the keyboard's and without what needs the page.
+  `Pointers` presses its keys from any distance, and the visor is hidden meanwhile.
 - An effect that is laid out on the picture itself, and not in the world, has no
   eye to be laid out for: three then stops with an error. The glare of the flares
   is one, and is left out.

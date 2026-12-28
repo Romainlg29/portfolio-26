@@ -1,86 +1,61 @@
-import { askGroups, CANCEL, peopleKeys } from "@/deck/askGroups";
-import { needsHomeScreen } from "@/shell/fullscreen";
+import type { BoardKey } from "@/deck/board";
+import { askKey, CALLING, CANCEL, JOIN, readStep } from "@/deck/fightSteps";
+import { stepKeyId, useStep } from "@/deck/useStep";
 import { isHeadset } from "@/quality/isHeadset";
-import type { Dogfight } from "../../combat/Dogfight";
+import { needsHomeScreen } from "@/shell/fullscreen";
 import { battleOf, useDogfight } from "../../combat/useDogfight";
 import { useEmbed } from "../../embed/useEmbed";
-import { ABOUT_BVR, LONG_WAIT_SECONDS, REFUSALS } from "../../menu/lobbyWords";
-import { useBattle } from "../../menu/useBattle";
+import { LONG_WAIT_SECONDS, REFUSALS } from "../../menu/lobbyWords";
+import { serverAddress } from "../../serverAddress";
 import { useVr } from "../../vr/useVr";
-import type { LiveKey, ReadPage } from "../liveBoard";
+import type { LiveKey, LivePage, ReadPage } from "../liveBoard";
 import { openPage } from "../useBoard";
 
-const isWaiting = (): boolean => {
-  const { queue, inviteCode } = useDogfight.getState();
+const TO_PEOPLE = stepKeyId("people");
 
-  return (
-    queue !== null || inviteCode !== null || useEmbed.getState().held !== null
-  );
-};
-
-/** What is waited for, or who the visitor is where there is room for it. */
-const statusLine = (isCompact: boolean): string | null => {
-  const { isOnline, queue, inviteCode, pilot } = useDogfight.getState();
-
-  if (useEmbed.getState().held !== null) {
-    return "Calling the server: your fight is asked for once it answers.";
-  }
-  if (inviteCode !== null) return `Your friend joins with ${inviteCode}`;
-  if (queue) {
-    return `Looking for an opponent for ${queue.seconds} s. Train meanwhile: the fight comes to you.`;
-  }
-  if (isOnline === false) {
-    return "Calling the server for fights against people.";
-  }
-  if (isCompact) return null;
-  if (!pilot) return "One jet against another, with what you hung on yours.";
-
-  const { callsign, rating, wins, draws, losses } = pilot;
-
-  return `You fly as ${callsign}, rated ${Math.round(rating)}: ${wins} won, ${draws} drawn, ${losses} lost.`;
-};
-
-/** A fight with a bot, until somebody comes: that one goes first then. */
-const fillIn = (dogfight: Dogfight): readonly LiveKey[] => {
+/** What can be flown until somebody comes: that fight goes first then. */
+const meanwhileKeys = (): readonly BoardKey[] => {
   const state = useDogfight.getState();
 
-  if ((state.queue?.seconds ?? 0) < LONG_WAIT_SECONDS) return [];
-
   return [
-    {
-      id: "fill-in",
-      name: "Fight a bot meanwhile",
-      isMain: true,
-      press: () =>
-        dogfight.ask({
-          type: "train",
-          skill: "veteran",
-          // It is the battle that is waited for
-          battle: battleOf(state),
-        }),
-    },
+    askKey(
+      // It is the battle that is waited for
+      { type: "train", skill: "veteran", battle: battleOf(state) },
+      {
+        name: "Fight a bot",
+        isMain: (state.queue?.seconds ?? 0) >= LONG_WAIT_SECONDS,
+      },
+    ),
+    askKey({ type: "playground", drill: "free" }, { name: "Fly freely" }),
+    { id: CANCEL, name: "Cancel", spoken: "Stop looking" },
   ];
 };
 
-const readPeople = (dogfight: Dogfight): readonly LiveKey[] => {
-  const { isOnline } = useDogfight.getState();
+const describeWait = (seconds: number): string =>
+  `${Math.floor(seconds / 60)}:${`${Math.floor(seconds) % 60}`.padStart(2, "0")}`;
 
-  if (isWaiting()) {
-    return [
-      ...fillIn(dogfight),
-      { id: CANCEL, name: "Cancel", spoken: "Stop looking" },
-    ];
+/** Somebody is waited for: nothing else is asked then. */
+const readWaiting = (): LivePage | null => {
+  const { queue, inviteCode } = useDogfight.getState();
+
+  if (inviteCode !== null) {
+    return {
+      title: "Waiting for your friend",
+      hero: { picture: "invite", text: [...inviteCode].join(" ") },
+      lines: ["Send them this code. The fight starts when they type it in."],
+      groups: [{ columns: 3, keys: meanwhileKeys() }],
+    };
   }
-  if (isOnline !== true) return [];
+  if (queue) {
+    return {
+      title: "Looking for an opponent",
+      hero: { picture: "search", text: describeWait(queue.seconds) },
+      lines: ["Fly something else meanwhile: the fight comes to you."],
+      groups: [{ columns: 3, keys: meanwhileKeys() }],
+    };
+  }
 
-  return [
-    ...peopleKeys(useBattle.getState().battle),
-    {
-      id: "join",
-      name: "Join by a code",
-      press: () => openPage("join"),
-    },
-  ];
+  return useEmbed.getState().held === null ? null : CALLING;
 };
 
 /** On a headset only: takes its wearer into the cockpit. */
@@ -92,6 +67,8 @@ export const headsetKeys = (): readonly LiveKey[] => {
         {
           id: "enter-vr",
           name: "Fly in VR",
+          note: "In this cockpit",
+          picture: "headset",
           isMain: true,
           press: () => void enter(),
         },
@@ -109,23 +86,51 @@ const readAlert = (): string | null => {
     : null;
 };
 
-/** Every fight there is, over what is waited for. */
-export const readFight: ReadPage = ({ dogfight, isCompact }) => {
-  const { battle } = useBattle.getState();
-  const status = statusLine(isCompact);
+/** Who the visitor is, over the first question. */
+const readPilot = (): readonly string[] => {
+  const { pilot } = useDogfight.getState();
+
+  if (!pilot) return [];
+
+  const { callsign, rating, wins, draws, losses } = pilot;
+
+  return [
+    `${callsign}, rated ${Math.round(rating)}: ${wins} won, ${draws} drawn, ${losses} lost`,
+  ];
+};
+
+const readLines = (isHome: boolean, isCompact: boolean): readonly string[] => [
+  ...(isHome && !isCompact ? readPilot() : []),
+  ...(isHome && needsHomeScreen()
+    ? ["Add this page to your Home Screen to hide the browser bars."]
+    : []),
+];
+
+/** Without a server there is nobody to be met. */
+const isThere = ({ id }: BoardKey): boolean =>
+  id !== TO_PEOPLE || serverAddress() !== null;
+
+const withDeed = (key: BoardKey): LiveKey =>
+  key.id === JOIN ? { ...key, press: () => openPage("join") } : key;
+
+/** What is waited for, or the next question on the way to a fight. */
+export const readFight: ReadPage = ({ isCompact }) => {
+  const waiting = readWaiting();
+
+  if (waiting) return { alert: readAlert(), ...waiting };
+
+  const { step } = useStep.getState();
+  const isHome = step === "home";
+  const { keys: answers, ...page } = readStep(step);
+  const keys = [
+    ...(isHome ? headsetKeys() : []),
+    ...answers.filter((key) => isThere(key)).map((key) => withDeed(key)),
+  ];
 
   return {
-    lines: [
-      ...(status === null ? [] : [status]),
-      ...(battle === "bvr" && !isCompact && !isWaiting() ? [ABOUT_BVR] : []),
-      ...(needsHomeScreen() && !isWaiting()
-        ? ["Add this page to your Home Screen to hide the browser bars."]
-        : []),
-    ],
+    ...page,
+    lines: readLines(isHome, isCompact),
     alert: readAlert(),
-    groups: [
-      { columns: 1, keys: headsetKeys() },
-      ...askGroups({ battle, people: readPeople(dogfight) }),
-    ],
+    groups: [{ columns: keys.length, keys }],
   };
 };

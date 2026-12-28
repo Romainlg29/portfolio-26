@@ -21,6 +21,7 @@ export const readPilots: ReadPage = () => {
   const { standings } = useBoard.getState();
 
   return {
+    title: "Best pilots",
     lines: readLines(),
     entries: (standings ?? []).map(
       ({ callsign, wins, losses, rating }, index) => ({

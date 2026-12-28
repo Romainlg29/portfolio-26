@@ -107,6 +107,28 @@ describe("a key on the jet's screen in the hangar", () => {
     expect(useDeck.getState().asked).toBeNull();
   });
 
+  it("is kept for a frame that is not there yet, with the step", () => {
+    const heard: HangarMessage[] = [];
+
+    openHangar();
+    resetDeck();
+    pressBoard("step-people");
+    pressBoard("join");
+    hearHello((message) => heard.push(message));
+    expect(heard.slice(-2)).toEqual([
+      { type: "press", id: "step-people" },
+      { type: "press", id: "join" },
+    ]);
+    expect(useDeck.getState().missed).toBeNull();
+  });
+
+  it("leads back to the jet's own pages", () => {
+    openHangar();
+    useCockpit.setState({ page: "dogfight" });
+    pressBoard("leave-menu");
+    expect(useCockpit.getState().page).toBe("overview");
+  });
+
   it("is passed on by its name where only the dogfight knows it", () => {
     const heard = openHangar();
 

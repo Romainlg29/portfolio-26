@@ -1,0 +1,30 @@
+import type { Painter } from "@/consoles";
+import type { PictureName } from "@/deck/board";
+import type { Box } from "../../tile";
+import * as fights from "./fights";
+import * as others from "./people";
+
+/** What the pictures are drawn in, their middle at 0, 0. */
+const WIDTH = 160;
+const HEIGHT = 90;
+
+const PICTURES: Readonly<Record<PictureName, (painter: Painter) => void>> = {
+  ...fights,
+  ...others,
+};
+
+/** Draws one as large as a box has room for it, in its middle. */
+export const paintPicture = (
+  painter: Painter,
+  picture: PictureName,
+  { x, y, width, height }: Box,
+): void => {
+  const { context } = painter;
+  const scale = Math.min(width / WIDTH, height / HEIGHT);
+
+  context.save();
+  context.translate(x + width / 2, y + height / 2);
+  context.scale(scale, scale);
+  PICTURES[picture](painter);
+  context.restore();
+};
