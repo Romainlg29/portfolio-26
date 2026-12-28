@@ -1,5 +1,6 @@
 import { type PerspectiveCamera, Vector3 } from "three";
-import type { ShownFight } from "../combat/ShownFight";
+import { SEATS, type Who } from "../combat/seats";
+import { jetOf, type ShownFight } from "../combat/ShownFight";
 import type { Subject } from "./ReplayCamera";
 
 /** More are seldom in the air at once. */
@@ -8,7 +9,7 @@ const METERS_A_KILOMETER = 1000;
 /** Nearer than this, what it names is seen by itself. */
 const LEAST_METERS = 100;
 
-export type LabelName = "own" | "foe" | number;
+export type LabelName = Who | number;
 
 /** What there is to name in a frame. */
 export type Labelled = ShownFight & {
@@ -47,19 +48,14 @@ export class FilmLabels {
   place(camera: PerspectiveCamera, labelled: Labelled): void {
     if (this._labels.size === 0) return;
 
-    const { own, foe, missiles, subject, trackedMissile } = labelled;
+    const { own, missiles, subject, trackedMissile } = labelled;
     const middle = own.position;
 
-    this._show("own", own.isSeen ? own.position : null, {
-      camera,
-      middle,
-      subject,
-    });
-    this._show("foe", foe.isSeen ? foe.position : null, {
-      camera,
-      middle,
-      subject,
-    });
+    for (const who of SEATS) {
+      const { isSeen, position } = jetOf(labelled, who);
+
+      this._show(who, isSeen ? position : null, { camera, middle, subject });
+    }
 
     const others = [...missiles.keys()].filter((id) => id !== trackedMissile);
 

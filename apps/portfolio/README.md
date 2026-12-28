@@ -614,7 +614,8 @@ README has the protocol.
   (`Spectator`): the jet that is watched is put into the own seat, round which all is drawn,
   and the missile key goes on to the next. Nobody sits in it, so there is no cockpit and no
   sound of one. A headset goes back to the menu at once, as such a camera makes one sick.
-- A fight among many has no replay of its end, and is not on the list of flights.
+- A fight among many is not shown again at its end by itself: the debrief and the list of
+  flights have it whole.
 - A jet seen from outside is the same model as the pilot's own, as fine as the
   device takes, with its gear hidden. What it has under its wings and whether its
   bay stands open come with each view: the bay is opened by the model's own clip,
@@ -756,14 +757,20 @@ README has the protocol.
   and then the jet from before is followed again. `FilmLabels` names what is not
   followed, and a press on a name follows it. Keys: space, the arrows, 1 to 3 for whom,
   C for the camera, W, A, S and D to turn, plus and minus to zoom, Escape.
+- `RecordedFlight` reads the frames, and `Cast` says who it is about. Among many each jet
+  has the seat that it would have in the fight, seen from the visitor's side. One that is
+  lost is looked at for a moment, and then whoever shot it down is followed, or whoever is
+  near. After a jump back it is again the one that the visitor chose. `Cinema` looks from
+  who is followed to the nearest jet of another team.
 - A recording has fifteen frames a second. Between two of them `glide.ts` has the jets and
   the missiles go on at the speed, and the jets at the rate of turn, that each frame tells:
-  on straight lines they jerked at every frame. The other jet's rates are read as its own
-  pilot was told, for which each frame is read once more for the other side.
+  on straight lines they jerked at every frame. The rules tell those of all jets with each
+  frame (`recordedFrame`), which a view in a fight does not.
 - A clip is a video of a replay (`ClipStudio`), made in the page and sent nowhere: a
   file still plays once the rules or the site have changed, which a link to a flight
   would not promise. `planClip` takes the kill near to where the replay is, or that
-  moment itself. A kill is seen from the missile that made it, or else as `Cinema` has
+  moment itself. Among many a kill of the visitor's comes before those of others, and
+  whoever made it is followed. A kill is seen from the missile that made it, or else as `Cinema` has
   it, slower round the end. A camera in `Orbit` is left as it was put. While it films,
   the flight goes on by a thirtieth of a second for each frame drawn (`stepOf` in
   `World`), and waits while the encoder is busy: a slow device needs longer for it and

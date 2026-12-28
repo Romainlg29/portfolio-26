@@ -6,6 +6,7 @@ import {
   type Loadout,
   type MissileKind,
   type Side,
+  SIDES,
   type Skill,
   SKIES,
   type Sky,
@@ -49,7 +50,7 @@ type Exports = {
   make_file: (bytes: number) => number;
   learn: () => number;
   open_recording: () => number;
-  show_frame: (frame: number, isSideTwo: boolean) => number;
+  show_frame: (frame: number, side: number) => number;
 };
 
 /** Where each thing is among the numbers, as `Numbers` in `crates/page`. */
@@ -429,7 +430,7 @@ export class Rules {
 
   /** A frame of the open recording, as `report` says it. Null past the end. */
   showFrame(frame: number, side: Side): unknown {
-    const bytes = this._exports.show_frame(frame, side === "two");
+    const bytes = this._exports.show_frame(frame, SIDES.indexOf(side));
 
     return bytes === 0 ? null : this._readText(bytes);
   }

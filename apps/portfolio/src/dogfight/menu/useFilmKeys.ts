@@ -10,7 +10,7 @@ const ZOOMS_TIMES = 1.15;
 
 /** Alone, there is no other jet to go to. */
 const followFoe = (film: FlightReplay): void => {
-  if (useFlightReplay.getState().flight?.hasFoe === true) film.follow("foe");
+  if (useFlightReplay.getState().flight?.hasFoe === true) film.followNextJet();
 };
 
 const filmNext = (film: FlightReplay): void => {

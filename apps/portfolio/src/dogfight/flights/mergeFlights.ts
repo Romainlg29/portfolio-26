@@ -7,6 +7,7 @@ export const listLocal = (flight: LocalFlight): ListedFlight => ({
   key: `local-${flight.id}`,
   mode: "training",
   side: "one",
+  players: [],
   opponent: flight.opponent,
   score: flight.score,
   ending: flight.ending,

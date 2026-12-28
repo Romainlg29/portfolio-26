@@ -443,6 +443,12 @@ export const trainingReport = z.object({
   end: z.nullable(z.object({ winner: z.nullable(side), ending })),
 });
 
+/** A frame of a recording, as the rules tell it. */
+export const recordedFrame = z.extend(trainingReport, {
+  /** How each jet turns, by its place in `SIDES` */
+  turns: z.array(z.object({ rates: vector, loadFactor: z.number() })),
+});
+
 export type ServerMessage = z.infer<typeof message>;
 export type View = Extract<ServerMessage, { type: "view" }>;
 export type Matched = Extract<ServerMessage, { type: "matched" }>;

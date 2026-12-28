@@ -1,4 +1,4 @@
-import type { PerspectiveCamera } from "three";
+import type { PerspectiveCamera, Vector3 } from "three";
 import { isCalm } from "@/scene/isCalm";
 import { isFilming } from "../clips/useClip";
 import type { Combat } from "../combat/Combat";
@@ -153,6 +153,11 @@ export class Theatre {
     return this._replaying ?? this._combat.shown;
   }
 
+  /** What the picture is about, for what is far from it to be drawn simply. */
+  get middle(): Vector3 {
+    return this._isFilm ? this._film.subject.position : this.shown.own.position;
+  }
+
   /** The seat of a jet that is drawn in full. */
   seatOf(inFull: InFull): Who {
     return inFull === "own" ? "own" : this._nearest;
@@ -210,6 +215,7 @@ export class Theatre {
         ...this._listener,
         onEvent: (event) =>
           this._tell(seenFrom(event, this._film.side, this._combat.side)),
+        onTurn: () => this._camera.cut(),
       }),
       useFlightReplay.subscribe(({ followed, missile, shot }, before) => {
         const isAsBefore =
@@ -379,8 +385,7 @@ export class Theatre {
    * @hot
    */
   protected _findNearest(): void {
-    const { shown } = this;
-    const { position } = shown.own;
+    const { shown, middle: position } = this;
     const now = jetOf(shown, this._nearest);
     let nearest = this._nearest;
     let least = now.isSeen
