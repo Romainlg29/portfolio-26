@@ -24,6 +24,13 @@ pub(super) struct Range {
     seconds_to_rounds: f32,
     seconds_to_decoys: f32,
     seconds_to_missiles: f32,
+    seconds_to_fuel: f32,
+}
+
+impl Range {
+    pub fn has_targets(&self) -> bool {
+        self.has_targets
+    }
 }
 
 impl Fight {
@@ -37,6 +44,7 @@ impl Fight {
             seconds_to_rounds: SECONDS_TO_REFILL,
             seconds_to_decoys: SECONDS_TO_REFILL,
             seconds_to_missiles: SECONDS_TO_REFILL,
+            seconds_to_fuel: SECONDS_TO_REFILL,
         });
         fight.remove_target();
         // There is no merge to wait for
@@ -132,6 +140,10 @@ impl Fight {
         }
         if is_due(&mut range.seconds_to_decoys, own.decoys == 0) {
             own.decoys = DECOYS;
+        }
+
+        if is_due(&mut range.seconds_to_fuel, own.jet.fuel_kilograms == 0.0) {
+            own.jet.fuel_kilograms = fuel_of(&range.loadout);
         }
 
         let has_spent_a_kind = [MissileKind::LongRange, MissileKind::ShortRange]

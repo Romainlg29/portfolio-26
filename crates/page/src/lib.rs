@@ -8,7 +8,7 @@ use combat::bot::{Bot, Skill};
 use combat::drone::Drone;
 use combat::fight::{Ending, Event, Fight, Side};
 use combat::ground::Ground;
-use combat::jet::{Burden, CLEAN_MASS_KILOGRAMS, Controls, Jet};
+use combat::jet::{Burden, Controls, Jet, Surfaces};
 use combat::loadout::{Loadout, LoadoutRequest};
 use combat::view::View;
 use glam::{Quat, Vec3};
@@ -36,6 +36,11 @@ struct Numbers {
     drag_area_square_meters: f32,
     /// How whole each part of the jet is, in the order of `Part::ALL`
     airframe: [f32; PARTS],
+    /// Elevons as they pitch and as they roll, split rudders, air brake
+    surfaces: [f32; 4],
+    fuel_kilograms: f32,
+    /// 1 while the pilot has it off, else 0
+    is_limiter_off: f32,
 }
 
 impl Numbers {
@@ -53,6 +58,8 @@ impl Numbers {
             angle_of_attack_radians: self.angle_of_attack_radians,
             load_factor: self.load_factor,
             airframe: Airframe(self.airframe),
+            surfaces: Surfaces::from_array(self.surfaces),
+            fuel_kilograms: self.fuel_kilograms,
         }
     }
 
@@ -64,12 +71,16 @@ impl Numbers {
         self.throttle = jet.throttle;
         self.load_factor = jet.load_factor;
         self.angle_of_attack_radians = jet.angle_of_attack_radians;
+        self.surfaces = jet.surfaces.to_array();
+        self.fuel_kilograms = jet.fuel_kilograms;
     }
 
     fn controls(&self, is_firing: bool) -> Controls {
         let [pitch, roll, yaw, throttle, airbrake] = self.controls;
 
-        Controls { pitch, roll, yaw, throttle, airbrake, is_firing }.within_reach()
+        let is_limiter_off = self.is_limiter_off > 0.0;
+
+        Controls { pitch, roll, yaw, throttle, airbrake, is_firing, is_limiter_off }.within_reach()
     }
 
     fn burden(&self) -> Burden {
@@ -208,10 +219,10 @@ extern "C" fn ground_height(x: f32, z: f32) -> f32 {
 #[unsafe(no_mangle)]
 extern "C" fn hang(bytes: usize) {
     with_page(|page| {
-        let loadout = page.read_loadout(bytes);
+        let burden = page.read_loadout(bytes).burden();
 
-        page.numbers.mass_kilograms = CLEAN_MASS_KILOGRAMS + loadout.mass_kilograms();
-        page.numbers.drag_area_square_meters = loadout.drag_area_square_meters();
+        page.numbers.mass_kilograms = burden.mass_kilograms;
+        page.numbers.drag_area_square_meters = burden.drag_area_square_meters;
     });
 }
 

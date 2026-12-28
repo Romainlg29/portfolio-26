@@ -2,7 +2,7 @@
 //! only in it while something aboard sees it.
 use crate::airframe::PARTS;
 use crate::fight::{Combatant, Fight, Phase, Side};
-use crate::jet::Jet;
+use crate::jet::{Jet, Surfaces};
 use crate::loadout::{Hardpoint, MissileKind, Store};
 use crate::sensors::Sight;
 use glam::{Quat, Vec3};
@@ -52,6 +52,9 @@ pub struct Motion {
     /// What its engines have reached, to 1.1
     #[serde(serialize_with = "rounded")]
     pub throttle: f32,
+    /// Where its elevons, its split rudders and its airbrake are
+    #[serde(serialize_with = "rounded_surfaces")]
+    pub surfaces: Surfaces,
 }
 
 impl From<&Jet> for Motion {
@@ -61,6 +64,7 @@ impl From<&Jet> for Motion {
             velocity: jet.velocity,
             attitude: jet.attitude,
             throttle: jet.throttle,
+            surfaces: jet.surfaces,
         }
     }
 }
@@ -77,6 +81,8 @@ pub struct OwnJet {
     pub load_factor: f32,
     #[serde(serialize_with = "rounded")]
     pub angle_of_attack_radians: f32,
+    #[serde(serialize_with = "rounded")]
+    pub fuel_kilograms: f32,
     /// The number of the last controls that went into it
     pub acknowledged: u32,
     #[serde(serialize_with = "rounded")]
@@ -188,6 +194,7 @@ fn own_jet(you: &Combatant, is_firing: bool, is_tracked: bool) -> OwnJet {
         rates: Vec3::new(you.jet.pitch_rate, you.jet.roll_rate, you.jet.yaw_rate),
         load_factor: you.jet.load_factor,
         angle_of_attack_radians: you.jet.angle_of_attack_radians,
+        fuel_kilograms: you.jet.fuel_kilograms,
         acknowledged: you.acknowledged,
         health: you.health,
         airframe: you.jet.airframe.0,
@@ -214,6 +221,11 @@ fn rounded<S: Serializer>(value: &f32, serializer: S) -> Result<S::Ok, S::Error>
 
 fn rounded_parts<S: Serializer>(parts: &[f32; PARTS], serializer: S) -> Result<S::Ok, S::Error> {
     parts.map(round).serialize(serializer)
+}
+
+/// Nose up, right wing down, nose right and airbrake.
+fn rounded_surfaces<S: Serializer>(surfaces: &Surfaces, serializer: S) -> Result<S::Ok, S::Error> {
+    surfaces.to_array().map(|share| (f64::from(share) * 1e3).round() / 1e3).serialize(serializer)
 }
 
 fn rounded_vector<S: Serializer>(vector: &Vec3, serializer: S) -> Result<S::Ok, S::Error> {

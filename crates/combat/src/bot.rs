@@ -140,6 +140,8 @@ const LEAST_DIVE_METERS: f32 = 900.0;
 const SHORT_RANGE_WITHIN_METERS: f32 = 3_500.0;
 const FEARS_MISSILES_WITHIN_METERS: f32 = 3_000.0;
 const CORNER_SPEED: f32 = 190.0;
+/// With less than this it saves its reheat.
+const FUEL_FOR_REHEAT_KILOGRAMS: f32 = 500.0;
 /// Slower than this it has to dive to turn at all.
 const SLOW_SPEED: f32 = 135.0;
 /// Somebody behind is a threat within this, and so near that they may shoot past.
@@ -322,6 +324,8 @@ impl Bot {
             }
             () if is_braking => 0.0,
             () if off_nose > 0.5 && speed > CORNER_SPEED * 1.4 => 0.7,
+            // The reheat would leave none to fly home with
+            () if view.you.fuel_kilograms < FUEL_FOR_REHEAT_KILOGRAMS => 1.0,
             () => 1.05,
         };
         let is_firing = view.foe.as_ref().is_some_and(|foe| {
@@ -344,6 +348,7 @@ impl Bot {
                 throttle,
                 airbrake,
                 is_firing,
+                ..Controls::default()
             };
         }
 
@@ -357,6 +362,7 @@ impl Bot {
             throttle,
             airbrake,
             is_firing,
+            ..Controls::default()
         }
     }
 
@@ -518,6 +524,7 @@ mod tests {
             velocity: nose * speed,
             attitude: Quat::from_rotation_arc(Vec3::NEG_Z, nose),
             throttle: 1.0,
+            surfaces: Default::default(),
         }
     }
 

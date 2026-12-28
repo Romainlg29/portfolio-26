@@ -14,5 +14,6 @@ pub mod jet;
 pub mod loadout;
 mod missile;
 mod random;
+pub mod recording;
 mod sensors;
 pub mod view;

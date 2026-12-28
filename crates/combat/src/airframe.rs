@@ -5,9 +5,9 @@
 //! Places are in the jet's own frame, as the site's model has them.
 use crate::jet::MAXIMUM_THROTTLE;
 use glam::Vec3;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Part {
     LeftWing,

@@ -223,7 +223,7 @@ mod tests {
     use glam::Quat;
 
     const STEP: f32 = 1.0 / 60.0;
-    const CLEAN: Burden = Burden { mass_kilograms: 19_000.0, drag_area_square_meters: 0.0 };
+    const CLEAN: Burden = Burden { mass_kilograms: 16_000.0, drag_area_square_meters: 0.0 };
 
     /// Seconds until it hits, or nothing if it never does.
     fn chase(

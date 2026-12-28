@@ -1,0 +1,737 @@
+//! A whole fight, kept twice over. What went into it, its seed, its loads and whatever
+//! the pilots did at which step, flies it again to the last bit, as long as the rules
+//! are those it was flown by. What came out of it, the jets and the missiles fifteen
+//! times a second, can be shown for good, whatever becomes of the rules.
+//!
+//! As bytes it is `FLIGHT` and a version, then three parts, each after its length: a
+//! header as JSON, the inputs and the frames. Numbers in the last two are whole ones,
+//! written as what they changed by, seven bits to a byte.
+use crate::airframe::PARTS;
+use crate::fight::{Combatant, Ending, Event, Fight, Outcome, Side};
+use crate::jet::{Controls, Surfaces};
+use crate::loadout::{Hardpoint, Loadout, MissileKind, Store};
+use crate::missile::Missile;
+use crate::sensors::Sight;
+use crate::view::{Motion, OwnJet, PhaseName, SeenJet, SeenMissile, View};
+use glam::{Quat, Vec3};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+const MARK: &[u8; 6] = b"FLIGHT";
+const VERSION: u8 = 1;
+/// So fifteen a second.
+const STEPS_TO_FRAME: u32 = 4;
+/// A range has no end, but its recording has: twenty minutes of flight.
+const MOST_FRAMES: u32 = 20 * 60 * 15;
+
+/// What a flight begins from, and how it went.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Header {
+    /// As text, since a page's numbers cannot hold it
+    #[serde(with = "as_text")]
+    pub seed: u64,
+    pub loadouts: [Loadout; 2],
+    pub is_fire_held: bool,
+    /// None for a fight between two, else whether a range had targets
+    pub range_has_targets: Option<bool>,
+    pub steps: u32,
+    pub frames: u32,
+    /// None while nobody has won, for a draw, and where the pilot left a range
+    pub winner: Option<Side>,
+    pub ending: Option<Ending>,
+    /// What was heard, by the step it happened at
+    pub events: Vec<(u32, Event)>,
+}
+
+mod as_text {
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(value: &u64, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(value)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u64, D::Error> {
+        String::deserialize(deserializer)?.parse().map_err(serde::de::Error::custom)
+    }
+}
+
+/// Whatever comes into a fight from outside of it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Input {
+    Ready,
+    Control { number: u32, controls: Controls },
+    LetGo,
+    SwitchWeapon,
+    Launch,
+    ReleaseDecoy,
+    Forfeit,
+}
+
+impl Input {
+    const PLAIN: [Self; 6] =
+        [Self::Ready, Self::LetGo, Self::SwitchWeapon, Self::Launch, Self::ReleaseDecoy, Self::Forfeit];
+    const CONTROL: usize = Self::PLAIN.len();
+}
+
+/// Position, velocity, attitude, rates, throttle, load, angle, surfaces, fuel, health,
+/// parts, rounds, decoys, stores, flags.
+const NUMBERS: usize = 3 + 3 + 4 + 3 + 3 + 4 + 2 + PARTS + 4;
+/// How finely each of those is kept.
+const FINENESS: [f32; NUMBERS] = {
+    let mut fineness = [1.0; NUMBERS];
+    let groups: [(usize, f32); 11] = [
+        (3, 64.0),
+        (3, 32.0),
+        (4, 30_000.0),
+        (3, 2_000.0),
+        (1, 1_000.0),
+        (1, 200.0),
+        (1, 4_000.0),
+        (4, 200.0),
+        (1, 1.0),
+        (1 + PARTS, 200.0),
+        (4, 1.0),
+    ];
+    let (mut group, mut at) = (0, 0);
+
+    while group < groups.len() {
+        let mut number = 0;
+
+        while number < groups[group].0 {
+            fineness[at] = groups[group].1;
+            at += 1;
+            number += 1;
+        }
+        group += 1;
+    }
+
+    fineness
+};
+
+type Numbers = [i32; NUMBERS];
+
+const IS_FIRING: i32 = 1;
+const IS_BAY_OPEN: i32 = 2;
+const HAS_SHORT_RANGE_CHOSEN: i32 = 4;
+const IS_THERE: i32 = 8;
+
+#[derive(Clone, Debug)]
+struct MissileFrame {
+    id: u32,
+    kind: MissileKind,
+    by: Side,
+    is_guided: bool,
+    is_burning: bool,
+    position: Vec3,
+    velocity: Vec3,
+}
+
+#[derive(Clone, Debug)]
+struct Frame {
+    step: u32,
+    jets: [Numbers; 2],
+    missiles: Vec<MissileFrame>,
+}
+
+/// Writes while the fight goes on.
+pub(crate) struct Recorder {
+    header: Header,
+    inputs: Vec<u8>,
+    frames: Vec<u8>,
+    last_input: LastInput,
+    last_jets: [Numbers; 2],
+    last_frame_step: u32,
+}
+
+struct LastInput {
+    step: u32,
+    numbers: [u32; 2],
+    controls: [[i32; 6]; 2],
+}
+
+impl LastInput {
+    const NONE: Self = Self { step: 0, numbers: [0; 2], controls: [[0; 6]; 2] };
+}
+
+impl Recorder {
+    pub fn new(
+        seed: u64,
+        loadouts: [Loadout; 2],
+        is_fire_held: bool,
+        range_has_targets: Option<bool>,
+    ) -> Self {
+        Self {
+            header: Header {
+                seed,
+                loadouts,
+                is_fire_held,
+                range_has_targets,
+                steps: 0,
+                frames: 0,
+                winner: None,
+                ending: None,
+                events: Vec::new(),
+            },
+            inputs: Vec::new(),
+            frames: Vec::new(),
+            last_input: LastInput::NONE,
+            last_jets: [[0; NUMBERS]; 2],
+            last_frame_step: 0,
+        }
+    }
+
+    /// What a side had hung on it when it all began.
+    pub fn initial(&self, side: Side) -> &Loadout {
+        &self.header.loadouts[side as usize]
+    }
+
+    fn is_full(&self) -> bool {
+        self.header.frames >= MOST_FRAMES
+    }
+
+    pub fn note(&mut self, step: u32, side: Side, input: Input) {
+        if self.is_full() {
+            return;
+        }
+
+        let kind = Input::PLAIN.iter().position(|plain| *plain == input).unwrap_or(Input::CONTROL);
+        write(&mut self.inputs, step - self.last_input.step);
+        self.inputs.push((kind << 1 | side as usize) as u8);
+        self.last_input.step = step;
+
+        if let Input::Control { number, controls } = input {
+            let last = &mut self.last_input;
+            write(&mut self.inputs, number.wrapping_sub(last.numbers[side as usize]));
+            last.numbers[side as usize] = number;
+            write_changes(&mut self.inputs, &mut last.controls[side as usize], &whole(&controls));
+        }
+    }
+
+    pub fn hear(&mut self, step: u32, event: Event) {
+        if !self.is_full() {
+            self.header.events.push((step, event));
+        }
+    }
+
+    /// After each step of a fight that has begun.
+    pub fn watch(&mut self, step: u32, jets: [Numbers; 2], missiles: &[Missile], is_over: bool) {
+        if self.is_full() || !(is_over || step.is_multiple_of(STEPS_TO_FRAME)) {
+            return;
+        }
+
+        self.header.frames += 1;
+        write(&mut self.frames, step - self.last_frame_step);
+        self.last_frame_step = step;
+
+        for (last, jet) in self.last_jets.iter_mut().zip(&jets) {
+            write_changes(&mut self.frames, last, jet);
+        }
+
+        write(&mut self.frames, missiles.len() as u32);
+
+        for missile in missiles {
+            let flags = missile.by as u32
+                | u32::from(missile.kind == MissileKind::ShortRange) << 1
+                | u32::from(missile.is_guided) << 2
+                | u32::from(missile.is_burning()) << 3;
+            write(&mut self.frames, missile.id);
+            write(&mut self.frames, flags);
+
+            for value in missile.position.to_array().into_iter().chain(missile.velocity.to_array()) {
+                write(&mut self.frames, fold((value * 16.0) as i32));
+            }
+        }
+    }
+
+    /// The bytes of what there is so far.
+    pub fn to_bytes(&self, steps: u32, outcome: Option<Outcome>) -> Vec<u8> {
+        let header = Header {
+            steps: if self.is_full() { self.last_frame_step } else { steps },
+            winner: outcome.and_then(|outcome| outcome.winner),
+            ending: outcome.map(|outcome| outcome.ending),
+            ..self.header.clone()
+        };
+        let header = serde_json::to_vec(&header).unwrap_or_default();
+        let mut bytes = MARK.to_vec();
+        bytes.push(VERSION);
+
+        for part in [&header, &self.inputs, &self.frames] {
+            bytes.extend((part.len() as u32).to_le_bytes());
+            bytes.extend(part);
+        }
+
+        bytes
+    }
+}
+
+/// What a frame keeps of a jet. `initial` is the load it began with, as the frame only
+/// says which of that are still there.
+pub(crate) fn numbers_of(
+    combatant: &Combatant,
+    initial: &Loadout,
+    is_firing: bool,
+    is_there: bool,
+) -> Numbers {
+    let jet = &combatant.jet;
+    let stores = initial
+        .stores()
+        .keys()
+        .enumerate()
+        .filter(|(_, hardpoint)| combatant.loadout.stores().contains_key(hardpoint))
+        .fold(0, |stores, (index, _)| stores | 1 << index);
+    let flags = i32::from(is_firing) * IS_FIRING
+        | i32::from(combatant.is_bay_open()) * IS_BAY_OPEN
+        | i32::from(combatant.weapon == MissileKind::ShortRange) * HAS_SHORT_RANGE_CHOSEN
+        | i32::from(is_there) * IS_THERE;
+    let values = jet
+        .position
+        .to_array()
+        .into_iter()
+        .chain(jet.velocity.to_array())
+        .chain(jet.attitude.to_array())
+        .chain([jet.pitch_rate, jet.roll_rate, jet.yaw_rate])
+        .chain([jet.throttle, jet.load_factor, jet.angle_of_attack_radians])
+        .chain(jet.surfaces.to_array())
+        .chain([jet.fuel_kilograms, combatant.health])
+        .chain(jet.airframe.0);
+    let mut numbers = [0; NUMBERS];
+
+    for ((number, value), fineness) in numbers.iter_mut().zip(values).zip(FINENESS) {
+        *number = (value * fineness).round() as i32;
+    }
+    numbers[NUMBERS - 4..].copy_from_slice(&[
+        combatant.rounds as i32,
+        combatant.decoys as i32,
+        stores,
+        flags,
+    ]);
+
+    numbers
+}
+
+/// Read back from its bytes.
+pub struct Recording {
+    pub header: Header,
+    inputs: Vec<(u32, Side, Input)>,
+    frames: Vec<Frame>,
+}
+
+impl Recording {
+    /// None for whatever is not a whole recording.
+    pub fn read(bytes: &[u8]) -> Option<Self> {
+        let mut rest = Reader(bytes.strip_prefix(MARK)?.strip_prefix(&[VERSION])?);
+        let (header, inputs, frames) = (rest.part()?, rest.part()?, rest.part()?);
+
+        Some(Self {
+            header: serde_json::from_slice(header).ok()?,
+            inputs: read_inputs(Reader(inputs))?,
+            frames: read_frames(Reader(frames))?,
+        })
+    }
+
+    /// Flies it again by today's rules, and hands over the fight after each step.
+    pub fn fly_again(&self, mut each: impl FnMut(&Fight)) -> Fight {
+        let Header { seed, loadouts, is_fire_held, range_has_targets, steps, .. } = self.header.clone();
+        let [one, two] = loadouts;
+        let mut fight = match range_has_targets {
+            Some(has_targets) => Fight::range(one, has_targets, seed),
+            None if is_fire_held => Fight::new([one, two], seed),
+            None => Fight::new([one, two], seed).with_fire_free(),
+        };
+        let mut inputs = self.inputs.iter().peekable();
+
+        for step in 0..=steps {
+            while let Some((_, side, input)) = inputs.next_if(|(at, _, _)| *at <= step) {
+                fight.put_in(*side, *input);
+            }
+            if step < steps {
+                fight.step();
+                each(&fight);
+            }
+        }
+
+        fight
+    }
+
+    pub fn frames(&self) -> usize {
+        self.frames.len()
+    }
+
+    /// The step of the fight that a frame shows, sixty a second.
+    pub fn step_of(&self, frame: usize) -> Option<u32> {
+        self.frames.get(frame).map(|frame| frame.step)
+    }
+
+    /// What has happened since the frame before.
+    pub fn events_at(&self, frame: usize) -> Vec<Event> {
+        let until = self.step_of(frame).unwrap_or_default();
+        let since = frame.checked_sub(1).and_then(|before| self.step_of(before)).unwrap_or_default();
+
+        self.header
+            .events
+            .iter()
+            .filter(|(step, _)| (since..until).contains(step))
+            .map(|(_, event)| *event)
+            .collect()
+    }
+
+    /// A frame as one side would see it, were nothing hidden from it.
+    pub fn view(&self, frame: usize, side: Side) -> Option<View> {
+        let is_last = frame + 1 == self.frames.len();
+        let Frame { step, jets, missiles } = self.frames.get(frame)?;
+        let you = Shown::read(&jets[side as usize], &self.header.loadouts[side as usize]);
+        let other = side.other() as usize;
+        let foe = Shown::read(&jets[other], &self.header.loadouts[other]);
+
+        Some(View {
+            step: *step,
+            phase: if is_last { PhaseName::Over } else { PhaseName::Live },
+            seconds: 0.0,
+            is_fire_held: false,
+            you: you.as_own(),
+            foe: foe.is_there.then(|| foe.as_seen()),
+            missiles: missiles
+                .iter()
+                .map(|missile| SeenMissile {
+                    id: missile.id,
+                    kind: missile.kind,
+                    is_yours: missile.by == side,
+                    is_guided: Some(missile.is_guided),
+                    is_burning: missile.is_burning,
+                    position: missile.position,
+                    velocity: missile.velocity,
+                })
+                .collect(),
+        })
+    }
+}
+
+/// A jet as a frame has it.
+struct Shown {
+    motion: Motion,
+    rates: Vec3,
+    load_factor: f32,
+    angle_of_attack_radians: f32,
+    fuel_kilograms: f32,
+    health: f32,
+    airframe: [f32; PARTS],
+    rounds: u32,
+    decoys: u32,
+    stores: BTreeMap<Hardpoint, Store>,
+    flags: i32,
+    is_there: bool,
+}
+
+impl Shown {
+    fn read(numbers: &Numbers, initial: &Loadout) -> Self {
+        let mut values = numbers.iter().zip(FINENESS).map(|(number, fineness)| *number as f32 / fineness);
+        let mut next = || values.next().unwrap_or_default();
+        let position = Vec3::from_array(std::array::from_fn(|_| next()));
+        let velocity = Vec3::from_array(std::array::from_fn(|_| next()));
+        let attitude = Quat::from_array(std::array::from_fn(|_| next()));
+        let rates = Vec3::from_array(std::array::from_fn(|_| next()));
+        let (throttle, load_factor, angle_of_attack_radians) = (next(), next(), next());
+        let surfaces = Surfaces::from_array(std::array::from_fn(|_| next()));
+        let (fuel_kilograms, health) = (next(), next());
+        let airframe = std::array::from_fn(|_| next());
+        let [rounds, decoys, stores, flags] = std::array::from_fn(|index| numbers[NUMBERS - 4 + index]);
+
+        Self {
+            motion: Motion {
+                position,
+                velocity,
+                attitude: if attitude.length_squared() > 0.0 { attitude.normalize() } else { Quat::IDENTITY },
+                throttle,
+                surfaces,
+            },
+            rates,
+            load_factor,
+            angle_of_attack_radians,
+            fuel_kilograms,
+            health,
+            airframe,
+            rounds: rounds.max(0) as u32,
+            decoys: decoys.max(0) as u32,
+            stores: initial
+                .stores()
+                .iter()
+                .enumerate()
+                .filter(|(index, _)| stores & 1 << index != 0)
+                .map(|(_, (hardpoint, store))| (*hardpoint, *store))
+                .collect(),
+            flags,
+            is_there: flags & IS_THERE != 0,
+        }
+    }
+
+    fn as_own(&self) -> OwnJet {
+        OwnJet {
+            motion: self.motion,
+            rates: self.rates,
+            load_factor: self.load_factor,
+            angle_of_attack_radians: self.angle_of_attack_radians,
+            fuel_kilograms: self.fuel_kilograms,
+            acknowledged: 0,
+            health: self.health,
+            airframe: self.airframe,
+            rounds: self.rounds,
+            decoys: self.decoys,
+            stores: self.stores.clone(),
+            weapon: if self.flags & HAS_SHORT_RANGE_CHOSEN != 0 {
+                MissileKind::ShortRange
+            } else {
+                MissileKind::LongRange
+            },
+            is_bay_open: self.flags & IS_BAY_OPEN != 0,
+            lock: 0.0,
+            is_firing: self.flags & IS_FIRING != 0,
+            is_tracked: false,
+            seconds_outside: 0.0,
+        }
+    }
+
+    fn as_seen(&self) -> SeenJet {
+        SeenJet {
+            motion: self.motion,
+            health: self.health,
+            airframe: self.airframe,
+            is_firing: self.flags & IS_FIRING != 0,
+            is_bay_open: self.flags & IS_BAY_OPEN != 0,
+            wing_stores: self
+                .stores
+                .iter()
+                .filter(|(hardpoint, _)| !hardpoint.is_in_bay())
+                .map(|(hardpoint, store)| (*hardpoint, *store))
+                .collect(),
+            seen_by: Sight { eyes: true, radar: true, infrared: true },
+        }
+    }
+}
+
+/// Controls as whole numbers. `Controls::within_reach` leaves nothing between them.
+fn whole(controls: &Controls) -> [i32; 6] {
+    let Controls { pitch, roll, yaw, throttle, airbrake, is_firing, is_limiter_off } = *controls;
+    let steps = |value: f32| (value * Controls::STEPS).round() as i32;
+    let switches = i32::from(is_firing) | i32::from(is_limiter_off) << 1;
+
+    [steps(pitch), steps(roll), steps(yaw), steps(throttle), steps(airbrake), switches]
+}
+
+fn from_whole([pitch, roll, yaw, throttle, airbrake, switches]: [i32; 6]) -> Controls {
+    let share = |steps: i32| steps as f32 / Controls::STEPS;
+
+    Controls {
+        pitch: share(pitch),
+        roll: share(roll),
+        yaw: share(yaw),
+        throttle: share(throttle),
+        airbrake: share(airbrake),
+        is_firing: switches & 1 != 0,
+        is_limiter_off: switches & 2 != 0,
+    }
+}
+
+fn read_inputs(mut reader: Reader) -> Option<Vec<(u32, Side, Input)>> {
+    let mut inputs = Vec::new();
+    let mut last = LastInput::NONE;
+
+    while !reader.0.is_empty() {
+        last.step = last.step.checked_add(reader.number()?)?;
+        let tag = reader.byte()? as usize;
+        let side = Side::BOTH[tag & 1];
+        let input = if tag >> 1 == Input::CONTROL {
+            let number = &mut last.numbers[side as usize];
+            *number = number.wrapping_add(reader.number()?);
+            let controls = &mut last.controls[side as usize];
+            reader.changes(controls)?;
+
+            Input::Control { number: *number, controls: from_whole(*controls) }
+        } else {
+            *Input::PLAIN.get(tag >> 1)?
+        };
+
+        inputs.push((last.step, side, input));
+    }
+
+    Some(inputs)
+}
+
+fn read_frames(mut reader: Reader) -> Option<Vec<Frame>> {
+    let mut frames = Vec::new();
+    let (mut step, mut jets) = (0u32, [[0; NUMBERS]; 2]);
+
+    while !reader.0.is_empty() {
+        step = step.checked_add(reader.number()?)?;
+        jets.iter_mut().try_for_each(|jet| reader.changes(jet))?;
+        let mut missiles = Vec::new();
+
+        for _ in 0..reader.number()? {
+            let (id, flags) = (reader.number()?, reader.number()?);
+            let mut place = [0.0; 6];
+
+            for value in &mut place {
+                *value = unfold(reader.number()?) as f32 / 16.0;
+            }
+
+            let [x, y, z, along_x, along_y, along_z] = place;
+            missiles.push(MissileFrame {
+                id,
+                by: Side::BOTH[flags as usize & 1],
+                kind: if flags & 2 != 0 { MissileKind::ShortRange } else { MissileKind::LongRange },
+                is_guided: flags & 4 != 0,
+                is_burning: flags & 8 != 0,
+                position: Vec3::new(x, y, z),
+                velocity: Vec3::new(along_x, along_y, along_z),
+            });
+        }
+
+        frames.push(Frame { step, jets, missiles });
+    }
+
+    Some(frames)
+}
+
+/// Seven bits to a byte, and the eighth says that there are more.
+fn write(bytes: &mut Vec<u8>, mut number: u32) {
+    while number > 0x7F {
+        bytes.push(number as u8 | 0x80);
+        number >>= 7;
+    }
+
+    bytes.push(number as u8);
+}
+
+/// First which of the numbers changed, eight to a byte, then by how much.
+fn write_changes<const COUNT: usize>(bytes: &mut Vec<u8>, last: &mut [i32; COUNT], now: &[i32; COUNT]) {
+    for (last, now) in last.chunks_mut(8).zip(now.chunks(8)) {
+        let changes = last.iter().zip(now).enumerate();
+        bytes.push(changes.fold(0, |mask, (bit, (last, now))| mask | u8::from(last != now) << bit));
+
+        for (last, now) in last.iter_mut().zip(now).filter(|(last, now)| last != now) {
+            write(bytes, fold(now.wrapping_sub(*last)));
+            *last = *now;
+        }
+    }
+}
+
+/// Small numbers of either sign become small ones without: 0, -1, 1, -2, 2.
+fn fold(number: i32) -> u32 {
+    ((number << 1) ^ (number >> 31)) as u32
+}
+
+fn unfold(number: u32) -> i32 {
+    (number >> 1) as i32 ^ -((number & 1) as i32)
+}
+
+struct Reader<'a>(&'a [u8]);
+
+impl<'a> Reader<'a> {
+    fn byte(&mut self) -> Option<u8> {
+        let (first, rest) = self.0.split_first()?;
+        self.0 = rest;
+
+        Some(*first)
+    }
+
+    fn part(&mut self) -> Option<&'a [u8]> {
+        let (length, rest) = self.0.split_first_chunk::<4>()?;
+        let (part, rest) = rest.split_at_checked(u32::from_le_bytes(*length) as usize)?;
+        self.0 = rest;
+
+        Some(part)
+    }
+
+    fn number(&mut self) -> Option<u32> {
+        let mut number = 0;
+
+        for shift in (0..32).step_by(7) {
+            let byte = self.byte()?;
+            number |= u32::from(byte & 0x7F) << shift;
+
+            if byte & 0x80 == 0 {
+                return Some(number);
+            }
+        }
+
+        None
+    }
+
+    fn changes<const COUNT: usize>(&mut self, last: &mut [i32; COUNT]) -> Option<()> {
+        for last in last.chunks_mut(8) {
+            let mask = self.byte()?;
+
+            for (_, last) in last.iter_mut().enumerate().filter(|(bit, _)| mask & 1 << bit != 0) {
+                *last = last.wrapping_add(unfold(self.number()?));
+            }
+        }
+
+        Some(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::bot::{Bot, Skill};
+
+    fn flown(seed: u64) -> Fight {
+        let mut fight = Fight::new(Default::default(), seed).recorded();
+        let mut bots = Side::BOTH.map(|side| Bot::new(side, Skill::Veteran, seed + side as u64));
+
+        while fight.outcome().is_none() {
+            bots.iter_mut().for_each(|bot| bot.act(&mut fight));
+            fight.step();
+        }
+
+        fight
+    }
+
+    #[test]
+    fn flies_again_to_the_last_bit() {
+        let fight = flown(7);
+        let recording = Recording::read(&fight.recording().unwrap()).unwrap();
+        let again = recording.fly_again(|_| {});
+
+        assert_eq!(again.outcome(), fight.outcome());
+        assert_eq!(again.steps(), fight.steps());
+        for (again, first) in again.combatants.iter().zip(&fight.combatants) {
+            assert_eq!(format!("{:?}", again.jet), format!("{:?}", first.jet));
+            assert_eq!(
+                (again.rounds, again.decoys, again.health),
+                (first.rounds, first.decoys, first.health)
+            );
+        }
+    }
+
+    #[test]
+    fn shows_what_was_flown_and_stays_small() {
+        let fight = flown(3);
+        let bytes = fight.recording().unwrap();
+        let recording = Recording::read(&bytes).unwrap();
+        let minutes = fight.steps() as f32 / 3600.0;
+        assert!((bytes.len() as f32) < 250_000.0 * minutes, "{} for {minutes} minutes", bytes.len());
+
+        let last = recording.view(recording.frames() - 1, Side::Two).unwrap();
+        let jet = &fight.combatants[1].jet;
+        assert!(last.you.motion.position.distance(jet.position) < 0.05, "{last:?} {jet:?}");
+        assert!(last.you.motion.attitude.angle_between(jet.attitude) < 0.01);
+        assert!((last.you.fuel_kilograms - jet.fuel_kilograms).abs() < 1.0);
+        assert_eq!(&last.you.stores, fight.combatants[1].loadout.stores());
+        assert!(last.foe.is_some());
+
+        let heard: usize = (0..recording.frames()).map(|frame| recording.events_at(frame).len()).sum();
+        assert!(heard > 0 && heard <= recording.header.events.len());
+    }
+
+    #[test]
+    fn refuses_what_is_no_recording() {
+        let whole = flown(1).recording().unwrap();
+        assert!(Recording::read(b"").is_none());
+        assert!(Recording::read(b"FLIGHT").is_none());
+
+        for length in (0..whole.len()).step_by(whole.len() / 50) {
+            assert!(Recording::read(&whole[..length]).is_none(), "{length}");
+        }
+    }
+}
