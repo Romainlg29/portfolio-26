@@ -5,8 +5,10 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
-# Reads how the jet flies. It is not released yet, so it comes from its repository
-aeronautic-flight-data = { git = "https://github.com/Romainlg29/aeronautic", rev = "fa3144505baf3bc6971359bb753c37bd8b3f600c" }
+# Reads `flight/jet.flight`
+aeronautic-flight-data = { git = "https://github.com/Romainlg29/aeronautic" }
+# Reads `rcs/jet.rcs`
+aeronautic-radar-cross-section = { git = "https://github.com/Romainlg29/aeronautic" }
 # Its own sines and no SIMD, so that a page can work out the same flight as the server
 glam = { version = "0.34", features = ["libm", "scalar-math"] }
 libm = "0.2"

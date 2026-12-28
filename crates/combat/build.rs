@@ -4,6 +4,10 @@ use std::path::{Path, PathBuf};
 use std::{fs, io};
 
 const LOCK: &str = "../../Cargo.lock";
+/// How large the jet is to a radar.
+const ECHO: &str = "rcs/jet.rcs";
+/// Another version of these can round another way: the sines, the turns, the air and the echoes.
+const ROUNDING: [&str; 4] = ["glam", "libm", "aeronautic-flight-data", "aeronautic-radar-cross-section"];
 
 fn files_in(folder: &Path, found: &mut Vec<PathBuf>) -> io::Result<()> {
     for entry in fs::read_dir(folder)? {
@@ -27,6 +31,8 @@ fn main() -> io::Result<()> {
         files_in(Path::new(folder), &mut files)?;
     }
 
+    println!("cargo::rerun-if-changed={ECHO}");
+    files.push(ECHO.into());
     files.sort();
     // FNV-1a: it only has to tell them apart
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
@@ -40,13 +46,11 @@ fn main() -> io::Result<()> {
         add(&fs::read(file)?);
     }
 
-    // Another version of what works out its sines, its turns and its air can round another way
     println!("cargo::rerun-if-changed={LOCK}");
-    for package in fs::read_to_string(LOCK)?.split("[[package]]").filter(|package| {
-        ["aeronautic-flight-data", "glam", "libm"]
-            .iter()
-            .any(|name| package.contains(&format!("name = \"{name}\"")))
-    }) {
+    for package in fs::read_to_string(LOCK)?
+        .split("[[package]]")
+        .filter(|package| ROUNDING.iter().any(|name| package.contains(&format!("name = \"{name}\""))))
+    {
         add(package.trim().as_bytes());
     }
 

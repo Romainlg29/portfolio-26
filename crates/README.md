@@ -111,10 +111,15 @@ the ground.
 | Infrared | 75° each way   | 45 km, times 2.2 in reheat and up to 1.6 from behind           | A direction, and everything within 10 km |
 | DAS      | All round      | Jets 15 km, times the same. Missiles 40 km burning, 8 km after | A direction                              |
 
-- **Echo:** `rcs.rs` reads how large the jet is to a radar, by the direction it is seen from,
-  out of `combat/rcs/jet.csv`. It holds an estimate for now: `combat/rcs/README.md` tells how
-  to put a measured one in its place. Pylons, an open bay or a stump add 1 m². So a clean jet
-  nose on is found at some 57 km, and one with pylons at 120 km.
+- **Echo:** `rcs.rs` reads how large the jet is to a radar, by the direction it is seen from
+  and by what it carries, out of `combat/rcs/jet.rcs`, captured from the site's models
+  (`combat/rcs/README.md` tells how, and when to do it again). Pylons, stores, racks and an
+  open bay each add their own echo, and the stump of a wing a guessed 1 m². Within 10° of its
+  nose, a clean jet is mostly found from 76 km, one with bare pylons from 81 km, one with a
+  missile on each from 88 km, and one with racks or its bay open from the full 120 km. From
+  10° to 30° off, where the fewest echoes are, these are 53, 60, 65 and 120 km. A little
+  turn changes an echo much, so at 30 to 60 km a contact may go for half a second. Tracks
+  and locks outlast that.
 - **Notch:** a Doppler radar takes what moves less than 45 m/s along its beam for the ground,
   if there is ground within 15 km behind it. So a jet hides by flying square to the radar
   and below it, but not against the sky, nor within 2 km. The missile's own radar is
