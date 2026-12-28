@@ -78,6 +78,11 @@ const wordsOn = (page: (typeof PAGES)[number]): string => {
     stroke: () => {},
     fill: () => {},
     fillRect: () => {},
+    save: () => {},
+    restore: () => {},
+    translate: () => {},
+    rotate: () => {},
+    scale: () => {},
   };
   const nothing = () => {};
   const painter = {
