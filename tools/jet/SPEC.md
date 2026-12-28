@@ -47,13 +47,13 @@ jet fed through its cables. A toggle is `CTRL_Toggle_<Name>_<side>`, ±25°, awa
 legends again after a change to a panel: `python -m jet.cockpit.textures`. It stops if a legend is cut or lies on another.
 `JET_FONT` names the font's file.
 
-A guard is a red cover (`Guard_Red`), rubbed to primer and metal where a glove lifts it, inside a yellow and black frame
-on its panel. MASTER ARM is written on its cover, the other guards' names on the panel, on the pilot's side. The guards'
-covers aside, the jet is a prototype and nothing in it is worn. Amber means caution: `ARM`, a lamp that warns, the lit
-end of a guarded lever. No amber line goes round a switch. Every other legend is white. What belongs together shares a
-panel, with a title: weapons, defence and sensors ahead of the stick; power and engines, then the engines' start, beside
-the throttle; emergency apart, under guards. A blank plate keeps the place of a control that does nothing yet: the AOA
-limiter's beside the flight controls and the countermeasures' counts beside the sensors. Never put a dead control there.
+A guard is a red cover (`Guard_Red`), one clean satin red, inside a yellow and black frame on its panel. MASTER ARM is
+written on its cover, the other guards' names on the panel, on the pilot's side. The jet is a prototype: none of its
+panels or switches is worn, guards included. Amber means caution: `ARM`, a lamp that warns, the lit end of a guarded
+lever. No amber line goes round a switch. Every other legend is white. What belongs together shares a panel, with a
+title: weapons, defence and sensors ahead of the stick; power and engines, then the engines' start, beside the throttle;
+emergency apart, under guards. A blank plate keeps the place of a control that does nothing yet: the AOA limiter's
+beside the flight controls and the countermeasures' counts beside the sensors. Never put a dead control there.
 
 `CTRL_Compass_C` is the card of the compass on the dash. It turns by the heading itself, 0 to 360, clockwise from above.
 
