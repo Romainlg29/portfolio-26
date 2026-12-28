@@ -466,7 +466,9 @@ async fn tells_who_subscribed_of_a_search() {
 async fn a_fight_can_be_seen_again_by_both() {
     let server = Server::start().await;
     let (mut one, mut two) = (server.join(None).await, server.join(None).await);
+    // Whoever waits longer gets side one
     one.say(json!({ "type": "queue" })).await;
+    one.hear("queued").await;
     two.say(json!({ "type": "queue" })).await;
     let opponent = one.hear("matched").await["opponent"]["callsign"].clone();
     one.say(json!({ "type": "ready" })).await;
