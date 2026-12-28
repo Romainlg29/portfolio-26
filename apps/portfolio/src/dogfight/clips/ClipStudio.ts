@@ -2,6 +2,8 @@ import { describeOpponent } from "../menu/flightWords";
 import type { FlightReplay } from "../replay/FlightReplay";
 import type { TheatreListener } from "../replay/Theatre";
 import {
+  type Followed,
+  type Section,
   type Shot,
   type Speed,
   useFlightReplay,
@@ -9,7 +11,7 @@ import {
 import type { ClipRecorder } from "./ClipRecorder";
 import { ClipSound } from "./ClipSound";
 import type { Size } from "./clipPicture";
-import { type ClipPlan, paceAt, planClip } from "./planClip";
+import { type ClipPlan, paceAt, planClip, planSection } from "./planClip";
 import { isFilming, NO_CLIP, useClip } from "./useClip";
 
 /** Flown before the first frame, for its smoke to be in the air already. */
@@ -18,6 +20,8 @@ const LEAD_SECONDS = 1.5;
 const JUST_BEFORE_SECONDS = 0.15;
 /** As far as the fastest missile comes in that time, and a little more. */
 const KILLS_WITHIN_METERS = 400;
+/** What is as good as no choice of the visitor's own. */
+const DIRECTED: ReadonlySet<Shot> = new Set(["auto", "chase", "cinematic"]);
 const KILL_TITLE = "Splash one";
 
 /** Where the visitor had the replay, to be given back to them. */
@@ -25,7 +29,8 @@ type Bookmark = {
   seconds: number;
   speed: Speed;
   shot: Shot;
-  jet: "own" | "foe";
+  section: Section | null;
+  jet: Exclude<Followed, "missile">;
 };
 
 type Filming = {
@@ -36,8 +41,8 @@ type Filming = {
   startSeconds: number;
 };
 
-const nameFile = (opponent: string): string =>
-  `dogfight-${opponent.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")}.mp4`;
+const nameFile = (opponent: string, ending: string): string =>
+  `dogfight-${opponent.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")}.${ending}`;
 
 /**
  * Makes a video of a moment of a replay. The flight goes on by one frame of the
@@ -54,6 +59,8 @@ export class ClipStudio {
   protected _hasGoneOn = false;
   protected _isWaiting = false;
   protected _closesAfter = false;
+  /** What waits for the picture of the next frame */
+  protected _keepPhoto: BlobCallback | null = null;
 
   constructor(film: FlightReplay) {
     this._film = film;
@@ -114,7 +121,10 @@ export class ClipStudio {
         return;
       }
 
-      const plan = planClip(film.seconds, film.endSeconds, film.kills);
+      const { section } = useFlightReplay.getState();
+      const plan = section
+        ? planSection(section, film.kills)
+        : planClip(film.seconds, film.endSeconds, film.kills);
 
       this._stage(plan);
       this._filming = {
@@ -147,8 +157,26 @@ export class ClipStudio {
     return filming.frameSeconds;
   }
 
+  /** Makes a picture of the next frame, without what is over it. */
+  photograph(): Promise<File> {
+    return new Promise((resolve, reject) => {
+      this._keepPhoto = (photo) => {
+        const { flight } = useFlightReplay.getState();
+        const name = nameFile(flight?.opponent ?? "photo", "png");
+
+        if (photo) resolve(new File([photo], name, { type: "image/png" }));
+        else reject(new Error("The picture could not be kept"));
+      };
+    });
+  }
+
   /** Takes the frame that was drawn, before the browser shows it. */
   take(picture: HTMLCanvasElement): void {
+    if (this._keepPhoto) {
+      picture.toBlob(this._keepPhoto);
+      this._keepPhoto = null;
+    }
+
     const { _filming: filming, _film: film } = this;
 
     if (!filming || !this._hasGoneOn) return;
@@ -192,13 +220,15 @@ export class ClipStudio {
   /** Goes to where the clip begins, with the camera on what matters. */
   protected _stage({ fromSeconds, killSeconds }: ClipPlan): void {
     const { _film: film } = this;
-    const { shot } = useFlightReplay.getState();
+    const { shot, section } = useFlightReplay.getState();
     const startSeconds = Math.max(fromSeconds - LEAD_SECONDS, 0);
     // A camera that the visitor has set up themselves is left to them
-    const isDirected = killSeconds !== null && shot !== "orbit";
+    const isDirected =
+      killSeconds !== null && section === null && DIRECTED.has(shot);
     const missile = isDirected ? this._findKiller(killSeconds) : null;
 
     film.setSpeed(1);
+    film.repeat(null);
     if (isDirected) film.follow("own");
     film.seek(startSeconds);
     if (isDirected) film.film("cinematic");
@@ -256,9 +286,13 @@ export class ClipStudio {
 
       if (take !== this._take) return;
 
-      const file = new File([video], nameFile(flight?.opponent ?? "clip"), {
-        type: "video/mp4",
-      });
+      const file = new File(
+        [video],
+        nameFile(flight?.opponent ?? "clip", "mp4"),
+        {
+          type: "video/mp4",
+        },
+      );
 
       useClip.setState({ stage: "ready", share: 1, file });
     } catch {
@@ -267,13 +301,15 @@ export class ClipStudio {
   }
 
   protected _keepPlace(): void {
-    const { seconds, speed, shot, followed } = useFlightReplay.getState();
+    const { seconds, speed, shot, section, followed } =
+      useFlightReplay.getState();
 
     this._bookmark = {
       seconds,
       speed,
       shot,
-      jet: followed === "foe" ? "foe" : "own",
+      section,
+      jet: followed === "missile" ? "own" : followed,
     };
   }
 
@@ -284,6 +320,7 @@ export class ClipStudio {
     if (!bookmark || !film.isOpen) return;
 
     film.setSpeed(bookmark.speed);
+    film.repeat(bookmark.section);
     film.follow(bookmark.jet);
     film.film(bookmark.shot);
     useFlightReplay.setState({ isPlaying: false });

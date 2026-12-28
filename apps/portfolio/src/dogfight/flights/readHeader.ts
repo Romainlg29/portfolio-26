@@ -1,8 +1,11 @@
 import * as z from "zod/mini";
+import { SIDES } from "../net/messages";
 
 /** `FLIGHT` and a version, then the header after its length. */
 const LENGTH_AT = 7;
 const HEADER_AT = LENGTH_AT + 4;
+
+const side = z.enum(SIDES);
 
 const header = z.object({
   /** False where one flies alone, null for a fight between two */
@@ -11,7 +14,16 @@ const header = z.object({
   events: z.array(
     z.tuple([
       z.number(),
-      z.object({ type: z.string(), missile: z.optional(z.number()) }),
+      z.object({
+        type: z.string(),
+        missile: z.optional(z.number()),
+        weapon: z.optional(z.string()),
+        hasHit: z.optional(z.boolean()),
+        /** Whose doing it was, to whom, and who was lost */
+        by: z.optional(z.nullable(side)),
+        on: z.optional(side),
+        side: z.optional(side),
+      }),
     ]),
   ),
 });

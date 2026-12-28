@@ -27,6 +27,7 @@ import { createDogfightRenderer } from "./scene/createDogfightRenderer";
 import { Theatre } from "./replay/Theatre";
 import { ClipCapture } from "./scene/ClipCapture";
 import { FarJets } from "./scene/FarJets";
+import { FlightPaths } from "./scene/FlightPaths";
 import { HeatGlints } from "./scene/HeatGlints";
 import { KeepsUp } from "./scene/KeepsUp";
 import { LooseParts } from "./scene/LooseParts";
@@ -99,6 +100,7 @@ const Jets: FC<{
       <OutsideJet theatre={theatre} who="nearest" />
       <OutsideJet theatre={theatre} who="own" />
       <HeatGlints theatre={theatre} />
+      <FlightPaths film={dogfight.film} />
       <LooseParts theatre={theatre} whose={FINE} level={finestJetLevel} />
       {isAmongMany && (
         <Suspense fallback={null}>

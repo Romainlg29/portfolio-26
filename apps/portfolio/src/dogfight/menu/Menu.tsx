@@ -7,7 +7,7 @@ import { type OpenFlight, useFlightReplay } from "../replay/useFlightReplay";
 import { describeEnding, PLAYGROUND_TITLE, TITLES } from "./endings";
 import { useClip } from "../clips/useClip";
 import { ClipSheet } from "./ClipSheet";
-import { FilmPlayer } from "./FilmPlayer";
+import { FilmPlayer } from "./film/FilmPlayer";
 
 type MenuProps = { dogfight: Dogfight };
 

@@ -7,7 +7,12 @@ import {
   cropOf,
   pixelRatioFor,
 } from "@/dogfight/clips/clipPicture";
-import { paceAt, planClip } from "@/dogfight/clips/planClip";
+import {
+  LONGEST_CLIP_SECONDS,
+  paceAt,
+  planClip,
+  planSection,
+} from "@/dogfight/clips/planClip";
 import { NO_CLIP, useClip } from "@/dogfight/clips/useClip";
 import type { FlownFlight } from "@/dogfight/flights/flight";
 import { Rules } from "@/dogfight/flight/Rules";
@@ -176,6 +181,20 @@ describe("what a clip shows", () => {
     expect(fromSeconds).toBeGreaterThanOrEqual(0);
     expect(untilSeconds).toBeLessThanOrEqual(30);
     expect(untilSeconds - fromSeconds).toBeCloseTo(10);
+  });
+
+  it("is the part that the visitor marked, as far as a clip can be", () => {
+    const marked = { fromSeconds: 20, untilSeconds: 32 };
+
+    expect(planSection(marked, [10, 30])).toEqual({
+      ...marked,
+      killSeconds: 30,
+    });
+    expect(planSection({ fromSeconds: 20, untilSeconds: 500 }, [300])).toEqual({
+      fromSeconds: 20,
+      untilSeconds: 20 + LONGEST_CLIP_SECONDS,
+      killSeconds: null,
+    });
   });
 
   it("is slower only round a kill", () => {

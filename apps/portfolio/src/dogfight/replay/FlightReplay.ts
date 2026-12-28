@@ -1,17 +1,28 @@
-import type { ShownJet } from "../combat/ShownFight";
+import type { PerspectiveCamera } from "three";
+import { jetOf, type ShownJet } from "../combat/ShownFight";
 import { fallenOf } from "../combat/fallenOf";
 import { readHeader } from "../flights/readHeader";
 import { scoreOf } from "../flights/scoreOf";
 import type { ListedFlight } from "../flights/flight";
 import type { Rules } from "../flight/Rules";
 import type { Side, Sky } from "../net/messages";
+import { SEATS, type Who } from "../combat/seats";
 import type { ChasedMissile } from "../scene/MissileCamera";
 import { FlightFrame, isSameJet } from "./FlightFrame";
-import { FilmLabels } from "./FilmLabels";
-import { downedIn, launchesOf, markFlight } from "./markFlight";
+import { Director } from "./Director";
+import type { Cut } from "./directFlight";
+import { launchesOf, lossesOf, readMoments } from "./flightMoments";
+import { FlightTracks } from "./FlightTracks";
+import { paceAmong } from "./slowMotion";
 import { glideJet } from "./glide";
 import { Orbit } from "./Orbit";
-import type { Filmed, Subject } from "./ReplayCamera";
+import type {
+  Filmed,
+  ReplayCamera,
+  RigAngle,
+  Staged,
+  Subject,
+} from "./ReplayCamera";
 import {
   AFTERMATH_SECONDS,
   NOBODY,
@@ -20,11 +31,16 @@ import {
 } from "./ReplayedFight";
 import { TrackedMissile } from "./TrackedMissile";
 import {
+  type Angle,
+  AS_OPENED,
+  type FilmedJet,
   type Launch,
+  type Section,
   type Shot,
   type Speed,
   useFlightReplay,
 } from "./useFlightReplay";
+import { useFilmOptions } from "./useFilmOptions";
 
 /** As the rules record: every fourth step of sixty a second. */
 const FRAMES_A_SECOND = 15;
@@ -37,23 +53,48 @@ const HITS_WITHIN_METERS = 200;
 /** From here on the one who falls is looked at, as in the replay of an end. */
 const LOOKS_AT_END_SECONDS = 4;
 
+/** Who can be lost as a flight ends. */
+const LOSABLE = ["own", "foe"] as const;
+
 const silent: ReplayListener = {
   onCut: () => {},
   onEvent: () => {},
   onFall: () => {},
 };
 
+/** The cameras that a hand can turn in place, and zoom. */
+export type FilmHand = Pick<ReplayCamera, "turn" | "zoom" | "flown">;
+
+/** Is told of each frame of a flight that is shown again, once it is placed. */
+export type Overlay = {
+  show: (camera: PerspectiveCamera, film: FlightReplay) => void;
+};
+
+/** What the angles are that have no camera of their own. */
+const isRigged = (angle: Angle): angle is RigAngle =>
+  angle !== "chase" && angle !== "cinematic" && angle !== "orbit";
+
+/** Until there is more to know of them, a flight is one between two. */
+const jetsOf = (opponent: string, hasFoe: boolean): readonly FilmedJet[] => [
+  { who: "own", callsign: "You", team: "own" },
+  ...(hasFoe ? [{ who: "foe", callsign: opponent, team: "foe" } as const] : []),
+];
+
 /**
  * Shows a whole flight again from its recording, which the rules read. Only the
  * two frames round the moment shown are kept, so it can be of any length.
  */
-export class FlightReplay extends ReplayedFight implements Filmed {
+export class FlightReplay extends ReplayedFight implements Filmed, Staged {
   /** How much of the picture its controls are over, from below */
   coveredPixels = 0;
   /** How fast a clip has it go by, beside the speed that was chosen */
   pace = 1;
   readonly orbit = new Orbit();
-  readonly labels = new FilmLabels();
+  /** What is told of over the picture, for each frame of it */
+  readonly overlays = new Set<Overlay>();
+  readonly tracks: FlightTracks;
+  /** The camera that films it, for a hand to turn */
+  hand: FilmHand | null = null;
 
   protected readonly _rules: Rules;
   protected _listener = silent;
@@ -71,13 +112,23 @@ export class FlightReplay extends ReplayedFight implements Filmed {
   protected _kills: readonly number[] = [];
   protected readonly _tracked = new TrackedMissile();
   /** The jet to come back to from a missile */
-  protected _jet: "own" | "foe" = "own";
+  protected _jet: Who = "own";
   protected _untilTold = 0;
+  /** What a step goes on by while it waits */
+  protected _owedSeconds = 0;
+  protected readonly _director = new Director({
+    film: (cut) => this._shoot(cut),
+  });
 
   constructor(rules: Rules) {
     super((x, z) => rules.groundHeight(x, z));
     this._rules = rules;
+    this.tracks = new FlightTracks(rules);
   }
+
+  /** Metres over the sea, for what draws the land. */
+  readonly groundHeight = (x: number, z: number): number =>
+    this._groundHeight(x, z);
 
   get isOpen(): boolean {
     return useFlightReplay.getState().flight !== null;
@@ -109,7 +160,7 @@ export class FlightReplay extends ReplayedFight implements Filmed {
 
   /** What the flight was flown in. */
   get sky(): Sky {
-    return this._before.sky;
+    return useFlightReplay.getState().sky ?? this._before.sky;
   }
 
   /** What its wind is worked out from. */
@@ -124,16 +175,16 @@ export class FlightReplay extends ReplayedFight implements Filmed {
 
   /** The one that is only chased, if that is what was chosen. */
   get chased(): Subject | null {
-    const { shot } = useFlightReplay.getState();
+    const { angle } = useFlightReplay.getState();
     const hasLine = !this._isOnMissile || this._targetOfMissile !== null;
-    const isOnLine = shot === "cinematic" && hasLine && !this.isHeld;
+    const isOnLine = angle === "cinematic" && hasLine && !this.isHeld;
 
     return isOnLine ? null : this.subject;
   }
 
   /** The missile that is followed the way that it flies. */
   get chasedMissile(): ChasedMissile | null {
-    const isBehind = useFlightReplay.getState().shot === "chase";
+    const isBehind = useFlightReplay.getState().angle === "chase";
 
     return isBehind && this._isOnMissile ? this._tracked : null;
   }
@@ -148,7 +199,26 @@ export class FlightReplay extends ReplayedFight implements Filmed {
   }
 
   get isOrbiting(): boolean {
-    return useFlightReplay.getState().shot === "orbit";
+    return useFlightReplay.getState().angle === "orbit";
+  }
+
+  get rigAngle(): RigAngle | null {
+    const { angle } = useFlightReplay.getState();
+
+    return isRigged(angle) ? angle : null;
+  }
+
+  get staged(): Staged {
+    return this;
+  }
+
+  get lens(): number {
+    return useFlightReplay.getState().lens;
+  }
+
+  /** Whom the missile that is followed goes for, while they are there. */
+  get target(): Subject | null {
+    return this._isOnMissile ? this._targetOfMissile : null;
   }
 
   /** The missile is gone, and for a moment its end is looked at. */
@@ -171,6 +241,24 @@ export class FlightReplay extends ReplayedFight implements Filmed {
 
     // Alone, it is seen from beside
     return this._other.isSeen ? this._other : this._followed;
+  }
+
+  /** The one that a jet has to do with: another that is there, the nearest. */
+  otherOf(jet: ShownJet): ShownJet | null {
+    let nearest: ShownJet | null = null;
+    let least = Infinity;
+
+    for (const who of SEATS) {
+      const other = jetOf(this, who);
+      const meters = other.position.distanceTo(jet.position);
+
+      if (other === jet || !other.isSeen || meters >= least) continue;
+
+      nearest = other;
+      least = meters;
+    }
+
+    return nearest;
   }
 
   get secondsFromEnd(): number {
@@ -235,42 +323,36 @@ export class FlightReplay extends ReplayedFight implements Filmed {
 
     const { _startSeconds: startSeconds, _endSeconds: endSeconds } = this;
 
-    this._launches = launchesOf(header.events, startSeconds);
-    this._kills = [
-      ...downedIn(header.events, startSeconds),
-      ...(this._hasFall ? [endSeconds] : []),
-    ];
+    const moments = readMoments({
+      events: header.events,
+      side,
+      startSeconds,
+      endSeconds,
+      lost: LOSABLE.filter((who) => this._fallen[who]),
+    });
+    const flight = {
+      opponent,
+      jets: jetsOf(opponent, header.rangeHasTargets !== false),
+      hasMissiles: moments.some(({ type }) => type === "launch"),
+      endSeconds,
+      moments,
+    };
+
+    this._launches = launchesOf(moments);
+    this._kills = lossesOf(moments);
     this.pace = 1;
     this._jet = "own";
-    useFlightReplay.setState({
-      flight: {
-        opponent,
-        hasFoe: header.rangeHasTargets !== false,
-        hasMissiles: this._launches.length > 0,
-        endSeconds,
-        marks: markFlight(header.events, startSeconds, endSeconds),
-      },
-      loading: null,
-      failed: null,
-      isPlaying: true,
-      speed: 1,
-      followed: "own",
-      missile: null,
-      shot: "chase",
-    });
+    this._owedSeconds = 0;
+    this._director.prepare(flight);
+    this.tracks.begin(this._frames, side);
+    useFlightReplay.setState({ ...AS_OPENED, flight });
     this.seek(0);
 
     return true;
   }
 
   close(): void {
-    useFlightReplay.setState({
-      flight: null,
-      loading: null,
-      failed: null,
-      isPlaying: false,
-      seconds: 0,
-    });
+    useFlightReplay.setState({ ...AS_OPENED, flight: null, isPlaying: false });
     this._missiles.clear();
   }
 
@@ -293,7 +375,9 @@ export class FlightReplay extends ReplayedFight implements Filmed {
     this._showMoment();
     this._track(0);
     // Before it was launched, or after it ended, there is nothing to wait for
-    if (this.isHeld) this.follow(this._jet);
+    if (this.isHeld) this._take(this._jet);
+    this._director.begin();
+    this._direct();
     this._listener.onCut();
     this._tellTime();
   }
@@ -303,20 +387,32 @@ export class FlightReplay extends ReplayedFight implements Filmed {
     this.seek(Math.min(this._seconds, this._endSeconds) + seconds);
   }
 
+  /** Goes on by one recorded frame, or back by one, and waits there. */
+  step(frames: 1 | -1): void {
+    useFlightReplay.setState({ isPlaying: false });
+    if (frames === 1) this._owedSeconds = 1 / FRAMES_A_SECOND;
+    else this.skip(-1 / FRAMES_A_SECOND);
+  }
+
   setSpeed(speed: Speed): void {
     useFlightReplay.setState({ speed });
   }
 
-  follow(jet: "own" | "foe"): void {
-    this._jet = jet;
-    useFlightReplay.setState({ followed: jet, missile: null });
+  /** Has a part of it shown over and over, or no more. */
+  repeat(section: Section | null): void {
+    useFlightReplay.setState({ section });
+  }
+
+  /** Follows a jet, which is then no longer the director's choice. */
+  follow(jet: Who): void {
+    this._dismissDirector();
+    this._take(jet);
   }
 
   /** Follows a missile that is in the air, until a moment after its end. */
   followMissile(id: number): void {
-    this._tracked.choose(id);
-    this._track(0);
-    useFlightReplay.setState({ followed: "missile", missile: id });
+    this._dismissDirector();
+    this._takeMissile(id);
   }
 
   /**
@@ -348,20 +444,45 @@ export class FlightReplay extends ReplayedFight implements Filmed {
     this.seek(launch.seconds + AFTER_LAUNCH_SECONDS);
   }
 
-  /** Has the visitor's hand take the camera from where it is, and turn it. */
+  /** Has the visitor's hand turn the camera: where it cannot, it goes round. */
   turn(rightPixels: number, downPixels: number): void {
+    const { angle } = useFlightReplay.getState();
+
+    if (this.hand?.turn(angle, rightPixels, downPixels) === true) {
+      this.film(angle);
+
+      return;
+    }
+
     this.film("orbit");
     this.orbit.turn(rightPixels, downPixels);
   }
 
   /** @param times Of the distance there is: under 1 it comes nearer */
   zoom(times: number): void {
+    const { angle } = useFlightReplay.getState();
+
+    if (this.hand?.zoom(angle, times) === true) {
+      this.film(angle);
+
+      return;
+    }
+
     this.film("orbit");
     this.orbit.zoom(times);
   }
 
+  /** Films from an angle, or has the director choose. */
   film(shot: Shot): void {
+    if (shot !== "auto") {
+      useFlightReplay.setState({ shot, angle: shot });
+
+      return;
+    }
+
     useFlightReplay.setState({ shot });
+    this._director.begin();
+    this._direct();
   }
 
   /**
@@ -370,22 +491,90 @@ export class FlightReplay extends ReplayedFight implements Filmed {
    * @hot
    */
   advance(seconds: number): number {
-    const { isPlaying, speed } = useFlightReplay.getState();
+    if (this.tracks.readOn()) this._tellSurveyed();
 
-    if (!isPlaying) return 0;
+    const passed = this._stepOf(seconds);
 
-    const passed = seconds * speed * this.pace;
+    if (passed === 0) return 0;
 
     this._seconds += passed;
     if (this._hasEnded) this._flyOn(passed);
     else this._playMoment();
     this._track(passed);
+    this._direct();
 
     this._untilTold -= seconds;
     if (this._untilTold <= 0) this._tellTime();
     if (this._hasEnded) this._stopWhenDone();
+    this._repeat();
 
     return passed;
+  }
+
+  /**
+   * Tells all that is over the picture of the frame that was placed.
+   * @hot
+   */
+  show(camera: PerspectiveCamera): void {
+    for (const overlay of this.overlays) overlay.show(camera, this);
+  }
+
+  /** @hot */
+  protected _stepOf(seconds: number): number {
+    const { isPlaying, speed } = useFlightReplay.getState();
+    const { _owedSeconds: owed } = this;
+
+    this._owedSeconds = 0;
+    if (!isPlaying) return this._hasEnded ? 0 : owed;
+
+    // Whoever chose a speed has it as they chose it
+    const isSlowed = speed === 1 && useFilmOptions.getState().isSlowAtLosses;
+    const slow = isSlowed ? paceAmong(this._seconds, this._kills) : 1;
+
+    return seconds * speed * Math.min(this.pace, slow);
+  }
+
+  /** From its end, the part that was marked begins again. */
+  protected _repeat(): void {
+    const { section, isPlaying } = useFlightReplay.getState();
+
+    if (section && isPlaying && this._seconds >= section.untilSeconds) {
+      this.seek(section.fromSeconds);
+    }
+  }
+
+  /** @hot */
+  protected _direct(): void {
+    const isDirected = useFlightReplay.getState().shot === "auto";
+
+    if (isDirected && !this._hasEnded) this._director.follow(this._seconds);
+  }
+
+  /** Does as the director says, as far as what they want is there. */
+  protected _shoot({ angle, jet, missile }: Cut): void {
+    useFlightReplay.setState({ angle });
+    if (missile !== null && this._missiles.has(missile)) {
+      this._jet = jet;
+      this._takeMissile(missile);
+    } else this._take(jetOf(this, jet).isSeen ? jet : "own");
+  }
+
+  /** Films on from the angle that there is just now. */
+  protected _dismissDirector(): void {
+    const { shot, angle } = useFlightReplay.getState();
+
+    if (shot === "auto") this.film(angle === "flyby" ? "chase" : angle);
+  }
+
+  protected _take(jet: Who): void {
+    this._jet = jet;
+    useFlightReplay.setState({ followed: jet, missile: null });
+  }
+
+  protected _takeMissile(id: number): void {
+    this._tracked.choose(id);
+    this._track(0);
+    useFlightReplay.setState({ followed: "missile", missile: id });
   }
 
   protected _load(file: Uint8Array, side: Side): boolean {
@@ -511,7 +700,7 @@ export class FlightReplay extends ReplayedFight implements Filmed {
     tracked.follow(this._missiles.get(tracked.id), seconds);
     // After the end of the flight there is nothing else to come back to
     if (this._isOnMissile && tracked.isDone && !this._hasEnded) {
-      this.follow(this._jet);
+      this._take(this._jet);
     }
   }
 
@@ -521,7 +710,7 @@ export class FlightReplay extends ReplayedFight implements Filmed {
     this._tellEvents(this._after);
     // It was another one that ended the flight
     if (this._isOnMissile && !this._tracked.hasHit && this._hasFall) {
-      this.follow(this._fallen.foe ? "foe" : "own");
+      this._take(this._fallen.foe ? "foe" : "own");
     }
     this._fall(this._listener.onFall);
   }
@@ -534,6 +723,11 @@ export class FlightReplay extends ReplayedFight implements Filmed {
 
     useFlightReplay.setState({ isPlaying: false });
     this._tellTime();
+  }
+
+  /** The ways that all flew are known from here on. */
+  protected _tellSurveyed(): void {
+    useFlightReplay.setState({ isSurveyed: true });
   }
 
   protected _tellTime(): void {

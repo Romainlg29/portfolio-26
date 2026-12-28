@@ -4,7 +4,7 @@ const RADIANS_A_PIXEL = 0.005;
 /** Straight above there would be no side to stand on. */
 const MOST_PITCH_RADIANS = 1.45;
 const LEAST_METERS = 12;
-const MOST_METERS = 3000;
+const MOST_METERS = 20_000;
 /** How soon it is where a hand has put it. */
 const FOLLOWS_SECONDS = 0.07;
 

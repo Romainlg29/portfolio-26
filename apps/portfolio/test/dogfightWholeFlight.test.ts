@@ -356,7 +356,8 @@ describe("a missile that hits in a replay", () => {
 
     replay.seek(flown.seconds - 0.5);
     replay.followMissile(999);
-    play(replay, 1);
+    // Longer than the flight still takes: it is slower round a loss
+    play(replay, 2);
 
     expect(useFlightReplay.getState().followed).toBe("own");
   });
