@@ -129,6 +129,10 @@ the client: only the JSON it fetched is.
   mixing as moves the jet (`shareOut`). It is painted when something it shows
   has changed, and 25 times a second at most while something moves
   (`watchBench`).
+- On the bench only what does something at once has a box. A switch is a row
+  with its state at its end, a checklist's item a row with its number or its
+  tick, and nothing is told twice: a new control is one of the shapes of
+  `Control`, in one of the sizes of `benchLayout.ts`.
 - A console's place can slide: `Painter.press` takes a `Slide`, which a drag
   moves, past the edge of the glass too, and the left and right arrows step.
 - The jet has five sides (`JetSide`): its nose, under its bay, and three of its

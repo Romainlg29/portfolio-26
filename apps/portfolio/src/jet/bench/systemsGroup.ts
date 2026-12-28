@@ -1,4 +1,3 @@
-import type { Tile } from "../cockpit/tile";
 import {
   act,
   isGeneratorOnLine,
@@ -7,27 +6,24 @@ import {
   type PowerStatus,
   readAuxiliary,
   readStatus,
-  usePower,
 } from "../power";
 import { useJetSettings } from "../settings";
-import { boxAt, CONTROLS } from "./benchLayout";
-import type { Group } from "./group";
+import { rowBox } from "./benchLayout";
+import { lastMessage } from "./engineGroups";
+import type { Control, Group } from "./group";
 
-const TILE = { height: 58, textSize: 23 } as const;
-
-const openingTile = (
+const openingRow = (
   { id, name, isOpen }: { id: string; name: string; isOpen: boolean },
   column: 0 | 1,
   activate: () => void,
-): Tile => ({
+): Control => ({
   id,
+  shape: "row",
   spoken: `${isOpen ? "Shut" : "Open"} the ${name.toLowerCase()}, now ${isOpen ? "open" : "shut"}`,
-  box: boxAt(column, 0, TILE.height),
+  box: rowBox(column, 0),
   text: name,
-  value: isOpen ? "OPEN" : "SHUT",
+  value: isOpen ? "Open" : "Shut",
   isOn: isOpen,
-  textSize: TILE.textSize,
-  isPlain: true,
   activate,
 });
 
@@ -72,69 +68,61 @@ const SOURCES: readonly Source[] = [
   },
 ];
 
-const THIRD = (CONTROLS.width - 2 * CONTROLS.gap) / 3;
-
-const sourceTile = (
+/** After what opens, two a row. */
+const sourceRow = (
   { id, name, spokenName, isSet, read, on, off }: Source,
   index: number,
-): Tile => {
+): Control => {
   const status = readStatus();
-  const box = boxAt(0, 68, TILE.height, THIRD);
+  const state = read(status);
 
   return {
     id,
-    spoken: `${spokenName}, ${read(status).toLowerCase()}`,
-    box: { ...box, x: box.x + index * (THIRD + CONTROLS.gap) },
+    shape: "row",
+    spoken: `${spokenName}, ${state.toLowerCase()}`,
+    box: rowBox(index % 2 === 0 ? 0 : 1, 1 + Math.floor(index / 2)),
     text: name,
-    value: read(status).toUpperCase(),
+    value: state,
     isOn: isSet(status),
-    textSize: TILE.textSize,
-    isPlain: true,
     activate: () => act(isSet(readStatus()) ? off : on),
   };
 };
 
-const generatorWords = (): readonly string[] => {
+/** Both in a word, or the only one that feeds the jet. */
+const readGenerators = (): string => {
   const { power } = readStatus();
+  const isFirst = isGeneratorOnLine(power, "left");
+  const isSecond = isGeneratorOnLine(power, "right");
 
-  return [
-    "Generators",
-    ...(["left", "right"] as const).map(
-      (side, index) =>
-        `${index + 1} ${isGeneratorOnLine(power, side) ? "ON LINE" : "OFF"}`,
-    ),
-  ];
+  if (isFirst && isSecond) return "On";
+  if (isFirst || isSecond) return isFirst ? "1 only" : "2 only";
+
+  return "Off";
 };
 
-/** What opens, what feeds the jet, and what stands as it is. */
+/** What opens, and what feeds the jet. */
 export const systems: Group = {
   id: "systems",
-  name: "SYSTEMS",
-  tiles: () => {
+  name: "Systems",
+  controls: () => {
     const { isCanopyOpen, isBayOpen, toggleCanopy, toggleBay } =
       useJetSettings.getState();
 
     return [
-      openingTile(
+      openingRow(
         { id: "canopy", name: "Canopy", isOpen: isCanopyOpen },
         0,
         toggleCanopy,
       ),
-      openingTile(
+      openingRow(
         { id: "bay", name: "Weapon bay", isOpen: isBayOpen },
         1,
         toggleBay,
       ),
-      ...SOURCES.map((source, index) => sourceTile(source, index)),
+      ...SOURCES.map((source, index) => sourceRow(source, index)),
     ];
   },
   sliders: [],
-  message: () => usePower.getState().message,
-  line: { box: boxAt(0, 130, 30, CONTROLS.width), read: generatorWords },
-  note: {
-    title: "Landing gear",
-    value: "DOWN",
-    reason: "It stays down: the jet stands on it.",
-    box: boxAt(0, 162, 60, CONTROLS.width),
-  },
+  message: lastMessage,
+  reading: { name: "Generators", box: rowBox(1, 2), read: readGenerators },
 };

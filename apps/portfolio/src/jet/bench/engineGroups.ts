@@ -7,7 +7,7 @@ import {
   toCelsius,
   useEngines,
 } from "../engines";
-import type { Box, Tile } from "../cockpit/tile";
+import type { Box } from "../cockpit/tile";
 import {
   act,
   areEnginesOn,
@@ -21,12 +21,19 @@ import {
   usePower,
 } from "../power";
 import { flight } from "../settings";
-import { boxAt, CONTROLS, HALF, percent, TILE_TEXT } from "./benchLayout";
-import type { Dial, Group, Slider } from "./group";
+import { boxAt, CONTROLS, HALF, percent } from "./benchLayout";
+import type { Control, Dial, Group, Slider } from "./group";
 import { showGroup } from "./useBench";
 
+/** A procedure's last word: its ticks, and the dials, say as much. */
+const COMPLETE = /^(Start-up|Shutdown) complete/;
+
 /** What the last switch did, or why it did nothing. */
-const lastMessage = (): string => usePower.getState().message;
+export const lastMessage = (): string => {
+  const { message } = usePower.getState();
+
+  return COMPLETE.test(message) ? "" : message;
+};
 
 /** What the engines do now, the afterburner told apart. */
 const describeEngines = (): string => {
@@ -43,20 +50,18 @@ const startAndShow = (): void => {
   startEverything();
 };
 
-const engineTile = (): Tile => {
-  const { phase } = useEngines.getState();
+/** It says what it does, and the dials under it say what the engines do. */
+const engineButton = (): Control => {
   const isOn = areEnginesOn();
   const text = isOn ? "Stop the engines" : "Start the engines";
 
   return {
     id: "engines",
+    shape: "button",
     spoken: `${text}, now ${describeEngines()}`,
-    box: boxAt(0, 0, 62, CONTROLS.width),
-    text: `Engines ${phase}`,
-    value: text,
+    box: boxAt(0, 0, 52, CONTROLS.width),
+    text,
     isOn,
-    textSize: TILE_TEXT,
-    isPlain: true,
     activate: isOn ? stopEverything : startAndShow,
   };
 };
@@ -64,11 +69,11 @@ const engineTile = (): Tile => {
 const throttle: Slider = {
   id: "throttle",
   label: "Throttle",
-  box: boxAt(0, 142, 74, CONTROLS.width),
+  box: boxAt(0, 152, 80, CONTROLS.width),
   minimum: 0,
   maximum: MAXIMUM_THROTTLE,
   step: 0.05,
-  detent: { at: REHEAT_THROTTLE, label: "REHEAT" },
+  detent: { at: REHEAT_THROTTLE, label: "Afterburner" },
   read: () => flight.values.throttle,
   write: (value) => flight.set({ throttle: value }),
   rest: 0,
@@ -92,120 +97,114 @@ const engineDials = (): readonly Dial[] => {
 
 export const engines: Group = {
   id: "engines",
-  name: "ENGINES",
-  tiles: () => [engineTile()],
+  name: "Engines",
+  controls: () => [engineButton()],
   sliders: [throttle],
   dials: engineDials,
   message: lastMessage,
 };
 
-const ITEM = { height: 50, step: 54, textSize: 20 } as const;
+/** Where the items are, over the list's two buttons. */
+const LIST = { height: 176, tallest: 60 } as const;
 
-const itemBox = (index: number): Box =>
-  boxAt(
+/** Two a row, and a last one without a neighbour has the row. */
+const itemBox = (index: number, count: number): Box => {
+  const rows = Math.ceil(count / 2);
+  const height = Math.min(LIST.tallest, LIST.height / rows);
+  const isAlone = index === count - 1 && index % 2 === 0;
+
+  return boxAt(
     index % 2 === 0 ? 0 : 1,
-    Math.floor(index / 2) * ITEM.step,
-    ITEM.height,
+    Math.floor(index / 2) * height,
+    height,
+    isAlone ? CONTROLS.width : HALF,
   );
-
-/** The place of the item to do, for it to be made out. */
-const nextBox = (): Box | null => {
-  const { checklist } = usePower.getState();
-  const next = nextItem(checklist, readStatus());
-
-  return next && itemBox(checklists[checklist].indexOf(next));
 };
 
-const itemTile = (
-  item: ChecklistItem,
+/** Words the lack of a tick says already, and those of what is under way. */
+const SHORT_WORDS: Readonly<Record<string, string>> = {
+  On: "",
+  Off: "",
+  Running: "",
+  Starting: "…",
+  Stopping: "…",
+};
+
+const itemRow = (
+  { id, name, action, isDone: isDoneIn, read }: ChecklistItem,
   index: number,
-  next: ChecklistItem | null,
-): Tile => {
+  { count, nextId }: { count: number; nextId: string | undefined },
+): Control => {
   const status = readStatus();
-  const isDone = item.isDone(status);
-  const state = item.read(status);
-  const { id, name, action } = item;
-  const order = isDone ? "checked" : item === next ? "next" : "to do";
+  const isDone = isDoneIn(status);
+  const state = read(status);
+  const isNext = id === nextId;
+  const order = isDone ? "checked" : isNext ? "next" : "to do";
 
   return {
     id: `item-${id}`,
+    shape: "row",
     spoken: `${index + 1}, ${name}, ${state.toLowerCase()}, ${order}`,
-    box: itemBox(index),
-    text: `${index + 1}  ${name}`,
-    value: `${isDone ? "✓ " : ""}${state}`,
+    box: itemBox(index, count),
+    text: name,
+    mark: isDone ? "✓" : `${index + 1}`,
+    value: isDone ? "" : (SHORT_WORDS[state] ?? state),
     isOn: isDone,
-    textSize: ITEM.textSize,
-    isPlain: true,
+    isNext,
     activate: () => {
       if (!isDone) act(action);
     },
   };
 };
 
-const QUARTER = (HALF - CONTROLS.gap) / 2;
+const LIST_BUTTON = { down: 180, height: 44 } as const;
 
-/** Half of the last place: what the list does by itself, or the other list. */
-const cornerTile = (
-  part: Pick<Tile, "id" | "spoken" | "text" | "isOn" | "activate">,
-  isSecond: boolean,
-): Tile => {
-  const box = boxAt(1, 3 * ITEM.step, ITEM.height, QUARTER);
-
-  return {
-    ...part,
-    value: null,
-    box: { ...box, x: box.x + (isSecond ? QUARTER + CONTROLS.gap : 0) },
-    textSize: ITEM.textSize,
-    isPlain: true,
-  };
-};
-
-const cornerTiles = (): readonly Tile[] => {
+/** What the list does by itself, and the other list. */
+const listButtons = (): readonly Control[] => {
   const { checklist, automatic } = usePower.getState();
   const isStart = checklist === "start";
+  const { down, height } = LIST_BUTTON;
 
   return [
-    cornerTile(
-      {
-        id: "automatic",
-        spoken: isStart
-          ? "Do the whole start-up by itself"
-          : "Do the whole shutdown by itself",
-        text: "Automatic",
-        isOn: automatic !== null,
-        activate: isStart ? startEverything : stopEverything,
-      },
-      false,
-    ),
-    cornerTile(
-      {
-        id: "other-list",
-        spoken: `Show the ${isStart ? "shutdown" : "start-up"} checklist`,
-        text: isStart ? "Shutdown" : "Start-up",
-        isOn: false,
-        activate: () => showChecklist(isStart ? "shutdown" : "start"),
-      },
-      true,
-    ),
+    {
+      id: "automatic",
+      shape: "button",
+      spoken: isStart
+        ? "Do the whole start-up by itself"
+        : "Do the whole shutdown by itself",
+      box: boxAt(0, down, height),
+      text: "Automatic",
+      isOn: automatic !== null,
+      activate: isStart ? startEverything : stopEverything,
+    },
+    {
+      id: "other-list",
+      shape: "button",
+      spoken: `Show the ${isStart ? "shutdown" : "start-up"} checklist`,
+      box: boxAt(1, down, height),
+      text: isStart ? "Shutdown" : "Start-up",
+      isOn: false,
+      activate: () => showChecklist(isStart ? "shutdown" : "start"),
+    },
   ];
 };
 
 /** The checklist: each item is its switch, and ticks when the jet is so. */
 export const startUp: Group = {
   id: "start-up",
-  name: "START-UP",
-  tiles: () => {
+  name: "Start-up",
+  controls: () => {
     const { checklist } = usePower.getState();
-    const next = nextItem(checklist, readStatus());
+    const items = checklists[checklist];
+    const nextId = nextItem(checklist, readStatus())?.id;
 
     return [
-      ...checklists[checklist].map((item, index) =>
-        itemTile(item, index, next),
+      ...items.map((item, index) =>
+        itemRow(item, index, { count: items.length, nextId }),
       ),
-      ...cornerTiles(),
+      ...listButtons(),
     ];
   },
   sliders: [],
-  next: nextBox,
   message: lastMessage,
 };

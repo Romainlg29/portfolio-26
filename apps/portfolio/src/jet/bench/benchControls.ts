@@ -1,19 +1,21 @@
+import { layout } from "@/consoles/theme";
 import { navigate } from "@/router";
 import type { ControlName } from "../checkSequence";
-import type { Box, Tile } from "../cockpit/tile";
+import type { Box } from "../cockpit/tile";
+import { onOrOff } from "../power";
 import {
   flight,
   type LightSwitch,
   moveControl,
   useJetSettings,
 } from "../settings";
-import { boxAt, CONTROLS, percent, TILE_TEXT } from "./benchLayout";
+import { boxAt, CONTROLS, percent, rowBox } from "./benchLayout";
 import { engines, startUp } from "./engineGroups";
-import type { Group, Slider } from "./group";
+import type { Control, Group, Slider } from "./group";
 import { systems } from "./systemsGroup";
 import { type GroupId, showGroup, useBench } from "./useBench";
 
-export type { Group, Slider } from "./group";
+export type { Control, Group, Slider } from "./group";
 
 const surface = (
   name: ControlName,
@@ -33,39 +35,34 @@ const surface = (
   describe: percent,
 });
 
-const checkTile = (): Tile => {
+const checkButton = (): Control => {
   const { isCheckingControls, checkControls } = useJetSettings.getState();
-  const text = isCheckingControls ? "Checking" : "Control check";
 
   return {
     id: "check",
+    shape: "button",
     spoken: isCheckingControls
       ? "Stop the control check"
       : "Run the control check",
-    box: boxAt(0, 0, 58),
-    text,
-    value: null,
+    box: boxAt(0, 0, 52),
+    text: isCheckingControls ? "Checking" : "Control check",
     isOn: isCheckingControls,
-    textSize: TILE_TEXT,
-    isPlain: true,
     activate: () => checkControls(!isCheckingControls),
   };
 };
 
 const surfaces: Group = {
   id: "surfaces",
-  name: "SURFACES",
-  tiles: () => [
-    checkTile(),
+  name: "Surfaces",
+  controls: () => [
+    checkButton(),
     {
       id: "neutral",
+      shape: "button",
       spoken: "Put every control back to neutral",
-      box: boxAt(1, 0, 58),
+      box: boxAt(1, 0, 52),
       text: "Neutral",
-      value: null,
       isOn: false,
-      textSize: TILE_TEXT,
-      isPlain: true,
       activate: () => {
         for (const { id, rest } of surfaces.sliders) {
           moveControl(id as ControlName, rest);
@@ -74,10 +71,10 @@ const surfaces: Group = {
     },
   ],
   sliders: [
-    surface("pitch", "Pitch", boxAt(0, 66, 74)),
-    surface("roll", "Roll", boxAt(1, 66, 74)),
-    surface("yaw", "Yaw", boxAt(0, 142, 74)),
-    surface("airbrake", "Air brake", boxAt(1, 142, 74), 0),
+    surface("pitch", "Pitch", boxAt(0, 70, 74)),
+    surface("roll", "Roll", boxAt(1, 70, 74)),
+    surface("yaw", "Yaw", boxAt(0, 152, 74)),
+    surface("airbrake", "Air brake", boxAt(1, 152, 74), 0),
   ],
 };
 
@@ -89,19 +86,18 @@ const LIGHTS: readonly { light: LightSwitch; name: string }[] = [
 
 const lights: Group = {
   id: "lights",
-  name: "LIGHTS",
-  tiles: () => {
+  name: "Lights",
+  controls: () => {
     const { lights: lit, toggleLight } = useJetSettings.getState();
 
     return LIGHTS.map(({ light, name }, index) => ({
       id: light,
+      shape: "row",
       spoken: `${name}, ${lit[light] ? "on" : "off"}`,
-      box: boxAt(0, index * 74, 66, CONTROLS.width),
+      box: rowBox(0, index, CONTROLS.width),
       text: name,
-      value: lit[light] ? "ON" : "OFF",
+      value: onOrOff(lit[light]),
       isOn: lit[light],
-      textSize: TILE_TEXT,
-      isPlain: true,
       activate: () => toggleLight(light),
     }));
   },
@@ -123,44 +119,40 @@ export const groups: readonly Group[] = [
 export const groupNamed = (id: GroupId): Group =>
   groups.find((group) => group.id === id)!;
 
-const TAB = { width: 124, height: 44, gap: 7 } as const;
+const TAB = { width: 128, height: 44, gap: 2 } as const;
 
 /** The groups' names, over all of it. */
-export const groupTiles = (): readonly Tile[] => {
+export const groupTabs = (): readonly Control[] => {
   const { group } = useBench.getState();
 
   return groups.map(({ id, name }, index) => ({
     id: `group-${id}`,
+    shape: "tab",
     spoken: name.toLowerCase(),
     box: {
-      x: 36 + index * (TAB.width + TAB.gap),
-      y: 94,
+      x: layout.margin + index * (TAB.width + TAB.gap),
+      y: layout.bodyY,
       width: TAB.width,
       height: TAB.height,
     },
     text: name,
-    value: null,
     isOn: id === group,
-    textSize: 22,
-    isPlain: true,
     activate: () => showGroup(id),
   }));
 };
 
-const wayTile = (path: string, text: string, column: 0 | 1): Tile => ({
+const wayTo = (path: string, text: string, column: 0 | 1): Control => ({
   id: `way:${path}`,
+  shape: "way",
   spoken: text,
-  box: boxAt(column, 228, 50),
+  box: boxAt(column, CONTROLS.height + 6, 46),
   text,
-  value: null,
   isOn: false,
-  textSize: 22,
-  isPlain: true,
   activate: () => navigate(path),
 });
 
 /** From the bench to the jet itself. */
-export const ways: readonly Tile[] = [
-  wayTile("/jet", "Walk to the jet", 0),
-  wayTile("/cockpit", "Sit in the cockpit", 1),
+export const ways: readonly Control[] = [
+  wayTo("/jet", "Walk to the jet", 0),
+  wayTo("/cockpit", "Sit in the cockpit", 1),
 ];
