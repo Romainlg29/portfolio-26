@@ -1,15 +1,10 @@
 import { type FC, useCallback, useEffect } from "react";
 import { useIsFlying, useJetSide } from "@/camera";
-import {
-  carriedBy,
-  describeAt,
-  type HardpointId,
-  hardpointOf,
-  hardpoints,
-  useLoadout,
-} from "./hardpoints";
+import { type HardpointId, hardpoints, useLoadout } from "./hardpoints";
+import { describeLabel, nameOfLabel } from "./hardpoints/labels";
 import { markedAt } from "./hardpoints/markers";
 import { type LabelId, markerId, useLabels } from "./hardpoints/useLabels";
+import { pressLabel } from "./labelActions";
 
 /** What takes a number itself; a switch or a slider has no use for one. */
 const FIELDS = "input[type=text], select, textarea";
@@ -36,52 +31,24 @@ const useHardpointKeys = (): void => {
   }, []);
 };
 
-const HardpointName: FC<{ id: HardpointId }> = ({ id }) => {
-  const carried = useLoadout(({ assignment }) => describeAt(assignment, id));
-
-  return (
-    <>
-      <span>{hardpointOf(id).name}</span>
-      <strong>{carried}</strong>
-    </>
-  );
-};
-
-/** The bay as one, from where what each of its places holds is not seen. */
-const BayName: FC = () => {
-  const count = useLoadout(
-    ({ assignment }) => carriedBy(assignment, "bay").length,
-  );
-
-  return (
-    <>
-      <span>Weapon bay</span>
-      <strong>{count === 0 ? "Empty" : `${count} inside`}</strong>
-    </>
-  );
-};
-
 /** A point on what it names, which is told only while it is pointed at. */
 const Marker: FC<{ id: LabelId }> = ({ id }) => {
-  const isBay = id === "bay";
-  const lookAt = useJetSide((state) => state.lookAt);
-  const choose = useLabels((state) => state.choose);
   const isChosen = useLabels((state) => state.choosing === id);
-  const press = useCallback(() => {
-    if (isBay) lookAt("bay");
-    else choose(id);
-  }, [isBay, lookAt, choose, id]);
+  const carried = useLoadout(({ assignment }) => describeLabel(assignment, id));
+  const press = useCallback(() => pressLabel(id), [id]);
 
   return (
     <button
       type="button"
       id={markerId(id)}
       className="hardpoint"
-      aria-expanded={isBay ? undefined : isChosen}
+      aria-expanded={id === "bay" ? undefined : isChosen}
+      aria-label={`${nameOfLabel(id)}: ${carried}`}
       onClick={press}
     >
       <span className="hardpoint-name">
-        {isBay ? <BayName /> : <HardpointName id={id} />}
+        <span>{nameOfLabel(id)}</span>
+        <strong>{carried}</strong>
       </span>
     </button>
   );

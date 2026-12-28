@@ -36,6 +36,7 @@ export const FIGHT_CONTROLLERS = {
 
 const IN_HANGAR: readonly BoardEntry[] = [
   { name: "Press what you point at", value: "Trigger" },
+  { name: "Change a store", value: "Its diamond, trigger" },
   { name: "Go back", value: "B or Y" },
   { name: "Stand elsewhere", value: "Stick ahead, let go" },
   { name: "Turn", value: "Right stick" },
