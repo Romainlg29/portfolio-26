@@ -11,7 +11,7 @@ import { record } from "@/stats/record";
 import { eyelids, openEyes } from "./eyelids";
 import { Hands } from "./Hands";
 import { pictureEye } from "./PictureEye";
-import { createEyes, PICTURE_SHARE, setPace } from "./session";
+import { createEyes, keepEyesApart, PICTURE_SHARE, setPace } from "./session";
 import type { Stance } from "./stances";
 import { useHeadset } from "./useHeadset";
 import { Wearer } from "./Wearer";
@@ -81,6 +81,7 @@ export class HangarVisit {
     scene.add(this._hands);
     // The page is not drawn now, or the shaders would be made for one eye again
     setFrameloop("never");
+    keepEyesApart(renderer, camera);
     await compilePasses(
       renderer,
       [{ scene, camera: createEyes(camera), target: null }],

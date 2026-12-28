@@ -1,4 +1,5 @@
 import {
+  ArrayCamera,
   Matrix4,
   PerspectiveCamera,
   Quaternion,
@@ -21,6 +22,7 @@ import {
 import { eyelids, openEyes, shutEyes } from "@/headset/eyelids";
 import { PictureEye } from "@/headset/PictureEye";
 import { SceneHand } from "@/headset/SceneHand";
+import { keepEyesApart } from "@/headset/session";
 import { stanceOf } from "@/headset/stances";
 import { useHeadset } from "@/headset/useHeadset";
 import { Wearer } from "@/headset/Wearer";
@@ -262,6 +264,42 @@ const createEvents = () => {
     },
   };
 };
+
+describe("what three keeps of a target", () => {
+  it("is another thing for the eyes than for a picture of the same format", () => {
+    const kept = new Map<number, object>();
+    const contexts = {
+      get: (_target: null, _outputs: null, depth: number): object => {
+        if (!kept.has(depth)) kept.set(depth, {});
+
+        return kept.get(depth)!;
+      },
+    };
+    const xr = { enabled: false, isPresenting: false };
+    const renderer = {
+      _renderContexts: contexts,
+      xr,
+    } as unknown as WebGPURenderer;
+    const camera = new PerspectiveCamera();
+    const get = contexts.get as (...all: unknown[]) => object;
+    const picture = get(null, null, 0, new PerspectiveCamera());
+
+    keepEyesApart(renderer, camera);
+    keepEyesApart(renderer, camera);
+
+    const read = contexts.get as (...all: unknown[]) => object;
+    const eyes = read(null, null, 0, new ArrayCamera());
+
+    expect(eyes).not.toBe(picture);
+    expect(read(null, null, 0, new ArrayCamera())).toBe(eyes);
+    expect(read(null, null, 0, camera)).toBe(picture);
+
+    // During a session the eyes are put in the place of the page's camera
+    Object.assign(xr, { enabled: true, isPresenting: true });
+    expect(read(null, null, 0, camera)).toBe(eyes);
+    expect(read(null, null, 0, new PerspectiveCamera())).toBe(picture);
+  });
+});
 
 describe("a hand on what answers a mouse in the hangar", () => {
   it("presses it as a mouse does, down, up and then a click", () => {

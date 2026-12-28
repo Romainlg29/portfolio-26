@@ -400,6 +400,9 @@ other browser fetches `HangarVisit`, which leads the rest of `src/headset`.
   its pixel. They are a little wider than what is seen, half as wide in pixels, and
   drawn anew in every other frame that the head moves in. On the page the lens is
   the pixel, as before.
+- Three keeps its shaders and buffers by the format of what it draws into, and the
+  reflection's is the eyes'. `keepEyesApart` has it keep both, or each would throw
+  out the other's in every frame.
 - A new shader that reads `screenUV` of such a picture has to go through that lens,
   or it is right for neither eye.
 - A session belongs to its page, and the fight is another one. A fight that is
