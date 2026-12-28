@@ -6,9 +6,10 @@ use crate::ground::Ground;
 use crate::gun::{self, Round};
 use crate::jet::{Burden, CLEAN_MASS_KILOGRAMS, Controls, Jet};
 use crate::loadout::{Hardpoint, Loadout, MissileKind};
-use crate::missile::{Fate, Missile};
+use crate::missile::{Decoy, Fate, Missile};
+use crate::picture::{Picture, picture};
 use crate::random::Random;
-use crate::sensors::{Sight, is_within, look};
+use crate::sensors::{Seen, Sight, is_within, look};
 use glam::{Quat, Vec3};
 use libm::hypotf;
 use serde::Serialize;
@@ -41,6 +42,10 @@ const BAY_OPENS_SECONDS: f32 = 0.35;
 const BAY_OPEN_SECONDS: f32 = 2.5;
 /// How much faster a lock is lost than won.
 const LOCK_LOSS: f32 = 2.0;
+/// How likely a bundle of chaff is to break the lock of a radar that sees it beside a
+/// jet flying square to it.
+const CHAFF_BREAKS_LOCK: f32 = 0.3;
+const BEAM_SHARE: f32 = 0.35;
 /// No fuse is exact: a missile goes off up to so far from where it was nearest, each way.
 const FUSE_SPREAD_METERS: f32 = 6.0;
 /// With fire held, jets that draw apart again within this have passed each other.
@@ -170,6 +175,8 @@ pub(crate) struct Combatant {
     /// From 0 to 1, from where a missile can go
     pub lock: f32,
     pub sight: Sight,
+    /// What its pilot is told of others
+    pub picture: Picture,
     pub seconds_outside: f32,
     is_ready: bool,
     seconds_to_round: f32,
@@ -212,6 +219,7 @@ impl Combatant {
             weapon,
             lock: 0.0,
             sight: Sight::default(),
+            picture: Picture::default(),
             seconds_outside: 0.0,
             is_ready: false,
             seconds_to_round: 0.0,
@@ -425,6 +433,7 @@ impl Fight {
         self.tell_of(side, event);
     }
 
+    /// Lets a flare go, against what flies by heat.
     pub fn release_decoy(&mut self, side: Side) {
         let is_live = self.is_live();
         let combatant = &mut self.combatants[side as usize];
@@ -437,7 +446,7 @@ impl Fight {
         combatant.seconds_to_decoy = SECONDS_BETWEEN_DECOYS;
 
         for missile in self.missiles.iter_mut().filter(|missile| missile.by != side) {
-            missile.meet_decoy(&combatant.jet, &mut self.random);
+            missile.meet_decoy(Decoy::Flare, &combatant.jet, &mut self.random);
         }
 
         self.tell_of(side, Event::DecoyReleased { by: side });
@@ -454,6 +463,20 @@ impl Fight {
 
         combatant.chaff -= 1;
         combatant.seconds_to_chaff = SECONDS_BETWEEN_DECOYS;
+        let jet = combatant.jet;
+
+        for missile in self.missiles.iter_mut().filter(|missile| missile.by != side) {
+            missile.meet_decoy(Decoy::Chaff, &jet, &mut self.random);
+        }
+
+        let hunter = &mut self.combatants[side.other() as usize];
+        let along = (jet.position - hunter.jet.position).normalize_or_zero();
+        let is_beside = jet.velocity.normalize_or_zero().dot(along).abs() < BEAM_SHARE;
+
+        if hunter.weapon == MissileKind::LongRange && is_beside && self.random.happens(CHAFF_BREAKS_LOCK) {
+            hunter.lock = 0.0;
+        }
+
         self.tell_of(side, Event::ChaffReleased { by: side });
     }
 
@@ -540,14 +563,24 @@ impl Fight {
 
         self.hold_until_merge();
 
+        let [one, two] = self.combatants.each_ref().map(|combatant| combatant.jet.position);
+        // The same both ways, and the dearest of all that is worked out here
+        let is_in_clear = self.ground.is_clear(one, two);
+
         for side in Side::BOTH {
-            self.watch(side);
+            self.watch(side, is_in_clear);
             self.release_from_bay(side);
             self.fire(side);
         }
 
         self.step_missiles();
         self.step_rounds();
+
+        for side in Side::BOTH {
+            let [you, foe] = [side, side.other()].map(|side| &self.combatants[side as usize]);
+            let known = picture(side, you, foe, &self.missiles, is_in_clear, self.ground);
+            self.combatants[side as usize].picture = known;
+        }
     }
 
     fn hold_until_merge(&mut self) {
@@ -564,11 +597,12 @@ impl Fight {
     }
 
     /// What a side sees now, and how far that takes its lock.
-    fn watch(&mut self, side: Side) {
+    fn watch(&mut self, side: Side, is_in_clear: bool) {
         let other = &self.combatants[side.other() as usize];
         let (jet, is_stealthy) = (other.jet, other.is_stealthy());
         let combatant = &mut self.combatants[side as usize];
-        combatant.sight = look(&combatant.jet, &jet, is_stealthy, self.ground);
+        let seen = Seen { jet: &jet, is_stealthy, is_in_clear };
+        combatant.sight = look(&combatant.jet, combatant.is_radar_on, &seen, self.ground);
 
         let step = STEP_SECONDS / combatant.weapon.traits().lock_seconds;
         let change = if combatant.is_aimed_at(&jet) { step } else { -step * LOCK_LOSS };

@@ -59,6 +59,7 @@ impl Fight {
         // Nothing of it is seen any more, from this very step on
         for combatant in &mut self.combatants {
             combatant.sight = Sight::default();
+            combatant.picture = Picture::default();
         }
         self.combatants[0].lock = 0.0;
     }
