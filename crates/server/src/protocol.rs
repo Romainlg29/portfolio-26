@@ -3,9 +3,10 @@
 use crate::arena::FightId;
 use crate::rating::Score;
 use crate::records::{Pilot, RatingChange};
+use crate::rooms::{ListedRoom, RoomView, Terms};
 use combat::battle::Battle;
 use combat::bot::Skill;
-use combat::fight::{Ending, Event, Side};
+use combat::fight::{Ending, Event, Side, Standing};
 use combat::jet::Controls;
 use combat::loadout::LoadoutRequest;
 use combat::sky::Sky;
@@ -51,7 +52,26 @@ pub enum FromPilot {
         code: String,
         loadout: Option<LoadoutRequest>,
     },
-    /// Neither waits nor hosts any more
+    /// Opens a room for a fight among many, and is its first pilot
+    OpenRoom {
+        #[serde(flatten)]
+        terms: Terms,
+        loadout: Option<LoadoutRequest>,
+    },
+    /// Into the room with that code, public or private
+    EnterRoom {
+        code: String,
+        loadout: Option<LoadoutRequest>,
+    },
+    /// Goes over to team 0 or 1
+    ChooseTeam {
+        team: usize,
+    },
+    /// Has the fight begin, from whoever is first in the room
+    BeginRoom,
+    /// Asks which public rooms there are
+    ListRooms,
+    /// Neither waits, hosts nor is in a room any more
     Cancel,
     /// Wants a notice at that push service's address when somebody looks for a fight
     Subscribe {
@@ -109,6 +129,8 @@ pub enum Mode {
     Ranked,
     Friendly,
     Training,
+    /// Among many
+    Room,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -117,6 +139,17 @@ pub struct Opponent {
     pub callsign: String,
     /// None for a bot
     pub rating: Option<f64>,
+}
+
+/// One of those in a fight among many.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Player {
+    pub side: Side,
+    /// The first jet of its team
+    pub team: Side,
+    pub is_bot: bool,
+    pub callsign: String,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
@@ -129,6 +162,8 @@ pub enum Refusal {
     /// A fight is on: leave it first
     AlreadyFighting,
     NoSuchCode,
+    /// There is no seat left in that room
+    RoomFull,
     /// One visitor has asked for too much of it
     TooMany,
     /// The same pilot has come in elsewhere. This line is closed
@@ -164,6 +199,14 @@ pub enum ToPilot {
         code: String,
     },
     Cancelled,
+    /// The room that the pilot is in, whenever something about it changes
+    Room {
+        #[serde(flatten)]
+        room: RoomView,
+    },
+    Rooms {
+        rooms: Vec<ListedRoom>,
+    },
     /// A fight begins, or goes on after the line was cut
     Matched {
         /// Comes back in each of its views
@@ -172,6 +215,9 @@ pub enum ToPilot {
         battle: Battle,
         side: Side,
         opponent: Opponent,
+        /// Among many: all of them
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        players: Vec<Player>,
         is_resumed: bool,
         steps_per_second: u32,
         arena_meters: f32,
@@ -191,6 +237,9 @@ pub enum ToPilot {
         score: Score,
         ending: Ending,
         rating: Option<RatingChange>,
+        /// Among many: how each has done
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        standings: Vec<Standing>,
     },
     Refused {
         reason: Refusal,

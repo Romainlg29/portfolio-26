@@ -785,7 +785,9 @@ impl Fight {
         match self.phase {
             Phase::Over(_) => return,
             Phase::Waiting { seconds } => {
-                let is_ready = self.combatants.iter().all(|combatant| combatant.is_ready);
+                // Nobody waits for the page of one who has left
+                let is_ready =
+                    self.combatants.iter().all(|combatant| combatant.is_ready || combatant.fallen.is_some());
 
                 self.phase = if is_ready || seconds >= MOST_SECONDS_WAITING {
                     Phase::Countdown { seconds_left: COUNTDOWN_SECONDS }
