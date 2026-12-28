@@ -4,13 +4,16 @@ import { HeadLook } from "@/dogfight/combat/HeadLook";
 import { STEP_SECONDS } from "@/dogfight/flight/OwnJet";
 import {
   bind,
-  commandOn,
+  canBind,
+  commandsOn,
   commands,
   defaultBindings,
   MOST_CODES,
+  pressMade,
   unbind,
 } from "@/dogfight/input/bindings";
 import { Keyboard } from "@/dogfight/input/Keyboard";
+import { PressReader } from "@/dogfight/input/PressReader";
 import { type Action, PilotInput } from "@/dogfight/input/PilotInput";
 import { parseControls, useControls } from "@/dogfight/input/useControls";
 import { commandRows } from "@/dogfight/menu/controls/commandRows";
@@ -52,15 +55,15 @@ describe("the bindings", () => {
     );
   });
 
-  it("take a key from what it was on before", () => {
+  it("let several commands share a key", () => {
     const changed = bind(defaultBindings, "releaseDecoy", {
       code: "KeyV",
       place: 0,
     });
 
     expect(changed.releaseDecoy).toEqual(["KeyV"]);
-    expect(changed.lookAtFoe).toEqual([]);
-    expect(commandOn(changed, "KeyX")).toBeNull();
+    expect(commandsOn(changed, "KeyV")).toEqual(["releaseDecoy", "lookAtFoe"]);
+    expect(commandsOn(changed, "KeyX")).toEqual([]);
   });
 
   it("add a key, up to a few, and take one off", () => {
@@ -77,11 +80,56 @@ describe("the bindings", () => {
   });
 
   it("leave the browser's own keys alone", () => {
-    for (const code of ["Escape", "Tab", "MetaLeft", ""]) {
+    for (const code of ["Escape", "Tab", "MetaLeft", "", "Alt+Tab"]) {
       expect(bind(defaultBindings, "fire", { code, place: 0 })).toBe(
         defaultBindings,
       );
     }
+  });
+});
+
+describe("a combination", () => {
+  it("is written one way only", () => {
+    expect(canBind("Control+Alt+KeyX")).toBe(true);
+    for (const press of [
+      "Alt+Control+KeyX",
+      "Alt+",
+      "Hyper+KeyX",
+      "Alt+AltLeft",
+    ]) {
+      expect(canBind(press)).toBe(false);
+    }
+  });
+
+  it("counts before the key alone, and gives way to it with nothing held", () => {
+    const bindings = bind(defaultBindings, "eject", {
+      code: "Alt+KeyX",
+      place: 0,
+    });
+
+    expect(pressMade(bindings, "KeyX", new Set(["Alt"]))).toBe("Alt+KeyX");
+    expect(pressMade(bindings, "KeyX", new Set())).toBe("KeyX");
+    expect(pressMade(bindings, "KeyX", new Set(["Shift"]))).toBe("KeyX");
+    expect(pressMade(bindings, "KeyO", new Set(["Alt"]))).toBeNull();
+  });
+
+  it("is chosen by holding Alt and pressing a key, or Alt by itself", () => {
+    const reader = new PressReader();
+
+    expect(reader.down("AltRight")).toBeNull();
+    expect([...reader.held]).toEqual(["Alt"]);
+    expect(reader.down("KeyX")).toBe("Alt+KeyX");
+    expect(new PressReader().down("KeyX")).toBe("KeyX");
+    expect(reader.up("AltRight")).toBe("AltRight");
+    expect(reader.held.size).toBe(0);
+  });
+
+  it("is kept between visits", () => {
+    const kept = { bindings: { fire: ["Alt+KeyX"], eject: ["Alt+KeyX"] } };
+
+    expect(parseControls(JSON.stringify(kept)).bindings).toMatchObject(
+      kept.bindings,
+    );
   });
 });
 
@@ -155,6 +203,7 @@ describe("a key's name", () => {
 
     expect(nameOfCode("KeyW", azerty)).toBe("Z");
     expect(nameOfCode("KeyW", null)).toBe("W");
+    expect(nameOfCode("Control+Alt+KeyW", azerty)).toBe("Ctrl + Alt + Z");
     expect(nameOfCode("Mouse3", null)).toBe("Mouse 4");
     expect(nameOfCode("Numpad4", null)).toBe("Numpad 4");
   });
@@ -166,9 +215,9 @@ describe("keys and buttons", () => {
     const actions: Action[] = [];
     const input = new PilotInput([new Keyboard((act) => actions.push(act))]);
 
-    useControls.getState().bind("launch", "KeyL", 0);
+    useControls.getState().bind("launch", "KeyO", 0);
     useControls.getState().bind("fire", "Mouse4", 0);
-    send("keydown", { code: "KeyL" });
+    send("keydown", { code: "KeyO" });
     send("keydown", { code: "Enter" });
     send("mousedown", { button: 4 });
     input.read(STEP_SECONDS);
@@ -195,6 +244,57 @@ describe("keys and buttons", () => {
     send("keyup", { code: "ControlLeft" });
     input.read(STEP_SECONDS);
     expect(input.demand.lever).toBe(0);
+  });
+});
+
+describe("shared keys and combinations", () => {
+  it("release chaff and flares together by one key", () => {
+    const send = createPage();
+    const actions: Action[] = [];
+
+    void new Keyboard((act) => actions.push(act));
+    useControls.getState().bind("releaseChaff", "KeyX", 0);
+    send("keydown", { code: "KeyX" });
+
+    expect(actions).toEqual(["releaseDecoy", "releaseChaff"]);
+  });
+
+  it("do what Alt and a key are on, until that key is let go of", () => {
+    const send = createPage();
+    const actions: Action[] = [];
+    const input = new PilotInput([new Keyboard((act) => actions.push(act))]);
+
+    useControls.getState().bind("fire", "Alt+KeyX", 0);
+    send("keydown", { code: "AltLeft", altKey: true });
+    send("keydown", { code: "KeyX", altKey: true });
+    // The others fly on meanwhile
+    send("keydown", { code: "KeyF", altKey: true });
+    send("keyup", { code: "AltLeft" });
+    input.read(STEP_SECONDS);
+    expect(actions).toEqual([]);
+    expect(input.controls.isFiring).toBe(true);
+    expect(input.demand.lever).toBe(-1);
+
+    send("keyup", { code: "KeyX" });
+    input.read(STEP_SECONDS);
+    expect(input.controls.isFiring).toBe(false);
+  });
+
+  it("know Alt and the wheel, and Shift and the wheel turned sideways", () => {
+    const send = createPage();
+    const input = new PilotInput([new Keyboard(() => {})]);
+
+    useControls.getState().bind("zoomIn", "Shift+WheelUp", 0);
+    send("wheel", { deltaX: 0, deltaY: -100, deltaMode: 0 });
+    input.read(STEP_SECONDS);
+    expect(input.demand.isZooming).toBe(false);
+    for (let i = 0; i < 10; i += 1) input.read(STEP_SECONDS);
+
+    send("wheel", { deltaX: -100, deltaY: 0, deltaMode: 0, shiftKey: true });
+    input.read(STEP_SECONDS);
+    expect(input.demand.isZooming).toBe(true);
+    for (let i = 0; i < 10; i += 1) input.read(STEP_SECONDS);
+    expect(input.demand.isZooming).toBe(false);
   });
 
   it("have the wheel move the throttle by a notch", () => {

@@ -1,8 +1,8 @@
 import { type FC, useCallback, useEffect, useRef, useState } from "react";
-import { type Command, commandOn, MOST_CODES } from "../../input/bindings";
+import { type Command, commandsOn, MOST_CODES } from "../../input/bindings";
 import { useControls } from "../../input/useControls";
 import { nameOfCommand } from "./commandRows";
-import { type LayoutMap, nameOfCode } from "./keyNames";
+import { type LayoutMap, nameOfCode, nameOfHeld } from "./keyNames";
 import { listenForCode } from "./listenForCode";
 
 type SharedProps = {
@@ -23,7 +23,11 @@ const BindingKey: FC<BindingKeyProps> = (props) => {
   const { command, code, place, layout, onNote } = props;
   const button = useRef<HTMLButtonElement>(null);
   const [isWaiting, setIsWaiting] = useState(false);
-  const listen = useCallback(() => setIsWaiting(true), []);
+  const [held, setHeld] = useState("");
+  const listen = useCallback(() => {
+    setHeld("");
+    setIsWaiting(true);
+  }, []);
   const name = nameOfCommand(command);
   const written = code === null ? "+" : nameOfCode(code, layout);
 
@@ -35,16 +39,19 @@ const BindingKey: FC<BindingKeyProps> = (props) => {
 
     return listenForCode(button.current, {
       onCode: (next) => {
-        const owner = commandOn(bindings, next);
+        const others = commandsOn(bindings, next)
+          .filter((other) => other !== command)
+          .map((other) => `“${nameOfCommand(other)}”`);
 
         stop();
         bind(command, next, place);
         onNote(
-          owner === null || owner === command
+          others.length === 0
             ? ""
-            : `${nameOfCode(next, layout)} was on “${nameOfCommand(owner)}” before.`,
+            : `${nameOfCode(next, layout)} does ${others.join(" and ")} too.`,
         );
       },
+      onHeld: (modifiers) => setHeld(`${nameOfHeld(modifiers)} + …`),
       onRemove: () => {
         stop();
         if (code !== null) unbind(command, code);
@@ -64,7 +71,7 @@ const BindingKey: FC<BindingKeyProps> = (props) => {
       }
       onClick={listen}
     >
-      {isWaiting ? "Press a key" : written}
+      {isWaiting ? held || "Press a key" : written}
     </button>
   );
 };
@@ -73,6 +80,22 @@ const BindingKey: FC<BindingKeyProps> = (props) => {
 const CTRL_WARNING = navigator.userAgent.includes("Mac")
   ? "With Ctrl held, macOS takes the arrow keys to change desktops."
   : "With Ctrl held, W closes the tab, T and N open others.";
+
+/** What else a press does that is on several commands. */
+const SharedWith: FC<{ command: Command }> = ({ command }) => {
+  const bindings = useControls((state) => state.bindings);
+  const others = new Set(
+    bindings[command].flatMap((press) => commandsOn(bindings, press)),
+  );
+
+  others.delete(command);
+
+  return others.size === 0 ? null : (
+    <p className="warning">
+      Shared with {[...others].map((other) => nameOfCommand(other)).join(", ")}
+    </p>
+  );
+};
 
 /** All that a command is on, and room for one more. */
 export const BindingKeys: FC<SharedProps> = (props) => {
@@ -88,6 +111,7 @@ export const BindingKeys: FC<SharedProps> = (props) => {
         // oxlint-disable-next-line react/no-array-index-key
         <BindingKey key={place} {...props} code={code} place={place} />
       ))}
+      <SharedWith command={command} />
       {codes.some((code) => code.startsWith("Control")) && (
         <p className="warning">{CTRL_WARNING}</p>
       )}

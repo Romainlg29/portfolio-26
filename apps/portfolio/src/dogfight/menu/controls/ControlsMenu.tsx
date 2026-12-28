@@ -20,7 +20,8 @@ export const ControlsMenu: FC = () => {
       <LookSettings />
       <p>
         Press a key below, then the one you want: a key, a mouse button or the
-        wheel. Delete takes it off.
+        wheel, alone or with Ctrl, Alt or Shift held. Give one key to several
+        actions, and it does them all. Delete takes it off.
       </p>
       <p className="note" role="status">
         {note}
