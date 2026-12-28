@@ -5,8 +5,15 @@ import { useFloorReflection } from "@/hangar";
 import { prepareRenderer } from "./prepareRenderer";
 import { compilePasses, recordPasses } from "./rehearse";
 
-/** Told of the first picture in the frame that drew it. */
-export type OnReady = (renderer: WebGPURenderer) => void;
+/**
+ * Told of the first picture in the frame that drew it.
+ * @param isLast Whether there will be no other to judge instead
+ * @returns Whether it is good, or else it is drawn and told of again
+ */
+export type OnReady = (renderer: WebGPURenderer, isLast: boolean) => boolean;
+
+/** A browser may show its first frames late: about a second of them. */
+const MOST_PICTURES = 60;
 
 /**
  * Holds the first picture until every pipeline in it is made, all at the same
@@ -34,12 +41,17 @@ export const FirstPicture: FC<{ onReady: OnReady }> = ({ onReady }) => {
     const show = (): void => {
       if (!isWanted) return;
 
-      const { setFrameloop, invalidate } = get();
-
       reflection.touch();
-      setFrameloop("demand");
-      invalidate();
-      requestAnimationFrame(() => onReady(renderer));
+      get().setFrameloop("demand");
+      judge(1);
+    };
+
+    const judge = (count: number): void => {
+      get().invalidate();
+      requestAnimationFrame(() => {
+        if (!isWanted) return;
+        if (!onReady(renderer, count >= MOST_PICTURES)) judge(count + 1);
+      });
     };
 
     void compile()

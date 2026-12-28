@@ -2,6 +2,7 @@ import { record } from "@/stats/record";
 import { isMissingCode, reloadOutdated } from "./outdated";
 import { showTextOf } from "./pageText";
 import { mayRetry } from "./retry";
+import { tellWhy } from "./tellWhy";
 
 export type View = "hangar" | "text";
 
@@ -11,18 +12,18 @@ let unmount: (() => void) | null = null;
 export const viewOf = (element: Element): View =>
   element.getAttribute("data-view") === "hangar" ? "hangar" : "text";
 
-/**
- * In place of the text that somebody chose: it is shown for the hangar broke.
- * The page's own script tries the hangar again as the page is reloaded.
- */
-const FAILED = "failed";
+/** Read by the page's own script, before anything is shown. */
+const KEY = "chosen-view";
 
-/** Keeps the view for the next page of this visit, if the browser lets it. */
-const remember = (view: View | typeof FAILED): void => {
+/**
+ * Keeps the view for the page that a link of this one opens, if the browser
+ * lets it. One that is reloaded, or come to from elsewhere, is the hangar.
+ */
+const remember = (view: View): void => {
   try {
-    sessionStorage.setItem("view", view);
+    sessionStorage.setItem(KEY, view);
   } catch {
-    // Each page then chooses for itself
+    // Each page then has the hangar
   }
 };
 
@@ -45,7 +46,7 @@ export const leaveBrokenHangar = async (error: unknown): Promise<void> => {
     if (mayRetry()) location.reload();
     else {
       await showView("text");
-      remember(FAILED);
+      tellWhy(error);
     }
   } else if (!(await reloadOutdated())) {
     document.documentElement.dataset.view = "text";
