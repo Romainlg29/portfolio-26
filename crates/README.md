@@ -342,6 +342,12 @@ on service `combat`, port 8080, with HTTPS. It has to stand behind a proxy that 
 `X-Forwarded-For`, by which it tells visitors apart. It reaches the push services over
 HTTPS, and nothing else outside.
 
+Dokploy builds it again after a merge that changes `crates`, and `combat.yml` runs then. A
+merge of thousands of files, as when `tools/ground` makes its tiles anew, can hide that
+change from both, as GitHub lists only the first of them. The page is then on the new rules
+and the server on the last ones. Merge what is in `crates` on its own, and afterwards see
+that `matched` has the `arenaMeters` of `battle.rs`.
+
 | Setting             | What it is for                                                        |
 | ------------------- | --------------------------------------------------------------------- |
 | `ALLOWED_ORIGINS`   | The sites whose pages may connect, with commas between them           |
