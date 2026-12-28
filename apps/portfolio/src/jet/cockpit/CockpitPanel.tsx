@@ -19,6 +19,7 @@ import { areScreensLit, useScreenPower } from "./screenPower";
 import { useScreenSetup } from "./screenSetup";
 import { TileKey } from "./TileKey";
 import { type PageId, useCockpit } from "./useCockpit";
+import { useReading } from "./useReading";
 import { wideScreenTiles } from "./paintWideScreen";
 
 /** How often the hidden buttons are written again with the tracks they pick. */
@@ -130,6 +131,7 @@ export const CockpitPanel: FC = () => {
   const message = useCockpit((state) => state.message);
 
   useHeadKeys();
+  useReading(useCockpit((state) => state.page));
 
   return (
     <FlightProvider flight={flight}>

@@ -56,7 +56,7 @@ export const askGroups = ({
     keys: SKILLS.map(({ skill, name }) =>
       askKey(
         { type: "train", skill, battle: chosen },
-        { name, spoken: `Training against a ${name.toLowerCase()} bot` },
+        { name, spoken: `Training: ${name.toLowerCase()} bot` },
       ),
     ),
   },
