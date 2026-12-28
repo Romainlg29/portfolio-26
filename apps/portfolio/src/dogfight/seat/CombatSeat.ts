@@ -10,6 +10,7 @@ import type {
 } from "@/jet/cockpit/seat";
 import type { Emitter, Sighting, Track } from "@/jet/sensors";
 import type { Combat } from "../combat/Combat";
+import { secondsToTurnBack } from "../combat/edge";
 import { cautionsAboard } from "../hud/cautions";
 import { onCompass, SensorReader } from "./SensorReader";
 
@@ -30,6 +31,7 @@ const COMBAT_ACTIONS = {
   releaseFlares: "releaseDecoy",
   releaseChaff: "releaseChaff",
   switchRadar: "switchRadar",
+  toggleLimiter: "toggleLimiter",
 } as const;
 
 /** The cockpit's word of a fight: how its jet flies, and who is round it. */
@@ -117,6 +119,17 @@ export class CombatSeat implements FlyingSeat {
     input.isBrakeOut = !input.isBrakeOut;
 
     return input.isBrakeOut;
+  };
+
+  readonly readFuelKilograms = (): number => this._combat.own.fuelKilograms;
+
+  readonly readIsLimiterOff = (): boolean =>
+    this._combat.input.controls.isLimiterOff;
+
+  readonly readSecondsToTurnBack = (): number | null => {
+    const { view } = this._combat;
+
+    return view ? secondsToTurnBack(view) : null;
   };
 
   readonly readCautions = (): readonly FlightCaution[] => {

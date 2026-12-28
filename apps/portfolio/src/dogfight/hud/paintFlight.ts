@@ -4,8 +4,6 @@ import type { Scope, Spot } from "./Scope";
 
 const KNOTS = 1.943_84;
 const FEET = 3.280_84;
-/** Two minutes of dry thrust and little more: time to end it. */
-const LOW_FUEL_KILOGRAMS = 500;
 /** The air of `crates/combat/src/air.rs`. */
 const TROPOPAUSE_METERS = 11_000;
 
@@ -116,27 +114,15 @@ export const columnOffset = ({ width, height, scale }: Scope): number =>
     height * 0.365 - 37 * scale,
   );
 
-/** The lever, the fuel, and whether the angle limiter is off. */
-const paintEngines = (
-  scope: Scope,
-  { own, input }: Combat,
-  x: number,
-): void => {
-  const { throttle, airbrake, isLimiterOff } = input.controls;
+/** The lever: the seat shows the fuel and the limiter. */
+const paintLever = (scope: Scope, { input }: Combat, x: number): void => {
+  const { throttle, airbrake } = input.controls;
   const power = throttle > 1 ? "AB" : `${Math.round(throttle * 100)}%`;
 
   scope.text(airbrake > 0 ? "BRAKE" : `THR ${power}`, {
     x,
     y: scope.rowY(4),
   });
-  scope.text(
-    `FUEL ${Math.round(own.fuelKilograms / 10) * 10}`,
-    { x, y: scope.rowY(5) },
-    { ink: own.fuelKilograms < LOW_FUEL_KILOGRAMS ? "threat" : "green" },
-  );
-  if (isLimiterOff) {
-    scope.text("LIMITER OFF", { x, y: scope.rowY(6) }, { ink: "threat" });
-  }
 };
 
 const paintNumbers = (scope: Scope, combat: Combat): void => {
@@ -185,7 +171,7 @@ const paintNumbers = (scope: Scope, combat: Combat): void => {
     x: column,
     y: scope.rowY(3),
   });
-  paintEngines(scope, combat, column);
+  paintLever(scope, combat, column);
   scope.text(
     headingDegrees(),
     { x: middleX, y: 46 * scale },

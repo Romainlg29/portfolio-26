@@ -46,11 +46,18 @@ const POSES: Readonly<
 export const poseOf = (control: Control, limits: Limits): number | null =>
   POSES[control.kind]?.(control, limits) ?? null;
 
+const LIMITER_ENDS = ["Limiter off", "Limiter on"] as const;
+
 const WORDS: Readonly<Record<ControlKind, (control: Control) => string>> = {
   button: (control) => (isUpOrOn(control) ? "On" : ""),
   guard: (control) => (isUpOrOn(control) ? "Up" : "Shut"),
   toggle: (control) => {
-    const [on, off] = control.ends ?? ["On", "Off"];
+    // The same switch tests the controls in the hangar
+    const ends =
+      control.id === "flight-controls" && !isOnWheels()
+        ? LIMITER_ENDS
+        : control.ends;
+    const [on, off] = ends ?? ["On", "Off"];
 
     return isUpOrOn(control) ? on : off;
   },
