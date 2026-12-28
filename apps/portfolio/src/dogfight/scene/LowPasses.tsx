@@ -1,0 +1,46 @@
+import { useInstance } from "@aeronautic/core/react";
+import { useFrame } from "@react-three/fiber";
+import { type FC, useEffect } from "react";
+import { useQuality } from "@/quality";
+import type { Dogfight } from "../combat/Dogfight";
+import type { Theatre } from "../replay/Theatre";
+import { isInVr } from "../vr/useVr";
+import { amounts } from "./amounts";
+import { AT_ONCE } from "./frames";
+import type { Particles } from "./Particles";
+import { SeaSkimming } from "./SeaSkimming";
+
+type LowPassesProps = {
+  theatre: Theatre;
+  dogfight: Dogfight;
+  particles: Particles;
+};
+
+/** What low jets do to the sea, now or in a replay. */
+export const LowPasses: FC<LowPassesProps> = ({
+  dogfight: { rules },
+  theatre,
+  particles,
+}) => {
+  const { tier } = useQuality();
+  const { skimming: amount } = amounts[tier];
+  const sea = useInstance(
+    () =>
+      new SeaSkimming(particles, (x, z) => rules.groundHeight(x, z), amount),
+    [particles, rules, amount],
+  );
+
+  useEffect(
+    () => theatre.listen({ onCut: () => sea.forget(), onEvent: () => {} }),
+    [theatre, sea],
+  );
+
+  useFrame(() => {
+    // A headset has to draw all of it twice
+    if (isInVr()) return;
+
+    sea.follow(theatre.shown, theatre.passedSeconds, !theatre.isReplaying);
+  }, AT_ONCE);
+
+  return <primitive object={sea} />;
+};

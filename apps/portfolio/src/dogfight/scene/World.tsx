@@ -22,6 +22,7 @@ import { MissileBodies } from "./MissileBodies";
 import { MissileMotors } from "./MissileMotors";
 import { Particles } from "./Particles";
 import { PilotCamera } from "./PilotCamera";
+import { LowPasses } from "./LowPasses";
 import { Wisps } from "./Wisps";
 import { SkyDome } from "./SkyDome";
 import type { Ground } from "../ground";
@@ -209,6 +210,7 @@ export const World: FC<WorldProps> = ({
       <primitive object={skies.clouds} />
       <primitive object={wisps} />
       <primitive object={particles} />
+      <LowPasses dogfight={dogfight} theatre={theatre} particles={particles} />
       <primitive object={missiles} />
       <primitive object={motors} />
       <FlightReady
