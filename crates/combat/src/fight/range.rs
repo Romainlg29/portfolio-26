@@ -70,6 +70,7 @@ impl Fight {
         // Nothing of it is seen any more, from this very step on
         for combatant in &mut self.combatants {
             combatant.sight = Sight::default();
+            combatant.sights = [Sight::default(); MOST_JETS];
             combatant.picture = Picture::default();
         }
         self.combatants[0].lock = 0.0;
@@ -115,12 +116,12 @@ impl Fight {
             range.seconds_to_target = Some(SECONDS_TO_NEXT);
             // One that only strayed out of the arena was not brought down
             if fallen != Some(Ending::LeftArena) {
-                self.tell_both(Event::TargetDowned);
+                self.tell_all(Event::TargetDowned);
             }
             // What still waits in the bay or flies at it has nowhere to go
             self.combatants[0].release = None;
             for missile in std::mem::take(&mut self.missiles) {
-                self.tell_both(Event::MissileEnded { missile: missile.id, has_hit: false });
+                self.tell_all(Event::MissileEnded { missile: missile.id, has_hit: false });
             }
             self.remove_target();
         } else if let Some(seconds) = range.seconds_to_target.filter(|_| range.has_targets) {

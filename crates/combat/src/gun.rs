@@ -35,6 +35,8 @@ impl Default for GunSettings {
 pub struct Round {
     pub by: Side,
     position: Vec3,
+    /// Where it was a step ago
+    before: Vec3,
     velocity: Vec3,
     seconds_left: f32,
 }
@@ -48,18 +50,22 @@ impl Round {
         Self {
             by,
             position: jet.position + along * MUZZLE_METERS_AHEAD,
+            before: jet.position + along * MUZZLE_METERS_AHEAD,
             velocity: jet.velocity + along * MUZZLE_METERS_PER_SECOND,
             seconds_left: LIVES_SECONDS,
         }
     }
 
-    /// Goes on, and tells where it hit: the way that it went by the target's middle.
-    pub fn step(&mut self, target: &Jet, seconds: f32) -> Option<[Vec3; 2]> {
-        let before = self.position - (target.position - target.velocity * seconds);
+    pub fn step(&mut self, seconds: f32) {
+        self.before = self.position;
         self.velocity.y -= GRAVITY * seconds;
         self.position += self.velocity * seconds;
         self.seconds_left -= seconds;
+    }
 
+    /// Where it hit a jet in its last step: the way that it went by the jet's middle.
+    pub fn way_by(&self, target: &Jet, seconds: f32) -> Option<[Vec3; 2]> {
+        let before = self.before - (target.position - target.velocity * seconds);
         let after = self.position - target.position;
 
         nearest_pass(before, after, JET_RADIUS_METERS).map(|_| [before, after])
