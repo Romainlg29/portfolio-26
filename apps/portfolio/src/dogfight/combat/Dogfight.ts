@@ -14,6 +14,7 @@ import { createFlightStorage } from "../flights/FlightStorage";
 import { readToken, ServerLine } from "../net/ServerLine";
 import { TrainingLine } from "../net/TrainingLine";
 import { FlightReplay } from "../replay/FlightReplay";
+import { SeatHand } from "../seat/SeatHand";
 import { Combat } from "./Combat";
 import { fallenOf } from "./fallenOf";
 import { isFlying, useDogfight, type Wish } from "./useDogfight";
@@ -40,8 +41,13 @@ export class Dogfight {
   readonly combat: Combat;
   readonly touch = new TouchPad();
   readonly rules: Rules;
-  readonly keyboard = new Keyboard((action) => this._act(action));
+  readonly keyboard = new Keyboard(
+    (action) => this._act(action),
+    () => this.hand.isBusy,
+  );
   readonly mouse = new MouseLook((isTaken) => this._takeMouse(isTaken));
+  /** What presses the cockpit's controls */
+  readonly hand: SeatHand;
   readonly notices = new Notices((message) => this._server?.send(message));
 
   /** The training flights that are kept, and whole flights shown again */
@@ -74,6 +80,7 @@ export class Dogfight {
       this.touch,
     ]);
     this.combat = new Combat(rules, { send, close: () => {} }, this._input);
+    this.hand = new SeatHand(this.combat.head);
     // A menu is pressed with the pointer
     this._stopWatching = useDogfight.subscribe((state) => {
       if (!isFlying(state)) this.mouse.letGo();

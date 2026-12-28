@@ -24,7 +24,7 @@ import {
   paintExercise,
   paintRowFrames,
   paintScale,
-  radarTiles,
+  radarTile,
   scaleTiles,
   selectedTrack,
   trackTiles,
@@ -254,7 +254,7 @@ export const radarPage: Page = {
     wholeEvery: 10,
   },
   tiles: () => [
-    ...radarTiles(),
+    radarTile(),
     ...scaleTiles(SCALE_Y),
     ...trackTiles(tracksOf("radar"), ROWS),
     ...lockTiles({ x: DETAILS.x, y: 158, width: DETAILS.width, height: 36 }),

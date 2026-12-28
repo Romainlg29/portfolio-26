@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { TOUCH_DRAG_PIXELS } from "@/access/touches";
 import { FullscreenKey } from "@/shell/FullscreenKey";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
@@ -18,14 +19,25 @@ type TouchProps = { dogfight: Dogfight };
 const REACH_PIXELS = 62;
 const FIRST_LEVER = 0.9 / FULL_THROTTLE;
 
+type DivPointer = PointerEvent<HTMLDivElement>;
+
 const clamp = (value: number, least: number): number =>
   Math.min(Math.max(value, least), 1);
 
 const hold = ({ currentTarget, pointerId }: PointerEvent): void =>
   currentTarget.setPointerCapture(pointerId);
 
+/** Puts the ring where the thumb is. */
+const placeRing = ({ currentTarget, clientX, clientY }: DivPointer): void => {
+  const { left, top } = currentTarget.getBoundingClientRect();
+
+  currentTarget.style.setProperty("--x", `${clientX - left}px`);
+  currentTarget.style.setProperty("--y", `${clientY - top}px`);
+};
+
 /** The stick is wherever the left thumb comes down. */
-const Stick: FC<TouchProps> = ({ dogfight: { touch } }) => {
+const Stick: FC<TouchProps> = ({ dogfight: { touch, hand } }) => {
+  const isDragged = useRef(false);
   const knob = useRef<HTMLSpanElement>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
 
@@ -39,14 +51,11 @@ const Stick: FC<TouchProps> = ({ dogfight: { touch } }) => {
     },
     [touch],
   );
-  const onDown = useCallback((event: PointerEvent<HTMLDivElement>) => {
-    const { currentTarget, clientX: x, clientY: y } = event;
-    const box = currentTarget.getBoundingClientRect();
-
+  const onDown = useCallback((event: DivPointer) => {
     hold(event);
-    start.current = { x, y };
-    currentTarget.style.setProperty("--x", `${x - box.left}px`);
-    currentTarget.style.setProperty("--y", `${y - box.top}px`);
+    start.current = { x: event.clientX, y: event.clientY };
+    isDragged.current = false;
+    placeRing(event);
   }, []);
   const onMove = useCallback(
     ({ clientX, clientY }: PointerEvent) => {
@@ -54,17 +63,29 @@ const Stick: FC<TouchProps> = ({ dogfight: { touch } }) => {
 
       const { x, y } = start.current;
 
+      if (Math.hypot(clientX - x, clientY - y) > TOUCH_DRAG_PIXELS) {
+        isDragged.current = true;
+        // Nobody flies with their eyes on a screen
+        hand.leanOut();
+      }
       move(
         clamp((clientX - x) / REACH_PIXELS, -1),
         clamp((clientY - y) / REACH_PIXELS, -1),
       );
     },
-    [move],
+    [move, hand],
   );
-  const onUp = useCallback(() => {
-    start.current = null;
-    move(0, 0);
-  }, [move]);
+  const onUp = useCallback(
+    ({ type }: PointerEvent) => {
+      const place = start.current;
+
+      start.current = null;
+      move(0, 0);
+      // The cockpit is under it, and a tap is meant for that
+      if (type === "pointerup" && place && !isDragged.current) hand.tap(place);
+    },
+    [move, hand],
+  );
 
   return (
     <div

@@ -9,6 +9,7 @@ import { floodCockpit, lightLegends } from "../JetMaterial";
 import { usePower } from "../power";
 import { ThermalCamera } from "../sensors/thermal/ThermalCamera";
 import { useJetSettings } from "../settings";
+import { CockpitAim } from "./CockpitAim";
 import { CockpitPointer } from "./CockpitPointer";
 import { controls } from "./controls";
 import { PICTURE } from "./pages/infrared";
@@ -144,10 +145,18 @@ const ParkedInstruments: FC<{ rig: Airframe } & ScreenMeshes> = ({
 
 const FLYING = { isSeated: true, isSeen: true } as const;
 
-const FlyingInstruments: FC<{ rig: Airframe } & ScreenMeshes> = ({
+type FlyingProps = {
+  /** Gives the pilot's hand what it can reach. Returns how to take it back */
+  onReach: (aim: CockpitAim) => () => void;
+};
+
+const FlyingInstruments: FC<{ rig: Airframe } & ScreenMeshes & FlyingProps> = ({
   rig,
+  onReach,
   ...meshes
 }) => {
+  const canvas = useThree((state) => state.renderer.domElement);
+  const camera = useThree((state) => state.camera) as PerspectiveCamera;
   const { wide, small } = useInstruments(rig, meshes, FLYING);
 
   useLayoutEffect(() => {
@@ -155,6 +164,26 @@ const FlyingInstruments: FC<{ rig: Airframe } & ScreenMeshes> = ({
     wide.material.fog = false;
     small.material.fog = false;
   }, [wide.material, small.material]);
+
+  useEffect(
+    () =>
+      onReach(
+        new CockpitAim(canvas, camera, rig.root, [
+          { mesh: meshes.wideMesh, console: wide.screen },
+          { mesh: meshes.smallMesh, console: small.screen },
+        ]),
+      ),
+    [
+      onReach,
+      canvas,
+      camera,
+      rig,
+      meshes.wideMesh,
+      meshes.smallMesh,
+      wide.screen,
+      small.screen,
+    ],
+  );
 
   return null;
 };
@@ -185,9 +214,11 @@ export const Cockpit: FC = () => {
 };
 
 /** The same cockpit in a jet that flies, for the pilot who sits in it. */
-export const FlyingCockpit: FC = () => {
+export const FlyingCockpit: FC<FlyingProps> = ({ onReach }) => {
   const rig = useAirframe();
   const meshes = meshesOf(rig);
 
-  return meshes ? <FlyingInstruments rig={rig} {...meshes} /> : null;
+  return meshes ? (
+    <FlyingInstruments rig={rig} onReach={onReach} {...meshes} />
+  ) : null;
 };

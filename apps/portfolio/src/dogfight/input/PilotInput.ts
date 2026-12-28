@@ -47,6 +47,7 @@ const LEVER_RATE = 0.8;
 const DETENT = 1;
 const DETENT_SECONDS = 0.25;
 const FIRST_THROTTLE = 0.9;
+const BURST_SECONDS = 0.5;
 
 const clamp = (value: number): number => Math.min(Math.max(value, -1), 1);
 
@@ -77,6 +78,11 @@ export class PilotInput {
   /** Where a finger holds the lever, over whatever moves it */
   readonly lever: LeverSetting = { share: null };
 
+  /** The master arm is off: nothing fires, whoever asks */
+  isSafe = false;
+  isBrakeOut = false;
+
+  protected _burstSeconds = 0;
   protected readonly _devices: Set<InputDevice>;
   protected _detentSeconds = 0;
 
@@ -116,11 +122,29 @@ export class PilotInput {
     controls.pitch = clamp(demand.pitch);
     controls.roll = clamp(demand.roll);
     controls.yaw = clamp(demand.yaw);
-    controls.isFiring = demand.isFiring;
+    controls.isFiring =
+      !this.isSafe && (demand.isFiring || this._burstSeconds > 0);
+    this._burstSeconds = Math.max(this._burstSeconds - seconds, 0);
     this._moveLever(clamp(demand.lever), seconds);
     // Pulled against its stop, the lever asks for the brake
-    controls.airbrake =
-      demand.lever < 0 && controls.throttle === 0 ? -clamp(demand.lever) : 0;
+    const isPulledBack = demand.lever < 0 && controls.throttle === 0;
+
+    controls.airbrake = this.isBrakeOut
+      ? 1
+      : isPulledBack
+        ? -clamp(demand.lever)
+        : 0;
+  }
+
+  /** Fires for a moment, as a press of the stick's own trigger does. */
+  fireBurst(): void {
+    this._burstSeconds = BURST_SECONDS;
+  }
+
+  /** Puts the lever where a hand has moved it, and leaves it there. */
+  moveLever(throttle: number): void {
+    this.lever.share = null;
+    this.controls.throttle = Math.min(Math.max(throttle, 0), FULL_THROTTLE);
   }
 
   /** Takes the hands off, for a new fight or a page that is left. */
@@ -129,6 +153,8 @@ export class PilotInput {
     this.controls.throttle = FIRST_THROTTLE;
     this.controls.isLimiterOff = false;
     this.lever.share = null;
+    this.isBrakeOut = false;
+    this._burstSeconds = 0;
   }
 
   dispose(): void {

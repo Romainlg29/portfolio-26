@@ -5,6 +5,8 @@ import type {
   FlightCaution,
   Flown,
   FlyingSeat,
+  RadarMode,
+  SeatAction,
 } from "@/jet/cockpit/seat";
 import { type Contact, type Track, trackOf } from "@/jet/sensors";
 import type { Combat } from "../combat/Combat";
@@ -21,9 +23,19 @@ const NO_ARMS: Arms = {
   weapon: "aam_short_range",
   rounds: 0,
   flares: 0,
+  chaff: 0,
   lockShare: 0,
   isBayOpen: false,
 };
+
+/** What the fight calls what the cockpit asks for. */
+const COMBAT_ACTIONS = {
+  launch: "launch",
+  nextWeapon: "switchWeapon",
+  releaseFlares: "releaseDecoy",
+  releaseChaff: "releaseChaff",
+  switchRadar: "switchRadar",
+} as const;
 
 /** A turn as a compass has it, 0 to 360. */
 const onCompass = (degrees: number): number => ((degrees % 360) + 360) % 360;
@@ -110,10 +122,37 @@ export class CombatSeat implements FlyingSeat {
           weapon: you.weapon,
           rounds: you.rounds,
           flares: you.decoys,
+          chaff: you.chaff,
           lockShare: you.lock,
           isBayOpen: you.isBayOpen,
         }
       : NO_ARMS;
+  };
+
+  readonly readRadar = (): RadarMode =>
+    this._combat.view?.sensors.radar.mode ?? "off";
+
+  readonly act = (action: SeatAction): void => {
+    const combat = this._combat;
+
+    if (action === "fire") combat.input.fireBurst();
+    else if (action === "giveUp") combat.giveUp();
+    else combat.act(COMBAT_ACTIONS[action]);
+  };
+
+  readonly moveLever = (throttle: number): void =>
+    this._combat.input.moveLever(throttle);
+
+  readonly arm = (isArmed: boolean): void => {
+    this._combat.input.isSafe = !isArmed;
+  };
+
+  readonly toggleBrake = (): boolean => {
+    const { input } = this._combat;
+
+    input.isBrakeOut = !input.isBrakeOut;
+
+    return input.isBrakeOut;
   };
 
   readonly readCautions = (): readonly FlightCaution[] => {

@@ -19,11 +19,15 @@ let last: Reading = { seconds: Number.NaN, isRadarOn: false, tracks: [] };
 
 /**
  * Whether the radar sweeps: let to, with more than the battery's power. In
- * flight it always does, until there is a word for the fight to hold it.
+ * flight it is as the fight has it.
  */
-export const isRadarOn = (): boolean =>
-  flyingSeat() !== null ||
-  (isWorking("radar") && usePower.getState().isMainPowered);
+export const isRadarOn = (): boolean => {
+  const mode = flyingSeat()?.readRadar();
+
+  if (mode) return mode === "search" || mode === "track";
+
+  return isWorking("radar") && usePower.getState().isMainPowered;
+};
 
 const NOTHING: readonly Track[] = [];
 

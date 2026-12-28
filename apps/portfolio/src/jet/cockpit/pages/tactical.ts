@@ -21,7 +21,7 @@ import {
   paintExercise,
   paintRowFrames,
   paintScale,
-  radarTiles,
+  radarTile,
   scaleTiles,
   trackTiles,
 } from "./sensorParts";
@@ -160,7 +160,7 @@ const paintSources = (painter: Painter, tracks: readonly Track[]): void => {
 export const tacticalPage = (blueprint: Blueprint | null): Page => ({
   live: { milliseconds: 500, part: null, wholeEvery: 1 },
   tiles: () => [
-    ...radarTiles(),
+    radarTile(),
     ...scaleTiles(SCALE_Y),
     ...trackTiles(readTracks(), ROWS),
   ],

@@ -1,0 +1,112 @@
+import type { Control, ControlId } from "./controlRow";
+import { pressHandle } from "./ejectPull";
+import { environmentActions } from "./environment/environmentSwitches";
+import { lightActions, lightKnobs } from "./lightSwitches";
+import { flyingSeat, type FlyingSeat } from "./seat";
+import { isOn, pressTo, say, springOff, switchTo } from "./useCockpit";
+
+const PRESS_MILLISECONDS = 150;
+
+/** What does the same in the air as on the ground. */
+const SAME: ReadonlySet<ControlId> = new Set<ControlId>([
+  "menu",
+  "navigation",
+  "weapons",
+  "systems",
+  "cursor",
+  "master-arm",
+  "arm-guard",
+  "brightness",
+  ...[...lightActions, ...lightKnobs, ...environmentActions].map(([id]) => id),
+]);
+
+const whileArmed =
+  (what: string, act: (seat: FlyingSeat) => void) =>
+  (seat: FlyingSeat): void => {
+    if (isOn("master-arm")) act(seat);
+    else say(`${what}: master arm is safe`);
+  };
+
+/** Silent, the jet is not heard: and sees with its other sensors only. */
+const switchRadar = (seat: FlyingSeat): void => {
+  const mode = seat.readRadar();
+
+  if (mode === "broken") {
+    say("Radar: no picture");
+
+    return;
+  }
+
+  seat.act("switchRadar");
+  say(mode === "off" ? "Radar on: others can hear it" : "Radar silent");
+};
+
+/** Has its switch stand as the radar is, whatever turned it on or off. */
+export const followRadar = (): void => {
+  const mode = flyingSeat()?.readRadar();
+  const isSweeping = mode === "search" || mode === "track";
+
+  if (mode && isOn("radar") !== isSweeping) switchTo("radar", isSweeping);
+};
+
+const FLYING: ReadonlyMap<ControlId, (seat: FlyingSeat) => void> = new Map([
+  ["trigger", whileArmed("Trigger", (seat) => seat.act("fire"))],
+  ["release", whileArmed("Release", (seat) => seat.act("launch"))],
+  [
+    "flares",
+    (seat) => {
+      seat.act("releaseFlares");
+      say("Flares out");
+    },
+  ],
+  [
+    "chaff",
+    (seat) => {
+      const isLeft = seat.readArms().chaff > 0;
+
+      if (isLeft) seat.act("releaseChaff");
+      say(isLeft ? "Chaff out" : "Chaff: none left");
+    },
+  ],
+  ["radar", switchRadar],
+  [
+    "air-brake",
+    (seat) => say(`Air brake ${seat.toggleBrake() ? "out" : "in"}`),
+  ],
+  ["eject", pressHandle],
+]);
+
+/** Why the rest stays as it is. */
+const HELD: ReadonlyMap<ControlId, string> = new Map([
+  ["gear", "Gear: up and locked in a fight"],
+  ["canopy", "Canopy: locked in flight"],
+  ["jammer", "Jammer: not fitted for this flight"],
+  ["laser", "Laser: not fitted for this flight"],
+]);
+
+/**
+ * Has a press on a control do what it does in the air.
+ * @returns Whether that is all there is to it
+ */
+export const pressInFlight = ({ id, kind, label }: Control): boolean => {
+  const seat = flyingSeat();
+
+  if (!seat || SAME.has(id)) return false;
+
+  const act = FLYING.get(id);
+
+  // It moves all the same: a control that stands still looks painted on
+  if (id === "radar") {
+    // Stands as the radar is: see `followRadar`
+  } else if (kind === "toggle") {
+    switchTo(id, true);
+    springOff(id);
+  } else {
+    pressTo(id, true);
+    setTimeout(() => pressTo(id, false), PRESS_MILLISECONDS);
+  }
+  if (act) act(seat);
+  else say(HELD.get(id) ?? `${label}: the jet minds it in flight`);
+
+  return true;
+};
