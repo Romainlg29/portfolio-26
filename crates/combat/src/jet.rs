@@ -233,7 +233,9 @@ impl Jet {
         let pulled_aside = engines_lean * self.throttle.min(1.0) * ENGINE_SIDESLIP_RADIANS
             + airframe.lean() * WING_SIDESLIP_RADIANS;
         let yaw_rate = path_yaw_rate
-            + ANGLE_GAIN * (flow.sideslip + controls.yaw * PEDAL_SIDESLIP_RADIANS + pulled_aside);
+            + ANGLE_GAIN
+                * airframe.yaw_share()
+                * (flow.sideslip + controls.yaw * PEDAL_SIDESLIP_RADIANS + pulled_aside);
         let authority = (flow.pressure / FULL_AUTHORITY_PRESSURE).clamp(LEAST_AUTHORITY, 1.0);
         // The harder it pulls, the more the better wing rolls it over the other one
         let leaning = airframe.lean() * flow.alpha / MOST_ALPHA_RADIANS * LEAN_ROLL_RATE;

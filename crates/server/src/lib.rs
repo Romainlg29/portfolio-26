@@ -1,6 +1,7 @@
 //! Brings two pilots together, runs their fight, and keeps who is how good.
 pub mod api;
 mod arena;
+pub mod arms;
 mod callsign;
 pub mod guard;
 mod hands;

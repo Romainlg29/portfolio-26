@@ -23,6 +23,12 @@ export type Arms = {
   isBayOpen: boolean;
 };
 
+/** One light of the caution panel: a warning asks for something at once. */
+export type FlightCaution = Readonly<{
+  word: string;
+  level: "warning" | "caution";
+}>;
+
 /**
  * What the cockpit is told while it flies. Whoever flies the jet gives it: the
  * cockpit knows nothing of the fight it is in.
@@ -32,6 +38,8 @@ export type FlyingSeat = {
   /** What the sensors have now, the nearest first */
   readTracks: () => readonly Track[];
   readArms: () => Readonly<Arms>;
+  /** What the sensors aboard warn of, the most urgent first */
+  readCautions: () => readonly FlightCaution[];
 };
 
 /** Nose up two degrees, as the jet stands on its gear. */

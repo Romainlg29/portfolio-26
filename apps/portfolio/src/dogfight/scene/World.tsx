@@ -83,6 +83,14 @@ const useEffects = (
   return effects;
 };
 
+/** The camera in the visitor's own cockpit. */
+const useSeat = (combat: Dogfight["combat"]): PilotCamera =>
+  useInstance(
+    () => new PilotCamera(combat, isCalm()),
+    [combat],
+    (seat) => seat.free(),
+  );
+
 const useMissiles = (tier: QualityTier) => {
   const missiles = useInstance(() => new MissileBodies(), []);
   const motors = useInstance(
@@ -169,7 +177,7 @@ export const World: FC<WorldProps> = ({
   const wisps = useInstance(() => new Wisps(), []);
   const { missiles, motors } = useMissiles(tier);
   const effects = useEffects(particles, tier, { dogfight, theatre });
-  const seat = useInstance(() => new PilotCamera(combat, isCalm()), [combat]);
+  const seat = useSeat(combat);
 
   const surroundings = { ground, sea, skies };
 
