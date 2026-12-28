@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { LessonId } from "@/deck/lessons";
 import {
   type Battle,
   type Drill,
@@ -24,6 +25,8 @@ export type Stage = "lobby" | "fight" | "debrief";
 export type Wish =
   | { type: "train"; skill: Skill; battle?: Battle; sky?: Sky }
   | { type: "playground"; drill: Drill; sky?: Sky }
+  /** One of the school, each under a sky of its own */
+  | { type: "lesson"; lesson: LessonId }
   | { type: "queue"; battle?: Battle }
   | { type: "host"; battle?: Battle; sky?: Sky }
   | { type: "join"; code: string }
@@ -98,6 +101,13 @@ export const isPlayground = ({
   lastWish,
 }: Pick<DogfightState, "mode" | "lastWish">): boolean =>
   mode === "training" && lastWish?.type === "playground";
+
+/** The lesson that is flown, or was last, or null for anything else. */
+export const flownLesson = ({
+  mode,
+  lastWish,
+}: Pick<DogfightState, "mode" | "lastWish">): LessonId | null =>
+  mode === "training" && lastWish?.type === "lesson" ? lastWish.lesson : null;
 
 /** The battle that was last asked for. */
 export const battleOf = ({

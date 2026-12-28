@@ -1,6 +1,8 @@
 import { Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readStep, wishOn } from "@/deck/fightSteps";
+import { readStep } from "@/deck/fightSteps";
+import { wishOn } from "@/deck/stepKeys";
+import { CHAPTER_IDS, LESSON_IDS } from "@/deck/lessons";
 import { goToStep, type Step, stepOn, useStep } from "@/deck/useStep";
 import type { Board } from "@/deck/board";
 import { hearOnBoard } from "@/dogfight/board/hearOnBoard";
@@ -239,9 +241,11 @@ describe("the questions on the way to a fight", () => {
     const wishes = wishesFrom("home");
 
     // Two battles against five and three drills, each under four skies, two
-    // ranked battles, whose sky is drawn, a friend's code, and the rooms
-    expect(new Set(wishes).size).toBe(56);
-    expect(wishes).toHaveLength(56);
+    // ranked battles, whose sky is drawn, a friend's code, the rooms, and
+    // the lessons of the one chapter that is open at first, the next of which has a key
+    // of its own as well
+    expect(new Set(wishes).size).toBe(61);
+    expect(wishes).toHaveLength(62);
     expect(wishes).not.toContain("null");
   });
 
@@ -252,6 +256,19 @@ describe("the questions on the way to a fight", () => {
       expectToFitAnywhere();
     },
   );
+
+  it("have room for every page of the school, on any screen", () => {
+    const steps: readonly Step[] = [
+      "school",
+      ...CHAPTER_IDS.map((id) => `chapter-${id}` as const),
+      ...LESSON_IDS.map((id) => `lesson-${id}` as const),
+    ];
+
+    for (const step of steps) {
+      goToStep(step);
+      expectToFitAnywhere();
+    }
+  });
 
   it("give way to what is waited for", () => {
     useDogfight.setState({ inviteCode: "ABCDEF" });

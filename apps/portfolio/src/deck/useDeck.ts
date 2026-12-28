@@ -6,7 +6,8 @@ import { isHeadset } from "@/quality/isHeadset";
 import { readPage, showPage, useCockpit } from "@/jet/cockpit/useCockpit";
 import { act, usePower } from "@/jet/power";
 import { navigate } from "@/router";
-import { CANCEL, KEYS_TAB, tabKeyOf, wishOn } from "./fightSteps";
+import { CANCEL, KEYS_TAB, tabKeyOf } from "./fightSteps";
+import { wishOn } from "./stepKeys";
 import type { Heard } from "./board";
 import { openControllers, pressControllers } from "./controllers";
 import {

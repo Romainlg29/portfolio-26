@@ -115,6 +115,7 @@ export const World: FC<WorldProps> = ({
     const passed = isStill ? 0 : stepOf(dogfight, delta);
     const seconds = isStill ? 0 : theatre.advance(camera, passed);
 
+    dogfight.school.advance(seconds);
     // The pilot still turns to what there is to read
     if (isStill) dogfight.combat.lookOn(delta);
     theatre.pace = delta > 0 ? seconds / delta : 1;

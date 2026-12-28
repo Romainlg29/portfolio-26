@@ -23,13 +23,15 @@ import { Flights } from "../flights/Flights";
 import { createFlightStorage } from "../flights/FlightStorage";
 import { readToken, ServerLine } from "../net/ServerLine";
 import { TrainingLine } from "../net/TrainingLine";
+import { School } from "../school/School";
+import { syllabus } from "../school/syllabus";
 import { FlightReplay } from "../replay/FlightReplay";
 import { SeatHand } from "../seat/SeatHand";
 import { holdSeatKey, isSeatKey, pressSeatKey } from "../seat/seatKeys";
 import { Combat } from "./Combat";
 import { fallenOf } from "./fallenOf";
 import { RoomClock } from "./RoomClock";
-import { isFlying, useDogfight, type Wish } from "./useDogfight";
+import { flownLesson, isFlying, useDogfight, type Wish } from "./useDogfight";
 
 /** The Escape that frees the mouse can still arrive after that. */
 const SAME_PRESS_MILLISECONDS = 300;
@@ -68,6 +70,8 @@ export class Dogfight {
   readonly flights: Flights;
   readonly film: FlightReplay;
   readonly clips: ClipStudio;
+  /** What flying is taught by */
+  readonly school: School;
 
   protected readonly _input: PilotInput;
   protected readonly _server: Line | null;
@@ -98,6 +102,7 @@ export class Dogfight {
     ]);
     this.combat = new Combat(rules, { send, close: () => {} }, this._input);
     this.boot = new HelmetBoot(this.combat);
+    this.school = new School(this.combat, rules, () => this.leaveFight());
     this.hand = new SeatHand(this.combat.head);
     // A menu is pressed with the pointer
     this._stopWatching = useDogfight.subscribe((state) => {
@@ -123,7 +128,9 @@ export class Dogfight {
 
   /** Asks for a fight. */
   ask(wish: Wish): void {
-    const loadout = readLoadout();
+    // A lesson is the same for all, whatever hangs in their hangar
+    const loadout =
+      wish.type === "lesson" ? syllabus[wish.lesson].loadout : readLoadout();
 
     this._loadout = loadout;
     useDogfight.setState({
@@ -193,6 +200,7 @@ export class Dogfight {
     this._training.close();
     this._listening.abort();
     this.film.close();
+    this.school.dispose();
   }
 
   /** In a headset there is nothing to look round for with it. */
@@ -205,6 +213,10 @@ export class Dogfight {
       this._training.send({ ...wish, loadout });
     } else if (wish.type === "playground") {
       this._training.send({ ...wish, loadout });
+    } else if (wish.type === "lesson") {
+      const { setting, sky = "day" } = syllabus[wish.lesson];
+
+      this._training.send({ ...setting, sky, loadout });
     } else if (wish.type === "room") {
       this._server?.send({ type: "openRoom", ...wish.terms, loadout });
     } else if (wish.type === "watch") {
@@ -294,6 +306,12 @@ export class Dogfight {
     this.film.close();
     this.flights.forgetLast();
     combat.begin(message, this._loadout);
+    this.school.begin(
+      flownLesson({
+        mode: message.mode,
+        lastWish: useDogfight.getState().lastWish,
+      }),
+    );
     // Nobody waits for the helmet of one who only watches
     this.boot.start(message.isResumed || message.watching !== undefined);
     useDogfight.setState({
@@ -319,6 +337,7 @@ export class Dogfight {
     if (useDogfight.getState().stage !== "fight") return;
 
     combat.end(fallenOf(message).foe);
+    this.school.end(message);
     useDogfight.setState({
       isOut: false,
       stage: "debrief",

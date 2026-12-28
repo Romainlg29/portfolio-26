@@ -5,6 +5,7 @@ import type { Combat } from "../combat/Combat";
 import { systemOf } from "../combat/parts";
 import { useDogfight } from "../combat/useDogfight";
 import type { View } from "../net/messages";
+import type { School } from "../school/School";
 import { Flicker } from "./Flicker";
 import { HoldSign } from "./HoldSign";
 import { COLUMN_ROWS, columnEdge, tapeY } from "./layout";
@@ -13,6 +14,7 @@ import { paintCautions } from "./paintCautions";
 import { paintCondition } from "./paintCondition";
 import { paintFight } from "./paintFight";
 import { paintFlight } from "./paintFlight";
+import { paintLesson } from "./paintLesson";
 import { paintMissileView } from "./paintMissileView";
 import { paintSpectator } from "./paintSpectator";
 import { readSituation } from "./readSituation";
@@ -40,6 +42,7 @@ const nose = new Vector3();
 export class HeadUpDisplay {
   protected readonly _combat: Combat;
   protected readonly _boot: HelmetBoot;
+  protected readonly _school: Pick<School, "run" | "moment"> | null;
   protected readonly _isCalm: boolean;
   protected readonly _strain = new Strain();
   protected readonly _flicker = new Flicker();
@@ -56,10 +59,19 @@ export class HeadUpDisplay {
   protected _markedId: number | null = null;
   protected _markedSeconds = 0;
 
-  /** @param isCalm Whether the visitor asked for less movement */
-  constructor(combat: Combat, boot: HelmetBoot, isCalm = askIsCalm()) {
+  /**
+   * @param school What a lesson is told by, if there is any
+   * @param isCalm Whether the visitor asked for less movement
+   */
+  constructor(
+    combat: Combat,
+    boot: HelmetBoot,
+    school: Pick<School, "run" | "moment"> | null = null,
+    isCalm = askIsCalm(),
+  ) {
     this._combat = combat;
     this._boot = boot;
+    this._school = school;
     this._isCalm = isCalm;
   }
 
@@ -154,9 +166,17 @@ export class HeadUpDisplay {
     scope.fit(COLUMN_ROWS, columnEdge(scope));
     this._follow(scope, seconds);
     this._paint(scope, view, seconds);
+    this._teach(scope);
     this._holdSign.advance(view, seconds);
     this._holdSign.paint(scope, view);
     scope.context.globalAlpha = 1;
+  }
+
+  /** Says what there is to do in a lesson. */
+  protected _teach(scope: Scope): void {
+    const { _school: school, _isCalm: isCalm } = this;
+
+    if (school?.run) paintLesson(scope, school.run, school.moment, isCalm);
   }
 
   protected _paint(scope: Scope, view: View, seconds: number): void {
