@@ -1,5 +1,5 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { type FC, useEffect } from "react";
+import { type FC, use, useEffect } from "react";
 import type { PerspectiveCamera } from "three";
 import { useQuality } from "@/quality";
 import { isCalm } from "@/scene/isCalm";
@@ -12,6 +12,7 @@ import type { HeadUpDisplay } from "../hud/HeadUpDisplay";
 import { lightScene } from "./AirLight";
 import { FlightReady } from "./FlightReady";
 import { FIRST } from "./frames";
+import { loadStoreShapes } from "./storeShapes";
 import { followMissiles, useMissiles } from "./useMissiles";
 import { MissileCamera } from "./MissileCamera";
 import { Gusts } from "./Gusts";
@@ -88,11 +89,13 @@ export const World: FC<WorldProps> = ({
   display,
   onReady,
 }) => {
+  // First of all: what is made before a pause is made again after it
+  const shapes = use(loadStoreShapes());
   const { tier } = useQuality();
   const surroundings = useSurroundings(dogfight.rules);
   const { dome, ground, sea, skies } = surroundings;
   const wisps = useInstance(() => new Wisps(), []);
-  const missiles = useMissiles(tier, theatre);
+  const missiles = useMissiles(tier, theatre, shapes);
   const fires = useFires(tier, dogfight, theatre);
   const { particles } = fires;
   const seat = useSeat(dogfight);
