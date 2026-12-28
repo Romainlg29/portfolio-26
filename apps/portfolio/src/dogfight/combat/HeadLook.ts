@@ -10,7 +10,10 @@ import type { Demand } from "../input/PilotInput";
 /** As far as a neck and a harness go. */
 const MOST_YAW = MathUtils.degToRad(150);
 const MOST_UP = MathUtils.degToRad(80);
-const MOST_DOWN = MathUtils.degToRad(50);
+/** Down to the lap: the consoles beside the seat are right under the eyes. */
+const MOST_DOWN = MathUtils.degToRad(80);
+/** The other jet is followed no lower: the pilot would only see the floor. */
+const MOST_DOWN_TO_FOE = MathUtils.degToRad(50);
 /** How soon the head is where it is meant to be. */
 const FOLLOWS_SECONDS = 0.09;
 /** The seat is behind it: turned this far, a pilot leans to see past it. */
@@ -164,9 +167,9 @@ export class HeadLook {
     } else if (this.isOnFoe && foe) {
       toFoe.copy(foe).applyQuaternion(inverse.copy(jetAttitude).invert());
       yaw = Math.atan2(-toFoe.x, -toFoe.z);
-      pitch = Math.atan2(
-        toFoe.y,
-        Math.sqrt(toFoe.x * toFoe.x + toFoe.z * toFoe.z),
+      pitch = Math.max(
+        Math.atan2(toFoe.y, Math.sqrt(toFoe.x * toFoe.x + toFoe.z * toFoe.z)),
+        -MOST_DOWN_TO_FOE,
       );
     }
 

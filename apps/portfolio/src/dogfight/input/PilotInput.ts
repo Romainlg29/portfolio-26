@@ -1,5 +1,13 @@
 import type { Controls } from "../flight/Rules";
 
+/**
+ * How an action is asked for: by a press, which turns on what is off and off
+ * what is on, or for as long as something is held.
+ */
+export type Turn = "press" | "begin" | "end";
+
+export type Act = (action: Action, turn: Turn) => void;
+
 /** What a press does at once, and not for as long as it lasts. */
 export type Action = JetAction | SeatKey | "openMenu";
 

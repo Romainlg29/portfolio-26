@@ -1,12 +1,12 @@
 import type { Reach } from "../flight/Rules";
 import type { MissileKind } from "../net/messages";
 
-/** Where a lock is to be had, as `crates/combat/src/missile.rs`. */
+/** From where a launch is allowed, as `crates/combat/src/missile.rs`. */
 type Bounds = { least: number; most: number; coneRadians: number };
 
 const BOUNDS: Readonly<Record<MissileKind, Bounds>> = {
-  aam_long_range: { least: 1200, most: 70_000, coneRadians: 0.6 },
-  aam_short_range: { least: 300, most: 5000, coneRadians: 0.9 },
+  aam_long_range: { least: 600, most: 70_000, coneRadians: 1.05 },
+  aam_short_range: { least: 300, most: 5000, coneRadians: 1.2 },
 };
 
 /** What the scale shows over the farthest launch, as a share of it. */
@@ -35,7 +35,7 @@ export type Launch = {
   zone: LaunchZone | null;
   /** What to do with a lock */
   cue: Cue;
-  /** Why the target cannot be locked, or null */
+  /** Why nothing can be launched at the target, or null */
   refusal: Refusal | null;
 };
 
@@ -46,7 +46,7 @@ type Aimed = {
   sensors: Readonly<{ radar: boolean; infrared: boolean }>;
 };
 
-/** By the bounds of the lock, which stay as they are however the jets fly. */
+/** By the bounds of a launch, which stay as they are however the jets fly. */
 const zoneOf = (
   { least, most }: Bounds,
   meters: number | null,

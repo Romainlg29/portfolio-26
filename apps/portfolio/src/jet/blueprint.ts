@@ -84,3 +84,62 @@ export const paintBlueprint = (
 
   context.stroke();
 };
+
+/** Left clear round a drawing, for the width of its lines. */
+const EDGE = 3;
+const drawings = new WeakMap<Blueprint, Map<string, HTMLCanvasElement>>();
+
+/**
+ * The jet's lines as a picture: they are thousands, and never change, so they
+ * are drawn once for each size and copied from then on.
+ */
+const drawingOf = (
+  { context, width }: Pick<Painter, "context" | "width">,
+  blueprint: Blueprint,
+  length: number,
+): HTMLCanvasElement => {
+  const size = length + EDGE * 2;
+  const scale = context.canvas.width / width;
+  const key = `${length} ${scale}`;
+  const known = drawings.get(blueprint) ?? new Map<string, HTMLCanvasElement>();
+  const before = known.get(key);
+
+  if (before) return before;
+
+  const drawing = document.createElement("canvas");
+
+  drawing.width = Math.round(size * scale);
+  drawing.height = drawing.width;
+
+  const pen = drawing.getContext("2d")!;
+
+  pen.scale(scale, scale);
+  paintBlueprint(
+    { context: pen },
+    blueprint,
+    { x: size / 2, y: size / 2 },
+    length,
+  );
+  known.set(key, drawing);
+  drawings.set(blueprint, known);
+
+  return drawing;
+};
+
+/** The same as `paintBlueprint`, for a size that is painted again and again. */
+export const paintDrawing = (
+  painter: Pick<Painter, "context" | "width">,
+  blueprint: Blueprint,
+  { x, y }: { x: number; y: number },
+  length: number,
+): void => {
+  const size = length + EDGE * 2;
+
+  painter.context.drawImage(
+    drawingOf(painter, blueprint, length),
+    x - size / 2,
+    y - size / 2,
+    size,
+    size,
+  );
+};

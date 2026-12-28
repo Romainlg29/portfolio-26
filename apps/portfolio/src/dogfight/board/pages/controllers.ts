@@ -11,7 +11,7 @@ const CONTROLLERS: Readonly<Record<Section, readonly BoardEntry[]>> = {
     { name: "Throttle, rudder", value: "Left stick" },
     { name: "Hold stick, throttle", value: "Grips squeezed" },
     { name: "Air brake", value: "Lever back at idle" },
-    { name: "Angle limiter", value: "Left stick pressed" },
+    { name: "AoA limiter", value: "Left stick pressed" },
   ],
   fighting: [
     { name: "Gun", value: "Right trigger" },
@@ -27,8 +27,8 @@ const CONTROLLERS: Readonly<Record<Section, readonly BoardEntry[]>> = {
   view: [
     { name: "Centre the view", value: "Right stick pressed" },
     { name: "Night, then thermal", value: "The same, held" },
-    { name: "See through the jet", value: "B, held" },
-    { name: "Helmet marks", value: "Left stick, held" },
+    { name: "DAS view", value: "B, held" },
+    { name: "Helmet symbology", value: "Left stick, held" },
   ],
   utility: [
     { name: "This menu", value: "Y" },

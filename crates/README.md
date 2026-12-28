@@ -121,9 +121,8 @@ A missile is only launched at a locked jet. There are two ways to a lock
 it has come.
 
 - **Boresight**, what there is without the helmet: the lock builds by itself while the
-  chosen missile could go from where the nose points: its sensor has the jet, within the
-  missile's range and within 0.6 rad (long range) or 0.9 rad (short) of the nose. It runs out
-  twice as fast as it builds once that is over.
+  chosen missile's sensor has the jet, anywhere in its cone and however near, but no farther
+  off than the missile's range. It runs out twice as fast as it builds once that is over.
 - **Helmet:** the pilot looks at the jet and presses `lock`. Whatever radar or infrared has
   within 8° of the head's direction is taken (`helmetRadians`, the circle on the visor), and
   held wherever the head and the nose go, for as long as one of the two has it. The same
@@ -131,24 +130,28 @@ it has come.
   the other, after the old lock has run out. A lock by one is of no use to the other: it
   builds anew. A radar lock is heard by the other jet as `track`, one by heat is not.
 
-A helmet lock builds at any range and angle that the sensor covers. The launch does not:
+A lock builds at angles, and near by, where no launch is allowed. A pass that is too close
+only holds the launch back, and the lock is still there after it. The launch is allowed so
+far from the nose, by either lock:
 
-| Missile     | Nose's lock | Helmet's lock                                  |
-| ----------- | ----------- | ---------------------------------------------- |
-| Long range  | 0.6 rad     | 0.6 rad, as the radar has to carry it first    |
-| Short range | 0.9 rad     | 1.2 rad, within what its seeker turns to (1.3) |
+| Missile     | From the nose             | Its seeker turns to |
+| ----------- | ------------------------- | ------------------- |
+| Long range  | 1.05 rad, 120° in all     | 1.25 rad            |
+| Short range | 1.2 rad, some 137° in all | 1.3 rad             |
 
 `you.launchRefusal` says why the chosen missile cannot go now, the first of `noMissile`,
 `fireHeld`, `noRadar` or `noHeat`, `tooClose`, `tooFar`, `offAxis`, `noLock`, `reloading`, and
 is left out when it can. `you.lock` counts up to 1 towards a launch as before, and stays 0
-for a helmet lock while the missile cannot get there, so that an older page says to shoot
-only when it can. Until the missile's sensor has the jet, the refusal is `noRadar` or `noHeat`
-and tells nothing of how far off or where it is.
+while the missile cannot get there, so that a page says to shoot only when it can. Until the
+missile's sensor has the jet, the refusal is `noRadar` or `noHeat` and tells nothing of how far
+off or where it is.
 
 A page from before the helmet never sends `lock`, and has boresight as it always was. A
 server from before takes no notice of `lock`, and says nothing of `lockOn`: a page then has
-`helmetRadians` 0, and draws no circle. Bots go by the same: a veteran takes 1.5 s to look
-over at what its short range missile has off axis, an ace 0.7 s, a rookie only points.
+`helmetRadians` 0, and draws no circle. Bots make less of the wide cone than
+they could, to stay as good as their skill: they launch within 0.6 rad (long range) or 0.9 rad
+(short) of the nose. Farther off with the short range missile a veteran takes 2.3 s to look
+over and take the jet with the helmet, an ace 1.5 s, and a rookie only points.
 
 ## Two battles
 
@@ -300,7 +303,7 @@ The speed of the rounds cannot be changed, as the page shows where to aim by it.
 
 | `longRange`, `shortRange` | Unit   | Long  | Short | From, to     | What it is                                      |
 | ------------------------- | ------ | ----- | ----- | ------------ | ----------------------------------------------- |
-| `leastMeters`             | m      | 1200  | 300   | 0, 10000     | No launch from nearer                           |
+| `leastMeters`             | m      | 600   | 300   | 0, 10000     | No launch from nearer                           |
 | `mostMeters`              | m      | 70000 | 5000  | 500, 100000  | No launch from farther. More than `leastMeters` |
 | `damage`                  | points | 260   | 150   | 0, 5000      | What it takes from what it touches              |
 | `fuseMeters`              | m      | 10    | 7     | 1, 50        | How near it has to pass. At most `lethalMeters` |

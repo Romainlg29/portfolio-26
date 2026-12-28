@@ -37,8 +37,6 @@ pub struct Traits {
     pub most_meters: f32,
     /// How far off the nose the target may be for a launch
     pub cone_radians: f32,
-    /// And with a helmet lock, which may point its seeker off the nose
-    pub cued_cone_radians: f32,
     pub lock_seconds: f32,
     /// Points that it takes from what it touches as it goes off
     pub damage: f32,
@@ -73,12 +71,12 @@ pub struct Traits {
 
 /// Of the class of an AMRAAM: 18 cm across, and a motor of some 135 kN s.
 pub const LONG_RANGE: Traits = Traits {
-    least_meters: 1_200.0,
+    // Nearer, it hardly turns in time once it has fallen clear
+    least_meters: 600.0,
     // About as far as it reaches a jet that flies at it, at 9,000 m
     most_meters: 70_000.0,
-    cone_radians: 0.6,
-    // Its jet's radar has to carry it first, which keeps it near the nose
-    cued_cone_radians: 0.6,
+    // 120 degrees in all. The radar covers a little more, for the lock to outlast a turn
+    cone_radians: 1.05,
     lock_seconds: 1.6,
     damage: 260.0,
     fuse_meters: 10.0,
@@ -95,7 +93,8 @@ pub const LONG_RANGE: Traits = Traits {
     full_turn_kilopascals: 170.0,
     lag_seconds: 0.12,
     lives_seconds: 80.0,
-    seeker_radians: 1.0,
+    // Past the cone, with room to spare for the other jet to move on
+    seeker_radians: 1.25,
     finds_within_meters: 10_000.0,
 };
 
@@ -103,10 +102,9 @@ pub const LONG_RANGE: Traits = Traits {
 pub const SHORT_RANGE: Traits = Traits {
     least_meters: 300.0,
     most_meters: 5_000.0,
-    cone_radians: 0.9,
     // Within what its seeker turns to (1.3) and the infrared sensor covers, with room
     // to spare for the other jet to move on
-    cued_cone_radians: 1.2,
+    cone_radians: 1.2,
     lock_seconds: 0.8,
     damage: 150.0,
     fuse_meters: 7.0,

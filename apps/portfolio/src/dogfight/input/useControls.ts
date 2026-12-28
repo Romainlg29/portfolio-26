@@ -10,6 +10,13 @@ import {
   MOST_CODES,
   unbind,
 } from "./bindings";
+import {
+  defaultWays,
+  type Way,
+  type WayCommand,
+  wayCommands,
+  type Ways,
+} from "./ways";
 
 const STORAGE_KEY = "dogfight-controls";
 
@@ -17,6 +24,7 @@ export const MOUSE_SPEED = { least: 0.2, most: 3, step: 0.1 } as const;
 
 const code = z.string().check(z.refine(canBind));
 const codes = z.array(code).check(z.maxLength(MOST_CODES));
+const way = z.enum(["hold", "toggle"]);
 
 // Named so, as it is no promise's
 const { catch: orElse } = z;
@@ -24,6 +32,7 @@ const { catch: orElse } = z;
 /** Read piece by piece: one that is spoilt or missing is as at first. */
 const saved = z.object({
   bindings: orElse(z.record(z.string(), z.unknown()), {}),
+  ways: orElse(z.record(z.string(), z.unknown()), {}),
   mouseSpeed: orElse(
     z.number().check(z.gte(MOUSE_SPEED.least), z.lte(MOUSE_SPEED.most)),
     1,
@@ -36,8 +45,13 @@ const saved = z.object({
   isVibrationOn: orElse(z.nullable(z.boolean()), null),
 });
 
-export type ControlSettings = Omit<z.infer<typeof saved>, "bindings"> & {
+export type ControlSettings = Omit<
+  z.infer<typeof saved>,
+  "bindings" | "ways"
+> & {
   bindings: Bindings;
+  /** Which commands last as long as their key is held */
+  ways: Ways;
 };
 
 /**
@@ -65,6 +79,16 @@ const readBindings = (kept: Readonly<Record<string, unknown>>): Bindings => {
   return bindings;
 };
 
+const readWays = (kept: Readonly<Record<string, unknown>>): Ways => {
+  const ways: Record<WayCommand, Way> = { ...defaultWays };
+
+  for (const command of wayCommands) {
+    ways[command] = way.safeParse(kept[command]).data ?? ways[command];
+  }
+
+  return ways;
+};
+
 /** Reads what was kept of a visit before, which anything may have written. */
 export const parseControls = (text: string | null): ControlSettings => {
   let kept: unknown = {};
@@ -77,7 +101,11 @@ export const parseControls = (text: string | null): ControlSettings => {
 
   const { data = z.parse(saved, {}) } = z.safeParse(saved, kept);
 
-  return { ...data, bindings: readBindings(data.bindings) };
+  return {
+    ...data,
+    bindings: readBindings(data.bindings),
+    ways: readWays(data.ways),
+  };
 };
 
 /** A browser can refuse its storage: the choice is then for this visit. */
@@ -93,6 +121,7 @@ type ControlsState = ControlSettings & {
   /** Puts a command on a press, beside whatever else is on it */
   bind: (command: Command, code: string, place: number) => void;
   unbind: (command: Command, code: string) => void;
+  chooseWay: (command: WayCommand, way: Way) => void;
   /** All as at first */
   reset: () => void;
 };
@@ -106,12 +135,15 @@ export const useControls = create<ControlsState>()((set) => ({
     })),
   unbind: (command, code) =>
     set(({ bindings }) => ({ bindings: unbind(bindings, command, code) })),
+  chooseWay: (command, chosen) =>
+    set(({ ways }) => ({ ways: { ...ways, [command]: chosen } })),
   reset: () => set(parseControls(null)),
 }));
 
 useControls.subscribe((state) => {
   const {
     bindings,
+    ways,
     mouseSpeed,
     isLookUpInverted,
     isLookAsideInverted,
@@ -123,6 +155,7 @@ useControls.subscribe((state) => {
       STORAGE_KEY,
       JSON.stringify({
         bindings,
+        ways,
         mouseSpeed,
         isLookUpInverted,
         isLookAsideInverted,

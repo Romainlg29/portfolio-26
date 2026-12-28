@@ -63,7 +63,7 @@ export const leftPanels: readonly ControlPanel[] = [
     controls: [
       knob("navigation-light", "NavigationLight_L", "Position lights"),
       knob("formation-light", "FormationLight_L", "Formation lights"),
-      toggle("strobe", "Strobe_L", "Beacons"),
+      toggle("strobe", "Strobe_L", "Anti-collision lights"),
       knob("console-light", "ConsoleLight_L", "Console light"),
       knob("flood-light", "FloodLight_L", "Flood light"),
       button("all-lights", "Console_L_03", "Outside lights"),
@@ -73,7 +73,7 @@ export const leftPanels: readonly ControlPanel[] = [
     id: "engine-start",
     name: "Engine start",
     controls: [
-      button("auxiliary-power", "Console_L_01", "Auxiliary power"),
+      button("auxiliary-power", "Console_L_01", "Auxiliary power unit"),
       button("engine-start", "Console_L_02", "Automatic engine start"),
       toggle("ignition", "Ignition_L", "Ignition", { ends: ["Normal", "Off"] }),
       toggle("engine-control", "EngineControl_L", "Engine control", {

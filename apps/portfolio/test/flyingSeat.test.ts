@@ -4,11 +4,16 @@ import type { Painter } from "../src/consoles";
 import type { Combat } from "../src/dogfight/combat/Combat";
 import type { SensorTrack } from "../src/dogfight/net/messages";
 import { CombatSeat } from "../src/dogfight/seat/CombatSeat";
+import { press } from "../src/jet/cockpit/actions";
 import { flyingStoresPage } from "../src/jet/cockpit/pages/flyingStores";
 import { readTracks } from "../src/jet/cockpit/readTracks";
 import { readFlown, takeSeat } from "../src/jet/cockpit/seat";
 import { takeOff } from "../src/jet/cockpit/takeOff";
-import { pagesShown } from "../src/jet/cockpit/useCockpit";
+import {
+  pagesShown,
+  readPage,
+  useCockpit,
+} from "../src/jet/cockpit/useCockpit";
 import { engineReadings, useEngines } from "../src/jet/engines";
 import { storeOf } from "../src/jet/hardpoints";
 import { useWeightOnWheels } from "../src/jet/sensors";
@@ -106,6 +111,22 @@ describe("the seat of a jet that flies", () => {
     leave();
     expect(readFlown().altitudeMeters).toBe(0);
     expect(pagesShown()).toContain("checklist");
+  });
+
+  it("has the menu button leave the wide screen on the fight", () => {
+    leave = takeOff(seatOf(new Quaternion()), "dogfight");
+
+    const { page } = useCockpit.getState();
+
+    press("menu");
+    readPage("dogfight");
+    readPage("checklist");
+
+    expect(useCockpit.getState()).toMatchObject({ page, smallPage: "menu" });
+
+    leave();
+    press("menu");
+    expect(useCockpit.getState().page).toBe("home");
   });
 
   it("takes off with its engines run up", () => {

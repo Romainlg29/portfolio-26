@@ -13,6 +13,8 @@ export class ShownJet {
   readonly surfaces = new Vector4();
   /** How the air about it moves, metres a second, and how strong its gusts are */
   readonly wind = new Vector3();
+  /** Nose up, right wing down, nose right, radians a second. Only a recorded flight tells */
+  readonly rates = new Vector3();
   gusts = 0;
   throttle = 0;
   loadFactor = 1;
@@ -31,6 +33,7 @@ export class ShownJet {
     this.velocity.copy(jet.velocity);
     this.surfaces.copy(jet.surfaces);
     this.wind.copy(jet.wind);
+    this.rates.copy(jet.rates);
     this.gusts = jet.gusts;
     this.throttle = jet.throttle;
     this.loadFactor = jet.loadFactor;

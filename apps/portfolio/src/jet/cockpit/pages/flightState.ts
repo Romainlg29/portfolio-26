@@ -40,7 +40,7 @@ const limiterTile = (seat: FlyingSeat): Tile => {
 
   return {
     id: "limiter-state",
-    spoken: `Angle limiter, ${isOff ? "off" : "on"}`,
+    spoken: `AoA limiter, ${isOff ? "off" : "on"}`,
     box: LIMITER,
     text: "LIMITER",
     value: isOff ? "OFF" : "ON",
@@ -53,9 +53,9 @@ const limiterTile = (seat: FlyingSeat): Tile => {
 /** At the foot of every page, at the right: the helmet's views. */
 const HELMET_KEYS: readonly { setting: HelmetSetting; name: string }[] = [
   { setting: "seeThrough", name: "DAS" },
-  { setting: "nightView", name: "NIGHT" },
+  { setting: "nightView", name: "NVC" },
   { setting: "thermalView", name: "THERMAL" },
-  { setting: "helmetMarks", name: "MARKS" },
+  { setting: "helmetMarks", name: "SYM" },
 ];
 const HELMET_BOX = { x: 502, y: 202, width: 48, height: 18, gap: 4 } as const;
 

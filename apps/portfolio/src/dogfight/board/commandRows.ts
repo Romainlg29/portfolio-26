@@ -78,7 +78,7 @@ export const commandRows: readonly CommandRow[] = [
   {
     section: "flying",
     command: "toggleLimiter",
-    name: "Angle limiter",
+    name: "AoA limiter",
     controller: "Back or select",
   },
   {
@@ -205,13 +205,13 @@ export const commandRows: readonly CommandRow[] = [
   {
     section: "view",
     command: "seeThrough",
-    name: "See through",
+    name: "DAS view",
     controller: "Up, held",
   },
   {
     section: "view",
     command: "nightView",
-    name: "Night view",
+    name: "Night vision",
     controller: "Left, held",
   },
   {
@@ -223,7 +223,7 @@ export const commandRows: readonly CommandRow[] = [
   {
     section: "view",
     command: "helmetMarks",
-    name: "Helmet marks",
+    name: "Helmet symbology",
     controller: "Right, held",
   },
   ...([1, 2, 3, 4, 5, 6] as const).map((place): CommandRow => ({

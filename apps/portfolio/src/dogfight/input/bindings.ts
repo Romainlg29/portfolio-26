@@ -51,8 +51,9 @@ export type Command = (typeof commands)[number];
 /**
  * What each command is on: a key by its place, as `KeyboardEvent.code` has it,
  * `Mouse0` for a button by its number, `WheelUp` or `WheelDown`. What is held
- * with it stands before it: `Alt+KeyX`. Several commands can be on one press,
- * which then does them all.
+ * with it stands before it: `Alt+KeyX`, and `Long+Alt+KeyX` is the same, kept
+ * down for a moment. Several commands can be on one press, which then does them
+ * all.
  */
 export type Bindings = Readonly<Record<Command, readonly string[]>>;
 
@@ -60,6 +61,21 @@ export type Bindings = Readonly<Record<Command, readonly string[]>>;
 export const modifiers = ["Control", "Alt", "Shift"] as const;
 
 export type Modifier = (typeof modifiers)[number];
+
+/** What a long press is written with, before all else. */
+const LONG = "Long+";
+
+export const isLongPress = (press: string): boolean => press.startsWith(LONG);
+
+/** The same press, short. */
+export const shortOf = (press: string): string =>
+  isLongPress(press) ? press.slice(LONG.length) : press;
+
+/** The same press, long. A notch of the wheel is over at once: it has none. */
+export const longOf = (press: string): string =>
+  canBeLong(press) ? `${LONG}${shortOf(press)}` : press;
+
+export const canBeLong = (press: string): boolean => !press.includes("Wheel");
 
 /** As many as a command can be on. */
 export const MOST_CODES = 3;
@@ -132,11 +148,11 @@ export const modifierOf = (code: string): Modifier | null =>
 export const writePress = (code: string, held: ReadonlySet<Modifier>): string =>
   [...modifiers.filter((modifier) => held.has(modifier)), code].join("+");
 
-/** The key, the button or the wheel of a press, and what is held with it. */
+/** The key, the button or the wheel of a press, long or not, and what is held with it. */
 export const readPress = (
   press: string,
 ): { code: string; held: ReadonlySet<Modifier> } => {
-  const parts = press.split("+");
+  const parts = shortOf(press).split("+");
 
   return {
     code: parts.at(-1)!,
@@ -151,7 +167,8 @@ export const canBind = (press: string): boolean => {
 
   return (
     !RESERVED.test(code) &&
-    writePress(code, held) === press &&
+    writePress(code, held) === shortOf(press) &&
+    (!isLongPress(press) || canBeLong(press)) &&
     (held.size === 0 || modifierOf(code) === null)
   );
 };
@@ -168,16 +185,18 @@ export const isModifierUsed = (
   modifier: Modifier,
 ): boolean =>
   commands.some((command) =>
-    bindings[command].some(
-      (press) =>
-        modifierOf(press) === modifier || readPress(press).held.has(modifier),
-    ),
+    bindings[command].some((press) => {
+      const { code, held } = readPress(press);
+
+      return modifierOf(code) === modifier || held.has(modifier);
+    }),
   );
 
 /**
  * Which of the presses that are bound a key makes, by what is held with it: the
  * one that asks for the most of that. So Shift can work the throttle and the
- * other keys still fly, and Alt and X is not X as well.
+ * other keys still fly, and Alt and X is not X as well. It is written as a short
+ * one: how long it lasts is not known yet.
  */
 export const pressMade = (
   bindings: Bindings,
@@ -195,7 +214,7 @@ export const pressMade = (
       wanted.held.size > most &&
       [...wanted.held].every((modifier) => held.has(modifier))
     ) {
-      made = press;
+      made = shortOf(press);
       most = wanted.held.size;
     }
   }

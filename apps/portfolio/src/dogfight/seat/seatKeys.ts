@@ -7,9 +7,11 @@ import {
   showPage,
   useCockpit,
 } from "@/jet/cockpit/useCockpit";
+import { flyingSeat } from "@/jet/cockpit/seat";
 import { changeScale } from "@/jet/sensors";
 import { nextCamera } from "../hud/useHelmet";
 import { type Action, SEAT_KEYS, type SeatKey } from "../input/PilotInput";
+import type { HoldAction } from "../input/ways";
 
 const NAMES: ReadonlySet<string> = new Set(SEAT_KEYS);
 
@@ -61,3 +63,40 @@ const KEYS: Readonly<Record<SeatKey, () => void>> = {
 };
 
 export const pressSeatKey = (key: SeatKey): void => KEYS[key]();
+
+type HeldKey = HoldAction & SeatKey;
+
+/** Whether a press has turned it from how it is when nobody touches it. */
+const isTurned = (key: HeldKey): boolean => {
+  const seat = flyingSeat();
+
+  if (!seat) return false;
+  if (key === "toggleBrake") return seat.readIsBrakeOut();
+
+  // The symbology is there at first: a press takes it away
+  return seat.readHelmet()[key] !== (key === "helmetMarks");
+};
+
+const OTHER_CAMERA: ReadonlyMap<SeatKey, "nightView" | "thermalView"> = new Map(
+  [
+    ["nightView", "thermalView"],
+    ["thermalView", "nightView"],
+  ] as const,
+);
+
+/** The camera that each held one took the place of, to be put back after. */
+const replaced = new Map<SeatKey, SeatKey>();
+
+/** Keeps on what a press would turn on, for as long as it is held. */
+export const holdSeatKey = (key: HeldKey, isHeld: boolean): void => {
+  const other = OTHER_CAMERA.get(key);
+  const before = replaced.get(key);
+
+  replaced.delete(key);
+  if (isHeld && other && isTurned(other)) replaced.set(key, other);
+  // It may have been turned by another hand meanwhile
+  if (isTurned(key) === isHeld) return;
+
+  pressSeatKey(key);
+  if (!isHeld && before) pressSeatKey(before);
+};

@@ -1,19 +1,43 @@
-//! A bot's head. It goes by the same word as a pilot: the short range missile is off axis,
-//! so it looks over, and takes the jet with the helmet. It takes as long over that as
-//! somebody has to.
+//! A bot's head. A lock comes by itself all over the sensor's cone, and a bot that made use
+//! of that at once would be better than its skill. So it points the jet, or looks over at
+//! what is far beside the nose and takes it with the helmet, as long as somebody needs to.
 use super::Bot;
 use crate::fight::{Fight, LaunchRefusal, LockBy, STEP_SECONDS};
 use crate::loadout::MissileKind;
-use crate::view::View;
+use crate::sensors::is_within;
+use crate::view::{SeenJet, View};
+use glam::Vec3;
+
+/// Farther beside the nose than this it does not count as pointed at.
+const POINTED_RADIANS: f32 = 0.9;
+/// The same for the long range missile, which it launches at nothing else.
+const POINTED_LONG_RANGE_RADIANS: f32 = 0.6;
+
+fn is_pointed_at(view: &View, foe: &SeenJet, radians: f32) -> bool {
+    let own = &view.you.motion;
+
+    is_within(own.position, own.attitude * Vec3::NEG_Z, foe.motion.position, radians)
+}
+
+fn has_taken(view: &View) -> bool {
+    view.you.lock_on.is_some_and(|lock| lock.by == LockBy::Helmet)
+}
+
+/// Whether it would launch at what is locked, by where that is.
+pub(super) fn is_aimed(view: &View, foe: &SeenJet) -> bool {
+    match view.you.weapon {
+        MissileKind::LongRange => is_pointed_at(view, foe, POINTED_LONG_RANGE_RADIANS),
+        MissileKind::ShortRange => has_taken(view) || is_pointed_at(view, foe, POINTED_RADIANS),
+    }
+}
 
 impl Bot {
     pub(super) fn use_helmet(&mut self, view: &View, fight: &mut Fight) {
-        let has_taken = view.you.lock_on.is_some_and(|lock| lock.by == LockBy::Helmet);
-        let is_off_axis = view.you.weapon == MissileKind::ShortRange
-            && view.you.launch_refusal == Some(LaunchRefusal::OffAxis);
-        let (Some(foe), Some(seconds), false, true) =
-            (&view.foe, self.traits.seconds_to_helmet_lock, has_taken, is_off_axis)
-        else {
+        use LaunchRefusal::{NoLock, OffAxis, Reloading};
+        let is_in_reach = view.you.weapon == MissileKind::ShortRange
+            && matches!(view.you.launch_refusal, None | Some(NoLock | OffAxis | Reloading));
+        let beside = view.foe.as_ref().filter(|foe| is_in_reach && !is_aimed(view, foe));
+        let (Some(foe), Some(seconds)) = (beside, self.traits.seconds_to_helmet_lock) else {
             self.seconds_looking = 0.0;
 
             return;
@@ -35,7 +59,7 @@ mod tests {
     use super::*;
     use crate::fight::{STEPS_PER_SECOND, Side};
     use crate::jet::Jet;
-    use glam::{Quat, Vec3};
+    use glam::Quat;
 
     /// How long until it has launched at one who stays 1.5 km off, 60 degrees beside its
     /// nose. None if it has not after eight seconds.

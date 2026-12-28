@@ -120,6 +120,72 @@ describe("a keyboard", () => {
   });
 });
 
+describe("the keys of a picture that lost them", () => {
+  class FakeElement {
+    blur = vi.fn();
+    closest = (selector: string) => (selector === ".picture" ? this : null);
+  }
+
+  const create = ({ isMouseTaken = false } = {}) => {
+    const listeners = new Map<string, (event: object) => void>();
+    const activeElement = new FakeElement();
+    const focus = vi.fn();
+
+    vi.stubGlobal("HTMLElement", FakeElement);
+    vi.stubGlobal("Element", FakeElement);
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    vi.stubGlobal("window", { focus });
+    vi.stubGlobal("document", {
+      activeElement,
+      hasFocus: () => false,
+      pointerLockElement: isMouseTaken ? {} : null,
+    });
+    vi.stubGlobal(
+      "addEventListener",
+      (type: string, listener: (event: object) => void) =>
+        listeners.set(type, listener),
+    );
+
+    const input = new PilotInput([new Keyboard(() => {})]);
+    const send = (type: string, more: object) => {
+      const preventDefault = vi.fn();
+
+      listeners.get(type)!({ preventDefault, ...more });
+
+      return preventDefault;
+    };
+
+    return { input, activeElement, focus, send };
+  };
+
+  it("come back with a click on it", () => {
+    const { activeElement, focus, send } = create();
+
+    send("mousedown", { button: 0, target: new FakeElement() });
+
+    expect(focus).toHaveBeenCalledOnce();
+    // A button that keeps the focus would have the keys for itself
+    expect(activeElement.blur).toHaveBeenCalledOnce();
+  });
+
+  it("are left where they are by a click elsewhere", () => {
+    const { activeElement, focus, send } = create();
+
+    send("mousedown", { button: 0, target: null });
+
+    expect(focus).not.toHaveBeenCalled();
+    expect(activeElement.blur).not.toHaveBeenCalled();
+  });
+
+  it("are not lost to a Tab while the picture has the mouse", () => {
+    const tab = { code: "Tab", target: null };
+    const flying = create({ isMouseTaken: true });
+
+    expect(flying.send("keydown", tab)).toHaveBeenCalled();
+    expect(create().send("keydown", tab)).not.toHaveBeenCalled();
+  });
+});
+
 describe("a controller", () => {
   it("launches once a press, and flies by its stick", () => {
     const buttons = Array.from({ length: 17 }, () => ({ value: 0 }));
@@ -211,5 +277,31 @@ describe("a controller", () => {
 
     hold(1, 2);
     expect(actions).toEqual(["launch"]);
+  });
+});
+
+describe("a controller's button that is held", () => {
+  it("watches the missile until the button is let go of", () => {
+    const asked: string[] = [];
+    const buttons = Array.from({ length: 17 }, () => ({ value: 0 }));
+    const pad = { connected: true, mapping: "standard", axes: [], buttons };
+    const input = new PilotInput([
+      new Controller((action, turn) => asked.push(`${action} ${turn}`)),
+    ]);
+
+    vi.stubGlobal("navigator", { getGamepads: () => [pad] });
+    buttons[3]!.value = 1;
+    readFor(input, 1);
+    expect(asked).toEqual(["watchMissile begin"]);
+    buttons[3]!.value = 0;
+    input.read(FRAME_SECONDS);
+    expect(asked).toEqual(["watchMissile begin", "watchMissile end"]);
+
+    // Unplugged, it has let go as well
+    buttons[3]!.value = 1;
+    readFor(input, 1);
+    pad.connected = false;
+    input.read(FRAME_SECONDS);
+    expect(asked.slice(2)).toEqual(["watchMissile begin", "watchMissile end"]);
   });
 });

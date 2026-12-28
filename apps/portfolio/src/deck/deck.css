@@ -24,7 +24,8 @@
   pointer-events: none;
 }
 
-[data-deck="flight"] .overlay {
+/* Nor can a Tab reach the buttons and the text that are under the fight */
+[data-deck="flight"] :is(.overlay, .deck ~ *, #document, .skip) {
   visibility: hidden;
 }
 

@@ -20,6 +20,12 @@ The image listens on port 80.
 `pnpm content` reads `GITHUB_TOKEN` when there is one. The token is never in
 the client: only the JSON it fetched is.
 
+The image fetches it too, at every build of the site's files. If GitHub does not
+answer, the committed file is used: the build does not fail for it. Every morning
+`github-activity.yml` commits a new one to `main`, which has the host build the
+site again, so what is shown is a day old at most. It can be run by hand from the
+repository's Actions.
+
 ## Where things are
 
 | Folder         | What it holds                                                       |
@@ -116,11 +122,13 @@ the client: only the JSON it fetched is.
   page behind it has what leads back and its neighbours over it (`pages/header.ts`, by
   `GROUPS`). The pilot leans in to a page opened there (`readPage`), and not to one that
   a switch brings up (`showPage`). In the air every page is a tab, as there is no time.
+  None of the ground's pages (home, start-up, the dogfight's menu) opens there.
 - A cockpit page with a `live` goes on by itself while it is seen
   (`useLivePage`): how often, and which part of it is drawn again. The others
-  ask for no frame, and in the hangar only two do (`isOnGround`): the infrared's,
-  for its grain, and the start-up's, for what flows in its wires. In the air the radar's is drawn ten times a second, its scope
-  only.
+  ask for no frame, and in the hangar only four do (`isOnGround`): the infrared's,
+  for its grain, the start-up's, for what flows in its wires, and the menu's and
+  the fight screens', for the radar that goes round on a card. In the air the
+  radar's is drawn ten times a second, its scope only.
 - The infrared's picture is true: the hangar's own meshes, each with a
   temperature, drawn 384 pixels wide in a scene of its own (`ThermalView`) and
   only when the camera turns. `SensorGlass` lays it under the page, wherever the
@@ -649,6 +657,10 @@ README has the protocol.
   much, and over one's own wings from the seat, where it would fill the picture.
   So are the blasts (`Blasts`), but in a headset, which has particles for them.
   Guns and sparks are `Particles`.
+- Flames and wing vapour are worked out along each look through them, and a replay is right
+  behind a jet. Within 250 m `NearVolumes` draws those of both jets at half the picture's
+  width and height, and lays them over it; farther off they are in the scene itself, as they
+  are for a headset. `FlightReady` has the shaders for both places made first.
 - A missile's smoke is laid along its way for as long as `isBurning` says, and as
   much of it as its motor burns just then (`motorBurn.ts`, the numbers of
   `crates/combat/src/missile.rs`). It stays in the air, so `MissileTrails` is what goes
@@ -715,6 +727,10 @@ README has the protocol.
   and then the jet from before is followed again. `FilmLabels` names what is not
   followed, and a press on a name follows it. Keys: space, the arrows, 1 to 3 for whom,
   C for the camera, W, A, S and D to turn, plus and minus to zoom, Escape.
+- A recording has fifteen frames a second. Between two of them `glide.ts` has the jets and
+  the missiles go on at the speed, and the jets at the rate of turn, that each frame tells:
+  on straight lines they jerked at every frame. The other jet's rates are read as its own
+  pilot was told, for which each frame is read once more for the other side.
 - A clip is a video of a replay (`ClipStudio`), made in the page and sent nowhere: a
   file still plays once the rules or the site have changed, which a link to a flight
   would not promise. `planClip` takes the kill near to where the replay is, or that
@@ -848,6 +864,9 @@ A mouse only looks round (`MouseLook`): a click in a fight gives it to the
 picture (pointer lock), and it then turns the head as it moves, without a button
 held. Escape frees it, and opens the menu. While the pilot looks at the other jet
 it does nothing, as it never rests. Its speed and both ways can be changed.
+
+A click presses what is in the middle of the picture (`SeatHand`), so the head goes
+down far enough to look at every control: `seatReach.test.ts` does so, on the model.
 
 ### On a Meta Quest
 
