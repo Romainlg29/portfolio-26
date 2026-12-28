@@ -419,6 +419,66 @@ a {
   margin-left: auto;
 }
 
+/* A clip of a replay: how far it is, then the video itself */
+.clip {
+  position: fixed;
+  z-index: 2;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: center;
+  justify-content: flex-end;
+  padding: max(16px, env(safe-area-inset-top))
+    max(28px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom))
+    max(28px, env(safe-area-inset-left));
+  outline: 0;
+}
+
+.clip[data-stage="ready"] {
+  justify-content: center;
+  background: var(--screen);
+}
+
+.clip video {
+  min-height: 0;
+  max-width: 100%;
+  max-height: calc(100% - 60px);
+  background: #000;
+}
+
+.clip-keys {
+  display: flex;
+  gap: 10px 18px;
+  align-items: center;
+}
+
+.clip-keys p {
+  margin: 0;
+  color: var(--bright);
+  text-shadow: 0 0 6px #000;
+}
+
+.clip progress {
+  width: min(320px, 50vw);
+  height: 4px;
+  border: 0;
+  background: var(--line);
+  appearance: none;
+}
+
+.clip progress::-webkit-progress-bar {
+  background: var(--line);
+}
+
+.clip progress::-webkit-progress-value {
+  background: var(--bright);
+}
+
+.clip progress::-moz-progress-bar {
+  background: var(--bright);
+}
+
 /* On a phone the picture needs the height more than the keys do */
 @media (max-width: 600px) {
   .film-keys {

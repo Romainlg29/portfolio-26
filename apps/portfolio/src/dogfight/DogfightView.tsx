@@ -25,6 +25,7 @@ import { useHeadLook } from "./menu/useHeadLook";
 import { amounts } from "./scene/amounts";
 import { createDogfightRenderer } from "./scene/createDogfightRenderer";
 import { Theatre } from "./replay/Theatre";
+import { ClipCapture } from "./scene/ClipCapture";
 import { KeepsUp } from "./scene/KeepsUp";
 import { LooseParts } from "./scene/LooseParts";
 import { OutsideJet } from "./scene/OutsideJet";
@@ -57,11 +58,13 @@ const fuelling = <Loading />;
 /** What minds the picture, once there is one. */
 const Minders: FC<{
   dogfight: Dogfight;
+  theatre: Theatre;
   display: HeadUpDisplay;
   finest: number;
-}> = ({ dogfight, display, finest }) => (
+}> = ({ dogfight, theatre, display, finest }) => (
   <>
     <SeatMinder dogfight={dogfight} />
+    <ClipCapture dogfight={dogfight} theatre={theatre} />
     <KeepsUp finest={finest} />
     <FightStats dogfight={dogfight} />
     <Headset dogfight={dogfight} display={display} />
@@ -160,7 +163,12 @@ const Pilot: FC = () => {
             />
             <Jets dogfight={dogfight} theatre={theatre} display={display} />
             {isReady && (
-              <Minders dogfight={dogfight} display={display} finest={finest} />
+              <Minders
+                dogfight={dogfight}
+                theatre={theatre}
+                display={display}
+                finest={finest}
+              />
             )}
           </Suspense>
         </Canvas>

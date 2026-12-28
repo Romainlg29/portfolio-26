@@ -1,5 +1,6 @@
 import type { PerspectiveCamera } from "three";
 import { isCalm } from "@/scene/isCalm";
+import { isFilming } from "../clips/useClip";
 import type { Combat } from "../combat/Combat";
 import type { Dogfight } from "../combat/Dogfight";
 import type { ShownFight } from "../combat/ShownFight";
@@ -246,7 +247,8 @@ export class Theatre {
    */
   protected _followRoom(camera: PerspectiveCamera): void {
     const { _room: room } = this;
-    const { coveredPixels } = this._film;
+    // A clip has no controls over it
+    const coveredPixels = isFilming() ? 0 : this._film.coveredPixels;
     const isAsBefore =
       room.width === innerWidth &&
       room.height === innerHeight &&

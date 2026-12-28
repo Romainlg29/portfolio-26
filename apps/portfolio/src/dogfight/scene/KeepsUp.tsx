@@ -1,6 +1,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useEffect, useRef } from "react";
 import { useQuality } from "@/quality";
+import { isFilming } from "../clips/useClip";
 import { useInstance } from "@aeronautic/core/react";
 import { isInVr } from "../vr/useVr";
 import { amounts } from "./amounts";
@@ -26,6 +27,12 @@ export const KeepsUp: FC<{ finest: number }> = ({ finest }) => {
   useFrame(() => {
     // A headset has a picture of its own, and this one is not seen
     if (isInVr()) return;
+    // A clip takes as long as it takes, and is as fine as it was asked for
+    if (isFilming()) {
+      last.current = 0;
+
+      return;
+    }
 
     // When the screen began this frame, and not when the page came to it: only so
     // are frames whole steps of the screen's, by which `Extras` tells its rate

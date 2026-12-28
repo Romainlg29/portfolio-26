@@ -1,4 +1,7 @@
 import { type FC, type ReactNode, useCallback, useEffect, useRef } from "react";
+import type { ClipStudio } from "../clips/ClipStudio";
+import { filmClip } from "../clips/filmClip";
+import { canFilm } from "../clips/useClip";
 import type { FlightReplay } from "../replay/FlightReplay";
 import {
   type OpenFlight,
@@ -126,6 +129,22 @@ const CameraKeys: FC<FilmProps> = ({ film }) => {
   );
 };
 
+/** Makes a video of the kill, or of what is shown just now. */
+const ClipKey: FC<{ clips: ClipStudio }> = ({ clips }) => {
+  const film = useCallback(() => void filmClip(clips), [clips]);
+
+  return (
+    <button
+      type="button"
+      className="key"
+      title="Make a video of this moment"
+      onClick={film}
+    >
+      Clip
+    </button>
+  );
+};
+
 /** Has the jets flown over the controls, and not behind them. */
 const useRoom = (film: FlightReplay) => {
   const panel = useRef<HTMLElement>(null);
@@ -147,10 +166,9 @@ const useRoom = (film: FlightReplay) => {
 };
 
 /** The controls of a whole flight that is shown again, under its picture. */
-export const FilmPlayer: FC<FilmProps & { flight: OpenFlight }> = ({
-  film,
-  flight,
-}) => {
+export const FilmPlayer: FC<
+  FilmProps & { clips: ClipStudio; flight: OpenFlight }
+> = ({ film, clips, flight }) => {
   const { opponent } = flight;
   const isPlaying = useFlightReplay((state) => state.isPlaying);
   const toggle = useCallback(() => film.togglePlay(), [film]);
@@ -183,6 +201,7 @@ export const FilmPlayer: FC<FilmProps & { flight: OpenFlight }> = ({
           </div>
           <FollowKeys film={film} flight={flight} />
           <CameraKeys film={film} />
+          {canFilm() && <ClipKey clips={clips} />}
           <button type="button" className="key film-close" onClick={close}>
             Close
           </button>
