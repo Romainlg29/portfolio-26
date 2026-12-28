@@ -121,10 +121,13 @@ const takeOver = async (): Promise<void> => {
 
 /** Runs in the page: EXTRAS=on or off holds the glare and the drops so. */
 const holdExtras = async (isOn: boolean): Promise<void> => {
-  const { useExtras } = (await import(
-    // @ts-expect-error An address of the page, not of this script
-    "/src/dogfight/scene/useExtras.ts"
-  )) as { useExtras: { setState: (state: object) => void } };
+  // By the address the page had it from: by any other it is another store
+  const { name } = performance
+    .getEntriesByType("resource")
+    .find((entry) => entry.name.includes("/scene/useExtras.ts"))!;
+  const { useExtras } = (await import(name)) as {
+    useExtras: { setState: (state: object) => void };
+  };
 
   useExtras.setState({ isOn });
   useExtras.setState = () => {};
