@@ -173,14 +173,14 @@ describe("the helmet's cameras", () => {
   });
 
   it("bring back what light the night takes, and leave the day as it is", () => {
-    suitSight(airAt("day", UNDER));
+    suitSight(airAt("day", UNDER), false);
     expect(gain.toArray()).toEqual([1, 1, 1]);
 
-    suitSight(airAt("night", UNDER));
+    suitSight(airAt("night", UNDER), false);
 
     const byNight = gain.y;
 
-    suitSight(airAt("nightStorm", UNDER));
+    suitSight(airAt("nightStorm", UNDER), true);
     expect(byNight).toBeGreaterThan(3);
     expect(gain.y).toBeGreaterThan(byNight);
   });

@@ -35,6 +35,8 @@ const GATHERS = 0.78;
 const CONTRAST = 0.8;
 /** What is hardly warm is darker still, for what is hot to stand out. */
 const DARKENS = 1.4;
+/** A storm's cloud is all one warmth, and is turned down for a jet to show before it. */
+const STORM_WARMTH = 0.5;
 
 /**
  * What each colour of this light is multiplied by to be nearly as by day. Night vision
@@ -43,6 +45,8 @@ const DARKENS = 1.4;
 export const gain = new Vector3(1, 1, 1);
 
 const gained = uniform(gain);
+/** How much of the weather's own warmth the thermal picture keeps */
+const warmth = uniform(1);
 const night = uniform(0);
 const thermal = uniform(0);
 /** The same for a headset, where what is drawn sees to it by itself */
@@ -50,8 +54,12 @@ const wornThermal = uniform(0);
 /** What is that near, as the depth has it */
 const ownDepth = uniform(0);
 
-/** Has the cameras suit the light that there is. */
-export const suitSight = ({ white }: Pick<Air, "white">): void => {
+/** Has the cameras suit the light that there is, and the weather. */
+export const suitSight = (
+  { white }: Pick<Air, "white">,
+  isStorm: boolean,
+): void => {
+  warmth.value = isStorm ? STORM_WARMTH : 1;
   const [red, green, blue] = CLEAR_DAY.white;
 
   gain.set(
@@ -91,14 +99,20 @@ const warmthOf = (color: Node<"vec3">): Node<"float"> => {
 
 /** What is warm in white, and what is cold in black, however hot it is. */
 const greyOf = (color: Node<"vec3">): Node<"float"> =>
-  warmthOf(color).max(0).pow(DARKENS).mul(-CONTRAST).exp().oneMinus();
+  warmthOf(color)
+    .max(0)
+    .mul(warmth)
+    .pow(DARKENS)
+    .mul(-CONTRAST)
+    .exp()
+    .oneMinus();
 
 /**
  * What a thing gives for a warmth to be read from it again, whatever light there
  * is. It is white as metal at 1.
  */
-export const glowing = (warmth: Node<"float">): Node<"vec3"> =>
-  vec3(warmth).div(gained);
+export const glowing = (heat: Node<"float">): Node<"vec3"> =>
+  vec3(heat).div(gained).div(warmth);
 
 /**
  * A colour as a headset's wearer has it, where no picture is there to be turned

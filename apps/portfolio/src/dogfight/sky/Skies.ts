@@ -73,7 +73,7 @@ export class Skies extends Group {
       glareShare.value = 0;
     } else glareShare.value = 1;
     breathe(air);
-    suitSight(air);
+    suitSight(air, isStormy(sky));
     this._light.follow(
       air,
       SKIES.indexOf(sky) * (LIGHT_STEPS + 1) + step,

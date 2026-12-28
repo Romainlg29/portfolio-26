@@ -1,7 +1,6 @@
-// Flies over some places of the dogfight by itself, to look at them and to measure them.
-// With `pnpm dev` on: `node scripts/fly-over.ts [address] [folder for the pictures]`,
-// and HUD=off, RENDERER=webgl, SIZE=phone, QUALITY=low|medium|high, PLACES=sea,cloud,
-// SKY=night|storm|nightStorm, SIGHT=night|thermal and SECONDS=6 to choose.
+// Flies over some places of the dogfight by itself, with `pnpm dev` on, to look and to measure:
+// `node scripts/fly-over.ts [address] [folder]`, and HUD, RENDERER, SIZE, QUALITY, SCALE, EXTRAS,
+// PLACES=sea,cloud, SKY=storm, SIGHT=thermal and SECONDS=6 to choose, as they are read below.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { PerspectiveCamera } from "three";
