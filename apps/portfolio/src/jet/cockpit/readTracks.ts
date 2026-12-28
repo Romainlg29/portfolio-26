@@ -1,7 +1,11 @@
 import {
+  type Emitter,
   exercise,
   isOnWheels,
+  missileWarning,
+  RADAR_REACH_DEGREES,
   recording,
+  type Sighting,
   type Track,
   tracksAt,
 } from "../sensors";
@@ -53,4 +57,56 @@ export const readTracks = (): readonly Track[] => {
   }
 
   return last.tracks;
+};
+
+/** What is known by its direction only: the exercise has no such thing. */
+export const readSightings = (): readonly Sighting[] =>
+  flyingSeat()?.readSightings() ?? [];
+
+/** The radars that are heard, or null where it is the exercise's tracks. */
+export const readEmitters = (): readonly Emitter[] | null =>
+  flyingSeat()?.readEmitters() ?? null;
+
+/** How far off the nose the radar sees, each way, in whole degrees. */
+export const radarReach = (): number => {
+  const reach = Math.round(flyingSeat()?.readRadarReach() ?? 0);
+
+  return reach > 0 ? reach : RADAR_REACH_DEGREES;
+};
+
+/** A missile that comes: how far it is, and when it is here, once known. */
+export type Incoming = {
+  bearingDegrees: number;
+  range: { meters: number; seconds: number } | null;
+  /** Whether its motor still pushes it, where that can be told */
+  isBurning: boolean | null;
+  /** Which way to turn, to put it on the beam */
+  turn: "left" | "right";
+};
+
+/** The missile to answer first: the nearest known, or else one that is seen. */
+export const readIncoming = (): Incoming | null => {
+  const known = missileWarning(readTracks());
+
+  if (known) {
+    const { track, secondsLeft, turn } = known;
+
+    return {
+      bearingDegrees: track.bearingDegrees,
+      range: { meters: track.rangeMeters, seconds: secondsLeft },
+      isBurning: null,
+      turn,
+    };
+  }
+
+  const seen = readSightings().find(({ kind }) => kind === "missile");
+
+  return seen
+    ? {
+        bearingDegrees: seen.bearingDegrees,
+        range: null,
+        isBurning: seen.isBurning,
+        turn: seen.bearingDegrees > 0 ? "left" : "right",
+      }
+    : null;
 };

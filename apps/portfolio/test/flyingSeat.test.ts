@@ -1,6 +1,7 @@
 import { Quaternion, Vector3 } from "three";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Combat } from "../src/dogfight/combat/Combat";
+import type { SensorTrack } from "../src/dogfight/net/messages";
 import { CombatSeat } from "../src/dogfight/seat/CombatSeat";
 import { readTracks } from "../src/jet/cockpit/readTracks";
 import { readFlown, takeSeat } from "../src/jet/cockpit/seat";
@@ -18,15 +19,35 @@ const still = (x: number, y: number, z: number) => ({
   velocity: new Vector3(),
 });
 
+/** The other jet as radar and eyes have it, from a jet that stands still. */
+const trackedAt = (foe: ReturnType<typeof still>): SensorTrack => {
+  const away = foe.position.clone().sub(still(0, 1000, 0).position);
+  const direction = away.clone().normalize();
+
+  return {
+    id: 1,
+    sources: ["eyes", "radar"],
+    direction: direction.toArray(),
+    rangeMeters: away.length(),
+    closingSpeed: -direction.dot(foe.velocity),
+    velocity: foe.velocity.toArray(),
+    ageSeconds: 0,
+  };
+};
+
 /** A fight of which only what the seat reads is there. */
 const fightWith = (attitude: Quaternion, foe = still(0, 1000, -2000)): Combat =>
   ({
     own: { attitude, ...still(0, 1000, 0) },
-    foe,
     missiles: new Map(),
     view: {
-      you: { isTracked: false },
-      foe: { seenBy: { eyes: true, radar: true, infrared: false } },
+      sensors: {
+        radar: { mode: "search", rangeMeters: 160_000, reachRadians: 1.2 },
+        tracks: [trackedAt(foe)],
+        selectedTrackId: null,
+        radarWarnings: [],
+        missileWarnings: [],
+      },
     },
   }) as unknown as Combat;
 
