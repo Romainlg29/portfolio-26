@@ -1,17 +1,17 @@
 //! What the load does to whoever sits in the jet. A pilot in a suit who strains holds five
-//! g for good. More drains the blood from the head. The arms grow heavy first, and the jet
+//! and a half g for good. More drains the blood from the head. The arms grow heavy first, and the jet
 //! turns less and less. Who still pulls faints: for a moment nobody flies, and they wake
 //! weak, until they have flown easily for a while.
 
 /// What a pilot takes for as long as they like, in g.
-const BEARABLE_LOAD: f32 = 5.0;
+const BEARABLE_LOAD: f32 = 5.5;
 const BEARABLE_PUSH: f32 = -1.5;
 /// The blood in the head is worse than out of it: how much more each g too few counts.
 const PUSH_COUNTS: f32 = 1.8;
 /// How long they would last at one g too many. It goes by its square.
-const LASTS_SECONDS: f32 = 128.0;
+const LASTS_SECONDS: f32 = 160.0;
 /// From spent to rested, in level flight.
-const RESTS_SECONDS: f32 = 20.0;
+const RESTS_SECONDS: f32 = 15.0;
 /// How far under all that they bear a pilot rests as well as they can.
 const EASY_BY: f32 = 4.0;
 /// With less than this left the arms grow heavy.
@@ -21,9 +21,9 @@ const TIRED_STAMINA: f32 = 0.6;
 const RESTED_LOADS: [f32; 2] = [13.0, -5.2];
 const SPENT_LOADS: [f32; 2] = [6.3, -1.5];
 /// For how long nobody flies.
-const OUT_SECONDS: f32 = 2.5;
+const OUT_SECONDS: f32 = 1.5;
 /// What is left of them as they wake.
-const WAKES_WITH: f32 = 0.15;
+const WAKES_WITH: f32 = 0.3;
 
 /// What is left of a pilot after some time under a load, from 1, rested, to 0, spent. Who
 /// has fainted is below that: from -1 up to 0, where they wake.
@@ -78,17 +78,17 @@ mod tests {
 
     #[test]
     fn lasts_the_shorter_the_harder_it_pulls() {
-        assert!((7.0..9.0).contains(&seconds_at(9.0)), "{}", seconds_at(9.0));
-        assert!((1.5..3.0).contains(&seconds_at(13.0)), "{}", seconds_at(13.0));
-        assert!((10.0..17.0).contains(&seconds_at(-3.2)), "{}", seconds_at(-3.2));
-        assert!(seconds_at(5.0) >= 300.0, "five g is for good");
+        assert!((12.0..14.0).contains(&seconds_at(9.0)), "{}", seconds_at(9.0));
+        assert!((2.5..3.5).contains(&seconds_at(13.0)), "{}", seconds_at(13.0));
+        assert!((14.0..20.0).contains(&seconds_at(-3.2)), "{}", seconds_at(-3.2));
+        assert!(seconds_at(5.5) >= 300.0, "five and a half g is for good");
     }
 
     #[test]
     fn rests_in_easy_flight() {
         let rested = |load_factor: f32| stamina_after(0.1, load_factor, 10.0);
 
-        assert!((0.6..0.7).contains(&rested(1.0)), "{}", rested(1.0));
+        assert!((0.7..0.8).contains(&rested(1.0)), "{}", rested(1.0));
         assert!(rested(4.0) < rested(1.0) && rested(4.0) > 0.1);
         assert_eq!(stamina_after(0.9, 1.0, 60.0), 1.0);
     }
@@ -113,7 +113,7 @@ mod tests {
             seconds += 1.0 / 60.0;
         }
 
-        assert!((2.0..3.0).contains(&seconds), "{seconds}");
+        assert!((1.3..1.7).contains(&seconds), "{seconds}");
         assert_eq!(stamina, WAKES_WITH);
     }
 }
