@@ -2,6 +2,7 @@ import { type PerspectiveCamera, Quaternion, Vector3 } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import type { ViewName } from "@/camera/stations";
 import { seeAll } from "@/dogfight/vr/eyes";
+import { eyelids } from "./eyelids";
 import { pictureEye } from "./PictureEye";
 import { type Stance, stanceOf, yawAlong } from "./stances";
 
@@ -11,6 +12,9 @@ const turned = new Quaternion();
 const ahead = new Vector3();
 const place = new Vector3();
 
+/** How long it is dark round who steps somewhere else. */
+const BLINK_SECONDS = 0.25;
+
 /**
  * Whoever wears the headset: their room is put in the hangar so that their head
  * is where the station has it, however they sit or stand. From there on only
@@ -18,13 +22,18 @@ const place = new Vector3();
  */
 export class Wearer {
   protected readonly _renderer: WebGPURenderer;
+  protected _view: ViewName;
   protected _stance: Stance;
+  /** Where their eyes were last, and which way they looked */
+  protected readonly _eye = new Vector3();
+  protected _yawRadians = 0;
   /** The room as the headset has it, before it is put in the hangar */
   protected _room: XRReferenceSpace | null = null;
   protected _isPlaced = false;
 
   constructor(renderer: WebGPURenderer, view: ViewName) {
     this._renderer = renderer;
+    this._view = view;
     this._stance = stanceOf(view);
   }
 
@@ -39,13 +48,33 @@ export class Wearer {
 
   /** Goes to another view, at once: they are to have their eyes shut. */
   standAt(view: ViewName): void {
-    this._stance = stanceOf(view);
-    this.center();
+    this._view = view;
+    this._stand(stanceOf(view));
   }
 
-  /** Has the way they look now be ahead. */
-  center(): void {
-    this._isPlaced = false;
+  /** Has the way they look now be ahead, where the view has them. */
+  readonly center = (): void => this._stand(stanceOf(this._view));
+
+  /** Stands somewhere else on the floor, as high and looking the same way. */
+  stepTo(x: number, z: number): void {
+    eyelids.cutTo(0);
+    eyelids.turnTo(1, BLINK_SECONDS);
+    this._stand({
+      eye: new Vector3(x, this._eye.y, z),
+      yawRadians: this._yawRadians,
+    });
+  }
+
+  /** Turns on the spot, to the left. */
+  turnBy(radians: number): void {
+    this._stand({
+      eye: this._eye.clone(),
+      yawRadians: this._yawRadians + radians,
+    });
+  }
+
+  dispose(): void {
+    this._room?.removeEventListener("reset", this.center);
   }
 
   /**
@@ -57,7 +86,11 @@ export class Wearer {
 
     const { xr } = this._renderer;
 
-    this._room ??= xr.getReferenceSpace();
+    if (!this._room) {
+      this._room = xr.getReferenceSpace();
+      // The headset's own button to look ahead moves the room under them
+      this._room?.addEventListener("reset", this.center);
+    }
 
     const pose = this._room === null ? null : frame.getViewerPose(this._room);
 
@@ -85,7 +118,14 @@ export class Wearer {
     }
     seeAll(camera, cameras);
     camera.updateMatrixWorld();
+    this._eye.copy(camera.position);
+    this._yawRadians = yawAlong(camera.getWorldDirection(ahead));
     pictureEye.follow(camera);
+  }
+
+  protected _stand(stance: Stance): void {
+    this._stance = stance;
+    this._isPlaced = false;
   }
 
   protected _place(

@@ -3,7 +3,6 @@ import {
   Matrix4,
   PerspectiveCamera,
   Quaternion,
-  Raycaster,
   Vector3,
 } from "three";
 import type { WebGPURenderer } from "three/webgpu";
@@ -21,7 +20,6 @@ import {
 } from "@/hangar/layout";
 import { eyelids, openEyes, shutEyes } from "@/headset/eyelids";
 import { PictureEye } from "@/headset/PictureEye";
-import { SceneHand } from "@/headset/SceneHand";
 import { keepEyesApart } from "@/headset/session";
 import { stanceOf } from "@/headset/stances";
 import { useHeadset } from "@/headset/useHeadset";
@@ -54,8 +52,12 @@ const matrixOf = ({ position: { x, y, z }, orientation }: Transform) =>
 /** A room that a head is in, and what the headset makes of it. */
 const createRoom = (head: Transform) => {
   let space: { toBase: Matrix4 } | null = null;
+  let hear = (): void => {};
   const room = {
     toBase: new Matrix4(),
+    addEventListener: (_name: string, listener: () => void) => {
+      hear = listener;
+    },
     getOffsetReferenceSpace: (offset: Transform) => ({
       toBase: matrixOf(offset),
     }),
@@ -81,7 +83,7 @@ const createRoom = (head: Transform) => {
     };
   };
 
-  return { renderer, frame, readHead };
+  return { renderer, frame, readHead, reset: () => hear() };
 };
 
 beforeEach(() => {
@@ -223,48 +225,6 @@ describe("the camera that the floor's picture is drawn for", () => {
   });
 });
 
-/** The scene's own events, as React Three Fiber answers them. */
-const createEvents = () => {
-  const told: string[] = [];
-  const events: Record<string, unknown> = {
-    compute: () => {},
-    handlers: Object.fromEntries(
-      [
-        "onPointerMove",
-        "onPointerDown",
-        "onPointerUp",
-        "onClick",
-        "onWheel",
-        "onPointerCancel",
-      ].map((name) => [
-        name,
-        (event: { target: { setPointerCapture: () => void } }) => {
-          told.push(name);
-          if (name === "onPointerDown" && isSlider) {
-            event.target.setPointerCapture();
-          }
-        },
-      ]),
-    ),
-  };
-  let isSlider = false;
-  const store = {
-    getState: () => ({
-      events,
-      setEvents: (next: object) => Object.assign(events, next),
-    }),
-  };
-
-  return {
-    store: store as never,
-    told,
-    events,
-    holdSlider: () => {
-      isSlider = true;
-    },
-  };
-};
-
 describe("what three keeps of a target", () => {
   it("is another thing for the eyes than for a picture of the same format", () => {
     const kept = new Map<number, object>();
@@ -301,42 +261,38 @@ describe("what three keeps of a target", () => {
   });
 });
 
-describe("a hand on what answers a mouse in the hangar", () => {
-  it("presses it as a mouse does, down, up and then a click", () => {
-    const { store, told } = createEvents();
-    const hand = new SceneHand(store);
+describe("whoever goes about the hangar in a headset", () => {
+  const head = {
+    position: { x: 0, y: 1.6, z: 0 },
+    orientation: new Quaternion(),
+  };
 
-    hand.reach(new Raycaster());
-    hand.take();
-    hand.letGo(true);
+  it("stands where they went, and at their station again once recentred", () => {
+    const { renderer, frame, readHead } = createRoom(head);
+    const wearer = new Wearer(renderer, "jet");
 
-    expect(told).toStrictEqual([
-      "onPointerMove",
-      "onPointerDown",
-      "onPointerUp",
-      "onClick",
-    ]);
+    wearer.track(frame);
+    wearer.stepTo(4, -9);
+    wearer.track(frame);
+    expect(readHead().place.x).toBeCloseTo(4);
+    expect(readHead().place.z).toBeCloseTo(-9);
+
+    wearer.center();
+    wearer.track(frame);
+    expect(readHead().place.distanceTo(stanceOf("jet").eye)).toBeCloseTo(0);
   });
 
-  it("lets go of a slider at once, as no frame of the window comes", () => {
-    const { store, told, holdSlider } = createEvents();
-    const hand = new SceneHand(store);
+  it("is put right as the headset's own button moves their room", () => {
+    const { renderer, frame, readHead, reset } = createRoom(head);
+    const wearer = new Wearer(renderer, "cockpit");
 
-    holdSlider();
-    hand.take();
-    hand.letGo(false);
+    wearer.track(frame);
+    head.position.x = 2;
+    expect(readHead().place.distanceTo(wearer.stance.eye)).toBeGreaterThan(1);
 
-    expect(told.at(-1)).toBe("onPointerCancel");
-  });
-
-  it("gives the page's mouse its own aim back", () => {
-    const { store, events } = createEvents();
-    const { compute } = events;
-    const hand = new SceneHand(store);
-
-    expect(events.compute).not.toBe(compute);
-    hand.dispose();
-    expect(events.compute).toBe(compute);
+    reset();
+    wearer.track(frame);
+    expect(readHead().place.distanceTo(wearer.stance.eye)).toBeCloseTo(0);
   });
 });
 

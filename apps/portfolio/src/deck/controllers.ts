@@ -37,8 +37,11 @@ export const FIGHT_CONTROLLERS = {
 const IN_HANGAR: readonly BoardEntry[] = [
   { name: "Press what you point at", value: "Trigger" },
   { name: "Go back", value: "B or Y" },
-  { name: "Round the jet, scroll", value: "Either stick" },
-  { name: "Face ahead again", value: "Stick pressed" },
+  { name: "Stand elsewhere", value: "Stick ahead, let go" },
+  { name: "Turn", value: "Right stick" },
+  { name: "Round the jet", value: "Left stick" },
+  { name: "Recentre", value: "Stick pressed" },
+  { name: "Hold stick, throttle", value: "Grips squeezed" },
 ];
 
 const PAGES = {

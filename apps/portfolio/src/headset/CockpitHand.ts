@@ -1,6 +1,6 @@
 import { type Raycaster, Vector3 } from "three";
 import { hold, letGo, press, turnTo } from "@/jet/cockpit/actions";
-import { createReached } from "@/jet/cockpit/CockpitAim";
+import { createReached, type Reached } from "@/jet/cockpit/CockpitAim";
 import { describeControl } from "@/jet/cockpit/controlPose";
 import type { Control } from "@/jet/cockpit/controls";
 import { flight } from "@/jet/settings";
@@ -23,6 +23,11 @@ export class CockpitHand {
   protected _held: Control | null = null;
   protected _throttle = 0;
 
+  /** What it is on, for the cockpit to light, or null. */
+  get found(): Reached | null {
+    return this._isOn ? this._found : null;
+  }
+
   /** What it is on, in words. */
   get words(): string | null {
     const { control } = this._found;
@@ -44,11 +49,7 @@ export class CockpitHand {
       return found.distance;
     }
 
-    const aim = cockpitInReach();
-
-    this._isOn = aim?.reachAlong(raycaster, found) ?? false;
-    aim?.hover(this._isOn ? found.point : null);
-    aim?.light(this._isOn ? found.control : null);
+    this._isOn = cockpitInReach()?.reachAlong(raycaster, found) ?? false;
 
     return this._isOn ? found.distance : null;
   }
@@ -71,12 +72,8 @@ export class CockpitHand {
   }
 
   leave(): void {
-    const aim = cockpitInReach();
-
     this.letGo();
     this._isOn = false;
-    aim?.hover(null);
-    aim?.light(null);
   }
 
   protected _pull(control: Control, hand: Vector3): void {

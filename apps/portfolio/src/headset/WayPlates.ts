@@ -1,6 +1,8 @@
-import { Group, type Intersection, type Raycaster, Vector3 } from "three";
+import { Group, type Raycaster, Vector3 } from "three";
 import { turnRound } from "@/access/useJetTurns";
+import { useLabels } from "@/jet/hardpoints/useLabels";
 import { currentRoute, navigate, parentPath, type Route } from "@/router";
+import { type Item, meetObject, type Met, type Panel } from "./panel";
 import { Plate } from "./Plate";
 import type { Stance } from "./stances";
 
@@ -10,18 +12,24 @@ const UP = new Vector3(0, 1, 0);
 /** Where a plate hangs, from the eyes and the way ahead. */
 type Hung = { leftRadians: number; downMeters: number; aheadMeters: number };
 
-const BACK: Hung = { leftRadians: 0.5, downMeters: 0.42, aheadMeters: 1 };
-/** In the seat that is where the switches are: it hangs over the sill there. */
-const BACK_FROM_SEAT: Hung = {
-  leftRadians: 1.25,
-  downMeters: -0.02,
-  aheadMeters: 0.8,
+const LOW = { downMeters: 0.42, aheadMeters: 1 } as const;
+const BACK: Hung = { ...LOW, leftRadians: 0.5 };
+const CENTER: Hung = { ...LOW, leftRadians: 0 };
+const ROUND: Hung = { ...LOW, leftRadians: -0.5 };
+/** In the seat that is where the switches are: they hang over the sills there. */
+const SILL = { downMeters: -0.02, aheadMeters: 0.8 } as const;
+const BACK_FROM_SEAT: Hung = { ...SILL, leftRadians: 1.25 };
+const CENTER_FROM_SEAT: Hung = { ...SILL, leftRadians: -1.25 };
+
+type Way = Item & { plate: Plate; words: string };
+
+type WayPlatesOptions = {
+  /** Gives the page back, which is what is behind the desk */
+  leave: () => void;
+  /** Puts the visitor where the station has them, looking ahead */
+  center: () => void;
 };
-const ROUND: Hung = { ...BACK, leftRadians: -BACK.leftRadians };
 
-type Way = { plate: Plate; words: string; go: () => void };
-
-const met: Intersection[] = [];
 const ahead = new Vector3();
 
 const backWords = ({ station, slug }: Route): string => {
@@ -42,90 +50,75 @@ const hang = (
   plate.lookAt(eye);
 };
 
+const createWay = (words: string, press: () => void): Way => ({
+  plate: new Plate(HEIGHT_METERS),
+  words,
+  name: null,
+  press,
+});
+
 /**
  * The ways out of a place, which the page has as keys over its picture: back
- * where one came from, and round the jet.
+ * where one came from, to its middle again, and round the jet.
  */
-export class WayPlates extends Group {
+export class WayPlates extends Group implements Panel {
   protected readonly _back: Way;
+  protected readonly _center: Way;
   protected readonly _round: Way;
   protected readonly _ways: readonly Way[];
-  protected _lit: Way | null = null;
 
-  /** @param leave Gives the page back, which is what is behind the desk */
-  constructor(leave: () => void) {
+  constructor({ leave, center }: WayPlatesOptions) {
     super();
-    this._back = {
-      plate: new Plate(HEIGHT_METERS),
-      words: "",
-      go: () => goBack(leave),
-    };
-    this._round = {
-      plate: new Plate(HEIGHT_METERS),
-      words: "Round the jet",
-      go: () => turnRound(1),
-    };
-    this._ways = [this._back, this._round];
-    this.add(this._back.plate, this._round.plate);
+    this._back = createWay("", () => goBack(leave));
+    this._center = createWay("Recentre", center);
+    this._round = createWay("Round the jet", () => turnRound(1));
+    this._ways = [this._back, this._center, this._round];
+    this.add(...this._ways.map(({ plate }) => plate));
   }
 
   /** Hangs them round whoever has come somewhere. */
   hangBy(stance: Stance): void {
     const route = currentRoute();
+    const isSeated = route.station === "cockpit";
 
     this._back.words = backWords(route);
-    this._round.plate.visible = route.station === "jet";
     this._back.plate.visible = true;
-    hang(
-      this._back.plate,
-      stance,
-      route.station === "cockpit" ? BACK_FROM_SEAT : BACK,
-    );
+    this._center.plate.visible = true;
+    this._round.plate.visible = route.station === "jet";
+    hang(this._back.plate, stance, isSeated ? BACK_FROM_SEAT : BACK);
+    hang(this._center.plate, stance, isSeated ? CENTER_FROM_SEAT : CENTER);
     hang(this._round.plate, stance, ROUND);
-    this._paint();
+    this.light([]);
   }
 
-  /** @returns How far off the one is that a hand is on, or null */
-  reach(raycaster: Raycaster): number | null {
-    let lit: Way | null = null;
-    let distance: number | null = null;
-
+  meet(raycaster: Raycaster): Met | null {
     for (const way of this._ways) {
-      if (!way.plate.visible) continue;
+      const hit = way.plate.visible ? meetObject(raycaster, way.plate) : null;
 
-      met.length = 0;
-      raycaster.intersectObject(way.plate, false, met);
-      if (met[0]) {
-        lit = way;
-        ({ distance } = met[0]);
-      }
-    }
-    if (lit !== this._lit) {
-      this._lit = lit;
-      this._paint();
+      if (hit) return { item: way, distance: hit.distance };
     }
 
-    return distance;
+    return null;
   }
 
-  /** Takes the way that a hand is on. */
-  press(): void {
-    this._lit?.go();
+  light(items: readonly (Item | null)[]): void {
+    for (const way of this._ways) way.plate.say(way.words, items.includes(way));
   }
 
   override dispose(): void {
     for (const { plate } of this._ways) plate.dispose();
   }
-
-  protected _paint(): void {
-    for (const way of this._ways) way.plate.say(way.words, way === this._lit);
-  }
 }
 
-/** One level up, and from the first one back to the page. */
+/**
+ * One level up, and from the first one back to the page. A choice that is open
+ * is shut before anything else.
+ */
 export const goBack = (leave: () => void): void => {
   const route = currentRoute();
+  const { choosing, choose } = useLabels.getState();
 
-  if (route.station === "desk") leave();
+  if (choosing !== null) choose(null);
+  else if (route.station === "desk") leave();
   else navigate(parentPath(route));
 };
