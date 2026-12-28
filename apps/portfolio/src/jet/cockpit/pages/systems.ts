@@ -53,12 +53,17 @@ const gearTile = (box: Box): Tile => ({
   id: "gear",
   spoken: isOnWheels()
     ? "Landing gear, down, weight on wheels"
-    : "Landing gear, down",
+    : "Landing gear, up",
   box,
   text: "GEAR",
-  value: isOnWheels() ? "ON WHEELS" : "DOWN",
-  isOn: true,
-  activate: () => say("Gear locked down: weight on wheels"),
+  value: isOnWheels() ? "ON WHEELS" : "UP",
+  isOn: isOnWheels(),
+  activate: () =>
+    say(
+      isOnWheels()
+        ? "Gear locked down: weight on wheels"
+        : "Gear: up and locked in a fight",
+    ),
 });
 
 /** How fast each fan turns, and how hot what the hotter sends out is. */
