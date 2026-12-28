@@ -234,6 +234,11 @@ describe("the tremor", () => {
     expect(engineShake(1.1, 1, 9)).toBeLessThan(engineShake(1.1, 1, 0));
   });
 
+  it("shakes less in the seat than beside the jet", () => {
+    expect(feltAt("cockpit", false)).toBeGreaterThan(0);
+    expect(feltAt("cockpit", false)).toBeLessThan(feltAt("jet", false));
+  });
+
   it("leaves a page that is read alone", () => {
     expect(feltAt("console", false)).toBe(0);
     expect(feltAt("jet", true)).toBeGreaterThan(feltAt("jet", false));

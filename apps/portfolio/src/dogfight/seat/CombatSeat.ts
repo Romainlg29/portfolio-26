@@ -1,5 +1,4 @@
 import { Euler, MathUtils } from "three";
-import { readAssignment } from "@/jet/hardpoints";
 import type {
   Arms,
   FlightCaution,
@@ -84,7 +83,7 @@ export class CombatSeat implements FlyingSeat {
 
     return you
       ? {
-          stores: readAssignment(you.stores),
+          stores: you.stores,
           weapon: you.weapon,
           rounds: you.rounds,
           flares: you.decoys,

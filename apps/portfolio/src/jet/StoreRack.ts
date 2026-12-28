@@ -1,4 +1,11 @@
-import { Group, InstancedMesh, Matrix4, type Object3D } from "three";
+import {
+  FrontSide,
+  Group,
+  InstancedMesh,
+  Matrix4,
+  type MeshStandardMaterial,
+  type Object3D,
+} from "three";
 import { showReflected } from "@/hangar";
 import { meshesOf } from "@/scene/meshesOf";
 import {
@@ -6,12 +13,18 @@ import {
   fittingAt,
   type HardpointId,
   hardpoints,
+  type Load,
+  loadOf,
+  MOST_ON_A_RACK,
   PYLON,
   pylonsOf,
+  RACKS,
+  stationsOf,
   type StoreKind,
 } from "./hardpoints";
 import { Finishes, joinByFinish, partIn } from "./joinByFinish";
 import { type PartLight, storeLight } from "./partLight";
+import { createRack } from "./rackGeometry";
 
 /** The visible parts' rule for the bay hides it by this name. */
 const BAY_STORES = "BAY_Stores";
@@ -24,14 +37,24 @@ const underWing: PartLight = { share: 0.55 };
 
 /**
  * As many as a place can have, and the same in both: a shader has it written
- * in, and there would be one for the bay and one for the wings.
+ * in, and there would be one for the bay and one for the wings. Under a wing
+ * that is a full rack on every pylon.
  */
 export const MOST_OF_A_KIND = Math.max(
   hardpoints.filter(({ place }) => place === "bay").length,
-  hardpoints.filter(({ place }) => place === "wing").length,
+  hardpoints.filter(({ place }) => place === "wing").length * MOST_ON_A_RACK,
 );
 
 type Hung = StoreKind | typeof PYLON;
+
+/** Where to draw each batch, by its name. */
+type Places = Map<string, Matrix4[]>;
+
+const addPlace = (places: Places, name: string, place: Matrix4): void =>
+  void places.set(name, [...(places.get(name) ?? []), place]);
+
+/** What a rack for so many is called among the batches. */
+const rackNamed = (count: number): string => `rack ${count}`;
 
 /** The draws of one kind in one place, for as many of it as there can be. */
 type Batch = { meshes: readonly InstancedMesh[] };
@@ -49,6 +72,16 @@ const findStore = (library: Object3D, kind: Hung): Object3D | null => {
 
   return store;
 };
+
+/** The stores that hang at a place, each once, alone or on a rack. */
+const kindsAt = (id: HardpointId): ReadonlySet<StoreKind> =>
+  new Set(fittingAt(id).map((load) => loadOf(load).kind));
+
+/** The paint of the pylon, which its racks have too. */
+const paintOf = (pylon: Object3D): MeshStandardMaterial | undefined =>
+  meshesOf(pylon)
+    .map(({ material }) => material as MeshStandardMaterial)
+    .find(({ side }) => side === FrontSide);
 
 /** Where a node is in the frame of one above it. */
 const placeIn = (node: Object3D, root: Object3D): Matrix4 =>
@@ -94,11 +127,20 @@ export class StoreRack {
 
     if (pylon && hook) this._hook.copy(placeIn(hook, pylon));
 
-    for (const kind of fittingAt("bay-1")) {
-      this._prepare(this.bay, library, kind, storeLight);
+    for (const kind of kindsAt("bay-1")) {
+      this._prepare(this.bay, kind, findStore(library, kind), storeLight);
     }
-    for (const kind of [...fittingAt("left-wing-1"), PYLON] as const) {
-      this._prepare(this.wings, library, kind, underWing);
+    for (const kind of [...kindsAt("left-wing-1"), PYLON] as const) {
+      this._prepare(this.wings, kind, findStore(library, kind), underWing);
+    }
+
+    const paint = pylon && paintOf(pylon);
+
+    if (!paint) return;
+    for (const count of RACKS) {
+      const rack = createRack(count, paint);
+
+      this._prepare(this.wings, rackNamed(count), rack, underWing);
     }
   }
 
@@ -111,19 +153,19 @@ export class StoreRack {
   /** Hangs what is assigned, and nothing else. */
   hang(assignment: Assignment, arePylonsFitted: boolean): void {
     const pylons = pylonsOf(assignment, arePylonsFitted);
-    const places = new Map<string, Matrix4[]>();
-    const place = (key: string, matrix: Matrix4) =>
-      void places.set(key, [...(places.get(key) ?? []), matrix]);
+    const places: Places = new Map();
 
-    for (const { id, place: side } of hardpoints) {
-      const kind = assignment[id];
+    for (const { id, place } of hardpoints) {
+      const load = assignment[id];
       const at = this._places.get(id)!;
 
-      if (side === "bay" && kind) place(`${BAY_STORES} ${kind}`, at);
-      if (side === "wing" && kind) {
-        place(`${WING_STORES} ${kind}`, at.clone().multiply(this._hook));
+      if (load && place === "bay") {
+        addPlace(places, `${BAY_STORES} ${loadOf(load).kind}`, at);
       }
-      if (pylons.includes(id)) place(`${WING_STORES} ${PYLON}`, at);
+      if (load && place === "wing") {
+        this._hangUnder(places, loadOf(load), at.clone().multiply(this._hook));
+      }
+      if (pylons.includes(id)) addPlace(places, `${WING_STORES} ${PYLON}`, at);
     }
 
     for (const [key, batch] of this._batches) {
@@ -131,15 +173,29 @@ export class StoreRack {
     }
   }
 
+  /** Places each store of a load under a pylon's hook, and its rack if any. */
+  protected _hangUnder(
+    places: Places,
+    { kind, count }: Load,
+    hook: Matrix4,
+  ): void {
+    for (const station of stationsOf(count)) {
+      const place = new Matrix4().makeTranslation(...station).premultiply(hook);
+
+      addPlace(places, `${WING_STORES} ${kind}`, place);
+    }
+    if (count > 1) {
+      addPlace(places, `${WING_STORES} ${rackNamed(count)}`, hook);
+    }
+  }
+
   /** Makes the draws of a kind; an old `stores.glb` may not have it. */
   protected _prepare(
     group: Group,
-    library: Object3D,
-    kind: Hung,
+    name: string,
+    store: Object3D | null,
     light: PartLight,
   ): void {
-    const store = findStore(library, kind);
-
     if (store === null) return;
 
     const isBay = group === this.bay;
@@ -158,7 +214,7 @@ export class StoreRack {
       },
     );
 
-    this._batches.set(`${group.name} ${kind}`, { meshes });
+    this._batches.set(`${group.name} ${name}`, { meshes });
   }
 
   protected _fill({ meshes }: Batch, places: readonly Matrix4[]): void {

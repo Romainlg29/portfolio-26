@@ -3,7 +3,7 @@
 use crate::airframe::{Airframe, PARTS, SYSTEMS};
 use crate::fight::{Combatant, Fight, Phase, Side};
 use crate::jet::{Jet, Surfaces};
-use crate::loadout::{Hardpoint, MissileKind, Store};
+use crate::loadout::{Hardpoint, Load, MissileKind};
 use crate::picture::Picture;
 use crate::sensors::Sight;
 use glam::{Quat, Vec3};
@@ -130,7 +130,7 @@ pub struct OwnJet {
     /// Flares
     pub decoys: u32,
     pub chaff: u32,
-    pub stores: BTreeMap<Hardpoint, Store>,
+    pub stores: BTreeMap<Hardpoint, Load>,
     pub weapon: MissileKind,
     /// Its bay stands open, to launch from it
     pub is_bay_open: bool,
@@ -161,7 +161,7 @@ pub struct SeenJet {
     /// Its bay stands open, to launch from it
     pub is_bay_open: bool,
     /// What hangs under its wings, for all to see
-    pub wing_stores: BTreeMap<Hardpoint, Store>,
+    pub wing_stores: BTreeMap<Hardpoint, Load>,
     pub seen_by: Sight,
 }
 

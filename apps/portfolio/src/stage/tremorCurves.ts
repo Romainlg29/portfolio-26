@@ -13,7 +13,8 @@ export const KICK_SECONDS = 0.45;
 
 /** Of what shakes the jet, what comes to each place. */
 const FELT_AT: Readonly<Record<StationName, number>> = {
-  cockpit: 1,
+  // The seat takes most of it: the screens are read from there
+  cockpit: 0.35,
   jet: 0.55,
   doors: 0.3,
   desk: 0.16,

@@ -11,7 +11,7 @@ use crate::arms::Arms;
 use crate::battle::Battle;
 use crate::fight::{Combatant, Ending, Event, Fight, Outcome, Side};
 use crate::jet::{Controls, Surfaces};
-use crate::loadout::{Hardpoint, Loadout, MissileKind, Store};
+use crate::loadout::{Hardpoint, Load, Loadout, MissileKind};
 use crate::missile::Missile;
 use crate::picture::{Picture, Radar, RadarMode};
 use crate::sensors::Sight;
@@ -146,6 +146,15 @@ const IS_BAY_OPEN: i32 = 2;
 const HAS_SHORT_RANGE_CHOSEN: i32 = 4;
 const IS_THERE: i32 = 8;
 const IS_RADAR_ON: i32 = 16;
+
+/// Of the stores' number, the first bits say which hardpoints still hold something, and
+/// after them come two for each: how many have left the rack there.
+const HARDPOINTS: usize = 10;
+const MOST_GONE: i32 = 3;
+
+const fn gone_at(index: usize) -> usize {
+    HARDPOINTS + 2 * index
+}
 
 #[derive(Clone, Debug)]
 struct MissileFrame {
@@ -322,8 +331,8 @@ pub(crate) fn numbers_of(
         .stores()
         .keys()
         .enumerate()
-        .filter(|(_, hardpoint)| combatant.loadout.stores().contains_key(hardpoint))
-        .fold(0, |stores, (index, _)| stores | 1 << index);
+        .filter_map(|(index, hardpoint)| Some((index, combatant.loadout.stores().get(hardpoint)?)))
+        .fold(0, |stores, (index, load)| stores | 1 << index | i32::from(load.gone()) << gone_at(index));
     let flags = (i32::from(is_firing) * IS_FIRING)
         | (i32::from(combatant.is_bay_open()) * IS_BAY_OPEN)
         | (i32::from(combatant.weapon == MissileKind::ShortRange) * HAS_SHORT_RANGE_CHOSEN)
@@ -472,7 +481,7 @@ struct Shown {
     rounds: u32,
     decoys: u32,
     chaff: u32,
-    stores: BTreeMap<Hardpoint, Store>,
+    stores: BTreeMap<Hardpoint, Load>,
     flags: i32,
     is_there: bool,
 }
@@ -520,7 +529,9 @@ impl Shown {
                 .iter()
                 .enumerate()
                 .filter(|(index, _)| stores & 1 << index != 0)
-                .map(|(_, (hardpoint, store))| (*hardpoint, *store))
+                .map(|(index, (hardpoint, load))| {
+                    (*hardpoint, load.without((stores >> gone_at(index) & MOST_GONE) as u8))
+                })
                 .collect(),
             flags,
             is_there: flags & IS_THERE != 0,
@@ -759,6 +770,7 @@ mod tests {
     use super::*;
     use crate::airframe::Airframe;
     use crate::bot::{Bot, Skill};
+    use crate::loadout::LoadoutRequest;
 
     fn arms() -> Arms {
         serde_json::from_str(r#"{ "gun": { "damage": 9.7 }, "shortRange": { "mostLoadFactor": 41.3 } }"#)
@@ -842,6 +854,31 @@ mod tests {
 
         let heard: usize = (0..recording.frames()).map(|frame| recording.events_at(frame).len()).sum();
         assert!(heard > 0 && heard <= recording.header.events.len());
+    }
+
+    #[test]
+    fn shows_what_is_left_of_a_rack() {
+        let request = r#"{ "assignment": {
+            "bay-1": "aam_long_range", "bay-2": "aam_short_range", "bay-3": "aam_long_range",
+            "bay-4": "gbu_small", "bay-5": "gbu_small", "bay-6": "gbu_small",
+            "left-wing-1": "aam_short_range_3", "left-wing-2": "aam_long_range_2",
+            "right-wing-1": "aam_short_range_3", "right-wing-2": "gbu_small_3"
+        } }"#;
+        let request: LoadoutRequest = serde_json::from_str(request).unwrap();
+        let initial = Loadout::try_from(request).unwrap();
+        let mut fight = Fight::of(Battle::Dogfight, [initial.clone(), Default::default()], 1);
+        let shown = |fight: &Fight| {
+            let numbers = numbers_of(&fight.combatants[0], &initial, false, true);
+            assert!(numbers[NUMBERS - 2] >= 0);
+            Shown::read(&numbers, &initial).stores
+        };
+        assert_eq!(&shown(&fight), initial.stores());
+
+        for kind in [MissileKind::ShortRange, MissileKind::LongRange].repeat(8) {
+            fight.combatants[0].loadout.take(kind);
+            assert_eq!(&shown(&fight), fight.combatants[0].loadout.stores());
+        }
+        assert_eq!(shown(&fight)[&Hardpoint::LeftWing1].to_string(), "aam_short_range_3:0");
     }
 
     #[test]

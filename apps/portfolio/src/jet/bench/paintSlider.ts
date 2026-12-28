@@ -1,9 +1,10 @@
 import { MathUtils } from "three";
 import type { Painter, Slide } from "@/consoles";
 import type { Slider } from "./benchControls";
+import { INSET, percent, TEXT } from "./benchLayout";
+import { paintActive } from "./paintControl";
 
-const TRACK_HEIGHT = 14;
-const LABEL_SIZE = 23;
+const TRACK_HEIGHT = 10;
 
 /** Where a value is on a track, in the screen's units. */
 const placeOf = (
@@ -30,26 +31,25 @@ export const slideOf = (slider: Slider): Slide => {
   };
 
   return {
-    from: box.x + 6,
-    to: box.x + box.width - 6,
+    from: box.x + INSET,
+    to: box.x + box.width - INSET,
     moveTo: (share) => goTo(MathUtils.lerp(minimum, maximum, share)),
     step: (direction) => goTo(read() + direction * step),
   };
 };
 
-/** Where the afterburner begins, over the track: its line and its name. */
+/** Where something begins: a line over the track, and its name, lit past it. */
 const paintDetent = (
   painter: Painter,
-  { label }: { label: string },
+  { label, isPast }: { label: string; isPast: boolean },
   x: number,
   top: number,
 ): void => {
-  painter.stroke([x, top - 6, x, top + TRACK_HEIGHT + 6], "bright", 2);
-  painter.text(label, x - 8, top + TRACK_HEIGHT + 14, {
-    size: 18,
-    shade: "dim",
+  painter.stroke([x, top - 5, x, top + TRACK_HEIGHT + 5], "body", 2);
+  painter.text(label, x, top + TRACK_HEIGHT + 19, {
+    size: TEXT.small,
+    shade: isPast ? "bright" : "dim",
     align: "right",
-    tracking: 1,
   });
 };
 
@@ -59,7 +59,7 @@ export const paintSlider = (painter: Painter, slider: Slider): void => {
   const isActive = painter.isActive(id);
   const slide = slideOf(slider);
   const value = read();
-  const top = box.y + 34;
+  const top = box.y + 38;
   const at = placeOf(slider, slide, value);
   const from = placeOf(slider, slide, Math.max(minimum, 0));
   const track = {
@@ -68,31 +68,33 @@ export const paintSlider = (painter: Painter, slider: Slider): void => {
     width: slide.to - slide.from,
     height: TRACK_HEIGHT,
   };
-  const shade = isActive ? "bright" : "body";
+  const words = {
+    size: TEXT.body,
+    shade: isActive ? "bright" : "body",
+  } as const;
 
-  if (isActive) {
-    painter.fillBox(box, "faint");
-    painter.outline(box, "bright");
-  }
-  painter.text(label, slide.from, box.y + 16, { size: LABEL_SIZE, shade });
-  painter.text(slider.describe(value), slide.to, box.y + 16, {
-    size: LABEL_SIZE,
-    shade: "bright",
+  if (isActive) paintActive(painter, box);
+  painter.text(label, slide.from, box.y + 18, words);
+  painter.text(percent(value), slide.to, box.y + 18, {
+    ...words,
     align: "right",
     isMono: true,
   });
-  painter.fillBox(track, "faint");
+  painter.fillBox(track, isActive ? "dim" : "line");
   painter.fillBox(
     { ...track, x: Math.min(from, at), width: Math.abs(at - from) },
-    shade,
+    "body",
   );
-  painter.outline(track, isActive ? "bright" : "dim");
-  painter.stroke([from, top - 3, from, top + TRACK_HEIGHT + 3], "dim");
   if (detent) {
-    paintDetent(painter, detent, placeOf(slider, slide, detent.at), top);
+    paintDetent(
+      painter,
+      { label: detent.label, isPast: value > detent.at },
+      placeOf(slider, slide, detent.at),
+      top,
+    );
   }
   painter.fillBox(
-    { x: at - 5, y: top - 7, width: 10, height: TRACK_HEIGHT + 14 },
+    { x: at - 5, y: top - 8, width: 10, height: TRACK_HEIGHT + 16 },
     "bright",
   );
   painter.press(id, box, () => write(rest), slide);

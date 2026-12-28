@@ -30,8 +30,8 @@ describe("what stands in for the files to come", () => {
   it("has as many places for a store as there are in the bay and under wings", () => {
     const stores = meshesOf(createStoresStandIn()) as InstancedMesh[];
 
-    // Of the two sides that a finish can have
-    expect(stores).toHaveLength(2);
+    // A pylon, of the two sides that a finish can have, and the two racks
+    expect(stores).toHaveLength(4);
     for (const { instanceMatrix } of stores) {
       expect(instanceMatrix.count).toBe(MOST_OF_A_KIND);
     }

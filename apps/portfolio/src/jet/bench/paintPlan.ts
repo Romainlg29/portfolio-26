@@ -13,6 +13,8 @@ import { type PlanSurface, shareOut } from "./planSurfaces";
 export const PLAN = { x: 142, y: 285, length: 262 } as const;
 
 const LIT = "#f1f3f5";
+/** Its lines are many: quieter than what is marked on them. */
+const LINES_STRENGTH = 0.65;
 /** What moves less than this has not left its place. */
 const STILL = 0.02;
 
@@ -180,6 +182,7 @@ export const paintPlan = (painter: Painter, blueprint: Blueprint): void => {
   const metres = blueprint.lengthMeters / length;
   const pen: Pen = { context, unit: metres };
 
+  context.globalAlpha = LINES_STRENGTH;
   context.drawImage(
     drawingOf(painter, blueprint, size),
     x - size / 2,
@@ -187,6 +190,7 @@ export const paintPlan = (painter: Painter, blueprint: Blueprint): void => {
     size,
     size,
   );
+  context.globalAlpha = 1;
   context.save();
   context.translate(x, y);
   context.scale(1 / metres, 1 / metres);

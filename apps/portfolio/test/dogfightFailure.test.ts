@@ -24,10 +24,10 @@ afterEach(() => {
 
 describe("a dogfight that breaks", () => {
   it("is tried once more in WebGL, and remembers why", async () => {
-    openAt("https://site.test/dogfight/?from=hangar");
+    openAt("https://site.test/dogfight/?wish=queue");
     expect(await openAgain(new Error("no picture"))).toBe(true);
     expect(String(replace.mock.calls[0]![0])).toBe(
-      "https://site.test/dogfight/?from=hangar&renderer=webgl",
+      "https://site.test/dogfight/?wish=queue&renderer=webgl",
     );
 
     openAt("https://site.test/dogfight/?renderer=webgl");

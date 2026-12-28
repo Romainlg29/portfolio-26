@@ -1,4 +1,4 @@
-import type { Assignment, StoreKind } from "../hardpoints";
+import type { StoreKind } from "../hardpoints";
 import type { Emitter, Sighting, Track } from "../sensors";
 
 /** How the jet flies, as its instruments read it. */
@@ -14,7 +14,8 @@ export type Flown = {
 
 /** What the jet has left to use. */
 export type Arms = {
-  stores: Assignment;
+  /** By hardpoint, as `readLoad` reads it: a rack is emptied one by one */
+  stores: Readonly<Record<string, string>>;
   weapon: StoreKind;
   rounds: number;
   flares: number;

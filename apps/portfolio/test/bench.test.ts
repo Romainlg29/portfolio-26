@@ -7,7 +7,7 @@ import { CONSOLE_WIDTH, shareAlong } from "@/consoles/regions";
 import { layout } from "@/consoles/theme";
 import {
   groups,
-  groupTiles,
+  groupTabs,
   type Slider,
   ways,
 } from "@/jet/bench/benchControls";
@@ -26,6 +26,7 @@ import {
 } from "@/jet/engines";
 import { hardpointOf } from "@/jet/hardpoints";
 import { isBehindBody } from "@/jet/hardpoints/behindBody";
+import { act, PARKED, runPower, startEverything, usePower } from "@/jet/power";
 import { flight, useJetSettings } from "@/jet/settings";
 
 // The models' decoder starts its workers as it is imported
@@ -33,10 +34,16 @@ vi.hoisted(() => vi.stubGlobal("Worker", vi.fn()));
 
 const HEIGHT = 480;
 
-/** Paints the bench on a canvas that draws nothing. Returns what it holds. */
-const paint = (): Painter => {
+/**
+ * Paints the bench on a canvas that draws nothing. Returns what it holds.
+ * @param words Is given all that is written on it
+ */
+const paint = (words: string[] = []): Painter => {
   const context = new Proxy(
-    { canvas: { width: CONSOLE_WIDTH } },
+    {
+      canvas: { width: CONSOLE_WIDTH },
+      fillText: (value: string) => void words.push(value),
+    },
     {
       get: (target, name) =>
         name in target
@@ -56,7 +63,7 @@ const paint = (): Painter => {
 const sliderNamed = (id: string): Slider =>
   groups.flatMap(({ sliders }) => sliders).find((slider) => slider.id === id)!;
 
-describe.each(groups)("the bench's $name", ({ id, tiles, sliders }) => {
+describe.each(groups)("the bench's $name", ({ id, controls, sliders }) => {
   beforeEach(() => showGroup(id));
 
   it("answers wherever it is drawn, off the tabs, the prompt and each other", () => {
@@ -65,7 +72,7 @@ describe.each(groups)("the bench's $name", ({ id, tiles, sliders }) => {
     );
 
     expect(body.map((region) => region.id).toSorted()).toEqual(
-      [...groupTiles(), ...tiles(), ...sliders, ...ways]
+      [...groupTabs(), ...controls(), ...sliders, ...ways]
         .map((control) => control.id)
         .toSorted(),
     );
@@ -93,8 +100,8 @@ describe("the bench's page for screen readers", () => {
   it("has a button or a slider for everything on every group's screen", () => {
     const page = renderToStaticMarkup(createElement(BenchKeys));
 
-    for (const { tiles, sliders } of groups) {
-      for (const { spoken } of tiles()) expect(page).toContain(spoken);
+    for (const { controls, sliders } of groups) {
+      for (const { spoken } of controls()) expect(page).toContain(spoken);
       for (const { label } of sliders) {
         expect(page).toContain(`aria-label="${label}"`);
       }
@@ -104,7 +111,7 @@ describe("the bench's page for screen readers", () => {
 
   it("is told of an afterburner that goes out, and does not call it lit", () => {
     const words = () =>
-      groups.find(({ id }) => id === "engines")!.tiles()[0]!.spoken;
+      groups.find(({ id }) => id === "engines")!.controls()[0]!.spoken;
     const settle = (throttle: number): void => {
       flight.set({ throttle });
       for (let i = 0; i < 20 * 60; i += 1) turnEngines(1 / 60);
@@ -124,6 +131,51 @@ describe("the bench's page for screen readers", () => {
     expect(words()).toMatch(/running$/);
     expect(isToldOut).toBe(true);
     stop();
+  });
+});
+
+describe("the bench's last line", () => {
+  const isWritten = (message: string): boolean => {
+    const words: string[] = [];
+
+    usePower.setState({ message });
+    paint(words);
+
+    return words.includes(message);
+  };
+
+  const park = (): void => {
+    usePower.setState({ ...PARKED, automatic: null, message: "" });
+    useEngines.setState({
+      phase: "off",
+      phases: { left: "off", right: "off" },
+    });
+    showGroup("start-up");
+  };
+
+  beforeEach(park);
+  afterEach(park);
+
+  it("tells why a switch did nothing", () => {
+    act("left-on");
+
+    const { message } = usePower.getState();
+
+    expect(message).toContain("Engine 1: ");
+    expect(isWritten(message)).toBe(true);
+  });
+
+  it("leaves a procedure's end to the ticks", () => {
+    startEverything();
+    for (let i = 0; i < 120 * 60 && usePower.getState().automatic; i += 1) {
+      turnEngines(1 / 60);
+      runPower(1 / 60);
+    }
+
+    const { message } = usePower.getState();
+
+    expect(message).toMatch(/complete/);
+    expect(isWritten(message)).toBe(false);
   });
 });
 

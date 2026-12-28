@@ -7,12 +7,17 @@ import {
   useMemo,
   useSyncExternalStore,
 } from "react";
-import type { Tile } from "../cockpit/tile";
 import { isReheatLit, onEngineReadings, useEngines } from "../engines";
 import "../jet.css";
 import { usePower, usePowerShown } from "../power";
 import { flight, useJetSettings } from "../settings";
-import { type Group, groups, type Slider, ways } from "./benchControls";
+import {
+  type Control,
+  type Group,
+  groups,
+  type Slider,
+  ways,
+} from "./benchControls";
 import { focusControl, type GroupId, leaveControl, useBench } from "./useBench";
 
 const FOLLOW = { maximumHertz: 10 };
@@ -27,9 +32,9 @@ const useMark = (group: GroupId | null, id: string) =>
     [group, id],
   );
 
-const PressKey: FC<{ group: GroupId | null; tile: Tile }> = ({
+const PressKey: FC<{ group: GroupId | null; control: Control }> = ({
   group,
-  tile: { id, spoken, activate },
+  control: { id, spoken, activate },
 }) => (
   <button type="button" onClick={activate} {...useMark(group, id)}>
     {spoken}
@@ -62,19 +67,18 @@ const SlideKey: FC<{ group: GroupId; slider: Slider }> = ({
 };
 
 const GroupKeys: FC<{ group: Group }> = ({
-  group: { id, name, tiles, sliders, line, note },
+  group: { id, name, controls, sliders, reading },
 }) => (
   <section aria-label={name.toLowerCase()}>
-    {tiles().map((tile) => (
-      <PressKey key={tile.id} group={id} tile={tile} />
+    {controls().map((control) => (
+      <PressKey key={control.id} group={id} control={control} />
     ))}
     {sliders.map((slider) => (
       <SlideKey key={slider.id} group={id} slider={slider} />
     ))}
-    {line && <p>{line.read().join(", ").toLowerCase()}</p>}
-    {note && (
+    {reading && (
       <p>
-        {note.title}, {note.value.toLowerCase()}. {note.reason}
+        {reading.name}, {reading.read().toLowerCase()}
       </p>
     )}
   </section>
@@ -104,7 +108,7 @@ export const BenchKeys: FC = () => {
         ))}
         <nav aria-label="From the bench">
           {ways.map((way) => (
-            <PressKey key={way.id} group={null} tile={way} />
+            <PressKey key={way.id} group={null} control={way} />
           ))}
         </nav>
         <p role="status">

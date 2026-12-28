@@ -1,117 +1,89 @@
 import { layout, type Paint, type Painter, paintFrame } from "@/consoles";
 import type { Blueprint } from "../blueprint";
-import { type Box, paintTile } from "../cockpit/tile";
-import { groupNamed, groupTiles, ways } from "./benchControls";
-import { CONTROLS } from "./benchLayout";
+import { groupNamed, groupTabs, ways } from "./benchControls";
+import { CONTROLS, INSET, TEXT } from "./benchLayout";
 import type { Dial, Group } from "./group";
+import { paintControl, paintRowLine } from "./paintControl";
 import { paintPlan } from "./paintPlan";
 import { paintSlider } from "./paintSlider";
 import { useBench } from "./useBench";
 
-/** Under the engines' button, over their throttle: names, then two rows. */
-const DIALS = { y: CONTROLS.y + 75, rows: [23, 46], numberWidth: 34 } as const;
-const DIAL = {
-  size: 20,
-  shade: "bright",
-  align: "center",
-  isMono: true,
-} as const;
+/** Between the engines' button and their throttle: names, then two rows. */
+const DIALS = { y: CONTROLS.y + 74, rows: [28, 56], numberWidth: 34 } as const;
 
+/** Each column ends where its numbers do, the last with the throttle's. */
 const paintDials = (painter: Painter, dials: readonly Dial[]): void => {
   const left = CONTROLS.x + DIALS.numberWidth;
-  const width = (CONTROLS.width - DIALS.numberWidth) / dials.length;
+  const width = (CONTROLS.width - DIALS.numberWidth - INSET) / dials.length;
+  const name = { size: TEXT.small, shade: "dim", align: "right" } as const;
+  const value = {
+    size: TEXT.body,
+    shade: "body",
+    align: "right",
+    isMono: true,
+  } as const;
 
   for (const [row, down] of DIALS.rows.entries()) {
-    painter.text(`${row + 1}`, CONTROLS.x + 8, DIALS.y + down, {
-      size: 21,
+    painter.text(`${row + 1}`, CONTROLS.x + INSET, DIALS.y + down, {
+      size: TEXT.body,
       shade: "dim",
     });
   }
-  for (const [index, [name, first, second]] of dials.entries()) {
-    const x = left + (index + 0.5) * width;
+  for (const [index, [label, first, second]] of dials.entries()) {
+    const end = left + (index + 1) * width;
 
-    painter.text(name, x, DIALS.y, { size: 16, shade: "dim", align: "center" });
-    painter.text(first, x, DIALS.y + DIALS.rows[0], DIAL);
-    painter.text(second, x, DIALS.y + DIALS.rows[1], DIAL);
+    painter.text(label, end, DIALS.y, name);
+    painter.text(first, end, DIALS.y + DIALS.rows[0], value);
+    painter.text(second, end, DIALS.y + DIALS.rows[1], value);
   }
 };
 
-/** Up from the foot, on the prompt's line, which is short. */
-const MESSAGE_UP = 26;
-
-const paintLine = (
+/** As the rows beside it, but dim: it cannot be pressed. */
+const paintReading = (
   painter: Painter,
-  { box, read }: NonNullable<Group["line"]>,
+  { name, box, read }: NonNullable<Group["reading"]>,
 ): void => {
-  const [name = "", ...values] = read();
-  const width = box.width / (values.length + 1);
-  const y = box.y + box.height / 2;
+  const y = box.y + box.height / 2 + 0.5;
 
-  painter.text(name, box.x, y, { size: 22 });
-  for (const [index, value] of values.entries()) {
-    painter.text(value, box.x + (index + 2) * width, y, {
-      size: 20,
-      isMono: true,
-      align: "right",
-    });
-  }
-};
-
-const paintNote = (
-  painter: Painter,
-  { title, value, reason, box }: NonNullable<Group["note"]>,
-): void => {
-  painter.stroke([box.x, box.y, box.x + box.width, box.y], "line");
-  painter.text(title, box.x, box.y + 20, { size: 25 });
-  painter.text(value, box.x + box.width, box.y + 20, {
-    size: 25,
-    isMono: true,
+  paintRowLine(painter, box);
+  painter.text(name, box.x + INSET, y, { size: TEXT.body, shade: "dim" });
+  painter.text(read(), box.x + box.width - INSET, y, {
+    size: TEXT.small,
+    shade: "dim",
     align: "right",
   });
-  painter.text(reason, box.x, box.y + 48, { size: 19, shade: "dim" });
 };
 
-const markNext = (painter: Painter, box: Box | null): void => {
-  if (!box) return;
+/** On the prompt's line, whose own answer comes first. */
+const paintMessage = (painter: Painter, message: string): void => {
+  if (painter.view.query !== "") return;
 
-  painter.outline(box, "bright");
-  painter.outline(
-    {
-      x: box.x - 3,
-      y: box.y - 3,
-      width: box.width + 6,
-      height: box.height + 6,
-    },
-    "bright",
-  );
-};
-
-const paintMessage = (painter: Painter, message: string): void =>
   painter.text(
     message,
-    CONTROLS.x + CONTROLS.width,
-    painter.height - MESSAGE_UP,
-    { size: 19, align: "right" },
+    CONTROLS.x + CONTROLS.width - INSET,
+    painter.height - layout.footer / 2,
+    { size: TEXT.small, align: "right" },
   );
+};
 
 /** The right monitor at rest: the jet, and all that can be tried on it. */
 export const paintBench =
   (blueprint: Blueprint | null): Paint =>
   (painter) => {
-    const { tiles, sliders, dials, line, next, message, note } = groupNamed(
+    const { controls, sliders, dials, reading, message } = groupNamed(
       useBench.getState().group,
     );
 
     paintFrame(painter, "aircraft");
     if (blueprint) paintPlan(painter, blueprint);
     if (dials) paintDials(painter, dials());
-    if (line) paintLine(painter, line);
-    if (note) paintNote(painter, note);
-    for (const tile of [...groupTiles(), ...tiles()]) paintTile(painter, tile);
-    if (next) markNext(painter, next());
+    if (reading) paintReading(painter, reading);
+    for (const control of [...groupTabs(), ...controls()]) {
+      paintControl(painter, control);
+    }
     if (message) paintMessage(painter, message());
     for (const slider of sliders) paintSlider(painter, slider);
-    for (const way of ways) paintTile(painter, way);
+    for (const way of ways) paintControl(painter, way);
 
     // It never scrolls: it all fits
     return painter.height - layout.bodyY - layout.footer;

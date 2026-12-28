@@ -6,8 +6,10 @@ import { isOn, say } from "./useCockpit";
 export const weaponsAboard = (): ReadonlyMap<StoreKind, number> => {
   const counts = new Map<StoreKind, number>();
 
-  for (const { kind } of carriedBy(useLoadout.getState().assignment)) {
-    if (kind !== "fuel_tank") counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  for (const { load } of carriedBy(useLoadout.getState().assignment)) {
+    const { kind, count } = load;
+
+    if (kind !== "fuel_tank") counts.set(kind, (counts.get(kind) ?? 0) + count);
   }
 
   return counts;
