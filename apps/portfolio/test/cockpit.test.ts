@@ -162,19 +162,14 @@ describe("a page of two steps", () => {
         .find(({ id }) => id === name)!
         .activate();
 
-    for (const [page, choice, step] of [
-      ["stores", "bay-1", "store-none"],
-      ["checklist", "by-hand", "where"],
-    ] as const) {
-      showPage(page);
-      press(choice);
-      expect(wideScreenTiles(null).map(({ id }) => id)).toContain(step);
-      press("step-back");
-      expect(useCockpit.getState().page).toBe(page);
-      expect(wideScreenTiles(null).map(({ id }) => id)).toContain(choice);
-      press("page-home");
-      expect(useCockpit.getState().page).toBe("home");
-    }
+    showPage("stores");
+    press("bay-1");
+    expect(wideScreenTiles(null).map(({ id }) => id)).toContain("store-none");
+    press("step-back");
+    expect(useCockpit.getState().page).toBe("stores");
+    expect(wideScreenTiles(null).map(({ id }) => id)).toContain("bay-1");
+    press("page-home");
+    expect(useCockpit.getState().page).toBe("home");
   });
 });
 

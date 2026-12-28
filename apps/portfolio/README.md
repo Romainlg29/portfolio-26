@@ -175,6 +175,12 @@ the client: only the JSON it fetched is.
   The red button throws the same switches by itself (`automatic.ts`), until a
   hand takes one. A shutdown by itself goes back to the cables first, and leaves
   no one in the dark.
+- The cockpit shows it on three pages, each a tab of the others. The start-up is
+  a map (`powerMap`), with a switch for each part (`powerNodes`) and what a start
+  needs next marked by `checklist.ts`. The last source of power is not switched
+  off from the screen, which would go dark with it. The engines are on a test
+  stand (`testBench`), with half a minute of their readings (`engineTraces`), and
+  the whole jet is seen through (`overview`), each part a way to its own page.
 - Without power the cockpit's screens and legends are dark, and answer nothing
   (`whileLit`, `lightLegends`). The switches still do, and say why under the
   pointer.

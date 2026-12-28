@@ -96,7 +96,6 @@ const ScreenKeys: FC = () => {
   useBoardTyping(page);
   useStep();
   useCockpit((state) => state.hardpoint);
-  useCockpit((state) => state.isByHand);
   useCockpit((state) => state.mapRangeMeters);
   useCockpit((state) => state.switchedOn);
   useJetSettings();
