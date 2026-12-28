@@ -13,11 +13,11 @@ const SPACING = 0.4;
 const SPACING_VARIES = 0.4;
 const SIZE_VARIES = 0.35;
 /** For a wreck that lies still, or falls slowly: as if it went so fast. */
-const SLOWEST_METERS_PER_SECOND = 16;
+const SLOWEST_METERS_PER_SECOND = 30;
 
-/** A wreck burns larger than a jet that still flies. */
-const FLAMES = { size: 2.6, pace: 0.86 };
-const SMOKE = { size: 1.5, pace: 0.65 };
+/** A wreck burns larger than a jet that still flies, and all over. */
+const FLAMES = { size: 1.9, life: 1.9, pace: 0.86, spreadMeters: 1.6 };
+const SMOKE = { size: 1.5, life: 1, pace: 0.65, spreadMeters: 0.6 };
 const TRAIL_METERS_PER_SECOND = 3.5;
 
 /** The smoke of what lies there leans with the wind, as it rises. */
@@ -31,6 +31,7 @@ const SPARKS = 16;
 const SPARKS_METERS_PER_SECOND = 45;
 /** How the sea is thrown up, by the body of a jet and by a lesser piece. */
 const BODY_SPLASH = { drops: 34, metersPerSecond: 38 };
+const SPLASHES_FROM_METERS = 4;
 const PIECE_SPLASH = { drops: 10, metersPerSecond: 17 };
 
 const place = new Vector3();
@@ -113,20 +114,19 @@ export class WreckFire {
   protected _trail(
     { position, velocity, fire }: Falling,
     look: Look,
-    { size, pace }: typeof FLAMES,
+    { size, life, pace, spreadMeters }: typeof FLAMES,
     since: number,
   ): void {
     // It flew on by itself since then: without that, each frame leaves a gap
     place.copy(position).addScaledVector(velocity, since * (1 - pace));
+    scatter(place, spreadMeters * fire);
+    mixLook(mixed, look, fire, size * (1 + eitherWay() * SIZE_VARIES));
+    mixed.lifeSeconds *= life;
     scatter(
       flight.copy(velocity).multiplyScalar(pace),
       TRAIL_METERS_PER_SECOND,
     );
-    this._particles.emit(
-      mixLook(mixed, look, fire, size * (1 + eitherWay() * SIZE_VARIES)),
-      place,
-      flight,
-    );
+    this._particles.emit(mixed, place, flight);
   }
 
   /** @hot */
@@ -143,6 +143,8 @@ export class WreckFire {
     position: Vector3,
     { drops, metersPerSecond }: typeof BODY_SPLASH,
   ): void {
+    // Its puffs are round, and the sea would cut them off along a line
+    place.copy(position).setY(position.y + SPLASHES_FROM_METERS);
     for (let i = 0; i < drops; i += 1) {
       // The middle of it goes up highest
       const share = (i + 1) / drops;
@@ -150,7 +152,7 @@ export class WreckFire {
       flight.set(0, metersPerSecond * share, 0);
       scatter(flight, metersPerSecond * (1.1 - share) * 0.5);
       flight.y = Math.abs(flight.y);
-      this._particles.emit(particleKinds.splash, position, flight);
+      this._particles.emit(particleKinds.splash, place, flight);
       this._particles.emit(particleKinds.sprayStreak, position, flight);
     }
   }

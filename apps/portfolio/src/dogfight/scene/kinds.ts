@@ -117,9 +117,9 @@ export const particleKinds = {
   },
   /** Over a wreck that burns on the ground */
   pyre: {
-    lifeSeconds: 0.8,
-    meters: 2.6,
-    growth: 1.6,
+    lifeSeconds: 1.1,
+    meters: 4.2,
+    growth: 1,
     drag: 0.3,
     lengthMeters: 0,
     color: [3, 0.95, 0.14],
@@ -127,8 +127,8 @@ export const particleKinds = {
   },
   pyreSmoke: {
     lifeSeconds: 12,
-    meters: 3.4,
-    growth: 2,
+    meters: 5.5,
+    growth: 3.2,
     drag: 0.08,
     lengthMeters: 0,
     color: [0.03, 0.029, 0.029],
@@ -138,7 +138,7 @@ export const particleKinds = {
   splash: {
     lifeSeconds: 2.4,
     meters: 2.5,
-    growth: 8,
+    growth: 5.5,
     drag: 1.3,
     lengthMeters: 0,
     color: [0.95, 1.03, 1.12],
