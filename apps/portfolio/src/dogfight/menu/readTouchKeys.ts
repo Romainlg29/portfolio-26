@@ -1,3 +1,4 @@
+import { countLeft } from "@/jet/hardpoints";
 import { isFireHeld } from "../combat/isFireHeld";
 import { isEngineBurning } from "../hud/conditionOf";
 import type { View } from "../net/messages";
@@ -51,9 +52,6 @@ type Read = {
   throttle: number;
 };
 
-const countStores = (stores: View["you"]["stores"], kind: string): number =>
-  Object.values(stores).filter((store) => store === kind).length;
-
 export const readTouchKeys = ({
   view,
   isSafe,
@@ -62,7 +60,7 @@ export const readTouchKeys = ({
   throttle,
 }: Read): TouchKeys => {
   const { you, sensors } = view;
-  const missiles = countStores(you.stores, you.weapon);
+  const missiles = countLeft(you.stores, you.weapon);
   const isHeld = isSafe || isFireHeld(view as View);
   // An older server only says how far the lock is
   const progress = you.lockOn?.progress ?? you.lock;
