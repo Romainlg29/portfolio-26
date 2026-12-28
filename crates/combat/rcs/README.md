@@ -11,18 +11,27 @@ After a change to the shape of `jet-0.glb` or `stores.glb`, to a rack, to a hard
 the presets `missiles`, `heavy` and `air`, from the repository's root:
 
 ```sh
-pnpm --filter portfolio rcs
+pnpm --filter portfolio rcs --side 33 --views 1
 pnpm --filter portfolio rules
 cargo test
 ```
 
-The first takes some HOURS hours on an Apple M4, and writes this folder's `jet.rcs` when all is done.
-`pnpm --filter portfolio rcs --side 17 --views 1` makes a coarse one in two minutes, to see
-whether it works. It installs the tool in `target/rcs`, at the commit of the reader in
-`Cargo.lock`, and puts the pylons, racks and stores together itself: the page draws those by
-code (`apps/portfolio/scripts/capture-rcs.ts`).
+The first takes some 15 minutes on an Apple M4, and writes this folder's `jet.rcs` when all is
+done. It installs the tool in `target/rcs`, at the commit of the reader in `Cargo.lock`, and
+puts the pylons, racks and stores together itself: the page draws those by code
+(`apps/portfolio/scripts/capture-rcs.ts`).
 
-The one here was made from the models of commit `dfc41b6` with the tool of `dd673d0`.
+That is half the tool's resolution, and what the file here was made with, from the models of
+commit `d309b61` with the tool of `dd673d0`. Once the jet's shape has settled, take it at full
+resolution, in some 3 hours:
+
+```sh
+pnpm --filter portfolio rcs
+```
+
+It will change little. For the clean jet, the averages within 30° of the nose, the side, the
+tail, below and above were 0.1 to 0.5 dB apart. A quarter (`--side 17`) is up to 2.3 dB off, and
+is only good to see whether it works.
 
 ## What is in it
 
@@ -45,5 +54,8 @@ between them is close: the echoes of parts far from each other add up on average
 - Which wing something hangs from makes no difference, nor whether a load is a missile or a bomb.
 - A wing that broke off adds 1 m² from everywhere, which is a guess: no capture has a torn jet.
 - `Airframe_RAM*`, the paint of the body, is taken to swallow 10 dB, which is a guess too.
+- The intakes are bare metal, and most of what a radar sees from ahead with nothing under the
+  wings. To line them as well, add `--absorb Intake_Interior=10` to the command above: a
+  clean jet would then be found about 20 percent closer.
 - The file also has how much an echo flickers. The game leaves that out, or locks would come
   and go.

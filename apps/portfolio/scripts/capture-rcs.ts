@@ -3,8 +3,8 @@
  * portfolio rcs`. It writes `crates/combat/rcs/jet.rcs`, whose README tells when
  * to run it. It needs Rust, and a graphics card for some hours.
  *
- * What it is given goes to the tool too, such as `--side 33 --views 1` for a
- * rough one in minutes.
+ * What it is given goes to the tool too, such as `--side 33 --views 1` for half
+ * the resolution in minutes.
  */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
