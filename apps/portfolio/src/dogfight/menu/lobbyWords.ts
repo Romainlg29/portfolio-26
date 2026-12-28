@@ -1,4 +1,12 @@
-import type { Drill, Refusal, Skill } from "../net/messages";
+import type { Battle, Drill, Refusal, Skill } from "../net/messages";
+
+export const BATTLES: readonly { battle: Battle; name: string }[] = [
+  { battle: "dogfight", name: "Dogfight" },
+  { battle: "bvr", name: "BVR" },
+];
+
+export const ABOUT_BVR =
+  "In BVR, beyond visual range, jets start 80 km apart with radar and long range missiles, and may fire from the start.";
 
 export const SKILLS: readonly { skill: Skill; name: string }[] = [
   { skill: "rookie", name: "Rookie" },

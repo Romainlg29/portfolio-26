@@ -28,7 +28,7 @@ const saved = z.object({
     z.number().check(z.gte(MOUSE_SPEED.least), z.lte(MOUSE_SPEED.most)),
     1,
   ),
-  /** Else down looks down */
+  /** Else a mouse down looks down, and a finger pulls the picture */
   isLookUpInverted: orElse(z.boolean(), false),
   /** Else a mouse to the right looks right, and a finger pulls the picture */
   isLookAsideInverted: orElse(z.boolean(), false),

@@ -7,6 +7,7 @@ import {
 } from "../sensors";
 import { usePower } from "../power";
 import { isWorking } from "./heldSwitches";
+import { flyingSeat } from "./seat";
 
 type Reading = {
   seconds: number;
@@ -16,9 +17,13 @@ type Reading = {
 
 let last: Reading = { seconds: Number.NaN, isRadarOn: false, tracks: [] };
 
-/** Whether the radar sweeps: let to, with more than the battery's power. */
+/**
+ * Whether the radar sweeps: let to, with more than the battery's power. In
+ * flight it always does, until there is a word for the fight to hold it.
+ */
 export const isRadarOn = (): boolean =>
-  isWorking("radar") && usePower.getState().isMainPowered;
+  flyingSeat() !== null ||
+  (isWorking("radar") && usePower.getState().isMainPowered);
 
 const NOTHING: readonly Track[] = [];
 
@@ -27,6 +32,9 @@ const NOTHING: readonly Track[] = [];
  * there is no one round it to see, and none is made up.
  */
 export const readTracks = (): readonly Track[] => {
+  const seat = flyingSeat();
+
+  if (seat) return seat.readTracks();
   if (isOnWheels()) return NOTHING;
 
   const { seconds } = recording;

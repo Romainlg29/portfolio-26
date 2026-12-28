@@ -1,8 +1,9 @@
 import { Vector3 } from "three";
 import type { Combat, FlyingMissile } from "../combat/Combat";
 import { isFireHeld } from "../combat/isFireHeld";
-import { isLost, type Part, PARTS, wholenessOf } from "../combat/parts";
 import type { View } from "../net/messages";
+import { isLit } from "./isLit";
+import { paintCautions } from "./paintCautions";
 import { columnOffset } from "./paintFlight";
 import type { Ink, Scope, Spot } from "./Scope";
 
@@ -18,39 +19,12 @@ const LEAST_LAUNCH_METERS = {
 } as const;
 const WEAPONS = { aam_long_range: "RADAR", aam_short_range: "HEAT" } as const;
 
-/** What is said of a part that is gone, for as long as it is. */
-const LOSSES: Readonly<Record<Part, string>> = {
-  leftWing: "L WING OFF",
-  rightWing: "R WING OFF",
-  leftEngine: "L ENG OUT",
-  rightEngine: "R ENG OUT",
-  nose: "RADAR OUT",
-};
-
-/** And of one that is hit, but still there. */
-const DAMAGES: Readonly<Record<Part, string>> = {
-  leftWing: "L WING HIT",
-  rightWing: "R WING HIT",
-  leftEngine: "L ENG HIT",
-  rightEngine: "R ENG HIT",
-  nose: "NOSE HIT",
-};
-
-/** As `crates/combat/src/fight.rs` has it. */
-const FULL_HEALTH = 100;
-const CRITICAL_HEALTH = 40;
-
 const MOST_SECONDS_OUTSIDE = 10;
-const BLINKS_A_SECOND = 3;
 
 const spot: Spot = { x: 0, y: 0, isAhead: false };
 const lead = new Vector3();
 const closing = new Vector3();
 const toMissile = new Vector3();
-
-/** Whether what blinks is on now. */
-const isLit = (): boolean =>
-  Math.floor((performance.now() / 1000) * BLINKS_A_SECOND * 2) % 2 === 0;
 
 /** Points the way to what is out of the picture, from round the middle. */
 const paintArrow = (scope: Scope, ink: Ink): void => {
@@ -196,21 +170,12 @@ const paintMissile = (
   );
 };
 
-/** What a part that is holed or gone is called, and nothing for a whole one. */
-const partRows = (
-  airframe: View["you"]["airframe"],
-  part: Part,
-): readonly (readonly [string, boolean])[] => {
-  if (isLost(airframe, part)) return [[LOSSES[part], true]];
-
-  return wholenessOf(airframe, part) < 1 ? [[DAMAGES[part], false]] : [];
-};
-
+/** What is left to fight with. Returns how many rows that took. */
 const paintStores = (
   scope: Scope,
   { isPlayground, downed }: Combat,
   { you }: View,
-): void => {
+): number => {
   const { middleX, scale } = scope;
   const x = middleX + columnOffset(scope) + 37 * scale;
   const count = Object.values(you.stores).filter(
@@ -220,12 +185,8 @@ const paintStores = (
     [`${WEAPONS[you.weapon]} ${count}`, count === 0],
     [`GUN ${you.rounds}`, you.rounds === 0],
     [`FLR ${you.decoys}`, you.decoys === 0],
+    [`CHF ${you.chaff}`, you.chaff === 0],
     ...(you.isBayOpen ? [["BAY OPEN", false] as const] : []),
-    ...PARTS.flatMap((part) => partRows(you.airframe, part)),
-    // Also a hit on no part: said without a number, and in red once it is grave
-    ...(you.health < FULL_HEALTH
-      ? [["AIRFRAME HIT", you.health < CRITICAL_HEALTH] as const]
-      : []),
   ];
 
   if (isPlayground && downed > 0) rows.push([`DOWN ${downed}`, false]);
@@ -237,6 +198,8 @@ const paintStores = (
       { ink: isBad ? "threat" : "green", align: "right" },
     );
   }
+
+  return rows.length;
 };
 
 /** What would kill the pilot first. Only that one is said. */
@@ -296,13 +259,28 @@ const paintClock = (scope: Scope, { phase, seconds }: View): void => {
   }
 };
 
-/** What a fight adds: who is there, what is locked, and what is coming. */
-export const paintFight = (scope: Scope, combat: Combat, view: View): void => {
+/**
+ * What a fight adds: who is there, what is locked, what is coming, and what
+ * the visitor's own jet warns of.
+ * @param isCalm Whether the visitor asked for less movement
+ */
+export const paintFight = (
+  scope: Scope,
+  combat: Combat,
+  isCalm: boolean,
+): void => {
+  const { view } = combat;
+
+  if (!view) return;
+
   paintFoe(scope, combat, view);
   for (const missile of combat.missiles.values()) {
     paintMissile(scope, combat, missile);
   }
-  paintStores(scope, combat, view);
+
+  const rows = paintStores(scope, combat, view);
+
+  paintCautions(scope, view, { firstRow: rows + 1, isCalm });
   // The playground has no clock, but it counts down to its start like a fight
   if (!combat.isPlayground || view.phase === "countdown") {
     paintClock(scope, view);

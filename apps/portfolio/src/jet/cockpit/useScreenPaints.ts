@@ -13,6 +13,7 @@ import { onEnvironmentShown } from "./environment/environmentLines";
 import { paintSmallScreen } from "./paintSmallScreen";
 import { paintWideScreen } from "./paintWideScreen";
 import { useScreenPower, whileLit } from "./screenPower";
+import { flyingSeat } from "./seat";
 import { useCockpit } from "./useCockpit";
 
 /** The pages that show where a knob is. */
@@ -85,9 +86,13 @@ export const useScreenPaints = (
       onPowerShown(refresh),
       useScreenPower.subscribe(refresh),
       onEngineReadings(() => {
+        if (flyingSeat()) return;
         if (showsTheStick(useCockpit.getState().page)) wide.refresh();
       }),
       flight.subscribe(() => {
+        // Told each frame in the air, where the pages have a pace of their own
+        if (flyingSeat()) return;
+
         const { page, smallPage } = useCockpit.getState();
 
         if (showsTheStick(page)) wide.refresh();

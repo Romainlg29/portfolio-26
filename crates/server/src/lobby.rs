@@ -7,6 +7,8 @@ use crate::protocol::{Mode, Refusal, ToPilot};
 use crate::queue::{Queue, Ticket};
 use crate::records::{Pilot, PilotId, Records};
 use crate::stakes::Stakes;
+use combat::arms::Arms;
+use combat::battle::Battle;
 use combat::bot::{Bot, Skill};
 use combat::fight::{Fight, Side};
 use combat::loadout::Loadout;
@@ -47,6 +49,8 @@ struct Inner {
     records: Records,
     guard: Guard,
     notices: Notices,
+    /// Those of every fight
+    arms: Arms,
     /// Counts connections and fights, so that each has a number of its own
     numbers: AtomicU64,
 }
@@ -93,7 +97,25 @@ impl Hall {
 
 impl Lobby {
     pub fn new(records: Records, guard: Guard, notices: Notices) -> Self {
-        Self(Arc::new(Inner { hall: Mutex::default(), records, guard, notices, numbers: AtomicU64::new(1) }))
+        Self(Arc::new(Inner {
+            hall: Mutex::default(),
+            records,
+            guard,
+            notices,
+            arms: Arms::default(),
+            numbers: AtomicU64::new(1),
+        }))
+    }
+
+    /// Has all fights fought with these. Only for a lobby that nobody else has yet.
+    pub fn with_arms(mut self, arms: Arms) -> Self {
+        Arc::get_mut(&mut self.0).expect("the lobby is already shared").arms = arms;
+
+        self
+    }
+
+    fn new_fight(&self, battle: Battle, loadouts: [Loadout; 2]) -> Fight {
+        Fight::of(battle, loadouts, rand::random()).with_arms(self.0.arms.clone())
     }
 
     pub fn records(&self) -> &Records {
@@ -148,7 +170,13 @@ impl Lobby {
     }
 
     /// Waits for a ranked fight. A training fight goes on meanwhile.
-    pub fn queue(&self, pilot: Pilot, loadout: Loadout, address: Option<IpAddr>) -> Result<(), Refusal> {
+    pub fn queue(
+        &self,
+        pilot: Pilot,
+        loadout: Loadout,
+        battle: Battle,
+        address: Option<IpAddr>,
+    ) -> Result<(), Refusal> {
         let mut hall = self.hall();
 
         if hall.is_bound(pilot.id) {
@@ -157,7 +185,7 @@ impl Lobby {
 
         hall.withdraw_invitation(pilot.id);
         let line = hall.lines.get(&pilot.id).cloned();
-        hall.queue.enter(Ticket { pilot, loadout, address, since: Instant::now() });
+        hall.queue.enter(Ticket { pilot, loadout, battle, address, since: Instant::now() });
 
         if let Some(line) = line {
             line.say(ToPilot::Queued { seconds: 0, pilots_waiting: hall.queue.waiting().len() });
@@ -170,7 +198,7 @@ impl Lobby {
         self.hall().stop_waiting(pilot);
     }
 
-    pub fn train(&self, pilot: Pilot, loadout: Loadout, skill: Skill) -> Result<(), Refusal> {
+    pub fn train(&self, pilot: Pilot, loadout: Loadout, battle: Battle, skill: Skill) -> Result<(), Refusal> {
         let mut hall = self.hall();
 
         if hall.seats.contains_key(&pilot.id) {
@@ -183,14 +211,14 @@ impl Lobby {
             callsign: format!("Simulator, {skill:?}"),
         };
         let contenders = [Contender::Pilot { pilot, line }, bot];
-        let fight = new_fight([loadout, Loadout::default()]);
+        let fight = self.new_fight(battle, [loadout, Loadout::default()]);
         self.start(&mut hall, Mode::Training, contenders, fight);
 
         Ok(())
     }
 
     /// Opens a fight for whoever has the code that comes back.
-    pub fn host(&self, pilot: Pilot, loadout: Loadout) -> Result<String, Refusal> {
+    pub fn host(&self, pilot: Pilot, loadout: Loadout, battle: Battle) -> Result<String, Refusal> {
         let mut hall = self.hall();
 
         if hall.is_bound(pilot.id) {
@@ -206,12 +234,13 @@ impl Lobby {
                 break code;
             }
         };
-        let host = Ticket { pilot, loadout, address: None, since: Instant::now() };
+        let host = Ticket { pilot, loadout, battle, address: None, since: Instant::now() };
         hall.invitations.insert(code.clone(), Invitation { host });
 
         Ok(code)
     }
 
+    /// Into the battle that the host has chosen.
     pub fn join(&self, code: &str, pilot: Pilot, loadout: Loadout) -> Result<(), Refusal> {
         let code = code.trim().to_uppercase();
         let mut hall = self.hall();
@@ -226,13 +255,14 @@ impl Lobby {
         }
 
         let Invitation { host } = hall.invitations.remove(&code).ok_or(Refusal::NoSuchCode)?;
-        let guest = Ticket { pilot, loadout, address: None, since: Instant::now() };
+        let guest = Ticket { pilot, loadout, battle: host.battle, address: None, since: Instant::now() };
         self.match_up(&mut hall, Mode::Friendly, [host, guest]);
 
         Ok(())
     }
 
-    /// Brings two who are here into a fight, and out of whatever they did meanwhile.
+    /// Brings two who want the same battle into a fight, and out of whatever they did
+    /// meanwhile.
     fn match_up(&self, hall: &mut Hall, mode: Mode, tickets: [Ticket; 2]) {
         let [one, two] = tickets;
         // Whoever leaves takes their ticket along, so both have a line
@@ -251,7 +281,7 @@ impl Lobby {
             Contender::Pilot { pilot: one.pilot, line: line_one },
             Contender::Pilot { pilot: two.pilot, line: line_two },
         ];
-        self.start(hall, mode, contenders, new_fight([one.loadout, two.loadout]));
+        self.start(hall, mode, contenders, self.new_fight(one.battle, [one.loadout, two.loadout]));
     }
 
     fn start(&self, hall: &mut Hall, mode: Mode, contenders: [Contender; 2], fight: Fight) {
@@ -374,6 +404,20 @@ impl Lobby {
     }
 }
 
-fn new_fight(loadouts: [Loadout; 2]) -> Fight {
-    Fight::new(loadouts, rand::random())
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn every_fight_has_the_arms_it_was_given() {
+        let folder = std::env::temp_dir().join(format!("portfolio-lobby-{}", std::process::id()));
+        let records = Records::open(&folder.join("pilots.db")).unwrap();
+        let notices = Notices::new(&records, |_| true).unwrap();
+        let arms = crate::arms::read(Some(r#"{ "gun": { "damage": 20 } }"#), None).unwrap();
+        assert_ne!(arms, Arms::default());
+
+        let lobby = Lobby::new(records, Guard::new(""), notices).with_arms(arms.clone());
+        assert_eq!(lobby.new_fight(Battle::Bvr, Default::default()).arms(), &arms);
+        std::fs::remove_dir_all(folder).unwrap();
+    }
 }

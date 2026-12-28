@@ -1,6 +1,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect } from "react";
 import { flight } from "../settings";
+import { flyingSeat } from "./seat";
 import { trimOf } from "./trim";
 import { useCockpit } from "./useCockpit";
 
@@ -25,7 +26,7 @@ export const useSpringBack = (): void => {
   );
 
   useFrame((_state, deltaSeconds) => {
-    if (!useCockpit.getState().isLetGo) return;
+    if (flyingSeat() || !useCockpit.getState().isLetGo) return;
 
     const { knobs } = useCockpit.getState();
     const neutralRoll = trimOf(knobs["trim-roll"]);

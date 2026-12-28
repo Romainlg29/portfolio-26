@@ -1,25 +1,60 @@
-//! What a pilot can know of the other jet: by eye, by radar and by its heat. All
-//! else stays on the server, where no changed page can read it.
+//! What a pilot can know of the other jet: by eye, by radar, by its heat ahead (IRST) and
+//! by the cameras all round (DAS). All else stays on the server, where no changed page can
+//! read it. `picture.rs` makes of it what the page is told.
 use crate::ground::Ground;
 use crate::jet::Jet;
 use crate::loadout::MissileKind;
+use crate::rcs::Rcs;
 use glam::Vec3;
-use libm::cosf;
+use libm::{cosf, powf};
 use serde::Serialize;
 
-const EYES_METERS: f32 = 5_000.0;
-/// As in the site's `sensors/tracks.ts`, each way off the nose.
-const RADAR_REACH_RADIANS: f32 = 60.0 * RADIANS;
-const INFRARED_REACH_RADIANS: f32 = 75.0 * RADIANS;
-/// Ranges are those of a small arena, not of the site's radar page.
-const RADAR_METERS: f32 = 16_000.0;
-const RADAR_STEALTH_METERS: f32 = 7_000.0;
-const INFRARED_METERS: f32 = 4_500.0;
-/// How much farther the heat of a jet is seen in reheat, and from behind.
-const REHEAT_SCALE: f32 = 2.2;
-const TAIL_SCALE: f32 = 1.6;
+/// Every number that a sensor is tuned by.
+pub mod tuning {
+    const RADIANS: f32 = std::f32::consts::PI / 180.0;
 
-const RADIANS: f32 = std::f32::consts::PI / 180.0;
+    pub const EYES_METERS: f32 = 5_000.0;
+
+    /// How far off the nose the radar looks, each way: 140 degrees in all.
+    pub const RADAR_REACH_RADIANS: f32 = 70.0 * RADIANS;
+    /// How far its screen goes, which is also how far it sees `RADAR_SQUARE_METERS`.
+    pub const RADAR_METERS: f32 = 120_000.0;
+    pub const RADAR_SQUARE_METERS: f32 = 1.0;
+    /// What pylons, an open bay or the stump of a wing add to what a radar sees.
+    pub const GIVEN_AWAY_SQUARE_METERS: f32 = 1.0;
+    /// A jet that comes or goes slower than this, along the beam, moves no more than the
+    /// ground does, and a Doppler radar leaves it out with that.
+    pub const NOTCH_METERS_PER_SECOND: f32 = 45.0;
+    /// It only hides there if the ground is so near behind it.
+    pub const CLUTTER_METERS: f32 = 15_000.0;
+    /// So near that its echo stands out from any ground.
+    pub const BURNS_THROUGH_METERS: f32 = 2_000.0;
+
+    pub const INFRARED_REACH_RADIANS: f32 = 75.0 * RADIANS;
+    /// Of a jet nose on and without reheat.
+    pub const INFRARED_METERS: f32 = 45_000.0;
+    /// Heat has a direction. Only within this does a laser say how far off it is.
+    pub const LASER_METERS: f32 = 10_000.0;
+    /// How much farther the heat of a jet is seen in reheat, and from behind.
+    pub const REHEAT_SCALE: f32 = 2.2;
+    pub const TAIL_SCALE: f32 = 1.6;
+
+    /// The cameras all round: a jet as above, a missile that burns, and one that coasts.
+    pub const DAS_METERS: f32 = 15_000.0;
+    pub const DAS_BURNING_METERS: f32 = 40_000.0;
+    pub const DAS_COASTING_METERS: f32 = 8_000.0;
+
+    /// A radar is heard from much farther off than it sees.
+    pub const WARNED_WITHIN_METERS: f32 = 240_000.0;
+    /// What the warning receiver tells directions and strengths in.
+    pub const WARNING_STEP_RADIANS: f32 = 5.0 * RADIANS;
+    pub const WARNING_STRENGTH_STEP: f32 = 0.1;
+
+    /// How long a track goes on by itself after the last sensor lost it.
+    pub const REMEMBERED_SECONDS: f32 = 10.0;
+}
+
+use tuning::*;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -27,11 +62,15 @@ pub struct Sight {
     pub eyes: bool,
     pub radar: bool,
     pub infrared: bool,
+    pub das: bool,
+    /// Whether any of them also tells how far off it is
+    #[serde(skip)]
+    pub has_range: bool,
 }
 
 impl Sight {
     pub fn is_any(self) -> bool {
-        self.eyes || self.radar || self.infrared
+        self.eyes || self.radar || self.infrared || self.das
     }
 
     /// Whether the sensor that a missile is aimed with has the other jet.
@@ -48,26 +87,76 @@ pub fn is_within(from: Vec3, ahead: Vec3, target: Vec3, reach_radians: f32) -> b
     (target - from).normalize_or(ahead).dot(ahead) >= cosf(reach_radians)
 }
 
-/// What `seer` sees of `seen`, whose stores or open bay may give it away. No sensor sees
+/// Whether a radar at `from` takes a jet for the ground behind it: one that flies square
+/// to the beam, below or in front of a mountain.
+pub fn is_in_notch(from: Vec3, seen: &Jet, ground: &Ground) -> bool {
+    let away = seen.position - from;
+    let along = away.normalize_or(Vec3::NEG_Z);
+
+    away.length() > BURNS_THROUGH_METERS
+        && seen.velocity.dot(along).abs() < NOTCH_METERS_PER_SECOND
+        && !ground.is_clear(seen.position, seen.position + along * CLUTTER_METERS)
+}
+
+/// The other jet, as a sensor meets it.
+pub struct Seen<'a> {
+    pub jet: &'a Jet,
+    /// Without pylons, an open bay or a stump
+    pub is_stealthy: bool,
+    /// Whether nothing stands between the two
+    pub is_in_clear: bool,
+}
+
+/// How far off a radar at `from` finds a jet, by the side that it shows.
+fn radar_meters(from: Vec3, Seen { jet, is_stealthy, .. }: &Seen) -> f32 {
+    let towards = jet.attitude.inverse() * (from - jet.position);
+    let given_away = if *is_stealthy { 0.0 } else { GIVEN_AWAY_SQUARE_METERS };
+    let square_meters = Rcs::get().square_meters(towards) + given_away;
+
+    // An echo pales with the fourth power of the way
+    (RADAR_METERS * powf(square_meters / RADAR_SQUARE_METERS, 0.25)).min(RADAR_METERS)
+}
+
+/// How many times farther than nose on and without reheat a jet's heat is seen.
+fn heat(from: Vec3, jet: &Jet) -> f32 {
+    let from_behind = (jet.position - from).normalize_or(jet.nose()).dot(jet.nose()).max(0.0);
+    let reheat = if jet.is_in_reheat() { REHEAT_SCALE } else { 1.0 };
+
+    reheat * (1.0 + (TAIL_SCALE - 1.0) * from_behind)
+}
+
+/// What `seer` has of the other jet, with its radar sending or silent. No sensor sees
 /// through a mountain.
-pub fn look(seer: &Jet, seen: &Jet, is_stealthy: bool, ground: &Ground) -> Sight {
-    if !ground.is_clear(seer.position, seen.position) {
+pub fn look(seer: &Jet, is_radar_on: bool, seen: &Seen, ground: &Ground) -> Sight {
+    if !seen.is_in_clear {
         return Sight::default();
     }
 
-    let meters = seer.position.distance(seen.position);
-    let radar_meters = if is_stealthy { RADAR_STEALTH_METERS } else { RADAR_METERS };
-    let away = (seen.position - seer.position).normalize_or(seer.nose());
-    let from_behind = away.dot(seen.nose()).max(0.0);
-    let heat = if seen.is_in_reheat() { REHEAT_SCALE } else { 1.0 };
-    let infrared_meters = INFRARED_METERS * heat * (1.0 + (TAIL_SCALE - 1.0) * from_behind);
-    let is_ahead = |reach| is_within(seer.position, seer.nose(), seen.position, reach);
+    let meters = seer.position.distance(seen.jet.position);
+    let heat = heat(seer.position, seen.jet);
+    let is_ahead = |reach| is_within(seer.position, seer.nose(), seen.jet.position, reach);
+    let eyes = meters < EYES_METERS;
+    let radar = is_radar_on
+        && seer.airframe.has_radar()
+        && is_ahead(RADAR_REACH_RADIANS)
+        && meters < radar_meters(seer.position, seen)
+        && !is_in_notch(seer.position, seen.jet, ground);
+    let infrared = meters < INFRARED_METERS * heat && is_ahead(INFRARED_REACH_RADIANS);
 
     Sight {
-        eyes: meters < EYES_METERS,
-        radar: seer.airframe.has_radar() && meters < radar_meters && is_ahead(RADAR_REACH_RADIANS),
-        infrared: meters < infrared_meters && is_ahead(INFRARED_REACH_RADIANS),
+        eyes,
+        radar,
+        infrared,
+        das: meters < DAS_METERS * heat,
+        has_range: eyes || radar || infrared && meters < LASER_METERS,
     }
+}
+
+/// Whether the cameras of a jet at `from` see a missile, wherever it comes from.
+pub fn sees_missile(from: Vec3, missile: Vec3, is_burning: bool, ground: &Ground) -> bool {
+    let most_meters = if is_burning { DAS_BURNING_METERS } else { DAS_COASTING_METERS };
+
+    from.distance(missile) < most_meters && ground.is_clear(from, missile)
 }
 
 #[cfg(test)]
@@ -79,25 +168,86 @@ mod tests {
         Jet { throttle, ..Jet::new(Vec3::new(0.0, 4000.0, z), Quat::IDENTITY, 250.0) }
     }
 
-    #[test]
-    fn sees_a_jet_with_pylons_from_farther_off() {
-        let (seer, seen) = (jet(0.0, 0.8), jet(-12_000.0, 0.8));
+    /// Turned to the right by so many degrees, at a height over the open sea.
+    fn at(place: Vec3, degrees: f32) -> Jet {
+        Jet::new(place, Quat::from_rotation_y(-degrees.to_radians()), 250.0)
+    }
 
-        assert!(look(&seer, &seen, false, Ground::get()).radar);
-        assert!(!look(&seer, &seen, true, Ground::get()).is_any());
+    fn see(seer: &Jet, jet: &Jet, is_stealthy: bool) -> Sight {
+        let ground = Ground::get();
+        let is_in_clear = ground.is_clear(seer.position, jet.position);
+
+        look(seer, true, &Seen { jet, is_stealthy, is_in_clear }, ground)
+    }
+
+    const HIGH: Vec3 = Vec3::new(0.0, 9_000.0, 0.0);
+
+    #[test]
+    fn finds_a_jet_with_pylons_at_120_km_and_a_stealthy_one_much_later() {
+        let facing = |kilometers: f32| at(HIGH + Vec3::NEG_Z * kilometers * 1_000.0, 180.0);
+        let seer = at(HIGH, 0.0);
+
+        assert!(see(&seer, &facing(119.0), false).radar);
+        assert!(!see(&seer, &facing(121.0), false).radar);
+        assert!(!see(&seer, &facing(80.0), true).radar);
+        assert!(see(&seer, &facing(40.0), true).radar);
     }
 
     #[test]
-    fn sees_the_heat_of_a_reheat_and_nothing_behind_itself() {
-        let seer = jet(0.0, 0.8);
+    fn a_stealthy_jet_shows_itself_from_the_side() {
+        let place = HIGH + Vec3::NEG_Z * 100_000.0;
 
-        assert!(!look(&seer, &jet(-9_000.0, 0.8), true, Ground::get()).infrared);
-        assert!(look(&seer, &jet(-9_000.0, 1.1), true, Ground::get()).infrared);
-        assert!(!look(&seer, &jet(9_000.0, 1.1), false, Ground::get()).is_any());
-        assert_eq!(
-            look(&seer, &jet(3_000.0, 1.1), false, Ground::get()),
-            Sight { eyes: true, ..Sight::default() }
-        );
+        assert!(!see(&at(HIGH, 0.0), &at(place, 180.0), true).radar);
+        assert!(see(&at(HIGH, 0.0), &at(place, 90.0), true).radar);
+    }
+
+    #[test]
+    fn looks_120_degrees_wide_and_more() {
+        let aside = |degrees: f32| {
+            let way = Quat::from_rotation_y(-degrees.to_radians()) * Vec3::NEG_Z;
+
+            see(&at(HIGH, 0.0), &at(HIGH + way * 30_000.0, 180.0 + degrees), false)
+        };
+
+        assert!(aside(65.0).radar && aside(-65.0).radar);
+        assert!(!aside(75.0).radar && !aside(180.0).radar);
+    }
+
+    #[test]
+    fn a_silent_radar_finds_nothing_but_heat_still_shows() {
+        let (seer, seen) = (at(HIGH, 0.0), at(HIGH + Vec3::NEG_Z * 30_000.0, 180.0));
+        let sight =
+            look(&seer, false, &Seen { jet: &seen, is_stealthy: false, is_in_clear: true }, Ground::get());
+
+        assert!(!sight.radar && sight.infrared && !sight.has_range);
+    }
+
+    /// West of the gulf there is only the sea.
+    #[test]
+    fn hides_square_to_the_beam_only_with_the_ground_behind() {
+        let sea = Vec3::new(-20_000.0, 0.0, 0.0);
+        let seer = at(sea + Vec3::Y * 8_000.0, 0.0);
+        let low = sea + Vec3::new(0.0, 1_000.0, -20_000.0);
+        let level = low.with_y(8_000.0);
+
+        assert!(!see(&seer, &at(low, 90.0), false).radar, "square to it, over the sea");
+        assert!(see(&seer, &at(low, 60.0), false).radar, "it comes or goes too fast");
+        assert!(see(&seer, &at(level, 90.0), false).radar, "with the sky behind");
+        assert!(see(&seer, &at(low.with_z(-1_000.0).with_y(7_000.0), 90.0), false).radar, "too near");
+        assert!(see(&seer, &at(low, 90.0), false).infrared, "heat has no notch");
+    }
+
+    #[test]
+    fn sees_a_reheat_from_farther_and_what_is_behind_only_nearby() {
+        let seer = jet(0.0, 0.8);
+        // From behind, which is the hottest side
+        assert!(!see(&seer, &jet(-90_000.0, 0.8), true).infrared);
+        assert!(see(&seer, &jet(-90_000.0, 1.1), true).infrared);
+
+        let behind = see(&seer, &jet(9_000.0, 0.8), false);
+        assert!(behind.das && !behind.infrared && !behind.radar && !behind.has_range);
+        assert!(see(&seer, &jet(3_000.0, 0.8), false).eyes);
+        assert!(!see(&seer, &jet(50_000.0, 1.1), false).is_any());
     }
 
     #[test]
@@ -105,7 +255,7 @@ mod tests {
         let low = |z: f32| Jet::new(Vec3::new(3_050.0, 700.0, z), Quat::IDENTITY, 250.0);
         let high = |z: f32| Jet::new(Vec3::new(3_050.0, 2_500.0, z), Quat::IDENTITY, 250.0);
 
-        assert!(!look(&low(6_150.0), &low(150.0), false, Ground::get()).is_any());
-        assert!(look(&high(6_150.0), &high(150.0), false, Ground::get()).radar);
+        assert!(!see(&low(6_150.0), &low(150.0), false).is_any());
+        assert!(see(&high(6_150.0), &high(150.0), false).radar);
     }
 }

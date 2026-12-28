@@ -49,10 +49,16 @@ type Internals = {
   _renderOutput: (target: RenderTarget) => void;
   _renderScene: (scene: Object3D, camera: Camera) => void;
   _beginPreCompile: (state: CompileState) => void;
+  _finishPreCompile: () => void;
+  _precompilationState: CompileState | null;
 };
 
 /** What a compilation sets on the renderer, each time that it goes on. */
-type CompileState = { outputRenderTarget: RenderTarget | null };
+type CompileState = {
+  outputRenderTarget: RenderTarget | null;
+  /** The mesh whose pipeline is being made, and what it is drawn with */
+  item?: { object: Object3D; material: Material } | null;
+};
 
 const internalsOf = (renderer: WebGPURenderer): Internals =>
   renderer as unknown as Internals;
@@ -64,6 +70,8 @@ const withOverride = <Host extends object>(
   value: unknown,
   work: () => void,
 ): void => {
+  const own = Object.getOwnPropertyDescriptor(host, name);
+
   Object.defineProperty(host, name, {
     value,
     configurable: true,
@@ -73,8 +81,9 @@ const withOverride = <Host extends object>(
   try {
     work();
   } finally {
-    // What is taken over is the class's own, which is seen again
-    delete host[name];
+    // With none of its own, the class's is seen again
+    if (own) Object.defineProperty(host, name, own);
+    else delete host[name];
   }
 };
 
@@ -158,6 +167,49 @@ const compileAside = (
   );
 
   return compiling;
+};
+
+type Moved = { material: NodeMaterial; before: NodeMaterial["positionNode"] };
+
+const keepingShapes = new WeakSet<WebGPURenderer>();
+
+/**
+ * Has what is drawn in another material keep how its own moves its corners.
+ * Three gives that to the other material as it draws, but not as it makes the
+ * pipeline ahead: it was then of another shape, and made again when drawn.
+ */
+const keepShapes = (renderer: WebGPURenderer): void => {
+  if (keepingShapes.has(renderer)) return;
+
+  const internals = internalsOf(renderer);
+  const begin = internals._beginPreCompile;
+  const finish = internals._finishPreCompile;
+  const moved = new Map<CompileState, Moved>();
+
+  keepingShapes.add(renderer);
+  internals._beginPreCompile = (state) => {
+    begin.call(renderer, state);
+    if (!state.item) return;
+
+    const { object } = state.item;
+    const material = state.item.material as NodeMaterial;
+    const own = (object as Mesh).material as NodeMaterial;
+
+    if (own === material || !own.positionNode) return;
+
+    moved.set(state, { material, before: material.positionNode });
+    material.positionNode = own.positionNode;
+  };
+  internals._finishPreCompile = () => {
+    const state = internals._precompilationState;
+    const move = state && moved.get(state);
+
+    finish.call(renderer);
+    if (!move) return;
+
+    move.material.positionNode = move.before;
+    moved.delete(state);
+  };
 };
 
 /** Has a pass be drawn in some material, and gives what puts its own back. */
@@ -292,6 +344,7 @@ export const compilePasses = async (
   const collect: PipelineMaker = (renderObject, promises = null) =>
     make(renderObject, promises === null ? null : made);
 
+  keepShapes(renderer);
   pipelines.getForRender = collect;
 
   try {

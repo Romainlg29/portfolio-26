@@ -1,0 +1,126 @@
+import {
+  type Airframe,
+  type Damage,
+  ENGINES,
+  isLost,
+  systemOf,
+} from "../combat/parts";
+import type { View } from "../net/messages";
+
+/** One light of the caution panel, as a sensor aboard sets it. */
+export type Caution = Readonly<{
+  word: string;
+  /** A warning asks for something at once, a caution to be kept in mind */
+  level: "warning" | "caution";
+  /** What is broken for good stays lit: only what can still get worse blinks */
+  isBlinking: boolean;
+}>;
+
+/** How hard it has to burn for a sensor to tell. */
+const FIRE_SENSED = 0.05;
+/** How fast fuel has to run out for the gauges to disagree. */
+const LEAK_SENSED = 0.25;
+const HYDRAULICS_LOW = 0.5;
+const HYDRAULICS_GONE = 0.15;
+const CONTROLS_WEAK = 0.7;
+const CONTROLS_BAD = 0.25;
+export const AVIONICS_WEAK = 0.5;
+const LOW_FUEL_KILOGRAMS = 900;
+const LEAST_FUEL_KILOGRAMS = 300;
+
+const FIRE_WORDS = ["L ENG FIRE", "R ENG FIRE", "FUEL FIRE"] as const;
+const ENGINE_WORDS = { leftEngine: "L ENG", rightEngine: "R ENG" } as const;
+
+const warn = (word: string): Caution => ({
+  word,
+  level: "warning",
+  isBlinking: true,
+});
+
+const caution = (word: string): Caution => ({
+  word,
+  level: "caution",
+  isBlinking: false,
+});
+
+const hydraulicsRows = (damage: Damage): readonly Caution[] => {
+  const share = systemOf(damage, "hydraulics");
+
+  if (share <= HYDRAULICS_GONE) return [warn("HYD")];
+
+  return share < HYDRAULICS_LOW ? [caution("HYD")] : [];
+};
+
+/** The flight computer only knows that the jet does not answer as it should. */
+const controlRows = (
+  airframe: Airframe,
+  damage: Damage,
+): readonly Caution[] => {
+  const hasLostWing =
+    isLost(airframe, "leftWing") || isLost(airframe, "rightWing");
+  const share = hasLostWing
+    ? 0
+    : Math.min(
+        systemOf(damage, "leftElevon"),
+        systemOf(damage, "rightElevon"),
+        systemOf(damage, "fin"),
+        systemOf(damage, "avionics"),
+      );
+
+  if (share < CONTROLS_BAD) {
+    return [{ word: "FLT CTRL", level: "warning", isBlinking: false }];
+  }
+
+  return share < CONTROLS_WEAK ? [caution("FLT CTRL")] : [];
+};
+
+/** No sensor names a leak: the gauges fall, or do not agree. */
+const fuelRows = (
+  damage: Damage,
+  fuelKilograms: number | undefined,
+): readonly Caution[] => {
+  const kilograms = fuelKilograms ?? Infinity;
+
+  if (kilograms < LEAST_FUEL_KILOGRAMS) return [warn("FUEL LOW")];
+  if (kilograms < LOW_FUEL_KILOGRAMS) return [caution("FUEL LOW")];
+
+  return damage.leaks.some((leak) => leak >= LEAK_SENSED)
+    ? [caution("FUEL")]
+    : [];
+};
+
+/**
+ * What the caution panel of the visitor's own jet shows, the most urgent
+ * first. It is all that they are told: never of a hit, nor of the other jet.
+ * @param fuelKilograms What is left. Unknown from an older server
+ */
+export const cautionsOf = (
+  airframe: Airframe,
+  damage: Damage,
+  fuelKilograms?: number,
+): readonly Caution[] => {
+  const isDry = fuelKilograms !== undefined && fuelKilograms <= 0;
+  const avionics = systemOf(damage, "avionics");
+  const rows = [
+    ...FIRE_WORDS.flatMap((word, index) =>
+      damage.fires[index]! >= FIRE_SENSED ? [warn(word)] : [],
+    ),
+    ...hydraulicsRows(damage),
+    ...controlRows(airframe, damage),
+    ...fuelRows(damage, fuelKilograms),
+    ...ENGINES.filter((engine) => isDry || isLost(airframe, engine)).map(
+      (engine) => caution(ENGINE_WORDS[engine]),
+    ),
+    ...(isLost(airframe, "nose") || avionics <= 0 ? [caution("RADAR")] : []),
+    ...(avionics < AVIONICS_WEAK ? [caution("AVIONICS")] : []),
+  ];
+
+  return [
+    ...rows.filter(({ level }) => level === "warning"),
+    ...rows.filter(({ level }) => level === "caution"),
+  ];
+};
+
+/** What the panel shows by the last word of the server. */
+export const cautionsAboard = ({ you }: View): readonly Caution[] =>
+  cautionsOf(you.airframe, you.damage, you.fuelKilograms);

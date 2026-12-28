@@ -3,6 +3,7 @@
 use crate::arena::FightId;
 use crate::rating::Score;
 use crate::records::{Pilot, RatingChange};
+use combat::battle::Battle;
 use combat::bot::Skill;
 use combat::fight::{Ending, Event, Side};
 use combat::jet::Controls;
@@ -21,16 +22,23 @@ pub enum FromPilot {
     Rename,
     /// Waits for a ranked opponent, also during a training fight
     Queue {
+        /// A page from before there were two says none
+        #[serde(default)]
+        battle: Battle,
         loadout: Option<LoadoutRequest>,
     },
     /// Fights a bot
     Train {
         #[serde(default)]
         skill: Skill,
+        #[serde(default)]
+        battle: Battle,
         loadout: Option<LoadoutRequest>,
     },
     /// Opens a fight for a friend, who joins it by its code
     Host {
+        #[serde(default)]
+        battle: Battle,
         loadout: Option<LoadoutRequest>,
     },
     Join {
@@ -59,6 +67,9 @@ pub enum FromPilot {
     SwitchWeapon,
     Launch,
     ReleaseDecoy,
+    ReleaseChaff,
+    /// Has the radar fall silent, or send again
+    SwitchRadar,
     /// Gives up the fight
     Leave,
     /// From a page that has nothing else to say, so that the line stays open
@@ -141,6 +152,7 @@ pub enum ToPilot {
         /// Comes back in each of its views
         fight: FightId,
         mode: Mode,
+        battle: Battle,
         side: Side,
         opponent: Opponent,
         is_resumed: bool,
@@ -189,7 +201,7 @@ mod tests {
         assert!(controls.is_firing && controls.pitch == 0.5 && controls.yaw == 0.0);
 
         let queue = r#"{ "type": "queue", "loadout": { "assignment": { "bay-1": "gbu_small" }, "arePylonsFitted": true } }"#;
-        assert!(matches!(serde_json::from_str(queue), Ok(FromPilot::Queue { loadout: Some(_) })));
+        assert!(matches!(serde_json::from_str(queue), Ok(FromPilot::Queue { loadout: Some(_), .. })));
         assert!(matches!(
             serde_json::from_str(r#"{ "type": "train" }"#),
             Ok(FromPilot::Train { skill: Skill::Rookie, .. })
@@ -199,5 +211,24 @@ mod tests {
             serde_json::from_str(r#"{ "type": "host", "isFireHeld": false }"#),
             Ok(FromPilot::Host { .. })
         ));
+        assert!(matches!(serde_json::from_str(r#"{ "type": "releaseChaff" }"#), Ok(FromPilot::ReleaseChaff)));
+        assert!(matches!(serde_json::from_str(r#"{ "type": "switchRadar" }"#), Ok(FromPilot::SwitchRadar)));
+    }
+
+    #[test]
+    fn whoever_names_no_battle_wants_a_dogfight() {
+        let read = |message: &str| match serde_json::from_str(message) {
+            Ok(
+                FromPilot::Queue { battle, .. }
+                | FromPilot::Train { battle, .. }
+                | FromPilot::Host { battle, .. },
+            ) => battle,
+            other => panic!("{other:?}"),
+        };
+
+        for kind in ["queue", "train", "host"] {
+            assert_eq!(read(&format!(r#"{{ "type": "{kind}" }}"#)), Battle::Dogfight);
+            assert_eq!(read(&format!(r#"{{ "type": "{kind}", "battle": "bvr" }}"#)), Battle::Bvr);
+        }
     }
 }

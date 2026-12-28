@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { FullscreenKey } from "@/shell/FullscreenKey";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
 import { FULL_THROTTLE } from "../input/PilotInput";
@@ -186,6 +187,7 @@ export const TouchControls: FC<TouchProps> = ({ dogfight }) => {
       <button type="button" className="touch-menu" onClick={openMenu}>
         Menu
       </button>
+      <FullscreenKey className="touch-menu fullscreen" />
     </div>
   );
 };

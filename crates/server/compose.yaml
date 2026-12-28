@@ -8,6 +8,8 @@ services:
     restart: unless-stopped
     environment:
       ALLOWED_ORIGINS: https://romain-legall.fr,https://www.romain-legall.fr
+      # Other guns and missiles: only what is to change, as ../README.md lists it
+      # ARMS: '{ "shortRange": { "mostLoadFactor": 60 }, "gun": { "damage": 20 } }'
     expose:
       - "8080"
     volumes:

@@ -5,6 +5,7 @@ export {
   nextAt,
   pylonsOf,
   summarize,
+  readAssignment,
 } from "./assignment";
 export {
   fittingAt,

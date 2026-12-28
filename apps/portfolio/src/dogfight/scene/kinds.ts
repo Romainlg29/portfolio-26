@@ -67,6 +67,16 @@ export const particleKinds = {
     color: [10, 6, 2.4],
     glow: 1,
   },
+  /** Foil that turns in the sun, and stays where it was let go */
+  chaff: {
+    lifeSeconds: 1.8,
+    meters: 0.3,
+    growth: 0.2,
+    drag: 2.4,
+    lengthMeters: 0,
+    color: [2.6, 2.7, 2.9],
+    glow: 0.5,
+  },
   /** The first moment of a blast */
   flash: {
     lifeSeconds: 0.22,
@@ -105,33 +115,118 @@ export const particleKinds = {
     color: [0.05, 0.05, 0.055],
     glow: 0,
   },
-  /** An engine that stopped, and burns */
-  engineFire: {
-    lifeSeconds: 0.2,
-    meters: 1.1,
-    growth: 2,
-    drag: 0.12,
-    lengthMeters: 6,
-    color: [7, 2.6, 0.7],
-    glow: 0.9,
+  /** Where a round strikes */
+  impact: {
+    lifeSeconds: 0.07,
+    meters: 1.4,
+    growth: 16,
+    drag: 0,
+    lengthMeters: 0,
+    color: [9, 6.8, 4],
+    glow: 1,
   },
-  /** Out of a torn wing */
-  fuelMist: {
-    lifeSeconds: 2.6,
+  /** Paint and splinters that it throws up */
+  debris: {
+    lifeSeconds: 0.55,
     meters: 0.7,
-    growth: 1.3,
-    drag: 0.8,
-    lengthMeters: 14,
-    color: [0.95, 0.97, 1],
-    glow: 0,
-  },
-  damageSmoke: {
-    lifeSeconds: 4,
-    meters: 1.6,
-    growth: 2.6,
-    drag: 0.8,
-    lengthMeters: 14,
-    color: [0.12, 0.12, 0.13],
-    glow: 0,
+    growth: 4.5,
+    drag: 3,
+    lengthMeters: 0,
+    color: [0.5, 0.5, 0.52],
+    glow: 0.3,
   },
 } as const satisfies Record<string, ParticleKind>;
+
+/**
+ * What a damaged jet gives off, at its least and at its most. Some `glow` on
+ * smoke is no light, but thins it: less of what is behind is hidden, so its
+ * color is that much darker too.
+ */
+export const damageLooks = {
+  flame: {
+    least: {
+      lifeSeconds: 0.1,
+      meters: 0.7,
+      growth: 1,
+      drag: 0.5,
+      lengthMeters: 0,
+      color: [2.2, 0.8, 0.16],
+      glow: 0.8,
+    },
+    most: {
+      lifeSeconds: 0.24,
+      meters: 1.7,
+      growth: 5,
+      drag: 0.5,
+      lengthMeters: 0,
+      color: [3.4, 1.1, 0.16],
+      glow: 0.7,
+    },
+  },
+  /** Of burning fuel and oil: it hangs in the air long after the jet */
+  soot: {
+    least: {
+      lifeSeconds: 2.8,
+      meters: 2.2,
+      growth: 3,
+      drag: 2,
+      lengthMeters: 0,
+      color: [0.09, 0.09, 0.095],
+      glow: 0.45,
+    },
+    most: {
+      lifeSeconds: 8,
+      meters: 4.6,
+      growth: 4.6,
+      drag: 2,
+      lengthMeters: 0,
+      color: [0.022, 0.021, 0.021],
+      glow: 0,
+    },
+  },
+  /** Oil in a hot engine that still runs */
+  haze: {
+    least: {
+      lifeSeconds: 0.5,
+      meters: 0.7,
+      growth: 1.4,
+      drag: 1.5,
+      lengthMeters: 14,
+      color: [0.03, 0.03, 0.032],
+      glow: 0.9,
+    },
+    most: {
+      lifeSeconds: 1.2,
+      meters: 0.9,
+      growth: 1.8,
+      drag: 1.5,
+      lengthMeters: 14,
+      color: [0.08, 0.08, 0.085],
+      glow: 0.75,
+    },
+  },
+  /** Fuel turns to vapour in the wind */
+  fuel: {
+    least: {
+      lifeSeconds: 0.6,
+      meters: 0.35,
+      growth: 0.9,
+      drag: 1.5,
+      lengthMeters: 14,
+      color: [0.35, 0.36, 0.38],
+      glow: 0.75,
+    },
+    most: {
+      lifeSeconds: 1.3,
+      meters: 0.7,
+      growth: 1.8,
+      drag: 1.5,
+      lengthMeters: 14,
+      color: [0.75, 0.77, 0.8],
+      glow: 0.5,
+    },
+  },
+} as const satisfies Record<
+  string,
+  Readonly<{ least: ParticleKind; most: ParticleKind }>
+>;

@@ -1,6 +1,7 @@
 import type { Rules } from "../flight/Rules";
 import type { Line, LineListener } from "./Line";
 import {
+  type Battle,
   type Drill,
   type Ended,
   type PilotMessage,
@@ -34,8 +35,12 @@ const ACTS: Readonly<
   switchWeapon: (rules) => rules.switchWeapon(),
   launch: (rules) => rules.launch(),
   releaseDecoy: (rules) => rules.releaseDecoy(),
+  releaseChaff: (rules) => rules.releaseChaff(),
+  switchRadar: (rules) => rules.switchRadar(),
   leave: (rules) => rules.leave(),
 };
+
+type Terms = { battle?: Battle | undefined; isPlayground?: boolean };
 
 let fights = 0;
 
@@ -61,10 +66,10 @@ export class TrainingLine implements Line {
 
     if (message.type === "train") {
       rules.train(message);
-      this._begin(CALLSIGNS[message.skill], false);
+      this._begin(CALLSIGNS[message.skill], { battle: message.battle });
     } else if (message.type === "playground") {
       rules.practise(message);
-      this._begin(TARGETS[message.drill], true);
+      this._begin(TARGETS[message.drill], { isPlayground: true });
     }
     if (!this._isOn) return;
 
@@ -82,7 +87,10 @@ export class TrainingLine implements Line {
     this._isOn = false;
   }
 
-  protected _begin(callsign: string, isPlayground: boolean): void {
+  protected _begin(
+    callsign: string,
+    { battle = "dogfight", isPlayground = false }: Terms,
+  ): void {
     fights += 1;
     // The server's fights count up from one: none of them is below it
     this._fight = -fights;
@@ -92,6 +100,7 @@ export class TrainingLine implements Line {
       type: "matched",
       fight: this._fight,
       mode: "training",
+      battle,
       side: OWN_SIDE,
       opponent: { callsign, rating: null },
       isResumed: false,

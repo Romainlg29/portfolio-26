@@ -52,6 +52,20 @@ const locate = (contact: Contact) => {
   };
 };
 
+const UNSEEN = {
+  radar: false,
+  infrared: false,
+  warning: false,
+  link: false,
+} as const;
+
+/** A contact as a track, with who has it. */
+export const trackOf = (contact: Contact, seenBy: Track["seenBy"]): Track => ({
+  ...contact,
+  ...locate(contact),
+  seenBy,
+});
+
 const isToldBy = (friend: Contact, contact: Contact): boolean =>
   friend.allegiance === "friendly" &&
   Math.hypot(
@@ -69,21 +83,20 @@ export const observe = (
 ): readonly Track[] =>
   contacts
     .map((contact): Track => {
-      const place = locate(contact);
+      const track = trackOf(contact, UNSEEN);
       const traits = traitsOf(contact.kind);
-      const offNose = Math.abs(place.bearingDegrees);
+      const offNose = Math.abs(track.bearingDegrees);
 
       return {
-        ...contact,
-        ...place,
+        ...track,
         seenBy: {
           radar:
             isRadarOn &&
             offNose <= RADAR_REACH_DEGREES &&
-            place.rangeMeters <= traits.radarMeters,
+            track.rangeMeters <= traits.radarMeters,
           infrared:
             offNose <= INFRARED_REACH_DEGREES &&
-            place.rangeMeters <= traits.infraredMeters,
+            track.rangeMeters <= traits.infraredMeters,
           warning: contact.allegiance === "hostile" && traits.emitter !== null,
           link: contacts.some((friend) => isToldBy(friend, contact)),
         },
