@@ -144,7 +144,7 @@ const strike = (hit: Partial<Extract<FightEvent, { type: "hit" }>>): Puff[] => {
   own.attitude.setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
   effects.show(
     { type: "hit", on: "one", weapon: "gun", damage: 5, ...hit },
-    "one",
+    () => "own",
     { own, foe: new ShownJet(), missiles: new Map() },
   );
 

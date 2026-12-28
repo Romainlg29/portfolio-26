@@ -565,7 +565,7 @@ README has the protocol.
   turned to the screen's colours, so they take in flames, smoke and rain too, and
   leave out what is nearer than `OWN_METERS`: the pilot's own cockpit. Another jet is
   drawn by how warm its parts are (`HeatMaterial`), and is a hot point where it is
-  too far off for its shape (`HeatGlint`), unless a storm's cloud is between.
+  too far off for its shape (`HeatGlints`), unless a storm's cloud is between.
 - A fight has one of four skies (`crates/README.md`, "Four skies"). `Skies` has it all
   follow from the fight's own clock and the height of the eye. `writeAir` says what
   the air is like there, and `scene/air.ts` hands it to every shader. The full moon
@@ -597,6 +597,24 @@ README has the protocol.
 - The other jet and the missiles are shown where they will be when the server
   takes in what is held now (`Follower`), so whoever aims at what they see hits.
 - Whatever is put right drifts there in a tenth of a second (`Correction`).
+- A room (`board/pages/rooms.ts`) has up to eight jets, each for itself or in two teams,
+  with bots in the empty seats. A public one is on everybody's list and starts by itself, a
+  private one is entered by its code and started by its host. `crates/README.md`, "Rooms",
+  has the rules.
+- Among many each other jet has a seat for the whole fight (`combat/seats.ts`): `foe` is
+  the first of the others, and not the one that the pilot goes for. That one is
+  `combat.foe`. What is drawn or heard of a jet is asked for by its seat.
+- Only the nearest of the others is drawn in full, by the one `OutsideJet` that a duel has
+  (`Theatre`'s `nearest`). The rest are `FarJets`: a simpler model, simpler still past 1,500 m,
+  with a point of light for the reheat and a few sparks for flares. A jet has to be clearly
+  nearer to take over, or two would take turns.
+- Friends have a blue ring with their callsign and no other mark (`paintFriends`), and are
+  blue on the tactical page. No key ever goes for one.
+- Whoever is lost sees their own wreck for four seconds and then follows the others
+  (`Spectator`): the jet that is watched is put into the own seat, round which all is drawn,
+  and the missile key goes on to the next. Nobody sits in it, so there is no cockpit and no
+  sound of one. A headset goes back to the menu at once, as such a camera makes one sick.
+- A fight among many has no replay of its end, and is not on the list of flights.
 - A jet seen from outside is the same model as the pilot's own, as fine as the
   device takes, with its gear hidden. What it has under its wings and whether its
   bay stands open come with each view: the bay is opened by the model's own clip,

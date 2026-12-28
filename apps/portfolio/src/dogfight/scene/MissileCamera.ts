@@ -6,21 +6,38 @@ import type { GroundHeight } from "../combat/wreckOf";
 export const WIDE_DEGREES = 52;
 const TALL_DEGREES = 72;
 type Stand = { behind: number; aside: number; up: number };
+type Stands = Readonly<Record<"chase" | "after", Stand>>;
+/** Where it flies on a wide picture, and on one that is no wider than high. */
+export type CameraStands = Readonly<{ wide: Stands; narrow: Stands }>;
 
 /**
  * Close behind it, over it and beside it: right behind it there would be nothing
  * to see but its fire and its smoke. Once it is gone, far enough for the fire to
  * be in the picture.
  */
-const WIDE: Record<"chase" | "after", Stand> = {
+const WIDE: Stands = {
   chase: { behind: 6, aside: 3.4, up: 2.6 },
   after: { behind: 55, aside: 12, up: 10 },
 };
 /** In a picture no wider than it is high, both would be cut off at the side. */
-const NARROW: typeof WIDE = {
+const NARROW: Stands = {
   chase: { behind: 7.5, aside: 1.3, up: 2.6 },
   after: { behind: 95, aside: 12, up: 16 },
 };
+const BEHIND_MISSILE: CameraStands = { wide: WIDE, narrow: NARROW };
+
+/** Behind a jet: all of its wings, and what is before it. */
+export const BEHIND_JET: CameraStands = {
+  wide: {
+    chase: { behind: 34, aside: 0.01, up: 8 },
+    after: { behind: 120, aside: 25, up: 35 },
+  },
+  narrow: {
+    chase: { behind: 48, aside: 0.01, up: 11 },
+    after: { behind: 170, aside: 25, up: 45 },
+  },
+};
+
 const LOOKS_AHEAD_METERS = 60;
 /** How soon it follows a turn of the missile. */
 const FOLLOWS_SECONDS = 0.18;
@@ -51,8 +68,11 @@ export class MissileCamera {
   };
   protected _isNew = true;
 
+  protected readonly _stands: CameraStands;
+
   /** @param groundHeight Metres over the sea, at x and z */
-  constructor(groundHeight: GroundHeight) {
+  constructor(groundHeight: GroundHeight, stands = BEHIND_MISSILE) {
+    this._stands = stands;
     this._groundHeight = groundHeight;
   }
 
@@ -90,7 +110,8 @@ export class MissileCamera {
     middle: Vector3,
     seconds: number,
   ): void {
-    const stands = camera.aspect > 1 ? WIDE : NARROW;
+    const { wide, narrow } = this._stands;
+    const stands = camera.aspect > 1 ? wide : narrow;
     const { behind, aside: beside, up } = isOver ? stands.after : stands.chase;
 
     if (!isOver || this._isNew) this._follow(velocity, seconds);

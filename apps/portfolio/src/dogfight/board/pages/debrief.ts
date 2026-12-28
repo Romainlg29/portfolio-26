@@ -13,6 +13,7 @@ import { isKill } from "../../combat/fallenOf";
 import { useFlightReplay } from "../../replay/useFlightReplay";
 import type { LiveKey, ReadPage } from "../liveBoard";
 import { useBoard } from "../useBoard";
+import { readStandings } from "./standings";
 import { CANNOT_SHOW, watchKey } from "./flights";
 
 /** The same again, but for one with a friend: its code is used up. */
@@ -86,6 +87,13 @@ export const readDebrief: ReadPage = ({ dogfight, isWorn }) => {
 
   if (!result) {
     return { title: "After the fight", groups: [{ columns: 1, keys: [back] }] };
+  }
+
+  if (dogfight.combat.isAmongMany) {
+    return readStandings(result, dogfight.combat.side, [
+      ...againKeys(dogfight, lastWish, isAlone),
+      back,
+    ]);
   }
 
   const { score, rating } = result;

@@ -1,6 +1,7 @@
 import { Quaternion, Vector3, Vector4 } from "three";
 import type { SeenJet, SeenMissile } from "../net/messages";
 import { type Airframe, type Damage, NO_DAMAGE, WHOLE } from "./parts";
+import type { Other, Who } from "./seats";
 
 const NO_STORES: SeenJet["wingStores"] = {};
 
@@ -71,9 +72,19 @@ export type ShownMissile = {
   readonly isBurning: boolean;
 };
 
-/** All that the scene draws of a fight, whether it is on or told again. */
+/**
+ * All that the scene draws of a fight, whether it is on or told again. Beside
+ * `own` and `foe` there are others only in a fight among many.
+ */
 export type ShownFight = {
   readonly own: ShownJet;
   readonly foe: ShownJet;
   readonly missiles: ReadonlyMap<number, ShownMissile>;
-};
+} & Readonly<Partial<Record<Other, ShownJet>>>;
+
+/** In place of a jet that a fight does not have. */
+const NOBODY: ShownJet = new ShownJet();
+
+/** @hot */
+export const jetOf = (fight: ShownFight, who: Who): ShownJet =>
+  fight[who] ?? NOBODY;

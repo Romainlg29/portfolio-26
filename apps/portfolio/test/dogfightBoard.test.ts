@@ -17,15 +17,16 @@ import { useNotices } from "@/dogfight/notices/useNotices";
 import {
   COMPACT_ROOM,
   FLYING_ROOM,
-  layOutBoard,
-  type Room,
   SIDEWAYS_ROOM,
   WORN_ROOM,
 } from "@/jet/cockpit/pages/boardLayout";
+import { expectToFit } from "./expectToFit";
 
 const LOBBY_PAGES: readonly BoardPage[] = [
   "fight",
   "join",
+  "rooms",
+  "openRoom",
   "flights",
   "pilots",
   "keys",
@@ -50,42 +51,6 @@ const read = (isCompact: boolean): Board =>
       layout: null,
     }),
   );
-
-/** Every key within the room, and none over another. */
-const expectToFit = (board: Board, room: Room): void => {
-  const { title, steps, keys, lines, entries } = layOutBoard(board, room);
-  const letters = room.scale ?? (board.isCompact ? 0.8 : 1);
-  const bottom = room.y + room.height + 0.01;
-
-  for (const { key, box } of keys) {
-    expect(box.x, key.id).toBeGreaterThanOrEqual(room.x);
-    expect(box.x + box.width, key.id).toBeLessThanOrEqual(
-      room.x + room.width + 0.01,
-    );
-    expect(box.y + box.height, key.id).toBeLessThanOrEqual(bottom);
-    expect(box.height, key.id).toBeGreaterThan(15);
-  }
-  for (const [index, { key, box }] of keys.entries()) {
-    for (const { key: other, box: beside } of keys.slice(index + 1)) {
-      const isApart =
-        beside.x >= box.x + box.width ||
-        box.x >= beside.x + beside.width ||
-        beside.y >= box.y + box.height ||
-        box.y >= beside.y + beside.height;
-
-      expect(isApart, `${key.id} and ${other.id}`).toBe(true);
-    }
-  }
-  // By the widest that its letters are on average
-  const end = title.x + board.title.length * 17 * 0.56 * letters;
-  const marks = steps ? 70 * letters : 0;
-
-  expect(end, board.title).toBeLessThan(room.x + room.width - marks);
-  for (const { y } of lines) expect(y).toBeLessThan(bottom);
-  for (const { box } of entries) {
-    expect(box.y + box.height).toBeLessThanOrEqual(bottom);
-  }
-};
 
 const expectToFitAnywhere = (): void => {
   expectToFit(read(false), FLYING_ROOM);
@@ -264,7 +229,9 @@ describe("the questions on the way to a fight", () => {
 
       if (next !== null) return wishesFrom(next);
 
-      return [id === "join" ? id : JSON.stringify(wishOn(id))];
+      return [
+        id === "join" || id === "rooms" ? id : JSON.stringify(wishOn(id)),
+      ];
     });
   };
 
@@ -272,9 +239,9 @@ describe("the questions on the way to a fight", () => {
     const wishes = wishesFrom("home");
 
     // Two battles against five and three drills, each under four skies, two
-    // ranked battles, whose sky is drawn, and a friend's code
-    expect(new Set(wishes).size).toBe(55);
-    expect(wishes).toHaveLength(55);
+    // ranked battles, whose sky is drawn, a friend's code, and the rooms
+    expect(new Set(wishes).size).toBe(56);
+    expect(wishes).toHaveLength(56);
     expect(wishes).not.toContain("null");
   });
 

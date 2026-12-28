@@ -12,6 +12,8 @@ import { type SensorTrack, SIDES } from "../net/messages";
 type Who = Pick<Contact, "id" | "kind" | "allegiance">;
 type Heard = Pick<Sighting, "seenBy" | "ageSeconds" | "isBurning">;
 
+type Flying = { readonly position: Vector3; readonly velocity: Vector3 };
+
 const UP = new Vector3(0, 1, 0);
 /** Missiles count on from the jets' own numbers. */
 const FIRST_MISSILE = SIDES.length;
@@ -33,6 +35,12 @@ const fighter = ({ id }: SensorTrack): Who => ({
   id: numbered(id),
   kind: "fighter",
   allegiance: "hostile",
+});
+
+const wingman = (id: number): Who => ({
+  id: numbered(id),
+  kind: "fighter",
+  allegiance: "friendly",
 });
 
 const missile = (id: number, isYours: boolean): Who => ({
@@ -62,42 +70,28 @@ export class SensorReader {
 
   /** The nearest first. */
   tracks(): readonly Track[] {
-    const { view, own, missiles } = this._combat;
-    const tracks: Track[] = [];
+    const { view, missiles } = this._combat;
+    const tracks = this._enemies();
     const comes = new Set(
       view?.sensors.missileWarnings.map((warning) => warning.id),
     );
 
-    for (const track of view?.sensors.tracks ?? []) {
-      const { rangeMeters, velocity, direction, ageSeconds } = track;
+    for (const { id, isFriend } of view?.others ?? []) {
+      const friend = isFriend ? this._combat.others.seen.get(id) : undefined;
 
-      if (rangeMeters === null) continue;
-
-      this._away.fromArray(direction).multiplyScalar(rangeMeters);
-      this._velocity.fromArray(velocity ?? [0, 0, 0]);
-      tracks.push({
-        ...this._track(fighter(track), seenByOf(track)),
-        closureMetersPerSecond: track.closingSpeed ?? 0,
-        ageSeconds,
-      });
+      // They tell each other where they are
+      if (friend) tracks.push(this._told(wingman(id), friend, { link: true }));
     }
     for (const [id, { follower, isYours }] of missiles) {
       // One that has passed is no longer anything to warn of
       if (!isYours && !comes.has(id)) continue;
 
-      const { position, velocity } = follower;
-
-      this._away.subVectors(position, own.position);
-      this._velocity.copy(velocity);
-
-      const away = Math.max(this._away.length(), 1);
-      const closure =
-        (own.velocity.dot(this._away) - velocity.dot(this._away)) / away;
-
-      tracks.push({
-        ...this._track(missile(id, isYours), { das: !isYours, link: isYours }),
-        closureMetersPerSecond: closure,
-      });
+      tracks.push(
+        this._told(missile(id, isYours), follower, {
+          das: !isYours,
+          link: isYours,
+        }),
+      );
     }
 
     return tracks.toSorted((one, other) => one.rangeMeters - other.rangeMeters);
@@ -179,6 +173,46 @@ export class SensorReader {
       bearingDegrees: offNose(headingOf(this._away) - this._headingDegrees()),
       elevationDegrees: MathUtils.radToDeg(Math.atan2(y, Math.hypot(x, z))),
     };
+  }
+
+  /** What the sensors have the range of. */
+  protected _enemies(): Track[] {
+    const { view } = this._combat;
+    const tracks: Track[] = [];
+
+    for (const track of view?.sensors.tracks ?? []) {
+      const { rangeMeters, velocity, direction, ageSeconds } = track;
+
+      if (rangeMeters === null) continue;
+
+      this._away.fromArray(direction).multiplyScalar(rangeMeters);
+      this._velocity.fromArray(velocity ?? [0, 0, 0]);
+      tracks.push({
+        ...this._track(fighter(track), seenByOf(track)),
+        closureMetersPerSecond: track.closingSpeed ?? 0,
+        ageSeconds,
+      });
+    }
+
+    return tracks;
+  }
+
+  /** One whose place is known, and not only what a sensor has of it. */
+  protected _told(
+    who: Who,
+    { position, velocity }: Flying,
+    seenBy: Track["seenBy"],
+  ): Track {
+    const { own } = this._combat;
+
+    this._away.subVectors(position, own.position);
+    this._velocity.copy(velocity);
+
+    const away = Math.max(this._away.length(), 1);
+    const closure =
+      (own.velocity.dot(this._away) - velocity.dot(this._away)) / away;
+
+    return { ...this._track(who, seenBy), closureMetersPerSecond: closure };
   }
 
   /** What is away from the jet, and flies, as was last put aside. */

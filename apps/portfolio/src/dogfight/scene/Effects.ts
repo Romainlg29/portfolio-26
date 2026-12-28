@@ -1,5 +1,6 @@
 import { Vector3 } from "three";
-import type { ShownFight, ShownJet } from "../combat/ShownFight";
+import { OTHERS, SEATS, type Who } from "../combat/seats";
+import { jetOf, type ShownFight, type ShownJet } from "../combat/ShownFight";
 import { isLost, PARTS } from "../combat/parts";
 import type { Wreck } from "../combat/wreckOf";
 import type { FightEvent, Side } from "../net/messages";
@@ -45,6 +46,12 @@ const HIT_DEBRIS_METERS_PER_SECOND = 9;
 const CHAFF_PIECES = 16;
 /** Where it comes out, in the jet's own frame. */
 const TAIL = new Vector3(0, 0.1, 7);
+/** As many as `Flares` lets go at once. */
+const FAR_FLARES = 8;
+/** Of the jet's speed, what they keep as they leave it. */
+const FAR_FLARE_PACE = 0.55;
+const FAR_FLARE_FALLS = 18;
+const FAR_FLARE_METERS_PER_SECOND = 22;
 const BLAST_SPARKS = 26;
 
 /** Against the blast of a whole jet. */
@@ -58,10 +65,15 @@ const TIPS_SHOW_AT_G = 4.5;
 const WINGS_SHOW_AT_G = 6.2;
 /** As far as a piece of a tip's trail is long, but for some to overlap. */
 const VAPOUR_EVERY_METERS = 9;
+/** Of a jet that is drawn simply. */
+const VAPOUR_SEEN_METERS = 2500;
 
 const place = new Vector3();
 const flight = new Vector3();
 const mixed = createMixedKind();
+
+const createZeros = (): Record<Who, number> =>
+  Object.fromEntries(SEATS.map((who) => [who, 0])) as Record<Who, number>;
 
 type Hit = Extract<FightEvent, { type: "hit" }>;
 
@@ -77,10 +89,10 @@ export class Effects {
   protected readonly _smokeEveryMeters: number;
   /** Where each missile was last, or in a headset last left smoke */
   protected readonly _trails = new Map<number, Vector3>();
-  protected readonly _untilRound = { own: 0, foe: 0 };
-  protected readonly _untilVapour = { own: 0, foe: 0 };
+  protected readonly _untilRound = createZeros();
+  protected readonly _untilVapour = createZeros();
   protected readonly _hasWingVapour: boolean;
-  protected readonly _untilSmoke = { own: 0, foe: 0 };
+  protected readonly _untilSmoke = createZeros();
 
   constructor(
     particles: Particles,
@@ -103,24 +115,45 @@ export class Effects {
   /**
    * @param isFromSeat Whether the visitor's jet is seen from its seat: right
    *   over the wings, `WingVapour` would fill the picture, so particles do
+   * @param inFull The other jet that is drawn in full, with `WingVapour`
    * @hot
    */
   advance(
-    { own, foe, missiles }: ShownFight,
+    fight: ShownFight,
     seconds: number,
     isFromSeat: boolean,
+    inFull: Who = "foe",
   ): void {
+    const { own, missiles } = fight;
+
     if (own.isSeen) this._tend("own", own, seconds);
     if (own.isSeen && (isFromSeat || !this._hasWingVapour)) {
       this._wring("own", own, seconds);
     }
-    if (foe.isSeen && !this._hasWingVapour) this._wring("foe", foe, seconds);
-    if (foe.isSeen) this._tend("foe", foe, seconds);
+    for (const who of OTHERS) {
+      const jet = jetOf(fight, who);
+
+      if (!jet.isSeen) continue;
+      if (this._isWrung(who === inFull, jet, own)) {
+        this._wring(who, jet, seconds);
+      }
+      this._tend(who, jet, seconds);
+    }
     this._trail(missiles);
   }
 
+  /**
+   * Whether another jet's vapour is of particles, and near enough to be seen.
+   * @hot
+   */
+  protected _isWrung(isInFull: boolean, jet: ShownJet, own: ShownJet): boolean {
+    if (isInFull) return !this._hasWingVapour;
+
+    return jet.position.distanceTo(own.position) < VAPOUR_SEEN_METERS;
+  }
+
   /** @hot */
-  protected _tend(who: "own" | "foe", jet: ShownJet, seconds: number): void {
+  protected _tend(who: Who, jet: ShownJet, seconds: number): void {
     if (jet.isFiring) this._shoot(who, jet, seconds);
     this._smoulder(who, jet, seconds);
   }
@@ -133,7 +166,7 @@ export class Effects {
 
   /** @hot */
   protected _shoot(
-    who: "own" | "foe",
+    who: Who,
     { position, attitude, velocity }: ShownJet,
     seconds: number,
   ): void {
@@ -160,7 +193,7 @@ export class Effects {
    * @hot
    */
   protected _wring(
-    who: "own" | "foe",
+    who: Who,
     { position, attitude, velocity, loadFactor, airframe }: ShownJet,
     seconds: number,
   ): void {
@@ -190,11 +223,7 @@ export class Effects {
   }
 
   /** @hot */
-  protected _smoulder(
-    who: "own" | "foe",
-    jet: ShownJet,
-    seconds: number,
-  ): void {
+  protected _smoulder(who: Who, jet: ShownJet, seconds: number): void {
     const every = this._smokeEveryMeters * DAMAGE_SMOKE_SPACING;
     const speed = jet.velocity.length();
     let until = this._untilSmoke[who] - speed * seconds;
@@ -314,12 +343,18 @@ export class Effects {
 
   /**
    * Shows what happened.
-   * @param side The visitor's
+   * @param seat Where a side's jet is drawn
+   * @param inFull The other jet whose flares `Flares` shows
    */
-  show(event: FightEvent, side: Side, { own, foe }: ShownFight): void {
+  show(
+    event: FightEvent,
+    seat: (side: Side) => Who,
+    fight: ShownFight,
+    inFull: Who = "foe",
+  ): void {
     switch (event.type) {
       case "hit": {
-        const struck = event.on === side ? own : foe;
+        const struck = jetOf(fight, seat(event.on));
 
         if (struck.isSeen) this._strike(struck, event);
         break;
@@ -331,13 +366,18 @@ export class Effects {
         break;
       }
       case "chaffReleased":
-        this._glitter(event.by === side ? own : foe);
+        this._glitter(jetOf(fight, seat(event.by)));
         break;
+      case "decoyReleased": {
+        const who = seat(event.by);
+
+        if (who !== "own" && who !== inFull) this._flare(jetOf(fight, who));
+        break;
+      }
       case "launched":
-      case "decoyReleased":
       case "targetDowned":
       case "downed":
-        // Its trail tells, `Flares` shows them, and `Theatre` tells who falls
+        // Its trail tells, and `Theatre` tells who falls
         break;
     }
   }
@@ -370,6 +410,19 @@ export class Effects {
     for (let i = 0; i < CHAFF_PIECES; i += 1) {
       scatter(flight.copy(velocity).multiplyScalar(0.25), 9);
       this._particles.emit(particleKinds.chaff, place, flight);
+    }
+  }
+
+  /** The flares of a jet that is drawn simply: bright points that fall behind. */
+  protected _flare({ isSeen, position, attitude, velocity }: ShownJet): void {
+    if (!isSeen) return;
+
+    place.copy(TAIL).applyQuaternion(attitude).add(position);
+    for (let i = 0; i < FAR_FLARES; i += 1) {
+      flight.copy(velocity).multiplyScalar(FAR_FLARE_PACE);
+      flight.y -= FAR_FLARE_FALLS;
+      scatter(flight, FAR_FLARE_METERS_PER_SECOND);
+      this._particles.emit(particleKinds.farFlare, place, flight);
     }
   }
 

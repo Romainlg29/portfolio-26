@@ -1,5 +1,12 @@
 import type { BoardKey } from "@/deck/board";
-import { askKey, CALLING, CANCEL, JOIN, readStep } from "@/deck/fightSteps";
+import {
+  askKey,
+  CALLING,
+  CANCEL,
+  JOIN,
+  readStep,
+  ROOMS,
+} from "@/deck/fightSteps";
 import { stepKeyId, useStep } from "@/deck/useStep";
 import { isHeadset } from "@/quality/isHeadset";
 import { needsHomeScreen } from "@/shell/fullscreen";
@@ -8,8 +15,9 @@ import { useEmbed } from "../../embed/useEmbed";
 import { LONG_WAIT_SECONDS, REFUSALS } from "../../menu/lobbyWords";
 import { serverAddress } from "../../serverAddress";
 import { useVr } from "../../vr/useVr";
-import type { LiveKey, LivePage, ReadPage } from "../liveBoard";
+import type { BoardContext, LiveKey, LivePage, ReadPage } from "../liveBoard";
 import { openPage } from "../useBoard";
+import { readRoom } from "./rooms";
 
 const TO_PEOPLE = stepKeyId("people");
 
@@ -35,8 +43,10 @@ const describeWait = (seconds: number): string =>
   `${Math.floor(seconds / 60)}:${`${Math.floor(seconds) % 60}`.padStart(2, "0")}`;
 
 /** Somebody is waited for: nothing else is asked then. */
-const readWaiting = (): LivePage | null => {
-  const { queue, inviteCode } = useDogfight.getState();
+const readWaiting = (context: BoardContext): LivePage | null => {
+  const { queue, inviteCode, room } = useDogfight.getState();
+
+  if (room) return readRoom(context, room);
 
   if (inviteCode !== null) {
     return {
@@ -106,12 +116,17 @@ const readLines = (isHome: boolean, isCompact: boolean): readonly string[] => [
 const isThere = ({ id }: BoardKey): boolean =>
   id !== TO_PEOPLE || serverAddress() !== null;
 
-const withDeed = (key: BoardKey): LiveKey =>
-  key.id === JOIN ? { ...key, press: () => openPage("join") } : key;
+const withDeed = (key: BoardKey): LiveKey => {
+  if (key.id === JOIN) return { ...key, press: () => openPage("join") };
+  if (key.id === ROOMS) return { ...key, press: () => openPage("rooms") };
+
+  return key;
+};
 
 /** What is waited for, or the next question on the way to a fight. */
-export const readFight: ReadPage = ({ isCompact }) => {
-  const waiting = readWaiting();
+export const readFight: ReadPage = (context) => {
+  const { isCompact } = context;
+  const waiting = readWaiting(context);
 
   if (waiting) return { alert: readAlert(), ...waiting };
 

@@ -84,6 +84,7 @@ export const PilotJet: FC<{
       }),
     [combat],
   );
+  const readAirframe = useCallback(() => combat.shown.own.airframe, [combat]);
   const reach = useCallback((aim: CockpitAim) => hand.reachInto(aim), [hand]);
 
   useFrame((_state, seconds) => {
@@ -112,7 +113,7 @@ export const PilotJet: FC<{
         <AirframeCockpit />
         <SeatSurfaces own={combat.own} />
         <SeatView />
-        <ShownWings fight={combat} who="own" />
+        <ShownWings readAirframe={readAirframe} />
         <FlyingCockpit onReach={reach} />
         <BoardReading head={combat.head} corners={corners[0]} />
       </Airframe>

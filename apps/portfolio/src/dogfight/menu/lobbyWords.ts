@@ -5,6 +5,7 @@ export const REFUSALS: Readonly<Record<Refusal, string>> = {
   badLoadout: "What hangs on the jet does not fit. Change it in the hangar.",
   alreadyFighting: "You are in a fight already.",
   noSuchCode: "No one is waiting under that code.",
+  roomFull: "That room is full.",
   tooMany: "Too many tries. Wait a minute.",
   takenOver: "You have come in from another page. Reload this one to fly here.",
   unavailable: "The server has trouble. Try again in a while.",

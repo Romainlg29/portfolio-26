@@ -2,9 +2,10 @@ import { useInstance } from "@aeronautic/core/react";
 import { useFrame } from "@react-three/fiber";
 import { type FC, use } from "react";
 import { Group, type Mesh, type Object3D, type Vector3 } from "three";
-import { useQuality } from "@/quality";
 import { type Falling, middleOf, type PieceName } from "../combat/Falling";
+import type { Who } from "../combat/seats";
 import type { Wreckage } from "../combat/Wreckage";
+import type { JetLevel } from "@/quality";
 import type { Theatre } from "../replay/Theatre";
 import { copyStumps, copyWing, loadOutsideJet } from "./breakableJet";
 import { copyHull } from "./breakHull";
@@ -43,11 +44,11 @@ class LoosePart extends Group {
   }
 }
 
-/** All that can come off the two jets. */
+/** All that can come off some of the jets. */
 class Parts extends Group {
   protected readonly _parts: readonly LoosePart[];
 
-  constructor(jet: Object3D, { pieces }: Wreckage) {
+  constructor(jet: Object3D, { pieces }: Wreckage, whose: readonly Who[]) {
     super();
 
     const { body, nose } = copyHull(jet);
@@ -58,9 +59,9 @@ class Parts extends Group {
       rightWing: copyWing(jet, "rightWing"),
     };
 
-    this._parts = pieces.map(
-      ({ falling }) => new LoosePart(falling, looks[falling.name]),
-    );
+    this._parts = pieces
+      .filter(({ who }) => whose.includes(who))
+      .map(({ falling }) => new LoosePart(falling, looks[falling.name]));
     this.add(...this._parts);
   }
 
@@ -70,13 +71,19 @@ class Parts extends Group {
   }
 }
 
-/** What broke off the two jets, or is left of them, on its way down. */
-export const LooseParts: FC<{ theatre: Theatre }> = ({ theatre }) => {
-  const { finestJetLevel } = useQuality();
-  const { scene } = use(loadOutsideJet(finestJetLevel));
+type LoosePartsProps = {
+  theatre: Theatre;
+  whose: readonly Who[];
+  /** How fine they are */
+  level: JetLevel;
+};
+
+/** What broke off some of the jets, or is left of them, on its way down. */
+export const LooseParts: FC<LoosePartsProps> = ({ theatre, whose, level }) => {
+  const { scene } = use(loadOutsideJet(level));
   const parts = useInstance(
-    () => new Parts(scene, theatre.wreckage),
-    [scene, theatre],
+    () => new Parts(scene, theatre.wreckage, whose),
+    [scene, theatre, whose],
   );
 
   useFrame(() => parts.follow(theatre.shown.own.position), AT_ONCE);

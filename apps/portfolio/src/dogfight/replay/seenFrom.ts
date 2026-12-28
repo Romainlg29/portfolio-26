@@ -1,5 +1,6 @@
 import type { FightEvent, Side } from "../net/messages";
 
+/** The other jet of a fight between two, where a visitor flies on that side. */
 const otherOf = (side: Side): Side => (side === "one" ? "two" : "one");
 
 /**
@@ -13,10 +14,14 @@ export const seenFrom = (
   known: Side,
 ): FightEvent => {
   if (flown === known) return event;
-  if (event.type === "hit") return { ...event, on: otherOf(event.on) };
+
+  const turned = (side: Side): Side =>
+    side === flown ? known : otherOf(known);
+
+  if (event.type === "hit") return { ...event, on: turned(event.on) };
   // Only among many, whose sides nobody trades
   if (event.type === "downed") return event;
-  if ("by" in event) return { ...event, by: otherOf(event.by) };
+  if ("by" in event) return { ...event, by: turned(event.by) };
 
   return event;
 };
