@@ -20,6 +20,7 @@ pub mod picture;
 pub(crate) mod pilot;
 mod random;
 mod rcs;
+pub mod reach;
 pub mod recording;
 mod sensors;
 mod tanks;

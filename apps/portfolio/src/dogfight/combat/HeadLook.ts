@@ -47,6 +47,8 @@ export class HeadLook {
   zoom = 1;
   /** The visitor's own head, while they wear a headset */
   worn: WornHead | null = null;
+  /** No hand turns it: the pilot looks at something else than what is ahead */
+  isHeld = false;
 
   protected _isZooming = false;
   protected readonly _angles = new Euler(0, 0, 0, "YXZ");
@@ -101,6 +103,8 @@ export class HeadLook {
 
   /** Turns the head by a drag, in pixels: down looks down. */
   drag(right: number, down: number): void {
+    if (this.isHeld) return;
+
     this.isOnFoe = false;
     this._draggedYaw = MathUtils.clamp(
       this._draggedYaw + right * RADIANS_A_PIXEL,
@@ -132,15 +136,16 @@ export class HeadLook {
     seconds: number,
   ): void {
     // A headset shows the world as large as it is
-    this._isZooming = isZooming && !this.worn;
+    this._isZooming = isZooming && !this.worn && !this.isHeld;
     if (this.worn) {
       this.attitude.copy(this.worn.attitude);
 
       return;
     }
 
-    let yaw = this._draggedYaw - lookRight * MOST_YAW;
-    let pitch = this._draggedPitch + lookUp * MOST_UP;
+    const asked = this.isHeld ? 0 : 1;
+    let yaw = this._draggedYaw - lookRight * asked * MOST_YAW;
+    let pitch = this._draggedPitch + lookUp * asked * MOST_UP;
 
     if (this.isOnFoe && foe) {
       toFoe.copy(foe).applyQuaternion(inverse.copy(jetAttitude).invert());

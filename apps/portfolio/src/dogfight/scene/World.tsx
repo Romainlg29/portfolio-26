@@ -16,6 +16,7 @@ import { amounts } from "./amounts";
 import { Effects } from "./Effects";
 import { FlightReady } from "./FlightReady";
 import { FIRST } from "./frames";
+import { MissileCamera } from "./MissileCamera";
 import { MissileBodies } from "./MissileBodies";
 import { MissileMotors } from "./MissileMotors";
 import { Particles } from "./Particles";
@@ -79,16 +80,37 @@ const useEffects = (
   return effects;
 };
 
-/** Holds the camera in the visitor's own cockpit, where the air shakes it. */
+/** Holds the camera in the visitor's own cockpit, or behind their missile. */
 const useSeat = (dogfight: Dogfight) =>
   useInstance(
     () => {
       const pilot = new PilotCamera(dogfight.combat, isCalm());
       const gusts = new Gusts(dogfight, isCalm());
+      const chase = new MissileCamera((x, z) =>
+        dogfight.rules.groundHeight(x, z),
+      );
+      const { missileWatch, own } = dogfight.combat;
+      const chased = {
+        position: own.position,
+        velocity: own.velocity,
+        isOver: false,
+      };
 
       return {
         /** @hot */
         place(camera: PerspectiveCamera, seconds: number): void {
+          const { watched } = missileWatch;
+
+          if (watched) {
+            chased.position = watched.missile.follower.position;
+            chased.velocity = watched.missile.follower.velocity;
+            chased.isOver = watched.endedSeconds !== null;
+            chase.place(camera, chased, own.position, seconds);
+
+            return;
+          }
+
+          chase.cut();
           pilot.place(camera, seconds);
           gusts.shake(camera, seconds);
         },
@@ -152,7 +174,7 @@ export const World: FC<WorldProps> = ({
 
     theatre.pace = delta > 0 ? seconds / delta : 1;
 
-    const { shown, isReplaying } = theatre;
+    const { shown, isReplaying, isOutside } = theatre;
     const { own } = shown;
 
     if (isReplaying) theatre.place(camera, seconds);
@@ -161,7 +183,7 @@ export const World: FC<WorldProps> = ({
     wisps.follow(own);
     particles.follow(own.position, seconds);
     if (stage === "fight" || isReplaying) {
-      effects.advance(shown, seconds, !isReplaying);
+      effects.advance(shown, seconds, !isOutside);
     }
     missiles.follow(shown);
     motors.follow(shown, theatre.pace);

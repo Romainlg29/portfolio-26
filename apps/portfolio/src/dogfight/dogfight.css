@@ -787,7 +787,7 @@ a {
   background: rgb(141 255 164 / 35%);
 }
 
-/* At the edge's side: the place beside it is left free */
+/* At the edge's side: the place beside it is for the missile's view */
 .touch-key[data-action="lookAtFoe"] {
   grid-column: 2;
 }
