@@ -9,6 +9,8 @@ export type Amounts = {
   sea: SeaDetail;
   /** How many pixels of the picture one of the ground's may be spread on */
   groundPixels: number;
+  /** How far off the last of the buildings are drawn */
+  buildingMeters: number;
   /** Every how many of the island's heights, 100 m apart, one is lit by */
   shadeStride: number;
   smokeEveryMeters: number;
@@ -44,6 +46,7 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     particles: 4096,
     sea: { waveGrid: 256, framesPerStep: 1 },
     groundPixels: 4,
+    buildingMeters: 8000,
     shadeStride: 1,
     smokeEveryMeters: 8,
     hasWingVapour: true,
@@ -59,6 +62,7 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     particles: 2560,
     sea: { waveGrid: 128, framesPerStep: 1 },
     groundPixels: 6,
+    buildingMeters: 5000,
     shadeStride: 2,
     smokeEveryMeters: 11,
     hasWingVapour: false,
@@ -74,6 +78,7 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     particles: 1536,
     sea: { waveGrid: 128, framesPerStep: 2 },
     groundPixels: 10,
+    buildingMeters: 3000,
     shadeStride: 2,
     smokeEveryMeters: 15,
     hasWingVapour: false,

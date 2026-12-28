@@ -291,6 +291,23 @@ export const PLACES: Readonly<Record<string, Place>> = {
   mountains: { position: [24_000, 2300, 0], headingDegrees: 60, speed: 250 },
   ajaccio: { position: [4000, 900, 42_000], headingDegrees: 60, speed: 240 },
   bastia: { position: [66_000, 900, -40_000], headingDegrees: 330, speed: 240 },
+  /** Low over their roofs */
+  ajaccioLow: {
+    position: [4300, 230, 40_600],
+    headingDegrees: 38,
+    pitchDegrees: -4,
+    speed: 200,
+    eye: [0, 30, -40],
+    looks: [0, -60, 900],
+  },
+  bastiaLow: {
+    position: [65_600, 260, -45_300],
+    headingDegrees: 345,
+    pitchDegrees: -4,
+    speed: 200,
+    eye: [0, 30, -40],
+    looks: [0, -60, 900],
+  },
   /** By the map's edge, where numbers are at their coarsest */
   edge: {
     position: [20_000, 14, 114_000],

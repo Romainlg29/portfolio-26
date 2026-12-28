@@ -80,6 +80,16 @@ def paint(corners, square, pixels, plain):
     return picture
 
 
+def paint_around(corners, square, pixels, rows, columns, plain):
+    """
+    A part of a picture that is `pixels` a side, and what is round it, for one that is too fine to be made whole.
+    Returns it with the row and the column that it begins at.
+    """
+    margin = 2 * int(numpy.ceil(SPREADS_METERS * pixels / square.half_meters / 4))
+    rows, columns = (slice(part.start - margin, part.stop + margin) for part in (rows, columns))
+    return _paint_part(corners, square, pixels, rows, columns, plain), rows.start, columns.start
+
+
 def _paint_part(corners, square, pixels, rows, columns, plain):
     color, is_sea = _bare(corners, square, pixels, rows, columns)
     if is_sea.any() and not is_sea.all():

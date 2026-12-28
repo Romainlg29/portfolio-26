@@ -23,6 +23,27 @@ PHOTOGRAPHS_LAYER = "ORTHOIMAGERY.ORTHOPHOTOS"
 SUN_ELEVATION = 62.0
 SUN_AZIMUTH = 140.0
 
+# Where the ground is worth more than the island's usual 12.5 m in a pixel: runways and the towns that are flown
+# over low. Longitude, latitude, and how far round it in metres
+DETAILED = {
+    "Ajaccio": (8.737, 41.922, 1500),
+    "Ajaccio's airport": (8.802, 41.924, 1300),
+    "Bastia": (9.448, 42.697, 1500),
+    "Bastia's airport": (9.484, 42.553, 1300),
+    "Calvi": (8.757, 42.566, 700),
+    "Calvi's airport": (8.793, 42.524, 1200),
+    "Solenzara's air base": (9.406, 41.924, 1300),
+    "Figari's airport": (9.098, 41.501, 1300),
+    "Bonifacio": (9.158, 41.388, 600),
+    "Corte": (9.150, 42.306, 500),
+    "Porto-Vecchio": (9.280, 41.591, 600),
+}
+# IGN's buildings, each with its outline and how high it is
+BUILDINGS = "https://data.geopf.fr/wfs/ows"
+BUILDINGS_LAYER = "BDTOPO_V3:batiment"
+# Degrees: west, south, east and north of the island
+BUILDINGS_BOX = "8.5,41.33,9.6,43.05,EPSG:4326"
+
 
 @dataclass(frozen=True)
 class Square:
