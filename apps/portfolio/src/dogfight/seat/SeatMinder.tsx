@@ -3,12 +3,28 @@ import { type FC, useRef } from "react";
 import { followLimiter, followRadar } from "@/jet/cockpit/flyingActions";
 import type { Dogfight } from "../combat/Dogfight";
 import { isFlying } from "../combat/useDogfight";
+import { isUrgentlyWarned } from "../hud/paintFight";
 import { isMouseTaken } from "../input/MouseLook";
 
 /** How often what is looked at is searched for: a hand is no faster. */
 const LOOK_SECONDS = 0.08;
 export const SEAT_CURSOR = "seat-cursor";
 const CURSOR_SELECTOR = "#seat-cursor";
+
+/** Says on the page that a screen was brought near, for the styles. */
+const markLeaning = ({ hand, combat }: Dogfight): void => {
+  const { dataset } = document.documentElement;
+
+  if (!isFlying() || !hand.isLeantIn) {
+    if (dataset.leaning !== undefined) delete dataset.leaning;
+
+    return;
+  }
+
+  const leaning = isUrgentlyWarned(combat) ? "warned" : "in";
+
+  if (dataset.leaning !== leaning) dataset.leaning = leaning;
+};
 
 /** Shows what a click would press, while the mouse turns the head. */
 export const SeatMinder: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
@@ -25,6 +41,7 @@ export const SeatMinder: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
     passed.current = 0;
     followRadar();
     followLimiter();
+    markLeaning(dogfight);
     if (!isLooking && cursor?.hidden === false) dogfight.hand.lookAway();
     if (cursor) cursor.hidden = !isOver;
   });

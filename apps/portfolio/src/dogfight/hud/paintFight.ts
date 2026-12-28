@@ -217,6 +217,13 @@ const warningOf = (combat: Combat, view: View): string | null => {
   return isTracked ? "TRACKED" : null;
 };
 
+/** Whether it says something that will not wait. */
+export const isUrgentlyWarned = (combat: Combat): boolean => {
+  const warning = combat.view ? warningOf(combat, combat.view) : null;
+
+  return warning !== null && warning !== "TRACKED";
+};
+
 const paintWarning = (scope: Scope, combat: Combat, view: View): void => {
   const warning = warningOf(combat, view);
 
