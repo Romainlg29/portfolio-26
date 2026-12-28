@@ -6,9 +6,10 @@ import type { ListedFlight } from "../flights/flight";
 import type { Rules } from "../flight/Rules";
 import type { Side, Sky } from "../net/messages";
 import type { ChasedMissile } from "../scene/MissileCamera";
-import { FlightFrame, isSameJet, loadBetween } from "./FlightFrame";
+import { FlightFrame, isSameJet } from "./FlightFrame";
 import { FilmLabels } from "./FilmLabels";
 import { downedIn, launchesOf, markFlight } from "./markFlight";
+import { glideJet } from "./glide";
 import { Orbit } from "./Orbit";
 import type { Filmed, Subject } from "./ReplayCamera";
 import {
@@ -445,16 +446,7 @@ export class FlightReplay extends ReplayedFight implements Filmed {
   }
 
   protected _readAfter(): void {
-    const { _before: before, _after: after } = this;
-
-    after.read(this._rules, this._index + 1, this._side);
-    if (!isSameJet(before.foe, after.foe)) return;
-
-    before.foe.loadFactor = loadBetween(
-      before.foe.velocity,
-      after.foe.velocity,
-      Math.max(after.seconds - before.seconds, 1 / FRAMES_A_SECOND),
-    );
+    this._after.read(this._rules, this._index + 1, this._side);
   }
 
   /** Shows the moment, and tells all that has happened on the way to it. */
@@ -472,14 +464,16 @@ export class FlightReplay extends ReplayedFight implements Filmed {
 
   /** @hot */
   protected _showMoment(): void {
-    const { _before: before, _after: after } = this;
+    const { _before: before, _after: after, _moment: moment } = this;
     const length = Math.max(after.seconds - before.seconds, 1e-6);
     const since = this._startSeconds + this._seconds - before.seconds;
     const share = Math.min(Math.max(since / length, 0), 1);
 
-    this.own.between(before.own, after.own, share);
+    moment.share = share;
+    moment.seconds = length;
+    glideJet(this.own, before.own, after.own, moment);
     if (isSameJet(before.foe, after.foe)) {
-      this.foe.between(before.foe, after.foe, share);
+      glideJet(this.foe, before.foe, after.foe, moment);
     } else if (before.foe.isSeen) {
       this.foe.copy(before.foe);
       this.foe.position.addScaledVector(this.foe.velocity, share * length);

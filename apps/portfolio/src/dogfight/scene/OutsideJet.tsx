@@ -42,6 +42,7 @@ import { Flares } from "./Flares";
 import { HeatGlint } from "./HeatGlint";
 import { HighTrails } from "./HighTrails";
 import { AT_ONCE } from "./frames";
+import { useNearness } from "./NearVolumesScope";
 import { NOZZLES } from "./nozzles";
 import { OtherStores } from "./OtherStores";
 import { Reheat } from "./Reheat";
@@ -208,6 +209,7 @@ export const OutsideJet: FC<OutsideJetProps> = ({ combat, theatre, who }) => {
     stores.show(jet);
   }, AT_ONCE);
 
+  useNearness(group, flames, vapour);
   useHeat(
     group,
     useCallback(() => theatre.shown[who].throttle, [theatre, who]),

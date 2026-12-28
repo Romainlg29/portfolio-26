@@ -1,4 +1,3 @@
-import type { Vector3 } from "three";
 import type { ShownJet } from "../combat/ShownFight";
 import type { Rules } from "../flight/Rules";
 import {
@@ -11,7 +10,6 @@ import {
 import { createMissile, RecordedFrame } from "./Recording";
 
 const STEPS_PER_SECOND = 60;
-const GRAVITY = 9.81;
 /** Farther than any jet comes in one frame: it is the next one in the playground. */
 const LEAPS_METERS = 120;
 
@@ -80,10 +78,26 @@ export class FlightFrame extends RecordedFrame {
     writeJet(this.own, you, you.stores);
     this.own.loadFactor = you.loadFactor;
     this.foe.isSeen = false;
-    if (foe) writeJet(this.foe, foe, foe.wingStores);
+    this.own.rates.fromArray(you.rates);
+    if (foe) {
+      writeJet(this.foe, foe, foe.wingStores);
+      this._takeFoeLoad(rules, index, side);
+    }
     this._takeMissiles(missiles);
 
     return true;
+  }
+
+  /** One side is not told how hard and how fast the other turns: the other is. */
+  protected _takeFoeLoad(rules: Rules, index: number, side: Side): void {
+    const { success, data } = trainingReport.safeParse(
+      rules.showFrame(index, side === "one" ? "two" : "one"),
+    );
+
+    if (!success) return;
+
+    this.foe.rates.fromArray(data.view.you.rates);
+    this.foe.loadFactor = data.view.you.loadFactor;
   }
 
   protected _takeMissiles(missiles: View["missiles"]): void {
@@ -110,15 +124,3 @@ export const isSameJet = (before: ShownJet, after: ShownJet): boolean =>
   before.isSeen &&
   after.isSeen &&
   before.position.distanceTo(after.position) < LEAPS_METERS;
-
-/** How hard a jet turns from one moment to the next, in g, as its wings hold it. */
-export const loadBetween = (
-  before: Vector3,
-  after: Vector3,
-  seconds: number,
-): number =>
-  Math.hypot(
-    (after.x - before.x) / seconds,
-    (after.y - before.y) / seconds + GRAVITY,
-    (after.z - before.z) / seconds,
-  ) / GRAVITY;

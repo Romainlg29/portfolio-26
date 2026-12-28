@@ -5,6 +5,7 @@ import type { WebGPURenderer } from "three/webgpu";
 import { compilePasses } from "@/scene/rehearse";
 import type { Ground } from "../ground";
 import { compileHelmet } from "./compileHelmet";
+import { useNearVolumes } from "./NearVolumesScope";
 
 /**
  * Flames, contrails, blasts, the smoke of missiles, and the glare of flares, read how far off the picture behind them is.
@@ -43,6 +44,7 @@ export const FlightReady: FC<{
   onReady: () => void;
 }> = ({ ground, target, onReady }) => {
   const get = useThree((state) => state.get);
+  const volumes = useNearVolumes();
   const [hasBegun, setHasBegun] = useState(false);
   const [isMade, setIsMade] = useState(false);
   const frames = useRef(0);
@@ -83,6 +85,7 @@ export const FlightReady: FC<{
     frames.current += 1;
     // After their own work, which hides them again in the next frame
     showFlames(scene);
+    volumes?.rehearse(frames.current === 1);
     if (frames.current === FRAMES) onReady();
   });
 

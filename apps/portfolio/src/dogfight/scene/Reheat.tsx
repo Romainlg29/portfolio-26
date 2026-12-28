@@ -10,6 +10,7 @@ import { useFrame } from "@react-three/fiber";
 import { type FC, type Ref, useMemo, useRef } from "react";
 import { useQuality } from "@/quality";
 import { AFTER_JETS } from "./frames";
+import { useNearVolumes } from "./NearVolumesScope";
 
 /** The model's exhausts look into their engines. */
 const AFT = [0, 0, -1] as const;
@@ -31,6 +32,7 @@ type ReheatProps = {
 export const Reheat: FC<ReheatProps> = ({ flight, throttles, ref }) => {
   const rig = useAirframe();
   const { tier } = useQuality();
+  const volumes = useNearVolumes();
   const engines = useRef<(AfterburnerHandle | null)[]>([]);
   const keepers = useMemo(
     () =>
@@ -57,6 +59,7 @@ export const Reheat: FC<ReheatProps> = ({ flight, throttles, ref }) => {
       quality={tier === "high" ? "medium" : "low"}
       haze={false}
       flight={flight}
+      pass={volumes?.pass ?? null}
       detailDistanceMeters={DETAIL_METERS}
       cheapDistanceMeters={CHEAP_METERS}
     >
