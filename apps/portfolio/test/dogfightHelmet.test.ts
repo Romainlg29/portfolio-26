@@ -46,10 +46,9 @@ describe("the launch zone", () => {
   });
 
   it("has its marks in order, with the target among them", () => {
-    const { least, noEscape, target, most } = launchAt(30_000).zone!;
+    const { least, target, most } = launchAt(30_000).zone!;
 
-    expect(least).toBeLessThan(noEscape);
-    expect(noEscape).toBeLessThan(target);
+    expect(least).toBeLessThan(target);
     expect(target).toBeLessThan(most);
     expect(most).toBeLessThan(1);
     expect(launchAt(500_000).zone?.target).toBe(1);
@@ -62,7 +61,7 @@ describe("the launch zone", () => {
     expect(refusal).toBeNull();
   });
 
-  it("shows no zone where no launch gets there, or none is known yet", () => {
+  it("keeps its scale, however far the missile gets just now", () => {
     const zoneFor = (known: typeof reach | null) =>
       launchOf(
         "aam_long_range",
@@ -70,8 +69,10 @@ describe("the launch zone", () => {
         0,
       ).zone;
 
-    expect(zoneFor(null)).toBeNull();
-    expect(zoneFor({ mostMeters: 0, noEscapeMeters: 0 })).toBeNull();
+    expect(zoneFor(null)).toEqual(zoneFor(reach));
+    expect(zoneFor({ mostMeters: 0, noEscapeMeters: 0 })).toEqual(
+      zoneFor(reach),
+    );
   });
 
   it("goes by the missile that is chosen", () => {
