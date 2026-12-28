@@ -537,6 +537,18 @@ README has the protocol.
   camera would (`CloudView`, and in a headset `NightSight`). Each has a tile on
   the wide screen, a key, a hold on the controller and a button on a touched
   screen.
+- The launch zone beside the target goes from the least range to the most that the
+  chosen missile gets to it from, as both jets fly just now, with a bar as far as
+  the target cannot outrun it (`LaunchReach`, by the rules' own missile). Once
+  locked the display says SHOOT within that bar, IN RANGE up to the most and TOO
+  FAR past it. A phone has the word alone. The hangar's stores page flies no
+  missile and only comes near those numbers.
+- `MissileWatch` has the picture follow the visitor's last missile (O, or "Watch"
+  under the thumb while one flies), stay for a moment where it ends, and go back
+  to the seat. The jet is flown on meanwhile, the head stays as it was, and what
+  would kill the pilot is still written. `MissileCamera` knows only of something
+  that flies, so replays can use it. Not in a headset, where a camera that flies
+  about would make its wearer sick.
 - There are two battles, chosen in the lobby (`BattleChoice`) for ranked fights,
   invitations and training alike. A dogfight begins within sight, in an arena of
   12 km, with fire held until the jets have passed each other. BVR, beyond visual
@@ -663,6 +675,7 @@ At first it is as below. The mouse's buttons and its wheel are free.
 | Night view                | N                              | ←, held                |
 | Helmet marks              | I                              | →, held                |
 | Look at the other jet     | V                              | Y                      |
+| Watch your missile        | O                              | Y, held                |
 | Look ahead                | B, or a double click           |                        |
 | Menu                      | Escape                         | Start                  |
 

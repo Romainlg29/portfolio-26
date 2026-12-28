@@ -137,6 +137,7 @@ const fightWith = (you: Suffering, foe: Suffering): Combat => {
     own: jet,
     foe: jet,
     toFoe: new Vector3(0, 0, -900),
+    launchReach: { current: null },
     missiles: new Map(),
     arenaMeters: 0,
     isPlayground: false,

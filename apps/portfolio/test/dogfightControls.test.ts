@@ -110,7 +110,7 @@ describe("a combination", () => {
     expect(pressMade(bindings, "KeyX", new Set(["Alt"]))).toBe("Alt+KeyX");
     expect(pressMade(bindings, "KeyX", new Set())).toBe("KeyX");
     expect(pressMade(bindings, "KeyX", new Set(["Shift"]))).toBe("KeyX");
-    expect(pressMade(bindings, "KeyO", new Set(["Alt"]))).toBeNull();
+    expect(pressMade(bindings, "Semicolon", new Set(["Alt"]))).toBeNull();
   });
 
   it("is chosen by holding Alt and pressing a key, or Alt by itself", () => {
@@ -215,9 +215,9 @@ describe("keys and buttons", () => {
     const actions: Action[] = [];
     const input = new PilotInput([new Keyboard((act) => actions.push(act))]);
 
-    useControls.getState().bind("launch", "KeyO", 0);
+    useControls.getState().bind("launch", "Semicolon", 0);
     useControls.getState().bind("fire", "Mouse4", 0);
-    send("keydown", { code: "KeyO" });
+    send("keydown", { code: "Semicolon" });
     send("keydown", { code: "Enter" });
     send("mousedown", { button: 4 });
     input.read(STEP_SECONDS);
