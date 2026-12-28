@@ -1,4 +1,4 @@
-import { BackSide, IcosahedronGeometry, Mesh } from "three";
+import { BackSide, type Camera, IcosahedronGeometry, Mesh } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { eyeDirection, skyColor, sunDisc } from "./air";
 
@@ -20,6 +20,15 @@ export class SkyDome extends Mesh<IcosahedronGeometry, MeshBasicNodeMaterial> {
     this.frustumCulled = false;
     // After what hides it, which spares most of its pixels
     this.renderOrder = 1;
+  }
+
+  /**
+   * Stays round the eye, which in a replay can be so far from the middle of the
+   * world that it would see past the sky.
+   * @hot
+   */
+  follow({ position }: Camera): void {
+    this.position.copy(position);
   }
 
   override dispose(): void {

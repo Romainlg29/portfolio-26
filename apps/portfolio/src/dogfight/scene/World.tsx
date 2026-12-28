@@ -23,7 +23,6 @@ import { Gusts } from "./Gusts";
 import { PilotCamera } from "./PilotCamera";
 import { LowPasses } from "./LowPasses";
 import { Wisps } from "./Wisps";
-import { SkyDome } from "./SkyDome";
 import { followSurroundings, useSurroundings } from "./useSurroundings";
 
 /** The server's clock does not wait, so neither does this one for long. */
@@ -133,9 +132,8 @@ export const World: FC<WorldProps> = ({
   const { combat } = dogfight;
   const { tier } = useQuality();
   const { particles: most } = amounts[tier];
-  const dome = useInstance(() => new SkyDome(), []);
   const surroundings = useSurroundings(dogfight.rules);
-  const { ground, sea, skies } = surroundings;
+  const { dome, ground, sea, skies } = surroundings;
   const particles = useInstance(() => new Particles(most), [most]);
   const wisps = useInstance(() => new Wisps(), []);
   const { missiles, motors } = useMissiles(tier);
@@ -159,8 +157,6 @@ export const World: FC<WorldProps> = ({
 
     if (isReplaying) theatre.place(camera, seconds);
     else seat.place(camera, seconds);
-    // In a replay the eye can be so far from the middle that it would see past it
-    dome.position.copy(camera.position);
     followSurroundings(surroundings, own.position, seconds, state);
     wisps.follow(own);
     particles.follow(own.position, seconds);

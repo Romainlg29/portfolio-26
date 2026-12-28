@@ -4,10 +4,13 @@ import type { GroundHeight } from "../combat/wreckOf";
 /** Of the picture's height, on a wide screen and on an upright one. */
 const WIDE_DEGREES = 52;
 const TALL_DEGREES = 72;
-/** Close behind it and a little over it, for what it flies at to be seen. */
-const CHASE = { behind: 9, up: 1.9 };
+/**
+ * Close behind it, over it and beside it: right behind it there would be nothing
+ * to see but its fire and its smoke.
+ */
+const CHASE = { behind: 6, aside: 3.4, up: 2.6 };
 /** Once it is gone: far enough for the fire to be in the picture. */
-const AFTER = { behind: 55, up: 10 };
+const AFTER = { behind: 55, aside: 12, up: 10 };
 const LOOKS_AHEAD_METERS = 60;
 /** How soon it follows a turn of the missile. */
 const FOLLOWS_SECONDS = 0.18;
@@ -15,6 +18,7 @@ const LOWEST_METERS = 3;
 
 const UP = new Vector3(0, 1, 0);
 const direction = new Vector3();
+const aside = new Vector3();
 const place = new Vector3();
 const target = new Vector3();
 
@@ -52,12 +56,14 @@ export class MissileCamera {
     middle: Vector3,
     seconds: number,
   ): void {
-    const { behind, up } = isOver ? AFTER : CHASE;
+    const { behind, aside: beside, up } = isOver ? AFTER : CHASE;
 
     if (!isOver || this._isNew) this._follow(velocity, seconds);
+    aside.crossVectors(this._along, UP).normalize();
     place
       .copy(position)
       .addScaledVector(this._along, -behind)
+      .addScaledVector(aside, beside)
       .addScaledVector(UP, up);
     place.y = Math.max(
       place.y,

@@ -350,6 +350,16 @@ describe("a missile that hits in a replay", () => {
     expect(replay.isHeld).toBe(true);
     expect(replay.subject.position).toEqual(replay.own.position);
   });
+
+  it("gives way to the jet that falls when another one hit it", () => {
+    const { replay } = open();
+
+    replay.seek(flown.seconds - 0.5);
+    replay.followMissile(999);
+    play(replay, 1);
+
+    expect(useFlightReplay.getState().followed).toBe("own");
+  });
 });
 
 describe("a recording that is opened", () => {

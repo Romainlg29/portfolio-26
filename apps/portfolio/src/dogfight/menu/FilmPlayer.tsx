@@ -9,6 +9,7 @@ import {
 import { describeOpponent } from "./flightWords";
 import { FilmBar } from "./FilmBar";
 import { FilmStage } from "./FilmStage";
+import { keepFocus } from "./keepFocus";
 import { useFilmKeys } from "./useFilmKeys";
 
 type FilmProps = { film: FlightReplay };
@@ -36,6 +37,7 @@ const Choice: FC<ChoiceProps> = ({
     title={title}
     aria-keyshortcuts={shortcut}
     aria-pressed={isChosen}
+    onMouseDown={keepFocus}
     onClick={onChoose}
   >
     {children}

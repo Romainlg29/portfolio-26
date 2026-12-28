@@ -484,6 +484,10 @@ export class FlightReplay extends ReplayedFight implements Filmed {
     this._hasEnded = true;
     // The last hit is told after the last picture of it
     this._tellEvents(this._after);
+    // It was another one that ended the flight
+    if (this._isOnMissile && !this._tracked.hasHit && this._hasFall) {
+      this.follow(this._fallen.foe ? "foe" : "own");
+    }
     this._fall(this._fallen, this._listener.onFall);
   }
 

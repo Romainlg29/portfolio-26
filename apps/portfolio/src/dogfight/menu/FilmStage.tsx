@@ -1,15 +1,10 @@
-import {
-  type FC,
-  type MouseEvent,
-  useCallback,
-  useEffect,
-  useRef,
-} from "react";
+import { type FC, useCallback, useEffect, useRef } from "react";
 import { useInstance } from "@aeronautic/core/react";
 import { type LabelName, MISSILE_LABELS } from "../replay/FilmLabels";
 import type { FlightReplay } from "../replay/FlightReplay";
 import { useFlightReplay } from "../replay/useFlightReplay";
 import { CameraDrag } from "./CameraDrag";
+import { keepFocus } from "./keepFocus";
 
 type FilmProps = { film: FlightReplay };
 
@@ -20,9 +15,6 @@ type LabelProps = FilmProps & {
   onChoose: () => void;
   children: string;
 };
-
-/** The keys of the page keep the focus, for the space bar to go on or wait. */
-const keepFocus = (event: MouseEvent): void => event.preventDefault();
 
 /** The keys below do the same, so nobody has to come by these. */
 const Label: FC<LabelProps> = ({ film, name, onChoose, children }) => {

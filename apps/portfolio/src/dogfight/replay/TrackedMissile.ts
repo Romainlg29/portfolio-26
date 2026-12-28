@@ -31,6 +31,10 @@ export class TrackedMissile implements Subject, ChasedMissile {
     return this.isOver && this._goneSeconds >= STAYS_SECONDS;
   }
 
+  get hasHit(): boolean {
+    return this._struck !== null;
+  }
+
   choose(id: number): void {
     this.id = id;
     this.size = MISSILE_SIZE;
