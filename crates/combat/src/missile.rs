@@ -4,7 +4,7 @@ use crate::air::{GRAVITY, relative_density};
 use crate::fight::Side;
 use crate::ground::Ground;
 use crate::jet::Jet;
-use crate::loadout::{Hardpoint, MissileKind};
+use crate::loadout::{MissileKind, Station};
 use crate::random::Random;
 use crate::sensors::is_within;
 use glam::Vec3;
@@ -103,14 +103,14 @@ pub enum Fate {
 }
 
 impl Missile {
-    pub fn launch(id: u32, kind: MissileKind, by: Side, jet: &Jet, from: Hardpoint) -> Self {
+    pub fn launch(id: u32, kind: MissileKind, by: Side, jet: &Jet, from: impl Into<Station>) -> Self {
         let down = jet.attitude * Vec3::NEG_Y;
 
         Self {
             id,
             kind,
             by,
-            position: jet.position + jet.attitude * from.place(),
+            position: jet.position + jet.attitude * from.into().place(),
             velocity: jet.velocity + down * EJECTED_METERS_PER_SECOND,
             is_drawn_off: false,
             is_guided: true,
@@ -220,6 +220,7 @@ pub fn nearest_pass(from: Vec3, to: Vec3, meters: f32) -> Option<Vec3> {
 mod tests {
     use super::*;
     use crate::jet::{Burden, Controls};
+    use crate::loadout::Hardpoint;
     use glam::Quat;
 
     const STEP: f32 = 1.0 / 60.0;

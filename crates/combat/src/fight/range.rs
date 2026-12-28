@@ -154,6 +154,7 @@ fn is_due(seconds: &mut f32, is_spent: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::loadout::LoadoutRequest;
 
     fn begun(has_targets: bool) -> Fight {
         let mut fight = Fight::range(Loadout::default(), has_targets, 1);
@@ -217,6 +218,22 @@ mod tests {
         assert_eq!((own.rounds, own.decoys), (gun::ROUNDS, DECOYS));
         assert!(own.loadout.has(MissileKind::ShortRange));
         assert_eq!(fight.view(Side::One).seconds, full);
+    }
+
+    #[test]
+    fn fills_up_a_rack_that_let_all_of_its_own_go() {
+        let request = r#"{ "assignment": { "left-wing-1": "aam_short_range_3" } }"#;
+        let racked: Loadout = serde_json::from_str::<LoadoutRequest>(request).unwrap().try_into().unwrap();
+        let mut fight = begun(false);
+        fight.range.as_mut().unwrap().loadout = racked.clone();
+        fight.combatants[0].loadout = racked.clone();
+
+        for _ in 0..3 {
+            assert!(fight.combatants[0].loadout.take(MissileKind::ShortRange).is_some());
+        }
+        assert!(!fight.combatants[0].loadout.has(MissileKind::ShortRange));
+        run(&mut fight, SECONDS_TO_REFILL + 0.1);
+        assert_eq!(fight.combatants[0].loadout.stores(), racked.stores());
     }
 
     #[test]

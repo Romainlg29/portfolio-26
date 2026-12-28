@@ -233,6 +233,7 @@ export class Combat {
     shownOwn.isFiring = this.isGunFiring;
     shownOwn.loadFactor = own.loadFactor;
     shownOwn.throttle = own.throttle;
+    if (view) shownOwn.wingStores = view.you.stores;
     shownFoe.isSeen = Boolean(view?.foe);
     if (!view?.foe) return;
 
@@ -320,7 +321,8 @@ export class Combat {
 
   /** Has the jet fly with what is left under its wings. */
   protected _hang(assignment: Loadout["assignment"]): void {
-    const stores = Object.keys(assignment).join(" ");
+    // A rack that lets one go still hangs there, and says so in its name
+    const stores = Object.entries(assignment).join(" ");
 
     if (stores === this._stores || !this._loadout) return;
 

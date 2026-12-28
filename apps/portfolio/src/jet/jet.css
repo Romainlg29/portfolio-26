@@ -131,8 +131,10 @@
   grid-template-columns: 1fr auto;
   gap: 6px;
   align-items: center;
-  width: 280px;
+  width: 380px;
+  max-height: calc(100dvh - 88px);
   padding: 14px;
+  overflow-y: auto;
   border: 1px solid #43484d;
   background: var(--screen);
   font-size: 15px;
@@ -159,6 +161,27 @@
   cursor: pointer;
 }
 
+.store-choice-row {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 6px;
+}
+
+.store-choice-row button:first-child {
+  flex: 1;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* A rack, beside the store it holds */
+.store-choice-row button + button {
+  flex: 0 0 64px;
+  flex-direction: column;
+  justify-content: center;
+  padding: 2px;
+  line-height: 1.2;
+}
+
 .store-choice .store-choice-close {
   grid-column: 2;
   border-color: transparent;
@@ -181,6 +204,11 @@
     bottom: 12px;
     left: 12px;
     width: auto;
+    max-height: calc(100dvh - 24px);
+  }
+
+  .store-choice-row button + button {
+    flex-basis: 54px;
   }
 }
 

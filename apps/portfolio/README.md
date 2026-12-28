@@ -147,6 +147,12 @@ the client: only the JSON it fetched is.
   React or three.js but for its zustand stores. It is saved in `jet-loadout` and
   read with care. `StoreRack` has room for a full load from the start, so a
   change makes no new mesh.
+- A store is a model of `stores.glb`; what hangs on a hardpoint is a load
+  (`loads.ts`): a store, or a rack of two or three of it, as `aam_short_range_3`.
+  Racks go under the wings only, and `rackGeometry` makes them, as the file has
+  none. `stationsOf` says where each store of one is, for `OtherStores` too. The
+  ids and masses are those of `crates/combat/src/loadout.rs`: `racks.test.ts`
+  asks `rules.wasm`.
 - Each engine is a model of its own (`TwinSpool`), turned a frame at a time by
   `turnEngines`. One lever, the flight's throttle, asks both; the nozzles, the
   flames, their light and the dials follow what each has spooled
@@ -393,7 +399,7 @@ it is ready, it holds the page still. So:
   Three lets go of one with its last user, just before the finer jet asks for it
   again. So that shaders are alike, all skeletons have room for the same number
   of bones (`joinToBones`) and all stores for as many of a kind
-  (`MOST_OF_A_KIND`).
+  (`MOST_OF_A_KIND`: a full rack on each pylon).
 - Few shaders are made. A number that differs between materials is a `uniform`,
   not a constant; every finish of the jet shares one set of nodes, which read
   the material being drawn (`JetMaterial`); a mesh without a texture reads a
@@ -522,7 +528,7 @@ README has the protocol.
 - A jet seen from outside is the same model as the pilot's own, as fine as the
   device takes, with its gear hidden. What it has under its wings and whether its
   bay stands open come with each view: the bay is opened by the model's own clip,
-  and `OtherStores` draws the stores.
+  and `OtherStores` draws the stores and the racks, with what is left on them.
 - Sounds outside come from their side of the pilot's head (`bearingOf`).
 - The land is the Gulf of Porto, in Corsica. Its heights come inside `rules.wasm`,
   so that what is drawn is what one flies into: `Rules.readGround` for all of it,

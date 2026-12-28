@@ -1,4 +1,5 @@
 import { Vector3 } from "three";
+import { countLeft } from "@/jet/hardpoints";
 import type { Combat, FlyingMissile } from "../combat/Combat";
 import { isFireHeld } from "../combat/isFireHeld";
 import { isLost, type Part, PARTS, wholenessOf } from "../combat/parts";
@@ -213,9 +214,7 @@ const paintStores = (
 ): void => {
   const { middleX, scale } = scope;
   const x = middleX + columnOffset(scope) + 37 * scale;
-  const count = Object.values(you.stores).filter(
-    (store) => store === you.weapon,
-  ).length;
+  const count = countLeft(you.stores, you.weapon);
   const rows: (readonly [string, boolean])[] = [
     [`${WEAPONS[you.weapon]} ${count}`, count === 0],
     [`GUN ${you.rounds}`, you.rounds === 0],

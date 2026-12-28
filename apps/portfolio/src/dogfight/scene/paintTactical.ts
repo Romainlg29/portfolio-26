@@ -1,5 +1,6 @@
 import { Quaternion, Vector3 } from "three";
 import { shades } from "@/consoles/theme";
+import { countEach } from "@/jet/hardpoints";
 import type { Combat } from "../combat/Combat";
 import { PARTS, WHOLE } from "../combat/parts";
 
@@ -138,11 +139,8 @@ const paintLoad = (
   if (!view) return;
 
   const { stores, weapon, rounds, decoys } = view.you;
-  const counts = new Map<string, number>();
+  const counts = countEach(stores);
 
-  for (const store of Object.values(stores)) {
-    counts.set(store, (counts.get(store) ?? 0) + 1);
-  }
   counts.set(weapon, counts.get(weapon) ?? 0);
 
   const rows = [

@@ -3,37 +3,61 @@ import {
   fittingAt,
   type HardpointId,
   hardpointOf,
-  type StoreKind,
-  storeOf,
+  type Load,
+  loadOf,
   useLoadout,
 } from "./hardpoints";
 import { useLabels } from "./hardpoints/useLabels";
 import { useJetSettings } from "./settings";
 
-const EMPTY_ROW = "none";
-
 const StoreOption: FC<{
   id: HardpointId;
-  kind: StoreKind | null;
+  load: Load | null;
   onChosen: () => void;
-}> = ({ id, kind, onChosen }) => {
+}> = ({ id, load, onChosen }) => {
+  const choice = load?.id ?? null;
   const isOn = useLoadout(
-    ({ assignment }) => (assignment[id] ?? null) === kind,
+    ({ assignment }) => (assignment[id] ?? null) === choice,
   );
   const assign = useLoadout((state) => state.assign);
   const hang = useCallback(() => {
-    assign(id, kind);
+    assign(id, choice);
     onChosen();
-  }, [assign, id, kind, onChosen]);
+  }, [assign, id, choice, onChosen]);
+
+  if (load === null) {
+    return (
+      <button type="button" aria-pressed={isOn} onClick={hang}>
+        Nothing
+      </button>
+    );
+  }
+
+  const { name, count, massKilograms } = load;
+  const mass = `${massKilograms.toLocaleString("en")} kg`;
 
   return (
-    <button type="button" aria-pressed={isOn} onClick={hang}>
-      {kind === null ? "Nothing" : storeOf(kind).name}
-      {kind !== null && (
-        <small>{storeOf(kind).massKilograms.toLocaleString("en")} kg</small>
-      )}
+    <button
+      type="button"
+      aria-pressed={isOn}
+      aria-label={`${name}, ${mass}`}
+      onClick={hang}
+    >
+      {count === 1 ? name : `×${count}`}
+      <small>{mass}</small>
     </button>
   );
+};
+
+/** What fits on a hardpoint, a row for each kind of store: alone, then racks. */
+const rowsAt = (id: HardpointId): readonly (readonly Load[])[] => {
+  const rows = new Map<string, Load[]>();
+
+  for (const load of fittingAt(id).map((fitting) => loadOf(fitting))) {
+    rows.set(load.kind, [...(rows.get(load.kind) ?? []), load]);
+  }
+
+  return [...rows.values()];
 };
 
 /** Gives the focus to the choice, and back to what it was on after it. */
@@ -102,13 +126,13 @@ const Choice: FC<{ id: HardpointId }> = ({ id }) => {
       <button type="button" className="store-choice-close" onClick={close}>
         Close
       </button>
-      {[null, ...fittingAt(id)].map((kind) => (
-        <StoreOption
-          key={kind ?? EMPTY_ROW}
-          id={id}
-          kind={kind}
-          onChosen={finish}
-        />
+      <StoreOption id={id} load={null} onChosen={finish} />
+      {rowsAt(id).map((row) => (
+        <div key={row[0]!.kind} className="store-choice-row">
+          {row.map((load) => (
+            <StoreOption key={load.id} id={id} load={load} onChosen={finish} />
+          ))}
+        </div>
       ))}
     </div>
   );

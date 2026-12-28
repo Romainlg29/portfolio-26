@@ -5,15 +5,11 @@ import {
   hardpointOf,
   hardpoints,
 } from "./hardpoints";
-import {
-  isStoreKind,
-  PYLON_MASS_KILOGRAMS,
-  type StoreKind,
-  storeOf,
-} from "./storeKinds";
+import { isLoadId, type Load, type LoadId, loadOf } from "./loads";
+import { PYLON_MASS_KILOGRAMS } from "./storeKinds";
 
 /** What hangs on each hardpoint. One that is not named is empty. */
-export type Assignment = Readonly<Partial<Record<HardpointId, StoreKind>>>;
+export type Assignment = Readonly<Partial<Record<HardpointId, LoadId>>>;
 
 export const EMPTY: Assignment = {};
 
@@ -21,38 +17,38 @@ export const EMPTY: Assignment = {};
 export const carriedBy = (
   assignment: Assignment,
   place?: HardpointPlace,
-): readonly { id: HardpointId; kind: StoreKind }[] =>
+): readonly { id: HardpointId; load: Load }[] =>
   hardpoints.flatMap((hardpoint) => {
-    const kind = assignment[hardpoint.id];
+    const load = assignment[hardpoint.id];
 
-    return kind === undefined || (place && hardpoint.place !== place)
+    return load === undefined || (place && hardpoint.place !== place)
       ? []
-      : [{ id: hardpoint.id, kind }];
+      : [{ id: hardpoint.id, load: loadOf(load) }];
   });
 
-/** Hangs a store on a hardpoint, or takes off what is there. */
+/** Hangs a load on a hardpoint, or takes off what is there. */
 export const assign = (
   assignment: Assignment,
   id: HardpointId,
-  kind: StoreKind | null,
+  load: LoadId | null,
 ): Assignment => {
   const { [id]: _before, ...others } = assignment;
 
-  if (kind === null) return others;
-  if (!fittingAt(id).includes(kind)) return assignment;
+  if (load === null) return others;
+  if (!fittingAt(id).includes(load)) return assignment;
 
-  return { ...others, [id]: kind };
+  return { ...others, [id]: load };
 };
 
-/** What comes after a store on a hardpoint, for one press to change it. */
+/** What comes after a load on a hardpoint, for one press to change it. */
 export const nextAt = (
   assignment: Assignment,
   id: HardpointId,
-): StoreKind | null => {
-  const kinds = fittingAt(id);
-  const kind = assignment[id];
+): LoadId | null => {
+  const fitting = fittingAt(id);
+  const load = assignment[id];
 
-  return kinds[kind === undefined ? 0 : kinds.indexOf(kind) + 1] ?? null;
+  return fitting[load === undefined ? 0 : fitting.indexOf(load) + 1] ?? null;
 };
 
 export const isSameAssignment = (left: Assignment, right: Assignment) =>
@@ -75,12 +71,13 @@ export const summarize = (assignment: Assignment, arePylonsFitted: boolean) => {
   const carried = carriedBy(assignment);
   const pylons = pylonsOf(assignment, arePylonsFitted);
   const storesKilograms = carried.reduce(
-    (sum, { kind }) => sum + storeOf(kind).massKilograms,
+    (sum, { load }) => sum + load.massKilograms,
     0,
   );
 
   return {
-    storeCount: carried.length,
+    /** Each one of a rack counted */
+    storeCount: carried.reduce((sum, { load }) => sum + load.count, 0),
     massKilograms: storesKilograms + pylons.length * PYLON_MASS_KILOGRAMS,
     /** Nothing under its wings: all it carries is inside */
     isStealth: pylons.length === 0,
@@ -95,9 +92,9 @@ export const readAssignment = (saved: unknown): Assignment => {
   let assignment = EMPTY;
 
   for (const { id } of hardpoints) {
-    const kind = entries.get(id);
+    const load = entries.get(id);
 
-    if (isStoreKind(kind)) assignment = assign(assignment, id, kind);
+    if (isLoadId(load)) assignment = assign(assignment, id, load);
   }
 
   return assignment;
@@ -105,9 +102,9 @@ export const readAssignment = (saved: unknown): Assignment => {
 
 /** What is on a hardpoint, in a word or two. */
 export const describeAt = (assignment: Assignment, id: HardpointId): string => {
-  const kind = assignment[id];
+  const load = assignment[id];
 
-  if (kind !== undefined) return storeOf(kind).name;
+  if (load !== undefined) return loadOf(load).name;
 
   return hardpointOf(id).place === "bay" ? "Empty" : "Clean";
 };
