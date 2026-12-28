@@ -399,18 +399,8 @@ export class VrHands implements InputDevice {
   ): void {
     const { combat } = this._options;
 
-    if (action === "touch") {
-      // A trigger that pressed a switch fires no shot
-      const hasPressed = onTouch(side, false);
-
-      if (side === "right") {
-        if (hasPressed) this._isTriggerFree = false;
-      } else if (!hasPressed && !hasBoard()) {
-        // The left trigger locks, when it is on nothing of the cockpit, and no
-        // menu is up for it to press
-        combat.act("lock");
-      }
-    } else if (action === "touchHeld") {
+    if (action === "touch") this._touch(side, onTouch);
+    else if (action === "touchHeld") {
       // Guards and the handle of the seat: never by the hand that shoots
       if (side === "left") onTouch(side, true);
     } else if (action === "showMissile") this._options.onShowMissile();
@@ -427,6 +417,20 @@ export class VrHands implements InputDevice {
 
         pulse(right, LAUNCH_PULSE.strength, LAUNCH_PULSE.milliseconds);
       }
+    }
+  }
+
+  /** A trigger, on a switch or on nothing. */
+  protected _touch(side: Side, onTouch: VrHandsOptions["onTouch"]): void {
+    const hasPressed = onTouch(side, false);
+
+    if (side === "right") {
+      // One that pressed a switch fires no shot
+      if (hasPressed) this._isTriggerFree = false;
+    } else if (!hasPressed && !hasBoard()) {
+      // The left one locks, when it is on nothing of the cockpit, and no menu
+      // is up for it to press
+      this._options.combat.act("lock");
     }
   }
 
