@@ -27,6 +27,7 @@ const EMPTY = {
   lines: [],
   alert: null,
   entries: [],
+  pilots: [],
   groups: [],
   listens: null,
   isCompact: false,

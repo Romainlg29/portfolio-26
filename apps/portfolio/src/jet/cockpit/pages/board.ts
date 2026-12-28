@@ -16,6 +16,7 @@ import {
   WORN_ROOM,
 } from "./boardLayout";
 import { LABEL } from "./lines";
+import { paintPilots } from "./paintPilots";
 
 const LARGEST_NAME = 13;
 /** With a value under it, a key needs this much of its height for each. */
@@ -126,7 +127,7 @@ export const paintWords = (
   room: Room,
 ): void => {
   const { scale = 1 } = room;
-  const { title, steps, hero, lines, labels, entries } = layOutBoard(
+  const { title, steps, hero, lines, labels, entries, pilots } = layOutBoard(
     board,
     room,
   );
@@ -156,6 +157,7 @@ export const paintWords = (
     painter.text(text.toUpperCase(), x, y, { ...LABEL, size: 10 * scale });
   }
   paintEntries(painter, entries, scale);
+  if (pilots) paintPilots(painter, board.pilots, pilots);
 };
 
 /** A board that has all of the screen. */
