@@ -1,13 +1,16 @@
 //! One fight as it runs: a task of its own that keeps the time, hands in what the
 //! pilots do, and tells them what they see.
+use crate::flights::Flown;
 use crate::hands::Hands;
 use crate::lobby::Lobby;
 use crate::protocol::{Mode, Opponent, ToPilot};
 use crate::rating::Score;
 use crate::records::{Pilot, PilotId, RankedResult, RatingChange};
 use combat::bot::Bot;
-use combat::fight::{ARENA_METERS, Fight, Outcome, STEP_SECONDS, STEPS_PER_SECOND, Side};
+use combat::fight::{ARENA_METERS, Fight, Outcome, Phase, STEP_SECONDS, STEPS_PER_SECOND, Side};
 use combat::jet::Controls;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, watch};
@@ -145,6 +148,8 @@ pub struct Arena {
     players: [Player; 2],
     commands: mpsc::Receiver<Command>,
     lobby: Lobby,
+    /// Not if somebody gave up before it began
+    has_flown: bool,
 }
 
 impl Arena {
@@ -161,7 +166,7 @@ impl Arena {
             contenders.map(|contender| Player { contender, away_since: None, hands: Hands::default() });
         let seats = Side::BOTH.map(|side| Seat { fight: id, mode, side, commands: sender.clone() });
 
-        (Self { id, mode, fight, players, commands, lobby }, seats)
+        (Self { id, mode, fight, players, commands, lobby, has_flown: false }, seats)
     }
 
     pub async fn run(mut self) {
@@ -173,17 +178,22 @@ impl Arena {
         let mut ticks = interval(Duration::from_secs_f32(STEP_SECONDS));
         ticks.set_missed_tick_behavior(MissedTickBehavior::Skip);
         let mut clock = Clock::new(Instant::now());
+        let lobby = self.lobby.clone();
+        let mut closed = pin!(lobby.closed());
 
         let outcome = loop {
-            tokio::select! {
-                Some(command) = self.commands.recv() => self.take(command),
+            let goes_on = tokio::select! {
+                () = &mut closed => false,
+                Some(command) = self.commands.recv() => self.survives(|arena| arena.take(command)),
                 _ = ticks.tick() => {
-                    self.mind_the_absent();
+                    let steps = clock.steps_due(Instant::now());
 
-                    for _ in 0..clock.steps_due(Instant::now()) {
-                        self.step();
-                    }
+                    self.survives(|arena| arena.go_on(steps))
                 }
+            };
+
+            if !goes_on {
+                return self.keep(None);
             }
 
             if let Some(outcome) = self.fight.outcome() {
@@ -200,6 +210,19 @@ impl Arena {
         self.players.iter().filter_map(Player::pilot_id).collect()
     }
 
+    /// False if something in there panicked, which must not lose what was flown.
+    fn survives(&mut self, act: impl FnOnce(&mut Self)) -> bool {
+        catch_unwind(AssertUnwindSafe(|| act(self))).is_ok()
+    }
+
+    fn go_on(&mut self, steps: u32) {
+        self.mind_the_absent();
+
+        for _ in 0..steps {
+            self.step();
+        }
+    }
+
     fn step(&mut self) {
         for (player, side) in self.players.iter_mut().zip(Side::BOTH) {
             match &mut player.contender {
@@ -212,6 +235,7 @@ impl Arena {
             }
         }
 
+        self.has_flown |= matches!(self.fight.phase(), Phase::Live { .. });
         self.fight.step();
         self.tell_events();
 
@@ -309,11 +333,7 @@ impl Arena {
     }
 
     async fn finish(self, outcome: Outcome) {
-        let score = match outcome.winner {
-            Some(Side::One) => Score::Won,
-            Some(Side::Two) => Score::Lost,
-            None => Score::Drawn,
-        };
+        let score = Score::of_first(outcome.winner);
         let changes = self.settle(outcome, score).await;
         // Before they hear of it, as the next thing they say may be that they want another
         self.lobby.close_fight(self.id, &self.pilot_ids());
@@ -326,6 +346,35 @@ impl Arena {
                 line.say(ToPilot::Ended { score, ending: outcome.ending, rating });
             }
         }
+
+        self.keep(Some(outcome));
+    }
+
+    /// Keeps what was flown, on a thread that may wait for a disk. Without an outcome the
+    /// fight was cut short. Nobody waits for it, and nothing depends on it.
+    fn keep(self, outcome: Option<Outcome>) {
+        if !self.has_flown {
+            return;
+        }
+
+        let Self { mode, fight, players, lobby, .. } = self;
+        let flown = Flown {
+            mode,
+            pilots: players.each_ref().map(Player::pilot_id),
+            callsigns: players.each_ref().map(|player| player.as_opponent().callsign),
+            score: Score::of_first(outcome.and_then(|outcome| outcome.winner)),
+            ending: outcome.map(|outcome| outcome.ending),
+            seconds: fight.steps() / STEPS_PER_SECOND,
+            is_uploaded: false,
+        };
+
+        tokio::task::spawn_blocking(move || {
+            let Some(recording) = fight.recording() else { return };
+
+            if let Err(error) = lobby.records().keep_flight(&flown, &recording) {
+                tracing::error!(%error, "a flight was not kept");
+            }
+        });
     }
 
     async fn settle(&self, outcome: Outcome, score: Score) -> Option<[RatingChange; 2]> {

@@ -1,30 +1,45 @@
 //! What anybody may ask without a socket: `/health` and, under `/v1`, who flies.
+use crate::flights::{FlightError, FlightId, PastFlight};
 use crate::lobby::{Lobby, Presence};
 use crate::records::{PastFight, Pilot, PilotId, RecordsError};
 use crate::session;
-use axum::extract::{Path, Query, State};
+use crate::upload::{self, upload};
+use axum::body::Body;
+use axum::extract::{DefaultBodyLimit, Path, Query, State};
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{any, get};
+use axum::routing::{any, get, post};
 use axum::{Json, Router};
+use futures_util::stream;
 use serde::{Deserialize, Serialize};
+use std::io;
+use tokio::fs::File;
+use tokio::io::AsyncReadExt;
 use tower_http::cors::CorsLayer;
 use tower_http::set_header::SetResponseHeaderLayer;
 
 const MOST_ON_LEADERBOARD: u32 = 100;
 const USUALLY_ON_LEADERBOARD: u32 = 20;
+/// Bytes of a flight in memory at a time, for each that is fetched.
+const CHUNK: usize = 64 * 1024;
 
 pub fn router(lobby: Lobby) -> Router {
-    let cors = CorsLayer::new().allow_origin(lobby.guard().origins()).allow_methods([Method::GET]);
+    let cors = CorsLayer::new()
+        .allow_origin(lobby.guard().origins())
+        .allow_methods([Method::GET, Method::POST])
+        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE]);
     let answers = Router::new()
         .route("/status", get(status))
         .route("/leaderboard", get(leaderboard))
         .route("/pilots/{id}", get(pilot))
-        .layer(cors)
-        .layer(SetResponseHeaderLayer::overriding(
+        .route("/pilots/{id}/flights", get(flights))
+        .route("/flights/{id}", get(flight))
+        .layer(SetResponseHeaderLayer::if_not_present(
             header::CACHE_CONTROL,
             HeaderValue::from_static("public, max-age=5"),
-        ));
+        ))
+        .route("/flights", post(upload).layer(DefaultBodyLimit::max(upload::LARGEST)))
+        .layer(cors);
 
     Router::new()
         .route("/health", get(|| async { "airborne" }))
@@ -41,6 +56,17 @@ impl IntoResponse for RecordsError {
         tracing::error!(error = %self);
 
         StatusCode::SERVICE_UNAVAILABLE.into_response()
+    }
+}
+
+impl IntoResponse for FlightError {
+    fn into_response(self) -> Response {
+        tracing::error!(error = %self);
+
+        match self {
+            Self::Full => StatusCode::INSUFFICIENT_STORAGE.into_response(),
+            Self::Records(_) | Self::Disk(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        }
     }
 }
 
@@ -77,4 +103,36 @@ async fn pilot(State(lobby): State<Lobby>, Path(id): Path<PilotId>) -> Result<Re
     let recent_fights = lobby.records().recent_fights(id).await?;
 
     Ok(Json(Profile { pilot, recent_fights }).into_response())
+}
+
+/// None for a pilot nobody knows, as for one who has not flown.
+async fn flights(
+    State(lobby): State<Lobby>,
+    Path(id): Path<PilotId>,
+) -> Result<Json<Vec<PastFlight>>, RecordsError> {
+    Ok(Json(lobby.records().flights_of(id).await?))
+}
+
+/// A flight never changes, so whoever has it need not ask again.
+async fn flight(State(lobby): State<Lobby>, Path(id): Path<FlightId>) -> Result<Response, FlightError> {
+    let Some((file, bytes)) = lobby.records().open_flight(id).await? else {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    };
+    let headers = [
+        (header::CONTENT_TYPE, HeaderValue::from_static("application/octet-stream")),
+        (header::CONTENT_LENGTH, bytes.into()),
+        (header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=31536000, immutable")),
+    ];
+
+    Ok((headers, bit_by_bit(file)).into_response())
+}
+
+/// Many who fetch slowly would otherwise fill the memory with whole files.
+fn bit_by_bit(file: File) -> Body {
+    Body::from_stream(stream::try_unfold(file, async |mut file| {
+        let mut chunk = Vec::with_capacity(CHUNK);
+        let read = file.read_buf(&mut chunk).await?;
+
+        Ok::<_, io::Error>((read > 0).then_some((chunk, file)))
+    }))
 }

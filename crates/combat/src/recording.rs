@@ -25,6 +25,8 @@ const VERSION: u8 = 1;
 const STEPS_TO_FRAME: u32 = 4;
 /// A range has no end, but its recording has: twenty minutes of flight.
 const MOST_FRAMES: u32 = 20 * 60 * 15;
+/// More than both pilots can do in that time. A file with more was made up.
+const MOST_INPUTS: usize = 400_000;
 
 /// What a flight begins from, and how it went.
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -556,6 +558,10 @@ fn read_inputs(mut reader: Reader) -> Option<Vec<(u32, Side, Input)>> {
             *Input::PLAIN.get(tag >> 1)?
         };
 
+        if inputs.len() >= MOST_INPUTS {
+            return None;
+        }
+
         inputs.push((last.step, side, input));
     }
 
@@ -567,6 +573,10 @@ fn read_frames(mut reader: Reader) -> Option<Vec<Frame>> {
     let (mut step, mut jets) = (0u32, [[0; NUMBERS]; 2]);
 
     while !reader.0.is_empty() {
+        if frames.len() >= MOST_FRAMES as usize {
+            return None;
+        }
+
         step = step.checked_add(reader.number()?)?;
         jets.iter_mut().try_for_each(|jet| reader.changes(jet))?;
         let mut missiles = Vec::new();
@@ -738,5 +748,17 @@ mod tests {
         for length in (0..whole.len()).step_by(whole.len() / 50) {
             assert!(Recording::read(&whole[..length]).is_none(), "{length}");
         }
+    }
+
+    #[test]
+    fn refuses_more_than_anybody_could_have_flown() {
+        // A frame in which nothing changes: its step, a mask for every eight numbers, no missile
+        let still = vec![0; 1 + 2 * NUMBERS.div_ceil(8) + 1];
+        let most = still.repeat(MOST_FRAMES as usize);
+
+        assert_eq!(read_frames(Reader(&most)).unwrap().len(), MOST_FRAMES as usize);
+        assert!(read_frames(Reader(&[most, still].concat())).is_none());
+        assert!(read_inputs(Reader(&[0; 2 * MOST_INPUTS])).is_some());
+        assert!(read_inputs(Reader(&[0; 2 * (MOST_INPUTS + 1)])).is_none());
     }
 }

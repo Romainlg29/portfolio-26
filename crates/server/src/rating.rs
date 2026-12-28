@@ -1,6 +1,7 @@
 //! How good a pilot is: Glicko-2, <http://www.glicko.net/glicko/glicko2.pdf>. Beside
 //! the rating it keeps how sure that is, so a newcomer finds their place in a few
 //! fights, and somebody who was away for months is no longer taken at their word.
+use combat::fight::Side;
 use serde::Serialize;
 use std::f64::consts::PI;
 
@@ -40,6 +41,15 @@ pub enum Score {
 }
 
 impl Score {
+    /// For the first of the two, by who has won if anybody has.
+    pub fn of_first(winner: Option<Side>) -> Self {
+        match winner {
+            Some(Side::One) => Self::Won,
+            Some(Side::Two) => Self::Lost,
+            None => Self::Drawn,
+        }
+    }
+
     fn points(self) -> f64 {
         match self {
             Self::Won => 1.0,

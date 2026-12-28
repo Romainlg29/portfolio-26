@@ -19,7 +19,7 @@ const SILENCE: Duration = Duration::from_secs(12);
 /// A page out of sight may only say something once a minute.
 const LONG_SILENCE: Duration = Duration::from_secs(90);
 const LONGEST_MESSAGE: usize = 2048;
-const LONGEST_TOKEN: usize = 64;
+pub const LONGEST_TOKEN: usize = 64;
 /// Messages a second. A page sends its controls sixty times at most.
 const MOST_MESSAGES: u32 = 100;
 /// Nothing that is merely late sends this many.

@@ -171,7 +171,29 @@ engine, the right engine and the nose are, from 1 to 0. Both have `surfaces`: el
 they pitch and as they roll, split rudders and air brake, each a share of its travel. One's
 own has `fuelKilograms` too.
 
-Without a socket: `/v1/status`, `/v1/leaderboard?limit=`, `/v1/pilots/{id}`, `/health`.
+Without a socket: `/v1/status`, `/v1/leaderboard?limit=`, `/v1/pilots/{id}`, `/health`,
+and the recordings below.
+
+## Recordings
+
+Every fight that got off the ground is kept, to show it again and to teach bots. Also one
+that was cut short, whose `ending` is then null. None is ever deleted.
+
+- **The file** (`recording.rs`) has all that both pilots did, step by step, so `fly_again`
+  flies the same fight to the last bit, and fifteen frames a second, which can be shown
+  under any later rules. `RULES` in its header says which rules it was flown by: only the
+  same fly it again. Some 200 kB a minute, and 20 minutes at most.
+- **The server** keeps `flights/<id>.flight` in `DATA_DIR`, and who flew it in the table
+  `flights` of `pilots.db`.
+- **A page** flies training by itself. It keeps the last flights in the browser, and sends
+  them in for a pilot whom the server knows. The server believes them no further than that
+  pilot's own list. All of them together may take up 5 GB.
+
+| Address                            | What for                                                             |
+| ---------------------------------- | -------------------------------------------------------------------- |
+| `GET /v1/pilots/{id}/flights`      | A pilot's last 50                                                    |
+| `GET /v1/flights/{id}`             | A recording                                                          |
+| `POST /v1/flights?opponent=<name>` | Sends one in, 6 MB at most, with `Authorization: Bearer <the token>` |
 
 ## Hosting
 
@@ -184,7 +206,7 @@ HTTPS, and nothing else outside.
 | ----------------- | ---------------------------------------------------------------------- |
 | `ALLOWED_ORIGINS` | The sites whose pages may connect, with commas between them            |
 | `PORT`            | 8080 in the container, 8788 without one                                |
-| `DATA_DIR`        | Where `pilots.db` is. Losing it loses all ratings and who gets notices |
+| `DATA_DIR`        | Where `pilots.db` and the recordings are. Losing it loses all of them  |
 
 Measured with 200 pilots in 100 fights at once: a fifth of one processor core, 16 MB of
 memory, and 14 kB a second to each pilot.

@@ -2,6 +2,7 @@
 pub mod api;
 mod arena;
 mod callsign;
+pub mod flights;
 pub mod guard;
 mod hands;
 pub mod lobby;
@@ -13,3 +14,4 @@ mod rating;
 pub mod records;
 mod session;
 mod stakes;
+mod upload;
