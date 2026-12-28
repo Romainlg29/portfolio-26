@@ -123,9 +123,9 @@ const paintGates = (
     {
       x: spot.x,
       y:
-        spot.y -
-        scope.pixelsOff(Math.atan(radiusMeters / toGate.length())) -
-        12 * scope.scale,
+        spot.y +
+        scope.pixelsOff(Math.atan(radiusMeters / toGate.length())) +
+        16 * scope.scale,
     },
     { size: 12, ink: "bright", align: "center" },
   );
