@@ -1,4 +1,5 @@
 import * as z from "zod/mini";
+import { FULL_FUEL_KILOGRAMS } from "@/jet/fuel";
 import { FIRES, LEAKS, NO_DAMAGE, SYSTEMS, WHOLE } from "../combat/parts";
 
 /** What the combat server and a page say to each other: `crates/README.md`. */
@@ -19,9 +20,6 @@ const motion = {
     [0, 0, 0, 0],
   ),
 };
-
-/** What a jet takes off with, where the server does not say. */
-const FULL_FUEL_KILOGRAMS = 3000;
 
 const missileKind = z.enum(["aam_long_range", "aam_short_range"]);
 const side = z.enum(["one", "two"]);
@@ -63,7 +61,7 @@ const ownJet = z.object({
   rates: vector,
   loadFactor: z.number(),
   angleOfAttackRadians: z.number(),
-  /** What is left in its tanks */
+  /** What is left in its tanks: an older server does not say */
   fuelKilograms: z._default(z.number(), FULL_FUEL_KILOGRAMS),
   /** The number of the last controls that went into it */
   acknowledged: z.number(),
