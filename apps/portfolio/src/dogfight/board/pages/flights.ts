@@ -1,14 +1,20 @@
+import type { PictureName } from "@/deck/board";
 import type { Dogfight } from "../../combat/Dogfight";
 import type { ListedFlight } from "../../flights/flight";
 import {
-  describeLength,
   describeMoment,
   describeOpponent,
   describeScore,
+  isAlone,
 } from "../../menu/flightWords";
 import { useFlightReplay } from "../../replay/useFlightReplay";
 import { watchFlight } from "../../replay/watchFlight";
-import { type LiveKey, partOf, type ReadPage } from "../liveBoard";
+import {
+  type LiveKey,
+  type LivePage,
+  partOf,
+  type ReadPage,
+} from "../liveBoard";
 import { type FlightList, useBoard } from "../useBoard";
 
 export const CANNOT_SHOW = "This flight cannot be shown.";
@@ -22,32 +28,37 @@ export const watchKey = (
   press: () => void watchFlight(dogfight, flight),
 });
 
+/** How it went, and nothing of that for a flight that was only left. */
+const pictureOf = ({ opponent, score, ending }: ListedFlight): PictureName => {
+  if (isAlone(opponent)) return "playground";
+
+  return ending === null || score === null ? "leave" : score;
+};
+
 const flightKey = (dogfight: Dogfight, flight: ListedFlight): LiveKey => {
   const { isLoading, press } = watchKey(dogfight, flight);
   const opponent = describeOpponent(flight.opponent);
   const moment = describeMoment(flight.endedAt);
   const score = describeScore(flight);
+  // A flight alone is neither won nor lost
+  const told = isAlone(flight.opponent) ? moment : `${score}, ${moment}`;
 
   return {
     id: `flight-${flight.key}`,
-    name: opponent,
-    value: isLoading
-      ? "Loading"
-      : `${score} ${describeLength(flight.seconds)}, ${moment}`,
-    spoken: `Replay: ${opponent}, ${score}, ${moment}`,
+    name: isAlone(flight.opponent) ? opponent : flight.opponent,
+    picture: pictureOf(flight),
+    note: isLoading ? "Loading" : told,
+    spoken: `Replay: ${opponent}, ${told}`,
     press,
   };
 };
 
-const readLines = ({ flights, isPartial }: FlightList): readonly string[] => {
-  if (flights === null) return ["Looking for your flights."];
+const readNone = ({ flights }: FlightList): LivePage["hero"] => {
+  if (flights === null) return { picture: "search", text: "One moment" };
 
-  return [
-    flights.length > 0
-      ? "Press a flight to see it again."
-      : "Your flights are kept here once you have flown.",
-    ...(isPartial ? ["The server does not say which flights it has."] : []),
-  ];
+  return flights.length === 0
+    ? { picture: "playground", text: "None yet" }
+    : null;
 };
 
 /** What was flown before, to be seen again from its start to its end. */
@@ -59,14 +70,15 @@ export const readFlights: ReadPage = ({ dogfight, isCompact }) => {
 
   return {
     title: "Your flights",
-    lines: readLines(list),
+    hero: readNone(list),
+    lines: list.isPartial ? ["The server did not send its flights."] : [],
     alert: flights.some(({ key }) => key === failed) ? CANNOT_SHOW : null,
+    tabs: pager,
     groups: [
       {
-        columns: isCompact ? 1 : 3,
+        columns: isCompact ? 2 : 3,
         keys: shown.map((flight) => flightKey(dogfight, flight)),
       },
-      { columns: isCompact ? 2 : 6, keys: pager },
     ],
   };
 };

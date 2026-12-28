@@ -69,6 +69,7 @@ const readHome = (): Board => {
     lines: [],
     alert: null,
     entries: [],
+    pilots: [],
     groups: [{ columns: cards.length, keys: cards }],
     listens: null,
     isCompact: false,

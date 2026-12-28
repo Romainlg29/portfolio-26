@@ -740,13 +740,17 @@ At first it is as below. The mouse's buttons and its wheel are free.
 | Night view                | N                              | ←, held                |
 | Thermal view              | Alt and N                      | ←, held once more      |
 | Helmet marks              | I                              | →, held                |
+| Lock, by the helmet       | P or the middle button         | Right stick, a tap     |
 | Look at the other jet     | V                              | Y                      |
 | Watch your missile        | O                              | Y, held                |
 | Look ahead                | B, or a double click           |                        |
 | Menu                      | Escape                         | Start                  |
 
+A lock takes what a sensor has inside the circle on the visor, round where the
+head is turned, and keeps it while the sensor does (`crates/README.md`).
+
 On a screen that is touched there are a stick, a lever and keys for the gun,
-missile, chaff, flares and looking at the other jet. All else is behind "More":
+missile, lock, chaff, flares and looking at the other jet. All else is behind "More":
 the helmet's views, radar, the other missile, the angle limiter, fullscreen and
 the menu (`MoreDrawer`). A drag elsewhere pulls the picture along, up and down as
 sideways, as in the hangar's cockpit. On a phone's screen the display writes less
@@ -784,8 +788,8 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 | The cockpit's switches, screens | Bring a controller to one, and pull its trigger          |
 
 - A button that does a second thing when held does its first as it is let go of,
-  but X and A, whose flares and missile cannot wait. The left trigger is left for locking by the
-  helmet.
+  but X and A, whose flares and missile cannot wait. The left trigger locks by
+  the helmet, or drops the lock, when its hand is on nothing of the cockpit.
 - A guard, what it covers and the handle of the seat answer only to the left
   trigger held on them: a shot by the gun's hand can neither eject nor safe the
   master arm.

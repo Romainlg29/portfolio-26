@@ -111,6 +111,7 @@ export class HeadUpDisplay {
 
     // Before a head it is round, and wider than the visor
     if (!this._worn) strain.paint(scope);
+    if (strain.isBlind) return;
     this._flicker.advance(seconds);
     if (!this._isCalm) {
       scope.context.globalAlpha = this._flicker.strengthOf(

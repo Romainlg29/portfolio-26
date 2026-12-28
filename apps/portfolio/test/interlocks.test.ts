@@ -172,11 +172,10 @@ describe("the pages in the hangar", () => {
     }
   });
 
-  it("say it on the radar's, the tactical, the stores' and the checklist's", () => {
+  it("say it on the radar's, the tactical and the stores'", () => {
     expect(wordsOn("radar")).toContain("RADIATE INHIBITED");
     expect(wordsOn("tactical")).toContain("STBY");
     expect(wordsOn("stores")).toContain("RELEASE INHIBITED");
-    expect(wordsOn("checklist")).toContain("RADAR STBY");
     expect(wordsOn("infrared")).toContain("LASER SAFE");
   });
 });

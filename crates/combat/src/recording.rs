@@ -83,13 +83,20 @@ mod as_text {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Input {
     Ready,
-    Control { number: u32, controls: Controls },
+    Control {
+        number: u32,
+        controls: Controls,
+    },
     LetGo,
     SwitchWeapon,
     Launch,
     ReleaseDecoy,
     ReleaseChaff,
     SwitchRadar,
+    /// The head's direction, in `Controls::STEPS`, and all zero for none
+    HelmetLock {
+        look: [i32; 3],
+    },
     Forfeit,
 }
 
@@ -105,6 +112,8 @@ impl Input {
         Self::Forfeit,
     ];
     const CONTROL: usize = Self::PLAIN.len();
+    /// After the controls, so that what was recorded before there was one still reads
+    const HELMET_LOCK: usize = Self::CONTROL + 1;
 }
 
 /// Position, velocity, attitude, rates, throttle, load, angle, surfaces, fuel, health,
@@ -150,7 +159,8 @@ const IS_BAY_OPEN: i32 = 2;
 const HAS_SHORT_RANGE_CHOSEN: i32 = 4;
 const IS_THERE: i32 = 8;
 const IS_RADAR_ON: i32 = 16;
-/// After the flags, how spent the pilot is, in hundredths. Files from before pilots grew
+/// After the flags, how spent the pilot is, in hundredths, and over a hundred while they
+/// are out. Files from before pilots grew
 /// tired have none there, which says that they are rested.
 const SPENT_AT: usize = 5;
 
@@ -255,7 +265,10 @@ impl Recorder {
             return;
         }
 
-        let kind = Input::PLAIN.iter().position(|plain| *plain == input).unwrap_or(Input::CONTROL);
+        let kind = match input {
+            Input::HelmetLock { .. } => Input::HELMET_LOCK,
+            _ => Input::PLAIN.iter().position(|plain| *plain == input).unwrap_or(Input::CONTROL),
+        };
         write(&mut self.inputs, step - self.last_input.step);
         self.inputs.push((kind << 1 | side as usize) as u8);
         self.last_input.step = step;
@@ -265,6 +278,9 @@ impl Recorder {
             write(&mut self.inputs, number.wrapping_sub(last.numbers[side as usize]));
             last.numbers[side as usize] = number;
             write_changes(&mut self.inputs, &mut last.controls[side as usize], &whole(&controls));
+        }
+        if let Input::HelmetLock { look } = input {
+            look.into_iter().for_each(|part| write(&mut self.inputs, fold(part)));
         }
     }
 
@@ -560,7 +576,7 @@ impl Shown {
             load_factor: self.load_factor,
             angle_of_attack_radians: self.angle_of_attack_radians,
             fuel_kilograms: self.fuel_kilograms,
-            stamina: 1.0 - (self.flags >> SPENT_AT).clamp(0, 100) as f32 / 100.0,
+            stamina: 1.0 - (self.flags >> SPENT_AT).clamp(0, 200) as f32 / 100.0,
             acknowledged: 0,
             health: self.health,
             airframe: self.airframe,
@@ -576,6 +592,9 @@ impl Shown {
             },
             is_bay_open: self.flags & IS_BAY_OPEN != 0,
             lock: 0.0,
+            lock_on: None,
+            launch_refusal: None,
+            helmet_radians: 0.0,
             is_firing: self.flags & IS_FIRING != 0,
             is_tracked: false,
             seconds_outside: 0.0,
@@ -650,6 +669,14 @@ fn read_inputs(mut reader: Reader) -> Option<Vec<(u32, Side, Input)>> {
             reader.changes(controls)?;
 
             Input::Control { number: *number, controls: from_whole(*controls) }
+        } else if tag >> 1 == Input::HELMET_LOCK {
+            let mut look = [0; 3];
+
+            for part in &mut look {
+                *part = unfold(reader.number()?);
+            }
+
+            Input::HelmetLock { look }
         } else {
             *Input::PLAIN.get(tag >> 1)?
         };
@@ -879,7 +906,7 @@ mod tests {
         assert!((last.you.fuel_kilograms - jet.fuel_kilograms).abs() < 1.0);
         for index in 0..recording.frames() {
             let you = recording.view(index, Side::Two).unwrap().you;
-            assert!((0.0..=1.0).contains(&you.stamina), "{}", you.stamina);
+            assert!((-1.0..=1.0).contains(&you.stamina), "{}", you.stamina);
         }
         assert!((last.you.stamina - jet.stamina).abs() < 0.01, "{} {}", last.you.stamina, jet.stamina);
         for (side, combatant) in Side::BOTH.into_iter().zip(&fight.combatants) {

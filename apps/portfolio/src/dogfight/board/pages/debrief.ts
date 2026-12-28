@@ -48,7 +48,7 @@ const watchKeys = (dogfight: Dogfight): readonly LiveKey[] => {
   return [
     {
       id: "watch-flown",
-      name: isLoading ? "Loading" : "Watch the whole flight",
+      name: isLoading ? "Loading" : "Watch it again",
       press,
     },
   ];
@@ -63,7 +63,7 @@ export const readDebrief: ReadPage = ({ dogfight, isWorn }) => {
   const { failed } = useFlightReplay.getState();
   const back: LiveKey = {
     id: "back",
-    name: "Back to the menu",
+    name: "Menu",
     press: () => dogfight.returnToLobby(),
   };
 
@@ -86,12 +86,12 @@ export const readDebrief: ReadPage = ({ dogfight, isWorn }) => {
       ...(isAlone && downed > 0 ? [describeDowned(downed)] : []),
       ...(rating
         ? [
-            `Your rating went from ${Math.round(rating.before)} to ${Math.round(rating.after)}.`,
+            `Rating ${Math.round(rating.before)}, now ${Math.round(rating.after)}.`,
           ]
         : []),
       ...(isUnranked
         ? [
-            "Only a few fights a day count between the same two pilots, or on one network. This one was past that, so no rating changed.",
+            "Unrated: too many fights today between the same two pilots or on one network.",
           ]
         : []),
     ],

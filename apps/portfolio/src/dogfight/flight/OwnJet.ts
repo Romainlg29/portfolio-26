@@ -72,6 +72,11 @@ export class OwnJet {
     this._rules = rules;
   }
 
+  /** Whether the pilot has fainted: nobody flies then. */
+  get isPilotOut(): boolean {
+    return this.stamina < 0;
+  }
+
   /** The number of the last controls that were flown. */
   get number(): number {
     return this._number;

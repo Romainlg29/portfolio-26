@@ -198,6 +198,14 @@ describe("a controller", () => {
     expect(actions).toEqual(["seeThrough", "nextCamera", "helmetMarks"]);
   });
 
+  it("locks by a tap on the right stick, and not by a zoom held", () => {
+    const { actions, hold } = create();
+
+    hold(11, 0.2);
+    hold(11, 2);
+    expect(actions).toEqual(["lock"]);
+  });
+
   it("does at once what a button has no second thing for", () => {
     const { actions, hold } = create();
 

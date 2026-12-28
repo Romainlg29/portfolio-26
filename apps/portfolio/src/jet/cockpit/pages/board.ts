@@ -1,6 +1,7 @@
 import type { Painter } from "@/consoles";
 import type { Board, BoardKey, BoardProgress } from "@/deck/board";
 import { paintTile, type Tile } from "../tile";
+import { paintCaps } from "./paintCaps";
 import { paintCard } from "./paintCard";
 import { paintPicture } from "./pictures/paintPicture";
 import {
@@ -16,6 +17,7 @@ import {
   WORN_ROOM,
 } from "./boardLayout";
 import { LABEL } from "./lines";
+import { paintPilots } from "./paintPilots";
 
 const LARGEST_NAME = 13;
 /** With a value under it, a key needs this much of its height for each. */
@@ -39,9 +41,18 @@ export const roomOf = ({ isCompact, isSideways, isWorn }: Board): Room => {
 };
 
 const lookOf = (key: BoardKey, isWorn: boolean): Tile["look"] => {
-  if (key.picture) return "card";
+  if (key.picture || key.caps) return "card";
 
   return key.isMain === true && !isWorn ? "alarm" : "plain";
+};
+
+const drawOf = (
+  { picture, note, level, caps }: BoardKey,
+  scale: number,
+): Tile["draw"] => {
+  if (picture) return paintCard({ picture, note, level, scale });
+
+  return caps && paintCaps(caps);
 };
 
 /** All of a board that can be pressed. */
@@ -55,7 +66,7 @@ export const boardTiles = (
     spoken: speakKey(key),
     box,
     // A card is a thing to read, and any other key a switch
-    text: key.picture ? key.name : key.name.toUpperCase(),
+    text: key.picture || key.caps ? key.name : key.name.toUpperCase(),
     value: key.value?.toUpperCase() ?? null,
     // In a headset the light of a bright key eats up its dark letters
     isOn:
@@ -66,14 +77,7 @@ export const boardTiles = (
       box.height * (key.value === undefined ? 0.6 : VALUE_SHARE),
     ),
     look: lookOf(key, board.isWorn),
-    draw:
-      key.picture &&
-      paintCard({
-        picture: key.picture,
-        note: key.note,
-        level: key.level,
-        scale: room.scale ?? 1,
-      }),
+    draw: drawOf(key, room.scale ?? 1),
     activate: () => press(key.id),
   }));
 
@@ -126,7 +130,7 @@ export const paintWords = (
   room: Room,
 ): void => {
   const { scale = 1 } = room;
-  const { title, steps, hero, lines, labels, entries } = layOutBoard(
+  const { title, steps, hero, lines, labels, entries, pilots } = layOutBoard(
     board,
     room,
   );
@@ -156,6 +160,7 @@ export const paintWords = (
     painter.text(text.toUpperCase(), x, y, { ...LABEL, size: 10 * scale });
   }
   paintEntries(painter, entries, scale);
+  if (pilots) paintPilots(painter, board.pilots, pilots);
 };
 
 /** A board that has all of the screen. */

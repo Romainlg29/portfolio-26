@@ -11,6 +11,7 @@ import { rainAt } from "../sky/airOf";
 import { Thunder } from "../sky/Thunder";
 import { type Alert, Annunciator } from "./Annunciator";
 import { bearingOf } from "./bearingOf";
+import { Breathing } from "./Breathing";
 import { type Burst, type Strike, STRIKES } from "./bursts";
 import { type Heard, heardOf, nearness } from "./heardOf";
 import { runningOf } from "./runningOf";
@@ -136,6 +137,9 @@ export class CockpitSound {
   protected readonly _otherSide: StereoPannerNode;
   /** The air that tears at what is broken */
   protected readonly _rumble: Voice;
+  /** The pilot's own, in the mask */
+  protected readonly _breath: Voice;
+  protected readonly _breathing = new Breathing();
   protected readonly _annunciator = new Annunciator();
   protected readonly _thunder = new Thunder();
   protected _followedAt = 0;
@@ -167,6 +171,10 @@ export class CockpitSound {
     this._rumble = new Voice(context, loops.deep, output, {
       type: "lowpass",
       hertz: 110,
+    });
+    this._breath = new Voice(context, loops.pink, output, {
+      type: "bandpass",
+      hertz: 900,
     });
     this._gun = new Voice(context, loops.pink, output, {
       type: "lowpass",
@@ -217,7 +225,10 @@ export class CockpitSound {
     const speedShare = Math.min(own.velocity.length() / LOUDEST_SPEED, 1.4);
     const load = Math.max(own.loadFactor - 1, 0);
     const isLive = view?.phase === "live";
+    const now = this._context.currentTime;
+    const seconds = now - this._followedAt;
 
+    this._followedAt = now;
     this._glide(this._output.gain, isHeard ? VOLUME : 0);
     this._run(combat);
     this._glide(
@@ -234,7 +245,8 @@ export class CockpitSound {
     this._glide(this._gun.level.gain, isGunFiring ? 1.1 : 0, 0.01);
     this._passBy(combat);
     this._sing(combat, isLive);
-    this._alert(combat, isHeard);
+    this._alert(combat, isHeard, seconds);
+    this._breathe(combat, isLive, seconds);
     if (isLive) this._roll(combat);
   }
 
@@ -329,12 +341,16 @@ export class CockpitSound {
     );
   }
 
-  /** The tones of the caution panel. */
-  protected _alert({ view }: Combat, isHeard: boolean): void {
-    const now = this._context.currentTime;
-    const seconds = now - this._followedAt;
+  /** The pilot's breath, which only a hard turn makes heard. */
+  protected _breathe({ own }: Combat, isLive: boolean, seconds: number): void {
+    const { level, hertz } = this._breathing.advance(own, seconds);
 
-    this._followedAt = now;
+    this._glide(this._breath.level.gain, isLive ? level : 0, 0.05);
+    this._glide(this._breath.filter.frequency, hertz, 0.05);
+  }
+
+  /** The tones of the caution panel. */
+  protected _alert({ view }: Combat, isHeard: boolean, seconds: number): void {
     if (view?.phase !== "live") {
       this._annunciator.reset();
 

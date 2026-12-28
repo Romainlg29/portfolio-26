@@ -134,6 +134,7 @@ export const readBoard = (context: BoardContext): LiveBoard => {
     lines: [],
     alert: null,
     entries: [],
+    pilots: [],
     listens: null,
     progress: null,
     hero: null,

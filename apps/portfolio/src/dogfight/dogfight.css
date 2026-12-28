@@ -541,8 +541,10 @@ a {
   background: rgb(141 255 164 / 35%);
 }
 
-/* At the edge's side: the place beside it is for the missile's view */
-.touch-key[data-action="lookAtFoe"] {
+/* At the edge's side, with the lock beside it. The missile's view, while there
+   is one, has the place above */
+.touch-key[data-action="lookAtFoe"],
+.touch-key[data-action="watchMissile"] {
   grid-column: 2;
 }
 
@@ -605,6 +607,11 @@ a {
 
   [data-leaning] .touch-key[data-action="lookAtFoe"] {
     grid-column: auto;
+  }
+
+  /* Over the gun's end of the row, so that no other key moves as it comes */
+  [data-leaning] .touch-key[data-action="watchMissile"] {
+    grid-column: 6;
   }
 }
 

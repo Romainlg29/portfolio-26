@@ -49,11 +49,12 @@ their `stamina`, and the page darkens the sight by it.
 - **The computer** keeps the wing under its stall and the load under 9 g. `isLimiterOff`
   lets the nose go past that, for a cobra or a turn on the nozzles. The wing then stalls,
   and the speed is gone. The load is still held, to 13 g instead of 9.
-- **The pilot:** has a `stamina` from 1 to 0. Six g cost nothing. Nine drain all of it in
-  some twelve seconds and thirteen in two, and pushing past -1.5 g does too. Under 0.35 the
-  pilot can pull less and less, down to 5.5 g. Level flight brings all of it back in fifteen
-  seconds. Bots grow tired by the same rule, ease off before they are spent, and never
-  switch the limiter off.
+- **The pilot:** has a `stamina` from 1 to 0. Five g cost nothing. More drains it, the
+  faster the more, and pushing past -1.5 g does too. As it runs low the pilot can pull less
+  and less, down to some 6 g. Who still pulls at 0 faints: for 2.5 seconds it is below 0,
+  nobody holds the stick or the trigger, and then they wake with 0.15. Level flight brings
+  all of it back in twenty seconds. Bots tire by the same rule, pull less the less they
+  have left, and never switch the limiter off.
 - **Fuel:** 3,000 kg, or 4,200 in BVR, and 950 more in each tank under a wing. It is part
   of the jet's mass. Reheat takes some three times as much as full dry thrust, a holed tank
   loses its share, and an empty jet glides.
@@ -84,6 +85,42 @@ their `stamina`, and the page darkens the sight by it.
   where jets meet, and every 100 m elsewhere. The map ends 120 km from there, for every
   battle (`MAP_METERS`). Jets, missiles and rounds end in it, and no sensor or
   missile sees through it: a ridge breaks a lock. `../tools/ground` makes `combat/ground`.
+
+## Locking
+
+A missile is only launched at a locked jet. There are two ways to a lock
+(`fight/lock.rs`), and `you.lockOn` in a view says which holds, by which sensor, and how far
+it has come.
+
+- **Boresight**, what there is without the helmet: the lock builds by itself while the
+  chosen missile could go from where the nose points: its sensor has the jet, within the
+  missile's range and within 0.6 rad (long range) or 0.9 rad (short) of the nose. It runs out
+  twice as fast as it builds once that is over.
+- **Helmet:** the pilot looks at the jet and presses `lock`. Whatever radar or infrared has
+  within 8° of the head's direction is taken (`helmetRadians`, the circle on the visor), and
+  held wherever the head and the nose go, for as long as one of the two has it. The same
+  press drops it. It goes by the chosen missile's sensor where that has the jet, and else by
+  the other, after the old lock has run out. A lock by one is of no use to the other: it
+  builds anew. A radar lock is heard by the other jet as `track`, one by heat is not.
+
+A helmet lock builds at any range and angle that the sensor covers. The launch does not:
+
+| Missile     | Nose's lock | Helmet's lock                                  |
+| ----------- | ----------- | ---------------------------------------------- |
+| Long range  | 0.6 rad     | 0.6 rad, as the radar has to carry it first    |
+| Short range | 0.9 rad     | 1.2 rad, within what its seeker turns to (1.3) |
+
+`you.launchRefusal` says why the chosen missile cannot go now, the first of `noMissile`,
+`fireHeld`, `noRadar` or `noHeat`, `tooClose`, `tooFar`, `offAxis`, `noLock`, `reloading`, and
+is left out when it can. `you.lock` counts up to 1 towards a launch as before, and stays 0
+for a helmet lock while the missile cannot get there, so that an older page says to shoot
+only when it can. Until the missile's sensor has the jet, the refusal is `noRadar` or `noHeat`
+and tells nothing of how far off or where it is.
+
+A page from before the helmet never sends `lock`, and has boresight as it always was. A
+server from before takes no notice of `lock`, and says nothing of `lockOn`: a page then has
+`helmetRadians` 0, and draws no circle. Bots go by the same: a veteran takes 1.5 s to look
+over at what its short range missile has off axis, an ace 0.7 s, a rookie only points.
 
 ## Two battles
 
@@ -160,7 +197,8 @@ the ground.
   fast enough. So the warning ends 0.4 s after the missile has passed. The page still draws it.
 - **Tracks:** all sensors make one track of a jet. When the last loses it, the track flies on
   as it was for 10 s, with no `sources` and a growing `ageSeconds`.
-- **Selected track:** `selectedTrackId` is the one a lock is being built or held on. There
+- **Selected track:** `selectedTrackId` is the one a lock is being built or held on, by the
+  helmet or the nose. There
   are only ever two jets in a fight, so there is nothing to select between, and no data link
   as there are no teams.
 - `foe` in a view is the jet itself, for the page to draw. It is `null` while only its
@@ -319,6 +357,7 @@ JSON over `/v1/play`. `protocol.rs` is the truth of it.
 | `ready`                                                                                    | It can show the fight, which begins 4 s after both can                                                                                              |
 | `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring, isLimiterOff }`        | One for each step that the page flies, sixty a second                                                                                               |
 | `switchWeapon`, `launch`, `releaseDecoy`, `releaseChaff`, `switchRadar`, `leave`, `rename` | `releaseDecoy` lets a flare go                                                                                                                      |
+| `lock { look }`                                                                            | The helmet lock, see "Locking". `look` is the head's direction `[x, y, z]`, or left out                                                             |
 | `subscribe { endpoint, frequency }`, `unsubscribe { endpoint }`                            | Notices, at that address of a push service, `eachTime`, `hourly` or `daily`                                                                         |
 | `here`                                                                                     | Once a minute, if there is nothing else, or it is cut off                                                                                           |
 
@@ -366,7 +405,9 @@ that was cut short, whose `ending` is then null. None is ever deleted.
   flies the same fight to the last bit, and fifteen frames a second, which can be shown
   under any later rules, with all that was damaged. Its header has what differed from the
   usual guns and missiles too. `RULES` in its header says which rules it was flown by: only the
-  same fly it again. Some 200 kB a minute, and 20 minutes at most.
+  same fly it again. Some 200 kB a minute, and 20 minutes at most. A press of the helmet lock
+  is one more kind of input: recordings from before it still read, and a server from before it
+  refuses one that has it, as no recording.
 - **The server** keeps `flights/<id>.flight` in `DATA_DIR`, and who flew it in the table
   `flights` of `pilots.db`.
 - **A page** flies training by itself. It keeps the last flights in the browser, and sends

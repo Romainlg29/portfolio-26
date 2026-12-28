@@ -6,6 +6,8 @@ import { useHelmet } from "@/dogfight/hud/useHelmet";
 import { FULL_THROTTLE, PilotInput } from "@/dogfight/input/PilotInput";
 import { reverseDepth, seeAll } from "@/dogfight/vr/eyes";
 import { VrHands } from "@/dogfight/vr/VrHands";
+import { useBoardOnScreen } from "@/jet/cockpit/boardOnScreen";
+import type { Board } from "@/deck/board";
 
 const FRAME_SECONDS = 1 / 72;
 const QUEST =
@@ -261,6 +263,28 @@ describe("a trigger by the cockpit", () => {
     right.press(TRIGGER);
     pass();
     expect(input.controls.isFiring).toBe(true);
+  });
+});
+
+describe("the left trigger on nothing of the cockpit", () => {
+  it("locks, and not while a menu is up", () => {
+    const { left, act, pass } = wearHeadset();
+    const pull = () => {
+      left.press(TRIGGER);
+      pass();
+      left.press(TRIGGER, 0);
+      pass();
+    };
+
+    pull();
+    expect(act.mock.calls).toEqual([["lock"]]);
+
+    act.mockClear();
+    // Only that there is one counts
+    useBoardOnScreen.setState({ board: {} as Board });
+    pull();
+    expect(act).not.toHaveBeenCalled();
+    useBoardOnScreen.setState(useBoardOnScreen.getInitialState());
   });
 });
 

@@ -33,6 +33,8 @@ export type FlyingMissile = {
   isBurning: boolean;
 };
 
+const look = new Vector3();
+
 /** The other one's surfaces are told of twenty times a second, and move on between. */
 const SURFACES_SECONDS = 0.05;
 const seenSurfaces = new Vector4();
@@ -101,10 +103,11 @@ export class Combat {
 
   /** Whether rounds leave the visitor's jet, which the page knows ahead of any word. */
   get isGunFiring(): boolean {
-    const { view, input } = this;
+    const { view, input, own } = this;
 
     return (
       view?.phase === "live" &&
+      !own.isPilotOut &&
       !isFireHeld(view) &&
       input.controls.isFiring &&
       view.you.rounds > 0
@@ -192,6 +195,7 @@ export class Combat {
     }
   }
 
+  /** `lock` takes what the head is turned to, or drops the helmet lock. */
   act(action: JetAction | "switchRadar"): void {
     if (action === "lookAtFoe") {
       this.head.isOnFoe = !this.head.isOnFoe;
@@ -203,6 +207,8 @@ export class Combat {
       const { controls } = this.input;
 
       controls.isLimiterOff = !controls.isLimiterOff;
+    } else if (action === "lock") {
+      this._line.send({ type: "lock", look: this._lookDirection() });
     } else if (action === "watchMissile") {
       this.missileWatch.toggle();
     } else if (action !== "launch" || !this.input.isSafe) {
@@ -273,6 +279,16 @@ export class Combat {
     this._watch(seconds);
     head.turn(input.demand, own.attitude, null, seconds);
     this._place();
+  }
+
+  /** Where the pilot's head points in the world, a unit vector. */
+  protected _lookDirection(): [number, number, number] {
+    look
+      .set(0, 0, -1)
+      .applyQuaternion(this.head.attitude)
+      .applyQuaternion(this.own.attitude);
+
+    return [look.x, look.y, look.z];
   }
 
   /**

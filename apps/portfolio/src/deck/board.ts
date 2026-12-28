@@ -46,7 +46,28 @@ export type PictureName =
   | "lookUpInverted"
   | "lookAsideNormal"
   | "lookAsideInverted"
-  | "center";
+  | "center"
+  | "plugged"
+  | "unplugged"
+  | "battery"
+  | "auxiliary"
+  | "master"
+  | "firstEngine"
+  | "secondEngine"
+  | "bothEngines"
+  | "throttle"
+  | "pointer"
+  | "positionLights"
+  | "beacons"
+  | "landingLights"
+  | "dimmer"
+  | "brighter"
+  | "map"
+  | "shield"
+  | "gauge"
+  | "bulb"
+  | "horizon"
+  | "reset";
 
 /** Something to be pressed. */
 export type BoardKey = {
@@ -58,6 +79,8 @@ export type BoardKey = {
   note?: string;
   /** How far something is turned up, from 0 to 1: a bar on a card */
   level?: number;
+  /** The keys of a keyboard that it is on, each drawn beside its name */
+  caps?: readonly string[];
   /** Under the name, for a key that says how something stands */
   value?: string;
   /** What a screen reader says, where the name is not enough */
@@ -82,6 +105,17 @@ export type BoardGroup = {
 /** A line of a table: a name at the left, and what there is to it at the right. */
 export type BoardEntry = { name: string; value: string; isOwn?: boolean };
 
+/** Somebody among those who fly best. */
+export type BoardPilot = {
+  /** From 1, or null for a visitor who is not among them */
+  place: number | null;
+  name: string;
+  wins: number;
+  losses: number;
+  rating: number;
+  isOwn?: boolean;
+};
+
 /** What a page is about, large: a picture, and a word or a code beside it. */
 export type BoardHero = { picture: PictureName; text: string };
 
@@ -100,6 +134,8 @@ export type Board = {
   /** A line that must not be missed */
   alert: string | null;
   entries: readonly BoardEntry[];
+  /** The best first */
+  pilots: readonly BoardPilot[];
   groups: readonly BoardGroup[];
   /** What it waits to hear of the keyboard: letters, or any key at all */
   listens: "letters" | "anything" | null;

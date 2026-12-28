@@ -35,7 +35,8 @@ export const BoardKeys: FC<{ board: Board; onPress: Press }> = ({
   board,
   onPress,
 }) => {
-  const { title, back, tabs, hero, lines, alert, entries, groups } = board;
+  const { title, back, tabs, hero, lines, alert, entries, pilots, groups } =
+    board;
 
   // Whatever had the focus may be gone with the page before
   useEffect(() => () => useCockpit.setState({ focusedTile: null }), []);
@@ -56,6 +57,12 @@ export const BoardKeys: FC<{ board: Board; onPress: Press }> = ({
         {entries.map(({ name, value }) => (
           <li key={name}>
             {name}: {value}
+          </li>
+        ))}
+        {pilots.map(({ place, name, wins, losses, rating }) => (
+          <li key={name}>
+            {place === null ? "You" : place}, {name}: {wins} won, {losses} lost,
+            rated {Math.round(rating)}
           </li>
         ))}
       </ul>

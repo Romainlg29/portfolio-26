@@ -1,29 +1,73 @@
 import { findRepository, type Project, projects } from "@/content";
 import { navigate, pagePath } from "@/router";
 import type { Paint } from "../Console";
-import type { Painter } from "../Painter";
+import type { Box, Painter } from "../Painter";
 import { layout } from "../theme";
 import { bodyBox, paintDetailFrame, paintFrame } from "./frame";
-import { openLink, paintRows, paintStars } from "./row";
+import { paintProjectPicture } from "./pictures";
+import { openLink, paintStars } from "./row";
 
-const rows = projects.map((project) => ({
-  id: `project:${project.slug}`,
-  title: project.name.toUpperCase(),
-  note: project.tagline,
-  aside: project.status,
-  stars: findRepository(project)?.stars,
-  activate: () => navigate(pagePath("projects", project.slug)),
-}));
+const CARD = { columns: 3, height: 304, gap: 14, inset: 16 } as const;
+const PICTURE_HEIGHT = 124;
+const TOP = layout.bodyY + 16;
+
+const boxAt = (painter: Painter, index: number): Box => {
+  const { columns, height, gap } = CARD;
+  const whole = painter.width - layout.margin * 2;
+  const width = (whole - gap * (columns - 1)) / columns;
+
+  return {
+    x: layout.margin + (index % columns) * (width + gap),
+    y: TOP + Math.floor(index / columns) * (height + gap),
+    width,
+    height,
+  };
+};
+
+/** One project: its picture, its name, what it is and how it stands. */
+const paintCard = (painter: Painter, project: Project, box: Box): void => {
+  const { slug, name, tagline, status } = project;
+  const id = `project:${slug}`;
+  const isActive = painter.isActive(id);
+  const x = box.x + CARD.inset;
+  const width = box.width - CARD.inset * 2;
+  const foot = box.y + box.height - 22;
+  const stars = findRepository(project)?.stars ?? 0;
+  const nameY = box.y + PICTURE_HEIGHT + 34;
+
+  painter.fillBox(box, "faint");
+  painter.outline(box, isActive ? "bright" : "line");
+  if (isActive) {
+    painter.fillBox({ ...box, y: box.y + box.height - 4, height: 4 }, "bright");
+  }
+  paintProjectPicture(painter, slug, {
+    x,
+    y: box.y + 14,
+    width,
+    height: PICTURE_HEIGHT,
+  });
+  painter.text(name, x, nameY, { size: 26, shade: "bright" });
+  painter.paragraph(tagline, { x, y: nameY + 20, width }, { size: 16 });
+  painter.text(status.toUpperCase(), x, foot, {
+    size: 13,
+    shade: "dim",
+    tracking: 2,
+  });
+  if (stars > 0) paintStars(painter, stars, x + width, foot);
+  painter.press(id, box, () => navigate(pagePath("projects", slug)));
+};
 
 export const paintProjects: Paint = (painter, scroll) => {
-  let height = 0;
+  const rows = Math.ceil(projects.length / CARD.columns);
 
   paintFrame(painter, "projects");
   painter.scrolled(bodyBox(painter), scroll, () => {
-    height = paintRows(painter, rows, layout.bodyY);
+    for (const [index, project] of projects.entries()) {
+      paintCard(painter, project, boxAt(painter, index));
+    }
   });
 
-  return height;
+  return TOP - layout.bodyY + rows * (CARD.height + CARD.gap);
 };
 
 const PART_HEIGHT = 40;
@@ -80,26 +124,39 @@ const paintLinks = (painter: Painter, project: Project, y: number): number => {
   return y + 46;
 };
 
-/** One project: what it is, its links and its parts. */
+const PICTURE = { width: 208, height: 130, gap: 24 } as const;
+
+/** What it is, beside its picture. The text version of the site has the rest. */
+const paintIntroduction = (
+  painter: Painter,
+  { slug, paragraphs }: Project,
+  y: number,
+): number => {
+  const { margin } = layout;
+  const { gap, ...size } = PICTURE;
+  const x = margin + size.width + gap;
+  const end = painter.paragraph(
+    paragraphs[0] ?? "",
+    { x, y, width: painter.width - margin - x },
+    { size: 18 },
+  );
+
+  paintProjectPicture(painter, slug, { x: margin, y, ...size });
+
+  return Math.max(end, y + size.height);
+};
+
+/** One project: its links, what it is and its parts. */
 export const paintProject =
   (project: Project): Paint =>
   (painter, scroll) => {
-    const start = layout.bodyY + 20;
-    const width = painter.width - layout.margin * 2;
-    let y = start;
+    let y = layout.bodyY + 20;
 
     paintDetailFrame(painter, "projects", project.name);
     painter.scrolled(bodyBox(painter), scroll, () => {
-      y = paintLinks(painter, project, y) + 26;
-      for (const paragraph of project.paragraphs) {
-        y =
-          painter.paragraph(
-            paragraph,
-            { x: layout.margin, y, width },
-            { size: 20 },
-          ) + 14;
-      }
-      y = paintParts(painter, project, y + 10) + 20;
+      y = paintLinks(painter, project, y) + 24;
+      y = paintIntroduction(painter, project, y);
+      y = paintParts(painter, project, y + 16) + 20;
     });
 
     return y - layout.bodyY;

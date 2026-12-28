@@ -5,7 +5,13 @@ const FIRE = 0;
 const ZOOM = 11;
 const YAW = { left: 4, right: 5 } as const;
 const LEVER = { less: 6, more: 7 } as const;
-type Button = { button: number; action: Action; held?: Action };
+type Button = {
+  button: number;
+  action: Action;
+  held?: Action;
+  /** Does its action only when let go of soon: holding it is something else */
+  isTap?: boolean;
+};
 
 /**
  * What each button does. One with a second thing to do, when it is held, does
@@ -18,6 +24,8 @@ const ACTIONS: readonly Button[] = [
   { button: 8, action: "toggleLimiter" },
   { button: 9, action: "openMenu" },
   { button: 10, action: "toggleBrake" },
+  // Held, it zooms
+  { button: ZOOM, action: "lock", isTap: true },
   { button: 12, action: "switchWeapon", held: "seeThrough" },
   { button: 13, action: "releaseChaff" },
   { button: 14, action: "nextPage", held: "nextCamera" },
@@ -91,26 +99,35 @@ export class Controller implements InputDevice {
   }
 
   /** @hot */
-  protected _down({ button, action, held }: Button, seconds: number): void {
+  protected _down(
+    { button, action, held, isTap }: Button,
+    seconds: number,
+  ): void {
     const before = this._pressed.get(button);
     const lasted = before === undefined ? 0 : before + seconds;
 
     this._pressed.set(button, lasted);
-    if (held === undefined) {
+    if (held === undefined && isTap !== true) {
       if (before === undefined) this._act(action);
-    } else if (lasted >= HELD_SECONDS && lasted - seconds < HELD_SECONDS) {
+    } else if (
+      held !== undefined &&
+      lasted >= HELD_SECONDS &&
+      lasted - seconds < HELD_SECONDS
+    ) {
       this._act(held);
     }
   }
 
   /** @hot */
-  protected _up({ button, action, held }: Button): void {
+  protected _up({ button, action, held, isTap }: Button): void {
     const lasted = this._pressed.get(button);
 
     if (lasted === undefined) return;
 
     this._pressed.delete(button);
-    if (held !== undefined && lasted < HELD_SECONDS) this._act(action);
+    const actsNow = held !== undefined || isTap === true;
+
+    if (actsNow && lasted < HELD_SECONDS) this._act(action);
   }
 
   /** @hot */

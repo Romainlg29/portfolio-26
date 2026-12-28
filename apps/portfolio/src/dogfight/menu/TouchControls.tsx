@@ -138,7 +138,7 @@ const Lever: FC<TouchProps> = ({ dogfight: { combat } }) => {
 
 type KeyProps = TouchProps & {
   name: string;
-  action: "launch" | "releaseDecoy" | "releaseChaff" | "lookAtFoe";
+  action: "launch" | "releaseDecoy" | "releaseChaff" | "lookAtFoe" | "lock";
 };
 
 const ActionKey: FC<KeyProps> = ({ dogfight, name, action }) => {
@@ -222,6 +222,7 @@ export const TouchControls: FC<TouchProps> = ({ dogfight }) => {
       <Lever dogfight={dogfight} />
       <div className="touch-keys">
         <WatchKey dogfight={dogfight} />
+        <ActionKey dogfight={dogfight} name="Lock" action="lock" />
         <ActionKey dogfight={dogfight} name="Look" action="lookAtFoe" />
         <ActionKey dogfight={dogfight} name="Chaff" action="releaseChaff" />
         <ActionKey dogfight={dogfight} name="Flares" action="releaseDecoy" />

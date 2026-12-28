@@ -14,6 +14,7 @@ use libm::{acosf, atan2f, cosf};
 use serde::{Deserialize, Serialize};
 
 mod beyond;
+mod helmet;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -32,6 +33,9 @@ struct Traits {
     seconds_between_launches: f32,
     /// How likely it is, each step with a missile near, to let a decoy go
     decoy_chance: f32,
+    /// How long it takes to turn its head and take with the helmet what is off its nose.
+    /// None for one who only points the jet
+    seconds_to_helmet_lock: Option<f32>,
     gun_meters: f32,
     /// How far beside its mark it fires already
     gun_radians: f32,
@@ -60,6 +64,7 @@ impl Skill {
                 steps_between_thoughts: 40,
                 seconds_between_launches: 14.0,
                 decoy_chance: 0.008,
+                seconds_to_helmet_lock: None,
                 gun_meters: 600.0,
                 gun_radians: 0.05,
                 moves: &[],
@@ -69,6 +74,7 @@ impl Skill {
                 steps_between_thoughts: 18,
                 seconds_between_launches: 8.0,
                 decoy_chance: 0.02,
+                seconds_to_helmet_lock: Some(1.5),
                 gun_meters: 800.0,
                 gun_radians: 0.03,
                 moves: &[Move::Break, Move::Dive],
@@ -78,6 +84,7 @@ impl Skill {
                 steps_between_thoughts: 6,
                 seconds_between_launches: 5.0,
                 decoy_chance: 0.05,
+                seconds_to_helmet_lock: Some(0.7),
                 gun_meters: 1_000.0,
                 gun_radians: 0.015,
                 moves: &[Move::Brake, Move::Break, Move::Dive, Move::YoYo],
@@ -165,9 +172,11 @@ const NEAR_EDGE_CRIPPLED_SHARE: f32 = 0.7;
 /// How much sooner a jet that climbs badly minds the ground.
 const CRIPPLED_CARE: f32 = 1.5;
 
-/// With less than this left of itself it stops to pull hard, up to when it has this much.
-const SPENT_STAMINA: f32 = 0.35;
-const FIT_STAMINA: f32 = 0.6;
+/// With this much left of itself it pulls as hard as it likes, and with this little no
+/// harder than it can rest at. In between, the less it has, the more it holds back.
+const PACED_STAMINA: [f32; 2] = [0.15, 0.8];
+/// The same with somebody behind it, or a missile: it gives nearly all, but never faints.
+const PRESSED_STAMINA: [f32; 2] = [0.1, 0.3];
 /// Some four and a half g, at which it rests.
 const RESTING_PITCH: f32 = 0.45;
 
@@ -201,10 +210,10 @@ pub struct Bot {
     course: Vec3,
     /// The move that it is in, if it is in one
     in_move: Option<Move>,
-    /// It has pulled too hard for too long, and eases off until it is fit again
-    is_resting: bool,
     steps_to_thought: u32,
     seconds_to_launch: f32,
+    /// How long it has had a jet off its nose that the helmet could take
+    seconds_looking: f32,
     /// Where it last saw the other one
     last_seen: Vec3,
     /// Whether it uses its gun and missiles: a target does not
@@ -220,9 +229,9 @@ impl Bot {
             random: Random::new(seed),
             course: Vec3::ZERO,
             in_move: None,
-            is_resting: false,
             steps_to_thought: 0,
             seconds_to_launch: 2.0,
+            seconds_looking: 0.0,
             last_seen: Vec3::Y * 4_000.0,
             is_armed: true,
         }
@@ -249,12 +258,12 @@ impl Bot {
         }
 
         self.steps_to_thought -= 1;
-        self.is_resting = view.you.stamina < if self.is_resting { FIT_STAMINA } else { SPENT_STAMINA };
         let mut controls = self.fly(&view);
         controls.is_firing &= self.is_armed;
         fight.control(self.side, view.step, controls);
 
         if self.is_armed {
+            self.use_helmet(&view, fight);
             self.use_missiles(&view, fight);
         }
 
@@ -345,10 +354,10 @@ impl Bot {
         } else {
             self.traits.most_pitch
         };
-        // Whoever is behind it, or a missile, does not wait for that
         let is_pressed = self.in_move == Some(Move::Break) || is_braking || self.is_hunted(view);
-        let most_pitch =
-            if self.is_resting && !is_pressed { most_pitch.min(RESTING_PITCH) } else { most_pitch };
+        let [spent, fit] = if is_pressed { PRESSED_STAMINA } else { PACED_STAMINA };
+        let freshness = ((view.you.stamina - spent) / (fit - spent)).clamp(0.0, 1.0);
+        let most_pitch = most_pitch.min(RESTING_PITCH + (1.0 - RESTING_PITCH) * freshness);
         let throttle = match () {
             // One engine alone has none to spare
             () if airframe.has_lost(Part::LeftEngine) || airframe.has_lost(Part::RightEngine) => {

@@ -3,21 +3,26 @@ import type { PictureName } from "@/deck/board";
 import type { Box } from "../../tile";
 import * as fights from "./fights";
 import * as jets from "./jet";
+import * as lights from "./lights";
 import * as others from "./people";
+import * as power from "./power";
+import * as screens from "./screens";
 import * as settings from "./settings";
 import * as skies from "./skies";
 
 /** What the pictures are drawn in, their middle at 0, 0. */
 const WIDTH = 160;
 const HEIGHT = 90;
-/** A setting is a sign, and as wide as it is high. */
+/** A sign is about as wide as it is high. */
 const SIGN_WIDTH = 104;
+
+const SIGNS = { ...settings, ...power, ...lights, ...screens };
 
 const PICTURES: Readonly<Record<PictureName, (painter: Painter) => void>> = {
   ...fights,
   ...jets,
   ...others,
-  ...settings,
+  ...SIGNS,
   ...skies,
 };
 
@@ -29,7 +34,7 @@ export const paintPicture = (
 ): void => {
   const { context } = painter;
   const scale = Math.min(
-    width / (picture in settings ? SIGN_WIDTH : WIDTH),
+    width / (picture in SIGNS ? SIGN_WIDTH : WIDTH),
     height / HEIGHT,
   );
 
