@@ -27,11 +27,12 @@ describe("the launch zone", () => {
   const launchAt = (meters: number | null, offNose = 0, sensors = BOTH) =>
     launchOf("aam_long_range", { meters, sensors, reach }, offNose);
 
-  it("says why a target cannot be locked", () => {
+  it("says why nothing can be launched at a target", () => {
     expect(launchAt(20_000).refusal).toBeNull();
-    expect(launchAt(900).refusal).toBe("TOO CLOSE");
+    expect(launchAt(500).refusal).toBe("TOO CLOSE");
     expect(launchAt(80_000).refusal).toBe("TOO FAR");
-    expect(launchAt(20_000, 1).refusal).toBe("OFF AXIS");
+    expect(launchAt(20_000, 1).refusal).toBeNull();
+    expect(launchAt(20_000, 1.1).refusal).toBe("OFF AXIS");
     expect(launchAt(20_000, 0, { radar: false, infrared: true }).refusal).toBe(
       "NO RADAR",
     );

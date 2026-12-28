@@ -78,7 +78,7 @@ impl Skill {
                 seconds_between_launches: 8.0,
                 decoy_chance: 0.02,
                 bears_fire: 0.7,
-                seconds_to_helmet_lock: Some(1.5),
+                seconds_to_helmet_lock: Some(2.3),
                 gun_meters: 800.0,
                 gun_radians: 0.03,
                 moves: &[Move::Break, Move::Dive],
@@ -89,7 +89,7 @@ impl Skill {
                 seconds_between_launches: 5.0,
                 decoy_chance: 0.05,
                 bears_fire: 0.4,
-                seconds_to_helmet_lock: Some(0.7),
+                seconds_to_helmet_lock: Some(1.5),
                 gun_meters: 1_000.0,
                 gun_radians: 0.015,
                 moves: &[Move::Brake, Move::Break, Move::Dive, Move::YoYo],
@@ -436,6 +436,7 @@ impl Bot {
             fight.switch_weapon(self.side);
         } else if !view.is_fire_held
             && view.you.lock >= 1.0
+            && helmet::is_aimed(view, foe)
             && self.seconds_to_launch <= 0.0
             && meters < fight.arms().traits(wanted).most_meters * habits.launches_within_share
         {
