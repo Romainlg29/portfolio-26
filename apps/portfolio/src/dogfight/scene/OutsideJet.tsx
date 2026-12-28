@@ -26,7 +26,6 @@ import { BAY_CLIP, type JetModel } from "@/jet/jetModels";
 import { SHUT, showParts } from "@/jet/visibleParts";
 import { useQuality } from "@/quality";
 import { useInstance } from "@aeronautic/core/react";
-import type { Combat } from "../combat/Combat";
 import {
   type Airframe as Parts,
   ENGINES,
@@ -34,12 +33,11 @@ import {
   wholenessOf,
 } from "../combat/parts";
 import type { ShownJet } from "../combat/ShownFight";
-import type { Theatre } from "../replay/Theatre";
+import type { InFull, Theatre } from "../replay/Theatre";
 import { OUTSIDE_JET } from "./compileHelmet";
 import { createFlight, writeFlight } from "./airspeed";
 import { loadOutsideJet } from "./breakableJet";
 import { Flares } from "./Flares";
-import { HeatGlint } from "./HeatGlint";
 import { HighTrails } from "./HighTrails";
 import { AT_ONCE } from "./frames";
 import { useNearness } from "./NearVolumesScope";
@@ -60,10 +58,7 @@ const BAY_RATE = 3;
 const OUT_OF_LIGHT = 0.2;
 
 /** Shows the jet as it flies, and opens its bay as it launches. */
-const Outside: FC<{ theatre: Theatre; who: "own" | "foe" }> = ({
-  theatre,
-  who,
-}) => {
+const Outside: FC<{ theatre: Theatre; who: InFull }> = ({ theatre, who }) => {
   const rig = useAirframe();
   const wasOpen = useRef(false);
 
@@ -73,7 +68,7 @@ const Outside: FC<{ theatre: Theatre; who: "own" | "foe" }> = ({
   }, [rig]);
 
   useFrame(() => {
-    const { isBayOpen, isSeen } = theatre.shown[who];
+    const { isBayOpen, isSeen } = theatre.jetOf(who);
 
     rig.setClip(BAY_CLIP, isSeen && isBayOpen ? 1 : 0, BAY_RATE);
 
@@ -165,16 +160,16 @@ const showEffect = (
   effect.timeScale = pace;
 };
 
-type OutsideJetProps = { combat: Combat; theatre: Theatre; who: "own" | "foe" };
+type OutsideJetProps = { theatre: Theatre; who: InFull };
 
 /** Bones and all: one model cannot be in two places. */
 const createCopy = (model: JetModel): Object3D => clone(model.scene);
 
 /**
- * A jet as others see it: the one that the visitor fights, and in a replay
- * their own.
+ * A jet as others see it: the nearest of those that the visitor fights, and in
+ * a replay their own. The rest are `FarJets`.
  */
-export const OutsideJet: FC<OutsideJetProps> = ({ combat, theatre, who }) => {
+export const OutsideJet: FC<OutsideJetProps> = ({ theatre, who }) => {
   const { finestJetLevel } = useQuality();
   const model = use(loadOutsideJet(finestJetLevel));
   const shapes = use(loadStoreShapes());
@@ -189,12 +184,12 @@ export const OutsideJet: FC<OutsideJetProps> = ({ combat, theatre, who }) => {
   useFrame(() => {
     const { current } = group;
     const { shown, isOutside, pace } = theatre;
-    const jet = shown[who];
+    const jet = theatre.jetOf(who);
 
     if (!current) return;
 
     // From the seat, their own jet is another model
-    const isShown = jet.isSeen && (who === "foe" || isOutside);
+    const isShown = jet.isSeen && (who === "nearest" || isOutside);
 
     current.visible = isShown;
     if (flames.current) testFlames(flames.current);
@@ -212,7 +207,11 @@ export const OutsideJet: FC<OutsideJetProps> = ({ combat, theatre, who }) => {
   useNearness(group, flames, vapour);
   useHeat(
     group,
-    useCallback(() => theatre.shown[who].throttle, [theatre, who]),
+    useCallback(() => theatre.jetOf(who).throttle, [theatre, who]),
+  );
+  const readAirframe = useCallback(
+    () => theatre.jetOf(who).airframe,
+    [theatre, who],
   );
 
   return (
@@ -222,7 +221,7 @@ export const OutsideJet: FC<OutsideJetProps> = ({ combat, theatre, who }) => {
           <primitive object={object} />
           <FlightControls throttles={throttles} />
           <Outside theatre={theatre} who={who} />
-          <ShownWings fight={theatre} who={who} />
+          <ShownWings readAirframe={readAirframe} />
           <Reheat ref={flames} flight={flight} throttles={throttles} />
         </Airframe>
         <primitive object={stores} />
@@ -234,8 +233,7 @@ export const OutsideJet: FC<OutsideJetProps> = ({ combat, theatre, who }) => {
           object={object}
         />
       </group>
-      <HeatGlint theatre={theatre} who={who} />
-      <Flares theatre={theatre} combat={combat} who={who} flight={flight} />
+      <Flares theatre={theatre} who={who} flight={flight} />
     </>
   );
 };

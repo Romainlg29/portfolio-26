@@ -7,6 +7,7 @@ import { isLit } from "./isLit";
 import { type Launch, launchOf, type LaunchZone } from "./launchZone";
 import { columnEdge, tapeY } from "./layout";
 import { lockWords, paintHelmetCircle, refusalWords } from "./paintLock";
+import { paintFriends } from "./paintFriends";
 import { paintOthers } from "./paintOthers";
 import type { Situation, Target, Warning } from "./readSituation";
 import type { Ink, Scope, Spot } from "./Scope";
@@ -476,7 +477,10 @@ export const paintFight = (scope: Scope, picture: FightPicture): void => {
   const { combat, view, situation, isMarking } = picture;
 
   paintHelmetCircle(scope, view);
-  if (isMarking) paintOthers(scope, situation.others);
+  if (isMarking) {
+    paintOthers(scope, situation.others);
+    paintFriends(scope, combat, view);
+  }
   if (situation.target) paintTarget(scope, situation.target, picture);
   if (isMarking) {
     for (const towards of situation.guided) {

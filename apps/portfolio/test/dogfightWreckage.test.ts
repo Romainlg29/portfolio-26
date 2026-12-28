@@ -71,7 +71,7 @@ describe("a jet that blows up in the air", () => {
       "foe leftWing",
       "foe rightWing",
     ]);
-    for (const { falling } of scene.wreckage.pieces.slice(4)) {
+    for (const { falling } of scene.wreckage.pieces.slice(4, 8)) {
       expect(
         falling.position.distanceTo(scene.shown.foe.position),
       ).toBeLessThan(9);

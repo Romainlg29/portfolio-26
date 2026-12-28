@@ -16,7 +16,9 @@ import { useEmbed } from "./useEmbed";
 
 const readStatus = (): FrameStatus => {
   const state = useDogfight.getState();
-  const { stage, isOnline, queue, inviteCode, refusal, pilot } = state;
+  const { stage, isOnline, queue, refusal, pilot, room } = state;
+  // A room is waited in by its code, as for a friend
+  const inviteCode = state.inviteCode ?? room?.code ?? null;
   const { isReady, held, board } = useEmbed.getState();
   // A fight flown in the page is lost with it until it has been seen
   const isUnmet =

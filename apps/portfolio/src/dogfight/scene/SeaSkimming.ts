@@ -1,5 +1,6 @@
 import { Group, Vector3 } from "three";
-import type { ShownFight, ShownJet } from "../combat/ShownFight";
+import { SEATS, type Who } from "../combat/seats";
+import { jetOf, type ShownFight, type ShownJet } from "../combat/ShownFight";
 import type { GroundHeight } from "../combat/wreckOf";
 import type { Amounts } from "./amounts";
 import { particleKinds } from "./kinds";
@@ -85,7 +86,9 @@ export class SeaSkimming extends Group {
   protected readonly _groundHeight: GroundHeight;
   protected readonly _sprayEveryMeters: number;
   protected readonly _wake: Wake;
-  protected readonly _tracks = { own: new Track(), foe: new Track() };
+  protected readonly _tracks = Object.fromEntries(
+    SEATS.map((who) => [who, new Track()]),
+  ) as Record<Who, Track>;
   protected _untilMist = 0;
 
   /** @param groundHeight Metres over the sea, at x and z: 0 on the sea */
@@ -105,20 +108,22 @@ export class SeaSkimming extends Group {
   /** The sea forgets: what is shown next is another moment. */
   forget(): void {
     this._wake.vanish();
-    this._tracks.own.isOn = false;
-    this._tracks.foe.isOn = false;
+    for (const who of SEATS) this._tracks[who].isOn = false;
   }
 
   /**
    * @param isFromSeat Whether the visitor sees it from under their own canopy
    * @hot
    */
-  follow({ own, foe }: ShownFight, seconds: number, isFromSeat: boolean): void {
+  follow(fight: ShownFight, seconds: number, isFromSeat: boolean): void {
+    const { own } = fight;
+
     this._wake.follow(own.position, seconds);
     if (seconds <= 0) return;
 
-    this._stir(this._tracks.own, own, seconds);
-    this._stir(this._tracks.foe, foe, seconds);
+    for (const who of SEATS) {
+      this._stir(this._tracks[who], jetOf(fight, who), seconds);
+    }
     if (isFromSeat && this._tracks.own.isOn) this._pass(own, seconds);
   }
 

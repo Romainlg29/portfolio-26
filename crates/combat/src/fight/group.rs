@@ -7,6 +7,8 @@ use std::cmp::Ordering;
 const GROUP_SECONDS: f32 = 600.0;
 /// Between two of a team when it begins. They pass those of the other one at half of it.
 const ABREAST_METERS: f32 = 1_600.0;
+/// How much higher each of more than two teams begins than the one beside it.
+const STEP_METERS: f32 = 300.0;
 
 /// Who comes into a fight among many.
 #[derive(Clone, Debug)]
@@ -72,6 +74,12 @@ impl TeamStanding {
     }
 }
 
+/// How much higher a team begins than the middle one. Two meet level, as in a duel, and more
+/// would all meet at the same spot.
+fn height(team: usize, count: usize) -> f32 {
+    if count > 2 { (team as f32 - (count - 1) as f32 / 2.0) * STEP_METERS } else { 0.0 }
+}
+
 impl Fight {
     /// Teams of any size. None for fewer than two teams, or more jets than there is room for.
     pub fn among(battle: Battle, entrants: Vec<Entrant>, seed: u64) -> Option<Self> {
@@ -101,6 +109,7 @@ impl Fight {
                 // All round the middle, and every nose towards it
                 let turn = Quat::from_rotation_y(team as f32 / order.len() as f32 * std::f32::consts::TAU);
                 combatant.jet.position.x += abreast(place) * ABREAST_METERS;
+                combatant.jet.position.y += height(team, order.len());
                 combatant.jet.position = turn * combatant.jet.position;
                 combatant.jet.velocity = turn * combatant.jet.velocity;
                 combatant.jet.attitude = turn;
@@ -115,7 +124,12 @@ impl Fight {
         fight.is_group = true;
 
         for side in fight.sides() {
-            if let Some(enemy) = fight.enemies(side).next() {
+            // Whoever is across from it, or all would go for the same one
+            let count = fight.combatants.len();
+            let across = Side::ALL[(side as usize + count / 2) % count];
+            let is_enemy = fight.enemies(side).any(|enemy| enemy == across);
+
+            if let Some(enemy) = is_enemy.then_some(across).or_else(|| fight.enemies(side).next()) {
                 fight.combatants[side as usize].target = enemy;
             }
         }
@@ -581,6 +595,30 @@ mod tests {
 
         assert!(after(&[0, 1, 2]) > 0.0);
         assert_eq!(after(&[0, 0, 2]), 0.0);
+    }
+
+    #[test]
+    fn each_begins_with_its_own_target_across_the_middle() {
+        for teams in [&[0, 1, 2, 3, 4, 5, 6, 7][..], &[0, 0, 0, 0, 1, 1, 1, 1]] {
+            let fight = among(teams);
+            let targets: std::collections::HashSet<usize> =
+                fight.sides().map(|side| fight.combatants[side as usize].target as usize).collect();
+
+            assert_eq!(targets.len(), teams.len(), "{teams:?}");
+        }
+    }
+
+    #[test]
+    fn fire_is_free_after_a_while_though_nobody_passes() {
+        let mut fight = begin(among(&[0, 1, 2]));
+
+        for (place, combatant) in fight.combatants.iter_mut().enumerate() {
+            combatant.jet.position.x = place as f32 * 20_000.0;
+        }
+        (0..19 * STEPS_PER_SECOND).for_each(|_| fight.step());
+        assert!(fight.is_fire_held());
+        (0..2 * STEPS_PER_SECOND).for_each(|_| fight.step());
+        assert!(!fight.is_fire_held());
     }
 
     #[test]

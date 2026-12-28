@@ -26,6 +26,8 @@ import { amounts } from "./scene/amounts";
 import { createDogfightRenderer } from "./scene/createDogfightRenderer";
 import { Theatre } from "./replay/Theatre";
 import { ClipCapture } from "./scene/ClipCapture";
+import { FarJets } from "./scene/FarJets";
+import { HeatGlints } from "./scene/HeatGlints";
 import { KeepsUp } from "./scene/KeepsUp";
 import { LooseParts } from "./scene/LooseParts";
 import { NearVolumesScope } from "./scene/NearVolumesScope";
@@ -79,19 +81,33 @@ const useStageMark = (): void => {
   }, [stage]);
 };
 
-/** The two jets, and what breaks off them. */
+/** Whose pieces are as fine as the jets that are drawn in full. */
+const FINE = ["own", "foe"] as const;
+
+/** All jets, and what breaks off them. */
 const Jets: FC<{
   dogfight: Dogfight;
   theatre: Theatre;
   display: HeadUpDisplay;
-}> = ({ dogfight, theatre, display }) => (
-  <>
-    <PilotJet dogfight={dogfight} theatre={theatre} display={display} />
-    <OutsideJet combat={dogfight.combat} theatre={theatre} who="foe" />
-    <OutsideJet combat={dogfight.combat} theatre={theatre} who="own" />
-    <LooseParts theatre={theatre} />
-  </>
-);
+}> = ({ dogfight, theatre, display }) => {
+  const { finestJetLevel } = useQuality();
+  const isAmongMany = useDogfight(({ players }) => players.length > 2);
+
+  return (
+    <>
+      <PilotJet dogfight={dogfight} theatre={theatre} display={display} />
+      <OutsideJet theatre={theatre} who="nearest" />
+      <OutsideJet theatre={theatre} who="own" />
+      <HeatGlints theatre={theatre} />
+      <LooseParts theatre={theatre} whose={FINE} level={finestJetLevel} />
+      {isAmongMany && (
+        <Suspense fallback={null}>
+          <FarJets theatre={theatre} />
+        </Suspense>
+      )}
+    </>
+  );
+};
 
 /** What is laid over the picture: the menu itself is on a screen in it. */
 const Laid: FC<{ dogfight: Dogfight; isReady: boolean }> = ({

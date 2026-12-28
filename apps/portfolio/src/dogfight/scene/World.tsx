@@ -1,12 +1,13 @@
 import { useFrame } from "@react-three/fiber";
 import { type FC, use, useEffect } from "react";
-import type { PerspectiveCamera } from "three";
+import { type PerspectiveCamera, Vector3 } from "three";
 import { useQuality } from "@/quality";
 import { isCalm } from "@/scene/isCalm";
 import { useInstance } from "@aeronautic/core/react";
 import { VisorLight } from "../boot/VisorLight";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
+import type { Other } from "../combat/seats";
 import type { Theatre } from "../replay/Theatre";
 import { CockpitGlass } from "../glass/CockpitGlass";
 import type { HeadUpDisplay } from "../hud/HeadUpDisplay";
@@ -14,7 +15,7 @@ import { FlightReady } from "./FlightReady";
 import { FIRST } from "./frames";
 import { loadStoreShapes } from "./storeShapes";
 import { followMissiles, useMissiles } from "./useMissiles";
-import { MissileCamera } from "./MissileCamera";
+import { BEHIND_JET, MissileCamera } from "./MissileCamera";
 import { Gusts } from "./Gusts";
 import { PilotCamera } from "./PilotCamera";
 import { LowPasses } from "./LowPasses";
@@ -39,9 +40,16 @@ const useSeat = (dogfight: Dogfight) =>
     () => {
       const pilot = new PilotCamera(dogfight.combat, isCalm());
       const gusts = new Gusts(dogfight.combat, isCalm());
-      const chase = new MissileCamera((x, z) =>
-        dogfight.rules.groundHeight(x, z),
-      );
+      const groundHeight = (x: number, z: number) =>
+        dogfight.rules.groundHeight(x, z);
+      const chase = new MissileCamera(groundHeight);
+      const beside = new MissileCamera(groundHeight, BEHIND_JET);
+      const watched = {
+        position: new Vector3(),
+        velocity: new Vector3(),
+        isOver: false,
+      };
+      let watchedSeat: Other | null = null;
       const { combat } = dogfight;
 
       return {
@@ -63,6 +71,22 @@ const useSeat = (dogfight: Dogfight) =>
           chase.cut();
           pilot.place(camera, seconds, eyeSeconds);
           gusts.shake(camera, seconds);
+        },
+        /**
+         * Looks after where the visitor's jet was lost, and then flies behind
+         * the one that they watch.
+         * @hot
+         */
+        spectate(camera: PerspectiveCamera, seconds: number): void {
+          const { own } = combat.shown;
+          const { watched: seat } = combat.spectator;
+
+          if (seat !== watchedSeat) beside.cut();
+          watchedSeat = seat;
+          watched.position.copy(own.position);
+          watched.velocity.copy(own.velocity);
+          watched.isOver = seat === null;
+          beside.place(camera, watched, own.position, seconds);
         },
         free: () => pilot.free(),
       };
@@ -92,7 +116,7 @@ export const World: FC<WorldProps> = ({
   const { dome, ground, sea, clouds, skies } = surroundings;
   const wisps = useInstance(() => new Wisps(), []);
   const missiles = useMissiles(tier, theatre, shapes);
-  const fires = useFires(tier, dogfight, theatre);
+  const fires = useFires(tier, theatre);
   const { particles } = fires;
   const seat = useSeat(dogfight);
 
@@ -113,7 +137,8 @@ export const World: FC<WorldProps> = ({
     const { shown, isReplaying } = theatre;
     const { own } = shown;
 
-    (isReplaying ? theatre : seat).place(camera, seconds, delta);
+    if (theatre.isSpectating) seat.spectate(camera, seconds);
+    else (isReplaying ? theatre : seat).place(camera, seconds, delta);
     followSurroundings(surroundings, theatre, seconds, state);
     wisps.follow(own);
     fires.advance(seconds, stage === "fight" || isReplaying);

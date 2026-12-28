@@ -192,7 +192,8 @@ rooms open one, see "Rooms".
   10 minutes at most. Then the team with the most jets left wins, and among those the one that
   has taken the least damage, for which a jet that is lost counts whole.
 - **The start:** the teams stand all round the middle, noses to it, those of one team abreast.
-  Where fire is held, the first two enemies who pass each other free it for all.
+  Where fire is held, the first two enemies who pass each other free it for all, or else the
+  first 20 seconds. Each begins with the jet across from it as its target, if that is an enemy.
 - **The target:** each pilot goes for one jet, and `foe`, the lock and every launch are about
   that one. `select { id }` takes another that there is a track of, and drops the lock. So
   does the helmet lock on another one in its circle. One is only chosen for the pilot while

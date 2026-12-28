@@ -68,6 +68,16 @@ export const particleKinds = {
     color: [2.6, 2.7, 2.9],
     glow: 0.5,
   },
+  /** A flare of a jet too far off for more */
+  farFlare: {
+    lifeSeconds: 3,
+    meters: 2.2,
+    growth: -0.5,
+    drag: 0.9,
+    lengthMeters: 0,
+    color: [14, 10, 6],
+    glow: 1,
+  },
   /** The first moment of a blast */
   flash: {
     lifeSeconds: 0.22,

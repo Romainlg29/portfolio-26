@@ -8,6 +8,8 @@ import { serverAddress } from "../serverAddress";
 import { useJustFlown } from "./useJustFlown";
 import { type FlightList, useBoard } from "./useBoard";
 
+const ROOMS_MILLISECONDS = 3000;
+
 /** The flights of this browser at once, and those of the server once it answers. */
 const useFlightList = ({ flights }: Dogfight): void => {
   const isOpen = useBoard((state) => state.page === "flights");
@@ -68,6 +70,22 @@ const useStandings = (): void => {
   }, [isOpen]);
 };
 
+/** Asks again and again who has a room open, for as long as that is looked at. */
+const useRooms = (dogfight: Dogfight): void => {
+  const isOpen = useBoard((state) => state.page === "rooms");
+  const isOnline = useDogfight((state) => state.isOnline === true);
+
+  useEffect(() => {
+    if (!isOpen || !isOnline) return;
+
+    dogfight.listRooms();
+
+    const timer = setInterval(() => dogfight.listRooms(), ROOMS_MILLISECONDS);
+
+    return () => clearInterval(timer);
+  }, [dogfight, isOpen, isOnline]);
+};
+
 const useFlown = (): void => {
   const flown = useJustFlown();
 
@@ -78,5 +96,6 @@ const useFlown = (): void => {
 export const useBoardData = (dogfight: Dogfight): void => {
   useFlightList(dogfight);
   useStandings();
+  useRooms(dogfight);
   useFlown();
 };

@@ -3,13 +3,14 @@ import { isCalm } from "@/scene/isCalm";
 import { isFilming } from "../clips/useClip";
 import type { Combat } from "../combat/Combat";
 import type { Dogfight } from "../combat/Dogfight";
-import type { ShownFight } from "../combat/ShownFight";
+import { jetOf, type ShownFight, type ShownJet } from "../combat/ShownFight";
 import type { Falling } from "../combat/Falling";
 import { type Fallen, fallenOf, isKill } from "../combat/fallenOf";
+import { OTHERS, SEATS, seatOf, type Who } from "../combat/seats";
 import { useDogfight } from "../combat/useDogfight";
-import { JETS, type Who, Wreckage } from "../combat/Wreckage";
+import { Wreckage } from "../combat/Wreckage";
 import { type GroundHeight, type Wreck, wreckOf } from "../combat/wreckOf";
-import type { FightEvent, Sky } from "../net/messages";
+import type { FightEvent, Side, Sky } from "../net/messages";
 import { STEP_SECONDS } from "../flight/OwnJet";
 import { isInVr } from "../vr/useVr";
 import type { FlightReplay } from "./FlightReplay";
@@ -26,11 +27,20 @@ const STARTS_AFTER_SECONDS = 2.2;
 const FEWEST_FRAMES = 45;
 /** The debrief is not kept waiting any longer. */
 const END_SEEN = { isEndSeen: true };
+/** Of the way to the jet drawn in full, how near another one takes its place. */
+const TAKES_OVER_SHARE = 0.7;
+/** A jet out of sight for longer is lost where nobody saw it. */
+const SEEN_BEFORE_SECONDS = 1;
+
+/** One of the two jets that are drawn in full from outside. */
+export type InFull = "own" | "nearest";
 
 export type TheatreListener = Partial<
   ReplayListener & {
     /** A piece of a jet comes down, on the ground or the sea. */
     onLand: (falling: Falling) => void;
+    /** Another jet than before is the nearest */
+    onNearest: () => void;
   }
 >;
 
@@ -61,6 +71,10 @@ export class Theatre {
   protected _untilReplay = 0;
   /** What went by for the visitor, while a replay is slower or waits */
   protected _handSeconds = 0;
+  /** Which of the others is drawn in full */
+  protected _nearest: Who = "foe";
+  /** How long each jet has been out of sight */
+  protected readonly _unseenSeconds = new Map<Who, number>();
   /** How fast time goes by in what is shown: slower in a replay, 0 while it waits */
   pace = 1;
 
@@ -87,7 +101,7 @@ export class Theatre {
       },
       onEvent: (event) => this._tell(event),
       onFall: (wreck, who) => {
-        this.wreckage.breakUp(who, this.shown[who]);
+        this.wreckage.breakUp(who, jetOf(this.shown, who));
         this._tellFall(wreck, who);
       },
     };
@@ -100,7 +114,18 @@ export class Theatre {
 
   /** Whether the picture is not from the visitor's seat. */
   get isOutside(): boolean {
-    return this.isReplaying || this._combat.ridden !== null;
+    return (
+      this.isReplaying || this._combat.ridden !== null || this.isSpectating
+    );
+  }
+
+  /** Whether the visitor is lost, and watches the others. Not behind a menu. */
+  get isSpectating(): boolean {
+    return (
+      !this.isReplaying &&
+      this._combat.isOut &&
+      !useDogfight.getState().isPaused
+    );
   }
 
   /** The sky over what is shown. */
@@ -126,6 +151,26 @@ export class Theatre {
 
   get shown(): ShownFight {
     return this._replaying ?? this._combat.shown;
+  }
+
+  /** The seat of a jet that is drawn in full. */
+  seatOf(inFull: InFull): Who {
+    return inFull === "own" ? "own" : this._nearest;
+  }
+
+  /** @hot */
+  jetOf(inFull: InFull): ShownJet {
+    return jetOf(this.shown, this.seatOf(inFull));
+  }
+
+  /**
+   * The seat of a side, as the events of what is shown name it. Those of a
+   * replay are told as if it was flown on the side of the last fight.
+   */
+  seatOfSide(side: Side): Who {
+    return this.isReplaying
+      ? seatOf(side, this._combat.side)
+      : this._combat.seatOf(side);
   }
 
   /**
@@ -155,7 +200,10 @@ export class Theatre {
         }
         if (result !== before.result) {
           this._untilReplay = STARTS_AFTER_SECONDS;
-          if (result) this._lose(fallenOf(result));
+          // Among many each is told of as it is lost
+          if (result && !this._combat.isAmongMany) {
+            this._lose(fallenOf(result));
+          }
         }
       }),
       this._film.listen({
@@ -186,11 +234,8 @@ export class Theatre {
   advance(camera: PerspectiveCamera, seconds: number): number {
     this._handSeconds = seconds;
     this.passedSeconds = this._advance(camera, seconds);
-    for (const who of JETS) {
-      const jet = this.shown[who];
-
-      if (jet.isSeen) this._rules.feelAir(jet, this, jet.position);
-    }
+    for (const who of SEATS) this._follow(who, this.passedSeconds);
+    this._findNearest();
     this.wreckage.advance(this.shown, this.passedSeconds);
 
     return this.passedSeconds;
@@ -204,7 +249,8 @@ export class Theatre {
     if (stage === "fight") {
       this._leave(camera);
       combat.advance(seconds);
-      if (combat.view?.phase === "live") {
+      // Only the end of a fight between two is shown again
+      if (combat.view?.phase === "live" && !combat.isAmongMany) {
         this._recording.add(combat.shown, seconds);
       }
 
@@ -278,6 +324,7 @@ export class Theatre {
   protected _tell(event: FightEvent): void {
     for (const listener of this._listeners) listener.onEvent?.(event);
     if (event.type === "targetDowned") this._loseFoe();
+    if (event.type === "downed") this._loseOne(this.seatOfSide(event.side));
   }
 
   protected _tellFall(wreck: Wreck, who: Who): void {
@@ -299,6 +346,60 @@ export class Theatre {
 
     this.wreckage.breakUp("foe", foe);
     this._tellFall(wreckOf(foe, this._groundHeight), "foe");
+  }
+
+  /** One is lost, and the others go on. */
+  protected _loseOne(who: Who): void {
+    const jet = jetOf(this.shown, who);
+
+    if ((this._unseenSeconds.get(who) ?? 0) > SEEN_BEFORE_SECONDS) return;
+
+    this.wreckage.breakUp(who, jet);
+    this._tellFall(wreckOf(jet, this._groundHeight), who);
+  }
+
+  /** @hot */
+  protected _follow(who: Who, seconds: number): void {
+    const jet = jetOf(this.shown, who);
+
+    if (jet.isSeen) {
+      this._unseenSeconds.set(who, 0);
+      this._rules.feelAir(jet, this, jet.position);
+    } else {
+      this._unseenSeconds.set(
+        who,
+        (this._unseenSeconds.get(who) ?? Infinity) + seconds,
+      );
+    }
+  }
+
+  /**
+   * Has the nearest jet be drawn in full. Two that are as near as each other do
+   * not take turns.
+   * @hot
+   */
+  protected _findNearest(): void {
+    const { shown } = this;
+    const { position } = shown.own;
+    const now = jetOf(shown, this._nearest);
+    let nearest = this._nearest;
+    let least = now.isSeen
+      ? now.position.distanceTo(position) * TAKES_OVER_SHARE
+      : Infinity;
+
+    for (const who of OTHERS) {
+      const jet = jetOf(shown, who);
+      const meters = jet.position.distanceTo(position);
+
+      if (who === this._nearest || !jet.isSeen || meters >= least) continue;
+
+      nearest = who;
+      least = meters;
+    }
+    if (nearest === this._nearest) return;
+
+    this._nearest = nearest;
+    for (const listener of this._listeners) listener.onNearest?.();
   }
 
   protected _cut(): void {
@@ -323,6 +424,7 @@ export class Theatre {
     return (
       this._recording.length >= FEWEST_FRAMES &&
       result !== null &&
+      !this._combat.isAmongMany &&
       isKill(result) &&
       !isCalm()
     );

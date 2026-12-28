@@ -5,12 +5,11 @@ import {
 } from "@aeronautic/countermeasures/react";
 import type { Flight } from "@aeronautic/core";
 import { useFrame } from "@react-three/fiber";
-import { type FC, useEffect, useRef } from "react";
+import { type FC, type RefObject, useEffect, useRef } from "react";
 import type { Group } from "three";
 import { useQuality } from "@/quality";
 import { isHeadset } from "@/quality/isHeadset";
-import type { Combat } from "../combat/Combat";
-import type { Theatre } from "../replay/Theatre";
+import type { InFull, Theatre } from "../replay/Theatre";
 import { isInVr } from "../vr/useVr";
 import { SUN_STRENGTH, useAirLight } from "./AirLight";
 import { AT_ONCE } from "./frames";
@@ -59,17 +58,41 @@ const showGlare = ({ glare, state }: CountermeasuresHandle): void => {
 };
 
 type FlaresProps = {
-  combat: Combat;
   theatre: Theatre;
-  who: "own" | "foe";
+  who: InFull;
   flight: Flight;
+};
+
+/** Lets the salvos of a jet go, and takes them away with the jet. */
+const useSalvos = (
+  flares: RefObject<CountermeasuresHandle | null>,
+  theatre: Theatre,
+  who: InFull,
+): void => {
+  useEffect(
+    () =>
+      theatre.listen({
+        onCut: () => flares.current?.clear(),
+        // They are those of the jet that it was before
+        onNearest: () => {
+          if (who === "nearest") flares.current?.clear();
+        },
+        onEvent: (event) => {
+          if (event.type !== "decoyReleased") return;
+          if (theatre.seatOfSide(event.by) !== theatre.seatOf(who)) return;
+
+          flares.current?.fire(SALVO);
+        },
+      }),
+    [flares, theatre, who],
+  );
 };
 
 /**
  * The flares that a jet lets go, by aeronautic. They are there from the
  * seat too, so they are not of its group.
  */
-export const Flares: FC<FlaresProps> = ({ combat, theatre, who, flight }) => {
+export const Flares: FC<FlaresProps> = ({ theatre, who, flight }) => {
   const { tier } = useQuality();
   const airLight = useAirLight();
   const group = useRef<Group>(null);
@@ -78,23 +101,10 @@ export const Flares: FC<FlaresProps> = ({ combat, theatre, who, flight }) => {
   const smoke = useFlareSmoke(tier, flight, theatre);
   const flames = useFlareFlames(QUALITY[tier].flares);
 
-  useEffect(
-    () =>
-      theatre.listen({
-        onCut: () => flares.current?.clear(),
-        onEvent: (event) => {
-          if (event.type !== "decoyReleased") return;
-          if ((event.by === combat.side) !== (who === "own")) return;
-
-          flares.current?.fire(SALVO);
-        },
-      }),
-    [combat, theatre, who],
-  );
-
+  useSalvos(flares, theatre, who);
   useFrame(() => {
     const { shown, pace } = theatre;
-    const { position, attitude, isSeen } = shown[who];
+    const { position, attitude, isSeen } = theatre.jetOf(who);
 
     // They are lost in the blast, whose light covers it
     if (wasSeen.current && !isSeen) flares.current?.clear();
@@ -103,7 +113,7 @@ export const Flares: FC<FlaresProps> = ({ combat, theatre, who, flight }) => {
     if (flares.current) {
       flares.current.timeScale = pace;
       showGlare(flares.current);
-      smoke.follow(flares.current, who, theatre);
+      smoke.follow(flares.current, theatre.seatOf(who), theatre);
       flames.follow(flares.current);
     }
     if (!group.current) return;

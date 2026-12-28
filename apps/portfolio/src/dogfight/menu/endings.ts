@@ -1,4 +1,4 @@
-import type { Ended } from "../net/messages";
+import type { Ended, Side, Standing } from "../net/messages";
 
 export const TITLES: Readonly<Record<Ended["score"], string>> = {
   won: "You won",
@@ -55,3 +55,48 @@ export const describeEnding = (
   isAlone && ending === "forfeited"
     ? "You stopped flying."
     : ENDINGS[ending][score];
+
+/** Among many the last side in the air wins, or the one with the least damage. */
+export const describeGroupEnding = (
+  { ending, score, standings }: Pick<Ended, "ending" | "score" | "standings">,
+  own: Side,
+): string => {
+  const fallen = standings?.find(({ side }) => side === own)?.fallen ?? null;
+  const isTimeUp = ending === "timeUp";
+
+  if (score === "won") {
+    return isTimeUp
+      ? "Time is up, and your side is in the best state."
+      : "No enemy is left in the air.";
+  }
+  if (score === "drawn") {
+    return isTimeUp
+      ? "Time is up, and nobody is ahead."
+      : "Nobody is left in the air.";
+  }
+  if (fallen) return ENDINGS[fallen].lost;
+
+  return isTimeUp
+    ? "Time is up, and another side is in a better state."
+    : ENDINGS[ending].lost;
+};
+
+const FATES: Readonly<Record<Ended["ending"], string>> = {
+  shotDown: "shot down",
+  crashed: "crashed",
+  collided: "collided",
+  leftArena: "flew off",
+  timeUp: "home",
+  forfeited: "gave up",
+};
+
+/** What one jet has done among many, in a few words. */
+export const describeStanding = ({
+  kills,
+  damageTaken,
+  fallen,
+}: Pick<Standing, "kills" | "damageTaken" | "fallen">): string =>
+  [
+    `${kills} ${kills === 1 ? "kill" : "kills"}`,
+    fallen ? FATES[fallen] : `${Math.round(damageTaken)}% damage`,
+  ].join(", ");

@@ -6,7 +6,7 @@ import {
 } from "../combat/ShownFight";
 import { Falling } from "../combat/Falling";
 import type { Fallen } from "../combat/fallenOf";
-import { JETS, type Who } from "../combat/Wreckage";
+import type { Who } from "../combat/seats";
 import { type GroundHeight, type Wreck, wreckOf } from "../combat/wreckOf";
 import type { FightEvent } from "../net/messages";
 import { glidePlace, type Moment } from "./glide";
@@ -22,6 +22,9 @@ export type ReplayListener = {
   /** Told while the jet is still as it was */
   onFall: (wreck: Wreck, who: Who) => void;
 };
+
+/** Only a fight between two is shown again. */
+const JETS = ["own", "foe"] as const;
 
 export const NOBODY: Fallen = { own: false, foe: false };
 
@@ -138,7 +141,7 @@ export class ReplayedFight implements ShownFight {
    * The picture goes on with what is left of a jet.
    * @hot
    */
-  protected _followBody(who: Who): void {
+  protected _followBody(who: (typeof JETS)[number]): void {
     this[who].position.copy(this._bodies[who].position);
     this[who].velocity.copy(this._bodies[who].velocity);
   }

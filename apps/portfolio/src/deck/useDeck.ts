@@ -17,6 +17,7 @@ import {
   type FrameStatus,
   type FrameView,
   type HangarMessage,
+  isInPage,
   writeWish,
 } from "./protocol";
 import { goToStep, stepKeyId, type Step, stepOn, useStep } from "./useStep";
@@ -200,8 +201,7 @@ export const typeOnBoard = (heard: Heard): void =>
  */
 export const waitsForServer = ({ asked, status }: Deck): boolean => {
   const wish = asked ?? status?.wish ?? null;
-  const isAgainstPeople =
-    wish !== null && wish.type !== "train" && wish.type !== "playground";
+  const isAgainstPeople = wish !== null && !isInPage(wish);
 
   return (
     isAgainstPeople &&

@@ -1,5 +1,6 @@
 import { HelmetBoot } from "../boot/HelmetBoot";
 import { ClipStudio } from "../clips/ClipStudio";
+import { isInPage } from "@/deck/protocol";
 import { useLoadout } from "@/jet/hardpoints";
 import type { Rules } from "../flight/Rules";
 import { Controller } from "../input/Controller";
@@ -122,8 +123,8 @@ export class Dogfight {
       refusal: null,
       queue: wish.type === "queue" ? { seconds: 0, pilotsWaiting: 0 } : null,
       inviteCode: null,
-      mode:
-        wish.type === "train" || wish.type === "playground" ? "training" : null,
+      room: null,
+      mode: isInPage(wish) ? "training" : null,
     });
     this._send(wish, loadout);
     // Training is on at once, so the press that asked for it gives the mouse
@@ -139,7 +140,22 @@ export class Dogfight {
   /** Looks for nobody any more. */
   cancel(): void {
     this._server?.send({ type: "cancel" });
-    useDogfight.setState({ queue: null, inviteCode: null });
+    useDogfight.setState({ queue: null, inviteCode: null, room: null });
+  }
+
+  /** Asks which public rooms there are. */
+  listRooms(): void {
+    this._server?.send({ type: "listRooms" });
+  }
+
+  /** Goes over to the first or the second team of the room. */
+  chooseTeam(team: number): void {
+    this._server?.send({ type: "chooseTeam", team });
+  }
+
+  /** Has the fight of the room begin, for whoever opened it. */
+  beginRoom(): void {
+    this._server?.send({ type: "beginRoom" });
   }
 
   /** Has another name drawn for the pilot. */
@@ -153,7 +169,7 @@ export class Dogfight {
   }
 
   returnToLobby(): void {
-    this.combat.loseFoe();
+    this.combat.loseOthers();
     useDogfight.setState({ stage: "lobby", result: null });
   }
 
@@ -178,6 +194,8 @@ export class Dogfight {
       this._training.send({ ...wish, loadout });
     } else if (wish.type === "playground") {
       this._training.send({ ...wish, loadout });
+    } else if (wish.type === "room") {
+      this._server?.send({ type: "openRoom", ...wish.terms, loadout });
     } else {
       this._server?.send({ ...wish, loadout });
     }
@@ -222,6 +240,16 @@ export class Dogfight {
   protected _hear(message: ServerMessage): void {
     const { combat } = this;
 
+    if (isOfLobby(message)) {
+      if (message.type === "welcome") {
+        void this.notices.greet(message.pushKey);
+        void this.flights.sendPending();
+      }
+      hearLobby(message);
+
+      return;
+    }
+
     switch (message.type) {
       case "matched":
         // Somebody was found for one who trained meanwhile, or watched a flight
@@ -234,6 +262,8 @@ export class Dogfight {
           stage: "fight",
           mode: message.mode,
           opponent: message.opponent,
+          players: message.players ?? [],
+          room: null,
           queue: null,
           inviteCode: null,
           result: null,
@@ -258,28 +288,17 @@ export class Dogfight {
         break;
       case "subscribed":
         this.notices.hear(message.isSubscribed, message.frequency);
-        break;
-      case "welcome":
-        void this.notices.greet(message.pushKey);
-        void this.flights.sendPending();
-        hearLobby(message);
-        break;
-      case "renamed":
-      case "queued":
-      case "hosting":
-      case "cancelled":
-      case "opponentAway":
-      case "refused":
-      case "closing":
-        hearLobby(message);
     }
   }
 }
 
-type LobbyMessage = Exclude<
-  ServerMessage,
-  { type: "matched" | "view" | "events" | "ended" | "subscribed" }
->;
+/** Those of a fight, and of the notices. */
+const APART = ["matched", "view", "events", "ended", "subscribed"] as const;
+
+type LobbyMessage = Exclude<ServerMessage, { type: (typeof APART)[number] }>;
+
+const isOfLobby = (message: ServerMessage): message is LobbyMessage =>
+  !APART.some((type) => type === message.type);
 
 /** What the server says of the pilot and of who waits, and not of a fight. */
 const hearLobby = (message: LobbyMessage): void => {
@@ -302,6 +321,17 @@ const hearLobby = (message: LobbyMessage): void => {
     case "hosting":
       useDogfight.setState({ inviteCode: message.code });
       break;
+    case "room":
+      useDogfight.setState({
+        room: message,
+        queue: null,
+        inviteCode: null,
+        refusal: null,
+      });
+      break;
+    case "rooms":
+      useDogfight.setState({ rooms: message.rooms });
+      break;
     case "opponentAway":
       useDogfight.setState({ isOpponentAway: message.isAway });
       break;
@@ -310,10 +340,11 @@ const hearLobby = (message: LobbyMessage): void => {
         refusal: message.reason,
         queue: null,
         inviteCode: null,
+        room: null,
       });
       break;
     case "cancelled":
     case "closing":
-      useDogfight.setState({ queue: null, inviteCode: null });
+      useDogfight.setState({ queue: null, inviteCode: null, room: null });
   }
 };

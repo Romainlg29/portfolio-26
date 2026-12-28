@@ -1,14 +1,19 @@
 import { create } from "zustand";
-import type {
-  Battle,
-  Drill,
-  Ended,
-  Matched,
-  Mode,
-  Pilot,
-  Refusal,
-  Skill,
-  Sky,
+import {
+  type Battle,
+  type Drill,
+  type Ended,
+  type Matched,
+  type Mode,
+  type ListedRoom,
+  type Pilot,
+  type Player,
+  type Refusal,
+  type Room,
+  type RoomTerms,
+  type Skill,
+  type Sky,
+  SIDES,
 } from "../net/messages";
 
 /** Where the visitor is: before a fight, in one, or after it. */
@@ -20,7 +25,8 @@ export type Wish =
   | { type: "playground"; drill: Drill; sky?: Sky }
   | { type: "queue"; battle?: Battle }
   | { type: "host"; battle?: Battle; sky?: Sky }
-  | { type: "join"; code: string };
+  | { type: "join"; code: string }
+  | { type: "room"; terms: RoomTerms };
 
 type DogfightState = {
   stage: Stage;
@@ -33,6 +39,12 @@ type DogfightState = {
   inviteCode: string | null;
   refusal: Refusal | null;
   opponent: Matched["opponent"] | null;
+  /** The room that is waited in for a fight among many */
+  room: Room | null;
+  /** The public ones, or null until the server tells of them */
+  rooms: readonly ListedRoom[] | null;
+  /** Among many, all who fly. Between two it is empty */
+  players: readonly Player[];
   mode: Mode | null;
   isOpponentAway: boolean;
   result: Ended | null;
@@ -55,6 +67,9 @@ export const useDogfight = create<DogfightState>()(() => ({
   inviteCode: null,
   refusal: null,
   opponent: null,
+  room: null,
+  rooms: null,
+  players: [],
   mode: null,
   isOpponentAway: false,
   result: null,
@@ -77,6 +92,11 @@ export const battleOf = ({
   lastWish,
 }: Pick<DogfightState, "lastWish">): Battle =>
   (lastWish && "battle" in lastWish ? lastWish.battle : null) ?? "dogfight";
+
+/** What the pilot of a jet goes by, among many. */
+export const callsignOf = (place: number): string | null =>
+  useDogfight.getState().players.find(({ side }) => side === SIDES[place])
+    ?.callsign ?? null;
 
 /** Whether there is a fight, and no menu over it. */
 export const isFlying = (

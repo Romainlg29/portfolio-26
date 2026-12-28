@@ -38,11 +38,11 @@ const kindOfFight = (): { mode: string; bot: string } => {
 
 /** Where one is, for who leaves the page there. */
 export const readPlace = (): string => {
-  const { stage, queue, inviteCode } = useDogfight.getState();
+  const { stage, queue, inviteCode, room } = useDogfight.getState();
 
   if (stage !== "lobby") return stage;
 
-  return queue || inviteCode !== null ? "waiting" : "lobby";
+  return queue || room || inviteCode !== null ? "waiting" : "lobby";
 };
 
 /** Fights as they begin and end, how long one waits, and where one leaves. */

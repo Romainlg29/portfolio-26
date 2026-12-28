@@ -1,6 +1,12 @@
 import type { Wish } from "@/dogfight/combat/useDogfight";
 import type { Board, BoardKey, PictureName } from "./board";
-import { hasSky, readWish, type WishUnderSky, writeWish } from "./protocol";
+import {
+  hasSky,
+  type PlainWish,
+  readWish,
+  type WishUnderSky,
+  writeWish,
+} from "./protocol";
 import {
   isOpponent,
   isSkyStep,
@@ -17,6 +23,8 @@ const ASK = "ask-";
 export const CANCEL = "cancel";
 /** Where the code of an invitation is typed. */
 export const JOIN = "join";
+/** Where fights among many are met for. */
+export const ROOMS = "rooms";
 
 /** The wish that a key asks for, or null for one that asks for none. */
 export const wishOn = (id: string): Wish | null =>
@@ -24,7 +32,7 @@ export const wishOn = (id: string): Wish | null =>
 
 /** A key that asks for a fight. */
 export const askKey = (
-  wish: Exclude<Wish, { type: "join" }>,
+  wish: PlainWish,
   key: Omit<BoardKey, "id">,
 ): BoardKey => ({ id: `${ASK}${writeWish(wish)}`, ...key });
 
@@ -40,16 +48,13 @@ const stepKey = (step: Step, key: Omit<BoardKey, "id">): BoardKey => ({
 const backTo = (step: Step): BoardKey => stepKey(step, { name: "Back" });
 
 /** Asks for the sky next, or for the fight where that is not the visitor's to say. */
-const nextKey = (
-  wish: Exclude<Wish, { type: "join" }>,
-  key: Omit<BoardKey, "id">,
-): BoardKey =>
+const nextKey = (wish: PlainWish, key: Omit<BoardKey, "id">): BoardKey =>
   hasSky(wish) ? stepKey(skyStepOf(wish), key) : askKey(wish, key);
 
 const HOME: readonly BoardKey[] = [
   stepKey("people", {
     name: "People",
-    note: "Ranked, or a friend",
+    note: "One, or up to seven",
     picture: "people",
   }),
   stepKey("bots", {
@@ -70,6 +75,12 @@ const PEOPLE: readonly BoardKey[] = [
     note: "For a place",
     picture: "ranked",
   }),
+  {
+    id: ROOMS,
+    name: "Rooms",
+    note: "Up to eight jets",
+    picture: "rooms",
+  },
   stepKey("host", {
     name: "Invite a friend",
     note: "Get a code",

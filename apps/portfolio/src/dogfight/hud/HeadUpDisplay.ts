@@ -14,6 +14,7 @@ import { paintCondition } from "./paintCondition";
 import { paintFight } from "./paintFight";
 import { paintFlight } from "./paintFlight";
 import { paintMissileView } from "./paintMissileView";
+import { paintSpectator } from "./paintSpectator";
 import { readSituation } from "./readSituation";
 import { Scope, type Visor } from "./Scope";
 import { Strain } from "./Strain";
@@ -101,6 +102,13 @@ export class HeadUpDisplay {
     scope.begin(camera, Math.min(devicePixelRatio, MOST_PIXEL_RATIO));
     if (useDogfight.getState().stage !== "fight" || !view) {
       this._reset();
+
+      return;
+    }
+
+    if (combat.isOut) {
+      // Behind a menu there is only the dark cockpit
+      if (!useDogfight.getState().isPaused) paintSpectator(scope, combat, view);
 
       return;
     }
