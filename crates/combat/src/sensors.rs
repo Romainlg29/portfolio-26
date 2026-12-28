@@ -19,6 +19,9 @@ pub mod tuning {
     pub const RADAR_REACH_RADIANS: f32 = 70.0 * RADIANS;
     /// How far its screen goes, which is also how far it sees `RADAR_SQUARE_METERS`.
     pub const RADAR_METERS: f32 = 120_000.0;
+    /// The circle on the visor: how near to the head's direction the other jet has to
+    /// be for the helmet to take it, each way.
+    pub const HELMET_REACH_RADIANS: f32 = 8.0 * RADIANS;
     pub const RADAR_SQUARE_METERS: f32 = 1.0;
     /// A jet that comes or goes slower than this, along the beam, moves no more than the
     /// ground does, and a Doppler radar leaves it out with that.
@@ -71,11 +74,41 @@ impl Sight {
         self.eyes || self.radar || self.infrared || self.das
     }
 
+    /// Whether a sensor that can lock has the other jet.
+    pub fn has(self, sensor: LockSensor) -> bool {
+        match sensor {
+            LockSensor::Radar => self.radar,
+            LockSensor::Infrared => self.infrared,
+        }
+    }
+
     /// Whether the sensor that a missile is aimed with has the other jet.
     pub fn is_seen_for(self, kind: MissileKind) -> bool {
+        self.has(LockSensor::of(kind))
+    }
+}
+
+/// The two sensors that lock a jet: a radar is heard by it, infrared is silent.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum LockSensor {
+    Radar,
+    Infrared,
+}
+
+impl LockSensor {
+    /// The one that a missile is aimed with.
+    pub fn of(kind: MissileKind) -> Self {
         match kind {
-            MissileKind::LongRange => self.radar,
-            MissileKind::ShortRange => self.infrared,
+            MissileKind::LongRange => Self::Radar,
+            MissileKind::ShortRange => Self::Infrared,
+        }
+    }
+
+    pub fn other(self) -> Self {
+        match self {
+            Self::Radar => Self::Infrared,
+            Self::Infrared => Self::Radar,
         }
     }
 }

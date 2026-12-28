@@ -42,7 +42,9 @@ const keepNothing: KeepFlight = () => {};
 
 /** What a press does. The rest is of no use to a fight that is on. */
 const ACTS: Readonly<
-  Partial<Record<PilotMessage["type"], (rules: Rules) => void>>
+  Partial<
+    Record<PilotMessage["type"], (rules: Rules, message: PilotMessage) => void>
+  >
 > = {
   ready: (rules) => rules.beReady(),
   switchWeapon: (rules) => rules.switchWeapon(),
@@ -50,6 +52,9 @@ const ACTS: Readonly<
   releaseDecoy: (rules) => rules.releaseDecoy(),
   releaseChaff: (rules) => rules.releaseChaff(),
   switchRadar: (rules) => rules.switchRadar(),
+  lock: (rules, message) => {
+    if (message.type === "lock") rules.lock(message.look);
+  },
   leave: (rules) => rules.leave(),
 };
 
@@ -107,7 +112,7 @@ export class TrainingLine implements Line {
       rules.control(message.number, message.isFiring);
       this._step();
     } else {
-      ACTS[message.type]?.(rules);
+      ACTS[message.type]?.(rules, message);
       if (message.type === "leave") this._report();
     }
   }

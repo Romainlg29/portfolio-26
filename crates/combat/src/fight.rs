@@ -12,14 +12,17 @@ use crate::picture::{Picture, picture};
 use crate::random::Random;
 use crate::rcs::GivenAway;
 use crate::recording::{Input, Recorder, numbers_of};
-use crate::sensors::{Seen, Sight, is_within, look};
+use crate::sensors::{LockSensor, Seen, Sight, look};
 use crate::tanks::Tanks;
 use crate::view::{read_vector, rounded_vector};
 use glam::{Quat, Vec3};
 use libm::hypotf;
 use serde::{Deserialize, Serialize};
 
+mod lock;
 mod range;
+
+pub use lock::{LaunchRefusal, LockBy, LockOn};
 
 pub const STEPS_PER_SECOND: u32 = 60;
 pub const STEP_SECONDS: f32 = 1.0 / STEPS_PER_SECOND as f32;
@@ -179,8 +182,12 @@ pub(crate) struct Combatant {
     pub health: f32,
     pub tanks: Tanks,
     pub weapon: MissileKind,
-    /// From 0 to 1, from where a missile can go
+    /// How far a lock has come, from 0 to 1
     pub lock: f32,
+    /// The sensor that the lock is held or built by
+    pub lock_by: LockSensor,
+    /// Its pilot chose the other jet with the helmet, so the nose need not point at it
+    pub is_helmet_locked: bool,
     pub sight: Sight,
     /// What its pilot is told of others
     pub picture: Picture,
@@ -234,6 +241,8 @@ impl Combatant {
             tanks: Tanks::default(),
             weapon,
             lock: 0.0,
+            lock_by: LockSensor::of(weapon),
+            is_helmet_locked: false,
             sight: Sight::default(),
             picture: Picture::default(),
             seconds_outside: 0.0,
@@ -304,16 +313,6 @@ impl Combatant {
         }
         // What a round comes late by, as steps are long for it, the next one comes sooner
         self.seconds_to_round = (self.seconds_to_round - seconds).max(-seconds);
-    }
-
-    /// Whether the chosen missile could go for the other jet from here.
-    fn is_aimed_at(&self, other: &Jet, traits: &Traits) -> bool {
-        let meters = self.jet.position.distance(other.position);
-
-        self.loadout.has(self.weapon)
-            && self.sight.is_seen_for(self.weapon)
-            && (traits.least_meters..traits.most_meters).contains(&meters)
-            && is_within(self.jet.position, self.jet.nose(), other.position, traits.cone_radians)
     }
 }
 
@@ -413,6 +412,7 @@ impl Fight {
             Input::ReleaseDecoy => self.release_decoy(side),
             Input::ReleaseChaff => self.release_chaff(side),
             Input::SwitchRadar => self.switch_radar(side),
+            Input::HelmetLock { look } => self.press_helmet_lock(side, look),
             Input::Forfeit => self.forfeit(side),
         }
     }
@@ -500,17 +500,19 @@ impl Fight {
         let combatant = &mut self.combatants[side as usize];
         combatant.weapon = combatant.weapon.other();
         combatant.lock = 0.0;
+        combatant.lock_by = LockSensor::of(combatant.weapon);
     }
 
     /// Launches the chosen missile, once it is locked.
     pub fn launch(&mut self, side: Side) {
         self.note(side, Input::Launch);
         let may_fire = self.is_live() && !self.is_fire_held;
-        let combatant = &mut self.combatants[side as usize];
 
-        if !may_fire || combatant.lock < 1.0 || combatant.seconds_to_launch > 0.0 {
+        if !may_fire || !self.is_locked(side) {
             return;
         }
+
+        let combatant = &mut self.combatants[side as usize];
 
         let kind = combatant.weapon;
         let Some(station) = combatant.loadout.take(kind) else {
@@ -593,7 +595,7 @@ impl Fight {
         let along = (jet.position - hunter.jet.position).normalize_or_zero();
         let is_beside = jet.velocity.normalize_or_zero().dot(along).abs() < BEAM_SHARE;
 
-        if hunter.weapon == MissileKind::LongRange && is_beside && self.random.happens(CHAFF_BREAKS_LOCK) {
+        if hunter.lock_by == LockSensor::Radar && is_beside && self.random.happens(CHAFF_BREAKS_LOCK) {
             hunter.lock = 0.0;
         }
 
@@ -742,11 +744,7 @@ impl Fight {
         let combatant = &mut self.combatants[side as usize];
         let seen = Seen { jet: &jet, given_away, is_in_clear };
         combatant.sight = look(&combatant.jet, combatant.is_radar_on, &seen, self.ground);
-
-        let traits = self.arms.traits(combatant.weapon);
-        let step = STEP_SECONDS / traits.lock_seconds;
-        let change = if combatant.is_aimed_at(&jet, traits) { step } else { -step * LOCK_LOSS };
-        combatant.lock = (combatant.lock + change).clamp(0.0, 1.0);
+        combatant.follow_lock(&jet, self.arms.traits(combatant.weapon));
     }
 
     fn fire(&mut self, side: Side) {

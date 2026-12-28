@@ -70,6 +70,11 @@ pub enum FromPilot {
     ReleaseChaff,
     /// Has the radar fall silent, or send again
     SwitchRadar,
+    /// Presses the helmet lock: takes what a sensor has where the head points, or drops it
+    Lock {
+        /// The head's direction along the world's axes. Without one, the nose's
+        look: Option<[f32; 3]>,
+    },
     /// Gives up the fight
     Leave,
     /// From a page that has nothing else to say, so that the line stays open
@@ -213,6 +218,11 @@ mod tests {
         ));
         assert!(matches!(serde_json::from_str(r#"{ "type": "releaseChaff" }"#), Ok(FromPilot::ReleaseChaff)));
         assert!(matches!(serde_json::from_str(r#"{ "type": "switchRadar" }"#), Ok(FromPilot::SwitchRadar)));
+        assert!(matches!(
+            serde_json::from_str(r#"{ "type": "lock", "look": [0, 0.5, -1] }"#),
+            Ok(FromPilot::Lock { look: Some([0.0, 0.5, -1.0]) })
+        ));
+        assert!(matches!(serde_json::from_str(r#"{ "type": "lock" }"#), Ok(FromPilot::Lock { look: None })));
     }
 
     #[test]

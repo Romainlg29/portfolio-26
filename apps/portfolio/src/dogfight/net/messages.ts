@@ -55,6 +55,31 @@ const damage = z._default(
   }),
 );
 
+/** Which sensor holds a lock: a radar is heard by the other jet, infrared not. */
+const lockSensor = z.enum(["radar", "infrared"]);
+
+/** What is locked or being locked: `crates/README.md`, "Locking". */
+const lockOn = z.object({
+  /** By the helmet, or by the nose pointing at it */
+  by: z.enum(["helmet", "boresight"]),
+  sensor: lockSensor,
+  /** From 0 to 1, where it is locked */
+  progress: z.number(),
+});
+
+/** Why the chosen missile cannot be launched now. */
+const launchRefusal = z.enum([
+  "noMissile",
+  "fireHeld",
+  "noRadar",
+  "noHeat",
+  "tooClose",
+  "tooFar",
+  "offAxis",
+  "noLock",
+  "reloading",
+]);
+
 const ownJet = z.object({
   ...motion,
   /** Nose up, right wing down and nose right, radians a second */
@@ -76,7 +101,14 @@ const ownJet = z.object({
   stores: z.record(z.string(), z.string()),
   weapon: missileKind,
   isBayOpen: z._default(z.boolean(), false),
+  /** How far towards a launch, from 0 to 1 */
   lock: z.number(),
+  /** Null without one. An older server never says */
+  lockOn: z._default(z.nullable(lockOn), null),
+  /** Null when the missile can go. An older server never says */
+  launchRefusal: z._default(z.nullable(launchRefusal), null),
+  /** The radius of the helmet's circle. 0 from a server that has no helmet lock */
+  helmetRadians: z._default(z.number(), 0),
   isFiring: z.boolean(),
   /** The other radar is locked on, or a missile's own seeker is */
   isTracked: z.boolean(),
@@ -306,6 +338,9 @@ export type Mode = z.infer<typeof mode>;
 export type Frequency = z.infer<typeof frequency>;
 export type Battle = z.infer<typeof battle>;
 export type Sensors = z.infer<typeof sensors>;
+export type LockOn = z.infer<typeof lockOn>;
+export type LockSensor = z.infer<typeof lockSensor>;
+export type LaunchRefusal = z.infer<typeof launchRefusal>;
 export type SensorTrack = z.infer<typeof sensorTrack>;
 export type RadarWarning = z.infer<typeof radarWarning>;
 export type MissileWarning = z.infer<typeof missileWarning>;
@@ -343,6 +378,8 @@ export type PilotMessage =
       isFiring: boolean;
       isLimiterOff: boolean;
     }
+  /** The helmet lock is pressed. `look` is the head's direction in the world */
+  | { type: "lock"; look?: [number, number, number] }
   | {
       type:
         | "cancel"

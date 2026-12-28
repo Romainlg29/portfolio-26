@@ -79,13 +79,20 @@ mod as_text {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Input {
     Ready,
-    Control { number: u32, controls: Controls },
+    Control {
+        number: u32,
+        controls: Controls,
+    },
     LetGo,
     SwitchWeapon,
     Launch,
     ReleaseDecoy,
     ReleaseChaff,
     SwitchRadar,
+    /// The head's direction, in `Controls::STEPS`, and all zero for none
+    HelmetLock {
+        look: [i32; 3],
+    },
     Forfeit,
 }
 
@@ -101,6 +108,8 @@ impl Input {
         Self::Forfeit,
     ];
     const CONTROL: usize = Self::PLAIN.len();
+    /// After the controls, so that what was recorded before there was one still reads
+    const HELMET_LOCK: usize = Self::CONTROL + 1;
 }
 
 /// Position, velocity, attitude, rates, throttle, load, angle, surfaces, fuel, health,
@@ -243,7 +252,10 @@ impl Recorder {
             return;
         }
 
-        let kind = Input::PLAIN.iter().position(|plain| *plain == input).unwrap_or(Input::CONTROL);
+        let kind = match input {
+            Input::HelmetLock { .. } => Input::HELMET_LOCK,
+            _ => Input::PLAIN.iter().position(|plain| *plain == input).unwrap_or(Input::CONTROL),
+        };
         write(&mut self.inputs, step - self.last_input.step);
         self.inputs.push((kind << 1 | side as usize) as u8);
         self.last_input.step = step;
@@ -253,6 +265,9 @@ impl Recorder {
             write(&mut self.inputs, number.wrapping_sub(last.numbers[side as usize]));
             last.numbers[side as usize] = number;
             write_changes(&mut self.inputs, &mut last.controls[side as usize], &whole(&controls));
+        }
+        if let Input::HelmetLock { look } = input {
+            look.into_iter().for_each(|part| write(&mut self.inputs, fold(part)));
         }
     }
 
@@ -560,6 +575,9 @@ impl Shown {
             },
             is_bay_open: self.flags & IS_BAY_OPEN != 0,
             lock: 0.0,
+            lock_on: None,
+            launch_refusal: None,
+            helmet_radians: 0.0,
             is_firing: self.flags & IS_FIRING != 0,
             is_tracked: false,
             seconds_outside: 0.0,
@@ -634,6 +652,14 @@ fn read_inputs(mut reader: Reader) -> Option<Vec<(u32, Side, Input)>> {
             reader.changes(controls)?;
 
             Input::Control { number: *number, controls: from_whole(*controls) }
+        } else if tag >> 1 == Input::HELMET_LOCK {
+            let mut look = [0; 3];
+
+            for part in &mut look {
+                *part = unfold(reader.number()?);
+            }
+
+            Input::HelmetLock { look }
         } else {
             *Input::PLAIN.get(tag >> 1)?
         };
