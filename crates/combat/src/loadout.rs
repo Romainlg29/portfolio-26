@@ -180,6 +180,11 @@ impl Load {
         Self { left: self.stations.saturating_sub(gone), ..self }
     }
 
+    /// How many missiles of a kind are still on it.
+    pub(crate) fn missiles(self, kind: MissileKind) -> usize {
+        if self.store == kind.store() { self.left as usize } else { 0 }
+    }
+
     fn has(self, store: Store) -> bool {
         self.store == store && self.left > 0
     }

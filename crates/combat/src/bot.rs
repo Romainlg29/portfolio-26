@@ -15,6 +15,11 @@ use serde::{Deserialize, Serialize};
 
 mod beyond;
 mod helmet;
+mod network;
+mod neural;
+
+pub use network::{INTERFACE, Layer, ModelError, Network};
+pub use neural::{Choice, HEADS, LOGITS, OBSERVATIONS, STEPS_BETWEEN_CHOICES};
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -23,6 +28,8 @@ pub enum Skill {
     Rookie,
     Veteran,
     Ace,
+    /// Trained by `tools/trainer`. It flies as an ace does until it is given a network
+    Ai,
 }
 
 struct Traits {
@@ -83,7 +90,7 @@ impl Skill {
                 gun_radians: 0.03,
                 moves: &[Move::Break, Move::Dive],
             },
-            Self::Ace => Traits {
+            Self::Ace | Self::Ai => Traits {
                 most_pitch: 1.0,
                 steps_between_thoughts: 6,
                 seconds_between_launches: 5.0,
@@ -169,6 +176,26 @@ fn lowest_meters(own: &Motion) -> f32 {
     Ground::get().highest_ahead(own.position, own.velocity, LOOKS_AHEAD_SECONDS) + LOWEST_METERS
 }
 
+/// Where to fly to stay off the ground and inside of the arena, or nothing while neither
+/// is near.
+fn safety(view: &View, battle: Battle) -> Option<Vec3> {
+    let Terms { arena_meters, .. } = battle.terms();
+    let own = &view.you.motion;
+    let from_middle = own.position.with_y(0.0);
+    let is_crippled = is_crippled(&view.you.frame());
+    let edge_share = if is_crippled { NEAR_EDGE_CRIPPLED_SHARE } else { NEAR_EDGE_SHARE };
+    let is_near_edge = from_middle.length() > arena_meters * edge_share;
+    let level = if is_near_edge { -from_middle } else { own.velocity.with_y(0.0) };
+    let level = level.normalize_or(Vec3::NEG_Z);
+    let sinks_seconds = if is_crippled { SINKS_SECONDS * CRIPPLED_CARE } else { SINKS_SECONDS };
+
+    if own.position.y + own.velocity.y * sinks_seconds < lowest_meters(own) {
+        return Some((level + Vec3::Y).normalize());
+    }
+
+    is_near_edge.then_some(level)
+}
+
 /// How far it pulls the stick at most with a wing gone: the other one soon rolls it over.
 const MOST_TORN_PITCH: f32 = 0.6;
 /// Of the arena, from where it turns back, and from where with a jet that turns badly.
@@ -223,6 +250,8 @@ pub struct Bot {
     last_seen: Vec3,
     /// Whether it uses its gun and missiles: a target does not
     is_armed: bool,
+    /// What a trained pilot keeps in its head, and none for the others
+    mind: Option<neural::Mind>,
 }
 
 impl Bot {
@@ -239,6 +268,7 @@ impl Bot {
             seconds_looking: 0.0,
             last_seen: Vec3::Y * 4_000.0,
             is_armed: true,
+            mind: None,
         }
     }
 
@@ -257,6 +287,14 @@ impl Bot {
             _ => return,
         }
 
+        if let Some(mind) = &mut self.mind {
+            mind.remember(&view);
+
+            if !neural::is_beyond_sight(&view, fight.battle()) {
+                return self.fly_by_choice(&view, fight);
+            }
+        }
+
         if self.steps_to_thought == 0 {
             self.course = self.think(&view, fight.battle());
             self.steps_to_thought = self.traits.steps_between_thoughts;
@@ -272,13 +310,7 @@ impl Bot {
             self.use_missiles(&view, fight);
         }
 
-        if view
-            .you
-            .damage
-            .is_some_and(|Damage { fires: [left, right, _], .. }| left.max(right) > self.traits.bears_fire)
-        {
-            fight.put_out_fire(self.side);
-        }
+        self.put_out_fires(&view, fight);
 
         if self.is_hunted(&view) && self.random.happens(self.traits.decoy_chance) {
             fight.release_decoy(self.side);
@@ -286,8 +318,17 @@ impl Bot {
         }
     }
 
+    fn put_out_fires(&self, view: &View, fight: &mut Fight) {
+        if view
+            .you
+            .damage
+            .is_some_and(|Damage { fires: [left, right, _], .. }| left.max(right) > self.traits.bears_fire)
+        {
+            fight.put_out_fire(self.side);
+        }
+    }
+
     fn think(&mut self, view: &View, battle: Battle) -> Vec3 {
-        let Terms { arena_meters, .. } = battle.terms();
         let own = &view.you.motion;
         self.in_move = None;
 
@@ -295,21 +336,8 @@ impl Bot {
             self.last_seen = foe.motion.position;
         }
 
-        let from_middle = own.position.with_y(0.0);
-        let is_crippled = is_crippled(&view.you.frame());
-        let edge_share = if is_crippled { NEAR_EDGE_CRIPPLED_SHARE } else { NEAR_EDGE_SHARE };
-        let is_near_edge = from_middle.length() > arena_meters * edge_share;
-        let level = if is_near_edge { -from_middle } else { own.velocity.with_y(0.0) };
-        let level = level.normalize_or(Vec3::NEG_Z);
-
-        let sinks_seconds = if is_crippled { SINKS_SECONDS * CRIPPLED_CARE } else { SINKS_SECONDS };
-
-        if own.position.y + own.velocity.y * sinks_seconds < lowest_meters(own) {
-            return (level + Vec3::Y).normalize();
-        }
-
-        if is_near_edge {
-            return level;
+        if let Some(course) = safety(view, battle) {
+            return course;
         }
 
         if battle == Battle::Bvr
@@ -420,27 +448,42 @@ impl Bot {
         }
     }
 
-    fn use_missiles(&mut self, view: &View, fight: &mut Fight) {
-        self.seconds_to_launch -= crate::fight::STEP_SECONDS;
-        let Some(foe) = &view.foe else { return };
+    /// Switches to the missile that suits how far off the other one is. Returns whether
+    /// that was the chosen one already.
+    fn choose_weapon(&self, view: &View, fight: &mut Fight) -> bool {
+        let Some(foe) = &view.foe else { return true };
         let has = |kind: MissileKind| fight.combatants[self.side as usize].loadout.has(kind);
         let meters = foe.motion.position.distance(view.you.motion.position);
         let nearby =
             if meters < SHORT_RANGE_WITHIN_METERS { MissileKind::ShortRange } else { MissileKind::LongRange };
-        let habits = self.skill.habits();
         // A radar that is gone locks nothing any more
         let is_of_use = |kind| has(kind) && (kind == MissileKind::ShortRange || view.you.frame().has_radar());
         let wanted = if is_of_use(nearby) { nearby } else { nearby.other() };
 
         if wanted != view.you.weapon {
             fight.switch_weapon(self.side);
-        } else if !view.is_fire_held
+        }
+
+        wanted == view.you.weapon
+    }
+
+    fn use_missiles(&mut self, view: &View, fight: &mut Fight) {
+        self.seconds_to_launch -= crate::fight::STEP_SECONDS;
+        let is_chosen = self.choose_weapon(view, fight);
+        let Some(foe) = &view.foe else { return };
+        let meters = foe.motion.position.distance(view.you.motion.position);
+        let wanted = view.you.weapon;
+        let habits = self.skill.habits();
+
+        if is_chosen
+            && !view.is_fire_held
             && view.you.lock >= 1.0
             && self.seconds_to_launch <= 0.0
             && meters < fight.arms().traits(wanted).most_meters * habits.launches_within_share
         {
             fight.launch(self.side);
-            self.seconds_to_launch = if fight.battle() == Battle::Bvr && nearby == MissileKind::LongRange {
+            let is_far = meters >= SHORT_RANGE_WITHIN_METERS;
+            self.seconds_to_launch = if fight.battle() == Battle::Bvr && is_far {
                 habits.seconds_between_launches
             } else {
                 self.traits.seconds_between_launches

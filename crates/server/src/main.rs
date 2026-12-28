@@ -1,12 +1,14 @@
 //! `PORT` says where it listens, `DATA_DIR` where it keeps its pilots, and
 //! `ALLOWED_ORIGINS` which sites' pages may connect, with commas between them. `ARMS`, or a
-//! file that `ARMS_FILE` names, changes what guns and missiles are like.
+//! file that `ARMS_FILE` names, changes what guns and missiles are like, and `PILOT_FILE` what
+//! the trained bot flies by.
 use combat::arms::Arms;
 use server::api;
 use server::arms;
 use server::guard::Guard;
 use server::lobby::Lobby;
 use server::notices::{Notices, is_push_service};
+use server::pilot;
 use server::records::Records;
 use std::env;
 use std::io;
@@ -35,9 +37,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if arms != Arms::default() {
         tracing::info!(?arms, "guns and missiles are not the usual ones");
     }
+    let trained = pilot::read(env::var("PILOT_FILE").ok().as_deref())?;
     let records = Records::open(&Path::new(&data).join("pilots.db"))?;
     let notices = Notices::new(&records, is_push_service)?;
-    let lobby = Lobby::new(records, Guard::new(&origins), notices).with_arms(arms);
+    let mut lobby = Lobby::new(records, Guard::new(&origins), notices).with_arms(arms);
+    if let Some(trained) = trained {
+        lobby = lobby.with_pilot(trained);
+    }
     let listener = TcpListener::bind(format!("0.0.0.0:{port}")).await?;
     tracing::info!("listening on port {port}");
     tokio::spawn(lobby.clone().make_matches());

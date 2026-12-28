@@ -7,3 +7,5 @@
 # Rust
 /target
 /data
+/tools/trainer/target
+/tools/trainer/runs

@@ -57,6 +57,30 @@ export const rookie = bot(1);
 export const veteran = bot(2);
 export const ace = bot(3);
 
+/** A jet flown by a small network: three layers, all joined. */
+export const ai: Draw = (painter) => {
+  jet(painter, {
+    x: 0,
+    y: -18,
+    length: 40,
+    degrees: 0,
+    shade: "threat",
+    isHollow: false,
+  });
+  const layers = [[18, 30, 42], [24, 36], [30]].map((heights, layer) =>
+    heights.map((y) => ({ x: (layer - 1) * 28, y })),
+  );
+
+  for (const [layer, nodes] of layers.entries()) {
+    for (const from of nodes) {
+      for (const to of layers[layer + 1] ?? []) {
+        painter.stroke([from.x, from.y, to.x, to.y], "line", 1.2);
+      }
+    }
+    for (const node of nodes) painter.ring(node, 3, "bright");
+  }
+};
+
 export const headset: Draw = (painter) => {
   line(painter, { shade: "body", thickness: 3 }, (path) => {
     path.moveTo(-34, -8);

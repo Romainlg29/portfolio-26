@@ -91,7 +91,12 @@ const writeFight = (wish: Exclude<Wish, { type: "join" }>): string => {
 
 const readDogfight = (word: string): Wish | null => {
   if (word === "queue" || word === "host") return { type: word };
-  if (word === "rookie" || word === "veteran" || word === "ace") {
+  if (
+    word === "rookie" ||
+    word === "veteran" ||
+    word === "ace" ||
+    word === "ai"
+  ) {
     return { type: "train", skill: word };
   }
   if (word === "free" || word === "drones" || word === "bandit") {

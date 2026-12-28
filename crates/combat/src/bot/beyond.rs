@@ -42,7 +42,7 @@ impl Skill {
                 cranks: true,
                 notches_within_meters: 5_000.0,
             },
-            Self::Ace => Habits {
+            Self::Ace | Self::Ai => Habits {
                 launches_within_share: 0.55,
                 seconds_between_launches: 18.0,
                 cranks: true,

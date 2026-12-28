@@ -9,7 +9,7 @@ use crate::records::{Pilot, PilotId, Records};
 use crate::stakes::Stakes;
 use combat::arms::Arms;
 use combat::battle::Battle;
-use combat::bot::{Bot, Skill};
+use combat::bot::{Bot, Network, Skill};
 use combat::fight::{Fight, Side};
 use combat::loadout::Loadout;
 use combat::sky::Sky;
@@ -57,6 +57,8 @@ struct Inner {
     notices: Notices,
     /// Those of every fight
     arms: Arms,
+    /// What the trained bot flies by. Without one it flies as an ace does
+    pilot: Option<Arc<Network>>,
     /// Counts connections and fights, so that each has a number of its own
     numbers: AtomicU64,
     /// True once the server stops
@@ -111,6 +113,7 @@ impl Lobby {
             guard,
             notices,
             arms: Arms::default(),
+            pilot: crate::pilot::built_in(),
             numbers: AtomicU64::new(1),
             is_closed: watch::Sender::new(false),
         }))
@@ -119,6 +122,13 @@ impl Lobby {
     /// Has all fights fought with these. Only for a lobby that nobody else has yet.
     pub fn with_arms(mut self, arms: Arms) -> Self {
         Arc::get_mut(&mut self.0).expect("the lobby is already shared").arms = arms;
+
+        self
+    }
+
+    /// With another trained bot than the one that the server was built with.
+    pub fn with_pilot(mut self, pilot: Arc<Network>) -> Self {
+        Arc::get_mut(&mut self.0).expect("the lobby is already shared").pilot = Some(pilot);
 
         self
     }
@@ -226,10 +236,16 @@ impl Lobby {
         }
 
         let line = hall.lines.get(&pilot.id).cloned().ok_or(Refusal::Unavailable)?;
-        let bot = Contender::Bot {
-            bot: Box::new(Bot::new(Side::Two, skill, rand::random())),
-            callsign: format!("Simulator, {skill:?}"),
-        };
+        let mut bot = Bot::new(Side::Two, skill, rand::random());
+
+        if skill == Skill::Ai
+            && let Some(network) = &self.0.pilot
+        {
+            bot = bot.with_network(network.clone());
+        }
+
+        let name = if skill == Skill::Ai { "AI".to_owned() } else { format!("{skill:?}") };
+        let bot = Contender::Bot { bot: Box::new(bot), callsign: format!("Simulator, {name}") };
         let contenders = [Contender::Pilot { pilot, line }, bot];
         let fight = self.new_fight(battle, sky, [loadout, Loadout::default()]);
         self.start(&mut hall, Mode::Training, contenders, fight);

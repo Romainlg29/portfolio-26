@@ -54,7 +54,7 @@ const HOME: readonly BoardKey[] = [
   }),
   stepKey("bots", {
     name: "Bots",
-    note: "At three levels",
+    note: "Three levels, and an AI",
     picture: "bots",
   }),
   stepKey("drills", {
@@ -98,6 +98,11 @@ const BOTS: readonly BoardKey[] = [
     name: "Ace",
     note: "No mercy",
     picture: "ace",
+  }),
+  stepKey("ai", {
+    name: "AI",
+    note: "Taught itself",
+    picture: "ai",
   }),
 ];
 
@@ -151,6 +156,7 @@ const BATTLE_TITLES: Readonly<Record<Opponent, string>> = {
   rookie: "Rookie bot: which battle?",
   veteran: "Veteran bot: which battle?",
   ace: "Ace bot: which battle?",
+  ai: "AI bot: which battle?",
 };
 
 /** The last question, whose answer starts the fight. */

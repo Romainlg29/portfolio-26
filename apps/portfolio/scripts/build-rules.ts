@@ -26,4 +26,9 @@ copyFileSync(
   join(repository, "target", TARGET, PROFILE, "page.wasm"),
   join(folder, "rules.wasm"),
 );
+// What the trained bot flies by, which the page hands to the rules
+copyFileSync(
+  join(repository, "crates/combat/models/pilot.bin"),
+  join(folder, "pilot.bin"),
+);
 writeFileSync(join(folder, "rules.fingerprint"), `${fingerprintRules()}\n`);

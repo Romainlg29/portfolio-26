@@ -335,6 +335,15 @@ after another. The page has it work out the launch zone on the pilot's display, 
 (`seek_reach`, `advance_reach`), always by the usual arms and never from farther than
 `mostMeters`. So the short range missile's zone is nearly always all of its 5 km.
 
+## The AI bot
+
+`Skill::Ai` flies by a small network that `../tools/trainer` taught, from
+`combat/models/pilot.bin`. It reads only its view, chooses five times a second which way to go,
+how fast, when to launch and whether to let decoys go, and leaves the stick to the same hands
+as the other bots (`bot/neural.rs`). The server is built with the model, or reads the file that
+`PILOT_FILE` names. The page downloads it beside `rules.wasm`. A model for other observations
+or choices is left alone, and the bot then flies as the ace does.
+
 ## Fire held until the merge
 
 In a dogfight nobody fires gun or missile until the merge, in training, invitations and
@@ -386,17 +395,17 @@ start and kept in `pilots.db`. A page that finds another key subscribes anew.
 
 JSON over `/v1/play`. `protocol.rs` is the truth of it.
 
-| The page says                                                                                            | What for                                                                                                                                            |
-| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hello { token }`                                                                                        | First, with `null` for somebody new                                                                                                                 |
-| `queue`, `host`, `train { skill }`, `join { code }`, each `{ loadout }`                                  | `skill` is `rookie`, `veteran` or `ace`. All but `join` take a `battle`, `dogfight` without one. `host` and `train` take a `sky`, `day` without one |
-| `cancel`                                                                                                 | Neither waits nor hosts any more                                                                                                                    |
-| `ready`                                                                                                  | It can show the fight, which begins 4 s after both can                                                                                              |
-| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring, isLimiterOff }`                      | One for each step that the page flies, sixty a second                                                                                               |
-| `switchWeapon`, `launch`, `releaseDecoy`, `releaseChaff`, `switchRadar`, `putOutFire`, `leave`, `rename` | `releaseDecoy` lets a flare go, `putOutFire` shuts down the engine that burns                                                                       |
-| `lock { look }`                                                                                          | The helmet lock, see "Locking". `look` is the head's direction `[x, y, z]`, or left out                                                             |
-| `subscribe { endpoint, frequency }`, `unsubscribe { endpoint }`                                          | Notices, at that address of a push service, `eachTime`, `hourly` or `daily`                                                                         |
-| `here`                                                                                                   | Once a minute, if there is nothing else, or it is cut off                                                                                           |
+| The page says                                                                                            | What for                                                                                                                                                  |
+| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hello { token }`                                                                                        | First, with `null` for somebody new                                                                                                                       |
+| `queue`, `host`, `train { skill }`, `join { code }`, each `{ loadout }`                                  | `skill` is `rookie`, `veteran`, `ace` or `ai`. All but `join` take a `battle`, `dogfight` without one. `host` and `train` take a `sky`, `day` without one |
+| `cancel`                                                                                                 | Neither waits nor hosts any more                                                                                                                          |
+| `ready`                                                                                                  | It can show the fight, which begins 4 s after both can                                                                                                    |
+| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring, isLimiterOff }`                      | One for each step that the page flies, sixty a second                                                                                                     |
+| `switchWeapon`, `launch`, `releaseDecoy`, `releaseChaff`, `switchRadar`, `putOutFire`, `leave`, `rename` | `releaseDecoy` lets a flare go, `putOutFire` shuts down the engine that burns                                                                             |
+| `lock { look }`                                                                                          | The helmet lock, see "Locking". `look` is the head's direction `[x, y, z]`, or left out                                                                   |
+| `subscribe { endpoint, frequency }`, `unsubscribe { endpoint }`                                          | Notices, at that address of a push service, `eachTime`, `hourly` or `daily`                                                                               |
+| `here`                                                                                                   | Once a minute, if there is nothing else, or it is cut off                                                                                                 |
 
 `loadout` is `{ assignment, arePylonsFitted }` as the site saves it in `jet-loadout`;
 without one the jet has the `air` preset. A rack is named after its store, as
@@ -475,6 +484,7 @@ that `matched` has the `arenaMeters` of `battle.rs`.
 | `ALLOWED_ORIGINS`   | The sites whose pages may connect, with commas between them           |
 | `PORT`              | 8080 in the container, 8788 without one                               |
 | `ARMS`, `ARMS_FILE` | Other guns and missiles, as above. Neither has to be there            |
+| `PILOT_FILE`        | Another model for the AI bot than the one built in                    |
 | `DATA_DIR`          | Where `pilots.db` and the recordings are. Losing it loses all of them |
 
 Measured with 200 pilots in 100 fights at once: a fifth of one processor core, 16 MB of

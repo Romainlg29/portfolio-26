@@ -20,6 +20,7 @@ const CALLSIGNS: Readonly<Record<Skill, string>> = {
   rookie: "Rookie",
   veteran: "Veteran",
   ace: "Ace",
+  ai: "AI",
 };
 
 const TARGETS: Readonly<Record<Drill, string>> = {
