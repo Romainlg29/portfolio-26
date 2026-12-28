@@ -51,6 +51,8 @@ const writeJet = (
 export class FlightFrame extends RecordedFrame {
   step = 0;
   events: readonly FightEvent[] = [];
+  /** Those of the missiles that the visitor launched */
+  readonly ownMissiles = new Set<number>();
   end: ReturnType<typeof trainingReport.parse>["end"] = null;
 
   /**
@@ -81,9 +83,14 @@ export class FlightFrame extends RecordedFrame {
 
   protected _takeMissiles(missiles: View["missiles"]): void {
     this.count = missiles.length;
-    for (const [index, { id, isBurning, ...missile }] of missiles.entries()) {
+    this.ownMissiles.clear();
+    for (const [
+      index,
+      { id, isBurning, isYours, ...missile },
+    ] of missiles.entries()) {
       const kept = (this.missiles[index] ??= createMissile());
 
+      if (isYours) this.ownMissiles.add(id);
       kept.id = id;
       kept.isBurning = isBurning;
       kept.position.fromArray(missile.position);

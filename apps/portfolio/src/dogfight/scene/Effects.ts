@@ -299,11 +299,6 @@ export class Effects {
         this._particles.emit(particleKinds.smoke, place, flight);
       }
       if (count > 0) last.copy(follower.position);
-      this._particles.emit(
-        particleKinds.rocket,
-        follower.position,
-        follower.velocity,
-      );
     }
   }
 

@@ -56,6 +56,8 @@ export class Theatre {
   /** What the camera was last told to stay clear of, and in which window */
   protected _room = { width: 0, height: 0, covered: 0 };
   protected _untilReplay = 0;
+  /** What went by for the visitor, while a replay is slower or waits */
+  protected _handSeconds = 0;
   /** How fast time goes by in what is shown: slower in a replay, 0 while it waits */
   pace = 1;
 
@@ -129,10 +131,13 @@ export class Theatre {
         onEvent: (event) =>
           this._tell(seenFrom(event, this._film.side, this._combat.side)),
       }),
-      useFlightReplay.subscribe(({ followed, shot }, before) => {
-        if (followed !== before.followed || shot !== before.shot) {
-          this._camera.cut();
-        }
+      useFlightReplay.subscribe(({ followed, missile, shot }, before) => {
+        const isAsBefore =
+          followed === before.followed &&
+          missile === before.missile &&
+          shot === before.shot;
+
+        if (!isAsBefore) this._camera.cut();
       }),
     ];
 
@@ -147,6 +152,7 @@ export class Theatre {
    * @hot
    */
   advance(camera: PerspectiveCamera, seconds: number): number {
+    this._handSeconds = seconds;
     this.passedSeconds = this._advance(camera, seconds);
 
     return this.passedSeconds;
@@ -185,7 +191,12 @@ export class Theatre {
 
   /** @hot */
   place(camera: PerspectiveCamera, seconds: number): void {
-    if (this._replaying) this._camera.place(camera, this._replaying, seconds);
+    const { _replaying: replaying, _film: film } = this;
+
+    if (!replaying) return;
+
+    this._camera.place(camera, replaying, seconds, this._handSeconds);
+    if (replaying === film) film.labels.place(camera, film);
   }
 
   /** @hot */
