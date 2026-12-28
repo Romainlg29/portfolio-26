@@ -20,11 +20,11 @@ import {
   inKilometers,
   inThreeFigures,
   lockedTrack,
-  lockTile,
+  lockTiles,
   paintExercise,
   paintRowFrames,
   paintScale,
-  radarTile,
+  radarTiles,
   scaleTiles,
   selectedTrack,
   trackTiles,
@@ -254,10 +254,10 @@ export const radarPage: Page = {
     wholeEvery: 10,
   },
   tiles: () => [
-    radarTile(),
+    ...radarTiles(),
     ...scaleTiles(SCALE_Y),
     ...trackTiles(tracksOf("radar"), ROWS),
-    lockTile({ x: DETAILS.x, y: 158, width: DETAILS.width, height: 36 }),
+    ...lockTiles({ x: DETAILS.x, y: 158, width: DETAILS.width, height: 36 }),
   ],
   paint: (painter) => {
     paintScale(painter, SCALE_Y);

@@ -13,6 +13,7 @@ import { readTracks } from "./readTracks";
 import { pageOf } from "./paintWideScreen";
 import { areScreensLit, useScreenPower } from "./screenPower";
 import type { Live } from "./tile";
+import { flyingSeat } from "./seat";
 import { type PageId, useCockpit } from "./useCockpit";
 
 /** With less motion asked for, everything jumps once in a while instead. */
@@ -50,10 +51,25 @@ const play = (wide: Console, page: PageId): (() => void) | undefined => {
     if (document.hidden || !areScreensLit(useScreenPower.getState())) return;
 
     count += 1;
-    recording.play(milliseconds / 1000);
-    hearWarning();
+    // What flies has its own world, and warns of it by itself
+    if (!flyingSeat()) {
+      recording.play(milliseconds / 1000);
+      hearWarning();
+    }
     wide.refresh(isCalm() || count % live.wholeEvery === 0 ? null : live.part);
   }, milliseconds);
+
+  return () => clearInterval(timer);
+};
+
+/** As often as the small screen is drawn in the air. */
+const ATTITUDE_MILLISECONDS = 100;
+
+/** Has the small screen follow the jet in the air, whatever page it is on. */
+const followJet = (small: Console): (() => void) => {
+  const timer = setInterval(() => {
+    if (!document.hidden) small.refresh();
+  }, ATTITUDE_MILLISECONDS);
 
   return () => clearInterval(timer);
 };
@@ -62,12 +78,20 @@ const play = (wide: Console, page: PageId): (() => void) | undefined => {
  * Has the exercise go on, and its page drawn again at the page's own pace, for
  * as long as the pilot has such a page before them. No other page asks for anything.
  */
-export const useLivePage = (wide: Console, isSeated: boolean): void => {
+export const useLivePage = (
+  wide: Console,
+  small: Console,
+  isSeated: boolean,
+): void => {
   const page = useCockpit((state) => state.page);
   const isParked = useWeightOnWheels((state) => state.isOnWheels);
 
   useEffect(
     () => (isSeated ? play(wide, page) : undefined),
     [wide, isSeated, page, isParked],
+  );
+  useEffect(
+    () => (isSeated && !isParked ? followJet(small) : undefined),
+    [small, isSeated, isParked],
   );
 };

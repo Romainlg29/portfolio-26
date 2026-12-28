@@ -10,6 +10,7 @@ import {
 import { throwOut } from "../defenceSwitches";
 import { pointOut } from "../pointOut";
 import { readTracks } from "../readTracks";
+import { flyingSeat } from "../seat";
 import type { Box, Page, Tile } from "../tile";
 import { isWorking } from "../heldSwitches";
 import { isOn, say } from "../useCockpit";
@@ -154,6 +155,8 @@ const paintWarning = (
     ],
     120,
   );
+  if (flyingSeat()) return;
+
   paintExercise(painter, { x: WARNING.x, y: 187 });
   painter.text("EXERCISE, NO REAL THREAT", WARNING.x + 36, 187, {
     ...LABEL,
@@ -170,7 +173,14 @@ const MEASURES = [
 
 type Measure = (typeof MEASURES)[number];
 
+/** In the air, only what the jet has: flares, until there is more to throw. */
+const measuresShown = (): readonly Measure[] =>
+  flyingSeat() ? MEASURES.filter(({ id }) => id === "flares") : MEASURES;
+
 const readMeasure = ({ id }: Measure): string => {
+  const seat = flyingSeat();
+
+  if (seat && id === "flares") return `${seat.readArms().flares}`;
   if (id === "jammer") return isWorking(id) ? "XMIT" : "STBY";
 
   return `${useMeasures.getState()[id]}`;
@@ -189,7 +199,7 @@ const press = (measure: Measure) => (): void => {
 
 /** What the jet throws out or puts on to be missed, lit once it is let to. */
 const measureTiles = (): readonly Tile[] =>
-  MEASURES.map((measure, index) => {
+  measuresShown().map((measure, index) => {
     const { id, name } = measure;
     const value = readMeasure(measure);
 

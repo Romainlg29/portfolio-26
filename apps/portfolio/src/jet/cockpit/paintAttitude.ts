@@ -1,43 +1,80 @@
 import type { Painter } from "@/consoles";
+import { isOnWheels } from "../sensors";
+import { type Flown, readFlown } from "./seat";
 
 const NUMBERS = { size: 26, isMono: true } as const;
 const UNITS_A_DEGREE = 9;
-/** Nose up two degrees, as the jet stands on its gear. */
-const PITCH_DEGREES = 2;
-const HEADING_DEGREES = 0;
-const RUNGS = [-10, 10] as const;
+const RADIANS_A_DEGREE = Math.PI / 180;
+const KMH_A_METER_PER_SECOND = 3.6;
+const RUNG_DEGREES = 10;
+/** Rungs farther from the nose than this are off the screen. */
+const SEEN_DEGREES = 34;
 const BANKS = [-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60] as const;
-const TAPE = { y: 38, unitsADegree: 9, reachDegrees: 30 } as const;
+const TAPE = { y: 38, unitsADegree: 9, reachDegrees: 40 } as const;
+const TAPE_BOX = { y: 12, width: 84, height: 46 } as const;
 
-/** The rungs of the pitch ladder, dashed under the horizon. */
-const paintLadder = (painter: Painter, middle: number, y: number): void => {
+/** Every rung of the pitch ladder in sight, dashed under the horizon. */
+const paintLadder = (
+  painter: Painter,
+  { pitchDegrees, bankDegrees }: Readonly<Flown>,
+): void => {
   const { context } = painter;
+  const first = Math.ceil((pitchDegrees - SEEN_DEGREES) / RUNG_DEGREES);
+  const last = Math.floor((pitchDegrees + SEEN_DEGREES) / RUNG_DEGREES);
 
-  for (const pitch of RUNGS) {
-    const at = y - pitch * UNITS_A_DEGREE;
+  for (let step = first; step <= last; step += 1) {
+    const pitch = step * RUNG_DEGREES;
+
+    if (pitch === 0 || Math.abs(pitch) > 90) continue;
+
+    const at = (pitchDegrees - pitch) * UNITS_A_DEGREE;
     const end = pitch > 0 ? 12 : -12;
 
     context.setLineDash(pitch < 0 ? [16, 9] : []);
-    painter.stroke(
-      [middle - 130, at + end, middle - 130, at, middle - 46, at],
-      "body",
-      3,
-    );
-    painter.stroke(
-      [middle + 46, at, middle + 130, at, middle + 130, at + end],
-      "body",
-      3,
-    );
-    painter.text(`${Math.abs(pitch)}`, middle - 144, at, {
-      ...NUMBERS,
-      align: "right",
-    });
+    painter.stroke([-130, at + end, -130, at, -46, at], "body", 3);
+    painter.stroke([46, at, 130, at, 130, at + end], "body", 3);
+    context.setLineDash([]);
+    // Past the vertical the numbers would be read upside down
+    if (Math.abs(bankDegrees) < 120) {
+      painter.text(`${Math.abs(pitch)}`, -144, at, {
+        ...NUMBERS,
+        align: "right",
+      });
+    }
   }
-  context.setLineDash([]);
 };
 
-/** The bank's scale, over the horizon, and where the jet is on it: level. */
-const paintBank = (painter: Painter, middle: number, y: number): void => {
+/** The ground and the ladder, which stay with the world as the jet banks. */
+const paintWorld = (
+  painter: Painter,
+  flown: Readonly<Flown>,
+  middle: number,
+  center: number,
+): void => {
+  const { context } = painter;
+  const reach = painter.width + painter.height;
+  const horizon = flown.pitchDegrees * UNITS_A_DEGREE;
+
+  context.save();
+  context.translate(middle, center);
+  context.rotate(-flown.bankDegrees * RADIANS_A_DEGREE);
+  painter.fillBox(
+    { x: -reach, y: horizon, width: reach * 2, height: reach * 2 },
+    "faint",
+  );
+  painter.stroke([-reach, horizon, reach, horizon], "body", 4);
+  paintLadder(painter, flown);
+  context.restore();
+};
+
+/** The bank's scale over the horizon, and where the jet is on it. */
+const paintBank = (
+  painter: Painter,
+  middle: number,
+  y: number,
+  bankDegrees: number,
+): void => {
+  const { context } = painter;
   const radius = 186;
 
   for (const bank of BANKS) {
@@ -57,47 +94,52 @@ const paintBank = (painter: Painter, middle: number, y: number): void => {
       3,
     );
   }
+  context.save();
+  context.translate(middle, y);
+  context.rotate(-bankDegrees * RADIANS_A_DEGREE);
   painter.stroke(
-    [
-      middle - 12,
-      y - radius + 22,
-      middle,
-      y - radius + 3,
-      middle + 12,
-      y - radius + 22,
-      middle - 12,
-      y - radius + 22,
-    ],
+    [-12, 22 - radius, 0, 3 - radius, 12, 22 - radius, -12, 22 - radius],
     "bright",
     3,
   );
+  context.restore();
 };
 
-const paintHeading = (painter: Painter, middle: number): void => {
+/** The heading's tape, which runs under its box as the jet turns. */
+const paintHeading = (
+  painter: Painter,
+  middle: number,
+  headingDegrees: number,
+): void => {
   const { y, unitsADegree, reachDegrees } = TAPE;
+  const first = Math.ceil((headingDegrees - reachDegrees) / 5) * 5;
 
   painter.fillBox({ x: 0, y: 0, width: painter.width, height: 74 }, "screen");
-  for (let turn = -reachDegrees; turn <= reachDegrees; turn += 5) {
-    const x = middle + turn * unitsADegree;
-    const isMain = turn % 10 === 0;
+  for (let mark = first; mark <= headingDegrees + reachDegrees; mark += 5) {
+    const x = middle + (mark - headingDegrees) * unitsADegree;
+    const isMain = mark % 10 === 0;
 
     painter.stroke([x, 74, x, isMain ? 58 : 65], "body", 2.5);
-    if (isMain && turn !== 0) {
-      const heading = (HEADING_DEGREES + turn + 360) % 360;
+    if (isMain && Math.abs(x - middle) > TAPE_BOX.width) {
+      const tens = ((mark + 360) % 360) / 10;
 
-      painter.text(`${heading / 10}`.padStart(2, "0"), x, y, {
+      painter.text(`${tens}`.padStart(2, "0"), x, y, {
         ...NUMBERS,
         align: "center",
       });
     }
   }
-  painter.outline({ x: middle - 42, y: 12, width: 84, height: 46 }, "bright");
-  painter.text("000", middle, y - 2, {
-    ...NUMBERS,
-    size: 34,
-    align: "center",
-    shade: "bright",
-  });
+
+  const box = { ...TAPE_BOX, x: middle - TAPE_BOX.width / 2 };
+
+  painter.fillBox(box, "screen");
+  painter.outline(box, "bright");
+  painter.text(
+    `${Math.round(headingDegrees) % 360}`.padStart(3, "0"),
+    middle,
+    y - 2,
+    { ...NUMBERS, size: 34, align: "center", shade: "bright" },
+  );
 };
 
 /** A value in a box at a side, as the tapes of a real one have it. */
@@ -122,22 +164,18 @@ const paintValue = (
 
 /**
  * Which way up the jet is, its heading, speed and height: what is left to a
- * pilot when the wide screen is gone. Parked, it is level and still.
+ * pilot when the wide screen is gone.
  */
 export const paintAttitude = (painter: Painter): void => {
   const { width, height } = painter;
   const middle = width / 2;
   const center = height / 2 + 26;
-  const horizon = center + PITCH_DEGREES * UNITS_A_DEGREE;
+  const flown = readFlown();
+  const speed = Math.round(flown.metersPerSecond * KMH_A_METER_PER_SECOND);
 
-  painter.fillBox(
-    { x: 0, y: horizon, width, height: height - horizon },
-    "faint",
-  );
-  painter.stroke([0, horizon, width, horizon], "body", 4);
-  paintLadder(painter, middle, horizon);
-  paintBank(painter, middle, center);
-  paintHeading(painter, middle);
+  paintWorld(painter, flown, middle, center);
+  paintBank(painter, middle, center, flown.bankDegrees);
+  paintHeading(painter, middle, flown.headingDegrees);
   painter.stroke(
     [middle - 96, center, middle - 38, center, middle - 38, center + 18],
     "bright",
@@ -152,8 +190,13 @@ export const paintAttitude = (painter: Painter): void => {
     { x: middle - 5, y: center - 5, width: 10, height: 10 },
     "bright",
   );
-  paintValue(painter, 78, center, ["KM/H", "0"]);
-  paintValue(painter, width - 78, center, ["M", "0"]);
+  paintValue(painter, 78, center, ["KM/H", `${speed}`]);
+  paintValue(painter, width - 78, center, [
+    "M",
+    `${Math.round(flown.altitudeMeters)}`,
+  ]);
+  if (!isOnWheels()) return;
+
   painter.text("PARKED", middle, height - 34, {
     ...NUMBERS,
     align: "center",
