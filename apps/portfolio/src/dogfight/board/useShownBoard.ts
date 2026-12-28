@@ -5,6 +5,7 @@ import { useSound } from "@/sound/useSound";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
 import { useEmbed } from "../embed/useEmbed";
+import { useHelmet } from "../hud/useHelmet";
 import { useControls } from "../input/useControls";
 import { useBattle } from "../menu/useBattle";
 import { useNotices } from "../notices/useNotices";
@@ -64,6 +65,7 @@ const useAllItTells = (): void => {
   useNotices();
   useSound();
   useVr();
+  useHelmet();
   useIsFullscreen();
   useSyncExternalStore(followShape, readShape);
 };

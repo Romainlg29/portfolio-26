@@ -10,6 +10,7 @@ import {
   type Room,
   SIDEWAYS_ROOM,
   TITLE_SIZE,
+  WORN_ROOM,
 } from "./boardLayout";
 import { LABEL } from "./lines";
 
@@ -21,7 +22,8 @@ export const speakKey = ({ name, value, spoken, isOn }: BoardKey): string =>
   spoken ??
   `${name}${value === undefined ? "" : `, ${value}`}${isOn === true ? ", on" : ""}`;
 
-export const roomOf = ({ isCompact, isSideways }: Board): Room => {
+export const roomOf = ({ isCompact, isSideways, isWorn }: Board): Room => {
+  if (isWorn) return WORN_ROOM;
   if (!isCompact) return FLYING_ROOM;
 
   return isSideways ? SIDEWAYS_ROOM : COMPACT_ROOM;
@@ -39,26 +41,31 @@ export const boardTiles = (
     box,
     text: key.name.toUpperCase(),
     value: key.value?.toUpperCase() ?? null,
-    isOn: key.isOn === true,
+    // In a headset the light of a bright key eats up its dark letters
+    isOn: key.isOn === true || (board.isWorn && key.isMain === true),
     textSize: Math.min(
-      LARGEST_NAME,
+      LARGEST_NAME * (room.scale ?? 1),
       box.height * (key.value === undefined ? 0.6 : VALUE_SHARE),
     ),
-    look: key.isMain === true ? "alarm" : "plain",
+    look: key.isMain === true && !board.isWorn ? "alarm" : "plain",
     activate: () => press(key.id),
   }));
 
 const paintEntries = (
   painter: Painter,
   entries: BoardLayout["entries"],
+  scale: number,
 ): void => {
   for (const { entry, box } of entries) {
     const y = box.y + box.height / 2;
     const shade = entry.isOwn === true ? "bright" : "body";
 
-    painter.text(entry.name, box.x, y, { size: LINE_SIZE, shade });
+    painter.text(entry.name, box.x, y, {
+      size: LINE_SIZE * scale,
+      shade,
+    });
     painter.text(entry.value, box.x + box.width, y, {
-      size: LINE_SIZE - 1,
+      size: (LINE_SIZE - 1) * scale,
       isMono: true,
       align: "right",
       shade,
@@ -72,24 +79,25 @@ export const paintWords = (
   board: Board,
   room: Room,
 ): void => {
+  const { scale = 1 } = room;
   const { title, lines, labels, entries } = layOutBoard(board, room);
 
   if (title) {
     painter.text(title.text, title.x, title.y, {
-      size: TITLE_SIZE,
+      size: TITLE_SIZE * scale,
       shade: "bright",
     });
   }
   for (const { text, x, y, isAlert } of lines) {
     painter.text(text, x, y, {
-      size: LINE_SIZE,
+      size: LINE_SIZE * scale,
       shade: isAlert ? "threat" : "body",
     });
   }
   for (const { text, x, y } of labels) {
-    painter.text(text.toUpperCase(), x, y, { ...LABEL, size: 10 });
+    painter.text(text.toUpperCase(), x, y, { ...LABEL, size: 10 * scale });
   }
-  paintEntries(painter, entries);
+  paintEntries(painter, entries, scale);
 };
 
 /** A board that has all of the screen. */

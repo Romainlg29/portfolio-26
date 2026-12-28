@@ -39,6 +39,7 @@ const firstBoard = (): Board => {
     listens: null,
     isCompact: false,
     isSideways: false,
+    isWorn: false,
   };
 };
 

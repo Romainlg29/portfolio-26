@@ -1,9 +1,30 @@
 import { isPlayground, useDogfight } from "../../combat/useDogfight";
-import type { ReadPage } from "../liveBoard";
+import type { HelmetSetting } from "@/jet/cockpit/seat";
+import { toggleHelmet, useHelmet } from "../../hud/useHelmet";
+import type { LiveKey, ReadPage } from "../liveBoard";
 import { headsetKeys } from "./fight";
 
+const helmetKey = (setting: HelmetSetting, name: string, isOn: boolean) => ({
+  id: setting,
+  name,
+  value: isOn ? "On" : "Off",
+  isOn,
+  press: () => toggleHelmet(setting),
+});
+
+/** The helmet's views. On a page they have keys, and tiles beside the menu. */
+const helmetKeys = (): readonly LiveKey[] => {
+  const { isSeeThrough, isNightView, isMarking } = useHelmet.getState();
+
+  return [
+    helmetKey("seeThrough", "See through", isSeeThrough),
+    helmetKey("nightView", "Night view", isNightView),
+    helmetKey("helmetMarks", "Marks", isMarking),
+  ];
+};
+
 /** Over a fight. Only training waits behind it. */
-export const readPause: ReadPage = ({ dogfight, isCompact }) => {
+export const readPause: ReadPage = ({ dogfight, isCompact, isWorn }) => {
   const state = useDogfight.getState();
   const isTraining = state.mode === "training";
 
@@ -12,7 +33,9 @@ export const readPause: ReadPage = ({ dogfight, isCompact }) => {
       isTraining
         ? "The fight waits for you."
         : "The fight goes on without you.",
-      ...(isCompact ? [] : ["Escape takes you back to it."]),
+      ...(isCompact
+        ? []
+        : [`${isWorn ? "Y" : "Escape"} takes you back to it.`]),
     ],
     groups: [
       { columns: 1, keys: headsetKeys() },
@@ -32,6 +55,7 @@ export const readPause: ReadPage = ({ dogfight, isCompact }) => {
           },
         ],
       },
+      { label: "Helmet", columns: 3, keys: isWorn ? helmetKeys() : [] },
     ],
   };
 };

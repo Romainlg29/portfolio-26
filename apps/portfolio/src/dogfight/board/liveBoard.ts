@@ -29,6 +29,8 @@ export type BoardContext = {
   isCompact: boolean;
   /** Whether that small one is held sideways */
   isSideways: boolean;
+  /** Whether a headset is worn: there is no keyboard then, and no page */
+  isWorn: boolean;
   /** The visitor's own keyboard, if the browser tells of it */
   layout: LayoutMap | null;
 };

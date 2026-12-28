@@ -1,6 +1,7 @@
 import type { Board, BoardKey } from "@/deck/board";
 import { type Stage, useDogfight } from "../combat/useDogfight";
 import { isEmbedded } from "../embed/useEmbed";
+import { useVr } from "../vr/useVr";
 import type {
   BoardContext,
   LiveBoard,
@@ -57,9 +58,31 @@ const readOpen = (tabs: readonly Tab[]): BoardPage => {
   const { page } = useBoard.getState();
 
   // It is a part of the first one, and has no tab
-  if (page === "join" && tabs === TABS.lobby) return page;
+  if (page === "join" && useDogfight.getState().stage === "lobby") return page;
 
   return tabs.some((tab) => tab.page === page) ? page : tabs[0]!.page;
+};
+
+/** A flight is shown again from outside, which would make a wearer sick. */
+const PAGE_ONLY: ReadonlySet<BoardPage> = new Set(["flights"]);
+
+const readTabs = ({ isWorn }: BoardContext): readonly Tab[] =>
+  TABS[useDogfight.getState().stage].filter(
+    ({ page }) => !isWorn || !PAGE_ONLY.has(page),
+  );
+
+/** What leads out: of the headset, or back to the hangar. */
+const readWayOut = ({ isWorn }: BoardContext): readonly LiveKey[] => {
+  if (isWorn) {
+    const { leave } = useVr.getState();
+
+    return [{ id: "leave-vr", name: "Leave VR", press: leave }];
+  }
+
+  // In the hangar's frame there is one round it
+  return useDogfight.getState().stage === "lobby" && !isEmbedded
+    ? [HANGAR]
+    : [];
 };
 
 const readTitle = (): string => {
@@ -70,7 +93,6 @@ const readTitle = (): string => {
   return mode === "training" ? "Paused" : "Menu";
 };
 
-/** The dogfight's own page leads back. In the hangar's frame one is there. */
 const HANGAR: LiveKey = {
   id: "hangar",
   name: "Hangar",
@@ -92,7 +114,7 @@ const tabKey = ({ page, name, spoken }: Tab, open: BoardPage): LiveKey => {
 
 /** The menu as it is to be now, by where the visitor is. */
 export const readBoard = (context: BoardContext): LiveBoard => {
-  const tabs = TABS[useDogfight.getState().stage];
+  const tabs = readTabs(context);
   const open = tabs.length > 0 ? readOpen(tabs) : null;
   const page: LivePage =
     open === null ? readDebrief(context) : PAGES[open](context);
@@ -105,12 +127,10 @@ export const readBoard = (context: BoardContext): LiveBoard => {
     listens: null,
     ...page,
     groups: page.groups.filter(({ keys }) => keys.length > 0),
-    tabs: [
-      ...tabs.map((tab) => tabKey(tab, open!)),
-      ...(tabs === TABS.lobby && !isEmbedded ? [HANGAR] : []),
-    ],
+    tabs: [...tabs.map((tab) => tabKey(tab, open!)), ...readWayOut(context)],
     isCompact: context.isCompact,
     isSideways: context.isSideways,
+    isWorn: context.isWorn,
   };
 };
 

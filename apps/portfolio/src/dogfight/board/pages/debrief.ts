@@ -55,7 +55,7 @@ const watchKeys = (dogfight: Dogfight): readonly LiveKey[] => {
 };
 
 /** How a fight went, and what to do next. */
-export const readDebrief: ReadPage = ({ dogfight }) => {
+export const readDebrief: ReadPage = ({ dogfight, isWorn }) => {
   const state = useDogfight.getState();
   const { result, lastWish, mode } = state;
   const isAlone = isPlayground(state);
@@ -92,7 +92,7 @@ export const readDebrief: ReadPage = ({ dogfight }) => {
     alert: flown?.key === failed ? CANNOT_SHOW : null,
     groups: [
       { columns: 1, keys: againKeys(dogfight, lastWish, isAlone) },
-      { columns: 2, keys: [...watchKeys(dogfight), back] },
+      { columns: 2, keys: [...(isWorn ? [] : watchKeys(dogfight)), back] },
     ],
   };
 };

@@ -5,6 +5,8 @@ import type { Box } from "../tile";
 export type Room = Box & {
   /** Whether what it is called has a place of its own */
   hasTitle: boolean;
+  /** How much larger all of it is written than elsewhere */
+  scale?: number;
 };
 
 export type PlacedKey = { key: BoardKey; box: Box };
@@ -51,6 +53,8 @@ export const COMPACT_ROOM: Room = {
 };
 /** The same for a phone that is held sideways. */
 export const SIDEWAYS_ROOM: Room = { ...COMPACT_ROOM, x: 160, width: 400 };
+/** For a headset, whose picture is coarser than a page's. */
+export const WORN_ROOM: Room = { ...FLYING_ROOM, scale: 1.2 };
 /** Under the hangar's own tabs, and above the master arm's line. */
 export const HANGAR_ROOM: Room = {
   x: 20,
@@ -182,7 +186,7 @@ const placeEntries = (
 };
 
 /** Finds each thing of a board its place: tabs, words, a table, and keys. */
-export const layOutBoard = (board: Board, room: Room): BoardLayout => {
+const layOut = (board: Board, room: Room): BoardLayout => {
   const { title, tabs, alert, entries } = board;
   const { x, width } = room;
   const titleWidth = room.hasTitle ? TITLE_WIDTH : 0;
@@ -234,5 +238,42 @@ export const layOutBoard = (board: Board, room: Room): BoardLayout => {
     labels: groups.labels,
     lines,
     entries: placed,
+  };
+};
+
+/** Lays out in a room that is as much smaller, and enlarges what comes of it. */
+export const layOutBoard = (board: Board, room: Room): BoardLayout => {
+  const { scale = 1 } = room;
+
+  if (scale === 1) return layOut(board, room);
+
+  const enlarge = (length: number): number => length * scale;
+  const place = <Placed extends { x: number; y: number }>(
+    placed: Placed,
+  ): Placed => ({
+    ...placed,
+    x: room.x + enlarge(placed.x - room.x),
+    y: room.y + enlarge(placed.y - room.y),
+  });
+  const placeBox = <Placed extends { box: Box }>(placed: Placed): Placed => ({
+    ...placed,
+    box: {
+      ...place(placed.box),
+      width: enlarge(placed.box.width),
+      height: enlarge(placed.box.height),
+    },
+  });
+  const { title, keys, lines, labels, entries } = layOut(board, {
+    ...room,
+    width: room.width / scale,
+    height: room.height / scale,
+  });
+
+  return {
+    title: title && place(title),
+    keys: keys.map((key) => placeBox(key)),
+    lines: lines.map((line) => place(line)),
+    labels: labels.map((label) => place(label)),
+    entries: entries.map((entry) => placeBox(entry)),
   };
 };

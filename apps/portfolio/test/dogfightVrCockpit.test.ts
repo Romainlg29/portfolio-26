@@ -53,7 +53,7 @@ describe("the night view in a headset", () => {
     });
     expect(renderOrder).toBeLessThan(ORDER.blackout);
     expect(renderOrder).toBeLessThan(ORDER.visor);
-    expect(renderOrder).toBeLessThan(ORDER.menu);
+    expect(renderOrder).toBeLessThan(ORDER.ray);
   });
 });
 

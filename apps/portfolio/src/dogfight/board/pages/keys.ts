@@ -10,6 +10,7 @@ import {
   partOf,
   type ReadPage,
 } from "../liveBoard";
+import { readControllers } from "./controllers";
 import { type Rebinding, useBoard } from "../useBoard";
 
 /** What the browser or the system still does with Ctrl, whatever a page says. */
@@ -236,6 +237,8 @@ const readAll = ({ isCompact, layout }: BoardContext): LivePage => {
 
 /** What does what, each key of it to be changed. */
 export const readKeys: ReadPage = (context) => {
+  if (context.isWorn) return readControllers(context);
+
   const { rebinding } = useBoard.getState();
 
   if (rebinding === null) return readAll(context);

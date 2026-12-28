@@ -6,8 +6,7 @@ export const ORDER = {
   night: 999,
   blackout: 1000,
   visor: 1001,
-  menu: 1002,
-  ray: 1003,
+  ray: 1002,
 };
 
 /** Has a mesh be drawn over the world, whatever stands before it. */

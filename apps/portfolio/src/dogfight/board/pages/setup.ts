@@ -9,7 +9,8 @@ import { useDogfight } from "../../combat/useDogfight";
 import { MOUSE_SPEED, useControls } from "../../input/useControls";
 import type { Frequency } from "../../net/messages";
 import { type NoticeStatus, useNotices } from "../../notices/useNotices";
-import type { LiveGroup, LiveKey, ReadPage } from "../liveBoard";
+import { useVr } from "../../vr/useVr";
+import type { LiveGroup, LiveKey, LivePage, ReadPage } from "../liveBoard";
 
 const FREQUENCIES: readonly { frequency: Frequency; name: string }[] = [
   { frequency: "eachTime", name: "Every time" },
@@ -149,8 +150,30 @@ const noticeKeys = ({ notices }: Dogfight): readonly LiveKey[] => {
   ];
 };
 
+/** What can be set in a headset, where there is no mouse and no page. */
+const readWornSetup = (dogfight: Dogfight): LivePage => {
+  const { framesPerSecond, center } = useVr.getState();
+
+  return {
+    lines: [`${framesPerSecond} frames a second.`],
+    groups: [
+      {
+        columns: 3,
+        keys: [
+          { id: "center", name: "Centre the view", press: center },
+          ...pageKeys(dogfight).filter(({ id }) => id !== "fullscreen"),
+        ],
+      },
+    ],
+  };
+};
+
 /** How the page is seen and heard, and how the head is turned. */
-export const readSetup: ReadPage = ({ dogfight, isCompact }) => {
+export const readSetup: ReadPage = (context) => {
+  const { dogfight, isCompact } = context;
+
+  if (context.isWorn) return readWornSetup(dogfight);
+
   const { stage } = useDogfight.getState();
   const isLobby = stage === "lobby";
   const line = NOTICE_LINES[useNotices.getState().status];

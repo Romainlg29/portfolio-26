@@ -17,6 +17,7 @@ import {
   layOutBoard,
   type Room,
   SIDEWAYS_ROOM,
+  WORN_ROOM,
 } from "@/jet/cockpit/pages/boardLayout";
 
 const LOBBY_PAGES: readonly BoardPage[] = [
@@ -37,7 +38,15 @@ const dogfight = {
 } as unknown as Dogfight;
 
 const read = (isCompact: boolean): Board =>
-  toBoard(readBoard({ dogfight, isCompact, isSideways: false, layout: null }));
+  toBoard(
+    readBoard({
+      dogfight,
+      isCompact,
+      isSideways: false,
+      isWorn: false,
+      layout: null,
+    }),
+  );
 
 /** Every key within the room, and none over another. */
 const expectToFit = (board: Board, room: Room): void => {
@@ -161,6 +170,40 @@ describe("a key of the dogfight's menu", () => {
     for (const { id } of keys) {
       expect(wishOn(id) ?? battleOn(id), id).not.toBeNull();
     }
+  });
+});
+
+describe("the menu in a headset", () => {
+  const readWorn = (): Board =>
+    toBoard(
+      readBoard({
+        dogfight,
+        isCompact: false,
+        isSideways: false,
+        isWorn: true,
+        layout: null,
+      }),
+    );
+
+  it.each([...LOBBY_PAGES, "pause"] as const)("has room for %s", (page) => {
+    useDogfight.setState({
+      isOnline: true,
+      stage: page === "pause" ? "fight" : "lobby",
+      mode: "training",
+    });
+    openPage(page);
+    expectToFit(readWorn(), WORN_ROOM);
+  });
+
+  it("leads out of it, and to nothing that needs a page", () => {
+    expect(readWorn().tabs.map(({ id }) => id)).toEqual([
+      "tab-fight",
+      "tab-pilots",
+      "tab-keys",
+      "tab-setup",
+      "tab-about",
+      "leave-vr",
+    ]);
   });
 });
 

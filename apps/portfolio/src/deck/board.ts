@@ -45,6 +45,8 @@ export type Board = {
   isCompact: boolean;
   /** Whether a small one is wider than it is high */
   isSideways: boolean;
+  /** Whether it is read in a headset, which shows less of what is small */
+  isWorn: boolean;
 };
 
 /** One key of a keyboard, or what else was heard in its place. */
