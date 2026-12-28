@@ -40,6 +40,7 @@ export const commands = [
   "seeThrough",
   "nightView",
   "helmetMarks",
+  "watchMissile",
   "openMenu",
 ] as const;
 
@@ -106,6 +107,7 @@ export const defaultBindings: Bindings = {
   seeThrough: ["KeyU"],
   nightView: ["KeyN"],
   helmetMarks: ["KeyI"],
+  watchMissile: ["KeyO"],
   openMenu: [],
 };
 

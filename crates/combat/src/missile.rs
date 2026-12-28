@@ -254,7 +254,7 @@ impl Missile {
         let traits = self.traits;
         let to_target = target.position - self.position;
         let along = self.velocity.normalize_or(Vec3::NEG_Z);
-        let is_armed = self.age_seconds >= ARMS_AFTER_SECONDS;
+        let is_armed = self.is_armed();
         self.is_guided = !self.is_drawn_off
             && is_within(self.position, along, target.position, traits.seeker_radians)
             && ground.is_clear(self.position, target.position)
@@ -277,18 +277,27 @@ impl Missile {
             return Fate::Hits(near);
         }
 
-        let is_spent = self.age_seconds > traits.burned_out_seconds() && speed < LEAST_SPEED;
-
-        if is_spent || self.age_seconds > traits.lives_seconds || ground.holds(self.position) {
+        if self.is_spent(speed) || ground.holds(self.position) {
             return Fate::Ends;
         }
 
         Fate::Flies
     }
 
+    /// Whether it is too slow by now to fly on, or its battery is empty.
+    pub(crate) fn is_spent(&self, speed: f32) -> bool {
+        let is_slow = self.age_seconds > self.traits.burned_out_seconds() && speed < LEAST_SPEED;
+
+        is_slow || self.age_seconds > self.traits.lives_seconds
+    }
+
+    pub(crate) fn is_armed(&self) -> bool {
+        self.age_seconds >= ARMS_AFTER_SECONDS
+    }
+
     /// Goes on for a step, and tells how fast it was. Its fins only push square to its way,
     /// as hard as the air lets them, and that slows it down.
-    fn fly(&mut self, along: Vec3, wanted: Vec3, seconds: f32) -> f32 {
+    pub(crate) fn fly(&mut self, along: Vec3, wanted: Vec3, seconds: f32) -> f32 {
         let traits = self.traits;
         let speed = self.velocity.length();
         let altitude = self.position.y;
@@ -316,7 +325,7 @@ impl Missile {
 
     /// Proportional navigation: turns as fast as the line to the target does, times
     /// a few, and holds itself up against its weight.
-    fn turn_to(&self, to_target: Vec3, closing: Vec3) -> Vec3 {
+    pub(crate) fn turn_to(&self, to_target: Vec3, closing: Vec3) -> Vec3 {
         let line_rate = to_target.cross(closing) / to_target.length_squared().max(1.0);
 
         closing.cross(line_rate) * NAVIGATION + Vec3::Y * GRAVITY

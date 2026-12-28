@@ -16,6 +16,8 @@ import type {
 } from "../net/messages";
 import { HeadLook } from "./HeadLook";
 import { isFireHeld } from "./isFireHeld";
+import { LaunchReach } from "./LaunchReach";
+import { MissileWatch } from "./MissileWatch";
 import { INTERNAL_FUEL_KILOGRAMS } from "./startingFuel";
 import { NO_DAMAGE, WHOLE } from "./parts";
 import { ShownJet } from "./ShownFight";
@@ -52,6 +54,10 @@ export class Combat {
   readonly foe = new Follower();
   readonly missiles = new Map<number, FlyingMissile>();
   readonly head = new HeadLook();
+  /** The missile that the picture follows, if it does */
+  readonly missileWatch = new MissileWatch(this.missiles);
+  /** From how far the chosen missile gets to the target */
+  readonly launchReach: LaunchReach;
   readonly input: PilotInput;
   /** From the visitor's jet to the other one */
   readonly toFoe = new Vector3();
@@ -88,6 +94,7 @@ export class Combat {
     this._line = line;
     this.own = new OwnJet(rules);
     this.input = input;
+    this.launchReach = new LaunchReach(rules);
     this._message = { type: "controls", number: 0, ...input.controls };
   }
 
@@ -127,6 +134,8 @@ export class Combat {
     this.own.reset();
     this.foe.lose();
     this.missiles.clear();
+    this.missileWatch.stop();
+    this.launchReach.reset();
     this._present();
     if (!isResumed) {
       this.head.reset();
@@ -145,7 +154,9 @@ export class Combat {
     this.missiles.clear();
     this.shown.own.isFiring = false;
     this.shown.foe.isFiring = false;
+    // The one that brought it down is looked at to its end
     if (isFoeDown) this.loseFoe();
+    else this.missileWatch.stop();
   }
 
   /** There is no other jet to be seen from now on. */
@@ -174,6 +185,7 @@ export class Combat {
   tell(events: readonly FightEvent[]): void {
     for (const event of events) {
       if (event.type === "targetDowned") this.downed += 1;
+      this.missileWatch.hear(event);
       for (const listener of this._listeners) listener(event, this);
     }
   }
@@ -192,6 +204,9 @@ export class Combat {
       controls.isLimiterOff = !controls.isLimiterOff;
     } else if (action === "lock") {
       this._line.send({ type: "lock", look: this._lookDirection() });
+    } else if (action === "watchMissile") {
+      // Whoever moves a head that is worn makes its wearer sick
+      if (!this.head.worn) this.missileWatch.toggle();
     } else if (action !== "launch" || !this.input.isSafe) {
       this._line.send({ type: action });
     }
@@ -226,6 +241,8 @@ export class Combat {
     own.show(share, seconds);
     this._showOthers(share, seconds);
     this.toFoe.subVectors(this.foe.position, own.position);
+    this._watch(seconds);
+    this.launchReach.advance(this.view, own, seconds);
     head.turn(
       input.demand,
       own.attitude,
@@ -246,6 +263,7 @@ export class Combat {
     own.coast(seconds);
     foe.position.addScaledVector(foe.velocity, seconds);
     this.toFoe.subVectors(foe.position, own.position);
+    this._watch(seconds);
     head.turn(input.demand, own.attitude, null, seconds);
     this._place();
   }
@@ -258,6 +276,24 @@ export class Combat {
       .applyQuaternion(this.own.attitude);
 
     return [look.x, look.y, look.z];
+  }
+
+  /**
+   * Turns the head alone, while the rest waits.
+   * @hot
+   */
+  lookOn(seconds: number): void {
+    this.head.turn(this.input.demand, this.own.attitude, null, seconds);
+  }
+
+  /**
+   * The head stays as it is while the eyes are elsewhere.
+   * @hot
+   */
+  protected _watch(seconds: number): void {
+    if (this.head.worn && this.missileWatch.watched) this.missileWatch.stop();
+    this.missileWatch.advance(seconds);
+    this.head.isHeld = this.missileWatch.watched !== null;
   }
 
   /** @hot */

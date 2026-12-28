@@ -12,7 +12,8 @@ export type JetAction =
   | "lookAtFoe"
   | "lock"
   | "centerLook"
-  | "toggleLimiter";
+  | "toggleLimiter"
+  | "watchMissile";
 
 /** What a key does by moving something in the cockpit. */
 export const SEAT_KEYS = [

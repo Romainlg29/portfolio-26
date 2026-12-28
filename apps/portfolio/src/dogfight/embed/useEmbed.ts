@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { Board } from "@/deck/board";
 import type { FrameView } from "@/deck/protocol";
 import type { Wish } from "../combat/useDogfight";
 
@@ -15,10 +16,13 @@ type Embed = {
   isReady: boolean;
   /** Asked before the server answered, and sent once it does */
   held: Wish | null;
+  /** The menu, for the hangar to show */
+  board: Board | null;
 };
 
 export const useEmbed = create<Embed>()(() => ({
   view: isEmbedded ? "rest" : "flight",
   isReady: false,
   held: null,
+  board: null,
 }));

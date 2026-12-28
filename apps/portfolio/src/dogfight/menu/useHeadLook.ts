@@ -1,5 +1,9 @@
+import { TOUCH_DRAG_PIXELS } from "@/access/touches";
+import { hasBoard } from "@/jet/cockpit/boardOnScreen";
+import type { Point } from "@/jet/cockpit/CockpitAim";
 import { type MouseEvent, type PointerEvent, useMemo } from "react";
 import type { Dogfight } from "../combat/Dogfight";
+import type { SeatHand } from "../seat/SeatHand";
 import { isFlying, useDogfight } from "../combat/useDogfight";
 import { commandsOn } from "../input/bindings";
 import { canTakeMouse, isMouseTaken } from "../input/MouseLook";
@@ -9,7 +13,7 @@ type LookHandlers = {
   ref: (picture: Element | null) => void;
   onPointerDown: (event: PointerEvent) => void;
   onPointerMove: (event: PointerEvent) => void;
-  onPointerUp: () => void;
+  onPointerUp: (event: PointerEvent) => void;
   onPointerCancel: () => void;
   onDoubleClick: () => void;
   onContextMenu: (event: MouseEvent) => void;
@@ -19,10 +23,68 @@ type LookHandlers = {
 const MOUSE_SHARE = 0.5;
 
 /** Where in the picture a pointer is. */
-const placeOf = ({ currentTarget, clientX, clientY }: PointerEvent) => {
+const placeOf = ({ currentTarget, clientX, clientY }: PointerEvent): Point => {
   const { left, top } = currentTarget.getBoundingClientRect();
 
   return { x: clientX - left, y: clientY - top };
+};
+
+const isNear = ({ x, y }: Point, other: Point): boolean =>
+  Math.hypot(x - other.x, y - other.y) < TOUCH_DRAG_PIXELS;
+
+/** Whether two clicks are for nothing else: a switch, or two quick shots. */
+const isSpare = (hand: SeatHand): boolean =>
+  !hand.hasPressed &&
+  commandsOn(useControls.getState().bindings, "Mouse0").length === 0;
+
+/** What a pointer does to a menu that is on the screen. */
+const createBoardTouch = (hand: SeatHand) => {
+  /** Where a press began, which a drag is not */
+  let pressed: Point | null = null;
+
+  return {
+    down: (event: PointerEvent): void => {
+      pressed = event.button === 0 ? placeOf(event) : null;
+    },
+    move: (event: PointerEvent): void => {
+      const isOnKey = hand.pointAt(placeOf(event));
+
+      event.currentTarget.classList.toggle("on-key", isOnKey);
+    },
+    /** Only what began on the menu is a press of it */
+    up: (event: PointerEvent): void => {
+      const place = placeOf(event);
+      const start = pressed;
+
+      pressed = null;
+      if (start && isNear(start, place)) hand.pressAt(place);
+    },
+  };
+};
+
+/** How far a pointer moved. For a finger an iPhone may not say it. */
+const createMovement = () => {
+  /** The finger that pulls: a second one does not make it jump */
+  let finger = { id: -1, x: 0, y: 0 };
+
+  return {
+    begin: ({ pointerId, clientX, clientY }: PointerEvent): void => {
+      finger = { id: pointerId, x: clientX, y: clientY };
+    },
+    isOf: ({ pointerType, pointerId }: PointerEvent): boolean =>
+      pointerType === "mouse" || pointerId === finger.id,
+    of: (event: PointerEvent): Point => {
+      if (event.pointerType === "mouse") {
+        return { x: event.movementX, y: event.movementY };
+      }
+
+      const before = finger;
+
+      finger = { ...before, x: event.clientX, y: event.clientY };
+
+      return { x: finger.x - before.x, y: finger.y - before.y };
+    },
+  };
 };
 
 /**
@@ -35,36 +97,25 @@ export const createLookHandlers = ({
   mouse,
   hand,
 }: Dogfight): LookHandlers => {
-  /** The finger that pulls: a second one does not make it jump */
-  let finger = { id: -1, x: 0, y: 0 };
-
-  /** How far a pointer moved. For a finger an iPhone may not say it. */
-  const movementOf = (event: PointerEvent): { x: number; y: number } => {
-    if (event.pointerType === "mouse") {
-      return { x: event.movementX, y: event.movementY };
-    }
-
-    const before = finger;
-
-    finger = { ...before, x: event.clientX, y: event.clientY };
-
-    return { x: finger.x - before.x, y: finger.y - before.y };
-  };
+  const board = createBoardTouch(hand);
+  const movement = createMovement();
 
   return {
     ref: (picture) => mouse.show(picture),
     onPointerDown: (event) => {
       const { currentTarget, pointerId, pointerType, button } = event;
 
-      if (isMouseTaken()) {
-        if (button === 0 && isFlying()) hand.take(null);
+      if (hasBoard()) {
+        board.down(event);
 
         return;
       }
-      if (pointerType === "mouse" && isFlying() && canTakeMouse()) {
+      if (isMouseTaken()) {
+        if (button === 0 && isFlying()) hand.take(null);
+      } else if (pointerType === "mouse" && isFlying() && canTakeMouse()) {
         mouse.take();
       } else {
-        finger = { id: pointerId, x: event.clientX, y: event.clientY };
+        movement.begin(event);
         currentTarget.setPointerCapture(pointerId);
         if (isFlying()) hand.take(placeOf(event));
       }
@@ -73,10 +124,16 @@ export const createLookHandlers = ({
       const { currentTarget, pointerId } = event;
       const isTaken = isMouseTaken();
 
-      if (!isTaken && !currentTarget.hasPointerCapture(pointerId)) return;
-      if (event.pointerType !== "mouse" && pointerId !== finger.id) return;
+      if (hasBoard()) {
+        board.move(event);
 
-      const { x, y } = movementOf(event);
+        return;
+      }
+
+      if (!isTaken && !currentTarget.hasPointerCapture(pointerId)) return;
+      if (!movement.isOf(event)) return;
+
+      const { x, y } = movement.of(event);
 
       if (hand.move(x, y)) return;
       // It never rests: the foe would be lost from sight at once
@@ -95,16 +152,15 @@ export const createLookHandlers = ({
         y * share * (isPullingUp ? -1 : 1),
       );
     },
-    onPointerUp: () => hand.letGo(),
+    onPointerUp: (event) => {
+      if (hasBoard()) board.up(event);
+      else hand.letGo();
+      // No finger is left there to light what it was on
+      if (event.pointerType !== "mouse") hand.pointAt(null);
+    },
     onPointerCancel: () => hand.drop(),
     onDoubleClick: () => {
-      // Two presses of a switch are for the switch
-      if (hand.hasPressed) return;
-
-      const { bindings } = useControls.getState();
-
-      // Else two quick shots would do it
-      if (commandsOn(bindings, "Mouse0").length === 0) combat.head.center();
+      if (isSpare(hand)) combat.head.center();
     },
     onContextMenu: (event) => event.preventDefault(),
   };

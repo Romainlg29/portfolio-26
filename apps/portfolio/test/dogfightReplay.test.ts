@@ -95,14 +95,15 @@ describe("a replay", () => {
     expect(replay.missiles.size).toBe(0);
   });
 
-  it("begins anew once it is over", () => {
+  it("is shown once, and is over then", () => {
     const replay = new Replay(record(5), listener, overSea);
 
     replay.start({ own: true, foe: false });
+    expect(replay.isOver).toBe(false);
     for (let i = 0; i < 60 * 15; i += 1) replay.advance(FRAME);
 
-    expect(listener.onCut).toHaveBeenCalledTimes(2);
-    expect(replay.own.isSeen).toBe(true);
+    expect(replay.isOver).toBe(true);
+    expect(listener.onCut).toHaveBeenCalledOnce();
   });
 });
 

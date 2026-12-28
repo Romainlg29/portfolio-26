@@ -15,7 +15,7 @@ from . import occlusion
 TEXTURES = Path(__file__).resolve().parents[2] / "textures"
 # How much surface one repeat of a tiled texture covers
 TILE_METERS = 0.25
-ATLASED = {"Panel_Black", "Button_Plastic"}
+ATLASED = {"Panel_Black", "Button_Plastic", "Guard_Red"}
 
 # Linear colours where the rig's are too bright under a canopy: what is round a
 # pilot is painted and woven to throw no light on the glass
@@ -47,7 +47,7 @@ FAMILIES = (
     ("Cockpit_Grey", "Cockpit_Interior", "Cockpit_MetalDark", "Hose_Rubber"),
     ("Cockpit_Rubber", "Cockpit_NonSlip"),
     ("Seat_Fabric", "Seat_Harness"),
-    ("Panel_Black", "Button_Plastic"),
+    ("Panel_Black", "Button_Plastic", "Guard_Red"),
     ("Metal_Steel", "Metal_Titanium", "Metal_Chrome"),
     ("Knob_Mark", "Paint_Yellow"),
 )
@@ -197,6 +197,8 @@ def _dress_atlased(made, name):
     _shade(made, shader, _texture(made, _image("cockpit_legends_color.png", True)))
     _surface(made, shader, _image("cockpit_legends_orm.png", False))
     _relief(made, shader, _image("cockpit_legends_normal.png", False), 0.6)
+    if name not in GLOW:
+        return
     glow = _texture(made, _image("cockpit_legends_glow.png", True))
     made.node_tree.links.new(glow, shader.inputs["Emission Color"])
     shader.inputs["Emission Strength"].default_value = GLOW[name]

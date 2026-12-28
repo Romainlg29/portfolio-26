@@ -1,5 +1,4 @@
-import { type Modifier, readPress } from "../../input/bindings";
-import { useEffect, useState } from "react";
+import { type Modifier, readPress } from "../input/bindings";
 
 /** What a browser says is written on each key. */
 export type LayoutMap = { get: (code: string) => string | undefined };
@@ -47,19 +46,20 @@ export const nameOfCode = (press: string, layout: LayoutMap | null): string => {
   return held.size === 0 ? name : `${nameOfHeld(held)} + ${name}`;
 };
 
-/** The visitor's own keyboard, where the browser tells of it. */
-export const useLayout = (): LayoutMap | null => {
-  const [layout, setLayout] = useState<LayoutMap | null>(null);
+type Keyboard = { getLayoutMap?: () => Promise<LayoutMap> };
 
-  useEffect(() => {
-    const { keyboard } = navigator as {
-      keyboard?: { getLayoutMap?: () => Promise<LayoutMap> };
-    };
+let known: LayoutMap | null = null;
 
-    void keyboard?.getLayoutMap?.().then(setLayout, () => {
-      // Refused: the keys are named as on an American keyboard
-    });
-  }, []);
+/** The visitor's own keyboard, once the browser has told of it. */
+export const readLayout = (): LayoutMap | null => known;
 
-  return layout;
+/** Asks the browser what is written on the keys, where it tells. */
+export const askLayout = async (): Promise<void> => {
+  const { keyboard } = navigator as { keyboard?: Keyboard };
+
+  try {
+    known = (await keyboard?.getLayoutMap?.()) ?? null;
+  } catch {
+    // Refused: the keys are named as on an American keyboard
+  }
 };

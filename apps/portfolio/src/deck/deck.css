@@ -18,7 +18,6 @@
   pointer-events: none;
 }
 
-[data-deck="menu"] .overlay,
 [data-deck="flight"] .overlay {
   visibility: hidden;
 }

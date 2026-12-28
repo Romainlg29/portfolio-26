@@ -1,4 +1,4 @@
-import type { Command } from "../../input/bindings";
+import type { Command } from "../input/bindings";
 
 type CommandRow = { command: Command; name: string; controller: string };
 
@@ -40,7 +40,11 @@ export const commandRows: readonly CommandRow[] = [
     controller: "Press the left stick",
   },
   { command: "toggleMasterArm", name: "Master arm", controller: "" },
-  { command: "lock", name: "Lock, by the helmet", controller: "Y, held" },
+  {
+    command: "lock",
+    name: "Lock, by the helmet",
+    controller: "Right stick, a tap",
+  },
   {
     command: "lookAtFoe",
     name: "Look at the foe",
@@ -90,6 +94,11 @@ export const commandRows: readonly CommandRow[] = [
     command: "helmetMarks",
     name: "Helmet: marks on tracks",
     controller: "Right, held",
+  },
+  {
+    command: "watchMissile",
+    name: "Watch your missile, and back",
+    controller: "Y or triangle, held",
   },
   { command: "openMenu", name: "Menu, as Escape", controller: "Start" },
 ];
