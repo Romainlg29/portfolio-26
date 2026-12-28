@@ -146,6 +146,11 @@ impl Fight {
         let other = self.combatants[side.other() as usize].jet.position;
         let combatant = &mut self.combatants[side as usize];
 
+        // Who has fainted presses nothing
+        if combatant.jet.is_pilot_out() {
+            return;
+        }
+
         if combatant.is_helmet_locked {
             combatant.is_helmet_locked = false;
             combatant.lock = 0.0;
@@ -283,6 +288,15 @@ mod tests {
         let look = aside(&fight, 6.0) * 7.0;
         press(&mut fight, look);
         assert!(fight.combatants[0].is_helmet_locked, "of any length");
+    }
+
+    #[test]
+    fn is_not_taken_by_a_pilot_who_has_fainted() {
+        let mut fight = chasing(3_000.0, 40.0);
+        let look = towards(&fight);
+        fight.combatants[0].jet.stamina = -1.0;
+        press(&mut fight, look);
+        assert!(!fight.combatants[0].is_helmet_locked);
     }
 
     #[test]

@@ -116,12 +116,6 @@ export const paintInterlocks = (
   });
 };
 
-/** All of them in a line, for a page that has no room for the table. */
-export const interlockWords = (): string =>
-  ROWS.map(
-    ([name]) => `${INTERLOCKS[name].code} ${INTERLOCKS[name].state}`,
-  ).join("  ·  ");
-
 /** Leads to the table. */
 export const interlocksTile = (box: Box): Tile => ({
   id: "interlocks",

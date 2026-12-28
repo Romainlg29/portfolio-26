@@ -100,10 +100,11 @@ export class Combat {
 
   /** Whether rounds leave the visitor's jet, which the page knows ahead of any word. */
   get isGunFiring(): boolean {
-    const { view, input } = this;
+    const { view, input, own } = this;
 
     return (
       view?.phase === "live" &&
+      !own.isPilotOut &&
       !isFireHeld(view) &&
       input.controls.isFiring &&
       view.you.rounds > 0

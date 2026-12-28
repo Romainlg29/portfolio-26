@@ -155,7 +155,8 @@ const IS_BAY_OPEN: i32 = 2;
 const HAS_SHORT_RANGE_CHOSEN: i32 = 4;
 const IS_THERE: i32 = 8;
 const IS_RADAR_ON: i32 = 16;
-/// After the flags, how spent the pilot is, in hundredths. Files from before pilots grew
+/// After the flags, how spent the pilot is, in hundredths, and over a hundred while they
+/// are out. Files from before pilots grew
 /// tired have none there, which says that they are rested.
 const SPENT_AT: usize = 5;
 
@@ -564,7 +565,7 @@ impl Shown {
             load_factor: self.load_factor,
             angle_of_attack_radians: self.angle_of_attack_radians,
             fuel_kilograms: self.fuel_kilograms,
-            stamina: 1.0 - (self.flags >> SPENT_AT).clamp(0, 100) as f32 / 100.0,
+            stamina: 1.0 - (self.flags >> SPENT_AT).clamp(0, 200) as f32 / 100.0,
             acknowledged: 0,
             health: self.health,
             airframe: self.airframe,
@@ -876,7 +877,7 @@ mod tests {
         assert!((last.you.fuel_kilograms - jet.fuel_kilograms).abs() < 1.0);
         for index in 0..recording.frames() {
             let you = recording.view(index, Side::Two).unwrap().you;
-            assert!((0.0..=1.0).contains(&you.stamina), "{}", you.stamina);
+            assert!((-1.0..=1.0).contains(&you.stamina), "{}", you.stamina);
         }
         assert!((last.you.stamina - jet.stamina).abs() < 0.01, "{} {}", last.you.stamina, jet.stamina);
         for (side, combatant) in Side::BOTH.into_iter().zip(&fight.combatants) {

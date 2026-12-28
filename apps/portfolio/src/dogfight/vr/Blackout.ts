@@ -38,7 +38,9 @@ export class Blackout extends Mesh<PlaneGeometry, MeshBasicNodeMaterial> {
     material.colorNode = this._color;
     material.opacityNode = edge
       .mul(loss.mul(1.6).min(1))
-      .max(loss.mul(loss).mul(0.6));
+      .max(loss.mul(loss).mul(0.6))
+      // Who has fainted sees nothing
+      .max(smoothstep(0.85, 1, loss));
     this.renderOrder = ORDER.blackout;
     this.frustumCulled = false;
     this.visible = false;
