@@ -15,6 +15,8 @@ export type Amounts = {
    * through it, it is too much for a phone, where `Effects` has particles
    */
   hasWingVapour: boolean;
+  /** `Contrails`, high up: none for a phone */
+  contrails: "low" | "medium" | null;
   /** Device pixels a CSS pixel: the sea and the clouds fill all of them */
   maximumPixelRatio: number;
 };
@@ -27,6 +29,7 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     groundPixels: 4,
     smokeEveryMeters: 8,
     hasWingVapour: true,
+    contrails: "medium",
     maximumPixelRatio: 2,
   },
   medium: {
@@ -36,6 +39,7 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     groundPixels: 6,
     smokeEveryMeters: 11,
     hasWingVapour: false,
+    contrails: "low",
     maximumPixelRatio: 1.5,
   },
   low: {
@@ -45,6 +49,7 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     groundPixels: 10,
     smokeEveryMeters: 15,
     hasWingVapour: false,
+    contrails: null,
     maximumPixelRatio: 1.25,
   },
 };

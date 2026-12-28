@@ -1,0 +1,84 @@
+import type { Contrails as Trails } from "@aeronautic/contrails";
+import { ContrailEngine, Contrails } from "@aeronautic/contrails/react";
+import type { Flight } from "@aeronautic/core";
+import { useFrame } from "@react-three/fiber";
+import { type FC, useEffect, useRef } from "react";
+import type { Object3D } from "three";
+import { useQuality } from "@/quality";
+import type { Theatre } from "../replay/Theatre";
+import { isInVr } from "../vr/useVr";
+import { airLight } from "./AirLight";
+import { amounts } from "./amounts";
+import { AT_ONCE } from "./frames";
+
+const EXHAUSTS = ["FX_Exhaust_L", "FX_Exhaust_R"] as const;
+const SPAN_METERS = 13.6;
+/** A fight goes round in less: longer ones only tangle, and cost more. */
+const LENGTH_SECONDS = 40;
+/** It is never cold enough for one lower down, so nothing is worked out. */
+const COLD_FROM_METERS = 9000;
+
+type HighTrailsProps = {
+  theatre: Theatre;
+  who: "own" | "foe";
+  flight: Flight;
+  /** The jet, with its exhausts in it */
+  object: Object3D;
+};
+
+/** What a jet's exhaust freezes to where it is cold enough, by aeronautic. */
+export const HighTrails: FC<HighTrailsProps> = ({
+  theatre,
+  who,
+  flight,
+  object,
+}) => {
+  const { tier } = useQuality();
+  const { contrails: quality } = amounts[tier];
+  const trails = useRef<Trails>(null);
+
+  // What was flown before a cut is another flight
+  useEffect(
+    () =>
+      theatre.listen({
+        onCut: () => trails.current?.reset(),
+        onEvent: () => {},
+      }),
+    [theatre],
+  );
+
+  useFrame(() => {
+    const { current } = trails;
+
+    if (!current) return;
+
+    const { shown, pace } = theatre;
+    const { isSeen, position } = shown[who];
+    const isShown = isSeen && position.y > COLD_FROM_METERS && !isInVr();
+
+    // While it is out of sight it does not fly on
+    if (isShown && !current.mesh.visible) current.reset();
+    current.mesh.visible = isShown;
+    current.timeScale = pace;
+  }, AT_ONCE);
+
+  if (!quality) return null;
+
+  return (
+    <Contrails
+      ref={trails}
+      flight={flight}
+      quality={quality}
+      spanMeters={SPAN_METERS}
+      lengthSeconds={LENGTH_SECONDS}
+      {...airLight}
+    >
+      {EXHAUSTS.map((name) => (
+        <ContrailEngine
+          key={name}
+          target={object.getObjectByName(name) ?? null}
+        />
+      ))}
+    </Contrails>
+  );
+};

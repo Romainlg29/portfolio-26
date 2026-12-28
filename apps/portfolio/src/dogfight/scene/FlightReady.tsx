@@ -6,14 +6,16 @@ import { compilePasses } from "@/scene/rehearse";
 import type { Ground } from "../ground";
 
 /**
- * Flames, and the glare of flares, read how far off the picture behind them is.
+ * Flames, contrails, and the glare of flares, read how far off the picture behind them is.
  * Until a frame was drawn there is no such texture, and what WebGPU then
  * refuses, three takes for the pipeline that it is just making: often the
  * sky's. The frames drawn unseen make theirs, so they show those that are out
  * too.
  */
 const isFlame = ({ name, userData }: Object3D): boolean =>
-  "afterburnerBatch" in userData || name === "CountermeasuresGlare";
+  "afterburnerBatch" in userData ||
+  "contrails" in userData ||
+  name === "CountermeasuresGlare";
 
 const showFlames = (scene: Object3D): void =>
   scene.traverse((object) => {

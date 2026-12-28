@@ -35,6 +35,7 @@ import type { Theatre } from "../replay/Theatre";
 import { createFlight, writeFlight } from "./airspeed";
 import { loadOutsideJet } from "./breakableJet";
 import { Flares } from "./Flares";
+import { HighTrails } from "./HighTrails";
 import { AT_ONCE } from "./frames";
 import { OtherStores } from "./OtherStores";
 import { Reheat } from "./Reheat";
@@ -180,6 +181,12 @@ export const OutsideJet: FC<OutsideJetProps> = ({ combat, theatre, who }) => {
         </Airframe>
         <primitive object={stores} />
         <WingVapour ref={vapour} object={object} flight={flight} />
+        <HighTrails
+          theatre={theatre}
+          who={who}
+          flight={flight}
+          object={object}
+        />
       </group>
       <Flares theatre={theatre} combat={combat} who={who} flight={flight} />
     </>
