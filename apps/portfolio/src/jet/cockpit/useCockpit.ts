@@ -6,6 +6,7 @@ import { flyingSeat } from "./seat";
 
 /** What the wide screen shows: all of it at once, or one part of it large. */
 export type PageId =
+  | "home"
   | "overview"
   | "systems"
   | "checklist"
@@ -17,8 +18,9 @@ export type PageId =
   | "lights"
   | "setup"
   | "dogfight";
-/** In the order of their tabs, which the throttle's hat goes through. */
+/** In the order that the throttle's hat goes through them. */
 export const PAGES: readonly PageId[] = [
+  "home",
   "overview",
   "systems",
   "checklist",
@@ -44,10 +46,12 @@ export type SmallPageId = "horizon" | "menu" | "weapons" | "systems" | "entry";
 
 type CockpitState = {
   page: PageId;
+  /** Whether the pilot leans in to it: not to one that a switch has opened */
+  isReading: boolean;
   smallPage: SmallPageId;
   mapRangeMeters: number;
-  /** The hardpoint the stores' page is on */
-  hardpoint: HardpointId;
+  /** The place that the weapons' page is to hang something on, or none yet */
+  hardpoint: HardpointId | null;
   /** What is switched on, guards that are up included */
   switchedOn: ReadonlySet<ControlId>;
   /** Buttons that are down now */
@@ -82,10 +86,11 @@ const LEFT_ON: readonly ControlId[] = [
 
 /** What the pilot has set in the cockpit. The jet itself is in its settings. */
 export const useCockpit = create<CockpitState>()(() => ({
-  page: "overview",
+  page: "home",
+  isReading: false,
   smallPage: "horizon",
   mapRangeMeters: 30,
-  hardpoint: "bay-1",
+  hardpoint: null,
   switchedOn: new Set(LEFT_ON),
   pressed: new Set(),
   knobs: {
@@ -145,7 +150,17 @@ export const pressTo = (id: ControlId, isDown: boolean): void =>
 export const say = (message: string): void => useCockpit.setState({ message });
 
 export const showPage = (page: PageId): void =>
-  useCockpit.setState({ page, focusedTile: null });
+  useCockpit.setState(({ isReading }) => ({
+    page,
+    focusedTile: null,
+    isReading: isReading && page !== "home",
+  }));
+
+/** The same for who asked for it on the screen itself, and is to read it. */
+export const readPage = (page: PageId): void => {
+  showPage(page);
+  useCockpit.setState({ isReading: page !== "home" });
+};
 
 /** The next range of the map, in or out, as far as there is one. */
 export const changeRange = (step: 1 | -1): void =>

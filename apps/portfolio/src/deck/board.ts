@@ -20,6 +20,8 @@ export type PictureName =
   | "free"
   | "drones"
   | "bandit"
+  | "weapons"
+  | "engine"
   | "headset"
   | "goOn"
   | "leave"

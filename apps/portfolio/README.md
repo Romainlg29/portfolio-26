@@ -112,6 +112,10 @@ the client: only the JSON it fetched is.
 - On the wheels the tactical, the radar's and the defence pages are others, in
   `cockpit/pages/parked`: the plan, the hangar, the interlocks as a diagram, and
   built-in tests (`builtInTest`) that never drive a transmitter.
+- On the ground the wide screen opens on a menu of cards (`pages/home.ts`), and each
+  page behind it has what leads back and its neighbours over it (`pages/header.ts`, by
+  `GROUPS`). The pilot leans in to a page opened there (`readPage`), and not to one that
+  a switch brings up (`showPage`). In the air every page is a tab, as there is no time.
 - A cockpit page with a `live` goes on by itself while it is seen
   (`useLivePage`): how often, and which part of it is drawn again. The others
   ask for no frame, and in the hangar only the infrared's does (`isOnGround`),
@@ -810,6 +814,14 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 - An effect that is laid out on the picture itself, and not in the world, has no
   eye to be laid out for: three then stops with an error. The glare of the flares
   is one, and is left out.
+- An effect of aeronautic that is hidden by a copy of the depth (`sceneDepth`), and
+  not by the depth itself, finds that copy empty on a headset. `fitHeadset` fills it
+  once with "as far as can be", anew when its size changes: what WebGL leaves in a
+  new one can also read as "right before the eye", which hides the effect
+  everywhere. Such an effect then draws over the cockpit, unless something else
+  hides it. For flames `testFlames` turns the depth test on. On the headset's flat
+  page, blasts and smoke are given the depth that `CloudView` keeps (`solidScene`),
+  and the glare is left out. A new effect needs one of these.
 
 ## Statistics
 

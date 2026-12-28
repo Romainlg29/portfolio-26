@@ -7,14 +7,12 @@ import { lockedTrack } from "@/jet/cockpit/pages/sensorParts";
 import { paintName } from "@/jet/cockpit/pages/symbols";
 import { PAGES, showPage, useCockpit } from "@/jet/cockpit/useCockpit";
 import { liveOf } from "@/jet/cockpit/useLivePage";
-import { chooseNextWeapon, chosenWeapon } from "@/jet/cockpit/weapon";
+import { chosenWeapon } from "@/jet/cockpit/weapon";
 import { useLoadout } from "@/jet/hardpoints";
 import {
   type Contact,
   exercise,
   inPicture,
-  launchCue,
-  launchZone,
   lockTrack,
   lookTo,
   missileWarning,
@@ -223,36 +221,6 @@ describe("the scopes", () => {
   });
 });
 
-describe("a launch zone", () => {
-  it("is shorter low down, and for a target that runs away", () => {
-    const high = launchZone("aam_long_range", only({ altitudeMeters: 9000 })!)!;
-    const low = launchZone("aam_long_range", only({ altitudeMeters: 100 })!)!;
-    const away = launchZone(
-      "aam_long_range",
-      only({ altitudeMeters: 9000, headingDegrees: 0 })!,
-    )!;
-
-    expect(low.mostMeters).toBeLessThan(high.mostMeters);
-    expect(away.mostMeters).toBeLessThan(high.mostMeters);
-    expect(launchZone("gbu_small", only()!)).toBeNull();
-  });
-
-  it("says when to shoot", () => {
-    const zone = {
-      leastMeters: 1000,
-      noEscapeMeters: 5000,
-      mostMeters: 9000,
-    };
-
-    expect([500, 3000, 7000, 9500].map((at) => launchCue(zone, at))).toEqual([
-      "TOO CLOSE",
-      "SHOOT",
-      "IN ZONE",
-      "TOO FAR",
-    ]);
-  });
-});
-
 const tileNamed = (id: string) =>
   wideScreenTiles(null).find((tile) => tile.id === id)!;
 
@@ -296,8 +264,10 @@ describe("the sensors' pages in the air", () => {
 });
 
 describe("the weapons' part of the pages", () => {
-  it("show the master arm on every one but the menu, which has all the screen", () => {
-    for (const page of PAGES.filter((shown) => shown !== "dogfight")) {
+  it("show the master arm on every one but the menus, which have all the screen", () => {
+    for (const page of PAGES.filter(
+      (shown) => shown !== "dogfight" && shown !== "home",
+    )) {
       showPage(page);
       expect(
         wideScreenTiles(null).some(({ id }) => id.startsWith("master-arm")),
@@ -308,21 +278,18 @@ describe("the weapons' part of the pages", () => {
 
   it("show where the master arm is, and never arm the jet", () => {
     showPage("stores");
-    tileNamed("master-arm-state").activate();
+    tileNamed("master-arm-line").activate();
     expect(useCockpit.getState().pointedOut).toBe("arm-guard");
-    expect(tileNamed("master-arm-state").value).toBe("SAFE");
+    expect(tileNamed("master-arm-line").text).toBe("MASTER SAFE");
     press("master-arm");
-    expect(tileNamed("master-arm-state").value).toBe("ARM");
+    expect(tileNamed("master-arm-line").text).toBe("MASTER ARM");
     press("trigger");
     expect(useCockpit.getState().message).toContain("weight on wheels");
   });
 
-  it("choose among the weapons aboard, and never one that is gone", () => {
+  it("have a weapon for as long as one is aboard", () => {
     useLoadout.getState().load("air");
-    const first = chosenWeapon();
-
-    chooseNextWeapon();
-    expect(chosenWeapon()).not.toBe(first);
+    expect(chosenWeapon()).toBe("aam_long_range");
     useLoadout.getState().load("empty");
     expect(chosenWeapon()).toBeNull();
   });

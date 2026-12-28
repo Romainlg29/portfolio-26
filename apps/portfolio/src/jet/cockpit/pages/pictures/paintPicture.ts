@@ -2,6 +2,7 @@ import type { Painter } from "@/consoles";
 import type { PictureName } from "@/deck/board";
 import type { Box } from "../../tile";
 import * as fights from "./fights";
+import * as jets from "./jet";
 import * as others from "./people";
 
 /** What the pictures are drawn in, their middle at 0, 0. */
@@ -10,6 +11,7 @@ const HEIGHT = 90;
 
 const PICTURES: Readonly<Record<PictureName, (painter: Painter) => void>> = {
   ...fights,
+  ...jets,
   ...others,
 };
 
