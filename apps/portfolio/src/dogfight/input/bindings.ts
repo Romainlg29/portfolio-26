@@ -16,6 +16,7 @@ export const commands = [
   "switchRadar",
   "lookAtFoe",
   "centerLook",
+  "toggleLimiter",
   "openMenu",
 ] as const;
 
@@ -51,6 +52,7 @@ export const defaultBindings: Bindings = {
   switchRadar: ["KeyT"],
   lookAtFoe: ["KeyV"],
   centerLook: ["KeyB"],
+  toggleLimiter: ["KeyL"],
   openMenu: [],
 };
 

@@ -1,5 +1,6 @@
 //! What kind of fight it is: from how far off it begins, how long it lasts, and whether
 //! anybody may fire before the jets have passed each other.
+use crate::jet::FIGHT_FUEL_KILOGRAMS;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -21,6 +22,8 @@ pub struct Terms {
     pub start_meters_from_middle: f32,
     pub start_altitude_meters: f32,
     pub start_speed: f32,
+    /// Inside the jet, without its tanks. It takes off with some 4,700
+    pub fuel_kilograms: f32,
     pub fight_seconds: f32,
     /// Nobody fires until the jets have passed each other
     pub is_fire_held: bool,
@@ -31,6 +34,7 @@ const DOGFIGHT: Terms = Terms {
     start_meters_from_middle: 5_500.0,
     start_altitude_meters: 4_500.0,
     start_speed: 260.0,
+    fuel_kilograms: FIGHT_FUEL_KILOGRAMS,
     fight_seconds: 300.0,
     is_fire_held: true,
 };
@@ -41,6 +45,7 @@ const BVR: Terms = Terms {
     start_meters_from_middle: 40_000.0,
     start_altitude_meters: 9_000.0,
     start_speed: 300.0,
+    fuel_kilograms: 4_200.0,
     fight_seconds: 600.0,
     is_fire_held: false,
 };

@@ -38,6 +38,7 @@ const PRESSES: readonly { side: Side; button: number; action: HeldAction }[] = [
   { side: "left", button: LOWER, action: "releaseDecoy" },
   { side: "left", button: TRIGGER, action: "releaseDecoy" },
   { side: "left", button: UPPER, action: "openMenu" },
+  { side: "left", button: STICK, action: "toggleLimiter" },
 ];
 
 /** One hand's controller, and how it is held. */

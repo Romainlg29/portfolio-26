@@ -46,6 +46,11 @@ const module = new WebAssembly.Module(
 /** Where `Numbers` in `crates/page` has the weight. */
 const MASS_AT = 21;
 
+/** What a full tank holds, which the rules weigh as fuel and not as load. */
+const TANK_FUEL_KILOGRAMS = 950;
+
+const fuelIn = (id: string) => (id === "fuel_tank" ? TANK_FUEL_KILOGRAMS : 0);
+
 /** What the server's rules say a jet weighs, with something hung on it. */
 const createScales = () => {
   const instance = new WebAssembly.Instance(module);
@@ -182,7 +187,7 @@ describe("the names of what hangs", () => {
         const mass = weigh({ "left-wing-1": id });
 
         if (isLoadId(id)) {
-          expect(mass - clean, id).toBe(
+          expect(mass - clean + fuelIn(id), id).toBe(
             summarize({ "left-wing-1": id }, false).massKilograms,
           );
         } else {
@@ -233,6 +238,7 @@ describe("a rack in a fight", () => {
         throttle: 0.8,
         airbrake: 0,
         isFiring: false,
+        isLimiterOff: false,
       });
     }
 

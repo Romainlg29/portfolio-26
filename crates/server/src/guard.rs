@@ -17,6 +17,8 @@ const CONNECTING: Limit = Limit { at_once: 30.0, a_second: 0.5 };
 const ENLISTING: Limit = Limit { at_once: 10.0, a_second: 1.0 / 60.0 };
 /// A page says in each visit where its notices go, and when somebody changes how often.
 const SUBSCRIBING: Limit = Limit { at_once: 30.0, a_second: 1.0 / 60.0 };
+/// Flights that pages send in, each of which stays on the disk.
+const UPLOADING: Limit = Limit { at_once: 20.0, a_second: 1.0 / 30.0 };
 
 #[derive(Clone, Copy)]
 struct Limit {
@@ -64,12 +66,43 @@ struct Visitor {
     connecting: Allowance,
     enlisting: Allowance,
     subscribing: Allowance,
+    uploading: Allowance,
+}
+
+impl Visitor {
+    fn new(now: Instant) -> Self {
+        Self {
+            sockets: 0,
+            connecting: Allowance::new(CONNECTING, now),
+            enlisting: Allowance::new(ENLISTING, now),
+            subscribing: Allowance::new(SUBSCRIBING, now),
+            uploading: Allowance::new(UPLOADING, now),
+        }
+    }
+
+    /// Whether forgetting them would allow them nothing more.
+    fn is_quiet(&self, now: Instant) -> bool {
+        self.sockets == 0
+            && [&self.connecting, &self.enlisting, &self.subscribing, &self.uploading]
+                .iter()
+                .all(|allowance| allowance.is_full(now))
+    }
 }
 
 #[derive(Default)]
 struct Visitors {
     sockets: usize,
     known: HashMap<IpAddr, Visitor>,
+}
+
+impl Visitors {
+    fn visitor(&mut self, address: IpAddr, now: Instant) -> &mut Visitor {
+        if self.known.len() >= MOST_REMEMBERED {
+            self.known.retain(|_, visitor| !visitor.is_quiet(now));
+        }
+
+        self.known.entry(address).or_insert_with(|| Visitor::new(now))
+    }
 }
 
 #[derive(Clone, Default)]
@@ -120,21 +153,7 @@ impl Guard {
         }
 
         if let Some(address) = address {
-            if visitors.known.len() >= MOST_REMEMBERED {
-                visitors.known.retain(|_, visitor| {
-                    visitor.sockets > 0
-                        || !visitor.connecting.is_full(now)
-                        || !visitor.enlisting.is_full(now)
-                        || !visitor.subscribing.is_full(now)
-                });
-            }
-
-            let visitor = visitors.known.entry(address).or_insert_with(|| Visitor {
-                sockets: 0,
-                connecting: Allowance::new(CONNECTING, now),
-                enlisting: Allowance::new(ENLISTING, now),
-                subscribing: Allowance::new(SUBSCRIBING, now),
-            });
+            let visitor = visitors.visitor(address, now);
 
             if visitor.sockets >= MOST_SOCKETS_EACH || !visitor.connecting.take(now) {
                 return Err(StatusCode::TOO_MANY_REQUESTS);
@@ -146,6 +165,19 @@ impl Guard {
         visitors.sockets += 1;
 
         Ok(Pass { guard: self.clone(), address })
+    }
+
+    /// Lets one flight be sent in, from the same pages as sockets.
+    pub fn admit_upload(&self, headers: &HeaderMap) -> Result<(), StatusCode> {
+        if !self.is_welcome(headers) {
+            return Err(StatusCode::FORBIDDEN);
+        }
+
+        let now = Instant::now();
+        let may_upload =
+            address_of(headers).is_none_or(|address| self.open().visitor(address, now).uploading.take(now));
+
+        if may_upload { Ok(()) } else { Err(StatusCode::TOO_MANY_REQUESTS) }
     }
 
     /// Browsers say which page opens a socket, and let any page do it. Without an
@@ -257,6 +289,9 @@ mod tests {
 
         drop(passes);
         assert!(guard.admit(&headers).is_ok());
+
+        let uploaded = (0..30).filter(|_| guard.admit_upload(&headers).is_ok()).count();
+        assert_eq!(uploaded, UPLOADING.at_once as usize);
     }
 
     #[test]

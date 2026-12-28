@@ -9,6 +9,7 @@ export type Action =
   | "switchWeapon"
   | "lookAtFoe"
   | "centerLook"
+  | "toggleLimiter"
   | "openMenu";
 
 /** What every device has a share in: the stick, the lever and the head. */
@@ -63,6 +64,7 @@ export class PilotInput {
     throttle: FIRST_THROTTLE,
     airbrake: 0,
     isFiring: false,
+    isLimiterOff: false,
   };
   readonly demand: Demand = {
     pitch: 0,
@@ -149,6 +151,7 @@ export class PilotInput {
   release(): void {
     for (const device of this._devices) device.release();
     this.controls.throttle = FIRST_THROTTLE;
+    this.controls.isLimiterOff = false;
     this.lever.share = null;
     this.isBrakeOut = false;
     this._burstSeconds = 0;

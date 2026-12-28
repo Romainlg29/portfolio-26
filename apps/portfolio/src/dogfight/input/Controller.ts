@@ -8,6 +8,7 @@ const ACTIONS: readonly { button: number; action: Action }[] = [
   { button: 1, action: "launch" },
   { button: 2, action: "releaseDecoy" },
   { button: 3, action: "lookAtFoe" },
+  { button: 8, action: "toggleLimiter" },
   { button: 9, action: "openMenu" },
   { button: 11, action: "switchWeapon" },
   { button: 12, action: "switchWeapon" },

@@ -3,7 +3,7 @@ import {
   type GroundHeights,
   type HeightSquare,
 } from "../ground/heights";
-import type { Battle, Drill, Loadout, Skill } from "../net/messages";
+import type { Battle, Drill, Loadout, Side, Skill } from "../net/messages";
 
 /** What `crates/page` exports. */
 type Exports = {
@@ -26,6 +26,11 @@ type Exports = {
   leave: () => void;
   step: () => void;
   report: () => number;
+  record: () => number;
+  file: () => number;
+  make_file: (bytes: number) => number;
+  open_recording: () => number;
+  show_frame: (frame: number, isSideTwo: boolean) => number;
 };
 
 /** Where each thing is among the numbers, as `Numbers` in `crates/page`. */
@@ -42,9 +47,13 @@ export const NUMBER = {
   airframe: 23,
   /** Right after the airframe: `SYSTEMS` */
   systems: 28,
+  /** Elevons as they pitch and as they roll, split rudders, air brake */
+  surfaces: 37,
+  fuelKilograms: 41,
+  isLimiterOff: 42,
 } as const;
 
-const NUMBERS = 37;
+const NUMBERS = 43;
 /** As in `crates/combat/src/ground.rs`. */
 const HEIGHT_STEP_METERS = 2;
 const NEAR_CELL_METERS = 50;
@@ -65,6 +74,8 @@ export type Controls = {
   throttle: number;
   airbrake: number;
   isFiring: boolean;
+  /** Whether the jet may be flown past what its wings can hold */
+  isLimiterOff: boolean;
 };
 
 type Training = {
@@ -101,14 +112,16 @@ export class Rules {
   }
 
   /** @hot */
-  hold({ pitch, roll, yaw, throttle, airbrake }: Readonly<Controls>): void {
+  hold(controls: Readonly<Controls>): void {
     const { numbers } = this;
+    const { pitch, roll, yaw, throttle, airbrake, isLimiterOff } = controls;
 
     numbers[NUMBER.controls] = pitch;
     numbers[NUMBER.controls + 1] = roll;
     numbers[NUMBER.controls + 2] = yaw;
     numbers[NUMBER.controls + 3] = throttle;
     numbers[NUMBER.controls + 4] = airbrake;
+    numbers[NUMBER.isLimiterOff] = Number(isLimiterOff);
   }
 
   /** Flies the jet in the numbers on, by the controls that are held. */
@@ -212,8 +225,40 @@ export class Rules {
 
   /** What the pilot knows of the training fight, as JSON says it. */
   report(): unknown {
-    const bytes = this._exports.report();
+    return this._readText(this._exports.report());
+  }
 
+  /** The training flight so far, whole: null if there is none. */
+  record(): Uint8Array<ArrayBuffer> | null {
+    const bytes = this._exports.record();
+
+    if (bytes === 0) return null;
+
+    // A copy: the next file takes its place
+    return new Uint8Array(
+      this._exports.memory.buffer,
+      this._exports.file(),
+      bytes,
+    ).slice();
+  }
+
+  /** Opens a recording, for `showFrame`. Returns how many frames it has. */
+  openRecording(file: Uint8Array): number {
+    const at = this._exports.make_file(file.length);
+
+    new Uint8Array(this._exports.memory.buffer, at, file.length).set(file);
+
+    return this._exports.open_recording();
+  }
+
+  /** A frame of the open recording, as `report` says it. Null past the end. */
+  showFrame(frame: number, side: Side): unknown {
+    const bytes = this._exports.show_frame(frame, side === "two");
+
+    return bytes === 0 ? null : this._readText(bytes);
+  }
+
+  protected _readText(bytes: number): unknown {
     return JSON.parse(this._decoder.decode(this._text().subarray(0, bytes)));
   }
 

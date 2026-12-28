@@ -32,12 +32,15 @@ export {
   sweepShare,
 } from "./scope";
 export {
+  type Emitter,
+  FLYING_SENSORS,
   type MissileWarning,
   missileWarning,
   observe,
   RADAR_REACH_DEGREES,
   SENSORS,
   type SensorName,
+  type Sighting,
   type Track,
   trackOf,
   tracksAt,

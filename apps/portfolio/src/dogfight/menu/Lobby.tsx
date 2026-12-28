@@ -10,6 +10,7 @@ import { GroundCredits } from "./GroundCredits";
 import { ControlsMenu } from "./controls/ControlsMenu";
 import { Playground } from "./Playground";
 import { NoticeKey } from "./NoticeKey";
+import { FlightList } from "./FlightList";
 import { Leaderboard } from "./Leaderboard";
 import { SoundKey } from "./SoundKey";
 import { LONG_WAIT_SECONDS, REFUSALS } from "./lobbyWords";
@@ -200,6 +201,7 @@ export const Lobby: FC<LobbyProps> = ({ dogfight }) => {
       <Opponents dogfight={dogfight} />
       <Playground dogfight={dogfight} />
       <Training dogfight={dogfight} />
+      <FlightList dogfight={dogfight} />
       <Leaderboard />
       <ControlsMenu />
       <SoundKey />

@@ -1,4 +1,4 @@
-import { Euler, MathUtils, Quaternion, Vector3 } from "three";
+import { Euler, MathUtils } from "three";
 import type {
   Arms,
   FlightCaution,
@@ -7,16 +7,11 @@ import type {
   RadarMode,
   SeatAction,
 } from "@/jet/cockpit/seat";
-import { type Contact, type Track, trackOf } from "@/jet/sensors";
+import type { Emitter, Sighting, Track } from "@/jet/sensors";
 import type { Combat } from "../combat/Combat";
 import { cautionsAboard } from "../hud/cautions";
+import { onCompass, SensorReader } from "./SensorReader";
 
-type Mover = { readonly position: Vector3; readonly velocity: Vector3 };
-
-const UP = new Vector3(0, 1, 0);
-const FOE_ID = "01";
-/** Missiles count on from the jet's own number. */
-const FIRST_MISSILE = 2;
 const NO_ARMS: Arms = {
   stores: {},
   weapon: "aam_short_range",
@@ -36,13 +31,6 @@ const COMBAT_ACTIONS = {
   switchRadar: "switchRadar",
 } as const;
 
-/** A turn as a compass has it, 0 to 360. */
-const onCompass = (degrees: number): number => ((degrees % 360) + 360) % 360;
-
-/** Where a way goes on the compass: north is the world's -z. */
-const headingOf = ({ x, z }: Vector3): number =>
-  onCompass(MathUtils.radToDeg(Math.atan2(x, -z)));
-
 /** The cockpit's word of a fight: how its jet flies, and who is round it. */
 export class CombatSeat implements FlyingSeat {
   protected readonly _combat: Combat;
@@ -54,12 +42,14 @@ export class CombatSeat implements FlyingSeat {
     altitudeMeters: 0,
   };
   protected readonly _angles = new Euler(0, 0, 0, "YXZ");
-  protected readonly _turn = new Quaternion();
-  protected readonly _away = new Vector3();
-  protected readonly _nearing = new Vector3();
+  protected readonly _sensors: SensorReader;
 
   constructor(combat: Combat) {
     this._combat = combat;
+    this._sensors = new SensorReader(
+      combat,
+      () => this.readFlown().headingDegrees,
+    );
   }
 
   readonly readFlown = (): Readonly<Flown> => {
@@ -75,42 +65,16 @@ export class CombatSeat implements FlyingSeat {
     return this._flown;
   };
 
-  readonly readTracks = (): readonly Track[] => {
-    const { view, foe, missiles } = this._combat;
-    const tracks: Track[] = [];
+  readonly readTracks = (): readonly Track[] => this._sensors.tracks();
 
-    if (view?.foe) {
-      const { radar, infrared } = view.foe.seenBy;
+  readonly readSightings = (): readonly Sighting[] => this._sensors.sightings();
 
-      tracks.push(
-        this._track(
-          foe,
-          { id: FOE_ID, kind: "fighter", allegiance: "hostile" },
-          {
-            radar,
-            infrared,
-            warning: view.you.isTracked,
-            link: false,
-          },
-        ),
-      );
-    }
-    for (const [id, { follower, isYours }] of missiles) {
-      tracks.push(
-        this._track(
-          follower,
-          {
-            id: `${id + FIRST_MISSILE}`.padStart(2, "0"),
-            kind: "missile",
-            allegiance: isYours ? "friendly" : "hostile",
-          },
-          { radar: false, infrared: true, warning: !isYours, link: isYours },
-        ),
-      );
-    }
+  readonly readEmitters = (): readonly Emitter[] => this._sensors.emitters();
 
-    return tracks.toSorted((one, other) => one.rangeMeters - other.rangeMeters);
-  };
+  readonly readLockedId = (): string | null => this._sensors.lockedId();
+
+  readonly readRadarReach = (): number =>
+    MathUtils.radToDeg(this._combat.view?.sensors.radar.reachRadians ?? 0);
 
   readonly readArms = (): Readonly<Arms> => {
     const you = this._combat.view?.you;
@@ -159,35 +123,4 @@ export class CombatSeat implements FlyingSeat {
 
     return view ? cautionsAboard(view) : [];
   };
-
-  /** Something out there as the sensors tell of it: from the jet, its nose up. */
-  protected _track(
-    { position, velocity }: Mover,
-    who: Pick<Contact, "id" | "kind" | "allegiance">,
-    seenBy: Track["seenBy"],
-  ): Track {
-    const { own } = this._combat;
-    const { headingDegrees } = this.readFlown();
-    const away = this._away.subVectors(position, own.position);
-    const nearing = this._nearing.subVectors(own.velocity, velocity);
-    const closure = nearing.dot(away) / Math.max(away.length(), 1);
-    const turn = MathUtils.degToRad(headingDegrees);
-
-    away.applyQuaternion(this._turn.setFromAxisAngle(UP, turn));
-
-    return {
-      ...trackOf(
-        {
-          ...who,
-          eastMeters: away.x,
-          northMeters: -away.z,
-          altitudeMeters: away.y,
-          headingDegrees: onCompass(headingOf(velocity) - headingDegrees),
-          metersPerSecond: velocity.length(),
-        },
-        seenBy,
-      ),
-      closureMetersPerSecond: closure,
-    };
-  }
 }

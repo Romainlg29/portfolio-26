@@ -1,49 +1,33 @@
 import type { Painter } from "@/consoles";
-import {
-  type MissileWarning,
-  missileWarning,
-  type Point,
-  type Track,
-  traitsOf,
-  useMeasures,
-} from "../../sensors";
+import { type Point, type Track, traitsOf, useMeasures } from "../../sensors";
 import { press as pressControl } from "../actions";
 import { throwOut } from "../defenceSwitches";
 import { pointOut } from "../pointOut";
-import { readTracks } from "../readTracks";
+import { type Incoming, readIncoming, readTracks } from "../readTracks";
 import { flyingSeat } from "../seat";
 import type { Box, Page, Tile } from "../tile";
 import { isWorking } from "../heldSwitches";
 import { isOn, say } from "../useCockpit";
 import { LABEL, paintLines } from "./lines";
+import { heardLines, paintHeard } from "./heard";
+import { around, INNER, OUTER, SCOPE } from "./rose";
 import { inKilometers, inThreeFigures, paintExercise } from "./sensorParts";
 
-const SCOPE = { center: { x: 178, y: 120 }, radius: 72 } as const;
 /** Farther than this an emitter is at the edge, and never in the middle. */
 const FARTHEST_METERS = 130_000;
-const INNER = 0.3;
-const OUTER = 0.82;
 const TICK_DEGREES = 30;
 
 const WARNING: Box = { x: 286, y: 46, width: 212, height: 58 };
 const EMITTERS = { x: 520, width: 180, spacing: 14.5 } as const;
 const LISTED = 4;
 
-const around = (
-  bearingDegrees: number,
-  reach: number,
-  center: Point = SCOPE.center,
-): Point => {
-  const angle = (bearingDegrees * Math.PI) / 180;
-
-  return {
-    x: center.x + Math.sin(angle) * reach,
-    y: center.y - Math.cos(angle) * reach,
-  };
-};
-
+/** Those of the exercise, and in a fight the missiles that have a place. */
 const emitters = (): readonly Track[] =>
-  readTracks().filter(({ seenBy }) => seenBy.warning);
+  readTracks().filter(({ kind, allegiance, seenBy }) =>
+    flyingSeat()
+      ? kind === "missile" && allegiance === "hostile"
+      : seenBy.warning === true,
+  );
 
 /** The more it could harm, the nearer the middle: and so by how far it is. */
 const reachOf = ({ rangeMeters }: Track): number =>
@@ -103,23 +87,35 @@ const paintEmitter = (painter: Painter, track: Track): void => {
   }
 };
 
-const paintMissileLine = (
-  painter: Painter,
-  { track }: MissileWarning,
-): void => {
-  const from = around(track.bearingDegrees, SCOPE.radius);
-  const to = around(track.bearingDegrees, reachOf(track) + 12);
+/** A line in from the edge, the way a missile comes from. */
+const paintMissileLine = (painter: Painter, { bearingDegrees }: Incoming) => {
+  const from = around(bearingDegrees, SCOPE.radius);
+  const to = around(bearingDegrees, SCOPE.radius * INNER);
 
   painter.context.setLineDash([4, 3]);
   painter.stroke([from.x, from.y, to.x, to.y], "threat", 1.2);
   painter.context.setLineDash([]);
 };
 
+const warningWord = (warning: Incoming | null): string => {
+  if (!warning) return "CLEAR";
+
+  return warning.range ? `${Math.ceil(warning.range.seconds)} S` : "INBOUND";
+};
+
+/** How far a missile is, or what else there is to tell of it. */
+const rangeLine = (warning: Incoming | null): readonly [string, string] => {
+  if (warning?.range) {
+    return ["Range", `${inKilometers(warning.range.meters)} km`];
+  }
+
+  return warning
+    ? ["Motor", warning.isBurning === true ? "Burning" : "Burnt out"]
+    : ["Range", "–"];
+};
+
 /** The one thing on the screens that has a colour, when there is one. */
-const paintWarning = (
-  painter: Painter,
-  warning: MissileWarning | null,
-): void => {
+const paintWarning = (painter: Painter, warning: Incoming | null): void => {
   const middle = WARNING.x + WARNING.width / 2;
 
   if (warning) painter.fillBox(WARNING, "threat");
@@ -129,29 +125,18 @@ const paintWarning = (
     align: "center",
     shade: warning ? "screen" : "dim",
   });
-  painter.text(
-    warning ? `${Math.ceil(warning.secondsLeft)} S` : "CLEAR",
-    middle,
-    WARNING.y + 38,
-    {
-      size: 24,
-      isMono: true,
-      align: "center",
-      shade: warning ? "screen" : "body",
-    },
-  );
+  painter.text(warningWord(warning), middle, WARNING.y + 38, {
+    size: 24,
+    isMono: true,
+    align: "center",
+    shade: warning ? "screen" : "body",
+  });
   paintLines(
     painter,
     { x: WARNING.x, width: WARNING.width, spacing: 14.5 },
     [
-      [
-        "Bearing",
-        warning ? `${inThreeFigures(warning.track.bearingDegrees)}°` : "–",
-      ],
-      [
-        "Range",
-        warning ? `${inKilometers(warning.track.rangeMeters)} km` : "–",
-      ],
+      ["Bearing", warning ? `${inThreeFigures(warning.bearingDegrees)}°` : "–"],
+      rangeLine(warning),
       ["Advice", warning ? `Break ${warning.turn}` : "None"],
     ],
     120,
@@ -230,39 +215,34 @@ const paintJamming = (painter: Painter): void => {
   }
 };
 
-const paintList = (painter: Painter): void => {
-  painter.text("EMITTERS", EMITTERS.x, 108, LABEL);
-  painter.text("BRG", EMITTERS.x + EMITTERS.width, 108, {
-    ...LABEL,
-    align: "right",
-  });
-  paintLines(
-    painter,
-    EMITTERS,
-    emitters()
-      .slice(0, LISTED)
-      .map(({ kind, bearingDegrees }) => [
-        `${traitsOf(kind).emitter} ${traitsOf(kind).name.replace(" aircraft", "")}`,
-        `${inThreeFigures(bearingDegrees)}°`,
-      ]),
-    126,
-  );
-};
+const emitterLines = (): readonly (readonly [string, string])[] =>
+  emitters()
+    .slice(0, LISTED)
+    .map(({ kind, bearingDegrees }) => [
+      `${traitsOf(kind).emitter} ${traitsOf(kind).name.replace(" aircraft", "")}`,
+      `${inThreeFigures(bearingDegrees)}°`,
+    ]);
 
 /** Who looks at the jet, from where, and what it has against them. */
 export const defencePage: Page = {
   live: { milliseconds: 250, part: null, wholeEvery: 1 },
   tiles: measureTiles,
   paint: (painter) => {
-    const warning = missileWarning(readTracks());
+    const warning = readIncoming();
 
     painter.text("RWR", 20, 53, { ...LABEL, size: 12, shade: "body" });
     painter.text("360°", 20, 70, LABEL);
     paintRose(painter);
     if (isWorking("jammer")) paintJamming(painter);
     if (warning) paintMissileLine(painter, warning);
+    paintHeard(painter);
     for (const track of emitters().toReversed()) paintEmitter(painter, track);
     paintWarning(painter, warning);
-    paintList(painter);
+    painter.text("EMITTERS", EMITTERS.x, 108, LABEL);
+    painter.text("BRG", EMITTERS.x + EMITTERS.width, 108, {
+      ...LABEL,
+      align: "right",
+    });
+    paintLines(painter, EMITTERS, heardLines() ?? emitterLines(), 126);
   },
 };

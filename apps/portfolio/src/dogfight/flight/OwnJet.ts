@@ -1,4 +1,4 @@
-import { Quaternion, Vector3 } from "three";
+import { Quaternion, Vector3, Vector4 } from "three";
 import type { View } from "../net/messages";
 import { Correction } from "./Correction";
 import { type Controls, NUMBER, type Rules } from "./Rules";
@@ -35,6 +35,7 @@ const noControls = (): Controls => ({
   throttle: 0,
   airbrake: 0,
   isFiring: false,
+  isLimiterOff: false,
 });
 
 /**
@@ -51,6 +52,9 @@ export class OwnJet {
   throttle = CRUISE_THROTTLE;
   loadFactor = 1;
   angleOfAttackRadians = 0;
+  /** Elevons as they pitch and as they roll, split rudders, air brake */
+  readonly surfaces = new Vector4();
+  fuelKilograms = 0;
 
   protected readonly _rules: Rules;
   protected readonly _correction = new Correction();
@@ -142,6 +146,8 @@ export class OwnJet {
     this.throttle = numbers[NUMBER.throttle]!;
     this.loadFactor = numbers[NUMBER.loadFactor]!;
     this.angleOfAttackRadians = numbers[NUMBER.angleOfAttackRadians]!;
+    this.surfaces.fromArray(numbers, NUMBER.surfaces);
+    this.fuelKilograms = numbers[NUMBER.fuelKilograms]!;
   }
 
   /**
@@ -168,6 +174,7 @@ export class OwnJet {
     this.loadFactor += (1 - this.loadFactor) * share;
     this.throttle += (CRUISE_THROTTLE - this.throttle) * share;
     this.angleOfAttackRadians -= this.angleOfAttackRadians * share;
+    this.surfaces.multiplyScalar(1 - share);
   }
 
   /**
@@ -247,5 +254,7 @@ export class OwnJet {
     numbers[NUMBER.throttle] = you.throttle;
     numbers[NUMBER.loadFactor] = you.loadFactor;
     numbers[NUMBER.angleOfAttackRadians] = you.angleOfAttackRadians;
+    numbers.set(you.surfaces, NUMBER.surfaces);
+    numbers[NUMBER.fuelKilograms] = you.fuelKilograms;
   }
 }

@@ -8,6 +8,7 @@ import {
   SCALES_METERS,
   selectTrack,
   type SensorName,
+  type Sighting,
   type Track,
   traitsOf,
   useSensors,
@@ -18,7 +19,7 @@ import { flyingSeat } from "../seat";
 import type { Box, Tile } from "../tile";
 import { say } from "../useCockpit";
 import { LABEL } from "./lines";
-import { paintFrame } from "./symbols";
+import { type Framed, paintFrame } from "./symbols";
 
 /** Where the sensors' pages have what is pressed at the left. */
 export const SIDE = { x: 20, y: 46, width: 62 } as const;
@@ -105,6 +106,10 @@ export const paintScale = (painter: Painter, y: number): void => {
   );
 };
 
+/** Whether nothing sees it any more, and it is only thought to be there. */
+export const isRemembered = ({ ageSeconds = 0 }: Track): boolean =>
+  ageSeconds > 0;
+
 const spokenTrack = (track: Track): string => {
   const { id, allegiance, kind, bearingDegrees, rangeMeters } = track;
 
@@ -113,6 +118,7 @@ const spokenTrack = (track: Track): string => {
     `${allegiance} ${traitsOf(kind).name}`,
     `bearing ${inThreeFigures(bearingDegrees)}`,
     `${inKilometers(rangeMeters)} kilometres`,
+    ...(isRemembered(track) ? ["no longer seen"] : []),
   ].join(", ");
 };
 
@@ -120,7 +126,7 @@ const spokenTrack = (track: Track): string => {
 export const tracksOf = (sensor: SensorName | null): readonly Track[] =>
   sensor === null
     ? readTracks()
-    : readTracks().filter(({ seenBy }) => seenBy[sensor]);
+    : readTracks().filter(({ seenBy }) => seenBy[sensor] === true);
 
 type Rows = { box: Box; count: number; gap: number };
 
@@ -143,7 +149,7 @@ export const trackTiles = (
       width: box.width - FRAME_WIDTH,
       height: box.height,
     },
-    text: `${track.id} ${traitsOf(track.kind).code} ${inKilometers(track.rangeMeters).padStart(4)}`,
+    text: `${track.id} ${isRemembered(track) ? "OLD" : traitsOf(track.kind).code} ${inKilometers(track.rangeMeters).padStart(4)}`,
     value: null,
     isOn: track.id === selectedId,
     textSize: 11,
@@ -151,10 +157,31 @@ export const trackTiles = (
   }));
 };
 
+/** Rows for what has a direction and no range, above the tracks. */
+export const sightingTiles = (
+  sightings: readonly Sighting[],
+  { box, count, gap }: Rows,
+): readonly Tile[] =>
+  sightings.slice(0, count).map(({ id, kind, bearingDegrees }, index) => ({
+    id: `track-${id}`,
+    spoken: `Track ${Number(id)}, ${traitsOf(kind).name}, bearing ${inThreeFigures(bearingDegrees)}, range not known`,
+    box: {
+      x: box.x + FRAME_WIDTH,
+      y: box.y + index * (box.height + gap),
+      width: box.width - FRAME_WIDTH,
+      height: box.height,
+    },
+    text: `${id} ${traitsOf(kind).code} ${inThreeFigures(bearingDegrees)}°`,
+    value: null,
+    isOn: id === useSensors.getState().selectedId,
+    textSize: 11,
+    activate: () => selectTrack(id),
+  }));
+
 /** What each row's track is, beside it. */
 export const paintRowFrames = (
   painter: Painter,
-  tracks: readonly Track[],
+  tracks: readonly Framed[],
   { box, count, gap }: Rows,
 ): void => {
   for (const [index, track] of tracks.slice(0, count).entries()) {
@@ -172,11 +199,13 @@ export const selectedTrack = (): Track | null => {
 
 /** The track the radar stays on, for as long as it sees it. */
 export const lockedTrack = (): Track | null => {
-  const { lockedId } = useSensors.getState();
+  const seat = flyingSeat();
+  const lockedId = seat ? seat.readLockedId() : useSensors.getState().lockedId;
 
   return (
-    readTracks().find(({ id, seenBy }) => id === lockedId && seenBy.radar) ??
-    null
+    readTracks().find(
+      ({ id, seenBy }) => id === lockedId && seenBy.radar === true,
+    ) ?? null
   );
 };
 

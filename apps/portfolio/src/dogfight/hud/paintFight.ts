@@ -20,7 +20,7 @@ const LEAST_LAUNCH_METERS = {
 } as const;
 const WEAPONS = { aam_long_range: "RADAR", aam_short_range: "HEAT" } as const;
 
-const MOST_SECONDS_OUTSIDE = 10;
+const MOST_SECONDS_OUTSIDE = 30;
 
 const spot: Spot = { x: 0, y: 0, isAhead: false };
 const lead = new Vector3();

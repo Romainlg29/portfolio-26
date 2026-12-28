@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { press } from "@/jet/cockpit/actions";
 import { wideScreenTiles } from "@/jet/cockpit/paintWideScreen";
 import type { Painter } from "@/consoles";
+import { shownTrack } from "@/jet/cockpit/pages/radar";
 import { lockedTrack } from "@/jet/cockpit/pages/sensorParts";
 import { paintName } from "@/jet/cockpit/pages/symbols";
 import { PAGES, showPage, useCockpit } from "@/jet/cockpit/useCockpit";
@@ -268,6 +269,13 @@ describe("the sensors' pages in the air", () => {
     expect(tileNamed("track-02")).toBeUndefined();
     press("radar");
     expect(lockedTrack()?.id).toBe("02");
+  });
+
+  it("give the numbers of the track locked, with none picked", () => {
+    useSensors.setState({ selectedId: null });
+    expect(shownTrack()).toBeNull();
+    lockTrack("02");
+    expect(shownTrack()?.id).toBe("02");
   });
 
   it("let go of a track once another is picked", () => {

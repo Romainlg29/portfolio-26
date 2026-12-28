@@ -1,0 +1,147 @@
+//! Takes in a training flight that a page has flown by itself, against its own bot.
+//! Nothing it says is believed further than its own list of flights: it rates nobody.
+use crate::flights::{FlightError, FlightId, Flown};
+use crate::lobby::Lobby;
+use crate::protocol::Mode;
+use crate::rating::Score;
+use crate::records::{Pilot, Records};
+use crate::session::LONGEST_TOKEN;
+use axum::Json;
+use axum::body::Bytes;
+use axum::extract::{FromRequest, Query, Request, State};
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use combat::fight::STEPS_PER_SECOND;
+use combat::recording::{Header, Recording};
+use serde::{Deserialize, Serialize};
+use std::time::Duration;
+use tokio::sync::Semaphore;
+use tokio::time::timeout;
+
+pub const LARGEST: usize = 6 * 1024 * 1024;
+const LONGEST_CALLSIGN: usize = 24;
+/// How long a page may take to send one in, its wait for a place included.
+const PATIENCE: Duration = Duration::from_secs(60);
+/// A recording ends after 20 minutes of flight, so no honest one is longer than this.
+const MOST_SECONDS: u32 = 30 * 60;
+/// Together they hold no more than 48 MB.
+static RECEIVING: Semaphore = Semaphore::const_new(8);
+/// Read back, a recording takes up many times its bytes.
+static READING: Semaphore = Semaphore::const_new(1);
+
+#[derive(Deserialize)]
+pub struct Against {
+    #[serde(default)]
+    opponent: String,
+}
+
+#[derive(Serialize)]
+struct Kept {
+    id: FlightId,
+}
+
+pub async fn upload(
+    State(lobby): State<Lobby>,
+    Query(against): Query<Against>,
+    request: Request,
+) -> Result<Response, Response> {
+    lobby.guard().admit_upload(request.headers()).map_err(IntoResponse::into_response)?;
+    let pilot = recognize(lobby.records(), request.headers()).await?;
+    let opponent = read_callsign(&against.opponent);
+
+    let receive = async {
+        let place = RECEIVING.acquire().await;
+        let bytes = Bytes::from_request(request, &()).await.map_err(IntoResponse::into_response)?;
+
+        Ok::<_, Response>((place, bytes))
+    };
+    let (place, bytes) =
+        timeout(PATIENCE, receive).await.map_err(|_| StatusCode::REQUEST_TIMEOUT.into_response())??;
+
+    let turn = READING.acquire().await;
+    let records = lobby.records().clone();
+    let kept = tokio::task::spawn_blocking(move || {
+        // Until it is done, also when the page has hung up meanwhile
+        let _held = (place, turn);
+
+        keep(&records, pilot, opponent, &bytes)
+    })
+    .await;
+
+    match kept {
+        Ok(Ok(Some(id))) => Ok((StatusCode::CREATED, Json(Kept { id })).into_response()),
+        Ok(Ok(None)) => Err(StatusCode::BAD_REQUEST.into_response()),
+        Ok(Err(error)) => Err(error.into_response()),
+        Err(error) => {
+            tracing::error!(%error, "could not read a flight that was sent in");
+
+            Err(StatusCode::BAD_REQUEST.into_response())
+        }
+    }
+}
+
+async fn recognize(records: &Records, headers: &HeaderMap) -> Result<Pilot, Response> {
+    let unknown = || StatusCode::UNAUTHORIZED.into_response();
+    let token = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok()?.strip_prefix("Bearer "))
+        .filter(|token| token.len() <= LONGEST_TOKEN)
+        .ok_or_else(unknown)?;
+
+    records.recognize(token).await.map_err(IntoResponse::into_response)?.ok_or_else(unknown)
+}
+
+/// None for what is no recording.
+fn keep(
+    records: &Records,
+    pilot: Pilot,
+    opponent: String,
+    bytes: &[u8],
+) -> Result<Option<FlightId>, FlightError> {
+    let Some(header) = read_header(bytes) else { return Ok(None) };
+    let flown = Flown {
+        mode: Mode::Training,
+        pilots: [Some(pilot.id), None],
+        callsigns: [pilot.callsign, opponent],
+        score: Score::of_first(header.winner),
+        ending: header.ending,
+        seconds: header.steps / STEPS_PER_SECOND,
+        is_uploaded: true,
+    };
+
+    records.keep_flight(&flown, bytes).map(Some)
+}
+
+/// Whoever flies it again goes by the steps in the header, so those have to be the ones
+/// that its frames show.
+fn read_header(bytes: &[u8]) -> Option<Header> {
+    let recording = Recording::read(bytes)?;
+    let last = recording.step_of(recording.frames().checked_sub(1)?)?;
+    let steps = recording.header.steps;
+    let is_likely = steps <= MOST_SECONDS * STEPS_PER_SECOND && steps.abs_diff(last) < STEPS_PER_SECOND;
+
+    is_likely.then_some(recording.header)
+}
+
+/// The bot's, as its page calls it.
+fn read_callsign(text: &str) -> String {
+    let plain: String = text.chars().filter(|letter| !letter.is_control()).collect();
+    let short: String = plain.trim().chars().take(LONGEST_CALLSIGN).collect();
+
+    match short.trim_end() {
+        "" => "Simulator".into(),
+        callsign => callsign.into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn makes_a_callsign_of_anything() {
+        assert_eq!(read_callsign("  Simulator,\n Ace\u{0} "), "Simulator, Ace");
+        assert_eq!(read_callsign(&"é".repeat(100)), "é".repeat(LONGEST_CALLSIGN));
+        assert_eq!(read_callsign(" \t"), "Simulator");
+    }
+}

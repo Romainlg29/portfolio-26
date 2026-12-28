@@ -4,15 +4,15 @@ pub use crate::gun::GunSettings;
 use crate::loadout::MissileKind;
 pub use crate::missile::Traits;
 use crate::missile::{LONG_RANGE, SHORT_RANGE};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
 
 /// Of its mass, what a missile can burn at most.
 const MOST_PROPELLANT_SHARE: f32 = 0.8;
 
-#[derive(Clone, Debug, Deserialize, PartialEq)]
-#[serde(try_from = "Changes")]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(try_from = "Changes", into = "Changes")]
 pub struct Arms {
     pub gun: GunSettings,
     pub long_range: Traits,
@@ -55,6 +55,38 @@ impl TryFrom<Changes> for Arms {
 
         Ok(arms)
     }
+}
+
+impl From<Arms> for Changes {
+    /// Only what differs from the defaults.
+    fn from(mut arms: Arms) -> Self {
+        let mut usual = Arms::default();
+
+        [
+            ("gun", changed(&gun_settings(&mut arms.gun), &gun_settings(&mut usual.gun))),
+            (
+                "longRange",
+                changed(&missile_settings(&mut arms.long_range), &missile_settings(&mut usual.long_range)),
+            ),
+            (
+                "shortRange",
+                changed(&missile_settings(&mut arms.short_range), &missile_settings(&mut usual.short_range)),
+            ),
+        ]
+        .into_iter()
+        .filter(|(_, numbers)| !numbers.is_empty())
+        .map(|(of, numbers)| (of.into(), numbers))
+        .collect()
+    }
+}
+
+fn changed(settings: &[Setting], usual: &[Setting]) -> BTreeMap<String, f32> {
+    settings
+        .iter()
+        .zip(usual)
+        .filter(|(setting, usual)| setting.number != usual.number)
+        .map(|(setting, _)| (setting.name.into(), *setting.number))
+        .collect()
 }
 
 struct Setting<'a> {
@@ -164,6 +196,10 @@ mod tests {
         wanted.long_range.most_load_factor = 45.0;
         wanted.gun.damage = 20.5;
         assert_eq!(arms, wanted);
+
+        let written = serde_json::to_string(&arms).unwrap();
+        assert_eq!(written, r#"{"gun":{"damage":20.5},"longRange":{"mostLoadFactor":45.0}}"#);
+        assert_eq!(read(&written), Ok(arms));
     }
 
     #[test]

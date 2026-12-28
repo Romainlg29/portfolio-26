@@ -1,5 +1,6 @@
 //! What hangs from a jet. The names are those of the site's `jet/hardpoints`, which
 //! sends its assignment as it is.
+use crate::jet::{Burden, EMPTY_MASS_KILOGRAMS};
 use glam::Vec3;
 use serde::{Deserialize, Serialize, Serializer};
 use std::collections::BTreeMap;
@@ -86,7 +87,8 @@ impl Store {
             Self::AamLongRange => 160.0,
             Self::AamShortRange => 90.0,
             Self::GbuSmall => 130.0,
-            Self::FuelTank => 1100.0,
+            // Empty: what it holds is the jet's `fuel_kilograms`
+            Self::FuelTank => 150.0,
             Self::CruiseMissile => 1000.0,
         }
     }
@@ -162,6 +164,16 @@ impl Load {
 
     fn fits_in_bay(self) -> bool {
         !self.is_rack() && self.store.fits_in_bay()
+    }
+
+    /// How many of it have left.
+    pub(crate) fn gone(self) -> u8 {
+        self.stations - self.left
+    }
+
+    /// The same once that many have left.
+    pub(crate) fn without(self, gone: u8) -> Self {
+        Self { left: self.stations.saturating_sub(gone), ..self }
     }
 
     fn has(self, store: Store) -> bool {
@@ -264,6 +276,9 @@ impl MissileKind {
     }
 }
 
+/// What a tank under a wing holds.
+const TANK_FUEL_KILOGRAMS: f32 = 950.0;
+
 const PYLON_MASS_KILOGRAMS: f32 = 110.0;
 const PYLON_DRAG_AREA_SQUARE_METERS: f32 = 0.02;
 
@@ -278,7 +293,7 @@ pub struct LoadoutRequest {
 }
 
 /// What a jet carries just now. Pylons stay once what they carried is gone.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Loadout {
     stores: BTreeMap<Hardpoint, Load>,
     pylons: usize,
@@ -323,13 +338,26 @@ impl TryFrom<LoadoutRequest> for Loadout {
 }
 
 impl Loadout {
-    pub fn mass_kilograms(&self) -> f32 {
+    /// What the jet it hangs on weighs and drags, but for its fuel.
+    pub fn burden(&self) -> Burden {
+        Burden {
+            mass_kilograms: EMPTY_MASS_KILOGRAMS + self.mass_kilograms(),
+            drag_area_square_meters: self.drag_area_square_meters(),
+        }
+    }
+
+    /// In the tanks under its wings, which are emptied first and then stay on.
+    pub fn fuel_kilograms(&self) -> f32 {
+        self.stores.values().filter(|load| load.has(Store::FuelTank)).count() as f32 * TANK_FUEL_KILOGRAMS
+    }
+
+    fn mass_kilograms(&self) -> f32 {
         let stores: f32 = self.stores.values().map(|store| store.mass_kilograms()).sum();
 
         stores + self.pylons as f32 * PYLON_MASS_KILOGRAMS
     }
 
-    pub fn drag_area_square_meters(&self) -> f32 {
+    fn drag_area_square_meters(&self) -> f32 {
         let under_wings: f32 = self
             .stores
             .iter()
@@ -396,7 +424,8 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(loadout.mass_kilograms(), 160.0 + 1100.0 + 110.0);
+        assert_eq!(loadout.mass_kilograms(), 160.0 + 150.0 + 110.0);
+        assert_eq!(loadout.fuel_kilograms(), 950.0);
         assert!(!loadout.is_stealthy());
         assert!(read(r#"{ "assignment": { "bay-1": "aam_long_range" } }"#).unwrap().is_stealthy());
         assert!(!read(r#"{ "arePylonsFitted": true }"#).unwrap().is_stealthy());

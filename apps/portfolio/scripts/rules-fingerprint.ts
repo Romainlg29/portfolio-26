@@ -9,7 +9,8 @@ const SOURCES = [
   "Cargo.lock",
   "Cargo.toml",
   "crates/{combat,page}/Cargo.toml",
-  "crates/{combat,page}/src/*.rs",
+  "crates/combat/build.rs",
+  "crates/{combat,page}/src/**/*.rs",
   "crates/combat/ground/*.bin",
 ];
 
