@@ -40,16 +40,21 @@ export class VrFlight {
     this._display = display;
   }
 
-  /** Has to be called by a press: a browser asks for one. */
-  async enter(): Promise<void> {
+  /**
+   * Has to be called by a press: a browser asks for one.
+   * @param granted The session of the page before, which needs none
+   */
+  async enter(granted?: XRSession): Promise<void> {
     if (this._session || useVr.getState().isOpen) return;
 
     useVr.setState({ isOpen: true, hasFailed: false });
     this._restoreFrames = keepWindowFrames();
     try {
-      const session = await navigator.xr!.requestSession("immersive-vr", {
-        optionalFeatures: ["layers"],
-      });
+      const session =
+        granted ??
+        (await navigator.xr!.requestSession("immersive-vr", {
+          optionalFeatures: ["layers"],
+        }));
 
       this._session = session;
       session.addEventListener("end", this._leave, { once: true });

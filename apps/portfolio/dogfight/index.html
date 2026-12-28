@@ -23,6 +23,18 @@
         document.documentElement.dataset.deck = "rest";
       }
     </script>
+    <script>
+      // From one page to the next a headset goes on in VR, if it is asked at once
+      navigator.xr?.addEventListener("sessiongranted", () => {
+        if (window.parent !== window) return;
+
+        window.grantedVr = navigator.xr.requestSession("immersive-vr", {
+          optionalFeatures: ["layers"],
+        });
+        // Whoever takes it is told
+        window.grantedVr.catch(() => {});
+      });
+    </script>
     <!--analytics-->
   </head>
   <body>

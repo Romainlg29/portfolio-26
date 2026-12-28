@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from "react";
 import { post } from "@/deck/protocol";
+import { dropGrant } from "@/headset/granted";
 import { isEmbedded } from "./embed/useEmbed";
 import {
   describeError,
@@ -65,6 +66,7 @@ export class PictureBoundary extends Component<
     const reasons = first === null || first === last ? [last] : [first, last];
 
     recordFailure(reasons);
+    void dropGrant();
     if (isEmbedded) post(window.parent, { type: "broke" });
     this.setState({ reasons });
   }
