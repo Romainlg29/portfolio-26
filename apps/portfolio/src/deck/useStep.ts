@@ -1,4 +1,10 @@
 import { create } from "zustand";
+import {
+  CHAPTER_IDS,
+  type ChapterId,
+  LESSON_IDS,
+  type LessonId,
+} from "./lessons";
 import { hasSky, readWish, type WishUnderSky, writeWish } from "./protocol";
 
 const STEP = "step-";
@@ -10,8 +16,24 @@ export type Opponent = (typeof OPPONENTS)[number];
 /** Under what sky, for a fight whose every other question was answered. */
 export type SkyStep = `sky-${string}`;
 
+/** A chapter of the school, and one lesson before it is flown. */
+export type ChapterStep = `chapter-${ChapterId}`;
+export type LessonStep = `lesson-${LessonId}`;
+
+export type SchoolStep = "school" | ChapterStep | LessonStep;
+
+const CHAPTER = "chapter-";
+const LESSON = "lesson-";
+
 /** How far one is in choosing a fight: one question each. */
-export type Step = "home" | "people" | "bots" | "drills" | Opponent | SkyStep;
+export type Step =
+  | "home"
+  | "people"
+  | "bots"
+  | "drills"
+  | SchoolStep
+  | Opponent
+  | SkyStep;
 
 const SKY = "sky-";
 
@@ -20,6 +42,9 @@ const STEPS: readonly Step[] = [
   "people",
   "bots",
   "drills",
+  "school",
+  ...CHAPTER_IDS.map((id): ChapterStep => `${CHAPTER}${id}`),
+  ...LESSON_IDS.map((id): LessonStep => `${LESSON}${id}`),
   ...OPPONENTS,
 ];
 
@@ -53,6 +78,20 @@ export const wishUnder = (step: SkyStep): WishUnderSky | null => {
 
   return wish && hasSky(wish) ? wish : null;
 };
+
+/** Whether a step is a page of the school. */
+export const isSchoolStep = (step: Step): step is SchoolStep =>
+  step === "school" ||
+  chapterUnder(step) !== null ||
+  lessonUnder(step) !== null;
+
+/** The chapter that a step shows, or null. */
+export const chapterUnder = (step: Step): ChapterId | null =>
+  CHAPTER_IDS.find((id) => step === `${CHAPTER}${id}`) ?? null;
+
+/** The lesson that a step tells of, or null. */
+export const lessonUnder = (step: Step): LessonId | null =>
+  LESSON_IDS.find((id) => step === `${LESSON}${id}`) ?? null;
 
 export const goToStep = (step: Step): void => useStep.setState({ step });
 

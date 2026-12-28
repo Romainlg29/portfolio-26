@@ -14,6 +14,7 @@ import { useFlightReplay } from "../../replay/useFlightReplay";
 import type { Side } from "../../net/messages";
 import type { LiveKey, ReadPage } from "../liveBoard";
 import { useBoard } from "../useBoard";
+import { readLessonDebrief } from "./lesson";
 import { readStandings } from "./standings";
 import { CANNOT_SHOW, watchKey } from "./flights";
 
@@ -120,18 +121,31 @@ const readOutside = (
 const ownSide = ({ combat }: Dogfight): Side | null =>
   useDogfight.getState().watching === null ? combat.side : null;
 
-/** How a fight went, and what to do next. */
-export const readDebrief: ReadPage = ({ dogfight, isWorn }) => {
+const backKey = (dogfight: Dogfight, name: string): LiveKey => ({
+  id: "back",
+  name,
+  press: () => dogfight.boot.leave(() => dogfight.returnToLobby()),
+});
+
+/** How a lesson or a fight went, and what to do next. */
+export const readDebrief: ReadPage = (context) => {
+  const { dogfight, isWorn } = context;
+
+  return (
+    readLessonDebrief(dogfight, [
+      ...(isWorn ? [] : watchKeys(dogfight)),
+      backKey(dogfight, "School"),
+    ]) ?? readFightDebrief(context)
+  );
+};
+
+const readFightDebrief: ReadPage = ({ dogfight, isWorn }) => {
   const state = useDogfight.getState();
   const { result, lastWish, mode } = state;
   const isAlone = isPlayground(state);
   const flown = readFlown(dogfight);
   const { failed } = useFlightReplay.getState();
-  const back: LiveKey = {
-    id: "back",
-    name: "Menu",
-    press: () => dogfight.boot.leave(() => dogfight.returnToLobby()),
-  };
+  const back = backKey(dogfight, "Menu");
 
   if (!result) {
     return { title: "After the fight", groups: [{ columns: 1, keys: [back] }] };

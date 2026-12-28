@@ -1,12 +1,6 @@
 import type { BoardKey } from "@/deck/board";
-import {
-  askKey,
-  CALLING,
-  CANCEL,
-  JOIN,
-  readStep,
-  ROOMS,
-} from "@/deck/fightSteps";
+import { CALLING, CANCEL, JOIN, readStep, ROOMS } from "@/deck/fightSteps";
+import { askKey } from "@/deck/stepKeys";
 import { stepKeyId, useStep } from "@/deck/useStep";
 import { isHeadset } from "@/quality/isHeadset";
 import { needsHomeScreen } from "@/shell/fullscreen";
@@ -140,7 +134,7 @@ export const readFight: ReadPage = (context) => {
 
   return {
     ...page,
-    lines: readLines(isHome, isCompact),
+    lines: page.lines ?? readLines(isHome, isCompact),
     alert: readAlert(),
     groups: [{ columns: keys.length, keys }],
   };
