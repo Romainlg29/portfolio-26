@@ -21,48 +21,73 @@ const MOUSE_SHARE = 0.5;
  * and to move it is then enough. A finger drags, and so does a mouse that is
  * not taken. Two clicks bring the head back.
  */
-export const useHeadLook = ({ combat, mouse }: Dogfight): LookHandlers =>
-  useMemo(
-    () => ({
-      ref: (picture) => mouse.show(picture),
-      onPointerDown: ({ currentTarget, pointerId, pointerType }) => {
-        if (isMouseTaken()) return;
-        if (pointerType === "mouse" && isFlying() && canTakeMouse()) {
-          mouse.take();
-        } else {
-          currentTarget.setPointerCapture(pointerId);
-        }
-      },
-      onPointerMove: (event) => {
-        const { currentTarget, pointerId, movementX, movementY } = event;
-        const isTaken = isMouseTaken();
+export const createLookHandlers = ({
+  combat,
+  mouse,
+}: Dogfight): LookHandlers => {
+  let finger = { x: 0, y: 0 };
 
-        if (!isTaken && !currentTarget.hasPointerCapture(pointerId)) return;
-        // It never rests: the foe would be lost from sight at once
-        if (isTaken && combat.head.isOnFoe) return;
+  /** How far a pointer moved. For a finger an iPhone may not say it. */
+  const movementOf = (event: PointerEvent): { x: number; y: number } => {
+    if (event.pointerType === "mouse") {
+      return { x: event.movementX, y: event.movementY };
+    }
 
-        const { isLookUpInverted, isLookAsideInverted, mouseSpeed } =
-          useControls.getState();
-        const isMouse = event.pointerType === "mouse";
-        const share = isMouse ? MOUSE_SHARE * mouseSpeed : 1;
-        // A finger pulls the picture along, and a mouse goes where to look
-        const isPulling = isMouse === isLookAsideInverted;
+    const before = finger;
 
-        combat.head.drag(
-          movementX * share * (isPulling ? 1 : -1),
-          movementY * share * (isLookUpInverted ? -1 : 1),
-        );
-      },
-      onDoubleClick: () => {
-        const { bindings } = useControls.getState();
+    finger = { x: event.clientX, y: event.clientY };
 
-        // Else two quick shots would do it
-        if (commandOn(bindings, "Mouse0") === null) combat.head.center();
-      },
-      onContextMenu: (event) => event.preventDefault(),
-    }),
-    [combat, mouse],
-  );
+    return { x: finger.x - before.x, y: finger.y - before.y };
+  };
+
+  return {
+    ref: (picture) => mouse.show(picture),
+    onPointerDown: (event) => {
+      const { currentTarget, pointerId, pointerType } = event;
+
+      if (isMouseTaken()) return;
+      if (pointerType === "mouse" && isFlying() && canTakeMouse()) {
+        mouse.take();
+      } else {
+        finger = { x: event.clientX, y: event.clientY };
+        currentTarget.setPointerCapture(pointerId);
+      }
+    },
+    onPointerMove: (event) => {
+      const { currentTarget, pointerId } = event;
+      const isTaken = isMouseTaken();
+
+      if (!isTaken && !currentTarget.hasPointerCapture(pointerId)) return;
+      // It never rests: the foe would be lost from sight at once
+      if (isTaken && combat.head.isOnFoe) return;
+
+      const { isLookUpInverted, isLookAsideInverted, mouseSpeed } =
+        useControls.getState();
+      const { x, y } = movementOf(event);
+      const isMouse = event.pointerType === "mouse";
+      const share = isMouse ? MOUSE_SHARE * mouseSpeed : 1;
+      // A finger pulls the picture along, and a mouse goes where to look
+      const isPullingAside = isMouse === isLookAsideInverted;
+      const isPullingUp = isMouse === isLookUpInverted;
+
+      combat.head.drag(
+        x * share * (isPullingAside ? 1 : -1),
+        y * share * (isPullingUp ? -1 : 1),
+      );
+    },
+    onDoubleClick: () => {
+      const { bindings } = useControls.getState();
+
+      // Else two quick shots would do it
+      if (commandOn(bindings, "Mouse0") === null) combat.head.center();
+    },
+    onContextMenu: (event) => event.preventDefault(),
+  };
+};
+
+/** The same, for a component. */
+export const useHeadLook = (dogfight: Dogfight): LookHandlers =>
+  useMemo(() => createLookHandlers(dogfight), [dogfight]);
 
 /** Says how to look round, while the browser has not given the mouse. */
 export const useIsMouseOffered = (): boolean =>
