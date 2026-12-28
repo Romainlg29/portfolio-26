@@ -41,6 +41,13 @@
           last = sessionStorage.getItem("view");
         } catch {}
 
+        // The hangar broke, and who reloads the page wants to see it
+        if (last === "failed") {
+          const [opening] = performance.getEntriesByType("navigation");
+
+          last = opening?.type === "reload" ? "hangar" : "text";
+        }
+
         const chosen = asked ?? last ?? (isCalm ? "text" : "hangar");
 
         document.documentElement.dataset.view =

@@ -6,8 +6,9 @@ import { isHeadset } from "@/quality/isHeadset";
 import { readPage, showPage, useCockpit } from "@/jet/cockpit/useCockpit";
 import { act, usePower } from "@/jet/power";
 import { navigate } from "@/router";
-import { CANCEL, wishOn } from "./fightSteps";
+import { CANCEL, KEYS_TAB, tabKeyOf, wishOn } from "./fightSteps";
 import type { Heard } from "./board";
+import { openControllers, pressControllers } from "./controllers";
 import {
   hangarLight,
   LIGHTS_OUT_SECONDS,
@@ -184,7 +185,12 @@ const takeStep = (step: Step): void => {
 /** Presses a key of the menu that the jet's screen shows. */
 export const pressBoard = (id: string): void => {
   // Nobody is there to press it any more
-  if (useDeck.getState().isLeaving) return;
+  if (useDeck.getState().isLeaving || pressControllers(id)) return;
+  if (isWorn() && id === tabKeyOf(KEYS_TAB).id) {
+    openControllers();
+
+    return;
+  }
 
   const wish = wishOn(id);
   const step = stepOn(id);

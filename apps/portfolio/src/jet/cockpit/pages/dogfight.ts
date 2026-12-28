@@ -1,7 +1,14 @@
 import type { Painter } from "@/consoles";
 import type { Board, BoardKey } from "@/deck/board";
 import {
+  controllerKeys,
+  controllersOf,
+  SHUT_CONTROLLERS,
+  useControllers,
+} from "@/deck/controllers";
+import {
   CALLING,
+  KEYS_TAB,
   LEAVING,
   LOBBY_TABS,
   readStep,
@@ -13,10 +20,10 @@ import {
   useDeck,
   waitsForServer,
 } from "@/deck/useDeck";
-import { useStep } from "@/deck/useStep";
+import { type Step, useStep } from "@/deck/useStep";
+import { isWorn } from "@/headset/useHeadset";
 import type { Page } from "../tile";
-import { boardTiles, paintWords } from "./board";
-import { FLYING_ROOM } from "./boardLayout";
+import { boardTiles, paintWords, roomOf } from "./board";
 
 /** The menu has all of the screen, and this leads back to the others. */
 const LEAVE: BoardKey = {
@@ -41,6 +48,28 @@ const EMPTY = {
   isWorn: false,
 } satisfies Omit<Board, "title">;
 
+/** In a headset there are only those that do not end VR to be read. */
+const tabsOn = (step: Step): readonly BoardKey[] => {
+  if (step !== "home") return [];
+
+  return (isWorn() ? [KEYS_TAB] : LOBBY_TABS).map((tab) => tabKeyOf(tab));
+};
+
+/** What the controllers do, for who wears a headset, or null. */
+const controllersBoard = (): Board | null => {
+  const { shown } = useControllers.getState();
+
+  if (shown === null || !isWorn()) return null;
+
+  return {
+    ...EMPTY,
+    title: "Controls",
+    back: { id: SHUT_CONTROLLERS, name: "Back" },
+    entries: controllersOf(shown),
+    tabs: controllerKeys(shown),
+  };
+};
+
 /** What can be asked for before the dogfight's page is there to say more. */
 const firstBoard = (): Board => {
   const deck = useDeck.getState();
@@ -54,7 +83,7 @@ const firstBoard = (): Board => {
     ...EMPTY,
     ...page,
     lines: deck.missed === null ? [] : ["One moment: that is being fetched."],
-    tabs: step === "home" ? LOBBY_TABS.map((tab) => tabKeyOf(tab)) : [],
+    tabs: tabsOn(step),
     groups: [{ columns: keys.length, keys }],
   };
 };
@@ -65,14 +94,22 @@ const readBoard = (): Board => {
   // There is no way back from here
   if (isLeaving) return { ...EMPTY, ...LEAVING };
 
-  const board = status?.board ?? firstBoard();
+  const board = controllersBoard() ?? status?.board ?? firstBoard();
 
-  return { ...board, back: board.back ?? LEAVE };
+  return { ...board, back: board.back ?? LEAVE, isWorn: isWorn() };
 };
 
 /** The dogfight's menu, on the screen of the jet in its hangar. */
 export const dogfightPage: Page = {
   hasWholeScreen: true,
-  tiles: () => boardTiles(readBoard(), FLYING_ROOM, pressBoard),
-  paint: (painter: Painter) => paintWords(painter, readBoard(), FLYING_ROOM),
+  tiles: () => {
+    const board = readBoard();
+
+    return boardTiles(board, roomOf(board), pressBoard);
+  },
+  paint: (painter: Painter) => {
+    const board = readBoard();
+
+    paintWords(painter, board, roomOf(board));
+  },
 };

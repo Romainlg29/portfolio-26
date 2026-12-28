@@ -58,8 +58,9 @@ repository's Actions.
   `reflection.touch()` when the floor shows it.
 - Nobody is left before a black page. The first picture is read back before the
   loading screen lifts (`isBlank`). If it is black, or if the graphics card goes
-  away later, WebGL draws for the rest of the visit, and after that the text
-  takes over (`leaveRenderer`).
+  away later, WebGL draws for the rest of the visit (`leaveRenderer`). What breaks
+  WebGL has the page open again once (`mayRetry`), and after that the text takes
+  over. It is not kept as the visitor's choice: a reload tries the hangar again.
 - No light is worked out for the hangar and the desk: `BakedMaterial` reads a
   lightmap and one blurred view of the hangar. The jet is lit by that view, and
   from below by the floor (`JetLight`). How much of each, and how bright the
@@ -405,6 +406,10 @@ other browser fetches `HangarVisit`, which leads the rest of `src/headset`.
   out the other's in every frame.
 - A new shader that reads `screenUV` of such a picture has to go through that lens,
   or it is right for neither eye.
+- VR begins after the first picture, also where the browser carries it over from
+  the page before: the canvas stays black meanwhile, and would be given up.
+- The menu's "Controls" are shown on the jet's screen itself (`deck/controllers`),
+  and its other pages are left out: they are the dogfight's, and would end VR.
 - A session belongs to its page, and the fight is another one. A fight that is
   asked for in the headset goes to `/dogfight/` with `worn` in the address. A
   browser may let the page go on in VR (`sessiongranted`). Otherwise the fight
