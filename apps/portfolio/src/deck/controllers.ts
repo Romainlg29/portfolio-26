@@ -43,6 +43,7 @@ const IN_HANGAR: readonly BoardEntry[] = [
   { name: "Round the jet", value: "Left stick" },
   { name: "Recentre", value: "Stick pressed" },
   { name: "Hold stick, throttle", value: "Grips squeezed" },
+  { name: "Move the seat", value: "Plates on the right" },
 ];
 
 const PAGES = {

@@ -4,6 +4,7 @@ import type { ViewName } from "@/camera/stations";
 import { seeAll } from "@/dogfight/vr/eyes";
 import { eyelids } from "./eyelids";
 import { pictureEye } from "./PictureEye";
+import { seatOffset, useSeatPlace } from "./seatPlace";
 import { type Stance, stanceOf, yawAlong } from "./stances";
 
 const UP = new Vector3(0, 1, 0);
@@ -30,11 +31,15 @@ export class Wearer {
   /** The room as the headset has it, before it is put in the hangar */
   protected _room: XRReferenceSpace | null = null;
   protected _isPlaced = false;
+  /** How far the seat was moved as they were last put in it */
+  protected readonly _seat = seatOffset(new Vector3());
+  protected readonly _leaveSeat: () => void;
 
   constructor(renderer: WebGPURenderer, view: ViewName) {
     this._renderer = renderer;
     this._view = view;
     this._stance = stanceOf(view);
+    this._leaveSeat = useSeatPlace.subscribe(this._followSeat);
   }
 
   get stance(): Stance {
@@ -74,6 +79,7 @@ export class Wearer {
   }
 
   dispose(): void {
+    this._leaveSeat();
     this._room?.removeEventListener("reset", this.center);
   }
 
@@ -122,6 +128,20 @@ export class Wearer {
     this._yawRadians = yawAlong(camera.getWorldDirection(ahead));
     pictureEye.follow(camera);
   }
+
+  /** Goes with the seat as it is moved, wherever they lean or look. */
+  protected readonly _followSeat = (): void => {
+    const { xr } = this._renderer;
+    const space = xr.getReferenceSpace()!;
+    const { x, y, z } = this._seat.clone().sub(seatOffset(place));
+
+    this._seat.copy(place);
+    if (this._view !== "cockpit" || !this._isPlaced) return;
+
+    xr.setReferenceSpace(
+      space.getOffsetReferenceSpace(new XRRigidTransform({ x, y, z })),
+    );
+  };
 
   protected _stand(stance: Stance): void {
     this._stance = stance;
