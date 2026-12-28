@@ -5,8 +5,11 @@ import type { Dogfight } from "../combat/Dogfight";
 import { isFlying, useDogfight } from "../combat/useDogfight";
 import type { HeadUpDisplay } from "../hud/HeadUpDisplay";
 import { Blackout } from "./Blackout";
+import { useHelmet } from "../hud/useHelmet";
+import type { SeatHand } from "../seat/SeatHand";
 import { markReversed, reverseDepth, seeAll } from "./eyes";
 import { FrameRate } from "./FrameRate";
+import { NightSight } from "./NightSight";
 import { Pointers } from "./Pointers";
 import { readPage } from "./pages";
 import { VrHands } from "./VrHands";
@@ -39,6 +42,8 @@ export class VrCockpit extends Group implements WornHead {
   protected readonly _rate = new FrameRate();
   protected readonly _visor = new VrVisor();
   protected readonly _blackout = new Blackout();
+  protected readonly _night = new NightSight();
+  protected readonly _pilotHand: SeatHand;
   protected readonly _menu = new VrMenu();
   protected readonly _pointers: Pointers;
   protected readonly _hands: VrHands;
@@ -56,16 +61,18 @@ export class VrCockpit extends Group implements WornHead {
     this._camera = camera;
     this._dogfight = dogfight;
     this._display = display;
+    this._pilotHand = dogfight.hand;
     this._hands = new VrHands({
       session,
       combat,
       onCenter: () => this.center(),
       onMenu: () => this._switchMenu(),
+      onTouch: (side) => this._pointers.press(side),
     });
     this._letGo = combat.input.add(this._hands);
     this._pointers = new Pointers(session, this._menu);
     this._room.add(this._pointers);
-    this.add(this._room, this._menu, this._visor, this._blackout);
+    this.add(this._room, this._menu, this._night, this._visor, this._blackout);
     combat.head.worn = this;
     display.wear(this._visor.face);
   }
@@ -93,8 +100,9 @@ export class VrCockpit extends Group implements WornHead {
       for (const eye of xr.getCamera().cameras) reverseDepth(eye, near, far);
       markReversed(xr.getCamera());
     }
-    this._hands.track(frame, space);
     this._pointers.track(frame, space);
+    this._pointers.reach(isFlying() ? this._pilotHand : null);
+    this._hands.track(frame, space, time);
   }
 
   /** @hot */
@@ -115,6 +123,7 @@ export class VrCockpit extends Group implements WornHead {
 
     this._visor.follow(camera, this);
     this._blackout.follow(camera, this, this._display.loss);
+    this._night.follow(camera, this, useHelmet.getState().isNightView);
     this._showMenu();
   }
 
@@ -129,6 +138,7 @@ export class VrCockpit extends Group implements WornHead {
     this._camera.scale.setScalar(1);
     this._visor.dispose();
     this._blackout.dispose();
+    this._night.dispose();
     this._menu.dispose();
     this._pointers.dispose();
   }
@@ -138,7 +148,6 @@ export class VrCockpit extends Group implements WornHead {
 
     this._visor.visible = !isOpen;
     this._menu.visible = isOpen;
-    this._pointers.visible = isOpen;
     if (!isOpen) return;
 
     this._menu.show(

@@ -2,6 +2,7 @@ import { PerspectiveCamera, Quaternion, Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useDogfight } from "@/dogfight/combat/useDogfight";
 import { drawsByWebGL } from "@/dogfight/drawsByWebGL";
+import { useHelmet } from "@/dogfight/hud/useHelmet";
 import { FULL_THROTTLE, PilotInput } from "@/dogfight/input/PilotInput";
 import { reverseDepth, seeAll } from "@/dogfight/vr/eyes";
 import { layOutKeys, MENU_SIZE } from "@/dogfight/vr/paintMenu";
@@ -41,6 +42,8 @@ const wearHeadset = () => {
   const act = vi.fn<(action: string) => void>();
   const onCenter = vi.fn<() => void>();
   const onMenu = vi.fn<() => void>();
+  const onTouch = vi.fn<(side: string) => boolean>(() => false);
+  let milliseconds = 0;
   const hands = new VrHands({
     session: {
       inputSources: [left.source, right.source] as unknown as XRInputSource[],
@@ -48,6 +51,7 @@ const wearHeadset = () => {
     combat: { input, act, onEvent: () => () => {}, isGunFiring: false },
     onCenter,
     onMenu,
+    onTouch,
   });
   const frame = {
     getPose: (place: unknown) => ({ transform: place }),
@@ -62,9 +66,11 @@ const wearHeadset = () => {
     act,
     onCenter,
     onMenu,
+    onTouch,
     pass: (frames = 1) => {
       for (let i = 0; i < frames; i += 1) {
-        hands.track(frame, {} as XRReferenceSpace);
+        milliseconds += FRAME_SECONDS * 1000;
+        hands.track(frame, {} as XRReferenceSpace, milliseconds);
         input.read(FRAME_SECONDS);
       }
     },
@@ -75,6 +81,7 @@ beforeEach(() => useDogfight.setState({ stage: "fight", isPaused: false }));
 afterEach(() => {
   vi.unstubAllGlobals();
   useDogfight.setState(useDogfight.getInitialState());
+  useHelmet.setState(useHelmet.getInitialState());
 });
 
 describe("the thumbs on a headset's controllers", () => {
@@ -130,17 +137,23 @@ describe("a headset's buttons", () => {
     pass(5);
     right.press(LOWER, 0);
     right.press(UPPER);
-    left.press(TRIGGER);
+    left.press(LOWER);
     pass(5);
+    // The one that does another thing when held waits to be let go of
     expect(act.mock.calls.map(([action]) => action)).toEqual([
       "launch",
-      "switchWeapon",
       "releaseDecoy",
     ]);
+    right.press(UPPER, 0);
+    pass();
+    expect(act).toHaveBeenLastCalledWith("switchWeapon");
 
     right.press(STICK);
     left.press(UPPER);
     pass(5);
+    right.press(STICK, 0);
+    left.press(UPPER, 0);
+    pass();
     expect(onCenter).toHaveBeenCalledOnce();
     expect(onMenu).toHaveBeenCalledOnce();
   });
@@ -152,10 +165,74 @@ describe("a headset's buttons", () => {
     right.tilt(1, 1);
     right.press(LOWER);
     left.press(UPPER);
+    // Held however long, as there is nothing to hold for
+    pass(60);
+    left.press(UPPER, 0);
     pass();
     expect(input.controls).toMatchObject({ roll: 0, pitch: 0 });
     expect(act).not.toHaveBeenCalled();
     expect(onMenu).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a button that is held", () => {
+  it("does its other thing once, and not its first", () => {
+    const { left, right, act, onMenu, pass } = wearHeadset();
+
+    right.press(UPPER);
+    left.press(UPPER);
+    left.press(STICK);
+    right.press(STICK);
+    pass(60);
+    for (const [hand, button] of [
+      [right, UPPER],
+      [left, UPPER],
+      [left, STICK],
+      [right, STICK],
+    ] as const) {
+      hand.press(button, 0);
+    }
+    pass();
+    expect(act.mock.calls.map(([action]) => action)).toEqual(["switchRadar"]);
+    expect(onMenu).not.toHaveBeenCalled();
+    expect(useHelmet.getState()).toEqual({
+      isMarking: false,
+      isSeeThrough: true,
+      isNightView: true,
+    });
+  });
+
+  it("lets out flares at once, and chaff with them", () => {
+    const { left, act, pass } = wearHeadset();
+
+    left.press(LOWER);
+    pass();
+    expect(act.mock.calls).toEqual([["releaseDecoy"]]);
+    pass(60);
+    left.press(LOWER, 0);
+    pass();
+    expect(act.mock.calls).toEqual([["releaseDecoy"], ["releaseChaff"]]);
+  });
+});
+
+describe("a trigger by the cockpit", () => {
+  it("presses what the hand is on, and fires nothing", () => {
+    const { left, right, input, onTouch, pass } = wearHeadset();
+
+    pass();
+    onTouch.mockReturnValue(true);
+    right.press(TRIGGER);
+    left.press(TRIGGER);
+    pass(5);
+    expect(onTouch.mock.calls).toEqual([["right"], ["left"]]);
+    expect(input.controls.isFiring).toBe(false);
+
+    onTouch.mockReturnValue(false);
+    right.press(TRIGGER, 0);
+    pass();
+    right.press(TRIGGER);
+    pass();
+    expect(input.controls.isFiring).toBe(true);
   });
 });
 
