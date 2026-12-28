@@ -1,35 +1,56 @@
+import type { BoardPilot } from "@/deck/board";
 import { useDogfight } from "../../combat/useDogfight";
 import { serverAddress } from "../../serverAddress";
-import type { ReadPage } from "../liveBoard";
+import type { LivePage, ReadPage } from "../liveBoard";
 import { useBoard } from "../useBoard";
 
-const readLines = (): readonly string[] => {
-  const { standings } = useBoard.getState();
+const TITLE = "Best pilots";
 
-  if (serverAddress() === null) return ["There are no ranked fights here."];
-  if (!standings) return ["Asking the server for the best pilots."];
-  if (standings.length === 0) {
-    return ["Nobody has flown a ranked fight yet. The first place is free."];
+/** The best of them, and the visitor after them who is not one. */
+const readPilotsShown = (): readonly BoardPilot[] => {
+  const { pilot } = useDogfight.getState();
+  const best = (useBoard.getState().standings ?? []).map(
+    ({ callsign, wins, losses, rating }, index): BoardPilot => ({
+      place: index + 1,
+      name: callsign,
+      wins,
+      losses,
+      rating,
+      isOwn: callsign === pilot?.callsign,
+    }),
+  );
+
+  if (!pilot || best.some(({ isOwn }) => isOwn === true)) return best;
+
+  const { callsign, wins, losses, rating } = pilot;
+
+  return [
+    ...best,
+    { place: null, name: callsign, wins, losses, rating, isOwn: true },
+  ];
+};
+
+const readNone = (): Pick<LivePage, "hero" | "lines"> => {
+  if (serverAddress() === null) {
+    return {
+      hero: { picture: "ranked", text: "None here" },
+      lines: ["There are no ranked fights here."],
+    };
   }
 
-  return ["The best pilots: won, lost, and rating."];
+  return useBoard.getState().standings
+    ? {
+        hero: { picture: "ranked", text: "Nobody yet" },
+        lines: ["The first place is free."],
+      }
+    : { hero: { picture: "search", text: "One moment" } };
 };
 
 /** Who flies best, by ranked fights. */
 export const readPilots: ReadPage = () => {
-  const { pilot } = useDogfight.getState();
   const { standings } = useBoard.getState();
 
-  return {
-    title: "Best pilots",
-    lines: readLines(),
-    entries: (standings ?? []).map(
-      ({ callsign, wins, losses, rating }, index) => ({
-        name: `${index + 1}. ${callsign}`,
-        value: `${wins}  ${losses}  ${Math.round(rating)}`,
-        isOwn: callsign === pilot?.callsign,
-      }),
-    ),
-    groups: [],
-  };
+  return standings && standings.length > 0
+    ? { title: TITLE, pilots: readPilotsShown(), groups: [] }
+    : { title: TITLE, ...readNone(), groups: [] };
 };

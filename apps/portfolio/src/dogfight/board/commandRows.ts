@@ -1,106 +1,243 @@
 import type { Command } from "../input/bindings";
 
-type CommandRow = { command: Command; name: string; controller: string };
+/** What the commands are for, each kind a page of its own. */
+export const sections = ["flying", "fighting", "view", "utility"] as const;
+
+export type Section = (typeof sections)[number];
+
+export const SECTION_NAMES: Readonly<Record<Section, string>> = {
+  flying: "Flying",
+  fighting: "Fighting",
+  view: "View",
+  utility: "Utility",
+};
+
+type CommandRow = {
+  section: Section;
+  command: Command;
+  name: string;
+  controller: string;
+};
 
 /** Every command in the order it is read, and where a controller has it. */
 export const commandRows: readonly CommandRow[] = [
-  { command: "pitchUp", name: "Nose up", controller: "Left stick, back" },
   {
+    section: "flying",
+    command: "pitchUp",
+    name: "Nose up",
+    controller: "Left stick, back",
+  },
+  {
+    section: "flying",
     command: "pitchDown",
     name: "Nose down",
     controller: "Left stick, forward",
   },
-  { command: "rollLeft", name: "Roll left", controller: "Left stick" },
-  { command: "rollRight", name: "Roll right", controller: "Left stick" },
-  { command: "yawLeft", name: "Rudder left", controller: "Left shoulder" },
-  { command: "yawRight", name: "Rudder right", controller: "Right shoulder" },
   {
+    section: "flying",
+    command: "rollLeft",
+    name: "Roll left",
+    controller: "Left stick",
+  },
+  {
+    section: "flying",
+    command: "rollRight",
+    name: "Roll right",
+    controller: "Left stick",
+  },
+  {
+    section: "flying",
+    command: "yawLeft",
+    name: "Rudder left",
+    controller: "Left shoulder",
+  },
+  {
+    section: "flying",
+    command: "yawRight",
+    name: "Rudder right",
+    controller: "Right shoulder",
+  },
+  {
+    section: "flying",
     command: "throttleUp",
-    name: "Throttle up, then reheat",
+    name: "Throttle up",
     controller: "Right trigger",
   },
   {
+    section: "flying",
     command: "throttleDown",
-    name: "Throttle down, then brake",
+    name: "Throttle down",
     controller: "Left trigger",
   },
-  { command: "fire", name: "Gun", controller: "A or cross" },
   {
-    command: "launch",
-    name: "Missile, once locked",
-    controller: "B or circle",
-  },
-  { command: "switchWeapon", name: "Other missile", controller: "Up" },
-  { command: "releaseDecoy", name: "Flares", controller: "X or square" },
-  { command: "releaseChaff", name: "Chaff", controller: "Down" },
-  { command: "switchRadar", name: "Radar on or silent", controller: "Right" },
-  {
+    section: "flying",
     command: "toggleBrake",
     name: "Air brake",
     controller: "Press the left stick",
   },
-  { command: "toggleMasterArm", name: "Master arm", controller: "" },
   {
+    section: "flying",
+    command: "toggleLimiter",
+    name: "Angle limiter",
+    controller: "Back or select",
+  },
+  { section: "flying", command: "eject", name: "Eject, twice", controller: "" },
+  {
+    section: "fighting",
+    command: "fire",
+    name: "Gun",
+    controller: "A or cross",
+  },
+  {
+    section: "fighting",
+    command: "launch",
+    name: "Missile",
+    controller: "B or circle",
+  },
+  {
+    section: "fighting",
+    command: "switchWeapon",
+    name: "Other missile",
+    controller: "Up",
+  },
+  {
+    section: "fighting",
     command: "lock",
-    name: "Lock, by the helmet",
+    name: "Lock",
     controller: "Right stick, a tap",
   },
   {
+    section: "fighting",
+    command: "watchMissile",
+    name: "Watch missile",
+    controller: "Y or triangle, held",
+  },
+  {
+    section: "fighting",
+    command: "releaseDecoy",
+    name: "Flares",
+    controller: "X or square",
+  },
+  {
+    section: "fighting",
+    command: "releaseChaff",
+    name: "Chaff",
+    controller: "Down",
+  },
+  {
+    section: "fighting",
+    command: "toggleMasterArm",
+    name: "Master arm",
+    controller: "",
+  },
+  {
+    section: "fighting",
+    command: "switchRadar",
+    name: "Radar",
+    controller: "Right",
+  },
+  {
+    section: "fighting",
+    command: "shorterRange",
+    name: "Range shorter",
+    controller: "",
+  },
+  {
+    section: "fighting",
+    command: "longerRange",
+    name: "Range longer",
+    controller: "",
+  },
+  {
+    section: "fighting",
     command: "lookAtFoe",
-    name: "Look at the foe",
+    name: "Look at foe",
     controller: "Y or triangle",
   },
   {
+    section: "view",
     command: "centerLook",
-    name: "Look ahead, as a double click",
+    name: "Look ahead",
     controller: "",
   },
   {
-    command: "toggleLimiter",
-    name: "Angle limiter off and on",
-    controller: "Back or select",
+    section: "view",
+    command: "lookBehind",
+    name: "Look behind",
+    controller: "",
   },
-  { command: "lookLeft", name: "Look left", controller: "Right stick" },
-  { command: "lookRight", name: "Look right", controller: "Right stick" },
-  { command: "lookUp", name: "Look up", controller: "Right stick" },
-  { command: "lookDown", name: "Look down", controller: "Right stick" },
-  { command: "lookBehind", name: "Look behind", controller: "" },
   {
+    section: "view",
+    command: "lookLeft",
+    name: "Look left",
+    controller: "Right stick",
+  },
+  {
+    section: "view",
+    command: "lookRight",
+    name: "Look right",
+    controller: "Right stick",
+  },
+  {
+    section: "view",
+    command: "lookUp",
+    name: "Look up",
+    controller: "Right stick",
+  },
+  {
+    section: "view",
+    command: "lookDown",
+    name: "Look down",
+    controller: "Right stick",
+  },
+  {
+    section: "view",
     command: "zoomIn",
-    name: "Zoom in, while held",
+    name: "Zoom in",
     controller: "Press the right stick",
   },
-  ...([1, 2, 3, 4, 5, 6] as const).map((place): CommandRow => ({
-    command: `showPage${place}`,
-    name: `Screen: tab ${place}`,
-    controller: "",
-  })),
-  { command: "nextPage", name: "Screen: next tab", controller: "Left" },
-  { command: "nextSmallPage", name: "Small screen: next", controller: "" },
-  { command: "shorterRange", name: "Radar range, shorter", controller: "" },
-  { command: "longerRange", name: "Radar range, longer", controller: "" },
-  { command: "eject", name: "Eject, pressed twice", controller: "" },
   {
+    section: "view",
     command: "seeThrough",
-    name: "Helmet: see through the jet",
+    name: "See through",
     controller: "Up, held",
   },
   {
+    section: "view",
     command: "nightView",
-    name: "Helmet: night view",
+    name: "Night view",
     controller: "Left, held",
   },
   {
+    section: "view",
     command: "helmetMarks",
-    name: "Helmet: marks on tracks",
+    name: "Helmet marks",
     controller: "Right, held",
   },
+  ...([1, 2, 3, 4, 5, 6] as const).map((place): CommandRow => ({
+    section: "utility",
+    command: `showPage${place}`,
+    name: `Screen tab ${place}`,
+    controller: "",
+  })),
   {
-    command: "watchMissile",
-    name: "Watch your missile, and back",
-    controller: "Y or triangle, held",
+    section: "utility",
+    command: "nextPage",
+    name: "Next tab",
+    controller: "Left",
   },
-  { command: "openMenu", name: "Menu, as Escape", controller: "Start" },
+  {
+    section: "utility",
+    command: "nextSmallPage",
+    name: "Small screen",
+    controller: "",
+  },
+  {
+    section: "utility",
+    command: "openMenu",
+    name: "Menu",
+    controller: "Start",
+  },
 ];
 
 export const nameOfCommand = (command: Command): string =>

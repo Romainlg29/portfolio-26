@@ -14,6 +14,11 @@ const NAMES: ReadonlyMap<string, string> = new Map([
   ["ControlRight", "Right Ctrl"],
   ["AltLeft", "Left Alt"],
   ["AltRight", "Right Alt"],
+  ["Escape", "Esc"],
+  ["Minus", "-"],
+  ["Equal", "="],
+  ["NumpadAdd", "Num +"],
+  ["NumpadSubtract", "Num -"],
   ["Mouse0", "Left click"],
   ["Mouse1", "Middle click"],
   ["Mouse2", "Right click"],
@@ -29,6 +34,7 @@ const nameOfKey = (code: string, layout: LayoutMap | null): string => {
 
   return code
     .replace(/^(?:Key|Digit)/, "")
+    .replace(/^Numpad/, "Num")
     .replaceAll(/(?<=[a-z])(?=[A-Z\d])/g, " ");
 };
 

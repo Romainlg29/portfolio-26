@@ -10,6 +10,8 @@ import { readingOf } from "@/dogfight/board/readingOf";
 import { type BoardPage, openPage, useBoard } from "@/dogfight/board/useBoard";
 import type { Dogfight } from "@/dogfight/combat/Dogfight";
 import { useDogfight, type Wish } from "@/dogfight/combat/useDogfight";
+import { sections } from "@/dogfight/board/commandRows";
+import { commands } from "@/dogfight/input/bindings";
 import { useControls } from "@/dogfight/input/useControls";
 import { useNotices } from "@/dogfight/notices/useNotices";
 import {
@@ -154,6 +156,35 @@ describe("the dogfight's menu on a screen of the jet", () => {
   });
 });
 
+describe("the best pilots on the menu", () => {
+  const standing = { wins: 4, draws: 0, losses: 2, rating: 1600 };
+
+  it("have the visitor among them, or after them", () => {
+    const readOwn = () =>
+      read(false).pilots.filter(({ isOwn }) => isOwn === true);
+
+    useDogfight.setState({
+      pilot: { ...standing, callsign: "Iron Merlin 85", deviation: 50 },
+    });
+    openPage("pilots");
+    useBoard.setState({ standings: [{ ...standing, callsign: "Other" }] });
+    expect(readOwn()).toMatchObject([{ place: null, name: "Iron Merlin 85" }]);
+
+    useBoard.setState({
+      standings: [{ ...standing, callsign: "Iron Merlin 85" }],
+    });
+    expect(readOwn()).toMatchObject([{ place: 1 }]);
+    expect(read(false).pilots).toHaveLength(1);
+  });
+
+  it("leave a word where there are none", () => {
+    openPage("pilots");
+    useBoard.setState({ standings: [] });
+    expect(read(false).hero).not.toBeNull();
+    expectToFitAnywhere();
+  });
+});
+
 describe("the set-up on the menu", () => {
   it.each(["on", "blocked", "needsHomeScreen", "failed"] as const)(
     "has room for its settings while notices are %s",
@@ -200,7 +231,7 @@ describe("a key of the dogfight's menu", () => {
     expect(dogfight.goOn).not.toHaveBeenCalled();
 
     pressKey(dogfight, "tab-keys");
-    expect(read(false).title).toBe("Controls");
+    expect(read(false).title).toContain("control");
     pressKey(dogfight, "back");
     expect(read(false).tabs.map(({ id }) => id)).toContain("tab-keys");
   });
@@ -317,6 +348,32 @@ describe("a friend's code on the menu", () => {
   it("is not listened for on another page", () => {
     type("KeyA", "a");
     expect(useBoard.getState().code).toBe("");
+  });
+});
+
+describe("the controls on the menu", () => {
+  it.each(sections)("have room for the %s ones, on any screen", (section) => {
+    openPage("keys");
+    pressKey(dogfight, `section-${section}`);
+    useBoard.setState({ note: "All controls are as at first." });
+    expect(read(false).groups[0]?.keys.length).toBeGreaterThan(3);
+    expectToFitAnywhere();
+  });
+
+  it("are in one section each, and go back to how they were", () => {
+    const ids = sections.flatMap((section) => {
+      openPage("keys");
+      pressKey(dogfight, `section-${section}`);
+
+      return read(false).groups.flatMap(({ keys }) => keys.map(({ id }) => id));
+    });
+
+    expect(ids.toSorted()).toEqual(
+      commands.map((command) => `command-${command}`).toSorted(),
+    );
+    useControls.getState().bind("fire", "KeyP", 0);
+    pressKey(dogfight, "reset-keys");
+    expect(useControls.getState().bindings.fire).toEqual(["Space"]);
   });
 });
 

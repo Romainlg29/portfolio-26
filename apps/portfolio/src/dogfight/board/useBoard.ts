@@ -3,6 +3,7 @@ import { goToStep } from "@/deck/useStep";
 import type { ListedFlight } from "../flights/flight";
 import type { Command } from "../input/bindings";
 import type { Standing } from "../net/fetchLeaderboard";
+import type { Section } from "./commandRows";
 
 /** The pages of the menu. Those of a fight that waits come last. */
 export type BoardPage =
@@ -35,6 +36,8 @@ type BoardState = {
   part: number;
   /** As much of an invitation's code as was typed */
   code: string;
+  /** Which kind of controls is shown */
+  section: Section;
   rebinding: Rebinding | null;
   /** What the last change did */
   note: string;
@@ -50,6 +53,7 @@ export const useBoard = create<BoardState>()(() => ({
   page: "fight",
   part: 0,
   code: "",
+  section: "flying",
   rebinding: null,
   note: "",
   list: { flights: null, isPartial: false },
@@ -58,7 +62,14 @@ export const useBoard = create<BoardState>()(() => ({
 }));
 
 export const openPage = (page: BoardPage): void => {
-  useBoard.setState({ page, part: 0, code: "", rebinding: null, note: "" });
+  useBoard.setState({
+    page,
+    part: 0,
+    code: "",
+    section: "flying",
+    rebinding: null,
+    note: "",
+  });
   // Whoever goes elsewhere has left the questions, but for a friend's code
   goToStep(page === "join" ? "people" : "home");
 };

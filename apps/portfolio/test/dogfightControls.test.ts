@@ -205,7 +205,7 @@ describe("a key's name", () => {
     expect(nameOfCode("KeyW", null)).toBe("W");
     expect(nameOfCode("Control+Alt+KeyW", azerty)).toBe("Ctrl + Alt + Z");
     expect(nameOfCode("Mouse3", null)).toBe("Mouse 4");
-    expect(nameOfCode("Numpad4", null)).toBe("Numpad 4");
+    expect(nameOfCode("Numpad4", null)).toBe("Num 4");
   });
 });
 
