@@ -16,5 +16,6 @@ pub mod loadout;
 mod missile;
 pub mod picture;
 mod random;
+mod rcs;
 mod sensors;
 pub mod view;
