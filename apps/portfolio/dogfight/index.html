@@ -17,11 +17,7 @@
     <link rel="manifest" href="/dogfight.webmanifest" />
     <link rel="apple-touch-icon" href="/dogfight-192.png" />
     <link rel="stylesheet" href="/src/dogfight/dogfight.css" />
-    <!-- Out of the hangar it begins in the light -->
     <script>
-      if (new URLSearchParams(location.search).get("from") === "hangar") {
-        document.documentElement.dataset.arriving = "";
-      }
       // In the hangar's frame, nothing is shown of it until it is asked to be
       if (window.parent !== window && /[?&]embed\b/.test(location.search)) {
         document.documentElement.dataset.deck = "rest";

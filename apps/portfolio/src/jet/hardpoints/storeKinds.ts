@@ -1,4 +1,4 @@
-/** What can hang from the jet: `store_kind` in `stores.glb`. */
+/** The stores there are, each a model: `store_kind` in `stores.glb`. */
 export type StoreKind =
   | "aam_long_range"
   | "aam_short_range"
@@ -54,6 +54,3 @@ export const PYLON_MASS_KILOGRAMS = 110;
 const byKind = new Map(stores.map((store) => [store.kind, store]));
 
 export const storeOf = (kind: StoreKind): Store => byKind.get(kind)!;
-
-export const isStoreKind = (value: unknown): value is StoreKind =>
-  byKind.has(value as StoreKind);

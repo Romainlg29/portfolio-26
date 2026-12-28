@@ -49,6 +49,25 @@ export const followRadar = (): void => {
   if (mode && isOn("radar") !== isSweeping) switchTo("radar", isSweeping);
 };
 
+/** Off, the stick may pull past the angle where the wings let go. */
+const switchLimiter = (seat: FlyingSeat): void => {
+  seat.act("toggleLimiter");
+  say(
+    seat.readIsLimiterOff()
+      ? "Angle limiter off: it can stall"
+      : "Angle limiter on",
+  );
+};
+
+/** Has its switch stand as the limiter is, whatever turned it off or on. */
+export const followLimiter = (): void => {
+  const isOff = flyingSeat()?.readIsLimiterOff();
+
+  if (isOff !== undefined && isOn("flight-controls") !== isOff) {
+    switchTo("flight-controls", isOff);
+  }
+};
+
 const FLYING: ReadonlyMap<ControlId, (seat: FlyingSeat) => void> = new Map([
   ["trigger", whileArmed("Trigger", (seat) => seat.act("fire"))],
   ["release", whileArmed("Release", (seat) => seat.act("launch"))],
@@ -69,6 +88,7 @@ const FLYING: ReadonlyMap<ControlId, (seat: FlyingSeat) => void> = new Map([
     },
   ],
   ["radar", switchRadar],
+  ["flight-controls", switchLimiter],
   [
     "air-brake",
     (seat) => say(`Air brake ${seat.toggleBrake() ? "out" : "in"}`),
@@ -96,8 +116,8 @@ export const pressInFlight = ({ id, kind, label }: Control): boolean => {
   const act = FLYING.get(id);
 
   // It moves all the same: a control that stands still looks painted on
-  if (id === "radar") {
-    // Stands as the radar is: see `followRadar`
+  if (id === "radar" || id === "flight-controls") {
+    // They stand as the jet is: see `followRadar` and `followLimiter`
   } else if (kind === "toggle") {
     switchTo(id, true);
     springOff(id);

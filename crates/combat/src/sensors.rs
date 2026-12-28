@@ -169,32 +169,43 @@ mod tests {
         Jet::new(place, Quat::from_rotation_y(-degrees.to_radians()), 250.0)
     }
 
-    fn see(seer: &Jet, jet: &Jet, is_stealthy: bool) -> Sight {
+    fn see(seer: &Jet, jet: &Jet, given_away: GivenAway) -> Sight {
         let ground = Ground::get();
         let is_in_clear = ground.is_clear(seer.position, jet.position);
 
-        look(seer, true, &Seen { jet, is_stealthy, is_in_clear }, ground)
+        look(seer, true, &Seen { jet, given_away, is_in_clear }, ground)
     }
+
+    const CLEAN: GivenAway = GivenAway {
+        pylon_share: 0.0,
+        single_share: 0.0,
+        rack_share: 0.0,
+        heavy_share: 0.0,
+        is_bay_open: false,
+        is_torn: false,
+    };
+    /// Racks on every pylon, and the bay open
+    const LOADED: GivenAway = GivenAway { pylon_share: 1.0, rack_share: 1.0, is_bay_open: true, ..CLEAN };
 
     const HIGH: Vec3 = Vec3::new(0.0, 9_000.0, 0.0);
 
     #[test]
-    fn finds_a_jet_with_pylons_at_120_km_and_a_stealthy_one_much_later() {
+    fn finds_a_loaded_jet_at_120_km_and_a_clean_one_much_later() {
         let facing = |kilometers: f32| at(HIGH + Vec3::NEG_Z * kilometers * 1_000.0, 180.0);
         let seer = at(HIGH, 0.0);
 
-        assert!(see(&seer, &facing(119.0), false).radar);
-        assert!(!see(&seer, &facing(121.0), false).radar);
-        assert!(!see(&seer, &facing(80.0), true).radar);
-        assert!(see(&seer, &facing(40.0), true).radar);
+        assert!(see(&seer, &facing(119.0), LOADED).radar);
+        assert!(!see(&seer, &facing(121.0), LOADED).radar);
+        assert!(!see(&seer, &facing(80.0), CLEAN).radar);
+        assert!(see(&seer, &facing(40.0), CLEAN).radar);
     }
 
     #[test]
-    fn a_stealthy_jet_shows_itself_from_the_side() {
+    fn a_clean_jet_shows_itself_from_the_side() {
         let place = HIGH + Vec3::NEG_Z * 100_000.0;
 
-        assert!(!see(&at(HIGH, 0.0), &at(place, 180.0), true).radar);
-        assert!(see(&at(HIGH, 0.0), &at(place, 90.0), true).radar);
+        assert!(!see(&at(HIGH, 0.0), &at(place, 180.0), CLEAN).radar);
+        assert!(see(&at(HIGH, 0.0), &at(place, 90.0), CLEAN).radar);
     }
 
     #[test]
@@ -202,7 +213,7 @@ mod tests {
         let aside = |degrees: f32| {
             let way = Quat::from_rotation_y(-degrees.to_radians()) * Vec3::NEG_Z;
 
-            see(&at(HIGH, 0.0), &at(HIGH + way * 30_000.0, 180.0 + degrees), false)
+            see(&at(HIGH, 0.0), &at(HIGH + way * 30_000.0, 180.0 + degrees), LOADED)
         };
 
         assert!(aside(65.0).radar && aside(-65.0).radar);
@@ -213,7 +224,7 @@ mod tests {
     fn a_silent_radar_finds_nothing_but_heat_still_shows() {
         let (seer, seen) = (at(HIGH, 0.0), at(HIGH + Vec3::NEG_Z * 30_000.0, 180.0));
         let sight =
-            look(&seer, false, &Seen { jet: &seen, is_stealthy: false, is_in_clear: true }, Ground::get());
+            look(&seer, false, &Seen { jet: &seen, given_away: LOADED, is_in_clear: true }, Ground::get());
 
         assert!(!sight.radar && sight.infrared && !sight.has_range);
     }
@@ -226,24 +237,24 @@ mod tests {
         let low = sea + Vec3::new(0.0, 1_000.0, -20_000.0);
         let level = low.with_y(8_000.0);
 
-        assert!(!see(&seer, &at(low, 90.0), false).radar, "square to it, over the sea");
-        assert!(see(&seer, &at(low, 60.0), false).radar, "it comes or goes too fast");
-        assert!(see(&seer, &at(level, 90.0), false).radar, "with the sky behind");
-        assert!(see(&seer, &at(low.with_z(-1_000.0).with_y(7_000.0), 90.0), false).radar, "too near");
-        assert!(see(&seer, &at(low, 90.0), false).infrared, "heat has no notch");
+        assert!(!see(&seer, &at(low, 90.0), LOADED).radar, "square to it, over the sea");
+        assert!(see(&seer, &at(low, 60.0), LOADED).radar, "it comes or goes too fast");
+        assert!(see(&seer, &at(level, 90.0), LOADED).radar, "with the sky behind");
+        assert!(see(&seer, &at(low.with_z(-1_000.0).with_y(7_000.0), 90.0), LOADED).radar, "too near");
+        assert!(see(&seer, &at(low, 90.0), LOADED).infrared, "heat has no notch");
     }
 
     #[test]
     fn sees_a_reheat_from_farther_and_what_is_behind_only_nearby() {
         let seer = jet(0.0, 0.8);
         // From behind, which is the hottest side
-        assert!(!see(&seer, &jet(-90_000.0, 0.8), true).infrared);
-        assert!(see(&seer, &jet(-90_000.0, 1.1), true).infrared);
+        assert!(!see(&seer, &jet(-90_000.0, 0.8), CLEAN).infrared);
+        assert!(see(&seer, &jet(-90_000.0, 1.1), CLEAN).infrared);
 
-        let behind = see(&seer, &jet(9_000.0, 0.8), false);
+        let behind = see(&seer, &jet(9_000.0, 0.8), LOADED);
         assert!(behind.das && !behind.infrared && !behind.radar && !behind.has_range);
-        assert!(see(&seer, &jet(3_000.0, 0.8), false).eyes);
-        assert!(!see(&seer, &jet(50_000.0, 1.1), false).is_any());
+        assert!(see(&seer, &jet(3_000.0, 0.8), LOADED).eyes);
+        assert!(!see(&seer, &jet(50_000.0, 1.1), LOADED).is_any());
     }
 
     #[test]
@@ -251,7 +262,7 @@ mod tests {
         let low = |z: f32| Jet::new(Vec3::new(3_050.0, 700.0, z), Quat::IDENTITY, 250.0);
         let high = |z: f32| Jet::new(Vec3::new(3_050.0, 2_500.0, z), Quat::IDENTITY, 250.0);
 
-        assert!(!see(&low(6_150.0), &low(150.0), false).is_any());
-        assert!(see(&high(6_150.0), &high(150.0), false).radar);
+        assert!(!see(&low(6_150.0), &low(150.0), LOADED).is_any());
+        assert!(see(&high(6_150.0), &high(150.0), LOADED).radar);
     }
 }

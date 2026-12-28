@@ -63,6 +63,9 @@ to show from `loadFactor`.
 - **Launch:** from the hardpoint it hung at, where the site's model has it
   (`Hardpoint::place`). It is pushed down, and its motor burns once it is some 4 m below.
   From the bay it only goes 0.35 s after the press, once the doors are open.
+- **Racks:** two or three of a kind at one hardpoint, under the wings only. They let go one
+  by one, each from its own place, the lowest first. An empty rack stays, with its weight
+  and its drag, until its wing goes.
 - **Flares and chaff:** 48 of each to a jet, one of each at most every 0.4 s.
 - **Gun:** 180 rounds, 28 a second, which take their time: aim ahead.
 - **The ground:** the Gulf of Porto, in Corsica (`ground.rs`), a height every 50 m in the
@@ -276,9 +279,11 @@ JSON over `/v1/play`. `protocol.rs` is the truth of it.
 | `here`                                                                                     | Once a minute, if there is nothing else, or it is cut off                                       |
 
 `loadout` is `{ assignment, arePylonsFitted }` as the site saves it in `jet-loadout`;
-without one the jet has the `air` preset. The controls are `PilotInput` of
-`@aeronautic/flight-model`: stick aft, stick right and right pedal positive, throttle up
-to 1.1. They are analogue, so a keyboard has to move them over some tenths of a second.
+without one the jet has the `air` preset. A rack is named after its store, as
+`aam_short_range_3`, and in a view `aam_short_range_3:1` is one with a single missile
+left. The controls are `PilotInput` of `@aeronautic/flight-model`: stick aft, stick right
+and right pedal positive, throttle up to 1.1. They are analogue, so a keyboard has to move
+them over some tenths of a second.
 
 | The server says                                                                 | When                                                                |
 | ------------------------------------------------------------------------------- | ------------------------------------------------------------------- |

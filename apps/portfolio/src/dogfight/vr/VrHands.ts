@@ -3,7 +3,7 @@ import type { Combat } from "../combat/Combat";
 import { isFlying } from "../combat/useDogfight";
 import { shapeStick } from "../input/Controller";
 import {
-  type Action,
+  type JetAction,
   type Demand,
   FULL_THROTTLE,
   type InputDevice,
@@ -29,7 +29,7 @@ const GUN_PULSE = { strength: 0.35, milliseconds: 40, everySeconds: 0.06 };
 const HIT_PULSE = { strength: 1, milliseconds: 180 };
 const LAUNCH_PULSE = { strength: 0.7, milliseconds: 90 };
 
-type HeldAction = Exclude<Action, "openMenu"> | "center" | "openMenu";
+type HeldAction = JetAction | "switchRadar" | "center" | "openMenu";
 
 const PRESSES: readonly { side: Side; button: number; action: HeldAction }[] = [
   { side: "right", button: LOWER, action: "launch" },

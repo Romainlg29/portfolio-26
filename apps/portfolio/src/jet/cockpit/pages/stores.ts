@@ -4,11 +4,11 @@ import {
   fittingAt,
   type HardpointId,
   hardpointOf,
+  type LoadId,
+  loadOf,
   nextAt,
   presetOf,
   presets,
-  type StoreKind,
-  storeOf,
   summarize,
   useLoadout,
 } from "../../hardpoints";
@@ -36,9 +36,9 @@ type Grid = {
 };
 
 const shortNameAt = (id: HardpointId): string => {
-  const kind = useLoadout.getState().assignment[id];
+  const load = useLoadout.getState().assignment[id];
 
-  return kind === undefined ? "–" : storeOf(kind).shortName;
+  return load === undefined ? "–" : loadOf(load).shortName;
 };
 
 /** The right wing's first is R1, and the bay's B1. */
@@ -109,34 +109,43 @@ export const paintLoad = (
   );
 };
 
-const OPTION = { width: 100, height: 34, gap: 5 } as const;
 const OPTIONS_X = 362;
-const OPTIONS_RIGHT = OPTIONS_X + OPTION.width * 2 + OPTION.gap;
+const OPTIONS_WIDTH = 205;
+const OPTIONS_RIGHT = OPTIONS_X + OPTIONS_WIDTH;
+const OPTION_GAP = 5;
+/** The bay's few, by their names. */
+const FEW = { columns: 2, height: 34 } as const;
+/** A wing's many, a kind and its racks in a row where they fill one. */
+const MANY = { columns: 3, height: 30 } as const;
 
 const optionTile = (
   id: HardpointId,
-  kind: StoreKind | null,
+  load: LoadId | null,
   index: number,
 ): Tile => {
   const { assignment, assign } = useLoadout.getState();
-  const isHung = (assignment[id] ?? null) === kind;
-  const name = kind === null ? "Nothing" : storeOf(kind).name;
+  const isHung = (assignment[id] ?? null) === load;
+  const isWing = hardpointOf(id).place === "wing";
+  const { columns, height } = isWing ? MANY : FEW;
+  const width = (OPTIONS_WIDTH - OPTION_GAP * (columns - 1)) / columns;
+  const name = load === null ? "Nothing" : loadOf(load).name;
+  const shortName = load === null ? "NONE" : loadOf(load).shortName;
   const box: Box = {
-    x: OPTIONS_X + (index % 2) * (OPTION.width + OPTION.gap),
-    y: BODY_TOP + 16 + Math.floor(index / 2) * (OPTION.height + OPTION.gap),
-    width: OPTION.width,
-    height: OPTION.height,
+    x: OPTIONS_X + (index % columns) * (width + OPTION_GAP),
+    y: BODY_TOP + 16 + Math.floor(index / columns) * (height + OPTION_GAP),
+    width,
+    height,
   };
 
   return {
-    id: `store-${kind ?? "none"}`,
+    id: `store-${load ?? "none"}`,
     spoken: `${hardpointOf(id).name}: ${name}${isHung ? ", hung" : ""}`,
     box,
-    text: name.toUpperCase().replace(" MISSILE", ""),
+    text: isWing ? shortName : name.toUpperCase().replace(" MISSILE", ""),
     value: null,
     isOn: isHung,
     textSize: 11,
-    activate: () => assign(id, kind),
+    activate: () => assign(id, load),
   };
 };
 
@@ -147,7 +156,7 @@ const presetTiles = (): readonly Tile[] =>
     return {
       id: `preset-${id}`,
       spoken: `Load ${name}`,
-      box: { x: 20 + index * 84, y: BODY_TOP + 112, width: 78, height: 34 },
+      box: { x: 20 + index * 67, y: BODY_TOP + 112, width: 62, height: 34 },
       text: name.toUpperCase(),
       value: null,
       isOn: presetOf(assignment)?.id === id,
@@ -172,8 +181,8 @@ export const storesPage: Page = {
         (id) => useCockpit.setState({ hardpoint: id }),
         hardpoint,
       ),
-      ...[null, ...fittingAt(hardpoint)].map((kind, index) =>
-        optionTile(hardpoint, kind, index),
+      ...[null, ...fittingAt(hardpoint)].map((load, index) =>
+        optionTile(hardpoint, load, index),
       ),
       ...presetTiles(),
       masterArmTile(ARM),

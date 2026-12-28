@@ -11,7 +11,8 @@
     "check:pipelines": "node scripts/check-pipelines.ts",
     "test": "vitest run",
     "typecheck": "node ../../node_modules/tsrs/bin/tsrs --noEmit",
-    "rules": "node scripts/build-rules.ts"
+    "rules": "node scripts/build-rules.ts",
+    "rcs": "node scripts/capture-rcs.ts"
   },
   "dependencies": {
     "@aeronautic/afterburner": "1.0.0-beta.0",

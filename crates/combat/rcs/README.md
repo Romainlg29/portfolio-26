@@ -1,34 +1,49 @@
 # The jet's radar cross-section
 
-`jet.csv` says how large the jet is to a radar, by the direction it is seen from. `src/rcs.rs`
-builds it in: replace the file, rebuild, and nothing else has to change.
+`jet.rcs` says how large the jet is to a radar, by the direction it is seen from. The tool
+`radar-capture` of [aeronautic](https://github.com/Romainlg29/aeronautic) works it out from
+the site's 3D models, on the graphics card, in the X band. `src/rcs.rs` builds it in and reads
+it with that project's `aeronautic-radar-cross-section`.
 
-**The table here now is an estimate for play, not measured data.** Whoever replaces it should
-say in its comments where the new one comes from.
+## Capture it again
 
-## Format
+After a change to the shape of `jet-0.glb` or `stores.glb`, to a rack, to a hardpoint or to
+the presets `missiles`, `heavy` and `air`, from the repository's root:
 
-```csv
-# a comment
-azimuth_degrees,elevation_degrees,dbsm
-0,0,-13
-15,0,-13
+```sh
+pnpm --filter portfolio rcs
+pnpm --filter portfolio rules
+cargo test
 ```
 
-- `azimuth_degrees`, from -180 to 360: 0 is the nose, 90 the right wing, 180 the tail. The left
-  wing is -90 or 270, as you like, but the file may not go round more than once.
-- `elevation_degrees`, from -90 (seen from below) to 90 (seen from above).
-- `dbsm`, from -100 to 100: decibels over a square metre. 0 is 1 m², -10 is 0.1 m², 10 is 10 m².
-- Columns after the third are ignored, and so are empty lines and those that start with `#`.
+The first takes some HOURS hours on an Apple M4, and writes this folder's `jet.rcs` when all is done.
+`pnpm --filter portfolio rcs --side 17 --views 1` makes a coarse one in two minutes, to see
+whether it works. It installs the tool in `target/rcs`, at the commit of the reader in
+`Cargo.lock`, and puts the pylons, racks and stores together itself: the page draws those by
+code (`apps/portfolio/scripts/capture-rcs.ts`).
 
-The rows come in any order, but make a full grid: every azimuth has a row at every elevation.
-Steps may be uneven. A grid of 1 degree (361 x 181) is fine, and 721 x 361 rows are the most.
+The one here was made from the models of commit `dfc41b6` with the tool of `dd673d0`.
 
-With azimuths from 0 to 180 only, the jet is symmetric and the left is the mirrored right. With
-any other azimuth, the file has to give both sides.
+## What is in it
 
-Between the samples, the decibels are interpolated. Past the first and last elevation, those
-are kept.
+| State      | The jet, its wheels up                                                       |
+| ---------- | ---------------------------------------------------------------------------- |
+| `clean`    | Nothing under the wings, the bay closed                                      |
+| `pylons`   | Four bare pylons                                                             |
+| `singles`  | A missile on each: long range on the inner ones, short range on the outer    |
+| `racks`    | The preset `missiles`: two long range on each inner one, three short outside |
+| `heavy`    | The preset `heavy`: a cruise missile on each inner one, a fuel tank outside  |
+| `bay open` | The doors open on the six missiles of the preset `air`, nothing on the wings |
 
-`cargo test -p combat rcs` reads the file and tells the line of what is wrong in it. It also
-holds the table to a stealthy jet's shape: faint nose, bright beam, tail in between.
+A fight adds up what a jet has. Each pylon is a quarter of what `pylons` has more than
+`clean`, each load a quarter of what its state has more than `pylons`, and the open bay is what
+`bay open` has more than `clean`. So the presets are as they were captured, and what lies
+between them is close: the echoes of parts far from each other add up on average.
+
+- A rack counts the same when it is empty. Its flat arms face ahead and are most of what is
+  seen from there.
+- Which wing something hangs from makes no difference, nor whether a load is a missile or a bomb.
+- A wing that broke off adds 1 m² from everywhere, which is a guess: no capture has a torn jet.
+- `Airframe_RAM*`, the paint of the body, is taken to swallow 10 dB, which is a guess too.
+- The file also has how much an echo flickers. The game leaves that out, or locks would come
+  and go.

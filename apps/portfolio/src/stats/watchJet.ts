@@ -7,6 +7,7 @@ import {
   useEngines,
 } from "@/jet/engines";
 import { hardpoints } from "@/jet/hardpoints";
+import { summarize } from "@/jet/hardpoints/assignment";
 import { useLoadout } from "@/jet/hardpoints/useLoadout";
 import { usePower } from "@/jet/power";
 import { type LightSwitch, useJetSettings } from "@/jet/settings";
@@ -80,7 +81,7 @@ const watchLoadout = (): (() => void) =>
 
     if (!first) return;
     if (changed.length > 1) {
-      record("loadout", { stores: Object.keys(assignment).length });
+      record("loadout", { stores: summarize(assignment, false).storeCount });
 
       return;
     }

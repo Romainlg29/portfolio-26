@@ -13,8 +13,7 @@
   color-scheme: dark;
 }
 
-.deck[data-view="rest"],
-.deck[data-view="leaving"] {
+.deck[data-view="rest"] {
   opacity: 0;
   pointer-events: none;
 }

@@ -15,6 +15,7 @@ import { readToken, ServerLine } from "../net/ServerLine";
 import { TrainingLine } from "../net/TrainingLine";
 import { FlightReplay } from "../replay/FlightReplay";
 import { SeatHand } from "../seat/SeatHand";
+import { isSeatKey, pressSeatKey } from "../seat/seatKeys";
 import { Combat } from "./Combat";
 import { fallenOf } from "./fallenOf";
 import { isFlying, useDogfight, type Wish } from "./useDogfight";
@@ -184,7 +185,9 @@ export class Dogfight {
 
     if (stage !== "fight") return;
     if (action !== "openMenu") {
-      if (!isPaused) this.combat.act(action);
+      if (isPaused) return;
+      if (isSeatKey(action)) pressSeatKey(action);
+      else this.combat.act(action);
     } else if (
       performance.now() - this._mouseLostAt >
       SAME_PRESS_MILLISECONDS

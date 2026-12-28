@@ -1,9 +1,11 @@
 //! What hangs from a jet. The names are those of the site's `jet/hardpoints`, which
 //! sends its assignment as it is.
 use crate::jet::{Burden, EMPTY_MASS_KILOGRAMS};
+use crate::rcs::GivenAway;
 use glam::Vec3;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 use std::collections::BTreeMap;
+use std::fmt::{self, Display};
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 pub enum Hardpoint {
@@ -58,8 +60,7 @@ impl Hardpoint {
 
 const WING_HARDPOINTS: usize = 4;
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Store {
     AamLongRange,
     AamShortRange,
@@ -69,6 +70,19 @@ pub enum Store {
 }
 
 impl Store {
+    const ALL: [Self; 5] =
+        [Self::AamLongRange, Self::AamShortRange, Self::GbuSmall, Self::FuelTank, Self::CruiseMissile];
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::AamLongRange => "aam_long_range",
+            Self::AamShortRange => "aam_short_range",
+            Self::GbuSmall => "gbu_small",
+            Self::FuelTank => "fuel_tank",
+            Self::CruiseMissile => "cruise_missile",
+        }
+    }
+
     fn mass_kilograms(self) -> f32 {
         match self {
             Self::AamLongRange => 160.0,
@@ -90,6 +104,151 @@ impl Store {
 
     fn fits_in_bay(self) -> bool {
         matches!(self, Self::AamLongRange | Self::AamShortRange | Self::GbuSmall)
+    }
+}
+
+/// The racks there are: what hangs on one, and how many of it. As the site's `loads.ts`.
+const RACKS: [(Store, u8); 5] = [
+    (Store::AamLongRange, 2),
+    (Store::AamShortRange, 2),
+    (Store::AamShortRange, 3),
+    (Store::GbuSmall, 2),
+    (Store::GbuSmall, 3),
+];
+
+const RACK_DRAG_AREA_SQUARE_METERS: f32 = 0.01;
+
+/// What hangs at a hardpoint: a store, or a rack of some of a kind. A rack stays when what
+/// it held is gone. Its name is that of its store, then `_2` or `_3` for a rack, then `:1`
+/// for what is left of one that is no longer full.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(try_from = "String")]
+pub struct Load {
+    store: Store,
+    stations: u8,
+    left: u8,
+}
+
+impl Load {
+    fn new(store: Store, stations: u8) -> Self {
+        Self { store, stations, left: stations }
+    }
+
+    /// All that can be asked for, each full.
+    fn all() -> impl Iterator<Item = Self> {
+        let single = Store::ALL.into_iter().map(|store| (store, 1));
+
+        single.chain(RACKS).map(|(store, stations)| Self::new(store, stations))
+    }
+
+    fn is_rack(self) -> bool {
+        self.stations > 1
+    }
+
+    fn rack_mass_kilograms(self) -> f32 {
+        match self.stations {
+            0 | 1 => 0.0,
+            2 => 40.0,
+            _ => 60.0,
+        }
+    }
+
+    fn mass_kilograms(self) -> f32 {
+        f32::from(self.left) * self.store.mass_kilograms() + self.rack_mass_kilograms()
+    }
+
+    fn drag_area_square_meters(self) -> f32 {
+        let rack = if self.is_rack() { RACK_DRAG_AREA_SQUARE_METERS } else { 0.0 };
+
+        f32::from(self.left) * self.store.drag_area_square_meters() + rack
+    }
+
+    fn fits_in_bay(self) -> bool {
+        !self.is_rack() && self.store.fits_in_bay()
+    }
+
+    /// How many of it have left.
+    pub(crate) fn gone(self) -> u8 {
+        self.stations - self.left
+    }
+
+    /// The same once that many have left.
+    pub(crate) fn without(self, gone: u8) -> Self {
+        Self { left: self.stations.saturating_sub(gone), ..self }
+    }
+
+    fn has(self, store: Store) -> bool {
+        self.store == store && self.left > 0
+    }
+
+    /// Where a station of the rack is from where a single store would hang: the left, the
+    /// right, then the one below. The last is emptied first. As `stationsOf` in `loads.ts`.
+    fn station(self, index: u8) -> Vec3 {
+        let aside = if self.stations == 2 { 0.19 } else { 0.24 };
+
+        match index {
+            _ if !self.is_rack() => Vec3::ZERO,
+            0 => Vec3::new(-aside, -0.085, 0.0),
+            1 => Vec3::new(aside, -0.085, 0.0),
+            _ => Vec3::new(0.0, -0.17, 0.0),
+        }
+    }
+}
+
+impl Display for Load {
+    fn fmt(&self, out: &mut fmt::Formatter) -> fmt::Result {
+        out.write_str(self.store.name())?;
+        if self.is_rack() {
+            write!(out, "_{}", self.stations)?;
+        }
+        if self.left < self.stations {
+            write!(out, ":{}", self.left)?;
+        }
+
+        Ok(())
+    }
+}
+
+impl Serialize for Load {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
+impl TryFrom<String> for Load {
+    type Error = String;
+
+    /// Also reads what is left of a rack, as the page flies on with what a view says.
+    fn try_from(name: String) -> Result<Self, String> {
+        Self::all()
+            .flat_map(|load| (0..=load.stations).map(move |left| Self { left, ..load }))
+            .filter(|load| load.is_rack() || load.left == 1)
+            .find(|load| load.to_string() == name)
+            .ok_or_else(|| format!("nothing is called {name}"))
+    }
+}
+
+/// Where a store leaves the jet: its hardpoint, and its place on the rack there.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Station {
+    pub hardpoint: Hardpoint,
+    offset: Vec3,
+}
+
+impl Station {
+    pub fn is_in_bay(self) -> bool {
+        self.hardpoint.is_in_bay()
+    }
+
+    /// In the jet's own frame.
+    pub fn place(self) -> Vec3 {
+        self.hardpoint.place() + self.offset
+    }
+}
+
+impl From<Hardpoint> for Station {
+    fn from(hardpoint: Hardpoint) -> Self {
+        Self { hardpoint, offset: Vec3::ZERO }
     }
 }
 
@@ -129,7 +288,7 @@ const PYLON_DRAG_AREA_SQUARE_METERS: f32 = 0.02;
 #[serde(rename_all = "camelCase")]
 pub struct LoadoutRequest {
     #[serde(default)]
-    pub assignment: BTreeMap<Hardpoint, Store>,
+    pub assignment: BTreeMap<Hardpoint, Load>,
     #[serde(default)]
     pub are_pylons_fitted: bool,
 }
@@ -137,7 +296,7 @@ pub struct LoadoutRequest {
 /// What a jet carries just now. Pylons stay once what they carried is gone.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Loadout {
-    stores: BTreeMap<Hardpoint, Store>,
+    stores: BTreeMap<Hardpoint, Load>,
     pylons: usize,
 }
 
@@ -147,12 +306,12 @@ impl Default for Loadout {
         use Hardpoint::*;
 
         let stores = BTreeMap::from([
-            (Bay1, Store::AamLongRange),
-            (Bay2, Store::AamShortRange),
-            (Bay3, Store::AamLongRange),
-            (Bay4, Store::AamLongRange),
-            (Bay5, Store::AamShortRange),
-            (Bay6, Store::AamLongRange),
+            (Bay1, Load::new(Store::AamLongRange, 1)),
+            (Bay2, Load::new(Store::AamShortRange, 1)),
+            (Bay3, Load::new(Store::AamLongRange, 1)),
+            (Bay4, Load::new(Store::AamLongRange, 1)),
+            (Bay5, Load::new(Store::AamShortRange, 1)),
+            (Bay6, Load::new(Store::AamLongRange, 1)),
         ]);
 
         Self { stores, pylons: 0 }
@@ -190,7 +349,7 @@ impl Loadout {
 
     /// In the tanks under its wings, which are emptied first and then stay on.
     pub fn fuel_kilograms(&self) -> f32 {
-        self.stores.values().filter(|store| **store == Store::FuelTank).count() as f32 * TANK_FUEL_KILOGRAMS
+        self.stores.values().filter(|load| load.has(Store::FuelTank)).count() as f32 * TANK_FUEL_KILOGRAMS
     }
 
     fn mass_kilograms(&self) -> f32 {
@@ -210,17 +369,28 @@ impl Loadout {
         under_wings + self.pylons as f32 * PYLON_DRAG_AREA_SQUARE_METERS
     }
 
-    /// Of the pylons that the wings can have, how many it has: from 0 to 1.
-    pub fn pylon_share(&self) -> f32 {
-        self.pylons as f32 / WING_HARDPOINTS as f32
+    /// What a radar sees of it with the bay closed: the pylons and the racks, which stay,
+    /// and what else hangs there.
+    pub fn given_away(&self) -> GivenAway {
+        let share = |count: usize| count as f32 / WING_HARDPOINTS as f32;
+        let wing = self.wing_stores();
+        let of = |is_such: fn(Load) -> bool| share(wing.values().filter(|load| is_such(**load)).count());
+
+        GivenAway {
+            pylon_share: share(self.pylons),
+            single_share: of(|load| !load.is_rack() && load.store.fits_in_bay()),
+            rack_share: of(Load::is_rack),
+            heavy_share: of(|load| !load.store.fits_in_bay()),
+            ..Default::default()
+        }
     }
 
-    /// Lets go of what hangs at a hardpoint that is no more.
+    /// Lets go of what hangs at a hardpoint that is no more, a rack with all that is on it.
     pub fn lose(&mut self, hardpoint: Hardpoint) {
         self.stores.remove(&hardpoint);
     }
 
-    pub fn wing_stores(&self) -> BTreeMap<Hardpoint, Store> {
+    pub fn wing_stores(&self) -> BTreeMap<Hardpoint, Load> {
         self.stores
             .iter()
             .filter(|(place, _)| !place.is_in_bay())
@@ -229,18 +399,24 @@ impl Loadout {
     }
 
     pub fn has(&self, kind: MissileKind) -> bool {
-        self.stores.values().any(|store| *store == kind.store())
+        self.stores.values().any(|load| load.has(kind.store()))
     }
 
-    /// Lets one go, from under a wing before the bay has to open.
-    pub fn take(&mut self, kind: MissileKind) -> Option<Hardpoint> {
-        let hardpoint = *self.stores.iter().rev().find(|(_, store)| **store == kind.store())?.0;
-        self.stores.remove(&hardpoint);
+    /// Lets one go, from under a wing before the bay has to open. Its rack stays, with
+    /// what is left on it.
+    pub fn take(&mut self, kind: MissileKind) -> Option<Station> {
+        let (&hardpoint, load) = self.stores.iter_mut().rev().find(|(_, load)| load.has(kind.store()))?;
+        load.left -= 1;
+        let station = Station { hardpoint, offset: load.station(load.left) };
 
-        Some(hardpoint)
+        if !load.is_rack() {
+            self.stores.remove(&hardpoint);
+        }
+
+        Some(station)
     }
 
-    pub fn stores(&self) -> &BTreeMap<Hardpoint, Store> {
+    pub fn stores(&self) -> &BTreeMap<Hardpoint, Load> {
         &self.stores
     }
 }
@@ -262,9 +438,12 @@ mod tests {
 
         assert_eq!(loadout.mass_kilograms(), 160.0 + 150.0 + 110.0);
         assert_eq!(loadout.fuel_kilograms(), 950.0);
-        assert_eq!(loadout.pylon_share(), 0.25);
-        assert_eq!(read(r#"{ "assignment": { "bay-1": "aam_long_range" } }"#).unwrap().pylon_share(), 0.0);
-        assert_eq!(read(r#"{ "arePylonsFitted": true }"#).unwrap().pylon_share(), 1.0);
+        assert_eq!(loadout.given_away().pylon_share, 0.25);
+        assert_eq!(
+            read(r#"{ "assignment": { "bay-1": "aam_long_range" } }"#).unwrap().given_away().pylon_share,
+            0.0
+        );
+        assert_eq!(read(r#"{ "arePylonsFitted": true }"#).unwrap().given_away().pylon_share, 1.0);
     }
 
     #[test]
@@ -282,9 +461,89 @@ mod tests {
             read(r#"{ "assignment": { "bay-1": "aam_short_range", "right-wing-2": "aam_short_range" } }"#)
                 .unwrap();
 
-        assert_eq!(loadout.take(MissileKind::ShortRange), Some(Hardpoint::RightWing2));
-        assert_eq!(loadout.pylon_share(), 0.25);
-        assert_eq!(loadout.take(MissileKind::ShortRange), Some(Hardpoint::Bay1));
+        assert_eq!(loadout.take(MissileKind::ShortRange), Some(Hardpoint::RightWing2.into()));
+        assert_eq!(loadout.given_away().pylon_share, 0.25);
+        assert_eq!(loadout.take(MissileKind::ShortRange), Some(Hardpoint::Bay1.into()));
         assert_eq!(loadout.take(MissileKind::ShortRange), None);
+    }
+    const RACKED: &str = r#"{ "assignment": {
+        "bay-1": "aam_short_range", "left-wing-1": "aam_short_range_3", "right-wing-1": "aam_long_range_2"
+    } }"#;
+
+    #[test]
+    fn weighs_a_rack_with_what_is_left_on_it() {
+        let mut loadout = read(RACKED).unwrap();
+        let pylons = 2.0 * PYLON_MASS_KILOGRAMS;
+        assert_eq!(loadout.mass_kilograms(), 90.0 + (3.0 * 90.0 + 60.0) + (2.0 * 160.0 + 40.0) + pylons);
+
+        let drag = loadout.drag_area_square_meters();
+        loadout.take(MissileKind::LongRange);
+        assert_eq!(loadout.mass_kilograms(), 90.0 + 330.0 + 200.0 + pylons);
+        assert!(loadout.drag_area_square_meters() < drag);
+    }
+
+    #[test]
+    fn lets_go_of_a_rack_one_by_one_from_places_of_their_own() {
+        let mut loadout = read(RACKED).unwrap();
+        let mut places = Vec::new();
+
+        for left in ["aam_short_range_3:2", "aam_short_range_3:1", "aam_short_range_3:0"] {
+            let station = loadout.take(MissileKind::ShortRange).unwrap();
+            assert_eq!(station.hardpoint, Hardpoint::LeftWing1);
+            assert_eq!(loadout.wing_stores()[&Hardpoint::LeftWing1].to_string(), left);
+            assert!(!places.contains(&station.place()));
+            places.push(station.place());
+        }
+        assert!(places.iter().all(|place| places[0].y <= place.y), "the lowest goes first: {places:?}");
+
+        assert_eq!(loadout.take(MissileKind::ShortRange), Some(Hardpoint::Bay1.into()));
+        assert!(!loadout.has(MissileKind::ShortRange) && loadout.has(MissileKind::LongRange));
+        assert_eq!(loadout.given_away().pylon_share, 0.5, "the empty rack is still there");
+    }
+
+    #[test]
+    fn a_radar_sees_each_kind_of_load_that_is_under_the_wings() {
+        let loadout = read(
+            r#"{ "assignment": { "bay-1": "gbu_small", "left-wing-1": "cruise_missile",
+                "left-wing-2": "aam_short_range_3", "right-wing-1": "gbu_small" } }"#,
+        );
+        let expected = GivenAway {
+            pylon_share: 0.75,
+            single_share: 0.25,
+            rack_share: 0.25,
+            heavy_share: 0.25,
+            ..Default::default()
+        };
+
+        assert_eq!(loadout.unwrap().given_away(), expected);
+        assert_eq!(Loadout::default().given_away(), GivenAway::default());
+    }
+
+    #[test]
+    fn loses_a_rack_with_all_that_is_on_it() {
+        let mut loadout = read(RACKED).unwrap();
+        loadout.lose(Hardpoint::LeftWing1);
+        assert!(loadout.wing_stores().keys().eq([&Hardpoint::RightWing1]));
+    }
+
+    #[test]
+    fn has_racks_under_the_wings_only() {
+        for (store, count) in RACKS {
+            let hung = |place| format!(r#"{{ "assignment": {{ "{place}": "{}_{count}" }} }}"#, store.name());
+            assert_eq!(read(&hung("bay-3")).unwrap_err(), Hardpoint::Bay3);
+            assert!(read(&hung("right-wing-1")).is_ok());
+        }
+    }
+
+    #[test]
+    fn reads_back_every_name_it_says_and_no_other() {
+        for load in Load::all().flat_map(|load| (0..load.stations).map(move |gone| (load, gone))) {
+            let (full, gone) = load;
+            let load = Load { left: full.left - gone, ..full };
+            assert_eq!(Load::try_from(load.to_string()), Ok(load));
+        }
+        for name in ["aam_long_range_3", "fuel_tank_2", "gbu_small_1", "gbu_small:0", "gbu_small_2:3", ""] {
+            assert!(Load::try_from(name.to_owned()).is_err(), "{name}");
+        }
     }
 }

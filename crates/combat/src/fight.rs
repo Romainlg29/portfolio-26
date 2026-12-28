@@ -6,12 +6,12 @@ use crate::battle::{Battle, Terms};
 use crate::ground::Ground;
 use crate::gun::{self, Round};
 use crate::jet::{Controls, Jet};
-use crate::loadout::{Hardpoint, Loadout, MissileKind};
+use crate::loadout::{Hardpoint, Loadout, MissileKind, Station};
 use crate::missile::{Decoy, Fate, Missile, Traits};
 use crate::picture::{Picture, picture};
 use crate::random::Random;
-use crate::recording::{Input, Recorder, numbers_of};
 use crate::rcs::GivenAway;
+use crate::recording::{Input, Recorder, numbers_of};
 use crate::sensors::{Seen, Sight, is_within, look};
 use crate::tanks::Tanks;
 use crate::view::{read_vector, rounded_vector};
@@ -192,7 +192,7 @@ pub(crate) struct Combatant {
     seconds_to_launch: f32,
     bay_open_seconds: f32,
     /// What waits in the bay for its doors, and how long still
-    release: Option<(MissileKind, Hardpoint, f32)>,
+    release: Option<(MissileKind, Station, f32)>,
 }
 
 /// Inside, and in the tanks under its wings.
@@ -254,9 +254,9 @@ impl Combatant {
     /// What a radar sees of it besides the clean jet.
     fn given_away(&self) -> GivenAway {
         GivenAway {
-            pylon_share: self.loadout.pylon_share(),
             is_bay_open: self.is_bay_open(),
             is_torn: self.jet.airframe.is_torn(),
+            ..self.loadout.given_away()
         }
     }
 
@@ -513,39 +513,39 @@ impl Fight {
         }
 
         let kind = combatant.weapon;
-        let Some(hardpoint) = combatant.loadout.take(kind) else {
+        let Some(station) = combatant.loadout.take(kind) else {
             return;
         };
 
         combatant.seconds_to_launch = SECONDS_BETWEEN_LAUNCHES;
 
         // The doors first
-        if hardpoint.is_in_bay() {
+        if station.is_in_bay() {
             combatant.bay_open_seconds = BAY_OPENS_SECONDS + BAY_OPEN_SECONDS;
-            combatant.release = Some((kind, hardpoint, BAY_OPENS_SECONDS));
+            combatant.release = Some((kind, station, BAY_OPENS_SECONDS));
         } else {
-            self.let_go_missile(side, kind, hardpoint);
+            self.let_go_missile(side, kind, station);
         }
     }
 
     /// Lets go of what has waited for the bay's doors.
     fn release_from_bay(&mut self, side: Side) {
         let combatant = &mut self.combatants[side as usize];
-        let Some((kind, hardpoint, seconds)) = combatant.release else { return };
+        let Some((kind, station, seconds)) = combatant.release else { return };
 
         if seconds > STEP_SECONDS {
-            combatant.release = Some((kind, hardpoint, seconds - STEP_SECONDS));
+            combatant.release = Some((kind, station, seconds - STEP_SECONDS));
         } else {
             combatant.release = None;
-            self.let_go_missile(side, kind, hardpoint);
+            self.let_go_missile(side, kind, station);
         }
     }
 
-    fn let_go_missile(&mut self, side: Side, kind: MissileKind, hardpoint: Hardpoint) {
+    fn let_go_missile(&mut self, side: Side, kind: MissileKind, station: Station) {
         let combatant = &self.combatants[side as usize];
         self.missiles_launched += 1;
         let traits = self.arms.traits(kind);
-        let missile = Missile::launch(self.missiles_launched, kind, side, &combatant.jet, hardpoint, traits);
+        let missile = Missile::launch(self.missiles_launched, kind, side, &combatant.jet, station, traits);
         let event = Event::Launched { by: side, missile: missile.id, weapon: kind.into() };
         self.missiles.push(missile);
         self.tell_of(side, event);

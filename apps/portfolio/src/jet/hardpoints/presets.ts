@@ -51,6 +51,18 @@ export const presets: readonly Preset[] = [
       "right-wing-2": "fuel_tank",
     },
   },
+  {
+    id: "missiles",
+    name: "Missiles",
+    note: "8 long range, 8 short range missiles, most on racks under the wings",
+    assignment: {
+      ...airToAir,
+      "left-wing-1": "aam_long_range_2",
+      "left-wing-2": "aam_short_range_3",
+      "right-wing-1": "aam_long_range_2",
+      "right-wing-2": "aam_short_range_3",
+    },
+  },
 ];
 
 export const presetNamed = (id: string): Preset =>

@@ -69,28 +69,6 @@ a {
   background: #000;
 }
 
-/* Out of the hangar's doors, the eyes get used to the day */
-[data-arriving] .loading {
-  color: #4a5259;
-  background: #dfe6ec;
-}
-
-[data-arriving="seen"] body::after {
-  position: fixed;
-  z-index: 3;
-  inset: 0;
-  background: #dfe6ec;
-  content: "";
-  animation: eyes-adapt 1.6s ease-out both;
-  pointer-events: none;
-}
-
-@keyframes eyes-adapt {
-  to {
-    opacity: 0;
-  }
-}
-
 /* In the hangar's frame, only the menu is over the hangar until a fight */
 [data-deck]:not([data-deck="flight"]) {
   background: transparent;
@@ -424,8 +402,9 @@ a {
 .mouse-hint {
   position: fixed;
   z-index: 1;
+  /* Under the heading: the screens are at the bottom */
+  top: 84px;
   right: 0;
-  bottom: 24px;
   left: 0;
   margin: 0;
   color: #8dffa4;

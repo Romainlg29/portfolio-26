@@ -1,5 +1,7 @@
 import { Vector3 } from "three";
+import { countLeft } from "@/jet/hardpoints";
 import type { Combat, FlyingMissile } from "../combat/Combat";
+import { secondsToTurnBack } from "../combat/edge";
 import { isFireHeld } from "../combat/isFireHeld";
 import type { View } from "../net/messages";
 import { isLit } from "./isLit";
@@ -18,8 +20,6 @@ const LEAST_LAUNCH_METERS = {
   aam_short_range: 300,
 } as const;
 const WEAPONS = { aam_long_range: "RADAR", aam_short_range: "HEAT" } as const;
-
-const MOST_SECONDS_OUTSIDE = 30;
 
 const spot: Spot = { x: 0, y: 0, isAhead: false };
 const lead = new Vector3();
@@ -178,9 +178,7 @@ const paintStores = (
 ): number => {
   const { middleX, scale } = scope;
   const x = middleX + columnOffset(scope) + 37 * scale;
-  const count = Object.values(you.stores).filter(
-    (store) => store === you.weapon,
-  ).length;
+  const count = countLeft(you.stores, you.weapon);
   const rows: (readonly [string, boolean])[] = [
     [`${WEAPONS[you.weapon]} ${count}`, count === 0],
     [`GUN ${you.rounds}`, you.rounds === 0],
@@ -205,7 +203,8 @@ const paintStores = (
 /** What would kill the pilot first. Only that one is said. */
 const warningOf = (combat: Combat, view: View): string | null => {
   const { own, missiles } = combat;
-  const { isTracked, secondsOutside } = view.you;
+  const { isTracked } = view.you;
+  const secondsLeft = secondsToTurnBack(view);
   const secondsToSea =
     own.velocity.y < 0 ? own.position.y / -own.velocity.y : Infinity;
 
@@ -213,11 +212,7 @@ const warningOf = (combat: Combat, view: View): string | null => {
     if (!isYours) return "MISSILE";
   }
   if (secondsToSea < 6 || own.position.y * FEET < 300) return "PULL UP";
-  if (secondsOutside > 0) {
-    const left = Math.max(MOST_SECONDS_OUTSIDE - secondsOutside, 0);
-
-    return `TURN BACK ${Math.ceil(left)}`;
-  }
+  if (secondsLeft !== null) return `TURN BACK ${secondsLeft}`;
 
   return isTracked ? "TRACKED" : null;
 };
