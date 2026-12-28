@@ -12,6 +12,7 @@ import { amounts } from "../scene/amounts";
 import { loadBreakableJet } from "../scene/breakableJet";
 import { AFTER_JETS } from "../scene/frames";
 import { hasExtras } from "../scene/useExtras";
+import { depthInDeck, rainAt, stormOver } from "../sky/airOf";
 import { isInVr } from "../vr/useVr";
 import { CanopyWater } from "./CanopyWater";
 import { copyGlass } from "./canopyGlass";
@@ -22,6 +23,8 @@ import { Glare } from "./Glare";
 const FADES_SECONDS = 0.4;
 /** A cloud before the sun dims the glare in about so long. */
 const DIMS_SECONDS = 0.25;
+/** The rain wets the glass as a cloud would that takes this of the light. */
+const RAINS = 0.35;
 
 type CockpitGlassProps = { combat: Combat; theatre: Theatre; sky: CloudView };
 
@@ -61,11 +64,17 @@ const GlassEffects: FC<CockpitGlassProps> = ({ combat, theatre, sky }) => {
       return;
     }
 
-    const taken = 1 - probe.ahead;
+    const { sky: weather } = theatre;
+    const taken = Math.max(1 - probe.ahead, depthInDeck(weather, position.y));
+    const sun = probe.sun * (1 - stormOver(weather, position.y));
 
     group.current?.quaternion.copy(attitude);
-    shown.sun += (probe.sun - shown.sun) * Math.min(delta / DIMS_SECONDS, 1);
-    water.advance(taken, velocity.length(), delta * theatre.pace);
+    shown.sun += (sun - shown.sun) * Math.min(delta / DIMS_SECONDS, 1);
+    water.advance(
+      Math.max(taken, rainAt(weather, position.y) * RAINS),
+      velocity.length(),
+      delta * theatre.pace,
+    );
     glare.follow(camera as PerspectiveCamera, shown.strength * shown.sun);
     drops.follow(water, shown.strength, taken);
   }, AFTER_JETS);

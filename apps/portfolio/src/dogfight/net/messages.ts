@@ -172,7 +172,15 @@ const NO_SENSORS: z.infer<typeof sensors> = {
 /** From how far off a fight begins, and by which rules. */
 const battle = z.enum(["dogfight", "bvr"]);
 
+/**
+ * What the sky of a fight is like, in the order that the rules number them:
+ * `Sky::ALL` in `crates/combat/src/sky.rs`.
+ */
+export const SKIES = ["day", "night", "storm", "nightStorm"] as const;
+
 const view = {
+  /** An older server knows only fair days */
+  sky: z._default(z.enum(SKIES), "day"),
   step: z.number(),
   phase: z.enum(["waiting", "countdown", "live", "over"]),
   seconds: z.number(),
@@ -306,6 +314,7 @@ export type Pilot = z.infer<typeof pilot>;
 export type Refusal = z.infer<typeof refusal>;
 export type Mode = z.infer<typeof mode>;
 export type Frequency = z.infer<typeof frequency>;
+export type Sky = (typeof SKIES)[number];
 export type Battle = z.infer<typeof battle>;
 export type Sensors = z.infer<typeof sensors>;
 export type SensorTrack = z.infer<typeof sensorTrack>;
@@ -328,9 +337,15 @@ export type Loadout = {
 export type PilotMessage =
   | { type: "hello"; token: string | null }
   | { type: "queue"; battle?: Battle; loadout: Loadout }
-  | { type: "train"; skill: Skill; battle?: Battle; loadout: Loadout }
-  | { type: "playground"; drill: Drill; loadout: Loadout }
-  | { type: "host"; battle?: Battle; loadout: Loadout }
+  | {
+      type: "train";
+      skill: Skill;
+      battle?: Battle;
+      sky?: Sky;
+      loadout: Loadout;
+    }
+  | { type: "playground"; drill: Drill; sky?: Sky; loadout: Loadout }
+  | { type: "host"; battle?: Battle; sky?: Sky; loadout: Loadout }
   | { type: "join"; code: string; loadout: Loadout }
   | { type: "subscribe"; endpoint: string; frequency?: Frequency }
   | { type: "unsubscribe"; endpoint: string }

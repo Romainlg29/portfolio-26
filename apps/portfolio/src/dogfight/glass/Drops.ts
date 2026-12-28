@@ -19,7 +19,7 @@ import {
   vec4,
 } from "three/tsl";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
-import { skyColor, sunLight } from "../scene/air";
+import { skyColor, skyLight, sunLight, whiteLight } from "../scene/air";
 import type { CanopyWater } from "./CanopyWater";
 import { clearOfFrame, type OnGlass, onGlass } from "./canopyGlass";
 import { shareOf } from "./shareOf";
@@ -37,7 +37,7 @@ const RUN_HEAD = 0.8;
 const BENDS = 1.1;
 /** The land and the sea, as dim as they are in a drop. */
 const LAND = vec3(0.1, 0.14, 0.17);
-const CLOUD = vec3(0.42, 0.45, 0.49);
+const CLOUD = whiteLight.mul(vec3(0.42, 0.48, 0.6));
 /** What drops too fine to be seen take of the view. */
 const FILM = 0.06;
 
@@ -192,7 +192,11 @@ export class Drops extends Mesh<BufferGeometry, MeshBasicNodeMaterial> {
         .sub(toWorld(round).mul(bend.x.mul(BENDS)))
         .sub(toWorld(vec3(0, 0, 1)).mul(bend.y.mul(BENDS))),
     );
-    const outside = mix(LAND, skyColor(seen), smoothstep(-0.12, 0.1, seen.y));
+    const outside = mix(
+      LAND.mul(skyLight),
+      skyColor(seen),
+      smoothstep(-0.12, 0.1, seen.y),
+    );
     const rim = smoothstep(0.5, 1.05, length(bend)).mul(0.45).oneMinus();
     // Where the sun shows small in it
     const spark = smoothstep(0.35, 0.05, length(bend.sub(vec2(-0.3, 0.35))));

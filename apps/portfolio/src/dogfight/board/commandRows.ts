@@ -86,6 +86,11 @@ export const commandRows: readonly CommandRow[] = [
     controller: "Left, held",
   },
   {
+    command: "thermalView",
+    name: "Helmet: thermal view",
+    controller: "Left, held twice",
+  },
+  {
     command: "helmetMarks",
     name: "Helmet: marks on tracks",
     controller: "Right, held",

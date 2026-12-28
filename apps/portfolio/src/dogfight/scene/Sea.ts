@@ -33,12 +33,14 @@ import {
 import {
   eyeDirection,
   skyColor,
+  skyLight,
   sunLight,
   sunDirection,
   throughAir,
 } from "./air";
 import type { GroundShade } from "../ground";
 import { SeaFrame } from "./seaFrame";
+import { asWorn } from "./sight";
 
 /** To the horizon, in rings that grow: what is near needs small triangles. */
 const RINGS = 30;
@@ -190,7 +192,7 @@ const createColor = (surface: WaveSurface, coast: Coast): Node<"vec3"> => {
   const nearness = createCoast(coast).toVar();
   const water = mix(
     body.mul(light),
-    SHALLOW,
+    SHALLOW.mul(skyLight),
     smoothstep(0.12, 0.6, nearness).mul(0.8),
   );
   const surf = smoothstep(0.36, 0.6, nearness);
@@ -202,7 +204,7 @@ const createColor = (surface: WaveSurface, coast: Coast): Node<"vec3"> => {
     sunLight.mul(SUN_STRENGTH * GLINT_SHARE).mul(glint),
   );
 
-  return throughAir(mix(color, FOAM.mul(light).mul(1.6), foam));
+  return asWorn(throughAir(mix(color, FOAM.mul(light).mul(1.6), foam)));
 };
 
 /** The sea that earthkit simulates, in this page's weather. */

@@ -1,12 +1,14 @@
 import type { Vector3Like } from "three";
 import type { GroundHeights, HeightSquare } from "../ground/heights";
-import type {
-  Battle,
-  Drill,
-  Loadout,
-  MissileKind,
-  Side,
-  Skill,
+import {
+  type Battle,
+  type Drill,
+  type Loadout,
+  type MissileKind,
+  type Side,
+  type Skill,
+  SKIES,
+  type Sky,
 } from "../net/messages";
 
 /** What `crates/page` exports. */
@@ -25,8 +27,8 @@ type Exports = {
   ground_height: (x: number, z: number) => number;
   hang: (bytes: number) => void;
   fly: (seconds: number) => void;
-  train: (bytes: number, skill: number, seed: number, battle: number) => void;
-  practise: (bytes: number, drill: number, seed: number) => void;
+  train: (...terms: TrainingTerms) => void;
+  practise: (bytes: number, drill: number, seed: number, sky: number) => void;
   control: (number: number, isFiring: boolean) => void;
   be_ready: () => void;
   switch_weapon: () => void;
@@ -103,7 +105,19 @@ type Training = {
   loadout: Loadout;
   skill: Skill;
   battle?: Battle;
+  sky?: Sky;
 };
+
+/** What a training fight is begun by, as the module numbers it. */
+type TrainingTerms = [
+  bytes: number,
+  skill: number,
+  seed: number,
+  battle: number,
+  sky: number,
+];
+
+type Practice = { loadout: Loadout; drill: Drill; sky?: Sky };
 
 /** Two jets as they fly just now, one of which has a missile. */
 export type Shot = {
@@ -228,21 +242,23 @@ export class Rules {
   }
 
   /** Begins a fight against a bot. */
-  train({ loadout, skill, battle = "dogfight" }: Training): void {
+  train({ loadout, skill, battle = "dogfight", sky = "day" }: Training): void {
     this._exports.train(
       this._write(loadout),
       SKILLS.indexOf(skill),
       drawSeed(),
       BATTLES.indexOf(battle),
+      SKIES.indexOf(sky),
     );
   }
 
   /** Begins to fly in the playground. */
-  practise({ loadout, drill }: { loadout: Loadout; drill: Drill }): void {
+  practise({ loadout, drill, sky = "day" }: Practice): void {
     this._exports.practise(
       this._write(loadout),
       DRILLS.indexOf(drill),
       drawSeed(),
+      SKIES.indexOf(sky),
     );
   }
 

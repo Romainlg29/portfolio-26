@@ -203,6 +203,7 @@ describe("a button that is held", () => {
       isMarking: false,
       isSeeThrough: true,
       isNightView: true,
+      isThermalView: false,
     });
   });
 

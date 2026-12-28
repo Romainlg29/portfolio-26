@@ -3,9 +3,12 @@ import { inSlices } from "@/scene/steps";
 import { createFilter, createGain, playLoop } from "@/sound/graph/nodes";
 import { type LoopName, makeLoop } from "@/sound/synthesis/noise";
 import type { Combat } from "../combat/Combat";
+import { STEP_SECONDS } from "../flight/OwnJet";
 import { cautionsAboard } from "../hud/cautions";
 import type { FightEvent } from "../net/messages";
 import { buffetOf, roughnessOf } from "../scene/buffet";
+import { rainAt } from "../sky/airOf";
+import { Thunder } from "../sky/Thunder";
 import { type Alert, Annunciator } from "./Annunciator";
 import { bearingOf } from "./bearingOf";
 import { type Burst, type Strike, STRIKES } from "./bursts";
@@ -41,6 +44,8 @@ const WINDMILL_LEVEL = 0.12;
 const STUMBLE = 0.55;
 const STUMBLE_GLIDE_SECONDS = 0.025;
 const RUMBLE_LEVEL = 0.8;
+/** Rain on the canopy, over the air that goes by. */
+const RAIN_LEVEL = 0.16;
 
 /** Tones of the caution panel: hertz of each, one after the other. */
 const ALERTS: Readonly<
@@ -132,6 +137,7 @@ export class CockpitSound {
   /** The air that tears at what is broken */
   protected readonly _rumble: Voice;
   protected readonly _annunciator = new Annunciator();
+  protected readonly _thunder = new Thunder();
   protected _followedAt = 0;
   protected _struckAt = 0;
 
@@ -218,12 +224,18 @@ export class CockpitSound {
       this._rumble.level.gain,
       RUMBLE_LEVEL * buffetOf(airframe, damage) * Math.min(speedShare, 1) ** 2,
     );
-    this._glide(this._air.level.gain, 0.35 * speedShare ** 2 + 0.045 * load);
+    this._glide(
+      this._air.level.gain,
+      0.35 * speedShare ** 2 +
+        0.045 * load +
+        RAIN_LEVEL * rainAt(combat.sky, own.position.y),
+    );
     this._glide(this._air.filter.frequency, 450 + 900 * speedShare + 90 * load);
     this._glide(this._gun.level.gain, isGunFiring ? 1.1 : 0, 0.01);
     this._passBy(combat);
     this._sing(combat, isLive);
     this._alert(combat, isHeard);
+    if (isLive) this._roll(combat);
   }
 
   /** Makes what happened heard. */
@@ -339,6 +351,26 @@ export class CockpitSound {
     for (const [index, tone] of hertz.entries()) {
       this._ring(tone, { seconds: each, level: ALERT_LEVEL }, index * each);
     }
+  }
+
+  /** The thunder that arrives just now, from where it struck. */
+  protected _roll(combat: Combat): void {
+    const { sky, view, own } = combat;
+    const clap = this._thunder.hear(
+      sky,
+      view!.step * STEP_SECONDS,
+      own.position,
+    );
+
+    if (!clap) return;
+
+    const { stroke, share } = clap;
+
+    toEvent.set(stroke.x, 0, stroke.z).sub(own.position);
+    this._make(
+      { name: "thunder", share, isAboard: false },
+      bearingOf(toEvent, combat),
+    );
   }
 
   /** The other jet's engines, from its side, and lower once it is past. */

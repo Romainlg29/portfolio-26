@@ -1,4 +1,5 @@
 import { type FC, useCallback, useState } from "react";
+import type { HelmetSetting } from "@/jet/cockpit/seat";
 import { FullscreenKey } from "@/shell/FullscreenKey";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
@@ -7,7 +8,7 @@ import { pressSeatKey } from "../seat/seatKeys";
 import { usePress } from "./usePress";
 
 type HelmetKeyProps = {
-  setting: "seeThrough" | "nightView" | "helmetMarks";
+  setting: HelmetSetting;
   state: keyof Helmet;
   name: string;
 };
@@ -70,6 +71,11 @@ export const MoreDrawer: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
         <div className="touch-drawer">
           <HelmetKey setting="seeThrough" state="isSeeThrough" name="DAS" />
           <HelmetKey setting="nightView" state="isNightView" name="Night" />
+          <HelmetKey
+            setting="thermalView"
+            state="isThermalView"
+            name="Thermal"
+          />
           <HelmetKey setting="helmetMarks" state="isMarking" name="Marks" />
           <JetKey dogfight={dogfight} action="switchRadar" name="Radar" />
           <JetKey dogfight={dogfight} action="switchWeapon" name="Weapon" />

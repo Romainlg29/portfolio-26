@@ -32,6 +32,9 @@ export const SEAT_KEYS = [
   "eject",
   "seeThrough",
   "nightView",
+  "thermalView",
+  /** One button for both cameras, where there is none for each */
+  "nextCamera",
   "helmetMarks",
 ] as const;
 

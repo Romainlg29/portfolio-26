@@ -1,7 +1,16 @@
 import type { Wish } from "@/dogfight/combat/useDogfight";
 import type { Board, BoardKey, PictureName } from "./board";
-import { readWish, writeWish } from "./protocol";
-import { isOpponent, type Opponent, type Step, stepKeyId } from "./useStep";
+import { hasSky, readWish, type WishUnderSky, writeWish } from "./protocol";
+import {
+  isOpponent,
+  isSkyStep,
+  type Opponent,
+  type SkyStep,
+  skyStepOf,
+  type Step,
+  stepKeyId,
+  wishUnder,
+} from "./useStep";
 
 const ASK = "ask-";
 /** Takes back what is waited for. */
@@ -29,6 +38,13 @@ const stepKey = (step: Step, key: Omit<BoardKey, "id">): BoardKey => ({
 });
 
 const backTo = (step: Step): BoardKey => stepKey(step, { name: "Back" });
+
+/** Asks for the sky next, or for the fight where that is not the visitor's to say. */
+const nextKey = (
+  wish: Exclude<Wish, { type: "join" }>,
+  key: Omit<BoardKey, "id">,
+): BoardKey =>
+  hasSky(wish) ? stepKey(skyStepOf(wish), key) : askKey(wish, key);
 
 const HOME: readonly BoardKey[] = [
   stepKey("people", {
@@ -86,15 +102,15 @@ const BOTS: readonly BoardKey[] = [
 ];
 
 const DRILLS: readonly BoardKey[] = [
-  askKey(
+  nextKey(
     { type: "playground", drill: "free" },
     { name: "Free flight", note: "The island to yourself", picture: "free" },
   ),
-  askKey(
+  nextKey(
     { type: "playground", drill: "drones" },
     { name: "Target drones", note: "They never dodge", picture: "drones" },
   ),
-  askKey(
+  nextKey(
     { type: "playground", drill: "bandit" },
     { name: "Dodging bandit", note: "It turns and flares", picture: "bandit" },
   ),
@@ -105,12 +121,12 @@ const wishAgainst = (opponent: Opponent) =>
     ? ({ type: opponent } as const)
     : ({ type: "train", skill: opponent } as const);
 
-/** The last question, whose answer starts the fight. */
+/** From how far off. For a ranked fight it is the last question. */
 const battleKeys = (opponent: Opponent): readonly BoardKey[] => {
   const wish = wishAgainst(opponent);
 
   return [
-    askKey(
+    nextKey(
       { ...wish, battle: "dogfight" },
       {
         name: "Dogfight",
@@ -118,7 +134,7 @@ const battleKeys = (opponent: Opponent): readonly BoardKey[] => {
         picture: "dogfight",
       },
     ),
-    askKey(
+    nextKey(
       { ...wish, battle: "bvr" },
       {
         name: "BVR",
@@ -137,15 +153,59 @@ const BATTLE_TITLES: Readonly<Record<Opponent, string>> = {
   ace: "Ace bot: which battle?",
 };
 
+/** The last question, whose answer starts the fight. */
+const skyKeys = (wish: WishUnderSky): readonly BoardKey[] => [
+  askKey(
+    { ...wish, sky: "day" },
+    { name: "Clear day", note: "You see far", picture: "day" },
+  ),
+  askKey(
+    { ...wish, sky: "night" },
+    { name: "Night", note: "Eyes fail, heat shows", picture: "night" },
+  ),
+  askKey(
+    { ...wish, sky: "storm" },
+    { name: "Storm", note: "Clouds hide heat", picture: "storm" },
+  ),
+  askKey(
+    { ...wish, sky: "nightStorm" },
+    { name: "Stormy night", note: "By radar alone", picture: "nightStorm" },
+  ),
+];
+
+/** The question before the one about the sky. */
+const beforeSky = (wish: WishUnderSky): Step => {
+  if (wish.type === "playground") return "drills";
+
+  return wish.type === "host" ? "host" : wish.skill;
+};
+
+const readSkyStep = (step: SkyStep): StepPage => {
+  const wish = wishUnder(step);
+
+  // A step that is none leads back to the first
+  if (!wish) return readStep("home");
+
+  const count = wish.type === "playground" ? 3 : 4;
+
+  return {
+    title: "Under what sky?",
+    back: backTo(beforeSky(wish)),
+    progress: { at: count, count },
+    keys: skyKeys(wish),
+  };
+};
+
 /** One question at a time, each with a few large answers. */
 export const readStep = (step: Step): StepPage => {
+  if (isSkyStep(step)) return readSkyStep(step);
   if (isOpponent(step)) {
     const isAgainstPeople = step === "queue" || step === "host";
 
     return {
       title: BATTLE_TITLES[step],
       back: backTo(isAgainstPeople ? "people" : "bots"),
-      progress: { at: 3, count: 3 },
+      progress: { at: 3, count: step === "queue" ? 3 : 4 },
       keys: battleKeys(step),
     };
   }
@@ -153,7 +213,7 @@ export const readStep = (step: Step): StepPage => {
     return {
       title: "Who do you fly against?",
       back: null,
-      progress: { at: 1, count: 3 },
+      progress: { at: 1, count: 4 },
       keys: HOME,
     };
   }
@@ -164,19 +224,19 @@ export const readStep = (step: Step): StepPage => {
     people: {
       title: "How do you meet them?",
       back,
-      progress: { at: 2, count: 3 },
+      progress: { at: 2, count: 4 },
       keys: PEOPLE,
     },
     bots: {
       title: "How good is the bot?",
       back,
-      progress: { at: 2, count: 3 },
+      progress: { at: 2, count: 4 },
       keys: BOTS,
     },
     drills: {
       title: "What do you practise?",
       back,
-      progress: { at: 2, count: 2 },
+      progress: { at: 2, count: 3 },
       keys: DRILLS,
     },
   }[step];

@@ -16,7 +16,7 @@ const CONTROLLERS: readonly BoardEntry[] = [
   { name: "This menu", value: "Y" },
   { name: "Radar", value: "Y, held" },
   { name: "Centre the view", value: "Right stick pressed" },
-  { name: "Night view", value: "The same, held" },
+  { name: "Night, then thermal", value: "The same, held" },
   { name: "Angle limiter", value: "Left stick pressed" },
   { name: "Helmet marks", value: "The same, held" },
   { name: "Hold stick, throttle", value: "Grips squeezed" },

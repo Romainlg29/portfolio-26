@@ -2,7 +2,7 @@ import { advance, type RootStore } from "@react-three/fiber";
 import { ArrayCamera, type PerspectiveCamera } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { compilePasses } from "@/scene/rehearse";
-import { compileGhost } from "../scene/compileGhost";
+import { compileHelmet } from "../scene/compileHelmet";
 import { record } from "@/stats/record";
 import type { Dogfight } from "../combat/Dogfight";
 import { isFlying, useDogfight } from "../combat/useDogfight";
@@ -103,7 +103,7 @@ export class VrFlight {
     await compilePasses(renderer, [{ scene, camera: eyes, target: null }], {
       isAll: true,
     });
-    await compileGhost(renderer, scene, eyes);
+    await compileHelmet(renderer, scene, { camera: eyes, solid: null });
     // It is drawn without the seat, by an eye of its own
     await compilePasses(renderer, [this._cockpit.picturePass(scene)], {
       isAll: true,

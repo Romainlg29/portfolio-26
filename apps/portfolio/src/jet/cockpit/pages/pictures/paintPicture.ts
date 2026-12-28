@@ -5,6 +5,7 @@ import * as fights from "./fights";
 import * as jets from "./jet";
 import * as others from "./people";
 import * as settings from "./settings";
+import * as skies from "./skies";
 
 /** What the pictures are drawn in, their middle at 0, 0. */
 const WIDTH = 160;
@@ -17,6 +18,7 @@ const PICTURES: Readonly<Record<PictureName, (painter: Painter) => void>> = {
   ...jets,
   ...others,
   ...settings,
+  ...skies,
 };
 
 /** Draws one as large as a box has room for it, in its middle. */

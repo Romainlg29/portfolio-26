@@ -195,7 +195,7 @@ describe("a controller", () => {
     hold(12, 2);
     hold(14, 1);
     hold(15, 1);
-    expect(actions).toEqual(["seeThrough", "nightView", "helmetMarks"]);
+    expect(actions).toEqual(["seeThrough", "nextCamera", "helmetMarks"]);
   });
 
   it("does at once what a button has no second thing for", () => {
