@@ -24,6 +24,15 @@ const PLACES: Readonly<Record<string, Place>> = {
   start: { position: [400, 4500, 5500], headingDegrees: 0, speed: 260 },
   sea: { position: [-17_000, 18, 4000], headingDegrees: 75, speed: 270 },
   cloud: { position: [2000, 2550, 9000], headingDegrees: 20, speed: 230 },
+  /** The sun is there to be looked at */
+  sun: {
+    position: [2000, 4500, 9000],
+    headingDegrees: 36,
+    pitchDegrees: 10,
+    speed: 230,
+  },
+  /** Through a cloud, and out of it wet */
+  wet: { position: [-3730, 2600, 0], headingDegrees: 36, speed: 200 },
   high: {
     position: [9000, 9500, 12_000],
     headingDegrees: 70,
@@ -108,6 +117,17 @@ const takeOver = async (): Promise<void> => {
     shown.own.throttle = flown.throttle;
   };
   host.dogfight = dogfight;
+};
+
+/** Runs in the page: EXTRAS=on or off holds the glare and the drops so. */
+const holdExtras = async (isOn: boolean): Promise<void> => {
+  const { useExtras } = (await import(
+    // @ts-expect-error An address of the page, not of this script
+    "/src/dogfight/scene/useExtras.ts"
+  )) as { useExtras: { setState: (state: object) => void } };
+
+  useExtras.setState({ isOn });
+  useExtras.setState = () => {};
 };
 
 /** The way a jet looks, as x, y, z and w, and how it goes. */
@@ -231,6 +251,10 @@ await withPage(size, async (page) => {
   await page.send("Network.enable");
   await page.send("Network.setBlockedURLs", { urls: ["*analytics*"] });
   await page.send("Emulation.setDeviceMetricsOverride", size);
+  // A finger is what earthkit's clouds know a phone by
+  if (size.mobile) {
+    await page.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  }
   await page.send("Page.addScriptToEvaluateOnNewDocument", {
     source: "performance.setResourceTimingBufferSize(20000)",
   });
@@ -249,6 +273,11 @@ await withPage(size, async (page) => {
   );
   await page.evaluate(`(${takeOver.toString()})()`);
   await waitFor(page, `globalThis.dogfight?.combat.view?.phase === "live"`);
+  if (process.env.EXTRAS !== undefined) {
+    await page.evaluate(
+      `(${holdExtras.toString()})(${process.env.EXTRAS === "on"})`,
+    );
+  }
   for (const name of chosen) await fly(page, name);
   if (page.complaints.length > 0) {
     console.log([...new Set(page.complaints)].slice(0, 12).join("\n"));

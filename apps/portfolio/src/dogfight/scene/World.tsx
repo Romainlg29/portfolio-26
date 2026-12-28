@@ -12,6 +12,7 @@ import { useDogfight } from "../combat/useDogfight";
 import { fallenOf } from "../combat/fallenOf";
 import { wreckOf } from "../combat/wreckOf";
 import type { Theatre } from "../replay/Theatre";
+import { CockpitGlass } from "../glass/CockpitGlass";
 import type { HeadUpDisplay } from "../hud/HeadUpDisplay";
 import { lightScene } from "./AirLight";
 import { amounts } from "./amounts";
@@ -178,7 +179,6 @@ export const World: FC<WorldProps> = ({
   const { missiles, motors } = useMissiles(tier);
   const effects = useEffects(particles, tier, { dogfight, theatre });
   const seat = useSeat(combat);
-
   const surroundings = { ground, sea, skies };
 
   useLit(display);
@@ -195,13 +195,12 @@ export const World: FC<WorldProps> = ({
 
     const { shown, isReplaying } = theatre;
     const { own } = shown;
-    const { position } = own;
 
     if (isReplaying) theatre.place(camera, seconds);
     else seat.place(camera, seconds);
-    followSurroundings(surroundings, position, seconds, state);
+    followSurroundings(surroundings, own.position, seconds, state);
     wisps.follow(own);
-    particles.follow(position, seconds);
+    particles.follow(own.position, seconds);
     if (stage === "fight" || isReplaying) {
       effects.advance(shown, seconds, !isReplaying);
     }
@@ -221,6 +220,7 @@ export const World: FC<WorldProps> = ({
       <primitive object={particles} />
       <primitive object={missiles} />
       <primitive object={motors} />
+      <CockpitGlass combat={combat} theatre={theatre} sky={skies.sky} />
       <FlightReady
         ground={ground}
         target={skies.sky.target}
