@@ -7,6 +7,7 @@ import { isLit } from "./isLit";
 import { type Launch, launchOf, type LaunchZone } from "./launchZone";
 import { columnEdge, tapeY } from "./layout";
 import { lockWords, paintHelmetCircle, refusalWords } from "./paintLock";
+import { paintOthers } from "./paintOthers";
 import type { Situation, Target, Warning } from "./readSituation";
 import type { Ink, Scope, Spot } from "./Scope";
 
@@ -41,7 +42,7 @@ export type FightPicture = {
   isAside: boolean;
   /** Whether the helmet marks the tracks */
   isMarking: boolean;
-  /** How far the first mark of a fight has closed in on its jet, 0 to 1 */
+  /** How far the mark of a new target has closed in on its jet, 0 to 1 */
   markShare: number;
   /** Whether the visitor asked for less movement: then nothing blinks */
   isCalm: boolean;
@@ -138,7 +139,7 @@ const paintPipper = (scope: Scope, target: Target, view: View): void => {
   ]);
 };
 
-/** How many times larger than the jet's own mark the first one begins. */
+/** How many times larger than the jet's own mark a new one begins. */
 const FIRST_WIDE = 9;
 
 /** Corners round a jet that is seen now. */
@@ -458,6 +459,7 @@ export const paintFight = (scope: Scope, picture: FightPicture): void => {
   const { combat, view, situation, isMarking } = picture;
 
   paintHelmetCircle(scope, view);
+  if (isMarking) paintOthers(scope, situation.others);
   if (situation.target) paintTarget(scope, situation.target, picture);
   if (isMarking) {
     for (const towards of situation.guided) {

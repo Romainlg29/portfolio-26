@@ -163,6 +163,8 @@ const seenMissile = z.object({
   /** Of the visitor's team, and not their own. Only said when it is */
   isFriend: z._default(z.boolean(), false),
   isGuided: z.nullable(z.boolean()),
+  /** The jet it was launched at, by its place in `SIDES`. Only of one's own */
+  target: z._default(z.nullable(z.number()), null),
   isBurning: z.boolean(),
   position: vector,
   velocity: vector,

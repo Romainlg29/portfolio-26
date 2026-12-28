@@ -1,6 +1,8 @@
 import { Vector3 } from "three";
 import type { Combat } from "../combat/Combat";
 import { secondsToTurnBack } from "../combat/edge";
+import { trackOfTarget } from "../combat/TargetChoice";
+import type { Follower } from "../flight/Follower";
 import type { SensorTrack, View } from "../net/messages";
 
 const FEET = 3.280_84;
@@ -17,6 +19,8 @@ const SENSOR_WORDS = {
 
 /** The jet that the display marks, as far as the sensors know it. */
 export type Target = {
+  /** Its place in `SIDES`, or null from a server that has no tracks */
+  readonly id: number | null;
   /** The way to it, from the visitor's jet: metres long only if ranged */
   readonly towards: Vector3;
   /** Of its movement, what the visitor's jet does not share. Null unranged */
@@ -38,6 +42,8 @@ export type Warning = { words: string; isUrgent: boolean };
 /** All that the display tells of others. */
 export type Situation = {
   target: Target | null;
+  /** The jets that the pilot could go for instead */
+  readonly others: readonly Target[];
   /** The ways to the missiles that come for the visitor */
   readonly threats: Vector3[];
   /** And to the visitor's own, while they are guided */
@@ -47,19 +53,19 @@ export type Situation = {
 };
 
 /** A jet that is seen now, where the picture draws it. */
-const seen = ({ own, foe, toFoe }: Combat, isRanged: boolean) => {
-  if (!isRanged) {
-    return { towards: toFoe, drift: null, meters: null, closing: null };
-  }
-
-  const meters = toFoe.length();
-  const drift = new Vector3().subVectors(foe.velocity, own.velocity);
+const seen = (
+  { own }: Combat,
+  { position, velocity }: Pick<Follower, "position" | "velocity">,
+) => {
+  const towards = new Vector3().subVectors(position, own.position);
+  const meters = towards.length();
+  const drift = new Vector3().subVectors(velocity, own.velocity);
 
   return {
-    towards: toFoe,
+    towards,
     drift,
     meters,
-    closing: -drift.dot(toFoe) / (meters || 1),
+    closing: -drift.dot(towards) / (meters || 1),
   };
 };
 
@@ -78,23 +84,21 @@ const targetUntold = (combat: Combat, view: View): Target | null => {
   const { radar, infrared } = view.foe.seenBy;
 
   return {
-    ...seen(combat, true),
+    ...seen(combat, combat.foe),
+    id: null,
     sensors: { radar, infrared },
     words: "",
     ageSeconds: 0,
   };
 };
 
-const targetOf = (combat: Combat, view: View): Target | null => {
-  // A fight is one jet against another: there is one track at most
-  const [track] = view.sensors.tracks;
-
-  if (!track) return targetUntold(combat, view);
-
-  const { sources, rangeMeters, ageSeconds } = track;
+const targetFrom = (combat: Combat, track: SensorTrack): Target => {
+  const { id, sources, rangeMeters, ageSeconds } = track;
+  const jet = rangeMeters === null ? undefined : combat.others.seen.get(id);
 
   return {
-    ...(view.foe ? seen(combat, rangeMeters !== null) : remembered(track)),
+    ...(jet ? seen(combat, jet) : remembered(track)),
+    id,
     sensors: {
       radar: sources.includes("radar"),
       infrared: sources.includes("infrared"),
@@ -102,6 +106,17 @@ const targetOf = (combat: Combat, view: View): Target | null => {
     words: sources.map((source) => SENSOR_WORDS[source]).join(" "),
     ageSeconds,
   };
+};
+
+/** Whom a missile was launched at, also once the pilot goes for another jet. */
+export const targetOfMissile = (
+  combat: Combat,
+  { sensors }: View,
+  id: number,
+): Target | null => {
+  const track = sensors.tracks.find((each) => each.id === id);
+
+  return track ? targetFrom(combat, track) : null;
 };
 
 /** The missiles that come: where they are, or else where the cameras point. */
@@ -156,6 +171,7 @@ export const readSituation = (combat: Combat, view: View): Situation => {
   const { own, missiles } = combat;
   const threats = threatsOf(combat, view);
   const guided: Vector3[] = [];
+  const track = trackOfTarget(view.sensors);
 
   for (const { follower, isYours, isGuided } of missiles.values()) {
     if (isYours && isGuided === true) {
@@ -164,7 +180,10 @@ export const readSituation = (combat: Combat, view: View): Situation => {
   }
 
   return {
-    target: targetOf(combat, view),
+    target: track ? targetFrom(combat, track) : targetUntold(combat, view),
+    others: view.sensors.tracks
+      .filter((other) => other !== track)
+      .map((other) => targetFrom(combat, other)),
     threats,
     guided,
     warning: warningOf(combat, view, threats.length > 0),

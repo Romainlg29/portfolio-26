@@ -114,6 +114,18 @@ export const commandRows: readonly CommandRow[] = [
   },
   {
     section: "fighting",
+    command: "nextTarget",
+    name: "Next target",
+    controller: "Left",
+  },
+  {
+    section: "fighting",
+    command: "nearestTarget",
+    name: "Nearest target",
+    controller: "",
+  },
+  {
+    section: "fighting",
     command: "watchMissile",
     name: "Watch missile",
     controller: "Y or triangle, held",
@@ -236,7 +248,7 @@ export const commandRows: readonly CommandRow[] = [
     section: "utility",
     command: "nextPage",
     name: "Next tab",
-    controller: "Left",
+    controller: "Start, held",
   },
   {
     section: "utility",

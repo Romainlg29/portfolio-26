@@ -20,6 +20,8 @@ export type JetAction =
   | "switchWeapon"
   | "lookAtFoe"
   | "lock"
+  | "nextTarget"
+  | "nearestTarget"
   | "centerLook"
   | "toggleLimiter"
   | "watchMissile";
