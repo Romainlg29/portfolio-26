@@ -37,37 +37,37 @@ importers:
     dependencies:
       '@aeronautic/afterburner':
         specifier: 1.0.0-beta.1
-        version: 1.0.0-beta.1(@aeronautic/core@1.0.0-beta.1(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
+        version: 1.0.0-beta.1(@aeronautic/core@1.0.0-beta.2(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
       '@aeronautic/contrails':
         specifier: 1.0.0-beta.1
-        version: 1.0.0-beta.1(@aeronautic/core@1.0.0-beta.1(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
+        version: 1.0.0-beta.1(@aeronautic/core@1.0.0-beta.2(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
       '@aeronautic/controls':
         specifier: 1.0.0-beta.1
-        version: 1.0.0-beta.1(@aeronautic/core@1.0.0-beta.1(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
+        version: 1.0.0-beta.1(@aeronautic/core@1.0.0-beta.2(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
       '@aeronautic/core':
-        specifier: 1.0.0-beta.1
-        version: 1.0.0-beta.1(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
+        specifier: 1.0.0-beta.2
+        version: 1.0.0-beta.2(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
       '@aeronautic/countermeasures':
         specifier: 1.0.0-beta.1
-        version: 1.0.0-beta.1(@aeronautic/core@1.0.0-beta.1(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
+        version: 1.0.0-beta.1(@aeronautic/core@1.0.0-beta.2(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
       '@aeronautic/damage':
         specifier: 1.0.0-beta.0
-        version: 1.0.0-beta.0(@aeronautic/core@1.0.0-beta.1(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
+        version: 1.0.0-beta.0(@aeronautic/core@1.0.0-beta.2(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
       '@aeronautic/lights':
         specifier: 1.0.0-beta.1
-        version: 1.0.0-beta.1(@aeronautic/core@1.0.0-beta.1(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
+        version: 1.0.0-beta.1(@aeronautic/core@1.0.0-beta.2(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
       '@aeronautic/wing-vapor':
         specifier: 1.0.0-beta.1
-        version: 1.0.0-beta.1(@aeronautic/core@1.0.0-beta.1(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
+        version: 1.0.0-beta.1(@aeronautic/core@1.0.0-beta.2(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
       '@earthkit/clouds':
-        specifier: 0.1.0-beta.7
-        version: 0.1.0-beta.7(@earthkit/globe@0.1.0-beta.7(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
+        specifier: 0.1.0-beta.8
+        version: 0.1.0-beta.8(@earthkit/globe@0.1.0-beta.8(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
       '@earthkit/globe':
-        specifier: 0.1.0-beta.7
-        version: 0.1.0-beta.7(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
+        specifier: 0.1.0-beta.8
+        version: 0.1.0-beta.8(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
       '@earthkit/water':
-        specifier: 0.1.0-beta.7
-        version: 0.1.0-beta.7(@earthkit/globe@0.1.0-beta.7(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
+        specifier: 0.1.0-beta.8
+        version: 0.1.0-beta.8(@earthkit/globe@0.1.0-beta.8(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
       '@fontsource/b612':
         specifier: 5.3.1
         version: 5.3.1
@@ -188,8 +188,8 @@ packages:
       react:
         optional: true
 
-  '@aeronautic/core@1.0.0-beta.1':
-    resolution: {integrity: sha512-C4j2NghzzsSNVKNjR6Ih1MGp8JB4uX4DyJZ+QuKHlWArM8lWx//4PE9wEIyhH8JJRQ1bT9z8zSp5ctv52COQMA==}
+  '@aeronautic/core@1.0.0-beta.2':
+    resolution: {integrity: sha512-LjldcoQlReLuimLPCUGIq45fYCwcJfahGpp8XzpV4cs2yjfXG13cr35eeBFy7qBcgUp2J/uJbfSwWzSzGuPujg==}
     peerDependencies:
       '@react-three/fiber': ^9.0.0 || ^10.0.0-alpha.0
       react: ^19.0.0
@@ -265,8 +265,8 @@ packages:
   '@dimforge/rapier3d-compat@0.12.0':
     resolution: {integrity: sha512-uekIGetywIgopfD97oDL5PfeezkFpNhwlzlaEYNOA0N6ghdsOvh/HYjSMek5Q2O1PYvRSDFcqFVJl4r4ZBwOow==}
 
-  '@earthkit/clouds@0.1.0-beta.7':
-    resolution: {integrity: sha512-x32CLYtUfRfN0GuAm9e8OSKykBCeqaLxp9EQcIxfsUGLND+u7fvIUkklOgARZZ+LRk8GSj91Fj8xDdXhpl9gTQ==}
+  '@earthkit/clouds@0.1.0-beta.8':
+    resolution: {integrity: sha512-amQXyN66k5A4l5bt8Y6uTaE3rWxagGW4kQKLz32Xcljgl50NCKShw5wQjtcYueKTilQvgcvuiqR0O3idBWveLQ==}
     peerDependencies:
       '@earthkit/globe': '>=0.1.0-alpha.0 <1.0.0'
       react: '>=19.2 <19.4'
@@ -275,8 +275,8 @@ packages:
       react:
         optional: true
 
-  '@earthkit/globe@0.1.0-beta.7':
-    resolution: {integrity: sha512-LQ4PR55JFSAJEX9nNISgcRMTVeHKnd3bYSNwshKe6SbzSES870wttfd/g6cP6K98XJ7da4pcI3bxTtSuevVmRA==}
+  '@earthkit/globe@0.1.0-beta.8':
+    resolution: {integrity: sha512-eZX62PyDCp2QmX6o061Xm56Csk/I9YHmOcqnQAK3VNIx6badnRXRR4iD0PyvhtZ0kXw24yt5iKAaZ6bkwNaaIQ==}
     peerDependencies:
       '@react-three/fiber': ^10.0.0-alpha.6
       '@react-three/tsl': ^10.0.0-alpha.6
@@ -293,8 +293,8 @@ packages:
       react-dom:
         optional: true
 
-  '@earthkit/water@0.1.0-beta.7':
-    resolution: {integrity: sha512-8PayP6Y38cAz+c69YhjOFmBTopGbmss0myA3M8+/qfTC6U95+8YrFfOTw1+vUmoBcnNNUwZLwNH55cKd/4XQLg==}
+  '@earthkit/water@0.1.0-beta.8':
+    resolution: {integrity: sha512-ape+vhh9ApHtIu03JFXoSG7vXldiXFgrO1YVrk5J9opYc9Z6ssxgJeQIuQC5iarhvbV+vYtszgU+P0yzo+6ZOQ==}
     peerDependencies:
       '@earthkit/globe': '>=0.1.0-alpha.0 <1.0.0'
       react: '>=19.2 <19.4'
@@ -1777,64 +1777,64 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
       three: 0.187.0
 
-  '@aeronautic/afterburner@1.0.0-beta.1(@aeronautic/core@1.0.0-beta.1(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)':
+  '@aeronautic/afterburner@1.0.0-beta.1(@aeronautic/core@1.0.0-beta.2(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)':
     dependencies:
-      '@aeronautic/core': 1.0.0-beta.1(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
+      '@aeronautic/core': 1.0.0-beta.2(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
       three: 0.187.0
     optionalDependencies:
       '@react-three/fiber': 10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
       react: 19.3.1
 
-  '@aeronautic/contrails@1.0.0-beta.1(@aeronautic/core@1.0.0-beta.1(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)':
+  '@aeronautic/contrails@1.0.0-beta.1(@aeronautic/core@1.0.0-beta.2(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)':
     dependencies:
-      '@aeronautic/core': 1.0.0-beta.1(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
+      '@aeronautic/core': 1.0.0-beta.2(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
       three: 0.187.0
     optionalDependencies:
       '@react-three/fiber': 10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
       react: 19.3.1
 
-  '@aeronautic/controls@1.0.0-beta.1(@aeronautic/core@1.0.0-beta.1(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)':
+  '@aeronautic/controls@1.0.0-beta.1(@aeronautic/core@1.0.0-beta.2(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)':
     dependencies:
-      '@aeronautic/core': 1.0.0-beta.1(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
+      '@aeronautic/core': 1.0.0-beta.2(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
       three: 0.187.0
     optionalDependencies:
       '@react-three/fiber': 10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
       react: 19.3.1
 
-  '@aeronautic/core@1.0.0-beta.1(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)':
+  '@aeronautic/core@1.0.0-beta.2(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)':
     dependencies:
       three: 0.187.0
     optionalDependencies:
       '@react-three/fiber': 10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
       react: 19.3.1
 
-  '@aeronautic/countermeasures@1.0.0-beta.1(@aeronautic/core@1.0.0-beta.1(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)':
+  '@aeronautic/countermeasures@1.0.0-beta.1(@aeronautic/core@1.0.0-beta.2(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)':
     dependencies:
-      '@aeronautic/core': 1.0.0-beta.1(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
+      '@aeronautic/core': 1.0.0-beta.2(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
       three: 0.187.0
     optionalDependencies:
       '@react-three/fiber': 10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
       react: 19.3.1
 
-  '@aeronautic/damage@1.0.0-beta.0(@aeronautic/core@1.0.0-beta.1(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)':
+  '@aeronautic/damage@1.0.0-beta.0(@aeronautic/core@1.0.0-beta.2(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)':
     dependencies:
-      '@aeronautic/core': 1.0.0-beta.1(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
+      '@aeronautic/core': 1.0.0-beta.2(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
       three: 0.187.0
     optionalDependencies:
       '@react-three/fiber': 10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
       react: 19.3.1
 
-  '@aeronautic/lights@1.0.0-beta.1(@aeronautic/core@1.0.0-beta.1(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)':
+  '@aeronautic/lights@1.0.0-beta.1(@aeronautic/core@1.0.0-beta.2(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)':
     dependencies:
-      '@aeronautic/core': 1.0.0-beta.1(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
+      '@aeronautic/core': 1.0.0-beta.2(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
       three: 0.187.0
     optionalDependencies:
       '@react-three/fiber': 10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
       react: 19.3.1
 
-  '@aeronautic/wing-vapor@1.0.0-beta.1(@aeronautic/core@1.0.0-beta.1(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)':
+  '@aeronautic/wing-vapor@1.0.0-beta.1(@aeronautic/core@1.0.0-beta.2(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0))(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)':
     dependencies:
-      '@aeronautic/core': 1.0.0-beta.1(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
+      '@aeronautic/core': 1.0.0-beta.2(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
       three: 0.187.0
     optionalDependencies:
       '@react-three/fiber': 10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
@@ -1856,14 +1856,14 @@ snapshots:
 
   '@dimforge/rapier3d-compat@0.12.0': {}
 
-  '@earthkit/clouds@0.1.0-beta.7(@earthkit/globe@0.1.0-beta.7(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)':
+  '@earthkit/clouds@0.1.0-beta.8(@earthkit/globe@0.1.0-beta.8(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)':
     dependencies:
-      '@earthkit/globe': 0.1.0-beta.7(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
+      '@earthkit/globe': 0.1.0-beta.8(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
       three: 0.187.0
     optionalDependencies:
       react: 19.3.1
 
-  '@earthkit/globe@0.1.0-beta.7(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)':
+  '@earthkit/globe@0.1.0-beta.8(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)':
     dependencies:
       3d-tiles-renderer: 0.5.4(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
       '@mapbox/tiny-sdf': 2.3.0
@@ -1887,9 +1887,9 @@ snapshots:
       - '@types/react'
       - playcanvas
 
-  '@earthkit/water@0.1.0-beta.7(@earthkit/globe@0.1.0-beta.7(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)':
+  '@earthkit/water@0.1.0-beta.8(@earthkit/globe@0.1.0-beta.8(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)':
     dependencies:
-      '@earthkit/globe': 0.1.0-beta.7(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
+      '@earthkit/globe': 0.1.0-beta.8(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
       three: 0.187.0
     optionalDependencies:
       react: 19.3.1
