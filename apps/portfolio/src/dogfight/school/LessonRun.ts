@@ -3,7 +3,8 @@ import { GateCourse } from "./GateCourse";
 import type { Judge } from "./judges";
 import type { Moment } from "./Moment";
 import { type Grade, gradeOf, pointsOf, starsFor, timesOf } from "./scoring";
-import { type FlownLesson, type Goal, type Move, syllabus } from "./syllabus";
+import type { FlownLesson, Goal, Move } from "./flownLesson";
+import { syllabus } from "./syllabus";
 
 /** How long the praise for a goal stays before the eyes. */
 export const PRAISE_SECONDS = 2.2;

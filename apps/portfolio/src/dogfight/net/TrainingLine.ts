@@ -27,6 +27,12 @@ const TARGETS: Readonly<Record<Drill, string>> = {
   free: "Nobody",
   drones: "Drone",
   bandit: "Bandit",
+  rival: "Instructor",
+  chaser: "Instructor",
+  heat: "Instructor",
+  far: "Instructor",
+  radar: "Instructor",
+  duel: "Instructor",
 };
 
 /** What was hardly flown is not worth keeping. */

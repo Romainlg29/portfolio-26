@@ -5,6 +5,10 @@ const UP = new Vector3(0, 1, 0);
 const HIGHEST_METERS = 9000;
 /** A gate that was flown by so far comes back ahead of the jet. */
 const MISSED_METERS = 700;
+/** At how many places the ground between two gates is looked at. */
+const WAY_SAMPLES = 8;
+/** Of how high the gates are over it, how high the way between them is at least. */
+const WAY_CLEARANCE = 0.6;
 /** Straight ahead and level, so that the next try is an easier one. */
 const AGAIN: GateStep = { ahead: 2000, right: 0, up: 0 };
 
@@ -79,6 +83,25 @@ export class GateCourse {
     return this.passed / this.gates.length;
   }
 
+  /** How low a gate can be, for a straight way there that clears what lies between. */
+  protected _lowestAt({ x, z }: Vector3, over: number): number {
+    let lowest = this._groundHeight(x, z) + over;
+
+    for (let i = 1; i < WAY_SAMPLES; i += 1) {
+      const share = i / WAY_SAMPLES;
+      const ground = this._groundHeight(
+        from.x + (x - from.x) * share,
+        from.z + (z - from.z) * share,
+      );
+      const wanted = ground + over * WAY_CLEARANCE;
+
+      // By how much the end has to rise for the way to be that high here
+      lowest = Math.max(lowest, (wanted - from.y * (1 - share)) / share);
+    }
+
+    return lowest;
+  }
+
   /** Whether the way flown since the last frame came near enough to its middle. */
   protected _isThrough({ place }: Gate, position: Vector3): boolean {
     flown.subVectors(position, this._before);
@@ -114,7 +137,7 @@ export class GateCourse {
         .addScaledVector(ahead, step.ahead)
         .addScaledVector(right, step.right);
 
-      const lowest = this._groundHeight(place.x, place.z) + lowestMeters;
+      const lowest = this._lowestAt(place, lowestMeters);
 
       place.y = hugsGround
         ? lowest
