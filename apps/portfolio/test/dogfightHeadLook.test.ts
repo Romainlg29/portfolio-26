@@ -35,6 +35,35 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+describe("two fingers on the dogfight's picture", () => {
+  it("lets the last one down pull, and does not jump between them", () => {
+    const turn = vi.fn<(right: number, down: number) => void>();
+    const look = createLookHandlers({
+      combat: { head: { drag: turn } },
+      mouse: { take: () => {} },
+    } as unknown as Dogfight);
+    const currentTarget = {
+      setPointerCapture: () => {},
+      hasPointerCapture: () => true,
+    };
+    const touch = (pointerId: number, clientX: number) =>
+      ({
+        pointerType: "touch",
+        currentTarget,
+        pointerId,
+        clientX,
+        clientY: 100,
+      }) as unknown as PointerEvent;
+
+    look.onPointerDown(touch(1, 100));
+    look.onPointerDown(touch(2, 400));
+    look.onPointerMove(touch(1, 105));
+    look.onPointerMove(touch(2, 410));
+
+    expect(turn.mock.calls).toEqual([[10, -0]]);
+  });
+});
+
 describe("a finger on the dogfight's picture", () => {
   it("pulls it along both ways, where a mouse goes where to look", () => {
     const [fingerRight, fingerDown] = dragFinger();

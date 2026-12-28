@@ -25,7 +25,8 @@ export const createLookHandlers = ({
   combat,
   mouse,
 }: Dogfight): LookHandlers => {
-  let finger = { x: 0, y: 0 };
+  /** The finger that pulls: a second one does not make it jump */
+  let finger = { id: -1, x: 0, y: 0 };
 
   /** How far a pointer moved. For a finger an iPhone may not say it. */
   const movementOf = (event: PointerEvent): { x: number; y: number } => {
@@ -35,7 +36,7 @@ export const createLookHandlers = ({
 
     const before = finger;
 
-    finger = { x: event.clientX, y: event.clientY };
+    finger = { ...before, x: event.clientX, y: event.clientY };
 
     return { x: finger.x - before.x, y: finger.y - before.y };
   };
@@ -49,7 +50,7 @@ export const createLookHandlers = ({
       if (pointerType === "mouse" && isFlying() && canTakeMouse()) {
         mouse.take();
       } else {
-        finger = { x: event.clientX, y: event.clientY };
+        finger = { id: pointerId, x: event.clientX, y: event.clientY };
         currentTarget.setPointerCapture(pointerId);
       }
     },
@@ -58,6 +59,7 @@ export const createLookHandlers = ({
       const isTaken = isMouseTaken();
 
       if (!isTaken && !currentTarget.hasPointerCapture(pointerId)) return;
+      if (event.pointerType !== "mouse" && pointerId !== finger.id) return;
       // It never rests: the foe would be lost from sight at once
       if (isTaken && combat.head.isOnFoe) return;
 
