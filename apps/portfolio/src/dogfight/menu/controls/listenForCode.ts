@@ -1,7 +1,11 @@
-import { canBind } from "../../input/bindings";
+import type { Modifier } from "../../input/bindings";
+import { PressReader } from "../../input/PressReader";
+import { turnOf } from "../../input/turnOf";
 
 type Heard = {
-  onCode: (code: string) => void;
+  onCode: (press: string) => void;
+  /** A modifier is down, and may be all or have more to come */
+  onHeld: (held: ReadonlySet<Modifier>) => void;
   /** Delete takes the key off */
   onRemove: () => void;
   onCancel: () => void;
@@ -13,27 +17,34 @@ const swallow = (event: Event): void => {
 };
 
 /** What comes after a press that was heard is not for the page either. */
-const swallowNext = (type: "keyup" | "click"): void =>
-  addEventListener(type, swallow, { capture: true, once: true });
+const swallowClick = (): void =>
+  addEventListener("click", swallow, { capture: true, once: true });
 
-/**
- * Waits for the next key, click or turn of the wheel, before the page or the
- * jet hears it. The mouse counts on the key that waits only: a click elsewhere
- * gives up. Returns how to stop.
- */
-export const listenForCode = (
-  waiting: HTMLElement,
-  { onCode, onRemove, onCancel }: Heard,
-): (() => void) => {
-  const listening = new AbortController();
-  const options = {
-    capture: true,
-    passive: false,
-    signal: listening.signal,
-  } as const;
-  const isOnIt = ({ target }: Event): boolean =>
-    target instanceof Node && waiting.contains(target);
+/** Space presses a button as it is let go of. */
+const swallowLift = (pressed: string): void => {
+  const lift = (event: KeyboardEvent): void => {
+    if (event.code !== pressed) return;
 
+    swallow(event);
+    removeEventListener("keyup", lift, true);
+  };
+
+  addEventListener("keyup", lift, true);
+};
+
+type Listening = Heard & {
+  reader: PressReader;
+  options: { capture: true; passive: false; signal: AbortSignal };
+};
+
+const listenToKeys = ({
+  reader,
+  options,
+  onCode,
+  onHeld,
+  onRemove,
+  onCancel,
+}: Listening): void => {
   addEventListener(
     "keydown",
     (event) => {
@@ -46,15 +57,45 @@ export const listenForCode = (
       }
 
       swallow(event);
+      if (event.repeat) return;
+
+      const isAlone = reader.held.size === 0;
+      const press = reader.down(code);
+
       if (code === "Escape") onCancel();
-      else if (code === "Delete" || code === "Backspace") onRemove();
-      else if (canBind(code)) onCode(code);
-      else return;
-      // Space presses a button as it is let go of
-      swallowNext("keyup");
+      else if (isAlone && (code === "Delete" || code === "Backspace")) {
+        onRemove();
+      } else if (press !== null) onCode(press);
+      else {
+        onHeld(reader.held);
+
+        return;
+      }
+      swallowLift(code);
     },
     options,
   );
+  addEventListener(
+    "keyup",
+    (event) => {
+      const press = reader.up(event.code);
+
+      if (press === null) return;
+
+      swallow(event);
+      onCode(press);
+    },
+    options,
+  );
+};
+
+const listenToMouse = (
+  waiting: HTMLElement,
+  { reader, options, onCode, onCancel }: Listening,
+): void => {
+  const isOnIt = ({ target }: Event): boolean =>
+    target instanceof Node && waiting.contains(target);
+
   addEventListener(
     "mousedown",
     (event) => {
@@ -65,8 +106,11 @@ export const listenForCode = (
       }
 
       swallow(event);
-      if (event.button === 0) swallowNext("click");
-      onCode(`Mouse${event.button}`);
+      if (event.button === 0) swallowClick();
+
+      const press = reader.whole(`Mouse${event.button}`);
+
+      if (press !== null) onCode(press);
       // The menu of a right click comes after this has stopped
       addEventListener("contextmenu", swallow, { capture: true, once: true });
       setTimeout(() => removeEventListener("contextmenu", swallow, true), 500);
@@ -76,13 +120,37 @@ export const listenForCode = (
   addEventListener(
     "wheel",
     (event) => {
-      if (!isOnIt(event) || event.deltaY === 0) return;
+      const turned = turnOf(event);
+
+      if (!isOnIt(event) || turned === 0) return;
+
+      const press = reader.whole(turned < 0 ? "WheelUp" : "WheelDown");
 
       swallow(event);
-      onCode(event.deltaY < 0 ? "WheelUp" : "WheelDown");
+      if (press !== null) onCode(press);
     },
     options,
   );
+};
 
-  return () => listening.abort();
+/**
+ * Waits for the next key, click or turn of the wheel, with what is held, before
+ * the page or the jet hears it. The mouse counts on the key that waits only: a
+ * click elsewhere gives up. Returns how to stop.
+ */
+export const listenForCode = (
+  waiting: HTMLElement,
+  heard: Heard,
+): (() => void) => {
+  const stopping = new AbortController();
+  const listening: Listening = {
+    ...heard,
+    reader: new PressReader(),
+    options: { capture: true, passive: false, signal: stopping.signal },
+  };
+
+  listenToKeys(listening);
+  listenToMouse(waiting, listening);
+
+  return () => stopping.abort();
 };
