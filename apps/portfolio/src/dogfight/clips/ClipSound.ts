@@ -37,7 +37,7 @@ export class ClipSound {
 
   /** Takes in a frame, from where the camera is. */
   follow(): void {
-    const { own, foe, pace, trackedMissile, subject } = this._film;
+    const { own, foe, pace, trackedMissile, missiles, subject } = this._film;
     const speed = Math.min(subject.velocity.length() / LOUDEST_SPEED, 1.4);
     const thrust = (jet: ShownJet): number =>
       jet.isSeen ? jet.throttle * this._shareOf(jet) : 0;
@@ -46,10 +46,14 @@ export class ClipSound {
       jet.isSeen && jet.isFiring ? this._shareOf(jet) : 0,
     );
 
+    const isMotorOn =
+      trackedMissile !== null &&
+      missiles.get(trackedMissile)?.isBurning === true;
+
     this.frames.push({
       engine: Math.min(throttle, 1),
       // A missile's motor roars as a reheat does
-      reheat: trackedMissile !== null || throttle > 1 ? 1 : 0,
+      reheat: isMotorOn || throttle > 1 ? 1 : 0,
       air: speed ** 2,
       gun: Math.max(...isFiring),
       pace,

@@ -47,9 +47,10 @@ const watchKeys = (dogfight: Dogfight): readonly LiveKey[] => {
   if (!flown) return [];
 
   const { isLoading, press } = watchKey(dogfight, flown);
-  const { result } = useDogfight.getState();
-  const hasKill =
-    dogfight.combat.downed > 0 || (result !== null && isKill(result));
+  const state = useDogfight.getState();
+  const hasKill = isPlayground(state)
+    ? dogfight.combat.downed > 0
+    : state.result !== null && isKill(state.result);
 
   return [
     {
