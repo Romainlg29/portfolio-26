@@ -13,6 +13,7 @@ import { FilmStage } from "./FilmStage";
 import { FilmTimeline } from "./FilmTimeline";
 import { FilmTransport } from "./FilmTransport";
 import { FilmView } from "./FilmView";
+import { FilmWayOut } from "./FilmWayOut";
 import { useFilmKeys } from "./useFilmKeys";
 import { isPutAway, resetPanel, useFilmPanel } from "./useFilmPanel";
 import { useIdle } from "./useIdle";
@@ -69,6 +70,7 @@ export const FilmPlayer: FC<PlayerProps> = ({ film, clips, flight }) => {
         aria-label="Replay of a flight"
       >
         <FilmHead film={film} clips={clips} />
+        {isAlone && <FilmWayOut film={film} />}
         <FilmJets film={film} flight={flight} />
         {hasMap && <FilmMapCard film={film} flight={flight} />}
         <FilmCaption flight={flight} />

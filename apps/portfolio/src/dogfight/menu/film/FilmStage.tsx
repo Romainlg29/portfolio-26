@@ -11,7 +11,7 @@ import type { FilmedJet, Team } from "../../replay/roster";
 import { type OpenFlight, useFlightReplay } from "../../replay/useFlightReplay";
 import { keepFocus } from "../keepFocus";
 import { CameraDrag } from "./CameraDrag";
-import { isPutAway, useFilmPanel } from "./useFilmPanel";
+import { isPutAway, showControls, useFilmPanel } from "./useFilmPanel";
 import { useOverlay } from "./useOverlay";
 
 type LabelsProps = { film: FlightReplay; labels: FilmLabels };
@@ -102,14 +102,18 @@ const Labels = memo<{ film: FlightReplay; jets: OpenFlight["jets"] }>(
 
 Labels.displayName = "Labels";
 
-/** A click plays or waits. A finger's brings the controls, or puts them away. */
+/**
+ * A click plays or waits. A finger's brings the controls, or puts them away
+ * while there is something to watch.
+ */
 const press = (film: FlightReplay, isTouch: boolean): void => {
   const panel = useFilmPanel.getState();
 
   if (panel.sheet !== null) useFilmPanel.setState({ sheet: null });
-  else if (panel.isBare) useFilmPanel.setState({ isBare: false });
-  else if (isTouch) useFilmPanel.setState({ isIdle: !panel.isIdle });
-  else film.togglePlay();
+  else if (isTouch ? isPutAway(panel) : panel.isBare) showControls();
+  else if (isTouch) {
+    useFilmPanel.setState({ isIdle: useFlightReplay.getState().isPlaying });
+  } else film.togglePlay();
 };
 
 /**

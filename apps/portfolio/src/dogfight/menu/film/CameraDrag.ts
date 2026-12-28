@@ -1,7 +1,8 @@
 import type { FlightReplay } from "../../replay/FlightReplay";
 
-/** A press that moves by less is no drag. */
+/** A press that moves by less is no drag. No finger is as still as a mouse. */
 const HOLDS_PIXELS = 4;
+const FINGER_HOLDS_PIXELS = 14;
 const ZOOM_A_PIXEL = 0.0015;
 /** A trackpad's pinch comes as a wheel that hardly turns. */
 const PINCH_TIMES = 6;
@@ -17,6 +18,7 @@ export class CameraDrag {
   protected readonly _pointers = new Map<number, Place>();
   protected readonly _onPress: OnPress;
   protected _isDragging = false;
+  protected _holdsPixels = HOLDS_PIXELS;
 
   /** @param onPress Is told of a press that was no drag */
   constructor(
@@ -39,8 +41,12 @@ export class CameraDrag {
     element.addEventListener(
       "pointerdown",
       (event) => {
-        element.setPointerCapture(event.pointerId);
+        // The first finger: whatever is held still was never told to be let go of
+        if (event.isPrimary) this._pointers.clear();
+        this._holdsPixels =
+          event.pointerType === "touch" ? FINGER_HOLDS_PIXELS : HOLDS_PIXELS;
         this.take(event.pointerId, { x: event.clientX, y: event.clientY });
+        element.setPointerCapture(event.pointerId);
       },
       { signal },
     );
@@ -90,7 +96,7 @@ export class CameraDrag {
     const right = place.x - before.x;
     const down = place.y - before.y;
 
-    this._isDragging ||= Math.hypot(right, down) >= HOLDS_PIXELS;
+    this._isDragging ||= Math.hypot(right, down) >= this._holdsPixels;
     if (!this._isDragging) return;
 
     const { size } = this._pointers;
