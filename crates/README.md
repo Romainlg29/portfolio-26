@@ -401,8 +401,9 @@ The DAS sees such a jet from 15 km, or 33 km in reheat, which is where it may be
 ## The AI bot
 
 `Skill::Ai` flies by a small network that `../tools/trainer` taught, from
-`combat/models/pilot.bin`. It reads only its view, chooses five times a second which way to go,
-how fast, when to launch and whether to let decoys go, and leaves the stick to the same hands
+`combat/models/pilot.bin`. It reads only its view, with a list of the other jets, missiles and
+warnings of any length up to twelve, chooses five times a second which way to go, how fast,
+which jet to go for, when to launch and whether to let decoys go, and leaves the stick to the same hands
 as the other bots (`bot/neural.rs`). The server is built with the model, or reads the file that
 `PILOT_FILE` names. The page downloads it beside `rules.wasm`. A model for other observations
 or choices is left alone, and the bot then flies as the ace does.
