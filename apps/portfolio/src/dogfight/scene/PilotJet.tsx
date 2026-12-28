@@ -2,7 +2,6 @@ import { Flight } from "@aeronautic/core";
 import {
   Airframe,
   AirframeCockpit,
-  AirframeElevons,
   useAirframe,
 } from "@aeronautic/controls/react";
 import { useFrame } from "@react-three/fiber";
@@ -15,6 +14,7 @@ import type { Combat } from "../combat/Combat";
 import type { Theatre } from "../replay/Theatre";
 import { loadBreakableJet } from "./breakableJet";
 import { AT_ONCE } from "./frames";
+import { SeatSurfaces } from "./SeatSurfaces";
 import { ShownWings } from "./ShownWings";
 import { TacticalScreen } from "./TacticalScreen";
 
@@ -91,7 +91,7 @@ export const PilotJet: FC<{ combat: Combat; theatre: Theatre }> = ({
       >
         <primitive object={model.scene} />
         <AirframeCockpit />
-        <AirframeElevons />
+        <SeatSurfaces own={combat.own} />
         <SeatView />
         <ShownWings fight={combat} who="own" />
         <MainScreen combat={combat} />
