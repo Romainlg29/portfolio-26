@@ -23,6 +23,7 @@ pub(super) struct Range {
     seconds_to_target: Option<f32>,
     seconds_to_rounds: f32,
     seconds_to_decoys: f32,
+    seconds_to_chaff: f32,
     seconds_to_missiles: f32,
     seconds_to_fuel: f32,
 }
@@ -43,6 +44,7 @@ impl Fight {
             seconds_to_target: Some(0.0),
             seconds_to_rounds: SECONDS_TO_REFILL,
             seconds_to_decoys: SECONDS_TO_REFILL,
+            seconds_to_chaff: SECONDS_TO_REFILL,
             seconds_to_missiles: SECONDS_TO_REFILL,
             seconds_to_fuel: SECONDS_TO_REFILL,
         });
@@ -65,6 +67,7 @@ impl Fight {
         // Nothing of it is seen any more, from this very step on
         for combatant in &mut self.combatants {
             combatant.sight = Sight::default();
+            combatant.picture = Picture::default();
         }
         self.combatants[0].lock = 0.0;
     }
@@ -87,8 +90,9 @@ impl Fight {
         place.y = own.position.y.clamp(TARGET_LOWEST_METERS, TARGET_HIGHEST_METERS);
 
         let way = (place - own.position).with_y(0.0).normalize_or(ahead);
-        let mut target = Combatant::new(Side::Two, Loadout::default());
-        target.jet = Jet::new(place, Quat::from_rotation_arc(Vec3::NEG_Z, way), START_SPEED);
+        let terms = self.battle.terms();
+        let mut target = Combatant::new(Side::Two, Loadout::default(), terms);
+        target.jet = Jet::new(place, Quat::from_rotation_arc(Vec3::NEG_Z, way), terms.start_speed);
         target.is_ready = true;
         self.combatants[1] = target;
     }
@@ -141,9 +145,12 @@ impl Fight {
         if is_due(&mut range.seconds_to_decoys, own.decoys == 0) {
             own.decoys = DECOYS;
         }
+        if is_due(&mut range.seconds_to_chaff, own.chaff == 0) {
+            own.chaff = CHAFF;
+        }
 
         if is_due(&mut range.seconds_to_fuel, own.jet.fuel_kilograms == 0.0) {
-            own.jet.fuel_kilograms = fuel_of(&range.loadout);
+            own.jet.fuel_kilograms = fuel_of(&range.loadout, self.battle.terms());
         }
 
         let has_spent_a_kind = [MissileKind::LongRange, MissileKind::ShortRange]

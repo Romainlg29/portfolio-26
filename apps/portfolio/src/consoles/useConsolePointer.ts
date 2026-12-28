@@ -1,15 +1,13 @@
 import { type ThreeEvent, useThree } from "@react-three/fiber";
 import { useCallback, useMemo } from "react";
 import { hoverOutline, leaveOutline } from "@/access";
+import { isTouchDown, TOUCH_DRAG_PIXELS } from "@/access/touches";
 import { tapKey } from "@/desk";
 import type { PageName } from "@/router";
 import type { Console } from "./Console";
 import { createHold } from "./holdSlide";
 import type { ScreenMaterial } from "./ScreenMaterial";
 import { useConsoleCursor } from "./useConsoleCursor";
-
-/** Past this many units a press is a drag, and scrolls rather than presses. */
-const DRAG_UNITS = 14;
 
 type PointerOptions = {
   screen: Console;
@@ -22,17 +20,20 @@ type PointerOptions = {
 };
 
 /** What a finger or a held button does: it scrolls, or moves a slider. */
-const createDrag = (screen: Console) => {
+export const createDrag = (screen: Console) => {
   const slider = createHold();
   let heldAt: number | null = null;
-  let draggedUnits = 0;
+  let startedAt = { x: 0, y: 0 };
+  /** The furthest it went from where it began */
+  let draggedPixels = 0;
 
   return {
     /** Whether the press was one, and not the end of a drag */
-    isPress: () => draggedUnits <= DRAG_UNITS,
+    isPress: () => draggedPixels <= TOUCH_DRAG_PIXELS,
     start: (event: ThreeEvent<PointerEvent>, isOpen: boolean): void => {
       heldAt = event.uv?.y ?? null;
-      draggedUnits = 0;
+      startedAt = { x: event.clientX, y: event.clientY };
+      draggedPixels = 0;
 
       if (!isOpen || !event.uv || event.button !== 0) return;
 
@@ -44,7 +45,7 @@ const createDrag = (screen: Console) => {
       screen.focus(region.id);
       slider.take(event, region.slide);
       // Let go of over a button, it does not press it
-      draggedUnits = Infinity;
+      draggedPixels = Infinity;
     },
     /** @returns Whether the move was the drag's */
     move: (event: ThreeEvent<PointerEvent>): boolean => {
@@ -53,12 +54,15 @@ const createDrag = (screen: Console) => {
 
         return true;
       }
-      if (event.pointerType !== "touch") return false;
+      if (!isTouchDown(event)) return false;
       if (heldAt === null || !event.uv) return true;
 
       const moved = (heldAt - event.uv.y) * screen.height;
 
-      draggedUnits += Math.abs(moved);
+      draggedPixels = Math.max(
+        draggedPixels,
+        Math.hypot(event.clientX - startedAt.x, event.clientY - startedAt.y),
+      );
       heldAt = event.uv.y;
       screen.scrollBy(moved);
 

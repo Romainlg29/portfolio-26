@@ -153,6 +153,36 @@ a {
   pointer-events: none;
 }
 
+/* Turned sideways, a phone has its camera or its round corners there */
+.overlay .corner {
+  right: max(12px, env(safe-area-inset-right));
+}
+
+.overlay .back {
+  left: max(12px, env(safe-area-inset-left));
+}
+
+/* Where the bars leave little of the picture, said once and gone */
+.screen-hint {
+  position: fixed;
+  z-index: 1;
+  /* Under what is said at the top in the seat */
+  top: 48px;
+  right: max(24px, env(safe-area-inset-right));
+  max-width: 220px;
+  margin: 0;
+  color: var(--dim);
+  font-size: 13px;
+  pointer-events: none;
+  animation: outline-gone 1s ease-in 8s forwards;
+}
+
+@media (orientation: portrait) {
+  .screen-hint {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition-duration: 1ms !important;

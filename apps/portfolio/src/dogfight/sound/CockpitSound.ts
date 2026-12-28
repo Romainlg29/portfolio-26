@@ -20,6 +20,9 @@ const WARNING_HERTZ = 1180;
 const WARNINGS_A_SECOND = 5;
 const TRACKED_HERTZ = 640;
 
+/** Of the sound of a flare, as no charge burns. */
+const CHAFF_SHARE = 0.6;
+
 /** Each round that strikes would be a buzz. */
 const SECONDS_BETWEEN_STRIKES = 0.07;
 /** Where the other jet's engine is half as loud, and at the seat. */
@@ -200,6 +203,9 @@ export class CockpitSound {
         break;
       case "decoyReleased":
         if (event.by === side) this._burst(BURSTS.flare);
+        break;
+      case "chaffReleased":
+        if (event.by === side) this._burst(BURSTS.flare, 0, CHAFF_SHARE);
         break;
       case "hit":
         if (event.on === side) this._burst(BURSTS.hit);

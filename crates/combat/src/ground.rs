@@ -110,7 +110,13 @@ impl Ground {
         let way = to - from;
         let steps = (Vec2::new(way.x, way.z).length() / SIGHT_STEP_METERS) as u32;
 
-        (1..steps).all(|step| !self.holds(from + way * (step as f32 / steps as f32)))
+        let place = |step: u32| from + way * (step as f32 / steps as f32);
+
+        // From the lower end up, as nothing stands over the highest summit
+        (1..steps)
+            .map(|step| place(if way.y < 0.0 { steps - step } else { step }))
+            .take_while(|place| place.y <= self.summit_meters)
+            .all(|place| !self.holds(place))
     }
 
     /// The highest ground on the way of whoever flies straight on for some seconds.

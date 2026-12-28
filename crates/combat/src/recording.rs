@@ -7,10 +7,12 @@
 //! header as JSON, the inputs and the frames. Numbers in the last two are whole ones,
 //! written as what they changed by, seven bits to a byte.
 use crate::airframe::PARTS;
+use crate::battle::Battle;
 use crate::fight::{Combatant, Ending, Event, Fight, Outcome, Side};
 use crate::jet::{Controls, Surfaces};
 use crate::loadout::{Hardpoint, Loadout, MissileKind, Store};
 use crate::missile::Missile;
+use crate::picture::{Picture, Radar, RadarMode};
 use crate::sensors::Sight;
 use crate::view::{Motion, OwnJet, PhaseName, SeenJet, SeenMissile, View};
 use glam::{Quat, Vec3};
@@ -37,6 +39,7 @@ pub struct Header {
     /// As text, since a page's numbers cannot hold it
     #[serde(with = "as_text")]
     pub seed: u64,
+    pub battle: Battle,
     pub loadouts: [Loadout; 2],
     pub is_fire_held: bool,
     /// None for a fight between two, else whether a range had targets
@@ -48,6 +51,13 @@ pub struct Header {
     pub ending: Option<Ending>,
     /// What was heard, by the step it happened at
     pub events: Vec<(u32, Event)>,
+}
+
+impl Header {
+    fn end(&mut self, outcome: Option<Outcome>) {
+        self.winner = outcome.and_then(|outcome| outcome.winner);
+        self.ending = outcome.map(|outcome| outcome.ending);
+    }
 }
 
 mod as_text {
@@ -71,18 +81,29 @@ pub enum Input {
     SwitchWeapon,
     Launch,
     ReleaseDecoy,
+    ReleaseChaff,
+    SwitchRadar,
     Forfeit,
 }
 
 impl Input {
-    const PLAIN: [Self; 6] =
-        [Self::Ready, Self::LetGo, Self::SwitchWeapon, Self::Launch, Self::ReleaseDecoy, Self::Forfeit];
+    const PLAIN: [Self; 8] = [
+        Self::Ready,
+        Self::LetGo,
+        Self::SwitchWeapon,
+        Self::Launch,
+        Self::ReleaseDecoy,
+        Self::ReleaseChaff,
+        Self::SwitchRadar,
+        Self::Forfeit,
+    ];
     const CONTROL: usize = Self::PLAIN.len();
 }
 
 /// Position, velocity, attitude, rates, throttle, load, angle, surfaces, fuel, health,
-/// parts, rounds, decoys, stores, flags.
-const NUMBERS: usize = 3 + 3 + 4 + 3 + 3 + 4 + 2 + PARTS + 4;
+/// parts, and the whole ones: rounds, flares, chaff, stores, flags.
+const NUMBERS: usize = 3 + 3 + 4 + 3 + 3 + 4 + 2 + PARTS + WHOLE;
+const WHOLE: usize = 5;
 /// How finely each of those is kept.
 const FINENESS: [f32; NUMBERS] = {
     let mut fineness = [1.0; NUMBERS];
@@ -97,7 +118,7 @@ const FINENESS: [f32; NUMBERS] = {
         (4, 200.0),
         (1, 1.0),
         (1 + PARTS, 200.0),
-        (4, 1.0),
+        (WHOLE, 1.0),
     ];
     let (mut group, mut at) = (0, 0);
 
@@ -121,6 +142,7 @@ const IS_FIRING: i32 = 1;
 const IS_BAY_OPEN: i32 = 2;
 const HAS_SHORT_RANGE_CHOSEN: i32 = 4;
 const IS_THERE: i32 = 8;
+const IS_RADAR_ON: i32 = 16;
 
 #[derive(Clone, Debug)]
 struct MissileFrame {
@@ -162,6 +184,7 @@ impl LastInput {
 
 impl Recorder {
     pub fn new(
+        battle: Battle,
         seed: u64,
         loadouts: [Loadout; 2],
         is_fire_held: bool,
@@ -171,6 +194,7 @@ impl Recorder {
             header: Header {
                 rules: RULES.into(),
                 seed,
+                battle,
                 loadouts,
                 is_fire_held,
                 range_has_targets,
@@ -222,12 +246,13 @@ impl Recorder {
     }
 
     /// After each step of a fight that has begun.
-    pub fn watch(&mut self, step: u32, jets: [Numbers; 2], missiles: &[Missile], is_over: bool) {
-        if self.is_full() || !(is_over || step.is_multiple_of(STEPS_TO_FRAME)) {
+    pub fn watch(&mut self, step: u32, jets: [Numbers; 2], missiles: &[Missile], outcome: Option<Outcome>) {
+        if self.is_full() || !(outcome.is_some() || step.is_multiple_of(STEPS_TO_FRAME)) {
             return;
         }
 
         self.header.frames += 1;
+        self.header.end(outcome);
         write(&mut self.frames, step - self.last_frame_step);
         self.last_frame_step = step;
 
@@ -253,12 +278,16 @@ impl Recorder {
 
     /// The bytes of what there is so far.
     pub fn to_bytes(&self, steps: u32, outcome: Option<Outcome>) -> Vec<u8> {
-        let header = Header {
-            steps: if self.is_full() { self.last_frame_step } else { steps },
-            winner: outcome.and_then(|outcome| outcome.winner),
-            ending: outcome.map(|outcome| outcome.ending),
-            ..self.header.clone()
-        };
+        let mut header = self.header.clone();
+
+        // Whatever came after the last frame is not in it, and nor is how that ended
+        if self.is_full() {
+            header.steps = self.last_frame_step;
+        } else {
+            header.steps = steps;
+            header.end(outcome);
+        }
+
         let header = serde_json::to_vec(&header).unwrap_or_default();
         let mut bytes = MARK.to_vec();
         bytes.push(VERSION);
@@ -290,7 +319,8 @@ pub(crate) fn numbers_of(
     let flags = (i32::from(is_firing) * IS_FIRING)
         | (i32::from(combatant.is_bay_open()) * IS_BAY_OPEN)
         | (i32::from(combatant.weapon == MissileKind::ShortRange) * HAS_SHORT_RANGE_CHOSEN)
-        | (i32::from(is_there) * IS_THERE);
+        | (i32::from(is_there) * IS_THERE)
+        | (i32::from(combatant.is_radar_on) * IS_RADAR_ON);
     let values = jet
         .position
         .to_array()
@@ -307,9 +337,10 @@ pub(crate) fn numbers_of(
     for ((number, value), fineness) in numbers.iter_mut().zip(values).zip(FINENESS) {
         *number = (value * fineness).round() as i32;
     }
-    numbers[NUMBERS - 4..].copy_from_slice(&[
+    numbers[NUMBERS - WHOLE..].copy_from_slice(&[
         combatant.rounds as i32,
         combatant.decoys as i32,
+        combatant.chaff as i32,
         stores,
         flags,
     ]);
@@ -339,12 +370,13 @@ impl Recording {
 
     /// Flies it again by today's rules, and hands over the fight after each step.
     pub fn fly_again(&self, mut each: impl FnMut(&Fight)) -> Fight {
-        let Header { seed, loadouts, is_fire_held, range_has_targets, steps, .. } = self.header.clone();
+        let Header { battle, seed, loadouts, is_fire_held, range_has_targets, steps, .. } =
+            self.header.clone();
         let [one, two] = loadouts;
         let mut fight = match range_has_targets {
             Some(has_targets) => Fight::range(one, has_targets, seed),
-            None if is_fire_held => Fight::new([one, two], seed),
-            None => Fight::new([one, two], seed).with_fire_free(),
+            None if is_fire_held => Fight::of(battle, [one, two], seed),
+            None => Fight::of(battle, [one, two], seed).with_fire_free(),
         };
         let mut inputs = self.inputs.iter().peekable();
 
@@ -410,6 +442,7 @@ impl Recording {
                     velocity: missile.velocity,
                 })
                 .collect(),
+            sensors: you.as_picture(),
         })
     }
 }
@@ -425,6 +458,7 @@ struct Shown {
     airframe: [f32; PARTS],
     rounds: u32,
     decoys: u32,
+    chaff: u32,
     stores: BTreeMap<Hardpoint, Store>,
     flags: i32,
     is_there: bool,
@@ -442,7 +476,8 @@ impl Shown {
         let surfaces = Surfaces::from_array(std::array::from_fn(|_| next()));
         let (fuel_kilograms, health) = (next(), next());
         let airframe = std::array::from_fn(|_| next());
-        let [rounds, decoys, stores, flags] = std::array::from_fn(|index| numbers[NUMBERS - 4 + index]);
+        let [rounds, decoys, chaff, stores, flags]: [i32; WHOLE] =
+            std::array::from_fn(|index| numbers[NUMBERS - WHOLE + index]);
 
         Self {
             motion: Motion {
@@ -460,6 +495,7 @@ impl Shown {
             airframe,
             rounds: rounds.max(0) as u32,
             decoys: decoys.max(0) as u32,
+            chaff: chaff.max(0) as u32,
             stores: initial
                 .stores()
                 .iter()
@@ -484,6 +520,7 @@ impl Shown {
             airframe: self.airframe,
             rounds: self.rounds,
             decoys: self.decoys,
+            chaff: self.chaff,
             stores: self.stores.clone(),
             weapon: if self.flags & HAS_SHORT_RANGE_CHOSEN != 0 {
                 MissileKind::ShortRange
@@ -496,6 +533,17 @@ impl Shown {
             is_tracked: false,
             seconds_outside: 0.0,
         }
+    }
+
+    /// Only its radar: whoever flies the fight again has all that its pilot was told.
+    fn as_picture(&self) -> Picture {
+        let mut picture = Picture::default();
+
+        if self.flags & IS_RADAR_ON == 0 {
+            picture.radar = Radar { mode: RadarMode::Off, ..picture.radar };
+        }
+
+        picture
     }
 
     fn as_seen(&self) -> SeenJet {
@@ -511,7 +559,7 @@ impl Shown {
                 .filter(|(hardpoint, _)| !hardpoint.is_in_bay())
                 .map(|(hardpoint, store)| (*hardpoint, *store))
                 .collect(),
-            seen_by: Sight { eyes: true, radar: true, infrared: true },
+            seen_by: Sight { eyes: true, radar: true, infrared: true, das: true, has_range: true },
         }
     }
 }
@@ -690,12 +738,17 @@ mod tests {
     use super::*;
     use crate::bot::{Bot, Skill};
 
-    fn flown(seed: u64) -> Fight {
-        let mut fight = Fight::new(Default::default(), seed).recorded();
+    fn flown(battle: Battle, seed: u64) -> Fight {
+        let mut fight = Fight::of(battle, Default::default(), seed).recorded();
         let mut bots = Side::BOTH.map(|side| Bot::new(side, Skill::Veteran, seed + side as u64));
 
         while fight.outcome().is_none() {
             bots.iter_mut().for_each(|bot| bot.act(&mut fight));
+
+            if fight.steps().is_multiple_of(600) {
+                fight.release_chaff(Side::One);
+                fight.switch_radar(Side::Two);
+            }
             fight.step();
         }
 
@@ -704,24 +757,39 @@ mod tests {
 
     #[test]
     fn flies_again_to_the_last_bit() {
-        let fight = flown(7);
-        let recording = Recording::read(&fight.recording().unwrap()).unwrap();
-        let again = recording.fly_again(|_| {});
+        for battle in [Battle::Dogfight, Battle::Bvr] {
+            let fight = flown(battle, 7);
+            let recording = Recording::read(&fight.recording().unwrap()).unwrap();
+            let again = recording.fly_again(|_| {});
 
-        assert_eq!(again.outcome(), fight.outcome());
-        assert_eq!(again.steps(), fight.steps());
-        for (again, first) in again.combatants.iter().zip(&fight.combatants) {
-            assert_eq!(format!("{:?}", again.jet), format!("{:?}", first.jet));
-            assert_eq!(
-                (again.rounds, again.decoys, again.health),
-                (first.rounds, first.decoys, first.health)
-            );
+            assert_eq!(again.battle(), battle);
+            assert_eq!(again.outcome(), fight.outcome());
+            assert_eq!(again.steps(), fight.steps());
+            for (again, first) in again.combatants.iter().zip(&fight.combatants) {
+                assert_eq!(format!("{:?}", again.jet), format!("{:?}", first.jet));
+                assert_eq!(
+                    (again.rounds, again.decoys, again.chaff, again.is_radar_on, again.health),
+                    (first.rounds, first.decoys, first.chaff, first.is_radar_on, first.health)
+                );
+            }
         }
     }
 
     #[test]
+    fn does_not_say_how_it_ended_after_it_was_full() {
+        let mut recorder = Recorder::new(Battle::Dogfight, 1, Default::default(), true, None);
+        let forfeited = Outcome { winner: None, ending: Ending::Forfeited };
+        recorder.header.frames = MOST_FRAMES - 1;
+        recorder.watch(400, [[0; NUMBERS]; 2], &[], None);
+
+        let header =
+            Recording::read(&recorder.to_bytes(500, Some(forfeited))).map(|recording| recording.header);
+        assert!(header.is_some_and(|header| header.steps == 400 && header.ending.is_none()));
+    }
+
+    #[test]
     fn shows_what_was_flown_and_stays_small() {
-        let fight = flown(3);
+        let fight = flown(Battle::Dogfight, 3);
         let bytes = fight.recording().unwrap();
         let recording = Recording::read(&bytes).unwrap();
         let minutes = fight.steps() as f32 / 3600.0;
@@ -741,7 +809,7 @@ mod tests {
 
     #[test]
     fn refuses_what_is_no_recording() {
-        let whole = flown(1).recording().unwrap();
+        let whole = flown(Battle::Dogfight, 1).recording().unwrap();
         assert!(Recording::read(b"").is_none());
         assert!(Recording::read(b"FLIGHT").is_none());
 

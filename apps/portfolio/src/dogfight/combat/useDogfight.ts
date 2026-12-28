@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type {
+  Battle,
   Drill,
   Ended,
   Matched,
@@ -12,12 +13,12 @@ import type {
 /** Where the visitor is: before a fight, in one, or after it. */
 export type Stage = "lobby" | "fight" | "debrief";
 
-/** What was asked for, to ask for the same again. */
+/** What was asked for, to ask for the same again. Without a battle: a dogfight. */
 export type Wish =
-  | { type: "train"; skill: Skill }
+  | { type: "train"; skill: Skill; battle?: Battle }
   | { type: "playground"; drill: Drill }
-  | { type: "queue" }
-  | { type: "host" }
+  | { type: "queue"; battle?: Battle }
+  | { type: "host"; battle?: Battle }
   | { type: "join"; code: string };
 
 type DogfightState = {
@@ -66,6 +67,12 @@ export const isPlayground = ({
   lastWish,
 }: Pick<DogfightState, "mode" | "lastWish">): boolean =>
   mode === "training" && lastWish?.type === "playground";
+
+/** The battle that was last asked for. */
+export const battleOf = ({
+  lastWish,
+}: Pick<DogfightState, "lastWish">): Battle =>
+  (lastWish && "battle" in lastWish ? lastWish.battle : null) ?? "dogfight";
 
 /** Whether there is a fight, and no menu over it. */
 export const isFlying = (

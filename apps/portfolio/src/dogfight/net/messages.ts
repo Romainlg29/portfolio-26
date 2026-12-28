@@ -53,12 +53,16 @@ const ownJet = z.object({
   health: z.number(),
   airframe,
   rounds: z.number(),
+  /** Flares, against what goes by heat */
   decoys: z.number(),
+  /** Against radars. A server from before it was apart from flares has none */
+  chaff: z._default(z.number(), 0),
   stores: z.record(z.string(), z.string()),
   weapon: missileKind,
   isBayOpen: z._default(z.boolean(), false),
   lock: z.number(),
   isFiring: z.boolean(),
+  /** The other radar is locked on, or a missile's own seeker is */
   isTracked: z.boolean(),
   secondsOutside: z.number(),
 });
@@ -74,6 +78,7 @@ const seenJet = z.object({
     eyes: z.boolean(),
     radar: z.boolean(),
     infrared: z.boolean(),
+    das: z._default(z.boolean(), false),
   }),
 });
 
@@ -87,6 +92,67 @@ const seenMissile = z.object({
   velocity: vector,
 });
 
+/** Which sensor has a contact: by eye, radar, IRST, or the cameras all round. */
+const contactSource = z.enum(["eyes", "radar", "infrared", "das"]);
+
+/** What a pilot knows of the other jet, all sensors taken together. */
+const sensorTrack = z.object({
+  id: z.number(),
+  /** Who has it now. None, while it is only remembered */
+  sources: z.array(contactSource),
+  /** From the own jet, a unit vector along the world's axes */
+  direction: vector,
+  /** Null while only its direction is known */
+  rangeMeters: z.nullable(z.number()),
+  velocity: z.nullable(vector),
+  /** Metres a second, positive while it comes nearer */
+  closingSpeed: z.nullable(z.number()),
+  /** Since a sensor last had it */
+  ageSeconds: z.number(),
+});
+
+const radarWarning = z.object({
+  kind: z.enum(["search", "track", "launch"]),
+  /** Clockwise from north, in the world, and coarse */
+  bearingRadians: z.number(),
+  /** From 0 to 1 */
+  strength: z.number(),
+});
+
+/** A missile that the cameras all round see come. */
+const missileWarning = z.object({
+  id: z.number(),
+  direction: vector,
+  isBurning: z.boolean(),
+});
+
+/** All that is aboard to know of others by: `crates/README.md`, "Sensors". */
+const sensors = z.object({
+  radar: z.object({
+    mode: z.enum(["off", "search", "track", "broken"]),
+    rangeMeters: z.number(),
+    /** Each way off the nose */
+    reachRadians: z.number(),
+  }),
+  tracks: z.array(sensorTrack),
+  /** The track that a missile is locked on, or a lock is being built on */
+  selectedTrackId: z.nullable(z.number()),
+  radarWarnings: z.array(radarWarning),
+  missileWarnings: z.array(missileWarning),
+});
+
+/** From a server that does not tell of them yet. */
+const NO_SENSORS: z.infer<typeof sensors> = {
+  radar: { mode: "search", rangeMeters: 0, reachRadians: 0 },
+  tracks: [],
+  selectedTrackId: null,
+  radarWarnings: [],
+  missileWarnings: [],
+};
+
+/** From how far off a fight begins, and by which rules. */
+const battle = z.enum(["dogfight", "bvr"]);
+
 const view = {
   step: z.number(),
   phase: z.enum(["waiting", "countdown", "live", "over"]),
@@ -98,6 +164,7 @@ const view = {
   you: ownJet,
   foe: z.nullable(seenJet),
   missiles: z.array(seenMissile),
+  sensors: z._default(sensors, () => structuredClone(NO_SENSORS)),
 };
 
 const event = z.discriminatedUnion("type", [
@@ -108,6 +175,7 @@ const event = z.discriminatedUnion("type", [
     weapon,
   }),
   z.object({ type: z.literal("decoyReleased"), by: side }),
+  z.object({ type: z.literal("chaffReleased"), by: side }),
   z.object({
     type: z.literal("hit"),
     on: side,
@@ -173,6 +241,8 @@ const message = z.discriminatedUnion("type", [
     type: z.literal("matched"),
     fight: z.number(),
     mode,
+    /** An older server knows only dogfights */
+    battle: z._default(battle, "dogfight"),
     side,
     opponent: z.object({
       callsign: z.string(),
@@ -215,6 +285,11 @@ export type Pilot = z.infer<typeof pilot>;
 export type Refusal = z.infer<typeof refusal>;
 export type Mode = z.infer<typeof mode>;
 export type Frequency = z.infer<typeof frequency>;
+export type Battle = z.infer<typeof battle>;
+export type Sensors = z.infer<typeof sensors>;
+export type SensorTrack = z.infer<typeof sensorTrack>;
+export type RadarWarning = z.infer<typeof radarWarning>;
+export type MissileWarning = z.infer<typeof missileWarning>;
 export type Side = z.infer<typeof side>;
 export type SeenJet = z.infer<typeof seenJet>;
 export type MissileKind = z.infer<typeof missileKind>;
@@ -231,10 +306,10 @@ export type Loadout = {
 /** What a page asks for, and what its pilot does. */
 export type PilotMessage =
   | { type: "hello"; token: string | null }
-  | { type: "queue"; loadout: Loadout }
-  | { type: "train"; skill: Skill; loadout: Loadout }
+  | { type: "queue"; battle?: Battle; loadout: Loadout }
+  | { type: "train"; skill: Skill; battle?: Battle; loadout: Loadout }
   | { type: "playground"; drill: Drill; loadout: Loadout }
-  | { type: "host"; loadout: Loadout }
+  | { type: "host"; battle?: Battle; loadout: Loadout }
   | { type: "join"; code: string; loadout: Loadout }
   | { type: "subscribe"; endpoint: string; frequency?: Frequency }
   | { type: "unsubscribe"; endpoint: string }
@@ -256,6 +331,8 @@ export type PilotMessage =
         | "switchWeapon"
         | "launch"
         | "releaseDecoy"
+        | "releaseChaff"
+        | "switchRadar"
         | "leave"
         | "rename"
         | "here";

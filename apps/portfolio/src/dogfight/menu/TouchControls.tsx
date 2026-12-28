@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { FullscreenKey } from "@/shell/FullscreenKey";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
 import { FULL_THROTTLE } from "../input/PilotInput";
@@ -115,7 +116,12 @@ const Lever: FC<TouchProps> = ({ dogfight: { combat } }) => {
 
 type KeyProps = TouchProps & {
   name: string;
-  action: "launch" | "releaseDecoy" | "switchWeapon" | "lookAtFoe";
+  action:
+    | "launch"
+    | "releaseDecoy"
+    | "switchWeapon"
+    | "lookAtFoe"
+    | "toggleLimiter";
 };
 
 const ActionKey: FC<KeyProps> = ({ dogfight, name, action }) => {
@@ -177,6 +183,7 @@ export const TouchControls: FC<TouchProps> = ({ dogfight }) => {
       <Stick dogfight={dogfight} />
       <Lever dogfight={dogfight} />
       <div className="touch-keys">
+        <ActionKey dogfight={dogfight} name="Limiter" action="toggleLimiter" />
         <ActionKey dogfight={dogfight} name="Look" action="lookAtFoe" />
         <ActionKey dogfight={dogfight} name="Swap" action="switchWeapon" />
         <ActionKey dogfight={dogfight} name="Flares" action="releaseDecoy" />
@@ -186,6 +193,7 @@ export const TouchControls: FC<TouchProps> = ({ dogfight }) => {
       <button type="button" className="touch-menu" onClick={openMenu}>
         Menu
       </button>
+      <FullscreenKey className="touch-menu fullscreen" />
     </div>
   );
 };

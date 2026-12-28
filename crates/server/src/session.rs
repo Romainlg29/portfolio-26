@@ -242,18 +242,18 @@ impl Session {
 
                 return Ok(Some(ToPilot::Renamed { callsign: self.pilot.callsign.clone() }));
             }
-            FromPilot::Queue { loadout } => {
+            FromPilot::Queue { battle, loadout } => {
                 let loadout = read_loadout(loadout)?;
                 let pilot = self.as_of_now().await?;
-                self.lobby.queue(pilot, loadout, self.pass.address)?;
+                self.lobby.queue(pilot, loadout, battle, self.pass.address)?;
             }
-            FromPilot::Train { skill, loadout } => {
-                self.lobby.train(self.pilot.clone(), read_loadout(loadout)?, skill)?;
+            FromPilot::Train { skill, battle, loadout } => {
+                self.lobby.train(self.pilot.clone(), read_loadout(loadout)?, battle, skill)?;
             }
-            FromPilot::Host { loadout } => {
+            FromPilot::Host { battle, loadout } => {
                 let loadout = read_loadout(loadout)?;
                 let pilot = self.as_of_now().await?;
-                let code = self.lobby.host(pilot, loadout)?;
+                let code = self.lobby.host(pilot, loadout, battle)?;
 
                 return Ok(Some(ToPilot::Hosting { code }));
             }
@@ -282,6 +282,8 @@ impl Session {
             FromPilot::SwitchWeapon => self.act(Act::SwitchWeapon),
             FromPilot::Launch => self.act(Act::Launch),
             FromPilot::ReleaseDecoy => self.act(Act::ReleaseDecoy),
+            FromPilot::ReleaseChaff => self.act(Act::ReleaseChaff),
+            FromPilot::SwitchRadar => self.act(Act::SwitchRadar),
             FromPilot::Leave => self.act(Act::Leave),
         }
 

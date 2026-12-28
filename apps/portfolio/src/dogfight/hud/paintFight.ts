@@ -220,6 +220,7 @@ const paintStores = (
     [`${WEAPONS[you.weapon]} ${count}`, count === 0],
     [`GUN ${you.rounds}`, you.rounds === 0],
     [`FLR ${you.decoys}`, you.decoys === 0],
+    [`CHF ${you.chaff}`, you.chaff === 0],
     ...(you.isBayOpen ? [["BAY OPEN", false] as const] : []),
     ...PARTS.flatMap((part) => partRows(you.airframe, part)),
     // Also a hit on no part: said without a number, and in red once it is grave

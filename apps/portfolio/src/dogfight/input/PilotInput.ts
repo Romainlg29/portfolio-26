@@ -4,6 +4,8 @@ import type { Controls } from "../flight/Rules";
 export type Action =
   | "launch"
   | "releaseDecoy"
+  | "releaseChaff"
+  | "switchRadar"
   | "switchWeapon"
   | "lookAtFoe"
   | "centerLook"

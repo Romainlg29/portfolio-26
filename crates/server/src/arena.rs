@@ -7,7 +7,7 @@ use crate::protocol::{Mode, Opponent, ToPilot};
 use crate::rating::Score;
 use crate::records::{Pilot, PilotId, RankedResult, RatingChange};
 use combat::bot::Bot;
-use combat::fight::{ARENA_METERS, Fight, Outcome, Phase, STEP_SECONDS, STEPS_PER_SECOND, Side};
+use combat::fight::{Fight, Outcome, Phase, STEP_SECONDS, STEPS_PER_SECOND, Side};
 use combat::jet::Controls;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::pin::pin;
@@ -70,6 +70,8 @@ pub enum Act {
     SwitchWeapon,
     Launch,
     ReleaseDecoy,
+    ReleaseChaff,
+    SwitchRadar,
     Leave,
 }
 
@@ -276,6 +278,8 @@ impl Arena {
                 Act::SwitchWeapon => self.fight.switch_weapon(side),
                 Act::Launch => self.fight.launch(side),
                 Act::ReleaseDecoy => self.fight.release_decoy(side),
+                Act::ReleaseChaff => self.fight.release_chaff(side),
+                Act::SwitchRadar => self.fight.switch_radar(side),
                 Act::Leave => self.fight.forfeit(side),
             },
         }
@@ -294,15 +298,18 @@ impl Arena {
     }
 
     fn greet(&self, side: Side, is_resumed: bool) {
+        let battle = self.fight.battle();
+
         if let Some(line) = self.players[side as usize].line() {
             line.say(ToPilot::Matched {
                 fight: self.id,
                 mode: self.mode,
+                battle,
                 side,
                 opponent: self.players[side.other() as usize].as_opponent(),
                 is_resumed,
                 steps_per_second: STEPS_PER_SECOND,
-                arena_meters: ARENA_METERS,
+                arena_meters: battle.terms().arena_meters,
             });
         }
     }

@@ -4,6 +4,7 @@
 //! The page writes and reads two buffers: `numbers`, laid out as `Numbers`, and `text`,
 //! for JSON. Both stay where they are for good, though the memory they are in may grow.
 use combat::airframe::{Airframe, PARTS};
+use combat::battle::Battle;
 use combat::bot::{Bot, Skill};
 use combat::drone::Drone;
 use combat::fight::{Ending, Event, Fight, Side};
@@ -116,9 +117,9 @@ struct End {
 }
 
 impl Training {
-    fn new(loadout: Loadout, skill: Skill, seed: u64) -> Self {
+    fn new(loadout: Loadout, skill: Skill, battle: Battle, seed: u64) -> Self {
         Self {
-            fight: Fight::new([loadout, Loadout::default()], seed).recorded(),
+            fight: Fight::of(battle, [loadout, Loadout::default()], seed).recorded(),
             foe: Some(Foe::Bot(Bot::new(Side::Two, skill, seed.wrapping_add(1)))),
         }
     }
@@ -254,17 +255,19 @@ extern "C" fn fly(seconds: f32) {
 }
 
 /// Begins a fight against a bot, with the load in the text. `skill` counts up from the
-/// rookie, and `seed` is a whole number.
+/// rookie, `seed` is a whole number, and `battle` is 0 for a dogfight and 1 for one
+/// beyond visual range.
 #[unsafe(no_mangle)]
-extern "C" fn train(bytes: usize, skill: u32, seed: f64) {
+extern "C" fn train(bytes: usize, skill: u32, seed: f64, battle: u32) {
     with_page(|page| {
         let skill = match skill {
             0 => Skill::Rookie,
             1 => Skill::Veteran,
             _ => Skill::Ace,
         };
+        let battle = if battle == 1 { Battle::Bvr } else { Battle::Dogfight };
 
-        page.training = Some(Training::new(page.read_loadout(bytes), skill, seed as u64));
+        page.training = Some(Training::new(page.read_loadout(bytes), skill, battle, seed as u64));
     });
 }
 
@@ -304,6 +307,17 @@ extern "C" fn launch() {
 #[unsafe(no_mangle)]
 extern "C" fn release_decoy() {
     with_training(|training| training.fight.release_decoy(Side::One));
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn release_chaff() {
+    with_training(|training| training.fight.release_chaff(Side::One));
+}
+
+/// Has the radar fall silent, or send again.
+#[unsafe(no_mangle)]
+extern "C" fn switch_radar() {
+    with_training(|training| training.fight.switch_radar(Side::One));
 }
 
 #[unsafe(no_mangle)]
@@ -394,7 +408,7 @@ mod tests {
     /// What the page works out ahead has to be what the fight then says.
     #[test]
     fn flies_as_the_fight_does() {
-        train(0, 0, 7.0);
+        train(0, 0, 7.0, 0);
         hang(0);
         be_ready();
 
@@ -437,6 +451,35 @@ mod tests {
     }
 
     #[test]
+    fn trains_for_the_battle_that_the_page_asks_for() {
+        for (number, battle) in [(0, Battle::Dogfight), (1, Battle::Bvr)] {
+            train(0, 0, 7.0, number);
+            with_training(|training| assert_eq!(training.fight.battle(), battle));
+        }
+    }
+
+    #[test]
+    fn chaff_goes_once_the_fight_is_on() {
+        train(0, 0, 7.0, 1);
+        be_ready();
+        release_chaff();
+        let is_released = || {
+            with_page(|page| page.training.as_mut().unwrap().report())
+                .events
+                .iter()
+                .any(|event| matches!(event, Event::ChaffReleased { by: Side::One }))
+        };
+        assert!(!is_released(), "not while it waits");
+
+        for _ in 0..60 * 6 {
+            step();
+        }
+
+        release_chaff();
+        assert!(is_released());
+    }
+
+    #[test]
     fn a_target_on_the_range_never_shoots() {
         for drill in 0..3 {
             practise(0, drill, 3.0);
@@ -454,7 +497,7 @@ mod tests {
 
     #[test]
     fn shows_a_training_flight_again() {
-        train(0, 2, 5.0);
+        train(0, 2, 5.0, 1);
         be_ready();
 
         for _ in 0..60 * 20 {

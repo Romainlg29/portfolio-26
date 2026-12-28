@@ -145,6 +145,11 @@ a {
   overflow-wrap: anywhere;
 }
 
+.panel .fullscreen {
+  float: right;
+  margin-left: 12px;
+}
+
 .panel .close {
   margin-bottom: 20px;
 }
@@ -210,6 +215,46 @@ a {
   color: var(--bright);
   background: var(--screen);
   font: inherit;
+}
+
+.battles {
+  margin: 28px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.battles legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--bright);
+}
+
+.battles .key {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.battles .key:has(:checked) {
+  border-color: var(--bright);
+}
+
+.battles .key:has(:focus-visible) {
+  outline: 2px solid var(--bright);
+  outline-offset: 3px;
+}
+
+.battles input {
+  /* Else the one that is not chosen is a white dot */
+  color-scheme: dark;
+  flex: none;
+  margin: 0;
+  outline: none;
+  accent-color: var(--bright);
+}
+
+.battles p {
+  margin: 12px 0 0;
 }
 
 .join {
@@ -517,6 +562,11 @@ a {
   background: rgb(141 255 164 / 35%);
 }
 
+/* On a row of its own, out of the way of what a thumb does in a hurry */
+.touch-key[data-action="toggleLimiter"] {
+  grid-column: -2 / -1;
+}
+
 .touch-key[data-action="gun"] {
   grid-column: 2 / 4;
   border-radius: 31px;
@@ -528,8 +578,14 @@ a {
   top: max(12px, env(safe-area-inset-top));
   right: max(12px, env(safe-area-inset-right));
   min-width: 56px;
-  height: 36px;
+  height: 44px;
   border-radius: 0;
+}
+
+/* Beside the menu's, over the lever and off the thumbs */
+.touch-menu.fullscreen {
+  right: calc(max(12px, env(safe-area-inset-right)) + 64px);
+  padding: 0 10px;
 }
 
 @media (orientation: portrait) {

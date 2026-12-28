@@ -18,6 +18,8 @@ const NOTCH_LINES = 3;
 const ACTIONS: ReadonlySet<string> = new Set<Action>([
   "launch",
   "releaseDecoy",
+  "releaseChaff",
+  "switchRadar",
   "switchWeapon",
   "lookAtFoe",
   "centerLook",
