@@ -1,6 +1,7 @@
 import { useStore } from "@react-three/fiber";
 import { type FC, useEffect } from "react";
 import { useFloorReflection } from "@/hangar";
+import { firstPicture } from "@/loading/progress";
 import { isHeadset } from "@/quality/isHeadset";
 import { takeGrant } from "./granted";
 import { useHeadset } from "./useHeadset";
@@ -18,6 +19,9 @@ export const Headset: FC = () => {
     const fetchVisit = async (): Promise<void> => {
       try {
         const { HangarVisit } = await import("./HangarVisit");
+
+        // Before it the page would find its own picture black, and give up
+        await firstPicture;
 
         if (signal.aborted) return;
 

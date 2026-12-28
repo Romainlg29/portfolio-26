@@ -17,6 +17,7 @@ import { HangarBoundary } from "./HangarBoundary";
 import { HangarCanvas } from "./HangarCanvas";
 import { isBlank } from "./isBlank";
 import { showHangar } from "./loadingScreen";
+import { noteShown } from "./retry";
 import { Overlay } from "./Overlay";
 
 const Hardpoints = lazy(async () => {
@@ -51,6 +52,7 @@ const showFirstPicture: OnReady = (renderer) => {
     leaveRenderer("The first picture is black", isWebGL(renderer));
   } else {
     welcomeBack();
+    noteShown();
     showHangar();
   }
 };
