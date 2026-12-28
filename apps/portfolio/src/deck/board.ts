@@ -42,7 +42,28 @@ export type PictureName =
   | "lookUpInverted"
   | "lookAsideNormal"
   | "lookAsideInverted"
-  | "center";
+  | "center"
+  | "plugged"
+  | "unplugged"
+  | "battery"
+  | "auxiliary"
+  | "master"
+  | "firstEngine"
+  | "secondEngine"
+  | "bothEngines"
+  | "throttle"
+  | "pointer"
+  | "positionLights"
+  | "beacons"
+  | "landingLights"
+  | "dimmer"
+  | "brighter"
+  | "map"
+  | "shield"
+  | "gauge"
+  | "bulb"
+  | "horizon"
+  | "reset";
 
 /** Something to be pressed. */
 export type BoardKey = {
