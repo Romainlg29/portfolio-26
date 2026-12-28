@@ -24,6 +24,8 @@ const ZONE_PIXELS = 84;
 /** Round the middle, in shares of the shorter side. */
 const LOCATOR = 0.15;
 const THREATS = 0.27;
+/** From the middle of a missile's diamond to its points. */
+const THREAT_PIXELS = 8;
 
 type Place = Pick<Spot, "x" | "y">;
 
@@ -357,7 +359,7 @@ const paintTarget = (
   paintPipper(scope, target, view);
 };
 
-/** A missile that comes: marked where it is, or pointed at. */
+/** A missile that comes: a solid diamond where it is, or pointed at. */
 const paintThreat = (scope: Scope, towards: Vector3): void => {
   scope.spotOf(towards, spot);
   if (!scope.isOnPicture(spot, 24)) {
@@ -367,12 +369,17 @@ const paintThreat = (scope: Scope, towards: Vector3): void => {
   }
 
   const { x, y } = spot;
-  const size = 12 * scope.scale;
+  const size = THREAT_PIXELS * scope.scale;
 
-  scope.line(
-    [x, y - size, x + size, y + size, x - size, y + size, x, y - size],
+  scope.shape(
+    [
+      [x, y - size],
+      [x + size, y],
+      [x, y + size],
+      [x - size, y],
+    ],
     "threat",
-    2.2,
+    { fill: 1 },
   );
 };
 

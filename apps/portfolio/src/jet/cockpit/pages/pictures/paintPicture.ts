@@ -17,7 +17,9 @@ const SIGN_WIDTH = 104;
 
 const SIGNS = { ...settings, ...lights, ...screens };
 
-const PICTURES: Readonly<Record<PictureName, (painter: Painter) => void>> = {
+export const PICTURES: Readonly<
+  Record<PictureName, (painter: Painter) => void>
+> = {
   ...fights,
   ...jets,
   ...others,
