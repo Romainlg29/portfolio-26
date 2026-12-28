@@ -77,7 +77,7 @@ impl Network {
         let mut value = Vec::new();
         let mut next = Vec::new();
 
-        for contact in contacts.chunks_exact(FEATURES).filter(|contact| contact[0] != 0.0) {
+        for contact in contacts.as_chunks::<FEATURES>().0.iter().filter(|contact| contact[0] != 0.0) {
             value.clear();
             value.extend_from_slice(contact);
 
