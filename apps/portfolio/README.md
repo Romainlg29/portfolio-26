@@ -661,10 +661,13 @@ At first it is as below. The mouse's buttons and its wheel are free.
 | Look ahead                | B, or a double click           |                        |
 | Menu                      | Escape                         | Start                  |
 
-On a screen that is touched there are a stick, a lever and buttons, three more
-at the top left for the helmet (DAS, Night, Marks), and a drag
-elsewhere pulls the picture along, up and down as sideways, as in the hangar's
-cockpit.
+On a screen that is touched there are a stick, a lever and keys for the gun,
+missile, chaff, flares and looking at the other jet. All else is behind "More":
+the helmet's views, radar, the other missile, the angle limiter, fullscreen and
+the menu (`MoreDrawer`). A drag elsewhere pulls the picture along, up and down as
+sideways, as in the hangar's cockpit. On a phone's screen the display writes less
+(`Scope.isCompact`): speed, height, the chosen missile, flares and chaff, the
+target and the warnings.
 
 A mouse only looks round (`MouseLook`): a click in a fight gives it to the
 picture (pointer lock), and it then turns the head as it moves, without a button
