@@ -1,4 +1,4 @@
-import { useFrame, useThree } from "@react-three/fiber";
+import { useFrame } from "@react-three/fiber";
 import { type FC, use, useEffect } from "react";
 import type { PerspectiveCamera } from "three";
 import { useQuality } from "@/quality";
@@ -9,7 +9,6 @@ import { useDogfight } from "../combat/useDogfight";
 import type { Theatre } from "../replay/Theatre";
 import { CockpitGlass } from "../glass/CockpitGlass";
 import type { HeadUpDisplay } from "../hud/HeadUpDisplay";
-import { lightScene } from "./AirLight";
 import { FlightReady } from "./FlightReady";
 import { FIRST } from "./frames";
 import { loadStoreShapes } from "./storeShapes";
@@ -70,15 +69,6 @@ const useSeat = (dogfight: Dogfight) =>
     (seat) => seat.free(),
   );
 
-/** Lights the scene, and has the display follow the fight. */
-const useLit = (display: HeadUpDisplay): void => {
-  const scene = useThree((state) => state.scene);
-  const renderer = useThree((state) => state.renderer);
-
-  useEffect(() => lightScene(scene, renderer), [scene, renderer]);
-  useEffect(() => display.connect(), [display]);
-};
-
 /**
  * All that is outside of the two jets, and what turns the fight by a frame.
  * The visitor's jet is always at the middle: it is the world that goes by.
@@ -93,14 +83,14 @@ export const World: FC<WorldProps> = ({
   const shapes = use(loadStoreShapes());
   const { tier } = useQuality();
   const surroundings = useSurroundings(dogfight.rules);
-  const { dome, ground, sea, skies } = surroundings;
+  const { dome, ground, sea, clouds, skies } = surroundings;
   const wisps = useInstance(() => new Wisps(), []);
   const missiles = useMissiles(tier, theatre, shapes);
   const fires = useFires(tier, dogfight, theatre);
   const { particles } = fires;
   const seat = useSeat(dogfight);
 
-  useLit(display);
+  useEffect(() => display.connect(), [display]);
 
   useFrame((state, delta) => {
     const camera = state.camera as PerspectiveCamera;
@@ -118,7 +108,7 @@ export const World: FC<WorldProps> = ({
     const { own } = shown;
 
     (isReplaying ? theatre : seat).place(camera, seconds, delta);
-    followSurroundings(surroundings, own.position, seconds, state);
+    followSurroundings(surroundings, theatre, seconds, state);
     wisps.follow(own);
     fires.advance(seconds, stage === "fight" || isReplaying);
     followMissiles(missiles, shown, seconds, theatre.pace);
@@ -128,10 +118,11 @@ export const World: FC<WorldProps> = ({
   return (
     <>
       <primitive object={dome} />
-      <primitive object={skies.sky.object} />
+      <primitive object={clouds.sky.object} />
       <primitive object={ground} />
       <primitive object={sea} />
-      <primitive object={skies.clouds} />
+      <primitive object={clouds.puffs} />
+      <primitive object={skies} />
       <primitive object={wisps} />
       <primitive object={particles} />
       <primitive object={fires.object} />
@@ -140,11 +131,11 @@ export const World: FC<WorldProps> = ({
       <CockpitGlass
         combat={dogfight.combat}
         theatre={theatre}
-        sky={skies.sky}
+        sky={clouds.sky}
       />
       <FlightReady
         ground={ground}
-        target={skies.sky.target}
+        target={clouds.sky.target}
         onReady={onReady}
       />
     </>

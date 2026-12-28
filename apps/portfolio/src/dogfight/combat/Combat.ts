@@ -12,6 +12,7 @@ import type {
   PilotMessage,
   SeenMissile,
   Side,
+  Sky,
   View,
 } from "../net/messages";
 import { HeadLook } from "./HeadLook";
@@ -72,6 +73,8 @@ export class Combat {
   isPlayground = false;
   /** Which kind of fight it is */
   battle: Battle = "dogfight";
+  /** What it is fought in. The last one stays, until the next is told of */
+  sky: Sky = "day";
   /** The fuel the visitor's jet began with, its tanks too: a full gauge */
   fullFuelKilograms = INTERNAL_FUEL_KILOGRAMS.dogfight;
   /** Targets brought down in the playground */
@@ -174,6 +177,7 @@ export class Combat {
     const beforeSeconds = this._aheadSeconds(share);
 
     this.view = view;
+    this.sky = view.sky;
     this.fullFuelKilograms = Math.max(
       this.fullFuelKilograms,
       view.you.fuelKilograms,

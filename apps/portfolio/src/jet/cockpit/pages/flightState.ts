@@ -54,9 +54,10 @@ const limiterTile = (seat: FlyingSeat): Tile => {
 const HELMET_KEYS: readonly { setting: HelmetSetting; name: string }[] = [
   { setting: "seeThrough", name: "DAS" },
   { setting: "nightView", name: "NIGHT" },
+  { setting: "thermalView", name: "THERMAL" },
   { setting: "helmetMarks", name: "MARKS" },
 ];
-const HELMET_BOX = { x: 508, y: 202, width: 60, height: 18, gap: 6 } as const;
+const HELMET_BOX = { x: 502, y: 202, width: 48, height: 18, gap: 4 } as const;
 
 const helmetTiles = (seat: FlyingSeat): readonly Tile[] => {
   const views = seat.readHelmet();

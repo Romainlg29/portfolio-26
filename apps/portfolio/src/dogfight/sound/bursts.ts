@@ -40,4 +40,11 @@ export const STRIKES: Readonly<Record<SoundName, Strike>> = {
   },
   /** Far off, and dull */
   boom: { bursts: [{ hertz: 100, seconds: 1.8, level: 0.9 }] },
+  /** A crack, where it is near enough, and what rolls after it */
+  thunder: {
+    bursts: [
+      { hertz: 420, seconds: 0.5, level: 0.5 },
+      { hertz: 85, seconds: 3.6, level: 1.3 },
+    ],
+  },
 };

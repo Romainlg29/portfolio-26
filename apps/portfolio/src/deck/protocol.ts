@@ -1,5 +1,5 @@
 import type { Stage, Wish } from "@/dogfight/combat/useDogfight";
-import type { Refusal } from "@/dogfight/net/messages";
+import { type Refusal, SKIES, type Sky } from "@/dogfight/net/messages";
 import type { Board, Heard } from "./board";
 
 /*
@@ -63,9 +63,25 @@ export const readPost = <Said extends HangarMessage | FrameMessage>(
 /** Before what is asked for, where it is not a dogfight. */
 const BVR = "bvr-";
 
+/** Who asks for one of these is asked for its sky as well. */
+export type WishUnderSky = Extract<Wish, { sky?: Sky }>;
+
+/** Whether the sky is the visitor's to choose. For a ranked fight it is drawn. */
+export const hasSky = (wish: Wish): wish is WishUnderSky =>
+  wish.type !== "queue" && wish.type !== "join";
+
+/** Before all of it, where it is not flown on a clear day: `night-bvr-ace`. */
+const writeSky = (sky: Sky | undefined): string =>
+  sky === undefined || sky === "day" ? "" : `${sky}-`;
+
 /** A wish as an address can carry it: an invitation's code is not carried. */
 export const writeWish = (wish: Wish): string | null => {
   if (wish.type === "join") return null;
+
+  return `${hasSky(wish) ? writeSky(wish.sky) : ""}${writeFight(wish)}`;
+};
+
+const writeFight = (wish: Exclude<Wish, { type: "join" }>): string => {
   if (wish.type === "playground") return wish.drill;
 
   const word = wish.type === "train" ? wish.skill : wish.type;
@@ -73,7 +89,7 @@ export const writeWish = (wish: Wish): string | null => {
   return wish.battle === "bvr" ? `${BVR}${word}` : word;
 };
 
-const readDogfight = (word: string | null): Wish | null => {
+const readDogfight = (word: string): Wish | null => {
   if (word === "queue" || word === "host") return { type: word };
   if (word === "rookie" || word === "veteran" || word === "ace") {
     return { type: "train", skill: word };
@@ -86,7 +102,19 @@ const readDogfight = (word: string | null): Wish | null => {
 };
 
 export const readWish = (word: string | null): Wish | null => {
-  if (word === null || !word.startsWith(BVR)) return readDogfight(word);
+  if (word === null) return null;
+
+  const sky = SKIES.find((name) => word.startsWith(`${name}-`));
+
+  if (sky === undefined) return readFight(word);
+
+  const wish = readFight(word.slice(sky.length + 1));
+
+  return wish && hasSky(wish) ? { ...wish, sky } : null;
+};
+
+const readFight = (word: string): Wish | null => {
+  if (!word.startsWith(BVR)) return readDogfight(word);
 
   const wish = readDogfight(word.slice(BVR.length));
 

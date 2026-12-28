@@ -20,8 +20,9 @@ import {
   vec3,
 } from "three/tsl";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
-import { sunLight, throughAir } from "./air";
+import { skyLight, throughAir, whiteLight } from "./air";
 import { addNumbers, createQuads } from "./quads";
+import { asWorn } from "./sight";
 
 const NUMBERS = 4;
 /** How long the foam stays. */
@@ -221,8 +222,14 @@ export class Wake extends Mesh<InstancedBufferGeometry, MeshBasicNodeMaterial> {
     const cloth = foam.add(pressed.mul(foam.oneMinus())).toVar();
     const begins = smoothstep(0, 0.02, share);
 
-    this.material.colorNode = throughAir(
-      mix(PRESSED, sunLight.mul(FOAM_LIGHT), foam.div(max(cloth, float(1e-3)))),
+    this.material.colorNode = asWorn(
+      throughAir(
+        mix(
+          PRESSED.mul(skyLight),
+          whiteLight.mul(FOAM_LIGHT),
+          foam.div(max(cloth, float(1e-3))),
+        ),
+      ),
     );
     this.material.opacityNode = cloth.mul(begins);
   }

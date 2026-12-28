@@ -18,10 +18,11 @@ import {
   vec3,
 } from "three/tsl";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { sunLight } from "./air";
+import { whiteLight } from "./air";
 import { createPuffTexture } from "./puffTexture";
 import { addNumbers, createQuads } from "./quads";
 import { createShares } from "./random";
+import { asWorn } from "./sight";
 
 const COUNT = 44;
 /** They come again after so many metres, faded out by half of it. */
@@ -114,7 +115,7 @@ export class Wisps extends Mesh<
     this.material.positionNode = center
       .add(this._along.mul(corner.x).mul(place.w).mul(STRETCH))
       .add(aside.mul(corner.y).mul(place.w));
-    this.material.colorNode = sunLight.mul(1.15);
+    this.material.colorNode = asWorn(whiteLight.mul(1.15));
     this.material.opacityNode = texture(
       this._texture,
       varying(corner).mul(0.5).add(0.5),

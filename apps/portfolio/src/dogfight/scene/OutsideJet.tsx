@@ -35,9 +35,11 @@ import {
 } from "../combat/parts";
 import type { ShownJet } from "../combat/ShownFight";
 import type { Theatre } from "../replay/Theatre";
+import { OUTSIDE_JET } from "./compileHelmet";
 import { createFlight, writeFlight } from "./airspeed";
 import { loadOutsideJet } from "./breakableJet";
 import { Flares } from "./Flares";
+import { HeatGlint } from "./HeatGlint";
 import { HighTrails } from "./HighTrails";
 import { AT_ONCE } from "./frames";
 import { NOZZLES } from "./nozzles";
@@ -46,6 +48,7 @@ import { Reheat } from "./Reheat";
 import { loadStoreShapes } from "./storeShapes";
 import { ShownWings } from "./ShownWings";
 import { testFlames } from "./testFlames";
+import { useHeat } from "./useHeat";
 import { WingVapour } from "./WingVapour";
 
 const OPEN = { ...SHUT, isBayOpen: true };
@@ -205,9 +208,14 @@ export const OutsideJet: FC<OutsideJetProps> = ({ combat, theatre, who }) => {
     stores.show(jet);
   }, AT_ONCE);
 
+  useHeat(
+    group,
+    useCallback(() => theatre.shown[who].throttle, [theatre, who]),
+  );
+
   return (
     <>
-      <group ref={group} visible={false}>
+      <group ref={group} name={OUTSIDE_JET} visible={false}>
         <Airframe object={object} animations={model.animations} flight={flight}>
           <primitive object={object} />
           <FlightControls throttles={throttles} />
@@ -224,6 +232,7 @@ export const OutsideJet: FC<OutsideJetProps> = ({ combat, theatre, who }) => {
           object={object}
         />
       </group>
+      <HeatGlint theatre={theatre} who={who} />
       <Flares theatre={theatre} combat={combat} who={who} flight={flight} />
     </>
   );

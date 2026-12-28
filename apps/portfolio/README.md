@@ -520,6 +520,7 @@ README has the protocol.
 | `ground`  | The land: its triangles, its shadows and its colours                       |
 | `replay`  | The last seconds of a fight, recorded and shown again from outside         |
 | `scene`   | Sky, sea, jets, missiles, and what they leave in the air                   |
+| `sky`     | Night and storm: the air by the hour and the height, rain, lightning       |
 | `clouds`  | earthkit's clouds, drawn without an earthkit globe                         |
 | `glass`   | The sun's glare and a cloud's drops on the canopy                          |
 | `hud`     | The helmet's display, its cautions, and what the load does to the eyes     |
@@ -536,12 +537,25 @@ README has the protocol.
   (`Scope.keepClear`), but for a warning that will not wait. It marks what the
   sensors have (`readSituation`) and makes up no range for a track that only its
   direction is known of.
-- The helmet has three views (`useHelmet`), put on anew for each fight: its marks
+- The helmet has four views (`useHelmet`), put on anew for each fight: its marks
   on tracks, seeing through the jet (the jet fades to a ghost, `ghost.ts`, the
-  screens stay) and a night view, which shows what is outside as an infrared
-  camera would (`CloudView`, and in a headset `NightSight`). Each has a tile on
-  the wide screen, a key, a hold on the controller and a button on a touched
-  screen.
+  screens stay), a night view and a thermal one, of which only one is on at a time.
+  Each has a tile on the wide screen, a key and a button on a touched screen. On a
+  controller one hold goes from the bare eyes to night, thermal, and back.
+- The night view gathers what light there is, and the thermal one shows what is
+  warm, by day as by night (`scene/sight.ts`). Both are a part of how the picture is
+  turned to the screen's colours, so they take in flames, smoke and rain too, and
+  leave out what is nearer than `OWN_METERS`: the pilot's own cockpit. Another jet is
+  drawn by how warm its parts are (`HeatMaterial`), and is a hot point where it is
+  too far off for its shape (`HeatGlint`), unless a storm's cloud is between.
+- A fight has one of four skies (`crates/README.md`, "Four skies"). `Skies` has it all
+  follow from the fight's own clock and the height of the eye. `writeAir` says what
+  the air is like there, and `scene/air.ts` hands it to every shader. The full moon
+  stands where the sun does, as the land's shadows are worked out for that way once.
+- A storm's clouds are two sheets with haze between (`StormDeck`), on every device
+  alike: earthkit draws none meanwhile. The `Lightning` is the same for both pilots,
+  flashes twice at most in six seconds, and is left out with the rain for who asked
+  for less motion. Its `Thunder` takes its time to the ear.
 - The launch zone beside the target goes from the least to the most range of a
   lock, on a scale that stays the same for each missile. How far the missile gets
   as both jets fly just now is said in a word instead (`LaunchReach`, by the
@@ -660,7 +674,8 @@ README has the protocol.
   `Board`, and is told which key was pressed or what was typed. So a page of the
   menu is written once, in `board/pages`.
 - A fight is chosen one question at a time (`deck/fightSteps.ts`): against whom, how,
-  and which battle, each with two to four cards. The last answer starts it. The hangar
+  which battle and under what sky, each with two to four cards. The last answer starts
+  it. For a ranked fight the sky is not asked, as the server draws it. The hangar
   asks the same questions before its frame is there. `useStep` keeps how far one is in
   each document, and `hearHello` hands it to a frame that opens, with a key that was
   pressed too early.
@@ -683,7 +698,8 @@ README has the protocol.
   shown over the hangar, at once. The two talk by `deck/protocol.ts` only. The page says `ready` to the
   server once it is shown, and a picture out of sight draws nothing. A phone or a
   headset has no memory for both: it goes to the page itself, and carries what was
-  asked for in the address (`?wish=`, with `bvr-` before it for BVR).
+  asked for in the address (`?wish=`, with `bvr-` before it for BVR, and before that
+  `night-`, `storm-` or `nightStorm-`).
 - Training is a whole fight in the page (`TrainingLine`): no server is needed. The playground
   is flown the same way, with a target that never shoots, or none (`crates/README.md`).
 - `Notices` subscribes the browser, which keeps it, and tells the server at each
@@ -722,6 +738,7 @@ At first it is as below. The mouse's buttons and its wheel are free.
 | Other missile             | Z                              | Right stick pressed, ↑ |
 | See through the jet       | U                              | ↑, held                |
 | Night view                | N                              | ←, held                |
+| Thermal view              | Alt and N                      | ←, held once more      |
 | Helmet marks              | I                              | →, held                |
 | Lock, by the helmet       | P or the middle button         | Right stick, a tap     |
 | Look at the other jet     | V                              | Y                      |
@@ -762,7 +779,7 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 | Other missile                   | B                                                        |
 | Flares, and chaff               | X; held, chaff too                                       |
 | See through the jet             | B, held                                                  |
-| Night view                      | Right stick pressed, held                                |
+| Night view, then thermal        | Right stick pressed, held                                |
 | Helmet marks                    | Left stick pressed, held                                 |
 | Radar on or silent              | Y, held                                                  |
 | Angle limiter off and on        | Left stick pressed                                       |
@@ -801,7 +818,7 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
   floats, where three takes 24 bit whole numbers. Without both the land flickers.
 - `VrVisor` is the same head-up display (`HeadUpDisplay.wear`), hung 80 m ahead of
   the head, so that both eyes read it without looking near. `Blackout` darkens the
-  rim under load. The pause menu sets the helmet's three views.
+  rim under load. The pause menu sets the helmet's four views.
 - `MissilePicture` shows the view from behind the visitor's missile on a small
   picture that hangs left of the nose, as a camera that flies about would make its
   wearer sick (`Combat.ridden` is null in a headset). It draws the world once
@@ -811,7 +828,8 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
   not draw through. `NightSight` is a sphere round the head at the distance past
   which all is outside (`OWN_METERS`), drawn after the world, tested against its
   depth and multiplied over it: one draw, and no copy of the picture. It tints the
-  world green, and does not darken the sky as the page's infrared picture does.
+  world green, and brighter by night, and does not darken the sky as the page's
+  does. For the thermal view what draws the world turns grey by itself (`asWorn`).
 - The menu is on the wide screen in a headset too, written larger (`WORN_ROOM`), with
   the controllers' buttons in place of the keyboard's and without what needs the page.
   `Pointers` presses its keys from any distance, and the visor is hidden meanwhile.

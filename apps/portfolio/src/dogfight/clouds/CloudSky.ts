@@ -5,6 +5,8 @@ import { Matrix4, PerspectiveCamera, type Object3D, type Vector3 } from "three";
 import type { Node, WebGPURenderer } from "three/webgpu";
 import { SUN_DIRECTION } from "../scene/air";
 import { SeaFrame } from "../scene/seaFrame";
+import { isStormy } from "../sky/airOf";
+import type { Sky } from "../net/messages";
 import { createCloudAir } from "./cloudAir";
 import { CloudProbe } from "./CloudProbe";
 
@@ -36,6 +38,19 @@ const FLAT_WEATHER = {
   cloudSizeMeters: 900,
   densityScale: 0.04,
 } as const;
+/**
+ * Under a storm and over it `StormDeck` is all the cloud there is: it costs a
+ * fraction of a deck with a volume, and hides the same from everybody.
+ */
+const NONE = { ...WEATHER, coverage: 0, densityScale: 0 } as const;
+
+/** @param isFlat Whether earthkit draws no volume */
+const weatherOf = (sky: Sky, isFlat: boolean) => {
+  if (isStormy(sky)) return NONE;
+
+  return isFlat ? FLAT_WEATHER : WEATHER;
+};
+
 /** How often it is looked whether earthkit gave the volume up, or took it back. */
 const LOOKS_EVERY_SECONDS = 0.5;
 
@@ -66,6 +81,7 @@ export class CloudSky {
   protected readonly _leaving: (() => void)[] = [];
   protected readonly _sun = SUN_DIRECTION.clone();
   protected _isFlat = false;
+  protected _sky: Sky = "day";
   protected _untilLook = 0;
   protected _build: Build | null = null;
   /** What the plugin is told of each frame, written over for each */
@@ -121,6 +137,14 @@ export class CloudSky {
     );
   }
 
+  /** Has the clouds be those of a sky, from now on. */
+  show(sky: Sky): void {
+    if (sky === this._sky) return;
+
+    this._sky = sky;
+    this._clouds.setSettings(weatherOf(sky, this._isFlat));
+  }
+
   /**
    * Moves the camera to where the eye is, and the clouds on with the wind.
    * @hot
@@ -154,7 +178,7 @@ export class CloudSky {
 
     this._isFlat = isFlat;
     // Numbers for the same shader: nothing is made anew
-    this._clouds.setSettings(isFlat ? FLAT_WEATHER : WEATHER);
+    this._clouds.setSettings(weatherOf(this._sky, isFlat));
   }
 
   /** @hot */

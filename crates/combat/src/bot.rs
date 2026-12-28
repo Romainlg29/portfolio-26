@@ -448,15 +448,16 @@ mod tests {
     use super::*;
     use crate::fight::{Outcome, STEPS_PER_SECOND};
     use crate::sensors::Sight;
+    use crate::sky::Sky;
     use glam::Quat;
     use std::collections::BTreeMap;
 
     fn play(skills: [Skill; 2], seed: u64) -> (Outcome, u32) {
-        play_in(Battle::Dogfight, skills, seed)
+        play_in(Battle::Dogfight, Sky::Day, skills, seed)
     }
 
-    fn play_in(battle: Battle, skills: [Skill; 2], seed: u64) -> (Outcome, u32) {
-        let mut fight = Fight::of(battle, Default::default(), seed);
+    fn play_in(battle: Battle, sky: Sky, skills: [Skill; 2], seed: u64) -> (Outcome, u32) {
+        let mut fight = Fight::of(battle, Default::default(), seed).under(sky);
         let mut bots =
             [Bot::new(Side::One, skills[0], seed * 2), Bot::new(Side::Two, skills[1], seed * 2 + 1)];
 
@@ -501,7 +502,7 @@ mod tests {
             let is_swapped = seed % 2 == 1;
             let skills = if is_swapped { [Skill::Rookie, Skill::Ace] } else { [Skill::Ace, Skill::Rookie] };
             let ace = if is_swapped { Side::Two } else { Side::One };
-            let (outcome, length) = play_in(Battle::Bvr, skills, seed);
+            let (outcome, length) = play_in(Battle::Bvr, Sky::Day, skills, seed);
             *endings.entry(format!("{:?}", outcome.ending)).or_insert(0) += 1;
             seconds.push(length);
 
@@ -514,6 +515,26 @@ mod tests {
         println!("ace {}, rookie {}, {endings:?}, {seconds:?}", wins[0], wins[1]);
         assert!(wins[0] > wins[1] * 2, "{wins:?}");
         assert!(endings.get("ShotDown").is_some_and(|times| *times > 25), "{endings:?}");
+    }
+
+    #[test]
+    fn fights_under_every_sky() {
+        for battle in [Battle::Dogfight, Battle::Bvr] {
+            for sky in [Sky::Night, Sky::Storm, Sky::NightStorm] {
+                let mut endings = BTreeMap::new();
+
+                for seed in 0..16 {
+                    let (outcome, _) = play_in(battle, sky, [Skill::Veteran, Skill::Ace], seed);
+                    *endings.entry(format!("{:?}", outcome.ending)).or_insert(0) += 1;
+                }
+
+                println!("{battle:?} {sky:?}: {endings:?}");
+                assert!(
+                    endings.get("ShotDown").is_some_and(|times| *times >= 8),
+                    "{battle:?} {sky:?}: {endings:?}"
+                );
+            }
+        }
     }
 
     #[test]

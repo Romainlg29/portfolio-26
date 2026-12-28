@@ -26,7 +26,7 @@ const CONTROLLERS: Readonly<Record<Section, readonly BoardEntry[]>> = {
   ],
   view: [
     { name: "Centre the view", value: "Right stick pressed" },
-    { name: "Night view", value: "The same, held" },
+    { name: "Night, then thermal", value: "The same, held" },
     { name: "See through the jet", value: "B, held" },
     { name: "Helmet marks", value: "Left stick, held" },
   ],

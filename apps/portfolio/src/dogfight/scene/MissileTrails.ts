@@ -4,7 +4,7 @@ import { Group, Object3D } from "three";
 import type { ShownFight, ShownMissile } from "../combat/ShownFight";
 import { solidScene } from "../clouds/solidScene";
 import { isInVr } from "../vr/useVr";
-import { airLight } from "./AirLight";
+import { keepLit } from "./AirLight";
 import type { Amounts } from "./amounts";
 import { MISSILES } from "./MissileBodies";
 import { motorOf } from "./motorBurn";
@@ -37,6 +37,7 @@ type Burning = {
  */
 export class MissileTrails extends Group {
   protected readonly _smoke: MissileSmoke;
+  protected readonly _stopLight: () => void;
   protected readonly _burning = new Map<number, Burning>();
 
   /** @param flight The air they fly in */
@@ -52,8 +53,8 @@ export class MissileTrails extends Group {
       turbulenceSquareMetersPerCubicSecond: TURBULENCE,
       flight,
       backdrop: solidScene,
-      ...airLight,
     });
+    this._stopLight = keepLit(this._smoke);
     this._smoke.mesh.visible = false;
   }
 
@@ -99,6 +100,7 @@ export class MissileTrails extends Group {
 
   /** Frees the graphics card of it. */
   free(): void {
+    this._stopLight();
     this._smoke.dispose();
   }
 

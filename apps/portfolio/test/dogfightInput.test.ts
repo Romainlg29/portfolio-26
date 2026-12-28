@@ -195,7 +195,7 @@ describe("a controller", () => {
     hold(12, 2);
     hold(14, 1);
     hold(15, 1);
-    expect(actions).toEqual(["seeThrough", "nightView", "helmetMarks"]);
+    expect(actions).toEqual(["seeThrough", "nextCamera", "helmetMarks"]);
   });
 
   it("locks by a tap on the right stick, and not by a zoom held", () => {

@@ -224,7 +224,7 @@ describe("a key of the dogfight's menu", () => {
     pressKey(dogfight, "ask-ace");
     expect(asked).toEqual([]);
 
-    pressKey(dogfight, "step-ace");
+    pressKey(dogfight, "step-sky-ace");
     pressKey(dogfight, "ask-ace");
     pressKey(dogfight, "go-on");
     expect(asked).toEqual([{ type: "train", skill: "ace" }]);
@@ -239,8 +239,11 @@ describe("a key of the dogfight's menu", () => {
   it("moves on by a step at once, and not while one flies", () => {
     pressKey(dogfight, "step-ace");
     expect(useStep.getState().step).toBe("ace");
-    pressKey(dogfight, "ask-bvr-ace");
-    expect(asked).toEqual([{ type: "train", skill: "ace", battle: "bvr" }]);
+    pressKey(dogfight, "step-sky-bvr-ace");
+    pressKey(dogfight, "ask-night-bvr-ace");
+    expect(asked).toEqual([
+      { type: "train", skill: "ace", battle: "bvr", sky: "night" },
+    ]);
     expect(useStep.getState().step).toBe("home");
 
     useDogfight.setState({ stage: "fight" });
@@ -259,7 +262,7 @@ describe("the questions on the way to a fight", () => {
     return keys.flatMap(({ id }) => {
       const next = stepOn(id);
 
-      if (next) return wishesFrom(next);
+      if (next !== null) return wishesFrom(next);
 
       return [id === "join" ? id : JSON.stringify(wishOn(id))];
     });
@@ -268,9 +271,10 @@ describe("the questions on the way to a fight", () => {
   it("lead to every fight there is, and to each only once", () => {
     const wishes = wishesFrom("home");
 
-    // Two battles against five, three drills, and a friend's code
-    expect(new Set(wishes).size).toBe(14);
-    expect(wishes).toHaveLength(14);
+    // Two battles against four and three drills, each under four skies, two
+    // ranked battles, whose sky is drawn, and a friend's code
+    expect(new Set(wishes).size).toBe(47);
+    expect(wishes).toHaveLength(47);
     expect(wishes).not.toContain("null");
   });
 

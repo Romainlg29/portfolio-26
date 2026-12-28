@@ -5,6 +5,7 @@ use crate::ground::Ground;
 use crate::loadout::MissileKind;
 use crate::missile::Missile;
 use crate::sensors::{LockSensor, Sight, is_within, sees_missile, tuning};
+use crate::sky::Sky;
 use crate::view::{round, rounded, rounded_vector};
 use glam::Vec3;
 use libm::{atan2f, roundf};
@@ -146,13 +147,14 @@ pub(crate) fn picture(
     missiles: &[Missile],
     is_in_clear: bool,
     ground: &Ground,
+    sky: Sky,
 ) -> Picture {
     let tracks: Vec<Track> = track(side.other() as u32, you, foe).into_iter().collect();
     let is_locking = you.lock > 0.0 || you.is_helmet_locked;
     let in_sight: Vec<&Missile> = missiles
         .iter()
         .filter(|missile| missile.by != side)
-        .filter(|missile| sees_missile(you.jet.position, missile.position, missile.is_burning(), ground))
+        .filter(|missile| sees_missile(you.jet.position, missile.position, missile.is_burning(), ground, sky))
         .collect();
 
     Picture {

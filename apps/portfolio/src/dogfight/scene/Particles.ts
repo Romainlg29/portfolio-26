@@ -29,13 +29,17 @@ import {
   vec3,
 } from "three/tsl";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { hazeShare } from "./air";
+import { hazeShare, whiteLight } from "./air";
 import { createPuffTexture } from "./puffTexture";
 import { addNumbers, createQuads } from "./quads";
+import { CLEAR_DAY } from "../sky/airOf";
+import { asWorn } from "./sight";
 
 const NUMBERS = 4;
 /** Radians by where one begins: enough for two side by side to differ. */
 const TURNS_BY_METER = 2.4;
+/** What of its colour smoke has in this light: they are those of a clear day. */
+const dayShare = whiteLight.div(vec3(...CLEAR_DAY.white));
 
 /** What a kind of particle is like. It never changes once it is in the air. */
 export type ParticleKind = {
@@ -207,7 +211,9 @@ export class Particles extends Mesh<
       .mul(left.mul(4).saturate())
       .mul(mix(hazeShare().oneMinus(), float(1), glow));
 
-    this.material.colorNode = tint.xyz.mul(thickness);
+    this.material.colorNode = asWorn(
+      tint.xyz.mul(mix(dayShare, vec3(1), glow)),
+    ).mul(thickness);
     this.material.opacityNode = thickness.mul(glow.oneMinus());
   }
 }

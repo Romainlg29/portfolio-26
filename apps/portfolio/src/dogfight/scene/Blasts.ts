@@ -4,7 +4,7 @@ import type { QualityTier } from "@/quality";
 import { isHeadset } from "@/quality/isHeadset";
 import { solidScene } from "../clouds/solidScene";
 import { isInVr } from "../vr/useVr";
-import { airLight } from "./AirLight";
+import { keepLit } from "./AirLight";
 import { particleKinds } from "./kinds";
 import type { Particles } from "./Particles";
 import { scatter } from "./scatter";
@@ -26,6 +26,7 @@ export class Blasts {
   readonly object: Object3D;
 
   protected readonly _explosions: Explosions;
+  protected readonly _stopLight: () => void;
   protected readonly _particles: Particles;
 
   constructor(particles: Particles, tier: QualityTier) {
@@ -37,8 +38,8 @@ export class Blasts {
       smokeSeconds: SMOKE_SECONDS,
       // On its flat page a headset has no other depth to hide them by
       backdrop: isHeadset() ? solidScene : undefined,
-      ...airLight,
     });
+    this._stopLight = keepLit(this._explosions);
     this.object = this._explosions.group;
   }
 
@@ -73,6 +74,7 @@ export class Blasts {
   }
 
   free(): void {
+    this._stopLight();
     this._explosions.dispose();
   }
 

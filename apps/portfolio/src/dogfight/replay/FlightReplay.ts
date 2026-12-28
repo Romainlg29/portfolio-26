@@ -4,7 +4,7 @@ import { readHeader } from "../flights/readHeader";
 import { scoreOf } from "../flights/scoreOf";
 import type { ListedFlight } from "../flights/flight";
 import type { Rules } from "../flight/Rules";
-import type { Side } from "../net/messages";
+import type { Side, Sky } from "../net/messages";
 import type { ChasedMissile } from "../scene/MissileCamera";
 import { FlightFrame, isSameJet, loadBetween } from "./FlightFrame";
 import { FilmLabels } from "./FilmLabels";
@@ -82,6 +82,16 @@ export class FlightReplay extends ReplayedFight implements Filmed {
   /** The visitor's, in the fight that is shown. */
   get side(): Side {
     return this._side;
+  }
+
+  /** What the flight was flown in. */
+  get sky(): Sky {
+    return this._before.sky;
+  }
+
+  /** Where it is by the clock of the flight. */
+  get skySeconds(): number {
+    return this._startSeconds + this._seconds;
   }
 
   /** The one that is only chased, if that is what was chosen. */

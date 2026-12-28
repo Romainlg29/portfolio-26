@@ -182,8 +182,12 @@ export class HeadUpDisplay {
 
   /** Says what the helmet adds to the eyes: the world is not as it seems. */
   protected _paintModes(scope: Scope): void {
-    const { isSeeThrough, isNightView } = useHelmet.getState();
-    const modes = [isSeeThrough && "DAS", isNightView && "NIGHT"]
+    const { isSeeThrough, isNightView, isThermalView } = useHelmet.getState();
+    const modes = [
+      isSeeThrough && "DAS",
+      isNightView && "NIGHT",
+      isThermalView && "THERMAL",
+    ]
       .filter(Boolean)
       .join("  ");
 

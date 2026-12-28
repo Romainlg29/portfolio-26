@@ -23,5 +23,6 @@ mod rcs;
 pub mod reach;
 pub mod recording;
 mod sensors;
+pub mod sky;
 mod tanks;
 pub mod view;

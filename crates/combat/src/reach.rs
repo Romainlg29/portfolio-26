@@ -196,6 +196,7 @@ mod tests {
     use super::*;
     use crate::ground::Ground;
     use crate::missile::Fate;
+    use crate::sky::Sky;
 
     const COMES: Vec3 = Vec3::Z;
     const CROSSES: Vec3 = Vec3::X;
@@ -245,7 +246,7 @@ mod tests {
             seen.position = target.position;
             seen.velocity = target.velocity;
 
-            match missile.step(&seen, true, Ground::get(), STEP) {
+            match missile.step(&seen, true, Ground::get(), Sky::Day, STEP) {
                 Fate::Flies => {}
                 Fate::Hits(_) => return true,
                 Fate::Ends => return false,

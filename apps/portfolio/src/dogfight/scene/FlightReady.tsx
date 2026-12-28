@@ -4,7 +4,7 @@ import type { Object3D, RenderTarget } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { compilePasses } from "@/scene/rehearse";
 import type { Ground } from "../ground";
-import { compileGhost } from "./compileGhost";
+import { compileHelmet } from "./compileHelmet";
 
 /**
  * Flames, contrails, blasts, the smoke of missiles, and the glare of flares, read how far off the picture behind them is.
@@ -64,7 +64,7 @@ export const FlightReady: FC<{
         isAll: true,
         isLeftOut: isFlame,
       });
-      await compileGhost(renderer, scene, camera);
+      await compileHelmet(renderer, scene, { camera, solid: target });
     };
 
     void compile().finally(() => {

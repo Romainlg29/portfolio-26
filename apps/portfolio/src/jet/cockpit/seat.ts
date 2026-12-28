@@ -29,7 +29,11 @@ export type Arms = {
 export type RadarMode = "off" | "search" | "track" | "broken";
 
 /** What the pilot's helmet can be set to show: each is on or off. */
-export type HelmetSetting = "helmetMarks" | "seeThrough" | "nightView";
+export type HelmetSetting =
+  | "helmetMarks"
+  | "seeThrough"
+  | "nightView"
+  | "thermalView";
 
 /** What a hand in the cockpit has the jet, or the helmet, do. */
 export type SeatAction =

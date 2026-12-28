@@ -28,7 +28,7 @@ const ACTIONS: readonly Button[] = [
   { button: ZOOM, action: "lock", isTap: true },
   { button: 12, action: "switchWeapon", held: "seeThrough" },
   { button: 13, action: "releaseChaff" },
-  { button: 14, action: "nextPage", held: "nightView" },
+  { button: 14, action: "nextPage", held: "nextCamera" },
   { button: 15, action: "switchRadar", held: "helmetMarks" },
 ];
 const AXES = { roll: 0, pitch: 1, lookRight: 2, lookUp: 3 } as const;

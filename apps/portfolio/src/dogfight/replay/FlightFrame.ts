@@ -4,6 +4,7 @@ import type { Rules } from "../flight/Rules";
 import {
   type FightEvent,
   type Side,
+  type Sky,
   trainingReport,
   type View,
 } from "../net/messages";
@@ -50,6 +51,7 @@ const writeJet = (
 /** One moment of a recorded flight, read from the rules. */
 export class FlightFrame extends RecordedFrame {
   step = 0;
+  sky: Sky = "day";
   events: readonly FightEvent[] = [];
   /** Those of the missiles that the visitor launched */
   readonly ownMissiles = new Set<number>();
@@ -66,9 +68,10 @@ export class FlightFrame extends RecordedFrame {
 
     if (!success) return false;
 
-    const { you, foe, missiles, step } = data.view;
+    const { you, foe, missiles, step, sky } = data.view;
 
     this.step = step;
+    this.sky = sky;
     this.seconds = step / STEPS_PER_SECOND;
     this.events = data.events;
     this.end = data.end;

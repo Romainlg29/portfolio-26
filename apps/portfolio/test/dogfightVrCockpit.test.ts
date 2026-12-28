@@ -12,7 +12,7 @@ import {
   Vector3,
 } from "three";
 import { describe, expect, it, vi } from "vitest";
-import { OWN_METERS } from "@/dogfight/clouds/cloudView";
+import { OWN_METERS } from "@/dogfight/scene/sight";
 import type { HeadLook } from "@/dogfight/combat/HeadLook";
 import { SeatHand } from "@/dogfight/seat/SeatHand";
 import { NightSight } from "@/dogfight/vr/NightSight";

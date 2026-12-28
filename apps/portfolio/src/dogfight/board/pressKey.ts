@@ -20,7 +20,7 @@ export const pressKey = (dogfight: Dogfight, id: string): void => {
   const step = stepOn(id);
 
   // The hangar can be ahead of this page, which then has no such key yet
-  if (step) {
+  if (step !== null) {
     if (useDogfight.getState().stage !== "lobby") return;
 
     openPage("fight");

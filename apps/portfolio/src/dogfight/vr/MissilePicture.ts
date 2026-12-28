@@ -24,7 +24,7 @@ import { useHelmet } from "../hud/useHelmet";
 import { PILOT_JET } from "../scene/ghost";
 import { MissileCamera, WIDE_DEGREES } from "../scene/MissileCamera";
 import { SkyDome } from "../scene/SkyDome";
-import { PHOSPHOR } from "./NightSight";
+import { nightTint } from "./NightSight";
 import { ORDER, OVER_ALL } from "./overlay";
 import { useVr } from "./useVr";
 
@@ -191,9 +191,7 @@ export class MissilePicture extends Group {
     this._drawnAt = milliseconds;
     this._chase.watch(this._eye, watched, combat.own.position, seconds);
     this._render(renderer, scene);
-    this._screen.material.color.set(
-      useHelmet.getState().isNightView ? PHOSPHOR : 0xffffff,
-    );
+    this._tint();
     this._scope.begin(this._eye, PIXEL_RATIO);
     this._frame();
     this._write(watched);
@@ -209,6 +207,14 @@ export class MissilePicture extends Group {
     this._screen.material.dispose();
     this._words.geometry.dispose();
     this._words.material.dispose();
+  }
+
+  /** The night view's tint, as `NightSight` has it round the picture. */
+  protected _tint(): void {
+    const { color } = this._screen.material;
+
+    if (useHelmet.getState().isNightView) nightTint(color);
+    else color.set(0xffffff);
   }
 
   protected _write(watched: Watched): void {

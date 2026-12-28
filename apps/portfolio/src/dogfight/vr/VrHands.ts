@@ -1,7 +1,7 @@
 import { Quaternion } from "three";
 import type { Combat } from "../combat/Combat";
 import { isFlying } from "../combat/useDogfight";
-import { toggleHelmet } from "../hud/useHelmet";
+import { nextCamera, toggleHelmet } from "../hud/useHelmet";
 import type { HelmetSetting } from "@/jet/cockpit/seat";
 import { hasBoard } from "@/jet/cockpit/boardOnScreen";
 import { shapeStick } from "../input/Controller";
@@ -41,6 +41,7 @@ type HeldAction =
   | JetAction
   | HelmetSetting
   | "switchRadar"
+  | "nextCamera"
   | "openMenu"
   | "touch"
   | "touchHeld"
@@ -83,7 +84,7 @@ const PRESSES: readonly Press[] = [
     action: "switchWeapon",
     held: "seeThrough",
   },
-  { side: "right", button: STICK, action: "centerLook", held: "nightView" },
+  { side: "right", button: STICK, action: "centerLook", held: "nextCamera" },
   {
     side: "left",
     button: TRIGGER,
@@ -404,9 +405,11 @@ export class VrHands implements InputDevice {
       // Guards and the handle of the seat: never by the hand that shoots
       if (side === "left") onTouch(side, true);
     } else if (action === "showMissile") this._options.onShowMissile();
+    else if (action === "nextCamera") toggleHelmet(nextCamera());
     else if (
       action === "seeThrough" ||
       action === "nightView" ||
+      action === "thermalView" ||
       action === "helmetMarks"
     ) {
       toggleHelmet(action);
