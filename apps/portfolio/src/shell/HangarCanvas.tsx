@@ -7,6 +7,8 @@ import {
 import { type FC, type ReactNode, useEffect, useRef } from "react";
 import { Group } from "three";
 import type { WebGPURenderer } from "three/webgpu";
+import { clickAsPressed } from "@/access/headsetClicks";
+import { isHeadset } from "@/quality/isHeadset";
 import { HangarBoundary } from "./HangarBoundary";
 import { leaveBrokenHangar } from "./view";
 
@@ -55,12 +57,14 @@ const startScene = (
       (await store).getState().setSize(width, height, top, left);
     }
   };
+  const stopClicks = isHeadset() ? clickAsPressed(canvas, place) : null;
   const observer = new ResizeObserver(() => void fit());
 
   observer.observe(place);
   store.then((state) => state.subscribe(tellError)).catch(leaveBrokenHangar);
 
   return () => {
+    stopClicks?.();
     observer.disconnect();
     root.unmount();
   };
