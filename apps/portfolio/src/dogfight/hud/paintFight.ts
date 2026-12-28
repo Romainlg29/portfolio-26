@@ -1,4 +1,5 @@
 import { MathUtils, Vector3 } from "three";
+import { countLeft } from "@/jet/hardpoints";
 import type { Combat } from "../combat/Combat";
 import { isFireHeld } from "../combat/isFireHeld";
 import type { View } from "../net/messages";
@@ -269,10 +270,6 @@ const paintZone = (
   );
 };
 
-/** How many of the chosen missile are left. */
-const countOf = ({ stores, weapon }: View["you"]): number =>
-  Object.values(stores).filter((store) => store === weapon).length;
-
 /** Under the mark: who has the jet, and how far it is when that is known. */
 const paintFigures = (
   scope: Scope,
@@ -310,7 +307,7 @@ const paintTarget = (
 ): void => {
   const { you } = view;
   const { towards, ageSeconds } = target;
-  const isArmed = countOf(you) > 0 && ageSeconds < 1;
+  const isArmed = countLeft(you.stores, you.weapon) > 0 && ageSeconds < 1;
 
   nose.set(0, 0, -1).applyQuaternion(combat.own.attitude);
 
@@ -367,7 +364,7 @@ const paintStores = (
   const { you } = view;
   const { isPlayground, downed } = combat;
   const x = scope.middleX + columnEdge(scope);
-  const count = countOf(you);
+  const count = countLeft(you.stores, you.weapon);
   const rows: (readonly [string, boolean])[] = [];
 
   // On a phone each count is on its own key, under the thumb
