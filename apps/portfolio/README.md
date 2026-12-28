@@ -2,7 +2,7 @@
 
 A black hangar, a stealth jet and an operator's desk, whose two monitors show
 the site. Everything on them is also plain HTML, written at the build, for
-search engines, screen readers, reduced motion and devices without WebGPU or
+search engines, screen readers and devices without WebGPU or
 WebGL 2.
 
 ```sh
@@ -327,8 +327,11 @@ repository's Actions.
   the desk's mesh: at load each of its points is told how much it follows the
   mouse, and the vertex shader bends it (`MouseCord`), its waves deeper or
   flatter for it to keep its length.
-- With reduced motion the text is shown first. In the hangar, stations are then
-  cut to, and nothing sways or blinks.
+- With reduced motion, stations are cut to, and nothing sways or blinks.
+- Everybody gets the hangar, and what crawls the site gets the text (the script in
+  `index.html`). A text that was asked for lasts from link to link, not through a
+  reload. Where the hangar broke, a note over the text says why (`tellWhy`). A first
+  picture that is black is drawn again for about a second before it counts as broken.
 - `?quality=low`, `medium` or `high`, `?renderer=webgl` and `?view=text` or
   `hangar` override what the device would be given.
 

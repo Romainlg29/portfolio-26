@@ -47,14 +47,17 @@ const prepare = (state: RootState): void => {
 };
 
 /** Lifts the loading screen, unless there is only black under it. */
-const showFirstPicture: OnReady = (renderer) => {
-  if (isBlank(renderer.domElement as HTMLCanvasElement)) {
-    leaveRenderer("The first picture is black", isWebGL(renderer));
-  } else {
+const showFirstPicture: OnReady = (renderer, isLast) => {
+  if (!isBlank(renderer.domElement as HTMLCanvasElement)) {
     welcomeBack();
     noteShown();
     showHangar();
+
+    return true;
   }
+  if (isLast) leaveRenderer("The first picture is black", isWebGL(renderer));
+
+  return isLast;
 };
 
 /** The hangar, with the links and what each station has laid over it. */

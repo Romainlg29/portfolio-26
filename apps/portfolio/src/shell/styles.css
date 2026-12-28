@@ -169,3 +169,16 @@ a {
     transition-delay: 0s !important;
   }
 }
+
+/* Why the text is there, where the hangar did not open */
+.hangar-note {
+  margin: 0;
+  padding: 12px 16px;
+  color: var(--body);
+  background: #000;
+  font-size: 13px;
+}
+
+.hangar-note a {
+  color: var(--bright);
+}
