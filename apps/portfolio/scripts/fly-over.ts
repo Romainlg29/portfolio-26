@@ -1,9 +1,11 @@
 // Flies over some places of the dogfight by itself, to look at them and to measure them.
-// Start the site's own server first (`pnpm dev`), then
-// `node scripts/fly-over.ts [address] [folder for the pictures]`.
+// After `pnpm dev`: `node scripts/fly-over.ts [address] [folder for the pictures]`.
 // SIZE=phone, QUALITY=low|medium|high, PLACES=sea,cloud and SECONDS=6 choose what is flown.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { PerspectiveCamera } from "three";
+import type { Dogfight } from "../src/dogfight/combat/Dogfight.ts";
+import type { PilotCamera as Seat } from "../src/dogfight/scene/PilotCamera.ts";
 import { type Page, withPage } from "./browser.ts";
 
 const [, , address = "http://localhost:5173", folder = "fly-over"] =
@@ -18,6 +20,10 @@ type Place = {
   speed: number;
   loadFactor?: number;
   throttle?: number;
+  /** Where another jet flies along, metres to the right, up and ahead */
+  foe?: [number, number, number];
+  /** Looks from there at `foe`, or without one at the jet, not from its seat */
+  eye?: [number, number, number];
 };
 
 const PLACES: Readonly<Record<string, Place>> = {
@@ -29,6 +35,43 @@ const PLACES: Readonly<Record<string, Place>> = {
     headingDegrees: 70,
     pitchDegrees: -14,
     speed: 280,
+  },
+  // Low passes, from behind the other jet and over the own one's tail
+  skim: {
+    position: [-17_000, 14, 4000],
+    headingDegrees: 255,
+    speed: 260,
+    throttle: 1.1,
+    foe: [32, -5, 150],
+  },
+  wake: {
+    position: [-17_000, 7, 4000],
+    headingDegrees: 255,
+    speed: 260,
+    throttle: 1.1,
+    eye: [28, 16, 45],
+  },
+  // Cold enough for contrails, and as fast as sound
+  trails: {
+    position: [-9000, 11_000, 12_000],
+    headingDegrees: 70,
+    speed: 280,
+    foe: [120, 40, 420],
+  },
+  cone: {
+    position: [-17_000, 300, 4000],
+    headingDegrees: 255,
+    speed: 338,
+    throttle: 1.1,
+    foe: [0, 0, 60],
+    eye: [-26, 4, 40],
+  },
+  trailsAside: {
+    position: [-9000, 11_000, 12_000],
+    headingDegrees: 70,
+    speed: 280,
+    foe: [0, 0, 60],
+    eye: [-150, 60, 120],
   },
   mountains: { position: [24_000, 2300, 0], headingDegrees: 60, speed: 250 },
   ajaccio: { position: [4000, 900, 42_000], headingDegrees: 60, speed: 240 },
@@ -65,16 +108,24 @@ const waitFor = async (page: Page, condition: string): Promise<void> => {
   throw new Error(`Never true: ${condition}\n${page.complaints.join("\n")}`);
 };
 
+/** What this script and the page tell each other. */
+type Host = { flown?: ReturnType<typeof flownFrom>; dogfight: Dogfight };
+
 /** Runs in the page: begins a flight, and has the jet be where it is put. */
 const takeOver = async (): Promise<void> => {
   const { loadDogfight } = (await import(
     // @ts-expect-error An address of the page, not of this script
     "/src/dogfight/combat/loadDogfight.ts"
-  )) as { loadDogfight: () => Promise<any> };
+  )) as { loadDogfight: () => Promise<Dogfight> };
   const dogfight = await loadDogfight();
+  const { PilotCamera } = (await import(
+    // @ts-expect-error An address of the page, not of this script
+    "/src/dogfight/scene/PilotCamera.ts"
+  )) as { PilotCamera: typeof Seat };
   const { combat } = dogfight;
+  const sit = PilotCamera.prototype.place;
   const advance = combat.advance.bind(combat);
-  const host = globalThis as any;
+  const host = globalThis as unknown as Host;
 
   dogfight.mouse.take = () => {};
   dogfight.ask({ type: "playground", drill: "free" });
@@ -87,11 +138,11 @@ const takeOver = async (): Promise<void> => {
 
     const { own, shown } = combat;
 
-    own.position.addScaledVector(own.velocity.fromArray(flown.velocity), 0);
-    flown.position = flown.position.map(
-      (at: number, axis: number) => at + flown.velocity[axis] * passed,
-    );
-    own.position.fromArray(flown.position);
+    own.velocity.fromArray(flown.velocity);
+    own.position
+      .fromArray(flown.position)
+      .addScaledVector(own.velocity, passed)
+      .toArray(flown.position);
     own.attitude.fromArray(flown.attitude);
     own.loadFactor = flown.loadFactor;
     own.throttle = flown.throttle;
@@ -100,6 +151,33 @@ const takeOver = async (): Promise<void> => {
     shown.own.attitude.copy(own.attitude);
     shown.own.loadFactor = flown.loadFactor;
     shown.own.throttle = flown.throttle;
+    if (!flown.foe) return;
+
+    shown.foe.copy(shown.own);
+    shown.foe.position
+      .set(flown.foe[0], flown.foe[1], -flown.foe[2])
+      .applyQuaternion(own.attitude)
+      .add(own.position);
+    shown.foe.isSeen = true;
+  };
+  PilotCamera.prototype.place = function (
+    this: Seat,
+    camera: PerspectiveCamera,
+    passed: number,
+  ) {
+    sit.call(this, camera, passed);
+    if (!host.flown?.eye) return;
+
+    const [right, up, ahead] = host.flown.eye;
+
+    camera.position.set(right, up, -ahead);
+    camera.position.applyQuaternion(combat.own.attitude);
+    camera.lookAt(
+      host.flown.foe
+        ? combat.shown.foe.position.clone().sub(combat.own.position)
+        : combat.own.position.clone().setScalar(0),
+    );
+    camera.updateMatrixWorld();
   };
   host.dogfight = dogfight;
 };
@@ -114,6 +192,8 @@ const flownFrom = (place: Place) => {
     speed,
     loadFactor = 1,
     throttle = 0.8,
+    foe,
+    eye,
   } = place;
   const [y, x, z] = [-headingDegrees, pitchDegrees, -rollDegrees].map(
     (degrees) => (degrees * Math.PI) / 360,
@@ -140,6 +220,8 @@ const flownFrom = (place: Place) => {
     ],
     loadFactor,
     throttle,
+    foe,
+    eye,
   };
 };
 
@@ -155,7 +237,7 @@ const timeFrames = (milliseconds: number): Promise<number[]> =>
       frames.push(now - last);
       last = now;
       if (now - start < milliseconds) requestAnimationFrame(next);
-      else resolve(frames.slice(1).toSorted((a, b) => a - b));
+      else resolve(frames.slice(1).toSorted((one, other) => one - other));
     };
 
     requestAnimationFrame(next);
