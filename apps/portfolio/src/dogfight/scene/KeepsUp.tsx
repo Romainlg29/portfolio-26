@@ -27,7 +27,9 @@ export const KeepsUp: FC<{ finest: number }> = ({ finest }) => {
     // A headset has a picture of its own, and this one is not seen
     if (isInVr()) return;
 
-    const now = performance.now();
+    // When the screen began this frame, and not when the page came to it: only so
+    // are frames whole steps of the screen's, by which `Extras` tells its rate
+    const now = Number(document.timeline.currentTime ?? performance.now());
     const passed = last.current > 0 ? now - last.current : 0;
 
     last.current = now;

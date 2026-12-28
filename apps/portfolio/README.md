@@ -572,7 +572,9 @@ README has the protocol.
   the eye is in one, and whether one hides the sun.
 - `Extras` says whether there is room for that: only on the high tier, not in VR,
   once the frames have kept up for a while. It is the first thing to go when they
-  are late, before `PictureScale` draws coarser, and comes back once at most.
+  are late, before `PictureScale` draws coarser, and comes back once at most. Late is
+  for the screen: one of 50 Hz has 20 ms a frame, and any quicker one is asked for 60
+  frames a second. A screen is a quick one as soon as it showed short frames.
 - earthkit puts a tileset on the globe, and `Ground` puts it back about the middle
   of the arena. All tiles share one shader (`GroundMaterial`), which reads the
   picture of the one being drawn. The light and the shadows are the page's own, and
