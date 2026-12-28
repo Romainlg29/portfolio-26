@@ -196,6 +196,19 @@ describe("the replay of a fight among many", () => {
     expect(film.own.isSeen).toBe(true);
   });
 
+  it("looks for nobody who was lost before the moment it is taken to", () => {
+    const { film } = open("two");
+
+    film.seek(19);
+    play(film, 5);
+    expect(film.victim).toBe(film.jet3);
+
+    film.seek(21);
+    film.advance(FRAME);
+    expect(film.victim).not.toBe(film.jet3);
+    expect(film.victim.isSeen).toBe(true);
+  });
+
   it("goes round the others that still fly", () => {
     const { film } = open("one");
     const seen: string[] = [];

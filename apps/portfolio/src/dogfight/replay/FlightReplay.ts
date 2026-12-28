@@ -475,7 +475,13 @@ export class FlightReplay extends FollowedFlight {
   protected _lookAtLoss(): void {
     const { _loss: before } = this;
 
-    this._loss = this._cast.lossAt(this._seconds, this._hasEnded);
+    const loss = this._cast.lossAt(this._seconds, this._hasEnded);
+    // After a jump to behind it, nothing of them is in the air
+    const isThere =
+      loss !== null &&
+      (this._seat(loss.who).isSeen || this._bodies.has(loss.who));
+
+    this._loss = isThere ? loss : null;
 
     const isBack = before !== null && this._loss !== before;
 
