@@ -51,7 +51,7 @@ const cutOf = (wing: Wing): Cut => {
 };
 
 /** Closes a torn end: every piece of its rim with their middle. */
-const createLid = (rim: readonly Vector3[]): Mesh => {
+export const createLid = (rim: readonly Vector3[]): Mesh => {
   const middle = new Box3().setFromPoints([...rim]).getCenter(new Vector3());
   const corners: Vector3[] = [];
 
@@ -220,17 +220,32 @@ export class WingParts {
   }
 }
 
-/** A wing by itself, in the jet's own frame, sharing all that it is drawn by. */
-export const copyWing = (root: Object3D, wing: Wing): Object3D[] => {
-  const toRoot = root.matrixWorld.clone().invert();
+/** Whether a part goes with a wing, or closes its stump. */
+export const isOfWing = (part: Object3D): boolean => {
+  const { wing, stumpOf } = partOf(part);
 
-  return partsOf(root, (own) => own === wing).map((mesh) => {
-    const copy = new Mesh(mesh.geometry, mesh.material);
-
-    new Matrix4()
-      .multiplyMatrices(toRoot, mesh.matrixWorld)
-      .decompose(copy.position, copy.quaternion, copy.scale);
-
-    return copy;
-  });
+  return wing !== undefined || stumpOf !== undefined;
 };
+
+/** A part by itself, in the jet's own frame, sharing all that it is drawn by. */
+export const copyMesh = (root: Object3D, mesh: Mesh): Mesh => {
+  const copy = new Mesh(mesh.geometry, mesh.material);
+
+  root.matrixWorld
+    .clone()
+    .invert()
+    .multiply(mesh.matrixWorld)
+    .decompose(copy.position, copy.quaternion, copy.scale);
+
+  return copy;
+};
+
+/** What closes a hull where its wings were. */
+export const copyStumps = (root: Object3D): Mesh[] =>
+  meshesOf(root)
+    .filter((mesh) => partOf(mesh).stumpOf !== undefined)
+    .map((mesh) => copyMesh(root, mesh));
+
+/** A wing by itself, in the jet's own frame, sharing all that it is drawn by. */
+export const copyWing = (root: Object3D, wing: Wing): Mesh[] =>
+  partsOf(root, (own) => own === wing).map((mesh) => copyMesh(root, mesh));
