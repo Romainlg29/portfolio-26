@@ -15,7 +15,7 @@ export const ClipCapture: FC<{ dogfight: Dogfight; theatre: Theatre }> = ({
   const isFine = useQuality().tier === "high";
   const get = useThree((state) => state.get);
 
-  useEffect(() => theatre.listen(clips.listener), [clips, theatre]);
+  useEffect(() => clips.listenTo(theatre), [clips, theatre]);
 
   useEffect(() => {
     if (!isRolling) return;

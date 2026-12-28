@@ -217,9 +217,14 @@ and how good the bots are that take the seats left empty.
   its last seat was taken.
 - **A private one** is entered by its code, and starts when its host says so. If the host
   leaves, the next one in is the host. One that never starts is closed after an hour.
-- **Who is lost** or leaves is out, and the rest fight on. Once no pilot is connected, the
-  fight is over.
-- **No rating** comes of it, and its recording is on no pilot's list yet.
+- **Who is lost** or leaves is out, and the rest fight on. Once no pilot is connected and
+  nobody watches, the fight is over.
+- **Whoever has its code can watch** a fight that is on (`watchRoom`, or `join`), and the public
+  ones are listed as `fights`. Up to 20 watch one (`MOST_WATCHERS`). They are told of every jet,
+  missile and event as they are (`Fight::view_from_outside`), with no delay: a friend could
+  tell a pilot what they see, which is let be as no rating is at stake. Who gives up is told
+  the code to come back by, as `goesOn`.
+- **No rating** comes of it. Its recording is on the list of each pilot who flew in it.
 
 ## Four skies
 
@@ -472,6 +477,7 @@ JSON over `/v1/play`. `protocol.rs` is the truth of it.
 | `select { id }`                                                                                          | Goes for another jet, see "Among many"                                                                                                                    |
 | `openRoom { isPublic, format, battle, sky, jets, skill }`, `enterRoom { code }`, each `{ loadout }`      | See "Rooms"                                                                                                                                               |
 | `chooseTeam { team }`, `beginRoom`, `listRooms`                                                          | In a room, its team and for its host the start. The list is of the public ones                                                                            |
+| `watchRoom { code }`                                                                                     | Watches the fight of a room that has begun, until `leave`                                                                                                 |
 | `subscribe { endpoint, frequency }`, `unsubscribe { endpoint }`                                          | Notices, at that address of a push service, `eachTime`, `hourly` or `daily`                                                                               |
 | `here`                                                                                                   | Once a minute, if there is nothing else, or it is cut off                                                                                                 |
 
@@ -488,7 +494,7 @@ them over some tenths of a second.
 | `subscribed { isSubscribed, frequency }`                                        | After both of its askings                                           |
 | `queued { seconds, pilotsWaiting }`, `hosting { code }`                         |                                                                     |
 | `cancelled`, `renamed { callsign }`                                             |                                                                     |
-| `room { code, members, isHost, startsInSeconds, … }`, `rooms { rooms }`         | At each change of the room that one is in, and as asked             |
+| `room { code, members, isHost, startsInSeconds, … }`, `rooms { rooms, fights }` | At each change of the room that one is in, and as asked             |
 | `matched { fight, mode, battle, side, opponent, isResumed, … }`                 | Also after coming back, for which there are 20 s                    |
 | `view { fight, step, phase, seconds, isFireHeld, you, foe, missiles, sensors }` | Those of another `fight` are to be left out                         |
 | `events { events }`                                                             | `launched`, `decoyReleased`, `chaffReleased`, `hit`, `missileEnded` |
@@ -530,7 +536,8 @@ that was cut short, whose `ending` is then null. None is ever deleted.
 - **Among many** the file is of version 3, as its sides take more bits. One between two is
   still of version 2.
 - **The server** keeps `flights/<id>.flight` in `DATA_DIR`, and who flew it in the table
-  `flights` of `pilots.db`.
+  `flights` of `pilots.db`. Those of a room are in `fliers`, one row for each jet, and each
+  pilot has it on their list, with `players`: the callsigns by the number of the side.
 - **A page** flies training by itself. It keeps the last flights in the browser, and sends
   them in for a pilot whom the server knows. The server believes them no further than that
   pilot's own list. All of them together may take up 5 GB.

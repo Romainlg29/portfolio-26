@@ -1,29 +1,23 @@
 import { type FC, type RefObject, useCallback, useEffect, useRef } from "react";
 import {
-  fittingAt,
   type HardpointId,
   hardpointOf,
   type Load,
-  loadOf,
   useLoadout,
 } from "./hardpoints";
 import { useLabels } from "./hardpoints/useLabels";
-import { useJetSettings } from "./settings";
+import { massWords, nameInRow, rowsAt } from "./hardpoints/labels";
+import { hangAt } from "./labelActions";
 
 const StoreOption: FC<{
   id: HardpointId;
   load: Load | null;
-  onChosen: () => void;
-}> = ({ id, load, onChosen }) => {
+}> = ({ id, load }) => {
   const choice = load?.id ?? null;
   const isOn = useLoadout(
     ({ assignment }) => (assignment[id] ?? null) === choice,
   );
-  const assign = useLoadout((state) => state.assign);
-  const hang = useCallback(() => {
-    assign(id, choice);
-    onChosen();
-  }, [assign, id, choice, onChosen]);
+  const hang = useCallback(() => hangAt(id, choice), [id, choice]);
 
   if (load === null) {
     return (
@@ -33,31 +27,19 @@ const StoreOption: FC<{
     );
   }
 
-  const { name, count, massKilograms } = load;
-  const mass = `${massKilograms.toLocaleString("en")} kg`;
+  const mass = massWords(load);
 
   return (
     <button
       type="button"
       aria-pressed={isOn}
-      aria-label={`${name}, ${mass}`}
+      aria-label={`${load.name}, ${mass}`}
       onClick={hang}
     >
-      {count === 1 ? name : `×${count}`}
+      {nameInRow(load)}
       <small>{mass}</small>
     </button>
   );
-};
-
-/** What fits on a hardpoint, a row for each kind of store: alone, then racks. */
-const rowsAt = (id: HardpointId): readonly (readonly Load[])[] => {
-  const rows = new Map<string, Load[]>();
-
-  for (const load of fittingAt(id).map((fitting) => loadOf(fitting))) {
-    rows.set(load.kind, [...(rows.get(load.kind) ?? []), load]);
-  }
-
-  return [...rows.values()];
 };
 
 /** Gives the focus to the choice, and back to what it was on after it. */
@@ -101,16 +83,9 @@ const useEscape = (
 
 const Choice: FC<{ id: HardpointId }> = ({ id }) => {
   const choose = useLabels((state) => state.choose);
-  const { name, place } = hardpointOf(id);
-  const isBayOpen = useJetSettings((state) => state.isBayOpen);
-  const toggleBay = useJetSettings((state) => state.toggleBay);
+  const { name } = hardpointOf(id);
   const box = useBorrowedFocus(id);
   const close = useCallback(() => choose(null), [choose]);
-  const finish = useCallback(() => {
-    // What is hung in the bay is seen: its doors open for it
-    if (place === "bay" && !isBayOpen) toggleBay();
-    close();
-  }, [place, isBayOpen, toggleBay, close]);
 
   useEscape(box, close);
 
@@ -126,11 +101,11 @@ const Choice: FC<{ id: HardpointId }> = ({ id }) => {
       <button type="button" className="store-choice-close" onClick={close}>
         Close
       </button>
-      <StoreOption id={id} load={null} onChosen={finish} />
+      <StoreOption id={id} load={null} />
       {rowsAt(id).map((row) => (
         <div key={row[0]!.kind} className="store-choice-row">
           {row.map((load) => (
-            <StoreOption key={load.id} id={id} load={load} onChosen={finish} />
+            <StoreOption key={load.id} id={id} load={load} />
           ))}
         </div>
       ))}

@@ -69,11 +69,23 @@ const TABLES: &str = "
         is_uploaded INTEGER NOT NULL,
         ended_at INTEGER NOT NULL
     ) STRICT;
+    -- Everybody in a flight of many. One between two has both in its own row
+    CREATE TABLE IF NOT EXISTS fliers (
+        flight INTEGER NOT NULL REFERENCES flights (id) ON DELETE CASCADE,
+        -- The number of their side, from 0
+        place INTEGER NOT NULL,
+        pilot INTEGER REFERENCES pilots (id) ON DELETE SET NULL,
+        callsign TEXT NOT NULL,
+        score TEXT NOT NULL,
+        ending TEXT,
+        PRIMARY KEY (flight, place)
+    ) STRICT;
     CREATE INDEX IF NOT EXISTS pilots_by_standing ON pilots (rating - 2 * deviation) WHERE fought_at IS NOT NULL;
     CREATE INDEX IF NOT EXISTS fights_of_one ON fights (one, id);
     CREATE INDEX IF NOT EXISTS fights_of_two ON fights (two, id);
     CREATE INDEX IF NOT EXISTS flights_of_one ON flights (one, id);
     CREATE INDEX IF NOT EXISTS flights_of_two ON flights (two, id);
+    CREATE INDEX IF NOT EXISTS fliers_of_pilot ON fliers (pilot, flight);
     CREATE INDEX IF NOT EXISTS uploaded_flights ON flights (bytes) WHERE is_uploaded = 1;
 ";
 const PILOT: &str = "id, callsign, rating, deviation, volatility, wins, draws, losses, fought_at";

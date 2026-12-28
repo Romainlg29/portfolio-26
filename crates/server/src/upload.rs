@@ -103,6 +103,7 @@ fn keep(
         mode: Mode::Training,
         pilots: [Some(pilot.id), None],
         callsigns: [pilot.callsign, opponent],
+        fliers: Vec::new(),
         score: Score::of_first(header.winner),
         ending: header.ending,
         seconds: header.steps / STEPS_PER_SECOND,

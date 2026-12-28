@@ -419,6 +419,8 @@ pub struct Fight {
     random: Random,
     ground: &'static Ground,
     events: [Vec<Event>; MOST_JETS],
+    /// All of them, for whoever watches from outside
+    all_events: Vec<Event>,
     /// Set where one flies to get skill, and not against anyone
     range: Option<range::Range>,
     seed: u64,
@@ -452,6 +454,7 @@ impl Fight {
             random: Random::new(seed),
             ground: Ground::get(),
             events: Default::default(),
+            all_events: Vec::new(),
             range: None,
             seed,
             recorder: None,
@@ -807,6 +810,11 @@ impl Fight {
         std::mem::take(&mut self.events[side as usize])
     }
 
+    /// All that whoever watches from outside has yet to hear of.
+    pub fn take_all_events(&mut self) -> Vec<Event> {
+        std::mem::take(&mut self.all_events)
+    }
+
     /// Tells whoever does something, and the others who can see it.
     fn tell_of(&mut self, side: Side, event: Event) {
         self.hear(event);
@@ -825,6 +833,8 @@ impl Fight {
     }
 
     fn hear(&mut self, event: Event) {
+        self.all_events.push(event);
+
         if let Some(recorder) = &mut self.recorder {
             recorder.hear(self.steps, event);
         }

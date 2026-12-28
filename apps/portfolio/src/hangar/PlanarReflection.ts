@@ -12,6 +12,7 @@ import {
   Vector3,
 } from "three";
 import type { WebGPURenderer } from "three/webgpu";
+import { pictureSizeOf } from "@/headset/pictureSize";
 import type { Pass } from "@/scene/rehearse";
 import { REFLECTION_LAYER } from "./layout";
 
@@ -182,7 +183,7 @@ export class PlanarReflection {
 
   /** @hot */
   protected _resize(renderer: WebGPURenderer): void {
-    renderer.getDrawingBufferSize(size);
+    pictureSizeOf(renderer, size);
 
     const width = Math.max(1, Math.round(size.x * this._scale));
     const height = Math.max(

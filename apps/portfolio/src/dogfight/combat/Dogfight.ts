@@ -11,7 +11,13 @@ import { type Action, PilotInput, type Turn } from "../input/PilotInput";
 import { isHoldAction } from "../input/ways";
 import { TouchPad } from "../input/TouchPad";
 import type { Line } from "../net/Line";
-import type { Loadout, PilotMessage, ServerMessage } from "../net/messages";
+import type {
+  Ended,
+  Loadout,
+  Matched,
+  PilotMessage,
+  ServerMessage,
+} from "../net/messages";
 import { Notices } from "../notices/Notices";
 import { Flights } from "../flights/Flights";
 import { createFlightStorage } from "../flights/FlightStorage";
@@ -22,6 +28,7 @@ import { SeatHand } from "../seat/SeatHand";
 import { holdSeatKey, isSeatKey, pressSeatKey } from "../seat/seatKeys";
 import { Combat } from "./Combat";
 import { fallenOf } from "./fallenOf";
+import { RoomClock } from "./RoomClock";
 import { isFlying, useDogfight, type Wish } from "./useDogfight";
 
 /** The Escape that frees the mouse can still arrive after that. */
@@ -67,6 +74,7 @@ export class Dogfight {
   protected readonly _training: TrainingLine;
   protected readonly _listening = new AbortController();
   protected readonly _stopWatching: () => void;
+  protected readonly _roomClock = new RoomClock();
   protected _loadout = readLoadout();
   protected _mouseLostAt = -Infinity;
 
@@ -163,14 +171,16 @@ export class Dogfight {
     this._server?.send({ type: "rename" });
   }
 
-  /** Gives up the fight that is on. */
+  /** Gives up the fight that is on, or watches it no longer. */
   leaveFight(): void {
-    this._line().send({ type: "leave" });
+    if (useDogfight.getState().watching === null) {
+      this._line().send({ type: "leave" });
+    } else this.boot.leave(() => this._stopWatchingFight());
   }
 
   returnToLobby(): void {
     this.combat.loseOthers();
-    useDogfight.setState({ stage: "lobby", result: null });
+    useDogfight.setState({ stage: "lobby", result: null, watching: null });
   }
 
   dispose(): void {
@@ -179,6 +189,7 @@ export class Dogfight {
     this.mouse.dispose();
     this._input.dispose();
     this._server?.close();
+    this._roomClock.stop();
     this._training.close();
     this._listening.abort();
     this.film.close();
@@ -186,7 +197,7 @@ export class Dogfight {
 
   /** In a headset there is nothing to look round for with it. */
   protected _giveMouse(): void {
-    if (!isInVr()) this.mouse.take();
+    if (!isInVr() && !this.combat.isOut) this.mouse.take();
   }
 
   protected _send(wish: Wish, loadout: Loadout): void {
@@ -196,6 +207,8 @@ export class Dogfight {
       this._training.send({ ...wish, loadout });
     } else if (wish.type === "room") {
       this._server?.send({ type: "openRoom", ...wish.terms, loadout });
+    } else if (wish.type === "watch") {
+      this._server?.send({ type: "watchRoom", code: wish.code });
     } else {
       this._server?.send({ ...wish, loadout });
     }
@@ -230,11 +243,89 @@ export class Dogfight {
   /** The browser frees the mouse with Escape, and says nothing of the key. */
   protected _takeMouse(isMouseTaken: boolean): void {
     useDogfight.setState({ isMouseTaken });
-    if (!isFlying()) this.mouse.letGo();
+    // Whoever only watches has keys on the picture to press with it
+    if (!isFlying() || this.combat.isOut) this.mouse.letGo();
     else if (!isMouseTaken) {
       this._mouseLostAt = performance.now();
       useDogfight.setState({ isPaused: true });
     }
+  }
+
+  /** Once there is nothing to fly, the mouse is there for the keys. */
+  protected _mindIsOut(): void {
+    const { isOut } = this.combat;
+
+    if (isOut === useDogfight.getState().isOut) return;
+
+    useDogfight.setState({ isOut });
+    if (isOut) this.mouse.letGo();
+  }
+
+  protected _stopWatchingFight(): void {
+    this._server?.send({ type: "leave" });
+    this.combat.end(false);
+    this.returnToLobby();
+    useDogfight.setState({ isOut: false, isPaused: false });
+  }
+
+  /** The server forgets who watches as their line is cut. */
+  protected _mindWatching({ type }: ServerMessage): void {
+    const { stage, watching } = useDogfight.getState();
+
+    if (stage !== "fight" || watching === null) return;
+    if (type === "welcome") {
+      this._server?.send({ type: "watchRoom", code: watching });
+    }
+    // It is over by then
+    if (type === "refused") this._stopWatchingFight();
+  }
+
+  protected _begin(message: Matched): void {
+    const { combat } = this;
+
+    // Such a camera would make the wearer of a headset sick
+    if (message.watching !== undefined && isInVr()) {
+      this._server?.send({ type: "leave" });
+
+      return;
+    }
+    // Somebody was found for one who trained meanwhile, or watched a flight
+    if (message.mode !== "training") this._training.close();
+    this.film.close();
+    this.flights.forgetLast();
+    combat.begin(message, this._loadout);
+    // Nobody waits for the helmet of one who only watches
+    this.boot.start(message.isResumed || message.watching !== undefined);
+    useDogfight.setState({
+      stage: "fight",
+      mode: message.mode,
+      opponent: message.opponent,
+      players: message.players ?? [],
+      room: null,
+      queue: null,
+      inviteCode: null,
+      result: null,
+      isOpponentAway: false,
+      watching: message.watching ?? null,
+      isOut: false,
+      isPaused: false,
+    });
+  }
+
+  protected _end(message: Ended): void {
+    const { combat } = this;
+
+    // Whoever watched has gone meanwhile
+    if (useDogfight.getState().stage !== "fight") return;
+
+    combat.end(fallenOf(message).foe);
+    useDogfight.setState({
+      isOut: false,
+      stage: "debrief",
+      result: message,
+      isPaused: false,
+      isEndSeen: false,
+    });
   }
 
   protected _hear(message: ServerMessage): void {
@@ -245,6 +336,8 @@ export class Dogfight {
         void this.notices.greet(message.pushKey);
         void this.flights.sendPending();
       }
+      if (message.type === "room") this._roomClock.follow(message);
+      this._mindWatching(message);
       hearLobby(message);
 
       return;
@@ -252,39 +345,17 @@ export class Dogfight {
 
     switch (message.type) {
       case "matched":
-        // Somebody was found for one who trained meanwhile, or watched a flight
-        if (message.mode !== "training") this._training.close();
-        this.film.close();
-        this.flights.forgetLast();
-        combat.begin(message, this._loadout);
-        this.boot.start(message.isResumed);
-        useDogfight.setState({
-          stage: "fight",
-          mode: message.mode,
-          opponent: message.opponent,
-          players: message.players ?? [],
-          room: null,
-          queue: null,
-          inviteCode: null,
-          result: null,
-          isOpponentAway: false,
-          isPaused: false,
-        });
+        this._begin(message);
         break;
       case "view":
         combat.take(message);
+        this._mindIsOut();
         break;
       case "events":
         combat.tell(message.events);
         break;
       case "ended":
-        combat.end(fallenOf(message).foe);
-        useDogfight.setState({
-          stage: "debrief",
-          result: message,
-          isPaused: false,
-          isEndSeen: false,
-        });
+        this._end(message);
         break;
       case "subscribed":
         this.notices.hear(message.isSubscribed, message.frequency);
@@ -330,7 +401,7 @@ const hearLobby = (message: LobbyMessage): void => {
       });
       break;
     case "rooms":
-      useDogfight.setState({ rooms: message.rooms });
+      useDogfight.setState({ rooms: message.rooms, fights: message.fights });
       break;
     case "opponentAway":
       useDogfight.setState({ isOpponentAway: message.isAway });

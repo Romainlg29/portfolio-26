@@ -1,5 +1,6 @@
 import { useStore } from "@react-three/fiber";
 import { type FC, useEffect } from "react";
+import { takeGrant } from "@/headset/granted";
 import { isHeadset } from "@/quality/isHeadset";
 import type { Dogfight } from "../combat/Dogfight";
 import type { HeadUpDisplay } from "../hud/HeadUpDisplay";
@@ -26,6 +27,7 @@ export const Headset: FC<HeadsetProps> = ({ dogfight, display }) => {
 
         signal.addEventListener("abort", () => flight.dispose());
         useVr.setState({ enter: () => flight.enter() });
+        if (takeGrant()) void flight.enter();
       } catch (error) {
         // The page goes on without it
         console.warn("VR did not load.", error);

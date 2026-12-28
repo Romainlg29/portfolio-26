@@ -13,6 +13,7 @@ import { useInstance } from "@aeronautic/core/react";
 import type { Dogfight } from "./combat/Dogfight";
 import { loadDogfight } from "./combat/loadDogfight";
 import { useDogfight } from "./combat/useDogfight";
+import { useFlightReplay } from "./replay/useFlightReplay";
 import { Rests } from "./embed/Rests";
 import { useEmbed } from "./embed/useEmbed";
 import { useHangarLink } from "./embed/useHangarLink";
@@ -27,6 +28,7 @@ import { createDogfightRenderer } from "./scene/createDogfightRenderer";
 import { Theatre } from "./replay/Theatre";
 import { ClipCapture } from "./scene/ClipCapture";
 import { FarJets } from "./scene/FarJets";
+import { FlightPaths } from "./scene/FlightPaths";
 import { HeatGlints } from "./scene/HeatGlints";
 import { KeepsUp } from "./scene/KeepsUp";
 import { LooseParts } from "./scene/LooseParts";
@@ -91,7 +93,10 @@ const Jets: FC<{
   display: HeadUpDisplay;
 }> = ({ dogfight, theatre, display }) => {
   const { finestJetLevel } = useQuality();
-  const isAmongMany = useDogfight(({ players }) => players.length > 2);
+  const isFightOfMany = useDogfight(({ players }) => players.length > 2);
+  const isFilmOfMany = useFlightReplay(
+    ({ flight }) => flight !== null && flight.jets.length > 2,
+  );
 
   return (
     <>
@@ -99,8 +104,9 @@ const Jets: FC<{
       <OutsideJet theatre={theatre} who="nearest" />
       <OutsideJet theatre={theatre} who="own" />
       <HeatGlints theatre={theatre} />
+      <FlightPaths film={dogfight.film} />
       <LooseParts theatre={theatre} whose={FINE} level={finestJetLevel} />
-      {isAmongMany && (
+      {(isFightOfMany || isFilmOfMany) && (
         <Suspense fallback={null}>
           <FarJets theatre={theatre} />
         </Suspense>

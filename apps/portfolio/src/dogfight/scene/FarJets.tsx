@@ -43,14 +43,15 @@ class FarJet extends Group {
   }
 
   /**
-   * @param middle What is at the middle of the picture
+   * @param origin The middle of the world
+   * @param middle What the picture is about
    * @hot
    */
-  follow(jet: ShownJet, middle: Vector3): void {
-    this.position.subVectors(jet.position, middle);
+  follow(jet: ShownJet, origin: Vector3, middle: Vector3): void {
+    this.position.subVectors(jet.position, origin);
     this.quaternion.copy(jet.attitude);
 
-    const isFar = this.position.length() > FAR_FROM_METERS;
+    const isFar = jet.position.distanceTo(middle) > FAR_FROM_METERS;
 
     this._near.visible = !isFar;
     this._far.visible = isFar;
@@ -69,7 +70,9 @@ const OneFarJet: FC<{ theatre: Theatre; who: Other }> = ({ theatre, who }) => {
     const seen = jetOf(shown, who);
 
     jet.visible = seen.isSeen && theatre.seatOf("nearest") !== who;
-    if (jet.visible) jet.follow(seen, shown.own.position);
+    if (jet.visible) {
+      jet.follow(seen, shown.own.position, theatre.middle);
+    }
   }, AT_ONCE);
   useHeat(
     group,

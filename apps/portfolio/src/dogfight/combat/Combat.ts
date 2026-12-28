@@ -27,6 +27,7 @@ import { seatOf, type Who } from "./seats";
 import { ShownJets } from "./ShownJets";
 import { Spectator } from "./Spectator";
 import { TargetChoice } from "./TargetChoice";
+import { nextAngle } from "./useSpectator";
 
 /** A missile in the air, as it is shown. */
 export type FlyingMissile = {
@@ -48,7 +49,12 @@ const WATCHES_NEXT: ReadonlySet<JetAction | "switchRadar"> = new Set([
   "nearestTarget",
   "launch",
   "switchWeapon",
+]);
+/** And what to the next way to see it. */
+const FILMS_NEXT: ReadonlySet<JetAction | "switchRadar"> = new Set([
   "lookAtFoe",
+  "centerLook",
+  "watchMissile",
 ]);
 
 type FightListener = (event: FightEvent, combat: Combat) => void;
@@ -120,16 +126,17 @@ export class Combat {
     return this.others.foe;
   }
 
-  /** Whether the visitor is lost, and watches the others fight on. */
+  /** Whether the visitor watches the others: lost, or never in it. */
   get isOut(): boolean {
-    return this._fight !== null && (this.view?.fallen ?? null) !== null;
+    return (
+      this._fight !== null &&
+      (this.spectator.isApart || (this.view?.fallen ?? null) !== null)
+    );
   }
 
   /** Where a jet is drawn: the one that is watched is in the visitor's seat. */
   seatOf(side: Side): Who {
-    const seat = seatOf(side, this.side);
-
-    return seat === this.spectator.watched ? "own" : seat;
+    return this.spectator.seatNow(seatOf(side, this.side));
   }
 
   /** Whether rounds leave the visitor's jet, which the page knows ahead of any word. */
@@ -162,7 +169,8 @@ export class Combat {
     this.side = side;
     this.arenaMeters = arenaMeters;
     this.isPlayground = matched.isPlayground === true;
-    this.isAmongMany = (matched.players?.length ?? 0) > 2;
+    this.isAmongMany =
+      matched.watching !== undefined || (matched.players?.length ?? 0) > 2;
     this.battle = matched.battle;
     this.fullFuelKilograms = INTERNAL_FUEL_KILOGRAMS[matched.battle];
     this.downed = 0;
@@ -171,7 +179,7 @@ export class Combat {
     this.others.reset();
     this._choice.reset();
     this.shown.reset();
-    this.spectator.reset();
+    this.spectator.reset(matched.watching !== undefined);
     this.missiles.clear();
     this.missileWatch.stop();
     this.launchReach.reset();
@@ -191,6 +199,8 @@ export class Combat {
   end(isFoeDown: boolean): void {
     this._fight = null;
     this.missiles.clear();
+    // Whoever flew none of them has no jet to go back to
+    if (this.spectator.isApart) this.shown.reset();
     this.spectator.reset();
     // The pilot is back in the seat, to read how it went
     if (this.isAmongMany) this._present();
@@ -238,7 +248,8 @@ export class Combat {
   /** `lock` takes what the head is turned to, or drops the helmet lock. */
   act(action: JetAction | "switchRadar"): void {
     if (this.isOut) {
-      if (WATCHES_NEXT.has(action)) this.spectator.next(this.shown);
+      if (WATCHES_NEXT.has(action)) this.spectator.next();
+      else if (FILMS_NEXT.has(action)) nextAngle();
     } else if (action === "lookAtFoe") {
       this.head.isOnFoe = !this.head.isOnFoe;
       this.head.center();
@@ -300,8 +311,8 @@ export class Combat {
     if (this._fight === null) return;
 
     this._untoldSeconds += seconds;
-    if (this.view && this.isOut) {
-      this._watchOthers(this.view, seconds);
+    if (this.isOut) {
+      if (this.view) this._watchOthers(this.view, seconds);
 
       return;
     }
@@ -398,6 +409,8 @@ export class Combat {
     if (this.head.worn) this.giveUp();
     this._showOthers(0, seconds);
     this.missileWatch.stop();
+    this.spectator.giveBack(this.shown);
+    this.shown.own.isSeen = this.shown.isToldOf("own");
     this.shown.follow(this.others, view, this.side, seconds);
     this.spectator.advance(this.shown, view, this.side, seconds);
   }

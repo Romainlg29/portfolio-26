@@ -111,8 +111,23 @@ pub struct ListedRoom {
     pub starts_in_seconds: Option<u64>,
 }
 
+/// The fight of a public room, as it is listed for whoever wants to watch.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListedFight {
+    pub code: String,
+    #[serde(flatten)]
+    pub terms: Terms,
+    /// Those that are not bots
+    pub pilots: usize,
+    /// For how long it has been on
+    pub seconds: u64,
+}
+
 /// Who flies in a fight that begins: a pilot, or a bot where there is none.
 pub struct Party {
+    /// It is watched by the same code as the room had
+    pub code: String,
     pub terms: Terms,
     pub seats: Vec<(Option<Pilot>, Entrant)>,
 }
@@ -151,7 +166,7 @@ impl Room {
         self.starts.map(|starts| starts.saturating_duration_since(now).as_secs_f32().ceil() as u64)
     }
 
-    fn into_party(self) -> Party {
+    fn into_party(self, code: String) -> Party {
         let Self { terms, mut members, .. } = self;
         let team_of = |seat: usize| match terms.format {
             Format::FreeForAll => seat,
@@ -173,7 +188,7 @@ impl Room {
             })
             .collect();
 
-        Party { terms, seats }
+        Party { code, terms, seats }
     }
 }
 
@@ -259,7 +274,7 @@ impl Rooms {
     pub fn take_due(&mut self, now: Instant) -> Vec<Party> {
         let is_due = |room: &Room| room.starts.is_some_and(|starts| starts <= now);
 
-        self.0.extract_if(|_, room| is_due(room)).map(|(_, room)| room.into_party()).collect()
+        self.0.extract_if(|_, room| is_due(room)).map(|(code, room)| room.into_party(code)).collect()
     }
 
     /// Takes out those that nobody began for too long, and returns who was in them.

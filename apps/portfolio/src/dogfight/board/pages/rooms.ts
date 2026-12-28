@@ -4,6 +4,7 @@ import { useDogfight } from "../../combat/useDogfight";
 import { askWhenAble } from "../../embed/askWhenAble";
 import {
   type Battle,
+  type ListedFight,
   type ListedRoom,
   type Room,
   type RoomTerms,
@@ -19,6 +20,7 @@ const JETS = [4, 6, 8] as const;
 const SKILLS: readonly Skill[] = ["rookie", "veteran", "ace", "ai"];
 /** For each on the list. More would be too small to press. */
 const MOST_LISTED = 4;
+const KEPT_FOR_FIGHTS = 2;
 const TEAMS = [0, 1] as const;
 
 const BATTLE_WORDS: Readonly<Record<Battle, string>> = {
@@ -41,12 +43,14 @@ const SKILL_WORDS: Readonly<Record<Skill, string>> = {
 const formatWords = ({
   format,
   jets,
-}: RoomTerms | Room | ListedRoom): string =>
+}: RoomTerms | Room | ListedRoom | ListedFight): string =>
   format === "teams"
     ? `${jets / 2} against ${jets / 2}`
     : `Each for itself, ${jets} jets`;
 
-const describeTerms = (terms: RoomTerms | Room | ListedRoom): string =>
+const describeTerms = (
+  terms: RoomTerms | Room | ListedRoom | ListedFight,
+): string =>
   [formatWords(terms), BATTLE_WORDS[terms.battle], SKY_WORDS[terms.sky]].join(
     ", ",
   );
@@ -68,10 +72,46 @@ const roomKey = (dogfight: Dogfight, room: ListedRoom): LiveKey => ({
   },
 });
 
+const sinceWords = ({ seconds }: ListedFight): string =>
+  seconds < 60 ? "Just begun" : `On for ${Math.floor(seconds / 60)} min`;
+
+/** One that has begun is only there to be watched. */
+const fightKey = (dogfight: Dogfight, fight: ListedFight): LiveKey => ({
+  id: `watch-${fight.code}`,
+  name: `Watch: ${formatWords(fight)}`,
+  value: sinceWords(fight),
+  spoken: `Watch live: ${describeTerms(fight)}`,
+  press: () => {
+    openPage("fight");
+    askWhenAble(dogfight, { type: "watch", code: fight.code });
+  },
+});
+
+/** Rooms to go into come first, but not so many that no fight is seen. */
+const listedKeys = (
+  dogfight: Dogfight,
+  isWorn: boolean,
+): readonly LiveKey[] => {
+  const state = useDogfight.getState();
+  // Seen from outside it would make a wearer sick
+  const fights = isWorn ? [] : state.fights;
+  const rooms = (state.rooms ?? []).slice(
+    0,
+    MOST_LISTED - Math.min(fights.length, KEPT_FOR_FIGHTS),
+  );
+
+  return [
+    ...rooms.map((room) => roomKey(dogfight, room)),
+    ...fights
+      .slice(0, MOST_LISTED - rooms.length)
+      .map((fight) => fightKey(dogfight, fight)),
+  ];
+};
+
 /** The public rooms, and the way to one of one's own. */
-export const readRooms: ReadPage = ({ dogfight, isCompact }) => {
+export const readRooms: ReadPage = ({ dogfight, isCompact, isWorn }) => {
   const { rooms, isOnline } = useDogfight.getState();
-  const shown = (rooms ?? []).slice(0, MOST_LISTED);
+  const shown = listedKeys(dogfight, isWorn);
   const none =
     isOnline === true && rooms !== null
       ? "No room is open now. Open one, and bots fly along if nobody comes."
@@ -91,7 +131,7 @@ export const readRooms: ReadPage = ({ dogfight, isCompact }) => {
     groups: [
       {
         columns: isCompact ? 1 : 2,
-        keys: shown.map((room) => roomKey(dogfight, room)),
+        keys: shown,
       },
       {
         columns: 2,
@@ -190,6 +230,7 @@ export const readOpenRoom: ReadPage = ({ dogfight, isCompact }) => {
 };
 
 const startWords = ({ startsInSeconds, isHost }: Room): string => {
+  if (startsInSeconds === 0) return "Starting.";
   if (startsInSeconds !== null) return `Starts in ${startsInSeconds} s.`;
 
   return isHost ? "Start when all are there." : "The host starts the fight.";
@@ -211,11 +252,12 @@ const teamKeys = (dogfight: Dogfight, room: Room): readonly LiveKey[] => {
 
 const waitingKeys = (dogfight: Dogfight, room: Room): readonly LiveKey[] => [
   ...teamKeys(dogfight, room),
-  ...(room.isHost && room.startsInSeconds === null
+  ...(room.isHost
     ? [
         {
           id: "begin-room",
-          name: "Start",
+          name: "Start now",
+          spoken: "Start now, with bots in the empty seats",
           isMain: true,
           press: () => dogfight.beginRoom(),
         },

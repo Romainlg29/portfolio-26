@@ -136,6 +136,13 @@
   cursor: pointer;
 }
 
+.corner-note {
+  align-self: center;
+  margin: 0;
+  color: var(--dim);
+  font-size: 13px;
+}
+
 .corner-key[aria-pressed="false"] {
   color: var(--dim);
 }

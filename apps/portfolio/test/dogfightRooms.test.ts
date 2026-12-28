@@ -4,7 +4,9 @@ import { pressKey } from "@/dogfight/board/pressKey";
 import { readBoard, toBoard } from "@/dogfight/board/readBoard";
 import { openPage, useBoard } from "@/dogfight/board/useBoard";
 import type { Dogfight } from "@/dogfight/combat/Dogfight";
+import { RoomClock } from "@/dogfight/combat/RoomClock";
 import { useDogfight, type Wish } from "@/dogfight/combat/useDogfight";
+import type { ListedFlight } from "@/dogfight/flights/flight";
 import {
   type Ended,
   readMessage,
@@ -131,6 +133,77 @@ describe("a room that is waited in", () => {
   });
 });
 
+describe("a public room, which starts by itself", () => {
+  it("can be started at once by whoever opened it, and by nobody else", () => {
+    useDogfight.setState({
+      room: { ...roomOf(8, true), isPublic: true, startsInSeconds: 45 },
+    });
+    expect(keysOf(read())).toContain("begin-room");
+    expectToFitAnywhere();
+
+    useDogfight.setState({
+      room: { ...roomOf(8, false), isPublic: true, startsInSeconds: 45 },
+    });
+    expect(keysOf(read())).not.toContain("begin-room");
+  });
+});
+
+describe("the time until a room starts", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  const hear = (clock: RoomClock, startsInSeconds: number | null): void => {
+    const room = { ...roomOf(1, true), startsInSeconds };
+
+    useDogfight.setState({ room });
+    clock.follow(room);
+  };
+
+  it("counts down on the page, though the server says it once", () => {
+    const clock = new RoomClock();
+
+    hear(clock, 45);
+    expect(read().lines).toContain("Starts in 45 s.");
+    vi.advanceTimersByTime(3000);
+    expect(read().lines).toContain("Starts in 42 s.");
+
+    // Everybody is there
+    hear(clock, 5);
+    vi.advanceTimersByTime(2000);
+    expect(read().lines).toContain("Starts in 3 s.");
+    vi.advanceTimersByTime(9000);
+    expect(read().lines).toContain("Starting.");
+    clock.stop();
+  });
+
+  it("is over once the room is left, or has no time", () => {
+    const clock = new RoomClock();
+
+    hear(clock, 45);
+    useDogfight.setState({ room: null });
+    vi.advanceTimersByTime(2000);
+    expect(useDogfight.getState().room).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+
+    hear(clock, null);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+const FLOWN: ListedFlight = {
+  key: "server-4",
+  mode: "room",
+  side: "three",
+  opponent: "7 others",
+  players: [],
+  score: "lost",
+  ending: "shotDown",
+  seconds: 90,
+  endedAt: 1000,
+  localId: null,
+  serverId: 4,
+};
+
 describe("the end of a fight among many", () => {
   const endWith = (score: Ended["score"], areTeams: boolean): void =>
     useDogfight.setState({
@@ -172,6 +245,23 @@ describe("the end of a fight among many", () => {
     );
     expect(keysOf(read())).toEqual(["again", "back"]);
     expectToFitAnywhere();
+  });
+
+  it("can be watched again, and shared, once the server has it", () => {
+    vi.stubGlobal("VideoEncoder", vi.fn());
+    vi.stubGlobal("OfflineAudioContext", vi.fn());
+    endWith("lost", true);
+    useBoard.setState({ flown: FLOWN });
+
+    expect(keysOf(read())).toEqual([
+      "again",
+      "watch-flown",
+      "share-clip",
+      "back",
+    ]);
+    expectToFitAnywhere();
+    useBoard.setState({ flown: null });
+    vi.unstubAllGlobals();
   });
 });
 

@@ -1,6 +1,8 @@
 import { record } from "@/stats/record";
 import { isMissingCode, reloadOutdated } from "./outdated";
 import { showTextOf } from "./pageText";
+import { mayRetry } from "./retry";
+import { tellWhy } from "./tellWhy";
 
 export type View = "hangar" | "text";
 
@@ -10,12 +12,18 @@ let unmount: (() => void) | null = null;
 export const viewOf = (element: Element): View =>
   element.getAttribute("data-view") === "hangar" ? "hangar" : "text";
 
-/** Keeps the view for the next page of this visit, if the browser lets it. */
+/** Read by the page's own script, before anything is shown. */
+const KEY = "chosen-view";
+
+/**
+ * Keeps the view for the page that a link of this one opens, if the browser
+ * lets it. One that is reloaded, or come to from elsewhere, is the hangar.
+ */
 const remember = (view: View): void => {
   try {
-    sessionStorage.setItem("view", view);
+    sessionStorage.setItem(KEY, view);
   } catch {
-    // Each page then chooses for itself
+    // Each page then has the hangar
   }
 };
 
@@ -26,15 +34,20 @@ const showText = async (): Promise<void> => {
 };
 
 /**
- * Leaves a hangar that broke for the text, which cannot. If only its code was
- * replaced by a new version, the page opens again, or the next one tries again.
+ * Leaves a hangar that broke: it opens again once, and then gives way to the
+ * text, which cannot break. If only its code was replaced by a new version, the
+ * page opens again too, or the next one tries again.
  */
 export const leaveBrokenHangar = async (error: unknown): Promise<void> => {
-  console.warn("The hangar broke: showing the text.", error);
+  console.warn("The hangar broke.", error);
   record("hangar-failed", { reason: String(error).slice(0, 200) });
 
   if (!isMissingCode(error)) {
-    await showView("text");
+    if (mayRetry()) location.reload();
+    else {
+      await showView("text");
+      tellWhy(error);
+    }
   } else if (!(await reloadOutdated())) {
     document.documentElement.dataset.view = "text";
     await showText();

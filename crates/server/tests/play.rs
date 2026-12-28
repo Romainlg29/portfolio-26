@@ -620,6 +620,16 @@ async fn friends_fight_bots_together_in_a_private_room() {
     }
     host.say(json!({ "type": "leave" })).await;
     host.hear("ended").await;
+
+    // Each finds it among their flights, to be seen again
+    for (pilot, side) in [(host.id, "one"), (guest.id, "two")] {
+        let flight = server.flights_of(pilot).await[0].clone();
+        assert_eq!((&flight["mode"], &flight["side"]), (&json!("room"), &json!(side)));
+        assert_eq!((&flight["score"], &flight["opponent"]), (&json!("lost"), &json!("3 others")));
+        assert_eq!(flight["players"].as_array().unwrap().len(), 4);
+        let bytes = server.ask(&format!("GET /v1/flights/{}", flight["id"]), "", b"").await.1;
+        assert_eq!(Recording::read(&bytes).unwrap().header.teams.len(), 4);
+    }
 }
 
 #[tokio::test]
@@ -657,4 +667,85 @@ async fn who_leaves_a_room_is_not_in_its_fight() {
     guest.say(json!({ "type": "beginRoom" })).await;
     let players = guest.hear("matched").await["players"].clone();
     assert_eq!(players.as_array().unwrap().iter().filter(|player| player["isBot"] == true).count(), 2);
+}
+
+#[tokio::test]
+async fn anybody_watches_a_public_fight_that_is_on() {
+    let server = Server::start().await;
+    let (mut host, mut guest) = (server.join(None).await, server.join(None).await);
+    host.say(room(true, "freeForAll", 4)).await;
+    let code = host.hear("room").await["code"].clone();
+    guest.say(json!({ "type": "watchRoom", "code": code })).await;
+    assert_eq!(guest.hear("refused").await["reason"], "noSuchCode", "it has not begun");
+    host.say(json!({ "type": "beginRoom" })).await;
+    host.hear("matched").await;
+    host.say(json!({ "type": "ready" })).await;
+
+    guest.say(json!({ "type": "listRooms" })).await;
+    let listed = guest.hear("rooms").await;
+    assert_eq!((&listed["rooms"], &listed["fights"][0]["code"]), (&json!([]), &code));
+    assert_eq!((&listed["fights"][0]["pilots"], &listed["fights"][0]["jets"]), (&json!(1), &json!(4)));
+
+    guest.say(json!({ "type": "watchRoom", "code": code })).await;
+    let matched = guest.hear("matched").await;
+    assert_eq!((&matched["watching"], &matched["mode"]), (&code, &json!("room")));
+    assert_eq!(matched["players"].as_array().unwrap().len(), 4);
+    let view = guest.hear("view").await;
+    assert_eq!((&view["fight"], &view["fallen"]), (&matched["fight"], &json!("forfeited")));
+    assert_eq!(view["others"].as_array().unwrap().len(), 4, "its first jet too: {view}");
+
+    // The fight goes on for whoever watches, though only bots are left in it
+    host.hear_phase("live").await;
+    host.say(json!({ "type": "leave" })).await;
+    let ended = host.hear("ended").await;
+    assert_eq!(ended["goesOn"], code);
+    guest.hear_that("the loss", |heard| heard["events"][0]["type"] == "downed").await;
+    host.say(json!({ "type": "watchRoom", "code": code })).await;
+    assert_eq!(host.hear("matched").await["watching"], code);
+    assert_eq!(host.hear("view").await["others"].as_array().unwrap().len(), 3);
+
+    // One who goes hears no more of it, and may fly elsewhere
+    guest.say(json!({ "type": "leave" })).await;
+    guest.say(room(false, "freeForAll", 3)).await;
+    guest.hear("room").await;
+    guest.say(json!({ "type": "beginRoom" })).await;
+    assert_eq!(guest.hear("matched").await["watching"], Value::Null);
+
+    // Once nobody watches, there is nothing to go on for
+    host.say(json!({ "type": "leave" })).await;
+    loop {
+        host.say(json!({ "type": "listRooms" })).await;
+
+        if host.hear("rooms").await["fights"] == json!([]) {
+            break;
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_private_fight_is_watched_by_its_code_until_it_ends() {
+    let server = Server::start().await;
+    let (mut host, mut guest) = (server.join(None).await, server.join(None).await);
+    let mut watcher = server.join(None).await;
+    host.say(room(false, "freeForAll", 2)).await;
+    let code = host.hear("room").await["code"].clone();
+    guest.say(json!({ "type": "enterRoom", "code": code })).await;
+    host.say(json!({ "type": "beginRoom" })).await;
+    host.hear("matched").await;
+    guest.hear("matched").await;
+
+    watcher.say(json!({ "type": "listRooms" })).await;
+    assert_eq!(watcher.hear("rooms").await["fights"], json!([]), "it is private");
+    guest.say(json!({ "type": "watchRoom", "code": code })).await;
+    assert_eq!(guest.hear("refused").await["reason"], "alreadyFighting");
+    // The box for a friend's code does as well
+    watcher.say(json!({ "type": "join", "code": code })).await;
+    assert_eq!(watcher.hear("matched").await["watching"], code);
+
+    guest.say(json!({ "type": "leave" })).await;
+    let ended = watcher.hear("ended").await;
+    assert_eq!((&ended["score"], &ended["goesOn"]), (&json!("drawn"), &Value::Null));
+    assert_eq!(ended["standings"].as_array().unwrap().len(), 2);
+    watcher.say(json!({ "type": "watchRoom", "code": code })).await;
+    assert_eq!(watcher.hear("refused").await["reason"], "noSuchCode");
 }

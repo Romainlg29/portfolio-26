@@ -7,7 +7,8 @@ import { type OpenFlight, useFlightReplay } from "../replay/useFlightReplay";
 import { describeEnding, PLAYGROUND_TITLE, TITLES } from "./endings";
 import { useClip } from "../clips/useClip";
 import { ClipSheet } from "./ClipSheet";
-import { FilmPlayer } from "./FilmPlayer";
+import { FilmPlayer } from "./film/FilmPlayer";
+import { WatchBar } from "./WatchBar";
 
 type MenuProps = { dogfight: Dogfight };
 
@@ -16,6 +17,10 @@ const Versus: FC = () => {
   const opponent = useDogfight((state) => state.opponent);
   const isAway = useDogfight((state) => state.isOpponentAway);
   const isAlone = useDogfight(isPlayground);
+  const isWatching = useDogfight((state) => state.watching !== null);
+
+  // The picture itself says so
+  if (isWatching) return null;
 
   return (
     <p className="versus" role="status" data-away={isAway || undefined}>
@@ -85,7 +90,12 @@ export const Menu: FC<MenuProps> = ({ dogfight }) => {
   return (
     <>
       <BoardMenu dogfight={dogfight} />
-      {isFlight && stage === "fight" && <Versus />}
+      {isFlight && stage === "fight" && (
+        <>
+          <Versus />
+          <WatchBar dogfight={dogfight} />
+        </>
+      )}
       {isFlight && stage === "debrief" && !isEndSeen && !flight && <Ending />}
       {isFlight && stage !== "fight" && flight && (
         <Film dogfight={dogfight} flight={flight} hasClip={hasClip} />

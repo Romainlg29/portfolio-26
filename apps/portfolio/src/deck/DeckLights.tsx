@@ -1,6 +1,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useEffect } from "react";
 import type { WebGPURenderer } from "three/webgpu";
+import { eyelids } from "@/headset/eyelids";
 import { leaveLight } from "@/scene/leaveLight";
 import { hangarLight } from "./hangarLight";
 import { stayInHangar } from "./useDeck";
@@ -29,7 +30,13 @@ export const DeckLights: FC = () => {
   useFrame(({ renderer }, deltaSeconds) => {
     const isTurning = hangarLight.step(deltaSeconds);
 
-    leaveLight(renderer as WebGPURenderer, EXPOSURE, hangarLight.share);
+    // With the eyes shut the screens are not seen either
+    eyelids.step(deltaSeconds);
+    leaveLight(
+      renderer as WebGPURenderer,
+      EXPOSURE * eyelids.share,
+      hangarLight.share,
+    );
     if (isTurning) invalidate();
   });
 

@@ -2,7 +2,7 @@
 
 A black hangar, a stealth jet and an operator's desk, whose two monitors show
 the site. Everything on them is also plain HTML, written at the build, for
-search engines, screen readers, reduced motion and devices without WebGPU or
+search engines, screen readers and devices without WebGPU or
 WebGL 2.
 
 ```sh
@@ -38,6 +38,7 @@ repository's Actions.
 | `src/access`   | What is outlined in the scene, and the hidden buttons that lead it  |
 | `src/camera`   | The stations, and the flights between them                          |
 | `src/stage`    | What happens to the visitor: climbing in, the ejection, the tremor  |
+| `src/headset`  | The hangar in a headset, which only a headset fetches               |
 | `src/sound`    | What is heard, made in the page: no file of it is downloaded        |
 | `src/dogfight` | The hidden fight, a page of its own at `/dogfight`                  |
 | `src/router`   | An address for each station and each page                           |
@@ -57,8 +58,9 @@ repository's Actions.
   `reflection.touch()` when the floor shows it.
 - Nobody is left before a black page. The first picture is read back before the
   loading screen lifts (`isBlank`). If it is black, or if the graphics card goes
-  away later, WebGL draws for the rest of the visit, and after that the text
-  takes over (`leaveRenderer`).
+  away later, WebGL draws for the rest of the visit (`leaveRenderer`). What breaks
+  WebGL has the page open again once (`mayRetry`), and after that the text takes
+  over. It is not kept as the visitor's choice: a reload tries the hangar again.
 - No light is worked out for the hangar and the desk: `BakedMaterial` reads a
   lightmap and one blurred view of the hangar. The jet is lit by that view, and
   from below by the floor (`JetLight`). How much of each, and how bright the
@@ -318,14 +320,19 @@ repository's Actions.
   size (`LampDepth`), which the engines' flames share. The beacons flash in two
   frames, lit and dark (`useFlashing`); a steady lamp asks for none.
 - What is laid out for the window is on `WINDOW_LAYER`, so that no other camera
-  draws it.
+  draws it. The hangar's own layers begin at 3: three gives 1 and 2 to a headset's
+  eyes, and what is on one of those is seen by one eye only.
 - The keyboard and the mouse on the desk follow the visitor's hands at the
   console's addresses only (`useIsAtComputer`). The mouse's cord is a piece of
   the desk's mesh: at load each of its points is told how much it follows the
   mouse, and the vertex shader bends it (`MouseCord`), its waves deeper or
   flatter for it to keep its length.
-- With reduced motion the text is shown first. In the hangar, stations are then
-  cut to, and nothing sways or blinks.
+- With reduced motion, stations are cut to, and nothing sways or blinks.
+- Everybody gets the hangar, and what crawls the site gets the text (the script in
+  `index.html`). A text that was asked for lasts from link to link, not through a
+  reload. Where the hangar broke, a note over the text says why (`tellWhy`). A first
+  picture that is black is drawn again for about a second before it counts as broken,
+  and in WebGL never does: a headset's browser gives black copies of good pictures.
 - `?quality=low`, `medium` or `high`, `?renderer=webgl` and `?view=text` or
   `hangar` override what the device would be given.
 
@@ -350,6 +357,8 @@ reader.
   for no thing, such as the text version, shows itself. The mouse, or a headset's
   ray, gets the same outline, and a first visitor sees each drawn once (`useFirstCue`), but for who
   asked for less motion.
+- A headset's browser can number the click of its ray otherwise than the press, and
+  React Three Fiber then drops it. `clickAsPressed` makes the click itself there.
 - An outline is an SVG path over the canvas: it has no shader, is a hair wide at
   any distance, and costs nothing while nothing is outlined. Whoever has the
   thing says how to find it (`placeOutline`); `OutlineTracker` puts the lines on
@@ -361,6 +370,75 @@ reader.
   the bench.
 - `/doors` answers, but nothing leads there for now. A test holds that, and that
   the buttons reach every other place.
+
+## The hangar in a headset
+
+In a headset's own browser (`isHeadset`) the page has "Enter VR" beside its other
+buttons. It puts the visitor in the hangar, at the station they were reading. No
+other browser fetches `HangarVisit`, which leads the rest of `src/headset`.
+
+| To                                     | Controllers                                                  |
+| -------------------------------------- | ------------------------------------------------------------ |
+| Press a thing, a link or a switch      | Point either one at it, pull its trigger                     |
+| Pull a slider, a handle                | The same, with the trigger held                              |
+| Go back, and from the desk to the page | B or Y, or the plate at the lower left                       |
+| Change what a hardpoint carries        | Its diamond on the jet, then the board                       |
+| Stand elsewhere on the floor           | Either stick ahead, point at a place, let go                 |
+| Turn on the spot                       | Right stick sideways                                         |
+| Go round the jet                       | Left stick sideways, or the plate                            |
+| Face ahead in one's place again        | Either stick pressed, the plate, or the headset's own button |
+| Scroll a page                          | Either stick, up and down                                    |
+| Hold the jet's stick, and its throttle | Right grip, and left grip, squeezed; lean and push           |
+| Move them by thumb, gripped or not     | Right stick, and left stick                                  |
+
+- The visitor is taken to a station with their eyes shut (`eyelids`): the hangar
+  goes dark, `Wearer` moves the room, and it comes back. The camera never flies,
+  shakes or sinks, as that makes one sick (`isCameraStill`).
+- `stances.ts` says where they are at each station: standing over the station's
+  view, sitting between the monitors, or in the seat with their eyes where the
+  page's camera is. How tall they are does not count. From there on their head
+  moves as it does in their room.
+- Both hands (`Hand`) point and press at once. Of a thing that both are on, only the
+  one that pressed last is told, as a monitor has one pointer.
+- `Strides` has them walk about: a ring where a hand points, and then a blink. The
+  grips have the parked jet's stick and throttle as in a fight (`SeatGrips`, and
+  `leanOf` for both), wherever the hands are.
+- The hardpoints' markers are elements of the page, which a headset does not show.
+  `HardpointAnchors` gives `useLabels` where they are, `StoreMarks` draws them in the
+  scene, all at once, and `StoreBoard` is the choice of what to hang (`storeCells`
+  lays it out). What a marker says and does is the page's own: `hardpoints/labels.ts`
+  and `labelActions.ts`.
+- A hand is a mouse to the rest of the hangar. `SceneHand` gives React Three Fiber
+  the events of one, and `CockpitHand` aims the cockpit's own pointer
+  (`cockpitInReach`), so that whatever answers a mouse answers a hand. What is new
+  in the scene needs nothing for it.
+- What HTML shows over the picture is not seen there. The name of what is aimed at
+  is a `Plate` by the hand, and the ways out are plates in the room (`WayPlates`).
+- The floor's reflection, the lamps' light and what hides the flames are pictures
+  for one eye. They are drawn once for both, from between them (`PictureEye`), and
+  each eye finds its place in them by the point it looks at (`pictureLens`), not by
+  its pixel. They are a little wider than what is seen, half as wide in pixels, and
+  drawn anew in every other frame that the head moves in. On the page the lens is
+  the pixel, as before.
+- Three keeps its shaders and buffers by the format of what it draws into, and the
+  reflection's is the eyes'. `keepEyesApart` has it keep both, or each would throw
+  out the other's in every frame.
+- A new shader that reads `screenUV` of such a picture has to go through that lens,
+  or it is right for neither eye.
+- VR begins after the first picture, also where the browser carries it over from
+  the page before: the canvas stays black meanwhile, and would be given up.
+- The menu's "Controls" are shown on the jet's screen itself (`deck/controllers`),
+  and its other pages are left out: they are the dogfight's, and would end VR.
+- A session belongs to its page, and the fight is another one. A fight that is
+  asked for in the headset goes to `/dogfight/` with `worn` in the address. A
+  browser may let the page go on in VR (`sessiongranted`). Otherwise the fight
+  waits, and begins with a press on "Fly in VR" (`askOnceWorn`).
+- Texts are what a headset shows worst. Its picture is as fine as it proposes
+  (`PICTURE_SHARE`), the consoles are as wide as on a desktop and are read a step
+  finer, and what is written by the switches is filtered aslant. The picture's
+  edges are drawn coarser only once frames come late (`EdgeBlur`), in a fight too.
+- What "On a Meta Quest" says of WebGL, of the window's frames and of depth holds
+  here too, and `headset/session.ts` is shared by both.
 
 ## Sound
 
@@ -526,27 +604,27 @@ hangar's code holds none of it. On a computer the hangar keeps that page in a
 frame over itself (`src/deck`), with its own renderer, styles and keys. The rules and the server are in `crates`, whose
 README has the protocol.
 
-| Folder    | What it holds                                                              |
-| --------- | -------------------------------------------------------------------------- |
-| `flight`  | The rules as WebAssembly, the visitor's jet ahead of the server, the other |
-| `net`     | The server's words, the line to it, and training without it                |
-| `input`   | Keys, controllers and touch, as one pair of hands                          |
-| `combat`  | One fight as the page has it, which the three below read                   |
-| `boot`    | The visor that is dark between two places, and the helmet's test of itself |
-| `ground`  | The land: its triangles, its shadows and its colours                       |
-| `replay`  | The last seconds of a fight, recorded and shown again from outside         |
-| `clips`   | A moment of a replay, made into a video to be shared                       |
-| `scene`   | Sky, sea, jets, missiles, and what they leave in the air                   |
-| `sky`     | Night and storm: the air by the hour and the height, rain, lightning       |
-| `clouds`  | earthkit's clouds, drawn without an earthkit globe                         |
-| `glass`   | The sun's glare and a cloud's drops on the canopy                          |
-| `hud`     | The helmet's display, its cautions, and what the load does to the eyes     |
-| `sound`   | The engines, the air, the gun and the tones                                |
-| `board`   | The menu, as the cockpit's wide screen shows it                            |
-| `haptics` | What a phone's vibration tells the hand, and when                          |
-| `menu`    | What is still laid over the picture: a caption, a replay's bar, touch keys |
-| `notices` | Being told of who looks for a fight, with the page closed too              |
-| `vr`      | The seat, the visor, the hands and the menu for who wears a Meta Quest     |
+| Folder    | What it holds                                                               |
+| --------- | --------------------------------------------------------------------------- |
+| `flight`  | The rules as WebAssembly, the visitor's jet ahead of the server, the other  |
+| `net`     | The server's words, the line to it, and training without it                 |
+| `input`   | Keys, controllers and touch, as one pair of hands                           |
+| `combat`  | One fight as the page has it, which the three below read                    |
+| `boot`    | The visor that is dark between two places, and the helmet's test of itself  |
+| `ground`  | The land: its triangles, its shadows and its colours                        |
+| `replay`  | A fight's last seconds or a whole flight, shown again from outside          |
+| `clips`   | A moment of a replay, made into a video to be shared                        |
+| `scene`   | Sky, sea, jets, missiles, and what they leave in the air                    |
+| `sky`     | Night and storm: the air by the hour and the height, rain, lightning        |
+| `clouds`  | earthkit's clouds, drawn without an earthkit globe                          |
+| `glass`   | The sun's glare and a cloud's drops on the canopy                           |
+| `hud`     | The helmet's display, its cautions, and what the load does to the eyes      |
+| `sound`   | The engines, the air, the gun and the tones                                 |
+| `board`   | The menu, as the cockpit's wide screen shows it                             |
+| `haptics` | What a phone's vibration tells the hand, and when                           |
+| `menu`    | What is still laid over the picture: a caption, a replay's keys, touch keys |
+| `notices` | Being told of who looks for a fight, with the page closed too               |
+| `vr`      | The seat, the visor, the hands and the menu for who wears a Meta Quest      |
 
 - The display is the helmet's (`HeadUpDisplay`): speed, height, heading, G, lever
   and weapons go with the head, the horizon and the marks stay in the world, and
@@ -610,11 +688,17 @@ README has the protocol.
   nearer to take over, or two would take turns.
 - Friends have a blue ring with their callsign and no other mark (`paintFriends`), and are
   blue on the tactical page. No key ever goes for one.
+- A room's fight that is on can be watched by who flies none of its jets: a public one from the
+  list, a private one by its code, and one's own again after giving up. The server sends
+  `matched` with `watching`, and from then on views of all jets.
 - Whoever is lost sees their own wreck for four seconds and then follows the others
-  (`Spectator`): the jet that is watched is put into the own seat, round which all is drawn,
-  and the missile key goes on to the next. Nobody sits in it, so there is no cockpit and no
+  (`Spectator`): the jet that is watched is put into the own seat, round which all is drawn.
+  For one who came to watch another jet has that seat, so the two change places. `WatchBar`
+  goes on to the next jet, or the next camera (`SpectatorCamera`, with those of the replay),
+  and so do the missile key and the key that looks at the foe. Nobody sits in it, so there is no cockpit and no
   sound of one. A headset goes back to the menu at once, as such a camera makes one sick.
-- A fight among many has no replay of its end, and is not on the list of flights.
+- A fight among many is not shown again at its end by itself: the debrief and the list of
+  flights have it whole.
 - A jet seen from outside is the same model as the pilot's own, as fine as the
   device takes, with its gear hidden. What it has under its wings and whether its
   bay stands open come with each view: the bay is opened by the model's own clip,
@@ -747,23 +831,52 @@ README has the protocol.
 - Each key of it is a real button as well, out of sight (`BoardKeys`, and
   `ScreenKeys` in the hangar), for keyboards and screen readers. On a small screen
   the keys are in the middle of the screen, as large as a finger.
-- A whole flight is shown again by `FlightReplay`, with the keys of `FilmPlayer`. It
-  follows either jet or a missile, from behind it, on the line from it to the other
-  (Cinema), or by the visitor's hand (`Orbit`): a drag, a wheel or a pinch takes the
-  camera from wherever it is (`CameraDrag`), also while the replay waits. The Missile
-  key goes from one missile to the next, and to the next launch when none is in the
-  air. `TrackedMissile` stays for a moment where one ended, or on the jet that it hit,
-  and then the jet from before is followed again. `FilmLabels` names what is not
-  followed, and a press on a name follows it. Keys: space, the arrows, 1 to 3 for whom,
-  C for the camera, W, A, S and D to turn, plus and minus to zoom, Escape.
+- A whole flight is shown again by `FlightReplay`, with the controls of `FilmPlayer`
+  (`menu/film`). It follows any jet or a missile, by one of eight cameras. Three are
+  `ReplayCamera`'s own: behind it, on the line from it to the other (Duel), and by the
+  visitor's hand (`Orbit`), which a drag, a wheel or a pinch goes on to from wherever the
+  camera is (`CameraDrag`), also while the replay waits. The other five are each a `Rig` in
+  `replay/cameras`: on the tail, on the nose, beside the way as the jet comes by, above all
+  jets, and one that is flown by hand. A hand on those turns or zooms them in place.
+- `Director` is the ninth choice, and how a flight opens. `directFlight` makes a list of
+  cuts from the events before the flight begins: a missile that hits is filmed from its launch
+  or its last seconds, a gun kill with both jets in the picture, and the quiet between them by
+  angles in turn. So the same flight is always filmed the same way, also after a jump. A
+  press on a jet or a camera takes over from it.
+- `readMoments` has the events of a flight as the timeline shows them: a burst of rounds is
+  one hit, a salvo of flares is one mark, and a loss tells whose doing it was. `FlightTracks`
+  reads where all were five times a second, for the map, the paths in the air (`FlightPaths`)
+  and the graph. That is done bit by bit once a flight is open, 2.5 milliseconds in each
+  frame, for a long flight to open at once and a phone not to stutter.
+- What moves with the flight is no React state: an `Overlay` is told of every frame once the
+  camera stands (`FlightReplay.show`), and writes the names (`FilmLabels`), the numbers
+  (`FilmNumbers`), the map (`FilmMap`) and the head of the timeline itself. The store of
+  the replay has only what changes by a press, and the seconds eight times a second.
+- A replay plays from a tenth to eight times as fast, steps by one recorded frame, and shows
+  a marked part over and over. At its own speed it slows down round a loss (`slowMotion`,
+  as a clip does), among many only round the one that the camera is on. What the visitor likes to see is kept in their browser (`useFilmOptions`).
+  The sky and the picture can be others than they were: `shownViews` has the scene go
+  by the replay's choice, and by the helmet only in a fight. The controls go after a few
+  seconds without a hand on them, and are back once it waits or ends. A touch screen keeps a key
+  to close it and one for the controls (`FilmWayOut`). The `?` key shows all the keys (`FilmKeysSheet`).
+- The Missile key goes from one missile to the next, and to the next launch when none is in
+  the air. `TrackedMissile` stays for a moment where one ended, or on the jet that it hit,
+  and then the jet from before is followed again.
+- `RecordedFlight` reads the frames, and `Cast` says who it is about. Among many each jet
+  has the seat that it would have in the fight, seen from the visitor's side. One that is
+  lost is looked at for a moment, and then whoever shot it down is followed, or whoever is
+  near. After a jump back it is again the one that the visitor chose. `Cinema` looks from
+  who is followed to the nearest jet of another team. `FollowedFlight` puts both together
+  for a camera: what is followed, and by whom and to whom something happens.
 - A recording has fifteen frames a second. Between two of them `glide.ts` has the jets and
   the missiles go on at the speed, and the jets at the rate of turn, that each frame tells:
-  on straight lines they jerked at every frame. The other jet's rates are read as its own
-  pilot was told, for which each frame is read once more for the other side.
+  on straight lines they jerked at every frame. The rules tell those of all jets with each
+  frame (`recordedFrame`), which a view in a fight does not.
 - A clip is a video of a replay (`ClipStudio`), made in the page and sent nowhere: a
   file still plays once the rules or the site have changed, which a link to a flight
-  would not promise. `planClip` takes the kill near to where the replay is, or that
-  moment itself. A kill is seen from the missile that made it, or else as `Cinema` has
+  would not promise. It shows the part that was marked, or else `planClip` takes the kill
+  near to where the replay is, or that moment itself. Among many a kill of the visitor's comes before those of others, and
+  whoever made it is followed. A kill is seen from the missile that made it, or else as `Cinema` has
   it, slower round the end. A camera in `Orbit` is left as it was put. While it films,
   the flight goes on by a thirtieth of a second for each frame drawn (`stepOf` in
   `World`), and waits while the encoder is busy: a slow device needs longer for it and
@@ -928,6 +1041,7 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 | ------------------------------- | -------------------------------------------------------- |
 | Pitch and roll                  | Right stick, or squeeze the right grip and lean the hand |
 | Throttle, brake when idle       | Left stick, or squeeze the left grip and push the hand   |
+| Both of these at once           | A gripped hand's thumb still moves its stick or throttle |
 | Rudder                          | Left stick, sideways                                     |
 | Gun                             | Right trigger                                            |
 | Launch                          | A                                                        |
@@ -1023,7 +1137,7 @@ script into both pages, and it leaves itself out there. Page views and errors ar
 | `cockpit-page`, `cockpit-switch`, `radar-lock`, `keypad`, `ejected`             | What is tried in the seat                                                                                                    |
 | `dogfight-ready`, `dogfight-wait`, `dogfight-left`                              | Seconds to load, how long one waited for somebody, and where one left the dogfight                                           |
 | `dogfight-started`, `dogfight-ended`                                            | Against whom, how it ended and after how long, and what was launched and hit                                                 |
-| `dogfight-vr`                                                                   | Seconds in the headset, and its frames a second                                                                              |
+| `hangar-vr`, `dogfight-vr`                                                      | Seconds in the headset, and its frames a second                                                                              |
 | `link`, `sound`, `red-button`                                                   | Links on the monitors, the sound, the desk's button                                                                          |
 
 `radar-lock` waits for a flight: no radar locks on in the hangar. No event has

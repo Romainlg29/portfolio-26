@@ -31,17 +31,28 @@
     <script>
       {
         const asked = new URLSearchParams(location.search).get("view");
-        const isCalm = matchMedia("(prefers-reduced-motion: reduce)").matches;
         const canDraw =
           "gpu" in navigator || "WebGL2RenderingContext" in window;
+        // The hangar is for people: what reads the site for others has the text
+        const isBot =
+          /(?<!cu)bot\b|crawl|spider|slurp|externalhit|inspectiontool/i.test(
+            navigator.userAgent,
+          );
+        const [opening] = performance.getEntriesByType("navigation");
         let last = null;
 
-        // From one page of the text to the next, the view stays what it was
-        try {
-          last = sessionStorage.getItem("view");
-        } catch {}
+        // The text's own links stay in it. Whoever reloads the page, or comes
+        // from elsewhere, has the hangar again
+        if (
+          opening?.type === "navigate" &&
+          document.referrer.startsWith(`${location.origin}/`)
+        ) {
+          try {
+            last = sessionStorage.getItem("chosen-view");
+          } catch {}
+        }
 
-        const chosen = asked ?? last ?? (isCalm ? "text" : "hangar");
+        const chosen = asked ?? last ?? (isBot ? "text" : "hangar");
 
         document.documentElement.dataset.view =
           canDraw && chosen === "hangar" ? "hangar" : "text";

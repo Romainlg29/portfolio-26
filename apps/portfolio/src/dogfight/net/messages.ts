@@ -340,6 +340,15 @@ const listedRoom = z.object({
   startsInSeconds: z.nullable(z.number()),
 });
 
+/** The fight of a room that has begun, to be watched. */
+const listedFight = z.object({
+  code: z.string(),
+  ...terms,
+  pilots: z.number(),
+  /** For how long it has been on */
+  seconds: z.number(),
+});
+
 /** Among many: who flies, a pilot or a bot. */
 const player = z.object({
   side,
@@ -401,7 +410,12 @@ const message = z.discriminatedUnion("type", [
     isHost: z.boolean(),
     startsInSeconds: z.nullable(z.number()),
   }),
-  z.object({ type: z.literal("rooms"), rooms: z.array(listedRoom) }),
+  z.object({
+    type: z.literal("rooms"),
+    rooms: z.array(listedRoom),
+    /** An older server lets nobody watch */
+    fights: z._default(z.array(listedFight), []),
+  }),
   z.object({
     type: z.literal("matched"),
     fight: z.number(),
@@ -414,6 +428,8 @@ const message = z.discriminatedUnion("type", [
       rating: z.nullable(z.number()),
     }),
     isResumed: z.boolean(),
+    /** The code of a fight that is only watched, by whoever flies none of its jets */
+    watching: z.optional(z.string()),
     /** Flown to get skill: no clock, and what is down is followed by the next */
     isPlayground: z.optional(z.boolean()),
     /** Among many, all of them */
@@ -431,6 +447,8 @@ const message = z.discriminatedUnion("type", [
     rating: z.nullable(z.object({ before: z.number(), after: z.number() })),
     /** Among many */
     standings: z.optional(z.array(standing)),
+    /** The code to watch it by, where the others fight on */
+    goesOn: z.optional(z.string()),
   }),
   z.object({ type: z.literal("refused"), reason: refusal }),
   z.object({ type: z.literal("closing") }),
@@ -443,6 +461,12 @@ export const trainingReport = z.object({
   end: z.nullable(z.object({ winner: z.nullable(side), ending })),
 });
 
+/** A frame of a recording, as the rules tell it. */
+export const recordedFrame = z.extend(trainingReport, {
+  /** How each jet turns, by its place in `SIDES` */
+  turns: z.array(z.object({ rates: vector, loadFactor: z.number() })),
+});
+
 export type ServerMessage = z.infer<typeof message>;
 export type View = Extract<ServerMessage, { type: "view" }>;
 export type Matched = Extract<ServerMessage, { type: "matched" }>;
@@ -452,6 +476,7 @@ export type SeenMissile = z.infer<typeof seenMissile>;
 export type FightEvent = z.infer<typeof event>;
 export type Room = Extract<ServerMessage, { type: "room" }>;
 export type ListedRoom = z.infer<typeof listedRoom>;
+export type ListedFight = z.infer<typeof listedFight>;
 export type Player = z.infer<typeof player>;
 export type Standing = z.infer<typeof standing>;
 export type Format = Room["format"];

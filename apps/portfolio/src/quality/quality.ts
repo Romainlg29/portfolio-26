@@ -67,6 +67,9 @@ const TIERS: Readonly<Record<QualityTier, Quality>> = {
   },
 };
 
+/** Two pictures to draw, but screens that are read from an arm away. */
+const HEADSET: Quality = { ...TIERS.low, consoleWidthPixels: 2048 };
+
 const PHONE_SIDE_PIXELS = 600;
 
 /**
@@ -74,7 +77,7 @@ const PHONE_SIDE_PIXELS = 600;
  * a machine short of cores or memory gets less of everything.
  */
 export const chooseQuality = (device: DeviceProfile): Quality => {
-  if (device.isHeadset) return TIERS.low;
+  if (device.isHeadset) return HEADSET;
 
   const isSmall =
     device.processorCores <= 4 || (device.memoryGigabytes ?? 8) <= 4;

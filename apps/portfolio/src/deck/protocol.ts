@@ -64,26 +64,34 @@ export const readPost = <Said extends HangarMessage | FrameMessage>(
 export const isInPage = (wish: Wish): boolean =>
   wish.type === "train" || wish.type === "playground";
 
+/** Of the address: the hangar was seen in a headset, and so is the fight to be. */
+export const WORN = "worn";
+
 /** Before what is asked for, where it is not a dogfight. */
 const BVR = "bvr-";
 
 /** Who asks for one of these is asked for its sky as well. */
 export type WishUnderSky = Extract<Wish, { sky?: Sky }>;
 
+const isByCode = (
+  wish: Wish,
+): wish is Extract<Wish, { type: "join" | "watch" }> =>
+  wish.type === "join" || wish.type === "watch";
+
 /** Whether the sky is the visitor's to choose. For a ranked fight it is drawn. */
 export const hasSky = (wish: Wish): wish is WishUnderSky =>
-  wish.type !== "queue" && wish.type !== "join" && wish.type !== "room";
+  wish.type !== "queue" && !isByCode(wish) && wish.type !== "room";
 
 /** Before all of it, where it is not flown on a clear day: `night-bvr-ace`. */
 const writeSky = (sky: Sky | undefined): string =>
   sky === undefined || sky === "day" ? "" : `${sky}-`;
 
 /** What is asked for by one key. The rest takes a code, or a page of its own. */
-export type PlainWish = Exclude<Wish, { type: "join" | "room" }>;
+export type PlainWish = Exclude<Wish, { type: "join" | "room" | "watch" }>;
 
 /** A wish as an address can carry it: an invitation's code is not carried. */
 export const writeWish = (wish: Wish): string | null => {
-  if (wish.type === "join" || wish.type === "room") return null;
+  if (isByCode(wish) || wish.type === "room") return null;
 
   return `${hasSky(wish) ? writeSky(wish.sky) : ""}${writeFight(wish)}`;
 };

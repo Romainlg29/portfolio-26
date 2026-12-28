@@ -59,6 +59,8 @@ export class VrCockpit extends Group implements WornHead {
   protected readonly _hands: VrHands;
   protected readonly _letGo: () => void;
   protected _isCentred = false;
+  /** Whose own command to look ahead is heard */
+  protected _heard: XRReferenceSpace | null = null;
 
   constructor(options: VrCockpitOptions) {
     super();
@@ -119,6 +121,7 @@ export class VrCockpit extends Group implements WornHead {
     this._rate.add(time);
     const pose = frame.getViewerPose(space);
 
+    this._hearReset(space);
     // For a moment at first the headset does not know where it is
     if (pose && !this._isCentred) this._sitDown(pose.transform);
     if (this._renderer.reversedDepthBuffer) {
@@ -130,6 +133,15 @@ export class VrCockpit extends Group implements WornHead {
 
     this._pointers.reach(isMenu || isFlying() ? this._pilotHand : null, isMenu);
     this._hands.track(frame, space, time);
+  }
+
+  /** The headset's own button to look ahead moves the room under the seat. */
+  protected _hearReset(space: XRReferenceSpace | null): void {
+    if (space === this._heard) return;
+
+    this._heard?.removeEventListener("reset", this._center);
+    this._heard = space;
+    space?.addEventListener("reset", this._center);
   }
 
   /** What the shaders of the missile's picture are made for. */
@@ -174,6 +186,7 @@ export class VrCockpit extends Group implements WornHead {
     combat.head.worn = null;
     combat.head.reset();
     this._letGo();
+    this._hearReset(null);
     this._display.wear(null);
     this._camera.removeFromParent();
     this._camera.scale.setScalar(1);

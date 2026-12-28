@@ -272,10 +272,11 @@ impl Session {
                 let pilot = self.as_of_now().await?;
                 self.lobby.enter_room(&code, pilot, loadout)?;
             }
+            FromPilot::WatchRoom { code } => self.lobby.watch_room(&code, self.pilot.id)?,
             FromPilot::ChooseTeam { team } => self.lobby.choose_team(self.pilot.id, team),
             FromPilot::BeginRoom => self.lobby.begin_room(self.pilot.id),
             FromPilot::ListRooms => {
-                return Ok(Some(ToPilot::Rooms { rooms: self.lobby.list_rooms() }));
+                return Ok(Some(self.lobby.list_rooms()));
             }
             FromPilot::Cancel => {
                 self.lobby.cancel(self.pilot.id);
@@ -302,7 +303,11 @@ impl Session {
             FromPilot::PutOutFire => self.act(Act::PutOutFire),
             FromPilot::Lock { look } => self.act(Act::Lock(look)),
             FromPilot::Select { id } => self.act(Act::Select(id)),
-            FromPilot::Leave => self.act(Act::Leave),
+            FromPilot::Leave => {
+                if !self.lobby.stop_watching(self.pilot.id) {
+                    self.act(Act::Leave);
+                }
+            }
         }
 
         Ok(None)

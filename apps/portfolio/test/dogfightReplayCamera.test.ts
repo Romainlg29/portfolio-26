@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Vector3 } from "three";
 import { describe, expect, it, vi } from "vitest";
 import { ShownJet } from "@/dogfight/combat/ShownFight";
-import { CameraDrag } from "@/dogfight/menu/CameraDrag";
+import { CameraDrag } from "@/dogfight/menu/film/CameraDrag";
 import { FilmLabels } from "@/dogfight/replay/FilmLabels";
 import { Orbit } from "@/dogfight/replay/Orbit";
 import { type Filmed, ReplayCamera } from "@/dogfight/replay/ReplayCamera";
@@ -198,19 +198,20 @@ describe("the names in the picture", () => {
       missiles: new Map(),
       subject: own,
       trackedMissile: null,
+      rigAngle: null,
     };
 
     labels.keep("foe", label);
     camera.lookAt(foe.position.clone().sub(own.position));
     camera.updateMatrixWorld();
-    labels.place(camera, shown);
+    labels.show(camera, shown);
     expect(label.hidden).toBe(false);
     expect(label.style.translate).toBe("800.0px 450.0px");
     expect(label.dataset.range).toBe("5.0 km");
 
     camera.rotateY(Math.PI);
     camera.updateMatrixWorld();
-    labels.place(camera, shown);
+    labels.show(camera, shown);
     expect(label.hidden).toBe(true);
     vi.unstubAllGlobals();
   });

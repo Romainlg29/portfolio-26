@@ -1,13 +1,12 @@
 import { useFrame } from "@react-three/fiber";
 import { type FC, use, useEffect } from "react";
-import { type PerspectiveCamera, Vector3 } from "three";
+import type { PerspectiveCamera } from "three";
 import { useQuality } from "@/quality";
 import { isCalm } from "@/scene/isCalm";
 import { useInstance } from "@aeronautic/core/react";
 import { VisorLight } from "../boot/VisorLight";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
-import type { Other } from "../combat/seats";
 import type { Theatre } from "../replay/Theatre";
 import { CockpitGlass } from "../glass/CockpitGlass";
 import type { HeadUpDisplay } from "../hud/HeadUpDisplay";
@@ -15,9 +14,10 @@ import { FlightReady } from "./FlightReady";
 import { FIRST } from "./frames";
 import { loadStoreShapes } from "./storeShapes";
 import { followMissiles, useMissiles } from "./useMissiles";
-import { BEHIND_JET, MissileCamera } from "./MissileCamera";
+import { MissileCamera } from "./MissileCamera";
 import { Gusts } from "./Gusts";
 import { PilotCamera } from "./PilotCamera";
+import { SpectatorCamera } from "./SpectatorCamera";
 import { LowPasses } from "./LowPasses";
 import { Wisps } from "./Wisps";
 import { useFires } from "./useFires";
@@ -43,13 +43,7 @@ const useSeat = (dogfight: Dogfight) =>
       const groundHeight = (x: number, z: number) =>
         dogfight.rules.groundHeight(x, z);
       const chase = new MissileCamera(groundHeight);
-      const beside = new MissileCamera(groundHeight, BEHIND_JET);
-      const watched = {
-        position: new Vector3(),
-        velocity: new Vector3(),
-        isOver: false,
-      };
-      let watchedSeat: Other | null = null;
+      const outside = new SpectatorCamera(dogfight.combat, groundHeight);
       const { combat } = dogfight;
 
       return {
@@ -73,20 +67,11 @@ const useSeat = (dogfight: Dogfight) =>
           gusts.shake(camera, seconds);
         },
         /**
-         * Looks after where the visitor's jet was lost, and then flies behind
-         * the one that they watch.
+         * Flies nothing: the others are watched, and first where the own one was lost.
          * @hot
          */
         spectate(camera: PerspectiveCamera, seconds: number): void {
-          const { own } = combat.shown;
-          const { watched: seat } = combat.spectator;
-
-          if (seat !== watchedSeat) beside.cut();
-          watchedSeat = seat;
-          watched.position.copy(own.position);
-          watched.velocity.copy(own.velocity);
-          watched.isOver = seat === null;
-          beside.place(camera, watched, own.position, seconds);
+          outside.place(camera, seconds);
         },
         free: () => pilot.free(),
       };

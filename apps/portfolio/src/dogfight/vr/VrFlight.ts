@@ -1,6 +1,8 @@
 import { advance, type RootStore } from "@react-three/fiber";
-import { ArrayCamera, type PerspectiveCamera } from "three";
+import type { PerspectiveCamera } from "three";
 import type { WebGPURenderer } from "three/webgpu";
+import { EdgeBlur } from "@/headset/EdgeBlur";
+import { createEyes, PICTURE_SHARE, setPace } from "@/headset/session";
 import { compilePasses } from "@/scene/rehearse";
 import { compileHelmet } from "../scene/compileHelmet";
 import { record } from "@/stats/record";
@@ -11,30 +13,10 @@ import { keepWindowFrames } from "./keepWindowFrames";
 import { VrCockpit } from "./VrCockpit";
 import { useVr } from "./useVr";
 
-/** What every Quest keeps up: 90 leaves too little time for two pictures. */
-const FRAMES_A_SECOND = 72;
-/** Of the finest picture's width and height. */
-const PICTURE_SHARE = 0.85;
-
 type VrFlightOptions = {
   store: RootStore;
   dogfight: Dogfight;
   display: HeadUpDisplay;
-};
-
-/** One camera for each eye, as a headset has: shaders are made for that many. */
-const createEyes = (camera: PerspectiveCamera): ArrayCamera =>
-  new ArrayCamera([camera.clone(), camera.clone()]);
-
-/** Asks for the pace that is wanted, if this headset lets itself be asked. */
-const setPace = async (session: XRSession): Promise<void> => {
-  if (session.supportedFrameRates?.includes(FRAMES_A_SECOND) !== true) return;
-
-  try {
-    await session.updateTargetFrameRate(FRAMES_A_SECOND);
-  } catch {
-    // It then keeps its own
-  }
 };
 
 /**
@@ -48,6 +30,7 @@ export class VrFlight {
   protected _session: XRSession | null = null;
   protected _cockpit: VrCockpit | null = null;
   protected _restoreFrames: (() => void) | null = null;
+  protected _blur: EdgeBlur | null = null;
   protected _frames = 0;
   protected _beganAt = 0;
 
@@ -116,7 +99,7 @@ export class VrFlight {
     xr.disconnect();
     renderer.xr.setReferenceSpaceType("local");
     renderer.xr.setFramebufferScaleFactor(PICTURE_SHARE);
-    renderer.xr.setFoveation(1);
+    this._blur = new EdgeBlur(renderer, session);
     await renderer.setAnimationLoop(this._draw);
     await renderer.xr.setSession(session);
     renderer.xr.enabled = true;
@@ -126,6 +109,7 @@ export class VrFlight {
     session.addEventListener("visibilitychange", this._pause);
     this._frames = 0;
     this._beganAt = performance.now();
+    useVr.setState({ isShown: true });
   }
 
   /** @hot */
@@ -134,6 +118,7 @@ export class VrFlight {
     if (!frame || !this._cockpit) return;
 
     this._frames += 1;
+    this._blur?.track(time);
     this._cockpit.track(frame, time);
     this._cockpit.drawPicture(this._store.getState().scene, time);
     advance(time, true, this._store.getState());
@@ -153,6 +138,7 @@ export class VrFlight {
     const cockpit = this._cockpit;
 
     this._session = null;
+    this._blur = null;
     this._cockpit = null;
     this._endFrames();
     renderer.xr.enabled = false;
@@ -162,7 +148,7 @@ export class VrFlight {
       cockpit.dispose();
     }
     if (isFlying()) useDogfight.setState({ isPaused: true });
-    useVr.setState({ isOpen: false });
+    useVr.setState({ isOpen: false, isShown: false });
     state.setFrameloop("always");
     this._tell();
   };

@@ -108,7 +108,9 @@ export class HeadUpDisplay {
 
     if (combat.isOut) {
       // Behind a menu there is only the dark cockpit
-      if (!useDogfight.getState().isPaused) paintSpectator(scope, combat, view);
+      if (!useDogfight.getState().isPaused) {
+        paintSpectator(scope, combat, view, camera.position);
+      }
 
       return;
     }

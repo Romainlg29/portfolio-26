@@ -74,7 +74,7 @@ const Controls: FC<TouchProps> = ({ dogfight }) => {
 
 export const TouchControls: FC<TouchProps> = ({ dogfight }) => {
   const isFlying = useDogfight(
-    ({ stage, isPaused }) => stage === "fight" && !isPaused,
+    ({ stage, isPaused, isOut }) => stage === "fight" && !isPaused && !isOut,
   );
 
   // The crash is felt after the last key is gone

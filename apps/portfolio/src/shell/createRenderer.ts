@@ -5,6 +5,7 @@ import {
   WebGPUBackend,
   type WebGPURenderer,
 } from "three/webgpu";
+import { isHeadset } from "@/quality/isHeadset";
 import { keepPipelines } from "@/scene/keepPipelines";
 import { prepareRenderer } from "@/scene/prepareRenderer";
 import { isWebGLAsked, leaveRenderer } from "./fallback";
@@ -13,9 +14,12 @@ const POWER_PREFERENCE = "high-performance";
 
 type BackendMaker = (parameters: object) => Backend;
 
-/** Whether WebGPU has a graphics card here, asked as three will ask. */
+/**
+ * Whether WebGPU has a graphics card here, asked as three will ask. A headset is
+ * not asked: its browser has only just begun to show WebGPU in VR.
+ */
 const hasWebGPU = async (): Promise<boolean> => {
-  if (!("gpu" in navigator) || isWebGLAsked()) return false;
+  if (!("gpu" in navigator) || isWebGLAsked() || isHeadset()) return false;
 
   try {
     const adapter = await navigator.gpu.requestAdapter({

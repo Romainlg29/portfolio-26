@@ -1,6 +1,6 @@
 //! One fight as it runs: a task of its own that keeps the time, hands in what the
 //! pilots do, and tells them what they see.
-use crate::flights::Flown;
+use crate::flights::{Flier, Flown};
 use crate::hands::Hands;
 use crate::lobby::Lobby;
 use crate::protocol::{Mode, Opponent, Player as Named, ToPilot};
@@ -22,6 +22,8 @@ const MOST_STEPS_AT_ONCE: u32 = 12;
 /// How long the jet of a pilot whose line was cut flies on by itself.
 const AWAY_FOR: Duration = Duration::from_secs(20);
 const COMMANDS: usize = 256;
+/// Of one fight. Each is told as much as whoever flies in it.
+pub const MOST_WATCHERS: usize = 20;
 
 pub type FightId = u64;
 
@@ -78,11 +80,30 @@ pub enum Act {
     Leave,
 }
 
+/// The way to a fight for those who only watch it.
+#[derive(Clone)]
+pub struct Stand {
+    pub fight: FightId,
+    commands: mpsc::Sender<Command>,
+}
+
+impl Stand {
+    pub fn enter(&self, pilot: PilotId, line: Line) {
+        let _ = self.commands.try_send(Command::Watch(pilot, line));
+    }
+
+    pub fn leave(&self, pilot: PilotId) {
+        let _ = self.commands.try_send(Command::StopWatching(pilot));
+    }
+}
+
 enum Command {
     Attach(Side, Line),
     Detach(Side, u64),
     Vacate(Side),
     Act(Side, Act),
+    Watch(PilotId, Line),
+    StopWatching(PilotId),
 }
 
 impl Seat {
@@ -154,6 +175,10 @@ pub struct Arena {
     fight: Fight,
     /// By the numbers of their sides
     players: Vec<Player>,
+    /// Those who fly nothing in it
+    watchers: Vec<(PilotId, Line)>,
+    /// What it is watched by, if it is one that can be
+    code: Option<String>,
     commands: mpsc::Receiver<Command>,
     lobby: Lobby,
     /// Not if somebody gave up before it began
@@ -168,7 +193,7 @@ impl Arena {
         contenders: Vec<Contender>,
         fight: Fight,
         lobby: Lobby,
-    ) -> (Self, Vec<Seat>) {
+    ) -> (Self, Vec<Seat>, Stand) {
         let (sender, commands) = mpsc::channel(COMMANDS);
         let players = contenders
             .into_iter()
@@ -177,7 +202,25 @@ impl Arena {
         let seat = |side| Seat { fight: id, mode, side, commands: sender.clone() };
         let seats = fight.sides().map(seat).collect();
 
-        (Self { id, mode, fight, players, commands, lobby, has_flown: false }, seats)
+        let stand = Stand { fight: id, commands: sender };
+        let arena = Self {
+            id,
+            mode,
+            fight,
+            players,
+            watchers: Vec::new(),
+            code: None,
+            commands,
+            lobby,
+            has_flown: false,
+        };
+
+        (arena, seats, stand)
+    }
+
+    /// Has it be watched by whoever has the code.
+    pub fn watched_by(self, code: Option<String>) -> Self {
+        Self { code, ..self }
     }
 
     pub async fn run(mut self) {
@@ -223,7 +266,9 @@ impl Arena {
 
     /// Whether only bots are left, whom nobody watches.
     fn is_deserted(&self) -> bool {
-        self.players.iter().all(|player| player.has_left || player.pilot_id().is_none())
+        let has_pilot = |player: &Player| !player.has_left && player.pilot_id().is_some();
+
+        self.watchers.is_empty() && !self.players.iter().any(has_pilot)
     }
 
     /// False if something in there panicked, which must not lose what was flown.
@@ -286,6 +331,11 @@ impl Arena {
                 self.players[side as usize].away_since = Some(Instant::now());
                 self.fight.forfeit(side);
             }
+            Command::Watch(pilot, line) => {
+                line.say(self.matched(Side::One, false, self.code.clone()));
+                self.watchers.push((pilot, line));
+            }
+            Command::StopWatching(pilot) => self.watchers.retain(|(watcher, _)| *watcher != pilot),
             Command::Act(side, act) => match act {
                 Act::BeReady => self.fight.be_ready(side),
                 Act::Control(number, controls) => self.players[side as usize].hands.take(number, controls),
@@ -315,12 +365,15 @@ impl Arena {
         if let Some(pilot) = self.players[side as usize].pilot_id() {
             self.lobby.close_fight(self.id, &[pilot]);
         }
-        if let Some(line) = self.players[side as usize].line() {
+        let line = self.players[side as usize].line().cloned();
+        self.players[side as usize].has_left = true;
+
+        if let Some(line) = line {
             let standings = self.fight.standings();
             let ending = standings[side as usize].fallen.unwrap_or(Ending::Forfeited);
-            line.say(ToPilot::Ended { score: Score::Lost, ending, rating: None, standings });
+            let goes_on = self.code.clone().filter(|_| !self.is_deserted());
+            line.say(ToPilot::Ended { score: Score::Lost, ending, rating: None, standings, goes_on });
         }
-        self.players[side as usize].has_left = true;
     }
 
     /// Whoever stays away gives up. Of two, the one who went first.
@@ -346,20 +399,25 @@ impl Arena {
     }
 
     fn greet(&self, side: Side, is_resumed: bool) {
+        if let Some(line) = self.players[side as usize].line() {
+            line.say(self.matched(side, is_resumed, None));
+        }
+    }
+
+    fn matched(&self, side: Side, is_resumed: bool, watching: Option<String>) -> ToPilot {
         let battle = self.fight.battle();
 
-        if let Some(line) = self.players[side as usize].line() {
-            line.say(ToPilot::Matched {
-                fight: self.id,
-                mode: self.mode,
-                battle,
-                side,
-                opponent: self.opponent_of(side),
-                players: self.named(),
-                is_resumed,
-                steps_per_second: STEPS_PER_SECOND,
-                arena_meters: battle.terms().arena_meters,
-            });
+        ToPilot::Matched {
+            fight: self.id,
+            mode: self.mode,
+            battle,
+            side,
+            opponent: self.opponent_of(side),
+            players: self.named(),
+            is_resumed,
+            watching,
+            steps_per_second: STEPS_PER_SECOND,
+            arena_meters: battle.terms().arena_meters,
         }
     }
 
@@ -408,6 +466,16 @@ impl Arena {
                 line.views.send_replace(view.to_json());
             }
         }
+
+        if self.watchers.is_empty() {
+            return;
+        }
+
+        let view = ToPilot::View { fight: self.id, view: Box::new(self.fight.view_from_outside()) }.to_json();
+
+        for (_, line) in &self.watchers {
+            line.views.send_replace(view.clone());
+        }
     }
 
     fn tell_events(&mut self) {
@@ -418,6 +486,16 @@ impl Arena {
                 line.say(ToPilot::Events { events });
             }
         }
+
+        let events = self.fight.take_all_events();
+
+        if !events.is_empty() {
+            self.tell_watchers(&ToPilot::Events { events });
+        }
+    }
+
+    fn tell_watchers(&self, message: &ToPilot) {
+        self.watchers.iter().for_each(|(_, line)| line.say(message.clone()));
     }
 
     async fn finish(self, outcome: Outcome) {
@@ -425,23 +503,62 @@ impl Arena {
         let changes = self.settle(outcome, score).await;
         // Before they hear of it, as the next thing they say may be that they want another
         self.lobby.close_fight(self.id, &self.pilot_ids());
+        self.lobby.close_stand(self.id);
         let standings = if self.fight.is_group() { self.fight.standings() } else { Vec::new() };
 
         for (player, side) in self.players.iter().zip(Side::ALL) {
-            let score = match outcome.winner {
-                None => Score::Drawn,
-                Some(winner) if winner == self.fight.team_of(side) => Score::Won,
-                Some(_) => Score::Lost,
-            };
+            let score = self.score_of(side, outcome);
             let rating = changes.and_then(|changes| changes.get(side as usize).copied());
 
             if let Some(line) = player.line() {
                 let standings = standings.clone();
-                line.say(ToPilot::Ended { score, ending: outcome.ending, rating, standings });
+                line.say(ToPilot::Ended { score, ending: outcome.ending, rating, standings, goes_on: None });
             }
         }
 
+        // They have neither won nor lost: the standings say who has
+        self.tell_watchers(&ToPilot::Ended {
+            score: Score::Drawn,
+            ending: outcome.ending,
+            rating: None,
+            standings,
+            goes_on: None,
+        });
+
         self.keep(Some(outcome));
+    }
+
+    fn score_of(&self, side: Side, outcome: Outcome) -> Score {
+        match outcome.winner {
+            None => Score::Drawn,
+            Some(winner) if winner == self.fight.team_of(side) => Score::Won,
+            Some(_) => Score::Lost,
+        }
+    }
+
+    /// Everybody in a fight among many, and how it went for each. Nobody in one between two.
+    fn fliers(&self, outcome: Option<Outcome>) -> Vec<Flier> {
+        if !self.fight.is_group() {
+            return Vec::new();
+        }
+
+        let standings = self.fight.standings();
+
+        self.players
+            .iter()
+            .zip(&standings)
+            .map(|(player, standing)| Flier {
+                pilot: player.pilot_id(),
+                callsign: player.as_opponent().callsign,
+                // Of a fight that was cut short, whoever was lost before has lost it
+                score: match outcome {
+                    Some(outcome) => self.score_of(standing.side, outcome),
+                    None if standing.fallen.is_some() => Score::Lost,
+                    None => Score::Drawn,
+                },
+                ending: standing.fallen.or(outcome.map(|outcome| outcome.ending)),
+            })
+            .collect()
     }
 
     /// Keeps what was flown, on a thread that may wait for a disk. Without an outcome the
@@ -451,13 +568,14 @@ impl Arena {
             return;
         }
 
+        let fliers = self.fliers(outcome);
         let Self { mode, fight, players, lobby, .. } = self;
-        // One among many is kept for the bots to learn from, and is on nobody's list
         let is_between_two = !fight.is_group();
         let flown = Flown {
             mode,
             pilots: [0, 1].map(|index| players[index].pilot_id().filter(|_| is_between_two)),
             callsigns: [0, 1].map(|index| players[index].as_opponent().callsign),
+            fliers,
             score: Score::of_first(outcome.and_then(|outcome| outcome.winner)),
             ending: outcome.map(|outcome| outcome.ending),
             seconds: fight.steps() / STEPS_PER_SECOND,
@@ -503,6 +621,7 @@ struct Cleanup {
 impl Drop for Cleanup {
     fn drop(&mut self) {
         self.lobby.close_fight(self.fight, &self.pilots);
+        self.lobby.close_stand(self.fight);
     }
 }
 

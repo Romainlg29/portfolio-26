@@ -11,12 +11,14 @@ import { steadyFrames } from "@/scene/steadyFrames";
 import { useInstance } from "@aeronautic/core/react";
 import { DogfightDeck } from "@/deck/DogfightDeck";
 import { welcomeBack } from "@/deck/hangarLight";
+import { record } from "@/stats/record";
 import { createRenderer, isWebGL } from "./createRenderer";
 import { leaveRenderer } from "./fallback";
 import { HangarBoundary } from "./HangarBoundary";
 import { HangarCanvas } from "./HangarCanvas";
-import { isBlank } from "./isBlank";
+import { isBlank, judgePicture } from "./isBlank";
 import { showHangar } from "./loadingScreen";
+import { noteShown } from "./retry";
 import { Overlay } from "./Overlay";
 
 const Hardpoints = lazy(async () => {
@@ -46,13 +48,22 @@ const prepare = (state: RootState): void => {
 };
 
 /** Lifts the loading screen, unless there is only black under it. */
-const showFirstPicture: OnReady = (renderer) => {
-  if (isBlank(renderer.domElement as HTMLCanvasElement)) {
+const showFirstPicture: OnReady = (renderer, isLast) => {
+  const isBlack = isBlank(renderer.domElement as HTMLCanvasElement);
+  const verdict = judgePicture({ isBlack, isLast, isWebGL: isWebGL(renderer) });
+
+  if (verdict === "again") return false;
+  if (verdict === "broken") {
     leaveRenderer("The first picture is black", isWebGL(renderer));
-  } else {
-    welcomeBack();
-    showHangar();
+
+    return true;
   }
+  if (isBlack) record("first-picture-black");
+  welcomeBack();
+  noteShown();
+  showHangar();
+
+  return true;
 };
 
 /** The hangar, with the links and what each station has laid over it. */

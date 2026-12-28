@@ -14,6 +14,7 @@ import { DeckLights } from "@/deck/DeckLights";
 import { DeckRests } from "@/deck/DeckRests";
 import { Desk } from "@/desk";
 import { Hangar } from "@/hangar";
+import { Headset } from "@/headset/Headset";
 import { AircraftConsole, EngineCamera, Jet } from "@/jet";
 import { Ears } from "@/sound/Ears";
 import { FirstPicture, type OnReady } from "./FirstPicture";
@@ -47,6 +48,7 @@ export const Scene: FC<{ onReady: OnReady }> = ({ onReady }) => (
         <FirstPicture onReady={onReady} />
         <VisitStats />
         <WarmUp />
+        <Headset />
       </Hangar>
     </Suspense>
   </>

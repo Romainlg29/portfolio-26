@@ -4,7 +4,7 @@ import { type FC, useRef } from "react";
 import { Vector3 } from "three";
 import { SEATS } from "../combat/seats";
 import { jetOf } from "../combat/ShownFight";
-import { useHelmet } from "../hud/useHelmet";
+import { isThermalShown } from "../replay/shownViews";
 import type { Theatre } from "../replay/Theatre";
 import { isClear } from "../sky/airOf";
 import { AT_ONCE } from "./frames";
@@ -27,7 +27,7 @@ export const HeatGlints: FC<{ theatre: Theatre }> = ({ theatre }) => {
     const { shown, sky } = theatre;
     const { own } = shown;
 
-    glints.visible = useHelmet.getState().isThermalView;
+    glints.visible = isThermalShown();
     if (!glints.visible) return;
 
     let count = 0;

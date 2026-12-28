@@ -98,6 +98,8 @@ export class CockpitPointer {
     const { control, point } = this._aim.reach(place, isFinger);
 
     this._canvas.setPointerCapture(event.pointerId);
+    // The first finger down: one whose end was not told is not there any more
+    if (event.isPrimary) this._fingers.clear();
     this._fingers.set(event.pointerId, place);
     this._aim.light(control);
 

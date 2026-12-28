@@ -1,6 +1,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useLayoutEffect } from "react";
 import type { Mesh, PerspectiveCamera } from "three";
+import { pictureEye } from "@/headset/PictureEye";
 import { useQuality } from "@/quality";
 import { useInstance } from "@aeronautic/core/react";
 import { FloorMaterial } from "./FloorMaterial";
@@ -36,8 +37,9 @@ export const Floor: FC<{ mesh: Mesh }> = ({ mesh }) => {
   }, [mesh, material]);
 
   useFrame(({ scene, camera }) => {
-    const eye = camera as PerspectiveCamera;
+    const eye = pictureEye.of(camera as PerspectiveCamera);
 
+    if (!pictureEye.isDue) return;
     if (!reflection.update(renderer, scene, eye)) return;
 
     streaks.update(renderer);

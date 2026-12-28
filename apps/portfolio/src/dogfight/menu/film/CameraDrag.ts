@@ -1,22 +1,32 @@
-import type { FlightReplay } from "../replay/FlightReplay";
+import type { FlightReplay } from "../../replay/FlightReplay";
 
-/** A press that moves by less is no drag. */
+/** A press that moves by less is no drag. No finger is as still as a mouse. */
 const HOLDS_PIXELS = 4;
+const FINGER_HOLDS_PIXELS = 14;
 const ZOOM_A_PIXEL = 0.0015;
 /** A trackpad's pinch comes as a wheel that hardly turns. */
 const PINCH_TIMES = 6;
 const PIXELS_A_LINE = 16;
 
+/** @param isTouch Whether it was by a finger, and not by a mouse */
+type OnPress = (isTouch: boolean) => void;
 type Place = { x: number; y: number };
 
 /** Takes a replay's camera by the mouse, by fingers or by a trackpad. */
 export class CameraDrag {
   protected readonly _film: Pick<FlightReplay, "turn" | "zoom">;
   protected readonly _pointers = new Map<number, Place>();
+  protected readonly _onPress: OnPress;
   protected _isDragging = false;
+  protected _holdsPixels = HOLDS_PIXELS;
 
-  constructor(film: Pick<FlightReplay, "turn" | "zoom">) {
+  /** @param onPress Is told of a press that was no drag */
+  constructor(
+    film: Pick<FlightReplay, "turn" | "zoom">,
+    onPress: OnPress = () => {},
+  ) {
     this._film = film;
+    this._onPress = onPress;
   }
 
   /**
@@ -31,8 +41,12 @@ export class CameraDrag {
     element.addEventListener(
       "pointerdown",
       (event) => {
-        element.setPointerCapture(event.pointerId);
+        // The first finger: whatever is held still was never told to be let go of
+        if (event.isPrimary) this._pointers.clear();
+        this._holdsPixels =
+          event.pointerType === "touch" ? FINGER_HOLDS_PIXELS : HOLDS_PIXELS;
         this.take(event.pointerId, { x: event.clientX, y: event.clientY });
+        element.setPointerCapture(event.pointerId);
       },
       { signal },
     );
@@ -42,7 +56,16 @@ export class CameraDrag {
         this.move(pointerId, { x: clientX, y: clientY }),
       { signal },
     );
-    element.addEventListener("pointerup", letGo, { signal });
+    element.addEventListener(
+      "pointerup",
+      (event) => {
+        const isPress = !this._isDragging && this._pointers.size === 1;
+
+        letGo(event);
+        if (isPress) this._onPress(event.pointerType === "touch");
+      },
+      { signal },
+    );
     element.addEventListener("pointercancel", letGo, { signal });
     element.addEventListener(
       "wheel",
@@ -73,7 +96,7 @@ export class CameraDrag {
     const right = place.x - before.x;
     const down = place.y - before.y;
 
-    this._isDragging ||= Math.hypot(right, down) >= HOLDS_PIXELS;
+    this._isDragging ||= Math.hypot(right, down) >= this._holdsPixels;
     if (!this._isDragging) return;
 
     const { size } = this._pointers;
