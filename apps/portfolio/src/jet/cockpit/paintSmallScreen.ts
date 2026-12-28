@@ -1,9 +1,10 @@
 import type { Paint, Painter } from "@/consoles";
-import { summarize, useLoadout } from "../hardpoints";
+import { storeOf, summarize, useLoadout } from "../hardpoints";
 import { isOnWheels } from "../sensors";
 import { flight, useJetSettings } from "../settings";
 import { press } from "./actions";
 import { paintDataEntry } from "./dataEntry/paintDataEntry";
+import { type Arms, flyingSeat } from "./seat";
 import { paintTile, type Tile } from "./tile";
 import { paintAttitude } from "./paintAttitude";
 import { isOn, showPage, type SmallPageId, useCockpit } from "./useCockpit";
@@ -27,7 +28,23 @@ const paintRows = (
   }
 };
 
+const paintArms = (painter: Painter, arms: Readonly<Arms>): void =>
+  paintRows(painter, isOn("master-arm") ? "ARM" : "SAFE", [
+    ["WEAPON", storeOf(arms.weapon).shortName],
+    ["GUN", `${arms.rounds}`],
+    ["FLARES", `${arms.flares}`],
+    ["BAY", arms.isBayOpen ? "OPEN" : "SHUT"],
+  ]);
+
 const paintWeapons = (painter: Painter): void => {
+  const seat = flyingSeat();
+
+  if (seat) {
+    paintArms(painter, seat.readArms());
+
+    return;
+  }
+
   const { assignment, arePylonsFitted } = useLoadout.getState();
   const { storeCount, massKilograms } = summarize(assignment, arePylonsFitted);
 
@@ -41,7 +58,7 @@ const paintWeapons = (painter: Painter): void => {
 
 const paintSystems = (painter: Painter): void =>
   paintRows(painter, "SYSTEMS", [
-    ["FUEL", "5 940 KG"],
+    ...(isOnWheels() ? ([["FUEL", "5 940 KG"]] as const) : []),
     ["THROTTLE", `${Math.round(flight.values.throttle * 100)} %`],
     ["CANOPY", useJetSettings.getState().isCanopyOpen ? "OPEN" : "SHUT"],
     ["WHEELS", isOnWheels() ? "ON GROUND" : "FREE"],

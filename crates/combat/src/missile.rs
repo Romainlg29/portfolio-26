@@ -6,7 +6,7 @@ use crate::ground::Ground;
 use crate::jet::Jet;
 use crate::loadout::{MissileKind, Station};
 use crate::random::Random;
-use crate::sensors::is_within;
+use crate::sensors::{is_in_notch, is_within};
 use glam::Vec3;
 
 /// It goes off this near to its target.
@@ -27,7 +27,7 @@ const TURNING_COST: f32 = 0.12;
 const DRAG_PER_METER: f32 = 6.5e-5;
 /// Nearer than this a decoy can draw one off.
 const DECOYED_WITHIN_METERS: f32 = 3_000.0;
-/// How far off square to the line a jet may fly and still hide from a radar.
+/// How far off square to the line a jet may fly for chaff to look like it.
 const NOTCH: f32 = 0.25;
 
 pub struct Traits {
@@ -48,7 +48,7 @@ pub struct Traits {
 
 const LONG_RANGE: Traits = Traits {
     least_meters: 1_200.0,
-    most_meters: 12_000.0,
+    most_meters: 60_000.0,
     cone_radians: 0.6,
     lock_seconds: 1.6,
     damage: 70.0,
@@ -56,8 +56,8 @@ const LONG_RANGE: Traits = Traits {
     burn_acceleration: 170.0,
     most_load_factor: 28.0,
     seeker_radians: 1.0,
-    finds_within_meters: 3_500.0,
-    lives_seconds: 28.0,
+    finds_within_meters: 10_000.0,
+    lives_seconds: 120.0,
 };
 
 const SHORT_RANGE: Traits = Traits {
@@ -79,6 +79,22 @@ impl MissileKind {
         match self {
             Self::LongRange => &LONG_RANGE,
             Self::ShortRange => &SHORT_RANGE,
+        }
+    }
+}
+
+/// What a jet lets go of to draw missiles off.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Decoy {
+    Flare,
+    Chaff,
+}
+
+impl Decoy {
+    fn fools(self) -> MissileKind {
+        match self {
+            Self::Flare => MissileKind::ShortRange,
+            Self::Chaff => MissileKind::LongRange,
         }
     }
 }
@@ -125,16 +141,27 @@ impl Missile {
         (IGNITES_AFTER_SECONDS..burned_out).contains(&self.age_seconds)
     }
 
+    /// Whether it is near enough to look for its target by itself.
+    pub fn is_seeking(&self, target: &Jet) -> bool {
+        self.position.distance(target.position) < self.kind.traits().finds_within_meters
+    }
+
+    /// Whether what guides it has the target: its jet, or its own seeker.
+    fn has_found(&self, target: &Jet, is_target_seen: bool, ground: &Ground) -> bool {
+        is_target_seen
+            || self.is_seeking(target)
+                && (self.kind == MissileKind::ShortRange || !is_in_notch(self.position, target, ground))
+    }
+
     pub fn step(&mut self, target: &Jet, is_target_seen: bool, ground: &Ground, seconds: f32) -> Fate {
         let traits = self.kind.traits();
         let to_target = target.position - self.position;
         let along = self.velocity.normalize_or(Vec3::NEG_Z);
         let is_armed = self.age_seconds >= ARMS_AFTER_SECONDS;
-        let is_found = is_target_seen || to_target.length() < traits.finds_within_meters;
         self.is_guided = !self.is_drawn_off
-            && is_found
             && is_within(self.position, along, target.position, traits.seeker_radians)
-            && ground.is_clear(self.position, target.position);
+            && ground.is_clear(self.position, target.position)
+            && self.has_found(target, is_target_seen, ground);
 
         let speed = self.velocity.length();
         let turning = if self.is_guided && is_armed {
@@ -183,10 +210,14 @@ impl Missile {
     }
 
     /// A decoy goes out beside its target, and may be what it flies after from now on.
-    pub fn meet_decoy(&mut self, target: &Jet, random: &mut Random) {
+    pub fn meet_decoy(&mut self, decoy: Decoy, target: &Jet, random: &mut Random) {
         let to_target = target.position - self.position;
 
-        if self.is_drawn_off || !self.is_guided || to_target.length() > DECOYED_WITHIN_METERS {
+        if decoy.fools() != self.kind
+            || self.is_drawn_off
+            || !self.is_guided
+            || to_target.length() > DECOYED_WITHIN_METERS
+        {
             return;
         }
 
@@ -238,7 +269,7 @@ mod tests {
         let mut missile = Missile::launch(1, kind, Side::One, &shooter, Hardpoint::Bay2);
         spoils(&mut missile);
 
-        for step in 0..60 * 40 {
+        for step in 0..60 * 150 {
             target.step(&controls, &CLEAN, STEP);
 
             match missile.step(&target, true, Ground::get(), STEP) {
@@ -304,7 +335,7 @@ mod tests {
         let running = Controls { throttle: 1.1, ..Controls::default() };
 
         assert_eq!(chase(MissileKind::ShortRange, 6000.0, running, |_| {}), None);
-        assert_eq!(chase(MissileKind::LongRange, 14_000.0, running, |_| {}), None);
+        assert_eq!(chase(MissileKind::LongRange, 30_000.0, running, |_| {}), None);
     }
 
     #[test]
@@ -326,5 +357,24 @@ mod tests {
         );
         assert_eq!(nearest_pass(Vec3::new(-20.0, 10.0, 0.0), Vec3::new(20.0, 10.0, 0.0), 9.0), None);
         assert_eq!(nearest_pass(Vec3::new(10.0, 0.0, 0.0), Vec3::new(50.0, 0.0, 0.0), 9.0), None);
+    }
+
+    /// Heat pales beside a flare and a radar's echo beside chaff, never the other way.
+    #[test]
+    fn each_decoy_draws_off_its_own_kind_of_missile() {
+        let shooter = Jet::new(Vec3::Y * 4000.0, Quat::IDENTITY, 280.0);
+        let target = Jet::new(Vec3::new(0.0, 4000.0, -2000.0), Quat::IDENTITY, 280.0);
+        let is_drawn = |kind, decoy| {
+            let mut missile = Missile::launch(1, kind, Side::One, &shooter, Hardpoint::Bay2);
+            let mut random = Random::new(1);
+            (0..200).for_each(|_| missile.meet_decoy(decoy, &target, &mut random));
+
+            missile.is_drawn_off
+        };
+
+        assert!(is_drawn(MissileKind::ShortRange, Decoy::Flare));
+        assert!(is_drawn(MissileKind::LongRange, Decoy::Chaff));
+        assert!(!is_drawn(MissileKind::ShortRange, Decoy::Chaff));
+        assert!(!is_drawn(MissileKind::LongRange, Decoy::Flare));
     }
 }

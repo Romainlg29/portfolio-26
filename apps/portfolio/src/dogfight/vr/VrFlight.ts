@@ -6,6 +6,7 @@ import { record } from "@/stats/record";
 import type { Dogfight } from "../combat/Dogfight";
 import { isFlying, useDogfight } from "../combat/useDogfight";
 import type { HeadUpDisplay } from "../hud/HeadUpDisplay";
+import { keepWindowFrames } from "./keepWindowFrames";
 import { VrCockpit } from "./VrCockpit";
 import { useVr } from "./useVr";
 
@@ -45,6 +46,7 @@ export class VrFlight {
   protected readonly _display: HeadUpDisplay;
   protected _session: XRSession | null = null;
   protected _cockpit: VrCockpit | null = null;
+  protected _restoreFrames: (() => void) | null = null;
   protected _frames = 0;
   protected _beganAt = 0;
 
@@ -59,6 +61,7 @@ export class VrFlight {
     if (this._session || useVr.getState().isOpen) return;
 
     useVr.setState({ isOpen: true, hasFailed: false });
+    this._restoreFrames = keepWindowFrames();
     try {
       const session = await navigator.xr!.requestSession("immersive-vr", {
         optionalFeatures: ["layers"],
@@ -91,14 +94,13 @@ export class VrFlight {
       display: this._display,
     });
     scene.add(this._cockpit);
-    // The window's frames stop, or the shaders would be made for one eye again
+    // The page is not drawn now, or the shaders would be made for one eye again
     setFrameloop("never");
     await compilePasses(
       renderer,
       [{ scene, camera: createEyes(camera), target: null }],
       { isAll: true },
     );
-    await setPace(session);
     // It may have been taken off while that went on
     if (this._session !== session) return;
 
@@ -110,6 +112,8 @@ export class VrFlight {
     await renderer.setAnimationLoop(this._draw);
     await renderer.xr.setSession(session);
     renderer.xr.enabled = true;
+    // Not waited for: the headset shows nothing until it has a picture
+    void setPace(session);
     session.addEventListener("visibilitychange", this._pause);
     this._frames = 0;
     this._beganAt = performance.now();
@@ -140,6 +144,7 @@ export class VrFlight {
 
     this._session = null;
     this._cockpit = null;
+    this._endFrames();
     renderer.xr.enabled = false;
     void renderer.setAnimationLoop(null);
     if (cockpit) {
@@ -168,6 +173,14 @@ export class VrFlight {
     useVr.setState({ hasFailed: true });
     // Its end gives the page back
     if (this._session) void this._session.end();
-    else useVr.setState({ isOpen: false });
+    else {
+      this._endFrames();
+      useVr.setState({ isOpen: false });
+    }
+  }
+
+  protected _endFrames(): void {
+    this._restoreFrames?.();
+    this._restoreFrames = null;
   }
 }

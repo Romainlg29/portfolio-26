@@ -1,13 +1,15 @@
 //! Two jets, one arena, and who is left. Whoever runs it hands in what the pilots do
 //! and calls `step`, sixty times for each second.
 use crate::airframe::{Part, Strike};
+use crate::battle::{Battle, Terms};
 use crate::ground::Ground;
 use crate::gun::{self, Round};
 use crate::jet::{Burden, CLEAN_MASS_KILOGRAMS, Controls, Jet};
 use crate::loadout::{Hardpoint, Loadout, MissileKind, Station};
-use crate::missile::{Fate, Missile};
+use crate::missile::{Decoy, Fate, Missile};
+use crate::picture::{Picture, picture};
 use crate::random::Random;
-use crate::sensors::{Sight, is_within, look};
+use crate::sensors::{Seen, Sight, is_within, look};
 use glam::{Quat, Vec3};
 use libm::hypotf;
 use serde::Serialize;
@@ -17,7 +19,7 @@ mod range;
 pub const STEPS_PER_SECOND: u32 = 60;
 pub const STEP_SECONDS: f32 = 1.0 / STEPS_PER_SECOND as f32;
 
-/// How far from the middle the arena reaches, and how high.
+/// How far from the middle the arena of a dogfight reaches, and how high any does.
 pub const ARENA_METERS: f32 = 12_000.0;
 pub const CEILING_METERS: f32 = 12_000.0;
 /// How long a jet may stay outside.
@@ -25,16 +27,13 @@ pub const MOST_SECONDS_OUTSIDE: f32 = 10.0;
 /// How long a page may take to load before the fight begins without it.
 const MOST_SECONDS_WAITING: f32 = 25.0;
 const COUNTDOWN_SECONDS: f32 = 4.0;
-const FIGHT_SECONDS: f32 = 300.0;
 
-const START_METERS_FROM_MIDDLE: f32 = 5_500.0;
 /// Each begins to the other's right, so that nobody has to swerve at the first pass.
 const START_METERS_ASIDE: f32 = 400.0;
-const START_ALTITUDE_METERS: f32 = 4_500.0;
-const START_SPEED: f32 = 260.0;
 
 pub const FULL_HEALTH: f32 = 100.0;
 const DECOYS: u32 = 48;
+const CHAFF: u32 = 48;
 const SECONDS_BETWEEN_DECOYS: f32 = 0.4;
 const SECONDS_BETWEEN_LAUNCHES: f32 = 1.0;
 /// How long the doors take before what is in the bay can be let go.
@@ -43,6 +42,10 @@ const BAY_OPENS_SECONDS: f32 = 0.35;
 const BAY_OPEN_SECONDS: f32 = 2.5;
 /// How much faster a lock is lost than won.
 const LOCK_LOSS: f32 = 2.0;
+/// How likely a bundle of chaff is to break the lock of a radar that sees it beside a
+/// jet flying square to it.
+const CHAFF_BREAKS_LOCK: f32 = 0.3;
+const BEAM_SHARE: f32 = 0.35;
 /// No fuse is exact: a missile goes off up to so far from where it was nearest, each way.
 const FUSE_SPREAD_METERS: f32 = 6.0;
 /// With fire held, jets that draw apart again within this have passed each other.
@@ -131,7 +134,11 @@ pub enum Event {
         missile: u32,
         weapon: Weapon,
     },
+    /// A flare
     DecoyReleased {
+        by: Side,
+    },
+    ChaffReleased {
         by: Side,
     },
     Hit {
@@ -158,16 +165,23 @@ pub(crate) struct Combatant {
     pub acknowledged: u32,
     pub loadout: Loadout,
     pub rounds: u32,
+    /// Flares
     pub decoys: u32,
+    pub chaff: u32,
+    /// Its pilot lets the radar send
+    pub is_radar_on: bool,
     pub health: f32,
     pub weapon: MissileKind,
     /// From 0 to 1, from where a missile can go
     pub lock: f32,
     pub sight: Sight,
+    /// What its pilot is told of others
+    pub picture: Picture,
     pub seconds_outside: f32,
     is_ready: bool,
     seconds_to_round: f32,
     seconds_to_decoy: f32,
+    seconds_to_chaff: f32,
     seconds_to_launch: f32,
     bay_open_seconds: f32,
     /// What waits in the bay for its doors, and how long still
@@ -175,7 +189,7 @@ pub(crate) struct Combatant {
 }
 
 impl Combatant {
-    fn new(side: Side, loadout: Loadout) -> Self {
+    fn new(side: Side, loadout: Loadout, terms: &Terms) -> Self {
         // Nose to nose, one flying north and one flying south
         let (towards, attitude) = match side {
             Side::One => (1.0, Quat::IDENTITY),
@@ -183,8 +197,8 @@ impl Combatant {
         };
         let position = Vec3::new(
             -START_METERS_ASIDE * towards,
-            START_ALTITUDE_METERS,
-            START_METERS_FROM_MIDDLE * towards,
+            terms.start_altitude_meters,
+            terms.start_meters_from_middle * towards,
         );
         let weapon = if loadout.has(MissileKind::LongRange) {
             MissileKind::LongRange
@@ -193,20 +207,24 @@ impl Combatant {
         };
 
         Self {
-            jet: Jet::new(position, attitude, START_SPEED),
+            jet: Jet::new(position, attitude, terms.start_speed),
             controls: Controls { throttle: 0.8, ..Controls::default() },
             acknowledged: 0,
             loadout,
             rounds: gun::ROUNDS,
             decoys: DECOYS,
+            chaff: CHAFF,
+            is_radar_on: true,
             health: FULL_HEALTH,
             weapon,
             lock: 0.0,
             sight: Sight::default(),
+            picture: Picture::default(),
             seconds_outside: 0.0,
             is_ready: false,
             seconds_to_round: 0.0,
             seconds_to_decoy: 0.0,
+            seconds_to_chaff: 0.0,
             seconds_to_launch: 0.0,
             bay_open_seconds: 0.0,
             release: None,
@@ -228,16 +246,17 @@ impl Combatant {
         self.loadout.is_stealthy() && !self.is_bay_open() && !self.jet.airframe.is_torn()
     }
 
-    fn is_outside(&self) -> bool {
+    fn is_outside(&self, arena_meters: f32) -> bool {
         let Vec3 { x, y, z } = self.jet.position;
 
-        hypotf(x, z) > ARENA_METERS || y > CEILING_METERS
+        hypotf(x, z) > arena_meters || y > CEILING_METERS
     }
 
     fn rest(&mut self, seconds: f32) {
         for wait in [
             &mut self.seconds_to_round,
             &mut self.seconds_to_decoy,
+            &mut self.seconds_to_chaff,
             &mut self.seconds_to_launch,
             &mut self.bay_open_seconds,
         ] {
@@ -258,6 +277,7 @@ impl Combatant {
 }
 
 pub struct Fight {
+    battle: Battle,
     pub(crate) combatants: [Combatant; 2],
     pub(crate) missiles: Vec<Missile>,
     rounds: Vec<Round>,
@@ -274,15 +294,22 @@ pub struct Fight {
 }
 
 impl Fight {
+    /// A dogfight.
     pub fn new(loadouts: [Loadout; 2], seed: u64) -> Self {
+        Self::of(Battle::Dogfight, loadouts, seed)
+    }
+
+    pub fn of(battle: Battle, loadouts: [Loadout; 2], seed: u64) -> Self {
         let [one, two] = loadouts;
+        let terms = battle.terms();
 
         Self {
-            combatants: [Combatant::new(Side::One, one), Combatant::new(Side::Two, two)],
+            battle,
+            combatants: [Combatant::new(Side::One, one, terms), Combatant::new(Side::Two, two, terms)],
             missiles: Vec::new(),
             rounds: Vec::new(),
             phase: Phase::Waiting { seconds: 0.0 },
-            is_fire_held: true,
+            is_fire_held: terms.is_fire_held,
             steps: 0,
             missiles_launched: 0,
             random: Random::new(seed),
@@ -292,12 +319,16 @@ impl Fight {
         }
     }
 
-    /// Every fight holds fire until the merge: the first time that the jets pass each
+    /// A dogfight holds fire until the merge: the first time that the jets pass each
     /// other. This one does not, for practice and tests.
     pub fn with_fire_free(mut self) -> Self {
         self.is_fire_held = false;
 
         self
+    }
+
+    pub fn battle(&self) -> Battle {
+        self.battle
     }
 
     pub fn is_fire_held(&self) -> bool {
@@ -325,7 +356,7 @@ impl Fight {
         }
     }
 
-    fn is_live(&self) -> bool {
+    pub(crate) fn is_live(&self) -> bool {
         matches!(self.phase, Phase::Live { .. })
     }
 
@@ -402,6 +433,7 @@ impl Fight {
         self.tell_of(side, event);
     }
 
+    /// Lets a flare go, against what flies by heat.
     pub fn release_decoy(&mut self, side: Side) {
         let is_live = self.is_live();
         let combatant = &mut self.combatants[side as usize];
@@ -414,10 +446,44 @@ impl Fight {
         combatant.seconds_to_decoy = SECONDS_BETWEEN_DECOYS;
 
         for missile in self.missiles.iter_mut().filter(|missile| missile.by != side) {
-            missile.meet_decoy(&combatant.jet, &mut self.random);
+            missile.meet_decoy(Decoy::Flare, &combatant.jet, &mut self.random);
         }
 
         self.tell_of(side, Event::DecoyReleased { by: side });
+    }
+
+    /// Lets a bundle of chaff go, against radars and what they guide.
+    pub fn release_chaff(&mut self, side: Side) {
+        let is_live = self.is_live();
+        let combatant = &mut self.combatants[side as usize];
+
+        if !is_live || combatant.chaff == 0 || combatant.seconds_to_chaff > 0.0 {
+            return;
+        }
+
+        combatant.chaff -= 1;
+        combatant.seconds_to_chaff = SECONDS_BETWEEN_DECOYS;
+        let jet = combatant.jet;
+
+        for missile in self.missiles.iter_mut().filter(|missile| missile.by != side) {
+            missile.meet_decoy(Decoy::Chaff, &jet, &mut self.random);
+        }
+
+        let hunter = &mut self.combatants[side.other() as usize];
+        let along = (jet.position - hunter.jet.position).normalize_or_zero();
+        let is_beside = jet.velocity.normalize_or_zero().dot(along).abs() < BEAM_SHARE;
+
+        if hunter.weapon == MissileKind::LongRange && is_beside && self.random.happens(CHAFF_BREAKS_LOCK) {
+            hunter.lock = 0.0;
+        }
+
+        self.tell_of(side, Event::ChaffReleased { by: side });
+    }
+
+    /// Has the radar fall silent, or send again.
+    pub fn switch_radar(&mut self, side: Side) {
+        let combatant = &mut self.combatants[side as usize];
+        combatant.is_radar_on = !combatant.is_radar_on;
     }
 
     /// Ends the fight for the other one.
@@ -461,7 +527,7 @@ impl Fight {
                 self.phase = if seconds_left > STEP_SECONDS {
                     Phase::Countdown { seconds_left: seconds_left - STEP_SECONDS }
                 } else {
-                    Phase::Live { seconds_left: FIGHT_SECONDS }
+                    Phase::Live { seconds_left: self.battle.terms().fight_seconds }
                 };
             }
             Phase::Live { seconds_left } => {
@@ -482,24 +548,39 @@ impl Fight {
     }
 
     fn fly(&mut self) {
+        let arena_meters = self.battle.terms().arena_meters;
+
         for combatant in &mut self.combatants {
             let burden = combatant.burden();
             combatant.jet.step(&combatant.controls, &burden, STEP_SECONDS);
             combatant.rest(STEP_SECONDS);
-            combatant.seconds_outside =
-                if combatant.is_outside() { combatant.seconds_outside + STEP_SECONDS } else { 0.0 };
+            combatant.seconds_outside = if combatant.is_outside(arena_meters) {
+                combatant.seconds_outside + STEP_SECONDS
+            } else {
+                0.0
+            };
         }
 
         self.hold_until_merge();
 
+        let [one, two] = self.combatants.each_ref().map(|combatant| combatant.jet.position);
+        // The same both ways, and the dearest of all that is worked out here
+        let is_in_clear = self.ground.is_clear(one, two);
+
         for side in Side::BOTH {
-            self.watch(side);
+            self.watch(side, is_in_clear);
             self.release_from_bay(side);
             self.fire(side);
         }
 
         self.step_missiles();
         self.step_rounds();
+
+        for side in Side::BOTH {
+            let [you, foe] = [side, side.other()].map(|side| &self.combatants[side as usize]);
+            let known = picture(side, you, foe, &self.missiles, is_in_clear, self.ground);
+            self.combatants[side as usize].picture = known;
+        }
     }
 
     fn hold_until_merge(&mut self) {
@@ -516,11 +597,12 @@ impl Fight {
     }
 
     /// What a side sees now, and how far that takes its lock.
-    fn watch(&mut self, side: Side) {
+    fn watch(&mut self, side: Side, is_in_clear: bool) {
         let other = &self.combatants[side.other() as usize];
         let (jet, is_stealthy) = (other.jet, other.is_stealthy());
         let combatant = &mut self.combatants[side as usize];
-        combatant.sight = look(&combatant.jet, &jet, is_stealthy, self.ground);
+        let seen = Seen { jet: &jet, is_stealthy, is_in_clear };
+        combatant.sight = look(&combatant.jet, combatant.is_radar_on, &seen, self.ground);
 
         let step = STEP_SECONDS / combatant.weapon.traits().lock_seconds;
         let change = if combatant.is_aimed_at(&jet) { step } else { -step * LOCK_LOSS };
@@ -559,10 +641,14 @@ impl Fight {
             let is_flying = matches!(fate, Fate::Flies);
 
             if !is_flying {
-                self.tell_both(Event::MissileEnded {
-                    missile: missile.id,
-                    has_hit: matches!(fate, Fate::Hits(_)),
-                });
+                let has_hit = matches!(fate, Fate::Hits(_));
+                let event = Event::MissileEnded { missile: missile.id, has_hit };
+                self.events[missile.by as usize].push(event);
+
+                // Nobody hears of a missile that they never knew of
+                if has_hit || self.combatants[target as usize].picture.has_warned_of(missile.id) {
+                    self.events[target as usize].push(event);
+                }
             }
 
             is_flying
@@ -923,5 +1009,69 @@ mod tests {
         run(&mut fight, 10.0);
         fight.launch(Side::One);
         assert!(fight.missiles.is_empty() && fight.combatants[0].lock == 0.0);
+    }
+
+    /// Over the open sea, with the other one low and square to the radar.
+    fn notching() -> Fight {
+        let mut fight = live();
+        let sea = Vec3::new(-20_000.0, 0.0, 0.0);
+        let across = Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2);
+        fight.combatants[0].jet = Jet::new(sea + Vec3::Y * 8_000.0, Quat::IDENTITY, 260.0);
+        fight.combatants[1].jet = Jet::new(sea + Vec3::new(0.0, 1_000.0, -20_000.0), across, 260.0);
+
+        if fight.combatants[0].weapon != MissileKind::LongRange {
+            fight.switch_weapon(Side::One);
+        }
+
+        fight.combatants[0].lock = 1.0;
+
+        fight
+    }
+
+    #[test]
+    fn a_jet_in_the_notch_slips_out_of_a_lock() {
+        let mut fight = notching();
+        run(&mut fight, 0.5);
+
+        assert!(!fight.combatants[0].sight.radar && fight.combatants[0].lock < 1.0);
+    }
+
+    #[test]
+    fn chaff_breaks_locks_only_beside_a_jet_that_flies_square_to_them() {
+        let locks_left = |fight: &mut Fight| {
+            (0..100)
+                .filter(|_| {
+                    fight.combatants[0].lock = 1.0;
+                    fight.combatants[1].seconds_to_chaff = 0.0;
+                    fight.combatants[1].chaff = CHAFF;
+                    fight.release_chaff(Side::Two);
+                    fight.combatants[0].lock > 0.0
+                })
+                .count()
+        };
+
+        assert!((50..90).contains(&locks_left(&mut notching())));
+        assert_eq!(locks_left(&mut chasing(5_000.0)), 100);
+    }
+
+    #[test]
+    fn chaff_and_flares_have_their_own_stocks() {
+        let mut fight = live();
+        fight.release_chaff(Side::One);
+        fight.release_chaff(Side::One);
+        fight.release_decoy(Side::One);
+
+        let own = fight.view(Side::One).you;
+        assert_eq!((own.chaff, own.decoys), (CHAFF - 1, DECOYS - 1), "one at a time");
+    }
+
+    #[test]
+    fn beyond_sight_they_begin_far_apart_and_free_to_fire() {
+        let fight = Fight::of(Battle::Bvr, Default::default(), 1);
+        let [one, two] = fight.combatants.each_ref().map(|combatant| combatant.jet.position);
+
+        assert!(one.distance(two) >= 80_000.0 && !fight.is_fire_held());
+        assert!(!fight.combatants[0].is_outside(Battle::Bvr.terms().arena_meters));
+        assert_eq!(Fight::new(Default::default(), 1).battle(), Battle::Dogfight);
     }
 }

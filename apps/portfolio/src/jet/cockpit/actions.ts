@@ -23,7 +23,7 @@ import {
   showPage,
   type SmallPageId,
   switchTo,
-  PAGES,
+  pagesShown,
   type PageId,
   useCockpit,
 } from "./useCockpit";
@@ -95,7 +95,9 @@ const knobActions = new Map<ControlId, (share: number) => void>([
 const moveCursor = (): void => {
   const { page } = useCockpit.getState();
 
-  showPage(PAGES[(PAGES.indexOf(page) + 1) % PAGES.length]!);
+  const pages = pagesShown();
+
+  showPage(pages[(pages.indexOf(page) + 1) % pages.length]!);
 };
 
 export const toggleCanopy = (): void => {

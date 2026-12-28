@@ -2,6 +2,7 @@ import type { Paint } from "@/consoles";
 import type { Blueprint } from "../blueprint";
 import { dogfightPage } from "./pages/dogfight";
 import { checklistPage } from "./pages/checklist";
+import { flyingStoresPage } from "./pages/flyingStores";
 import { lightsPage } from "./pages/lights";
 import { isOnWheels } from "../sensors";
 import { LABEL } from "./pages/lines";
@@ -17,7 +18,7 @@ import { storesPage } from "./pages/stores";
 import { systemsPage } from "./pages/systems";
 import { tacticalPage } from "./pages/tactical";
 import { type Page, paintTile, type Tile } from "./tile";
-import { type PageId, PAGES, showPage, useCockpit } from "./useCockpit";
+import { type PageId, pagesShown, showPage, useCockpit } from "./useCockpit";
 
 type Tab = { name: string; spoken: string };
 
@@ -34,9 +35,6 @@ const TABS: Readonly<Record<PageId, Tab>> = {
   dogfight: { name: "FIGHT", spoken: "Dogfight" },
 };
 const TAB_ROW = { x: 20, width: 680, height: 30, gap: 4 } as const;
-const TAB_WIDTH =
-  (TAB_ROW.width - TAB_ROW.gap * (PAGES.length - 1)) / PAGES.length;
-
 export const pageOf = (page: PageId, blueprint: Blueprint | null): Page =>
   ({
     overview: overviewPage(blueprint),
@@ -48,19 +46,22 @@ export const pageOf = (page: PageId, blueprint: Blueprint | null): Page =>
     radar: isOnWheels() ? parkedRadarPage : radarPage,
     infrared: infraredPage,
     defence: isOnWheels() ? parkedDefencePage : defencePage,
-    stores: storesPage,
+    stores: isOnWheels() ? storesPage : flyingStoresPage,
     lights: lightsPage,
     dogfight: dogfightPage,
   })[page];
 
-const tabTiles = (current: PageId): readonly Tile[] =>
-  PAGES.map((page, index) => ({
+const tabTiles = (current: PageId): readonly Tile[] => {
+  const pages = pagesShown();
+  const width = (TAB_ROW.width + TAB_ROW.gap) / pages.length - TAB_ROW.gap;
+
+  return pages.map((page, index) => ({
     id: `page-${page}`,
     spoken: `${TABS[page].spoken}${page === current ? ", shown" : ""}`,
     box: {
-      x: TAB_ROW.x + index * (TAB_WIDTH + TAB_ROW.gap),
+      x: TAB_ROW.x + index * (width + TAB_ROW.gap),
       y: 8,
-      width: TAB_WIDTH,
+      width,
       height: TAB_ROW.height,
     },
     text: TABS[page].name,
@@ -68,6 +69,7 @@ const tabTiles = (current: PageId): readonly Tile[] =>
     isOn: page === current,
     activate: () => showPage(page),
   }));
+};
 
 /** Everything on the wide screen that can be pressed, as it is now. */
 export const wideScreenTiles = (

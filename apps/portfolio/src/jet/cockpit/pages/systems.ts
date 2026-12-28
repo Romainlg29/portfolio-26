@@ -84,7 +84,8 @@ export const paintGauges = (painter: Painter, column: Column): void => {
     share: Math.min(flight.values.throttle / MAXIMUM_THROTTLE, 1),
   };
 
-  paintGauge(painter, column, BODY_TOP + 6, FUEL);
+  // A fight burns none yet
+  if (isOnWheels()) paintGauge(painter, column, BODY_TOP + 6, FUEL);
   paintGauge(painter, column, BODY_TOP + 30, lever);
   paintGauge(painter, column, BODY_TOP + 54, engineGauge());
 };
@@ -123,12 +124,16 @@ const OPENINGS = { x: 560, width: 140, height: 44 } as const;
 const trimWords = (knob: "trim-roll" | "trim-yaw"): string =>
   readTrim(useCockpit.getState().knobs[knob] ?? 0.5);
 
+const openingTiles = (): readonly Tile[] => [
+  canopyTile({ ...OPENINGS, y: BODY_TOP }),
+  bayTile({ ...OPENINGS, y: BODY_TOP + 50 }),
+  gearTile({ ...OPENINGS, y: BODY_TOP + 100 }),
+];
+
 export const systemsPage: Page = {
-  tiles: () => [
-    canopyTile({ ...OPENINGS, y: BODY_TOP }),
-    bayTile({ ...OPENINGS, y: BODY_TOP + 50 }),
-    gearTile({ ...OPENINGS, y: BODY_TOP + 100 }),
-  ],
+  // The stick moves all the time in the air, and never by itself on the ground
+  live: { milliseconds: 125, part: null, wholeEvery: 1 },
+  tiles: () => (isOnWheels() ? openingTiles() : []),
   paint: (painter) => {
     paintGauges(painter, GAUGES);
     paintLines(
