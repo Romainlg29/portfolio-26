@@ -545,16 +545,23 @@ a {
 }
 
 /* Safari's own switch, which has to be touched itself to tick */
+.touch-ticks {
+  display: contents;
+}
+
 .touch-tick {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   margin: 0;
-  border-radius: 50%;
   opacity: 0;
-  clip-path: circle();
   touch-action: none;
+}
+
+.touch-key .touch-tick {
+  border-radius: 50%;
+  clip-path: circle();
 }
 
 .touch-key[data-action="gun"] {
@@ -727,13 +734,17 @@ a {
 }
 
 .touch-lever {
+  /* So far in from a bare edge, where the browser has swipes of its own */
+  --edge: max(0px, 16px - env(safe-area-inset-right));
+
   position: fixed;
-  z-index: 1;
+  /* Over the plate between the keys, which reaches as high sideways */
+  z-index: 2;
   /* Its handle at the top stays clear of the key above */
   top: calc(env(safe-area-inset-top) + 80px);
   right: calc(3px + env(safe-area-inset-right));
   bottom: calc(128px + env(safe-area-inset-bottom));
-  width: 52px;
+  width: calc(52px + var(--edge));
 }
 
 /* Reheat is the part over the stop */
@@ -758,7 +769,7 @@ a {
 
   position: absolute;
   z-index: 0;
-  right: 4px;
+  right: calc(4px + var(--edge));
   bottom: calc(var(--share) * 100%);
   left: 4px;
   height: 30px;
@@ -773,6 +784,8 @@ a {
 }
 
 .touch-more {
+  --edge: max(0px, 10px - env(safe-area-inset-right));
+
   position: fixed;
   z-index: 2;
   top: env(safe-area-inset-top);
@@ -780,17 +793,28 @@ a {
   display: flex;
   flex-direction: column;
   align-items: end;
+  /* What is beside the open drawer is still touched */
+  pointer-events: none;
+}
+
+.touch-more > * {
+  pointer-events: auto;
 }
 
 /* It is touched as far as the corner, and farther than it is seen */
 .touch-more-key {
-  width: 68px;
+  width: calc(68px + var(--edge));
   height: 62px;
-  padding: 8px 6px 8px 16px;
+  padding: 8px calc(6px + var(--edge)) 8px 16px;
   border: 0;
   color: inherit;
   background: none;
   font: inherit;
+}
+
+/* Its picture changes under the finger, which would lose what it touched */
+.touch-more-key > * {
+  pointer-events: none;
 }
 
 .touch-more-key svg {
@@ -870,8 +894,9 @@ a {
 @media (orientation: portrait) {
   .touch-lever {
     top: auto;
-    bottom: calc(132px + env(safe-area-inset-bottom));
-    height: 200px;
+    /* Between the height that is read and the key to look at the foe */
+    bottom: calc(184px + env(safe-area-inset-bottom));
+    height: 148px;
   }
 
   .touch-ring {

@@ -1,21 +1,18 @@
+import { useInstance } from "@aeronautic/core/react";
 import {
   type CSSProperties,
   type FC,
   type PointerEvent,
   useCallback,
   useMemo,
-  useRef,
 } from "react";
 import type { Dogfight } from "../combat/Dogfight";
+import { HoldTicks } from "../haptics/TouchTicks";
+import { LeverGrip } from "../input/LeverGrip";
 import { FULL_THROTTLE } from "../input/PilotInput";
-import {
-  DRY_SHARE,
-  shareOfThrottle,
-  slideThrottle,
-} from "../input/throttleTrack";
+import { DRY_SHARE, shareOfThrottle } from "../input/throttleTrack";
+import { keepTouch } from "./keepTouch";
 import { useTouchKeys } from "./useTouchKeys";
-
-type Grip = { pointerId: number; from: number; y: number };
 
 /**
  * The throttle at the edge. It goes on from where it was, wherever the thumb
@@ -24,43 +21,32 @@ type Grip = { pointerId: number; from: number; y: number };
 export const TouchLever: FC<{ dogfight: Dogfight }> = ({
   dogfight: { combat },
 }) => {
-  const grip = useRef<Grip | null>(null);
+  const grip = useInstance(() => new LeverGrip(), []);
   const percent = useTouchKeys((keys) => keys.throttlePercent);
 
   const onDown = useCallback(
-    ({ currentTarget, pointerId, clientY }: PointerEvent) => {
-      if (grip.current) return;
-
+    ({ currentTarget, pointerId, clientY: y }: PointerEvent) => {
+      grip.take({ pointerId, y }, combat.input.controls.throttle);
       currentTarget.setPointerCapture(pointerId);
-      grip.current = {
-        pointerId,
-        from: combat.input.controls.throttle,
-        y: clientY,
-      };
     },
-    [combat],
+    [combat, grip],
   );
   const onMove = useCallback(
-    ({ currentTarget, pointerId, clientY }: PointerEvent) => {
-      const held = grip.current;
+    ({ currentTarget, pointerId, clientY: y }: PointerEvent) => {
+      const throttle = grip.slide({ pointerId, y }, currentTarget.clientHeight);
 
-      if (held?.pointerId !== pointerId) return;
-
-      const throttle = slideThrottle({
-        from: held.from,
-        upPixels: held.y - clientY,
-        lengthPixels: currentTarget.clientHeight,
-      });
+      if (throttle === null) return;
 
       combat.input.lever.share = throttle / FULL_THROTTLE;
       // The figure is read ten times a second, and the thumb is faster
       useTouchKeys.setState({ throttlePercent: Math.round(throttle * 100) });
     },
-    [combat],
+    [combat, grip],
   );
-  const onUp = useCallback(({ pointerId }: PointerEvent) => {
-    if (grip.current?.pointerId === pointerId) grip.current = null;
-  }, []);
+  const onUp = useCallback(
+    ({ pointerId }: PointerEvent) => grip.leave(pointerId),
+    [grip],
+  );
   const style = useMemo(
     () =>
       ({
@@ -73,6 +59,7 @@ export const TouchLever: FC<{ dogfight: Dogfight }> = ({
 
   return (
     <div
+      ref={keepTouch}
       className="touch-lever"
       style={style}
       data-reheat={isReheat || undefined}
@@ -83,6 +70,7 @@ export const TouchLever: FC<{ dogfight: Dogfight }> = ({
     >
       <span className="touch-way" />
       <span className="touch-grip">{isReheat ? "AB" : percent}</span>
+      <HoldTicks />
     </div>
   );
 };

@@ -5,22 +5,19 @@ import {
   toggleFullscreen,
   useIsFullscreen,
 } from "./fullscreen";
+import { usePress } from "./usePress";
 
 type FullscreenProps = { className: string };
 
-const press = (): void => void toggleFullscreen();
+const toggle = (): void => void toggleFullscreen();
 
 /** Gives the page all of the screen, and gives it back. */
 export const FullscreenKey: FC<FullscreenProps> = ({ className }) => {
   const isOn = useIsFullscreen();
+  const press = usePress(toggle, "lift");
 
   return canFullscreen() ? (
-    <button
-      type="button"
-      className={className}
-      aria-pressed={isOn}
-      onClick={press}
-    >
+    <button type="button" className={className} aria-pressed={isOn} {...press}>
       Fullscreen<span aria-hidden> {isOn ? "on" : "off"}</span>
     </button>
   ) : null;

@@ -1,14 +1,15 @@
 import { type FC, useCallback, useState } from "react";
 import type { HelmetSetting } from "@/jet/cockpit/seat";
 import { FullscreenKey } from "@/shell/FullscreenKey";
+import { usePress } from "@/shell/usePress";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
-import { canTick, canVibrate, isVibrationOn } from "../haptics/vibration";
+import { canFeel, isVibrationOn } from "../haptics/vibration";
 import { useControls } from "../input/useControls";
 import { type Helmet, useHelmet } from "../hud/useHelmet";
 import { pressSeatKey } from "../seat/seatKeys";
+import { keepTouch } from "./keepTouch";
 import { TouchPicture } from "./TouchPicture";
-import { usePress } from "./usePress";
 import { useTouchKeys } from "./useTouchKeys";
 
 type HelmetKeyProps = {
@@ -95,7 +96,7 @@ const VibrationKey: FC = () => {
     useCallback(() => useControls.setState({ isVibrationOn: !isOn }), [isOn]),
   );
 
-  if (!canVibrate() && !canTick()) return null;
+  if (!canFeel()) return null;
 
   return (
     <button
@@ -111,6 +112,16 @@ const VibrationKey: FC = () => {
 
 const openMenu = (): void => useDogfight.setState({ isPaused: true });
 
+const MenuKey: FC = () => {
+  const press = usePress(openMenu, "lift");
+
+  return (
+    <button type="button" className="touch-drawer-key" {...press}>
+      Menu
+    </button>
+  );
+};
+
 /**
  * All that is pressed now and then, behind one key: the screen stays clear for
  * flying.
@@ -122,6 +133,7 @@ export const MoreDrawer: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
   return (
     <div className="touch-more">
       <button
+        ref={keepTouch}
         type="button"
         className="touch-more-key"
         aria-label={isOpen ? "Close" : "More"}
@@ -153,9 +165,7 @@ export const MoreDrawer: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
           <HelmetKey setting="helmetMarks" state="isMarking" name="Marks" />
           <VibrationKey />
           <FullscreenKey className="touch-drawer-key" />
-          <button type="button" className="touch-drawer-key" onClick={openMenu}>
-            Menu
-          </button>
+          <MenuKey />
         </div>
       ) : null}
     </div>
