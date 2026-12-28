@@ -1,0 +1,66 @@
+import {
+  type Airframe,
+  type Damage,
+  ENGINES,
+  isLost,
+  type Part,
+  type System,
+  systemOf,
+  wholenessOf,
+} from "../combat/parts";
+
+/** How much each spoils the flow of air once it is gone. */
+const TORN_PARTS: readonly (readonly [Part, number])[] = [
+  ["leftWing", 1],
+  ["rightWing", 1],
+  ["nose", 0.4],
+];
+const TORN_SYSTEMS: readonly (readonly [System, number])[] = [
+  ["leftElevon", 0.5],
+  ["rightElevon", 0.5],
+  ["fin", 0.5],
+];
+
+/**
+ * How much the air tears at what is broken, from 0 to 1, at full speed.
+ * @hot
+ */
+export const buffetOf = (airframe: Airframe, damage: Damage): number => {
+  let torn = 0;
+
+  for (let index = 0; index < TORN_PARTS.length; index += 1) {
+    const row = TORN_PARTS[index]!;
+
+    torn += (1 - wholenessOf(airframe, row[0])) * row[1];
+  }
+  for (let index = 0; index < TORN_SYSTEMS.length; index += 1) {
+    const row = TORN_SYSTEMS[index]!;
+
+    torn += (1 - systemOf(damage, row[0])) * row[1];
+  }
+
+  return Math.min(torn, 1);
+};
+
+/**
+ * How unevenly the engines run, from 0 to 1. One that stopped shakes nothing.
+ * @hot
+ */
+export const roughnessOf = (airframe: Airframe, damage: Damage): number => {
+  let roughest = 0;
+
+  for (let index = 0; index < ENGINES.length; index += 1) {
+    const engine = ENGINES[index]!;
+
+    if (isLost(airframe, engine)) continue;
+
+    // The fires of the engines come first, in the same order
+    roughest = Math.max(
+      roughest,
+      1 - wholenessOf(airframe, engine),
+      damage.fires[index]!,
+    );
+  }
+
+  return roughest;
+};

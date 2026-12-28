@@ -2,6 +2,7 @@ import { Euler, MathUtils, Quaternion, Vector3 } from "three";
 import { readAssignment } from "@/jet/hardpoints";
 import type {
   Arms,
+  FlightCaution,
   Flown,
   FlyingSeat,
   RadarMode,
@@ -9,6 +10,7 @@ import type {
 } from "@/jet/cockpit/seat";
 import { type Contact, type Track, trackOf } from "@/jet/sensors";
 import type { Combat } from "../combat/Combat";
+import { cautionsAboard } from "../hud/cautions";
 
 type Mover = { readonly position: Vector3; readonly velocity: Vector3 };
 
@@ -151,6 +153,12 @@ export class CombatSeat implements FlyingSeat {
     input.isBrakeOut = !input.isBrakeOut;
 
     return input.isBrakeOut;
+  };
+
+  readonly readCautions = (): readonly FlightCaution[] => {
+    const { view } = this._combat;
+
+    return view ? cautionsAboard(view) : [];
   };
 
   /** Something out there as the sensors tell of it: from the jet, its nose up. */

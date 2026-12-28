@@ -37,6 +37,12 @@ export type SeatAction =
   | "switchRadar"
   | "giveUp";
 
+/** One light of the caution panel: a warning asks for something at once. */
+export type FlightCaution = Readonly<{
+  word: string;
+  level: "warning" | "caution";
+}>;
+
 /**
  * What the cockpit is told while it flies. Whoever flies the jet gives it: the
  * cockpit knows nothing of the fight it is in.
@@ -57,6 +63,8 @@ export type FlyingSeat = {
    * @returns Whether it is out now
    */
   toggleBrake: () => boolean;
+  /** What the sensors aboard warn of, the most urgent first */
+  readCautions: () => readonly FlightCaution[];
 };
 
 /** Nose up two degrees, as the jet stands on its gear. */

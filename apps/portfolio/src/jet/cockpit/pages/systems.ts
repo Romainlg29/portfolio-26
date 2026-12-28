@@ -11,6 +11,7 @@ import { flight, useJetSettings } from "../../settings";
 import { toggleBay, toggleCanopy } from "../actions";
 import type { Box, Page, Tile } from "../tile";
 import { environmentLines } from "../environment/environmentLines";
+import { flyingSeat } from "../seat";
 import { readTrim } from "../trim";
 import { isOn, say, useCockpit } from "../useCockpit";
 import { BODY_TOP, type Column, LABEL, paintGauge, paintLines } from "./lines";
@@ -119,6 +120,8 @@ const paintStick = (painter: Painter, box: Box): void => {
 const GAUGES: Column = { x: 20, width: 186 };
 const SWITCH_LINES: Column = { ...GAUGES, spacing: 14 };
 const ENVIRONMENT: Column = { x: 354, width: 182, spacing: 15.5 };
+/** In the air the openings stay shut, and what is wrong takes their place. */
+const CAUTIONS = { x: 560, spacing: 15 } as const;
 const OPENINGS = { x: 560, width: 140, height: 44 } as const;
 
 const trimWords = (knob: "trim-roll" | "trim-yaw"): string =>
@@ -129,6 +132,18 @@ const openingTiles = (): readonly Tile[] => [
   bayTile({ ...OPENINGS, y: BODY_TOP + 50 }),
   gearTile({ ...OPENINGS, y: BODY_TOP + 100 }),
 ];
+
+const paintCautions = (painter: Painter): void => {
+  const cautions = flyingSeat()?.readCautions() ?? [];
+
+  for (const [index, { word, level }] of cautions.entries()) {
+    painter.text(word, CAUTIONS.x, BODY_TOP + 6 + index * CAUTIONS.spacing, {
+      size: 12,
+      isMono: true,
+      shade: level === "warning" ? "threat" : "bright",
+    });
+  }
+};
 
 export const systemsPage: Page = {
   // The stick moves all the time in the air, and never by itself on the ground
@@ -154,5 +169,6 @@ export const systemsPage: Page = {
       shade: "body",
     });
     paintLines(painter, ENVIRONMENT, environmentLines(), BODY_TOP + 22);
+    paintCautions(painter);
   },
 };

@@ -1,6 +1,9 @@
 //! `PORT` says where it listens, `DATA_DIR` where it keeps its pilots, and
-//! `ALLOWED_ORIGINS` which sites' pages may connect, with commas between them.
+//! `ALLOWED_ORIGINS` which sites' pages may connect, with commas between them. `ARMS`, or a
+//! file that `ARMS_FILE` names, changes what guns and missiles are like.
+use combat::arms::Arms;
 use server::api;
+use server::arms;
 use server::guard::Guard;
 use server::lobby::Lobby;
 use server::notices::{Notices, is_push_service};
@@ -27,9 +30,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt().json().flatten_event(true).init();
     let data = env::var("DATA_DIR").unwrap_or_else(|_| "data".into());
     let origins = env::var("ALLOWED_ORIGINS").unwrap_or_default();
+    let of_arms = ["ARMS", "ARMS_FILE"].map(|name| env::var(name).ok());
+    let arms = arms::read(of_arms[0].as_deref(), of_arms[1].as_deref())?;
+    if arms != Arms::default() {
+        tracing::info!(?arms, "guns and missiles are not the usual ones");
+    }
     let records = Records::open(&Path::new(&data).join("pilots.db"))?;
     let notices = Notices::new(&records, is_push_service)?;
-    let lobby = Lobby::new(records, Guard::new(&origins), notices);
+    let lobby = Lobby::new(records, Guard::new(&origins), notices).with_arms(arms);
     let listener = TcpListener::bind(format!("0.0.0.0:{port}")).await?;
     tracing::info!("listening on port {port}");
     tokio::spawn(lobby.clone().make_matches());

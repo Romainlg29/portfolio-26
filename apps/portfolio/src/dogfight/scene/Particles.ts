@@ -21,6 +21,7 @@ import {
   mix,
   normalize,
   positionGeometry,
+  rotate,
   smoothstep,
   texture,
   uniform,
@@ -33,6 +34,8 @@ import { createPuffTexture } from "./puffTexture";
 import { addNumbers, createQuads } from "./quads";
 
 const NUMBERS = 4;
+/** Radians by where one begins: enough for two side by side to differ. */
+const TURNS_BY_METER = 2.4;
 
 /** What a kind of particle is like. It never changes once it is in the air. */
 export type ParticleKind = {
@@ -193,9 +196,12 @@ export class Particles extends Mesh<
     })();
 
     const spot = varying(corner);
+    // Each has the one picture turned its own way, or a trail of them repeats
+    const turn = start.x.add(start.y).add(start.z).mul(TURNS_BY_METER);
+    const turned = varying(rotate(corner, turn));
     const left = varying(share.oneMinus());
     const soft = smoothstep(0, 1, spot.length().oneMinus());
-    const puff = texture(this._texture, spot.mul(0.5).add(0.5)).x;
+    const puff = texture(this._texture, turned.mul(0.5).add(0.5)).x;
     const glow = tint.w;
     const thickness = mix(puff.mul(left).mul(0.8), soft.mul(soft), glow)
       .mul(left.mul(4).saturate())
