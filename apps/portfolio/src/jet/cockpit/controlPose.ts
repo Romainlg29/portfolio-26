@@ -1,3 +1,4 @@
+import { isOnWheels } from "../sensors";
 import { useJetSettings } from "../settings";
 import type { Control, ControlKind } from "./controls";
 import { heldState } from "./heldSwitches";
@@ -28,7 +29,11 @@ const POSES: Readonly<
     isUpOrOn(control) ? -SWITCH_ANGLE_DEGREES : SWITCH_ANGLE_DEGREES,
   knob: (control) => (0.5 - knobShare(control)) * KNOB_TRAVEL_DEGREES,
   lever: (control, { min, max }) => {
-    if (control.id === "gear") return isDown(control) ? GEAR_NUDGE_DEGREES : 0;
+    if (control.id === "gear") {
+      const nudge = isDown(control) ? GEAR_NUDGE_DEGREES : 0;
+
+      return isOnWheels() ? min + nudge : max - nudge;
+    }
 
     return isCanopyOpen() ? max : min;
   },
@@ -55,7 +60,7 @@ const WORDS: Readonly<Record<ControlKind, (control: Control) => string>> = {
     return control.read?.(share) ?? `${Math.round(share * 100)} %`;
   },
   lever: ({ id }) => {
-    if (id === "gear") return "Down";
+    if (id === "gear") return isOnWheels() ? "Down" : "Up";
 
     return isCanopyOpen() ? "Open" : "Shut";
   },

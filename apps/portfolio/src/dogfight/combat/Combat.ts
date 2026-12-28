@@ -2,7 +2,7 @@ import { Vector3, Vector4 } from "three";
 import { type Ahead, Follower } from "../flight/Follower";
 import { OwnJet, STEP_SECONDS } from "../flight/OwnJet";
 import type { Rules } from "../flight/Rules";
-import type { Action, PilotInput } from "../input/PilotInput";
+import type { JetAction, PilotInput } from "../input/PilotInput";
 import type { Line } from "../net/Line";
 import type {
   FightEvent,
@@ -168,7 +168,7 @@ export class Combat {
     }
   }
 
-  act(action: Exclude<Action, "openMenu">): void {
+  act(action: JetAction | "switchRadar"): void {
     if (action === "lookAtFoe") {
       this.head.isOnFoe = !this.head.isOnFoe;
       this.head.center();

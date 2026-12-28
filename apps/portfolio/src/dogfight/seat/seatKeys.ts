@@ -1,0 +1,56 @@
+import { press } from "@/jet/cockpit/actions";
+import { smallPageAfter } from "@/jet/cockpit/screenSetup";
+import {
+  pagesShown,
+  say,
+  showPage,
+  useCockpit,
+} from "@/jet/cockpit/useCockpit";
+import { changeScale } from "@/jet/sensors";
+import { type Action, SEAT_KEYS, type SeatKey } from "../input/PilotInput";
+
+const NAMES: ReadonlySet<string> = new Set(SEAT_KEYS);
+
+export const isSeatKey = (action: Action): action is SeatKey =>
+  NAMES.has(action);
+
+/** Opens a tab by its place, as they were put in order in the hangar. */
+const showTab = (place: number) => (): void => {
+  const page = pagesShown()[place - 1];
+
+  if (page) showPage(page);
+  else say(`Screen: no tab ${place}`);
+};
+
+const nextTab = (): void => {
+  const pages = pagesShown();
+  const place = pages.indexOf(useCockpit.getState().page) + 1;
+
+  showPage(pages[place % pages.length]!);
+};
+
+/**
+ * By the same controls that a hand presses, for their levers to move and the
+ * cockpit to say the same.
+ */
+const KEYS: Readonly<Record<SeatKey, () => void>> = {
+  switchRadar: () => press("radar"),
+  toggleBrake: () => press("air-brake"),
+  toggleMasterArm: () => press("master-arm"),
+  showPage1: showTab(1),
+  showPage2: showTab(2),
+  showPage3: showTab(3),
+  showPage4: showTab(4),
+  showPage5: showTab(5),
+  showPage6: showTab(6),
+  nextPage: nextTab,
+  nextSmallPage: () =>
+    useCockpit.setState(({ smallPage }) => ({
+      smallPage: smallPageAfter(smallPage),
+    })),
+  shorterRange: () => changeScale(-1),
+  longerRange: () => changeScale(1),
+  eject: () => press("eject"),
+};
+
+export const pressSeatKey = (key: SeatKey): void => KEYS[key]();

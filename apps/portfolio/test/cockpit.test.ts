@@ -9,11 +9,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useLook } from "@/camera/look";
 import { hold, isCovered, letGo, press, turnTo } from "@/jet/cockpit/actions";
 import { controlNamed, controls, guardOver } from "@/jet/cockpit/controls";
-import { poseOf } from "@/jet/cockpit/controlPose";
+import { describeControl, poseOf } from "@/jet/cockpit/controlPose";
 import { wideScreenTiles } from "@/jet/cockpit/paintWideScreen";
 import { boxOnScreen, pickNear, pickUnder } from "@/jet/cockpit/pickControl";
 import { isOn, PAGES, showPage, useCockpit } from "@/jet/cockpit/useCockpit";
 import { useLoadout } from "@/jet/hardpoints";
+import { useWeightOnWheels } from "@/jet/sensors";
 import { flight, useJetSettings } from "@/jet/settings";
 
 const first = useCockpit.getState();
@@ -63,6 +64,18 @@ describe("the controls", () => {
     press("canopy");
     expect(useJetSettings.getState().isCanopyOpen).toBe(!wasOpen);
     expect(poseOf(controlNamed("canopy"), limits)).toBe(wasOpen ? 0 : 60);
+  });
+
+  it("have the gear's lever stand where the wheels are", () => {
+    const limits = { min: 0, max: 40 };
+    const gear = controlNamed("gear");
+
+    expect(poseOf(gear, limits)).toBe(0);
+    expect(describeControl(gear)).toBe("Down");
+    useWeightOnWheels.setState({ isOnWheels: false });
+    expect(poseOf(gear, limits)).toBe(40);
+    expect(describeControl(gear)).toBe("Up");
+    useWeightOnWheels.setState({ isOnWheels: true });
   });
 
   it("keep the stick and the throttle within their stops", () => {

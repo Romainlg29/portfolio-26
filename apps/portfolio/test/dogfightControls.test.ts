@@ -90,13 +90,13 @@ describe("the kept controls", () => {
     expect(
       parseControls(
         JSON.stringify({
-          bindings: { fire: ["KeyL"] },
+          bindings: { fire: ["KeyO"] },
           isLookUpInverted: true,
           isLookAsideInverted: "nonsense",
         }),
       ),
     ).toEqual({
-      bindings: { ...defaultBindings, fire: ["KeyL"] },
+      bindings: { ...defaultBindings, fire: ["KeyO"] },
       mouseSpeed: 1,
       isLookUpInverted: true,
       isLookAsideInverted: false,
@@ -117,10 +117,19 @@ describe("the kept controls", () => {
 describe("controls kept by an older page", () => {
   it("lose only what is no command any more", () => {
     const { bindings } = parseControls(
-      JSON.stringify({ bindings: { fire: ["KeyL"], lookRound: ["Mouse0"] } }),
+      JSON.stringify({ bindings: { fire: ["KeyO"], lookRound: ["Mouse0"] } }),
     );
 
-    expect(bindings).toEqual({ ...defaultBindings, fire: ["KeyL"] });
+    expect(bindings).toEqual({ ...defaultBindings, fire: ["KeyO"] });
+  });
+
+  it("keep their keys from what is new", () => {
+    const { bindings } = parseControls(
+      JSON.stringify({ bindings: { fire: ["KeyH"] } }),
+    );
+
+    expect(bindings.fire).toEqual(["KeyH"]);
+    expect(bindings.toggleBrake).toEqual([]);
   });
 });
 

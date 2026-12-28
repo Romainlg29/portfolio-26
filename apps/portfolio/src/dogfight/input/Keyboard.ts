@@ -1,6 +1,11 @@
 import { type Command, commandOn, MENU_KEY } from "./bindings";
 import { canTakeMouse, isMouseTaken } from "./MouseLook";
-import type { Action, Demand, InputDevice } from "./PilotInput";
+import {
+  type Action,
+  type Demand,
+  type InputDevice,
+  SEAT_KEYS,
+} from "./PilotInput";
 import { useControls } from "./useControls";
 
 /** Shares of the stick's travel a second, as a key is pressed and let go. */
@@ -19,12 +24,12 @@ const ACTIONS: ReadonlySet<string> = new Set<Action>([
   "launch",
   "releaseDecoy",
   "releaseChaff",
-  "switchRadar",
   "switchWeapon",
   "lookAtFoe",
   "centerLook",
   "toggleLimiter",
   "openMenu",
+  ...SEAT_KEYS,
 ]);
 
 const isAction = (command: Command): command is Command & Action =>
@@ -35,9 +40,14 @@ const AXES = {
   roll: { more: "rollRight", less: "rollLeft" },
   yaw: { more: "yawRight", less: "yawLeft" },
   lever: { more: "throttleUp", less: "throttleDown" },
+  lookRight: { more: "lookRight", less: "lookLeft" },
+  lookUp: { more: "lookUp", less: "lookDown" },
 } as const;
 
-type AxisName = Exclude<keyof typeof AXES, "lever">;
+type AxisName = "pitch" | "roll" | "yaw";
+
+/** Looked aside or up with a key, of as far as the head goes: a full turn is behind. */
+const ASIDE_SHARE = 0.6;
 
 type Wheel = { WheelUp: number; WheelDown: number };
 
@@ -103,6 +113,11 @@ export class Keyboard implements InputDevice {
     demand.yaw += this._travel("yaw", seconds);
     demand.lever += this._sideOf("lever");
     demand.isFiring ||= this._isHeld("fire");
+    demand.isZooming ||= this._isHeld("zoomIn");
+    demand.lookUp += this._sideOf("lookUp") * ASIDE_SHARE;
+    demand.lookRight += this._isHeld("lookBehind")
+      ? 1
+      : this._sideOf("lookRight") * ASIDE_SHARE;
     this._wheel.WheelUp = Math.max(this._wheel.WheelUp - seconds, 0);
     this._wheel.WheelDown = Math.max(this._wheel.WheelDown - seconds, 0);
   }
