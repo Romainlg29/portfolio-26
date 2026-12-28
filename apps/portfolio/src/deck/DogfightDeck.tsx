@@ -55,7 +55,7 @@ const Frame: FC = () => {
       className="deck"
       title="Dogfight"
       src={SOURCE}
-      allow="fullscreen; gamepad"
+      allow="fullscreen; gamepad; web-share"
       data-view={view}
       inert={!isShown}
     />

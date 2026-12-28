@@ -7,6 +7,9 @@ import {
   PLAYGROUND_TITLE,
   TITLES,
 } from "../../menu/endings";
+import { filmEnd } from "../../clips/filmClip";
+import { canFilm } from "../../clips/useClip";
+import { isKill } from "../../combat/fallenOf";
 import { useFlightReplay } from "../../replay/useFlightReplay";
 import type { LiveKey, ReadPage } from "../liveBoard";
 import { useBoard } from "../useBoard";
@@ -44,6 +47,9 @@ const watchKeys = (dogfight: Dogfight): readonly LiveKey[] => {
   if (!flown) return [];
 
   const { isLoading, press } = watchKey(dogfight, flown);
+  const { result } = useDogfight.getState();
+  const hasKill =
+    dogfight.combat.downed > 0 || (result !== null && isKill(result));
 
   return [
     {
@@ -51,6 +57,15 @@ const watchKeys = (dogfight: Dogfight): readonly LiveKey[] => {
       name: isLoading ? "Loading" : "Watch it again",
       press,
     },
+    ...(hasKill && canFilm()
+      ? [
+          {
+            id: "share-clip",
+            name: "Share a clip",
+            press: () => void filmEnd(dogfight, flown),
+          },
+        ]
+      : []),
   ];
 };
 

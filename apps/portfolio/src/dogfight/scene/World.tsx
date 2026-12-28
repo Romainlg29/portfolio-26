@@ -69,6 +69,10 @@ const useSeat = (dogfight: Dogfight) =>
     (seat) => seat.free(),
   );
 
+/** What goes by in a frame: one of the video's, while a clip is made. */
+const stepOf = ({ clips }: Dogfight, delta: number): number =>
+  clips.stepOf(Math.min(delta, LONGEST_FRAME_SECONDS));
+
 /**
  * All that is outside of the two jets, and what turns the fight by a frame.
  * The visitor's jet is always at the middle: it is the world that goes by.
@@ -97,7 +101,7 @@ export const World: FC<WorldProps> = ({
     const { stage, mode, isPaused } = useDogfight.getState();
     // Only a fight in the page can wait for the visitor
     const isStill = isPaused && mode === "training";
-    const passed = isStill ? 0 : Math.min(delta, LONGEST_FRAME_SECONDS);
+    const passed = isStill ? 0 : stepOf(dogfight, delta);
     const seconds = isStill ? 0 : theatre.advance(camera, passed);
 
     // The pilot still turns to what there is to read

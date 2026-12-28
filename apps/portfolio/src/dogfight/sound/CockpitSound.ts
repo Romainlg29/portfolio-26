@@ -1,7 +1,5 @@
 import { Vector3 } from "three";
-import { inSlices } from "@/scene/steps";
 import { createFilter, createGain, playLoop } from "@/sound/graph/nodes";
-import { type LoopName, makeLoop } from "@/sound/synthesis/noise";
 import type { Combat } from "../combat/Combat";
 import { STEP_SECONDS } from "../flight/OwnJet";
 import { cautionsAboard } from "../hud/cautions";
@@ -12,11 +10,12 @@ import { Thunder } from "../sky/Thunder";
 import { type Alert, Annunciator } from "./Annunciator";
 import { bearingOf } from "./bearingOf";
 import { Breathing } from "./Breathing";
-import { type Burst, type Strike, STRIKES } from "./bursts";
+import { type Strike, STRIKES } from "./bursts";
+import { createNoise } from "./createNoise";
 import { type Heard, heardOf, nearness } from "./heardOf";
+import { playBurst } from "./playBurst";
 import { runningOf } from "./runningOf";
 
-const LOOP_SECONDS = 4.1;
 const VOLUME = 0.5;
 /** How soon what is heard follows what is flown. */
 const GLIDE_SECONDS = 0.08;
@@ -196,25 +195,10 @@ export class CockpitSound {
   /** Makes it, a few milliseconds at a time, after the visitor's first press. */
   static async create(): Promise<CockpitSound> {
     const context = new AudioContext({ latencyHint: "interactive" });
-    const make = async (name: LoopName): Promise<AudioBuffer> => {
-      const samples = await inSlices(
-        makeLoop(name, LOOP_SECONDS, context.sampleRate),
-      );
-      const buffer = context.createBuffer(
-        1,
-        samples.length,
-        context.sampleRate,
-      );
-
-      buffer.getChannelData(0).set(samples);
-
-      return buffer;
-    };
-
     return new CockpitSound(context, {
-      pink: await make("pink"),
-      deep: await make("deep"),
-      crackle: await make("crackle"),
+      pink: await createNoise(context, "pink"),
+      deep: await createNoise(context, "deep"),
+      crackle: await createNoise(context, "crackle"),
     });
   }
 
@@ -453,7 +437,15 @@ export class CockpitSound {
   protected _make({ name, share }: Heard, side: number): void {
     const { bursts, ring }: Strike = STRIKES[name];
 
-    for (const burst of bursts) this._burst(burst, side, share);
+    for (const burst of bursts) {
+      playBurst(this._context, burst, {
+        noise: this._noise,
+        output: this._output,
+        side,
+        share,
+        start: this._context.currentTime,
+      });
+    }
     if (!ring) return;
 
     for (const hertz of ring.hertz) this._ring(hertz, ring);
@@ -477,25 +469,5 @@ export class CockpitSound {
     source.connect(gain).connect(this._output);
     source.start(start);
     source.stop(start + seconds * 2);
-  }
-
-  protected _burst(
-    { hertz, seconds, level }: Burst,
-    side: number,
-    share: number,
-  ): void {
-    const { _context: context } = this;
-    const now = context.currentTime;
-    const source = context.createBufferSource();
-    const filter = createFilter(context, "lowpass", hertz * 3, 0.7);
-    const gain = createGain(context, level * share);
-    const panner = context.createStereoPanner();
-
-    panner.pan.value = side;
-    source.buffer = this._noise;
-    filter.frequency.setTargetAtTime(hertz, now, seconds / 4);
-    gain.gain.setTargetAtTime(0, now, seconds / 3);
-    source.connect(filter).connect(gain).connect(panner).connect(this._output);
-    source.start(now, Math.random() * LOOP_SECONDS, seconds * 2);
   }
 }

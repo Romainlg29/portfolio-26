@@ -1,3 +1,4 @@
+import { ClipStudio } from "../clips/ClipStudio";
 import { useLoadout } from "@/jet/hardpoints";
 import type { Rules } from "../flight/Rules";
 import { Controller } from "../input/Controller";
@@ -54,6 +55,7 @@ export class Dogfight {
   /** The training flights that are kept, and whole flights shown again */
   readonly flights: Flights;
   readonly film: FlightReplay;
+  readonly clips: ClipStudio;
 
   protected readonly _input: PilotInput;
   protected readonly _server: Line | null;
@@ -70,6 +72,7 @@ export class Dogfight {
 
     this.rules = rules;
     this.film = new FlightReplay(rules);
+    this.clips = new ClipStudio(this.film);
     this.flights = new Flights({
       storage: createFlightStorage(),
       serverAddress,
