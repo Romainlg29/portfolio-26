@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { HardpointId } from "../hardpoints";
 import type { ControlId } from "./controlRow";
-import { screenSetup } from "./screenSetup";
+import { FLYING_PAGES, screenSetup } from "./screenSetup";
 import { flyingSeat } from "./seat";
 
 /** What the wide screen shows: all of it at once, or one part of it large. */
@@ -151,7 +151,14 @@ export const pressTo = (id: ControlId, isDown: boolean): void =>
 /** Writes a line on the screens, which is also read out. */
 export const say = (message: string): void => useCockpit.setState({ message });
 
-export const showPage = (page: PageId): void =>
+/** Whether a page is there now: none of the ground's is in the air. */
+const canShow = (page: PageId): boolean =>
+  !flyingSeat() || FLYING_PAGES.includes(page);
+
+/** Opens a page, and leaves the screen as it is for one that is not there. */
+export const showPage = (page: PageId): void => {
+  if (!canShow(page)) return;
+
   useCockpit.setState(({ isReading }) => ({
     page,
     focusedTile: null,
@@ -159,9 +166,12 @@ export const showPage = (page: PageId): void =>
     hardpoint: null,
     isReading: isReading && page !== "home",
   }));
+};
 
 /** The same for who asked for it on the screen itself, and is to read it. */
 export const readPage = (page: PageId): void => {
+  if (!canShow(page)) return;
+
   showPage(page);
   useCockpit.setState({ isReading: page !== "home" });
 };

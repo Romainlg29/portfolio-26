@@ -122,6 +122,7 @@ repository's Actions.
   page behind it has what leads back and its neighbours over it (`pages/header.ts`, by
   `GROUPS`). The pilot leans in to a page opened there (`readPage`), and not to one that
   a switch brings up (`showPage`). In the air every page is a tab, as there is no time.
+  None of the ground's pages (home, start-up, the dogfight's menu) opens there.
 - A cockpit page with a `live` goes on by itself while it is seen
   (`useLivePage`): how often, and which part of it is drawn again. The others
   ask for no frame, and in the hangar only four do (`isOnGround`): the infrared's,
@@ -855,6 +856,9 @@ A mouse only looks round (`MouseLook`): a click in a fight gives it to the
 picture (pointer lock), and it then turns the head as it moves, without a button
 held. Escape frees it, and opens the menu. While the pilot looks at the other jet
 it does nothing, as it never rests. Its speed and both ways can be changed.
+
+A click presses what is in the middle of the picture (`SeatHand`), so the head goes
+down far enough to look at every control: `seatReach.test.ts` does so, on the model.
 
 ### On a Meta Quest
 
