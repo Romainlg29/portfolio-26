@@ -22,6 +22,7 @@ const seat = {
   moveLever,
   arm,
   toggleBrake: () => true,
+  readIsBrakeOut: () => false,
   readArms: () => ({ chaff: chaffLeft }),
   readRadar: () => radarMode,
   readCondition: () => ({ leftEngine: firstEngine }),

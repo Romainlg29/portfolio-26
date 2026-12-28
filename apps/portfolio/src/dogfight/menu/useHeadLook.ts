@@ -6,7 +6,7 @@ import type { Dogfight } from "../combat/Dogfight";
 import type { HeadLook } from "../combat/HeadLook";
 import type { SeatHand } from "../seat/SeatHand";
 import { isFlying, useDogfight } from "../combat/useDogfight";
-import { commandsOn } from "../input/bindings";
+import { commandsOn, longOf } from "../input/bindings";
 import { canTakeMouse, isMouseTaken } from "../input/MouseLook";
 import { useControls } from "../input/useControls";
 
@@ -36,7 +36,9 @@ const isNear = ({ x, y }: Point, other: Point): boolean =>
 /** Whether two clicks are for nothing else: a switch, or two quick shots. */
 const isSpare = (hand: SeatHand): boolean =>
   !hand.hasPressed &&
-  commandsOn(useControls.getState().bindings, "Mouse0").length === 0;
+  ["Mouse0", longOf("Mouse0")].every(
+    (press) => commandsOn(useControls.getState().bindings, press).length === 0,
+  );
 
 /** Turns the head as a finger, or a mouse, has moved by some pixels. */
 export const pullLook = (

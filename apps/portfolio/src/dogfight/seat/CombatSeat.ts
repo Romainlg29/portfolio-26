@@ -150,6 +150,8 @@ export class CombatSeat implements FlyingSeat {
     return input.isBrakeOut;
   };
 
+  readonly readIsBrakeOut = (): boolean => this._combat.input.isBrakeOut;
+
   readonly readFuelKilograms = (): number => this._combat.own.fuelKilograms;
 
   readonly readFullFuelKilograms = (): number => this._combat.fullFuelKilograms;

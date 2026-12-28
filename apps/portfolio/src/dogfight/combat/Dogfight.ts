@@ -6,7 +6,8 @@ import { Controller } from "../input/Controller";
 import { Keyboard } from "../input/Keyboard";
 import { isInVr } from "../vr/useVr";
 import { MouseLook } from "../input/MouseLook";
-import { type Action, PilotInput } from "../input/PilotInput";
+import { type Action, PilotInput, type Turn } from "../input/PilotInput";
+import { isHoldAction } from "../input/ways";
 import { TouchPad } from "../input/TouchPad";
 import type { Line } from "../net/Line";
 import type { Loadout, PilotMessage, ServerMessage } from "../net/messages";
@@ -17,7 +18,7 @@ import { readToken, ServerLine } from "../net/ServerLine";
 import { TrainingLine } from "../net/TrainingLine";
 import { FlightReplay } from "../replay/FlightReplay";
 import { SeatHand } from "../seat/SeatHand";
-import { isSeatKey, pressSeatKey } from "../seat/seatKeys";
+import { holdSeatKey, isSeatKey, pressSeatKey } from "../seat/seatKeys";
 import { Combat } from "./Combat";
 import { fallenOf } from "./fallenOf";
 import { isFlying, useDogfight, type Wish } from "./useDogfight";
@@ -47,7 +48,7 @@ export class Dogfight {
   readonly touch = new TouchPad();
   readonly rules: Rules;
   readonly keyboard = new Keyboard(
-    (action) => this._act(action),
+    (action, turn) => this._act(action, turn),
     () => this.hand.isBusy,
   );
   readonly mouse = new MouseLook((isTaken) => this._takeMouse(isTaken));
@@ -70,7 +71,7 @@ export class Dogfight {
 
   /** @param serverAddress The combat server's, or null for training only */
   constructor(rules: Rules, serverAddress: string | null) {
-    const act = (action: Action) => this._act(action);
+    const act = (action: Action, turn: Turn) => this._act(action, turn);
     const send = (message: PilotMessage) => this._line().send(message);
 
     this.rules = rules;
@@ -188,13 +189,17 @@ export class Dogfight {
     return mode === "training" || !this._server ? this._training : this._server;
   }
 
-  protected _act(action: Action): void {
+  protected _act(action: Action, turn: Turn): void {
     const { stage, isPaused } = useDogfight.getState();
 
     if (stage !== "fight") return;
     if (action !== "openMenu") {
-      if (isPaused) return;
-      if (isSeatKey(action)) pressSeatKey(action);
+      // What was held is let go of behind a menu too
+      if (isPaused && turn !== "end") return;
+      if (turn !== "press" && isHoldAction(action)) {
+        if (isSeatKey(action)) holdSeatKey(action, turn === "begin");
+        else this.combat.hold(action, turn === "begin");
+      } else if (isSeatKey(action)) pressSeatKey(action);
       else this.combat.act(action);
     } else if (
       performance.now() - this._mouseLostAt >

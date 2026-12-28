@@ -279,3 +279,29 @@ describe("a controller", () => {
     expect(actions).toEqual(["launch"]);
   });
 });
+
+describe("a controller's button that is held", () => {
+  it("watches the missile until the button is let go of", () => {
+    const asked: string[] = [];
+    const buttons = Array.from({ length: 17 }, () => ({ value: 0 }));
+    const pad = { connected: true, mapping: "standard", axes: [], buttons };
+    const input = new PilotInput([
+      new Controller((action, turn) => asked.push(`${action} ${turn}`)),
+    ]);
+
+    vi.stubGlobal("navigator", { getGamepads: () => [pad] });
+    buttons[3]!.value = 1;
+    readFor(input, 1);
+    expect(asked).toEqual(["watchMissile begin"]);
+    buttons[3]!.value = 0;
+    input.read(FRAME_SECONDS);
+    expect(asked).toEqual(["watchMissile begin", "watchMissile end"]);
+
+    // Unplugged, it has let go as well
+    buttons[3]!.value = 1;
+    readFor(input, 1);
+    pad.connected = false;
+    input.read(FRAME_SECONDS);
+    expect(asked.slice(2)).toEqual(["watchMissile begin", "watchMissile end"]);
+  });
+});

@@ -1,16 +1,22 @@
 import type { Heard } from "@/deck/board";
 import {
+  canBeLong,
   type Command,
   commandsOn,
+  isLongPress,
+  longOf,
   MENU_KEY,
   MOST_CODES,
+  shortOf,
 } from "../../input/bindings";
 import { PressReader } from "../../input/PressReader";
 import { useControls } from "../../input/useControls";
+import { hasWay, type WayCommand, wayNames } from "../../input/ways";
 import { commandRows, nameOfCommand } from "../commandRows";
 import { type LayoutMap, nameOfCode, nameOfHeld } from "../keyNames";
 import {
   type BoardContext,
+  type LiveGroup,
   type LiveKey,
   type LivePage,
   type ReadPage,
@@ -51,12 +57,13 @@ const othersOn = (
   return [...others].map((other) => nameOfCommand(other));
 };
 
-const bindTo = (press: string, layout: LayoutMap | null): void => {
+const bindTo = (made: string, layout: LayoutMap | null): void => {
   const { rebinding } = useBoard.getState();
 
   if (typeof rebinding?.place !== "number") return;
 
-  const { command, place } = rebinding;
+  const { command, place, isLong } = rebinding;
+  const press = isLong === true ? longOf(made) : made;
   const others = othersOn([press], command);
 
   useControls.getState().bind(command, press, place);
@@ -87,6 +94,20 @@ const giveUp = (): void => {
   if (rebinding) choose({ ...rebinding, place: null });
 };
 
+/** Has the key that is changed do it by a long press, or by a short one. */
+const changeLength = (layout: LayoutMap | null): void => {
+  const { rebinding } = useBoard.getState();
+
+  if (typeof rebinding?.place !== "number") return;
+
+  const { command, place } = rebinding;
+  const code = useControls.getState().bindings[command][place];
+
+  choose({ command, place, isLong: rebinding.isLong !== true });
+  // One that is there already is changed at once
+  if (code !== undefined) bindTo(shortOf(code), layout);
+};
+
 /** The press is whole, or there is more of it to come. */
 const goOnWith = (press: string | null, layout: LayoutMap | null): void => {
   if (press !== null) bindTo(press, layout);
@@ -110,7 +131,7 @@ export const hearKey = (
 
 /** One key waits for another. */
 const readWaiting = (
-  { command, place }: Rebinding & { place: number },
+  { command, place, isLong = false }: Rebinding & { place: number },
   layout: LayoutMap | null,
 ): LivePage => {
   const code = useControls.getState().bindings[command][place];
@@ -121,6 +142,7 @@ const readWaiting = (
     back: { id: "give-up", name: "Cancel", press: giveUp },
     lines: [
       "Press a key, a mouse button or the wheel. Escape cancels.",
+      "A long press leaves the tap free for something else.",
       ...(note === "" ? [] : [note]),
     ],
     listens: "anything",
@@ -134,6 +156,17 @@ const readWaiting = (
             name: "Left click",
             press: () => goOnWith(reader.whole("Mouse0"), layout),
           },
+          ...(code === undefined || canBeLong(code)
+            ? [
+                {
+                  id: "long-press",
+                  name: "Long press",
+                  value: isLong ? "On" : "Off",
+                  isOn: isLong,
+                  press: () => changeLength(layout),
+                },
+              ]
+            : []),
           ...(code === undefined
             ? []
             : [
@@ -148,6 +181,24 @@ const readWaiting = (
     ],
   };
 };
+
+/** What there is until a key takes it away, and so not "on" by it. */
+const LABELS: Readonly<Partial<Record<WayCommand, string>>> = {
+  toggleLimiter: "Limiter off",
+  helmetMarks: "Hidden",
+};
+
+/** Whether a command lasts while its key is held, or until the next press. */
+const wayGroup = (command: WayCommand): LiveGroup => ({
+  label: LABELS[command] ?? "On",
+  columns: 2,
+  keys: (["hold", "toggle"] as const).map((way) => ({
+    id: `way-${way}`,
+    name: wayNames[way],
+    isOn: useControls.getState().ways[command] === way,
+    press: () => useControls.getState().chooseWay(command, way),
+  })),
+});
 
 /** One command, and the keys that it is on. */
 const readCommand = (
@@ -180,7 +231,7 @@ const readCommand = (
             id: `binding-${place}`,
             name: nameOfCode(code, layout),
             spoken: `${nameOfCode(code, layout)}, change`,
-            press: () => choose({ command, place }),
+            press: () => choose({ command, place, isLong: isLongPress(code) }),
           })),
           ...(codes.length < MOST_CODES
             ? [
@@ -193,6 +244,7 @@ const readCommand = (
             : []),
         ],
       },
+      ...(hasWay(command) ? [wayGroup(command)] : []),
     ],
   };
 };
@@ -248,9 +300,9 @@ export const readKeys: ReadPage = (context) => {
 
   if (rebinding === null) return readSection(context);
 
-  const { command, place } = rebinding;
+  const { place } = rebinding;
 
   return place === null
     ? readCommand(rebinding, context.layout)
-    : readWaiting({ command, place }, context.layout);
+    : readWaiting({ ...rebinding, place }, context.layout);
 };
