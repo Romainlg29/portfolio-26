@@ -1,10 +1,13 @@
 //! How a jet flies: a stiff body with lift, drag and thrust, turned by what its surfaces
 //! and its nozzles do to it, and a computer between the stick and those. The computer
 //! never lets it stall or pull too much, until the pilot switches its angle limiter off.
-//! The numbers are of the class of a Rafale, and `flies_like_its_class` holds them to
-//! what is published of that and of the F-16.
+//! What the air does comes from the shape of its own model, by `aerodynamics`. Its mass
+//! and its engines are of the class of a Rafale, and `flies_like_its_class` holds all of it
+//! to what is published of that and of the F-16.
+use crate::aerodynamics::{self, Push};
 use crate::air::{GRAVITY, TROPOPAUSE_METERS, density, relative_density, speed_of_sound};
 use crate::airframe::{Airframe, Part};
+use aeronautic_flight_data::{Air, Controls as Deflections};
 use glam::{Quat, Vec3};
 use libm::{asinf, atan2f, cosf, powf, sinf};
 use serde::{Deserialize, Serialize};
@@ -13,14 +16,6 @@ use serde::{Deserialize, Serialize};
 pub const EMPTY_MASS_KILOGRAMS: f32 = 15_000.0;
 /// What is left inside when a fight begins, of some 4,700 it takes off with.
 pub const FIGHT_FUEL_KILOGRAMS: f32 = 3_000.0;
-const WING_SQUARE_METERS: f32 = 60.0;
-const SPAN_METERS: f32 = 11.0;
-const CHORD_METERS: f32 = 6.0;
-/// How hard it is to turn, kilograms square metres for each kilogram of jet: nose up,
-/// nose aside and over a wing. A little under an F-15, whose tail is further back.
-const PITCH_INERTIA: f32 = 9.0;
-const YAW_INERTIA: f32 = 10.8;
-const ROLL_INERTIA: f32 = 2.4;
 
 /// Both engines at sea level, newtons.
 const DRY_THRUST: f32 = 140_000.0;
@@ -34,59 +29,30 @@ const IDLE_SHARE: f32 = 0.05;
 const SPOOL_SECONDS: f32 = 0.8;
 /// The lever as in aeronautic: dry up to 1, then the reheat up to here.
 pub const MAXIMUM_THROTTLE: f32 = 1.1;
+/// From where the inlets no longer take in all of the air, and how much they lose then.
+const INLET_MACH: f32 = 1.4;
+const INLET_LOSS_PER_MACH: f32 = 0.5;
 /// How far the nozzles are behind the middle of the mass, and either side of it.
-const NOZZLE_ARM_METERS: f32 = 6.2;
+const NOZZLE_ARM_METERS: f32 = 5.0;
 const NOZZLE_SIDE_METERS: f32 = 0.75;
 /// How far they swing, twenty degrees.
 const NOZZLE_RADIANS: f32 = 0.35;
 
-const LIFT_SLOPE_PER_RADIAN: f32 = 3.4;
-/// Where the computer stops. The wing itself holds on a little longer.
+/// Where the computer stops, about where the wing gives its most.
 const MOST_ALPHA_RADIANS: f32 = 0.41;
 const LEAST_ALPHA_RADIANS: f32 = -0.2;
-/// Between these the air lets go of the wing, and it becomes a plate held in the wind.
-const STALL_STARTS_RADIANS: f32 = 0.5;
-const STALL_ENDS_RADIANS: f32 = 0.85;
-const PLATE_LIFT: f32 = 1.25;
-const PLATE_DRAG: f32 = 1.9;
-/// The most that both do to it, somewhere before it is square across the wind.
-const MOST_FORCE: f32 = 2.05;
-const PARASITIC_DRAG: f32 = 0.019;
-/// What shock waves add, once it is faster than sound.
-const WAVE_DRAG: f32 = 0.032;
-const INDUCED_DRAG: f32 = 0.145;
-const AIRBRAKE_DRAG: f32 = 0.06;
-/// What a surface costs fully deflected, elevons and split rudders alike.
-const SURFACE_DRAG: f32 = 0.006;
-const SIDE_SLOPE_PER_RADIAN: f32 = 1.0;
-
-/// What the surfaces turn it with fully deflected, as coefficients of moment.
-const ELEVON_PITCH: f32 = 0.22;
-const ELEVON_ROLL: f32 = 0.05;
-const SPLIT_RUDDER_YAW: f32 = 0.018;
-/// What is left of that once the wing has stalled, and beyond the speed of sound.
-const STALLED_GRIP: f32 = 0.3;
-const SUPERSONIC_GRIP: f32 = 0.65;
-/// It would rather swap ends than fly straight, as a jet without a tail does, until it
-/// is faster than sound.
-const PITCH_INSTABILITY: f32 = 0.04;
-const SUPERSONIC_PITCH_STABILITY: f32 = 0.2;
-const YAW_INSTABILITY: f32 = 0.01;
-/// What the loss of its fin adds to that.
-const FINLESS_YAW_INSTABILITY: f32 = 0.02;
-const DIHEDRAL: f32 = 0.05;
-/// Past the stall the air pushes the nose back down.
-const STALLED_NOSE_DOWN: f32 = 0.12;
-/// How the air slows any turning: pitch, yaw and roll.
-const DAMPING: Vec3 = Vec3::new(3.0, 0.15, 0.25);
+/// From where the wing starts to stall, how much further the air has let go of all of it.
+const STALL_TAKES_RADIANS: f32 = 0.35;
+/// The most that lift and drag do to it together at any angle, square metres.
+const MOST_FORCE_SQUARE_METERS: f32 = 135.0;
+/// What the loss of its fin adds to how it would rather swap ends, cubic metres.
+const FINLESS_CUBIC_METERS: f32 = 13.0;
 
 const MOST_LOAD_FACTOR: f32 = 9.0;
 const LEAST_LOAD_FACTOR: f32 = -3.2;
 const ROLL_RATE: f32 = 4.2;
 /// How much of that is gone at the most angle.
 const HIGH_ANGLE_ROLL_LOSS: f32 = 0.6;
-/// How far past a full pedal it may slip aside until it no longer rolls at all.
-const ROLL_GIVES_WAY_RADIANS: f32 = 0.12;
 const PEDAL_SIDESLIP_RADIANS: f32 = 0.1;
 /// How far one engine alone turns the nose, and one wing alone, as the elevons are too
 /// far in to hold all of it. Pedals do.
@@ -118,6 +84,18 @@ const AIRBRAKE_SECONDS: f32 = 0.35;
 const ANGLE_GAIN: f32 = 4.0;
 /// Slower than this there is no telling where the air comes from.
 const LEAST_AIRSPEED: f32 = 1.0;
+/// Of what the surfaces can do, what the computer counts on to hold a sideslip or to keep
+/// up a roll. The rest is there to end it.
+const COUNTED_ON: f32 = 0.3;
+/// Of what the rudders and nozzles can do, how much a pull may use up while it rolls, how
+/// much a roll may while it pulls, and what is always left to change its angle with.
+const PULLS_IN_A_ROLL: f32 = 0.3;
+const ROLLS_IN_A_PULL: f32 = 0.3;
+const LEAST_SPARED: f32 = 0.1;
+/// Pascals under which no wing lifts anything worth telling.
+const LEAST_LIFTING_PRESSURE: f32 = 1.0;
+/// Radians. Under it there is no telling how far aside it could be held.
+const LEAST_SIDESLIP_HELD: f32 = 0.01;
 
 /// What a pilot holds, as aeronautic's `PilotInput` has it: stick aft, stick right
 /// and right pedal are positive.
@@ -254,31 +232,32 @@ impl Jet {
         let alpha = atan2f(-through_air.y, -through_air.z);
         let sideslip = asinf((through_air.x / speed).clamp(-1.0, 1.0));
         let pressure = 0.5 * density(self.position.y) * speed * speed;
-        let wing_force = pressure * WING_SQUARE_METERS;
         let mach = speed / speed_of_sound(self.position.y);
         let stalled = stalled_share(alpha);
-
-        // Lift
-        let lift_share = self.airframe.lift_share();
-        let lift_coefficient = lift_coefficient(alpha) * lift_share;
-        let lift = wing_force * lift_coefficient;
         let along_path = self.velocity / speed;
         let lift_direction = right.cross(along_path).normalize_or(up);
 
-        // Drag
+        // What the air does to a whole jet
         let Surfaces { pitch, roll, yaw, airbrake } = self.surfaces;
-        let sine = sinf(alpha);
-        // The shorter the wings, the more it costs to be held up by them
-        let induced = INDUCED_DRAG * lift_coefficient * lift_coefficient / (lift_share * lift_share);
-        let drag_coefficient = straight_drag(mach)
-            + self.airframe.torn_drag()
-            + induced * (1.0 - stalled)
-            + PLATE_DRAG * sine * sine * stalled
-            + AIRBRAKE_DRAG * airbrake
-            + SURFACE_DRAG * (pitch * pitch + roll * roll + yaw * yaw)
-            + sideslip * sideslip;
-        let drag = wing_force * drag_coefficient + pressure * burden.drag_area_square_meters;
-        let side = -wing_force * SIDE_SLOPE_PER_RADIAN * sideslip;
+        let air = Air {
+            density_kilograms_per_cubic_meter: density(self.position.y),
+            speed_meters_per_second: speed,
+            mach,
+            angle_of_attack_radians: alpha,
+            sideslip_sine: through_air.x / speed,
+            turn: self.turning().to_array(),
+        };
+        let push =
+            aerodynamics::push(&air, &Deflections { pitch, roll, yaw, airbrake, ..Default::default() });
+        let whole = self.attitude * push.force;
+
+        // Torn wings lift less and drag no less for it
+        let lift_share = self.airframe.lift_share();
+        let whole_lift = whole.dot(lift_direction);
+        let torn_drag = self.airframe.torn_drag() * aerodynamics::reference().wing_area_square_meters;
+        let from_air = whole
+            - lift_direction * whole_lift * (1.0 - lift_share)
+            - along_path * pressure * (torn_drag + burden.drag_area_square_meters);
 
         // Thrust, and the fuel it takes
         let engines = [Part::LeftEngine, Part::RightEngine].map(|engine| {
@@ -300,7 +279,6 @@ impl Jet {
         // To lift the nose, the nozzles push the tail down
         let thrust_direction = self.attitude
             * Vec3::new(-sinf(yaw * NOZZLE_RADIANS), -sinf(pitch * NOZZLE_RADIANS), -1.0).normalize();
-        let from_air = lift_direction * lift - along_path * drag + right * side;
         let force = from_air + thrust_direction * engines_thrust;
 
         self.turn(
@@ -312,9 +290,10 @@ impl Jet {
                 mach,
                 stalled,
                 pressure,
-                wing_force: wing_force * lift_share,
-                lift,
-                side,
+                lift_share,
+                lift: whole_lift * lift_share,
+                side: whole.dot(right),
+                push,
                 weight,
                 mass,
                 thrust: engines_thrust,
@@ -330,6 +309,11 @@ impl Jet {
         self.position += self.velocity * seconds;
     }
 
+    /// How fast it turns nose up, nose left and right wing up.
+    fn turning(&self) -> Vec3 {
+        Vec3::new(self.pitch_rate, -self.yaw_rate, -self.roll_rate)
+    }
+
     /// The flight computer: the stick asks for a load, the pedals for a sideslip, and
     /// the nose follows the path as it bends. How fast each should turn goes to `steer`.
     fn turn(&mut self, controls: &Controls, flow: &Flow, up_share: f32, right_share: f32, seconds: f32) {
@@ -338,21 +322,53 @@ impl Jet {
             airframe.load_share() * if controls.pitch >= 0.0 { MOST_LOAD_FACTOR } else { LEAST_LOAD_FACTOR };
         // A stick let go holds the path, whichever way up
         let load_factor = up_share + (end - up_share) * controls.pitch.abs();
-        let alpha_for =
-            |load_factor: f32| load_factor * flow.weight / (flow.wing_force * LIFT_SLOPE_PER_RADIAN).max(1.0);
+        let alpha_for = |load_factor: f32| {
+            let square_meters =
+                |newtons: f32| newtons / (flow.pressure * flow.lift_share).max(LEAST_LIFTING_PRESSURE);
+            let found =
+                |lift: f32| aerodynamics::alpha_for(square_meters(lift), flow.mach, MOST_ALPHA_RADIANS);
+
+            // The elevons that hold the nose there cost some of the lift. So it goes by how
+            // much is missing at the angle it has now
+            flow.alpha + found(load_factor * flow.weight) - found(self.steady_lift(flow))
+        };
         let bend = |share: f32| share * GRAVITY / flow.speed.max(40.0);
         let path_pitch_rate = bend(flow.lift / flow.weight - up_share);
         let path_yaw_rate = bend(flow.side / flow.weight - right_share);
 
+        // Aside of the wind it wants to swap ends and to roll away, the more the higher its
+        // angle. The computer lets it slip no further than the surfaces can hold
+        let reach = self.reach(flow);
+        let holds = |reach: f32, by_slip: f32| reach / by_slip.abs().max(1.0);
+        let held_sideslip = holds(reach.y, flow.push.slip_turns).max(LEAST_SIDESLIP_HELD);
+        let most_sideslip = (COUNTED_ON * held_sideslip.min(holds(reach.z, flow.push.slip_rolls)))
+            .min(PEDAL_SIDESLIP_RADIANS);
+        let slips_too_far =
+            smooth_step((flow.sideslip.abs() / held_sideslip - COUNTED_ON) / (1.0 - COUNTED_ON));
+
+        // A long jet that rolls while its nose comes up throws that nose aside. And the angle
+        // it rolls about has to follow, or its change becomes sideslip. Without a fin only the
+        // rudders and the nozzles do both. So of rolling and pulling, each waits for the other
+        let [pitch_inertia, yaw_inertia, roll_inertia] = aerodynamics::reference().inertia_square_meters;
+        let thrown = (pitch_inertia - roll_inertia) * flow.mass;
+        let followed = yaw_inertia * flow.mass;
+
         // What is torn answers later, and turns its nose slower
         let agility = airframe.pitch_share();
         let most_pitch_rate = MOST_PITCH_RATE * agility;
-        let towards = |wanted_alpha: f32| path_pitch_rate + ANGLE_GAIN * (wanted_alpha - flow.alpha);
+        // How fast its angle may change while it rolls
+        let spared = PULLS_IN_A_ROLL * reach.y - thrown * (self.roll_rate * path_pitch_rate).abs();
+        let most_change =
+            spared.max(LEAST_SPARED * reach.y) / ((thrown + followed) * self.roll_rate.abs()).max(1.0);
+        let towards = |wanted_alpha: f32| {
+            path_pitch_rate + (ANGLE_GAIN * (wanted_alpha - flow.alpha)).clamp(-most_change, most_change)
+        };
         let limited = towards(alpha_for(load_factor).clamp(LEAST_ALPHA_RADIANS, MOST_ALPHA_RADIANS))
             .clamp(-most_pitch_rate, most_pitch_rate);
         // Too fast for that, the wings would come off: the load is still limited. A plate
         // across the wind takes more of it than the wing does before it stalls
-        let is_free = controls.is_limiter_off && flow.wing_force * MOST_FORCE <= end.abs() * flow.weight;
+        let is_free = controls.is_limiter_off
+            && flow.pressure * flow.lift_share * MOST_FORCE_SQUARE_METERS <= end.abs() * flow.weight;
         let pitch_rate = if controls.is_limiter_off {
             // The further the stick, the less the angle holds the nose back, until nothing
             // does and it goes right round
@@ -377,15 +393,13 @@ impl Jet {
         let pulled_aside =
             engines_lean * pushing * ENGINE_SIDESLIP_RADIANS + airframe.lean() * WING_SIDESLIP_RADIANS;
         let nose_up = (flow.alpha / MOST_ALPHA_RADIANS).clamp(-1.0, 1.0);
-        // A roll at a high angle needs all of the rudders for itself
-        let pedals = controls.yaw * (1.0 - controls.roll.abs() * nose_up.abs());
+        // A roll at a high angle or with a pull needs all of the rudders for itself
+        let pedals = controls.yaw * (1.0 - controls.roll.abs() * nose_up.abs().max(controls.pitch.abs()));
         let pedalled =
             if controls.is_limiter_off { controls.yaw * FREE_YAW_RATE * flow.stalled } else { 0.0 };
         let yaw_rate = path_yaw_rate
             + pedalled * airframe.yaw_share()
-            + ANGLE_GAIN
-                * airframe.yaw_share()
-                * (flow.sideslip + pedals * PEDAL_SIDESLIP_RADIANS + pulled_aside);
+            + ANGLE_GAIN * airframe.yaw_share() * (flow.sideslip + pedals * most_sideslip + pulled_aside);
         let authority = (flow.pressure / FULL_AUTHORITY_PRESSURE).clamp(LEAST_AUTHORITY, 1.0);
         // The harder it pulls, the more the better wing rolls it over the other one
         let leaning = airframe.lean() * (flow.alpha / MOST_ALPHA_RADIANS).clamp(-1.5, 1.5) * LEAN_ROLL_RATE;
@@ -394,10 +408,15 @@ impl Jet {
             + engines_lean * pushing * ENGINE_ROLL_RATE;
         // The nearer to its angle, the slower it rolls: the rudders have to keep up. Where
         // they do not, the computer stops the roll before the jet swaps ends
-        let slips_too_far =
-            smooth_step((flow.sideslip.abs() - PEDAL_SIDESLIP_RADIANS) / ROLL_GIVES_WAY_RADIANS);
         let held_back = if is_free { 0.0 } else { slips_too_far };
-        let most_roll_rate = ROLL_RATE * (1.0 - HIGH_ANGLE_ROLL_LOSS * nose_up * nose_up) * (1.0 - held_back);
+        // Nor faster than the elevons keep up against the air
+        let kept_up = reach.z / flow.push.roll_damping.max(1.0);
+        let nose_rate = self.pitch_rate.abs().max(pitch_rate.abs());
+        let change = (self.pitch_rate - path_pitch_rate).abs().max((pitch_rate - path_pitch_rate).abs());
+        let held_straight = ROLLS_IN_A_PULL * reach.y / (thrown * nose_rate + followed * change).max(1.0);
+        let most_roll_rate = ROLL_RATE.min(kept_up).min(held_straight)
+            * (1.0 - HIGH_ANGLE_ROLL_LOSS * nose_up * nose_up)
+            * (1.0 - held_back);
         let roll_rate = (controls.roll * most_roll_rate * airframe.roll_share() + untrimmed) * authority;
 
         // It rolls about where it goes and not about its nose, or a roll at a high angle
@@ -416,38 +435,53 @@ impl Jet {
         self.steer(wanted, controls.airbrake, flow, seconds);
     }
 
+    /// What the air does to it by itself, with every surface let go.
+    fn turned_by_air(&self, flow: &Flow) -> Vec3 {
+        let inertia = Vec3::from_array(aerodynamics::reference().inertia_square_meters) * flow.mass;
+        let finless = FINLESS_CUBIC_METERS * self.airframe.fin_loss() * flow.pressure * flow.sideslip;
+        let rates = self.turning();
+
+        flow.push.moment * flow.lift_share + Vec3::Y * finless - rates.cross(inertia * rates)
+    }
+
+    /// What it lifts once its elevons only hold its nose where it is. As they move they push
+    /// the wrong way at first, which the computer should not chase.
+    fn steady_lift(&self, flow: &Flow) -> f32 {
+        let holding = (-self.turned_by_air(flow).x / self.reach(flow).x.max(1.0)).clamp(-1.0, 1.0);
+
+        flow.lift
+            + (holding - self.surfaces.pitch) * flow.push.pull_lifts * flow.lift_share * cosf(flow.alpha)
+    }
+
+    /// What all the surfaces and the nozzles turn it by, fully deflected, with what is left
+    /// of them.
+    fn reach(&self, flow: &Flow) -> Vec3 {
+        let sideways = flow.thrust * sinf(NOZZLE_RADIANS);
+
+        flow.push.reach * flow.lift_share * self.airframe.turning_shares()
+            + Vec3::new(NOZZLE_ARM_METERS, NOZZLE_ARM_METERS, NOZZLE_SIDE_METERS) * sideways
+    }
+
     /// Finds the surfaces and the nozzles that would turn it as wanted, moves them as
     /// fast as they go, and turns it by what they and the air then do. All about the
     /// jet's own axes: right, up and back.
     fn steer(&mut self, wanted: Vec3, airbrake: f32, flow: &Flow, seconds: f32) {
         // Of all that turns it about each axis, what is left
         let shares = self.airframe.turning_shares();
-        let rates = Vec3::new(self.pitch_rate, -self.yaw_rate, -self.roll_rate);
-        let inertia = Vec3::new(PITCH_INERTIA, YAW_INERTIA, ROLL_INERTIA) * flow.mass;
-        let arms = Vec3::new(CHORD_METERS, SPAN_METERS, SPAN_METERS);
-        let supersonic = smooth_step((flow.mach - 0.9) / 0.4);
-        let leverage = arms * flow.wing_force;
+        let rates = self.turning();
+        let inertia = Vec3::from_array(aerodynamics::reference().inertia_square_meters) * flow.mass;
 
-        // What the air does by itself
-        let settled = flow.alpha.clamp(-STALL_STARTS_RADIANS, STALL_STARTS_RADIANS);
-        let leaning = Vec3::new(
-            (PITCH_INSTABILITY - (PITCH_INSTABILITY + SUPERSONIC_PITCH_STABILITY) * supersonic) * settled
-                - STALLED_NOSE_DOWN * flow.stalled * sinf(flow.alpha),
-            (YAW_INSTABILITY + FINLESS_YAW_INSTABILITY * self.airframe.fin_loss()) * flow.sideslip,
-            DIHEDRAL * flow.sideslip,
-        );
-        let damping = DAMPING * arms / (2.0 * flow.speed) * rates;
-        let gyroscopic = rates.cross(inertia * rates);
-        let by_itself = leverage * (leaning - damping) - gyroscopic;
+        let by_itself = self.turned_by_air(flow);
 
         // What the surfaces and the nozzles can add
-        let grip = (1.0 - (1.0 - STALLED_GRIP) * flow.stalled) * (1.0 - (1.0 - SUPERSONIC_GRIP) * supersonic);
-        let sideways = flow.thrust * sinf(NOZZLE_RADIANS);
-        let reach = leverage * Vec3::new(ELEVON_PITCH, SPLIT_RUDDER_YAW, ELEVON_ROLL) * grip * shares
-            + Vec3::new(NOZZLE_ARM_METERS, NOZZLE_ARM_METERS, NOZZLE_SIDE_METERS) * sideways;
-
+        let reach = self.reach(flow);
         let needed = inertia * (wanted - rates) / RESPONSE_SECONDS * shares - by_itself;
-        let deflection = (needed / reach.max(Vec3::ONE)).clamp(Vec3::NEG_ONE, Vec3::ONE);
+        let within = |needed: f32, reach: f32| (needed / reach.max(1.0)).clamp(-1.0, 1.0);
+        let turned_by_roll = flow.push.roll_turns_nose * flow.lift_share * shares.z;
+        let roll = within(needed.z, reach.z);
+        // The elevons turn the nose along, which the rudders take back out
+        let yaw = within(needed.y - turned_by_roll * roll, reach.y);
+        let deflection = Vec3::new(within(needed.x, reach.x), yaw, roll);
         let moved = (seconds / ACTUATOR_SECONDS).min(1.0);
         let surfaces = &mut self.surfaces;
         surfaces.pitch += (deflection.x - surfaces.pitch) * moved;
@@ -455,7 +489,8 @@ impl Jet {
         surfaces.roll += (-deflection.z - surfaces.roll) * moved;
         surfaces.airbrake += (airbrake - surfaces.airbrake) * (seconds / AIRBRAKE_SECONDS).min(1.0);
 
-        let steered = Vec3::new(surfaces.pitch, -surfaces.yaw, -surfaces.roll) * reach;
+        let steered = Vec3::new(surfaces.pitch, -surfaces.yaw, -surfaces.roll) * reach
+            - Vec3::Y * turned_by_roll * surfaces.roll;
         let rates = (rates + (by_itself + steered) / inertia * seconds)
             .clamp(Vec3::splat(-MOST_TUMBLE_RATE), Vec3::splat(MOST_TUMBLE_RATE));
         self.pitch_rate = rates.x;
@@ -477,30 +512,19 @@ struct Flow {
     /// 0 while the air follows the wing, 1 once it has let go
     stalled: f32,
     pressure: f32,
-    /// With what is left of the wings
-    wing_force: f32,
+    /// Of all its lift, what the wings still have
+    lift_share: f32,
     lift: f32,
     side: f32,
     weight: f32,
     mass: f32,
     thrust: f32,
+    /// What the air does to a whole jet
+    push: Push,
 }
 
 fn stalled_share(alpha: f32) -> f32 {
-    smooth_step((alpha.abs() - STALL_STARTS_RADIANS) / (STALL_ENDS_RADIANS - STALL_STARTS_RADIANS))
-}
-
-/// In line with the angle until the wing stalls, then that of a plate, at any angle.
-fn lift_coefficient(alpha: f32) -> f32 {
-    let stalled = stalled_share(alpha);
-    let attached = LIFT_SLOPE_PER_RADIAN * alpha.clamp(-STALL_STARTS_RADIANS, STALL_STARTS_RADIANS);
-
-    attached * (1.0 - stalled) + PLATE_LIFT * sinf(2.0 * alpha) * stalled
-}
-
-/// Without any lift.
-fn straight_drag(mach: f32) -> f32 {
-    PARASITIC_DRAG + WAVE_DRAG * smooth_step((mach - 0.9) / 0.25)
+    smooth_step((alpha.abs() - aerodynamics::reference().stall_radians) / STALL_TAKES_RADIANS)
 }
 
 /// Dry and in reheat, newtons at sea level and standing still.
@@ -512,13 +536,15 @@ fn thrust_at_sea_level(throttle: f32) -> (f32, f32) {
 }
 
 /// How an engine breathes: the cold makes up for some of the thin air, up to where it
-/// gets no colder.
+/// gets no colder. Inlets that do not move spill ever more of it past Mach 1.4.
 fn breath(altitude_meters: f32, mach: f32) -> f32 {
     let below = powf(relative_density(altitude_meters.min(TROPOPAUSE_METERS)), 0.6);
     let above =
         relative_density(altitude_meters.max(TROPOPAUSE_METERS)) / relative_density(TROPOPAUSE_METERS);
 
-    below * above * (1.0 + 0.25 * mach.min(2.0))
+    let spilled = INLET_LOSS_PER_MACH * (mach - INLET_MACH).max(0.0);
+
+    below * above * (1.0 + 0.25 * mach.min(2.0)) * (1.0 - spilled).max(0.0)
 }
 
 fn thrust(throttle: f32, altitude_meters: f32, mach: f32) -> f32 {
@@ -725,6 +751,28 @@ mod tests {
         climb: f32,
     }
 
+    /// What it lifts and drags at each angle up to its most, over the air's pressure.
+    fn polar(altitude: f32, speed: f32) -> Vec<(f32, f32)> {
+        let air = Air {
+            density_kilograms_per_cubic_meter: density(altitude),
+            speed_meters_per_second: speed,
+            mach: speed / speed_of_sound(altitude),
+            ..Air::default()
+        };
+        let pressure = 0.5 * density(altitude) * speed * speed;
+
+        (0..=41)
+            .map(|step| {
+                let alpha = MOST_ALPHA_RADIANS * step as f32 / 41.0;
+                let air = Air { angle_of_attack_radians: alpha, ..air };
+                let force = aerodynamics::push(&air, &Deflections::default()).force / pressure;
+                let (sine, cosine) = alpha.sin_cos();
+
+                (force.y * cosine - force.z * sine, force.y * sine + force.z * cosine)
+            })
+            .collect()
+    }
+
     fn points(altitude: f32) -> Vec<Point> {
         let weight = (CLEAN.mass_kilograms + FIGHT_FUEL_KILOGRAMS) * GRAVITY;
 
@@ -732,24 +780,25 @@ mod tests {
             .map(|speed| {
                 let speed = speed as f32;
                 let mach = speed / speed_of_sound(altitude);
-                let wing_force = 0.5 * density(altitude) * speed * speed * WING_SQUARE_METERS;
+                let pressure = 0.5 * density(altitude) * speed * speed;
                 let thrust = thrust(MAXIMUM_THROTTLE, altitude, mach);
+                let polar = polar(altitude, speed);
                 let turn = |lift: f32| {
-                    let load_factor = (lift * wing_force / weight).min(MOST_LOAD_FACTOR);
+                    let load_factor = (lift * pressure / weight).min(MOST_LOAD_FACTOR);
 
                     (load_factor * load_factor - 1.0).max(0.0).sqrt() * GRAVITY / speed.to_radians()
                 };
-                let most_lift = lift_coefficient(MOST_ALPHA_RADIANS);
-                let spare_drag = thrust / wing_force - straight_drag(mach);
-                let held_lift = (spare_drag.max(0.0) / INDUCED_DRAG).sqrt().min(most_lift);
-                let level_lift = weight / wing_force;
-                let level_drag = straight_drag(mach) + INDUCED_DRAG * level_lift * level_lift;
+                let most_lift = polar.iter().map(|(lift, _)| *lift).fold(0.0, f32::max);
+                let held = polar.iter().filter(|(_, drag)| drag * pressure <= thrust);
+                let held_lift = held.map(|(lift, _)| *lift).fold(0.0, f32::max);
+                let level = polar.iter().find(|(lift, _)| lift * pressure >= weight);
+                let level_drag = level.map_or(f32::MAX, |(_, drag)| drag * pressure);
 
                 Point {
                     mach,
                     instant_turn: turn(most_lift),
                     sustained_turn: turn(held_lift),
-                    climb: (thrust - level_drag * wing_force) * speed / weight,
+                    climb: (thrust - level_drag) * speed / weight,
                 }
             })
             .collect()
@@ -795,7 +844,7 @@ mod tests {
         let mut most: f32 = 0.0;
 
         for _ in 0..90 {
-            jet.step(&free(0.8, 1.1), &CLEAN, STEP);
+            jet.step(&free(1.0, 1.1), &CLEAN, STEP);
             most = most.max(jet.angle_of_attack_radians);
         }
 
@@ -888,6 +937,66 @@ mod tests {
         }
 
         (load, alpha, sideslip)
+    }
+
+    #[test]
+    fn neither_sinks_nor_climbs_in_a_minute_with_the_stick_let_go() {
+        for (height, speed) in [(3000.0, 200.0), (3000.0, 300.0), (3000.0, 400.0), (9000.0, 250.0)] {
+            let mut jet = level(height, speed);
+
+            fly(&mut jet, Controls { throttle: 0.8, ..Controls::default() }, 60.0);
+
+            assert!((jet.position.y - height).abs() < 300.0, "{height} {speed}: {}", jet.position.y);
+        }
+    }
+
+    #[test]
+    fn pulls_its_nine_g_however_fast() {
+        for speed in [250.0, 300.0, 400.0, 550.0] {
+            let mut jet = level(3000.0, speed);
+
+            fly(&mut jet, Controls { throttle: 1.1, pitch: 1.0, ..Controls::default() }, 2.0);
+
+            assert!((8.5..9.5).contains(&jet.load_factor), "{speed}: {}", jet.load_factor);
+        }
+    }
+
+    #[test]
+    fn never_swaps_ends_when_the_stick_goes_from_one_stop_to_another() {
+        let mut random = crate::random::Random::new(9);
+
+        for run in 0..300 {
+            let mut jet = level(3000.0, 150.0 + (run % 6) as f32 * 50.0);
+
+            for _ in 0..40 {
+                let mut hard = || (4.0 * random.share() - 2.0).clamp(-1.0, 1.0);
+                let controls = Controls {
+                    pitch: hard(),
+                    roll: hard(),
+                    yaw: hard(),
+                    throttle: 0.6,
+                    ..Controls::default()
+                };
+
+                for _ in 0..30 {
+                    jet.step(&controls, &CLEAN, STEP);
+
+                    if jet.velocity.length() > 110.0 {
+                        assert!(jet.angle_of_attack_radians.abs() < 0.6, "{run} {controls:?} {jet:?}");
+                        assert!(jet.load_factor.abs() < 11.5, "{run} {controls:?} {jet:?}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn stays_a_jet_where_there_is_no_air() {
+        let mut jet = level(1.0e6, 200.0);
+
+        fly(&mut jet, Controls::default(), 1.0);
+
+        assert!(jet.position.is_finite() && jet.attitude.is_finite(), "{jet:?}");
     }
 
     #[test]
