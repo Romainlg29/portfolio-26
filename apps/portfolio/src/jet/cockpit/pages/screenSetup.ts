@@ -1,9 +1,12 @@
 import {
-  FIRST_SETUP,
+  type FightKind,
   FLYING_PAGES,
-  nextMapRange,
+  isAsBuilt,
+  nextFight,
+  nextScale,
   nextSmallPage,
   resetSetup,
+  screenSetup,
   togglePage,
   useScreenSetup,
 } from "../screenSetup";
@@ -14,7 +17,7 @@ import { BODY_TOP, LABEL } from "./lines";
 
 const PAGE_TILE = { width: 108, height: 46, gap: 6.4 } as const;
 const PAGES_TOP = BODY_TOP + 16;
-const CHOICE = { width: 222, height: 46, gap: 7 } as const;
+const CHOICE = { width: 165, height: 46, gap: 6.4 } as const;
 const CHOICES_TOP = PAGES_TOP + 78;
 
 const SMALL_NAMES: Readonly<Partial<Record<SmallPageId, string>>> = {
@@ -23,8 +26,13 @@ const SMALL_NAMES: Readonly<Partial<Record<SmallPageId, string>>> = {
   systems: "SYSTEMS",
 };
 
+const FIGHT_NAMES: Readonly<Record<FightKind, string>> = {
+  dogfight: "dogfight",
+  bvr: "BVR fight",
+};
+
 const pageTile = (page: PageId, index: number): Tile => {
-  const place = useScreenSetup.getState().pages.indexOf(page) + 1;
+  const place = screenSetup().pages.indexOf(page) + 1;
 
   return {
     id: `setup-${page}`,
@@ -58,32 +66,38 @@ const choiceTile = (
   textSize: 14,
 });
 
-const isAsBuilt = (): boolean =>
-  JSON.stringify(useScreenSetup.getState()) === JSON.stringify(FIRST_SETUP);
-
 /** How the screens are to be in a fight, set while there is time to. */
 export const screenSetupPage: Page = {
   tiles: () => {
-    const { smallPage, mapRangeMeters } = useScreenSetup.getState();
+    const { smallPage, scaleMeters } = screenSetup();
+    const { fight } = useScreenSetup.getState();
+    const kilometers = scaleMeters / 1000;
     const small = SMALL_NAMES[smallPage]!;
 
     return [
       ...FLYING_PAGES.map((page, index) => pageTile(page, index)),
       choiceTile(0, {
+        id: "setup-fight",
+        spoken: `Screens of a ${FIGHT_NAMES[fight]}`,
+        text: "SCREENS FOR",
+        value: FIGHT_NAMES[fight].toUpperCase(),
+        activate: nextFight,
+      }),
+      choiceTile(1, {
         id: "setup-small",
         spoken: `Small screen opens on ${small.toLowerCase()}`,
         text: "SMALL SCREEN",
         value: small,
         activate: nextSmallPage,
       }),
-      choiceTile(1, {
-        id: "setup-range",
-        spoken: `Map range ${mapRangeMeters} metres`,
-        text: "MAP RANGE",
-        value: `${mapRangeMeters}`,
-        activate: nextMapRange,
-      }),
       choiceTile(2, {
+        id: "setup-range",
+        spoken: `Radar and tactical range ${kilometers} kilometres`,
+        text: "RADAR AND TAC RANGE",
+        value: `${kilometers} KM`,
+        activate: nextScale,
+      }),
+      choiceTile(3, {
         id: "setup-reset",
         spoken: "Screens as built",
         text: "AS BUILT",
@@ -99,6 +113,11 @@ export const screenSetupPage: Page = {
       BODY_TOP + 4,
       LABEL,
     );
-    painter.text("WHAT ELSE IT STARTS WITH", 20, CHOICES_TOP - 12, LABEL);
+    painter.text(
+      "WHICH FIGHT, AND WHAT ELSE IT STARTS WITH",
+      20,
+      CHOICES_TOP - 12,
+      LABEL,
+    );
   },
 };

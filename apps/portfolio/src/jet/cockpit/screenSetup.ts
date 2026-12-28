@@ -1,8 +1,10 @@
 import { create } from "zustand";
+import { SCALES_METERS } from "../sensors";
 import type { PageId, SmallPageId } from "./useCockpit";
 
-/** How far the map shows, from the nearest. */
-export const MAP_RANGES_METERS = [15, 30, 60] as const;
+/** What there is to fight: each has screens of its own. */
+export const FIGHT_KINDS = ["dogfight", "bvr"] as const;
+export type FightKind = (typeof FIGHT_KINDS)[number];
 
 /** In the air: nothing of the ground, nor of what is set up on it. */
 export const FLYING_PAGES: readonly PageId[] = [
@@ -26,15 +28,22 @@ export type ScreenSetup = {
   /** The wide one's tabs in their order: it opens on the first */
   pages: readonly PageId[];
   smallPage: SmallPageId;
-  mapRangeMeters: number;
+  /** How far the radar's page and the tactical one show */
+  scaleMeters: number;
 };
+
+type Setups = Readonly<Record<FightKind, ScreenSetup>>;
 
 const STORAGE_KEY = "jet-screens";
 
-export const FIRST_SETUP: ScreenSetup = {
-  pages: FLYING_PAGES,
-  smallPage: "horizon",
-  mapRangeMeters: 30,
+/** One near to the other is watched, and one far off is searched for. */
+export const FIRST_SETUPS: Setups = {
+  dogfight: { pages: FLYING_PAGES, smallPage: "horizon", scaleMeters: 20_000 },
+  bvr: {
+    pages: ["radar", ...FLYING_PAGES.filter((page) => page !== "radar")],
+    smallPage: "weapons",
+    scaleMeters: 80_000,
+  },
 };
 
 const pick = <Choice>(
@@ -43,56 +52,78 @@ const pick = <Choice>(
   otherwise: Choice,
 ): Choice => choices.find((choice) => choice === wanted) ?? otherwise;
 
-/** Reads what was kept of a visit before, which anything may have written. */
-export const parseSetup = (text: string | null): ScreenSetup => {
-  if (text === null) return FIRST_SETUP;
+const parseSetup = (kept: unknown, first: ScreenSetup): ScreenSetup => {
+  const saved = (kept ?? {}) as Partial<Record<keyof ScreenSetup, unknown>>;
+  const asked: unknown[] = Array.isArray(saved.pages) ? saved.pages : [];
+  const pages = [...new Set(asked)].flatMap((wanted) =>
+    FLYING_PAGES.filter((page) => page === wanted),
+  );
 
+  return {
+    pages: pages.length > 0 ? pages : first.pages,
+    smallPage: pick(FLYING_SMALL_PAGES, saved.smallPage, first.smallPage),
+    scaleMeters: pick<number>(
+      SCALES_METERS,
+      saved.scaleMeters,
+      first.scaleMeters,
+    ),
+  };
+};
+
+/** Reads what was kept of a visit before, which anything may have written. */
+export const parseSetups = (text: string | null): Setups => {
   try {
-    const saved = JSON.parse(text) as Partial<
-      Record<keyof ScreenSetup, unknown>
+    const saved = JSON.parse(text ?? "null") as Partial<
+      Record<FightKind, unknown>
     > | null;
-    const asked: unknown[] = Array.isArray(saved?.pages) ? saved.pages : [];
-    const pages = [...new Set(asked)].flatMap((wanted) =>
-      FLYING_PAGES.filter((page) => page === wanted),
-    );
 
     return {
-      pages: pages.length > 0 ? pages : FIRST_SETUP.pages,
-      smallPage: pick(
-        FLYING_SMALL_PAGES,
-        saved?.smallPage,
-        FIRST_SETUP.smallPage,
-      ),
-      mapRangeMeters: pick<number>(
-        MAP_RANGES_METERS,
-        saved?.mapRangeMeters,
-        FIRST_SETUP.mapRangeMeters,
-      ),
+      dogfight: parseSetup(saved?.dogfight, FIRST_SETUPS.dogfight),
+      bvr: parseSetup(saved?.bvr, FIRST_SETUPS.bvr),
     };
   } catch {
-    return FIRST_SETUP;
+    return FIRST_SETUPS;
   }
 };
 
 /** A browser can refuse its storage: it is then set for this visit. */
-const readSaved = (): ScreenSetup => {
+const readSaved = (): Setups => {
   try {
-    return parseSetup(localStorage.getItem(STORAGE_KEY));
+    return parseSetups(localStorage.getItem(STORAGE_KEY));
   } catch {
-    return FIRST_SETUP;
+    return FIRST_SETUPS;
   }
 };
 
-/** The screens of a fight, set in the hangar and kept between visits. */
-export const useScreenSetup = create<ScreenSetup>()(readSaved);
+type SetupState = {
+  /** The fight that is on, or whose screens are being set */
+  fight: FightKind;
+  setups: Setups;
+};
 
-const change = (setup: Partial<ScreenSetup>): void => {
-  useScreenSetup.setState(setup);
+/** The screens of a fight, set in the hangar and kept between visits. */
+export const useScreenSetup = create<SetupState>()(() => ({
+  fight: "dogfight",
+  setups: readSaved(),
+}));
+
+export const screenSetup = (): ScreenSetup => {
+  const { fight, setups } = useScreenSetup.getState();
+
+  return setups[fight];
+};
+
+export const isAsBuilt = (): boolean =>
+  JSON.stringify(screenSetup()) ===
+  JSON.stringify(FIRST_SETUPS[useScreenSetup.getState().fight]);
+
+const change = (changed: Partial<ScreenSetup>): void => {
+  const { fight, setups } = useScreenSetup.getState();
+  const next = { ...setups, [fight]: { ...setups[fight], ...changed } };
+
+  useScreenSetup.setState({ setups: next });
   try {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify(useScreenSetup.getState()),
-    );
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   } catch {
     // Kept for this visit only
   }
@@ -100,7 +131,7 @@ const change = (setup: Partial<ScreenSetup>): void => {
 
 /** Takes a page off the wide screen, or puts it back after the others. */
 export const togglePage = (page: PageId): void => {
-  const { pages } = useScreenSetup.getState();
+  const { pages } = screenSetup();
   const others = pages.filter((other) => other !== page);
 
   // A screen with no page at all would have nothing to press
@@ -112,20 +143,22 @@ export const togglePage = (page: PageId): void => {
 const after = <Choice>(choices: readonly Choice[], choice: Choice): Choice =>
   choices[(choices.indexOf(choice) + 1) % choices.length]!;
 
+export const chooseFight = (fight: FightKind): void =>
+  useScreenSetup.setState({ fight });
+
+export const nextFight = (): void =>
+  chooseFight(after(FIGHT_KINDS, useScreenSetup.getState().fight));
+
 export const nextSmallPage = (): void =>
+  change({ smallPage: after(FLYING_SMALL_PAGES, screenSetup().smallPage) });
+
+export const nextScale = (): void =>
   change({
-    smallPage: after(FLYING_SMALL_PAGES, useScreenSetup.getState().smallPage),
+    scaleMeters: after<number>(SCALES_METERS, screenSetup().scaleMeters),
   });
 
-export const nextMapRange = (): void =>
-  change({
-    mapRangeMeters: after<number>(
-      MAP_RANGES_METERS,
-      useScreenSetup.getState().mapRangeMeters,
-    ),
-  });
-
-export const resetSetup = (): void => change(FIRST_SETUP);
+export const resetSetup = (): void =>
+  change(FIRST_SETUPS[useScreenSetup.getState().fight]);
 
 /** The hangar is another page: what is set there is taken in from here. */
 export const followSetup = (): (() => void) => {
@@ -134,7 +167,7 @@ export const followSetup = (): (() => void) => {
   addEventListener(
     "storage",
     ({ key }) => {
-      if (key === STORAGE_KEY) useScreenSetup.setState(readSaved());
+      if (key === STORAGE_KEY) useScreenSetup.setState({ setups: readSaved() });
     },
     { signal: listening.signal },
   );

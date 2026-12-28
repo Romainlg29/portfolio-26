@@ -59,15 +59,20 @@ export const PilotJet: FC<{ dogfight: Dogfight; theatre: Theatre }> = ({
   const group = useRef<Group>(null);
   const [values] = useState(() => ({ pitch: 0, roll: 0, yaw: 0, throttle: 0 }));
 
-  useLayoutEffect(() => takeOff(new CombatSeat(combat)), [combat]);
+  useLayoutEffect(
+    () => takeOff(new CombatSeat(combat), combat.battle),
+    [combat],
+  );
 
   useEffect(followSetup, []);
   useEffect(
     () =>
       useDogfight.subscribe(({ stage }, before) => {
-        if (stage === "fight" && before.stage !== "fight") openScreens();
+        if (stage === "fight" && before.stage !== "fight") {
+          openScreens(combat.battle);
+        }
       }),
-    [],
+    [combat],
   );
   const reach = useCallback((aim: CockpitAim) => hand.reachInto(aim), [hand]);
 

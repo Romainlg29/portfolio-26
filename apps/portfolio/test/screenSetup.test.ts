@@ -1,51 +1,76 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  FIRST_SETUP,
-  parseSetup,
+  chooseFight,
+  FIGHT_KINDS,
+  FIRST_SETUPS,
+  nextScale,
+  parseSetups,
   resetSetup,
+  screenSetup,
   togglePage,
-  useScreenSetup,
 } from "../src/jet/cockpit/screenSetup";
 
-afterEach(resetSetup);
+afterEach(() => {
+  for (const fight of FIGHT_KINDS.toReversed()) {
+    chooseFight(fight);
+    resetSetup();
+  }
+});
 
 describe("the screens of a fight", () => {
   it("reads back what it kept, in its order", () => {
-    const kept = {
+    const setup = {
       pages: ["radar", "tactical"],
       smallPage: "weapons",
-      mapRangeMeters: 60,
+      scaleMeters: 160_000,
     };
+    const kept = { dogfight: setup, bvr: { ...setup, pages: ["lights"] } };
 
-    expect(parseSetup(JSON.stringify(kept))).toEqual(kept);
+    expect(parseSetups(JSON.stringify(kept))).toEqual(kept);
   });
 
   it("starts as built from nothing, or from what is not its own", () => {
-    expect(parseSetup(null)).toEqual(FIRST_SETUP);
-    expect(parseSetup("{")).toEqual(FIRST_SETUP);
-    expect(parseSetup("null")).toEqual(FIRST_SETUP);
-    expect(
-      parseSetup('{"pages":["dogfight"],"smallPage":7,"mapRangeMeters":-1}'),
-    ).toEqual(FIRST_SETUP);
+    for (const text of [
+      null,
+      "{",
+      "null",
+      "7",
+      '{"bvr":null,"dogfight":4}',
+      '{"bvr":{"pages":["dogfight"],"smallPage":7,"scaleMeters":-1}}',
+    ]) {
+      expect(parseSetups(text)).toEqual(FIRST_SETUPS);
+    }
   });
 
   it("drops a page that is not one, or comes twice", () => {
-    const { pages } = parseSetup('{"pages":["radar","moon","radar","lights"]}');
+    const { bvr } = parseSetups(
+      '{"bvr":{"pages":["lights","moon","lights","radar"]}}',
+    );
 
-    expect(pages).toEqual(["radar", "lights"]);
+    expect(bvr.pages).toEqual(["lights", "radar"]);
   });
 
   it("puts a page that comes back after the others", () => {
     togglePage("tactical");
     togglePage("tactical");
 
-    expect(useScreenSetup.getState().pages[0]).toBe("radar");
-    expect(useScreenSetup.getState().pages.at(-1)).toBe("tactical");
+    expect(screenSetup().pages[0]).toBe("radar");
+    expect(screenSetup().pages.at(-1)).toBe("tactical");
   });
 
   it("never leaves the screen without a page", () => {
-    for (const page of FIRST_SETUP.pages) togglePage(page);
+    for (const page of screenSetup().pages) togglePage(page);
 
-    expect(useScreenSetup.getState().pages).toHaveLength(1);
+    expect(screenSetup().pages).toHaveLength(1);
+  });
+
+  it("keeps the two fights apart", () => {
+    const { bvr } = FIRST_SETUPS;
+
+    togglePage("lights");
+    nextScale();
+    chooseFight("bvr");
+
+    expect(screenSetup()).toEqual(bvr);
   });
 });

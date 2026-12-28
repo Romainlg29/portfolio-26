@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { HardpointId } from "../hardpoints";
 import type { ControlId } from "./controlRow";
-import { MAP_RANGES_METERS, useScreenSetup } from "./screenSetup";
+import { screenSetup } from "./screenSetup";
 import { flyingSeat } from "./seat";
 
 /** What the wide screen shows: all of it at once, or one part of it large. */
@@ -34,7 +34,10 @@ export const PAGES: readonly PageId[] = [
 
 /** The pages there are now. */
 export const pagesShown = (): readonly PageId[] =>
-  flyingSeat() ? useScreenSetup.getState().pages : PAGES;
+  flyingSeat() ? screenSetup().pages : PAGES;
+
+/** How far the map of the hangar shows, from the nearest. */
+export const MAP_RANGES_METERS = [15, 30, 60] as const;
 
 /** What the small one shows. */
 export type SmallPageId = "horizon" | "menu" | "weapons" | "systems" | "entry";

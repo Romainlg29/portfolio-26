@@ -1,9 +1,9 @@
 import { turnEngines, useEngines } from "../engines";
 import { usePower } from "../power";
-import { useWeightOnWheels } from "../sensors";
+import { useSensors, useWeightOnWheels } from "../sensors";
 import { flight } from "../settings";
 import { type FlyingSeat, takeSeat } from "./seat";
-import { useScreenSetup } from "./screenSetup";
+import { chooseFight, type FightKind, screenSetup } from "./screenSetup";
 import { showPage, switchTo, useCockpit } from "./useCockpit";
 
 /** Longer than the engines take from cold to full, and in what steps. */
@@ -14,10 +14,13 @@ const SPOOL_STEP_SECONDS = 0.1;
 const SWITCHED_ON = ["arm-guard", "master-arm"] as const;
 
 /** Puts the screens as they were set in the hangar, for a fight to begin. */
-export const openScreens = (): void => {
-  const { pages, smallPage, mapRangeMeters } = useScreenSetup.getState();
+export const openScreens = (fight: FightKind): void => {
+  chooseFight(fight);
 
-  useCockpit.setState({ smallPage, mapRangeMeters, message: "" });
+  const { pages, smallPage, scaleMeters } = screenSetup();
+
+  useSensors.setState({ scaleMeters });
+  useCockpit.setState({ smallPage, message: "" });
   showPage(pages[0]!);
 };
 
@@ -26,7 +29,7 @@ export const openScreens = (): void => {
  * weapons armed, with nothing left to do on the ground.
  * @returns How to give the seat back
  */
-export const takeOff = (seat: FlyingSeat): (() => void) => {
+export const takeOff = (seat: FlyingSeat, fight: FightKind): (() => void) => {
   const leave = takeSeat(seat);
 
   useWeightOnWheels.setState({ isOnWheels: false });
@@ -46,7 +49,7 @@ export const takeOff = (seat: FlyingSeat): (() => void) => {
     turnEngines(SPOOL_STEP_SECONDS);
   }
   for (const id of SWITCHED_ON) switchTo(id, true);
-  openScreens();
+  openScreens(fight);
 
   return leave;
 };
