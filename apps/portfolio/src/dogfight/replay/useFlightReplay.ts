@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { Who } from "../combat/seats";
 import type { Sky } from "../net/messages";
 import type { FlightMoment } from "./flightMoments";
+import type { FilmedJet } from "./roster";
 
 export const SPEEDS = [0.1, 0.25, 0.5, 1, 2, 4, 8] as const;
 
@@ -39,13 +40,8 @@ export const SIGHTS = ["eyes", "night", "thermal"] as const;
 
 export type Sight = (typeof SIGHTS)[number];
 
-/** When a missile left, from the start of the flight. */
-export type Launch = { missile: number; seconds: number };
-
-export type Team = "own" | "friend" | "foe";
-
-/** A jet of the flight, by the seat that it is drawn by. */
-export type FilmedJet = { who: Who; callsign: string; team: Team };
+/** When a missile left, from the start of the flight, and whose it is. */
+export type Launch = { missile: number; seconds: number; by: Who };
 
 /** A part of the flight, in seconds from its start. */
 export type Section = { fromSeconds: number; untilSeconds: number };
@@ -53,7 +49,7 @@ export type Section = { fromSeconds: number; untilSeconds: number };
 /** The flight that is shown. */
 export type OpenFlight = {
   opponent: string;
-  /** The visitor's own is the first */
+  /** Everybody in it, the visitor first */
   jets: readonly FilmedJet[];
   hasMissiles: boolean;
   endSeconds: number;

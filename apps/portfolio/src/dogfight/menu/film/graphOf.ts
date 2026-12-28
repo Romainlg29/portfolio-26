@@ -5,7 +5,7 @@ import {
   PLACES_A_SECOND,
 } from "../../replay/FlightTracks";
 import type { Graph } from "../../replay/useFilmOptions";
-import type { FilmedJet } from "../../replay/useFlightReplay";
+import type { FilmedJet } from "../../replay/roster";
 
 /** A finer line is not to be seen on a bar of any width. */
 const MOST_POINTS = 600;

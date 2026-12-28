@@ -53,16 +53,6 @@ export class JetTrack extends Track {
   readonly loads: number[] = [];
 }
 
-/** A missile's, and whether the visitor's own side launched it. */
-export class MissileTrack extends Track {
-  readonly isOwn: boolean;
-
-  constructor(from: number, isOwn: boolean) {
-    super(from);
-    this.isOwn = isOwn;
-  }
-}
-
 /** Of all that was flown over: west, north, east and south, in metres. */
 export type Bounds = {
   left: number;
@@ -78,7 +68,7 @@ export type Bounds = {
  */
 export class FlightTracks {
   readonly jets = new Map<Who, JetTrack>();
-  readonly missiles = new Map<number, MissileTrack>();
+  readonly missiles = new Map<number, Track>();
   readonly bounds: Bounds = { left: 0, top: 0, right: 0, bottom: 0 };
 
   protected readonly _rules: Rules;
@@ -136,7 +126,7 @@ export class FlightTracks {
       let track = this.missiles.get(id);
 
       if (!track) {
-        track = new MissileTrack(place, frame.ownMissiles.has(id));
+        track = new Track(place);
         this.missiles.set(id, track);
       }
       track.add(place, position);

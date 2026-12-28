@@ -1,6 +1,6 @@
 //! One fight as it runs: a task of its own that keeps the time, hands in what the
 //! pilots do, and tells them what they see.
-use crate::flights::Flown;
+use crate::flights::{Flier, Flown};
 use crate::hands::Hands;
 use crate::lobby::Lobby;
 use crate::protocol::{Mode, Opponent, Player as Named, ToPilot};
@@ -428,11 +428,7 @@ impl Arena {
         let standings = if self.fight.is_group() { self.fight.standings() } else { Vec::new() };
 
         for (player, side) in self.players.iter().zip(Side::ALL) {
-            let score = match outcome.winner {
-                None => Score::Drawn,
-                Some(winner) if winner == self.fight.team_of(side) => Score::Won,
-                Some(_) => Score::Lost,
-            };
+            let score = self.score_of(side, outcome);
             let rating = changes.and_then(|changes| changes.get(side as usize).copied());
 
             if let Some(line) = player.line() {
@@ -444,6 +440,39 @@ impl Arena {
         self.keep(Some(outcome));
     }
 
+    fn score_of(&self, side: Side, outcome: Outcome) -> Score {
+        match outcome.winner {
+            None => Score::Drawn,
+            Some(winner) if winner == self.fight.team_of(side) => Score::Won,
+            Some(_) => Score::Lost,
+        }
+    }
+
+    /// Everybody in a fight among many, and how it went for each. Nobody in one between two.
+    fn fliers(&self, outcome: Option<Outcome>) -> Vec<Flier> {
+        if !self.fight.is_group() {
+            return Vec::new();
+        }
+
+        let standings = self.fight.standings();
+
+        self.players
+            .iter()
+            .zip(&standings)
+            .map(|(player, standing)| Flier {
+                pilot: player.pilot_id(),
+                callsign: player.as_opponent().callsign,
+                // Of a fight that was cut short, whoever was lost before has lost it
+                score: match outcome {
+                    Some(outcome) => self.score_of(standing.side, outcome),
+                    None if standing.fallen.is_some() => Score::Lost,
+                    None => Score::Drawn,
+                },
+                ending: standing.fallen.or(outcome.map(|outcome| outcome.ending)),
+            })
+            .collect()
+    }
+
     /// Keeps what was flown, on a thread that may wait for a disk. Without an outcome the
     /// fight was cut short. Nobody waits for it, and nothing depends on it.
     fn keep(self, outcome: Option<Outcome>) {
@@ -451,13 +480,14 @@ impl Arena {
             return;
         }
 
+        let fliers = self.fliers(outcome);
         let Self { mode, fight, players, lobby, .. } = self;
-        // One among many is kept for the bots to learn from, and is on nobody's list
         let is_between_two = !fight.is_group();
         let flown = Flown {
             mode,
             pilots: [0, 1].map(|index| players[index].pilot_id().filter(|_| is_between_two)),
             callsigns: [0, 1].map(|index| players[index].as_opponent().callsign),
+            fliers,
             score: Score::of_first(outcome.and_then(|outcome| outcome.winner)),
             ending: outcome.map(|outcome| outcome.ending),
             seconds: fight.steps() / STEPS_PER_SECOND,

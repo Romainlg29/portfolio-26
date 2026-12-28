@@ -1,12 +1,8 @@
 import type { Who } from "../../combat/seats";
 import type { FlightMoment } from "../../replay/flightMoments";
 import type { Graph } from "../../replay/useFilmOptions";
-import type {
-  FilmedJet,
-  Shot,
-  Sight,
-  Team,
-} from "../../replay/useFlightReplay";
+import type { FilmedJet, Team } from "../../replay/roster";
+import type { Shot, Sight } from "../../replay/useFlightReplay";
 
 export const SHOT_WORDS: Readonly<
   Record<Shot, { name: string; title: string }>

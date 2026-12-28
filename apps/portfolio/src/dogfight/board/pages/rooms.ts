@@ -190,6 +190,7 @@ export const readOpenRoom: ReadPage = ({ dogfight, isCompact }) => {
 };
 
 const startWords = ({ startsInSeconds, isHost }: Room): string => {
+  if (startsInSeconds === 0) return "Starting.";
   if (startsInSeconds !== null) return `Starts in ${startsInSeconds} s.`;
 
   return isHost ? "Start when all are there." : "The host starts the fight.";
@@ -211,11 +212,12 @@ const teamKeys = (dogfight: Dogfight, room: Room): readonly LiveKey[] => {
 
 const waitingKeys = (dogfight: Dogfight, room: Room): readonly LiveKey[] => [
   ...teamKeys(dogfight, room),
-  ...(room.isHost && room.startsInSeconds === null
+  ...(room.isHost
     ? [
         {
           id: "begin-room",
-          name: "Start",
+          name: "Start now",
+          spoken: "Start now, with bots in the empty seats",
           isMain: true,
           press: () => dogfight.beginRoom(),
         },

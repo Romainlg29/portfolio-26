@@ -14,7 +14,8 @@ import { jetOf } from "../combat/ShownFight";
 import type { FlightReplay } from "../replay/FlightReplay";
 import { PLACES_A_SECOND, type Track } from "../replay/FlightTracks";
 import { TEAM_COLORS } from "../replay/teamColors";
-import { type FilmedJet, useFlightReplay } from "../replay/useFlightReplay";
+import type { FilmedJet } from "../replay/roster";
+import { useFlightReplay } from "../replay/useFlightReplay";
 
 /** How long ago a ribbon begins. */
 const SECONDS = 14;
@@ -114,7 +115,7 @@ export class PathRibbons extends Mesh<BufferGeometry, MeshBasicNodeMaterial> {
     }
     for (const id of film.missiles.keys()) {
       const track = film.tracks.missiles.get(id);
-      const color = track?.isOwn === true ? colors.own : colors.foe;
+      const color = colors[film.teamOfMissile(id)];
 
       this._choose(track, film.missiles.get(id)!.follower.position, color);
       this._draw(film, camera);

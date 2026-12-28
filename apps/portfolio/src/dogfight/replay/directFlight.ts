@@ -1,6 +1,6 @@
 import type { Who } from "../combat/seats";
 import type { FlightMoment } from "./flightMoments";
-import type { Angle, FilmedJet, OpenFlight } from "./useFlightReplay";
+import type { Angle, OpenFlight } from "./useFlightReplay";
 
 /** What the director films from a moment on. */
 export type Cut = {
@@ -78,8 +78,15 @@ const lossOf = ({ seconds, by, on }: FlightMoment): Scene => ({
   until: seconds + AFTER_LOSS_SECONDS,
 });
 
+const isVisitors = ({ by, on }: FlightMoment): boolean =>
+  by === "own" || on === "own";
+
 /** All that is worth a scene, and what matters more is before the rest. */
-const scenesOf = (moments: readonly FlightMoment[]): readonly Scene[] => {
+const scenesOf = (all: readonly FlightMoment[]): readonly Scene[] => {
+  const moments = [
+    ...all.filter((moment) => isVisitors(moment)),
+    ...all.filter((moment) => !isVisitors(moment)),
+  ];
   const launches = moments.filter(({ type }) => type === "launch");
   const losses = moments.filter(({ type }) => type === "loss");
 
@@ -118,11 +125,17 @@ const chooseScenes = (
   return chosen.toSorted((one, other) => one.from - other.from);
 };
 
-/** Every other scene without anything to see is on the visitor's own jet. */
-const jetAt = (count: number, jets: readonly FilmedJet[]): Who => {
-  if (count % 2 === 0 || jets.length < 2) return "own";
+/**
+ * Every other scene without anything to see is on the visitor's own jet, for as
+ * long as that flies.
+ */
+const jetAt = (count: number, flying: readonly Who[]): Who => {
+  const others = flying.filter((who) => who !== "own");
+  const isOwnTurn = count % 2 === 0 && flying.includes("own");
 
-  return jets[1 + (((count - 1) / 2) % (jets.length - 1))]!.who;
+  if (isOwnTurn || others.length === 0) return "own";
+
+  return others[Math.floor(count / 2) % others.length]!;
 };
 
 /**
@@ -137,6 +150,16 @@ export const directFlight = ({
 }: Pick<OpenFlight, "moments" | "jets" | "endSeconds">): readonly Cut[] => {
   const cuts: Cut[] = [];
   let idle = 0;
+  /** Between two, one that is lost ends it, or was a target that comes again */
+  const losses =
+    jets.length > 2 ? moments.filter(({ type }) => type === "loss") : [];
+  const flyingAt = (seconds: number): readonly Who[] =>
+    jets
+      .map(({ who }) => who)
+      .filter(
+        (who) =>
+          !losses.some((loss) => loss.on === who && loss.seconds <= seconds),
+      );
   const fill = (from: number, until: number): void => {
     const seconds = until - from;
 
@@ -146,10 +169,12 @@ export const directFlight = ({
     const count = Math.max(Math.round(seconds / IDLE_SECONDS), 1);
 
     for (let i = 0; i < count; i += 1) {
+      const start = from + (i * seconds) / count;
+
       cuts.push({
-        seconds: from + (i * seconds) / count,
+        seconds: start,
         angle: IDLE_ANGLES[idle % IDLE_ANGLES.length]!,
-        jet: jetAt(idle, jets),
+        jet: jetAt(idle, flyingAt(start)),
         missile: null,
       });
       idle += 1;

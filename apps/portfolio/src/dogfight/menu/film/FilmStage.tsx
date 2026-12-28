@@ -7,12 +7,8 @@ import {
 } from "../../replay/FilmLabels";
 import type { FlightReplay } from "../../replay/FlightReplay";
 import { useFilmOptions } from "../../replay/useFilmOptions";
-import {
-  type FilmedJet,
-  type OpenFlight,
-  type Team,
-  useFlightReplay,
-} from "../../replay/useFlightReplay";
+import type { FilmedJet, Team } from "../../replay/roster";
+import { type OpenFlight, useFlightReplay } from "../../replay/useFlightReplay";
 import { keepFocus } from "../keepFocus";
 import { CameraDrag } from "./CameraDrag";
 import { isPutAway, useFilmPanel } from "./useFilmPanel";

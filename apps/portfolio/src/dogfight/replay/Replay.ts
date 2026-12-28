@@ -70,6 +70,7 @@ export class Replay extends ReplayedFight {
     this._event = 0;
     this._hasEnded = false;
     this._missiles.clear();
+    this._bodies.clear();
     this._listener.onCut();
   }
 

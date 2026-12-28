@@ -4,7 +4,8 @@ import { jetOf } from "../combat/ShownFight";
 import type { FlightReplay, Overlay } from "./FlightReplay";
 import { PLACES_A_SECOND, type Track } from "./FlightTracks";
 import { TEAM_COLORS } from "./teamColors";
-import { type FilmedJet, useFlightReplay } from "./useFlightReplay";
+import type { FilmedJet } from "./roster";
+import { useFlightReplay } from "./useFlightReplay";
 
 const DRAWS_EVERY_MILLISECONDS = 66;
 /** Of the land under it: finer is not to be seen on so small a map. */
@@ -59,8 +60,8 @@ export class FilmMap implements Overlay {
     pen.drawImage(this._land, 0, 0, canvas.width, canvas.height);
     pen.lineWidth = 1.5 * pixels;
     pen.lineJoin = "round";
-    for (const track of film.tracks.missiles.values()) {
-      pen.strokeStyle = track.isOwn ? TEAM_COLORS.own : TEAM_COLORS.foe;
+    for (const [id, track] of film.tracks.missiles) {
+      pen.strokeStyle = TEAM_COLORS[film.teamOfMissile(id)];
       this._drawMissileWay(track, film);
     }
     for (const jet of flight.jets) this._drawJetWay(jet, film);

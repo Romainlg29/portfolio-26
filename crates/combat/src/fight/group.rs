@@ -633,6 +633,15 @@ mod tests {
             assert_eq!(again.standings(), fight.standings());
             assert!(fight.standings().iter().any(|standing| standing.kills > 0), "{:?}", fight.standings());
 
+            let last = recording.frames() - 1;
+
+            // Who is lost is told of as lost, and each turned as it says itself
+            for (side, standing) in fight.sides().zip(fight.standings()) {
+                let you = recording.view(last, side).unwrap();
+                assert_eq!(you.fallen, standing.fallen, "{teams:?}, {side:?}");
+                let turn = recording.turns_at(last)[side as usize];
+                assert_eq!((turn.rates, turn.load_factor), (you.you.rates, you.you.load_factor));
+            }
             let shown = recording.view(0, Side::Two).unwrap();
             assert_eq!(shown.others.len(), teams.len() - 1);
             assert_eq!(

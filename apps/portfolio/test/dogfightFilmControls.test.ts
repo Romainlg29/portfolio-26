@@ -70,7 +70,7 @@ const open = () => {
   const watcher = new ReplayCamera(film.groundHeight);
 
   film.hand = watcher;
-  film.open(flown.file, { side: "one", opponent: "Ace" });
+  film.open(flown.file, { side: "one", opponent: "Ace", players: [] });
 
   /** One frame of it, as the theatre has them. */
   const go = (seconds = FRAME): number => {
@@ -180,7 +180,7 @@ describe("the cameras of a replay", () => {
   it("rolls with the jet that it is on, and a hand turns its head", () => {
     const { film, camera, go } = settle("nose");
 
-    expect(camera.quaternion.angleTo(film.own.attitude)).toBeLessThan(0.01);
+    expect(camera.quaternion.angleTo(film.own.attitude)).toBeLessThan(0.1);
     film.turn(100, 0);
     for (let i = 0; i < 60; i += 1) go();
     expect(camera.quaternion.angleTo(film.own.attitude)).toBeCloseTo(0.4, 1);

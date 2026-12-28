@@ -1,6 +1,8 @@
 import { seatOf, type Who } from "../combat/seats";
 import type { FlightHeader } from "../flights/readHeader";
 import type { Side } from "../net/messages";
+import type { Loss } from "./roster";
+import type { Launch } from "./useFlightReplay";
 
 const STEPS_PER_SECOND = 60;
 /** Rounds hit in bursts, and flares go in salvos: each is told of as one. */
@@ -186,15 +188,25 @@ export const readMoments = (telling: Telling): readonly FlightMoment[] => {
   return withoutLastHits(endLaunches(moments, telling));
 };
 
-/** Each missile that left, and when. */
-export const launchesOf = (moments: readonly FlightMoment[]) =>
-  moments.flatMap(({ type, missile, seconds }) =>
-    type === "launch" && missile !== null ? [{ missile, seconds }] : [],
+/** Each missile that left, when, and whose it is. */
+export const launchesOf = (
+  moments: readonly FlightMoment[],
+): readonly Launch[] =>
+  moments.flatMap(({ type, missile, seconds, by }) =>
+    type === "launch" && missile !== null
+      ? [{ missile, seconds, by: by ?? "foe" }]
+      : [],
   );
 
 /** When jets were lost. */
-export const lossesOf = (moments: readonly FlightMoment[]): readonly number[] =>
+export const killsOf = (moments: readonly FlightMoment[]): readonly number[] =>
   moments.flatMap(({ type, seconds }) => (type === "loss" ? [seconds] : []));
+
+/** Who was lost among many, in the order that it happened. */
+export const lossesOf = (moments: readonly FlightMoment[]): readonly Loss[] =>
+  moments.flatMap(({ type, seconds, on, by }) =>
+    type === "loss" && on !== null ? [{ seconds, who: on, by }] : [],
+  );
 
 /** What is worth going to: flares go all the time. */
 export const isLandmark = ({ type }: FlightMoment): boolean =>

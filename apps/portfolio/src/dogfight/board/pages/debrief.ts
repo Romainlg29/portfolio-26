@@ -43,16 +43,25 @@ const readFlown = ({ flights }: Dogfight): ListedFlight | null =>
     ? flights.last
     : useBoard.getState().flown;
 
+const hasSomeoneLost = ({ combat }: Dogfight): boolean => {
+  const state = useDogfight.getState();
+  const { result } = state;
+
+  if (isPlayground(state)) return combat.downed > 0;
+  if (combat.isAmongMany) {
+    return result?.standings?.some(({ fallen }) => fallen !== null) ?? false;
+  }
+
+  return result !== null && isKill(result);
+};
+
 const watchKeys = (dogfight: Dogfight): readonly LiveKey[] => {
   const flown = readFlown(dogfight);
 
   if (!flown) return [];
 
   const { isLoading, press } = watchKey(dogfight, flown);
-  const state = useDogfight.getState();
-  const hasKill = isPlayground(state)
-    ? dogfight.combat.downed > 0
-    : state.result !== null && isKill(state.result);
+  const hasKill = hasSomeoneLost(dogfight);
 
   return [
     {
@@ -92,6 +101,7 @@ export const readDebrief: ReadPage = ({ dogfight, isWorn }) => {
   if (dogfight.combat.isAmongMany) {
     return readStandings(result, dogfight.combat.side, [
       ...againKeys(dogfight, lastWish, isAlone),
+      ...(isWorn ? [] : watchKeys(dogfight)),
       back,
     ]);
   }

@@ -105,7 +105,12 @@ const everySecond = Array.from(
 );
 
 const open = (file = flown.file) => {
-  const listener = { onCut: vi.fn(), onEvent: vi.fn(), onFall: vi.fn() };
+  const listener = {
+    onCut: vi.fn(),
+    onEvent: vi.fn(),
+    onFall: vi.fn(),
+    onTurn: vi.fn(),
+  };
   const replay = new FlightReplay(createRules());
 
   replay.listen(listener);
@@ -113,7 +118,7 @@ const open = (file = flown.file) => {
   return {
     listener,
     replay,
-    isOpen: replay.open(file, { side: "one", opponent: "Ace" }),
+    isOpen: replay.open(file, { side: "one", opponent: "Ace", players: [] }),
   };
 };
 
@@ -394,7 +399,7 @@ describe("a recording that is opened", () => {
     seed.mockRestore();
     fly(5);
     other.fly(5);
-    replay.open(flown.file, { side: "one", opponent: "Ace" });
+    replay.open(flown.file, { side: "one", opponent: "Ace", players: [] });
     replay.seek(3);
     fly(5);
     other.fly(5);

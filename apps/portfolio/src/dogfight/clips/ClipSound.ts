@@ -1,5 +1,7 @@
-import type { ShownJet } from "../combat/ShownFight";
-import type { FightEvent } from "../net/messages";
+import { SEATS, type Who } from "../combat/seats";
+import { jetOf, type ShownJet } from "../combat/ShownFight";
+import type { Wreck } from "../combat/wreckOf";
+import type { FightEvent, Side } from "../net/messages";
 import type { FlightReplay } from "../replay/FlightReplay";
 import { nearness, type SoundName } from "../sound/heardOf";
 
@@ -37,12 +39,13 @@ export class ClipSound {
 
   /** Takes in a frame, from where the camera is. */
   follow(): void {
-    const { own, foe, pace, trackedMissile, missiles, subject } = this._film;
+    const { pace, trackedMissile, missiles, subject } = this._film;
+    const jets = SEATS.map((who) => jetOf(this._film, who));
     const speed = Math.min(subject.velocity.length() / LOUDEST_SPEED, 1.4);
     const thrust = (jet: ShownJet): number =>
       jet.isSeen ? jet.throttle * this._shareOf(jet) : 0;
-    const throttle = Math.max(thrust(own), thrust(foe));
-    const isFiring = [own, foe].map((jet) =>
+    const throttle = Math.max(...jets.map((jet) => thrust(jet)));
+    const isFiring = jets.map((jet) =>
       jet.isSeen && jet.isFiring ? this._shareOf(jet) : 0,
     );
 
@@ -63,19 +66,21 @@ export class ClipSound {
   /**
    * Takes in what happens.
    * @param at Seconds from the start of the clip
+   * @param seatOf Whom the event means by a side
    */
-  tell(event: FightEvent, at: number): void {
-    const { own, foe, side, missiles } = this._film;
+  tell(event: FightEvent, at: number, seatOf: (side: Side) => Who): void {
+    const { missiles } = this._film;
+    const jetBy = (side: Side): ShownJet => jetOf(this._film, seatOf(side));
 
     switch (event.type) {
       case "launched":
-        this._add("launch", at, event.by === side ? own : foe);
+        this._add("launch", at, jetBy(event.by));
         break;
       case "decoyReleased":
-        this._add("flare", at, event.by === side ? own : foe);
+        this._add("flare", at, jetBy(event.by));
         break;
       case "hit":
-        this._strike(event.weapon === "gun", at, event.on === side ? own : foe);
+        this._strike(event.weapon === "gun", at, jetBy(event.on));
         break;
       case "missileEnded": {
         const missile = missiles.get(event.missile);
@@ -97,6 +102,12 @@ export class ClipSound {
       { name: "missile", at, share: LEAST_KILL_SHARE },
       { name: "boom", at, share: 1 },
     );
+  }
+
+  /** One is lost that the clip is not about. */
+  blowUpFar(at: number, wreck: Wreck): void {
+    this._add("missile", at, wreck);
+    this._add("boom", at, wreck);
   }
 
   protected _strike(isRound: boolean, at: number, jet: ShownJet): void {

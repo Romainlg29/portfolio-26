@@ -80,7 +80,7 @@ export class FilmNumbers implements Overlay {
     }
     if (name === "load") return jet ? `${jet.loadFactor.toFixed(1)} G` : "–";
 
-    const other = jet ? film.otherOf(jet) : film.target;
+    const other = jet ? film.otherOf(who as Who) : film.target;
 
     if (other?.isSeen !== true) return "–";
 

@@ -8,6 +8,8 @@ const HEADER_AT = LENGTH_AT + 4;
 const side = z.enum(SIDES);
 
 const header = z.object({
+  /** Among many, the first jet of each one's team. Between two there are none */
+  teams: z._default(z.array(side), () => []),
   /** False where one flies alone, null for a fight between two */
   rangeHasTargets: z.nullable(z.boolean()),
   /** By the step that each happened at */
@@ -19,9 +21,11 @@ const header = z.object({
         missile: z.optional(z.number()),
         weapon: z.optional(z.string()),
         hasHit: z.optional(z.boolean()),
-        /** Whose doing it was, to whom, and who was lost */
+        /** Who did it, or who hit the one last that is lost */
         by: z.optional(z.nullable(side)),
+        /** Whom it was done to */
         on: z.optional(side),
+        /** Who is lost, among many */
         side: z.optional(side),
       }),
     ]),

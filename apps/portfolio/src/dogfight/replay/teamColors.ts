@@ -1,4 +1,4 @@
-import type { Team } from "./useFlightReplay";
+import type { Team } from "./roster";
 
 /** As the helmet marks them, and `--own`, `--friend` and `--threat` in the styles. */
 export const TEAM_COLORS: Readonly<Record<Team, string>> = {

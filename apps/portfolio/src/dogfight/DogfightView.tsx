@@ -13,6 +13,7 @@ import { useInstance } from "@aeronautic/core/react";
 import type { Dogfight } from "./combat/Dogfight";
 import { loadDogfight } from "./combat/loadDogfight";
 import { useDogfight } from "./combat/useDogfight";
+import { useFlightReplay } from "./replay/useFlightReplay";
 import { Rests } from "./embed/Rests";
 import { useEmbed } from "./embed/useEmbed";
 import { useHangarLink } from "./embed/useHangarLink";
@@ -92,7 +93,10 @@ const Jets: FC<{
   display: HeadUpDisplay;
 }> = ({ dogfight, theatre, display }) => {
   const { finestJetLevel } = useQuality();
-  const isAmongMany = useDogfight(({ players }) => players.length > 2);
+  const isFightOfMany = useDogfight(({ players }) => players.length > 2);
+  const isFilmOfMany = useFlightReplay(
+    ({ flight }) => flight !== null && flight.jets.length > 2,
+  );
 
   return (
     <>
@@ -102,7 +106,7 @@ const Jets: FC<{
       <HeatGlints theatre={theatre} />
       <FlightPaths film={dogfight.film} />
       <LooseParts theatre={theatre} whose={FINE} level={finestJetLevel} />
-      {isAmongMany && (
+      {(isFightOfMany || isFilmOfMany) && (
         <Suspense fallback={null}>
           <FarJets theatre={theatre} />
         </Suspense>

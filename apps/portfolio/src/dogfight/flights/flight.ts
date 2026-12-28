@@ -1,8 +1,9 @@
 import * as z from "zod/mini";
+import { SIDES } from "../net/messages";
 
 const score = z.enum(["won", "drawn", "lost"]);
-const mode = z.enum(["ranked", "friendly", "training"]);
-const side = z.enum(["one", "two"]);
+const mode = z.enum(["ranked", "friendly", "training", "room"]);
+const side = z.enum(SIDES);
 
 /** What this browser knows of a training flight beside its recording. */
 const localFlight = z.object({
@@ -25,6 +26,8 @@ const serverFlight = z.object({
   mode,
   side,
   opponent: z.string(),
+  /** The callsigns of all, by the number of their side. Only among many */
+  players: z._default(z.array(z.string()), () => []),
   score,
   ending: z.nullable(z.string()),
   seconds: z.number(),

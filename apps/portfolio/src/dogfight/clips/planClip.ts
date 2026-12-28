@@ -22,31 +22,33 @@ const LATE_SECONDS = 1;
 /** A longer one takes a phone's memory, and nobody's patience. */
 export const LONGEST_CLIP_SECONDS = 60;
 
-const nearestTo = (seconds: number, kills: readonly number[]): number | null =>
-  kills.reduce<number | null>(
-    (nearest, kill) =>
-      nearest === null || Math.abs(kill - seconds) < Math.abs(nearest - seconds)
-        ? kill
-        : nearest,
-    null,
+const nearTo = (seconds: number, kills: readonly number[]): number | null => {
+  const apartFrom = (kill: number): number => Math.abs(kill - seconds);
+
+  return (
+    kills
+      .filter((kill) => apartFrom(kill) < KILL_WITHIN_SECONDS)
+      .toSorted((one, other) => apartFrom(one) - apartFrom(other))[0] ?? null
   );
+};
 
 /**
  * Chooses what is worth a clip: the kill near to where the replay is, the
  * last one if it was not taken anywhere, or else what is shown just there.
  * @param kills When jets were lost
+ * @param ownKills Among many: those of them that come before all others
  */
 export const planClip = (
   seconds: number,
   endSeconds: number,
   kills: readonly number[],
+  ownKills: readonly number[] = [],
 ): ClipPlan => {
-  const near = nearestTo(seconds, kills);
-  const isNear =
-    near !== null && Math.abs(near - seconds) < KILL_WITHIN_SECONDS;
   const isUntouched =
     seconds < EARLY_SECONDS || seconds > endSeconds - LATE_SECONDS;
-  const kill = isNear ? near : isUntouched ? (kills.at(-1) ?? null) : null;
+  const choose = (from: readonly number[]): number | null =>
+    nearTo(seconds, from) ?? (isUntouched ? (from.at(-1) ?? null) : null);
+  const kill = choose(ownKills) ?? choose(kills);
 
   if (kill !== null) {
     return {

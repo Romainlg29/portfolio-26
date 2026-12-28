@@ -125,7 +125,7 @@ const createStudio = () => {
   const film = new FlightReplay(createRules());
   const studio = new ClipStudio(film);
 
-  film.open(flown.file, { side: "one", opponent: "Drone" });
+  film.open(flown.file, { side: "one", opponent: "Drone", players: [] });
   useFlightReplay.setState({ isPlaying: false });
 
   /** Draws as the page does, until the clip is made or so many frames are. */
@@ -345,7 +345,7 @@ describe("the sound of a clip", () => {
     const sound = new ClipSound(film);
 
     sound.follow();
-    sound.tell({ type: "targetDowned" }, 2);
+    sound.tell({ type: "targetDowned" }, 2, () => "foe");
 
     expect(sound.frames).toHaveLength(1);
     expect(sound.cues).toContainEqual({ name: "boom", at: 2, share: 1 });

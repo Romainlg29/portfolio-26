@@ -526,27 +526,27 @@ hangar's code holds none of it. On a computer the hangar keeps that page in a
 frame over itself (`src/deck`), with its own renderer, styles and keys. The rules and the server are in `crates`, whose
 README has the protocol.
 
-| Folder    | What it holds                                                                     |
-| --------- | --------------------------------------------------------------------------------- |
-| `flight`  | The rules as WebAssembly, the visitor's jet ahead of the server, the other        |
-| `net`     | The server's words, the line to it, and training without it                       |
-| `input`   | Keys, controllers and touch, as one pair of hands                                 |
-| `combat`  | One fight as the page has it, which the three below read                          |
-| `boot`    | The visor that is dark between two places, and the helmet's test of itself        |
-| `ground`  | The land: its triangles, its shadows and its colours                              |
-| `replay`  | A fight's last seconds or a whole flight, shown again from outside                |
-| `clips`   | A moment of a replay, made into a video to be shared                              |
-| `scene`   | Sky, sea, jets, missiles, and what they leave in the air                          |
-| `sky`     | Night and storm: the air by the hour and the height, rain, lightning              |
-| `clouds`  | earthkit's clouds, drawn without an earthkit globe                                |
-| `glass`   | The sun's glare and a cloud's drops on the canopy                                 |
-| `hud`     | The helmet's display, its cautions, and what the load does to the eyes            |
-| `sound`   | The engines, the air, the gun and the tones                                       |
-| `board`   | The menu, as the cockpit's wide screen shows it                                   |
-| `haptics` | What a phone's vibration tells the hand, and when                                 |
-| `menu`    | What is still laid over the picture: a caption, the replay's controls, touch keys |
-| `notices` | Being told of who looks for a fight, with the page closed too                     |
-| `vr`      | The seat, the visor, the hands and the menu for who wears a Meta Quest            |
+| Folder    | What it holds                                                               |
+| --------- | --------------------------------------------------------------------------- |
+| `flight`  | The rules as WebAssembly, the visitor's jet ahead of the server, the other  |
+| `net`     | The server's words, the line to it, and training without it                 |
+| `input`   | Keys, controllers and touch, as one pair of hands                           |
+| `combat`  | One fight as the page has it, which the three below read                    |
+| `boot`    | The visor that is dark between two places, and the helmet's test of itself  |
+| `ground`  | The land: its triangles, its shadows and its colours                        |
+| `replay`  | A fight's last seconds or a whole flight, shown again from outside          |
+| `clips`   | A moment of a replay, made into a video to be shared                        |
+| `scene`   | Sky, sea, jets, missiles, and what they leave in the air                    |
+| `sky`     | Night and storm: the air by the hour and the height, rain, lightning        |
+| `clouds`  | earthkit's clouds, drawn without an earthkit globe                          |
+| `glass`   | The sun's glare and a cloud's drops on the canopy                           |
+| `hud`     | The helmet's display, its cautions, and what the load does to the eyes      |
+| `sound`   | The engines, the air, the gun and the tones                                 |
+| `board`   | The menu, as the cockpit's wide screen shows it                             |
+| `haptics` | What a phone's vibration tells the hand, and when                           |
+| `menu`    | What is still laid over the picture: a caption, a replay's keys, touch keys |
+| `notices` | Being told of who looks for a fight, with the page closed too               |
+| `vr`      | The seat, the visor, the hands and the menu for who wears a Meta Quest      |
 
 - The display is the helmet's (`HeadUpDisplay`): speed, height, heading, G, lever
   and weapons go with the head, the horizon and the marks stay in the world, and
@@ -614,7 +614,8 @@ README has the protocol.
   (`Spectator`): the jet that is watched is put into the own seat, round which all is drawn,
   and the missile key goes on to the next. Nobody sits in it, so there is no cockpit and no
   sound of one. A headset goes back to the menu at once, as such a camera makes one sick.
-- A fight among many has no replay of its end, and is not on the list of flights.
+- A fight among many is not shown again at its end by itself: the debrief and the list of
+  flights have it whole.
 - A jet seen from outside is the same model as the pilot's own, as fine as the
   device takes, with its gear hidden. What it has under its wings and whether its
   bay stands open come with each view: the bay is opened by the model's own clip,
@@ -770,21 +771,28 @@ README has the protocol.
   the replay has only what changes by a press, and the seconds eight times a second.
 - A replay plays from a tenth to eight times as fast, steps by one recorded frame, and shows
   a marked part over and over. At its own speed it slows down round a loss (`slowMotion`,
-  as a clip does). What the visitor likes to see is kept in their browser (`useFilmOptions`).
+  as a clip does), among many only round the one that the camera is on. What the visitor likes to see is kept in their browser (`useFilmOptions`).
   The sky and the picture can be others than they were: `shownViews` has the scene go
   by the replay's choice, and by the helmet only in a fight. The controls go after a few
   seconds without a hand on them. The `?` key shows all the keys (`FilmKeysSheet`).
 - The Missile key goes from one missile to the next, and to the next launch when none is in
   the air. `TrackedMissile` stays for a moment where one ended, or on the jet that it hit,
   and then the jet from before is followed again.
+- `RecordedFlight` reads the frames, and `Cast` says who it is about. Among many each jet
+  has the seat that it would have in the fight, seen from the visitor's side. One that is
+  lost is looked at for a moment, and then whoever shot it down is followed, or whoever is
+  near. After a jump back it is again the one that the visitor chose. `Cinema` looks from
+  who is followed to the nearest jet of another team. `FollowedFlight` puts both together
+  for a camera: what is followed, and by whom and to whom something happens.
 - A recording has fifteen frames a second. Between two of them `glide.ts` has the jets and
   the missiles go on at the speed, and the jets at the rate of turn, that each frame tells:
-  on straight lines they jerked at every frame. The other jet's rates are read as its own
-  pilot was told, for which each frame is read once more for the other side.
+  on straight lines they jerked at every frame. The rules tell those of all jets with each
+  frame (`recordedFrame`), which a view in a fight does not.
 - A clip is a video of a replay (`ClipStudio`), made in the page and sent nowhere: a
   file still plays once the rules or the site have changed, which a link to a flight
   would not promise. It shows the part that was marked, or else `planClip` takes the kill
-  near to where the replay is, or that moment itself. A kill is seen from the missile that made it, or else as `Cinema` has
+  near to where the replay is, or that moment itself. Among many a kill of the visitor's comes before those of others, and
+  whoever made it is followed. A kill is seen from the missile that made it, or else as `Cinema` has
   it, slower round the end. A camera in `Orbit` is left as it was put. While it films,
   the flight goes on by a thirtieth of a second for each frame drawn (`stepOf` in
   `World`), and waits while the encoder is busy: a slow device needs longer for it and

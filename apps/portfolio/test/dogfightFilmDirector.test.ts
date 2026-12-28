@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { cutAt, directFlight } from "@/dogfight/replay/directFlight";
 import {
   type FlightMoment,
-  lossesOf,
+  killsOf,
   readMoments,
   type Telling,
 } from "@/dogfight/replay/flightMoments";
-import type { FilmedJet } from "@/dogfight/replay/useFlightReplay";
+import type { FilmedJet } from "@/dogfight/replay/roster";
 
 const STEPS_A_SECOND = 60;
 const JETS: readonly FilmedJet[] = [
@@ -86,7 +86,7 @@ describe("what happened in a flight", () => {
       { type: "launch", hasHit: true },
       { type: "loss", on: "foe", by: "own", seconds: 60 },
     ]);
-    expect(lossesOf(moments)).toEqual([60]);
+    expect(killsOf(moments)).toEqual([60]);
     // Nobody shot at who flies into the ground
     expect(read([], { lost: ["own"] })).toMatchObject([
       { type: "loss", on: "own", by: null },
@@ -94,10 +94,10 @@ describe("what happened in a flight", () => {
   });
 });
 
-describe("the director", () => {
-  const direct = (moments: readonly FlightMoment[], jets = JETS) =>
-    directFlight({ moments, jets, endSeconds: 60 });
+const direct = (moments: readonly FlightMoment[], jets = JETS) =>
+  directFlight({ moments, jets, endSeconds: 60 });
 
+describe("the director", () => {
   it("films all of a flight, one angle after another", () => {
     const cuts = direct([]);
     const seconds = cuts.map((cut) => cut.seconds);
@@ -136,6 +136,39 @@ describe("the director", () => {
 
     expect(cuts[cutAt(cuts, 25.9)]).toMatchObject({ missile: 8, jet: "own" });
     expect(cuts[cutAt(cuts, 20.9)]!.missile).not.toBe(8);
+  });
+});
+
+describe("the director among many", () => {
+  it("goes on without those who are lost", () => {
+    const jets: readonly FilmedJet[] = [
+      ...JETS,
+      { who: "jet3", callsign: "Third", team: "foe" },
+      { who: "jet4", callsign: "Fourth", team: "friend" },
+    ];
+    const cuts = direct(
+      read([
+        at(5, { type: "downed", side: "one", by: "two" }),
+        at(12, { type: "downed", side: "three", by: "four" }),
+      ]),
+      jets,
+    );
+    const later = cuts
+      .filter(({ seconds }) => seconds > 14)
+      .map(({ jet }) => jet);
+
+    expect(new Set(later)).toEqual(new Set(["foe", "jet4"]));
+  });
+
+  it("films what the visitor did before what others did", () => {
+    const cuts = direct(
+      read([
+        at(30, { type: "downed", side: "three", by: "two" }),
+        at(31, { type: "downed", side: "four", by: "one" }),
+      ]),
+    );
+
+    expect(cuts[cutAt(cuts, 31)]).toMatchObject({ jet: "own" });
   });
 
   it("sees a jet be shot down by a gun", () => {
