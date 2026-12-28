@@ -1,45 +1,22 @@
 import type { RootStore } from "@react-three/fiber";
-import {
-  BoxGeometry,
-  Group,
-  Mesh,
-  MeshBasicMaterial,
-  type PerspectiveCamera,
-  Raycaster,
-} from "three";
-import { buttonName } from "@/access/buttonName";
-import { useOutlines } from "@/access/outlined";
-import { OUTLINE_NAMES } from "@/access/outlineNames";
-import { turnRound } from "@/access/useJetTurns";
-import { ORDER, OVER_ALL } from "@/dogfight/vr/overlay";
+import { Group, type PerspectiveCamera } from "three";
 import { currentRoute } from "@/router";
-import { CockpitHand } from "./CockpitHand";
 import { cockpitInReach } from "./cockpitInReach";
-import { Plate } from "./Plate";
-import { SceneHand } from "./SceneHand";
-import type { Wearer } from "./Wearer";
+import { BUTTONS, isDown, thumbOf } from "./gamepad";
+import { Hand } from "./Hand";
+import type { Panel } from "./panel";
+import { SceneTouch } from "./SceneHand";
+import { SeatGrips } from "./SeatGrips";
+import { Strides } from "./Strides";
 import { goBack, WayPlates } from "./WayPlates";
+import type { Wearer } from "./Wearer";
 
-/** How far a ray is drawn that meets nothing, and how far one reaches. */
-const RAY_METERS = 1.2;
-const REACH_METERS = 60;
-/** In the seat nothing is farther off than this. */
-const SEAT_METERS = 1.6;
-const THICKNESS_METERS = 0.0025;
-/** How high the name's plate is, a metre away, and how far over the ray. */
-const NAME_METERS = 0.032;
-const NAME_RAISED = 0.05;
-
-/** The buttons of a controller: the thumbstick's own, then B or Y. */
-const STICK = 3;
-const UPPER = 5;
-const PRESSED = 0.5;
-/** Of the thumbstick's travel, where it begins to be meant, and is a flick. */
-const DEAD_SHARE = 0.2;
-const FLICK_SHARE = 0.7;
 const PIXELS_A_SECOND = 1100;
 /** A frame that came late scrolls no farther than this. */
 const LONGEST_SECONDS = 0.1;
+const SIDES = ["left", "right"] as const;
+
+type HandSide = (typeof SIDES)[number];
 
 type HandsOptions = {
   session: XRSession;
@@ -47,49 +24,26 @@ type HandsOptions = {
   wearer: Wearer;
 };
 
-/** A thumbstick is the second one there is: the first is a touchpad's. */
-const ACROSS = 2;
-const DOWN = 3;
-
-const nameOfOutline = (): string | null => {
-  const { hovered } = useOutlines.getState();
-
-  if (hovered === null) return null;
-
-  return hovered === "button"
-    ? buttonName()
-    : (OUTLINE_NAMES.get(hovered) ?? null);
-};
-
 /**
- * What the wearer's hands do in the hangar: the one that last pressed points,
- * and its trigger, or its fingertips together, press. The thumbstick scrolls a
- * console and goes round the jet, and B goes back.
+ * What the wearer's two hands do in the hangar, both at once: each points and
+ * presses, B or Y goes back, and a thumbstick's press puts them in their place
+ * again. In the seat the grips have the stick and the throttle (`SeatGrips`),
+ * and on foot the thumbsticks go about (`Strides`).
  */
 export class Hands extends Group {
   protected readonly _session: XRSession;
   protected readonly _wearer: Wearer;
-  protected readonly _scene: SceneHand;
-  protected readonly _cockpit = new CockpitHand();
+  protected readonly _touch: SceneTouch;
+  protected readonly _hands: Readonly<Record<HandSide, Hand>>;
+  protected readonly _grips = new SeatGrips();
+  protected readonly _strides: Strides;
   protected readonly _ways: WayPlates;
-  protected readonly _name = new Plate(NAME_METERS);
-  protected readonly _ray = new Mesh(
-    new BoxGeometry(1, 1, 1).translate(0, 0, -0.5),
-    new MeshBasicMaterial({ ...OVER_ALL, opacity: 0.7 }),
-  );
-  protected readonly _raycaster = new Raycaster(
-    undefined,
-    undefined,
-    0,
-    REACH_METERS,
-  );
+  protected readonly _panels: readonly Panel[];
   protected readonly _listening = new AbortController();
   /** Gives the page back */
   protected readonly _leave: () => void;
-  /** The hand that points, or null until one is seen */
-  protected _source: XRInputSource | null = null;
-  protected _isOnWay = false;
-  protected _isStickAside = false;
+  /** The hand that last pressed: it comes first where both are on a thing */
+  protected _first: HandSide = "right";
   protected readonly _down = new Set<string>();
   protected _last = 0;
 
@@ -100,13 +54,20 @@ export class Hands extends Group {
 
     this._session = session;
     this._wearer = wearer;
-    this._scene = new SceneHand(store);
+    this._touch = new SceneTouch(store);
+    this._hands = {
+      left: new Hand(this._touch.createHand()),
+      right: new Hand(this._touch.createHand()),
+    };
     this._leave = () => void session.end();
-    this._ways = new WayPlates(this._leave);
-    this._ray.renderOrder = ORDER.ray;
-    this._ray.frustumCulled = false;
-    this._ray.visible = false;
-    this.add(this._ray, this._name, this._ways);
+    this._strides = new Strides(wearer);
+    this._ways = new WayPlates({
+      leave: this._leave,
+      center: () => wearer.center(),
+    });
+    this._panels = [this._ways];
+    this.add(this._ways, this._strides, this._hands.left, this._hands.right);
+    this._putFirst("right");
     session.addEventListener("selectstart", this._take, { signal });
     session.addEventListener("select", this._press, { signal });
     session.addEventListener("selectend", this._letGo, { signal });
@@ -114,201 +75,167 @@ export class Hands extends Group {
 
   /** Hangs the ways out where the visitor now is. */
   arrive(): void {
-    this._scene.leave();
-    this._cockpit.leave();
+    for (const side of SIDES) this._hands[side].leave();
+    this._strides.stop();
+    this._grips.release();
     this._ways.hangBy(this._wearer.stance);
   }
 
-  /** Takes in where the hand points, and what the buttons do. */
+  /** Takes in where the hands are, and what they do. */
   track(frame: XRFrame, milliseconds: number): void {
+    const { left, right } = this._hands;
+    const { space } = this._wearer;
     const seconds = Math.min(
       LONGEST_SECONDS,
       (milliseconds - this._last) / 1000,
     );
 
     this._last = milliseconds;
-    this._follow(frame);
-    for (const source of this._session.inputSources) this._readButtons(source);
-    this._scroll(this._stickAlong(DOWN), seconds);
-    this._turn(this._stickAlong(ACROSS));
+    this._findSources();
+    if (!space) return;
+    if (cockpitInReach()) {
+      const sources = { left: left.source, right: right.source };
+
+      this._grips.track(frame, space, sources, seconds);
+    } else this._grips.release();
+
+    // The first hand has what both are on
+    this._follow(this._first, frame, space);
+    this._follow(this._first === "left" ? "right" : "left", frame, space);
+    for (const panel of this._panels) panel.light([left.item, right.item]);
+    this._lightCockpit();
+    this._readButtons();
+    this._scroll(seconds);
   }
 
-  /** Turns the name to the eyes, and keeps it as large at any distance. */
+  /** Turns the names to the eyes. */
   faceTo(camera: PerspectiveCamera): void {
-    const { _name: name } = this;
-
-    if (!name.visible) return;
-
-    const meters = name.position.distanceTo(camera.position);
-
-    name.scale.setScalar(meters);
-    name.position.y += meters * NAME_RAISED;
-    name.quaternion.copy(camera.quaternion);
+    for (const side of SIDES) this._hands[side].faceTo(camera);
   }
 
   override dispose(): void {
     this._listening.abort();
-    this._cockpit.leave();
-    this._scene.dispose();
+    this._grips.release();
+    this._touch.dispose();
     this._ways.dispose();
-    this._name.dispose();
-    this._ray.geometry.dispose();
-    this._ray.material.dispose();
+    this._strides.dispose();
+    for (const side of SIDES) this._hands[side].dispose();
+    cockpitInReach()?.hover(null);
+    cockpitInReach()?.light(null);
   }
 
-  /** The right hand points until the other one presses. */
-  protected _sourceNow(): XRInputSource | null {
-    const sources = [...this._session.inputSources];
-
-    if (!this._source || !sources.includes(this._source)) {
-      this._source =
-        sources.find(({ handedness }) => handedness === "right") ??
-        sources[0] ??
-        null;
-    }
-
-    return this._source;
-  }
-
-  /** Points where the hand does, if the headset sees it. */
-  protected _follow(frame: XRFrame): void {
-    const source = this._sourceNow();
-    const space = this._wearer.space;
-    const pose = source && space && frame.getPose(source.targetRaySpace, space);
-
-    this._ray.visible = Boolean(pose);
-    this._name.visible = false;
-    if (!pose) return;
-
-    this._aim(pose.transform);
-    this._point();
-  }
-
-  protected _aim({ position, orientation }: XRRigidTransform): void {
-    const { ray } = this._raycaster;
-    const { x, y, z, w: real } = orientation;
-
-    this._ray.position.set(position.x, position.y, position.z);
-    this._ray.quaternion.set(x, y, z, real);
-    ray.origin.copy(this._ray.position);
-    ray.direction.set(0, 0, -1).applyQuaternion(this._ray.quaternion);
-  }
-
-  /** Finds what the hand is on, the nearest way out first. */
-  protected _point(): void {
-    const { _raycaster: raycaster } = this;
-    const toWay = this._ways.reach(raycaster);
-    const isSeated = cockpitInReach() !== null;
-
-    this._isOnWay = toWay !== null;
-    if (this._isOnWay) {
-      this._scene.leave();
-      this._cockpit.leave();
-      this._show(toWay, null);
-    } else if (isSeated) {
-      raycaster.far = SEAT_METERS;
-      this._show(this._cockpit.reach(raycaster), this._cockpit.words);
-      raycaster.far = REACH_METERS;
-    } else {
-      this._show(this._scene.reach(raycaster), nameOfOutline());
+  /** Which controller, or bare hand, is which: they come and go. */
+  protected _findSources(): void {
+    this._hands.left.source = null;
+    this._hands.right.source = null;
+    for (const source of this._session.inputSources) {
+      this._hands[this._sideOf(source)].source = source;
     }
   }
 
-  protected _show(meters: number | null, name: string | null): void {
-    this._ray.scale.set(
-      THICKNESS_METERS,
-      THICKNESS_METERS,
-      meters ?? RAY_METERS,
-    );
-    this._name.visible = meters !== null && name !== null;
-    if (meters === null || name === null) return;
-
-    this._name.say(name);
-    this._raycaster.ray.at(meters, this._name.position);
+  /** What does not say which hand it is in is in the right one. */
+  protected _sideOf({ handedness }: XRInputSource): HandSide {
+    return handedness === "left" ? "left" : "right";
   }
 
-  protected readonly _take = ({
-    inputSource,
-    frame,
-  }: XRInputSourceEvent): void => {
-    if (inputSource !== this._source) {
-      this._cockpit.leave();
-      this._scene.leave();
-      this._source = inputSource;
-      this._follow(frame);
+  protected _follow(
+    side: HandSide,
+    frame: XRFrame,
+    space: XRReferenceSpace,
+  ): void {
+    const hand = this._hands[side];
+    const { source } = hand;
+
+    hand.aim(source && frame.getPose(source.targetRaySpace, space));
+    if (!hand.visible) return;
+
+    const toRing = this._strides.follow(side, source, hand.raycaster.ray);
+
+    if (this._grips.isHolding(side)) hand.rest();
+    else if (toRing !== null) hand.reachTo(toRing);
+    else hand.point(this._panels);
+  }
+
+  /** The cockpit lights one thing: what the first hand is on, or the other. */
+  protected _lightCockpit(): void {
+    const aim = cockpitInReach();
+
+    if (!aim) return;
+
+    const { left, right } = this._hands;
+    const [first, other] =
+      this._first === "left" ? [left, right] : [right, left];
+    const found = first.cockpit.found ?? other.cockpit.found;
+
+    aim.hover(found?.point ?? null);
+    aim.light(found?.control ?? null);
+  }
+
+  protected _putFirst(side: HandSide): void {
+    this._first = side;
+    this._hands.left.scene.isFirst = side === "left";
+    this._hands.right.scene.isFirst = side === "right";
+  }
+
+  protected readonly _take = ({ inputSource }: XRInputSourceEvent): void => {
+    const side = this._sideOf(inputSource);
+    const hand = this._hands[side];
+
+    if (!hand.visible) return;
+    if (side !== this._first) {
+      this._putFirst(side);
+      // What the other hand had is this one's now
+      hand.point(this._panels);
     }
-    if (this._isOnWay) return;
-    if (cockpitInReach()) this._cockpit.take(this._raycaster);
-    else this._scene.take();
+    hand.take();
   };
 
   protected readonly _press = ({ inputSource }: XRInputSourceEvent): void => {
-    if (inputSource !== this._source) return;
-    if (this._isOnWay) this._ways.press();
-    else if (!cockpitInReach()) this._scene.letGo(true);
+    const hand = this._hands[this._sideOf(inputSource)];
+
+    if (hand.visible) hand.press();
   };
 
-  protected readonly _letGo = ({ inputSource }: XRInputSourceEvent): void => {
-    if (inputSource !== this._source) return;
+  protected readonly _letGo = ({ inputSource }: XRInputSourceEvent): void =>
+    this._hands[this._sideOf(inputSource)].letGo();
 
-    this._cockpit.letGo();
-    if (!cockpitInReach()) this._scene.letGo(false);
-  };
+  protected _readButtons(): void {
+    for (const side of SIDES) {
+      const { source } = this._hands[side];
 
-  protected _readButtons({ gamepad, handedness }: XRInputSource): void {
-    if (!gamepad) return;
-
-    const { buttons } = gamepad;
-
-    if (this._goesDown(buttons[UPPER], `${handedness} upper`)) {
-      goBack(this._leave);
-    }
-    if (this._goesDown(buttons[STICK], `${handedness} stick`)) {
-      this._wearer.center();
+      if (this._goesDown(source, BUTTONS.upper, `${side} upper`)) {
+        goBack(this._leave);
+      }
+      if (this._goesDown(source, BUTTONS.stick, `${side} stick`)) {
+        this._wearer.center();
+      }
     }
   }
 
   /** Whether a button went down in this frame. */
   protected _goesDown(
-    button: GamepadButton | undefined,
+    source: XRInputSource | null,
+    button: number,
     name: string,
   ): boolean {
-    const isDown = (button?.value ?? 0) > PRESSED;
-    const wasDown = this._down.has(name);
+    const isPressed = isDown(source, button);
+    const wasPressed = this._down.has(name);
 
-    if (isDown) this._down.add(name);
+    if (isPressed) this._down.add(name);
     else this._down.delete(name);
 
-    return isDown && !wasDown;
+    return isPressed && !wasPressed;
   }
 
-  /** Whichever thumbstick is pushed the farthest, -1 to 1. */
-  protected _stickAlong(axis: number): number {
-    let farthest = 0;
-
-    for (const { gamepad } of this._session.inputSources) {
-      const share = gamepad?.axes[axis] ?? 0;
-
-      if (Math.abs(share) > Math.abs(farthest)) farthest = share;
-    }
-
-    return farthest;
-  }
-
-  protected _scroll(share: number, seconds: number): void {
-    if (Math.abs(share) < DEAD_SHARE) return;
+  /** Each thumb scrolls the monitor that its own hand is on. */
+  protected _scroll(seconds: number): void {
     if (currentRoute().station !== "console") return;
 
-    this._scene.scroll(share * seconds * PIXELS_A_SECOND);
-  }
+    for (const side of SIDES) {
+      const { source, scene } = this._hands[side];
+      const share = thumbOf(source, "down");
 
-  /** Goes round the jet once for each flick. */
-  protected _turn(share: number): void {
-    const isAside = Math.abs(share) > FLICK_SHARE;
-
-    if (isAside && !this._isStickAside && currentRoute().station === "jet") {
-      turnRound(share > 0 ? 1 : -1);
+      if (share !== 0) scene.scroll(share * seconds * PIXELS_A_SECOND);
     }
-    this._isStickAside = isAside;
   }
 }

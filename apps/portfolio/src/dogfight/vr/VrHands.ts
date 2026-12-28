@@ -11,6 +11,7 @@ import {
   FULL_THROTTLE,
   type InputDevice,
 } from "../input/PilotInput";
+import { type Lean, leanOf, PUSH_METERS } from "./lean";
 
 export type Side = "left" | "right";
 
@@ -23,14 +24,14 @@ const UPPER = 5;
 const AXES = { across: 2, down: 3 } as const;
 const PRESSED = 0.5;
 
-/** How far a held hand leans for all of the stick: a wrist goes no farther. */
-const LEAN_RADIANS = { roll: 0.6, pitch: 0.45 } as const;
-/** From idle to full reheat, for an arm that pushes the lever. */
-const PUSH_METERS = 0.22;
+/** How fast a thumb moves the lever that its hand holds, of all it has. */
+const THUMB_SHARE_A_SECOND = 0.6;
 
 const GUN_PULSE = { strength: 0.35, milliseconds: 40, everySeconds: 0.06 };
 const HIT_PULSE = { strength: 1, milliseconds: 180 };
 const LAUNCH_PULSE = { strength: 0.7, milliseconds: 90 };
+/** As a hand closes round the stick or the lever. */
+const GRAB_PULSE = { strength: 0.4, milliseconds: 25 };
 const HOLD_PULSE = { strength: 0.5, milliseconds: 30 };
 
 /** Held so long, a button does its other thing. */
@@ -181,7 +182,7 @@ export class VrHands implements InputDevice {
   protected readonly _since = new Float64Array(PRESSES.length).fill(UP);
   /** And whether it was down long enough to do its other thing */
   protected readonly _wasHeld: boolean[] = PRESSES.map(() => false);
-  protected readonly _turn = new Quaternion();
+  protected readonly _lean: Lean = { pitch: 0, roll: 0 };
   protected readonly _stopFeeling: () => void;
   /** The trigger that chose the fight in the menu is no shot yet */
   protected _isTriggerFree = false;
@@ -246,7 +247,7 @@ export class VrHands implements InputDevice {
     demand.pitch += tiltOf(right, AXES.down);
     this._readLeftThumb(demand);
     this._holdStick(right, demand);
-    this._holdLever(left);
+    this._holdLever(left, seconds);
 
     const isTriggerIn = pressOf(right, TRIGGER) > PRESSED;
 
@@ -293,18 +294,20 @@ export class VrHands implements InputDevice {
     if (!hand.isHolding) {
       hand.isHolding = true;
       hand.heldAttitude.copy(hand.attitude).invert();
+      pulse(hand, GRAB_PULSE.strength, GRAB_PULSE.milliseconds);
     }
 
-    const turn = this._turn.copy(hand.attitude).multiply(hand.heldAttitude);
-    // Small angles: twice the vector part, the shorter way round
-    const double = turn.w < 0 ? -2 : 2;
+    const lean = leanOf(hand.attitude, hand.heldAttitude, this._lean);
 
-    demand.pitch += shapeStick((turn.x * double) / LEAN_RADIANS.pitch);
-    demand.roll -= shapeStick((turn.z * double) / LEAN_RADIANS.roll);
+    demand.pitch += shapeStick(lean.pitch);
+    demand.roll += shapeStick(lean.roll);
   }
 
-  /** @hot */
-  protected _holdLever(hand: Hand): void {
+  /**
+   * The lever follows the hand that holds it, and that hand's thumb as well.
+   * @hot
+   */
+  protected _holdLever(hand: Hand, seconds: number): void {
     const { controls, lever } = this._options.combat.input;
 
     if (pressOf(hand, GRIP) < PRESSED || !hand.isTracked) {
@@ -318,6 +321,16 @@ export class VrHands implements InputDevice {
       hand.isHolding = true;
       hand.heldAlong = hand.along;
       hand.heldShare = controls.throttle / FULL_THROTTLE;
+      pulse(hand, GRAB_PULSE.strength, GRAB_PULSE.milliseconds);
+    }
+
+    const down = tiltOf(hand, AXES.down);
+
+    // As the rudder has it: only the way that the thumb goes most
+    if (Math.abs(down) > Math.abs(tiltOf(hand, AXES.across))) {
+      hand.heldShare = clampShare(
+        hand.heldShare - down * THUMB_SHARE_A_SECOND * seconds,
+      );
     }
 
     lever.share = clampShare(

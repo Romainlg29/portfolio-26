@@ -373,14 +373,18 @@ In a headset's own browser (`isHeadset`) the page has "Enter VR" beside its othe
 buttons. It puts the visitor in the hangar, at the station they were reading. No
 other browser fetches `HangarVisit`, which leads the rest of `src/headset`.
 
-| To                                     | Controllers                              |
-| -------------------------------------- | ---------------------------------------- |
-| Press a thing, a link or a switch      | Point either one at it, pull its trigger |
-| Pull a slider, the stick, a handle     | The same, with the trigger held          |
-| Go back, and from the desk to the page | B or Y, or the plate at the lower left   |
-| Go round the jet                       | Either stick sideways, or the plate      |
-| Scroll a page                          | Either stick, up and down                |
-| Face ahead again                       | Either stick pressed                     |
+| To                                     | Controllers                                                  |
+| -------------------------------------- | ------------------------------------------------------------ |
+| Press a thing, a link or a switch      | Point either one at it, pull its trigger                     |
+| Pull a slider, a handle                | The same, with the trigger held                              |
+| Go back, and from the desk to the page | B or Y, or the plate at the lower left                       |
+| Stand elsewhere on the floor           | Either stick ahead, point at a place, let go                 |
+| Turn on the spot                       | Right stick sideways                                         |
+| Go round the jet                       | Left stick sideways, or the plate                            |
+| Face ahead in one's place again        | Either stick pressed, the plate, or the headset's own button |
+| Scroll a page                          | Either stick, up and down                                    |
+| Hold the jet's stick, and its throttle | Right grip, and left grip, squeezed; lean and push           |
+| Move them by thumb, gripped or not     | Right stick, and left stick                                  |
 
 - The visitor is taken to a station with their eyes shut (`eyelids`): the hangar
   goes dark, `Wearer` moves the room, and it comes back. The camera never flies,
@@ -389,6 +393,11 @@ other browser fetches `HangarVisit`, which leads the rest of `src/headset`.
   view, sitting between the monitors, or in the seat with their eyes where the
   page's camera is. How tall they are does not count. From there on their head
   moves as it does in their room.
+- Both hands (`Hand`) point and press at once. Of a thing that both are on, only the
+  one that pressed last is told, as a monitor has one pointer.
+- `Strides` has them walk about: a ring where a hand points, and then a blink. The
+  grips have the parked jet's stick and throttle as in a fight (`SeatGrips`, and
+  `leanOf` for both), wherever the hands are.
 - A hand is a mouse to the rest of the hangar. `SceneHand` gives React Three Fiber
   the events of one, and `CockpitHand` aims the cockpit's own pointer
   (`cockpitInReach`), so that whatever answers a mouse answers a hand. What is new
@@ -1013,6 +1022,7 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 | ------------------------------- | -------------------------------------------------------- |
 | Pitch and roll                  | Right stick, or squeeze the right grip and lean the hand |
 | Throttle, brake when idle       | Left stick, or squeeze the left grip and push the hand   |
+| Both of these at once           | A gripped hand's thumb still moves its stick or throttle |
 | Rudder                          | Left stick, sideways                                     |
 | Gun                             | Right trigger                                            |
 | Launch                          | A                                                        |

@@ -1,0 +1,205 @@
+import {
+  type Intersection,
+  Object3D,
+  Quaternion,
+  Raycaster,
+  Vector3,
+} from "three";
+import { beforeEach, describe, expect, it } from "vitest";
+import { SceneTouch } from "@/headset/SceneHand";
+import { SeatGrips } from "@/headset/SeatGrips";
+import { useCockpit } from "@/jet/cockpit/useCockpit";
+import { flight } from "@/jet/settings";
+
+/** The scene's own events, as React Three Fiber answers them. */
+const createEvents = () => {
+  const told: string[] = [];
+  const events: Record<string, unknown> = {
+    compute: () => {},
+    handlers: Object.fromEntries(
+      [
+        "onPointerMove",
+        "onPointerDown",
+        "onPointerUp",
+        "onClick",
+        "onWheel",
+        "onPointerCancel",
+      ].map((name) => [
+        name,
+        (event: { target: { setPointerCapture: () => void } }) => {
+          told.push(name);
+          if (name === "onPointerDown" && isSlider) {
+            event.target.setPointerCapture();
+          }
+        },
+      ]),
+    ),
+  };
+  let isSlider = false;
+  const store = {
+    getState: () => ({
+      events,
+      setEvents: (next: object) => Object.assign(events, next),
+    }),
+  };
+
+  return {
+    store: store as never,
+    told,
+    events,
+    holdSlider: () => {
+      isSlider = true;
+    },
+  };
+};
+
+describe("a hand on what answers a mouse in the hangar", () => {
+  it("presses it as a mouse does, down, up and then a click", () => {
+    const { store, told } = createEvents();
+    const touch = new SceneTouch(store);
+    const hand = touch.createHand();
+
+    hand.reach(new Raycaster());
+    hand.take();
+    hand.letGo(true);
+
+    expect(told).toStrictEqual([
+      "onPointerMove",
+      "onPointerDown",
+      "onPointerUp",
+      "onClick",
+    ]);
+  });
+
+  it("lets go of a slider at once, as no frame of the window comes", () => {
+    const { store, told, holdSlider } = createEvents();
+    const touch = new SceneTouch(store);
+    const hand = touch.createHand();
+
+    holdSlider();
+    hand.take();
+    hand.letGo(false);
+
+    expect(told.at(-1)).toBe("onPointerCancel");
+  });
+
+  it("shares the scene with the other, and is on another thing at once", () => {
+    const { store, events } = createEvents();
+    const touch = new SceneTouch(store);
+    const [first, second] = [touch.createHand(), touch.createHand()];
+    const monitor = { distance: 1, object: new Object3D() } as Intersection;
+    const jet = { distance: 5, object: new Object3D() } as Intersection;
+
+    first!.isFirst = true;
+    expect(first!.note([monitor])).toStrictEqual([monitor]);
+    // Of one thing the first hand alone is told
+    expect(second!.note([monitor])).toStrictEqual([]);
+    expect(second!.note([jet])).toStrictEqual([jet]);
+    expect(events.filter).toBeTypeOf("function");
+  });
+
+  it("gives the page's mouse its own aim back", () => {
+    const { store, events } = createEvents();
+    const { compute } = events;
+    const touch = new SceneTouch(store);
+
+    expect(events.compute).not.toBe(compute);
+    touch.dispose();
+    expect(events.compute).toBe(compute);
+  });
+});
+
+/** A controller, and where its grip is. */
+const createController = () => {
+  const buttons = Array.from({ length: 6 }, () => ({ value: 0 }));
+  const axes = [0, 0, 0, 0];
+  const transform = {
+    position: { x: 0, y: 0, z: 0 },
+    orientation: new Quaternion(),
+  };
+
+  return {
+    transform,
+    axes,
+    squeeze: (value: number) => void (buttons[1]!.value = value),
+    source: {
+      gamepad: { buttons, axes },
+      gripSpace: transform,
+    } as unknown as XRInputSource,
+  };
+};
+
+const createSeat = () => {
+  const frame = {
+    getPose: (space: unknown) => ({ transform: space }),
+  } as unknown as XRFrame;
+  const left = createController();
+  const right = createController();
+  const grips = new SeatGrips();
+  const step = () =>
+    grips.track(
+      frame,
+      {} as XRReferenceSpace,
+      { left: left.source, right: right.source },
+      0.1,
+    );
+
+  return { left, right, grips, step };
+};
+
+describe("the parked jet's stick and throttle in two hands", () => {
+  beforeEach(() => {
+    flight.set({ throttle: 0.5, roll: 0, pitch: 0, yaw: 0 });
+  });
+
+  it("have both at once, each by the hand that squeezes its grip", () => {
+    const { left, right, grips, step } = createSeat();
+
+    left.squeeze(1);
+    right.squeeze(1);
+    step();
+    expect(grips.isHolding("left")).toBe(true);
+    expect(grips.isHolding("right")).toBe(true);
+
+    left.transform.position.z = -0.05;
+    right.transform.orientation.setFromAxisAngle(new Vector3(0, 0, 1), -0.3);
+    step();
+    expect(flight.values.throttle).toBeGreaterThan(0.6);
+    expect(flight.values.roll).toBeCloseTo(0.5, 1);
+  });
+
+  it("move by the thumbs as well while they are gripped", () => {
+    const { left, right, step } = createSeat();
+
+    left.squeeze(1);
+    right.squeeze(1);
+    step();
+    left.axes[3] = -1;
+    right.axes[3] = 1;
+    step();
+    step();
+    expect(flight.values.throttle).toBeCloseTo(0.62);
+    expect(flight.values.pitch).toBe(1);
+  });
+
+  it("stay, and spring back, where they are let go", () => {
+    const { left, right, step } = createSeat();
+
+    left.squeeze(1);
+    right.squeeze(1);
+    step();
+    left.transform.position.z = 0.05;
+    right.axes[2] = 1;
+    step();
+
+    const { throttle } = flight.values;
+
+    left.squeeze(0);
+    right.squeeze(0);
+    right.axes[2] = 0;
+    left.transform.position.z = -1;
+    step();
+    expect(flight.values.throttle).toBe(throttle);
+    expect(useCockpit.getState().isLetGo).toBe(true);
+  });
+});

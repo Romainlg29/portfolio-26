@@ -156,6 +156,7 @@ export class HangarVisit {
       this._hands.dispose();
     }
     this._hands = null;
+    this._wearer?.dispose();
     this._wearer = null;
     this._stance = null;
     pictureEye.takeOff();

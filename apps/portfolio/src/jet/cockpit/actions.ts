@@ -119,6 +119,13 @@ export const toggleBay = (): void => {
   say(isBayOpen ? "Weapon bay shutting" : "Weapon bay opening");
 };
 
+/** The test of the controls gives way to a hand, which may move every frame. */
+const stopTest = (): void => {
+  const { isCheckingControls, checkControls } = useJetSettings.getState();
+
+  if (isCheckingControls) checkControls(false);
+};
+
 /** Moves a knob, the throttle or a pedal to a share of its travel. */
 export const turnTo = ({ id, kind }: Control, value: number): void => {
   const most = kind === "throttle" ? MAXIMUM_THROTTLE : 1;
@@ -137,7 +144,7 @@ export const turnTo = ({ id, kind }: Control, value: number): void => {
 
       return;
     }
-    useJetSettings.getState().checkControls(false);
+    stopTest();
     flight.set({ throttle: share });
   }
 };
@@ -148,8 +155,8 @@ export const hold = (pose: {
   pitch?: number;
   yaw?: number;
 }): void => {
-  useJetSettings.getState().checkControls(false);
-  useCockpit.setState({ isLetGo: false });
+  stopTest();
+  if (useCockpit.getState().isLetGo) useCockpit.setState({ isLetGo: false });
   flight.set({
     roll: MathUtils.clamp(pose.roll ?? 0, -1, 1),
     pitch: MathUtils.clamp(pose.pitch ?? 0, -1, 1),
