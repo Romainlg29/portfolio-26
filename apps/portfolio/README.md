@@ -603,9 +603,17 @@ README has the protocol.
   flies (`airspeed.ts`). They keep clocks of their own, which `Theatre.pace` slows
   in a replay. The vapour is only particles on phones, for which the other is too
   much, and over one's own wings from the seat, where it would fill the picture.
-  Guns, sparks, blasts and the smoke of missiles are `Particles`.
+  So are the blasts (`Blasts`), but in a headset, which has particles for them.
+  Guns, sparks and the smoke of missiles are `Particles`.
 - What a damaged jet gives off is in `outlets.ts`: dark smoke only from a fire, a faint haze
   from an engine that is failing, pale vapour from a leaking tank, and nothing from holes.
+- A jet that is lost does not vanish: `Wreckage` breaks it into its body, its nose and
+  both wings, and each is a `Falling`, which the air slows by its shape. The body burns all
+  the way down (`WreckFire`), goes off once more on land and burns on there; the sea
+  closes over it. `Theatre` has it happen alike in the fight, for targets, and in every
+  replay, whose camera stays with the body. `LooseParts` draws the pieces: copies of the
+  jet seen from outside, whose hull `breakHull` tears in two as it is loaded. From the
+  visitor's own seat there is only the blast, as no piece may fly through the camera.
 - Nothing says what was hit, on either jet. The pilot has how the jet flies, a jolt
   (`Jolt`), the buffet of what is torn (`buffet.ts`), a rough engine, and the cockpit's
   own cautions (`cautions.ts`, with the tones of `Annunciator`).

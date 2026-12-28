@@ -11,6 +11,8 @@ const CHASE = { along: -36, aside: 7, up: 13 };
 /** Then it looks this far ahead of whoever shoots: both are in the picture. */
 const LOOKS_AHEAD_METERS = 60;
 const FLANK = { along: 40, aside: 26, up: 9 };
+/** Then it falls back, for all the pieces to be in the picture. */
+const FALLS_BACK_A_SECOND = 0.22;
 /** How soon it follows a turn of the fight. */
 const FOLLOWS_SECONDS = 0.35;
 /** Over the sea or a hill, for who flies into it. */
@@ -83,13 +85,15 @@ export class ReplayCamera {
     const { along, aside: beside, up } = isChasing ? CHASE : FLANK;
     const { position } = chased ?? (isChasing ? shooter : victim);
 
+    const further = 1 + Math.max(secondsFromEnd, 0) * FALLS_BACK_A_SECOND;
+
     this._follow(filmed, seconds);
     aside.crossVectors(this._along, UP).normalize();
     place
       .copy(position)
-      .addScaledVector(this._along, along)
-      .addScaledVector(aside, beside)
-      .addScaledVector(UP, up + this._riseOverHills(position));
+      .addScaledVector(this._along, along * further)
+      .addScaledVector(aside, beside * further)
+      .addScaledVector(UP, up * further + this._riseOverHills(position));
     place.y = Math.max(
       place.y,
       this._groundHeight(place.x, place.z) + LOWEST_METERS,

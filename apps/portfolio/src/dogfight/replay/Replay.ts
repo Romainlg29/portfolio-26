@@ -20,7 +20,6 @@ export class Replay extends ReplayedFight {
 
   protected readonly _recording: Recording;
   protected readonly _listener: ReplayListener;
-  protected _fallen: Fallen = { own: false, foe: false };
   protected _seconds = 0;
   protected _frame = 0;
   protected _event = 0;
@@ -122,6 +121,6 @@ export class Replay extends ReplayedFight {
     this._hasEnded = true;
     // The last hit is told after the last picture of it
     this._tellEvents(Infinity);
-    this._fall(this._fallen, this._listener.onFall);
+    this._fall(this._listener.onFall);
   }
 }

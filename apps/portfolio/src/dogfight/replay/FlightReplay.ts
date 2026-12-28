@@ -1,5 +1,5 @@
 import type { ShownJet } from "../combat/ShownFight";
-import { type Fallen, fallenOf } from "../combat/fallenOf";
+import { fallenOf } from "../combat/fallenOf";
 import { readHeader } from "../flights/readHeader";
 import { scoreOf } from "../flights/scoreOf";
 import type { ListedFlight } from "../flights/flight";
@@ -10,6 +10,7 @@ import { markFlight } from "./markFlight";
 import type { Filmed } from "./ReplayCamera";
 import {
   AFTERMATH_SECONDS,
+  NOBODY,
   ReplayedFight,
   type ReplayListener,
 } from "./ReplayedFight";
@@ -24,7 +25,6 @@ import {
 const FRAMES_A_SECOND = 15;
 /** How often the controls are told where it is. */
 const TELLS_EVERY_SECONDS = 1 / 8;
-const NOBODY: Fallen = { own: false, foe: false };
 /** From here on the one who falls is looked at, as in the replay of an end. */
 const LOOKS_AT_END_SECONDS = 4;
 
@@ -51,7 +51,6 @@ export class FlightReplay extends ReplayedFight implements Filmed {
   protected _frames = 0;
   protected _startSeconds = 0;
   protected _endSeconds = 0;
-  protected _fallen = NOBODY;
   /** Since the start of the flight, and past its end while a jet burns */
   protected _seconds = 0;
   protected _hasEnded = false;
@@ -341,7 +340,7 @@ export class FlightReplay extends ReplayedFight implements Filmed {
     this._hasEnded = true;
     // The last hit is told after the last picture of it
     this._tellEvents(this._after);
-    this._fall(this._fallen, this._listener.onFall);
+    this._fall(this._listener.onFall);
   }
 
   protected _stopWhenDone(): void {

@@ -12,8 +12,14 @@ const HITS_GROUND_UNDER_METERS = 30;
 const LIES_METERS = 9;
 const RISES_METERS_PER_SECOND = 24;
 
+/** Whether a jet that is lost was lost by flying into the ground. */
+export const hasHitGround = (
+  { position: { x, y, z } }: Pick<ShownJet, "position">,
+  groundHeight: GroundHeight,
+): boolean => y - groundHeight(x, z) < HITS_GROUND_UNDER_METERS;
+
 /**
- * What is left of a jet once it is lost: it falls on through the air, or burns
+ * Where the fire is of a jet once it is lost: it falls on through the air, or burns
  * where it hit the ground.
  */
 export const wreckOf = (
@@ -22,10 +28,9 @@ export const wreckOf = (
 ): Wreck => {
   const position = jet.position.clone();
   const velocity = jet.velocity.clone();
-  const groundMeters = groundHeight(position.x, position.z);
 
-  if (position.y - groundMeters < HITS_GROUND_UNDER_METERS) {
-    position.y = groundMeters + LIES_METERS;
+  if (hasHitGround(jet, groundHeight)) {
+    position.y = groundHeight(position.x, position.z) + LIES_METERS;
     velocity.set(0, RISES_METERS_PER_SECOND, 0);
   }
 

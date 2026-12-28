@@ -20,6 +20,7 @@
     "@aeronautic/controls": "1.0.0-beta.1",
     "@aeronautic/core": "1.0.0-beta.1",
     "@aeronautic/countermeasures": "1.0.0-beta.1",
+    "@aeronautic/damage": "1.0.0-beta.0",
     "@aeronautic/lights": "1.0.0-beta.1",
     "@aeronautic/wing-vapor": "1.0.0-beta.1",
     "@earthkit/clouds": "0.1.0-beta.7",

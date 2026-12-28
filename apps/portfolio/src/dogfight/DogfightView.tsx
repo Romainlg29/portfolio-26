@@ -26,7 +26,7 @@ import { amounts } from "./scene/amounts";
 import { createDogfightRenderer } from "./scene/createDogfightRenderer";
 import { Theatre } from "./replay/Theatre";
 import { KeepsUp } from "./scene/KeepsUp";
-import { LooseWings } from "./scene/LooseWings";
+import { LooseParts } from "./scene/LooseParts";
 import { OutsideJet } from "./scene/OutsideJet";
 import { PilotJet } from "./scene/PilotJet";
 import { SeatCursor } from "./seat/SeatCursor";
@@ -87,7 +87,7 @@ const Jets: FC<{
     <PilotJet dogfight={dogfight} theatre={theatre} display={display} />
     <OutsideJet combat={dogfight.combat} theatre={theatre} who="foe" />
     <OutsideJet combat={dogfight.combat} theatre={theatre} who="own" />
-    <LooseWings theatre={theatre} />
+    <LooseParts theatre={theatre} />
   </>
 );
 

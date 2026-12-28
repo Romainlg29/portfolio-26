@@ -1,4 +1,4 @@
-import type { Mesh, Object3D } from "three";
+import type { Material, Mesh, Object3D } from "three";
 import { SheerMaterial } from "./SheerMaterial";
 
 /** Which of the jet's insides can be seen. */
@@ -6,6 +6,13 @@ export type Openings = {
   isInCockpit: boolean;
   isCanopyOpen: boolean;
   isBayOpen: boolean;
+};
+
+/** A jet in flight, seen from outside. */
+export const SHUT: Openings = {
+  isInCockpit: false,
+  isCanopyOpen: false,
+  isBayOpen: false,
 };
 
 /** Where a part is, as far as seeing it goes. */
@@ -59,6 +66,11 @@ export const isHiddenByDefault = (node: Object3D): boolean =>
 /** The canopy's glass outside, and the one the pilot sees from the inside. */
 const OUTER_GLASS = "Canopy_Glass_Gold";
 const INNER_GLASS = "Canopy_Glass_Inner";
+
+/** Whether it is the glass that is out of sight under a shut canopy. */
+export const isInnerGlass = ({ name }: Material): boolean =>
+  name === INNER_GLASS;
+
 /** Dark, and still showing the seat and the coaming of what stands in. */
 const SHUT_COVER = 0.75;
 const SHUT_SHEEN = 0.012;
@@ -83,7 +95,7 @@ export const showParts = (model: Object3D, openings: Openings): void => {
       if (isCockpitSeen) material.cover();
       else material.cover(SHUT_COVER, SHUT_SHEEN);
     }
-    if (material.name === INNER_GLASS) {
+    if (isInnerGlass(material)) {
       if (openings.isInCockpit) material.cover();
       else material.cover(RAISED_COVER, RAISED_SHEEN);
       node.visible = isCockpitSeen;

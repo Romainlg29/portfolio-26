@@ -95,11 +95,26 @@ describe("a replay", () => {
     expect(replay.missiles.size).toBe(0);
   });
 
+  it("goes on with what is left of the jet, as it falls behind", () => {
+    const replay = new Replay(record(5), listener, overSea);
+
+    replay.start({ own: false, foe: true });
+    while (replay.secondsFromEnd < 0.1) replay.advance(FRAME);
+
+    const { y } = replay.foe.position;
+
+    while (replay.secondsFromEnd < 5) replay.advance(FRAME);
+    expect(replay.foe.position.y).toBeLessThan(y - 50);
+    expect(replay.foe.velocity.length()).toBeLessThan(SPEED);
+    // Whoever flies on was 400 m behind, and catches up with it
+    expect(replay.own.position.z - replay.foe.position.z).toBeLessThan(300);
+  });
+
   it("begins anew once it is over", () => {
     const replay = new Replay(record(5), listener, overSea);
 
     replay.start({ own: true, foe: false });
-    for (let i = 0; i < 60 * 15; i += 1) replay.advance(FRAME);
+    for (let i = 0; i < 60 * 19; i += 1) replay.advance(FRAME);
 
     expect(listener.onCut).toHaveBeenCalledTimes(2);
     expect(replay.own.isSeen).toBe(true);
