@@ -254,8 +254,12 @@ const limiterRows = (
 const RESTED_STAMINA = 0.95;
 
 /** Last in its column, for no other row to move as it comes and goes. */
-const staminaRows = ({ stamina }: Combat["own"]): readonly string[] =>
-  stamina < RESTED_STAMINA ? [`STAMINA ${Math.round(stamina * 100)}%`] : [];
+export const staminaRows = ({
+  stamina,
+}: Pick<Combat["own"], "stamina">): readonly string[] =>
+  stamina < RESTED_STAMINA
+    ? [`STAMINA ${Math.round(Math.max(stamina, 0) * 100)}%`]
+    : [];
 
 const paintNumbers = (
   scope: Scope,
