@@ -9,8 +9,9 @@ use combat::bot::{Bot, Skill};
 use combat::drone::Drone;
 use combat::fight::{Ending, Event, Fight, Side};
 use combat::ground::Ground;
-use combat::jet::{Burden, CLEAN_MASS_KILOGRAMS, Controls, Jet};
+use combat::jet::{Burden, Controls, Jet, Surfaces};
 use combat::loadout::{Loadout, LoadoutRequest};
+use combat::recording::Recording;
 use combat::view::View;
 use glam::{Quat, Vec3};
 use serde::Serialize;
@@ -39,6 +40,11 @@ struct Numbers {
     airframe: [f32; PARTS],
     /// And each system, in the order of `System::ALL`
     systems: [f32; SYSTEMS],
+    /// Elevons as they pitch and as they roll, split rudders, air brake
+    surfaces: [f32; 4],
+    fuel_kilograms: f32,
+    /// 1 while the pilot has it off, else 0
+    is_limiter_off: f32,
 }
 
 impl Numbers {
@@ -56,6 +62,8 @@ impl Numbers {
             angle_of_attack_radians: self.angle_of_attack_radians,
             load_factor: self.load_factor,
             airframe: Airframe(self.airframe, self.systems),
+            surfaces: Surfaces::from_array(self.surfaces),
+            fuel_kilograms: self.fuel_kilograms,
         }
     }
 
@@ -67,12 +75,16 @@ impl Numbers {
         self.throttle = jet.throttle;
         self.load_factor = jet.load_factor;
         self.angle_of_attack_radians = jet.angle_of_attack_radians;
+        self.surfaces = jet.surfaces.to_array();
+        self.fuel_kilograms = jet.fuel_kilograms;
     }
 
     fn controls(&self, is_firing: bool) -> Controls {
         let [pitch, roll, yaw, throttle, airbrake] = self.controls;
 
-        Controls { pitch, roll, yaw, throttle, airbrake, is_firing }.within_reach()
+        let is_limiter_off = self.is_limiter_off > 0.0;
+
+        Controls { pitch, roll, yaw, throttle, airbrake, is_firing, is_limiter_off }.within_reach()
     }
 
     fn burden(&self) -> Burden {
@@ -109,7 +121,7 @@ struct End {
 impl Training {
     fn new(loadout: Loadout, skill: Skill, battle: Battle, seed: u64) -> Self {
         Self {
-            fight: Fight::of(battle, [loadout, Loadout::default()], seed),
+            fight: Fight::of(battle, [loadout, Loadout::default()], seed).recorded(),
             foe: Some(Foe::Bot(Bot::new(Side::Two, skill, seed.wrapping_add(1)))),
         }
     }
@@ -122,7 +134,7 @@ impl Training {
             _ => Some(Foe::Bot(Bot::bandit(Side::Two, seed.wrapping_add(1)))),
         };
 
-        Self { fight: Fight::range(loadout, foe.is_some(), seed), foe }
+        Self { fight: Fight::range(loadout, foe.is_some(), seed).recorded(), foe }
     }
 
     fn step(&mut self) {
@@ -150,6 +162,9 @@ struct Page {
     numbers: Box<Numbers>,
     text: Box<[u8; TEXT_BYTES]>,
     training: Option<Training>,
+    /// The bytes of a recording, on their way in or out
+    file: Vec<u8>,
+    recording: Option<Recording>,
 }
 
 impl Page {
@@ -160,6 +175,16 @@ impl Page {
             .and_then(|text| serde_json::from_slice::<LoadoutRequest>(text).ok())
             .and_then(|request| request.try_into().ok())
             .unwrap_or_default()
+    }
+
+    /// Returns the length of what it wrote, and 0 if there was nothing to say.
+    fn write(&mut self, report: Option<&Report>) -> usize {
+        let mut room = &mut self.text[..];
+
+        match report.map(|report| serde_json::to_writer(&mut room, report)) {
+            Some(Ok(())) => TEXT_BYTES - room.len(),
+            _ => 0,
+        }
     }
 }
 
@@ -172,6 +197,8 @@ thread_local! {
         }),
         text: Box::new([0; TEXT_BYTES]),
         training: None,
+        file: Vec::new(),
+        recording: None,
     });
 }
 
@@ -215,10 +242,10 @@ extern "C" fn ground_height(x: f32, z: f32) -> f32 {
 #[unsafe(no_mangle)]
 extern "C" fn hang(bytes: usize) {
     with_page(|page| {
-        let loadout = page.read_loadout(bytes);
+        let burden = page.read_loadout(bytes).burden();
 
-        page.numbers.mass_kilograms = CLEAN_MASS_KILOGRAMS + loadout.mass_kilograms();
-        page.numbers.drag_area_square_meters = loadout.drag_area_square_meters();
+        page.numbers.mass_kilograms = burden.mass_kilograms;
+        page.numbers.drag_area_square_meters = burden.drag_area_square_meters;
     });
 }
 
@@ -312,16 +339,70 @@ extern "C" fn step() {
 /// Writes what the pilot knows of the fight in the text. Returns its length.
 #[unsafe(no_mangle)]
 extern "C" fn report() -> usize {
-    with_page(|Page { text, training, .. }| {
-        let Some(training) = training else {
-            return 0;
-        };
-        let mut room = &mut text[..];
+    with_page(|page| {
+        let report = page.training.as_mut().map(Training::report);
 
-        match serde_json::to_writer(&mut room, &training.report()) {
-            Ok(()) => TEXT_BYTES - room.len(),
-            Err(_) => 0,
-        }
+        page.write(report.as_ref())
+    })
+}
+
+/// Puts the training flight so far in the file. Returns how many bytes it is.
+#[unsafe(no_mangle)]
+extern "C" fn record() -> usize {
+    with_page(|page| {
+        page.file =
+            page.training.as_ref().and_then(|training| training.fight.recording()).unwrap_or_default();
+
+        page.file.len()
+    })
+}
+
+/// Where the file is, until the next that is put there.
+#[unsafe(no_mangle)]
+extern "C" fn file() -> *const u8 {
+    with_page(|page| page.file.as_ptr())
+}
+
+/// Makes a file of so many bytes, for the page to fill.
+#[unsafe(no_mangle)]
+extern "C" fn make_file(bytes: usize) -> *mut u8 {
+    with_page(|page| {
+        page.file = vec![0; bytes];
+
+        page.file.as_mut_ptr()
+    })
+}
+
+/// Opens the recording in the file, which it lets go of. Returns how many frames it
+/// has: none if it is no recording.
+#[unsafe(no_mangle)]
+extern "C" fn open_recording() -> usize {
+    with_page(|page| {
+        page.recording = Recording::read(&std::mem::take(&mut page.file));
+
+        page.recording.as_ref().map_or(0, Recording::frames)
+    })
+}
+
+/// Writes one frame of the open recording in the text, as `report` does for a fight.
+#[unsafe(no_mangle)]
+extern "C" fn show_frame(frame: usize, is_side_two: bool) -> usize {
+    with_page(|page| {
+        let side = if is_side_two { Side::Two } else { Side::One };
+        let report = page.recording.as_ref().and_then(|recording| frame_of(recording, frame, side));
+
+        page.write(report.as_ref())
+    })
+}
+
+fn frame_of(recording: &Recording, frame: usize, side: Side) -> Option<Report> {
+    let is_last = frame + 1 == recording.frames();
+    let end = recording.header.ending.filter(|_| is_last);
+
+    Some(Report {
+        view: recording.view(frame, side)?,
+        events: recording.events_at(frame),
+        end: end.map(|ending| End { winner: recording.header.winner, ending }),
     })
 }
 
@@ -360,6 +441,10 @@ mod tests {
                     numbers.attitude = jet.motion.attitude.to_array();
                     numbers.rates = jet.rates.to_array();
                     numbers.throttle = jet.motion.throttle;
+                    numbers.load_factor = jet.load_factor;
+                    numbers.angle_of_attack_radians = jet.angle_of_attack_radians;
+                    numbers.surfaces = jet.motion.surfaces.to_array();
+                    numbers.fuel_kilograms = jet.fuel_kilograms;
                 });
                 // The countdown is over once it moves
                 is_flying = jet.motion.throttle != 0.8;
@@ -414,5 +499,36 @@ mod tests {
             assert!(report.view.missiles.is_empty() && report.view.you.health == 100.0, "drill {drill}");
             assert!(report.view.foe.is_none_or(|foe| !foe.is_firing));
         }
+    }
+
+    #[test]
+    fn shows_a_training_flight_again() {
+        train(0, 2, 5.0, 1);
+        be_ready();
+
+        for _ in 0..60 * 20 {
+            step();
+        }
+
+        let bytes = record();
+        assert!(bytes > 1000);
+        let flown =
+            with_page(|page| page.training.as_ref().unwrap().fight.view(Side::One).you.motion.position);
+
+        // As the page takes a copy, and hands it in again another day
+        let copy = with_page(|page| page.file.clone());
+        make_file(bytes);
+        with_page(|page| page.file.copy_from_slice(&copy));
+        let frames = open_recording();
+        assert!(frames > 60);
+        assert!(show_frame(0, false) > 0 && show_frame(frames - 1, true) > 0);
+        assert_eq!(show_frame(frames, false), 0);
+
+        let shown =
+            with_page(|page| frame_of(page.recording.as_ref().unwrap(), frames - 1, Side::One).unwrap());
+        assert!(shown.view.you.motion.position.distance(flown) < 60.0);
+
+        make_file(8);
+        assert_eq!(open_recording(), 0, "zeros are no recording");
     }
 }

@@ -647,6 +647,7 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 | Flares                          | Left trigger, or X                                       |
 | Menu                            | Y, then either hand points and its trigger presses       |
 | Sit straight before the display | Right stick pressed                                      |
+| Angle limiter off and on        | Left stick pressed                                       |
 
 - A headset draws by WebGL (`drawsByWebGL`) and in the low tier: its browser has
   had WebXR for WebGL for years, and for WebGPU only just.

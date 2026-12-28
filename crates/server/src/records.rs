@@ -8,7 +8,7 @@ use rusqlite::{Connection, ErrorCode, OptionalExtension, Row, Transaction, param
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::path::Path;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub type PilotId = i64;
@@ -51,9 +51,30 @@ const TABLES: &str = "
         id INTEGER PRIMARY KEY CHECK (id = 1),
         pkcs8 BLOB NOT NULL
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS flights (
+        -- Also the name of the file with its recording
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        mode TEXT NOT NULL,
+        -- None for a bot, and for a pilot who has been forgotten
+        one INTEGER REFERENCES pilots (id) ON DELETE SET NULL,
+        two INTEGER REFERENCES pilots (id) ON DELETE SET NULL,
+        one_callsign TEXT NOT NULL,
+        two_callsign TEXT NOT NULL,
+        -- How it went for the first of the two
+        score TEXT NOT NULL,
+        -- None for a fight that was cut short
+        ending TEXT,
+        seconds INTEGER NOT NULL,
+        bytes INTEGER NOT NULL,
+        is_uploaded INTEGER NOT NULL,
+        ended_at INTEGER NOT NULL
+    ) STRICT;
     CREATE INDEX IF NOT EXISTS pilots_by_standing ON pilots (rating - 2 * deviation) WHERE fought_at IS NOT NULL;
     CREATE INDEX IF NOT EXISTS fights_of_one ON fights (one, id);
     CREATE INDEX IF NOT EXISTS fights_of_two ON fights (two, id);
+    CREATE INDEX IF NOT EXISTS flights_of_one ON flights (one, id);
+    CREATE INDEX IF NOT EXISTS flights_of_two ON flights (two, id);
+    CREATE INDEX IF NOT EXISTS uploaded_flights ON flights (bytes) WHERE is_uploaded = 1;
 ";
 const PILOT: &str = "id, callsign, rating, deviation, volatility, wins, draws, losses, fought_at";
 /// Pages of 4 KB the file may ever have: 256 MB.
@@ -151,9 +172,13 @@ pub struct RankedResult {
 }
 
 #[derive(Clone)]
-pub struct Records(Arc<Mutex<Connection>>);
+pub struct Records {
+    connection: Arc<Mutex<Connection>>,
+    /// The folder with the recordings of flights
+    flights: Arc<Path>,
+}
 
-fn unix_seconds() -> i64 {
+pub fn unix_seconds() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs() as i64)
 }
 
@@ -162,31 +187,42 @@ fn hash(token: &str) -> String {
 }
 
 /// An enum as it is written on the wire, for a column of text.
-fn name(value: impl Serialize) -> String {
+pub fn name(value: impl Serialize) -> String {
     match serde_json::to_value(value) {
         Ok(serde_json::Value::String(name)) => name,
         other => unreachable!("only enums without fields have a name: {other:?}"),
     }
 }
 
+/// How it went for one of the two, by how it went for the first.
+pub fn seen_by(is_first: bool, score: String) -> String {
+    match (is_first, score.as_str()) {
+        (false, "won") => "lost".into(),
+        (false, "lost") => "won".into(),
+        _ => score,
+    }
+}
+
 impl Records {
     pub fn open(path: &Path) -> std::result::Result<Self, Box<dyn std::error::Error>> {
-        if let Some(folder) = path.parent() {
-            std::fs::create_dir_all(folder)?;
-        }
+        let folder = path.parent().unwrap_or(Path::new(""));
+        std::fs::create_dir_all(folder)?;
 
         let connection = Connection::open(path)?;
         connection.pragma_update(None, "journal_mode", "WAL")?;
 
-        Ok(Self::prepare(connection)?)
+        Ok(Self::prepare(connection, &folder.join("flights"))?)
     }
 
+    /// Its flights still go to a folder, which is only there once the first is kept.
     #[cfg(test)]
     pub fn in_memory() -> Self {
-        Self::prepare(Connection::open_in_memory().unwrap()).unwrap()
+        let flights = std::env::temp_dir().join(format!("portfolio-flights-{:032x}", rand::random::<u128>()));
+
+        Self::prepare(Connection::open_in_memory().unwrap(), &flights).unwrap()
     }
 
-    fn prepare(connection: Connection) -> Result<Self> {
+    fn prepare(connection: Connection, flights: &Path) -> Result<Self> {
         connection.query_row(&format!("PRAGMA max_page_count = {LARGEST}"), [], |_| Ok(()))?;
         connection.pragma_update(None, "foreign_keys", true)?;
         // Nothing but its own folder may be written to
@@ -194,19 +230,25 @@ impl Records {
         connection.execute_batch(TABLES)?;
         add_frequency(&connection)?;
 
-        Ok(Self(Arc::new(Mutex::new(connection))))
+        Ok(Self { connection: Arc::new(Mutex::new(connection)), flights: flights.into() })
+    }
+
+    pub fn flights(&self) -> &Path {
+        &self.flights
+    }
+
+    /// Whatever a panic interrupted has been rolled back.
+    pub fn connection(&self) -> MutexGuard<'_, Connection> {
+        self.connection.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     /// Asks the file on a thread that may wait for a disk.
-    async fn ask<T: Send + 'static>(
+    pub async fn ask<T: Send + 'static>(
         &self,
         act: impl FnOnce(&mut Connection) -> rusqlite::Result<T> + Send + 'static,
     ) -> Result<T> {
-        let records = self.0.clone();
-        let answer = tokio::task::spawn_blocking(move || {
-            // Whatever a panic interrupted has been rolled back
-            act(&mut records.lock().unwrap_or_else(|poisoned| poisoned.into_inner()))
-        });
+        let records = self.clone();
+        let answer = tokio::task::spawn_blocking(move || act(&mut records.connection()));
 
         Ok(answer.await.expect("no question to the records panics")?)
     }
@@ -278,17 +320,9 @@ impl Records {
             connection
                 .prepare_cached(question)?
                 .query_map(params![id, RECENT_FIGHTS], |row| {
-                    let score: String = row.get(1)?;
-                    let is_first: bool = row.get(6)?;
-                    let score = match (is_first, score.as_str()) {
-                        (false, "won") => "lost".into(),
-                        (false, "lost") => "won".into(),
-                        _ => score,
-                    };
-
                     Ok(PastFight {
                         opponent: row.get(0)?,
-                        score,
+                        score: seen_by(row.get(6)?, row.get(1)?),
                         ending: row.get(2)?,
                         seconds: row.get(3)?,
                         rating_change: row.get(4)?,
@@ -314,7 +348,7 @@ impl Records {
 
     /// The key that signs notices: the one given, unless there is one.
     pub fn push_key(&self, new: &[u8]) -> Result<Vec<u8>> {
-        let connection = self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let connection = self.connection();
         connection.execute("INSERT OR IGNORE INTO push_key (id, pkcs8) VALUES (1, ?1)", [new])?;
 
         Ok(connection.query_row("SELECT pkcs8 FROM push_key", [], |row| row.get(0))?)
@@ -566,9 +600,9 @@ mod tests {
                 DEFAULT 0) STRICT; INSERT INTO subscribers (endpoint) VALUES ('one')",
             )
             .unwrap();
-        let records = Records::prepare(connection).unwrap();
+        let records = Records::prepare(connection, Path::new("nowhere")).unwrap();
         let question = "SELECT frequency FROM subscribers";
-        let kept: String = records.0.lock().unwrap().query_row(question, [], |row| row.get(0)).unwrap();
+        let kept: String = records.connection().query_row(question, [], |row| row.get(0)).unwrap();
         assert_eq!(kept, "hourly");
     }
 

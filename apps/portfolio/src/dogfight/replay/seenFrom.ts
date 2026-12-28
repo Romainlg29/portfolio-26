@@ -1,0 +1,20 @@
+import type { FightEvent, Side } from "../net/messages";
+
+const otherOf = (side: Side): Side => (side === "one" ? "two" : "one");
+
+/**
+ * Tells an event as if the visitor had flown on another side. What listens to
+ * a fight knows the side of the last one only, and a flight that is shown again
+ * can have been flown on the other.
+ */
+export const seenFrom = (
+  event: FightEvent,
+  flown: Side,
+  known: Side,
+): FightEvent => {
+  if (flown === known) return event;
+  if (event.type === "hit") return { ...event, on: otherOf(event.on) };
+  if ("by" in event) return { ...event, by: otherOf(event.by) };
+
+  return event;
+};

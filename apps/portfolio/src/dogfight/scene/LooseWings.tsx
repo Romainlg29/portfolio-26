@@ -1,7 +1,7 @@
 import { useInstance } from "@aeronautic/core/react";
 import { useQuality } from "@/quality";
 import { useFrame } from "@react-three/fiber";
-import { type FC, use } from "react";
+import { type FC, use, useEffect } from "react";
 import { Group, type Object3D } from "three";
 import type { ShownFight, ShownJet } from "../combat/ShownFight";
 import { isLost } from "../combat/parts";
@@ -45,6 +45,14 @@ class Loose extends Group {
     }
   }
 
+  /** What fell is not of the moment that is shown next. */
+  forget(): void {
+    for (const watched of this._watched) {
+      watched.loose.vanish();
+      watched.wasThere = null;
+    }
+  }
+
   /** @hot */
   protected _watch(watched: Watched, jet: ShownJet): void {
     const { wing, loose, wasThere } = watched;
@@ -69,6 +77,10 @@ export const LooseWings: FC<{ theatre: Theatre }> = ({ theatre }) => {
   const { scene } = use(loadOutsideJet(finestJetLevel));
   const loose = useInstance(() => new Loose(scene), [scene]);
 
+  useEffect(
+    () => theatre.listen({ onCut: () => loose.forget() }),
+    [theatre, loose],
+  );
   useFrame(() => loose.follow(theatre.shown, theatre.passedSeconds), AT_ONCE);
 
   return <primitive object={loose} />;

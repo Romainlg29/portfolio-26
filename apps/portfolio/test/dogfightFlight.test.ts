@@ -136,6 +136,49 @@ describe("the visitor's own jet", () => {
   });
 });
 
+describe("the angle limiter", () => {
+  /** The furthest angle of a full pull, in degrees, and how the fight has it. */
+  const pull = (isLimiterOff: boolean) => {
+    const { combat, views, step } = createFight(6);
+    // It has to be slow for it: any faster, the load is still held at 9 g
+    const read = (demand: Demand): void => {
+      demand.pitch = 1;
+      demand.lever = -1;
+    };
+    let most = 0;
+
+    combat.input.add({ read, release: () => {}, dispose: () => {} });
+    if (isLimiterOff) combat.act("toggleLimiter");
+    for (let i = 0; i < 500; i += 1) {
+      step();
+      most = Math.max(most, combat.own.angleOfAttackRadians);
+    }
+
+    return { degrees: (most * 180) / Math.PI, combat, you: views.at(-1)!.you };
+  };
+
+  it("holds the nose near the wing's stall until it is switched off", () => {
+    expect(pull(false).degrees).toBeLessThan(30);
+    expect(pull(true).degrees).toBeGreaterThan(45);
+  });
+
+  it("burns the fuel ahead of the server, by the same rules", () => {
+    const { combat, you } = pull(true);
+
+    expect(you.fuelKilograms).toBeLessThan(3000);
+    expect(combat.own.fuelKilograms).toBeLessThan(you.fuelKilograms);
+    // Some steps of full reheat, and no more
+    expect(you.fuelKilograms - combat.own.fuelKilograms).toBeLessThan(5);
+  });
+
+  it("is on again for the next fight", () => {
+    const { combat } = pull(true);
+
+    combat.input.release();
+    expect(combat.input.controls.isLimiterOff).toBe(false);
+  });
+});
+
 describe("a fight before the merge", () => {
   it("lets the gun go only once the jets have passed each other", () => {
     const { combat, step } = createFight(0);

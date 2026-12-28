@@ -4,6 +4,8 @@ import type { Scope, Spot } from "./Scope";
 
 const KNOTS = 1.943_84;
 const FEET = 3.280_84;
+/** Two minutes of dry thrust and little more: time to end it. */
+const LOW_FUEL_KILOGRAMS = 500;
 /** The air of `crates/combat/src/air.rs`. */
 const TROPOPAUSE_METERS = 11_000;
 
@@ -114,14 +116,35 @@ export const columnOffset = ({ width, height, scale }: Scope): number =>
     height * 0.365 - 37 * scale,
   );
 
-const paintNumbers = (scope: Scope, { own, input }: Combat): void => {
+/** The lever, the fuel, and whether the angle limiter is off. */
+const paintEngines = (
+  scope: Scope,
+  { own, input }: Combat,
+  x: number,
+): void => {
+  const { throttle, airbrake, isLimiterOff } = input.controls;
+  const power = throttle > 1 ? "AB" : `${Math.round(throttle * 100)}%`;
+
+  scope.text(airbrake > 0 ? "BRAKE" : `THR ${power}`, {
+    x,
+    y: scope.rowY(4),
+  });
+  scope.text(
+    `FUEL ${Math.round(own.fuelKilograms / 10) * 10}`,
+    { x, y: scope.rowY(5) },
+    { ink: own.fuelKilograms < LOW_FUEL_KILOGRAMS ? "threat" : "green" },
+  );
+  if (isLimiterOff) {
+    scope.text("LIMITER OFF", { x, y: scope.rowY(6) }, { ink: "threat" });
+  }
+};
+
+const paintNumbers = (scope: Scope, combat: Combat): void => {
+  const { own } = combat;
   const { middleX, boxY, scale } = scope;
   const offset = columnOffset(scope);
   const x = middleX - offset;
   const speed = own.velocity.length();
-  const { throttle } = input.controls;
-  const isInReheat = throttle > 1;
-  const power = isInReheat ? "AB" : `${Math.round(throttle * 100)}%`;
   const box = { width: 74 * scale, height: 26 * scale };
 
   for (const [value, edge] of [
@@ -162,10 +185,7 @@ const paintNumbers = (scope: Scope, { own, input }: Combat): void => {
     x: column,
     y: scope.rowY(3),
   });
-  scope.text(input.controls.airbrake > 0 ? "BRAKE" : `THR ${power}`, {
-    x: column,
-    y: scope.rowY(4),
-  });
+  paintEngines(scope, combat, column);
   scope.text(
     headingDegrees(),
     { x: middleX, y: 46 * scale },

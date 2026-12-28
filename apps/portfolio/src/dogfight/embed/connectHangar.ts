@@ -7,6 +7,7 @@ import {
 import { parseSaved, useLoadout } from "@/jet/hardpoints/useLoadout";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
+import { useFlightReplay } from "../replay/useFlightReplay";
 import { askWhenAble, giveUpHeld } from "./askWhenAble";
 import { useEmbed } from "./useEmbed";
 
@@ -25,7 +26,8 @@ const readStatus = (): FrameStatus => {
 
   return {
     isReady,
-    stage,
+    // A flight that is shown again is to be seen as a fight is
+    stage: useFlightReplay.getState().flight === null ? stage : "fight",
     isOnline,
     queueSeconds: queue?.seconds ?? null,
     inviteCode,
@@ -54,7 +56,11 @@ const reportStatus = (signal: AbortSignal): void => {
     if (!isAsked) queueMicrotask(report);
     isAsked = true;
   };
-  const stops = [useDogfight.subscribe(ask), useEmbed.subscribe(ask)];
+  const stops = [
+    useDogfight.subscribe(ask),
+    useEmbed.subscribe(ask),
+    useFlightReplay.subscribe(ask),
+  ];
 
   signal.addEventListener("abort", () => {
     for (const stop of stops) stop();

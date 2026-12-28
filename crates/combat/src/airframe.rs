@@ -433,6 +433,16 @@ impl Airframe {
         FINLESS_YAW + (1.0 - FINLESS_YAW) * self.of_system(System::Fin)
     }
 
+    /// How much of the fin is gone.
+    pub fn fin_loss(&self) -> f32 {
+        1.0 - self.of_system(System::Fin)
+    }
+
+    /// Of what turns a whole jet about its right, its up and its back, what is left.
+    pub fn turning_shares(&self) -> Vec3 {
+        Vec3::new(self.pitch_share(), self.yaw_share() * self.authority(), self.roll_share())
+    }
+
     /// Of its thrust, what one engine still has.
     pub fn thrust_share(&self, engine: Part) -> f32 {
         if self.has_lost(engine) { 0.0 } else { 1.0 - HOLED_THRUST_LOSS * (1.0 - self.of(engine)) }

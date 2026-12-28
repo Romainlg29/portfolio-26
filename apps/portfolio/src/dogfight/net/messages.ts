@@ -10,7 +10,18 @@ const motion = {
   velocity: vector,
   attitude: z.tuple([z.number(), z.number(), z.number(), z.number()]),
   throttle: z.number(),
+  /**
+   * Elevons as they pitch and as they roll, split rudders, air brake: nose up,
+   * right wing down and nose right are positive. An older server has none
+   */
+  surfaces: z._default(
+    z.tuple([z.number(), z.number(), z.number(), z.number()]),
+    [0, 0, 0, 0],
+  ),
 };
+
+/** What a jet takes off with, where the server does not say. */
+const FULL_FUEL_KILOGRAMS = 3000;
 
 const missileKind = z.enum(["aam_long_range", "aam_short_range"]);
 const side = z.enum(["one", "two"]);
@@ -52,13 +63,13 @@ const ownJet = z.object({
   rates: vector,
   loadFactor: z.number(),
   angleOfAttackRadians: z.number(),
+  /** What is left in its tanks */
+  fuelKilograms: z._default(z.number(), FULL_FUEL_KILOGRAMS),
   /** The number of the last controls that went into it */
   acknowledged: z.number(),
   health: z.number(),
   airframe,
   damage,
-  /** What is left in its tanks. An older server does not tell */
-  fuelKilograms: z.optional(z.number()),
   rounds: z.number(),
   /** Flares, against what goes by heat */
   decoys: z.number(),
@@ -201,6 +212,8 @@ const event = z.discriminatedUnion("type", [
 ]);
 
 const pilot = z.object({
+  /** Their flights are asked for by it. An older server does not say it */
+  id: z.optional(z.number()),
   callsign: z.string(),
   rating: z.number(),
   deviation: z.number(),
@@ -330,6 +343,7 @@ export type PilotMessage =
       throttle: number;
       airbrake: number;
       isFiring: boolean;
+      isLimiterOff: boolean;
     }
   | {
       type:

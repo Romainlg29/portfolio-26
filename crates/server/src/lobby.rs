@@ -18,6 +18,7 @@ use std::net::IpAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
+use tokio::sync::watch;
 use tokio::time::{Instant, MissedTickBehavior, interval};
 
 /// No letters or digits that look like another.
@@ -53,6 +54,8 @@ struct Inner {
     arms: Arms,
     /// Counts connections and fights, so that each has a number of its own
     numbers: AtomicU64,
+    /// True once the server stops
+    is_closed: watch::Sender<bool>,
 }
 
 #[derive(Clone)]
@@ -104,6 +107,7 @@ impl Lobby {
             notices,
             arms: Arms::default(),
             numbers: AtomicU64::new(1),
+            is_closed: watch::Sender::new(false),
         }))
     }
 
@@ -115,7 +119,7 @@ impl Lobby {
     }
 
     fn new_fight(&self, battle: Battle, loadouts: [Loadout; 2]) -> Fight {
-        Fight::of(battle, loadouts, rand::random()).with_arms(self.0.arms.clone())
+        Fight::of(battle, loadouts, rand::random()).with_arms(self.0.arms.clone()).recorded()
     }
 
     pub fn records(&self) -> &Records {
@@ -398,9 +402,16 @@ impl Lobby {
         }
     }
 
-    /// Tells everybody that the server stops.
+    /// Tells everybody that the server stops, and the fights to keep what was flown.
     pub fn close(&self) {
+        self.0.is_closed.send_replace(true);
         self.hall().lines.values().for_each(|line| line.direct(Directive::Close(ToPilot::Closing)));
+    }
+
+    /// Waits until the server stops.
+    pub async fn closed(&self) {
+        // It only fails without a lobby, and this is one
+        let _ = self.0.is_closed.subscribe().wait_for(|is_closed| *is_closed).await;
     }
 }
 

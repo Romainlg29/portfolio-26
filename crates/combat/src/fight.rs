@@ -5,17 +5,18 @@ use crate::arms::Arms;
 use crate::battle::{Battle, Terms};
 use crate::ground::Ground;
 use crate::gun::{self, Round};
-use crate::jet::{Burden, CLEAN_MASS_KILOGRAMS, Controls, Jet};
+use crate::jet::{Controls, Jet};
 use crate::loadout::{Hardpoint, Loadout, MissileKind};
 use crate::missile::{Decoy, Fate, Missile, Traits};
 use crate::picture::{Picture, picture};
 use crate::random::Random;
+use crate::recording::{Input, Recorder, numbers_of};
 use crate::sensors::{Seen, Sight, is_within, look};
 use crate::tanks::Tanks;
-use crate::view::rounded_vector;
+use crate::view::{read_vector, rounded_vector};
 use glam::{Quat, Vec3};
 use libm::hypotf;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 mod range;
 
@@ -24,9 +25,8 @@ pub const STEP_SECONDS: f32 = 1.0 / STEPS_PER_SECOND as f32;
 
 /// How far from the middle the arena of a dogfight reaches, and how high any does.
 pub const ARENA_METERS: f32 = 12_000.0;
-pub const CEILING_METERS: f32 = 12_000.0;
 /// How long a jet may stay outside.
-pub const MOST_SECONDS_OUTSIDE: f32 = 10.0;
+pub const MOST_SECONDS_OUTSIDE: f32 = 30.0;
 /// How long a page may take to load before the fight begins without it.
 const MOST_SECONDS_WAITING: f32 = 25.0;
 const COUNTDOWN_SECONDS: f32 = 4.0;
@@ -56,7 +56,7 @@ const PASS_METERS: f32 = 2_000.0;
 /// Two jets this near have run into each other.
 const COLLISION_METERS: f32 = 10.0;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Side {
     One,
@@ -97,7 +97,7 @@ pub struct Outcome {
     pub ending: Ending,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Ending {
     ShotDown,
@@ -110,7 +110,7 @@ pub enum Ending {
     Forfeited,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Weapon {
     Gun,
@@ -129,7 +129,7 @@ impl From<MissileKind> for Weapon {
 
 /// Something that happens at once, for sounds and flashes. Each side only hears of
 /// what it could know.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Event {
     Launched {
@@ -150,7 +150,7 @@ pub enum Event {
         /// What the whole jet feels of it
         damage: f32,
         /// Where on the jet, in its own frame
-        #[serde(serialize_with = "rounded_vector")]
+        #[serde(serialize_with = "rounded_vector", deserialize_with = "read_vector")]
         place: Vec3,
     },
     /// A missile is no more, whether it hit or not
@@ -194,6 +194,11 @@ pub(crate) struct Combatant {
     release: Option<(MissileKind, Hardpoint, f32)>,
 }
 
+/// Inside, and in the tanks under its wings.
+fn fuel_of(loadout: &Loadout, terms: &Terms) -> f32 {
+    terms.fuel_kilograms + loadout.fuel_kilograms()
+}
+
 impl Combatant {
     fn new(side: Side, loadout: Loadout, terms: &Terms) -> Self {
         // Nose to nose, one flying north and one flying south
@@ -213,7 +218,10 @@ impl Combatant {
         };
 
         Self {
-            jet: Jet::new(position, attitude, terms.start_speed),
+            jet: Jet {
+                fuel_kilograms: fuel_of(&loadout, terms),
+                ..Jet::new(position, attitude, terms.start_speed)
+            },
             controls: Controls { throttle: 0.8, ..Controls::default() },
             acknowledged: 0,
             loadout,
@@ -238,14 +246,6 @@ impl Combatant {
         }
     }
 
-    fn burden(&self) -> Burden {
-        Burden {
-            mass_kilograms: CLEAN_MASS_KILOGRAMS + self.loadout.mass_kilograms()
-                - self.tanks.lost_kilograms(),
-            drag_area_square_meters: self.loadout.drag_area_square_meters(),
-        }
-    }
-
     pub fn is_bay_open(&self) -> bool {
         self.bay_open_seconds > 0.0
     }
@@ -255,9 +255,7 @@ impl Combatant {
     }
 
     fn is_outside(&self, arena_meters: f32) -> bool {
-        let Vec3 { x, y, z } = self.jet.position;
-
-        hypotf(x, z) > arena_meters || y > CEILING_METERS
+        hypotf(self.jet.position.x, self.jet.position.z) > arena_meters
     }
 
     /// Takes a hit, which may light what it broke.
@@ -266,9 +264,21 @@ impl Combatant {
         self.weaken(hull_damage);
     }
 
+    /// Lets go of what hung from a wing, and of the fuel in it.
+    fn lose_store(&mut self, hardpoint: Hardpoint, internal_kilograms: f32) {
+        let held = self.loadout.fuel_kilograms();
+        self.loadout.lose(hardpoint);
+
+        // These are emptied first, and evenly
+        if held > 0.0 {
+            let left_outside = (self.jet.fuel_kilograms - internal_kilograms).clamp(0.0, held);
+            self.jet.fuel_kilograms -= left_outside * (1.0 - self.loadout.fuel_kilograms() / held);
+        }
+    }
+
     /// What leaks and burns goes on, whatever else happens.
     fn smoulder(&mut self, random: &mut Random) {
-        let damage = self.tanks.step(&mut self.jet.airframe, self.jet.throttle, random, STEP_SECONDS);
+        let damage = self.tanks.step(&mut self.jet, random, STEP_SECONDS);
 
         self.weaken(damage);
     }
@@ -316,6 +326,8 @@ pub struct Fight {
     events: [Vec<Event>; 2],
     /// Set where one flies to get skill, and not against anyone
     range: Option<range::Range>,
+    seed: u64,
+    recorder: Option<Recorder>,
     /// What its guns and missiles are like
     arms: Arms,
 }
@@ -343,11 +355,14 @@ impl Fight {
             ground: Ground::get(),
             events: Default::default(),
             range: None,
+            seed,
+            recorder: None,
             arms: Arms::default(),
         }
     }
 
-    /// With other guns and missiles than most fights have.
+    /// With other guns and missiles than most fights have. A recording has to know of them
+    /// from the start.
     pub fn with_arms(mut self, arms: Arms) -> Self {
         self.arms = arms;
 
@@ -356,6 +371,57 @@ impl Fight {
 
     pub fn arms(&self) -> &Arms {
         &self.arms
+    }
+
+    /// Keeps all of it, from here on: to be asked for before anything else happens.
+    pub fn recorded(mut self) -> Self {
+        let loadouts = self.combatants.each_ref().map(|combatant| combatant.loadout.clone());
+        let range_has_targets = self.range.as_ref().map(range::Range::has_targets);
+        let mut recorder =
+            Recorder::new(self.battle, self.seed, loadouts, self.is_fire_held, range_has_targets);
+        recorder.set_arms(&self.arms);
+        self.recorder = Some(recorder);
+
+        self
+    }
+
+    /// The bytes of the fight so far, for `Recording::read`, if it is recorded.
+    pub fn recording(&self) -> Option<Vec<u8>> {
+        self.recorder.as_ref().map(|recorder| recorder.to_bytes(self.steps, self.outcome()))
+    }
+
+    fn note(&mut self, side: Side, input: Input) {
+        if let Some(recorder) = &mut self.recorder {
+            recorder.note(self.steps, side, input);
+        }
+    }
+
+    /// Does again what a recording has.
+    pub(crate) fn put_in(&mut self, side: Side, input: Input) {
+        match input {
+            Input::Ready => self.be_ready(side),
+            Input::Control { number, controls } => self.control(side, number, controls),
+            Input::LetGo => self.let_go(side),
+            Input::SwitchWeapon => self.switch_weapon(side),
+            Input::Launch => self.launch(side),
+            Input::ReleaseDecoy => self.release_decoy(side),
+            Input::ReleaseChaff => self.release_chaff(side),
+            Input::SwitchRadar => self.switch_radar(side),
+            Input::Forfeit => self.forfeit(side),
+        }
+    }
+
+    /// A frame of the recording, if there is one.
+    fn film(&mut self) {
+        let Some(mut recorder) = self.recorder.take() else { return };
+        let jets = Side::BOTH.map(|side| {
+            let is_there = side == Side::One || self.has_target();
+            let combatant = &self.combatants[side as usize];
+
+            numbers_of(combatant, recorder.initial(side), self.is_firing(side), is_there)
+        });
+        recorder.watch(self.steps, jets, &self.missiles, self.outcome());
+        self.recorder = Some(recorder);
     }
 
     /// A dogfight holds fire until the merge: the first time that the jets pass each
@@ -401,18 +467,22 @@ impl Fight {
 
     /// The page can show the fight.
     pub fn be_ready(&mut self, side: Side) {
+        self.note(side, Input::Ready);
         self.combatants[side as usize].is_ready = true;
     }
 
     /// What a pilot holds from now on. `number` counts up, and comes back in the view.
     pub fn control(&mut self, side: Side, number: u32, controls: Controls) {
+        let controls = controls.within_reach();
+        self.note(side, Input::Control { number, controls });
         let combatant = &mut self.combatants[side as usize];
-        combatant.controls = controls.within_reach();
+        combatant.controls = controls;
         combatant.acknowledged = number;
     }
 
     /// Lets go of stick and trigger, for a pilot who is away.
     pub fn let_go(&mut self, side: Side) {
+        self.note(side, Input::LetGo);
         let combatant = &mut self.combatants[side as usize];
         combatant.controls =
             Controls { throttle: combatant.controls.throttle.min(1.0), ..Controls::default() };
@@ -420,6 +490,7 @@ impl Fight {
 
     /// Changes over to the other kind of missile.
     pub fn switch_weapon(&mut self, side: Side) {
+        self.note(side, Input::SwitchWeapon);
         let combatant = &mut self.combatants[side as usize];
         combatant.weapon = combatant.weapon.other();
         combatant.lock = 0.0;
@@ -427,6 +498,7 @@ impl Fight {
 
     /// Launches the chosen missile, once it is locked.
     pub fn launch(&mut self, side: Side) {
+        self.note(side, Input::Launch);
         let may_fire = self.is_live() && !self.is_fire_held;
         let combatant = &mut self.combatants[side as usize];
 
@@ -475,6 +547,7 @@ impl Fight {
 
     /// Lets a flare go, against what flies by heat.
     pub fn release_decoy(&mut self, side: Side) {
+        self.note(side, Input::ReleaseDecoy);
         let is_live = self.is_live();
         let combatant = &mut self.combatants[side as usize];
 
@@ -494,6 +567,7 @@ impl Fight {
 
     /// Lets a bundle of chaff go, against radars and what they guide.
     pub fn release_chaff(&mut self, side: Side) {
+        self.note(side, Input::ReleaseChaff);
         let is_live = self.is_live();
         let combatant = &mut self.combatants[side as usize];
 
@@ -522,12 +596,14 @@ impl Fight {
 
     /// Has the radar fall silent, or send again.
     pub fn switch_radar(&mut self, side: Side) {
+        self.note(side, Input::SwitchRadar);
         let combatant = &mut self.combatants[side as usize];
         combatant.is_radar_on = !combatant.is_radar_on;
     }
 
     /// Ends the fight for the other one.
     pub fn forfeit(&mut self, side: Side) {
+        self.note(side, Input::Forfeit);
         if self.outcome().is_none() {
             self.phase = Phase::Over(Outcome { winner: Some(side.other()), ending: Ending::Forfeited });
         }
@@ -540,6 +616,7 @@ impl Fight {
 
     /// Tells whoever does something, and the other one if they can see it.
     fn tell_of(&mut self, side: Side, event: Event) {
+        self.hear(event);
         self.events[side as usize].push(event);
 
         if self.combatants[side.other() as usize].sight.eyes {
@@ -548,10 +625,19 @@ impl Fight {
     }
 
     fn tell_both(&mut self, event: Event) {
+        self.hear(event);
         self.events.iter_mut().for_each(|events| events.push(event));
     }
 
+    fn hear(&mut self, event: Event) {
+        if let Some(recorder) = &mut self.recorder {
+            recorder.hear(self.steps, event);
+        }
+    }
+
     pub fn step(&mut self) {
+        let mut has_flown = false;
+
         match self.phase {
             Phase::Over(_) => return,
             Phase::Waiting { seconds } => {
@@ -571,6 +657,8 @@ impl Fight {
                 };
             }
             Phase::Live { seconds_left } => {
+                has_flown = true;
+
                 if self.range.is_none() {
                     self.phase = Phase::Live { seconds_left: (seconds_left - STEP_SECONDS).max(0.0) };
                 }
@@ -585,13 +673,17 @@ impl Fight {
         }
 
         self.steps += 1;
+
+        if has_flown {
+            self.film();
+        }
     }
 
     fn fly(&mut self) {
         let arena_meters = self.battle.terms().arena_meters;
 
         for combatant in &mut self.combatants {
-            let burden = combatant.burden();
+            let burden = combatant.loadout.burden();
             combatant.jet.step(&combatant.controls, &burden, STEP_SECONDS);
             combatant.smoulder(&mut self.random);
             combatant.rest(STEP_SECONDS);
@@ -728,6 +820,7 @@ impl Fight {
 
     fn hit(&mut self, on: Side, weapon: Weapon, before: &Airframe, strike: Strike) {
         let Strike { place, hull_damage: damage } = strike;
+        let internal_kilograms = self.battle.terms().fuel_kilograms;
         let combatant = &mut self.combatants[on as usize];
         combatant.suffer(before, damage, &mut self.random);
         let airframe = combatant.jet.airframe;
@@ -737,7 +830,7 @@ impl Fight {
             [(Part::LeftWing, Hardpoint::LeftWing2), (Part::RightWing, Hardpoint::RightWing2)]
         {
             if airframe.has_lost(wing) {
-                combatant.loadout.lose(hardpoint);
+                combatant.lose_store(hardpoint, internal_kilograms);
             }
         }
 
@@ -953,11 +1046,12 @@ mod tests {
     #[test]
     fn what_leaks_makes_the_jet_lighter() {
         let mut fight = live();
-        let full = fight.combatants[0].burden().mass_kilograms;
         fight.combatants[0].jet.airframe.wear_system(System::BodyTank, 0.8);
         run(&mut fight, 5.0);
-        let lost = full - fight.combatants[0].burden().mass_kilograms;
-        assert!((90.0..110.0).contains(&lost), "{lost}");
+        // Both burned the same
+        let [one, two] = fight.combatants.each_ref().map(|combatant| combatant.jet.fuel_kilograms);
+        assert!((90.0..110.0).contains(&(two - one)), "{one} {two}");
+        assert_eq!(f64::from(one).round(), f64::from(fight.view(Side::One).you.fuel_kilograms).round());
         assert_eq!(fight.combatants[0].health, FULL_HEALTH, "a leak alone breaks nothing");
     }
 

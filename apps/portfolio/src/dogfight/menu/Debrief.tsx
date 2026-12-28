@@ -2,6 +2,8 @@ import { type FC, useCallback } from "react";
 import type { Dogfight } from "../combat/Dogfight";
 import { isPlayground, useDogfight } from "../combat/useDogfight";
 import type { Ended } from "../net/messages";
+import { useJustFlown } from "./useJustFlown";
+import { WatchKey } from "./WatchKey";
 import { describeDowned, ENDINGS, PLAYGROUND_TITLE, TITLES } from "./endings";
 
 /** How it ended, and in the playground how many targets it brought down. */
@@ -37,6 +39,7 @@ export const Debrief: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
   }, [dogfight, wish]);
   const isReplaying = useDogfight((state) => state.isReplaying);
   const leave = useCallback(() => dogfight.returnToLobby(), [dogfight]);
+  const flown = useJustFlown(dogfight);
 
   if (!result) return null;
 
@@ -67,6 +70,11 @@ export const Debrief: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
         <button type="button" className="key" onClick={leave}>
           Back
         </button>
+        {flown && (
+          <WatchKey dogfight={dogfight} flight={flown}>
+            Watch the whole flight
+          </WatchKey>
+        )}
       </div>
       {isReplaying && <p className="replay">The last seconds again</p>}
     </main>

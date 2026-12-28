@@ -44,6 +44,11 @@ export const commandRows: readonly CommandRow[] = [
     name: "Look ahead, as a double click",
     controller: "",
   },
+  {
+    command: "toggleLimiter",
+    name: "Angle limiter off and on",
+    controller: "Back or select",
+  },
   { command: "openMenu", name: "Menu, as Escape", controller: "Start" },
 ];
 
