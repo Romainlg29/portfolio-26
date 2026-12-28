@@ -4,7 +4,7 @@ use crate::air::{GRAVITY, density, speed_of_sound};
 use crate::fight::Side;
 use crate::ground::Ground;
 use crate::jet::Jet;
-use crate::loadout::{Hardpoint, MissileKind};
+use crate::loadout::{MissileKind, Station};
 use crate::random::Random;
 use crate::sensors::{is_in_notch, is_within};
 use glam::Vec3;
@@ -198,14 +198,21 @@ pub enum Fate {
 }
 
 impl Missile {
-    pub fn launch(id: u32, kind: MissileKind, by: Side, jet: &Jet, from: Hardpoint, traits: &Traits) -> Self {
+    pub fn launch(
+        id: u32,
+        kind: MissileKind,
+        by: Side,
+        jet: &Jet,
+        from: impl Into<Station>,
+        traits: &Traits,
+    ) -> Self {
         let down = jet.attitude * Vec3::NEG_Y;
 
         Self {
             id,
             kind,
             by,
-            position: jet.position + jet.attitude * from.place(),
+            position: jet.position + jet.attitude * from.into().place(),
             velocity: jet.velocity + down * EJECTED_METERS_PER_SECOND,
             is_drawn_off: false,
             is_guided: true,
@@ -355,10 +362,11 @@ fn closest_pass(from: Vec3, to: Vec3, meters: f32) -> Option<Vec3> {
 mod tests {
     use super::*;
     use crate::jet::{Burden, Controls};
+    use crate::loadout::Hardpoint;
     use glam::Quat;
 
     const STEP: f32 = 1.0 / 60.0;
-    const CLEAN: Burden = Burden { mass_kilograms: 19_000.0, drag_area_square_meters: 0.0 };
+    const CLEAN: Burden = Burden { mass_kilograms: 16_000.0, drag_area_square_meters: 0.0 };
 
     fn kind_traits(kind: MissileKind) -> &'static Traits {
         match kind {

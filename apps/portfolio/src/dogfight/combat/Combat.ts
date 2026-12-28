@@ -1,8 +1,8 @@
-import { Vector3 } from "three";
+import { Vector3, Vector4 } from "three";
 import { type Ahead, Follower } from "../flight/Follower";
 import { OwnJet, STEP_SECONDS } from "../flight/OwnJet";
 import type { Rules } from "../flight/Rules";
-import type { Action, PilotInput } from "../input/PilotInput";
+import type { JetAction, PilotInput } from "../input/PilotInput";
 import type { Line } from "../net/Line";
 import type {
   FightEvent,
@@ -28,6 +28,10 @@ export type FlyingMissile = {
   /** Whether it leaves smoke */
   isBurning: boolean;
 };
+
+/** The other one's surfaces are told of twenty times a second, and move on between. */
+const SURFACES_SECONDS = 0.05;
+const seenSurfaces = new Vector4();
 
 const WHO = ["own", "foe"] as const;
 
@@ -164,13 +168,17 @@ export class Combat {
     }
   }
 
-  act(action: Exclude<Action, "openMenu">): void {
+  act(action: JetAction | "switchRadar"): void {
     if (action === "lookAtFoe") {
       this.head.isOnFoe = !this.head.isOnFoe;
       this.head.center();
     } else if (action === "centerLook") {
       this.head.isOnFoe = false;
       this.head.center();
+    } else if (action === "toggleLimiter") {
+      const { controls } = this.input;
+
+      controls.isLimiterOff = !controls.isLimiterOff;
     } else if (action !== "launch" || !this.input.isSafe) {
       this._line.send({ type: action });
     }
@@ -212,6 +220,7 @@ export class Combat {
       seconds,
     );
     this._present();
+    this._moveSurfaces(seconds);
   }
 
   /**
@@ -243,6 +252,7 @@ export class Combat {
     shownOwn.isFiring = this.isGunFiring;
     shownOwn.loadFactor = own.loadFactor;
     shownOwn.throttle = own.throttle;
+    if (view) shownOwn.wingStores = view.you.stores;
     shownFoe.isSeen = Boolean(view?.foe);
     if (!view?.foe) return;
 
@@ -254,6 +264,19 @@ export class Combat {
     shownFoe.throttle = view.foe.throttle;
     shownFoe.isBayOpen = view.foe.isBayOpen;
     shownFoe.wingStores = view.foe.wingStores;
+  }
+
+  /** @hot */
+  protected _moveSurfaces(seconds: number): void {
+    const { view, own, shown } = this;
+
+    shown.own.surfaces.copy(own.surfaces);
+    if (!view?.foe) return;
+
+    shown.foe.surfaces.lerp(
+      seenSurfaces.fromArray(view.foe.surfaces),
+      1 - Math.exp(-seconds / SURFACES_SECONDS),
+    );
   }
 
   /** @hot */
@@ -331,7 +354,8 @@ export class Combat {
 
   /** Has the jet fly with what is left under its wings. */
   protected _hang(assignment: Loadout["assignment"]): void {
-    const stores = Object.keys(assignment).join(" ");
+    // A rack that lets one go still hangs there, and says so in its name
+    const stores = Object.entries(assignment).join(" ");
 
     if (stores === this._stores || !this._loadout) return;
 

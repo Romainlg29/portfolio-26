@@ -1,5 +1,5 @@
-import type { Assignment, StoreKind } from "../hardpoints";
-import type { Track } from "../sensors";
+import type { StoreKind } from "../hardpoints";
+import type { Emitter, Sighting, Track } from "../sensors";
 
 /** How the jet flies, as its instruments read it. */
 export type Flown = {
@@ -14,7 +14,8 @@ export type Flown = {
 
 /** What the jet has left to use. */
 export type Arms = {
-  stores: Assignment;
+  /** By hardpoint, as `readLoad` reads it: a rack is emptied one by one */
+  stores: Readonly<Record<string, string>>;
   weapon: StoreKind;
   rounds: number;
   flares: number;
@@ -35,6 +36,7 @@ export type SeatAction =
   | "releaseFlares"
   | "releaseChaff"
   | "switchRadar"
+  | "toggleLimiter"
   | "giveUp";
 
 /** One light of the caution panel: a warning asks for something at once. */
@@ -51,6 +53,14 @@ export type FlyingSeat = {
   readFlown: () => Readonly<Flown>;
   /** What the sensors have now, the nearest first */
   readTracks: () => readonly Track[];
+  /** What is known by its direction only */
+  readSightings: () => readonly Sighting[];
+  /** The radars that the jet hears */
+  readEmitters: () => readonly Emitter[];
+  /** The track the radar stays on */
+  readLockedId: () => string | null;
+  /** How far off the nose the radar sees, each way */
+  readRadarReach: () => number;
   readArms: () => Readonly<Arms>;
   readRadar: () => RadarMode;
   act: (action: SeatAction) => void;
@@ -63,6 +73,11 @@ export type FlyingSeat = {
    * @returns Whether it is out now
    */
   toggleBrake: () => boolean;
+  readFuelKilograms: () => number;
+  /** Whether the stick may take the wings past the angle they stall at */
+  readIsLimiterOff: () => boolean;
+  /** The seconds left to turn back into the fight, or null inside of it */
+  readSecondsToTurnBack: () => number | null;
   /** What the sensors aboard warn of, the most urgent first */
   readCautions: () => readonly FlightCaution[];
 };

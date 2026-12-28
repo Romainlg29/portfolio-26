@@ -114,14 +114,23 @@ export const columnOffset = ({ width, height, scale }: Scope): number =>
     height * 0.365 - 37 * scale,
   );
 
-const paintNumbers = (scope: Scope, { own, input }: Combat): void => {
+/** The lever: the seat shows the fuel and the limiter. */
+const paintLever = (scope: Scope, { input }: Combat, x: number): void => {
+  const { throttle, airbrake } = input.controls;
+  const power = throttle > 1 ? "AB" : `${Math.round(throttle * 100)}%`;
+
+  scope.text(airbrake > 0 ? "BRAKE" : `THR ${power}`, {
+    x,
+    y: scope.rowY(4),
+  });
+};
+
+const paintNumbers = (scope: Scope, combat: Combat): void => {
+  const { own } = combat;
   const { middleX, boxY, scale } = scope;
   const offset = columnOffset(scope);
   const x = middleX - offset;
   const speed = own.velocity.length();
-  const { throttle } = input.controls;
-  const isInReheat = throttle > 1;
-  const power = isInReheat ? "AB" : `${Math.round(throttle * 100)}%`;
   const box = { width: 74 * scale, height: 26 * scale };
 
   for (const [value, edge] of [
@@ -162,10 +171,7 @@ const paintNumbers = (scope: Scope, { own, input }: Combat): void => {
     x: column,
     y: scope.rowY(3),
   });
-  scope.text(input.controls.airbrake > 0 ? "BRAKE" : `THR ${power}`, {
-    x: column,
-    y: scope.rowY(4),
-  });
+  paintLever(scope, combat, column);
   scope.text(
     headingDegrees(),
     { x: middleX, y: 46 * scale },

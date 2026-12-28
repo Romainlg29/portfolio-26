@@ -1,8 +1,8 @@
 import type { Painter } from "@/consoles";
 import {
-  carriedBy,
+  countLeft,
   type HardpointId,
-  type StoreKind,
+  readLoad,
   storeOf,
 } from "../../hardpoints";
 import { type Arms, flyingSeat } from "../seat";
@@ -17,35 +17,42 @@ const ARM: Box = { x: 582, y: BODY_TOP, width: 118, height: 54 };
 const NEXT: Box = { x: 582, y: BODY_TOP + 60, width: 118, height: 44 };
 const LOCK: Box = { x: 372, y: 176, width: 328, height: 10 };
 
+/** What hangs at a hardpoint, and how much of a rack is left. */
+const nameOf = (load: ReturnType<typeof readLoad>): string => {
+  if (!load) return "–";
+
+  const { shortName } = storeOf(load.kind);
+
+  return load.count > 1 ? `${shortName}×${load.left}` : shortName;
+};
+
 const paintPlace = (
   painter: Painter,
   { stores, weapon }: Readonly<Arms>,
   id: HardpointId,
   box: Box,
 ): void => {
-  const kind = stores[id];
-  const isChosen = kind === weapon;
+  const load = readLoad(stores[id] ?? "");
+  const isLoaded = load !== undefined && load.left > 0;
+  const isChosen = isLoaded && load.kind === weapon;
   const middle = box.x + box.width / 2;
 
   if (isChosen) painter.fillBox(box, "faint");
-  painter.outline(box, isChosen ? "bright" : kind ? "body" : "line");
+  painter.outline(box, isChosen ? "bright" : isLoaded ? "body" : "line");
   painter.text(`${id.at(0)!.toUpperCase()}${id.at(-1)}`, middle, box.y + 14, {
     ...LABEL,
     align: "center",
   });
-  painter.text(kind ? storeOf(kind).shortName : "–", middle, box.y + 34, {
+  painter.text(nameOf(load), middle, box.y + 34, {
     size: 13,
     isMono: true,
     align: "center",
-    shade: isChosen ? "bright" : kind ? "body" : "dim",
+    shade: isChosen ? "bright" : isLoaded ? "body" : "dim",
   });
 };
 
-const countOf = ({ stores }: Readonly<Arms>, kind: StoreKind): number =>
-  carriedBy(stores).filter((store) => store.kind === kind).length;
-
 const paintArms = (painter: Painter, arms: Readonly<Arms>): void => {
-  const { weapon, rounds, flares, chaff, lockShare, isBayOpen } = arms;
+  const { stores, weapon, rounds, flares, chaff, lockShare, isBayOpen } = arms;
 
   for (const [row, ids] of ROWS.entries()) {
     for (const [column, id] of ids.entries()) {
@@ -62,7 +69,7 @@ const paintArms = (painter: Painter, arms: Readonly<Arms>): void => {
     LINES,
     [
       ["Weapon", storeOf(weapon).shortName],
-      ["Left", `${countOf(arms, weapon)}`],
+      ["Left", `${countLeft(stores, weapon)}`],
       ["Gun", `${rounds} rounds`],
       ["Flares", `${flares}`],
       ["Chaff", `${chaff}`],

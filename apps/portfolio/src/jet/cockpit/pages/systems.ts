@@ -5,6 +5,7 @@ import {
   toCelsius,
   useEngines,
 } from "../../engines";
+import { FULL_FUEL_KILOGRAMS, inFuelKilograms } from "../../fuel";
 import { onOrOff, readAuxiliary, readStatus } from "../../power";
 import { isOnWheels } from "../../sensors";
 import { flight, useJetSettings } from "../../settings";
@@ -16,8 +17,15 @@ import { readTrim } from "../trim";
 import { isOn, say, useCockpit } from "../useCockpit";
 import { BODY_TOP, type Column, LABEL, paintGauge, paintLines } from "./lines";
 
-/** Fuel for the flight there may be one day. */
-const FUEL = { label: "FUEL", value: "5 940 KG", share: 0.72 } as const;
+const fuelGauge = () => {
+  const kilograms = flyingSeat()?.readFuelKilograms() ?? FULL_FUEL_KILOGRAMS;
+
+  return {
+    label: "FUEL",
+    value: `${inFuelKilograms(kilograms)} KG`,
+    share: Math.min(Math.max(kilograms / FULL_FUEL_KILOGRAMS, 0), 1),
+  };
+};
 
 export const canopyTile = (box: Box): Tile => {
   const { isCanopyOpen } = useJetSettings.getState();
@@ -53,12 +61,17 @@ const gearTile = (box: Box): Tile => ({
   id: "gear",
   spoken: isOnWheels()
     ? "Landing gear, down, weight on wheels"
-    : "Landing gear, down",
+    : "Landing gear, up",
   box,
   text: "GEAR",
-  value: isOnWheels() ? "ON WHEELS" : "DOWN",
-  isOn: true,
-  activate: () => say("Gear locked down: weight on wheels"),
+  value: isOnWheels() ? "ON WHEELS" : "UP",
+  isOn: isOnWheels(),
+  activate: () =>
+    say(
+      isOnWheels()
+        ? "Gear locked down: weight on wheels"
+        : "Gear: up and locked in a fight",
+    ),
 });
 
 /** How fast each fan turns, and how hot what the hotter sends out is. */
@@ -85,8 +98,7 @@ export const paintGauges = (painter: Painter, column: Column): void => {
     share: Math.min(flight.values.throttle / MAXIMUM_THROTTLE, 1),
   };
 
-  // A fight burns none yet
-  if (isOnWheels()) paintGauge(painter, column, BODY_TOP + 6, FUEL);
+  paintGauge(painter, column, BODY_TOP + 6, fuelGauge());
   paintGauge(painter, column, BODY_TOP + 30, lever);
   paintGauge(painter, column, BODY_TOP + 54, engineGauge());
 };

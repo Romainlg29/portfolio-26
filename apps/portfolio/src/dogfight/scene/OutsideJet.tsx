@@ -3,7 +3,9 @@ import type { WingVapor } from "@aeronautic/wing-vapor";
 import {
   AirframeAirbrakes,
   Airframe,
+  AirframeDragRudders,
   AirframeElevons,
+  AirframeEngine,
   AirframeLeadingEdgeFlaps,
   useAirframe,
 } from "@aeronautic/controls/react";
@@ -11,6 +13,7 @@ import { useFrame } from "@react-three/fiber";
 import {
   type FC,
   use,
+  useCallback,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -37,6 +40,7 @@ import { loadOutsideJet } from "./breakableJet";
 import { Flares } from "./Flares";
 import { HighTrails } from "./HighTrails";
 import { AT_ONCE } from "./frames";
+import { NOZZLES } from "./nozzles";
 import { OtherStores } from "./OtherStores";
 import { Reheat } from "./Reheat";
 import { ShownWings } from "./ShownWings";
@@ -106,6 +110,37 @@ const writeThrottles = (
   }
 };
 
+type Throttles = { throttles: readonly number[] };
+
+/**
+ * An engine's nozzle, which opens by what is left of its thrust and swings as
+ * the flight computer has it. Its flame hangs from it, and swings along.
+ */
+const Nozzle: FC<Throttles & { engine: (typeof ENGINES)[number] }> = ({
+  engine,
+  throttles,
+}) => {
+  const throttle = useCallback(
+    () => throttles[ENGINES.indexOf(engine)]!,
+    [engine, throttles],
+  );
+
+  return <AirframeEngine {...NOZZLES[engine]} throttle={throttle} />;
+};
+
+/** All that the flight computer moves. */
+const FlightControls: FC<Throttles> = ({ throttles }) => (
+  <>
+    <AirframeElevons />
+    <AirframeLeadingEdgeFlaps />
+    <AirframeAirbrakes />
+    <AirframeDragRudders />
+    {ENGINES.map((engine) => (
+      <Nozzle key={engine} engine={engine} throttles={throttles} />
+    ))}
+  </>
+);
+
 /** The vapour is that of both wings, and would hang where one is gone. */
 const hasWings = (airframe: Parts): boolean =>
   !isLost(airframe, "leftWing") && !isLost(airframe, "rightWing");
@@ -172,9 +207,7 @@ export const OutsideJet: FC<OutsideJetProps> = ({ combat, theatre, who }) => {
       <group ref={group} visible={false}>
         <Airframe object={object} animations={model.animations} flight={flight}>
           <primitive object={object} />
-          <AirframeElevons />
-          <AirframeLeadingEdgeFlaps />
-          <AirframeAirbrakes />
+          <FlightControls throttles={throttles} />
           <Outside theatre={theatre} who={who} />
           <ShownWings fight={theatre} who={who} />
           <Reheat ref={flames} flight={flight} throttles={throttles} />

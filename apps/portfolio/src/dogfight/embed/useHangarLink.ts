@@ -18,19 +18,13 @@ const takeWish = () => {
   return wish;
 };
 
-/** White as the day out of the hangar's doors, then the picture. */
-const useArrival = (isReady: boolean): void => {
+/** Tells the styles what the hangar shows of this page. */
+const useViewMark = (): void => {
   const view = useEmbed((state) => state.view);
 
   useEffect(() => {
-    if (!isEmbedded) return;
-
-    const { dataset } = document.documentElement;
-
-    dataset.deck = view;
-    if (view === "flight") dataset.arriving = isReady ? "seen" : "";
-    else delete dataset.arriving;
-  }, [view, isReady]);
+    if (isEmbedded) document.documentElement.dataset.deck = view;
+  }, [view]);
 };
 
 /** What this page has to do with the hangar it was asked from. */
@@ -39,7 +33,7 @@ export const useHangarLink = (dogfight: Dogfight, isReady: boolean): void => {
     useEmbed.setState({ isReady });
   }, [isReady]);
 
-  useArrival(isReady);
+  useViewMark();
 
   useEffect(() => {
     if (isEmbedded) return connectHangar(dogfight);

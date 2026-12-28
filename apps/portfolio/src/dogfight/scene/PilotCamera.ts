@@ -85,8 +85,11 @@ export class PilotCamera {
 
     const whole = camera.aspect < 1 ? TALL_DEGREES : WIDE_DEGREES;
 
-    this._zoom += (head.zoom - this._zoom) * Math.min(seconds * ZOOM_RATE, 1);
-    if (Math.abs(head.zoom - this._zoom) < 0.001) this._zoom = head.zoom;
+    this._zoom +=
+      (head.closeness - this._zoom) * Math.min(seconds * ZOOM_RATE, 1);
+    if (Math.abs(head.closeness - this._zoom) < 0.001) {
+      this._zoom = head.closeness;
+    }
 
     const degrees = whole / this._zoom;
 

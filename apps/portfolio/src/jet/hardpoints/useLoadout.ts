@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import { type Assignment, assign, readAssignment } from "./assignment";
 import type { HardpointId } from "./hardpoints";
+import type { LoadId } from "./loads";
 import { presetNamed } from "./presets";
-import type { StoreKind } from "./storeKinds";
 
 const STORAGE_KEY = "jet-loadout";
 const FIRST_PRESET = "air";
@@ -10,8 +10,8 @@ const FIRST_PRESET = "air";
 type Saved = { assignment: Assignment; arePylonsFitted: boolean };
 
 type LoadoutState = Saved & {
-  /** Hangs a store on a hardpoint, or takes it off with null */
-  assign: (id: HardpointId, kind: StoreKind | null) => void;
+  /** Hangs a load on a hardpoint, or takes it off with null */
+  assign: (id: HardpointId, load: LoadId | null) => void;
   /** Hangs a whole preset, and takes the empty pylons off */
   load: (presetId: string) => void;
   togglePylons: () => void;
@@ -65,8 +65,8 @@ const save = ({ assignment, arePylonsFitted }: Saved): void => {
 /** What the jet carries, hardpoint by hardpoint, kept between visits. */
 export const useLoadout = create<LoadoutState>()((set) => ({
   ...readSaved(),
-  assign: (id, kind) =>
-    set(({ assignment }) => ({ assignment: assign(assignment, id, kind) })),
+  assign: (id, load) =>
+    set(({ assignment }) => ({ assignment: assign(assignment, id, load) })),
   load: (presetId) =>
     set({
       assignment: presetNamed(presetId).assignment,

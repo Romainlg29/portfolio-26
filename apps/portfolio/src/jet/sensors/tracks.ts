@@ -1,18 +1,35 @@
 import { type AirPicture, type Contact, traitsOf } from "./contacts";
 
-/** What sees a track: the jet's own three, and what its wingmen tell. */
-export type SensorName = "radar" | "infrared" | "warning" | "link";
+/**
+ * What sees a track: the jet's own, what its wingmen tell, the cameras all
+ * round it and the pilot's eyes.
+ */
+export type SensorName =
+  | "radar"
+  | "infrared"
+  | "warning"
+  | "link"
+  | "das"
+  | "eyes";
 
-export const SENSORS: readonly {
-  name: SensorName;
-  letter: string;
-  spoken: string;
-}[] = [
+type Sensor = { name: SensorName; letter: string; spoken: string };
+
+export const SENSORS: readonly Sensor[] = [
   { name: "radar", letter: "R", spoken: "radar" },
   { name: "infrared", letter: "I", spoken: "infrared" },
   { name: "warning", letter: "W", spoken: "warning receiver" },
   { name: "link", letter: "L", spoken: "data link" },
 ];
+
+/** What there is in a fight, where nobody else is there to tell of anything. */
+export const FLYING_SENSORS: readonly Sensor[] = [
+  { name: "radar", letter: "R", spoken: "radar" },
+  { name: "infrared", letter: "I", spoken: "infrared" },
+  { name: "das", letter: "D", spoken: "cameras all round" },
+  { name: "eyes", letter: "E", spoken: "eyes" },
+];
+
+type SeenBy = Readonly<Partial<Record<SensorName, boolean>>>;
 
 /** A contact as the jet's sensors have it, from the jet. */
 export type Track = Contact & {
@@ -22,7 +39,26 @@ export type Track = Contact & {
   rangeMeters: number;
   /** How fast it comes nearer */
   closureMetersPerSecond: number;
-  seenBy: Readonly<Record<SensorName, boolean>>;
+  seenBy: SeenBy;
+  /** Since anything last saw it: where it is now is a guess from then on */
+  ageSeconds?: number;
+};
+
+/** What is known to be there by its direction, and not how far it is. */
+export type Sighting = Pick<Contact, "id" | "kind" | "allegiance"> & {
+  bearingDegrees: number;
+  elevationDegrees: number;
+  seenBy: SeenBy;
+  ageSeconds: number;
+  /** Of a missile, whether its motor still pushes it */
+  isBurning: boolean;
+};
+
+/** A radar that is heard: what it does, from where, and how loud, 0 to 1. */
+export type Emitter = {
+  use: "search" | "track" | "launch";
+  bearingDegrees: number;
+  strength: number;
 };
 
 /** How far off the nose the radar's face is swept, each way. */
@@ -57,7 +93,7 @@ const UNSEEN = {
   infrared: false,
   warning: false,
   link: false,
-} as const;
+} as const satisfies SeenBy;
 
 /** A contact as a track, with who has it. */
 export const trackOf = (contact: Contact, seenBy: Track["seenBy"]): Track => ({
@@ -102,7 +138,7 @@ export const observe = (
         },
       };
     })
-    .filter(({ seenBy }) => SENSORS.some(({ name }) => seenBy[name]))
+    .filter(({ seenBy }) => SENSORS.some(({ name }) => seenBy[name] === true))
     .toSorted((left, right) => left.rangeMeters - right.rangeMeters);
 
 /** Reads a picture through the sensors at a time. */

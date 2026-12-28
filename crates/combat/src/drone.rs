@@ -93,7 +93,7 @@ fn fly(own: &Motion, Circle { center, turn }: Circle) -> Controls {
         yaw: 0.0,
         throttle: (0.6 + (SPEED - speed) * 0.04).clamp(0.0, MAXIMUM_THROTTLE),
         airbrake: ((speed - SPEED - 20.0) / 30.0).clamp(0.0, 1.0),
-        is_firing: false,
+        ..Controls::default()
     }
 }
 

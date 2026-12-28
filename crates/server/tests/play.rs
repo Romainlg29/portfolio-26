@@ -1,4 +1,7 @@
 //! Pilots over real sockets, against a server that only lacks a disk.
+use combat::bot::{Bot, Skill};
+use combat::fight::{Fight, Side};
+use combat::recording::Recording;
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use server::api;
@@ -61,16 +64,53 @@ impl Server {
         pilot
     }
 
-    async fn get(&self, path: &str) -> String {
+    /// The head and the body of the answer. `request` is its first line without the
+    /// version, and `headers` more of them, each with its line's end.
+    async fn ask(&self, request: &str, headers: &str, body: &[u8]) -> (String, Vec<u8>) {
         let mut stream = TcpStream::connect(self.address).await.unwrap();
-        let request = format!(
-            "GET {path} HTTP/1.1\r\nHost: combat\r\nOrigin: https://site.example\r\nConnection: close\r\n\r\n"
+        let head = format!(
+            "{request} HTTP/1.1\r\nHost: combat\r\nConnection: close\r\nContent-Length: {}\r\n{headers}\r\n",
+            body.len()
         );
-        stream.write_all(request.as_bytes()).await.unwrap();
-        let mut answer = String::new();
-        stream.read_to_string(&mut answer).await.unwrap();
+        stream.write_all(head.as_bytes()).await.unwrap();
+        stream.write_all(body).await.unwrap();
+        let mut answer = Vec::new();
+        stream.read_to_end(&mut answer).await.unwrap();
+        let end = answer.windows(4).position(|bytes| bytes == b"\r\n\r\n").unwrap();
 
-        answer
+        (String::from_utf8(answer[..end].to_vec()).unwrap(), answer[end + 4..].to_vec())
+    }
+
+    async fn get(&self, path: &str) -> String {
+        let (head, body) = self.ask(&format!("GET {path}"), "Origin: https://site.example\r\n", b"").await;
+
+        format!("{head}\r\n\r\n{}", String::from_utf8(body).unwrap())
+    }
+
+    /// The status, and what is said with it.
+    async fn upload(&self, token: &str, opponent: &str, body: &[u8]) -> (u16, Vec<u8>) {
+        let headers = format!("Origin: https://site.example\r\nAuthorization: Bearer {token}\r\n");
+        let (head, body) = self.ask(&format!("POST /v1/flights?opponent={opponent}"), &headers, body).await;
+        assert!(head.contains("access-control-allow-origin: https://site.example"), "{head}");
+
+        (head.split(' ').nth(1).unwrap().parse().unwrap(), body)
+    }
+
+    /// The flights of a pilot, once there are any: they are kept after the last word.
+    async fn flights_of(&self, pilot: i64) -> Value {
+        let wait = async {
+            loop {
+                let flights = self.read(&format!("/v1/pilots/{pilot}/flights")).await;
+
+                if flights != json!([]) {
+                    return flights;
+                }
+
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        };
+
+        tokio::time::timeout(PATIENCE, wait).await.expect("no flight was kept")
     }
 
     async fn read(&self, path: &str) -> Value {
@@ -420,4 +460,109 @@ async fn tells_who_subscribed_of_a_search() {
 
     seeker.say(json!({ "type": "unsubscribe", "endpoint": endpoint("seeker") })).await;
     assert_eq!(seeker.hear("subscribed").await["isSubscribed"], false);
+}
+
+#[tokio::test]
+async fn a_fight_can_be_seen_again_by_both() {
+    let server = Server::start().await;
+    let (mut one, mut two) = (server.join(None).await, server.join(None).await);
+    one.say(json!({ "type": "queue" })).await;
+    two.say(json!({ "type": "queue" })).await;
+    let opponent = one.hear("matched").await["opponent"]["callsign"].clone();
+    one.say(json!({ "type": "ready" })).await;
+    two.say(json!({ "type": "ready" })).await;
+    one.hear_phase("live").await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    two.say(json!({ "type": "leave" })).await;
+    one.hear("ended").await;
+
+    let (of_one, of_two) = (server.flights_of(one.id).await, server.flights_of(two.id).await);
+    assert_eq!((&of_one[0]["side"], &of_one[0]["score"]), (&json!("one"), &json!("won")));
+    assert_eq!((&of_two[0]["side"], &of_two[0]["score"]), (&json!("two"), &json!("lost")));
+    assert_eq!((&of_one[0]["mode"], &of_one[0]["ending"]), (&json!("ranked"), &json!("forfeited")));
+    assert_eq!(of_one[0]["opponent"], opponent);
+    assert!(of_one[0]["seconds"].as_u64() >= Some(4) && of_one[0]["endedAt"].as_i64() > Some(0));
+    assert_eq!(of_one[0]["id"], of_two[0]["id"]);
+
+    let (head, bytes) = server.ask(&format!("GET /v1/flights/{}", of_one[0]["id"]), "", b"").await;
+    assert!(head.starts_with("HTTP/1.1 200") && head.contains("application/octet-stream"), "{head}");
+    assert!(head.contains("immutable") && !head.contains("max-age=5\r\n"), "{head}");
+    let recording = Recording::read(&bytes).unwrap();
+    assert!(recording.frames() > 0);
+    assert_eq!(recording.header.winner, Some(Side::One));
+    assert_eq!(recording.fly_again(|_| {}).outcome().unwrap().winner, Some(Side::One));
+
+    for unknown in ["999", "-1"] {
+        assert!(server.get(&format!("/v1/flights/{unknown}")).await.starts_with("HTTP/1.1 404"));
+    }
+    assert!(server.get("/v1/flights/..%2Fpilots.db").await.starts_with("HTTP/1.1 400"));
+    assert_eq!(server.read("/v1/pilots/999/flights").await, json!([]));
+}
+
+#[tokio::test]
+async fn keeps_what_was_flown_when_it_stops() {
+    let server = Server::start().await;
+    let mut pilot = server.join(None).await;
+    pilot.say(json!({ "type": "train" })).await;
+    pilot.say(json!({ "type": "ready" })).await;
+    pilot.hear_phase("live").await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    server.lobby.close();
+    pilot.hear("closing").await;
+
+    let flights = server.flights_of(pilot.id).await;
+    assert_eq!((&flights[0]["mode"], &flights[0]["ending"]), (&json!("training"), &Value::Null));
+    assert_eq!(
+        (&flights[0]["score"], &flights[0]["opponent"]),
+        (&json!("drawn"), &json!("Simulator, Rookie"))
+    );
+}
+
+/// As a page flies it against its own bot, until the pilot gives up.
+fn train_in_the_page() -> Fight {
+    let mut fight = Fight::new(Default::default(), 5).recorded();
+    let mut bot = Bot::new(Side::Two, Skill::Rookie, 5);
+    fight.be_ready(Side::One);
+
+    for _ in 0..600 {
+        bot.act(&mut fight);
+        fight.step();
+    }
+
+    fight.forfeit(Side::One);
+
+    fight
+}
+
+#[tokio::test]
+async fn takes_in_a_training_flight_from_a_page() {
+    let server = Server::start().await;
+    let pilot = server.join(None).await;
+    let bytes = train_in_the_page().recording().unwrap();
+
+    let (status, answer) = server.upload(&pilot.token, "%20Simulator,%0A%20Ace%20", &bytes).await;
+    assert_eq!(status, 201);
+    let id = serde_json::from_slice::<Value>(&answer).unwrap()["id"].clone();
+    let flights = server.read(&format!("/v1/pilots/{}/flights", pilot.id)).await;
+    assert_eq!((&flights[0]["id"], &flights[0]["opponent"]), (&id, &json!("Simulator, Ace")));
+    assert_eq!((&flights[0]["mode"], &flights[0]["side"]), (&json!("training"), &json!("one")));
+    assert_eq!((&flights[0]["score"], &flights[0]["seconds"]), (&json!("lost"), &json!(10)));
+    assert_eq!(server.ask(&format!("GET /v1/flights/{id}"), "", b"").await.1, bytes);
+    assert_eq!(server.read("/v1/leaderboard").await, json!([]), "it rates nobody");
+
+    let empty = Fight::new(Default::default(), 5).recorded().recording().unwrap();
+    assert_eq!(server.upload("made up", "Ace", &bytes).await.0, 401);
+    assert_eq!(server.upload(&pilot.token, "Ace", b"garbage").await.0, 400);
+    assert_eq!(server.upload(&pilot.token, "Ace", &empty).await.0, 400, "nothing was flown");
+    assert_eq!(server.upload(&pilot.token, "Ace", &vec![0; 6 * 1024 * 1024 + 1]).await.0, 413);
+    assert_eq!(server.read(&format!("/v1/pilots/{}/flights", pilot.id)).await.as_array().unwrap().len(), 1);
+
+    let authorization = format!("Authorization: Bearer {}\r\n", pilot.token);
+    let elsewhere = format!("Origin: https://elsewhere.example\r\n{authorization}");
+    assert!(server.ask("POST /v1/flights", &elsewhere, &bytes).await.0.starts_with("HTTP/1.1 403"));
+
+    let preflight = "Origin: https://site.example\r\nAccess-Control-Request-Method: POST\r\n\
+        Access-Control-Request-Headers: authorization,content-type\r\n";
+    let (head, _) = server.ask("OPTIONS /v1/flights", preflight, b"").await;
+    assert!(head.starts_with("HTTP/1.1 200") && head.contains("authorization,content-type"), "{head}");
 }

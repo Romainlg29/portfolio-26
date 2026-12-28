@@ -33,6 +33,7 @@ const fly = (drill: Drill, seconds: number): ServerMessage[] => {
       throttle: 0.8,
       airbrake: 0,
       isFiring: false,
+      isLimiterOff: false,
     });
   }
 

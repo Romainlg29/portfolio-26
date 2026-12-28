@@ -1,9 +1,10 @@
+import type { FlownFlight } from "../flights/flight";
+import { scoreOf } from "../flights/scoreOf";
 import type { Rules } from "../flight/Rules";
 import type { Line, LineListener } from "./Line";
 import {
   type Battle,
   type Drill,
-  type Ended,
   type PilotMessage,
   type Skill,
   trainingReport,
@@ -26,6 +27,18 @@ const TARGETS: Readonly<Record<Drill, string>> = {
   drones: "Drone",
   bandit: "Bandit",
 };
+
+/** What was hardly flown is not worth keeping. */
+const SHORTEST_KEPT_SECONDS = 5;
+
+/** @param isLeaving Whether the page goes away */
+type KeepFlight = (flight: FlownFlight, isLeaving: boolean) => void;
+
+type End = Pick<FlownFlight, "score" | "ending">;
+
+const CUT_SHORT: End = { score: null, ending: null };
+
+const keepNothing: KeepFlight = () => {};
 
 /** What a press does. The rest is of no use to a fight that is on. */
 const ACTS: Readonly<
@@ -52,18 +65,34 @@ let fights = 0;
 export class TrainingLine implements Line {
   protected readonly _rules: Rules;
   protected readonly _listener: LineListener;
+  protected readonly _keep: KeepFlight;
   protected _fight = 0;
+  protected _id = "";
+  protected _opponent = "";
+  /** The first step that was flown, and the last one that is known of */
+  protected _liveSince: number | null = null;
+  protected _lastStep = 0;
   protected _steps = 0;
   protected _isOn = false;
 
-  constructor(rules: Rules, listener: LineListener) {
+  /** @param keep Takes each flight in once it is over, or cut short */
+  constructor(
+    rules: Rules,
+    listener: LineListener,
+    keep: KeepFlight = keepNothing,
+  ) {
     this._rules = rules;
     this._listener = listener;
+    this._keep = keep;
   }
 
   send(message: PilotMessage): void {
     const { _rules: rules } = this;
 
+    if (message.type === "train" || message.type === "playground") {
+      // The rules have room for one: the next takes the place of its recording
+      this.close();
+    }
     if (message.type === "train") {
       rules.train(message);
       this._begin(CALLSIGNS[message.skill], { battle: message.battle });
@@ -84,7 +113,13 @@ export class TrainingLine implements Line {
   }
 
   close(): void {
+    if (this._isOn) this._handOver(CUT_SHORT);
     this._isOn = false;
+  }
+
+  /** Keeps what was flown so far: the page may be gone in a moment. */
+  save(): void {
+    if (this._isOn) this._handOver(CUT_SHORT, true);
   }
 
   protected _begin(
@@ -96,6 +131,9 @@ export class TrainingLine implements Line {
     this._fight = -fights;
     this._steps = 0;
     this._isOn = true;
+    this._id = `${Date.now()}-${fights}`;
+    this._opponent = callsign;
+    this._liveSince = null;
     this._listener.onMessage({
       type: "matched",
       fight: this._fight,
@@ -120,22 +158,41 @@ export class TrainingLine implements Line {
     const { onMessage } = this._listener;
     const { view, events, end } = trainingReport.parse(this._rules.report());
 
+    if (view.phase === "live") this._liveSince ??= view.step;
+    this._lastStep = view.step;
     onMessage({ type: "view", fight: this._fight, ...view });
     if (events.length > 0) onMessage({ type: "events", events });
     if (!end) return;
 
+    const { ending } = end;
+    const score = scoreOf(end.winner, OWN_SIDE);
+
     this._isOn = false;
-    onMessage({
-      type: "ended",
-      score: scoreOf(end.winner),
-      ending: end.ending,
-      rating: null,
-    });
+    // Before anybody is told, who then may want to see it again
+    this._handOver({ score, ending });
+    onMessage({ type: "ended", score, ending, rating: null });
+  }
+
+  protected _handOver(end: End, isLeaving = false): void {
+    if (this._liveSince === null) return;
+
+    const seconds = (this._lastStep - this._liveSince) / STEPS_PER_SECOND;
+
+    if (seconds < SHORTEST_KEPT_SECONDS) return;
+
+    try {
+      const file = this._rules.record();
+
+      if (!file) return;
+
+      const { _id: id, _opponent: opponent } = this;
+
+      this._keep(
+        { ...end, id, opponent, seconds, endedAt: Date.now(), file },
+        isLeaving,
+      );
+    } catch {
+      // The fight is worth more than its recording
+    }
   }
 }
-
-const scoreOf = (winner: string | null): Ended["score"] => {
-  if (winner === null) return "drawn";
-
-  return winner === OWN_SIDE ? "won" : "lost";
-};

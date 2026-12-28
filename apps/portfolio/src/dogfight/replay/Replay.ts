@@ -1,49 +1,25 @@
-import { Vector3 } from "three";
-import {
-  type ShownFight,
-  ShownJet,
-  type ShownMissile,
-} from "../combat/ShownFight";
 import type { Fallen } from "../combat/fallenOf";
-import { type GroundHeight, type Wreck, wreckOf } from "../combat/wreckOf";
-import type { FightEvent } from "../net/messages";
-import { BLAST_PACE } from "../scene/Effects";
-import { particleKinds } from "../scene/kinds";
-import type { RecordedFrame, Recording } from "./Recording";
+import type { GroundHeight } from "../combat/wreckOf";
+import type { Recording } from "./Recording";
+import {
+  AFTERMATH_SECONDS,
+  ReplayedFight,
+  type ReplayListener,
+} from "./ReplayedFight";
 
-/** After the end, to see the fire. */
-const AFTERMATH_SECONDS = 3.2;
 /** Slower round the moment itself. */
 const SLOW_FROM_SECONDS = -0.9;
 const SLOW_UNTIL_SECONDS = 0.7;
 const SLOW_PACE = 0.35;
-/** What is left of a jet goes on as its fire does. */
-const FALLS_BEHIND = particleKinds.fireball.drag;
-
-export type ReplayListener = {
-  /** What was in the air before is not of this showing. */
-  onCut: () => void;
-  onEvent: (event: FightEvent) => void;
-  onFall: (wreck: Wreck) => void;
-};
-
-type ReplayedMissile = {
-  follower: { position: Vector3; velocity: Vector3 };
-  isBurning: boolean;
-};
 
 /** Shows the end of a fight again, over and over, from what was recorded. */
-export class Replay implements ShownFight {
-  readonly own = new ShownJet();
-  readonly foe = new ShownJet();
+export class Replay extends ReplayedFight {
   /** The end of this one is what is told */
   victim = this.foe;
   shooter = this.own;
 
   protected readonly _recording: Recording;
   protected readonly _listener: ReplayListener;
-  protected readonly _groundHeight: GroundHeight;
-  protected readonly _missiles = new Map<number, ReplayedMissile>();
   protected _fallen: Fallen = { own: false, foe: false };
   protected _seconds = 0;
   protected _frame = 0;
@@ -55,13 +31,9 @@ export class Replay implements ShownFight {
     listener: ReplayListener,
     groundHeight: GroundHeight,
   ) {
+    super(groundHeight);
     this._recording = recording;
     this._listener = listener;
-    this._groundHeight = groundHeight;
-  }
-
-  get missiles(): ReadonlyMap<number, ShownMissile> {
-    return this._missiles;
   }
 
   /** From the end, negative before it. */
@@ -130,38 +102,6 @@ export class Replay implements ShownFight {
   }
 
   /** @hot */
-  protected _showMissiles(
-    before: RecordedFrame,
-    after: RecordedFrame,
-    share: number,
-  ): void {
-    for (const id of this._missiles.keys()) {
-      if (!before.missileOf(id)) this._missiles.delete(id);
-    }
-    for (let i = 0; i < before.count; i += 1) {
-      const { id, isBurning, position, velocity } = before.missiles[i]!;
-      const next = after.missileOf(id);
-      const shown = this._missiles.get(id) ?? this._addMissile(id);
-
-      shown.isBurning = isBurning;
-      shown.follower.position.copy(position);
-      shown.follower.velocity.copy(velocity);
-      if (next) shown.follower.position.lerp(next.position, share);
-    }
-  }
-
-  protected _addMissile(id: number): ReplayedMissile {
-    const missile = {
-      follower: { position: new Vector3(), velocity: new Vector3() },
-      isBurning: false,
-    };
-
-    this._missiles.set(id, missile);
-
-    return missile;
-  }
-
-  /** @hot */
   protected _tellEvents(untilSeconds: number): void {
     const { events } = this._recording;
 
@@ -182,30 +122,6 @@ export class Replay implements ShownFight {
     this._hasEnded = true;
     // The last hit is told after the last picture of it
     this._tellEvents(Infinity);
-    this._missiles.clear();
-    for (const who of ["own", "foe"] as const) {
-      const jet = this[who];
-
-      jet.isFiring = false;
-      if (!this._fallen[who]) continue;
-
-      const wreck = wreckOf(jet, this._groundHeight);
-
-      this._listener.onFall(wreck);
-      jet.isSeen = false;
-      jet.position.copy(wreck.position);
-      jet.velocity.copy(wreck.velocity).multiplyScalar(BLAST_PACE);
-    }
-  }
-
-  /** @hot */
-  protected _flyOn(seconds: number): void {
-    const { own, foe } = this;
-
-    // Where it was, the picture goes on: it does not stop with the jet
-    if (!own.isSeen) own.velocity.multiplyScalar(1 - FALLS_BEHIND * seconds);
-    if (!foe.isSeen) foe.velocity.multiplyScalar(1 - FALLS_BEHIND * seconds);
-    own.position.addScaledVector(own.velocity, seconds);
-    foe.position.addScaledVector(foe.velocity, seconds);
+    this._fall(this._fallen, this._listener.onFall);
   }
 }

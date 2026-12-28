@@ -8,8 +8,10 @@ import {
   MeshStandardMaterial,
   Quaternion,
   Vector3,
+  type Vector3Tuple,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { MOST_ON_A_RACK, readLoad, stationsOf } from "@/jet/hardpoints";
 import type { SeenJet } from "../net/messages";
 
 /** Where the model's `HP_Wing_…` are, as in `crates/combat/src/loadout.rs`. */
@@ -22,25 +24,35 @@ const WING_PLACES = {
 
 /** Length and radius of what may hang there, in metres. */
 const SIZES: Readonly<Record<string, readonly [number, number]>> = {
-  aam_long_range: [3.7, 0.09],
-  aam_short_range: [2.9, 0.065],
-  gbu_small: [1.8, 0.1],
+  aam_long_range: [2.85, 0.089],
+  aam_short_range: [2.29, 0.066],
+  gbu_small: [1.53, 0.082],
   fuel_tank: [5, 0.33],
   cruise_missile: [4.4, 0.25],
 };
 
-const PYLON = { width: 0.09, height: 0.3, length: 1.5 };
-const MOST = Object.keys(WING_PLACES).length;
+const PYLON = [0.09, 0.3, 1.5] as const;
+const PYLON_HEIGHT = PYLON[1];
+/** A rack is a beam along the jet, and an arm across to its two sides. */
+const BEAM = { width: 0.1, length: 1.35 };
+const ARM = { height: 0.05, length: 0.6 };
+const MOST_PYLONS = Object.keys(WING_PLACES).length;
+const MOST_BODIES = MOST_PYLONS * MOST_ON_A_RACK;
+/** A pylon, a beam and an arm at each. */
+const MOST_BOXES = MOST_PYLONS * 3;
 
 const UPRIGHT = new Quaternion();
 const place = new Vector3();
 const size = new Vector3();
 const matrix = new Matrix4();
 
-/** A body along -z with a nose and four fins, one metre long and a metre round. */
+/**
+ * A body along -z with a nose and four slanted fins, one metre long and a metre
+ * round.
+ */
 const createBody = (): BufferGeometry => {
   const fin = (): BufferGeometry =>
-    new BoxGeometry(5, 0.12, 0.12).translate(0, 0, 0.42);
+    new BoxGeometry(4, 0.12, 0.12).rotateZ(Math.PI / 4).translate(0, 0, 0.42);
 
   return mergeGeometries([
     new CylinderGeometry(1, 1, 0.84, 8)
@@ -60,7 +72,8 @@ const createBody = (): BufferGeometry => {
  */
 export class OtherStores extends Group {
   protected readonly _bodies: InstancedMesh;
-  protected readonly _pylons: InstancedMesh;
+  /** The pylons, and the racks under them */
+  protected readonly _boxes: InstancedMesh;
   protected readonly _paint = new MeshStandardMaterial({
     color: 0x4b4f54,
     roughness: 0.7,
@@ -73,17 +86,13 @@ export class OtherStores extends Group {
 
   constructor() {
     super();
-    this._bodies = new InstancedMesh(createBody(), this._body, MOST);
-    this._pylons = new InstancedMesh(
-      new BoxGeometry(PYLON.width, PYLON.height, PYLON.length),
-      this._paint,
-      MOST,
-    );
-    for (const mesh of [this._bodies, this._pylons]) {
+    this._bodies = new InstancedMesh(createBody(), this._body, MOST_BODIES);
+    this._boxes = new InstancedMesh(new BoxGeometry(), this._paint, MOST_BOXES);
+    for (const mesh of [this._bodies, this._boxes]) {
       mesh.count = 0;
       mesh.frustumCulled = false;
     }
-    this.add(this._bodies, this._pylons);
+    this.add(this._bodies, this._boxes);
   }
 
   /** @hot */
@@ -92,7 +101,7 @@ export class OtherStores extends Group {
   }
 
   override dispose(): void {
-    for (const mesh of [this._bodies, this._pylons]) {
+    for (const mesh of [this._bodies, this._boxes]) {
       mesh.geometry.dispose();
       mesh.dispose();
     }
@@ -102,32 +111,66 @@ export class OtherStores extends Group {
 
   /** Every view has a list of its own, mostly with the same in it. */
   protected _hang(wingStores: SeenJet["wingStores"]): void {
-    let count = 0;
-
     this._shown = wingStores;
-    for (const id in WING_PLACES) {
-      const [length, radius] = SIZES[wingStores[id] ?? ""] ?? [0, 0];
+    this._bodies.count = 0;
+    this._boxes.count = 0;
 
-      if (length === 0) continue;
+    for (const id in WING_PLACES) {
+      const load = readLoad(wingStores[id] ?? "");
+      const [length, radius] = SIZES[load?.kind ?? ""] ?? [0, 0];
+
+      if (!load || length === 0) continue;
 
       const [x, y, z] = WING_PLACES[id as keyof typeof WING_PLACES];
+      const hook = y - PYLON_HEIGHT;
+      const stations = stationsOf(load.count);
 
-      place.set(x, y - PYLON.height / 2, z);
-      this._pylons.setMatrixAt(
-        count,
-        matrix.compose(place, UPRIGHT, size.setScalar(1)),
-      );
-      place.y -= PYLON.height / 2 + radius;
-      this._bodies.setMatrixAt(
-        count,
-        matrix.compose(place, UPRIGHT, size.set(radius, radius, length)),
-      );
-      count += 1;
+      this._put(this._boxes, [x, y - PYLON_HEIGHT / 2, z], PYLON);
+      if (load.count > 1) this._hangRack(stations, [x, hook, z]);
+      for (let index = 0; index < load.left; index += 1) {
+        const [aside, down, along] = stations[index]!;
+
+        this._put(
+          this._bodies,
+          [x + aside, hook + down - radius, z + along],
+          [radius, radius, length],
+        );
+      }
     }
 
-    for (const mesh of [this._bodies, this._pylons]) {
-      mesh.count = count;
-      mesh.instanceMatrix.needsUpdate = true;
-    }
+    this._bodies.instanceMatrix.needsUpdate = true;
+    this._boxes.instanceMatrix.needsUpdate = true;
+  }
+
+  /** A beam down to the lowest store, and an arm over those at the sides. */
+  protected _hangRack(
+    stations: readonly Readonly<Vector3Tuple>[],
+    [x, y, z]: Readonly<Vector3Tuple>,
+  ): void {
+    const height = -stations.at(-1)![1];
+    const reach = Math.abs(stations[0]![0]);
+
+    this._put(
+      this._boxes,
+      [x, y - height / 2, z],
+      [BEAM.width, height, BEAM.length],
+    );
+    this._put(
+      this._boxes,
+      [x, y - ARM.height / 2, z],
+      [reach * 2, ARM.height, ARM.length],
+    );
+  }
+
+  /** One more of a mesh's, at a place and of a size. */
+  protected _put(
+    mesh: InstancedMesh,
+    at: Readonly<Vector3Tuple>,
+    scale: Readonly<Vector3Tuple>,
+  ): void {
+    place.set(...at);
+    size.set(...scale);
+    mesh.setMatrixAt(mesh.count, matrix.compose(place, UPRIGHT, size));
+    mesh.count += 1;
   }
 }

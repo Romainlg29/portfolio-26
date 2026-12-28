@@ -85,6 +85,14 @@ const PLACES: Readonly<Record<string, Place>> = {
   mountains: { position: [24_000, 2300, 0], headingDegrees: 60, speed: 250 },
   ajaccio: { position: [4000, 900, 42_000], headingDegrees: 60, speed: 240 },
   bastia: { position: [66_000, 900, -40_000], headingDegrees: 330, speed: 240 },
+  /** By the map's edge, where numbers are at their coarsest */
+  edge: {
+    position: [20_000, 14, 114_000],
+    headingDegrees: 10,
+    speed: 260,
+    throttle: 1.1,
+    foe: [32, -5, 150],
+  },
   bonifacio: {
     position: [38_000, 700, 95_000],
     headingDegrees: 60,
@@ -101,7 +109,9 @@ const size = {
 };
 const quality = process.env.QUALITY ?? "high";
 // SCALE=1 is for a busy graphics card, that would leave the best out
-if (process.env.SCALE) size.deviceScaleFactor = Number(process.env.SCALE);
+if (process.env.SCALE !== undefined) {
+  size.deviceScaleFactor = Number(process.env.SCALE);
+}
 const seconds = Number(process.env.SECONDS ?? 6);
 const chosen = (process.env.PLACES ?? "start,sea,cloud,high").split(",");
 const LONGEST_WAIT_MILLISECONDS = 120_000;

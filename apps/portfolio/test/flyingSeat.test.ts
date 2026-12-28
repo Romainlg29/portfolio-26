@@ -1,12 +1,16 @@
 import { Quaternion, Vector3 } from "three";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Painter } from "../src/consoles";
 import type { Combat } from "../src/dogfight/combat/Combat";
+import type { SensorTrack } from "../src/dogfight/net/messages";
 import { CombatSeat } from "../src/dogfight/seat/CombatSeat";
+import { flyingStoresPage } from "../src/jet/cockpit/pages/flyingStores";
 import { readTracks } from "../src/jet/cockpit/readTracks";
 import { readFlown, takeSeat } from "../src/jet/cockpit/seat";
 import { takeOff } from "../src/jet/cockpit/takeOff";
 import { pagesShown } from "../src/jet/cockpit/useCockpit";
 import { engineReadings, useEngines } from "../src/jet/engines";
+import { storeOf } from "../src/jet/hardpoints";
 import { useWeightOnWheels } from "../src/jet/sensors";
 
 const UP = new Vector3(0, 1, 0);
@@ -18,15 +22,35 @@ const still = (x: number, y: number, z: number) => ({
   velocity: new Vector3(),
 });
 
+/** The other jet as radar and eyes have it, from a jet that stands still. */
+const trackedAt = (foe: ReturnType<typeof still>): SensorTrack => {
+  const away = foe.position.clone().sub(still(0, 1000, 0).position);
+  const direction = away.clone().normalize();
+
+  return {
+    id: 1,
+    sources: ["eyes", "radar"],
+    direction: direction.toArray(),
+    rangeMeters: away.length(),
+    closingSpeed: -direction.dot(foe.velocity),
+    velocity: foe.velocity.toArray(),
+    ageSeconds: 0,
+  };
+};
+
 /** A fight of which only what the seat reads is there. */
 const fightWith = (attitude: Quaternion, foe = still(0, 1000, -2000)): Combat =>
   ({
     own: { attitude, ...still(0, 1000, 0) },
-    foe,
     missiles: new Map(),
     view: {
-      you: { isTracked: false },
-      foe: { seenBy: { eyes: true, radar: true, infrared: false } },
+      sensors: {
+        radar: { mode: "search", rangeMeters: 160_000, reachRadians: 1.2 },
+        tracks: [trackedAt(foe)],
+        selectedTrackId: null,
+        radarWarnings: [],
+        missileWarnings: [],
+      },
     },
   }) as unknown as Combat;
 
@@ -89,5 +113,37 @@ describe("the seat of a jet that flies", () => {
     expect(useWeightOnWheels.getState().isOnWheels).toBe(false);
     expect(useEngines.getState().phase).toBe("running");
     expect(engineReadings.coreShare).toBeGreaterThan(0.95);
+  });
+});
+
+describe("the stores page of a jet that flies", () => {
+  it("shows what is left on a rack", () => {
+    const written: string[] = [];
+    const painter = {
+      text: (text: string) => written.push(text),
+      fillBox: vi.fn(),
+      outline: vi.fn(),
+    } as unknown as Painter;
+    const combat = {
+      view: {
+        you: {
+          stores: {
+            "bay-2": "aam_short_range",
+            "left-wing-1": "aam_short_range_3:1",
+            "right-wing-1": "aam_short_range_3",
+            "right-wing-2": "gbu_small_2:0",
+          },
+          weapon: "aam_short_range",
+        },
+      },
+    } as unknown as Combat;
+    const { shortName } = storeOf("aam_short_range");
+
+    leave = takeSeat(new CombatSeat(combat));
+    flyingStoresPage.paint(painter);
+    expect(written).toContain(`${shortName}×1`);
+    expect(written).toContain(`${shortName}×3`);
+    expect(written).toContain(`${storeOf("gbu_small").shortName}×0`);
+    expect(written[written.indexOf("LEFT") + 1]).toBe("5");
   });
 });

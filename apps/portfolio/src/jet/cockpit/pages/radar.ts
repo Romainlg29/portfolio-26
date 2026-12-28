@@ -5,7 +5,6 @@ import {
   onBearingScope,
   pickNearest,
   type Point,
-  RADAR_REACH_DEGREES,
   recording,
   selectTrack,
   sweepShare,
@@ -13,7 +12,7 @@ import {
   traitsOf,
   useSensors,
 } from "../../sensors";
-import { isRadarOn } from "../readTracks";
+import { isRadarOn, radarReach } from "../readTracks";
 import type { Box, Page } from "../tile";
 import { LABEL, paintLines } from "./lines";
 import {
@@ -54,10 +53,8 @@ const SWEEP_TAIL = 26;
 const PICK_REACH = 24;
 const NAME_REACH = 11;
 
-const LOOK = { reachDegrees: RADAR_REACH_DEGREES } as const;
-
 const xAt = (bearingDegrees: number): number =>
-  SCOPE.x + (SCOPE.width * (bearingDegrees / RADAR_REACH_DEGREES + 1)) / 2;
+  SCOPE.x + (SCOPE.width * (bearingDegrees / radarReach() + 1)) / 2;
 
 const yAt = (share: number): number => SCOPE.y + SCOPE.height * (1 - share);
 
@@ -77,15 +74,15 @@ export const paintGrid = (painter: Painter): void => {
       small,
     );
   }
-  for (
-    let bearing = -RADAR_REACH_DEGREES;
-    bearing <= RADAR_REACH_DEGREES;
-    bearing += BEARING_STEP_DEGREES
-  ) {
+  const reachDegrees = radarReach();
+  const last =
+    Math.floor(reachDegrees / BEARING_STEP_DEGREES) * BEARING_STEP_DEGREES;
+
+  for (let bearing = -last; bearing <= last; bearing += BEARING_STEP_DEGREES) {
     const x = xAt(bearing);
     const bottom = SCOPE.y + SCOPE.height;
 
-    if (bearing > -RADAR_REACH_DEGREES && bearing < RADAR_REACH_DEGREES) {
+    if (Math.abs(bearing) < reachDegrees) {
       painter.stroke([x, SCOPE.y, x, bottom], "line", 0.7);
     }
     painter.stroke([x, bottom, x, bottom + 4], "dim");
@@ -104,7 +101,7 @@ const paintSweep = (painter: Painter): void => {
   const { seconds } = recording;
   const locked = lockedTrack();
   const share = locked
-    ? (locked.bearingDegrees / RADAR_REACH_DEGREES + 1) / 2
+    ? (locked.bearingDegrees / radarReach() + 1) / 2
     : sweepShare(seconds, SWEEP_SECONDS);
   const x = SCOPE.x + SCOPE.width * share;
   const bottom = SCOPE.y + SCOPE.height;
@@ -133,7 +130,10 @@ const marks = (): readonly Mark[] => {
   const { scaleMeters } = useSensors.getState();
 
   return tracksOf("radar").flatMap((track) => {
-    const at = onBearingScope(track, SCOPE, { ...LOOK, scaleMeters });
+    const at = onBearingScope(track, SCOPE, {
+      reachDegrees: radarReach(),
+      scaleMeters,
+    });
 
     return at ? [{ track, at }] : [];
   });
@@ -177,17 +177,20 @@ export const paintGoal = (painter: Painter): void => {
   // The scope counts from the nose, and not round to it
   const bearingDegrees = ((steerpoint.bearingDegrees + 180) % 360) - 180;
   const at = onBearingScope({ ...steerpoint, bearingDegrees }, SCOPE, {
-    ...LOOK,
+    reachDegrees: radarReach(),
     scaleMeters,
   });
 
   if (at) paintSteerpoint(painter, at);
 };
 
-/** How high the track picked is, off the nose. */
+/** What the numbers are of: the track picked, or else the one locked. */
+export const shownTrack = (): Track | null => selectedTrack() ?? lockedTrack();
+
+/** How high the track shown is, off the nose. */
 const paintElevation = (painter: Painter): void => {
   const { x, reachDegrees } = ELEVATION;
-  const track = selectedTrack();
+  const track = shownTrack();
   const middle = SCOPE.y + SCOPE.height / 2;
   const half = SCOPE.height / 2;
 
@@ -205,7 +208,7 @@ const paintElevation = (painter: Painter): void => {
 };
 
 const paintDetails = (painter: Painter): void => {
-  const track = selectedTrack();
+  const track = shownTrack();
   const { x, width } = DETAILS;
 
   painter.text(track ? `TRK ${track.id}` : "NO TRACK", x, 53, {

@@ -9,9 +9,13 @@ import { TouchPad } from "../input/TouchPad";
 import type { Line } from "../net/Line";
 import type { Loadout, PilotMessage, ServerMessage } from "../net/messages";
 import { Notices } from "../notices/Notices";
-import { ServerLine } from "../net/ServerLine";
+import { Flights } from "../flights/Flights";
+import { createFlightStorage } from "../flights/FlightStorage";
+import { readToken, ServerLine } from "../net/ServerLine";
 import { TrainingLine } from "../net/TrainingLine";
+import { FlightReplay } from "../replay/FlightReplay";
 import { SeatHand } from "../seat/SeatHand";
+import { isSeatKey, pressSeatKey } from "../seat/seatKeys";
 import { Combat } from "./Combat";
 import { fallenOf } from "./fallenOf";
 import { isFlying, useDogfight, type Wish } from "./useDogfight";
@@ -47,9 +51,14 @@ export class Dogfight {
   readonly hand: SeatHand;
   readonly notices = new Notices((message) => this._server?.send(message));
 
+  /** The training flights that are kept, and whole flights shown again */
+  readonly flights: Flights;
+  readonly film: FlightReplay;
+
   protected readonly _input: PilotInput;
   protected readonly _server: Line | null;
-  protected readonly _training: Line;
+  protected readonly _training: TrainingLine;
+  protected readonly _listening = new AbortController();
   protected readonly _stopWatching: () => void;
   protected _loadout = readLoadout();
   protected _mouseLostAt = -Infinity;
@@ -60,6 +69,12 @@ export class Dogfight {
     const send = (message: PilotMessage) => this._line().send(message);
 
     this.rules = rules;
+    this.film = new FlightReplay(rules);
+    this.flights = new Flights({
+      storage: createFlightStorage(),
+      serverAddress,
+      readToken,
+    });
     this._input = new PilotInput([
       this.keyboard,
       new Controller(act),
@@ -71,8 +86,13 @@ export class Dogfight {
     this._stopWatching = useDogfight.subscribe((state) => {
       if (!isFlying(state)) this.mouse.letGo();
     });
-    this._training = new TrainingLine(rules, {
-      onMessage: (message) => this._hear(message),
+    this._training = new TrainingLine(
+      rules,
+      { onMessage: (message) => this._hear(message) },
+      (flight, isLeaving) => void this.flights.keep(flight, isLeaving),
+    );
+    addEventListener("pagehide", () => this._training.save(), {
+      signal: this._listening.signal,
     });
     this._server =
       serverAddress === null
@@ -135,6 +155,8 @@ export class Dogfight {
     this._input.dispose();
     this._server?.close();
     this._training.close();
+    this._listening.abort();
+    this.film.close();
   }
 
   /** In a headset there is nothing to look round for with it. */
@@ -163,7 +185,9 @@ export class Dogfight {
 
     if (stage !== "fight") return;
     if (action !== "openMenu") {
-      if (!isPaused) this.combat.act(action);
+      if (isPaused) return;
+      if (isSeatKey(action)) pressSeatKey(action);
+      else this.combat.act(action);
     } else if (
       performance.now() - this._mouseLostAt >
       SAME_PRESS_MILLISECONDS
@@ -187,6 +211,10 @@ export class Dogfight {
 
     switch (message.type) {
       case "matched":
+        // Somebody was found for one who trained meanwhile, or watched a flight
+        if (message.mode !== "training") this._training.close();
+        this.film.close();
+        this.flights.forgetLast();
         combat.begin(message, this._loadout);
         useDogfight.setState({
           stage: "fight",
@@ -218,6 +246,7 @@ export class Dogfight {
         break;
       case "welcome":
         void this.notices.greet(message.pushKey);
+        void this.flights.sendPending();
         hearLobby(message);
         break;
       case "renamed":

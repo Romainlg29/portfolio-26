@@ -129,6 +129,10 @@ the client: only the JSON it fetched is.
   mixing as moves the jet (`shareOut`). It is painted when something it shows
   has changed, and 25 times a second at most while something moves
   (`watchBench`).
+- On the bench only what does something at once has a box. A switch is a row
+  with its state at its end, a checklist's item a row with its number or its
+  tick, and nothing is told twice: a new control is one of the shapes of
+  `Control`, in one of the sizes of `benchLayout.ts`.
 - A console's place can slide: `Painter.press` takes a `Slide`, which a drag
   moves, past the edge of the glass too, and the left and right arrows step.
 - The jet has five sides (`JetSide`): its nose, under its bay, and three of its
@@ -136,12 +140,19 @@ the client: only the JSON it fetched is.
   an arrow key goes round them, and `stations.py` says where each is. Going
   under the bay opens it, and leaving shuts it, unless a hand had opened it.
 - A hardpoint is marked by a point on it, named only while it is pointed at,
-  focused or chosen, and has none while the jet hides it: names all at once cluttered the picture. The tail's sides
-  have none (`markedAt`).
+  focused or chosen, and has none while the jet hides it: names all at once cluttered the picture. It
+  fades in once it has its place (`jet.css`). The tail's sides have none
+  (`markedAt`).
 - `jet/hardpoints` is what the jet carries, a store for each hardpoint, without
   React or three.js but for its zustand stores. It is saved in `jet-loadout` and
   read with care. `StoreRack` has room for a full load from the start, so a
   change makes no new mesh.
+- A store is a model of `stores.glb`; what hangs on a hardpoint is a load
+  (`loads.ts`): a store, or a rack of two or three of it, as `aam_short_range_3`.
+  Racks go under the wings only, and `rackGeometry` makes them, as the file has
+  none. `stationsOf` says where each store of one is, for `OtherStores` too. The
+  ids and masses are those of `crates/combat/src/loadout.rs`: `racks.test.ts`
+  asks `rules.wasm`.
 - Each engine is a model of its own (`TwinSpool`), turned a frame at a time by
   `turnEngines`. One lever, the flight's throttle, asks both; the nozzles, the
   flames, their light and the dials follow what each has spooled
@@ -393,7 +404,7 @@ it is ready, it holds the page still. So:
   Three lets go of one with its last user, just before the finer jet asks for it
   again. So that shaders are alike, all skeletons have room for the same number
   of bones (`joinToBones`) and all stores for as many of a kind
-  (`MOST_OF_A_KIND`).
+  (`MOST_OF_A_KIND`: a full rack on each pylon).
 - Few shaders are made. A number that differs between materials is a `uniform`,
   not a constant; every finish of the jet shares one set of nodes, which read
   the material being drawn (`JetMaterial`); a mesh without a texture reads a
@@ -529,7 +540,7 @@ README has the protocol.
 - A jet seen from outside is the same model as the pilot's own, as fine as the
   device takes, with its gear hidden. What it has under its wings and whether its
   bay stands open come with each view: the bay is opened by the model's own clip,
-  and `OtherStores` draws the stores.
+  and `OtherStores` draws the stores and the racks, with what is left on them.
 - Sounds outside come from their side of the pilot's head (`bearingOf`).
 - The land is all of Corsica, and jets meet over the Gulf of Porto. Its heights come inside `rules.wasm`,
   so that what is drawn is what one flies into: `Rules.readGround` for all of it,
@@ -592,9 +603,8 @@ README has the protocol.
 - The fight is asked for from the hangar: the "Dogfight" key at `/doors` (which
   the monitors' prompt finds as `dogfight`) and in the seat, or the FIGHT page of
   the cockpit's wide screen. Either has the frame load, out of sight, so that its
-  picture is made by the time a fight is found. Then the camera goes out through
-  the doors (`src/departure`) and the frame is shown, white as the day, then the
-  picture. The two talk by `deck/protocol.ts` only. The page says `ready` to the
+  picture is made by the time a fight is found. Then the frame is
+  shown over the hangar, at once. The two talk by `deck/protocol.ts` only. The page says `ready` to the
   server once it is shown, and a picture out of sight draws nothing. A phone or a
   headset has no memory for both: it goes to the page itself, and carries what was
   asked for in the address (`?wish=`, with `bvr-` before it for BVR).
@@ -658,6 +668,7 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 | Flares                          | Left trigger, or X                                       |
 | Menu                            | Y, then either hand points and its trigger presses       |
 | Sit straight before the display | Right stick pressed                                      |
+| Angle limiter off and on        | Left stick pressed                                       |
 
 - A headset draws by WebGL (`drawsByWebGL`) and in the low tier: its browser has
   had WebXR for WebGL for years, and for WebGPU only just.

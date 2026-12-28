@@ -1,5 +1,5 @@
 import type { Vector3Tuple } from "three";
-import type { StoreKind } from "./storeKinds";
+import type { LoadId } from "./loads";
 
 export type HardpointId =
   | "bay-1"
@@ -63,17 +63,22 @@ const byId = new Map(hardpoints.map((hardpoint) => [hardpoint.id, hardpoint]));
 
 export const hardpointOf = (id: HardpointId): Hardpoint => byId.get(id)!;
 
-const FITTING: Readonly<Record<HardpointPlace, readonly StoreKind[]>> = {
+const FITTING: Readonly<Record<HardpointPlace, readonly LoadId[]>> = {
   bay: ["aam_long_range", "aam_short_range", "gbu_small"],
   wing: [
     "aam_long_range",
+    "aam_long_range_2",
     "aam_short_range",
+    "aam_short_range_2",
+    "aam_short_range_3",
     "gbu_small",
+    "gbu_small_2",
+    "gbu_small_3",
     "fuel_tank",
     "cruise_missile",
   ],
 };
 
-/** What fits on a hardpoint: the bay is too short for the wings' big stores. */
-export const fittingAt = (id: HardpointId): readonly StoreKind[] =>
+/** What fits on a hardpoint: the bay is too small for the wings' big stores and racks. */
+export const fittingAt = (id: HardpointId): readonly LoadId[] =>
   FITTING[hardpointOf(id).place];

@@ -18,6 +18,7 @@ mod missile;
 pub mod picture;
 mod random;
 mod rcs;
+pub mod recording;
 mod sensors;
 mod tanks;
 pub mod view;

@@ -28,6 +28,13 @@ pub(super) struct Range {
     seconds_to_decoys: f32,
     seconds_to_chaff: f32,
     seconds_to_missiles: f32,
+    seconds_to_fuel: f32,
+}
+
+impl Range {
+    pub fn has_targets(&self) -> bool {
+        self.has_targets
+    }
 }
 
 impl Fight {
@@ -42,6 +49,7 @@ impl Fight {
             seconds_to_decoys: SECONDS_TO_REFILL,
             seconds_to_chaff: SECONDS_TO_REFILL,
             seconds_to_missiles: SECONDS_TO_REFILL,
+            seconds_to_fuel: SECONDS_TO_REFILL,
         });
         fight.remove_target();
         // There is no merge to wait for
@@ -142,6 +150,10 @@ impl Fight {
             own.chaff = CHAFF;
         }
 
+        if is_due(&mut range.seconds_to_fuel, own.jet.fuel_kilograms == 0.0) {
+            own.jet.fuel_kilograms = fuel_of(&range.loadout, self.battle.terms());
+        }
+
         let has_spent_a_kind = [MissileKind::LongRange, MissileKind::ShortRange]
             .into_iter()
             .any(|kind| range.loadout.has(kind) && !own.loadout.has(kind));
@@ -162,6 +174,7 @@ fn is_due(seconds: &mut f32, is_spent: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::loadout::LoadoutRequest;
 
     fn begun(has_targets: bool) -> Fight {
         let mut fight = Fight::range(Loadout::default(), has_targets, 1);
@@ -225,6 +238,22 @@ mod tests {
         assert_eq!((own.rounds, own.decoys), (gun::ROUNDS, DECOYS));
         assert!(own.loadout.has(MissileKind::ShortRange));
         assert_eq!(fight.view(Side::One).seconds, full);
+    }
+
+    #[test]
+    fn fills_up_a_rack_that_let_all_of_its_own_go() {
+        let request = r#"{ "assignment": { "left-wing-1": "aam_short_range_3" } }"#;
+        let racked: Loadout = serde_json::from_str::<LoadoutRequest>(request).unwrap().try_into().unwrap();
+        let mut fight = begun(false);
+        fight.range.as_mut().unwrap().loadout = racked.clone();
+        fight.combatants[0].loadout = racked.clone();
+
+        for _ in 0..3 {
+            assert!(fight.combatants[0].loadout.take(MissileKind::ShortRange).is_some());
+        }
+        assert!(!fight.combatants[0].loadout.has(MissileKind::ShortRange));
+        run(&mut fight, SECONDS_TO_REFILL + 0.1);
+        assert_eq!(fight.combatants[0].loadout.stores(), racked.stores());
     }
 
     #[test]

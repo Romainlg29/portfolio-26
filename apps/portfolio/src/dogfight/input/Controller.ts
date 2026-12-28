@@ -2,15 +2,20 @@ import type { Action, Demand, InputDevice } from "./PilotInput";
 
 /** The buttons of the browser's "standard" layout, by what they do. */
 const FIRE = 0;
+const ZOOM = 11;
 const YAW = { left: 4, right: 5 } as const;
 const LEVER = { less: 6, more: 7 } as const;
 const ACTIONS: readonly { button: number; action: Action }[] = [
   { button: 1, action: "launch" },
   { button: 2, action: "releaseDecoy" },
   { button: 3, action: "lookAtFoe" },
+  { button: 8, action: "toggleLimiter" },
   { button: 9, action: "openMenu" },
-  { button: 11, action: "switchWeapon" },
+  { button: 10, action: "toggleBrake" },
   { button: 12, action: "switchWeapon" },
+  { button: 13, action: "releaseChaff" },
+  { button: 14, action: "nextPage" },
+  { button: 15, action: "switchRadar" },
 ];
 const AXES = { roll: 0, pitch: 1, lookRight: 2, lookUp: 3 } as const;
 
@@ -55,6 +60,7 @@ export class Controller implements InputDevice {
     demand.yaw += pressOf(pad, YAW.right) - pressOf(pad, YAW.left);
     demand.lever += pressOf(pad, LEVER.more) - pressOf(pad, LEVER.less);
     demand.isFiring ||= pressOf(pad, FIRE) > PRESSED;
+    demand.isZooming ||= pressOf(pad, ZOOM) > PRESSED;
     demand.lookRight += tiltOf(pad, AXES.lookRight);
     demand.lookUp -= tiltOf(pad, AXES.lookUp);
     this._pressKeys(pad);

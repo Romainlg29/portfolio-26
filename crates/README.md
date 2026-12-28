@@ -31,10 +31,23 @@ evenly, and lets go of some when too many wait.
 
 ## The flight
 
-A jet of the class of a Rafale: 9 g, a fly-by-wire computer that never lets it stall,
-thrust and drag with height and Mach number. `flies_like_its_class` in `jet.rs` holds
-its speed, turn and climb to published figures. What it leaves out: fuel, wind, and what
-the load factor does to a pilot, which is for the page to show from `loadFactor`.
+A jet of the class of a Rafale: 9 g, thrust and drag with height and Mach number.
+`flies_like_its_class` in `jet.rs` holds its speed, turn and climb to published figures.
+What it leaves out: wind, and what the load factor does to a pilot, which is for the page
+to show from `loadFactor`.
+
+- **Moments:** the jet is a stiff body. The computer never turns it by itself: it moves the
+  elevons, the split rudders and the nozzles, and what those can do depends on the air.
+  Slow or high up they have little to push on, and the nozzles do most of it.
+- **The computer** keeps the wing under its stall and the load under 9 g. `isLimiterOff`
+  lets the nose go past that, for a cobra or a turn on the nozzles. The wing then stalls,
+  and the speed is gone. The load is still held.
+- **Fuel:** 3,000 kg, or 4,200 in BVR, and 950 more in each tank under a wing. It is part
+  of the jet's mass. Reheat takes some three times as much as full dry thrust, a holed tank
+  loses its share, and an empty jet glides.
+- **Height:** there is no ceiling. The air of `air.rs` thins out, and with it lift, thrust
+  and grip, until the jet falls back.
+- **The arena's edge:** whoever leaves it has 30 s to turn back.
 
 - **Long range missile:** needs the radar, and a lock of 1.6 s. Its jet has to go on
   seeing the target until the last 10 km, where its own radar finds it. Hides from both:
@@ -50,6 +63,9 @@ the load factor does to a pilot, which is for the page to show from `loadFactor`
 - **Launch:** from the hardpoint it hung at, where the site's model has it
   (`Hardpoint::place`). It is pushed down, and its motor burns once it is some 4 m below.
   From the bay it only goes 0.35 s after the press, once the doors are open.
+- **Racks:** two or three of a kind at one hardpoint, under the wings only. They let go one
+  by one, each from its own place, the lowest first. An empty rack stays, with its weight
+  and its drag, until its wing goes.
 - **Flares and chaff:** 48 of each to a jet, one of each at most every 0.4 s.
 - **Gun:** 180 rounds, 28 a second, which take their time: aim ahead.
 - **The ground:** all of Corsica (`ground.rs`), a height every 50 m about the Gulf of Porto,
@@ -257,15 +273,17 @@ JSON over `/v1/play`. `protocol.rs` is the truth of it.
 | `queue`, `host`, `train { skill }`, `join { code }`, each `{ loadout }`                    | `skill` is `rookie`, `veteran` or `ace`. All but `join` take a `battle`, `dogfight` without one |
 | `cancel`                                                                                   | Neither waits nor hosts any more                                                                |
 | `ready`                                                                                    | It can show the fight, which begins 4 s after both can                                          |
-| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring }`                      | One for each step that the page flies, sixty a second                                           |
+| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring, isLimiterOff }`        | One for each step that the page flies, sixty a second                                           |
 | `switchWeapon`, `launch`, `releaseDecoy`, `releaseChaff`, `switchRadar`, `leave`, `rename` | `releaseDecoy` lets a flare go                                                                  |
 | `subscribe { endpoint, frequency }`, `unsubscribe { endpoint }`                            | Notices, at that address of a push service, `eachTime`, `hourly` or `daily`                     |
 | `here`                                                                                     | Once a minute, if there is nothing else, or it is cut off                                       |
 
 `loadout` is `{ assignment, arePylonsFitted }` as the site saves it in `jet-loadout`;
-without one the jet has the `air` preset. The controls are `PilotInput` of
-`@aeronautic/flight-model`: stick aft, stick right and right pedal positive, throttle up
-to 1.1. They are analogue, so a keyboard has to move them over some tenths of a second.
+without one the jet has the `air` preset. A rack is named after its store, as
+`aam_short_range_3`, and in a view `aam_short_range_3:1` is one with a single missile
+left. The controls are `PilotInput` of `@aeronautic/flight-model`: stick aft, stick right
+and right pedal positive, throttle up to 1.1. They are analogue, so a keyboard has to move
+them over some tenths of a second.
 
 | The server says                                                                 | When                                                                |
 | ------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
@@ -282,7 +300,9 @@ to 1.1. They are analogue, so a keyboard has to move them over some tenths of a 
 The world is three.js's: metres, y up, a jet along its own -z, attitudes as x, y, z, w.
 
 Both jets have an `airframe` in the view: how whole the left wing, the right wing, the left
-engine, the right engine and the nose are, from 1 to 0.
+engine, the right engine and the nose are, from 1 to 0. Both have `surfaces`: elevons as
+they pitch and as they roll, split rudders and air brake, each a share of its travel. One's
+own has `fuelKilograms` too.
 
 A jet that is damaged inside also has a `damage`: `systems`, how whole the left elevon, the
 right elevon, the fin, the left tank, the right tank, the body's tank, the hydraulics, the
@@ -290,7 +310,30 @@ avionics and the pilot are; `fires`, how hard the left engine, the right engine 
 body's tank burn; and `leaks`, how fast the left, the right and the body's tank lose fuel,
 all from 0 to 1. A `hit` tells its `place`, in the frame of the jet that was struck.
 
-Without a socket: `/v1/status`, `/v1/leaderboard?limit=`, `/v1/pilots/{id}`, `/health`.
+Without a socket: `/v1/status`, `/v1/leaderboard?limit=`, `/v1/pilots/{id}`, `/health`,
+and the recordings below.
+
+## Recordings
+
+Every fight that got off the ground is kept, to show it again and to teach bots. Also one
+that was cut short, whose `ending` is then null. None is ever deleted.
+
+- **The file** (`recording.rs`) has all that both pilots did, step by step, so `fly_again`
+  flies the same fight to the last bit, and fifteen frames a second, which can be shown
+  under any later rules, with all that was damaged. Its header has what differed from the
+  usual guns and missiles too. `RULES` in its header says which rules it was flown by: only the
+  same fly it again. Some 200 kB a minute, and 20 minutes at most.
+- **The server** keeps `flights/<id>.flight` in `DATA_DIR`, and who flew it in the table
+  `flights` of `pilots.db`.
+- **A page** flies training by itself. It keeps the last flights in the browser, and sends
+  them in for a pilot whom the server knows. The server believes them no further than that
+  pilot's own list. All of them together may take up 5 GB.
+
+| Address                            | What for                                                             |
+| ---------------------------------- | -------------------------------------------------------------------- |
+| `GET /v1/pilots/{id}/flights`      | A pilot's last 50                                                    |
+| `GET /v1/flights/{id}`             | A recording                                                          |
+| `POST /v1/flights?opponent=<name>` | Sends one in, 6 MB at most, with `Authorization: Bearer <the token>` |
 
 ## Hosting
 
@@ -299,12 +342,12 @@ on service `combat`, port 8080, with HTTPS. It has to stand behind a proxy that 
 `X-Forwarded-For`, by which it tells visitors apart. It reaches the push services over
 HTTPS, and nothing else outside.
 
-| Setting             | What it is for                                                         |
-| ------------------- | ---------------------------------------------------------------------- |
-| `ALLOWED_ORIGINS`   | The sites whose pages may connect, with commas between them            |
-| `PORT`              | 8080 in the container, 8788 without one                                |
-| `ARMS`, `ARMS_FILE` | Other guns and missiles, as above. Neither has to be there             |
-| `DATA_DIR`          | Where `pilots.db` is. Losing it loses all ratings and who gets notices |
+| Setting             | What it is for                                                        |
+| ------------------- | --------------------------------------------------------------------- |
+| `ALLOWED_ORIGINS`   | The sites whose pages may connect, with commas between them           |
+| `PORT`              | 8080 in the container, 8788 without one                               |
+| `ARMS`, `ARMS_FILE` | Other guns and missiles, as above. Neither has to be there            |
+| `DATA_DIR`          | Where `pilots.db` and the recordings are. Losing it loses all of them |
 
 Measured with 200 pilots in 100 fights at once: a fifth of one processor core, 16 MB of
 memory, and 14 kB a second to each pilot.

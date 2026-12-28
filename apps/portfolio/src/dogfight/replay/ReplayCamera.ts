@@ -1,6 +1,6 @@
 import { type PerspectiveCamera, Vector3 } from "three";
 import type { GroundHeight } from "../combat/wreckOf";
-import type { Replay } from "./Replay";
+import type { ShownJet } from "../combat/ShownFight";
 
 /** Of the picture's height, on a wide screen and on an upright one. */
 const WIDE_DEGREES = 40;
@@ -23,6 +23,18 @@ const direction = new Vector3();
 const aside = new Vector3();
 const place = new Vector3();
 const target = new Vector3();
+
+/** What there is to film. */
+export type Filmed = {
+  /** The middle of the world */
+  readonly own: ShownJet;
+  readonly victim: ShownJet;
+  readonly shooter: ShownJet;
+  /** Negative before the end. No end to look at: `-Infinity` */
+  readonly secondsFromEnd: number;
+  /** Only this one is followed, the way that it flies, if there is one */
+  readonly chased?: ShownJet | null;
+};
 
 /** Watches a replay from outside, as a third jet would. */
 export class ReplayCamera {
@@ -63,14 +75,15 @@ export class ReplayCamera {
   }
 
   /** @hot */
-  place(camera: PerspectiveCamera, replay: Replay, seconds: number): void {
-    const { victim, shooter, own, secondsFromEnd } = replay;
+  place(camera: PerspectiveCamera, filmed: Filmed, seconds: number): void {
+    const { victim, shooter, own, secondsFromEnd, chased } = filmed;
     const isChasing =
-      shooter.isSeen && secondsFromEnd < TURNS_TO_VICTIM_SECONDS;
+      Boolean(chased) ||
+      (shooter.isSeen && secondsFromEnd < TURNS_TO_VICTIM_SECONDS);
     const { along, aside: beside, up } = isChasing ? CHASE : FLANK;
-    const { position } = isChasing ? shooter : victim;
+    const { position } = chased ?? (isChasing ? shooter : victim);
 
-    this._follow(replay, seconds);
+    this._follow(filmed, seconds);
     aside.crossVectors(this._along, UP).normalize();
     place
       .copy(position)
@@ -98,13 +111,14 @@ export class ReplayCamera {
 
   /** @hot */
   protected _follow(
-    { victim, shooter, secondsFromEnd }: Replay,
+    { victim, shooter, secondsFromEnd, chased }: Filmed,
     seconds: number,
   ): void {
     // Once one is gone there is nothing left to turn to
     if (secondsFromEnd >= 0 && !this._isNew) return;
 
-    if (shooter.isSeen) {
+    if (chased) direction.copy(chased.velocity);
+    else if (shooter.isSeen) {
       direction.subVectors(victim.position, shooter.position);
     } else {
       direction.copy(victim.velocity);
@@ -112,6 +126,7 @@ export class ReplayCamera {
     direction.normalize();
     // Straight up there would be no side to stand on
     direction.y = Math.min(Math.max(direction.y, -0.8), 0.8);
+    if (direction.x === 0 && direction.z === 0) direction.z = -1;
 
     if (this._isNew) this._along.copy(direction);
     else {

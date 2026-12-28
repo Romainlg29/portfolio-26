@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { flyOut, stay } from "@/departure/useDeparture";
 import type { Wish } from "@/dogfight/combat/useDogfight";
 import { isHeadset } from "@/quality/isHeadset";
 import { navigate } from "@/router";
@@ -10,17 +9,12 @@ import {
   writeWish,
 } from "./protocol";
 
-const PAGE = "/dogfight/?from=hangar";
-/** By then the frame is as white as the day it covers. */
-const COVERS_MILLISECONDS = 400;
-
-/** As `FrameView`, and going out through the doors to a fight that is matched. */
-export type DeckView = FrameView | "leaving";
+const PAGE = "/dogfight/";
 
 type Deck = {
   /** Whether the frame is there: it then loads, or has */
   isLoaded: boolean;
-  view: DeckView;
+  view: FrameView;
   /** The frame's last word, or null until it listens */
   status: FrameStatus | null;
   /** Asked from the hangar, and not heard of from the frame since */
@@ -48,16 +42,16 @@ export const canEmbed = (): boolean =>
 const goToPage = (wish?: Wish): void => {
   const word = wish ? writeWish(wish) : null;
 
-  flyOut(() => location.assign(word === null ? PAGE : `${PAGE}&wish=${word}`));
+  location.assign(word === null ? PAGE : `${PAGE}?wish=${word}`);
 };
 
 /** Lost on a frame that does not listen yet: its hello is answered in full. */
 const tell = (message: HangarMessage): void =>
   useDeck.getState().send?.(message);
 
-const show = (view: DeckView): void => {
+const show = (view: FrameView): void => {
   useDeck.setState({ view });
-  tell({ type: "view", view: view === "leaving" ? "rest" : view });
+  tell({ type: "view", view });
 };
 
 /** Has the dogfight get ready, out of sight. */
@@ -118,19 +112,10 @@ export const waitsForServer = ({ asked, status }: Deck): boolean => {
 export const hearHello = (send: (message: HangarMessage) => void): void => {
   const { view, asked, status } = useDeck.getState();
   const wish = asked ?? status?.wish ?? null;
-  const isOut = view === "leaving" || view === "flight";
-
-  // What was on its way out, or out, is gone with the page before
-  if (isOut) stay();
   useDeck.setState({ send, status: null, asked: wish });
-  show(isOut ? "menu" : view);
+  // A fight that was flown is gone with the page before
+  show(view === "flight" ? "menu" : view);
   if (wish) tell({ type: "ask", wish });
-};
-
-const enterFight = (): void => {
-  show("flight");
-  // Out of sight by then, the hangar's camera comes back in from the doors
-  setTimeout(stay, COVERS_MILLISECONDS);
 };
 
 /** Takes in what the frame says, and moves between hangar and fight by it. */
@@ -142,9 +127,8 @@ export const hearStatus = (status: FrameStatus): void => {
 
   useDeck.setState({ status, asked: isHeard ? null : asked });
 
-  if (status.stage === "fight" && (view === "rest" || view === "menu")) {
-    show("leaving");
-    flyOut(enterFight);
+  if (status.stage === "fight" && view !== "flight") {
+    show("flight");
   } else if (status.stage === "lobby" && view === "flight") {
     show("menu");
   }

@@ -19,11 +19,16 @@ import { type PageId, useCockpit } from "./useCockpit";
 /** With less motion asked for, everything jumps once in a while instead. */
 const CALM_MILLISECONDS = 2000;
 
+/** For a page that stands still: the fuel beside its tabs does not. */
+const FLIGHT_STATE: Live = { milliseconds: 1000, part: null, wholeEvery: 1 };
+
 /** What goes on by itself on a page now, or undefined for a still one. */
 export const liveOf = (page: PageId): Live | undefined => {
   const { live } = pageOf(page, null);
 
-  return live && isOnWheels() && live.isOnGround !== true ? undefined : live;
+  if (isOnWheels()) return live?.isOnGround === true ? live : undefined;
+
+  return live ?? FLIGHT_STATE;
 };
 
 let wasWarned = false;
