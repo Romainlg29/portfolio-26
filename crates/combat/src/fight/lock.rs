@@ -1,7 +1,7 @@
-//! What a missile may be launched at. A lock builds by itself on a jet that a missile
-//! could go for from where the nose points, as ever: boresight. Or the pilot looks at the
-//! jet and takes it with the helmet, and then it holds wherever the head and the nose go,
-//! for as long as radar or infrared has it.
+//! What a missile may be launched at. A lock builds by itself on a jet that the chosen
+//! missile's sensor has, anywhere in its cone and however near: boresight. Or the pilot
+//! looks at the jet and takes it with the helmet, and then it holds at any range, for as
+//! long as radar or infrared has it. Whether a missile gets there is asked at the launch.
 use crate::fight::{Combatant, Fight, LOCK_LOSS, STEP_SECONDS, Side};
 use crate::jet::{Controls, Jet};
 use crate::missile::Traits;
@@ -59,13 +59,12 @@ impl Combatant {
         }
 
         let meters = self.jet.position.distance(other.position);
-        let cone = if self.is_helmet_locked { traits.cued_cone_radians } else { traits.cone_radians };
 
         if meters < traits.least_meters {
             Some(LaunchRefusal::TooClose)
         } else if meters >= traits.most_meters {
             Some(LaunchRefusal::TooFar)
-        } else if !is_within(self.jet.position, self.jet.nose(), other.position, cone) {
+        } else if !is_within(self.jet.position, self.jet.nose(), other.position, traits.cone_radians) {
             Some(LaunchRefusal::OffAxis)
         } else {
             None
@@ -98,12 +97,10 @@ impl Combatant {
             self.lock = 0.0;
         }
 
-        // The helmet's holds at any range and angle. The nose's only where one can be launched
-        let is_held = if self.is_helmet_locked {
-            self.sight.has(sensor)
-        } else {
-            self.out_of_reach(other, traits).is_none()
-        };
+        // The helmet's holds at any range. The nose's takes nothing that is too far to launch at
+        let is_near_enough = || self.jet.position.distance(other.position) < traits.most_meters;
+        let is_held = self.sight.has(sensor)
+            && (self.is_helmet_locked || self.loadout.has(self.weapon) && is_near_enough());
         let step = STEP_SECONDS / traits.lock_seconds;
         let change = if is_held { step } else { -step * LOCK_LOSS };
         self.lock = (self.lock + change).clamp(0.0, 1.0);
@@ -177,10 +174,10 @@ impl Fight {
         let other = &self.combatants[side.other() as usize].jet;
         let traits = self.arms.traits(combatant.weapon);
 
-        // A helmet lock holds where no missile gets to, which the nose's never does
+        // A lock also holds where no missile gets to
         combatant.lock >= 1.0
             && combatant.seconds_to_launch <= 0.0
-            && !(combatant.is_helmet_locked && combatant.out_of_reach(other, traits).is_some())
+            && combatant.out_of_reach(other, traits).is_none()
     }
 
     /// How far the lock has come towards a launch.
@@ -188,9 +185,8 @@ impl Fight {
         let combatant = &self.combatants[side as usize];
         let other = &self.combatants[side.other() as usize].jet;
         let traits = self.arms.traits(combatant.weapon);
-        let is_in_vain = combatant.is_helmet_locked && combatant.out_of_reach(other, traits).is_some();
 
-        if is_in_vain { 0.0 } else { combatant.lock }
+        if combatant.out_of_reach(other, traits).is_some() { 0.0 } else { combatant.lock }
     }
 
     pub(crate) fn launch_refusal(&self, side: Side) -> Option<LaunchRefusal> {
@@ -358,13 +354,69 @@ mod tests {
     }
 
     #[test]
+    fn the_nose_locks_all_over_the_sensors_cone_however_near() {
+        for (is_short_range, sensor, edge) in
+            [(false, LockSensor::Radar, 68.0), (true, LockSensor::Infrared, 73.0)]
+        {
+            for (meters, degrees) in
+                [(150.0, 0.0), (150.0, edge), (500.0, -edge), (1_000.0, edge), (4_000.0, -edge)]
+            {
+                let mut fight = chasing(meters, degrees);
+                if is_short_range {
+                    short_range(&mut fight);
+                }
+                hold(&mut fight, meters, degrees, 2.0);
+
+                let wanted = Some((LockBy::Boresight, sensor, true));
+                assert_eq!(lock_on(&fight), wanted, "{meters} m, {degrees} degrees");
+            }
+
+            let mut fight = chasing(1_000.0, edge + 8.0);
+            if is_short_range {
+                short_range(&mut fight);
+            }
+            hold(&mut fight, 1_000.0, edge + 8.0, 2.0);
+            assert_eq!(lock_on(&fight), None, "outside of what {sensor:?} covers");
+        }
+    }
+
+    #[test]
+    fn a_nose_lock_outlasts_a_pass_too_close_to_launch() {
+        let mut fight = chasing(2_000.0, 20.0);
+        short_range(&mut fight);
+        hold(&mut fight, 2_000.0, 20.0, 1.0);
+        hold(&mut fight, 200.0, 20.0, 1.0);
+        assert_eq!(fight.launch_refusal(Side::One), Some(LaunchRefusal::TooClose));
+        assert_eq!(fight.view(Side::One).you.lock, 0.0, "nothing to shoot by");
+        fight.launch(Side::One);
+        assert!(fight.combatants[0].release.is_none() && fight.missiles.is_empty());
+
+        hold(&mut fight, 400.0, 20.0, STEP_SECONDS * 1.5);
+        assert_eq!(fight.launch_refusal(Side::One), None, "it has not to lock anew");
+    }
+
+    #[test]
+    fn a_wide_launch_gets_there_by_either_missile() {
+        for is_short_range in [false, true] {
+            let mut fight = chasing(1_000.0, 58.0);
+            if is_short_range {
+                short_range(&mut fight);
+            }
+            hold(&mut fight, 1_000.0, 58.0, 2.0);
+            assert_eq!(fight.launch_refusal(Side::One), None);
+            fight.launch(Side::One);
+            run(&mut fight, 8.0);
+
+            let events = fight.take_events(Side::One);
+            let has_hit = |event: &Event| matches!(event, Event::MissileEnded { has_hit: true, .. });
+            assert!(events.iter().any(has_hit), "{events:?}");
+        }
+    }
+
+    #[test]
     fn cues_the_short_range_missile_far_off_the_nose_and_it_gets_there() {
         let mut fight = chasing(2_000.0, 62.0);
         short_range(&mut fight);
-        hold(&mut fight, 2_000.0, 62.0, 2.0);
-        assert_eq!(lock_on(&fight), None, "the nose alone takes nothing there");
-        assert_eq!(fight.launch_refusal(Side::One), Some(LaunchRefusal::OffAxis));
-
         let look = towards(&fight);
         press(&mut fight, look);
         hold(&mut fight, 2_000.0, 62.0, 1.0);
@@ -403,11 +455,11 @@ mod tests {
     }
 
     #[test]
-    fn keeps_a_long_range_launch_near_the_nose() {
-        let mut fight = chasing(4_000.0, 50.0);
+    fn keeps_a_long_range_launch_within_120_degrees() {
+        let mut fight = chasing(4_000.0, 65.0);
         let look = towards(&fight);
         press(&mut fight, look);
-        hold(&mut fight, 4_000.0, 50.0, 2.0);
+        hold(&mut fight, 4_000.0, 65.0, 2.0);
 
         assert_eq!(lock_on(&fight), Some((LockBy::Helmet, LockSensor::Radar, true)));
         assert_eq!(fight.launch_refusal(Side::One), Some(LaunchRefusal::OffAxis));

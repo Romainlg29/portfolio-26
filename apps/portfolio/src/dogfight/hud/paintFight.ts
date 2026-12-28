@@ -182,21 +182,23 @@ const paintMemory = (scope: Scope, { x, y }: Spot): void => {
 
 /** What the seeker says over the box: how far its lock is, or why it has none. */
 const paintSeeker = (scope: Scope, view: View, launch: Launch): void => {
-  const { lock } = view.you;
+  const { lock, lockOn } = view.you;
+  // Held too where nothing can go yet. An older server only says the other
+  const held = lockOn?.progress ?? lock;
   const { x, y } = spot;
   const { scale } = scope;
   const words = { x, y: y - 32 * scale };
 
-  if (lock > 0) {
+  if (held > 0) {
     const size = 24 * scale;
     // The diamond closes in on the box as the lock comes
-    const reach = size * (1.9 - 0.9 * lock);
+    const reach = size * (1.9 - 0.9 * held);
 
-    scope.faded(0.35 + 0.65 * lock, () =>
+    scope.faded(0.35 + 0.65 * held, () =>
       scope.line(
         [x, y - reach, x + reach, y, x, y + reach, x - reach, y, x, y - reach],
         "green",
-        lock >= 1 ? 2.2 : 1.4,
+        held >= 1 ? 2.2 : 1.4,
       ),
     );
   }
