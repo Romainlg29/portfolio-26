@@ -537,12 +537,12 @@ README has the protocol.
   camera would (`CloudView`, and in a headset `NightSight`). Each has a tile on
   the wide screen, a key, a hold on the controller and a button on a touched
   screen.
-- The launch zone beside the target goes from the least range to the most that the
-  chosen missile gets to it from, as both jets fly just now, with a bar as far as
-  the target cannot outrun it (`LaunchReach`, by the rules' own missile). Once
-  locked the display says SHOOT within that bar, IN RANGE up to the most and TOO
-  FAR past it. A phone has the word alone. The hangar's stores page flies no
-  missile and only comes near those numbers.
+- The launch zone beside the target goes from the least to the most range of a
+  lock, on a scale that stays the same for each missile. How far the missile gets
+  as both jets fly just now is said in a word instead (`LaunchReach`, by the
+  rules' own missile): once locked, SHOOT where the target cannot outrun it, IN
+  RANGE up to the most and TOO FAR past it. A phone has the word alone. The
+  hangar's stores page flies no missile and only comes near those numbers.
 - `MissileWatch` has the picture follow the visitor's last missile (O, or "Watch"
   under the thumb while one flies), stay for a moment where it ends, and go back
   to the seat. The jet is flown on meanwhile, the head stays as it was, and what
