@@ -112,6 +112,13 @@ describe("what the keys show", () => {
     });
   });
 
+  it("counts what is left on the wings' racks", () => {
+    const leftOf = (load: string) => read({ stores: { wing: load } }).missiles;
+
+    expect(leftOf("aam_short_range_3")).toBe(3);
+    expect(leftOf("aam_short_range_3:0")).toBe(0);
+  });
+
   it("has the key for a fire only while an engine burns", () => {
     const burning = (...fires: number[]) =>
       read({ damage: { ...NO_DAMAGE, fires } }).isEngineBurning;

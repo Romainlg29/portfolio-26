@@ -273,6 +273,30 @@ describe("what the displays tell", () => {
   });
 });
 
+describe("the missiles on the visor", () => {
+  it("are counted under the wings too, one by one as a rack empties", () => {
+    const combat = fightWith(FIT, FIT);
+    const { you } = combat.view!;
+    const carrying = (stores: Record<string, string>) =>
+      visorOf({
+        ...combat,
+        view: { ...combat.view!, you: { ...you, stores } },
+      } as unknown as Combat);
+
+    expect(
+      carrying({
+        "bay-1": "aam_short_range",
+        "left-wing-1": "aam_short_range_3",
+        "right-wing-1": "aam_short_range_2:1",
+        "right-wing-2": "aam_long_range_2",
+      }),
+    ).toContain("HEAT 5");
+    expect(carrying({ "left-wing-1": "aam_short_range_3:0" })).toContain(
+      "HEAT 0",
+    );
+  });
+});
+
 describe("the flicker of the head-up display", () => {
   it("only comes with bad avionics, ends, and stays readable", () => {
     const flicker = new Flicker();
