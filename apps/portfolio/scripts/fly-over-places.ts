@@ -12,8 +12,17 @@ export type Place = {
   foe?: [number, number, number];
   /** Looks from there at `foe`, or without one at the jet, not from its seat */
   eye?: [number, number, number];
-  /** A missile that left it so many seconds before the picture is taken */
-  missile?: { kind: "aam_long_range" | "aam_short_range"; age: number };
+  /**
+   * A missile that left it so many seconds before the picture is taken, or
+   * several, one a second
+   */
+  missile?: {
+    kind: "aam_long_range" | "aam_short_range";
+    age: number;
+    count?: number;
+  };
+  /** Looks at the first missile from there, metres to its right, up and ahead */
+  beside?: [number, number, number];
 };
 
 export const PLACES: Readonly<Record<string, Place>> = {
@@ -77,7 +86,7 @@ export const PLACES: Readonly<Record<string, Place>> = {
     position: [400, 4500, 5500],
     headingDegrees: 0,
     speed: 260,
-    missile: { kind: "aam_short_range", age: 1 },
+    missile: { kind: "aam_short_range", age: 1.8 },
   },
   boost: {
     position: [400, 4500, 5500],
@@ -95,15 +104,42 @@ export const PLACES: Readonly<Record<string, Place>> = {
     position: [400, 4500, 5500],
     headingDegrees: 0,
     speed: 260,
-    missile: { kind: "aam_short_range", age: 1.1 },
-    eye: [45, 8, 40],
+    missile: { kind: "aam_short_range", age: 2 },
+    beside: [16, 4, -4],
   },
   smokeAside: {
     position: [400, 4500, 5500],
     headingDegrees: 0,
     speed: 260,
-    missile: { kind: "aam_short_range", age: 4 },
-    eye: [260, 60, 160],
+    missile: { kind: "aam_short_range", age: 3 },
+    beside: [420, 90, -380],
+  },
+  // From behind, for the flame to be a point and the trail to be long
+  motorFar: {
+    position: [400, 4500, 5500],
+    headingDegrees: 0,
+    speed: 260,
+    missile: { kind: "aam_long_range", age: 4 },
+    beside: [900, 150, -2500],
+  },
+  longAside: {
+    position: [400, 4500, 5500],
+    headingDegrees: 0,
+    speed: 260,
+    missile: { kind: "aam_long_range", age: 7 },
+    beside: [500, 100, -700],
+  },
+  // The same as `smoke`, with nothing in the air
+  smokeNone: {
+    position: [400, 4500, 5500],
+    headingDegrees: 0,
+    speed: 260,
+  },
+  salvo: {
+    position: [400, 4500, 5500],
+    headingDegrees: 0,
+    speed: 260,
+    missile: { kind: "aam_long_range", age: 7, count: 6 },
   },
   mountains: { position: [24_000, 2300, 0], headingDegrees: 60, speed: 250 },
   ajaccio: { position: [4000, 900, 42_000], headingDegrees: 60, speed: 240 },

@@ -1,4 +1,4 @@
-import type { Vector3 } from "three";
+import type { PerspectiveCamera, Vector3 } from "three";
 import type { Combat } from "../src/dogfight/combat/Combat";
 import type { Place } from "./fly-over-places.ts";
 
@@ -10,16 +10,85 @@ type Flown = {
   waits: number;
 };
 
-/** Runs in the page: how the one missile of a place flies, which no server knows. */
-export const takeMissiles = (): void => {
-  const host = globalThis as unknown as {
-    dogfight: { combat: Combat };
-    missile?: Launched;
-    launch?: (flown: Flown, passed: number) => void;
-  };
-  const { combat } = host.dogfight;
-  // How long each pushes hard, and then a little
+type Host = {
+  dogfight: { combat: Combat };
+  /** The first of them, for the camera */
+  missile?: Launched;
+  /** Metres a second that a missile gains each second, by its age */
+  pushAt?: (kind: Kind, age: number) => number;
+  launch?: (flown: Flown, passed: number) => void;
+  lookBeside?: (
+    camera: PerspectiveCamera,
+    beside: NonNullable<Place["beside"]>,
+  ) => void;
+  lookFrom?: (
+    camera: PerspectiveCamera,
+    eye: NonNullable<Place["eye"]>,
+  ) => void;
+  /** Where the jet is held, by `fly-over.ts` */
+  flown?: Place;
+};
+
+type Kind = NonNullable<Place["missile"]>["kind"];
+
+/** Runs in the page: how hard each kind pushes, and for how long. */
+export const takeMotors = (): void => {
+  const host = globalThis as unknown as Host;
+  // Hard, and then a little
   const burns = { aam_long_range: [4, 5], aam_short_range: [2.8, 0] } as const;
+
+  host.pushAt = (kind, age) => {
+    const [boost, sustain] = burns[kind];
+    const burning = age - 0.35;
+
+    if (burning < 0) return 0;
+    if (burning < boost) return 170;
+
+    return burning < boost + sustain ? 60 : -45;
+  };
+};
+
+/** Runs in the page: cameras out of the seat, by the first missile or the jet. */
+export const takeCamera = (): void => {
+  const host = globalThis as unknown as Host;
+
+  host.lookBeside = (camera, [right, up, ahead]) => {
+    const { position, velocity } = host.missile!;
+    const { own } = host.dogfight.combat;
+    const middle = position.clone().sub(own.position);
+
+    camera.position.copy(middle).add(velocity);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(middle);
+    // Its back is along the missile's way now
+    camera.position
+      .set(-right, up, ahead)
+      .applyQuaternion(camera.quaternion)
+      .add(middle);
+    camera.lookAt(middle);
+    camera.updateMatrixWorld();
+  };
+  host.lookFrom = (camera, [right, up, ahead]) => {
+    const { own, shown } = host.dogfight.combat;
+
+    camera.position.set(right, up, -ahead);
+    camera.position.applyQuaternion(own.attitude);
+    camera.lookAt(
+      host.flown?.foe
+        ? shown.foe.position.clone().sub(own.position)
+        : own.position.clone().setScalar(0),
+    );
+    camera.updateMatrixWorld();
+  };
+};
+
+/** Runs in the page: how the missiles of a place fly, which no server knows. */
+export const takeMissiles = (): void => {
+  const host = globalThis as unknown as Host;
+  const { combat } = host.dogfight;
+  const FIRST_ID = 9000;
+  const SECONDS_APART = 1;
+  const inAir = new Map<number, Launched>();
 
   const leave = (): Launched => {
     const { position, velocity, attitude } = combat.own;
@@ -31,39 +100,47 @@ export const takeMissiles = (): void => {
     };
   };
 
-  /** Metres a second it gains each second. */
-  const pushAfter = (burning: number, boost: number, all: number): number => {
-    if (burning < 0) return 0;
-    if (burning < boost) return 170;
-
-    return burning < all ? 60 : -45;
-  };
-
-  host.launch = (flown, passed) => {
-    const { kind, age } = flown.missile!;
-    const [boost, sustain] = burns[kind];
-    const all = boost + sustain;
-
-    flown.waits -= passed;
-    if (flown.waits > age) return;
-
-    const burning = age - flown.waits - 0.35;
-    const missile = (host.missile ??= leave());
+  /** @param index Which of the salvo: they part to either side */
+  const flyOne = (
+    kind: Kind,
+    index: number,
+    age: number,
+    passed: number,
+  ): void => {
+    const push = host.pushAt!(kind, age);
+    const id = FIRST_ID + index;
+    const missile = inAir.get(id) ?? leave();
     const { position, velocity } = missile;
     const along = velocity.clone().normalize();
+    const side = index % 2 === 0 ? 1 : -1;
 
-    velocity.addScaledVector(along, pushAfter(burning, boost, all) * passed);
-    if (burning > 0.4) {
-      velocity.x += 45 * passed;
-      velocity.y += 22 * passed;
+    inAir.set(id, missile);
+    velocity.addScaledVector(along, push * passed);
+    if (age > 0.75) {
+      velocity.x += side * (45 - 8 * index) * passed;
+      velocity.y += (22 - 5 * index) * passed;
     }
     position.addScaledVector(velocity, passed);
-    combat.missiles.set(9000, {
+    combat.missiles.set(id, {
       follower: missile as never,
       kind,
       isYours: true,
       isGuided: true,
-      isBurning: burning >= 0 && burning < all,
+      isBurning: push > 0,
     });
+  };
+
+  host.launch = (flown, passed) => {
+    const { kind, age, count = 1 } = flown.missile!;
+
+    // Another place has begun
+    if (host.missile === undefined) inAir.clear();
+    flown.waits -= passed;
+    for (let index = 0; index < count; index += 1) {
+      const seconds = age - flown.waits - index * SECONDS_APART;
+
+      if (seconds >= 0) flyOne(kind, index, seconds, passed);
+    }
+    host.missile = inAir.get(FIRST_ID);
   };
 };

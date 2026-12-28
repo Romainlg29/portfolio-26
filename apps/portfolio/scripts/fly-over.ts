@@ -7,7 +7,12 @@ import type { PerspectiveCamera } from "three";
 import type { loadDogfight as LoadDogfight } from "../src/dogfight/combat/loadDogfight";
 import type { PilotCamera as Seat } from "../src/dogfight/scene/PilotCamera";
 import { type Page, withPage } from "./browser.ts";
-import { type Launched, takeMissiles } from "./fly-over-missile.ts";
+import {
+  type Launched,
+  takeCamera,
+  takeMissiles,
+  takeMotors,
+} from "./fly-over-missile.ts";
 import { type Place, PLACES } from "./fly-over-places.ts";
 
 const [, , address = "http://localhost:5173", folder = "fly-over"] =
@@ -49,6 +54,14 @@ type Host = {
   flown?: ReturnType<typeof flownFrom>;
   missile?: Launched;
   launch?: (flown: ReturnType<typeof flownFrom>, passed: number) => void;
+  lookBeside?: (
+    camera: PerspectiveCamera,
+    beside: NonNullable<Place["beside"]>,
+  ) => void;
+  lookFrom?: (
+    camera: PerspectiveCamera,
+    eye: NonNullable<Place["eye"]>,
+  ) => void;
   dogfight?: Awaited<ReturnType<typeof LoadDogfight>>;
 };
 
@@ -71,7 +84,7 @@ const takeOver = async (): Promise<void> => {
   dogfight.mouse.take = () => {};
   dogfight.ask({ type: "playground", drill: "free" });
   combat.advance = (passed: number) => {
-    combat.missiles.delete(9000);
+    combat.missiles.clear();
     advance(passed);
 
     const { flown } = host;
@@ -109,18 +122,12 @@ const takeOver = async (): Promise<void> => {
     passed: number,
   ) {
     sit.call(this, camera, passed);
-    if (!host.flown?.eye) return;
+    if (host.flown?.beside && host.missile) {
+      host.lookBeside?.(camera, host.flown.beside);
 
-    const [right, up, ahead] = host.flown.eye;
-
-    camera.position.set(right, up, -ahead);
-    camera.position.applyQuaternion(combat.own.attitude);
-    camera.lookAt(
-      host.flown.foe
-        ? combat.shown.foe.position.clone().sub(combat.own.position)
-        : combat.own.position.clone().setScalar(0),
-    );
-    camera.updateMatrixWorld();
+      return;
+    }
+    if (host.flown?.eye) host.lookFrom?.(camera, host.flown.eye);
   };
   host.dogfight = dogfight;
 };
@@ -139,6 +146,13 @@ const holdExtras = async (isOn: boolean): Promise<void> => {
   useExtras.setState = () => {};
 };
 
+/**
+ * How long the tiles may come, for the picture to get as fine as it can be. A
+ * missile needs all of its time in the air.
+ */
+const settleSeconds = ({ missile }: Place): number =>
+  Math.max(5, (missile?.age ?? 0) - seconds + 0.5);
+
 /** The way a jet looks, as x, y, z and w, and how it goes. */
 const flownFrom = (place: Place) => {
   const {
@@ -152,6 +166,7 @@ const flownFrom = (place: Place) => {
     foe,
     eye,
     missile,
+    beside,
   } = place;
   const [y, x, z] = [-headingDegrees, pitchDegrees, -rollDegrees].map(
     (degrees) => (degrees * Math.PI) / 360,
@@ -181,8 +196,9 @@ const flownFrom = (place: Place) => {
     foe,
     eye,
     missile,
-    /** Until the picture is taken */
-    waits: 5 + seconds,
+    beside,
+    /** Until the picture is taken: a missile is seen from its first moment */
+    waits: settleSeconds(place) + seconds,
   };
 };
 
@@ -258,8 +274,7 @@ const fly = async (page: Page, name: string): Promise<void> => {
   await page.evaluate(
     `void (globalThis.missile = undefined, globalThis.flown = ${JSON.stringify(flownFrom(place))})`,
   );
-  // The tiles come, and the picture gets as fine as it can be
-  await wait(5000);
+  await wait(settleSeconds(place) * 1000);
 
   const frames = await page.evaluate<number[]>(
     `(${timeFrames.toString()})(${seconds * 1000})`,
@@ -328,7 +343,9 @@ await withPage(size, async (page) => {
     `ready in ${Date.now() - start} ms, ${size.width}x${size.height}, ${quality}`,
   );
   await page.evaluate(`(${takeOver.toString()})()`);
-  await page.evaluate(`(${takeMissiles.toString()})()`);
+  for (const take of [takeMotors, takeCamera, takeMissiles]) {
+    await page.evaluate(`(${take.toString()})()`);
+  }
   await waitFor(page, `globalThis.dogfight?.combat.view?.phase === "live"`);
   if (process.env.EXTRAS !== undefined) {
     await page.evaluate(
