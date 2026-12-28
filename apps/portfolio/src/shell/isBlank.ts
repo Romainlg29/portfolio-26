@@ -29,3 +29,27 @@ export const isBlank = (canvas: HTMLCanvasElement): boolean => {
     return false;
   }
 };
+
+type Picture = {
+  isBlack: boolean;
+  /** Whether no other will be drawn to be judged instead */
+  isLast: boolean;
+  isWebGL: boolean;
+};
+
+/**
+ * What to do with a first picture. WebGPU may refuse a frame and say nothing, so
+ * one that stays black is broken. WebGL says so itself when it is lost, while a
+ * headset's browser may give a copy that is black of a picture that is not: there
+ * it is shown whatever the copy says.
+ */
+export const judgePicture = ({
+  isBlack,
+  isLast,
+  isWebGL,
+}: Picture): "good" | "again" | "broken" => {
+  if (!isBlack) return "good";
+  if (!isLast) return "again";
+
+  return isWebGL ? "good" : "broken";
+};

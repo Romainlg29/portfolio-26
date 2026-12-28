@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { isAllBlack } from "@/shell/isBlank";
+import { isAllBlack, judgePicture } from "@/shell/isBlank";
 
 const reload = vi.fn<() => void>();
 const leaveBrokenHangar = vi.fn<() => Promise<void>>(() => Promise.resolve());
@@ -73,6 +73,17 @@ describe("a renderer that shows nothing", () => {
 });
 
 describe("a black picture", () => {
+  const black = { isBlack: true, isLast: true, isWebGL: false };
+
+  it("is drawn again before it is judged", () => {
+    expect(judgePicture({ ...black, isLast: false })).toBe("again");
+  });
+
+  it("is broken in WebGPU, and no reason to leave WebGL", () => {
+    expect(judgePicture(black)).toBe("broken");
+    expect(judgePicture({ ...black, isWebGL: true })).toBe("good");
+  });
+
   it("is one without any light, whatever its alpha", () => {
     expect(isAllBlack(new Uint8ClampedArray([0, 0, 0, 255, 0, 0, 0, 0]))).toBe(
       true,

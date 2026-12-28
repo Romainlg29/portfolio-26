@@ -331,7 +331,8 @@ repository's Actions.
 - Everybody gets the hangar, and what crawls the site gets the text (the script in
   `index.html`). A text that was asked for lasts from link to link, not through a
   reload. Where the hangar broke, a note over the text says why (`tellWhy`). A first
-  picture that is black is drawn again for about a second before it counts as broken.
+  picture that is black is drawn again for about a second before it counts as broken,
+  and in WebGL never does: a headset's browser gives black copies of good pictures.
 - `?quality=low`, `medium` or `high`, `?renderer=webgl` and `?view=text` or
   `hangar` override what the device would be given.
 
