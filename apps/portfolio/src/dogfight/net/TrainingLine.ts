@@ -11,7 +11,6 @@ import {
 /** As the server has it: a view every third step. */
 const STEPS_BETWEEN_VIEWS = 3;
 const STEPS_PER_SECOND = 60;
-const ARENA_METERS = 12_000;
 /** The visitor's, in every training fight. */
 const OWN_SIDE = "one";
 
@@ -98,7 +97,7 @@ export class TrainingLine implements Line {
       isResumed: false,
       isPlayground,
       stepsPerSecond: STEPS_PER_SECOND,
-      arenaMeters: ARENA_METERS,
+      arenaMeters: this._rules.mapMeters,
     });
   }
 

@@ -1,7 +1,7 @@
 //! Two jets, one arena, and who is left. Whoever runs it hands in what the pilots do
 //! and calls `step`, sixty times for each second.
 use crate::airframe::{Part, Strike};
-use crate::ground::Ground;
+use crate::ground::{Ground, MAP_METERS};
 use crate::gun::{self, Round};
 use crate::jet::{Burden, CLEAN_MASS_KILOGRAMS, Controls, Jet};
 use crate::loadout::{Hardpoint, Loadout, MissileKind};
@@ -18,7 +18,7 @@ pub const STEPS_PER_SECOND: u32 = 60;
 pub const STEP_SECONDS: f32 = 1.0 / STEPS_PER_SECOND as f32;
 
 /// How far from the middle the arena reaches, and how high.
-pub const ARENA_METERS: f32 = 12_000.0;
+pub const ARENA_METERS: f32 = MAP_METERS;
 pub const CEILING_METERS: f32 = 12_000.0;
 /// How long a jet may stay outside.
 pub const MOST_SECONDS_OUTSIDE: f32 = 10.0;

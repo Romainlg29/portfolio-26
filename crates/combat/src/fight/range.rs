@@ -10,8 +10,11 @@ const SECONDS_TO_REFILL: f32 = 5.0;
 const TARGET_AHEAD_METERS: f32 = 2_500.0;
 const TARGET_LOWEST_METERS: f32 = 2_500.0;
 const TARGET_HIGHEST_METERS: f32 = 6_000.0;
-/// Of the arena, within which a target comes in.
-const TARGET_WITHIN_SHARE: f32 = 0.6;
+/// Over what it comes to in its first seconds.
+const TARGET_OVER_GROUND_METERS: f32 = 800.0;
+const TARGET_LOOKS_AHEAD_SECONDS: f32 = 20.0;
+/// Nearer to the end of the map than this, a target comes in the other way.
+const TARGET_FROM_EDGE_METERS: f32 = 10_000.0;
 /// So high that nothing aboard sees it, and nothing strikes it: where no target is.
 const AWAY_METERS: f32 = 1_000_000.0;
 
@@ -66,19 +69,17 @@ impl Fight {
         let own = self.combatants[0].jet;
         let ahead = own.velocity.with_y(0.0).normalize_or(Vec3::NEG_Z);
         let mut place = own.position + ahead * TARGET_AHEAD_METERS;
-        let within = ARENA_METERS * TARGET_WITHIN_SHARE;
-        let from_middle = place.with_y(0.0);
+        let from_middle = own.position.with_y(0.0);
 
-        if from_middle.length() > within {
-            place = from_middle.normalize() * within;
+        if place.with_y(0.0).length() > ARENA_METERS - TARGET_FROM_EDGE_METERS {
+            place = own.position - from_middle.normalize_or(ahead) * TARGET_AHEAD_METERS;
         }
-        // Pulled back from the edge, it may have come to where the pilot is
-        if place.with_y(0.0).distance(own.position.with_y(0.0)) < TARGET_AHEAD_METERS / 2.0 {
-            place = -own.position.with_y(0.0).normalize_or(ahead) * within;
-        }
-        place.y = own.position.y.clamp(TARGET_LOWEST_METERS, TARGET_HIGHEST_METERS);
 
         let way = (place - own.position).with_y(0.0).normalize_or(ahead);
+        let highest = self.ground.highest_ahead(place, way * START_SPEED, TARGET_LOOKS_AHEAD_SECONDS);
+        let lowest = TARGET_LOWEST_METERS.max(highest + TARGET_OVER_GROUND_METERS);
+        place.y = own.position.y.clamp(lowest, TARGET_HIGHEST_METERS);
+
         let mut target = Combatant::new(Side::Two, Loadout::default());
         target.jet = Jet::new(place, Quat::from_rotation_arc(Vec3::NEG_Z, way), START_SPEED);
         target.is_ready = true;

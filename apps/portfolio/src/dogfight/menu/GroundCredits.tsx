@@ -5,8 +5,8 @@ export const GroundCredits: FC = () => (
   <details>
     <summary>Where this is</summary>
     <p>
-      The Gulf of Porto, in Corsica. The mountains hide you from radar and
-      missiles, and stop both.
+      Over the Gulf of Porto, in Corsica, and all of the island is there to fly
+      over. The mountains hide you from radar and missiles, and stop both.
     </p>
     <p>
       Heights produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and ©
@@ -16,8 +16,8 @@ export const GroundCredits: FC = () => (
       liability for any use of the Copernicus WorldDEM-30.
     </p>
     <p>
-      Photographs of the ground: IGN, BD ORTHO, flown on 10 July 2024, under the
-      Licence Ouverte 2.0. They were resampled and relit.
+      Photographs of the ground: IGN, BD ORTHO, flown on 10 and 17 July 2024,
+      under the Licence Ouverte 2.0. They were resampled and relit.
     </p>
   </details>
 );

@@ -519,7 +519,7 @@ README has the protocol.
   bay stands open come with each view: the bay is opened by the model's own clip,
   and `OtherStores` draws the stores.
 - Sounds outside come from their side of the pilot's head (`bearingOf`).
-- The land is the Gulf of Porto, in Corsica. Its heights come inside `rules.wasm`,
+- The land is all of Corsica, and jets meet over the Gulf of Porto. Its heights come inside `rules.wasm`,
   so that what is drawn is what one flies into: `Rules.readGround` for all of it,
   and `Rules.groundHeight` for a place. `tools/ground` makes them and the tiles,
   and says what licence they are under: the notice in the lobby has to stay.

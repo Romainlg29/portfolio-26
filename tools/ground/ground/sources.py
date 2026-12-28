@@ -13,7 +13,7 @@ from rasterio.warp import Resampling, reproject, transform
 from . import place
 
 # The server gives no more than this a side at once
-_REQUEST_PIXELS = 2048
+MOST_PIXELS = 2048
 _ATTEMPTS = 4
 
 
@@ -57,19 +57,21 @@ def read_heights(square):
     return numpy.nan_to_num(_read(place.HEIGHTS, 1, half_meters, corners, None)[0])
 
 
-def read_picture(square, pixels):
-    """The photographs of a square, north up: how much of red, green and blue the ground sends back, 0 to 1."""
+def read_picture(square, pixels, rows, columns):
+    """
+    A part of the photographs of a square that has some pixels a side, north up: how much of red, green and blue
+    the ground sends back, 0 to 1. `rows` and `columns` are slices of no more than `MOST_PIXELS`.
+    """
     east, north = _middle()
     pixel_meters = 2 * square.half_meters / pixels
     west, top = east - square.half_meters, north + square.half_meters
-    picture = numpy.zeros((3, pixels, pixels), numpy.uint8)
-    for row in range(0, pixels, _REQUEST_PIXELS):
-        for column in range(0, pixels, _REQUEST_PIXELS):
-            high = min(_REQUEST_PIXELS, pixels - row)
-            wide = min(_REQUEST_PIXELS, pixels - column)
-            left, upper = west + column * pixel_meters, top - row * pixel_meters
-            box = (left, upper - high * pixel_meters, left + wide * pixel_meters, upper)
-            picture[:, row : row + high, column : column + wide] = _ask(box, wide, high)
+    box = (
+        west + columns.start * pixel_meters,
+        top - rows.stop * pixel_meters,
+        west + columns.stop * pixel_meters,
+        top - rows.start * pixel_meters,
+    )
+    picture = _ask(box, columns.stop - columns.start, rows.stop - rows.start)
     # They are as a screen shows them: this undoes that
     shown = numpy.arange(256, dtype=numpy.float32) / 255
     linear = numpy.where(shown <= 0.04045, shown / 12.92, ((shown + 0.055) / 1.055) ** 2.4)

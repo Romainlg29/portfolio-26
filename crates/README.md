@@ -36,8 +36,7 @@ thrust and drag with height and Mach number. `flies_like_its_class` in `jet.rs` 
 its speed, turn and climb to published figures. What it leaves out: fuel, wind, and what
 the load factor does to a pilot, which is for the page to show from `loadFactor`.
 
-Ranges of radar and missiles are far shorter than real ones, as the arena is 12 km in
-radius.
+Ranges of radar and missiles are far shorter than real ones: jets meet 11 km apart.
 
 - **Long range missile:** needs the radar, and a lock of 1.6 s. Its jet has to go on
   seeing the target until the last 3.5 km. Hides from it: flying square to it, with decoys.
@@ -48,8 +47,8 @@ radius.
   From the bay it only goes 0.35 s after the press, once the doors are open.
 - **Decoys:** 48 to a jet, one at most every 0.4 s.
 - **Gun:** 180 rounds, which take their time: aim ahead.
-- **The ground:** the Gulf of Porto, in Corsica (`ground.rs`), a height every 50 m in the
-  arena and every 200 m round it. Jets, missiles and rounds end in it, and no sensor or
+- **The ground:** all of Corsica (`ground.rs`), a height every 50 m about the Gulf of Porto,
+  where jets meet, and every 100 m elsewhere. The map ends 120 km from there (`MAP_METERS`). Jets, missiles and rounds end in it, and no sensor or
   missile sees through it: a ridge breaks a lock. `../tools/ground` makes `combat/ground`.
 - **Pylons**, or a bay that has just launched, more than double the range at which a
   radar sees the jet.

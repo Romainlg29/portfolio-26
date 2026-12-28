@@ -1,14 +1,17 @@
-//! The ground under the fight: the Gulf of Porto, in Corsica, as `tools/ground` fetched
-//! it. Fine heights where the arena is, and coarse ones round them.
+//! The ground under the fight: all of Corsica, as `tools/ground` fetched it. Its middle is
+//! in the Gulf of Porto, where the heights are fine. Coarser ones go on round them.
 use glam::{Vec2, Vec3};
 use std::sync::OnceLock;
 
-/// Cells a side, in both squares. There is a height at each of their corners.
-const CELLS: usize = 512;
-pub const CORNERS: usize = CELLS + 1;
-pub const NEAR_CELL_METERS: f32 = 50.0;
-pub const FAR_CELL_METERS: f32 = 200.0;
-/// What the heights are counted in. `Rules.ts` has these three too.
+/// How far from the middle the map goes, all round: past the last islet off Bonifacio, which
+/// is 114 km away, and some sea. Whatever asks where the map ends has it from here.
+pub const MAP_METERS: f32 = 120_000.0;
+/// Cells a side. There is a height at each of their corners.
+const NEAR_CELLS: usize = 512;
+const FAR_CELLS: usize = 2_048;
+const NEAR_CELL_METERS: f32 = 50.0;
+const FAR_CELL_METERS: f32 = 100.0;
+/// What the heights are counted in. `Rules.ts` has it too.
 pub const STEP_METERS: f32 = 2.0;
 /// Between the places at which a line of sight is held against the ground.
 const SIGHT_STEP_METERS: f32 = 60.0;
@@ -16,39 +19,71 @@ const SIGHT_STEP_METERS: f32 = 60.0;
 const PATH_STEP_SECONDS: f32 = 0.25;
 
 /// A square of heights about the middle, row by row from the north-west.
-struct Square {
-    heights: Vec<i16>,
-    cell_meters: f32,
+pub struct Square {
+    /// At the corners of the cells, in steps
+    pub heights: Vec<i16>,
+    /// A side
+    pub cells: usize,
+    pub cell_meters: f32,
+}
+
+/// Reads the next number of a file: seven bits a byte, the lowest first, and the eighth
+/// says that there are more.
+fn read_number(bytes: &mut impl Iterator<Item = u8>) -> u32 {
+    let mut number = 0;
+
+    for (at, byte) in bytes.enumerate() {
+        number |= u32::from(byte & 127) << (7 * at);
+        if byte < 128 {
+            break;
+        }
+    }
+
+    number
 }
 
 impl Square {
     /// Undoes `pack` of `tools/ground/ground/heights.py`: each height is written as what
-    /// it is off a guess from its neighbours, all the low bytes before the high ones.
-    fn unpack(packed: &[u8], cell_meters: f32) -> Self {
-        let (low, high) = packed.split_at(CORNERS * CORNERS);
-        let mut heights = vec![0_i16; CORNERS * CORNERS];
+    /// it is off a guess from its neighbours. After a 0 comes how many of them there are.
+    fn unpack(packed: &[u8], cells: usize, cell_meters: f32) -> Self {
+        let corners = cells + 1;
+        let mut heights = vec![0_i16; corners * corners];
+        let mut bytes = packed.iter().copied();
+        let mut as_guessed = 0;
 
-        for (at, (low, high)) in low.iter().zip(high).enumerate() {
-            let (row, column) = (at / CORNERS, at % CORNERS);
+        for at in 0..heights.len() {
+            let (row, column) = (at / corners, at % corners);
             let left = if column > 0 { heights[at - 1] } else { 0 };
-            let above = if row > 0 { heights[at - CORNERS] } else { 0 };
-            let corner = if row > 0 && column > 0 { heights[at - CORNERS - 1] } else { 0 };
+            let above = if row > 0 { heights[at - corners] } else { 0 };
+            let corner = if row > 0 && column > 0 { heights[at - corners - 1] } else { 0 };
             let guess = (left + above - corner).clamp(left.min(above), left.max(above));
-            let folded = u16::from_le_bytes([*low, *high]);
-            let off = (folded >> 1) as i16 ^ -((folded & 1) as i16);
 
-            heights[at] = guess + off;
+            if as_guessed == 0 {
+                let folded = read_number(&mut bytes);
+
+                if folded == 0 {
+                    as_guessed = read_number(&mut bytes);
+                } else {
+                    let off = (folded >> 1) as i16 ^ -((folded & 1) as i16);
+
+                    heights[at] = guess + off;
+                    continue;
+                }
+            }
+            heights[at] = guess;
+            as_guessed -= 1;
         }
 
-        Self { heights, cell_meters }
+        Self { heights, cells, cell_meters }
     }
 
     /// The height of a place, straight between the four corners round it, or nothing
     /// outside of the square.
     fn height(&self, x: f32, z: f32) -> Option<f32> {
-        let half = CELLS as f32 / 2.0;
+        let corners = self.cells + 1;
+        let half = self.cells as f32 / 2.0;
         let (across, down) = (x / self.cell_meters + half, z / self.cell_meters + half);
-        let is_inside = |place: f32| (0.0..CELLS as f32).contains(&place);
+        let is_inside = |place: f32| (0.0..self.cells as f32).contains(&place);
 
         if !is_inside(across) || !is_inside(down) {
             return None;
@@ -56,10 +91,10 @@ impl Square {
 
         let (column, row) = (across as usize, down as usize);
         let (east, south) = (across - column as f32, down - row as f32);
-        let at = row * CORNERS + column;
+        let at = row * corners + column;
         let read = |at: usize| f32::from(self.heights[at]);
         let north_side = read(at) * (1.0 - east) + read(at + 1) * east;
-        let south_side = read(at + CORNERS) * (1.0 - east) + read(at + CORNERS + 1) * east;
+        let south_side = read(at + corners) * (1.0 - east) + read(at + corners + 1) * east;
 
         Some((north_side * (1.0 - south) + south_side * south) * STEP_METERS)
     }
@@ -77,17 +112,17 @@ impl Ground {
         static GROUND: OnceLock<Ground> = OnceLock::new();
 
         GROUND.get_or_init(|| {
-            let near = Square::unpack(include_bytes!("../ground/near.bin"), NEAR_CELL_METERS);
-            let far = Square::unpack(include_bytes!("../ground/far.bin"), FAR_CELL_METERS);
+            let near = Square::unpack(include_bytes!("../ground/near.bin"), NEAR_CELLS, NEAR_CELL_METERS);
+            let far = Square::unpack(include_bytes!("../ground/far.bin"), FAR_CELLS, FAR_CELL_METERS);
             let summit = near.heights.iter().chain(&far.heights).max().copied().unwrap_or(0);
 
             Self { near, far, summit_meters: f32::from(summit) * STEP_METERS }
         })
     }
 
-    /// The heights at the corners, in steps, for the page to draw: near, then far.
-    pub fn squares(&self) -> [&[i16]; 2] {
-        [&self.near.heights, &self.far.heights]
+    /// All the heights, for the page to draw: near, then far.
+    pub fn squares(&self) -> [&Square; 2] {
+        [&self.near, &self.far]
     }
 
     /// Metres over the sea of the ground at a place, and 0 where the sea is.
@@ -127,7 +162,11 @@ impl Ground {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fight::ARENA_METERS;
+
+    /// How far from the middle a square goes, each way.
+    fn half_meters(square: &Square) -> f32 {
+        square.cells as f32 / 2.0 * square.cell_meters
+    }
 
     /// East and south of the middle, by what is there on a map.
     const GULF: (f32, f32) = (-6_000.0, 0.0);
@@ -147,16 +186,47 @@ mod tests {
         assert_eq!(ground.height(GULF.0, GULF.1), 0.0);
         // 1,294 m, less what 50 m of ground even out
         assert!((1_150.0..1_300.0).contains(&highest_near(CAPO_D_ORTO)));
+    }
+
+    #[test]
+    fn is_all_of_the_island() {
+        let ground = Ground::get();
+        let highest_near = |x: f32, z: f32| {
+            (-15..=15)
+                .flat_map(|east| (-15..=15).map(move |south| (east, south)))
+                .map(|(east, south)| ground.height(x + east as f32 * 50.0, z + south as f32 * 50.0))
+                .fold(0.0, f32::max)
+        };
+
         // Monte Cinto has 2,706 m
-        assert!((2_400.0..2_706.0).contains(&ground.summit_meters), "{}", ground.summit_meters);
+        assert!((2_500.0..2_706.0).contains(&ground.summit_meters), "{}", ground.summit_meters);
+        // Monte Stello, 1,307 m, over Cap Corse in the north
+        assert!((1_150.0..1_307.0).contains(&highest_near(61_600.0, -56_700.0)));
+        // Ospedale's mountains in the south, and the sea off Ajaccio, Bastia and Bonifacio
+        assert!(highest_near(45_000.0, 65_000.0) > 700.0);
+        for (x, z) in [(-5_000.0, 45_000.0), (80_000.0, -45_000.0), (35_000.0, 101_000.0)] {
+            assert_eq!(ground.height(x, z), 0.0, "{x} {z}");
+        }
+    }
+
+    #[test]
+    fn has_all_of_its_land_on_the_map() {
+        let far = &Ground::get().far;
+        let corners = far.cells + 1;
+        let place = |index: usize| index as f32 * far.cell_meters - half_meters(far);
+
+        for (at, _) in far.heights.iter().enumerate().filter(|(_, height)| **height > 0) {
+            let (row, column) = (at / corners, at % corners);
+
+            assert!(Vec2::new(place(column), place(row)).length() < MAP_METERS - 5_000.0);
+            assert!(row.min(column) > 0 && row.max(column) < far.cells);
+        }
     }
 
     #[test]
     fn has_no_step_where_the_coarse_heights_go_on() {
         let ground = Ground::get();
-        let edge = CELLS as f32 / 2.0 * NEAR_CELL_METERS;
-
-        assert!(edge > ARENA_METERS);
+        let edge = half_meters(&ground.near);
 
         for along in -500..500 {
             let along = along as f32 * 25.0;
