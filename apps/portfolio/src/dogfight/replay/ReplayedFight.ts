@@ -25,6 +25,7 @@ export type ReplayListener = {
 
 type ReplayedMissile = {
   follower: { position: Vector3; velocity: Vector3 };
+  readonly kind: ShownMissile["kind"];
   isBurning: boolean;
 };
 
@@ -54,9 +55,9 @@ export class ReplayedFight implements ShownFight {
       if (!before.missileOf(id)) this._missiles.delete(id);
     }
     for (let i = 0; i < before.count; i += 1) {
-      const { id, isBurning, position, velocity } = before.missiles[i]!;
+      const { id, kind, isBurning, position, velocity } = before.missiles[i]!;
       const next = after.missileOf(id);
-      const shown = this._missiles.get(id) ?? this._addMissile(id);
+      const shown = this._missiles.get(id) ?? this._addMissile(id, kind);
 
       shown.isBurning = isBurning;
       shown.follower.position.copy(position);
@@ -65,9 +66,13 @@ export class ReplayedFight implements ShownFight {
     }
   }
 
-  protected _addMissile(id: number): ReplayedMissile {
+  protected _addMissile(
+    id: number,
+    kind: ShownMissile["kind"],
+  ): ReplayedMissile {
     const missile = {
       follower: { position: new Vector3(), velocity: new Vector3() },
+      kind,
       isBurning: false,
     };
 

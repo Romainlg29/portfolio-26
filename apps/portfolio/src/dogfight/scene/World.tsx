@@ -16,8 +16,7 @@ import { amounts } from "./amounts";
 import { Effects } from "./Effects";
 import { FlightReady } from "./FlightReady";
 import { FIRST } from "./frames";
-import { MissileBodies } from "./MissileBodies";
-import { MissileMotors } from "./MissileMotors";
+import { followMissiles, useMissiles } from "./useMissiles";
 import { Particles } from "./Particles";
 import { Gusts } from "./Gusts";
 import { PilotCamera } from "./PilotCamera";
@@ -100,17 +99,6 @@ const useSeat = (dogfight: Dogfight) =>
     (seat) => seat.free(),
   );
 
-const useMissiles = (tier: QualityTier) => {
-  const missiles = useInstance(() => new MissileBodies(), []);
-  const motors = useInstance(
-    () => new MissileMotors(tier),
-    [tier],
-    (made) => made.free(),
-  );
-
-  return { missiles, motors };
-};
-
 /** Lights the scene, and has the display follow the fight. */
 const useLit = (display: HeadUpDisplay): void => {
   const scene = useThree((state) => state.scene);
@@ -138,7 +126,7 @@ export const World: FC<WorldProps> = ({
   const { ground, sea, skies } = surroundings;
   const particles = useInstance(() => new Particles(most), [most]);
   const wisps = useInstance(() => new Wisps(), []);
-  const { missiles, motors } = useMissiles(tier);
+  const missiles = useMissiles(tier, theatre);
   const effects = useEffects(particles, tier, { dogfight, theatre });
   const seat = useSeat(dogfight);
 
@@ -165,8 +153,7 @@ export const World: FC<WorldProps> = ({
     if (stage === "fight" || isReplaying) {
       effects.advance(shown, seconds, !isReplaying);
     }
-    missiles.follow(shown);
-    motors.follow(shown, theatre.pace);
+    followMissiles(missiles, shown, seconds, theatre.pace);
     display.draw(camera, seconds);
   }, FIRST);
 
@@ -180,8 +167,7 @@ export const World: FC<WorldProps> = ({
       <primitive object={wisps} />
       <primitive object={particles} />
       <LowPasses dogfight={dogfight} theatre={theatre} particles={particles} />
-      <primitive object={missiles} />
-      <primitive object={motors} />
+      <primitive object={missiles.group} />
       <CockpitGlass combat={combat} theatre={theatre} sky={skies.sky} />
       <FlightReady
         ground={ground}

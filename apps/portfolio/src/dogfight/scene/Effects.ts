@@ -3,6 +3,7 @@ import type { ShownFight, ShownJet } from "../combat/ShownFight";
 import { isLost, PARTS } from "../combat/parts";
 import type { Wreck } from "../combat/wreckOf";
 import type { FightEvent, Side } from "../net/messages";
+import { isInVr } from "../vr/useVr";
 import type { Amounts } from "./amounts";
 import { damageLooks, particleKinds } from "./kinds";
 import {
@@ -71,7 +72,7 @@ type EffectsOptions = Pick<Amounts, "smokeEveryMeters" | "hasWingVapour">;
 export class Effects {
   protected readonly _particles: Particles;
   protected readonly _smokeEveryMeters: number;
-  /** Where each missile last left smoke */
+  /** Where each missile was last, or in a headset last left smoke */
   protected readonly _trails = new Map<number, Vector3>();
   protected readonly _untilRound = { own: 0, foe: 0 };
   protected readonly _untilVapour = { own: 0, foe: 0 };
@@ -276,8 +277,13 @@ export class Effects {
     );
   }
 
-  /** @hot */
+  /**
+   * `MissileTrails` has their smoke, but not in a headset: there it is these puffs.
+   * @hot
+   */
   protected _trail(missiles: ShownFight["missiles"]): void {
+    const hasPuffs = isInVr();
+
     for (const id of this._trails.keys()) {
       if (!missiles.has(id)) this._trails.delete(id);
     }
@@ -288,7 +294,7 @@ export class Effects {
       const count = Math.min(Math.floor(meters / this._smokeEveryMeters), 24);
 
       this._trails.set(id, last);
-      if (!isBurning) {
+      if (!isBurning || !hasPuffs) {
         // Its smoke begins, and ends, where its motor does
         last.copy(follower.position);
         continue;
@@ -299,11 +305,6 @@ export class Effects {
         this._particles.emit(particleKinds.smoke, place, flight);
       }
       if (count > 0) last.copy(follower.position);
-      this._particles.emit(
-        particleKinds.rocket,
-        follower.position,
-        follower.velocity,
-      );
     }
   }
 

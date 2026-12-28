@@ -1,4 +1,5 @@
 import { AfterburnerBatch } from "@aeronautic/afterburner";
+import type { Flight } from "@aeronautic/core";
 import { Group, Object3D, Vector3 } from "three";
 import type { QualityTier } from "@/quality";
 import type { ShownFight } from "../combat/ShownFight";
@@ -14,7 +15,8 @@ export class MissileMotors extends Group {
   protected readonly _batch: AfterburnerBatch;
   protected readonly _tails: Object3D[] = [];
 
-  constructor(tier: QualityTier) {
+  /** @param flight The air they fly in */
+  constructor(tier: QualityTier, flight: Flight) {
     super();
     this._batch = new AfterburnerBatch({
       preset: "solid-booster",
@@ -22,6 +24,7 @@ export class MissileMotors extends Group {
       quality: tier === "high" ? "medium" : "low",
       haze: false,
     });
+    this._batch.flight = flight;
     this.add(this._batch.mesh);
     for (let i = 0; i < MOST_MISSILES; i += 1) {
       const tail = new Object3D();

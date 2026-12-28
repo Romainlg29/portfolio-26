@@ -81,10 +81,14 @@ export class FlightFrame extends RecordedFrame {
 
   protected _takeMissiles(missiles: View["missiles"]): void {
     this.count = missiles.length;
-    for (const [index, { id, isBurning, ...missile }] of missiles.entries()) {
+    for (const [
+      index,
+      { id, kind, isBurning, ...missile },
+    ] of missiles.entries()) {
       const kept = (this.missiles[index] ??= createMissile());
 
       kept.id = id;
+      kept.kind = kind;
       kept.isBurning = isBurning;
       kept.position.fromArray(missile.position);
       kept.velocity.fromArray(missile.velocity);

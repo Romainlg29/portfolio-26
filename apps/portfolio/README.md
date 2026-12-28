@@ -598,12 +598,16 @@ README has the protocol.
   `/v1/leaderboard`.
 - `src/dogfight/stats` only listens to the fight, as `src/stats` does to the
   hangar.
-- Flares (`Flares`), the vapour of hard turns (`WingVapour`) and all flames
-  (`Reheat`, `MissileMotors`) are aeronautic's, by the numbers of how each jet
+- Flares (`Flares`), the vapour of hard turns (`WingVapour`) all flames
+  (`Reheat`, `MissileMotors`) and the smoke of missiles (`MissileTrails`) are aeronautic's, by the numbers of how each jet
   flies (`airspeed.ts`). They keep clocks of their own, which `Theatre.pace` slows
   in a replay. The vapour is only particles on phones, for which the other is too
   much, and over one's own wings from the seat, where it would fill the picture.
-  Guns, sparks, blasts and the smoke of missiles are `Particles`.
+  Guns, sparks and blasts are `Particles`.
+- A missile's smoke is laid along its way for as long as `isBurning` says, and as
+  much of it as its motor burns just then (`motorBurn.ts`, the numbers of
+  `crates/combat/src/missile.rs`). It stays in the air, so `MissileTrails` is what goes
+  by the jet. In a headset it is particles, as aeronautic lays it out for one eye.
 - What a damaged jet gives off is in `outlets.ts`: dark smoke only from a fire, a faint haze
   from an engine that is failing, pale vapour from a leaking tank, and nothing from holes.
 - Nothing says what was hit, on either jet. The pilot has how the jet flies, a jolt

@@ -7,98 +7,11 @@ import type { PerspectiveCamera } from "three";
 import type { loadDogfight as LoadDogfight } from "../src/dogfight/combat/loadDogfight";
 import type { PilotCamera as Seat } from "../src/dogfight/scene/PilotCamera";
 import { type Page, withPage } from "./browser.ts";
+import { type Launched, takeMissiles } from "./fly-over-missile.ts";
+import { type Place, PLACES } from "./fly-over-places.ts";
 
 const [, , address = "http://localhost:5173", folder = "fly-over"] =
   process.argv;
-
-type Place = {
-  /** Metres east, over the sea, and south of the middle */
-  position: [number, number, number];
-  headingDegrees: number;
-  pitchDegrees?: number;
-  rollDegrees?: number;
-  speed: number;
-  loadFactor?: number;
-  throttle?: number;
-  /** Where another jet flies along, metres to the right, up and ahead */
-  foe?: [number, number, number];
-  /** Looks from there at `foe`, or without one at the jet, not from its seat */
-  eye?: [number, number, number];
-};
-
-const PLACES: Readonly<Record<string, Place>> = {
-  start: { position: [400, 4500, 5500], headingDegrees: 0, speed: 260 },
-  sea: { position: [-17_000, 18, 4000], headingDegrees: 75, speed: 270 },
-  cloud: { position: [2000, 2550, 9000], headingDegrees: 20, speed: 230 },
-  /** The sun is there to be looked at */
-  sun: {
-    position: [2000, 4500, 9000],
-    headingDegrees: 36,
-    pitchDegrees: 10,
-    speed: 230,
-  },
-  /** Through a cloud, and out of it wet */
-  wet: { position: [-3730, 2600, 0], headingDegrees: 36, speed: 200 },
-  high: {
-    position: [9000, 9500, 12_000],
-    headingDegrees: 70,
-    pitchDegrees: -14,
-    speed: 280,
-  },
-  // Low passes, from behind the other jet and over the own one's tail
-  skim: {
-    position: [-17_000, 14, 4000],
-    headingDegrees: 255,
-    speed: 260,
-    throttle: 1.1,
-    foe: [32, -5, 150],
-  },
-  wake: {
-    position: [-17_000, 7, 4000],
-    headingDegrees: 255,
-    speed: 260,
-    throttle: 1.1,
-    eye: [28, 16, 45],
-  },
-  // Cold enough for contrails, and as fast as sound
-  trails: {
-    position: [-9000, 11_000, 12_000],
-    headingDegrees: 70,
-    speed: 280,
-    foe: [120, 40, 420],
-  },
-  cone: {
-    position: [-17_000, 300, 4000],
-    headingDegrees: 255,
-    speed: 338,
-    throttle: 1.1,
-    foe: [0, 0, 60],
-    eye: [-26, 4, 40],
-  },
-  trailsAside: {
-    position: [-9000, 11_000, 12_000],
-    headingDegrees: 70,
-    speed: 280,
-    foe: [0, 0, 60],
-    eye: [-150, 60, 120],
-  },
-  mountains: { position: [24_000, 2300, 0], headingDegrees: 60, speed: 250 },
-  ajaccio: { position: [4000, 900, 42_000], headingDegrees: 60, speed: 240 },
-  bastia: { position: [66_000, 900, -40_000], headingDegrees: 330, speed: 240 },
-  /** By the map's edge, where numbers are at their coarsest */
-  edge: {
-    position: [20_000, 14, 114_000],
-    headingDegrees: 10,
-    speed: 260,
-    throttle: 1.1,
-    foe: [32, -5, 150],
-  },
-  bonifacio: {
-    position: [38_000, 700, 95_000],
-    headingDegrees: 60,
-    speed: 240,
-  },
-};
 
 const SIZES = {
   desktop: { width: 1440, height: 900, deviceScaleFactor: 2, mobile: false },
@@ -134,6 +47,8 @@ const waitFor = async (page: Page, condition: string): Promise<void> => {
 /** What the page and this script tell each other. */
 type Host = {
   flown?: ReturnType<typeof flownFrom>;
+  missile?: Launched;
+  launch?: (flown: ReturnType<typeof flownFrom>, passed: number) => void;
   dogfight?: Awaited<ReturnType<typeof LoadDogfight>>;
 };
 
@@ -156,6 +71,7 @@ const takeOver = async (): Promise<void> => {
   dogfight.mouse.take = () => {};
   dogfight.ask({ type: "playground", drill: "free" });
   combat.advance = (passed: number) => {
+    combat.missiles.delete(9000);
     advance(passed);
 
     const { flown } = host;
@@ -177,6 +93,7 @@ const takeOver = async (): Promise<void> => {
     shown.own.attitude.copy(own.attitude);
     shown.own.loadFactor = flown.loadFactor;
     shown.own.throttle = flown.throttle;
+    if (flown.missile) host.launch?.(flown, passed);
     if (!flown.foe) return;
 
     shown.foe.copy(shown.own);
@@ -234,6 +151,7 @@ const flownFrom = (place: Place) => {
     throttle = 0.8,
     foe,
     eye,
+    missile,
   } = place;
   const [y, x, z] = [-headingDegrees, pitchDegrees, -rollDegrees].map(
     (degrees) => (degrees * Math.PI) / 360,
@@ -262,6 +180,9 @@ const flownFrom = (place: Place) => {
     throttle,
     foe,
     eye,
+    missile,
+    /** Until the picture is taken */
+    waits: 5 + seconds,
   };
 };
 
@@ -335,7 +256,7 @@ const fly = async (page: Page, name: string): Promise<void> => {
 
   if (!place) throw new Error(`No place is called ${name}`);
   await page.evaluate(
-    `void (globalThis.flown = ${JSON.stringify(flownFrom(place))})`,
+    `void (globalThis.missile = undefined, globalThis.flown = ${JSON.stringify(flownFrom(place))})`,
   );
   // The tiles come, and the picture gets as fine as it can be
   await wait(5000);
@@ -407,6 +328,7 @@ await withPage(size, async (page) => {
     `ready in ${Date.now() - start} ms, ${size.width}x${size.height}, ${quality}`,
   );
   await page.evaluate(`(${takeOver.toString()})()`);
+  await page.evaluate(`(${takeMissiles.toString()})()`);
   await waitFor(page, `globalThis.dogfight?.combat.view?.phase === "live"`);
   if (process.env.EXTRAS !== undefined) {
     await page.evaluate(
