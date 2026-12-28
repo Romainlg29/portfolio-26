@@ -70,6 +70,23 @@ const play = (wide: Console, page: PageId): (() => void) | undefined => {
   return () => clearInterval(timer);
 };
 
+const MOVING_MILLISECONDS = 100;
+
+/**
+ * Has a screen drawn again for as long as something on it moves by itself,
+ * whatever it shows: a page of the jet, or the dogfight's menu.
+ */
+export const keepMoving = (screen: Console): (() => void) => {
+  const timer = setInterval(
+    () => {
+      if (!document.hidden && screen.isMoving) screen.refresh();
+    },
+    isCalm() ? CALM_MILLISECONDS : MOVING_MILLISECONDS,
+  );
+
+  return () => clearInterval(timer);
+};
+
 /** As often as the small screen is drawn in the air. */
 const ATTITUDE_MILLISECONDS = 100;
 
@@ -84,7 +101,8 @@ const followJet = (small: Console): (() => void) => {
 
 /**
  * Has the exercise go on, and its page drawn again at the page's own pace, for
- * as long as the pilot has such a page before them. No other page asks for anything.
+ * as long as the pilot has such a page before them. A picture that moves goes on
+ * too, and no other page asks for anything.
  */
 export const useLivePage = (
   wide: Console,
@@ -94,6 +112,7 @@ export const useLivePage = (
   const page = useCockpit((state) => state.page);
   const isParked = useWeightOnWheels((state) => state.isOnWheels);
 
+  useEffect(() => (isSeated ? keepMoving(wide) : undefined), [wide, isSeated]);
   useEffect(
     () => (isSeated ? play(wide, page) : undefined),
     [wide, isSeated, page, isParked],
