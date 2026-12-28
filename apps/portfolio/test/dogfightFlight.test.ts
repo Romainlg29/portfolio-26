@@ -140,8 +140,10 @@ describe("the angle limiter", () => {
   /** The furthest angle of a full pull, in degrees, and how the fight has it. */
   const pull = (isLimiterOff: boolean) => {
     const { combat, views, step } = createFight(6);
+    // It has to be slow for it: any faster, the load is still held at 9 g
     const read = (demand: Demand): void => {
       demand.pitch = 1;
+      demand.lever = -1;
     };
     let most = 0;
 

@@ -193,6 +193,8 @@ const event = z.discriminatedUnion("type", [
 ]);
 
 const pilot = z.object({
+  /** Their flights are asked for by it. An older server does not say it */
+  id: z.optional(z.number()),
   callsign: z.string(),
   rating: z.number(),
   deviation: z.number(),

@@ -197,7 +197,7 @@ JSON over `/v1/play`. `protocol.rs` is the truth of it.
 | `queue`, `host`, `train { skill }`, `join { code }`, each `{ loadout }`                    | `skill` is `rookie`, `veteran` or `ace`. All but `join` take a `battle`, `dogfight` without one |
 | `cancel`                                                                                   | Neither waits nor hosts any more                                                                |
 | `ready`                                                                                    | It can show the fight, which begins 4 s after both can                                          |
-| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring, isLimiterOff }`                      | One for each step that the page flies, sixty a second                                           |
+| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring, isLimiterOff }`        | One for each step that the page flies, sixty a second                                           |
 | `switchWeapon`, `launch`, `releaseDecoy`, `releaseChaff`, `switchRadar`, `leave`, `rename` | `releaseDecoy` lets a flare go                                                                  |
 | `subscribe { endpoint, frequency }`, `unsubscribe { endpoint }`                            | Notices, at that address of a push service, `eachTime`, `hourly` or `daily`                     |
 | `here`                                                                                     | Once a minute, if there is nothing else, or it is cut off                                       |
@@ -257,11 +257,11 @@ on service `combat`, port 8080, with HTTPS. It has to stand behind a proxy that 
 `X-Forwarded-For`, by which it tells visitors apart. It reaches the push services over
 HTTPS, and nothing else outside.
 
-| Setting           | What it is for                                                         |
-| ----------------- | ---------------------------------------------------------------------- |
-| `ALLOWED_ORIGINS` | The sites whose pages may connect, with commas between them            |
-| `PORT`            | 8080 in the container, 8788 without one                                |
-| `DATA_DIR`        | Where `pilots.db` and the recordings are. Losing it loses all of them  |
+| Setting           | What it is for                                                        |
+| ----------------- | --------------------------------------------------------------------- |
+| `ALLOWED_ORIGINS` | The sites whose pages may connect, with commas between them           |
+| `PORT`            | 8080 in the container, 8788 without one                               |
+| `DATA_DIR`        | Where `pilots.db` and the recordings are. Losing it loses all of them |
 
 Measured with 200 pilots in 100 fights at once: a fifth of one processor core, 16 MB of
 memory, and 14 kB a second to each pilot.
