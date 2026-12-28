@@ -813,7 +813,9 @@ At first it is as below. The mouse's buttons and its wheel are free.
 | Menu                      | Escape                         | Start                  |
 
 A lock takes what a sensor has inside the circle on the visor, round where the
-head is turned, and keeps it while the sensor does (`crates/README.md`).
+head is turned, and keeps it while the sensor does (`crates/README.md`). A missile
+that goes by heat locks and fires all round the jet, by the DAS. While the other jet
+is out of the picture, SHOOT or why not is said beside the line that points to it.
 
 On a screen that is touched there are a stick, a lever and keys for the gun,
 missile, lock, chaff, flares and looking at the other jet, and one to watch a missile
