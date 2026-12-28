@@ -7,7 +7,7 @@ import {
 } from "three";
 import { beforeEach, describe, expect, it } from "vitest";
 import { SceneTouch } from "@/headset/SceneHand";
-import { SeatGrips } from "@/headset/SeatGrips";
+import { ParkedLevers } from "@/headset/ParkedLevers";
 import { useCockpit } from "@/jet/cockpit/useCockpit";
 import { flight } from "@/jet/settings";
 
@@ -109,40 +109,28 @@ describe("a hand on what answers a mouse in the hangar", () => {
   });
 });
 
-/** A controller, and where its grip is. */
+/** A controller, and where its hand is in the seat. */
 const createController = () => {
   const buttons = Array.from({ length: 6 }, () => ({ value: 0 }));
   const axes = [0, 0, 0, 0];
-  const transform = {
-    position: { x: 0, y: 0, z: 0 },
-    orientation: new Quaternion(),
-  };
 
   return {
-    transform,
     axes,
     squeeze: (value: number) => void (buttons[1]!.value = value),
-    source: {
-      gamepad: { buttons, axes },
-      gripSpace: transform,
-    } as unknown as XRInputSource,
+    hand: {
+      place: new Vector3(),
+      attitude: new Quaternion(),
+      isTracked: true,
+      source: { gamepad: { buttons, axes } } as unknown as XRInputSource,
+    },
   };
 };
 
 const createSeat = () => {
-  const frame = {
-    getPose: (space: unknown) => ({ transform: space }),
-  } as unknown as XRFrame;
   const left = createController();
   const right = createController();
-  const grips = new SeatGrips();
-  const step = () =>
-    grips.track(
-      frame,
-      {} as XRReferenceSpace,
-      { left: left.source, right: right.source },
-      0.1,
-    );
+  const grips = new ParkedLevers();
+  const step = () => grips.track({ left: left.hand, right: right.hand }, 0.1);
 
   return { left, right, grips, step };
 };
@@ -161,11 +149,13 @@ describe("the parked jet's stick and throttle in two hands", () => {
     expect(grips.isHolding("left")).toBe(true);
     expect(grips.isHolding("right")).toBe(true);
 
-    left.transform.position.z = -0.05;
-    right.transform.orientation.setFromAxisAngle(new Vector3(0, 0, 1), -0.3);
+    left.hand.place.z = -0.05;
+    right.hand.attitude.setFromAxisAngle(new Vector3(0, 0, 1), -0.3);
     step();
     expect(flight.values.throttle).toBeGreaterThan(0.6);
-    expect(flight.values.roll).toBeCloseTo(0.5, 1);
+    // Fine near the middle, as in the air
+    expect(flight.values.roll).toBeGreaterThan(0.1);
+    expect(flight.values.roll).toBeLessThan(0.46);
   });
 
   it("move by the thumbs as well while they are gripped", () => {
@@ -178,7 +168,7 @@ describe("the parked jet's stick and throttle in two hands", () => {
     right.axes[3] = 1;
     step();
     step();
-    expect(flight.values.throttle).toBeCloseTo(0.62);
+    expect(flight.values.throttle).toBeCloseTo(0.5 + 0.12 * 1.1);
     expect(flight.values.pitch).toBe(1);
   });
 
@@ -188,7 +178,7 @@ describe("the parked jet's stick and throttle in two hands", () => {
     left.squeeze(1);
     right.squeeze(1);
     step();
-    left.transform.position.z = 0.05;
+    left.hand.place.z = 0.05;
     right.axes[2] = 1;
     step();
 
@@ -197,7 +187,7 @@ describe("the parked jet's stick and throttle in two hands", () => {
     left.squeeze(0);
     right.squeeze(0);
     right.axes[2] = 0;
-    left.transform.position.z = -1;
+    left.hand.place.z = -1;
     step();
     expect(flight.values.throttle).toBe(throttle);
     expect(useCockpit.getState().isLetGo).toBe(true);

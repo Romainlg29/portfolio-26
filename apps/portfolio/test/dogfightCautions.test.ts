@@ -150,6 +150,7 @@ const fightWith = (you: Suffering, foe: Suffering): Combat => {
     launchReach: { current: null },
     missiles: new Map(),
     arenaMeters: 0,
+    input: { trigger: null },
     isPlayground: false,
     downed: 0,
     view: {
@@ -295,6 +296,20 @@ describe("the missiles on the visor", () => {
     expect(carrying({ "left-wing-1": "aam_short_range_3:0" })).toContain(
       "HEAT 0",
     );
+  });
+});
+
+describe("the one trigger of a headset", () => {
+  it("says on the visor what it lets go, and says nothing without one", () => {
+    const combat = fightWith(FIT, FIT);
+    const chosen = (trigger: "gun" | "missile" | null) =>
+      visorOf({ ...combat, input: { trigger } } as unknown as Combat).filter(
+        (words) => words.startsWith("> "),
+      );
+
+    expect(chosen("gun")).toEqual([expect.stringContaining("GUN")]);
+    expect(chosen("missile")).toEqual([expect.stringMatching(/HEAT|RADAR/)]);
+    expect(chosen(null)).toEqual([]);
   });
 });
 

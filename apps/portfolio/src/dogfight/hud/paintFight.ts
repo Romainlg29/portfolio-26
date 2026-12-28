@@ -20,6 +20,8 @@ const MUZZLE_METERS_PER_SECOND = 1050;
 const GUN_METERS = 1300;
 /** With the nose farther off, no round goes near the target. */
 const GUN_RADIANS = MathUtils.degToRad(25);
+/** Before what the trigger lets go, where one trigger is all there is. */
+const CHOSEN = "> ";
 const WEAPONS = { aam_long_range: "RADAR", aam_short_range: "HEAT" } as const;
 
 const ZONE_PIXELS = 84;
@@ -385,36 +387,46 @@ const paintThreat = (scope: Scope, towards: Vector3): void => {
   );
 };
 
-const paintStores = (
-  scope: Scope,
-  { combat, view, isAside }: FightPicture,
-): void => {
+type StoreRow = readonly [words: string, isSpent: boolean];
+
+/** What there is to fire, what the trigger lets go marked. */
+const readArms = ({ combat, view, isAside }: FightPicture): StoreRow[] => {
   const { you } = view;
-  const { isPlayground, downed } = combat;
-  const x = scope.middleX + columnEdge(scope);
+  const { trigger } = combat.input;
   const count = countLeft(you.stores, you.weapon);
-  const rows: (readonly [string, boolean])[] = [];
-
-  // On a phone each count is on its own key, under the thumb
-  if (!scope.isCompact) {
-    rows.push([`${WEAPONS[you.weapon]} ${count}`, count === 0]);
-  }
-
+  const missile = trigger === "missile" ? CHOSEN : "";
+  const gun = trigger === "gun" ? CHOSEN : "";
   const locked = lockWords(you);
+  const rows: StoreRow[] = [
+    [`${missile}${WEAPONS[you.weapon]} ${count}`, count === 0],
+  ];
 
   if (locked !== null) rows.push([locked, false]);
-  if (!isAside && !scope.isCompact) {
-    rows.push([`GUN ${you.rounds}`, you.rounds === 0]);
-  }
+  if (!isAside) rows.push([`${gun}GUN ${you.rounds}`, you.rounds === 0]);
   // Wanted most while the pilot looks round at what comes
-  if (!scope.isCompact) {
-    rows.push(
-      [`FLR ${you.decoys}`, you.decoys === 0],
-      [`CHF ${you.chaff}`, you.chaff === 0],
-    );
-  }
+  rows.push(
+    [`FLR ${you.decoys}`, you.decoys === 0],
+    [`CHF ${you.chaff}`, you.chaff === 0],
+  );
+
+  return rows;
+};
+
+/** On a phone each count is on its own key, under the thumb. */
+const readCompactArms = ({ view }: FightPicture): StoreRow[] => {
+  const locked = lockWords(view.you);
+
+  return locked === null ? [] : [[locked, false]];
+};
+
+const paintStores = (scope: Scope, picture: FightPicture): void => {
+  const { combat, view, isAside } = picture;
+  const { isPlayground, downed } = combat;
+  const x = scope.middleX + columnEdge(scope);
+  const rows = scope.isCompact ? readCompactArms(picture) : readArms(picture);
+
   if (!isAside) {
-    if (you.isBayOpen) rows.push(["BAY OPEN", false]);
+    if (view.you.isBayOpen) rows.push(["BAY OPEN", false]);
     if (isPlayground && downed > 0) rows.push([`DOWN ${downed}`, false]);
   }
 
