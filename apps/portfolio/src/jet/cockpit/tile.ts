@@ -85,8 +85,7 @@ const paintEdges = (
   if (look === "card") paintCardEdges(painter, box, isActive);
   else if (look === "alarm") {
     painter.fillBox(box, isActive ? "bright" : "body");
-  }
-  else if (isActive) painter.fillBox(box, "line");
+  } else if (isActive) painter.fillBox(box, "line");
   else if (isOn) painter.fillBox(box, "faint");
   painter.outline(box, isActive ? "bright" : isOn ? "body" : "line");
 };

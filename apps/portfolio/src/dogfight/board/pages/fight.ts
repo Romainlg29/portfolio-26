@@ -26,10 +26,7 @@ const meanwhileKeys = (): readonly BoardKey[] => {
         isMain: (state.queue?.seconds ?? 0) >= LONG_WAIT_SECONDS,
       },
     ),
-    askKey(
-      { type: "playground", drill: "free" },
-      { name: "Fly freely" },
-    ),
+    askKey({ type: "playground", drill: "free" }, { name: "Fly freely" }),
     { id: CANCEL, name: "Cancel", spoken: "Stop looking" },
   ];
 };
