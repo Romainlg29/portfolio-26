@@ -296,7 +296,9 @@ const paintTarget = (
   nose.set(0, 0, -1).applyQuaternion(combat.own.attitude);
 
   const zone = launchZoneOf(you.weapon, target, nose.angleTo(towards));
-  const hasZone = !isAside && isArmed && zone.target !== null;
+  // A phone says only why a launch is refused, not on what scale
+  const hasZone =
+    !isAside && !scope.isCompact && isArmed && zone.target !== null;
 
   if (hasZone) {
     paintZone(scope, { ...zone, target: zone.target! }, target.closing);
@@ -348,7 +350,10 @@ const paintStores = (
     [`${WEAPONS[you.weapon]} ${count}`, count === 0],
   ];
 
-  if (!isAside) rows.push([`GUN ${you.rounds}`, you.rounds === 0]);
+  // A phone has the rounds on its stores page: only a spent gun is said
+  if (!isAside && (!scope.isCompact || you.rounds === 0)) {
+    rows.push([`GUN ${you.rounds}`, you.rounds === 0]);
+  }
   // Wanted most while the pilot looks round at what comes
   rows.push(
     [`FLR ${you.decoys}`, you.decoys === 0],

@@ -50,9 +50,10 @@ export const NUMBER = {
   surfaces: 37,
   fuelKilograms: 41,
   isLimiterOff: 42,
+  stamina: 43,
 } as const;
 
-const NUMBERS = 43;
+const NUMBERS = 44;
 /** As in `crates/combat/src/ground.rs`. */
 const HEIGHT_STEP_METERS = 2;
 const SKILLS: readonly Skill[] = ["rookie", "veteran", "ace"];
