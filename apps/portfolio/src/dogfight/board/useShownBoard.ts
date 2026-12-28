@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
 import type { Board } from "@/deck/board";
+import { useStep } from "@/deck/useStep";
 import { useIsFullscreen } from "@/shell/fullscreen";
 import { useSound } from "@/sound/useSound";
 import type { Dogfight } from "../combat/Dogfight";
@@ -7,7 +8,6 @@ import { useDogfight } from "../combat/useDogfight";
 import { useEmbed } from "../embed/useEmbed";
 import { useHelmet } from "../hud/useHelmet";
 import { useControls } from "../input/useControls";
-import { useBattle } from "../menu/useBattle";
 import { useNotices } from "../notices/useNotices";
 import { useFlightReplay } from "../replay/useFlightReplay";
 import { useVr } from "../vr/useVr";
@@ -59,7 +59,7 @@ const useAllItTells = (): void => {
   useBoard();
   useDogfight();
   useEmbed();
-  useBattle();
+  useStep();
   useControls();
   useFlightReplay(({ loading, failed }) => `${loading} ${failed}`);
   useNotices();

@@ -15,8 +15,10 @@ export type Tile = {
   textSize?: number;
   /** Whether it is written as the page's words are, not as a dial's */
   isPlain?: boolean;
-  /** Filled bright for a state that must not be missed */
-  look?: "plain" | "alarm";
+  /** Filled bright for a state that must not be missed, or as a card is */
+  look?: "plain" | "alarm" | "card";
+  /** Draws what is on it, for one that is more than its text */
+  draw?: (painter: Painter, tile: Tile, isActive: boolean) => void;
   activate: () => void;
 };
 
@@ -24,6 +26,8 @@ export type Tile = {
 export type Page = {
   tiles: () => readonly Tile[];
   paint: (painter: Painter) => void;
+  /** For one that has neither the tabs nor the master arm round it */
+  hasWholeScreen?: boolean;
   /** For a page that goes on by itself */
   live?: Live;
 };
@@ -60,22 +64,36 @@ const fitText = (
 const nameSize = (textSize: number, isPlain: boolean): number =>
   isPlain ? textSize * 0.8 : Math.min(textSize * 0.8, LARGEST_NAME);
 
+const FOOT_HEIGHT = 3;
+
+/** A card keeps its ground, which its picture is drawn for, and is underlined. */
+const paintCardEdges = (painter: Painter, box: Box, isActive: boolean) => {
+  painter.fillBox(box, "faint");
+  if (isActive) {
+    const y = box.y + box.height - FOOT_HEIGHT;
+
+    painter.fillBox({ ...box, y, height: FOOT_HEIGHT }, "bright");
+  }
+};
+
 /** Its ground and its outline, for how it stands. */
 const paintEdges = (
   painter: Painter,
   { box, isOn, look }: Tile,
   isActive: boolean,
 ): void => {
-  if (look === "alarm") painter.fillBox(box, isActive ? "bright" : "body");
+  if (look === "card") paintCardEdges(painter, box, isActive);
+  else if (look === "alarm") {
+    painter.fillBox(box, isActive ? "bright" : "body");
+  }
   else if (isActive) painter.fillBox(box, "line");
   else if (isOn) painter.fillBox(box, "faint");
   painter.outline(box, isActive ? "bright" : isOn ? "body" : "line");
 };
 
-/** Draws a tile, brighter under the pointer, and makes it answer. */
-export const paintTile = (painter: Painter, tile: Tile): void => {
+/** Its text, and its value under that. */
+const paintFace = (painter: Painter, tile: Tile, isActive: boolean): void => {
   const {
-    id,
     box,
     text,
     value,
@@ -83,15 +101,10 @@ export const paintTile = (painter: Painter, tile: Tile): void => {
     textSize = 12,
     isPlain = false,
     look = "plain",
-    activate,
   } = tile;
-  const isActive = painter.isActive(id);
   const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   const isAlarm = look === "alarm";
   const shade = isAlarm ? "screen" : isActive || isOn ? "bright" : "body";
-
-  paintEdges(painter, tile, isActive);
-
   const isMono = !isPlain;
   const fit = (words: string, size: number) =>
     ({
@@ -118,5 +131,14 @@ export const paintTile = (painter: Painter, tile: Tile): void => {
       shade,
     });
   }
+};
+
+/** Draws a tile, brighter under the pointer, and makes it answer. */
+export const paintTile = (painter: Painter, tile: Tile): void => {
+  const { id, box, activate, draw = paintFace } = tile;
+  const isActive = painter.isActive(id);
+
+  paintEdges(painter, tile, isActive);
+  draw(painter, tile, isActive);
   painter.press(id, box, activate);
 };

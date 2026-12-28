@@ -63,18 +63,24 @@ export const readDebrief: ReadPage = ({ dogfight, isWorn }) => {
   const { failed } = useFlightReplay.getState();
   const back: LiveKey = {
     id: "back",
-    name: "Back",
+    name: "Back to the menu",
     press: () => dogfight.returnToLobby(),
   };
 
-  if (!result) return { groups: [{ columns: 1, keys: [back] }] };
+  if (!result) {
+    return { title: "After the fight", groups: [{ columns: 1, keys: [back] }] };
+  }
 
   const { score, rating } = result;
   const { downed } = dogfight.combat;
   const isUnranked = lastWish?.type === "queue" && mode === "friendly";
 
   return {
-    title: isAlone ? PLAYGROUND_TITLE : TITLES[score],
+    title: "After the fight",
+    hero: {
+      picture: isAlone ? "playground" : score,
+      text: isAlone ? PLAYGROUND_TITLE : TITLES[score],
+    },
     lines: [
       describeEnding(result, isAlone),
       ...(isAlone && downed > 0 ? [describeDowned(downed)] : []),

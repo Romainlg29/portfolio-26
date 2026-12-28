@@ -1,4 +1,11 @@
 import type { Board, BoardKey } from "@/deck/board";
+import {
+  KEYS_TAB,
+  LOBBY_TABS,
+  type LobbyTab,
+  SETUP_TAB,
+  tabKeyOf,
+} from "@/deck/fightSteps";
 import { type Stage, useDogfight } from "../combat/useDogfight";
 import { isEmbedded } from "../embed/useEmbed";
 import { useVr } from "../vr/useVr";
@@ -31,59 +38,77 @@ const PAGES: Readonly<Record<BoardPage, ReadPage>> = {
   pause: readPause,
 };
 
-type Tab = { page: BoardPage; name: string; spoken: string };
-
-const KEYS: Tab = { page: "keys", name: "Keys", spoken: "Controls and keys" };
-const SETUP: Tab = {
-  page: "setup",
-  name: "Setup",
-  spoken: "Sound, screen, mouse and notifications",
-};
-
-const TABS: Readonly<Record<Stage, readonly Tab[]>> = {
-  lobby: [
-    { page: "fight", name: "Fight", spoken: "Fights" },
-    { page: "flights", name: "Flights", spoken: "Your flights" },
-    { page: "pilots", name: "Pilots", spoken: "Best pilots" },
-    KEYS,
-    SETUP,
-    { page: "about", name: "About", spoken: "About the dogfight" },
-  ],
-  fight: [{ page: "pause", name: "Fight", spoken: "Fight" }, KEYS, SETUP],
+const TABS: Readonly<Record<Stage, readonly LobbyTab[]>> = {
+  lobby: LOBBY_TABS,
+  fight: [KEYS_TAB, SETUP_TAB],
   debrief: [],
-};
-
-/** The page that is open, or the first one where that one is not to be had. */
-const readOpen = (tabs: readonly Tab[]): BoardPage => {
-  const { page } = useBoard.getState();
-
-  // It is a part of the first one, and has no tab
-  if (page === "join" && useDogfight.getState().stage === "lobby") return page;
-
-  return tabs.some((tab) => tab.page === page) ? page : tabs[0]!.page;
 };
 
 /** A flight is shown again from outside, which would make a wearer sick. */
 const PAGE_ONLY: ReadonlySet<BoardPage> = new Set(["flights"]);
 
-const readTabs = ({ isWorn }: BoardContext): readonly Tab[] =>
+const readTabs = ({ isWorn }: BoardContext): readonly LobbyTab[] =>
   TABS[useDogfight.getState().stage].filter(
     ({ page }) => !isWorn || !PAGE_ONLY.has(page),
   );
 
-/** What leads out: of the headset, or back to the hangar. */
-const readWayOut = ({ isWorn }: BoardContext): readonly LiveKey[] => {
-  if (isWorn) {
-    const { leave } = useVr.getState();
-
-    return [{ id: "leave-vr", name: "Leave VR", press: leave }];
-  }
-
-  // In the hangar's frame there is one round it
-  return useDogfight.getState().stage === "lobby" && !isEmbedded
-    ? [HANGAR]
-    : [];
+const HANGAR: LiveKey = {
+  id: "hangar",
+  name: "Hangar",
+  spoken: "Back to the hangar",
+  press: () => location.assign("/cockpit"),
 };
+
+const BACK: LiveKey = {
+  id: "back",
+  name: "Back",
+  press: () => openPage("fight"),
+};
+
+const leaveVrKey = (): LiveKey => ({
+  id: "leave-vr",
+  name: "Leave VR",
+  press: useVr.getState().leave,
+});
+
+/** The page that is open, or null for the first one there is now. */
+const readOpen = (tabs: readonly LobbyTab[]): BoardPage | null => {
+  const { page } = useBoard.getState();
+
+  // It is a part of the way to a fight, and has no tab
+  if (page === "join" && useDogfight.getState().stage === "lobby") return page;
+
+  return tabs.some((tab) => tab.page === page) ? page : null;
+};
+
+const readFirst = (context: BoardContext): LivePage =>
+  ({ lobby: readFight, fight: readPause, debrief: readDebrief })[
+    useDogfight.getState().stage
+  ](context);
+
+/** What leads out of the whole menu, from its first page. */
+const readWayOut = ({ isWorn }: BoardContext): LiveKey | null => {
+  if (useDogfight.getState().stage !== "lobby") return null;
+  if (isWorn) return leaveVrKey();
+
+  // In the hangar's frame it is the hangar that has one
+  return isEmbedded ? null : HANGAR;
+};
+
+/** Small, and only under a first page: another one leads back to that. */
+const readTabKeys = (
+  context: BoardContext,
+  tabs: readonly LobbyTab[],
+): readonly LiveKey[] => [
+  ...tabs.map((tab) => ({
+    ...tabKeyOf(tab),
+    press: () => openPage(tab.page),
+  })),
+  // The lobby has it at its top
+  ...(context.isWorn && useDogfight.getState().stage !== "lobby"
+    ? [leaveVrKey()]
+    : []),
+];
 
 const readTitle = (): string => {
   const { stage, mode } = useDogfight.getState();
@@ -93,31 +118,12 @@ const readTitle = (): string => {
   return mode === "training" ? "Paused" : "Menu";
 };
 
-const HANGAR: LiveKey = {
-  id: "hangar",
-  name: "Hangar",
-  spoken: "Back to the hangar",
-  press: () => location.assign("/cockpit"),
-};
-
-const tabKey = ({ page, name, spoken }: Tab, open: BoardPage): LiveKey => {
-  const isOn = page === open || (page === "fight" && open === "join");
-
-  return {
-    id: `tab-${page}`,
-    name,
-    spoken: isOn ? `${spoken}, shown` : spoken,
-    isOn,
-    press: () => openPage(page),
-  };
-};
-
 /** The menu as it is to be now, by where the visitor is. */
 export const readBoard = (context: BoardContext): LiveBoard => {
   const tabs = readTabs(context);
-  const open = tabs.length > 0 ? readOpen(tabs) : null;
-  const page: LivePage =
-    open === null ? readDebrief(context) : PAGES[open](context);
+  const open = readOpen(tabs);
+  const page = open === null ? readFirst(context) : PAGES[open](context);
+  const isDeep = open !== null || (page.back ?? null) !== null;
 
   return {
     title: readTitle(),
@@ -125,9 +131,12 @@ export const readBoard = (context: BoardContext): LiveBoard => {
     alert: null,
     entries: [],
     listens: null,
+    progress: null,
+    hero: null,
     ...page,
+    back: page.back ?? (open === null ? readWayOut(context) : BACK),
     groups: page.groups.filter(({ keys }) => keys.length > 0),
-    tabs: [...tabs.map((tab) => tabKey(tab, open!)), ...readWayOut(context)],
+    tabs: isDeep ? [] : readTabKeys(context, tabs),
     isCompact: context.isCompact,
     isSideways: context.isSideways,
     isWorn: context.isWorn,
@@ -139,6 +148,7 @@ const wordsOf = ({ press: _press, ...key }: LiveKey): BoardKey => key;
 /** The same without its deeds, which no message can carry. */
 export const toBoard = (board: LiveBoard): Board => ({
   ...board,
+  back: board.back && wordsOf(board.back),
   tabs: board.tabs.map((key) => wordsOf(key)),
   groups: board.groups.map((group) => ({
     ...group,

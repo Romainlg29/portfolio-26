@@ -1,13 +1,41 @@
 /*
- * The dogfight's menu as a screen of the cockpit has it: words and keys, and
- * nothing that is drawn. It can go from the dogfight's document to the hangar's,
+ * The dogfight's menu as a screen of the cockpit has it: words, keys and the
+ * names of pictures, and nothing that is drawn. It can go from the dogfight's document to the hangar's,
  * whose screen then shows it and says by its name which key was pressed.
  */
+
+/** What a key or a page is shown by. `pages/pictures` draws each. */
+export type PictureName =
+  | "people"
+  | "bots"
+  | "playground"
+  | "ranked"
+  | "invite"
+  | "join"
+  | "rookie"
+  | "veteran"
+  | "ace"
+  | "dogfight"
+  | "bvr"
+  | "free"
+  | "drones"
+  | "bandit"
+  | "headset"
+  | "goOn"
+  | "leave"
+  | "search"
+  | "won"
+  | "drawn"
+  | "lost";
 
 /** Something to be pressed. */
 export type BoardKey = {
   id: string;
   name: string;
+  /** Makes a large card of it, with this over its name */
+  picture?: PictureName;
+  /** What a card says under its name */
+  note?: string;
   /** Under the name, for a key that says how something stands */
   value?: string;
   /** What a screen reader says, where the name is not enough */
@@ -30,9 +58,19 @@ export type BoardGroup = {
 /** A line of a table: a name at the left, and what there is to it at the right. */
 export type BoardEntry = { name: string; value: string; isOwn?: boolean };
 
+/** What a page is about, large: a picture, and a word or a code beside it. */
+export type BoardHero = { picture: PictureName; text: string };
+
+/** Which step of how many a choice is at, from 1. */
+export type BoardProgress = { at: number; count: number };
+
 export type Board = {
   title: string;
-  /** The pages there are, the one that is shown among them */
+  /** What leads to the page before, or out of the menu */
+  back: BoardKey | null;
+  progress: BoardProgress | null;
+  hero: BoardHero | null;
+  /** The other pages, small, under the choice that one came for */
   tabs: readonly BoardKey[];
   lines: readonly string[];
   /** A line that must not be missed */

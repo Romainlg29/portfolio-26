@@ -155,6 +155,7 @@ const readWornSetup = (dogfight: Dogfight): LivePage => {
   const { framesPerSecond, center } = useVr.getState();
 
   return {
+    title: "Setup",
     lines: [`${framesPerSecond} frames a second.`],
     groups: [
       {
@@ -179,6 +180,7 @@ export const readSetup: ReadPage = (context) => {
   const line = NOTICE_LINES[useNotices.getState().status];
 
   return {
+    title: "Setup",
     lines: isLobby && line !== undefined ? [line] : [],
     groups: [
       isCompact ? { ...lookGroup(), columns: 2 } : lookGroup(),

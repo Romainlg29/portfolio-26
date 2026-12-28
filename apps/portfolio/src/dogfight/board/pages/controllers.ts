@@ -28,5 +28,9 @@ const SHOWN = 12;
 export const readControllers: ReadPage = () => {
   const { shown, pager } = partOf(CONTROLLERS, SHOWN);
 
-  return { entries: shown, groups: [{ columns: 4, keys: pager }] };
+  return {
+    title: "Controls",
+    entries: shown,
+    groups: [{ columns: 4, keys: pager }],
+  };
 };

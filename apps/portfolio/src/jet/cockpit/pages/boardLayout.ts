@@ -3,8 +3,6 @@ import type { Box } from "../tile";
 
 /** Where a board goes on the screen, in its units. */
 export type Room = Box & {
-  /** Whether what it is called has a place of its own */
-  hasTitle: boolean;
   /** How much larger all of it is written than elsewhere */
   scale?: number;
 };
@@ -14,7 +12,10 @@ export type PlacedText = { text: string; x: number; y: number };
 export type PlacedEntry = { entry: BoardEntry; box: Box };
 
 export type BoardLayout = {
-  title: PlacedText | null;
+  title: PlacedText;
+  /** The right end of the marks for the steps, or null without room for them */
+  steps: { x: number; y: number } | null;
+  hero: { picture: Box | null; text: PlacedText } | null;
   keys: readonly PlacedKey[];
   lines: readonly (PlacedText & { isAlert: boolean })[];
   labels: readonly PlacedText[];
@@ -22,7 +23,8 @@ export type BoardLayout = {
 };
 
 export const LINE_SIZE = 12;
-export const TITLE_SIZE = 18;
+export const TITLE_SIZE = 17;
+export const HERO_SIZE = 30;
 const LINE_HEIGHT = 15;
 const LABEL_HEIGHT = 13;
 /** The widest that a letter is on average, of its size */
@@ -30,8 +32,12 @@ const LETTER_SHARE = 0.56;
 const GAP = 5;
 /** Under the words */
 const LINES_GAP = 5;
-const TAB_HEIGHT = 25;
-const TITLE_WIDTH = 170;
+const HEAD_HEIGHT = 26;
+const HEAD_GAP = 7;
+const TAB_HEIGHT = 22;
+const BACK_WIDTH = { wide: 84, compact: 50 } as const;
+const HERO_HEIGHT = 40;
+const TALLEST_CARD = 180;
 /** Between groups side by side */
 const ASIDE_GAP = 16;
 const TALLEST_KEY = { wide: 42, compact: 34 } as const;
@@ -42,28 +48,17 @@ export const FLYING_ROOM: Room = {
   y: 12,
   width: 680,
   height: 202,
-  hasTitle: true,
 };
 export const COMPACT_ROOM: Room = {
   x: 230,
   y: 7,
   width: 260,
   height: 211,
-  hasTitle: false,
 };
 /** The same for a phone that is held sideways. */
 export const SIDEWAYS_ROOM: Room = { ...COMPACT_ROOM, x: 160, width: 400 };
 /** For a headset, whose picture is coarser than a page's. */
 export const WORN_ROOM: Room = { ...FLYING_ROOM, scale: 1.2 };
-/** Under the hangar's own tabs, and above the master arm's line. */
-export const HANGAR_ROOM: Room = {
-  x: 20,
-  y: 45,
-  width: 680,
-  height: 153,
-  hasTitle: false,
-};
-
 /** Breaks words into lines, by how wide letters are at most. */
 export const wrap = (text: string, width: number): readonly string[] => {
   const most = Math.floor(width / (LINE_SIZE * LETTER_SHARE));
@@ -108,6 +103,9 @@ const rowsOfBand = (band: readonly BoardGroup[]): number =>
 const hasLabel = (band: readonly BoardGroup[]): boolean =>
   band.some(({ label }) => label !== undefined);
 
+const hasCards = (band: readonly BoardGroup[]): boolean =>
+  band.some(({ keys }) => keys[0]?.picture !== undefined);
+
 /** Puts keys in rows of as many as there are columns. */
 const placeKeys = (
   keys: readonly BoardKey[],
@@ -127,23 +125,53 @@ const placeKeys = (
   }));
 };
 
-const placeGroups = (
-  { groups, isCompact }: Board,
-  room: Box,
-): Pick<BoardLayout, "keys" | "labels"> => {
-  const bands = inBands(groups, isCompact);
-  const rowCount = bands.reduce((sum, band) => sum + rowsOfBand(band), 0);
-  const labelCount = bands.filter((band) => hasLabel(band)).length;
-  const free = room.height - labelCount * LABEL_HEIGHT + GAP;
-  const height = Math.min(
-    free / Math.max(rowCount, 1) - GAP,
+/** A card fills what there is, and any other key has a height that suits it. */
+const heightsOf = (
+  bands: readonly (readonly BoardGroup[])[],
+  { isCompact }: Board,
+  height: number,
+): { card: number; key: number } => {
+  const count = (group: readonly (readonly BoardGroup[])[]): number =>
+    group.reduce((sum, band) => sum + rowsOfBand(band), 0);
+  const cards = count(bands.filter((band) => hasCards(band)));
+  const others = count(bands) - cards;
+  const labels = bands.filter((band) => hasLabel(band)).length;
+  const free = height - labels * LABEL_HEIGHT + GAP;
+  const key = Math.min(
+    free / Math.max(cards + others, 1) - GAP,
     isCompact ? TALLEST_KEY.compact : TALLEST_KEY.wide,
   );
+
+  return {
+    key,
+    card: Math.min(
+      (free - others * (key + GAP)) / Math.max(cards, 1) - GAP,
+      TALLEST_CARD,
+    ),
+  };
+};
+
+const placeGroups = (
+  board: Board,
+  room: Box,
+): Pick<BoardLayout, "keys" | "labels"> => {
+  const { isCompact, isSideways } = board;
+  // Upright, cards go under each other, their pictures beside their names
+  const bands = inBands(
+    board.groups.map((group) =>
+      hasCards([group]) && isCompact && !isSideways
+        ? { ...group, columns: 1 }
+        : group,
+    ),
+    isCompact,
+  );
+  const heights = heightsOf(bands, board, room.height);
   const keys: PlacedKey[] = [];
   const labels: PlacedText[] = [];
   let { y } = room;
 
   for (const band of bands) {
+    const height = hasCards(band) ? heights.card : heights.key;
     const columns = band.reduce((sum, group) => sum + group.columns, 0);
     const wide = room.width - ASIDE_GAP * (band.length - 1);
     const top = hasLabel(band) ? y + LABEL_HEIGHT : y;
@@ -185,54 +213,106 @@ const placeEntries = (
   }));
 };
 
-/** Finds each thing of a board its place: tabs, words, a table, and keys. */
-const layOut = (board: Board, room: Room): BoardLayout => {
-  const { title, tabs, alert, entries } = board;
-  const { x, width } = room;
-  const titleWidth = room.hasTitle ? TITLE_WIDTH : 0;
-  const hasHead = room.hasTitle || tabs.length > 0;
-  const tabRow = {
-    x: x + titleWidth,
-    y: room.y,
-    width: width - titleWidth,
-    height: TAB_HEIGHT,
+/** The top row: what leads back, what is asked, and how far one is. */
+const layOutHead = (
+  { title, back, progress, isCompact, isSideways }: Board,
+  { x, y, width }: Room,
+): Pick<BoardLayout, "title" | "steps"> & { back: readonly PlacedKey[] } => {
+  const backWidth = isCompact ? BACK_WIDTH.compact : BACK_WIDTH.wide;
+  const middle = y + HEAD_HEIGHT / 2;
+
+  return {
+    title: {
+      text: title,
+      x: back ? x + backWidth + ASIDE_GAP : x,
+      y: middle,
+    },
+    steps:
+      progress && (!isCompact || isSideways)
+        ? { x: x + width, y: middle }
+        : null,
+    back: back
+      ? [{ key: back, box: { x, y, width: backWidth, height: HEAD_HEIGHT } }]
+      : [],
   };
-  const words = [
-    // Without a place of its own, and with no tab to say it, it is a line
-    ...(room.hasTitle || tabs.length > 0 ? [] : [title]),
-    ...board.lines,
-  ].flatMap((line) => wrap(line, width));
+};
+
+/** What a page is about, at the left, and the room that is left beside it. */
+const layOutHero = (
+  { hero, isCompact, isSideways }: Board,
+  room: Box,
+): { hero: BoardLayout["hero"]; rest: Box } => {
+  if (!hero) return { hero: null, rest: room };
+
+  const hasPicture = !isCompact || isSideways;
+  const width = hasPicture ? Math.min(room.height * 1.5, room.width * 0.36) : 0;
+  const x = room.x + (hasPicture ? width + ASIDE_GAP : 0);
+
+  return {
+    hero: {
+      picture: hasPicture ? { ...room, width } : null,
+      text: { text: hero.text, x, y: room.y + HERO_HEIGHT / 2 },
+    },
+    rest: {
+      x,
+      y: room.y + HERO_HEIGHT,
+      width: room.x + room.width - x,
+      height: room.height - HERO_HEIGHT,
+    },
+  };
+};
+
+const layOutLines = (
+  { alert, lines }: Board,
+  { x, y, width }: Box,
+): BoardLayout["lines"] => {
   const alerts = alert === null ? [] : wrap(alert, width);
-  let y = room.y + (hasHead ? TAB_HEIGHT + GAP : 0);
-  const lines = [...alerts, ...words].map((text, index) => ({
+  const words = lines.flatMap((text) => wrap(text, width));
+
+  return [...alerts, ...words].map((text, index) => ({
     text,
     x,
     y: y + (index + 0.5) * LINE_HEIGHT,
     isAlert: index < alerts.length,
   }));
+};
 
-  y += lines.length * LINE_HEIGHT + (lines.length > 0 ? LINES_GAP : 0);
-
-  const placed = placeEntries(board, { ...room, y });
-  const last = placed.reduce(
-    (most, { box }) => Math.max(most, box.y + box.height),
-    y,
-  );
-
-  if (entries.length > 0) y = last + GAP;
-
-  const groups = placeGroups(board, {
+/** Finds each thing of a board its place. */
+const layOut = (board: Board, room: Room): BoardLayout => {
+  const { tabs } = board;
+  const { back, ...head } = layOutHead(board, room);
+  const top = room.y + HEAD_HEIGHT + HEAD_GAP;
+  const bottom = room.y + room.height;
+  const tabTop = tabs.length > 0 ? bottom - TAB_HEIGHT : bottom;
+  const { hero, rest } = layOutHero(board, {
     ...room,
-    y,
-    height: room.y + room.height - y,
+    y: top,
+    height: tabTop - (tabs.length > 0 ? HEAD_GAP : 0) - top,
+  });
+  const lines = layOutLines(board, rest);
+  const under =
+    rest.y + lines.length * LINE_HEIGHT + (lines.length > 0 ? LINES_GAP : 0);
+  const placed = placeEntries(board, { ...rest, y: under });
+  const last = placed.reduce(
+    (most, { box }) => Math.max(most, box.y + box.height + GAP),
+    under,
+  );
+  const groups = placeGroups(board, {
+    ...rest,
+    y: last,
+    height: rest.y + rest.height - last,
   });
 
   return {
-    title: room.hasTitle
-      ? { text: title, x, y: room.y + TAB_HEIGHT / 2 }
-      : null,
+    ...head,
+    hero,
     keys: [
-      ...placeKeys(tabs, Math.max(tabs.length, 1), tabRow),
+      ...back,
+      ...placeKeys(tabs, Math.max(tabs.length, 1), {
+        ...room,
+        y: tabTop,
+        height: TAB_HEIGHT,
+      }),
       ...groups.keys,
     ],
     labels: groups.labels,
@@ -263,14 +343,19 @@ export const layOutBoard = (board: Board, room: Room): BoardLayout => {
       height: enlarge(placed.box.height),
     },
   });
-  const { title, keys, lines, labels, entries } = layOut(board, {
+  const { title, steps, hero, keys, lines, labels, entries } = layOut(board, {
     ...room,
     width: room.width / scale,
     height: room.height / scale,
   });
 
   return {
-    title: title && place(title),
+    title: place(title),
+    steps: steps && place(steps),
+    hero: hero && {
+      picture: hero.picture && placeBox({ box: hero.picture }).box,
+      text: place(hero.text),
+    },
     keys: keys.map((key) => placeBox(key)),
     lines: lines.map((line) => place(line)),
     labels: labels.map((label) => place(label)),

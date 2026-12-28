@@ -20,6 +20,7 @@ export const readAbout: ReadPage = ({ isCompact }) => {
   const { shown, pager } = partOf(PARAGRAPHS, isCompact ? 1 : 2);
 
   return {
+    title: "About the dogfight",
     lines: shown,
     groups: [{ columns: isCompact ? 2 : 6, keys: pager }],
   };

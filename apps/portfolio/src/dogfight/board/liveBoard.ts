@@ -11,13 +11,16 @@ export type LiveGroup = Omit<BoardGroup, "keys"> & {
 
 /** What one page has. All but its keys can be left out. */
 export type LivePage = Partial<
-  Pick<Board, "lines" | "alert" | "entries" | "listens">
+  Pick<Board, "lines" | "alert" | "entries" | "listens" | "progress" | "hero">
 > & {
   title?: string;
+  /** Where it leads back to, if not to the first page */
+  back?: LiveKey | null;
   groups: readonly LiveGroup[];
 };
 
-export type LiveBoard = Omit<Board, "tabs" | "groups"> & {
+export type LiveBoard = Omit<Board, "tabs" | "groups" | "back"> & {
+  back: LiveKey | null;
   tabs: readonly LiveKey[];
   groups: readonly LiveGroup[];
 };

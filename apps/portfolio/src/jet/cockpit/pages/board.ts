@@ -1,10 +1,13 @@
 import type { Painter } from "@/consoles";
-import type { Board, BoardKey } from "@/deck/board";
+import type { Board, BoardKey, BoardProgress } from "@/deck/board";
 import { paintTile, type Tile } from "../tile";
+import { paintCard } from "./paintCard";
+import { paintPicture } from "./pictures/paintPicture";
 import {
   type BoardLayout,
   COMPACT_ROOM,
   FLYING_ROOM,
+  HERO_SIZE,
   layOutBoard,
   LINE_SIZE,
   type Room,
@@ -18,15 +21,27 @@ const LARGEST_NAME = 13;
 /** With a value under it, a key needs this much of its height for each. */
 const VALUE_SHARE = 0.38;
 
-export const speakKey = ({ name, value, spoken, isOn }: BoardKey): string =>
+export const speakKey = ({
+  name,
+  note,
+  value,
+  spoken,
+  isOn,
+}: BoardKey): string =>
   spoken ??
-  `${name}${value === undefined ? "" : `, ${value}`}${isOn === true ? ", on" : ""}`;
+  `${name}${note === undefined ? "" : `: ${note}`}${value === undefined ? "" : `, ${value}`}${isOn === true ? ", on" : ""}`;
 
 export const roomOf = ({ isCompact, isSideways, isWorn }: Board): Room => {
   if (isWorn) return WORN_ROOM;
   if (!isCompact) return FLYING_ROOM;
 
   return isSideways ? SIDEWAYS_ROOM : COMPACT_ROOM;
+};
+
+const lookOf = (key: BoardKey, isWorn: boolean): Tile["look"] => {
+  if (key.picture) return "card";
+
+  return key.isMain === true && !isWorn ? "alarm" : "plain";
 };
 
 /** All of a board that can be pressed. */
@@ -39,15 +54,25 @@ export const boardTiles = (
     id: key.id,
     spoken: speakKey(key),
     box,
-    text: key.name.toUpperCase(),
+    // A card is a thing to read, and any other key a switch
+    text: key.picture ? key.name : key.name.toUpperCase(),
     value: key.value?.toUpperCase() ?? null,
     // In a headset the light of a bright key eats up its dark letters
-    isOn: key.isOn === true || (board.isWorn && key.isMain === true),
+    isOn:
+      key.isOn === true ||
+      (key.isMain === true && (board.isWorn || key.picture !== undefined)),
     textSize: Math.min(
       LARGEST_NAME * (room.scale ?? 1),
       box.height * (key.value === undefined ? 0.6 : VALUE_SHARE),
     ),
-    look: key.isMain === true && !board.isWorn ? "alarm" : "plain",
+    look: lookOf(key, board.isWorn),
+    draw:
+      key.picture &&
+      paintCard({
+        picture: key.picture,
+        note: key.note,
+        scale: room.scale ?? 1,
+      }),
     activate: () => press(key.id),
   }));
 
@@ -73,6 +98,26 @@ const paintEntries = (
   }
 };
 
+const STEP = { width: 18, height: 4, gap: 5 } as const;
+
+/** One mark for each step, bright as far as one is. */
+const paintSteps = (
+  painter: Painter,
+  { at, count }: BoardProgress,
+  { x, y }: NonNullable<BoardLayout["steps"]>,
+  scale: number,
+): void => {
+  for (let i = 0; i < count; i += 1) {
+    const width = STEP.width * scale;
+    const left = x - (count - i) * (width + STEP.gap) + STEP.gap;
+
+    painter.fillBox(
+      { x: left, y: y - STEP.height / 2, width, height: STEP.height },
+      i < at ? "bright" : "line",
+    );
+  }
+};
+
 /** The words of a board. Its keys are tiles, and drawn as those are. */
 export const paintWords = (
   painter: Painter,
@@ -80,13 +125,25 @@ export const paintWords = (
   room: Room,
 ): void => {
   const { scale = 1 } = room;
-  const { title, lines, labels, entries } = layOutBoard(board, room);
+  const { title, steps, hero, lines, labels, entries } = layOutBoard(
+    board,
+    room,
+  );
+  const titleSize = TITLE_SIZE * scale * (board.isCompact ? 0.8 : 1);
 
-  if (title) {
-    painter.text(title.text, title.x, title.y, {
-      size: TITLE_SIZE * scale,
+  painter.text(title.text, title.x, title.y, {
+    size: titleSize,
+    shade: "bright",
+  });
+  if (board.progress && steps) {
+    paintSteps(painter, board.progress, steps, scale);
+  }
+  if (hero && board.hero) {
+    painter.text(hero.text.text, hero.text.x, hero.text.y, {
+      size: HERO_SIZE * scale,
       shade: "bright",
     });
+    if (hero.picture) paintPicture(painter, board.hero.picture, hero.picture);
   }
   for (const { text, x, y, isAlert } of lines) {
     painter.text(text, x, y, {

@@ -1,3 +1,4 @@
+import { goToStep } from "@/deck/useStep";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight, type Wish } from "../combat/useDogfight";
 import { useEmbed } from "./useEmbed";
@@ -24,6 +25,8 @@ export const giveUpSearch = (dogfight: Dogfight): void => {
  */
 export const askWhenAble = (dogfight: Dogfight, wish: Wish): void => {
   giveUpHeld();
+  // The questions are answered: they begin anew once this is over
+  goToStep("home");
 
   const { isOnline, lastWish } = useDogfight.getState();
   const isInPage = wish.type === "train" || wish.type === "playground";
