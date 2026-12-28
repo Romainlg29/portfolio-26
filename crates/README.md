@@ -36,14 +36,12 @@ thrust and drag with height and Mach number. `flies_like_its_class` in `jet.rs` 
 its speed, turn and climb to published figures. What it leaves out: fuel, wind, and what
 the load factor does to a pilot, which is for the page to show from `loadFactor`.
 
-Ranges of radar and missiles are far shorter than real ones, as the arena is 12 km in
-radius.
-
 - **Long range missile:** needs the radar, and a lock of 1.6 s. Its jet has to go on
-  seeing the target until the last 3.5 km. Hides from it: flying square to it, with decoys.
-  Turns at up to 40 g and reaches Mach 3.3 at 5,000 m, Mach 4.4 when fired high and fast.
+  seeing the target until the last 10 km, where its own radar finds it. Hides from both:
+  the notch. Draws it off: chaff. Turns at up to 40 g and reaches Mach 3.3 at 5,000 m, Mach
+  4.4 when fired high and fast.
 - **Short range missile:** needs the infrared, and a lock of 0.8 s. Then finds its way by
-  itself. Decoys work, but hardly in reheat. Turns at up to 50 g, and reaches Mach 3.3.
+  itself. Flares draw it off, but hardly in reheat. Turns at up to 50 g, and reaches Mach 3.3.
 - **In flight:** a missile weighs less as it burns, then coasts and slows down in the air,
   sooner when low. Its fins need speed and thick air for their full load, and a hard turn
   costs speed. So it seldom misses who breaks at 9 g well within its range, and never gets to
@@ -52,13 +50,70 @@ radius.
 - **Launch:** from the hardpoint it hung at, where the site's model has it
   (`Hardpoint::place`). It is pushed down, and its motor burns once it is some 4 m below.
   From the bay it only goes 0.35 s after the press, once the doors are open.
-- **Decoys:** 48 to a jet, one at most every 0.4 s.
+- **Flares and chaff:** 48 of each to a jet, one of each at most every 0.4 s.
 - **Gun:** 180 rounds, 28 a second, which take their time: aim ahead.
 - **The ground:** the Gulf of Porto, in Corsica (`ground.rs`), a height every 50 m in the
   arena and every 200 m round it. Jets, missiles and rounds end in it, and no sensor or
   missile sees through it: a ridge breaks a lock. `../tools/ground` makes `combat/ground`.
-- **Pylons**, or a bay that has just launched, more than double the range at which a
-  radar sees the jet.
+
+## Two battles
+
+`battle.rs` holds what differs between them, and all of it can be tuned there.
+
+|                           | `dogfight`           | `bvr`, beyond visual range |
+| ------------------------- | -------------------- | -------------------------- |
+| Between the jets at first | 11 km                | 80 km                      |
+| Height and speed at first | 4,500 m, 260 m/s     | 9,000 m, 300 m/s           |
+| Arena, from its middle    | 12 km                | 60 km                      |
+| At most                   | 5 minutes            | 10 minutes                 |
+| Fire                      | Held until the merge | Free from the start        |
+
+The queue only pairs pilots who asked for the same one, whoever joins by a code gets the
+host's, and both count for the same rating. The playground is a dogfight.
+
+A bot in BVR (`bot/beyond.rs`) flies to what its sensors tell, launches from a share of the
+farthest that a missile locks, then turns off to the side while its radar guides it, and
+goes low and square to a missile that comes. A rookie does neither of the last two.
+
+## Sensors
+
+The server works them out (`sensors.rs`), and a page is only told what comes of it
+(`picture.rs`, `sensors` in a view). Every number is in `sensors::tuning`. None sees through
+the ground.
+
+| Sensor   | Where it looks | How far                                                        | What it tells                            |
+| -------- | -------------- | -------------------------------------------------------------- | ---------------------------------------- |
+| Eyes     | All round      | 5 km                                                           | Everything                               |
+| Radar    | 70° each way   | 120 km for 1 m², less with the fourth root of a smaller echo   | Everything                               |
+| Infrared | 75° each way   | 45 km, times 2.2 in reheat and up to 1.6 from behind           | A direction, and everything within 10 km |
+| DAS      | All round      | Jets 15 km, times the same. Missiles 40 km burning, 8 km after | A direction                              |
+
+- **Echo:** `rcs.rs` reads how large the jet is to a radar, by the direction it is seen from,
+  out of `combat/rcs/jet.csv`. It holds an estimate for now: `combat/rcs/README.md` tells how
+  to put a measured one in its place. Pylons, an open bay or a stump add 1 m². So a clean jet
+  nose on is found at some 57 km, and one with pylons at 120 km.
+- **Notch:** a Doppler radar takes what moves less than 45 m/s along its beam for the ground,
+  if there is ground within 15 km behind it. So a jet hides by flying square to the radar
+  and below it, but not against the sky, nor within 2 km. The missile's own radar is
+  fooled alike.
+- **Chaff** draws off long range missiles within 3 km, best from a jet that flies square to
+  them, and then may also break the lock of the other jet's radar.
+- **Silent:** `switchRadar` keeps the radar from being heard, and from finding anything.
+- **Radar warning receiver:** hears the other radar within 240 km while that covers the jet,
+  and tells a coarse direction and strength: `search`, `track` while it locks a long range
+  missile on, `launch` while it guides one or a missile's own radar has taken over. A missile
+  that goes by heat is not heard: only the DAS sees it.
+- **Tracks:** all sensors make one track of a jet. When the last loses it, the track flies on
+  as it was for 10 s, with no `sources` and a growing `ageSeconds`.
+- **Selected track:** `selectedTrackId` is the one a lock is being built or held on. There
+  are only ever two jets in a fight, so there is nothing to select between, and no data link
+  as there are no teams.
+- `foe` in a view is the jet itself, for the page to draw. It is `null` while only its
+  direction is known. A missile that comes is in `missiles`, with its place, within 8 km, and
+  before that only in `missileWarnings`.
+
+Left out: the curve of the earth, clouds, which the rules know nothing of, and that a radar
+needs time to sweep.
 
 ## Damage
 
@@ -94,7 +149,8 @@ hull, without either wing or without its pilot. Nothing is repaired in a fight.
 The page never says what was struck, on either jet. The pilot has the jet's own behaviour,
 the sound, the shake and the cautions of the cockpit for that.
 
-A fight lasts five minutes at most, and then goes to whoever has more hull left.
+A fight lasts five minutes at most, or ten in BVR, and then goes to whoever has more hull
+left.
 
 ## Other guns and missiles
 
@@ -115,7 +171,7 @@ The speed of the rounds cannot be changed, as the page shows where to aim by it.
 | `longRange`, `shortRange` | Unit   | Long  | Short | From, to     | What it is                                      |
 | ------------------------- | ------ | ----- | ----- | ------------ | ----------------------------------------------- |
 | `leastMeters`             | m      | 1200  | 300   | 0, 10000     | No launch from nearer                           |
-| `mostMeters`              | m      | 12000 | 5000  | 500, 100000  | No launch from farther. More than `leastMeters` |
+| `mostMeters`              | m      | 70000 | 5000  | 500, 100000  | No launch from farther. More than `leastMeters` |
 | `damage`                  | points | 260   | 150   | 0, 5000      | What it takes from what it touches              |
 | `fuseMeters`              | m      | 10    | 7     | 1, 50        | How near it has to pass. At most `lethalMeters` |
 | `lethalMeters`            | m      | 14    | 9     | 1, 100       | How far its fragments do harm                   |
@@ -132,14 +188,22 @@ The speed of the rounds cannot be changed, as the page shows where to aim by it.
 | `lagSeconds`              | s      | 0.12  | 0.08  | 0.02, 1      | How far its fins are behind its guidance        |
 | `livesSeconds`            | s      | 80    | 40    | 5, 120       | How long its battery lasts                      |
 
-By these a long range missile gets to a jet that flies at it from 95 km when both are at
-12,000 m and 420 m/s, to one that turns and runs from 35 km, and to one ahead from 28 km. At
-500 m and 250 m/s these are 31, 13 and 11 km. `mostMeters` is far less than that.
+How far off a jet may be for a missile to get to it, when both fly alike. One that runs turns
+away at 7 g at the launch. A lock says nothing of it: `mostMeters` is only the farthest shot.
+
+| Missile     | Height, speed     | Flies at it | Runs  | Flies ahead |
+| ----------- | ----------------- | ----------- | ----- | ----------- |
+| Long range  | 12,000 m, 420 m/s | 95 km       | 35 km | 28 km       |
+|             | 9,000 m, 300 m/s  | 72 km       | 28 km | 24 km       |
+|             | 500 m, 250 m/s    | 31 km       | 13 km | 11 km       |
+| Short range | 12,000 m, 420 m/s | 53 km       | 26 km | 19 km       |
+|             | 9,000 m, 300 m/s  | 41 km       | 21 km | 17 km       |
+|             | 500 m, 250 m/s    | 27 km       | 11 km | 8 km        |
 
 ## Fire held until the merge
 
-Nobody fires gun or missile until the merge, in training, invitations and ranked fights
-alike, as there is no fight beyond visual range yet. The merge is when the jets draw apart
+In a dogfight nobody fires gun or missile until the merge, in training, invitations and
+ranked fights alike. BVR is there for those who want to fire from afar. The merge is when the jets draw apart
 within 2 km of each other, so have passed. Locks and decoys work meanwhile. Nothing else frees
 it: whoever stays away only runs out the five minutes. `isFireHeld` in a view says whether it
 is still held. Bots pass 250 m aside.
@@ -187,33 +251,33 @@ start and kept in `pilots.db`. A page that finds another key subscribes anew.
 
 JSON over `/v1/play`. `protocol.rs` is the truth of it.
 
-| The page says                                                           | What for                                                                    |
-| ----------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `hello { token }`                                                       | First, with `null` for somebody new                                         |
-| `queue`, `host`, `train { skill }`, `join { code }`, each `{ loadout }` | `skill` is `rookie`, `veteran` or `ace`.                                    |
-| `cancel`                                                                | Neither waits nor hosts any more                                            |
-| `ready`                                                                 | It can show the fight, which begins 4 s after both can                      |
-| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring }`   | One for each step that the page flies, sixty a second                       |
-| `switchWeapon`, `launch`, `releaseDecoy`, `leave`, `rename`             |                                                                             |
-| `subscribe { endpoint, frequency }`, `unsubscribe { endpoint }`         | Notices, at that address of a push service, `eachTime`, `hourly` or `daily` |
-| `here`                                                                  | Once a minute, if there is nothing else, or it is cut off                   |
+| The page says                                                                              | What for                                                                                        |
+| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `hello { token }`                                                                          | First, with `null` for somebody new                                                             |
+| `queue`, `host`, `train { skill }`, `join { code }`, each `{ loadout }`                    | `skill` is `rookie`, `veteran` or `ace`. All but `join` take a `battle`, `dogfight` without one |
+| `cancel`                                                                                   | Neither waits nor hosts any more                                                                |
+| `ready`                                                                                    | It can show the fight, which begins 4 s after both can                                          |
+| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring }`                      | One for each step that the page flies, sixty a second                                           |
+| `switchWeapon`, `launch`, `releaseDecoy`, `releaseChaff`, `switchRadar`, `leave`, `rename` | `releaseDecoy` lets a flare go                                                                  |
+| `subscribe { endpoint, frequency }`, `unsubscribe { endpoint }`                            | Notices, at that address of a push service, `eachTime`, `hourly` or `daily`                     |
+| `here`                                                                                     | Once a minute, if there is nothing else, or it is cut off                                       |
 
 `loadout` is `{ assignment, arePylonsFitted }` as the site saves it in `jet-loadout`;
 without one the jet has the `air` preset. The controls are `PilotInput` of
 `@aeronautic/flight-model`: stick aft, stick right and right pedal positive, throttle up
 to 1.1. They are analogue, so a keyboard has to move them over some tenths of a second.
 
-| The server says                                                        | When                                                     |
-| ---------------------------------------------------------------------- | -------------------------------------------------------- |
-| `welcome { pilot, token, pushKey }`                                    | `token` only for a new pilot                             |
-| `subscribed { isSubscribed, frequency }`                               | After both of its askings                                |
-| `queued { seconds, pilotsWaiting }`, `hosting { code }`                |                                                          |
-| `cancelled`, `renamed { callsign }`                                    |                                                          |
-| `matched { fight, mode, side, opponent, isResumed, … }`                | Also after coming back, for which there are 20 s         |
-| `view { fight, step, phase, seconds, isFireHeld, you, foe, missiles }` | Those of another `fight` are to be left out              |
-| `events { events }`                                                    | `launched`, `decoyReleased`, `hit`, `missileEnded`       |
-| `opponentAway { isAway }`, `ended { score, ending, rating }`           |                                                          |
-| `refused { reason }`, `closing`                                        | A fight that a restart of the server ends does not count |
+| The server says                                                                 | When                                                                |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `welcome { pilot, token, pushKey }`                                             | `token` only for a new pilot                                        |
+| `subscribed { isSubscribed, frequency }`                                        | After both of its askings                                           |
+| `queued { seconds, pilotsWaiting }`, `hosting { code }`                         |                                                                     |
+| `cancelled`, `renamed { callsign }`                                             |                                                                     |
+| `matched { fight, mode, battle, side, opponent, isResumed, … }`                 | Also after coming back, for which there are 20 s                    |
+| `view { fight, step, phase, seconds, isFireHeld, you, foe, missiles, sensors }` | Those of another `fight` are to be left out                         |
+| `events { events }`                                                             | `launched`, `decoyReleased`, `chaffReleased`, `hit`, `missileEnded` |
+| `opponentAway { isAway }`, `ended { score, ending, rating }`                    |                                                                     |
+| `refused { reason }`, `closing`                                                 | A fight that a restart of the server ends does not count            |
 
 The world is three.js's: metres, y up, a jet along its own -z, attitudes as x, y, z, w.
 

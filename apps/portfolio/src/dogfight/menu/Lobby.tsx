@@ -1,37 +1,23 @@
 import { type FC, type SubmitEvent, useCallback } from "react";
+import { FullscreenKey, HomeScreenHint } from "@/shell/FullscreenKey";
 import type { Dogfight } from "../combat/Dogfight";
 import { giveUpHeld } from "../embed/askWhenAble";
 import { closeHangarMenu } from "../embed/connectHangar";
 import { isEmbedded, useEmbed } from "../embed/useEmbed";
-import { useDogfight } from "../combat/useDogfight";
-import type { Skill } from "../net/messages";
+import { battleOf, useDogfight } from "../combat/useDogfight";
+import { BattleChoice } from "./BattleChoice";
 import { GroundCredits } from "./GroundCredits";
 import { ControlsMenu } from "./controls/ControlsMenu";
 import { Playground } from "./Playground";
 import { NoticeKey } from "./NoticeKey";
 import { Leaderboard } from "./Leaderboard";
 import { SoundKey } from "./SoundKey";
-import { LONG_WAIT_SECONDS, REFUSALS, SKILLS } from "./lobbyWords";
+import { LONG_WAIT_SECONDS, REFUSALS } from "./lobbyWords";
+import { Training } from "./Training";
+import { useBattle } from "./useBattle";
 import { VrKey } from "./VrKey";
 
 type LobbyProps = { dogfight: Dogfight };
-
-const TrainingKey: FC<LobbyProps & { skill: Skill; name: string }> = ({
-  dogfight,
-  skill,
-  name,
-}) => {
-  const train = useCallback(
-    () => dogfight.ask({ type: "train", skill }),
-    [dogfight, skill],
-  );
-
-  return (
-    <button type="button" className="key" onClick={train}>
-      {name}
-    </button>
-  );
-};
 
 const PilotCard: FC<LobbyProps> = ({ dogfight }) => {
   const pilot = useDogfight((state) => state.pilot);
@@ -52,14 +38,18 @@ const PilotCard: FC<LobbyProps> = ({ dogfight }) => {
   );
 };
 
-/** A fight with a bot, until somebody comes: that one goes first then. */
+/**
+ * A fight with a bot, until somebody comes: that one goes first then. It is the
+ * battle that is waited for.
+ */
 const FillIn: FC<LobbyProps> = ({ dogfight }) => {
   const isLong = useDogfight(
     ({ queue }) => (queue?.seconds ?? 0) >= LONG_WAIT_SECONDS,
   );
+  const battle = useDogfight(battleOf);
   const fight = useCallback(
-    () => dogfight.ask({ type: "train", skill: "veteran" }),
-    [dogfight],
+    () => dogfight.ask({ type: "train", skill: "veteran", battle }),
+    [dogfight, battle],
   );
 
   if (!isLong) return null;
@@ -125,8 +115,15 @@ const Opponents: FC<LobbyProps> = ({ dogfight }) => {
   const isWaiting = useDogfight(
     ({ queue, inviteCode }) => queue !== null || inviteCode !== null,
   );
-  const queue = useCallback(() => dogfight.ask({ type: "queue" }), [dogfight]);
-  const host = useCallback(() => dogfight.ask({ type: "host" }), [dogfight]);
+  const battle = useBattle((state) => state.battle);
+  const queue = useCallback(
+    () => dogfight.ask({ type: "queue", battle }),
+    [dogfight, battle],
+  );
+  const host = useCallback(
+    () => dogfight.ask({ type: "host", battle }),
+    [dogfight, battle],
+  );
   const join = useCallback(
     (event: SubmitEvent<HTMLFormElement>) => {
       event.preventDefault();
@@ -182,6 +179,7 @@ export const Lobby: FC<LobbyProps> = ({ dogfight }) => {
 
   return (
     <main className="panel">
+      <FullscreenKey className="key fullscreen" />
       {isEmbedded && (
         <button type="button" className="key close" onClick={closeHangarMenu}>
           Back to the hangar
@@ -189,8 +187,8 @@ export const Lobby: FC<LobbyProps> = ({ dogfight }) => {
       )}
       <h1>Dogfight</h1>
       <p>
-        One jet against another, five minutes at most. Yours carries what you
-        hung on it in <a href="/jet">the hangar</a>.
+        One jet against another, five minutes at most, or ten in BVR. Yours
+        carries what you hung on it in <a href="/jet">the hangar</a>.
       </p>
       {refusal && (
         <p className="refusal" role="alert">
@@ -198,24 +196,14 @@ export const Lobby: FC<LobbyProps> = ({ dogfight }) => {
         </p>
       )}
       <VrKey />
+      <BattleChoice />
       <Opponents dogfight={dogfight} />
       <Playground dogfight={dogfight} />
-      <section>
-        <h2>Training</h2>
-        <div className="keys">
-          {SKILLS.map(({ skill, name }) => (
-            <TrainingKey
-              key={skill}
-              dogfight={dogfight}
-              skill={skill}
-              name={name}
-            />
-          ))}
-        </div>
-      </section>
+      <Training dogfight={dogfight} />
       <Leaderboard />
       <ControlsMenu />
       <SoundKey />
+      <HomeScreenHint className="notices" />
       <GroundCredits />
     </main>
   );

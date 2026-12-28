@@ -6,8 +6,11 @@ import { cautionsAboard } from "../hud/cautions";
 /** The page is drawn in these units, whatever the canvas has in pixels. */
 export const PAGE_WIDTH = 1000;
 
-const RINGS_METERS = [2500, 5000, 10_000] as const;
-const SHOWN_METERS = 11_000;
+/** Of the arena: the rings, and how far the page reaches. */
+const RING_SHARES = [5 / 24, 5 / 12, 5 / 6] as const;
+const SHOWN_SHARE = 11 / 12;
+/** A dogfight's arena, before there is word of any. */
+const USUAL_ARENA_METERS = 12_000;
 const TEXT = 'px "B612 Mono", monospace';
 
 const STORES: Readonly<Record<string, string>> = {
@@ -28,7 +31,13 @@ const facing = new Vector3();
 const other = new Quaternion();
 
 /** The plot: north turns, and the nose is always up. */
-type Plot = { x: number; y: number; unitsAMeter: number; heading: number };
+type Plot = {
+  x: number;
+  y: number;
+  reachMeters: number;
+  unitsAMeter: number;
+  heading: number;
+};
 
 type Point = { x: number; y: number };
 
@@ -49,9 +58,15 @@ const paintRings = (
 ): void => {
   context.lineWidth = 2;
   context.strokeStyle = shades.line;
-  for (const meters of RINGS_METERS) {
+  for (const share of RING_SHARES) {
     context.beginPath();
-    context.arc(plot.x, plot.y, meters * plot.unitsAMeter, 0, Math.PI * 2);
+    context.arc(
+      plot.x,
+      plot.y,
+      share * plot.reachMeters * plot.unitsAMeter,
+      0,
+      Math.PI * 2,
+    );
     context.stroke();
   }
 
@@ -209,10 +224,12 @@ export const paintTactical = (
 ): void => {
   nose.set(0, 0, -1).applyQuaternion(combat.own.attitude);
 
+  const reachMeters = combat.arenaMeters || USUAL_ARENA_METERS;
   const plot: Plot = {
     x: PAGE_WIDTH / 2,
     y: height * 0.46,
-    unitsAMeter: (height * 0.62) / SHOWN_METERS,
+    reachMeters,
+    unitsAMeter: (height * 0.62) / (reachMeters * SHOWN_SHARE),
     heading: Math.atan2(nose.x, -nose.z),
   };
 

@@ -67,6 +67,16 @@ export const particleKinds = {
     color: [10, 6, 2.4],
     glow: 1,
   },
+  /** Foil that turns in the sun, and stays where it was let go */
+  chaff: {
+    lifeSeconds: 1.8,
+    meters: 0.3,
+    growth: 0.2,
+    drag: 2.4,
+    lengthMeters: 0,
+    color: [2.6, 2.7, 2.9],
+    glow: 0.5,
+  },
   /** The first moment of a blast */
   flash: {
     lifeSeconds: 0.22,

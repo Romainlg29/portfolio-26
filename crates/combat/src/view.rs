@@ -4,12 +4,13 @@ use crate::airframe::{Airframe, PARTS, SYSTEMS};
 use crate::fight::{Combatant, Fight, Phase, Side};
 use crate::jet::Jet;
 use crate::loadout::{Hardpoint, MissileKind, Store};
+use crate::picture::Picture;
 use crate::sensors::Sight;
 use glam::{Quat, Vec3};
 use serde::{Serialize, Serializer};
 use std::collections::BTreeMap;
 
-/// Nearer than this a pilot sees a missile, or is warned of it.
+/// Nearer than this a pilot sees where a missile is, and not only whence it comes.
 const MISSILE_SEEN_METERS: f32 = 8_000.0;
 
 #[derive(Clone, Debug, Serialize)]
@@ -24,8 +25,10 @@ pub struct View {
     /// Nobody may fire until the jets have passed each other
     pub is_fire_held: bool,
     pub you: OwnJet,
+    /// The other jet itself, while a sensor also knows how far off it is
     pub foe: Option<SeenJet>,
     pub missiles: Vec<SeenMissile>,
+    pub sensors: Picture,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
@@ -116,7 +119,9 @@ pub struct OwnJet {
     #[serde(serialize_with = "rounded")]
     pub fuel_kilograms: f32,
     pub rounds: u32,
+    /// Flares
     pub decoys: u32,
+    pub chaff: u32,
     pub stores: BTreeMap<Hardpoint, Store>,
     pub weapon: MissileKind,
     /// Its bay stands open, to launch from it
@@ -125,7 +130,7 @@ pub struct OwnJet {
     #[serde(serialize_with = "rounded")]
     pub lock: f32,
     pub is_firing: bool,
-    /// The warning receiver hears the other radar
+    /// The other radar follows it, or a missile's own does
     pub is_tracked: bool,
     /// How long it has been outside of the arena
     #[serde(serialize_with = "rounded")]
@@ -182,7 +187,9 @@ impl Fight {
             .missiles
             .iter()
             .filter(|missile| {
-                missile.by == side || missile.position.distance(you.jet.position) < MISSILE_SEEN_METERS
+                missile.by == side
+                    || you.picture.has_warned_of(missile.id)
+                        && missile.position.distance(you.jet.position) < MISSILE_SEEN_METERS
             })
             .map(|missile| SeenMissile {
                 id: missile.id,
@@ -200,8 +207,8 @@ impl Fight {
             phase,
             seconds,
             is_fire_held: self.is_fire_held(),
-            you: own_jet(you, self.is_firing(side), foe.sight.radar),
-            foe: you.sight.is_any().then(|| SeenJet {
+            you: own_jet(you, self.is_firing(side)),
+            foe: you.sight.has_range.then(|| SeenJet {
                 motion: (&foe.jet).into(),
                 health: foe.health,
                 airframe: foe.jet.airframe.0,
@@ -212,6 +219,7 @@ impl Fight {
                 seen_by: you.sight,
             }),
             missiles,
+            sensors: you.picture.clone(),
         }
     }
 }
@@ -223,7 +231,7 @@ impl OwnJet {
     }
 }
 
-fn own_jet(you: &Combatant, is_firing: bool, is_tracked: bool) -> OwnJet {
+fn own_jet(you: &Combatant, is_firing: bool) -> OwnJet {
     OwnJet {
         motion: (&you.jet).into(),
         rates: Vec3::new(you.jet.pitch_rate, you.jet.roll_rate, you.jet.yaw_rate),
@@ -236,22 +244,23 @@ fn own_jet(you: &Combatant, is_firing: bool, is_tracked: bool) -> OwnJet {
         fuel_kilograms: you.tanks.kilograms(),
         rounds: you.rounds,
         decoys: you.decoys,
+        chaff: you.chaff,
         stores: you.loadout.stores().clone(),
         weapon: you.weapon,
         is_bay_open: you.is_bay_open(),
         lock: you.lock,
         is_firing,
-        is_tracked,
+        is_tracked: you.picture.is_tracked(),
         seconds_outside: you.seconds_outside,
     }
 }
 
 /// Four digits are a tenth of a millimetre, and half of what a float would take up.
-fn round(value: f32) -> f64 {
+pub(crate) fn round(value: f32) -> f64 {
     (f64::from(value) * 1e4).round() / 1e4
 }
 
-fn rounded<S: Serializer>(value: &f32, serializer: S) -> Result<S::Ok, S::Error> {
+pub(crate) fn rounded<S: Serializer>(value: &f32, serializer: S) -> Result<S::Ok, S::Error> {
     round(*value).serialize(serializer)
 }
 

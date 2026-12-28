@@ -39,6 +39,9 @@ const HIT_SPARKS = 14;
 const HIT_DEBRIS = 3;
 const HIT_DEBRIS_PACE = 0.8;
 const HIT_DEBRIS_METERS_PER_SECOND = 9;
+const CHAFF_PIECES = 16;
+/** Where it comes out, in the jet's own frame. */
+const TAIL = new Vector3(0, 0.1, 7);
 /** Of its speed, what is left of a jet has. The air slows it as `kinds` says. */
 export const BLAST_PACE = 0.6;
 const BLAST_SPARKS = 26;
@@ -341,6 +344,9 @@ export class Effects {
         // Where it was last shown, if it ever was
         if (foe.position.lengthSq() > 0) this.explode(foe);
         break;
+      case "chaffReleased":
+        this._glitter(event.by === side ? own : foe);
+        break;
       case "launched":
       case "decoyReleased":
         // Its trail tells, and `Flares` shows them
@@ -366,6 +372,17 @@ export class Effects {
       this._particles.emit(particleKinds.debris, place, flight);
     }
     this._particles.emit(particleKinds.impact, place, velocity);
+  }
+
+  /** Lets a little cloud of chaff out under the tail. */
+  protected _glitter({ isSeen, position, attitude, velocity }: ShownJet): void {
+    if (!isSeen) return;
+
+    place.copy(TAIL).applyQuaternion(attitude).add(position);
+    for (let i = 0; i < CHAFF_PIECES; i += 1) {
+      scatter(flight.copy(velocity).multiplyScalar(0.25), 9);
+      this._particles.emit(particleKinds.chaff, place, flight);
+    }
   }
 
   protected _burst(position: Vector3): void {

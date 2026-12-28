@@ -6,6 +6,8 @@ const LAUNCH_METERS = 160;
 const BOOM_METERS = 450;
 /** Fainter than this, the engines are over it. */
 const FAINTEST = 0.01;
+/** Of the sound of a flare, as no charge burns in chaff. */
+const CHAFF_SHARE = 0.6;
 
 export type SoundName =
   | "launch"
@@ -51,6 +53,10 @@ export const heardOf = (
         : outside("farLaunch", nearness(meters));
     case "decoyReleased":
       return event.by === side ? aboard("flare") : null;
+    case "chaffReleased":
+      return event.by === side
+        ? { ...aboard("flare"), share: CHAFF_SHARE }
+        : null;
     case "hit":
       if (event.on !== side) return null;
 

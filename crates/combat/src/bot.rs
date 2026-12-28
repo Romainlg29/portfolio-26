@@ -1,7 +1,8 @@
 //! A pilot for whoever finds nobody to fight. It reads the same view as a player, so
 //! it knows no more, and holds the same stick.
 use crate::airframe::{Airframe, Part};
-use crate::fight::{ARENA_METERS, Fight, Side};
+use crate::battle::{Battle, Terms};
+use crate::fight::{Fight, Side};
 use crate::ground::Ground;
 use crate::gun::MUZZLE_METERS_PER_SECOND;
 use crate::jet::{Controls, MAXIMUM_THROTTLE};
@@ -11,6 +12,8 @@ use crate::view::{Motion, PhaseName, View};
 use glam::Vec3;
 use libm::{acosf, atan2f, cosf};
 use serde::{Deserialize, Serialize};
+
+mod beyond;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -183,6 +186,7 @@ fn aside(own: &Motion, away: Vec3) -> Vec3 {
 
 pub struct Bot {
     side: Side,
+    skill: Skill,
     traits: Traits,
     random: Random,
     /// Where it wants to go, a unit vector
@@ -201,6 +205,7 @@ impl Bot {
     pub fn new(side: Side, skill: Skill, seed: u64) -> Self {
         Self {
             side,
+            skill,
             traits: skill.traits(),
             random: Random::new(seed),
             course: Vec3::ZERO,
@@ -228,7 +233,7 @@ impl Bot {
         }
 
         if self.steps_to_thought == 0 {
-            self.course = self.think(&view);
+            self.course = self.think(&view, fight.battle());
             self.steps_to_thought = self.traits.steps_between_thoughts;
         }
 
@@ -243,10 +248,12 @@ impl Bot {
 
         if self.is_hunted(&view) && self.random.happens(self.traits.decoy_chance) {
             fight.release_decoy(self.side);
+            fight.release_chaff(self.side);
         }
     }
 
-    fn think(&mut self, view: &View) -> Vec3 {
+    fn think(&mut self, view: &View, battle: Battle) -> Vec3 {
+        let Terms { arena_meters, .. } = battle.terms();
         let own = &view.you.motion;
         self.in_move = None;
 
@@ -257,7 +264,7 @@ impl Bot {
         let from_middle = own.position.with_y(0.0);
         let is_crippled = is_crippled(&view.you.frame());
         let edge_share = if is_crippled { NEAR_EDGE_CRIPPLED_SHARE } else { NEAR_EDGE_SHARE };
-        let is_near_edge = from_middle.length() > ARENA_METERS * edge_share;
+        let is_near_edge = from_middle.length() > arena_meters * edge_share;
         let level = if is_near_edge { -from_middle } else { own.velocity.with_y(0.0) };
         let level = level.normalize_or(Vec3::NEG_Z);
 
@@ -269,6 +276,12 @@ impl Bot {
 
         if is_near_edge {
             return level;
+        }
+
+        if battle == Battle::Bvr
+            && let Some(course) = beyond::course(view, self.side, &self.skill.habits())
+        {
+            return course;
         }
 
         // Square to a missile that is nearly there, which is hardest to follow
@@ -372,15 +385,24 @@ impl Bot {
         let meters = foe.motion.position.distance(view.you.motion.position);
         let nearby =
             if meters < SHORT_RANGE_WITHIN_METERS { MissileKind::ShortRange } else { MissileKind::LongRange };
+        let habits = self.skill.habits();
         // A radar that is gone locks nothing any more
         let is_of_use = |kind| has(kind) && (kind == MissileKind::ShortRange || view.you.frame().has_radar());
         let wanted = if is_of_use(nearby) { nearby } else { nearby.other() };
 
         if wanted != view.you.weapon {
             fight.switch_weapon(self.side);
-        } else if !view.is_fire_held && view.you.lock >= 1.0 && self.seconds_to_launch <= 0.0 {
+        } else if !view.is_fire_held
+            && view.you.lock >= 1.0
+            && self.seconds_to_launch <= 0.0
+            && meters < fight.arms().traits(wanted).most_meters * habits.launches_within_share
+        {
             fight.launch(self.side);
-            self.seconds_to_launch = self.traits.seconds_between_launches;
+            self.seconds_to_launch = if fight.battle() == Battle::Bvr && nearby == MissileKind::LongRange {
+                habits.seconds_between_launches
+            } else {
+                self.traits.seconds_between_launches
+            };
         }
     }
 
@@ -396,11 +418,16 @@ impl Bot {
 mod tests {
     use super::*;
     use crate::fight::{Outcome, STEPS_PER_SECOND};
+    use crate::sensors::Sight;
     use glam::Quat;
     use std::collections::BTreeMap;
 
     fn play(skills: [Skill; 2], seed: u64) -> (Outcome, u32) {
-        let mut fight = Fight::new(Default::default(), seed);
+        play_in(Battle::Dogfight, skills, seed)
+    }
+
+    fn play_in(battle: Battle, skills: [Skill; 2], seed: u64) -> (Outcome, u32) {
+        let mut fight = Fight::of(battle, Default::default(), seed);
         let mut bots =
             [Bot::new(Side::One, skills[0], seed * 2), Bot::new(Side::Two, skills[1], seed * 2 + 1)];
 
@@ -433,6 +460,31 @@ mod tests {
         println!("{endings:?}, half are over after {} s", seconds[30]);
         assert!(endings.get("ShotDown").is_some_and(|times| *times > 40), "{endings:?}");
         assert!(seconds[30] > 20, "{seconds:?}");
+    }
+
+    #[test]
+    fn fights_beyond_sight_and_the_better_pilot_wins() {
+        let mut wins = [0; 2];
+        let mut endings = BTreeMap::new();
+        let mut seconds = Vec::new();
+
+        for seed in 0..40 {
+            let is_swapped = seed % 2 == 1;
+            let skills = if is_swapped { [Skill::Rookie, Skill::Ace] } else { [Skill::Ace, Skill::Rookie] };
+            let ace = if is_swapped { Side::Two } else { Side::One };
+            let (outcome, length) = play_in(Battle::Bvr, skills, seed);
+            *endings.entry(format!("{:?}", outcome.ending)).or_insert(0) += 1;
+            seconds.push(length);
+
+            if let Some(winner) = outcome.winner {
+                wins[usize::from(winner != ace)] += 1;
+            }
+        }
+
+        seconds.sort_unstable();
+        println!("ace {}, rookie {}, {endings:?}, {seconds:?}", wins[0], wins[1]);
+        assert!(wins[0] > wins[1] * 2, "{wins:?}");
+        assert!(endings.get("ShotDown").is_some_and(|times| *times > 25), "{endings:?}");
     }
 
     #[test]
@@ -582,7 +634,7 @@ mod tests {
         };
         // Near enough to be seen, and too far for heat
         fight.combatants[1].jet.position = fight.combatants[0].jet.position + Vec3::NEG_Z * 4_500.0;
-        fight.combatants[0].sight.eyes = true;
+        fight.combatants[0].sight = Sight { eyes: true, has_range: true, ..Sight::default() };
         assert_eq!(chosen_for(&mut fight), MissileKind::LongRange);
 
         fight.combatants[0].jet.airframe.0[Part::Nose as usize] = 0.0;
