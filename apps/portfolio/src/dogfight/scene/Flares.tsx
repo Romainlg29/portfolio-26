@@ -14,6 +14,7 @@ import type { Theatre } from "../replay/Theatre";
 import { isInVr } from "../vr/useVr";
 import { SUN_STRENGTH, useAirLight } from "./AirLight";
 import { AT_ONCE } from "./frames";
+import { useFlareFlames } from "./useFlareFlames";
 import { useFlareSmoke } from "./useFlareSmoke";
 
 /** Under the tail, one on each side, which take turns. */
@@ -75,6 +76,7 @@ export const Flares: FC<FlaresProps> = ({ combat, theatre, who, flight }) => {
   const flares = useRef<CountermeasuresHandle>(null);
   const wasSeen = useRef(false);
   const smoke = useFlareSmoke(tier, flight, theatre);
+  const flames = useFlareFlames(QUALITY[tier].flares);
 
   useEffect(
     () =>
@@ -102,6 +104,7 @@ export const Flares: FC<FlaresProps> = ({ combat, theatre, who, flight }) => {
       flares.current.timeScale = pace;
       showGlare(flares.current);
       smoke.follow(flares.current, who, theatre);
+      flames.follow(flares.current);
     }
     if (!group.current) return;
 
@@ -113,6 +116,7 @@ export const Flares: FC<FlaresProps> = ({ combat, theatre, who, flight }) => {
     <>
       <primitive object={smoke} />
       <primitive object={smoke.mesh} />
+      <primitive object={flames} />
       <group ref={group}>
         <Countermeasures
           ref={flares}

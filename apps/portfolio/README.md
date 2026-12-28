@@ -670,6 +670,10 @@ README has the protocol.
   The smoke that `Countermeasures` itself draws is one smooth ribbon a flare, and is
   only for a headset. Where the flares are is read from its `_burning`, which it does
   not promise to keep: look there first when a newer one is taken.
+- The fire of flares is `FlareFlames`, in place of `Countermeasures.trail`, a flat strip some forty
+  metres long with a blunt end. It reads `_burning` too, right before it is drawn, when
+  aeronautic has moved the flares: a frame earlier it would be beside their glare. A headset has
+  it as well, and no glare.
 - What a damaged jet gives off is in `outlets.ts`: dark smoke only from a fire, a faint haze
   from an engine that is failing, pale vapour from a leaking tank, and nothing from holes.
 - The rules move the jet in gusts and near its stall (`crates/README.md`, "Wind and rough air").
