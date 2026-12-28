@@ -611,13 +611,22 @@ README has the protocol.
   `/v1/leaderboard`.
 - `src/dogfight/stats` only listens to the fight, as `src/stats` does to the
   hangar.
-- Flares (`Flares`), the vapour of hard turns (`WingVapour`) and all flames
-  (`Reheat`, `MissileMotors`) are aeronautic's, by the numbers of how each jet
+- Flares (`Flares`), the vapour of hard turns (`WingVapour`) all flames
+  (`Reheat`, `MissileMotors`) and the smoke of missiles (`MissileTrails`) are aeronautic's, by the numbers of how each jet
   flies (`airspeed.ts`). They keep clocks of their own, which `Theatre.pace` slows
   in a replay. The vapour is only particles on phones, for which the other is too
   much, and over one's own wings from the seat, where it would fill the picture.
   So are the blasts (`Blasts`), but in a headset, which has particles for them.
-  Guns, sparks and the smoke of missiles are `Particles`.
+  Guns and sparks are `Particles`.
+- A missile's smoke is laid along its way for as long as `isBurning` says, and as
+  much of it as its motor burns just then (`motorBurn.ts`, the numbers of
+  `crates/combat/src/missile.rs`). It stays in the air, so `MissileTrails` is what goes
+  by the jet. In a headset it is particles: `fitHeadset` leaves the
+  puffs no depth to read, by which they would show through what is before them.
+- The smoke of flares is the same puffs (`FlareSmoke`), fed with what a flare burns.
+  The smoke that `Countermeasures` itself draws is one smooth ribbon a flare, and is
+  only for a headset. Where the flares are is read from its `_burning`, which it does
+  not promise to keep: look there first when a newer one is taken.
 - What a damaged jet gives off is in `outlets.ts`: dark smoke only from a fire, a faint haze
   from an engine that is failing, pale vapour from a leaking tank, and nothing from holes.
 - A jet that is lost does not vanish: `Wreckage` breaks it into its body, its nose and

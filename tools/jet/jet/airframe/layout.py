@@ -13,7 +13,12 @@ RADOME_Y = 7.50
 # Where the deck ahead of the nacelles' end and the one aft of it are level
 NACELLE_END_X = 1.58
 
-ELEVON_INNER_CHORD, ELEVON_OUTER_CHORD, DRAG_RUDDER_CHORD = 0.72, 0.70, 0.62
+# Without a tail these alone roll it and hold its nose straight as it rolls in a
+# hard pull. That last is the drag rudders' work, so they reach out to the tip
+ELEVON_INNER_CHORD, ELEVON_OUTER_CHORD, DRAG_RUDDER_CHORD = 1.08, 1.02, 1.00
+# Along the outer trailing edge, from the notch
+ELEVON_OUTER_END = 1.02
+DRAG_RUDDER_START, DRAG_RUDDER_END = 1.08, 2.32
 FLAP_INNER_CHORD, FLAP_OUTER_CHORD = 0.42, 0.36
 # Where a pylon goes under the right wing, inboard first: behind the leading-edge
 # flaps' hinges and ahead of the elevons', whose surfaces turn clear of it
@@ -74,10 +79,10 @@ def _elevons():
     root = inner[0] + inner[1] * ((2.07 - inner[0][0]) / inner[1][0])
     root_edge = tail + inner[1] * 0.62
     yield _quad("Elevon_Inner", root, corner, notch, root_edge)
-    outboard = outer[0] + outer[1] * 1.02
+    outboard = outer[0] + outer[1] * ELEVON_OUTER_END
     yield _quad("Elevon_Outer", corner, outboard, outboard - outer[2] * ELEVON_OUTER_CHORD, notch)
     rudder = _line(notch, tip, DRAG_RUDDER_CHORD)
-    start, end = rudder[0] + rudder[1] * 1.08, rudder[0] + rudder[1] * 2.16
+    start, end = (rudder[0] + rudder[1] * at for at in (DRAG_RUDDER_START, DRAG_RUDDER_END))
     drop = outer[2] * DRAG_RUDDER_CHORD
     yield _quad("DragRudder", start, end, end - drop, start - drop)
 

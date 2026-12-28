@@ -1,7 +1,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useEffect } from "react";
 import type { PerspectiveCamera } from "three";
-import { type QualityTier, useQuality } from "@/quality";
+import { useQuality } from "@/quality";
 import { isCalm } from "@/scene/isCalm";
 import { useInstance } from "@aeronautic/core/react";
 import type { Dogfight } from "../combat/Dogfight";
@@ -12,9 +12,8 @@ import type { HeadUpDisplay } from "../hud/HeadUpDisplay";
 import { lightScene } from "./AirLight";
 import { FlightReady } from "./FlightReady";
 import { FIRST } from "./frames";
+import { followMissiles, useMissiles } from "./useMissiles";
 import { MissileCamera } from "./MissileCamera";
-import { MissileBodies } from "./MissileBodies";
-import { MissileMotors } from "./MissileMotors";
 import { Gusts } from "./Gusts";
 import { PilotCamera } from "./PilotCamera";
 import { LowPasses } from "./LowPasses";
@@ -70,17 +69,6 @@ const useSeat = (dogfight: Dogfight) =>
     (seat) => seat.free(),
   );
 
-const useMissiles = (tier: QualityTier) => {
-  const missiles = useInstance(() => new MissileBodies(), []);
-  const motors = useInstance(
-    () => new MissileMotors(tier),
-    [tier],
-    (made) => made.free(),
-  );
-
-  return { missiles, motors };
-};
-
 /** Lights the scene, and has the display follow the fight. */
 const useLit = (display: HeadUpDisplay): void => {
   const scene = useThree((state) => state.scene);
@@ -104,7 +92,7 @@ export const World: FC<WorldProps> = ({
   const surroundings = useSurroundings(dogfight.rules);
   const { dome, ground, sea, skies } = surroundings;
   const wisps = useInstance(() => new Wisps(), []);
-  const { missiles, motors } = useMissiles(tier);
+  const missiles = useMissiles(tier, theatre);
   const fires = useFires(tier, dogfight, theatre);
   const { particles } = fires;
   const seat = useSeat(dogfight);
@@ -130,8 +118,7 @@ export const World: FC<WorldProps> = ({
     followSurroundings(surroundings, own.position, seconds, state);
     wisps.follow(own);
     fires.advance(seconds, stage === "fight" || isReplaying);
-    missiles.follow(shown);
-    motors.follow(shown, theatre.pace);
+    followMissiles(missiles, shown, seconds, theatre.pace);
     display.draw(camera, seconds);
   }, FIRST);
 
@@ -146,8 +133,7 @@ export const World: FC<WorldProps> = ({
       <primitive object={particles} />
       <primitive object={fires.object} />
       <LowPasses dogfight={dogfight} theatre={theatre} particles={particles} />
-      <primitive object={missiles} />
-      <primitive object={motors} />
+      <primitive object={missiles.group} />
       <CockpitGlass
         combat={dogfight.combat}
         theatre={theatre}

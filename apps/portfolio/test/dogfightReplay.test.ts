@@ -15,7 +15,9 @@ const record = (seconds: number): Recording => {
   const own = new ShownJet();
   const foe = new ShownJet();
   const follower = { position: new Vector3(), velocity: new Vector3() };
-  const missiles = new Map([[4, { follower, isBurning: true }]]);
+  const missiles = new Map([
+    [4, { follower, kind: "aam_short_range" as const, isBurning: true }],
+  ]);
 
   own.isSeen = true;
   foe.isSeen = true;
