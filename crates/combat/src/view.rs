@@ -209,7 +209,7 @@ impl Fight {
             .iter()
             .filter(|missile| {
                 missile.by == side
-                    || you.picture.has_warned_of(missile.id)
+                    || you.picture.has_in_sight(missile.id)
                         && missile.position.distance(you.jet.position) < MISSILE_SEEN_METERS
             })
             .map(|missile| SeenMissile {

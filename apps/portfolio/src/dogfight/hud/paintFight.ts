@@ -207,10 +207,7 @@ const paintSeeker = (scope: Scope, view: View, launch: Launch): void => {
   }
 };
 
-/**
- * From how near to how far the missile gets to the target, and the target there.
- * The bar is as far as there is no escape from it.
- */
+/** From how near to how far the missile can be launched, and the target there. */
 const paintZone = (
   scope: Scope,
   zone: LaunchZone,
@@ -241,11 +238,6 @@ const paintZone = (
     ],
     "green",
     2.4,
-  );
-  scope.line(
-    [x + wide / 2, yOf(zone.least), x + wide / 2, yOf(zone.noEscape)],
-    "green",
-    wide / scale,
   );
   scope.line(
     [

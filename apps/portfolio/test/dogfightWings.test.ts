@@ -6,14 +6,12 @@ import {
   Mesh,
   MeshBasicMaterial,
   Object3D,
-  Quaternion,
   Vector3,
 } from "three";
-import { ShownJet } from "@/dogfight/combat/ShownFight";
 import type { Airframe } from "@/dogfight/combat/parts";
 import { breakGeometry } from "@/dogfight/scene/breakGeometry";
 import { breakWings, copyWing, WingParts } from "@/dogfight/scene/breakableJet";
-import { LooseWing } from "@/dogfight/scene/LooseWing";
+import { copyHull } from "@/dogfight/scene/breakHull";
 import { meshesOf } from "@/scene/meshesOf";
 
 const areaOf = (geometry: BufferGeometry): number => {
@@ -98,27 +96,69 @@ describe("a jet's wings", () => {
     expect(seen(jet)).toBe(4);
     expect(copyWing(jet, "leftWing")).toHaveLength(3);
   });
+});
 
-  it("leave where they were, fall behind and come down", () => {
-    const jet = new ShownJet();
-    const wing = new LooseWing([], "leftWing");
+const isLid = ({ material }: Mesh): boolean =>
+  !Array.isArray(material) && material.name === "Torn_Metal";
 
-    jet.position.set(100, 4000, 0);
-    jet.velocity.set(0, 0, -250);
-    jet.attitude.copy(new Quaternion());
-    wing.breakOff(jet);
-    wing.fall(jet.position, 0);
-    expect(wing.visible).toBe(true);
-    expect(wing.position.x).toBeLessThan(-4);
+/** Along the jet, of what is drawn: halves share all their points. */
+const reachOf = ({ geometry }: Mesh): { min: number; max: number } => {
+  const { index, attributes } = geometry;
+  const along = Array.from(index?.array ?? [], (corner) =>
+    attributes.position!.getZ(corner),
+  );
 
-    for (let i = 0; i < 120; i += 1) {
-      jet.position.addScaledVector(jet.velocity, 1 / 60);
-      wing.fall(jet.position, 1 / 60);
+  return { min: Math.min(...along), max: Math.max(...along) };
+};
+
+describe("a jet's hull", () => {
+  /** A slab along the jet, with a wing's worth at each side. */
+  const createHull = (): Object3D => {
+    const jet = createJet();
+    const hull = new Mesh(
+      new BoxGeometry(1.5, 1, 16, 4, 4, 20),
+      new MeshBasicMaterial(),
+    );
+    const hidden = new Mesh(new BoxGeometry(), new MeshBasicMaterial());
+
+    hull.name = "AIRFRAME_Hull";
+    hidden.name = "CKPT_Seat";
+    jet.add(hull, hidden);
+    breakWings(jet);
+
+    return jet;
+  };
+
+  it("breaks behind the cockpit, with nothing lost and both ends shut", () => {
+    const jet = createHull();
+    const whole = jet.getObjectByName("AIRFRAME_Hull") as Mesh;
+    const area = areaOf(whole.geometry);
+    const { body, nose } = copyHull(jet);
+    const front = nose.find((part) => reachOf(part).min === -8)!;
+    const behind = body.find((part) => reachOf(part).max === 8)!;
+
+    expect(areaOf(front.geometry) + areaOf(behind.geometry)).toBeCloseTo(
+      area,
+      3,
+    );
+    expect(reachOf(front).max).toBeLessThan(-1);
+    expect(reachOf(behind).min).toBeGreaterThan(-4);
+    for (const parts of [nose, body]) {
+      expect(parts.some((part) => isLid(part))).toBe(true);
     }
-    expect(wing.position.z).toBeGreaterThan(100);
-    expect(wing.position.y).toBeLessThan(0);
+    // The jet that flies is not touched
+    expect(areaOf(whole.geometry)).toBe(area);
+  });
 
-    wing.vanish();
-    expect(wing.visible).toBe(false);
+  it("leaves out its wings, and what nobody sees from outside", () => {
+    const jet = createHull();
+    const seat = jet.getObjectByName("CKPT_Seat") as Mesh;
+    const wings = copyWing(jet, "leftWing").map(({ geometry }) => geometry);
+    const { body, nose } = copyHull(jet);
+
+    for (const { geometry } of [...body, ...nose]) {
+      expect(geometry).not.toBe(seat.geometry);
+      expect(wings).not.toContain(geometry);
+    }
   });
 });

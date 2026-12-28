@@ -172,6 +172,9 @@ the ground.
   and tells a coarse direction and strength: `search`, `track` while it locks a long range
   missile on, `launch` while it guides one or a missile's own radar has taken over. A missile
   that goes by heat is not heard: only the DAS sees it.
+- **Missile warnings:** the DAS warns only of missiles that may still reach the jet. That has
+  to be within reach of the missile's seeker, and the missile has to burn, or to come near
+  fast enough. So the warning ends 0.4 s after the missile has passed. The page still draws it.
 - **Tracks:** all sensors make one track of a jet. When the last loses it, the track flies on
   as it was for 10 s, with no `sources` and a growing `ageSeconds`.
 - **Selected track:** `selectedTrackId` is the one a lock is being built or held on, by the

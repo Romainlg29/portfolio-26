@@ -92,6 +92,26 @@ const towards = new Vector3();
 const toMissile = new Vector3();
 const toEvent = new Vector3();
 
+/** Points `towards` to the nearest missile that comes, and tells if one does. */
+const pointToMissile = ({ view, missiles, own }: Combat): boolean => {
+  let nearest = Infinity;
+
+  for (const { id } of view?.sensors.missileWarnings ?? []) {
+    const missile = missiles.get(id);
+
+    // Only heard of once it is near enough to be seen
+    if (!missile) continue;
+
+    toMissile.subVectors(missile.follower.position, own.position);
+    if (toMissile.lengthSq() >= nearest) continue;
+
+    nearest = toMissile.lengthSq();
+    towards.copy(toMissile);
+  }
+
+  return nearest < Infinity;
+};
+
 /**
  * What is heard in the seat: the engines behind it, the air, the gun, and the
  * tones that say what the eyes have no time for. All of it is made here.
@@ -345,23 +365,13 @@ export class CockpitSound {
 
   /** The seeker's tone, and the warnings over it. */
   protected _sing(combat: Combat, isLive: boolean): void {
-    const { view, missiles, own, toFoe } = combat;
+    const { view, toFoe } = combat;
     const now = this._context.currentTime;
     const lock = isLive ? view!.you.lock : 0;
     const isLocked = lock >= 1;
-    let isMissileComing = false;
+    const isMissileComing = pointToMissile(combat);
 
-    towards.copy(toFoe);
-    for (const { isYours, follower } of missiles.values()) {
-      if (isYours) continue;
-
-      toMissile.subVectors(follower.position, own.position);
-      // Of several, the one that is here first
-      if (!isMissileComing || toMissile.lengthSq() < towards.lengthSq()) {
-        towards.copy(toMissile);
-      }
-      isMissileComing = true;
-    }
+    if (!isMissileComing) towards.copy(toFoe);
     this._glide(this._warningSide.pan, bearingOf(towards, combat), 0.02);
 
     this._glide(

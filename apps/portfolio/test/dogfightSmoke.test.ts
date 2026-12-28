@@ -1,32 +1,16 @@
-import { Vector3, type Vector3Like } from "three";
+import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { ShownJet } from "@/dogfight/combat/ShownFight";
 import { type Airframe, type Damage, NO_DAMAGE } from "@/dogfight/combat/parts";
 import type { FightEvent } from "@/dogfight/net/messages";
 import { Effects } from "@/dogfight/scene/Effects";
-import { type ParticleKind, Particles } from "@/dogfight/scene/Particles";
+import type { ParticleKind } from "@/dogfight/scene/Particles";
+import { type Puff, SeenParticles } from "./seenParticles";
 
 const METERS_PER_SECOND = 200;
 const SMOKE_EVERY_METERS = 8;
 
-type Puff = { kind: ParticleKind; position: Vector3; velocity: Vector3 };
-
-/** Keeps what is set off, as it was: the looks are written over for the next. */
-class SeenParticles extends Particles {
-  readonly puffs: Puff[] = [];
-
-  override emit(
-    kind: ParticleKind,
-    position: Vector3Like,
-    velocity: Vector3Like,
-  ): void {
-    this.puffs.push({
-      kind: structuredClone(kind),
-      position: new Vector3().copy(position),
-      velocity: new Vector3().copy(velocity),
-    });
-  }
-}
+const noBlasts = { explode: () => {}, clear: () => {} };
 
 type Hurt = { airframe?: Airframe; damage?: Partial<Damage>; health?: number };
 
@@ -44,7 +28,7 @@ const createJet = ({ airframe, damage, health }: Hurt = {}): ShownJet => {
 
 const fly = (hurt: Hurt, frames = 60): Puff[] => {
   const particles = new SeenParticles(8);
-  const effects = new Effects(particles, {
+  const effects = new Effects(particles, noBlasts, {
     smokeEveryMeters: SMOKE_EVERY_METERS,
     hasWingVapour: true,
   });
@@ -149,7 +133,7 @@ describe("what a damaged jet gives off", () => {
 
 const strike = (hit: Partial<Extract<FightEvent, { type: "hit" }>>): Puff[] => {
   const particles = new SeenParticles(8);
-  const effects = new Effects(particles, {
+  const effects = new Effects(particles, noBlasts, {
     smokeEveryMeters: SMOKE_EVERY_METERS,
     hasWingVapour: true,
   });

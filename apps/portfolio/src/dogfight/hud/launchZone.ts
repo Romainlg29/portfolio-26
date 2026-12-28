@@ -25,15 +25,13 @@ export type Cue = "SHOOT" | "IN RANGE" | "TOO FAR";
 /** A launch zone on a scale from 0, at the foot, to 1. */
 export type LaunchZone = {
   least: number;
-  /** Nearer than this, the target cannot outrun it either */
-  noEscape: number;
   most: number;
   target: number;
 };
 
 /** How a target lies for the chosen missile. */
 export type Launch = {
-  /** Null while nothing tells how far it is, or no launch gets there */
+  /** Null while nothing tells how far it is */
   zone: LaunchZone | null;
   /** What to do with a lock */
   cue: Cue;
@@ -48,18 +46,18 @@ type Aimed = {
   sensors: Readonly<{ radar: boolean; infrared: boolean }>;
 };
 
+/** By the bounds of the lock, which stay as they are however the jets fly. */
 const zoneOf = (
-  least: number,
-  { meters, reach }: Pick<Aimed, "meters" | "reach">,
+  { least, most }: Bounds,
+  meters: number | null,
 ): LaunchZone | null => {
-  if (meters === null || !reach || reach.mostMeters <= least) return null;
+  if (meters === null) return null;
 
-  const top = reach.mostMeters * OVER;
+  const top = most * OVER;
 
   return {
     least: least / top,
-    noEscape: Math.max(reach.noEscapeMeters, least) / top,
-    most: reach.mostMeters / top,
+    most: most / top,
     target: Math.min(meters / top, 1),
   };
 };
@@ -94,7 +92,7 @@ export const launchOf = (
   };
 
   return {
-    zone: zoneOf(least, aimed),
+    zone: zoneOf(BOUNDS[kind], meters),
     cue: cueOf(aimed),
     refusal: refusalOf(),
   };

@@ -538,12 +538,12 @@ README has the protocol.
   camera would (`CloudView`, and in a headset `NightSight`). Each has a tile on
   the wide screen, a key, a hold on the controller and a button on a touched
   screen.
-- The launch zone beside the target goes from the least range to the most that the
-  chosen missile gets to it from, as both jets fly just now, with a bar as far as
-  the target cannot outrun it (`LaunchReach`, by the rules' own missile). Once
-  locked the display says SHOOT within that bar, IN RANGE up to the most and TOO
-  FAR past it. A phone has the word alone. The hangar's stores page flies no
-  missile and only comes near those numbers.
+- The launch zone beside the target goes from the least to the most range of a
+  lock, on a scale that stays the same for each missile. How far the missile gets
+  as both jets fly just now is said in a word instead (`LaunchReach`, by the
+  rules' own missile): once locked, SHOOT where the target cannot outrun it, IN
+  RANGE up to the most and TOO FAR past it. A phone has the word alone. The
+  hangar's stores page flies no missile and only comes near those numbers.
 - `MissileWatch` has the picture follow the visitor's last missile (O, or "Watch"
   under the thumb while one flies), stay for a moment where it ends, and go back
   to the seat. The jet is flown on meanwhile, the head stays as it was, and what
@@ -617,9 +617,17 @@ README has the protocol.
   flies (`airspeed.ts`). They keep clocks of their own, which `Theatre.pace` slows
   in a replay. The vapour is only particles on phones, for which the other is too
   much, and over one's own wings from the seat, where it would fill the picture.
-  Guns, sparks, blasts and the smoke of missiles are `Particles`.
+  So are the blasts (`Blasts`), but in a headset, which has particles for them.
+  Guns, sparks and the smoke of missiles are `Particles`.
 - What a damaged jet gives off is in `outlets.ts`: dark smoke only from a fire, a faint haze
   from an engine that is failing, pale vapour from a leaking tank, and nothing from holes.
+- A jet that is lost does not vanish: `Wreckage` breaks it into its body, its nose and
+  both wings, and each is a `Falling`, which the air slows by its shape. The body burns all
+  the way down (`WreckFire`), goes off once more on land and burns on there; the sea
+  closes over it. `Theatre` has it happen alike in the fight, for targets, and in every
+  replay, whose camera stays with the body. `LooseParts` draws the pieces: copies of the
+  jet seen from outside, whose hull `breakHull` tears in two as it is loaded. From the
+  visitor's own seat there is only the blast, as no piece may fly through the camera.
 - Nothing says what was hit, on either jet. The pilot has how the jet flies, a jolt
   (`Jolt`), the buffet of what is torn (`buffet.ts`), a rough engine, and the cockpit's
   own cautions (`cautions.ts`, with the tones of `Annunciator`).

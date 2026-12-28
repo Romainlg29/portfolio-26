@@ -45,6 +45,10 @@ pub mod tuning {
     pub const DAS_BURNING_METERS: f32 = 40_000.0;
     pub const DAS_COASTING_METERS: f32 = 8_000.0;
 
+    /// How long a missile is still warned of when it seems to miss, for the warning not to
+    /// come and go.
+    pub const WARNING_LASTS_SECONDS: f32 = 0.4;
+
     /// A radar is heard from much farther off than it sees.
     pub const WARNED_WITHIN_METERS: f32 = 240_000.0;
     /// What the warning receiver tells directions and strengths in.
