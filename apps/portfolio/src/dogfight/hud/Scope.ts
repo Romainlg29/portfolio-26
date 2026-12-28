@@ -235,6 +235,11 @@ export class Scope {
     );
   }
 
+  /** A phone's screen, where only what cannot wait is written */
+  get isCompact(): boolean {
+    return this._isTouched && Math.min(this.width, this.height) < 500;
+  }
+
   /** Upright, thumbs are under the middle: the numbers go over it. */
   get isOverThumbs(): boolean {
     return this._isTouched && this.height > this.width;

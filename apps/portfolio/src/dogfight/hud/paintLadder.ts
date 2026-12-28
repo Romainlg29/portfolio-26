@@ -143,6 +143,8 @@ export const paintLadder = (scope: Scope, { nose, velocity }: Course): void => {
   heading.normalize();
   aside.crossVectors(heading, UP);
   paintHorizon(scope);
+  // A phone has the horizon alone
+  if (scope.isCompact) return;
 
   const path = degreesOver(velocity);
   const lowest = Math.ceil((path - LADDER_REACH_DEGREES) / RUNG_STEP_DEGREES);

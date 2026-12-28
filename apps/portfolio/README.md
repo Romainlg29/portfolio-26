@@ -640,10 +640,14 @@ README has the protocol.
 
 - `input/bindings.ts` is the one table of what each command is on: keys by their
   place, the mouse's buttons and its wheel. `ControlsMenu` changes it, and it is
-  kept in `dogfight-controls` and read with care (`useControls`). A key is on one
-  command only, and Escape always opens the menu. Ctrl and Alt can be used, and
-  what is pressed with them then is no shortcut, but for the few that a browser
-  keeps: Ctrl and W asks before it closes the page.
+  kept in `dogfight-controls` and read with care (`useControls`). A
+  command can be on a combination, `Alt+KeyX`, and a press can be on several
+  commands, which it then does all. Of what is bound to a key, the combination
+  that asks for the most of what is held counts (`pressMade`), so Shift can work
+  the throttle while the other keys fly. Escape always opens the menu. Once Ctrl
+  or Alt is used, what is pressed with it is no shortcut, but for the few that a
+  browser keeps: Ctrl and W asks before it closes the page. `PressReader` makes
+  a press of the keys that go down while one is chosen.
 
 At first it is as below. The mouse's buttons and its wheel are free.
 
@@ -665,10 +669,14 @@ At first it is as below. The mouse's buttons and its wheel are free.
 | Look ahead                | B, or a double click           |                        |
 | Menu                      | Escape                         | Start                  |
 
-On a screen that is touched there are a stick, a lever and buttons, three more
-at the top left for the helmet (DAS, Night, Marks), and a drag
-elsewhere pulls the picture along, up and down as sideways, as in the hangar's
-cockpit.
+On a screen that is touched there are a stick, a lever and keys for the gun,
+missile, chaff, flares and looking at the other jet. All else is behind "More":
+the helmet's views, radar, the other missile, the angle limiter, fullscreen and
+the menu (`MoreDrawer`). A drag elsewhere pulls the picture along, up and down as
+sideways, as in the hangar's cockpit. On a phone's screen the display writes less
+(`Scope.isCompact`): speed, height, heading, clock, horizon, the chosen
+missile, flares and chaff, the target and the warnings. No compass tape, pitch
+ladder or launch scale.
 
 A mouse only looks round (`MouseLook`): a click in a fight gives it to the
 picture (pointer lock), and it then turns the head as it moves, without a button
