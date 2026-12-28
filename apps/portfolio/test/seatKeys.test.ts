@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { pressSeatKey } from "../src/dogfight/seat/seatKeys";
+import { holdSeatKey, pressSeatKey } from "../src/dogfight/seat/seatKeys";
 import { type FlyingSeat, takeSeat } from "../src/jet/cockpit/seat";
 import { isOn, switchTo, useCockpit } from "../src/jet/cockpit/useCockpit";
 import { SCALES_METERS, useSensors } from "../src/jet/sensors";
@@ -60,5 +60,63 @@ describe("the keys of the cockpit", () => {
     expect(act).not.toHaveBeenCalled();
     pressSeatKey("eject");
     expect(act).toHaveBeenCalledWith("giveUp");
+  });
+});
+
+describe("a view of the helmet that is held", () => {
+  const helmet = {
+    helmetMarks: true,
+    seeThrough: false,
+    nightView: true,
+    thermalView: false,
+  };
+
+  beforeEach(() => {
+    leave();
+    Object.assign(helmet, { helmetMarks: true, nightView: true });
+    leave = takeSeat({
+      act: (setting: keyof typeof helmet) => {
+        const isOnNow = !helmet[setting];
+
+        // Either camera puts the other away, as in the helmet itself
+        if (setting === "nightView") helmet.thermalView = false;
+        if (setting === "thermalView") helmet.nightView = false;
+        helmet[setting] = isOnNow;
+      },
+      readHelmet: () => helmet,
+    } as unknown as FlyingSeat);
+  });
+
+  it("gives back the camera that it took the place of", () => {
+    holdSeatKey("thermalView", true);
+    expect(helmet).toMatchObject({ thermalView: true, nightView: false });
+    holdSeatKey("thermalView", false);
+    expect(helmet).toMatchObject({ thermalView: false, nightView: true });
+  });
+
+  it("hides the symbology meanwhile", () => {
+    holdSeatKey("helmetMarks", true);
+    expect(helmet.helmetMarks).toBe(false);
+    holdSeatKey("helmetMarks", false);
+    expect(helmet.helmetMarks).toBe(true);
+  });
+});
+
+describe("the air brake's key, held", () => {
+  it("moves the brake only where it is not there yet", () => {
+    let isOut = false;
+
+    leave();
+    leave = takeSeat({
+      toggleBrake: () => (isOut = !isOut),
+      readIsBrakeOut: () => isOut,
+    } as unknown as FlyingSeat);
+
+    holdSeatKey("toggleBrake", true);
+    expect(isOut).toBe(true);
+    // Taken in by a hand in the cockpit
+    isOut = false;
+    holdSeatKey("toggleBrake", false);
+    expect(isOut).toBe(false);
   });
 });

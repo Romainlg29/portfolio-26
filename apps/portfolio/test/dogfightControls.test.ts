@@ -16,6 +16,7 @@ import { Keyboard } from "@/dogfight/input/Keyboard";
 import { PressReader } from "@/dogfight/input/PressReader";
 import { type Action, PilotInput } from "@/dogfight/input/PilotInput";
 import { parseControls, useControls } from "@/dogfight/input/useControls";
+import { defaultWays } from "@/dogfight/input/ways";
 import { commandRows } from "@/dogfight/board/commandRows";
 import { nameOfCode } from "@/dogfight/board/keyNames";
 
@@ -92,11 +93,15 @@ describe("the bindings", () => {
 describe("a combination", () => {
   it("is written one way only", () => {
     expect(canBind("Control+Alt+KeyX")).toBe(true);
+    expect(canBind("Long+Control+Alt+KeyX")).toBe(true);
     for (const press of [
       "Alt+Control+KeyX",
       "Alt+",
       "Hyper+KeyX",
       "Alt+AltLeft",
+      "Long+WheelUp",
+      "Long+Long+KeyX",
+      "Alt+Long+KeyX",
     ]) {
       expect(canBind(press)).toBe(false);
     }
@@ -142,10 +147,12 @@ describe("the kept controls", () => {
           bindings: { fire: ["Semicolon"] },
           isLookUpInverted: true,
           isLookAsideInverted: "nonsense",
+          ways: { lookAtFoe: "hold", zoomIn: "nonsense", fire: "toggle" },
         }),
       ),
     ).toEqual({
       bindings: { ...defaultBindings, fire: ["Semicolon"] },
+      ways: { ...defaultWays, lookAtFoe: "hold" },
       mouseSpeed: 1,
       isLookUpInverted: true,
       isLookAsideInverted: false,
@@ -206,6 +213,7 @@ describe("a key's name", () => {
     expect(nameOfCode("KeyW", azerty)).toBe("Z");
     expect(nameOfCode("KeyW", null)).toBe("W");
     expect(nameOfCode("Control+Alt+KeyW", azerty)).toBe("Ctrl + Alt + Z");
+    expect(nameOfCode("Long+Alt+KeyW", azerty)).toBe("Long Alt + Z");
     expect(nameOfCode("Mouse3", null)).toBe("Mouse 4");
     expect(nameOfCode("Numpad4", null)).toBe("Num 4");
   });
@@ -310,5 +318,121 @@ describe("shared keys and combinations", () => {
 
     expect(input.controls.throttle).toBeLessThan(before - 0.05);
     expect(input.controls.throttle).toBeGreaterThan(before - 0.15);
+  });
+});
+
+/** A keyboard that says what it asks for, and how. */
+const createKeys = () => {
+  const send = createPage();
+  const asked: string[] = [];
+  const input = new PilotInput([
+    new Keyboard((action, turn) => asked.push(`${action} ${turn}`)),
+  ]);
+  const wait = (seconds: number): void => {
+    for (let passed = 0; passed < seconds; passed += STEP_SECONDS) {
+      input.read(STEP_SECONDS);
+    }
+  };
+
+  return { send, asked, input, wait };
+};
+
+describe("a press that is held", () => {
+  it("watch the missile for as long as the key is down", () => {
+    const { send, asked } = createKeys();
+
+    send("keydown", { code: "KeyO" });
+    send("keydown", { code: "KeyO", repeat: true });
+    expect(asked).toEqual(["watchMissile begin"]);
+    send("keyup", { code: "KeyO" });
+    expect(asked).toEqual(["watchMissile begin", "watchMissile end"]);
+  });
+
+  it("end what is held when the page is left, and once only", () => {
+    const { send, asked } = createKeys();
+
+    send("keydown", { code: "KeyO" });
+    send("blur", {});
+    send("keyup", { code: "KeyO" });
+    expect(asked).toEqual(["watchMissile begin", "watchMissile end"]);
+  });
+
+  it("go on while a second key holds the same", () => {
+    const { send, asked } = createKeys();
+
+    useControls.getState().bind("watchMissile", "Mouse4", 1);
+    send("keydown", { code: "KeyO" });
+    send("mousedown", { button: 4 });
+    send("keyup", { code: "KeyO" });
+    expect(asked).not.toContain("watchMissile end");
+    send("mouseup", { button: 4 });
+    expect(asked.at(-1)).toBe("watchMissile end");
+  });
+
+  it("turn on and off by presses where that is chosen", () => {
+    const { send, asked } = createKeys();
+
+    useControls.getState().chooseWay("watchMissile", "toggle");
+    send("keydown", { code: "KeyO" });
+    send("keyup", { code: "KeyO" });
+    expect(asked).toEqual(["watchMissile press"]);
+  });
+
+  it("have the wheel turn it on and off, as a notch cannot be held", () => {
+    const { send, asked, wait } = createKeys();
+
+    useControls.getState().bind("watchMissile", "WheelUp", 0);
+    send("wheel", { deltaX: 0, deltaY: -100, deltaMode: 0 });
+    wait(1);
+    expect(asked).toEqual(["watchMissile press"]);
+  });
+});
+
+describe("a long press, and one that stays on", () => {
+  it("do one thing by a tap, and another by a long press of the same key", () => {
+    const { send, asked, wait } = createKeys();
+
+    useControls.getState().bind("watchMissile", "Long+KeyV", 0);
+    send("keydown", { code: "KeyV" });
+    wait(0.1);
+    expect(asked).toEqual([]);
+    send("keyup", { code: "KeyV" });
+    expect(asked).toEqual(["lookAtFoe press"]);
+
+    send("keydown", { code: "KeyV" });
+    wait(0.6);
+    expect(asked.slice(1)).toEqual(["watchMissile begin"]);
+    send("keyup", { code: "KeyV" });
+    expect(asked.slice(2)).toEqual(["watchMissile end"]);
+  });
+
+  it("never keep the gun waiting for a long press", () => {
+    const { send, asked, input, wait } = createKeys();
+
+    useControls.getState().bind("launch", "Long+Space", 0);
+    send("keydown", { code: "Space" });
+    input.read(STEP_SECONDS);
+    expect(input.controls.isFiring).toBe(true);
+    wait(0.6);
+    expect(asked).toEqual(["launch press"]);
+  });
+
+  it("leave the zoom on until the next press where that is chosen", () => {
+    const { send, input } = createKeys();
+    const tap = (): void => {
+      send("keydown", { code: "KeyK" });
+      send("keyup", { code: "KeyK" });
+      input.read(STEP_SECONDS);
+    };
+
+    useControls.getState().chooseWay("zoomIn", "toggle");
+    tap();
+    expect(input.demand.isZooming).toBe(true);
+    tap();
+    expect(input.demand.isZooming).toBe(false);
+    tap();
+    input.release();
+    input.read(STEP_SECONDS);
+    expect(input.demand.isZooming).toBe(false);
   });
 });

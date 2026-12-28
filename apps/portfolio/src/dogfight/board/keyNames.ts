@@ -1,4 +1,4 @@
-import { type Modifier, readPress } from "../input/bindings";
+import { isLongPress, type Modifier, readPress } from "../input/bindings";
 
 /** What a browser says is written on each key. */
 export type LayoutMap = { get: (code: string) => string | undefined };
@@ -49,7 +49,9 @@ export const nameOfCode = (press: string, layout: LayoutMap | null): string => {
   const { code, held } = readPress(press);
   const name = nameOfKey(code, layout);
 
-  return held.size === 0 ? name : `${nameOfHeld(held)} + ${name}`;
+  const whole = held.size === 0 ? name : `${nameOfHeld(held)} + ${name}`;
+
+  return isLongPress(press) ? `Long ${whole}` : whole;
 };
 
 type Keyboard = { getLayoutMap?: () => Promise<LayoutMap> };

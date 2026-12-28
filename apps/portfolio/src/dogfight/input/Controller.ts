@@ -1,4 +1,6 @@
-import type { Action, Demand, InputDevice } from "./PilotInput";
+import type { Act, Action, Demand, InputDevice } from "./PilotInput";
+import { useControls } from "./useControls";
+import { type HoldAction, isHoldAction } from "./ways";
 
 /** The buttons of the browser's "standard" layout, by what they do. */
 const FIRE = 0;
@@ -57,11 +59,13 @@ const pressOf = ({ buttons }: Gamepad, button: number): number =>
 
 /** A controller: whichever was plugged in first and has a known layout. */
 export class Controller implements InputDevice {
-  protected readonly _act: (action: Action) => void;
+  protected readonly _act: Act;
   /** How long each button that is down has been, seconds */
   protected readonly _pressed = new Map<number, number>();
+  /** What ends as each button is let go of */
+  protected readonly _holds = new Map<number, HoldAction>();
 
-  constructor(act: (action: Action) => void) {
+  constructor(act: Act) {
     this._act = act;
   }
 
@@ -69,7 +73,12 @@ export class Controller implements InputDevice {
   read(demand: Demand, seconds: number): void {
     const pad = this._find();
 
-    if (!pad) return;
+    // One that drops out has let go of everything
+    if (!pad) {
+      this.release();
+
+      return;
+    }
 
     demand.roll += tiltOf(pad, AXES.roll);
     demand.pitch += tiltOf(pad, AXES.pitch);
@@ -84,6 +93,7 @@ export class Controller implements InputDevice {
 
   release(): void {
     this._pressed.clear();
+    for (const button of this._holds.keys()) this._end(button);
   }
 
   dispose(): void {
@@ -108,14 +118,32 @@ export class Controller implements InputDevice {
 
     this._pressed.set(button, lasted);
     if (held === undefined && isTap !== true) {
-      if (before === undefined) this._act(action);
+      if (before === undefined) this._begin(button, action);
     } else if (
       held !== undefined &&
       lasted >= HELD_SECONDS &&
       lasted - seconds < HELD_SECONDS
     ) {
-      this._act(held);
+      this._begin(button, held);
     }
+  }
+
+  /** Does something once, or until its button is let go of. */
+  protected _begin(button: number, action: Action): void {
+    const isHold =
+      isHoldAction(action) && useControls.getState().ways[action] === "hold";
+
+    if (isHold) this._holds.set(button, action);
+    this._act(action, isHold ? "begin" : "press");
+  }
+
+  protected _end(button: number): void {
+    const action = this._holds.get(button);
+
+    if (action === undefined) return;
+
+    this._holds.delete(button);
+    this._act(action, "end");
   }
 
   /** @hot */
@@ -125,9 +153,10 @@ export class Controller implements InputDevice {
     if (lasted === undefined) return;
 
     this._pressed.delete(button);
+    this._end(button);
     const actsNow = held !== undefined || isTap === true;
 
-    if (actsNow && lasted < HELD_SECONDS) this._act(action);
+    if (actsNow && lasted < HELD_SECONDS) this._act(action, "press");
   }
 
   /** @hot */
