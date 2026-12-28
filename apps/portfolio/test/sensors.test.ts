@@ -296,8 +296,10 @@ describe("the sensors' pages in the air", () => {
 });
 
 describe("the weapons' part of the pages", () => {
-  it("show the master arm on every one but the menu, which has all the screen", () => {
-    for (const page of PAGES.filter((shown) => shown !== "dogfight")) {
+  it("show the master arm on every one but the menus, which have all the screen", () => {
+    for (const page of PAGES.filter(
+      (shown) => shown !== "dogfight" && shown !== "home",
+    )) {
       showPage(page);
       expect(
         wideScreenTiles(null).some(({ id }) => id.startsWith("master-arm")),

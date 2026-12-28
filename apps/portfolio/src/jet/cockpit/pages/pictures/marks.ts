@@ -100,6 +100,33 @@ export const area = (
   context.fill();
 };
 
+type MissileLook = Place & { length: number; shade: Shade };
+
+/** One from above, nose up, its fins at its tail and its middle. */
+export const missile = (
+  painter: Painter,
+  { x, y, length, shade }: MissileLook,
+): void => {
+  const half = length / 2;
+  const wide = 4;
+
+  area(painter, shade, (path) => {
+    path.moveTo(x, y - half);
+    path.lineTo(x + wide, y - half + 12);
+    path.lineTo(x + wide, y);
+    path.lineTo(x + wide * 2.6, y + 10);
+    path.lineTo(x + wide, y + 10);
+    path.lineTo(x + wide, y + half - 12);
+    path.lineTo(x + wide * 3, y + half);
+    path.lineTo(x - wide * 3, y + half);
+    path.lineTo(x - wide, y + half - 12);
+    path.lineTo(x - wide, y + 10);
+    path.lineTo(x - wide * 2.6, y + 10);
+    path.lineTo(x - wide, y);
+    path.lineTo(x - wide, y - half + 12);
+  });
+};
+
 /** The four corners round what is aimed at. */
 export const brackets = (
   painter: Painter,

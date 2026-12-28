@@ -131,7 +131,7 @@ export const CockpitPanel: FC = () => {
   const message = useCockpit((state) => state.message);
 
   useHeadKeys();
-  useReading(useCockpit((state) => state.page));
+  useReading();
 
   return (
     <FlightProvider flight={flight}>
