@@ -10,7 +10,7 @@ use burn::optim::{AdamConfig, GradientsParams, ModuleOptimizer};
 use burn::tensor::activation::{log_softmax, tanh};
 use burn::tensor::{Device, Int, Tensor, TensorData};
 use combat::battle::Battle;
-use combat::bot::{HEADS, LOGITS, Layer, Network, OBSERVATIONS, Skill};
+use combat::bot::{CONTACTS, FEATURES, HEADS, LOGITS, Layer, Network, OBSERVATIONS, OWN, Skill};
 use combat::random::Random;
 use std::fs;
 use std::path::PathBuf;
@@ -18,6 +18,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 const WIDTHS: [usize; 2] = [96, 96];
+/// Of what reads each contact.
+const ENCODER_WIDTHS: [usize; 1] = [32];
 const ROOMS: usize = 512;
 /// Choices that each room is flown for before the network learns from them.
 const CHOICES_A_ROUND: usize = 128;
@@ -31,6 +33,8 @@ const ROUNDS_BETWEEN_SNAPSHOTS: usize = 15;
 const MOST_SNAPSHOTS: usize = 20;
 const ROUNDS_BETWEEN_TESTS: usize = 25;
 const TEST_FIGHTS: usize = 200;
+/// Fights of many take longer, so fewer are flown to test.
+const GROUP_TEST_FIGHTS: usize = 60;
 
 pub struct Settings {
     pub decisions: usize,
@@ -45,49 +49,67 @@ pub struct Settings {
 
 #[derive(Module, Debug)]
 struct Net {
+    encoder: Vec<Linear>,
     layers: Vec<Linear>,
+}
+
+fn linear(layer: &Layer, device: &Device) -> Linear {
+    let weights = TensorData::new(layer.weights.clone(), [layer.inputs, layer.outputs]);
+    let biases = TensorData::new(layer.biases.clone(), [layer.outputs]);
+
+    Linear {
+        weight: Param::from_tensor(Tensor::from_data(weights, device)),
+        bias: Some(Param::from_tensor(Tensor::from_data(biases, device))),
+    }
+}
+
+/// The plain numbers of layers that are shaped like these.
+fn plain(linears: &[Linear], like: &[Layer]) -> Result<Vec<Layer>, String> {
+    let numbers = |data: TensorData| data.try_into_vec::<f32>().map_err(|error| format!("{error:?}"));
+
+    linears
+        .iter()
+        .zip(like)
+        .map(|(linear, layer)| {
+            let biases = linear.bias.as_ref().ok_or("a layer without biases")?;
+
+            Ok(Layer {
+                weights: numbers(linear.weight.val().into_data())?,
+                biases: numbers(biases.val().into_data())?,
+                ..*layer
+            })
+        })
+        .collect()
 }
 
 impl Net {
     fn from_network(network: &Network, device: &Device) -> Self {
-        let layers = network
-            .layers
-            .iter()
-            .map(|layer| {
-                let weights = TensorData::new(layer.weights.clone(), [layer.inputs, layer.outputs]);
-                let biases = TensorData::new(layer.biases.clone(), [layer.outputs]);
+        let linears = |layers: &[Layer]| layers.iter().map(|layer| linear(layer, device)).collect();
 
-                Linear {
-                    weight: Param::from_tensor(Tensor::from_data(weights, device)),
-                    bias: Some(Param::from_tensor(Tensor::from_data(biases, device))),
-                }
-            })
-            .collect();
-
-        Self { layers }
+        Self { encoder: linears(&network.encoder), layers: linears(&network.layers) }
     }
 
     fn to_network(&self, like: &Network) -> Result<Network, String> {
-        let numbers = |data: TensorData| data.try_into_vec::<f32>().map_err(|error| format!("{error:?}"));
-        let layers = self
-            .layers
-            .iter()
-            .zip(&like.layers)
-            .map(|(linear, layer)| {
-                let biases = linear.bias.as_ref().ok_or("a layer without biases")?;
-
-                Ok(Layer {
-                    weights: numbers(linear.weight.val().into_data())?,
-                    biases: numbers(biases.val().into_data())?,
-                    ..*layer
-                })
-            })
-            .collect::<Result<_, String>>()?;
-
-        Ok(Network { layers, rules: combat::recording::RULES.to_owned() })
+        Ok(Network {
+            encoder: plain(&self.encoder, &like.encoder)?,
+            layers: plain(&self.layers, &like.layers)?,
+            rules: combat::recording::RULES.to_owned(),
+        })
     }
 
-    fn forward(&self, mut value: Tensor<2>) -> Tensor<2> {
+    /// What `Network::forward` does, for a whole batch.
+    fn forward(&self, told: Tensor<2>) -> Tensor<2> {
+        let [count, _] = told.dims();
+        let own = told.clone().slice([0..count, 0..OWN]);
+        let contacts = told.slice([0..count, OWN..OBSERVATIONS]).reshape([count * CONTACTS, FEATURES]);
+        // 1 where there is one, and 0 where there is none, which then counts as -1
+        let present = contacts.clone().slice([0..count * CONTACTS, 0..1]);
+        let encoded = self.encoder.iter().fold(contacts, |value, layer| tanh(layer.forward(value)));
+        let width = encoded.dims()[1];
+        let encoded = encoded * present.clone() + (present - 1.0);
+        let most = encoded.reshape([count, CONTACTS, width]).max_dim(1).reshape([count, width]);
+        let mut value = Tensor::cat(vec![own, most], 1);
+
         for (place, layer) in self.layers.iter().enumerate() {
             value = layer.forward(value);
 
@@ -100,11 +122,9 @@ impl Net {
     }
 }
 
-/// Small numbers to start from.
-fn fresh(outputs: usize, last_scale: f32, random: &mut Random) -> Network {
-    let widths: Vec<usize> = WIDTHS.into_iter().chain([outputs]).collect();
-    let mut inputs = OBSERVATIONS;
-    let layers = widths
+/// Layers of small numbers, of these widths, the last of them scaled.
+fn fresh_layers(mut inputs: usize, widths: &[usize], last_scale: f32, random: &mut Random) -> Vec<Layer> {
+    widths
         .iter()
         .enumerate()
         .map(|(place, &outputs)| {
@@ -116,9 +136,17 @@ fn fresh(outputs: usize, last_scale: f32, random: &mut Random) -> Network {
 
             layer
         })
-        .collect();
+        .collect()
+}
 
-    Network { layers, rules: combat::recording::RULES.to_owned() }
+/// Small numbers to start from.
+fn fresh(outputs: usize, last_scale: f32, random: &mut Random) -> Network {
+    let widths: Vec<usize> = WIDTHS.into_iter().chain([outputs]).collect();
+    let pooled = ENCODER_WIDTHS[ENCODER_WIDTHS.len() - 1];
+    let encoder = fresh_layers(FEATURES, &ENCODER_WIDTHS, 1.0, random);
+    let layers = fresh_layers(OWN + pooled, &widths, last_scale, random);
+
+    Network { encoder, layers, rules: combat::recording::RULES.to_owned() }
 }
 
 /// It starts out leaning towards flying straight at the other one at full power, as a
@@ -126,7 +154,7 @@ fn fresh(outputs: usize, last_scale: f32, random: &mut Random) -> Network {
 fn fresh_actor(random: &mut Random) -> Network {
     let mut actor = fresh(LOGITS, 0.01, random);
     // In the order of `HEADS`: the way of each that it leans to, and how much
-    let leans = [(5, 3.0), (2, 2.5), (0, 1.5), (3, 1.5), (2, 1.5), (3, 1.5), (0, 1.5)];
+    let leans = [(5, 3.0), (2, 2.5), (0, 1.5), (3, 1.5), (2, 1.5), (3, 1.5), (0, 2.5), (0, 1.5)];
     let mut at = 0;
 
     if let Some(last) = actor.layers.last_mut() {
@@ -280,8 +308,9 @@ fn device(is_on_gpu: bool) -> Result<Device, String> {
 /// plain numbers.
 fn critic_bytes(critic: &Network) -> Vec<u8> {
     critic
-        .layers
+        .encoder
         .iter()
+        .chain(&critic.layers)
         .flat_map(|layer| layer.weights.iter().chain(&layer.biases))
         .flat_map(|number| number.to_le_bytes())
         .collect()
@@ -296,7 +325,7 @@ fn read_critic(path: &PathBuf) -> Result<Network, String> {
         return Err(format!("{}: not a critic of this shape", path.display()));
     }
 
-    for layer in &mut critic.layers {
+    for layer in critic.encoder.iter_mut().chain(&mut critic.layers) {
         for number in layer.weights.iter_mut().chain(&mut layer.biases) {
             *number = numbers.next().ok_or("a critic cut short")?;
         }
@@ -307,9 +336,9 @@ fn read_critic(path: &PathBuf) -> Result<Network, String> {
 
 /// As the bot of the game is tested: by each scripted bot, in each battle. Returns the
 /// shares won, in the order of the curves' columns, and NaN for a battle left out. Their mean
-/// against the veteran and the ace decides which model is kept.
-fn test(network: &Arc<Network>, battle: Option<Battle>, threads: usize) -> ([f64; 6], f32) {
-    let mut shares = [f64::NAN; 6];
+/// against the veteran and the ace, and in fights of many, decides which model is kept.
+fn test(network: &Arc<Network>, battle: Option<Battle>, threads: usize) -> ([f64; 9], f32) {
+    let mut shares = [f64::NAN; 9];
     let mut hard = Vec::new();
 
     for (row, tested) in [Battle::Dogfight, Battle::Bvr].into_iter().enumerate() {
@@ -325,6 +354,12 @@ fn test(network: &Arc<Network>, battle: Option<Battle>, threads: usize) -> ([f64
                 hard.push(share);
             }
         }
+    }
+
+    for (column, (_, teams, pilots, _)) in eval::GROUPS.into_iter().enumerate() {
+        let share = eval::group_score(network, teams, pilots, GROUP_TEST_FIGHTS, threads).share();
+        shares[6 + column] = f64::from(share);
+        hard.push(share);
     }
 
     (shares, hard.iter().sum::<f32>() / hard.len() as f32)
@@ -460,7 +495,7 @@ pub fn train(settings: &Settings) -> Result<(), String> {
         let (shares, share) = if is_tested {
             test(&training.flown.actor, settings.battle, settings.threads)
         } else {
-            ([f64::NAN; 6], 0.0)
+            ([f64::NAN; 9], 0.0)
         };
         let fought = f64::from(tally.wins + tally.losses + tally.draws);
         let seconds = seconds_before + started.elapsed().as_secs_f64();
@@ -484,10 +519,10 @@ pub fn train(settings: &Settings) -> Result<(), String> {
 
         if is_tested {
             curves.draw().map_err(curves_failed)?;
-            let [dr, dv, da, br, bv, ba] = shares.map(|share| (share * 100.0).round());
+            let [dr, dv, da, br, bv, ba, two, four, all] = shares.map(|share| (share * 100.0).round());
             println!(
                 "{:.1} M choices, {seconds:.0} s, entropy {:.2}, explained {explained:.2}. Won: dogfight {dr} {dv} {da} %, \
-                 bvr {br} {bv} {ba} % (rookie, veteran, ace)",
+                 bvr {br} {bv} {ba} % (rookie, veteran, ace), 2v2 {two} 4v4 {four} free-for-all {all} %",
                 decisions as f64 / 1e6,
                 measures.entropy,
             );
@@ -505,4 +540,36 @@ pub fn train(settings: &Settings) -> Result<(), String> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn learns_the_same_network_that_flies() {
+        let mut random = Random::new(3);
+        let network = fresh(LOGITS, 1.0, &mut random);
+        let mut told = vec![0.0; OBSERVATIONS * 2];
+
+        for (place, number) in told.iter_mut().enumerate() {
+            *number = random.either_way();
+
+            // Some contacts are there, and in the second row none
+            if place % OBSERVATIONS >= OWN && (place % OBSERVATIONS - OWN).is_multiple_of(FEATURES) {
+                *number = f32::from(place < OBSERVATIONS && place % 3 != 0);
+            }
+        }
+
+        let device = Device::flex();
+        let data = TensorData::new(told.clone(), [2, OBSERVATIONS]);
+        let learned = Net::from_network(&network, &device).forward(Tensor::from_data(data, &device));
+        let learned: Vec<f32> = learned.into_data().try_into_vec().unwrap();
+        let flown: Vec<f32> = told.chunks(OBSERVATIONS).flat_map(|told| network.forward(told)).collect();
+
+        assert!(
+            learned.iter().zip(&flown).all(|(one, two)| (one - two).abs() < 1e-4),
+            "{learned:?} {flown:?}"
+        );
+    }
 }

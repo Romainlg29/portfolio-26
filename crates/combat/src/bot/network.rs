@@ -1,7 +1,11 @@
 //! The trained pilot's network: a few layers of numbers, with a `tanh` between them. It is
 //! trained by `tools/trainer`, and only run here, in the page and on the server alike, so
 //! that neither has to carry the whole of a training library.
-use super::neural::{HEADS, LOGITS, OBSERVATIONS};
+//!
+//! The first layers, the encoder, read each contact of what it is told by itself. Of all
+//! that they make of them it takes the most, place by place, and the others read that
+//! beside what it is told of itself. So it takes any number of contacts, in any order.
+use super::neural::{CONTACTS, FEATURES, HEADS, LOGITS, OWN};
 use libm::tanhf;
 use std::fmt;
 
@@ -9,7 +13,7 @@ use std::fmt;
 const MARK: &[u8; 4] = b"PLT1";
 /// Which observations go in and which choices come out. It goes up whenever either means
 /// something else, and a model of another one is not flown.
-pub const INTERFACE: u32 = 1;
+pub const INTERFACE: u32 = 2;
 /// More than any model of this shape would have.
 const MOST_WIDTH: usize = 1024;
 const MOST_LAYERS: usize = 8;
@@ -25,6 +29,9 @@ pub struct Layer {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Network {
+    /// What reads each contact
+    pub encoder: Vec<Layer>,
+    /// What reads the own numbers, and after them the most of each of the encoder's
     pub layers: Vec<Layer>,
     /// The `RULES` that it was trained by
     pub rules: String,
@@ -62,9 +69,35 @@ impl Layer {
 }
 
 impl Network {
+    /// What the encoder makes of the contacts: the most of each of its numbers, and -1
+    /// where there is nobody.
+    fn pooled(&self, contacts: &[f32]) -> Vec<f32> {
+        let width = self.encoder.last().map_or(0, |layer| layer.outputs);
+        let mut most = vec![-1.0f32; width];
+        let mut value = Vec::new();
+        let mut next = Vec::new();
+
+        for contact in contacts.as_chunks::<FEATURES>().0.iter().filter(|contact| contact[0] != 0.0) {
+            value.clear();
+            value.extend_from_slice(contact);
+
+            for layer in &self.encoder {
+                layer.apply(&value, &mut next);
+                next.iter_mut().for_each(|value| *value = tanhf(*value));
+                std::mem::swap(&mut value, &mut next);
+            }
+
+            most.iter_mut().zip(&value).for_each(|(most, value)| *most = most.max(*value));
+        }
+
+        most
+    }
+
     /// The last layer's numbers, as they are.
     pub fn forward(&self, input: &[f32]) -> Vec<f32> {
-        let mut value = input.to_vec();
+        let (own, contacts) = input.split_at(OWN);
+        let mut value = own.to_vec();
+        value.extend(self.pooled(contacts));
         let mut next = Vec::new();
 
         for (place, layer) in self.layers.iter().enumerate() {
@@ -85,16 +118,18 @@ impl Network {
         let mut bytes = MARK.to_vec();
         let mut word = |word: u32| bytes.extend_from_slice(&word.to_le_bytes());
         word(INTERFACE);
-        word(OBSERVATIONS as u32);
+        [OWN, CONTACTS, FEATURES].into_iter().for_each(|size| word(size as u32));
         word(HEADS.len() as u32);
         HEADS.iter().for_each(|head| word(*head as u32));
-        word(self.layers.len() as u32);
-        self.layers.iter().for_each(|layer| word(layer.outputs as u32));
+        for layers in [&self.encoder, &self.layers] {
+            word(layers.len() as u32);
+            layers.iter().for_each(|layer| word(layer.outputs as u32));
+        }
         let mut rules = [0; 16];
         rules.iter_mut().zip(self.rules.bytes()).for_each(|(to, from)| *to = from);
         bytes.extend_from_slice(&rules);
 
-        for layer in &self.layers {
+        for layer in self.encoder.iter().chain(&self.layers) {
             for value in layer.weights.iter().chain(&layer.biases) {
                 bytes.extend_from_slice(&value.to_le_bytes());
             }
@@ -107,12 +142,10 @@ impl Network {
     pub fn read(bytes: &[u8]) -> Result<Self, ModelError> {
         let mut rest = bytes.strip_prefix(MARK.as_slice()).ok_or(ModelError::NotAModel)?;
 
-        if read_word(&mut rest)? != INTERFACE as usize || read_word(&mut rest)? != OBSERVATIONS {
-            return Err(ModelError::OtherInterface);
-        }
-
-        if read_word(&mut rest)? != HEADS.len() {
-            return Err(ModelError::OtherInterface);
+        for size in [INTERFACE as usize, OWN, CONTACTS, FEATURES, HEADS.len()] {
+            if read_word(&mut rest)? != size {
+                return Err(ModelError::OtherInterface);
+            }
         }
 
         for head in HEADS {
@@ -121,36 +154,56 @@ impl Network {
             }
         }
 
-        let count = read_word(&mut rest)?;
+        let encoder = read_widths(&mut rest)?;
+        let widths = read_widths(&mut rest)?;
 
-        if count == 0 || count > MOST_LAYERS {
-            return Err(ModelError::NotAModel);
-        }
-
-        let widths = (0..count).map(|_| read_word(&mut rest)).collect::<Result<Vec<_>, ModelError>>()?;
-
-        if widths.iter().any(|width| *width == 0 || *width > MOST_WIDTH) || widths[count - 1] != LOGITS {
+        if widths.last() != Some(&LOGITS) {
             return Err(ModelError::NotAModel);
         }
 
         let (rules, mut rest) = rest.split_at_checked(16).ok_or(ModelError::NotAModel)?;
         let rules = String::from_utf8_lossy(rules).trim_end_matches('\0').to_owned();
-        let mut inputs = OBSERVATIONS;
-        let mut layers = Vec::with_capacity(count);
-
-        for outputs in widths {
-            let weights = read_numbers(&mut rest, inputs * outputs)?;
-            let biases = read_numbers(&mut rest, outputs)?;
-            layers.push(Layer { inputs, outputs, weights, biases });
-            inputs = outputs;
-        }
+        let pooled = encoder.last().copied().unwrap_or_default();
+        let encoder = read_layers(&mut rest, FEATURES, &encoder)?;
+        let layers = read_layers(&mut rest, OWN + pooled, &widths)?;
 
         if !rest.is_empty() {
             return Err(ModelError::NotAModel);
         }
 
-        Ok(Self { layers, rules })
+        Ok(Self { encoder, layers, rules })
     }
+}
+
+/// How many layers there are, and how wide each is.
+fn read_widths(rest: &mut &[u8]) -> Result<Vec<usize>, ModelError> {
+    let count = read_word(rest)?;
+
+    if count == 0 || count > MOST_LAYERS {
+        return Err(ModelError::NotAModel);
+    }
+
+    let widths = (0..count).map(|_| read_word(rest)).collect::<Result<Vec<_>, ModelError>>()?;
+
+    if widths.iter().any(|width| *width == 0 || *width > MOST_WIDTH) {
+        return Err(ModelError::NotAModel);
+    }
+
+    Ok(widths)
+}
+
+fn read_layers(rest: &mut &[u8], mut inputs: usize, widths: &[usize]) -> Result<Vec<Layer>, ModelError> {
+    widths
+        .iter()
+        .map(|&outputs| {
+            let weights = read_numbers(rest, inputs * outputs)?;
+            let biases = read_numbers(rest, outputs)?;
+            let layer = Layer { inputs, outputs, weights, biases };
+            inputs = outputs;
+
+            Ok(layer)
+        })
+        .collect()
 }
 
 fn read_word(rest: &mut &[u8]) -> Result<usize, ModelError> {
@@ -180,7 +233,11 @@ mod tests {
             biases: vec![0.5; outputs],
         };
 
-        Network { layers: vec![layer(OBSERVATIONS, 8), layer(8, LOGITS)], rules: "abc".into() }
+        Network {
+            encoder: vec![layer(FEATURES, 4)],
+            layers: vec![layer(OWN + 4, 8), layer(8, LOGITS)],
+            rules: "abc".into(),
+        }
     }
 
     #[test]
@@ -201,16 +258,30 @@ mod tests {
 
     #[test]
     fn adds_up_as_a_network_does() {
-        let layer = |weights: Vec<f32>, biases| Layer { inputs: 2, outputs: 2, weights, biases };
+        let layer = |inputs: usize, outputs: usize, weights: &[(usize, usize, f32)]| {
+            let mut layer =
+                Layer { inputs, outputs, weights: vec![0.0; inputs * outputs], biases: vec![0.5; outputs] };
+
+            for (input, output, weight) in weights {
+                layer.weights[input * outputs + output] = *weight;
+            }
+
+            layer
+        };
         let network = Network {
-            layers: vec![
-                layer(vec![1.0, 0.0, 0.0, 1.0], vec![0.0, 0.0]),
-                layer(vec![1.0, 2.0, 3.0, 4.0], vec![0.5, 0.0]),
-            ],
+            encoder: vec![layer(FEATURES, 1, &[(1, 0, 1.0)])],
+            layers: vec![layer(OWN + 1, 2, &[(0, 0, 2.0), (OWN, 1, 3.0)])],
             rules: String::new(),
         };
-        let [one, two] = [tanhf(1.0), tanhf(-1.0)];
+        let mut input = vec![0.0; OWN + 3 * FEATURES];
+        input[0] = 1.0;
+        assert_eq!(network.forward(&input), [2.5, -2.5], "nobody is there, which counts as -1");
 
-        assert_eq!(network.forward(&[1.0, -1.0]), [one + 3.0 * two + 0.5, 2.0 * one + 4.0 * two]);
+        for (place, number) in [(0, -0.5), (1, 1.0), (2, 9.0)] {
+            input[OWN + place * FEATURES] = f32::from(place < 2);
+            input[OWN + place * FEATURES + 1] = number;
+        }
+
+        assert_eq!(network.forward(&input), [2.5, 0.5 + 3.0 * tanhf(1.5)]);
     }
 }
