@@ -6,7 +6,8 @@
 //! As bytes it is `FLIGHT` and a version, then three parts, each after its length: a
 //! header as JSON, the inputs and the frames. Numbers in the last two are whole ones,
 //! written as what they changed by, seven bits to a byte.
-use crate::airframe::PARTS;
+use crate::airframe::{PARTS, SYSTEMS};
+use crate::arms::Arms;
 use crate::battle::Battle;
 use crate::fight::{Combatant, Ending, Event, Fight, Outcome, Side};
 use crate::jet::{Controls, Surfaces};
@@ -14,7 +15,7 @@ use crate::loadout::{Hardpoint, Loadout, MissileKind, Store};
 use crate::missile::Missile;
 use crate::picture::{Picture, Radar, RadarMode};
 use crate::sensors::Sight;
-use crate::view::{Motion, OwnJet, PhaseName, SeenJet, SeenMissile, View};
+use crate::view::{Damage, Motion, OwnJet, PhaseName, SeenJet, SeenMissile, View};
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -22,7 +23,7 @@ use std::collections::BTreeMap;
 /// Which rules these are.
 pub const RULES: &str = env!("RULES");
 const MARK: &[u8; 6] = b"FLIGHT";
-const VERSION: u8 = 1;
+const VERSION: u8 = 2;
 /// So fifteen a second.
 const STEPS_TO_FRAME: u32 = 4;
 /// A range has no end, but its recording has: twenty minutes of flight.
@@ -41,6 +42,8 @@ pub struct Header {
     pub seed: u64,
     pub battle: Battle,
     pub loadouts: [Loadout; 2],
+    /// What differs from the usual guns and missiles
+    pub arms: Arms,
     pub is_fire_held: bool,
     /// None for a fight between two, else whether a range had targets
     pub range_has_targets: Option<bool>,
@@ -101,8 +104,8 @@ impl Input {
 }
 
 /// Position, velocity, attitude, rates, throttle, load, angle, surfaces, fuel, health,
-/// parts, and the whole ones: rounds, flares, chaff, stores, flags.
-const NUMBERS: usize = 3 + 3 + 4 + 3 + 3 + 4 + 2 + PARTS + WHOLE;
+/// parts, systems, fires, leaks, and the whole ones: rounds, flares, chaff, stores, flags.
+const NUMBERS: usize = 3 + 3 + 4 + 3 + 3 + 4 + 2 + PARTS + SYSTEMS + 3 + 3 + WHOLE;
 const WHOLE: usize = 5;
 /// How finely each of those is kept.
 const FINENESS: [f32; NUMBERS] = {
@@ -117,7 +120,7 @@ const FINENESS: [f32; NUMBERS] = {
         (1, 4_000.0),
         (4, 200.0),
         (1, 1.0),
-        (1 + PARTS, 200.0),
+        (1 + PARTS + SYSTEMS + 3 + 3, 200.0),
         (WHOLE, 1.0),
     ];
     let (mut group, mut at) = (0, 0);
@@ -196,6 +199,7 @@ impl Recorder {
                 seed,
                 battle,
                 loadouts,
+                arms: Arms::default(),
                 is_fire_held,
                 range_has_targets,
                 steps: 0,
@@ -210,6 +214,10 @@ impl Recorder {
             last_jets: [[0; NUMBERS]; 2],
             last_frame_step: 0,
         }
+    }
+
+    pub fn set_arms(&mut self, arms: &Arms) {
+        self.header.arms = arms.clone();
     }
 
     /// What a side had hung on it when it all began.
@@ -331,7 +339,10 @@ pub(crate) fn numbers_of(
         .chain([jet.throttle, jet.load_factor, jet.angle_of_attack_radians])
         .chain(jet.surfaces.to_array())
         .chain([jet.fuel_kilograms, combatant.health])
-        .chain(jet.airframe.0);
+        .chain(jet.airframe.0)
+        .chain(jet.airframe.1)
+        .chain(combatant.tanks.fires)
+        .chain(combatant.tanks.leaks(jet));
     let mut numbers = [0; NUMBERS];
 
     for ((number, value), fineness) in numbers.iter_mut().zip(values).zip(FINENESS) {
@@ -370,14 +381,15 @@ impl Recording {
 
     /// Flies it again by today's rules, and hands over the fight after each step.
     pub fn fly_again(&self, mut each: impl FnMut(&Fight)) -> Fight {
-        let Header { battle, seed, loadouts, is_fire_held, range_has_targets, steps, .. } =
+        let Header { battle, seed, loadouts, arms, is_fire_held, range_has_targets, steps, .. } =
             self.header.clone();
         let [one, two] = loadouts;
         let mut fight = match range_has_targets {
             Some(has_targets) => Fight::range(one, has_targets, seed),
             None if is_fire_held => Fight::of(battle, [one, two], seed),
             None => Fight::of(battle, [one, two], seed).with_fire_free(),
-        };
+        }
+        .with_arms(arms);
         let mut inputs = self.inputs.iter().peekable();
 
         for step in 0..=steps {
@@ -456,6 +468,7 @@ struct Shown {
     fuel_kilograms: f32,
     health: f32,
     airframe: [f32; PARTS],
+    damage: Option<Damage>,
     rounds: u32,
     decoys: u32,
     chaff: u32,
@@ -476,6 +489,11 @@ impl Shown {
         let surfaces = Surfaces::from_array(std::array::from_fn(|_| next()));
         let (fuel_kilograms, health) = (next(), next());
         let airframe = std::array::from_fn(|_| next());
+        let damage = Damage {
+            systems: std::array::from_fn(|_| next()),
+            fires: std::array::from_fn(|_| next()),
+            leaks: std::array::from_fn(|_| next()),
+        };
         let [rounds, decoys, chaff, stores, flags]: [i32; WHOLE] =
             std::array::from_fn(|index| numbers[NUMBERS - WHOLE + index]);
 
@@ -493,6 +511,7 @@ impl Shown {
             fuel_kilograms,
             health,
             airframe,
+            damage: damage.unless_whole(),
             rounds: rounds.max(0) as u32,
             decoys: decoys.max(0) as u32,
             chaff: chaff.max(0) as u32,
@@ -518,6 +537,7 @@ impl Shown {
             acknowledged: 0,
             health: self.health,
             airframe: self.airframe,
+            damage: self.damage,
             rounds: self.rounds,
             decoys: self.decoys,
             chaff: self.chaff,
@@ -551,6 +571,7 @@ impl Shown {
             motion: self.motion,
             health: self.health,
             airframe: self.airframe,
+            damage: self.damage,
             is_firing: self.flags & IS_FIRING != 0,
             is_bay_open: self.flags & IS_BAY_OPEN != 0,
             wing_stores: self
@@ -736,10 +757,16 @@ impl<'a> Reader<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::airframe::Airframe;
     use crate::bot::{Bot, Skill};
 
+    fn arms() -> Arms {
+        serde_json::from_str(r#"{ "gun": { "damage": 9.7 }, "shortRange": { "mostLoadFactor": 41.3 } }"#)
+            .unwrap()
+    }
+
     fn flown(battle: Battle, seed: u64) -> Fight {
-        let mut fight = Fight::of(battle, Default::default(), seed).recorded();
+        let mut fight = Fight::of(battle, Default::default(), seed).with_arms(arms()).recorded();
         let mut bots = Side::BOTH.map(|side| Bot::new(side, Skill::Veteran, seed + side as u64));
 
         while fight.outcome().is_none() {
@@ -765,7 +792,11 @@ mod tests {
             assert_eq!(again.battle(), battle);
             assert_eq!(again.outcome(), fight.outcome());
             assert_eq!(again.steps(), fight.steps());
+            assert_eq!(again.arms(), fight.arms());
+            assert_ne!(again.arms(), &Arms::default());
+            assert!(again.combatants.iter().any(|combatant| combatant.jet.airframe != Airframe::default()));
             for (again, first) in again.combatants.iter().zip(&fight.combatants) {
+                assert_eq!(again.tanks, first.tanks);
                 assert_eq!(format!("{:?}", again.jet), format!("{:?}", first.jet));
                 assert_eq!(
                     (again.rounds, again.decoys, again.chaff, again.is_radar_on, again.health),
@@ -800,6 +831,12 @@ mod tests {
         assert!(last.you.motion.position.distance(jet.position) < 0.05, "{last:?} {jet:?}");
         assert!(last.you.motion.attitude.angle_between(jet.attitude) < 0.01);
         assert!((last.you.fuel_kilograms - jet.fuel_kilograms).abs() < 1.0);
+        for (side, combatant) in Side::BOTH.into_iter().zip(&fight.combatants) {
+            let shown = recording.view(recording.frames() - 1, side).unwrap().you.frame();
+            let worn = |airframe: &Airframe| airframe.0.into_iter().chain(airframe.1).collect::<Vec<_>>();
+            let pairs = worn(&shown).into_iter().zip(worn(&combatant.jet.airframe));
+            assert!(pairs.into_iter().all(|(shown, real)| (shown - real).abs() < 0.01), "{shown:?}");
+        }
         assert_eq!(&last.you.stores, fight.combatants[1].loadout.stores());
         assert!(last.foe.is_some());
 

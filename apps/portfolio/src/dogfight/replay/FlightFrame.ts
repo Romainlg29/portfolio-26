@@ -23,6 +23,7 @@ type Seen = Pick<
   | "throttle"
   | "health"
   | "airframe"
+  | "damage"
   | "isFiring"
   | "isBayOpen"
 >;
@@ -39,6 +40,7 @@ const writeJet = (
   jet.throttle = seen.throttle;
   jet.health = seen.health;
   jet.airframe = seen.airframe;
+  jet.damage = seen.damage;
   jet.isFiring = seen.isFiring;
   jet.isBayOpen = seen.isBayOpen;
   jet.wingStores = wingStores;

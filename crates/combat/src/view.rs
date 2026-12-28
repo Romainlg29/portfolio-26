@@ -1,13 +1,13 @@
 //! What one pilot is told of the fight, some twenty times a second. The other jet is
 //! only in it while something aboard sees it.
-use crate::airframe::PARTS;
+use crate::airframe::{Airframe, PARTS, SYSTEMS};
 use crate::fight::{Combatant, Fight, Phase, Side};
 use crate::jet::{Jet, Surfaces};
 use crate::loadout::{Hardpoint, MissileKind, Store};
 use crate::picture::Picture;
 use crate::sensors::Sight;
 use glam::{Quat, Vec3};
-use serde::{Serialize, Serializer};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
 
 /// Nearer than this a pilot sees where a missile is, and not only whence it comes.
@@ -72,6 +72,37 @@ impl From<&Jet> for Motion {
     }
 }
 
+/// What a jet suffers from besides the parts of its airframe.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Damage {
+    /// How whole each is, from 1 to 0, in the order of `System::ALL`
+    #[serde(serialize_with = "rounded_shares")]
+    pub systems: [f32; SYSTEMS],
+    /// How hard it burns, from 0 to 1: the left engine, the right one, the body's tank
+    #[serde(serialize_with = "rounded_shares")]
+    pub fires: [f32; 3],
+    /// How fast fuel runs out, from 0 to 1: the left wing's tank, the right one's, the body's
+    #[serde(serialize_with = "rounded_shares")]
+    pub leaks: [f32; 3],
+}
+
+impl Damage {
+    /// None for a jet that is whole inside, which goes without saying.
+    fn of(combatant: &Combatant) -> Option<Self> {
+        let airframe = &combatant.jet.airframe;
+        let leaks = combatant.tanks.leaks(&combatant.jet);
+
+        Self { systems: airframe.1, fires: combatant.tanks.fires, leaks }.unless_whole()
+    }
+
+    pub(crate) fn unless_whole(self) -> Option<Self> {
+        let is_whole = self.systems == Airframe::default().1 && self.fires == [0.0; 3];
+
+        (!is_whole).then_some(self)
+    }
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OwnJet {
@@ -91,8 +122,10 @@ pub struct OwnJet {
     #[serde(serialize_with = "rounded")]
     pub health: f32,
     /// How whole each part is, from 1 to 0, in the order of `Part::ALL`
-    #[serde(serialize_with = "rounded_parts")]
+    #[serde(serialize_with = "rounded_shares")]
     pub airframe: [f32; PARTS],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub damage: Option<Damage>,
     pub rounds: u32,
     /// Flares
     pub decoys: u32,
@@ -120,8 +153,10 @@ pub struct SeenJet {
     #[serde(serialize_with = "rounded")]
     pub health: f32,
     /// How whole each part is, from 1 to 0, in the order of `Part::ALL`
-    #[serde(serialize_with = "rounded_parts")]
+    #[serde(serialize_with = "rounded_shares")]
     pub airframe: [f32; PARTS],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub damage: Option<Damage>,
     pub is_firing: bool,
     /// Its bay stands open, to launch from it
     pub is_bay_open: bool,
@@ -185,6 +220,7 @@ impl Fight {
                 motion: (&foe.jet).into(),
                 health: foe.health,
                 airframe: foe.jet.airframe.0,
+                damage: Damage::of(foe),
                 is_firing: self.is_firing(side.other()),
                 is_bay_open: foe.is_bay_open(),
                 wing_stores: foe.loadout.wing_stores(),
@@ -193,6 +229,13 @@ impl Fight {
             missiles,
             sensors: you.picture.clone(),
         }
+    }
+}
+
+impl OwnJet {
+    /// What it still has to fly with.
+    pub fn frame(&self) -> Airframe {
+        Airframe(self.airframe, self.damage.map_or(Airframe::default().1, |damage| damage.systems))
     }
 }
 
@@ -206,6 +249,7 @@ fn own_jet(you: &Combatant, is_firing: bool) -> OwnJet {
         acknowledged: you.acknowledged,
         health: you.health,
         airframe: you.jet.airframe.0,
+        damage: Damage::of(you),
         rounds: you.rounds,
         decoys: you.decoys,
         chaff: you.chaff,
@@ -228,8 +272,11 @@ pub(crate) fn rounded<S: Serializer>(value: &f32, serializer: S) -> Result<S::Ok
     round(*value).serialize(serializer)
 }
 
-fn rounded_parts<S: Serializer>(parts: &[f32; PARTS], serializer: S) -> Result<S::Ok, S::Error> {
-    parts.map(round).serialize(serializer)
+fn rounded_shares<S: Serializer, const COUNT: usize>(
+    shares: &[f32; COUNT],
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.collect_seq(shares.map(round))
 }
 
 /// Nose up, right wing down, nose right and airbrake.
@@ -239,6 +286,10 @@ fn rounded_surfaces<S: Serializer>(surfaces: &Surfaces, serializer: S) -> Result
 
 pub(crate) fn rounded_vector<S: Serializer>(vector: &Vec3, serializer: S) -> Result<S::Ok, S::Error> {
     vector.to_array().map(round).serialize(serializer)
+}
+
+pub(crate) fn read_vector<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec3, D::Error> {
+    <[f32; 3]>::deserialize(deserializer).map(Vec3::from_array)
 }
 
 fn rounded_attitude<S: Serializer>(attitude: &Quat, serializer: S) -> Result<S::Ok, S::Error> {

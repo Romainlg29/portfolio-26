@@ -1,6 +1,6 @@
-//! Missiles: they burn, coast, and turn with the line to their target, which bleeds
-//! their speed. One that is outrun, out-turned or drawn off flies on straight.
-use crate::air::{GRAVITY, relative_density};
+//! Missiles: they fall clear, burn, coast, and turn with the line to their target, which
+//! bleeds their speed. One that is outrun, out-turned or drawn off flies on straight.
+use crate::air::{GRAVITY, density, speed_of_sound};
 use crate::fight::Side;
 use crate::ground::Ground;
 use crate::jet::Jet;
@@ -9,78 +9,153 @@ use crate::random::Random;
 use crate::sensors::{is_in_notch, is_within};
 use glam::Vec3;
 
-/// It goes off this near to its target.
-const FUSE_METERS: f32 = 9.0;
 /// It neither turns nor goes off until it is clear of its own jet.
 const ARMS_AFTER_SECONDS: f32 = 0.5;
-/// It is pushed down off its jet, and only burns once it is well below.
+/// It is pushed down off its jet, and its motor waits until it is well below.
 const EJECTED_METERS_PER_SECOND: f32 = 8.0;
-const IGNITES_AFTER_SECONDS: f32 = 0.35;
 /// How hard it turns with the line to its target.
 const NAVIGATION: f32 = 4.0;
 /// Slower than this it falls out of the fight.
 const LEAST_SPEED: f32 = 260.0;
-/// Below this its fins have less than all their force.
-const FULL_FINS_SPEED: f32 = 550.0;
-/// Metres a second lost for each that it turns.
-const TURNING_COST: f32 = 0.12;
-const DRAG_PER_METER: f32 = 6.5e-5;
+/// Of its force sideways, what a turn costs in drag when it is all that its fins can give.
+/// Half such a turn costs a quarter of that.
+const TURNING_DRAG_SHARE: f32 = 0.6;
+/// Of its most drag, which it has just past the speed of sound, what is left well below it
+/// and at Mach 4.
+const SLOW_DRAG_SHARE: f32 = 0.5;
+const FAST_DRAG_SHARE: f32 = 0.5;
 /// Nearer than this a decoy can draw one off.
 const DECOYED_WITHIN_METERS: f32 = 3_000.0;
 /// How far off square to the line a jet may fly for chaff to look like it.
 const NOTCH: f32 = 0.25;
 
+/// What a kind of missile is like. A server may change all but its seeker: see `arms.rs`.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Traits {
     pub least_meters: f32,
     pub most_meters: f32,
     /// How far off the nose the target may be for a launch
     pub cone_radians: f32,
     pub lock_seconds: f32,
+    /// Points that it takes from what it touches as it goes off
     pub damage: f32,
-    burn_seconds: f32,
-    burn_acceleration: f32,
-    most_load_factor: f32,
+    /// It goes off where it is nearest to its target, if that is within so much
+    pub fuse_meters: f32,
+    /// How far its fragments still do harm
+    pub lethal_meters: f32,
+    /// At launch, with what it has to burn
+    pub mass_kilograms: f32,
+    pub propellant_kilograms: f32,
+    /// How long it falls before its motor burns
+    pub ignition_seconds: f32,
+    pub boost_newtons: f32,
+    pub boost_seconds: f32,
+    /// A weaker burn that follows
+    pub sustain_newtons: f32,
+    pub sustain_seconds: f32,
+    /// As a plate square to the wind, just past the speed of sound, where it is most
+    pub drag_area_square_meters: f32,
+    /// How many times its weight it can turn with at most, and how hard the air has to
+    /// press on its fins for that. It turns less with less.
+    pub most_load_factor: f32,
+    pub full_turn_kilopascals: f32,
+    /// How far its fins are behind what its guidance wants
+    pub lag_seconds: f32,
+    /// How long its battery lasts
+    pub lives_seconds: f32,
     seeker_radians: f32,
     /// Within this it finds its target by itself. Farther out its jet has to see it
     finds_within_meters: f32,
-    lives_seconds: f32,
 }
 
-const LONG_RANGE: Traits = Traits {
+/// Of the class of an AMRAAM: 18 cm across, and a motor of some 135 kN s.
+pub const LONG_RANGE: Traits = Traits {
     least_meters: 1_200.0,
-    most_meters: 60_000.0,
+    // About as far as it reaches a jet that flies at it, at 9,000 m
+    most_meters: 70_000.0,
     cone_radians: 0.6,
     lock_seconds: 1.6,
-    damage: 70.0,
-    burn_seconds: 5.0,
-    burn_acceleration: 170.0,
-    most_load_factor: 28.0,
+    damage: 260.0,
+    fuse_meters: 10.0,
+    lethal_meters: 14.0,
+    mass_kilograms: 160.0,
+    propellant_kilograms: 55.0,
+    ignition_seconds: 0.35,
+    boost_newtons: 25_000.0,
+    boost_seconds: 4.0,
+    sustain_newtons: 7_000.0,
+    sustain_seconds: 5.0,
+    drag_area_square_meters: 0.018,
+    most_load_factor: 40.0,
+    full_turn_kilopascals: 170.0,
+    lag_seconds: 0.12,
+    lives_seconds: 80.0,
     seeker_radians: 1.0,
     finds_within_meters: 10_000.0,
-    lives_seconds: 120.0,
 };
 
-const SHORT_RANGE: Traits = Traits {
+/// Of the class of a Sidewinder: 13 cm across, and a motor of some 66 kN s.
+pub const SHORT_RANGE: Traits = Traits {
     least_meters: 300.0,
     most_meters: 5_000.0,
     cone_radians: 0.9,
     lock_seconds: 0.8,
-    damage: 55.0,
-    burn_seconds: 2.6,
-    burn_acceleration: 230.0,
-    most_load_factor: 38.0,
+    damage: 150.0,
+    fuse_meters: 7.0,
+    lethal_meters: 9.0,
+    mass_kilograms: 90.0,
+    propellant_kilograms: 27.0,
+    ignition_seconds: 0.35,
+    boost_newtons: 23_500.0,
+    boost_seconds: 2.8,
+    sustain_newtons: 0.0,
+    sustain_seconds: 0.0,
+    drag_area_square_meters: 0.011,
+    most_load_factor: 50.0,
+    full_turn_kilopascals: 130.0,
+    lag_seconds: 0.08,
+    lives_seconds: 40.0,
     seeker_radians: 1.3,
     finds_within_meters: f32::INFINITY,
-    lives_seconds: 13.0,
 };
 
-impl MissileKind {
-    pub fn traits(self) -> &'static Traits {
-        match self {
-            Self::LongRange => &LONG_RANGE,
-            Self::ShortRange => &SHORT_RANGE,
+impl Traits {
+    /// Its push after so many seconds of flight.
+    fn thrust_newtons(&self, age_seconds: f32) -> f32 {
+        let burning = age_seconds - self.ignition_seconds;
+
+        if burning < 0.0 {
+            0.0
+        } else if burning < self.boost_seconds {
+            self.boost_newtons
+        } else if burning < self.boost_seconds + self.sustain_seconds {
+            self.sustain_newtons
+        } else {
+            0.0
         }
     }
+
+    /// What it still weighs then: it burns the faster the harder it pushes.
+    fn mass_after(&self, age_seconds: f32) -> f32 {
+        let burning = age_seconds - self.ignition_seconds;
+        let pushed = self.boost_newtons * burning.clamp(0.0, self.boost_seconds)
+            + self.sustain_newtons * (burning - self.boost_seconds).clamp(0.0, self.sustain_seconds);
+        let all = self.boost_newtons * self.boost_seconds + self.sustain_newtons * self.sustain_seconds;
+
+        self.mass_kilograms - self.propellant_kilograms * pushed / all
+    }
+
+    fn burned_out_seconds(&self) -> f32 {
+        self.ignition_seconds + self.boost_seconds + self.sustain_seconds
+    }
+}
+
+/// Of its most drag, what a missile has at a Mach number.
+fn drag_share(mach: f32) -> f32 {
+    let rise = ((mach - 0.8) / 0.3).clamp(0.0, 1.0);
+    let fall = ((mach - 1.1) / 2.9).clamp(0.0, 1.0);
+
+    SLOW_DRAG_SHARE + (1.0 - SLOW_DRAG_SHARE) * rise - (1.0 - FAST_DRAG_SHARE) * fall
 }
 
 /// What a jet lets go of to draw missiles off.
@@ -108,18 +183,22 @@ pub struct Missile {
     pub is_drawn_off: bool,
     /// Whether it turns after its target just now
     pub is_guided: bool,
+    pub traits: Traits,
     age_seconds: f32,
+    /// What its fins do just now, in metres a second squared
+    turning: Vec3,
 }
 
 pub enum Fate {
     Flies,
-    /// Going off so far from the middle of its target, in the world's directions
+    /// Going off so far from the middle of its target, in the world's directions: at the
+    /// nearest that it came
     Hits(Vec3),
     Ends,
 }
 
 impl Missile {
-    pub fn launch(id: u32, kind: MissileKind, by: Side, jet: &Jet, from: Hardpoint) -> Self {
+    pub fn launch(id: u32, kind: MissileKind, by: Side, jet: &Jet, from: Hardpoint, traits: &Traits) -> Self {
         let down = jet.attitude * Vec3::NEG_Y;
 
         Self {
@@ -130,20 +209,24 @@ impl Missile {
             velocity: jet.velocity + down * EJECTED_METERS_PER_SECOND,
             is_drawn_off: false,
             is_guided: true,
+            traits: *traits,
             age_seconds: 0.0,
+            turning: Vec3::ZERO,
         }
     }
 
     /// Whether its motor runs, and leaves smoke.
     pub fn is_burning(&self) -> bool {
-        let burned_out = IGNITES_AFTER_SECONDS + self.kind.traits().burn_seconds;
+        self.traits.thrust_newtons(self.age_seconds) > 0.0
+    }
 
-        (IGNITES_AFTER_SECONDS..burned_out).contains(&self.age_seconds)
+    fn mass(&self) -> f32 {
+        self.traits.mass_after(self.age_seconds)
     }
 
     /// Whether it is near enough to look for its target by itself.
     pub fn is_seeking(&self, target: &Jet) -> bool {
-        self.position.distance(target.position) < self.kind.traits().finds_within_meters
+        self.position.distance(target.position) < self.traits.finds_within_meters
     }
 
     /// Whether what guides it has the target: its jet, or its own seeker.
@@ -154,7 +237,7 @@ impl Missile {
     }
 
     pub fn step(&mut self, target: &Jet, is_target_seen: bool, ground: &Ground, seconds: f32) -> Fate {
-        let traits = self.kind.traits();
+        let traits = self.traits;
         let to_target = target.position - self.position;
         let along = self.velocity.normalize_or(Vec3::NEG_Z);
         let is_armed = self.age_seconds >= ARMS_AFTER_SECONDS;
@@ -163,42 +246,58 @@ impl Missile {
             && ground.is_clear(self.position, target.position)
             && self.has_found(target, is_target_seen, ground);
 
-        let speed = self.velocity.length();
-        let turning = if self.is_guided && is_armed {
-            let most = traits.most_load_factor * GRAVITY * (speed / FULL_FINS_SPEED).min(1.0);
-
-            self.turn_to(to_target, target.velocity - self.velocity).clamp_length_max(most)
+        let wanted = if self.is_guided && is_armed {
+            self.turn_to(to_target, target.velocity - self.velocity)
         } else {
             Vec3::ZERO
         };
 
-        let burn = if self.is_burning() { traits.burn_acceleration } else { 0.0 };
-        let drag = DRAG_PER_METER * relative_density(self.position.y) * speed * speed
-            + TURNING_COST * turning.length();
         let before = self.position;
-        self.velocity += (along * (burn - drag) + turning + Vec3::NEG_Y * GRAVITY) * seconds;
-        self.position += self.velocity * seconds;
-        self.age_seconds += seconds;
-
+        let speed = self.fly(along, wanted, seconds);
         let target_before = target.position - target.velocity * seconds;
 
         if is_armed
             && let Some(near) =
-                nearest_pass(before - target_before, self.position - target.position, FUSE_METERS)
+                closest_pass(before - target_before, self.position - target.position, traits.fuse_meters)
         {
-            let along = (self.velocity - target.velocity).normalize_or_zero();
-
-            // Its fuse waits until it is beside the jet
-            return Fate::Hits(near - along * near.dot(along));
+            return Fate::Hits(near);
         }
 
-        let is_spent = self.age_seconds > traits.burn_seconds && speed < LEAST_SPEED;
+        let is_spent = self.age_seconds > traits.burned_out_seconds() && speed < LEAST_SPEED;
 
         if is_spent || self.age_seconds > traits.lives_seconds || ground.holds(self.position) {
             return Fate::Ends;
         }
 
         Fate::Flies
+    }
+
+    /// Goes on for a step, and tells how fast it was. Its fins only push square to its way,
+    /// as hard as the air lets them, and that slows it down.
+    fn fly(&mut self, along: Vec3, wanted: Vec3, seconds: f32) -> f32 {
+        let traits = self.traits;
+        let speed = self.velocity.length();
+        let altitude = self.position.y;
+        let pascals = 0.5 * density(altitude) * speed * speed;
+        let strongest = traits.most_load_factor * GRAVITY;
+        // What the air would give it, were it as strong as that
+        let to_be_had = strongest * pascals / (traits.full_turn_kilopascals * 1_000.0);
+        let most = to_be_had.min(strongest);
+
+        self.turning += (wanted - self.turning) * (seconds / traits.lag_seconds).min(1.0);
+        self.turning = (self.turning - along * self.turning.dot(along)).clamp_length_max(most);
+
+        let mass = self.mass();
+        let push = traits.thrust_newtons(self.age_seconds) / mass;
+        let mach = speed / speed_of_sound(altitude);
+        let drag = pascals * traits.drag_area_square_meters * drag_share(mach) / mass
+            + TURNING_DRAG_SHARE * self.turning.length_squared() / to_be_had.max(f32::EPSILON);
+
+        self.velocity += (along * (push - drag) + self.turning + Vec3::NEG_Y * GRAVITY) * seconds;
+        self.position += self.velocity * seconds;
+        self.age_seconds += seconds;
+
+        speed
     }
 
     /// Proportional navigation: turns as fast as the line to the target does, times
@@ -247,6 +346,11 @@ pub fn nearest_pass(from: Vec3, to: Vec3, meters: f32) -> Option<Vec3> {
     (nearest.length_squared() <= meters * meters).then_some(nearest)
 }
 
+/// The same, but nothing while it still comes nearer: only once it has passed.
+fn closest_pass(from: Vec3, to: Vec3, meters: f32) -> Option<Vec3> {
+    nearest_pass(from, to, meters).filter(|_| to.dot(to - from) > 0.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -255,6 +359,91 @@ mod tests {
 
     const STEP: f32 = 1.0 / 60.0;
     const CLEAN: Burden = Burden { mass_kilograms: 16_000.0, drag_area_square_meters: 0.0 };
+
+    fn kind_traits(kind: MissileKind) -> &'static Traits {
+        match kind {
+            MissileKind::LongRange => &LONG_RANGE,
+            MissileKind::ShortRange => &SHORT_RANGE,
+        }
+    }
+
+    /// What a target does that keeps its speed and height.
+    #[derive(Clone, Copy, Debug)]
+    enum Way {
+        Straight,
+        /// Turns at so many g and never stops, once the missile is within so many metres
+        Breaks(f32, f32),
+        /// Turns at so many g from the launch on until it flies away, and goes on so
+        Runs(f32),
+    }
+
+    /// A shot over the sea, both jets at one height and speed, the target seen all along.
+    #[derive(Clone, Copy, Debug)]
+    struct Shot {
+        kind: MissileKind,
+        altitude: f32,
+        speed: f32,
+        is_head_on: bool,
+        way: Way,
+    }
+
+    struct Flown {
+        burst: Option<Vec3>,
+        seconds: f32,
+        most_speed: f32,
+        end_speed: f32,
+        most_load: f32,
+    }
+
+    impl Shot {
+        fn fire(self, meters: f32) -> Flown {
+            let Self { kind, altitude, speed, is_head_on, way } = self;
+            // West of the arena is only water
+            let from = Vec3::new(-20_000.0, altitude, 0.0);
+            let west = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+            let shooter = Jet::new(from, west, speed);
+            let mut target = Jet::new(from + Vec3::NEG_X * meters, west, speed);
+            if is_head_on {
+                target.velocity = -target.velocity;
+            }
+            let mut missile =
+                Missile::launch(1, kind, Side::One, &shooter, Hardpoint::Bay2, kind_traits(kind));
+            let mut flown =
+                Flown { burst: None, seconds: 0.0, most_speed: 0.0, end_speed: 0.0, most_load: 0.0 };
+
+            loop {
+                let away = target.position.distance(missile.position);
+                let load = match way {
+                    Way::Breaks(load, within) if away < within => load,
+                    Way::Runs(load) if target.velocity.z.abs() > 1.0 || target.velocity.x > 0.0 => load,
+                    _ => 1.0,
+                };
+                // What is left of the load once it has carried the jet
+                let rate = libm::sqrtf(load * load - 1.0) * GRAVITY / speed;
+                target.velocity = Quat::from_rotation_y(rate * STEP) * target.velocity;
+                if load == 1.0 && matches!(way, Way::Runs(_)) {
+                    target.velocity = Vec3::NEG_X * speed;
+                }
+                target.position += target.velocity * STEP;
+
+                let fate = missile.step(&target, true, Ground::get(), STEP);
+                flown.seconds += STEP;
+                flown.end_speed = missile.velocity.length();
+                flown.most_speed = flown.most_speed.max(flown.end_speed);
+                flown.most_load = flown.most_load.max(missile.turning.length() / GRAVITY);
+
+                match fate {
+                    Fate::Flies => {}
+                    Fate::Hits(at) => return Flown { burst: Some(at), ..flown },
+                    Fate::Ends => return flown,
+                }
+            }
+        }
+
+        fn hits(self, meters: f32) -> bool {
+            self.fire(meters).burst.is_some()
+        }
+    }
 
     /// Seconds until it hits, or nothing if it never does.
     fn chase(
@@ -265,7 +454,7 @@ mod tests {
     ) -> Option<f32> {
         let shooter = Jet::new(Vec3::Y * 4000.0, Quat::IDENTITY, 280.0);
         let mut target = Jet::new(Vec3::new(0.0, 4000.0, -meters), Quat::IDENTITY, 280.0);
-        let mut missile = Missile::launch(1, kind, Side::One, &shooter, Hardpoint::Bay2);
+        let mut missile = Missile::launch(1, kind, Side::One, &shooter, Hardpoint::Bay2, kind_traits(kind));
         spoils(&mut missile);
 
         for step in 0..60 * 150 {
@@ -279,6 +468,163 @@ mod tests {
         }
 
         panic!("it never came down");
+    }
+
+    const KINDS: [MissileKind; 2] = [MissileKind::ShortRange, MissileKind::LongRange];
+
+    /// The most that it turns with, in g, after a target square to its way.
+    fn most_load(kind: MissileKind, altitude: f32, speed: f32) -> f32 {
+        let jet = Jet::new(Vec3::new(-20_000.0, altitude, 0.0), Quat::IDENTITY, speed);
+        let place = jet.position + Vec3::new(-1_000.0, 0.0, -1_000.0);
+        let target = Jet::new(place, Quat::from_rotation_y(1.57), 300.0);
+        let mut missile = Missile::launch(1, kind, Side::One, &jet, Hardpoint::Bay2, kind_traits(kind));
+        // Burned out, so that its speed is what it was given
+        missile.age_seconds = 20.0;
+        let mut most: f32 = 0.0;
+
+        for _ in 0..30 {
+            missile.step(&target, true, Ground::get(), STEP);
+            most = most.max(missile.turning.length() / GRAVITY);
+        }
+
+        most
+    }
+
+    #[test]
+    fn turns_hard_when_fast_and_weakly_when_slow_and_high() {
+        for kind in KINDS {
+            let fast = most_load(kind, 3_000.0, 1_000.0);
+            let most = kind_traits(kind).most_load_factor;
+            assert!((0.95 * most..=most + 0.01).contains(&fast), "{kind:?} {fast}");
+
+            let slow = most_load(kind, 3_000.0, 350.0);
+            let slow_and_high = most_load(kind, 11_000.0, 350.0);
+            assert!(slow < 25.0 && slow_and_high < slow / 2.0, "{kind:?} {slow} {slow_and_high}");
+        }
+    }
+
+    #[test]
+    fn a_hard_turn_costs_it_speed() {
+        let left_after = |load: f32| {
+            let jet = Jet::new(Vec3::Y * 5_000.0, Quat::IDENTITY, 900.0);
+            let mut missile =
+                Missile::launch(1, MissileKind::ShortRange, Side::One, &jet, Hardpoint::Bay2, &SHORT_RANGE);
+            missile.age_seconds = 20.0;
+
+            for _ in 0..60 {
+                let along = missile.velocity.normalize();
+                missile.fly(along, along.cross(Vec3::Y) * load * GRAVITY, STEP);
+            }
+
+            missile.velocity.length()
+        };
+
+        let (straight, turning) = (left_after(0.0), left_after(40.0));
+        assert!(straight > 840.0 && turning < straight - 80.0, "{straight} {turning}");
+    }
+
+    #[test]
+    fn burns_out_and_then_only_slows_down() {
+        for (kind, machs) in [(MissileKind::ShortRange, 2.9..3.6), (MissileKind::LongRange, 3.0..4.0)] {
+            let jet = Jet::new(Vec3::Y * 5_000.0, Quat::IDENTITY, 250.0);
+            let traits = kind_traits(kind);
+            let mut missile = Missile::launch(1, kind, Side::One, &jet, Hardpoint::Bay2, traits);
+            let mut fly = |seconds: f32| {
+                for _ in 0..(seconds / STEP).round() as u32 {
+                    let along = missile.velocity.normalize();
+                    missile.fly(along, Vec3::Y * GRAVITY, STEP);
+                }
+
+                (missile.is_burning(), missile.velocity.length(), missile.mass())
+            };
+
+            let (is_burning, dropped, _) = fly(traits.ignition_seconds - 2.0 * STEP);
+            assert!(!is_burning && dropped < 260.0, "{kind:?} falls first: {dropped}");
+            let (is_burning, ..) = fly(4.0 * STEP);
+            assert!(is_burning);
+
+            let (is_burning, fastest, mass) = fly(traits.boost_seconds + traits.sustain_seconds);
+            assert!(
+                !is_burning && machs.contains(&(fastest / speed_of_sound(5_000.0))),
+                "{kind:?} {fastest}"
+            );
+            assert!((mass - (traits.mass_kilograms - traits.propellant_kilograms)).abs() < 0.1, "{mass}");
+            let (_, later, _) = fly(10.0);
+            assert!(later < 0.75 * fastest && later > 0.4 * fastest, "{kind:?} {fastest} {later}");
+        }
+    }
+
+    /// Between two jets at 5,000 m and 250 m/s, one that turns away at 9 g as it comes near.
+    #[test]
+    fn catches_who_breaks_late_unless_it_has_come_too_far() {
+        for (kind, near, far) in [
+            (MissileKind::ShortRange, [1_500.0, 3_000.0, 5_000.0], 25_000.0),
+            (MissileKind::LongRange, [2_500.0, 6_000.0, 12_000.0], 30_000.0),
+        ] {
+            for is_head_on in [true, false] {
+                let way = Way::Breaks(9.0, 1_000.0);
+                let shot = Shot { kind, altitude: 5_000.0, speed: 250.0, is_head_on, way };
+
+                for meters in near {
+                    assert!(shot.hits(meters), "{shot:?} {meters}");
+                }
+
+                let chase = Shot { is_head_on: false, ..shot };
+                let flown = chase.fire(far);
+                assert!(flown.burst.is_none() && flown.end_speed < 350.0, "{shot:?} {}", flown.end_speed);
+            }
+        }
+    }
+
+    /// Of its motor, mass and drag alone: nothing here says how far a jet may launch it.
+    #[test]
+    fn reaches_far_when_high_and_fast_and_not_when_low_or_from_behind() {
+        let kind = MissileKind::LongRange;
+        let high = Shot { kind, altitude: 12_000.0, speed: 420.0, is_head_on: true, way: Way::Straight };
+        let low = Shot { altitude: 500.0, speed: 250.0, ..high };
+
+        for (what, shot, reached, missed) in [
+            ("head-on", high, 70_000.0, 110_000.0),
+            (
+                "head-on, as BVR begins",
+                Shot { altitude: 9_000.0, speed: 300.0, ..high },
+                LONG_RANGE.most_meters,
+                80_000.0,
+            ),
+            ("who runs from it at once", Shot { way: Way::Runs(7.0), ..high }, 25_000.0, 45_000.0),
+            ("from behind", Shot { is_head_on: false, ..high }, 20_000.0, 40_000.0),
+            ("low", low, 20_000.0, 45_000.0),
+            ("low, from behind", Shot { is_head_on: false, ..low }, 8_000.0, 15_000.0),
+        ] {
+            assert!(shot.hits(reached), "{what}: not from {reached} m");
+            assert!(!shot.hits(missed), "{what}: even from {missed} m");
+        }
+    }
+
+    #[test]
+    fn goes_off_where_it_is_nearest() {
+        for kind in KINDS {
+            for (aside, is_near) in [(0.0, true), (4.0, true), (6.5, true), (10.5, false)] {
+                let mut jet = Jet::new(Vec3::Y * 5_000.0, Quat::IDENTITY, 700.0);
+                let mut missile =
+                    Missile::launch(1, kind, Side::One, &jet, Hardpoint::Bay2, kind_traits(kind));
+                // It flies straight on, armed, past one that stands still
+                missile.is_drawn_off = true;
+                missile.age_seconds = 20.0;
+                missile.velocity = Vec3::NEG_Z * 700.0;
+                jet.velocity = Vec3::ZERO;
+                jet.position = missile.position + Vec3::new(aside, 0.0, -100.0);
+                let burst = (0..20).find_map(|_| match missile.step(&jet, true, Ground::get(), STEP) {
+                    Fate::Hits(at) => Some(at),
+                    _ => None,
+                });
+
+                assert_eq!(burst.is_some(), is_near, "{kind:?} {aside}");
+                if let Some(at) = burst {
+                    assert!(at.z.abs() < 0.1 && (at.length() - aside).abs() < 0.2, "{kind:?} {aside} {at}");
+                }
+            }
+        }
     }
 
     #[test]
@@ -302,7 +648,8 @@ mod tests {
                 let mut jet = Jet::new(Vec3::Y * 4000.0, Quat::from_rotation_z(roll), 280.0);
                 let controls = Controls { pitch, throttle: 1.0, ..Controls::default() };
                 (0..60).for_each(|_| jet.step(&controls, &CLEAN, STEP));
-                let mut missile = Missile::launch(1, MissileKind::ShortRange, Side::One, &jet, from);
+                let mut missile =
+                    Missile::launch(1, MissileKind::ShortRange, Side::One, &jet, from, &SHORT_RANGE);
 
                 for step in 0..60 {
                     let seen = jet.attitude.inverse() * (missile.position - jet.position);
@@ -321,20 +668,13 @@ mod tests {
     fn does_not_climb_over_the_line_to_its_target() {
         let shooter = Jet::new(Vec3::Y * 4000.0, Quat::IDENTITY, 280.0);
         let target = Jet::new(Vec3::new(0.0, 4000.0, -6000.0), Quat::IDENTITY, 0.0);
-        let mut missile = Missile::launch(1, MissileKind::LongRange, Side::One, &shooter, Hardpoint::Bay2);
+        let mut missile =
+            Missile::launch(1, MissileKind::LongRange, Side::One, &shooter, Hardpoint::Bay2, &LONG_RANGE);
 
         while missile.position.z > -5500.0 {
             assert!(matches!(missile.step(&target, true, Ground::get(), STEP), Fate::Flies));
             assert!(missile.position.y < 4001.0, "{}", missile.position);
         }
-    }
-
-    #[test]
-    fn is_outrun_from_far_enough() {
-        let running = Controls { throttle: 1.1, ..Controls::default() };
-
-        assert_eq!(chase(MissileKind::ShortRange, 6000.0, running, |_| {}), None);
-        assert_eq!(chase(MissileKind::LongRange, 30_000.0, running, |_| {}), None);
     }
 
     #[test]
@@ -364,7 +704,8 @@ mod tests {
         let shooter = Jet::new(Vec3::Y * 4000.0, Quat::IDENTITY, 280.0);
         let target = Jet::new(Vec3::new(0.0, 4000.0, -2000.0), Quat::IDENTITY, 280.0);
         let is_drawn = |kind, decoy| {
-            let mut missile = Missile::launch(1, kind, Side::One, &shooter, Hardpoint::Bay2);
+            let mut missile =
+                Missile::launch(1, kind, Side::One, &shooter, Hardpoint::Bay2, kind_traits(kind));
             let mut random = Random::new(1);
             (0..200).for_each(|_| missile.meet_decoy(decoy, &target, &mut random));
 

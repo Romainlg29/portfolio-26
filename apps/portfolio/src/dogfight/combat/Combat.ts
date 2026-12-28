@@ -15,7 +15,7 @@ import type {
 } from "../net/messages";
 import { HeadLook } from "./HeadLook";
 import { isFireHeld } from "./isFireHeld";
-import { WHOLE } from "./parts";
+import { NO_DAMAGE, WHOLE } from "./parts";
 import { ShownJet } from "./ShownFight";
 
 /** A missile in the air, as it is shown. */
@@ -238,6 +238,7 @@ export class Combat {
     shownOwn.isSeen = true;
     shownOwn.health = view?.you.health ?? 100;
     shownOwn.airframe = view?.you.airframe ?? WHOLE;
+    shownOwn.damage = view?.you.damage ?? NO_DAMAGE;
     shownOwn.isBayOpen = view?.you.isBayOpen ?? false;
     shownOwn.isFiring = this.isGunFiring;
     shownOwn.loadFactor = own.loadFactor;
@@ -247,6 +248,7 @@ export class Combat {
 
     shownFoe.health = view.foe.health;
     shownFoe.airframe = view.foe.airframe;
+    shownFoe.damage = view.foe.damage;
     shownFoe.isFiring = isLive && view.foe.isFiring;
     shownFoe.loadFactor = foe.loadFactor;
     shownFoe.throttle = view.foe.throttle;

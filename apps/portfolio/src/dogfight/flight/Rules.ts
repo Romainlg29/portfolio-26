@@ -45,13 +45,15 @@ export const NUMBER = {
   controls: 16,
   /** After the weight and the drag, which `hang` writes */
   airframe: 23,
+  /** Right after the airframe: `SYSTEMS` */
+  systems: 28,
   /** Elevons as they pitch and as they roll, split rudders, air brake */
-  surfaces: 28,
-  fuelKilograms: 32,
-  isLimiterOff: 33,
+  surfaces: 37,
+  fuelKilograms: 41,
+  isLimiterOff: 42,
 } as const;
 
-const NUMBERS = 34;
+const NUMBERS = 43;
 /** As in `crates/combat/src/ground.rs`. */
 const HEIGHT_STEP_METERS = 2;
 const NEAR_CELL_METERS = 50;

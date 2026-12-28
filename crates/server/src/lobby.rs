@@ -7,6 +7,7 @@ use crate::protocol::{Mode, Refusal, ToPilot};
 use crate::queue::{Queue, Ticket};
 use crate::records::{Pilot, PilotId, Records};
 use crate::stakes::Stakes;
+use combat::arms::Arms;
 use combat::battle::Battle;
 use combat::bot::{Bot, Skill};
 use combat::fight::{Fight, Side};
@@ -49,6 +50,8 @@ struct Inner {
     records: Records,
     guard: Guard,
     notices: Notices,
+    /// Those of every fight
+    arms: Arms,
     /// Counts connections and fights, so that each has a number of its own
     numbers: AtomicU64,
     /// True once the server stops
@@ -102,9 +105,21 @@ impl Lobby {
             records,
             guard,
             notices,
+            arms: Arms::default(),
             numbers: AtomicU64::new(1),
             is_closed: watch::Sender::new(false),
         }))
+    }
+
+    /// Has all fights fought with these. Only for a lobby that nobody else has yet.
+    pub fn with_arms(mut self, arms: Arms) -> Self {
+        Arc::get_mut(&mut self.0).expect("the lobby is already shared").arms = arms;
+
+        self
+    }
+
+    fn new_fight(&self, battle: Battle, loadouts: [Loadout; 2]) -> Fight {
+        Fight::of(battle, loadouts, rand::random()).with_arms(self.0.arms.clone()).recorded()
     }
 
     pub fn records(&self) -> &Records {
@@ -200,7 +215,7 @@ impl Lobby {
             callsign: format!("Simulator, {skill:?}"),
         };
         let contenders = [Contender::Pilot { pilot, line }, bot];
-        let fight = new_fight(battle, [loadout, Loadout::default()]);
+        let fight = self.new_fight(battle, [loadout, Loadout::default()]);
         self.start(&mut hall, Mode::Training, contenders, fight);
 
         Ok(())
@@ -270,7 +285,7 @@ impl Lobby {
             Contender::Pilot { pilot: one.pilot, line: line_one },
             Contender::Pilot { pilot: two.pilot, line: line_two },
         ];
-        self.start(hall, mode, contenders, new_fight(one.battle, [one.loadout, two.loadout]));
+        self.start(hall, mode, contenders, self.new_fight(one.battle, [one.loadout, two.loadout]));
     }
 
     fn start(&self, hall: &mut Hall, mode: Mode, contenders: [Contender; 2], fight: Fight) {
@@ -400,6 +415,20 @@ impl Lobby {
     }
 }
 
-fn new_fight(battle: Battle, loadouts: [Loadout; 2]) -> Fight {
-    Fight::of(battle, loadouts, rand::random()).recorded()
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn every_fight_has_the_arms_it_was_given() {
+        let folder = std::env::temp_dir().join(format!("portfolio-lobby-{}", std::process::id()));
+        let records = Records::open(&folder.join("pilots.db")).unwrap();
+        let notices = Notices::new(&records, |_| true).unwrap();
+        let arms = crate::arms::read(Some(r#"{ "gun": { "damage": 20 } }"#), None).unwrap();
+        assert_ne!(arms, Arms::default());
+
+        let lobby = Lobby::new(records, Guard::new(""), notices).with_arms(arms.clone());
+        assert_eq!(lobby.new_fight(Battle::Bvr, Default::default()).arms(), &arms);
+        std::fs::remove_dir_all(folder).unwrap();
+    }
 }

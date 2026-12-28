@@ -5,6 +5,7 @@
 //! its own -z, its right wing along x.
 mod air;
 pub mod airframe;
+pub mod arms;
 pub mod battle;
 pub mod bot;
 pub mod drone;
@@ -19,4 +20,5 @@ mod random;
 mod rcs;
 pub mod recording;
 mod sensors;
+mod tanks;
 pub mod view;

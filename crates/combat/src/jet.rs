@@ -72,6 +72,8 @@ const SUPERSONIC_GRIP: f32 = 0.65;
 const PITCH_INSTABILITY: f32 = 0.04;
 const SUPERSONIC_PITCH_STABILITY: f32 = 0.2;
 const YAW_INSTABILITY: f32 = 0.01;
+/// What the loss of its fin adds to that.
+const FINLESS_YAW_INSTABILITY: f32 = 0.02;
 const DIHEDRAL: f32 = 0.05;
 /// Past the stall the air pushes the nose back down.
 const STALLED_NOSE_DOWN: f32 = 0.12;
@@ -380,8 +382,10 @@ impl Jet {
         let pedalled =
             if controls.is_limiter_off { controls.yaw * FREE_YAW_RATE * flow.stalled } else { 0.0 };
         let yaw_rate = path_yaw_rate
-            + pedalled
-            + ANGLE_GAIN * (flow.sideslip + pedals * PEDAL_SIDESLIP_RADIANS + pulled_aside);
+            + pedalled * airframe.yaw_share()
+            + ANGLE_GAIN
+                * airframe.yaw_share()
+                * (flow.sideslip + pedals * PEDAL_SIDESLIP_RADIANS + pulled_aside);
         let authority = (flow.pressure / FULL_AUTHORITY_PRESSURE).clamp(LEAST_AUTHORITY, 1.0);
         // The harder it pulls, the more the better wing rolls it over the other one
         let leaning = airframe.lean() * (flow.alpha / MOST_ALPHA_RADIANS).clamp(-1.5, 1.5) * LEAN_ROLL_RATE;
@@ -409,13 +413,15 @@ impl Jet {
             -(roll_rate * cosine - yaw_rate * sine),
         );
 
-        self.steer(wanted, controls.airbrake, flow, agility, seconds);
+        self.steer(wanted, controls.airbrake, flow, seconds);
     }
 
     /// Finds the surfaces and the nozzles that would turn it as wanted, moves them as
     /// fast as they go, and turns it by what they and the air then do. All about the
     /// jet's own axes: right, up and back.
-    fn steer(&mut self, wanted: Vec3, airbrake: f32, flow: &Flow, agility: f32, seconds: f32) {
+    fn steer(&mut self, wanted: Vec3, airbrake: f32, flow: &Flow, seconds: f32) {
+        // Of all that turns it about each axis, what is left
+        let shares = self.airframe.turning_shares();
         let rates = Vec3::new(self.pitch_rate, -self.yaw_rate, -self.roll_rate);
         let inertia = Vec3::new(PITCH_INERTIA, YAW_INERTIA, ROLL_INERTIA) * flow.mass;
         let arms = Vec3::new(CHORD_METERS, SPAN_METERS, SPAN_METERS);
@@ -427,7 +433,7 @@ impl Jet {
         let leaning = Vec3::new(
             (PITCH_INSTABILITY - (PITCH_INSTABILITY + SUPERSONIC_PITCH_STABILITY) * supersonic) * settled
                 - STALLED_NOSE_DOWN * flow.stalled * sinf(flow.alpha),
-            YAW_INSTABILITY * flow.sideslip,
+            (YAW_INSTABILITY + FINLESS_YAW_INSTABILITY * self.airframe.fin_loss()) * flow.sideslip,
             DIHEDRAL * flow.sideslip,
         );
         let damping = DAMPING * arms / (2.0 * flow.speed) * rates;
@@ -435,14 +441,12 @@ impl Jet {
         let by_itself = leverage * (leaning - damping) - gyroscopic;
 
         // What the surfaces and the nozzles can add
-        let grip = (1.0 - (1.0 - STALLED_GRIP) * flow.stalled)
-            * (1.0 - (1.0 - SUPERSONIC_GRIP) * supersonic)
-            * agility;
+        let grip = (1.0 - (1.0 - STALLED_GRIP) * flow.stalled) * (1.0 - (1.0 - SUPERSONIC_GRIP) * supersonic);
         let sideways = flow.thrust * sinf(NOZZLE_RADIANS);
-        let reach = leverage * Vec3::new(ELEVON_PITCH, SPLIT_RUDDER_YAW, ELEVON_ROLL) * grip
+        let reach = leverage * Vec3::new(ELEVON_PITCH, SPLIT_RUDDER_YAW, ELEVON_ROLL) * grip * shares
             + Vec3::new(NOZZLE_ARM_METERS, NOZZLE_ARM_METERS, NOZZLE_SIDE_METERS) * sideways;
 
-        let needed = inertia * (wanted - rates) / RESPONSE_SECONDS * agility - by_itself;
+        let needed = inertia * (wanted - rates) / RESPONSE_SECONDS * shares - by_itself;
         let deflection = (needed / reach.max(Vec3::ONE)).clamp(Vec3::NEG_ONE, Vec3::ONE);
         let moved = (seconds / ACTUATOR_SECONDS).min(1.0);
         let surfaces = &mut self.surfaces;
