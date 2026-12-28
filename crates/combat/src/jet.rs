@@ -1115,8 +1115,8 @@ mod tests {
 
     #[test]
     fn a_pilot_who_pulls_too_long_turns_worse_and_worse() {
-        let (held, jet) = pulled(false, 8.5, 9.0);
-        assert!((4.0..8.0).contains(&held), "{held}");
+        let (held, jet) = pulled(false, 8.5, 15.0);
+        assert!((8.0..13.0).contains(&held), "{held}");
         assert!((6.0..8.0).contains(&jet.load_factor) && !jet.is_pilot_out(), "{jet:?}");
 
         let mut resting = Jet { stamina: jet.stamina, ..level(1000.0, 250.0) };
@@ -1129,7 +1129,7 @@ mod tests {
         let mut jet = level(3000.0, 300.0);
         let hard = Controls { pitch: 1.0, roll: 1.0, throttle: 1.0, ..Controls::default() };
         jet.stamina = -1.0;
-        fly(&mut jet, hard, 2.0);
+        fly(&mut jet, hard, 1.2);
 
         assert!(jet.is_pilot_out() && jet.throttle > 0.9, "{jet:?}");
         assert!(jet.load_factor < 2.0 && jet.turning().length() < 0.2, "{jet:?}");
