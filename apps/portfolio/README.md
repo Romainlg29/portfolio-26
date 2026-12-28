@@ -350,6 +350,8 @@ reader.
   for no thing, such as the text version, shows itself. The mouse, or a headset's
   ray, gets the same outline, and a first visitor sees each drawn once (`useFirstCue`), but for who
   asked for less motion.
+- A headset's browser can number the click of its ray otherwise than the press, and
+  React Three Fiber then drops it. `clickAsPressed` makes the click itself there.
 - An outline is an SVG path over the canvas: it has no shader, is a hair wide at
   any distance, and costs nothing while nothing is outlined. Whoever has the
   thing says how to find it (`placeOutline`); `OutlineTracker` puts the lines on
