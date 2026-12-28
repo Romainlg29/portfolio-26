@@ -49,15 +49,6 @@ export const particleKinds = {
     color: [1.7, 1.75, 1.8],
     glow: 0,
   },
-  rocket: {
-    lifeSeconds: 0.07,
-    meters: 6,
-    growth: 0,
-    drag: 0,
-    lengthMeters: 0,
-    color: [16, 11, 6],
-    glow: 1,
-  },
   spark: {
     lifeSeconds: 0.5,
     meters: 0.7,

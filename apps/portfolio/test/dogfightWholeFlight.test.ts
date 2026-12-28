@@ -278,6 +278,80 @@ describe("the controls of a replay", () => {
   });
 });
 
+describe("the missiles of a replay", () => {
+  beforeEach(() => useFlightReplay.setState({ flight: null }));
+
+  const launches = readHeader(flown.file)!.events.filter(
+    ([, { type }]) => type === "launched",
+  );
+
+  it("are gone to at their launch, one after the other", () => {
+    const { replay } = open();
+    const seen: number[] = [];
+
+    expect(launches.length).toBeGreaterThan(0);
+    for (const [step, { missile }] of launches) {
+      replay.seek((step - startStep) / STEPS_A_SECOND - 0.1);
+      // One that is in the air already comes first
+      while (replay.trackedMissile !== missile) replay.followNextMissile();
+      seen.push(replay.trackedMissile);
+      expect(replay.missiles.has(missile!)).toBe(true);
+      expect(replay.isHeld).toBe(false);
+      expect(replay.subject.position).toEqual(
+        replay.missiles.get(missile!)!.follower.position,
+      );
+    }
+    expect(seen).toEqual(launches.map(([, { missile }]) => missile));
+  });
+
+  it("give the camera back to the jet that was followed", () => {
+    const { replay } = open();
+
+    replay.follow("foe");
+    replay.followNextMissile();
+    expect(useFlightReplay.getState().followed).toBe("missile");
+    replay.seek(0);
+    expect(useFlightReplay.getState()).toMatchObject({
+      followed: "foe",
+      missile: null,
+    });
+    expect(replay.subject).toBe(replay.foe);
+  });
+
+  it("are looked at past their end, unless the flight ends with them", () => {
+    const { replay } = open();
+
+    replay.followNextMissile();
+
+    const id = replay.trackedMissile!;
+
+    while (replay.missiles.has(id)) replay.advance(FRAME);
+    expect(replay.isHeld).toBe(true);
+    expect(replay.trackedMissile).toBe(id);
+    play(replay, 4);
+
+    const { followed, seconds, flight } = useFlightReplay.getState();
+
+    expect(followed).toBe(seconds < flight!.endSeconds ? "own" : "missile");
+  });
+});
+
+describe("a missile that hits in a replay", () => {
+  it("leaves the camera with the jet that it hit", () => {
+    const { replay } = open();
+    const hit = readHeader(flown.file)!.events.findLast(
+      ([, { type }]) => type === "hit",
+    )!;
+
+    replay.seek((hit[0] - startStep) / STEPS_A_SECOND - 0.5);
+    replay.followNextMissile();
+    play(replay, 2);
+
+    expect(replay.isHeld).toBe(true);
+    expect(replay.subject.position).toEqual(replay.own.position);
+  });
+});
+
 describe("a recording that is opened", () => {
   beforeEach(() => useFlightReplay.setState({ flight: null }));
 

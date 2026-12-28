@@ -496,6 +496,66 @@ a {
   color: var(--bright);
 }
 
+/* The picture of a flight that is shown again, which a hand can turn */
+.film-stage,
+.film-stage > div {
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.film-stage > div:active {
+  cursor: grabbing;
+}
+
+/* A name over what it names, and how far off that is */
+.film-label {
+  position: absolute;
+  z-index: 2;
+  top: -44px;
+  left: -60px;
+  width: 120px;
+  height: 40px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  color: var(--bright);
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  text-shadow:
+    0 0 3px #000,
+    0 0 6px #000;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Under it, for a jet beside it to keep its own name */
+.film-label[data-missile] {
+  top: 6px;
+}
+
+.film-label[hidden] {
+  display: none;
+}
+
+.film-label::after {
+  content: attr(data-range);
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+
+.film-label:hover {
+  text-decoration: underline;
+}
+
 /* A whole flight again, with its controls under the picture */
 .film {
   position: fixed;
@@ -595,6 +655,21 @@ a {
 
 .film-close {
   margin-left: auto;
+}
+
+/* On a phone the picture needs the height more than the keys do */
+@media (max-width: 600px) {
+  .film-keys {
+    gap: 8px 12px;
+  }
+
+  .film-keys .key {
+    padding-inline: 9px;
+  }
+
+  .film-keys .key.main {
+    min-width: 70px;
+  }
 }
 
 /* The debrief is short: on a phone the last seconds are seen over it */

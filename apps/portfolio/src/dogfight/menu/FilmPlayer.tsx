@@ -8,6 +8,7 @@ import {
 } from "../replay/useFlightReplay";
 import { describeOpponent } from "./flightWords";
 import { FilmBar } from "./FilmBar";
+import { FilmStage } from "./FilmStage";
 import { useFilmKeys } from "./useFilmKeys";
 
 type FilmProps = { film: FlightReplay };
@@ -15,13 +16,25 @@ type FilmProps = { film: FlightReplay };
 type ChoiceProps = {
   isChosen: boolean;
   onChoose: () => void;
+  /** The key that does the same */
+  shortcut?: string;
+  /** What it does, where its word is not enough */
+  title?: string;
   children: ReactNode;
 };
 
-const Choice: FC<ChoiceProps> = ({ isChosen, onChoose, children }) => (
+const Choice: FC<ChoiceProps> = ({
+  isChosen,
+  onChoose,
+  shortcut,
+  title,
+  children,
+}) => (
   <button
     type="button"
     className="key"
+    title={title}
+    aria-keyshortcuts={shortcut}
     aria-pressed={isChosen}
     onClick={onChoose}
   >
@@ -40,23 +53,48 @@ const SpeedKey: FC<FilmProps & { speed: Speed }> = ({ film, speed }) => {
   );
 };
 
-/** Whose jet is followed. Alone, there is nothing to choose. */
-const FollowKeys: FC<FilmProps & Pick<OpenFlight, "opponent">> = ({
+/** What is followed. Alone and without a missile, there is nothing to choose. */
+const FollowKeys: FC<FilmProps & { flight: OpenFlight }> = ({
   film,
-  opponent,
+  flight: { opponent, hasFoe, hasMissiles },
 }) => {
   const followed = useFlightReplay((state) => state.followed);
   const followOwn = useCallback(() => film.follow("own"), [film]);
   const followFoe = useCallback(() => film.follow("foe"), [film]);
+  const followMissile = useCallback(() => film.followNextMissile(), [film]);
+
+  if (!hasFoe && !hasMissiles) return null;
 
   return (
-    <div role="group" aria-label="Jet to follow">
-      <Choice isChosen={followed === "own"} onChoose={followOwn}>
+    <div role="group" aria-label="What to follow">
+      <Choice
+        isChosen={followed === "own"}
+        onChoose={followOwn}
+        shortcut="1"
+        title="Follow your jet (1)"
+      >
         You
       </Choice>
-      <Choice isChosen={followed === "foe"} onChoose={followFoe}>
-        {opponent}
-      </Choice>
+      {hasFoe && (
+        <Choice
+          isChosen={followed === "foe"}
+          onChoose={followFoe}
+          shortcut="2"
+          title={`Follow ${opponent} (2)`}
+        >
+          {opponent}
+        </Choice>
+      )}
+      {hasMissiles && (
+        <Choice
+          isChosen={followed === "missile"}
+          onChoose={followMissile}
+          shortcut="3"
+          title="Follow a missile, or go to the next launch (3)"
+        >
+          Missile
+        </Choice>
+      )}
     </div>
   );
 };
@@ -65,11 +103,19 @@ const CameraKeys: FC<FilmProps> = ({ film }) => {
   const shot = useFlightReplay((state) => state.shot);
   const chase = useCallback(() => film.film("chase"), [film]);
   const watch = useCallback(() => film.film("cinematic"), [film]);
+  const orbit = useCallback(() => film.film("orbit"), [film]);
 
   return (
     <div role="group" aria-label="Camera">
       <Choice isChosen={shot === "chase"} onChoose={chase}>
         Behind
+      </Choice>
+      <Choice
+        isChosen={shot === "orbit"}
+        onChoose={orbit}
+        title="Drag the picture to turn, scroll or pinch to zoom"
+      >
+        Orbit
       </Choice>
       <Choice isChosen={shot === "cinematic"} onChoose={watch}>
         Cinema
@@ -103,7 +149,7 @@ export const FilmPlayer: FC<FilmProps & { flight: OpenFlight }> = ({
   film,
   flight,
 }) => {
-  const { opponent, hasFoe } = flight;
+  const { opponent } = flight;
   const isPlaying = useFlightReplay((state) => state.isPlaying);
   const toggle = useCallback(() => film.togglePlay(), [film]);
   const close = useCallback(() => film.close(), [film]);
@@ -114,29 +160,32 @@ export const FilmPlayer: FC<FilmProps & { flight: OpenFlight }> = ({
   useEffect(() => playKey.current?.focus({ preventScroll: true }), []);
 
   return (
-    <main ref={panel} className="film" aria-label="Replay of a flight">
-      <h1>{describeOpponent(opponent)}</h1>
-      <FilmBar film={film} flight={flight} />
-      <div className="film-keys">
-        <button
-          ref={playKey}
-          type="button"
-          className="key main"
-          onClick={toggle}
-        >
-          {isPlaying ? "Pause" : "Play"}
-        </button>
-        <div role="group" aria-label="Speed">
-          {SPEEDS.map((speed) => (
-            <SpeedKey key={speed} film={film} speed={speed} />
-          ))}
+    <>
+      <FilmStage film={film} opponent={opponent} />
+      <main ref={panel} className="film" aria-label="Replay of a flight">
+        <h1>{describeOpponent(opponent)}</h1>
+        <FilmBar film={film} flight={flight} />
+        <div className="film-keys">
+          <button
+            ref={playKey}
+            type="button"
+            className="key main"
+            onClick={toggle}
+          >
+            {isPlaying ? "Pause" : "Play"}
+          </button>
+          <div role="group" aria-label="Speed">
+            {SPEEDS.map((speed) => (
+              <SpeedKey key={speed} film={film} speed={speed} />
+            ))}
+          </div>
+          <FollowKeys film={film} flight={flight} />
+          <CameraKeys film={film} />
+          <button type="button" className="key film-close" onClick={close}>
+            Close
+          </button>
         </div>
-        {hasFoe && <FollowKeys film={film} opponent={opponent} />}
-        <CameraKeys film={film} />
-        <button type="button" className="key film-close" onClick={close}>
-          Close
-        </button>
-      </div>
-    </main>
+      </main>
+    </>
   );
 };

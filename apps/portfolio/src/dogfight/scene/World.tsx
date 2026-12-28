@@ -159,6 +159,8 @@ export const World: FC<WorldProps> = ({
 
     if (isReplaying) theatre.place(camera, seconds);
     else seat.place(camera, seconds);
+    // In a replay the eye can be so far from the middle that it would see past it
+    dome.position.copy(camera.position);
     followSurroundings(surroundings, own.position, seconds, state);
     wisps.follow(own);
     particles.follow(own.position, seconds);

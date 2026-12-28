@@ -614,6 +614,15 @@ README has the protocol.
   `Recording` kept them, with the same smoke and fire set off again, slower round
   the end. `ReplayCamera` is behind whoever shoots and then beside the other.
   Whoever asked for less motion stays in the seat.
+- A whole flight is shown again by `FlightReplay`, with the keys of `FilmPlayer`. It
+  follows either jet or a missile, from behind it, on the line from it to the other
+  (Cinema), or by the visitor's hand (`Orbit`): a drag, a wheel or a pinch takes the
+  camera from wherever it is (`CameraDrag`), also while the replay waits. The Missile
+  key goes from one missile to the next, and to the next launch when none is in the
+  air. `TrackedMissile` stays for a moment where one ended, or on the jet that it hit,
+  and then the jet from before is followed again. `FilmLabels` names what is not
+  followed, and a press on a name follows it. Keys: space, the arrows, 1 to 3 for whom,
+  C for the camera, W, A, S and D to turn, plus and minus to zoom, Escape.
 - The fight is asked for from the hangar: the "Dogfight" key at `/doors` (which
   the monitors' prompt finds as `dogfight`) and in the seat, or the FIGHT page of
   the cockpit's wide screen. Either has the frame load, out of sight, so that its

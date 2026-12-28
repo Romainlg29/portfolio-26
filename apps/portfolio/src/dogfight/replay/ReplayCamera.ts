@@ -1,6 +1,8 @@
 import { type PerspectiveCamera, Vector3 } from "three";
 import type { GroundHeight } from "../combat/wreckOf";
 import type { ShownJet } from "../combat/ShownFight";
+import { type ChasedMissile, MissileCamera } from "../scene/MissileCamera";
+import type { Orbit } from "./Orbit";
 
 /** Of the picture's height, on a wide screen and on an upright one. */
 const WIDE_DEGREES = 40;
@@ -17,6 +19,8 @@ const FOLLOWS_SECONDS = 0.35;
 const LOWEST_METERS = 7;
 /** Closer to the ground than this it looks down more, so that no hill is between. */
 const LOOKS_DOWN_UNDER_METERS = 45;
+/** How soon a hand that takes the camera has what it is on in the middle. */
+const CENTERS_SECONDS = 0.2;
 
 const UP = new Vector3(0, 1, 0);
 const direction = new Vector3();
@@ -24,33 +28,54 @@ const aside = new Vector3();
 const place = new Vector3();
 const target = new Vector3();
 
+/** What a camera can be on: a jet, or a missile. */
+export type Subject = Pick<ShownJet, "position" | "velocity" | "isSeen"> & {
+  /** Beside a jet's, for the camera to be as much nearer */
+  readonly size?: number;
+};
+
 /** What there is to film. */
 export type Filmed = {
   /** The middle of the world */
-  readonly own: ShownJet;
-  readonly victim: ShownJet;
-  readonly shooter: ShownJet;
+  readonly own: Pick<Subject, "position">;
+  readonly victim: Subject;
+  readonly shooter: Subject;
   /** Negative before the end. No end to look at: `-Infinity` */
   readonly secondsFromEnd: number;
   /** Only this one is followed, the way that it flies, if there is one */
-  readonly chased?: ShownJet | null;
+  readonly chased?: Subject | null;
+  /** A missile that is followed the way that it flies, in place of all these */
+  readonly chasedMissile?: ChasedMissile | null;
+  /** The way that it looks stays as it is: what it followed is gone */
+  readonly isHeld?: boolean;
+  /** The visitor's hand, and whether it has the camera */
+  readonly orbit?: Orbit;
+  readonly isOrbiting?: boolean;
 };
+
+const degreesOf = (aspect: number): number =>
+  aspect < 1 ? TALL_DEGREES : WIDE_DEGREES;
 
 /** Watches a replay from outside, as a third jet would. */
 export class ReplayCamera {
   /** From the one who shoots to the other, without the jolts */
   protected readonly _along = new Vector3();
+  /** From what it is on to what it looks at */
+  protected readonly _ahead = new Vector3();
   protected readonly _groundHeight: GroundHeight;
+  protected readonly _missileCamera: MissileCamera;
   protected _isNew = true;
 
   /** @param groundHeight Metres over the sea, at x and z */
   constructor(groundHeight: GroundHeight) {
     this._groundHeight = groundHeight;
+    this._missileCamera = new MissileCamera(groundHeight);
   }
 
   /** Cuts to the start of the next showing. */
   cut(): void {
     this._isNew = true;
+    this._missileCamera.cut();
   }
 
   /**
@@ -58,7 +83,7 @@ export class ReplayCamera {
    * @param right Pixels to the right of the middle, and further down
    */
   makeRoom(camera: PerspectiveCamera, right: number, down: number): void {
-    camera.fov = innerWidth < innerHeight ? TALL_DEGREES : WIDE_DEGREES;
+    camera.fov = degreesOf(innerWidth / innerHeight);
     camera.setViewOffset(
       innerWidth,
       innerHeight,
@@ -74,22 +99,34 @@ export class ReplayCamera {
     camera.clearViewOffset();
   }
 
-  /** @hot */
-  place(camera: PerspectiveCamera, filmed: Filmed, seconds: number): void {
-    const { victim, shooter, own, secondsFromEnd, chased } = filmed;
-    const isChasing =
-      Boolean(chased) ||
-      (shooter.isSeen && secondsFromEnd < TURNS_TO_VICTIM_SECONDS);
-    const { along, aside: beside, up } = isChasing ? CHASE : FLANK;
-    const { position } = chased ?? (isChasing ? shooter : victim);
+  /**
+   * @param seconds What went by in the replay
+   * @param handSeconds What went by for the visitor, whose hand does not wait with it
+   * @hot
+   */
+  place(
+    camera: PerspectiveCamera,
+    filmed: Filmed,
+    seconds: number,
+    handSeconds = seconds,
+  ): void {
+    const { own, orbit, isOrbiting = false, chasedMissile } = filmed;
+    const isChasing = this._isChasing(filmed);
+    const subject =
+      filmed.chased ?? (isChasing ? filmed.shooter : filmed.victim);
 
     this._follow(filmed, seconds);
-    aside.crossVectors(this._along, UP).normalize();
-    place
-      .copy(position)
-      .addScaledVector(this._along, along)
-      .addScaledVector(aside, beside)
-      .addScaledVector(UP, up + this._riseOverHills(position));
+    if (orbit && isOrbiting) {
+      this._goRound(subject, orbit, handSeconds);
+    } else if (chasedMissile) {
+      this._missileCamera.place(camera, chasedMissile, own.position, seconds);
+      orbit?.takeFrom(this._handOver(camera, subject, own.position));
+
+      return;
+    } else {
+      this._fly(subject, isChasing);
+      this._open(camera);
+    }
     place.y = Math.max(
       place.y,
       this._groundHeight(place.x, place.z) + LOWEST_METERS,
@@ -98,10 +135,79 @@ export class ReplayCamera {
     // The visitor's jet is the middle of the world
     camera.position.subVectors(place, own.position);
     camera.up.copy(UP);
-    target.subVectors(position, own.position);
-    if (isChasing) target.addScaledVector(this._along, LOOKS_AHEAD_METERS);
+    target.subVectors(subject.position, own.position).add(this._ahead);
     camera.lookAt(target);
     camera.updateMatrixWorld();
+    if (!isOrbiting) {
+      orbit?.takeFrom(this._handOver(camera, subject, own.position));
+    }
+  }
+
+  protected _isChasing({ chased, shooter, secondsFromEnd }: Filmed): boolean {
+    return (
+      Boolean(chased) ||
+      (shooter.isSeen && secondsFromEnd < TURNS_TO_VICTIM_SECONDS)
+    );
+  }
+
+  /**
+   * Sees as wide as ever, after a missile that was followed with a wider view.
+   * @hot
+   */
+  protected _open(camera: PerspectiveCamera): void {
+    const degrees = degreesOf(camera.aspect);
+
+    if (camera.fov === degrees) return;
+
+    camera.fov = degrees;
+    camera.updateProjectionMatrix();
+  }
+
+  /** @hot */
+  protected _goRound(
+    { position, size = 1 }: Subject,
+    orbit: Orbit,
+    seconds: number,
+  ): void {
+    orbit.advance(seconds);
+    orbit.writeOffset(place);
+    place.multiplyScalar(size).add(position);
+    this._ahead.multiplyScalar(Math.exp(-seconds / CENTERS_SECONDS));
+  }
+
+  /**
+   * Keeps where the camera looks, for a hand to take it without a jolt.
+   * @returns Where it is from what it is on, as far as from a jet
+   * @hot
+   */
+  protected _handOver(
+    camera: PerspectiveCamera,
+    { position, size = 1 }: Subject,
+    middle: Vector3,
+  ): Vector3 {
+    place.copy(camera.position).add(middle).sub(position);
+    camera.getWorldDirection(this._ahead);
+    this._ahead.multiplyScalar(place.length()).add(place);
+
+    return place.divideScalar(size);
+  }
+
+  /**
+   * Flies along by itself, behind what it is on or beside it.
+   * @hot
+   */
+  protected _fly({ position, size = 1 }: Subject, isChasing: boolean): void {
+    const { along, aside: beside, up } = isChasing ? CHASE : FLANK;
+
+    aside.crossVectors(this._along, UP).normalize();
+    place
+      .copy(position)
+      .addScaledVector(this._along, along * size)
+      .addScaledVector(aside, beside * size)
+      .addScaledVector(UP, up * size + this._riseOverHills(position));
+    this._ahead
+      .copy(this._along)
+      .multiplyScalar(isChasing ? LOOKS_AHEAD_METERS * size : 0);
   }
 
   /** @hot */
@@ -111,11 +217,11 @@ export class ReplayCamera {
 
   /** @hot */
   protected _follow(
-    { victim, shooter, secondsFromEnd, chased }: Filmed,
+    { victim, shooter, secondsFromEnd, chased, isHeld = false }: Filmed,
     seconds: number,
   ): void {
     // Once one is gone there is nothing left to turn to
-    if (secondsFromEnd >= 0 && !this._isNew) return;
+    if ((isHeld || secondsFromEnd >= 0) && !this._isNew) return;
 
     if (chased) direction.copy(chased.velocity);
     else if (shooter.isSeen) {
