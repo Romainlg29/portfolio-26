@@ -1,7 +1,42 @@
 import { useEffect } from "react";
 import type { FlightReplay } from "../replay/FlightReplay";
+import { SHOTS, useFlightReplay } from "../replay/useFlightReplay";
 
 const SKIPS_SECONDS = 5;
+
+/** As a drag of the mouse by so many pixels. */
+const TURNS_PIXELS = 24;
+const ZOOMS_TIMES = 1.15;
+
+/** Alone, there is no other jet to go to. */
+const followFoe = (film: FlightReplay): void => {
+  if (useFlightReplay.getState().flight?.hasFoe === true) film.follow("foe");
+};
+
+const filmNext = (film: FlightReplay): void => {
+  const shown = SHOTS.indexOf(useFlightReplay.getState().shot);
+
+  film.film(SHOTS[(shown + 1) % SHOTS.length]!);
+};
+
+/** By where a key is, for W, A, S and D to be together on any keyboard. */
+const CAMERA_KEYS: ReadonlyMap<string, (film: FlightReplay) => void> = new Map([
+  ["KeyA", (film) => film.turn(TURNS_PIXELS, 0)],
+  ["KeyD", (film) => film.turn(-TURNS_PIXELS, 0)],
+  ["KeyW", (film) => film.turn(0, TURNS_PIXELS)],
+  ["KeyS", (film) => film.turn(0, -TURNS_PIXELS)],
+  ["KeyC", filmNext],
+  ["Digit1", (film) => film.follow("own")],
+  ["Numpad1", (film) => film.follow("own")],
+  ["Digit3", (film) => film.followNextMissile()],
+  ["Numpad3", (film) => film.followNextMissile()],
+  ["Digit2", (film) => followFoe(film)],
+  ["Numpad2", (film) => followFoe(film)],
+  ["Equal", (film) => film.zoom(1 / ZOOMS_TIMES)],
+  ["NumpadAdd", (film) => film.zoom(1 / ZOOMS_TIMES)],
+  ["Minus", (film) => film.zoom(ZOOMS_TIMES)],
+  ["NumpadSubtract", (film) => film.zoom(ZOOMS_TIMES)],
+]);
 
 /** What a key does, or null for one that is not the player's. */
 const actOf = (film: FlightReplay, event: KeyboardEvent) => {
@@ -10,6 +45,10 @@ const actOf = (film: FlightReplay, event: KeyboardEvent) => {
   if (key === "Escape") return () => film.close();
   if (key === "ArrowLeft") return () => film.skip(-SKIPS_SECONDS);
   if (key === "ArrowRight") return () => film.skip(SKIPS_SECONDS);
+
+  const move = CAMERA_KEYS.get(event.code);
+
+  if (move) return () => move(film);
   // A key of the page that has the focus is pressed by it
   if (key !== " " || target instanceof HTMLButtonElement) return null;
 

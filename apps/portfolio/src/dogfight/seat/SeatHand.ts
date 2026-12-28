@@ -1,7 +1,8 @@
 import { TOUCH_DRAG_PIXELS } from "@/access/touches";
 import type { HeadLook } from "../combat/HeadLook";
 import { press, turnTo } from "@/jet/cockpit/actions";
-import type { CockpitAim, Point } from "@/jet/cockpit/CockpitAim";
+import type { Raycaster } from "three";
+import type { CockpitAim, Point, Reached } from "@/jet/cockpit/CockpitAim";
 import type { Control } from "@/jet/cockpit/controls";
 import { dropHandle, pullHandle, takeHandle } from "@/jet/cockpit/ejectPull";
 import type { ScreenPoint } from "@/jet/cockpit/screens";
@@ -81,6 +82,32 @@ export class SeatHand {
       this.drop();
       this._aim = null;
     };
+  }
+
+  /**
+   * What a hand held out in the cockpit is on: a headset's, whose ray is short.
+   * @returns Whether there is something, which is written into `into`
+   * @hot
+   */
+  reachAlong(ray: Raycaster, into: Reached): boolean {
+    if (this._aim?.reachAlong(ray, into) !== true) return false;
+
+    const kind = into.control?.kind;
+
+    // The stick and the lever are held, and a press does nothing to them
+    return kind !== "stick" && kind !== "throttle";
+  }
+
+  /** Lights what such a hand is on, or nothing. */
+  lightReached(found: Reached | null): void {
+    this._aim?.hover(found?.point ?? null);
+    this._aim?.light(found?.control ?? null);
+  }
+
+  /** Presses it: the handle of the seat only twice over, as a key does. */
+  pressReached({ control, point }: Reached): void {
+    if (control) press(control.id);
+    else if (point) this._aim?.pressScreen(point);
   }
 
   /**

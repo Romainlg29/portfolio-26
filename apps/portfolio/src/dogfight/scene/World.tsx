@@ -23,7 +23,6 @@ import { Gusts } from "./Gusts";
 import { PilotCamera } from "./PilotCamera";
 import { LowPasses } from "./LowPasses";
 import { Wisps } from "./Wisps";
-import { SkyDome } from "./SkyDome";
 import { followSurroundings, useSurroundings } from "./useSurroundings";
 
 /** The server's clock does not wait, so neither does this one for long. */
@@ -137,9 +136,8 @@ export const World: FC<WorldProps> = ({
   const { combat } = dogfight;
   const { tier } = useQuality();
   const { particles: most } = amounts[tier];
-  const dome = useInstance(() => new SkyDome(), []);
   const surroundings = useSurroundings(dogfight.rules);
-  const { ground, sea, skies } = surroundings;
+  const { dome, ground, sea, skies } = surroundings;
   const particles = useInstance(() => new Particles(most), [most]);
   const wisps = useInstance(() => new Wisps(), []);
   const { missiles, motors } = useMissiles(tier);
