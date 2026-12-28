@@ -5,6 +5,7 @@
 //! its own -z, its right wing along x.
 mod air;
 pub mod airframe;
+pub mod arms;
 pub mod bot;
 pub mod drone;
 pub mod fight;

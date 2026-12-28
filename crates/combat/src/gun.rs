@@ -8,15 +8,29 @@ use crate::random::Random;
 use glam::Vec3;
 
 pub const ROUNDS: u32 = 180;
-pub const SECONDS_BETWEEN_ROUNDS: f32 = 1.0 / 28.0;
-pub const DAMAGE: f32 = 9.0;
+/// The page has the same one, to show where to aim. So no server may change it.
 pub const MUZZLE_METERS_PER_SECOND: f32 = 1_050.0;
 const LIVES_SECONDS: f32 = 1.4;
-const SPREAD: f32 = 0.0025;
 /// How near to its middle a round hits a jet.
 const JET_RADIUS_METERS: f32 = 6.5;
 /// Where it leaves the jet, beyond what it could hit of its own.
 const MUZZLE_METERS_AHEAD: f32 = 8.0;
+
+/// What a server may change: see `arms.rs`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GunSettings {
+    pub rounds_per_second: f32,
+    /// How far off its aim a round goes at most, up or down and to either side
+    pub spread_radians: f32,
+    /// Points that a round takes from what it strikes
+    pub damage: f32,
+}
+
+impl Default for GunSettings {
+    fn default() -> Self {
+        Self { rounds_per_second: 28.0, spread_radians: 0.0025, damage: 14.0 }
+    }
+}
 
 pub struct Round {
     pub by: Side,
@@ -26,8 +40,9 @@ pub struct Round {
 }
 
 impl Round {
-    pub fn fire(by: Side, jet: &Jet, random: &mut Random) -> Self {
-        let spread = Vec3::new(random.either_way() * SPREAD, random.either_way() * SPREAD, -1.0);
+    pub fn fire(by: Side, jet: &Jet, spread_radians: f32, random: &mut Random) -> Self {
+        let spread =
+            Vec3::new(random.either_way() * spread_radians, random.either_way() * spread_radians, -1.0);
         let along = (jet.attitude * spread).normalize();
 
         Self {

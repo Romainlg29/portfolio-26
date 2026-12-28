@@ -41,13 +41,19 @@ radius.
 
 - **Long range missile:** needs the radar, and a lock of 1.6 s. Its jet has to go on
   seeing the target until the last 3.5 km. Hides from it: flying square to it, with decoys.
+  Turns at up to 40 g and reaches Mach 3.3 at 5,000 m, Mach 4.4 when fired high and fast.
 - **Short range missile:** needs the infrared, and a lock of 0.8 s. Then finds its way by
-  itself. Decoys work, but hardly in reheat.
+  itself. Decoys work, but hardly in reheat. Turns at up to 50 g, and reaches Mach 3.3.
+- **In flight:** a missile weighs less as it burns, then coasts and slows down in the air,
+  sooner when low. Its fins need speed and thick air for their full load, and a hard turn
+  costs speed. So it seldom misses who breaks at 9 g well within its range, and never gets to
+  who has made it fly far enough first.
+- **Fuse:** it goes off where it is nearest to its target, within 10 m (long range) or 7 m.
 - **Launch:** from the hardpoint it hung at, where the site's model has it
   (`Hardpoint::place`). It is pushed down, and its motor burns once it is some 4 m below.
   From the bay it only goes 0.35 s after the press, once the doors are open.
 - **Decoys:** 48 to a jet, one at most every 0.4 s.
-- **Gun:** 180 rounds, which take their time: aim ahead.
+- **Gun:** 180 rounds, 28 a second, which take their time: aim ahead.
 - **The ground:** the Gulf of Porto, in Corsica (`ground.rs`), a height every 50 m in the
   arena and every 200 m round it. Jets, missiles and rounds end in it, and no sensor or
   missile sees through it: a ridge breaks a lock. `../tools/ground` makes `combat/ground`.
@@ -72,6 +78,46 @@ A part that is hit but not lost already costs some of that, and an engine under 
 no reheat. Without either wing the jet is down. Nothing is repaired in a fight.
 
 A fight lasts five minutes at most, and then goes to whoever is less damaged.
+
+## Other guns and missiles
+
+`ARMS` holds JSON with the settings that are to change, and all others stay as they are:
+`{ "shortRange": { "mostLoadFactor": 60 }, "gun": { "damage": 20 } }`. `ARMS_FILE` names a
+file of it instead. The server does not start with one that it does not know or that is out of
+bounds, and says which. They hold for all its fights, but not for what the page runs by itself,
+as the playground: that has the usual ones.
+
+| `gun`             | Unit    | Usual  | From, to | What it is                               |
+| ----------------- | ------- | ------ | -------- | ---------------------------------------- |
+| `roundsPerSecond` | 1/s     | 28     | 1, 60    | The page draws 28 whatever it is         |
+| `spreadRadians`   | radians | 0.0025 | 0, 0.05  | How far off its aim a round goes at most |
+| `damage`          | points  | 14     | 0, 1000  | What a round takes from what it strikes  |
+
+The speed of the rounds cannot be changed, as the page shows where to aim by it.
+
+| `longRange`, `shortRange` | Unit   | Long  | Short | From, to     | What it is                                      |
+| ------------------------- | ------ | ----- | ----- | ------------ | ----------------------------------------------- |
+| `leastMeters`             | m      | 1200  | 300   | 0, 10000     | No launch from nearer                           |
+| `mostMeters`              | m      | 12000 | 5000  | 500, 100000  | No launch from farther. More than `leastMeters` |
+| `damage`                  | points | 260   | 150   | 0, 5000      | What it takes from what it touches              |
+| `fuseMeters`              | m      | 10    | 7     | 1, 50        | How near it has to pass. At most `lethalMeters` |
+| `lethalMeters`            | m      | 14    | 9     | 1, 100       | How far its fragments do harm                   |
+| `massKilograms`           | kg     | 160   | 90    | 20, 1000     | At launch                                       |
+| `propellantKilograms`     | kg     | 55    | 27    | 1, 800       | Of that, what burns. At most four fifths        |
+| `ignitionSeconds`         | s      | 0.35  | 0.35  | 0.3, 3       | How long it falls before it burns               |
+| `boostNewtons`            | N      | 25000 | 23500 | 1000, 200000 | Its push at first                               |
+| `boostSeconds`            | s      | 4     | 2.8   | 0.5, 20      |                                                 |
+| `sustainNewtons`          | N      | 7000  | 0     | 0, 100000    | Its push after that                             |
+| `sustainSeconds`          | s      | 5     | 0     | 0, 60        |                                                 |
+| `dragAreaSquareMeters`    | m²     | 0.018 | 0.011 | 0.001, 0.1   | As a plate, just past the speed of sound        |
+| `mostLoadFactor`          | g      | 40    | 50    | 5, 80        | How hard it turns at most                       |
+| `fullTurnKilopascals`     | kPa    | 170   | 130   | 10, 1000     | How hard the air has to press for that          |
+| `lagSeconds`              | s      | 0.12  | 0.08  | 0.02, 1      | How far its fins are behind its guidance        |
+| `livesSeconds`            | s      | 80    | 40    | 5, 120       | How long its battery lasts                      |
+
+By these a long range missile gets to a jet that flies at it from 95 km when both are at
+12,000 m and 420 m/s, to one that turns and runs from 35 km, and to one ahead from 28 km. At
+500 m and 250 m/s these are 31, 13 and 11 km. `mostMeters` is far less than that.
 
 ## Fire held until the merge
 
@@ -166,11 +212,12 @@ on service `combat`, port 8080, with HTTPS. It has to stand behind a proxy that 
 `X-Forwarded-For`, by which it tells visitors apart. It reaches the push services over
 HTTPS, and nothing else outside.
 
-| Setting           | What it is for                                                         |
-| ----------------- | ---------------------------------------------------------------------- |
-| `ALLOWED_ORIGINS` | The sites whose pages may connect, with commas between them            |
-| `PORT`            | 8080 in the container, 8788 without one                                |
-| `DATA_DIR`        | Where `pilots.db` is. Losing it loses all ratings and who gets notices |
+| Setting             | What it is for                                                         |
+| ------------------- | ---------------------------------------------------------------------- |
+| `ALLOWED_ORIGINS`   | The sites whose pages may connect, with commas between them            |
+| `PORT`              | 8080 in the container, 8788 without one                                |
+| `ARMS`, `ARMS_FILE` | Other guns and missiles, as above. Neither has to be there             |
+| `DATA_DIR`          | Where `pilots.db` is. Losing it loses all ratings and who gets notices |
 
 Measured with 200 pilots in 100 fights at once: a fifth of one processor core, 16 MB of
 memory, and 14 kB a second to each pilot.

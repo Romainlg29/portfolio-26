@@ -1,11 +1,12 @@
 //! Two jets, one arena, and who is left. Whoever runs it hands in what the pilots do
 //! and calls `step`, sixty times for each second.
 use crate::airframe::{Part, Strike};
+use crate::arms::Arms;
 use crate::ground::Ground;
 use crate::gun::{self, Round};
 use crate::jet::{Burden, CLEAN_MASS_KILOGRAMS, Controls, Jet};
 use crate::loadout::{Hardpoint, Loadout, MissileKind};
-use crate::missile::{Fate, Missile};
+use crate::missile::{Fate, Missile, Traits};
 use crate::random::Random;
 use crate::sensors::{Sight, is_within, look};
 use glam::{Quat, Vec3};
@@ -235,19 +236,15 @@ impl Combatant {
     }
 
     fn rest(&mut self, seconds: f32) {
-        for wait in [
-            &mut self.seconds_to_round,
-            &mut self.seconds_to_decoy,
-            &mut self.seconds_to_launch,
-            &mut self.bay_open_seconds,
-        ] {
+        for wait in [&mut self.seconds_to_decoy, &mut self.seconds_to_launch, &mut self.bay_open_seconds] {
             *wait = (*wait - seconds).max(0.0);
         }
+        // What a round comes late by, as steps are long for it, the next one comes sooner
+        self.seconds_to_round = (self.seconds_to_round - seconds).max(-seconds);
     }
 
     /// Whether the chosen missile could go for the other jet from here.
-    fn is_aimed_at(&self, other: &Jet) -> bool {
-        let traits = self.weapon.traits();
+    fn is_aimed_at(&self, other: &Jet, traits: &Traits) -> bool {
         let meters = self.jet.position.distance(other.position);
 
         self.loadout.has(self.weapon)
@@ -271,6 +268,8 @@ pub struct Fight {
     events: [Vec<Event>; 2],
     /// Set where one flies to get skill, and not against anyone
     range: Option<range::Range>,
+    /// What its guns and missiles are like
+    arms: Arms,
 }
 
 impl Fight {
@@ -289,7 +288,19 @@ impl Fight {
             ground: Ground::get(),
             events: Default::default(),
             range: None,
+            arms: Arms::default(),
         }
+    }
+
+    /// With other guns and missiles than most fights have.
+    pub fn with_arms(mut self, arms: Arms) -> Self {
+        self.arms = arms;
+
+        self
+    }
+
+    pub fn arms(&self) -> &Arms {
+        &self.arms
     }
 
     /// Every fight holds fire until the merge: the first time that the jets pass each
@@ -396,7 +407,8 @@ impl Fight {
     fn let_go_missile(&mut self, side: Side, kind: MissileKind, hardpoint: Hardpoint) {
         let combatant = &self.combatants[side as usize];
         self.missiles_launched += 1;
-        let missile = Missile::launch(self.missiles_launched, kind, side, &combatant.jet, hardpoint);
+        let traits = self.arms.traits(kind);
+        let missile = Missile::launch(self.missiles_launched, kind, side, &combatant.jet, hardpoint, traits);
         let event = Event::Launched { by: side, missile: missile.id, weapon: kind.into() };
         self.missiles.push(missile);
         self.tell_of(side, event);
@@ -522,19 +534,21 @@ impl Fight {
         let combatant = &mut self.combatants[side as usize];
         combatant.sight = look(&combatant.jet, &jet, is_stealthy, self.ground);
 
-        let step = STEP_SECONDS / combatant.weapon.traits().lock_seconds;
-        let change = if combatant.is_aimed_at(&jet) { step } else { -step * LOCK_LOSS };
+        let traits = self.arms.traits(combatant.weapon);
+        let step = STEP_SECONDS / traits.lock_seconds;
+        let change = if combatant.is_aimed_at(&jet, traits) { step } else { -step * LOCK_LOSS };
         combatant.lock = (combatant.lock + change).clamp(0.0, 1.0);
     }
 
     fn fire(&mut self, side: Side) {
         let is_firing = self.is_firing(side);
         let combatant = &mut self.combatants[side as usize];
+        let gun = &self.arms.gun;
 
         if is_firing && combatant.seconds_to_round <= 0.0 {
             combatant.rounds -= 1;
-            combatant.seconds_to_round += gun::SECONDS_BETWEEN_ROUNDS;
-            self.rounds.push(Round::fire(side, &combatant.jet, &mut self.random));
+            combatant.seconds_to_round += 1.0 / gun.rounds_per_second;
+            self.rounds.push(Round::fire(side, &combatant.jet, gun.spread_radians, &mut self.random));
         }
     }
 
@@ -552,7 +566,7 @@ impl Fight {
                 let off = Vec3::from_array([(); 3].map(|()| random.either_way() * FUSE_SPREAD_METERS));
                 let jet = &mut self.combatants[target as usize].jet;
                 let at = jet.attitude.inverse() * (at + off);
-                let strike = jet.airframe.blast(at, missile.kind.traits().damage);
+                let strike = jet.airframe.blast(at, missile.traits.damage);
                 self.hit(target, missile.kind.into(), strike);
             }
 
@@ -580,7 +594,7 @@ impl Fight {
 
             if let Some(way) = round.step(jet, STEP_SECONDS) {
                 let [from, to] = way.map(|place| jet.attitude.inverse() * place);
-                let strike = jet.airframe.shoot(from, to, gun::DAMAGE);
+                let strike = jet.airframe.shoot(from, to, self.arms.gun.damage);
                 self.hit(target, Weapon::Gun, strike);
 
                 return false;
@@ -752,6 +766,28 @@ mod tests {
         assert_eq!(fight.outcome(), Some(Outcome { winner: Some(Side::One), ending: Ending::ShotDown }));
         assert!(fight.combatants[0].rounds < gun::ROUNDS - 10);
         assert_eq!(fight.combatants[0].acknowledged, 7);
+    }
+
+    #[test]
+    fn fires_as_many_rounds_a_second_as_it_is_set_to() {
+        for rounds_per_second in [10.0, 28.0, 50.0] {
+            let mut fight = live();
+            fight.arms.gun.rounds_per_second = rounds_per_second;
+            fight.control(Side::One, 1, Controls { is_firing: true, ..Controls::default() });
+            run(&mut fight, 3.0);
+            let fired = (gun::ROUNDS - fight.combatants[0].rounds) as f32;
+            assert!((fired - 3.0 * rounds_per_second).abs() <= 2.0, "{fired} at {rounds_per_second}");
+        }
+    }
+
+    #[test]
+    fn its_arms_are_those_it_was_given() {
+        let mut arms = Arms::default();
+        arms.short_range.most_meters = 1_500.0;
+        let mut fight = chasing(2000.0).with_arms(arms);
+        fight.switch_weapon(Side::One);
+        run(&mut fight, 1.0);
+        assert_eq!(fight.combatants[0].lock, 0.0, "too far for this one");
     }
 
     #[test]
