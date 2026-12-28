@@ -10,9 +10,13 @@ const limit = (value: number, least: number, most: number): number =>
 
 /** How far up its way the lever is, from 0 to 1. */
 export const shareOfThrottle = (throttle: number): number =>
-  throttle <= 1
-    ? throttle * DRY_SHARE
-    : DRY_SHARE + ((throttle - 1) / (FULL_THROTTLE - 1)) * (1 - DRY_SHARE);
+  limit(
+    throttle <= 1
+      ? throttle * DRY_SHARE
+      : DRY_SHARE + ((throttle - 1) / (FULL_THROTTLE - 1)) * (1 - DRY_SHARE),
+    0,
+    1,
+  );
 
 const throttleAt = (share: number): number =>
   share <= DRY_SHARE

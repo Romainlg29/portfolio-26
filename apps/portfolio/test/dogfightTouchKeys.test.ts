@@ -42,6 +42,12 @@ describe("a tap of the thumb that steers", () => {
 });
 
 describe("the throttle's lever", () => {
+  it("never leaves its way, whatever the throttle is", () => {
+    expect(shareOfThrottle(1.1)).toBeCloseTo(1);
+    expect(shareOfThrottle(1.2)).toBe(1);
+    expect(shareOfThrottle(-0.1)).toBe(0);
+  });
+
   const lengthPixels = 200;
   /** Where the thumb puts it that came down with the lever at `from` */
   const after = (from: number, upPixels: number): number =>

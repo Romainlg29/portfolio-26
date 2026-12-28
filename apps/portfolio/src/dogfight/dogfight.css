@@ -729,7 +729,8 @@ a {
 .touch-lever {
   position: fixed;
   z-index: 1;
-  top: max(66px, calc(env(safe-area-inset-top) + 62px));
+  /* Its handle at the top stays clear of the key above */
+  top: calc(env(safe-area-inset-top) + 80px);
   right: calc(3px + env(safe-area-inset-right));
   bottom: calc(128px + env(safe-area-inset-bottom));
   width: 52px;
