@@ -356,7 +356,7 @@ impl Fight {
         }
     }
 
-    fn is_live(&self) -> bool {
+    pub(crate) fn is_live(&self) -> bool {
         matches!(self.phase, Phase::Live { .. })
     }
 
@@ -1005,5 +1005,69 @@ mod tests {
         run(&mut fight, 10.0);
         fight.launch(Side::One);
         assert!(fight.missiles.is_empty() && fight.combatants[0].lock == 0.0);
+    }
+
+    /// Over the open sea, with the other one low and square to the radar.
+    fn notching() -> Fight {
+        let mut fight = live();
+        let sea = Vec3::new(-20_000.0, 0.0, 0.0);
+        let across = Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2);
+        fight.combatants[0].jet = Jet::new(sea + Vec3::Y * 8_000.0, Quat::IDENTITY, 260.0);
+        fight.combatants[1].jet = Jet::new(sea + Vec3::new(0.0, 1_000.0, -20_000.0), across, 260.0);
+
+        if fight.combatants[0].weapon != MissileKind::LongRange {
+            fight.switch_weapon(Side::One);
+        }
+
+        fight.combatants[0].lock = 1.0;
+
+        fight
+    }
+
+    #[test]
+    fn a_jet_in_the_notch_slips_out_of_a_lock() {
+        let mut fight = notching();
+        run(&mut fight, 0.5);
+
+        assert!(!fight.combatants[0].sight.radar && fight.combatants[0].lock < 1.0);
+    }
+
+    #[test]
+    fn chaff_breaks_locks_only_beside_a_jet_that_flies_square_to_them() {
+        let locks_left = |fight: &mut Fight| {
+            (0..100)
+                .filter(|_| {
+                    fight.combatants[0].lock = 1.0;
+                    fight.combatants[1].seconds_to_chaff = 0.0;
+                    fight.combatants[1].chaff = CHAFF;
+                    fight.release_chaff(Side::Two);
+                    fight.combatants[0].lock > 0.0
+                })
+                .count()
+        };
+
+        assert!((50..90).contains(&locks_left(&mut notching())));
+        assert_eq!(locks_left(&mut chasing(5_000.0)), 100);
+    }
+
+    #[test]
+    fn chaff_and_flares_have_their_own_stocks() {
+        let mut fight = live();
+        fight.release_chaff(Side::One);
+        fight.release_chaff(Side::One);
+        fight.release_decoy(Side::One);
+
+        let own = fight.view(Side::One).you;
+        assert_eq!((own.chaff, own.decoys), (CHAFF - 1, DECOYS - 1), "one at a time");
+    }
+
+    #[test]
+    fn beyond_sight_they_begin_far_apart_and_free_to_fire() {
+        let fight = Fight::of(Battle::Bvr, Default::default(), 1);
+        let [one, two] = fight.combatants.each_ref().map(|combatant| combatant.jet.position);
+
+        assert!(one.distance(two) >= 80_000.0 && !fight.is_fire_held());
+        assert!(!fight.combatants[0].is_outside(Battle::Bvr.terms().arena_meters));
+        assert_eq!(Fight::new(Default::default(), 1).battle(), Battle::Dogfight);
     }
 }

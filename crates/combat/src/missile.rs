@@ -357,4 +357,23 @@ mod tests {
         assert_eq!(nearest_pass(Vec3::new(-20.0, 10.0, 0.0), Vec3::new(20.0, 10.0, 0.0), 9.0), None);
         assert_eq!(nearest_pass(Vec3::new(10.0, 0.0, 0.0), Vec3::new(50.0, 0.0, 0.0), 9.0), None);
     }
+
+    /// Heat pales beside a flare and a radar's echo beside chaff, never the other way.
+    #[test]
+    fn each_decoy_draws_off_its_own_kind_of_missile() {
+        let shooter = Jet::new(Vec3::Y * 4000.0, Quat::IDENTITY, 280.0);
+        let target = Jet::new(Vec3::new(0.0, 4000.0, -2000.0), Quat::IDENTITY, 280.0);
+        let is_drawn = |kind, decoy| {
+            let mut missile = Missile::launch(1, kind, Side::One, &shooter, Hardpoint::Bay2);
+            let mut random = Random::new(1);
+            (0..200).for_each(|_| missile.meet_decoy(decoy, &target, &mut random));
+
+            missile.is_drawn_off
+        };
+
+        assert!(is_drawn(MissileKind::ShortRange, Decoy::Flare));
+        assert!(is_drawn(MissileKind::LongRange, Decoy::Chaff));
+        assert!(!is_drawn(MissileKind::ShortRange, Decoy::Chaff));
+        assert!(!is_drawn(MissileKind::LongRange, Decoy::Flare));
+    }
 }

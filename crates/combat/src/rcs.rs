@@ -1,7 +1,5 @@
 //! How large the jet is to a radar, its radar cross-section, by the direction it is seen
 //! from. The numbers are those of `rcs/jet.csv`, whose format `rcs/README.md` tells.
-// Until the sensors ask for it
-#![allow(dead_code)]
 use glam::Vec3;
 use libm::{atan2f, hypotf, powf};
 use std::cmp::Ordering;

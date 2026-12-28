@@ -282,3 +282,160 @@ fn rounded_if_any<S: Serializer>(value: &Option<f32>, serializer: S) -> Result<S
 fn rounded_vector_if_any<S: Serializer>(vector: &Option<Vec3>, serializer: S) -> Result<S::Ok, S::Error> {
     vector.map(|vector| vector.to_array().map(round)).serialize(serializer)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::battle::Battle;
+    use crate::fight::Fight;
+    use crate::jet::Jet;
+    use glam::Quat;
+
+    /// Both high over the gulf and nose to nose, so many metres apart.
+    fn facing(meters: f32) -> Fight {
+        let mut fight = Fight::of(Battle::Bvr, Default::default(), 1);
+        Side::BOTH.into_iter().for_each(|side| fight.be_ready(side));
+
+        while !fight.is_live() {
+            fight.step();
+        }
+
+        for (combatant, towards) in fight.combatants.iter_mut().zip([1.0, -1.0]) {
+            combatant.jet.position = Vec3::new(0.0, 9_000.0, meters / 2.0 * towards);
+        }
+
+        fight.step();
+
+        fight
+    }
+
+    fn run(fight: &mut Fight, seconds: f32) {
+        (0..(seconds / STEP_SECONDS) as u32).for_each(|_| fight.step());
+    }
+
+    fn known(fight: &Fight, side: Side) -> &Picture {
+        &fight.combatants[side as usize].picture
+    }
+
+    fn kinds(fight: &Fight, side: Side) -> Vec<WarningKind> {
+        known(fight, side).radar_warnings.iter().map(|warning| warning.kind).collect()
+    }
+
+    /// Has the first one launch as soon as it is locked on.
+    fn launch(fight: &mut Fight) {
+        if fight.combatants[0].weapon != MissileKind::LongRange {
+            fight.switch_weapon(Side::One);
+        }
+
+        run(fight, 3.0);
+        fight.launch(Side::One);
+
+        // Its bay opens first
+        while fight.missiles.is_empty() {
+            fight.step();
+            assert!(fight.is_live(), "it was not locked on");
+        }
+
+        fight.step();
+    }
+
+    #[test]
+    fn a_radar_is_heard_before_it_finds_anything() {
+        let fight = facing(100_000.0);
+        let heard = known(&fight, Side::Two).radar_warnings[0];
+
+        assert!(known(&fight, Side::One).tracks.is_empty() && fight.view(Side::One).foe.is_none());
+        assert_eq!(heard.kind, WarningKind::Search);
+        // Side one is in the south
+        assert!((heard.bearing_radians - TAU / 2.0).abs() < 1e-3, "{heard:?}");
+        assert!(!known(&fight, Side::Two).is_tracked());
+    }
+
+    #[test]
+    fn who_is_silent_is_not_heard() {
+        let mut fight = facing(100_000.0);
+        fight.switch_radar(Side::One);
+        fight.step();
+
+        assert!(known(&fight, Side::Two).radar_warnings.is_empty());
+        assert_eq!(known(&fight, Side::One).radar.mode, RadarMode::Off);
+    }
+
+    #[test]
+    fn heat_tells_a_direction_and_never_where_it_is() {
+        let mut fight = facing(35_000.0);
+        fight.switch_radar(Side::One);
+        fight.step();
+        let track = &known(&fight, Side::One).tracks[0];
+
+        assert_eq!(track.sources, [Source::Infrared]);
+        assert!(track.direction.z < -0.99);
+        assert!(track.range_meters.is_none() && track.velocity.is_none() && track.closing_speed.is_none());
+
+        let told = serde_json::to_value(fight.view(Side::One)).unwrap();
+        assert!(told["foe"].is_null(), "{told}");
+    }
+
+    #[test]
+    fn warns_of_the_lock_then_of_the_launch() {
+        let mut fight = facing(40_000.0);
+
+        launch(&mut fight);
+        assert_eq!(kinds(&fight, Side::Two), [WarningKind::Launch]);
+        assert_eq!(known(&fight, Side::One).radar.mode, RadarMode::Track);
+        assert_eq!(known(&fight, Side::One).selected_track_id, Some(1));
+        assert!(known(&fight, Side::Two).is_tracked());
+
+        run(&mut fight, 1.0);
+        let warning = known(&fight, Side::Two).missile_warnings[0];
+        assert!(warning.is_burning && warning.direction.z > 0.9, "{warning:?}");
+        let told = fight.view(Side::Two);
+        assert!(told.missiles.is_empty(), "only whence it comes, and not where it is");
+    }
+
+    /// Once it finds its target by itself, it needs no radar of its jet's.
+    #[test]
+    fn a_missile_that_seeks_by_itself_is_heard_without_its_jet() {
+        let mut fight = facing(9_000.0);
+
+        launch(&mut fight);
+        fight.switch_radar(Side::One);
+        fight.step();
+        assert_eq!(kinds(&fight, Side::Two), [WarningKind::Launch]);
+    }
+
+    #[test]
+    fn remembers_a_lost_track_for_a_while() {
+        let mut fight = facing(40_000.0);
+        let before = known(&fight, Side::One).tracks[0].clone();
+        assert_eq!(before.age_seconds, 0.0);
+        // Out of every sensor's reach, and silent
+        fight.combatants[1].jet = Jet::new(Vec3::new(0.0, 9_000.0, 55_000.0), Quat::IDENTITY, 200.0);
+        run(&mut fight, 5.0);
+        let after = &known(&fight, Side::One).tracks[0];
+
+        assert!(after.sources.is_empty() && (4.9..5.1).contains(&after.age_seconds), "{after:?}");
+        assert!(after.range_meters < before.range_meters, "it flew on as it came");
+        assert!(fight.view(Side::One).foe.is_none());
+
+        run(&mut fight, tuning::REMEMBERED_SECONDS);
+        assert!(known(&fight, Side::One).tracks.is_empty());
+    }
+
+    #[test]
+    fn says_it_in_the_words_that_the_page_reads() {
+        let mut fight = facing(40_000.0);
+        launch(&mut fight);
+        run(&mut fight, 1.0);
+        let one = serde_json::to_value(known(&fight, Side::One)).unwrap();
+        let two = serde_json::to_value(known(&fight, Side::Two)).unwrap();
+
+        assert_eq!(one["radar"]["mode"], "track");
+        assert_eq!(one["radar"]["rangeMeters"], 120_000.0);
+        assert_eq!(one["tracks"][0]["sources"], serde_json::json!(["radar", "infrared"]));
+        assert_eq!(one["selectedTrackId"], 1);
+        assert!(one["tracks"][0]["closingSpeed"].as_f64().unwrap() > 400.0);
+        assert_eq!(two["radarWarnings"][0]["kind"], "launch");
+        assert_eq!(two["missileWarnings"][0]["isBurning"], true);
+    }
+}
