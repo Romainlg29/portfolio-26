@@ -140,11 +140,7 @@ export const World: FC<WorldProps> = ({
         theatre={theatre}
         sky={clouds.sky}
       />
-      <FlightReady
-        ground={ground}
-        target={clouds.sky.target}
-        onReady={onReady}
-      />
+      <FlightReady ground={ground} clouds={clouds} onReady={onReady} />
     </>
   );
 };
