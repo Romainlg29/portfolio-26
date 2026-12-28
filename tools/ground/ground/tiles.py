@@ -98,7 +98,7 @@ def _paint(tile, colors):
     ]
     file = io.BytesIO()
     image = Image.fromarray(numpy.round(numpy.moveaxis(picture, 0, -1)).astype(numpy.uint8))
-    image.save(file, "AVIF", quality=QUALITY, speed=2)
+    image.save(file, "AVIF", quality=QUALITY, speed=6, max_threads=1)
     return file.getvalue()
 
 
