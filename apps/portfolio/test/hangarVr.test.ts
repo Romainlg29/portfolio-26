@@ -24,6 +24,7 @@ import { keepEyesApart } from "@/headset/session";
 import { stanceOf } from "@/headset/stances";
 import { useHeadset } from "@/headset/useHeadset";
 import { Wearer } from "@/headset/Wearer";
+import { EYE } from "@/dogfight/scene/PilotCamera";
 
 const STANDING: readonly ViewName[] = [
   "desk",
@@ -53,15 +54,15 @@ const matrixOf = ({ position: { x, y, z }, orientation }: Transform) =>
 const createRoom = (head: Transform) => {
   let space: { toBase: Matrix4 } | null = null;
   let hear = (): void => {};
-  const room = {
-    toBase: new Matrix4(),
+  const createSpace = (toBase: Matrix4) => ({
+    toBase,
     addEventListener: (_name: string, listener: () => void) => {
       hear = listener;
     },
-    getOffsetReferenceSpace: (offset: Transform) => ({
-      toBase: matrixOf(offset),
-    }),
-  };
+    getOffsetReferenceSpace: (offset: Transform) =>
+      createSpace(toBase.clone().multiply(matrixOf(offset))),
+  });
+  const room = createSpace(new Matrix4());
   const renderer = {
     xr: {
       getReferenceSpace: () => space ?? room,
@@ -94,7 +95,10 @@ beforeEach(() => {
       readonly position: Transform["position"];
       readonly orientation: Quaternion;
 
-      constructor(position: Transform["position"], orientation: Quaternion) {
+      constructor(
+        position: Transform["position"],
+        orientation = new Quaternion(),
+      ) {
         this.position = position;
         this.orientation = orientation;
       }
@@ -116,8 +120,8 @@ describe("where a headset puts its wearer", () => {
     expect(height).toBeLessThanOrEqual(1.51);
   });
 
-  it("sits them in the jet where the page's camera sits", () => {
-    expect(stanceOf("cockpit").eye.toArray()).toStrictEqual([0, 1.02, -3.62]);
+  it("sits them in the parked jet as in a fight", () => {
+    expect(stanceOf("cockpit").eye.toArray()).toStrictEqual(EYE.toArray());
     expect(stanceOf("cockpit").yawRadians).toBeCloseTo(0);
   });
 

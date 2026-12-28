@@ -3,7 +3,7 @@ import {
   type Object3D,
   type PerspectiveCamera,
   Quaternion,
-  type Vector3,
+  Vector3,
 } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import type { Pass } from "@/scene/rehearse";
@@ -12,6 +12,7 @@ import type { WornHead } from "../combat/HeadLook";
 import type { Dogfight } from "../combat/Dogfight";
 import { isFlying, useDogfight } from "../combat/useDogfight";
 import type { HeadUpDisplay } from "../hud/HeadUpDisplay";
+import { seatOffset } from "@/headset/seatPlace";
 import { hasBoard } from "@/jet/cockpit/boardOnScreen";
 import { Blackout } from "./Blackout";
 import { useHelmet } from "../hud/useHelmet";
@@ -24,6 +25,8 @@ import { Pointers } from "./Pointers";
 import { VrHands } from "./VrHands";
 import { useVr } from "./useVr";
 import { VrVisor } from "./VrVisor";
+
+const offset = new Vector3();
 
 type VrCockpitOptions = {
   session: XRSession;
@@ -165,7 +168,10 @@ export class VrCockpit extends Group implements WornHead {
   ): void {
     const { xr } = this._renderer;
 
-    this.position.copy(seat);
+    // All that is hung round the wearer goes with them
+    this.position
+      .copy(seat)
+      .add(seatOffset(offset).applyQuaternion(jetAttitude));
     this.quaternion.copy(jetAttitude);
     if (camera.parent !== this._room) this._room.add(camera);
     this.updateMatrixWorld();

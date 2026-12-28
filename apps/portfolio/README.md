@@ -387,6 +387,7 @@ other browser fetches `HangarVisit`, which leads the rest of `src/headset`.
 | Turn on the spot                       | Right stick sideways                                         |
 | Go round the jet                       | Left stick sideways, or the plate                            |
 | Face ahead in one's place again        | Either stick pressed, the plate, or the headset's own button |
+| Move the seat closer, higher           | The plates over the right sill                               |
 | Scroll a page                          | Either stick, up and down                                    |
 | Hold the jet's stick, and its throttle | Right grip, and left grip, squeezed; lean and push           |
 | Move them by thumb, gripped or not     | Right stick, and left stick                                  |
@@ -400,6 +401,8 @@ other browser fetches `HangarVisit`, which leads the rest of `src/headset`.
   moves as it does in their room.
 - Both hands (`Hand`) point and press at once. Of a thing that both are on, only the
   one that pressed last is told, as a monitor has one pointer.
+- The seat is where a fight has it, and is moved by its wearer (`seatPlace`): by the
+  plates here, and by the menu's set-up in a fight. It is kept between visits.
 - `Strides` has them walk about: a ring where a hand points, and then a blink. The
   grips have the parked jet's stick and throttle as in a fight (`SeatGrips`, and
   `leanOf` for both), wherever the hands are.

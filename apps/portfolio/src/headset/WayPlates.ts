@@ -4,6 +4,7 @@ import { useLabels } from "@/jet/hardpoints/useLabels";
 import { currentRoute, navigate, parentPath, type Route } from "@/router";
 import { type Item, meetObject, type Met, type Panel } from "./panel";
 import { Plate } from "./Plate";
+import { moveSeat } from "./seatPlace";
 import type { Stance } from "./stances";
 
 const HEIGHT_METERS = 0.045;
@@ -20,6 +21,8 @@ const ROUND: Hung = { ...LOW, leftRadians: -0.5 };
 const SILL = { downMeters: -0.02, aheadMeters: 0.8 } as const;
 const BACK_FROM_SEAT: Hung = { ...SILL, leftRadians: 1.25 };
 const CENTER_FROM_SEAT: Hung = { ...SILL, leftRadians: -1.25 };
+/** The seat's own are over that one, each so much higher. */
+const ROW_METERS = 0.065;
 
 type Way = Item & { plate: Plate; words: string };
 
@@ -59,12 +62,15 @@ const createWay = (words: string, press: () => void): Way => ({
 
 /**
  * The ways out of a place, which the page has as keys over its picture: back
- * where one came from, to its middle again, and round the jet.
+ * where one came from, to its middle again, and round the jet. In the seat they
+ * also move it.
  */
 export class WayPlates extends Group implements Panel {
   protected readonly _back: Way;
   protected readonly _center: Way;
   protected readonly _round: Way;
+  /** From the lowest up */
+  protected readonly _seat: readonly Way[];
   protected readonly _ways: readonly Way[];
 
   constructor({ leave, center }: WayPlatesOptions) {
@@ -72,7 +78,13 @@ export class WayPlates extends Group implements Panel {
     this._back = createWay("", () => goBack(leave));
     this._center = createWay("Recentre", center);
     this._round = createWay("Round the jet", () => turnRound(1));
-    this._ways = [this._back, this._center, this._round];
+    this._seat = [
+      createWay("Seat lower", () => moveSeat("lower")),
+      createWay("Seat higher", () => moveSeat("higher")),
+      createWay("Farther", () => moveSeat("farther")),
+      createWay("Closer", () => moveSeat("closer")),
+    ];
+    this._ways = [this._back, this._center, this._round, ...this._seat];
     this.add(...this._ways.map(({ plate }) => plate));
   }
 
@@ -88,6 +100,13 @@ export class WayPlates extends Group implements Panel {
     hang(this._back.plate, stance, isSeated ? BACK_FROM_SEAT : BACK);
     hang(this._center.plate, stance, isSeated ? CENTER_FROM_SEAT : CENTER);
     hang(this._round.plate, stance, ROUND);
+    for (const [index, { plate }] of this._seat.entries()) {
+      plate.visible = isSeated;
+      hang(plate, stance, {
+        ...CENTER_FROM_SEAT,
+        downMeters: SILL.downMeters - (index + 1) * ROW_METERS,
+      });
+    }
     this.light([]);
   }
 

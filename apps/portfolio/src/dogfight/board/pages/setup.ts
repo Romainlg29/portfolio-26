@@ -4,6 +4,7 @@ import {
   toggleFullscreen,
 } from "@/shell/fullscreen";
 import { canSound, useSound } from "@/sound/useSound";
+import { moveSeat, type SeatMove } from "@/headset/seatPlace";
 import type { Dogfight } from "../../combat/Dogfight";
 import { useDogfight } from "../../combat/useDogfight";
 import { MOUSE_SPEED, useControls } from "../../input/useControls";
@@ -161,6 +162,13 @@ const noticeKeys = ({ notices }: Dogfight): readonly LiveKey[] => {
   ];
 };
 
+const seatKey = (move: SeatMove, name: string): LiveKey => ({
+  id: `seat-${move}`,
+  name,
+  spoken: `Seat ${move}`,
+  press: () => moveSeat(move),
+});
+
 /** What can be set in a headset, where there is no mouse and no page. */
 const readWornSetup = (dogfight: Dogfight): LivePage => {
   const { framesPerSecond, center } = useVr.getState();
@@ -171,7 +179,20 @@ const readWornSetup = (dogfight: Dogfight): LivePage => {
 
   return {
     title: `Setup, ${framesPerSecond} frames a second`,
-    groups: [{ columns: keys.length, keys }],
+    groups: [
+      { columns: keys.length, keys },
+      {
+        label: "Seat",
+        columns: 4,
+        isSmall: true,
+        keys: [
+          seatKey("closer", "Closer"),
+          seatKey("farther", "Farther"),
+          seatKey("higher", "Higher"),
+          seatKey("lower", "Lower"),
+        ],
+      },
+    ],
   };
 };
 
