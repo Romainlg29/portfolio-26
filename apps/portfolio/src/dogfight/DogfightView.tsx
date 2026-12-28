@@ -28,6 +28,7 @@ import { Theatre } from "./replay/Theatre";
 import { ClipCapture } from "./scene/ClipCapture";
 import { KeepsUp } from "./scene/KeepsUp";
 import { LooseParts } from "./scene/LooseParts";
+import { NearVolumesScope } from "./scene/NearVolumesScope";
 import { OutsideJet } from "./scene/OutsideJet";
 import { PilotJet } from "./scene/PilotJet";
 import { SeatCursor } from "./seat/SeatCursor";
@@ -153,13 +154,15 @@ const Pilot: FC = () => {
         >
           <Rests />
           <Suspense fallback={null}>
-            <World
-              dogfight={dogfight}
-              theatre={theatre}
-              display={display}
-              onReady={showPicture}
-            />
-            <Jets dogfight={dogfight} theatre={theatre} display={display} />
+            <NearVolumesScope>
+              <World
+                dogfight={dogfight}
+                theatre={theatre}
+                display={display}
+                onReady={showPicture}
+              />
+              <Jets dogfight={dogfight} theatre={theatre} display={display} />
+            </NearVolumesScope>
             {isReady && (
               <Minders
                 dogfight={dogfight}

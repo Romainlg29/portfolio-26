@@ -656,6 +656,10 @@ README has the protocol.
   much, and over one's own wings from the seat, where it would fill the picture.
   So are the blasts (`Blasts`), but in a headset, which has particles for them.
   Guns and sparks are `Particles`.
+- Flames and wing vapour are worked out along each look through them, and a replay is right
+  behind a jet. Within 250 m `NearVolumes` draws those of both jets at half the picture's
+  width and height, and lays them over it; farther off they are in the scene itself, as they
+  are for a headset. `FlightReady` has the shaders for both places made first.
 - A missile's smoke is laid along its way for as long as `isBurning` says, and as
   much of it as its motor burns just then (`motorBurn.ts`, the numbers of
   `crates/combat/src/missile.rs`). It stays in the air, so `MissileTrails` is what goes
@@ -722,6 +726,10 @@ README has the protocol.
   and then the jet from before is followed again. `FilmLabels` names what is not
   followed, and a press on a name follows it. Keys: space, the arrows, 1 to 3 for whom,
   C for the camera, W, A, S and D to turn, plus and minus to zoom, Escape.
+- A recording has fifteen frames a second. Between two of them `glide.ts` has the jets and
+  the missiles go on at the speed, and the jets at the rate of turn, that each frame tells:
+  on straight lines they jerked at every frame. The other jet's rates are read as its own
+  pilot was told, for which each frame is read once more for the other side.
 - A clip is a video of a replay (`ClipStudio`), made in the page and sent nowhere: a
   file still plays once the rules or the site have changed, which a link to a flight
   would not promise. `planClip` takes the kill near to where the replay is, or that

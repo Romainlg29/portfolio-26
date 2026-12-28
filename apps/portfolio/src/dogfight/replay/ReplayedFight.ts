@@ -9,6 +9,7 @@ import type { Fallen } from "../combat/fallenOf";
 import { JETS, type Who } from "../combat/Wreckage";
 import { type GroundHeight, type Wreck, wreckOf } from "../combat/wreckOf";
 import type { FightEvent } from "../net/messages";
+import { glidePlace, type Moment } from "./glide";
 import type { RecordedFrame } from "./Recording";
 
 /** After the end, to see it go down. */
@@ -44,6 +45,8 @@ export class ReplayedFight implements ShownFight {
     foe: new Falling("body"),
   };
   protected readonly _missiles = new Map<number, ReplayedMissile>();
+  /** Written over for each frame */
+  protected readonly _moment: Moment = { share: 0, seconds: 0 };
 
   constructor(groundHeight: GroundHeight) {
     this._groundHeight = groundHeight;
@@ -59,8 +62,11 @@ export class ReplayedFight implements ShownFight {
     after: RecordedFrame,
     share: number,
   ): void {
+    const { _moment: moment } = this;
     const length = after.seconds - before.seconds;
 
+    moment.share = share;
+    moment.seconds = length;
     for (const id of this._missiles.keys()) {
       if (!before.missileOf(id)) this._missiles.delete(id);
     }
@@ -70,11 +76,16 @@ export class ReplayedFight implements ShownFight {
       const shown = this._missiles.get(id) ?? this._addMissile(id, kind);
 
       shown.isBurning = isBurning;
-      shown.follower.position.copy(position);
       shown.follower.velocity.copy(velocity);
-      if (next) shown.follower.position.lerp(next.position, share);
-      // It ends before the next frame, and does not wait there until then
-      else shown.follower.position.addScaledVector(velocity, share * length);
+      if (next) {
+        glidePlace(shown.follower.position, before.missiles[i]!, next, moment);
+        shown.follower.velocity.lerp(next.velocity, share);
+      } else {
+        // It ends before the next frame, and does not wait there until then
+        shown.follower.position
+          .copy(position)
+          .addScaledVector(velocity, share * length);
+      }
     }
   }
 
