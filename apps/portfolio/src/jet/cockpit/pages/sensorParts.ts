@@ -51,9 +51,6 @@ export const paintExercise = (
 };
 
 /** The radar's own button, on the screen as on the console. */
-export const radarTiles = (): readonly Tile[] =>
-  flyingSeat() ? [] : [radarTile()];
-
 export const radarTile = (): Tile => {
   const value = isRadarOn() ? "ON" : "STBY";
 

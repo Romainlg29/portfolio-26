@@ -1,10 +1,19 @@
 import { pointOut } from "../pointOut";
-import { isCovered } from "../actions";
+import { isCovered, press } from "../actions";
+import { flyingSeat } from "../seat";
 import type { Box, Tile } from "../tile";
 import { isOn, say } from "../useCockpit";
 
-/** Says where the switch is and turns the head to it: no screen arms the jet. */
+/**
+ * Says where the switch is and turns the head to it: no screen arms the jet.
+ * In a fight there is no time for that, and the switch goes over by itself.
+ */
 const showSwitch = (): void => {
+  if (flyingSeat()) {
+    press("master-arm");
+
+    return;
+  }
   if (isCovered("master-arm")) {
     say("Master arm: lift the red guard, right console");
     pointOut("arm-guard");

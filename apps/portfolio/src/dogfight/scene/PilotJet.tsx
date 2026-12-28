@@ -5,15 +5,26 @@ import {
   useAirframe,
 } from "@aeronautic/controls/react";
 import { useFrame } from "@react-three/fiber";
-import { type FC, use, useLayoutEffect, useRef, useState } from "react";
+import {
+  type FC,
+  use,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { Group } from "three";
+import type { CockpitAim } from "@/jet/cockpit/CockpitAim";
+import { followSetup } from "@/jet/cockpit/screenSetup";
 import { FlyingCockpit } from "@/jet/cockpit/Cockpit";
-import { takeOff } from "@/jet/cockpit/takeOff";
+import { openScreens, takeOff } from "@/jet/cockpit/takeOff";
 import { turnEngines } from "@/jet/engines";
 import { flight } from "@/jet/settings";
 import { showParts } from "@/jet/visibleParts";
 import { useQuality } from "@/quality";
-import type { Combat } from "../combat/Combat";
+import type { Dogfight } from "../combat/Dogfight";
+import { useDogfight } from "../combat/useDogfight";
 import type { Theatre } from "../replay/Theatre";
 import { CombatSeat } from "../seat/CombatSeat";
 import { loadBreakableJet } from "./breakableJet";
@@ -38,16 +49,32 @@ const SeatView: FC = () => {
 };
 
 /** The visitor's jet, round their seat: its stick and lever go with theirs. */
-export const PilotJet: FC<{ combat: Combat; theatre: Theatre }> = ({
-  combat,
+export const PilotJet: FC<{ dogfight: Dogfight; theatre: Theatre }> = ({
+  dogfight,
   theatre,
 }) => {
+  const { combat, hand } = dogfight;
   const { finestJetLevel } = useQuality();
   const model = use(loadBreakableJet(finestJetLevel));
   const group = useRef<Group>(null);
   const [values] = useState(() => ({ pitch: 0, roll: 0, yaw: 0, throttle: 0 }));
 
-  useLayoutEffect(() => takeOff(new CombatSeat(combat)), [combat]);
+  useLayoutEffect(
+    () => takeOff(new CombatSeat(combat), combat.battle),
+    [combat],
+  );
+
+  useEffect(followSetup, []);
+  useEffect(
+    () =>
+      useDogfight.subscribe(({ stage }, before) => {
+        if (stage === "fight" && before.stage !== "fight") {
+          openScreens(combat.battle);
+        }
+      }),
+    [combat],
+  );
+  const reach = useCallback((aim: CockpitAim) => hand.reachInto(aim), [hand]);
 
   useFrame((_state, seconds) => {
     const { controls } = combat.input;
@@ -76,7 +103,7 @@ export const PilotJet: FC<{ combat: Combat; theatre: Theatre }> = ({
         <AirframeElevons />
         <SeatView />
         <ShownWings fight={combat} who="own" />
-        <FlyingCockpit />
+        <FlyingCockpit onReach={reach} />
       </Airframe>
     </group>
   );

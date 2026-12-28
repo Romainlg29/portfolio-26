@@ -1,4 +1,5 @@
 import { eject } from "@/stage/eject";
+import { flyingSeat } from "./seat";
 import { pressTo, say } from "./useCockpit";
 
 /** Held this long, or pulled this far up the window, it is meant. */
@@ -15,7 +16,12 @@ const goOut = (): void => {
   holdTimer = undefined;
   armedUntil = 0;
   say("Ejecting");
-  eject();
+
+  const seat = flyingSeat();
+
+  // In a fight it is given up: the next one begins in a jet that is whole
+  if (seat) seat.act("giveUp");
+  else eject();
 };
 
 /** Takes the handle in hand: kept there, it fires. */

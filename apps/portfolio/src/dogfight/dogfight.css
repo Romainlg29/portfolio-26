@@ -352,6 +352,43 @@ a {
 }
 
 /* Where a finger looks round there is no mouse to offer */
+.seat-cursor {
+  position: fixed;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid #8dffa4;
+  border-radius: 50%;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+.control-label {
+  position: fixed;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  margin: 0;
+  padding: 4px 10px;
+  color: #d9ffe1;
+  background: rgb(5 6 7 / 85%);
+  font-size: 14px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.control-label span:not(:empty) {
+  margin-left: 10px;
+  color: #8dffa4;
+}
+
+.seat-cursor[hidden],
+.control-label[hidden] {
+  display: none;
+}
+
 .mouse-hint {
   position: fixed;
   z-index: 1;
