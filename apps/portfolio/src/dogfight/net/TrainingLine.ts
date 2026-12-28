@@ -56,6 +56,9 @@ const ACTS: Readonly<
   lock: (rules, message) => {
     if (message.type === "lock") rules.lock(message.look);
   },
+  select: (rules, message) => {
+    if (message.type === "select") rules.select(message.id);
+  },
   leave: (rules) => rules.leave(),
 };
 

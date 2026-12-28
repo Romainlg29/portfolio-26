@@ -125,9 +125,9 @@ impl Combatant {
 
 impl Fight {
     /// The pilot presses the helmet lock while looking `look`, along the world's axes: it
-    /// drops the helmet lock that there is, or else takes what radar, infrared or DAS has in the
-    /// helmet's circle. Without a direction it looks along the nose. One that is none, as
-    /// with a zero or an infinity in it, does nothing.
+    /// takes what radar, infrared or DAS has in the helmet's circle. With nothing there but
+    /// what it has taken already, it drops that. Without a direction it looks along the nose.
+    /// One that is none, as with a zero or an infinity in it, does nothing.
     pub fn helmet_lock(&mut self, side: Side, look: Option<[f32; 3]>) {
         // Rounded as a recording holds it, so that it flies the same again
         let whole = match look.map(|look| Vec3::from_array(look).try_normalize()) {
@@ -150,7 +150,7 @@ impl Fight {
             return;
         }
 
-        if combatant.is_helmet_locked {
+        if combatant.is_helmet_locked && taken.is_none_or(|taken| taken == combatant.target) {
             combatant.is_helmet_locked = false;
             combatant.lock = 0.0;
             combatant.lock_by = LockSensor::of(combatant.weapon);

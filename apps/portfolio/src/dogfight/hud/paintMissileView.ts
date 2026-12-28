@@ -5,7 +5,7 @@ import type { View } from "../net/messages";
 import { tapeY } from "./layout";
 import { paintWarning } from "./paintFight";
 import { speedOfSound } from "./paintFlight";
-import { readSituation } from "./readSituation";
+import { readSituation, type Target, targetOfMissile } from "./readSituation";
 import type { Scope, Spot } from "./Scope";
 
 const NAUTICAL_MILES = 1 / 1852;
@@ -26,9 +26,9 @@ type MissileFigures = {
 
 /** How far the missile still has to go, as the visitor's sensors know it. */
 const figuresOf = (
-  { own, foe }: Combat,
+  { own }: Combat,
   { missile }: Watched,
-  target: ReturnType<typeof readSituation>["target"],
+  target: Target | null,
 ): MissileFigures => {
   if (!target || target.meters === null) return { meters: null, seconds: null };
 
@@ -42,7 +42,8 @@ const figuresOf = (
   if (!target.drift) return { meters, seconds: null };
 
   const speed =
-    closing.subVectors(velocity, foe.velocity).dot(towards) / (meters || 1);
+    closing.subVectors(velocity, own.velocity).sub(target.drift).dot(towards) /
+    (meters || 1);
   const seconds = meters / Math.max(speed, LEAST_CLOSING);
 
   return { meters, seconds: seconds > MOST_SECONDS ? null : seconds };
@@ -98,8 +99,11 @@ export const paintMissileView = (
 ): void => {
   const { middleX, scale } = scope;
   const situation = readSituation(combat, view);
-  const { target, warning } = situation;
-  const { follower } = watched.missile;
+  const { warning } = situation;
+  const { follower, target: id } = watched.missile;
+  // A server that does not say whom it is for has but one other jet
+  const target =
+    id === null ? situation.target : targetOfMissile(combat, view, id);
   const { meters, seconds } = figuresOf(combat, watched, target);
   const mach = follower.velocity.length() / speedOfSound(follower.position.y);
   const top = tapeY(scope);

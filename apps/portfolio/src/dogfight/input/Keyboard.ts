@@ -46,6 +46,8 @@ const ACTIONS: ReadonlySet<string> = new Set<Action>([
   "putOutFire",
   "switchWeapon",
   "lock",
+  "nextTarget",
+  "nearestTarget",
   "lookAtFoe",
   "centerLook",
   "toggleLimiter",

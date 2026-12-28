@@ -131,8 +131,8 @@ it has come.
   off than the missile's range. For heat that is the infrared sensor ahead and the DAS all round. It runs out twice as fast as it builds once that is over.
 - **Helmet:** the pilot looks at the jet and presses `lock`. Whatever radar, infrared or DAS has
   within 8° of the head's direction is taken (`helmetRadians`, the circle on the visor), and
-  held wherever the head and the nose go, for as long as one of the two has it. The same
-  press drops it. It goes by the chosen missile's sensor where that has the jet, and else by
+  held wherever the head and the nose go, for as long as one of the two has it. A press
+  with another jet nearer to where the head points takes that one, and else it drops it. It goes by the chosen missile's sensor where that has the jet, and else by
   the other, after the old lock has run out. A lock by one is of no use to the other: it
   builds anew. A radar lock is heard by the other jet as `track`, one by heat is not.
 

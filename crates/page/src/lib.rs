@@ -485,6 +485,12 @@ extern "C" fn lock(x: f32, y: f32, z: f32) {
     with_training(|training| training.fight.helmet_lock(Side::One, look));
 }
 
+/// Goes for the jet with that number.
+#[unsafe(no_mangle)]
+extern "C" fn select(target: u32) {
+    with_training(|training| training.fight.select(Side::One, target));
+}
+
 #[unsafe(no_mangle)]
 extern "C" fn leave() {
     with_training(|training| training.fight.forfeit(Side::One));

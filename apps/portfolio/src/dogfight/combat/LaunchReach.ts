@@ -1,6 +1,7 @@
 import { Vector3 } from "three";
 import type { Reach, Rules } from "../flight/Rules";
 import type { MissileKind, SensorTrack, View } from "../net/messages";
+import { trackOfTarget } from "./TargetChoice";
 
 /** Between one that was worked out and the next. */
 const RESTS_SECONDS = 0.25;
@@ -8,11 +9,6 @@ const RESTS_SECONDS = 0.25;
 const GLIDES_SECONDS = 0.25;
 
 type Flying = { readonly position: Vector3; readonly velocity: Vector3 };
-
-/** The track that is locked or being locked, or else the first there is. */
-const targetOf = ({ sensors }: View): SensorTrack | undefined =>
-  sensors.tracks.find(({ id }) => id === sensors.selectedTrackId) ??
-  sensors.tracks[0];
 
 /**
  * From how far the chosen missile gets to the target, as the two jets fly. The
@@ -51,7 +47,7 @@ export class LaunchReach {
 
   /** @hot */
   advance(view: View, own: Flying, seconds: number): void {
-    const track = targetOf(view);
+    const track = trackOfTarget(view.sensors);
     const { weapon } = view.you;
 
     if (!track || track.rangeMeters === null || track.velocity === null) {

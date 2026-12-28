@@ -21,8 +21,10 @@ import { isFireHeld } from "./isFireHeld";
 import { LaunchReach } from "./LaunchReach";
 import { MissileWatch, type Watched } from "./MissileWatch";
 import { INTERNAL_FUEL_KILOGRAMS } from "./startingFuel";
+import { OtherJets } from "./OtherJets";
 import { NO_DAMAGE, WHOLE } from "./parts";
 import { ShownJet } from "./ShownFight";
+import { TargetChoice } from "./TargetChoice";
 
 /** A missile in the air, as it is shown. */
 export type FlyingMissile = {
@@ -30,6 +32,8 @@ export type FlyingMissile = {
   readonly kind: SeenMissile["kind"];
   readonly isYours: boolean;
   isGuided: boolean | null;
+  /** The jet it was launched at, where that is told */
+  readonly target: number | null;
   /** Whether it leaves smoke */
   isBurning: boolean;
 };
@@ -53,7 +57,7 @@ type ControlsMessage = Extract<PilotMessage, { type: "controls" }>;
  */
 export class Combat {
   readonly own: OwnJet;
-  readonly foe = new Follower();
+  readonly others = new OtherJets();
   readonly missiles = new Map<number, FlyingMissile>();
   readonly head = new HeadLook();
   /** The missile that the picture follows, if it does */
@@ -61,7 +65,7 @@ export class Combat {
   /** From how far the chosen missile gets to the target */
   readonly launchReach: LaunchReach;
   readonly input: PilotInput;
-  /** From the visitor's jet to the other one */
+  /** From the visitor's jet to the one they go for */
   readonly toFoe = new Vector3();
   /** What is drawn of it from outside */
   readonly shown = {
@@ -93,6 +97,7 @@ export class Combat {
   /** What hangs there by the last word, or null before the first */
   protected _stores: string | null = null;
   protected _fight: number | null = null;
+  protected readonly _choice = new TargetChoice();
   protected _seconds = 0;
 
   constructor(rules: Rules, line: Line, input: PilotInput) {
@@ -102,6 +107,11 @@ export class Combat {
     this.input = input;
     this.launchReach = new LaunchReach(rules);
     this._message = { type: "controls", number: 0, ...input.controls };
+  }
+
+  /** The jet that the pilot goes for. It is another one once they choose so. */
+  get foe(): Follower {
+    return this.others.foe;
   }
 
   /** Whether rounds leave the visitor's jet, which the page knows ahead of any word. */
@@ -139,7 +149,8 @@ export class Combat {
     this.downed = 0;
     this.view = null;
     this.own.reset();
-    this.foe.lose();
+    this.others.reset();
+    this._choice.reset();
     this.missiles.clear();
     this.missileWatch.stop();
     this.launchReach.reset();
@@ -213,6 +224,8 @@ export class Combat {
       controls.isLimiterOff = !controls.isLimiterOff;
     } else if (action === "lock") {
       this._line.send({ type: "lock", look: this._lookDirection() });
+    } else if (action === "nextTarget" || action === "nearestTarget") {
+      this._chooseTarget(action);
     } else if (action === "watchMissile") {
       this.missileWatch.toggle();
     } else if (action !== "launch" || !this.input.isSafe) {
@@ -235,6 +248,13 @@ export class Combat {
    */
   get ridden(): Watched | null {
     return this.head.worn ? null : this.missileWatch.watched;
+  }
+
+  /** Goes for another jet, by its place in `SIDES`. */
+  goFor(id: number): void {
+    if (id !== this.view?.sensors.targetId) {
+      this._line.send({ type: "select", id });
+    }
   }
 
   /** Leaves the fight that is on. */
@@ -267,6 +287,7 @@ export class Combat {
     this._showOthers(share, seconds);
     this.toFoe.subVectors(this.foe.position, own.position);
     this._watch(seconds);
+    this._choice.advance(seconds);
     this.launchReach.advance(this.view, own, seconds);
     head.turn(
       input.demand,
@@ -291,6 +312,20 @@ export class Combat {
     this._watch(seconds);
     head.turn(input.demand, own.attitude, null, seconds);
     this._place();
+  }
+
+  protected _chooseTarget(action: "nextTarget" | "nearestTarget"): void {
+    if (!this.view) return;
+
+    const { tracks, targetId } = this.view.sensors;
+
+    this._lookDirection();
+    const id =
+      action === "nearestTarget"
+        ? this._choice.nearest(tracks)
+        : this._choice.next(tracks, { targetId, look });
+
+    if (id !== null) this.goFor(id);
   }
 
   /** Where the pilot's head points in the world, a unit vector. */
@@ -402,18 +437,18 @@ export class Combat {
   protected _showOthers(share: number, seconds: number): void {
     const aheadSeconds = this._aheadSeconds(share);
 
-    if (this.view?.foe) this.foe.show(aheadSeconds, seconds);
+    this.others.show(aheadSeconds, seconds);
     for (const { follower } of this.missiles.values()) {
       follower.show(aheadSeconds, seconds);
     }
   }
 
-  protected _see({ foe, missiles, step }: View, ahead: Ahead): void {
-    if (foe) this.foe.see(foe, step, ahead);
-    else this.foe.lose();
+  protected _see(view: View, ahead: Ahead): void {
+    const { missiles, step } = view;
 
+    this.others.see(view, ahead);
     for (const missile of missiles) {
-      const { id, kind, isYours, isGuided, isBurning } = missile;
+      const { id, kind, isYours, isGuided, isBurning, target } = missile;
       const known = this.missiles.get(id);
       const flying = known ?? {
         follower: new Follower(),
@@ -421,6 +456,7 @@ export class Combat {
         isYours,
         isGuided,
         isBurning,
+        target,
       };
 
       if (!known) this.missiles.set(id, flying);

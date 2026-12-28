@@ -1,3 +1,4 @@
+import { selectTrack } from "../sensors";
 import type { Control, ControlId } from "./controlRow";
 import { pressHandle } from "./ejectPull";
 import { environmentActions } from "./environment/environmentSwitches";
@@ -47,6 +48,19 @@ export const followRadar = (): void => {
   const isSweeping = mode === "search" || mode === "track";
 
   if (mode && isOn("radar") !== isSweeping) switchTo("radar", isSweeping);
+};
+
+let lastTarget: string | null = null;
+
+/**
+ * Has the screens show the numbers of the target, each time it is another one.
+ * Until then they stay with what was picked, as a missile.
+ */
+export const followTarget = (): void => {
+  const target = flyingSeat()?.readTargetId() ?? null;
+
+  if (target !== null && target !== lastTarget) selectTrack(target);
+  lastTarget = target;
 };
 
 /** Off, the stick may pull past the angle where the wings let go. */
