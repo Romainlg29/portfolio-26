@@ -87,6 +87,11 @@ export class Theatre {
     return this._replaying !== null;
   }
 
+  /** Whether the picture is not from the visitor's seat. */
+  get isOutside(): boolean {
+    return this.isReplaying || this._combat.missileWatch.watched !== null;
+  }
+
   get shown(): ShownFight {
     return this._replaying ?? this._combat.shown;
   }

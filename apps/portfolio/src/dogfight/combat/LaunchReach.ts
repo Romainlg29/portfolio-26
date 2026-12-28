@@ -30,6 +30,7 @@ export class LaunchReach {
     target: new Vector3(),
     targetVelocity: new Vector3(),
   };
+  protected readonly _shown: Reach = { mostMeters: 0, noEscapeMeters: 0 };
   protected _found: Reach | null = null;
   protected _weapon: MissileKind | null = null;
   protected _trackId: number | null = null;
@@ -99,19 +100,16 @@ export class LaunchReach {
 
   /** @hot */
   protected _glide(seconds: number): void {
-    const { _found: found, current } = this;
+    const { _found: found, _shown: shown } = this;
 
     if (!found) return;
-    if (!current) {
-      this.current = { ...found };
 
-      return;
-    }
+    // The first one is there at once
+    const share = this.current ? 1 - Math.exp(-seconds / GLIDES_SECONDS) : 1;
 
-    const share = 1 - Math.exp(-seconds / GLIDES_SECONDS);
-
-    current.mostMeters += (found.mostMeters - current.mostMeters) * share;
-    current.noEscapeMeters +=
-      (found.noEscapeMeters - current.noEscapeMeters) * share;
+    shown.mostMeters += (found.mostMeters - shown.mostMeters) * share;
+    shown.noEscapeMeters +=
+      (found.noEscapeMeters - shown.noEscapeMeters) * share;
+    this.current = shown;
   }
 }

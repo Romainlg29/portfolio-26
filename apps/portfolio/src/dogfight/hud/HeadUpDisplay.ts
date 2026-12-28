@@ -10,6 +10,7 @@ import { COLUMN_ROWS, columnEdge, tapeY } from "./layout";
 import { paintCautions } from "./paintCautions";
 import { paintFight } from "./paintFight";
 import { paintFlight } from "./paintFlight";
+import { paintMissileView } from "./paintMissileView";
 import { readSituation } from "./readSituation";
 import { Scope, type Visor } from "./Scope";
 import { Strain } from "./Strain";
@@ -95,6 +96,19 @@ export class HeadUpDisplay {
     }
 
     strain.advance(own, seconds);
+
+    const { watched } = combat.missileWatch;
+
+    if (watched) {
+      paintMissileView(scope, combat, view, {
+        watched,
+        eye: camera.position,
+        isCalm: this._isCalm,
+      });
+
+      return;
+    }
+
     // Before a head it is round, and wider than the visor
     if (!this._worn) strain.paint(scope);
     this._flicker.advance(seconds);

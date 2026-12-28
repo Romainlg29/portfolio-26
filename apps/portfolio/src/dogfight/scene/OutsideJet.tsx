@@ -182,13 +182,13 @@ export const OutsideJet: FC<OutsideJetProps> = ({ combat, theatre, who }) => {
 
   useFrame(() => {
     const { current } = group;
-    const { shown, isReplaying, pace } = theatre;
+    const { shown, isOutside, pace } = theatre;
     const jet = shown[who];
 
     if (!current) return;
 
     // From the seat, their own jet is another model
-    const isShown = jet.isSeen && (who === "foe" || isReplaying);
+    const isShown = jet.isSeen && (who === "foe" || isOutside);
 
     current.visible = isShown;
     showEffect(flames.current, isShown, pace);

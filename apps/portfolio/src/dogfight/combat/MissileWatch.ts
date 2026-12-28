@@ -73,8 +73,9 @@ export class MissileWatch {
   protected _newest(): number | null {
     let newest: number | null = null;
 
-    for (const [id, { isYours }] of this._missiles) {
-      if (isYours && (newest === null || id > newest)) newest = id;
+    for (const id of this._missiles.keys()) {
+      if (!this._missiles.get(id)!.isYours) continue;
+      if (newest === null || id > newest) newest = id;
     }
 
     return newest;
@@ -86,10 +87,12 @@ export class MissileWatch {
     const isWatching = this.watched !== null;
     const before = useMissileWatch.getState();
 
-    if (before.canWatch === canWatch && before.isWatching === isWatching) {
-      return;
+    if (before.canWatch !== canWatch || before.isWatching !== isWatching) {
+      this._say(canWatch, isWatching);
     }
+  }
 
+  protected _say(canWatch: boolean, isWatching: boolean): void {
     useMissileWatch.setState({ canWatch, isWatching });
   }
 }

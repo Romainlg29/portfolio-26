@@ -10,6 +10,7 @@ import {
 import { TOUCH_DRAG_PIXELS } from "@/access/touches";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
+import { useMissileWatch } from "../combat/useMissileWatch";
 import { FULL_THROTTLE } from "../input/PilotInput";
 import { MoreDrawer } from "./MoreDrawer";
 
@@ -158,6 +159,29 @@ const ActionKey: FC<KeyProps> = ({ dogfight, name, action }) => {
   );
 };
 
+/** Only there while a missile flies, or is watched. */
+const WatchKey: FC<TouchProps> = ({ dogfight }) => {
+  const { canWatch, isWatching } = useMissileWatch();
+  const press = useCallback(
+    () => dogfight.combat.act("watchMissile"),
+    [dogfight],
+  );
+
+  if (!canWatch && !isWatching) return null;
+
+  return (
+    <button
+      type="button"
+      className="touch-key"
+      data-action="watchMissile"
+      aria-label={isWatching ? "Back to the seat" : "Watch your missile"}
+      onPointerDown={press}
+    >
+      {isWatching ? "Seat" : "Watch"}
+    </button>
+  );
+};
+
 const GunKey: FC<TouchProps> = ({ dogfight: { touch } }) => {
   const fire = useCallback(
     (event: PointerEvent) => {
@@ -197,6 +221,7 @@ export const TouchControls: FC<TouchProps> = ({ dogfight }) => {
       <Stick dogfight={dogfight} />
       <Lever dogfight={dogfight} />
       <div className="touch-keys">
+        <WatchKey dogfight={dogfight} />
         <ActionKey dogfight={dogfight} name="Look" action="lookAtFoe" />
         <ActionKey dogfight={dogfight} name="Chaff" action="releaseChaff" />
         <ActionKey dogfight={dogfight} name="Flares" action="releaseDecoy" />

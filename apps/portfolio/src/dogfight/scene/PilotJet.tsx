@@ -126,7 +126,7 @@ export const PilotJet: FC<{
     turnEngines(seconds);
     if (!group.current) return;
 
-    group.current.visible = !theatre.isReplaying;
+    group.current.visible = !theatre.isOutside;
     group.current.quaternion.copy(combat.own.attitude);
   }, AT_ONCE);
 

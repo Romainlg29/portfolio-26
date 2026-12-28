@@ -28,6 +28,7 @@ const ACTIONS: ReadonlySet<string> = new Set<Action>([
   "lookAtFoe",
   "centerLook",
   "toggleLimiter",
+  "watchMissile",
   "openMenu",
   ...SEAT_KEYS,
 ]);
