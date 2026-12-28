@@ -31,14 +31,21 @@ evenly, and lets go of some when too many wait.
 
 ## The flight
 
-A jet of the class of a Rafale: 9 g, thrust and drag with height and Mach number.
-`flies_like_its_class` in `jet.rs` holds its speed, turn and climb to published figures.
+What the air does to the jet comes from the shape of the page's own model: aeronautic's
+`flight-capture` works it out once, into `combat/flight/jet.flight`, and `aerodynamics.rs`
+reads it. `combat/flight/README.md` tells how to make it again after the model's shape or its
+moving parts change, and what was corrected. Mass, fuel and engines are of the class of a
+Rafale: 9 g, and thrust with height and Mach number. `flies_like_its_class` in `jet.rs` holds
+its speed, turn and climb to published figures.
 What it leaves out: wind, and what the load factor does to a pilot, which is for the page
 to show from `loadFactor`.
 
 - **Moments:** the jet is a stiff body. The computer never turns it by itself: it moves the
   elevons, the split rudders and the nozzles, and what those can do depends on the air.
   Slow or high up they have little to push on, and the nozzles do most of it.
+- **No fin:** by itself it would swap ends, and only the rudders and the nozzles keep it
+  straight. A fast roll while it pulls throws its nose aside, so the computer lets it roll
+  slower the harder it pulls, and slip no further than it can hold.
 - **The computer** keeps the wing under its stall and the load under 9 g. `isLimiterOff`
   lets the nose go past that, for a cobra or a turn on the nozzles. The wing then stalls,
   and the speed is gone. The load is still held.

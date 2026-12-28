@@ -3,6 +3,11 @@
 version = 4
 
 [[package]]
+name = "aeronautic-flight-data"
+version = "0.1.0"
+source = "git+https://github.com/Romainlg29/aeronautic?rev=521893299c3381c6320768609bdd1a7bf1b91069#521893299c3381c6320768609bdd1a7bf1b91069"
+
+[[package]]
 name = "android_system_properties"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -191,6 +196,7 @@ dependencies = [
 name = "combat"
 version = "0.0.0"
 dependencies = [
+ "aeronautic-flight-data",
  "glam",
  "libm",
  "serde",

@@ -22,7 +22,7 @@ fn files_in(folder: &Path, found: &mut Vec<PathBuf>) -> io::Result<()> {
 fn main() -> io::Result<()> {
     let mut files = Vec::new();
 
-    for folder in ["src", "ground"] {
+    for folder in ["src", "flight", "ground"] {
         println!("cargo::rerun-if-changed={folder}");
         files_in(Path::new(folder), &mut files)?;
     }
@@ -40,12 +40,13 @@ fn main() -> io::Result<()> {
         add(&fs::read(file)?);
     }
 
-    // Another version of what works out its sines and its turns can round another way
+    // Another version of what works out its sines, its turns and its air can round another way
     println!("cargo::rerun-if-changed={LOCK}");
-    for package in fs::read_to_string(LOCK)?
-        .split("[[package]]")
-        .filter(|package| ["glam", "libm"].iter().any(|name| package.contains(&format!("name = \"{name}\""))))
-    {
+    for package in fs::read_to_string(LOCK)?.split("[[package]]").filter(|package| {
+        ["aeronautic-flight-data", "glam", "libm"]
+            .iter()
+            .any(|name| package.contains(&format!("name = \"{name}\"")))
+    }) {
         add(package.trim().as_bytes());
     }
 

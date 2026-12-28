@@ -11,6 +11,7 @@ const SOURCES = [
   "crates/{combat,page}/Cargo.toml",
   "crates/combat/build.rs",
   "crates/{combat,page}/src/**/*.rs",
+  "crates/combat/flight/*.flight",
   "crates/combat/ground/*.bin",
 ];
 
