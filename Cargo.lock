@@ -3,6 +3,11 @@
 version = 4
 
 [[package]]
+name = "aeronautic-radar-cross-section"
+version = "0.1.0"
+source = "git+https://github.com/Romainlg29/aeronautic#8f127c7c2f67b82f81d7cc7ccdced80e83c507b2"
+
+[[package]]
 name = "android_system_properties"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -191,6 +196,7 @@ dependencies = [
 name = "combat"
 version = "0.0.0"
 dependencies = [
+ "aeronautic-radar-cross-section",
  "glam",
  "libm",
  "serde",

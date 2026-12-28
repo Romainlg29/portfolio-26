@@ -1,6 +1,7 @@
 //! What hangs from a jet. The names are those of the site's `jet/hardpoints`, which
 //! sends its assignment as it is.
 use crate::jet::{Burden, EMPTY_MASS_KILOGRAMS};
+use crate::rcs::GivenAway;
 use glam::Vec3;
 use serde::{Deserialize, Serialize, Serializer};
 use std::collections::BTreeMap;
@@ -368,9 +369,20 @@ impl Loadout {
         under_wings + self.pylons as f32 * PYLON_DRAG_AREA_SQUARE_METERS
     }
 
-    /// Nothing under its wings for a radar to see.
-    pub fn is_stealthy(&self) -> bool {
-        self.pylons == 0
+    /// What a radar sees of it with the bay closed: the pylons and the racks, which stay,
+    /// and what else hangs there.
+    pub fn given_away(&self) -> GivenAway {
+        let share = |count: usize| count as f32 / WING_HARDPOINTS as f32;
+        let wing = self.wing_stores();
+        let of = |is_such: fn(Load) -> bool| share(wing.values().filter(|load| is_such(**load)).count());
+
+        GivenAway {
+            pylon_share: share(self.pylons),
+            single_share: of(|load| !load.is_rack() && load.store.fits_in_bay()),
+            rack_share: of(Load::is_rack),
+            heavy_share: of(|load| !load.store.fits_in_bay()),
+            ..Default::default()
+        }
     }
 
     /// Lets go of what hangs at a hardpoint that is no more, a rack with all that is on it.
@@ -426,9 +438,12 @@ mod tests {
 
         assert_eq!(loadout.mass_kilograms(), 160.0 + 150.0 + 110.0);
         assert_eq!(loadout.fuel_kilograms(), 950.0);
-        assert!(!loadout.is_stealthy());
-        assert!(read(r#"{ "assignment": { "bay-1": "aam_long_range" } }"#).unwrap().is_stealthy());
-        assert!(!read(r#"{ "arePylonsFitted": true }"#).unwrap().is_stealthy());
+        assert_eq!(loadout.given_away().pylon_share, 0.25);
+        assert_eq!(
+            read(r#"{ "assignment": { "bay-1": "aam_long_range" } }"#).unwrap().given_away().pylon_share,
+            0.0
+        );
+        assert_eq!(read(r#"{ "arePylonsFitted": true }"#).unwrap().given_away().pylon_share, 1.0);
     }
 
     #[test]
@@ -447,7 +462,7 @@ mod tests {
                 .unwrap();
 
         assert_eq!(loadout.take(MissileKind::ShortRange), Some(Hardpoint::RightWing2.into()));
-        assert!(!loadout.is_stealthy());
+        assert_eq!(loadout.given_away().pylon_share, 0.25);
         assert_eq!(loadout.take(MissileKind::ShortRange), Some(Hardpoint::Bay1.into()));
         assert_eq!(loadout.take(MissileKind::ShortRange), None);
     }
@@ -483,7 +498,25 @@ mod tests {
 
         assert_eq!(loadout.take(MissileKind::ShortRange), Some(Hardpoint::Bay1.into()));
         assert!(!loadout.has(MissileKind::ShortRange) && loadout.has(MissileKind::LongRange));
-        assert!(!loadout.is_stealthy(), "the empty rack is still there");
+        assert_eq!(loadout.given_away().pylon_share, 0.5, "the empty rack is still there");
+    }
+
+    #[test]
+    fn a_radar_sees_each_kind_of_load_that_is_under_the_wings() {
+        let loadout = read(
+            r#"{ "assignment": { "bay-1": "gbu_small", "left-wing-1": "cruise_missile",
+                "left-wing-2": "aam_short_range_3", "right-wing-1": "gbu_small" } }"#,
+        );
+        let expected = GivenAway {
+            pylon_share: 0.75,
+            single_share: 0.25,
+            rack_share: 0.25,
+            heavy_share: 0.25,
+            ..Default::default()
+        };
+
+        assert_eq!(loadout.unwrap().given_away(), expected);
+        assert_eq!(Loadout::default().given_away(), GivenAway::default());
     }
 
     #[test]
