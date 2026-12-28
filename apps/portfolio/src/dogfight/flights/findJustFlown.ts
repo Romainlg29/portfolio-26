@@ -5,7 +5,11 @@ const MILLISECONDS = 1000;
 /** The clocks of two machines are not quite the same. */
 const JUST_NOW_SECONDS = 120;
 
-type Fight = Pick<ServerFlight, "mode" | "opponent">;
+type Fight = {
+  mode: ServerFlight["mode"];
+  /** Among many there is not one */
+  opponent: string | undefined;
+};
 
 /**
  * Finds the fight that has just been flown among those of the server.
@@ -19,7 +23,7 @@ export const findJustFlown = (
   const found = flights.find(
     (flight) =>
       flight.mode === mode &&
-      flight.opponent === opponent &&
+      (mode === "room" || flight.opponent === opponent) &&
       Math.abs(now / MILLISECONDS - flight.endedAt) < JUST_NOW_SECONDS,
   );
 

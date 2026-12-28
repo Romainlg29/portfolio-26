@@ -16,7 +16,9 @@ use crate::missile::Missile;
 use crate::picture::{Picture, Radar, RadarMode};
 use crate::sensors::Sight;
 use crate::sky::Sky;
-use crate::view::{Damage, Motion, OtherJet, OwnJet, PhaseName, SeenJet, SeenMissile, View};
+use crate::view::{
+    Damage, Motion, OtherJet, OwnJet, PhaseName, SeenJet, SeenMissile, View, rounded, rounded_vector,
+};
 use crate::wind::Winds;
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
@@ -528,6 +530,14 @@ impl Recording {
         Some(fight)
     }
 
+    /// How a jet was lost while the others flew on.
+    fn ending_of(&self, side: Side) -> Option<Ending> {
+        self.header.events.iter().find_map(|(_, event)| match event {
+            Event::Downed { side: lost, ending, .. } if *lost == side => Some(*ending),
+            _ => None,
+        })
+    }
+
     fn team_of(&self, side: Side) -> Option<Side> {
         self.header.teams.get(side as usize).copied()
     }
@@ -551,6 +561,21 @@ impl Recording {
             .iter()
             .filter(|(step, _)| (since..until).contains(step))
             .map(|(_, event)| *event)
+            .collect()
+    }
+
+    /// How each jet turned in a frame, by the number of its side. Views tell it only of
+    /// one's own.
+    pub fn turns_at(&self, frame: usize) -> Vec<Turn> {
+        let Some(Frame { jets, .. }) = self.frames.get(frame) else { return Vec::new() };
+
+        jets.iter()
+            .zip(&self.header.loadouts)
+            .map(|(jet, loadout)| {
+                let Shown { rates, load_factor, .. } = Shown::read(jet, loadout);
+
+                Turn { rates, load_factor }
+            })
             .collect()
     }
 
@@ -588,7 +613,7 @@ impl Recording {
                     Some(OtherJet { id: other as u32, is_friend: is_friend(other), jet })
                 })
                 .collect(),
-            fallen: None,
+            fallen: if you.is_there { None } else { self.ending_of(side) },
             missiles: missiles
                 .iter()
                 .map(|missile| SeenMissile {
@@ -607,6 +632,16 @@ impl Recording {
             sensors: you.as_picture(),
         })
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Turn {
+    /// Nose up, right wing down, nose right, radians a second
+    #[serde(serialize_with = "rounded_vector")]
+    pub rates: Vec3,
+    #[serde(serialize_with = "rounded")]
+    pub load_factor: f32,
 }
 
 /// A jet as a frame has it.

@@ -13,7 +13,7 @@ use combat::ground::{Ground, MAP_METERS, Square};
 use combat::jet::{Burden, Controls, Jet, Surfaces};
 use combat::loadout::{Loadout, LoadoutRequest, MissileKind};
 use combat::reach::{ReachFinder, Shot};
-use combat::recording::Recording;
+use combat::recording::{Recording, Turn};
 use combat::sky::Sky;
 use combat::view::View;
 use combat::wind::Winds;
@@ -149,6 +149,15 @@ struct Report {
     end: Option<End>,
 }
 
+/// What the page is told of a frame of a recording.
+#[derive(Serialize)]
+struct Told {
+    #[serde(flatten)]
+    report: Report,
+    /// By the number of the side
+    turns: Vec<Turn>,
+}
+
 #[derive(Serialize)]
 struct End {
     winner: Option<Side>,
@@ -221,7 +230,7 @@ impl Page {
     }
 
     /// Returns the length of what it wrote, and 0 if there was nothing to say.
-    fn write(&mut self, report: Option<&Report>) -> usize {
+    fn write(&mut self, report: Option<&impl Serialize>) -> usize {
         let mut room = &mut self.text[..];
 
         match report.map(|report| serde_json::to_writer(&mut room, report)) {
@@ -572,14 +581,16 @@ extern "C" fn open_recording() -> usize {
     })
 }
 
-/// Writes one frame of the open recording in the text, as `report` does for a fight.
+/// Writes one frame of the open recording in the text, as `report` does for a fight, and
+/// how each jet turned. `side` is the number of the one who sees it, from 0.
 #[unsafe(no_mangle)]
-extern "C" fn show_frame(frame: usize, is_side_two: bool) -> usize {
+extern "C" fn show_frame(frame: usize, side: usize) -> usize {
     with_page(|page| {
-        let side = if is_side_two { Side::Two } else { Side::One };
-        let report = page.recording.as_ref().and_then(|recording| frame_of(recording, frame, side));
+        let told = page.recording.as_ref().zip(Side::ALL.get(side)).and_then(|(recording, side)| {
+            Some(Told { report: frame_of(recording, frame, *side)?, turns: recording.turns_at(frame) })
+        });
 
-        page.write(report.as_ref())
+        page.write(told.as_ref())
     })
 }
 
@@ -761,8 +772,8 @@ mod tests {
         with_page(|page| page.file.copy_from_slice(&copy));
         let frames = open_recording();
         assert!(frames > 60);
-        assert!(show_frame(0, false) > 0 && show_frame(frames - 1, true) > 0);
-        assert_eq!(show_frame(frames, false), 0);
+        assert!(show_frame(0, 0) > 0 && show_frame(frames - 1, 1) > 0);
+        assert_eq!((show_frame(frames, 0), show_frame(0, 9)), (0, 0));
 
         let shown =
             with_page(|page| frame_of(page.recording.as_ref().unwrap(), frames - 1, Side::One).unwrap());

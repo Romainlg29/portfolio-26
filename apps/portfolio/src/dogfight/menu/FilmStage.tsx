@@ -2,6 +2,7 @@ import { type FC, useCallback, useEffect, useRef } from "react";
 import { useInstance } from "@aeronautic/core/react";
 import { type LabelName, MISSILE_LABELS } from "../replay/FilmLabels";
 import type { FlightReplay } from "../replay/FlightReplay";
+import type { FilmedJet } from "../replay/roster";
 import { useFlightReplay } from "../replay/useFlightReplay";
 import { CameraDrag } from "./CameraDrag";
 import { keepFocus } from "./keepFocus";
@@ -53,27 +54,17 @@ const MissileLabel: FC<FilmProps & { label: number }> = ({ film, label }) => {
   );
 };
 
-const JetLabels: FC<FilmProps & { opponent: string }> = ({
+const JetLabel: FC<FilmProps & { jet: FilmedJet }> = ({
   film,
-  opponent,
+  jet: { who, callsign },
 }) => {
-  const followed = useFlightReplay((state) => state.followed);
-  const followOwn = useCallback(() => film.follow("own"), [film]);
-  const followFoe = useCallback(() => film.follow("foe"), [film]);
+  const isFollowed = useFlightReplay((state) => state.followed === who);
+  const follow = useCallback(() => film.follow(who), [film, who]);
 
-  return (
-    <>
-      {followed !== "own" && (
-        <Label film={film} name="own" onChoose={followOwn}>
-          You
-        </Label>
-      )}
-      {followed !== "foe" && (
-        <Label film={film} name="foe" onChoose={followFoe}>
-          {opponent}
-        </Label>
-      )}
-    </>
+  return isFollowed ? null : (
+    <Label film={film} name={who} onChoose={follow}>
+      {callsign}
+    </Label>
   );
 };
 
@@ -81,9 +72,9 @@ const JetLabels: FC<FilmProps & { opponent: string }> = ({
  * The picture of a flight that is shown again: a drag goes round what is
  * followed, a wheel or two fingers go nearer, and a press on a name follows it.
  */
-export const FilmStage: FC<FilmProps & { opponent: string }> = ({
+export const FilmStage: FC<FilmProps & { jets: readonly FilmedJet[] }> = ({
   film,
-  opponent,
+  jets,
 }) => {
   const stage = useRef<HTMLDivElement>(null);
   const drag = useInstance(() => new CameraDrag(film), [film]);
@@ -93,7 +84,9 @@ export const FilmStage: FC<FilmProps & { opponent: string }> = ({
   return (
     <div className="film-stage" aria-hidden>
       <div ref={stage} />
-      <JetLabels film={film} opponent={opponent} />
+      {jets.map((jet) => (
+        <JetLabel key={jet.who} film={film} jet={jet} />
+      ))}
       {MISSILES.map((label) => (
         <MissileLabel key={label} film={film} label={label} />
       ))}

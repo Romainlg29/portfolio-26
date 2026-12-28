@@ -1,9 +1,11 @@
 import { create } from "zustand";
+import type { Who } from "../combat/seats";
+import type { FilmedJet } from "./roster";
 
 export const SPEEDS = [0.25, 0.5, 1, 2, 4] as const;
 
 export type Speed = (typeof SPEEDS)[number];
-export type Followed = "own" | "foe" | "missile";
+export type Followed = Who | "missile";
 /**
  * Behind what is followed, on the line from it to the other, or where the
  * visitor's hand has the camera.
@@ -12,8 +14,8 @@ export const SHOTS = ["chase", "cinematic", "orbit"] as const;
 
 export type Shot = (typeof SHOTS)[number];
 
-/** When a missile left, from the start of the flight. */
-export type Launch = { missile: number; seconds: number };
+/** When a missile left, from the start of the flight, and whose it is. */
+export type Launch = { missile: number; seconds: number; by: Who };
 
 /** When something happened, for the bar, as shares of the flight. */
 export type Marks = { launches: readonly number[]; hits: readonly number[] };
@@ -21,6 +23,8 @@ export type Marks = { launches: readonly number[]; hits: readonly number[] };
 /** The flight that is shown. */
 export type OpenFlight = {
   opponent: string;
+  /** Everybody in it, the visitor first */
+  jets: readonly FilmedJet[];
   hasFoe: boolean;
   hasMissiles: boolean;
   endSeconds: number;

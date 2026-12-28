@@ -1,4 +1,6 @@
 import type { FlightHeader } from "../flights/readHeader";
+import { seatOf } from "../combat/seats";
+import type { Side } from "../net/messages";
 import type { Launch, Marks } from "./useFlightReplay";
 
 const STEPS_PER_SECOND = 60;
@@ -9,10 +11,17 @@ const APART = 1 / 200;
 export const launchesOf = (
   events: FlightHeader["events"],
   startSeconds: number,
+  side: Side,
 ): readonly Launch[] =>
-  events.flatMap(([step, { type, missile }]) =>
-    type === "launched" && missile !== undefined
-      ? [{ missile, seconds: step / STEPS_PER_SECOND - startSeconds }]
+  events.flatMap(([step, { type, missile, by }]) =>
+    type === "launched" && missile !== undefined && by
+      ? [
+          {
+            missile,
+            seconds: step / STEPS_PER_SECOND - startSeconds,
+            by: seatOf(by, side),
+          },
+        ]
       : [],
   );
 

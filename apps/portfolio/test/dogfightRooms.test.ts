@@ -6,6 +6,7 @@ import { openPage, useBoard } from "@/dogfight/board/useBoard";
 import type { Dogfight } from "@/dogfight/combat/Dogfight";
 import { RoomClock } from "@/dogfight/combat/RoomClock";
 import { useDogfight, type Wish } from "@/dogfight/combat/useDogfight";
+import type { ListedFlight } from "@/dogfight/flights/flight";
 import {
   type Ended,
   readMessage,
@@ -189,6 +190,20 @@ describe("the time until a room starts", () => {
   });
 });
 
+const FLOWN: ListedFlight = {
+  key: "server-4",
+  mode: "room",
+  side: "three",
+  opponent: "7 others",
+  players: [],
+  score: "lost",
+  ending: "shotDown",
+  seconds: 90,
+  endedAt: 1000,
+  localId: null,
+  serverId: 4,
+};
+
 describe("the end of a fight among many", () => {
   const endWith = (score: Ended["score"], areTeams: boolean): void =>
     useDogfight.setState({
@@ -230,6 +245,23 @@ describe("the end of a fight among many", () => {
     );
     expect(keysOf(read())).toEqual(["again", "back"]);
     expectToFitAnywhere();
+  });
+
+  it("can be watched again, and shared, once the server has it", () => {
+    vi.stubGlobal("VideoEncoder", vi.fn());
+    vi.stubGlobal("OfflineAudioContext", vi.fn());
+    endWith("lost", true);
+    useBoard.setState({ flown: FLOWN });
+
+    expect(keysOf(read())).toEqual([
+      "again",
+      "watch-flown",
+      "share-clip",
+      "back",
+    ]);
+    expectToFitAnywhere();
+    useBoard.setState({ flown: null });
+    vi.unstubAllGlobals();
   });
 });
 

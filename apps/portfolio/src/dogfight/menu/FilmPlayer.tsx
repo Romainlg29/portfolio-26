@@ -61,14 +61,16 @@ const SpeedKey: FC<FilmProps & { speed: Speed }> = ({ film, speed }) => {
 /** What is followed. Alone and without a missile, there is nothing to choose. */
 const FollowKeys: FC<FilmProps & { flight: OpenFlight }> = ({
   film,
-  flight: { opponent, hasFoe, hasMissiles },
+  flight: { opponent, jets, hasFoe, hasMissiles },
 }) => {
   const followed = useFlightReplay((state) => state.followed);
   const followOwn = useCallback(() => film.follow("own"), [film]);
-  const followFoe = useCallback(() => film.follow("foe"), [film]);
+  const followFoe = useCallback(() => film.followNextJet(), [film]);
   const followMissile = useCallback(() => film.followNextMissile(), [film]);
 
   if (!hasFoe && !hasMissiles) return null;
+
+  const isAmongMany = jets.length > 2;
 
   return (
     <div role="group" aria-label="What to follow">
@@ -82,10 +84,14 @@ const FollowKeys: FC<FilmProps & { flight: OpenFlight }> = ({
       </Choice>
       {hasFoe && (
         <Choice
-          isChosen={followed === "foe"}
+          isChosen={followed !== "own" && followed !== "missile"}
           onChoose={followFoe}
           shortcut="2"
-          title={`Follow ${opponent} (2)`}
+          title={
+            isAmongMany
+              ? "Follow the next of the others (2)"
+              : `Follow ${opponent} (2)`
+          }
         >
           {opponent}
         </Choice>
@@ -181,7 +187,7 @@ export const FilmPlayer: FC<
 
   return (
     <>
-      <FilmStage film={film} opponent={opponent} />
+      <FilmStage film={film} jets={flight.jets} />
       <main ref={panel} className="film" aria-label="Replay of a flight">
         <h1>{describeOpponent(opponent)}</h1>
         <FilmBar film={film} flight={flight} />

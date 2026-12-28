@@ -529,7 +529,8 @@ that was cut short, whose `ending` is then null. None is ever deleted.
 - **Among many** the file is of version 3, as its sides take more bits. One between two is
   still of version 2.
 - **The server** keeps `flights/<id>.flight` in `DATA_DIR`, and who flew it in the table
-  `flights` of `pilots.db`.
+  `flights` of `pilots.db`. Those of a room are in `fliers`, one row for each jet, and each
+  pilot has it on their list, with `players`: the callsigns by the number of the side.
 - **A page** flies training by itself. It keeps the last flights in the browser, and sends
   them in for a pilot whom the server knows. The server believes them no further than that
   pilot's own list. All of them together may take up 5 GB.

@@ -1,12 +1,13 @@
 import { Vector3 } from "three";
 import {
+  jetOf,
   type ShownFight,
   ShownJet,
   type ShownMissile,
 } from "../combat/ShownFight";
 import { Falling } from "../combat/Falling";
 import type { Fallen } from "../combat/fallenOf";
-import type { Who } from "../combat/seats";
+import { SEATS, type Who } from "../combat/seats";
 import { type GroundHeight, type Wreck, wreckOf } from "../combat/wreckOf";
 import type { FightEvent } from "../net/messages";
 import { glidePlace, type Moment } from "./glide";
@@ -23,7 +24,7 @@ export type ReplayListener = {
   onFall: (wreck: Wreck, who: Who) => void;
 };
 
-/** Only a fight between two is shown again. */
+/** A fight between two ends with one of them, or both. */
 const JETS = ["own", "foe"] as const;
 
 export const NOBODY: Fallen = { own: false, foe: false };
@@ -42,11 +43,8 @@ export class ReplayedFight implements ShownFight {
   /** Who does not come home */
   protected _fallen: Fallen = NOBODY;
   protected readonly _groundHeight: GroundHeight;
-  /** What is looked at of a jet once it is lost */
-  protected readonly _bodies = {
-    own: new Falling("body"),
-    foe: new Falling("body"),
-  };
+  /** What is looked at of each jet that is lost by now */
+  protected readonly _bodies = new Map<Who, Falling>();
   protected readonly _missiles = new Map<number, ReplayedMissile>();
   /** Written over for each frame */
   protected readonly _moment: Moment = { share: 0, seconds: 0 };
@@ -111,38 +109,56 @@ export class ReplayedFight implements ShownFight {
   protected _fall(onFall: ReplayListener["onFall"]): void {
     this._missiles.clear();
     for (const who of JETS) {
-      const jet = this[who];
-
-      jet.isFiring = false;
       if (!this._fallen[who]) continue;
 
-      onFall(wreckOf(jet, this._groundHeight), who);
-      this._bodies[who].blowOff(jet, this._groundHeight);
-      jet.isSeen = false;
-      this._followBody(who);
+      onFall(wreckOf(this[who], this._groundHeight), who);
+      this._bringDown(who);
     }
+    for (const who of SEATS) this._seat(who).isFiring = false;
+  }
+
+  /** The jet in a seat, and one that nobody sees for a seat that is empty. */
+  protected _seat(who: Who): ShownJet {
+    return jetOf(this, who);
+  }
+
+  /** One is no jet any more, but a body that falls. */
+  protected _bringDown(who: Who): void {
+    const jet = this._seat(who);
+    const body = new Falling("body");
+
+    body.blowOff(jet, this._groundHeight);
+    this._bodies.set(who, body);
+    jet.isFiring = false;
+    jet.isSeen = false;
+    jet.position.copy(body.position);
+    jet.velocity.copy(body.velocity);
   }
 
   /** @hot */
   protected _flyOn(seconds: number): void {
-    for (const who of JETS) {
-      const jet = this[who];
+    for (const who of SEATS) {
+      const jet = this._seat(who);
 
-      if (this._fallen[who]) {
-        this._bodies[who].advance(seconds, this._groundHeight);
-        this._followBody(who);
-      } else {
-        jet.position.addScaledVector(jet.velocity, seconds);
-      }
+      if (!jet.isSeen) continue;
+
+      jet.position.addScaledVector(jet.velocity, seconds);
     }
+    this._sink(seconds);
   }
 
   /**
-   * The picture goes on with what is left of a jet.
+   * The picture goes on with what is left of the jets that are lost.
    * @hot
    */
-  protected _followBody(who: (typeof JETS)[number]): void {
-    this[who].position.copy(this._bodies[who].position);
-    this[who].velocity.copy(this._bodies[who].velocity);
+  protected _sink(seconds: number): void {
+    for (const who of this._bodies.keys()) {
+      const body = this._bodies.get(who)!;
+      const jet = this._seat(who);
+
+      body.advance(seconds, this._groundHeight);
+      jet.position.copy(body.position);
+      jet.velocity.copy(body.velocity);
+    }
   }
 }
