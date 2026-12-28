@@ -87,6 +87,15 @@ const LEAST_AIRSPEED: f32 = 1.0;
 /// Of what the surfaces can do, what the computer counts on to hold a sideslip or to keep
 /// up a roll. The rest is there to end it.
 const COUNTED_ON: f32 = 0.3;
+/// Of what the rudders and nozzles can do, how much a pull may use up while it rolls, how
+/// much a roll may while it pulls, and what is always left to change its angle with.
+const PULLS_IN_A_ROLL: f32 = 0.3;
+const ROLLS_IN_A_PULL: f32 = 0.3;
+const LEAST_SPARED: f32 = 0.1;
+/// Pascals under which no wing lifts anything worth telling.
+const LEAST_LIFTING_PRESSURE: f32 = 1.0;
+/// Radians. Under it there is no telling how far aside it could be held.
+const LEAST_SIDESLIP_HELD: f32 = 0.01;
 
 /// What a pilot holds, as aeronautic's `PilotInput` has it: stick aft, stick right
 /// and right pedal are positive.
@@ -314,18 +323,46 @@ impl Jet {
         // A stick let go holds the path, whichever way up
         let load_factor = up_share + (end - up_share) * controls.pitch.abs();
         let alpha_for = |load_factor: f32| {
-            let lift = load_factor * flow.weight / (flow.pressure * flow.lift_share).max(1.0);
+            let square_meters =
+                |newtons: f32| newtons / (flow.pressure * flow.lift_share).max(LEAST_LIFTING_PRESSURE);
+            let found =
+                |lift: f32| aerodynamics::alpha_for(square_meters(lift), flow.mach, MOST_ALPHA_RADIANS);
 
-            aerodynamics::alpha_for(lift, flow.mach, MOST_ALPHA_RADIANS)
+            // The elevons that hold the nose there cost some of the lift. So it goes by how
+            // much is missing at the angle it has now
+            flow.alpha + found(load_factor * flow.weight) - found(self.steady_lift(flow))
         };
         let bend = |share: f32| share * GRAVITY / flow.speed.max(40.0);
         let path_pitch_rate = bend(flow.lift / flow.weight - up_share);
         let path_yaw_rate = bend(flow.side / flow.weight - right_share);
 
+        // Aside of the wind it wants to swap ends and to roll away, the more the higher its
+        // angle. The computer lets it slip no further than the surfaces can hold
+        let reach = self.reach(flow);
+        let holds = |reach: f32, by_slip: f32| reach / by_slip.abs().max(1.0);
+        let held_sideslip = holds(reach.y, flow.push.slip_turns).max(LEAST_SIDESLIP_HELD);
+        let most_sideslip = (COUNTED_ON * held_sideslip.min(holds(reach.z, flow.push.slip_rolls)))
+            .min(PEDAL_SIDESLIP_RADIANS);
+        let slips_too_far =
+            smooth_step((flow.sideslip.abs() / held_sideslip - COUNTED_ON) / (1.0 - COUNTED_ON));
+
+        // A long jet that rolls while its nose comes up throws that nose aside. And the angle
+        // it rolls about has to follow, or its change becomes sideslip. Without a fin only the
+        // rudders and the nozzles do both. So of rolling and pulling, each waits for the other
+        let [pitch_inertia, yaw_inertia, roll_inertia] = aerodynamics::reference().inertia_square_meters;
+        let thrown = (pitch_inertia - roll_inertia) * flow.mass;
+        let followed = yaw_inertia * flow.mass;
+
         // What is torn answers later, and turns its nose slower
         let agility = airframe.pitch_share();
         let most_pitch_rate = MOST_PITCH_RATE * agility;
-        let towards = |wanted_alpha: f32| path_pitch_rate + ANGLE_GAIN * (wanted_alpha - flow.alpha);
+        // How fast its angle may change while it rolls
+        let spared = PULLS_IN_A_ROLL * reach.y - thrown * (self.roll_rate * path_pitch_rate).abs();
+        let most_change =
+            spared.max(LEAST_SPARED * reach.y) / ((thrown + followed) * self.roll_rate.abs()).max(1.0);
+        let towards = |wanted_alpha: f32| {
+            path_pitch_rate + (ANGLE_GAIN * (wanted_alpha - flow.alpha)).clamp(-most_change, most_change)
+        };
         let limited = towards(alpha_for(load_factor).clamp(LEAST_ALPHA_RADIANS, MOST_ALPHA_RADIANS))
             .clamp(-most_pitch_rate, most_pitch_rate);
         // Too fast for that, the wings would come off: the load is still limited. A plate
@@ -358,13 +395,6 @@ impl Jet {
         let nose_up = (flow.alpha / MOST_ALPHA_RADIANS).clamp(-1.0, 1.0);
         // A roll at a high angle or with a pull needs all of the rudders for itself
         let pedals = controls.yaw * (1.0 - controls.roll.abs() * nose_up.abs().max(controls.pitch.abs()));
-        // Aside of the wind it wants to swap ends and to roll away, the more the higher its
-        // angle. The computer lets it slip no further than the surfaces can hold
-        let reach = self.reach(flow);
-        let holds = |reach: f32, by_slip: f32| reach / by_slip.abs().max(1.0);
-        let held_sideslip = holds(reach.y, flow.push.slip_turns);
-        let most_sideslip = (COUNTED_ON * held_sideslip.min(holds(reach.z, flow.push.slip_rolls)))
-            .min(PEDAL_SIDESLIP_RADIANS);
         let pedalled =
             if controls.is_limiter_off { controls.yaw * FREE_YAW_RATE * flow.stalled } else { 0.0 };
         let yaw_rate = path_yaw_rate
@@ -378,17 +408,12 @@ impl Jet {
             + engines_lean * pushing * ENGINE_ROLL_RATE;
         // The nearer to its angle, the slower it rolls: the rudders have to keep up. Where
         // they do not, the computer stops the roll before the jet swaps ends
-        let slips_too_far =
-            smooth_step((flow.sideslip.abs() / held_sideslip - COUNTED_ON) / (1.0 - COUNTED_ON));
         let held_back = if is_free { 0.0 } else { slips_too_far };
         // Nor faster than the elevons keep up against the air
         let kept_up = reach.z / flow.push.roll_damping.max(1.0);
-        // A long jet that rolls while its nose comes up throws that nose aside, and without
-        // a fin only the rudders and the nozzles hold it
-        let [pitch_inertia, _, roll_inertia] = aerodynamics::reference().inertia_square_meters;
-        let thrown_aside =
-            (pitch_inertia - roll_inertia) * flow.mass * self.pitch_rate.abs().max(pitch_rate.abs());
-        let held_straight = COUNTED_ON * reach.y / thrown_aside.max(1.0);
+        let nose_rate = self.pitch_rate.abs().max(pitch_rate.abs());
+        let change = (self.pitch_rate - path_pitch_rate).abs().max((pitch_rate - path_pitch_rate).abs());
+        let held_straight = ROLLS_IN_A_PULL * reach.y / (thrown * nose_rate + followed * change).max(1.0);
         let most_roll_rate = ROLL_RATE.min(kept_up).min(held_straight)
             * (1.0 - HIGH_ANGLE_ROLL_LOSS * nose_up * nose_up)
             * (1.0 - held_back);
@@ -410,6 +435,24 @@ impl Jet {
         self.steer(wanted, controls.airbrake, flow, seconds);
     }
 
+    /// What the air does to it by itself, with every surface let go.
+    fn turned_by_air(&self, flow: &Flow) -> Vec3 {
+        let inertia = Vec3::from_array(aerodynamics::reference().inertia_square_meters) * flow.mass;
+        let finless = FINLESS_CUBIC_METERS * self.airframe.fin_loss() * flow.pressure * flow.sideslip;
+        let rates = self.turning();
+
+        flow.push.moment * flow.lift_share + Vec3::Y * finless - rates.cross(inertia * rates)
+    }
+
+    /// What it lifts once its elevons only hold its nose where it is. As they move they push
+    /// the wrong way at first, which the computer should not chase.
+    fn steady_lift(&self, flow: &Flow) -> f32 {
+        let holding = (-self.turned_by_air(flow).x / self.reach(flow).x.max(1.0)).clamp(-1.0, 1.0);
+
+        flow.lift
+            + (holding - self.surfaces.pitch) * flow.push.pull_lifts * flow.lift_share * cosf(flow.alpha)
+    }
+
     /// What all the surfaces and the nozzles turn it by, fully deflected, with what is left
     /// of them.
     fn reach(&self, flow: &Flow) -> Vec3 {
@@ -428,10 +471,7 @@ impl Jet {
         let rates = self.turning();
         let inertia = Vec3::from_array(aerodynamics::reference().inertia_square_meters) * flow.mass;
 
-        // What the air does by itself
-        let finless = FINLESS_CUBIC_METERS * self.airframe.fin_loss() * flow.pressure * flow.sideslip;
-        let gyroscopic = rates.cross(inertia * rates);
-        let by_itself = flow.push.moment * flow.lift_share + Vec3::Y * finless - gyroscopic;
+        let by_itself = self.turned_by_air(flow);
 
         // What the surfaces and the nozzles can add
         let reach = self.reach(flow);
@@ -897,6 +937,66 @@ mod tests {
         }
 
         (load, alpha, sideslip)
+    }
+
+    #[test]
+    fn neither_sinks_nor_climbs_in_a_minute_with_the_stick_let_go() {
+        for (height, speed) in [(3000.0, 200.0), (3000.0, 300.0), (3000.0, 400.0), (9000.0, 250.0)] {
+            let mut jet = level(height, speed);
+
+            fly(&mut jet, Controls { throttle: 0.8, ..Controls::default() }, 60.0);
+
+            assert!((jet.position.y - height).abs() < 300.0, "{height} {speed}: {}", jet.position.y);
+        }
+    }
+
+    #[test]
+    fn pulls_its_nine_g_however_fast() {
+        for speed in [250.0, 300.0, 400.0, 550.0] {
+            let mut jet = level(3000.0, speed);
+
+            fly(&mut jet, Controls { throttle: 1.1, pitch: 1.0, ..Controls::default() }, 2.0);
+
+            assert!((8.5..9.5).contains(&jet.load_factor), "{speed}: {}", jet.load_factor);
+        }
+    }
+
+    #[test]
+    fn never_swaps_ends_when_the_stick_goes_from_one_stop_to_another() {
+        let mut random = crate::random::Random::new(9);
+
+        for run in 0..300 {
+            let mut jet = level(3000.0, 150.0 + (run % 6) as f32 * 50.0);
+
+            for _ in 0..40 {
+                let mut hard = || (4.0 * random.share() - 2.0).clamp(-1.0, 1.0);
+                let controls = Controls {
+                    pitch: hard(),
+                    roll: hard(),
+                    yaw: hard(),
+                    throttle: 0.6,
+                    ..Controls::default()
+                };
+
+                for _ in 0..30 {
+                    jet.step(&controls, &CLEAN, STEP);
+
+                    if jet.velocity.length() > 110.0 {
+                        assert!(jet.angle_of_attack_radians.abs() < 0.6, "{run} {controls:?} {jet:?}");
+                        assert!(jet.load_factor.abs() < 11.5, "{run} {controls:?} {jet:?}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn stays_a_jet_where_there_is_no_air() {
+        let mut jet = level(1.0e6, 200.0);
+
+        fly(&mut jet, Controls::default(), 1.0);
+
+        assert!(jet.position.is_finite() && jet.attitude.is_finite(), "{jet:?}");
     }
 
     #[test]

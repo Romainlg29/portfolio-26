@@ -32,6 +32,8 @@ pub struct Push {
     /// What its surfaces add fully deflected: nose up, nose right and right wing down.
     /// Each is given as a size
     pub reach: Vec3,
+    /// What the elevons fully up add to its lift by themselves, newtons: they push down
+    pub pull_lifts: f32,
     /// How far a stick held right turns the nose right by the way
     pub roll_turns_nose: f32,
     /// How hard a roll of a radian a second is held back
@@ -64,6 +66,7 @@ pub fn push(air: &Air, controls: &Controls) -> Push {
             -of(Channel::RollWingUp),
         )
         .max(Vec3::ZERO),
+        pull_lifts: straight * of(Channel::PullUp),
         roll_turns_nose: -of(Channel::RollNoseLeft),
         roll_damping: -row[Channel::RollRateWingUp as usize] * pressure / air.speed_meters_per_second,
         slip_turns: of(Channel::SlipNoseLeft),

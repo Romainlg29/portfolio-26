@@ -5,7 +5,7 @@ version = 4
 [[package]]
 name = "aeronautic-flight-data"
 version = "0.1.0"
-source = "git+https://github.com/Romainlg29/aeronautic?rev=521893299c3381c6320768609bdd1a7bf1b91069#521893299c3381c6320768609bdd1a7bf1b91069"
+source = "git+https://github.com/Romainlg29/aeronautic?rev=fa3144505baf3bc6971359bb753c37bd8b3f600c#fa3144505baf3bc6971359bb753c37bd8b3f600c"
 
 [[package]]
 name = "android_system_properties"
