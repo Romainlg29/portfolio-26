@@ -33,6 +33,7 @@ const dogfight = {
   ask: (wish: Wish) => asked.push(wish),
   goOn: vi.fn<() => void>(),
   combat: { downed: 2 },
+  flights: { last: { key: "last" } },
 } as unknown as Dogfight;
 
 const read = (isCompact: boolean): Board =>
@@ -123,6 +124,21 @@ describe("the dogfight's menu on a screen of the jet", () => {
     expectToFitAnywhere();
   });
 
+  it("offers another fight and the recording once one is over", () => {
+    useDogfight.setState({
+      mode: "training",
+      stage: "debrief",
+      result: { score: "won", ending: "shotDown", rating: null } as never,
+      lastWish: { type: "train", skill: "ace" },
+    });
+    expect(
+      read(false).groups.flatMap(({ keys }) => keys.map(({ id }) => id)),
+    ).toEqual(["again", "watch-flown", "back"]);
+    expectToFitAnywhere();
+  });
+});
+
+describe("a key of the dogfight's menu", () => {
   it("does what its keys say, and nothing for one that is gone", () => {
     pressKey(dogfight, "ask-ace");
     pressKey(dogfight, "go-on");

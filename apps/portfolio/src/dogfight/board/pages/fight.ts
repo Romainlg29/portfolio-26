@@ -18,8 +18,8 @@ const isWaiting = (): boolean => {
   );
 };
 
-/** What is waited for, or who the visitor is. */
-const statusLine = (): string => {
+/** What is waited for, or who the visitor is where there is room for it. */
+const statusLine = (isCompact: boolean): string | null => {
   const { isOnline, queue, inviteCode, pilot } = useDogfight.getState();
 
   if (useEmbed.getState().held !== null) {
@@ -32,6 +32,7 @@ const statusLine = (): string => {
   if (isOnline === false) {
     return "Calling the server for fights against people.";
   }
+  if (isCompact) return null;
   if (!pilot) return "One jet against another, with what you hung on yours.";
 
   const { callsign, rating, wins, draws, losses } = pilot;
@@ -111,10 +112,11 @@ const readAlert = (): string | null => {
 /** Every fight there is, over what is waited for. */
 export const readFight: ReadPage = ({ dogfight, isCompact }) => {
   const { battle } = useBattle.getState();
+  const status = statusLine(isCompact);
 
   return {
     lines: [
-      statusLine(),
+      ...(status === null ? [] : [status]),
       ...(battle === "bvr" && !isCompact && !isWaiting() ? [ABOUT_BVR] : []),
       ...(needsHomeScreen() && !isWaiting()
         ? ["Add this page to your Home Screen to hide the browser bars."]

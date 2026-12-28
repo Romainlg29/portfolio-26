@@ -68,8 +68,8 @@ const useStandings = (): void => {
   }, [isOpen]);
 };
 
-const useFlown = (dogfight: Dogfight): void => {
-  const flown = useJustFlown(dogfight);
+const useFlown = (): void => {
+  const flown = useJustFlown();
 
   useEffect(() => useBoard.setState({ flown }), [flown]);
 };
@@ -78,5 +78,5 @@ const useFlown = (dogfight: Dogfight): void => {
 export const useBoardData = (dogfight: Dogfight): void => {
   useFlightList(dogfight);
   useStandings();
-  useFlown(dogfight);
+  useFlown();
 };

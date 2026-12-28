@@ -1,4 +1,5 @@
 import type { Dogfight } from "../../combat/Dogfight";
+import type { ListedFlight } from "../../flights/flight";
 import { isPlayground, useDogfight, type Wish } from "../../combat/useDogfight";
 import {
   describeDowned,
@@ -31,8 +32,14 @@ const againKeys = (
         },
       ];
 
+/** The recording of what has just ended. A trained fight is kept here. */
+const readFlown = ({ flights }: Dogfight): ListedFlight | null =>
+  useDogfight.getState().mode === "training"
+    ? flights.last
+    : useBoard.getState().flown;
+
 const watchKeys = (dogfight: Dogfight): readonly LiveKey[] => {
-  const { flown } = useBoard.getState();
+  const flown = readFlown(dogfight);
 
   if (!flown) return [];
 
@@ -52,7 +59,7 @@ export const readDebrief: ReadPage = ({ dogfight }) => {
   const state = useDogfight.getState();
   const { result, lastWish, mode } = state;
   const isAlone = isPlayground(state);
-  const { flown } = useBoard.getState();
+  const flown = readFlown(dogfight);
   const { failed } = useFlightReplay.getState();
   const back: LiveKey = {
     id: "back",

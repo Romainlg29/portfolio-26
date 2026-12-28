@@ -40,7 +40,7 @@ type BoardState = {
   list: FlightList;
   /** Null until the server tells of them, or for good where it does not */
   standings: readonly Standing[] | null;
-  /** The recording of the fight that has just ended */
+  /** The recording of the fight against somebody that has just ended */
   flown: ListedFlight | null;
 };
 
