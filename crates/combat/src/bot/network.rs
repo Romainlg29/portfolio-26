@@ -5,15 +5,21 @@
 //! The first layers, the encoder, read each contact of what it is told by itself. Of all
 //! that they make of them it takes the most, place by place, and the others read that
 //! beside what it is told of itself. So it takes any number of contacts, in any order.
+//!
+//! After the first of the other layers comes the memory, a GRU: numbers that it keeps from
+//! one choice to the next, so that it knows of what it sees no more. The second layer
+//! reads them beside what the first one made.
 use super::neural::{CONTACTS, FEATURES, HEADS, LOGITS, OWN};
-use libm::tanhf;
+use libm::{expf, tanhf};
 use std::fmt;
 
 /// What a model file begins with.
 const MARK: &[u8; 4] = b"PLT1";
 /// Which observations go in and which choices come out. It goes up whenever either means
 /// something else, and a model of another one is not flown.
-pub const INTERFACE: u32 = 2;
+pub const INTERFACE: u32 = 3;
+/// The numbers that the memory of a pilot holds.
+pub const MEMORY: usize = 64;
 /// More than any model of this shape would have.
 const MOST_WIDTH: usize = 1024;
 const MOST_LAYERS: usize = 8;
@@ -27,12 +33,26 @@ pub struct Layer {
     pub biases: Vec<f32>,
 }
 
+/// A GRU. Both read what comes in, and after it what is remembered.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Memory {
+    /// How much of each number is taken anew, and after those how much of what is
+    /// remembered the candidate gets to see
+    pub gates: Layer,
+    /// What may take the place of what is remembered
+    pub candidate: Layer,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Network {
     /// What reads each contact
     pub encoder: Vec<Layer>,
     /// What reads the own numbers, and after them the most of each of the encoder's
     pub layers: Vec<Layer>,
+    /// Between the first and the second of them, or none, as a critic has
+    pub memory: Option<Memory>,
+    /// It chooses also while the other one is far off, and not the ace's habits
+    pub flies_beyond_sight: bool,
     /// The `RULES` that it was trained by
     pub rules: String,
 }
@@ -68,6 +88,30 @@ impl Layer {
     }
 }
 
+impl Memory {
+    fn take_in(&self, input: &[f32], remembered: &mut Vec<f32>) {
+        let size = self.candidate.outputs;
+        remembered.resize(size, 0.0);
+        let mut joined = input.to_vec();
+        joined.extend_from_slice(remembered);
+        let mut gates = Vec::new();
+        self.gates.apply(&joined, &mut gates);
+        gates.iter_mut().for_each(|gate| *gate = 1.0 / (1.0 + expf(-*gate)));
+        let (taken, seen) = gates.split_at(size);
+
+        for (number, seen) in joined[input.len()..].iter_mut().zip(seen) {
+            *number *= seen;
+        }
+
+        let mut candidate = Vec::new();
+        self.candidate.apply(&joined, &mut candidate);
+
+        for ((number, candidate), taken) in remembered.iter_mut().zip(candidate).zip(taken) {
+            *number += taken * (tanhf(candidate) - *number);
+        }
+    }
+}
+
 impl Network {
     /// What the encoder makes of the contacts: the most of each of its numbers, and -1
     /// where there is nobody.
@@ -93,8 +137,9 @@ impl Network {
         most
     }
 
-    /// The last layer's numbers, as they are.
-    pub fn forward(&self, input: &[f32]) -> Vec<f32> {
+    /// The last layer's numbers, as they are. `remembered` is what the memory holds, and
+    /// is empty before the first choice.
+    pub fn forward(&self, input: &[f32], remembered: &mut Vec<f32>) -> Vec<f32> {
         let (own, contacts) = input.split_at(OWN);
         let mut value = own.to_vec();
         value.extend(self.pooled(contacts));
@@ -108,6 +153,13 @@ impl Network {
             }
 
             std::mem::swap(&mut value, &mut next);
+
+            if place == 0
+                && let Some(memory) = &self.memory
+            {
+                memory.take_in(&value, remembered);
+                value.extend_from_slice(remembered);
+            }
         }
 
         value
@@ -121,6 +173,9 @@ impl Network {
         [OWN, CONTACTS, FEATURES].into_iter().for_each(|size| word(size as u32));
         word(HEADS.len() as u32);
         HEADS.iter().for_each(|head| word(*head as u32));
+        word(u32::from(self.flies_beyond_sight));
+        word(self.memory.as_ref().map_or(0, |memory| memory.candidate.outputs as u32));
+
         for layers in [&self.encoder, &self.layers] {
             word(layers.len() as u32);
             layers.iter().for_each(|layer| word(layer.outputs as u32));
@@ -129,7 +184,9 @@ impl Network {
         rules.iter_mut().zip(self.rules.bytes()).for_each(|(to, from)| *to = from);
         bytes.extend_from_slice(&rules);
 
-        for layer in self.encoder.iter().chain(&self.layers) {
+        let memory = self.memory.iter().flat_map(|memory| [&memory.gates, &memory.candidate]);
+
+        for layer in self.encoder.iter().chain(memory).chain(&self.layers) {
             for value in layer.weights.iter().chain(&layer.biases) {
                 bytes.extend_from_slice(&value.to_le_bytes());
             }
@@ -154,24 +211,42 @@ impl Network {
             }
         }
 
+        let flies_beyond_sight = read_word(&mut rest)? != 0;
+        let memory = read_word(&mut rest)?;
+
+        if memory > MOST_WIDTH {
+            return Err(ModelError::NotAModel);
+        }
+
         let encoder = read_widths(&mut rest)?;
         let widths = read_widths(&mut rest)?;
 
-        if widths.last() != Some(&LOGITS) {
+        if widths.last() != Some(&LOGITS) || (memory > 0 && widths.len() < 2) {
             return Err(ModelError::NotAModel);
         }
 
         let (rules, mut rest) = rest.split_at_checked(16).ok_or(ModelError::NotAModel)?;
         let rules = String::from_utf8_lossy(rules).trim_end_matches('\0').to_owned();
         let pooled = encoder.last().copied().unwrap_or_default();
-        let encoder = read_layers(&mut rest, FEATURES, &encoder)?;
-        let layers = read_layers(&mut rest, OWN + pooled, &widths)?;
+        let encoder = read_layers(&mut rest, FEATURES, &encoder, 0)?;
+        let memory = (memory > 0)
+            .then(|| {
+                let inputs = widths[0] + memory;
+
+                Ok(Memory {
+                    gates: read_layer(&mut rest, inputs, 2 * memory)?,
+                    candidate: read_layer(&mut rest, inputs, memory)?,
+                })
+            })
+            .transpose()?;
+        let remembered = memory.as_ref().map_or(0, |memory| memory.candidate.outputs);
+        let layers = read_layers(&mut rest, OWN + pooled, &widths, remembered)?;
 
         if !rest.is_empty() {
             return Err(ModelError::NotAModel);
         }
 
-        Ok(Self { encoder, layers, rules })
+        Ok(Self { encoder, layers, memory, flies_beyond_sight, rules })
     }
 }
 
@@ -192,13 +267,29 @@ fn read_widths(rest: &mut &[u8]) -> Result<Vec<usize>, ModelError> {
     Ok(widths)
 }
 
-fn read_layers(rest: &mut &[u8], mut inputs: usize, widths: &[usize]) -> Result<Vec<Layer>, ModelError> {
+fn read_layer(rest: &mut &[u8], inputs: usize, outputs: usize) -> Result<Layer, ModelError> {
+    let weights = read_numbers(rest, inputs * outputs)?;
+    let biases = read_numbers(rest, outputs)?;
+
+    Ok(Layer { inputs, outputs, weights, biases })
+}
+
+/// The second of them reads so many numbers more, which are remembered.
+fn read_layers(
+    rest: &mut &[u8],
+    mut inputs: usize,
+    widths: &[usize],
+    remembered: usize,
+) -> Result<Vec<Layer>, ModelError> {
     widths
         .iter()
-        .map(|&outputs| {
-            let weights = read_numbers(rest, inputs * outputs)?;
-            let biases = read_numbers(rest, outputs)?;
-            let layer = Layer { inputs, outputs, weights, biases };
+        .enumerate()
+        .map(|(place, &outputs)| {
+            if place == 1 {
+                inputs += remembered;
+            }
+
+            let layer = read_layer(rest, inputs, outputs)?;
             inputs = outputs;
 
             Ok(layer)
@@ -235,7 +326,9 @@ mod tests {
 
         Network {
             encoder: vec![layer(FEATURES, 4)],
-            layers: vec![layer(OWN + 4, 8), layer(8, LOGITS)],
+            layers: vec![layer(OWN + 4, 8), layer(8 + 3, LOGITS)],
+            memory: Some(Memory { gates: layer(8 + 3, 6), candidate: layer(8 + 3, 3) }),
+            flies_beyond_sight: true,
             rules: "abc".into(),
         }
     }
@@ -271,17 +364,39 @@ mod tests {
         let network = Network {
             encoder: vec![layer(FEATURES, 1, &[(1, 0, 1.0)])],
             layers: vec![layer(OWN + 1, 2, &[(0, 0, 2.0), (OWN, 1, 3.0)])],
+            memory: None,
+            flies_beyond_sight: false,
             rules: String::new(),
         };
+        let run = |input: &[f32]| network.forward(input, &mut Vec::new());
         let mut input = vec![0.0; OWN + 3 * FEATURES];
         input[0] = 1.0;
-        assert_eq!(network.forward(&input), [2.5, -2.5], "nobody is there, which counts as -1");
+        assert_eq!(run(&input), [2.5, -2.5], "nobody is there, which counts as -1");
 
         for (place, number) in [(0, -0.5), (1, 1.0), (2, 9.0)] {
             input[OWN + place * FEATURES] = f32::from(place < 2);
             input[OWN + place * FEATURES + 1] = number;
         }
 
-        assert_eq!(network.forward(&input), [2.5, 0.5 + 3.0 * tanhf(1.5)]);
+        assert_eq!(run(&input), [2.5, 0.5 + 3.0 * tanhf(1.5)]);
+    }
+
+    #[test]
+    fn keeps_what_it_takes_in() {
+        let blank = |inputs: usize, outputs: usize| Layer {
+            inputs,
+            outputs,
+            weights: vec![0.0; inputs * outputs],
+            biases: vec![0.0; outputs],
+        };
+        // Half anew each time, of a candidate that is what comes in
+        let mut candidate = blank(2, 1);
+        candidate.weights[0] = 1.0;
+        let memory = Memory { gates: blank(2, 2), candidate };
+        let mut remembered = Vec::new();
+        memory.take_in(&[1.0], &mut remembered);
+        assert_eq!(remembered, [0.5 * tanhf(1.0)]);
+        memory.take_in(&[0.0], &mut remembered);
+        assert_eq!(remembered, [0.25 * tanhf(1.0)]);
     }
 }

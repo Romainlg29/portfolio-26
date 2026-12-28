@@ -8,8 +8,8 @@
 //! contact by the same layers and takes the most of each, so that it takes any number of
 //! them, in any order: a duel and a fight of eight are the same to it.
 //!
-//! Beyond sight it does not choose yet, and flies as the ace does: in training it never
-//! learned to break away from a missile that it cannot see.
+//! It keeps a memory from one choice to the next. Whether it also chooses while the other
+//! one is beyond sight, or flies as the ace does until then, is for its model to say.
 use super::network::Network;
 use super::{Bot, Move, Skill, target};
 use crate::airframe::SYSTEMS;
@@ -97,6 +97,8 @@ impl Choice {
 pub(super) struct Mind {
     /// Nobody, while it is trained and told what to choose
     network: Option<Arc<Network>>,
+    /// What the network's memory holds
+    memory: Vec<f32>,
     choice: Choice,
     steps_to_choice: u32,
     /// The choice is new, so that whom it goes for is still to be done
@@ -111,6 +113,7 @@ impl Mind {
     pub(super) fn new(network: Option<Arc<Network>>) -> Self {
         Self {
             network,
+            memory: Vec::new(),
             choice: Choice::default(),
             steps_to_choice: 0,
             is_fresh: false,
@@ -118,6 +121,13 @@ impl Mind {
             seconds_since_seen: 0.0,
             seconds_since_launch: 60.0,
         }
+    }
+
+    /// Whether the other one is so far off that the ace's habits fly. One that is told
+    /// what to choose, or whose network says so, chooses there too.
+    pub(super) fn leaves_to_the_ace(&self, view: &View, battle: Battle) -> bool {
+        self.network.as_ref().is_some_and(|network| !network.flies_beyond_sight)
+            && is_beyond_sight(view, battle)
     }
 
     pub(super) fn remember(&mut self, view: &View) {
@@ -175,7 +185,7 @@ impl Mind {
 
 /// Whether the other one is still so far off that the trained pilot leaves the flying to
 /// the ace's habits.
-pub(super) fn is_beyond_sight(view: &View, battle: Battle) -> bool {
+fn is_beyond_sight(view: &View, battle: Battle) -> bool {
     let meters = match &view.foe {
         Some(foe) => Some(foe.motion.position.distance(view.you.motion.position)),
         None => view.target_track().and_then(|track| track.range_meters),
@@ -462,7 +472,7 @@ impl Bot {
     pub fn observe(&self, fight: &Fight) -> Option<[f32; OBSERVATIONS]> {
         let mind = self.mind.as_ref()?;
         let view = fight.view(self.side);
-        let is_its_own = view.phase == PhaseName::Live && !is_beyond_sight(&view, fight.battle());
+        let is_its_own = view.phase == PhaseName::Live && !mind.leaves_to_the_ace(&view, fight.battle());
 
         (is_its_own && mind.steps_to_choice == 0).then(|| self.tell(mind, &view, fight))
     }
@@ -654,7 +664,8 @@ impl Bot {
         if mind.steps_to_choice == 0
             && let Some(network) = &mind.network
         {
-            let logits = network.forward(&self.tell(&mind, view, fight));
+            let told = self.tell(&mind, view, fight);
+            let logits = network.forward(&told, &mut mind.memory);
             mind.choice = Choice::draw(&logits, &mut self.random);
             mind.steps_to_choice = STEPS_BETWEEN_CHOICES;
             mind.is_fresh = true;
@@ -730,7 +741,7 @@ impl Bot {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bot::network::Layer;
+    use crate::bot::network::{Layer, Memory};
     use crate::fight::Entrant;
     use crate::loadout::Loadout;
 
@@ -769,17 +780,40 @@ mod tests {
         assert_eq!((friends, foes), (1, 2));
     }
 
-    #[test]
-    fn leaves_the_flying_beyond_sight_to_the_ace() {
-        let mut fight = Fight::of(Battle::Bvr, Default::default(), 1);
-        let mut bot = Bot::guided(Side::One, 1);
-        let mut other = Bot::new(Side::Two, Skill::Rookie, 2);
+    /// A network that chooses by nothing.
+    fn blank(flies_beyond_sight: bool) -> Arc<Network> {
+        let blank = |inputs: usize, outputs| Layer {
+            inputs,
+            outputs,
+            weights: vec![0.0; inputs * outputs],
+            biases: vec![0.0; outputs],
+        };
 
-        for _ in 0..60 * 20 {
-            bot.act(&mut fight);
-            other.act(&mut fight);
-            fight.step();
-            assert_eq!(bot.observe(&fight), None);
+        Arc::new(Network {
+            encoder: vec![blank(FEATURES, 4)],
+            layers: vec![blank(OWN + 4, 8), blank(8 + 3, LOGITS)],
+            memory: Some(Memory { gates: blank(8 + 3, 6), candidate: blank(8 + 3, 3) }),
+            flies_beyond_sight,
+            rules: String::new(),
+        })
+    }
+
+    #[test]
+    fn leaves_the_flying_beyond_sight_to_the_ace_if_its_network_says_so() {
+        for (flies_beyond_sight, chooses) in [(false, false), (true, true)] {
+            let mut fight = Fight::of(Battle::Bvr, Default::default(), 1);
+            let mut bot = Bot::new(Side::One, Skill::Ai, 1).with_network(blank(flies_beyond_sight));
+            let mut other = Bot::new(Side::Two, Skill::Rookie, 2);
+            let mut has_chosen = false;
+
+            for _ in 0..60 * 20 {
+                bot.act(&mut fight);
+                other.act(&mut fight);
+                fight.step();
+                has_chosen |= bot.observe(&fight).is_some();
+            }
+
+            assert_eq!(has_chosen, chooses);
         }
     }
 
@@ -815,17 +849,7 @@ mod tests {
 
     #[test]
     fn flies_by_its_network_the_same_way_from_the_same_seed() {
-        let blank = |inputs: usize, outputs| Layer {
-            inputs,
-            outputs,
-            weights: vec![0.0; inputs * outputs],
-            biases: vec![0.0; outputs],
-        };
-        let network = Arc::new(Network {
-            encoder: vec![blank(FEATURES, 4)],
-            layers: vec![blank(OWN + 4, LOGITS)],
-            rules: String::new(),
-        });
+        let network = blank(false);
         let play = || {
             let mut fight = Fight::new(Default::default(), 5).in_wind();
             let mut bot = Bot::new(Side::One, Skill::Ai, 7).with_network(network.clone());

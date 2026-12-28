@@ -19,7 +19,7 @@ mod network;
 mod neural;
 mod target;
 
-pub use network::{INTERFACE, Layer, ModelError, Network};
+pub use network::{INTERFACE, Layer, MEMORY, Memory, ModelError, Network};
 pub use neural::{CONTACTS, Choice, FEATURES, HEADS, LOGITS, OBSERVATIONS, OWN, STEPS_BETWEEN_CHOICES};
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -307,7 +307,7 @@ impl Bot {
         if let Some(mind) = &mut self.mind {
             mind.remember(&view);
 
-            if !neural::is_beyond_sight(&view, fight.battle()) {
+            if !mind.leaves_to_the_ace(&view, fight.battle()) {
                 return self.fly_by_choice(&view, fight);
             }
         }
