@@ -3,6 +3,7 @@ import { hasBoard } from "@/jet/cockpit/boardOnScreen";
 import type { Point } from "@/jet/cockpit/CockpitAim";
 import { type MouseEvent, type PointerEvent, useMemo } from "react";
 import type { Dogfight } from "../combat/Dogfight";
+import type { HeadLook } from "../combat/HeadLook";
 import type { SeatHand } from "../seat/SeatHand";
 import { isFlying, useDogfight } from "../combat/useDogfight";
 import { commandsOn } from "../input/bindings";
@@ -36,6 +37,25 @@ const isNear = ({ x, y }: Point, other: Point): boolean =>
 const isSpare = (hand: SeatHand): boolean =>
   !hand.hasPressed &&
   commandsOn(useControls.getState().bindings, "Mouse0").length === 0;
+
+/** Turns the head as a finger, or a mouse, has moved by some pixels. */
+export const pullLook = (
+  head: Pick<HeadLook, "drag">,
+  { right, down }: { right: number; down: number },
+  isMouse = false,
+): void => {
+  const { isLookUpInverted, isLookAsideInverted, mouseSpeed } =
+    useControls.getState();
+  const share = isMouse ? MOUSE_SHARE * mouseSpeed : 1;
+  // A finger pulls the picture along, and a mouse goes where to look
+  const isPullingAside = isMouse === isLookAsideInverted;
+  const isPullingUp = isMouse === isLookUpInverted;
+
+  head.drag(
+    right * share * (isPullingAside ? 1 : -1),
+    down * share * (isPullingUp ? -1 : 1),
+  );
+};
 
 /** What a pointer does to a menu that is on the screen. */
 const createBoardTouch = (hand: SeatHand) => {
@@ -139,17 +159,10 @@ export const createLookHandlers = ({
       // It never rests: the foe would be lost from sight at once
       if (isTaken && combat.head.isOnFoe) return;
 
-      const { isLookUpInverted, isLookAsideInverted, mouseSpeed } =
-        useControls.getState();
-      const isMouse = event.pointerType === "mouse";
-      const share = isMouse ? MOUSE_SHARE * mouseSpeed : 1;
-      // A finger pulls the picture along, and a mouse goes where to look
-      const isPullingAside = isMouse === isLookAsideInverted;
-      const isPullingUp = isMouse === isLookUpInverted;
-
-      combat.head.drag(
-        x * share * (isPullingAside ? 1 : -1),
-        y * share * (isPullingUp ? -1 : 1),
+      pullLook(
+        combat.head,
+        { right: x, down: y },
+        event.pointerType === "mouse",
       );
     },
     onPointerUp: (event) => {

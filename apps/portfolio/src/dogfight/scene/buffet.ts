@@ -9,6 +9,24 @@ import {
   wholenessOf,
 } from "../combat/parts";
 
+/** The air breaks away from the wing before it stalls, and shakes the jet. */
+const SHAKES_FROM_RADIANS = 0.3;
+const SHAKES_FULLY_RADIANS = 0.42;
+
+/**
+ * How near the wing is to its stall, from 0 to 1, once it shakes.
+ * @hot
+ */
+export const stallShareOf = (angleOfAttackRadians: number): number =>
+  Math.min(
+    Math.max(
+      (angleOfAttackRadians - SHAKES_FROM_RADIANS) /
+        (SHAKES_FULLY_RADIANS - SHAKES_FROM_RADIANS),
+      0,
+    ),
+    1,
+  );
+
 /** How much each spoils the flow of air once it is gone. */
 const TORN_PARTS: readonly (readonly [Part, number])[] = [
   ["leftWing", 1],

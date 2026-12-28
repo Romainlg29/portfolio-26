@@ -2,9 +2,13 @@ import { type FC, useCallback, useState } from "react";
 import { FullscreenKey } from "@/shell/FullscreenKey";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
+import { canTick, canVibrate, isVibrationOn } from "../haptics/vibration";
+import { useControls } from "../input/useControls";
 import { type Helmet, useHelmet } from "../hud/useHelmet";
 import { pressSeatKey } from "../seat/seatKeys";
+import { TouchPicture } from "./TouchPicture";
 import { usePress } from "./usePress";
+import { useTouchKeys } from "./useTouchKeys";
 
 type HelmetKeyProps = {
   setting: "seeThrough" | "nightView" | "helmetMarks";
@@ -32,16 +36,74 @@ type JetKeyProps = {
   dogfight: Dogfight;
   action: "toggleLimiter" | "switchRadar" | "switchWeapon";
   name: string;
+  isOn?: boolean;
 };
 
-const JetKey: FC<JetKeyProps> = ({ dogfight, action, name }) => {
+const JetKey: FC<JetKeyProps> = ({ dogfight, action, name, isOn }) => {
   const press = usePress(
     useCallback(() => dogfight.combat.act(action), [dogfight, action]),
   );
 
   return (
-    <button type="button" className="touch-drawer-key" {...press}>
+    <button
+      type="button"
+      className="touch-drawer-key"
+      aria-pressed={isOn}
+      {...press}
+    >
       {name}
+    </button>
+  );
+};
+
+/** The keys that say how the jet is set, and change it. */
+const JetKeys: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
+  const isRadarOn = useTouchKeys((keys) => keys.isRadarOn);
+  const isLimiterOff = useTouchKeys((keys) => keys.isLimiterOff);
+  const isRadarMissile = useTouchKeys(
+    ({ weapon }) => weapon === "aam_long_range",
+  );
+
+  return (
+    <>
+      <JetKey
+        dogfight={dogfight}
+        action="switchWeapon"
+        name={isRadarMissile ? "Radar missile" : "Heat missile"}
+      />
+      <JetKey
+        dogfight={dogfight}
+        action="switchRadar"
+        name="Radar"
+        isOn={isRadarOn}
+      />
+      <JetKey
+        dogfight={dogfight}
+        action="toggleLimiter"
+        name="Limiter"
+        isOn={!isLimiterOff}
+      />
+    </>
+  );
+};
+
+/** Only where the phone can: there is no saying so of the others. */
+const VibrationKey: FC = () => {
+  const isOn = useControls((controls) => isVibrationOn(controls.isVibrationOn));
+  const press = usePress(
+    useCallback(() => useControls.setState({ isVibrationOn: !isOn }), [isOn]),
+  );
+
+  if (!canVibrate() && !canTick()) return null;
+
+  return (
+    <button
+      type="button"
+      className="touch-drawer-key"
+      aria-pressed={isOn}
+      {...press}
+    >
+      Vibration
     </button>
   );
 };
@@ -60,20 +122,30 @@ export const MoreDrawer: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
     <div className="touch-more">
       <button
         type="button"
-        className="touch-drawer-key"
+        className="touch-more-key"
+        aria-label={isOpen ? "Close" : "More"}
         aria-expanded={isOpen}
         {...flip}
       >
-        {isOpen ? "Close" : "More"}
+        <span className="touch-face">
+          <TouchPicture name={isOpen ? "close" : "more"} />
+        </span>
       </button>
       {isOpen ? (
         <div className="touch-drawer">
-          <HelmetKey setting="seeThrough" state="isSeeThrough" name="DAS" />
-          <HelmetKey setting="nightView" state="isNightView" name="Night" />
+          <JetKeys dogfight={dogfight} />
+          <HelmetKey
+            setting="seeThrough"
+            state="isSeeThrough"
+            name="See through"
+          />
+          <HelmetKey
+            setting="nightView"
+            state="isNightView"
+            name="Night view"
+          />
           <HelmetKey setting="helmetMarks" state="isMarking" name="Marks" />
-          <JetKey dogfight={dogfight} action="switchRadar" name="Radar" />
-          <JetKey dogfight={dogfight} action="switchWeapon" name="Weapon" />
-          <JetKey dogfight={dogfight} action="toggleLimiter" name="Limiter" />
+          <VibrationKey />
           <FullscreenKey className="touch-drawer-key" />
           <button type="button" className="touch-drawer-key" onClick={openMenu}>
             Menu

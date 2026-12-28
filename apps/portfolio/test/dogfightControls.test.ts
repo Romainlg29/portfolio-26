@@ -148,6 +148,7 @@ describe("the kept controls", () => {
       mouseSpeed: 1,
       isLookUpInverted: true,
       isLookAsideInverted: false,
+      isVibrationOn: null,
     });
   });
 

@@ -1,6 +1,6 @@
 import { type PerspectiveCamera, Quaternion, Vector3 } from "three";
 import type { Combat } from "../combat/Combat";
-import { buffetOf, roughnessOf } from "./buffet";
+import { buffetOf, roughnessOf, stallShareOf } from "./buffet";
 import { Jolt } from "./Jolt";
 
 /** The pilot's eye, in the jet's frame. */
@@ -17,9 +17,6 @@ export const wholeDegrees = (aspect: number): number =>
 const SINK_METERS = 0.006;
 const MOST_SINK_METERS = 0.045;
 const SINKS_SECONDS = 0.25;
-/** The air breaks away from the wing before it stalls, and shakes the jet. */
-const SHAKES_FROM_RADIANS = 0.3;
-const SHAKES_FULLY_RADIANS = 0.42;
 const SHAKE_METERS = 0.006;
 const GUN_SHAKE_METERS = 0.0025;
 /** How fast the eyes go to what they lean in to, a second. */
@@ -116,11 +113,8 @@ export class PilotCamera {
     const { own, isGunFiring, shown, view } = this._combat;
     const { airframe, damage } = shown.own;
     const speed = Math.min(own.velocity.length() / TORN_SHAKES_FULLY_SPEED, 1);
-    const stall =
-      (own.angleOfAttackRadians - SHAKES_FROM_RADIANS) /
-      (SHAKES_FULLY_RADIANS - SHAKES_FROM_RADIANS);
     const meters =
-      Math.min(Math.max(stall, 0), 1) * SHAKE_METERS +
+      stallShareOf(own.angleOfAttackRadians) * SHAKE_METERS +
       Number(isGunFiring) * GUN_SHAKE_METERS +
       buffetOf(airframe, damage) * speed * speed * TORN_SHAKE_METERS +
       roughnessOf(airframe, damage) *
