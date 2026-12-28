@@ -33,6 +33,7 @@ const createPage = () => {
   vi.stubGlobal("WheelEvent", { DOM_DELTA_PIXEL: 0 });
   vi.stubGlobal("addEventListener", listen);
   vi.stubGlobal("Element", vi.fn());
+  vi.stubGlobal("document", { activeElement: null, hasFocus: () => true });
 
   return (type: string, event: object): void =>
     listeners.get(type)!({

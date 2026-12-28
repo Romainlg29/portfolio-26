@@ -8,6 +8,7 @@ import {
   pressMade,
 } from "./bindings";
 import { canTakeMouse, isMouseTaken } from "./MouseLook";
+import { takeKeys } from "./takeKeys";
 import { turnOf } from "./turnOf";
 import {
   type Action,
@@ -197,6 +198,8 @@ export class Keyboard implements InputDevice {
     const modifier = modifierOf(code);
 
     this._isControlDown = ctrlKey;
+    // A Tab pressed just before the command key would take the keys elsewhere
+    if (code === "Tab" && isMouseTaken()) event.preventDefault();
     // Alt alone would go to the browser's own menu
     if (modifier !== null && isUsed(modifier)) event.preventDefault();
     if (repeat) {
@@ -218,6 +221,8 @@ export class Keyboard implements InputDevice {
 
     // Some buttons would scroll, or go back a page
     event.preventDefault();
+    // That also stops a click from doing what it always does for the keys
+    takeKeys();
     // The click that gives the mouse to the picture does no more than that
     if (canTakeMouse() && !isMouseTaken()) return;
     if (event.button === 0 && this._isHandBusy()) return;

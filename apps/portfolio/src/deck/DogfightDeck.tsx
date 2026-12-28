@@ -41,7 +41,16 @@ const Frame: FC = () => {
   useEffect(() => {
     document.documentElement.dataset.deck = view;
     // Its keys are its own once it is what one looks at
-    if (isShown) frame.current?.focus();
+    if (!isShown) return;
+
+    // The frame's window, for the frame itself may have the focus without it
+    const giveKeys = (): void => frame.current?.contentWindow?.focus();
+
+    giveKeys();
+    // Back from another app, the browser may give them to the hangar
+    addEventListener("focus", giveKeys);
+
+    return () => removeEventListener("focus", giveKeys);
   }, [view, isShown]);
 
   useEffect(() => () => void delete document.documentElement.dataset.deck, []);
