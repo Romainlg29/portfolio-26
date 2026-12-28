@@ -21,7 +21,7 @@ const FOOT = { name: 24, whole: 38 } as const;
 const LEAST_PICTURE = 28;
 const BAR = { share: 0.7, height: 5 } as const;
 /** A note that would be smaller than this is left out. */
-const LEAST_NOTE = 8.5;
+const LEAST_NOTE = 6.4;
 
 type Words = { x: number; y: number; width: number; align: "left" | "center" };
 
