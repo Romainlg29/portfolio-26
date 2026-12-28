@@ -16,6 +16,10 @@ const KNOB_PIXELS = 200;
 /** On a picture this small a finger first brings a screen near. */
 const SMALL_PIXELS = 700;
 const LEANT_IN = 2.3;
+/** Then the screen's top is this far down the picture, and its foot so much
+ * farther: what is under the thumbs stays clear of it. */
+const TOP_SHARE = 0.14;
+const SCREEN_SHARE = 0.62;
 
 /** What is pulled, and does not answer to a press. */
 const PULLED = new Set(["throttle", "handle"]);
@@ -55,6 +59,11 @@ export class SeatHand {
   /** Whether it has something, so that no click does anything else. */
   get isBusy(): boolean {
     return this._held !== null;
+  }
+
+  /** Whether a screen was brought near, to read it. */
+  get isLeantIn(): boolean {
+    return this._head.zoom > 1;
   }
 
   /** Whether the last click was for the cockpit, and not for the head. */
@@ -184,7 +193,7 @@ export class SeatHand {
       if (!PULLED.has(control.kind)) press(control.id);
     } else if (point) {
       if (isFinger && this._isSmall() && this._head.zoom === 1) {
-        this._leanInTo(place);
+        this._leanInTo(place, point);
       } else this._aim?.pressScreen(point);
     }
   }
@@ -196,7 +205,7 @@ export class SeatHand {
 
   /** Sits back from a screen that was brought near. */
   leanOut(): void {
-    this._head.zoom = 1;
+    this._head.leanOut();
   }
 
   /** Lets go of it, and does nothing. */
@@ -225,12 +234,16 @@ export class SeatHand {
     return Math.min(width, height) < SMALL_PIXELS;
   }
 
-  protected _leanInTo({ x, y }: Point): void {
+  /** Turns to where the finger is aside, and has the screen high enough. */
+  protected _leanInTo({ x, y }: Point, { down }: ScreenPoint): void {
     const { size, tangents } = this._aim!;
+    const shownAt = TOP_SHARE + down * SCREEN_SHARE;
 
     this._head.leanInTo({
       rightRadians: Math.atan(((x / size.width) * 2 - 1) * tangents.across),
-      upRadians: Math.atan((1 - (y / size.height) * 2) * tangents.up),
+      upRadians:
+        Math.atan((1 - (y / size.height) * 2) * tangents.up) -
+        Math.atan(((1 - shownAt * 2) * tangents.up) / LEANT_IN),
       zoom: LEANT_IN,
     });
   }

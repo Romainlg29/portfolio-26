@@ -737,6 +737,37 @@ a {
   padding: 0 10px;
 }
 
+/* A screen that was brought near is there to be read. The stick brings the
+   rest back as soon as it is flown with, and a warning is never faint */
+[data-leaning="in"] .visor {
+  opacity: 0.2;
+}
+
+[data-leaning] .touch-ring {
+  opacity: 0;
+}
+
+@media (orientation: landscape) {
+  [data-leaning] .touch-keys {
+    bottom: max(8px, env(safe-area-inset-bottom));
+    grid-template-columns: repeat(7, 50px);
+    grid-auto-rows: 50px;
+    gap: 5px;
+  }
+
+  [data-leaning] .touch-key {
+    font-size: 11px;
+  }
+
+  [data-leaning] .touch-key[data-action="toggleLimiter"] {
+    grid-column: auto;
+  }
+
+  [data-leaning] .touch-key[data-action="gun"] {
+    grid-column: 6 / 8;
+  }
+}
+
 @media (orientation: portrait) {
   .touch-lever {
     top: 58%;
