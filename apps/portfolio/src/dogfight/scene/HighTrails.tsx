@@ -8,7 +8,7 @@ import { useQuality } from "@/quality";
 import type { InFull, Theatre } from "../replay/Theatre";
 import { isInVr } from "../vr/useVr";
 import { useAirLight } from "./AirLight";
-import { amounts } from "./amounts";
+import { amountsOf } from "./amounts";
 import { AT_ONCE } from "./frames";
 
 const EXHAUSTS = ["FX_Exhaust_L", "FX_Exhaust_R"] as const;
@@ -35,7 +35,7 @@ export const HighTrails: FC<HighTrailsProps> = ({
 }) => {
   const { tier } = useQuality();
   const airLight = useAirLight();
-  const { contrails: quality } = amounts[tier];
+  const { contrails: quality } = amountsOf(tier);
   const trails = useRef<Trails>(null);
 
   // What was flown before a cut is another flight

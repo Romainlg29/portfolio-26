@@ -29,6 +29,8 @@ const RENDER_ORDER = 0.4;
 /** Tiles have north where the page has up, and up where it has south. */
 const FROM_TILES = new Matrix4().makeRotationX(-Math.PI / 2);
 const ANISOTROPY = 8;
+/** So much coarser is a land that is not to be fine. */
+const COARSER = 2;
 
 type Tile = Mesh<BufferGeometry, GroundMaterial>;
 
@@ -61,6 +63,9 @@ const createFadingTile = ({ geometry, material }: Tile): Mesh => {
   return mesh;
 };
 
+/** What of the land may be left out while it is drawn. */
+export type LandDetail = { isFineLand: boolean; hasBuildings: boolean };
+
 /** A square picture that is drawn beside the page's own. */
 export type SecondView = { camera: Camera; pixels: number };
 
@@ -91,6 +96,7 @@ export class Ground extends Object3D {
   protected readonly _arena = new Group();
   protected readonly _textures: Texture[];
   protected readonly _frame: Partial<TilesetFrame> = { atmosphere: null };
+  protected readonly _coarsestPixels: number;
   protected _isReady = false;
   protected _second: SecondView | null = null;
 
@@ -102,6 +108,7 @@ export class Ground extends Object3D {
     onFailure,
   }: GroundOptions) {
     super();
+    this._coarsestPixels = coarsestPixels;
 
     const { near, far } = heights;
     const farShadow = castShadows(far, SUN_DIRECTION, null);
@@ -181,6 +188,14 @@ export class Ground extends Object3D {
     });
 
     return tiles[0] ? createFadingTile(tiles[0]) : null;
+  }
+
+  /** Has it be coarser, and bare, for a device that has no time for more. */
+  fit({ isFineLand, hasBuildings }: LandDetail): void {
+    this._tileset.errorTargetPixels = isFineLand
+      ? this._coarsestPixels
+      : this._coarsestPixels * COARSER;
+    if (this._buildings) this._buildings.visible = hasBuildings;
   }
 
   /** Has it be fine for a second camera too, or for none any more. */

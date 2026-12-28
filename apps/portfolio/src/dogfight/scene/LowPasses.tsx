@@ -5,7 +5,7 @@ import { useQuality } from "@/quality";
 import type { Dogfight } from "../combat/Dogfight";
 import type { Theatre } from "../replay/Theatre";
 import { isInVr } from "../vr/useVr";
-import { amounts } from "./amounts";
+import { amountsOf } from "./amounts";
 import { AT_ONCE } from "./frames";
 import type { Particles } from "./Particles";
 import { SeaSkimming } from "./SeaSkimming";
@@ -23,7 +23,7 @@ export const LowPasses: FC<LowPassesProps> = ({
   particles,
 }) => {
   const { tier } = useQuality();
-  const { skimming: amount } = amounts[tier];
+  const { skimming: amount } = amountsOf(tier);
   const sea = useInstance(
     () =>
       new SeaSkimming(particles, (x, z) => rules.groundHeight(x, z), amount),

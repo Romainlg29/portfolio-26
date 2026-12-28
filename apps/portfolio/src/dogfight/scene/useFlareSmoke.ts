@@ -2,7 +2,7 @@ import type { Flight } from "@aeronautic/core";
 import { useInstance } from "@aeronautic/core/react";
 import type { QualityTier } from "@/quality";
 import type { Theatre } from "../replay/Theatre";
-import { amounts } from "./amounts";
+import { amountsOf } from "./amounts";
 import { FlareSmoke } from "./FlareSmoke";
 import { useSmokeClearing } from "./useSmokeClearing";
 
@@ -13,7 +13,7 @@ export const useFlareSmoke = (
   theatre: Theatre,
 ): FlareSmoke => {
   const smoke = useInstance(
-    () => new FlareSmoke(amounts[tier].flareSmoke, flight),
+    () => new FlareSmoke(amountsOf(tier).flareSmoke, flight),
     [tier, flight],
     (made) => made.free(),
   );

@@ -4,7 +4,7 @@ import type { QualityTier } from "@/quality";
 import type { ShownFight, ShownMissile } from "../combat/ShownFight";
 import type { Theatre } from "../replay/Theatre";
 import { createFlight, writeAir } from "./airspeed";
-import { amounts } from "./amounts";
+import { amountsOf } from "./amounts";
 import { MissileBodies } from "./MissileBodies";
 import { MissileMotors } from "./MissileMotors";
 import { MissileTrails } from "./MissileTrails";
@@ -16,7 +16,7 @@ const createMissiles = (tier: QualityTier, shapes: StoreShapes) => {
   const air = createFlight();
   const bodies = new MissileBodies(shapes);
   const motors = new MissileMotors(tier, air);
-  const trails = new MissileTrails(amounts[tier].missileSmoke, air);
+  const trails = new MissileTrails(amountsOf(tier).missileSmoke, air);
 
   group.add(bodies, motors, trails, trails.mesh);
 
