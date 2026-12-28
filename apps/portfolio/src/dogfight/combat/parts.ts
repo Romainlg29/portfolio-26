@@ -20,7 +20,7 @@ export const WHOLE: Airframe = [1, 1, 1, 1, 1];
 export const SYSTEMS = [
   "leftElevon",
   "rightElevon",
-  "fin",
+  "rudders",
   "leftTank",
   "rightTank",
   "bodyTank",

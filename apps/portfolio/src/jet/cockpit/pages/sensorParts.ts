@@ -53,11 +53,12 @@ export const paintExercise = (
 
 /** The radar's own button, on the screen as on the console. */
 export const radarTile = (): Tile => {
-  const value = isRadarOn() ? "ON" : "STBY";
+  const isBroken = flyingSeat()?.readRadar() === "broken";
+  const value = isBroken ? "FAIL" : isRadarOn() ? "ON" : "STBY";
 
   return {
     id: "radar-power",
-    spoken: `Radar, ${isRadarOn() ? "on" : "standby"}${isOnWheels() ? ": weight on wheels, radiate inhibited" : ""}`,
+    spoken: `Radar, ${isBroken ? "broken" : isRadarOn() ? "on" : "standby"}${isOnWheels() ? ": weight on wheels, radiate inhibited" : ""}`,
     box: { ...SIDE, height: 38 },
     text: "RADAR",
     value,

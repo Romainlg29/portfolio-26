@@ -7,7 +7,13 @@ import { useTouchKeys } from "./useTouchKeys";
 type TouchProps = { dogfight: Dogfight };
 
 type ActionKeyProps = TouchProps & {
-  action: "launch" | "releaseDecoy" | "releaseChaff" | "lookAtFoe" | "lock";
+  action:
+    | "launch"
+    | "releaseDecoy"
+    | "releaseChaff"
+    | "putOutFire"
+    | "lookAtFoe"
+    | "lock";
 } & Pick<
     ComponentProps<typeof TouchKey>,
     "label" | "picture" | "state" | "count" | "isOn" | "progress"
@@ -97,6 +103,22 @@ export const ChaffKey: FC<TouchProps> = ({ dogfight }) => {
       picture="chaff"
       state={stateOf(count)}
       count={count}
+    />
+  );
+};
+
+/** Only there while an engine burns. It takes the engine with the fire. */
+export const FireKey: FC<TouchProps> = ({ dogfight }) => {
+  const isBurning = useTouchKeys((keys) => keys.isEngineBurning);
+
+  if (!isBurning) return null;
+
+  return (
+    <ActionKey
+      dogfight={dogfight}
+      action="putOutFire"
+      label="Put out the engine fire"
+      picture="flame"
     />
   );
 };

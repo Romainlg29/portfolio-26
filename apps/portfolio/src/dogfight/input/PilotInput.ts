@@ -8,6 +8,7 @@ export type JetAction =
   | "launch"
   | "releaseDecoy"
   | "releaseChaff"
+  | "putOutFire"
   | "switchWeapon"
   | "lookAtFoe"
   | "lock"

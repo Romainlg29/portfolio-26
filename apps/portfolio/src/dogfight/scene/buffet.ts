@@ -36,7 +36,7 @@ const TORN_PARTS: readonly (readonly [Part, number])[] = [
 const TORN_SYSTEMS: readonly (readonly [System, number])[] = [
   ["leftElevon", 0.5],
   ["rightElevon", 0.5],
-  ["fin", 0.5],
+  ["rudders", 0.5],
 ];
 
 /**

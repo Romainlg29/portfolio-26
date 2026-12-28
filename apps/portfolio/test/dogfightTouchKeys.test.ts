@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { NO_DAMAGE } from "@/dogfight/combat/parts";
 import { isMeantTap } from "@/dogfight/input/meantTap";
 import { FULL_THROTTLE } from "@/dogfight/input/PilotInput";
 import {
@@ -84,6 +85,7 @@ describe("what the keys show", () => {
           rounds: 180,
           decoys: 48,
           chaff: 0,
+          damage: NO_DAMAGE,
           lock: 1,
           lockOn: null,
           launchRefusal: null,
@@ -108,6 +110,16 @@ describe("what the keys show", () => {
       missile: "waiting",
       gun: "waiting",
     });
+  });
+
+  it("has the key for a fire only while an engine burns", () => {
+    const burning = (...fires: number[]) =>
+      read({ damage: { ...NO_DAMAGE, fires } }).isEngineBurning;
+
+    expect(burning(0, 0, 0)).toBe(false);
+    expect(burning(0, 0.6, 0)).toBe(true);
+    // The body's tanks have no such handle
+    expect(burning(0, 0, 1)).toBe(false);
   });
 
   it("says what has run out before all else", () => {

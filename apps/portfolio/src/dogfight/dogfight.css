@@ -603,6 +603,20 @@ a {
   --up: 178px;
 }
 
+.touch-key[data-action="putOutFire"] {
+  --right: 191px;
+  --up: 209px;
+}
+
+.touch-key[data-action="putOutFire"] .touch-face {
+  color: #0b0d0f;
+  background: rgb(5 6 7 / 70%);
+}
+
+.touch-key[data-action="putOutFire"] .touch-face::before {
+  background: var(--threat);
+}
+
 /* Cut at the corners, as the mirrors and the screens' tiles are */
 .touch-face,
 .touch-grip {

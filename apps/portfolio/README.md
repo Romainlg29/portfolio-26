@@ -668,6 +668,16 @@ README has the protocol.
 - Nothing says what was hit, on either jet. The pilot has how the jet flies, a jolt
   (`Jolt`), the buffet of what is torn (`buffet.ts`), a rough engine, and the cockpit's
   own cautions (`cautions.ts`, with the tones of `Annunciator`).
+- What is wrong is drawn as well: `conditionOf` makes of the server's word how each part
+  of the jet is, and `jetPlan.ts` has the jet from above for both that show it, the systems
+  page and the helmet (`paintCondition`, only once something is broken). Weak is filled,
+  lost is a dashed red edge, and red is on fire.
+- A burning engine is put out by hand, and is gone with its fire: a key (`putOutFire`), a
+  touch key that is only there meanwhile, the tile on the systems page, or the engine's own
+  switch. The tab of that page is red until then.
+- A radar that lost some of its range draws a dashed line where it ends, and says `FAIL`
+  once it is broken. Without avionics the jet's cameras are gone, and the helmet's
+  see-through and thermal views with them (`setCameras`). Its night view is its own.
 - The scene draws a `ShownFight`, and does not know whether it is on. `Theatre`
   gives it the fight, or once a jet was lost `Replay`: the last nine seconds as
   `Recording` kept them, with the same smoke and fire set off again, slower round

@@ -42,6 +42,7 @@ export type SeatAction =
   | "nextWeapon"
   | "releaseFlares"
   | "releaseChaff"
+  | "putOutFire"
   | "switchRadar"
   | "toggleLimiter"
   | "giveUp"
@@ -52,6 +53,22 @@ export type FlightCaution = Readonly<{
   word: string;
   level: "warning" | "caution";
 }>;
+
+/** What a picture of the jet has apart. */
+export type JetPart =
+  | "nose"
+  | "body"
+  | "leftWing"
+  | "rightWing"
+  | "leftRudder"
+  | "rightRudder"
+  | "leftEngine"
+  | "rightEngine";
+
+/** Weak still does some of its work, and lost none: it stopped or is not there. */
+export type Condition = "whole" | "weak" | "lost" | "burning";
+
+export type JetCondition = Readonly<Record<JetPart, Condition>>;
 
 /**
  * What the cockpit is told while it flies. Whoever flies the jet gives it: the
@@ -69,6 +86,8 @@ export type FlyingSeat = {
   readLockedId: () => string | null;
   /** How far off the nose the radar sees, each way */
   readRadarReach: () => number;
+  /** How far it sees, metres. 0 where that is not known */
+  readRadarRange: () => number;
   readArms: () => Readonly<Arms>;
   readRadar: () => RadarMode;
   act: (action: SeatAction) => void;
@@ -92,6 +111,8 @@ export type FlyingSeat = {
   readSecondsToTurnBack: () => number | null;
   /** What the sensors aboard warn of, the most urgent first */
   readCautions: () => readonly FlightCaution[];
+  /** How each part of the jet is */
+  readCondition: () => JetCondition;
 };
 
 /** Nose up two degrees, as the jet stands on its gear. */

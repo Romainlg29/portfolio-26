@@ -287,6 +287,7 @@ describe("the helmet", () => {
 
     resetHelmet();
     expect(useHelmet.getState()).toEqual({
+      hasCameras: true,
       isMarking: true,
       isSeeThrough: false,
       isNightView: false,

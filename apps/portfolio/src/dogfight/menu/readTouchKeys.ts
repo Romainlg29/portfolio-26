@@ -1,4 +1,5 @@
 import { isFireHeld } from "../combat/isFireHeld";
+import { isEngineBurning } from "../hud/conditionOf";
 import type { View } from "../net/messages";
 
 /** What a key says of what it fires. */
@@ -24,6 +25,7 @@ export type TouchKeys = Readonly<{
   lockProgress: number;
   isOnFoe: boolean;
   isRadarOn: boolean;
+  isEngineBurning: boolean;
   isLimiterOff: boolean;
   throttlePercent: number;
 }>;
@@ -37,6 +39,7 @@ type Read = {
       | "rounds"
       | "decoys"
       | "chaff"
+      | "damage"
       | "lock"
       | "lockOn"
       | "launchRefusal"
@@ -77,6 +80,7 @@ export const readTouchKeys = ({
     isOnFoe,
     isRadarOn:
       sensors.radar.mode === "search" || sensors.radar.mode === "track",
+    isEngineBurning: isEngineBurning(you),
     isLimiterOff,
     throttlePercent: Math.round(throttle * 100),
   };

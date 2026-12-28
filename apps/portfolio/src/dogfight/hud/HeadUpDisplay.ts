@@ -8,13 +8,14 @@ import { Flicker } from "./Flicker";
 import { HoldSign } from "./HoldSign";
 import { COLUMN_ROWS, columnEdge, tapeY } from "./layout";
 import { paintCautions } from "./paintCautions";
+import { paintCondition } from "./paintCondition";
 import { paintFight } from "./paintFight";
 import { paintFlight } from "./paintFlight";
 import { paintMissileView } from "./paintMissileView";
 import { readSituation } from "./readSituation";
 import { Scope, type Visor } from "./Scope";
 import { Strain } from "./Strain";
-import { resetHelmet, useHelmet } from "./useHelmet";
+import { resetHelmet, setCameras, useHelmet } from "./useHelmet";
 
 /** Thin lines are as sharp at this, and a phone has three times as many. */
 const MOST_PIXEL_RATIO = 2;
@@ -113,6 +114,7 @@ export class HeadUpDisplay {
     if (!this._worn) strain.paint(scope);
     if (strain.isBlind) return;
     this._flicker.advance(seconds);
+    setCameras(systemOf(view.you.damage, "avionics") > 0);
     if (!this._isCalm) {
       scope.context.globalAlpha = this._flicker.strengthOf(
         systemOf(view.you.damage, "avionics"),
@@ -149,6 +151,7 @@ export class HeadUpDisplay {
       isCalm,
     });
     paintCautions(scope, view, isCalm);
+    paintCondition(scope, view, isCalm);
     this._paintModes(scope);
   }
 

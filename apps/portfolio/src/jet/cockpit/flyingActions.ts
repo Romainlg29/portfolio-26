@@ -68,6 +68,20 @@ export const followLimiter = (): void => {
   }
 };
 
+/** Shuts the engine that burns, for its fire to go out. */
+export const putOutFire = (seat: FlyingSeat): void => {
+  seat.act("putOutFire");
+  say("Engine shut down, fire out");
+};
+
+/** The switch of an engine only does something once it burns. */
+const shutEngine =
+  (engine: "leftEngine" | "rightEngine", name: string) =>
+  (seat: FlyingSeat): void => {
+    if (seat.readCondition()[engine] === "burning") putOutFire(seat);
+    else say(`${name}: the jet minds it in flight`);
+  };
+
 /** What each of the helmet's views is called when it is set. */
 export const HELMET_VIEWS: Readonly<Record<HelmetSetting, string>> = {
   seeThrough: "See through",
@@ -82,8 +96,17 @@ export const toggleHelmetView = (setting: HelmetSetting): void => {
 
   if (!seat) return;
 
+  const wasOn = seat.readHelmet()[setting];
+
   seat.act(setting);
-  say(`${HELMET_VIEWS[setting]} ${seat.readHelmet()[setting] ? "on" : "off"}`);
+
+  const isNowOn = seat.readHelmet()[setting];
+
+  say(
+    isNowOn === wasOn
+      ? `${HELMET_VIEWS[setting]}: no picture`
+      : `${HELMET_VIEWS[setting]} ${isNowOn ? "on" : "off"}`,
+  );
 };
 
 const FLYING: ReadonlyMap<ControlId, (seat: FlyingSeat) => void> = new Map([
@@ -111,6 +134,8 @@ const FLYING: ReadonlyMap<ControlId, (seat: FlyingSeat) => void> = new Map([
     "air-brake",
     (seat) => say(`Air brake ${seat.toggleBrake() ? "out" : "in"}`),
   ],
+  ["first-engine", shutEngine("leftEngine", "Engine 1")],
+  ["second-engine", shutEngine("rightEngine", "Engine 2")],
   ["eject", pressHandle],
 ]);
 
