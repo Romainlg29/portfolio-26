@@ -8,7 +8,7 @@ use combat::battle::Battle;
 use combat::bot::{Bot, Skill};
 use combat::drone::Drone;
 use combat::fight::{Ending, Event, Fight, Side};
-use combat::ground::Ground;
+use combat::ground::{Ground, MAP_METERS, Square};
 use combat::jet::{Burden, Controls, Jet, Surfaces};
 use combat::loadout::{Loadout, LoadoutRequest};
 use combat::recording::Recording;
@@ -224,12 +224,34 @@ extern "C" fn text() -> *mut u8 {
     with_page(|page| page.text.as_mut_ptr())
 }
 
-/// Where the heights of the ground are for good: the arena's own, or those round it.
-#[unsafe(no_mangle)]
-extern "C" fn ground_heights(is_near: bool) -> *const i16 {
+/// The fine heights about the middle, or those of all the island.
+fn ground_square(is_near: bool) -> &'static Square {
     let [near, far] = Ground::get().squares();
 
-    if is_near { near.as_ptr() } else { far.as_ptr() }
+    if is_near { near } else { far }
+}
+
+/// Where the heights of a square are for good.
+#[unsafe(no_mangle)]
+extern "C" fn ground_heights(is_near: bool) -> *const i16 {
+    ground_square(is_near).heights.as_ptr()
+}
+
+/// How many cells a square has a side.
+#[unsafe(no_mangle)]
+extern "C" fn ground_cells(is_near: bool) -> usize {
+    ground_square(is_near).cells
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn ground_cell_meters(is_near: bool) -> f32 {
+    ground_square(is_near).cell_meters
+}
+
+/// How far from the middle the map goes.
+#[unsafe(no_mangle)]
+extern "C" fn map_meters() -> f32 {
+    MAP_METERS
 }
 
 /// Metres over the sea of the ground at a place, and 0 where the sea is.

@@ -62,7 +62,7 @@ fn heading(own: &Motion) -> Vec3 {
     own.velocity.with_y(0.0).normalize_or(Vec3::NEG_Z)
 }
 
-/// Turns towards the middle of the arena, which keeps all of the circle within it.
+/// Turns towards the middle of the map, which keeps all of the circle on it.
 fn circle_from(own: &Motion) -> Circle {
     let right = heading(own).cross(Vec3::Y);
     let turn = if right.dot(own.position) > 0.0 { -1.0 } else { 1.0 };
@@ -100,7 +100,7 @@ fn fly(own: &Motion, Circle { center, turn }: Circle) -> Controls {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fight::STEPS_PER_SECOND;
+    use crate::fight::{ARENA_METERS, STEPS_PER_SECOND};
     use crate::jet::Jet;
     use crate::loadout::Loadout;
     use glam::Quat;
@@ -109,9 +109,9 @@ mod tests {
     const WATCHED_SECONDS: u32 = 360;
 
     #[test]
-    fn circles_slow_and_level_within_the_arena_from_wherever_it_comes_in() {
+    fn circles_slow_and_level_over_the_island_from_wherever_it_comes_in() {
         // Where the pilot is, and which way they fly, in quarter turns: the target
-        // comes in ahead of that, and as far from the middle as one can
+        // comes in ahead of that, over the sea, low in the mountains, and by the map's end
         let starts = [
             (Vec3::new(0.0, 4_500.0, 0.0), 0),
             (Vec3::new(0.0, 2_000.0, -6_000.0), 0),
@@ -119,6 +119,9 @@ mod tests {
             (Vec3::new(-7_000.0, 4_000.0, 3_000.0), 2),
             (Vec3::new(4_000.0, 3_000.0, 6_000.0), 3),
             (Vec3::new(-10_000.0, 5_000.0, 0.0), 1),
+            (Vec3::new(18_000.0, 2_700.0, -8_000.0), 0),
+            (Vec3::new(40_000.0, 2_500.0, 20_000.0), 3),
+            (Vec3::new(ARENA_METERS - 500.0, 4_000.0, 0.0), 3),
         ];
 
         for (position, quarters) in starts {
@@ -147,7 +150,7 @@ mod tests {
 
                 let jet = fight.combatants[1].jet;
                 let from_middle = jet.position.with_y(0.0).length();
-                assert!(from_middle < 11_000.0, "{from_middle} m out, from {position}");
+                assert!(from_middle < ARENA_METERS, "{from_middle} m out, from {position}");
 
                 if flown > SETTLES_WITHIN_SECONDS * STEPS_PER_SECOND {
                     let (height, speed) = (jet.position.y, jet.velocity.length());

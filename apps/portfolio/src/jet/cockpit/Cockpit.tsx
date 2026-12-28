@@ -17,6 +17,7 @@ import type { CockpitScreen } from "./screens";
 import { SensorGlass } from "./SensorGlass";
 import { useActiveControl } from "./useActiveControl";
 import { useCockpit } from "./useCockpit";
+import { useCompass } from "./useCompass";
 import { useDrives } from "./useDrives";
 import { useInfraredGlass } from "./useInfraredGlass";
 import { useLivePage } from "./useLivePage";
@@ -112,6 +113,7 @@ const useInstruments = (
   useBrightness([wide.material, small.material]);
   useCockpitLights();
   useDrives(rig);
+  useCompass(rig);
   useActiveControl(rig, isSeated);
 
   return { wide, small };

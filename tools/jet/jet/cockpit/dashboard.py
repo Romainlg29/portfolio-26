@@ -4,10 +4,11 @@ standby pod below and the glare shield running forward to the windscreen."""
 import numpy as np
 from mathutils import Matrix
 
-from . import layout
+from .. import rig
+from . import layout, legends
 from .fittings import corner_places, screws, stitches
 from .part import Part
-from .solids import basis, box, grid, lathe, loft, mirror_x, prism, round_rectangle
+from .solids import Solid, basis, box, grid, lathe, loft, mirror_x, prism, round_rectangle
 
 BEZEL = 0.012
 STANDBY_SIZE = (0.104, 0.078)
@@ -15,7 +16,7 @@ STANDBY_LIFT = 0.0075
 POD_DEPTH = 0.004
 
 
-def add(part, detail):
+def add(part, root, detail):
     _bezel(part, detail)
     _hood(part, detail)
     _shoulders(part, detail)
@@ -23,7 +24,7 @@ def add(part, detail):
     _pod(part, detail)
     _glare_shield(part, detail)
     _tracker(part, detail)
-    _compass(part, detail)
+    _compass(part, root, detail)
 
 
 # --- Screens --------------------------------------------------------------------
@@ -393,47 +394,70 @@ def _tracker(part, detail):
 
 COMPASS_AT = (0.215, 4.500)
 COMPASS_WINDOW = (0.040, 0.021)
+# How far the card's axis is behind its window
+COMPASS_DEPTH = 0.0222
 
 
-def _compass(part, detail):
-    """The standby compass, on a foot of its own on the shield."""
+def _compass(part, root, detail):
+    """The heading repeater, on a foot of its own on the shield."""
     if detail.is_far:
         return
     x, y = COMPASS_AT
     z = float(shield_z(x, y))
     towards = np.array(layout.EYE) - (x, y, z + 0.03)
     level = np.array([towards[0], towards[1], 0]) / np.hypot(*towards[:2])
+    # Its frame's Z looks at the pilot; the housing narrows behind
     face = basis((x, y, z + 0.0285), np.cross((0, 0, 1), level), (0, 0, 1))
     steps = detail.pick(4, 1, 1)
-    # Its frame's Z looks at the pilot; the housing narrows behind
+    width, height = COMPASS_WINDOW
     rings = [
-        _at_height(round_rectangle(width, height, radius, steps, (0, lift)), at)
-        for width, height, radius, lift, at in (
-            (0.036, 0.026, 0.010, -0.004, -0.046),
+        _at_height(round_rectangle(across, up, radius, steps, (0, lift)), at)
+        for across, up, radius, lift, at in (
+            (0.036, 0.028, 0.010, -0.003, -0.047),
             (0.050, 0.038, 0.012, -0.001, -0.034),
             (0.056, 0.042, 0.010, 0.000, -0.004),
             (0.054, 0.040, 0.009, 0.000, 0.000),
+            # And back in through the window
+            (width, height, 0.003, 0.000, -0.0015),
+            (width + 0.002, height, 0.003, 0.000, -0.020),
         )
     ]
-    part.add(loft(rings).at(face), "Cockpit_MetalDark")
+    part.add(loft(rings, cap_end=False).at(face), "Cockpit_MetalDark")
     foot = prism(round_rectangle(0.044, 0.052, 0.008, steps), 0.012, 0.003, detail.fine_bevel, bottom=-0.010)
     turned = basis((x, y, z), np.cross((0, 0, 1), level), -level)
     part.add(foot.at(turned @ Matrix.Translation((0, 0.020, 0))), "Cockpit_Interior")
-    width, height = COMPASS_WINDOW
-    # The card is a drum: its window bulges with it
-    across = np.linspace(-width / 2, width / 2, detail.pick(9, 3, 1))
-    bulge = 0.0004 + 0.0030 * (1 - (across / (width / 2)) ** 2)
-    card = np.stack(
-        [np.column_stack([across, np.full_like(across, up), bulge]) for up in (height / 2, -height / 2)]
-    )
-    part.add(grid(card).planar().at(face), "Panel_Black", "compass")
+    # The line the heading is read at
+    line = [(-0.0004, -height / 2), (0.0004, -height / 2), (0.0004, height / 2), (-0.0004, height / 2)]
+    lubber = Solid(np.column_stack([line, np.full(4, -0.0012)]), [(0, 1, 2, 3)]).planar()
+    part.add(lubber.at(face), "Panel_Black", "amber")
     if detail.is_hero:
-        rim = round_rectangle(width + 0.007, height + 0.007, 0.004, 3)
-        rings = [
-            _at_height(rim * share, lift)
-            for share, lift in ((1.0, -0.001), (1.0, 0.0026), (0.96, 0.0034), (0.86, 0.0030), (0.85, 0.0))
-        ]
-        frame = grid(np.stack(rings), closed=True)
-        frame.faces = [face_[::-1] for face_ in frame.faces]
-        part.add(frame.at(face), "Metal_Steel")
-        screws(part, face, [(a * 0.0240, b * 0.0165, 0.0) for a in (-1, 1) for b in (-1, 1)], detail, 0.0020)
+        screws(part, face, [(a * 0.0235, b * 0.0160, 0.0) for a in (-1, 1) for b in (-1, 1)], detail, 0.0020)
+    _compass_card(root, face @ Matrix.Translation((0, 0, -COMPASS_DEPTH)), detail)
+
+
+def _compass_card(root, axis, detail):
+    """A drum about its frame's Y. The control's value is the heading: north
+    looks at the pilot at rest, and the drum turns against the aircraft."""
+    x_axis, up, towards = (axis.col[i].xyz for i in range(3))
+    node = rig.control(
+        "Compass_C",
+        axis.translation,
+        -up,
+        (0, 360),
+        "compass",
+        "clockwise from above",
+        root,
+        up=towards,
+    )
+    middle = legends.COMPASS_MIDDLE
+    degrees = np.linspace(middle - 180, middle + 180, detail.pick(37, 19, 19))
+    angle, radius = np.radians(degrees), legends.COMPASS_RADIUS
+    rows = legends.COMPASS_HEIGHT / 2 * np.array([1, -1])
+    drum = np.stack(
+        [np.column_stack([np.sin(angle), np.full_like(angle, row / radius), np.cos(angle)]) * radius for row in rows]
+    )
+    laid_flat = np.radians(degrees - middle) * radius
+    uv = np.stack([np.column_stack([laid_flat, np.full_like(laid_flat, row)]) for row in rows])
+    card = Part()
+    card.add(grid(drum, uv=uv).at(axis), "Button_Plastic", "compass")
+    card.finish("CKPT_Compass_Card_C", node)

@@ -1,29 +1,42 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { type FC, useRef } from "react";
+import { type FC, useEffect, useRef } from "react";
+import { useQuality } from "@/quality";
 import { useInstance } from "@aeronautic/core/react";
-import { AT_ONCE } from "./frames";
 import { isInVr } from "../vr/useVr";
+import { amounts } from "./amounts";
+import { Extras } from "./Extras";
+import { AT_ONCE } from "./frames";
 import { PictureScale } from "./PictureScale";
+import { tellExtras } from "./useExtras";
 
 /**
- * Draws coarser where the device falls behind. The visor is a canvas of its
- * own, and what is written there stays sharp.
+ * Leaves out the extras where the device falls behind, and only once they are
+ * gone draws coarser. The visor is a canvas of its own, and what is written
+ * there stays sharp.
  */
 export const KeepsUp: FC<{ finest: number }> = ({ finest }) => {
   const setDpr = useThree((state) => state.setDpr);
+  const { hasGlassEffects } = amounts[useQuality().tier];
   const picture = useInstance(() => new PictureScale(), []);
+  const extras = useInstance(() => new Extras(), []);
   const last = useRef(0);
+
+  useEffect(() => () => tellExtras(false), []);
 
   useFrame(() => {
     // A headset has a picture of its own, and this one is not seen
     if (isInVr()) return;
 
     const now = performance.now();
+    const passed = last.current > 0 ? now - last.current : 0;
 
-    if (last.current > 0 && picture.add(now - last.current)) {
-      setDpr(finest * picture.scale);
-    }
     last.current = now;
+    if (passed === 0) return;
+
+    if (hasGlassEffects && extras.add(passed, picture.scale === 1)) {
+      tellExtras(extras.isOn);
+    }
+    if (!extras.isOn && picture.add(passed)) setDpr(finest * picture.scale);
   }, AT_ONCE);
 
   return null;

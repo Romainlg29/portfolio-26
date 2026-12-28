@@ -3,7 +3,7 @@
 use crate::airframe::{Airframe, Part, Strike};
 use crate::arms::Arms;
 use crate::battle::{Battle, Terms};
-use crate::ground::Ground;
+use crate::ground::{Ground, MAP_METERS};
 use crate::gun::{self, Round};
 use crate::jet::{Controls, Jet};
 use crate::loadout::{Hardpoint, Loadout, MissileKind, Station};
@@ -24,8 +24,8 @@ mod range;
 pub const STEPS_PER_SECOND: u32 = 60;
 pub const STEP_SECONDS: f32 = 1.0 / STEPS_PER_SECOND as f32;
 
-/// How far from the middle the arena of a dogfight reaches, and how high any does.
-pub const ARENA_METERS: f32 = 12_000.0;
+/// How far from the middle any arena reaches: all of the island.
+pub const ARENA_METERS: f32 = MAP_METERS;
 /// How long a jet may stay outside.
 pub const MOST_SECONDS_OUTSIDE: f32 = 30.0;
 /// How long a page may take to load before the fight begins without it.

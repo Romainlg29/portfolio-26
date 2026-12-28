@@ -68,8 +68,9 @@ to show from `loadFactor`.
   and its drag, until its wing goes.
 - **Flares and chaff:** 48 of each to a jet, one of each at most every 0.4 s.
 - **Gun:** 180 rounds, 28 a second, which take their time: aim ahead.
-- **The ground:** the Gulf of Porto, in Corsica (`ground.rs`), a height every 50 m in the
-  arena and every 200 m round it. Jets, missiles and rounds end in it, and no sensor or
+- **The ground:** all of Corsica (`ground.rs`), a height every 50 m about the Gulf of Porto,
+  where jets meet, and every 100 m elsewhere. The map ends 120 km from there, for every
+  battle (`MAP_METERS`). Jets, missiles and rounds end in it, and no sensor or
   missile sees through it: a ridge breaks a lock. `../tools/ground` makes `combat/ground`.
 
 ## Two battles
@@ -80,7 +81,6 @@ to show from `loadFactor`.
 | ------------------------- | -------------------- | -------------------------- |
 | Between the jets at first | 11 km                | 80 km                      |
 | Height and speed at first | 4,500 m, 260 m/s     | 9,000 m, 300 m/s           |
-| Arena, from its middle    | 12 km                | 60 km                      |
 | At most                   | 5 minutes            | 10 minutes                 |
 | Fire                      | Held until the merge | Free from the start        |
 
@@ -341,6 +341,12 @@ A Compose service from this repository with `crates/server/compose.yaml`, and a 
 on service `combat`, port 8080, with HTTPS. It has to stand behind a proxy that writes
 `X-Forwarded-For`, by which it tells visitors apart. It reaches the push services over
 HTTPS, and nothing else outside.
+
+Dokploy builds it again after a merge that changes `crates`, and `combat.yml` runs then. A
+merge of thousands of files, as when `tools/ground` makes its tiles anew, can hide that
+change from both, as GitHub lists only the first of them. The page is then on the new rules
+and the server on the last ones. Merge what is in `crates` on its own, and afterwards see
+that `matched` has the `arenaMeters` of `battle.rs`.
 
 | Setting             | What it is for                                                        |
 | ------------------- | --------------------------------------------------------------------- |

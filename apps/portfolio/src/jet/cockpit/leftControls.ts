@@ -46,26 +46,27 @@ export const leftPanels: readonly ControlPanel[] = [
   },
   {
     id: "electrics",
-    name: "Electrical power",
+    name: "Electrical power and engines",
     columnCount: 2,
     controls: [
       toggle("battery", "Battery_L", "Battery"),
       toggle("external-power", "ExternalPower_L", "External power"),
-      toggle("first-engine", "Engine_01_L", "Engine 1"),
-      toggle("second-engine", "Engine_02_L", "Engine 2"),
       toggle("first-generator", "Generator_01_L", "Generator 1"),
       toggle("second-generator", "Generator_02_L", "Generator 2"),
-      toggle("anti-ice", "AntiIce_L", "Anti-ice", { ends: AUTO_OR_OFF }),
-      knob("flood-light", "FloodLight_L", "Flood light"),
+      toggle("first-engine", "Engine_01_L", "Engine 1"),
+      toggle("second-engine", "Engine_02_L", "Engine 2"),
     ],
   },
   {
-    id: "outside-lights",
-    name: "Outside lights",
+    id: "lights",
+    name: "Lights",
     controls: [
       knob("navigation-light", "NavigationLight_L", "Position lights"),
       knob("formation-light", "FormationLight_L", "Formation lights"),
       toggle("strobe", "Strobe_L", "Beacons"),
+      knob("console-light", "ConsoleLight_L", "Console light"),
+      knob("flood-light", "FloodLight_L", "Flood light"),
+      button("all-lights", "Console_L_03", "Outside lights"),
     ],
   },
   {
@@ -74,13 +75,12 @@ export const leftPanels: readonly ControlPanel[] = [
     controls: [
       button("auxiliary-power", "Console_L_01", "Auxiliary power"),
       button("engine-start", "Console_L_02", "Automatic engine start"),
-      button("all-lights", "Console_L_03", "Outside lights"),
-      knob("console-light", "ConsoleLight_L", "Console light"),
       toggle("ignition", "Ignition_L", "Ignition", { ends: ["Normal", "Off"] }),
       toggle("engine-control", "EngineControl_L", "Engine control", {
         ends: ["Primary", "Secondary"],
       }),
       toggle("fuel-boost", "FuelBoost_L", "Fuel boost", { ends: AUTO_OR_OFF }),
+      toggle("anti-ice", "AntiIce_L", "Anti-ice", { ends: AUTO_OR_OFF }),
     ],
   },
   {

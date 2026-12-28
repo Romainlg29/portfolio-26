@@ -146,7 +146,7 @@ def _console_bodies(part, detail):
     edge = rows((x + bevel, top), (x + bevel * 0.3, top - bevel * 0.3), (x, top - bevel))
     along = y - 3.78
     trim = [[(at * 0.55, across) for across in (0.0028, 0, -0.0028)] for at in along]
-    _both_sides(part, grid(edge, uv=trim), "Panel_Black", "worn_edge")
+    _both_sides(part, grid(edge, uv=trim), "Cockpit_MetalDark")
     outer = _wall_x(y) + 0.004
     lid = rows((outer, top), (x + bevel, top))
     _both_sides(part, grid(lid[y < 4.45]), "Cockpit_Grey")
@@ -226,7 +226,7 @@ def _wall_lights(part, detail):
         aim = basis((x, y, z), (0, 1, 0), (side * 0.65, 0, -0.75))
         part.add(lens.at(aim), "Cockpit_MetalDark")
         glass = lathe([(0.0060, 0.0238), (0.0040, 0.0252)], 12)
-        part.add(glass.at(aim), "Panel_Black", "lamp_dark")
+        part.add(glass.at(aim), "Panel_Black", "plain")
 
 
 def _floor(part, detail):

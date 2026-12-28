@@ -9,12 +9,23 @@ export type Amounts = {
   sea: SeaDetail;
   /** How many pixels of the picture one of the ground's may be spread on */
   groundPixels: number;
+  /** Every how many of the island's heights, 100 m apart, one is lit by */
+  shadeStride: number;
   smokeEveryMeters: number;
   /**
    * Whether `WingVapour` is drawn: worked out along the way of every look
    * through it, it is too much for a phone, where `Effects` has particles
    */
   hasWingVapour: boolean;
+  /**
+   * Whether the canopy's glass can show the sun's glare and a cloud's drops,
+   * for as long as the frames leave room for them (`Extras`)
+   */
+  hasGlassEffects: boolean;
+  /** `Contrails`, high up: none for a phone */
+  contrails: "low" | "medium" | null;
+  /** Of a low pass over the sea: no spray at all with 0 metres */
+  skimming: { wakePieces: number; sprayEveryMeters: number };
   /** Device pixels a CSS pixel: the sea and the clouds fill all of them */
   maximumPixelRatio: number;
 };
@@ -25,8 +36,12 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     particles: 4096,
     sea: { waveGrid: 256, framesPerStep: 1 },
     groundPixels: 4,
+    shadeStride: 1,
     smokeEveryMeters: 8,
     hasWingVapour: true,
+    hasGlassEffects: true,
+    contrails: "medium",
+    skimming: { wakePieces: 384, sprayEveryMeters: 3 },
     maximumPixelRatio: 2,
   },
   medium: {
@@ -34,8 +49,12 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     particles: 2560,
     sea: { waveGrid: 128, framesPerStep: 1 },
     groundPixels: 6,
+    shadeStride: 2,
     smokeEveryMeters: 11,
     hasWingVapour: false,
+    hasGlassEffects: false,
+    contrails: "low",
+    skimming: { wakePieces: 256, sprayEveryMeters: 6 },
     maximumPixelRatio: 1.5,
   },
   low: {
@@ -43,8 +62,12 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     particles: 1536,
     sea: { waveGrid: 128, framesPerStep: 2 },
     groundPixels: 10,
+    shadeStride: 2,
     smokeEveryMeters: 15,
     hasWingVapour: false,
+    hasGlassEffects: false,
+    contrails: null,
+    skimming: { wakePieces: 160, sprayEveryMeters: 0 },
     maximumPixelRatio: 1.25,
   },
 };

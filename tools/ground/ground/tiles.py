@@ -15,12 +15,14 @@ from .place import FAR, NEAR
 from .triangles import triangulate
 
 # Each level halves the tiles of the one before. The first has all of the far square in one
-FAR_LEVEL = 3
-NEAR_LEVEL = 7
+FAR_LEVEL = 6
+NEAR_LEVEL = 8
 PIXELS = 256
 QUALITY = 60
 # A tile's triangles are off by about this many of its pixels
 MESH_PIXELS = 1.0
+# And the finest by no more than this, whatever their pixels: they are flown over low, and into
+FINEST_MESH_METERS = 4.0
 # Skirts hang from a tile's sides, to hide what is between it and a coarser one. In the same share
 SKIRT_PIXELS = 1.5
 
@@ -78,33 +80,40 @@ def _cut(tile, steps):
 def _paint(tile, colors):
     """Its picture. Its outermost pixels are on its very sides, so that it goes on in the next one without a seam."""
     square = tile.square
-    color = colors[square]
+    finest = colors[square][0].shape[1] / (2 * square.half_meters)
+    # The one whose pixels are as wide as the tile's
+    color = colors[square][round(numpy.log2(tile.pixel_meters * finest))]
     across = color.shape[1] / (2 * square.half_meters)
     along = numpy.linspace(0, tile.side_meters, PIXELS)
     rows = (tile.north_meters + square.half_meters + along) * across - 0.5
     columns = (tile.west_meters + square.half_meters + along) * across - 0.5
-    finer = tile.pixel_meters * across
+    # Only what is under it, and what that is evened out with
+    first = [max(int(places[0]), 0) for places in (rows, columns)]
+    part = color[tuple(slice(start, start + PIXELS + 2) for start in first)]
+    rows, columns = rows - first[0], columns - first[1]
     grid = numpy.meshgrid(rows, columns, indexing="ij")
     picture = [
-        ndimage.map_coordinates(_evened(square.name, colors, band, finer), grid, order=1, mode="nearest")
+        ndimage.map_coordinates(part[..., band].astype(numpy.float32), grid, order=1, mode="nearest")
         for band in range(3)
     ]
     file = io.BytesIO()
     image = Image.fromarray(numpy.round(numpy.moveaxis(picture, 0, -1)).astype(numpy.uint8))
-    image.save(file, "AVIF", quality=QUALITY, speed=2)
+    image.save(file, "AVIF", quality=QUALITY, speed=6, max_threads=1)
     return file.getvalue()
 
 
-_EVENED = {}
+def _halve(color):
+    """Four pixels in one."""
+    sums = color[0::2, 0::2].astype(numpy.uint16) + color[1::2, 0::2] + color[0::2, 1::2] + color[1::2, 1::2]
+    return ((sums + 2) // 4).astype(numpy.uint8)
 
 
-def _evened(name, colors, band, finer):
-    """A band of a square's colours without what is too fine for some pixels, once for all tiles of a level."""
-    key = (name, band, finer)
-    if key not in _EVENED:
-        color = next(color for square, color in colors.items() if square.name == name)[..., band].astype(numpy.float32)
-        _EVENED[key] = ndimage.uniform_filter(color, round(finer), mode="nearest") if finer >= 2 else color
-    return _EVENED[key]
+def _coarsen(color):
+    """A picture and all that are coarser, down to one tile's."""
+    levels = [color]
+    while levels[-1].shape[0] > PIXELS:
+        levels.append(_halve(levels[-1]))
+    return levels
 
 
 def _hang_skirts(corners, triangles, cells):
@@ -126,7 +135,8 @@ def _hang_skirts(corners, triangles, cells):
 
 
 def _build_mesh(tile, meters):
-    corners, triangles = triangulate(meters, tile.pixel_meters * MESH_PIXELS)
+    most_off = tile.pixel_meters * MESH_PIXELS
+    corners, triangles = triangulate(meters, most_off if tile.children else min(most_off, FINEST_MESH_METERS))
     if len(triangles) == 0:
         return None
     cells = meters.shape[0] - 1
@@ -239,7 +249,7 @@ def _write(tile, steps, colors, folder):
 
 def write(steps, colors, folder):
     """Writes all of them. `colors` are of each square, row by row, as the screen has them: 0 to 255."""
-    _EVENED.clear()
+    colors = {square: _coarsen(color) for square, color in colors.items()}
     root = _write(Tile(0, 0, 0), steps, colors, folder)
     tileset = {"asset": {"version": "1.1"}, "geometricError": 4 * FAR.half_meters / PIXELS, "root": {**root, "refine": "REPLACE"}}
     (folder / "tileset.json").write_text(json.dumps(tileset, separators=(",", ":")) + "\n")

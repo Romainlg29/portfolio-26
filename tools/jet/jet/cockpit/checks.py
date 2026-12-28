@@ -61,7 +61,7 @@ def senses():
         origin = rig.world_matrix(control).translation
         moves = {}
         for name in ("min", "max"):
-            rig.pose(control, control[name] * (0.05 if positive.startswith("ccw") else 1))
+            rig.pose(control, control[name] * (1 if positive in DIRECTIONS or positive == "press" else 0.05))
             moves[name] = (_middle(part) - start, _points(part))
         rig.pose(control, control["rest"])
         for name, sign in (("min", -1), ("max", 1)):
@@ -74,8 +74,10 @@ def senses():
                 # Into the panel or the grip: against the way the cap stands out
                 along = step.dot(origin - start)
             else:
-                # Turning left as seen by the pilot looking at the knob
-                towards = Vector(layout.EYE) - origin
+                # Turning left as seen by the pilot looking at the knob, or from
+                # below for what turns right as seen from above
+                is_level = positive == "clockwise from above"
+                towards = Vector((0, 0, -1)) if is_level else Vector(layout.EYE) - origin
                 axis = rig.world_matrix(control).col[0].xyz.normalized()
                 off_axis = [(point - origin) - (point - origin).project(axis) for point in first]
                 far = max(range(len(first)), key=lambda i: off_axis[i].length)

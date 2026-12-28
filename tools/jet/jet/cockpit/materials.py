@@ -15,7 +15,7 @@ from . import occlusion
 TEXTURES = Path(__file__).resolve().parents[2] / "textures"
 # How much surface one repeat of a tiled texture covers
 TILE_METERS = 0.25
-ATLASED = {"Panel_Black", "Button_Plastic", "Button_Glow", "Guard_Red"}
+ATLASED = {"Panel_Black", "Button_Plastic"}
 
 # Linear colours where the rig's are too bright under a canopy: what is round a
 # pilot is painted and woven to throw no light on the glass
@@ -26,7 +26,6 @@ SUBDUED = {
     "Seat_Fabric": (0.018, 0.0195, 0.0165),
     "Seat_Harness": (0.085, 0.076, 0.055),
     "Paint_Yellow": (0.30, 0.21, 0.02),
-    "Button_Glow": (0.018, 0.060, 0.032),
     "Screen_Main": (0.0035, 0.0035, 0.0037),
     "Screen_Standby": (0.0035, 0.0035, 0.0037),
 }
@@ -48,14 +47,14 @@ FAMILIES = (
     ("Cockpit_Grey", "Cockpit_Interior", "Cockpit_MetalDark", "Hose_Rubber"),
     ("Cockpit_Rubber", "Cockpit_NonSlip"),
     ("Seat_Fabric", "Seat_Harness"),
-    ("Panel_Black", "Button_Plastic", "Guard_Red", "Button_Glow"),
+    ("Panel_Black", "Button_Plastic"),
     ("Metal_Steel", "Metal_Titanium", "Metal_Chrome"),
     ("Knob_Mark", "Paint_Yellow"),
 )
 # Between the roughest of the painted parts and the smoothest
 FAMILY_ROUGHNESS = {"Cockpit_Grey": 0.62, "Metal_Steel": 0.38}
 SHADED = {*TILED, *ATLASED, "Knob_Mark"}
-GLOW = {"Panel_Black": 0.35, "Button_Plastic": 0.35, "Button_Glow": 0.55}
+GLOW = {"Panel_Black": 0.35, "Button_Plastic": 0.35}
 
 
 def _color(name):
@@ -195,14 +194,9 @@ def _dress_tiled(made, name):
 
 def _dress_atlased(made, name):
     shader = made.node_tree.nodes["Principled BSDF"]
-    if name == "Button_Glow":
-        _shade(made, shader)
-    else:
-        _shade(made, shader, _texture(made, _image("cockpit_legends_color.png", True)))
+    _shade(made, shader, _texture(made, _image("cockpit_legends_color.png", True)))
     _surface(made, shader, _image("cockpit_legends_orm.png", False))
     _relief(made, shader, _image("cockpit_legends_normal.png", False), 0.6)
-    if name not in GLOW:
-        return
     glow = _texture(made, _image("cockpit_legends_glow.png", True))
     made.node_tree.links.new(glow, shader.inputs["Emission Color"])
     shader.inputs["Emission Strength"].default_value = GLOW[name]

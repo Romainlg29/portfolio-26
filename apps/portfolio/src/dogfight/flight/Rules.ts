@@ -1,8 +1,4 @@
-import {
-  CORNERS,
-  type GroundHeights,
-  type HeightSquare,
-} from "../ground/heights";
+import type { GroundHeights, HeightSquare } from "../ground/heights";
 import type { Battle, Drill, Loadout, Side, Skill } from "../net/messages";
 
 /** What `crates/page` exports. */
@@ -11,6 +7,9 @@ type Exports = {
   numbers: () => number;
   text: () => number;
   ground_heights: (isNear: boolean) => number;
+  ground_cells: (isNear: boolean) => number;
+  ground_cell_meters: (isNear: boolean) => number;
+  map_meters: () => number;
   ground_height: (x: number, z: number) => number;
   hang: (bytes: number) => void;
   fly: (seconds: number) => void;
@@ -56,8 +55,6 @@ export const NUMBER = {
 const NUMBERS = 43;
 /** As in `crates/combat/src/ground.rs`. */
 const HEIGHT_STEP_METERS = 2;
-const NEAR_CELL_METERS = 50;
-const FAR_CELL_METERS = 200;
 const SKILLS: readonly Skill[] = ["rookie", "veteran", "ace"];
 const BATTLES: readonly Battle[] = ["dogfight", "bvr"];
 const DRILLS: readonly Drill[] = ["free", "drones", "bandit"];
@@ -138,25 +135,19 @@ export class Rules {
     return this._exports.ground_height(x, z);
   }
 
-  /** The heights of all the ground, to draw it by. */
-  readGround(): GroundHeights {
-    const read = (isNear: boolean, cellMeters: number): HeightSquare => {
-      const at = this._exports.ground_heights(isNear);
-      const steps = new Int16Array(
-        this._exports.memory.buffer,
-        at,
-        CORNERS * CORNERS,
-      );
+  /** How far from the middle the map goes, all round, in metres. */
+  get mapMeters(): number {
+    return this._exports.map_meters();
+  }
 
-      return {
-        heights: Float32Array.from(steps, (step) => step * HEIGHT_STEP_METERS),
-        cellMeters,
-      };
-    };
-
+  /**
+   * The heights of all the ground, to draw it by.
+   * @param farStride Every how many corners the island's are read: 2 takes a quarter of the memory
+   */
+  readGround(farStride = 1): GroundHeights {
     return {
-      near: read(true, NEAR_CELL_METERS),
-      far: read(false, FAR_CELL_METERS),
+      near: this._readSquare(true, 1),
+      far: this._readSquare(false, farStride),
     };
   }
 
@@ -260,6 +251,30 @@ export class Rules {
 
   protected _readText(bytes: number): unknown {
     return JSON.parse(this._decoder.decode(this._text().subarray(0, bytes)));
+  }
+
+  protected _readSquare(isNear: boolean, stride: number): HeightSquare {
+    const { memory, ...exports } = this._exports;
+    const all = exports.ground_cells(isNear) + 1;
+    const at = exports.ground_heights(isNear);
+    // Made last: the memory moves when the heights are first unpacked
+    const steps = new Int16Array(memory.buffer, at, all * all);
+    const cells = (all - 1) / stride;
+    const corners = cells + 1;
+    const heights = new Float32Array(corners * corners);
+
+    for (let row = 0; row < corners; row += 1) {
+      for (let column = 0; column < corners; column += 1) {
+        heights[row * corners + column] =
+          steps[(row * all + column) * stride]! * HEIGHT_STEP_METERS;
+      }
+    }
+
+    return {
+      heights,
+      cells,
+      cellMeters: exports.ground_cell_meters(isNear) * stride,
+    };
   }
 
   protected _text(): Uint8Array {
