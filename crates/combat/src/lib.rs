@@ -26,3 +26,4 @@ mod sensors;
 pub mod sky;
 mod tanks;
 pub mod view;
+pub mod wind;

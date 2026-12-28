@@ -213,6 +213,8 @@ export const SKIES = ["day", "night", "storm", "nightStorm"] as const;
 const view = {
   /** An older server knows only fair days */
   sky: z._default(z.enum(SKIES), "day"),
+  /** What the wind is worked out from. An older server has none, nor has an old flight */
+  windSeed: z._default(z.nullable(z.number()), null),
   step: z.number(),
   phase: z.enum(["waiting", "countdown", "live", "over"]),
   seconds: z.number(),

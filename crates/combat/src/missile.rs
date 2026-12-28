@@ -195,6 +195,8 @@ pub struct Missile {
     age_seconds: f32,
     /// What its fins do just now, in metres a second squared
     turning: Vec3,
+    /// How the air there moves, as the fight says before each step
+    pub wind: Vec3,
 }
 
 pub enum Fate {
@@ -227,6 +229,7 @@ impl Missile {
             traits: *traits,
             age_seconds: 0.0,
             turning: Vec3::ZERO,
+            wind: Vec3::ZERO,
         }
     }
 
@@ -292,7 +295,7 @@ impl Missile {
         };
 
         let before = self.position;
-        let speed = self.fly(along, wanted, seconds);
+        let speed = self.fly(wanted, seconds);
         let target_before = target.position - target.velocity * seconds;
 
         if is_armed
@@ -322,9 +325,11 @@ impl Missile {
 
     /// Goes on for a step, and tells how fast it was. Its fins only push square to its way,
     /// as hard as the air lets them, and that slows it down.
-    pub(crate) fn fly(&mut self, along: Vec3, wanted: Vec3, seconds: f32) -> f32 {
+    pub(crate) fn fly(&mut self, wanted: Vec3, seconds: f32) -> f32 {
         let traits = self.traits;
-        let speed = self.velocity.length();
+        let through_air = self.velocity - self.wind;
+        let along = through_air.normalize_or(Vec3::NEG_Z);
+        let speed = through_air.length();
         let altitude = self.position.y;
         let pascals = 0.5 * density(altitude) * speed * speed;
         let strongest = traits.most_load_factor * GRAVITY;
@@ -402,12 +407,18 @@ fn closest_pass(from: Vec3, to: Vec3, meters: f32) -> Option<Vec3> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::jet::{Burden, Controls};
+    use crate::jet::{Burden, Controls, Hung};
     use crate::loadout::Hardpoint;
     use glam::Quat;
 
     const STEP: f32 = 1.0 / 60.0;
-    const CLEAN: Burden = Burden { mass_kilograms: 16_000.0, drag_area_square_meters: 0.0 };
+    const CLEAN: Burden = Burden {
+        mass_kilograms: 16_000.0,
+        drag_area_square_meters: 0.0,
+        internal_fuel_kilograms: 3_000.0,
+        hung: Hung { kilograms: 0.0, swing: 0.0, lean: 0.0 },
+        tanks: Hung { kilograms: 0.0, swing: 0.0, lean: 0.0 },
+    };
 
     fn kind_traits(kind: MissileKind) -> &'static Traits {
         match kind {
@@ -562,7 +573,7 @@ mod tests {
 
             for _ in 0..60 {
                 let along = missile.velocity.normalize();
-                missile.fly(along, along.cross(Vec3::Y) * load * GRAVITY, STEP);
+                missile.fly(along.cross(Vec3::Y) * load * GRAVITY, STEP);
             }
 
             missile.velocity.length()
@@ -580,8 +591,7 @@ mod tests {
             let mut missile = Missile::launch(1, kind, Side::One, &jet, Hardpoint::Bay2, traits);
             let mut fly = |seconds: f32| {
                 for _ in 0..(seconds / STEP).round() as u32 {
-                    let along = missile.velocity.normalize();
-                    missile.fly(along, Vec3::Y * GRAVITY, STEP);
+                    missile.fly(Vec3::Y * GRAVITY, STEP);
                 }
 
                 (missile.is_burning(), missile.velocity.length(), missile.mass())

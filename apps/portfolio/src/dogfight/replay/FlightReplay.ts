@@ -111,6 +111,11 @@ export class FlightReplay extends ReplayedFight implements Filmed {
     return this._before.sky;
   }
 
+  /** What its wind is worked out from. */
+  get windSeed(): number | null {
+    return this._before.windSeed;
+  }
+
   /** Where it is by the clock of the flight. */
   get skySeconds(): number {
     return this._startSeconds + this._seconds;

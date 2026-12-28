@@ -470,7 +470,7 @@ mod tests {
     }
 
     fn play_in(battle: Battle, sky: Sky, skills: [Skill; 2], seed: u64) -> (Outcome, u32) {
-        let mut fight = Fight::of(battle, Default::default(), seed).under(sky);
+        let mut fight = Fight::of(battle, Default::default(), seed).under(sky).in_wind();
         let mut bots =
             [Bot::new(Side::One, skills[0], seed * 2), Bot::new(Side::Two, skills[1], seed * 2 + 1)];
 

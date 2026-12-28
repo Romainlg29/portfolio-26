@@ -8,10 +8,13 @@ use crate::aerodynamics::{self, Push};
 use crate::air::{GRAVITY, TROPOPAUSE_METERS, density, relative_density, speed_of_sound};
 use crate::airframe::{Airframe, Part};
 use crate::pilot;
+use crate::wind::{self, Breeze, Winds};
 use aeronautic_flight_data::{Air, Controls as Deflections};
 use glam::{Quat, Vec3};
 use libm::{asinf, atan2f, cosf, powf, sinf};
 use serde::{Deserialize, Serialize};
+use std::iter::Sum;
+use std::ops::Add;
 
 /// Without its fuel, and nothing hung on it.
 pub const EMPTY_MASS_KILOGRAMS: f32 = 15_000.0;
@@ -88,6 +91,24 @@ const AIRBRAKE_SECONDS: f32 = 0.35;
 const ANGLE_GAIN: f32 = 4.0;
 /// Slower than this there is no telling where the air comes from.
 const LEAST_AIRSPEED: f32 = 1.0;
+/// As much as the wings bear their most load with, in kilograms. Heavier, they bear as many
+/// newtons and so fewer g.
+const FULL_LOAD_KILOGRAMS: f32 = 20_000.0;
+/// What hangs under them pulls at one place. So much more of it counts than its weight.
+const HUNG_COUNTS_MORE: f32 = 1.5;
+/// How much slower it rolls for what hangs far out: by its share of the inertia, to this.
+const SWING_POWER: f32 = 0.7;
+/// Of what hangs on one side only, what the computer does not trim out.
+const UNTRIMMED_SHARE: f32 = 0.2;
+/// How large the air's own turmoil is as it breaks away from the wings: what rattles the jet,
+/// and what rocks it.
+const RATTLE_METERS: f32 = 14.0;
+const ROCK_METERS: f32 = 60.0;
+/// How much of the lift comes and goes with it, and how much of the lift that one wing
+/// loses to the other rolls the jet. Past the stall it rocks twice as hard.
+const RATTLED_LIFT: f32 = 0.06;
+const ROCKING_LIFT: f32 = 0.008;
+
 /// Of what the surfaces can do, what the computer counts on to hold a sideslip or to keep
 /// up a roll. The rest is there to end it.
 const COUNTED_ON: f32 = 0.3;
@@ -154,10 +175,67 @@ impl Airframe {
 }
 
 /// What the load does to the flight. The fuel comes on top of its mass.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
+#[repr(C)]
 pub struct Burden {
     pub mass_kilograms: f32,
     pub drag_area_square_meters: f32,
+    /// What fits inside of the jet's fuel. The rest of it is in the tanks under the wings,
+    /// which are emptied first
+    pub internal_fuel_kilograms: f32,
+    /// Under its wings, without the fuel in the tanks there
+    pub hung: Hung,
+    /// That fuel, as long as the tanks are full
+    pub tanks: Hung,
+}
+
+/// What hangs under the wings.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[repr(C)]
+pub struct Hung {
+    pub kilograms: f32,
+    /// What it takes to roll it along, kilograms times square metres
+    pub swing: f32,
+    /// How much more of it is on the right, kilograms times metres
+    pub lean: f32,
+}
+
+impl Hung {
+    /// So much of something, so far to the right of the middle.
+    pub fn at(aside_meters: f32, kilograms: f32) -> Self {
+        Self { kilograms, swing: kilograms * aside_meters * aside_meters, lean: kilograms * aside_meters }
+    }
+
+    fn times(self, share: f32) -> Self {
+        Self { kilograms: self.kilograms * share, swing: self.swing * share, lean: self.lean * share }
+    }
+}
+
+impl Add for Hung {
+    type Output = Self;
+
+    fn add(self, other: Self) -> Self {
+        Self {
+            kilograms: self.kilograms + other.kilograms,
+            swing: self.swing + other.swing,
+            lean: self.lean + other.lean,
+        }
+    }
+}
+
+impl Sum for Hung {
+    fn sum<I: Iterator<Item = Self>>(all: I) -> Self {
+        all.fold(Self::default(), Add::add)
+    }
+}
+
+impl Burden {
+    /// Under the wings, with the fuel that is left there.
+    fn hung_with(&self, fuel_kilograms: f32) -> Hung {
+        let outside = fuel_kilograms - self.internal_fuel_kilograms;
+
+        self.hung + self.tanks.times((outside / self.tanks.kilograms.max(1.0)).clamp(0.0, 1.0))
+    }
 }
 
 /// Where the computer has the surfaces, each a share of how far it goes: nose up, right
@@ -234,7 +312,17 @@ impl Jet {
         pilot::is_out(self.stamina)
     }
 
+    /// The air that it is in, so long after the fight began.
+    pub fn breeze_in(&self, winds: &Winds, seconds: f32) -> Breeze {
+        winds.about(self.position, self.attitude * Vec3::X, seconds)
+    }
+
+    /// Flies on through air that stands still.
     pub fn step(&mut self, controls: &Controls, burden: &Burden, seconds: f32) {
+        self.step_in(&Breeze::default(), controls, burden, seconds);
+    }
+
+    pub fn step_in(&mut self, breeze: &Breeze, controls: &Controls, burden: &Burden, seconds: f32) {
         // Who has fainted holds nothing. The levers stay where they were
         let limp = Controls { throttle: controls.throttle, ..Controls::default() };
         let controls = if self.is_pilot_out() { &limp } else { controls };
@@ -243,14 +331,16 @@ impl Jet {
         self.throttle += (asked - self.throttle) * (seconds / SPOOL_SECONDS).min(1.0);
 
         let (up, right) = (self.attitude * Vec3::Y, self.attitude * Vec3::X);
-        let speed = self.velocity.length().max(LEAST_AIRSPEED);
-        let through_air = self.attitude.inverse() * self.velocity;
+        // What it does to the air is what counts, and not where it gets to
+        let airflow = self.velocity - breeze.wind;
+        let speed = airflow.length().max(LEAST_AIRSPEED);
+        let through_air = self.attitude.inverse() * airflow;
         let alpha = atan2f(-through_air.y, -through_air.z);
         let sideslip = asinf((through_air.x / speed).clamp(-1.0, 1.0));
         let pressure = 0.5 * density(self.position.y) * speed * speed;
         let mach = speed / speed_of_sound(self.position.y);
         let stalled = stalled_share(alpha);
-        let along_path = self.velocity / speed;
+        let along_path = airflow / speed;
         let lift_direction = right.cross(along_path).normalize_or(up);
 
         // What the air does to a whole jet
@@ -270,9 +360,12 @@ impl Jet {
         // Torn wings lift less and drag no less for it
         let lift_share = self.airframe.lift_share();
         let whole_lift = whole.dot(lift_direction);
+        // Near its stall the air breaks away from it, now here and now there
+        let shaken = wind::buffet(alpha) * (1.0 + stalled);
+        let rattled = whole_lift * RATTLED_LIFT * shaken * wind::unrest(self.position, RATTLE_METERS).y;
         let torn_drag = self.airframe.torn_drag() * aerodynamics::reference().wing_area_square_meters;
         let from_air = whole
-            - lift_direction * whole_lift * (1.0 - lift_share)
+            - lift_direction * (whole_lift * (1.0 - lift_share) - rattled * lift_share)
             - along_path * pressure * (torn_drag + burden.drag_area_square_meters);
 
         // Thrust, and the fuel it takes
@@ -292,6 +385,15 @@ impl Jet {
         let engines_thrust = engines[0] + engines[1];
         let mass = burden.mass_kilograms + self.fuel_kilograms;
         let weight = mass * GRAVITY;
+        let hung = burden.hung_with(self.fuel_kilograms);
+        // What no computer sees come: gusts, a wing that rocks, and what hangs on one side
+        let reference = aerodynamics::reference();
+        let own_swing = reference.inertia_square_meters[2] * mass;
+        let rocked = pressure * reference.wing_area_square_meters * reference.span_meters * ROCKING_LIFT;
+        let unseen_roll = (push.roll_damping * breeze.rolls
+            + rocked * shaken * wind::unrest(self.position, ROCK_METERS).x)
+            * lift_share
+            - UNTRIMMED_SHARE * hung.lean * self.load_factor * GRAVITY;
         // To lift the nose, the nozzles push the tail down
         let thrust_direction = self.attitude
             * Vec3::new(-sinf(yaw * NOZZLE_RADIANS), -sinf(pitch * NOZZLE_RADIANS), -1.0).normalize();
@@ -312,6 +414,10 @@ impl Jet {
                 push,
                 weight,
                 mass,
+                hung_swing: hung.swing,
+                nimble: own_swing / (own_swing + hung.swing),
+                bears: (FULL_LOAD_KILOGRAMS / (mass + HUNG_COUNTS_MORE * hung.kilograms)).min(1.0),
+                unseen_roll,
                 thrust: engines_thrust,
             },
             up.y,
@@ -343,7 +449,7 @@ impl Jet {
         // Neither what is torn nor a pilot who is spent bears as much
         let [most, least] = pilot::bearable_loads(self.stamina);
         let bearable = |load_factor: f32| load_factor.clamp(least, most);
-        let end = airframe.load_share() * rated;
+        let end = airframe.load_share() * rated * flow.bears;
         // A stick let go holds the path, whichever way up
         let load_factor = bearable(up_share + (end - up_share) * controls.pitch.abs());
         let alpha_for = |load_factor: f32| {
@@ -439,7 +545,7 @@ impl Jet {
         let nose_rate = self.pitch_rate.abs().max(pitch_rate.abs());
         let change = (self.pitch_rate - path_pitch_rate).abs().max((pitch_rate - path_pitch_rate).abs());
         let held_straight = ROLLS_IN_A_PULL * reach.y / (thrown * nose_rate + followed * change).max(1.0);
-        let most_roll_rate = ROLL_RATE.min(kept_up).min(held_straight)
+        let most_roll_rate = (ROLL_RATE * powf(flow.nimble, SWING_POWER)).min(kept_up).min(held_straight)
             * (1.0 - HIGH_ANGLE_ROLL_LOSS * nose_up * nose_up)
             * (1.0 - held_back);
         let roll_rate = (controls.roll * most_roll_rate * airframe.roll_share() + untrimmed) * authority;
@@ -462,7 +568,7 @@ impl Jet {
 
     /// What the air does to it by itself, with every surface let go.
     fn turned_by_air(&self, flow: &Flow) -> Vec3 {
-        let inertia = Vec3::from_array(aerodynamics::reference().inertia_square_meters) * flow.mass;
+        let inertia = flow.inertia();
         let rudderless =
             RUDDERLESS_CUBIC_METERS * self.airframe.rudder_loss() * flow.pressure * flow.sideslip;
         let rates = self.turning();
@@ -495,13 +601,15 @@ impl Jet {
         // Of all that turns it about each axis, what is left
         let shares = self.airframe.turning_shares();
         let rates = self.turning();
-        let inertia = Vec3::from_array(aerodynamics::reference().inertia_square_meters) * flow.mass;
+        let inertia = flow.inertia();
 
         let by_itself = self.turned_by_air(flow);
 
         // What the surfaces and the nozzles can add
         let reach = self.reach(flow);
-        let needed = inertia * (wanted - rates) / RESPONSE_SECONDS * shares - by_itself;
+        // The heavier it is, the later it answers
+        let quickness = Vec3::new(flow.bears, flow.bears, flow.nimble) / RESPONSE_SECONDS;
+        let needed = inertia * (wanted - rates) * quickness * shares - by_itself;
         let within = |needed: f32, reach: f32| (needed / reach.max(1.0)).clamp(-1.0, 1.0);
         let turned_by_roll = flow.push.roll_turns_nose * flow.lift_share * shares.z;
         let roll = within(needed.z, reach.z);
@@ -517,7 +625,8 @@ impl Jet {
 
         let steered = Vec3::new(surfaces.pitch, -surfaces.yaw, -surfaces.roll) * reach
             - Vec3::Y * turned_by_roll * surfaces.roll;
-        let rates = (rates + (by_itself + steered) / inertia * seconds)
+        let unseen = Vec3::Z * flow.unseen_roll;
+        let rates = (rates + (by_itself + steered + unseen) / inertia * seconds)
             .clamp(Vec3::splat(-MOST_TUMBLE_RATE), Vec3::splat(MOST_TUMBLE_RATE));
         self.pitch_rate = rates.x;
         self.yaw_rate = -rates.y;
@@ -545,8 +654,24 @@ struct Flow {
     weight: f32,
     mass: f32,
     thrust: f32,
+    /// What it takes to roll what hangs under the wings, kilograms times square metres
+    hung_swing: f32,
+    /// Of what it takes to roll all of it, the clean jet's share
+    nimble: f32,
+    /// Of the most load that the wings are built for, what they bear with this weight
+    bears: f32,
+    /// What rolls it and the computer does not know of, newton metres, right wing up
+    unseen_roll: f32,
     /// What the air does to a whole jet
     push: Push,
+}
+
+impl Flow {
+    /// What it takes to turn the jet about each axis, with what hangs from it.
+    fn inertia(&self) -> Vec3 {
+        Vec3::from_array(aerodynamics::reference().inertia_square_meters) * self.mass
+            + Vec3::Z * self.hung_swing
+    }
 }
 
 fn stalled_share(alpha: f32) -> f32 {
@@ -599,9 +724,17 @@ fn smooth_step(share: f32) -> f32 {
 mod tests {
     use super::*;
     use crate::airframe::System;
+    use crate::loadout::{Loadout, LoadoutRequest};
+    use crate::sky::Sky;
 
     const STEP: f32 = 1.0 / 60.0;
-    const CLEAN: Burden = Burden { mass_kilograms: 16_000.0, drag_area_square_meters: 0.0 };
+    const CLEAN: Burden = Burden {
+        mass_kilograms: 16_000.0,
+        drag_area_square_meters: 0.0,
+        internal_fuel_kilograms: FIGHT_FUEL_KILOGRAMS,
+        hung: Hung { kilograms: 0.0, swing: 0.0, lean: 0.0 },
+        tanks: Hung { kilograms: 0.0, swing: 0.0, lean: 0.0 },
+    };
 
     fn level(altitude: f32, speed: f32) -> Jet {
         Jet::new(Vec3::Y * altitude, Quat::IDENTITY, speed)
@@ -1112,9 +1245,12 @@ mod tests {
 
         for run in 0..400 {
             let airframe = torn(&mut random);
-            let mut jet = Jet { airframe, ..level(4000.0, 120.0 + (run % 6) as f32 * 50.0) };
+            // Every other pair of them inside of a storm
+            let storm = (run % 4 > 1).then(|| Winds::new(run, Sky::Storm));
+            let altitude = if storm.is_some() { 6500.0 } else { 4000.0 };
+            let mut jet = Jet { airframe, ..level(altitude, 120.0 + (run % 6) as f32 * 50.0) };
 
-            for _ in 0..30 {
+            for part in 0..30 {
                 let mut hard = || (4.0 * random.share() - 2.0).clamp(-1.0, 1.0);
                 let controls = Controls {
                     pitch: hard(),
@@ -1125,9 +1261,11 @@ mod tests {
                     ..Controls::default()
                 };
 
-                for _ in 0..30 {
+                for step in 0..30 {
+                    let seconds = (part * 30 + step) as f32 * STEP;
+                    let breeze = storm.map_or_else(Breeze::default, |winds| jet.breeze_in(&winds, seconds));
                     jet.stamina = 1.0;
-                    jet.step(&controls, &CLEAN, STEP);
+                    jet.step_in(&breeze, &controls, &CLEAN, STEP);
                     assert!(jet.position.is_finite() && jet.attitude.is_normalized(), "{run} {jet:?}");
                     assert!(jet.load_factor.abs() < 45.0, "{run} {controls:?} {jet:?}");
                     assert!(jet.velocity.length() < 900.0, "{run} {controls:?} {jet:?}");
@@ -1189,10 +1327,13 @@ mod tests {
             airframe
         });
 
-        for airframe in parts.into_iter().chain(systems) {
-            let mut jet = Jet { airframe, ..level(4000.0, 230.0) };
+        let torn: Vec<_> = parts.into_iter().chain(systems).collect();
+        let skies = [None, Some(Winds::new(3, Sky::Day)), Some(Winds::new(3, Sky::Storm))];
 
-            for _ in 0..60 * 40 {
+        for (airframe, winds) in torn.iter().flat_map(|airframe| skies.map(|winds| (*airframe, winds))) {
+            let mut jet = Jet { airframe, ..level(5500.0, 230.0) };
+
+            for step in 0..60 * 40 {
                 let level = jet.attitude.inverse() * Vec3::Y;
                 let climb = -jet.velocity.y / 60.0;
                 let controls = Controls {
@@ -1201,10 +1342,12 @@ mod tests {
                     throttle: 1.0,
                     ..Controls::default()
                 };
-                jet.step(&controls, &CLEAN, STEP);
+                let breeze =
+                    winds.map_or_else(Breeze::default, |winds| jet.breeze_in(&winds, step as f32 * STEP));
+                jet.step_in(&breeze, &controls, &CLEAN, STEP);
             }
 
-            assert!(jet.position.y > 2500.0 && (jet.attitude * Vec3::Y).y > 0.7, "{jet:?}");
+            assert!(jet.position.y > 4000.0 && (jet.attitude * Vec3::Y).y > 0.7, "{jet:?}");
             assert!(jet.velocity.length() > 130.0, "{jet:?}");
         }
     }
@@ -1344,5 +1487,189 @@ mod tests {
         let mut jet = level(3000.0, 200.0);
         fly(&mut jet, Controls { roll: 1.0, throttle: 1.0, ..Controls::default() }, 0.1);
         assert!(jet.surfaces.roll > 0.1 && jet.surfaces.pitch.abs() < 0.1, "{:?}", jet.surfaces);
+    }
+
+    fn fly_in(
+        sky: Sky,
+        seed: u32,
+        jet: &mut Jet,
+        controls: Controls,
+        seconds: f32,
+        mut each: impl FnMut(&Jet),
+    ) {
+        let winds = Winds::new(seed, sky);
+
+        for step in 0..(seconds / STEP) as u32 {
+            let breeze = jet.breeze_in(&winds, step as f32 * STEP);
+            jet.step_in(&breeze, &controls, &CLEAN, STEP);
+            each(jet);
+        }
+    }
+
+    /// Flying on by itself, how unevenly it is lifted, as a root mean square, and how far
+    /// it rolls at most.
+    fn shaken(sky: Sky, altitude: f32) -> (f32, f32) {
+        let (mut squares, mut steps, mut leans) = (0.0, 0, 0.0_f32);
+
+        for seed in 0..8 {
+            let mut jet = level(altitude, 250.0);
+            // Over the sea
+            jet.position.x = -40_000.0;
+            jet.velocity += Winds::new(seed, sky).steady(altitude);
+            let controls = Controls { throttle: 0.7, ..Controls::default() };
+            // Until it has found its angle
+            fly_in(sky, seed, &mut jet, controls, 5.0, |_| {});
+            fly_in(sky, seed, &mut jet, controls, 20.0, |jet| {
+                squares += (jet.load_factor - 1.0) * (jet.load_factor - 1.0);
+                steps += 1;
+                leans = leans.max((jet.attitude * Vec3::X).y.abs());
+            });
+        }
+
+        ((squares / steps as f32).sqrt(), leans)
+    }
+
+    #[test]
+    fn rough_air_is_felt_and_a_storm_far_more() {
+        let (high, low, storm) =
+            (shaken(Sky::Day, 6_000.0), shaken(Sky::Day, 300.0), shaken(Sky::Storm, 4_000.0));
+        println!("{high:?} {low:?} {storm:?}");
+
+        assert!((0.01..0.1).contains(&high.0), "hardly, high up on a fair day: {high:?}");
+        assert!((0.1..0.35).contains(&low.0), "{low:?}");
+        assert!((0.25..0.8).contains(&storm.0), "{storm:?}");
+        assert!(storm.1 > high.1 && storm.1 < 0.5, "it rocks, and stays the right way up: {storm:?}");
+    }
+
+    #[test]
+    fn is_carried_along_by_a_wind_from_the_side() {
+        let mut jet = level(3000.0, 230.0);
+        let breeze = Breeze { wind: Vec3::X * 20.0, rolls: 0.0 };
+        jet.velocity += breeze.wind;
+
+        for _ in 0..60 * 30 {
+            jet.step_in(&breeze, &Controls { throttle: 0.6, ..Controls::default() }, &CLEAN, STEP);
+        }
+
+        assert!((jet.velocity.x - 20.0).abs() < 1.0 && jet.nose().x.abs() < 0.01, "{jet:?}");
+        assert!((jet.load_factor - 1.0).abs() < 0.05 && (jet.position.y - 3000.0).abs() < 200.0, "{jet:?}");
+    }
+
+    #[test]
+    fn stays_in_hand_in_a_storm_whatever_the_pilot_does() {
+        let mut random = crate::random::Random::new(21);
+
+        for run in 0..200 {
+            let mut jet = level(4000.0, 150.0 + (run % 6) as f32 * 50.0);
+            let winds = Winds::new(run, Sky::Storm);
+            jet.velocity += winds.steady(4000.0);
+
+            for part in 0..40 {
+                let mut hard = || (4.0 * random.share() - 2.0).clamp(-1.0, 1.0);
+                let controls = Controls {
+                    pitch: hard(),
+                    roll: hard(),
+                    yaw: hard(),
+                    throttle: 0.8,
+                    ..Controls::default()
+                };
+
+                for step in 0..30 {
+                    jet.stamina = 1.0;
+                    let breeze = jet.breeze_in(&winds, (part * 30 + step) as f32 * STEP);
+                    jet.step_in(&breeze, &controls, &CLEAN, STEP);
+                    assert!(jet.position.is_finite() && jet.attitude.is_finite(), "{run} {jet:?}");
+
+                    if (jet.velocity - breeze.wind).length() > 120.0 {
+                        assert!(jet.angle_of_attack_radians.abs() < 0.65, "{run} {controls:?} {jet:?}");
+                        assert!(jet.load_factor.abs() < 13.0, "{run} {controls:?} {jet:?}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// How unevenly the wing lifts from one step to the next, held at a pull.
+    fn rattle(speed: f32, pitch: f32) -> f32 {
+        let mut jet = level(3000.0, speed);
+        fly(&mut jet, Controls { pitch, throttle: 1.1, ..Controls::default() }, 1.0);
+        let mut change = 0.0;
+
+        for _ in 0..60 {
+            let before = jet.load_factor;
+            jet.step(&Controls { pitch, throttle: 1.1, ..Controls::default() }, &CLEAN, STEP);
+            change += (jet.load_factor - before).abs() / 60.0;
+        }
+
+        change
+    }
+
+    #[test]
+    fn shakes_near_its_stall_only() {
+        let (easy, near_stall) = (rattle(180.0, 0.2), rattle(180.0, 1.0));
+
+        assert!(near_stall > 4.0 * easy && near_stall > 0.03, "{easy} {near_stall}");
+    }
+
+    /// With this under its wings, at the start of a fight.
+    fn laden(assignment: &str) -> (Burden, f32) {
+        let request = format!(r#"{{ "assignment": {{ {assignment} }} }}"#);
+        let loadout: Loadout = serde_json::from_str::<LoadoutRequest>(&request).unwrap().try_into().unwrap();
+
+        (loadout.burden(FIGHT_FUEL_KILOGRAMS), FIGHT_FUEL_KILOGRAMS + loadout.fuel_kilograms())
+    }
+
+    const TANKS: &str = r#""left-wing-2": "fuel_tank", "right-wing-2": "fuel_tank""#;
+
+    fn most_of((burden, fuel_kilograms): (Burden, f32), controls: Controls) -> (f32, f32) {
+        let mut jet = Jet { fuel_kilograms, ..level(1000.0, 330.0) };
+        let mut most = (0.0_f32, 0.0_f32);
+
+        for _ in 0..90 {
+            jet.step(&controls, &burden, STEP);
+            most = (most.0.max(jet.load_factor), most.1.max(jet.roll_rate));
+        }
+
+        most
+    }
+
+    #[test]
+    fn full_tanks_make_it_pull_and_roll_worse_until_they_are_empty() {
+        let pull = Controls { pitch: 1.0, throttle: 1.1, ..Controls::default() };
+        let roll = Controls { roll: 1.0, throttle: 1.1, ..Controls::default() };
+        let clean = laden("");
+        let (burden, full) = laden(TANKS);
+        let emptied = (burden, FIGHT_FUEL_KILOGRAMS);
+        let missiles = laden(
+            r#""left-wing-1": "aam_short_range_2", "right-wing-1": "aam_short_range_2",
+               "left-wing-2": "aam_long_range_2", "right-wing-2": "aam_long_range_2""#,
+        );
+        let of = |load| (most_of(load, pull).0, most_of(load, roll).1);
+        let (clean, full, emptied, missiles) = (of(clean), of((burden, full)), of(emptied), of(missiles));
+        println!("{clean:?} {full:?} {emptied:?} {missiles:?}");
+
+        assert!(clean.0 > 8.8 && (6.5..8.0).contains(&full.0), "{clean:?} {full:?}");
+        assert!(emptied.0 > full.0 + 0.8, "{emptied:?} {full:?}");
+        assert!(full.1 < 0.75 * clean.1 && emptied.1 > full.1 + 0.5, "{clean:?} {full:?} {emptied:?}");
+        assert!(missiles.0 < clean.0 && missiles.1 < 0.9 * clean.1, "{missiles:?}");
+    }
+
+    #[test]
+    fn leans_to_the_side_that_more_hangs_on() {
+        let leaning = |assignment: &str| {
+            let (burden, fuel_kilograms) = laden(assignment);
+            let mut jet = Jet { fuel_kilograms, ..level(3000.0, 250.0) };
+
+            for _ in 0..60 {
+                jet.step(&Controls { pitch: 0.5, throttle: 1.0, ..Controls::default() }, &burden, STEP);
+            }
+
+            (jet.attitude * Vec3::X).y
+        };
+        let right = leaning(r#""right-wing-2": "fuel_tank""#);
+
+        assert!((-0.4..-0.01).contains(&right), "right wing down: {right}");
+        assert!((leaning(r#""left-wing-2": "fuel_tank""#) + right).abs() < 0.02);
+        assert!(leaning(TANKS).abs() < 0.01);
     }
 }

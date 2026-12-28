@@ -27,6 +27,10 @@ pub struct View {
     pub is_fire_held: bool,
     /// The same for both, and all along
     pub sky: Sky,
+    /// What `Winds::new` works the wind out from, with the sky and the step. None where the
+    /// air stands still
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wind_seed: Option<u32>,
     pub you: OwnJet,
     /// The other jet itself, while a sensor also knows how far off it is
     pub foe: Option<SeenJet>,
@@ -233,6 +237,7 @@ impl Fight {
             seconds,
             is_fire_held: self.is_fire_held(),
             sky: self.sky(),
+            wind_seed: self.winds().map(|winds| winds.seed()),
             you: self.own_jet(side),
             foe: you.sight.has_range.then(|| SeenJet {
                 motion: (&foe.jet).into(),

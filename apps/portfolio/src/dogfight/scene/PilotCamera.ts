@@ -17,7 +17,10 @@ export const wholeDegrees = (aspect: number): number =>
 const SINK_METERS = 0.006;
 const MOST_SINK_METERS = 0.045;
 const SINKS_SECONDS = 0.25;
-const SHAKE_METERS = 0.006;
+/** What a gust or a buffet lifts the seat by at once, metres for each g. */
+const BUMP_METERS = 0.009;
+const MOST_BUMP_METERS = 0.012;
+const SHAKE_METERS = 0.008;
 const GUN_SHAKE_METERS = 0.0025;
 /** How fast the eyes go to what they lean in to, a second. */
 const ZOOM_RATE = 9;
@@ -35,6 +38,8 @@ export class PilotCamera {
   protected readonly _combat: Combat;
   protected readonly _isCalm: boolean;
   protected _sink = 0;
+  /** The load without its bumps */
+  protected _load = 1;
   protected readonly _jolt = new Jolt();
   protected readonly _stopListening: () => void;
   protected _zoom = 1;
@@ -86,6 +91,8 @@ export class PilotCamera {
     place.copy(EYE);
     place.x += head.leanMeters;
     place.y -= this._sink;
+    this._load +=
+      (own.loadFactor - this._load) * Math.min(seconds / SINKS_SECONDS, 1);
     if (!this._isCalm) this._shake(place, seconds);
 
     camera.position.copy(place.applyQuaternion(own.attitude));
@@ -121,6 +128,10 @@ export class PilotCamera {
         Math.min(own.throttle, 1) *
         ROUGH_SHAKE_METERS;
 
+    eye.y -= Math.min(
+      Math.max((own.loadFactor - this._load) * BUMP_METERS, -MOST_BUMP_METERS),
+      MOST_BUMP_METERS,
+    );
     eye.x += (Math.random() - 0.5) * meters;
     eye.y += (Math.random() - 0.5) * meters;
     // What is left of the last fight's end is not for the next one

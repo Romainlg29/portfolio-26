@@ -52,6 +52,7 @@ const writeJet = (
 export class FlightFrame extends RecordedFrame {
   step = 0;
   sky: Sky = "day";
+  windSeed: number | null = null;
   events: readonly FightEvent[] = [];
   /** Those of the missiles that the visitor launched */
   readonly ownMissiles = new Set<number>();
@@ -68,10 +69,11 @@ export class FlightFrame extends RecordedFrame {
 
     if (!success) return false;
 
-    const { you, foe, missiles, step, sky } = data.view;
+    const { you, foe, missiles, step, sky, windSeed } = data.view;
 
     this.step = step;
     this.sky = sky;
+    this.windSeed = windSeed;
     this.seconds = step / STEPS_PER_SECOND;
     this.events = data.events;
     this.end = data.end;

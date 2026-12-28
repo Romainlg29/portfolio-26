@@ -101,7 +101,10 @@ export class OwnJet {
   }
 
   /** Puts it right by what the server knows. */
-  correct({ phase, you }: Pick<View, "phase" | "you">): void {
+  correct(
+    view: Pick<View, "phase" | "you" | "step" | "sky" | "windSeed">,
+  ): void {
+    const { phase, you } = view;
     const wasFlying = this._isFlying;
 
     // Where it would have been shown, had there been no word of it
@@ -109,6 +112,7 @@ export class OwnJet {
     this._turned(attitudeBefore, this._share);
     this._correction.apply(positionBefore, attitudeBefore);
     this._write(you);
+    this._rules.putInAir(view, view.step);
     this._isFlying = phase === "live";
     if (wasFlying) this._shift();
     this._read(1);

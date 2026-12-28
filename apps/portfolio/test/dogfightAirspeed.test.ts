@@ -5,12 +5,17 @@ import { createFlight, writeFlight } from "@/dogfight/scene/airspeed";
 
 const NOSE_UP = 0.2;
 
-const fly = (velocity: Vector3, altitudeMeters = 3000) => {
+const fly = (
+  velocity: Vector3,
+  altitudeMeters = 3000,
+  wind = new Vector3(),
+) => {
   const jet = new ShownJet();
   const flight = createFlight();
 
   jet.position.set(0, altitudeMeters, 0);
   jet.velocity.copy(velocity);
+  jet.wind.copy(wind);
   jet.attitude.copy(
     new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), NOSE_UP),
   );
@@ -30,6 +35,17 @@ it("tells the air from below a raised nose", () => {
 
 it("tells the air from the right when it slides there", () => {
   expect(fly(new Vector3(20, 0, -200)).sideslipRadians).toBeGreaterThan(0.05);
+});
+
+it("goes by the air, which a wind carries along", () => {
+  const { sideslipRadians, airspeedMetersPerSecond } = fly(
+    new Vector3(20, 0, -200),
+    3000,
+    new Vector3(20, 0, 10),
+  );
+
+  expect(sideslipRadians).toBeCloseTo(0);
+  expect(airspeedMetersPerSecond).toBeCloseTo(210);
 });
 
 it("makes no nonsense of a jet that stands still", () => {
