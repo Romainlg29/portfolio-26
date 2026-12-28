@@ -1,4 +1,9 @@
-import type { Intersection, Object3D, Raycaster } from "three";
+import type {
+  Intersection,
+  Object3D,
+  PerspectiveCamera,
+  Raycaster,
+} from "three";
 
 /** Something a hand can press that is only there in a headset. */
 export type Item = {
@@ -15,6 +20,8 @@ export type Panel = {
   meet: (raycaster: Raycaster) => Met | null;
   /** Lights what the hands are on, and nothing else */
   light: (items: readonly (Item | null)[]) => void;
+  /** Has it seen from where the eyes are, if it is not hung for one place */
+  faceTo?: (camera: PerspectiveCamera) => void;
 };
 
 const hits: Intersection[] = [];

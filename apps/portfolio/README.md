@@ -378,6 +378,7 @@ other browser fetches `HangarVisit`, which leads the rest of `src/headset`.
 | Press a thing, a link or a switch      | Point either one at it, pull its trigger                     |
 | Pull a slider, a handle                | The same, with the trigger held                              |
 | Go back, and from the desk to the page | B or Y, or the plate at the lower left                       |
+| Change what a hardpoint carries        | Its diamond on the jet, then the board                       |
 | Stand elsewhere on the floor           | Either stick ahead, point at a place, let go                 |
 | Turn on the spot                       | Right stick sideways                                         |
 | Go round the jet                       | Left stick sideways, or the plate                            |
@@ -398,6 +399,11 @@ other browser fetches `HangarVisit`, which leads the rest of `src/headset`.
 - `Strides` has them walk about: a ring where a hand points, and then a blink. The
   grips have the parked jet's stick and throttle as in a fight (`SeatGrips`, and
   `leanOf` for both), wherever the hands are.
+- The hardpoints' markers are elements of the page, which a headset does not show.
+  `HardpointAnchors` gives `useLabels` where they are, `StoreMarks` draws them in the
+  scene, all at once, and `StoreBoard` is the choice of what to hang (`storeCells`
+  lays it out). What a marker says and does is the page's own: `hardpoints/labels.ts`
+  and `labelActions.ts`.
 - A hand is a mouse to the rest of the hangar. `SceneHand` gives React Three Fiber
   the events of one, and `CockpitHand` aims the cockpit's own pointer
   (`cockpitInReach`), so that whatever answers a mouse answers a hand. What is new

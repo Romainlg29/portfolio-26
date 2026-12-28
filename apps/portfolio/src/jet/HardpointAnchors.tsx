@@ -6,7 +6,7 @@ import { type JetSide, useJetSide } from "@/camera";
 import { type HardpointId, hardpoints } from "./hardpoints";
 import { isBehindBody } from "./hardpoints/behindBody";
 import { markedAt } from "./hardpoints/markers";
-import { type LabelId, markerId, useLabels } from "./hardpoints/useLabels";
+import { type Anchor, markerId, useLabels } from "./hardpoints/useLabels";
 
 /** Nearer a side of the window than this, a name opens away from it. */
 const NAME_ROOM_PIXELS = 90;
@@ -16,8 +16,6 @@ const NAME_HALF_WIDTH_PIXELS = 90;
 
 const BAY_DOORS = new Vector3(0, -1, -0.8);
 
-type TrackedAnchor = { id: LabelId; at: Vector3 };
-
 const findAt = (jet: Object3D, id: HardpointId): Vector3 => {
   const { node: name, at } = hardpoints.find((point) => point.id === id)!;
   const node = jet.getObjectByName(name);
@@ -25,7 +23,7 @@ const findAt = (jet: Object3D, id: HardpointId): Vector3 => {
   return node ? node.getWorldPosition(new Vector3()) : new Vector3(...at);
 };
 
-const trackAll = (jet: Object3D, side: JetSide): TrackedAnchor[] =>
+const trackAll = (jet: Object3D, side: JetSide): readonly Anchor[] =>
   markedAt(side).map((id) => ({
     id,
     at: id === "bay" ? BAY_DOORS : findAt(jet, id),
@@ -37,7 +35,7 @@ type Spot = { marker: HTMLElement; x: number; y: number };
 
 /** Where a marker goes in the window, if it is there and not behind the jet. */
 const spotOf = (
-  { id, at }: TrackedAnchor,
+  { id, at }: Anchor,
   camera: Camera,
   width: number,
   height: number,
@@ -72,7 +70,7 @@ const hasOneAbove = (spot: Spot, spots: readonly Spot[]): boolean =>
 
 /** Puts each marker on what it marks, and says which way its name opens. */
 const moveMarkers = (
-  anchors: readonly TrackedAnchor[],
+  anchors: readonly Anchor[],
   camera: Camera,
   width: number,
   height: number,
@@ -98,6 +96,13 @@ export const HardpointAnchors: FC = () => {
   const areLabelsThere = useLabels((state) => state.areLabelsThere);
   const invalidate = useThree((state) => state.invalidate);
   const anchors = useMemo(() => trackAll(root, side), [root, side]);
+
+  // A headset marks them in the scene, where the page's own are not seen
+  useEffect(() => {
+    useLabels.setState({ anchors });
+
+    return () => useLabels.setState({ anchors: [] });
+  }, [anchors]);
 
   // The markers are new: they have no place until a frame gives them one
   useEffect(() => invalidate(), [anchors, areLabelsThere, invalidate]);

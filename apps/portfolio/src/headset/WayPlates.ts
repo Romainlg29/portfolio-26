@@ -118,7 +118,7 @@ export const goBack = (leave: () => void): void => {
   const route = currentRoute();
   const { choosing, choose } = useLabels.getState();
 
-  if (choosing !== null) choose(null);
+  if (choosing !== null && route.station === "jet") choose(null);
   else if (route.station === "desk") leave();
   else navigate(parentPath(route));
 };

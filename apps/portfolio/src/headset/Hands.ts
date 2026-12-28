@@ -7,6 +7,8 @@ import { Hand } from "./Hand";
 import type { Panel } from "./panel";
 import { SceneTouch } from "./SceneHand";
 import { SeatGrips } from "./SeatGrips";
+import { StoreBoard } from "./StoreBoard";
+import { StoreMarks } from "./StoreMarks";
 import { Strides } from "./Strides";
 import { goBack, WayPlates } from "./WayPlates";
 import type { Wearer } from "./Wearer";
@@ -38,6 +40,8 @@ export class Hands extends Group {
   protected readonly _grips = new SeatGrips();
   protected readonly _strides: Strides;
   protected readonly _ways: WayPlates;
+  protected readonly _marks = new StoreMarks();
+  protected readonly _board = new StoreBoard();
   protected readonly _panels: readonly Panel[];
   protected readonly _listening = new AbortController();
   /** Gives the page back */
@@ -65,8 +69,15 @@ export class Hands extends Group {
       leave: this._leave,
       center: () => wearer.center(),
     });
-    this._panels = [this._ways];
-    this.add(this._ways, this._strides, this._hands.left, this._hands.right);
+    this._panels = [this._ways, this._board, this._marks];
+    this.add(
+      this._marks,
+      this._board,
+      this._ways,
+      this._strides,
+      this._hands.left,
+      this._hands.right,
+    );
     this._putFirst("right");
     session.addEventListener("selectstart", this._take, { signal });
     session.addEventListener("select", this._press, { signal });
@@ -108,8 +119,9 @@ export class Hands extends Group {
     this._scroll(seconds);
   }
 
-  /** Turns the names to the eyes. */
+  /** Turns what is read to the eyes. */
   faceTo(camera: PerspectiveCamera): void {
+    for (const panel of this._panels) panel.faceTo?.(camera);
     for (const side of SIDES) this._hands[side].faceTo(camera);
   }
 
@@ -118,6 +130,8 @@ export class Hands extends Group {
     this._grips.release();
     this._touch.dispose();
     this._ways.dispose();
+    this._marks.dispose();
+    this._board.dispose();
     this._strides.dispose();
     for (const side of SIDES) this._hands[side].dispose();
     cockpitInReach()?.hover(null);
