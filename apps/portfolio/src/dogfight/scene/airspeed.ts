@@ -106,12 +106,14 @@ export const writeAir = (
 };
 
 /** @hot */
-export const writeFlight = (
-  flight: Flight,
-  { attitude, velocity, position, throttle, loadFactor, surfaces }: ShownJet,
-): void => {
+export const writeFlight = (flight: Flight, jet: ShownJet): void => {
+  const { attitude, velocity, wind, position } = jet;
+  const { throttle, loadFactor, surfaces } = jet;
+
   // As the jet has it: nose along -z, its right along x
-  through.copy(velocity).applyQuaternion(turned.copy(attitude).invert());
+  through
+    .subVectors(velocity, wind)
+    .applyQuaternion(turned.copy(attitude).invert());
 
   const speed = through.length();
 

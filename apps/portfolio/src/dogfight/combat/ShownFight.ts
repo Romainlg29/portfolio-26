@@ -11,6 +11,9 @@ export class ShownJet {
   readonly velocity = new Vector3();
   /** Elevons as they pitch and as they roll, split rudders, air brake */
   readonly surfaces = new Vector4();
+  /** How the air about it moves, metres a second, and how strong its gusts are */
+  readonly wind = new Vector3();
+  gusts = 0;
   throttle = 0;
   loadFactor = 1;
   health = 100;
@@ -27,6 +30,8 @@ export class ShownJet {
     this.attitude.copy(jet.attitude);
     this.velocity.copy(jet.velocity);
     this.surfaces.copy(jet.surfaces);
+    this.wind.copy(jet.wind);
+    this.gusts = jet.gusts;
     this.throttle = jet.throttle;
     this.loadFactor = jet.loadFactor;
     this.health = jet.health;

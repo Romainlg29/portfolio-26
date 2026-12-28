@@ -1,18 +1,12 @@
 import { CameraShake } from "@aeronautic/core";
 import type { PerspectiveCamera } from "three";
-import type { Dogfight } from "../combat/Dogfight";
-import { stormOver } from "../sky/airOf";
+import type { Combat } from "../combat/Combat";
 import { createFlight, writeFlight } from "./airspeed";
 
 /** Gentle enough to aim: of what a real seat would do to a head. */
 const STRENGTH = 0.5;
-/** Of a mild day's air, as a root mean square, in m/s. */
-const GUSTS = 0.5;
-/** What there is more of just over the ground, and gone at this height. */
-const LOW_GUSTS = 0.9;
-const LOW_UNDER_METERS = 90;
-/** And what a storm adds, under its clouds and in them. */
-const STORM_GUSTS = 1.4;
+/** The jet itself moves with the gusts. This is the rattle that comes on top. */
+const RATTLE_SHARE = 0.55;
 /** Steps in which the gusts change: each is a new setting of the shake. */
 const GUST_STEP = 0.2;
 
@@ -23,25 +17,20 @@ const airOf = (gustMetersPerSecond: number) => ({
   strength: STRENGTH,
 });
 
-/** Shakes the seat by the air alone, which is rougher near the ground. */
+/** Rattles the seat by how rough the air is, as the rules have it. */
 export class Gusts {
-  protected readonly _combat: Dogfight["combat"];
-  protected readonly _rules: Dogfight["rules"];
+  protected readonly _combat: Combat;
   protected readonly _isCalm: boolean;
   protected readonly _flight = createFlight();
   protected readonly _shake = new CameraShake({
     flight: this._flight,
-    ...airOf(GUSTS),
+    ...airOf(0),
   });
-  protected _gusts = GUSTS;
+  protected _gusts = 0;
 
   /** @param isCalm Whether the visitor asked for less movement */
-  constructor(
-    { combat, rules }: Pick<Dogfight, "combat" | "rules">,
-    isCalm: boolean,
-  ) {
+  constructor(combat: Combat, isCalm: boolean) {
     this._combat = combat;
-    this._rules = rules;
     this._isCalm = isCalm;
   }
 
@@ -63,17 +52,11 @@ export class Gusts {
   }
 
   /**
-   * Has the gusts be those of the height the jet is at.
+   * Has the rattle be that of the air the jet is in.
    * @hot
    */
   protected _feel(): void {
-    const { x, y, z } = this._combat.shown.own.position;
-    const height = y - this._rules.groundHeight(x, z);
-    const nearness = Math.min(Math.max(1 - height / LOW_UNDER_METERS, 0), 1);
-    const wanted =
-      GUSTS +
-      nearness * LOW_GUSTS +
-      stormOver(this._combat.sky, y) * STORM_GUSTS;
+    const wanted = this._combat.shown.own.gusts * RATTLE_SHARE;
 
     if (Math.abs(wanted - this._gusts) < GUST_STEP) return;
 

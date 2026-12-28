@@ -140,13 +140,12 @@ impl Shot {
             let is_near = target.position.distance_squared(missile.position) < LAST_METERS * LAST_METERS;
             let seconds = if is_near { LAST_STEP_SECONDS } else { STEP_SECONDS };
             let to_target = target.position - missile.position;
-            let along = missile.velocity.normalize_or(Vec3::NEG_Z);
             let wanted = if missile.is_armed() {
                 missile.turn_to(to_target, target.velocity - missile.velocity)
             } else {
                 Vec3::ZERO
             };
-            let speed = missile.fly(along, wanted, seconds);
+            let speed = missile.fly(wanted, seconds);
 
             if way == Way::Runs {
                 target.turn_to(away, seconds);

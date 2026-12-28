@@ -17,6 +17,7 @@ use crate::picture::{Picture, Radar, RadarMode};
 use crate::sensors::Sight;
 use crate::sky::Sky;
 use crate::view::{Damage, Motion, OwnJet, PhaseName, SeenJet, SeenMissile, View};
+use crate::wind::Winds;
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -45,6 +46,9 @@ pub struct Header {
     /// Files from before there was another have none, and were flown by day
     #[serde(default)]
     pub sky: Sky,
+    /// Whether the air moved, by the seed. It stood still in files from before it could
+    #[serde(default)]
+    pub is_windy: bool,
     pub loadouts: [Loadout; 2],
     /// What differs from the usual guns and missiles
     pub arms: Arms,
@@ -225,6 +229,7 @@ impl Recorder {
                 seed,
                 battle,
                 sky: Sky::default(),
+                is_windy: false,
                 loadouts,
                 arms: Arms::default(),
                 is_fire_held,
@@ -249,6 +254,10 @@ impl Recorder {
 
     pub fn set_sky(&mut self, sky: Sky) {
         self.header.sky = sky;
+    }
+
+    pub fn set_wind(&mut self, is_windy: bool) {
+        self.header.is_windy = is_windy;
     }
 
     /// What a side had hung on it when it all began.
@@ -419,8 +428,18 @@ impl Recording {
 
     /// Flies it again by today's rules, and hands over the fight after each step.
     pub fn fly_again(&self, mut each: impl FnMut(&Fight)) -> Fight {
-        let Header { battle, sky, seed, loadouts, arms, is_fire_held, range_has_targets, steps, .. } =
-            self.header.clone();
+        let Header {
+            battle,
+            sky,
+            is_windy,
+            seed,
+            loadouts,
+            arms,
+            is_fire_held,
+            range_has_targets,
+            steps,
+            ..
+        } = self.header.clone();
         let [one, two] = loadouts;
         let mut fight = match range_has_targets {
             Some(has_targets) => Fight::range(one, has_targets, seed),
@@ -429,6 +448,11 @@ impl Recording {
         }
         .with_arms(arms)
         .under(sky);
+
+        if is_windy {
+            fight = fight.in_wind();
+        }
+
         let mut inputs = self.inputs.iter().peekable();
 
         for step in 0..=steps {
@@ -480,6 +504,10 @@ impl Recording {
             seconds: 0.0,
             is_fire_held: false,
             sky: self.header.sky,
+            wind_seed: self
+                .header
+                .is_windy
+                .then(|| Winds::of_fight(self.header.seed, self.header.sky).seed()),
             you: you.as_own(),
             foe: foe.is_there.then(|| foe.as_seen()),
             missiles: missiles
@@ -825,7 +853,8 @@ mod tests {
     }
 
     fn flown_under(sky: Sky, battle: Battle, seed: u64) -> Fight {
-        let mut fight = Fight::of(battle, Default::default(), seed).with_arms(arms()).under(sky).recorded();
+        let mut fight =
+            Fight::of(battle, Default::default(), seed).with_arms(arms()).under(sky).in_wind().recorded();
         let mut bots = Side::BOTH.map(|side| Bot::new(side, Skill::Veteran, seed + side as u64));
 
         while fight.outcome().is_none() {
@@ -876,7 +905,9 @@ mod tests {
 
         let mut old = serde_json::to_value(&recording.header).unwrap();
         old.as_object_mut().unwrap().remove("sky");
-        assert_eq!(serde_json::from_value::<Header>(old).unwrap().sky, Sky::Day);
+        old.as_object_mut().unwrap().remove("isWindy");
+        let old = serde_json::from_value::<Header>(old).unwrap();
+        assert_eq!((old.sky, old.is_windy), (Sky::Day, false));
     }
 
     #[test]

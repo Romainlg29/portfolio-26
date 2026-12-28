@@ -385,9 +385,12 @@ describe("a recording that is opened", () => {
     const { rules, fly, train, views } = createFlight();
     const other = createFlight();
     const replay = new FlightReplay(rules);
+    // Both in the same wind
+    const seed = vi.spyOn(Math, "random").mockReturnValue(0.4);
 
     train();
     other.train();
+    seed.mockRestore();
     fly(5);
     other.fly(5);
     replay.open(flown.file, { side: "one", opponent: "Ace" });

@@ -1,6 +1,6 @@
 //! What hangs from a jet. The names are those of the site's `jet/hardpoints`, which
 //! sends its assignment as it is.
-use crate::jet::{Burden, EMPTY_MASS_KILOGRAMS};
+use crate::jet::{Burden, EMPTY_MASS_KILOGRAMS, Hung};
 use crate::rcs::GivenAway;
 use glam::Vec3;
 use serde::{Deserialize, Serialize, Serializer};
@@ -32,6 +32,9 @@ pub enum Hardpoint {
 }
 
 impl Hardpoint {
+    const ON_WINGS: [Self; WING_HARDPOINTS] =
+        [Self::LeftWing1, Self::LeftWing2, Self::RightWing1, Self::RightWing2];
+
     pub fn is_in_bay(self) -> bool {
         use Hardpoint::*;
 
@@ -339,12 +342,32 @@ impl TryFrom<LoadoutRequest> for Loadout {
 }
 
 impl Loadout {
-    /// What the jet it hangs on weighs and drags, but for its fuel.
-    pub fn burden(&self) -> Burden {
+    /// What the jet it hangs on weighs and drags, but for its fuel, of which so much fits
+    /// inside of it.
+    pub fn burden(&self, internal_fuel_kilograms: f32) -> Burden {
+        let under_wings = || self.stores.iter().filter(|(hardpoint, _)| !hardpoint.is_in_bay());
+        let loads = under_wings()
+            .map(|(hardpoint, load)| Hung::at(hardpoint.place().x, load.mass_kilograms()))
+            .sum::<Hung>();
+        let tanks = under_wings()
+            .filter(|(_, load)| load.has(Store::FuelTank))
+            .map(|(hardpoint, _)| Hung::at(hardpoint.place().x, TANK_FUEL_KILOGRAMS))
+            .sum();
+
         Burden {
             mass_kilograms: EMPTY_MASS_KILOGRAMS + self.mass_kilograms(),
             drag_area_square_meters: self.drag_area_square_meters(),
+            internal_fuel_kilograms,
+            hung: loads + self.hung_pylons(),
+            tanks,
         }
+    }
+
+    /// Either all of them are there, or those that something hangs from.
+    fn hung_pylons(&self) -> Hung {
+        let each = PYLON_MASS_KILOGRAMS * self.pylons as f32 / WING_HARDPOINTS as f32;
+
+        Hardpoint::ON_WINGS.into_iter().map(|hardpoint| Hung::at(hardpoint.place().x, each)).sum()
     }
 
     /// In the tanks under its wings, which are emptied first and then stay on.

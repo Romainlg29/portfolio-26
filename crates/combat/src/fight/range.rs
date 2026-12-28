@@ -95,6 +95,9 @@ impl Fight {
 
         let mut target = Combatant::new(Side::Two, Loadout::default(), terms);
         target.jet = Jet::new(place, Quat::from_rotation_arc(Vec3::NEG_Z, way), terms.start_speed);
+        if let Some(winds) = self.winds() {
+            target.jet.velocity += winds.steady(place.y);
+        }
         target.is_ready = true;
         self.combatants[1] = target;
     }

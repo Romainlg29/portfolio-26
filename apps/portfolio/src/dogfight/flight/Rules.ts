@@ -1,4 +1,4 @@
-import type { Vector3Like } from "three";
+import type { Vector3, Vector3Like } from "three";
 import type { GroundHeights, HeightSquare } from "../ground/heights";
 import {
   type Battle,
@@ -17,6 +17,8 @@ type Exports = {
   numbers: () => number;
   text: () => number;
   shot: () => number;
+  air: () => number;
+  feel_air: (...terms: AirTerms) => void;
   seek_reach: (isLongRange: boolean) => void;
   /** 1 once it is done */
   advance_reach: () => number;
@@ -25,7 +27,7 @@ type Exports = {
   ground_cell_meters: (isNear: boolean) => number;
   map_meters: () => number;
   ground_height: (x: number, z: number) => number;
-  hang: (bytes: number) => void;
+  hang: (bytes: number, battle: number) => void;
   fly: (seconds: number) => void;
   train: (...terms: TrainingTerms) => void;
   practise: (bytes: number, drill: number, seed: number, sky: number) => void;
@@ -57,15 +59,20 @@ export const NUMBER = {
   loadFactor: 14,
   angleOfAttackRadians: 15,
   controls: 16,
-  /** After the weight and the drag, which `hang` writes */
-  airframe: 23,
+  /** After the `Burden`, which `hang` writes */
+  airframe: 30,
   /** Right after the airframe: `SYSTEMS` */
-  systems: 28,
+  systems: 35,
   /** Elevons as they pitch and as they roll, split rudders, air brake */
-  surfaces: 37,
-  fuelKilograms: 41,
-  isLimiterOff: 42,
-  stamina: 43,
+  surfaces: 44,
+  fuelKilograms: 48,
+  isLimiterOff: 49,
+  stamina: 50,
+  /** As a view has it, and `STILL_AIR` for none */
+  windSeed: 51,
+  sky: 52,
+  /** Of the fight: `fly` counts it on */
+  step: 53,
 } as const;
 
 /** Where each thing is in the shot, as `ShotNumbers` in `crates/page`. */
@@ -78,8 +85,12 @@ const SHOT = {
   noEscapeMeters: 13,
 } as const;
 const SHOT_NUMBERS = 14;
+/** The wind, and how strong its gusts are. */
+const AIR_NUMBERS = 4;
 
-const NUMBERS = 44;
+const NUMBERS = 54;
+/** In place of a seed, where no wind blows. */
+const STILL_AIR = -1;
 /** As in `crates/combat/src/ground.rs`. */
 const HEIGHT_STEP_METERS = 2;
 const SKILLS: readonly Skill[] = ["rookie", "veteran", "ace"];
@@ -88,6 +99,21 @@ const DRILLS: readonly Drill[] = ["free", "drones", "bandit"];
 const MOST_SEEDS = 2 ** 32;
 
 const drawSeed = (): number => Math.floor(Math.random() * MOST_SEEDS);
+
+/** What the wind of a fight is worked out from. */
+export type AirOf = {
+  /** Null where the air stands still */
+  readonly windSeed: number | null;
+  readonly sky: Sky;
+};
+
+/** The air at a place. */
+export type FeltAir = {
+  /** Metres a second along the world's axes, without the gusts */
+  readonly wind: Vector3;
+  /** How strong the gusts are, metres a second as a root mean square */
+  gusts: number;
+};
 
 /** What a pilot holds: stick aft, stick right and right pedal are positive. */
 export type Controls = {
@@ -118,6 +144,15 @@ type TrainingTerms = [
   sky: number,
 ];
 
+/** Whose air is asked for, and where. */
+type AirTerms = [
+  windSeed: number,
+  sky: number,
+  x: number,
+  y: number,
+  z: number,
+];
+
 type Practice = { loadout: Loadout; drill: Drill; sky?: Sky };
 
 /** Two jets as they fly just now, one of which has a missile. */
@@ -145,13 +180,16 @@ export class Rules {
   protected readonly _numbersAt: number;
   protected readonly _textAt: number;
   protected readonly _shotAt: number;
+  protected readonly _airAt: number;
   protected _numbers = new Float32Array(0);
+  protected _air = new Float32Array(0);
 
   constructor({ exports }: WebAssembly.Instance) {
     this._exports = exports as unknown as Exports;
     this._numbersAt = this._exports.numbers();
     this._textAt = this._exports.text();
     this._shotAt = this._exports.shot();
+    this._airAt = this._exports.air();
   }
 
   /** The jet that is being flown. Read it anew each time: the memory moves. */
@@ -176,6 +214,35 @@ export class Rules {
     numbers[NUMBER.controls + 3] = throttle;
     numbers[NUMBER.controls + 4] = airbrake;
     numbers[NUMBER.isLimiterOff] = Number(isLimiterOff);
+  }
+
+  /** Has the jet in the numbers fly on from a step of a fight, in its air. */
+  putInAir({ windSeed, sky }: AirOf, step: number): void {
+    const { numbers } = this;
+
+    numbers[NUMBER.windSeed] = windSeed ?? STILL_AIR;
+    numbers[NUMBER.sky] = SKIES.indexOf(sky);
+    numbers[NUMBER.step] = step;
+  }
+
+  /**
+   * Writes how the air of a fight moves at a place.
+   * @hot
+   */
+  feelAir(
+    target: FeltAir,
+    { windSeed, sky }: AirOf,
+    { x, y, z }: Vector3Like,
+  ): void {
+    const { memory } = this._exports;
+
+    this._exports.feel_air(windSeed ?? STILL_AIR, SKIES.indexOf(sky), x, y, z);
+    // Asked for last: the memory moves when the ground is first unpacked
+    if (this._air.buffer !== memory.buffer) {
+      this._air = new Float32Array(memory.buffer, this._airAt, AIR_NUMBERS);
+    }
+    target.wind.fromArray(this._air);
+    target.gusts = this._air[3]!;
   }
 
   /** Flies the jet in the numbers on, by the controls that are held. */
@@ -238,8 +305,8 @@ export class Rules {
   }
 
   /** Hangs a load on the jet that is flown: its weight and its drag. */
-  hang(loadout: Loadout): void {
-    this._exports.hang(this._write(loadout));
+  hang(loadout: Loadout, battle: Battle = "dogfight"): void {
+    this._exports.hang(this._write(loadout), BATTLES.indexOf(battle));
   }
 
   /** Begins a fight against a bot. */

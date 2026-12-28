@@ -164,8 +164,9 @@ export class HeadUpDisplay {
 
   /** Takes in where the pilot looks, and what the speed does. */
   protected _follow(scope: Scope, seconds: number): void {
-    const { attitude, velocity } = this._combat.own;
-    const speed = velocity.length();
+    const { own, shown } = this._combat;
+    const { attitude } = own;
+    const speed = own.velocity.distanceTo(shown.own.wind);
     const away = scope.radiansFromSight(
       nose.set(0, 0, -1).applyQuaternion(attitude),
     );

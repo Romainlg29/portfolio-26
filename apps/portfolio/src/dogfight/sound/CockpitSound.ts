@@ -4,7 +4,7 @@ import type { Combat } from "../combat/Combat";
 import { STEP_SECONDS } from "../flight/OwnJet";
 import { cautionsAboard } from "../hud/cautions";
 import type { FightEvent } from "../net/messages";
-import { buffetOf, roughnessOf } from "../scene/buffet";
+import { roughnessOf } from "../scene/buffet";
 import { rainAt } from "../sky/airOf";
 import { Thunder } from "../sky/Thunder";
 import { type Alert, Annunciator } from "./Annunciator";
@@ -13,6 +13,7 @@ import { Breathing } from "./Breathing";
 import { type Strike, STRIKES } from "./bursts";
 import { createNoise } from "./createNoise";
 import { type Heard, heardOf, nearness } from "./heardOf";
+import { rumbleOf } from "./rumbleOf";
 import { playBurst } from "./playBurst";
 import { runningOf } from "./runningOf";
 
@@ -43,7 +44,6 @@ const WINDMILL_LEVEL = 0.12;
 /** How far an engine that runs rough falls away, at the worst. */
 const STUMBLE = 0.55;
 const STUMBLE_GLIDE_SECONDS = 0.025;
-const RUMBLE_LEVEL = 0.8;
 /** Rain on the canopy, over the air that goes by. */
 const RAIN_LEVEL = 0.16;
 
@@ -204,8 +204,7 @@ export class CockpitSound {
 
   /** Follows the fight, once a frame. */
   follow(combat: Combat, isHeard: boolean): void {
-    const { own, view, isGunFiring, shown } = combat;
-    const { airframe, damage } = shown.own;
+    const { own, view, isGunFiring } = combat;
     const speedShare = Math.min(own.velocity.length() / LOUDEST_SPEED, 1.4);
     const load = Math.max(own.loadFactor - 1, 0);
     const isLive = view?.phase === "live";
@@ -215,10 +214,7 @@ export class CockpitSound {
     this._followedAt = now;
     this._glide(this._output.gain, isHeard ? VOLUME : 0);
     this._run(combat);
-    this._glide(
-      this._rumble.level.gain,
-      RUMBLE_LEVEL * buffetOf(airframe, damage) * Math.min(speedShare, 1) ** 2,
-    );
+    this._glide(this._rumble.level.gain, rumbleOf(combat, speedShare));
     this._glide(
       this._air.level.gain,
       0.35 * speedShare ** 2 +

@@ -37,7 +37,7 @@ reads it. `combat/flight/README.md` tells how to make it again after the model's
 moving parts change, and what was corrected. Mass, fuel and engines are of the class of a
 Rafale: 9 g, and thrust with height and Mach number. `flies_like_its_class` in `jet.rs` holds
 its speed, turn and climb to published figures.
-What it leaves out: wind. What the load does to the pilot is `pilot.rs`: the jet carries
+What the load does to the pilot is `pilot.rs`: the jet carries
 their `stamina`, and the page darkens the sight by it.
 
 - **Moments:** the jet is a stiff body. The computer never turns it by itself: it moves the
@@ -60,6 +60,13 @@ their `stamina`, and the page darkens the sight by it.
   loses its share, and an empty jet glides.
 - **Height:** there is no ceiling. The air of `air.rs` thins out, and with it lift, thrust
   and grip, until the jet falls back.
+- **Weight:** the wings bear their 9 g with 20,000 kg, and fewer with more. What hangs under
+  them counts more than twice, so two full tanks take a jet to some 7.5 g, and it has nearly
+  all of it back once they are empty. It also rolls slower, by how heavy and how far out it
+  hangs: 4.5 rad/s clean, 3 with full tanks on the outer pylons. The same loads make it answer
+  later. With more on one side, a pull leans it that way.
+- **Near its stall**, from 16° on, the air breaks away from the wing: the lift comes and goes
+  and the jet rocks, the more the nearer. `wind::buffet` has from where to where.
 - **The arena's edge:** whoever leaves it has 30 s to turn back.
 
 - **Long range missile:** needs the radar, and a lock of 1.6 s. Its jet has to go on
@@ -85,6 +92,27 @@ their `stamina`, and the page darkens the sight by it.
   where jets meet, and every 100 m elsewhere. The map ends 120 km from there, for every
   battle (`MAP_METERS`). Jets, missiles and rounds end in it, and no sensor or
   missile sees through it: a ridge breaks a lock. `../tools/ground` makes `combat/ground`.
+
+## Wind and rough air
+
+`wind.rs` works out how the air moves from a number (`windSeed` in a view), the sky, the place and
+the step. Nothing of it is drawn as the fight goes on, so both pilots are in the same air, the
+page flies ahead of the server in it, and a recording flies again in it. The number tells
+nothing of the seed that decoys and hits are drawn from.
+
+- **Wind:** 2 to 8 m/s at the sea and 12 to 28 at 10 km, half as much again in a storm, from any
+  side. It carries jets and missiles along, so a fight goes on in it as on a still day. Over the
+  ground, and for a radar's notch, they go another way than their noses point. Speed and Mach on
+  the display are those through the air.
+- **Gusts:** `roughness`, in m/s as a root mean square: 0.35 in calm air, up to 0.95 more over warm
+  ground (0.45 at night) that is gone 1,500 m above it, 3 more in a storm up to its top, and 1.5
+  more inside its cloud. They lift the jet and roll it, and the flight computer only learns of it
+  as it happens. In a storm that is some 0.3 g, and up to 1 g now and then.
+- **Left out:** missiles feel the wind but no gusts, and rounds neither.
+
+A fight only has wind if it was asked for (`Fight::in_wind`). The server and the page always do.
+Recordings from before, and tests, have still air. An older server says no `windSeed`, and its
+page flies in still air as well.
 
 ## Locking
 
