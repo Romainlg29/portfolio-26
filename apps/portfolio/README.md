@@ -614,8 +614,9 @@ README has the protocol.
   where the page's stands in the arena, and `cloudAir.ts` for an atmosphere.
   `CloudView` takes the drawing of the frame: all that is solid first, then the
   clouds over it, then what is seen through, so that flames and smoke are not
-  lost in a cloud behind them. A headset cannot be drawn so, and has the simple
-  clouds of `scene/Clouds.ts`.
+  lost in a cloud behind them. The cockpit has no cloud over it, and what is near
+  it only some. A headset cannot be drawn so, and has the simple clouds of
+  `scene/Clouds.ts`.
 - Where a device is too slow for clouds with a volume, earthkit gives that up and
   draws a flat layer. `CloudSky` then asks for fewer and thinner ones, which would
   otherwise be a white sheet over the land.

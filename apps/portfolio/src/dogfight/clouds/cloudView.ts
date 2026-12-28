@@ -1,3 +1,4 @@
+import { viewZFromDepth } from "@earthkit/globe/nodes";
 import { enableBackgroundCompilation } from "@earthkit/globe/rendering";
 import {
   AlwaysDepth,
@@ -13,16 +14,31 @@ import {
   Vector2,
   type Vector3,
 } from "three";
-import { positionGeometry, screenUV, texture, vec4 } from "three/tsl";
+import {
+  cameraFar,
+  cameraNear,
+  mix,
+  positionGeometry,
+  screenUV,
+  smoothstep,
+  texture,
+  vec4,
+} from "three/tsl";
 import { MeshBasicNodeMaterial, type WebGPURenderer } from "three/webgpu";
 import type { CloudProbe } from "./CloudProbe";
 import { CloudSky } from "./CloudSky";
 import type { Sky } from "../net/messages";
-import { createSightMapping, setOwnDepth } from "../scene/sight";
+import { createSightMapping, OWN_METERS, setOwnDepth } from "../scene/sight";
 import { solidScene } from "./solidScene";
 
 /** Before all else that is seen through. */
 const RENDER_ORDER = -1e9;
+
+/**
+ * Nearer than this there is no cloud. earthkit's are so thick that the metre
+ * before the dashboard, which has none in it, turned the black cockpit grey.
+ */
+const CLOUDLESS_METERS = 3;
 
 /** The part of three 0.187's renderer that draws the picture to the screen. */
 type Output = { _renderOutput: (target: RenderTarget) => void };
@@ -178,8 +194,11 @@ export class CloudView {
       disposeOnRebuild: (made) => this._made.push(made),
     });
     const { material } = this._quad;
+    const meters = viewZFromDepth(depth.x, cameraNear, cameraFar).negate();
+    // By and by, for no edge to show along the jet's own nose and wings
+    const outside = smoothstep(CLOUDLESS_METERS, OWN_METERS, meters);
 
-    material.colorNode = vec4(composed.xyz, 1);
+    material.colorNode = vec4(mix(color.xyz, composed.xyz, outside), 1);
     // What is seen through is hidden by what is solid, as it was
     material.depthNode = depth.x;
     material.needsUpdate = true;
