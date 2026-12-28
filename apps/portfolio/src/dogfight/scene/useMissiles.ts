@@ -1,15 +1,14 @@
 import { useInstance } from "@aeronautic/core/react";
-import { useEffect } from "react";
 import { Group } from "three";
 import type { QualityTier } from "@/quality";
 import type { ShownFight, ShownMissile } from "../combat/ShownFight";
-import { useDogfight } from "../combat/useDogfight";
 import type { Theatre } from "../replay/Theatre";
 import { createFlight, writeAir } from "./airspeed";
 import { amounts } from "./amounts";
 import { MissileBodies } from "./MissileBodies";
 import { MissileMotors } from "./MissileMotors";
 import { MissileTrails } from "./MissileTrails";
+import { useSmokeClearing } from "./useSmokeClearing";
 
 const createMissiles = (tier: QualityTier) => {
   const group = new Group();
@@ -45,20 +44,7 @@ export const useMissiles = (tier: QualityTier, theatre: Theatre): Missiles => {
     (made) => made.free(),
   );
 
-  useEffect(() => {
-    const clear = (): void => missiles.trails.clearSmoke();
-    const stops = [
-      theatre.listen({ onCut: clear }),
-      // The smoke of the last fight is not of this one
-      useDogfight.subscribe(({ stage }, before) => {
-        if (stage === "fight" && before.stage !== "fight") clear();
-      }),
-    ];
-
-    return () => {
-      for (const stop of stops) stop();
-    };
-  }, [theatre, missiles]);
+  useSmokeClearing(missiles.trails, theatre);
 
   return missiles;
 };

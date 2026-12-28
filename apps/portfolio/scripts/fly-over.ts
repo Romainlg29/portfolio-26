@@ -79,6 +79,7 @@ const takeOver = async (): Promise<void> => {
     if (!flown) return;
 
     const { own, shown } = combat;
+    const { loadFactor, throttle } = flown;
 
     own.velocity.fromArray(flown.velocity);
     own.position
@@ -86,14 +87,12 @@ const takeOver = async (): Promise<void> => {
       .addScaledVector(own.velocity, passed);
     flown.position = own.position.toArray();
     own.attitude.fromArray(flown.attitude);
-    own.loadFactor = flown.loadFactor;
-    own.throttle = flown.throttle;
+    Object.assign(own, { loadFactor, throttle });
     shown.own.position.copy(own.position);
     shown.own.velocity.copy(own.velocity);
     shown.own.attitude.copy(own.attitude);
-    shown.own.loadFactor = flown.loadFactor;
-    shown.own.throttle = flown.throttle;
-    if (flown.missile) host.launch?.(flown, passed);
+    Object.assign(shown.own, { loadFactor, throttle });
+    host.launch?.(flown, passed);
     if (!flown.foe) return;
 
     shown.foe.copy(shown.own);
@@ -152,6 +151,7 @@ const flownFrom = (place: Place) => {
     foe,
     eye,
     missile,
+    flares,
   } = place;
   const [y, x, z] = [-headingDegrees, pitchDegrees, -rollDegrees].map(
     (degrees) => (degrees * Math.PI) / 360,
@@ -181,6 +181,7 @@ const flownFrom = (place: Place) => {
     foe,
     eye,
     missile,
+    flares,
     /** Until the picture is taken */
     waits: 5 + seconds,
   };

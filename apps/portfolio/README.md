@@ -608,6 +608,10 @@ README has the protocol.
   much of it as its motor burns just then (`motorBurn.ts`, the numbers of
   `crates/combat/src/missile.rs`). It stays in the air, so `MissileTrails` is what goes
   by the jet. In a headset it is particles, as aeronautic lays it out for one eye.
+- The smoke of flares is the same puffs (`FlareSmoke`), fed with what a flare burns.
+  The smoke that `Countermeasures` itself draws is one smooth ribbon a flare, and is
+  only for a headset. Where the flares are is read from its `_burning`, which it does
+  not promise to keep: look there first when a newer one is taken.
 - What a damaged jet gives off is in `outlets.ts`: dark smoke only from a fire, a faint haze
   from an engine that is failing, pale vapour from a leaking tank, and nothing from holes.
 - Nothing says what was hit, on either jet. The pilot has how the jet flies, a jolt

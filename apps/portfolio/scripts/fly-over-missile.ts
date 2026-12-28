@@ -6,11 +6,12 @@ export type Launched = { position: Vector3; velocity: Vector3 };
 
 type Flown = {
   missile?: Place["missile"];
+  flares?: Place["flares"];
   /** Seconds until the picture is taken */
   waits: number;
 };
 
-/** Runs in the page: how the one missile of a place flies, which no server knows. */
+/** Runs in the page: the flares and the one missile of a place, which no server knows. */
 export const takeMissiles = (): void => {
   const host = globalThis as unknown as {
     dogfight: { combat: Combat };
@@ -39,12 +40,26 @@ export const takeMissiles = (): void => {
     return burning < all ? 60 : -45;
   };
 
+  const flareUp = (flown: Flown): void => {
+    const { _listeners: listeners } = combat as unknown as {
+      _listeners: Set<(event: object, combat: Combat) => void>;
+    };
+
+    flown.flares = undefined;
+    for (const listener of listeners) {
+      listener({ type: "decoyReleased", by: combat.side }, combat);
+    }
+  };
+
   host.launch = (flown, passed) => {
-    const { kind, age } = flown.missile!;
+    flown.waits -= passed;
+    if (flown.waits <= (flown.flares ?? -Infinity)) flareUp(flown);
+    if (!flown.missile) return;
+
+    const { kind, age } = flown.missile;
     const [boost, sustain] = burns[kind];
     const all = boost + sustain;
 
-    flown.waits -= passed;
     if (flown.waits > age) return;
 
     const burning = age - flown.waits - 0.35;
