@@ -27,9 +27,12 @@ export const describeLength = (seconds: number): string => {
 export const describeMoment = (milliseconds: number): string =>
   moments.format(milliseconds);
 
+/** Whether nobody was there to be fought. */
+export const isAlone = (opponent: string): boolean => opponent === NOBODY;
+
 /** Who it was against. Nobody is in the way of a free flight. */
 export const describeOpponent = (opponent: string): string =>
-  opponent === NOBODY ? "Free flight" : `Against ${opponent}`;
+  isAlone(opponent) ? "Free flight" : `Against ${opponent}`;
 
 /** How it went. One that was cut short was neither won nor lost. */
 export const describeScore = ({

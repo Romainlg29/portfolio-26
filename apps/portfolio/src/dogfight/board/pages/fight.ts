@@ -42,7 +42,7 @@ const readWaiting = (): LivePage | null => {
     return {
       title: "Waiting for your friend",
       hero: { picture: "invite", text: [...inviteCode].join(" ") },
-      lines: ["Send them this code. The fight starts when they type it in."],
+      lines: ["Send them this code."],
       groups: [{ columns: 3, keys: meanwhileKeys() }],
     };
   }
@@ -50,7 +50,7 @@ const readWaiting = (): LivePage | null => {
     return {
       title: "Looking for an opponent",
       hero: { picture: "search", text: describeWait(queue.seconds) },
-      lines: ["Fly something else meanwhile: the fight comes to you."],
+      lines: ["Fly meanwhile: the fight comes to you."],
       groups: [{ columns: 3, keys: meanwhileKeys() }],
     };
   }
@@ -92,11 +92,7 @@ const readPilot = (): readonly string[] => {
 
   if (!pilot) return [];
 
-  const { callsign, rating, wins, draws, losses } = pilot;
-
-  return [
-    `${callsign}, rated ${Math.round(rating)}: ${wins} won, ${draws} drawn, ${losses} lost`,
-  ];
+  return [`${pilot.callsign}, rated ${Math.round(pilot.rating)}`];
 };
 
 const readLines = (isHome: boolean, isCompact: boolean): readonly string[] => [

@@ -51,18 +51,18 @@ const HOME: readonly BoardKey[] = [
 const PEOPLE: readonly BoardKey[] = [
   stepKey("queue", {
     name: "Ranked fight",
-    note: "Whoever is looking too",
+    note: "For a place",
     picture: "ranked",
   }),
   stepKey("host", {
     name: "Invite a friend",
-    note: "You get a code to send",
+    note: "Get a code",
     picture: "invite",
   }),
   {
     id: JOIN,
     name: "Join a friend",
-    note: "With the code they sent",
+    note: "Type their code",
     picture: "join",
   },
 ];
@@ -70,17 +70,17 @@ const PEOPLE: readonly BoardKey[] = [
 const BOTS: readonly BoardKey[] = [
   stepKey("rookie", {
     name: "Rookie",
-    note: "Turns gently, seldom shoots",
+    note: "Turns gently",
     picture: "rookie",
   }),
   stepKey("veteran", {
     name: "Veteran",
-    note: "Turns hard, shoots often",
+    note: "Turns hard",
     picture: "veteran",
   }),
   stepKey("ace", {
     name: "Ace",
-    note: "All that a jet can do",
+    note: "No mercy",
     picture: "ace",
   }),
 ];
@@ -88,7 +88,7 @@ const BOTS: readonly BoardKey[] = [
 const DRILLS: readonly BoardKey[] = [
   askKey(
     { type: "playground", drill: "free" },
-    { name: "Free flight", note: "The island to yourself", picture: "free" },
+    { name: "Free flight", note: "All alone", picture: "free" },
   ),
   askKey(
     { type: "playground", drill: "drones" },
@@ -96,7 +96,7 @@ const DRILLS: readonly BoardKey[] = [
   ),
   askKey(
     { type: "playground", drill: "bandit" },
-    { name: "Dodging bandit", note: "It turns and flares", picture: "bandit" },
+    { name: "Dodging bandit", note: "Turns and flares", picture: "bandit" },
   ),
 ];
 
@@ -114,7 +114,7 @@ const battleKeys = (opponent: Opponent): readonly BoardKey[] => {
       { ...wish, battle: "dogfight" },
       {
         name: "Dogfight",
-        note: "Close in, and you see each other",
+        note: "Close in",
         picture: "dogfight",
       },
     ),
@@ -122,7 +122,7 @@ const battleKeys = (opponent: Opponent): readonly BoardKey[] => {
       { ...wish, battle: "bvr" },
       {
         name: "BVR",
-        note: "80 km apart, by radar and missile",
+        note: "80 km apart",
         picture: "bvr",
       },
     ),
@@ -186,7 +186,7 @@ export const readStep = (step: Step): StepPage => {
 export const CALLING = {
   title: "Calling the server",
   hero: { picture: "search" satisfies PictureName, text: "One moment" },
-  lines: ["Your fight is asked for once it answers."],
+  lines: [],
   groups: [
     {
       columns: 1,
