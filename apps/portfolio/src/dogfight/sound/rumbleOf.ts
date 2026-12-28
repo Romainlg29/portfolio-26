@@ -1,0 +1,34 @@
+import type { Combat } from "../combat/Combat";
+import { buffetOf, stallShareOf } from "../scene/buffet";
+
+/** The air that tears at what is broken, at full speed. */
+const TORN_LEVEL = 0.8;
+/** The same as the wing nears its stall, and in gusts of so many m/s. */
+const STALL_LEVEL = 0.5;
+const GUST_LEVEL = 0.35;
+const STRONG_GUSTS = 5;
+/** Of what the air does to a jet that is whole, how much comes and goes. */
+const FLUTTERS = 0.5;
+
+/**
+ * How loud the air rumbles about the jet.
+ * @param speedShare Of the speed at which it is loudest
+ * @hot
+ */
+export const rumbleOf = (
+  { own, shown, view }: Pick<Combat, "own" | "shown" | "view">,
+  speedShare: number,
+): number => {
+  const { airframe, damage, gusts } = shown.own;
+  const torn =
+    TORN_LEVEL * buffetOf(airframe, damage) * Math.min(speedShare, 1) ** 2;
+
+  if (view?.phase !== "live") return torn;
+
+  const rough = Math.min(gusts / STRONG_GUSTS, 1);
+  const shaken =
+    STALL_LEVEL * stallShareOf(own.angleOfAttackRadians) +
+    GUST_LEVEL * rough * rough;
+
+  return torn + shaken * (1 - FLUTTERS * Math.random());
+};

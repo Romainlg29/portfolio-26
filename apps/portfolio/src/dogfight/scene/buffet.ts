@@ -9,9 +9,12 @@ import {
   wholenessOf,
 } from "../combat/parts";
 
-/** The air breaks away from the wing before it stalls, and shakes the jet. */
-const SHAKES_FROM_RADIANS = 0.3;
-const SHAKES_FULLY_RADIANS = 0.42;
+/**
+ * The air breaks away from the wing before it stalls, and shakes the jet: from
+ * where `wind.rs` of the rules has it do so.
+ */
+const SHAKES_FROM_RADIANS = 0.28;
+const SHAKES_FULLY_RADIANS = 0.4;
 
 /**
  * How near the wing is to its stall, from 0 to 1, once it shakes.

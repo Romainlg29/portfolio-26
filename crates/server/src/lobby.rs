@@ -124,7 +124,11 @@ impl Lobby {
     }
 
     fn new_fight(&self, battle: Battle, sky: Sky, loadouts: [Loadout; 2]) -> Fight {
-        Fight::of(battle, loadouts, rand::random()).with_arms(self.0.arms.clone()).under(sky).recorded()
+        Fight::of(battle, loadouts, rand::random())
+            .with_arms(self.0.arms.clone())
+            .under(sky)
+            .in_wind()
+            .recorded()
     }
 
     pub fn records(&self) -> &Records {

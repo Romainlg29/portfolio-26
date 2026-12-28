@@ -8,7 +8,7 @@ use combat::arms::Arms;
 use combat::battle::Battle;
 use combat::bot::{Bot, Skill};
 use combat::drone::Drone;
-use combat::fight::{Ending, Event, Fight, Side};
+use combat::fight::{Ending, Event, Fight, STEP_SECONDS, Side};
 use combat::ground::{Ground, MAP_METERS, Square};
 use combat::jet::{Burden, Controls, Jet, Surfaces};
 use combat::loadout::{Loadout, LoadoutRequest, MissileKind};
@@ -16,6 +16,7 @@ use combat::reach::{ReachFinder, Shot};
 use combat::recording::Recording;
 use combat::sky::Sky;
 use combat::view::View;
+use combat::wind::Winds;
 use glam::{Quat, Vec3};
 use serde::Serialize;
 use std::cell::RefCell;
@@ -37,8 +38,7 @@ struct Numbers {
     angle_of_attack_radians: f32,
     /// Pitch, roll, yaw, throttle, air brake
     controls: [f32; 5],
-    mass_kilograms: f32,
-    drag_area_square_meters: f32,
+    burden: Burden,
     /// How whole each part of the jet is, in the order of `Part::ALL`
     airframe: [f32; PARTS],
     /// And each system, in the order of `System::ALL`
@@ -50,6 +50,12 @@ struct Numbers {
     is_limiter_off: f32,
     /// What is left of the pilot, from 1 to 0
     stamina: f32,
+    /// The view's, and under 0 where the air stands still
+    wind_seed: f32,
+    /// A place in `Sky::ALL`
+    sky: f32,
+    /// The step of the fight that comes next, by which the gusts go. `fly` counts it on
+    step: f32,
 }
 
 impl Numbers {
@@ -94,8 +100,8 @@ impl Numbers {
         Controls { pitch, roll, yaw, throttle, airbrake, is_firing, is_limiter_off }.within_reach()
     }
 
-    fn burden(&self) -> Burden {
-        Burden { mass_kilograms: self.mass_kilograms, drag_area_square_meters: self.drag_area_square_meters }
+    fn winds(&self) -> Option<Winds> {
+        winds_of(self.wind_seed, self.sky as u32)
     }
 }
 
@@ -151,7 +157,7 @@ struct End {
 impl Training {
     fn new(loadout: Loadout, skill: Skill, battle: Battle, sky: Sky, seed: u64) -> Self {
         Self {
-            fight: Fight::of(battle, [loadout, Loadout::default()], seed).under(sky).recorded(),
+            fight: Fight::of(battle, [loadout, Loadout::default()], seed).under(sky).in_wind().recorded(),
             foe: Some(Foe::Bot(Bot::new(Side::Two, skill, seed.wrapping_add(1)))),
         }
     }
@@ -164,7 +170,7 @@ impl Training {
             _ => Some(Foe::Bot(Bot::bandit(Side::Two, seed.wrapping_add(1)))),
         };
 
-        Self { fight: Fight::range(loadout, foe.is_some(), seed).under(sky).recorded(), foe }
+        Self { fight: Fight::range(loadout, foe.is_some(), seed).under(sky).in_wind().recorded(), foe }
     }
 
     fn step(&mut self) {
@@ -196,6 +202,8 @@ struct Page {
     file: Vec<u8>,
     recording: Option<Recording>,
     shot: Box<ShotNumbers>,
+    /// The wind along the world's axes, then how strong its gusts are
+    air: Box<[f32; 4]>,
     reach_finder: Option<ReachFinder>,
 }
 
@@ -225,6 +233,7 @@ thread_local! {
         numbers: Box::new(Numbers {
             airframe: Airframe::default().0,
             systems: Airframe::default().1,
+            wind_seed: -1.0,
             ..Numbers::default()
         }),
         text: Box::new([0; TEXT_BYTES]),
@@ -232,6 +241,7 @@ thread_local! {
         file: Vec::new(),
         recording: None,
         shot: Box::default(),
+        air: Box::default(),
         reach_finder: None,
     });
 }
@@ -263,6 +273,11 @@ extern "C" fn shot() -> *mut ShotNumbers {
     with_page(|page| &raw mut *page.shot)
 }
 
+#[unsafe(no_mangle)]
+extern "C" fn air() -> *mut [f32; 4] {
+    with_page(|page| &raw mut *page.air)
+}
+
 /// Begins to work out from how far a missile gets there, between the two jets in the shot.
 /// It goes by the usual arms, as nothing else is known here of a server's.
 #[unsafe(no_mangle)]
@@ -270,7 +285,15 @@ extern "C" fn seek_reach(is_long_range: bool) {
     with_page(|page| {
         let kind = if is_long_range { MissileKind::LongRange } else { MissileKind::ShortRange };
 
-        page.reach_finder = Some(ReachFinder::new(page.shot.shot(), kind, &Arms::default()));
+        let mut shot = page.shot.shot();
+
+        // Carried along by the same wind, they fly as they would on a still day
+        if let Some(winds) = page.numbers.winds() {
+            let wind = winds.steady(shot.from.y);
+            shot.velocity -= wind;
+            shot.target_velocity -= wind;
+        }
+        page.reach_finder = Some(ReachFinder::new(shot, kind, &Arms::default()));
     });
 }
 
@@ -326,14 +349,13 @@ extern "C" fn ground_height(x: f32, z: f32) -> f32 {
     Ground::get().height(x, z)
 }
 
-/// Hangs on the jet that `fly` flies what the text says.
+/// Hangs on the jet that `fly` flies what the text says, for a battle as `train` has it.
 #[unsafe(no_mangle)]
-extern "C" fn hang(bytes: usize) {
+extern "C" fn hang(bytes: usize, battle: u32) {
     with_page(|page| {
-        let burden = page.read_loadout(bytes).burden();
+        let internal_fuel = battle_at(battle).terms().fuel_kilograms;
 
-        page.numbers.mass_kilograms = burden.mass_kilograms;
-        page.numbers.drag_area_square_meters = burden.drag_area_square_meters;
+        page.numbers.burden = page.read_loadout(bytes).burden(internal_fuel);
     });
 }
 
@@ -343,9 +365,36 @@ extern "C" fn fly(seconds: f32) {
     with_page(|Page { numbers, .. }| {
         let mut jet = numbers.jet();
 
-        jet.step(&numbers.controls(false), &numbers.burden(), seconds);
+        let since_start = numbers.step * STEP_SECONDS;
+        let breeze = numbers.winds().map(|winds| jet.breeze_in(&winds, since_start)).unwrap_or_default();
+
+        jet.step_in(&breeze, &numbers.controls(false), &numbers.burden, seconds);
         numbers.set_jet(&jet);
+        numbers.step += 1.0;
     });
+}
+
+/// Writes in the air how the wind blows at a place, without its gusts, and how strong those
+/// are. `wind_seed` is a view's, and under 0 where the air stands still.
+#[unsafe(no_mangle)]
+extern "C" fn feel_air(wind_seed: f32, sky: u32, x: f32, y: f32, z: f32) {
+    with_page(|page| {
+        let place = Vec3::new(x, y, z);
+
+        *page.air = winds_of(wind_seed, sky).map_or([0.0; 4], |winds| {
+            let wind = winds.steady(y);
+
+            [wind.x, wind.y, wind.z, winds.roughness(place)]
+        });
+    });
+}
+
+fn winds_of(seed: f32, sky: u32) -> Option<Winds> {
+    (seed >= 0.0).then(|| Winds::new(seed as u32, sky_at(sky)))
+}
+
+fn battle_at(number: u32) -> Battle {
+    if number == 1 { Battle::Bvr } else { Battle::Dogfight }
 }
 
 fn sky_at(place: u32) -> Sky {
@@ -363,10 +412,9 @@ extern "C" fn train(bytes: usize, skill: u32, seed: f64, battle: u32, sky: u32) 
             1 => Skill::Veteran,
             _ => Skill::Ace,
         };
-        let battle = if battle == 1 { Battle::Bvr } else { Battle::Dogfight };
 
         page.training =
-            Some(Training::new(page.read_loadout(bytes), skill, battle, sky_at(sky), seed as u64));
+            Some(Training::new(page.read_loadout(bytes), skill, battle_at(battle), sky_at(sky), seed as u64));
     });
 }
 
@@ -514,13 +562,19 @@ fn frame_of(recording: &Recording, frame: usize, side: Side) -> Option<Report> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use combat::fight::{LockBy, STEP_SECONDS};
+    use combat::fight::LockBy;
 
-    /// What the page works out ahead has to be what the fight then says.
+    /// What the page works out ahead has to be what the fight then says, in moving air too.
     #[test]
     fn flies_as_the_fight_does() {
-        train(0, 0, 7.0, 0, 0);
-        hang(0);
+        for (sky, battle) in [(0, 0), (2, 0), (3, 1)] {
+            flies_along(sky, battle);
+        }
+    }
+
+    fn flies_along(sky: u32, battle: u32) {
+        train(0, 0, 7.0, battle, sky);
+        hang(0, battle);
         be_ready();
 
         let controls = [0.4, -0.3, 0.1, 1.1, 0.0];
@@ -531,7 +585,8 @@ mod tests {
             control(number, false);
             step();
 
-            let jet = with_page(|page| page.training.as_mut().unwrap().report().view.you);
+            let view = with_page(|page| page.training.as_mut().unwrap().report().view);
+            let jet = view.you;
 
             if is_flying {
                 fly(STEP_SECONDS);
@@ -551,6 +606,9 @@ mod tests {
                     numbers.surfaces = jet.motion.surfaces.to_array();
                     numbers.fuel_kilograms = jet.fuel_kilograms;
                     numbers.stamina = jet.stamina;
+                    numbers.wind_seed = view.wind_seed.unwrap() as f32;
+                    numbers.sky = sky as f32;
+                    numbers.step = view.step as f32;
                 });
                 // The countdown is over once it moves
                 is_flying = jet.motion.throttle != 0.8;
@@ -560,6 +618,19 @@ mod tests {
         assert!(is_flying);
         assert!(report() > 0);
         with_page(|page| assert!(page.text.starts_with(b"{\"view\":")));
+    }
+
+    #[test]
+    fn tells_how_the_wind_blows() {
+        let felt = |seed: f32, sky: u32| {
+            feel_air(seed, sky, -40_000.0, 5_500.0, 0.0);
+
+            with_page(|page| *page.air)
+        };
+        let ([x, y, z, fair], [.., rough]) = (felt(3.0, 0), felt(3.0, 2));
+
+        assert!(Vec3::new(x, y, z).length() > 2.0 && rough > 3.0 * fair, "{x} {y} {z} {fair} {rough}");
+        assert_eq!(felt(-1.0, 2), [0.0; 4]);
     }
 
     #[test]

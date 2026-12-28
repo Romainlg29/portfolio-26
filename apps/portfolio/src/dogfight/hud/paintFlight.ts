@@ -183,6 +183,45 @@ const paintTape = (
   paintTapeMarks(scope, now, velocity, target);
 };
 
+/** Less is not worth a place. */
+const LEAST_WIND = 1;
+
+/** Beside the compass: where the wind goes, nose up, and its knots. */
+const paintWind = (scope: Scope, wind: Vector3): void => {
+  if (wind.length() < LEAST_WIND) return;
+
+  const { middleX, scale } = scope;
+  const aside = scope.isCompact
+    ? 44 * scale
+    : TAPE_REACH_DEGREES * pixelsADegree(scope) + 26 * scale;
+  const x = middleX - aside;
+  const y = tapeY(scope) - 20 * scale;
+  const angle = MathUtils.degToRad(
+    turnBetween(degreesOf(nose), degreesOf(wind)),
+  );
+  const [sine, cosine] = [Math.sin(angle), Math.cos(angle)];
+  /** A point of the arrow, ahead of its middle and to its right. */
+  const at = (ahead: number, right: number): [number, number] => [
+    x + (sine * ahead + cosine * right) * scale,
+    y + (sine * right - cosine * ahead) * scale,
+  ];
+
+  scope.strokes(
+    [
+      [...at(-7, 0), ...at(7, 0)],
+      [...at(7, 0), ...at(2, -4)],
+      [...at(7, 0), ...at(2, 4)],
+    ],
+    "green",
+    1.5,
+  );
+  scope.text(
+    String(Math.round(wind.length() * KNOTS)),
+    { x, y: y + 17 * scale },
+    { size: 11, ink: "dim", align: "center" },
+  );
+};
+
 /** A number in its window, open to the middle, and where it will be soon. */
 const paintWindow = (
   scope: Scope,
@@ -263,10 +302,11 @@ export const staminaRows = ({
 
 const paintNumbers = (
   scope: Scope,
-  { own, input }: Combat,
+  { own, input, shown }: Combat,
   { acceleration, isAside }: FlightLook,
 ): void => {
-  const speed = own.velocity.length();
+  // Through the air, as any jet tells it
+  const speed = own.velocity.distanceTo(shown.own.wind);
   const climb = own.velocity.y * FEET;
 
   paintWindow(scope, {
@@ -374,6 +414,7 @@ export const paintFlight = (
     paintLadder(scope, { nose, velocity });
     paintNose(scope);
     paintTape(scope, velocity, target);
+    paintWind(scope, combat.shown.own.wind);
   }
   paintPath(scope, velocity);
   paintNumbers(scope, combat, look);

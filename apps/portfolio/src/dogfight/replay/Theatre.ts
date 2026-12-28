@@ -6,7 +6,7 @@ import type { ShownFight } from "../combat/ShownFight";
 import type { Falling } from "../combat/Falling";
 import { type Fallen, fallenOf, isKill } from "../combat/fallenOf";
 import { useDogfight } from "../combat/useDogfight";
-import { type Who, Wreckage } from "../combat/Wreckage";
+import { JETS, type Who, Wreckage } from "../combat/Wreckage";
 import { type GroundHeight, type Wreck, wreckOf } from "../combat/wreckOf";
 import type { FightEvent, Sky } from "../net/messages";
 import { STEP_SECONDS } from "../flight/OwnJet";
@@ -45,6 +45,7 @@ export class Theatre {
   readonly wreckage: Wreckage;
 
   protected readonly _combat: Combat;
+  protected readonly _rules: Dogfight["rules"];
   protected readonly _recording = new Recording();
   protected readonly _groundHeight: GroundHeight;
   protected readonly _camera: ReplayCamera;
@@ -68,6 +69,7 @@ export class Theatre {
     film,
   }: Pick<Dogfight, "combat" | "rules" | "film">) {
     this._combat = combat;
+    this._rules = rules;
     this._film = film;
 
     const groundHeight = (x: number, z: number) => rules.groundHeight(x, z);
@@ -103,6 +105,11 @@ export class Theatre {
   /** The sky over what is shown. */
   get sky(): Sky {
     return this._isFilm ? this._film.sky : this._combat.sky;
+  }
+
+  /** What the wind there is worked out from, or null for still air. */
+  get windSeed(): number | null {
+    return this._isFilm ? this._film.windSeed : this._combat.windSeed;
   }
 
   /** The time in that fight, which its lightning goes by. */
@@ -178,6 +185,11 @@ export class Theatre {
   advance(camera: PerspectiveCamera, seconds: number): number {
     this._handSeconds = seconds;
     this.passedSeconds = this._advance(camera, seconds);
+    for (const who of JETS) {
+      const jet = this.shown[who];
+
+      if (jet.isSeen) this._rules.feelAir(jet, this, jet.position);
+    }
     this.wreckage.advance(this.shown, this.passedSeconds);
 
     return this.passedSeconds;

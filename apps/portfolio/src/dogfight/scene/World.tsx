@@ -37,7 +37,7 @@ const useSeat = (dogfight: Dogfight) =>
   useInstance(
     () => {
       const pilot = new PilotCamera(dogfight.combat, isCalm());
-      const gusts = new Gusts(dogfight, isCalm());
+      const gusts = new Gusts(dogfight.combat, isCalm());
       const chase = new MissileCamera((x, z) =>
         dogfight.rules.groundHeight(x, z),
       );

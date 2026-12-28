@@ -14,6 +14,7 @@ const createExports = () => ({
   numbers: () => 0,
   text: () => 1024,
   shot: () => 0,
+  air: () => 0,
   map_meters: () => MAP_METERS,
   train: vi.fn<(...told: number[]) => void>(),
   practise: vi.fn<(...told: number[]) => void>(),

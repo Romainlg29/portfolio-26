@@ -16,6 +16,7 @@ use crate::sensors::{LockSensor, Seen, Sight, look};
 use crate::sky::Sky;
 use crate::tanks::Tanks;
 use crate::view::{read_vector, rounded_vector};
+use crate::wind::{Breeze, Winds};
 use glam::{Quat, Vec3};
 use libm::hypotf;
 use serde::{Deserialize, Serialize};
@@ -320,6 +321,8 @@ impl Combatant {
 pub struct Fight {
     battle: Battle,
     sky: Sky,
+    /// Whether the air moves
+    is_windy: bool,
     pub(crate) combatants: [Combatant; 2],
     pub(crate) missiles: Vec<Missile>,
     rounds: Vec<Round>,
@@ -352,6 +355,7 @@ impl Fight {
         Self {
             battle,
             sky: Sky::default(),
+            is_windy: false,
             combatants: [Combatant::new(Side::One, one, terms), Combatant::new(Side::Two, two, terms)],
             missiles: Vec::new(),
             rounds: Vec::new(),
@@ -384,6 +388,25 @@ impl Fight {
         self
     }
 
+    /// In air that moves, by the seed and the sky. It has to be asked for after `under`, and
+    /// a recording has to know of it from the start.
+    pub fn in_wind(mut self) -> Self {
+        self.is_windy = true;
+
+        // As fast through the air as they would be on a still day
+        for combatant in &mut self.combatants {
+            let position = combatant.jet.position;
+            combatant.jet.velocity += Winds::of_fight(self.seed, self.sky).steady(position.y);
+        }
+
+        self
+    }
+
+    /// None where the air stands still.
+    pub fn winds(&self) -> Option<Winds> {
+        self.is_windy.then(|| Winds::of_fight(self.seed, self.sky))
+    }
+
     pub fn sky(&self) -> Sky {
         self.sky
     }
@@ -400,6 +423,7 @@ impl Fight {
             Recorder::new(self.battle, self.seed, loadouts, self.is_fire_held, range_has_targets);
         recorder.set_arms(&self.arms);
         recorder.set_sky(self.sky);
+        recorder.set_wind(self.is_windy);
         self.recorder = Some(recorder);
 
         self
@@ -714,11 +738,14 @@ impl Fight {
     }
 
     fn fly(&mut self) {
-        let arena_meters = self.battle.terms().arena_meters;
+        let Terms { arena_meters, fuel_kilograms, .. } = *self.battle.terms();
+        let winds = self.winds();
+        let seconds = self.steps as f32 * STEP_SECONDS;
 
         for combatant in &mut self.combatants {
-            let burden = combatant.loadout.burden();
-            combatant.jet.step(&combatant.controls, &burden, STEP_SECONDS);
+            let burden = combatant.loadout.burden(fuel_kilograms);
+            let breeze = winds.map_or_else(Breeze::default, |winds| combatant.jet.breeze_in(&winds, seconds));
+            combatant.jet.step_in(&breeze, &combatant.controls, &burden, STEP_SECONDS);
             combatant.smoulder(&mut self.random);
             combatant.rest(STEP_SECONDS);
             combatant.seconds_outside = if combatant.is_outside(arena_meters) {
@@ -787,8 +814,11 @@ impl Fight {
 
     fn step_missiles(&mut self) {
         let mut missiles = std::mem::take(&mut self.missiles);
+        let winds = self.winds();
 
         missiles.retain_mut(|missile| {
+            // Too fast for any gust to matter
+            missile.wind = winds.map_or(Vec3::ZERO, |winds| winds.steady(missile.position.y));
             let target = missile.by.other();
             let is_target_seen = self.combatants[missile.by as usize].sight.is_seen_for(missile.kind);
             let target_jet = &self.combatants[target as usize].jet;

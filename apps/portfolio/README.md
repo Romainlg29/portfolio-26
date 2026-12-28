@@ -658,6 +658,10 @@ README has the protocol.
   not promise to keep: look there first when a newer one is taken.
 - What a damaged jet gives off is in `outlets.ts`: dark smoke only from a fire, a faint haze
   from an engine that is failing, pale vapour from a leaking tank, and nothing from holes.
+- The rules move the jet in gusts and near its stall (`crates/README.md`, "Wind and rough air").
+  What the page adds goes by them: `Theatre` asks for the air about each jet that is shown
+  (`Rules.feelAir`), the seat rattles (`Gusts`) and is thrown by sudden load (`PilotCamera`), and
+  the air rumbles (`rumbleOf`). The arrow beside the compass says where the wind goes, in knots.
 - A jet that is lost does not vanish: `Wreckage` breaks it into its body, its nose and
   both wings, and each is a `Falling`, which the air slows by its shape. The body burns all
   the way down (`WreckFire`), goes off once more on land and burns on there; the sea
@@ -860,7 +864,8 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
   desktop browser stops nothing, and does not show what waits for ever.
 - `VrCockpit` puts the visitor's head where the pilot's is, whatever the height of
   their chair. The head is only ever moved by the visitor: no shaking, no sinking
-  under load, no look at the other jet, and no replay from outside.
+  under load, no look at the other jet, and no replay from outside. In rough air only the
+  jet itself moves, by 1 to 2 degrees a second in a storm.
 - The scene keeps its depth reversed, and a headset hands out projections that do
   not. `eyes.ts` turns them round, and `fitHeadset` asks for depth in 32 bit
   floats, where three takes 24 bit whole numbers. Without both the land flickers.

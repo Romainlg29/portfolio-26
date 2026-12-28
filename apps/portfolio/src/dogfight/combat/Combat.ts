@@ -75,6 +75,8 @@ export class Combat {
   battle: Battle = "dogfight";
   /** What it is fought in. The last one stays, until the next is told of */
   sky: Sky = "day";
+  /** What its wind is worked out from, as `sky` */
+  windSeed: number | null = null;
   /** The fuel the visitor's jet began with, its tanks too: a full gauge */
   fullFuelKilograms = INTERNAL_FUEL_KILOGRAMS.dogfight;
   /** Targets brought down in the playground */
@@ -178,6 +180,7 @@ export class Combat {
 
     this.view = view;
     this.sky = view.sky;
+    this.windSeed = view.windSeed;
     this.fullFuelKilograms = Math.max(
       this.fullFuelKilograms,
       view.you.fuelKilograms,
@@ -435,6 +438,6 @@ export class Combat {
       Object.keys(this._loadout.assignment).some((id) => !id.startsWith("bay"));
 
     this._stores = stores;
-    this._rules.hang({ assignment, arePylonsFitted });
+    this._rules.hang({ assignment, arePylonsFitted }, this.battle);
   }
 }
