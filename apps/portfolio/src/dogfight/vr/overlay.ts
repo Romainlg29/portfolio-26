@@ -4,10 +4,12 @@ import { Quaternion, Vector3 } from "three";
 /** After all that is in the world, in this order. */
 export const ORDER = {
   night: 999,
-  blackout: 1000,
-  visor: 1001,
-  menu: 1002,
-  ray: 1003,
+  picture: 1000,
+  words: 1001,
+  blackout: 1002,
+  visor: 1003,
+  menu: 1004,
+  ray: 1005,
 };
 
 /** Has a mesh be drawn over the world, whatever stands before it. */

@@ -1,5 +1,13 @@
-import { Group, type PerspectiveCamera, Quaternion, type Vector3 } from "three";
+import {
+  Group,
+  type Object3D,
+  type PerspectiveCamera,
+  Quaternion,
+  type Vector3,
+} from "three";
 import type { WebGPURenderer } from "three/webgpu";
+import type { Pass } from "@/scene/rehearse";
+import { isCalm } from "@/scene/isCalm";
 import type { WornHead } from "../combat/HeadLook";
 import type { Dogfight } from "../combat/Dogfight";
 import { isFlying, useDogfight } from "../combat/useDogfight";
@@ -10,6 +18,7 @@ import type { SeatHand } from "../seat/SeatHand";
 import { markReversed, reverseDepth, seeAll } from "./eyes";
 import { FrameRate } from "./FrameRate";
 import { NightSight } from "./NightSight";
+import { MissilePicture } from "./MissilePicture";
 import { Pointers } from "./Pointers";
 import { readPage } from "./pages";
 import { VrHands } from "./VrHands";
@@ -20,6 +29,7 @@ type VrCockpitOptions = {
   session: XRSession;
   renderer: WebGPURenderer;
   camera: PerspectiveCamera;
+  scene: Object3D;
   dogfight: Dogfight;
   display: HeadUpDisplay;
 };
@@ -45,6 +55,7 @@ export class VrCockpit extends Group implements WornHead {
   protected readonly _night = new NightSight();
   protected readonly _pilotHand: SeatHand;
   protected readonly _menu = new VrMenu();
+  protected readonly _picture: MissilePicture;
   protected readonly _pointers: Pointers;
   protected readonly _hands: VrHands;
   protected readonly _letGo: () => void;
@@ -53,7 +64,7 @@ export class VrCockpit extends Group implements WornHead {
   constructor(options: VrCockpitOptions) {
     super();
 
-    const { session, renderer, camera, dogfight, display } = options;
+    const { session, renderer, camera, scene, dogfight, display } = options;
     const { combat } = dogfight;
 
     this._session = session;
@@ -67,12 +78,27 @@ export class VrCockpit extends Group implements WornHead {
       combat,
       onCenter: () => this.center(),
       onMenu: () => this._switchMenu(),
+      onShowMissile: () => combat.missileWatch.follow(),
       onTouch: (side, isSure) => this._pointers.press(side, isSure),
     });
     this._letGo = combat.input.add(this._hands);
-    this._pointers = new Pointers(session, this._menu);
+    this._picture = new MissilePicture({
+      dogfight,
+      scene,
+      cockpit: this,
+      camera,
+      isCalm: isCalm(),
+    });
+    this._pointers = new Pointers(session, this._menu, this._picture);
     this._room.add(this._pointers);
-    this.add(this._room, this._menu, this._night, this._visor, this._blackout);
+    this.add(
+      this._room,
+      this._menu,
+      this._night,
+      this._picture,
+      this._visor,
+      this._blackout,
+    );
     combat.head.worn = this;
     display.wear(this._visor.face);
   }
@@ -103,6 +129,19 @@ export class VrCockpit extends Group implements WornHead {
     this._pointers.track(frame, space);
     this._pointers.reach(isFlying() ? this._pilotHand : null);
     this._hands.track(frame, space, time);
+  }
+
+  /** What the shaders of the missile's picture are made for. */
+  picturePass(scene: Object3D): Pass {
+    return this._picture.passOf(scene);
+  }
+
+  /**
+   * Draws the missile that is watched, if one is.
+   * @hot
+   */
+  drawPicture(scene: Object3D, milliseconds: number): void {
+    this._picture.draw(this._renderer, scene, milliseconds);
   }
 
   /** @hot */
@@ -139,6 +178,7 @@ export class VrCockpit extends Group implements WornHead {
     this._visor.dispose();
     this._blackout.dispose();
     this._night.dispose();
+    this._picture.dispose();
     this._menu.dispose();
     // A session can end with a hand on a switch: nothing stays lit
     this._pointers.reach(null);

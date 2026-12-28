@@ -38,6 +38,14 @@ type Pointer = {
   /** Where that is written, frame after frame */
   readonly found: Reached;
   name: string | null;
+  /** Whether it is on the missile's picture, to put it away */
+  isOnPicture: boolean;
+};
+
+/** What a hand can put away. */
+export type ReachedPicture = {
+  distanceAlong: (ray: Raycaster) => number | null;
+  close: () => void;
 };
 
 /** A hand that squeezes its grip flies with it, and reaches for nothing. */
@@ -83,6 +91,7 @@ const tick = ({ gamepad }: XRInputSource): void => {
 export class Pointers extends Group {
   protected readonly _session: XRSession;
   protected readonly _menu: VrMenu;
+  protected readonly _picture: ReachedPicture;
   protected readonly _pointers: readonly Pointer[];
   protected readonly _geometry = new BoxGeometry(1, 1, 1).translate(0, 0, -0.5);
   protected readonly _material = new MeshBasicMaterial({
@@ -93,10 +102,11 @@ export class Pointers extends Group {
   protected readonly _direction = new Vector3();
   protected _cockpit: CockpitHand | null = null;
 
-  constructor(session: XRSession, menu: VrMenu) {
+  constructor(session: XRSession, menu: VrMenu, picture: ReachedPicture) {
     super();
     this._session = session;
     this._menu = menu;
+    this._picture = picture;
     this._pointers = [0, 1].map(() => {
       const ray = new Mesh(this._geometry, this._material);
 
@@ -112,6 +122,7 @@ export class Pointers extends Group {
         reached: null,
         found: createReached(),
         name: null,
+        isOnPicture: false,
       };
     });
     session.addEventListener("select", this._select);
@@ -178,6 +189,11 @@ export class Pointers extends Group {
       ({ source }) => source?.handedness === side,
     );
 
+    if (this._cockpit && pointer?.isOnPicture === true) {
+      if (!isSure) this._picture.close();
+
+      return true;
+    }
     if (!this._cockpit || !pointer?.reached) return false;
     // What is guarded, and the handle, only by a trigger held on it
     if (isGuarded(pointer.reached) !== isSure) return false;
@@ -226,19 +242,25 @@ export class Pointers extends Group {
   /** @hot */
   protected _reachWith(pointer: Pointer, cockpit: CockpitHand | null): void {
     const { ray, source, found } = pointer;
+    const canReach = cockpit !== null && source !== null && canTouch(source);
+    // It hangs before all that is of the cockpit
+    const toPicture = canReach
+      ? this._picture.distanceAlong(this._aimAlong(ray, TOUCH_METERS))
+      : null;
     const isReaching =
-      cockpit !== null &&
-      source !== null &&
-      canTouch(source) &&
+      canReach &&
+      toPicture === null &&
       cockpit.reachAlong(this._aimAlong(ray, TOUCH_METERS), found);
 
     pointer.reached = isReaching ? found : null;
     if (cockpit) {
-      ray.visible = isReaching;
+      ray.visible = isReaching || toPicture !== null;
       if (isReaching) ray.scale.z = found.distance;
+      else if (toPicture !== null) ray.scale.z = toPicture;
     }
+    pointer.isOnPicture = toPicture !== null;
 
-    const name = nameOf(pointer.reached);
+    const name = pointer.isOnPicture ? "picture" : nameOf(pointer.reached);
 
     // A tick as the hand comes to something else
     if (source && name !== null && name !== pointer.name) tick(source);

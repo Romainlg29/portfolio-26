@@ -548,8 +548,7 @@ README has the protocol.
   under the thumb while one flies), stay for a moment where it ends, and go back
   to the seat. The jet is flown on meanwhile, the head stays as it was, and what
   would kill the pilot is still written. `MissileCamera` knows only of something
-  that flies, so replays can use it. Not in a headset, where a camera that flies
-  about would make its wearer sick.
+  that flies, so replays can use it. A headset has `MissilePicture` instead.
 - There are two battles, chosen on the menu (`askGroups`) for ranked fights,
   invitations and training alike. A dogfight begins within sight, in an arena of
   12 km, with fire held until the jets have passed each other. BVR, beyond visual
@@ -734,6 +733,7 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 | Rudder                          | Left stick, sideways                                     |
 | Gun                             | Right trigger                                            |
 | Launch                          | A                                                        |
+| Watch your missile              | A, held on; touch its picture to put it away             |
 | Other missile                   | B                                                        |
 | Flares, and chaff               | X; held, chaff too                                       |
 | See through the jet             | B, held                                                  |
@@ -746,7 +746,7 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 | The cockpit's switches, screens | Bring a controller to one, and pull its trigger          |
 
 - A button that does a second thing when held does its first as it is let go of,
-  but X, whose flares cannot wait. The left trigger is left for locking by the
+  but X and A, whose flares and missile cannot wait. The left trigger is left for locking by the
   helmet.
 - A guard, what it covers and the handle of the seat answer only to the left
   trigger held on them: a shot by the gun's hand can neither eject nor safe the
@@ -777,6 +777,11 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 - `VrVisor` is the same head-up display (`HeadUpDisplay.wear`), hung 80 m ahead of
   the head, so that both eyes read it without looking near. `Blackout` darkens the
   rim under load. The pause menu sets the helmet's three views.
+- `MissilePicture` shows the view from behind the visitor's missile on a small
+  picture that hangs left of the nose, as a camera that flies about would make its
+  wearer sick (`Combat.ridden` is null in a headset). It draws the world once
+  more, without the seat, in every third frame and only while it is up; the land
+  is then loaded for its camera too (`Ground.alsoShow`).
 - The night view cannot be a term of the composite there, which a headset does
   not draw through. `NightSight` is a sphere round the head at the distance past
   which all is outside (`OWN_METERS`), drawn after the world, tested against its

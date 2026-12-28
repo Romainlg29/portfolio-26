@@ -82,6 +82,8 @@ type MissilePicture = {
   /** Where the camera is, from the visitor's jet */
   eye: Vector3;
   isCalm: boolean;
+  /** Whether the pilot still has their own display, with its warnings */
+  isInset?: boolean;
 };
 
 /**
@@ -92,7 +94,7 @@ export const paintMissileView = (
   scope: Scope,
   combat: Combat,
   view: View,
-  { watched, eye, isCalm }: MissilePicture,
+  { watched, eye, isCalm, isInset = false }: MissilePicture,
 ): void => {
   const { middleX, scale } = scope;
   const situation = readSituation(combat, view);
@@ -124,5 +126,7 @@ export const paintMissileView = (
     scope.spotOf(towards.copy(target.towards).sub(eye), spot);
     if (scope.isOnPicture(spot, 24)) paintMark(scope);
   }
-  if (warning) paintWarning(scope, warning, { isAside: true, isCalm });
+  if (warning && !isInset) {
+    paintWarning(scope, warning, { isAside: true, isCalm });
+  }
 };

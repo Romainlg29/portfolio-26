@@ -40,7 +40,8 @@ type HeadsetMenu = {
 /** Said wherever there is time to read it. */
 const CONTROLS = [
   "Right stick: pitch and roll. Left stick: throttle, rudder",
-  "Right trigger: gun. A: missile. X: flares, held: chaff",
+  "Right trigger: gun. X: flares, held: chaff",
+  "A: missile, held: watch it. Touch its picture to put it away",
   "Y: menu, held: radar. B: other missile, held: see through",
   "Or squeeze the grips and hold stick and throttle",
 ] as const;

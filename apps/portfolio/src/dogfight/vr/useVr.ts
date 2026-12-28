@@ -1,4 +1,8 @@
+import type { PerspectiveCamera } from "three";
 import { create } from "zustand";
+
+/** A picture in the cockpit of what is seen from elsewhere. */
+export type VrPicture = { camera: PerspectiveCamera; pixels: number };
 
 type Vr = {
   /** Has the headset show the fight, once what it takes is there */
@@ -6,6 +10,8 @@ type Vr = {
   /** From the press until the headset gives the page back */
   isOpen: boolean;
   hasFailed: boolean;
+  /** For the land to be fine there too, while there is one */
+  picture: VrPicture | null;
 };
 
 /** Whether the fight is seen in a headset. What does that is only fetched there. */
@@ -13,6 +19,7 @@ export const useVr = create<Vr>()(() => ({
   enter: null,
   isOpen: false,
   hasFailed: false,
+  picture: null,
 }));
 
 /** @hot */

@@ -42,6 +42,7 @@ const wearHeadset = () => {
   const act = vi.fn<(action: string) => void>();
   const onCenter = vi.fn<() => void>();
   const onMenu = vi.fn<() => void>();
+  const onShowMissile = vi.fn<() => void>();
   const onTouch = vi.fn<(side: string, isSure: boolean) => boolean>(
     () => false,
   );
@@ -53,6 +54,7 @@ const wearHeadset = () => {
     combat: { input, act, onEvent: () => () => {}, isGunFiring: false },
     onCenter,
     onMenu,
+    onShowMissile,
     onTouch,
   });
   const frame = {
@@ -68,6 +70,7 @@ const wearHeadset = () => {
     act,
     onCenter,
     onMenu,
+    onShowMissile,
     onTouch,
     pass: (frames = 1) => {
       for (let i = 0; i < frames; i += 1) {
@@ -214,6 +217,26 @@ describe("a button that is held", () => {
     left.press(LOWER, 0);
     pass();
     expect(act.mock.calls).toEqual([["releaseDecoy"], ["releaseChaff"]]);
+  });
+});
+
+describe("the button that launches", () => {
+  it("does so at once, and shows the missile only while it is held on", () => {
+    const { right, act, onShowMissile, pass } = wearHeadset();
+
+    right.press(LOWER);
+    pass();
+    expect(act.mock.calls).toEqual([["launch"]]);
+    right.press(LOWER, 0);
+    pass(60);
+    expect(onShowMissile).not.toHaveBeenCalled();
+
+    right.press(LOWER);
+    pass(60);
+    right.press(LOWER, 0);
+    pass();
+    expect(act).toHaveBeenCalledTimes(2);
+    expect(onShowMissile).toHaveBeenCalledOnce();
   });
 });
 
