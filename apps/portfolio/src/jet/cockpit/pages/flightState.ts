@@ -1,6 +1,7 @@
 import { inFuelKilograms } from "../../fuel";
 import { press } from "../actions";
-import type { FlyingSeat } from "../seat";
+import { HELMET_VIEWS, toggleHelmetView } from "../flyingActions";
+import type { FlyingSeat, HelmetSetting } from "../seat";
 import type { Box, Tile } from "../tile";
 import { showPage } from "../useCockpit";
 
@@ -49,8 +50,33 @@ const limiterTile = (seat: FlyingSeat): Tile => {
   };
 };
 
-/** What must be in sight on every page of a jet that flies, beside the tabs. */
+/** At the foot of every page, at the right: the helmet's views. */
+const HELMET_KEYS: readonly { setting: HelmetSetting; name: string }[] = [
+  { setting: "seeThrough", name: "DAS" },
+  { setting: "nightView", name: "NIGHT" },
+  { setting: "helmetMarks", name: "MARKS" },
+];
+const HELMET_BOX = { x: 508, y: 202, width: 60, height: 18, gap: 6 } as const;
+
+const helmetTiles = (seat: FlyingSeat): readonly Tile[] => {
+  const views = seat.readHelmet();
+  const { x, y, width, height, gap } = HELMET_BOX;
+
+  return HELMET_KEYS.map(({ setting, name }, index) => ({
+    id: `helmet-${setting}`,
+    spoken: `${HELMET_VIEWS[setting]}, ${views[setting] ? "on" : "off"}`,
+    box: { x: x + index * (width + gap), y, width, height },
+    text: name,
+    value: null,
+    isOn: views[setting],
+    textSize: 10,
+    activate: () => toggleHelmetView(setting),
+  }));
+};
+
+/** What must be in reach on every page of a jet that flies. */
 export const flightStateTiles = (seat: FlyingSeat): readonly Tile[] => [
   fuelTile(seat),
   limiterTile(seat),
+  ...helmetTiles(seat),
 ];

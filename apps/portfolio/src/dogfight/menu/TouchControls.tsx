@@ -12,6 +12,7 @@ import { FullscreenKey } from "@/shell/FullscreenKey";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
 import { FULL_THROTTLE } from "../input/PilotInput";
+import { HelmetKeys } from "./HelmetKeys";
 
 type TouchProps = { dogfight: Dogfight };
 
@@ -211,6 +212,7 @@ export const TouchControls: FC<TouchProps> = ({ dogfight }) => {
         <ActionKey dogfight={dogfight} name="Missile" action="launch" />
         <GunKey dogfight={dogfight} />
       </div>
+      <HelmetKeys />
       <button type="button" className="touch-menu" onClick={openMenu}>
         Menu
       </button>

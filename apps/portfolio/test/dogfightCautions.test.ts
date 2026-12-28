@@ -10,7 +10,9 @@ import {
 } from "@/dogfight/combat/parts";
 import { cautionsOf } from "@/dogfight/hud/cautions";
 import { Flicker } from "@/dogfight/hud/Flicker";
+import { paintCautions } from "@/dogfight/hud/paintCautions";
 import { paintFight } from "@/dogfight/hud/paintFight";
+import { readSituation } from "@/dogfight/hud/readSituation";
 import type { Scope, Spot } from "@/dogfight/hud/Scope";
 import { CombatSeat } from "@/dogfight/seat/CombatSeat";
 import type { Painter } from "@/consoles";
@@ -149,12 +151,28 @@ const fightWith = (you: Suffering, foe: Suffering): Combat => {
         weapon: "aam_short_range",
         rounds: 100,
         decoys: 10,
+        chaff: 10,
         lock: 0,
         isBayOpen: false,
         isTracked: false,
         secondsOutside: 0,
       },
       foe: { ...foe, seenBy: { eyes: true, radar: true, infrared: false } },
+      sensors: {
+        radar: { mode: "search", rangeMeters: 50_000, reachRadians: 1 },
+        tracks: [
+          {
+            id: 1,
+            sources: ["radar"],
+            direction: [0, 0, -1],
+            rangeMeters: 900,
+            velocity: null,
+            closingSpeed: null,
+            ageSeconds: 0,
+          },
+        ],
+        missileWarnings: [],
+      },
     },
   } as unknown as Combat;
 };
@@ -174,12 +192,29 @@ const visorOf = (combat: Combat): readonly string[] => {
     line: ignore,
     ring: ignore,
     rowY: (row: number) => row,
+    boxY: 400,
+    isOverThumbs: false,
+    context: { setLineDash: ignore },
+    strokes: ignore,
+    faded: (_share: number, work: () => void) => work(),
+    floorUnder: () => 800,
+    radiansFromSight: () => 0,
     isOnPicture: () => true,
     spotOf: (_direction: Vector3, spot: Spot) =>
       Object.assign(spot, { x: 500, y: 400, isAhead: true }),
   } as unknown as Scope;
 
-  paintFight(scope, combat, true);
+  const view = combat.view!;
+
+  paintFight(scope, {
+    combat,
+    view,
+    situation: readSituation(combat, view),
+    isAside: false,
+    isMarking: true,
+    isCalm: true,
+  });
+  paintCautions(scope, view, true);
 
   return words;
 };

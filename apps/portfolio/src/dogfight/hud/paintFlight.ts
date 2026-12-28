@@ -1,192 +1,381 @@
-import { MathUtils, Vector3 } from "three";
+import { MathUtils, type Quaternion, Vector3 } from "three";
 import type { Combat } from "../combat/Combat";
-import type { Scope, Spot } from "./Scope";
+import { columnEdge, tapeY } from "./layout";
+import { paintLadder } from "./paintLadder";
+import type { Scope, Segment, Spot } from "./Scope";
 
 const KNOTS = 1.943_84;
 const FEET = 3.280_84;
 /** The air of `crates/combat/src/air.rs`. */
 const TROPOPAUSE_METERS = 11_000;
 
-const LADDER_DEGREES = [-60, -45, -30, -20, -10, 10, 20, 30, 45, 60] as const;
-const RUNG_RADIANS = 0.075;
-const HORIZON_RADIANS = 0.32;
-const GAP = 0.35;
-const CLEAR_TOP_PIXELS = 84;
+const TAPE_REACH_DEGREES = 30;
+const TAPE_PIXELS_A_DEGREE = 5;
 
-const UP = new Vector3(0, 1, 0);
+/** How far ahead of now the trend of the speed and the height tells. */
+const TREND_SECONDS = 6;
+const MOST_TREND_PIXELS = 46;
+const KNOTS_A_PIXEL = 1.6;
+const FEET_A_PIXEL = 90;
+
 const nose = new Vector3();
-const heading = new Vector3();
-const aside = new Vector3();
-const rung = new Vector3();
-const left: Spot = { x: 0, y: 0, isAhead: false };
-const right: Spot = { x: 0, y: 0, isAhead: false };
+const wing = new Vector3();
+const roof = new Vector3();
 const spot: Spot = { x: 0, y: 0, isAhead: false };
+
+/** What of the flight is not read from the jet as it is now. */
+export type FlightLook = {
+  /** Metres a second, each second */
+  acceleration: number;
+  /** Whether the pilot looks away from where the nose points */
+  isAside: boolean;
+};
+
+/** Of the compass: closer together on a narrow picture. */
+const pixelsADegree = ({ scale, width }: Scope): number =>
+  Math.min(TAPE_PIXELS_A_DEGREE * scale, (width * 0.24) / TAPE_REACH_DEGREES);
 
 const speedOfSound = (meters: number): number =>
   Math.sqrt(
     1.4 * 287.05 * (288.15 - 0.0065 * Math.min(meters, TROPOPAUSE_METERS)),
   );
 
-/** One line of the ladder: a height over the horizon, across the nose. */
-const paintRung = (scope: Scope, degrees: number, halfRadians: number) => {
-  const radians = MathUtils.degToRad(degrees);
-
-  rung
-    .copy(heading)
-    .multiplyScalar(Math.cos(radians))
-    .addScaledVector(UP, Math.sin(radians));
-  scope.spotOf(direction.copy(rung).addScaledVector(aside, -halfRadians), left);
-  scope.spotOf(direction.copy(rung).addScaledVector(aside, halfRadians), right);
-  if (!left.isAhead || !right.isAhead) return;
-  // The clock and the heading are up there
-  if (Math.min(left.y, right.y) < CLEAR_TOP_PIXELS * scope.scale) return;
-
-  const gapX = (right.x - left.x) * GAP;
-  const gapY = (right.y - left.y) * GAP;
-  const ink = degrees === 0 ? "green" : "dim";
-
-  if (degrees < 0) scope.context.setLineDash([6, 5]);
-  scope.line([left.x, left.y, left.x + gapX, left.y + gapY], ink);
-  scope.line([right.x - gapX, right.y - gapY, right.x, right.y], ink);
-  scope.context.setLineDash([]);
-  if (degrees !== 0) {
-    scope.text(
-      String(Math.abs(degrees)),
-      { x: right.x + (right.x - left.x) * 0.1, y: right.y },
-      { size: 11, ink: "dim", align: "center" },
-    );
-  }
-};
-
-const direction = new Vector3();
-
-/** The horizon and the ladder over and under it, where they really are. */
-const paintLadder = (scope: Scope): void => {
-  heading.set(nose.x, 0, nose.z);
-  // Straight up or down there is no heading
-  if (heading.lengthSq() < 0.02) return;
-
-  heading.normalize();
-  aside.crossVectors(heading, UP);
-  paintRung(scope, 0, HORIZON_RADIANS);
-  for (const degrees of LADDER_DEGREES) {
-    paintRung(scope, degrees, RUNG_RADIANS);
-  }
-};
-
 /** Where the jet goes, which is not where its nose points. */
 const paintPath = (scope: Scope, velocity: Vector3): void => {
-  const { x, y, isAhead } = scope.spotOf(velocity, spot);
-  const size = 7 * scope.scale;
+  const { x, y } = scope.spotOf(velocity, spot);
+  const size = 6.5 * scope.scale;
 
-  if (!isAhead) return;
+  if (!scope.isOnPicture(spot)) return;
 
-  scope.ring({ x, y }, 7);
-  scope.line([x - size * 2.4, y, x - size, y]);
-  scope.line([x + size, y, x + size * 2.4, y]);
-  scope.line([x, y - size, x, y - size * 1.9]);
-};
-
-const paintNose = (scope: Scope): void => {
-  const { x, y, isAhead } = scope.spotOf(nose, spot);
-  const size = 9 * scope.scale;
-
-  if (!isAhead) return;
-
-  scope.line([x - size, y, x - size * 0.35, y]);
-  scope.line([x + size * 0.35, y, x + size, y]);
-  scope.line([x, y - size, x, y - size * 0.35]);
-  scope.line([x, y + size * 0.35, x, y + size]);
-};
-
-const headingDegrees = (): string => {
-  const degrees = MathUtils.radToDeg(Math.atan2(nose.x, -nose.z));
-
-  return String(Math.round((degrees + 360) % 360) % 360).padStart(3, "0");
-};
-
-/** How far from the middle the two columns of numbers stand. */
-export const columnOffset = ({ width, height, scale }: Scope): number =>
-  Math.min(
-    width * 0.36,
-    290 * scale,
-    // Inside the canopy's frame, which is as wide as the picture is high
-    height * 0.365 - 37 * scale,
-  );
-
-/** The lever: the seat shows the fuel and the limiter. */
-const paintLever = (scope: Scope, { input }: Combat, x: number): void => {
-  const { throttle, airbrake } = input.controls;
-  const power = throttle > 1 ? "AB" : `${Math.round(throttle * 100)}%`;
-
-  scope.text(airbrake > 0 ? "BRAKE" : `THR ${power}`, {
-    x,
-    y: scope.rowY(4),
-  });
-};
-
-const paintNumbers = (scope: Scope, combat: Combat): void => {
-  const { own } = combat;
-  const { middleX, boxY, scale } = scope;
-  const offset = columnOffset(scope);
-  const x = middleX - offset;
-  const speed = own.velocity.length();
-  const box = { width: 74 * scale, height: 26 * scale };
-
-  for (const [value, edge] of [
-    [Math.round(speed * KNOTS), x - box.width / 2],
+  scope.ring({ x, y }, 6.5, "green", { thickness: 2 });
+  scope.strokes(
     [
-      Math.round((own.position.y * FEET) / 10) * 10,
-      middleX + offset - box.width / 2,
+      [x - size * 2.8, y, x - size, y],
+      [x + size, y, x + size * 2.8, y],
+      [x, y - size * 2, x, y - size],
     ],
-  ] as const) {
-    scope.box(edge, boxY - box.height / 2, box.width, box.height);
-    scope.text(
-      value.toLocaleString("en"),
-      { x: edge + box.width - 8 * scale, y: boxY + 1 },
-      { size: 16, align: "right" },
-    );
-  }
-
-  const column = x - box.width / 2;
-
-  scope.text("KT", { x: column + box.width + 5 * scale, y: boxY + 1 }, SMALL);
-  scope.text(
-    "FT",
-    {
-      x: middleX + offset - box.width / 2 - 5 * scale,
-      y: boxY + 1,
-    },
-    SMALL_RIGHT,
-  );
-  scope.text(`M ${(speed / speedOfSound(own.position.y)).toFixed(2)}`, {
-    x: column,
-    y: scope.rowY(1),
-  });
-  scope.text(`G ${own.loadFactor.toFixed(1)}`, {
-    x: column,
-    y: scope.rowY(2),
-  });
-  scope.text(`α ${MathUtils.radToDeg(own.angleOfAttackRadians).toFixed(0)}°`, {
-    x: column,
-    y: scope.rowY(3),
-  });
-  paintLever(scope, combat, column);
-  scope.text(
-    headingDegrees(),
-    { x: middleX, y: 46 * scale },
-    { size: 15, align: "center" },
+    "green",
+    2,
   );
 };
 
-const SMALL = { size: 11, ink: "dim" } as const;
-const SMALL_RIGHT = { ...SMALL, align: "right" } as const;
+/** Where the nose points: the waterline, a flat W. */
+const paintNose = (scope: Scope): void => {
+  const { x, y } = scope.spotOf(nose, spot);
+  const size = 6 * scope.scale;
 
-/** What every flight needs: attitude, speed, height, and the engines. */
-export const paintFlight = (scope: Scope, combat: Combat): void => {
-  nose.set(0, 0, -1).applyQuaternion(combat.own.attitude);
-  paintLadder(scope);
-  paintPath(scope, combat.own.velocity);
-  paintNose(scope);
-  paintNumbers(scope, combat);
+  if (!scope.isOnPicture(spot)) return;
+
+  scope.line([
+    x - size * 3.6,
+    y,
+    x - size * 1.8,
+    y,
+    x - size * 0.9,
+    y + size,
+    x,
+    y,
+    x + size * 0.9,
+    y + size,
+    x + size * 1.8,
+    y,
+    x + size * 3.6,
+    y,
+  ]);
+};
+
+const degreesOf = ({ x, z }: Vector3): number =>
+  (MathUtils.radToDeg(Math.atan2(x, -z)) + 360) % 360;
+
+const headingText = (degrees: number): string =>
+  String(Math.round(degrees) % 360).padStart(3, "0");
+
+/** The way between two headings, the short way round. */
+const turnBetween = (from: number, to: number): number =>
+  ((to - from + 540) % 360) - 180;
+
+/** Under the compass: a tick where the jet goes, a diamond for the target. */
+const paintTapeMarks = (
+  scope: Scope,
+  now: number,
+  velocity: Vector3,
+  target: Vector3 | null,
+): void => {
+  const { middleX, scale } = scope;
+  const y = tapeY(scope);
+  const pixels = pixelsADegree(scope);
+  const markAt = (towards: Vector3): number =>
+    middleX +
+    MathUtils.clamp(
+      turnBetween(now, degreesOf(towards)),
+      -TAPE_REACH_DEGREES,
+      TAPE_REACH_DEGREES,
+    ) *
+      pixels;
+  const track = markAt(velocity);
+
+  scope.strokes([[track, y + 1 * scale, track, y + 6 * scale]], "green", 2);
+  if (target) {
+    const x = markAt(target);
+    const size = 4.5 * scale;
+    const low = y + 15 * scale;
+
+    scope.line([
+      x,
+      low - size,
+      x + size,
+      low,
+      x,
+      low + size,
+      x - size,
+      low,
+      x,
+      low - size,
+    ]);
+  }
+};
+
+/** The compass, that rolls by behind the heading, and where the target is. */
+const paintTape = (
+  scope: Scope,
+  velocity: Vector3,
+  target: Vector3 | null,
+): void => {
+  const { middleX, scale } = scope;
+  const y = tapeY(scope);
+  const now = degreesOf(nose);
+  const pixels = pixelsADegree(scope);
+  const ticks: Segment[] = [];
+  const first = Math.ceil((now - TAPE_REACH_DEGREES) / 5);
+
+  for (let step = first; step * 5 <= now + TAPE_REACH_DEGREES; step += 1) {
+    const x = middleX + (step * 5 - now) * pixels;
+
+    ticks.push([x, y, x, y - (step % 2 === 0 ? 8 : 4) * scale]);
+    // The heading's own box covers what is near it
+    if (step % 2 === 0 && Math.abs(x - middleX) > 32 * scale) {
+      scope.text(
+        String((((step / 2) % 36) + 36) % 36).padStart(2, "0"),
+        { x, y: y - 17 * scale },
+        { size: 11, ink: "dim", align: "center" },
+      );
+    }
+  }
+  scope.strokes(ticks, "dim", 1.2);
+
+  scope.text(
+    headingText(now),
+    { x: middleX, y: y - 20 * scale },
+    { size: 17, align: "center" },
+  );
+  scope.line([
+    middleX - 5 * scale,
+    y + 9 * scale,
+    middleX,
+    y + 2 * scale,
+    middleX + 5 * scale,
+    y + 9 * scale,
+  ]);
+
+  paintTapeMarks(scope, now, velocity, target);
+};
+
+/** A number in its window, open to the middle, and where it will be soon. */
+const paintWindow = (
+  scope: Scope,
+  {
+    value,
+    unit,
+    side,
+    trend,
+  }: {
+    value: number;
+    unit: string;
+    /** -1 for the left column, 1 for the right one */
+    side: -1 | 1;
+    /** Pixels up */
+    trend: number;
+  },
+): void => {
+  const { middleX, boxY, scale } = scope;
+  const outer = middleX + side * columnEdge(scope);
+  const inner = outer - side * 78 * scale;
+  const half = 14 * scale;
+  const tip = inner - side * 8 * scale;
+
+  scope.line([
+    outer,
+    boxY - half,
+    inner,
+    boxY - half,
+    tip,
+    boxY,
+    inner,
+    boxY + half,
+    outer,
+    boxY + half,
+  ]);
+  scope.text(
+    value.toLocaleString("en"),
+    { x: side < 0 ? inner - 4 * scale : outer, y: boxY + 1 },
+    { size: 18, align: "right" },
+  );
+  scope.text(
+    unit,
+    // Upright the rows are over the box, so its unit goes under it
+    { x: outer, y: boxY + (scope.isOverThumbs ? 24 : -24) * scale },
+    { size: 10, ink: "dim", align: side < 0 ? "left" : "right" },
+  );
+
+  const reach =
+    MathUtils.clamp(trend, -MOST_TREND_PIXELS, MOST_TREND_PIXELS) * scale;
+
+  if (Math.abs(reach) < 3 * scale) return;
+
+  const x = outer + side * 8 * scale;
+  const end = boxY - reach;
+  const back = Math.sign(reach) * 5 * scale;
+
+  scope.line([x, boxY, x, end], "green", 2);
+  scope.line(
+    [x - 4 * scale, end + back, x, end, x + 4 * scale, end + back],
+    "green",
+    2,
+  );
+};
+
+const powerOf = ({
+  throttle,
+  airbrake,
+}: Combat["input"]["controls"]): string => {
+  if (airbrake > 0) return "BRAKE";
+
+  return throttle > 1 ? "THR AB" : `THR ${Math.round(throttle * 100)}`;
+};
+
+/**
+ * Says that the wings may be taken past their stall. The seat's screens say it
+ * too: this is for a pilot who does not have them before their eyes.
+ */
+const limiterRows = (
+  scope: Scope,
+  { controls }: Combat["input"],
+  isAside: boolean,
+): readonly string[] =>
+  controls.isLimiterOff && (isAside || !scope.seesScreens) ? ["LIM OFF"] : [];
+
+const paintNumbers = (
+  scope: Scope,
+  { own, input }: Combat,
+  { acceleration, isAside }: FlightLook,
+): void => {
+  const speed = own.velocity.length();
+  const climb = own.velocity.y * FEET;
+
+  paintWindow(scope, {
+    value: Math.round(speed * KNOTS),
+    unit: "KT",
+    side: -1,
+    trend: (acceleration * KNOTS * TREND_SECONDS) / KNOTS_A_PIXEL,
+  });
+  paintWindow(scope, {
+    value: Math.round((own.position.y * FEET) / 10) * 10,
+    unit: "FT",
+    side: 1,
+    trend: (climb * TREND_SECONDS) / FEET_A_PIXEL,
+  });
+
+  const x = scope.middleX - columnEdge(scope);
+  const load = `G ${own.loadFactor.toFixed(1)}`;
+  const rows = [
+    load,
+    ...limiterRows(scope, input, isAside),
+    ...(isAside
+      ? []
+      : [
+          `M ${(speed / speedOfSound(own.position.y)).toFixed(2)}`,
+          `α ${MathUtils.radToDeg(own.angleOfAttackRadians).toFixed(0)}°`,
+          powerOf(input.controls),
+        ]),
+  ];
+
+  for (const [index, row] of rows.entries()) {
+    scope.text(row, { x, y: scope.rowY(index + 1) }, { size: 13 });
+  }
+};
+
+/**
+ * The jet's own attitude in small, for a pilot who looks away from the nose:
+ * the horizon outside is then another one than the jet's.
+ */
+const paintAttitude = (scope: Scope, attitude: Quaternion): void => {
+  const { context, middleX, height, middleY, scale } = scope;
+  const radius = 30;
+  const low = scope.isOverThumbs ? middleY - 170 * scale : height * 0.74;
+  const floor = scope.floorUnder(middleX - 40, middleX + 40);
+  const y = Math.max(Math.min(low, floor - 58 * scale), radius * 4);
+  const reach = radius * scale;
+  const pitch = Math.asin(MathUtils.clamp(nose.y, -1, 1));
+
+  wing.set(1, 0, 0).applyQuaternion(attitude);
+  roof.set(0, 1, 0).applyQuaternion(attitude);
+
+  const roll = Math.atan2(wing.y, roof.y);
+  const drop = MathUtils.clamp(pitch / (Math.PI / 3), -0.9, 0.9) * reach;
+
+  context.save();
+  context.translate(middleX, y);
+  context.rotate(roll);
+  // What of the ball is under the horizon
+  const half = Math.sqrt(reach * reach - drop * drop);
+  const angle = Math.asin(drop / reach);
+
+  context.beginPath();
+  context.arc(0, 0, reach, angle, Math.PI - angle);
+  context.closePath();
+  context.fillStyle = "rgba(157, 255, 176, 0.22)";
+  context.fill();
+  scope.line([-half, drop, half, drop]);
+  context.restore();
+
+  scope.ring({ x: middleX, y }, radius, "dim");
+  scope.strokes(
+    [
+      [middleX - 15 * scale, y, middleX - 5 * scale, y],
+      [middleX + 5 * scale, y, middleX + 15 * scale, y],
+      [middleX, y - 5 * scale, middleX, y - 1 * scale],
+    ],
+    "green",
+    2,
+  );
+  scope.text(
+    headingText(degreesOf(nose)),
+    { x: middleX, y: y + 44 * scale },
+    { size: 14, align: "center" },
+  );
+};
+
+/**
+ * What every flight needs: attitude, speed, height, and the engines. Aside of
+ * the nose it is less, and the attitude is one of its own.
+ * @param target From the jet to the one that is marked, if any is
+ */
+export const paintFlight = (
+  scope: Scope,
+  combat: Combat,
+  look: FlightLook,
+  target: Vector3 | null,
+): void => {
+  const { attitude, velocity } = combat.own;
+
+  nose.set(0, 0, -1).applyQuaternion(attitude);
+  if (look.isAside) {
+    paintAttitude(scope, attitude);
+  } else {
+    paintLadder(scope, { nose, velocity });
+    paintNose(scope);
+    paintTape(scope, velocity, target);
+  }
+  paintPath(scope, velocity);
+  paintNumbers(scope, combat, look);
 };

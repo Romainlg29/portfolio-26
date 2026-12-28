@@ -4,6 +4,7 @@ import type { Object3D, RenderTarget } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { compilePasses } from "@/scene/rehearse";
 import type { Ground } from "../ground";
+import { compileGhost } from "./compileGhost";
 
 /**
  * Flames, contrails, and the glare of flares, read how far off the picture behind them is.
@@ -56,10 +57,15 @@ export const FlightReady: FC<{
       { scene, camera, target, isOpaqueOnly: true },
     ];
 
-    void compilePasses(renderer, passes, {
-      isAll: true,
-      isLeftOut: isFlame,
-    }).finally(() => {
+    const compile = async (): Promise<void> => {
+      await compilePasses(renderer, passes, {
+        isAll: true,
+        isLeftOut: isFlame,
+      });
+      await compileGhost(renderer, scene, camera);
+    };
+
+    void compile().finally(() => {
       if (isWanted) setIsMade(true);
     });
 

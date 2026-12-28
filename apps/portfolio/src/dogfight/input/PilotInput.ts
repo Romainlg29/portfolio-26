@@ -29,6 +29,9 @@ export const SEAT_KEYS = [
   "shorterRange",
   "longerRange",
   "eject",
+  "seeThrough",
+  "nightView",
+  "helmetMarks",
 ] as const;
 
 export type SeatKey = (typeof SEAT_KEYS)[number];

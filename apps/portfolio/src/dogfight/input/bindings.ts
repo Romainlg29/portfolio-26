@@ -36,6 +36,9 @@ export const commands = [
   "shorterRange",
   "longerRange",
   "eject",
+  "seeThrough",
+  "nightView",
+  "helmetMarks",
   "openMenu",
 ] as const;
 
@@ -91,6 +94,9 @@ export const defaultBindings: Bindings = {
   shorterRange: ["Minus", "NumpadSubtract"],
   longerRange: ["Equal", "NumpadAdd"],
   eject: ["KeyJ"],
+  seeThrough: ["KeyU"],
+  nightView: ["KeyN"],
+  helmetMarks: ["KeyI"],
   openMenu: [],
 };
 

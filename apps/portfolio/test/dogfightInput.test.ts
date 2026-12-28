@@ -157,3 +157,51 @@ describe("the server's words", () => {
     expect(readMessage("not JSON")).toBeNull();
   });
 });
+
+describe("a controller", () => {
+  const create = () => {
+    const buttons = Array.from({ length: 17 }, () => ({ value: 0 }));
+    const actions: Action[] = [];
+
+    vi.stubGlobal("navigator", {
+      getGamepads: () => [
+        { connected: true, mapping: "standard", axes: [], buttons },
+      ],
+    });
+
+    const input = new PilotInput([new Controller((act) => actions.push(act))]);
+    const hold = (button: number, seconds: number): void => {
+      buttons[button]!.value = 1;
+      readFor(input, seconds);
+      buttons[button]!.value = 0;
+      input.read(FRAME_SECONDS);
+    };
+
+    return { actions, hold };
+  };
+
+  it("does the first of a button that is let go of soon", () => {
+    const { actions, hold } = create();
+
+    hold(12, 0.2);
+    hold(14, 0.2);
+    hold(15, 0.2);
+    expect(actions).toEqual(["switchWeapon", "nextPage", "switchRadar"]);
+  });
+
+  it("sets the helmet with one that is held, and does that once", () => {
+    const { actions, hold } = create();
+
+    hold(12, 2);
+    hold(14, 1);
+    hold(15, 1);
+    expect(actions).toEqual(["seeThrough", "nightView", "helmetMarks"]);
+  });
+
+  it("does at once what a button has no second thing for", () => {
+    const { actions, hold } = create();
+
+    hold(1, 2);
+    expect(actions).toEqual(["launch"]);
+  });
+});

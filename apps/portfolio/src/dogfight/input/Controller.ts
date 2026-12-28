@@ -5,17 +5,23 @@ const FIRE = 0;
 const ZOOM = 11;
 const YAW = { left: 4, right: 5 } as const;
 const LEVER = { less: 6, more: 7 } as const;
-const ACTIONS: readonly { button: number; action: Action }[] = [
+type Button = { button: number; action: Action; held?: Action };
+
+/**
+ * What each button does. One with a second thing to do, when it is held, does
+ * its first as it is let go of.
+ */
+const ACTIONS: readonly Button[] = [
   { button: 1, action: "launch" },
   { button: 2, action: "releaseDecoy" },
   { button: 3, action: "lookAtFoe" },
   { button: 8, action: "toggleLimiter" },
   { button: 9, action: "openMenu" },
   { button: 10, action: "toggleBrake" },
-  { button: 12, action: "switchWeapon" },
+  { button: 12, action: "switchWeapon", held: "seeThrough" },
   { button: 13, action: "releaseChaff" },
-  { button: 14, action: "nextPage" },
-  { button: 15, action: "switchRadar" },
+  { button: 14, action: "nextPage", held: "nightView" },
+  { button: 15, action: "switchRadar", held: "helmetMarks" },
 ];
 const AXES = { roll: 0, pitch: 1, lookRight: 2, lookUp: 3 } as const;
 
@@ -23,6 +29,7 @@ const DEAD_SHARE = 0.12;
 /** Fine near the middle, and all of it at the rim. */
 const CURVE = 1.6;
 const PRESSED = 0.5;
+const HELD_SECONDS = 0.45;
 
 /**
  * How far a thumb means to go, of how far its stick is.
@@ -43,14 +50,15 @@ const pressOf = ({ buttons }: Gamepad, button: number): number =>
 /** A controller: whichever was plugged in first and has a known layout. */
 export class Controller implements InputDevice {
   protected readonly _act: (action: Action) => void;
-  protected readonly _wasPressed = new Set<number>();
+  /** How long each button that is down has been, seconds */
+  protected readonly _pressed = new Map<number, number>();
 
   constructor(act: (action: Action) => void) {
     this._act = act;
   }
 
   /** @hot */
-  read(demand: Demand): void {
+  read(demand: Demand, seconds: number): void {
     const pad = this._find();
 
     if (!pad) return;
@@ -63,11 +71,11 @@ export class Controller implements InputDevice {
     demand.isZooming ||= pressOf(pad, ZOOM) > PRESSED;
     demand.lookRight += tiltOf(pad, AXES.lookRight);
     demand.lookUp -= tiltOf(pad, AXES.lookUp);
-    this._pressKeys(pad);
+    this._pressKeys(pad, seconds);
   }
 
   release(): void {
-    this._wasPressed.clear();
+    this._pressed.clear();
   }
 
   dispose(): void {
@@ -75,16 +83,34 @@ export class Controller implements InputDevice {
   }
 
   /** @hot */
-  protected _pressKeys(pad: Gamepad): void {
-    for (const { button, action } of ACTIONS) {
-      const isPressed = pressOf(pad, button) > PRESSED;
-
-      if (!isPressed) this._wasPressed.delete(button);
-      else if (!this._wasPressed.has(button)) {
-        this._wasPressed.add(button);
-        this._act(action);
-      }
+  protected _pressKeys(pad: Gamepad, seconds: number): void {
+    for (const button of ACTIONS) {
+      if (pressOf(pad, button.button) > PRESSED) this._down(button, seconds);
+      else this._up(button);
     }
+  }
+
+  /** @hot */
+  protected _down({ button, action, held }: Button, seconds: number): void {
+    const before = this._pressed.get(button);
+    const lasted = before === undefined ? 0 : before + seconds;
+
+    this._pressed.set(button, lasted);
+    if (held === undefined) {
+      if (before === undefined) this._act(action);
+    } else if (lasted >= HELD_SECONDS && lasted - seconds < HELD_SECONDS) {
+      this._act(held);
+    }
+  }
+
+  /** @hot */
+  protected _up({ button, action, held }: Button): void {
+    const lasted = this._pressed.get(button);
+
+    if (lasted === undefined) return;
+
+    this._pressed.delete(button);
+    if (held !== undefined && lasted < HELD_SECONDS) this._act(action);
   }
 
   /** @hot */

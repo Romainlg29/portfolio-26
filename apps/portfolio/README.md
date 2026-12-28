@@ -518,12 +518,24 @@ README has the protocol.
 | `scene`   | Sky, sea, jets, missiles, and what they leave in the air                   |
 | `clouds`  | earthkit's clouds, drawn without an earthkit globe                         |
 | `glass`   | The sun's glare and a cloud's drops on the canopy                          |
-| `hud`     | The head-up display, its cautions, and what the load does to the eyes      |
+| `hud`     | The helmet's display, its cautions, and what the load does to the eyes     |
 | `sound`   | The engines, the air, the gun and the tones                                |
 | `menu`    | The pages laid over it                                                     |
 | `notices` | Being told of who looks for a fight, with the page closed too              |
 | `vr`      | The seat, the visor, the hands and the menu for who wears a Meta Quest     |
 
+- The display is the helmet's (`HeadUpDisplay`): speed, height, heading, G, lever
+  and weapons go with the head, the horizon and the marks stay in the world, and
+  there is less of it while the pilot looks aside, with `LIM OFF` once the screen
+  that says it is out of sight. No word is written over a screen of the cockpit
+  (`Scope.keepClear`), but for a warning that will not wait. It marks what the
+  sensors have (`readSituation`) and makes up no range for a track that only its
+  direction is known of.
+- The helmet has three views (`useHelmet`), put on anew for each fight: its marks
+  on tracks, seeing through the jet (the jet fades to a ghost, `ghost.ts`, the
+  screens stay) and a night view, which shows what is outside as an infrared
+  camera would (`CloudView`, so a headset has none). Each has a tile on the wide
+  screen, a key, a hold on the controller and a button on a touched screen.
 - There are two battles, chosen in the lobby (`BattleChoice`) for ranked fights,
   invitations and training alike. A dogfight begins within sight, in an arena of
   12 km, with fire held until the jets have passed each other. BVR, beyond visual
@@ -642,11 +654,15 @@ At first it is as below. The mouse's buttons and its wheel are free.
 | Chaff, against radars     | G                              |                        |
 | Radar on or silent        | T                              |                        |
 | Other missile             | Z                              | Right stick pressed, ↑ |
+| See through the jet       | U                              | ↑, held                |
+| Night view                | N                              | ←, held                |
+| Helmet marks              | I                              | →, held                |
 | Look at the other jet     | V                              | Y                      |
 | Look ahead                | B, or a double click           |                        |
 | Menu                      | Escape                         | Start                  |
 
-On a screen that is touched there are a stick, a lever and buttons, and a drag
+On a screen that is touched there are a stick, a lever and buttons, three more
+at the top left for the helmet (DAS, Night, Marks), and a drag
 elsewhere pulls the picture along, up and down as sideways, as in the hangar's
 cockpit.
 
@@ -688,7 +704,7 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
   floats, where three takes 24 bit whole numbers. Without both the land flickers.
 - `VrVisor` is the same head-up display (`HeadUpDisplay.wear`), hung 80 m ahead of
   the head, so that both eyes read it without looking near. `Blackout` darkens the
-  rim under load.
+  rim under load. The pause menu sets seeing through the jet and the marks.
 - The pages cannot be seen in a headset. `pages.ts` says what the menu has at each
   stage, `paintMenu` draws it, and `Pointers` presses its keys.
 - An effect that is laid out on the picture itself, and not in the world, has no

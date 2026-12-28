@@ -12,7 +12,22 @@ export type Ink = keyof typeof inks;
 
 export type Spot = { x: number; y: number; isAhead: boolean };
 
-const EDGE = "rgba(3, 14, 8, 0.62)";
+/** A part of the picture that belongs to one of the cockpit's screens. */
+export type Box = {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+};
+
+/** Of a letter's size, how wide the display's letters are. */
+const LETTER_WIDTH = 0.62;
+/** A column of numbers is never pushed higher than this. */
+const LEAST_BOX_Y = 120;
+/** The height of a row of numbers. */
+export const ROW_PIXELS = 19;
+
+const EDGE = "rgba(3, 14, 8, 0.66)";
 const FONT = '"B612 Mono", monospace';
 /** Nearer to the picture's plane than this, a direction has no place on it. */
 const LEAST_DEPTH = 0.02;
@@ -30,6 +45,12 @@ export type Visor = {
 
 const direction = new Vector3();
 const toCamera = new Quaternion();
+const eye = new Vector3();
+const corner = new Vector3();
+const cornerSpot: Spot = { x: 0, y: 0, isAhead: false };
+
+/** A short line, from one end to the other. */
+export type Segment = readonly [x1: number, y1: number, x2: number, y2: number];
 
 /** The canvas over the picture, and where in it a direction of the world is. */
 export class Scope {
@@ -42,6 +63,10 @@ export class Scope {
   protected readonly _isTouched = matchMedia("(pointer: coarse)").matches;
   protected readonly _visor: Visor | null;
   protected _focalPixels = 1;
+  /** Where the cockpit's screens are on the picture, where no word goes */
+  protected readonly _screens: Box[] = [];
+  protected readonly _eye = new Vector3();
+  protected _boxY: number | null = null;
 
   /** @param visor What the canvas is part of, if it is not laid out in the page */
   constructor(context: CanvasRenderingContext2D, visor: Visor | null = null) {
@@ -79,10 +104,94 @@ export class Scope {
       2 /
       Math.tan(((visor?.degrees ?? camera.fov) * Math.PI) / 360);
     camera.getWorldQuaternion(toCamera).invert();
+    camera.getWorldPosition(this._eye);
+    this._screens.length = 0;
+    this._boxY = null;
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.clearRect(0, 0, clientWidth, clientHeight);
     context.lineCap = "round";
     context.lineJoin = "round";
+  }
+
+  /**
+   * Takes in where a screen of the cockpit is.
+   * @param corners Of the box round it, in the jet's frame
+   * @param attitude Of the jet
+   */
+  keepClear(corners: readonly Vector3[], attitude: Quaternion): void {
+    const box = {
+      left: Infinity,
+      top: Infinity,
+      right: -Infinity,
+      bottom: -Infinity,
+    };
+
+    eye.copy(this._eye);
+    for (const point of corners) {
+      corner.copy(point).applyQuaternion(attitude).sub(eye);
+
+      const { x, y, isAhead } = this.spotOf(corner, cornerSpot);
+
+      if (!isAhead) continue;
+
+      box.left = Math.min(box.left, x);
+      box.top = Math.min(box.top, y);
+      box.right = Math.max(box.right, x);
+      box.bottom = Math.max(box.bottom, y);
+    }
+    if (box.left <= box.right) this._screens.push(box);
+  }
+
+  /** Whether a screen of the cockpit is under a place of the picture. */
+  isCovered(x: number, y: number): boolean {
+    return this._screens.some(
+      (box) =>
+        x >= box.left && x <= box.right && y >= box.top && y <= box.bottom,
+    );
+  }
+
+  /** Whether the pilot has any of the cockpit's screens before their eyes. */
+  get seesScreens(): boolean {
+    return this._screens.some(
+      (box) =>
+        box.right > 0 &&
+        box.left < this.width &&
+        box.bottom > 0 &&
+        box.top < this.height,
+    );
+  }
+
+  /** How far down the picture is free of screens, between two sides. */
+  floorUnder(left: number, right: number): number {
+    let floor = this.height;
+
+    for (const box of this._screens) {
+      if (box.right < left || box.left > right || box.bottom < 0) continue;
+
+      floor = Math.min(floor, box.top);
+    }
+
+    return floor;
+  }
+
+  /**
+   * Lifts the columns of numbers until so many rows end over the screens.
+   * @param halfWidth From the middle to the columns' outer edges
+   */
+  fit(rows: number, halfWidth: number): void {
+    this._boxY = null;
+    if (this.isOverThumbs) return;
+
+    const floor = this.floorUnder(
+      this.middleX - halfWidth,
+      this.middleX + halfWidth,
+    );
+    const lowest = floor - (ROW_PIXELS * (rows + 0.5) + 6) * this.scale;
+
+    this._boxY = Math.max(
+      Math.min(this.boxY, lowest),
+      LEAST_BOX_Y * this.scale,
+    );
   }
 
   /**
@@ -109,6 +218,13 @@ export class Scope {
     return spot;
   }
 
+  /** How far a direction of the world is from where the pilot looks. */
+  radiansFromSight(towards: Vector3): number {
+    direction.copy(towards).normalize().applyQuaternion(toCamera);
+
+    return Math.acos(Math.min(Math.max(-direction.z, -1), 1));
+  }
+
   isOnPicture({ x, y, isAhead }: Spot, margin = 0): boolean {
     return (
       isAhead &&
@@ -120,20 +236,22 @@ export class Scope {
   }
 
   /** Upright, thumbs are under the middle: the numbers go over it. */
-  protected get _isOverThumbs(): boolean {
+  get isOverThumbs(): boolean {
     return this._isTouched && this.height > this.width;
   }
 
   /** The height of the boxes: under the mirrors, inside the canopy's frame. */
   get boxY(): number {
-    return this.middleY + (this._isOverThumbs ? 0 : this.height * 0.05);
+    return (
+      this._boxY ?? this.middleY + (this.isOverThumbs ? 0 : this.height * 0.05)
+    );
   }
 
   /** The height of a row of numbers, counted from the boxes. */
   rowY(row: number): number {
-    const step = this._isOverThumbs ? -1 : 1;
+    const step = this.isOverThumbs ? -1 : 1;
 
-    return this.boxY + 19 * this.scale * (row + 0.5) * step;
+    return this.boxY + ROW_PIXELS * this.scale * (row + 0.5) * step;
   }
 
   /** Draws lines through points, each `x, y` after the other. */
@@ -148,12 +266,39 @@ export class Scope {
     this._stroke(ink, thickness);
   }
 
+  /** Draws many short lines in one go. */
+  strokes(
+    segments: readonly Segment[],
+    ink: Ink = "green",
+    thickness = 1.5,
+  ): void {
+    const { context } = this;
+
+    if (segments.length === 0) return;
+
+    context.beginPath();
+    for (const [x1, y1, x2, y2] of segments) {
+      context.moveTo(x1, y1);
+      context.lineTo(x2, y2);
+    }
+    this._stroke(ink, thickness);
+  }
+
+  /** Runs some work whose lines and letters are only a share as strong. */
+  faded(share: number, work: () => void): void {
+    const { context } = this;
+
+    context.globalAlpha = share;
+    work();
+    context.globalAlpha = 1;
+  }
+
   /** Draws a circle, or a share of one from its top, clockwise. */
   ring(
     { x, y }: Pick<Spot, "x" | "y">,
     radius: number,
     ink: Ink = "green",
-    share = 1,
+    { share = 1, thickness = 1.5 }: { share?: number; thickness?: number } = {},
   ): void {
     const { context } = this;
 
@@ -165,13 +310,7 @@ export class Scope {
       -Math.PI / 2,
       -Math.PI / 2 + Math.PI * 2 * share,
     );
-    this._stroke(ink, 1.5);
-  }
-
-  box(x: number, y: number, width: number, height: number): void {
-    this.context.beginPath();
-    this.context.rect(x, y, width, height);
-    this._stroke("green", 1.5);
+    this._stroke(ink, thickness);
   }
 
   /** A dark edge first: a bright cloud would swallow the line. */
@@ -193,9 +332,33 @@ export class Scope {
       size = 14,
       ink = "green",
       align = "left",
-    }: { size?: number; ink?: Ink; align?: CanvasTextAlign } = {},
+      isUrgent = false,
+    }: {
+      size?: number;
+      ink?: Ink;
+      align?: CanvasTextAlign;
+      /** Written even over a screen of the cockpit: nothing else is */
+      isUrgent?: boolean;
+    } = {},
   ): void {
     const { context } = this;
+    const width = value.length * size * this.scale * LETTER_WIDTH;
+    const half = (size * this.scale) / 2;
+    const start =
+      align === "center" ? x - width / 2 : align === "right" ? x - width : x;
+
+    if (
+      !isUrgent &&
+      this._screens.some(
+        (box) =>
+          start < box.right &&
+          start + width > box.left &&
+          y - half < box.bottom &&
+          y + half > box.top,
+      )
+    ) {
+      return;
+    }
 
     context.font = `${Math.round(size * this.scale)}px ${FONT}`;
     context.textAlign = align;

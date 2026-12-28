@@ -3,7 +3,7 @@ import { type FC, useRef } from "react";
 import { followLimiter, followRadar } from "@/jet/cockpit/flyingActions";
 import type { Dogfight } from "../combat/Dogfight";
 import { isFlying } from "../combat/useDogfight";
-import { isUrgentlyWarned } from "../hud/paintFight";
+import { isUrgentlyWarned } from "../hud/readSituation";
 import { isMouseTaken } from "../input/MouseLook";
 
 /** How often what is looked at is searched for: a hand is no faster. */

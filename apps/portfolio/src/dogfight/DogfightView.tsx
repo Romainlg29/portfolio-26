@@ -78,12 +78,13 @@ const useStageMark = (): void => {
 };
 
 /** The two jets, and what breaks off them. */
-const Jets: FC<{ dogfight: Dogfight; theatre: Theatre }> = ({
-  dogfight,
-  theatre,
-}) => (
+const Jets: FC<{
+  dogfight: Dogfight;
+  theatre: Theatre;
+  display: HeadUpDisplay;
+}> = ({ dogfight, theatre, display }) => (
   <>
-    <PilotJet dogfight={dogfight} theatre={theatre} />
+    <PilotJet dogfight={dogfight} theatre={theatre} display={display} />
     <OutsideJet combat={dogfight.combat} theatre={theatre} who="foe" />
     <OutsideJet combat={dogfight.combat} theatre={theatre} who="own" />
     <LooseWings theatre={theatre} />
@@ -157,7 +158,7 @@ const Pilot: FC = () => {
               display={display}
               onReady={showPicture}
             />
-            <Jets dogfight={dogfight} theatre={theatre} />
+            <Jets dogfight={dogfight} theatre={theatre} display={display} />
             {isReady && (
               <Minders dogfight={dogfight} display={display} finest={finest} />
             )}

@@ -2,7 +2,7 @@ import type { Control, ControlId } from "./controlRow";
 import { pressHandle } from "./ejectPull";
 import { environmentActions } from "./environment/environmentSwitches";
 import { lightActions, lightKnobs } from "./lightSwitches";
-import { flyingSeat, type FlyingSeat } from "./seat";
+import { flyingSeat, type FlyingSeat, type HelmetSetting } from "./seat";
 import { isOn, pressTo, say, springOff, switchTo } from "./useCockpit";
 
 const PRESS_MILLISECONDS = 150;
@@ -66,6 +66,23 @@ export const followLimiter = (): void => {
   if (isOff !== undefined && isOn("flight-controls") !== isOff) {
     switchTo("flight-controls", isOff);
   }
+};
+
+/** What each of the helmet's views is called when it is set. */
+export const HELMET_VIEWS: Readonly<Record<HelmetSetting, string>> = {
+  seeThrough: "See through",
+  nightView: "Night view",
+  helmetMarks: "Helmet marks",
+};
+
+/** Turns one of the helmet's views on or off, and says which it now is. */
+export const toggleHelmetView = (setting: HelmetSetting): void => {
+  const seat = flyingSeat();
+
+  if (!seat) return;
+
+  seat.act(setting);
+  say(`${HELMET_VIEWS[setting]} ${seat.readHelmet()[setting] ? "on" : "off"}`);
 };
 
 const FLYING: ReadonlyMap<ControlId, (seat: FlyingSeat) => void> = new Map([

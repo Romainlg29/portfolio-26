@@ -1,4 +1,5 @@
 import { press } from "@/jet/cockpit/actions";
+import { toggleHelmetView } from "@/jet/cockpit/flyingActions";
 import { smallPageAfter } from "@/jet/cockpit/screenSetup";
 import {
   pagesShown,
@@ -51,6 +52,9 @@ const KEYS: Readonly<Record<SeatKey, () => void>> = {
   shorterRange: () => changeScale(-1),
   longerRange: () => changeScale(1),
   eject: () => press("eject"),
+  seeThrough: () => toggleHelmetView("seeThrough"),
+  nightView: () => toggleHelmetView("nightView"),
+  helmetMarks: () => toggleHelmetView("helmetMarks"),
 };
 
 export const pressSeatKey = (key: SeatKey): void => KEYS[key]();
