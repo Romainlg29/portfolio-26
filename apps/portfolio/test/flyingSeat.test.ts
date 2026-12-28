@@ -88,7 +88,7 @@ describe("the seat of a jet that flies", () => {
   });
 
   it("takes off with its engines run up", () => {
-    leave = takeOff(seatOf(new Quaternion()));
+    leave = takeOff(seatOf(new Quaternion()), "dogfight");
     expect(useWeightOnWheels.getState().isOnWheels).toBe(false);
     expect(useEngines.getState().phase).toBe("running");
     expect(engineReadings.coreShare).toBeGreaterThan(0.95);

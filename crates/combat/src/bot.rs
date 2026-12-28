@@ -163,10 +163,15 @@ const NEAR_EDGE_CRIPPLED_SHARE: f32 = 0.7;
 /// How much sooner a jet that climbs badly minds the ground.
 const CRIPPLED_CARE: f32 = 1.5;
 
+/// Of how a whole jet answers the stick, what is little enough to fly it with care.
+const BADLY_TURNING: f32 = 0.6;
+
 /// Whether it turns or climbs far worse than a whole jet.
 fn is_crippled(airframe: &Airframe) -> bool {
     airframe.is_torn()
         || [Part::LeftEngine, Part::RightEngine].into_iter().any(|part| airframe.has_lost(part))
+        || airframe.pitch_share() < BADLY_TURNING
+        || airframe.roll_share() < BADLY_TURNING
 }
 
 /// How far beside the other one it passes while fire is held.
@@ -257,7 +262,7 @@ impl Bot {
         }
 
         let from_middle = own.position.with_y(0.0);
-        let is_crippled = is_crippled(&Airframe(view.you.airframe));
+        let is_crippled = is_crippled(&view.you.frame());
         let edge_share = if is_crippled { NEAR_EDGE_CRIPPLED_SHARE } else { NEAR_EDGE_SHARE };
         let is_near_edge = from_middle.length() > arena_meters * edge_share;
         let level = if is_near_edge { -from_middle } else { own.velocity.with_y(0.0) };
@@ -322,7 +327,7 @@ impl Bot {
         let is_braking = self.in_move == Some(Move::Brake);
         let airbrake = f32::from(is_braking);
         // What it still has to pull and to roll with
-        let airframe = Airframe(view.you.airframe);
+        let airframe = view.you.frame();
         let most_pitch = if airframe.is_torn() {
             self.traits.most_pitch.min(MOST_TORN_PITCH)
         } else {
@@ -382,8 +387,7 @@ impl Bot {
             if meters < SHORT_RANGE_WITHIN_METERS { MissileKind::ShortRange } else { MissileKind::LongRange };
         let habits = self.skill.habits();
         // A radar that is gone locks nothing any more
-        let is_of_use =
-            |kind| has(kind) && (kind == MissileKind::ShortRange || Airframe(view.you.airframe).has_radar());
+        let is_of_use = |kind| has(kind) && (kind == MissileKind::ShortRange || view.you.frame().has_radar());
         let wanted = if is_of_use(nearby) { nearby } else { nearby.other() };
 
         if wanted != view.you.weapon {
@@ -391,7 +395,7 @@ impl Bot {
         } else if !view.is_fire_held
             && view.you.lock >= 1.0
             && self.seconds_to_launch <= 0.0
-            && meters < wanted.traits().most_meters * habits.launches_within_share
+            && meters < fight.arms().traits(wanted).most_meters * habits.launches_within_share
         {
             fight.launch(self.side);
             self.seconds_to_launch = if fight.battle() == Battle::Bvr && nearby == MissileKind::LongRange {

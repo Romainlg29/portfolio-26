@@ -1,5 +1,7 @@
 import type { PointerEvent } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { HeadLook } from "@/dogfight/combat/HeadLook";
+import { SeatHand } from "@/dogfight/seat/SeatHand";
 import type { Dogfight } from "@/dogfight/combat/Dogfight";
 import { useControls } from "@/dogfight/input/useControls";
 import { createLookHandlers } from "@/dogfight/menu/useHeadLook";
@@ -12,6 +14,7 @@ const drag = (pointerType: string, moved: Moved) => {
   const look = createLookHandlers({
     combat: { head: { drag: turn } },
     mouse: { take: () => {} },
+    hand: new SeatHand(new HeadLook()),
   } as unknown as Dogfight);
   const picture = {
     setPointerCapture: () => {},
@@ -41,6 +44,7 @@ describe("two fingers on the dogfight's picture", () => {
     const look = createLookHandlers({
       combat: { head: { drag: turn } },
       mouse: { take: () => {} },
+      hand: new SeatHand(new HeadLook()),
     } as unknown as Dogfight);
     const currentTarget = {
       setPointerCapture: () => {},

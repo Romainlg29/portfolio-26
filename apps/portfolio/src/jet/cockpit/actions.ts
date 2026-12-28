@@ -12,6 +12,8 @@ import { defenceActions } from "./defenceSwitches";
 import { pressHandle } from "./ejectPull";
 import { environmentActions } from "./environment/environmentSwitches";
 import { refuseHeld } from "./heldSwitches";
+import { pressInFlight } from "./flyingActions";
+import { flyingSeat } from "./seat";
 import { flightActions, flightKnobs } from "./flightSwitches";
 import { lightActions, lightKnobs } from "./lightSwitches";
 import { powerActions } from "./powerSwitches";
@@ -79,7 +81,10 @@ const actions = new Map<ControlId, () => void>([
   ["cursor", () => moveCursor()],
   [
     "master-arm",
-    () => say(isOn("master-arm") ? "Master arm: armed" : "Master arm: safe"),
+    () => {
+      flyingSeat()?.arm(isOn("master-arm"));
+      say(isOn("master-arm") ? "Master arm: armed" : "Master arm: safe");
+    },
   ],
   ["fuel-dump", () => say("Fuel dump: not on the ground")],
   ["jettison", () => say("Jettison: not on the ground")],
@@ -124,6 +129,14 @@ export const turnTo = ({ id, kind }: Control, value: number): void => {
     knobActions.get(id)?.(share);
   }
   if (kind === "throttle") {
+    const seat = flyingSeat();
+
+    // The hand on it is the pilot's own: the jet's lever follows theirs
+    if (seat) {
+      seat.moveLever(share);
+
+      return;
+    }
     useJetSettings.getState().checkControls(false);
     flight.set({ throttle: share });
   }
@@ -174,6 +187,7 @@ export const press = (id: ControlId): void => {
   const control = controlNamed(id);
   const { knobs } = useCockpit.getState();
 
+  if (pressInFlight(control)) return;
   if (control.kind === "guard") {
     moveGuard(control);
 

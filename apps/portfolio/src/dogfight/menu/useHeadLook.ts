@@ -9,12 +9,21 @@ type LookHandlers = {
   ref: (picture: Element | null) => void;
   onPointerDown: (event: PointerEvent) => void;
   onPointerMove: (event: PointerEvent) => void;
+  onPointerUp: () => void;
+  onPointerCancel: () => void;
   onDoubleClick: () => void;
   onContextMenu: (event: MouseEvent) => void;
 };
 
 /** A mouse goes farther than a finger for as much. */
 const MOUSE_SHARE = 0.5;
+
+/** Where in the picture a pointer is. */
+const placeOf = ({ currentTarget, clientX, clientY }: PointerEvent) => {
+  const { left, top } = currentTarget.getBoundingClientRect();
+
+  return { x: clientX - left, y: clientY - top };
+};
 
 /**
  * Turns the pilot's head. In a fight a click gives the mouse to the picture,
@@ -24,6 +33,7 @@ const MOUSE_SHARE = 0.5;
 export const createLookHandlers = ({
   combat,
   mouse,
+  hand,
 }: Dogfight): LookHandlers => {
   /** The finger that pulls: a second one does not make it jump */
   let finger = { id: -1, x: 0, y: 0 };
@@ -44,14 +54,19 @@ export const createLookHandlers = ({
   return {
     ref: (picture) => mouse.show(picture),
     onPointerDown: (event) => {
-      const { currentTarget, pointerId, pointerType } = event;
+      const { currentTarget, pointerId, pointerType, button } = event;
 
-      if (isMouseTaken()) return;
+      if (isMouseTaken()) {
+        if (button === 0 && isFlying()) hand.take(null);
+
+        return;
+      }
       if (pointerType === "mouse" && isFlying() && canTakeMouse()) {
         mouse.take();
       } else {
         finger = { id: pointerId, x: event.clientX, y: event.clientY };
         currentTarget.setPointerCapture(pointerId);
+        if (isFlying()) hand.take(placeOf(event));
       }
     },
     onPointerMove: (event) => {
@@ -60,12 +75,15 @@ export const createLookHandlers = ({
 
       if (!isTaken && !currentTarget.hasPointerCapture(pointerId)) return;
       if (event.pointerType !== "mouse" && pointerId !== finger.id) return;
+
+      const { x, y } = movementOf(event);
+
+      if (hand.move(x, y)) return;
       // It never rests: the foe would be lost from sight at once
       if (isTaken && combat.head.isOnFoe) return;
 
       const { isLookUpInverted, isLookAsideInverted, mouseSpeed } =
         useControls.getState();
-      const { x, y } = movementOf(event);
       const isMouse = event.pointerType === "mouse";
       const share = isMouse ? MOUSE_SHARE * mouseSpeed : 1;
       // A finger pulls the picture along, and a mouse goes where to look
@@ -77,7 +95,12 @@ export const createLookHandlers = ({
         y * share * (isPullingUp ? -1 : 1),
       );
     },
+    onPointerUp: () => hand.letGo(),
+    onPointerCancel: () => hand.drop(),
     onDoubleClick: () => {
+      // Two presses of a switch are for the switch
+      if (hand.hasPressed) return;
+
       const { bindings } = useControls.getState();
 
       // Else two quick shots would do it

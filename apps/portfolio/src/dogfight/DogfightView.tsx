@@ -10,7 +10,6 @@ import {
 import { AgXToneMapping } from "three";
 import { useQuality } from "@/quality";
 import { useInstance } from "@aeronautic/core/react";
-import type { Combat } from "./combat/Combat";
 import type { Dogfight } from "./combat/Dogfight";
 import { loadDogfight } from "./combat/loadDogfight";
 import { useDogfight } from "./combat/useDogfight";
@@ -30,6 +29,8 @@ import { KeepsUp } from "./scene/KeepsUp";
 import { LooseWings } from "./scene/LooseWings";
 import { OutsideJet } from "./scene/OutsideJet";
 import { PilotJet } from "./scene/PilotJet";
+import { SeatCursor } from "./seat/SeatCursor";
+import { SeatMinder } from "./seat/SeatMinder";
 import { FightStats } from "./stats/FightStats";
 import { useCockpitSound } from "./sound/useCockpitSound";
 import { World } from "./scene/World";
@@ -60,6 +61,7 @@ const Minders: FC<{
   finest: number;
 }> = ({ dogfight, display, finest }) => (
   <>
+    <SeatMinder dogfight={dogfight} />
     <KeepsUp finest={finest} />
     <FightStats dogfight={dogfight} />
     <Headset dogfight={dogfight} display={display} />
@@ -76,14 +78,14 @@ const useStageMark = (): void => {
 };
 
 /** The two jets, and what breaks off them. */
-const Jets: FC<{ combat: Combat; theatre: Theatre }> = ({
-  combat,
+const Jets: FC<{ dogfight: Dogfight; theatre: Theatre }> = ({
+  dogfight,
   theatre,
 }) => (
   <>
-    <PilotJet combat={combat} theatre={theatre} />
-    <OutsideJet combat={combat} theatre={theatre} who="foe" />
-    <OutsideJet combat={combat} theatre={theatre} who="own" />
+    <PilotJet dogfight={dogfight} theatre={theatre} />
+    <OutsideJet combat={dogfight.combat} theatre={theatre} who="foe" />
+    <OutsideJet combat={dogfight.combat} theatre={theatre} who="own" />
     <LooseWings theatre={theatre} />
   </>
 );
@@ -100,6 +102,7 @@ const Laid: FC<{ dogfight: Dogfight; isReady: boolean }> = ({
       {isReady && isFlight && (
         <>
           <TouchControls dogfight={dogfight} />
+          <SeatCursor />
           <MouseHint />
         </>
       )}
@@ -154,7 +157,7 @@ const Pilot: FC = () => {
               display={display}
               onReady={showPicture}
             />
-            <Jets combat={dogfight.combat} theatre={theatre} />
+            <Jets dogfight={dogfight} theatre={theatre} />
             {isReady && (
               <Minders dogfight={dogfight} display={display} finest={finest} />
             )}

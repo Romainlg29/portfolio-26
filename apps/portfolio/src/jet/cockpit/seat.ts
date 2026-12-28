@@ -19,10 +19,30 @@ export type Arms = {
   weapon: StoreKind;
   rounds: number;
   flares: number;
+  chaff: number;
   /** How far the seeker is to its lock, 0 to 1 */
   lockShare: number;
   isBayOpen: boolean;
 };
+
+/** Off is silent: it is not heard, and finds nothing. */
+export type RadarMode = "off" | "search" | "track" | "broken";
+
+/** What a hand in the cockpit has the jet do. */
+export type SeatAction =
+  | "launch"
+  | "fire"
+  | "nextWeapon"
+  | "releaseFlares"
+  | "releaseChaff"
+  | "switchRadar"
+  | "giveUp";
+
+/** One light of the caution panel: a warning asks for something at once. */
+export type FlightCaution = Readonly<{
+  word: string;
+  level: "warning" | "caution";
+}>;
 
 /**
  * What the cockpit is told while it flies. Whoever flies the jet gives it: the
@@ -33,6 +53,19 @@ export type FlyingSeat = {
   /** What the sensors have now, the nearest first */
   readTracks: () => readonly Track[];
   readArms: () => Readonly<Arms>;
+  readRadar: () => RadarMode;
+  act: (action: SeatAction) => void;
+  /** Moves the lever to a share of dry thrust, reheat past 1 */
+  moveLever: (throttle: number) => void;
+  /** Lets the weapons go, or holds them all */
+  arm: (isArmed: boolean) => void;
+  /**
+   * Puts the air brake out, or back in.
+   * @returns Whether it is out now
+   */
+  toggleBrake: () => boolean;
+  /** What the sensors aboard warn of, the most urgent first */
+  readCautions: () => readonly FlightCaution[];
 };
 
 /** Nose up two degrees, as the jet stands on its gear. */

@@ -14,6 +14,7 @@ import { ROWS } from "./stores";
 const PLACE = { x: 20, y: BODY_TOP, width: 62, height: 50, gap: 5 } as const;
 const LINES = { x: 372, width: 186 } as const;
 const ARM: Box = { x: 582, y: BODY_TOP, width: 118, height: 54 };
+const NEXT: Box = { x: 582, y: BODY_TOP + 60, width: 118, height: 44 };
 const LOCK: Box = { x: 372, y: 176, width: 328, height: 10 };
 
 /** What hangs at a hardpoint, and how much of a rack is left. */
@@ -51,7 +52,7 @@ const paintPlace = (
 };
 
 const paintArms = (painter: Painter, arms: Readonly<Arms>): void => {
-  const { stores, weapon, rounds, flares, lockShare, isBayOpen } = arms;
+  const { stores, weapon, rounds, flares, chaff, lockShare, isBayOpen } = arms;
 
   for (const [row, ids] of ROWS.entries()) {
     for (const [column, id] of ids.entries()) {
@@ -71,6 +72,7 @@ const paintArms = (painter: Painter, arms: Readonly<Arms>): void => {
       ["Left", `${countLeft(stores, weapon)}`],
       ["Gun", `${rounds} rounds`],
       ["Flares", `${flares}`],
+      ["Chaff", `${chaff}`],
       ["Weapon bay", isBayOpen ? "Open" : "Shut"],
     ],
     BODY_TOP + 6,
@@ -91,7 +93,19 @@ const paintArms = (painter: Painter, arms: Readonly<Arms>): void => {
 /** What is left to use in the air, where nothing is hung any more. */
 export const flyingStoresPage: Page = {
   live: { milliseconds: 250, part: null, wholeEvery: 1 },
-  tiles: () => [masterArmTile(ARM)],
+  tiles: () => [
+    masterArmTile(ARM),
+    {
+      id: "next-weapon",
+      spoken: "Next weapon",
+      box: NEXT,
+      text: "NEXT",
+      value: "WEAPON",
+      isOn: false,
+      textSize: 13,
+      activate: () => flyingSeat()?.act("nextWeapon"),
+    },
+  ],
   paint: (painter) => {
     const seat = flyingSeat();
 

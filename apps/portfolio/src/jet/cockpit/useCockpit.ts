@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { HardpointId } from "../hardpoints";
 import type { ControlId } from "./controlRow";
+import { screenSetup } from "./screenSetup";
 import { flyingSeat } from "./seat";
 
 /** What the wide screen shows: all of it at once, or one part of it large. */
@@ -14,6 +15,7 @@ export type PageId =
   | "defence"
   | "stores"
   | "lights"
+  | "setup"
   | "dogfight";
 /** In the order of their tabs, which the throttle's hat goes through. */
 export const PAGES: readonly PageId[] = [
@@ -26,28 +28,19 @@ export const PAGES: readonly PageId[] = [
   "defence",
   "stores",
   "lights",
+  "setup",
   "dogfight",
-];
-
-/** In the air: nothing of the ground, nor of what is set up on it. */
-const FLYING_PAGES: readonly PageId[] = [
-  "tactical",
-  "radar",
-  "defence",
-  "stores",
-  "systems",
-  "lights",
 ];
 
 /** The pages there are now. */
 export const pagesShown = (): readonly PageId[] =>
-  flyingSeat() ? FLYING_PAGES : PAGES;
+  flyingSeat() ? screenSetup().pages : PAGES;
+
+/** How far the map of the hangar shows, from the nearest. */
+export const MAP_RANGES_METERS = [15, 30, 60] as const;
 
 /** What the small one shows. */
 export type SmallPageId = "horizon" | "menu" | "weapons" | "systems" | "entry";
-
-/** How far the map shows, from the nearest. */
-export const MAP_RANGES_METERS = [15, 30, 60] as const;
 
 type CockpitState = {
   page: PageId;
