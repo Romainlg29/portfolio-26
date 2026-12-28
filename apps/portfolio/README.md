@@ -319,7 +319,7 @@ reader.
 - The way back, the sound and, at the desk, the text version are buttons that
   are seen.
 - Beside them, "Fullscreen" gives the page the whole screen (`shell/fullscreen.ts`),
-  as in the dogfight's menus and over a fight flown by touch. In the hangar's frame
+  as in the dogfight's setup and over a fight flown by touch. In the hangar's frame
   it is the hangar that goes fullscreen, and the fight with it. An iPhone lets no
   page do so: there a line says that the Home Screen opens it without bars, hence
   `hangar.webmanifest`. A headset is not offered it.
@@ -520,7 +520,8 @@ README has the protocol.
 | `glass`   | The sun's glare and a cloud's drops on the canopy                          |
 | `hud`     | The helmet's display, its cautions, and what the load does to the eyes     |
 | `sound`   | The engines, the air, the gun and the tones                                |
-| `menu`    | The pages laid over it                                                     |
+| `board`   | The menu, as the cockpit's wide screen shows it                            |
+| `menu`    | What is still laid over the picture: a caption, a replay's bar, touch keys |
 | `notices` | Being told of who looks for a fight, with the page closed too              |
 | `vr`      | The seat, the visor, the hands and the menu for who wears a Meta Quest     |
 
@@ -537,7 +538,19 @@ README has the protocol.
   camera would (`CloudView`, and in a headset `NightSight`). Each has a tile on
   the wide screen, a key, a hold on the controller and a button on a touched
   screen.
-- There are two battles, chosen in the lobby (`BattleChoice`) for ranked fights,
+- The launch zone beside the target goes from the least to the most range of a
+  lock, on a scale that stays the same for each missile. How far the missile gets
+  as both jets fly just now is said in a word instead (`LaunchReach`, by the
+  rules' own missile): once locked, SHOOT where the target cannot outrun it, IN
+  RANGE up to the most and TOO FAR past it. A phone has the word alone. The
+  hangar's stores page flies no missile and only comes near those numbers.
+- `MissileWatch` has the picture follow the visitor's last missile (O, or "Watch"
+  under the thumb while one flies), stay for a moment where it ends, and go back
+  to the seat. The jet is flown on meanwhile, the head stays as it was, and what
+  would kill the pilot is still written. `MissileCamera` knows only of something
+  that flies, so replays can use it. Not in a headset, where a camera that flies
+  about would make its wearer sick.
+- There are two battles, chosen on the menu (`askGroups`) for ranked fights,
   invitations and training alike. A dogfight begins within sight, in an arena of
   12 km, with fire held until the jets have passed each other. BVR, beyond visual
   range, begins 80 km apart in one of 60 km, with radar and long range missiles,
@@ -558,7 +571,7 @@ README has the protocol.
 - The land is all of Corsica, and jets meet over the Gulf of Porto. Its heights come inside `rules.wasm`,
   so that what is drawn is what one flies into: `Rules.readGround` for all of it,
   and `Rules.groundHeight` for a place. `tools/ground` makes them and the tiles,
-  and says what licence they are under: the notice in the lobby has to stay.
+  and says what licence they are under: the notice on the menu's About page has to stay.
 - `Ground` has it drawn by [earthkit](https://github.com/romainlg29/earthkit), from
   3D Tiles in `public/tiles/ground`, which are made ahead from the same heights
   and kept here: nobody's tile server is asked. Finer ones are fetched where the
@@ -595,7 +608,7 @@ README has the protocol.
 - `PictureScale` draws coarser while frames are late, down to 0.6 of the finest,
   and tries a finer picture again later. Where that makes nothing faster it stays
   sharp. The visor is a canvas of its own and is always sharp.
-- `Leaderboard` shows the ten best pilots, from the combat server's
+- The menu's Pilots page shows the ten best, from the combat server's
   `/v1/leaderboard`.
 - `src/dogfight/stats` only listens to the fight, as `src/stats` does to the
   hangar.
@@ -604,17 +617,26 @@ README has the protocol.
   flies (`airspeed.ts`). They keep clocks of their own, which `Theatre.pace` slows
   in a replay. The vapour is only particles on phones, for which the other is too
   much, and over one's own wings from the seat, where it would fill the picture.
-  Guns, sparks and blasts are `Particles`.
+  So are the blasts (`Blasts`), but in a headset, which has particles for them.
+  Guns and sparks are `Particles`.
 - A missile's smoke is laid along its way for as long as `isBurning` says, and as
   much of it as its motor burns just then (`motorBurn.ts`, the numbers of
   `crates/combat/src/missile.rs`). It stays in the air, so `MissileTrails` is what goes
-  by the jet. In a headset it is particles, as aeronautic lays it out for one eye.
+  by the jet. In a headset it is particles: `fitHeadset` leaves the
+  puffs no depth to read, by which they would show through what is before them.
 - The smoke of flares is the same puffs (`FlareSmoke`), fed with what a flare burns.
   The smoke that `Countermeasures` itself draws is one smooth ribbon a flare, and is
   only for a headset. Where the flares are is read from its `_burning`, which it does
   not promise to keep: look there first when a newer one is taken.
 - What a damaged jet gives off is in `outlets.ts`: dark smoke only from a fire, a faint haze
   from an engine that is failing, pale vapour from a leaking tank, and nothing from holes.
+- A jet that is lost does not vanish: `Wreckage` breaks it into its body, its nose and
+  both wings, and each is a `Falling`, which the air slows by its shape. The body burns all
+  the way down (`WreckFire`), goes off once more on land and burns on there; the sea
+  closes over it. `Theatre` has it happen alike in the fight, for targets, and in every
+  replay, whose camera stays with the body. `LooseParts` draws the pieces: copies of the
+  jet seen from outside, whose hull `breakHull` tears in two as it is loaded. From the
+  visitor's own seat there is only the blast, as no piece may fly through the camera.
 - Nothing says what was hit, on either jet. The pilot has how the jet flies, a jolt
   (`Jolt`), the buffet of what is torn (`buffet.ts`), a rough engine, and the cockpit's
   own cautions (`cautions.ts`, with the tones of `Annunciator`).
@@ -622,7 +644,18 @@ README has the protocol.
   gives it the fight, or once a jet was lost `Replay`: the last nine seconds as
   `Recording` kept them, with the same smoke and fire set off again, slower round
   the end. `ReplayCamera` is behind whoever shoots and then beside the other.
-  Whoever asked for less motion stays in the seat.
+  Whoever asked for less motion stays in the seat. It is shown once, and can be
+  skipped. Then the pilot is back in the seat, with the debrief on the screen.
+- The menu is on the cockpit's wide screen and nowhere else. `readBoard` writes it
+  as a `Board` (`deck/board.ts`): words and keys, and nothing drawn.
+  `boardLayout.ts` finds each its place. On the dogfight's own page, in a pause and
+  after a fight it is on the screen of the jet that flies, and the pilot looks at
+  it (`HeadLook.reading`). In the hangar it is the FIGHT page: the frame posts its
+  `Board`, and is told which key was pressed or what was typed. So a page of the
+  menu is written once, in `board/pages`.
+- Each key of it is a real button as well, out of sight (`BoardKeys`, and
+  `ScreenKeys` in the hangar), for keyboards and screen readers. On a small screen
+  the keys are in the middle of the screen, as large as a finger.
 - A whole flight is shown again by `FlightReplay`, with the keys of `FilmPlayer`. It
   follows either jet or a missile, from behind it, on the line from it to the other
   (Cinema), or by the visitor's hand (`Orbit`): a drag, a wheel or a pinch takes the
@@ -633,8 +666,8 @@ README has the protocol.
   followed, and a press on a name follows it. Keys: space, the arrows, 1 to 3 for whom,
   C for the camera, W, A, S and D to turn, plus and minus to zoom, Escape.
 - The fight is asked for from the hangar: the "Dogfight" key at `/doors` (which
-  the monitors' prompt finds as `dogfight`) and in the seat, or the FIGHT page of
-  the cockpit's wide screen. Either has the frame load, out of sight, so that its
+  the monitors' prompt finds as `dogfight`) sits the visitor down before the FIGHT
+  page of the cockpit's wide screen. That has the frame load, out of sight, so that its
   picture is made by the time a fight is found. Then the frame is
   shown over the hangar, at once. The two talk by `deck/protocol.ts` only. The page says `ready` to the
   server once it is shown, and a picture out of sight draws nothing. A phone or a
@@ -653,7 +686,7 @@ README has the protocol.
   training.
 
 - `input/bindings.ts` is the one table of what each command is on: keys by their
-  place, the mouse's buttons and its wheel. `ControlsMenu` changes it, and it is
+  place, the mouse's buttons and its wheel. The menu's Keys page changes it, and it is
   kept in `dogfight-controls` and read with care (`useControls`). A
   command can be on a combination, `Alt+KeyX`, and a press can be on several
   commands, which it then does all. Of what is bound to a key, the combination
@@ -680,6 +713,7 @@ At first it is as below. The mouse's buttons and its wheel are free.
 | Night view                | N                              | ←, held                |
 | Helmet marks              | I                              | →, held                |
 | Look at the other jet     | V                              | Y                      |
+| Watch your missile        | O                              | Y, held                |
 | Look ahead                | B, or a double click           |                        |
 | Menu                      | Escape                         | Start                  |
 
@@ -699,7 +733,7 @@ it does nothing, as it never rests. Its speed and both ways can be changed.
 
 ### On a Meta Quest
 
-In the headset's own browser (`isHeadset`) the lobby and the pause menu have "Fly
+In the headset's own browser (`isHeadset`) the menu has "Fly
 in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 
 | To                              | Controllers                                              |
@@ -757,7 +791,7 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
   which all is outside (`OWN_METERS`), drawn after the world, tested against its
   depth and multiplied over it: one draw, and no copy of the picture. It tints the
   world green, and does not darken the sky as the page's infrared picture does.
-- The pages cannot be seen in a headset. `pages.ts` says what the menu has at each
+- In a headset the menu hangs before the seat. `pages.ts` says what the menu has at each
   stage, `paintMenu` draws it, and `Pointers` presses its keys.
 - An effect that is laid out on the picture itself, and not in the world, has no
   eye to be laid out for: three then stops with an error. The glare of the flares

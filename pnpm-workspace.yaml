@@ -5,18 +5,10 @@ packages:
 
 # Only resolve versions published at least 3 days ago (in minutes)
 minimumReleaseAge: 4320
-# Romain's own packages, taken within days of their release, by these versions only
+# but for Romain's own libraries, which are taken as soon as they are out
 minimumReleaseAgeExclude:
-  - "@aeronautic/afterburner@1.0.0-beta.1"
-  - "@aeronautic/contrails@1.0.0-beta.1"
-  - "@aeronautic/controls@1.0.0-beta.1"
-  - "@aeronautic/core@1.0.0-beta.1"
-  - "@aeronautic/countermeasures@1.0.0-beta.1"
-  - "@aeronautic/lights@1.0.0-beta.1"
-  - "@aeronautic/wing-vapor@1.0.0-beta.1"
-  - "@earthkit/clouds@0.1.0-beta.7"
-  - "@earthkit/globe@0.1.0-beta.7"
-  - "@earthkit/water@0.1.0-beta.7"
+  - "@aeronautic/*"
+  - "@earthkit/*"
 
 # Refuse a version whose trust evidence is weaker than an earlier release
 trustPolicy: no-downgrade

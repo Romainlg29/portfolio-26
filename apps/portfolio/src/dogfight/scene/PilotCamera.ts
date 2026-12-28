@@ -4,10 +4,14 @@ import { buffetOf, roughnessOf } from "./buffet";
 import { Jolt } from "./Jolt";
 
 /** The pilot's eye, in the jet's frame. */
-const EYE = new Vector3(0, 1, -3.74);
+export const EYE = new Vector3(0, 1, -3.74);
 /** Of the height of the picture, on a wide screen and on an upright one. */
 const WIDE_DEGREES = 58;
 const TALL_DEGREES = 78;
+
+/** How much of the world the eyes take in from top to bottom, at rest. */
+export const wholeDegrees = (aspect: number): number =>
+  aspect < 1 ? TALL_DEGREES : WIDE_DEGREES;
 
 /** What pulls the head down into the seat, metres for each g over one. */
 const SINK_METERS = 0.006;
@@ -53,8 +57,15 @@ export class PilotCamera {
     this._stopListening();
   }
 
-  /** @hot */
-  place(camera: PerspectiveCamera, seconds: number): void {
+  /**
+   * @param eyeSeconds What went by for the eyes, also while the world waits
+   * @hot
+   */
+  place(
+    camera: PerspectiveCamera,
+    seconds: number,
+    eyeSeconds = seconds,
+  ): void {
     const { own, head } = this._combat;
 
     // Whoever moves a head that is worn makes its wearer sick
@@ -83,10 +94,10 @@ export class PilotCamera {
     camera.position.copy(place.applyQuaternion(own.attitude));
     camera.quaternion.copy(attitude.copy(own.attitude).multiply(head.attitude));
 
-    const whole = camera.aspect < 1 ? TALL_DEGREES : WIDE_DEGREES;
+    const whole = wholeDegrees(camera.aspect);
 
     this._zoom +=
-      (head.closeness - this._zoom) * Math.min(seconds * ZOOM_RATE, 1);
+      (head.closeness - this._zoom) * Math.min(eyeSeconds * ZOOM_RATE, 1);
     if (Math.abs(head.closeness - this._zoom) < 0.001) {
       this._zoom = head.closeness;
     }

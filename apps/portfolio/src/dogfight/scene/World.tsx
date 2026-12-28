@@ -1,27 +1,24 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useEffect } from "react";
 import type { PerspectiveCamera } from "three";
-import { type QualityTier, useQuality } from "@/quality";
+import { useQuality } from "@/quality";
 import { isCalm } from "@/scene/isCalm";
 import { useInstance } from "@aeronautic/core/react";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
-import { fallenOf } from "../combat/fallenOf";
-import { wreckOf } from "../combat/wreckOf";
 import type { Theatre } from "../replay/Theatre";
 import { CockpitGlass } from "../glass/CockpitGlass";
 import type { HeadUpDisplay } from "../hud/HeadUpDisplay";
 import { lightScene } from "./AirLight";
-import { amounts } from "./amounts";
-import { Effects } from "./Effects";
 import { FlightReady } from "./FlightReady";
 import { FIRST } from "./frames";
 import { followMissiles, useMissiles } from "./useMissiles";
-import { Particles } from "./Particles";
+import { MissileCamera } from "./MissileCamera";
 import { Gusts } from "./Gusts";
 import { PilotCamera } from "./PilotCamera";
 import { LowPasses } from "./LowPasses";
 import { Wisps } from "./Wisps";
+import { useFires } from "./useFires";
 import { followSurroundings, useSurroundings } from "./useSurroundings";
 
 /** The server's clock does not wait, so neither does this one for long. */
@@ -35,60 +32,42 @@ type WorldProps = {
   onReady: () => void;
 };
 
-/** Fire for whoever does not come home. */
-const showEnding = (
-  effects: Effects,
-  { combat, rules }: Dogfight,
-): (() => void) =>
-  useDogfight.subscribe(({ result }, before) => {
-    if (!result || result === before.result) return;
-
-    const fallen = fallenOf(result);
-
-    if (fallen.own) effects.explode(combat.own);
-    if (fallen.foe) {
-      effects.explode(wreckOf(combat.foe, (x, z) => rules.groundHeight(x, z)));
-    }
-  });
-
-/** Fire and smoke for what happens in the fight, and in its replay. */
-const useEffects = (
-  particles: Particles,
-  tier: QualityTier,
-  { dogfight, theatre }: Pick<WorldProps, "dogfight" | "theatre">,
-): Effects => {
-  const { combat } = dogfight;
-  const effects = useInstance(
-    () => new Effects(particles, amounts[tier]),
-    [particles, tier],
-  );
-
-  useEffect(() => theatre.connect(), [theatre]);
-  useEffect(
-    () =>
-      theatre.listen({
-        onCut: () => effects.clear(),
-        onEvent: (event) => effects.show(event, combat.side, theatre.shown),
-        onFall: (wreck) => effects.explode(wreck),
-      }),
-    [theatre, effects, combat],
-  );
-  useEffect(() => showEnding(effects, dogfight), [effects, dogfight]);
-
-  return effects;
-};
-
-/** Holds the camera in the visitor's own cockpit, where the air shakes it. */
+/** Holds the camera in the visitor's own cockpit, or behind their missile. */
 const useSeat = (dogfight: Dogfight) =>
   useInstance(
     () => {
       const pilot = new PilotCamera(dogfight.combat, isCalm());
       const gusts = new Gusts(dogfight, isCalm());
+      const chase = new MissileCamera((x, z) =>
+        dogfight.rules.groundHeight(x, z),
+      );
+      const { missileWatch, own } = dogfight.combat;
+      const chased = {
+        position: own.position,
+        velocity: own.velocity,
+        isOver: false,
+      };
 
       return {
         /** @hot */
-        place(camera: PerspectiveCamera, seconds: number): void {
-          pilot.place(camera, seconds);
+        place(
+          camera: PerspectiveCamera,
+          seconds: number,
+          eyeSeconds: number,
+        ): void {
+          const { watched } = missileWatch;
+
+          if (watched) {
+            chased.position = watched.missile.follower.position;
+            chased.velocity = watched.missile.follower.velocity;
+            chased.isOver = watched.endedSeconds !== null;
+            chase.place(camera, chased, own.position, seconds);
+
+            return;
+          }
+
+          chase.cut();
+          pilot.place(camera, seconds, eyeSeconds);
           gusts.shake(camera, seconds);
         },
         free: () => pilot.free(),
@@ -117,15 +96,13 @@ export const World: FC<WorldProps> = ({
   display,
   onReady,
 }) => {
-  const { combat } = dogfight;
   const { tier } = useQuality();
-  const { particles: most } = amounts[tier];
   const surroundings = useSurroundings(dogfight.rules);
   const { dome, ground, sea, skies } = surroundings;
-  const particles = useInstance(() => new Particles(most), [most]);
   const wisps = useInstance(() => new Wisps(), []);
   const missiles = useMissiles(tier, theatre);
-  const effects = useEffects(particles, tier, { dogfight, theatre });
+  const fires = useFires(tier, dogfight, theatre);
+  const { particles } = fires;
   const seat = useSeat(dogfight);
 
   useLit(display);
@@ -138,19 +115,17 @@ export const World: FC<WorldProps> = ({
     const passed = isStill ? 0 : Math.min(delta, LONGEST_FRAME_SECONDS);
     const seconds = isStill ? 0 : theatre.advance(camera, passed);
 
+    // The pilot still turns to what there is to read
+    if (isStill) dogfight.combat.lookOn(delta);
     theatre.pace = delta > 0 ? seconds / delta : 1;
 
     const { shown, isReplaying } = theatre;
     const { own } = shown;
 
-    if (isReplaying) theatre.place(camera, seconds);
-    else seat.place(camera, seconds);
+    (isReplaying ? theatre : seat).place(camera, seconds, delta);
     followSurroundings(surroundings, own.position, seconds, state);
     wisps.follow(own);
-    particles.follow(own.position, seconds);
-    if (stage === "fight" || isReplaying) {
-      effects.advance(shown, seconds, !isReplaying);
-    }
+    fires.advance(seconds, stage === "fight" || isReplaying);
     followMissiles(missiles, shown, seconds, theatre.pace);
     display.draw(camera, seconds);
   }, FIRST);
@@ -164,9 +139,14 @@ export const World: FC<WorldProps> = ({
       <primitive object={skies.clouds} />
       <primitive object={wisps} />
       <primitive object={particles} />
+      <primitive object={fires.object} />
       <LowPasses dogfight={dogfight} theatre={theatre} particles={particles} />
       <primitive object={missiles.group} />
-      <CockpitGlass combat={combat} theatre={theatre} sky={skies.sky} />
+      <CockpitGlass
+        combat={dogfight.combat}
+        theatre={theatre}
+        sky={skies.sky}
+      />
       <FlightReady
         ground={ground}
         target={skies.sky.target}

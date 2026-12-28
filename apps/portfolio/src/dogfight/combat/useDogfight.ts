@@ -41,6 +41,8 @@ type DogfightState = {
   isMouseTaken: boolean;
   /** Whether the end of the fight is shown again, from outside */
   isReplaying: boolean;
+  /** Whether the end was seen, and it is time to talk about it */
+  isEndSeen: boolean;
 };
 
 /** What changes a few times in a fight. What changes each frame is `Combat`'s. */
@@ -59,6 +61,7 @@ export const useDogfight = create<DogfightState>()(() => ({
   isPaused: false,
   isMouseTaken: false,
   isReplaying: false,
+  isEndSeen: false,
 }));
 
 /** Whether what is flown, or was last, is the playground and not a fight. */

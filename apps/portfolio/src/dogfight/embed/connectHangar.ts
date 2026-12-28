@@ -5,19 +5,19 @@ import {
   type FrameStatus,
 } from "@/deck/protocol";
 import { parseSaved, useLoadout } from "@/jet/hardpoints/useLoadout";
+import { followSound } from "@/sound/useSound";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
 import { useFlightReplay } from "../replay/useFlightReplay";
-import { askWhenAble, giveUpHeld } from "./askWhenAble";
+import { hearOnBoard } from "../board/hearOnBoard";
+import { pressKey } from "../board/pressKey";
+import { askWhenAble, giveUpHeld, giveUpSearch } from "./askWhenAble";
 import { useEmbed } from "./useEmbed";
-
-/** The links of this page that lead back into the hangar. */
-const HANGAR_PATHS: ReadonlySet<string> = new Set(["/", "/jet"]);
 
 const readStatus = (): FrameStatus => {
   const state = useDogfight.getState();
   const { stage, isOnline, queue, inviteCode, refusal, pilot } = state;
-  const { isReady, held } = useEmbed.getState();
+  const { isReady, held, board } = useEmbed.getState();
   // A fight flown in the page is lost with it until it has been seen
   const isUnmet =
     queue !== null ||
@@ -34,6 +34,7 @@ const readStatus = (): FrameStatus => {
     refusal,
     callsign: pilot?.callsign ?? null,
     wish: held ?? (isUnmet ? state.lastWish : null),
+    board,
   };
 };
 
@@ -68,32 +69,6 @@ const reportStatus = (signal: AbortSignal): void => {
   report();
 };
 
-const leave = (path: string | null): void =>
-  post(window.parent, { type: "leave", path });
-
-/** Puts the menu away, and leaves the visitor where they were. */
-export const closeHangarMenu = (): void => leave(null);
-
-/** A link to the hangar leads back to it, and does not load it in the frame. */
-const followBack = (event: MouseEvent): void => {
-  const anchor = (event.target as Element | null)?.closest?.("a");
-
-  if (!anchor || !HANGAR_PATHS.has(anchor.pathname)) return;
-
-  event.preventDefault();
-  leave(anchor.pathname);
-};
-
-/**
- * Escape puts the menu away, as it does the hangar's own. The jet's keys take it
- * first and hold it back from the browser, and a key that is being bound is
- * not heard here at all.
- */
-const closeMenu = (event: KeyboardEvent): void => {
-  if (event.key !== "Escape") return;
-  if (useEmbed.getState().view === "menu") leave(null);
-};
-
 /** What is hung on the jet in the hangar, as it is hung. */
 const followLoadout = ({ key, newValue }: StorageEvent): void => {
   if (key === "jet-loadout") useLoadout.setState(parseSaved(newValue));
@@ -108,16 +83,14 @@ export const connectHangar = (dogfight: Dogfight): (() => void) => {
 
     if (message?.type === "view") useEmbed.setState({ view: message.view });
     if (message?.type === "ask") askWhenAble(dogfight, message.wish);
-    if (message?.type === "cancel") {
-      giveUpHeld();
-      dogfight.cancel();
-    }
+    if (message?.type === "cancel") giveUpSearch(dogfight);
+    if (message?.type === "press") pressKey(dogfight, message.id);
+    if (message?.type === "heard") hearOnBoard(dogfight, message);
   };
 
   addEventListener("message", hear, { signal });
-  addEventListener("click", followBack, { signal });
-  addEventListener("keydown", closeMenu, { signal });
   addEventListener("storage", followLoadout, { signal });
+  addEventListener("storage", followSound, { signal });
   post(window.parent, { type: "hello" });
   reportStatus(signal);
 

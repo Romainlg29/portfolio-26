@@ -56,8 +56,8 @@ const burnOf = ({
 /**
  * The smoke that a jet's flares leave, in the puffs that aeronautic draws the
  * smoke of missiles with: what it draws behind flares is a smooth ribbon each,
- * which by day looks like a rope. The ribbons are left for a headset, as the
- * puffs are laid out for one eye.
+ * which by day looks like a rope. The ribbons are left for a headset,
+ * which has no depth that the puffs could be hidden by (`fitHeadset`).
  *
  * The visitor's jet is always at the middle, so the air goes by: this is it.
  */

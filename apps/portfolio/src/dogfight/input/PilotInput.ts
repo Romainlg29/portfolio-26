@@ -11,7 +11,8 @@ export type JetAction =
   | "switchWeapon"
   | "lookAtFoe"
   | "centerLook"
-  | "toggleLimiter";
+  | "toggleLimiter"
+  | "watchMissile";
 
 /** What a key does by moving something in the cockpit. */
 export const SEAT_KEYS = [

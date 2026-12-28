@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo } from "react";
 import type { Console } from "@/consoles";
 import { useDeck } from "@/deck/useDeck";
+import { useBattle } from "@/dogfight/menu/useBattle";
 import { onEngineReadings, useEngines } from "../engines";
 import { useLoadout } from "../hardpoints";
 import { onPowerShown } from "../power";
@@ -15,6 +16,7 @@ import { paintWideScreen } from "./paintWideScreen";
 import { useScreenPower, whileLit } from "./screenPower";
 import { useScreenSetup } from "./screenSetup";
 import { flyingSeat } from "./seat";
+import { useBoardOnScreen } from "./boardOnScreen";
 import { useCockpit } from "./useCockpit";
 
 /** The pages that show where a knob is. */
@@ -37,6 +39,15 @@ const SMALL = whileLit(paintSmallScreen);
 
 const showsTheStick = (page: string): boolean =>
   page === "systems" || page === "overview";
+
+/** Both screens show the dogfight in some way, and its menu is on the wide one. */
+const whenFightChanges = (wide: Console, refresh: () => void) => [
+  useDeck.subscribe(({ status, asked }, before) => {
+    if (status !== before.status || asked !== before.asked) refresh();
+  }),
+  useBattle.subscribe(refresh),
+  useBoardOnScreen.subscribe(() => wide.refresh()),
+];
 
 /**
  * Draws both screens again when something they show has changed, for as long
@@ -64,9 +75,7 @@ export const useScreenPaints = (
       small.refresh();
     };
     const stops = [
-      useDeck.subscribe(({ status, asked }, before) => {
-        if (status !== before.status || asked !== before.asked) refresh();
-      }),
+      ...whenFightChanges(wide, refresh),
       useCockpit.subscribe((state, before) => {
         if (isShownOtherwise(state, before)) refresh();
         if (state.focusedTile !== before.focusedTile) {

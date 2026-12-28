@@ -1,7 +1,12 @@
 import { create } from "zustand";
 import type { Wish } from "@/dogfight/combat/useDogfight";
+import { useBattle } from "@/dogfight/menu/useBattle";
 import { isHeadset } from "@/quality/isHeadset";
+import { showPage } from "@/jet/cockpit/useCockpit";
+import { act, usePower } from "@/jet/power";
 import { navigate } from "@/router";
+import { battleOn, CANCEL, wishOn } from "./askGroups";
+import type { Heard } from "./board";
 import {
   type FrameStatus,
   type FrameView,
@@ -10,6 +15,9 @@ import {
 } from "./protocol";
 
 const PAGE = "/dogfight/";
+const SEAT = "/cockpit";
+/** The key that leads to what only the dogfight itself has. */
+export const OPEN_PAGE = "open-page";
 
 type Deck = {
   /** Whether the frame is there: it then loads, or has */
@@ -59,7 +67,15 @@ export const preloadDeck = (): void => {
   if (canEmbed()) useDeck.setState({ isLoaded: true });
 };
 
-/** The menu of the dogfight, over the hangar. */
+/** Sits the visitor down before the jet's screen, with the menu on it. */
+const showMenu = (): void => {
+  // A screen without power shows nothing
+  if (!usePower.getState().isPowered) act("external-on");
+  showPage("dogfight");
+  navigate(SEAT);
+};
+
+/** The menu of the dogfight, on the screen of the jet. */
 export const openDogfight = (): void => {
   if (!canEmbed()) {
     goToPage();
@@ -68,7 +84,7 @@ export const openDogfight = (): void => {
   }
 
   preloadDeck();
-  show("menu");
+  showMenu();
 };
 
 /** Asks for a fight from the hangar, as the plane's screen does. */
@@ -88,6 +104,27 @@ export const cancelSearch = (): void => {
   useDeck.setState({ asked: null });
   tell({ type: "cancel" });
 };
+
+/** The rest of the menu comes with the frame, or is on the page itself. */
+const openRest = (): void => {
+  if (canEmbed()) preloadDeck();
+  else goToPage();
+};
+
+/** Presses a key of the menu that the jet's screen shows. */
+export const pressBoard = (id: string): void => {
+  const wish = wishOn(id);
+  const battle = battleOn(id);
+
+  if (battle) useBattle.getState().choose(battle);
+  if (wish) askDogfight(wish);
+  else if (id === CANCEL) cancelSearch();
+  else if (id === OPEN_PAGE) openRest();
+  else tell({ type: "press", id });
+};
+
+export const typeOnBoard = (heard: Heard): void =>
+  tell({ type: "heard", ...heard });
 
 /**
  * Whether somebody is waited for and the server has not said so yet: it has not
@@ -114,7 +151,8 @@ export const hearHello = (send: (message: HangarMessage) => void): void => {
   const wish = asked ?? status?.wish ?? null;
   useDeck.setState({ send, status: null, asked: wish });
   // A fight that was flown is gone with the page before
-  show(view === "flight" ? "menu" : view);
+  show("rest");
+  if (view === "flight") showMenu();
   if (wish) tell({ type: "ask", wish });
 };
 
@@ -130,22 +168,19 @@ export const hearStatus = (status: FrameStatus): void => {
   if (status.stage === "fight" && view !== "flight") {
     show("flight");
   } else if (status.stage === "lobby" && view === "flight") {
-    show("menu");
+    show("rest");
+    showMenu();
   }
 };
 
-/** Back in the hangar, at a place of it when one is named. */
-export const leaveDeck = (path: string | null): void => {
-  show("rest");
-  if (path !== null) navigate(path);
-};
-
-/** The frame cannot draw: its own page says why. */
+/** The frame cannot draw: its own page says why, to who wants to fly. */
 export const dropDeck = (): void => {
-  const { view } = useDeck.getState();
+  const { view, asked, status } = useDeck.getState();
+  const isWanted =
+    view !== "rest" || asked !== null || (status?.wish ?? null) !== null;
 
   useDeck.setState(EMPTY);
-  if (view !== "rest") location.assign(PAGE);
+  if (isWanted) location.assign(PAGE);
 };
 
 export const resetDeck = (): void => useDeck.setState(EMPTY);

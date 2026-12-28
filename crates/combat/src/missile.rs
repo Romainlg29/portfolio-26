@@ -236,6 +236,19 @@ impl Missile {
         self.position.distance(target.position) < self.traits.finds_within_meters
     }
 
+    /// Whether it may still get to a jet, by how it flies: that is ahead of its seeker, and
+    /// comes nearer fast enough. One that has passed does not.
+    pub fn may_reach(&self, target: &Jet) -> bool {
+        let to_target = target.position - self.position;
+        let along = self.velocity.normalize_or(Vec3::NEG_Z);
+        let closing = (self.velocity - target.velocity).dot(to_target.normalize_or(along));
+        let seconds_left = self.traits.lives_seconds - self.age_seconds;
+
+        is_within(self.position, along, target.position, self.traits.seeker_radians)
+            // Its motor may still make it fast enough
+            && (self.is_burning() || closing * seconds_left > to_target.length())
+    }
+
     /// Whether what guides it has the target: its jet, or its own seeker.
     fn has_found(&self, target: &Jet, is_target_seen: bool, ground: &Ground) -> bool {
         is_target_seen
@@ -247,7 +260,7 @@ impl Missile {
         let traits = self.traits;
         let to_target = target.position - self.position;
         let along = self.velocity.normalize_or(Vec3::NEG_Z);
-        let is_armed = self.age_seconds >= ARMS_AFTER_SECONDS;
+        let is_armed = self.is_armed();
         self.is_guided = !self.is_drawn_off
             && is_within(self.position, along, target.position, traits.seeker_radians)
             && ground.is_clear(self.position, target.position)
@@ -270,18 +283,27 @@ impl Missile {
             return Fate::Hits(near);
         }
 
-        let is_spent = self.age_seconds > traits.burned_out_seconds() && speed < LEAST_SPEED;
-
-        if is_spent || self.age_seconds > traits.lives_seconds || ground.holds(self.position) {
+        if self.is_spent(speed) || ground.holds(self.position) {
             return Fate::Ends;
         }
 
         Fate::Flies
     }
 
+    /// Whether it is too slow by now to fly on, or its battery is empty.
+    pub(crate) fn is_spent(&self, speed: f32) -> bool {
+        let is_slow = self.age_seconds > self.traits.burned_out_seconds() && speed < LEAST_SPEED;
+
+        is_slow || self.age_seconds > self.traits.lives_seconds
+    }
+
+    pub(crate) fn is_armed(&self) -> bool {
+        self.age_seconds >= ARMS_AFTER_SECONDS
+    }
+
     /// Goes on for a step, and tells how fast it was. Its fins only push square to its way,
     /// as hard as the air lets them, and that slows it down.
-    fn fly(&mut self, along: Vec3, wanted: Vec3, seconds: f32) -> f32 {
+    pub(crate) fn fly(&mut self, along: Vec3, wanted: Vec3, seconds: f32) -> f32 {
         let traits = self.traits;
         let speed = self.velocity.length();
         let altitude = self.position.y;
@@ -309,7 +331,7 @@ impl Missile {
 
     /// Proportional navigation: turns as fast as the line to the target does, times
     /// a few, and holds itself up against its weight.
-    fn turn_to(&self, to_target: Vec3, closing: Vec3) -> Vec3 {
+    pub(crate) fn turn_to(&self, to_target: Vec3, closing: Vec3) -> Vec3 {
         let line_rate = to_target.cross(closing) / to_target.length_squared().max(1.0);
 
         closing.cross(line_rate) * NAVIGATION + Vec3::Y * GRAVITY

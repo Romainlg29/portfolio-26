@@ -143,7 +143,7 @@ def guard_lid(detail):
     running back along -Y."""
     width, length, height = GUARD_SIZE
     half, thick, sink = width / 2, 0.0016, GUARD_HINGE[1] - 0.0006
-    y = -np.linspace(0.0, length, detail.pick(9, 3, 2))
+    y = -np.linspace(0.0, length, detail.pick(9, 4, 2))
     rise = np.interp(-y / length, (0, 0.18, 0.6, 1), (0.010, height * 0.90, height, height * 0.86))
     round_steps = np.linspace(0, np.pi / 2, detail.pick(4, 2, 1))
     corner = 0.0045
@@ -346,7 +346,7 @@ def _lamp(part, parent, item, spot, detail):
 
 
 def _guard(part, parent, item, spot, detail):
-    """A toggle under a dark cover hinged on its far side."""
+    """A toggle under a red cover hinged on its far side."""
     if detail.is_far:
         return
     name, guard_id = item.control, f"grd_{control_id(item.control)}"
@@ -368,7 +368,7 @@ def _guard(part, parent, item, spot, detail):
         ctrl_id=guard_id,
     )
     own = Part()
-    own.add(guard_lid(detail).at(hinge), "Button_Plastic", f"guard_{item.label}")
+    own.add(guard_lid(detail).at(hinge), "Guard_Red", "guard_arm" if is_arming else "guard")
     visible(
         own, guard, f"CKPT_Guard_{name}", guard_id, "guard", f"{item.label} guard", detail, guards=toggle_id
     )

@@ -3,7 +3,7 @@ import type { Combat } from "../combat/Combat";
 import { isFireHeld } from "../combat/isFireHeld";
 import type { View } from "../net/messages";
 import { isLit } from "./isLit";
-import { type LaunchZone, launchZoneOf } from "./launchZone";
+import { type Launch, launchOf, type LaunchZone } from "./launchZone";
 import { columnEdge, tapeY } from "./layout";
 import type { Situation, Target, Warning } from "./readSituation";
 import type { Ink, Scope, Spot } from "./Scope";
@@ -171,7 +171,7 @@ const paintMemory = (scope: Scope, { x, y }: Spot): void => {
 };
 
 /** What the seeker says over the box: how far its lock is, or why it has none. */
-const paintSeeker = (scope: Scope, view: View, zone: LaunchZone): void => {
+const paintSeeker = (scope: Scope, view: View, launch: Launch): void => {
   const { lock } = view.you;
   const { x, y } = spot;
   const { scale } = scope;
@@ -191,16 +191,24 @@ const paintSeeker = (scope: Scope, view: View, zone: LaunchZone): void => {
     );
   }
   if (lock >= 1 && !isFireHeld(view)) {
-    if (isLit()) scope.text("SHOOT", words, { size: 16, align: "center" });
-  } else if (zone.refusal) {
-    scope.text(zone.refusal, words, { size: 11, ink: "dim", align: "center" });
+    const { cue } = launch;
+
+    // Only what calls for the trigger blinks
+    if (cue !== "SHOOT") scope.text(cue, words, { size: 13, align: "center" });
+    else if (isLit()) scope.text(cue, words, { size: 16, align: "center" });
+  } else if (launch.refusal) {
+    scope.text(launch.refusal, words, {
+      size: 11,
+      ink: "dim",
+      align: "center",
+    });
   }
 };
 
 /** From how near to how far the missile can be launched, and the target there. */
 const paintZone = (
   scope: Scope,
-  zone: LaunchZone & { target: number },
+  zone: LaunchZone,
   closing: number | null,
 ): void => {
   const { scale, middleX } = scope;
@@ -295,14 +303,15 @@ const paintTarget = (
 
   nose.set(0, 0, -1).applyQuaternion(combat.own.attitude);
 
-  const zone = launchZoneOf(you.weapon, target, nose.angleTo(towards));
-  // A phone says only why a launch is refused, not on what scale
-  const hasZone =
-    !isAside && !scope.isCompact && isArmed && zone.target !== null;
+  const launch = launchOf(
+    you.weapon,
+    { ...target, reach: combat.launchReach.current },
+    nose.angleTo(towards),
+  );
+  // A phone has it in a word, not on a scale
+  const zone = isAside || scope.isCompact || !isArmed ? null : launch.zone;
 
-  if (hasZone) {
-    paintZone(scope, { ...zone, target: zone.target! }, target.closing);
-  }
+  if (zone) paintZone(scope, zone, target.closing);
   scope.spotOf(towards, spot);
   if (!scope.isOnPicture(spot, 24)) {
     if (isMarking) paintLocator(scope, target);
@@ -313,9 +322,9 @@ const paintTarget = (
   if (isMarking) {
     if (ageSeconds >= 1) paintMemory(scope, spot);
     else paintBrackets(scope, spot, you.lock >= 1);
-    paintFigures(scope, target, hasZone);
+    paintFigures(scope, target, zone !== null);
   }
-  if (isArmed) paintSeeker(scope, view, zone);
+  if (isArmed) paintSeeker(scope, view, launch);
   paintPipper(scope, target, view);
 };
 
@@ -374,10 +383,10 @@ const paintStores = (
 };
 
 /** What would kill the pilot, under the middle and over the screens. */
-const paintWarning = (
+export const paintWarning = (
   scope: Scope,
   { words, isUrgent }: Warning,
-  { isAside, isCalm }: FightPicture,
+  { isAside, isCalm }: Pick<FightPicture, "isAside" | "isCalm">,
 ): void => {
   if (isUrgent && !isCalm && !isLit()) return;
 

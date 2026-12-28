@@ -9,15 +9,33 @@ export type LaunchZone = {
   noEscapeMeters: number;
 };
 
-/** Head on, high up. What is under a wing for the ground has none. */
-const REACHES = new Map<StoreKind, LaunchZone>([
+type Farthest = LaunchZone & {
+  /** The seeker takes no lock from farther */
+  lockMeters: number;
+};
+
+/**
+ * Head on at 11,000 m, as the fight's rules fly them (`crates/README.md`). What
+ * is under a wing for the ground has none.
+ */
+const REACHES = new Map<StoreKind, Farthest>([
   [
     "aam_long_range",
-    { leastMeters: 3000, mostMeters: 110_000, noEscapeMeters: 48_000 },
+    {
+      leastMeters: 1200,
+      mostMeters: 80_000,
+      noEscapeMeters: 32_000,
+      lockMeters: 70_000,
+    },
   ],
   [
     "aam_short_range",
-    { leastMeters: 500, mostMeters: 24_000, noEscapeMeters: 9000 },
+    {
+      leastMeters: 300,
+      mostMeters: 46_000,
+      noEscapeMeters: 24_000,
+      lockMeters: 5000,
+    },
   ],
 ]);
 
@@ -27,7 +45,10 @@ const THICKEST = 0.45;
 /** What a target that runs, or comes, takes off and adds. */
 const CLOSURE_SCALE = 900;
 
-/** The zone for a weapon and a target, or null for one not made for it. */
+/**
+ * About the zone in the hangar's exercise, where no missile is flown: a fight has
+ * `LaunchReach`. Null for a weapon that is not made for the target.
+ */
 export const launchZone = (
   weapon: StoreKind,
   { altitudeMeters, closureMetersPerSecond, kind }: Track,
@@ -43,8 +64,8 @@ export const launchZone = (
 
   return {
     leastMeters: reach.leastMeters,
-    mostMeters: reach.mostMeters * share,
-    noEscapeMeters: reach.noEscapeMeters * share,
+    mostMeters: Math.min(reach.mostMeters * share, reach.lockMeters),
+    noEscapeMeters: Math.min(reach.noEscapeMeters * share, reach.lockMeters),
   };
 };
 

@@ -106,6 +106,35 @@ export const particleKinds = {
     color: [0.05, 0.05, 0.055],
     glow: 0,
   },
+  /** Over a wreck that burns on the ground */
+  pyre: {
+    lifeSeconds: 1.1,
+    meters: 4.2,
+    growth: 1,
+    drag: 0.3,
+    lengthMeters: 0,
+    color: [3, 0.95, 0.14],
+    glow: 0.6,
+  },
+  pyreSmoke: {
+    lifeSeconds: 12,
+    meters: 5.5,
+    growth: 3.2,
+    drag: 0.08,
+    lengthMeters: 0,
+    color: [0.03, 0.029, 0.029],
+    glow: 0,
+  },
+  /** The sea where a wreck went in */
+  splash: {
+    lifeSeconds: 2.4,
+    meters: 2.5,
+    growth: 5.5,
+    drag: 1.3,
+    lengthMeters: 0,
+    color: [0.95, 1.03, 1.12],
+    glow: 0.3,
+  },
   /** Where a round strikes */
   impact: {
     lifeSeconds: 0.07,
