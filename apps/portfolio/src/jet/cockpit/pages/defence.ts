@@ -7,6 +7,7 @@ import {
   traitsOf,
   useMeasures,
 } from "../../sensors";
+import { press as pressControl } from "../actions";
 import { throwOut } from "../defenceSwitches";
 import { pointOut } from "../pointOut";
 import { readTracks } from "../readTracks";
@@ -173,14 +174,14 @@ const MEASURES = [
 
 type Measure = (typeof MEASURES)[number];
 
-/** In the air, only what the jet has: flares, until there is more to throw. */
+/** In the air, only what the jet has: there is no jammer aboard. */
 const measuresShown = (): readonly Measure[] =>
-  flyingSeat() ? MEASURES.filter(({ id }) => id === "flares") : MEASURES;
+  flyingSeat() ? MEASURES.filter(({ id }) => id !== "jammer") : MEASURES;
 
 const readMeasure = ({ id }: Measure): string => {
   const seat = flyingSeat();
 
-  if (seat && id === "flares") return `${seat.readArms().flares}`;
+  if (seat && id !== "jammer") return `${seat.readArms()[id]}`;
   if (id === "jammer") return isWorking(id) ? "XMIT" : "STBY";
 
   return `${useMeasures.getState()[id]}`;
@@ -193,7 +194,8 @@ const askSwitch = ({ id, name }: Measure): void => {
 };
 
 const press = (measure: Measure) => (): void => {
-  if (!isOn(measure.id) || measure.id === "jammer") askSwitch(measure);
+  if (flyingSeat()) pressControl(measure.id);
+  else if (!isOn(measure.id) || measure.id === "jammer") askSwitch(measure);
   else throwOut(measure.id);
 };
 

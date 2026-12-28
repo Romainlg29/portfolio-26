@@ -13,6 +13,7 @@ import { onEnvironmentShown } from "./environment/environmentLines";
 import { paintSmallScreen } from "./paintSmallScreen";
 import { paintWideScreen } from "./paintWideScreen";
 import { useScreenPower, whileLit } from "./screenPower";
+import { useScreenSetup } from "./screenSetup";
 import { flyingSeat } from "./seat";
 import { useCockpit } from "./useCockpit";
 
@@ -74,6 +75,7 @@ export const useScreenPaints = (
       }),
       useJetSettings.subscribe(refresh),
       useLoadout.subscribe(refresh),
+      useScreenSetup.subscribe(refresh),
       useSensors.subscribe(refresh),
       useMeasures.subscribe(refresh),
       useWeightOnWheels.subscribe(refresh),

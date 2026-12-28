@@ -59,12 +59,18 @@ export class Keyboard implements InputDevice {
     yaw: 0,
   };
   protected readonly _act: (action: Action) => void;
+  protected readonly _isHandBusy: () => boolean;
   protected readonly _listening = new AbortController();
 
-  constructor(act: (action: Action) => void) {
+  /** @param isHandBusy Whether a click has just taken something in the cockpit */
+  constructor(
+    act: (action: Action) => void,
+    isHandBusy: () => boolean = () => false,
+  ) {
     const { signal } = this._listening;
 
     this._act = act;
+    this._isHandBusy = isHandBusy;
     addEventListener("keydown", (event) => this._press(event), { signal });
     addEventListener("keyup", ({ code }) => this._held.delete(code), {
       signal,
@@ -157,6 +163,7 @@ export class Keyboard implements InputDevice {
     event.preventDefault();
     // The click that gives the mouse to the picture does no more than that
     if (canTakeMouse() && !isMouseTaken()) return;
+    if (event.button === 0 && this._isHandBusy()) return;
 
     this._held.add(code);
     if (command) this._start(command);

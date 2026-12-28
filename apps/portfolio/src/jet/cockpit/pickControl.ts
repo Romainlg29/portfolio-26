@@ -38,8 +38,11 @@ export const boxOnScreen = (
         i < 4 ? box.min.z : box.max.z,
       )
       .applyMatrix4(node.matrixWorld)
-      .project(camera);
-    if (corner.z > 1) return null;
+      .applyMatrix4(camera.matrixWorldInverse);
+    // Not by its depth: in a fight that runs the other way
+    if (corner.z >= 0) return null;
+
+    corner.applyMatrix4(camera.projectionMatrix);
 
     const x = ((corner.x + 1) / 2) * width;
     const y = ((1 - corner.y) / 2) * height;

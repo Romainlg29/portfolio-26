@@ -18,6 +18,8 @@ const SHAKES_FROM_RADIANS = 0.3;
 const SHAKES_FULLY_RADIANS = 0.42;
 const SHAKE_METERS = 0.006;
 const GUN_SHAKE_METERS = 0.0025;
+/** How fast the eyes go to what they lean in to, a second. */
+const ZOOM_RATE = 9;
 /** A torn jet buffets as hard as the air presses on it: by its speed squared. */
 const TORN_SHAKE_METERS = 0.007;
 const TORN_SHAKES_FULLY_SPEED = 300;
@@ -34,6 +36,7 @@ export class PilotCamera {
   protected _sink = 0;
   protected readonly _jolt = new Jolt();
   protected readonly _stopListening: () => void;
+  protected _zoom = 1;
 
   /** @param isCalm Whether the visitor asked for less movement */
   constructor(combat: Combat, isCalm: boolean) {
@@ -80,7 +83,12 @@ export class PilotCamera {
     camera.position.copy(place.applyQuaternion(own.attitude));
     camera.quaternion.copy(attitude.copy(own.attitude).multiply(head.attitude));
 
-    const degrees = camera.aspect < 1 ? TALL_DEGREES : WIDE_DEGREES;
+    const whole = camera.aspect < 1 ? TALL_DEGREES : WIDE_DEGREES;
+
+    this._zoom += (head.zoom - this._zoom) * Math.min(seconds * ZOOM_RATE, 1);
+    if (Math.abs(head.zoom - this._zoom) < 0.001) this._zoom = head.zoom;
+
+    const degrees = whole / this._zoom;
 
     if (camera.fov !== degrees) {
       camera.fov = degrees;

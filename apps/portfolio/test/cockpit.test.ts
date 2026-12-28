@@ -1,4 +1,10 @@
-import { Box3, Object3D, PerspectiveCamera, Vector3 } from "three";
+import {
+  Box3,
+  Object3D,
+  PerspectiveCamera,
+  Vector3,
+  WebGPUCoordinateSystem,
+} from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useLook } from "@/camera/look";
 import { hold, isCovered, letGo, press, turnTo } from "@/jet/cockpit/actions";
@@ -180,5 +186,21 @@ describe("the pilot's head", () => {
     expect(pitchRadians).toBeGreaterThan(-Math.PI / 2);
     useLook.getState().lookAhead();
     expect(useLook.getState().yawRadians).toBe(0);
+  });
+});
+
+describe("a control beside the pilot's shoulder", () => {
+  it("covers nothing beside the shoulder, whichever way depth is counted", () => {
+    const camera = new PerspectiveCamera(50, 1, 0.1, 100);
+    const node = new Object3D();
+    const size = { width: 500, height: 500 };
+    const box = new Box3(new Vector3(0.4, -0.1, -1), new Vector3(0.5, 0.1, 1));
+
+    camera.coordinateSystem = WebGPUCoordinateSystem;
+    Object.assign(camera, { _reversedDepth: true });
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+
+    expect(boxOnScreen(box, node, camera, size)).toBeNull();
   });
 });
