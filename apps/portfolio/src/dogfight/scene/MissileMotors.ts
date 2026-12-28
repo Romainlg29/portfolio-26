@@ -8,6 +8,8 @@ import { MotorGlints } from "./MotorGlints";
 
 /** Under full daylight a flame has to hold its own. */
 const EXPOSURE = 10;
+/** Over its smoke, which is all round it and would hide it from close by. */
+const RENDER_ORDER = 2;
 const NOSE = new Vector3(0, 0, -1);
 const along = new Vector3();
 
@@ -27,6 +29,7 @@ export class MissileMotors extends Group {
       haze: false,
     });
     this._batch.flight = flight;
+    this._batch.mesh.renderOrder = RENDER_ORDER;
     this.add(this._batch.mesh, this._glints);
     for (let i = 0; i < MOST_MISSILES; i += 1) {
       const tail = new Object3D();

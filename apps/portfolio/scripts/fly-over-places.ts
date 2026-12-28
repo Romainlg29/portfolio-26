@@ -12,6 +12,8 @@ export type Place = {
   foe?: [number, number, number];
   /** Looks from there at `foe`, or without one at the jet, not from its seat */
   eye?: [number, number, number];
+  /** What `eye` looks at instead: metres to the jet's right, up and ahead */
+  looks?: [number, number, number];
   /**
    * A missile that left it so many seconds before the picture is taken, or
    * several, one a second
@@ -109,6 +111,21 @@ export const PLACES: Readonly<Record<string, Place>> = {
     missile: { kind: "aam_short_range", age: 2 },
     beside: [16, 4, -4],
   },
+  // As a replay has it that flies along with the missile
+  chase: {
+    position: [400, 4500, 5500],
+    headingDegrees: 0,
+    speed: 260,
+    missile: { kind: "aam_long_range", age: 2.5 },
+    beside: [3.4, 2.6, -6],
+  },
+  chaseAside: {
+    position: [400, 4500, 5500],
+    headingDegrees: 0,
+    speed: 260,
+    missile: { kind: "aam_long_range", age: 2.5 },
+    beside: [9, 2, -9],
+  },
   smokeAside: {
     position: [400, 4500, 5500],
     headingDegrees: 0,
@@ -149,21 +166,33 @@ export const PLACES: Readonly<Record<string, Place>> = {
     headingDegrees: 0,
     speed: 260,
     flares: 1.5,
-    eye: [70, 25, 60],
+    eye: [45, 12, -170],
+    looks: [0, -25, -290],
+  },
+  // Seen from over its nose, as its flares go
+  flaresSeat: {
+    position: [400, 4500, -9000],
+    headingDegrees: 0,
+    speed: 260,
+    flares: 2.5,
+    eye: [0, 6, 14],
+    looks: [0, -4, -60],
   },
   flaresOut: {
-    position: [400, 4500, 5500],
+    position: [8400, 4500, 5500],
     headingDegrees: 0,
     speed: 260,
     flares: 5,
-    eye: [120, 40, 700],
+    eye: [150, 30, -800],
+    looks: [0, -60, -1090],
   },
   flaresOld: {
-    position: [400, 4500, 5500],
+    position: [-7600, 4500, 5500],
     headingDegrees: 0,
     speed: 260,
     flares: 11,
-    eye: [260, 80, 1900],
+    eye: [220, 40, -2300],
+    looks: [0, -60, -2650],
   },
   mountains: { position: [24_000, 2300, 0], headingDegrees: 60, speed: 250 },
   ajaccio: { position: [4000, 900, 42_000], headingDegrees: 60, speed: 240 },

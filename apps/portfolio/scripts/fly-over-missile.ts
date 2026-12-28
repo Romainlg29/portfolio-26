@@ -75,10 +75,13 @@ export const takeCamera = (): void => {
 
     camera.position.set(right, up, -ahead);
     camera.position.applyQuaternion(own.attitude);
+    const { foe, looks } = host.flown!;
+    const target = own.position.clone().setScalar(0);
+
+    if (looks) target.set(looks[0], looks[1], -looks[2]);
+    target.applyQuaternion(own.attitude);
     camera.lookAt(
-      host.flown?.foe
-        ? shown.foe.position.clone().sub(own.position)
-        : own.position.clone().setScalar(0),
+      foe && !looks ? shown.foe.position.clone().sub(own.position) : target,
     );
     camera.updateMatrixWorld();
   };

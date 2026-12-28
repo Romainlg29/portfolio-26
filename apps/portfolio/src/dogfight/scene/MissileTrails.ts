@@ -2,6 +2,7 @@ import { type MissileMotorSettings, MissileSmoke } from "@aeronautic/contrails";
 import type { Flight } from "@aeronautic/core";
 import { Group, Object3D } from "three";
 import type { ShownFight, ShownMissile } from "../combat/ShownFight";
+import { solidScene } from "../clouds/solidScene";
 import { isInVr } from "../vr/useVr";
 import { airLight } from "./AirLight";
 import type { Amounts } from "./amounts";
@@ -13,6 +14,12 @@ import { motorOf } from "./motorBurn";
  * itself it is as calm as up where airliners fly, and old smoke stays a thread.
  */
 const TURBULENCE = 0.03;
+
+/**
+ * How far behind the nozzle its smoke is thick enough to be seen: until there
+ * the flame is, which would be lost in it.
+ */
+const FLAME_METERS = 3;
 
 type Burning = {
   /** Where its smoke leaves, in the air it is left in */
@@ -44,6 +51,7 @@ export class MissileTrails extends Group {
       smokeSeconds: seconds,
       turbulenceSquareMetersPerCubicSecond: TURBULENCE,
       flight,
+      backdrop: solidScene,
       ...airLight,
     });
     this._smoke.mesh.visible = false;
@@ -102,7 +110,7 @@ export class MissileTrails extends Group {
 
     nozzle.position
       .copy(follower.velocity)
-      .setLength(-LENGTH_METERS / 2)
+      .setLength(-LENGTH_METERS / 2 - FLAME_METERS)
       .add(follower.position);
     burning.seconds += seconds;
 

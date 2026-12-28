@@ -19,7 +19,11 @@ const createSalvo = (count = 2) => {
     pace: 1,
   };
   const { trails } = smoke.mesh.userData.missileSmoke as {
-    trails: { burning: boolean; nozzle: { position: Vector3 } }[];
+    trails: {
+      burning: boolean;
+      nozzle: { position: Vector3 };
+      settings: { propellantKilograms?: number };
+    }[];
   };
 
   foe.position.set(100, 3000, -50);
@@ -79,6 +83,21 @@ describe("the smoke of flares", () => {
     follow();
 
     expect(trails.map(({ burning }) => burning)).toEqual([false, true]);
+  });
+
+  it("dwindles as a flare burns out", () => {
+    const { flares, trails, follow } = createSalvo(1);
+    const [flare] = flares._burning;
+    const smoked = [0.2, 0.75, 0.85, 0.95].map((share) => {
+      flare!.ageSeconds = share * flares.burnTimeSeconds;
+      follow();
+
+      return trails[0]!.settings.propellantKilograms!;
+    });
+
+    expect(smoked[0]).toBe(flares.flare.massKilograms);
+    expect(smoked).toEqual(smoked.toSorted((one, other) => other - one));
+    expect(new Set(smoked).size).toBe(smoked.length);
   });
 
   it("stays behind as the visitor flies on", () => {
