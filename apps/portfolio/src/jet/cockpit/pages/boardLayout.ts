@@ -35,6 +35,8 @@ const LINES_GAP = 5;
 const HEAD_HEIGHT = 26;
 const HEAD_GAP = 7;
 const TAB_HEIGHT = 22;
+/** A single one has as much of the row as one of four. */
+const LONE_TAB_SHARE = 4;
 const BACK_WIDTH = { wide: 84, compact: 50 } as const;
 const HERO_HEIGHT = 40;
 const TALLEST_CARD = 180;
@@ -159,7 +161,7 @@ const placeGroups = (
   // Upright, cards go under each other, their pictures beside their names
   const bands = inBands(
     board.groups.map((group) =>
-      hasCards([group]) && isCompact && !isSideways
+      hasCards([group]) && group.isSmall !== true && isCompact && !isSideways
         ? { ...group, columns: 1 }
         : group,
     ),
@@ -308,7 +310,7 @@ const layOut = (board: Board, room: Room): BoardLayout => {
     hero,
     keys: [
       ...back,
-      ...placeKeys(tabs, Math.max(tabs.length, 1), {
+      ...placeKeys(tabs, tabs.length === 1 ? LONE_TAB_SHARE : tabs.length, {
         ...room,
         y: tabTop,
         height: TAB_HEIGHT,

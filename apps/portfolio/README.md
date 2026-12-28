@@ -546,8 +546,7 @@ README has the protocol.
   lock, on a scale that stays the same for each missile. How far the missile gets
   as both jets fly just now is said in a word instead (`LaunchReach`, by the
   rules' own missile): once locked, SHOOT where the target cannot outrun it, IN
-  RANGE up to the most and TOO FAR past it. A phone has the word alone. The
-  hangar's stores page flies no missile and only comes near those numbers.
+  RANGE up to the most and TOO FAR past it. A phone has the word alone.
 - `MissileWatch` has the picture follow the visitor's last missile (O, or "Watch"
   under the thumb while one flies), stay for a moment where it ends, and go back
   to the seat. The jet is flown on meanwhile, the head stays as it was, and what
@@ -577,7 +576,8 @@ README has the protocol.
 - The land is all of Corsica, and jets meet over the Gulf of Porto. Its heights come inside `rules.wasm`,
   so that what is drawn is what one flies into: `Rules.readGround` for all of it,
   and `Rules.groundHeight` for a place. `tools/ground` makes them and the tiles,
-  and says what licence they are under: the notice on the menu's About page has to stay.
+  and says what licence they are under: the notice on the menu's map credits, under Setup, has
+  to stay.
 - `Ground` has it drawn by [earthkit](https://github.com/romainlg29/earthkit), from
   3D Tiles in `public/tiles/ground`, which are made ahead from the same heights
   and kept here: nobody's tile server is asked. Finer ones are fetched where the

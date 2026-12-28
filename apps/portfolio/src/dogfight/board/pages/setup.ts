@@ -11,6 +11,7 @@ import type { Frequency } from "../../net/messages";
 import { type NoticeStatus, useNotices } from "../../notices/useNotices";
 import { useVr } from "../../vr/useVr";
 import type { LiveGroup, LiveKey, LivePage, ReadPage } from "../liveBoard";
+import { openPage } from "../useBoard";
 
 const FREQUENCIES: readonly { frequency: Frequency; name: string }[] = [
   { frequency: "eachTime", name: "Every time" },
@@ -20,11 +21,13 @@ const FREQUENCIES: readonly { frequency: Frequency; name: string }[] = [
 
 const NOTICE_LINES: Readonly<Partial<Record<NoticeStatus, string>>> = {
   needsHomeScreen:
-    "To be told when somebody looks for a fight, put this page on your Home Screen: press Share, then Add to Home Screen, and open it from there.",
-  blocked:
-    "Your browser blocks notifications from this site. Allow them in its settings to be told when somebody looks for a fight.",
+    "To be told of fights, add this page to your Home Screen: Share, Add to Home Screen.",
+  blocked: "Your browser blocks notifications.",
   failed: "Notifications did not turn on. Try again in a while.",
 };
+
+/** On an upright phone, where a card is as large as two fingers. */
+const NARROW_COLUMNS = 2;
 
 const changeSpeed = (steps: 1 | -1) => (): void => {
   const { least, most, step } = MOUSE_SPEED;
@@ -36,40 +39,45 @@ const changeSpeed = (steps: 1 | -1) => (): void => {
   });
 };
 
-const inversionKey = (
-  setting: "isLookUpInverted" | "isLookAsideInverted",
-  name: string,
-): LiveKey => {
-  const isOn = useControls.getState()[setting];
+const speedKey = (picture: "slower" | "faster", steps: 1 | -1): LiveKey => {
+  const { mouseSpeed } = useControls.getState();
+  const { least, most } = MOUSE_SPEED;
+  const name = picture === "slower" ? "Slower" : "Faster";
 
   return {
-    id: setting,
+    id: picture,
     name,
-    value: isOn ? "Inverted" : "Normal",
-    press: () => useControls.setState({ [setting]: !isOn }),
+    picture,
+    level: (mouseSpeed - least) / (most - least),
+    spoken: `Mouse ${picture}, now ${mouseSpeed.toFixed(1)}`,
+    press: changeSpeed(steps),
   };
 };
 
-const lookGroup = (): LiveGroup => ({
-  label: `Mouse speed ${useControls.getState().mouseSpeed.toFixed(1)}, and looking round`,
-  columns: 4,
-  keys: [
+const lookKeys = (): readonly LiveKey[] => {
+  const { isLookUpInverted, isLookAsideInverted } = useControls.getState();
+
+  return [
+    speedKey("slower", -1),
+    speedKey("faster", 1),
     {
-      id: "slower",
-      name: "Slower",
-      spoken: "Mouse slower",
-      press: changeSpeed(-1),
+      id: "isLookUpInverted",
+      name: "Up, down",
+      picture: isLookUpInverted ? "lookUpInverted" : "lookUpNormal",
+      note: isLookUpInverted ? "Inverted" : "Normal",
+      press: () =>
+        useControls.setState({ isLookUpInverted: !isLookUpInverted }),
     },
     {
-      id: "faster",
-      name: "Faster",
-      spoken: "Mouse faster",
-      press: changeSpeed(1),
+      id: "isLookAsideInverted",
+      name: "Left, right",
+      picture: isLookAsideInverted ? "lookAsideInverted" : "lookAsideNormal",
+      note: isLookAsideInverted ? "Inverted" : "Normal",
+      press: () =>
+        useControls.setState({ isLookAsideInverted: !isLookAsideInverted }),
     },
-    inversionKey("isLookUpInverted", "Up, down"),
-    inversionKey("isLookAsideInverted", "Left, right"),
-  ],
-});
+  ];
+};
 
 const pageKeys = (dogfight: Dogfight): readonly LiveKey[] => {
   const { isOn, toggle } = useSound.getState();
@@ -81,8 +89,8 @@ const pageKeys = (dogfight: Dogfight): readonly LiveKey[] => {
       ? [
           {
             id: "sound",
-            name: "Sound",
-            value: isOn ? "On" : "Off",
+            name: isOn ? "Sound on" : "Sound off",
+            picture: isOn ? ("soundOn" as const) : ("soundOff" as const),
             press: toggle,
           },
         ]
@@ -92,7 +100,8 @@ const pageKeys = (dogfight: Dogfight): readonly LiveKey[] => {
           {
             id: "fullscreen",
             name: "Fullscreen",
-            value: isFull ? "On" : "Off",
+            picture: "fullscreen" as const,
+            isOn: isFull,
             press: () => void toggleFullscreen(),
           },
         ]
@@ -101,8 +110,8 @@ const pageKeys = (dogfight: Dogfight): readonly LiveKey[] => {
       ? [
           {
             id: "rename",
-            name: "New callsign",
-            value: pilot.callsign,
+            name: pilot.callsign,
+            picture: "callsign" as const,
             spoken: `You fly as ${pilot.callsign}: draw another callsign`,
             press: () => dogfight.rename(),
           },
@@ -118,19 +127,21 @@ const noticeKeys = ({ notices }: Dogfight): readonly LiveKey[] => {
   if (status === "on") {
     const index = FREQUENCIES.findIndex((one) => one.frequency === frequency);
     const next = FREQUENCIES[(index + 1) % FREQUENCIES.length]!;
+    const name = FREQUENCIES[index]?.name ?? "";
 
     return [
       {
         id: "notices",
-        name: "Notify me",
-        value: "On",
+        name: "Notices on",
+        picture: "bellOn",
         spoken: "Notify me when somebody looks for a fight, on",
         press: () => void notices.turnOff(),
       },
       {
         id: "frequency",
-        name: "How often",
-        value: FREQUENCIES[index]?.name ?? "",
+        name,
+        picture: "clock",
+        spoken: `How often: ${name}`,
         press: () => void notices.choose(next.frequency),
       },
     ];
@@ -140,8 +151,8 @@ const noticeKeys = ({ notices }: Dogfight): readonly LiveKey[] => {
   return [
     {
       id: "notices",
-      name: "Notify me",
-      value: status === "asking" ? "Asking" : "Off",
+      name: status === "asking" ? "Asking" : "Notices off",
+      picture: "bellOff",
       spoken: "Notify me when somebody looks for a fight, off",
       press: () => {
         if (status !== "asking") void notices.turnOn();
@@ -153,40 +164,52 @@ const noticeKeys = ({ notices }: Dogfight): readonly LiveKey[] => {
 /** What can be set in a headset, where there is no mouse and no page. */
 const readWornSetup = (dogfight: Dogfight): LivePage => {
   const { framesPerSecond, center } = useVr.getState();
+  const keys: readonly LiveKey[] = [
+    { id: "center", name: "Centre view", picture: "center", press: center },
+    ...pageKeys(dogfight).filter(({ id }) => id !== "fullscreen"),
+  ];
 
   return {
-    title: "Setup",
-    lines: [`${framesPerSecond} frames a second.`],
-    groups: [
-      {
-        columns: 3,
-        keys: [
-          { id: "center", name: "Centre the view", press: center },
-          ...pageKeys(dogfight).filter(({ id }) => id !== "fullscreen"),
-        ],
-      },
-    ],
+    title: `Setup, ${framesPerSecond} frames a second`,
+    groups: [{ columns: keys.length, keys }],
   };
 };
 
+/** The notice that the ground's pictures come with. */
+const creditKeys = (): readonly LiveKey[] => [
+  { id: "credits", name: "Map credits", press: () => openPage("credits") },
+];
+
 /** How the page is seen and heard, and how the head is turned. */
 export const readSetup: ReadPage = (context) => {
-  const { dogfight, isCompact } = context;
+  const { dogfight, isCompact, isSideways, isWorn } = context;
+  const isLobby = useDogfight.getState().stage === "lobby";
+  const tabs = isLobby ? creditKeys() : [];
 
-  if (context.isWorn) return readWornSetup(dogfight);
+  if (isWorn) return { ...readWornSetup(dogfight), tabs };
 
-  const { stage } = useDogfight.getState();
-  const isLobby = stage === "lobby";
   const line = NOTICE_LINES[useNotices.getState().status];
+  const isNarrow = isCompact && !isSideways;
+  const cards = (keys: readonly LiveKey[]): LiveGroup => ({
+    columns: isNarrow ? NARROW_COLUMNS : keys.length,
+    isSmall: true,
+    keys,
+  });
 
   return {
     title: "Setup",
     lines: isLobby && line !== undefined ? [line] : [],
+    tabs,
     groups: [
-      isCompact ? { ...lookGroup(), columns: 2 } : lookGroup(),
+      cards([...pageKeys(dogfight), ...(isLobby ? noticeKeys(dogfight) : [])]),
       {
-        columns: isCompact ? 2 : 5,
-        keys: [...pageKeys(dogfight), ...(isLobby ? noticeKeys(dogfight) : [])],
+        ...cards(lookKeys()),
+        // It would take a row's height from the cards of an upright phone
+        ...(isNarrow
+          ? {}
+          : {
+              label: `Mouse, speed ${useControls.getState().mouseSpeed.toFixed(1)}`,
+            }),
       },
     ],
   };

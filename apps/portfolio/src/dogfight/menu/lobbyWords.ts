@@ -1,8 +1,5 @@
 import type { Refusal } from "../net/messages";
 
-export const ABOUT_BVR =
-  "In BVR, beyond visual range, jets start 80 km apart with radar and long range missiles, and may fire from the start.";
-
 export const REFUSALS: Readonly<Record<Refusal, string>> = {
   unclear: "This page is out of date. Reload it.",
   badLoadout: "What hangs on the jet does not fit. Change it in the hangar.",

@@ -16,7 +16,7 @@ import type {
   LivePage,
   ReadPage,
 } from "./liveBoard";
-import { readAbout } from "./pages/about";
+import { readCredits } from "./pages/credits";
 import { readDebrief } from "./pages/debrief";
 import { readFight } from "./pages/fight";
 import { readFlights } from "./pages/flights";
@@ -34,7 +34,7 @@ const PAGES: Readonly<Record<BoardPage, ReadPage>> = {
   pilots: readPilots,
   keys: readKeys,
   setup: readSetup,
-  about: readAbout,
+  credits: readCredits,
   pause: readPause,
 };
 
@@ -46,6 +46,9 @@ const TABS: Readonly<Record<Stage, readonly LobbyTab[]>> = {
 
 /** A flight is shown again from outside, which would make a wearer sick. */
 const PAGE_ONLY: ReadonlySet<BoardPage> = new Set(["flights"]);
+
+/** Parts of the way to a fight and of the set-up, which lead to them. */
+const TABLESS: ReadonlySet<BoardPage> = new Set(["join", "credits"]);
 
 const readTabs = ({ isWorn }: BoardContext): readonly LobbyTab[] =>
   TABS[useDogfight.getState().stage].filter(
@@ -75,8 +78,9 @@ const leaveVrKey = (): LiveKey => ({
 const readOpen = (tabs: readonly LobbyTab[]): BoardPage | null => {
   const { page } = useBoard.getState();
 
-  // It is a part of the way to a fight, and has no tab
-  if (page === "join" && useDogfight.getState().stage === "lobby") return page;
+  if (TABLESS.has(page) && useDogfight.getState().stage === "lobby") {
+    return page;
+  }
 
   return tabs.some((tab) => tab.page === page) ? page : null;
 };
@@ -136,7 +140,7 @@ export const readBoard = (context: BoardContext): LiveBoard => {
     ...page,
     back: page.back ?? (open === null ? readWayOut(context) : BACK),
     groups: page.groups.filter(({ keys }) => keys.length > 0),
-    tabs: isDeep ? [] : readTabKeys(context, tabs),
+    tabs: page.tabs ?? (isDeep ? [] : readTabKeys(context, tabs)),
     isCompact: context.isCompact,
     isSideways: context.isSideways,
     isWorn: context.isWorn,
