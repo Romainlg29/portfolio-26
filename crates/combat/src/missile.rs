@@ -236,6 +236,19 @@ impl Missile {
         self.position.distance(target.position) < self.traits.finds_within_meters
     }
 
+    /// Whether it may still get to a jet, by how it flies: that is ahead of its seeker, and
+    /// comes nearer fast enough. One that has passed does not.
+    pub fn may_reach(&self, target: &Jet) -> bool {
+        let to_target = target.position - self.position;
+        let along = self.velocity.normalize_or(Vec3::NEG_Z);
+        let closing = (self.velocity - target.velocity).dot(to_target.normalize_or(along));
+        let seconds_left = self.traits.lives_seconds - self.age_seconds;
+
+        is_within(self.position, along, target.position, self.traits.seeker_radians)
+            // Its motor may still make it fast enough
+            && (self.is_burning() || closing * seconds_left > to_target.length())
+    }
+
     /// Whether what guides it has the target: its jet, or its own seeker.
     fn has_found(&self, target: &Jet, is_target_seen: bool, ground: &Ground) -> bool {
         is_target_seen

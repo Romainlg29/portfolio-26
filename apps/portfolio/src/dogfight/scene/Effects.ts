@@ -4,6 +4,7 @@ import { isLost, PARTS } from "../combat/parts";
 import type { Wreck } from "../combat/wreckOf";
 import type { FightEvent, Side } from "../net/messages";
 import type { Amounts } from "./amounts";
+import type { Blasts } from "./Blasts";
 import { damageLooks, particleKinds } from "./kinds";
 import {
   createMixedKind,
@@ -14,6 +15,7 @@ import {
   TRAILS,
 } from "./outlets";
 import type { Particles } from "./Particles";
+import { eitherWay, scatter } from "./scatter";
 
 /** As the server's gun: `crates/combat/src/gun.rs`. */
 const SECONDS_BETWEEN_ROUNDS = 1 / 28;
@@ -42,11 +44,10 @@ const HIT_DEBRIS_METERS_PER_SECOND = 9;
 const CHAFF_PIECES = 16;
 /** Where it comes out, in the jet's own frame. */
 const TAIL = new Vector3(0, 0.1, 7);
-/** Of its speed, what is left of a jet has. The air slows it as `kinds` says. */
-export const BLAST_PACE = 0.6;
 const BLAST_SPARKS = 26;
-const BLAST_BALLS = 20;
-const BLAST_METERS_PER_SECOND = 20;
+
+/** Against the blast of a whole jet. */
+const MISSILE_BLAST = 0.45;
 
 /** The model's `FX_Wingtip_…`, and over the wing's root. */
 const WING_TIPS = [new Vector3(-6.8, -0.21, 6.1), new Vector3(6.8, -0.21, 6.1)];
@@ -61,15 +62,17 @@ const place = new Vector3();
 const flight = new Vector3();
 const mixed = createMixedKind();
 
-const eitherWay = (): number => Math.random() * 2 - 1;
-
 type Hit = Extract<FightEvent, { type: "hit" }>;
+
+/** What draws the blasts. */
+export type Explosive = Pick<Blasts, "explode" | "clear">;
 
 type EffectsOptions = Pick<Amounts, "smokeEveryMeters" | "hasWingVapour">;
 
 /** Turns what happens in the fight into fire and smoke. */
 export class Effects {
   protected readonly _particles: Particles;
+  protected readonly _blasts: Explosive;
   protected readonly _smokeEveryMeters: number;
   /** Where each missile last left smoke */
   protected readonly _trails = new Map<number, Vector3>();
@@ -80,16 +83,19 @@ export class Effects {
 
   constructor(
     particles: Particles,
+    blasts: Explosive,
     { smokeEveryMeters, hasWingVapour }: EffectsOptions,
   ) {
     this._hasWingVapour = hasWingVapour;
     this._particles = particles;
+    this._blasts = blasts;
     this._smokeEveryMeters = smokeEveryMeters;
   }
 
   /** All smoke is gone at once: what is shown next is another moment. */
   clear(): void {
     this._particles.vanish();
+    this._blasts.clear();
     this._trails.clear();
   }
 
@@ -120,24 +126,7 @@ export class Effects {
 
   /** The end of a jet. */
   explode({ position, velocity }: Wreck): void {
-    const { _particles: particles } = this;
-
-    for (let i = 0; i < BLAST_BALLS; i += 1) {
-      scatter(place.copy(position), 4);
-      scatter(
-        flight.copy(velocity).multiplyScalar(BLAST_PACE),
-        // Most stay at its heart
-        BLAST_METERS_PER_SECOND * ((i + 1) / BLAST_BALLS) ** 2,
-      );
-      // What is set off last is drawn over the others: some burn in the smoke
-      particles.emit(particleKinds.embers, place, flight);
-      if (i % 2 === 0) {
-        particles.emit(particleKinds.blackSmoke, place, flight);
-      }
-    }
-    flight.copy(velocity).multiplyScalar(BLAST_PACE);
-    particles.emit(particleKinds.fireball, position, flight);
-    particles.emit(particleKinds.flash, position, flight);
+    this._blasts.explode(position, velocity, 1);
     this._spark(position, velocity, BLAST_SPARKS, 110);
   }
 
@@ -335,16 +324,13 @@ export class Effects {
         if (last) this._burst(last);
         break;
       }
-      case "targetDowned":
-        // Where it was last shown, if it ever was
-        if (foe.position.lengthSq() > 0) this.explode(foe);
-        break;
       case "chaffReleased":
         this._glitter(event.by === side ? own : foe);
         break;
       case "launched":
       case "decoyReleased":
-        // Its trail tells, and `Flares` shows them
+      case "targetDowned":
+        // Its trail tells, `Flares` shows them, and `Theatre` tells who falls
         break;
     }
   }
@@ -381,17 +367,6 @@ export class Effects {
   }
 
   protected _burst(position: Vector3): void {
-    flight.set(0, 0, 0);
-    this._particles.emit(particleKinds.fireball, position, flight);
-    this._particles.emit(particleKinds.blackSmoke, position, flight);
+    this._blasts.explode(position, flight.set(0, 0, 0), MISSILE_BLAST);
   }
 }
-
-/** Moves a point, or a speed, by up to so much each way. */
-const scatter = (vector: Vector3, most: number): Vector3 => {
-  vector.x += eitherWay() * most;
-  vector.y += eitherWay() * most;
-  vector.z += eitherWay() * most;
-
-  return vector;
-};

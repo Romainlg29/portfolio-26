@@ -46,10 +46,9 @@ describe("the launch zone", () => {
   });
 
   it("has its marks in order, with the target among them", () => {
-    const { least, noEscape, target, most } = launchAt(30_000).zone!;
+    const { least, target, most } = launchAt(30_000).zone!;
 
-    expect(least).toBeLessThan(noEscape);
-    expect(noEscape).toBeLessThan(target);
+    expect(least).toBeLessThan(target);
     expect(target).toBeLessThan(most);
     expect(most).toBeLessThan(1);
     expect(launchAt(500_000).zone?.target).toBe(1);
@@ -62,7 +61,7 @@ describe("the launch zone", () => {
     expect(refusal).toBeNull();
   });
 
-  it("shows no zone where no launch gets there, or none is known yet", () => {
+  it("keeps its scale, however far the missile gets just now", () => {
     const zoneFor = (known: typeof reach | null) =>
       launchOf(
         "aam_long_range",
@@ -70,8 +69,10 @@ describe("the launch zone", () => {
         0,
       ).zone;
 
-    expect(zoneFor(null)).toBeNull();
-    expect(zoneFor({ mostMeters: 0, noEscapeMeters: 0 })).toBeNull();
+    expect(zoneFor(null)).toEqual(zoneFor(reach));
+    expect(zoneFor({ mostMeters: 0, noEscapeMeters: 0 })).toEqual(
+      zoneFor(reach),
+    );
   });
 
   it("goes by the missile that is chosen", () => {
@@ -88,6 +89,8 @@ const missile = (isYours: boolean, isGuided: boolean) => ({
   isYours,
   isGuided,
 });
+/** What the server says of the first missile while it comes. */
+const coming = { id: 0, direction: [0, 0, -1], isBurning: true };
 const combatWith = (missiles: unknown[], height = 4000) =>
   ({
     own: {
@@ -173,10 +176,23 @@ describe("what the display is told of what comes", () => {
       missile(true, true),
       missile(true, false),
     ]);
-    const { threats, guided } = readSituation(combat, viewWith());
+    const { threats, guided } = readSituation(
+      combat,
+      viewWith({ missileWarnings: [coming] }),
+    );
 
-    expect(threats).toHaveLength(1);
+    expect(threats.map((towards) => towards.toArray())).toEqual([[0, 0, -900]]);
     expect(guided).toHaveLength(1);
+  });
+
+  it("says no more of a missile that has passed, though it is in sight", () => {
+    const { threats, warning } = readSituation(
+      combatWith([missile(false, true)]),
+      viewWith(),
+    );
+
+    expect(threats).toEqual([]);
+    expect(warning).toBeNull();
   });
 
   it("points to a missile that only the cameras have", () => {
@@ -192,8 +208,10 @@ describe("what the display is told of what comes", () => {
   it("warns of what kills first, and only that", () => {
     const wordsOf = (combat: Combat, you?: object) =>
       readSituation(combat, viewWith({}, you)).warning?.words;
+    const low = combatWith([missile(false, true)], 50);
+    const warned = viewWith({ missileWarnings: [coming] });
 
-    expect(wordsOf(combatWith([missile(false, true)], 50))).toBe("MISSILE");
+    expect(readSituation(low, warned).warning?.words).toBe("MISSILE");
     expect(wordsOf(combatWith([], 50), { isTracked: true })).toBe("PULL UP");
     expect(wordsOf(combatWith([]), { secondsOutside: 3.5 })).toBe(
       "TURN BACK 27",

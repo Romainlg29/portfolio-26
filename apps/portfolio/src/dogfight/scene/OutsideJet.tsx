@@ -23,7 +23,7 @@ import type { Group, Object3D } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { bayOpening } from "@/jet/JetMaterial";
 import { BAY_CLIP, type JetModel } from "@/jet/jetModels";
-import { showParts } from "@/jet/visibleParts";
+import { SHUT, showParts } from "@/jet/visibleParts";
 import { useQuality } from "@/quality";
 import { useInstance } from "@aeronautic/core/react";
 import type { Combat } from "../combat/Combat";
@@ -46,7 +46,6 @@ import { Reheat } from "./Reheat";
 import { ShownWings } from "./ShownWings";
 import { WingVapour } from "./WingVapour";
 
-const SHUT = { isInCockpit: false, isCanopyOpen: false, isBayOpen: false };
 const OPEN = { ...SHUT, isBayOpen: true };
 
 /** Shares of their travel a second: quicker than on the ground, to launch. */

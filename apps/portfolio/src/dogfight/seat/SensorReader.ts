@@ -64,6 +64,9 @@ export class SensorReader {
   tracks(): readonly Track[] {
     const { view, own, missiles } = this._combat;
     const tracks: Track[] = [];
+    const comes = new Set(
+      view?.sensors.missileWarnings.map((warning) => warning.id),
+    );
 
     for (const track of view?.sensors.tracks ?? []) {
       const { rangeMeters, velocity, direction, ageSeconds } = track;
@@ -79,6 +82,9 @@ export class SensorReader {
       });
     }
     for (const [id, { follower, isYours }] of missiles) {
+      // One that has passed is no longer anything to warn of
+      if (!isYours && !comes.has(id)) continue;
+
       const { position, velocity } = follower;
 
       this._away.subVectors(position, own.position);

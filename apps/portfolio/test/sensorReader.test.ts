@@ -75,7 +75,9 @@ describe("what a fight's sensors know", () => {
 
     expect(seen!.bearingDegrees).toBeCloseTo(-90);
   });
+});
 
+describe("what a fight's sensors tell of missiles", () => {
   it("tells of a missile once, when it is near enough to have a place", () => {
     const follower = {
       position: new Vector3(3000, 0, 0),
@@ -92,6 +94,22 @@ describe("what a fight's sensors know", () => {
     ).toMatchObject({ allegiance: "hostile", closureMetersPerSecond: 900 });
   });
 
+  it("tells no more of a missile that has passed", () => {
+    const follower = {
+      position: new Vector3(3000, 0, 0),
+      velocity: new Vector3(900, 0, 0),
+    };
+    const reader = readerOf(
+      {},
+      { missiles: new Map([[7, { follower, isYours: false }]]) },
+    );
+
+    expect(reader.tracks().some(({ kind }) => kind === "missile")).toBe(false);
+    expect(reader.sightings()).toHaveLength(0);
+  });
+});
+
+describe("what a fight's radars tell", () => {
   it("has a radar that is heard from the nose, across north too", () => {
     const [heard] = readerOf(
       {
