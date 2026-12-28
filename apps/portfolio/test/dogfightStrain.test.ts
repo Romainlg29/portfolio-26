@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Strain } from "@/dogfight/hud/Strain";
+import { middleOf, Strain } from "@/dogfight/hud/Strain";
 
 const after = (
   own: { loadFactor: number; stamina: number },
@@ -22,8 +22,19 @@ describe("what a hard turn does to the sight", () => {
     const strain = after({ loadFactor: 8, stamina: 0.1 }, 3);
 
     expect(strain.loss).toBeGreaterThan(0.7);
+    expect(strain.isBlind).toBe(false);
     expect(after({ loadFactor: 1, stamina: 0.1 }, 3, strain).loss).toBeLessThan(
       0.02,
+    );
+  });
+
+  it("is all gone while they are out, and comes back", () => {
+    const strain = after({ loadFactor: 1, stamina: -0.8 }, 1);
+
+    expect(strain.isBlind).toBe(true);
+    expect(middleOf(strain.loss)).toBeGreaterThan(0.95);
+    expect(after({ loadFactor: 1, stamina: 0.15 }, 1, strain).isBlind).toBe(
+      false,
     );
   });
 
