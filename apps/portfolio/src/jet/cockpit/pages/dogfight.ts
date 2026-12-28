@@ -15,7 +15,7 @@ import { FLYING_ROOM } from "./boardLayout";
 /** The menu has all of the screen, and this leads back to the others. */
 const LEAVE: BoardKey = {
   id: LEAVE_MENU,
-  name: "Cockpit",
+  name: "Back",
   spoken: "Back to the jet's own pages",
 };
 

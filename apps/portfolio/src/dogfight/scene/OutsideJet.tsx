@@ -43,7 +43,9 @@ import { AT_ONCE } from "./frames";
 import { NOZZLES } from "./nozzles";
 import { OtherStores } from "./OtherStores";
 import { Reheat } from "./Reheat";
+import { loadStoreShapes } from "./storeShapes";
 import { ShownWings } from "./ShownWings";
+import { testFlames } from "./testFlames";
 import { WingVapour } from "./WingVapour";
 
 const OPEN = { ...SHUT, isBayOpen: true };
@@ -171,12 +173,13 @@ const createCopy = (model: JetModel): Object3D => clone(model.scene);
 export const OutsideJet: FC<OutsideJetProps> = ({ combat, theatre, who }) => {
   const { finestJetLevel } = useQuality();
   const model = use(loadOutsideJet(finestJetLevel));
+  const shapes = use(loadStoreShapes());
   const object = useMemo(() => createCopy(model), [model]);
   const group = useRef<Group>(null);
   const flames = useRef<AfterburnerBatch>(null);
   const vapour = useRef<WingVapor>(null);
   const flight = useInstance(() => createFlight(), []);
-  const stores = useInstance(() => new OtherStores(), []);
+  const stores = useInstance(() => new OtherStores(shapes), [shapes]);
   const [throttles] = useState(() => ENGINES.map(() => 0));
 
   useFrame(() => {
@@ -190,6 +193,7 @@ export const OutsideJet: FC<OutsideJetProps> = ({ combat, theatre, who }) => {
     const isShown = jet.isSeen && (who === "foe" || isOutside);
 
     current.visible = isShown;
+    if (flames.current) testFlames(flames.current);
     showEffect(flames.current, isShown, pace);
     showEffect(vapour.current, isShown && hasWings(jet.airframe), pace);
     current.position.subVectors(jet.position, shown.own.position);

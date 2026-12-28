@@ -71,6 +71,7 @@ export const boardTiles = (
       paintCard({
         picture: key.picture,
         note: key.note,
+        level: key.level,
         scale: room.scale ?? 1,
       }),
     activate: () => press(key.id),

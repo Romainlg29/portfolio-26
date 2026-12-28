@@ -113,6 +113,33 @@ describe("the wide screen", () => {
     expect(new Set(tiles.map(({ id }) => id)).size).toBe(tiles.length);
   });
 
+  it("leads from its first page to each other one, and back", () => {
+    const tileOf = (id: string) =>
+      wideScreenTiles(null).find((tile) => tile.id === id);
+
+    for (const page of PAGES.filter((known) => known !== "home")) {
+      showPage("home");
+      // Those of one kind are beside each other, behind one card
+      (tileOf(`page-${page}`) ?? tileOf("page-tactical"))!.activate();
+      if (useCockpit.getState().page !== page) {
+        tileOf(`page-${page}`)!.activate();
+      }
+      expect(useCockpit.getState()).toMatchObject({ page, isReading: true });
+
+      (tileOf("page-home") ?? tileOf("leave-menu"))!.activate();
+      expect(useCockpit.getState()).toMatchObject({
+        page: "home",
+        isReading: false,
+      });
+    }
+  });
+
+  it("is not leaned in to where a switch has opened a page", () => {
+    showPage("home");
+    showPage("radar");
+    expect(useCockpit.getState().isReading).toBe(false);
+  });
+
   it("hangs a store on the hardpoint chosen", () => {
     showPage("stores");
     wideScreenTiles(null)

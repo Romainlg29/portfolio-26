@@ -16,6 +16,8 @@ export type LivePage = Partial<
   title?: string;
   /** Where it leads back to, if not to the first page */
   back?: LiveKey | null;
+  /** What else it leads to, small, under all of it */
+  tabs?: readonly LiveKey[];
   groups: readonly LiveGroup[];
 };
 

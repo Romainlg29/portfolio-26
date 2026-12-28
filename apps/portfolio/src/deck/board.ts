@@ -20,13 +20,29 @@ export type PictureName =
   | "free"
   | "drones"
   | "bandit"
+  | "weapons"
+  | "engine"
   | "headset"
   | "goOn"
   | "leave"
   | "search"
   | "won"
   | "drawn"
-  | "lost";
+  | "lost"
+  | "soundOn"
+  | "soundOff"
+  | "fullscreen"
+  | "callsign"
+  | "bellOn"
+  | "bellOff"
+  | "clock"
+  | "slower"
+  | "faster"
+  | "lookUpNormal"
+  | "lookUpInverted"
+  | "lookAsideNormal"
+  | "lookAsideInverted"
+  | "center";
 
 /** Something to be pressed. */
 export type BoardKey = {
@@ -36,6 +52,8 @@ export type BoardKey = {
   picture?: PictureName;
   /** What a card says under its name */
   note?: string;
+  /** How far something is turned up, from 0 to 1: a bar on a card */
+  level?: number;
   /** Under the name, for a key that says how something stands */
   value?: string;
   /** What a screen reader says, where the name is not enough */
@@ -51,6 +69,8 @@ export type BoardGroup = {
   /** How many keys there are to a row */
   columns: number;
   keys: readonly BoardKey[];
+  /** For cards that stay this many to a row on an upright phone too */
+  isSmall?: boolean;
   /** Whether it goes beside the one before, where there is room */
   isBeside?: boolean;
 };

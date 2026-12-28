@@ -122,11 +122,11 @@ describe("a key on the jet's screen in the hangar", () => {
     expect(useDeck.getState().missed).toBeNull();
   });
 
-  it("leads back to the jet's own pages", () => {
+  it("leads back to the jet's first page", () => {
     openHangar();
     useCockpit.setState({ page: "dogfight" });
     pressBoard("leave-menu");
-    expect(useCockpit.getState().page).toBe("overview");
+    expect(useCockpit.getState().page).toBe("home");
   });
 
   it("is passed on by its name where only the dogfight knows it", () => {

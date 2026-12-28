@@ -8,12 +8,13 @@ import { amounts } from "./amounts";
 import { MissileBodies } from "./MissileBodies";
 import { MissileMotors } from "./MissileMotors";
 import { MissileTrails } from "./MissileTrails";
+import type { StoreShapes } from "./storeShapes";
 import { useSmokeClearing } from "./useSmokeClearing";
 
-const createMissiles = (tier: QualityTier) => {
+const createMissiles = (tier: QualityTier, shapes: StoreShapes) => {
   const group = new Group();
   const air = createFlight();
-  const bodies = new MissileBodies();
+  const bodies = new MissileBodies(shapes);
   const motors = new MissileMotors(tier, air);
   const trails = new MissileTrails(amounts[tier].missileSmoke, air);
 
@@ -37,10 +38,14 @@ const createMissiles = (tier: QualityTier) => {
 type Missiles = ReturnType<typeof createMissiles>;
 
 /** The missiles, the flames of their motors and the smoke that those leave. */
-export const useMissiles = (tier: QualityTier, theatre: Theatre): Missiles => {
+export const useMissiles = (
+  tier: QualityTier,
+  theatre: Theatre,
+  shapes: StoreShapes,
+): Missiles => {
   const missiles = useInstance(
-    () => createMissiles(tier),
-    [tier],
+    () => createMissiles(tier, shapes),
+    [tier, shapes],
     (made) => made.free(),
   );
 

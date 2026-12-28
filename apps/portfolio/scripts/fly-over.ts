@@ -1,6 +1,6 @@
 // Flies over some places of the dogfight by itself, to look at them and to measure them.
 // With `pnpm dev` on: `node scripts/fly-over.ts [address] [folder for the pictures]`,
-// and SIZE=phone, QUALITY=low|medium|high, PLACES=sea,cloud and SECONDS=6 to choose.
+// and HUD=off, RENDERER=webgl, SIZE=phone, QUALITY=low|medium|high, PLACES=sea,cloud and SECONDS=6 to choose.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { PerspectiveCamera } from "three";
@@ -31,6 +31,8 @@ const quality = process.env.QUALITY ?? "high";
 if (process.env.SCALE !== undefined) {
   size.deviceScaleFactor = Number(process.env.SCALE);
 }
+const renderer =
+  process.env.RENDERER === undefined ? "" : `&renderer=${process.env.RENDERER}`;
 const seconds = Number(process.env.SECONDS ?? 6);
 const chosen = (process.env.PLACES ?? "start,sea,cloud,high").split(",");
 const LONGEST_WAIT_MILLISECONDS = 120_000;
@@ -54,6 +56,8 @@ const waitFor = async (page: Page, condition: string): Promise<void> => {
 type Host = {
   flown?: ReturnType<typeof flownFrom>;
   missile?: Launched;
+  /** Milliseconds of the longest frame yet */
+  longest?: number;
   launch?: (flown: ReturnType<typeof flownFrom>, passed: number) => void;
   lookBeside?: (
     camera: PerspectiveCamera,
@@ -115,6 +119,7 @@ const takeOver = async (): Promise<void> => {
       .applyQuaternion(own.attitude)
       .add(own.position);
     shown.foe.isSeen = true;
+    if (flown.wingStores) shown.foe.wingStores = flown.wingStores;
   };
   PilotCamera.prototype.place = function (
     this: Seat,
@@ -164,6 +169,7 @@ const flownFrom = (place: Place) => {
     loadFactor = 1,
     throttle = 0.8,
     foe,
+    wingStores,
     eye,
     looks,
     missile,
@@ -196,6 +202,7 @@ const flownFrom = (place: Place) => {
     loadFactor,
     throttle,
     foe,
+    wingStores,
     eye,
     looks,
     missile,
@@ -263,6 +270,21 @@ const waitForCard = (): void => {
   };
 };
 
+/** Runs in the page: the longest frame since a place began, for a stall. */
+const watchStalls = (): void => {
+  const host = globalThis as unknown as Host;
+  let last = performance.now();
+  const next = () => {
+    const now = performance.now();
+
+    host.longest = Math.max(host.longest ?? 0, now - last);
+    last = now;
+    requestAnimationFrame(next);
+  };
+
+  requestAnimationFrame(next);
+};
+
 /** Counts what comes over the network, by what it is. */
 const readBytes = (page: Page) =>
   page.evaluate<{ tiles: number; tilesCount: number; rules: number }>(`(() => {
@@ -276,13 +298,14 @@ const fly = async (page: Page, name: string): Promise<void> => {
 
   if (!place) throw new Error(`No place is called ${name}`);
   await page.evaluate(
-    `void (globalThis.missile = undefined, globalThis.flown = ${JSON.stringify(flownFrom(place))})`,
+    `void (globalThis.missile = undefined, globalThis.longest = 0, globalThis.flown = ${JSON.stringify(flownFrom(place))})`,
   );
   await wait(settleSeconds(place) * 1000);
 
   const frames = await page.evaluate<number[]>(
     `(${timeFrames.toString()})(${seconds * 1000})`,
   );
+  const longest = await page.evaluate<number>("globalThis.longest");
   const { data } = (await page.send("Page.captureScreenshot", {
     format: "jpeg",
     quality: 88,
@@ -307,6 +330,7 @@ const fly = async (page: Page, name: string): Promise<void> => {
       mean: +mean.toFixed(1),
       median: +share(0.5).toFixed(1),
       p95: +share(0.95).toFixed(1),
+      longest: Math.round(longest),
       pixels,
       heapMegabytes: Math.round(heap.value / 1e6),
       ...(await readBytes(page)),
@@ -337,7 +361,7 @@ await withPage(size, async (page) => {
   const start = Date.now();
 
   await page.send("Page.navigate", {
-    url: `${address}/dogfight/?quality=${quality}`,
+    url: `${address}/dogfight/?quality=${quality}${renderer}`,
   });
   await waitFor(
     page,
@@ -351,6 +375,13 @@ await withPage(size, async (page) => {
     await page.evaluate(`(${take.toString()})()`);
   }
   await waitFor(page, `globalThis.dogfight?.combat.view?.phase === "live"`);
+  // Pictures without what is written over them
+  if (process.env.HUD === "off") {
+    await page.evaluate(
+      `document.querySelector("canvas").dataset.scene = "", void document.head.insertAdjacentHTML("beforeend", "<style>body * { visibility: hidden } canvas[data-scene] { visibility: visible }</style>")`,
+    );
+  }
+  await page.evaluate(`(${watchStalls.toString()})()`);
   if (process.env.EXTRAS !== undefined) {
     await page.evaluate(
       `(${holdExtras.toString()})(${process.env.EXTRAS === "on"})`,

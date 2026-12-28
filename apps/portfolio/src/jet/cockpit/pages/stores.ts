@@ -1,28 +1,27 @@
 import type { Painter } from "@/consoles";
 import {
   describeAt,
-  fittingAt,
   type HardpointId,
   hardpointOf,
-  type LoadId,
   loadOf,
   nextAt,
-  presetOf,
-  presets,
   summarize,
   useLoadout,
 } from "../../hardpoints";
-import type { Box, Page, Tile } from "../tile";
+import type { Page, Tile } from "../tile";
 import { isOn, useCockpit } from "../useCockpit";
-import { launchPart, paintLaunch, weaponTile } from "./launch";
-import { BODY_TOP, type Column, LABEL, paintLines } from "./lines";
-import { masterArmTile } from "./masterArm";
+import { type Column, paintLines } from "./lines";
+import { choiceTiles } from "./storeChoices";
+import { paintPlan, placeTiles } from "./storePlaces";
 
 /** From above, nose up: a wing, the bay's three across, and the other wing. */
 export const ROWS: readonly (readonly HardpointId[])[] = [
   ["left-wing-1", "bay-3", "bay-2", "bay-1", "right-wing-1"],
   ["left-wing-2", "bay-6", "bay-5", "bay-4", "right-wing-2"],
 ];
+
+/** Beside the page's title. */
+const HINT = { x: 222, y: 24.5, right: 700 } as const;
 
 /** Narrower than this, a tile has no room for a hardpoint's name. */
 const SMALL_TILE = 50;
@@ -109,103 +108,32 @@ export const paintLoad = (
   );
 };
 
-const OPTIONS_X = 362;
-const OPTIONS_WIDTH = 205;
-const OPTIONS_RIGHT = OPTIONS_X + OPTIONS_WIDTH;
-const OPTION_GAP = 5;
-/** The bay's few, by their names. */
-const FEW = { columns: 2, height: 34 } as const;
-/** A wing's many, a kind and its racks in a row where they fill one. */
-const MANY = { columns: 3, height: 30 } as const;
-
-const optionTile = (
-  id: HardpointId,
-  load: LoadId | null,
-  index: number,
-): Tile => {
-  const { assignment, assign } = useLoadout.getState();
-  const isHung = (assignment[id] ?? null) === load;
-  const isWing = hardpointOf(id).place === "wing";
-  const { columns, height } = isWing ? MANY : FEW;
-  const width = (OPTIONS_WIDTH - OPTION_GAP * (columns - 1)) / columns;
-  const name = load === null ? "Nothing" : loadOf(load).name;
-  const shortName = load === null ? "NONE" : loadOf(load).shortName;
-  const box: Box = {
-    x: OPTIONS_X + (index % columns) * (width + OPTION_GAP),
-    y: BODY_TOP + 16 + Math.floor(index / columns) * (height + OPTION_GAP),
-    width,
-    height,
-  };
-
-  return {
-    id: `store-${load ?? "none"}`,
-    spoken: `${hardpointOf(id).name}: ${name}${isHung ? ", hung" : ""}`,
-    box,
-    text: isWing ? shortName : name.toUpperCase().replace(" MISSILE", ""),
-    value: null,
-    isOn: isHung,
-    textSize: 11,
-    activate: () => assign(id, load),
-  };
-};
-
-const presetTiles = (): readonly Tile[] =>
-  presets.map(({ id, name }, index) => {
-    const { assignment, load } = useLoadout.getState();
-
-    return {
-      id: `preset-${id}`,
-      spoken: `Load ${name}`,
-      box: { x: 20 + index * 67, y: BODY_TOP + 112, width: 62, height: 34 },
-      text: name.toUpperCase(),
-      value: null,
-      isOn: presetOf(assignment)?.id === id,
-      textSize: 11,
-      activate: () => load(id),
-    };
-  });
-
-const ARM: Box = { x: 582, y: BODY_TOP, width: 118, height: 54 };
-
-/** Every hardpoint, what fits on the one chosen, and what may leave it. */
+/** Every place on a drawing of the jet, and beside it what can hang there. */
 export const storesPage: Page = {
-  // The target it could be launched at moves
-  live: { milliseconds: 500, part: launchPart, wholeEvery: 4 },
-  tiles: () => {
-    const { hardpoint } = useCockpit.getState();
-
-    return [
-      ...hardpointTiles(
-        { x: 20, y: BODY_TOP, width: 62, height: 50, gap: 5 },
-        13,
-        (id) => useCockpit.setState({ hardpoint: id }),
-        hardpoint,
-      ),
-      ...[null, ...fittingAt(hardpoint)].map((load, index) =>
-        optionTile(hardpoint, load, index),
-      ),
-      ...presetTiles(),
-      masterArmTile(ARM),
-      weaponTile(),
-    ];
-  },
+  tiles: () => [...placeTiles(), ...choiceTiles()],
   paint: (painter) => {
     const { hardpoint } = useCockpit.getState();
     const { assignment, arePylonsFitted } = useLoadout.getState();
     const { massKilograms, isStealth } = summarize(assignment, arePylonsFitted);
 
+    paintPlan(painter);
     painter.text(
-      hardpointOf(hardpoint).name.toUpperCase(),
-      OPTIONS_X,
-      BODY_TOP + 5,
-      { ...LABEL, shade: "bright" },
+      hardpoint === null
+        ? "Take a whole load, or press a place on the jet."
+        : `${hardpointOf(hardpoint).name}: what is to hang there?`,
+      HINT.x,
+      HINT.y,
+      { size: 12 },
     );
     painter.text(
-      `${massKilograms} KG  ${isStealth ? "STEALTH" : "SEEN"}`,
-      OPTIONS_RIGHT,
-      BODY_TOP + 5,
-      { ...LABEL, size: 10, tracking: 0, align: "right" },
+      `${massKilograms} kg, ${isStealth ? "stealth" : "seen by radar"}`,
+      HINT.right,
+      HINT.y,
+      { size: 12, shade: "bright", align: "right" },
     );
-    paintLaunch(painter);
+    painter.text("RELEASE INHIBITED", HINT.right, 211, {
+      size: 10,
+      align: "right",
+    });
   },
 };

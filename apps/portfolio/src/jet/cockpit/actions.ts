@@ -67,7 +67,7 @@ const actions = new Map<ControlId, () => void>([
   ...defenceActions,
   ...environmentActions,
   ...keypadActions,
-  ["menu", show("overview", "menu")],
+  ["menu", show("home", "menu")],
   ["navigation", show("tactical", "horizon")],
   ["weapons", show("stores", "weapons")],
   ["systems", show("systems", "systems")],
