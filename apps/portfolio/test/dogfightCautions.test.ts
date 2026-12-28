@@ -68,7 +68,7 @@ describe("the caution panel", () => {
 
   it("warns of the flight controls by the worst of them", () => {
     expect(panelOf(broken({ leftElevon: 0.6 }))).toEqual(["FLT CTRL caution"]);
-    expect(panelOf(broken({ leftElevon: 0.6, fin: 0.1 }))).toEqual([
+    expect(panelOf(broken({ leftElevon: 0.6, rudders: 0.1 }))).toEqual([
       "FLT CTRL warning",
     ]);
   });
@@ -90,12 +90,22 @@ describe("the caution panel", () => {
       "R ENG caution",
     ]);
   });
+});
 
+describe("the sensors on the caution panel", () => {
   it("loses the radar with the nose, or with the avionics", () => {
-    expect(panelOf(NO_DAMAGE, [1, 1, 1, 1, 0])).toEqual(["RADAR caution"]);
+    expect(panelOf(NO_DAMAGE, [1, 1, 1, 1, 0])).toEqual([
+      "RADAR caution",
+      "IRST caution",
+    ]);
     expect(panelOf(broken({ avionics: 0.3 }))).toContain("AVIONICS caution");
     expect(panelOf(broken({ avionics: 0.3 }))).not.toContain("RADAR caution");
-    expect(panelOf(broken({ avionics: 0 }))).toContain("RADAR caution");
+    expect(panelOf(broken({ avionics: 0 }))).toEqual([
+      "FLT CTRL warning",
+      "RADAR caution",
+      "DAS caution",
+      "AVIONICS caution",
+    ]);
   });
 });
 
@@ -103,7 +113,7 @@ describe("the order of the cautions", () => {
   it("puts every warning before every caution", () => {
     const levels = cautionsOf(
       [1, 1, 0, 1, 0],
-      { ...broken({ hydraulics: 0.4, fin: 0 }), fires: [0, 1, 0] },
+      { ...broken({ hydraulics: 0.4, rudders: 0 }), fires: [0, 1, 0] },
       100,
     ).map(({ level }) => level);
 
@@ -192,6 +202,8 @@ const visorOf = (combat: Combat): readonly string[] => {
     text: (word: string) => void words.push(word),
     line: ignore,
     ring: ignore,
+    shape: ignore,
+    isCovered: () => false,
     rowY: (row: number) => row,
     boxY: 400,
     isOverThumbs: false,
@@ -224,8 +236,11 @@ const visorOf = (combat: Combat): readonly string[] => {
 const screenOf = (combat: Combat): readonly string[] => {
   const words: string[] = [];
   const painter = new Proxy(
-    { text: (word: string) => void words.push(word) },
-    { get: (target, key) => (key === "text" ? target.text : ignore) },
+    {
+      text: (word: string) => void words.push(word),
+      context: new Proxy({}, { get: () => ignore, set: () => true }),
+    },
+    { get: (target, key) => (Reflect.get(target, key) as unknown) ?? ignore },
   );
   const leave = takeSeat(new CombatSeat(combat));
 

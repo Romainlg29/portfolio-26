@@ -51,6 +51,7 @@ const ACTS: Readonly<
   launch: (rules) => rules.launch(),
   releaseDecoy: (rules) => rules.releaseDecoy(),
   releaseChaff: (rules) => rules.releaseChaff(),
+  putOutFire: (rules) => rules.putOutFire(),
   switchRadar: (rules) => rules.switchRadar(),
   lock: (rules, message) => {
     if (message.type === "lock") rules.lock(message.look);

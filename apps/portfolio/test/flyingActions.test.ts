@@ -3,6 +3,7 @@ import { press, turnTo } from "../src/jet/cockpit/actions";
 import { followRadar } from "../src/jet/cockpit/flyingActions";
 import { controlNamed } from "../src/jet/cockpit/controls";
 import {
+  type Condition,
   type FlyingSeat,
   type RadarMode,
   takeSeat,
@@ -14,6 +15,7 @@ const act = vi.fn<FlyingSeat["act"]>();
 const moveLever = vi.fn<FlyingSeat["moveLever"]>();
 const arm = vi.fn<FlyingSeat["arm"]>();
 let chaffLeft = 1;
+let firstEngine: Condition = "whole";
 let radarMode: RadarMode = "search";
 const seat = {
   act,
@@ -22,6 +24,7 @@ const seat = {
   toggleBrake: () => true,
   readArms: () => ({ chaff: chaffLeft }),
   readRadar: () => radarMode,
+  readCondition: () => ({ leftEngine: firstEngine }),
 } as unknown as FlyingSeat;
 
 let leave = (): void => undefined;
@@ -100,5 +103,15 @@ describe("the controls in a fight", () => {
 
     expect(useEngines.getState()).toEqual(before);
     expect(message()).toContain("in flight");
+  });
+
+  it("puts a fire out with the switch of the engine that burns", () => {
+    firstEngine = "burning";
+    press("second-engine");
+    expect(act).not.toHaveBeenCalled();
+
+    press("first-engine");
+    firstEngine = "whole";
+    expect(act.mock.calls).toEqual([["putOutFire"]]);
   });
 });

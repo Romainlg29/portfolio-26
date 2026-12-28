@@ -292,6 +292,30 @@ export class Scope {
     this._stroke(ink, thickness);
   }
 
+  /** Draws round a shape, and fills it as strongly as it is asked to. */
+  shape(
+    corners: readonly (readonly [number, number])[],
+    ink: Ink,
+    { fill = 0, dashes = [] }: { fill?: number; dashes?: readonly number[] },
+  ): void {
+    const { context } = this;
+
+    context.beginPath();
+    for (const [x, y] of corners) context.lineTo(x, y);
+    context.closePath();
+    if (fill > 0) {
+      const before = context.globalAlpha;
+
+      context.globalAlpha = before * fill;
+      context.fillStyle = inks[ink];
+      context.fill();
+      context.globalAlpha = before;
+    }
+    context.setLineDash([...dashes]);
+    this._stroke(ink, 1.2);
+    context.setLineDash([]);
+  }
+
   /** Draws many short lines in one go. */
   strokes(
     segments: readonly Segment[],

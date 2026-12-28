@@ -21,10 +21,10 @@ import { overviewPage } from "./pages/overview";
 import { radarPage } from "./pages/radar";
 import { screenSetupPage } from "./pages/screenSetup";
 import { storesPage } from "./pages/stores";
-import { systemsPage } from "./pages/systems";
+import { isEngineBurning, systemsPage } from "./pages/systems";
 import { tacticalPage } from "./pages/tactical";
 import { flightStateTiles, TABS_X } from "./pages/flightState";
-import { flyingSeat } from "./seat";
+import { flyingSeat, type FlyingSeat } from "./seat";
 import { TABS } from "./tabs";
 import { type Page, paintTile, type Tile } from "./tile";
 import { type PageId, pagesShown, showPage, useCockpit } from "./useCockpit";
@@ -51,7 +51,7 @@ export const pageOf = (page: PageId, blueprint: Blueprint | null): Page =>
   })[page];
 
 /** In the air every page is one press away. */
-const tabTiles = (current: PageId): readonly Tile[] => {
+const tabTiles = (seat: FlyingSeat, current: PageId): readonly Tile[] => {
   const pages = pagesShown();
   const width =
     (TAB_ROW.end - TABS_X + TAB_ROW.gap) / pages.length - TAB_ROW.gap;
@@ -68,6 +68,7 @@ const tabTiles = (current: PageId): readonly Tile[] => {
     text: TABS[page].name,
     value: null,
     isOn: page === current,
+    look: page === "systems" && isEngineBurning(seat) ? "fire" : "plain",
     activate: () => showPage(page),
   }));
 };
@@ -88,7 +89,7 @@ export const wideScreenTiles = (
 
   return [
     ...(seat
-      ? [...flightStateTiles(seat), ...tabTiles(page)]
+      ? [...flightStateTiles(seat), ...tabTiles(seat, page)]
       : headerTiles(page)),
     ...shown.tiles(),
     // The weapons' page in the air has it large

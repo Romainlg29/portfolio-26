@@ -17,9 +17,9 @@ export type Caution = Readonly<{
 }>;
 
 /** How hard it has to burn for a sensor to tell. */
-const FIRE_SENSED = 0.05;
+export const FIRE_SENSED = 0.05;
 /** How fast fuel has to run out for the gauges to disagree. */
-const LEAK_SENSED = 0.25;
+export const LEAK_SENSED = 0.25;
 const HYDRAULICS_LOW = 0.5;
 const HYDRAULICS_GONE = 0.15;
 const CONTROLS_WEAK = 0.7;
@@ -63,7 +63,7 @@ const controlRows = (
     : Math.min(
         systemOf(damage, "leftElevon"),
         systemOf(damage, "rightElevon"),
-        systemOf(damage, "fin"),
+        systemOf(damage, "rudders"),
         systemOf(damage, "avionics"),
       );
 
@@ -101,6 +101,7 @@ export const cautionsOf = (
 ): readonly Caution[] => {
   const isDry = fuelKilograms !== undefined && fuelKilograms <= 0;
   const avionics = systemOf(damage, "avionics");
+  const hasLostNose = isLost(airframe, "nose");
   const rows = [
     ...FIRE_WORDS.flatMap((word, index) =>
       damage.fires[index]! >= FIRE_SENSED ? [warn(word)] : [],
@@ -111,7 +112,9 @@ export const cautionsOf = (
     ...ENGINES.filter((engine) => isDry || isLost(airframe, engine)).map(
       (engine) => caution(ENGINE_WORDS[engine]),
     ),
-    ...(isLost(airframe, "nose") || avionics <= 0 ? [caution("RADAR")] : []),
+    ...(hasLostNose || avionics <= 0 ? [caution("RADAR")] : []),
+    ...(hasLostNose ? [caution("IRST")] : []),
+    ...(avionics <= 0 ? [caution("DAS")] : []),
     ...(avionics < AVIONICS_WEAK ? [caution("AVIONICS")] : []),
   ];
 

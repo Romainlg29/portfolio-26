@@ -13,8 +13,10 @@ import {
   useSensors,
 } from "../../sensors";
 import { isRadarOn, radarReach } from "../readTracks";
+import { flyingSeat } from "../seat";
 import type { Box, Page } from "../tile";
 import { LABEL, paintLines } from "./lines";
+import { line } from "./pictures/marks";
 import {
   inKilometers,
   inThreeFigures,
@@ -238,14 +240,37 @@ const paintDetails = (painter: Painter): void => {
   );
 };
 
-const paintStandby = (painter: Painter): void => {
-  painter.text("STANDBY", SCOPE.x + SCOPE.width / 2, SCOPE.y + 60, {
-    size: 20,
-    isMono: true,
-    align: "center",
-    shade: "dim",
-    tracking: 3,
+/** Farther than this it sees nothing: less far once its nose has holes. */
+const paintRange = (painter: Painter): void => {
+  const { scaleMeters } = useSensors.getState();
+  const rangeMeters = flyingSeat()?.readRadarRange() ?? 0;
+
+  if (rangeMeters <= 0 || rangeMeters >= scaleMeters) return;
+
+  const y = yAt(rangeMeters / scaleMeters);
+
+  line(painter, { shade: "body", dashes: [5, 4] }, (path) => {
+    path.moveTo(SCOPE.x, y);
+    path.lineTo(SCOPE.x + SCOPE.width, y);
   });
+};
+
+/** Nothing on the scope: silent for now, or broken for good. */
+const paintDark = (painter: Painter): void => {
+  const isBroken = flyingSeat()?.readRadar() === "broken";
+
+  painter.text(
+    isBroken ? "FAIL" : "STANDBY",
+    SCOPE.x + SCOPE.width / 2,
+    SCOPE.y + 60,
+    {
+      size: 20,
+      isMono: true,
+      align: "center",
+      shade: isBroken ? "threat" : "dim",
+      tracking: 3,
+    },
+  );
 };
 
 /** The radar, bearing across and range up, and what it knows of each track. */
@@ -267,12 +292,13 @@ export const radarPage: Page = {
     paintExercise(painter, { x: 20, y: 187 });
     paintGrid(painter);
     if (isRadarOn()) {
+      paintRange(painter);
       if (!isCalm()) paintSweep(painter);
       paintElevation(painter);
       paintGoal(painter);
       paintMarks(painter);
       paintRowFrames(painter, tracksOf("radar"), ROWS);
-    } else paintStandby(painter);
+    } else paintDark(painter);
     paintDetails(painter);
   },
 };

@@ -17,6 +17,7 @@ const NOTHING_YET: TouchKeys = {
   lockProgress: 0,
   isOnFoe: false,
   isRadarOn: false,
+  isEngineBurning: false,
   isLimiterOff: false,
   throttlePercent: 0,
 };

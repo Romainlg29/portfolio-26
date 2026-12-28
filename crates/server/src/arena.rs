@@ -72,6 +72,7 @@ pub enum Act {
     ReleaseDecoy,
     ReleaseChaff,
     SwitchRadar,
+    PutOutFire,
     Lock(Option<[f32; 3]>),
     Leave,
 }
@@ -281,6 +282,7 @@ impl Arena {
                 Act::ReleaseDecoy => self.fight.release_decoy(side),
                 Act::ReleaseChaff => self.fight.release_chaff(side),
                 Act::SwitchRadar => self.fight.switch_radar(side),
+                Act::PutOutFire => self.fight.put_out_fire(side),
                 Act::Lock(look) => self.fight.helmet_lock(side, look),
                 Act::Leave => self.fight.forfeit(side),
             },

@@ -5,6 +5,7 @@ import { TapTicks } from "../haptics/TouchTicks";
 import { useVibration } from "../haptics/useVibration";
 import {
   ChaffKey,
+  FireKey,
   FlaresKey,
   LockKey,
   LookKey,
@@ -55,6 +56,7 @@ const Controls: FC<TouchProps> = ({ dogfight }) => {
         {/* A thumb between two keys presses nothing of the cockpit's */}
         <span className="touch-plate" onPointerDown={passOn} />
         <ChaffKey dogfight={dogfight} />
+        <FireKey dogfight={dogfight} />
         <WatchKey dogfight={dogfight} />
         <LookKey dogfight={dogfight} />
         <LockKey dogfight={dogfight} />

@@ -76,6 +76,8 @@ pub enum FromPilot {
     ReleaseChaff,
     /// Has the radar fall silent, or send again
     SwitchRadar,
+    /// Shuts down the engine that burns, and puts its fire out
+    PutOutFire,
     /// Presses the helmet lock: takes what a sensor has where the head points, or drops it
     Lock {
         /// The head's direction along the world's axes. Without one, the nose's

@@ -12,9 +12,11 @@ import { flight, useJetSettings } from "../../settings";
 import { toggleBay, toggleCanopy } from "../actions";
 import type { Box, Page, Tile } from "../tile";
 import { environmentLines } from "../environment/environmentLines";
-import { flyingSeat } from "../seat";
+import { putOutFire } from "../flyingActions";
+import { flyingSeat, type FlyingSeat } from "../seat";
 import { readTrim } from "../trim";
 import { isOn, say, useCockpit } from "../useCockpit";
+import { paintJetPlan } from "./pictures/paintJetPlan";
 import { BODY_TOP, type Column, LABEL, paintGauge, paintLines } from "./lines";
 
 export const fuelGauge = () => {
@@ -76,10 +78,24 @@ const gearTile = (box: Box): Tile => ({
     ),
 });
 
+/** The bench's engines run on by themselves: a fight says which do not. */
+const hasStopped = (engine: "leftEngine" | "rightEngine"): boolean => {
+  const seat = flyingSeat();
+
+  return (
+    seat !== null &&
+    (seat.readCondition()[engine] === "lost" || seat.readFuelKilograms() <= 0)
+  );
+};
+
 /** How fast each fan turns, and how hot what the hotter sends out is. */
 const engineGauge = () => {
-  const { left, right, fanShare, exhaustKelvins } = engineReadings;
-  const fans = [left, right].map((each) => Math.round(each.fanShare * 100));
+  const { left, right, exhaustKelvins } = engineReadings;
+  const shares = [
+    hasStopped("leftEngine") ? 0 : left.fanShare,
+    hasStopped("rightEngine") ? 0 : right.fanShare,
+  ] as const;
+  const fans = shares.map((share) => Math.round(share * 100));
   const isOff = useEngines.getState().phase === "off";
   const celsius = Math.round(toCelsius(exhaustKelvins) / 5) * 5;
 
@@ -87,7 +103,7 @@ const engineGauge = () => {
     // Its value takes nearly the whole line, once both turn
     label: "ENG",
     value: isOff ? "OFF" : `${fans.join("/")} % ${celsius} °C`,
-    share: isOff ? 0 : fanShare,
+    share: isOff ? 0 : Math.max(...shares),
   };
 };
 
@@ -159,10 +175,63 @@ const paintCautions = (painter: Painter): void => {
   }
 };
 
+/** In the air the jet itself takes the place of what is set on the ground. */
+const PLAN = { x: 296, y: 121, length: 142 } as const;
+const STICK = { y: BODY_TOP + 4, width: 92, height: 92 } as const;
+const STICK_X = { onGround: 234, inAir: 410 } as const;
+const FIRE: Box = { x: 384, y: BODY_TOP + 34, width: 144, height: 76 };
+
+export const isEngineBurning = (seat: FlyingSeat): boolean => {
+  const { leftEngine, rightEngine } = seat.readCondition();
+
+  return leftEngine === "burning" || rightEngine === "burning";
+};
+
+/** Where the stick was: it is not looked at while an engine burns. */
+const fireTiles = (seat: FlyingSeat): readonly Tile[] =>
+  isEngineBurning(seat)
+    ? [
+        {
+          id: "engine-fire",
+          spoken: "Engine fire: shut the engine down and put it out",
+          box: FIRE,
+          text: "PUT OUT",
+          value: "ENG FIRE",
+          isOn: false,
+          textSize: 22,
+          look: "fire",
+          activate: () => putOutFire(seat),
+        },
+      ]
+    : [];
+
+const paintInAir = (painter: Painter, seat: FlyingSeat): void => {
+  paintJetPlan(painter, seat.readCondition(), PLAN);
+  if (!isEngineBurning(seat)) {
+    paintStick(painter, { ...STICK, x: STICK_X.inAir });
+  }
+  paintCautions(painter);
+};
+
+const paintOnGround = (painter: Painter): void => {
+  paintStick(painter, { ...STICK, x: STICK_X.onGround });
+  painter.text("ENVIRONMENT", ENVIRONMENT.x, BODY_TOP + 6, {
+    ...LABEL,
+    shade: "body",
+  });
+  paintLines(painter, ENVIRONMENT, environmentLines(), BODY_TOP + 22);
+};
+
 export const systemsPage: Page = {
   // The stick moves all the time in the air, and never by itself on the ground
   live: { milliseconds: 125, part: null, wholeEvery: 1 },
-  tiles: () => (isOnWheels() ? openingTiles() : []),
+  tiles: () => {
+    const seat = flyingSeat();
+
+    if (seat) return fireTiles(seat);
+
+    return isOnWheels() ? openingTiles() : [];
+  },
   paint: (painter) => {
     paintGauges(painter, GAUGES);
     paintLines(
@@ -177,12 +246,10 @@ export const systemsPage: Page = {
       ],
       BODY_TOP + 82,
     );
-    paintStick(painter, { x: 234, y: BODY_TOP + 4, width: 92, height: 92 });
-    painter.text("ENVIRONMENT", ENVIRONMENT.x, BODY_TOP + 6, {
-      ...LABEL,
-      shade: "body",
-    });
-    paintLines(painter, ENVIRONMENT, environmentLines(), BODY_TOP + 22);
-    paintCautions(painter);
+
+    const seat = flyingSeat();
+
+    if (seat) paintInAir(painter, seat);
+    else paintOnGround(painter);
   },
 };
