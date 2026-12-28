@@ -11,6 +11,7 @@ import { onProgress } from "@/loading";
 import { navigate, parentPath, type Route, useRoute } from "@/router";
 import { SoundKey } from "@/sound/SoundKey";
 import { StageNote } from "@/stage/StageNote";
+import { FullscreenKey, HomeScreenHint } from "./FullscreenKey";
 import { showView } from "./view";
 
 /** Says what is still coming once the hangar is up: the finer jet. */
@@ -69,7 +70,7 @@ const Place: FC<{ route: Route }> = ({ route: { station, title } }) => {
   );
 };
 
-/** What can always be reached by hand: the text from the desk, and the sound. */
+/** What can always be reached by hand: the text from the desk, the sound and the screen. */
 const Corner: FC<{ isAtDesk: boolean; onReadText: () => void }> = ({
   isAtDesk,
   onReadText,
@@ -82,6 +83,7 @@ const Corner: FC<{ isAtDesk: boolean; onReadText: () => void }> = ({
     )}
     <DogfightKey />
     <SoundKey />
+    <FullscreenKey className="corner-key" />
   </div>
 );
 
@@ -109,6 +111,7 @@ export const Overlay: FC = () => {
       <Place route={route} />
       <StageNote />
       <Streaming />
+      <HomeScreenHint className="screen-hint" />
       <Corner isAtDesk={route.station === "desk"} onReadText={readText} />
     </div>
   );

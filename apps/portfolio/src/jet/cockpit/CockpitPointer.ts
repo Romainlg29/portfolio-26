@@ -1,4 +1,5 @@
 import type { Object3D, PerspectiveCamera } from "three";
+import { TOUCH_DRAG_PIXELS } from "@/access/touches";
 import { useLook } from "@/camera";
 import { CONSOLE_WIDTH, type Region } from "@/consoles/regions";
 import { playCue } from "@/sound/cues";
@@ -20,7 +21,7 @@ import { useCockpit } from "./useCockpit";
 /** The least a target is across, for a mouse and for a finger. */
 const MOUSE_PIXELS = 20;
 const FINGER_PIXELS = 44;
-/** Past this many pixels a press is a drag. */
+/** Past this many pixels a press of a mouse is a drag. */
 const DRAG_PIXELS = 7;
 /** How far the stick, the throttle and a knob are pulled for all they have. */
 const STICK_PIXELS = 130;
@@ -238,7 +239,9 @@ export class CockpitPointer {
     const down = place.y - held.start.y;
 
     if (!held.isDragging) {
-      if (Math.hypot(across, down) < DRAG_PIXELS) return;
+      const least = held.isFinger ? TOUCH_DRAG_PIXELS : DRAG_PIXELS;
+
+      if (Math.hypot(across, down) < least) return;
 
       held.isDragging = true;
       this._canvas.style.cursor = "grabbing";
