@@ -98,7 +98,7 @@ def _all_cells():
         "white": Cell(0.006, 0.006, (("fill", (0.62, 0.62, 0.60)),)),
         "amber": Cell(0.006, 0.006, (("lit", AMBER),)),
         "guard": Cell(*GUARD_CELL, (("guard",),)),
-        "guard_arm": Cell(*GUARD_CELL, (("guard",), ("text", 0.0, 0.0085, "MASTER\nARM", 0.0055))),
+        "guard_arm": Cell(*GUARD_CELL, (("guard",), ("text", 0.0, 0.0085, "MASTER\nARM", 0.0046))),
         "stripes": Cell(0.330, 0.024, (("stripes", 0.020),)),
         "arch": Cell(
             0.128,
