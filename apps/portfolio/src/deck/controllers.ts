@@ -1,41 +1,78 @@
 import { create } from "zustand";
 import type { BoardEntry, BoardKey } from "./board";
 
+/** What the buttons do for a hand that holds the stick, or the throttle. */
+export const FIGHT_HINTS = {
+  right: [
+    { name: "Fire, launch", value: "Trigger" },
+    { name: "Gun, radar, heat", value: "A" },
+    { name: "Watch the missile", value: "A, held" },
+    { name: "Lock what you look at", value: "B" },
+    { name: "Next target", value: "B, held" },
+    { name: "Night, then thermal", value: "Stick, held" },
+  ],
+  left: [
+    { name: "Flares", value: "Trigger" },
+    { name: "Chaff", value: "Held" },
+    { name: "Air brake", value: "X" },
+    { name: "AoA limiter", value: "X, held" },
+    { name: "Radar", value: "Y" },
+    { name: "DAS view", value: "Y, held" },
+  ],
+} as const satisfies Record<"left" | "right", readonly BoardEntry[]>;
+
+/** The parked jet lets nothing go. */
+export const SEAT_HINTS = {
+  right: [
+    { name: "Roll and pitch", value: "Lean" },
+    { name: "Climb out", value: "B" },
+    { name: "Recentre", value: "Stick" },
+  ],
+  left: [
+    { name: "Throttle", value: "Push" },
+    { name: "Pedals", value: "Stick" },
+    { name: "Climb out", value: "Y" },
+  ],
+} as const satisfies Record<"left" | "right", readonly BoardEntry[]>;
+
 /** What a headset's controllers do in a fight, by the kinds the menu has. */
 export const FIGHT_CONTROLLERS = {
   flying: [
-    { name: "Pitch and roll", value: "Right stick" },
+    { name: "Hold the stick", value: "Right grip" },
+    { name: "Hold the throttle", value: "Left grip" },
+    { name: "Fly by thumb", value: "Right stick" },
     { name: "Throttle, rudder", value: "Left stick" },
-    { name: "Hold stick, throttle", value: "Grips squeezed" },
-    { name: "Air brake", value: "Lever back at idle" },
-    { name: "AoA limiter", value: "Left stick pressed" },
+    { name: "Air brake", value: "Left grip + X" },
+    { name: "AoA limiter", value: "The same, held" },
   ],
   fighting: [
-    { name: "Gun", value: "Right trigger" },
-    { name: "Missile", value: "A" },
-    { name: "Lock, or drop it", value: "Left trigger" },
-    { name: "Watch the missile", value: "A, held" },
-    { name: "Put its picture away", value: "Touch it, trigger" },
-    { name: "Other missile", value: "B" },
-    { name: "Flares", value: "X" },
-    { name: "Chaff", value: "X, held" },
-    { name: "Radar", value: "Y, held" },
+    { name: "Fire, launch", value: "Right grip + trigger" },
+    { name: "Gun, radar, heat", value: "Right grip + A" },
+    { name: "Watch the missile", value: "The same, held" },
+    { name: "Lock, or drop it", value: "Right grip + B" },
+    { name: "Next target", value: "The same, held" },
+    { name: "Flares", value: "Left grip + trigger" },
+    { name: "Chaff", value: "The same, held" },
+    { name: "Radar", value: "Left grip + Y" },
   ],
   view: [
-    { name: "Centre the view", value: "Right stick pressed" },
-    { name: "Night, then thermal", value: "The same, held" },
-    { name: "DAS view", value: "B, held" },
+    { name: "Centre the view", value: "Either stick pressed" },
+    { name: "Night, then thermal", value: "Right stick, held" },
     { name: "Helmet symbology", value: "Left stick, held" },
+    { name: "DAS view", value: "Left grip + Y, held" },
   ],
   utility: [
-    { name: "This menu", value: "Y" },
-    { name: "Switch or screen", value: "Touch, trigger" },
-    { name: "Red guard, handle", value: "Left trigger, held" },
+    { name: "This menu", value: "B or Y" },
+    { name: "Switch or screen", value: "Touch it" },
+    { name: "The same, from afar", value: "Point, trigger" },
+    { name: "Knob", value: "Trigger, and turn" },
+    { name: "Eject", value: "Trigger, and pull" },
   ],
 } as const satisfies Record<string, readonly BoardEntry[]>;
 
 const IN_HANGAR: readonly BoardEntry[] = [
-  { name: "Press what you point at", value: "Trigger" },
+  { name: "Press a thing", value: "Touch it" },
+  { name: "The same, from afar", value: "Point, trigger" },
   { name: "Change a store", value: "Its diamond, trigger" },
   { name: "Go back", value: "B or Y" },
   { name: "Stand elsewhere", value: "Stick ahead, let go" },

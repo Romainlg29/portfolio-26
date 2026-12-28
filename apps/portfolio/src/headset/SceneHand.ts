@@ -75,6 +75,11 @@ export class SceneHand {
     this._pointerId = pointerId;
   }
 
+  /** Whether it has hold of a thing that goes along with it, as a slider. */
+  get isHolding(): boolean {
+    return this._isHolding;
+  }
+
   /** @returns How far off what it is on is, or null for nothing */
   reach(raycaster: Raycaster): number | null {
     this._raycaster = raycaster;

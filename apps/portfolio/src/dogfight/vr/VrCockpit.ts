@@ -10,18 +10,19 @@ import type { Pass } from "@/scene/rehearse";
 import { isCalm } from "@/scene/isCalm";
 import type { WornHead } from "../combat/HeadLook";
 import type { Dogfight } from "../combat/Dogfight";
-import { isFlying, useDogfight } from "../combat/useDogfight";
+import { useDogfight } from "../combat/useDogfight";
 import type { HeadUpDisplay } from "../hud/HeadUpDisplay";
 import { seatOffset } from "@/headset/seatPlace";
+import { FIGHT_HINTS } from "@/deck/controllers";
+import { cockpitInReach } from "@/headset/cockpitInReach";
+import { HandPair, type OtherUse } from "@/headset/HandPair";
 import { hasBoard } from "@/jet/cockpit/boardOnScreen";
 import { Blackout } from "./Blackout";
 import { useHelmet } from "../hud/useHelmet";
-import type { SeatHand } from "../seat/SeatHand";
 import { markReversed, reverseDepth, seeAll } from "./eyes";
 import { FrameRate } from "./FrameRate";
 import { NightSight } from "./NightSight";
 import { MissilePicture } from "./MissilePicture";
-import { Pointers } from "./Pointers";
 import { VrHands } from "./VrHands";
 import { useVr } from "./useVr";
 import { VrVisor } from "./VrVisor";
@@ -56,12 +57,12 @@ export class VrCockpit extends Group implements WornHead {
   protected readonly _visor = new VrVisor();
   protected readonly _blackout = new Blackout();
   protected readonly _night = new NightSight();
-  protected readonly _pilotHand: SeatHand;
   protected readonly _picture: MissilePicture;
-  protected readonly _pointers: Pointers;
+  protected readonly _pair: HandPair;
   protected readonly _hands: VrHands;
   protected readonly _letGo: () => void;
   protected _isCentred = false;
+  protected _last = 0;
   /** Whose own command to look ahead is heard */
   protected _heard: XRReferenceSpace | null = null;
 
@@ -76,14 +77,11 @@ export class VrCockpit extends Group implements WornHead {
     this._camera = camera;
     this._dogfight = dogfight;
     this._display = display;
-    this._pilotHand = dogfight.hand;
     this._hands = new VrHands({
-      session,
       combat,
       onCenter: () => this.center(),
       onMenu: () => this._switchMenu(),
       onShowMissile: () => combat.missileWatch.follow(),
-      onTouch: (side, isSure) => this._pointers.press(side, isSure),
     });
     this._letGo = combat.input.add(this._hands);
     this._picture = new MissilePicture({
@@ -93,8 +91,10 @@ export class VrCockpit extends Group implements WornHead {
       camera,
       isCalm: isCalm(),
     });
-    this._pointers = new Pointers(session, this._picture);
-    this._room.add(this._pointers);
+    this._pair = new HandPair({ session, panels: [this._picture] });
+    this._pair.left.hint(FIGHT_HINTS.left);
+    this._pair.right.hint(FIGHT_HINTS.right);
+    this._room.add(this._pair);
     this.add(
       this._room,
       this._night,
@@ -131,11 +131,12 @@ export class VrCockpit extends Group implements WornHead {
       for (const eye of xr.getCamera().cameras) reverseDepth(eye, near, far);
       markReversed(xr.getCamera());
     }
-    this._pointers.track(frame, space);
-    const isMenu = hasBoard();
-
-    this._pointers.reach(isMenu || isFlying() ? this._pilotHand : null, isMenu);
-    this._hands.track(frame, space, time);
+    // The cockpit still is where it was last drawn, and so are the hands in it
+    this._pair.track(frame, space!, this._room.quaternion);
+    this._hands.track(this._pair, time);
+    this._pair.act(this._otherUse, (time - this._last) / 1000);
+    this._pair.faceTo(this._camera);
+    this._last = time;
   }
 
   /** The headset's own button to look ahead moves the room under the seat. */
@@ -200,9 +201,7 @@ export class VrCockpit extends Group implements WornHead {
     this._blackout.dispose();
     this._night.dispose();
     this._picture.dispose();
-    // A session can end with a hand on a switch: nothing stays lit
-    this._pointers.reach(null, false);
-    this._pointers.dispose();
+    this._pair.dispose();
   }
 
   /**
@@ -233,6 +232,11 @@ export class VrCockpit extends Group implements WornHead {
       .applyQuaternion(room.quaternion);
     this._isCentred = true;
   }
+
+  protected readonly _otherUse: OtherUse = ({ side }) =>
+    this._hands.isHolding(side)
+      ? (cockpitInReach()?.grips[side] ?? null)
+      : null;
 
   protected readonly _center = (): void => this.center();
 

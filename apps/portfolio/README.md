@@ -379,7 +379,7 @@ other browser fetches `HangarVisit`, which leads the rest of `src/headset`.
 
 | To                                     | Controllers                                                  |
 | -------------------------------------- | ------------------------------------------------------------ |
-| Press a thing, a link or a switch      | Point either one at it, pull its trigger                     |
+| Press a thing, a link or a switch      | Touch it, or point at it and pull the trigger                |
 | Pull a slider, a handle                | The same, with the trigger held                              |
 | Go back, and from the desk to the page | B or Y, or the plate at the lower left                       |
 | Change what a hardpoint carries        | Its diamond on the jet, then the board                       |
@@ -404,8 +404,8 @@ other browser fetches `HangarVisit`, which leads the rest of `src/headset`.
 - The seat is where a fight has it, and is moved by its wearer (`seatPlace`): by the
   plates here, and by the menu's set-up in a fight. It is kept between visits.
 - `Strides` has them walk about: a ring where a hand points, and then a blink. The
-  grips have the parked jet's stick and throttle as in a fight (`SeatGrips`, and
-  `leanOf` for both), wherever the hands are.
+  grips have the parked jet's stick and throttle as in a fight (`SeatGrips` for both,
+  and `ParkedLevers`), wherever the hands are.
 - The hardpoints' markers are elements of the page, which a headset does not show.
   `HardpointAnchors` gives `useLabels` where they are, `StoreMarks` draws them in the
   scene, all at once, and `StoreBoard` is the choice of what to hang (`storeCells`
@@ -1049,37 +1049,40 @@ down far enough to look at every control: `seatReach.test.ts` does so, on the mo
 In the headset's own browser (`isHeadset`) the menu has "Fly
 in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 
-| To                              | Controllers                                              |
-| ------------------------------- | -------------------------------------------------------- |
-| Pitch and roll                  | Right stick, or squeeze the right grip and lean the hand |
-| Throttle, brake when idle       | Left stick, or squeeze the left grip and push the hand   |
-| Both of these at once           | A gripped hand's thumb still moves its stick or throttle |
-| Rudder                          | Left stick, sideways                                     |
-| Gun                             | Right trigger                                            |
-| Launch                          | A                                                        |
-| Watch your missile              | A, held on; touch its picture to put it away             |
-| Other missile                   | B                                                        |
-| Flares, and chaff               | X; held, chaff too                                       |
-| See through the jet             | B, held                                                  |
-| Night view, then thermal        | Right stick pressed, held                                |
-| Helmet marks                    | Left stick pressed, held                                 |
-| Radar on or silent              | Y, held                                                  |
-| Angle limiter off and on        | Left stick pressed                                       |
-| Sit straight before the display | Right stick pressed                                      |
-| Menu                            | Y, then either hand points and its trigger presses       |
-| The cockpit's switches, screens | Bring a controller to one, and pull its trigger          |
+| To                              | Controllers                                             |
+| ------------------------------- | ------------------------------------------------------- |
+| Hold the stick, and fly by it   | Squeeze the right grip; lean the hand, or move it       |
+| Hold the throttle               | Squeeze the left grip, and push the hand                |
+| Fly by thumb, gripped or not    | Right stick; left stick for throttle, and rudder aside  |
+| Fire what is chosen             | Right grip and trigger                                  |
+| Choose gun, radar or heat       | Right grip and A                                        |
+| Watch your missile              | The same, held; touch its picture to put it away        |
+| Lock what you look at, or drop  | Right grip and B                                        |
+| Next target                     | The same, held                                          |
+| Flares, and chaff               | Left grip and trigger; held, chaff too                  |
+| Air brake, and angle limiter    | Left grip and X; held, the limiter                      |
+| Radar, and see through the jet  | Left grip and Y; held, the view                         |
+| Night view, then thermal        | Right stick pressed, held                               |
+| Helmet marks                    | Left stick pressed, held                                |
+| Sit straight before the display | Either stick pressed                                    |
+| Menu                            | B or Y of a hand that grips nothing                     |
+| The cockpit's switches, screens | Touch them with a finger, or point and pull the trigger |
+| A knob, the handle of the seat  | The trigger held; turn the hand, or pull it up          |
 
+- As on a real stick and throttle, what fights is only there for a hand that holds
+  them. There is one trigger, so `PilotInput.trigger` says what it lets go, and the
+  display marks it. Without a headset each has a key of its own, and it is null.
 - A button that does a second thing when held does its first as it is let go of,
-  but X and A, whose flares and missile cannot wait. The left trigger locks by
-  the helmet, or drops the lock, when its hand is on nothing of the cockpit.
-- A guard, what it covers and the handle of the seat answer only to the left
-  trigger held on them: a shot by the gun's hand can neither eject nor safe the
-  master arm.
-- The rest of the flat page's commands are the cockpit's: the screens' tabs and
-  the radar's range by their tiles, the small screen's pages, the air brake, the
-  master arm and the handle of the seat (pulled twice) by their switches. A hand
-  reaches `Pointers`' ray a quarter of a metre past its controller, and not while
-  it squeezes its grip. A trigger that pressed something fires no shot.
+  but the flares, which cannot wait. A button that was down before the grip was
+  squeezed does nothing: a trigger that pressed a switch fires no shot.
+- The wearer sees gloves (`Glove`, one draw each). One that points has its first
+  finger out, and its end is what touches (`Fingertip`). One that grips sits on the
+  lever itself, at the model's `VR_Grip_*` nodes, wherever the hand really is. While
+  it is looked at, a card over it says what its buttons do (`FIGHT_HINTS`).
+- The hands are the hangar's (`HandPair`, `CockpitHand`, `SeatGrips`), and press what
+  a mouse presses (`cockpitInReach`). Only what a fight's buttons do is here
+  (`VrHands`). What the grips read is turned into the seat first: centred anew, the
+  wearer may face another way than their room does.
 - Three are left out. The head looks round by itself, so there is no key to look
   aside or behind, and none to turn it to the other jet, which would make its
   wearer sick. Nor do the eyes zoom in.
@@ -1116,7 +1119,7 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
   does. For the thermal view what draws the world turns grey by itself (`asWorn`).
 - The menu is on the wide screen in a headset too, written larger (`WORN_ROOM`), with
   the controllers' buttons in place of the keyboard's and without what needs the page.
-  `Pointers` presses its keys from any distance, and the visor is hidden meanwhile.
+  A hand presses its keys from any distance, and the visor is hidden meanwhile.
 - An effect that is laid out on the picture itself, and not in the world, has no
   eye to be laid out for: three then stops with an error. The glare of the flares
   is one, and is left out.
