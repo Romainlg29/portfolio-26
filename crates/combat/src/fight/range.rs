@@ -73,6 +73,7 @@ impl Fight {
             combatant.picture = Picture::default();
         }
         self.combatants[0].lock = 0.0;
+        self.combatants[0].is_helmet_locked = false;
     }
 
     /// A new jet ahead of the pilot's, within the arena.

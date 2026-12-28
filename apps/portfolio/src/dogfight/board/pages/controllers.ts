@@ -16,6 +16,7 @@ const CONTROLLERS: Readonly<Record<Section, readonly BoardEntry[]>> = {
   fighting: [
     { name: "Gun", value: "Right trigger" },
     { name: "Missile", value: "A" },
+    { name: "Lock, or drop it", value: "Left trigger" },
     { name: "Watch the missile", value: "A, held" },
     { name: "Put its picture away", value: "Touch it, trigger" },
     { name: "Other missile", value: "B" },

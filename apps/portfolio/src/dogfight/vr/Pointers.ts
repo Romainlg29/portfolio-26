@@ -188,7 +188,8 @@ export class Pointers extends Group {
     }
     if (!pointer?.reached) return false;
     // What is guarded, and the handle, only by a trigger held on it
-    if (isGuarded(pointer.reached) !== isSure) return false;
+    // A left hand on a guard has not asked for a lock: it may be holding
+    if (isGuarded(pointer.reached) !== isSure) return side === "left";
 
     this._cockpit.pressReached(pointer.reached);
 

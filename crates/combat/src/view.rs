@@ -1,11 +1,11 @@
 //! What one pilot is told of the fight, some twenty times a second. The other jet is
 //! only in it while something aboard sees it.
 use crate::airframe::{Airframe, PARTS, SYSTEMS};
-use crate::fight::{Combatant, Fight, Phase, Side};
+use crate::fight::{Combatant, Fight, LaunchRefusal, LockOn, Phase, Side};
 use crate::jet::{Jet, Surfaces};
 use crate::loadout::{Hardpoint, Load, MissileKind};
 use crate::picture::Picture;
-use crate::sensors::Sight;
+use crate::sensors::{Sight, tuning};
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
@@ -138,9 +138,19 @@ pub struct OwnJet {
     pub weapon: MissileKind,
     /// Its bay stands open, to launch from it
     pub is_bay_open: bool,
-    /// From 0 to 1, from where the missile can go
+    /// How far the lock has come, from 0 to 1. At 1 the missile can be launched: with
+    /// a helmet lock it stays 0 while the missile cannot get there
     #[serde(serialize_with = "rounded")]
     pub lock: f32,
+    /// What is locked or being locked, and by what
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lock_on: Option<LockOn>,
+    /// Why the chosen missile cannot be launched now
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub launch_refusal: Option<LaunchRefusal>,
+    /// The radius of the helmet's circle on the visor, and 0 where there is none
+    #[serde(serialize_with = "rounded")]
+    pub helmet_radians: f32,
     pub is_firing: bool,
     /// The other radar follows it, or a missile's own does
     pub is_tracked: bool,
@@ -219,7 +229,7 @@ impl Fight {
             phase,
             seconds,
             is_fire_held: self.is_fire_held(),
-            you: own_jet(you, self.is_firing(side)),
+            you: self.own_jet(side),
             foe: you.sight.has_range.then(|| SeenJet {
                 motion: (&foe.jet).into(),
                 health: foe.health,
@@ -243,6 +253,20 @@ impl OwnJet {
     }
 }
 
+impl Fight {
+    fn own_jet(&self, side: Side) -> OwnJet {
+        let you = &self.combatants[side as usize];
+
+        OwnJet {
+            lock: self.shown_lock(side),
+            lock_on: you.lock_on(),
+            launch_refusal: self.launch_refusal(side),
+            helmet_radians: tuning::HELMET_REACH_RADIANS,
+            ..own_jet(you, self.is_firing(side))
+        }
+    }
+}
+
 fn own_jet(you: &Combatant, is_firing: bool) -> OwnJet {
     OwnJet {
         motion: (&you.jet).into(),
@@ -261,7 +285,10 @@ fn own_jet(you: &Combatant, is_firing: bool) -> OwnJet {
         stores: you.loadout.stores().clone(),
         weapon: you.weapon,
         is_bay_open: you.is_bay_open(),
-        lock: you.lock,
+        lock: 0.0,
+        lock_on: None,
+        launch_refusal: None,
+        helmet_radians: 0.0,
         is_firing,
         is_tracked: you.picture.is_tracked(),
         seconds_outside: you.seconds_outside,
@@ -323,6 +350,6 @@ mod tests {
         assert_eq!(seen["foe"]["wingStores"], serde_json::json!({}), "its bay is its own affair: {seen}");
         assert_eq!(seen["you"]["isTracked"], true, "both noses point at each other: {seen}");
         assert_eq!(seen["you"]["stores"]["bay-1"], "aam_long_range");
-        assert!(seen.to_string().len() < 1500, "{}", seen.to_string().len());
+        assert!(seen.to_string().len() < 1600, "{}", seen.to_string().len());
     }
 }

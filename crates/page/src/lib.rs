@@ -413,6 +413,16 @@ extern "C" fn switch_radar() {
     with_training(|training| training.fight.switch_radar(Side::One));
 }
 
+/// Presses the helmet lock, looking so along the world's axes, or along the nose for
+/// all zeros.
+#[unsafe(no_mangle)]
+extern "C" fn lock(x: f32, y: f32, z: f32) {
+    let look = [x, y, z];
+    let look = (look != [0.0; 3]).then_some(look);
+
+    with_training(|training| training.fight.helmet_lock(Side::One, look));
+}
+
 #[unsafe(no_mangle)]
 extern "C" fn leave() {
     with_training(|training| training.fight.forfeit(Side::One));
@@ -496,7 +506,7 @@ fn frame_of(recording: &Recording, frame: usize, side: Side) -> Option<Report> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use combat::fight::STEP_SECONDS;
+    use combat::fight::{LockBy, STEP_SECONDS};
 
     /// What the page works out ahead has to be what the fight then says.
     #[test]
@@ -550,6 +560,24 @@ mod tests {
             train(0, 0, 7.0, number);
             with_training(|training| assert_eq!(training.fight.battle(), battle));
         }
+    }
+
+    #[test]
+    fn the_helmet_takes_what_a_training_pilot_looks_at() {
+        train(0, 0, 7.0, 0);
+        be_ready();
+
+        for _ in 0..60 * 5 {
+            step();
+        }
+
+        let view = with_page(|page| page.training.as_mut().unwrap().report().view);
+        let towards = view.foe.expect("in sight at the start").motion.position - view.you.motion.position;
+        lock(towards.x, towards.y, towards.z);
+        step();
+
+        let view = with_page(|page| page.training.as_mut().unwrap().report().view);
+        assert!(view.you.lock_on.is_some_and(|lock| lock.by == LockBy::Helmet));
     }
 
     #[test]

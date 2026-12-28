@@ -4,7 +4,7 @@ use crate::fight::{Combatant, STEP_SECONDS, Side};
 use crate::ground::Ground;
 use crate::loadout::MissileKind;
 use crate::missile::Missile;
-use crate::sensors::{Sight, is_within, sees_missile, tuning};
+use crate::sensors::{LockSensor, Sight, is_within, sees_missile, tuning};
 use crate::view::{round, rounded, rounded_vector};
 use glam::Vec3;
 use libm::{atan2f, roundf};
@@ -148,7 +148,7 @@ pub(crate) fn picture(
     ground: &Ground,
 ) -> Picture {
     let tracks: Vec<Track> = track(side.other() as u32, you, foe).into_iter().collect();
-    let is_locking = you.lock > 0.0;
+    let is_locking = you.lock > 0.0 || you.is_helmet_locked;
     let in_sight: Vec<&Missile> = missiles
         .iter()
         .filter(|missile| missile.by != side)
@@ -186,7 +186,7 @@ fn radar_mode(of: &Combatant) -> RadarMode {
         RadarMode::Broken
     } else if !of.is_radar_on {
         RadarMode::Off
-    } else if of.sight.radar && of.weapon == MissileKind::LongRange && of.lock > 0.0 {
+    } else if of.sight.radar && of.lock_by == LockSensor::Radar && of.lock > 0.0 {
         RadarMode::Track
     } else {
         RadarMode::Search
