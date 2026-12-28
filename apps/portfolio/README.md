@@ -749,7 +749,10 @@ README has the protocol.
   picture is made by the time a fight is found. Then the
   hangar's lights go out (`hangarLight`), and the frame is shown over it once all is
   dark but the screens and there is a picture of the fight. On the way back the lights
-  come on again. The two talk by `deck/protocol.ts` only. A picture out of sight draws nothing. A phone or a
+  come on again. The two talk by `deck/protocol.ts` only. A picture out of sight draws nothing. Nor
+  does one that is being made: `FlightReady` has no frame drawn (`beginDrawing`) until every
+  shader and the first land are there. A frame that waits for a shader holds up the
+  graphics card for the hangar too, and with it whoever has just pressed FIGHT. A phone or a
   headset has no memory for both: it goes to the page itself, and carries what was
   asked for in the address (`?wish=`, with `bvr-` before it for BVR, and before that
   `night-`, `storm-` or `nightStorm-`), once its lights are out as well.
