@@ -239,6 +239,7 @@ export class Dogfight {
           stage: "debrief",
           result: message,
           isPaused: false,
+          isEndSeen: false,
         });
         break;
       case "subscribed":

@@ -8,6 +8,7 @@ import {
   recording,
   useWeightOnWheels,
 } from "../sensors";
+import { hasBoard } from "./boardOnScreen";
 import { answerMissile } from "./defenceSwitches";
 import { readTracks } from "./readTracks";
 import { pageOf } from "./paintWideScreen";
@@ -54,6 +55,8 @@ const play = (wide: Console, page: PageId): (() => void) | undefined => {
   let count = 0;
   const timer = setInterval(() => {
     if (document.hidden || !areScreensLit(useScreenPower.getState())) return;
+    // The page is not there to be seen
+    if (hasBoard()) return;
 
     count += 1;
     // What flies has its own world, and warns of it by itself

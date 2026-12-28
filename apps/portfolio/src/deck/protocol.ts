@@ -1,5 +1,6 @@
 import type { Stage, Wish } from "@/dogfight/combat/useDogfight";
 import type { Refusal } from "@/dogfight/net/messages";
+import type { Board, Heard } from "./board";
 
 /*
  * What the hangar and the dogfight in its frame say to each other. They are two
@@ -9,8 +10,8 @@ import type { Refusal } from "@/dogfight/net/messages";
 
 const MARK = "dogfight-deck";
 
-/** Where the frame stands: out of sight, a menu over the hangar, or all of it. */
-export type FrameView = "rest" | "menu" | "flight";
+/** Where the frame stands: out of sight, or over all of the hangar. */
+export type FrameView = "rest" | "flight";
 
 export type FrameStatus = {
   /** Whether the picture is made: a fight can then be shown at once */
@@ -24,18 +25,23 @@ export type FrameStatus = {
   callsign: string | null;
   /** What is waited for: a page that opens again is to be asked it again */
   wish: Wish | null;
+  /** Its menu, for the screen of the jet in the hangar */
+  board: Board | null;
 };
 
 export type HangarMessage =
   | { type: "view"; view: FrameView }
   | { type: "ask"; wish: Wish }
-  | { type: "cancel" };
+  | { type: "cancel" }
+  /** A key of the menu, by its name */
+  | { type: "press"; id: string }
+  /** What was typed while the menu listens */
+  | ({ type: "heard" } & Heard);
 
 export type FrameMessage =
   /** A page that has just opened, and knows nothing yet */
   | { type: "hello" }
   | { type: "status"; status: FrameStatus }
-  | { type: "leave"; path: string | null }
   | { type: "broke" };
 
 export const post = (

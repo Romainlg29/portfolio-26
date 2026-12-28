@@ -229,12 +229,17 @@ away at 7 g at the launch. A lock says nothing of it: `mostMeters` is only the f
 
 | Missile     | Height, speed     | Flies at it | Runs  | Flies ahead |
 | ----------- | ----------------- | ----------- | ----- | ----------- |
-| Long range  | 12,000 m, 420 m/s | 95 km       | 35 km | 28 km       |
-|             | 9,000 m, 300 m/s  | 72 km       | 28 km | 24 km       |
-|             | 500 m, 250 m/s    | 31 km       | 13 km | 11 km       |
-| Short range | 12,000 m, 420 m/s | 53 km       | 26 km | 19 km       |
-|             | 9,000 m, 300 m/s  | 41 km       | 21 km | 17 km       |
-|             | 500 m, 250 m/s    | 27 km       | 11 km | 8 km        |
+| Long range  | 12,000 m, 420 m/s | 97 km       | 38 km | 31 km       |
+|             | 9,000 m, 300 m/s  | 71 km       | 28 km | 25 km       |
+|             | 500 m, 250 m/s    | 32 km       | 14 km | 11 km       |
+| Short range | 12,000 m, 420 m/s | 54 km       | 27 km | 21 km       |
+|             | 9,000 m, 300 m/s  | 42 km       | 21 km | 18 km       |
+|             | 500 m, 250 m/s    | 28 km       | 11 km | 9 km        |
+
+`reach.rs` finds this out for any two jets, by flying the missile itself from one distance
+after another. The page has it work out the launch zone on the pilot's display, a try a frame
+(`seek_reach`, `advance_reach`), always by the usual arms and never from farther than
+`mostMeters`. So the short range missile's zone is nearly always all of its 5 km.
 
 ## Fire held until the merge
 

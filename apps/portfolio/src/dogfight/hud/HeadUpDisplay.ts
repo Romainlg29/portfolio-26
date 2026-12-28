@@ -10,6 +10,7 @@ import { COLUMN_ROWS, columnEdge, tapeY } from "./layout";
 import { paintCautions } from "./paintCautions";
 import { paintFight } from "./paintFight";
 import { paintFlight } from "./paintFlight";
+import { paintMissileView } from "./paintMissileView";
 import { readSituation } from "./readSituation";
 import { Scope, type Visor } from "./Scope";
 import { Strain } from "./Strain";
@@ -95,6 +96,19 @@ export class HeadUpDisplay {
     }
 
     strain.advance(own, seconds);
+
+    const { watched } = combat.missileWatch;
+
+    if (watched) {
+      paintMissileView(scope, combat, view, {
+        watched,
+        eye: camera.position,
+        isCalm: this._isCalm,
+      });
+
+      return;
+    }
+
     // Before a head it is round, and wider than the visor
     if (!this._worn) strain.paint(scope);
     this._flicker.advance(seconds);
@@ -168,9 +182,7 @@ export class HeadUpDisplay {
   /** Says what the helmet adds to the eyes: the world is not as it seems. */
   protected _paintModes(scope: Scope): void {
     const { isSeeThrough, isNightView } = useHelmet.getState();
-    // A visor worn in a headset has no night view behind it
-    const isNight = isNightView && !this._worn;
-    const modes = [isSeeThrough && "DAS", isNight && "NIGHT"]
+    const modes = [isSeeThrough && "DAS", isNightView && "NIGHT"]
       .filter(Boolean)
       .join("  ");
 

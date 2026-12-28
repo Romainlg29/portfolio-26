@@ -13,7 +13,6 @@ import type { Combat } from "../combat/Combat";
 import { secondsToTurnBack } from "../combat/edge";
 import { cautionsAboard } from "../hud/cautions";
 import { toggleHelmet, useHelmet } from "../hud/useHelmet";
-import { isInVr } from "../vr/useVr";
 import { onCompass, SensorReader } from "./SensorReader";
 
 const NO_ARMS: Arms = {
@@ -107,8 +106,7 @@ export class CombatSeat implements FlyingSeat {
     const combat = this._combat;
 
     if (isHelmetSetting(action)) {
-      // A headset has no night view to show
-      if (action !== "nightView" || !isInVr()) toggleHelmet(action);
+      toggleHelmet(action);
     } else if (action === "fire") combat.input.fireBurst();
     else if (action === "giveUp") combat.giveUp();
     else combat.act(COMBAT_ACTIONS[action]);
@@ -120,7 +118,7 @@ export class CombatSeat implements FlyingSeat {
     return {
       helmetMarks: isMarking,
       seeThrough: isSeeThrough,
-      nightView: isNightView && !isInVr(),
+      nightView: isNightView,
     };
   };
 

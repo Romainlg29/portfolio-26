@@ -260,6 +260,22 @@ export class Scope {
   }
 
   /** Draws lines through points, each `x, y` after the other. */
+  /** Paints with nothing falling on the rectangles, as `x, y, width, height` */
+  outside(
+    rects: readonly (readonly [number, number, number, number])[],
+    paint: () => void,
+  ): void {
+    const { context, width, height } = this;
+
+    context.save();
+    context.beginPath();
+    context.rect(0, 0, width, height);
+    for (const rect of rects) context.rect(...rect);
+    context.clip("evenodd");
+    paint();
+    context.restore();
+  }
+
   line(points: readonly number[], ink: Ink = "green", thickness = 1.5): void {
     const { context } = this;
 

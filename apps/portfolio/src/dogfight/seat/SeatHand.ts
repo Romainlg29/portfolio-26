@@ -1,7 +1,8 @@
 import { TOUCH_DRAG_PIXELS } from "@/access/touches";
 import type { HeadLook } from "../combat/HeadLook";
 import { press, turnTo } from "@/jet/cockpit/actions";
-import type { CockpitAim, Point } from "@/jet/cockpit/CockpitAim";
+import type { Raycaster } from "three";
+import type { CockpitAim, Point, Reached } from "@/jet/cockpit/CockpitAim";
 import type { Control } from "@/jet/cockpit/controls";
 import { dropHandle, pullHandle, takeHandle } from "@/jet/cockpit/ejectPull";
 import type { ScreenPoint } from "@/jet/cockpit/screens";
@@ -81,6 +82,32 @@ export class SeatHand {
       this.drop();
       this._aim = null;
     };
+  }
+
+  /**
+   * What a hand held out in the cockpit is on: a headset's, whose ray is short.
+   * @returns Whether there is something, which is written into `into`
+   * @hot
+   */
+  reachAlong(ray: Raycaster, into: Reached): boolean {
+    if (this._aim?.reachAlong(ray, into) !== true) return false;
+
+    const kind = into.control?.kind;
+
+    // The stick and the lever are held, and a press does nothing to them
+    return kind !== "stick" && kind !== "throttle";
+  }
+
+  /** Lights what such a hand is on, or nothing. */
+  lightReached(found: Reached | null): void {
+    this._aim?.hover(found?.point ?? null);
+    this._aim?.light(found?.control ?? null);
+  }
+
+  /** Presses it: the handle of the seat only twice over, as a key does. */
+  pressReached({ control, point }: Reached): void {
+    if (control) press(control.id);
+    else if (point) this._aim?.pressScreen(point);
   }
 
   /**
@@ -201,6 +228,25 @@ export class SeatHand {
   /** Presses what is under a finger that came and went. */
   tap(place: Point): void {
     if (this.take(place)) this.letGo();
+  }
+
+  /**
+   * Points at a place of a screen, and at none of the controls round it.
+   * @param place Where in the picture, or null for nowhere
+   * @returns Whether there is something to press
+   */
+  pointAt(place: Point | null): boolean {
+    const aim = this._aim;
+
+    return aim?.hover(place && aim.screenPoint(place)) ?? false;
+  }
+
+  /** Presses what a screen has at a place of the picture. */
+  pressAt(place: Point): void {
+    const aim = this._aim;
+    const point = aim?.screenPoint(place);
+
+    if (aim && point && aim.regionAt(point) !== null) aim.pressScreen(point);
   }
 
   /** Sits back from a screen that was brought near. */

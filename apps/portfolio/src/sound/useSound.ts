@@ -37,5 +37,10 @@ export const useSound = create<Sound>()((set, get) => ({
   },
 }));
 
+/** Follows the choice where it is made in the hangar's frame, or round it. */
+export const followSound = ({ key }: StorageEvent): void => {
+  if (key === STORAGE_KEY) useSound.setState({ isOn: readIsOn() });
+};
+
 /** Whether this browser can make any sound of its own. */
 export const canSound = (): boolean => typeof AudioContext !== "undefined";
