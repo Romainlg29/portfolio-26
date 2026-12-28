@@ -30,7 +30,7 @@ describe("what a lock is called", () => {
     const lockOn = { sensor: "infrared", progress: 0.4 } as const;
 
     expect(lockWords(you({ lockOn: { ...lockOn, by: "helmet" } }))).toBe(
-      "IR LOCK",
+      "IR LOCKING",
     );
     expect(
       lockWords(you({ lockOn: { ...lockOn, by: "boresight" } })),

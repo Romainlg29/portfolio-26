@@ -35,7 +35,10 @@ export const lockWords = ({ lockOn }: You): string | null => {
   if (!lockOn) return null;
   if (lockOn.by !== "helmet" && lockOn.progress < 1) return null;
 
-  return lockOn.sensor === "radar" ? "RDR LOCK" : "IR LOCK";
+  const sensor = lockOn.sensor === "radar" ? "RDR" : "IR";
+
+  // Taken by the helmet, a lock still has to build before anything can go
+  return lockOn.progress < 1 ? `${sensor} LOCKING` : `${sensor} LOCK`;
 };
 
 /**
