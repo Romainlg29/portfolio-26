@@ -48,7 +48,7 @@ export const defaultBindings: Bindings = {
   releaseDecoy: ["KeyX"],
   lookAtFoe: ["KeyV"],
   centerLook: ["KeyB"],
-  toggleLimiter: ["KeyG"],
+  toggleLimiter: ["KeyL"],
   openMenu: [],
 };
 
