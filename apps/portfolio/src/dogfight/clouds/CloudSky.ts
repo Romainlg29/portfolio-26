@@ -6,6 +6,7 @@ import type { Node, WebGPURenderer } from "three/webgpu";
 import { SUN_DIRECTION } from "../scene/air";
 import { SeaFrame } from "../scene/seaFrame";
 import { createCloudAir } from "./cloudAir";
+import { CloudProbe } from "./CloudProbe";
 
 const MIDDLE = { longitude: 8.665, latitude: 42.27 };
 
@@ -63,6 +64,7 @@ export class CloudSky {
   protected readonly _camera = new PerspectiveCamera();
   protected readonly _air: Atmosphere;
   protected readonly _leaving: (() => void)[] = [];
+  protected readonly _sun = SUN_DIRECTION.clone();
   protected _isFlat = false;
   protected _untilLook = 0;
   protected _build: Build | null = null;
@@ -76,16 +78,14 @@ export class CloudSky {
   protected _update: ((frame: PluginFrame) => unknown) | null = null;
 
   constructor() {
-    const sun = SUN_DIRECTION.clone();
-
     this._camera.matrixAutoUpdate = false;
     this._camera.matrixWorldAutoUpdate = false;
     // The sun's way, from the arena's axes to the globe's
     this._frame.follow(this._camera.position);
-    sun.transformDirection(
+    this._sun.transformDirection(
       this._fromScene.copy(this._frame.matrixWorld).invert(),
     );
-    this._air = createCloudAir(sun);
+    this._air = createCloudAir(this._sun);
     // Nothing above 'high', which already is more than the jets leave room for
     this._clouds = new Clouds({ ...WEATHER, highestQuality: "high" });
     this._clouds.install(this._createContext());
@@ -107,6 +107,18 @@ export class CloudSky {
       atmosphere: this._air,
       requestFrame: () => {},
     }) as Node<"vec4">;
+  }
+
+  /** What tells of the clouds where the eye is. */
+  createProbe(): CloudProbe {
+    const { altitudeMeters, thicknessMeters } = WEATHER;
+
+    return new CloudProbe(
+      this._clouds,
+      this._camera,
+      this._sun,
+      altitudeMeters + thicknessMeters,
+    );
   }
 
   /**

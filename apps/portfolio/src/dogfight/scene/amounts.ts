@@ -15,6 +15,11 @@ export type Amounts = {
    * through it, it is too much for a phone, where `Effects` has particles
    */
   hasWingVapour: boolean;
+  /**
+   * Whether the canopy's glass can show the sun's glare and a cloud's drops,
+   * for as long as the frames leave room for them (`Extras`)
+   */
+  hasGlassEffects: boolean;
   /** Device pixels a CSS pixel: the sea and the clouds fill all of them */
   maximumPixelRatio: number;
 };
@@ -27,6 +32,7 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     groundPixels: 4,
     smokeEveryMeters: 8,
     hasWingVapour: true,
+    hasGlassEffects: true,
     maximumPixelRatio: 2,
   },
   medium: {
@@ -36,6 +42,7 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     groundPixels: 6,
     smokeEveryMeters: 11,
     hasWingVapour: false,
+    hasGlassEffects: false,
     maximumPixelRatio: 1.5,
   },
   low: {
@@ -45,6 +52,7 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     groundPixels: 10,
     smokeEveryMeters: 15,
     hasWingVapour: false,
+    hasGlassEffects: false,
     maximumPixelRatio: 1.25,
   },
 };

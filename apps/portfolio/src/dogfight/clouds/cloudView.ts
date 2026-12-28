@@ -13,6 +13,7 @@ import {
 } from "three";
 import { positionGeometry, screenUV, texture, vec4 } from "three/tsl";
 import { MeshBasicNodeMaterial, type WebGPURenderer } from "three/webgpu";
+import type { CloudProbe } from "./CloudProbe";
 import { CloudSky } from "./CloudSky";
 
 /** Before all else that is seen through. */
@@ -32,6 +33,7 @@ export class CloudView {
   protected readonly _quad: Mesh<PlaneGeometry, MeshBasicNodeMaterial>;
   protected readonly _size = new Vector2();
   protected readonly _made: { dispose: () => void }[] = [];
+  protected _probe: CloudProbe | null = null;
   protected _isComposed = false;
   protected _kept: WebGPURenderer | null = null;
 
@@ -61,6 +63,18 @@ export class CloudView {
   /** The picture of what is solid: shaders are to be made for it as well. */
   get target(): RenderTarget {
     return this._solid;
+  }
+
+  /** How far off what is solid is, in the frame that is drawn. */
+  get depth(): DepthTexture {
+    return this._solid.depthTexture!;
+  }
+
+  /** Tells of the clouds where the eye is. Made for the first who asks. */
+  get probe(): CloudProbe {
+    this._probe ??= this._sky.createProbe();
+
+    return this._probe;
   }
 
   /** To be in the scene, out of sight but while it draws. */
@@ -105,6 +119,7 @@ export class CloudView {
   }
 
   dispose(): void {
+    this._probe?.dispose();
     this._sky.dispose();
     for (const made of this._made) made.dispose();
     this._solid.dispose();

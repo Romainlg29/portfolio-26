@@ -501,6 +501,7 @@ README has the protocol.
 | `replay`  | The last seconds of a fight, recorded and shown again from outside         |
 | `scene`   | Sky, sea, jets, missiles, and what they leave in the air                   |
 | `clouds`  | earthkit's clouds, drawn without an earthkit globe                         |
+| `glass`   | The sun's glare and a cloud's drops on the canopy                          |
 | `hud`     | The head-up display, and what the load does to the eyes                    |
 | `sound`   | The engines, the air, the gun and the tones                                |
 | `menu`    | The pages laid over it                                                     |
@@ -543,6 +544,13 @@ README has the protocol.
 - Where a device is too slow for clouds with a volume, earthkit gives that up and
   draws a flat layer. `CloudSky` then asks for fewer and thinner ones, which would
   otherwise be a white sheet over the land.
+- The canopy's glass shows the sun's glare (`Glare`) and, in a cloud, drops that
+  run aft and dry (`Drops`). Only the graphics card knows where the clouds are, so
+  `CloudProbe` has it work out a picture of 32 pixels five times a second: whether
+  the eye is in one, and whether one hides the sun.
+- `Extras` says whether there is room for that: only on the high tier, not in VR,
+  once the frames have kept up for a while. It is the first thing to go when they
+  are late, before `PictureScale` draws coarser, and comes back once at most.
 - earthkit puts a tileset on the globe, and `Ground` puts it back about the middle
   of the arena. All tiles share one shader (`GroundMaterial`), which reads the
   picture of the one being drawn. The light and the shadows are the page's own, and
