@@ -1,8 +1,14 @@
 import type { Painter } from "@/consoles";
+import { type Blueprint, paintDrawing } from "../../blueprint";
 import type { EngineSide } from "../../engines";
 import { engineReadings } from "../../engines";
 import { FULL_FUEL_KILOGRAMS, inFuelKilograms } from "../../fuel";
-import { type Assignment, summarize, useLoadout } from "../../hardpoints";
+import {
+  type HardpointId,
+  hardpoints,
+  summarize,
+  useLoadout,
+} from "../../hardpoints";
 import {
   cautionsOf,
   isAuxiliaryRunning,
@@ -17,25 +23,36 @@ import { toggleCanopy } from "../actions";
 import { environmentCautions } from "../environment/environmentLines";
 import type { Page, Tile } from "../tile";
 import { isOn, readPage } from "../useCockpit";
-import { area, JET_OUTLINE, line } from "./pictures/marks";
+import { area, jet } from "./pictures/marks";
 
-/** The jet from above, nose to the left, its wings folded in a little. */
-const JET = { x: 360, y: 123, half: 196, spread: 0.54 } as const;
+/** The jet from above, nose to the right, with the pilot's left at the top. */
+const JET = { x: 360, y: 123, length: 204 } as const;
+const METERS = 17.05;
+const UNITS_PER_METER = JET.length / METERS;
+/** From the model's origin to half way along the jet. */
+const MIDDLE_Z = -0.375;
 const LABEL = { width: 132, height: 26, gap: 5, top: 48 } as const;
 const LEFT = 20;
 const RIGHT = 700 - LABEL.width;
+
+type Place = readonly [x: number, z: number];
 
 type Part = {
   id: string;
   name: string;
   state: string;
   isAwake: boolean;
-  /** Where it is on the jet, from its middle */
-  at: readonly [number, number];
+  /** Where it is on the jet, `x, z` in the model's metres */
+  at: Place;
   activate: () => void;
 };
 
-const engine = (side: EngineSide, y: number): Part => {
+const ENGINE_X: Readonly<Record<EngineSide, number>> = {
+  left: -0.75,
+  right: 0.75,
+};
+
+const engine = (side: EngineSide): Part => {
   const status = readStatus();
 
   return {
@@ -43,7 +60,7 @@ const engine = (side: EngineSide, y: number): Part => {
     name: side === "left" ? "Engine 1" : "Engine 2",
     state: readEngine(status, side),
     isAwake: status.phases[side] === "running",
-    at: [112, y],
+    at: [ENGINE_X[side], 4.6],
     activate: () => readPage("engines"),
   };
 };
@@ -61,7 +78,7 @@ const readAhead = (): readonly Part[] => {
       name: "Battery",
       state: battery ? "On" : "Off",
       isAwake: battery,
-      at: [-74, -8],
+      at: [-0.9, -2.4],
       activate: () => readPage("checklist"),
     },
     {
@@ -69,7 +86,7 @@ const readAhead = (): readonly Part[] => {
       name: "Canopy",
       state: isCanopyOpen ? "Open" : "Shut",
       isAwake: isCanopyOpen,
-      at: [-118, -4],
+      at: [-0.35, -4.4],
       activate: toggleCanopy,
     },
     {
@@ -77,7 +94,7 @@ const readAhead = (): readonly Part[] => {
       name: "Radar",
       state: isMainPowered ? "Standby" : "Off",
       isAwake: isMainPowered,
-      at: [-172, 0],
+      at: [0, -7.7],
       activate: () => readPage("radar"),
     },
     {
@@ -85,7 +102,7 @@ const readAhead = (): readonly Part[] => {
       name: "Oxygen",
       state: hasOxygen ? "Ready" : "Off",
       isAwake: hasOxygen,
-      at: [-98, 9],
+      at: [0.8, -4.6],
       activate: () => readPage("systems"),
     },
     {
@@ -93,7 +110,7 @@ const readAhead = (): readonly Part[] => {
       name: "Weapons",
       state: massKilograms === 0 ? "None" : `${massKilograms} kg`,
       isAwake: massKilograms > 0,
-      at: [-12, 14],
+      at: [0.31, -1.2],
       activate: () => readPage("stores"),
     },
   ];
@@ -108,25 +125,25 @@ const readAstern = (): readonly Part[] => {
       name: "Fuel",
       state: `${inFuelKilograms(FULL_FUEL_KILOGRAMS)} kg`,
       isAwake: true,
-      at: [58, -38],
+      at: [-3.4, 2.6],
       activate: () => readPage("systems"),
     },
-    engine("left", -11),
+    engine("left"),
     {
       id: "part-auxiliary",
       name: "APU",
       state: readAuxiliary(status),
       isAwake: isAuxiliaryRunning(status.power),
-      at: [52, 0],
+      at: [0, 3.7],
       activate: () => readPage("checklist"),
     },
-    engine("right", 11),
+    engine("right"),
     {
       id: "part-gear",
       name: "Gear",
       state: isOnWheels() ? "Down" : "Up",
       isAwake: isOnWheels(),
-      at: [58, 38],
+      at: [1.45, 1.9],
       activate: () => readPage("systems"),
     },
   ];
@@ -161,18 +178,24 @@ const partTile =
     activate,
   });
 
+/** Where a place of the jet is on the screen. */
+const placeOf = ([x, z]: Place): { x: number; y: number } => ({
+  x: JET.x - (z - MIDDLE_Z) * UNITS_PER_METER,
+  y: JET.y + x * UNITS_PER_METER,
+});
+
 /** From a label's edge to its part, flat and then straight there. */
 const paintLeader = (
   painter: Painter,
-  { at: [x, y], isAwake }: Part,
-  { row, isAhead }: { row: number; isAhead: boolean },
+  { at, isAwake }: Part,
+  { row, isAstern }: { row: number; isAstern: boolean },
 ): void => {
-  const edge = isAhead ? LEFT + LABEL.width : RIGHT;
+  const edge = isAstern ? LEFT + LABEL.width : RIGHT;
   const from = rowY(row) + LABEL.height / 2;
-  const to = { x: JET.x + x, y: JET.y + y };
+  const to = placeOf(at);
 
   painter.stroke(
-    [edge, from, edge + (isAhead ? 10 : -10), from, to.x, to.y],
+    [edge, from, edge + (isAstern ? 10 : -10), from, to.x, to.y],
     isAwake ? "dim" : "line",
   );
   painter.fillBox(
@@ -181,95 +204,110 @@ const paintLeader = (
   );
 };
 
-const paintSkin = (painter: Painter): void => {
-  const trace = (path: CanvasRenderingContext2D): void => {
-    for (const [across, along] of [...JET_OUTLINE, JET_OUTLINE[0]!]) {
-      path.lineTo(
-        JET.x + along * JET.half,
-        JET.y + across * JET.half * JET.spread,
-      );
-    }
-  };
+/** Its shape, and over that every line of the model itself. */
+const paintSkin = (painter: Painter, blueprint: Blueprint | null): void => {
+  const { context } = painter;
 
-  area(painter, "faint", trace);
-  line(painter, { shade: "body", thickness: 1.2 }, trace);
+  jet(painter, { ...JET, degrees: 90, shade: "faint" });
+  if (!blueprint) return;
+
+  context.save();
+  context.translate(JET.x, JET.y);
+  context.rotate(Math.PI / 2);
+  paintDrawing(painter, blueprint, { x: 0, y: 0 }, JET.length);
+  context.restore();
 };
 
-type Block = readonly [x: number, y: number, width: number, height: number];
+/** What is inside the jet, as a box: its middle, its width and its length. */
+type Block = { at: Place; width: number; length: number };
 
-/** A box inside the jet, from its middle. */
 const paintBlock = (
   painter: Painter,
-  [x, y, width, height]: Block,
+  { at, width, length }: Block,
   isAwake: boolean,
 ): void => {
-  const box = { x: JET.x + x, y: JET.y + y, width, height };
+  const middle = placeOf(at);
+  const across = length * UNITS_PER_METER;
+  const down = width * UNITS_PER_METER;
+  const box = {
+    x: middle.x - across / 2,
+    y: middle.y - down / 2,
+    width: across,
+    height: down,
+  };
 
-  painter.fillBox(box, isAwake ? "line" : "screen");
+  painter.fillBox(box, isAwake ? "body" : "screen");
   painter.outline(box, isAwake ? "bright" : "dim");
 };
 
-const NOZZLE = { x: 150, length: 28 } as const;
+const NOZZLE = { z: 7.2, halfWidth: 0.4, flameMeters: 2.6 } as const;
 
-/** An engine with its stages, and its fire as hot as it is. */
+/** An engine, bright as it turns, and its fire as long as it pushes. */
 const paintEngine = (painter: Painter, side: EngineSide): void => {
-  const y = side === "left" ? -11 : 11;
+  const x = ENGINE_X[side];
   const { coreShare, throttle } = engineReadings[side];
   const isTurned = coreShare > 0.01;
 
-  paintBlock(painter, [80, y - 7, 70, 14], isTurned);
-  for (let stage = 1; stage < 8; stage += 1) {
-    const x = JET.x + 80 + stage * 7;
-
-    painter.stroke(
-      [x, JET.y + y - 7, x, JET.y + y + 7],
-      isTurned ? "body" : "dim",
-    );
-  }
+  paintBlock(painter, { at: [x, 4.6], width: 0.9, length: 3.2 }, isTurned);
   if (!isTurned) return;
 
-  const length = NOZZLE.length * (0.3 * coreShare + 0.7 * throttle);
+  const { z, halfWidth, flameMeters } = NOZZLE;
+  const reach = flameMeters * (0.25 * coreShare + 0.75 * throttle);
+  const corners = [
+    placeOf([x - halfWidth, z]),
+    placeOf([x, z + reach]),
+    placeOf([x + halfWidth, z]),
+  ];
 
   area(painter, "threat", (path) => {
-    path.moveTo(JET.x + NOZZLE.x, JET.y + y - 5);
-    path.lineTo(JET.x + NOZZLE.x + length, JET.y + y);
-    path.lineTo(JET.x + NOZZLE.x, JET.y + y + 5);
+    for (const corner of corners) path.lineTo(corner.x, corner.y);
   });
 };
 
-/** Both sides of the bay, a mark for each that carries something. */
-const paintBay = (painter: Painter, assignment: Assignment): void => {
-  for (const [index, id] of (
-    ["bay-1", "bay-2", "bay-3", "bay-4", "bay-5", "bay-6"] as const
-  ).entries()) {
-    const across = 1 - (index % 3);
+/** Where each store hangs on the model. */
+const STORES_AT: Readonly<Record<HardpointId, Place>> = {
+  "bay-1": [0.36, -1.95],
+  "bay-2": [0, -2.05],
+  "bay-3": [-0.36, -1.95],
+  "bay-4": [0.36, 1.05],
+  "bay-5": [0, 0.95],
+  "bay-6": [-0.36, 1.05],
+  "left-wing-1": [-2.6, 1.2],
+  "left-wing-2": [-4.1, 2.7],
+  "right-wing-1": [2.6, 1.2],
+  "right-wing-2": [4.1, 2.7],
+};
 
-    paintBlock(
-      painter,
-      [index < 3 ? -44 : -10, across * 11 - 4, 30, 8],
-      assignment[id] !== undefined,
-    );
+const paintStoresAboard = (painter: Painter): void => {
+  const { assignment } = useLoadout.getState();
+
+  for (const { id } of hardpoints) {
+    if (assignment[id] === undefined) continue;
+
+    const { x, y } = placeOf(STORES_AT[id]);
+
+    painter.stroke([x - 16, y, x + 14, y], "bright", 2.2);
   }
 };
 
 const paintInside = (painter: Painter): void => {
-  const { battery, isPowered, isMainPowered } = usePower.getState();
+  const { battery, isMainPowered } = usePower.getState();
   const { power } = readStatus();
-  const { assignment } = useLoadout.getState();
 
-  // The line that all of it hangs on
-  painter.stroke(
-    [JET.x - 172, JET.y, JET.x + 80, JET.y],
-    isPowered ? "bright" : "dim",
-    1.6,
+  paintBlock(
+    painter,
+    { at: [0, -7.7], width: 0.5, length: 0.4 },
+    isMainPowered,
   );
-  painter.ring({ x: JET.x - 118, y: JET.y }, 7, "body");
-  paintBlock(painter, [-176, -4, 8, 8], isMainPowered);
-  paintBlock(painter, [-86, -8, 24, 16], battery);
-  paintBay(painter, assignment);
-  paintBlock(painter, [42, -7, 20, 14], isAuxiliaryRunning(power));
+  paintBlock(painter, { at: [-0.9, -2.4], width: 0.5, length: 0.9 }, battery);
+  paintBlock(
+    painter,
+    { at: [0, 3.7], width: 0.5, length: 0.9 },
+    isAuxiliaryRunning(power),
+  );
   paintEngine(painter, "left");
   paintEngine(painter, "right");
+  paintStoresAboard(painter);
 };
 
 const CAUTION = { x: 700, y: 211 } as const;
@@ -290,20 +328,20 @@ const paintCaution = (painter: Painter): void => {
 };
 
 /** The whole jet, seen through: what is awake in it, and what is not. */
-export const overviewPage: Page = {
+export const overviewPage = (blueprint: Blueprint | null): Page => ({
   tiles: () => [
-    ...readAhead().map(partTile(LEFT)),
-    ...readAstern().map(partTile(RIGHT)),
+    ...readAstern().map(partTile(LEFT)),
+    ...readAhead().map(partTile(RIGHT)),
   ],
   paint: (painter) => {
-    paintSkin(painter);
+    paintSkin(painter, blueprint);
     paintInside(painter);
     paintCaution(painter);
-    for (const [row, part] of readAhead().entries()) {
-      paintLeader(painter, part, { row, isAhead: true });
-    }
     for (const [row, part] of readAstern().entries()) {
-      paintLeader(painter, part, { row, isAhead: false });
+      paintLeader(painter, part, { row, isAstern: true });
+    }
+    for (const [row, part] of readAhead().entries()) {
+      paintLeader(painter, part, { row, isAstern: false });
     }
   },
-};
+});
