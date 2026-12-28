@@ -22,6 +22,7 @@ import { SeatHand } from "../seat/SeatHand";
 import { holdSeatKey, isSeatKey, pressSeatKey } from "../seat/seatKeys";
 import { Combat } from "./Combat";
 import { fallenOf } from "./fallenOf";
+import { RoomClock } from "./RoomClock";
 import { isFlying, useDogfight, type Wish } from "./useDogfight";
 
 /** The Escape that frees the mouse can still arrive after that. */
@@ -67,6 +68,7 @@ export class Dogfight {
   protected readonly _training: TrainingLine;
   protected readonly _listening = new AbortController();
   protected readonly _stopWatching: () => void;
+  protected readonly _roomClock = new RoomClock();
   protected _loadout = readLoadout();
   protected _mouseLostAt = -Infinity;
 
@@ -179,6 +181,7 @@ export class Dogfight {
     this.mouse.dispose();
     this._input.dispose();
     this._server?.close();
+    this._roomClock.stop();
     this._training.close();
     this._listening.abort();
     this.film.close();
@@ -245,6 +248,7 @@ export class Dogfight {
         void this.notices.greet(message.pushKey);
         void this.flights.sendPending();
       }
+      if (message.type === "room") this._roomClock.follow(message);
       hearLobby(message);
 
       return;
