@@ -241,9 +241,8 @@ describe("the questions on the way to a fight", () => {
     const wishes = wishesFrom("home");
 
     // Two battles against five and three drills, each under four skies, two
-    // ranked battles, whose sky is drawn, a friend's code, the rooms, and
-    // the lessons of the one chapter that is open at first, the next of which has a key
-    // of its own as well
+    // ranked ones, a friend's code, the rooms, and the five lessons that are
+    // open at first. The next of them has a key of its own as well
     expect(new Set(wishes).size).toBe(61);
     expect(wishes).toHaveLength(62);
     expect(wishes).not.toContain("null");

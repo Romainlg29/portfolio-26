@@ -16,34 +16,45 @@ type Control = {
   commands: readonly Command[];
   /** Its name on the page of a headset's controllers */
   worn: WornName;
+  /** Which way that hand goes with it */
+  motion?: string;
   /** What a thumb finds it by */
   touch: string;
 };
 
 /** What a lesson can ask a hand for. */
 const controls = {
-  pull: { commands: ["pitchUp"], worn: "Pitch and roll", touch: "stick back" },
+  pull: {
+    commands: ["pitchUp"],
+    worn: "Hold the stick",
+    motion: "back",
+    touch: "stick back",
+  },
   push: {
     commands: ["pitchDown"],
-    worn: "Pitch and roll",
+    worn: "Hold the stick",
+    motion: "ahead",
     touch: "stick ahead",
   },
   roll: {
     commands: ["rollLeft", "rollRight"],
-    worn: "Pitch and roll",
+    worn: "Hold the stick",
+    motion: "aside",
     touch: "stick aside",
   },
   faster: {
     commands: ["throttleUp"],
-    worn: "Throttle, rudder",
+    worn: "Hold the throttle",
+    motion: "ahead",
     touch: "throttle up",
   },
   slower: {
     commands: ["throttleDown"],
-    worn: "Throttle, rudder",
+    worn: "Hold the throttle",
+    motion: "back",
     touch: "throttle down",
   },
-  gun: { commands: ["fire"], worn: "Gun", touch: "GUN" },
+  gun: { commands: ["fire"], worn: "Fire, launch", touch: "GUN" },
 } as const satisfies Readonly<Record<string, Control>>;
 
 export type ControlName = keyof typeof controls;
@@ -70,13 +81,27 @@ const nameOnKeyboard = (command: Command): string => {
   return press === undefined ? "no key yet" : nameOfCode(press, readLayout());
 };
 
+const SAME = "The same";
+
+/** On a headset's controllers. "The same, held" is held of the entry before. */
+const nameWorn = (name: WornName): string => {
+  const place = wornNames.findIndex((entry) => entry.name === name);
+  const { value } = wornNames[place]!;
+
+  return value.startsWith(SAME)
+    ? value.replace(SAME, wornNames[place - 1]!.value)
+    : value;
+};
+
 /** What does it on a device: the visitor's own keys, where they changed them. */
 export const nameControl = (name: ControlName, device: Device): string => {
-  const { commands, worn, touch }: Control = controls[name];
+  const { commands, worn, motion, touch }: Control = controls[name];
 
   if (device === "touch") return touch;
   if (device === "headset") {
-    return wornNames.find((entry) => entry.name === worn)!.value;
+    const press = nameWorn(worn);
+
+    return motion === undefined ? press : `${press} ${motion}`;
   }
 
   const names = commands.map((command) =>
