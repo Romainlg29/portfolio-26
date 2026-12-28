@@ -74,6 +74,7 @@ const server = (id: number, endedAt: number) => ({
   mode: "ranked" as const,
   side: "two" as const,
   opponent: "Falcon",
+  players: [],
   score: "lost" as const,
   ending: "shotDown",
   seconds: 90,

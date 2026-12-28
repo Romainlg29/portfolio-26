@@ -620,6 +620,16 @@ async fn friends_fight_bots_together_in_a_private_room() {
     }
     host.say(json!({ "type": "leave" })).await;
     host.hear("ended").await;
+
+    // Each finds it among their flights, to be seen again
+    for (pilot, side) in [(host.id, "one"), (guest.id, "two")] {
+        let flight = server.flights_of(pilot).await[0].clone();
+        assert_eq!((&flight["mode"], &flight["side"]), (&json!("room"), &json!(side)));
+        assert_eq!((&flight["score"], &flight["opponent"]), (&json!("lost"), &json!("3 others")));
+        assert_eq!(flight["players"].as_array().unwrap().len(), 4);
+        let bytes = server.ask(&format!("GET /v1/flights/{}", flight["id"]), "", b"").await.1;
+        assert_eq!(Recording::read(&bytes).unwrap().header.teams.len(), 4);
+    }
 }
 
 #[tokio::test]

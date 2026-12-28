@@ -1,10 +1,11 @@
-import type { ShownJet } from "../combat/ShownFight";
+import { SEATS, seatAt } from "../combat/seats";
+import { ShownJet } from "../combat/ShownFight";
 import type { Rules } from "../flight/Rules";
 import {
   type FightEvent,
+  recordedFrame,
   type Side,
   type Sky,
-  trainingReport,
   type View,
 } from "../net/messages";
 import { createMissile, RecordedFrame } from "./Recording";
@@ -26,6 +27,8 @@ type Seen = Pick<
   | "isFiring"
   | "isBayOpen"
 >;
+
+type Turns = ReturnType<typeof recordedFrame.parse>["turns"];
 
 const writeJet = (
   jet: ShownJet,
@@ -52,22 +55,27 @@ export class FlightFrame extends RecordedFrame {
   sky: Sky = "day";
   windSeed: number | null = null;
   events: readonly FightEvent[] = [];
-  /** Those of the missiles that the visitor launched */
-  readonly ownMissiles = new Set<number>();
-  end: ReturnType<typeof trainingReport.parse>["end"] = null;
+  readonly jet3 = new ShownJet();
+  readonly jet4 = new ShownJet();
+  readonly jet5 = new ShownJet();
+  readonly jet6 = new ShownJet();
+  readonly jet7 = new ShownJet();
+  readonly jet8 = new ShownJet();
+  end: ReturnType<typeof recordedFrame.parse>["end"] = null;
 
   /**
    * Takes in a frame of the open recording.
    * @returns Whether there is such a frame
    */
   read(rules: Rules, index: number, side: Side): boolean {
-    const { success, data } = trainingReport.safeParse(
+    const { success, data } = recordedFrame.safeParse(
       rules.showFrame(index, side),
     );
 
     if (!success) return false;
 
-    const { you, foe, missiles, step, sky, windSeed } = data.view;
+    const { you, foe, others, fallen, missiles, step, sky, windSeed } =
+      data.view;
 
     this.step = step;
     this.sky = sky;
@@ -75,46 +83,40 @@ export class FlightFrame extends RecordedFrame {
     this.seconds = step / STEPS_PER_SECOND;
     this.events = data.events;
     this.end = data.end;
+    for (const who of SEATS) this[who].isSeen = false;
     writeJet(this.own, you, you.stores);
-    this.own.loadFactor = you.loadFactor;
-    this.foe.isSeen = false;
-    this.own.rates.fromArray(you.rates);
-    if (foe) {
-      writeJet(this.foe, foe, foe.wingStores);
-      this._takeFoeLoad(rules, index, side);
+    this.own.isSeen = fallen === null;
+    if (foe) writeJet(this.foe, foe, foe.wingStores);
+    for (const { id, ...jet } of others) {
+      writeJet(this[seatAt(id, side)], jet, jet.wingStores);
     }
+    this._takeTurns(data.turns, side);
     this._takeMissiles(missiles);
 
     return true;
   }
 
-  /** One side is not told how hard and how fast the other turns: the other is. */
-  protected _takeFoeLoad(rules: Rules, index: number, side: Side): void {
-    const { success, data } = trainingReport.safeParse(
-      rules.showFrame(index, side === "one" ? "two" : "one"),
-    );
+  /** One side is not told how hard and how fast the others turn: this is. */
+  protected _takeTurns(turns: Turns, side: Side): void {
+    for (const [place, { rates, loadFactor }] of turns.entries()) {
+      const jet = this[seatAt(place, side)];
 
-    if (!success) return;
-
-    this.foe.rates.fromArray(data.view.you.rates);
-    this.foe.loadFactor = data.view.you.loadFactor;
+      jet.rates.fromArray(rates);
+      jet.loadFactor = loadFactor;
+    }
   }
 
   protected _takeMissiles(missiles: View["missiles"]): void {
     this.count = missiles.length;
-    this.ownMissiles.clear();
-    for (const [
-      index,
-      { id, kind, isBurning, isYours, ...missile },
-    ] of missiles.entries()) {
+    for (const [index, seen] of missiles.entries()) {
+      const { id, kind, isBurning, position, velocity } = seen;
       const kept = (this.missiles[index] ??= createMissile());
 
-      if (isYours) this.ownMissiles.add(id);
       kept.id = id;
       kept.kind = kind;
       kept.isBurning = isBurning;
-      kept.position.fromArray(missile.position);
-      kept.velocity.fromArray(missile.velocity);
+      kept.position.fromArray(position);
+      kept.velocity.fromArray(velocity);
     }
   }
 }

@@ -6,11 +6,7 @@ import {
   ReplayedFight,
   type ReplayListener,
 } from "./ReplayedFight";
-
-/** Slower round the moment itself. */
-const SLOW_FROM_SECONDS = -0.9;
-const SLOW_UNTIL_SECONDS = 0.7;
-const SLOW_PACE = 0.35;
+import { paceRound } from "./slowMotion";
 
 /** Shows the end of a fight again, from what was recorded. */
 export class Replay extends ReplayedFight {
@@ -59,9 +55,7 @@ export class Replay extends ReplayedFight {
    * @hot
    */
   advance(seconds: number): number {
-    const now = this.secondsFromEnd;
-    const isSlow = now > SLOW_FROM_SECONDS && now < SLOW_UNTIL_SECONDS;
-    const passed = seconds * (isSlow ? SLOW_PACE : 1);
+    const passed = seconds * paceRound(this.secondsFromEnd);
 
     this._seconds += passed;
     if (this._hasEnded) this._flyOn(passed);
@@ -76,6 +70,7 @@ export class Replay extends ReplayedFight {
     this._event = 0;
     this._hasEnded = false;
     this._missiles.clear();
+    this._bodies.clear();
     this._listener.onCut();
   }
 

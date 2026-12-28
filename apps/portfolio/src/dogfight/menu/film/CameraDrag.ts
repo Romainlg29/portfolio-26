@@ -1,4 +1,4 @@
-import type { FlightReplay } from "../replay/FlightReplay";
+import type { FlightReplay } from "../../replay/FlightReplay";
 
 /** A press that moves by less is no drag. */
 const HOLDS_PIXELS = 4;
@@ -7,16 +7,24 @@ const ZOOM_A_PIXEL = 0.0015;
 const PINCH_TIMES = 6;
 const PIXELS_A_LINE = 16;
 
+/** @param isTouch Whether it was by a finger, and not by a mouse */
+type OnPress = (isTouch: boolean) => void;
 type Place = { x: number; y: number };
 
 /** Takes a replay's camera by the mouse, by fingers or by a trackpad. */
 export class CameraDrag {
   protected readonly _film: Pick<FlightReplay, "turn" | "zoom">;
   protected readonly _pointers = new Map<number, Place>();
+  protected readonly _onPress: OnPress;
   protected _isDragging = false;
 
-  constructor(film: Pick<FlightReplay, "turn" | "zoom">) {
+  /** @param onPress Is told of a press that was no drag */
+  constructor(
+    film: Pick<FlightReplay, "turn" | "zoom">,
+    onPress: OnPress = () => {},
+  ) {
     this._film = film;
+    this._onPress = onPress;
   }
 
   /**
@@ -42,7 +50,16 @@ export class CameraDrag {
         this.move(pointerId, { x: clientX, y: clientY }),
       { signal },
     );
-    element.addEventListener("pointerup", letGo, { signal });
+    element.addEventListener(
+      "pointerup",
+      (event) => {
+        const isPress = !this._isDragging && this._pointers.size === 1;
+
+        letGo(event);
+        if (isPress) this._onPress(event.pointerType === "touch");
+      },
+      { signal },
+    );
     element.addEventListener("pointercancel", letGo, { signal });
     element.addEventListener(
       "wheel",

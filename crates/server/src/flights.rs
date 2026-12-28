@@ -3,7 +3,7 @@
 use crate::protocol::Mode;
 use crate::rating::Score;
 use crate::records::{PilotId, Records, RecordsError, name, seen_by, unix_seconds};
-use combat::fight::Ending;
+use combat::fight::{Ending, Side};
 use rusqlite::{Transaction, params};
 use serde::Serialize;
 use std::fs;
@@ -20,9 +20,11 @@ const MOST_UPLOADED: i64 = 5_000_000_000;
 /// What is known of a flight beside its recording.
 pub struct Flown {
     pub mode: Mode,
-    /// None for a bot
+    /// None for a bot, and among many
     pub pilots: [Option<PilotId>; 2],
     pub callsigns: [String; 2],
+    /// Among many everybody who was there, by the number of their side. Else nobody
+    pub fliers: Vec<Flier>,
     /// How it went for the first of the two
     pub score: Score,
     /// None for a fight that was cut short
@@ -32,14 +34,27 @@ pub struct Flown {
     pub is_uploaded: bool,
 }
 
+/// One of those in a flight of many.
+pub struct Flier {
+    /// None for a bot
+    pub pilot: Option<PilotId>,
+    pub callsign: String,
+    pub score: Score,
+    /// How it ended for this one, or none if the fight was cut short before
+    pub ending: Option<Ending>,
+}
+
 /// A flight as one of its pilots remembers it.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PastFlight {
     pub id: FlightId,
     pub mode: String,
-    pub side: &'static str,
+    pub side: String,
+    /// Among many, how many they were
     pub opponent: String,
+    /// Among many the callsigns of all, by the number of their side. Else empty
+    pub players: Vec<String>,
     pub score: String,
     pub ending: Option<String>,
     pub seconds: u32,
@@ -112,6 +127,7 @@ impl Records {
         }
 
         let id = insert(&transaction, flown, bytes)?;
+        insert_fliers(&transaction, id, &flown.fliers)?;
         fs::rename(draft, self.flight_path(id))?;
         transaction.commit()?;
 
@@ -127,25 +143,40 @@ impl Records {
         self.ask(move |connection| {
             let question = "
                 SELECT id, mode, iif(one = ?1, two_callsign, one_callsign), score, ending, seconds, ended_at,
-                one IS ?1 FROM flights WHERE one = ?1 OR two = ?1 ORDER BY id DESC LIMIT ?2";
-
-            connection
+                one IS ?1, NULL FROM flights WHERE one = ?1 OR two = ?1
+                UNION ALL
+                SELECT flights.id, mode, '', fliers.score, fliers.ending, seconds, ended_at,
+                TRUE, fliers.place FROM fliers JOIN flights ON flights.id = flight WHERE pilot = ?1
+                ORDER BY 1 DESC LIMIT ?2";
+            let mut flights: Vec<PastFlight> = connection
                 .prepare_cached(question)?
                 .query_map(params![pilot, MOST_LISTED], |row| {
-                    let is_first = row.get(7)?;
+                    let is_first: bool = row.get(7)?;
+                    let place = row.get::<_, Option<u8>>(8)?.unwrap_or(u8::from(!is_first));
 
                     Ok(PastFlight {
                         id: row.get(0)?,
                         mode: row.get(1)?,
-                        side: if is_first { "one" } else { "two" },
+                        side: Side::ALL.get(usize::from(place)).map(name).unwrap_or_default(),
                         opponent: row.get(2)?,
+                        players: Vec::new(),
                         score: seen_by(is_first, row.get(3)?),
                         ending: row.get(4)?,
                         seconds: row.get(5)?,
                         ended_at: row.get(6)?,
                     })
                 })?
-                .collect()
+                .collect::<Result<_, _>>()?;
+
+            for flight in flights.iter_mut().filter(|flight| flight.opponent.is_empty()) {
+                flight.players = connection
+                    .prepare_cached("SELECT callsign FROM fliers WHERE flight = ?1 ORDER BY place")?
+                    .query_map([flight.id], |row| row.get(0))?
+                    .collect::<Result<_, _>>()?;
+                flight.opponent = others_of(flight);
+            }
+
+            Ok(flights)
         })
         .await
     }
@@ -169,6 +200,16 @@ impl Records {
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
             Err(error) => Err(error.into()),
         }
+    }
+}
+
+/// Whom it was against, in a flight of many.
+fn others_of(PastFlight { side, players, .. }: &PastFlight) -> String {
+    let mut others = players.iter().zip(Side::ALL).filter(|(_, other)| name(other) != *side);
+
+    match (others.next(), others.count()) {
+        (Some((only, _)), 0) => only.clone(),
+        (_, more) => format!("{} others", more + 1),
     }
 }
 
@@ -208,6 +249,18 @@ fn insert(transaction: &Transaction, flown: &Flown, bytes: i64) -> rusqlite::Res
     )
 }
 
+fn insert_fliers(transaction: &Transaction, id: FlightId, fliers: &[Flier]) -> rusqlite::Result<()> {
+    for (place, flier) in (0u8..).zip(fliers) {
+        transaction.execute(
+            "INSERT INTO fliers (flight, place, pilot, callsign, score, ending)
+            VALUES (?1, ?2, (SELECT id FROM pilots WHERE id = ?3), ?4, ?5, ?6)",
+            params![id, place, flier.pilot, flier.callsign, name(flier.score), flier.ending.map(name)],
+        )?;
+    }
+
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -221,6 +274,7 @@ mod tests {
             callsigns: pilots.map(|pilot| pilot.map_or("Simulator".into(), |pilot| pilot.callsign.clone())),
             score: Score::Won,
             ending: Some(Ending::ShotDown),
+            fliers: Vec::new(),
             seconds: 61,
             is_uploaded: false,
         }
@@ -245,8 +299,8 @@ mod tests {
 
         let [of_one, of_two] =
             [records.flights_of(one.id).await.unwrap(), records.flights_of(two.id).await.unwrap()];
-        assert_eq!((of_one[0].id, of_one[0].side, of_one[0].score.as_str()), (id, "one", "won"));
-        assert_eq!((of_two[0].id, of_two[0].side, of_two[0].score.as_str()), (id, "two", "lost"));
+        assert_eq!((of_one[0].id, of_one[0].side.as_str(), of_one[0].score.as_str()), (id, "one", "won"));
+        assert_eq!((of_two[0].id, of_two[0].side.as_str(), of_two[0].score.as_str()), (id, "two", "lost"));
         assert_eq!((&of_one[0].opponent, &of_two[0].opponent), (&two.callsign, &one.callsign));
         assert_eq!((of_one[0].mode.as_str(), of_one[0].ending.as_deref()), ("friendly", Some("shotDown")));
 
@@ -268,6 +322,42 @@ mod tests {
         records.keep_flight(&flown([Some(&one), None]), b"late").unwrap();
         fs::remove_dir_all(records.flights()).unwrap();
         assert!(records.open_flight(id).await.unwrap().is_none(), "its file is gone");
+    }
+
+    #[tokio::test]
+    async fn a_flight_of_many_is_kept_for_each_who_was_there() {
+        let records = Records::in_memory();
+        let (one, _) = records.enlist().await.unwrap();
+        let (three, _) = records.enlist().await.unwrap();
+        let flier = |pilot: Option<&Pilot>, callsign: &str, score, ending| Flier {
+            pilot: pilot.map(|pilot| pilot.id),
+            callsign: callsign.into(),
+            score,
+            ending,
+        };
+        let of_many = Flown {
+            mode: Mode::Room,
+            fliers: vec![
+                flier(Some(&one), "Lynx", Score::Lost, Some(Ending::Crashed)),
+                flier(None, "Ace 1", Score::Lost, Some(Ending::ShotDown)),
+                flier(Some(&three), "Heron", Score::Won, Some(Ending::ShotDown)),
+            ],
+            ..flown([None, None])
+        };
+        let before = records.keep_flight(&flown([Some(&one), None]), b"flown").unwrap();
+        let id = records.keep_flight(&of_many, b"flown").unwrap();
+
+        let of_one = records.flights_of(one.id).await.unwrap();
+        assert_eq!(of_one.iter().map(|flight| flight.id).collect::<Vec<_>>(), [id, before]);
+        assert_eq!((of_one[0].side.as_str(), of_one[0].score.as_str()), ("one", "lost"));
+        assert_eq!((of_one[0].mode.as_str(), of_one[0].ending.as_deref()), ("room", Some("crashed")));
+        assert_eq!(of_one[0].players, ["Lynx", "Ace 1", "Heron"]);
+        assert_eq!(of_one[0].opponent, "2 others");
+        assert!(of_one[1].players.is_empty(), "one between two has none");
+
+        let of_three = records.flights_of(three.id).await.unwrap();
+        assert_eq!((of_three[0].side.as_str(), of_three[0].score.as_str()), ("three", "won"));
+        fs::remove_dir_all(records.flights()).unwrap();
     }
 
     #[tokio::test]

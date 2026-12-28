@@ -10,7 +10,7 @@ import type { Rules } from "../flight/Rules";
 import { isStormy } from "../sky/airOf";
 import { Skies } from "../sky/Skies";
 import type { Theatre } from "../replay/Theatre";
-import { useHelmet } from "../hud/useHelmet";
+import { isNightShown, isThermalShown } from "../replay/shownViews";
 import type { Ground } from "../ground";
 import { isInVr, useVr } from "../vr/useVr";
 import { amounts } from "./amounts";
@@ -100,11 +100,10 @@ export const followSurroundings = (
   const renderer = state.renderer as WebGPURenderer;
   const { position: eye } = theatre.shown.own;
   const isWorn = isInVr();
-  const { isNightView, isThermalView } = useHelmet.getState();
 
   clouds.sky.showSky(theatre.sky);
   skies.follow(theatre, seconds);
-  showSight(isNightView, isThermalView, isWorn);
+  showSight(isNightShown(), isThermalShown(), isWorn);
   dome.follow(camera);
   ground.alsoShow(useVr.getState().picture);
   ground.follow(eye, camera, renderer);

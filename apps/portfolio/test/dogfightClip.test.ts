@@ -7,7 +7,12 @@ import {
   cropOf,
   pixelRatioFor,
 } from "@/dogfight/clips/clipPicture";
-import { paceAt, planClip } from "@/dogfight/clips/planClip";
+import {
+  LONGEST_CLIP_SECONDS,
+  paceAt,
+  planClip,
+  planSection,
+} from "@/dogfight/clips/planClip";
 import { NO_CLIP, useClip } from "@/dogfight/clips/useClip";
 import type { FlownFlight } from "@/dogfight/flights/flight";
 import { Rules } from "@/dogfight/flight/Rules";
@@ -120,7 +125,7 @@ const createStudio = () => {
   const film = new FlightReplay(createRules());
   const studio = new ClipStudio(film);
 
-  film.open(flown.file, { side: "one", opponent: "Drone" });
+  film.open(flown.file, { side: "one", opponent: "Drone", players: [] });
   useFlightReplay.setState({ isPlaying: false });
 
   /** Draws as the page does, until the clip is made or so many frames are. */
@@ -176,6 +181,20 @@ describe("what a clip shows", () => {
     expect(fromSeconds).toBeGreaterThanOrEqual(0);
     expect(untilSeconds).toBeLessThanOrEqual(30);
     expect(untilSeconds - fromSeconds).toBeCloseTo(10);
+  });
+
+  it("is the part that the visitor marked, as far as a clip can be", () => {
+    const marked = { fromSeconds: 20, untilSeconds: 32 };
+
+    expect(planSection(marked, [10, 30])).toEqual({
+      ...marked,
+      killSeconds: 30,
+    });
+    expect(planSection({ fromSeconds: 20, untilSeconds: 500 }, [300])).toEqual({
+      fromSeconds: 20,
+      untilSeconds: 20 + LONGEST_CLIP_SECONDS,
+      killSeconds: null,
+    });
   });
 
   it("is slower only round a kill", () => {
@@ -326,7 +345,7 @@ describe("the sound of a clip", () => {
     const sound = new ClipSound(film);
 
     sound.follow();
-    sound.tell({ type: "targetDowned" }, 2);
+    sound.tell({ type: "targetDowned" }, 2, () => "foe");
 
     expect(sound.frames).toHaveLength(1);
     expect(sound.cues).toContainEqual({ name: "boom", at: 2, share: 1 });

@@ -86,5 +86,7 @@ export type ShownFight = {
 const NOBODY: ShownJet = new ShownJet();
 
 /** @hot */
-export const jetOf = (fight: ShownFight, who: Who): ShownJet =>
-  fight[who] ?? NOBODY;
+export const jetOf = (
+  fight: Readonly<Partial<Record<Who, ShownJet>>>,
+  who: Who,
+): ShownJet => fight[who] ?? NOBODY;

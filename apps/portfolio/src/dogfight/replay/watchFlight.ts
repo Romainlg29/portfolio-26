@@ -1,3 +1,4 @@
+import { isCalm } from "@/scene/isCalm";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
 import type { ListedFlight } from "../flights/flight";
@@ -20,6 +21,8 @@ export const watchFlight = async (
 
     if (!isWanted()) return;
     if (film.open(file, flight)) {
+      // One that goes from place to place is no rest for the eyes
+      film.film(isCalm() ? "chase" : "auto");
       useFlightReplay.setState({ watched: key });
 
       return;

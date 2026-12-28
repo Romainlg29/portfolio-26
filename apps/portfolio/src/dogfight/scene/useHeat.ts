@@ -2,7 +2,7 @@ import { useInstance } from "@aeronautic/core/react";
 import { useFrame } from "@react-three/fiber";
 import { type RefObject, useEffect, useRef } from "react";
 import type { Group } from "three";
-import { useHelmet } from "../hud/useHelmet";
+import { isThermalShown } from "../replay/shownViews";
 import { AFTER_JETS } from "./frames";
 import { HeatMaterial, wearHeat } from "./heat";
 
@@ -29,13 +29,13 @@ export const useHeat = (
 
   useFrame(() => {
     const { current } = jet;
-    const { isThermalView } = useHelmet.getState();
+    const isThermal = isThermalShown();
 
     if (!current) return;
-    if (isThermalView) material.follow(current, readThrottle());
-    if (isThermalView === (putBack.current !== null)) return;
+    if (isThermal) material.follow(current, readThrottle());
+    if (isThermal === (putBack.current !== null)) return;
 
     putBack.current?.();
-    putBack.current = isThermalView ? wearHeat(current, material) : null;
+    putBack.current = isThermal ? wearHeat(current, material) : null;
   }, AFTER_JETS);
 };

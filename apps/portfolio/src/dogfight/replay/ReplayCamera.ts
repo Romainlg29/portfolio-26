@@ -1,8 +1,14 @@
 import { type PerspectiveCamera, Vector3 } from "three";
 import type { GroundHeight } from "../combat/wreckOf";
-import type { ShownJet } from "../combat/ShownFight";
+import type { ShownFight, ShownJet } from "../combat/ShownFight";
 import { type ChasedMissile, MissileCamera } from "../scene/MissileCamera";
+import { AboveRig } from "./cameras/AboveRig";
+import { FlybyRig } from "./cameras/FlybyRig";
+import { FreeRig } from "./cameras/FreeRig";
+import { MountedRig, NOSE, TAIL } from "./cameras/MountedRig";
+import type { Rig } from "./cameras/Rig";
 import type { Orbit } from "./Orbit";
+import type { Angle } from "./useFlightReplay";
 
 /** Of the picture's height, on a wide screen and on an upright one. */
 const WIDE_DEGREES = 40;
@@ -34,6 +40,17 @@ const target = new Vector3();
 export type Subject = Pick<ShownJet, "position" | "velocity" | "isSeen"> & {
   /** Beside a jet's, for the camera to be as much nearer */
   readonly size?: number;
+  /** Of a missile only its way is known */
+  readonly attitude?: ShownJet["attitude"];
+};
+
+/** The angles that have a camera of their own. */
+export type RigAngle = Exclude<Angle, "chase" | "cinematic" | "orbit">;
+
+/** What there is to film for one of those. */
+export type Staged = ShownFight & {
+  readonly rigAngle: RigAngle | null;
+  readonly subject: Subject;
 };
 
 /** What there is to film. */
@@ -53,6 +70,10 @@ export type Filmed = {
   /** The visitor's hand, and whether it has the camera */
   readonly orbit?: Orbit;
   readonly isOrbiting?: boolean;
+  /** For a camera of its own, in place of all the others */
+  readonly staged?: Staged | null;
+  /** How much nearer the lens brings all */
+  readonly lens?: number;
 };
 
 const degreesOf = (aspect: number): number =>
@@ -66,18 +87,59 @@ export class ReplayCamera {
   protected readonly _ahead = new Vector3();
   protected readonly _groundHeight: GroundHeight;
   protected readonly _missileCamera: MissileCamera;
+  protected readonly _mounted = {
+    tail: new MountedRig(TAIL),
+    nose: new MountedRig(NOSE),
+  };
+  protected readonly _above = new AboveRig();
+  protected readonly _free: FreeRig;
+  protected readonly _rigs: Readonly<Record<RigAngle, Rig>>;
   protected _isNew = true;
 
   /** @param groundHeight Metres over the sea, at x and z */
   constructor(groundHeight: GroundHeight) {
     this._groundHeight = groundHeight;
     this._missileCamera = new MissileCamera(groundHeight);
+    this._free = new FreeRig(groundHeight);
+    this._rigs = {
+      ...this._mounted,
+      flyby: new FlybyRig(groundHeight),
+      above: this._above,
+      free: this._free,
+    };
+  }
+
+  /** Flies the free camera, each way from -1 to 1. */
+  get flown(): Pick<FreeRig, "fly"> {
+    return this._free;
+  }
+
+  /**
+   * Turns one that a hand does not have go round what it films.
+   * @returns Whether it is one of those
+   */
+  turn(angle: Angle, rightPixels: number, downPixels: number): boolean {
+    const rig = this._handled(angle);
+
+    rig?.turn(rightPixels, downPixels);
+
+    return rig !== null;
+  }
+
+  /** @returns Whether it is one that has a zoom of its own */
+  zoom(angle: Angle, times: number): boolean {
+    const rig = angle === "above" ? this._above : this._handled(angle);
+
+    rig?.zoom(times);
+
+    return rig !== null;
   }
 
   /** Cuts to the start of the next showing. */
   cut(): void {
     this._isNew = true;
     this._missileCamera.cut();
+    for (const rig of Object.values(this._rigs)) rig.cut();
   }
 
   /**
@@ -98,6 +160,7 @@ export class ReplayCamera {
 
   /** Gives the camera back as it was. */
   leave(camera: PerspectiveCamera): void {
+    camera.zoom = 1;
     camera.clearViewOffset();
   }
 
@@ -117,7 +180,9 @@ export class ReplayCamera {
     const subject =
       filmed.chased ?? (isChasing ? filmed.shooter : filmed.victim);
 
+    this._focus(camera, filmed.lens ?? 1);
     this._follow(filmed, seconds);
+    if (this._placeRig(camera, filmed, seconds, handSeconds)) return;
     if (orbit && isOrbiting) {
       this._goRound(subject, orbit, handSeconds);
     } else if (chasedMissile) {
@@ -143,6 +208,42 @@ export class ReplayCamera {
     if (!isOrbiting) {
       orbit?.takeFrom(this._handOver(camera, subject, own.position));
     }
+  }
+
+  /**
+   * Films by a camera of its own, where the angle has one.
+   * @hot
+   */
+  protected _placeRig(
+    camera: PerspectiveCamera,
+    { staged, orbit, own }: Filmed,
+    seconds: number,
+    handSeconds: number,
+  ): boolean {
+    const angle = staged?.rigAngle ?? null;
+
+    if (!staged || angle === null) return false;
+
+    this._rigs[angle].place(camera, staged, seconds, handSeconds);
+    camera.updateMatrixWorld();
+    orbit?.takeFrom(this._handOver(camera, staged.subject, own.position));
+
+    return true;
+  }
+
+  /** The camera whose head a hand turns, if this one has a head. */
+  protected _handled(angle: Angle): MountedRig | FreeRig | null {
+    if (angle === "tail" || angle === "nose") return this._mounted[angle];
+
+    return angle === "free" ? this._free : null;
+  }
+
+  /** @hot */
+  protected _focus(camera: PerspectiveCamera, lens: number): void {
+    if (camera.zoom === lens) return;
+
+    camera.zoom = lens;
+    camera.updateProjectionMatrix();
   }
 
   protected _isChasing({ chased, shooter, secondsFromEnd }: Filmed): boolean {

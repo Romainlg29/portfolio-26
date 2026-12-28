@@ -1,9 +1,13 @@
+@import "./menu/film/film.css";
+
 :root {
   --bright: #f1f3f5;
   --body: #b3b7bc;
   --dim: #83888e;
   --line: #43484d;
   --screen: rgb(5 6 7 / 88%);
+  --own: #9dffb0;
+  --friend: #7cc8ff;
   --threat: #ff5230;
 
   color: var(--body);
@@ -258,167 +262,6 @@ a {
   text-shadow: 0 0 6px #000;
 }
 
-/* The picture of a flight that is shown again, which a hand can turn */
-.film-stage,
-.film-stage > div {
-  position: fixed;
-  z-index: 1;
-  inset: 0;
-  overflow: hidden;
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.film-stage > div:active {
-  cursor: grabbing;
-}
-
-/* A name over what it names, and how far off that is */
-.film-label {
-  position: absolute;
-  z-index: 2;
-  top: -44px;
-  left: -60px;
-  width: 120px;
-  height: 40px;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  color: var(--bright);
-  background: none;
-  font: inherit;
-  font-size: 13px;
-  line-height: 18px;
-  text-overflow: ellipsis;
-  text-shadow:
-    0 0 3px #000,
-    0 0 6px #000;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-/* Under it, for a jet beside it to keep its own name */
-.film-label[data-missile] {
-  top: 6px;
-}
-
-.film-label[hidden] {
-  display: none;
-}
-
-.film-label::after {
-  content: attr(data-range);
-  display: block;
-  font-variant-numeric: tabular-nums;
-}
-
-.film-label:hover {
-  text-decoration: underline;
-}
-
-/* A whole flight again, with its controls under the picture */
-.film {
-  position: fixed;
-  z-index: 2;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  padding: 16px max(28px, env(safe-area-inset-right))
-    max(16px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left));
-  background: var(--screen);
-}
-
-.film h1 {
-  overflow: hidden;
-  margin: 0;
-  color: var(--bright);
-  font-size: 1rem;
-  font-weight: 400;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.film-bar {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-
-.film-bar div {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-}
-
-.film-bar input {
-  display: block;
-  width: 100%;
-  height: 44px;
-  margin: 0;
-  accent-color: var(--bright);
-  cursor: pointer;
-}
-
-/* The bar's knob stops half of itself before either end */
-.film-bar svg {
-  position: absolute;
-  top: 4px;
-  left: 8px;
-  width: calc(100% - 16px);
-  height: 8px;
-  pointer-events: none;
-}
-
-.film-bar path {
-  fill: none;
-  stroke: var(--dim);
-  stroke-width: 2px;
-  vector-effect: non-scaling-stroke;
-}
-
-.film-bar .hits {
-  stroke: var(--threat);
-}
-
-.film-keys,
-.film-keys [role="group"] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 18px;
-}
-
-.film-keys [role="group"] {
-  flex-wrap: nowrap;
-  gap: 0;
-  min-width: 0;
-}
-
-.film-keys .key {
-  overflow: hidden;
-  min-width: 0;
-  padding-inline: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.film-keys .key.main {
-  min-width: 86px;
-}
-
-.film-keys [aria-pressed="true"] {
-  border-color: var(--bright);
-  color: #050607;
-  background: var(--bright);
-}
-
-.film-close {
-  margin-left: auto;
-}
-
 /* A clip of a replay: how far it is, then the video itself */
 .clip {
   position: fixed;
@@ -477,21 +320,6 @@ a {
 
 .clip progress::-moz-progress-bar {
   background: var(--bright);
-}
-
-/* On a phone the picture needs the height more than the keys do */
-@media (max-width: 600px) {
-  .film-keys {
-    gap: 8px 12px;
-  }
-
-  .film-keys .key {
-    padding-inline: 9px;
-  }
-
-  .film-keys .key.main {
-    min-width: 70px;
-  }
 }
 
 /* Under the thumbs, only on a screen that is touched */
