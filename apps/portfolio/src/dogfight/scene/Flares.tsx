@@ -8,6 +8,7 @@ import { useFrame } from "@react-three/fiber";
 import { type FC, useEffect, useRef } from "react";
 import type { Group } from "three";
 import { useQuality } from "@/quality";
+import { isHeadset } from "@/quality/isHeadset";
 import type { Combat } from "../combat/Combat";
 import type { Theatre } from "../replay/Theatre";
 import { isInVr } from "../vr/useVr";
@@ -46,12 +47,14 @@ const QUALITY = {
 
 /**
  * The glare reads what is before it, for which each frame's depth is copied:
- * too much for one that is not there. It is laid out for one eye, so in a
- * headset the other would see it beside its flare.
+ * too much for one that is not there. A headset has no such copy, by which it
+ * would shine through the cockpit. And in VR it is laid out for one eye: the other
+ * would see it beside its flare.
  * @hot
  */
 const showGlare = ({ glare, state }: CountermeasuresHandle): void => {
-  glare.visible = !isInVr() && state.burning + state.pending > 0;
+  glare.visible =
+    !isInVr() && !isHeadset() && state.burning + state.pending > 0;
 };
 
 type FlaresProps = {

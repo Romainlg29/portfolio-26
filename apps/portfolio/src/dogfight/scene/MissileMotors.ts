@@ -5,6 +5,7 @@ import type { QualityTier } from "@/quality";
 import type { ShownFight } from "../combat/ShownFight";
 import { LENGTH_METERS, MOST_MISSILES, RADIUS_METERS } from "./MissileBodies";
 import { MotorGlints } from "./MotorGlints";
+import { testFlames } from "./testFlames";
 
 /** Under full daylight a flame has to hold its own. */
 const EXPOSURE = 10;
@@ -48,6 +49,7 @@ export class MissileMotors extends Group {
   follow({ missiles, own }: ShownFight, pace: number): void {
     let count = 0;
 
+    testFlames(this._batch);
     this._batch.timeScale = pace;
     for (const { follower, isBurning } of missiles.values()) {
       if (count === MOST_MISSILES) break;

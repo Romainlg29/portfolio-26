@@ -1,5 +1,6 @@
 import { enableBackgroundCompilation } from "@earthkit/globe/rendering";
 import {
+  AlwaysDepth,
   DepthTexture,
   FloatType,
   HalfFloatType,
@@ -70,7 +71,9 @@ export class CloudView {
 
     const material = new MeshBasicNodeMaterial({
       transparent: true,
-      depthTest: false,
+      // Never hidden. Without a test WebGL would not keep its depth either, and
+      // what is seen through would be over the cockpit
+      depthFunc: AlwaysDepth,
       fog: false,
     });
 
