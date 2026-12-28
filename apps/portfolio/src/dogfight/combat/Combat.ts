@@ -1,4 +1,4 @@
-import { Vector3 } from "three";
+import { Vector3, Vector4 } from "three";
 import { type Ahead, Follower } from "../flight/Follower";
 import { OwnJet, STEP_SECONDS } from "../flight/OwnJet";
 import type { Rules } from "../flight/Rules";
@@ -27,6 +27,10 @@ export type FlyingMissile = {
   /** Whether it leaves smoke */
   isBurning: boolean;
 };
+
+/** The other one's surfaces are told of twenty times a second, and move on between. */
+const SURFACES_SECONDS = 0.05;
+const seenSurfaces = new Vector4();
 
 const WHO = ["own", "foe"] as const;
 
@@ -167,6 +171,10 @@ export class Combat {
     } else if (action === "centerLook") {
       this.head.isOnFoe = false;
       this.head.center();
+    } else if (action === "toggleLimiter") {
+      const { controls } = this.input;
+
+      controls.isLimiterOff = !controls.isLimiterOff;
     } else {
       this._line.send({ type: action });
     }
@@ -203,6 +211,7 @@ export class Combat {
       seconds,
     );
     this._present();
+    this._moveSurfaces(seconds);
   }
 
   /**
@@ -243,6 +252,19 @@ export class Combat {
     shownFoe.throttle = view.foe.throttle;
     shownFoe.isBayOpen = view.foe.isBayOpen;
     shownFoe.wingStores = view.foe.wingStores;
+  }
+
+  /** @hot */
+  protected _moveSurfaces(seconds: number): void {
+    const { view, own, shown } = this;
+
+    shown.own.surfaces.copy(own.surfaces);
+    if (!view?.foe) return;
+
+    shown.foe.surfaces.lerp(
+      seenSurfaces.fromArray(view.foe.surfaces),
+      1 - Math.exp(-seconds / SURFACES_SECONDS),
+    );
   }
 
   /** @hot */

@@ -40,7 +40,7 @@ const DAMAGES: Readonly<Record<Part, string>> = {
 const FULL_HEALTH = 100;
 const CRITICAL_HEALTH = 40;
 
-const MOST_SECONDS_OUTSIDE = 10;
+const MOST_SECONDS_OUTSIDE = 30;
 const BLINKS_A_SECOND = 3;
 
 const spot: Spot = { x: 0, y: 0, isAhead: false };

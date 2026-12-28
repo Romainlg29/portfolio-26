@@ -1,4 +1,4 @@
-import { Quaternion, Vector3 } from "three";
+import { Quaternion, Vector3, Vector4 } from "three";
 import type { SeenJet } from "../net/messages";
 import { type Airframe, WHOLE } from "./parts";
 
@@ -9,6 +9,8 @@ export class ShownJet {
   readonly position = new Vector3();
   readonly attitude = new Quaternion();
   readonly velocity = new Vector3();
+  /** Elevons as they pitch and as they roll, split rudders, air brake */
+  readonly surfaces = new Vector4();
   throttle = 0;
   loadFactor = 1;
   health = 100;
@@ -23,6 +25,7 @@ export class ShownJet {
     this.position.copy(jet.position);
     this.attitude.copy(jet.attitude);
     this.velocity.copy(jet.velocity);
+    this.surfaces.copy(jet.surfaces);
     this.throttle = jet.throttle;
     this.loadFactor = jet.loadFactor;
     this.health = jet.health;
@@ -48,6 +51,7 @@ export class ShownJet {
     this.position.lerp(after.position, share);
     this.attitude.slerp(after.attitude, share);
     this.velocity.lerp(after.velocity, share);
+    this.surfaces.lerp(after.surfaces, share);
   }
 }
 

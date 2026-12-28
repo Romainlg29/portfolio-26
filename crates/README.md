@@ -31,10 +31,22 @@ evenly, and lets go of some when too many wait.
 
 ## The flight
 
-A jet of the class of a Rafale: 9 g, a fly-by-wire computer that never lets it stall,
-thrust and drag with height and Mach number. `flies_like_its_class` in `jet.rs` holds
-its speed, turn and climb to published figures. What it leaves out: fuel, wind, and what
-the load factor does to a pilot, which is for the page to show from `loadFactor`.
+A jet of the class of a Rafale: 9 g, thrust and drag with height and Mach number.
+`flies_like_its_class` in `jet.rs` holds its speed, turn and climb to published figures.
+What it leaves out: wind, and what the load factor does to a pilot, which is for the page
+to show from `loadFactor`.
+
+- **Moments:** the jet is a stiff body. The computer never turns it by itself: it moves the
+  elevons, the split rudders and the nozzles, and what those can do depends on the air.
+  Slow or high up they have little to push on, and the nozzles do most of it.
+- **The computer** keeps the wing under its stall and the load under 9 g. `isLimiterOff`
+  lets the nose go past that, for a cobra or a turn on the nozzles. The wing then stalls,
+  and the speed is gone. The load is still held.
+- **Fuel:** 3,000 kg, which are part of its mass. Reheat takes some three times as much as
+  full dry thrust, and an empty jet glides.
+- **Height:** there is no ceiling. The air of `air.rs` thins out, and with it lift, thrust
+  and grip, until the jet falls back.
+- **The arena's edge:** whoever leaves it has 30 s to turn back.
 
 Ranges of radar and missiles are far shorter than real ones, as the arena is 12 km in
 radius.
@@ -124,16 +136,16 @@ start and kept in `pilots.db`. A page that finds another key subscribes anew.
 
 JSON over `/v1/play`. `protocol.rs` is the truth of it.
 
-| The page says                                                           | What for                                                                    |
-| ----------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `hello { token }`                                                       | First, with `null` for somebody new                                         |
-| `queue`, `host`, `train { skill }`, `join { code }`, each `{ loadout }` | `skill` is `rookie`, `veteran` or `ace`.                                    |
-| `cancel`                                                                | Neither waits nor hosts any more                                            |
-| `ready`                                                                 | It can show the fight, which begins 4 s after both can                      |
-| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring }`   | One for each step that the page flies, sixty a second                       |
-| `switchWeapon`, `launch`, `releaseDecoy`, `leave`, `rename`             |                                                                             |
-| `subscribe { endpoint, frequency }`, `unsubscribe { endpoint }`         | Notices, at that address of a push service, `eachTime`, `hourly` or `daily` |
-| `here`                                                                  | Once a minute, if there is nothing else, or it is cut off                   |
+| The page says                                                                       | What for                                                                    |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `hello { token }`                                                                   | First, with `null` for somebody new                                         |
+| `queue`, `host`, `train { skill }`, `join { code }`, each `{ loadout }`             | `skill` is `rookie`, `veteran` or `ace`.                                    |
+| `cancel`                                                                            | Neither waits nor hosts any more                                            |
+| `ready`                                                                             | It can show the fight, which begins 4 s after both can                      |
+| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring, isLimiterOff }` | One for each step that the page flies, sixty a second                       |
+| `switchWeapon`, `launch`, `releaseDecoy`, `leave`, `rename`                         |                                                                             |
+| `subscribe { endpoint, frequency }`, `unsubscribe { endpoint }`                     | Notices, at that address of a push service, `eachTime`, `hourly` or `daily` |
+| `here`                                                                              | Once a minute, if there is nothing else, or it is cut off                   |
 
 `loadout` is `{ assignment, arePylonsFitted }` as the site saves it in `jet-loadout`;
 without one the jet has the `air` preset. The controls are `PilotInput` of
@@ -155,7 +167,9 @@ to 1.1. They are analogue, so a keyboard has to move them over some tenths of a 
 The world is three.js's: metres, y up, a jet along its own -z, attitudes as x, y, z, w.
 
 Both jets have an `airframe` in the view: how whole the left wing, the right wing, the left
-engine, the right engine and the nose are, from 1 to 0.
+engine, the right engine and the nose are, from 1 to 0. Both have `surfaces`: elevons as
+they pitch and as they roll, split rudders and air brake, each a share of its travel. One's
+own has `fuelKilograms` too.
 
 Without a socket: `/v1/status`, `/v1/leaderboard?limit=`, `/v1/pilots/{id}`, `/health`.
 

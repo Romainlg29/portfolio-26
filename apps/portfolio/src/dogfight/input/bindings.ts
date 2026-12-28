@@ -14,6 +14,7 @@ export const commands = [
   "releaseDecoy",
   "lookAtFoe",
   "centerLook",
+  "toggleLimiter",
   "openMenu",
 ] as const;
 
@@ -47,6 +48,7 @@ export const defaultBindings: Bindings = {
   releaseDecoy: ["KeyX"],
   lookAtFoe: ["KeyV"],
   centerLook: ["KeyB"],
+  toggleLimiter: ["KeyG"],
   openMenu: [],
 };
 

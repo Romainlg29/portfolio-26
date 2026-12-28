@@ -4,6 +4,8 @@ import type { Scope, Spot } from "./Scope";
 
 const KNOTS = 1.943_84;
 const FEET = 3.280_84;
+/** Two minutes of dry thrust and little more: time to end it. */
+const LOW_FUEL_KILOGRAMS = 500;
 /** The air of `crates/combat/src/air.rs`. */
 const TROPOPAUSE_METERS = 11_000;
 
@@ -166,6 +168,18 @@ const paintNumbers = (scope: Scope, { own, input }: Combat): void => {
     x: column,
     y: scope.rowY(4),
   });
+  scope.text(
+    `FUEL ${Math.round(own.fuelKilograms / 10) * 10}`,
+    { x: column, y: scope.rowY(5) },
+    { ink: own.fuelKilograms < LOW_FUEL_KILOGRAMS ? "threat" : "green" },
+  );
+  if (input.controls.isLimiterOff) {
+    scope.text(
+      "LIMITER OFF",
+      { x: column, y: scope.rowY(6) },
+      { ink: "threat" },
+    );
+  }
   scope.text(
     headingDegrees(),
     { x: middleX, y: 46 * scale },

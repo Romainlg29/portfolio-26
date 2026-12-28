@@ -17,6 +17,8 @@ use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+/// Which rules these are.
+pub const RULES: &str = env!("RULES");
 const MARK: &[u8; 6] = b"FLIGHT";
 const VERSION: u8 = 1;
 /// So fifteen a second.
@@ -28,6 +30,8 @@ const MOST_FRAMES: u32 = 20 * 60 * 15;
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Header {
+    /// The `RULES` it was flown by. By others it cannot be flown again
+    pub rules: String,
     /// As text, since a page's numbers cannot hold it
     #[serde(with = "as_text")]
     pub seed: u64,
@@ -163,6 +167,7 @@ impl Recorder {
     ) -> Self {
         Self {
             header: Header {
+                rules: RULES.into(),
                 seed,
                 loadouts,
                 is_fire_held,
@@ -280,10 +285,10 @@ pub(crate) fn numbers_of(
         .enumerate()
         .filter(|(_, hardpoint)| combatant.loadout.stores().contains_key(hardpoint))
         .fold(0, |stores, (index, _)| stores | 1 << index);
-    let flags = i32::from(is_firing) * IS_FIRING
-        | i32::from(combatant.is_bay_open()) * IS_BAY_OPEN
-        | i32::from(combatant.weapon == MissileKind::ShortRange) * HAS_SHORT_RANGE_CHOSEN
-        | i32::from(is_there) * IS_THERE;
+    let flags = (i32::from(is_firing) * IS_FIRING)
+        | (i32::from(combatant.is_bay_open()) * IS_BAY_OPEN)
+        | (i32::from(combatant.weapon == MissileKind::ShortRange) * HAS_SHORT_RANGE_CHOSEN)
+        | (i32::from(is_there) * IS_THERE);
     let values = jet
         .position
         .to_array()
