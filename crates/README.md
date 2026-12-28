@@ -49,11 +49,12 @@ their `stamina`, and the page darkens the sight by it.
 - **The computer** keeps the wing under its stall and the load under 9 g. `isLimiterOff`
   lets the nose go past that, for a cobra or a turn on the nozzles. The wing then stalls,
   and the speed is gone. The load is still held, to 13 g instead of 9.
-- **The pilot:** has a `stamina` from 1 to 0. Six g cost nothing. Nine drain all of it in
-  some twelve seconds and thirteen in two, and pushing past -1.5 g does too. Under 0.35 the
-  pilot can pull less and less, down to 5.5 g. Level flight brings all of it back in fifteen
-  seconds. Bots grow tired by the same rule, ease off before they are spent, and never
-  switch the limiter off.
+- **The pilot:** has a `stamina` from 1 to 0. Five g cost nothing. More drains it, the
+  faster the more, and pushing past -1.5 g does too. As it runs low the pilot can pull less
+  and less, down to some 6 g. Who still pulls at 0 faints: for 2.5 seconds it is below 0,
+  nobody holds the stick or the trigger, and then they wake with 0.15. Level flight brings
+  all of it back in twenty seconds. Bots tire by the same rule, pull less the less they
+  have left, and never switch the limiter off.
 - **Fuel:** 3,000 kg, or 4,200 in BVR, and 950 more in each tank under a wing. It is part
   of the jet's mass. Reheat takes some three times as much as full dry thrust, a holed tank
   loses its share, and an empty jet glides.

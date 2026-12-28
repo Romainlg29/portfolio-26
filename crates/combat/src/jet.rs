@@ -194,7 +194,8 @@ pub struct Jet {
     pub angle_of_attack_radians: f32,
     pub load_factor: f32,
     pub fuel_kilograms: f32,
-    /// What is left of its pilot, from 1, rested, to 0, spent by pulling hard
+    /// What is left of its pilot, from 1, rested, to 0, spent by pulling hard. Below that
+    /// they have fainted, and nobody flies
     pub stamina: f32,
     pub surfaces: Surfaces,
     /// What it still has to fly with
@@ -228,7 +229,15 @@ impl Jet {
         self.throttle > 1.0 && self.fuel_kilograms > 0.0 && self.airframe.has_reheat()
     }
 
+    /// Whether its pilot has fainted.
+    pub fn is_pilot_out(&self) -> bool {
+        pilot::is_out(self.stamina)
+    }
+
     pub fn step(&mut self, controls: &Controls, burden: &Burden, seconds: f32) {
+        // Who has fainted holds nothing. The levers stay where they were
+        let limp = Controls { throttle: controls.throttle, ..Controls::default() };
+        let controls = if self.is_pilot_out() { &limp } else { controls };
         let is_dry = self.fuel_kilograms <= 0.0;
         let asked = if is_dry { 0.0 } else { controls.throttle };
         self.throttle += (asked - self.throttle) * (seconds / SPOOL_SECONDS).min(1.0);
@@ -941,10 +950,9 @@ mod tests {
 
     #[test]
     fn holds_thirteen_g_for_a_moment_only() {
-        let (held, jet) = pulled(true, 12.0, 10.0);
+        let (held, _) = pulled(true, 12.0, 10.0);
 
         assert!((0.8..2.5).contains(&held), "{held}");
-        assert!((5.0..7.0).contains(&jet.load_factor), "then the pilot is spent: {jet:?}");
     }
 
     /// Its most, radians a second, pulled at `pitch` as it rolls.
@@ -973,13 +981,28 @@ mod tests {
     }
 
     #[test]
-    fn a_pilot_who_pulls_too_long_has_to_rest() {
-        let (held, mut jet) = pulled(false, 8.5, 25.0);
-        assert!((7.0..14.0).contains(&held), "{held}");
-        assert!((5.0..7.0).contains(&jet.load_factor), "{jet:?}");
+    fn a_pilot_who_pulls_too_long_turns_worse_and_worse() {
+        let (held, jet) = pulled(false, 8.5, 9.0);
+        assert!((4.0..8.0).contains(&held), "{held}");
+        assert!((6.0..8.0).contains(&jet.load_factor) && !jet.is_pilot_out(), "{jet:?}");
 
-        fly(&mut jet, Controls { throttle: 0.8, ..Controls::default() }, 16.0);
-        assert!(jet.stamina > 0.9, "{jet:?}");
+        let mut resting = Jet { stamina: jet.stamina, ..level(1000.0, 250.0) };
+        fly(&mut resting, Controls { throttle: 0.8, ..Controls::default() }, 20.0);
+        assert!(resting.stamina > 0.9, "{resting:?}");
+    }
+
+    #[test]
+    fn nobody_flies_while_the_pilot_is_out() {
+        let mut jet = level(3000.0, 300.0);
+        let hard = Controls { pitch: 1.0, roll: 1.0, throttle: 1.0, ..Controls::default() };
+        jet.stamina = -1.0;
+        fly(&mut jet, hard, 2.0);
+
+        assert!(jet.is_pilot_out() && jet.throttle > 0.9, "{jet:?}");
+        assert!(jet.load_factor < 2.0 && jet.turning().length() < 0.2, "{jet:?}");
+
+        fly(&mut jet, hard, 1.5);
+        assert!(!jet.is_pilot_out() && jet.load_factor > 4.0, "{jet:?}");
     }
 
     /// All the ways to hold the stick and the pedals, from all speeds.
