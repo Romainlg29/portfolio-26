@@ -8,7 +8,7 @@ use crate::gun::MUZZLE_METERS_PER_SECOND;
 use crate::jet::{Controls, MAXIMUM_THROTTLE};
 use crate::loadout::MissileKind;
 use crate::random::Random;
-use crate::view::{Motion, PhaseName, View};
+use crate::view::{Damage, Motion, PhaseName, View};
 use glam::Vec3;
 use libm::{acosf, atan2f, cosf};
 use serde::{Deserialize, Serialize};
@@ -33,6 +33,8 @@ struct Traits {
     seconds_between_launches: f32,
     /// How likely it is, each step with a missile near, to let a decoy go
     decoy_chance: f32,
+    /// How hard an engine burns before it is given up. A rookie never thinks of it
+    bears_fire: f32,
     /// How long it takes to turn its head and take with the helmet what is off its nose.
     /// None for one who only points the jet
     seconds_to_helmet_lock: Option<f32>,
@@ -64,6 +66,7 @@ impl Skill {
                 steps_between_thoughts: 40,
                 seconds_between_launches: 14.0,
                 decoy_chance: 0.008,
+                bears_fire: 1.1,
                 seconds_to_helmet_lock: None,
                 gun_meters: 600.0,
                 gun_radians: 0.05,
@@ -74,6 +77,7 @@ impl Skill {
                 steps_between_thoughts: 18,
                 seconds_between_launches: 8.0,
                 decoy_chance: 0.02,
+                bears_fire: 0.7,
                 seconds_to_helmet_lock: Some(1.5),
                 gun_meters: 800.0,
                 gun_radians: 0.03,
@@ -84,6 +88,7 @@ impl Skill {
                 steps_between_thoughts: 6,
                 seconds_between_launches: 5.0,
                 decoy_chance: 0.05,
+                bears_fire: 0.4,
                 seconds_to_helmet_lock: Some(0.7),
                 gun_meters: 1_000.0,
                 gun_radians: 0.015,
@@ -265,6 +270,14 @@ impl Bot {
         if self.is_armed {
             self.use_helmet(&view, fight);
             self.use_missiles(&view, fight);
+        }
+
+        if view
+            .you
+            .damage
+            .is_some_and(|Damage { fires: [left, right, _], .. }| left.max(right) > self.traits.bears_fire)
+        {
+            fight.put_out_fire(self.side);
         }
 
         if self.is_hunted(&view) && self.random.happens(self.traits.decoy_chance) {

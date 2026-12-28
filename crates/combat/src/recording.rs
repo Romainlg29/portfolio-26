@@ -97,6 +97,7 @@ pub enum Input {
     HelmetLock {
         look: [i32; 3],
     },
+    PutOutFire,
     Forfeit,
 }
 
@@ -114,6 +115,7 @@ impl Input {
     const CONTROL: usize = Self::PLAIN.len();
     /// After the controls, so that what was recorded before there was one still reads
     const HELMET_LOCK: usize = Self::CONTROL + 1;
+    const PUT_OUT_FIRE: usize = Self::HELMET_LOCK + 1;
 }
 
 /// Position, velocity, attitude, rates, throttle, load, angle, surfaces, fuel, health,
@@ -267,6 +269,7 @@ impl Recorder {
 
         let kind = match input {
             Input::HelmetLock { .. } => Input::HELMET_LOCK,
+            Input::PutOutFire => Input::PUT_OUT_FIRE,
             _ => Input::PLAIN.iter().position(|plain| *plain == input).unwrap_or(Input::CONTROL),
         };
         write(&mut self.inputs, step - self.last_input.step);
@@ -677,6 +680,8 @@ fn read_inputs(mut reader: Reader) -> Option<Vec<(u32, Side, Input)>> {
             }
 
             Input::HelmetLock { look }
+        } else if tag >> 1 == Input::PUT_OUT_FIRE {
+            Input::PutOutFire
         } else {
             *Input::PLAIN.get(tag >> 1)?
         };
@@ -834,6 +839,7 @@ mod tests {
             if fight.steps().is_multiple_of(600) {
                 fight.release_chaff(Side::One);
                 fight.switch_radar(Side::Two);
+                fight.put_out_fire(Side::One);
             }
             fight.step();
         }

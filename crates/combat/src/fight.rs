@@ -292,6 +292,17 @@ impl Combatant {
         }
     }
 
+    /// What hung farther out than where a wing breaks goes with it.
+    fn shed(&mut self, internal_kilograms: f32) {
+        for (wing, hardpoint) in
+            [(Part::LeftWing, Hardpoint::LeftWing2), (Part::RightWing, Hardpoint::RightWing2)]
+        {
+            if self.jet.airframe.has_lost(wing) {
+                self.lose_store(hardpoint, internal_kilograms);
+            }
+        }
+    }
+
     /// What leaks and burns goes on, whatever else happens.
     fn smoulder(&mut self, random: &mut Random) {
         let damage = self.tanks.step(&mut self.jet, random, STEP_SECONDS);
@@ -427,6 +438,7 @@ impl Fight {
             Input::ReleaseDecoy => self.release_decoy(side),
             Input::ReleaseChaff => self.release_chaff(side),
             Input::SwitchRadar => self.switch_radar(side),
+            Input::PutOutFire => self.put_out_fire(side),
             Input::HelmetLock { look } => self.press_helmet_lock(side, look),
             Input::Forfeit => self.forfeit(side),
         }
@@ -635,6 +647,17 @@ impl Fight {
         combatant.is_radar_on = !combatant.is_radar_on;
     }
 
+    /// Shuts down the engine that burns, and puts its fire out.
+    pub fn put_out_fire(&mut self, side: Side) {
+        self.note(side, Input::PutOutFire);
+        let is_live = self.is_live();
+        let combatant = &mut self.combatants[side as usize];
+
+        if is_live && !combatant.jet.is_pilot_out() {
+            combatant.tanks.put_out(&mut combatant.jet);
+        }
+    }
+
     /// Ends the fight for the other one.
     pub fn forfeit(&mut self, side: Side) {
         self.note(side, Input::Forfeit);
@@ -714,11 +737,13 @@ impl Fight {
     }
 
     fn fly(&mut self) {
-        let arena_meters = self.battle.terms().arena_meters;
+        let Terms { arena_meters, fuel_kilograms, .. } = *self.battle.terms();
 
         for combatant in &mut self.combatants {
             let burden = combatant.loadout.burden();
             combatant.jet.step(&combatant.controls, &burden, STEP_SECONDS);
+            combatant.jet.airframe.strain(combatant.jet.load_factor, STEP_SECONDS);
+            combatant.shed(fuel_kilograms);
             combatant.smoulder(&mut self.random);
             combatant.rest(STEP_SECONDS);
             combatant.seconds_outside = if combatant.is_outside(arena_meters) {
@@ -853,17 +878,7 @@ impl Fight {
         let internal_kilograms = self.battle.terms().fuel_kilograms;
         let combatant = &mut self.combatants[on as usize];
         combatant.suffer(before, damage, &mut self.random);
-        let airframe = combatant.jet.airframe;
-
-        // What hung farther out than where a wing breaks goes with it
-        for (wing, hardpoint) in
-            [(Part::LeftWing, Hardpoint::LeftWing2), (Part::RightWing, Hardpoint::RightWing2)]
-        {
-            if airframe.has_lost(wing) {
-                combatant.lose_store(hardpoint, internal_kilograms);
-            }
-        }
-
+        combatant.shed(internal_kilograms);
         self.tell_both(Event::Hit { on, weapon, damage, place });
     }
 
@@ -975,6 +990,41 @@ mod tests {
         };
 
         assert!(guided_under(Sky::Night) && !guided_under(Sky::Storm));
+    }
+
+    #[test]
+    fn the_fire_handle_works_in_a_fight_and_for_who_is_awake() {
+        let burning = |stamina: f32| {
+            let mut fight = live();
+            fight.combatants[0].tanks.fires[0] = 0.5;
+            fight.combatants[0].jet.stamina = stamina;
+            fight.put_out_fire(Side::One);
+
+            (fight.combatants[0].tanks.fires[0], fight.combatants[0].jet.airframe.has_lost(Part::LeftEngine))
+        };
+
+        assert_eq!(burning(1.0), (0.0, true));
+        assert_eq!(burning(-0.5), (0.5, false));
+    }
+
+    #[test]
+    fn a_holed_wing_goes_with_its_store_in_a_pull_past_what_it_bears() {
+        let after = |is_limiter_off: bool| {
+            let mut fight = live();
+            let combatant = &mut fight.combatants[0];
+            combatant.jet.airframe.wear_part(Part::RightWing, 0.6);
+            combatant.jet.velocity = combatant.jet.nose() * 330.0;
+            let controls = Controls { pitch: 1.0, throttle: 1.1, is_limiter_off, ..Controls::default() };
+            fight.control(Side::One, 1, controls);
+            run(&mut fight, 3.0);
+
+            fight
+        };
+        let (held, torn) = (after(false), after(true));
+
+        assert!(!held.combatants[0].jet.airframe.is_torn(), "the computer spares it");
+        assert!(torn.combatants[0].jet.airframe.has_lost(Part::RightWing));
+        assert!(!torn.combatants[0].loadout.stores().contains_key(&Hardpoint::RightWing2));
     }
 
     #[test]

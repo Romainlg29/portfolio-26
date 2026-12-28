@@ -34,6 +34,10 @@ const ENGINE_FIRE_DAMAGE: f32 = 1.5;
 const BODY_FIRE_DAMAGE: f32 = 5.0;
 /// How likely it is each second that the tank in a full fire goes up at once.
 const EXPLODES: f32 = 0.04;
+/// How likely it is each second that a full fire of an engine gets to the body's tank.
+const SPREADS: f32 = 0.02;
+/// And what that takes from the tank.
+const SPREAD_TEARS: f32 = 0.3;
 /// Weaker than this, a fire is out.
 const LEAST_FIRE: f32 = 0.02;
 
@@ -95,6 +99,17 @@ impl Tanks {
         }
     }
 
+    /// The pilot pulls the fire handle: the engine that burns hardest gets no more fuel, and
+    /// its bottle puts it out. It never runs again. Nothing reaches a fire of the tank.
+    pub fn put_out(&mut self, jet: &mut Jet) {
+        let hardest = if self.fires[1] > self.fires[0] { 1 } else { 0 };
+
+        if self.fires[hardest] > 0.0 {
+            self.fires[hardest] = 0.0;
+            jet.airframe.wear_part(ENGINES[hardest].0, 1.0);
+        }
+    }
+
     /// Goes on for a while, and returns what the whole jet suffers from it.
     pub fn step(&mut self, jet: &mut Jet, random: &mut Random, seconds: f32) -> f32 {
         let leaks = self.leaks(jet);
@@ -105,6 +120,7 @@ impl Tanks {
         }
 
         let mut damage = 0.0;
+        let mut spreads = 0.0;
         let feeds = if jet.fuel_kilograms > 0.0 { ENGINE_FEEDS * jet.throttle.min(1.0) } else { 0.0 };
         let airframe = &mut jet.airframe;
 
@@ -116,6 +132,13 @@ impl Tanks {
             airframe.wear_system(elevon, burnt * BURNS_NEARBY);
             airframe.wear_system(System::Hydraulics, burnt * BURNS_NEARBY);
             damage += burnt * ENGINE_FIRE_DAMAGE;
+            spreads += burnt * SPREADS;
+        }
+
+        // What an engine's fire gets to is torn open by it, and then feeds it
+        if spreads > 0.0 && self.fires[BODY_FIRE] == 0.0 && random.happens(spreads) {
+            self.fires[BODY_FIRE] = FIRST_FLAMES;
+            airframe.wear_system(System::BodyTank, SPREAD_TEARS);
         }
 
         let fed = if leaks[BODY_FIRE] > 0.0 { TANK_FEEDS } else { 0.0 };
@@ -213,6 +236,47 @@ mod tests {
         for (fire, airframe, _) in [burnt(0.0, 1000.0), burnt(1.0, 0.0)] {
             assert!(fire == 0.0 && airframe.of(Part::LeftEngine) > 0.8, "{fire} {airframe:?}");
         }
+    }
+
+    #[test]
+    fn the_fire_handle_ends_one_engine_and_its_fire() {
+        let mut tanks = Tanks { fires: [0.3, 0.7, 0.4], ..Tanks::default() };
+        let mut jet = jet(1.0);
+
+        tanks.put_out(&mut jet);
+        assert_eq!(tanks.fires, [0.3, 0.0, 0.4], "the one that burns hardest");
+        assert!(jet.airframe.has_lost(Part::RightEngine) && !jet.airframe.has_lost(Part::LeftEngine));
+
+        tanks.put_out(&mut jet);
+        tanks.put_out(&mut jet);
+        assert_eq!(tanks.fires, [0.0, 0.0, 0.4], "it does not get to the tank");
+
+        let (mut tanks, mut whole) = (Tanks::default(), Jet::new(Vec3::ZERO, Quat::IDENTITY, 200.0));
+        tanks.put_out(&mut whole);
+        assert_eq!(whole.airframe, Airframe::default(), "without a fire it does nothing");
+    }
+
+    #[test]
+    fn an_engine_left_to_burn_may_light_the_tank() {
+        let lit = |throttle: f32| {
+            (0..200)
+                .filter(|seed| {
+                    let mut random = Random::new(*seed);
+                    let mut tanks = Tanks { fires: [FIRST_FLAMES, 0.0, 0.0], ..Tanks::default() };
+                    let mut jet = jet(throttle);
+
+                    (0..60 * 40).any(|_| {
+                        tanks.step(&mut jet, &mut random, STEP);
+
+                        tanks.fires[BODY_FIRE] > 0.0
+                    })
+                })
+                .count()
+        };
+        let (fed, starved) = (lit(1.0), lit(0.0));
+
+        assert!((20..100).contains(&fed), "{fed} of 200");
+        assert!(starved * 4 < fed, "{starved} of 200");
     }
 
     #[test]

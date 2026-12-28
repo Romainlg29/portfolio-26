@@ -41,7 +41,8 @@ impl Part {
 pub enum System {
     LeftElevon,
     RightElevon,
-    Fin,
+    /// The split rudders at the wings' tips, as this jet has no fin
+    Rudders,
     LeftTank,
     RightTank,
     BodyTank,
@@ -57,7 +58,7 @@ impl System {
     pub const ALL: [Self; SYSTEMS] = [
         Self::LeftElevon,
         Self::RightElevon,
-        Self::Fin,
+        Self::Rudders,
         Self::LeftTank,
         Self::RightTank,
         Self::BodyTank,
@@ -69,7 +70,7 @@ impl System {
     fn toughness(self) -> f32 {
         match self {
             Self::LeftElevon | Self::RightElevon => 26.0,
-            Self::Fin => 45.0,
+            Self::Rudders => 45.0,
             Self::LeftTank | Self::RightTank => 40.0,
             Self::BodyTank => 60.0,
             Self::Hydraulics | Self::Avionics => 24.0,
@@ -100,7 +101,7 @@ const fn volume(piece: Piece, middle: [f32; 3], reach: [f32; 3]) -> Volume {
 }
 
 /// The jet, roughly: 15 m long and 11 m across.
-const VOLUMES: [Volume; 18] = [
+const VOLUMES: [Volume; 19] = [
     volume(Piece::Fuselage, [0.0, 0.1, -1.5], [1.25, 1.0, 6.0]),
     volume(Piece::Part(Part::Nose), [0.0, 0.0, -7.1], [0.55, 0.5, 1.3]),
     volume(Piece::Part(Part::LeftEngine), [-0.75, 0.0, 5.0], [0.65, 0.65, 2.6]),
@@ -111,7 +112,8 @@ const VOLUMES: [Volume; 18] = [
     volume(Piece::Part(Part::RightWing), [4.4, -0.1, 4.0], [1.3, 0.18, 1.5]),
     volume(Piece::System(System::LeftElevon), [-3.2, -0.1, 5.75], [1.9, 0.16, 0.77]),
     volume(Piece::System(System::RightElevon), [3.2, -0.1, 5.75], [1.9, 0.16, 0.77]),
-    volume(Piece::System(System::Fin), [0.0, 2.0, 4.8], [0.15, 1.6, 1.5]),
+    volume(Piece::System(System::Rudders), [-5.65, -0.15, 6.2], [0.8, 0.12, 0.75]),
+    volume(Piece::System(System::Rudders), [5.65, -0.15, 6.2], [0.8, 0.12, 0.75]),
     volume(Piece::System(System::LeftTank), [-2.5, -0.1, 2.4], [1.1, 0.2, 1.8]),
     volume(Piece::System(System::RightTank), [2.5, -0.1, 2.4], [1.1, 0.2, 1.8]),
     volume(Piece::System(System::BodyTank), [0.0, 0.1, -0.5], [0.95, 0.7, 2.4]),
@@ -179,12 +181,26 @@ const AVIONICS_PITCH_LOSS: f32 = 0.25;
 /// Of all that moves the surfaces, what is left once the hydraulics are dry: a small
 /// pump of its own, which is just enough to go home by.
 const DRY_AUTHORITY: f32 = 0.22;
-/// Of what keeps the nose into the wind, what is left without the fin.
-const FINLESS_YAW: f32 = 0.2;
+/// Of what keeps the nose into the wind, what is left without the rudders.
+const RUDDERLESS_YAW: f32 = 0.2;
 /// Of its thrust, what an engine about to stop has lost.
 const HOLED_THRUST_LOSS: f32 = 0.4;
 /// Under this an engine lights no reheat.
 const REHEAT_WHOLENESS: f32 = 0.5;
+/// Of how far it sees, what holes in the nose take from the radar and from the infrared
+/// camera, and what weak avionics take from whatever they read.
+const HOLED_RADAR_LOSS: f32 = 0.65;
+const HOLED_INFRARED_LOSS: f32 = 0.5;
+const WEAK_READING_LOSS: f32 = 0.4;
+/// Of what the infrared camera sees, what the seekers of the missiles do.
+const SEEKERS_SHARE: f32 = 0.2;
+/// The load that a wing bears which is about to break, how much more one does with
+/// hardly a hole, and what each g past that takes from it each second.
+const HOLED_WING_BEARS: f32 = 5.5;
+const WHOLENESS_BEARS: f32 = 7.5;
+/// One without a hole: more than the pilot can ask for, but a jet out of control may.
+const WHOLE_WING_BEARS: f32 = 16.0;
+const TEARS_PER_SECOND: f32 = 0.25;
 /// What each part that is torn open adds to the drag, and each surface.
 const TORN_DRAG: f32 = 0.022;
 const TORN_SURFACE_DRAG: f32 = 0.008;
@@ -223,12 +239,12 @@ impl Airframe {
     }
 
     /// Takes a round that flies by from one place towards another. It may well go through
-    /// between a wing and the fin, and strike nothing.
+    /// just over a wing, and strike nothing.
     pub fn shoot(&mut self, from: Vec3, to: Vec3, damage: f32) -> Option<Strike> {
         let along = (to - from).normalize_or(Vec3::NEG_Z);
         let mut pierced: Vec<(f32, Piece)> = VOLUMES
             .iter()
-            .filter(|volume| self.is_there(volume.piece))
+            .filter(|volume| self.is_there(volume))
             .filter_map(|volume| Some((volume.entry(from, along)?, volume.piece)))
             .collect();
         pierced.sort_by(|one, two| one.0.total_cmp(&two.0));
@@ -260,7 +276,7 @@ impl Airframe {
         let mut nearest = f32::MAX;
         let mut hull_damage = 0.0;
 
-        for volume in VOLUMES.iter().filter(|volume| whole.is_there(volume.piece)) {
+        for volume in VOLUMES.iter().filter(|volume| whole.is_there(volume)) {
             let gap = volume.gap(at);
             let luck = 1.0 + random.either_way() * FRAGMENT_LUCK;
 
@@ -290,16 +306,19 @@ impl Airframe {
 
         VOLUMES
             .iter()
-            .filter(|volume| volume.piece != covered.piece && self.is_there(volume.piece))
+            .filter(|volume| volume.piece != covered.piece && self.is_there(volume))
             .filter(|volume| volume.entry(at, along).is_some_and(|meters| (0.0..end).contains(&meters)))
             .fold(1.0, |left, _| left * LEFT_IN_COVER)
     }
 
     /// Nothing strikes what has fallen off. What stopped is still in the way.
-    fn is_there(&self, piece: Piece) -> bool {
-        use System::{LeftElevon, LeftTank, RightElevon, RightTank};
+    fn is_there(&self, volume: &Volume) -> bool {
+        use System::{LeftElevon, LeftTank, RightElevon, RightTank, Rudders};
 
-        match piece {
+        match volume.piece {
+            Piece::System(Rudders) => {
+                !self.has_lost(if volume.middle.x < 0.0 { Part::LeftWing } else { Part::RightWing })
+            }
             Piece::Part(wing @ (Part::LeftWing | Part::RightWing)) => !self.has_lost(wing),
             Piece::System(LeftElevon | LeftTank) => !self.has_lost(Part::LeftWing),
             Piece::System(RightElevon | RightTank) => !self.has_lost(Part::RightWing),
@@ -342,6 +361,8 @@ impl Airframe {
     fn lose_with_wing(&mut self, tank: System, elevon: System) {
         self.1[tank as usize] = 0.0;
         self.1[elevon as usize] = self.of_system(elevon).min(STUMP_ROLL);
+        // One of the two is at that wing's tip
+        self.wear_system(System::Rudders, 0.5);
     }
 
     pub(crate) fn wear_system(&mut self, system: System, share: f32) {
@@ -356,6 +377,52 @@ impl Airframe {
 
     pub fn has_radar(&self) -> bool {
         !self.has_lost(Part::Nose) && self.of_system(System::Avionics) > 0.0
+    }
+
+    /// Of how far a whole radar sees, what is left. Nothing, once it is broken.
+    pub fn radar_share(&self) -> f32 {
+        if !self.has_radar() {
+            return 0.0;
+        }
+
+        (1.0 - HOLED_RADAR_LOSS * (1.0 - self.of(Part::Nose)))
+            * (1.0 - WEAK_READING_LOSS * (1.0 - self.of_system(System::Avionics)))
+    }
+
+    /// The same for the infrared camera, which looks out of the nose. Without it the
+    /// missiles' own seekers still find what is hot and near.
+    pub fn infrared_share(&self) -> f32 {
+        if self.has_lost(Part::Nose) {
+            SEEKERS_SHARE
+        } else {
+            1.0 - HOLED_INFRARED_LOSS * (1.0 - self.of(Part::Nose))
+        }
+    }
+
+    /// The same for the cameras all round, which only the avionics can read.
+    pub fn cameras_share(&self) -> f32 {
+        let avionics = self.of_system(System::Avionics);
+
+        if avionics > 0.0 { 1.0 - WEAK_READING_LOSS * (1.0 - avionics) } else { 0.0 }
+    }
+
+    /// A wing with holes bears less than a whole one: a pull past that tears it on, a step
+    /// at a time. The computer never asks for so much, but a pilot without its limiter does.
+    pub fn strain(&mut self, load_factor: f32, seconds: f32) {
+        for wing in [Part::LeftWing, Part::RightWing] {
+            let left = self.of(wing);
+
+            if left <= 0.0 {
+                continue;
+            }
+
+            let bears = if left < 1.0 { HOLED_WING_BEARS + WHOLENESS_BEARS * left } else { WHOLE_WING_BEARS };
+            let past = load_factor.abs() - bears;
+
+            if past > 0.0 {
+                self.wear_part(wing, past * TEARS_PER_SECOND * seconds);
+            }
+        }
     }
 
     /// Whether a wing broke off, whose stump a radar sees well.
@@ -428,14 +495,14 @@ impl Airframe {
         left.max(0.1) * self.authority()
     }
 
-    /// Of what turns the nose into the wind, and of the pedals, what the fin still has.
+    /// Of what turns the nose into the wind, and of the pedals, what the rudders still have.
     pub fn yaw_share(&self) -> f32 {
-        FINLESS_YAW + (1.0 - FINLESS_YAW) * self.of_system(System::Fin)
+        RUDDERLESS_YAW + (1.0 - RUDDERLESS_YAW) * self.of_system(System::Rudders)
     }
 
-    /// How much of the fin is gone.
-    pub fn fin_loss(&self) -> f32 {
-        1.0 - self.of_system(System::Fin)
+    /// How much of the rudders is gone.
+    pub fn rudder_loss(&self) -> f32 {
+        1.0 - self.of_system(System::Rudders)
     }
 
     /// Of what turns a whole jet about its right, its up and its back, what is left.
@@ -458,7 +525,7 @@ impl Airframe {
     }
 
     pub fn torn_drag(&self) -> f32 {
-        let surfaces = [System::LeftElevon, System::RightElevon, System::Fin];
+        let surfaces = [System::LeftElevon, System::RightElevon, System::Rudders];
         let parts = self.0.iter().map(|wholeness| 1.0 - wholeness).sum::<f32>();
 
         TORN_DRAG * parts
@@ -500,7 +567,8 @@ mod tests {
 
         assert_eq!(behind(0.75, 0.0), (vec![Part::RightEngine], vec![]), "the engine stops it");
         assert_eq!(behind(-4.8, -0.1), (vec![Part::LeftWing], vec![System::LeftElevon]));
-        assert_eq!(behind(0.0, 2.5), (vec![], vec![System::Fin]));
+        assert_eq!(behind(5.6, -0.15).1, [System::Rudders]);
+        assert_eq!(behind(0.0, 2.5), (vec![], vec![]), "it has no fin");
 
         let head_on = worn([0.0, 0.0, -20.0], [0.0, 0.0, 0.0]);
         assert_eq!(head_on, (vec![Part::Nose], vec![System::Avionics]));
@@ -537,6 +605,49 @@ mod tests {
         let mut airframe = Airframe::default();
         (0..2).for_each(|_| _ = shoot(&mut airframe, [0.0, 9.0, -4.4], [0.0, 0.0, -4.4]));
         assert!(!airframe.can_fly(), "two in the cockpit: {airframe:?}");
+    }
+
+    #[test]
+    fn sensors_grow_short_sighted_before_they_go_blind() {
+        let with = |nose: f32, avionics: f32| {
+            let mut airframe = Airframe::default();
+            airframe.wear_part(Part::Nose, 1.0 - nose);
+            airframe.wear_system(System::Avionics, 1.0 - avionics);
+
+            [airframe.radar_share(), airframe.infrared_share(), airframe.cameras_share()]
+        };
+
+        assert_eq!(with(1.0, 1.0), [1.0; 3]);
+        let [radar, infrared, cameras] = with(0.4, 1.0);
+        assert!((0.5..0.8).contains(&radar) && (0.6..0.9).contains(&infrared) && cameras == 1.0);
+        let [radar, infrared, cameras] = with(1.0, 0.0);
+        assert_eq!([radar, cameras], [0.0; 2], "nobody reads them");
+        assert_eq!(infrared, 1.0);
+        let [radar, infrared, _] = with(0.0, 1.0);
+        assert!(radar == 0.0 && infrared > 0.0, "the missiles still see by themselves");
+    }
+
+    #[test]
+    fn a_holed_wing_breaks_under_a_load_that_a_whole_one_bears() {
+        let after = |wholeness: f32, load_factor: f32| {
+            let mut airframe = Airframe::default();
+            airframe.wear_part(Part::LeftWing, 1.0 - wholeness);
+            (0..180).for_each(|_| airframe.strain(load_factor, 1.0 / 60.0));
+
+            airframe.of(Part::LeftWing)
+        };
+
+        assert_eq!(after(1.0, 15.5), 1.0);
+        assert_eq!(after(0.5, 11.0), 0.0);
+
+        // What the computer still allows never tears it, however little of it is left
+        for step in 1..20 {
+            let mut airframe = Airframe::default();
+            airframe.wear_part(Part::LeftWing, step as f32 / 20.0);
+            let before = airframe;
+            airframe.strain(9.0 * airframe.load_share(), 1.0);
+            assert_eq!(airframe, before);
+        }
     }
 
     #[test]
@@ -583,7 +694,7 @@ mod tests {
         assert!(dry.roll_share() < 0.3 && dry.pitch_share() < 0.3, "{dry:?}");
         assert!(without(System::LeftElevon).lean() < 0.0 && without(System::RightElevon).lean() > 0.0);
         assert!(without(System::LeftElevon).roll_share() < 0.6);
-        assert!(without(System::Fin).yaw_share() < 0.3);
+        assert!(without(System::Rudders).yaw_share() < 0.3);
         assert!(!without(System::Avionics).has_radar());
 
         for tank in [System::LeftTank, System::RightTank, System::BodyTank] {

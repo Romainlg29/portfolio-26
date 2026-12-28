@@ -210,10 +210,10 @@ needs time to sweep.
 
 ## Damage
 
-A round flies through the jet itself (`airframe.rs`), which is 18 ellipsoids: skin, wings,
+A round flies through the jet itself (`airframe.rs`), which is 19 ellipsoids: skin, wings,
 engines and what lies inside them. It strikes what is on its way, first the skin and then,
 weaker each time, what is within 3 m behind, or nothing at all: a round between a wing and
-the fin is a miss. A missile's fragments reach all that is near, less with the square of
+the hull is a miss. A missile's fragments reach all that is near, less with the square of
 the distance and less behind something else. A round does 14 points.
 
 | Struck             | Points | What it does                                                             |
@@ -222,25 +222,34 @@ the distance and less behind something else. A round does 14 points.
 |                    |        | quarter of all lift goes, with its outer store, its tank and most of its |
 |                    |        | elevon, and a radar sees the stump from far off                          |
 | Engine             | 34     | Less thrust, no reheat under half, then none. The nose turns towards it  |
-| Nose               | 27     | The radar, and with it the lock of long range missiles                   |
+| Nose               | 27     | The radar and the infrared camera see less and less far. Lost, there is  |
+|                    |        | no radar, and only the missiles' own seekers find heat, nearby           |
 | Elevon             | 26     | Less roll and pitch, and a jet out of balance                            |
-| Fin                | 45     | The nose hardly finds back into the wind, and the pedals do little       |
+| Rudders            | 45     | The nose hardly finds back into the wind, and the pedals do little. A    |
+|                    |        | wild hand has the jet swap ends: let go, and it comes back               |
 | Tank, wing or body | 40, 60 | Fuel runs out, up to 25 kg/s. The jet gets lighter, and without any fuel |
 |                    |        | both engines stop                                                        |
 | Hydraulics         | 24     | Every surface has less force. Dry, 22 % of it is left                    |
-| Avionics           | 24     | The radar, and a slower answer to the stick                              |
+| Avionics           | 24     | Radar and DAS see less far, and nothing once they are lost: no warning   |
+|                    |        | of missiles either. A slower answer to the stick                         |
 | Pilot              | 14     | Stands less load. Dead, the jet is down                                  |
 
 Fire (`tanks.rs`) may break out where an engine or the body's tank is struck. An engine's
 fire grows with the throttle, wears the engine, the elevon beside it and the hydraulics, and
-goes out once the engine is dead or the lever is pulled back for long enough. A fire of the
-body's tank is fed by its leak, and sooner or later the jet is gone.
+goes out once the engine is dead or the lever is pulled back for long enough. Left to burn,
+it may light the body's tank. `putOutFire` ends it at once, and the engine with it: the one
+that burns hardest is shut down for good. So a pilot chooses between an engine and time. A
+fire of the body's tank is fed by its leak, nothing puts it out, and sooner or later the jet
+is gone. Of the bots a rookie lets it burn, a veteran and an ace shut the engine down.
+
+A holed wing bears less (`Airframe::strain`): some 13 g with hardly a hole, and 5.5 g about to
+break. The computer never asks for so much, but with the limiter off a hard pull tears it off.
 
 The hull has 100 points, which strikes on the skin and fires take. A jet is down without
 hull, without either wing or without its pilot. Nothing is repaired in a fight.
 
-The page never says what was struck, on either jet. The pilot has the jet's own behaviour,
-the sound, the shake and the cautions of the cockpit for that.
+The page never says that anything was struck, on either jet. The pilot has the jet's own
+behaviour, the sound, the shake, the cautions and the picture of their own jet's systems.
 
 A fight lasts five minutes at most, or ten in BVR, and then goes to whoever has more hull
 left.
@@ -349,17 +358,17 @@ start and kept in `pilots.db`. A page that finds another key subscribes anew.
 
 JSON over `/v1/play`. `protocol.rs` is the truth of it.
 
-| The page says                                                                              | What for                                                                                                                                            |
-| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hello { token }`                                                                          | First, with `null` for somebody new                                                                                                                 |
-| `queue`, `host`, `train { skill }`, `join { code }`, each `{ loadout }`                    | `skill` is `rookie`, `veteran` or `ace`. All but `join` take a `battle`, `dogfight` without one. `host` and `train` take a `sky`, `day` without one |
-| `cancel`                                                                                   | Neither waits nor hosts any more                                                                                                                    |
-| `ready`                                                                                    | It can show the fight, which begins 4 s after both can                                                                                              |
-| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring, isLimiterOff }`        | One for each step that the page flies, sixty a second                                                                                               |
-| `switchWeapon`, `launch`, `releaseDecoy`, `releaseChaff`, `switchRadar`, `leave`, `rename` | `releaseDecoy` lets a flare go                                                                                                                      |
-| `lock { look }`                                                                            | The helmet lock, see "Locking". `look` is the head's direction `[x, y, z]`, or left out                                                             |
-| `subscribe { endpoint, frequency }`, `unsubscribe { endpoint }`                            | Notices, at that address of a push service, `eachTime`, `hourly` or `daily`                                                                         |
-| `here`                                                                                     | Once a minute, if there is nothing else, or it is cut off                                                                                           |
+| The page says                                                                                            | What for                                                                                                                                            |
+| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hello { token }`                                                                                        | First, with `null` for somebody new                                                                                                                 |
+| `queue`, `host`, `train { skill }`, `join { code }`, each `{ loadout }`                                  | `skill` is `rookie`, `veteran` or `ace`. All but `join` take a `battle`, `dogfight` without one. `host` and `train` take a `sky`, `day` without one |
+| `cancel`                                                                                                 | Neither waits nor hosts any more                                                                                                                    |
+| `ready`                                                                                                  | It can show the fight, which begins 4 s after both can                                                                                              |
+| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring, isLimiterOff }`                      | One for each step that the page flies, sixty a second                                                                                               |
+| `switchWeapon`, `launch`, `releaseDecoy`, `releaseChaff`, `switchRadar`, `putOutFire`, `leave`, `rename` | `releaseDecoy` lets a flare go, `putOutFire` shuts down the engine that burns                                                                       |
+| `lock { look }`                                                                                          | The helmet lock, see "Locking". `look` is the head's direction `[x, y, z]`, or left out                                                             |
+| `subscribe { endpoint, frequency }`, `unsubscribe { endpoint }`                                          | Notices, at that address of a push service, `eachTime`, `hourly` or `daily`                                                                         |
+| `here`                                                                                                   | Once a minute, if there is nothing else, or it is cut off                                                                                           |
 
 `loadout` is `{ assignment, arePylonsFitted }` as the site saves it in `jet-loadout`;
 without one the jet has the `air` preset. A rack is named after its store, as
@@ -388,7 +397,7 @@ they pitch and as they roll, split rudders and air brake, each a share of its tr
 own has `fuelKilograms` too.
 
 A jet that is damaged inside also has a `damage`: `systems`, how whole the left elevon, the
-right elevon, the fin, the left tank, the right tank, the body's tank, the hydraulics, the
+right elevon, the rudders, the left tank, the right tank, the body's tank, the hydraulics, the
 avionics and the pilot are; `fires`, how hard the left engine, the right engine and the
 body's tank burn; and `leaks`, how fast the left, the right and the body's tank lose fuel,
 all from 0 to 1. A `hit` tells its `place`, in the frame of the jet that was struck.

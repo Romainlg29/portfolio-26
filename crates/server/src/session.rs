@@ -284,6 +284,7 @@ impl Session {
             FromPilot::ReleaseDecoy => self.act(Act::ReleaseDecoy),
             FromPilot::ReleaseChaff => self.act(Act::ReleaseChaff),
             FromPilot::SwitchRadar => self.act(Act::SwitchRadar),
+            FromPilot::PutOutFire => self.act(Act::PutOutFire),
             FromPilot::Lock { look } => self.act(Act::Lock(look)),
             FromPilot::Leave => self.act(Act::Leave),
         }

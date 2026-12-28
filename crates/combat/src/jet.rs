@@ -46,8 +46,8 @@ const LEAST_ALPHA_RADIANS: f32 = -0.2;
 const STALL_TAKES_RADIANS: f32 = 0.35;
 /// The most that lift and drag do to it together at any angle, square metres.
 const MOST_FORCE_SQUARE_METERS: f32 = 135.0;
-/// What the loss of its fin adds to how it would rather swap ends, cubic metres.
-const FINLESS_CUBIC_METERS: f32 = 13.0;
+/// What the loss of its rudders adds to how it would rather swap ends, cubic metres.
+const RUDDERLESS_CUBIC_METERS: f32 = 13.0;
 
 const MOST_LOAD_FACTOR: f32 = 9.0;
 /// With the limiter off, which is just what the wings are built to bear: half as much
@@ -463,10 +463,11 @@ impl Jet {
     /// What the air does to it by itself, with every surface let go.
     fn turned_by_air(&self, flow: &Flow) -> Vec3 {
         let inertia = Vec3::from_array(aerodynamics::reference().inertia_square_meters) * flow.mass;
-        let finless = FINLESS_CUBIC_METERS * self.airframe.fin_loss() * flow.pressure * flow.sideslip;
+        let rudderless =
+            RUDDERLESS_CUBIC_METERS * self.airframe.rudder_loss() * flow.pressure * flow.sideslip;
         let rates = self.turning();
 
-        flow.push.moment * flow.lift_share + Vec3::Y * finless - rates.cross(inertia * rates)
+        flow.push.moment * flow.lift_share + Vec3::Y * rudderless - rates.cross(inertia * rates)
     }
 
     /// What it lifts once its elevons only hold its nose where it is. As they move they push
@@ -597,6 +598,7 @@ fn smooth_step(share: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::airframe::System;
 
     const STEP: f32 = 1.0 / 60.0;
     const CLEAN: Burden = Burden { mass_kilograms: 16_000.0, drag_area_square_meters: 0.0 };
@@ -1094,6 +1096,116 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    /// Every part and system at random: whole, gone or anything in between.
+    fn torn(random: &mut crate::random::Random) -> Airframe {
+        let mut left = || (2.0 * random.share() - 0.5).clamp(0.0, 1.0);
+
+        Airframe(std::array::from_fn(|_| left()), std::array::from_fn(|_| left()))
+    }
+
+    #[test]
+    fn stays_a_jet_however_it_is_torn_and_flown() {
+        let mut random = crate::random::Random::new(21);
+
+        for run in 0..400 {
+            let airframe = torn(&mut random);
+            let mut jet = Jet { airframe, ..level(4000.0, 120.0 + (run % 6) as f32 * 50.0) };
+
+            for _ in 0..30 {
+                let mut hard = || (4.0 * random.share() - 2.0).clamp(-1.0, 1.0);
+                let controls = Controls {
+                    pitch: hard(),
+                    roll: hard(),
+                    yaw: hard(),
+                    throttle: 1.1,
+                    is_limiter_off: run % 2 == 0,
+                    ..Controls::default()
+                };
+
+                for _ in 0..30 {
+                    jet.stamina = 1.0;
+                    jet.step(&controls, &CLEAN, STEP);
+                    assert!(jet.position.is_finite() && jet.attitude.is_normalized(), "{run} {jet:?}");
+                    assert!(jet.load_factor.abs() < 45.0, "{run} {controls:?} {jet:?}");
+                    assert!(jet.velocity.length() < 900.0, "{run} {controls:?} {jet:?}");
+                }
+            }
+        }
+    }
+
+    /// Without its rudders a wild hand has it swap ends. Whoever then lets go gets it back.
+    #[test]
+    fn comes_back_from_a_spin_once_it_is_let_go() {
+        let mut random = crate::random::Random::new(4);
+        let (mut spins, mut recovered) = (0, 0);
+
+        for run in 0..100 {
+            let mut airframe = Airframe::default();
+            airframe.wear_system(System::Rudders, 1.0);
+            let mut jet = Jet { airframe, ..level(6000.0, 150.0 + (run % 5) as f32 * 50.0) };
+
+            let has_spun = (0..40).any(|_| {
+                let mut hard = || (4.0 * random.share() - 2.0).clamp(-1.0, 1.0);
+                let controls = Controls {
+                    pitch: hard(),
+                    roll: hard(),
+                    yaw: hard(),
+                    throttle: 0.8,
+                    ..Controls::default()
+                };
+                fly(&mut jet, controls, 0.5);
+
+                jet.angle_of_attack_radians.abs() > 0.8 && jet.velocity.length() > 110.0
+            });
+
+            if has_spun {
+                spins += 1;
+                fly(&mut jet, Controls { throttle: 0.8, ..Controls::default() }, 15.0);
+                recovered +=
+                    u32::from(jet.angle_of_attack_radians.abs() < 0.5 && jet.turning().length() < 0.5);
+            }
+        }
+
+        assert!((3..60).contains(&spins), "{spins}");
+        assert!(recovered * 10 >= spins * 8, "{recovered} of {spins}");
+    }
+
+    /// One thing gone, and a pilot who only holds the wings level: it can be flown home.
+    #[test]
+    fn can_be_nursed_home_with_any_one_thing_gone() {
+        let parts = Part::ALL.map(|part| {
+            let mut airframe = Airframe::default();
+            airframe.wear_part(part, 1.0);
+
+            airframe
+        });
+        let systems = System::ALL.into_iter().filter(|system| *system != System::Pilot).map(|system| {
+            let mut airframe = Airframe::default();
+            airframe.wear_system(system, 1.0);
+
+            airframe
+        });
+
+        for airframe in parts.into_iter().chain(systems) {
+            let mut jet = Jet { airframe, ..level(4000.0, 230.0) };
+
+            for _ in 0..60 * 40 {
+                let level = jet.attitude.inverse() * Vec3::Y;
+                let climb = -jet.velocity.y / 60.0;
+                let controls = Controls {
+                    roll: (level.x * 0.8 - jet.roll_rate * 0.2 + airframe.roll_trim()).clamp(-1.0, 1.0),
+                    pitch: climb.clamp(0.0, 0.4),
+                    throttle: 1.0,
+                    ..Controls::default()
+                };
+                jet.step(&controls, &CLEAN, STEP);
+            }
+
+            assert!(jet.position.y > 2500.0 && (jet.attitude * Vec3::Y).y > 0.7, "{jet:?}");
+            assert!(jet.velocity.length() > 130.0, "{jet:?}");
         }
     }
 
