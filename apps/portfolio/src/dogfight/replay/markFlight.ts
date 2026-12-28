@@ -1,9 +1,20 @@
 import type { FlightHeader } from "../flights/readHeader";
-import type { Marks } from "./useFlightReplay";
+import type { Launch, Marks } from "./useFlightReplay";
 
 const STEPS_PER_SECOND = 60;
 /** Rounds hit in bursts, and what is closer than this is one mark. */
 const APART = 1 / 200;
+
+/** Each missile that left, and when, in seconds from the start of the flight. */
+export const launchesOf = (
+  events: FlightHeader["events"],
+  startSeconds: number,
+): readonly Launch[] =>
+  events.flatMap(([step, { type, missile }]) =>
+    type === "launched" && missile !== undefined
+      ? [{ missile, seconds: step / STEPS_PER_SECOND - startSeconds }]
+      : [],
+  );
 
 /** When missiles left and when something was hit, as shares of the flight. */
 export const markFlight = (
