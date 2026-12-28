@@ -114,6 +114,18 @@ export const commandRows: readonly CommandRow[] = [
   },
   {
     section: "fighting",
+    command: "nextTarget",
+    name: "Next target",
+    controller: "Left",
+  },
+  {
+    section: "fighting",
+    command: "nearestTarget",
+    name: "Nearest target",
+    controller: "",
+  },
+  {
+    section: "fighting",
     command: "watchMissile",
     name: "Watch missile",
     controller: "Y or triangle, held",
@@ -141,18 +153,6 @@ export const commandRows: readonly CommandRow[] = [
     command: "switchRadar",
     name: "Radar",
     controller: "Right",
-  },
-  {
-    section: "fighting",
-    command: "shorterRange",
-    name: "Range shorter",
-    controller: "",
-  },
-  {
-    section: "fighting",
-    command: "longerRange",
-    name: "Range longer",
-    controller: "",
   },
   {
     section: "fighting",
@@ -236,12 +236,24 @@ export const commandRows: readonly CommandRow[] = [
     section: "utility",
     command: "nextPage",
     name: "Next tab",
-    controller: "Left",
+    controller: "Start, held",
   },
   {
     section: "utility",
     command: "nextSmallPage",
     name: "Small screen",
+    controller: "",
+  },
+  {
+    section: "utility",
+    command: "shorterRange",
+    name: "Range shorter",
+    controller: "",
+  },
+  {
+    section: "utility",
+    command: "longerRange",
+    name: "Range longer",
     controller: "",
   },
   {

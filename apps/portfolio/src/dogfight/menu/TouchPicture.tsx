@@ -38,6 +38,14 @@ const PICTURES = {
       {jet(1)}
     </>
   ),
+  /** From one jet to another */
+  nextJet: (
+    <>
+      {jet(0.75, 8, 21)}
+      {jet(0.75, 24, 21)}
+      <path className="line" d="M7 9Q16 1 25 8M25.5 2v6.5H19" />
+    </>
+  ),
   look: (
     <>
       <path className="line" d="M1.5 16Q8 6 16 6t14.5 10Q24 26 16 26T1.5 16Z" />

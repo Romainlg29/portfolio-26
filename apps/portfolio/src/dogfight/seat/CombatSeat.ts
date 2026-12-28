@@ -88,6 +88,14 @@ export class CombatSeat implements FlyingSeat {
 
   readonly readLockedId = (): string | null => this._sensors.lockedId();
 
+  readonly readTargetId = (): string | null => this._sensors.targetId();
+
+  readonly goFor = (trackId: string): void => {
+    const id = this._sensors.jetOf(trackId);
+
+    if (id !== null) this._combat.goFor(id);
+  };
+
   readonly readRadarReach = (): number =>
     MathUtils.radToDeg(this._combat.view?.sensors.radar.reachRadians ?? 0);
 

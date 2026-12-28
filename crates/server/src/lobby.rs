@@ -6,10 +6,11 @@ use crate::notices::Notices;
 use crate::protocol::{Mode, Refusal, ToPilot};
 use crate::queue::{Queue, Ticket};
 use crate::records::{Pilot, PilotId, Records};
+use crate::rooms::{ListedRoom, Party, RoomError, Rooms, Terms};
 use crate::stakes::Stakes;
 use combat::arms::Arms;
 use combat::battle::Battle;
-use combat::bot::{Bot, Skill};
+use combat::bot::{Bot, Network, Skill};
 use combat::fight::{Fight, Side};
 use combat::loadout::Loadout;
 use combat::sky::Sky;
@@ -46,6 +47,7 @@ struct Hall {
     queue: Queue,
     /// Open fights by their codes
     invitations: HashMap<String, Invitation>,
+    rooms: Rooms,
     seats: HashMap<PilotId, Seat>,
     stakes: Stakes,
 }
@@ -57,6 +59,8 @@ struct Inner {
     notices: Notices,
     /// Those of every fight
     arms: Arms,
+    /// What the trained bot flies by. Without one it flies as an ace does
+    pilot: Option<Arc<Network>>,
     /// Counts connections and fights, so that each has a number of its own
     numbers: AtomicU64,
     /// True once the server stops
@@ -96,6 +100,40 @@ impl Hall {
     fn stop_waiting(&mut self, pilot: PilotId) {
         self.queue.leave(pilot);
         self.withdraw_invitation(pilot);
+        self.leave_room(pilot);
+    }
+
+    fn leave_room(&mut self, pilot: PilotId) {
+        if let Some(code) = self.rooms.leave(pilot) {
+            self.tell_room(&code);
+        }
+    }
+
+    /// Tells all in a room what it is like now.
+    fn tell_room(&self, code: &str) {
+        for (pilot, room) in self.rooms.views(code, Instant::now()) {
+            if let Some(line) = self.lines.get(&pilot) {
+                line.say(ToPilot::Room { room });
+            }
+        }
+    }
+
+    /// Of a fight, a room or an invitation, none of which may share theirs.
+    fn draw_code(&self) -> String {
+        loop {
+            let letter = |_| LETTERS[rand::random_range(0..LETTERS.len())] as char;
+            let code: String = (0..CODE_LENGTH).map(letter).collect();
+
+            if !self.invitations.contains_key(&code) && !self.rooms.has(&code) {
+                return code;
+            }
+        }
+    }
+
+    fn vacate_training(&mut self, pilot: PilotId) {
+        if let Some(training) = self.seats.remove(&pilot) {
+            training.vacate();
+        }
     }
 
     fn withdraw_invitation(&mut self, pilot: PilotId) {
@@ -111,6 +149,7 @@ impl Lobby {
             guard,
             notices,
             arms: Arms::default(),
+            pilot: crate::pilot::built_in(),
             numbers: AtomicU64::new(1),
             is_closed: watch::Sender::new(false),
         }))
@@ -123,12 +162,29 @@ impl Lobby {
         self
     }
 
+    /// With another trained bot than the one that the server was built with.
+    pub fn with_pilot(mut self, pilot: Arc<Network>) -> Self {
+        Arc::get_mut(&mut self.0).expect("the lobby is already shared").pilot = Some(pilot);
+
+        self
+    }
+
+    /// A bot of that skill, the trained one with what it flies by.
+    fn bot(&self, side: Side, skill: Skill) -> Bot {
+        let bot = Bot::new(side, skill, rand::random());
+
+        match &self.0.pilot {
+            Some(network) if skill == Skill::Ai => bot.with_network(network.clone()),
+            _ => bot,
+        }
+    }
+
     fn new_fight(&self, battle: Battle, sky: Sky, loadouts: [Loadout; 2]) -> Fight {
-        Fight::of(battle, loadouts, rand::random())
-            .with_arms(self.0.arms.clone())
-            .under(sky)
-            .in_wind()
-            .recorded()
+        self.prepare(Fight::of(battle, loadouts, rand::random()), sky)
+    }
+
+    fn prepare(&self, fight: Fight, sky: Sky) -> Fight {
+        fight.with_arms(self.0.arms.clone()).under(sky).in_wind().recorded()
     }
 
     pub fn records(&self) -> &Records {
@@ -197,6 +253,7 @@ impl Lobby {
         }
 
         hall.withdraw_invitation(pilot.id);
+        hall.leave_room(pilot.id);
         let line = hall.lines.get(&pilot.id).cloned();
         hall.queue.enter(Ticket { pilot, loadout, battle, address, since: Instant::now() });
 
@@ -226,11 +283,12 @@ impl Lobby {
         }
 
         let line = hall.lines.get(&pilot.id).cloned().ok_or(Refusal::Unavailable)?;
+        let name = if skill == Skill::Ai { "AI".to_owned() } else { format!("{skill:?}") };
         let bot = Contender::Bot {
-            bot: Box::new(Bot::new(Side::Two, skill, rand::random())),
-            callsign: format!("Simulator, {skill:?}"),
+            bot: Box::new(self.bot(Side::Two, skill)),
+            callsign: format!("Simulator, {name}"),
         };
-        let contenders = [Contender::Pilot { pilot, line }, bot];
+        let contenders = vec![Contender::Pilot { pilot, line }, bot];
         let fight = self.new_fight(battle, sky, [loadout, Loadout::default()]);
         self.start(&mut hall, Mode::Training, contenders, fight);
 
@@ -246,24 +304,23 @@ impl Lobby {
         }
 
         hall.stop_waiting(pilot.id);
-        let code = loop {
-            let letter = |_| LETTERS[rand::random_range(0..LETTERS.len())] as char;
-            let code: String = (0..CODE_LENGTH).map(letter).collect();
-
-            if !hall.invitations.contains_key(&code) {
-                break code;
-            }
-        };
+        let code = hall.draw_code();
         let host = Ticket { pilot, loadout, battle, address: None, since: Instant::now() };
         hall.invitations.insert(code.clone(), Invitation { host, sky });
 
         Ok(code)
     }
 
-    /// Into the battle that the host has chosen, under their sky.
+    /// Into the battle that the host has chosen, under their sky. The code of a room does
+    /// as well: whoever types one need not know which it is.
     pub fn join(&self, code: &str, pilot: Pilot, loadout: Loadout) -> Result<(), Refusal> {
         let code = code.trim().to_uppercase();
         let mut hall = self.hall();
+
+        if hall.rooms.has(&code) {
+            drop(hall);
+            return self.enter_room(&code, pilot, loadout);
+        }
 
         if hall.is_bound(pilot.id) {
             return Err(Refusal::AlreadyFighting);
@@ -281,6 +338,101 @@ impl Lobby {
         Ok(())
     }
 
+    /// Opens a room for a fight among many, with this pilot as the first in it.
+    pub fn open_room(&self, pilot: Pilot, loadout: Loadout, terms: Terms) -> Result<(), Refusal> {
+        let mut hall = self.hall();
+
+        if hall.is_bound(pilot.id) {
+            return Err(Refusal::AlreadyFighting);
+        }
+
+        hall.stop_waiting(pilot.id);
+        let code = hall.draw_code();
+        hall.rooms.open(code.clone(), terms, pilot, loadout, Instant::now());
+        hall.tell_room(&code);
+
+        Ok(())
+    }
+
+    pub fn enter_room(&self, code: &str, pilot: Pilot, loadout: Loadout) -> Result<(), Refusal> {
+        let code = code.trim().to_uppercase();
+        let mut hall = self.hall();
+
+        if hall.is_bound(pilot.id) {
+            return Err(Refusal::AlreadyFighting);
+        }
+        // Already there, by a second press
+        if hall.rooms.code_of(pilot.id) == Some(&code) {
+            return Ok(());
+        }
+
+        let id = pilot.id;
+        // Out of the last one, also when there is no way into this one
+        hall.leave_room(id);
+        hall.rooms.enter(&code, pilot, loadout, Instant::now()).map_err(|error| match error {
+            RoomError::NoSuchRoom => Refusal::NoSuchCode,
+            RoomError::Full => Refusal::RoomFull,
+        })?;
+        hall.queue.leave(id);
+        hall.withdraw_invitation(id);
+        hall.tell_room(&code);
+
+        Ok(())
+    }
+
+    pub fn choose_team(&self, pilot: PilotId, team: usize) {
+        let mut hall = self.hall();
+
+        if let Some(code) = hall.rooms.choose_team(pilot, team) {
+            hall.tell_room(&code);
+        }
+    }
+
+    pub fn begin_room(&self, pilot: PilotId) {
+        self.hall().rooms.begin(pilot, Instant::now());
+    }
+
+    pub fn list_rooms(&self) -> Vec<ListedRoom> {
+        self.hall().rooms.listed(Instant::now())
+    }
+
+    /// Has a room's pilots fight, with bots where there are none.
+    fn start_party(&self, hall: &mut Hall, Party { terms, seats }: Party) {
+        let mut bots = 0;
+        let (contenders, entrants): (Vec<_>, Vec<_>) = seats
+            .into_iter()
+            .zip(Side::ALL)
+            .map(|((pilot, entrant), side)| {
+                // Whoever leaves goes out of the room, so each has a line
+                let line = pilot.as_ref().and_then(|pilot| hall.lines.get(&pilot.id).cloned());
+                let contender = match pilot.zip(line) {
+                    Some((pilot, line)) => Contender::Pilot { pilot, line },
+                    None => {
+                        bots += 1;
+
+                        Contender::Bot {
+                            bot: Box::new(self.bot(side, terms.skill)),
+                            callsign: format!("{:?} {bots}", terms.skill),
+                        }
+                    }
+                };
+
+                (contender, entrant)
+            })
+            .unzip();
+
+        let Some(fight) = Fight::among(terms.battle, entrants, rand::random()) else {
+            return tracing::error!(?terms, "a room had no fight in it");
+        };
+
+        for contender in &contenders {
+            if let Contender::Pilot { pilot, .. } = contender {
+                hall.vacate_training(pilot.id);
+            }
+        }
+        self.start(hall, Mode::Room, contenders, self.prepare(fight, terms.sky));
+    }
+
     /// Brings two who want the same battle into a fight, and out of whatever they did
     /// meanwhile.
     fn match_up(&self, hall: &mut Hall, mode: Mode, sky: Sky, tickets: [Ticket; 2]) {
@@ -292,23 +444,24 @@ impl Lobby {
         for pilot in [one.pilot.id, two.pilot.id] {
             hall.stop_waiting(pilot);
 
-            if let Some(training) = hall.seats.remove(&pilot) {
-                training.vacate();
-            }
+            hall.vacate_training(pilot);
         }
 
-        let contenders = [
+        let contenders = vec![
             Contender::Pilot { pilot: one.pilot, line: line_one },
             Contender::Pilot { pilot: two.pilot, line: line_two },
         ];
         self.start(hall, mode, contenders, self.new_fight(one.battle, sky, [one.loadout, two.loadout]));
     }
 
-    fn start(&self, hall: &mut Hall, mode: Mode, contenders: [Contender; 2], fight: Fight) {
-        let pilots = [&contenders[0], &contenders[1]].map(|contender| match contender {
-            Contender::Pilot { pilot, line } => Some((pilot.id, line.clone())),
-            Contender::Bot { .. } => None,
-        });
+    fn start(&self, hall: &mut Hall, mode: Mode, contenders: Vec<Contender>, fight: Fight) {
+        let pilots: Vec<_> = contenders
+            .iter()
+            .map(|contender| match contender {
+                Contender::Pilot { pilot, line } => Some((pilot.id, line.clone())),
+                Contender::Bot { .. } => None,
+            })
+            .collect();
         let (arena, seats) = Arena::new(self.next_number(), mode, contenders, fight, self.clone());
 
         for (pilot, seat) in pilots.into_iter().zip(seats) {
@@ -359,6 +512,15 @@ impl Lobby {
                 // All ratings are won by the same rules
                 let sky = DRAWN_SKIES[rand::random_range(0..DRAWN_SKIES.len())];
                 self.match_up(&mut hall, mode, sky, pair);
+            }
+
+            for party in hall.rooms.take_due(now) {
+                self.start_party(&mut hall, party);
+            }
+            for pilot in hall.rooms.take_forgotten(now) {
+                if let Some(line) = hall.lines.get(&pilot) {
+                    line.say(ToPilot::Cancelled);
+                }
             }
 
             if round % ROUNDS_BETWEEN_WORDS == 0 {

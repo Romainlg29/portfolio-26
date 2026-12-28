@@ -163,6 +163,8 @@ const seenMissile = z.object({
   /** Of the visitor's team, and not their own. Only said when it is */
   isFriend: z._default(z.boolean(), false),
   isGuided: z.nullable(z.boolean()),
+  /** The jet it was launched at, by its place in `SIDES`. Only of one's own */
+  target: z._default(z.nullable(z.number()), null),
   isBurning: z.boolean(),
   position: vector,
   velocity: vector,
@@ -403,7 +405,7 @@ export type Side = z.infer<typeof side>;
 export type SeenJet = z.infer<typeof seenJet>;
 export type OtherJet = z.infer<typeof otherJet>;
 export type MissileKind = z.infer<typeof missileKind>;
-export type Skill = "rookie" | "veteran" | "ace";
+export type Skill = "rookie" | "veteran" | "ace" | "ai";
 /** What there is to do in the playground: nothing but flying, or a target. */
 export type Drill = "free" | "drones" | "bandit";
 

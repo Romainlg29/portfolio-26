@@ -54,6 +54,11 @@ export class Follower {
     return Math.hypot(x, y + GRAVITY, z) / GRAVITY;
   }
 
+  /** Whether it was seen, and not lost since. */
+  get isKnown(): boolean {
+    return this._seenAtStep >= 0;
+  }
+
   /** Forgets it, until it is seen again. */
   lose(): void {
     this._seenAtStep = -1;

@@ -1,0 +1,101 @@
+//! Trains the dogfight's pilot, outside of the server and the page. See `README.md`.
+mod curves;
+mod eval;
+mod learn;
+mod play;
+
+use combat::battle::Battle;
+use combat::bot::Network;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+const HELP: &str =
+    "trainer train [--decisions 20000000] [--out FILE] [--run DIR] [--battle dogfight|bvr|both]
+              [--threads N] [--gpu] [--resume]
+trainer eval FILE [--fights 200] [--threads N]";
+
+/// Where the game takes its model from.
+const MODEL: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/combat/models/pilot.bin");
+const RUN: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/runs/pilot");
+
+/// What follows `--name`.
+struct Words(Vec<String>);
+
+impl Words {
+    fn take(&mut self, name: &str) -> Option<String> {
+        let place = self.0.iter().position(|word| word == name)?;
+
+        (place + 1 < self.0.len()).then(|| {
+            self.0.remove(place);
+            self.0.remove(place)
+        })
+    }
+
+    fn number(&mut self, name: &str, otherwise: usize) -> Result<usize, String> {
+        match self.take(name) {
+            Some(word) => word.replace('_', "").parse().map_err(|_| format!("{name} takes a number")),
+            None => Ok(otherwise),
+        }
+    }
+
+    fn flag(&mut self, name: &str) -> bool {
+        let place = self.0.iter().position(|word| word == name);
+        place.map(|place| self.0.remove(place)).is_some()
+    }
+}
+
+fn read(path: &Path) -> Result<Network, String> {
+    let bytes = std::fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
+
+    Network::read(&bytes).map_err(|error| format!("{}: {error}", path.display()))
+}
+
+fn run() -> Result<(), String> {
+    let mut words = Words(std::env::args().skip(1).collect());
+    let cores = std::thread::available_parallelism().map_or(4, std::num::NonZero::get);
+    let threads = words.number("--threads", cores)?.max(1);
+
+    match words.0.first().map(String::as_str) {
+        Some("train") => {
+            let settings = learn::Settings {
+                decisions: words.number("--decisions", 20_000_000)?,
+                out: words.take("--out").map_or_else(|| MODEL.into(), PathBuf::from),
+                run: words.take("--run").map_or_else(|| RUN.into(), PathBuf::from),
+                battle: match words.take("--battle").as_deref() {
+                    None | Some("both") => None,
+                    Some("dogfight") => Some(Battle::Dogfight),
+                    Some("bvr") => Some(Battle::Bvr),
+                    Some(other) => return Err(format!("no battle is called {other}")),
+                },
+                is_on_gpu: words.flag("--gpu"),
+                is_resumed: words.flag("--resume"),
+                threads,
+            };
+
+            if words.0.len() > 1 {
+                return Err(format!("not understood: {}\n{HELP}", words.0[1..].join(" ")));
+            }
+
+            learn::train(&settings)
+        }
+        Some("eval") => {
+            let fights = words.number("--fights", 200)?;
+            let path = words.0.get(1).map_or_else(|| MODEL.into(), PathBuf::from);
+            eval::report(&read(&path)?, fights, threads);
+
+            Ok(())
+        }
+        _ => Err(HELP.into()),
+    }
+}
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{error}");
+
+            ExitCode::FAILURE
+        }
+    }
+}

@@ -214,6 +214,9 @@ pub struct SeenMissile {
     pub is_friend: bool,
     /// Whether it still has its target. Of the other's one only sees that it comes
     pub is_guided: Option<bool>,
+    /// The number of the jet it was launched at. Only told of one's own
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target: Option<u32>,
     /// Its motor runs, and leaves smoke
     pub is_burning: bool,
     #[serde(serialize_with = "rounded_vector")]
@@ -253,6 +256,7 @@ impl Fight {
                 is_yours: missile.by == side,
                 is_friend: missile.by != side && self.is_friend(missile.by, side),
                 is_guided: (missile.by == side).then_some(missile.is_guided),
+                target: (missile.by == side).then_some(missile.target as u32),
                 is_burning: missile.is_burning(),
                 position: missile.position,
                 velocity: missile.velocity,

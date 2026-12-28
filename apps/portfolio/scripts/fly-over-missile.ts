@@ -147,6 +147,7 @@ export const takeMissiles = (): void => {
       kind,
       isYours: true,
       isGuided: true,
+      target: null,
       isBurning: push > 0,
     });
   };

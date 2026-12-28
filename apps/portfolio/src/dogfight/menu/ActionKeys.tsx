@@ -13,7 +13,8 @@ type ActionKeyProps = TouchProps & {
     | "releaseChaff"
     | "putOutFire"
     | "lookAtFoe"
-    | "lock";
+    | "lock"
+    | "nextTarget";
 } & Pick<
     ComponentProps<typeof TouchKey>,
     "label" | "picture" | "state" | "count" | "isOn" | "progress"
@@ -59,6 +60,22 @@ export const LockKey: FC<TouchProps> = ({ dogfight }) => {
       picture="lock"
       isOn={progress >= 1}
       progress={progress}
+    />
+  );
+};
+
+/** Only there among many jets. Its place stays free. */
+export const TargetKey: FC<TouchProps> = ({ dogfight }) => {
+  const hasChoice = useTouchKeys((keys) => keys.hasChoice);
+
+  if (!hasChoice) return null;
+
+  return (
+    <ActionKey
+      dogfight={dogfight}
+      action="nextTarget"
+      label="Next target"
+      picture="nextJet"
     />
   );
 };

@@ -262,6 +262,21 @@ impl Session {
                 let pilot = self.as_of_now().await?;
                 self.lobby.join(&code, pilot, loadout)?;
             }
+            FromPilot::OpenRoom { terms, loadout } => {
+                let loadout = read_loadout(loadout)?;
+                let pilot = self.as_of_now().await?;
+                self.lobby.open_room(pilot, loadout, terms)?;
+            }
+            FromPilot::EnterRoom { code, loadout } => {
+                let loadout = read_loadout(loadout)?;
+                let pilot = self.as_of_now().await?;
+                self.lobby.enter_room(&code, pilot, loadout)?;
+            }
+            FromPilot::ChooseTeam { team } => self.lobby.choose_team(self.pilot.id, team),
+            FromPilot::BeginRoom => self.lobby.begin_room(self.pilot.id),
+            FromPilot::ListRooms => {
+                return Ok(Some(ToPilot::Rooms { rooms: self.lobby.list_rooms() }));
+            }
             FromPilot::Cancel => {
                 self.lobby.cancel(self.pilot.id);
 

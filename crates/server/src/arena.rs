@@ -3,11 +3,11 @@
 use crate::flights::Flown;
 use crate::hands::Hands;
 use crate::lobby::Lobby;
-use crate::protocol::{Mode, Opponent, ToPilot};
+use crate::protocol::{Mode, Opponent, Player as Named, ToPilot};
 use crate::rating::Score;
 use crate::records::{Pilot, PilotId, RankedResult, RatingChange};
 use combat::bot::Bot;
-use combat::fight::{Fight, Outcome, Phase, STEP_SECONDS, STEPS_PER_SECOND, Side};
+use combat::fight::{Ending, Fight, Outcome, Phase, STEP_SECONDS, STEPS_PER_SECOND, Side};
 use combat::jet::Controls;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::pin::pin;
@@ -118,13 +118,15 @@ pub enum Contender {
 struct Player {
     contender: Contender,
     away_since: Option<Instant>,
+    /// Out of a fight that goes on without them
+    has_left: bool,
     hands: Hands,
 }
 
 impl Player {
     fn line(&self) -> Option<&Line> {
         match (&self.contender, self.away_since) {
-            (Contender::Pilot { line, .. }, None) => Some(line),
+            (Contender::Pilot { line, .. }, None) if !self.has_left => Some(line),
             _ => None,
         }
     }
@@ -150,7 +152,8 @@ pub struct Arena {
     id: FightId,
     mode: Mode,
     fight: Fight,
-    players: [Player; 2],
+    /// By the numbers of their sides
+    players: Vec<Player>,
     commands: mpsc::Receiver<Command>,
     lobby: Lobby,
     /// Not if somebody gave up before it began
@@ -158,18 +161,21 @@ pub struct Arena {
 }
 
 impl Arena {
-    /// The fight, not yet running, and a seat for each side.
+    /// The fight, not yet running, and a seat for each side. As many contenders as it has jets.
     pub fn new(
         id: FightId,
         mode: Mode,
-        contenders: [Contender; 2],
+        contenders: Vec<Contender>,
         fight: Fight,
         lobby: Lobby,
-    ) -> (Self, [Seat; 2]) {
+    ) -> (Self, Vec<Seat>) {
         let (sender, commands) = mpsc::channel(COMMANDS);
-        let players =
-            contenders.map(|contender| Player { contender, away_since: None, hands: Hands::default() });
-        let seats = Side::BOTH.map(|side| Seat { fight: id, mode, side, commands: sender.clone() });
+        let players = contenders
+            .into_iter()
+            .map(|contender| Player { contender, away_since: None, has_left: false, hands: Hands::default() })
+            .collect();
+        let seat = |side| Seat { fight: id, mode, side, commands: sender.clone() };
+        let seats = fight.sides().map(seat).collect();
 
         (Self { id, mode, fight, players, commands, lobby, has_flown: false }, seats)
     }
@@ -179,7 +185,7 @@ impl Arena {
         // that is no more
         let _cleanup = Cleanup { lobby: self.lobby.clone(), fight: self.id, pilots: self.pilot_ids() };
 
-        Side::BOTH.into_iter().for_each(|side| self.greet(side, false));
+        self.fight.sides().for_each(|side| self.greet(side, false));
         let mut ticks = interval(Duration::from_secs_f32(STEP_SECONDS));
         ticks.set_missed_tick_behavior(MissedTickBehavior::Skip);
         let mut clock = Clock::new(Instant::now());
@@ -197,7 +203,7 @@ impl Arena {
                 }
             };
 
-            if !goes_on {
+            if !goes_on || self.is_deserted() {
                 return self.keep(None);
             }
 
@@ -215,6 +221,11 @@ impl Arena {
         self.players.iter().filter_map(Player::pilot_id).collect()
     }
 
+    /// Whether only bots are left, whom nobody watches.
+    fn is_deserted(&self) -> bool {
+        self.players.iter().all(|player| player.has_left || player.pilot_id().is_none())
+    }
+
     /// False if something in there panicked, which must not lose what was flown.
     fn survives(&mut self, act: impl FnOnce(&mut Self)) -> bool {
         catch_unwind(AssertUnwindSafe(|| act(self))).is_ok()
@@ -229,7 +240,7 @@ impl Arena {
     }
 
     fn step(&mut self) {
-        for (player, side) in self.players.iter_mut().zip(Side::BOTH) {
+        for (player, side) in self.players.iter_mut().zip(Side::ALL) {
             match &mut player.contender {
                 Contender::Bot { bot, .. } => bot.act(&mut self.fight),
                 Contender::Pilot { .. } => {
@@ -286,13 +297,44 @@ impl Arena {
                 Act::PutOutFire => self.fight.put_out_fire(side),
                 Act::Lock(look) => self.fight.helmet_lock(side, look),
                 Act::Select(target) => self.fight.select(side, target),
+                Act::Leave if self.fight.is_group() => self.let_go(side),
                 Act::Leave => self.fight.forfeit(side),
             },
         }
     }
 
+    /// Lets a pilot go, while the others fight on.
+    fn let_go(&mut self, side: Side) {
+        self.fight.forfeit(side);
+
+        // If that was the end of it, all hear of it together
+        if self.fight.outcome().is_some() || self.players[side as usize].has_left {
+            return;
+        }
+
+        if let Some(pilot) = self.players[side as usize].pilot_id() {
+            self.lobby.close_fight(self.id, &[pilot]);
+        }
+        if let Some(line) = self.players[side as usize].line() {
+            let standings = self.fight.standings();
+            let ending = standings[side as usize].fallen.unwrap_or(Ending::Forfeited);
+            line.say(ToPilot::Ended { score: Score::Lost, ending, rating: None, standings });
+        }
+        self.players[side as usize].has_left = true;
+    }
+
     /// Whoever stays away gives up. Of two, the one who went first.
     fn mind_the_absent(&mut self) {
+        if self.fight.is_group() {
+            let is_gone = |player: &Player| {
+                !player.has_left && player.away_since.is_some_and(|since| since.elapsed() >= AWAY_FOR)
+            };
+            let gone: Vec<Side> =
+                self.fight.sides().filter(|side| is_gone(&self.players[*side as usize])).collect();
+
+            return gone.into_iter().for_each(|side| self.let_go(side));
+        }
+
         let gone = Side::BOTH
             .into_iter()
             .filter_map(|side| Some((self.players[side as usize].away_since?, side)))
@@ -312,7 +354,8 @@ impl Arena {
                 mode: self.mode,
                 battle,
                 side,
-                opponent: self.players[side.other() as usize].as_opponent(),
+                opponent: self.opponent_of(side),
+                players: self.named(),
                 is_resumed,
                 steps_per_second: STEPS_PER_SECOND,
                 arena_meters: battle.terms().arena_meters,
@@ -320,14 +363,46 @@ impl Arena {
         }
     }
 
+    /// Among many there is not one: that is for `players` to tell.
+    fn opponent_of(&self, side: Side) -> Opponent {
+        if self.fight.is_group() {
+            return Opponent { callsign: format!("{} others", self.players.len() - 1), rating: None };
+        }
+
+        self.players[side.other() as usize].as_opponent()
+    }
+
+    /// Everybody in a fight among many, and nobody in one between two.
+    fn named(&self) -> Vec<Named> {
+        if !self.fight.is_group() {
+            return Vec::new();
+        }
+
+        self.players
+            .iter()
+            .zip(Side::ALL)
+            .map(|(player, side)| Named {
+                side,
+                team: self.fight.team_of(side),
+                is_bot: player.pilot_id().is_none(),
+                callsign: player.as_opponent().callsign,
+            })
+            .collect()
+    }
+
+    /// Among many nobody waits for a single one, so nobody is told.
     fn tell_other(&self, side: Side, message: ToPilot) {
+        if self.fight.is_group() {
+            return;
+        }
+
         if let Some(line) = self.players[side.other() as usize].line() {
             line.say(message);
         }
     }
 
     fn tell_views(&self) {
-        for side in Side::BOTH {
+        for side in self.fight.sides() {
             if let Some(line) = self.players[side as usize].line() {
                 let view = ToPilot::View { fight: self.id, view: Box::new(self.fight.view(side)) };
                 line.views.send_replace(view.to_json());
@@ -336,7 +411,7 @@ impl Arena {
     }
 
     fn tell_events(&mut self) {
-        for side in Side::BOTH {
+        for side in self.fight.sides() {
             let events = self.fight.take_events(side);
 
             if let Some(line) = self.players[side as usize].line().filter(|_| !events.is_empty()) {
@@ -350,13 +425,19 @@ impl Arena {
         let changes = self.settle(outcome, score).await;
         // Before they hear of it, as the next thing they say may be that they want another
         self.lobby.close_fight(self.id, &self.pilot_ids());
+        let standings = if self.fight.is_group() { self.fight.standings() } else { Vec::new() };
 
-        for (player, side) in self.players.iter().zip(Side::BOTH) {
-            let score = if side == Side::One { score } else { score.reversed() };
-            let rating = changes.map(|changes| changes[side as usize]);
+        for (player, side) in self.players.iter().zip(Side::ALL) {
+            let score = match outcome.winner {
+                None => Score::Drawn,
+                Some(winner) if winner == self.fight.team_of(side) => Score::Won,
+                Some(_) => Score::Lost,
+            };
+            let rating = changes.and_then(|changes| changes.get(side as usize).copied());
 
             if let Some(line) = player.line() {
-                line.say(ToPilot::Ended { score, ending: outcome.ending, rating });
+                let standings = standings.clone();
+                line.say(ToPilot::Ended { score, ending: outcome.ending, rating, standings });
             }
         }
 
@@ -371,10 +452,12 @@ impl Arena {
         }
 
         let Self { mode, fight, players, lobby, .. } = self;
+        // One among many is kept for the bots to learn from, and is on nobody's list
+        let is_between_two = !fight.is_group();
         let flown = Flown {
             mode,
-            pilots: players.each_ref().map(Player::pilot_id),
-            callsigns: players.each_ref().map(|player| player.as_opponent().callsign),
+            pilots: [0, 1].map(|index| players[index].pilot_id().filter(|_| is_between_two)),
+            callsigns: [0, 1].map(|index| players[index].as_opponent().callsign),
             score: Score::of_first(outcome.and_then(|outcome| outcome.winner)),
             ending: outcome.map(|outcome| outcome.ending),
             seconds: fight.steps() / STEPS_PER_SECOND,

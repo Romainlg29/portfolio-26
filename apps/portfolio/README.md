@@ -677,6 +677,10 @@ README has the protocol.
   The smoke that `Countermeasures` itself draws is one smooth ribbon a flare, and is
   only for a headset. Where the flares are is read from its `_burning`, which it does
   not promise to keep: look there first when a newer one is taken.
+- The fire of flares is `FlareFlames`, in place of `Countermeasures.trail`, a flat strip some forty
+  metres long with a blunt end. It reads `_burning` too, right before it is drawn, when
+  aeronautic has moved the flares: a frame earlier it would be beside their glare. A headset has
+  it as well, and no glare.
 - What a damaged jet gives off is in `outlets.ts`: dark smoke only from a fire, a faint haze
   from an engine that is failing, pale vapour from a leaking tank, and nothing from holes.
 - The rules move the jet in gusts and near its stall (`crates/README.md`, "Wind and rough air").
@@ -809,6 +813,9 @@ At first it is as below. The mouse's buttons and its wheel are free.
 | Radar on or silent        | T                              |                        |
 | Other missile             | Z                              | Right stick pressed, ↑ |
 | See through the jet       | U                              | ↑, held                |
+| Next target               | , or the key beside 1          | ←                      |
+| Nearest target            | The same, a long press         |                        |
+| Next screen tab           | 7                              | Start, held            |
 | Night view                | N                              | ←, held                |
 | Thermal view              | Alt and N                      | ←, held once more      |
 | Helmet marks              | I                              | →, held                |
@@ -823,9 +830,23 @@ head is turned, and keeps it while the sensor does (`crates/README.md`). A missi
 that goes by heat locks and fires all round the jet, by the DAS. While the other jet
 is out of the picture, SHOOT or why not is said beside the line that points to it.
 
+Among several jets the missiles go for one of them, the target. The helmet marks
+it in full, and the others with a small dim box and how far they are
+(`paintOthers`). There are three ways to another one:
+
+- **Look at it and press the lock**, which also takes it.
+- **Next target:** the jet nearest to where the head is turned, then farther out
+  with each press, and round again. After 4 s without a press it starts anew
+  (`TargetChoice`). It never stops at a missile or a friend.
+- **Pick its track** on the radar's or the tactical page. Those then show the
+  numbers of the target, whichever way it was chosen (`followTarget`).
+
+`Combat.foe` is the target. `OtherJets` follows every jet that is seen, by its
+number, so nothing glides from one to the other when the target changes.
+
 On a screen that is touched there are a stick, a lever and keys for the gun,
-missile, lock, chaff, flares and looking at the other jet, and one to watch a missile
-while one is in the air. All else is behind the key with three dots: the helmet's
+missile, lock, chaff, flares and looking at the other jet, one to watch a missile
+while one is in the air, and one for the next target where there are several. All else is behind the key with three dots: the helmet's
 views, radar, the other missile, the angle limiter, vibration, fullscreen and the
 menu (`MoreDrawer`).
 

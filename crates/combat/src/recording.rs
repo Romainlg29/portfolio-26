@@ -597,6 +597,8 @@ impl Recording {
                     is_yours: missile.by == side,
                     is_friend: missile.by != side && is_friend(missile.by),
                     is_guided: Some(missile.is_guided),
+                    // A frame does not say
+                    target: None,
                     is_burning: missile.is_burning,
                     position: missile.position,
                     velocity: missile.velocity,

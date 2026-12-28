@@ -10,6 +10,7 @@ import {
   LockKey,
   LookKey,
   MissileKey,
+  TargetKey,
   WatchKey,
 } from "./ActionKeys";
 import { GunKey } from "./GunKey";
@@ -58,6 +59,7 @@ const Controls: FC<TouchProps> = ({ dogfight }) => {
         <ChaffKey dogfight={dogfight} />
         <FireKey dogfight={dogfight} />
         <WatchKey dogfight={dogfight} />
+        <TargetKey dogfight={dogfight} />
         <LookKey dogfight={dogfight} />
         <LockKey dogfight={dogfight} />
         <FlaresKey dogfight={dogfight} />

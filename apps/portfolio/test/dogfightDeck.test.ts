@@ -35,6 +35,7 @@ describe("a wish carried in the dogfight's address", () => {
     { type: "queue", battle: "bvr" },
     { type: "train", skill: "ace", battle: "bvr" },
     { type: "train", skill: "veteran" },
+    { type: "train", skill: "ai", battle: "bvr" },
     { type: "playground", drill: "drones" },
   ] as const)("comes back as it went: $type", (wish) => {
     expect(readWish(writeWish(wish))).toEqual(wish);

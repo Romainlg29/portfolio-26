@@ -20,6 +20,7 @@ const CALLSIGNS: Readonly<Record<Skill, string>> = {
   rookie: "Rookie",
   veteran: "Veteran",
   ace: "Ace",
+  ai: "AI",
 };
 
 const TARGETS: Readonly<Record<Drill, string>> = {
@@ -55,6 +56,9 @@ const ACTS: Readonly<
   switchRadar: (rules) => rules.switchRadar(),
   lock: (rules, message) => {
     if (message.type === "lock") rules.lock(message.look);
+  },
+  select: (rules, message) => {
+    if (message.type === "select") rules.select(message.id);
   },
   leave: (rules) => rules.leave(),
 };

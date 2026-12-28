@@ -4,10 +4,22 @@ on:
   push:
     branches: [main]
     paths:
-      ["crates/**", "Cargo.*", "rustfmt.toml", ".github/workflows/combat.yml"]
+      [
+        "crates/**",
+        "tools/trainer/**",
+        "Cargo.*",
+        "rustfmt.toml",
+        ".github/workflows/combat.yml",
+      ]
   pull_request:
     paths:
-      ["crates/**", "Cargo.*", "rustfmt.toml", ".github/workflows/combat.yml"]
+      [
+        "crates/**",
+        "tools/trainer/**",
+        "Cargo.*",
+        "rustfmt.toml",
+        ".github/workflows/combat.yml",
+      ]
 
 permissions:
   contents: read
@@ -28,3 +40,16 @@ jobs:
       # The dogfight's page flies by the same rules
       - run: rustup target add wasm32-unknown-unknown
       - run: cargo build --locked --package page --lib --profile small --target wasm32-unknown-unknown
+
+  # The trainer is a workspace of its own, but goes by the rules in `crates`
+  trainer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: tools/trainer
+    steps:
+      - uses: actions/checkout@v5
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
