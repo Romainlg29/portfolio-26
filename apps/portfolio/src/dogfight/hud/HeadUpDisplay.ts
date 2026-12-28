@@ -94,7 +94,7 @@ export class HeadUpDisplay {
       return;
     }
 
-    strain.advance(own.loadFactor, seconds);
+    strain.advance(own, seconds);
     // Before a head it is round, and wider than the visor
     if (!this._worn) strain.paint(scope);
     this._flicker.advance(seconds);

@@ -17,6 +17,7 @@ pub mod jet;
 pub mod loadout;
 mod missile;
 pub mod picture;
+pub(crate) mod pilot;
 mod random;
 mod rcs;
 pub mod recording;
