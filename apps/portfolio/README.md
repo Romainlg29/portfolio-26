@@ -723,8 +723,7 @@ README has the protocol.
 - `Buildings` stands Corsica's houses on it, a file and a draw for each 3.2 km of land, within `buildingMeters`
   (`amounts.ts`) of the camera. One house (`buildingShape.ts`) is drawn as often as a file says, and the vertices give it
   its place, its size, its roof and its light, so a pixel only costs the air before it. Far off they sink into the
-  ground, for none to pop up. They are only seen: nothing flies into them. Without a file the land is as it was. A headset has none until its frames were measured
-  over a town: there `?buildings` at the end of the address shows them (`drawsBuildings`). A house without a
+  ground, for none to pop up. They are only seen: nothing flies into them. Without a file the land is as it was. A house without a
   size is in the scene from the start, for `FlightReady` to make their shader.
 - The sea's waves and its water's colour are [earthkit's](https://github.com/romainlg29/earthkit)
   `WaveSurface`, under this page's own sky (`Sea`). `SeaFrame` stands in for the
@@ -736,8 +735,15 @@ README has the protocol.
   `CloudView` takes the drawing of the frame: all that is solid first, then the
   clouds over it, then what is seen through, so that flames and smoke are not
   lost in a cloud behind them. The cockpit has no cloud over it, and what is near
-  it only some. A headset cannot be drawn so, and has the simple clouds of
-  `scene/Clouds.ts`.
+  it only some.
+- A headset draws two pictures at once, and has no time for the clouds twice.
+  `WornClouds` has the same ones drawn once, from between the eyes, and each eye
+  looks them up by the way it looks. They are far enough for both to see the same.
+  earthkit also tells how far off each cloud is, so a nearer mountain hides it.
+- `Savings` has a headset draw less, one thing after the other, and only once its
+  frames come late: coarser edges of the picture, a coarser picture of the clouds, a
+  coarser land (`wornDetail`). The buildings go near the end, and last of all the
+  clouds become the simple ones of `scene/Clouds.ts`.
 - Where a device is too slow for clouds with a volume, earthkit gives that up and
   draws a flat layer. `CloudSky` then asks for fewer and thinner ones, which would
   otherwise be a white sheet over the land.

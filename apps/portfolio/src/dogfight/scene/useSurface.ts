@@ -2,10 +2,9 @@ import { useInstance } from "@aeronautic/core/react";
 import { useState } from "react";
 import { addressOf } from "@/loading";
 import type { QualityTier } from "@/quality";
-import { drawsBuildings } from "../drawsBuildings";
 import type { Rules } from "../flight/Rules";
 import { Ground } from "../ground";
-import { amounts } from "./amounts";
+import { amountsOf } from "./amounts";
 import { Sea } from "./Sea";
 
 const TILES = "/tiles/ground/tileset.json";
@@ -21,7 +20,7 @@ export const useSurface = (
     shadeStride,
     buildingMeters: reachMeters,
     sea: detail,
-  } = amounts[tier];
+  } = amountsOf(tier);
   const [failure, setFailure] = useState<Error | null>(null);
   const ground = useInstance(
     () =>
@@ -30,9 +29,7 @@ export const useSurface = (
         heights: rules.readGround(shadeStride),
         address: addressOf(TILES),
         coarsestPixels,
-        buildings: drawsBuildings()
-          ? { address: addressOf(BUILDINGS), reachMeters }
-          : null,
+        buildings: { address: addressOf(BUILDINGS), reachMeters },
         onFailure: setFailure,
       }),
     [rules, shadeStride, coarsestPixels, reachMeters],

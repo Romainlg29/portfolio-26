@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import type { Object3D } from "three";
 import type { QualityTier } from "@/quality";
 import type { Theatre } from "../replay/Theatre";
-import { amounts } from "./amounts";
+import { amountsOf } from "./amounts";
 import { Blasts } from "./Blasts";
 import { Effects } from "./Effects";
 import { Particles } from "./Particles";
@@ -19,16 +19,16 @@ class Fires {
   protected readonly _wreckFire: WreckFire;
 
   constructor(theatre: Theatre, tier: QualityTier) {
-    const particles = new Particles(amounts[tier].particles);
+    const particles = new Particles(amountsOf(tier).particles);
 
     this.particles = particles;
     this._theatre = theatre;
     this._blasts = new Blasts(particles, tier);
-    this._effects = new Effects(particles, this._blasts, amounts[tier]);
+    this._effects = new Effects(particles, this._blasts, amountsOf(tier));
     this._wreckFire = new WreckFire(
       particles,
       this._blasts,
-      amounts[tier].smokeEveryMeters,
+      amountsOf(tier).smokeEveryMeters,
     );
   }
 
