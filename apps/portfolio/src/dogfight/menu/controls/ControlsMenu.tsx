@@ -54,7 +54,8 @@ export const ControlsMenu: FC = () => {
       </button>
       <p className="on-a-phone">
         On a phone, hold it sideways: the stick is on the left, the throttle on
-        the edge at the right.
+        the edge at the right. Tap a screen to lean in to it, and hold a finger
+        on a switch to read its name.
       </p>
     </details>
   );

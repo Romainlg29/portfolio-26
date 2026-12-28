@@ -52,6 +52,8 @@ export class HeadLook {
   protected readonly _angles = new Euler(0, 0, 0, "YXZ");
   protected _draggedYaw = 0;
   protected _draggedPitch = 0;
+  /** Where it was turned to before it leant in, to go back there */
+  protected readonly _before = { yaw: 0, pitch: 0 };
 
   /** The nearer of what a finger leant in to, and what the eyes go to. */
   get closeness(): number {
@@ -73,8 +75,19 @@ export class HeadLook {
     upRadians: number;
     zoom: number;
   }): void {
+    this._before.yaw = this._draggedYaw;
+    this._before.pitch = this._draggedPitch;
     this.drag(-rightRadians / RADIANS_A_PIXEL, -upRadians / RADIANS_A_PIXEL);
     this.zoom = zoom;
+  }
+
+  /** Sits back, and looks where it did before it leant in. */
+  leanOut(): void {
+    if (this.zoom === 1) return;
+
+    this.zoom = 1;
+    this._draggedYaw = this._before.yaw;
+    this._draggedPitch = this._before.pitch;
   }
 
   reset(): void {
