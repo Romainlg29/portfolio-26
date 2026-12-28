@@ -1,13 +1,9 @@
 import {
-  carriedBy,
   fittingAt,
   type HardpointId,
   hardpointOf,
   type LoadId,
   loadOf,
-  type Preset,
-  presetOf,
-  presets,
   type StoreKind,
   useLoadout,
 } from "../../hardpoints";
@@ -16,13 +12,14 @@ import { useCockpit } from "../useCockpit";
 import { paintStores } from "./pictures/loads";
 import { kindsOf } from "./storePlaces";
 
-/** Beside the jet: whole loads, or what fits on the one place chosen. */
-const ROOM: Box = { x: 350, y: 46, width: 350, height: 152 };
+/** All of the page: a place is chosen, and what fits there is asked. */
+const ROOM: Box = { x: 20, y: 46, width: 680, height: 152 };
 const GAP = 6;
-/** Six places are enough but for a wing, which takes every rack. */
-const FEW = { columns: 3, rows: 2 } as const;
-const MANY = { columns: 4, rows: 3 } as const;
-const FOOT = 18;
+/** The bay takes a few stores, and a wing every rack. */
+const FEW = { columns: 4, rows: 1 } as const;
+const MANY = { columns: 6, rows: 2 } as const;
+const FOOT = 22;
+const NAME_SIZE = 15;
 
 type Grid = { columns: number; rows: number };
 
@@ -44,7 +41,7 @@ const drawChoice =
     const { x, y, width, height } = box;
     const isLit = isActive || isOn;
     const room = width * 0.92;
-    const wide = painter.measure(text, { size: 13 });
+    const wide = painter.measure(text, { size: NAME_SIZE });
 
     if (kinds.length > 0) {
       paintStores(
@@ -59,7 +56,7 @@ const drawChoice =
       x + width / 2,
       kinds.length > 0 ? y + height - FOOT / 2 - 2 : y + height / 2,
       {
-        size: Math.min(13, (13 * room) / wide),
+        size: Math.min(NAME_SIZE, (NAME_SIZE * room) / wide),
         align: "center",
         shade: "bright",
       },
@@ -82,31 +79,6 @@ const choiceTile = (
   draw: drawChoice(kinds),
 });
 
-/** One of each kind that a whole load has. */
-const kindsIn = ({ assignment }: Preset): readonly StoreKind[] => [
-  ...new Set(carriedBy(assignment).map(({ load }) => load.kind)),
-];
-
-const presetTiles = (): readonly Tile[] =>
-  presets.map((preset, index) => {
-    const { assignment, load } = useLoadout.getState();
-    const { id, name, note } = preset;
-    const isOn = presetOf(assignment)?.id === id;
-
-    return choiceTile(
-      {
-        id: `preset-${id}`,
-        spoken: `Load ${name}: ${note}${isOn ? ", loaded" : ""}`,
-        text: name,
-        isOn,
-        kinds: kindsIn(preset),
-        activate: () => load(id),
-      },
-      index,
-      FEW,
-    );
-  });
-
 const nameOf = (load: LoadId): string => {
   const { name, count } = loadOf(load);
   const [first, ...rest] = name.replace(/ missiles?$/, "").split(" ");
@@ -116,48 +88,30 @@ const nameOf = (load: LoadId): string => {
     : `${first} ${rest.join(" ")}`;
 };
 
-const optionTiles = (id: HardpointId): readonly Tile[] => {
+/** What fits on a place. One of them is taken, and the jet is shown again. */
+export const choiceTiles = (id: HardpointId): readonly Tile[] => {
   const { assignment, assign } = useLoadout.getState();
-  const place = hardpointOf(id);
-  const grid = place.place === "wing" ? MANY : FEW;
-  const options = [null, ...fittingAt(id)].map((load, index) => {
+  const { place, name: placeName } = hardpointOf(id);
+  const grid = place === "wing" ? MANY : FEW;
+
+  return [null, ...fittingAt(id)].map((load, index) => {
     const isHung = (assignment[id] ?? null) === load;
     const name = load === null ? "Nothing" : loadOf(load).name;
 
     return choiceTile(
       {
         id: `store-${load ?? "none"}`,
-        spoken: `${place.name}: ${name}${isHung ? ", hung" : ""}`,
+        spoken: `${placeName}: ${name}${isHung ? ", hung" : ""}`,
         text: load === null ? name : nameOf(load),
         isOn: isHung,
         kinds: load === null ? [] : kindsOf(load),
-        activate: () => assign(id, load),
+        activate: () => {
+          assign(id, load);
+          useCockpit.setState({ hardpoint: null });
+        },
       },
       index,
       grid,
     );
   });
-
-  return [
-    ...options,
-    choiceTile(
-      {
-        id: "whole-loads",
-        spoken: "Done with this place: whole loads",
-        text: "Done",
-        isOn: false,
-        kinds: [],
-        activate: () => useCockpit.setState({ hardpoint: null }),
-      },
-      options.length,
-      grid,
-    ),
-  ];
-};
-
-/** What to hang next. */
-export const choiceTiles = (): readonly Tile[] => {
-  const { hardpoint } = useCockpit.getState();
-
-  return hardpoint === null ? presetTiles() : optionTiles(hardpoint);
 };

@@ -52,6 +52,8 @@ type CockpitState = {
   mapRangeMeters: number;
   /** The place that the weapons' page is to hang something on, or none yet */
   hardpoint: HardpointId | null;
+  /** Whether the start-up page goes step by step, and not by itself */
+  isByHand: boolean;
   /** What is switched on, guards that are up included */
   switchedOn: ReadonlySet<ControlId>;
   /** Buttons that are down now */
@@ -91,6 +93,7 @@ export const useCockpit = create<CockpitState>()(() => ({
   smallPage: "horizon",
   mapRangeMeters: 30,
   hardpoint: null,
+  isByHand: false,
   switchedOn: new Set(LEFT_ON),
   pressed: new Set(),
   knobs: {
@@ -153,6 +156,9 @@ export const showPage = (page: PageId): void =>
   useCockpit.setState(({ isReading }) => ({
     page,
     focusedTile: null,
+    // Each page opens on its first question
+    hardpoint: null,
+    isByHand: false,
     isReading: isReading && page !== "home",
   }));
 

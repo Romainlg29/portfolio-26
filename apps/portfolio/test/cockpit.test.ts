@@ -150,6 +150,31 @@ describe("the wide screen", () => {
       .activate();
 
     expect(useLoadout.getState().assignment["left-wing-2"]).toBe("fuel_tank");
+    // The jet is shown again
+    expect(useCockpit.getState().hardpoint).toBeNull();
+  });
+});
+
+describe("a page of two steps", () => {
+  it("goes back by a step before it goes back to the first page", () => {
+    const press = (name: string) =>
+      wideScreenTiles(null)
+        .find(({ id }) => id === name)!
+        .activate();
+
+    for (const [page, choice, step] of [
+      ["stores", "bay-1", "store-none"],
+      ["checklist", "by-hand", "where"],
+    ] as const) {
+      showPage(page);
+      press(choice);
+      expect(wideScreenTiles(null).map(({ id }) => id)).toContain(step);
+      press("step-back");
+      expect(useCockpit.getState().page).toBe(page);
+      expect(wideScreenTiles(null).map(({ id }) => id)).toContain(choice);
+      press("page-home");
+      expect(useCockpit.getState().page).toBe("home");
+    }
   });
 });
 

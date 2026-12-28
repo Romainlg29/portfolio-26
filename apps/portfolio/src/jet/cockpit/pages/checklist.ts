@@ -19,18 +19,23 @@ import type { ControlId } from "../controls";
 import { environmentCautions } from "../environment/environmentLines";
 import { pointOut } from "../pointOut";
 import type { Box, Page, Tile } from "../tile";
-import { say } from "../useCockpit";
+import { useCockpit } from "../useCockpit";
+import { paintSteps } from "./board";
 import { cardTile } from "./cardTile";
 import { BODY_TOP, LABEL } from "./lines";
 
+const ROOM = { y: BODY_TOP, height: 150 } as const;
 const GAP = 6;
-/** The items share a row, each as wide as there is room for. */
-const ITEMS = { x: 20, y: BODY_TOP, width: 680, height: 90 } as const;
-const MOST_WIDTH = 165;
-const FOOT = { y: BODY_TOP + 96, height: 54 } as const;
-/** Beside the title: what the jet warns of. */
-const CAUTIONS = { x: 700, y: 24.5 } as const;
-const CAUTIONS_SHOWN = 2;
+/** Two answers of a size, or what is next with less beside it. */
+const HALF = { width: 337, ...ROOM } as const;
+const NEXT = { x: 20, ...HALF } as const;
+const BESIDE = {
+  x: NEXT.x + NEXT.width + GAP,
+  width: 680 - NEXT.width - GAP,
+  ...ROOM,
+} as const;
+const CAUTION = { x: 222, y: 24.5 } as const;
+const STEPS = { x: 700, y: 24.5 } as const;
 
 /** The switch in the cockpit for each item. */
 const SWITCHES: Readonly<Record<string, ControlId>> = {
@@ -57,64 +62,62 @@ const PICTURES: Readonly<Record<string, PictureName>> = {
   engines: "bothEngines",
 };
 
-const boxOf = (index: number, count: number): Box => {
-  const width = Math.min((ITEMS.width - GAP * (count - 1)) / count, MOST_WIDTH);
-
-  return { ...ITEMS, x: ITEMS.x + index * (width + GAP), width };
-};
-
-const itemTile = (
-  item: ChecklistItem,
-  box: Box,
-  { index, next }: { index: number; next: ChecklistItem | null },
-): Tile => {
-  const status = readStatus();
-  const isDone = item.isDone(status);
-  const state = item.read(status);
+/** What is next, large. A press does it, unless it is done by itself. */
+const nextTile = (item: ChecklistItem): Tile => {
   const { action, id, name } = item;
+  const state = item.read(readStatus());
 
   return cardTile({
     id: `item-${id}`,
-    spoken: `${index + 1}, ${name}, ${state.toLowerCase()}, ${isDone ? "checked" : item === next ? "next" : "to do"}`,
-    box,
+    spoken: `${name}, ${state.toLowerCase()}, next`,
+    box: NEXT,
     text: name,
     note: state,
     picture: PICTURES[id] ?? "master",
-    isDone,
-    activate: () => {
-      if (isDone) say(`${name}: checked`);
-      else act(action);
-    },
+    activate: () => act(action),
   });
 };
 
-const listTile = (id: ChecklistId, text: string, x: number): Tile => {
-  const isShown = usePower.getState().checklist === id;
-
-  return {
-    id: `list-${id}`,
-    spoken: `${text.toLowerCase()} checklist${isShown ? ", shown" : ""}`,
-    box: { x, width: 111, ...FOOT },
-    text,
-    value: null,
-    isOn: isShown,
-    activate: () => showChecklist(id),
-  };
-};
-
-const automaticTile = (): Tile => {
+/** All of it by itself, one way or the other. */
+const automaticTile = (box: Box): Tile => {
   const areOn = areEnginesOn();
 
   return cardTile({
     id: "automatic",
     spoken: areOn ? "Automatic shutdown" : "Automatic start",
-    box: { x: 20, width: 220, ...FOOT },
-    text: areOn ? "Stop it all" : "Start it all",
+    box,
+    text: areOn ? "Shut down" : "Start up",
+    note: "All by itself",
     picture: "bothEngines",
-    isOn: usePower.getState().automatic !== null,
     activate: switchEverything,
   });
 };
+
+const byHandTile = (box: Box): Tile =>
+  cardTile({
+    id: "by-hand",
+    spoken: "Step by step, by hand",
+    box,
+    text: "Step by step",
+    note: "By your hand",
+    picture: "master",
+    activate: () => {
+      showChecklist(areEnginesOn() ? "shutdown" : "start");
+      useCockpit.setState({ isByHand: true });
+    },
+  });
+
+/** Every item is ticked: that is all, and leads back. */
+const doneTile = (checklist: ChecklistId): Tile =>
+  cardTile({
+    id: "all-done",
+    spoken: "Every item is checked: back",
+    box: { ...NEXT, width: 680 },
+    text: checklist === "start" ? "Engines running" : "Jet is off",
+    picture: checklist === "start" ? "bothEngines" : "unplugged",
+    isDone: true,
+    activate: () => useCockpit.setState({ isByHand: false }),
+  });
 
 const START_SWITCHES: Readonly<Record<StartSwitch, ControlId>> = {
   ignition: "ignition",
@@ -137,69 +140,64 @@ const switchOf = ({ id }: ChecklistItem): ControlId | undefined => {
     : SWITCHES[id];
 };
 
-const whereTile = (next: ChecklistItem | null): Tile => {
-  const control = next && switchOf(next);
+const whereTile = (next: ChecklistItem): Tile => {
+  const control = switchOf(next);
 
   return cardTile({
     id: "where",
-    spoken: next ? `Show the switch of ${next.name}` : "Every item is checked",
-    box: { x: 246, width: 220, ...FOOT },
-    text: next ? "Show the switch" : "All done",
+    spoken: `Show the switch of ${next.name}`,
+    box: BESIDE,
+    text: "Show the switch",
     picture: "pointer",
     activate: () => {
       if (control) pointOut(control);
-      else say("Checklist complete");
     },
   });
 };
 
-const paintCautions = (painter: Painter): void => {
-  const { power, phases } = readStatus();
-  const cautions = [...cautionsOf(power, phases), ...environmentCautions()];
-  const more = cautions.length - CAUTIONS_SHOWN;
-  const words = cautions.slice(0, CAUTIONS_SHOWN).join("  ·  ");
+/** Whether the steps are shown: gone through by hand, or by themselves. */
+const areStepsShown = (): boolean =>
+  useCockpit.getState().isByHand || usePower.getState().automatic !== null;
 
-  painter.text(
-    more > 0 ? `${words}  +${more}` : words,
-    CAUTIONS.x,
-    CAUTIONS.y,
-    { ...LABEL, tracking: 0, shade: "bright", align: "right" },
-  );
+const readTiles = (): readonly Tile[] => {
+  if (!areStepsShown()) {
+    return [
+      automaticTile({ x: 20, ...HALF }),
+      byHandTile({ x: 20 + HALF.width + GAP, ...HALF }),
+    ];
+  }
+
+  const { checklist, automatic } = usePower.getState();
+  const next = nextItem(checklist, readStatus());
+
+  if (!next) return [doneTile(checklist)];
+
+  return [
+    nextTile(next),
+    automatic === null ? whereTile(next) : automaticTile(BESIDE),
+  ];
 };
 
-/** What to switch on, or off, and in which order: ticked by the jet itself. */
+/** The first thing that the jet warns of, beside the title. */
+const paintCaution = (painter: Painter): void => {
+  const { power, phases } = readStatus();
+  const [first] = [...cautionsOf(power, phases), ...environmentCautions()];
+
+  if (first !== undefined) painter.text(first, CAUTION.x, CAUTION.y, LABEL);
+};
+
+/** What to switch on, or off, one step at a time or all by itself. */
 export const checklistPage: Page = {
-  tiles: () => {
-    const { checklist } = usePower.getState();
-    const next = nextItem(checklist, readStatus());
-    const items = checklists[checklist];
-
-    return [
-      ...items.map((item, index) =>
-        itemTile(item, boxOf(index, items.length), { index, next }),
-      ),
-      automaticTile(),
-      whereTile(next),
-      listTile("start", "START-UP", 472),
-      listTile("shutdown", "SHUTDOWN", 589),
-    ];
-  },
+  tiles: readTiles,
   paint: (painter) => {
+    if (!areStepsShown()) return;
+
     const { checklist } = usePower.getState();
-    const next = nextItem(checklist, readStatus());
+    const status = readStatus();
+    const items = checklists[checklist];
+    const at = items.filter((item) => item.isDone(status)).length;
 
-    paintCautions(painter);
-    if (!next) return;
-
-    const { x, y, width, height } = boxOf(
-      checklists[checklist].indexOf(next),
-      checklists[checklist].length,
-    );
-
-    // A second line round the one to do
-    painter.outline(
-      { x: x - 2.5, y: y - 2.5, width: width + 5, height: height + 5 },
-      "bright",
-    );
+    paintCaution(painter);
+    paintSteps(painter, { at, count: items.length }, STEPS, 1);
   },
 };
