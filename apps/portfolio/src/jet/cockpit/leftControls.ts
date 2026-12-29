@@ -55,6 +55,9 @@ export const leftPanels: readonly ControlPanel[] = [
       toggle("second-generator", "Generator_02_L", "Generator 2"),
       toggle("first-engine", "Engine_01_L", "Engine 1"),
       toggle("second-engine", "Engine_02_L", "Engine 2"),
+      toggle("air-brake-switch", "AirBrake_L", "Air brake", {
+        ends: ["Out", "In"],
+      }),
     ],
   },
   {
@@ -88,7 +91,7 @@ export const leftPanels: readonly ControlPanel[] = [
     name: "Throttle",
     controls: [
       throttle("throttle", "C", "Throttle"),
-      button("air-brake", "Throttle_01", "Air brake"),
+      button("air-brake", "Throttle_01", "Air brake button"),
       hat("cursor", "Hat_Throttle_01", "Screen cursor"),
     ],
   },

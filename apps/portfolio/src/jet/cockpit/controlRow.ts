@@ -68,6 +68,7 @@ export type ControlId =
   | "fuel-boost"
   | "throttle"
   | "air-brake"
+  | "air-brake-switch"
   | "cursor"
   | "trim-roll"
   | "trim-yaw"

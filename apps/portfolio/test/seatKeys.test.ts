@@ -17,6 +17,7 @@ beforeEach(() => {
     act,
     arm,
     toggleBrake,
+    readIsBrakeOut: () => false,
     readRadar: () => "search",
   } as unknown as FlyingSeat);
 });

@@ -56,6 +56,7 @@ const toggleAirBrake = (): void => {
   const isOut = flight.values.airbrake > 0;
 
   moveControl("airbrake", isOut ? 0 : 1);
+  switchTo("air-brake-switch", !isOut);
   say(`Air brake ${isOut ? "in" : "out"}`);
 };
 
@@ -75,6 +76,7 @@ const actions = new Map<ControlId, () => void>([
   ["canopy", () => toggleCanopy()],
   ["eject", pressHandle],
   ["air-brake", toggleAirBrake],
+  ["air-brake-switch", toggleAirBrake],
   ["radar", toggleRadar],
   ["trigger", pull("Trigger")],
   ["release", pull("Release")],

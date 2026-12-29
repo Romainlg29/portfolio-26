@@ -1181,6 +1181,7 @@ At first it is as below. The mouse's buttons and its wheel are free.
 | Pitch and roll            | W S A D, or the arrows         | Left stick             |
 | Rudder                    | Q E                            | Shoulders              |
 | Throttle, brake when idle | Shift or R, F                  | Triggers               |
+| Air brake                 | H, for as long as it is held   | Left stick pressed     |
 | Gun                       | Space                          | A                      |
 | Launch                    | Enter or C                     | B                      |
 | Flares                    | X                              | X                      |
@@ -1224,7 +1225,7 @@ number, so nothing glides from one to the other when the target changes.
 On a screen that is touched there are a stick, a lever and keys for the gun,
 missile, lock, chaff, flares and looking at the other jet, one to watch a missile
 while one is in the air, and one for the next target where there are several. All else is behind the key with three dots: the helmet's
-views, radar, the other missile, the angle limiter, vibration, fullscreen and the
+views, radar, the other missile, the air brake, the angle limiter, vibration, fullscreen and the
 menu (`MoreDrawer`), each a round with its picture and its name under it, white while
 it is on.
 

@@ -20,6 +20,7 @@ const NOTHING_YET: TouchKeys = {
   isRadarOn: false,
   isEngineBurning: false,
   isLimiterOff: false,
+  isBrakeOut: false,
   isGunsOnly: false,
   throttlePercent: 0,
 };
@@ -39,6 +40,7 @@ const readNow = ({ combat }: Dogfight): void => {
       isOnFoe: head.isOnFoe,
       hasChoice: combat.others.hasChoice,
       isLimiterOff: input.controls.isLimiterOff,
+      isBrakeOut: input.isBrakeOut,
       isGunsOnly: combat.isGunsOnly,
       throttle: input.controls.throttle,
     }),

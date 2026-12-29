@@ -104,8 +104,14 @@ PANELS = {
             Item("lamp", 0.000, 0.044, "BUS OFF"),
             Item("toggle", -0.0235, -0.012, "ENG 1", "Engine_01_L", ("ON", "OFF"), rest=OFF),
             Item("toggle", 0.0088, -0.012, "ENG 2", "Engine_02_L", ("ON", "OFF"), rest=OFF),
+            # Beside the throttle, where the hand that slows the aircraft already is
+            Item("toggle", -0.0080, -0.076, "AIR BRAKE", "AirBrake_L", ("OUT", "IN"), rest=OFF),
         ),
-        (("heading", 0.018, "ENGINES"), ("blank", 0.0, -0.095, 0.046, 0.090)),
+        (
+            ("heading", 0.018, "ENGINES"),
+            ("line", -0.025, -0.047, 0.025, -0.047, 0.0004),
+            ("blank", 0.0, -0.122, 0.046, 0.036),
+        ),
     ),
     "lights": Panel(
         0.126,

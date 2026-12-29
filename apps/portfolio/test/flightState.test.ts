@@ -5,7 +5,10 @@ import { CombatSeat } from "../src/dogfight/seat/CombatSeat";
 import { press } from "../src/jet/cockpit/actions";
 import { describeControl } from "../src/jet/cockpit/controlPose";
 import { controlNamed } from "../src/jet/cockpit/controls";
-import { followLimiter } from "../src/jet/cockpit/flyingActions";
+import {
+  followAirBrake,
+  followLimiter,
+} from "../src/jet/cockpit/flyingActions";
 import { flightStateTiles } from "../src/jet/cockpit/pages/flightState";
 import type { FlightCaution, FlyingSeat } from "../src/jet/cockpit/seat";
 import { takeOff } from "../src/jet/cockpit/takeOff";
@@ -21,10 +24,12 @@ const own = {
 const you = { secondsOutside: 0 };
 const controls = { isLimiterOff: false };
 
+const input = { controls, trim: {}, isBrakeOut: false };
+
 const combat = {
   own,
   view: { you },
-  input: { controls, trim: {} },
+  input,
   act: () => {
     controls.isLimiterOff = !controls.isLimiterOff;
   },
@@ -51,6 +56,7 @@ beforeEach(() => {
   own.fuelKilograms = 2994;
   you.secondsOutside = 0;
   controls.isLimiterOff = false;
+  input.isBrakeOut = false;
   seat = new QuietSeat(combat);
   leave = takeOff(seat, "dogfight");
 });
@@ -100,5 +106,22 @@ describe("what stays in sight beside the tabs", () => {
     controls.isLimiterOff = false;
     followLimiter();
     expect(isOn("flight-controls")).toBe(false);
+  });
+
+  it("puts the air brake out by its switch, which stays there", () => {
+    press("air-brake-switch");
+    expect(input.isBrakeOut).toBe(true);
+    expect(isOn("air-brake-switch")).toBe(true);
+    press("air-brake-switch");
+    expect(input.isBrakeOut).toBe(false);
+    expect(isOn("air-brake-switch")).toBe(false);
+  });
+
+  it("has the switch follow an air brake that a key or a button moved", () => {
+    input.isBrakeOut = true;
+    followAirBrake();
+    expect(isOn("air-brake-switch")).toBe(true);
+    press("air-brake");
+    expect(isOn("air-brake-switch")).toBe(false);
   });
 });
