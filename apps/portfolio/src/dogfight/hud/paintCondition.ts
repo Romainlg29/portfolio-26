@@ -1,12 +1,11 @@
-import type { Condition } from "@/jet/cockpit/seat";
+import type { Condition, JetCondition } from "@/jet/cockpit/seat";
 import {
   isHurt,
   JET_PARTS,
   JET_PLAN,
   PLAN,
 } from "@/jet/cockpit/pages/pictures/jetPlan";
-import type { View } from "../net/messages";
-import { conditionAboard } from "./conditionOf";
+import { conditionAboard, type HurtJet } from "./conditionOf";
 import { isLit } from "./isLit";
 import { columnEdge } from "./layout";
 import type { Ink, Scope } from "./Scope";
@@ -40,13 +39,21 @@ const INKS: Readonly<Record<Condition, Ink>> = {
  */
 export const paintCondition = (
   scope: Scope,
-  view: View,
+  view: HurtJet,
   isCalm: boolean,
 ): void => {
   const condition = conditionAboard(view);
 
   if (!isHurt(condition)) return;
 
+  scope.placed("damage", () => paintPlan(scope, condition, isCalm));
+};
+
+const paintPlan = (
+  scope: Scope,
+  condition: JetCondition,
+  isCalm: boolean,
+): void => {
   const { scale } = scope;
   const x = scope.middleX - columnEdge(scope) + INWARD_PIXELS * scale;
   const y = scope.boxY + AWAY_PIXELS * scale * (scope.isOverThumbs ? 1 : -1);

@@ -10,7 +10,7 @@ import { commandsOn, longOf } from "../input/bindings";
 import { canTakeMouse, isMouseTaken } from "../input/MouseLook";
 import { useControls } from "../input/useControls";
 
-type LookHandlers = {
+export type LookHandlers = {
   ref: (picture: Element | null) => void;
   onPointerDown: (event: PointerEvent) => void;
   onPointerMove: (event: PointerEvent) => void;
@@ -24,7 +24,11 @@ type LookHandlers = {
 const MOUSE_SHARE = 0.5;
 
 /** Where in the picture a pointer is. */
-const placeOf = ({ currentTarget, clientX, clientY }: PointerEvent): Point => {
+export const placeOf = ({
+  currentTarget,
+  clientX,
+  clientY,
+}: PointerEvent): Point => {
   const { left, top } = currentTarget.getBoundingClientRect();
 
   return { x: clientX - left, y: clientY - top };

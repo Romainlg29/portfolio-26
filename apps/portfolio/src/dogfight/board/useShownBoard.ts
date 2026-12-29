@@ -11,6 +11,7 @@ import { useSound } from "@/sound/useSound";
 import type { Dogfight } from "../combat/Dogfight";
 import { flownDay, flownLesson, useDogfight } from "../combat/useDogfight";
 import { useEmbed } from "../embed/useEmbed";
+import { stopArranging, useArranging } from "../hud/arrange/useArranging";
 import { useHelmet } from "../hud/useHelmet";
 import { useControls } from "../input/useControls";
 import { useNotices } from "../notices/useNotices";
@@ -51,7 +52,9 @@ const useIsWanted = (): boolean => {
     ({ stage, isEndSeen }) => stage === "debrief" && !isEndSeen,
   );
 
-  return !isFilm && !isInFlight && !isEnding;
+  const isArranging = useArranging((state) => state.isOn);
+
+  return !isFilm && !isInFlight && !isEnding && !isArranging;
 };
 
 /** A fight, or a pause of one, leaves the menu at its first page. */
@@ -60,6 +63,8 @@ const useFirstPage = (): void => {
   const isPaused = useDogfight((state) => state.isPaused);
 
   useEffect(() => {
+    stopArranging();
+
     const flown = useDogfight.getState();
     const isBack = stage === "lobby";
 

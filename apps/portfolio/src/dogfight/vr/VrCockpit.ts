@@ -18,6 +18,8 @@ import { cockpitInReach, leaveSeat } from "@/headset/cockpitInReach";
 import { HandPair, type OtherUse } from "@/headset/HandPair";
 import { ScreenCursor } from "@/headset/ScreenCursor";
 import { hasBoard } from "@/jet/cockpit/boardOnScreen";
+import { stopArranging, useArranging } from "../hud/arrange/useArranging";
+import { ArrangeDesk } from "./ArrangeDesk";
 import { Blackout } from "./Blackout";
 import { useHelmet } from "../hud/useHelmet";
 import { useControls } from "../input/useControls";
@@ -62,6 +64,7 @@ export class VrCockpit extends Group implements WornHead {
   protected readonly _night = new NightSight();
   protected readonly _picture: MissilePicture;
   protected readonly _cinema: Cinema;
+  protected readonly _arrangeDesk: ArrangeDesk;
   /** What the seat is in, while the world is seen from it */
   protected readonly _world: Object3D;
   protected readonly _pair: HandPair;
@@ -103,6 +106,7 @@ export class VrCockpit extends Group implements WornHead {
       isCalm: isCalm(),
     });
     this._world = scene;
+    this._arrangeDesk = new ArrangeDesk(display.arranger, this._visor);
     this._cinema = new Cinema({
       dogfight,
       camera,
@@ -111,7 +115,7 @@ export class VrCockpit extends Group implements WornHead {
     });
     this._pair = new HandPair({
       session,
-      panels: [this._picture, this._cinema.desk],
+      panels: [this._arrangeDesk, this._picture, this._cinema.desk],
       cursor: this._cursor,
     });
     this._hint();
@@ -123,6 +127,7 @@ export class VrCockpit extends Group implements WornHead {
       this._room,
       this._night,
       this._picture,
+      this._arrangeDesk,
       this._visor,
       this._blackout,
     );
@@ -165,6 +170,7 @@ export class VrCockpit extends Group implements WornHead {
     const seconds = (time - this._last) / 1000;
 
     if (this._cinema.isOn) this._cinema.desk.steer(this._pair, seconds);
+    this._arrangeDesk.steer(this._pair, seconds);
     this._pair.act(this._otherUse, seconds);
     this._pair.faceTo(this._camera);
     this._last = time;
@@ -258,6 +264,7 @@ export class VrCockpit extends Group implements WornHead {
     this._night.dispose();
     this._picture.dispose();
     this._cinema.dispose();
+    this._arrangeDesk.dispose();
     leaveSeat(false);
     useVr.setState({ cinema: null });
     this._pair.dispose();
@@ -304,6 +311,11 @@ export class VrCockpit extends Group implements WornHead {
   protected _switchMenu(): void {
     const { stage, isPaused } = useDogfight.getState();
 
+    if (useArranging.getState().isOn) {
+      stopArranging();
+
+      return;
+    }
     if (stage !== "fight") {
       if (this._cinema.isOn) this._cinema.desk.leave();
 

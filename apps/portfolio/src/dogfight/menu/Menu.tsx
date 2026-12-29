@@ -15,12 +15,15 @@ import { useEmbed } from "../embed/useEmbed";
 import { type OpenFlight, useFlightReplay } from "../replay/useFlightReplay";
 import { describeEnding, PLAYGROUND_TITLE, TITLES } from "./endings";
 import { useClip } from "../clips/useClip";
+import type { Arranger } from "../hud/arrange/Arranger";
 import { useVr } from "../vr/useVr";
+import { ArrangeBar } from "./ArrangeBar";
 import { ClipSheet } from "./ClipSheet";
 import { FilmPlayer } from "./film/FilmPlayer";
 import { WatchBar } from "./WatchBar";
 
 type MenuProps = { dogfight: Dogfight };
+type WholeMenuProps = MenuProps & { arranger: Arranger };
 
 /** A pilot has a rank of the school, and a bot has none. */
 const describeOpponent = (opponent: Matched["opponent"] | null): string => {
@@ -108,7 +111,7 @@ const Film: FC<MenuProps & { flight: OpenFlight; hasClip: boolean }> = ({
   );
 
 /** What there is beside the picture, by where the visitor is. */
-export const Menu: FC<MenuProps> = ({ dogfight }) => {
+export const Menu: FC<WholeMenuProps> = ({ dogfight, arranger }) => {
   const stage = useDogfight((state) => state.stage);
   const isEndSeen = useDogfight((state) => state.isEndSeen);
   const isFlight = useEmbed((state) => state.view === "flight");
@@ -122,6 +125,7 @@ export const Menu: FC<MenuProps> = ({ dogfight }) => {
   return (
     <>
       <BoardMenu dogfight={dogfight} />
+      <ArrangeBar arranger={arranger} />
       {isFlight && stage === "fight" && (
         <>
           <Versus />

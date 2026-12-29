@@ -284,7 +284,7 @@ const powerOf = ({
  */
 const limiterRows = (
   scope: Scope,
-  { controls }: Combat["input"],
+  { controls }: FlownJet["input"],
   isAside: boolean,
 ): readonly string[] =>
   controls.isLimiterOff && (isAside || !scope.seesScreens) ? ["LIM OFF"] : [];
@@ -300,26 +300,42 @@ export const staminaRows = ({
     ? [`STAMINA ${Math.round(Math.max(stamina, 0) * 100)}%`]
     : [];
 
-const paintNumbers = (
+/** What of a fight the numbers are read from. */
+export type FlownJet = {
+  own: Pick<
+    Combat["own"],
+    | "position"
+    | "velocity"
+    | "attitude"
+    | "loadFactor"
+    | "angleOfAttackRadians"
+    | "stamina"
+  >;
+  input: Pick<Combat["input"], "controls">;
+  shown: { own: Pick<Combat["shown"]["own"], "wind"> };
+};
+
+const paintAltitude = (scope: Scope, { own }: FlownJet): void =>
+  paintWindow(scope, {
+    value: Math.round((own.position.y * FEET) / 10) * 10,
+    unit: "FT",
+    side: 1,
+    trend: (own.velocity.y * FEET * TREND_SECONDS) / FEET_A_PIXEL,
+  });
+
+const paintSpeed = (
   scope: Scope,
-  { own, input, shown }: Combat,
+  { own, input, shown }: FlownJet,
   { acceleration, isAside }: FlightLook,
 ): void => {
   // Through the air, as any jet tells it
   const speed = own.velocity.distanceTo(shown.own.wind);
-  const climb = own.velocity.y * FEET;
 
   paintWindow(scope, {
     value: Math.round(speed * KNOTS),
     unit: "KT",
     side: -1,
     trend: (acceleration * KNOTS * TREND_SECONDS) / KNOTS_A_PIXEL,
-  });
-  paintWindow(scope, {
-    value: Math.round((own.position.y * FEET) / 10) * 10,
-    unit: "FT",
-    side: 1,
-    trend: (climb * TREND_SECONDS) / FEET_A_PIXEL,
   });
 
   const x = scope.middleX - columnEdge(scope);
@@ -394,6 +410,29 @@ const paintAttitude = (scope: Scope, attitude: Quaternion): void => {
   );
 };
 
+/** The columns beside the middle: how fast, and how high. */
+export const paintNumbers = (
+  scope: Scope,
+  flown: FlownJet,
+  look: FlightLook,
+): void => {
+  scope.placed("speed", () => paintSpeed(scope, flown, look));
+  scope.placed("altitude", () => paintAltitude(scope, flown));
+};
+
+/** Which way the nose points, the jet goes, and the wind. */
+export const paintHeading = (
+  scope: Scope,
+  { own: { attitude, velocity }, shown }: FlownJet,
+  target: Vector3 | null,
+): void => {
+  nose.set(0, 0, -1).applyQuaternion(attitude);
+  scope.placed("heading", () => {
+    paintTape(scope, velocity, target);
+    paintWind(scope, shown.own.wind);
+  });
+};
+
 /**
  * What every flight needs: attitude, speed, height, and the engines. Aside of
  * the nose it is less, and the attitude is one of its own.
@@ -401,7 +440,7 @@ const paintAttitude = (scope: Scope, attitude: Quaternion): void => {
  */
 export const paintFlight = (
   scope: Scope,
-  combat: Combat,
+  combat: FlownJet,
   look: FlightLook,
   target: Vector3 | null,
 ): void => {
@@ -413,8 +452,7 @@ export const paintFlight = (
   } else {
     paintLadder(scope, { nose, velocity });
     paintNose(scope);
-    paintTape(scope, velocity, target);
-    paintWind(scope, combat.shown.own.wind);
+    paintHeading(scope, combat, target);
   }
   paintPath(scope, velocity);
   paintNumbers(scope, combat, look);

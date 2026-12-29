@@ -25,7 +25,7 @@ export type BoardPage =
   | "pause";
 
 /** What the set-up is parted into. That of the view is the seat in a headset. */
-export type SetupPart = "general" | "sound" | "view";
+export type SetupPart = "general" | "sound" | "view" | "helmet";
 
 /** What is typed on the page of the account. */
 export type AccountField = "create" | "rename" | "recover" | "letIn";

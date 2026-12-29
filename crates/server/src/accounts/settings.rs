@@ -7,7 +7,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 use std::collections::HashMap;
 
-/// Of one part, as JSON. The longest there are take up less than a quarter of it.
+/// Of one part, as JSON. The longest there are take up less than half of it.
 const LARGEST: usize = 8 * 1024;
 
 /// One of the few things that pages keep. There is no room for anything else.
@@ -22,7 +22,7 @@ pub enum Part {
     Screens,
     /// Who flies along in a lesson, and whether a coach speaks
     Aids,
-    /// The paint that is worn, and the colour of the visor
+    /// The paint that is worn, the colour of the visor, and how its display is laid out
     Look,
 }
 

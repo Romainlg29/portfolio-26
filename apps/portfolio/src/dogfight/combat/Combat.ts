@@ -397,10 +397,12 @@ export class Combat {
     if (id !== null) this.goFor(id);
   }
 
-  /** Where the pilot's head points in the world, a unit vector. */
+  /** Where the circle on the visor is in the world, a unit vector. */
   protected _lookDirection(): [number, number, number] {
+    const { aimDownRadians: down } = this.head;
+
     look
-      .set(0, 0, -1)
+      .set(0, -Math.sin(down), -Math.cos(down))
       .applyQuaternion(this.head.attitude)
       .applyQuaternion(this.own.attitude);
 

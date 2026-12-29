@@ -1,4 +1,5 @@
 import { type Coach, TIP_SECONDS } from "../school/coach/Coach";
+import type { Tip } from "../school/coach/tips";
 import { nameControls, readDevice } from "../school/controlNames";
 import { breakWords, lettersAcross } from "./breakWords";
 import { tapeY } from "./layout";
@@ -11,11 +12,25 @@ const FADES_SECONDS = 0.4;
 /** What the coach says of a fight, small and under the heading, and soon gone. */
 export const paintCoach = (
   scope: Scope,
-  { tip, secondsLeft }: Coach,
+  {
+    tip,
+    secondsLeft,
+  }: Pick<Coach, "secondsLeft"> & {
+    tip: Pick<Tip, "cue" | "how"> | null;
+  },
   isCalm: boolean,
 ): void => {
   if (!tip) return;
 
+  scope.placed("hints", () => paintTip(scope, tip, secondsLeft, isCalm));
+};
+
+const paintTip = (
+  scope: Scope,
+  tip: Pick<Tip, "cue" | "how">,
+  secondsLeft: number,
+  isCalm: boolean,
+): void => {
   const { middleX, scale } = scope;
   const top = tapeY(scope) + 52 * scale;
   const arrived = isCalm ? 1 : (TIP_SECONDS - secondsLeft) / FADES_SECONDS;

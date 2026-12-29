@@ -4,12 +4,13 @@ import type { Combat } from "../combat/Combat";
 import { isFireHeld } from "../combat/isFireHeld";
 import type { View } from "../net/messages";
 import { isLit } from "./isLit";
-import { type Launch, launchOf, type LaunchZone } from "./launchZone";
+import { type Launch, launchOf } from "./launchZone";
 import { columnEdge, tapeY } from "./layout";
 import { lockWords, paintHelmetCircle, refusalWords } from "./paintLock";
 import { paintFriends } from "./paintFriends";
 import { paintOthers } from "./paintOthers";
 import { paintPipper } from "./paintPipper";
+import { paintZone, signed, ZONE_PIXELS } from "./paintZone";
 import type { Situation, Target, Warning } from "./readSituation";
 import type { Ink, Scope, Spot } from "./Scope";
 
@@ -19,7 +20,6 @@ const KNOTS = 1.943_84;
 const CHOSEN = "> ";
 const WEAPONS = { aam_long_range: "RADAR", aam_short_range: "HEAT" } as const;
 
-const ZONE_PIXELS = 84;
 /** Round the middle, in shares of the shorter side. */
 const LOCATOR = 0.15;
 const THREATS = 0.27;
@@ -45,9 +45,6 @@ export type FightPicture = {
   /** Whether the visitor asked for less movement: then nothing blinks */
   isCalm: boolean;
 };
-
-const signed = (value: number): string =>
-  `${value >= 0 ? "+" : "−"}${Math.abs(Math.round(value))}`;
 
 /**
  * Points the way to what is out of the picture, from round the middle.
@@ -194,59 +191,6 @@ const paintSeeker = (scope: Scope, view: View, launch: Launch): void => {
   paintCue(scope, view, launch, { x, y: y - 32 * scale });
 };
 
-/** From how near to how far the missile can be launched, and the target there. */
-const paintZone = (
-  scope: Scope,
-  zone: LaunchZone,
-  closing: number | null,
-): void => {
-  const { scale, middleX } = scope;
-  const x = middleX + columnEdge(scope) - 96 * scale;
-  const under = scope.floorUnder(x - 20, x + 20) - 8 * scale;
-  const foot = Math.min(
-    scope.rowY(1) - 7 * scale + ZONE_PIXELS * scale,
-    scope.isOverThumbs ? scope.boxY - 24 * scale : under,
-  );
-  const yOf = (share: number): number => foot - share * ZONE_PIXELS * scale;
-  const y = yOf(zone.target);
-  const wide = 7 * scale;
-
-  scope.strokes([[x, foot, x, yOf(1)]], "dim", 1.2);
-  scope.line(
-    [
-      x + wide,
-      yOf(zone.most),
-      x,
-      yOf(zone.most),
-      x,
-      yOf(zone.least),
-      x + wide,
-      yOf(zone.least),
-    ],
-    "green",
-    2.4,
-  );
-  scope.line(
-    [
-      x - 9 * scale,
-      y - 5 * scale,
-      x - 2 * scale,
-      y,
-      x - 9 * scale,
-      y + 5 * scale,
-    ],
-    "green",
-    2,
-  );
-  if (closing === null) return;
-
-  scope.text(
-    signed(closing * KNOTS),
-    { x: x - 13 * scale, y: y + 1 },
-    { size: 11, align: "right" },
-  );
-};
-
 /** Under the mark: who has the jet, and how far it is when that is known. */
 const paintFigures = (
   scope: Scope,
@@ -296,7 +240,9 @@ const paintTarget = (
   // A phone has it in a word, not on a scale
   const zone = isAside || scope.isCompact || !isArmed ? null : launch.zone;
 
-  if (zone) paintZone(scope, zone, target.closing);
+  if (zone) {
+    scope.placed("weapons", () => paintZone(scope, zone, target.closing));
+  }
   scope.spotOf(towards, spot);
   if (!scope.isOnPicture(spot, 24)) {
     if (isMarking) {
@@ -344,10 +290,30 @@ const paintThreat = (scope: Scope, towards: Vector3): void => {
   );
 };
 
+/** What of a fight tells what there is to fire. */
+export type ArmsPicture = {
+  combat: Pick<Combat, "isGunsOnly" | "isPlayground" | "downed"> & {
+    input: Pick<Combat["input"], "trigger">;
+  };
+  view: {
+    you: Pick<
+      View["you"],
+      | "stores"
+      | "weapon"
+      | "rounds"
+      | "decoys"
+      | "chaff"
+      | "lockOn"
+      | "isBayOpen"
+    >;
+  };
+  isAside: boolean;
+};
+
 type StoreRow = readonly [words: string, isSpent: boolean];
 
 /** What there is to fire, what the trigger lets go marked. */
-const readArms = ({ combat, view, isAside }: FightPicture): StoreRow[] => {
+const readArms = ({ combat, view, isAside }: ArmsPicture): StoreRow[] => {
   const { you } = view;
   const { trigger } = combat.input;
 
@@ -373,13 +339,16 @@ const readArms = ({ combat, view, isAside }: FightPicture): StoreRow[] => {
 };
 
 /** On a phone each count is on its own key, under the thumb. */
-const readCompactArms = ({ combat, view }: FightPicture): StoreRow[] => {
+const readCompactArms = ({ combat, view }: ArmsPicture): StoreRow[] => {
   const locked = combat.isGunsOnly ? null : lockWords(view.you);
 
   return locked === null ? [] : [[locked, false]];
 };
 
-const paintStores = (scope: Scope, picture: FightPicture): void => {
+export const paintStores = (scope: Scope, picture: ArmsPicture): void =>
+  scope.placed("weapons", () => paintStoreRows(scope, picture));
+
+const paintStoreRows = (scope: Scope, picture: ArmsPicture): void => {
   const { combat, view, isAside } = picture;
   const { isPlayground, downed } = combat;
   const x = scope.middleX + columnEdge(scope);
@@ -407,6 +376,16 @@ export const paintWarning = (
 ): void => {
   if (isUrgent && !isCalm && !isLit()) return;
 
+  scope.placed("warnings", () =>
+    paintWarningWords(scope, { words, isUrgent }, isAside),
+  );
+};
+
+const paintWarningWords = (
+  scope: Scope,
+  { words, isUrgent }: Warning,
+  isAside: boolean,
+): void => {
   const { middleX, middleY, scale } = scope;
   // Aside of the nose the jet's own attitude is under the middle
   const low = scope.isOverThumbs
@@ -423,6 +402,20 @@ export const paintWarning = (
   );
 };
 
+/** How long there still is, small over the heading. */
+export const paintTimeLeft = (scope: Scope, whole: number): void => {
+  const { middleX, scale } = scope;
+  const rest = String(whole % 60).padStart(2, "0");
+
+  scope.placed("clock", () =>
+    scope.text(
+      `${Math.floor(whole / 60)}:${rest}`,
+      { x: middleX, y: tapeY(scope) - 42 * scale },
+      { size: 12, ink: "dim", align: "center" },
+    ),
+  );
+};
+
 const paintClock = (scope: Scope, { phase, seconds }: View): void => {
   const { middleX, middleY, scale } = scope;
   const whole = Math.max(Math.ceil(seconds), 0);
@@ -433,15 +426,7 @@ const paintClock = (scope: Scope, { phase, seconds }: View): void => {
       { x: middleX, y: middleY - 130 * scale },
       { size: 46, align: "center" },
     );
-  } else if (phase === "live") {
-    const rest = String(whole % 60).padStart(2, "0");
-
-    scope.text(
-      `${Math.floor(whole / 60)}:${rest}`,
-      { x: middleX, y: tapeY(scope) - 42 * scale },
-      { size: 12, ink: "dim", align: "center" },
-    );
-  }
+  } else if (phase === "live") paintTimeLeft(scope, whole);
 };
 
 /** What a fight adds: who is there, what is locked, and what is coming. */

@@ -377,12 +377,19 @@ export const paintLesson = (
     paintPraise(scope, { ...praise, secondsLeft, gap: ghost.gap, isCalm });
   }
   if (run.isPassed) {
-    paintPassed(scope, run, isCalm);
+    scope.placed("hints", () => paintPassed(scope, run, isCalm));
 
     return;
   }
 
-  const wordsEnd = paintMove(scope, run, taught);
+  let wordsEnd = 0;
+
+  scope.placed("hints", () => {
+    const end = scope.downOf(paintMove(scope, run, taught));
+
+    // Put under the middle, they are in no arrow's way
+    if (end < scope.middleY) wordsEnd = end;
+  });
 
   paintGhost(scope, taught);
 
