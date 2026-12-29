@@ -22,6 +22,7 @@
     "@aeronautic/core": "1.0.0-beta.3",
     "@aeronautic/countermeasures": "1.0.0-beta.2",
     "@aeronautic/damage": "1.0.0-beta.1",
+    "@aeronautic/engine-sound": "1.0.0-beta.1",
     "@aeronautic/gunfire": "1.0.0-beta.1",
     "@aeronautic/lights": "1.0.0-beta.2",
     "@aeronautic/wing-vapor": "1.0.0-beta.1",

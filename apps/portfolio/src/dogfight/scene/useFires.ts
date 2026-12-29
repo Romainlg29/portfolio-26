@@ -1,18 +1,31 @@
+import type { CapturedShape } from "@aeronautic/core";
 import { useInstance } from "@aeronautic/core/react";
-import { useEffect } from "react";
+import { use, useEffect } from "react";
 import { Group } from "three";
 import type { QualityTier } from "@/quality";
 import type { GroundHeight } from "../combat/wreckOf";
+import { jetOf } from "../combat/ShownFight";
+import type { FightEvent } from "../net/messages";
 import type { InFull, Theatre } from "../replay/Theatre";
 import { amountsOf } from "./amounts";
 import { Blasts } from "./Blasts";
 import { Effects } from "./Effects";
+import { JetDamage } from "./JetDamage";
 import { JetGun } from "./JetGun";
+import { loadJetShape } from "./jetShape";
 import { Particles } from "./Particles";
 import { Strikes } from "./Strikes";
 import { WreckFire } from "./WreckFire";
 
 const IN_FULL = ["own", "nearest"] as const satisfies readonly InFull[];
+
+type FiresOptions = {
+  theatre: Theatre;
+  tier: QualityTier;
+  groundHeight: GroundHeight;
+  /** How a jet's skin runs */
+  shape: CapturedShape;
+};
 
 /** All that burns and smokes, by what happens in what is shown. */
 class Fires {
@@ -26,17 +39,22 @@ class Fires {
   protected readonly _wreckFire: WreckFire;
   protected readonly _strikes: Strikes;
   protected readonly _guns: Readonly<Record<InFull, JetGun>>;
+  protected readonly _damages: Readonly<Record<InFull, JetDamage>>;
 
-  constructor(theatre: Theatre, tier: QualityTier, groundHeight: GroundHeight) {
+  constructor({ theatre, tier, groundHeight, shape }: FiresOptions) {
     const particles = new Particles(amountsOf(tier).particles);
 
     this.particles = particles;
     this._theatre = theatre;
-    this._blasts = new Blasts(particles, tier);
+    this._blasts = new Blasts(particles, tier, shape);
     this._strikes = new Strikes(tier, groundHeight);
     this._guns = {
       own: new JetGun(tier, this._strikes.stopRound),
       nearest: new JetGun(tier, this._strikes.stopRound),
+    };
+    this._damages = {
+      own: new JetDamage(tier, shape),
+      nearest: new JetDamage(tier, shape),
     };
     this._effects = new Effects(
       particles,
@@ -54,6 +72,8 @@ class Fires {
       this._strikes.object,
       this._guns.own.object,
       this._guns.nearest.object,
+      this._damages.own.object,
+      this._damages.nearest.object,
     );
   }
 
@@ -64,18 +84,26 @@ class Fires {
     return theatre.listen({
       onCut: () => {
         effects.clear();
-        for (const inFull of IN_FULL) this._guns[inFull].clear();
+        for (const inFull of IN_FULL) {
+          this._guns[inFull].clear();
+          this._damages[inFull].clear();
+        }
       },
-      // Its rounds are those of the jet that it was before
-      onNearest: () => this._guns.nearest.clear(),
-      onEvent: (event) =>
+      // Its rounds and its smoke are those of the jet that it was before
+      onNearest: () => {
+        this._guns.nearest.clear();
+        this._damages.nearest.clear();
+      },
+      onEvent: (event) => {
+        if (event.type === "hit") this._tear(event);
         effects.show(
           event,
           (side) => theatre.seatOfSide(side),
           theatre.shown,
           theatre.seatOf("nearest"),
-        ),
-      onFall: (wreck) => effects.explode(wreck),
+        );
+      },
+      onFall: (wreck, who) => effects.explode(wreck, jetOf(theatre.shown, who)),
       onLand: (falling) => this._wreckFire.land(falling),
     });
   }
@@ -106,13 +134,33 @@ class Fires {
         pace,
         areJetsOn,
       );
+      this._damages[inFull].follow(
+        this._theatre.jetOf(inFull),
+        shown.own.position,
+        pace,
+        areJetsOn,
+      );
     }
   }
 
   free(): void {
     this._blasts.free();
     this._strikes.free();
-    for (const inFull of IN_FULL) this._guns[inFull].free();
+    for (const inFull of IN_FULL) {
+      this._guns[inFull].free();
+      this._damages[inFull].free();
+    }
+  }
+
+  /** Has what burns next in a jet come out where it was hit. */
+  protected _tear({ on, place }: Extract<FightEvent, { type: "hit" }>): void {
+    const { _theatre: theatre } = this;
+
+    for (const inFull of IN_FULL) {
+      if (place && theatre.seatOfSide(on) === theatre.seatOf(inFull)) {
+        this._damages[inFull].strike(place);
+      }
+    }
   }
 }
 
@@ -122,9 +170,16 @@ export const useFires = (
   theatre: Theatre,
   rules: { groundHeight: GroundHeight },
 ): Fires => {
+  const shape = use(loadJetShape());
   const fires = useInstance(
-    () => new Fires(theatre, tier, (x, z) => rules.groundHeight(x, z)),
-    [theatre, tier, rules],
+    () =>
+      new Fires({
+        theatre,
+        tier,
+        shape,
+        groundHeight: (x, z) => rules.groundHeight(x, z),
+      }),
+    [theatre, tier, rules, shape],
     (made) => made.free(),
   );
 

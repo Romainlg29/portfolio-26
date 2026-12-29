@@ -76,7 +76,7 @@ const createZeros = (): Record<Who, number> =>
 type Hit = Extract<FightEvent, { type: "hit" }>;
 
 /** What draws the blasts. */
-export type Explosive = Pick<Blasts, "explode" | "clear">;
+export type Explosive = Pick<Blasts, "explode" | "explodeJet" | "clear">;
 
 /** What draws the rounds that strike. */
 export type Struck = Pick<Strikes, "strike" | "clear">;
@@ -120,8 +120,8 @@ export class Effects {
   /**
    * @param isFromSeat Whether the visitor's jet is seen from its seat: right
    *   over the wings, `WingVapour` would fill the picture, so particles do
-   * @param inFull The other jet that is drawn in full, with `WingVapour` and a
-   *   `JetGun`, as the visitor's own
+   * @param inFull The other jet that is drawn in full, with `WingVapour`, a
+   *   `JetGun` and its `JetDamage`, as the visitor's own
    * @hot
    */
   advance(
@@ -132,7 +132,7 @@ export class Effects {
   ): void {
     const { own, missiles } = fight;
 
-    if (own.isSeen) this._smoulder("own", own, seconds);
+    if (own.isSeen) this._smoulder("own", own, seconds, drawsSmoke());
     if (own.isSeen && (isFromSeat || !this._hasWingVapour)) {
       this._wring("own", own, seconds);
     }
@@ -144,7 +144,7 @@ export class Effects {
         this._wring(who, jet, seconds);
       }
       if (jet.isFiring && who !== inFull) this._shoot(who, jet, seconds);
-      this._smoulder(who, jet, seconds);
+      this._smoulder(who, jet, seconds, who === inFull && drawsSmoke());
     }
     this._trail(missiles);
   }
@@ -160,8 +160,11 @@ export class Effects {
   }
 
   /** The end of a jet. */
-  explode({ position, velocity }: Wreck): void {
-    this._blasts.explode(position, velocity, 1);
+  explode(
+    { position, velocity }: Wreck,
+    { attitude }: Pick<ShownJet, "attitude">,
+  ): void {
+    this._blasts.explodeJet({ position, velocity, attitude });
     this._spark(position, velocity, BLAST_SPARKS, 110);
   }
 
@@ -223,15 +226,24 @@ export class Effects {
     }
   }
 
-  /** @hot */
-  protected _smoulder(who: Who, jet: ShownJet, seconds: number): void {
+  /**
+   * @param isLeaking Whether only its leaks are of particles, and `JetDamage` has
+   *   the rest
+   * @hot
+   */
+  protected _smoulder(
+    who: Who,
+    jet: ShownJet,
+    seconds: number,
+    isLeaking: boolean,
+  ): void {
     const every = this._smokeEveryMeters * DAMAGE_SMOKE_SPACING;
     const speed = jet.velocity.length();
     let until = this._untilSmoke[who] - speed * seconds;
 
     // As many as its way since the last frame has room for
     while (until <= 0) {
-      this._puff(jet, speed > 0 ? until / speed : 0);
+      this._puff(jet, speed > 0 ? until / speed : 0, isLeaking);
       until += every * (1 + eitherWay() * SPACING_VARIES);
     }
     this._untilSmoke[who] = until;
@@ -242,13 +254,16 @@ export class Effects {
    * @param since When, in seconds from now: none, or less
    * @hot
    */
-  protected _puff(jet: ShownJet, since: number): void {
+  protected _puff(jet: ShownJet, since: number, isLeaking: boolean): void {
     for (const outlet of OUTLETS) {
+      const { substance } = outlet;
+
+      if (isLeaking && substance !== "fuel") continue;
+
       const strength = outlet.strengthOf(jet);
 
       if (strength <= 0) continue;
 
-      const { substance } = outlet;
       const isFire = substance === "fire";
 
       this._startFrom(jet, outlet, isFire ? SMOKES_AFTER_METERS : 0);

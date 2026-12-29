@@ -16,6 +16,7 @@ export type SoundName =
   | "missile"
   | "boom"
   | "farLaunch"
+  | "sonicBoom"
   | "thunder";
 
 /** One sound to make. */

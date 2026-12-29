@@ -9,6 +9,7 @@ const MODULE = "virtual:assets";
 const RESOLVED = `\0${MODULE}`;
 const FILES = [
   "models/*.glb",
+  "models/*.shape",
   "textures/hangar/*.avif",
   "tiles/ground/tileset.json",
   "tiles/buildings/index.json",

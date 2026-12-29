@@ -18,6 +18,7 @@ import { followMissiles, useMissiles } from "./useMissiles";
 import { MissileCamera } from "./MissileCamera";
 import { Gusts } from "./Gusts";
 import { PilotCamera } from "./PilotCamera";
+import { SonicBooms } from "./SonicBooms";
 import { SpectatorCamera } from "./SpectatorCamera";
 import { LowPasses } from "./LowPasses";
 import { Wisps } from "./Wisps";
@@ -44,7 +45,7 @@ const outsideOf = (eyes: PerspectiveCamera): PerspectiveCamera =>
   useVr.getState().cinema?.camera ?? eyes;
 
 /** Holds the camera in the visitor's own cockpit, or behind their missile. */
-const useSeat = (dogfight: Dogfight) =>
+const useSeat = (dogfight: Dogfight, booms: SonicBooms) =>
   useInstance(
     () => {
       const pilot = new PilotCamera(dogfight.combat, isCalm());
@@ -90,9 +91,15 @@ const useSeat = (dogfight: Dogfight) =>
           const isOutside = isReplaying || isSpectating;
           const camera = isOutside ? outsideOf(eyes) : eyes;
 
+          booms.release();
           if (isSpectating) outside.place(camera, seconds);
           else if (isReplaying) theatre.place(camera, seconds);
           else this.place(camera, seconds, eyeSeconds);
+          booms.follow(
+            camera,
+            seconds,
+            combat.head.worn !== null && camera === eyes,
+          );
           useVr.getState().cinema?.show(isOutside);
 
           return camera;
@@ -100,7 +107,7 @@ const useSeat = (dogfight: Dogfight) =>
         free: () => pilot.free(),
       };
     },
-    [dogfight],
+    [dogfight, booms],
     (seat) => seat.free(),
   );
 
@@ -127,9 +134,11 @@ export const World: FC<WorldProps> = ({
   const missiles = useMissiles(tier, theatre, shapes);
   const fires = useFires(tier, theatre, dogfight.rules);
   const { particles } = fires;
-  const seat = useSeat(dogfight);
+  const booms = useInstance(() => new SonicBooms(theatre, isCalm()), [theatre]);
+  const seat = useSeat(dogfight, booms);
 
   useEffect(() => display.connect(), [display]);
+  useEffect(() => booms.connect(), [booms]);
 
   useFrame((state, delta) => {
     const eyes = state.camera as PerspectiveCamera;

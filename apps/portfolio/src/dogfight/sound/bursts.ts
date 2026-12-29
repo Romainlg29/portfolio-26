@@ -5,6 +5,8 @@ export type Burst = Readonly<{
   hertz: number;
   seconds: number;
   level: number;
+  /** How long after the others it begins */
+  afterSeconds?: number;
 }>;
 
 /** What a sound is made of. */
@@ -40,6 +42,15 @@ export const STRIKES: Readonly<Record<SoundName, Strike>> = {
   },
   /** Far off, and dull */
   boom: { bursts: [{ hertz: 100, seconds: 1.8, level: 0.9 }] },
+  /** The shock of a jet's nose, and that of its tail: two claps, with a push behind */
+  sonicBoom: {
+    bursts: [
+      { hertz: 1100, seconds: 0.07, level: 0.9 },
+      { hertz: 80, seconds: 0.5, level: 1.6 },
+      { hertz: 1100, seconds: 0.09, level: 0.8, afterSeconds: 0.11 },
+      { hertz: 65, seconds: 1.1, level: 1.5, afterSeconds: 0.11 },
+    ],
+  },
   /** A crack, where it is near enough, and what rolls after it */
   thunder: {
     bursts: [

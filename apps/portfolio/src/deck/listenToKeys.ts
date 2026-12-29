@@ -1,7 +1,7 @@
 import { turnOf } from "@/dogfight/input/turnOf";
 import type { Board, Heard } from "./board";
 
-const LETTER = /^[a-z\d]$/i;
+const LETTER = /^[a-z\d_-]$/i;
 const EDITS: ReadonlySet<string> = new Set(["Backspace", "Enter"]);
 
 const swallow = (event: Event): void => {

@@ -34,6 +34,19 @@ export class ServerLine implements Line {
     }
   }
 
+  /** Opens another in place of this one, for whoever the browser is now. */
+  renew(): void {
+    const isOver =
+      this._socket === null || this._socket.readyState === WebSocket.CLOSED;
+
+    this._token = readToken();
+    this._isWanted = true;
+    this._retryMilliseconds = FIRST_RETRY_MILLISECONDS;
+    clearTimeout(this._retry);
+    if (isOver) this._open();
+    else this._socket?.close();
+  }
+
   close(): void {
     this._isWanted = false;
     clearInterval(this._here);

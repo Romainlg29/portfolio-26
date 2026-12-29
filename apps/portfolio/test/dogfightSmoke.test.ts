@@ -2,6 +2,7 @@ import { Vector3 } from "three";
 import { describe, expect, it, vi } from "vitest";
 import { ShownJet } from "@/dogfight/combat/ShownFight";
 import { type Airframe, type Damage, NO_DAMAGE } from "@/dogfight/combat/parts";
+import type { Who } from "@/dogfight/combat/seats";
 import type { FightEvent } from "@/dogfight/net/messages";
 import { Effects } from "@/dogfight/scene/Effects";
 import type { ParticleKind } from "@/dogfight/scene/Particles";
@@ -10,7 +11,11 @@ import { type Puff, SeenParticles } from "./seenParticles";
 const METERS_PER_SECOND = 200;
 const SMOKE_EVERY_METERS = 8;
 
-const noBlasts = { explode: () => {}, clear: () => {} };
+const noBlasts = {
+  explode: () => {},
+  explodeJet: () => {},
+  clear: () => {},
+};
 const noStrikes = { strike: () => {}, clear: () => {} };
 
 type Hurt = { airframe?: Airframe; damage?: Partial<Damage>; health?: number };
@@ -27,18 +32,19 @@ const createJet = ({ airframe, damage, health }: Hurt = {}): ShownJet => {
   return jet;
 };
 
-const fly = (hurt: Hurt, frames = 60): Puff[] => {
+/** What `Effects` leaves behind a jet: one that is drawn simply, or in full. */
+const fly = (hurt: Hurt, frames = 60, inFull: Who = "jet3"): Puff[] => {
   const particles = new SeenParticles(8);
   const effects = new Effects(particles, noBlasts, noStrikes, {
     smokeEveryMeters: SMOKE_EVERY_METERS,
     hasWingVapour: true,
   });
-  const own = createJet(hurt);
-  const shown = { own, foe: new ShownJet(), missiles: new Map() };
+  const foe = createJet(hurt);
+  const shown = { own: new ShownJet(), foe, missiles: new Map() };
 
   for (let frame = 0; frame < frames; frame += 1) {
-    own.position.addScaledVector(own.velocity, 1 / 60);
-    effects.advance(shown, 1 / 60, false);
+    foe.position.addScaledVector(foe.velocity, 1 / 60);
+    effects.advance(shown, 1 / 60, false, inFull);
   }
 
   return particles.puffs;
@@ -129,6 +135,19 @@ describe("what a damaged jet gives off", () => {
 
     expect(everyMeters).toBeGreaterThan(SMOKE_EVERY_METERS * 0.35);
     expect(everyMeters).toBeLessThan(SMOKE_EVERY_METERS * 0.45);
+  });
+});
+
+describe("what a jet drawn in full leaves in particles", () => {
+  it("is only its leaks: `JetDamage` has the rest", () => {
+    const burning = { damage: { fires: [1, 0, 0] } };
+    const leaking = { damage: { fires: [1, 0, 0], leaks: [0, 1, 0] } };
+
+    expect(fly(burning, 60, "foe")).toHaveLength(0);
+    for (const { kind } of fly(leaking, 60, "foe")) {
+      expect(lightOf(kind)).toBeGreaterThan(0.3);
+    }
+    expect(fly(leaking, 60, "foe").length).toBeGreaterThan(0);
   });
 });
 
