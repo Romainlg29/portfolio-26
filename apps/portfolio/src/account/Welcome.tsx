@@ -1,18 +1,14 @@
 import type { FC, SubmitEvent } from "react";
 import { createAccount, recover, signIn } from "./deeds";
+import { CodeShown } from "./CodeShown";
+import { readField } from "./readField";
 import { useAccount } from "./useAccount";
 
-const read = (event: SubmitEvent<HTMLFormElement>, name: string): string => {
-  event.preventDefault();
-
-  return String(new FormData(event.currentTarget).get(name) ?? "").trim();
-};
-
 const create = (event: SubmitEvent<HTMLFormElement>): void =>
-  createAccount(read(event, "username"));
+  createAccount(readField(event, "username"));
 
 const comeBack = (event: SubmitEvent<HTMLFormElement>): void =>
-  recover(read(event, "code"));
+  recover(readField(event, "code"));
 
 type FormProps = { isBusy: boolean };
 
@@ -84,6 +80,7 @@ export const Welcome: FC = () => {
           Sign in with a passkey
         </button>
       </section>
+      <CodeShown />
       <Creation isBusy={isBusy} />
       <Recovery isBusy={isBusy} />
     </>

@@ -21,6 +21,7 @@ describe("the screens of a fight", () => {
   it("reads back what it kept, in its order", () => {
     const setup = {
       pages: ["radar", "tactical"],
+      panes: ["radar", "defence"],
       smallPage: "weapons",
       scaleMeters: 160_000,
     };
@@ -31,6 +32,33 @@ describe("the screens of a fight", () => {
     };
 
     expect(parseSetups(JSON.stringify(kept))).toEqual(kept);
+  });
+
+  it("reads what was kept before a screen could be split", () => {
+    const old = {
+      pages: ["radar", "tactical"],
+      smallPage: "weapons",
+      scaleMeters: 160_000,
+    };
+
+    expect(parseSetups(JSON.stringify({ bvr: old })).bvr).toEqual({
+      ...old,
+      panes: [],
+    });
+  });
+
+  it("splits for no page alone, none of the ground's and three at most", () => {
+    const panesOf = (panes: unknown) =>
+      parseSetups(JSON.stringify({ bvr: { panes } })).bvr.panes;
+
+    expect(panesOf(["radar"])).toEqual([]);
+    expect(panesOf(["radar", "home", "radar"])).toEqual([]);
+    expect(panesOf("radar")).toEqual([]);
+    expect(panesOf(["radar", "defence", "stores", "lights"])).toEqual([
+      "radar",
+      "defence",
+      "stores",
+    ]);
   });
 
   it("starts as built from nothing, or from what is not its own", () => {
@@ -53,7 +81,9 @@ describe("the screens of a fight", () => {
 
     expect(bvr.pages).toEqual(["lights", "radar"]);
   });
+});
 
+describe("the tabs of a fight", () => {
   it("puts a page that comes back after the others", () => {
     togglePage("tactical");
     togglePage("tactical");

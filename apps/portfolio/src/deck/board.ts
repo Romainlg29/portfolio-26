@@ -98,7 +98,8 @@ export type PictureName =
   | "gauge"
   | "bulb"
   | "horizon"
-  | "reset";
+  | "reset"
+  | "split";
 
 /** Something to be pressed. */
 export type BoardKey = {

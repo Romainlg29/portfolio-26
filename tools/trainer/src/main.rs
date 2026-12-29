@@ -9,6 +9,7 @@ use combat::battle::Battle;
 use combat::bot::Network;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::atomic::Ordering;
 
 const HELP: &str =
     "trainer train [--decisions 20000000] [--out FILE] [--run DIR] [--battle dogfight|bvr|both]
@@ -16,7 +17,9 @@ const HELP: &str =
               [--from FILE] [--league DIR] [--against FILE] [--rate 0.0007]
 trainer eval FILE [--fights 200] [--threads N]
 trainer tune FILE [--rounds 15] [--threads N]
-trainer tune-reflexes FILE [--rounds 12] [--threads N]";
+trainer tune-reflexes FILE [--rounds 12] [--threads N]
+
+--guns: the guns-only battle. For train and eval; give train its own --out";
 
 /// Where the game takes its model from.
 const MODEL: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/combat/models/pilot.bin");
@@ -58,6 +61,7 @@ fn run() -> Result<(), String> {
     let mut words = Words(std::env::args().skip(1).collect());
     let cores = std::thread::available_parallelism().map_or(4, std::num::NonZero::get);
     let threads = words.number("--threads", cores)?.max(1);
+    eval::IS_GUNS_ONLY.store(words.flag("--guns"), Ordering::Relaxed);
 
     match words.0.first().map(String::as_str) {
         Some("train") => {

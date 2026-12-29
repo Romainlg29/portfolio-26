@@ -1,14 +1,24 @@
-//! The network that the trained bot flies by: the one in the repository, or a file that
-//! `PILOT_FILE` names, to try one without a build.
+//! The networks that the trained bot flies by: those in the repository, or for all but
+//! guns only a file that `PILOT_FILE` names, to try one without a build.
 use combat::bot::{ModelError, Network};
 use std::fs;
 use std::sync::Arc;
 
 const BUILT_IN: &[u8] = include_bytes!("../../combat/models/pilot.bin");
+/// Of `Battle::Guns`, which takes a way of flying of its own.
+const BUILT_IN_GUNS: &[u8] = include_bytes!("../../combat/models/guns.bin");
 
 /// None if this server's rules cannot fly the model, and then the bot flies as an ace does.
 pub fn built_in() -> Option<Arc<Network>> {
-    Network::read(BUILT_IN)
+    load(BUILT_IN)
+}
+
+pub fn built_in_guns() -> Option<Arc<Network>> {
+    load(BUILT_IN_GUNS)
+}
+
+fn load(bytes: &[u8]) -> Option<Arc<Network>> {
+    Network::read(bytes)
         .inspect_err(|error: &ModelError| tracing::warn!(%error, "the trained bot flies as an ace"))
         .ok()
         .map(Arc::new)
@@ -30,7 +40,7 @@ mod tests {
 
     #[test]
     fn flies_the_model_that_is_in_the_repository() {
-        assert!(built_in().is_some());
+        assert!(built_in().is_some() && built_in_guns().is_some());
     }
 
     #[test]

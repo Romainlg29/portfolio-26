@@ -17,11 +17,11 @@ const SWITCHED_ON = ["arm-guard", "master-arm"] as const;
 export const openScreens = (fight: FightKind): void => {
   chooseFight(fight);
 
-  const { pages, smallPage, scaleMeters } = screenSetup();
+  const { pages, panes, smallPage, scaleMeters } = screenSetup();
 
   useSensors.setState({ scaleMeters });
-  useCockpit.setState({ smallPage, message: "" });
-  showPage(pages[0]!);
+  useCockpit.setState({ smallPage, message: "", panes });
+  showPage(panes[0] ?? pages[0]!);
 };
 
 /**

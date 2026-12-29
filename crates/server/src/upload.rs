@@ -109,7 +109,7 @@ pub async fn recognize(lobby: &Lobby, headers: &HeaderMap) -> Result<Pilot, Resp
 
     // The cookie comes along from the pages of this site only, which have to say so
     if lobby.accounts().is_some()
-        && headers.contains_key(header::ORIGIN)
+        && lobby.guard().is_from_page(headers)
         && let Some(session) = session_of(records, headers).await.map_err(IntoResponse::into_response)?
     {
         return records.find(session.pilot).await.map_err(IntoResponse::into_response)?.ok_or_else(unknown);

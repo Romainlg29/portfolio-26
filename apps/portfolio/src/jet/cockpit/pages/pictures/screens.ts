@@ -66,6 +66,25 @@ export const horizon: Draw = (painter) => {
   });
 };
 
+/** One screen with two pages. */
+export const split: Draw = (painter) => {
+  line(painter, { shade: "body", thickness: 4 }, (path) =>
+    path.rect(-46, -28, 92, 56),
+  );
+  line(painter, { shade: "bright", thickness: 4 }, (path) => {
+    path.moveTo(0, -28);
+    path.lineTo(0, 28);
+  });
+  line(painter, { shade: "bright", thickness: 4 }, (path) =>
+    path.arc(-23, 0, 12, 0, Math.PI * 2),
+  );
+  area(painter, "bright", (path) => {
+    path.rect(12, -12, 22, 5);
+    path.rect(12, -2, 22, 5);
+    path.rect(12, 8, 14, 5);
+  });
+};
+
 /** Round, and back to where it was. */
 export const reset: Draw = (painter) => {
   line(painter, { shade: "bright", thickness: 6 }, (path) =>

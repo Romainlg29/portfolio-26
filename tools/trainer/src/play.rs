@@ -151,7 +151,9 @@ fn teams(random: &mut Random) -> Vec<usize> {
         (0.07, &[3, 3]),
         (0.04, &[4, 4]),
     ];
-    let mut left = random.share();
+    // With guns alone it is mostly one against one
+    let is_guns = crate::eval::is_guns_only();
+    let mut left = random.share() * if is_guns && random.happens(0.6) { 0.46 } else { 1.0 };
     let sizes = sizes.iter().find(|(share, _)| {
         left -= share;
         left < 0.0
@@ -282,7 +284,8 @@ impl Room {
     pub fn new(seed_of_room: u64, setup: &Setup) -> Self {
         let mut random = Random::new(seed_of_room);
         let fight_seed = seed(&mut random);
-        let battle = setup.battle.unwrap_or(if random.happens(0.1) { Battle::Bvr } else { Battle::Dogfight });
+        let is_far = !crate::eval::is_guns_only() && random.happens(0.1);
+        let battle = setup.battle.unwrap_or(if is_far { Battle::Bvr } else { crate::eval::close_battle() });
         let sky = if random.happens(0.6) { Sky::Day } else { Sky::ALL[1 + index(&mut random, 3)] };
         let sizes = teams(&mut random);
         let entrants: Vec<Entrant> = sizes

@@ -1,4 +1,5 @@
 import { type FC, useEffect } from "react";
+import { CodeShown } from "./CodeShown";
 import { Owned } from "./Owned";
 import { canPasskeys } from "./askPasskey";
 import { RecoveryCodes } from "./RecoveryCodes";
@@ -23,13 +24,15 @@ const Content: FC = () => {
       </>
     );
   }
-  if (!canPasskeys()) {
-    return (
-      <p>This browser knows no passkeys. Update it, or use another one.</p>
-    );
-  }
+  if (overview) return <Owned overview={overview} />;
+  if (canPasskeys()) return <Welcome />;
 
-  return overview ? <Owned overview={overview} /> : <Welcome />;
+  return (
+    <>
+      <p>This browser knows no passkeys. Update it, or use another one.</p>
+      <CodeShown />
+    </>
+  );
 };
 
 const Word: FC = () => {

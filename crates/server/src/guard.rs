@@ -194,16 +194,21 @@ impl Guard {
         if may_upload { Ok(()) } else { Err(StatusCode::TOO_MANY_REQUESTS) }
     }
 
-    /// Only for pages, which always say where they are from when they ask across sites. As a
-    /// cookie comes along by itself, whoever does not say so gets nothing.
+    /// Only for pages. As a cookie comes along by itself, whoever does not say where they are from
+    /// gets nothing.
     pub fn admit_account(&self, headers: &HeaderMap) -> Result<(), StatusCode> {
-        if !headers.contains_key(header::ORIGIN) || !self.is_welcome(headers) {
+        if !self.is_from_page(headers) {
             return Err(StatusCode::FORBIDDEN);
         }
 
         let may_ask = self.take(headers, |visitor| &mut visitor.asking);
 
         if may_ask { Ok(()) } else { Err(StatusCode::TOO_MANY_REQUESTS) }
+    }
+
+    /// Two who have the same are most likely in one place. None where the proxy does not say.
+    pub fn address(&self, headers: &HeaderMap) -> Option<IpAddr> {
+        address_of(headers)
     }
 
     pub fn may_create_account(&self, headers: &HeaderMap) -> bool {
@@ -214,6 +219,16 @@ impl Guard {
         let now = Instant::now();
 
         address_of(headers).is_none_or(|address| allowance(self.open().visitor(address, now)).take(now))
+    }
+
+    /// Whether a browser says that a page of ours asks. It leaves the origin out where a page only
+    /// reads from its own site, and says that instead.
+    pub fn is_from_page(&self, headers: &HeaderMap) -> bool {
+        if headers.contains_key(header::ORIGIN) {
+            return self.is_welcome(headers);
+        }
+
+        headers.get("sec-fetch-site").is_some_and(|site| site == "same-origin")
     }
 
     /// Browsers say which page opens a socket, and let any page do it. Without an

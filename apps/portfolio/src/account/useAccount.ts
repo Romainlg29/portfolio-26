@@ -8,6 +8,10 @@ type AccountState = {
   overview: Overview | null;
   /** Told once, and shown until the owner has kept them */
   codes: readonly string[] | null;
+  /** What this browser shows, to be typed where the owner is signed in */
+  link: string | null;
+  /** Another browser that shows one, and is not let in yet */
+  guest: { code: string; name: string } | null;
   isBusy: boolean;
   /** How the last deed went */
   word: { text: string; isTrouble: boolean } | null;
@@ -17,6 +21,8 @@ export const useAccount = create<AccountState>()(() => ({
   status: null,
   overview: null,
   codes: null,
+  link: null,
+  guest: null,
   isBusy: false,
   word: null,
 }));

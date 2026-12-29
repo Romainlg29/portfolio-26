@@ -55,24 +55,36 @@ const SWEEP_TAIL = 26;
 const PICK_REACH = 24;
 const NAME_REACH = 11;
 
-const xAt = (bearingDegrees: number): number =>
-  SCOPE.x + (SCOPE.width * (bearingDegrees / radarReach() + 1)) / 2;
+const xAt = (bearingDegrees: number, { x, width }: Area): number =>
+  x + (width * (bearingDegrees / radarReach() + 1)) / 2;
 
-const yAt = (share: number): number => SCOPE.y + SCOPE.height * (1 - share);
+const yAt = (share: number, { y, height }: Area): number =>
+  y + height * (1 - share);
 
-export const paintGrid = (painter: Painter): void => {
+/** At an edge, what is written stays over the scope: there are keys beside it. */
+const alignOf = (bearingDegrees: number): "left" | "center" | "right" => {
+  if (Math.abs(bearingDegrees) < radarReach()) return "center";
+
+  return bearingDegrees < 0 ? "left" : "right";
+};
+
+export const paintGrid = (painter: Painter, scope: Area): void => {
   const { scaleMeters } = useSensors.getState();
-  const right = SCOPE.x + SCOPE.width;
+  const right = scope.x + scope.width;
   const small = { ...LABEL, size: 9, tracking: 0 } as const;
 
   for (let line = 1; line < RANGE_LINES; line += 1) {
     const share = line / RANGE_LINES;
 
-    painter.stroke([SCOPE.x, yAt(share), right, yAt(share)], "line", 0.7);
+    painter.stroke(
+      [scope.x, yAt(share, scope), right, yAt(share, scope)],
+      "line",
+      0.7,
+    );
     painter.text(
       inKilometers(scaleMeters * share),
-      SCOPE.x + 4,
-      yAt(share) - 6,
+      scope.x + 4,
+      yAt(share, scope) - 6,
       small,
     );
   }
@@ -81,58 +93,58 @@ export const paintGrid = (painter: Painter): void => {
     Math.floor(reachDegrees / BEARING_STEP_DEGREES) * BEARING_STEP_DEGREES;
 
   for (let bearing = -last; bearing <= last; bearing += BEARING_STEP_DEGREES) {
-    const x = xAt(bearing);
-    const bottom = SCOPE.y + SCOPE.height;
+    const x = xAt(bearing, scope);
+    const bottom = scope.y + scope.height;
 
     if (Math.abs(bearing) < reachDegrees) {
-      painter.stroke([x, SCOPE.y, x, bottom], "line", 0.7);
+      painter.stroke([x, scope.y, x, bottom], "line", 0.7);
     }
     painter.stroke([x, bottom, x, bottom + 4], "dim");
     painter.text(
       bearing === 0 ? "0" : `${Math.abs(bearing)}${bearing < 0 ? "L" : "R"}`,
       x,
       bottom + 10,
-      { ...small, align: "center" },
+      { ...small, align: alignOf(bearing) },
     );
   }
-  painter.outline(SCOPE, "dim");
+  painter.outline(scope, "dim");
 };
 
 /** The beam, and what it leaves behind it as it goes. */
-const paintSweep = (painter: Painter): void => {
+const paintSweep = (painter: Painter, scope: Area): void => {
   const { seconds } = recording;
   const locked = lockedTrack();
   const share = locked
     ? (locked.bearingDegrees / radarReach() + 1) / 2
     : sweepShare(seconds, SWEEP_SECONDS);
-  const x = SCOPE.x + SCOPE.width * share;
-  const bottom = SCOPE.y + SCOPE.height;
+  const x = scope.x + scope.width * share;
+  const bottom = scope.y + scope.height;
 
   // A radar that stays on one track looks one way
   if (!locked) {
     const isGoingRight = (seconds / SWEEP_SECONDS) % 1 < 0.5;
     const from = isGoingRight
-      ? Math.max(x - SWEEP_TAIL, SCOPE.x)
-      : Math.min(x + SWEEP_TAIL, SCOPE.x + SCOPE.width);
+      ? Math.max(x - SWEEP_TAIL, scope.x)
+      : Math.min(x + SWEEP_TAIL, scope.x + scope.width);
     const { context } = painter;
     const fade = context.createLinearGradient(from, 0, x, 0);
 
     fade.addColorStop(0, "rgba(241, 243, 245, 0)");
     fade.addColorStop(1, "rgba(241, 243, 245, 0.13)");
     context.fillStyle = fade;
-    context.fillRect(from, SCOPE.y, x - from, SCOPE.height);
+    context.fillRect(from, scope.y, x - from, scope.height);
   }
-  painter.stroke([x, SCOPE.y, x, bottom], locked ? "dim" : "body", 0.8);
+  painter.stroke([x, scope.y, x, bottom], locked ? "dim" : "body", 0.8);
   painter.stroke([x - 4, bottom + 5, x, bottom, x + 4, bottom + 5], "bright");
 };
 
 type Mark = { track: Track; at: Point };
 
-const marks = (): readonly Mark[] => {
+const marks = (scope: Area): readonly Mark[] => {
   const { scaleMeters } = useSensors.getState();
 
   return tracksOf("radar").flatMap((track) => {
-    const at = onBearingScope(track, SCOPE, {
+    const at = onBearingScope(track, scope, {
       reachDegrees: radarReach(),
       scaleMeters,
     });
@@ -145,11 +157,11 @@ const marks = (): readonly Mark[] => {
 const wayOnScope = ({ headingDegrees, bearingDegrees }: Track): number =>
   headingDegrees - bearingDegrees;
 
-const paintMarks = (painter: Painter): void => {
+const paintMarks = (painter: Painter, scope: Area): void => {
   const { selectedId } = useSensors.getState();
   const lockedId = lockedTrack()?.id;
 
-  for (const { track, at } of marks()) {
+  for (const { track, at } of marks(scope)) {
     paintTrack(painter, track, at, {
       isSelected: track.id === selectedId,
       isLocked: track.id === lockedId,
@@ -160,25 +172,25 @@ const paintMarks = (painter: Painter): void => {
       painter,
       `${Math.round(track.altitudeMeters / 100)}`,
       { x: at.x, y: at.y + 1 },
-      { picture: SCOPE, reach: NAME_REACH, size: 9, shade: "body" },
+      { picture: scope, reach: NAME_REACH, size: 9, shade: "body" },
     );
   }
-  painter.press("scope", SCOPE, (press) => {
-    const mark = press && pickNearest(marks(), press, PICK_REACH);
+  painter.press("scope", scope, (press) => {
+    const mark = press && pickNearest(marks(scope), press, PICK_REACH);
 
     if (mark) pickTrack(mark.track.id);
   });
 };
 
 /** Where the steerpoint is on the scope. */
-export const paintGoal = (painter: Painter): void => {
+export const paintGoal = (painter: Painter, scope: Area): void => {
   const { steerpoint, scaleMeters } = useSensors.getState();
 
   if (!steerpoint) return;
 
   // The scope counts from the nose, and not round to it
   const bearingDegrees = ((steerpoint.bearingDegrees + 180) % 360) - 180;
-  const at = onBearingScope({ ...steerpoint, bearingDegrees }, SCOPE, {
+  const at = onBearingScope({ ...steerpoint, bearingDegrees }, scope, {
     reachDegrees: radarReach(),
     scaleMeters,
   });
@@ -241,28 +253,28 @@ const paintDetails = (painter: Painter): void => {
 };
 
 /** Farther than this it sees nothing: less far once its nose has holes. */
-const paintRange = (painter: Painter): void => {
+const paintRange = (painter: Painter, scope: Area): void => {
   const { scaleMeters } = useSensors.getState();
   const rangeMeters = flyingSeat()?.readRadarRange() ?? 0;
 
   if (rangeMeters <= 0 || rangeMeters >= scaleMeters) return;
 
-  const y = yAt(rangeMeters / scaleMeters);
+  const y = yAt(rangeMeters / scaleMeters, scope);
 
   line(painter, { shade: "body", dashes: [5, 4] }, (path) => {
-    path.moveTo(SCOPE.x, y);
-    path.lineTo(SCOPE.x + SCOPE.width, y);
+    path.moveTo(scope.x, y);
+    path.lineTo(scope.x + scope.width, y);
   });
 };
 
 /** Nothing on the scope: silent for now, or broken for good. */
-const paintDark = (painter: Painter): void => {
+const paintDark = (painter: Painter, scope: Area): void => {
   const isBroken = flyingSeat()?.readRadar() === "broken";
 
   painter.text(
     isBroken ? "FAIL" : "STANDBY",
-    SCOPE.x + SCOPE.width / 2,
-    SCOPE.y + 60,
+    scope.x + scope.width / 2,
+    scope.y + scope.height * 0.45,
     {
       size: 20,
       isMono: true,
@@ -271,6 +283,21 @@ const paintDark = (painter: Painter): void => {
       tracking: 3,
     },
   );
+};
+
+/** All that is on the scope itself, or why there is nothing. */
+export const paintScope = (painter: Painter, scope: Area): void => {
+  paintGrid(painter, scope);
+  if (!isRadarOn()) {
+    paintDark(painter, scope);
+
+    return;
+  }
+
+  paintRange(painter, scope);
+  if (!isCalm()) paintSweep(painter, scope);
+  paintGoal(painter, scope);
+  paintMarks(painter, scope);
 };
 
 /** The radar, bearing across and range up, and what it knows of each track. */
@@ -290,15 +317,11 @@ export const radarPage: Page = {
   paint: (painter) => {
     paintScale(painter, SCALE_Y);
     paintExercise(painter, { x: 20, y: 187 });
-    paintGrid(painter);
+    paintScope(painter, SCOPE);
     if (isRadarOn()) {
-      paintRange(painter);
-      if (!isCalm()) paintSweep(painter);
       paintElevation(painter);
-      paintGoal(painter);
-      paintMarks(painter);
       paintRowFrames(painter, tracksOf("radar"), ROWS);
-    } else paintDark(painter);
+    }
     paintDetails(painter);
   },
 };
