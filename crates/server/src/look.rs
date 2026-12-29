@@ -13,6 +13,13 @@ pub enum Paint {
     Gold,
 }
 
+impl Paint {
+    /// By its name on the wire.
+    pub fn read(name: &str) -> Option<Self> {
+        serde_json::from_value(name.into()).ok()
+    }
+}
+
 /// What the school calls whoever has so many stars.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]

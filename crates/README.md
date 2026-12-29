@@ -574,16 +574,17 @@ that was cut short, whose `ending` is then null. None is ever deleted.
   still of version 2.
 - **The server** keeps `flights/<id>.flight` in `DATA_DIR`, and who flew it in the table
   `flights` of `portfolio.db`. Those of a room are in `fliers`, one row for each jet, and each
-  pilot has it on their list, with `players`: the callsigns by the number of the side.
+  pilot has it on their list, with `players`: the callsigns by the number of the side. `paints` has how each jet was
+  painted in the same order, and is empty for a flight from before that was kept.
 - **A page** flies training by itself. It keeps the last flights in the browser, and sends
   them in for a pilot whom the server knows. The server believes them no further than that
   pilot's own list. All of them together may take up 5 GB.
 
-| Address                            | What for                                                             |
-| ---------------------------------- | -------------------------------------------------------------------- |
-| `GET /v1/pilots/{id}/flights`      | A pilot's last 50                                                    |
-| `GET /v1/flights/{id}`             | A recording                                                          |
-| `POST /v1/flights?opponent=<name>` | Sends one in, 6 MB at most, with `Authorization: Bearer <the token>` |
+| Address                                                 | What for                                                             |
+| ------------------------------------------------------- | -------------------------------------------------------------------- |
+| `GET /v1/pilots/{id}/flights`                           | A pilot's last 50                                                    |
+| `GET /v1/flights/{id}`                                  | A recording                                                          |
+| `POST /v1/flights?opponent=<name>&paints=<own>,<other>` | Sends one in, 6 MB at most, with `Authorization: Bearer <the token>` |
 
 ## Hosting
 

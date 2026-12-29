@@ -135,15 +135,20 @@ fn copy(connection: &Connection, path: &Path) -> Result<(), MigrationError> {
     Ok(())
 }
 
+/// What a file from before the steps may not have. Each goes to a table that the first one makes.
+const ADDED: [(&str, &str, &str); 2] = [
+    ("subscribers", "frequency", "TEXT NOT NULL DEFAULT 'hourly'"),
+    // Of all jets by the numbers of their sides, with commas between them
+    ("flights", "paints", "TEXT NOT NULL DEFAULT ''"),
+];
+
 fn pilots(transaction: &Transaction) -> rusqlite::Result<()> {
     transaction.execute_batch(include_str!("migrations/001_pilots.sql"))?;
 
-    // For a file from before a subscriber could choose
-    let question = "SELECT count(*) FROM pragma_table_info('subscribers') WHERE name = 'frequency'";
-
-    if transaction.query_row(question, [], |row| row.get::<_, u32>(0))? == 0 {
-        transaction
-            .execute_batch("ALTER TABLE subscribers ADD COLUMN frequency TEXT NOT NULL DEFAULT 'hourly'")?;
+    for (table, column, kind) in ADDED {
+        if !transaction.column_exists(None, table, column)? {
+            transaction.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {kind}"))?;
+        }
     }
 
     Ok(())
@@ -250,7 +255,9 @@ mod tests {
         old.execute_batch(
             "ALTER TABLE subscribers DROP COLUMN frequency;
             INSERT INTO pilots VALUES (7, 'hash', 'Silent Falcon 42', 1500, 350, 0.06, 1, 2, 3, NULL, 9);
-            INSERT INTO subscribers (endpoint, pilot) VALUES ('one', 7);",
+            INSERT INTO subscribers (endpoint, pilot) VALUES ('one', 7);
+            INSERT INTO flights (mode, one_callsign, two_callsign, score, seconds, bytes, is_uploaded, ended_at)
+            VALUES ('ranked', 'Lynx', 'Heron', 'won', 60, 5, 0, 0);",
         )
         .unwrap();
         // Still open, so that all of it is in the journal
@@ -259,10 +266,11 @@ mod tests {
 
         let mut connection = Connection::open(&path).unwrap();
         run(&mut connection, None).unwrap();
-        let question = "SELECT id, callsign, frequency FROM pilots JOIN subscribers ON pilot = id";
-        let kept: (i64, String, String) =
-            connection.query_row(question, [], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?))).unwrap();
-        assert_eq!(kept, (7, "Silent Falcon 42".into(), "hourly".into()));
+        let question = "SELECT pilots.id, callsign, frequency, paints FROM pilots JOIN subscribers ON pilot = pilots.id, flights";
+        let kept: (i64, String, String, String) = connection
+            .query_row(question, [], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))
+            .unwrap();
+        assert_eq!(kept, (7, "Silent Falcon 42".into(), "hourly".into(), String::new()));
 
         // The next start leaves the new file as it is, whatever is in the earlier one
         old.execute("DELETE FROM subscribers", []).unwrap();

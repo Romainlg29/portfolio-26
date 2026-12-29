@@ -1,6 +1,8 @@
+import { type Paint, wornPaint } from "@/deck/useLook";
 import { placeOf, SEATS, seatOf, type Who } from "../combat/seats";
 import type { ListedFlight } from "../flights/flight";
 import type { FlightHeader } from "../flights/readHeader";
+import { botPaintOf } from "../net/bots";
 import { type Side, SIDES } from "../net/messages";
 
 export type Team = "own" | "friend" | "foe";
@@ -21,7 +23,11 @@ export type Loss = {
   by: Who | null;
 };
 
-type Flown = Pick<ListedFlight, "side" | "opponent" | "players">;
+/** What is known of a flight beside its recording, for it to be shown again. */
+export type Flown = Pick<
+  ListedFlight,
+  "side" | "opponent" | "players" | "paints"
+>;
 
 /** The team of each jet, by its seat. Between two each is its own. */
 export const teamsOf = (
@@ -55,3 +61,22 @@ export const rosterOf = (
 
   return header.rangeHasTargets === false ? jets.slice(0, 1) : jets;
 };
+
+/**
+ * How each jet of a flight was painted, by its seat. A flight from before that
+ * was kept has the visitor in what they wear now, and a bot in what it always
+ * wears.
+ */
+export const paintsOf = ({
+  side,
+  opponent,
+  paints,
+}: Omit<Flown, "players">): ReadonlyMap<Who, Paint> =>
+  new Map(
+    SEATS.map((who) => {
+      const known = paints[placeOf(who, side)];
+      const likely = who === "own" ? wornPaint() : botPaintOf(opponent);
+
+      return [who, known ?? likely] as const;
+    }),
+  );

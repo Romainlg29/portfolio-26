@@ -53,6 +53,7 @@ const noStorage: FlightStorage = {
 const flownAt = (endedAt: number): FlownFlight => ({
   id: `flight-${endedAt}`,
   opponent: "Rookie",
+  paints: ["gold", "aggressor"],
   score: "won",
   ending: "shotDown",
   seconds: 60,
@@ -75,6 +76,7 @@ const server = (id: number, endedAt: number) => ({
   side: "two" as const,
   opponent: "Falcon",
   players: [],
+  paints: ["grey" as const, "ocean" as const],
   score: "lost" as const,
   ending: "shotDown",
   seconds: 90,
@@ -131,7 +133,9 @@ describe("the flights of a browser", () => {
 
     const [address, request] = answer.mock.calls[0]!;
 
-    expect(address).toBe("https://combat.test/v1/flights?opponent=Rookie");
+    expect(address).toBe(
+      "https://combat.test/v1/flights?opponent=Rookie&paints=gold%2Caggressor",
+    );
     expect(request!.headers).toMatchObject({ Authorization: "Bearer secret" });
     expect((await flights.list())[0]!.uploadedAs).toBe(9);
   });
