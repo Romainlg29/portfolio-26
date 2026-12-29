@@ -6,7 +6,14 @@ import { isHeadset } from "@/quality/isHeadset";
 import { readPage, showPage, useCockpit } from "@/jet/cockpit/useCockpit";
 import { act, usePower } from "@/jet/power";
 import { navigate } from "@/router";
-import { CANCEL, KEYS_TAB, tabKeyOf } from "./fightSteps";
+import {
+  ACCOUNT_TAB,
+  CANCEL,
+  KEYS_TAB,
+  LOBBY_TABS,
+  type LobbyTab,
+  tabKeyOf,
+} from "./fightSteps";
 import { wishOn } from "./stepKeys";
 import type { Heard } from "./board";
 import { openControllers, pressControllers } from "./controllers";
@@ -21,10 +28,12 @@ import {
   type FrameView,
   type HangarMessage,
   isInPage,
+  OPEN,
   WORN,
   writeWish,
 } from "./protocol";
 import { pressLook } from "./useLook";
+import { openWornAccount, pressWornAccount } from "./wornAccount";
 import { goToStep, stepKeyId, type Step, stepOn, useStep } from "./useStep";
 
 const PAGE = "/dogfight/";
@@ -91,12 +100,15 @@ export const stayInHangar = (): void => {
   turnLightsOn();
 };
 
-const goToPage = (wish?: Wish): void => {
+type Asked = { wish?: Wish; open?: LobbyTab["page"] | undefined };
+
+const goToPage = ({ wish, open }: Asked = {}): void => {
   const word = wish ? writeWish(wish) : null;
 
   leaveInTheDark(() => {
     const asked = new URLSearchParams(word === null ? {} : { wish: word });
 
+    if (open !== undefined) asked.set(OPEN, open);
     // The headset gives each page back to its browser: the next one is to know
     if (isWorn()) asked.set(WORN, "");
     location.assign(asked.size === 0 ? PAGE : `${PAGE}?${asked}`);
@@ -152,7 +164,7 @@ export const openDogfight = (): void => {
 /** Asks for a fight from the hangar, as the plane's screen does. */
 export const askDogfight = (wish: Wish): void => {
   if (!canEmbed()) {
-    goToPage(wish);
+    goToPage({ wish });
 
     return;
   }
@@ -169,8 +181,9 @@ export const cancelSearch = (): void => {
 
 /** Only the dogfight itself knows this key, and may not be there yet. */
 const passOn = (id: string): void => {
-  if (!canEmbed()) goToPage();
-  else if (useDeck.getState().send) tell({ type: "press", id });
+  if (!canEmbed()) {
+    goToPage({ open: LOBBY_TABS.find((tab) => tabKeyOf(tab).id === id)?.page });
+  } else if (useDeck.getState().send) tell({ type: "press", id });
   else {
     preloadDeck();
     useDeck.setState({ missed: id });
@@ -188,7 +201,12 @@ const takeStep = (step: Step): void => {
 export const pressBoard = (id: string): void => {
   // Nobody is there to press it any more
   if (useDeck.getState().isLeaving || pressControllers(id)) return;
-  if (pressLook(id)) return;
+  if (pressWornAccount(id) || pressLook(id)) return;
+  if (isWorn() && id === tabKeyOf(ACCOUNT_TAB).id) {
+    openWornAccount();
+
+    return;
+  }
   if (isWorn() && id === tabKeyOf(KEYS_TAB).id) {
     openControllers();
 
@@ -205,6 +223,13 @@ export const pressBoard = (id: string): void => {
   } else if (id === CANCEL) cancelSearch();
   else if (id === LEAVE_MENU) showPage("home");
   else passOn(id);
+};
+
+/** The account, from the first page of the jet's screen. */
+export const openAccount = (): void => {
+  // Else the dogfight's own page is to show it
+  if (canEmbed() || isWorn()) readPage("dogfight");
+  pressBoard(tabKeyOf(ACCOUNT_TAB).id);
 };
 
 export const typeOnBoard = (heard: Heard): void =>

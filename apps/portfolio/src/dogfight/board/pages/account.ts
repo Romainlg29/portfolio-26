@@ -287,7 +287,7 @@ export const readAccount: ReadPage = (context) => {
 
   return {
     title: "Account",
-    back: { id: "back", name: "Back", press: () => openPage("setup") },
+    back: { id: "back", name: "Back", press: () => openPage("fight") },
     ...page,
     tabs: canLeave
       ? [...(page.tabs ?? []), pageKey(context.dogfight)]

@@ -38,7 +38,7 @@ pub(super) fn of(id: LessonId) -> Lesson {
         LessonId::Cobra => lesson(Drill::Free, clean(), cobra()),
         LessonId::Canyon => lesson(Drill::Free, clean(), canyon()),
         LessonId::GunsOnly => lesson(Drill::Duel, clean(), guns_only()),
-        LessonId::FinalExam => checkride(Skill::Ai, 180.0),
+        LessonId::FinalExam => by_network(checkride(Skill::Ace, 180.0)),
     }
 }
 
@@ -49,7 +49,16 @@ fn lesson(drill: Drill, loadout: Loadout, goals: Vec<Goal>) -> Lesson {
 fn checkride(skill: Skill, par_seconds: f32) -> Lesson {
     let goals = vec![goal(par_seconds, [until_won()])];
 
-    Lesson { setting: Setting::Train { skill }, loadout: Loadout::default(), goals }
+    Lesson { setting: Setting::Train { skill, is_by_network: false }, loadout: Loadout::default(), goals }
+}
+
+/// The same fight, against the bot as free training has it.
+fn by_network(mut lesson: Lesson) -> Lesson {
+    if let Setting::Train { is_by_network, .. } = &mut lesson.setting {
+        *is_by_network = true;
+    }
+
+    lesson
 }
 
 fn goal<const MOVES: usize>(par_seconds: f32, judges: [JudgeMaker; MOVES]) -> Goal {

@@ -79,14 +79,13 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the way to the account", () => {
-  it("is there only where the server has any, in a headset too", () => {
-    openPage("setup");
-    expect(idsOn("upright")).not.toContain("account");
+  it("is on the first page, whatever the server has said by then", () => {
+    openPage("fight");
 
-    for (const account of ["signedOut", "signedIn"] as const) {
+    for (const account of ["none", "signedOut", "signedIn"] as const) {
       useDogfight.setState({ account });
-      expect(idsOn("upright")).toContain("account");
-      expect(idsOn("worn")).toContain("account");
+      expect(idsOn("upright")).toContain("tab-account");
+      expect(idsOn("worn")).toContain("tab-account");
     }
     expectToFitAnywhere();
   });

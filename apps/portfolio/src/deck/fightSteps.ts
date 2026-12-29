@@ -49,7 +49,7 @@ const homeKeys = (): readonly BoardKey[] => [
   }),
   stepKey("bots", {
     name: "Bots",
-    note: "Three levels, and an AI",
+    note: "Three levels, all AI",
     picture: "bots",
   }),
   stepKey("school", {
@@ -112,11 +112,6 @@ const BOTS: readonly BoardKey[] = [
     note: "No mercy",
     picture: "ace",
   }),
-  stepKey("ai", {
-    name: "AI",
-    note: "Taught itself",
-    picture: "ai",
-  }),
 ];
 
 const DRILLS: readonly BoardKey[] = [
@@ -177,7 +172,6 @@ const BATTLE_TITLES: Readonly<Record<Opponent, string>> = {
   rookie: "Rookie bot: which battle?",
   veteran: "Veteran bot: which battle?",
   ace: "Ace bot: which battle?",
-  ai: "AI bot: which battle?",
 };
 
 /** The last question, whose answer starts the fight. */
@@ -291,11 +285,16 @@ export const LEAVING = {
 } as const;
 
 export type LobbyTab = {
-  page: "flights" | "pilots" | "keys" | "setup";
+  page: "account" | "flights" | "pilots" | "keys" | "setup";
   name: string;
   spoken: string;
 };
 
+export const ACCOUNT_TAB: LobbyTab = {
+  page: "account",
+  name: "Account",
+  spoken: "Your account",
+};
 export const KEYS_TAB: LobbyTab = {
   page: "keys",
   name: "Controls",
@@ -309,6 +308,7 @@ export const SETUP_TAB: LobbyTab = {
 
 /** All that is not a fight, under the first question. */
 export const LOBBY_TABS: readonly LobbyTab[] = [
+  ACCOUNT_TAB,
   { page: "flights", name: "Flights", spoken: "Your flights" },
   { page: "pilots", name: "Pilots", spoken: "Best pilots" },
   KEYS_TAB,

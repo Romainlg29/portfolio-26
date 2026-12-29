@@ -33,6 +33,19 @@ pub struct Habits {
     pub cruise_meters: f32,
 }
 
+impl Habits {
+    /// What `trainer tune` found to win most, against the veteran and the ace: what the ace
+    /// does where it flies by a network.
+    pub const TUNED: Self = Self {
+        launches_within_share: 0.54,
+        seconds_between_launches: 17.5,
+        crank_radians: 0.44,
+        notches_within_meters: 9_800.0,
+        notch_dive: 0.09,
+        cruise_meters: 8_700.0,
+    };
+}
+
 impl Skill {
     pub(super) fn habits(self) -> Habits {
         match self {
@@ -51,15 +64,6 @@ impl Skill {
                 notches_within_meters: 5_000.0,
                 notch_dive: NOTCH_DIVE,
                 cruise_meters: CRUISE_METERS,
-            },
-            // What `trainer tune` found to win most, against the veteran and the ace
-            Self::Ai => Habits {
-                launches_within_share: 0.54,
-                seconds_between_launches: 17.5,
-                crank_radians: 0.44,
-                notches_within_meters: 9_800.0,
-                notch_dive: 0.09,
-                cruise_meters: 8_700.0,
             },
             Self::Ace => Habits {
                 launches_within_share: 0.55,

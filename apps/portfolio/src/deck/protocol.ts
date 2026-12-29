@@ -76,6 +76,9 @@ export const isInPage = (wish: Wish): boolean =>
 /** Of the address: the hangar was seen in a headset, and so is the fight to be. */
 export const WORN = "worn";
 
+/** Of the address too: which page of the menu was pressed in the hangar. */
+export const OPEN = "open";
+
 /** Before the name of a lesson. */
 const LESSON = "lesson-";
 /** And of one that the instructor flies. */
@@ -150,12 +153,7 @@ const readDogfight = (word: string): PlainWish | null => {
   if (word.startsWith(LESSON)) return readLesson(word);
   if (word.startsWith(SHOWN)) return readShown(word);
   if (word === "queue" || word === "host") return { type: word };
-  if (
-    word === "rookie" ||
-    word === "veteran" ||
-    word === "ace" ||
-    word === "ai"
-  ) {
+  if (word === "rookie" || word === "veteran" || word === "ace") {
     return { type: "train", skill: word };
   }
   if (word === "free" || word === "drones" || word === "bandit") {

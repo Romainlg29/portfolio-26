@@ -254,11 +254,11 @@ describe("the questions on the way to a fight", () => {
   it("lead to every fight there is, and to each only once", () => {
     const wishes = wishesFrom("home");
 
-    // Three battles against five and three drills, each under four skies, three ranked
+    // Three battles against four and three drills, each under four skies, three ranked
     // ones, a friend's code, the rooms, the challenge of today, and the five lessons that are open at first.
-    expect(new Set(wishes).size).toBe(87);
+    expect(new Set(wishes).size).toBe(75);
     // The next lesson has a key of its own as well
-    expect(wishes).toHaveLength(89);
+    expect(wishes).toHaveLength(77);
     expect(wishes).not.toContain("null");
   });
 
@@ -334,12 +334,11 @@ describe("the menu in a headset", () => {
 
   it("leads out of it, and to all that the page has", () => {
     expect(readWorn().back?.id).toBe("leave-vr");
-    expect(readWorn().tabs.map(({ id }) => id)).toEqual([
-      "tab-flights",
-      "tab-pilots",
-      "tab-keys",
-      "tab-setup",
-    ]);
+    expect(readWorn().tabs.map(({ id }) => id)).toEqual(
+      ["account", "flights", "pilots", "keys", "setup"].map(
+        (page) => `tab-${page}`,
+      ),
+    );
   });
 });
 

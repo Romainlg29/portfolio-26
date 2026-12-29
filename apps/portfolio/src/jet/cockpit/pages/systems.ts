@@ -13,11 +13,13 @@ import { toggleBay, toggleCanopy } from "../actions";
 import type { Box, Page, Tile } from "../tile";
 import { environmentLines } from "../environment/environmentLines";
 import { putOutFire } from "../flyingSwitches";
-import { flyingSeat, type FlyingSeat } from "../seat";
+import { type FlightCaution, flyingSeat, type FlyingSeat } from "../seat";
+import { readSystemRows, stillEngines } from "../systemStates";
 import { readTrim } from "../trim";
 import { isOn, say, useCockpit } from "../useCockpit";
 import { paintJetPlan } from "./pictures/paintJetPlan";
 import { BODY_TOP, type Column, LABEL, paintGauge, paintLines } from "./lines";
+import { paintSystems } from "./paintSystems";
 
 export const fuelGauge = () => {
   const seat = flyingSeat();
@@ -159,6 +161,9 @@ const paintStick = (painter: Painter, box: Box): void => {
   );
   painter.stroke([box.x, pedals, box.x + box.width, pedals], "line");
   painter.stroke([at, pedals - 5, at, pedals + 5], "bright", 3);
+  // In the air it is small, and who flies knows what it is
+  if (!isOnWheels()) return;
+
   painter.text("STICK AND PEDALS", middle.x, pedals + 15, {
     ...LABEL,
     size: 9,
@@ -169,9 +174,11 @@ const paintStick = (painter: Painter, box: Box): void => {
 
 const GAUGES: Column = { x: 20, width: 186 };
 const SWITCH_LINES: Column = { ...GAUGES, spacing: 14 };
+/** Beside the small stick. */
+const FLYING_LINES: Column = { ...SWITCH_LINES, width: 134 };
 const ENVIRONMENT: Column = { x: 354, width: 182, spacing: 15.5 };
 /** In the air the openings stay shut, and what is wrong takes their place. */
-const CAUTIONS = { x: 560, y: BODY_TOP + 6, spacing: 15 } as const;
+const CAUTIONS = { x: 588, y: BODY_TOP + 6, spacing: 15 } as const;
 const OPENINGS = { x: 560, width: 140, height: 44 } as const;
 
 const trimWords = (knob: "trim-roll" | "trim-yaw"): string =>
@@ -183,14 +190,12 @@ const openingTiles = (): readonly Tile[] => [
   gearTile({ ...OPENINGS, y: BODY_TOP + 100 }),
 ];
 
-export const paintCautions = (
+export const paintCautionRows = (
   painter: Painter,
+  rows: readonly FlightCaution[],
   { x, y }: Point = CAUTIONS,
-  most = Infinity,
 ): void => {
-  const cautions = flyingSeat()?.readCautions() ?? [];
-
-  for (const [index, { word, level }] of cautions.slice(0, most).entries()) {
+  for (const [index, { word, level }] of rows.entries()) {
     painter.text(word, x, y + index * CAUTIONS.spacing, {
       size: 12,
       isMono: true,
@@ -201,9 +206,13 @@ export const paintCautions = (
 
 /** In the air the jet itself takes the place of what is set on the ground. */
 const PLAN = { x: 296, y: 121, length: 142 } as const;
-const STICK = { y: BODY_TOP + 4, width: 92, height: 92 } as const;
-const STICK_X = { onGround: 234, inAir: 410 } as const;
-const FIRE: Box = { x: 384, y: BODY_TOP + 34, width: 144, height: 76 };
+const STICK: Box = { x: 234, y: BODY_TOP + 4, width: 92, height: 92 };
+/** In the air it is beside the lines under the gauges. */
+const SMALL_STICK: Box = { x: 164, y: BODY_TOP + 80, width: 42, height: 42 };
+const SYSTEMS = { x: 376, y: BODY_TOP + 8, width: 200 } as const;
+/** Over the rows from the third on. */
+const FIRE: Box = { x: 376, y: BODY_TOP + 36, width: 200, height: 76 };
+const ROWS_OVER_FIRE = 4;
 
 export const isEngineBurning = (seat: FlyingSeat): boolean => {
   const { leftEngine, rightEngine } = seat.readCondition();
@@ -211,7 +220,7 @@ export const isEngineBurning = (seat: FlyingSeat): boolean => {
   return leftEngine === "burning" || rightEngine === "burning";
 };
 
-/** Where the stick was: it is not looked at while an engine burns. */
+/** Over most of the systems, which can wait while an engine burns. */
 export const fireTiles = (
   seat: FlyingSeat,
   box: Box = FIRE,
@@ -232,21 +241,53 @@ export const fireTiles = (
       ]
     : [];
 
+const LINES_TOP = BODY_TOP + 82;
+
 const paintInAir = (painter: Painter, seat: FlyingSeat): void => {
-  paintJetPlan(painter, seat.readCondition(), PLAN);
-  if (!isEngineBurning(seat)) {
-    paintStick(painter, { ...STICK, x: STICK_X.inAir });
-  }
-  paintCautions(painter);
+  const rows = readSystemRows(seat);
+
+  paintJetPlan(painter, seat.readCondition(), PLAN, stillEngines(seat));
+  paintStick(painter, SMALL_STICK);
+  paintSystems(
+    painter,
+    isEngineBurning(seat) ? rows.slice(0, ROWS_OVER_FIRE) : rows,
+    SYSTEMS,
+  );
+  paintCautionRows(painter, seat.readCautions());
+  paintLines(
+    painter,
+    FLYING_LINES,
+    [
+      ["Master", onOrOff(isOn("engine-master"))],
+      ["Autopilot", onOrOff(isOn("autopilot"))],
+      ["Roll trim", trimWords("trim-roll")],
+      ["Yaw trim", trimWords("trim-yaw")],
+    ],
+    LINES_TOP,
+  );
 };
 
 const paintOnGround = (painter: Painter): void => {
-  paintStick(painter, { ...STICK, x: STICK_X.onGround });
+  paintStick(painter, STICK);
   painter.text("ENVIRONMENT", ENVIRONMENT.x, BODY_TOP + 6, {
     ...LABEL,
     shade: "body",
   });
   paintLines(painter, ENVIRONMENT, environmentLines(), BODY_TOP + 22);
+  paintLines(
+    painter,
+    SWITCH_LINES,
+    [
+      ["APU", readAuxiliary(readStatus())],
+      ["Engine master", onOrOff(isOn("engine-master"))],
+      ["Roll trim", trimWords("trim-roll")],
+      ["Yaw trim", trimWords("trim-yaw")],
+      isOnWheels()
+        ? ["Interlocks", "On wheels"]
+        : ["Autopilot", onOrOff(isOn("autopilot"))],
+    ],
+    LINES_TOP,
+  );
 };
 
 export const systemsPage: Page = {
@@ -261,20 +302,6 @@ export const systemsPage: Page = {
   },
   paint: (painter) => {
     paintGauges(painter, GAUGES);
-    paintLines(
-      painter,
-      SWITCH_LINES,
-      [
-        ["APU", readAuxiliary(readStatus())],
-        ["Engine master", onOrOff(isOn("engine-master"))],
-        ["Roll trim", trimWords("trim-roll")],
-        ["Yaw trim", trimWords("trim-yaw")],
-        isOnWheels()
-          ? ["Interlocks", "On wheels"]
-          : ["Autopilot", onOrOff(isOn("autopilot"))],
-      ],
-      BODY_TOP + 82,
-    );
 
     const seat = flyingSeat();
 
