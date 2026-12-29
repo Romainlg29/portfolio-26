@@ -1204,9 +1204,14 @@ another button, in the hangar too.
 - `input/wornBindings.ts` is the one table of what each button does, tapped and held.
   `deck/wornKeys` is the page that changes it, and the cards over the hands, the menu
   and the lessons all read it. It is kept with the keys in `dogfight-controls`, but is
-  reset by itself. An action that is put on a button changes places with what was
-  there (`putOn`). The gun is always on one button, alone, as that fires for as long as
-  it is held. A hand that grips nothing always has the menu on B and Y.
+  reset by itself. One chooses an action there, and then presses or holds its button:
+  `ButtonEar` has the buttons as long as the page asks, and they do nothing else. Only a
+  trigger is chosen on the page, as it is what points at it. Where a button does something
+  already, the page asks whether it is to do both (`share`), two being the most, or to
+  change places (`swap`). Of the two, flares, chaff and the gun go at once, whatever the
+  other waits for. The gun is always on one button, which nothing else can be put on
+  by holding it, as it fires for as long as that is. A hand that grips nothing always
+  has the menu on B and Y.
 - The thumb of the hand on the throttle moves a cursor over the wide screen
   (`ScreenCursor`), as in a real jet, for both hands to stay on the levers. It hovers and
   presses as a pointer does, so all that answers to one answers to it: tracks on the
