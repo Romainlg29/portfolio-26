@@ -9,6 +9,7 @@ import { isFlying, useDogfight } from "../combat/useDogfight";
 import type { HeadUpDisplay } from "../hud/HeadUpDisplay";
 import { compileHelmet } from "../scene/compileHelmet";
 import { VrCockpit } from "./VrCockpit";
+import { takeTurns } from "./turns";
 import { useVr } from "./useVr";
 import {
   COARSER_CLOUDS,
@@ -16,7 +17,6 @@ import {
   COARSEST_CLOUDS,
   NO_BUILDINGS,
   NO_SMOKE,
-  PUFFS,
   restoreDetail,
 } from "./wornDetail";
 
@@ -29,12 +29,11 @@ const saveBy = (renderer: WebGPURenderer): readonly Saving[] => {
   return [
     more,
     COARSER_CLOUDS,
+    NO_SMOKE,
+    COARSEST_CLOUDS,
+    NO_BUILDINGS,
     COARSER_LAND,
     most,
-    COARSEST_CLOUDS,
-    NO_SMOKE,
-    NO_BUILDINGS,
-    PUFFS,
   ];
 };
 
@@ -97,6 +96,7 @@ export class VrFlight implements WornPlace {
 
   /** @hot */
   track(frame: XRFrame, time: number, { scene }: Stage): void {
+    takeTurns();
     this._cockpit!.track(frame, time);
     this._cockpit!.drawPicture(scene, time);
   }

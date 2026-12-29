@@ -3,7 +3,7 @@ import {
   HalfFloatType,
   Matrix4,
   Mesh,
-  type PerspectiveCamera,
+  PerspectiveCamera,
   PlaneGeometry,
   RenderTarget,
   type Texture,
@@ -54,6 +54,8 @@ const METERS_A_KILOMETER = 1000;
 const MOST_KILOMETERS = 60_000;
 /** Of a look along the horizon, which never comes to the clouds. */
 const LEAST_SLOPE = 0.01;
+/** Of the picture's width and height, what the eyes see of it. */
+const SEEN_SHARE = 0.94;
 /** Less than this of a cloud is not worth its place in the picture. */
 const LEAST_COVER = 0.002;
 
@@ -73,6 +75,8 @@ export type CloudMoment = {
   seconds: number;
   /** How wide a picture it is worth */
   pixels: number;
+  /** Whether to draw them anew: the picture of a moment ago will do for one frame */
+  isDue: boolean;
 };
 
 /**
@@ -97,6 +101,9 @@ export class WornClouds extends Group {
   /** From the eye up to the middle of the clouds' layer, or down with a minus */
   protected readonly _layerMeters = uniform(0);
   protected readonly _drawing = new QuadMesh(this._light);
+  /** What they are drawn through */
+  protected readonly _wide = new PerspectiveCamera();
+  protected _passedSeconds = 0;
   protected _sky: CloudSky | null = null;
   protected _distances: Texture | null = null;
 
@@ -143,18 +150,25 @@ export class WornClouds extends Group {
   draw(
     renderer: WebGPURenderer,
     camera: PerspectiveCamera,
-    { eye, sky, seconds, pixels }: CloudMoment,
+    { eye, sky, seconds, pixels, isDue }: CloudMoment,
   ): void {
     const clouds = this.prepare(camera, renderer);
 
     this.visible = !isStormy(sky);
     if (!this.visible) return;
 
+    this._passedSeconds += seconds;
+    if (!isDue) return;
+
+    const { _wide: wide } = this;
+
+    this._widen(camera);
     clouds.show(sky);
-    clouds.follow(eye, seconds, camera, renderer);
+    clouds.follow(eye, this._passedSeconds, wide, renderer);
+    this._passedSeconds = 0;
     this._through.value.multiplyMatrices(
-      camera.projectionMatrix,
-      camera.matrixWorldInverse,
+      wide.projectionMatrix,
+      wide.matrixWorldInverse,
     );
     this._layerMeters.value = CLOUD_MIDDLE_METERS - eye.y;
     this._size.set(pixels, Math.round(pixels / camera.aspect));
@@ -171,6 +185,22 @@ export class WornClouds extends Group {
       pane.geometry.dispose();
       pane.material.dispose();
     }
+  }
+
+  /** Sees what the eyes do, and a little more for a head that turns. @hot */
+  protected _widen(camera: PerspectiveCamera): void {
+    const { _wide: wide } = this;
+
+    camera.updateMatrixWorld();
+    wide.copy(camera, false);
+    wide.matrixAutoUpdate = false;
+    // It has no parent, and stands where the other does in the world
+    wide.matrix.copy(camera.matrixWorld);
+    // Across and down: the first numbers of the first two columns
+    wide.projectionMatrix.elements[0]! *= SEEN_SHARE;
+    wide.projectionMatrix.elements[5]! *= SEEN_SHARE;
+    wide.projectionMatrixInverse.copy(wide.projectionMatrix).invert();
+    wide.updateMatrixWorld(true);
   }
 
   /** @hot */

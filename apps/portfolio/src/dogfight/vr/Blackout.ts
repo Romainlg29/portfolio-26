@@ -1,10 +1,4 @@
-import {
-  Color,
-  Mesh,
-  type Object3D,
-  type PerspectiveCamera,
-  PlaneGeometry,
-} from "three";
+import { Color, Mesh, type PerspectiveCamera, PlaneGeometry } from "three";
 import { smoothstep, uniform, uv } from "three/tsl";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { hangBefore, ORDER, OVER_ALL } from "@/headset/overlay";
@@ -50,11 +44,11 @@ export class Blackout extends Mesh<PlaneGeometry, MeshBasicNodeMaterial> {
    * @param loss From -1, all red, to 1, all dark
    * @hot
    */
-  follow(camera: PerspectiveCamera, inside: Object3D, loss: number): void {
+  follow(camera: PerspectiveCamera, loss: number): void {
     this.visible = Math.abs(loss) > LEAST_LOSS;
     if (!this.visible) return;
 
-    hangBefore(this, camera, inside, METERS);
+    hangBefore(this, camera, METERS);
     this._loss.value = Math.abs(loss);
     this._color.value.copy(loss < 0 ? RED : DARK);
   }

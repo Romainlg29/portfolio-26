@@ -123,7 +123,7 @@ export class VrCockpit extends Group implements WornHead {
       leave: this._leave,
       cinema: this._cinema,
     });
-    display.wear(this._visor.face);
+    display.wear(this._visor.face, this._visor.isDue);
   }
 
   /** Has the way the wearer looks now be ahead. */
@@ -197,10 +197,10 @@ export class VrCockpit extends Group implements WornHead {
     this._lookFrom(camera);
     this.attitude.copy(this._room.quaternion).multiply(camera.quaternion);
 
-    this._visor.follow(camera, this);
-    this._blackout.follow(camera, this, this._display.loss);
+    this._blackout.follow(camera, this._display.loss);
     this._night.follow(camera, this, useHelmet.getState().isNightView);
     this._visor.visible = !hasBoard();
+    this._visor.follow(camera);
     this._tellRate();
   }
 
