@@ -13,6 +13,7 @@ vi.mock("@/shell/pageText", () => ({
   showTextOf: () => Promise.resolve(true),
 }));
 vi.mock("@/shell/tellWhy", () => ({ tellWhy }));
+vi.mock("@/document/liveGlass", () => ({ wakeGlass: () => {} }));
 vi.mock("@/stats/record", () => ({ record: () => {} }));
 
 /** As a page that has just opened. */
@@ -29,7 +30,6 @@ beforeEach(() => {
   vi.stubGlobal("document", {
     documentElement: { dataset: {} },
     querySelector: () => ({}),
-    querySelectorAll: () => [],
   });
   vi.stubGlobal("location", { pathname: "/", reload });
   vi.stubGlobal("sessionStorage", {

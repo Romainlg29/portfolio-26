@@ -82,6 +82,31 @@
   pointer-events: auto;
 }
 
+/* The same before its glass is alive and after */
+.bar > .glass-key {
+  min-height: 52px;
+  padding: 0 20px;
+}
+
+.bar .glass-tabs > a,
+.lg-tab-bar.sections {
+  --lg-tab-width: 96px;
+  --lg-tab-height: 44px;
+
+  width: var(--lg-tab-width);
+}
+
+.lg-tab-bar.sections {
+  width: auto;
+}
+
+@media (max-width: 360px) {
+  .bar > .glass-key,
+  .bar > .glass-link > a {
+    padding: 0 14px;
+  }
+}
+
 /* The words go under it, and fade as they do */
 .bar::before {
   position: absolute;
@@ -102,12 +127,12 @@
 
 /* A phone, held upright: the sections go down to the thumb */
 @media (max-width: 760px) {
-  .bar .glass-tabs {
+  .bar > :is(.glass-tabs, .sections) {
     position: fixed;
-    right: max(12px, env(safe-area-inset-right));
+    right: 0;
     bottom: max(14px, env(safe-area-inset-bottom));
-    left: max(12px, env(safe-area-inset-left));
-    max-width: 460px;
+    left: 0;
+    width: max-content;
     margin: 0 auto;
   }
 
@@ -124,7 +149,6 @@
   }
 
   .bar .glass-tabs > a {
-    flex: 1 1 0;
     flex-direction: column;
     gap: 3px;
     min-width: 0;
@@ -133,8 +157,26 @@
     font-size: 11px;
   }
 
+  .bar .glass-tabs > a,
+  .lg-tab-bar.sections {
+    --lg-tab-width: min(90px, (100vw - 32px) / 5);
+    --lg-tab-height: 54px;
+    --lg-tab-selected: var(--bright);
+  }
+
   .bar .glass-tabs .icon {
     display: block;
+  }
+
+  .sections :is(.lg-tab, .lg-tab-copy) {
+    gap: 3px;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+
+  .sections .lg-tab-icon > svg {
+    width: 22px;
+    height: 22px;
   }
 }
 

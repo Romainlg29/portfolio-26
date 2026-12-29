@@ -1,7 +1,7 @@
+import { Button } from "glisse";
 import { type FC, type MouseEvent, useCallback, useEffect } from "react";
 import { pressJetButton } from "@/desk/buttonPresses";
 import { navigate, type Route, useRoute } from "@/router";
-import { bendGlass } from "@/shell/bendGlass";
 import { Icon } from "@/shell/Icon";
 import { useButtonName } from "./buttonName";
 import { JetSides } from "./JetSides";
@@ -63,6 +63,8 @@ const Key: FC<KeyProps> = ({ item, onReadText }) => {
   );
 };
 
+const BACK_ICON = <Icon name="back" />;
+
 /** Always seen: up a level, from anywhere but the desk. */
 const Back: FC<{ route: Route }> = ({ route }) => {
   const way = wayBack(route);
@@ -76,15 +78,9 @@ const Back: FC<{ route: Route }> = ({ route }) => {
 
   return (
     way && (
-      <button
-        ref={bendGlass}
-        type="button"
-        className="back glass glass-key"
-        onClick={goBack}
-      >
-        <Icon name="back" />
+      <Button className="back" icon={BACK_ICON} onClick={goBack}>
         Back<span className="spoken"> to {way.name}</span>
-      </button>
+      </Button>
     )
   );
 };

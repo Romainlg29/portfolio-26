@@ -1,3 +1,4 @@
+import { Button } from "glisse";
 import { type FC, useCallback, useEffect, useRef, useState } from "react";
 import type { ClipStudio } from "../clips/ClipStudio";
 import { useClip } from "../clips/useClip";
@@ -40,13 +41,9 @@ const Made: FC<SheetProps & { file: File }> = ({ clips, file }) => {
       )}
       <div className="clip-keys">
         {isShared && (
-          <button
-            type="button"
-            className="key glass glass-key main"
-            onClick={share}
-          >
+          <Button className="key main" onClick={share}>
             Share
-          </button>
+          </Button>
         )}
         <a
           className={
@@ -57,9 +54,9 @@ const Made: FC<SheetProps & { file: File }> = ({ clips, file }) => {
         >
           Save
         </a>
-        <button type="button" className="key glass glass-key" onClick={close}>
+        <Button className="key" onClick={close}>
           Done
-        </button>
+        </Button>
       </div>
     </>
   );
@@ -72,9 +69,9 @@ const Filming: FC<SheetProps> = ({ clips }) => {
   return (
     <div className="clip-keys">
       <progress aria-label="Filming the clip" value={share} />
-      <button type="button" className="key glass glass-key" onClick={cancel}>
+      <Button className="key" onClick={cancel}>
         Cancel
-      </button>
+      </Button>
     </div>
   );
 };
@@ -85,9 +82,9 @@ const Failed: FC<SheetProps> = ({ clips }) => {
   return (
     <div className="clip-keys">
       <p role="alert">No clip could be made here.</p>
-      <button type="button" className="key glass glass-key" onClick={close}>
+      <Button className="key" onClick={close}>
         Back
-      </button>
+      </Button>
     </div>
   );
 };

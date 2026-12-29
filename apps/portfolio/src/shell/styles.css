@@ -74,7 +74,8 @@ a {
   position: fixed;
 }
 
-[data-view="hangar"] body {
+/* Not of the body, which is empty and low: Glisse would take what is in it as cut there */
+[data-view="hangar"] {
   overflow: hidden;
 }
 
@@ -181,7 +182,8 @@ a {
 /* Why the text is there, where the hangar did not open */
 .hangar-note {
   margin: 0;
-  padding: 12px 16px;
+  /* Clear of the bar */
+  padding: calc(max(12px, env(safe-area-inset-top)) + 60px) 20px 0;
   color: var(--body);
   background: #000;
   font-size: 13px;

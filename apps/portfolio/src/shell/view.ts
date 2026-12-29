@@ -1,6 +1,5 @@
 import { dropGrant } from "@/headset/granted";
 import { record } from "@/stats/record";
-import { bendGlass } from "./bendGlass";
 import { isMissingCode, reloadOutdated } from "./outdated";
 import { showTextOf } from "./pageText";
 import { mayRetry } from "./retry";
@@ -29,17 +28,19 @@ const remember = (view: View): void => {
   }
 };
 
-/** The bar over the text is written at the build, so no component bends its glass. */
-const bendBar = (): void => {
-  for (const glass of document.querySelectorAll<HTMLElement>(".bar .glass")) {
-    bendGlass(glass);
+/** The page is whole without it: its glass is then still, and its links are links. */
+const wakeGlass = async (): Promise<void> => {
+  try {
+    (await import("@/document/liveGlass")).wakeGlass();
+  } catch (error) {
+    console.warn("The glass stays still.", error);
   }
 };
 
 const showText = async (): Promise<void> => {
   unmount?.();
   unmount = null;
-  if (await showTextOf(location.pathname)) bendBar();
+  if (await showTextOf(location.pathname)) void wakeGlass();
   else location.reload();
 };
 

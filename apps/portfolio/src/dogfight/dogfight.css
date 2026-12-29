@@ -32,6 +32,15 @@
   .glass-sheet {
     background: var(--glass-solid);
   }
+
+  .lg-glass.lg-glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .lg-button:not(.main) {
+    background-color: rgb(30 34 38 / 72%);
+  }
 }
 
 * {

@@ -134,8 +134,10 @@
 
 .back {
   left: max(12px, env(safe-area-inset-left));
+}
+
+.back.lg-button {
   gap: 4px;
-  min-height: 52px;
   padding: 0 20px 0 12px;
 }
 
@@ -143,6 +145,7 @@
   right: max(12px, env(safe-area-inset-right));
   display: flex;
   padding: 4px;
+  border-radius: 26px;
 }
 
 .corner-key {
@@ -198,34 +201,30 @@
 .jet-sides {
   position: fixed;
   z-index: 2;
+  right: 0;
   bottom: max(16px, env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
+  width: max-content;
+  margin: 0 auto;
+}
+
+.lg-tab-bar.jet-sides {
+  --lg-tab-width: min(104px, (100vw - 32px) / 5);
+  --lg-tab-height: 44px;
 }
 
 @media (max-width: 480px) {
-  .jet-sides {
-    right: 12px;
-    left: 12px;
-    transform: none;
-  }
-
-  .jet-sides > button {
-    flex: auto;
-    padding: 0 6px;
-    font-size: 13px;
+  .jet-sides :is(.lg-tab, .lg-tab-copy) {
+    font-size: 12px;
+    line-height: 1.15;
+    text-align: center;
   }
 }
 
 @media (max-width: 360px) {
-  .back {
+  .back.lg-button {
     width: 52px;
     padding: 0 3px 0 0;
     font-size: 0;
-  }
-
-  .jet-sides > button {
-    padding: 0 4px;
-    font-size: 12px;
   }
 }

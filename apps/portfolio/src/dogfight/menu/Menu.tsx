@@ -1,3 +1,4 @@
+import { Button } from "glisse";
 import { type FC, useCallback, useEffect } from "react";
 import { BoardMenu } from "../board/BoardMenu";
 import type { Dogfight } from "../combat/Dogfight";
@@ -91,9 +92,9 @@ const Ending: FC = () => {
         <strong>{isAlone ? PLAYGROUND_TITLE : TITLES[result.score]}</strong>{" "}
         <span>{describeEnding(result, isAlone)}</span>
       </p>
-      <button type="button" className="key glass glass-key" onClick={skipEnd}>
+      <Button className="key" onClick={skipEnd}>
         Skip
-      </button>
+      </Button>
     </div>
   );
 };

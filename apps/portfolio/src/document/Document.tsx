@@ -1,7 +1,7 @@
 import type { FC, ReactNode } from "react";
 import { profile } from "@/content";
 import type { PageName } from "@/router/routes";
-import { Icon, type IconName } from "@/shell/Icon";
+import { Icon } from "@/shell/Icon";
 import { ArticlePage } from "./pages/ArticlePage";
 import { Cover } from "./pages/Cover";
 import { HangarPage } from "./pages/HangarPage";
@@ -13,6 +13,7 @@ import {
   ProjectsPage,
 } from "./pages/listPages";
 import { ProjectPage } from "./pages/ProjectPage";
+import { sections } from "./sections";
 import { isRead, type Sheet, sheetOf } from "./sheets";
 
 const pages: ReadonlyMap<PageName | null, FC> = new Map([
@@ -22,14 +23,6 @@ const pages: ReadonlyMap<PageName | null, FC> = new Map([
   ["about", AboutPage],
   ["contact", ContactPage],
 ]);
-
-const sections: readonly { section: string; icon: IconName }[] = [
-  { section: "/projects", icon: "projects" },
-  { section: "/articles", icon: "articles" },
-  { section: "/github", icon: "github" },
-  { section: "/about", icon: "about" },
-  { section: "/contact", icon: "contact" },
-];
 
 const bodyOf = (sheet: Sheet): ReactNode => {
   const { route, project, article } = sheet;
@@ -55,7 +48,7 @@ const Bar: FC<{ sheet: Sheet }> = ({ sheet: { path } }) => (
       {profile.name}
     </a>
     <nav className="glass glass-tabs" aria-label="Sections">
-      {sections.map(({ section, icon }) => (
+      {sections.map(({ path: section, title, icon }) => (
         <a
           key={section}
           href={section}
@@ -68,7 +61,7 @@ const Bar: FC<{ sheet: Sheet }> = ({ sheet: { path } }) => (
           }
         >
           <Icon name={icon} />
-          {sheetOf(section).title}
+          {title}
         </a>
       ))}
     </nav>
