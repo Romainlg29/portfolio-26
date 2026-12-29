@@ -1,10 +1,13 @@
 import { MathUtils } from "three";
 import type { Moment } from "../Moment";
+import type { InstructorLine } from "../../voices/lines";
 import type { Duel } from "./Duel";
 
 /** What a coach says of a moment, in the words of the lessons. */
 export type Tip = {
   id: string;
+  /** Its recording */
+  line: InstructorLine;
   cue: string;
   /** Names a control as `{pull}`, as the lessons do */
   how: string;
@@ -41,6 +44,7 @@ const isHunted = ({ hasFoe }: Moment, duel: Duel): boolean =>
 export const TIPS: readonly Tip[] = [
   {
     id: "missile",
+    line: "C01",
     cue: "TURN ACROSS ITS WAY",
     how: "Pull hard, a missile comes. Flares: {flares}. Chaff: {chaff}",
     isUrgent: true,
@@ -48,6 +52,7 @@ export const TIPS: readonly Tip[] = [
   },
   {
     id: "overshoot",
+    line: "C02",
     cue: "MAKE IT FLY PAST: SCISSORS",
     how: "It comes in too fast. {slower}, and turn, and turn back",
     isUrgent: true,
@@ -56,6 +61,7 @@ export const TIPS: readonly Tip[] = [
   },
   {
     id: "break",
+    line: "C03",
     cue: "BREAK TURN",
     how: "It is on your tail. Roll on edge, then all the way: {pull}",
     isUrgent: true,
@@ -64,6 +70,7 @@ export const TIPS: readonly Tip[] = [
   },
   {
     id: "slow",
+    line: "C04",
     cue: "YOU ARE SLOW",
     how: "Nose down, and {faster}. A slow jet cannot turn",
     isTime: ({ speed, metersOverGround }) =>
@@ -71,12 +78,14 @@ export const TIPS: readonly Tip[] = [
   },
   {
     id: "tired",
+    line: "C05",
     cue: "EASE OFF",
     how: "The load tires you. Let go of the stick for a breath",
     isTime: ({ stamina, loadFactor }) => stamina < 0.3 && loadFactor > 4,
   },
   {
     id: "gun",
+    line: "C06",
     cue: "GUN RANGE",
     how: "Aim where it will be, and {gun}",
     isTime: ({ hasFoe }, duel) =>
@@ -87,6 +96,7 @@ export const TIPS: readonly Tip[] = [
   },
   {
     id: "high-yo-yo",
+    line: "C07",
     cue: "GOOD MOMENT FOR A HIGH YO-YO",
     how: "Too fast for its turn. Pull up, roll, and come down behind it",
     isTime: (moment, duel) =>
@@ -97,6 +107,7 @@ export const TIPS: readonly Tip[] = [
   },
   {
     id: "low-yo-yo",
+    line: "C08",
     cue: "GOOD MOMENT FOR A LOW YO-YO",
     how: "You do not gain on it. Dive inside its turn, then come up behind",
     isTime: (moment, duel) =>
@@ -109,6 +120,7 @@ export const TIPS: readonly Tip[] = [
   },
   {
     id: "two-circle",
+    line: "C09",
     cue: "TWO CIRCLES: FAST WINS",
     how: "Both turn the same way. Keep your speed and pull: {faster}",
     isTime: ({ hasFoe }, { isMerged, own, foe }) =>
@@ -120,6 +132,7 @@ export const TIPS: readonly Tip[] = [
   },
   {
     id: "one-circle",
+    line: "C10",
     cue: "ONE CIRCLE: TIGHT WINS",
     how: "Go slow, and pull all you have: {slower}",
     isTime: ({ hasFoe, speed }, { isMerged, own, foe }) =>

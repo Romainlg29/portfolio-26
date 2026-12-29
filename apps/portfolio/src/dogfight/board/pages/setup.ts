@@ -10,6 +10,13 @@ import { useDogfight } from "../../combat/useDogfight";
 import { MOUSE_SPEED, useControls } from "../../input/useControls";
 import type { Frequency } from "../../net/messages";
 import { type NoticeStatus, useNotices } from "../../notices/useNotices";
+import {
+  type InstructorVoice,
+  nextInstructorVoice,
+  nextPlaneVoice,
+  type PlaneVoice,
+  useAids,
+} from "../../school/useAids";
 import { useVr } from "../../vr/useVr";
 import type {
   BoardContext,
@@ -32,7 +39,7 @@ const NOTICE_LINES: Readonly<Partial<Record<NoticeStatus, string>>> = {
   needsHomeScreen:
     "To be told of fights, add this page to your Home Screen: Share, Add to Home Screen.",
   blocked: "Your browser blocks notifications.",
-  failed: "Notifications did not turn on. Try again in a while.",
+  failed: "Notifications did not turn on.",
 };
 
 /** On an upright phone, where a card is as large as two fingers. */
@@ -138,6 +145,46 @@ const pageKeys = (dogfight: Dogfight): readonly LiveKey[] => {
   ];
 };
 
+const PLANE_NAMES: Readonly<Record<PlaneVoice, string>> = {
+  "plane-9": "Woman",
+  "plane-8": "Man",
+  off: "Silent",
+};
+
+const INSTRUCTOR_NAMES: Readonly<Record<InstructorVoice, string>> = {
+  "instructor-1": "Veteran",
+  "instructor-4": "Squadron leader",
+  off: "Silent",
+};
+
+/** Who speaks in the seat. A press goes on to the next one, who says something. */
+const voiceKeys = (): readonly LiveKey[] => {
+  const { planeVoice, instructorVoice } = useAids.getState();
+  const plane = PLANE_NAMES[planeVoice];
+  const instructor = INSTRUCTOR_NAMES[instructorVoice];
+
+  if (!canSound()) return [];
+
+  return [
+    {
+      id: "plane-voice",
+      name: "Plane voice",
+      value: plane,
+      spoken: `Voice of the plane: ${plane}`,
+      isOn: planeVoice !== "off",
+      press: nextPlaneVoice,
+    },
+    {
+      id: "instructor-voice",
+      name: "Instructor voice",
+      value: instructor,
+      spoken: `Voice of the instructor: ${instructor}`,
+      isOn: instructorVoice !== "off",
+      press: nextInstructorVoice,
+    },
+  ];
+};
+
 /** Has the visitor told when somebody looks for a fight, or no more. */
 const noticeKeys = ({ notices }: Dogfight): readonly LiveKey[] => {
   const { status, frequency } = useNotices.getState();
@@ -198,6 +245,7 @@ const readWornSetup = (dogfight: Dogfight): LivePage => {
     title: `Setup, ${framesPerSecond} frames a second`,
     groups: [
       { columns: keys.length, keys },
+      { columns: 2, isSmall: true, keys: voiceKeys() },
       {
         label: "Seat",
         columns: 4,
@@ -240,6 +288,7 @@ export const readSetup: ReadPage = (context) => {
   if (isWorn) return { ...readWornSetup(dogfight), tabs };
 
   const line = NOTICE_LINES[useNotices.getState().status];
+  const lines = isLobby && line !== undefined ? [line] : [];
   const isNarrow = isCompact && !isSideways;
   const cards = (keys: readonly LiveKey[]): LiveGroup => ({
     columns: isNarrow ? NARROW_COLUMNS : keys.length,
@@ -249,7 +298,7 @@ export const readSetup: ReadPage = (context) => {
 
   return {
     title: "Setup",
-    lines: isLobby && line !== undefined ? [line] : [],
+    lines,
     tabs,
     groups: [
       cards([...pageKeys(dogfight), ...(isLobby ? noticeKeys(dogfight) : [])]),
@@ -262,6 +311,7 @@ export const readSetup: ReadPage = (context) => {
               label: `Mouse, speed ${useControls.getState().mouseSpeed.toFixed(1)}`,
             }),
       },
+      { ...cards(voiceKeys()), columns: 2 },
     ],
   };
 };

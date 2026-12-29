@@ -18,6 +18,7 @@ import type { Flier } from "@/dogfight/school/instructor/steering";
 import type { LessonRun } from "@/dogfight/school/LessonRun";
 import { School } from "@/dogfight/school/School";
 import { lessonOf } from "@/dogfight/school/syllabus";
+import type { InstructorLine } from "@/dogfight/voices/lines";
 
 const module = new WebAssembly.Module(
   readFileSync(new URL("../src/dogfight/flight/rules.wasm", import.meta.url)),
@@ -59,6 +60,8 @@ type SchoolTerms = {
   onFrame?: (day: SchoolDay) => void;
   /** Whether the instructor flies it, for as long as the pupil lets them */
   isShown?: boolean;
+  /** Hears what is said */
+  onSay?: (lines: readonly InstructorLine[]) => void;
 };
 
 /** What the page asks for, to fly a lesson or the challenge of a day. */
@@ -84,7 +87,7 @@ export const createRules = (): Rules =>
 export const flySchool = (
   flown: LessonId | number,
   pupil: Flier,
-  { mostSeconds = 300, onFrame, isShown = false }: SchoolTerms = {},
+  { mostSeconds = 300, onFrame, isShown = false, onSay }: SchoolTerms = {},
 ): Flown => {
   const rules = createRules();
   const { lesson, message: asked } = askFor(rules, flown);
@@ -115,6 +118,7 @@ export const flySchool = (
     line.send({ type: "leave" }),
   );
 
+  if (onSay) school.lecture.onSay(onSay);
   useDogfight.setState({ lastWish: asked });
   line.send(asked);
   line.send({ type: "ready" });
@@ -134,7 +138,7 @@ export const flySchool = (
     });
     if (run.marks.length > times.length) times.push(seconds);
   }
-  if (outcome.ended) school.end();
+  if (outcome.ended) school.end(outcome.ended.ending);
 
   return { ended: outcome.ended, seconds, run, times };
 };

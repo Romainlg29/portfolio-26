@@ -7,6 +7,7 @@ export const basics = {
         title: "Full power",
         moves: [
           {
+            line: "M01",
             cue: "LIGHT THE AFTERBURNER",
             how: "{faster}, as far as it goes",
           },
@@ -16,6 +17,7 @@ export const basics = {
         title: "Easy gates",
         moves: [
           {
+            line: "M02",
             cue: "FLY THROUGH THE RINGS",
             how: "Roll towards the ring: {roll}. Then pull: {pull}",
           },
@@ -25,6 +27,7 @@ export const basics = {
         title: "Tight gates",
         moves: [
           {
+            line: "M03",
             cue: "NOW THE SMALL ONES",
             how: "Pull early. The jet follows its nose a moment later",
           },
@@ -39,10 +42,12 @@ export const basics = {
         title: "Half a turn",
         moves: [
           {
+            line: "M04",
             cue: "ROLL ON EDGE",
             how: "{roll}, until the horizon stands upright",
           },
           {
+            line: "M05",
             cue: "PULL",
             how: "{pull}, and keep four g on until you face back",
           },
@@ -52,6 +57,7 @@ export const basics = {
         title: "Seven g",
         moves: [
           {
+            line: "M06",
             cue: "PULL HARDER",
             how: "Full power, stick all the way: {pull}",
           },
@@ -61,6 +67,7 @@ export const basics = {
         title: "Breathe",
         moves: [
           {
+            line: "M07",
             cue: "EASE OFF",
             how: "Let go of the stick. A tired pilot pulls less and less",
           },
@@ -70,6 +77,7 @@ export const basics = {
         title: "Full circle",
         moves: [
           {
+            line: "M08",
             cue: "ALL THE WAY ROUND",
             how: "Hold five to six g: fast, and you do not tire",
           },
@@ -84,18 +92,22 @@ export const basics = {
         title: "Loop",
         moves: [
           {
+            line: "M09",
             cue: "FULL POWER, PULL UP",
             how: "{faster}, wings level, then {pull}",
           },
           {
+            line: "M10",
             cue: "OVER THE TOP",
             how: "Keep pulling: {pull}. The sky comes round to the ground",
           },
           {
+            line: "M11",
             cue: "LET IT FALL THROUGH",
             how: "Go on pulling. Height turns into speed",
           },
           {
+            line: "M12",
             cue: "LEVEL OUT",
             how: "Pull until the horizon is back, then let go",
           },
@@ -105,14 +117,17 @@ export const basics = {
         title: "Immelmann",
         moves: [
           {
+            line: "M13",
             cue: "PULL UP AGAIN",
             how: "Half a loop this time: {pull}",
           },
           {
+            line: "M14",
             cue: "TO THE TOP",
             how: "Pull until you hang on your back, then stop",
           },
           {
+            line: "M15",
             cue: "ROLL UPRIGHT",
             how: "{roll}. You turned round, and you are higher",
           },
@@ -122,14 +137,17 @@ export const basics = {
         title: "Split S",
         moves: [
           {
+            line: "M16",
             cue: "ROLL ON YOUR BACK",
             how: "{roll}, half way round",
           },
           {
+            line: "M17",
             cue: "PULL DOWN",
             how: "{pull}, through the vertical. Ease the throttle",
           },
           {
+            line: "M18",
             cue: "LEVEL OUT",
             how: "Pull until the horizon is back. You gave height for speed",
           },
@@ -143,10 +161,12 @@ export const basics = {
         title: "Close in",
         moves: [
           {
+            line: "M19",
             cue: "CATCH THE DRONE",
             how: "Follow the box or its arrow. {faster}",
           },
           {
+            line: "M20",
             cue: "GET BEHIND IT",
             how: "Nose on the box. Match its speed: {slower}",
           },
@@ -156,6 +176,7 @@ export const basics = {
         title: "First hits",
         moves: [
           {
+            line: "M21",
             cue: "NOSE ON THE RING, FIRE",
             how: "The ring is where it will be. {gun}, in short bursts",
           },
@@ -165,6 +186,7 @@ export const basics = {
         title: "Splash one",
         moves: [
           {
+            line: "M22",
             cue: "FINISH IT",
             how: "Stay behind it, keep the ring on it: {gun}",
           },
@@ -174,6 +196,7 @@ export const basics = {
         title: "Splash two",
         moves: [
           {
+            line: "M23",
             cue: "ANOTHER ONE",
             how: "The next drone comes in ahead of you",
           },
@@ -187,6 +210,7 @@ export const basics = {
         title: "Checkride",
         moves: [
           {
+            line: "M24",
             cue: "BRING IT DOWN",
             how: "Hold fire until you pass each other. Then anything goes",
           },

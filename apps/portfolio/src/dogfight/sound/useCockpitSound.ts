@@ -1,11 +1,8 @@
 import { useEffect, useRef } from "react";
-import { canSound, useSound } from "@/sound/useSound";
+import { canSound } from "@/sound/useSound";
 import type { Dogfight } from "../combat/Dogfight";
-import { passedAt } from "../boot/selfTest";
-import { useDogfight } from "../combat/useDogfight";
 import { useEmbed } from "../embed/useEmbed";
-import { isInVr } from "../vr/useVr";
-import { CockpitSound } from "./CockpitSound";
+import { FlightSound } from "./FlightSound";
 
 /** As often as the ear can tell. */
 const FOLLOW_MILLISECONDS = 33;
@@ -16,7 +13,7 @@ const FOLLOW_MILLISECONDS = 33;
  * In the hangar's frame the press was in the hangar: it starts as it is shown.
  */
 export const useCockpitSound = ({ combat, boot, school }: Dogfight): void => {
-  const sound = useRef<CockpitSound | null>(null);
+  const sound = useRef<FlightSound | null>(null);
 
   useEffect(() => {
     if (!canSound()) return;
@@ -24,39 +21,19 @@ export const useCockpitSound = ({ combat, boot, school }: Dogfight): void => {
     const listening = new AbortController();
     const { signal } = listening;
     let isStarted = false;
-    let passed = 0;
     const start = async (): Promise<void> => {
       if (isStarted) return;
 
       isStarted = true;
-      const made = await CockpitSound.create();
+      const made = await FlightSound.create({ combat, boot, school });
 
       if (signal.aborted) made.dispose();
       else sound.current = made;
     };
-    const follow = (): void => {
-      const { stage, isPaused, mode } = useDogfight.getState();
-      const isStill = isPaused && mode === "training";
-
-      const isHeard =
-        useSound.getState().isOn &&
-        stage === "fight" &&
-        !isStill &&
-        // There is no seat any more to hear it from
-        !combat.isOut &&
-        (isInVr() || document.visibilityState === "visible");
-      const passedNow = boot.isTesting ? passedAt(boot.seconds) : 0;
-
-      sound.current?.follow(combat, isHeard, boot.light.share);
-      if (passedNow > passed && isHeard) sound.current?.passTest();
-      passed = passedNow;
-    };
-    const timer = setInterval(follow, FOLLOW_MILLISECONDS);
-    const stop = combat.onEvent((event) =>
-      sound.current?.strike(event, combat),
+    const timer = setInterval(
+      () => sound.current?.follow(),
+      FOLLOW_MILLISECONDS,
     );
-
-    const stopChimes = school.onChime((chime) => sound.current?.chime(chime));
     const startIfAllowed = (): void => {
       const isShown = useEmbed.getState().view === "flight";
 
@@ -70,8 +47,6 @@ export const useCockpitSound = ({ combat, boot, school }: Dogfight): void => {
     return () => {
       listening.abort();
       clearInterval(timer);
-      stop();
-      stopChimes();
       stopShown();
       sound.current?.dispose();
       sound.current = null;

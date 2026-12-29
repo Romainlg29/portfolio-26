@@ -161,16 +161,18 @@ const warningOf = (
   return view.you.isTracked ? { words: "TRACKED", isUrgent: false } : null;
 };
 
-/** Whether the display says something that will not wait. */
-export const isUrgentlyWarned = (combat: Combat): boolean => {
+/** What the display warns of just now. */
+export const readWarning = (combat: Combat): Warning | null => {
   const { view } = combat;
 
-  if (!view) return false;
-
-  const isMissileComing = threatsOf(combat, view).length > 0;
-
-  return warningOf(combat, view, isMissileComing)?.isUrgent === true;
+  return view
+    ? warningOf(combat, view, threatsOf(combat, view).length > 0)
+    : null;
 };
+
+/** Whether the display says something that will not wait. */
+export const isUrgentlyWarned = (combat: Combat): boolean =>
+  readWarning(combat)?.isUrgent === true;
 
 /**
  * Reads what the display shows of others. It is the only place that knows where

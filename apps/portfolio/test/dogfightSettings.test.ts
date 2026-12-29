@@ -57,7 +57,12 @@ describe("the settings of an account", () => {
     useAids.setState({ ghost: "off" });
     await sync.meet(welcome("signedIn"));
 
-    expect(server.get("aids")).toEqual({ ghost: "off", isCoached: true });
+    expect(server.get("aids")).toEqual({
+      ghost: "off",
+      isCoached: true,
+      planeVoice: "plane-9",
+      instructorVoice: "instructor-1",
+    });
   });
 
   it("are taken over by every other", async () => {
