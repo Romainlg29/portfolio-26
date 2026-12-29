@@ -5,8 +5,11 @@ const WORDS_SHARE = 0.9;
 const LETTER_WIDTH = 0.62;
 
 /** How many letters of a size a line has room for. */
-export const lettersAcross = ({ width, scale }: Scope, size: number): number =>
-  Math.floor((width * WORDS_SHARE) / (size * scale * LETTER_WIDTH));
+export const lettersAcross = (
+  { width, scale, itemSize }: Scope,
+  size: number,
+): number =>
+  Math.floor((width * WORDS_SHARE) / (size * scale * itemSize * LETTER_WIDTH));
 
 /** Breaks a sentence into lines that a phone has room for. */
 export const breakWords = (

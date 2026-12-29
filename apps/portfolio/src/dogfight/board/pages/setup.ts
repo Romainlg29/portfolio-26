@@ -18,6 +18,9 @@ import {
   type PlaneVoice,
   useAids,
 } from "../../school/useAids";
+import { useEmbed } from "../../embed/useEmbed";
+import { isPlain, putBack } from "../../hud/arrange/changeDisplay";
+import { startArranging } from "../../hud/arrange/useArranging";
 import { canPoint } from "../../input/canPoint";
 import { useVr } from "../../vr/useVr";
 import type { BoardContext, LiveKey, ReadPage } from "../liveBoard";
@@ -257,6 +260,33 @@ const seatKeys = (): readonly LiveKey[] => [
   seatKey("lower", "Lower", "seatLower"),
 ];
 
+/** It is laid out on the picture of a flight, which the hangar has none of. */
+const helmetKeys = (): readonly LiveKey[] => {
+  if (useEmbed.getState().view !== "flight") return [];
+
+  return [
+    {
+      id: "arrange-helmet",
+      name: "Arrange display",
+      note: isPlain() ? "Standard" : "Your own",
+      picture: "arrange",
+      spoken: "Arrange the helmet's display",
+      press: startArranging,
+    },
+    {
+      id: "reset-helmet",
+      name: "Reset display",
+      note: "Where it all was",
+      picture: "reset",
+      spoken: "Put the helmet's display back as it was made",
+      press: () => putBack(null),
+    },
+  ];
+};
+
+const IN_FLIGHT =
+  "Start a flight and pause it: the helmet's display is arranged there.";
+
 type Part = { name: string; keys: readonly LiveKey[]; lines?: string[] };
 
 const readParts = ({
@@ -265,6 +295,7 @@ const readParts = ({
 }: BoardContext): Readonly<Record<SetupPart, Part>> => {
   const isLobby = useDogfight.getState().stage === "lobby";
   const hasNotices = isLobby && !isWorn;
+  const helmet = helmetKeys();
   const line = NOTICE_LINES[useNotices.getState().status];
 
   return {
@@ -282,6 +313,11 @@ const readParts = ({
     view: isWorn
       ? { name: "Seat", keys: seatKeys() }
       : { name: "Look", keys: lookKeys() },
+    helmet: {
+      name: "Helmet",
+      keys: helmet,
+      lines: helmet.length === 0 ? [IN_FLIGHT] : [],
+    },
   };
 };
 
@@ -289,6 +325,7 @@ const PARTS = [
   "general",
   "sound",
   "view",
+  "helmet",
 ] as const satisfies readonly SetupPart[];
 
 /** The notice that the ground's pictures come with. */
@@ -318,7 +355,9 @@ export const readSetup: ReadPage = (context) => {
     title: titleOf(open, context),
     lines,
     tabs: [
-      ...PARTS.filter((part) => parts[part].keys.length > 0).map((part) => ({
+      ...PARTS.filter(
+        (part) => part === "helmet" || parts[part].keys.length > 0,
+      ).map((part) => ({
         id: `setup-${part}`,
         name: parts[part].name,
         isOn: part === open,

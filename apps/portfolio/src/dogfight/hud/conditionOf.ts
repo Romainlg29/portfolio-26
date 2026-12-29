@@ -116,8 +116,11 @@ export const conditionOf = (
   rightEngine: engineOf(airframe, damage, RIGHT),
 });
 
+/** What of a view tells how the visitor's jet is. */
+export type HurtJet = { you: Pick<View["you"], "airframe" | "damage"> };
+
 /** The visitor's own, by the last word of the server. */
-export const conditionAboard = ({ you }: Pick<View, "you">): JetCondition =>
+export const conditionAboard = ({ you }: HurtJet): JetCondition =>
   conditionOf(you.airframe, you.damage);
 
 /** Whether there is a fire that the pilot can put out. */

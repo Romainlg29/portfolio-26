@@ -4,6 +4,7 @@ import { isInPage } from "@/deck/protocol";
 import { useLook, wornPaint } from "@/deck/useLook";
 import { useRecords } from "@/deck/useRecords";
 import { useLoadout } from "@/jet/hardpoints";
+import { stopArranging, useArranging } from "../hud/arrange/useArranging";
 import type { Rules } from "../flight/Rules";
 import { Controller } from "../input/Controller";
 import { Keyboard } from "../input/Keyboard";
@@ -271,18 +272,25 @@ export class Dogfight {
   protected _act(action: Action, turn: Turn): void {
     const { stage, isPaused } = useDogfight.getState();
 
-    if (stage !== "fight") return;
-    if (action !== "openMenu") {
-      // What was held is let go of behind a menu too
-      if (isPaused && turn !== "end") return;
-      if (turn !== "press" && isHoldAction(action)) {
-        if (isSeatKey(action)) holdSeatKey(action, turn === "begin");
-        else this.combat.hold(action, turn === "begin");
-      } else if (isSeatKey(action)) pressSeatKey(action);
-      else this.combat.act(action);
-    } else if (
-      performance.now() - this._mouseLostAt >
-      SAME_PRESS_MILLISECONDS
+    if (action === "openMenu") this._switchMenu();
+    if (action === "openMenu" || stage !== "fight") return;
+    // What was held is let go of behind a menu too
+    if (isPaused && turn !== "end") return;
+    if (turn !== "press" && isHoldAction(action)) {
+      if (isSeatKey(action)) holdSeatKey(action, turn === "begin");
+      else this.combat.hold(action, turn === "begin");
+    } else if (isSeatKey(action)) pressSeatKey(action);
+    else this.combat.act(action);
+  }
+
+  /** Opens the menu over a fight, or shuts it, or goes back to it. */
+  protected _switchMenu(): void {
+    const { stage, isPaused } = useDogfight.getState();
+
+    if (useArranging.getState().isOn) stopArranging();
+    else if (
+      stage === "fight" &&
+      performance.now() - this._mouseLostAt > SAME_PRESS_MILLISECONDS
     ) {
       useDogfight.setState({ isPaused: !isPaused });
     }

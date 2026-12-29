@@ -1,5 +1,4 @@
-import type { View } from "../net/messages";
-import { cautionsAboard } from "./cautions";
+import { cautionsAboard, type WarnedJet } from "./cautions";
 import { isLit } from "./isLit";
 import { columnEdge } from "./layout";
 import type { Scope } from "./Scope";
@@ -17,9 +16,11 @@ const ROW_PIXELS = 16;
  */
 export const paintCautions = (
   scope: Scope,
-  view: View,
+  view: WarnedJet,
   isCalm: boolean,
-): void => {
+): void => scope.placed("cautions", () => paintRows(scope, view, isCalm));
+
+const paintRows = (scope: Scope, view: WarnedJet, isCalm: boolean): void => {
   const x = scope.middleX + columnEdge(scope);
   const [start, step] = scope.isOverThumbs ? [32, 1] : [-42, -1];
   const cautions = cautionsAboard(view).slice(0, MOST_ROWS);

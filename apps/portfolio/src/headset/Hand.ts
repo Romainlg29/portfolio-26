@@ -108,6 +108,8 @@ export class Hand extends Group implements GrippingHand {
   /** Whether it has the stick, or the throttle: its card is for those. */
   protected _hasLever = false;
   protected _isTaking = false;
+  /** What of a panel its trigger went down on */
+  protected _taken: Item | null = null;
   /** Whether it is settled what its grip closed on */
   protected _isSettled = false;
   /** Whether that was not its own lever */
@@ -292,7 +294,12 @@ export class Hand extends Group implements GrippingHand {
     if (this.grip.lever !== null && !this.item) return;
 
     this._isTaking = true;
-    if (this.item) return;
+    if (this.item) {
+      this._taken = this.item;
+      this.item.take?.(this.raycaster);
+
+      return;
+    }
     if (this.grip.isAt && this.grip.take("trigger", this)) {
       this._feelPress();
 
@@ -312,6 +319,7 @@ export class Hand extends Group implements GrippingHand {
     if (!this._isTaking) return;
 
     this._isTaking = false;
+    this._dropItem();
     this.grip.letGo("trigger");
     this.cockpit.letGo();
     if (!cockpitInReach()) this.scene?.letGo(false);
@@ -324,6 +332,7 @@ export class Hand extends Group implements GrippingHand {
     this.grip.leave();
     this._finger.lift();
     this._isTaking = false;
+    this._dropItem();
     this.item = null;
     this._outline = null;
     this._key = null;
@@ -339,6 +348,12 @@ export class Hand extends Group implements GrippingHand {
     this.grip.leave();
     this._glove.dispose();
     this._signs.dispose();
+  }
+
+  /** What was dragged stays where it is, also when the hand is lost. */
+  protected _dropItem(): void {
+    this._taken?.letGo?.();
+    this._taken = null;
   }
 
   protected _aimRay(): void {

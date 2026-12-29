@@ -61,6 +61,8 @@ export class HeadLook {
   reading: Reading | null = null;
   /** No hand turns it: the pilot looks at something else than what is ahead */
   isHeld = false;
+  /** How far under where the head points the helmet takes a lock */
+  aimDownRadians = 0;
 
   protected _isZooming = false;
   protected readonly _angles = new Euler(0, 0, 0, "YXZ");

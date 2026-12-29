@@ -118,6 +118,13 @@ describe("the dogfight's helmet lock", () => {
     expect(sent).toEqual([{ type: "lock", look: look.toArray() }]);
     expect(look.x).toBeCloseTo(-Math.SQRT1_2);
     expect(look.y).toBeCloseTo(Math.SQRT1_2);
+
+    // The circle is put lower on the visor, and the lock goes by it
+    combat.head.aimDownRadians = quarter / 2;
+    combat.act("lock");
+    expect(sent[1]).toMatchObject({
+      look: [expect.closeTo(-1), expect.closeTo(0), expect.closeTo(0)],
+    });
   });
 
   it("reads a view from a server that has no helmet lock", () => {

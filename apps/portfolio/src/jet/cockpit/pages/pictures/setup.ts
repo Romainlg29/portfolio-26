@@ -59,3 +59,15 @@ export const seatCloser = seat(0);
 export const seatFarther = seat(Math.PI);
 export const seatHigher = seat(-Math.PI / 2);
 export const seatLower = seat(Math.PI / 2);
+
+/** What the helmet shows, and one part of it on its way elsewhere. */
+export const arrange: Draw = (painter) => {
+  line(painter, { shade: "body", thickness: 5 }, (path) => {
+    path.roundRect(-46, -34, 92, 68, 10);
+    for (const y of [-14, 0, 14]) {
+      path.moveTo(-34, y);
+      path.lineTo(-18, y);
+    }
+  });
+  arrow(painter, { x: 14, y: 0, angle: 0 });
+};

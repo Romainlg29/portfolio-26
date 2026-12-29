@@ -1,4 +1,6 @@
 import { MathUtils, type PerspectiveCamera, Vector3 } from "three";
+import { PLAIN } from "@/deck/arrangement";
+import { useLook } from "@/deck/useLook";
 import { usePower } from "@/jet/power";
 import { isCalm as askIsCalm } from "@/scene/isCalm";
 import type { HelmetBoot } from "../boot/HelmetBoot";
@@ -8,13 +10,17 @@ import { useDogfight } from "../combat/useDogfight";
 import type { View } from "../net/messages";
 import { Flicker } from "./Flicker";
 import { HoldSign } from "./HoldSign";
-import { COLUMN_ROWS, columnEdge, tapeY } from "./layout";
+import { COLUMN_ROWS, columnEdge } from "./layout";
+import { Arranger } from "./arrange/Arranger";
+import { paintArranging } from "./arrange/paintArranging";
+import { useArranging } from "./arrange/useArranging";
 import { paintBoot } from "./paintBoot";
 import { paintCautions } from "./paintCautions";
 import { paintCondition } from "./paintCondition";
 import { paintFight } from "./paintFight";
 import { paintFlight } from "./paintFlight";
 import { paintLesson, type Taught } from "./paintLesson";
+import { paintModes } from "./paintModes";
 import { paintMissileView } from "./paintMissileView";
 import { paintSpectator } from "./paintSpectator";
 import { readSituation } from "./readSituation";
@@ -41,6 +47,8 @@ const nose = new Vector3();
  * is depends on where the pilot looks, and no word lies on a cockpit screen.
  */
 export class HeadUpDisplay {
+  /** What a hand moves on it, while the pilot arranges it */
+  readonly arranger = new Arranger();
   protected readonly _combat: Combat;
   protected readonly _boot: HelmetBoot;
   protected readonly _school: Taught | null;
@@ -131,6 +139,12 @@ export class HeadUpDisplay {
     if (!scope) return;
 
     scope.begin(camera, Math.min(devicePixelRatio, MOST_PIXEL_RATIO));
+    this._arrange(scope);
+    if (useArranging.getState().isOn) {
+      paintArranging(scope);
+
+      return;
+    }
     if (useDogfight.getState().stage !== "fight" || !view) {
       this._reset();
 
@@ -187,6 +201,18 @@ export class HeadUpDisplay {
     scope.context.globalAlpha = 1;
   }
 
+  /** Lays it out as the pilot likes it: the lock goes by the circle that is seen. */
+  protected _arrange(scope: Scope): void {
+    const { display } = scope;
+    const arrangement = useLook.getState().displays[display] ?? PLAIN;
+
+    scope.arrangement = arrangement;
+    this.arranger.scope = scope;
+    this._combat.head.aimDownRadians = MathUtils.degToRad(
+      arrangement.aimDegrees,
+    );
+  }
+
   /** What the avionics and their current leave of the cameras and the light. */
   protected _feed(scope: Scope, avionics: number): void {
     setCameras(avionics > 0 && usePower.getState().isMainPowered);
@@ -226,7 +252,7 @@ export class HeadUpDisplay {
     });
     paintCautions(scope, view, isCalm);
     paintCondition(scope, view, isCalm);
-    this._paintModes(scope);
+    paintModes(scope);
   }
 
   protected _mark(id: number | null, seconds: number): void {
@@ -266,25 +292,5 @@ export class HeadUpDisplay {
         (now - this._acceleration) * (1 - Math.exp(-seconds / SMOOTHS_SECONDS));
     }
     this._speed = speed;
-  }
-
-  /** Says what the helmet adds to the eyes: the world is not as it seems. */
-  protected _paintModes(scope: Scope): void {
-    const { isSeeThrough, isNightView, isThermalView } = useHelmet.getState();
-    const modes = [
-      isSeeThrough && "DAS",
-      isNightView && "NVC",
-      isThermalView && "THERMAL",
-    ]
-      .filter(Boolean)
-      .join("  ");
-
-    if (modes === "") return;
-
-    scope.text(
-      modes,
-      { x: scope.middleX, y: tapeY(scope) + 32 * scope.scale },
-      { size: 12, align: "center" },
-    );
   }
 }

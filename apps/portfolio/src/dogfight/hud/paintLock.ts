@@ -1,7 +1,8 @@
+import { MathUtils } from "three";
 import type { LaunchRefusal, View } from "../net/messages";
 import type { Scope } from "./Scope";
 
-type You = View["you"];
+type You = Pick<View["you"], "launchRefusal" | "helmetRadians" | "lockOn">;
 
 /** What is written for each reason. A held fire is a warning of its own. */
 const REFUSALS: Readonly<Record<LaunchRefusal, string | null>> = {
@@ -30,7 +31,7 @@ export const refusalWords = (
 };
 
 /** What is locked by, for as long as the lock is worth telling. */
-export const lockWords = ({ lockOn }: You): string | null => {
+export const lockWords = ({ lockOn }: Pick<You, "lockOn">): string | null => {
   // A view that never said has none, like one that says null
   if (!lockOn) return null;
   if (lockOn.by !== "helmet" && lockOn.progress < 1) return null;
@@ -41,16 +42,20 @@ export const lockWords = ({ lockOn }: You): string | null => {
   return lockOn.progress < 1 ? `${sensor} LOCKING` : `${sensor} LOCK`;
 };
 
+/** How far under the middle of the sight the pilot has put the circle. */
+export const aimPixels = (scope: Scope): number =>
+  scope.pixelsOff(MathUtils.degToRad(scope.arrangement.aimDegrees));
+
 /**
- * Where the helmet takes a lock: round what the head is turned to. Gone once it
- * has one.
+ * Where the helmet takes a lock: round what the head is turned to, or as far under
+ * it as the pilot likes (`HeadLook.aimDownRadians`). Gone once it has one.
  */
 export const paintHelmetCircle = (scope: Scope, { you }: View): void => {
   // No circle without a radius: a server from before the lock gives none
   if (!(you.helmetRadians > 0) || you.lockOn?.by === "helmet") return;
 
   scope.ring(
-    { x: scope.middleX, y: scope.middleY },
+    { x: scope.middleX, y: scope.middleY + aimPixels(scope) },
     scope.pixelsOff(you.helmetRadians) / scope.scale,
     "dim",
   );

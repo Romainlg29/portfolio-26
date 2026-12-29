@@ -10,6 +10,9 @@ export type Item = {
   /** Said beside the hand, or null where the thing says it itself */
   name: string | null;
   press: () => void;
+  /** What is dragged is taken as the trigger goes down, and let go of with it */
+  take?: (raycaster: Raycaster) => void;
+  letGo?: () => void;
 };
 
 /** What a ray meets of a panel, and how far off. */

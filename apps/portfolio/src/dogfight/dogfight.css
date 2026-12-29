@@ -261,6 +261,36 @@ a {
   pointer-events: auto;
 }
 
+/* While the helmet's display is laid out: under it, and clear of the middle */
+.arrange-bar {
+  position: fixed;
+  z-index: 2;
+  right: 0;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  padding: 0 12px;
+  pointer-events: none;
+}
+
+.arrange-bar > p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--bright);
+  font-size: 14px;
+  text-align: center;
+  text-shadow: 0 0 4px #000;
+}
+
+.arrange-bar > .key {
+  padding: 9px 13px;
+  font-size: 14px;
+  pointer-events: auto;
+}
+
 /*
  * The last seconds, seen from outside where no screen is. The jet is low in that
  * picture, so the words are over it, on a plate that the sky cannot outshine.

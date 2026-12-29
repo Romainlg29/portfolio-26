@@ -658,6 +658,19 @@ README has the protocol.
   (`Scope.keepClear`), but for a warning that will not wait. It marks what the
   sensors have (`readSituation`) and makes up no range for a track that only its
   direction is known of.
+- The pilot lays out what goes with the head (Setup, Helmet): each item is dragged, made
+  larger or hidden, and all of it made narrower, moved down or written smaller. An item is
+  painted by `Scope.placed`, which moves and scales what is drawn, so that no painter knows of
+  it. What was moved stays where it was put, also over a cockpit screen. The warnings and the
+  hints cannot be hidden. The horizon and the marks stay in the world.
+- The lock's circle can be put under the middle of the sight. The lock is then taken there too:
+  `HeadUpDisplay` hands the angle to `HeadLook.aimDownRadians`, and `Combat` asks the
+  server for that way instead of the head's.
+- `hud/arrange` is what it is laid out with: `Arranger` for a pointer or a ray, `arrangeKeys`
+  for the keys on the page (`ArrangeBar`) and in a headset (`ArrangeDesk`). The menu is
+  shut meanwhile, and `paintArranging` writes something in every place. A headset, a
+  desktop and a phone held either way each keep a layout of their own
+  (`deck/arrangement.ts`), in `dogfight-look` with the visor's colour, and so with the account.
 - The helmet has four views (`useHelmet`), put on anew for each fight: its marks
   on tracks, seeing through the jet (the jet fades to a ghost, `ghost.ts`, the
   screens stay), a night view and a thermal one, of which only one is on at a time.

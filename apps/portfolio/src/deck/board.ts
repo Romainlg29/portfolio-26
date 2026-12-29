@@ -116,7 +116,8 @@ export type PictureName =
   | "seatCloser"
   | "seatFarther"
   | "seatHigher"
-  | "seatLower";
+  | "seatLower"
+  | "arrange";
 
 /** Something to be pressed. */
 export type BoardKey = {

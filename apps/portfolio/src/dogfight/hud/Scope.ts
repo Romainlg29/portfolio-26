@@ -1,4 +1,12 @@
 import { type PerspectiveCamera, Quaternion, Vector3 } from "three";
+import {
+  type Arrangement,
+  type Display,
+  type Item,
+  PLAIN,
+} from "@/deck/arrangement";
+import { homeOf } from "./layout";
+import { placeItem } from "./placeItem";
 
 /** The display's colours: a HUD's green, and the site's one red for harm. */
 const inks = {
@@ -64,6 +72,11 @@ const eye = new Vector3();
 const corner = new Vector3();
 const cornerSpot: Spot = { x: 0, y: 0, isAhead: false };
 
+/** What is drawn at `x` goes to `x * size + right`, and so for `y`. */
+type Shift = { size: number; right: number; down: number };
+
+const UNSHIFTED: Shift = { size: 1, right: 0, down: 0 };
+
 /** A short line, from one end to the other. */
 export type Segment = readonly [x1: number, y1: number, x2: number, y2: number];
 
@@ -74,6 +87,8 @@ export class Scope {
   height = 0;
   /** What a line and a letter grow by: a phone is held nearer */
   scale = 1;
+  /** How the pilot has laid out what goes with the head */
+  arrangement: Arrangement = PLAIN;
 
   protected readonly _isTouched = matchMedia("(pointer: coarse)").matches;
   protected readonly _visor: Visor | null;
@@ -82,6 +97,9 @@ export class Scope {
   protected readonly _screens: Box[] = [];
   protected readonly _eye = new Vector3();
   protected _boxY: number | null = null;
+  /** Of the item that is being drawn */
+  protected _shift = UNSHIFTED;
+  protected _isOverScreens = false;
 
   /** @param visor What the canvas is part of, if it is not laid out in the page */
   constructor(context: CanvasRenderingContext2D, visor: Visor | null = null) {
@@ -95,6 +113,54 @@ export class Scope {
 
   get middleY(): number {
     return this.height / 2;
+  }
+
+  /** Which of the pilot's arrangements it goes by. */
+  get display(): Display {
+    if (this._visor) return "worn";
+    if (!this._isTouched) return "desk";
+
+    return this.isOverThumbs ? "upright" : "sideways";
+  }
+
+  /**
+   * Draws an item where the pilot has put it, and not at all if they hid it. What
+   * is drawn need not know: it goes by the places that it was made for.
+   */
+  placed(item: Item, paint: () => void): void {
+    const { context, arrangement } = this;
+
+    if (arrangement.items[item]?.isHidden === true) return;
+
+    const { x, y, size, isMoved } = placeItem(item, this);
+    const home = homeOf(item, this);
+    const shift = { size, right: x - home.x * size, down: y - home.y * size };
+
+    if (size === 1 && shift.right === 0 && shift.down === 0) {
+      paint();
+
+      return;
+    }
+
+    context.save();
+    context.translate(shift.right, shift.down);
+    context.scale(size, size);
+    this._shift = shift;
+    this._isOverScreens = isMoved;
+    paint();
+    this._shift = UNSHIFTED;
+    this._isOverScreens = false;
+    context.restore();
+  }
+
+  /** How far down the picture something is that an item draws at a height. */
+  downOf(y: number): number {
+    return y * this._shift.size + this._shift.down;
+  }
+
+  /** How much larger than it was made for the item is that is being drawn. */
+  get itemSize(): number {
+    return this._shift.size;
   }
 
   /** Wipes the canvas, and takes the camera as it stands. */
@@ -159,9 +225,22 @@ export class Scope {
 
   /** Whether a screen of the cockpit is under a place of the picture. */
   isCovered(x: number, y: number): boolean {
-    return this._screens.some(
-      (box) =>
-        x >= box.left && x <= box.right && y >= box.top && y <= box.bottom,
+    return this._isOnScreen({ left: x, right: x, top: y, bottom: y });
+  }
+
+  /** The same for a box, wherever the item goes that it is part of. */
+  protected _isOnScreen({ left, right, top, bottom }: Box): boolean {
+    const { size, right: across, down } = this._shift;
+
+    return (
+      !this._isOverScreens &&
+      this._screens.some(
+        (box) =>
+          left * size + across <= box.right &&
+          right * size + across >= box.left &&
+          top * size + down <= box.bottom &&
+          bottom * size + down >= box.top,
+      )
     );
   }
 
@@ -178,30 +257,41 @@ export class Scope {
 
   /** How far down the picture is free of screens, between two sides. */
   floorUnder(left: number, right: number): number {
+    const { size, right: across, down } = this._shift;
     let floor = this.height;
 
+    if (this._isOverScreens) return Infinity;
+
     for (const box of this._screens) {
-      if (box.right < left || box.left > right || box.bottom < 0) continue;
+      if (
+        box.right < left * size + across ||
+        box.left > right * size + across ||
+        box.bottom < 0
+      ) {
+        continue;
+      }
 
       floor = Math.min(floor, box.top);
     }
 
-    return floor;
+    return (floor - down) / size;
   }
 
   /**
-   * Lifts the columns of numbers until so many rows end over the screens.
+   * Lifts the columns of numbers until so many rows end over the screens. One that
+   * the pilot has moved stays where it was put.
    * @param halfWidth From the middle to the columns' outer edges
    */
   fit(rows: number, halfWidth: number): void {
     this._boxY = null;
     if (this.isOverThumbs) return;
 
+    const { spread, text } = this.arrangement;
     const floor = this.floorUnder(
-      this.middleX - halfWidth,
-      this.middleX + halfWidth,
+      this.middleX - halfWidth * spread,
+      this.middleX + halfWidth * spread,
     );
-    const lowest = floor - (ROW_PIXELS * (rows + 0.5) + 6) * this.scale;
+    const lowest = floor - (ROW_PIXELS * (rows + 0.5) + 6) * this.scale * text;
 
     this._boxY = Math.max(
       Math.min(this.boxY, lowest),
@@ -267,9 +357,12 @@ export class Scope {
 
   /** The height of the boxes: under the mirrors, inside the canopy's frame. */
   get boxY(): number {
-    return (
-      this._boxY ?? this.middleY + (this.isOverThumbs ? 0 : this.height * 0.05)
-    );
+    return this._boxY ?? this.restingBoxY;
+  }
+
+  /** The same with no screen in the way. */
+  get restingBoxY(): number {
+    return this.middleY + (this.isOverThumbs ? 0 : this.height * 0.05);
   }
 
   /** The height of a row of numbers, counted from the boxes. */
@@ -414,13 +507,12 @@ export class Scope {
 
     if (
       !isUrgent &&
-      this._screens.some(
-        (box) =>
-          start < box.right &&
-          start + width > box.left &&
-          y - half < box.bottom &&
-          y + half > box.top,
-      )
+      this._isOnScreen({
+        left: start,
+        right: start + width,
+        top: y - half,
+        bottom: y + half,
+      })
     ) {
       return;
     }

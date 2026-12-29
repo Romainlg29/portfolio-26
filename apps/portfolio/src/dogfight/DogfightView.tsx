@@ -23,6 +23,7 @@ import { HeadUpDisplay } from "./hud/HeadUpDisplay";
 import { Menu } from "./menu/Menu";
 import { MouseHint } from "./menu/MouseHint";
 import { TouchControls } from "./menu/TouchControls";
+import { useArrangeHands } from "./menu/useArrangeHands";
 import { useHeadLook } from "./menu/useHeadLook";
 import { amountsOf } from "./scene/amounts";
 import { createDogfightRenderer } from "./scene/createDogfightRenderer";
@@ -123,10 +124,11 @@ const Jets: FC<{
 };
 
 /** What is laid over the picture: the menu itself is on a screen in it. */
-const Laid: FC<{ dogfight: Dogfight; isReady: boolean }> = ({
-  dogfight,
-  isReady,
-}) => {
+const Laid: FC<{
+  dogfight: Dogfight;
+  display: HeadUpDisplay;
+  isReady: boolean;
+}> = ({ dogfight, display, isReady }) => {
   const isFlight = useEmbed((state) => state.view === "flight");
 
   return (
@@ -138,7 +140,7 @@ const Laid: FC<{ dogfight: Dogfight; isReady: boolean }> = ({
           <MouseHint />
         </>
       )}
-      <Menu dogfight={dogfight} />
+      <Menu dogfight={dogfight} arranger={display.arranger} />
       {!isReady && <Loading />}
     </>
   );
@@ -167,7 +169,7 @@ const Pilot: FC = () => {
   const [isReady, setIsReady] = useState(false);
   const showPicture = useCallback(() => setIsReady(true), []);
   const finest = Math.min(devicePixelRatio, amountsOf(tier).maximumPixelRatio);
-  const look = useHeadLook(dogfight);
+  const look = useArrangeHands(display.arranger, useHeadLook(dogfight));
 
   useStageMark();
   useHangarLink(dogfight, isReady);
@@ -205,7 +207,7 @@ const Pilot: FC = () => {
         </Canvas>
         <canvas ref={showDisplay} className="visor" aria-hidden />
       </div>
-      <Laid dogfight={dogfight} isReady={isReady} />
+      <Laid dogfight={dogfight} display={display} isReady={isReady} />
     </>
   );
 };

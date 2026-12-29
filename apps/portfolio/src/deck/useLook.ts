@@ -1,5 +1,6 @@
 import * as z from "zod/mini";
 import { create } from "zustand";
+import { type Arrangement, type Display, savedDisplays } from "./arrangement";
 import {
   followRecords,
   RANK_NAMES,
@@ -40,6 +41,8 @@ const { catch: orElse } = z;
 const saved = z.object({
   paint: orElse(z.enum(PAINTS), "grey"),
   visor: orElse(z.enum(VISORS), "green"),
+  /** Where the helmet's display has what */
+  displays: savedDisplays,
 });
 
 type Look = z.infer<typeof saved>;
@@ -75,6 +78,23 @@ const wear = (look: Partial<Look>): void => {
     // Then only for as long as the page is open
   }
 };
+
+const withDisplay = (
+  display: Display,
+  arrangement: Arrangement,
+): Pick<Look, "displays"> => ({
+  displays: { ...useLook.getState().displays, [display]: arrangement },
+});
+
+/** Lays a display out, and keeps it so. */
+export const arrange = (display: Display, arrangement: Arrangement): void =>
+  wear(withDisplay(display, arrangement));
+
+/** The same while something is still dragged: it is kept as it is let go of. */
+export const arrangeForNow = (
+  display: Display,
+  arrangement: Arrangement,
+): void => useLook.setState(withDisplay(display, arrangement));
 
 export const hasEarned = (rank: RankId): boolean =>
   readRank().stars >= starsFor(rank);

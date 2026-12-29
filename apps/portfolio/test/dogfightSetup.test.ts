@@ -13,7 +13,7 @@ import {
 } from "@/jet/cockpit/pages/boardLayout";
 import { expectToFit } from "./expectToFit";
 
-const PARTS: readonly SetupPart[] = ["general", "sound", "view"];
+const PARTS: readonly SetupPart[] = ["general", "sound", "view", "helmet"];
 const notices = { choose: vi.fn(), turnOff: vi.fn(), turnOn: vi.fn() };
 const dogfight = { notices } as unknown as Dogfight;
 let canPoint = true;

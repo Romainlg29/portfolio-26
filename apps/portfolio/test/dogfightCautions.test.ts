@@ -204,6 +204,7 @@ const visorOf = (combat: Combat): readonly string[] => {
     middleY: 400,
     scale: 1,
     text: (word: string) => void words.push(word),
+    placed: (_item: string, paint: () => void) => paint(),
     line: ignore,
     ring: ignore,
     shape: ignore,

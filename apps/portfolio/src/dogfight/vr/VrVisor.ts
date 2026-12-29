@@ -26,6 +26,7 @@ const BRIGHTNESS = 1.6;
 /** The head-up display as a visor: it goes with the head, its marks do not. */
 export class VrVisor extends Mesh<PlaneGeometry, MeshBasicMaterial> {
   readonly face: Visor;
+  readonly sideMeters: number;
 
   /** Whether it is painted in this frame */
   readonly isDue = (): boolean => this.visible && !isTurnOfClouds();
@@ -51,6 +52,7 @@ export class VrVisor extends Mesh<PlaneGeometry, MeshBasicMaterial> {
     this.renderOrder = ORDER.visor;
     this.frustumCulled = false;
     this._texture = texture;
+    this.sideMeters = side;
     this.face = {
       context: canvas.getContext("2d")!,
       side: SIDE,
