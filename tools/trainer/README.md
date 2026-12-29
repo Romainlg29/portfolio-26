@@ -9,6 +9,7 @@ cargo run --release -- train                 # 20 million choices, from nothing
 cargo run --release -- train --resume        # as many more, from where it got to
 cargo run --release -- eval                  # the game's model against the scripted bots
 cargo run --release -- tune                  # how it had best fly beyond sight
+cargo run --release -- tune-reflexes ../../crates/combat/models/pilot.bin   # when it had best shoot
 cargo test
 ```
 
@@ -120,6 +121,10 @@ Beyond 12 km the network does not choose. The habits of the scripted bots fly th
 searches those habits by the cross-entropy method: it tries 40 sets of them, keeps the best
 eight, draws the next 40 around those, and so on. What it prints goes into `Skill::Ai` in
 `beyond.rs`.
+
+Some of what the network chooses is still gated by reflexes: the wait between two launches, how
+far to launch, when the gun fires, and how near is in sight. `tune-reflexes` searches those the
+same way, the model unchanged. What it prints goes into `Reflexes::default` in `bot/neural.rs`.
 
 ## The curves
 
