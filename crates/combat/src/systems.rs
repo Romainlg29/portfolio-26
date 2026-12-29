@@ -5,7 +5,7 @@ use crate::wind::Breeze;
 use serde::{Deserialize, Serialize};
 
 /// The switches that do not stand as a fight begins with them, a bit for each. A page
-/// sends it as a number with the other controls, by the names in `switches.ts`.
+/// sends it as a number with the other controls, by the names in `jetSwitches.ts`.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(transparent)]
 pub struct Switches(pub u32);
