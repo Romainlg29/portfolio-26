@@ -125,11 +125,13 @@ a {
 .streaming {
   position: fixed;
   z-index: 2;
-  right: 24px;
-  bottom: 88px;
+  right: 12px;
+  bottom: 72px;
   margin: 0;
-  color: var(--dim);
-  font-size: 13px;
+  padding: 6px 14px;
+  color: var(--bright);
+  background: rgb(5 6 7 / 82%);
+  font-size: 14px;
   pointer-events: none;
 }
 
@@ -142,17 +144,26 @@ a {
   left: max(12px, env(safe-area-inset-left));
 }
 
+/* Over the sides of the jet, where they stand over the corners */
+@media (max-width: 1360px) {
+  .overlay:has(.jet-sides) .streaming {
+    bottom: 128px;
+  }
+}
+
 /* Where the bars leave little of the picture, said once and gone */
 .screen-hint {
   position: fixed;
   z-index: 1;
   /* Under what is said at the top in the seat */
-  top: 48px;
+  top: 64px;
   right: max(24px, env(safe-area-inset-right));
   max-width: 220px;
   margin: 0;
-  color: var(--dim);
-  font-size: 13px;
+  padding: 6px 14px;
+  color: var(--bright);
+  background: rgb(5 6 7 / 82%);
+  font-size: 14px;
   pointer-events: none;
   animation: outline-gone 1s ease-in 8s forwards;
 }

@@ -79,9 +79,9 @@
   flex-direction: column;
   padding: 5px 10px;
   border: 1px solid #43484d;
-  color: var(--dim);
+  color: var(--body);
   background: rgb(5 6 7 / 92%);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.35;
   text-align: left;
   white-space: nowrap;
@@ -109,7 +109,7 @@
 
 .hardpoint-name strong {
   color: var(--bright);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 400;
 }
 
@@ -242,27 +242,23 @@
   color: var(--dim);
 }
 
+/* At the top, off the screens and the switches */
 .cockpit-hint {
   position: fixed;
   z-index: 1;
-  right: 24px;
-  bottom: 62px;
+  top: max(16px, env(safe-area-inset-top));
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 24px);
   margin: 0;
-  color: var(--dim);
-  font-size: 13px;
+  padding: 6px 14px;
+  color: var(--bright);
+  background: rgb(5 6 7 / 82%);
+  font-size: 14px;
+  text-align: center;
+  transform: translateX(-50%);
   pointer-events: none;
-  animation: cockpit-hint 1s ease-in 8s forwards;
-}
-
-/* On a phone: at the top, off the screens and the handle */
-@media (max-width: 800px), (max-height: 500px) {
-  .cockpit-hint {
-    top: max(16px, env(safe-area-inset-top));
-    right: 24px;
-    bottom: auto;
-    left: 24px;
-    text-align: center;
-  }
+  animation: cockpit-hint 1s ease-in 10s forwards;
 }
 
 @keyframes cockpit-hint {

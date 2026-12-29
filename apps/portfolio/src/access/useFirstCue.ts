@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { firstPicture } from "@/loading/progress";
 import { currentRoute, subscribeToRoute } from "@/router";
-import { isCalm } from "@/scene/isCalm";
 import { type OutlineName, traceOutlines, useOutlines } from "./outlined";
 
 /** From the left of the picture to its right, more or less. */
@@ -38,7 +37,7 @@ const DOINGS = ["pointerdown", "keydown", "wheel"] as const;
  */
 export const useFirstCue = (): void => {
   useEffect(() => {
-    if (isCalm() || wasSeen()) return;
+    if (wasSeen()) return;
 
     let isWanted = true;
     let pending = 0;

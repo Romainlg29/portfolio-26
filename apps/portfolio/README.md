@@ -151,8 +151,8 @@ repository's Actions.
 - A console's place can slide: `Painter.press` takes a `Slide`, which a drag
   moves, past the edge of the glass too, and the left and right arrows step.
 - The jet has five sides (`JetSide`): its nose, under its bay, and three of its
-  tail, from over the wing, abeam of the exhausts and up the nozzles. A drag or
-  an arrow key goes round them, and `stations.py` says where each is. Going
+  tail, from over the wing, abeam of the exhausts and up the nozzles. A button
+  for each is always seen beside it (`JetSides`), and `stations.py` says where each is. Going
   under the bay opens it, and leaving shuts it, unless a hand had opened it.
 - A hardpoint is marked by a point on it, named only while it is pointed at,
   focused or chosen, and has none while the jet hides it: names all at once cluttered the picture. It
@@ -342,8 +342,8 @@ The scene is the way round the site: what is pressed in it leads somewhere.
 `src/access` makes that hold for a mouse, a finger, a keyboard and a screen
 reader.
 
-- The way back, the sound and, at the desk, the text version are buttons that
-  are seen.
+- The way back, the sound, the sides of the jet and, at the desk, the text version
+  are buttons that are seen.
 - Beside them, "Fullscreen" gives the page the whole screen (`shell/fullscreen.ts`),
   as in the dogfight's setup and over a fight flown by touch. In the hangar's frame
   it is the hangar that goes fullscreen, and the fight with it. An iPhone lets no
@@ -355,8 +355,8 @@ reader.
   own for what they hold, so there the table only has the ways out.
 - While a button has the focus, its thing is outlined and named. One that stands
   for no thing, such as the text version, shows itself. The mouse, or a headset's
-  ray, gets the same outline, and a first visitor sees each drawn once (`useFirstCue`), but for who
-  asked for less motion.
+  ray, gets the same outline, and a first visitor sees each drawn once (`useFirstCue`). Who
+  asked for less motion sees them too, without the drawing.
 - A headset's browser can number the click of its ray otherwise than the press, and
   React Three Fiber then drops it. `clickAsPressed` makes the click itself there.
 - An outline is an SVG path over the canvas: it has no shader, is a hair wide at
@@ -364,8 +364,11 @@ reader.
   thing says how to find it (`placeOutline`); `OutlineTracker` puts the lines on
   it in each frame that is drawn.
 - The jet is found by a few dozen boxes round its lightest model (`BoxTarget`),
-  not by its triangles. Beside it, a drag sideways or the left and right arrows
-  go round it (`useJetTurns`).
+  not by its triangles. Beside it, its sides are a row of buttons at the bottom
+  (`JetSides`). A drag sideways or the left and right arrows go round it too
+  (`useJetTurns`), but nothing may need them: nobody finds a drag by themselves.
+- Words over the picture are bright, on a dark backing of their own as small as
+  they are: the lit floor and the switches make bare text unreadable.
 - The guarded button on the desk starts the engines, or stops them, and goes to
   the bench.
 - `/doors` answers, but nothing leads there for now. A test holds that, and that
