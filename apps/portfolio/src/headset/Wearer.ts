@@ -1,7 +1,7 @@
 import { type PerspectiveCamera, Quaternion, Vector3 } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import type { ViewName } from "@/camera/stations";
-import { seeAll } from "@/dogfight/vr/eyes";
+import { seeAll } from "./eyes";
 import { eyelids } from "./eyelids";
 import { pictureEye } from "./PictureEye";
 import { seatOffset, useSeatPlace } from "./seatPlace";

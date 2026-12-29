@@ -8,7 +8,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { OWN_METERS } from "@/dogfight/scene/sight";
 import { NightSight } from "@/dogfight/vr/NightSight";
-import { ORDER } from "@/dogfight/vr/overlay";
+import { ORDER } from "@/headset/overlay";
 
 describe("the night view in a headset", () => {
   it("is round the head, however the jet lies, and only when it is on", () => {

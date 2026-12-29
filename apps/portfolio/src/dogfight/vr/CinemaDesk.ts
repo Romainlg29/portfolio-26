@@ -16,7 +16,7 @@ import { SHOT_WORDS } from "../menu/film/filmWords";
 import { changeSpeed, goToMoment, nextShot } from "../menu/film/moments";
 import { describeLength } from "../menu/flightWords";
 import { useFlightReplay } from "../replay/useFlightReplay";
-import { OVER_ALL } from "./overlay";
+import { OVER_ALL } from "@/headset/overlay";
 
 /** What is on the screen: a flight again, a fight that is on, or how one ended. */
 type Show = "film" | "live" | "end";

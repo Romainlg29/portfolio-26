@@ -1,52 +1,26 @@
-import { useStore } from "@react-three/fiber";
-import { type FC, useEffect } from "react";
+import type { RootStore } from "@react-three/fiber";
+import { type FC, useCallback } from "react";
 import { useFloorReflection } from "@/hangar";
 import { firstPicture } from "@/loading/progress";
-import { isHeadset } from "@/quality/isHeadset";
-import { takeGrant } from "./granted";
 import { useHeadset } from "./useHeadset";
+import { useWornSession } from "./useWornSession";
 
-/** On a headset only: fetches what shows the hangar in it. */
+/** Lets a headset show the hangar. */
 export const Headset: FC = () => {
-  const store = useStore();
   const reflection = useFloorReflection();
+  const createPlace = useCallback(
+    async (store: RootStore) => {
+      const { HangarVisit } = await import("./HangarVisit");
 
-  useEffect(() => {
-    if (!isHeadset()) return;
+      // Before it the page would find its own picture black, and give up
+      await firstPicture;
 
-    const listening = new AbortController();
-    const { signal } = listening;
-    const fetchVisit = async (): Promise<void> => {
-      try {
-        const { HangarVisit } = await import("./HangarVisit");
+      return new HangarVisit(store, reflection);
+    },
+    [reflection],
+  );
 
-        // Before it the page would find its own picture black, and give up
-        await firstPicture;
-
-        if (signal.aborted) return;
-
-        const visit = new HangarVisit({ store, reflection });
-
-        signal.addEventListener("abort", () => visit.dispose());
-        useHeadset.setState({ enter: () => visit.enter() });
-
-        const session = await takeGrant();
-
-        if (session) void visit.enter(session);
-      } catch (error) {
-        // The page goes on without it
-        console.warn("VR did not load.", error);
-        useHeadset.setState({ hasFailed: true });
-      }
-    };
-
-    void fetchVisit();
-
-    return () => {
-      listening.abort();
-      useHeadset.setState({ enter: null });
-    };
-  }, [store, reflection]);
+  useWornSession(createPlace, useHeadset.setState);
 
   return null;
 };

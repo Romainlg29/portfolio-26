@@ -4,7 +4,7 @@ import { useDogfight } from "@/dogfight/combat/useDogfight";
 import { drawsByWebGL } from "@/dogfight/drawsByWebGL";
 import { useHelmet } from "@/dogfight/hud/useHelmet";
 import { FULL_THROTTLE, PilotInput } from "@/dogfight/input/PilotInput";
-import { reverseDepth, seeAll } from "@/dogfight/vr/eyes";
+import { reverseDepth, seeAll } from "@/headset/eyes";
 import { VrHands } from "@/dogfight/vr/VrHands";
 import type { View } from "@/dogfight/net/messages";
 

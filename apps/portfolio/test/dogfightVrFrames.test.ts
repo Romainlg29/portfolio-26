@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { keepWindowFrames } from "@/dogfight/vr/keepWindowFrames";
+import { keepWindowFrames } from "@/headset/keepWindowFrames";
 
 const FRAME_MILLISECONDS = 20;
 
