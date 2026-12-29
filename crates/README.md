@@ -542,6 +542,10 @@ are none, and every address below answers `noAccounts`.
   code is good once, for 5 minutes, and only if both have the same address, as somebody could else
   be talked into typing the code of a stranger. That session has shown no passkey, so it cannot
   do what needs one.
+- **A headset with a camera** can read a QR code instead (`offers.rs`), so that nobody takes it off to type. The
+  owner has it shown where they are signed in, and whoever reads it is in: there is no second question, as
+  the owner may have the headset on by then. So a passkey comes first, and the code is good once, for 2 minutes,
+  and from the same address only. The page that shows it then says what device took it.
 - **What is left to know.** A script that got into a page of the site could act as whoever is signed in,
   and take the account over if a passkey was shown and not used up yet: hence no scripts from elsewhere there but the
   site's own analytics. Who shares a network, as in a café, can still talk somebody into typing a code.
@@ -560,6 +564,9 @@ are none, and every address below answers `noAccounts`.
 | `/link/begin` `{ name }`, `/link/finish` `{ ticket }` | A code for a browser to show, and whether it is let in by now  |
 | `/link/look` `{ code }`                               | Which device shows that code                                   |
 | 🔑 `/link/approve` `{ code }`                         | Lets it in                                                     |
+| 🔑 `/offer/make`                                      | What a QR code says that lets a headset in                     |
+| `/offer/standing`, `/offer/withdraw`                  | Who has read it by now, and that nobody may any more           |
+| `/offer/take` `{ code, name }`                        | Whoever has read it is signed in                               |
 | 🔑 `/passkeys/begin`, `/passkeys/finish`              | Another passkey, ten at most                                   |
 | 🔑 `/passkeys/{id}/remove`                            | Also signs out everybody else. The last one stays              |
 | 🔑 `/recovery-codes`                                  | New ones in place of all before                                |

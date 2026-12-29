@@ -573,6 +573,44 @@ async fn a_code_from_elsewhere_lets_nobody_in() {
 }
 
 #[tokio::test]
+async fn a_headset_reads_its_way_in() {
+    let server = Server::start().await;
+    let (mut home, mut headset, mut phone) = (server.browser(), server.browser(), Phone::new());
+    home.create(&mut phone, "Falcon").await;
+
+    // Whoever finds an open phone has nothing to show to a headset
+    headset.is_refused("/offer/make", json!({}), "signedOut").await;
+    server.sql("UPDATE sessions SET confirmed_at = 0").await;
+    home.is_refused("/offer/make", json!({}), "unconfirmed").await;
+    let confirm = home.ask("/confirm/begin", json!({})).await;
+    home.ask("/confirm/finish", phone.show(&confirm)).await;
+    let offer = home.ask("/offer/make", json!({})).await;
+    home.is_refused("/offer/make", json!({}), "unconfirmed").await;
+    let taking = json!({ "code": offer["code"], "name": "Quest <b>" });
+    assert_eq!(home.ask("/offer/standing", json!({})).await["takenBy"], Value::Null);
+
+    // A picture of it is worth nothing somewhere else
+    let mut stranger = server.browser();
+    let request = stranger.request("/offer/take").header("origin", SITE);
+    let request = request.header("x-forwarded-for", "203.0.113.7").header("content-type", "application/json");
+    let (status, _) = stranger.send(request.body(taking.to_string())).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    headset.is_refused("/offer/take", json!({ "code": "A".repeat(20) }), "badCode").await;
+
+    assert_eq!(headset.ask("/offer/take", taking.clone()).await["username"], "Falcon");
+    assert_eq!(headset.play().await["pilot"]["callsign"], "Falcon");
+    assert_eq!(home.ask("/offer/standing", json!({})).await["takenBy"], "Quest");
+    server.browser().is_refused("/offer/take", taking, "badCode").await;
+    headset.is_refused("/delete", json!({}), "unconfirmed").await;
+
+    server.trust().await;
+    let offer = home.ask("/offer/make", json!({})).await;
+    home.ask("/offer/withdraw", json!({})).await;
+    server.browser().is_refused("/offer/take", json!({ "code": offer["code"] }), "badCode").await;
+    home.is_refused("/offer/standing", json!({}), "expired").await;
+}
+
+#[tokio::test]
 async fn a_username_is_plain_and_nobody_elses() {
     let server = Server::start().await;
     let (mut home, mut phone) = (server.browser(), Phone::new());

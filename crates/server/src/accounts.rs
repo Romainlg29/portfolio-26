@@ -5,6 +5,7 @@ mod api;
 mod ceremonies;
 mod cookie;
 mod links;
+mod offers;
 mod settings;
 mod store;
 mod usernames;
@@ -17,12 +18,14 @@ use crate::records::{Records, RecordsError};
 use axum::http::HeaderMap;
 use ceremonies::Ceremonies;
 use links::Links;
+use offers::Offers;
 use webauthn_rs::prelude::{Url, Webauthn, WebauthnBuilder};
 
 pub struct Accounts {
     webauthn: Webauthn,
     ceremonies: Ceremonies,
     links: Links,
+    offers: Offers,
 }
 
 impl Accounts {
@@ -49,7 +52,12 @@ impl Accounts {
             builder = builder.append_allowed_origin(origin);
         }
 
-        Ok(Self { webauthn: builder.build()?, ceremonies: Ceremonies::default(), links: Links::default() })
+        Ok(Self {
+            webauthn: builder.build()?,
+            ceremonies: Ceremonies::default(),
+            links: Links::default(),
+            offers: Offers::default(),
+        })
     }
 }
 

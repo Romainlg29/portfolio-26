@@ -1,4 +1,5 @@
 import type { FC, SubmitEvent } from "react";
+import { showOffer } from "./offer";
 import { letIn, lookAtCode, turnAway } from "./link";
 import { readField } from "./readField";
 import { useAccount } from "./useAccount";
@@ -33,7 +34,14 @@ export const CodeTyped: FC = () => {
       ) : (
         <form onSubmit={look}>
           <p className="help">
-            On the headset, open this page and choose “Show a code”.
+            A Quest 3 or 3S can read a QR code with its camera: there, choose
+            Account and “Scan a QR code”.
+          </p>
+          <button type="button" disabled={isBusy} onClick={showOffer}>
+            Show a QR code
+          </button>
+          <p className="help">
+            Or choose “Show a code” there, and type it here.
           </p>
           <label>
             Code on the headset

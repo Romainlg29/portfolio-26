@@ -24,6 +24,7 @@ import {
 } from "@/deck/useDeck";
 import { type Step, useStep } from "@/deck/useStep";
 import { readWornKeys } from "@/deck/wornKeys";
+import { useAccount } from "@/account/useAccount";
 import { readWornAccount, useWornAccount } from "@/deck/wornAccount";
 import { isWorn } from "@/headset/useHeadset";
 import type { Page } from "../tile";
@@ -83,7 +84,9 @@ const controllersBoard = (): Board | null => {
 
 /** Who one is, for the same, or null. */
 const accountBoard = (): Board | null =>
-  useWornAccount.getState().isShown && isWorn()
+  // The question for the camera may have ended VR
+  useWornAccount.getState().isShown &&
+  (isWorn() || useAccount.getState().scan !== null)
     ? { ...EMPTY, ...readWornAccount() }
     : null;
 
