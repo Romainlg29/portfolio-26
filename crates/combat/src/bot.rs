@@ -377,9 +377,7 @@ impl Bot {
         if let Some(mind) = &mut self.mind {
             mind.remember(&view);
 
-            if mind.has_learned(fight.battle())
-                && !neural::is_beyond_sight(&view, fight.battle(), mind.reflexes.near_meters)
-            {
+            if !neural::is_beyond_sight(&view, fight.battle(), mind.reflexes.near_meters) {
                 return self.fly_by_choice(&view, fight);
             }
         }

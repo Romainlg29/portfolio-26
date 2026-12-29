@@ -1,4 +1,5 @@
 import { MathUtils, type PerspectiveCamera, Vector3 } from "three";
+import { usePower } from "@/jet/power";
 import { isCalm as askIsCalm } from "@/scene/isCalm";
 import type { HelmetBoot } from "../boot/HelmetBoot";
 import type { Combat } from "../combat/Combat";
@@ -152,9 +153,13 @@ export class HeadUpDisplay {
 
     // Before a head it is round, and wider than the visor
     if (!this._worn) strain.paint(scope);
-    if (strain.isBlind) return;
+    // The helmet hangs on the jet's own current
+    if (strain.isBlind || !usePower.getState().isPowered) return;
     this._flicker.advance(seconds);
-    setCameras(systemOf(view.you.damage, "avionics") > 0);
+    setCameras(
+      systemOf(view.you.damage, "avionics") > 0 &&
+        usePower.getState().isMainPowered,
+    );
     if (!this._isCalm) {
       scope.context.globalAlpha = this._flicker.strengthOf(
         systemOf(view.you.damage, "avionics"),

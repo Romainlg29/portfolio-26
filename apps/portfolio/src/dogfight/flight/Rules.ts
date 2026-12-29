@@ -57,6 +57,7 @@ type Exports = {
   file: () => number;
   make_file: (bytes: number) => number;
   learn: () => number;
+  learn_guns: () => number;
   open_recording: () => number;
   show_frame: (frame: number, side: number) => number;
 };
@@ -85,6 +86,10 @@ export const NUMBER = {
   sky: 52,
   /** Of the fight: `fly` counts it on */
   step: 53,
+  /** Of the controls: `jetSwitches.ts` */
+  switches: 54,
+  /** Both engines, the small turbine, the gear and the ice: `SYSTEMS_NOW` */
+  systemsNow: 55,
 } as const;
 
 /** Where each thing is in the shot, as `ShotNumbers` in `crates/page`. */
@@ -100,7 +105,7 @@ const SHOT_NUMBERS = 14;
 /** The wind, and how strong its gusts are. */
 const AIR_NUMBERS = 4;
 
-const NUMBERS = 54;
+const NUMBERS = 60;
 /** In place of a seed, where no wind blows. */
 const STILL_AIR = -1;
 /** As in `crates/combat/src/ground.rs`. */
@@ -135,6 +140,8 @@ export type Controls = {
   isFiring: boolean;
   /** Whether the jet may be flown past what its wings can hold */
   isLimiterOff: boolean;
+  /** A bit for each switch that is not as a fight begins with it */
+  switches: number;
 };
 
 type Training = {
@@ -215,7 +222,8 @@ export class Rules {
   /** @hot */
   hold(controls: Readonly<Controls>): void {
     const { numbers } = this;
-    const { pitch, roll, yaw, throttle, airbrake, isLimiterOff } = controls;
+    const { pitch, roll, yaw, throttle, airbrake, isLimiterOff, switches } =
+      controls;
 
     numbers[NUMBER.controls] = pitch;
     numbers[NUMBER.controls + 1] = roll;
@@ -223,6 +231,7 @@ export class Rules {
     numbers[NUMBER.controls + 3] = throttle;
     numbers[NUMBER.controls + 4] = airbrake;
     numbers[NUMBER.isLimiterOff] = Number(isLimiterOff);
+    numbers[NUMBER.switches] = switches;
   }
 
   /** Has the jet in the numbers fly on from a step of a fight, in its air. */
@@ -437,11 +446,23 @@ export class Rules {
    * cannot fly: that bot then flies as an ace does.
    */
   learn(model: Uint8Array): boolean {
-    const at = this._exports.make_file(model.length);
-
-    new Uint8Array(this._exports.memory.buffer, at, model.length).set(model);
+    this._putFile(model);
 
     return this._exports.learn() !== 0;
+  }
+
+  /** As `learn`, for what it flies by where there are only guns. */
+  learnGuns(model: Uint8Array): boolean {
+    this._putFile(model);
+
+    return this._exports.learn_guns() !== 0;
+  }
+
+  /** Puts a file where the rules read it. */
+  private _putFile(file: Uint8Array): void {
+    const at = this._exports.make_file(file.length);
+
+    new Uint8Array(this._exports.memory.buffer, at, file.length).set(file);
   }
 
   /** Opens a recording, for `showFrame`. Returns how many frames it has. */

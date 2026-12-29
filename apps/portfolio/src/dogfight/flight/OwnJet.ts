@@ -1,4 +1,5 @@
 import { Quaternion, Vector3, Vector4 } from "three";
+import type { JetSystems } from "@/jet/cockpit/jetSwitches";
 import type { View } from "../net/messages";
 import { Correction } from "./Correction";
 import { type Controls, NUMBER, type Rules } from "./Rules";
@@ -36,6 +37,7 @@ const noControls = (): Controls => ({
   airbrake: 0,
   isFiring: false,
   isLimiterOff: false,
+  switches: 0,
 });
 
 /**
@@ -55,6 +57,13 @@ export class OwnJet {
   /** Elevons as they pitch and as they roll, split rudders, air brake */
   readonly surfaces = new Vector4();
   fuelKilograms = 0;
+  /** What the switches have come to: engines, turbine, gear and ice */
+  readonly systems: JetSystems = {
+    engines: [1, 1],
+    auxiliary: 0,
+    gear: 0,
+    ice: 0,
+  };
   /** What is left of the pilot, from 1, rested, to 0, spent by pulling hard */
   stamina = 1;
 
@@ -160,6 +169,19 @@ export class OwnJet {
     this.surfaces.fromArray(numbers, NUMBER.surfaces);
     this.fuelKilograms = numbers[NUMBER.fuelKilograms]!;
     this.stamina = numbers[NUMBER.stamina]!;
+    this._showSystems(numbers);
+  }
+
+  /** @hot */
+  protected _showSystems(numbers: Float32Array): void {
+    const { systems } = this;
+    const { systemsNow: at } = NUMBER;
+
+    systems.engines[0] = numbers[at]!;
+    systems.engines[1] = numbers[at + 1]!;
+    systems.auxiliary = numbers[at + 2]!;
+    systems.gear = numbers[at + 3]!;
+    systems.ice = numbers[at + 4]!;
   }
 
   /**
@@ -269,5 +291,9 @@ export class OwnJet {
     numbers.set(you.surfaces, NUMBER.surfaces);
     numbers[NUMBER.fuelKilograms] = you.fuelKilograms;
     numbers[NUMBER.stamina] = you.stamina;
+
+    const { engines, auxiliary, gear, ice } = you.systems;
+
+    numbers.set([...engines, auxiliary, gear, ice], NUMBER.systemsNow);
   }
 }

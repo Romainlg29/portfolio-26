@@ -144,9 +144,10 @@ const turnAuxiliary = (isOn: boolean): void => {
 
 /** One of the switches a start needs: nothing follows until a start does. */
 const setStartSwitch =
-  (next: Partial<PowerState>, message: string) => (): void => {
+  (next: Partial<PowerState>, message: string, inFlight = message) =>
+  (): void => {
     change(next);
-    tell(message);
+    tell(isOnWheels() ? message : inFlight);
   };
 
 const turnGenerator = (side: EngineSide, isOn: boolean) => (): void => {
@@ -178,6 +179,7 @@ const ACTIONS: Readonly<Record<PowerAction, () => void>> = {
   "ignition-off": setStartSwitch(
     { ignition: false },
     "Ignition off: engines will not light",
+    "Ignition off: what runs goes on, what stops stays out",
   ),
   "control-primary": setStartSwitch(
     { engineControl: true },
@@ -186,11 +188,13 @@ const ACTIONS: Readonly<Record<PowerAction, () => void>> = {
   "control-secondary": setStartSwitch(
     { engineControl: false },
     "Engine control on secondary: no start on it",
+    "Engine control on secondary: slow, and no reheat",
   ),
   "boost-on": setStartSwitch({ fuelBoost: true }, "Fuel boost automatic"),
   "boost-off": setStartSwitch(
     { fuelBoost: false },
     "Fuel boost off: no pressure to start on",
+    "Fuel boost off: no reheat, less thrust high up",
   ),
   "left-generator-on": turnGenerator("left", true),
   "left-generator-off": turnGenerator("left", false),
@@ -332,7 +336,20 @@ export const runPower = (deltaSeconds: number): boolean => {
   goOnWithSequence(deltaSeconds);
   abandonStarts();
   hearLightOff();
+  followSources(deltaSeconds);
 
+  return usePower.getState() !== before;
+};
+
+/**
+ * The same in the air. There the flight rules light the engines, and no
+ * starter needs watching.
+ */
+export const flyPower = (deltaSeconds: number): void =>
+  followSources(deltaSeconds);
+
+/** Has the generators and the small turbine come up, or run down. */
+const followSources = (deltaSeconds: number): void => {
   const { power, phases } = readStatus();
   const next = stepPower(power, phases, deltaSeconds);
 
@@ -343,8 +360,6 @@ export const runPower = (deltaSeconds: number): boolean => {
       generatorShares: next.generatorShares,
     });
   }
-
-  return usePower.getState() !== before;
 };
 
 /** Calls back when something a screen shows of the power has changed. */

@@ -19,7 +19,10 @@ import type { CockpitAim } from "@/jet/cockpit/CockpitAim";
 import { followSetup } from "@/jet/cockpit/screenSetup";
 import { FlyingCockpit } from "@/jet/cockpit/Cockpit";
 import { openScreens, takeOff } from "@/jet/cockpit/takeOff";
-import { turnEngines } from "@/jet/engines";
+import { flyEnvironment } from "@/jet/cockpit/environment/useEnvironment";
+import { flyEngines } from "@/jet/engines";
+import { FormationLights } from "@/jet/FormationLights";
+import { flyPower } from "@/jet/power";
 import { flight } from "@/jet/settings";
 import { showParts } from "@/jet/visibleParts";
 import { wornPaint } from "@/deck/useLook";
@@ -36,8 +39,12 @@ import { AT_ONCE } from "./frames";
 import { PILOT_JET } from "./ghost";
 import { SeeThrough } from "./SeeThrough";
 import { screenCorners } from "./screenCorners";
+import { SeatLamps } from "./SeatLamps";
 import { SeatSurfaces } from "./SeatSurfaces";
 import { ShownWings } from "./ShownWings";
+
+/** How often the cabin's air is worked out. */
+const AIR_SECONDS = 0.5;
 
 const SEEN_FROM_THE_SEAT = {
   isInCockpit: true,
@@ -66,6 +73,7 @@ export const PilotJet: FC<{
   const { finestJetLevel } = useQuality();
   const model = use(loadBreakableJet(finestJetLevel));
   const group = useRef<Group>(null);
+  const airSeconds = useRef(0);
   const [values] = useState(() => ({ pitch: 0, roll: 0, yaw: 0, throttle: 0 }));
 
   useLayoutEffect(
@@ -97,7 +105,13 @@ export const PilotJet: FC<{
     values.yaw = controls.yaw;
     values.throttle = controls.throttle;
     flight.set(values);
-    turnEngines(seconds);
+    flyEngines(combat.own.systems.engines, seconds);
+    flyPower(seconds);
+    airSeconds.current += seconds;
+    if (airSeconds.current >= AIR_SECONDS) {
+      flyEnvironment(airSeconds.current);
+      airSeconds.current = 0;
+    }
     if (!group.current) return;
 
     group.current.visible = !theatre.isOutside;
@@ -116,6 +130,8 @@ export const PilotJet: FC<{
         <AirframeCockpit />
         <SeatSurfaces own={combat.own} />
         <SeatView />
+        <FormationLights />
+        <SeatLamps />
         <ShownWings readAirframe={readAirframe} />
         <FlyingCockpit onReach={reach} />
         <BoardReading head={combat.head} corners={corners[0]} />

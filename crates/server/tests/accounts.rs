@@ -52,6 +52,11 @@ impl Server {
         self.lobby.records().ask(move |connection| connection.execute_batch(order)).await.unwrap();
     }
 
+    /// As if everybody who is signed in had just shown a passkey once more.
+    async fn trust(&self) {
+        self.sql("UPDATE sessions SET confirmed_at = unixepoch()").await;
+    }
+
     /// The first column of the first row, as text.
     async fn read(&self, question: &'static str) -> String {
         self.lobby
@@ -341,6 +346,14 @@ async fn other_sites_and_strangers_get_nothing() {
         assert_eq!((status, &answer["reason"]), (StatusCode::FORBIDDEN, &json!("notWelcome")), "{origin:?}");
     }
 
+    // A browser says nothing of the origin where a page reads from its own site
+    for (site, status) in [("same-origin", StatusCode::OK), ("cross-site", StatusCode::FORBIDDEN)] {
+        let request = home.client.get(format!("http://{}/v1/account", server.address));
+        let cookie = format!("__Host-session={}", home.cookie.clone().unwrap());
+        let request = request.header("sec-fetch-site", site).header("cookie", cookie);
+        assert_eq!(home.clone().send(request).await.0, status, "{site}");
+    }
+
     let mut stranger = server.browser();
     for cookie in [None, Some("0".repeat(32)), Some("' OR 1=1 --".into())] {
         stranger.cookie = cookie;
@@ -359,7 +372,8 @@ async fn an_open_computer_is_not_enough_to_take_an_account() {
     let server = Server::start().await;
     let (mut home, mut phone) = (server.browser(), Phone::new());
     home.create(&mut phone, "Falcon").await;
-    server.sql("UPDATE sessions SET confirmed_at = confirmed_at - 301").await;
+    home.is_refused("/delete", json!({}), "unconfirmed").await;
+    server.sql("UPDATE sessions SET confirmed_at = unixepoch() - 301").await;
 
     for (path, body) in [
         ("/passkeys/begin", json!({})),
@@ -376,6 +390,7 @@ async fn an_open_computer_is_not_enough_to_take_an_account() {
     home.ask("/confirm/finish", phone.show(&asked)).await;
     home.ask("/username", json!({ "username": "Heron" })).await;
     assert_eq!(home.play().await["pilot"]["callsign"], "Heron");
+    home.is_refused("/delete", json!({}), "unconfirmed").await;
 }
 
 #[tokio::test]
@@ -429,6 +444,7 @@ async fn a_code_brings_back_an_account_once() {
     assert_eq!(new.show().await.unwrap()["recoveryCodes"], 9);
     server.browser().sign_in(&mut phone).await;
 
+    server.trust().await;
     let renewed = new.ask("/recovery-codes", json!({})).await;
     assert_eq!(renewed["recoveryCodes"].as_array().unwrap().len(), 10);
     server.browser().is_refused("/recover/begin", json!({ "code": codes[1] }), "badCode").await;
@@ -440,20 +456,24 @@ async fn passkeys_come_and_go_but_for_the_last() {
     let (mut home, mut old, mut new) = (server.browser(), Phone::new(), Phone::new());
     home.create(&mut old, "Falcon").await;
     let first = home.show().await.unwrap()["passkeys"][0]["id"].clone();
+    server.trust().await;
     home.is_refused(&format!("/passkeys/{first}/remove"), json!({}), "lastPasskey").await;
     assert!(home.show().await.is_some());
 
     // Nobody touches those of others
     let (mut other, mut phone) = (server.browser(), Phone::new());
     other.create(&mut phone, "Heron").await;
+    server.trust().await;
     other.is_refused(&format!("/passkeys/{first}/remove"), json!({}), "gone").await;
 
+    server.trust().await;
     let asked = home.ask("/passkeys/begin", json!({})).await;
     assert_eq!(asked["publicKey"]["excludeCredentials"].as_array().unwrap().len(), 1);
     home.ask("/passkeys/finish", new.make(&asked)).await;
     let mut elsewhere = server.browser();
     elsewhere.sign_in(&mut old).await;
 
+    server.trust().await;
     home.ask(&format!("/passkeys/{first}/remove"), json!({})).await;
     assert!(elsewhere.show().await.is_none() && home.show().await.is_some());
     let asked = elsewhere.ask("/sign-in/begin", json!({})).await;
@@ -473,6 +493,7 @@ async fn settings_are_the_same_in_every_browser() {
     elsewhere.ask("/settings", json!({ "look": { "paint": "ocean" } })).await;
     let kept = json!({ "look": { "paint": "ocean" }, "aids": { "ghost": "off" } });
     assert_eq!(home.fetch("/settings").await.unwrap(), kept);
+    server.trust().await;
     let all = home.ask("/export", json!({})).await;
     assert_eq!(all["settings"].as_array().unwrap().len(), 2);
 
@@ -489,8 +510,66 @@ async fn settings_are_the_same_in_every_browser() {
     other.create(&mut others_phone, "Heron").await;
     assert_eq!(other.fetch("/settings").await.unwrap(), json!({}));
 
+    server.trust().await;
     home.ask("/delete", json!({})).await;
     assert_eq!(server.read("SELECT CAST(count(*) AS TEXT) FROM settings").await, "0");
+}
+
+/// What the headset is told: who it is by now, or nothing while it waits.
+async fn has_come_in(headset: &mut Browser, ticket: &Value) -> Option<String> {
+    let answer = headset.ask("/link/finish", json!({ "ticket": ticket })).await;
+
+    answer["username"].as_str().map(str::to_owned)
+}
+
+#[tokio::test]
+async fn a_headset_is_let_in_by_a_code() {
+    let server = Server::start().await;
+    let (mut home, mut headset, mut phone) = (server.browser(), server.browser(), Phone::new());
+    home.create(&mut phone, "Falcon").await;
+
+    let asked = headset.ask("/link/begin", json!({ "name": "Quest, says <b>Romain</b>" })).await;
+    let code = json!({ "code": asked["code"].as_str().unwrap().to_lowercase() });
+    assert_eq!(has_come_in(&mut headset, &asked["ticket"]).await, None);
+    assert_eq!(home.ask("/link/look", code.clone()).await["name"], "Quest");
+    assert_eq!(has_come_in(&mut headset, &asked["ticket"]).await, None, "to look is not to let in");
+
+    // Neither a stranger nor whoever finds an open computer lets anybody in
+    server.browser().is_refused("/link/approve", code.clone(), "signedOut").await;
+    home.is_refused("/link/approve", code.clone(), "unconfirmed").await;
+    let confirm = home.ask("/confirm/begin", json!({})).await;
+    home.ask("/confirm/finish", phone.show(&confirm)).await;
+    home.is_refused("/link/approve", json!({ "code": "AAAAAAAA" }), "badCode").await;
+
+    home.ask("/link/approve", code.clone()).await;
+    server.trust().await;
+    home.is_refused("/link/approve", code, "badCode").await;
+    server.sql("UPDATE sessions SET confirmed_at = 0").await;
+    assert_eq!(has_come_in(&mut headset, &asked["ticket"]).await.unwrap(), "Falcon");
+    assert_eq!(headset.play().await["pilot"]["callsign"], "Falcon");
+
+    // Once only, and never enough to take the account away
+    let ticket = json!({ "ticket": asked["ticket"] });
+    server.browser().is_refused("/link/finish", ticket, "expired").await;
+    headset.is_refused("/delete", json!({}), "unconfirmed").await;
+    headset.is_refused("/link/begin", json!({}), "signedIn").await;
+}
+
+#[tokio::test]
+async fn a_code_from_elsewhere_lets_nobody_in() {
+    let server = Server::start().await;
+    let (mut home, mut stranger, mut phone) = (server.browser(), server.browser(), Phone::new());
+    home.create(&mut phone, "Falcon").await;
+
+    let request = stranger.request("/link/begin").header("origin", SITE);
+    let request = request.header("x-forwarded-for", "203.0.113.7").header("content-type", "application/json");
+    let (_, asked) = stranger.send(request.body("{}")).await;
+    let code = json!({ "code": asked["code"] });
+
+    home.is_refused("/link/look", code.clone(), "anotherNetwork").await;
+    server.trust().await;
+    home.is_refused("/link/approve", code, "anotherNetwork").await;
+    assert_eq!(has_come_in(&mut stranger, &asked["ticket"]).await, None);
 }
 
 #[tokio::test]
@@ -513,6 +592,7 @@ async fn a_username_is_plain_and_nobody_elses() {
     other.is_refused("/create/finish", Phone::new().make(&asked), "usernameTaken").await;
 
     home.is_refused("/create/begin", json!({ "username": "Kite" }), "signedIn").await;
+    server.trust().await;
     home.is_refused("/username", json!({ "username": "her0n" }), "usernameTaken").await;
 }
 
@@ -538,12 +618,14 @@ async fn nothing_is_left_of_a_deleted_account() {
         std::fs::write(flights.join(format!("{id}.flight")), "flown").unwrap();
     }
 
+    server.trust().await;
     let all = home.ask("/export", json!({})).await;
     assert_eq!(all["account"]["username"], "Falcon");
     assert_eq!(all["flights"].as_array().unwrap().len(), 2);
     assert_eq!(all["notices"][0]["endpoint"], "https://push.example/secret");
     assert!(!all.to_string().contains("hash"));
 
+    server.trust().await;
     home.ask("/delete", json!({})).await;
     assert!(home.cookie.is_none());
 
@@ -622,7 +704,7 @@ async fn a_server_has_no_accounts_unless_it_is_told() {
     browser.is_refused("/create/begin", json!({ "username": "Falcon" }), "noAccounts").await;
     std::fs::remove_dir_all(folder).unwrap();
 
-    assert!(Accounts::new("site.example", "").is_err());
+    assert!(Accounts::new("site.example", "").is_ok());
     assert!(Accounts::new("site.example", "https://site.example,https://evil.example").is_err());
     assert!(Accounts::new("site.example", "https://site.example,https://www.site.example").is_ok());
 }

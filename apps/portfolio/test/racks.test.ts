@@ -247,6 +247,7 @@ describe("a rack in a fight", () => {
         airbrake: 0,
         isFiring: false,
         isLimiterOff: false,
+        switches: 0,
       });
     }
 

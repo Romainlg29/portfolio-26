@@ -54,6 +54,7 @@ export type PilotMessage =
       airbrake: number;
       isFiring: boolean;
       isLimiterOff: boolean;
+      switches: number;
     }
   /** The helmet lock is pressed. `look` is the head's direction in the world */
   | { type: "lock"; look?: [number, number, number] }

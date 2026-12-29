@@ -26,7 +26,7 @@ type Seen = Pick<
   | "damage"
   | "isFiring"
   | "isBayOpen"
->;
+> & { systems: Pick<View["you"]["systems"], "engines"> };
 
 type Turns = ReturnType<typeof recordedFrame.parse>["turns"];
 
@@ -39,7 +39,7 @@ const writeJet = (
   jet.velocity.fromArray(seen.velocity);
   jet.attitude.fromArray(seen.attitude);
   jet.surfaces.fromArray(seen.surfaces);
-  jet.throttle = seen.throttle;
+  jet.push(seen.throttle, seen.systems.engines);
   jet.health = seen.health;
   jet.airframe = seen.airframe;
   jet.damage = seen.damage;

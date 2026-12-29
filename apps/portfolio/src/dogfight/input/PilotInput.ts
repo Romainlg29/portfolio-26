@@ -90,6 +90,7 @@ const DETENT = 1;
 const DETENT_SECONDS = 0.25;
 const FIRST_THROTTLE = 0.9;
 const BURST_SECONDS = 0.5;
+const PEDAL_SECONDS = 0.5;
 
 const clamp = (value: number): number => Math.min(Math.max(value, -1), 1);
 
@@ -107,6 +108,7 @@ export class PilotInput {
     airbrake: 0,
     isFiring: false,
     isLimiterOff: false,
+    switches: 0,
   };
   readonly demand: Demand = {
     pitch: 0,
@@ -129,10 +131,14 @@ export class PilotInput {
   /** The master arm is off: nothing fires, whoever asks */
   isSafe = false;
   isBrakeOut = false;
+  /** Where the stick and the pedals rest, by the trim knobs */
+  readonly trim = { roll: 0, yaw: 0 };
   /** Who flies in the pilot's place: it sees what they ask for, and puts in its own */
   copilot: ((demand: Demand) => void) | null = null;
 
   protected _burstSeconds = 0;
+  protected _pedal = 0;
+  protected _pedalSeconds = 0;
   protected readonly _devices: Set<InputDevice>;
   protected _detentSeconds = 0;
 
@@ -171,9 +177,14 @@ export class PilotInput {
     for (const device of this._devices) device.read(demand, seconds);
     this.copilot?.(demand);
 
+    // Who flies in the pilot's place minds no knob of theirs
+    const trimmed = this.copilot ? 0 : 1;
+    const pedal = this._pedalSeconds > 0 ? this._pedal : 0;
+
     controls.pitch = clamp(demand.pitch);
-    controls.roll = clamp(demand.roll);
-    controls.yaw = clamp(demand.yaw);
+    controls.roll = clamp(demand.roll + this.trim.roll * trimmed);
+    controls.yaw = clamp(demand.yaw + (this.trim.yaw + pedal) * trimmed);
+    this._pedalSeconds = Math.max(this._pedalSeconds - seconds, 0);
     controls.isFiring =
       !this.isSafe && (demand.isFiring || this._burstSeconds > 0);
     this._burstSeconds = Math.max(this._burstSeconds - seconds, 0);
@@ -193,6 +204,12 @@ export class PilotInput {
     this._burstSeconds = BURST_SECONDS;
   }
 
+  /** Steps on a pedal for a moment, as a press on it does. */
+  pushPedal(yaw: number): void {
+    this._pedal = yaw;
+    this._pedalSeconds = PEDAL_SECONDS;
+  }
+
   /** Puts the lever where a hand has moved it, and leaves it there. */
   moveLever(throttle: number): void {
     this.lever.share = null;
@@ -207,6 +224,7 @@ export class PilotInput {
     this.lever.share = null;
     this.isBrakeOut = false;
     this._burstSeconds = 0;
+    this._pedalSeconds = 0;
   }
 
   dispose(): void {

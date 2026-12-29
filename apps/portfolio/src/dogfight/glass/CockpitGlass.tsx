@@ -3,6 +3,8 @@ import { useFrame } from "@react-three/fiber";
 import { type FC, use, useRef } from "react";
 import type { Group, PerspectiveCamera } from "three";
 import type { WebGPURenderer } from "three/webgpu";
+import { mistOn } from "@/jet/cockpit/environment/environmentModel";
+import { useEnvironment } from "@/jet/cockpit/environment/useEnvironment";
 import { useQuality } from "@/quality";
 import { isCalm } from "@/scene/isCalm";
 import type { CloudView } from "../clouds/cloudView";
@@ -76,7 +78,10 @@ const GlassEffects: FC<CockpitGlassProps> = ({ combat, theatre, sky }) => {
       delta * theatre.pace,
     );
     glare.follow(camera as PerspectiveCamera, shown.strength * shown.sun);
-    drops.follow(water, shown.strength, taken);
+    drops.follow(water, shown.strength, {
+      taken,
+      mist: mistOn(useEnvironment.getState().glassCelsius),
+    });
   }, AFTER_JETS);
 
   return (

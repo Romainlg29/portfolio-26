@@ -11,6 +11,9 @@ const GEAR_NUDGE_DEGREES = 9;
 type Limits = { min: number; max: number };
 
 const isCanopyOpen = (): boolean => useJetSettings.getState().isCanopyOpen;
+/** On the ground its lever is locked down, whatever a hand does. */
+const isGearDown = (): boolean =>
+  isOnWheels() || useCockpit.getState().switchedOn.has("gear");
 const isUpOrOn = ({ id }: Control): boolean =>
   useCockpit.getState().switchedOn.has(id);
 const isDown = ({ id }: Control): boolean =>
@@ -32,7 +35,7 @@ const POSES: Readonly<
     if (control.id === "gear") {
       const nudge = isDown(control) ? GEAR_NUDGE_DEGREES : 0;
 
-      return isOnWheels() ? min + nudge : max - nudge;
+      return isGearDown() ? min + nudge : max - nudge;
     }
 
     return isCanopyOpen() ? max : min;
@@ -67,7 +70,7 @@ const WORDS: Readonly<Record<ControlKind, (control: Control) => string>> = {
     return control.read?.(share) ?? `${Math.round(share * 100)} %`;
   },
   lever: ({ id }) => {
-    if (id === "gear") return isOnWheels() ? "Down" : "Up";
+    if (id === "gear") return isGearDown() ? "Down" : "Up";
 
     return isCanopyOpen() ? "Open" : "Shut";
   },

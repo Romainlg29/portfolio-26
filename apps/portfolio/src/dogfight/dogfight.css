@@ -261,36 +261,79 @@ a {
   pointer-events: auto;
 }
 
-/* The last seconds, seen from outside where no screen is */
+/*
+ * The last seconds, seen from outside where no screen is. The jet is low in that
+ * picture, so the words are over it, on a plate that the sky cannot outshine.
+ */
 .ending {
   position: fixed;
   z-index: 2;
-  right: 0;
-  bottom: 0;
-  left: 0;
+  inset: 0;
   display: flex;
-  gap: 16px 32px;
-  align-items: flex-end;
+  flex-direction: column;
+  align-items: center;
   justify-content: space-between;
-  padding: 96px max(32px, env(safe-area-inset-right))
-    max(28px, env(safe-area-inset-bottom)) max(32px, env(safe-area-inset-left));
-  background: linear-gradient(transparent, rgb(5 6 7 / 90%) 75%);
+  padding: max(32px, env(safe-area-inset-top))
+    max(20px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom))
+    max(20px, env(safe-area-inset-left));
+  pointer-events: none;
 }
 
 .ending p {
   margin: 0;
-  color: var(--bright);
+  padding: 18px 40px 20px;
+  border-top: 3px solid var(--bright);
+  background: var(--screen);
+  text-align: center;
+  animation: ending-in 0.4s ease-out;
 }
 
 .ending strong {
   display: block;
-  font-size: clamp(2.25rem, 6vw, 4rem);
+  color: var(--bright);
+  font-size: clamp(2.25rem, 5vw, 3.5rem);
   font-weight: 400;
-  line-height: 1.15;
+  line-height: 1.2;
+}
+
+.ending[data-score="lost"] p {
+  border-color: var(--threat);
 }
 
 .ending[data-score="lost"] strong {
   color: var(--threat);
+}
+
+.ending .key {
+  align-self: flex-end;
+  pointer-events: auto;
+}
+
+@media (max-height: 480px) {
+  .ending {
+    padding-top: max(12px, env(safe-area-inset-top));
+  }
+
+  .ending p {
+    padding: 8px 28px 10px;
+  }
+
+  .ending strong {
+    font-size: 1.75rem;
+  }
+}
+
+@keyframes ending-in {
+  from {
+    opacity: 0;
+    translate: 0 -12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ending p {
+    animation: none;
+  }
 }
 
 /* A clip of a replay: how far it is, then the video itself */

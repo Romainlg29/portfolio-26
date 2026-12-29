@@ -48,6 +48,7 @@ const holding = (isFiring = true): Controls => ({
   airbrake: 0,
   isFiring,
   isLimiterOff: false,
+  switches: 0,
 });
 
 const steer = (combat: Combat, controls = holding()): Controls => {

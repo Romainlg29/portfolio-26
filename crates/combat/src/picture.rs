@@ -135,6 +135,11 @@ impl Default for Picture {
 }
 
 impl Picture {
+    /// What a pilot knows with nobody else in the air: only how the own radar does.
+    pub(crate) fn of_nobody(you: &Combatant) -> Self {
+        Self { radar: radar_of(you), ..Self::default() }
+    }
+
     /// Whether a radar follows this jet, and does not only search.
     pub fn is_tracked(&self) -> bool {
         self.radar_warnings.iter().any(|warning| warning.kind != WarningKind::Search)

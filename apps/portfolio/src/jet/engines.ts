@@ -35,6 +35,8 @@ type Engines = {
   stop: () => void;
   /** Called by what turns it, once it is at idle or at rest */
   settle: (side: EngineSide) => void;
+  /** It has stopped by itself in the air, and lights again once it can. */
+  flameOut: (side: EngineSide) => void;
 };
 
 const MOST_TELLING: readonly EnginePhase[] = [
@@ -54,6 +56,7 @@ export const isTurning = (phase: EnginePhase): boolean =>
 const STARTED = { off: "starting", stopping: "starting" } as const;
 const STOPPED = { starting: "stopping", running: "stopping" } as const;
 const SETTLED = { starting: "running", stopping: "off" } as const;
+const FLAMED_OUT = { running: "starting" } as const;
 
 /**
  * Whether the engines run. How hard is the flight's `throttle`, 0 to 1.1, which
@@ -93,6 +96,7 @@ export const useEngines = create<Engines>()((set, get) => {
       for (const side of ENGINE_SIDES) change(side, STOPPED);
     },
     settle: (side) => change(side, SETTLED),
+    flameOut: (side) => change(side, FLAMED_OUT),
   };
 });
 
@@ -188,6 +192,11 @@ const turnEngine = (side: EngineSide, deltaSeconds: number): boolean => {
   return isThere;
 };
 
+const showDials = (): void => {
+  secondsSinceDials = 0;
+  for (const listener of listeners) listener();
+};
+
 /**
  * Turns both engines by a frame. One component of the scene calls it.
  * @hot
@@ -204,6 +213,35 @@ export const turnEngines = (deltaSeconds: number): void => {
     return;
   }
 
-  secondsSinceDials = 0;
-  for (const listener of listeners) listener();
+  showDials();
+};
+
+/** Has the phase of an engine go with how fast the flight rules have it turn. */
+const followTurning = (side: EngineSide, turning: number): void => {
+  const { phases, settle, flameOut } = useEngines.getState();
+  const phase = phases[side];
+
+  if (phase === "stopping" && turning <= 0) settle(side);
+  else if (phase === "starting" && turning >= 1) settle(side);
+  else if (phase === "running" && turning < 1) flameOut(side);
+};
+
+/**
+ * The same in the air, where the flight rules say how fast each engine turns,
+ * from 0 to 1: a switch only asks. The dials are those of engines that run, and
+ * whoever shows them takes the share of each.
+ * @hot
+ */
+export const flyEngines = (
+  [left, right]: readonly [left: number, right: number],
+  deltaSeconds: number,
+): void => {
+  followTurning("left", left);
+  followTurning("right", right);
+  for (const side of ENGINE_SIDES) {
+    spools[side].step(deltaSeconds, "run", flight.values.throttle);
+  }
+  readBoth();
+  secondsSinceDials += deltaSeconds;
+  if (secondsSinceDials >= DIALS_SECONDS) showDials();
 };

@@ -4,6 +4,7 @@
 mod api;
 mod ceremonies;
 mod cookie;
+mod links;
 mod settings;
 mod store;
 mod usernames;
@@ -15,16 +16,18 @@ pub use usernames::Username;
 use crate::records::{Records, RecordsError};
 use axum::http::HeaderMap;
 use ceremonies::Ceremonies;
+use links::Links;
 use webauthn_rs::prelude::{Url, Webauthn, WebauthnBuilder};
 
 pub struct Accounts {
     webauthn: Webauthn,
     ceremonies: Ceremonies,
+    links: Links,
 }
 
 impl Accounts {
     /// `domain` is what passkeys are bound to for good, such as `romain-legall.fr`. The pages
-    /// at `origins`, with commas between them, may ask for them.
+    /// at `origins`, with commas between them, may ask for them: without any, those of the domain.
     pub fn new(domain: &str, origins: &str) -> Result<Self, Box<dyn std::error::Error>> {
         let origins = origins
             .split(',')
@@ -32,7 +35,9 @@ impl Accounts {
             .filter(|origin| !origin.is_empty())
             .map(Url::parse)
             .collect::<Result<Vec<_>, _>>()?;
-        let (first, others) = origins.split_first().ok_or("accounts need ALLOWED_ORIGINS")?;
+        let origins =
+            if origins.is_empty() { vec![Url::parse(&format!("https://{domain}"))?] } else { origins };
+        let (first, others) = origins.split_first().ok_or("accounts need an origin")?;
         let mut builder = WebauthnBuilder::new(domain, first)?.rp_name(domain);
 
         for origin in others {
@@ -44,7 +49,7 @@ impl Accounts {
             builder = builder.append_allowed_origin(origin);
         }
 
-        Ok(Self { webauthn: builder.build()?, ceremonies: Ceremonies::default() })
+        Ok(Self { webauthn: builder.build()?, ceremonies: Ceremonies::default(), links: Links::default() })
     }
 }
 

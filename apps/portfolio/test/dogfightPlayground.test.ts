@@ -34,6 +34,7 @@ const fly = (drill: Drill, seconds: number): ServerMessage[] => {
       airbrake: 0,
       isFiring: false,
       isLimiterOff: false,
+      switches: 0,
     });
   }
 

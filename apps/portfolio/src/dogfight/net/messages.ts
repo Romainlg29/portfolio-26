@@ -71,6 +71,30 @@ const damage = z._default(
   }),
 );
 
+const engineShares = z.tuple([z.number(), z.number()]);
+
+/** Only said once a switch was thrown, and never by an older server. */
+const systems = z._default(
+  z.object({
+    engines: engineShares,
+    auxiliary: z.number(),
+    gear: z.number(),
+    ice: z.number(),
+  }),
+  () => ({
+    engines: [1, 1] as [number, number],
+    auxiliary: 0,
+    gear: 0,
+    ice: 0,
+  }),
+);
+
+/** What of that others see: a jet whose engine stands still, or its gear. */
+const seenSystems = z._default(
+  z.object({ engines: engineShares, gear: z.number() }),
+  () => ({ engines: [1, 1] as [number, number], gear: 0 }),
+);
+
 /** Which sensor holds a lock: a radar is heard by the other jet, infrared not. */
 const lockSensor = z.enum(["radar", "infrared"]);
 
@@ -111,6 +135,7 @@ const ownJet = z.object({
   health: z.number(),
   airframe,
   damage,
+  systems,
   rounds: z.number(),
   /** Flares, against what goes by heat */
   decoys: z.number(),
@@ -138,6 +163,7 @@ const seenJet = z.object({
   health: z.number(),
   airframe,
   damage,
+  systems: seenSystems,
   isFiring: z.boolean(),
   isBayOpen: z.boolean(),
   wingStores: z.record(z.string(), z.string()),

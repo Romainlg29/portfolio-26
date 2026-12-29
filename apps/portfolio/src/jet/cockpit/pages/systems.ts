@@ -12,7 +12,7 @@ import { flight, useJetSettings } from "../../settings";
 import { toggleBay, toggleCanopy } from "../actions";
 import type { Box, Page, Tile } from "../tile";
 import { environmentLines } from "../environment/environmentLines";
-import { putOutFire } from "../flyingActions";
+import { putOutFire } from "../flyingSwitches";
 import { flyingSeat, type FlyingSeat } from "../seat";
 import { readTrim } from "../trim";
 import { isOn, say, useCockpit } from "../useCockpit";
@@ -74,30 +74,37 @@ const gearTile = (box: Box): Tile => ({
     say(
       isOnWheels()
         ? "Gear locked down: weight on wheels"
-        : "Gear: up and locked in a fight",
+        : "Gear: by its lever",
     ),
 });
 
-/** The bench's engines run on by themselves: a fight says which do not. */
-const hasStopped = (engine: "leftEngine" | "rightEngine"): boolean => {
+/** The dials are of engines that run: a fight says how much each still turns. */
+const turningOf = (engine: "leftEngine" | "rightEngine"): number => {
   const seat = flyingSeat();
 
-  return (
-    seat !== null &&
-    (seat.readCondition()[engine] === "lost" || seat.readFuelKilograms() <= 0)
-  );
+  if (!seat) return 1;
+  if (seat.readCondition()[engine] === "lost") return 0;
+  if (seat.readFuelKilograms() <= 0) return 0;
+
+  const [left, right] = seat.readSystems().engines;
+
+  return engine === "leftEngine" ? left : right;
 };
 
 /** How fast each fan turns, and how hot what the hotter sends out is. */
 const engineGauge = () => {
   const { left, right, exhaustKelvins } = engineReadings;
+  const turnings = [turningOf("leftEngine"), turningOf("rightEngine")] as const;
   const shares = [
-    hasStopped("leftEngine") ? 0 : left.fanShare,
-    hasStopped("rightEngine") ? 0 : right.fanShare,
+    left.fanShare * turnings[0],
+    right.fanShare * turnings[1],
   ] as const;
   const fans = shares.map((share) => Math.round(share * 100));
-  const isOff = useEngines.getState().phase === "off";
-  const celsius = Math.round(toCelsius(exhaustKelvins) / 5) * 5;
+  const isOff =
+    useEngines.getState().phase === "off" && Math.max(...turnings) <= 0.01;
+  // What stands still cools down to the air that blows through it
+  const heat = toCelsius(exhaustKelvins) * Math.max(...turnings);
+  const celsius = Math.round(heat / 5) * 5;
 
   return {
     // Its value takes nearly the whole line, once both turn
@@ -242,7 +249,9 @@ export const systemsPage: Page = {
         ["Engine master", onOrOff(isOn("engine-master"))],
         ["Roll trim", trimWords("trim-roll")],
         ["Yaw trim", trimWords("trim-yaw")],
-        ["Interlocks", isOnWheels() ? "On wheels" : "Free"],
+        isOnWheels()
+          ? ["Interlocks", "On wheels"]
+          : ["Autopilot", onOrOff(isOn("autopilot"))],
       ],
       BODY_TOP + 82,
     );

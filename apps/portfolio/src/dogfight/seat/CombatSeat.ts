@@ -9,6 +9,7 @@ import type {
   RadarMode,
   SeatAction,
 } from "@/jet/cockpit/seat";
+import type { JetSystems } from "@/jet/cockpit/jetSwitches";
 import type { Emitter, Sighting, Track } from "@/jet/sensors";
 import type { Combat } from "../combat/Combat";
 import { secondsToTurnBack } from "../combat/edge";
@@ -184,4 +185,25 @@ export class CombatSeat implements FlyingSeat {
 
     return view ? conditionAboard(view) : SOUND;
   };
+
+  readonly readSystems = (): Readonly<JetSystems> => this._combat.own.systems;
+
+  readonly throwSwitches = (thrown: number): void => {
+    this._combat.input.controls.switches = thrown;
+  };
+
+  readonly trim = (neutral: { roll: number; yaw: number }): void => {
+    Object.assign(this._combat.input.trim, neutral);
+  };
+
+  readonly pushPedal = (yaw: number): void => this._combat.input.pushPedal(yaw);
+
+  readonly holdCourse = (isHeld: boolean): void => {
+    const { autopilot, own } = this._combat;
+
+    if (isHeld) autopilot.hold(own);
+    else autopilot.letGo();
+  };
+
+  readonly readIsCourseHeld = (): boolean => this._combat.autopilot.isOn;
 }
