@@ -22,6 +22,8 @@ export type Mark = LessonProgress["marks"][number] & { title: string };
 export type RunListener = {
   /** A move is done, and another one follows */
   onMove?: () => void;
+  /** A figure went wrong, and begins again */
+  onSpoilt?: () => void;
   onGoal?: (mark: Mark) => void;
   /** All goals are flown */
   onPass?: () => void;
@@ -112,7 +114,7 @@ export class LessonRun {
     this.share = told.share;
     this.stars = told.stars ?? 0;
 
-    const isLater = told.move > this._move;
+    const before = this._move;
 
     this._move = told.move;
     if (told.marks.length > this.marks.length) {
@@ -120,7 +122,8 @@ export class LessonRun {
         this._finishGoal(mark);
       }
       this.seconds = told.seconds;
-    } else if (isLater) this._listener.onMove?.();
+    } else if (told.move > before) this._listener.onMove?.();
+    else if (told.move < before) this._listener.onSpoilt?.();
 
     if (Math.abs(told.seconds - this.seconds) > CLOCK_SLACK_SECONDS) {
       this.seconds = told.seconds;

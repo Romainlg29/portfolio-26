@@ -385,7 +385,7 @@ export class Dogfight {
     if (useDogfight.getState().stage !== "fight") return;
 
     combat.end(fallenOf(message).foe);
-    this.school.end();
+    this.school.end(message.ending);
     void this._progress.send();
     useDogfight.setState({
       isOut: false,
