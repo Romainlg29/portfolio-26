@@ -1,5 +1,10 @@
 import type { Stage, Wish } from "@/dogfight/combat/useDogfight";
-import { type Refusal, SKIES, type Sky } from "@/dogfight/net/messages";
+import {
+  type Battle,
+  type Refusal,
+  SKIES,
+  type Sky,
+} from "@/dogfight/net/messages";
 import type { Board, Heard } from "./board";
 import { canBeShown, isLesson } from "./lessons";
 
@@ -76,8 +81,8 @@ const LESSON = "lesson-";
 /** And of one that the instructor flies. */
 const SHOWN = "shown-";
 
-/** Before what is asked for, where it is not a dogfight. */
-const BVR = "bvr-";
+/** What is not a dogfight is written before what is asked for: `bvr-ace`. */
+const NAMED_BATTLES = ["bvr", "guns"] as const satisfies readonly Battle[];
 
 /** Who asks for one of these is asked for its sky as well. */
 export type WishUnderSky = Extract<Wish, { sky?: Sky }>;
@@ -122,7 +127,9 @@ const writeFight = (wish: PlainWish): string => {
 
   const word = wish.type === "train" ? wish.skill : wish.type;
 
-  return wish.battle === "bvr" ? `${BVR}${word}` : word;
+  const battle = NAMED_BATTLES.find((name) => name === wish.battle);
+
+  return battle ? `${battle}-${word}` : word;
 };
 
 const readLesson = (word: string): PlainWish | null => {
@@ -171,14 +178,16 @@ export const readWish = (word: string | null): Wish | null => {
 };
 
 const readFight = (word: string): Wish | null => {
-  if (!word.startsWith(BVR)) return readDogfight(word);
+  const battle = NAMED_BATTLES.find((name) => word.startsWith(`${name}-`));
 
-  const wish = readDogfight(word.slice(BVR.length));
+  if (battle === undefined) return readDogfight(word);
+
+  const wish = readDogfight(word.slice(battle.length + 1));
 
   // The playground is always a dogfight, and a lesson what it is
   if (!wish || wish.type === "playground" || wish.type === "lesson") {
     return null;
   }
 
-  return { ...wish, battle: "bvr" };
+  return { ...wish, battle };
 };

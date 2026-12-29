@@ -109,7 +109,10 @@ const PRESSES: readonly Press[] = [
 const ARMS = ["gun", "aam_long_range", "aam_short_range"] as const;
 
 export type VrHandsOptions = {
-  combat: Pick<Combat, "input" | "act" | "onEvent" | "isGunFiring" | "view">;
+  combat: Pick<
+    Combat,
+    "input" | "act" | "onEvent" | "isGunFiring" | "isGunsOnly" | "view"
+  >;
   onCenter: () => void;
   onMenu: () => void;
   /** Has a replay wait, or go on */
@@ -328,6 +331,9 @@ export class VrHands implements InputDevice {
   /** The gun, the missile led by radar, and the one led by heat, in turn. */
   protected _chooseNextArm(): void {
     const { combat } = this._options;
+
+    if (combat.isGunsOnly) return;
+
     const weapon = combat.view?.you.weapon ?? "aam_short_range";
     const chosen = combat.input.trigger === "gun" ? "gun" : weapon;
     const next = ARMS[(ARMS.indexOf(chosen) + 1) % ARMS.length]!;

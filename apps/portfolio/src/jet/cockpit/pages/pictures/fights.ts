@@ -130,3 +130,21 @@ export const bvr: Draw = (painter) => {
   jet(painter, { x: -62, y: 0, length: 30, degrees: 90, shade: "bright" });
   jet(painter, { x: 66, y: 0, length: 22, degrees: -90, shade: "threat" });
 };
+
+/** Close behind the other one, whose jet flies into the rounds. */
+export const guns: Draw = (painter) => {
+  const mark = { x: 34, y: -16 };
+
+  for (const [x, y] of [
+    [-44, 22],
+    [-38, 28],
+  ] as const) {
+    line(painter, { shade: "body", thickness: 2, dashes: [9, 7] }, (path) => {
+      path.moveTo(x, y);
+      path.lineTo(mark.x - 6, mark.y + 4);
+    });
+  }
+  painter.ring(mark, 25, "bright");
+  jet(painter, { ...mark, length: 34, degrees: 80, shade: "threat" });
+  jet(painter, { x: -54, y: 32, length: 40, degrees: 62, shade: "bright" });
+};

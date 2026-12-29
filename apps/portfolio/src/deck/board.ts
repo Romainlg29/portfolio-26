@@ -19,6 +19,7 @@ export type PictureName =
   | "ai"
   | "dogfight"
   | "bvr"
+  | "guns"
   | "day"
   | "night"
   | "storm"

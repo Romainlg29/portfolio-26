@@ -667,12 +667,15 @@ README has the protocol.
   to the seat. The jet is flown on meanwhile, the head stays as it was, and what
   would kill the pilot is still written. `MissileCamera` knows only of something
   that flies, so replays can use it. A headset has `MissilePicture` instead.
-- There are two battles, chosen on the menu (`fightSteps`) for ranked fights,
+- There are three battles, chosen on the menu (`fightSteps`) for ranked fights,
   invitations and training alike. A dogfight begins within sight, in an arena of
   12 km, with fire held until the jets have passed each other. BVR, beyond visual
   range, begins 80 km apart in one of 60 km, with radar and long range missiles,
   and anybody may fire from the start. Who joins by a code gets the host's
   battle, and the playground is a dogfight. The arena's size comes with `matched`.
+- Guns only is the third: a dogfight that begins 6 km apart, in clean jets, whatever was
+  hung on in the hangar. The visor and the thumbs then have nothing of missiles, locks,
+  flares or chaff (`Combat.isGunsOnly`).
 - The jet answers at once. `OwnJet` flies it by the server's own rules, compiled
   from `crates/page`, and each view from the server puts it right: what was held
   since is flown again from there. The two agree to the last bit, so a slow line

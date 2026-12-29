@@ -18,7 +18,7 @@ import { MoreDrawer } from "./MoreDrawer";
 import { nearestKey } from "./nearestKey";
 import { TouchLever } from "./TouchLever";
 import { TouchStick } from "./TouchStick";
-import { useTouchKeysReader } from "./useTouchKeys";
+import { useTouchKeys, useTouchKeysReader } from "./useTouchKeys";
 
 type TouchProps = { dogfight: Dogfight };
 
@@ -45,9 +45,21 @@ const passOn = ({ currentTarget, nativeEvent }: PointerEvent): void => {
 
 const stopMenu = (event: MouseEvent): void => event.preventDefault();
 
+/** What launches a missile, and what draws one off. */
+const MissileKeys: FC<TouchProps> = ({ dogfight }) => (
+  <>
+    <ChaffKey dogfight={dogfight} />
+    <LockKey dogfight={dogfight} />
+    <FlaresKey dogfight={dogfight} />
+    <MissileKey dogfight={dogfight} />
+  </>
+);
+
 /** Stick, throttle and buttons under the thumbs, for a screen that is touched. */
 const Controls: FC<TouchProps> = ({ dogfight }) => {
   useTouchKeysReader(dogfight);
+
+  const hasMissiles = useTouchKeys(({ isGunsOnly }) => !isGunsOnly);
 
   return (
     <div className="touch" onContextMenu={stopMenu}>
@@ -56,14 +68,11 @@ const Controls: FC<TouchProps> = ({ dogfight }) => {
       <div className="touch-keys">
         {/* A thumb between two keys presses nothing of the cockpit's */}
         <span className="touch-plate" onPointerDown={passOn} />
-        <ChaffKey dogfight={dogfight} />
+        {hasMissiles ? <MissileKeys dogfight={dogfight} /> : null}
         <FireKey dogfight={dogfight} />
         <WatchKey dogfight={dogfight} />
         <TargetKey dogfight={dogfight} />
         <LookKey dogfight={dogfight} />
-        <LockKey dogfight={dogfight} />
-        <FlaresKey dogfight={dogfight} />
-        <MissileKey dogfight={dogfight} />
         <GunKey dogfight={dogfight} />
       </div>
       <MoreDrawer dogfight={dogfight} />

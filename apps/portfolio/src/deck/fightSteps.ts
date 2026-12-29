@@ -160,6 +160,14 @@ const battleKeys = (opponent: Opponent): readonly BoardKey[] => {
         picture: "bvr",
       },
     ),
+    nextKey(
+      { ...wish, battle: "guns" },
+      {
+        name: "Guns only",
+        note: "No missiles",
+        picture: "guns",
+      },
+    ),
   ];
 };
 

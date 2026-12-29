@@ -377,8 +377,7 @@ impl Bot {
         if let Some(mind) = &mut self.mind {
             mind.remember(&view);
 
-            // No network has learned to fight with guns only yet: the ace's hands do better
-            if fight.battle() != Battle::Guns
+            if mind.has_learned(fight.battle())
                 && !neural::is_beyond_sight(&view, fight.battle(), mind.reflexes.near_meters)
             {
                 return self.fly_by_choice(&view, fight);

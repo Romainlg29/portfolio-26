@@ -41,6 +41,7 @@ const createTraining = () => {
 describe("training in the page", () => {
   it.each([
     { asked: "bvr", battle: "bvr", number: 1 },
+    { asked: "guns", battle: "guns", number: 2 },
     { asked: "dogfight", battle: "dogfight", number: 0 },
     { asked: undefined, battle: "dogfight", number: 0 },
   ] as const)(

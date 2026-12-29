@@ -234,7 +234,8 @@ const NO_SENSORS: z.infer<typeof sensors> = {
 };
 
 /** From how far off a fight begins, and by which rules. */
-const battle = z.enum(["dogfight", "bvr"]);
+export const BATTLES = ["dogfight", "bvr", "guns"] as const;
+const battle = z.enum(BATTLES);
 
 /**
  * What the sky of a fight is like, in the order that the rules number them:

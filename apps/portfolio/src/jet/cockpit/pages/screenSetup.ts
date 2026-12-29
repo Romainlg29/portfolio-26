@@ -43,6 +43,7 @@ const SMALL_PAGES: Readonly<Partial<Record<SmallPageId, Small>>> = {
 const FIGHT_NAMES: Readonly<Record<FightKind, string>> = {
   dogfight: "Dogfight",
   bvr: "BVR",
+  guns: "Guns only",
 };
 
 const pageTile = (page: PageId, index: number): Tile => {
