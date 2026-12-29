@@ -10,34 +10,77 @@ const SLOW_MILLISECONDS = 19;
 const PAUSE_MILLISECONDS = 250;
 /** A coarser picture has to take at least so much off a frame. */
 const HELPS_SHARE = 0.94;
+/** Once may be by chance: frames that got late within a round make a poor mean. */
+const MOST_FAILURES = 2;
 const FIRST_PATIENCE = 8;
 
 /**
+ * Where a device begins: at the finest picture that has no more pixels than it is
+ * trusted with, until its frames tell what it can do.
+ * @param finest Device pixels a CSS pixel of the finest picture
+ * @param trusted The same, of the first one
+ */
+export const firstPlaceOf = (finest: number, trusted: number): number => {
+  const place = SCALES.findIndex((scale) => finest * scale <= trusted);
+
+  return place < 0 ? SCALES.length - 1 : place;
+};
+
+/**
  * How finely to draw for the frames to keep up. It draws coarser while they are
- * late, and tries a finer picture again after a while, less and less often.
+ * late, and tries a finer picture after a while, less and less often: also one
+ * finer than the first, so a quick phone's gets as sharp as a computer's.
  * Where a coarser one makes nothing faster, as on a phone that saves its
  * battery at 30 frames a second, the picture stays sharp.
  */
 export class PictureScale {
-  protected _place = 0;
+  protected readonly _first: number;
+  protected readonly _coarsest: number;
+  protected _place: number;
   protected _frames = -FRAMES_TO_SETTLE;
   protected _milliseconds = 0;
   /** The mean frame before it was made coarser, or null when it was not */
   protected _before: number | null = null;
-  protected _isOfNoUse = false;
+  /** How many times a coarser one was no help */
+  protected _failures = 0;
   protected _smoothRounds = 0;
   protected _patience = FIRST_PATIENCE;
+
+  /**
+   * @param first Its place at first, 0 for the finest: see `firstPlaceOf`
+   * @param coarsest The last place that it may come to
+   */
+  constructor(first = 0, coarsest: number = SCALES.length - 1) {
+    this._first = first;
+    this._coarsest = Math.max(first, coarsest);
+    this._place = first;
+  }
 
   get scale(): number {
     return SCALES[this._place]!;
   }
 
+  /** Whether coarser ones make nothing faster here. */
+  protected get _isOfNoUse(): boolean {
+    return this._failures >= MOST_FAILURES;
+  }
+
+  /** Whether it is finer than at first, and can be coarser again. */
+  get isRaised(): boolean {
+    return this._place < this._first && !this._isOfNoUse;
+  }
+
+  get isLowered(): boolean {
+    return this._place > this._first;
+  }
+
   /**
    * Takes in how long a frame took.
+   * @param canCoarsen Whether late frames are for it to mend, and not for others
    * @returns Whether the scale is another one now
    * @hot
    */
-  add(milliseconds: number): boolean {
+  add(milliseconds: number, canCoarsen = true): boolean {
     if (this._isOfNoUse || milliseconds > PAUSE_MILLISECONDS) return false;
 
     this._frames += 1;
@@ -51,19 +94,23 @@ export class PictureScale {
     this._frames = 0;
     this._milliseconds = 0;
 
-    return this._judge(mean);
+    return this._judge(mean, canCoarsen);
   }
 
-  protected _judge(mean: number): boolean {
+  protected _judge(mean: number, canCoarsen: boolean): boolean {
     const before = this._before;
 
     this._before = null;
     if (before !== null && mean > before * HELPS_SHARE) {
-      this._isOfNoUse = true;
+      this._failures += 1;
 
       return this._moveTo(this._place - 1);
     }
-    if (mean > SLOW_MILLISECONDS) return this._coarsen(mean);
+    if (mean > SLOW_MILLISECONDS) {
+      this._smoothRounds = 0;
+
+      return canCoarsen && this._coarsen(mean);
+    }
 
     this._smoothRounds += 1;
     if (this._place === 0 || this._smoothRounds < this._patience) return false;
@@ -74,8 +121,7 @@ export class PictureScale {
   }
 
   protected _coarsen(mean: number): boolean {
-    this._smoothRounds = 0;
-    if (this._place === SCALES.length - 1) return false;
+    if (this._place === this._coarsest) return false;
 
     this._before = mean;
 

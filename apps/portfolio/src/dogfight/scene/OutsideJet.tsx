@@ -49,6 +49,7 @@ import { loadStoreShapes } from "./storeShapes";
 import { ShownWings } from "./ShownWings";
 import { testDepth } from "./testDepth";
 import { useHeat } from "./useHeat";
+import { hasExtra } from "./useExtras";
 import { WingVapour } from "./WingVapour";
 
 const OPEN = { ...SHUT, isBayOpen: true };
@@ -143,9 +144,11 @@ const FlightControls: FC<Throttles> = ({ throttles }) => (
   </>
 );
 
-/** The vapour is that of both wings, and would hang where one is gone. */
-const hasWings = (airframe: Parts): boolean =>
-  !isLost(airframe, "leftWing") && !isLost(airframe, "rightWing");
+/** The vapour is that of both wings, and would hang where one is gone. @hot */
+const hasVapour = (airframe: Parts): boolean =>
+  hasExtra("wingVapour") &&
+  !isLost(airframe, "leftWing") &&
+  !isLost(airframe, "rightWing");
 
 /**
  * They are drawn beside the jet, and go by a clock of their own.
@@ -196,7 +199,7 @@ export const OutsideJet: FC<OutsideJetProps> = ({ theatre, who }) => {
     current.visible = isShown;
     if (flames.current) testDepth(flames.current.mesh);
     showEffect(flames.current, isShown, pace);
-    showEffect(vapour.current, isShown && hasWings(jet.airframe), pace);
+    showEffect(vapour.current, isShown && hasVapour(jet.airframe), pace);
     current.position.subVectors(jet.position, shown.own.position);
     current.quaternion.copy(jet.attitude);
     writeFlight(flight, jet);

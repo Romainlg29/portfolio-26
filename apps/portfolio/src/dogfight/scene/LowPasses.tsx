@@ -9,6 +9,7 @@ import { amountsOf } from "./amounts";
 import { AT_ONCE } from "./frames";
 import type { Particles } from "./Particles";
 import { SeaSkimming } from "./SeaSkimming";
+import { hasExtra } from "./useExtras";
 
 type LowPassesProps = {
   theatre: Theatre;
@@ -38,6 +39,7 @@ export const LowPasses: FC<LowPassesProps> = ({
   useFrame(() => {
     if (!drawsSmoke()) return;
 
+    sea.hasSpray = hasExtra("spray");
     sea.follow(theatre.shown, theatre.passedSeconds, !theatre.isOutside);
   }, AT_ONCE);
 

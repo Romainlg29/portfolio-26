@@ -25,7 +25,6 @@ import { MouseHint } from "./menu/MouseHint";
 import { TouchControls } from "./menu/TouchControls";
 import { useArrangeHands } from "./menu/useArrangeHands";
 import { useHeadLook } from "./menu/useHeadLook";
-import { amountsOf } from "./scene/amounts";
 import { createDogfightRenderer } from "./scene/createDogfightRenderer";
 import { Theatre } from "./replay/Theatre";
 import { ClipCapture } from "./scene/ClipCapture";
@@ -33,7 +32,12 @@ import { FarJets } from "./scene/FarJets";
 import { FlightPaths } from "./scene/FlightPaths";
 import { GhostJet } from "./scene/GhostJet";
 import { HeatGlints } from "./scene/HeatGlints";
-import { KeepsUp } from "./scene/KeepsUp";
+import {
+  firstRatioOf,
+  KeepsUp,
+  type Sharpness,
+  sharpnessOf,
+} from "./scene/KeepsUp";
 import { LooseParts } from "./scene/LooseParts";
 import { NearVolumesScope } from "./scene/NearVolumesScope";
 import { OutsideJet } from "./scene/OutsideJet";
@@ -66,12 +70,12 @@ const Minders: FC<{
   dogfight: Dogfight;
   theatre: Theatre;
   display: HeadUpDisplay;
-  finest: number;
-}> = ({ dogfight, theatre, display, finest }) => (
+  sharpness: Sharpness;
+}> = ({ dogfight, theatre, display, sharpness }) => (
   <>
     <SeatMinder dogfight={dogfight} />
     <ClipCapture dogfight={dogfight} theatre={theatre} />
-    <KeepsUp finest={finest} />
+    <KeepsUp {...sharpness} />
     <FightStats dogfight={dogfight} />
     <Headset dogfight={dogfight} display={display} />
   </>
@@ -168,7 +172,7 @@ const Pilot: FC = () => {
   );
   const [isReady, setIsReady] = useState(false);
   const showPicture = useCallback(() => setIsReady(true), []);
-  const finest = Math.min(devicePixelRatio, amountsOf(tier).maximumPixelRatio);
+  const sharpness = sharpnessOf(tier);
   const look = useArrangeHands(display.arranger, useHeadLook(dogfight));
 
   useStageMark();
@@ -180,7 +184,7 @@ const Pilot: FC = () => {
         <Canvas
           aria-hidden
           renderer={renderer}
-          dpr={finest}
+          dpr={firstRatioOf(sharpness)}
           camera={CAMERA}
           onCreated={prepare}
         >
@@ -200,7 +204,7 @@ const Pilot: FC = () => {
                 dogfight={dogfight}
                 theatre={theatre}
                 display={display}
-                finest={finest}
+                sharpness={sharpness}
               />
             )}
           </Suspense>

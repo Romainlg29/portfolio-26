@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { leaderboardAddress } from "@/dogfight/net/fetchLeaderboard";
-import { PictureScale } from "@/dogfight/scene/PictureScale";
+import { PictureScale } from "@/quality/PictureScale";
 import { FightTally } from "@/dogfight/stats/FightTally";
 
 /** Draws for some seconds on a device that needs so long for each scale. */

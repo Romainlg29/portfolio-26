@@ -1,6 +1,7 @@
 import { advance, type RootStore } from "@react-three/fiber";
 import type { PerspectiveCamera } from "three";
 import type { WebGPURenderer } from "three/webgpu";
+import { isBatteryLow, watchBattery } from "@/quality/battery";
 import { record } from "@/stats/record";
 import { type Saving, Savings } from "./Savings";
 import { PICTURE_SHARE, setPace } from "./session";
@@ -152,7 +153,12 @@ export class WornSession {
     this._store.getState().xr.disconnect();
     renderer.xr.setReferenceSpaceType("local");
     renderer.xr.setFramebufferScaleFactor(PICTURE_SHARE);
-    this._savings = new Savings(session, this._place.saveBy(renderer));
+    this._savings = new Savings(
+      session,
+      this._place.saveBy(renderer),
+      isBatteryLow,
+    );
+    watchBattery();
     await renderer.setAnimationLoop(this._draw);
     await renderer.xr.setSession(session);
     renderer.xr.enabled = true;

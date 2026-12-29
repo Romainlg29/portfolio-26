@@ -37,7 +37,7 @@ const fly = (hurt: Hurt, frames = 60, inFull: Who = "jet3"): Puff[] => {
   const particles = new SeenParticles(8);
   const effects = new Effects(particles, noBlasts, noStrikes, {
     smokeEveryMeters: SMOKE_EVERY_METERS,
-    hasWingVapour: true,
+    hasWingVapour: () => true,
   });
   const foe = createJet(hurt);
   const shown = { own: new ShownJet(), foe, missiles: new Map() };
@@ -158,7 +158,7 @@ const strike = (hit: Partial<Extract<FightEvent, { type: "hit" }>>) => {
     particles,
     noBlasts,
     { ...noStrikes, strike: strikeJet },
-    { smokeEveryMeters: SMOKE_EVERY_METERS, hasWingVapour: true },
+    { smokeEveryMeters: SMOKE_EVERY_METERS, hasWingVapour: () => true },
   );
   const own = createJet();
 
@@ -203,7 +203,7 @@ describe("a gun", () => {
     const particles = new SeenParticles(8);
     const effects = new Effects(particles, noBlasts, noStrikes, {
       smokeEveryMeters: SMOKE_EVERY_METERS,
-      hasWingVapour: true,
+      hasWingVapour: () => true,
     });
     const foe = createJet();
 

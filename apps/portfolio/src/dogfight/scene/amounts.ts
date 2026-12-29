@@ -1,6 +1,10 @@
 import type { QualityTier } from "@/quality";
 import { isHeadset } from "@/quality/isHeadset";
 import type { SeaDetail } from "./Sea";
+import { EXTRAS } from "./useExtras";
+
+/** Device pixels a CSS pixel, at most and on any device. */
+export const FINEST_PIXEL_RATIO = 2;
 
 /** What a device has the strength for. */
 export type Amounts = {
@@ -14,17 +18,14 @@ export type Amounts = {
   shadeStride: number;
   smokeEveryMeters: number;
   /**
-   * Whether `WingVapour` is drawn: worked out along the way of every look
-   * through it, it is too much for a phone, where `Effects` has particles
+   * How many of `EXTRAS` it begins with. The others come if its frames keep up, on
+   * a phone as on a computer, and all of them go where they do not
    */
-  hasWingVapour: boolean;
-  /**
-   * Whether the canopy's glass can show the sun's glare and a cloud's drops,
-   * for as long as the frames leave room for them (`Extras`)
-   */
-  hasGlassEffects: boolean;
-  /** `Contrails`, high up: none for a phone */
-  contrails: "low" | "medium" | null;
+  firstExtras: number;
+  /** How many of `EXTRAS` it can ever have */
+  mostExtras: number;
+  /** `Contrails`, high up */
+  contrails: "low" | "medium";
   /**
    * The smoke of missiles: how many trails at most, of how many puffs each, and
    * how long it stays. With too few puffs for as long as a motor burns, a trail is
@@ -44,10 +45,13 @@ export type Amounts = {
    * puffs of smoke behind each, and its tongues of flame
    */
   damage: { points: number; puffs: number; flames: number };
-  /** Of a low pass over the sea: no spray at all with 0 metres */
+  /** Of a low pass over the sea */
   skimming: { wakePieces: number; sprayEveryMeters: number };
-  /** Device pixels a CSS pixel: the sea and the clouds fill all of them */
-  maximumPixelRatio: number;
+  /**
+   * Device pixels a CSS pixel at first: the sea and the clouds fill all of them.
+   * `PictureScale` goes on from there, up to `FINEST_PIXEL_RATIO`
+   */
+  firstPixelRatio: number;
 };
 
 export const amounts: Readonly<Record<QualityTier, Amounts>> = {
@@ -58,15 +62,15 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     buildingMeters: 8000,
     shadeStride: 1,
     smokeEveryMeters: 8,
-    hasWingVapour: true,
-    hasGlassEffects: true,
+    firstExtras: 3,
+    mostExtras: EXTRAS.length,
     contrails: "medium",
     missileSmoke: { missiles: 8, puffs: 4096, seconds: 30 },
     flares: { flares: 96, puffs: 512 },
     gun: "high",
     damage: { points: 6, puffs: 160, flames: 12 },
     skimming: { wakePieces: 384, sprayEveryMeters: 3 },
-    maximumPixelRatio: 2,
+    firstPixelRatio: 2,
   },
   medium: {
     particles: 2560,
@@ -75,15 +79,15 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     buildingMeters: 5000,
     shadeStride: 2,
     smokeEveryMeters: 11,
-    hasWingVapour: false,
-    hasGlassEffects: false,
+    firstExtras: 2,
+    mostExtras: EXTRAS.length,
     contrails: "low",
     missileSmoke: { missiles: 6, puffs: 3072, seconds: 20 },
     flares: { flares: 48, puffs: 512 },
     gun: "medium",
     damage: { points: 4, puffs: 100, flames: 9 },
     skimming: { wakePieces: 256, sprayEveryMeters: 6 },
-    maximumPixelRatio: 1.5,
+    firstPixelRatio: 1.5,
   },
   low: {
     particles: 1536,
@@ -92,15 +96,15 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     buildingMeters: 3000,
     shadeStride: 2,
     smokeEveryMeters: 15,
-    hasWingVapour: false,
-    hasGlassEffects: false,
-    contrails: null,
-    missileSmoke: { missiles: 4, puffs: 2048, seconds: 8 },
+    firstExtras: 0,
+    mostExtras: EXTRAS.length,
+    contrails: "low",
+    missileSmoke: { missiles: 4, puffs: 3072, seconds: 20 },
     flares: { flares: 24, puffs: 512 },
     gun: "low",
     damage: { points: 4, puffs: 60, flames: 6 },
-    skimming: { wakePieces: 160, sprayEveryMeters: 0 },
-    maximumPixelRatio: 1.25,
+    skimming: { wakePieces: 160, sprayEveryMeters: 6 },
+    firstPixelRatio: 1.25,
   },
 };
 
@@ -116,7 +120,11 @@ const HEADSET: Amounts = {
   buildingMeters: 5000,
   shadeStride: 1,
   smokeEveryMeters: 11,
-  contrails: "low",
+  // aeronautic's vapour and the canopy's glass read how far off the picture is, and
+  // in VR there is no telling: they would be over the cockpit
+  firstExtras: 2,
+  mostExtras: 2,
+  missileSmoke: { missiles: 4, puffs: 2048, seconds: 8 },
   skimming: amounts.medium.skimming,
 };
 

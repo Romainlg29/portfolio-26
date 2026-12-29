@@ -7,13 +7,14 @@ import { mistOn } from "@/jet/cockpit/environment/environmentModel";
 import { useEnvironment } from "@/jet/cockpit/environment/useEnvironment";
 import { useQuality } from "@/quality";
 import { isCalm } from "@/scene/isCalm";
+import { isClearViewAsked } from "@/scene/isClearViewAsked";
 import type { CloudView } from "../clouds/cloudView";
 import type { Combat } from "../combat/Combat";
 import type { Theatre } from "../replay/Theatre";
-import { amounts } from "../scene/amounts";
+import { amountsOf } from "../scene/amounts";
 import { loadBreakableJet } from "../scene/breakableJet";
 import { AFTER_JETS } from "../scene/frames";
-import { hasExtras } from "../scene/useExtras";
+import { canHaveExtra, hasExtra } from "../scene/useExtras";
 import { depthInDeck, rainAt, stormOver } from "../sky/airOf";
 import { isInVr } from "../vr/useVr";
 import { CanopyWater } from "./CanopyWater";
@@ -47,7 +48,11 @@ const GlassEffects: FC<CockpitGlassProps> = ({ combat, theatre, sky }) => {
     const { current: shown } = now;
     const { probe } = sky;
     const { attitude, position, velocity } = combat.own;
-    const isWanted = hasExtras() && !theatre.isOutside && !isInVr();
+    const isWanted =
+      hasExtra("glass") &&
+      !isClearViewAsked() &&
+      !theatre.isOutside &&
+      !isInVr();
     const step = delta / FADES_SECONDS;
 
     shown.strength = Math.min(
@@ -93,7 +98,10 @@ const GlassEffects: FC<CockpitGlassProps> = ({ combat, theatre, sky }) => {
 
 /**
  * What the canopy's glass shows of the sun and of the clouds, while `Extras` has
- * room for it. Without it nothing here is drawn, nor are the clouds asked.
+ * room for it, and nobody asked for more contrast. Without it nothing here is drawn,
+ * nor are the clouds asked.
  */
 export const CockpitGlass: FC<CockpitGlassProps> = (props) =>
-  amounts[useQuality().tier].hasGlassEffects && <GlassEffects {...props} />;
+  canHaveExtra("glass", amountsOf(useQuality().tier)) && (
+    <GlassEffects {...props} />
+  );
