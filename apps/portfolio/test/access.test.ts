@@ -1,7 +1,6 @@
 import { BoxGeometry, Mesh, Object3D, Raycaster, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { BoxTarget } from "@/access/BoxTarget";
-import { beaconsAt, spotOf } from "@/access/beaconSpots";
 import { bracketPath } from "@/access/brackets";
 import { JET_SIDES, sideAfter, turnOfDrag } from "@/access/jetTurns";
 import { type AccessKey, isUnder, keysAt, wayBack } from "@/access/keys";
@@ -38,7 +37,7 @@ describe("the hidden buttons", () => {
   });
 
   it("offer beside the jet its seat, as its sides are seen", () => {
-    expect(labelsAt("/jet")).toEqual(["Sit in the cockpit", "Text version"]);
+    expect(labelsAt("/jet")).toEqual(["Cockpit", "Text version"]);
   });
 
   it("lead to every place but the doors, and to those from none", () => {
@@ -112,38 +111,6 @@ describe("what is outlined", () => {
     expect(path.match(/M/g)).toHaveLength(4);
     expect([Math.min(...across), Math.max(...across)]).toEqual([94, 306]);
     expect([Math.min(...down), Math.max(...down)]).toEqual([94, 206]);
-  });
-});
-
-describe("the lights on what can be pressed", () => {
-  it("are only on what a press answers at that place", () => {
-    for (const { path, station } of [matchRoute("/"), matchRoute("/jet")]) {
-      const answers = keysAt(matchRoute(path)).map(({ outline }) => outline);
-      const lights = beaconsAt(station, "front");
-
-      expect(lights.length).toBeGreaterThan(0);
-      expect(answers).toEqual(expect.arrayContaining([...lights]));
-    }
-  });
-
-  it("leave the canopy alone where the jet is before it", () => {
-    expect(beaconsAt("jet", "bay")).toEqual([]);
-    expect(beaconsAt("jet", "nozzles")).toEqual([]);
-    expect(beaconsAt("cockpit", "front")).toEqual([]);
-  });
-
-  it("are at the foot of a screen, and on top of the canopy", () => {
-    const points = [
-      new Vector3(0, 3, 0),
-      new Vector3(2, 3, 0),
-      new Vector3(2, 1, 0),
-      new Vector3(0, 1, 0),
-    ];
-    const at = (name: "projects" | "canopy", look: "panel" | "solid") =>
-      spotOf(name, { node: null, points, look }).point.toArray();
-
-    expect(at("projects", "panel")).toEqual([1, 1, 0]);
-    expect(at("canopy", "solid")).toEqual([1, 3, 0]);
   });
 });
 

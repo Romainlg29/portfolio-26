@@ -232,11 +232,11 @@
 }
 
 /* Its words would be read through the sheet over them */
-.jet-sides {
+.overlay :is(.jet-sides, .climb-in) {
   transition: opacity 200ms;
 }
 
-#hangar:has(.store-choice[open]) .jet-sides {
+#hangar:has(.store-choice[open]) :is(.jet-sides, .climb-in) {
   opacity: 0;
 }
 

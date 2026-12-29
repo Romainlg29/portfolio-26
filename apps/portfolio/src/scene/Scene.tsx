@@ -1,5 +1,5 @@
 import { type FC, Suspense } from "react";
-import { BeaconTracker, OutlineTracker } from "@/access";
+import { OutlineTracker } from "@/access";
 import { StationCamera } from "@/camera";
 import {
   AboutConsole,
@@ -47,7 +47,6 @@ export const Scene: FC<{ onReady: OnReady }> = ({ onReady }) => (
           <EngineCamera />
         </Desk>
         <OutlineTracker />
-        <BeaconTracker />
         <Ears />
         <FirstPicture onReady={onReady} />
         <VisitStats />

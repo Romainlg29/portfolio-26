@@ -48,7 +48,7 @@ const redButton: AccessKey = {
 };
 
 const climbIn: AccessKey = {
-  label: "Sit in the cockpit",
+  label: "Cockpit",
   does: "go",
   path: "/cockpit",
   outline: "canopy",
