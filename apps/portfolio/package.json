@@ -12,6 +12,7 @@
     "test": "vitest run",
     "typecheck": "node ../../node_modules/tsrs/bin/tsrs --noEmit",
     "rules": "node scripts/build-rules.ts",
+    "ghosts": "WRITE_GHOSTS=1 vitest run test/instructorTracks.test.ts -t \"flies all lessons\"",
     "rcs": "node scripts/capture-rcs.ts"
   },
   "dependencies": {

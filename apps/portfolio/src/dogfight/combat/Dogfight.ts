@@ -306,11 +306,12 @@ export class Dogfight {
     this.film.close();
     this.flights.forgetLast();
     combat.begin(message, this._loadout);
+
+    const { lastWish } = useDogfight.getState();
+
     this.school.begin(
-      flownLesson({
-        mode: message.mode,
-        lastWish: useDogfight.getState().lastWish,
-      }),
+      flownLesson({ mode: message.mode, lastWish }),
+      lastWish?.type === "lesson" && lastWish.isShown === true,
     );
     // Nobody waits for the helmet of one who only watches
     this.boot.start(message.isResumed || message.watching !== undefined);

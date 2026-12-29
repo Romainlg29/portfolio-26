@@ -314,3 +314,15 @@ export const isLesson = (word: string): word is LessonId =>
 /** The one that is taught after another, or null after the last. */
 export const lessonAfter = (id: LessonId): LessonId | null =>
   LESSON_IDS[LESSON_IDS.indexOf(id) + 1] ?? null;
+
+/** Fights are for the visitor to win: the instructor shows only how to fly. */
+const FIGHTS: ReadonlySet<LessonId> = new Set([
+  "first-checkride",
+  "second-checkride",
+  "third-checkride",
+  "guns-only",
+  "final-exam",
+]);
+
+/** Whether the instructor can show how a lesson is flown. */
+export const canBeShown = (id: LessonId): boolean => !FIGHTS.has(id);

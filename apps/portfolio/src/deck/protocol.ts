@@ -1,7 +1,7 @@
 import type { Stage, Wish } from "@/dogfight/combat/useDogfight";
 import { type Refusal, SKIES, type Sky } from "@/dogfight/net/messages";
 import type { Board, Heard } from "./board";
-import { isLesson } from "./lessons";
+import { canBeShown, isLesson } from "./lessons";
 
 /*
  * What the hangar and the dogfight in its frame say to each other. They are two
@@ -70,6 +70,8 @@ export const WORN = "worn";
 
 /** Before the name of a lesson. */
 const LESSON = "lesson-";
+/** And of one that the instructor flies. */
+const SHOWN = "shown-";
 
 /** Before what is asked for, where it is not a dogfight. */
 const BVR = "bvr-";
@@ -105,7 +107,9 @@ export const writeWish = (wish: Wish): string | null => {
 
 const writeFight = (wish: PlainWish): string => {
   if (wish.type === "playground") return wish.drill;
-  if (wish.type === "lesson") return `${LESSON}${wish.lesson}`;
+  if (wish.type === "lesson") {
+    return `${wish.isShown === true ? SHOWN : LESSON}${wish.lesson}`;
+  }
 
   const word = wish.type === "train" ? wish.skill : wish.type;
 
@@ -118,8 +122,17 @@ const readLesson = (word: string): PlainWish | null => {
   return isLesson(lesson) ? { type: "lesson", lesson } : null;
 };
 
+const readShown = (word: string): PlainWish | null => {
+  const lesson = word.slice(SHOWN.length);
+
+  return isLesson(lesson) && canBeShown(lesson)
+    ? { type: "lesson", lesson, isShown: true }
+    : null;
+};
+
 const readDogfight = (word: string): PlainWish | null => {
   if (word.startsWith(LESSON)) return readLesson(word);
+  if (word.startsWith(SHOWN)) return readShown(word);
   if (word === "queue" || word === "host") return { type: word };
   if (
     word === "rookie" ||

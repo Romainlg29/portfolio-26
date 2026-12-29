@@ -29,6 +29,7 @@ import { Theatre } from "./replay/Theatre";
 import { ClipCapture } from "./scene/ClipCapture";
 import { FarJets } from "./scene/FarJets";
 import { FlightPaths } from "./scene/FlightPaths";
+import { GhostJet } from "./scene/GhostJet";
 import { HeatGlints } from "./scene/HeatGlints";
 import { KeepsUp } from "./scene/KeepsUp";
 import { LooseParts } from "./scene/LooseParts";
@@ -111,6 +112,9 @@ const Jets: FC<{
           <FarJets theatre={theatre} />
         </Suspense>
       )}
+      <Suspense fallback={null}>
+        <GhostJet dogfight={dogfight} theatre={theatre} />
+      </Suspense>
     </>
   );
 };

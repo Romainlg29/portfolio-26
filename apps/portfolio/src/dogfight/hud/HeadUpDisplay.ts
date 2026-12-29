@@ -5,7 +5,6 @@ import type { Combat } from "../combat/Combat";
 import { systemOf } from "../combat/parts";
 import { useDogfight } from "../combat/useDogfight";
 import type { View } from "../net/messages";
-import type { School } from "../school/School";
 import { Flicker } from "./Flicker";
 import { HoldSign } from "./HoldSign";
 import { COLUMN_ROWS, columnEdge, tapeY } from "./layout";
@@ -14,7 +13,7 @@ import { paintCautions } from "./paintCautions";
 import { paintCondition } from "./paintCondition";
 import { paintFight } from "./paintFight";
 import { paintFlight } from "./paintFlight";
-import { paintLesson } from "./paintLesson";
+import { paintLesson, type Taught } from "./paintLesson";
 import { paintMissileView } from "./paintMissileView";
 import { paintSpectator } from "./paintSpectator";
 import { readSituation } from "./readSituation";
@@ -42,7 +41,7 @@ const nose = new Vector3();
 export class HeadUpDisplay {
   protected readonly _combat: Combat;
   protected readonly _boot: HelmetBoot;
-  protected readonly _school: Pick<School, "run" | "moment"> | null;
+  protected readonly _school: Taught | null;
   protected readonly _isCalm: boolean;
   protected readonly _strain = new Strain();
   protected readonly _flicker = new Flicker();
@@ -66,7 +65,7 @@ export class HeadUpDisplay {
   constructor(
     combat: Combat,
     boot: HelmetBoot,
-    school: Pick<School, "run" | "moment"> | null = null,
+    school: Taught | null = null,
     isCalm = askIsCalm(),
   ) {
     this._combat = combat;
@@ -176,7 +175,7 @@ export class HeadUpDisplay {
   protected _teach(scope: Scope): void {
     const { _school: school, _isCalm: isCalm } = this;
 
-    if (school?.run) paintLesson(scope, school.run, school.moment, isCalm);
+    if (school) paintLesson(scope, school, isCalm);
   }
 
   protected _paint(scope: Scope, view: View, seconds: number): void {

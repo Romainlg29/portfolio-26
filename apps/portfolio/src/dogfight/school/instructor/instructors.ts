@@ -1,18 +1,19 @@
 import { Vector3 } from "three";
-import type { JetAction } from "@/dogfight/input/PilotInput";
-import { bankTo, type Cockpit, type Pupil, steerTo } from "./flySchool";
+import type { LessonId } from "@/deck/lessons";
+import type { JetAction } from "../../input/PilotInput";
+import { bankTo, type Cockpit, type Flier, steerTo } from "./steering";
 
 const ahead = new Vector3();
 const UP = new Vector3(0, 1, 0);
 
-export const level: Pupil = (cockpit) => {
+export const level: Flier = (cockpit) => {
   const { velocity } = cockpit.combat.own;
 
   bankTo(cockpit, 0);
   cockpit.demand.pitch -= velocity.y / 150;
 };
 
-export const flyGates: Pupil = (cockpit) => {
+const flyGates: Flier = (cockpit) => {
   const { combat, run, demand } = cockpit;
   const gate = run.course?.next;
 
@@ -33,7 +34,7 @@ const turnAt = (cockpit: Cockpit, load: number): void => {
   cockpit.demand.pitch += wanted / 9 + (wanted - own.loadFactor) * 0.1;
 };
 
-export const turnHard: Pupil = (cockpit) => {
+const turnHard: Flier = (cockpit) => {
   const { cue } = cockpit.run.move ?? { cue: "" };
 
   cockpit.demand.lever = 1;
@@ -42,7 +43,7 @@ export const turnHard: Pupil = (cockpit) => {
   else turnAt(cockpit, cue === "PULL HARDER" ? 8.5 : 5.6);
 };
 
-export const flyFigures: Pupil = (cockpit) => {
+const flyFigures: Flier = (cockpit) => {
   const { demand, run, combat } = cockpit;
   const cue = run.move?.cue ?? "";
 
@@ -54,7 +55,7 @@ export const flyFigures: Pupil = (cockpit) => {
 };
 
 /** Flies at the other jet and shoots at where it will be. */
-export const shoot: Pupil = (cockpit) => {
+const shoot: Flier = (cockpit) => {
   const { combat, demand } = cockpit;
   const { foe, own, view } = combat;
 
@@ -112,7 +113,7 @@ const holdOff = (cockpit: Cockpit, degrees: number): void => {
 
 /** Turns one way and then the other, and keeps to about a speed. */
 const weave =
-  (load: number, speed: number): Pupil =>
+  (load: number, speed: number): Flier =>
   (cockpit) => {
     const { combat, demand, run } = cockpit;
 
@@ -120,11 +121,11 @@ const weave =
     turnAt(cockpit, run.seconds % 6 < 3 ? load : -load);
   };
 
-const chase: Pupil = (cockpit) => steerTo(cockpit, cockpit.combat.toFoe, 6);
+const chase: Flier = (cockpit) => steerTo(cockpit, cockpit.combat.toFoe, 6);
 
 /** Flies towards the other jet, but so much higher or lower. */
 const chaseBeside =
-  (climb: number): Pupil =>
+  (climb: number): Flier =>
   (cockpit) =>
     steerTo(
       cockpit,
@@ -132,7 +133,7 @@ const chaseBeside =
       5,
     );
 
-const dodgeHeat: Pupil = (cockpit) => {
+const dodgeHeat: Flier = (cockpit) => {
   const { combat, demand, moment } = cockpit;
 
   // No flare shines beside a reheat
@@ -142,12 +143,12 @@ const dodgeHeat: Pupil = (cockpit) => {
   if (moment.missileMeters < 3500) press(cockpit, "releaseDecoy");
 };
 
-const dodgeRadar: Pupil = (cockpit) => {
+const dodgeRadar: Flier = (cockpit) => {
   holdOff(cockpit, 90);
   if (cockpit.moment.missileMeters < 3500) press(cockpit, "releaseChaff");
 };
 
-const lockBehind: Pupil = (cockpit) => {
+const lockBehind: Flier = (cockpit) => {
   const { combat, demand } = cockpit;
 
   demand.lever = combat.own.velocity.length() > 200 ? -0.5 : 0.6;
@@ -156,13 +157,13 @@ const lockBehind: Pupil = (cockpit) => {
   else if (combat.view?.you.lockOn?.by !== "helmet") press(cockpit, "lock");
 };
 
-const launch: Pupil = (cockpit) => {
+const launch: Flier = (cockpit) => {
   if (cockpit.run.id === "flares") chase(cockpit);
   else level(cockpit);
   press(cockpit, "launch");
 };
 
-const waitForLaunch: Pupil = (cockpit) => {
+const waitForLaunch: Flier = (cockpit) => {
   if (cockpit.run.id === "notch") {
     holdOff(cockpit, 90);
 
@@ -173,17 +174,17 @@ const waitForLaunch: Pupil = (cockpit) => {
   level(cockpit);
 };
 
-const pullUpright: Pupil = ({ demand }) => {
+const pullUpright: Flier = ({ demand }) => {
   demand.lever = 0;
   demand.pitch = 1;
 };
 
 /** Only the air can bring it back, until it is fast enough. */
-const waitForAir: Pupil = (cockpit) => {
+const waitForAir: Flier = (cockpit) => {
   if (cockpit.combat.own.velocity.length() > 100) level(cockpit);
 };
 
-const goLow: Pupil = (cockpit) => {
+const goLow: Flier = (cockpit) => {
   const { own } = cockpit.combat;
 
   cockpit.demand.lever = own.velocity.length() > 230 ? -0.5 : 0.6;
@@ -191,15 +192,15 @@ const goLow: Pupil = (cockpit) => {
   cockpit.demand.pitch = own.velocity.y > -70 ? -0.35 : 0.2;
 };
 
-const turnTight: Pupil = (cockpit) => {
+const turnTight: Flier = (cockpit) => {
   const { own } = cockpit.combat;
 
   cockpit.demand.lever = own.velocity.length() > 170 ? -1 : 0.6;
   turnAt(cockpit, 6);
 };
 
-/** What the pupil does at each word of the instructor. */
-const ANSWERS: ReadonlyMap<string, Pupil> = new Map<string, Pupil>([
+/** What the instructor does at each cue. */
+const ANSWERS: ReadonlyMap<string, Flier> = new Map<string, Flier>([
   ["MEET IT HEAD-ON", (cockpit) => steerTo(cockpit, cockpit.combat.toFoe, 3)],
   ["BREAK", (cockpit) => turnAt(cockpit, 7.5)],
   ["KEEP IT TURNING", (cockpit) => turnAt(cockpit, 7.5)],
@@ -261,11 +262,33 @@ const ANSWERS: ReadonlyMap<string, Pupil> = new Map<string, Pupil>([
 ]);
 
 /** Does what the cue says, for every lesson of the later chapters. */
-export const obey: Pupil = (cockpit) => {
+const obey: Flier = (cockpit) => {
   const { run, demand } = cockpit;
 
   demand.lever = 1;
   if (run.move === null) level(cockpit);
   else if (run.course) flyGates(cockpit);
   else (ANSWERS.get(run.move.cue) ?? shoot)(cockpit);
+};
+
+/**
+ * How the instructor flies each lesson that is more than a fight. The fights at the end
+ * of the chapters, and the one with the gun alone, are for the visitor to win.
+ */
+export const instructors: Readonly<Partial<Record<LessonId, Flier>>> = {
+  gates: flyGates,
+  "hard-turn": turnHard,
+  "over-the-top": flyFigures,
+  "gun-pass": shoot,
+  "break-turn": obey,
+  "yo-yos": obey,
+  "two-circle": obey,
+  "one-circle": obey,
+  flares: obey,
+  scissors: obey,
+  "over-the-shoulder": obey,
+  notch: obey,
+  "long-shot": obey,
+  cobra: obey,
+  canyon: obey,
 };

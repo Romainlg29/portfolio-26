@@ -4,6 +4,8 @@ import type { Combat } from "../combat/Combat";
 import { useDogfight } from "../combat/useDogfight";
 import type { Rules } from "../flight/Rules";
 import type { Ended } from "../net/messages";
+import { Ghost } from "./ghosts/Ghost";
+import { Instructor } from "./instructor/Instructor";
 import { LessonRun } from "./LessonRun";
 import { Moment } from "./Moment";
 import { useSchool } from "./useSchool";
@@ -19,6 +21,9 @@ export class School {
   /** The lesson that is flown, or null in any other fight */
   run: LessonRun | null = null;
   readonly moment = new Moment();
+  /** Who flies along, and who shows how it is done */
+  readonly ghost: Ghost;
+  readonly instructor: Instructor;
 
   protected readonly _combat: Combat;
   protected readonly _groundHeight: (x: number, z: number) => number;
@@ -31,6 +36,8 @@ export class School {
     this._combat = combat;
     this._groundHeight = (x, z) => rules.groundHeight(x, z);
     this._leave = leave;
+    this.ghost = new Ghost(this._groundHeight);
+    this.instructor = new Instructor(combat, this.moment);
     this._stopHearing = combat.onEvent((event, { side }) => {
       if (this.run) this.moment.hear(event, side);
     });
@@ -43,8 +50,12 @@ export class School {
     return () => void this._listeners.delete(listener);
   }
 
-  /** @param lesson None for a fight that is none */
-  begin(lesson: LessonId | null): void {
+  /**
+   * @param lesson None for a fight that is none
+   * @param isShown Whether the instructor flies it at first
+   */
+  begin(lesson: LessonId | null, isShown = false): void {
+    this.instructor.give();
     this.moment.reset();
     useSchool.setState({ result: null });
     this.run =
@@ -52,10 +63,19 @@ export class School {
         ? null
         : new LessonRun(lesson, this._groundHeight, {
             onMove: () => this._ring("move"),
-            onGoal: ({ grade }) =>
-              this._ring(grade === "PERFECT" ? "perfect" : "goal"),
+            onGoal: ({ grade, seconds }) => {
+              this.ghost.finish(this.run!.marks.length - 1, seconds);
+              this._ring(grade === "PERFECT" ? "perfect" : "goal");
+            },
             onPass: () => this._ring("pass"),
           });
+    this.ghost.begin(this.run);
+    if (isShown) this.show();
+  }
+
+  /** Has the instructor fly on, until the pilot takes the stick. */
+  show(): void {
+    if (this.run) this.instructor.take(this.run);
   }
 
   /** Goes on by a frame, after the fight has. */
@@ -66,6 +86,7 @@ export class School {
     if (useDogfight.getState().stage !== "fight") return;
 
     moment.read(combat, this._groundHeight);
+    this.ghost.advance(moment, combat.own.attitude);
     run.advance(moment, seconds);
     if (run.isOver) this._leave();
   }
@@ -77,18 +98,22 @@ export class School {
     if (!run) return;
 
     this.run = null;
+    this.instructor.give();
+    this.ghost.begin(null);
     if (score === "won" && ending !== "forfeited") run.win();
 
-    const { id: lesson, isPassed, points, marks } = run;
-    const stars = isPassed ? run.stars : 0;
+    const { id: lesson, isPassed, isAssisted, points, marks } = run;
+    const counts = isPassed && !isAssisted;
+    const stars = counts ? run.stars : 0;
     const before = readRank();
-    const isBest = isPassed && keepRecord(lesson, { points, stars });
+    const isBest = counts && keepRecord(lesson, { points, stars });
     const after = readRank();
 
     useSchool.setState({
       result: {
         lesson,
         isPassed,
+        isAssisted,
         points,
         stars,
         marks,
@@ -99,6 +124,7 @@ export class School {
   }
 
   dispose(): void {
+    this.instructor.give();
     this._stopHearing();
     this._listeners.clear();
   }
