@@ -233,13 +233,13 @@ impl Lobby {
         }
     }
 
-    /// A bot of that skill, the trained one with what it flies by.
+    /// A bot of that skill, all but the ace with what the trained one flies by.
     fn bot(&self, side: Side, skill: Skill, battle: Battle) -> Bot {
         let bot = Bot::new(side, skill, rand::random());
         let network = if battle == Battle::Guns { &self.0.gunfighter } else { &self.0.pilot };
 
         match network {
-            Some(network) if skill == Skill::Ai => bot.with_network(network.clone()),
+            Some(network) if skill != Skill::Ace => bot.with_network(network.clone()),
             _ => bot,
         }
     }

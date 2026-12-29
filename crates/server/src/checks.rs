@@ -24,17 +24,24 @@ pub fn is_true(opponent: &str, recording: &Recording, bytes: &[u8]) -> bool {
     rules == RULES
         && *steps <= MOST_STEPS
         && loadouts.iter().all(|loadout| loadout.is_sound())
-        && begin(opponent, &recording.header)
-            .and_then(|training| training.record_again(recording))
-            .is_some_and(|flown| flown == bytes)
+        // A lesson's rookie and veteran are scripts, the others fly by the network
+        && [true, false].into_iter().any(|is_trained| {
+            begin(opponent, &recording.header, is_trained)
+                .and_then(|training| training.record_again(recording))
+                .is_some_and(|flown| flown == bytes)
+        })
 }
 
 /// The fight as it was before the pilot did anything.
-fn begin(opponent: &str, header: &Header) -> Option<Training> {
+fn begin(opponent: &str, header: &Header, is_trained: bool) -> Option<Training> {
     let Header { seed, battle, sky, .. } = *header;
     let loadout = header.loadouts.first()?.clone();
     let network = if battle == Battle::Guns { &GUNFIGHTER } else { &school::NETWORK };
-    let against = |skill| Training::against(skill, loadout.clone(), (battle, sky), seed, network.as_ref());
+    let against = |skill| {
+        let network = network.as_ref().filter(|_| is_trained || skill == Skill::Ai);
+
+        Training::against(skill, loadout.clone(), (battle, sky), seed, network)
+    };
     let range = |drill| Training::range(loadout.clone(), drill, sky, seed);
 
     // By the names that `bots.ts` and `TrainingLine.ts` in the page have for them
@@ -58,7 +65,7 @@ pub fn fly(opponent: &str, seed: u64) -> Vec<u8> {
     use combat::jet::Controls;
 
     let blank = Fight::new(Default::default(), seed).recorded().recording().unwrap();
-    let mut training = begin(opponent, &Recording::read(&blank).unwrap().header).unwrap();
+    let mut training = begin(opponent, &Recording::read(&blank).unwrap().header, true).unwrap();
     training.fight.be_ready(Side::One);
 
     for step in 0..900 {
