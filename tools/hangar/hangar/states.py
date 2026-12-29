@@ -6,7 +6,7 @@ from contextlib import contextmanager
 import bpy
 from mathutils import Vector
 
-from . import layout, materials, panel, tunnel
+from . import layout, materials, panel, tunnel, worklights
 from .layout import CENTER_X, DOORS_Y, FLOOR_Z
 
 STATES = ("lit", "daylight")
@@ -106,6 +106,8 @@ def add_lamps(belly_z):
         place = tunnel.PLACE @ Vector((x, tunnel.FLOOD_Y - 0.05, tunnel.FLOOD_DEPTH))
         # Its light leans aft, to the plate
         _area("Flood", place, (math.radians(-38), 0, 0), (0.34, 0.08), FLOOD_RADIANCE, FLOOD_COLOR, "")
+    for place, turn, size in worklights.places():
+        _area("Work", place, turn, size, worklights.RADIANCE, worklights.COLOR, "")
     fill = layout.from_view(-1.7, -1.0, 2.7)
     towards = (layout.DESK.translation + Vector((0, 0, 1)) - fill).to_track_quat("-Z", "Y")
     _area(
@@ -163,7 +165,7 @@ def only_jet_over(floor):
 
 def prepare_glowing_meshes():
     """They are seen and reflected, but the lamps beside them do the lighting."""
-    for name in ("LIGHT_Strips", "LIGHT_Daylight", "LIGHT_Panel", "LIGHT_Overhead", "LIGHT_Tunnel"):
+    for name in ("LIGHT_Strips", "LIGHT_Daylight", "LIGHT_Panel", "LIGHT_Overhead", "LIGHT_Tunnel", "LIGHT_Work"):
         node = bpy.data.objects[name]
         node.visible_diffuse = False
         node.visible_shadow = False

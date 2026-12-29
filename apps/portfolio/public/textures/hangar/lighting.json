@@ -23,15 +23,15 @@
       "maps": {
         "floor": {
           "file": "lit_floor.avif",
-          "scale": 0.51689
+          "scale": 0.51879
         },
         "hangar": {
           "file": "lit_hangar.avif",
-          "scale": 0.51212
+          "scale": 0.50816
         },
         "desk": {
           "file": "lit_desk.avif",
-          "scale": 0.17915
+          "scale": 0.18078
         },
         "cables": {
           "file": "lit_cables.avif",
@@ -46,15 +46,15 @@
       "maps": {
         "floor": {
           "file": "daylight_floor.avif",
-          "scale": 2.05697
+          "scale": 2.05564
         },
         "hangar": {
           "file": "daylight_hangar.avif",
-          "scale": 6.21535
+          "scale": 7.32073
         },
         "desk": {
           "file": "daylight_desk.avif",
-          "scale": 0.21085
+          "scale": 0.20996
         },
         "cables": {
           "file": "daylight_cables.avif",

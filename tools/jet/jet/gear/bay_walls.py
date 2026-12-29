@@ -8,7 +8,7 @@ two bands, one over the stores and one under them, through the frames' webs.
 import numpy as np
 
 from .. import openings
-from . import kit, liner, parts
+from . import bay_fittings, kit, liner, parts
 
 BAY = openings.WEAPON_BAY
 WALL_X = BAY["half_width"] + 0.012
@@ -40,7 +40,7 @@ def lines(level):
     for side in (-1, 1):
         made += _low_band(side, level)
         made += _duct(side, level)
-    if level.fine:
+    if level.fair:
         made += [_riser(side, y, level) for side, y in RISERS]
     return made
 
@@ -51,7 +51,7 @@ def boxes(level):
     for side, y, length, case in BOXES:
         at = (side * (WALL_X - BOX_DEPTH / 2), y, BOX_Z)
         made.append(liner.crate(at, (length, BOX_HEIGHT, BOX_DEPTH), (-side, 0, 0), level, plugs=3, material=case))
-    for side, y, length in VALVES if level.fine else ():
+    for side, y, length in VALVES if level.fair else ():
         at = (side * (WALL_X - 0.026), y, BOX_Z)
         made.append(liner.manifold(at, (length, 0.095, 0.042), (-side, 0, 0), level))
     return made
@@ -59,7 +59,7 @@ def boxes(level):
 
 def _low_band(side, level):
     made = []
-    for index, (z, radius, material) in enumerate(LOW_LINES if level.fine else LOW_LINES[:2]):
+    for index, (z, radius, material) in enumerate(LOW_LINES if level.fair else LOW_LINES[:2]):
         x = side * (WALL_X - 0.0105)
         start, end = FRONT_Y - 0.05 * index, AFT_Y + 0.04 * index
         points = [(x, start, z + 0.24), (x, start, z), (x, end, z), (x, end, z + 0.20)]
@@ -68,7 +68,11 @@ def _low_band(side, level):
     stations = np.arange(FRONT_Y - 0.10, AFT_Y, -CLAMP_PITCH / 2)[:: 1 if level.fine else 4]
     path = [(side * (WALL_X - 0.0145), y, LOOM_Z - 0.006 * (index % 2)) for index, y in enumerate(stations)]
     made.append(kit.tube(path, LOOM_RADIUS, "Wire_Loom", 6 if level.fine else 4))
-    if level.fine:
+    if level.fair:
+        for index, (z, radius, _) in enumerate(LOW_LINES[:3]):
+            for y in (2.02, 0.80, -0.62, -1.96):
+                at = (side * (WALL_X - 0.0105), y - 0.05 * index, z)
+                made.append(bay_fittings.colour_band(at, (0, 1, 0), radius, (kit.AMBER, kit.BLUE, kit.RED)[index]))
         for y in np.arange(FRONT_Y - 0.10, AFT_Y, -CLAMP_PITCH):
             made.append(kit.box((0.021, 0.015, 0.112), "Metal_Dark", 0).moved(side * (WALL_X - 0.0105), y, -0.670))
     return made

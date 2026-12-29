@@ -12,11 +12,11 @@ const MODELS = path.join(PUBLIC, "models");
 const TEXTURES = path.join(PUBLIC, "textures/hangar");
 
 const MOST_TRIANGLES = 150_000;
-const MOST_BYTES = 5_000_000;
+const MOST_BYTES = 5_500_000;
 const KEYS = 105;
 
 const NEEDED = {
-  hangar: ["FLOOR_Hangar", "HANGAR_Static", "HANGAR_Tunnel", "TUNNEL_Liner", "DOOR_Hangar_L", "DOOR_Hangar_R", "LIGHT_Strips", "LIGHT_Daylight", "HAZE_Strips", "HAZE_Daylight"],
+  hangar: ["FLOOR_Hangar", "HANGAR_Static", "HANGAR_Stores_West", "HANGAR_Stores_East", "HANGAR_Tunnel", "TUNNEL_Liner", "DOOR_Hangar_L", "DOOR_Hangar_R", "LIGHT_Strips", "LIGHT_Daylight", "LIGHT_Work", "HAZE_Strips", "HAZE_Daylight"],
   desk: ["DESK_Static", "SCREEN_Left", "SCREEN_Right", "KEY_KeyA", "KEY_Space", "KEY_Enter", "MOUSE_Body", "MOUSE_Button_L", "MOUSE_Button_R", "MOUSE_Wheel", "BUTTON_Jet", "BUTTON_Jet_Guard"],
   cables: ["CABLE_Armoured", "CABLE_Fittings"],
 };

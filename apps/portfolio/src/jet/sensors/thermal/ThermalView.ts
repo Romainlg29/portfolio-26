@@ -21,6 +21,7 @@ const WARMTHS: readonly (readonly [string, number])[] = [
   ["LIGHT_Strips", 330],
   ["LIGHT_Desk", 318],
   ["LIGHT_Panel", 322],
+  ["LIGHT_Work", 322],
   ["LIGHT_Indicators", 300],
   ["SCREEN_", 316],
   ["DESK_", 298],

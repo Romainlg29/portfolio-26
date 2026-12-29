@@ -157,7 +157,9 @@ def crate(centre, size, up, level, forward=(0, 1, 0), material=FRAME, plugs=2, l
         kit.box((length, width, depth * 0.72), material, 0).moved(z=-depth * 0.14),
         kit.box((length * 0.97, width * 0.96, depth * 0.30), material, 0.003).moved(z=depth * 0.35),
     ]
-    if level.fine:
+    if not level.fine:
+        made += _plain_crate_face(length, width, depth, min(plugs, 3), label)
+    else:
         corners = [(x * length * 0.44, y * width * 0.42, depth * 0.5) for x in (-1, 0, 1) for y in (-1, 1)]
         made.append(kit.dome(corners, [(0, 0, 1)] * len(corners), 0.0042, "Metal_Steel", 6))
         for y in (-1, 1):
@@ -169,6 +171,20 @@ def crate(centre, size, up, level, forward=(0, 1, 0), material=FRAME, plugs=2, l
         if label:
             made.append(kit.box((length * 0.30, width * 0.30, 0.0016), "Gear_White", 0).moved(-length * 0.15, 0, depth * 0.505))
     return kit.join(made).at(kit.along(centre, up, forward))
+
+
+def _plain_crate_face(length, width, depth, plugs, label):
+    """A box's plugs and plate where only its outline is made."""
+    made = []
+    for index in range(plugs):
+        x = (index - (plugs - 1) / 2) * min(width / max(plugs, 1), 0.045)
+        plug = kit.lathe([(-0.002, 0.0130), (0.026, 0.0130), (0.030, 0)], "Metal_Dark", 5)
+        made.append(plug.at(kit.along((length / 2, x, -depth * 0.1), (1, 0, 0))))
+    if label:
+        x, y = length * 0.15, width * 0.15
+        plate = kit.sheet([(-x, -y), (x, -y), (x, y), (-x, y)], "Gear_White")
+        made.append(plate.moved(-length * 0.15, 0, depth * 0.505 + 0.0008))
+    return made
 
 
 def manifold(centre, size, up, level, forward=(0, 1, 0), ports=4):

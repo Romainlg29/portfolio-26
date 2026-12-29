@@ -42,7 +42,7 @@ def junction_box(centre, away, up, size, level, ports=(4, 3)):
     if level.fine:
         corners = [(x * tall * 0.38, y * wide * 0.39, deep * 0.51) for x in (-1, 1) for y in (-1, 1)]
         made.append(kit.dome(corners, [(0, 0, 1)] * 4, 0.0042, "Metal_Steel", 6))
-        made.append(_lettering(tall * 0.42, wide * 0.52, 3).moved(z=deep * 0.512))
+        made.append(lettering(tall * 0.42, wide * 0.52, 3).moved(z=deep * 0.512))
         for end, count in zip((1, -1), ports):
             for index in range(count):
                 y = ((index + 0.5) / count - 0.5) * wide * 0.92
@@ -57,12 +57,12 @@ def placard(position, away, up, height, width, color=CREAM, rows=4):
         kit.box((height, width, 0.0022), "Gear_White", 0).tinted(color),
         kit.dome([(x * height * 0.43, y * width * 0.43, 0.0011) for x in (-1, 1) for y in (-1, 1)],
                  [(0, 0, 1)] * 4, 0.0022, "Metal_Steel", 4),
-        _lettering(height * 0.72, width * 0.74, rows, INK if color != WARNING else CREAM).moved(z=0.0016),
+        lettering(height * 0.72, width * 0.74, rows, INK if color != WARNING else CREAM).moved(z=0.0016),
     ]
     return kit.join(made).at(kit.along(position, away, up))
 
 
-def _lettering(height, width, rows, color=INK):
+def lettering(height, width, rows, color=INK):
     """Rows of uneven words, as flat strips facing +Z with +X up."""
     random = np.random.default_rng(rows)
     pitch = height / rows

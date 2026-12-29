@@ -63,6 +63,10 @@ writes elsewhere than to the page; copy the page's `textures/hangar` there first
   blue yellow paint. `TUNNEL_Liner`, its lip and its inside, has no texture
   coordinates and no light baked: the page works them out from where a point is (`TunnelMaterial`), by the numbers that
   `layout.py` (`TUNNEL_*`) and the page's `tunnelFire.ts` both hold. Its frame's front stands at z = 12.2.
+- **Small parts on a face** (`Place.face`) are one lightmap chart, without the faces that look into what carries them. Words
+  are flat meshes, 1.5 mm off their plate: they cost no texture, and are read from a hand away in a headset.
+- **What stands about** is in two nodes, `HANGAR_Stores_West` and `HANGAR_Stores_East`, and what is fixed to the building in
+  `HANGAR_Static`: each keeps under 65,536 points, so its indices are 16 bits, and one side is often out of sight.
 - **Haze** nodes have `blending: "additive"`; do not let them write depth.
 - **Keys** share a geometry for each size: draw them as instances with one material, `emissiveMap` a legends atlas, moved
   for each instance by `legend_uv_offset` (glTF's v, downwards). The GLB itself shows blank keys.
@@ -72,7 +76,8 @@ writes elsewhere than to the page; copy the page's `textures/hangar` there first
 ## The scripts
 
 `layout.py` holds every place and size. `solid.py` makes shapes, `rig.py` joins them into nodes with their finish from
-`palette.py` and their lightmap charts. `shell`, `clutter`, `tunnel`, `desk`, `monitors`, `keyboard`, `cables` and `panel` are the
-parts; `tunnel_frame` and `tunnel_rig` are the tunnel's front and what stands round it. `rope.py` lets the cables come to
+`palette.py` and their lightmap charts. `shell`, `services`, `clutter`, `tunnel`, `desk`, `monitors`, `keyboard`, `cables` and `panel` are the
+parts; `clutter` says where the things of `equipment` and `stores` stand, `place.py` puts them there, and `fittings.py` has
+the plates, latches, vents, gauges and letters they are dressed with; `deskware` is what lies on the desk, `worklights` the small lamps; `tunnel_frame` and `tunnel_rig` are the tunnel's front and what stands round it. `rope.py` lets the cables come to
 rest on the floor, `hoses.py` hangs them from the belly. `states.py` has the lamps, `lightmap.py` lays out and bakes, `occlusion.py` makes `floor_ao.webp`, `baked.py` dresses the scene in
 its own bake for `environment.py` and `stills.py`.
