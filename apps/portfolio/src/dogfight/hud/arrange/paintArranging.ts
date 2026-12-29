@@ -2,8 +2,8 @@ import { Quaternion, Vector3 } from "three";
 import { type Item, ITEMS } from "@/deck/arrangement";
 import { NO_DAMAGE } from "../../combat/parts";
 import type { WarnedJet } from "../cautions";
+import { breakWords, lettersAcross } from "../breakWords";
 import { paintCautions } from "../paintCautions";
-import { paintCoach } from "../paintCoach";
 import { paintCondition } from "../paintCondition";
 import {
   type ArmsPicture,
@@ -12,6 +12,7 @@ import {
   paintWarning,
 } from "../paintFight";
 import { type FlownJet, paintHeading, paintNumbers } from "../paintFlight";
+import { tapeY } from "../layout";
 import { aimPixels } from "../paintLock";
 import { paintZone } from "../paintZone";
 import { boxOf } from "../placeItem";
@@ -69,15 +70,30 @@ const ARMS: ArmsPicture = {
 const ZONE = { least: 0.1, target: 0.45, most: 0.8 } as const;
 const CLOSING = 180;
 const SECONDS_LEFT = 154;
-const HINT = {
-  tip: {
-    cue: "HINTS",
-    how: "What the instructor and the coach say is written here",
-  },
-  secondsLeft: 3,
-};
+const HINT = "What the instructor says in the school is written here";
+const HINT_SIZE = 12;
 /** One that is hidden is still there to be found. */
 const HIDDEN_SHARE = 0.3;
+
+/** Where a lesson has its words, and as large. */
+const paintHint = (scope: Scope): void => {
+  const { middleX, scale } = scope;
+  const top = tapeY(scope) + 44 * scale;
+  const lines = breakWords(HINT, lettersAcross(scope, HINT_SIZE));
+
+  scope.text(
+    "HINTS",
+    { x: middleX, y: top + 22 * scale },
+    { size: 20, ink: "bright", align: "center" },
+  );
+  for (const [index, line] of lines.entries()) {
+    scope.text(
+      line,
+      { x: middleX, y: top + (43 + index * 16) * scale },
+      { size: HINT_SIZE, align: "center" },
+    );
+  }
+};
 
 /** Nothing blinks meanwhile. */
 const paintAll = (scope: Scope): void => {
@@ -95,7 +111,7 @@ const paintAll = (scope: Scope): void => {
     { words: "MISSILE", isUrgent: true },
     { isAside: false, isCalm: true },
   );
-  paintCoach(scope, HINT, true);
+  scope.placed("hints", () => paintHint(scope));
 };
 
 /** The edge of what can be taken, and the name of what is chosen. */
