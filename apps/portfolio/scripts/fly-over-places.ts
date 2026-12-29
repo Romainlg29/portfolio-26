@@ -33,6 +33,17 @@ export type Place = {
   firing?: "own" | "foe";
   /** Whether the visitor's rounds strike `foe` */
   isStruck?: boolean;
+  /**
+   * What burns and leaks on `foe`, or without one on the jet itself: see `FIRES` and
+   * `LEAKS`. It was hit there, in its own frame
+   */
+  burns?: {
+    fires?: [number, number, number];
+    leaks?: [number, number, number];
+    hitAt?: [number, number, number];
+  };
+  /** `foe` is lost so many seconds before the picture */
+  lost?: number;
 };
 
 /** Some of all that a jet can have there. */
@@ -308,6 +319,43 @@ export const PLACES: Readonly<Record<string, Place>> = {
     foe: [30, 20, -260],
     firing: "foe",
     eye: [-9, 5, 30],
+  },
+  // A jet that burns: beside it, behind it, from its own seat, and as it blows up
+  burnsNear: {
+    ...OPEN_SKY,
+    foe: [0, 0, 60],
+    burns: { fires: [0.8, 0, 0], hitAt: [-0.8, 0.6, 2.8] },
+    eye: [-16, 9, 66],
+  },
+  burnsBelow: {
+    ...OPEN_SKY,
+    foe: [0, 0, 60],
+    burns: { fires: [0, 0, 1], leaks: [1, 0, 0] },
+    eye: [-12, -9, 68],
+  },
+  burnsBehind: {
+    ...OPEN_SKY,
+    foe: [10, 0, 220],
+    burns: { fires: [0.3, 1, 0] },
+  },
+  burnsAside: {
+    ...OPEN_SKY,
+    foe: [0, 0, 60],
+    burns: { fires: [1, 1, 0] },
+    eye: [-160, 40, 0],
+    looks: [0, 0, -40],
+  },
+  burnsOwn: {
+    ...OPEN_SKY,
+    burns: { fires: [1, 0, 0] },
+    eye: [-9, 6, 12],
+  },
+  blast: { ...OPEN_SKY, foe: [0, 0, 160], lost: 0.35, eye: [-60, 20, 100] },
+  blastLater: {
+    ...OPEN_SKY,
+    foe: [0, 0, 160],
+    lost: 1.5,
+    eye: [-90, 30, 60],
   },
   strafeSea: {
     position: [-17_000, 160, 4000],

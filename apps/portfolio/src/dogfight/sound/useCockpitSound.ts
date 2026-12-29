@@ -3,6 +3,7 @@ import { canSound, useSound } from "@/sound/useSound";
 import type { Dogfight } from "../combat/Dogfight";
 import { passedAt } from "../boot/selfTest";
 import { useDogfight } from "../combat/useDogfight";
+import type { Theatre } from "../replay/Theatre";
 import { useEmbed } from "../embed/useEmbed";
 import { isInVr } from "../vr/useVr";
 import { CockpitSound } from "./CockpitSound";
@@ -15,7 +16,10 @@ const FOLLOW_MILLISECONDS = 33;
  * none before. It has a clock of its own, for a slow picture not to slow it.
  * In the hangar's frame the press was in the hangar: it starts as it is shown.
  */
-export const useCockpitSound = ({ combat, boot, school }: Dogfight): void => {
+export const useCockpitSound = (
+  { combat, boot, school }: Dogfight,
+  theatre: Theatre,
+): void => {
   const sound = useRef<CockpitSound | null>(null);
 
   useEffect(() => {
@@ -57,6 +61,9 @@ export const useCockpitSound = ({ combat, boot, school }: Dogfight): void => {
     );
 
     const stopChimes = school.onChime((chime) => sound.current?.chime(chime));
+    const stopBooms = theatre.listen({
+      onBoom: (boom) => sound.current?.boom(boom, combat),
+    });
     const startIfAllowed = (): void => {
       const isShown = useEmbed.getState().view === "flight";
 
@@ -72,9 +79,10 @@ export const useCockpitSound = ({ combat, boot, school }: Dogfight): void => {
       clearInterval(timer);
       stop();
       stopChimes();
+      stopBooms();
       stopShown();
       sound.current?.dispose();
       sound.current = null;
     };
-  }, [combat, boot, school]);
+  }, [combat, boot, school, theatre]);
 };

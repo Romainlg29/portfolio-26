@@ -41,14 +41,14 @@ const mixed = createMixedKind();
 /** The fire and smoke of what is left of the jets, down to where it lies. */
 export class WreckFire {
   protected readonly _particles: Particles;
-  protected readonly _blasts: Explosive;
+  protected readonly _blasts: Pick<Explosive, "explode">;
   protected readonly _everyMeters: number;
   /** How far each piece goes until its next puff */
   protected readonly _untilPuff = new Map<Falling, number>();
 
   constructor(
     particles: Particles,
-    blasts: Explosive,
+    blasts: Pick<Explosive, "explode">,
     smokeEveryMeters: number,
   ) {
     this._particles = particles;

@@ -148,13 +148,14 @@ const Pilot: FC = () => {
   const dogfight = use(loadDogfight());
   const { antialias, tier } = useQuality();
 
-  useCockpitSound(dogfight);
-
   const display = useInstance(
     () => new HeadUpDisplay(dogfight.combat, dogfight.boot, dogfight.school),
     [dogfight],
   );
   const theatre = useInstance(() => new Theatre(dogfight), [dogfight]);
+
+  useCockpitSound(dogfight, theatre);
+
   const renderer = useInstance(
     () => createDogfightRenderer(antialias),
     [antialias],

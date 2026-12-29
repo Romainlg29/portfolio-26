@@ -13,6 +13,7 @@ import { Wreckage } from "../combat/Wreckage";
 import { type GroundHeight, type Wreck, wreckOf } from "../combat/wreckOf";
 import type { FightEvent, Side, Sky } from "../net/messages";
 import { STEP_SECONDS } from "../flight/OwnJet";
+import type { Boom } from "../sound/boom";
 import type { FlightReplay } from "./FlightReplay";
 import { Recording } from "./Recording";
 import { Replay } from "./Replay";
@@ -57,6 +58,8 @@ export type TheatreListener = Partial<
     onLand: (falling: Falling) => void;
     /** Another jet than before is the nearest */
     onNearest: () => void;
+    /** A sonic boom goes by the camera */
+    onBoom: (boom: Boom) => void;
   }
 >;
 
@@ -221,6 +224,11 @@ export class Theatre {
     this._listeners.add(listener);
 
     return () => this._listeners.delete(listener);
+  }
+
+  /** The camera is what hears it, so who has the camera tells of it. */
+  tellBoom(boom: Boom): void {
+    for (const listener of this._listeners) listener.onBoom?.(boom);
   }
 
   /**

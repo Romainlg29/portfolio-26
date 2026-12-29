@@ -8,8 +8,9 @@ import type { FightEvent } from "../net/messages";
 import { roughnessOf } from "../scene/buffet";
 import { rainAt } from "../sky/airOf";
 import { Thunder } from "../sky/Thunder";
-import { type Alert, Annunciator } from "./Annunciator";
+import { Annunciator } from "./Annunciator";
 import { bearingOf } from "./bearingOf";
+import { type Boom, loudnessOf } from "./boom";
 import { Breathing } from "./Breathing";
 import { type Strike, STRIKES } from "./bursts";
 import { createNoise } from "./createNoise";
@@ -17,6 +18,7 @@ import { type Heard, heardOf, nearness } from "./heardOf";
 import { rumbleOf } from "./rumbleOf";
 import { playBurst } from "./playBurst";
 import { runningOf } from "./runningOf";
+import { ALERT_LEVEL, ALERTS, CHIME_LEVEL, CHIMES } from "./tones";
 import { Voice } from "./Voice";
 import { volumeOf } from "./volumeOf";
 
@@ -53,26 +55,8 @@ const STUMBLE = 0.55;
 const STUMBLE_GLIDE_SECONDS = 0.025;
 /** Rain on the canopy, over the air that goes by. */
 const RAIN_LEVEL = 0.16;
-
-/** Tones of the caution panel: hertz of each, one after the other. */
-const ALERTS: Readonly<
-  Record<Alert, Readonly<{ hertz: readonly number[]; seconds: number }>>
-> = {
-  caution: { hertz: [660, 520], seconds: 0.16 },
-  warning: { hertz: [780, 980, 780, 980], seconds: 0.11 },
-};
-const ALERT_LEVEL = 0.09;
-
-/** What an instructor is pleased with: tones of one chord, upwards. */
-const CHIMES: Readonly<
-  Record<Chime, Readonly<{ hertz: readonly number[]; seconds: number }>>
-> = {
-  move: { hertz: [880], seconds: 0.09 },
-  goal: { hertz: [659, 880], seconds: 0.12 },
-  perfect: { hertz: [659, 880, 1109, 1319], seconds: 0.1 },
-  pass: { hertz: [440, 554, 659, 880, 1109, 1319], seconds: 0.16 },
-};
-const CHIME_LEVEL = 0.2;
+/** Of a sonic boom, what comes through the canopy and the helmet. */
+const BOOM_ABOARD = 0.7;
 
 type Tone = { source: OscillatorNode; level: GainNode };
 
@@ -285,6 +269,16 @@ export class CockpitSound {
     const side = (event.place?.[0] ?? 0) * SIDE_A_METER;
 
     this._make(heard, Math.min(Math.max(side, -MOST_SIDE), MOST_SIDE));
+  }
+
+  /** Makes the shock wave of another jet heard, from where that jet was. */
+  boom(boom: Boom, combat: Combat): void {
+    const share = BOOM_ABOARD * loudnessOf(boom);
+
+    this._make(
+      { name: "sonicBoom", share, isAboard: false },
+      bearingOf(boom.from, combat),
+    );
   }
 
   dispose(): void {

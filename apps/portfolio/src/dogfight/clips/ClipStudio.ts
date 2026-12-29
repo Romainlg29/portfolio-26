@@ -88,6 +88,13 @@ export class ClipStudio {
           );
         }
       },
+      onBoom: (boom) => {
+        const { _filming: filming } = this;
+
+        if (this._isRolling) {
+          filming?.sound.boom(filming.recorder.seconds, boom);
+        }
+      },
       onFall: (wreck) => {
         const { _filming: filming } = this;
 

@@ -14,6 +14,11 @@ const RIGHT_TANK = new Vector3(2.8, 0, 2.8);
 const LEFT_ENGINE = new Vector3(-0.75, 0.1, 6.4);
 const RIGHT_ENGINE = new Vector3(0.75, 0.1, 6.4);
 
+/** Where a fire inside comes through the skin: over an engine, and under the tank. */
+const OVER_LEFT_ENGINE = new Vector3(-0.8, 0.6, 4.2);
+const OVER_RIGHT_ENGINE = new Vector3(0.8, 0.6, 4.2);
+const UNDER_BODY_TANK = new Vector3(0, -0.9, 0.5);
+
 export type Hurt = Pick<ShownJet, "airframe" | "damage">;
 
 type Substance = "fire" | "haze" | "fuel";
@@ -23,26 +28,37 @@ export type Outlet = Readonly<{
   substance: Substance;
   /** In the jet's own frame, metres */
   place: Vector3;
+  /** Where the skin is open over it, if no hit says. None for what only drips */
+  hole?: Vector3;
   /** From 0, nothing, to 1 */
   strengthOf: (jet: Hurt) => number;
 }>;
 
+/** One that smokes through a hole in the skin. */
+export type Wound = Outlet & Readonly<{ hole: Vector3 }>;
+
+type Site = Readonly<Pick<Wound, "place" | "hole">>;
+
+const LEFT: Site = { place: LEFT_ENGINE, hole: OVER_LEFT_ENGINE };
+const RIGHT: Site = { place: RIGHT_ENGINE, hole: OVER_RIGHT_ENGINE };
+const BODY: Site = { place: BODY_TANK, hole: UNDER_BODY_TANK };
+
 /** How a haze or a leak looks at its least, and at its most. */
 export type Look = Readonly<{ least: ParticleKind; most: ParticleKind }>;
 
-const fire = (index: number, place: Vector3): Outlet => ({
+const fire = (index: number, site: Site): Wound => ({
+  ...site,
   substance: "fire",
-  place,
   strengthOf: ({ damage }) => damage.fires[index]!,
 });
 
 /** Only of an engine that turns and does not burn: one that stopped is still. */
-const haze = (index: number, engine: Part, place: Vector3): Outlet => {
+const haze = (index: number, engine: Part, site: Site): Wound => {
   const part = PARTS.indexOf(engine);
 
   return {
+    ...site,
     substance: "haze",
-    place,
     strengthOf: ({ airframe, damage }) => {
       const wholeness = airframe[part]!;
 
@@ -61,16 +77,21 @@ const leak = (index: number, place: Vector3): Outlet => ({
 
 const bodyLeak = leak(2, BODY_TANK);
 
+/** What burns or smokes. */
+export const WOUNDS: readonly Wound[] = [
+  fire(0, LEFT),
+  fire(1, RIGHT),
+  fire(2, BODY),
+  haze(0, "leftEngine", LEFT),
+  haze(1, "rightEngine", RIGHT),
+];
+
 /**
  * All that a damaged jet gives off, in the order of `FIRES` and `LEAKS`. Holes
  * in its skin are not here: there is nothing in a wing or a nose to smoke.
  */
 export const OUTLETS: readonly Outlet[] = [
-  fire(0, LEFT_ENGINE),
-  fire(1, RIGHT_ENGINE),
-  fire(2, BODY_TANK),
-  haze(0, "leftEngine", LEFT_ENGINE),
-  haze(1, "rightEngine", RIGHT_ENGINE),
+  ...WOUNDS,
   leak(0, LEFT_TANK),
   leak(1, RIGHT_TANK),
   {
