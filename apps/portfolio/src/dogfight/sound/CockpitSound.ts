@@ -1,5 +1,5 @@
 import { Vector3 } from "three";
-import { createFilter, createGain, playLoop } from "@/sound/graph/nodes";
+import { createGain } from "@/sound/graph/nodes";
 import type { Combat } from "../combat/Combat";
 import { STEP_SECONDS } from "../flight/OwnJet";
 import { cautionsAboard } from "../hud/cautions";
@@ -23,8 +23,9 @@ import {
   CHIMES,
   loudnessOf,
   PASSED,
-  volumeOf,
 } from "./tones";
+import { Voice } from "./Voice";
+import { volumeOf } from "./volumeOf";
 
 /** How soon what is heard follows what is flown. */
 const GLIDE_SECONDS = 0.08;
@@ -54,26 +55,6 @@ const STUMBLE = 0.55;
 const STUMBLE_GLIDE_SECONDS = 0.025;
 /** Rain on the canopy, over the air that goes by. */
 const RAIN_LEVEL = 0.16;
-
-/** A noise that never ends, through a filter and at a level that glide. */
-class Voice {
-  readonly level: GainNode;
-  readonly filter: BiquadFilterNode;
-
-  constructor(
-    context: AudioContext,
-    buffer: AudioBuffer,
-    output: AudioNode,
-    filter: { type: BiquadFilterType; hertz: number },
-  ) {
-    this.level = createGain(context, 0);
-    this.filter = createFilter(context, filter.type, filter.hertz, 0.7);
-    playLoop(context, buffer)
-      .connect(this.filter)
-      .connect(this.level)
-      .connect(output);
-  }
-}
 
 type Tone = { source: OscillatorNode; level: GainNode };
 

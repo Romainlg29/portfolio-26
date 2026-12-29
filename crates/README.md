@@ -109,22 +109,22 @@ does not stand as a fight begins with it: `Switches` in `systems.rs`, and `jetSw
 the page. `Systems` has what comes of it, and a jet whose switches nobody touches flies as if
 there were none, to the bit.
 
-| Switch                        | What it does in the air                                                                                       |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Engine 1, engine 2            | Off, it runs down in 3 s, and the jet is pulled to its side. On, it is back in 9 s, if it can be lit          |
-| Engine master                 | Shuts the fuel to both                                                                                        |
-| Ignition                      | What burns goes on. What is out stays out                                                                     |
-| Engine control on secondary   | No reheat, and an engine 2.5 times as slow to answer                                                          |
-| Fuel boost                    | Without it no reheat, at most 90 % throttle, and 60 % over 6,000 m. An engine starves in a push below 0 g     |
-| Generators, battery, APU      | Without a generator that turns or the APU, no radar, helmet, DAS, jammer or laser. Without the battery too, no weapon goes |
-| Fuel dump                     | 25 kg a second, down to 700 kg                                                                                |
-| Landing gear                  | Down in 4 s, and brakes hard                                                                                  |
-| Anti-ice                      | Off in a storm's cloud, ice takes up to 60 % of the thrust in 75 s. It melts in 12 s                           |
-| Cabin air, oxygen             | Without them the pilot blacks out sooner in thin air, and faints high up                                      |
-| G suit                        | Without it the pilot bears less load                                                                          |
-| Jammer                        | Other radars find the jet later. It is found by who comes near, and missiles go for its noise in the notch    |
-| Laser                         | Armed, the infrared sensor has a range from farther off                                                       |
-| Emergency jettison            | Drops all that hangs under the wings                                                                          |
+| Switch                      | What it does in the air                                                                                                    |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Engine 1, engine 2          | Off, it runs down in 3 s, and the jet is pulled to its side. On, it is back in 9 s, if it can be lit                       |
+| Engine master               | Shuts the fuel to both                                                                                                     |
+| Ignition                    | What burns goes on. What is out stays out                                                                                  |
+| Engine control on secondary | No reheat, and an engine 2.5 times as slow to answer                                                                       |
+| Fuel boost                  | Without it no reheat, at most 90 % throttle, and 60 % over 6,000 m. An engine starves in a push below 0 g                  |
+| Generators, battery, APU    | Without a generator that turns or the APU, no radar, helmet, DAS, jammer or laser. Without the battery too, no weapon goes |
+| Fuel dump                   | 25 kg a second, down to 700 kg                                                                                             |
+| Landing gear                | Down in 4 s, and brakes hard                                                                                               |
+| Anti-ice                    | Off in a storm's cloud, ice takes up to 60 % of the thrust in 75 s. It melts in 12 s                                       |
+| Cabin air, oxygen           | Without them the pilot blacks out sooner in thin air, and faints high up                                                   |
+| G suit                      | Without it the pilot bears less load                                                                                       |
+| Jammer                      | Other radars find the jet later. It is found by who comes near, and missiles go for its noise in the notch                 |
+| Laser                       | Armed, the infrared sensor has a range from farther off                                                                    |
+| Emergency jettison          | Drops all that hangs under the wings                                                                                       |
 
 An engine is lit by a spark, with fuel, below 12,000 m, and with air to turn it: 140 m/s of
 wind, the APU, or the other engine. The stick needs the pumps on the engines: with none
@@ -586,7 +586,7 @@ JSON over `/v1/play`. `protocol.rs` is the truth of it.
 | `queue`, `host`, `train { skill }`, `join { code }`, each `{ loadout }`                                  | `skill` is `rookie`, `veteran`, `ace` or `ai`. All but `join` take a `battle`, `dogfight` without one. `host` and `train` take a `sky`, `day` without one                  |
 | `cancel`                                                                                                 | Neither waits nor hosts any more                                                                                                                                           |
 | `ready`                                                                                                  | It can show the fight, which begins 4 s after both can                                                                                                                     |
-| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring, isLimiterOff, switches }`                 | One for each step that the page flies, sixty a second. `switches` is 0 if left out                                                                                                                      |
+| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring, isLimiterOff, switches }`            | One for each step that the page flies, sixty a second. `switches` is 0 if left out                                                                                         |
 | `switchWeapon`, `launch`, `releaseDecoy`, `releaseChaff`, `switchRadar`, `putOutFire`, `leave`, `rename` | `releaseDecoy` lets a flare go, `putOutFire` shuts down the engine that burns                                                                                              |
 | `lock { look }`                                                                                          | The helmet lock, see "Locking". `look` is the head's direction `[x, y, z]`, or left out                                                                                    |
 | `select { id }`                                                                                          | Goes for another jet, see "Among many"                                                                                                                                     |
@@ -747,7 +747,39 @@ that `matched` has the `arenaMeters` of `battle.rs`.
 | `ARMS`, `ARMS_FILE` | Other guns and missiles, as above. Neither has to be there                                |
 | `ACCOUNTS_DOMAIN`   | Turns accounts on, such as `romain-legall.fr`. Passkeys are bound to this domain for good |
 | `PILOT_FILE`        | Another model for the AI bot than the one built in                                        |
+| `ALERTS_URL`        | Is told of alerts, as below                                                               |
+| `ALERTS_TOKEN`      | What is shown there, as `Authorization: Bearer`                                           |
 | `DATA_DIR`          | Where `portfolio.db` and the recordings are. Losing it loses all of them                  |
+
+### Watching over it
+
+Once a minute the server keeps how it fares (`watch.rs`, table `metrics`): its processor time and
+memory as shares of what the container may use, those of the whole machine (`machine.rs`), the disk,
+pilots, and how many requests came, were refused or failed. Once an hour the log has a line of it.
+
+`sentry.rs` goes by every answer and counts refusals by address. Some of a kind within ten minutes are
+an alert, and so are ten times as many from all addresses together:
+
+| Alert                         | From one address | What it is                                                           |
+| ----------------------------- | ---------------- | -------------------------------------------------------------------- |
+| `breakIn`                     | 5                | Wrong passkeys, recovery codes or codes of another browser           |
+| `cheating`                    | 5                | Lessons, challenges and shared flights that the server does not take |
+| `probing`                     | 10               | Addresses that do not exist, such as `/.env`                         |
+| `trespassing`                 | 10               | Pages of other sites                                                 |
+| `flooding`                    | 20               | More than is allowed (`guard.rs`), or a socket that is hung up on    |
+| `failing`                     | 5, from anybody  | Answers of 500 and above                                             |
+| `processor`, `memory`, `disk` |                  | Over 90% for five minutes                                            |
+
+Alerts are counted within the minute, and stay with their address (`/64` for IPv6) for 30 days, as do
+metrics. The privacy page says so. Nobody is shut out by an alert: the limits of `guard.rs` hold anyway.
+
+- `docker exec <container> combat alerts [days]` and `combat metrics [hours]` print them, in UTC.
+- The log has each alert as a warning, without the address.
+- `ALERTS_URL` is told of each kind once an hour at most, also without addresses. That is the
+  topic `combat` of the ntfy for all projects, which takes it with `ALERTS_TOKEN`, set in Dokploy.
+  A Discord webhook would do as well, without a token.
+
+A whole server that is down cannot tell anybody. That takes a check from outside.
 
 Once a day the server writes `copies/portfolio.db` in `DATA_DIR`, whole and as of then. That is the
 file for a backup to take, along with `flights`: `portfolio.db` itself may be halfway through a

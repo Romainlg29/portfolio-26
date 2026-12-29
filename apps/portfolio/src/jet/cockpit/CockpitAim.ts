@@ -18,6 +18,7 @@ import {
   type ControlId,
   type ControlKind,
   controlNamed,
+  isOnLever,
   controls,
 } from "./controls";
 import { touchBoxOf } from "./joinControls";
@@ -36,6 +37,9 @@ const inNode = new Ray();
 const grown = new Box3();
 const hit = new Vector3();
 const middle = new Vector3();
+
+/** So much nearer another one has to be for a hand to be at that instead. */
+const STAYS_METERS = 0.008;
 
 /** What a whole hand takes hold of. The rest is pressed, or is the flight's. */
 const GRIPPED_KINDS: ReadonlySet<ControlKind> = new Set<ControlKind>([
@@ -131,7 +135,8 @@ export class CockpitAim {
 
   /**
    * The nearest control or point of a screen on a ray, no farther than its far,
-   * whatever the camera sees: what a hand reaches in a headset.
+   * whatever the camera sees: what a hand reaches in a headset. The levers and
+   * their buttons are not among them, nor the handle that ejects.
    * @returns Whether there is something, which is written into `into`
    * @hot
    */
@@ -139,7 +144,11 @@ export class CockpitAim {
     into.control = null;
     into.point = null;
     into.distance = raycaster.far;
-    for (const id of this._nodes.keys()) this._meetControl(id, raycaster, into);
+    for (const id of this._nodes.keys()) {
+      if (!isOnLever(id) && id !== "eject") {
+        this._meetControl(id, raycaster, into);
+      }
+    }
     for (const screen of this._screens) {
       met.length = 0;
 
@@ -184,9 +193,14 @@ export class CockpitAim {
   /**
    * The control that a hand could take hold of, no farther from it than that.
    * @param place Where its finger and its thumb meet, in the world
+   * @param before What it was at: a hand that trembles stays at that
    * @hot
    */
-  nearestTo(place: Vector3, meters: number): Control | null {
+  nearestTo(
+    place: Vector3,
+    meters: number,
+    before: Control | null = null,
+  ): Control | null {
     let nearest: Control | null = null;
     let least = Infinity;
 
@@ -200,7 +214,8 @@ export class CockpitAim {
       hit.copy(place).applyMatrix4(inverse.copy(node.matrixWorld).invert());
       if (box.distanceToPoint(hit) > meters) continue;
 
-      const distance = hit.distanceTo(box.getCenter(middle));
+      const stays = control === before ? STAYS_METERS : 0;
+      const distance = hit.distanceTo(box.getCenter(middle)) - stays;
 
       if (distance > least) continue;
 

@@ -19,6 +19,7 @@ type Host = {
   pushAt?: (kind: Kind, age: number) => number;
   launch?: (flown: Flown, passed: number) => void;
   flareUp?: () => void;
+  strike?: () => void;
   lookBeside?: (
     camera: PerspectiveCamera,
     beside: NonNullable<Place["beside"]>,
@@ -87,19 +88,35 @@ export const takeCamera = (): void => {
   };
 };
 
-/** Runs in the page: a salvo of flares, as the server would tell of it. */
+/** Runs in the page: salvos of flares and hits, as the server would tell of them. */
 export const takeFlares = (): void => {
   const host = globalThis as unknown as Host;
   const { combat } = host.dogfight;
 
-  host.flareUp = () => {
+  const tell = (event: object): void => {
     const { _listeners: listeners } = combat as unknown as {
       _listeners: Set<(event: object, combat: Combat) => void>;
     };
 
-    for (const listener of listeners) {
-      listener({ type: "decoyReleased", by: combat.side }, combat);
-    }
+    for (const listener of listeners) listener(event, combat);
+  };
+  const HITS_APART_MILLISECONDS = 90;
+  let lastHit = 0;
+
+  host.flareUp = () => tell({ type: "decoyReleased", by: combat.side });
+  host.strike = () => {
+    const now = performance.now();
+
+    if (now - lastHit < HITS_APART_MILLISECONDS) return;
+
+    lastHit = now;
+    tell({
+      type: "hit",
+      on: combat.side === "one" ? "two" : "one",
+      weapon: "gun",
+      damage: 1,
+      place: [Math.random() * 8 - 4, 0.6, Math.random() * 10 - 3],
+    });
   };
 };
 

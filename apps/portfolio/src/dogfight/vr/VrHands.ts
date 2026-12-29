@@ -23,6 +23,11 @@ const CHOICE_PULSE = { strength: 0.5, milliseconds: 30 };
 /** Held so long, a button does its other thing. */
 const HELD_MILLISECONDS = 450;
 const UP = -1;
+/**
+ * A hand that closes on its lever pulls the trigger a little with it. What is
+ * pulled this soon after counts for nothing, until it is pulled again.
+ */
+const SETTLES_MILLISECONDS = 250;
 /** A frame that came late moves no lever farther than this. */
 const LONGEST_SECONDS = 0.1;
 
@@ -137,6 +142,8 @@ export class VrHands implements InputDevice {
   /** Whether its button was down in the frame before, whatever that did */
   protected readonly _wasDown: boolean[] = PRESSES.map(() => true);
   protected readonly _stopFeeling: () => void;
+  /** Since when each hand has its lever */
+  protected readonly _heldSince = { left: UP, right: UP };
   protected _isGunHeld = false;
   protected _hadLever = false;
   protected _untilPulse = 0;
@@ -176,6 +183,8 @@ export class VrHands implements InputDevice {
       this._moveLever();
     } else this.release();
     if (!this._grips.isHolding("right")) this._isGunHeld = false;
+    this._noteHold("left", milliseconds);
+    this._noteHold("right", milliseconds);
     this._press(milliseconds);
   }
 
@@ -203,6 +212,28 @@ export class VrHands implements InputDevice {
     this.release();
     this._options.combat.input.trigger = null;
     this._stopFeeling();
+  }
+
+  /** @hot */
+  protected _noteHold(side: HandSide, milliseconds: number): void {
+    const { _heldSince: since } = this;
+
+    if (!this._grips.isHolding(side)) since[side] = UP;
+    else if (since[side] === UP) since[side] = milliseconds;
+  }
+
+  /** Whether a trigger is only pulled with the hand that closes. */
+  protected _isSettling(
+    { side, button }: Press,
+    milliseconds: number,
+  ): boolean {
+    const since = this._heldSince[side];
+
+    return (
+      button === trigger &&
+      since !== UP &&
+      milliseconds - since < SETTLES_MILLISECONDS
+    );
   }
 
   /** The lever follows the hand that holds it. Where it is let go it stays. */
@@ -248,6 +279,8 @@ export class VrHands implements InputDevice {
     if (isHolding !== undefined && isHolding !== this._grips.isHolding(side)) {
       return;
     }
+    if (this._isSettling(press, milliseconds)) return;
+
     this._since[index] = milliseconds;
     this._wasHeld[index] = false;
     if (held === undefined || isAtOnce === true) this._act(action);

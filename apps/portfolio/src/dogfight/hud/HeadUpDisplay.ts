@@ -175,15 +175,7 @@ export class HeadUpDisplay {
     // The helmet hangs on the jet's own current
     if (strain.isBlind || !usePower.getState().isPowered) return;
     this._flicker.advance(seconds);
-    setCameras(
-      systemOf(view.you.damage, "avionics") > 0 &&
-        usePower.getState().isMainPowered,
-    );
-    if (!this._isCalm) {
-      scope.context.globalAlpha = this._flicker.strengthOf(
-        systemOf(view.you.damage, "avionics"),
-      );
-    }
+    this._feed(scope, systemOf(view.you.damage, "avionics"));
     for (const corners of this._screens) {
       scope.keepClear(corners, own.attitude);
     }
@@ -194,6 +186,14 @@ export class HeadUpDisplay {
     this._holdSign.advance(view, seconds);
     this._holdSign.paint(scope, view);
     scope.context.globalAlpha = 1;
+  }
+
+  /** What the avionics and their current leave of the cameras and the light. */
+  protected _feed(scope: Scope, avionics: number): void {
+    setCameras(avionics > 0 && usePower.getState().isMainPowered);
+    if (!this._isCalm) {
+      scope.context.globalAlpha = this._flicker.strengthOf(avionics);
+    }
   }
 
   /** Says what there is to do in a lesson, and what would do in a fight. */

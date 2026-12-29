@@ -1,8 +1,8 @@
 import * as z from "zod/mini";
 import { FULL_FUEL_KILOGRAMS } from "@/jet/fuel";
+import { airframe, damage, seenSystems, systems } from "./conditionMessages";
 import { lessonProgress, vector } from "./lessonMessages";
 import { look } from "./look";
-import { FIRES, LEAKS, NO_DAMAGE, SYSTEMS, WHOLE } from "../combat/parts";
 
 /** What the combat server and a page say to each other: `crates/README.md`. */
 
@@ -48,52 +48,6 @@ const ending = z.enum([
   "timeUp",
   "forfeited",
 ]);
-
-/** A server from before there was damage to parts says nothing of them. */
-const airframe = z._default(
-  z.tuple([z.number(), z.number(), z.number(), z.number(), z.number()]),
-  [...WHOLE],
-);
-
-const shares = (count: number) => z.array(z.number()).check(z.length(count));
-
-/** Only said of a jet that has some, and never by an older server. */
-const damage = z._default(
-  z.object({
-    systems: shares(SYSTEMS.length),
-    fires: shares(FIRES.length),
-    leaks: shares(LEAKS.length),
-  }),
-  () => ({
-    systems: [...NO_DAMAGE.systems],
-    fires: [...NO_DAMAGE.fires],
-    leaks: [...NO_DAMAGE.leaks],
-  }),
-);
-
-const engineShares = z.tuple([z.number(), z.number()]);
-
-/** Only said once a switch was thrown, and never by an older server. */
-const systems = z._default(
-  z.object({
-    engines: engineShares,
-    auxiliary: z.number(),
-    gear: z.number(),
-    ice: z.number(),
-  }),
-  () => ({
-    engines: [1, 1] as [number, number],
-    auxiliary: 0,
-    gear: 0,
-    ice: 0,
-  }),
-);
-
-/** What of that others see: a jet whose engine stands still, or its gear. */
-const seenSystems = z._default(
-  z.object({ engines: engineShares, gear: z.number() }),
-  () => ({ engines: [1, 1] as [number, number], gear: 0 }),
-);
 
 /** Which sensor holds a lock: a radar is heard by the other jet, infrared not. */
 const lockSensor = z.enum(["radar", "infrared"]);

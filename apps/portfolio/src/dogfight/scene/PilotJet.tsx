@@ -28,6 +28,7 @@ import { showParts } from "@/jet/visibleParts";
 import { wornPaint } from "@/deck/useLook";
 import { coatOf } from "@/jet/Coat";
 import { useQuality } from "@/quality";
+import type { Combat } from "../combat/Combat";
 import type { Dogfight } from "../combat/Dogfight";
 import { BoardReading } from "../board/BoardReading";
 import { useDogfight } from "../combat/useDogfight";
@@ -63,6 +64,21 @@ const SeatView: FC = () => {
   return null;
 };
 
+/** Has the engines, the current and the cabin's air go with the flight. */
+const useCockpitSystems = (combat: Combat): void => {
+  const airSeconds = useRef(0);
+
+  useFrame((_state, seconds) => {
+    flyEngines(combat.own.systems.engines, seconds);
+    flyPower(seconds);
+    airSeconds.current += seconds;
+    if (airSeconds.current < AIR_SECONDS) return;
+
+    flyEnvironment(airSeconds.current);
+    airSeconds.current = 0;
+  }, AT_ONCE);
+};
+
 /** The visitor's jet, round their seat: its stick and lever go with theirs. */
 export const PilotJet: FC<{
   dogfight: Dogfight;
@@ -73,7 +89,6 @@ export const PilotJet: FC<{
   const { finestJetLevel } = useQuality();
   const model = use(loadBreakableJet(finestJetLevel));
   const group = useRef<Group>(null);
-  const airSeconds = useRef(0);
   const [values] = useState(() => ({ pitch: 0, roll: 0, yaw: 0, throttle: 0 }));
 
   useLayoutEffect(
@@ -97,7 +112,7 @@ export const PilotJet: FC<{
   const readAirframe = useCallback(() => combat.shown.own.airframe, [combat]);
   const reach = useCallback((aim: CockpitAim) => hand.reachInto(aim), [hand]);
 
-  useFrame((_state, seconds) => {
+  useFrame(() => {
     const { controls } = combat.input;
 
     values.pitch = controls.pitch;
@@ -105,19 +120,13 @@ export const PilotJet: FC<{
     values.yaw = controls.yaw;
     values.throttle = controls.throttle;
     flight.set(values);
-    flyEngines(combat.own.systems.engines, seconds);
-    flyPower(seconds);
-    airSeconds.current += seconds;
-    if (airSeconds.current >= AIR_SECONDS) {
-      flyEnvironment(airSeconds.current);
-      airSeconds.current = 0;
-    }
     if (!group.current) return;
 
     group.current.visible = !theatre.isOutside;
     coatOf(model.scene).paint(wornPaint());
     group.current.quaternion.copy(combat.own.attitude);
   }, AT_ONCE);
+  useCockpitSystems(combat);
 
   return (
     <group ref={group} name={PILOT_JET}>

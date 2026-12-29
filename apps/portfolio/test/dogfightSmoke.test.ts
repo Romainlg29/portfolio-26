@@ -1,5 +1,5 @@
 import { Vector3 } from "three";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ShownJet } from "@/dogfight/combat/ShownFight";
 import { type Airframe, type Damage, NO_DAMAGE } from "@/dogfight/combat/parts";
 import type { FightEvent } from "@/dogfight/net/messages";
@@ -11,6 +11,7 @@ const METERS_PER_SECOND = 200;
 const SMOKE_EVERY_METERS = 8;
 
 const noBlasts = { explode: () => {}, clear: () => {} };
+const noStrikes = { strike: () => {}, clear: () => {} };
 
 type Hurt = { airframe?: Airframe; damage?: Partial<Damage>; health?: number };
 
@@ -28,7 +29,7 @@ const createJet = ({ airframe, damage, health }: Hurt = {}): ShownJet => {
 
 const fly = (hurt: Hurt, frames = 60): Puff[] => {
   const particles = new SeenParticles(8);
-  const effects = new Effects(particles, noBlasts, {
+  const effects = new Effects(particles, noBlasts, noStrikes, {
     smokeEveryMeters: SMOKE_EVERY_METERS,
     hasWingVapour: true,
   });
@@ -131,44 +132,75 @@ describe("what a damaged jet gives off", () => {
   });
 });
 
-const strike = (hit: Partial<Extract<FightEvent, { type: "hit" }>>): Puff[] => {
+const strike = (hit: Partial<Extract<FightEvent, { type: "hit" }>>) => {
   const particles = new SeenParticles(8);
-  const effects = new Effects(particles, noBlasts, {
-    smokeEveryMeters: SMOKE_EVERY_METERS,
-    hasWingVapour: true,
-  });
+  const strikeJet = vi.fn();
+  const effects = new Effects(
+    particles,
+    noBlasts,
+    { ...noStrikes, strike: strikeJet },
+    { smokeEveryMeters: SMOKE_EVERY_METERS, hasWingVapour: true },
+  );
   const own = createJet();
 
   own.position.set(100, 500, 0);
   // Turned to the left: what is ahead of it is at -x
   own.attitude.setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
   effects.show(
-    { type: "hit", on: "one", weapon: "gun", damage: 5, ...hit },
+    { type: "hit", on: "one", weapon: "shortRange", damage: 5, ...hit },
     () => "own",
     { own, foe: new ShownJet(), missiles: new Map() },
   );
 
-  return particles.puffs;
+  return { puffs: particles.puffs, strikeJet, own };
 };
 
 describe("a hit", () => {
-  it("shows where it struck, as the jet lies in the air", () => {
-    for (const { position } of strike({ place: [0, 0, -8] })) {
+  it("of a missile shows where it struck, as the jet lies in the air", () => {
+    for (const { position } of strike({ place: [0, 0, -8] }).puffs) {
       expect(position.distanceTo(new Vector3(92, 500, 0))).toBeLessThan(1e-6);
     }
   });
 
   it("shows at the middle of the jet if nobody says where", () => {
-    for (const { position } of strike({})) {
+    for (const { position } of strike({}).puffs) {
       expect(position.distanceTo(new Vector3(100, 500, 0))).toBeLessThan(1e-6);
     }
   });
 
-  it("is over in a moment, and leaves dust only for the gun", () => {
-    const byGun = strike({});
+  it("of the gun is aeronautic's", () => {
+    const { puffs, strikeJet, own } = strike({
+      weapon: "gun",
+      place: [0, 0, -8],
+    });
 
-    expect(smokeOf(byGun).length).toBeGreaterThan(0);
-    for (const { kind } of byGun) expect(kind.lifeSeconds).toBeLessThan(1);
-    expect(smokeOf(strike({ weapon: "shortRange" }))).toHaveLength(0);
+    expect(puffs).toHaveLength(0);
+    expect(strikeJet).toHaveBeenCalledWith(own, [0, 0, -8]);
+  });
+});
+
+describe("a gun", () => {
+  const fire = (inFull: "foe" | "jet3"): Puff[] => {
+    const particles = new SeenParticles(8);
+    const effects = new Effects(particles, noBlasts, noStrikes, {
+      smokeEveryMeters: SMOKE_EVERY_METERS,
+      hasWingVapour: true,
+    });
+    const foe = createJet();
+
+    foe.isFiring = true;
+    effects.advance(
+      { own: createJet(), foe, missiles: new Map() },
+      1 / 60,
+      false,
+      inFull,
+    );
+
+    return particles.puffs;
+  };
+
+  it("is of particles for a jet that is drawn simply, and only for that", () => {
+    expect(fire("jet3").length).toBeGreaterThan(0);
+    expect(fire("foe")).toHaveLength(0);
   });
 });

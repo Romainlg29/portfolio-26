@@ -39,14 +39,16 @@ class Lamp extends Sprite {
       fog: false,
       blending: AdditiveBlending,
     });
-    const { r, g, b } = new Color(look.color);
+    const color = new Color(look.color);
     const off = uv().sub(vec2(0.5)).length().mul(2);
     const glow = smoothstep(1, 0, off)
       .pow(3)
       .add(smoothstep(0.16, 0.05, off));
 
     super(material);
-    material.colorNode = vec3(r, g, b).mul(glow).mul(this._strength);
+    material.colorNode = vec3(color.r, color.g, color.b)
+      .mul(glow)
+      .mul(this._strength);
     this.isFlashing = look.isFlashing;
     this.scale.setScalar(GLOW_METERS);
     this.position.copy(
@@ -82,8 +84,9 @@ class Lamps extends Group {
 
   /** @hot */
   show(steady: number, flash: number): void {
-    for (const lamp of this._lamps)
+    for (const lamp of this._lamps) {
       lamp.shine(lamp.isFlashing ? flash : steady);
+    }
   }
 
   override dispose(): void {

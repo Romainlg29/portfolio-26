@@ -18,14 +18,21 @@ import { dropControl, holdAt } from "@/jet/cockpit/heldControls";
 import { touchBoxOf } from "@/jet/cockpit/joinControls";
 import { hasBoard } from "@/jet/cockpit/boardOnScreen";
 import { cockpitInReach } from "./cockpitInReach";
+import { findLever, type NearLever } from "./leverAt";
 import type { HandSide } from "./SeatGrips";
 
-/** So near to a control, a hand that closes takes it. */
-const REACH_METERS = 0.03;
-/** So near to its own lever, it takes that. */
-const LEVER_METERS = 0.07;
-/** A switch goes over this far past the middle of its way, and not before. */
-const PAST_MIDDLE_SHARE = 0.05;
+/**
+ * How near a hand is to what it takes as it closes. One that is on a lever has
+ * that, and next comes the switch that its fingers are at.
+ */
+const REACH_METERS = {
+  onLever: 0.02,
+  atSwitch: 0.015,
+  byLever: 0.06,
+  bySwitch: 0.04,
+} as const;
+/** A switch goes over once it was moved by so much of its way, either way. */
+const FLICK_SHARE = 0.4;
 /** The handle fires so far up. */
 const FIRED_SHARE = 0.9;
 /** A wrist turns less far than a knob does. */
@@ -43,7 +50,7 @@ type HeldBy = "grip" | "trigger";
 
 const now = new Vector3();
 const turned = new Quaternion();
-const palm = new Vector3();
+const nearLever: NearLever = { side: "right", meters: Infinity };
 
 const degreesOf = ({ y, z }: Vector3): number =>
   MathUtils.radToDeg(Math.atan2(z, y));
@@ -74,6 +81,8 @@ const holdPointOf = ({ kind }: Control, box: Box3, into: Vector3): Vector3 => {
 export class ControlGrip {
   /** What it would take, or has */
   control: Control | null = null;
+  /** The lever that it is by, named after its hand, or null */
+  lever: HandSide | null = null;
   protected _heldBy: HeldBy | null = null;
   protected _node: Object3D | null = null;
   protected readonly _limits: Limits = { min: 0, max: 0 };
@@ -85,7 +94,9 @@ export class ControlGrip {
   protected readonly _from = new Vector3();
   protected readonly _takenTurn = new Quaternion();
   protected _value = 0;
-  /** Whether it is past the middle, or the handle all the way up */
+  /** How far it was taken towards the end that it is on its way to */
+  protected _farthest = 0;
+  /** Whether it went over to its most, or the handle all the way up */
   protected _isOver = false;
   /** The knob's, as it was last told */
   protected _share = 0;
@@ -100,21 +111,29 @@ export class ControlGrip {
   }
 
   /**
-   * Finds what the hand is at. A menu is on a screen, and nothing counts then.
-   * @param origin The middle of the hand, in the world
+   * Finds what the hand is at, a lever or something smaller. A menu is on a
+   * screen, and nothing counts then.
+   * @param palm The middle of the hand, in the world
    * @hot
    */
-  seek(side: HandSide, { pinch }: Pincer, origin: Vector3): void {
+  seek({ pinch }: Pincer, palm: Vector3): void {
     const aim = hasBoard() ? null : cockpitInReach();
-    const lever = aim?.grips[side];
-    const isAtLever =
-      lever !== null &&
-      lever !== undefined &&
-      palm.setFromMatrixPosition(lever.matrixWorld).distanceTo(origin) <
-        LEVER_METERS;
+    const { onLever, atSwitch, byLever, bySwitch } = REACH_METERS;
+    const { control: before } = this;
 
-    this.control =
-      aim && !isAtLever ? aim.nearestTo(pinch, REACH_METERS) : null;
+    this.control = null;
+    this.lever = null;
+    if (!aim) return;
+
+    findLever(aim, palm, nearLever);
+
+    const { side, meters } = nearLever;
+
+    if (meters > onLever) {
+      this.control = aim.nearestTo(pinch, atSwitch, before);
+    }
+    if (!this.control && meters < byLever) this.lever = side;
+    else this.control ??= aim.nearestTo(pinch, bySwitch, before);
   }
 
   /** @returns Whether there was something to take */
@@ -133,6 +152,7 @@ export class ControlGrip {
     this._limits.max = max;
     this._value = poseOf(control, this._limits) ?? 0;
     this._isOver = control.kind !== "handle" && this._value > (min + max) / 2;
+    this._farthest = this._value;
     this._share = knobShareAt(this._value);
     node.updateMatrix();
     holdPointOf(control, box, this._point);
@@ -192,6 +212,7 @@ export class ControlGrip {
   leave(): void {
     this.letGo();
     this.control = null;
+    this.lever = null;
   }
 
   /** @hot */
@@ -214,21 +235,25 @@ export class ControlGrip {
   }
 
   /**
-   * Presses it as the hand takes it past the middle, if it does not stand there
+   * Presses it as the hand takes it over, from wherever it turned back, if it does not stand there
    * already. One that is refused falls back by itself, and is not tried again
    * before the hand was back too.
    * @hot
    */
   protected _flick(control: Control, value: number): boolean {
     const { min, max } = this._limits;
+    const far = this._farthest;
+
+    this._farthest = this._isOver ? Math.max(far, value) : Math.min(far, value);
+    if (Math.abs(value - this._farthest) < (max - min) * FLICK_SHARE) {
+      return false;
+    }
+
     const middle = (min + max) / 2;
-    const slack = (max - min) * PAST_MIDDLE_SHARE;
-    const wasOver = this._isOver;
-
-    this._isOver = value > (wasOver ? middle - slack : middle + slack);
-    if (this._isOver === wasOver) return false;
-
     const isOverAlready = (poseOf(control, this._limits) ?? value) > middle;
+
+    this._farthest = value;
+    this._isOver = !this._isOver;
 
     if (isOverAlready !== this._isOver) press(control.id);
 

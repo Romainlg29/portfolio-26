@@ -18,8 +18,9 @@ import {
 } from "./outlets";
 import type { Particles } from "./Particles";
 import { eitherWay, scatter } from "./scatter";
+import type { Strikes } from "./Strikes";
 
-/** As the server's gun: `crates/combat/src/gun.rs`. */
+/** As the server's gun: `crates/combat/src/gun.rs`. For a jet that is drawn simply. */
 const SECONDS_BETWEEN_ROUNDS = 1 / 28;
 const MUZZLE_METERS_PER_SECOND = 1050;
 const SPREAD = 0.0025;
@@ -40,9 +41,6 @@ const SMOKES_AFTER_METERS = 2;
 const TRAIL_METERS_PER_SECOND = 3.5;
 
 const HIT_SPARKS = 14;
-const HIT_DEBRIS = 3;
-const HIT_DEBRIS_PACE = 0.8;
-const HIT_DEBRIS_METERS_PER_SECOND = 9;
 const CHAFF_PIECES = 16;
 /** Where it comes out, in the jet's own frame. */
 const TAIL = new Vector3(0, 0.1, 7);
@@ -80,12 +78,16 @@ type Hit = Extract<FightEvent, { type: "hit" }>;
 /** What draws the blasts. */
 export type Explosive = Pick<Blasts, "explode" | "clear">;
 
+/** What draws the rounds that strike. */
+export type Struck = Pick<Strikes, "strike" | "clear">;
+
 type EffectsOptions = Pick<Amounts, "smokeEveryMeters" | "hasWingVapour">;
 
 /** Turns what happens in the fight into fire and smoke. */
 export class Effects {
   protected readonly _particles: Particles;
   protected readonly _blasts: Explosive;
+  protected readonly _strikes: Struck;
   protected readonly _smokeEveryMeters: number;
   /** Where each missile was last, or in a headset last left smoke */
   protected readonly _trails = new Map<number, Vector3>();
@@ -97,11 +99,13 @@ export class Effects {
   constructor(
     particles: Particles,
     blasts: Explosive,
+    strikes: Struck,
     { smokeEveryMeters, hasWingVapour }: EffectsOptions,
   ) {
     this._hasWingVapour = hasWingVapour;
     this._particles = particles;
     this._blasts = blasts;
+    this._strikes = strikes;
     this._smokeEveryMeters = smokeEveryMeters;
   }
 
@@ -109,13 +113,15 @@ export class Effects {
   clear(): void {
     this._particles.vanish();
     this._blasts.clear();
+    this._strikes.clear();
     this._trails.clear();
   }
 
   /**
    * @param isFromSeat Whether the visitor's jet is seen from its seat: right
    *   over the wings, `WingVapour` would fill the picture, so particles do
-   * @param inFull The other jet that is drawn in full, with `WingVapour`
+   * @param inFull The other jet that is drawn in full, with `WingVapour` and a
+   *   `JetGun`, as the visitor's own
    * @hot
    */
   advance(
@@ -126,7 +132,7 @@ export class Effects {
   ): void {
     const { own, missiles } = fight;
 
-    if (own.isSeen) this._tend("own", own, seconds);
+    if (own.isSeen) this._smoulder("own", own, seconds);
     if (own.isSeen && (isFromSeat || !this._hasWingVapour)) {
       this._wring("own", own, seconds);
     }
@@ -137,7 +143,8 @@ export class Effects {
       if (this._isWrung(who === inFull, jet, own)) {
         this._wring(who, jet, seconds);
       }
-      this._tend(who, jet, seconds);
+      if (jet.isFiring && who !== inFull) this._shoot(who, jet, seconds);
+      this._smoulder(who, jet, seconds);
     }
     this._trail(missiles);
   }
@@ -150,12 +157,6 @@ export class Effects {
     if (isInFull) return !this._hasWingVapour;
 
     return jet.position.distanceTo(own.position) < VAPOUR_SEEN_METERS;
-  }
-
-  /** @hot */
-  protected _tend(who: Who, jet: ShownJet, seconds: number): void {
-    if (jet.isFiring) this._shoot(who, jet, seconds);
-    this._smoulder(who, jet, seconds);
   }
 
   /** The end of a jet. */
@@ -356,7 +357,9 @@ export class Effects {
       case "hit": {
         const struck = jetOf(fight, seat(event.on));
 
-        if (struck.isSeen) this._strike(struck, event);
+        if (!struck.isSeen) break;
+        if (event.weapon === "gun") this._strikes.strike(struck, event.place);
+        else this._strike(struck, event);
         break;
       }
       case "missileEnded": {
@@ -382,24 +385,15 @@ export class Effects {
     }
   }
 
-  /** Where a round or a missile struck: at its middle if nobody says. */
+  /** Where a missile struck: at its middle if nobody says. Its blast hides the rest. */
   protected _strike(
     { position, attitude, velocity }: ShownJet,
-    { place: struckAt, weapon }: Pick<Hit, "place" | "weapon">,
+    { place: struckAt }: Pick<Hit, "place">,
   ): void {
     place.set(0, 0, 0);
     if (struckAt) place.fromArray(struckAt);
     place.applyQuaternion(attitude).add(position);
     this._spark(place, velocity, HIT_SPARKS, 60);
-    // A missile's own blast hides the rest
-    if (weapon !== "gun") return;
-
-    for (let i = 0; i < HIT_DEBRIS; i += 1) {
-      flight.copy(velocity).multiplyScalar(HIT_DEBRIS_PACE);
-      scatter(flight, HIT_DEBRIS_METERS_PER_SECOND);
-      this._particles.emit(particleKinds.debris, place, flight);
-    }
-    this._particles.emit(particleKinds.impact, place, velocity);
   }
 
   /** Lets a little cloud of chaff out under the tail. */

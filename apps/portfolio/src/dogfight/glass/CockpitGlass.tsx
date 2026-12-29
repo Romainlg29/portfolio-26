@@ -41,7 +41,7 @@ const GlassEffects: FC<CockpitGlassProps> = ({ combat, theatre, sky }) => {
     () => new Drops(glass, sky.depth, isCalm()),
     [glass, sky],
   );
-  const now = useRef({ strength: 0, sun: 1 });
+  const now = useRef({ strength: 0, sun: 1, taken: 0, mist: 0 });
 
   useFrame(({ camera, renderer }, delta) => {
     const { current: shown } = now;
@@ -78,10 +78,9 @@ const GlassEffects: FC<CockpitGlassProps> = ({ combat, theatre, sky }) => {
       delta * theatre.pace,
     );
     glare.follow(camera as PerspectiveCamera, shown.strength * shown.sun);
-    drops.follow(water, shown.strength, {
-      taken,
-      mist: mistOn(useEnvironment.getState().glassCelsius),
-    });
+    shown.taken = taken;
+    shown.mist = mistOn(useEnvironment.getState().glassCelsius);
+    drops.follow(water, shown.strength, shown);
   }, AFTER_JETS);
 
   return (

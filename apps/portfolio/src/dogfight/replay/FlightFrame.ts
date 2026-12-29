@@ -39,7 +39,7 @@ const writeJet = (
   jet.velocity.fromArray(seen.velocity);
   jet.attitude.fromArray(seen.attitude);
   jet.surfaces.fromArray(seen.surfaces);
-  jet.push(seen.throttle, seen.systems.engines);
+  jet.spool(seen.throttle, seen.systems.engines);
   jet.health = seen.health;
   jet.airframe = seen.airframe;
   jet.damage = seen.damage;

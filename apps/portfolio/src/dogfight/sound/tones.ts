@@ -1,4 +1,3 @@
-import { useCockpit } from "@/jet/cockpit/useCockpit";
 import type { Chime } from "../school/School";
 import type { Alert } from "./Annunciator";
 
@@ -21,13 +20,6 @@ export const CHIMES: Readonly<
   pass: { hertz: [440, 554, 659, 880, 1109, 1319], seconds: 0.16 },
 };
 export const CHIME_LEVEL = 0.2;
-
-/** What the knobs of a cockpit leave of a tone: 1 where they are left. */
-export const volumeOf = (knob: "first-volume" | "second-volume"): number => {
-  const { knobs } = useCockpit.getState();
-
-  return 4 * (knobs[knob] ?? 0.5) * (knobs["panel-volume"] ?? 0.5);
-};
 
 /** One part of the helmet has passed its test. */
 export const PASSED = { hertz: 1560, seconds: 0.05, level: 0.16 } as const;

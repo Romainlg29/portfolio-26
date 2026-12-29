@@ -27,6 +27,8 @@ const CUT_SECONDS = 0.02;
 /** How long a call of the plane is worth saying. */
 const CALL_SECONDS = 3;
 const TEST_CALL_SECONDS = 2.5;
+/** The last word of the test waits for all the others. */
+const READY_SECONDS = 6;
 
 type Voice = PlaneVoice | InstructorVoice;
 
@@ -128,7 +130,7 @@ export class CockpitVoices {
 
     if (line) this._plane.speaker.add([line], TEST_CALL_SECONDS);
     if (index === PLANE_TESTS.length - 1) {
-      this._plane.speaker.add([PLANE.ready], TEST_CALL_SECONDS);
+      this._plane.speaker.add([PLANE.ready], READY_SECONDS);
     }
   }
 
