@@ -21,7 +21,9 @@ mod target;
 
 pub use beyond::Habits;
 pub use network::{INTERFACE, Layer, MEMORY, Memory, ModelError, Network};
-pub use neural::{CONTACTS, Choice, FEATURES, HEADS, LOGITS, OBSERVATIONS, OWN, STEPS_BETWEEN_CHOICES};
+pub use neural::{
+    CONTACTS, Choice, FEATURES, HEADS, LOGITS, OBSERVATIONS, OWN, Reflexes, STEPS_BETWEEN_CHOICES,
+};
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -320,6 +322,16 @@ impl Bot {
         self
     }
 
+    /// Gives a trained pilot other reflexes, to find out which are best. Others are left
+    /// as they are.
+    pub fn with_reflexes(mut self, reflexes: Reflexes) -> Self {
+        if let Some(mind) = &mut self.mind {
+            mind.reflexes = reflexes;
+        }
+
+        self
+    }
+
     /// Flies beyond sight as told, to find out what is best there.
     pub fn with_habits(mut self, habits: Habits) -> Self {
         self.habits = habits;
@@ -340,7 +352,7 @@ impl Bot {
         if let Some(mind) = &mut self.mind {
             mind.remember(&view);
 
-            if !neural::is_beyond_sight(&view, fight.battle()) {
+            if !neural::is_beyond_sight(&view, fight.battle(), mind.reflexes.near_meters) {
                 return self.fly_by_choice(&view, fight);
             }
         }

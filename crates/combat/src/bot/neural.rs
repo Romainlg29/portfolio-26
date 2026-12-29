@@ -54,11 +54,32 @@ const PULLS: [f32; 3] = [0.45, 0.7, 1.0];
 /// missile locks from. The first holds fire.
 const LAUNCHES_WITHIN: [f32; 5] = [0.0, 0.4, 0.6, 0.8, 0.95];
 
-/// It waits this long after a launch, to see what comes of it.
-const SECONDS_BETWEEN_LAUNCHES: f32 = 4.0;
-const NEAR_METERS: f32 = 12_000.0;
-const GUN_METERS: f32 = 1_000.0;
-const GUN_RADIANS: f32 = 0.02;
+/// What it does by reflex, beside what its network chooses.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Reflexes {
+    /// It waits this long after a launch, to see what comes of it
+    pub seconds_between_launches: f32,
+    /// How much farther or nearer than what it chose it launches
+    pub launch_scale: f32,
+    /// How near it has to be to fire the gun, and how far beside its mark it fires already
+    pub gun_meters: f32,
+    pub gun_radians: f32,
+    /// From where a fight beyond sight becomes one like any other, which the network flies
+    pub near_meters: f32,
+}
+
+/// What `trainer tune-reflexes` found to win most, against aces.
+impl Default for Reflexes {
+    fn default() -> Self {
+        Self {
+            seconds_between_launches: 8.5,
+            launch_scale: 1.09,
+            gun_meters: 1_080.0,
+            gun_radians: 0.0175,
+            near_meters: 12_200.0,
+        }
+    }
+}
 
 /// What it chose, one place for each of `HEADS`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -96,6 +117,7 @@ impl Choice {
 
 /// What it keeps in its head.
 pub(super) struct Mind {
+    pub(super) reflexes: Reflexes,
     /// Nobody, while it is trained and told what to choose
     network: Option<Arc<Network>>,
     /// What the network's memory holds
@@ -113,6 +135,7 @@ pub(super) struct Mind {
 impl Mind {
     pub(super) fn new(network: Option<Arc<Network>>) -> Self {
         Self {
+            reflexes: Reflexes::default(),
             network,
             memory: Vec::new(),
             choice: Choice::default(),
@@ -179,13 +202,13 @@ impl Mind {
 
 /// Whether the other one is still so far off that the trained pilot leaves the flying to
 /// the ace's habits.
-pub(super) fn is_beyond_sight(view: &View, battle: Battle) -> bool {
+pub(super) fn is_beyond_sight(view: &View, battle: Battle, near_meters: f32) -> bool {
     let meters = match &view.foe {
         Some(foe) => Some(foe.motion.position.distance(view.you.motion.position)),
         None => view.target_track().and_then(|track| track.range_meters),
     };
 
-    battle == Battle::Bvr && meters.is_none_or(|meters| meters >= NEAR_METERS)
+    battle == Battle::Bvr && meters.is_none_or(|meters| meters >= near_meters)
 }
 
 /// The nearest missile that comes, or whence one does.
@@ -466,7 +489,8 @@ impl Bot {
     pub fn observe(&self, fight: &Fight) -> Option<[f32; OBSERVATIONS]> {
         let mind = self.mind.as_ref()?;
         let view = fight.view(self.side);
-        let is_its_own = view.phase == PhaseName::Live && !is_beyond_sight(&view, fight.battle());
+        let is_its_own = view.phase == PhaseName::Live
+            && !is_beyond_sight(&view, fight.battle(), mind.reflexes.near_meters);
 
         (is_its_own && mind.steps_to_choice == 0).then(|| self.tell(mind, &view, fight))
     }
@@ -683,8 +707,8 @@ impl Bot {
         let flown = self.fly(view);
         let off_nose = |way: Vec3| (view.you.motion.attitude * Vec3::NEG_Z).dot(way);
         let is_firing = view.foe.as_ref().is_some_and(|foe| {
-            foe.motion.position.distance(view.you.motion.position) < GUN_METERS
-                && Mind::lead(view).is_some_and(|lead| off_nose(lead) > cosf(GUN_RADIANS))
+            foe.motion.position.distance(view.you.motion.position) < mind.reflexes.gun_meters
+                && Mind::lead(view).is_some_and(|lead| off_nose(lead) > cosf(mind.reflexes.gun_radians))
         });
         let controls = Controls {
             throttle: if safe.is_some() || view.you.frame().turning_shares().min_element() < 0.6 {
@@ -703,13 +727,15 @@ impl Bot {
 
         let meters = view.foe.as_ref().map(|foe| foe.motion.position.distance(view.you.motion.position));
         let most_meters = fight.arms().traits(view.you.weapon).most_meters;
-        let is_within = meters.is_some_and(|meters| meters < most_meters * LAUNCHES_WITHIN[launch]);
+        let is_within = meters.is_some_and(|meters| {
+            meters < most_meters * LAUNCHES_WITHIN[launch] * mind.reflexes.launch_scale
+        });
 
         if is_within
             && has_chosen_weapon
             && !view.is_fire_held
             && view.you.lock >= 1.0
-            && mind.seconds_since_launch >= SECONDS_BETWEEN_LAUNCHES
+            && mind.seconds_since_launch >= mind.reflexes.seconds_between_launches
         {
             fight.launch(self.side);
             mind.seconds_since_launch = 0.0;
