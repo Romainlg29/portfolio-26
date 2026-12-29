@@ -92,7 +92,11 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const createFlights = (storage: FlightStorage, token: string | null = null) =>
-  new Flights({ storage, serverAddress: ADDRESS, readToken: () => token });
+  new Flights({
+    storage,
+    serverAddress: ADDRESS,
+    readCaller: () => (token === null ? null : { type: "browser", token }),
+  });
 
 describe("the flights of a browser", () => {
   it("are the last twenty, the newest first", async () => {

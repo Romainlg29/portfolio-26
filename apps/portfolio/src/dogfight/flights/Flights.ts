@@ -1,3 +1,4 @@
+import type { Caller } from "../net/caller";
 import { fetchFlight, sendFlight, type Sent } from "../net/flightServer";
 import {
   type FlownFlight,
@@ -15,7 +16,7 @@ type FlightsOptions = {
   /** The combat server's, or null for a site without one */
   serverAddress: string | null;
   /** Who the pilot is to the server, or null while it has not said */
-  readToken: () => string | null;
+  readCaller: () => Caller | null;
 };
 
 /**
@@ -26,16 +27,16 @@ type FlightsOptions = {
 export class Flights {
   protected readonly _storage: FlightStorage;
   protected readonly _serverAddress: string | null;
-  protected readonly _readToken: () => string | null;
+  protected readonly _readCaller: () => Caller | null;
   protected _last: { flight: LocalFlight; file: Uint8Array } | null = null;
   /** One is sent after the other, so that none is sent twice */
   protected _sending: Promise<void> = Promise.resolve();
   protected _hasSentPending = false;
 
-  constructor({ storage, serverAddress, readToken }: FlightsOptions) {
+  constructor({ storage, serverAddress, readCaller }: FlightsOptions) {
     this._storage = storage;
     this._serverAddress = serverAddress;
-    this._readToken = readToken;
+    this._readCaller = readCaller;
   }
 
   /** The training flight that has just ended, also where nothing is kept. */
@@ -123,13 +124,13 @@ export class Flights {
     flight: LocalFlight,
     file: Uint8Array<ArrayBuffer>,
   ): Promise<void> {
-    const token = this._readToken();
+    const caller = this._readCaller();
 
-    if (this._serverAddress === null || token === null) return;
+    if (this._serverAddress === null || caller === null) return;
 
     const { opponent, paints } = flight;
     const sent = await sendFlight(this._serverAddress, {
-      token,
+      caller,
       opponent,
       paints,
       file,

@@ -12,10 +12,12 @@ use std::time::Duration;
 
 /// How the copy from before a step is called, up to its number.
 const BEFORE_STEP: &str = "before-step-";
+/// The file of an earlier name, from which the records were taken over.
+pub const EARLIER: &str = "pilots.db";
 
 type Step = fn(&Transaction) -> rusqlite::Result<()>;
 
-const STEPS: &[Step] = &[pilots, accounts, lessons];
+const STEPS: &[Step] = &[pilots, accounts, lessons, settings];
 
 /// SQLite keeps it in 32 bits.
 fn number_of(steps: &[Step]) -> u32 {
@@ -66,7 +68,7 @@ impl From<io::Error> for MigrationError {
 }
 
 /// Goes on with the file of an earlier name, if there is none of the new one yet. The earlier
-/// one stays as it is.
+/// one stays as it is, until it goes as the copies do.
 pub fn take_over(earlier: &Path, path: &Path) -> Result<(), MigrationError> {
     if path.exists() || !earlier.exists() {
         return Ok(());
@@ -119,12 +121,15 @@ fn take(connection: &mut Connection, steps: &[Step], copies: Option<&Path>) -> R
     Ok(())
 }
 
-/// Removes the copies from before a step once they are old, as somebody may have deleted their
-/// account since.
+/// Removes the copies from before a step, and the file of the earlier name, once they are old:
+/// somebody may have deleted their account since.
 pub fn forget_copies(folder: &Path, oldest: Duration) -> io::Result<()> {
     for file in fs::read_dir(folder)? {
         let file = file?;
-        let is_copy = file.file_name().to_string_lossy().starts_with(BEFORE_STEP);
+        let name = file.file_name();
+        let name = name.to_string_lossy();
+        // With its journal, if a server that was stopped has left one
+        let is_copy = name.starts_with(BEFORE_STEP) || name.starts_with(EARLIER);
 
         if is_copy && file.metadata()?.modified()?.elapsed().is_ok_and(|age| age > oldest) {
             fs::remove_file(file.path())?;
@@ -179,6 +184,10 @@ fn accounts(transaction: &Transaction) -> rusqlite::Result<()> {
 
 fn lessons(transaction: &Transaction) -> rusqlite::Result<()> {
     transaction.execute_batch(include_str!("migrations/003_lessons.sql"))
+}
+
+fn settings(transaction: &Transaction) -> rusqlite::Result<()> {
+    transaction.execute_batch(include_str!("migrations/004_settings.sql"))
 }
 
 #[cfg(test)]
@@ -272,6 +281,8 @@ mod tests {
 
         forget_copies(&folder.0, Duration::from_secs(60)).unwrap();
         assert!(folder.0.join("before-step-2.db").exists());
+        fs::write(folder.0.join(EARLIER), "taken over").unwrap();
+        fs::write(folder.0.join("pilots.db-wal"), "its journal").unwrap();
         forget_copies(&folder.0, Duration::ZERO).unwrap();
         let left: Vec<_> = fs::read_dir(&folder.0).unwrap().map(|file| file.unwrap().file_name()).collect();
         assert_eq!(left, ["portfolio.db"]);

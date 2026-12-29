@@ -608,6 +608,11 @@ impl Records {
 
             Ok(Some(json!({
                 "account": overview,
+                "settings": rows(
+                    connection,
+                    "SELECT part, value, changed_at FROM settings WHERE account = ?1",
+                    account
+                )?,
                 "sessions": rows(connection, "SELECT created_at, seen_at FROM sessions WHERE account = ?1", account)?,
                 "pilot": of_pilot(
                     "SELECT callsign, rating, deviation, volatility, wins, draws, losses, fought_at, seen_at

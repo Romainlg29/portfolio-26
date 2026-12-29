@@ -1,4 +1,6 @@
 import { type FC, useEffect, useRef } from "react";
+import { followLoadout } from "@/jet/hardpoints/useLoadout";
+import { followSetup } from "@/jet/cockpit/screenSetup";
 import { followSound } from "@/sound/useSound";
 import "./deck.css";
 import { followLook } from "./useLook";
@@ -33,6 +35,9 @@ const Frame: FC = () => {
     );
     addEventListener("storage", followSound, { signal: listening.signal });
     addEventListener("storage", followLook, { signal: listening.signal });
+    // An account brings along what was set in another browser
+    addEventListener("storage", followLoadout, { signal: listening.signal });
+    listening.signal.addEventListener("abort", followSetup());
 
     return () => {
       listening.abort();

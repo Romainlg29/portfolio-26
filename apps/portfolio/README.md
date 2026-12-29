@@ -1185,6 +1185,25 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
   page, blasts and smoke are given the depth that `CloudView` keeps (`solidScene`),
   and the glare is left out. A new effect needs one of these.
 
+## Accounts
+
+`/account/` (`src/account`) is a page of its own: creating an account, signing in with a passkey,
+passkeys, recovery codes, the username, a copy of all that is kept, and deleting it. The server's half
+is in `crates/README.md`, "Accounts". The dogfight shows the way there under Setup, once the server
+says that it has accounts.
+
+- **Nothing else runs there.** `vite/policy.ts` writes a content security policy into the page, by which
+  it loads the site's own files and asks the combat server, and nobody else. It has no analytics, and
+  nginx lets no page show it in a frame.
+- **What could take the account away** is asked for once more with a passkey (`surely` in `deeds.ts`),
+  if the server says `unconfirmed`.
+- **Who asks** (`net/caller.ts`) is the account, by a cookie that no script reads, or else the pilot of
+  the browser, by its token. Never both.
+- **Settings** (`SettingsSync`): a part that was changed in this browser since it last met the account
+  goes there, and any other comes from it. Without that memory, as at the first visit, the account's count.
+  Recordings and ghosts stay in the browser they were flown in.
+- `/privacy/` says, in English and French, what is kept and for how long. **Change it with what is kept.**
+
 ## Statistics
 
 `src/stats` tells Rybbit what is done in the hangar and how it runs. It is

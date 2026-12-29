@@ -1,4 +1,5 @@
 import * as z from "zod/mini";
+import { callAs, type Caller } from "./caller";
 import { httpAddress } from "./httpAddress";
 
 const PATIENCE_MILLISECONDS = 60_000;
@@ -33,7 +34,7 @@ export const fetchDaily = async (
   return z.parse(z.array(standing), await answer.json());
 };
 
-type Sending = { day: number; token: string; file: Uint8Array<ArrayBuffer> };
+type Sending = { day: number; caller: Caller; file: Uint8Array<ArrayBuffer> };
 
 /**
  * Sends a flight in, which the server flies again to take its time.
@@ -41,12 +42,14 @@ type Sending = { day: number; token: string; file: Uint8Array<ArrayBuffer> };
  */
 export const sendDaily = async (
   serverAddress: string,
-  { day, token, file }: Sending,
+  { day, caller, file }: Sending,
 ): Promise<DailyStanding> => {
+  const { credentials, headers } = callAs(caller);
   const answer = await fetch(addressOf(serverAddress, day), {
     method: "POST",
+    credentials,
     headers: {
-      Authorization: `Bearer ${token}`,
+      ...headers,
       "Content-Type": "application/octet-stream",
     },
     body: file,

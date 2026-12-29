@@ -4,7 +4,7 @@ import {
   readPost,
   type FrameStatus,
 } from "@/deck/protocol";
-import { parseSaved, useLoadout } from "@/jet/hardpoints/useLoadout";
+import { followLoadout } from "@/jet/hardpoints/useLoadout";
 import { followSound } from "@/sound/useSound";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
@@ -69,11 +69,6 @@ const reportStatus = (signal: AbortSignal): void => {
     for (const stop of stops) stop();
   });
   report();
-};
-
-/** What is hung on the jet in the hangar, as it is hung. */
-const followLoadout = ({ key, newValue }: StorageEvent): void => {
-  if (key === "jet-loadout") useLoadout.setState(parseSaved(newValue));
 };
 
 /** Has the dogfight and the hangar round its frame know of one another. */

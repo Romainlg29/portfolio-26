@@ -5,6 +5,7 @@ import { analytics } from "./vite/analytics.ts";
 import { articles } from "./vite/articles.ts";
 import { assets } from "./vite/assets.ts";
 import { jetDrawing } from "./vite/jetDrawing.ts";
+import { policy } from "./vite/policy.ts";
 import { preloadedFonts } from "./vite/fonts.ts";
 import { hangarPreloads } from "./vite/hangarPreloads.ts";
 import { prerenderedDocument } from "./vite/prerender.ts";
@@ -17,8 +18,10 @@ const LIBRARIES = [
   { name: "three", test: /\/three\/src\/(?!renderers\/webgl-fallback)/ },
   {
     name: "react",
-    test: /\/node_modules\/(?:react|react-dom|scheduler|zustand|its-fine|@react-three|use-sync-external-store)\//,
+    test: /\/node_modules\/(?:react|react-dom|scheduler|zustand|use-sync-external-store)\//,
   },
+  // Apart from react, as the page of the account draws nothing with three
+  { name: "fiber", test: /\/node_modules\/(?:its-fine|@react-three)\// },
 ];
 
 /** React Three Fiber and earthkit name WebGLRenderer, which three/webgpu does not have. */
@@ -33,6 +36,7 @@ export default defineConfig({
     preloadedFonts(),
     hangarPreloads(),
     jetDrawing(),
+    policy(),
     prerenderedDocument(),
   ],
   resolve: {
@@ -55,7 +59,12 @@ export default defineConfig({
     chunkSizeWarningLimit: 1800,
     rolldownOptions: {
       ...WITHOUT_WEBGL_RENDERER,
-      input: ["index.html", "dogfight/index.html"],
+      input: [
+        "index.html",
+        "dogfight/index.html",
+        "account/index.html",
+        "privacy/index.html",
+      ],
       checks: { importIsUndefined: false },
       output: { codeSplitting: { groups: LIBRARIES } },
     },

@@ -1,29 +1,11 @@
 import type { Line, LineListener } from "./Line";
 import { type PilotMessage, readMessage } from "./messages";
+import { keepToken, readToken } from "./token";
 
-const TOKEN_KEY = "dogfight-token";
 /** The server lets a line go that says nothing for 90 s. */
 const SAY_HERE_MILLISECONDS = 30_000;
 const FIRST_RETRY_MILLISECONDS = 500;
 const LONGEST_RETRY_MILLISECONDS = 8000;
-
-/** Who the pilot is to the server, as an earlier visit was told. */
-export const readToken = (): string | null => {
-  try {
-    return localStorage.getItem(TOKEN_KEY);
-  } catch {
-    return null;
-  }
-};
-
-/** Keeps who the pilot is, for a visit to come, if the browser lets it. */
-const keepToken = (token: string): void => {
-  try {
-    localStorage.setItem(TOKEN_KEY, token);
-  } catch {
-    // The rating then lasts as long as the page
-  }
-};
 
 /** The line to the combat server. When it is cut it opens again by itself. */
 export class ServerLine implements Line {

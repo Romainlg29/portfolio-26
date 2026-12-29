@@ -3,6 +3,7 @@ import { LESSON_IDS } from "@/deck/lessons";
 import { takeDaily } from "@/deck/useDaily";
 import { takeRecords } from "@/deck/useRecords";
 import type { Flights } from "../flights/Flights";
+import type { Caller } from "../net/caller";
 import { sendDaily } from "../net/dailyServer";
 import { fetchReached, type Judged, sendLesson } from "../net/schoolServer";
 import { type DayResult, type LessonResult, useSchool } from "./useSchool";
@@ -42,7 +43,7 @@ type ProgressOptions = {
   /** The combat server's, or null for a site without one: then the browser's word counts */
   serverAddress: string | null;
   /** Who the pilot is to the server, or null while it has not said */
-  readToken: () => string | null;
+  readCaller: () => Caller | null;
 };
 
 /**
@@ -52,14 +53,14 @@ type ProgressOptions = {
 export class Progress {
   protected readonly _flights: ProgressOptions["flights"];
   protected readonly _serverAddress: string | null;
-  protected readonly _readToken: () => string | null;
+  protected readonly _readCaller: () => Caller | null;
   /** One thing after the other, so that no older word comes last */
   protected _asking: Promise<void> = Promise.resolve();
 
-  constructor({ flights, serverAddress, readToken }: ProgressOptions) {
+  constructor({ flights, serverAddress, readCaller }: ProgressOptions) {
     this._flights = flights;
     this._serverAddress = serverAddress;
-    this._readToken = readToken;
+    this._readCaller = readCaller;
   }
 
   /** The server is there: it gets what it has missed, and says how far the pilot got. */
@@ -98,24 +99,24 @@ export class Progress {
 
   /** Takes over what the server has. It throws if that cannot be asked. */
   protected async _learn(): Promise<void> {
-    const token = this._readToken();
+    const caller = this._readCaller();
 
-    if (this._serverAddress === null || token === null) return;
+    if (this._serverAddress === null || caller === null) return;
 
-    const { lessons, daily } = await fetchReached(this._serverAddress, token);
+    const { lessons, daily } = await fetchReached(this._serverAddress, caller);
 
     takeRecords(lessons);
     takeDaily(daily);
   }
 
   protected async _judge({ lesson, flight }: Unsent): Promise<Judged> {
-    const token = this._readToken();
+    const caller = this._readCaller();
     const file = await this._flights.readKept(flight);
 
     if (!file) return "refused";
-    if (this._serverAddress === null || token === null) return "later";
+    if (this._serverAddress === null || caller === null) return "later";
 
-    return sendLesson(this._serverAddress, { lesson, token, file });
+    return sendLesson(this._serverAddress, { lesson, caller, file });
   }
 
   protected async _sendAgain(missed: Unsent): Promise<void> {
@@ -163,15 +164,15 @@ export class Progress {
       told = { ...flown, standing };
       useSchool.setState({ day: told });
     };
-    const token = this._readToken();
+    const caller = this._readCaller();
     const file = await this._flights.readKept(flight);
 
-    if (this._serverAddress === null || token === null || !file) return;
+    if (this._serverAddress === null || caller === null || !file) return;
 
     tell("asking");
     try {
       tell(
-        await sendDaily(this._serverAddress, { day: flown.day, token, file }),
+        await sendDaily(this._serverAddress, { day: flown.day, caller, file }),
       );
     } catch {
       tell("failed");

@@ -169,8 +169,12 @@ impl Browser {
     }
 
     async fn show(&mut self) -> Option<Value> {
+        self.fetch("").await
+    }
+
+    async fn fetch(&mut self, path: &str) -> Option<Value> {
         let mut request =
-            self.client.get(format!("http://{}/v1/account", self.address)).header("origin", SITE);
+            self.client.get(format!("http://{}/v1/account{path}", self.address)).header("origin", SITE);
 
         if let Some(cookie) = &self.cookie {
             request = request.header("cookie", format!("a=b; __Host-session={cookie}"));
@@ -225,6 +229,7 @@ async fn a_pilot_keeps_what_they_have_and_is_the_same_everywhere() {
     let (mut home, mut phone) = (server.browser(), Phone::new());
     let before = home.play().await;
     let id = before["pilot"]["id"].clone();
+    assert_eq!(before["account"], "signedOut");
     server.sql("UPDATE pilots SET rating = 1777, wins = 3").await;
 
     let codes = home.create(&mut phone, "Le_Gall29").await;
@@ -239,6 +244,7 @@ async fn a_pilot_keeps_what_they_have_and_is_the_same_everywhere() {
         assert_eq!(welcome["pilot"]["id"], id);
         assert_eq!(welcome["pilot"]["callsign"], "Le_Gall29");
         assert_eq!(welcome["pilot"]["rating"], 1777.0);
+        assert_eq!(welcome["account"], "signedIn");
         assert_eq!(welcome["token"], Value::Null, "a token would open the account without a passkey");
     }
 
@@ -453,6 +459,38 @@ async fn passkeys_come_and_go_but_for_the_last() {
     let asked = elsewhere.ask("/sign-in/begin", json!({})).await;
     elsewhere.is_refused("/sign-in/finish", old.show(&asked), "badPasskey").await;
     elsewhere.sign_in(&mut new).await;
+}
+
+#[tokio::test]
+async fn settings_are_the_same_in_every_browser() {
+    let server = Server::start().await;
+    let (mut home, mut elsewhere, mut phone) = (server.browser(), server.browser(), Phone::new());
+    home.create(&mut phone, "Falcon").await;
+    elsewhere.sign_in(&mut phone).await;
+    assert_eq!(home.fetch("/settings").await.unwrap(), json!({}));
+
+    home.ask("/settings", json!({ "look": { "paint": "gold" }, "aids": { "ghost": "off" } })).await;
+    elsewhere.ask("/settings", json!({ "look": { "paint": "ocean" } })).await;
+    let kept = json!({ "look": { "paint": "ocean" }, "aids": { "ghost": "off" } });
+    assert_eq!(home.fetch("/settings").await.unwrap(), kept);
+    let all = home.ask("/export", json!({})).await;
+    assert_eq!(all["settings"].as_array().unwrap().len(), 2);
+
+    // Neither a place for anything else, nor for much of it
+    let much = json!({ "aids": { "ghost": "off" }, "look": { "paint": "x".repeat(8 * 1024) } });
+    home.is_refused("/settings", much, "badSettings").await;
+    for odd in [json!({ "diary": {} }), json!({ "look": "gold" }), json!([])] {
+        assert_eq!(home.post("/settings", odd).await.0, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    assert_eq!(home.fetch("/settings").await.unwrap(), kept);
+
+    let (mut other, mut others_phone) = (server.browser(), Phone::new());
+    assert!(other.fetch("/settings").await.is_none());
+    other.create(&mut others_phone, "Heron").await;
+    assert_eq!(other.fetch("/settings").await.unwrap(), json!({}));
+
+    home.ask("/delete", json!({})).await;
+    assert_eq!(server.read("SELECT CAST(count(*) AS TEXT) FROM settings").await, "0");
 }
 
 #[tokio::test]

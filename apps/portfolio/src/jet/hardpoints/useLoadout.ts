@@ -77,3 +77,11 @@ export const useLoadout = create<LoadoutState>()((set) => ({
 }));
 
 useLoadout.subscribe(save);
+
+/** Takes over what another page has written. */
+export const rereadLoadout = (): void => useLoadout.setState(readSaved());
+
+/** The hangar and the dogfight in its frame are two pages, of one jet. */
+export const followLoadout = ({ key }: StorageEvent): void => {
+  if (key === STORAGE_KEY) rereadLoadout();
+};

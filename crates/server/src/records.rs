@@ -17,8 +17,6 @@ pub type PilotId = i64;
 
 /// What the server keeps is in this file of its folder.
 pub const FILE: &str = "portfolio.db";
-/// And was in this one before it had a general name.
-const EARLIER_FILE: &str = "pilots.db";
 
 const PILOT: &str = "id, callsign, rating, deviation, volatility, wins, draws, losses, fought_at";
 /// Pages of 4 KB the file may ever have: 256 MB.
@@ -164,7 +162,7 @@ impl Records {
         let folder = path.parent().unwrap_or(Path::new(""));
         std::fs::create_dir_all(folder)?;
 
-        migrations::take_over(&folder.join(EARLIER_FILE), path)?;
+        migrations::take_over(&folder.join(migrations::EARLIER), path)?;
 
         let connection = Connection::open(path)?;
         connection.pragma_update(None, "journal_mode", "WAL")?;

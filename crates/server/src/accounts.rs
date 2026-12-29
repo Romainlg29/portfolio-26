@@ -4,6 +4,7 @@
 mod api;
 mod ceremonies;
 mod cookie;
+mod settings;
 mod store;
 mod usernames;
 

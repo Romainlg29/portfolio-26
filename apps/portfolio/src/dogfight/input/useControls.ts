@@ -170,3 +170,6 @@ useControls.subscribe((state) => {
     // Kept for this visit only
   }
 });
+
+/** Takes over what another page has written. */
+export const rereadControls = (): void => useControls.setState(readSaved());
