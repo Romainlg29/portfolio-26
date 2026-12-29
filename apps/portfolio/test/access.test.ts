@@ -2,7 +2,7 @@ import { BoxGeometry, Mesh, Object3D, Raycaster, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { BoxTarget } from "@/access/BoxTarget";
 import { bracketPath } from "@/access/brackets";
-import { sideAfter, turnOfDrag } from "@/access/jetTurns";
+import { JET_SIDES, sideAfter, turnOfDrag } from "@/access/jetTurns";
 import { type AccessKey, isUnder, keysAt, wayBack } from "@/access/keys";
 import {
   clearOutlines,
@@ -36,16 +36,8 @@ describe("the hidden buttons", () => {
     ]);
   });
 
-  it("offer beside the jet its sides and its seat", () => {
-    expect(labelsAt("/jet")).toEqual([
-      "Front",
-      "Weapon bay",
-      "Rear",
-      "Exhausts from the side",
-      "Nozzles",
-      "Sit in the cockpit",
-      "Text version",
-    ]);
+  it("offer beside the jet its seat, as its sides are seen", () => {
+    expect(labelsAt("/jet")).toEqual(["Sit in the cockpit", "Text version"]);
   });
 
   it("lead to every place but the doors, and to those from none", () => {
@@ -146,6 +138,15 @@ describe("a part found by its boxes", () => {
 });
 
 describe("turning round the jet", () => {
+  it("comes by each side once, and back to the first", () => {
+    const passed = JET_SIDES.map(({ side }) => side);
+
+    expect(new Set(passed).size).toBe(5);
+    for (const [index, side] of passed.entries()) {
+      expect(sideAfter(side, 1)).toBe(passed[(index + 1) % passed.length]);
+    }
+  });
+
   it("goes all the way round, either way", () => {
     expect(sideAfter("front", 1)).toBe("bay");
     expect(sideAfter("nozzles", 1)).toBe("front");

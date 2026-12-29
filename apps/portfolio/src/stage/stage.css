@@ -18,13 +18,22 @@
   }
 }
 
+/* And of the sides of the jet */
+.overlay:has(.jet-sides) .stage-note {
+  bottom: 128px;
+}
+
 .stage-note[hidden] {
   display: none;
 }
 
 /* The names on the jet, and what is pointed at, while the camera is carried */
-[data-act] :is(.hardpoints, .outlines, .jet-hint, .cockpit-hint) {
+[data-act] :is(.hardpoints, .outlines, .cockpit-hint) {
   opacity: 0;
+}
+
+[data-act] .jet-sides {
+  visibility: hidden;
 }
 
 /* The dark of an ejection comes at once */

@@ -60,7 +60,7 @@
    starts when the lines are there. They go as one: a line that fades by itself
    is sometimes not drawn at all by Chrome */
 .outlines.is-cue:has(path[d]) {
-  animation: outline-gone 700ms ease-in 3400ms forwards;
+  animation: outline-gone 700ms ease-in 5s forwards;
 }
 
 .is-cue path[d] {
@@ -69,6 +69,18 @@
 
 .is-cue p[data-placed] {
   animation: outline-named 400ms ease-out 600ms both;
+}
+
+/* For who asked for less motion they are there, then gone */
+@media (prefers-reduced-motion: reduce) {
+  .outlines.is-cue:has(path[d]) {
+    animation-duration: 1ms;
+    animation-delay: 5s;
+  }
+
+  .is-cue :is(path[d], p[data-placed]) {
+    animation: none;
+  }
 }
 
 /* Longer than a bracket: each is one dash, from one end of it to the other */
@@ -103,13 +115,23 @@
 .shown-on-focus:focus-visible {
   position: fixed;
   z-index: 2;
-  bottom: 100px;
+  bottom: 124px;
   left: 50%;
   width: auto;
   height: auto;
   overflow: visible;
   clip-path: none;
   transform: translateX(-50%);
+}
+
+/* What is laid over the picture has its own dark behind it, small as it is: the
+   lit floor, the keyboard and the switches would show through the words */
+:is(.back, .corner, .corner-note, .jet-sides) {
+  background: rgb(5 6 7 / 82%);
+}
+
+:is(.back, .corner, .jet-sides) {
+  border: 1px solid #43484d;
 }
 
 .corner {
@@ -120,31 +142,35 @@
   display: flex;
 }
 
-:is(.back, .corner-key) {
+:is(.back, .corner-key, .jet-sides button) {
   min-height: 44px;
-  padding: 10px 14px;
-  border: 0;
-  color: var(--body);
-  background: none;
+  padding: 8px 14px;
+  color: var(--bright);
   font: inherit;
   font-size: 14px;
-  /* Over the keyboard or the switches, which would show through it */
-  text-shadow:
-    0 0 4px #000,
-    0 0 10px #000,
-    0 0 16px #000;
+  white-space: nowrap;
   cursor: pointer;
 }
 
+:is(.corner-key, .jet-sides button) {
+  border: 0;
+  background: none;
+}
+
+:is(.corner-key, .jet-sides button):focus-visible {
+  outline-offset: -3px;
+}
+
 .corner-note {
-  align-self: center;
+  align-self: stretch;
   margin: 0;
-  color: var(--dim);
-  font-size: 13px;
+  padding: 10px 14px;
+  color: var(--body);
+  font-size: 14px;
 }
 
 .corner-key[aria-pressed="false"] {
-  color: var(--dim);
+  color: var(--body);
 }
 
 .back {
@@ -154,21 +180,62 @@
   left: 12px;
 }
 
-:is(.back, .corner-key):hover {
+:is(.back, .corner-key, .jet-sides button):hover {
+  color: var(--bright);
+  background: #23272b;
+}
+
+/* The way round the jet: between the corners where there is room, or over them */
+.jet-sides {
+  position: fixed;
+  z-index: 2;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 50%;
+  display: flex;
+  transform: translateX(-50%);
+}
+
+.jet-sides button {
+  border-bottom: 2px solid transparent;
+  color: var(--body);
+}
+
+.jet-sides button[aria-current] {
+  border-bottom-color: var(--bright);
   color: var(--bright);
 }
 
-/* How to go round the jet, said once and gone */
-.jet-hint {
-  position: fixed;
-  z-index: 1;
-  bottom: 64px;
-  left: 50%;
-  margin: 0;
-  color: var(--dim);
-  white-space: nowrap;
-  transform: translateX(-50%);
-  font-size: 13px;
-  pointer-events: none;
-  animation: outline-gone 1s ease-in 8s forwards;
+@media (max-width: 1360px) {
+  .jet-sides {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 54px);
+  }
+}
+
+@media (max-width: 480px) {
+  .overlay :is(.back, .corner-key) {
+    padding-inline: 10px;
+  }
+
+  .jet-sides button {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+}
+
+/* Three buttons in the corner leave no room beside them */
+@media (max-width: 400px) {
+  .overlay :is(.back, .corner-key) {
+    padding-inline: 7px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 350px) {
+  .jet-sides button {
+    padding-inline: 5px;
+  }
+
+  .back {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 108px);
+  }
 }

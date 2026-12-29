@@ -1,8 +1,8 @@
 import { type FC, type MouseEvent, useCallback, useEffect } from "react";
-import { useJetSide } from "@/camera";
 import { pressJetButton } from "@/desk/buttonPresses";
 import { navigate, type Route, useRoute } from "@/router";
 import { useButtonName } from "./buttonName";
+import { JetSides } from "./JetSides";
 import { type AccessKey, isUnder, keysAt, wayBack } from "./keys";
 import { clearOutlines, focusOutline } from "./outlined";
 
@@ -19,12 +19,6 @@ type KeyProps = { item: AccessKey; onReadText: () => void };
 const usePress = ({ item, onReadText }: KeyProps) =>
   useCallback(
     (event: MouseEvent<HTMLElement>) => {
-      if (item.does === "turn") {
-        useJetSide.getState().lookAt(item.side);
-
-        return;
-      }
-
       leaveKey(event);
       if (item.does === "go") navigate(item.path);
       else if (item.does === "press-button") pressJetButton();
@@ -36,9 +30,6 @@ const usePress = ({ item, onReadText }: KeyProps) =>
 /** Whether a key stands for where the visitor is already. */
 const useIsCurrent = (item: AccessKey): boolean => {
   const route = useRoute();
-  const side = useJetSide((state) => state.side);
-
-  if (item.does === "turn") return item.side === side;
 
   return item.does === "go" && isUnder(route, item.path);
 };
@@ -60,7 +51,7 @@ const Key: FC<KeyProps> = ({ item, onReadText }) => {
     <button
       type="button"
       className={outline ? "spoken" : "spoken shown-on-focus"}
-      aria-current={isCurrent ? (does === "go" ? "page" : "true") : undefined}
+      aria-current={isCurrent ? "page" : undefined}
       onClick={press}
       onFocus={outlineIt}
       onBlur={leave}
@@ -70,7 +61,7 @@ const Key: FC<KeyProps> = ({ item, onReadText }) => {
   );
 };
 
-/** The one button that is seen: up a level, from anywhere but the desk. */
+/** Always seen: up a level, from anywhere but the desk. */
 const Back: FC<{ route: Route }> = ({ route }) => {
   const way = wayBack(route);
   const goBack = useCallback(
@@ -103,6 +94,7 @@ export const AccessKeys: FC<{ onReadText: () => void }> = ({ onReadText }) => {
   return (
     <nav className="access-keys" aria-label="Hangar" tabIndex={-1}>
       <Back route={route} />
+      {route.station === "jet" && <JetSides />}
       {keysAt(route).map((item) => (
         <Key key={item.label} item={item} onReadText={onReadText} />
       ))}

@@ -1,4 +1,3 @@
-import type { JetSide } from "@/camera/jetSide";
 import { parentPath, type Route, routes } from "@/router/routes";
 import type { OutlineName } from "./outlined";
 
@@ -9,7 +8,6 @@ export type AccessKey = {
   outline?: OutlineName;
 } & (
   | { does: "go"; path: string }
-  | { does: "turn"; side: JetSide }
   | { does: "press-button" }
   | { does: "read" }
 );
@@ -49,14 +47,6 @@ const redButton: AccessKey = {
   outline: "button",
 };
 
-const sides: readonly AccessKey[] = [
-  { label: "Front", does: "turn", side: "front" },
-  { label: "Weapon bay", does: "turn", side: "bay" },
-  { label: "Rear", does: "turn", side: "rear" },
-  { label: "Exhausts from the side", does: "turn", side: "flames" },
-  { label: "Nozzles", does: "turn", side: "nozzles" },
-];
-
 const climbIn: AccessKey = {
   label: "Sit in the cockpit",
   does: "go",
@@ -78,7 +68,8 @@ export const keysAt = (route: Route): readonly AccessKey[] => {
       // The bench has a key of its own that walks to the jet
       return [...pages, ...(route.page === "aircraft" ? [] : [toJet]), toText];
     case "jet":
-      return [...sides, climbIn, toText];
+      // Its sides are buttons that are seen there
+      return [climbIn, toText];
     case "cockpit":
       return [toDesk, toText];
     case "doors":

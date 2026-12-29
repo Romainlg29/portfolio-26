@@ -95,21 +95,17 @@ const Corner: FC<{ isAtDesk: boolean; onReadText: () => void }> = ({
  */
 export const Overlay: FC = () => {
   const route = useRoute();
-  const isAtJet = route.station === "jet";
   const readText = useCallback(() => void showView("text"), []);
 
   useTitle(route);
   useWayBack(route);
-  useJetTurns(isAtJet);
+  useJetTurns(route.station === "jet");
   useFirstCue();
 
   return (
     <div className="overlay">
       <Outlines />
       <AccessKeys onReadText={readText} />
-      {isAtJet && (
-        <p className="jet-hint">Drag sideways to go round the jet.</p>
-      )}
       <Place route={route} />
       <StageNote />
       <Streaming />
