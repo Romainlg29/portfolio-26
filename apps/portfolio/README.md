@@ -807,7 +807,8 @@ README has the protocol.
   flies (`airspeed.ts`). They keep clocks of their own, which `Theatre.pace` slows
   in a replay. The vapour is only particles on phones, for which the other is too
   much, and over one's own wings from the seat, where it would fill the picture.
-  So are the blasts (`Blasts`).
+  So are the blasts (`Blasts`): that of a whole jet is as large as the jet, and its pieces come
+  off the wings and the body.
 - The gun is aeronautic's too (`JetGun`): the flash, the smoke that stays in the air, and every
   other round a tracer. A real one's light is lost by day, and here a pilot aims by them, so
   they are far brighter. Its rounds fly as the server's do, and are only to be seen: the server
@@ -831,6 +832,27 @@ README has the protocol.
   time for the smoke has the flames alone.
 - What a damaged jet gives off is in `outlets.ts`: dark smoke only from a fire, a faint haze
   from an engine that is failing, pale vapour from a leaking tank, and nothing from holes.
+  Fire and smoke are aeronautic's (`JetDamage`) for the visitor's jet and the nearest: they
+  begin where the jet was hit, if that is over what burns, and run along its skin to where the
+  air leaves it. The leaks, the jets that are drawn simply and a headset that is late with its
+  frames have `Particles`. `layTrailCards` has its smoke look right to who flies in it, behind a
+  jet that burns.
+- How that skin runs is in `public/models/jet.shape`, which aeronautic's `shape-capture` measures
+  from the model. Make it again whenever the shape of the model changes, in a copy of aeronautic
+  and on a graphics card (Mesa's `lavapipe` does too):
+
+  ```sh
+  cargo run --release --bin shape-capture -- <this folder>/public/models/jet-0.glb \
+    --play ANIM_Gear_Retract=1 --without 'PYLON_*' --without 'CKPT_*' \
+    --output <this folder>/public/models/jet.shape
+  ```
+
+- A jet that is faster than sound is heard after it went by. `BoomEar` finds when its shock wave
+  is at the camera, by aeronautic's `engine-sound`, in still air and at the height's own speed of
+  sound. Who flies along with the jet hears none. `SonicBooms` jolts the camera, but not a head
+  that is worn nor for who asked for less motion, and `Theatre` tells of it: the cockpit has two
+  claps from that side, and so does a clip. A replay in the page has no sound at all, so there it
+  is only the jolt.
 - The rules move the jet in gusts and near its stall (`crates/README.md`, "Wind and rough air").
   What the page adds goes by them: `Theatre` asks for the air about each jet that is shown
   (`Rules.feelAir`), the seat rattles (`Gusts`) and is thrown by sudden load (`PilotCamera`), and

@@ -3,11 +3,15 @@ import { useBoard } from "../board/useBoard";
 import { passedAt } from "../boot/selfTest";
 import type { Dogfight } from "../combat/Dogfight";
 import { isBotFight, useDogfight } from "../combat/useDogfight";
+import type { Theatre } from "../replay/Theatre";
 import { CockpitVoices } from "../voices/CockpitVoices";
 import { isInVr } from "../vr/useVr";
 import { CockpitSound } from "./CockpitSound";
 
-type Flight = Pick<Dogfight, "combat" | "boot" | "school">;
+type Flight = Pick<Dogfight, "combat" | "boot" | "school"> & {
+  /** What tells of a sonic boom at the camera */
+  theatre: Pick<Theatre, "listen">;
+};
 
 /** What makes a flight heard: the sounds of the seat, and those who speak over them. */
 export class FlightSound {
@@ -21,7 +25,7 @@ export class FlightSound {
   protected _wasFlown = false;
 
   protected constructor(flight: Flight, sound: CockpitSound) {
-    const { combat, school } = flight;
+    const { combat, school, theatre } = flight;
     const voices = new CockpitVoices(sound.context);
 
     this._flight = flight;
@@ -33,6 +37,7 @@ export class FlightSound {
         sound.strike(event, combat);
         voices.hear(event, combat);
       }),
+      theatre.listen({ onBoom: (boom) => sound.boom(boom, combat) }),
       school.onChime((chime) => sound.chime(chime)),
       school.lecture.onSay((lines) => voices.teach(lines)),
       // What a flight may need is fetched as it begins

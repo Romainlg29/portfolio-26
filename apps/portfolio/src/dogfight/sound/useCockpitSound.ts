@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { canSound } from "@/sound/useSound";
 import type { Dogfight } from "../combat/Dogfight";
 import { useEmbed } from "../embed/useEmbed";
+import type { Theatre } from "../replay/Theatre";
 import { FlightSound } from "./FlightSound";
 
 /** As often as the ear can tell. */
@@ -12,7 +13,10 @@ const FOLLOW_MILLISECONDS = 33;
  * none before. It has a clock of its own, for a slow picture not to slow it.
  * In the hangar's frame the press was in the hangar: it starts as it is shown.
  */
-export const useCockpitSound = ({ combat, boot, school }: Dogfight): void => {
+export const useCockpitSound = (
+  { combat, boot, school }: Dogfight,
+  theatre: Theatre,
+): void => {
   const sound = useRef<FlightSound | null>(null);
 
   useEffect(() => {
@@ -25,7 +29,12 @@ export const useCockpitSound = ({ combat, boot, school }: Dogfight): void => {
       if (isStarted) return;
 
       isStarted = true;
-      const made = await FlightSound.create({ combat, boot, school });
+      const made = await FlightSound.create({
+        combat,
+        boot,
+        school,
+        theatre,
+      });
 
       if (signal.aborted) made.dispose();
       else sound.current = made;
@@ -51,5 +60,5 @@ export const useCockpitSound = ({ combat, boot, school }: Dogfight): void => {
       sound.current?.dispose();
       sound.current = null;
     };
-  }, [combat, boot, school]);
+  }, [combat, boot, school, theatre]);
 };

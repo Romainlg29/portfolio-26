@@ -10,7 +10,7 @@ import { useNearVolumes } from "./NearVolumesScope";
 import type { CloudsOfBothKinds } from "./useSurroundings";
 
 /**
- * Flames, contrails, blasts, the smoke of missiles, flares and what a gun does read
+ * Flames, contrails, blasts, the smoke of missiles and of jets, flares and what a gun does read
  * how far off the picture behind them is.
  * Until a frame was drawn there is no such texture, and what WebGPU then
  * refuses, three takes for the pipeline that it is just making: often the
@@ -24,6 +24,7 @@ const isFlame = ({ name, userData }: Object3D): boolean =>
   "countermeasures" in userData ||
   "gunfire" in userData ||
   name === "ExplosionsPuffs" ||
+  name === "DamagePuffs" ||
   name.startsWith("BulletImpacts");
 
 const showFlames = (scene: Object3D): void =>

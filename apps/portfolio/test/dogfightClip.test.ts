@@ -1,3 +1,4 @@
+import { Vector3 } from "three";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClipSound } from "@/dogfight/clips/ClipSound";
@@ -355,5 +356,18 @@ describe("the sound of a clip", () => {
 
     expect(sound.frames).toHaveLength(1);
     expect(sound.cues).toContainEqual({ name: "boom", at: 2, share: 1 });
+  });
+
+  it("has the boom of a jet that goes by faster than sound", () => {
+    const sound = new ClipSound(createStudio().film);
+
+    sound.boom(1, { from: new Vector3(0, 100, 0), pascals: 4000 });
+    sound.boom(3, { from: new Vector3(0, 9000, 0), pascals: 40 });
+
+    const [near, far] = sound.cues;
+
+    expect(near).toEqual({ name: "sonicBoom", at: 1, share: 1 });
+    expect(far!.share).toBeGreaterThan(0.1);
+    expect(far!.share).toBeLessThan(0.5);
   });
 });

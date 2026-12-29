@@ -14,9 +14,10 @@ type Playing = {
 /** Plays one noise that dies away by itself. */
 export const playBurst = (
   context: BaseAudioContext,
-  { hertz, seconds, level }: Burst,
-  { noise, output, side, share, start }: Playing,
+  { hertz, seconds, level, afterSeconds = 0 }: Burst,
+  { noise, output, side, share, start: from }: Playing,
 ): void => {
+  const start = from + afterSeconds;
   const source = context.createBufferSource();
   const filter = createFilter(context, "lowpass", hertz * 3, 0.7);
   const gain = createGain(context, level * share);

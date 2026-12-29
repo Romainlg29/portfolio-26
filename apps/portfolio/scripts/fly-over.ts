@@ -15,6 +15,7 @@ import {
   takeMissiles,
   takeMotors,
 } from "./fly-over-missile.ts";
+import { takeDamage } from "./fly-over-damage.ts";
 import { type Place, PLACES } from "./fly-over-places.ts";
 
 const [, , address = "http://localhost:5173", folder = "fly-over"] =
@@ -194,6 +195,8 @@ const flownFrom = (place: Place) => {
     flares,
     firing,
     isStruck,
+    burns,
+    lost,
   } = place;
   const [y, x, z] = [-headingDegrees, pitchDegrees, -rollDegrees].map(
     (degrees) => (degrees * Math.PI) / 360,
@@ -229,6 +232,8 @@ const flownFrom = (place: Place) => {
     flares,
     firing,
     isStruck,
+    burns,
+    lost,
     /** Until the picture is taken: all is seen from its first moment */
     waits: settleSeconds(place) + seconds,
   };
@@ -394,7 +399,13 @@ await withPage(size, async (page) => {
   await page.evaluate(
     `(${takeOver.toString()})(${JSON.stringify(process.env.SKY ?? "day")})`,
   );
-  for (const take of [takeMotors, takeFlares, takeCamera, takeMissiles]) {
+  for (const take of [
+    takeMotors,
+    takeFlares,
+    takeCamera,
+    takeMissiles,
+    takeDamage,
+  ]) {
     await page.evaluate(`(${take.toString()})()`);
   }
   await waitFor(page, `globalThis.dogfight?.combat.view?.phase === "live"`);

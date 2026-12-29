@@ -9,6 +9,7 @@ import { rainAt } from "../sky/airOf";
 import { Thunder } from "../sky/Thunder";
 import { Annunciator } from "./Annunciator";
 import { bearingOf } from "./bearingOf";
+import { type Boom, boomShareOf } from "./boom";
 import { Breathing } from "./Breathing";
 import { type Strike, STRIKES } from "./bursts";
 import { createNoise } from "./createNoise";
@@ -55,6 +56,8 @@ const STUMBLE = 0.55;
 const STUMBLE_GLIDE_SECONDS = 0.025;
 /** Rain on the canopy, over the air that goes by. */
 const RAIN_LEVEL = 0.16;
+/** Of a sonic boom, what comes through the canopy and the helmet. */
+const BOOM_ABOARD = 0.7;
 
 type Tone = { source: OscillatorNode; level: GainNode };
 
@@ -271,6 +274,16 @@ export class CockpitSound {
     const side = (event.place?.[0] ?? 0) * SIDE_A_METER;
 
     this._make(heard, Math.min(Math.max(side, -MOST_SIDE), MOST_SIDE));
+  }
+
+  /** Makes the shock wave of another jet heard, from where that jet was. */
+  boom(boom: Boom, combat: Combat): void {
+    const share = BOOM_ABOARD * boomShareOf(boom);
+
+    this._make(
+      { name: "sonicBoom", share, isAboard: false },
+      bearingOf(boom.from, combat),
+    );
   }
 
   dispose(): void {

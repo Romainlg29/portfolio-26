@@ -35,6 +35,11 @@ export type Amounts = {
   flares: { flares: number; puffs: number };
   /** Of one jet's gun, and of all that rounds strike */
   gun: "low" | "medium" | "high";
+  /**
+   * What burns on one jet: places at once, those just put out with them, the
+   * puffs of smoke behind each, and its tongues of flame
+   */
+  damage: { points: number; puffs: number; flames: number };
   /** Of a low pass over the sea: no spray at all with 0 metres */
   skimming: { wakePieces: number; sprayEveryMeters: number };
   /** Device pixels a CSS pixel: the sea and the clouds fill all of them */
@@ -55,6 +60,7 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     missileSmoke: { missiles: 8, puffs: 4096, seconds: 30 },
     flares: { flares: 128, puffs: 384 },
     gun: "high",
+    damage: { points: 6, puffs: 160, flames: 12 },
     skimming: { wakePieces: 384, sprayEveryMeters: 3 },
     maximumPixelRatio: 2,
   },
@@ -71,6 +77,7 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     missileSmoke: { missiles: 6, puffs: 3072, seconds: 20 },
     flares: { flares: 80, puffs: 256 },
     gun: "medium",
+    damage: { points: 4, puffs: 100, flames: 9 },
     skimming: { wakePieces: 256, sprayEveryMeters: 6 },
     maximumPixelRatio: 1.5,
   },
@@ -87,6 +94,7 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     missileSmoke: { missiles: 4, puffs: 2048, seconds: 8 },
     flares: { flares: 40, puffs: 160 },
     gun: "low",
+    damage: { points: 4, puffs: 60, flames: 6 },
     skimming: { wakePieces: 160, sprayEveryMeters: 0 },
     maximumPixelRatio: 1.25,
   },
