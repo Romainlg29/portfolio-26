@@ -1,13 +1,6 @@
 /* The text version: the hangar's dark and the light of its lamps, the words on it, and glass
    over them for what is pressed. A phone has its sections under the thumb. */
 
-/* Optional, and asked for with the page: the text is never set twice */
-@font-face {
-  font-family: Read;
-  font-display: optional;
-  src: url("@fontsource/b612/files/b612-latin-400-normal.woff2") format("woff2");
-}
-
 #document {
   --edge: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
   --hair: rgb(255 255 255 / 9%);
@@ -17,11 +10,7 @@
   padding: calc(max(12px, env(safe-area-inset-top)) + 84px)
     max(var(--edge), 50vw - 23rem)
     calc(max(16px, env(safe-area-inset-bottom)) + 104px);
-  font:
-    1.0625rem/1.6 Read,
-    "Helvetica Neue",
-    Arial,
-    sans-serif;
+  font: 1.0625rem/1.5 var(--glass-words);
   overflow-wrap: break-word;
 }
 
@@ -56,7 +45,7 @@
 :where(#document) :where(h1, h2, h3) {
   color: var(--bright);
   font-size: inherit;
-  font-weight: 400;
+  font-weight: 590;
 }
 
 #text:focus {
@@ -82,11 +71,15 @@
   pointer-events: auto;
 }
 
-/* The same before its glass is alive and after */
-.bar > .glass-key {
+/* No glass under it: only what acts on the page has some */
+.bar-name {
+  display: flex;
+  align-items: center;
   min-height: 48px;
-  padding: 0 18px;
-  font-size: 16px;
+  color: var(--bright);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: none;
 }
 
 /* Words go by under these: more of a frost, and darker, for theirs to be read */
@@ -105,13 +98,6 @@
 
 .lg-tab-bar.sections {
   width: auto;
-}
-
-@media (max-width: 360px) {
-  .bar > .glass-key,
-  .bar > .glass-link > a {
-    padding: 0 14px;
-  }
 }
 
 /* The words go under it, and fade as they do */
@@ -187,8 +173,9 @@
 
 :where(#document) h1 {
   font-size: clamp(2.1rem, 1.4rem + 3.4vw, 3.25rem);
-  line-height: 1.12;
-  letter-spacing: -0.015em;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.022em;
   text-wrap: balance;
 }
 
@@ -223,6 +210,8 @@
 :where(#document) section > h2 {
   margin-bottom: 0.875rem;
   font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   line-height: 1.25;
 }
 
@@ -261,7 +250,7 @@ header .links {
   position: relative;
   display: grid;
   gap: 2px 1.5rem;
-  padding: 1rem 1.25rem;
+  padding: 0.875rem 2.75rem 0.875rem 1.25rem;
   transition: background-color 160ms;
 }
 
@@ -270,7 +259,7 @@ header .links {
 }
 
 .register :is(h2, h3) {
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
 }
 
 .register a {
@@ -291,6 +280,20 @@ header .links {
   border-radius: 24px;
   outline: 2px solid var(--bright);
   outline-offset: -3px;
+}
+
+/* It opens */
+.register li::after {
+  position: absolute;
+  top: 50%;
+  right: 1.375rem;
+  width: 8px;
+  height: 8px;
+  border: solid var(--dim);
+  border-width: 2px 2px 0 0;
+  content: "";
+  rotate: 45deg;
+  translate: 0 -50%;
 }
 
 .register li:active {
@@ -315,7 +318,7 @@ header .links {
 }
 
 .stars {
-  color: var(--bright);
+  color: var(--body);
 }
 
 .spoken-only {
@@ -391,6 +394,7 @@ header .links {
 .prose > h2 {
   margin-top: 2.25em;
   font-size: 1.375rem;
+  font-weight: 700;
 }
 
 .prose ul {

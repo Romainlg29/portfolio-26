@@ -87,7 +87,7 @@ const Ending: FC = () => {
   if (!result) return null;
 
   return (
-    <div className="ending" data-score={isAlone ? undefined : result.score}>
+    <div className="ending">
       <p role="status">
         <strong>{isAlone ? PLAYGROUND_TITLE : TITLES[result.score]}</strong>{" "}
         <span>{describeEnding(result, isAlone)}</span>

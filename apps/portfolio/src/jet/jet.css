@@ -111,7 +111,7 @@
 .hardpoint-name strong {
   color: var(--bright);
   font-size: 14px;
-  font-weight: 400;
+  font-weight: 590;
 }
 
 .hardpoint:is(:hover, :focus-visible, [aria-expanded="true"]) .hardpoint-name {
@@ -122,47 +122,94 @@
   opacity: 0;
 }
 
-/* What fits on the hardpoint pressed */
+/* What fits on the hardpoint pressed: a list, with a tick at what hangs there */
 .store-rows {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  overflow: hidden;
+  border-radius: 22px;
+  background: rgb(255 255 255 / 8%);
+}
+
+.store-rows > * + * {
+  border-top: 0.5px solid rgb(255 255 255 / 16%);
 }
 
 .store-rows button {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
   align-items: center;
-  justify-content: space-between;
+  width: 100%;
   min-height: 52px;
-  padding: 8px 18px;
+  padding: 7px 12px 7px 16px;
   border: 0;
-  border-radius: 18px;
   color: var(--bright);
-  background: rgb(255 255 255 / 8%);
+  background: none;
   font: inherit;
+  font-size: 17px;
+  line-height: 1.25;
+  text-align: left;
+  white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
 
+.store-rows button::after {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  width: 7px;
+  height: 13px;
+  margin: -4px 4px 0 6px;
+  border: solid transparent;
+  border-width: 0 2.5px 2.5px 0;
+  content: "";
+  rotate: 42deg;
+}
+
+.store-rows [aria-pressed="true"]::after {
+  border-color: currentcolor;
+}
+
+.store-rows small {
+  grid-row: 2;
+  color: rgb(255 255 255 / 60%);
+  font-size: 13px;
+}
+
+.store-rows button:focus-visible {
+  border-radius: 20px;
+  outline-offset: -3px;
+}
+
 .store-choice-row {
   display: flex;
-  gap: 8px;
+  align-items: center;
 }
 
 .store-choice-row button:first-child {
   flex: 1;
-  gap: 6px;
-  white-space: nowrap;
 }
 
 /* A rack, beside the store it holds */
 .store-choice-row button + button {
-  flex: 0 0 64px;
-  flex-direction: column;
-  justify-content: center;
+  flex: 0 0 56px;
+  grid-template-columns: 1fr;
+  min-height: 44px;
+  margin-right: 6px;
   padding: 2px;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 10%);
+  font-size: 15px;
   line-height: 1.2;
+  text-align: center;
+}
+
+.store-choice-row button + button::after {
+  content: none;
+}
+
+.store-choice-row button + button small {
+  font-size: 11px;
 }
 
 .store-rows button:active {
@@ -175,37 +222,13 @@
   }
 }
 
-.store-rows [aria-pressed="true"],
-.store-rows [aria-pressed="true"]:hover {
+.store-choice-row button + button[aria-pressed="true"] {
   color: #050607;
   background: var(--bright);
 }
 
-.store-rows small {
-  color: var(--body);
-  font-size: 13px;
-}
-
-.store-rows [aria-pressed="true"] small {
+.store-choice-row button + button[aria-pressed="true"] small {
   color: inherit;
-}
-
-@media (max-width: 480px) {
-  .store-choice-row {
-    gap: 6px;
-  }
-
-  .store-choice-row button:first-child {
-    padding: 8px 14px;
-  }
-
-  .store-choice-row button + button {
-    flex-basis: 52px;
-  }
-
-  .store-rows small {
-    font-size: 12px;
-  }
 }
 
 /* Its words would be read through the sheet over them */

@@ -1,14 +1,12 @@
 import type { Plugin } from "vite";
-import { addLinksOf, addToHead, type PageLink } from "./viewLinks.ts";
+import { addLinksOf, type PageLink } from "./viewLinks.ts";
 
-/** What the consoles and the hangar's page are written with. */
+/** What the consoles are written with. The pages are in the device's own typeface. */
 const HANGAR_TYPEFACES = /\/b612(?:-mono)?-latin-400-normal-[\w-]+\.woff2$/;
-/** What the text is set in. */
-const TEXT_TYPEFACES = /\/b612-latin-400-normal-[\w-]+\.woff2$/;
 
-const linksTo = (files: readonly string[], typefaces: RegExp): PageLink[] =>
+const linksTo = (files: readonly string[]): PageLink[] =>
   files
-    .filter((file) => typefaces.test(file))
+    .filter((file) => HANGAR_TYPEFACES.test(file))
     .map((file) => ({
       rel: "preload",
       href: `/${file}`,
@@ -16,18 +14,9 @@ const linksTo = (files: readonly string[], typefaces: RegExp): PageLink[] =>
       type: "font/woff2",
     }));
 
-/** The same for a browser without scripts, which only shows the text. */
-const withoutScripts = (links: readonly PageLink[]): string =>
-  `<noscript>${links
-    .map(
-      ({ rel, href, as, type }) =>
-        `<link rel="${rel}" href="${href}" as="${as}" type="${type}" crossorigin />`,
-    )
-    .join("")}</noscript>`;
-
 /**
- * Asks for a view's own typefaces with the page, so no line is set twice, and
- * for none of the other's.
+ * Asks for the typefaces of the consoles with the page of the hangar. The text
+ * has no use for them.
  */
 export const preloadedFonts = (): Plugin => ({
   name: "portfolio:fonts",
@@ -36,18 +25,7 @@ export const preloadedFonts = (): Plugin => ({
     handler: (html, { bundle }) => {
       if (!bundle) return html;
 
-      const files = Object.keys(bundle);
-      const textLinks = linksTo(files, TEXT_TYPEFACES);
-      const withHangar = addLinksOf(
-        "hangar",
-        html,
-        linksTo(files, HANGAR_TYPEFACES),
-      );
-
-      return addToHead(
-        addLinksOf("text", withHangar, textLinks),
-        withoutScripts(textLinks),
-      );
+      return addLinksOf("hangar", html, linksTo(Object.keys(bundle)));
     },
   },
 });

@@ -60,9 +60,13 @@ export const LiveBar: FC<{ name: string }> = ({ name }) => {
 
   return (
     <>
-      <GlassLink href="/" aria-current={path === "/" ? "page" : undefined}>
+      <a
+        className="bar-name"
+        href="/"
+        aria-current={path === "/" ? "page" : undefined}
+      >
         {name}
-      </GlassLink>
+      </a>
       <TabBar
         className="sections"
         aria-label="Sections"
@@ -70,9 +74,14 @@ export const LiveBar: FC<{ name: string }> = ({ name }) => {
         value={sectionOf(path)}
         link={SectionLink}
       />
-      <GlassLink href={`${path}?view=hangar`} data-view="hangar">
+      <GlassLink
+        href={`${path}?view=hangar`}
+        data-view="hangar"
+        data-icon="only"
+        aria-label="3D hangar"
+        title="3D hangar"
+      >
         <Icon name="hangar" />
-        3D hangar
       </GlassLink>
     </>
   );

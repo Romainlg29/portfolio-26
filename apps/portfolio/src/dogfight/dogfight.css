@@ -13,11 +13,7 @@
 
   color: var(--body);
   background: #000;
-  font:
-    16px/1.6 B612,
-    "Helvetica Neue",
-    Arial,
-    sans-serif;
+  font: 16px/1.5 var(--glass-words);
   -webkit-text-size-adjust: 100%;
 }
 
@@ -143,7 +139,8 @@ a {
   margin: 0 0 8px;
   color: var(--bright);
   font-size: clamp(1.9rem, 5vw, 2.6rem);
-  font-weight: 400;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   line-height: 1.15;
 }
 
@@ -308,7 +305,7 @@ a {
 
 /*
  * The last seconds, seen from outside where no screen is. The jet is low in that
- * picture, so the words are over it, on a plate that the sky cannot outshine.
+ * picture, so the words are over it: as in a replay on nothing but a shade.
  */
 .ending {
   position: fixed;
@@ -318,59 +315,68 @@ a {
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: max(32px, env(safe-area-inset-top))
+  padding: calc(max(12px, env(safe-area-inset-top)) + 7vh)
     max(20px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom))
     max(20px, env(safe-area-inset-left));
+  background: linear-gradient(
+    rgb(0 0 0 / 62%),
+    rgb(0 0 0 / 34%) 24%,
+    transparent 46%
+  );
   pointer-events: none;
+  animation: ending-in 0.5s ease-out;
 }
 
 .ending p {
+  max-width: 26rem;
   margin: 0;
-  padding: 18px 40px 20px;
-  border-radius: 28px;
-  background: var(--glass-solid);
-  box-shadow:
-    inset 0 0 0 1px var(--glass-line),
-    inset 0 1px 0 rgb(255 255 255 / 20%);
+  color: rgb(255 255 255 / 80%);
+  font-size: 17px;
+  font-weight: 510;
+  line-height: 1.35;
   text-align: center;
-  animation: ending-in 0.4s ease-out;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 45%);
+  text-wrap: balance;
+  animation: ending-words 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .ending strong {
   display: block;
+  margin-bottom: 6px;
   color: var(--bright);
-  font-size: clamp(2.25rem, 5vw, 3.5rem);
-  font-weight: 400;
-  line-height: 1.2;
-}
-
-.ending[data-score="lost"] strong {
-  color: var(--threat);
+  font-size: clamp(2.75rem, 12vw, 4.5rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
 }
 
 .ending .key {
-  align-self: flex-end;
   pointer-events: auto;
 }
 
 @media (max-height: 480px) {
   .ending {
-    padding-top: max(12px, env(safe-area-inset-top));
-  }
-
-  .ending p {
-    padding: 8px 28px 10px;
+    padding-top: max(14px, env(safe-area-inset-top));
   }
 
   .ending strong {
-    font-size: 1.75rem;
+    font-size: 2.5rem;
+  }
+
+  .ending .key {
+    align-self: flex-end;
   }
 }
 
 @keyframes ending-in {
   from {
     opacity: 0;
-    translate: 0 -12px;
+  }
+}
+
+@keyframes ending-words {
+  from {
+    scale: 0.94;
   }
 }
 
@@ -404,9 +410,15 @@ a {
 .clip video {
   min-height: 0;
   max-width: 100%;
-  max-height: calc(100% - 60px);
+  max-height: calc(100% - 172px);
   border-radius: 20px;
   background: #000;
+}
+
+.clip-close.lg-button {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(20px, env(safe-area-inset-left));
 }
 
 .clip-keys {
@@ -427,12 +439,12 @@ a {
   overflow: hidden;
   border: 0;
   border-radius: 999px;
-  background: var(--line);
+  background: rgb(255 255 255 / 30%);
   appearance: none;
 }
 
 .clip progress::-webkit-progress-bar {
-  background: var(--line);
+  background: rgb(255 255 255 / 30%);
 }
 
 .clip progress::-webkit-progress-value {

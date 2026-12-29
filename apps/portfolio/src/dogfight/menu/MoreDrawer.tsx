@@ -86,7 +86,7 @@ const JetKeys: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
         <JetKey
           dogfight={dogfight}
           action="switchWeapon"
-          icon="bay"
+          icon="missile"
           name={isRadarMissile ? "Radar missile" : "Heat missile"}
         />
       ) : null}

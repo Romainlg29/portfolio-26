@@ -615,7 +615,8 @@ of it.
   bright rim, what is behind bent far in, and words in the device's typeface. Over text
   it is darker and frosted, for its words to be read.
 - What is at the top of the hangar is a round of glass each, with a picture and no word
-  (`shell/Icon.tsx`: solid shapes, most of them Phosphor's). A name is read aloud and
+  (`shell/Icon.tsx`: solid shapes, most of them Phosphor's). Those of the sides of the jet
+  are its own plan, with the part that is meant lit on the rest, which is faint. A name is read aloud and
   shown under a pointer. Only the dogfight's has words, while an opponent is waited for.
 - What is chosen from a list is on a sheet from the bottom (`shell/Picker.tsx`): what a
   hardpoint carries, and what a replay shows. It is a modal `<dialog>`, dragged down,
@@ -631,6 +632,22 @@ of it.
   worked out again for each frame.
 - What follows a pointer or the camera is `--glass-solid`, without a blur.
 
+### The replay is the reference
+
+The page of a replay (`dogfight/menu/film`) is what every page looks like. What it does:
+
+- **The content is the page.** Only what is always wanted lies over it, at the head and at
+  the foot, on a shade and not on a plate.
+- **At the head, rounds of glass** with a picture and no word: the way out on the left,
+  what acts on the page on the right. Never more than three. Words get no glass.
+- **All else is on a sheet from the bottom** (`Picker`), behind one key that says More.
+- **Lists as in a phone's settings**: one plate with hairlines, 52 px a row, a tick at what
+  is chosen, a chevron at what opens another page, a switch for what is on or off.
+- **The device's own typeface** (`--glass-words`), in few sizes: 700 for a title, 590 for a
+  name, 510 for a label on a picture. B612 is for the screens in the scene.
+- **White, grey and glass.** A colour says something: a team, a threat, the part that is cut.
+- **It leaves**, if it can: while a film plays the controls fade, and a tap brings them back.
+
 ## The text version
 
 Vite alone writes one `index.html` with an empty body. `vite/prerender.ts` runs
@@ -642,8 +659,8 @@ a server.
 
 - The page needs no script. The one it has chooses between the text and the
   hangar, and only fetches the hangar's code for the hangar.
-- `document.css` is its whole look, on the glass of `shell/glass.css`. The typeface is
-  preloaded (`vite/fonts.ts`), and `optional`, so a line is never set twice. On
+- `document.css` is its whole look, on the glass of `shell/glass.css`. It is set in
+  the device's own typeface, so there is none to load. On
   a phone the sections are a bar under the thumb, elsewhere they are at the top.
 - `liveGlass.tsx` puts Glisse's bar and links in the place of the written ones once the
   text is shown. A section then opens without loading the page (`goTo`), so the bar stays

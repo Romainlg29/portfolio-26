@@ -4,6 +4,7 @@ import { usePress } from "@/shell/usePress";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
 import { nextAngle, useSpectator } from "../combat/useSpectator";
+import { FilmIcon } from "./film/FilmIcon";
 import { SHOT_WORDS } from "./film/filmWords";
 
 type BarProps = { dogfight: Dogfight };
@@ -13,6 +14,7 @@ const Keys: FC<BarProps> = ({ dogfight }) => {
   const angle = useSpectator((state) => state.angle);
   const isApart = useDogfight((state) => state.watching !== null);
   const { name, title } = SHOT_WORDS[angle];
+  const out = isApart ? "Stop watching" : "Leave";
   const nextJet = usePress(
     useCallback(() => dogfight.combat.spectator.next(), [dogfight]),
   );
@@ -24,14 +26,32 @@ const Keys: FC<BarProps> = ({ dogfight }) => {
 
   return (
     <div className="watch-bar" role="group" aria-label="Watching live">
-      <Button className="key" {...nextJet}>
-        Next jet
+      <Button
+        className="key"
+        data-icon="only"
+        aria-label={out}
+        title={out}
+        {...leave}
+      >
+        <FilmIcon name="close" />
       </Button>
-      <Button className="key" title={title} {...nextCamera}>
-        Camera: {name}
+      <Button
+        className="key"
+        aria-label={`Camera: ${name}`}
+        title={title}
+        {...nextCamera}
+      >
+        <FilmIcon name="camera" />
+        {name}
       </Button>
-      <Button className="key" {...leave}>
-        {isApart ? "Stop watching" : "Leave"}
+      <Button
+        className="key"
+        data-icon="only"
+        aria-label="Next jet"
+        title="Next jet"
+        {...nextJet}
+      >
+        <FilmIcon name="next" />
       </Button>
     </div>
   );
