@@ -45,13 +45,13 @@ describe("the trained bot", () => {
     rules.learn(model);
     line.send({
       type: "train",
-      skill: "ai",
+      skill: "ace",
       loadout: { assignment: {}, arePylonsFitted: false },
     });
 
     expect(heard[0]).toMatchObject({
       type: "matched",
-      opponent: { callsign: "AI" },
+      opponent: { callsign: "Ace" },
     });
   });
 });

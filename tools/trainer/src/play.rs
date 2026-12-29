@@ -354,7 +354,7 @@ impl Room {
                         if random.happens(0.6) { bot.varied() } else { bot }
                     }
                     2 => match frozen {
-                        Some(network) => Bot::new(side, Skill::Ai, seed).with_network(network),
+                        Some(network) => Bot::new(side, Skill::Ace, seed).with_network(network),
                         None => Bot::guided(side, seed),
                     },
                     _ => Bot::guided(side, seed),

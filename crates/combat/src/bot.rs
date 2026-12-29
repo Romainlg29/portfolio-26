@@ -35,8 +35,6 @@ pub enum Skill {
     Rookie,
     Veteran,
     Ace,
-    /// Trained by `tools/trainer`. It flies as an ace does until it is given a network
-    Ai,
 }
 
 struct Traits {
@@ -116,7 +114,7 @@ impl Skill {
                 },
                 moves: &[Move::Break, Move::Dive],
             },
-            Self::Ace | Self::Ai => Traits {
+            Self::Ace => Traits {
                 most_pitch: 1.0,
                 steps_between_thoughts: 6,
                 seconds_between_launches: 5.0,
