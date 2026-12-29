@@ -30,7 +30,7 @@ const WASTED_MISSILE_COST: f32 = 0.03;
 /// For a missile that came and hit nothing, which tells of a dodge long before the end.
 const DODGE_WORTH: f32 = 0.1;
 /// For a fight that nobody won: not far off what losing on points costs.
-const DRAW_COST: f32 = 0.6;
+const DRAW_COST: f32 = 0.5;
 /// Within sight, what each second costs that the fight is still on, so that a pilot presses
 /// for an end. What the end itself is worth counts for almost nothing minutes before it.
 const WAITING_COST: f32 = 0.001;
@@ -38,7 +38,16 @@ const WAITING_COST: f32 = 0.001;
 const PLACE_WORTH: f32 = 0.2;
 const PLACE_METERS: f32 = 6_000.0;
 /// How many choices in a row the memory is learned over.
-pub const SEQUENCE: usize = 16;
+pub const SEQUENCE: usize = 32;
+/// How often one that is flown against is given more than the game would.
+const CHEATS: f32 = 0.25;
+/// At most, how much more its jet does, and how many times over it takes a hit.
+const MOST_BOOST: f32 = 1.2;
+const MOST_TOUGHNESS: f32 = 1.6;
+/// How often an earlier or a kept pilot that is flown against is changed by chance, and
+/// by how much of what its weights are spread over.
+const MUTANTS: f32 = 0.25;
+const MUTATION: f32 = 0.05;
 /// In a free-for-all, for each other one that is lost while it still flies.
 const OUTLAST_WORTH: f32 = 0.15;
 
@@ -86,8 +95,52 @@ impl Setup {
         let is_from_league = !self.league.is_empty() && (self.earlier.is_empty() || random.happens(0.4));
         let pool = if is_from_league { &self.league } else { &self.earlier };
 
-        (!pool.is_empty()).then(|| pool[index(random, pool.len())].clone())
+        let chosen = (!pool.is_empty()).then(|| &pool[index(random, pool.len())])?;
+
+        Some(if random.happens(MUTANTS) { Arc::new(mutated(chosen, random)) } else { chosen.clone() })
     }
+}
+
+/// A pilot like this one, but with every weight moved a little by chance, so that it
+/// flies in ways of its own that nothing has been learned by heart against.
+fn mutated(network: &Network, random: &mut Random) -> Network {
+    let mut mutant = network.clone();
+    let memory = mutant.memory.iter_mut().flat_map(|memory| [&mut memory.gates, &mut memory.candidate]);
+
+    for layer in mutant.encoder.iter_mut().chain(&mut mutant.layers).chain(memory) {
+        let count = layer.weights.len().max(1) as f32;
+        let spread = (layer.weights.iter().map(|weight| weight * weight).sum::<f32>() / count).sqrt();
+        // Even between its ends, a number has this much less spread than they are apart
+        let reach = MUTATION * spread * 3.0_f32.sqrt();
+        layer.weights.iter_mut().for_each(|weight| *weight += random.either_way() * reach);
+    }
+
+    mutant
+}
+
+/// What one that is flown against gets beyond what the game gives anyone.
+#[derive(Clone, Copy)]
+struct Cheat {
+    boost: f32,
+    toughness: f32,
+    is_hasty: bool,
+}
+
+/// Most get nothing. The others any of the three, and each as much as chance will have it.
+fn cheat(random: &mut Random) -> Option<Cheat> {
+    if !random.happens(CHEATS) {
+        return None;
+    }
+
+    let up_to = |most: f32, random: &mut Random| {
+        if random.happens(0.5) { 1.0 + (most - 1.0) * random.share() } else { 1.0 }
+    };
+
+    Some(Cheat {
+        boost: up_to(MOST_BOOST, random),
+        toughness: up_to(MOST_TOUGHNESS, random),
+        is_hasty: random.happens(0.4),
+    })
 }
 
 /// What came of the fights of one round, for those that learn.
@@ -380,6 +433,15 @@ impl Room {
                     _ => Bot::guided(side, seed),
                 };
                 fight.start_as(side, start(&mut random));
+                // Only those of the other teams, so that winning stays something to learn
+                let bot = match (pilot != 0 && team != 0).then(|| cheat(&mut random)).flatten() {
+                    Some(cheat) => {
+                        fight.favour(side, cheat.boost, cheat.toughness);
+
+                        if cheat.is_hasty { bot.hastened() } else { bot }
+                    }
+                    None => bot,
+                };
 
                 Seat {
                     side,
@@ -685,6 +747,22 @@ mod tests {
             advantage: 0.0,
             target: 0.0,
         }
+    }
+
+    #[test]
+    fn a_mutant_is_near_to_what_it_came_from_but_not_the_same() {
+        let bytes = include_bytes!("../../../crates/combat/models/pilot.bin");
+        let network = Network::read(bytes).expect("the model of the game");
+        let mutant = mutated(&network, &mut Random::new(1));
+        let moved: Vec<f32> = network.layers[0]
+            .weights
+            .iter()
+            .zip(&mutant.layers[0].weights)
+            .map(|(before, after)| (after - before).abs())
+            .collect();
+
+        assert!(moved.iter().any(|moved| *moved > 0.0));
+        assert!(moved.iter().all(|moved| *moved < 0.5));
     }
 
     #[test]

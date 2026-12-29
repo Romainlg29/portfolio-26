@@ -368,6 +368,22 @@ impl Bot {
         self
     }
 
+    /// The same pilot, but twice as quick to answer and sooner to launch again, for
+    /// another to learn against.
+    pub fn hastened(mut self) -> Self {
+        let half = |steps: u32| (steps / 2).max(1);
+        self.traits.steps_between_thoughts = half(self.traits.steps_between_thoughts);
+        self.traits.seconds_between_launches *= 0.6;
+        self.habits.seconds_between_launches *= 0.6;
+
+        if let Some(mind) = &mut self.mind {
+            mind.reflexes.steps_between_choices = half(mind.reflexes.steps_between_choices);
+            mind.reflexes.seconds_between_launches *= 0.6;
+        }
+
+        self
+    }
+
     /// Gives a trained pilot other reflexes, to find out which are best. Others are left
     /// as they are.
     pub fn with_reflexes(mut self, reflexes: Reflexes) -> Self {
@@ -566,7 +582,9 @@ impl Bot {
 
     /// Switches to the missile that suits how far off the other one is. Returns whether
     /// that was the chosen one already.
-    fn choose_weapon(&self, view: &View, fight: &mut Fight) -> bool {
+    /// Takes the missile that is asked for, or the one that suits how far off the other one
+    /// is. Whether that one is then chosen.
+    fn choose_weapon(&self, view: &View, fight: &mut Fight, asked: Option<MissileKind>) -> bool {
         let Some(foe) = &view.foe else { return true };
         let has = |kind: MissileKind| fight.combatants[self.side as usize].loadout.has(kind);
         let meters = foe.motion.position.distance(view.you.motion.position);
@@ -574,7 +592,8 @@ impl Bot {
             if meters < SHORT_RANGE_WITHIN_METERS { MissileKind::ShortRange } else { MissileKind::LongRange };
         // A radar that is gone locks nothing any more
         let is_of_use = |kind| has(kind) && (kind == MissileKind::ShortRange || view.you.frame().has_radar());
-        let wanted = if is_of_use(nearby) { nearby } else { nearby.other() };
+        let first = asked.unwrap_or(nearby);
+        let wanted = if is_of_use(first) { first } else { first.other() };
 
         if wanted != view.you.weapon {
             fight.switch_weapon(self.side);
@@ -585,7 +604,7 @@ impl Bot {
 
     fn use_missiles(&mut self, view: &View, fight: &mut Fight) {
         self.seconds_to_launch -= crate::fight::STEP_SECONDS;
-        let is_chosen = self.choose_weapon(view, fight);
+        let is_chosen = self.choose_weapon(view, fight, None);
         let Some(foe) = &view.foe else { return };
         let meters = foe.motion.position.distance(view.you.motion.position);
         let wanted = view.you.weapon;

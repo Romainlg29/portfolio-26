@@ -256,6 +256,8 @@ pub(crate) struct Combatant {
     pub is_radar_on: bool,
     /// What holds the jet together, from `FULL_HEALTH`
     pub health: f32,
+    /// How many times over it takes a hit, and 1 but for the trainer's cheats
+    pub toughness: f32,
     pub tanks: Tanks,
     pub weapon: MissileKind,
     /// How far a lock has come, from 0 to 1
@@ -322,6 +324,7 @@ impl Combatant {
             chaff: CHAFF,
             is_radar_on: true,
             health: FULL_HEALTH,
+            toughness: 1.0,
             tanks: Tanks::default(),
             weapon,
             lock: 0.0,
@@ -405,7 +408,8 @@ impl Combatant {
     }
 
     fn weaken(&mut self, damage: f32) {
-        self.health = if self.jet.airframe.can_fly() { (self.health - damage).max(0.0) } else { 0.0 };
+        self.health =
+            if self.jet.airframe.can_fly() { (self.health - damage / self.toughness).max(0.0) } else { 0.0 };
     }
 
     fn rest(&mut self, seconds: f32) {
@@ -703,6 +707,19 @@ impl Fight {
         jet.fuel_kilograms *= start.fuel_share;
         jet.airframe.1 = start.systems;
         combatant.health = start.health;
+    }
+
+    /// Gives a jet more than the game would, before the fight begins, for a pilot to
+    /// learn against: thrust and turns so many times the real ones, and so much more to
+    /// take before it falls. Never in a fight that is played.
+    pub fn favour(&mut self, side: Side, boost: f32, toughness: f32) {
+        if self.steps > 0 {
+            return;
+        }
+
+        let combatant = &mut self.combatants[side as usize];
+        combatant.jet.boost = boost;
+        combatant.toughness = toughness;
     }
 
     /// The page can show the fight.
