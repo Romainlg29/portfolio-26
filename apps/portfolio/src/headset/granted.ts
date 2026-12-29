@@ -7,13 +7,21 @@ declare global {
   }
 }
 
+/**
+ * Whoever goes on in VR waits in the dark for no longer than this: they then have the
+ * page, which says how it goes and lets them put the headset on again.
+ */
+const LONGEST_MILLISECONDS = 45_000;
+
 let isHeld = false;
+let timer: ReturnType<typeof setTimeout> | undefined;
 
 /** Gives the window its frames back, and knows of no session any more. */
 const forget = (): void => {
   window.grantedVr = undefined;
   if (isHeld) windowFrames.release();
   isHeld = false;
+  clearTimeout(timer);
 };
 
 const hold = (): void => {
@@ -24,6 +32,7 @@ const hold = (): void => {
   // The headset stops them from now on, and all that loads waits by them
   isHeld = true;
   windowFrames.hold();
+  timer = setTimeout(() => void dropGrant(), LONGEST_MILLISECONDS);
   grantedVr.then(
     (session) => session.addEventListener("end", forget, { once: true }),
     forget,

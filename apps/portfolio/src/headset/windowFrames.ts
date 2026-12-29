@@ -1,5 +1,9 @@
-/** How long whoever waits for a frame waits, until the headset draws its own. */
-const STEP_MILLISECONDS = 4;
+/**
+ * As often as the headset draws. The page draws by these frames too, and nothing
+ * else holds it back: any more and the graphics card is given pictures faster than
+ * it draws them.
+ */
+const STEP_MILLISECONDS = 1000 / 72;
 
 type Waiting = Map<number, FrameRequestCallback>;
 
@@ -33,6 +37,8 @@ export class WindowFrames {
   protected _own: Own | null = null;
   protected _isHeld = false;
   protected _waiting: Waiting = new Map();
+  /** What is only to come after all else that is to be done now */
+  protected _soon: Waiting = new Map();
   /** Emptied while they are run, as those may ask for the next one */
   protected _due: Waiting = new Map();
   /** The window's own numbers of what waits for it, by ours */
@@ -79,7 +85,8 @@ export class WindowFrames {
     if (!this._isHeld) return;
 
     if (this._clock) this._stopClock();
-    this._runDue(milliseconds);
+    this._runSoon(milliseconds);
+    this._runFrame(milliseconds);
   }
 
   /** The window has its frames back, and with them all that still waits. */
@@ -88,9 +95,10 @@ export class WindowFrames {
 
     this._isHeld = false;
     this._stopClock();
-    for (const [handle, callback] of this._waiting) {
+    for (const [handle, callback] of [...this._waiting, ...this._soon]) {
       this._ask(handle, callback);
     }
+    this._soon.clear();
   }
 
   protected _stopClock(): void {
@@ -101,19 +109,37 @@ export class WindowFrames {
   protected readonly _tick = (): void => {
     const now = performance.now();
 
+    this._runSoon(now);
     if (now - this._ranAt >= STEP_MILLISECONDS) {
-      this._ranAt = now;
-      this._runDue(now);
+      this._runFrame(now);
+      // From its end: one that took long leaves the page time for all else
+      this._ranAt = performance.now();
     }
     this._clock?.port2.postMessage(null);
   };
 
   /** @hot */
-  protected _runDue(milliseconds: number): void {
+  protected _runFrame(milliseconds: number): void {
     const { _waiting: due, _due: empty } = this;
 
     this._waiting = empty;
     this._due = due;
+    this._runAll(due, milliseconds);
+  }
+
+  /** @hot */
+  protected _runSoon(milliseconds: number): void {
+    if (this._soon.size === 0) return;
+
+    const { _soon: due, _due: empty } = this;
+
+    this._soon = empty;
+    this._due = due;
+    this._runAll(due, milliseconds);
+  }
+
+  /** @hot */
+  protected _runAll(due: Waiting, milliseconds: number): void {
     for (const callback of due.values()) {
       try {
         callback(milliseconds);
@@ -137,21 +163,19 @@ export class WindowFrames {
     this._asked.set(handle, own);
   }
 
-  protected _wait(callback: FrameRequestCallback): number {
+  protected _forget(handle: number): void {
+    this._waiting.delete(handle);
+    this._soon.delete(handle);
+    this._due.delete(handle);
+  }
+
+  protected readonly _request = (callback: FrameRequestCallback): number => {
     this._last -= 1;
     if (this._isHeld) this._waiting.set(this._last, callback);
     else this._ask(this._last, callback);
 
     return this._last;
-  }
-
-  protected _forget(handle: number): void {
-    this._waiting.delete(handle);
-    this._due.delete(handle);
-  }
-
-  protected readonly _request = (callback: FrameRequestCallback): number =>
-    this._wait(callback);
+  };
 
   protected readonly _cancel = (handle: number): void => {
     const own = handle < 0 ? this._asked.get(handle) : handle;
@@ -172,7 +196,10 @@ export class WindowFrames {
       (milliseconds ?? 0) <= 0 &&
       typeof work === "function"
     ) {
-      return this._wait(() => void Reflect.apply(work, window, given));
+      this._last -= 1;
+      this._soon.set(this._last, () => void Reflect.apply(work, window, given));
+
+      return this._last;
     }
 
     return Reflect.apply(this._own!.setTimeout, window, [

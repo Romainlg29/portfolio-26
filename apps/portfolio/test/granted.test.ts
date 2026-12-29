@@ -77,6 +77,19 @@ describe("a page that a headset goes on in", () => {
     expect(hasOwnFrames()).toBe(true);
   });
 
+  it("gives the page back where nothing comes of it for long", async () => {
+    vi.useFakeTimers();
+
+    const session = createSession();
+
+    open(Promise.resolve(session));
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(session.end).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(session.end).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+  });
+
   it("leaves VR where it has nothing to show in it", async () => {
     const session = createSession();
 
