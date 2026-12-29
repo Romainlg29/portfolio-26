@@ -1,9 +1,11 @@
-import type { LessonId } from "@/deck/lessons";
+import { isLesson, type LessonId } from "@/deck/lessons";
+import { keepDaily } from "@/deck/useDaily";
 import { keepRecord, readRank } from "@/deck/useRecords";
 import type { Combat } from "../combat/Combat";
 import { useDogfight } from "../combat/useDogfight";
 import type { Rules } from "../flight/Rules";
 import type { Ended } from "../net/messages";
+import type { DayCourse } from "./flownLesson";
 import { Ghost } from "./ghosts/Ghost";
 import { Instructor } from "./instructor/Instructor";
 import { LessonRun } from "./LessonRun";
@@ -51,17 +53,17 @@ export class School {
   }
 
   /**
-   * @param lesson None for a fight that is none
+   * @param flown A lesson, or the challenge of a day. None for a fight that is neither
    * @param isShown Whether the instructor flies it at first
    */
-  begin(lesson: LessonId | null, isShown = false): void {
+  begin(flown: LessonId | DayCourse | null, isShown = false): void {
     this.instructor.give();
     this.moment.reset();
-    useSchool.setState({ result: null });
+    useSchool.setState({ result: null, day: null });
     this.run =
-      lesson === null
+      flown === null
         ? null
-        : new LessonRun(lesson, this._groundHeight, {
+        : new LessonRun(flown, this._groundHeight, {
             onMove: () => this._ring("move"),
             onGoal: ({ grade, seconds }) => {
               this.ghost.finish(this.run!.marks.length - 1, seconds);
@@ -102,7 +104,33 @@ export class School {
     this.ghost.begin(null);
     if (score === "won" && ending !== "forfeited") run.win();
 
+    if (run.day === null) this._keepLesson(run);
+    else this._keepDay(run, run.day);
+  }
+
+  dispose(): void {
+    this.instructor.give();
+    this._stopHearing();
+    this._listeners.clear();
+  }
+
+  protected _keepDay({ isPassed, allSeconds }: LessonRun, day: number): void {
+    useSchool.setState({
+      day: {
+        day,
+        isPassed,
+        seconds: allSeconds,
+        isBest: isPassed && keepDaily(day, allSeconds),
+        standing: null,
+      },
+    });
+  }
+
+  protected _keepLesson(run: LessonRun): void {
     const { id: lesson, isPassed, isAssisted, points, marks } = run;
+
+    if (!isLesson(lesson)) return;
+
     const counts = isPassed && !isAssisted;
     const stars = counts ? run.stars : 0;
     const before = readRank();
@@ -121,12 +149,6 @@ export class School {
         promotion: after.name === before.name ? null : after,
       },
     });
-  }
-
-  dispose(): void {
-    this.instructor.give();
-    this._stopHearing();
-    this._listeners.clear();
   }
 
   protected _ring(chime: Chime): void {

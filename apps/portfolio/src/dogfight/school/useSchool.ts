@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { LessonId } from "@/deck/lessons";
 import type { Rank } from "@/deck/useRecords";
+import type { DailyStanding } from "../net/dailyServer";
 import type { Mark } from "./LessonRun";
 
 /** How a lesson went. */
@@ -19,7 +20,25 @@ export type LessonResult = {
   promotion: Rank | null;
 };
 
+/** How the challenge of a day went. */
+export type DayResult = {
+  day: number;
+  isPassed: boolean;
+  /** For all of it */
+  seconds: number;
+  /** Whether it never went better on that day */
+  isBest: boolean;
+  /**
+   * Where the pilot is among all who flew it, once the server has said so. Null where
+   * nobody is asked, or it was not passed.
+   */
+  standing: DailyStanding | "asking" | "failed" | null;
+};
+
+type Results = { result: LessonResult | null; day: DayResult | null };
+
 /** What the menu tells of the last lesson. The one that is flown is `School`'s. */
-export const useSchool = create<{ result: LessonResult | null }>()(() => ({
+export const useSchool = create<Results>()(() => ({
   result: null,
+  day: null,
 }));

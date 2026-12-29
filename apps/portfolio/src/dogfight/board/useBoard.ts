@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { goToStep } from "@/deck/useStep";
 import type { ListedFlight } from "../flights/flight";
 import type { Command } from "../input/bindings";
+import type { DailyStanding } from "../net/dailyServer";
 import type { Standing } from "../net/fetchLeaderboard";
 import type { RoomTerms } from "../net/messages";
 import type { Section } from "./commandRows";
@@ -9,6 +10,7 @@ import type { Section } from "./commandRows";
 /** The pages of the menu. Those of a fight that waits come last. */
 export type BoardPage =
   | "fight"
+  | "daily"
   | "join"
   | "rooms"
   | "openRoom"
@@ -51,6 +53,8 @@ type BoardState = {
   list: FlightList;
   /** Null until the server tells of them, or for good where it does not */
   standings: readonly Standing[] | null;
+  /** The fastest at the challenge of today, in the same way */
+  fastest: readonly DailyStanding[] | null;
   /** The recording of the fight against somebody that has just ended */
   flown: ListedFlight | null;
 };
@@ -73,6 +77,7 @@ export const useBoard = create<BoardState>()(() => ({
   note: "",
   list: { flights: null, isPartial: false },
   standings: null,
+  fastest: null,
   flown: null,
 }));
 

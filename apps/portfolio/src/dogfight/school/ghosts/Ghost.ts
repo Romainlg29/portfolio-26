@@ -1,8 +1,7 @@
 import { Quaternion, Vector3 } from "three";
-import type { LessonId } from "@/deck/lessons";
 import type { LessonRun } from "../LessonRun";
+import type { FlownLesson, Goal } from "../flownLesson";
 import type { Moment } from "../Moment";
-import { syllabus } from "../syllabus";
 import { type GhostChoice, useAids } from "../useAids";
 import { placeOnTrack, Start, type Track, TrackRecorder } from "./Track";
 import {
@@ -27,8 +26,10 @@ export type Gap = { rival: Rival; seconds: number };
  * Whether a goal is the same race each time. With another jet about, only the first
  * begins alike: later on that one is somewhere else.
  */
-export const isRace = (lesson: LessonId, goal: number): boolean => {
-  const { setting, goals } = syllabus[lesson];
+export const isRace = (
+  { setting, goals }: FlownLesson,
+  goal: number,
+): boolean => {
   const isShort = (goals[goal]?.parSeconds ?? 0) < SHORTEST_SECONDS;
 
   if (setting.type === "train" || isShort) return false;
@@ -39,6 +40,17 @@ export const isRace = (lesson: LessonId, goal: number): boolean => {
 /** Its way is shown for so long ahead of it, in as many pieces. */
 const WAY_SECONDS = 4;
 const WAY_PIECES = 16;
+
+const NORTH = new Vector3(0, 0, -1);
+
+/** Of rings that stay where they are: the ghost has to go through the same ones. */
+const firstPlaceOf = ({ moves }: Goal): Vector3 | null => {
+  const judge = moves[0]?.judge;
+
+  return typeof judge === "object" && "places" in judge
+    ? (judge.places[0] ?? null)
+    : null;
+};
 
 const NONE: Tracks = new Map();
 
@@ -98,11 +110,10 @@ export class Ghost {
 
     const goal = run.marks.length;
 
-    if (!isRace(run.id, goal)) return;
+    if (!isRace(run.lesson, goal)) return;
     if (goal !== this._goal) {
       this._goal = goal;
-      this._start.set(moment.position, moment.heading);
-      this._recorder.begin(moment.position, moment.heading);
+      this._beginGoal(run.goal, moment);
     }
     this._recorder.add(run.seconds, moment.position, attitude);
 
@@ -136,6 +147,16 @@ export class Ghost {
 
     this._best = new Map(this._best).set(goal, track);
     keepBest(run.id, this._best);
+  }
+
+  /** Lets a goal begin where the pilot is, or where its rings are. */
+  protected _beginGoal(goal: Goal, { position, heading }: Moment): void {
+    const place = firstPlaceOf(goal);
+    const from = place ?? position;
+    const way = place ? NORTH : heading;
+
+    this._start.set(from, way);
+    this._recorder.begin(from, way);
   }
 
   protected async _meetInstructor(run: LessonRun): Promise<void> {

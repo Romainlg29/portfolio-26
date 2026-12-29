@@ -9,7 +9,7 @@ import { SHUT, showParts } from "@/jet/visibleParts";
 import { meshesOf } from "@/scene/meshesOf";
 import type { Dogfight } from "../combat/Dogfight";
 import { WHOLE } from "../combat/parts";
-import { flownLesson, useDogfight } from "../combat/useDogfight";
+import { hasGoals, useDogfight } from "../combat/useDogfight";
 import type { Theatre } from "../replay/Theatre";
 import { loadOutsideJet, WingParts } from "./breakableJet";
 import { AT_ONCE } from "./frames";
@@ -95,9 +95,9 @@ const RacingGhost: FC<{ dogfight: Dogfight; theatre: Theatre }> = ({
 export const GhostJet: FC<{ dogfight: Dogfight; theatre: Theatre }> = (
   props,
 ) => {
-  const isLesson = useDogfight(
-    (state) => state.stage === "fight" && flownLesson(state) !== null,
+  const isRaced = useDogfight(
+    (state) => state.stage === "fight" && hasGoals(state),
   );
 
-  return isLesson && <RacingGhost {...props} />;
+  return isRaced && <RacingGhost {...props} />;
 };

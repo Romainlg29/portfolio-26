@@ -27,6 +27,7 @@ export type PictureName =
   | "drones"
   | "bandit"
   | "school"
+  | "daily"
   | "locked"
   | "gates"
   | "hardTurn"

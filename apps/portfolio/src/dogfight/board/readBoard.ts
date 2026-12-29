@@ -17,6 +17,7 @@ import type {
   ReadPage,
 } from "./liveBoard";
 import { readCredits } from "./pages/credits";
+import { readDailyPage } from "./pages/daily";
 import { readDebrief } from "./pages/debrief";
 import { readFight } from "./pages/fight";
 import { readFlights } from "./pages/flights";
@@ -30,6 +31,7 @@ import { type BoardPage, openPage, useBoard } from "./useBoard";
 
 const PAGES: Readonly<Record<BoardPage, ReadPage>> = {
   fight: readFight,
+  daily: readDailyPage,
   join: readJoin,
   rooms: readRooms,
   openRoom: readOpenRoom,
@@ -52,6 +54,7 @@ const PAGE_ONLY: ReadonlySet<BoardPage> = new Set(["flights"]);
 
 /** Parts of the way to a fight and of the set-up, which lead to them. */
 const TABLESS: ReadonlySet<BoardPage> = new Set([
+  "daily",
   "join",
   "rooms",
   "openRoom",

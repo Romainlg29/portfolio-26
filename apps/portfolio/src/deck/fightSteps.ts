@@ -1,5 +1,6 @@
 import type { BoardKey, PictureName } from "./board";
 import { hasSky, type PlainWish, type WishUnderSky } from "./protocol";
+import { bestOf, streakOn, todayIs } from "./useDaily";
 import { readSchool } from "./schoolSteps";
 import { askKey, backTo, stepKey, type StepPage } from "./stepKeys";
 import {
@@ -20,11 +21,25 @@ export const JOIN = "join";
 /** Where fights among many are met for. */
 export const ROOMS = "rooms";
 
+/** What is the same for everybody today. */
+export const DAILY = "daily";
+
 /** Asks for the sky next, or for the fight where that is not the visitor's to say. */
 const nextKey = (wish: PlainWish, key: Omit<BoardKey, "id">): BoardKey =>
   hasSky(wish) ? stepKey(skyStepOf(wish), key) : askKey(wish, key);
 
-const HOME: readonly BoardKey[] = [
+/** What there is to gain or to lose today. */
+const describeDay = (): string => {
+  const today = todayIs();
+  const streak = streakOn(today);
+
+  if (streak === 0) return "New each day";
+  if (bestOf(today) === null) return `Keep ${streak} in a row`;
+
+  return `${streak} in a row`;
+};
+
+const homeKeys = (): readonly BoardKey[] => [
   stepKey("people", {
     name: "People",
     note: "One, or up to seven",
@@ -45,6 +60,13 @@ const HOME: readonly BoardKey[] = [
     note: "Nobody shoots back",
     picture: "playground",
   }),
+  {
+    id: DAILY,
+    name: "Daily",
+    spoken: "Daily challenge",
+    note: describeDay(),
+    picture: "daily",
+  },
 ];
 
 const PEOPLE: readonly BoardKey[] = [
@@ -210,7 +232,7 @@ export const readStep = (step: Step): StepPage => {
       title: "Who do you fly against?",
       back: null,
       progress: { at: 1, count: 4 },
-      keys: HOME,
+      keys: homeKeys(),
     };
   }
 

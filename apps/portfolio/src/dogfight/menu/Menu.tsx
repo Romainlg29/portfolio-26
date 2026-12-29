@@ -2,7 +2,12 @@ import { type FC, useCallback, useEffect } from "react";
 import { BoardMenu } from "../board/BoardMenu";
 import type { Dogfight } from "../combat/Dogfight";
 import { type LessonId, lessonOf } from "@/deck/lessons";
-import { flownLesson, isPlayground, useDogfight } from "../combat/useDogfight";
+import {
+  flownDay,
+  flownLesson,
+  isPlayground,
+  useDogfight,
+} from "../combat/useDogfight";
 import { useEmbed } from "../embed/useEmbed";
 import { type OpenFlight, useFlightReplay } from "../replay/useFlightReplay";
 import { describeEnding, PLAYGROUND_TITLE, TITLES } from "./endings";
@@ -29,16 +34,19 @@ const Versus: FC = () => {
   const isAway = useDogfight((state) => state.isOpponentAway);
   const isAlone = useDogfight(isPlayground);
   const lesson = useDogfight(flownLesson);
+  const isDaily = useDogfight((state) => flownDay(state) !== null);
   const isWatching = useDogfight((state) => state.watching !== null);
 
   // The picture itself says so
   if (isWatching) return null;
 
+  const flown = isDaily
+    ? "Daily challenge"
+    : whatIsFlown(lesson, isAlone, opponent?.callsign);
+
   return (
     <p className="versus" role="status" data-away={isAway || undefined}>
-      {isAway
-        ? `${opponent?.callsign} has lost the line`
-        : whatIsFlown(lesson, isAlone, opponent?.callsign)}
+      {isAway ? `${opponent?.callsign} has lost the line` : flown}
     </p>
   );
 };

@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, vi } from "vitest";
 import type { LessonId } from "@/deck/lessons";
 import { useRecords } from "@/deck/useRecords";
+import { useDaily } from "@/deck/useDaily";
+import { lessonOfDay, readDaily } from "@/dogfight/school/daily";
 import { useAids } from "@/dogfight/school/useAids";
 import { useSchool } from "@/dogfight/school/useSchool";
 import { Combat } from "@/dogfight/combat/Combat";
@@ -59,21 +61,45 @@ type SchoolTerms = {
   isShown?: boolean;
 };
 
-/** Has a pupil fly a lesson by the real rules, from its start to its end. */
+/** What the page asks for, to fly a lesson or the challenge of a day. */
+const askFor = (rules: Rules, flown: LessonId | number) => {
+  if (typeof flown === "number") {
+    const lesson = lessonOfDay(readDaily(rules.daily(flown)));
+    const wish = { type: "daily", day: flown } as const;
+
+    return {
+      course: { day: flown, lesson },
+      loadout: lesson.loadout,
+      wish,
+      message: wish,
+    };
+  }
+
+  const { setting, loadout } = syllabus[flown];
+
+  return {
+    course: flown,
+    loadout,
+    wish: { type: "lesson", lesson: flown } as const,
+    message: { ...setting, sky: "day", loadout } as const,
+  };
+};
+
+/** Has a pupil fly a lesson by the real rules, or the challenge of a day. */
 export const flySchool = (
-  lesson: LessonId,
+  flown: LessonId | number,
   pupil: Flier,
   { mostSeconds = 300, onFrame, isShown = false }: SchoolTerms = {},
 ): Flown => {
   const rules = new Rules(new WebAssembly.Instance(module));
-  const { setting, loadout } = syllabus[lesson];
+  const { course, loadout, wish, message: asked } = askFor(rules, flown);
   const outcome: { ended: Ended | null } = { ended: null };
   const line = new TrainingLine(rules, {
     onMessage: (message) => {
       if (message.type === "matched") {
         combat.begin(message, loadout);
         useDogfight.setState({ stage: "fight", mode: "training" });
-        school.begin(lesson, isShown);
+        school.begin(course, isShown);
       } else if (message.type === "view") combat.take(message);
       else if (message.type === "events") combat.tell(message.events);
       else if (message.type === "ended") outcome.ended = message;
@@ -93,8 +119,8 @@ export const flySchool = (
     line.send({ type: "leave" }),
   );
 
-  useDogfight.setState({ lastWish: { type: "lesson", lesson } });
-  line.send({ ...setting, sky: "day", loadout });
+  useDogfight.setState({ lastWish: wish });
+  line.send(asked);
   line.send({ type: "ready" });
 
   const run = school.run!;
@@ -117,13 +143,23 @@ export const flySchool = (
   return { ended: outcome.ended, seconds, run, times };
 };
 
+type StringStorage = Pick<
+  Storage,
+  "getItem" | "setItem" | "removeItem" | "key" | "length"
+>;
+
 /** What a browser keeps, for as long as a test. */
-const createStorage = (): Pick<Storage, "getItem" | "setItem"> => {
+const createStorage = (): StringStorage => {
   const kept = new Map<string, string>();
 
   return {
     getItem: (key) => kept.get(key) ?? null,
     setItem: (key, value) => void kept.set(key, value),
+    removeItem: (key) => void kept.delete(key),
+    key: (index) => [...kept.keys()][index] ?? null,
+    get length() {
+      return kept.size;
+    },
   };
 };
 
@@ -134,6 +170,7 @@ export const beginSchoolDays = (): void => {
     vi.stubGlobal("matchMedia", () => ({ matches: false }));
     vi.stubGlobal("localStorage", createStorage());
     useRecords.setState({ records: new Map() });
+    useDaily.setState({ last: null });
     useAids.setState({ ghost: "best" });
   });
   afterEach(() => {

@@ -539,6 +539,11 @@ impl Recording {
         Some(fight)
     }
 
+    /// What one of the pilots did, by the step they did it at.
+    pub(crate) fn inputs_of(&self, wanted: Side) -> impl Iterator<Item = (u32, Input)> {
+        self.inputs.iter().filter(move |(_, side, _)| *side == wanted).map(|(step, _, input)| (*step, *input))
+    }
+
     /// How a jet was lost while the others flew on.
     fn ending_of(&self, side: Side) -> Option<Ending> {
         self.header.events.iter().find_map(|(_, event)| match event {

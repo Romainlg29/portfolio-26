@@ -21,7 +21,9 @@ const FLIGHTS = 5;
 const shown = LESSON_IDS.filter((id) => canBeShown(id));
 
 const racesOf = (lesson: LessonId): number[] =>
-  [...syllabus[lesson].goals.keys()].filter((goal) => isRace(lesson, goal));
+  [...syllabus[lesson].goals.keys()].filter((goal) =>
+    isRace(syllabus[lesson], goal),
+  );
 
 const flyBest = (lesson: LessonId): ReadonlyMap<number, Track> => {
   for (let wind = 1; wind <= FLIGHTS; wind += 1) {

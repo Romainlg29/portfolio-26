@@ -14,6 +14,7 @@ import { useFlightReplay } from "../../replay/useFlightReplay";
 import type { Side } from "../../net/messages";
 import type { LiveKey, ReadPage } from "../liveBoard";
 import { useBoard } from "../useBoard";
+import { readDayDebrief } from "./daily";
 import { readLessonDebrief } from "./lesson";
 import { readStandings } from "./standings";
 import { CANNOT_SHOW, watchKey } from "./flights";
@@ -135,7 +136,12 @@ export const readDebrief: ReadPage = (context) => {
     readLessonDebrief(dogfight, [
       ...(isWorn ? [] : watchKeys(dogfight)),
       backKey(dogfight, "School"),
-    ]) ?? readFightDebrief(context)
+    ]) ??
+    readDayDebrief(dogfight, [
+      ...(isWorn ? [] : watchKeys(dogfight)),
+      backKey(dogfight, "Back"),
+    ]) ??
+    readFightDebrief(context)
   );
 };
 

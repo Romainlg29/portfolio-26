@@ -20,6 +20,19 @@ export const school: Draw = (painter) => {
   painter.star({ x: 0, y: -16 }, 20, "bright");
 };
 
+/** A page of a calendar, with a ring to fly through on it. */
+export const daily: Draw = (painter) => {
+  line(painter, { shade: "line", thickness: 3 }, (path) => {
+    path.roundRect(-34, -30, 68, 64, 6);
+    path.moveTo(-18, -38);
+    path.lineTo(-18, -24);
+    path.moveTo(18, -38);
+    path.lineTo(18, -24);
+  });
+  area(painter, "body", (path) => path.rect(-32, -22, 64, 8));
+  painter.star({ x: 0, y: 10 }, 16, "bright");
+};
+
 /** A padlock. */
 export const locked: Draw = (painter) => {
   line(painter, { shade: "dim", thickness: 5 }, (path) => {

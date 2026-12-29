@@ -1,9 +1,10 @@
 import {
-  flownLesson,
+  flownDay,
+  hasGoals,
   isPlayground,
   useDogfight,
 } from "../../combat/useDogfight";
-import { canBeShown } from "@/deck/lessons";
+import { canBeShown, isLesson } from "@/deck/lessons";
 import type { HelmetSetting } from "@/jet/cockpit/seat";
 import { toggleHelmet, useHelmet } from "../../hud/useHelmet";
 import type { Dogfight } from "../../combat/Dogfight";
@@ -47,7 +48,7 @@ const schoolKeys = (dogfight: Dogfight): readonly LiveKey[] => {
   if (!run) return [];
 
   return [
-    ...(canBeShown(run.id) && !instructor.isFlying
+    ...(isLesson(run.id) && canBeShown(run.id) && !instructor.isFlying
       ? [
           {
             id: "show-me",
@@ -72,14 +73,21 @@ const schoolKeys = (dogfight: Dogfight): readonly LiveKey[] => {
   ];
 };
 
+const waitWords = (state: ReturnType<typeof useDogfight.getState>): string => {
+  if (flownDay(state) !== null) return "The clock waits for you";
+
+  return hasGoals(state)
+    ? "The lesson waits for you"
+    : "The fight waits for you";
+};
+
 /** Over a fight. Only training waits behind it. */
 export const readPause: ReadPage = ({ dogfight, isCompact, isWorn }) => {
   const state = useDogfight.getState();
   const isTraining = state.mode === "training";
   const isWatching = state.watching !== null;
-  const isLesson = flownLesson(state) !== null;
-  const leaveWords =
-    isPlayground(state) || isLesson ? "Stop flying" : "Give up";
+  const isRaced = hasGoals(state);
+  const leaveWords = isPlayground(state) || isRaced ? "Stop flying" : "Give up";
 
   // Such a camera is not for one who wears it
   const toHeadset = isWatching ? [] : headsetKeys();
@@ -96,11 +104,7 @@ export const readPause: ReadPage = ({ dogfight, isCompact, isWorn }) => {
           {
             id: "go-on",
             name: "Go on",
-            note: isTraining
-              ? isLesson
-                ? "The lesson waits for you"
-                : "The fight waits for you"
-              : "It goes on without you",
+            note: isTraining ? waitWords(state) : "It goes on without you",
             picture: "goOn",
             isMain: true,
             press: () => dogfight.goOn(),
@@ -115,9 +119,9 @@ export const readPause: ReadPage = ({ dogfight, isCompact, isWorn }) => {
         ],
       },
       {
-        label: "School",
+        label: flownDay(state) === null ? "School" : "Daily challenge",
         columns: 2,
-        keys: isLesson ? schoolKeys(dogfight) : [],
+        keys: isRaced ? schoolKeys(dogfight) : [],
       },
       { label: "Helmet", columns: 4, keys: isWorn ? helmetKeys() : [] },
     ],

@@ -26,6 +26,7 @@ import { expectToFit } from "./expectToFit";
 
 const LOBBY_PAGES: readonly BoardPage[] = [
   "fight",
+  "daily",
   "join",
   "rooms",
   "openRoom",
@@ -36,11 +37,15 @@ const LOBBY_PAGES: readonly BoardPage[] = [
   "credits",
 ];
 const asked: Wish[] = [];
+/** What `Rules.daily` tells: the longest words there are for it. */
+const task = { type: "drones", count: 3 };
+const today = { task, sky: "nightStorm", parSeconds: 135 };
 const dogfight = {
   ask: (wish: Wish) => asked.push(wish),
   goOn: vi.fn<() => void>(),
   combat: { downed: 2 },
   flights: { last: { key: "last" } },
+  rules: { daily: () => today },
   school: { run: { id: "gates" }, instructor: { isFlying: false } },
 } as unknown as Dogfight;
 
@@ -99,6 +104,11 @@ describe("the dogfight's menu on a screen of the jet", () => {
     useBoard.setState({
       list: { flights, isPartial: true },
       standings,
+      fastest: standings.map(({ callsign }, index) => ({
+        place: index + 1,
+        callsign,
+        seconds: 100 + index,
+      })),
     } as never);
     expectToFitAnywhere();
   });
@@ -235,7 +245,9 @@ describe("the questions on the way to a fight", () => {
       if (id.startsWith("locked-")) return [];
 
       return [
-        id === "join" || id === "rooms" ? id : JSON.stringify(wishOn(id)),
+        ["join", "rooms", "daily"].includes(id)
+          ? id
+          : JSON.stringify(wishOn(id)),
       ];
     });
   };
@@ -244,10 +256,10 @@ describe("the questions on the way to a fight", () => {
     const wishes = wishesFrom("home");
 
     // Two battles against five and three drills, each under four skies, two ranked
-    // ones, a friend's code, the rooms, and the five lessons that are open at first.
-    expect(new Set(wishes).size).toBe(65);
+    // ones, a friend's code, the rooms, the challenge of today, and the five lessons that are open at first.
+    expect(new Set(wishes).size).toBe(66);
     // The next lesson has a key of its own as well
-    expect(wishes).toHaveLength(67);
+    expect(wishes).toHaveLength(68);
     expect(wishes).not.toContain("null");
   });
 

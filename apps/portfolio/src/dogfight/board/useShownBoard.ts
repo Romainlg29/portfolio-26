@@ -1,11 +1,12 @@
 import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
 import type { Board } from "@/deck/board";
+import { useDaily } from "@/deck/useDaily";
 import { useRecords } from "@/deck/useRecords";
 import { goToStep, useStep } from "@/deck/useStep";
 import { useIsFullscreen } from "@/shell/fullscreen";
 import { useSound } from "@/sound/useSound";
 import type { Dogfight } from "../combat/Dogfight";
-import { flownLesson, useDogfight } from "../combat/useDogfight";
+import { flownDay, flownLesson, useDogfight } from "../combat/useDogfight";
 import { useEmbed } from "../embed/useEmbed";
 import { useHelmet } from "../hud/useHelmet";
 import { useControls } from "../input/useControls";
@@ -55,11 +56,12 @@ const useFirstPage = (): void => {
   const isPaused = useDogfight((state) => state.isPaused);
 
   useEffect(() => {
-    openPage("fight");
+    const flown = useDogfight.getState();
+    const isBack = stage === "lobby";
+
+    openPage(isBack && flownDay(flown) !== null ? "daily" : "fight");
     // Whoever comes from a lesson is still at school
-    if (stage === "lobby" && flownLesson(useDogfight.getState()) !== null) {
-      goToStep("school");
-    }
+    if (isBack && flownLesson(flown) !== null) goToStep("school");
   }, [stage, isPaused]);
 };
 
@@ -70,6 +72,7 @@ const useAllItTells = (): void => {
   useEmbed();
   useStep();
   useRecords();
+  useDaily();
   useSchool();
   useControls();
   useFlightReplay(({ loading, failed }) => `${loading} ${failed}`);

@@ -63,7 +63,10 @@ export const readPost = <Said extends HangarMessage | FrameMessage>(
 
 /** Whether a wish is flown in the page itself, with no server. */
 export const isInPage = (wish: Wish): boolean =>
-  wish.type === "train" || wish.type === "playground" || wish.type === "lesson";
+  wish.type === "train" ||
+  wish.type === "playground" ||
+  wish.type === "lesson" ||
+  wish.type === "daily";
 
 /** Of the address: the hangar was seen in a headset, and so is the fight to be. */
 export const WORN = "worn";
@@ -88,6 +91,7 @@ const isByCode = (
 export const hasSky = (wish: Wish): wish is WishUnderSky =>
   wish.type !== "queue" &&
   wish.type !== "lesson" &&
+  wish.type !== "daily" &&
   !isByCode(wish) &&
   wish.type !== "room";
 
@@ -96,11 +100,16 @@ const writeSky = (sky: Sky | undefined): string =>
   sky === undefined || sky === "day" ? "" : `${sky}-`;
 
 /** What is asked for by one key. The rest takes a code, or a page of its own. */
-export type PlainWish = Exclude<Wish, { type: "join" | "room" | "watch" }>;
+export type PlainWish = Exclude<
+  Wish,
+  { type: "join" | "room" | "watch" | "daily" }
+>;
 
 /** A wish as an address can carry it: an invitation's code is not carried. */
 export const writeWish = (wish: Wish): string | null => {
-  if (isByCode(wish) || wish.type === "room") return null;
+  if (isByCode(wish) || wish.type === "room" || wish.type === "daily") {
+    return null;
+  }
 
   return `${hasSky(wish) ? writeSky(wish.sky) : ""}${writeFight(wish)}`;
 };

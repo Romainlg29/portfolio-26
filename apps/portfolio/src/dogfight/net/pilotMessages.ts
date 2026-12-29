@@ -28,6 +28,8 @@ export type PilotMessage =
       loadout: Loadout;
     }
   | { type: "playground"; drill: Drill; sky?: Sky; loadout: Loadout }
+  /** The challenge of a day, counted since 1970. Only the page itself flies it */
+  | { type: "daily"; day: number }
   | { type: "host"; battle?: Battle; sky?: Sky; loadout: Loadout }
   | { type: "join"; code: string; loadout: Loadout }
   | ({ type: "openRoom"; loadout: Loadout } & RoomTerms)

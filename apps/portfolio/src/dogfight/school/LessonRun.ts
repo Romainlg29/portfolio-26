@@ -3,7 +3,14 @@ import { GateCourse } from "./GateCourse";
 import type { Judge } from "./judges";
 import type { Moment } from "./Moment";
 import { type Grade, gradeOf, pointsOf, starsFor, timesOf } from "./scoring";
-import type { FlownLesson, Goal, Move } from "./flownLesson";
+import {
+  type DayCourse,
+  type DayId,
+  dayIdOf,
+  type FlownLesson,
+  type Goal,
+  type Move,
+} from "./flownLesson";
 import { syllabus } from "./syllabus";
 
 /** How long the praise for a goal stays before the eyes. */
@@ -31,7 +38,9 @@ export type RunListener = {
 
 /** One lesson as it is flown: what is to be done now, and what it has brought. */
 export class LessonRun {
-  readonly id: LessonId;
+  readonly id: LessonId | DayId;
+  /** The day whose challenge it is, or null for a lesson of the school */
+  readonly day: number | null;
   readonly lesson: FlownLesson;
   readonly marks: Mark[] = [];
   points = 0;
@@ -57,12 +66,15 @@ export class LessonRun {
   protected _move = 0;
 
   constructor(
-    id: LessonId,
+    flown: LessonId | DayCourse,
     groundHeight: (x: number, z: number) => number,
     listener: RunListener = {},
   ) {
-    this.id = id;
-    this.lesson = syllabus[id];
+    const isLesson = typeof flown === "string";
+
+    this.id = isLesson ? flown : dayIdOf(flown.day);
+    this.day = isLesson ? null : flown.day;
+    this.lesson = isLesson ? syllabus[flown] : flown.lesson;
     this._groundHeight = groundHeight;
     this._listener = listener;
   }
@@ -87,6 +99,11 @@ export class LessonRun {
   /** Whether the last praise was read, too, and the lesson can end. */
   get isOver(): boolean {
     return this.isPassed && this.passedSeconds >= LANDING_SECONDS;
+  }
+
+  /** Since the first goal began, up to the last one that was flown or is on. */
+  get allSeconds(): number {
+    return this.marks.reduce((sum, mark) => sum + mark.seconds, this.seconds);
   }
 
   get stars(): number {

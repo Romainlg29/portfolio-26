@@ -928,6 +928,10 @@ README has the protocol.
   the next chapter. `test/flySchool.ts` flies lessons with the real rules: a new one
   needs an instructor in `school/instructor` that passes it. The same one flies it for a
   visitor who asks to be shown, as `PilotInput.copilot`, until they move the stick.
+- The daily challenge is flown as a lesson is, by a `LessonRun` with a `day`. What it is comes
+  from the rules (`daily.rs` in `crates/combat`), and `school/daily.ts` makes goals of it: a
+  leg of four rings each, which stay where they are, or a drone each. The best of the day and
+  the streak are in `dogfight-daily` (`deck/useDaily.ts`), and the server times it anew.
 - A `Ghost` flies along in a lesson: the visitor's own best, kept in `dogfight-ghost-…`, or the
   instructor's, from `instructorTracks.json`. Each goal is a race from where it is
   begun, so a track is kept as seen from its start. After a change to a lesson or to how a
