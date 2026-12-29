@@ -1,7 +1,7 @@
 # Voice lines
 
-The plane and the instructor speak from recorded MP3s in
-`apps/portfolio/public/voices/<voice>/<line id>.mp3`. They are AI generated: each voice was
+The plane and the instructor speak from recorded clips in
+`apps/portfolio/public/voices/<voice>/<line id>.webm`. They are AI generated: each voice was
 designed from a written description, and every line is made by cloning one approved sample of it.
 
 - `lines.json`: the text of each line, by id.
@@ -32,5 +32,7 @@ It needs Python 3.12, ffmpeg and these packages: `torch==2.8.0`, `qwen-tts==0.1.
   is kept, so look in `takes/manifest.json` for a best take that still lists problems.
 - Seeds repeat only with the same lines in the same batch, which the manifest names in `made_with`.
 - Finishing: 20 ms of silence before and 80 ms after, about -18 LUFS (RMS below 0.8 s), peaks at
-  most -1.5 dBTP, mono MP3 at 24 kHz and 48 kbit/s. No other effect. A line with sharp peaks stays a
-  little quieter rather than being limited.
+  most -1.5 dBTP after encoding. No other effect. A line with sharp peaks stays a little quieter
+  rather than being limited.
+- Format: mono Opus at 24 kbit/s in WebM, encoded from the WAV masters. WebM rather than Ogg, since
+  Safari's Web Audio decodes it in older versions.

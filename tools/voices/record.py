@@ -6,7 +6,7 @@
 `record` makes every missing line of lines.json, checks it, and tries again with other seeds
 when a check fails. It can be stopped and started again: finished lines are skipped, and a line
 whose text changed is recorded anew. `finish` trims the best take of each line, sets its loudness
-and writes the MP3 that the game plays. See README.md for the setup.
+and writes the Opus file that the game plays. See README.md for the setup.
 """
 import argparse
 import json
@@ -55,7 +55,7 @@ NUMBERS = {
     "90": "ninety", "200": "two hundred", "250": "two hundred and fifty", "360": "three sixty",
     "1300": "thirteen hundred", "2000": "two thousand",
 }
-SPELLINGS = {"metres": "meters", "towards": "toward", "farther": "further", "ok": "okay", "missle": "missile", "gs": "g", "yoyo": "yo yo", "yoyos": "yo yos"}
+SPELLINGS = {"metres": "meters", "towards": "toward", "farther": "further", "ok": "okay", "missle": "missile", "breaks": "brakes", "site": "sight", "gs": "g", "yoyo": "yo yo", "yoyos": "yo yos"}
 
 
 def words(text):
@@ -289,6 +289,17 @@ def loudness(wav, sr):
     return pyloudnorm.Meter(sr).integrated_loudness(wav)
 
 
+def encode(source, target):
+    # Opus in WebM: Safari decodes it in older versions than Opus in Ogg.
+    opus = "-c:a libopus -b:a 24k -vbr on -compression_level 10 -ac 1 -map_metadata -1 -fflags +bitexact -f webm"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(source), *opus.split(), str(target)], check=True)
+
+
+def decode(path):
+    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(path), "-ac", "1", "-ar", "48000", "-f", "f32le", "-"], check=True, capture_output=True).stdout
+    return np.frombuffer(raw, dtype=np.float32)
+
+
 def finish(args):
     manifest = read_manifest()  # only read here, so this can run while other lines are recorded
     only = set(filter(None, args.only.split(",")))
@@ -308,16 +319,17 @@ def finish(args):
             fade = int(0.005 * sr)
             wav[:fade] *= np.linspace(0, 1, fade)
             wav[-fade:] *= np.linspace(1, 0, fade)
-            gain = min(LOUDNESS - loudness(wav, sr), PEAK - 0.3 - db(true_peak(wav, sr)))  # 0.3 dB for the MP3 encoder
-            wav = wav * 10 ** (gain / 20)
-            sf.write(masters / f"{line}.wav", wav, sr, subtype="PCM_16")
-            target = OUTPUT / voice / f"{line}.mp3"
-            subprocess.run(
-                ["ffmpeg", "-y", "-loglevel", "error", "-i", str(masters / f"{line}.wav"), "-map_metadata", "-1", "-ac", "1", "-ar", "24000", "-b:a", "48k", str(target)],
-                check=True,
-            )
-            made, made_sr = librosa.load(target, sr=None)
-            files[line] = {"seconds": round(len(wav) / sr, 2), "loudness": round(loudness(made, made_sr), 1), "peak_dbtp": round(db(true_peak(made, made_sr)), 1), "bytes": target.stat().st_size}
+            gain = min(LOUDNESS - loudness(wav, sr), PEAK - db(true_peak(wav, sr)))
+            target = OUTPUT / voice / f"{line}.webm"
+            while True:  # Opus can raise a peak a little, so measure the encoded clip
+                sf.write(masters / f"{line}.wav", wav * 10 ** (gain / 20), sr, subtype="PCM_16")
+                encode(masters / f"{line}.wav", target)
+                made = decode(target)
+                over = db(true_peak(made, 48000)) - PEAK
+                if over <= 0:
+                    break
+                gain -= over + 0.1
+            files[line] = {"seconds": round(len(made) / 48000, 2), "loudness": round(loudness(made, 48000), 1), "peak_dbtp": round(over + PEAK, 1), "bytes": target.stat().st_size}
         (masters / "files.json").write_text(json.dumps(files, indent=2), encoding="utf-8")
         files = files.values()
         print(voice, len(files), "files,", round(sum(f["bytes"] for f in files) / 1024), "KiB, loudness", min(f["loudness"] for f in files), "to", max(f["loudness"] for f in files), "peak at most", max(f["peak_dbtp"] for f in files))
