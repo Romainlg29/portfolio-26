@@ -28,7 +28,7 @@
   opacity: 0;
 }
 
-[data-act] .jet-sides {
+[data-act] :is(.jet-sides, .beacon) {
   visibility: hidden;
 }
 

@@ -2,6 +2,7 @@ import { Button } from "glisse";
 import { type FC, useCallback, useEffect, useState } from "react";
 import { AccessKeys } from "@/access/AccessKeys";
 import "@/access/access.css";
+import { Beacons } from "@/access/Beacons";
 import { Outlines } from "@/access/Outlines";
 import { useFirstCue } from "@/access/useFirstCue";
 import { useJetTurns } from "@/access/useJetTurns";
@@ -114,6 +115,7 @@ export const Overlay: FC = () => {
     <div className="overlay">
       <MirrorStrips />
       <Outlines />
+      <Beacons />
       <AccessKeys onReadText={readText} />
       <Place route={route} />
       <StageNote />
