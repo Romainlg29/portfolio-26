@@ -71,7 +71,7 @@ const local = (
 ): LocalFlight => {
   const { file, ...flight } = flownAt(endedAt);
 
-  return { ...flight, uploadedAs, isRefused: file.length === 0 };
+  return { ...flight, attempt: null, uploadedAs, isRefused: file.length === 0 };
 };
 
 const server = (id: number, endedAt: number) => ({

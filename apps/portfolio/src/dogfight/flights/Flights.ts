@@ -57,7 +57,12 @@ export class Flights {
     { file, ...flown }: FlownFlight,
     isLeaving = false,
   ): Promise<void> {
-    const flight = { ...flown, uploadedAs: null, isRefused: false };
+    const flight = {
+      attempt: null,
+      ...flown,
+      uploadedAs: null,
+      isRefused: false,
+    };
 
     this._last = { flight, file };
 
@@ -168,6 +173,13 @@ export class Flights {
     } catch {
       return [];
     }
+  }
+
+  /** What the server gave a flight of this browser to begin with, or null. */
+  async readAttempt(id: string): Promise<string | null> {
+    const flight = (await this.list()).find((kept) => kept.id === id);
+
+    return flight?.attempt ?? null;
   }
 
   /** A recording that is still in this browser, by its id there, or null. */

@@ -20,9 +20,9 @@ export type LessonResult = {
   promotion: Rank | null;
   /**
    * What the server made of it. Null where nobody is asked, as for one without stars, and
-   * `later` while it cannot be asked.
+   * `later` while it cannot be asked, and `uncounted` for one that was not begun with it.
    */
-  server: "asking" | "kept" | "refused" | "later" | null;
+  server: "asking" | "kept" | "refused" | "later" | "uncounted" | null;
 };
 
 /** How the challenge of a day went. */
@@ -37,7 +37,7 @@ export type DayResult = {
    * Where the pilot is among all who flew it, once the server has said so. Null where
    * nobody is asked, or it was not passed.
    */
-  standing: DailyStanding | "asking" | "failed" | null;
+  standing: DailyStanding | "asking" | "failed" | "uncounted" | null;
 };
 
 type Results = { result: LessonResult | null; day: DayResult | null };

@@ -6,6 +6,7 @@ import type { Flights } from "../flights/Flights";
 import type { Caller } from "../net/caller";
 import { sendDaily } from "../net/dailyServer";
 import { fetchReached, type Judged, sendLesson } from "../net/schoolServer";
+import { askAttempt } from "./useAttempt";
 import { type DayResult, type LessonResult, useSchool } from "./useSchool";
 
 const STORAGE_KEY = "dogfight-school-unsent";
@@ -39,7 +40,7 @@ const keepUnsent = (all: readonly Unsent[]): void => {
 };
 
 type ProgressOptions = {
-  flights: Pick<Flights, "last" | "readKept">;
+  flights: Pick<Flights, "last" | "readKept" | "readAttempt">;
   /** The combat server's, or null for a site without one: then the browser's word counts */
   serverAddress: string | null;
   /** Who the pilot is to the server, or null while it has not said */
@@ -63,8 +64,13 @@ export class Progress {
     this._readCaller = readCaller;
   }
 
-  /** The server is there: it gets what it has missed, and says how far the pilot got. */
+  /**
+   * The server is there: it gets what it has missed, says how far the pilot got, and
+   * gives what the next lesson begins with.
+   */
   meet(): Promise<void> {
+    void askAttempt();
+
     return this._queue(async () => {
       for (const missed of readUnsent()) await this._sendAgain(missed);
       await this._learn();
@@ -109,14 +115,25 @@ export class Progress {
     takeDaily(daily);
   }
 
-  protected async _judge({ lesson, flight }: Unsent): Promise<Judged> {
+  protected async _judge({
+    lesson,
+    flight,
+  }: Unsent): Promise<Judged | "uncounted"> {
     const caller = this._readCaller();
     const file = await this._flights.readKept(flight);
 
+    const attempt = await this._flights.readAttempt(flight);
+
     if (!file) return "refused";
+    if (attempt === null) return "uncounted";
     if (this._serverAddress === null || caller === null) return "later";
 
-    return sendLesson(this._serverAddress, { lesson, caller, file });
+    return sendLesson(this._serverAddress, {
+      lesson,
+      caller,
+      attempt,
+      file,
+    });
   }
 
   protected async _sendAgain(missed: Unsent): Promise<void> {
@@ -152,7 +169,7 @@ export class Progress {
       return;
     }
 
-    tell(judged === "refused" ? "refused" : "kept");
+    tell(typeof judged === "string" ? judged : "kept");
     await this._learn();
   }
 
@@ -169,10 +186,24 @@ export class Progress {
 
     if (this._serverAddress === null || caller === null || !file) return;
 
+    const attempt = await this._flights.readAttempt(flight);
+
+    if (attempt === null) {
+      tell("uncounted");
+      await this._learn();
+
+      return;
+    }
+
     tell("asking");
     try {
       tell(
-        await sendDaily(this._serverAddress, { day: flown.day, caller, file }),
+        await sendDaily(this._serverAddress, {
+          day: flown.day,
+          caller,
+          attempt,
+          file,
+        }),
       );
     } catch {
       tell("failed");

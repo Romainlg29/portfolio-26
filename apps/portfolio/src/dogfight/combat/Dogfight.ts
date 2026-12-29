@@ -28,6 +28,7 @@ import { ServerLine } from "../net/ServerLine";
 import { readCaller } from "../net/caller";
 import { TrainingLine } from "../net/TrainingLine";
 import { Progress } from "../school/Progress";
+import { takeAttempt } from "../school/useAttempt";
 import { School } from "../school/School";
 import { readCourse } from "../school/readCourse";
 import { FlightReplay } from "../replay/FlightReplay";
@@ -140,6 +141,7 @@ export class Dogfight {
       },
       (flight, isLeaving) =>
         void this.flights.keep(flight, isLeaving).then(tellSent),
+      takeAttempt,
     );
     addEventListener("pagehide", () => this._training.save(), {
       signal: this._listening.signal,

@@ -1,5 +1,6 @@
 //! What anybody may ask without a socket: `/health` and, under `/v1`, who flies.
 use crate::accounts;
+use crate::attempts;
 use crate::dailies;
 use crate::flights::{FlightError, FlightId};
 use crate::gallery;
@@ -52,6 +53,7 @@ pub fn router(lobby: Lobby) -> Router {
         .route("/flights/{id}/show", post(gallery::show))
         .route("/flights/{id}/hide", post(gallery::hide))
         .route("/daily/{day}", post(dailies::fly).layer(DefaultBodyLimit::max(upload::LARGEST)))
+        .route("/attempts", post(attempts::begin))
         .route("/school", get(school::reached))
         .route("/school/{lesson}", post(school::fly).layer(DefaultBodyLimit::max(upload::LARGEST)))
         .nest("/account", accounts::router())

@@ -347,6 +347,19 @@ impl TryFrom<LoadoutRequest> for Loadout {
 }
 
 impl Loadout {
+    /// Whether a jet can really have it on, as anything can be written in a recording.
+    pub fn is_sound(&self) -> bool {
+        let assignment = self.stores.clone();
+        let of = |are_pylons_fitted| {
+            Self::try_from(LoadoutRequest { assignment: assignment.clone(), are_pylons_fitted })
+        };
+
+        [false, true]
+            .into_iter()
+            .filter_map(|is_fitted| of(is_fitted).ok())
+            .any(|load| load.pylons == self.pylons)
+    }
+
     /// The missiles of one kind out of the `air` load, or none at all.
     pub fn only(kind: Option<MissileKind>) -> Self {
         let mut loadout = Self::default();
