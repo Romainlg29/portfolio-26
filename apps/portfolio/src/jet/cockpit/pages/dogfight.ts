@@ -7,6 +7,7 @@ import {
   useControllers,
 } from "@/deck/controllers";
 import {
+  ACCOUNT_TAB,
   CALLING,
   KEYS_TAB,
   LEAVING,
@@ -21,6 +22,7 @@ import {
   waitsForServer,
 } from "@/deck/useDeck";
 import { type Step, useStep } from "@/deck/useStep";
+import { readWornAccount, useWornAccount } from "@/deck/wornAccount";
 import { isWorn } from "@/headset/useHeadset";
 import type { Page } from "../tile";
 import { boardTiles, paintWords, roomOf } from "./board";
@@ -52,7 +54,9 @@ const EMPTY = {
 const tabsOn = (step: Step): readonly BoardKey[] => {
   if (step !== "home") return [];
 
-  return (isWorn() ? [KEYS_TAB] : LOBBY_TABS).map((tab) => tabKeyOf(tab));
+  return (isWorn() ? [ACCOUNT_TAB, KEYS_TAB] : LOBBY_TABS).map((tab) =>
+    tabKeyOf(tab),
+  );
 };
 
 /** What the controllers do, for who wears a headset, or null. */
@@ -69,6 +73,12 @@ const controllersBoard = (): Board | null => {
     tabs: controllerKeys(shown),
   };
 };
+
+/** Who one is, for the same, or null. */
+const accountBoard = (): Board | null =>
+  useWornAccount.getState().isShown && isWorn()
+    ? { ...EMPTY, ...readWornAccount() }
+    : null;
 
 /** What can be asked for before the dogfight's page is there to say more. */
 const firstBoard = (): Board => {
@@ -97,7 +107,8 @@ const readBoard = (): Board => {
   // There is no way back from here
   if (isLeaving) return { ...EMPTY, ...LEAVING };
 
-  const board = controllersBoard() ?? status?.board ?? firstBoard();
+  const board =
+    controllersBoard() ?? accountBoard() ?? status?.board ?? firstBoard();
 
   return { ...board, back: board.back ?? LEAVE, isWorn: isWorn() };
 };

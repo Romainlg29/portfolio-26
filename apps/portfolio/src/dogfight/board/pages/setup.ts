@@ -258,16 +258,11 @@ const creditKeys = (): readonly LiveKey[] => [
   { id: "credits", name: "Map credits", press: () => openPage("credits") },
 ];
 
-const accountKeys = (): readonly LiveKey[] =>
-  useDogfight.getState().account === "none"
-    ? []
-    : [{ id: "account", name: "Account", press: () => openPage("account") }];
-
 /** How the page is seen and heard, and how the head is turned. */
 export const readSetup: ReadPage = (context) => {
   const { dogfight, isCompact, isSideways, isWorn } = context;
   const isLobby = useDogfight.getState().stage === "lobby";
-  const tabs = isLobby ? [...accountKeys(), ...creditKeys()] : [];
+  const tabs = isLobby ? creditKeys() : [];
 
   if (isWorn) return { ...readWornSetup(dogfight), tabs };
 

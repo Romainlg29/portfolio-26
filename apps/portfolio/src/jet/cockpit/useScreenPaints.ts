@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useMemo } from "react";
 import type { Console } from "@/consoles";
 import { useControllers } from "@/deck/controllers";
 import { useDeck } from "@/deck/useDeck";
+import { useWornAccount } from "@/deck/wornAccount";
+import { useAccount } from "@/account/useAccount";
 import { useStep } from "@/deck/useStep";
 import { useHeadset } from "@/headset/useHeadset";
 import { onEngineReadings, useEngines } from "../engines";
@@ -56,6 +58,8 @@ const whenFightChanges = (wide: Console, refresh: () => void) => [
   }),
   useStep.subscribe(refresh),
   useControllers.subscribe(refresh),
+  useWornAccount.subscribe(refresh),
+  useAccount.subscribe(refresh),
   useHeadset.subscribe(refresh),
   useBoardOnScreen.subscribe(() => wide.refresh()),
 ];

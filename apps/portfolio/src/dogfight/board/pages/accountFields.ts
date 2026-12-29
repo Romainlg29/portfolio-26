@@ -67,7 +67,7 @@ const FIELDS: Readonly<Record<AccountField, Field>> = {
   },
   letIn: {
     title: "Code on the headset",
-    help: "The headset has it under Setup, Account, Show a code.",
+    help: "The headset has it under Account, Show a code.",
     least: 8,
     most: 8,
     letters: CODE_LETTERS,

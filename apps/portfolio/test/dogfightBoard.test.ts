@@ -334,12 +334,11 @@ describe("the menu in a headset", () => {
 
   it("leads out of it, and to all that the page has", () => {
     expect(readWorn().back?.id).toBe("leave-vr");
-    expect(readWorn().tabs.map(({ id }) => id)).toEqual([
-      "tab-flights",
-      "tab-pilots",
-      "tab-keys",
-      "tab-setup",
-    ]);
+    expect(readWorn().tabs.map(({ id }) => id)).toEqual(
+      ["account", "flights", "pilots", "keys", "setup"].map(
+        (page) => `tab-${page}`,
+      ),
+    );
   });
 });
 

@@ -1292,8 +1292,9 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 passkeys, recovery codes, the username, a copy of all that is kept, and deleting it. The server's half
 is in `crates/README.md`, "Accounts".
 
-The same is on the cockpit's screen (`board/pages/account.ts`), under Setup, once the server says that it
-has accounts. Both read `useAccount` and do the same `deeds`, so what is said and done is written once.
+The same is on the cockpit's screen (`board/pages/account.ts`), under Account on the first page of the jet
+and of the dogfight's menu. In a headset the hangar has it itself (`deck/wornAccount.ts`), as the
+dogfight's own page would end VR. A phone goes to the dogfight's page for it (`?open=account`). Both read `useAccount` and do the same `deeds`, so what is said and done is written once.
 What is typed there is in `accountFields.ts`. Signing in or out opens the line to the server anew
 (`meetAgain`), which then says who the pilot is.
 
