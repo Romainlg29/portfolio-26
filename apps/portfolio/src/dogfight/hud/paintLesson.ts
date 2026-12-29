@@ -12,6 +12,7 @@ import type { School } from "../school/School";
 import { nameControls, readDevice } from "../school/controlNames";
 import { formatSeconds } from "../school/formatSeconds";
 import { MOST_STARS } from "@/deck/lessons";
+import { breakWords, lettersAcross } from "./breakWords";
 import { tapeY } from "./layout";
 import type { Ink, Scope, Segment, Spot } from "./Scope";
 
@@ -22,9 +23,6 @@ const SHOWN_GATES = 3;
 const NAUTICAL_MILES = 1 / 1852;
 /** Round the middle, in shares of the shorter side, where the arrow points. */
 const ARROW = 0.2;
-/** Letters of the instructions, of the picture's width. */
-const WORDS_SHARE = 0.9;
-const LETTER_WIDTH = 0.62;
 const HOW_SIZE = 12;
 /** How long praise takes to come in. */
 const ARRIVES_SECONDS = 0.18;
@@ -37,7 +35,10 @@ const RIVALS: Readonly<Record<Rival, string>> = {
 };
 
 /** What the display reads of the school. */
-export type Taught = Pick<School, "run" | "moment" | "ghost" | "instructor">;
+export type Taught = Pick<
+  School,
+  "run" | "moment" | "ghost" | "instructor" | "coach"
+>;
 
 const right = new Vector3();
 const over = new Vector3();
@@ -145,21 +146,6 @@ const paintGates = (
   );
 };
 
-/** Breaks a sentence into lines that a phone has room for. */
-const breakWords = (words: string, letters: number): readonly string[] => {
-  const lines: string[] = [];
-
-  for (const word of words.split(" ")) {
-    const line = lines.at(-1);
-
-    if (line === undefined || line.length + word.length + 1 > letters) {
-      lines.push(word);
-    } else lines[lines.length - 1] = `${line} ${word}`;
-  }
-
-  return lines;
-};
-
 /** While somebody else has the stick. */
 const SHOWS = "The instructor flies. To take over: {pull}.";
 
@@ -208,9 +194,7 @@ const paintMove = (
     { size: 20, ink: "bright", align: "center" },
   );
 
-  const letters = Math.floor(
-    (scope.width * WORDS_SHARE) / (HOW_SIZE * scale * LETTER_WIDTH),
-  );
+  const letters = lettersAcross(scope, HOW_SIZE);
   const lines = [
     ...breakWords(nameControls(move.how, readDevice()), Math.min(letters, 64)),
     ...(lesson.reading ? [lesson.reading(moment, run.allSeconds)] : []),

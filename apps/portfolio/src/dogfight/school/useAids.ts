@@ -13,6 +13,8 @@ const { catch: orElse } = z;
 
 const saved = z.object({
   ghost: orElse(z.enum(GHOSTS), "best"),
+  /** Whether a coach has a word to say in a fight against a bot */
+  isCoached: orElse(z.boolean(), true),
 });
 
 /** What helps a pilot to learn, as they have set it. */
@@ -45,3 +47,6 @@ export const nextGhost = (): void => {
 
   useAids.setState({ ghost: GHOSTS[(at + 1) % GHOSTS.length]! });
 };
+
+export const toggleCoach = (): void =>
+  useAids.setState(({ isCoached }) => ({ isCoached: !isCoached }));

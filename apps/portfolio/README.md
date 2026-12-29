@@ -940,6 +940,10 @@ README has the protocol.
   earned is not worn. `jet/Coat.ts` paints a jet by multiples of its grey, so light and wear
   stay as they were. The page tells the server its paint and rank (`dress`), which tells the
   opponent: they are for show, so the server takes a pilot's word for them.
+- In a fight against a bot a `Coach` (`school/coach`) says which move would do now. `Duel`
+  reads how the two jets fly round each other from what the pilot's own sensors see, and
+  `tips.ts` lists when each tip fits, the gravest first. `paintCoach` shows it for a few
+  seconds. Whether it speaks is in `dogfight-aids`, set in the menu over the fight.
 - A `Ghost` flies along in a lesson: the visitor's own best, kept in `dogfight-ghost-…`, or the
   instructor's, from `instructorTracks.json`. Each goal is a race from where it is
   begun, so a track is kept as seen from its start. After a change to a lesson or to how a

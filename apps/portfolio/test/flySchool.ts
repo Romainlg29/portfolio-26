@@ -171,7 +171,7 @@ export const beginSchoolDays = (): void => {
     vi.stubGlobal("localStorage", createStorage());
     useRecords.setState({ records: new Map() });
     useDaily.setState({ last: null });
-    useAids.setState({ ghost: "best" });
+    useAids.setState({ ghost: "best", isCoached: true });
   });
   afterEach(() => {
     vi.unstubAllGlobals();
