@@ -27,9 +27,10 @@ copyFileSync(
   join(folder, "rules.wasm"),
 );
 // What the trained bot flies by, which the page hands to the rules
-for (const model of ["pilot.bin", "guns.bin"])
+for (const model of ["pilot.bin", "guns.bin"]) {
   copyFileSync(
     join(repository, "crates/combat/models", model),
     join(folder, model),
   );
+}
 writeFileSync(join(folder, "rules.fingerprint"), `${fingerprintRules()}\n`);
