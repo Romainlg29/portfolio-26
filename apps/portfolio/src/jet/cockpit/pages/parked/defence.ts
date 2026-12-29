@@ -10,6 +10,7 @@ import { pointOut } from "../../pointOut";
 import type { Page, Tile } from "../../tile";
 import { say } from "../../useCockpit";
 import { paintRose } from "../defence";
+import { SCOPE } from "../rose";
 import { LABEL } from "../lines";
 import { interlockTiles, paintInterlocks } from "./interlocks";
 import { paintTest, testTile } from "./testLines";
@@ -55,7 +56,7 @@ const paintReceiver = (painter: Painter): void => {
   const { code, state } = INTERLOCKS.warning;
   const centered = { ...LABEL, align: "center" } as const;
 
-  paintRose(painter, ROSE);
+  paintRose(painter, { ...SCOPE, center: ROSE });
   painter.fillBox({ x: x - 34, y: y - 22, width: 68, height: 44 }, "screen");
   painter.text(state, x, y - 6, {
     ...centered,

@@ -23,6 +23,7 @@ import { type Framed, paintFrame } from "./symbols";
 
 /** Where the sensors' pages have what is pressed at the left. */
 export const SIDE = { x: 20, y: 46, width: 62 } as const;
+const POWER: Box = { ...SIDE, height: 38 };
 export const TOP = 46;
 export const BOTTOM = 194;
 
@@ -52,14 +53,14 @@ export const paintExercise = (
 };
 
 /** The radar's own button, on the screen as on the console. */
-export const radarTile = (): Tile => {
+export const radarTile = (box: Box = POWER): Tile => {
   const isBroken = flyingSeat()?.readRadar() === "broken";
   const value = isBroken ? "FAIL" : isRadarOn() ? "ON" : "STBY";
 
   return {
     id: "radar-power",
     spoken: `Radar, ${isBroken ? "broken" : isRadarOn() ? "on" : "standby"}${isOnWheels() ? ": weight on wheels, radiate inhibited" : ""}`,
-    box: { ...SIDE, height: 38 },
+    box,
     text: "RADAR",
     value,
     isOn: isRadarOn(),
@@ -68,7 +69,10 @@ export const radarTile = (): Tile => {
 };
 
 /** How far a page shows: nearer and farther, with the range between them. */
-export const scaleTiles = (y: number): readonly Tile[] => {
+export const scaleTiles = (
+  y: number,
+  { x, width }: Pick<Box, "x" | "width"> = SIDE,
+): readonly Tile[] => {
   const { scaleMeters } = useSensors.getState();
   const kilometers = scaleMeters / METERS_A_KILOMETER;
 
@@ -76,7 +80,7 @@ export const scaleTiles = (y: number): readonly Tile[] => {
     {
       id: "scale-in",
       spoken: `Shorter range, now ${kilometers} kilometres`,
-      box: { ...SIDE, y, height: 28 },
+      box: { x, width, y, height: 28 },
       text: "+",
       value: null,
       isOn: scaleMeters > SCALES_METERS[0],
@@ -86,7 +90,7 @@ export const scaleTiles = (y: number): readonly Tile[] => {
     {
       id: "scale-out",
       spoken: `Longer range, now ${kilometers} kilometres`,
-      box: { ...SIDE, y: y + 48, height: 28 },
+      box: { x, width, y: y + 48, height: 28 },
       text: "−",
       value: null,
       isOn: scaleMeters < SCALES_METERS.at(-1)!,
@@ -96,12 +100,16 @@ export const scaleTiles = (y: number): readonly Tile[] => {
   ];
 };
 
-export const paintScale = (painter: Painter, y: number): void => {
+export const paintScale = (
+  painter: Painter,
+  y: number,
+  { x, width }: Pick<Box, "x" | "width"> = SIDE,
+): void => {
   const { scaleMeters } = useSensors.getState();
 
   painter.text(
     `${scaleMeters / METERS_A_KILOMETER} KM`,
-    SIDE.x + SIDE.width / 2,
+    x + width / 2,
     y + 38,
     { size: 12, isMono: true, align: "center" },
   );
