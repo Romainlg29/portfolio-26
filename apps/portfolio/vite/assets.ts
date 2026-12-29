@@ -11,6 +11,7 @@ const FILES = [
   "models/*.glb",
   "models/*.shape",
   "textures/hangar/*.avif",
+  "textures/jet/*.avif",
   "tiles/ground/tileset.json",
   "tiles/buildings/index.json",
 ];

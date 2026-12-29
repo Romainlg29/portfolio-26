@@ -6,6 +6,7 @@
     "aeronautic": "node check/aeronautic.js",
     "blender": "/opt/bl/bin/python -m jet.export",
     "optimize": "node pipeline/index.js",
+    "legends": "node pipeline/legends.js",
     "check": "node check/index.js",
     "check:breaks": "node check/breaks/index.js",
     "build": "node pipeline/build.js"
