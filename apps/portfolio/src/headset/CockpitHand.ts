@@ -3,7 +3,7 @@ import { CONSOLE_WIDTH } from "@/consoles/regions";
 import { hold, letGo, press, turnTo } from "@/jet/cockpit/actions";
 import { hasBoard } from "@/jet/cockpit/boardOnScreen";
 import { createReached, type Reached } from "@/jet/cockpit/CockpitAim";
-import { describeControl } from "@/jet/cockpit/controlPose";
+import { nameControl } from "@/jet/cockpit/controlPose";
 import type { Control } from "@/jet/cockpit/controls";
 import { dropHandle, pullHandle, takeHandle } from "@/jet/cockpit/ejectPull";
 import type { ScreenPoint } from "@/jet/cockpit/screens";
@@ -33,8 +33,8 @@ export type Reaching = {
 const moved = new Vector3();
 const leant = { roll: 0, pitch: 0 };
 
-/** What a finger does not do: they want a whole hand. */
-const HELD_KINDS = new Set(["stick", "throttle", "handle"]);
+/** What a finger presses. All the rest wants a whole hand (`ControlGrip`). */
+const PRESSED_KINDS = new Set(["button", "pedal"]);
 
 const shareOf = ({ id, kind }: Control): number =>
   kind === "throttle"
@@ -65,11 +65,7 @@ export class CockpitHand {
   get words(): string | null {
     const { control } = this._found;
 
-    if (!this._isOn || !control) return null;
-
-    const state = describeControl(control);
-
-    return state ? `${control.label}: ${state}` : control.label;
+    return this._isOn && control ? nameControl(control) : null;
   }
 
   /** What tells one thing it is on from the next. */
@@ -120,9 +116,9 @@ export class CockpitHand {
   touch(hand: Reaching): void {
     const { control } = this._found;
 
-    if (!this._isOn || (control && HELD_KINDS.has(control.kind))) return;
-    if (control?.kind === "knob") press(control.id);
-    else this.take(hand);
+    if (this._isOn && (!control || PRESSED_KINDS.has(control.kind))) {
+      this.take(hand);
+    }
   }
 
   letGo(): void {

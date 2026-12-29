@@ -121,6 +121,7 @@ const createController = () => {
       place: new Vector3(),
       attitude: new Quaternion(),
       isTracked: true,
+      isTaken: false,
       source: { gamepad: { buttons, axes } } as unknown as XRInputSource,
     },
   };
@@ -138,6 +139,18 @@ const createSeat = () => {
 describe("the parked jet's stick and throttle in two hands", () => {
   beforeEach(() => {
     flight.set({ throttle: 0.5, roll: 0, pitch: 0, yaw: 0 });
+  });
+
+  it("stay where they are for a hand that has a switch", () => {
+    const { left, step } = createSeat();
+    const { throttle } = flight.values;
+
+    left.hand.isTaken = true;
+    left.squeeze(1);
+    step();
+    left.hand.place.z -= 0.1;
+    step();
+    expect(flight.values.throttle).toBe(throttle);
   });
 
   it("have both at once, each by the hand that squeezes its grip", () => {

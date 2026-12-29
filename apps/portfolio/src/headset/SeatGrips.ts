@@ -13,6 +13,8 @@ export type HandSide = "left" | "right";
 export type GrippingHand = Readonly<Held> & {
   source: XRInputSource | null;
   isTracked: boolean;
+  /** Whether it has a switch, or a knob, and no lever then */
+  isTaken: boolean;
 };
 
 export type GrippingHands = Readonly<Record<HandSide, GrippingHand>>;
@@ -69,8 +71,8 @@ export class SeatGrips {
   }
 
   /** @hot */
-  protected _isGripped({ source, isTracked }: GrippingHand): boolean {
-    return isTracked && isDown(source, BUTTONS.grip);
+  protected _isGripped({ source, isTracked, isTaken }: GrippingHand): boolean {
+    return isTracked && !isTaken && isDown(source, BUTTONS.grip);
   }
 
   /** @hot */

@@ -8,7 +8,7 @@ const KNOB_TRAVEL_DEGREES = 300;
 const SWITCH_ANGLE_DEGREES = 25;
 const GEAR_NUDGE_DEGREES = 9;
 
-type Limits = { min: number; max: number };
+export type Limits = { min: number; max: number };
 
 const isCanopyOpen = (): boolean => useJetSettings.getState().isCanopyOpen;
 const isUpOrOn = ({ id }: Control): boolean =>
@@ -38,6 +38,10 @@ const POSES: Readonly<
     return isCanopyOpen() ? max : min;
   },
 };
+
+/** The share of its travel that a knob has at an angle. */
+export const knobShareAt = (degrees: number): number =>
+  0.5 - degrees / KNOB_TRAVEL_DEGREES;
 
 /**
  * Where a control should stand for what is set, in its own unit. The stick,
@@ -88,4 +92,11 @@ export const describeControl = (control: Control): string => {
   return held === null
     ? WORDS[control.kind](control)
     : `${capitalize(held)}: weight on wheels`;
+};
+
+/** What a control is called, and how it stands. */
+export const nameControl = (control: Control): string => {
+  const state = describeControl(control);
+
+  return state ? `${control.label}: ${state}` : control.label;
 };

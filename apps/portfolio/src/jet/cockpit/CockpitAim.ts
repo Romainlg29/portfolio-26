@@ -16,6 +16,7 @@ import { isCovered } from "./actions";
 import {
   type Control,
   type ControlId,
+  type ControlKind,
   controlNamed,
   controls,
 } from "./controls";
@@ -34,6 +35,16 @@ const inverse = new Matrix4();
 const inNode = new Ray();
 const grown = new Box3();
 const hit = new Vector3();
+const middle = new Vector3();
+
+/** What a whole hand takes hold of. The rest is pressed, or is the flight's. */
+const GRIPPED_KINDS: ReadonlySet<ControlKind> = new Set<ControlKind>([
+  "toggle",
+  "guard",
+  "lever",
+  "knob",
+  "handle",
+]);
 
 /** A place of the picture, in pixels from its corner. */
 export type Point = { x: number; y: number };
@@ -163,6 +174,41 @@ export class CockpitAim {
     }
 
     return into.point !== null;
+  }
+
+  /** Its node, or null for one that this jet has not, or that is not seen. */
+  nodeOf(id: ControlId): Object3D | null {
+    return this._nodes.get(id) ?? null;
+  }
+
+  /**
+   * The control that a hand could take hold of, no farther from it than that.
+   * @param place Where its finger and its thumb meet, in the world
+   * @hot
+   */
+  nearestTo(place: Vector3, meters: number): Control | null {
+    let nearest: Control | null = null;
+    let least = Infinity;
+
+    for (const id of this._nodes.keys()) {
+      const node = this._nodes.get(id)!;
+      const control = controlNamed(id);
+      const box = GRIPPED_KINDS.has(control.kind) ? touchBoxOf(node) : null;
+
+      if (!box || isCovered(id)) continue;
+
+      hit.copy(place).applyMatrix4(inverse.copy(node.matrixWorld).invert());
+      if (box.distanceToPoint(hit) > meters) continue;
+
+      const distance = hit.distanceTo(box.getCenter(middle));
+
+      if (distance > least) continue;
+
+      least = distance;
+      nearest = control;
+    }
+
+    return nearest;
   }
 
   /** @hot */
