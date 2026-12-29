@@ -279,7 +279,7 @@ pub struct Bot {
     /// How long it has had a jet off its nose that the helmet could take
     seconds_looking: f32,
     /// Where it last saw the other one
-    last_seen: Vec3,
+    last_seen: Option<Vec3>,
     /// Whether it uses its gun and missiles: a target does not
     is_armed: bool,
     gunner: Gunner,
@@ -300,7 +300,7 @@ impl Bot {
             steps_to_thought: 0,
             seconds_to_launch: 2.0,
             seconds_looking: 0.0,
-            last_seen: Vec3::Y * 4_000.0,
+            last_seen: None,
             is_armed: true,
             gunner: Gunner::default(),
             mind: None,
@@ -331,8 +331,9 @@ impl Bot {
         Self { is_armed: false, ..Self::new(side, Skill::Rookie, seed) }
     }
 
-    /// A scripted bot with habits of its own, some way off those of its skill, so that a
-    /// pilot that is trained against it cannot learn it by heart.
+    /// A bot with habits of its own, some way off those of its skill or of its network, so
+    /// that a pilot that is trained against it cannot learn it by heart. Give it the network
+    /// first, if it is to have one.
     pub fn varied(mut self) -> Self {
         let mut around = |value: f32| value * (0.7 + 0.6 * self.random.share());
         let traits = &mut self.traits;
@@ -343,6 +344,26 @@ impl Bot {
         traits.bears_fire = around(traits.bears_fire);
         traits.gun_meters = around(traits.gun_meters);
         traits.gun_radians = around(traits.gun_radians);
+        // How it fights beyond sight
+        let habits = &mut self.habits;
+        habits.launches_within_share = around(habits.launches_within_share).min(0.95);
+        habits.seconds_between_launches = around(habits.seconds_between_launches);
+        habits.crank_radians = around(habits.crank_radians);
+        habits.notches_within_meters = around(habits.notches_within_meters);
+        habits.cruise_meters = around(habits.cruise_meters);
+
+        // And within sight, where a network flies it: some are slow to answer, some gentle,
+        // some patient with their missiles
+        if let Some(mind) = &mut self.mind {
+            let reflexes = &mut mind.reflexes;
+            let slower = 1 + (self.random.share() * self.random.share() * 4.0) as u32;
+            reflexes.steps_between_choices *= slower;
+            reflexes.most_pitch = (reflexes.most_pitch * (0.65 + 0.45 * self.random.share())).min(1.0);
+            reflexes.seconds_between_launches *= 0.6 + 2.0 * self.random.share();
+            reflexes.launch_scale *= 0.7 + 0.5 * self.random.share();
+            reflexes.gun_meters *= 0.7 + 0.45 * self.random.share();
+            reflexes.uses_decoys = reflexes.uses_decoys && self.random.happens(0.9);
+        }
 
         self
     }
@@ -386,7 +407,7 @@ impl Bot {
             if let Some(target) = target::better_target(&view) {
                 fight.select(self.side, target);
             }
-            self.course = self.think(&view, fight.battle());
+            self.course = self.think(&view, fight.battle(), fight.middle());
             self.steps_to_thought = self.traits.steps_between_thoughts;
         }
 
@@ -422,12 +443,12 @@ impl Bot {
         }
     }
 
-    fn think(&mut self, view: &View, battle: Battle) -> Vec3 {
+    fn think(&mut self, view: &View, battle: Battle, middle: Vec3) -> Vec3 {
         let own = &view.you.motion;
         self.in_move = None;
 
         if let Some(foe) = &view.foe {
-            self.last_seen = foe.motion.position;
+            self.last_seen = Some(foe.motion.position);
         }
 
         if let Some(course) = safety(view, battle) {
@@ -435,7 +456,7 @@ impl Bot {
         }
 
         if battle == Battle::Bvr
-            && let Some(course) = beyond::course(view, self.side, &self.habits)
+            && let Some(course) = beyond::course(view, middle, &self.habits)
         {
             return course;
         }
@@ -470,7 +491,8 @@ impl Bot {
 
                 (away + foe.motion.velocity * seconds).normalize_or(Vec3::NEG_Z)
             }
-            None => (self.last_seen - own.position).normalize_or(Vec3::NEG_Z),
+            None => (self.last_seen.unwrap_or(middle + Vec3::Y * 4_000.0) - own.position)
+                .normalize_or(Vec3::NEG_Z),
         }
     }
 

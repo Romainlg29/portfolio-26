@@ -81,7 +81,7 @@ impl Training {
 
         let fight = Fight::of(battle, [loadout, Loadout::default()], seed);
 
-        Self::new(fight.under(sky).in_wind().recorded(), Some(Foe::Bot(Box::new(bot))))
+        Self::new(fight.scattered().under(sky).in_wind().recorded(), Some(Foe::Bot(Box::new(bot))))
     }
 
     pub fn range(loadout: Loadout, drill: Drill, sky: Sky, seed: u64) -> Self {

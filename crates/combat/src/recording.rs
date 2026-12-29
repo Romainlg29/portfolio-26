@@ -56,6 +56,9 @@ pub struct Header {
     /// Whether the air moved, by the seed. It stood still in files from before it could
     #[serde(default)]
     pub is_windy: bool,
+    /// Whether it began somewhere on the map, by the seed, and not in the middle
+    #[serde(default)]
+    pub is_scattered: bool,
     /// By the number of the side
     pub loadouts: Vec<Loadout>,
     /// Among many, the first jet of each one's team. Empty for a fight between two
@@ -277,6 +280,7 @@ impl Recorder {
                 battle,
                 sky: Sky::default(),
                 is_windy: false,
+                is_scattered: false,
                 loadouts,
                 teams,
                 arms: Arms::default(),
@@ -307,6 +311,10 @@ impl Recorder {
 
     pub fn set_entry(&mut self, entry: Entry) {
         self.header.range_entry = entry;
+    }
+
+    pub fn set_scattered(&mut self, is_scattered: bool) {
+        self.header.is_scattered = is_scattered;
     }
 
     pub fn set_wind(&mut self, is_windy: bool) {
@@ -502,6 +510,7 @@ impl Recording {
             battle,
             sky,
             is_windy,
+            is_scattered,
             seed,
             loadouts,
             teams,
@@ -530,6 +539,10 @@ impl Recording {
 
         if !is_fire_held {
             fight = fight.with_fire_free();
+        }
+
+        if is_scattered {
+            fight = fight.scattered();
         }
 
         if is_windy {

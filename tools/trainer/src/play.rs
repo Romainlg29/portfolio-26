@@ -141,19 +141,24 @@ pub struct Room {
 
 /// How many are in each team of a fight, the first of which is the one that learns.
 fn teams(random: &mut Random) -> Vec<usize> {
-    let sizes: [(f32, &[usize]); 8] = [
-        (0.46, &[1, 1]),
-        (0.13, &[2, 2]),
+    let sizes: [(f32, &[usize]); 13] = [
+        (0.30, &[1, 1]),
+        (0.11, &[2, 2]),
         (0.11, &[1, 1, 1]),
-        (0.13, &[1, 1, 1, 1]),
-        (0.03, &[1, 2]),
-        (0.03, &[2, 1]),
-        (0.07, &[3, 3]),
-        (0.04, &[4, 4]),
+        (0.14, &[1, 1, 1, 1]),
+        (0.04, &[1, 1, 1, 1, 1, 1]),
+        (0.04, &[1, 2]),
+        (0.04, &[2, 1]),
+        (0.03, &[1, 3]),
+        (0.04, &[2, 3]),
+        (0.03, &[3, 2]),
+        (0.05, &[3, 3]),
+        (0.04, &[2, 2, 2]),
+        (0.03, &[4, 4]),
     ];
     // With guns alone it is mostly one against one
     let is_guns = crate::eval::is_guns_only();
-    let mut left = random.share() * if is_guns && random.happens(0.6) { 0.46 } else { 1.0 };
+    let mut left = random.share() * if is_guns && random.happens(0.6) { 0.30 } else { 1.0 };
     let sizes = sizes.iter().find(|(share, _)| {
         left -= share;
         left < 0.0
@@ -170,7 +175,7 @@ fn seed(random: &mut Random) -> u64 {
 fn loadout(random: &mut Random) -> Loadout {
     use Hardpoint::*;
 
-    if random.happens(0.4) {
+    if random.happens(0.25) {
         return Loadout::default();
     }
 
@@ -202,30 +207,33 @@ fn loadout(random: &mut Random) -> Loadout {
     Loadout::try_from(request).expect("only missiles in the bay")
 }
 
-/// Mostly as a fight begins, but often somewhere else, and now and then not whole.
+/// Now and then as a fight begins, but mostly somewhere else beside the others, turned,
+/// higher or lower, faster or slower, and not always whole.
 fn start(random: &mut Random) -> Start {
     let mut start = Start::default();
 
-    if random.happens(0.5) {
+    if random.happens(0.75) {
+        // Mostly near its place, and now and then far from it
+        let far = if random.happens(0.2) { 3.0 } else { 1.0 };
         start.aside = Vec3::new(
-            random.either_way() * 2_000.0,
-            random.either_way() * 1_800.0,
-            random.either_way() * 3_000.0,
+            random.either_way() * 3_000.0 * far,
+            random.either_way() * 2_500.0,
+            random.either_way() * 4_000.0 * far,
         );
-        start.turn_radians = random.either_way() * if random.happens(0.2) { PI } else { TAU / 6.0 };
-        start.faster = random.either_way() * 70.0;
+        start.turn_radians = random.either_way() * if random.happens(0.35) { PI } else { TAU / 6.0 };
+        start.faster = random.either_way() * 110.0;
     }
 
-    if random.happens(0.3) {
-        start.fuel_share = 0.3 + 0.7 * random.share();
+    if random.happens(0.4) {
+        start.fuel_share = 0.2 + 0.8 * random.share();
     }
 
-    if random.happens(0.15) {
-        start.health = 40.0 + 60.0 * random.share();
+    if random.happens(0.2) {
+        start.health = 25.0 + 75.0 * random.share();
 
-        for _ in 0..1 + index(random, 2) {
+        for _ in 0..1 + index(random, 3) {
             let system = index(random, start.systems.len());
-            start.systems[system] = 0.3 + 0.7 * random.share();
+            start.systems[system] = 0.2 + 0.8 * random.share();
         }
     }
 
@@ -286,7 +294,7 @@ impl Room {
         let fight_seed = seed(&mut random);
         let is_far = !crate::eval::is_guns_only() && random.happens(0.1);
         let battle = setup.battle.unwrap_or(if is_far { Battle::Bvr } else { crate::eval::close_battle() });
-        let sky = if random.happens(0.6) { Sky::Day } else { Sky::ALL[1 + index(&mut random, 3)] };
+        let sky = if random.happens(0.4) { Sky::Day } else { Sky::ALL[1 + index(&mut random, 3)] };
         let sizes = teams(&mut random);
         let entrants: Vec<Entrant> = sizes
             .iter()
@@ -300,7 +308,7 @@ impl Room {
         } else {
             Fight::among(battle, entrants, fight_seed).expect("two teams or more, of eight at most")
         };
-        let mut fight = fight.under(sky).in_wind();
+        let mut fight = fight.scattered().under(sky).in_wind();
         // Whoever flies a team, but for the first one, which always learns
         let pilots: Vec<u32> = sizes
             .iter()
@@ -312,7 +320,7 @@ impl Room {
                     () if team == 0 => 0,
                     () if setup.against.is_some() => 2,
                     () if share < 0.3 => 1,
-                    () if share < 0.5 => 2,
+                    () if share < 0.55 => 2,
                     () => 0,
                 }
             })
@@ -351,10 +359,15 @@ impl Room {
                     1 => {
                         let bot = Bot::new(side, scripted(&mut random), seed);
 
-                        if random.happens(0.6) { bot.varied() } else { bot }
+                        if random.happens(0.85) { bot.varied() } else { bot }
                     }
                     2 => match frozen {
-                        Some(network) => Bot::new(side, Skill::Ace, seed).with_network(network),
+                        Some(network) => {
+                            let bot = Bot::new(side, Skill::Ace, seed).with_network(network);
+
+                            // Half of them as they are, for that is what is met in the game
+                            if random.happens(0.5) { bot.varied() } else { bot }
+                        }
                         None => Bot::guided(side, seed),
                     },
                     _ => Bot::guided(side, seed),
@@ -430,10 +443,16 @@ impl Room {
             let own = standings[place];
             let is_friend = |other: &Standing| other.team == own.team;
             let team_size = standings.iter().filter(|other| is_friend(other)).count() as f32;
+            // Among many, only what its own team did: two others who fight each other are
+            // nothing that it has done
+            let is_ours = |other: &Standing| {
+                !self.fight.is_group()
+                    || self.fight.hit_by(other.side).is_some_and(|by| self.fight.is_friend(by, own.side))
+            };
             let dealt: f32 = standings
                 .iter()
                 .zip(&lost)
-                .filter(|(other, _)| !is_friend(other))
+                .filter(|(other, _)| !is_friend(other) && is_ours(other))
                 .map(|(_, lost)| lost)
                 .sum();
             let friends: f32 = standings
