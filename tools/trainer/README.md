@@ -24,8 +24,8 @@ cargo run --release -- train --guns --from ../../crates/combat/models/pilot.bin 
   --run runs/guns --out ../../crates/combat/models/guns.bin
 ```
 
-There, whatever it chooses, its nose goes for the mark while there is a shot to be had, with the
-same hands as the scripted bots' (`bot/gunner.rs`): what it learns is how to get there.
+There, whatever it chooses, its nose goes for the mark while there is a shot to be had (see
+below): what it learns is how to get there.
 
 | Option           | What it does                                                         |
 | ---------------- | -------------------------------------------------------------------- |
@@ -49,22 +49,28 @@ always flown on the processor.
 
 ## What it learns
 
-The network does not move the stick. Five times a second it makes eight choices, and the
+The network does not move the stick. Five times a second it makes ten choices, and the
 game's own autopilot flies them:
 
-| Choice | Ways | What it means                                                |
-| ------ | ---- | ------------------------------------------------------------ |
-| turn   | 11   | How far left or right of the mark                            |
-| climb  | 5    | How steeply, or straight at the mark                         |
-| mark   | 2    | Turn from the other jet, or from the missile that comes      |
-| power  | 4    | Air brake, cruise, full, reheat                              |
-| pull   | 3    | How hard, which costs the pilot stamina                      |
-| launch | 5    | From how far off, once locked. One way holds fire            |
-| decoys | 4    | None, flares, chaff or both, and only while something comes  |
-| target | 3    | The easiest to get at, the nearest, or the one that looks at |
+| Choice  | Ways | What it means                                                           |
+| ------- | ---- | ----------------------------------------------------------------------- |
+| turn    | 15   | How far left or right of the mark                                       |
+| climb   | 9    | How steeply, up to near straight up or down, or straight at the mark    |
+| mark    | 4    | The other jet's lead, away from the missile, behind the other, or at it |
+| power   | 5    | Air brake, part throttle, cruise, full, reheat                          |
+| pull    | 6    | How hard, which costs the pilot stamina. The last frees the limiter     |
+| launch  | 5    | From how far off, once locked. One way holds fire                       |
+| decoys  | 4    | None, flares, chaff or both, and only while something comes             |
+| target  | 3    | The easiest to get at, the nearest, or the one that looks at it         |
+| missile | 3    | By the range, the short range one or the long range one                 |
+| gun     | 3    | As the reflex has it, held back, or fired with the nose only near       |
 
-The gun, the helmet lock, the choice of missile, putting out fires and staying off the ground
-are reflexes, as in the other bots. It reads only its own view of the fight: what its sensors
+The helmet lock, putting out fires and staying off the ground are reflexes, as in the other
+bots. So is the gun, within what it chose. With guns only, and once its missiles are gone,
+its nose also goes for the mark while there is a shot to be had, with the same hands as the
+scripted bots' (`bot/gunner.rs`).
+
+It reads only its own view of the fight: what its sensors
 do not know, it does not know either. It is told two things:
 
 - 152 numbers about itself (speed, height, weapons, what is broken, fires, leaks, what its
@@ -75,23 +81,23 @@ do not know, it does not know either. It is told two things:
 
 ## The network, for who knows PyTorch
 
-The actor and the critic are each a small "deep set", and the actor has a memory. One layer of 32, the encoder, reads
+The actor and the critic are each a small "deep set", and the actor has a memory. One layer of 48, the encoder, reads
 every contact by itself, and the maximum over the contacts, place by place, goes beside the
-152 numbers into an MLP of 96 × 96 with `tanh`. In PyTorch:
+152 numbers into an MLP of 160 × 160 with `tanh`. In PyTorch:
 
 ```python
-e = torch.tanh(encoder(contacts))                  # [batch, 12, 32]
-e = e.masked_fill(~present, -1).amax(dim=1)        # [batch, 32]
-x = torch.tanh(first(torch.cat([own, e], dim=1)))  # [batch, 96]
-h = gru(x, h)                                      # nn.GRUCell(96, 64), as `Memory` has it
+e = torch.tanh(encoder(contacts))                  # [batch, 12, 48]
+e = e.masked_fill(~present, -1).amax(dim=1)        # [batch, 48]
+x = torch.tanh(first(torch.cat([own, e], dim=1)))  # [batch, 160]
+h = gru(x, h)                                      # nn.GRUCell(160, 128), as `Memory` has it
 logits = head(torch.tanh(second(torch.cat([x, h], dim=1))))
 ```
 
-The memory is learned over runs of 16 choices (`SEQUENCE`), each begun with what it held as
+The memory is learned over runs of 32 choices (`SEQUENCE`, six seconds), each begun with what it held as
 the fight was flown: truncated backpropagation through time. The critic has no memory.
 
 The same weights read every contact, so their order does not matter, and one model flies a duel
-and a fight of eight. The actor's eight heads are eight independent `Categorical`
+and a fight of eight. The actor's ten heads are ten independent `Categorical`
 distributions. It learns by PPO.
 
 | Here                                 | In PyTorch                                              |
@@ -125,6 +131,11 @@ No two fights are alike, or it would learn one of them by heart:
   ace, and in `train-league.sh` the models from before. Most have habits of their own
   (`Bot::varied`): how hard they pull, how late they answer, when they launch, how high they
   fly beyond sight. Wingmen are now and then scripted or an earlier self.
+- **Mutants:** now and then an earlier or kept pilot has every weight moved a little by
+  chance, so that it flies in ways of its own.
+- **Cheats:** a quarter of the others are given more than the game gives anyone: up to 1.2
+  times the thrust and the turn, with a pilot who does not tire, up to 1.6 times the hits
+  taken before falling, or answers twice as quick and launches sooner. Tests never are.
 - **Place:** anywhere over the map, turned any way, as in the game (`Fight::scattered`).
 - **Loads:** the game's own, or missiles and tanks drawn by chance.
 - **Starts:** mostly somewhere else beside the others, turned, higher, lower, faster or slower;
@@ -145,6 +156,10 @@ eight, draws the next 40 around those, and so on. What it prints goes into `Habi
 Some of what the network chooses is still gated by reflexes: the wait between two launches, how
 far to launch, when the gun fires, and how near is in sight. `tune-reflexes` searches those the
 same way, the model unchanged. What it prints goes into `Reflexes::default` in `bot/neural.rs`.
+
+`--from` also takes a model that is narrower or has fewer choices, as those from before. It is
+first made as large as this trainer's, with weights of nothing for what is new, so that it
+flies as it did, and new ways are all but shut until it has been taught them.
 
 ## The curves
 
@@ -170,6 +185,7 @@ again, as they are the same network held back.
 
 A model says which observations and choices it was made for (`INTERFACE` in `network.rs`).
 Raise that number when either changes: an older model is then left alone, and the bots fly
-by their scripts until you train a new one. A model from before the ground was told is still
-read, with weights of nothing for what is new, so it flies as it did and can learn from there. A change of the flight or the weapons does not stop
+by their scripts until you train a new one. Models from before the ground was told, or with
+fewer choices, are still read, with weights of nothing for what is new and new ways all but
+shut, so they fly as they did and can learn from there. A change of the flight or the weapons does not stop
 a model from flying, but it may fly worse. `eval` tells.

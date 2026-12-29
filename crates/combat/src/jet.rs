@@ -285,6 +285,9 @@ pub struct Jet {
     pub airframe: Airframe,
     /// And what its pilot has switched on
     pub systems: Systems,
+    /// How far it outdoes the real jet in thrust, lift and load, and 1 for that one. Only
+    /// the trainer asks for more, of those that a pilot learns against
+    pub boost: f32,
 }
 
 impl Jet {
@@ -304,6 +307,7 @@ impl Jet {
             surfaces: Surfaces::default(),
             airframe: Airframe::default(),
             systems: Systems::default(),
+            boost: 1.0,
         }
     }
 
@@ -381,7 +385,7 @@ impl Jet {
         let whole = self.attitude * push.force;
 
         // Torn wings lift less and drag no less for it
-        let lift_share = self.airframe.lift_share();
+        let lift_share = self.airframe.lift_share() * self.boost;
         let whole_lift = whole.dot(lift_direction);
         // Near its stall the air breaks away from it, now here and now there
         let shaken = wind::buffet(alpha) * (1.0 + stalled);
@@ -405,7 +409,11 @@ impl Jet {
             self.fuel_kilograms = (self.fuel_kilograms - burnt).max(0.0);
 
             // An intake turned away from the wind swallows less of it
-            share * thrust(throttle, self.position.y, mach) * (1.0 - 0.25 * stalled) * self.systems.breath()
+            share
+                * self.boost
+                * thrust(throttle, self.position.y, mach)
+                * (1.0 - 0.25 * stalled)
+                * self.systems.breath()
         });
         let engines_thrust = engines[0] + engines[1];
         let mass = burden.mass_kilograms + self.fuel_kilograms;
@@ -453,7 +461,12 @@ impl Jet {
         self.angle_of_attack_radians = alpha;
         self.load_factor = from_air.dot(up) / weight;
         let comfort = Comfort { chokes: self.systems.chokes(self.position.y), rests: self.systems.rests() };
-        self.stamina = pilot::stamina_after(self.stamina, self.load_factor, &comfort, seconds);
+        // Nor does the pilot of a jet that outdoes the real one tire of it
+        self.stamina = if self.boost > 1.0 {
+            self.stamina
+        } else {
+            pilot::stamina_after(self.stamina, self.load_factor, &comfort, seconds)
+        };
         self.velocity += (force / mass - Vec3::Y * GRAVITY) * seconds;
         self.position += self.velocity * seconds;
     }
@@ -475,7 +488,7 @@ impl Jet {
         // Neither what is torn nor a pilot who is spent bears as much
         let [most, least] = pilot::bearable_loads(self.stamina);
         let bearable = |load_factor: f32| load_factor.clamp(least, most);
-        let end = airframe.load_share() * rated * flow.bears;
+        let end = airframe.load_share() * rated * self.boost * flow.bears;
         // A stick let go holds the path, whichever way up
         let load_factor = bearable(up_share + (end - up_share) * controls.pitch.abs());
         let alpha_for = |load_factor: f32| {
@@ -511,7 +524,7 @@ impl Jet {
 
         // What is torn answers later, and turns its nose slower
         let agility = airframe.pitch_share() * self.systems.force();
-        let most_pitch_rate = MOST_PITCH_RATE * agility;
+        let most_pitch_rate = MOST_PITCH_RATE * agility * self.boost;
         // How fast its angle may change while it rolls
         let spared = PULLS_IN_A_ROLL * reach.y - thrown * (self.roll_rate * path_pitch_rate).abs();
         let most_change =
@@ -771,6 +784,30 @@ mod tests {
         for _ in 0..(seconds / STEP) as u32 {
             jet.step(&controls, &CLEAN, STEP);
         }
+    }
+
+    #[test]
+    fn a_boosted_jet_turns_harder_and_climbs_faster_than_the_real_one() {
+        let turned = |boost: f32, speed: f32| {
+            let mut jet = level(3000.0, speed);
+            jet.boost = boost;
+            fly(&mut jet, Controls { throttle: 2.0, pitch: 1.0, ..Controls::default() }, 2.0);
+
+            jet.nose().angle_between(Vec3::NEG_Z)
+        };
+        let climbed = |boost: f32| {
+            let mut jet = level(3000.0, 200.0);
+            jet.boost = boost;
+            fly(&mut jet, Controls { throttle: 2.0, ..Controls::default() }, 10.0);
+
+            jet.velocity.length()
+        };
+
+        for speed in [150.0, 300.0] {
+            assert!(turned(1.2, speed) > turned(1.0, speed) * 1.05, "at {speed}");
+        }
+
+        assert!(climbed(1.2) > climbed(1.0) + 5.0);
     }
 
     #[test]

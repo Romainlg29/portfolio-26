@@ -86,6 +86,8 @@ impl Numbers {
             fuel_kilograms: self.fuel_kilograms,
             stamina: self.stamina,
             systems: Systems { engines: [left, right], auxiliary, gear, ice, switches: self.switches() },
+            // The page only ever flies the real jet
+            boost: 1.0,
         }
     }
 

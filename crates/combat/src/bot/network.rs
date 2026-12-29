@@ -17,12 +17,26 @@ use std::fmt;
 const MARK: &[u8; 4] = b"PLT1";
 /// Which observations go in and which choices come out. It goes up whenever either means
 /// something else, and a model of another one is not flown.
-pub const INTERFACE: u32 = 4;
-/// The one before, which was told nothing of the ground round about. Its models are still
-/// flown: they take no account of what they were not taught.
+pub const INTERFACE: u32 = 5;
+/// Those before it, whose models are still flown, as they did: the first was told nothing
+/// of the ground round about, and neither had as many ways to choose from.
 const BLIND_INTERFACE: u32 = 3;
+const PLAIN_INTERFACE: u32 = 4;
+/// The heads of those, and which of today's ways each of theirs is.
+const OLD_HEADS: [&[usize]; 8] = [
+    &[0, 1, 2, 4, 5, 7, 9, 10, 12, 13, 14],
+    &[2, 3, 4, 5, 6],
+    &[0, 1],
+    &[0, 2, 3, 4],
+    &[1, 2, 4],
+    &[0, 1, 2, 3, 4],
+    &[0, 1, 2, 3],
+    &[0, 1, 2],
+];
+/// How much a way that a model was not taught is held back: all but never taken.
+const UNTAUGHT: f32 = -30.0;
 /// The numbers that the memory of a pilot holds.
-pub const MEMORY: usize = 64;
+pub const MEMORY: usize = 128;
 /// More than any model of this shape would have.
 const MOST_WIDTH: usize = 1024;
 const MOST_LAYERS: usize = 8;
@@ -82,6 +96,39 @@ impl Layer {
         let place = at * self.outputs;
         self.weights.splice(place..place, std::iter::repeat_n(0.0, count * self.outputs));
         self.inputs += count;
+    }
+
+    /// Gives each head the ways that it has today. `kept` says where those that it has go,
+    /// and each new one is as the one of them that is next to it, but held back by so much.
+    fn spread(&mut self, kept: &[&[usize]], held_back: f32) {
+        let mut from = Vec::with_capacity(LOGITS);
+        let mut old = 0;
+
+        for (head, ways) in HEADS.into_iter().enumerate() {
+            let places = kept.get(head).copied().unwrap_or_default();
+
+            for way in 0..ways {
+                let nearest = places.iter().enumerate().min_by_key(|(_, place)| place.abs_diff(way));
+                from.push(match nearest {
+                    Some((number, place)) if *place == way => (Some(old + number), 0.0),
+                    Some((number, _)) => (Some(old + number), held_back),
+                    // A head that it did not have leans to its first way, which is to do as
+                    // the reflexes would
+                    None => (None, if way == 0 { 0.0 } else { held_back }),
+                });
+            }
+
+            old += places.len();
+        }
+
+        self.weights = self
+            .weights
+            .chunks_exact(self.outputs)
+            .flat_map(|row| from.iter().map(|(place, _)| place.map_or(0.0, |place| row[place])))
+            .collect();
+        self.biases =
+            from.iter().map(|(place, more)| place.map_or(0.0, |place| self.biases[place]) + more).collect();
+        self.outputs = from.len();
     }
 
     fn apply(&self, input: &[f32], output: &mut Vec<f32>) {
@@ -175,12 +222,17 @@ impl Network {
 
     /// The bytes of a model file.
     pub fn to_bytes(&self) -> Vec<u8> {
+        self.bytes_as(INTERFACE, OWN, &HEADS)
+    }
+
+    /// As a file of that interface has it, with so many numbers of its own and such heads.
+    fn bytes_as(&self, interface: u32, own: usize, heads: &[usize]) -> Vec<u8> {
         let mut bytes = MARK.to_vec();
         let mut word = |word: u32| bytes.extend_from_slice(&word.to_le_bytes());
-        word(INTERFACE);
-        [OWN, CONTACTS, FEATURES].into_iter().for_each(|size| word(size as u32));
-        word(HEADS.len() as u32);
-        HEADS.iter().for_each(|head| word(*head as u32));
+        word(interface);
+        [own, CONTACTS, FEATURES].into_iter().for_each(|size| word(size as u32));
+        word(heads.len() as u32);
+        heads.iter().for_each(|head| word(*head as u32));
         word(self.memory.as_ref().map_or(0, |memory| memory.candidate.outputs as u32));
 
         for layers in [&self.encoder, &self.layers] {
@@ -207,20 +259,23 @@ impl Network {
         let mut rest = bytes.strip_prefix(MARK.as_slice()).ok_or(ModelError::NotAModel)?;
 
         let interface = read_word(&mut rest)?;
-        let own = match u32::try_from(interface) {
-            Ok(INTERFACE) => OWN,
-            Ok(BLIND_INTERFACE) => PLAIN_OWN,
+        let (own, is_old) = match u32::try_from(interface) {
+            Ok(INTERFACE) => (OWN, false),
+            Ok(PLAIN_INTERFACE) => (OWN, true),
+            Ok(BLIND_INTERFACE) => (PLAIN_OWN, true),
             _ => return Err(ModelError::OtherInterface),
         };
+        let heads: Vec<usize> =
+            if is_old { OLD_HEADS.iter().map(|ways| ways.len()).collect() } else { HEADS.to_vec() };
 
-        for size in [own, CONTACTS, FEATURES, HEADS.len()] {
+        for size in [own, CONTACTS, FEATURES, heads.len()] {
             if read_word(&mut rest)? != size {
                 return Err(ModelError::OtherInterface);
             }
         }
 
-        for head in HEADS {
-            if read_word(&mut rest)? != head {
+        for head in &heads {
+            if read_word(&mut rest)? != *head {
                 return Err(ModelError::OtherInterface);
             }
         }
@@ -234,7 +289,10 @@ impl Network {
         let encoder = read_widths(&mut rest)?;
         let widths = read_widths(&mut rest)?;
 
-        if widths.last() != Some(&LOGITS) || (memory > 0 && widths.len() < 2) {
+        let logits: usize = heads.iter().sum();
+
+        // A critic has one output, and is not read by this
+        if widths.last() != Some(&logits) || (memory > 0 && widths.len() < 2) {
             return Err(ModelError::NotAModel);
         }
 
@@ -261,6 +319,10 @@ impl Network {
 
         if let Some(first) = layers.first_mut() {
             first.widen(own, OWN - own);
+        }
+
+        if is_old && let Some(last) = layers.last_mut() {
+            last.spread(&OLD_HEADS, UNTAUGHT);
         }
 
         Ok(Self { encoder, layers, memory, rules })
@@ -334,24 +396,54 @@ mod tests {
     use super::*;
 
     #[test]
-    fn flies_a_model_that_saw_no_ground_as_it_did() {
-        let mut blind = some();
-        blind.layers[0] = Layer {
-            inputs: PLAIN_OWN + 4,
-            outputs: 8,
-            weights: (0..(PLAIN_OWN + 4) * 8).map(|place| (place % 5) as f32 * 0.01).collect(),
-            biases: vec![0.5; 8],
+    fn flies_an_older_model_as_it_did() {
+        let heads: Vec<usize> = OLD_HEADS.iter().map(|ways| ways.len()).collect();
+        let layer = |inputs: usize, outputs: usize| Layer {
+            inputs,
+            outputs,
+            weights: (0..inputs * outputs).map(|place| (place % 5) as f32 * 0.01).collect(),
+            biases: (0..outputs).map(|place| (place % 3) as f32).collect(),
         };
-        let mut bytes = blind.to_bytes();
-        bytes[4..8].copy_from_slice(&BLIND_INTERFACE.to_le_bytes());
-        bytes[8..12].copy_from_slice(&(PLAIN_OWN as u32).to_le_bytes());
-        let read = Network::read(&bytes).unwrap();
-        let mut told = vec![0.25; OWN + CONTACTS * FEATURES];
-        let seen = read.forward(&told, &mut Vec::new());
-        told[PLAIN_OWN..OWN].fill(3.0);
 
-        assert_eq!(read.layers[0].inputs, OWN + 4);
-        assert_eq!(read.forward(&told, &mut Vec::new()), seen);
+        for (interface, own) in [(BLIND_INTERFACE, PLAIN_OWN), (PLAIN_INTERFACE, OWN)] {
+            let old = Network {
+                encoder: vec![layer(FEATURES, 4)],
+                layers: vec![layer(own + 4, 8), layer(8, heads.iter().sum())],
+                memory: None,
+                rules: "abc".into(),
+            };
+            let read = Network::read(&old.bytes_as(interface, own, &heads)).unwrap();
+            let mut told = vec![0.25; OWN + CONTACTS * FEATURES];
+            let seen = read.forward(&told, &mut Vec::new());
+
+            assert_eq!((read.layers[0].inputs, seen.len()), (OWN + 4, LOGITS));
+
+            // What it was not told of changes nothing
+            if own == PLAIN_OWN {
+                told[PLAIN_OWN..OWN].fill(3.0);
+                assert_eq!(read.forward(&told, &mut Vec::new()), seen);
+            }
+
+            // The heads that it had choose among the same ways as likely as ever
+            let (mut today, mut before) = (0, 0);
+
+            for (head, ways) in HEADS.into_iter().enumerate() {
+                if let Some(places) = OLD_HEADS.get(head) {
+                    let last = &read.layers[1];
+
+                    for (number, place) in places.iter().enumerate() {
+                        assert_eq!(last.biases[today + place], old.layers[1].biases[before + number]);
+                    }
+
+                    let untaught = (0..ways).filter(|way| !places.contains(way));
+                    let most = places.iter().map(|place| seen[today + place]).fold(f32::MIN, f32::max);
+                    untaught.for_each(|way| assert!(seen[today + way] < most - 20.0));
+                    before += places.len();
+                }
+
+                today += ways;
+            }
+        }
     }
 
     fn some() -> Network {

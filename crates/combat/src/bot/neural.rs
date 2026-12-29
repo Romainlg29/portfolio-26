@@ -42,19 +42,37 @@ pub const FEATURES: usize = 28;
 pub const OBSERVATIONS: usize = OWN + CONTACTS * FEATURES;
 /// How many ways each of its choices can go: the turn, the climb, what the turn is from,
 /// the power, the pull, how far off it launches, which decoys it lets go, and which jet it goes for.
-pub const HEADS: [usize; 8] = [11, 5, 2, 4, 3, 5, 4, 3];
+pub const HEADS: [usize; 10] = [15, 9, 4, 5, 6, 5, 4, 3, 3, 3];
 /// One number for each way of each choice.
-pub const LOGITS: usize = 11 + 5 + 2 + 4 + 3 + 5 + 4 + 3;
+pub const LOGITS: usize = 15 + 9 + 4 + 5 + 6 + 5 + 4 + 3 + 3 + 3;
 /// It chooses again after this many steps, five times a second.
 pub const STEPS_BETWEEN_CHOICES: u32 = 12;
 
 /// Beside the way to the other one, or to what comes, in radians, to the left.
-const TURNS: [f32; 11] = [-PI, -2.36, -FRAC_PI_2, -0.87, -0.35, 0.0, 0.35, 0.87, FRAC_PI_2, 2.36, PI];
+const TURNS: [f32; 15] =
+    [-PI, -2.36, -FRAC_PI_2, -1.22, -0.87, -0.35, -0.17, 0.0, 0.17, 0.35, 0.87, 1.22, FRAC_PI_2, 2.36, PI];
 /// How steeply, in radians. The middle one is the way to the mark itself.
-const CLIMBS: [f32; 5] = [-0.6, -0.2, 0.0, 0.2, 0.6];
+const CLIMBS: [f32; 9] = [-1.3, -0.9, -0.6, -0.2, 0.0, 0.2, 0.6, 0.9, 1.3];
 /// The lever and the air brake.
-const POWERS: [(f32, f32); 4] = [(0.0, 1.0), (0.75, 0.0), (1.0, 0.0), (1.05, 0.0)];
-const PULLS: [f32; 3] = [0.45, 0.7, 1.0];
+const POWERS: [(f32, f32); 5] = [(0.0, 1.0), (0.4, 0.0), (0.75, 0.0), (1.0, 0.0), (1.05, 0.0)];
+/// How far it pulls the stick. The last is all the way, with the limiter off, which lets
+/// the nose go past where the wing stalls.
+const PULLS: [f32; 6] = [0.3, 0.45, 0.7, 0.85, 1.0, 1.0];
+const LIMITER_OFF: usize = 5;
+/// What it flies at: ahead of the other one as its gun would, away from what comes, behind
+/// the other one, or straight at it.
+const MARK_THREAT: usize = 1;
+const MARK_BEHIND: usize = 2;
+const MARK_AT: usize = 3;
+/// Behind by what the other one flies in this long.
+const BEHIND_SECONDS: f32 = 1.0;
+/// Which missile: as the other bots choose, or one of the two.
+const MISSILES: [Option<MissileKind>; 3] =
+    [None, Some(MissileKind::ShortRange), Some(MissileKind::LongRange)];
+/// The gun: as its reflexes have it, held, or fired at what is not yet so well aimed.
+const GUN_HELD: usize = 1;
+const GUN_FREE: usize = 2;
+const GUN_FREE_RADIANS: f32 = 0.06;
 /// From how far off it launches once it has a lock, as a share of the farthest that the
 /// missile locks from. The first holds fire.
 const LAUNCHES_WITHIN: [f32; 5] = [0.0, 0.4, 0.6, 0.8, 0.95];
@@ -130,7 +148,7 @@ pub struct Choice(pub [usize; HEADS.len()]);
 impl Default for Choice {
     /// Straight at the other one, at full power.
     fn default() -> Self {
-        Self([5, 2, 0, 3, 2, 0, 0, 0])
+        Self([7, 4, 0, 4, 4, 0, 0, 0, 0, 0])
     }
 }
 
@@ -720,9 +738,18 @@ impl Bot {
     /// Where what it chose leads now, a unit vector.
     fn chosen_course(&self, mind: &Mind, view: &View, middle: Vec3) -> Vec3 {
         let [turn, climb, from, ..] = mind.choice.0;
-        let mark = match threat(view) {
-            Some(threat) if from == 1 => threat,
-            _ => Mind::lead(view).unwrap_or_else(|| mind.to_foe(view, middle)),
+        let own = view.you.motion.position;
+        let at_foe = || mind.to_foe(view, middle);
+        let lead = || Mind::lead(view).unwrap_or_else(at_foe);
+        let mark = match (from, threat(view), &view.foe) {
+            (MARK_THREAT, Some(threat), _) => threat,
+            (MARK_BEHIND, _, Some(foe)) => {
+                let behind = foe.motion.position - foe.motion.velocity * BEHIND_SECONDS;
+
+                (behind - own).try_normalize().unwrap_or_else(at_foe)
+            }
+            (MARK_AT, ..) => at_foe(),
+            _ => lead(),
         };
 
         if TURNS[turn] == 0.0 && CLIMBS[climb] == 0.0 {
@@ -753,7 +780,7 @@ impl Bot {
         }
 
         mind.steps_to_choice = mind.steps_to_choice.saturating_sub(1);
-        let [_, _, _, power, pull, launch, decoys, target] = mind.choice.0;
+        let [_, _, _, power, pull, launch, decoys, target, missile, gun] = mind.choice.0;
 
         if std::mem::take(&mut mind.is_fresh)
             && let Some(id) = chosen_target(view, target)
@@ -767,9 +794,14 @@ impl Bot {
         self.traits.most_pitch = if safe.is_some() { 1.0 } else { PULLS[pull].min(mind.reflexes.most_pitch) };
         let (throttle, airbrake) = POWERS[power];
         self.in_move = (airbrake > 0.0 && safe.is_none()).then_some(Move::Brake);
-        // Where there are only guns, it shoots with the same hands as the ace: whatever it
-        // chose, its nose goes for the mark while there is a shot to be had
-        let aim = (fight.battle() == Battle::Guns && safe.is_none())
+        // Where there are only guns, and once its missiles are gone, it shoots with the same
+        // hands as the ace: whatever it chose, its nose goes for the mark while there is a
+        // shot to be had. Without them two would circle until the time is up.
+        let has_no_missiles =
+            view.you.stores.values().all(|load| {
+                load.missiles(MissileKind::ShortRange) + load.missiles(MissileKind::LongRange) == 0
+            });
+        let aim = ((fight.battle() == Battle::Guns || has_no_missiles) && safe.is_none())
             .then(|| self.gunner.look(view, self.traits.marksmanship))
             .flatten();
 
@@ -784,6 +816,12 @@ impl Bot {
             foe.motion.position.distance(view.you.motion.position) < mind.reflexes.gun_meters
                 && Mind::lead(view).is_some_and(|lead| off_nose(lead) > cosf(mind.reflexes.gun_radians))
         });
+        let is_free_to_fire = gun == GUN_FREE
+            && view.foe.as_ref().is_some_and(|foe| {
+                foe.motion.position.distance(view.you.motion.position) < mind.reflexes.gun_meters
+                    && Mind::lead(view).is_some_and(|lead| off_nose(lead) > cosf(GUN_FREE_RADIANS))
+            });
+        let is_firing = aim.map_or(is_firing, |aim| aim.is_firing) || is_free_to_fire;
         let controls = Controls {
             throttle: if safe.is_some() || view.you.frame().turning_shares().min_element() < 0.6 {
                 flown.throttle
@@ -791,13 +829,14 @@ impl Bot {
                 throttle
             },
             airbrake: flown.airbrake,
-            is_firing: aim.map_or(is_firing, |aim| aim.is_firing),
+            is_firing: is_firing && gun != GUN_HELD && !view.is_fire_held,
+            is_limiter_off: pull == LIMITER_OFF && safe.is_none() && mind.reflexes.most_pitch >= 1.0,
             ..flown
         };
         fight.control(self.side, view.step, controls);
 
         self.use_helmet(view, fight);
-        let has_chosen_weapon = self.choose_weapon(view, fight);
+        let has_chosen_weapon = self.choose_weapon(view, fight, MISSILES[missile]);
 
         let meters = view.foe.as_ref().map(|foe| foe.motion.position.distance(view.you.motion.position));
         let most_meters = fight.arms().traits(view.you.weapon).most_meters;
@@ -912,7 +951,7 @@ mod tests {
         let mut other = Bot::new(Side::Two, Skill::Rookie, 2);
 
         for _ in 0..60 * 8 {
-            bot.choose(Choice([5, 2, 0, 3, 2, 0, 3, 0]));
+            bot.choose(Choice([7, 4, 0, 4, 4, 0, 3, 0, 0, 0]));
             bot.act(&mut fight);
             other.act(&mut fight);
             fight.step();

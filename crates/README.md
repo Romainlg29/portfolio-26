@@ -229,7 +229,8 @@ network within sight (`models/pilot.bin`, and `models/guns.bin` with guns only),
 all of it. The network is far better than the scripts of the easier levels, so it is dulled
 for them (`Reflexes::of` in `bot/neural.rs`): a rookie makes up its mind once a second, pulls
 less hard, waits long between launches and drops no decoys, a veteran somewhat less of each.
-That way each wins about half of its duels against the script of its level. Lessons keep the
+That way each wins about half of its duels against the script of its level. Once
+its missiles are gone, whatever its level, its nose goes for a gun shot as the scripted bots' do. Lessons keep the
 scripts for their opponents, but for the last one.
 
 ## Among many
@@ -460,7 +461,8 @@ The DAS sees such a jet from 15 km, or 33 km in reheat, which is where it may be
 The bots fly by a small network that `../tools/trainer` taught, from
 `combat/models/pilot.bin`. It reads only its view, with a list of the other jets, missiles and
 warnings of any length up to twelve, chooses five times a second which way to go, how fast,
-which jet to go for, when to launch and whether to let decoys go, keeps a memory from one
+which jet to go for, when to launch and with which missile, how to use the gun and whether to
+let decoys go, keeps a memory from one
 choice to the next, and leaves the stick to the same hands
 as the other bots (`bot/neural.rs`). The server is built with the model, or reads the file that
 `PILOT_FILE` names. The page downloads it beside `rules.wasm`. A model for other observations

@@ -19,9 +19,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
-const WIDTHS: [usize; 2] = [96, 96];
+const WIDTHS: [usize; 2] = [160, 160];
 /// Of what reads each contact.
-const ENCODER_WIDTHS: [usize; 1] = [32];
+const ENCODER_WIDTHS: [usize; 1] = [48];
 const ROOMS: usize = 512;
 /// Choices that each room is flown for before the network learns from them.
 const CHOICES_A_ROUND: usize = 128;
@@ -236,7 +236,8 @@ fn fresh(outputs: usize, last_scale: f32, has_memory: bool, random: &mut Random)
 fn fresh_actor(random: &mut Random) -> Network {
     let mut actor = fresh(LOGITS, 0.01, true, random);
     // In the order of `HEADS`: the way of each that it leans to, and how much
-    let leans = [(5, 3.0), (2, 2.5), (0, 1.5), (3, 1.5), (2, 1.5), (3, 1.5), (0, 2.5), (0, 1.5)];
+    let leans =
+        [(7, 3.0), (4, 2.5), (0, 1.5), (4, 1.5), (4, 1.5), (3, 1.5), (0, 2.5), (0, 1.5), (0, 2.0), (0, 2.0)];
     let mut at = 0;
 
     if let Some(last) = actor.layers.last_mut() {
@@ -247,6 +248,88 @@ fn fresh_actor(random: &mut Random) -> Network {
     }
 
     actor
+}
+
+/// A layer with more inputs or outputs. `inputs` and `outputs` say for each of the new
+/// shape which of the old one it is, or none. What is new on the way out reads at random,
+/// and what was there takes no account of what is new on the way in, so that it gives what
+/// it gave.
+fn grown(layer: &Layer, inputs: &[Option<usize>], outputs: &[Option<usize>], random: &mut Random) -> Layer {
+    let bound = (3.0 / inputs.len() as f32).sqrt();
+    let weights = inputs
+        .iter()
+        .flat_map(|input| outputs.iter().map(move |output| (*input, *output)))
+        .map(|(input, output)| match (input, output) {
+            (Some(input), Some(output)) => layer.weights[input * layer.outputs + output],
+            (None, Some(_)) => 0.0,
+            (_, None) => random.either_way() * bound,
+        })
+        .collect();
+    let biases = outputs.iter().map(|output| output.map_or(0.0, |output| layer.biases[output])).collect();
+
+    Layer { inputs: inputs.len(), outputs: outputs.len(), weights, biases }
+}
+
+/// The places of an old width in a new one, where the new ones come after.
+fn places(old: usize, new: usize) -> Vec<Option<usize>> {
+    (0..new).map(|place| (place < old).then_some(place)).collect()
+}
+
+/// The places of two runs of numbers one after another, each of which may have grown.
+fn joined(first: (usize, usize), second: (usize, usize)) -> Vec<Option<usize>> {
+    let after = places(second.0, second.1).into_iter().map(|place| place.map(|place| first.0 + place));
+
+    places(first.0, first.1).into_iter().chain(after).collect()
+}
+
+/// The same pilot in a network as wide as is trained today: it flies as it did, and has
+/// more to learn with. A network of this shape or wider stays as it is.
+fn widened(network: &Network, random: &mut Random) -> Network {
+    let (Some(memory), [encoder], [first, second, last]) =
+        (&network.memory, &network.encoder[..], &network.layers[..])
+    else {
+        return network.clone();
+    };
+    let pooled = (encoder.outputs, encoder.outputs.max(ENCODER_WIDTHS[0]));
+    let wide = (first.outputs, first.outputs.max(WIDTHS[0]));
+    let next = (second.outputs, second.outputs.max(WIDTHS[1]));
+    let kept = (memory.candidate.outputs, memory.candidate.outputs.max(MEMORY));
+    let own = (OWN, OWN);
+    let read = joined(wide, kept);
+    let same = |size: usize| places(size, size);
+    // The gates are two runs of outputs: what is taken anew, and what is seen
+    let mut gates = grown(&memory.gates, &read, &joined(kept, kept), random);
+
+    // Holds on to what is new to it
+    for (bias, place) in gates.biases.iter_mut().zip(joined(kept, kept)).take(kept.1) {
+        if place.is_none() {
+            *bias = -2.0;
+        }
+    }
+
+    Network {
+        encoder: vec![grown(encoder, &same(FEATURES), &places(pooled.0, pooled.1), random)],
+        layers: vec![
+            grown(first, &joined(own, pooled), &places(wide.0, wide.1), random),
+            grown(second, &read, &places(next.0, next.1), random),
+            grown(last, &places(next.0, next.1), &same(LOGITS), random),
+        ],
+        memory: Some(Memory {
+            gates,
+            candidate: grown(&memory.candidate, &read, &places(kept.0, kept.1), random),
+        }),
+        rules: network.rules.clone(),
+    }
+}
+
+/// Lets a model try the ways that it was not taught, which it is otherwise held back from
+/// all but altogether.
+fn woken(mut network: Network) -> Network {
+    if let Some(last) = network.layers.last_mut() {
+        last.biases.iter_mut().filter(|bias| **bias < -20.0).for_each(|bias| *bias += 27.0);
+    }
+
+    network
 }
 
 struct Training {
@@ -548,7 +631,7 @@ pub fn train(settings: &Settings) -> Result<(), String> {
     let (actor, critic) = if settings.is_resumed {
         (crate::read(&actor_file)?, read_critic(&critic_file)?)
     } else if let Some(from) = &settings.from {
-        (crate::read(from)?, fresh(1, 1.0, false, &mut random))
+        (woken(widened(&crate::read(from)?, &mut random)), fresh(1, 1.0, false, &mut random))
     } else {
         (fresh_actor(&mut random), fresh(1, 1.0, false, &mut random))
     };
@@ -724,6 +807,41 @@ pub fn train(settings: &Settings) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_widened_network_flies_as_it_did() {
+        let mut random = Random::new(5);
+        let narrow =
+            |inputs: usize, widths: &[usize], random: &mut Random| fresh_layers(inputs, widths, 1.0, random);
+        let mut layers = narrow(OWN + 32, &[96], &mut random);
+        layers.extend(narrow(96 + 64, &[96, LOGITS], &mut random));
+        let old = Network {
+            encoder: narrow(FEATURES, &[32], &mut random),
+            layers,
+            memory: Some(Memory {
+                gates: narrow(96 + 64, &[128], &mut random).remove(0),
+                candidate: narrow(96 + 64, &[64], &mut random).remove(0),
+            }),
+            rules: "abc".into(),
+        };
+        let new = widened(&old, &mut random);
+        let (mut before, mut after) = (Vec::new(), Vec::new());
+
+        assert_eq!((new.encoder[0].outputs, new.layers[0].outputs), (ENCODER_WIDTHS[0], WIDTHS[0]));
+        assert_eq!(new.memory.as_ref().map(|memory| memory.candidate.outputs), Some(MEMORY));
+
+        // Over some choices, for the memory to fill
+        for _ in 0..5 {
+            let mut told: Vec<f32> = (0..OBSERVATIONS).map(|_| random.either_way()).collect();
+            told.iter_mut().skip(OWN).step_by(FEATURES).for_each(|present| *present = 1.0);
+            let expected = old.forward(&told, &mut before);
+            let seen = new.forward(&told, &mut after);
+
+            for (seen, expected) in seen.iter().zip(&expected) {
+                assert!((seen - expected).abs() < 1e-4, "{seen} {expected}");
+            }
+        }
+    }
 
     #[test]
     fn learns_the_same_network_that_flies() {
