@@ -16,7 +16,7 @@
 
 /* Clear of the sides of the jet */
 .overlay:has(.jet-sides) .stage-note {
-  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px);
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 74px);
 }
 
 .stage-note[hidden] {

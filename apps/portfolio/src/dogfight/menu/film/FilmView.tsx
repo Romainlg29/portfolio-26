@@ -1,4 +1,5 @@
 import { type ChangeEvent, type FC, useCallback } from "react";
+import { Picker } from "@/shell/Picker";
 import { type Sky, SKIES } from "../../net/messages";
 import {
   type FilmSwitch,
@@ -12,6 +13,7 @@ import {
 } from "../../replay/useFlightReplay";
 import { FilmKey } from "./FilmKey";
 import { SIGHT_WORDS } from "./filmWords";
+import { closeSheet, useFilmPanel } from "./useFilmPanel";
 
 const SWITCHES: readonly { option: FilmSwitch; name: string }[] = [
   { option: "hasNames", name: "Names" },
@@ -95,24 +97,33 @@ const Lens: FC = () => {
 const SKY_CHOICES = [null, ...SKIES] as const;
 
 /** What is shown of the flight, and in what light. */
-export const FilmView: FC = () => (
-  <section className="film-sheet glass-sheet" aria-label="View">
-    <h2>Show</h2>
-    {SWITCHES.map((shown) => (
-      <Switch key={shown.option} {...shown} />
-    ))}
-    <Lens />
-    <h2>Picture</h2>
-    <div role="group" aria-label="Picture">
-      {SIGHTS.map((sight) => (
-        <SightKey key={sight} sight={sight} />
+export const FilmView: FC = () => {
+  const isOpen = useFilmPanel((state) => state.sheet === "view");
+
+  return (
+    <Picker
+      className="film-sheet"
+      isOpen={isOpen}
+      title="View"
+      onClose={closeSheet}
+    >
+      <h2>Show</h2>
+      {SWITCHES.map((shown) => (
+        <Switch key={shown.option} {...shown} />
       ))}
-    </div>
-    <h2>Sky</h2>
-    <div role="group" aria-label="Sky">
-      {SKY_CHOICES.map((sky) => (
-        <SkyKey key={sky ?? "flown"} sky={sky} />
-      ))}
-    </div>
-  </section>
-);
+      <Lens />
+      <h2>Picture</h2>
+      <div role="group" aria-label="Picture">
+        {SIGHTS.map((sight) => (
+          <SightKey key={sight} sight={sight} />
+        ))}
+      </div>
+      <h2>Sky</h2>
+      <div role="group" aria-label="Sky">
+        {SKY_CHOICES.map((sky) => (
+          <SkyKey key={sky ?? "flown"} sky={sky} />
+        ))}
+      </div>
+    </Picker>
+  );
+};

@@ -42,6 +42,10 @@
   background-color: rgb(12 14 16 / 68%);
 }
 
+.picker .lg-sheet-panel.lg-glass {
+  background-color: rgb(12 14 16 / 88%);
+}
+
 * {
   box-sizing: border-box;
 }

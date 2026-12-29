@@ -611,6 +611,13 @@ of it.
   `MirrorFeed` copies what is under the glass, in the frame that drew it, to the two
   hidden strips of `MirrorStrips`. Glisse looks for them where the glass is, and takes
   what is in an element with `overflow: hidden` as cut at its edge, so `body` has none.
+- It is set as Apple's own is over a dark picture (`glass.css`): nearly clear, a fine
+  bright rim, what is behind bent far in, and words in the device's typeface. Over text
+  it is darker and frosted, for its words to be read.
+- What is chosen from a list is on a sheet from the bottom (`shell/Picker.tsx`): what a
+  hardpoint carries, and what a replay shows. It is a modal `<dialog>`, dragged down,
+  or shut by Escape, its button or a press beside it. The keys pressed in flight are not
+  on one: it would hold the fight's own.
 - In Safari the glass over the text blurs and has its rim, without the bend. The lens
   of its tabs bends the words in every browser.
 - `.glass`, `.glass-key` and `.glass-tabs` are a still glass that looks the same: for the

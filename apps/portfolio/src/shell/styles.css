@@ -144,7 +144,7 @@ a {
 /* Over the sides of the jet, where there is no room beside them */
 @media (max-width: 1080px) {
   .overlay:has(.jet-sides) .streaming {
-    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px);
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 74px);
   }
 }
 

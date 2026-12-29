@@ -120,8 +120,7 @@
   pointer-events: none;
 }
 
-.film
-  > :is(.film-head, .film-jets, .film-map, .film-dock, .film-sheet, .film-key) {
+.film > :is(.film-head, .film-jets, .film-map, .film-dock, .film-key) {
   pointer-events: auto;
   transition:
     opacity 0.25s,
@@ -129,8 +128,7 @@
     visibility 0.25s;
 }
 
-.film[data-alone]
-  > :is(.film-head, .film-jets, .film-map, .film-dock, .film-sheet) {
+.film[data-alone] > :is(.film-head, .film-jets, .film-map, .film-dock) {
   visibility: hidden;
   opacity: 0;
   pointer-events: none;
@@ -690,45 +688,42 @@
   pointer-events: none;
 }
 
-/* What is open over the picture */
-.film-sheet {
-  position: absolute;
-  z-index: 2;
-  top: calc(max(12px, env(safe-area-inset-top)) + 56px);
-  right: max(var(--edge), env(safe-area-inset-right));
-  width: min(340px, calc(100% - 2 * var(--edge)));
-  max-height: calc(100% - 90px);
-  padding: 18px;
-  overflow-y: auto;
-  background: var(--glass-solid);
-}
-
-.film-sheet h2 {
+/* What is open over the picture, on a sheet */
+.film-sheet .lg-sheet-body h2 {
   margin: 16px 0 6px;
   color: var(--bright);
   font-size: 14px;
   font-weight: 400;
 }
 
-.film-sheet h2:first-child {
+.film-sheet .lg-sheet-body h2:first-child {
   margin-top: 0;
 }
 
 .film-sheet [role="group"] {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 8px;
+}
+
+.film-sheet .film-key:not([aria-pressed="true"]) {
+  color: var(--bright);
 }
 
 .film-sheet .film-key {
-  height: 40px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 15px;
   box-shadow: inset 0 0 0 1px var(--hair);
 }
 
 .film-switch {
   display: flex;
   align-items: center;
-  height: 34px;
+  min-height: 44px;
+  color: var(--bright);
   cursor: pointer;
 }
 

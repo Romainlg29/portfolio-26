@@ -1,9 +1,14 @@
 import { TabBar } from "glisse";
 import type { FC } from "react";
 import { type JetSide, useJetSide } from "@/camera/jetSide";
+import { Icon } from "@/shell/Icon";
 import { JET_SIDES } from "./jetTurns";
 
-const TABS = JET_SIDES.map(({ side, label }) => ({ value: side, label }));
+const TABS = JET_SIDES.map(({ side, label }) => ({
+  value: side,
+  label,
+  icon: <Icon name={side} />,
+}));
 
 const lookAt = (side: string): void =>
   useJetSide.getState().lookAt(side as JetSide);

@@ -84,8 +84,15 @@
 
 /* The same before its glass is alive and after */
 .bar > .glass-key {
-  min-height: 52px;
-  padding: 0 20px;
+  min-height: 48px;
+  padding: 0 18px;
+  font-size: 16px;
+}
+
+/* Words go by under these: more of a frost, and darker, for theirs to be read */
+.bar > :is(.glass-link, .lg-tab-bar) {
+  --lg-field-glass: rgb(34 38 42 / 46%);
+  --lg-blur: 7px;
 }
 
 .bar .glass-tabs > a,
@@ -157,26 +164,18 @@
     font-size: 11px;
   }
 
-  .bar .glass-tabs > a,
-  .lg-tab-bar.sections {
-    --lg-tab-width: min(90px, (100vw - 32px) / 5);
+  .bar .glass-tabs > a {
+    --lg-tab-width: min(84px, (100vw - 32px) / 5);
     --lg-tab-height: 54px;
-    --lg-tab-selected: var(--bright);
+  }
+
+  .lg-tab-bar.sections {
+    --lg-tab-width: min(84px, (100vw - 32px) / 5);
+    --lg-tab-height: 54px;
   }
 
   .bar .glass-tabs .icon {
     display: block;
-  }
-
-  .sections :is(.lg-tab, .lg-tab-copy) {
-    gap: 3px;
-    font-size: 11px;
-    line-height: 1.2;
-  }
-
-  .sections .lg-tab-icon > svg {
-    width: 22px;
-    height: 22px;
   }
 }
 

@@ -1,4 +1,6 @@
 import type { FC } from "react";
+import { Picker } from "@/shell/Picker";
+import { closeSheet, useFilmPanel } from "./useFilmPanel";
 
 const KEYS: readonly (readonly [string, string])[] = [
   ["Space", "Play or pause"],
@@ -22,16 +24,24 @@ const KEYS: readonly (readonly [string, string])[] = [
 ];
 
 /** All that the keyboard can do in a replay. */
-export const FilmKeysSheet: FC = () => (
-  <section className="film-sheet glass-sheet" aria-label="Keyboard shortcuts">
-    <h2>Keyboard</h2>
-    <dl className="film-shortcuts">
-      {KEYS.map(([keys, does]) => (
-        <div key={keys}>
-          <dt>{keys}</dt>
-          <dd>{does}</dd>
-        </div>
-      ))}
-    </dl>
-  </section>
-);
+export const FilmKeysSheet: FC = () => {
+  const isOpen = useFilmPanel((state) => state.sheet === "keys");
+
+  return (
+    <Picker
+      className="film-sheet"
+      isOpen={isOpen}
+      title="Keyboard"
+      onClose={closeSheet}
+    >
+      <dl className="film-shortcuts">
+        {KEYS.map(([keys, does]) => (
+          <div key={keys}>
+            <dt>{keys}</dt>
+            <dd>{does}</dd>
+          </div>
+        ))}
+      </dl>
+    </Picker>
+  );
+};

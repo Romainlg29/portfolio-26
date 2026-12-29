@@ -13,6 +13,8 @@
   /* Of what goes along with a pointer or the camera: a blur would lag behind it */
   --glass-solid: rgb(27 30 34 / 88%);
   --glass-line: rgb(255 255 255 / 14%);
+  /* The words on glass, in the device's own typeface: on an iPhone, Apple's */
+  --glass-words: system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --glass-ease: cubic-bezier(0.3, 1.25, 0.5, 1);
 }
 
@@ -147,17 +149,22 @@
 .lg-button.lg-button,
 .glass-link > a {
   gap: 8px;
-  height: 52px;
-  padding: 0 20px;
-  border-radius: 26px;
-  font-size: 15px;
+  height: 48px;
+  padding: 0 18px;
+  border-radius: 24px;
+  font-size: 16px;
   line-height: 1.2;
+}
+
+.lg-button.lg-button[data-icon="only"] {
+  width: 48px;
+  padding: 0;
 }
 
 .glass-link {
   display: inline-flex;
   flex: none;
-  border-radius: 26px;
+  border-radius: 24px;
 }
 
 .glass-link > a {
@@ -174,8 +181,59 @@
   background-color: rgb(241 243 245 / 92%);
 }
 
+/*
+ * As Apple's is over a dark picture: nearly clear, with what is behind it bent far in from
+ * a fine bright rim, and not a grey plate. A light of its own keeps it seen over black.
+ */
+:is(.lg-button, .lg-tab-bar, .glass-link, .corner) {
+  --lg-field-glass: rgb(255 255 255 / 7%);
+  --lg-field-glass-active: rgb(255 255 255 / 16%);
+  --lg-field-saturate: 1.8;
+  --lg-field-gain: 1.2;
+  --lg-field-shine: 0.6;
+  --lg-field-outline: rgb(255 255 255 / 26%);
+  --lg-glass: var(--lg-field-glass);
+  --lg-glass-active: var(--lg-field-glass-active);
+  --lg-saturate: var(--lg-field-saturate);
+  --lg-gain: var(--lg-field-gain);
+  --lg-rim-shine: var(--lg-field-shine);
+  --lg-rim-lit: along;
+  --lg-blur: 2px;
+  --lg-glass-bend: 3;
+  --lg-glass-depth: 0.62;
+  --lg-tab-bend: 0.32;
+
+  font-family: var(--glass-words);
+  font-weight: 510;
+}
+
+:is(.lg-button, .lg-tab-bar-glass, .glass-link, .corner).lg-glass[data-rim] {
+  box-shadow:
+    0 0 0 0.5px var(--lg-field-outline),
+    0 8px 28px rgb(0 0 0 / 28%);
+}
+
+/* Under the pictures of the tabs, as in a phone's own apps */
+.lg-tab-bar[data-icons] {
+  --lg-tab-width: min(84px, (100vw - 32px) / 5);
+  --lg-tab-height: 54px;
+  --lg-tab-selected: var(--bright);
+}
+
+.lg-tab-bar[data-icons] :is(.lg-tab, .lg-tab-copy) {
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 590;
+  line-height: 1.2;
+}
+
+.lg-tab-icon > .icon {
+  width: 25px;
+  height: 25px;
+}
+
 .lg-tab-bar {
-  --lg-muted: #d5d9dd;
+  --lg-muted: var(--bright);
   /* The chosen one is lit, where Glisse would darken it: the hangar is dark enough */
   --lg-tab-well: transparent;
   --lg-tab-selection: var(--glass-lens);

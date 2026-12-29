@@ -79,7 +79,7 @@ const Back: FC<{ route: Route }> = ({ route }) => {
   return (
     way && (
       <Button className="back" icon={BACK_ICON} onClick={goBack}>
-        Back<span className="spoken"> to {way.name}</span>
+        <span className="spoken">Back to {way.name}</span>
       </Button>
     )
   );

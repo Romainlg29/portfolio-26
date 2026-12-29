@@ -136,16 +136,17 @@
   left: max(12px, env(safe-area-inset-left));
 }
 
+/* Round, as it says where it leads by its arrow alone */
 .back.lg-button {
-  gap: 4px;
-  padding: 0 20px 0 12px;
+  width: 48px;
+  padding: 0 3px 0 0;
 }
 
 .corner {
   right: max(12px, env(safe-area-inset-right));
   display: flex;
-  padding: 4px;
-  border-radius: 26px;
+  padding: 2px;
+  border-radius: 24px;
 }
 
 .corner-key {
@@ -161,7 +162,7 @@
   color: var(--bright);
   background: none;
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
@@ -206,25 +207,4 @@
   left: 0;
   width: max-content;
   margin: 0 auto;
-}
-
-.lg-tab-bar.jet-sides {
-  --lg-tab-width: min(104px, (100vw - 32px) / 5);
-  --lg-tab-height: 44px;
-}
-
-@media (max-width: 480px) {
-  .jet-sides :is(.lg-tab, .lg-tab-copy) {
-    font-size: 12px;
-    line-height: 1.15;
-    text-align: center;
-  }
-}
-
-@media (max-width: 360px) {
-  .back.lg-button {
-    width: 52px;
-    padding: 0 3px 0 0;
-    font-size: 0;
-  }
 }
