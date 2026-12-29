@@ -95,9 +95,9 @@ describe("what the menu says of it", () => {
 
       return readDayDebrief({} as Dogfight, []);
     };
-    const mine = { callsign: "Cobalt Tempest 35", seconds: 36.6 };
+    const mine = { callsign: "Cobalt Tempest 35", seconds: 50 };
 
-    expect(read(null)?.hero).toEqual({ picture: "won", text: "0:36.6" });
+    expect(read(null)?.hero).toEqual({ picture: "won", text: "0:50.0" });
     expect(read(null)?.lines).toEqual([
       "Your best of the day. 1 day in a row.",
     ]);

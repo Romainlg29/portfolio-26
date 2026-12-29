@@ -84,8 +84,16 @@ const pageKeys = (dogfight: Dogfight): readonly LiveKey[] => {
   const { isOn, toggle } = useSound.getState();
   const isFull = isFullscreen();
   const { pilot, stage } = useDogfight.getState();
+  const { isGunAidOn } = useControls.getState();
 
   return [
+    {
+      id: "gunAid",
+      name: isGunAidOn ? "Gun aid on" : "Gun aid off",
+      spoken: `Aiming help for the gun, ${isGunAidOn ? "on" : "off"}`,
+      isOn: isGunAidOn,
+      press: () => useControls.setState({ isGunAidOn: !isGunAidOn }),
+    },
     ...(canSound()
       ? [
           {

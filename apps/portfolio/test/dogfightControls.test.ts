@@ -157,6 +157,7 @@ describe("the kept controls", () => {
       isLookUpInverted: true,
       isLookAsideInverted: false,
       isVibrationOn: null,
+      isGunAidOn: true,
     });
   });
 
