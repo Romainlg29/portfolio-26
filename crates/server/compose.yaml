@@ -8,6 +8,8 @@ services:
     restart: unless-stopped
     environment:
       ALLOWED_ORIGINS: https://romain-legall.fr,https://www.romain-legall.fr
+      # Turns accounts on. Passkeys are bound to it for good
+      # ACCOUNTS_DOMAIN: romain-legall.fr
       # Other guns and missiles: only what is to change, as ../README.md lists it
       # ARMS: '{ "shortRange": { "mostLoadFactor": 60 }, "gun": { "damage": 20 } }'
       # Another model for the AI bot than the one built in: a file in the volume

@@ -179,6 +179,8 @@ pub enum Refusal {
     TooMany,
     /// The same pilot has come in elsewhere. This line is closed
     TakenOver,
+    /// The account was signed out everywhere, or deleted. This line is closed
+    SignedOut,
     /// Something is wrong here, not there
     Unavailable,
 }

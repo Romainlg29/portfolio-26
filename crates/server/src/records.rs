@@ -2,6 +2,7 @@
 //! token only its hash is kept, and nothing else tells who somebody is.
 use crate::callsign;
 use crate::look::Look;
+use crate::migrations::{self, MigrationError};
 use crate::protocol::Frequency;
 use crate::rating::{Rating, Score};
 use combat::fight::Ending;
@@ -10,93 +11,15 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub type PilotId = i64;
 
-const TABLES: &str = "
-    CREATE TABLE IF NOT EXISTS pilots (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        token_hash TEXT NOT NULL UNIQUE,
-        callsign TEXT NOT NULL UNIQUE,
-        rating REAL NOT NULL,
-        deviation REAL NOT NULL,
-        volatility REAL NOT NULL,
-        wins INTEGER NOT NULL DEFAULT 0,
-        draws INTEGER NOT NULL DEFAULT 0,
-        losses INTEGER NOT NULL DEFAULT 0,
-        fought_at INTEGER,
-        seen_at INTEGER NOT NULL
-    ) STRICT;
-    CREATE TABLE IF NOT EXISTS fights (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        one INTEGER NOT NULL REFERENCES pilots (id) ON DELETE CASCADE,
-        two INTEGER NOT NULL REFERENCES pilots (id) ON DELETE CASCADE,
-        -- How it went for the first of the two
-        score TEXT NOT NULL,
-        ending TEXT NOT NULL,
-        seconds INTEGER NOT NULL,
-        one_change REAL NOT NULL,
-        two_change REAL NOT NULL,
-        ended_at INTEGER NOT NULL
-    ) STRICT;
-    CREATE TABLE IF NOT EXISTS subscribers (
-        -- Where the push service of their browser takes a notice for them
-        endpoint TEXT PRIMARY KEY,
-        pilot INTEGER REFERENCES pilots (id) ON DELETE SET NULL,
-        told_at INTEGER NOT NULL DEFAULT 0,
-        frequency TEXT NOT NULL DEFAULT 'hourly'
-    ) STRICT;
-    -- Signs the notices. Browsers take them from this one only
-    CREATE TABLE IF NOT EXISTS push_key (
-        id INTEGER PRIMARY KEY CHECK (id = 1),
-        pkcs8 BLOB NOT NULL
-    ) STRICT;
-    CREATE TABLE IF NOT EXISTS flights (
-        -- Also the name of the file with its recording
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        mode TEXT NOT NULL,
-        -- None for a bot, and for a pilot who has been forgotten
-        one INTEGER REFERENCES pilots (id) ON DELETE SET NULL,
-        two INTEGER REFERENCES pilots (id) ON DELETE SET NULL,
-        one_callsign TEXT NOT NULL,
-        two_callsign TEXT NOT NULL,
-        -- How it went for the first of the two
-        score TEXT NOT NULL,
-        -- None for a fight that was cut short
-        ending TEXT,
-        seconds INTEGER NOT NULL,
-        bytes INTEGER NOT NULL,
-        is_uploaded INTEGER NOT NULL,
-        ended_at INTEGER NOT NULL
-    ) STRICT;
-    -- Everybody in a flight of many. One between two has both in its own row
-    CREATE TABLE IF NOT EXISTS fliers (
-        flight INTEGER NOT NULL REFERENCES flights (id) ON DELETE CASCADE,
-        -- The number of their side, from 0
-        place INTEGER NOT NULL,
-        pilot INTEGER REFERENCES pilots (id) ON DELETE SET NULL,
-        callsign TEXT NOT NULL,
-        score TEXT NOT NULL,
-        ending TEXT,
-        PRIMARY KEY (flight, place)
-    ) STRICT;
-    -- The best of each pilot in the task of a day, whose days count from 1970
-    CREATE TABLE IF NOT EXISTS dailies (
-        day INTEGER NOT NULL,
-        pilot INTEGER NOT NULL REFERENCES pilots (id) ON DELETE CASCADE,
-        seconds REAL NOT NULL,
-        flown_at INTEGER NOT NULL,
-        PRIMARY KEY (day, pilot)
-    ) STRICT;
-    CREATE INDEX IF NOT EXISTS pilots_by_standing ON pilots (rating - 2 * deviation) WHERE fought_at IS NOT NULL;
-    CREATE INDEX IF NOT EXISTS fights_of_one ON fights (one, id);
-    CREATE INDEX IF NOT EXISTS fights_of_two ON fights (two, id);
-    CREATE INDEX IF NOT EXISTS flights_of_one ON flights (one, id);
-    CREATE INDEX IF NOT EXISTS flights_of_two ON flights (two, id);
-    CREATE INDEX IF NOT EXISTS fliers_of_pilot ON fliers (pilot, flight);
-    CREATE INDEX IF NOT EXISTS uploaded_flights ON flights (bytes) WHERE is_uploaded = 1;
-";
+/// What the server keeps is in this file of its folder.
+pub const FILE: &str = "portfolio.db";
+/// And was in this one before it had a general name.
+const EARLIER_FILE: &str = "pilots.db";
+
 const PILOT: &str = "id, callsign, rating, deviation, volatility, wins, draws, losses, fought_at";
 /// Pages of 4 KB the file may ever have: 256 MB.
 const LARGEST: u32 = 64 * 1024;
@@ -106,6 +29,12 @@ const KEPT_WITHOUT_A_FIGHT: i64 = 30;
 const KEPT_AT_ALL: i64 = 365;
 /// How often another callsign is drawn when somebody has the first.
 const MOST_DRAWS: u32 = 20;
+/// For another process that writes to the file.
+const PATIENCE: Duration = Duration::from_secs(5);
+/// Where the copy of each day is, in the folder of the file.
+const COPIES: &str = "copies";
+/// Of those from before a step.
+const OLDEST_COPY: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 const RECENT_FIGHTS: u32 = 10;
 const MOST_SUBSCRIBERS: u32 = 5000;
 
@@ -199,6 +128,8 @@ pub struct RankedResult {
 #[derive(Clone)]
 pub struct Records {
     connection: Arc<Mutex<Connection>>,
+    /// None in memory
+    path: Option<Arc<Path>>,
     /// The folder with the recordings of flights
     flights: Arc<Path>,
 }
@@ -207,7 +138,7 @@ pub fn unix_seconds() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs() as i64)
 }
 
-fn hash(token: &str) -> String {
+pub fn hash(token: &str) -> String {
     Sha256::digest(token).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
@@ -233,10 +164,16 @@ impl Records {
         let folder = path.parent().unwrap_or(Path::new(""));
         std::fs::create_dir_all(folder)?;
 
+        migrations::take_over(&folder.join(EARLIER_FILE), path)?;
+
         let connection = Connection::open(path)?;
         connection.pragma_update(None, "journal_mode", "WAL")?;
+        // `combat rename-account` writes to it from beside the server
+        connection.busy_timeout(PATIENCE)?;
 
-        Ok(Self::prepare(connection, &folder.join("flights"))?)
+        let records = Self::prepare(connection, &folder.join("flights"), Some(folder))?;
+
+        Ok(Self { path: Some(path.into()), ..records })
     }
 
     /// Its flights still go to a folder, which is only there once the first is kept.
@@ -244,18 +181,42 @@ impl Records {
     pub fn in_memory() -> Self {
         let flights = std::env::temp_dir().join(format!("portfolio-flights-{:032x}", rand::random::<u128>()));
 
-        Self::prepare(Connection::open_in_memory().unwrap(), &flights).unwrap()
+        Self::prepare(Connection::open_in_memory().unwrap(), &flights, None).unwrap()
     }
 
-    fn prepare(connection: Connection, flights: &Path) -> Result<Self> {
+    /// `copies` is the folder for a copy of the file from before it is changed.
+    fn prepare(
+        mut connection: Connection,
+        flights: &Path,
+        copies: Option<&Path>,
+    ) -> std::result::Result<Self, MigrationError> {
         connection.query_row(&format!("PRAGMA max_page_count = {LARGEST}"), [], |_| Ok(()))?;
-        connection.pragma_update(None, "foreign_keys", true)?;
         // Nothing but its own folder may be written to
         connection.pragma_update(None, "temp_store", "MEMORY")?;
-        connection.execute_batch(TABLES)?;
-        add_columns(&connection)?;
+        migrations::run(&mut connection, copies)?;
+        connection.pragma_update(None, "foreign_keys", true)?;
 
-        Ok(Self { connection: Arc::new(Mutex::new(connection)), flights: flights.into() })
+        Ok(Self { connection: Arc::new(Mutex::new(connection)), path: None, flights: flights.into() })
+    }
+
+    /// Writes a copy that is whole, in place of the one of the day before. A backup of the
+    /// folder may catch the file itself halfway through a change.
+    pub async fn keep_copy(&self) -> std::result::Result<(), MigrationError> {
+        let Some(path) = self.path.clone() else { return Ok(()) };
+
+        let copying = tokio::task::spawn_blocking(move || {
+            let folder = path.with_file_name(COPIES);
+            std::fs::create_dir_all(&folder)?;
+            migrations::forget_copies(path.parent().unwrap_or(Path::new("")), OLDEST_COPY)?;
+            // On a line of its own, so that nobody waits for it
+            let connection = Connection::open(&path)?;
+            connection.busy_timeout(PATIENCE)?;
+            connection.pragma_update(None, "temp_store", "MEMORY")?;
+
+            migrations::copy(&connection, &folder.join(FILE))
+        });
+
+        copying.await.expect("no copy panics")
     }
 
     pub fn flights(&self) -> &Path {
@@ -293,27 +254,18 @@ impl Records {
     pub async fn enlist(&self) -> Result<(Pilot, String)> {
         let token = format!("{:032x}", rand::random::<u128>());
         let token_hash = hash(&token);
-        let pilot = self
-            .ask(move |connection| {
-                let Rating { rating, deviation, volatility } = Rating::default();
-                let order = format!(
-                    "INSERT INTO pilots (token_hash, callsign, rating, deviation, volatility, seen_at)
-                    VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING {PILOT}"
-                );
-
-                with_free_callsign(|callsign| {
-                    let values = params![token_hash, callsign, rating, deviation, volatility, unix_seconds()];
-                    connection.query_row(&order, values, Pilot::read)
-                })
-            })
-            .await?;
+        let pilot = self.ask(move |connection| insert_pilot(connection, &token_hash)).await?;
 
         Ok((pilot, token))
     }
 
-    /// Draws another callsign.
+    /// Draws another callsign, but for whoever has an account: theirs is their username.
     pub async fn rename(&self, id: PilotId) -> Result<Pilot> {
         self.ask(move |connection| {
+            if connection.prepare_cached("SELECT 1 FROM accounts WHERE pilot = ?1")?.exists([id])? {
+                return read_pilot(connection, id);
+            }
+
             let order = format!("UPDATE pilots SET callsign = ?2 WHERE id = ?1 RETURNING {PILOT}");
             with_free_callsign(|callsign| connection.query_row(&order, params![id, callsign], Pilot::read))
         })
@@ -433,12 +385,14 @@ impl Records {
         .await
     }
 
+    /// Accounts are kept for longer: see `forget_accounts`.
     pub async fn forget_old(&self) -> Result<usize> {
         self.ask(|connection| {
             let now = unix_seconds();
 
             connection.execute(
-                "DELETE FROM pilots WHERE seen_at < ?1 OR (fought_at IS NULL AND seen_at < ?2)",
+                "DELETE FROM pilots WHERE (seen_at < ?1 OR (fought_at IS NULL AND seen_at < ?2))
+                AND id NOT IN (SELECT pilot FROM accounts)",
                 [now - KEPT_AT_ALL * SECONDS_A_DAY, now - KEPT_WITHOUT_A_FIGHT * SECONDS_A_DAY],
             )
         })
@@ -446,23 +400,18 @@ impl Records {
     }
 }
 
-/// What a file from before has not. Each goes to a table that `TABLES` has made.
-const ADDED: [(&str, &str, &str); 2] = [
-    ("subscribers", "frequency", "TEXT NOT NULL DEFAULT 'hourly'"),
-    // Of all jets by the numbers of their sides, with commas between them
-    ("flights", "paints", "TEXT NOT NULL DEFAULT ''"),
-];
+/// With a callsign that is drawn for them.
+pub fn insert_pilot(connection: &Connection, token_hash: &str) -> rusqlite::Result<Pilot> {
+    let Rating { rating, deviation, volatility } = Rating::default();
+    let order = format!(
+        "INSERT INTO pilots (token_hash, callsign, rating, deviation, volatility, seen_at)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING {PILOT}"
+    );
 
-fn add_columns(connection: &Connection) -> rusqlite::Result<()> {
-    for (table, column, kind) in ADDED {
-        let question = "SELECT count(*) FROM pragma_table_info(?1) WHERE name = ?2";
-
-        if connection.query_row(question, [table, column], |row| row.get::<_, u32>(0))? == 0 {
-            connection.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {kind}"))?;
-        }
-    }
-
-    Ok(())
+    with_free_callsign(|callsign| {
+        let values = params![token_hash, callsign, rating, deviation, volatility, unix_seconds()];
+        connection.query_row(&order, values, Pilot::read)
+    })
 }
 
 fn read_pilot(connection: &Connection, id: PilotId) -> rusqlite::Result<Pilot> {
@@ -623,41 +572,10 @@ mod tests {
         }
     }
 
-    #[test]
-    fn opens_a_file_from_before_one_could_choose() {
-        let connection = Connection::open_in_memory().unwrap();
-        connection
-            .execute_batch(
-                "CREATE TABLE subscribers (endpoint TEXT PRIMARY KEY, pilot INTEGER, told_at INTEGER NOT NULL
-                DEFAULT 0) STRICT; INSERT INTO subscribers (endpoint) VALUES ('one')",
-            )
-            .unwrap();
-        let records = Records::prepare(connection, Path::new("nowhere")).unwrap();
-        let question = "SELECT frequency FROM subscribers";
-        let kept: String = records.connection().query_row(question, [], |row| row.get(0)).unwrap();
-        assert_eq!(kept, "hourly");
-    }
-
-    #[test]
-    fn opens_a_file_from_before_flights_had_paints() {
-        let connection = Connection::open_in_memory().unwrap();
-        connection.execute_batch(TABLES).unwrap();
-        connection
-            .execute_batch(
-                "INSERT INTO flights (mode, one_callsign, two_callsign, score, seconds, bytes, is_uploaded, ended_at)
-                VALUES ('ranked', 'Lynx', 'Heron', 'won', 60, 5, 0, 0)",
-            )
-            .unwrap();
-        let records = Records::prepare(connection, Path::new("nowhere")).unwrap();
-        let question = "SELECT paints FROM flights";
-        let kept: String = records.connection().query_row(question, [], |row| row.get(0)).unwrap();
-        assert_eq!(kept, "");
-    }
-
     #[tokio::test]
     async fn outlives_a_restart_and_forgets_who_never_came_back() {
         let folder = std::env::temp_dir().join(format!("portfolio-records-{}", std::process::id()));
-        let path = folder.join("pilots.db");
+        let path = folder.join(FILE);
         let (_, token) = Records::open(&path).unwrap().enlist().await.unwrap();
 
         let records = Records::open(&path).unwrap();
