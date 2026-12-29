@@ -130,7 +130,7 @@ and each missile that hits nothing costs a little, so that they are not thrown a
 Beyond 12 km the network does not choose. The habits of the scripted bots fly there
 (`bot/beyond.rs`), as PPO never learned to shake off a missile that it cannot see. `tune`
 searches those habits by the cross-entropy method: it tries 40 sets of them, keeps the best
-eight, draws the next 40 around those, and so on. What it prints goes into `Skill::Ai` in
+eight, draws the next 40 around those, and so on. What it prints goes into `Habits::TUNED` in
 `beyond.rs`.
 
 Some of what the network chooses is still gated by reflexes: the wait between two launches, how
@@ -148,6 +148,6 @@ model of that moment in `checkpoints/`, to show later how it got better.
 ## When to train again
 
 A model says which observations and choices it was made for (`INTERFACE` in `network.rs`).
-Raise that number when either changes: an older model is then left alone, and the AI bot flies
-as the ace does until you train a new one. A change of the flight or the weapons does not stop
+Raise that number when either changes: an older model is then left alone, and the bots fly
+by their scripts until you train a new one. A change of the flight or the weapons does not stop
 a model from flying, but it may fly worse. `eval` tells.
