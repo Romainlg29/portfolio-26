@@ -14,12 +14,12 @@ import { refresh, useAccount } from "@/account/useAccount";
 import type { Dogfight } from "../../combat/Dogfight";
 import {
   type BoardContext,
-  type LiveGroup,
   type LiveKey,
   type LivePage,
   partOf,
   type ReadPage,
 } from "../liveBoard";
+import { settingCards } from "../settingCards";
 import { openPage } from "../useBoard";
 import {
   openField,
@@ -84,7 +84,7 @@ const readShownCode = (code: string): LivePage => ({
   title: "Sign in with a code",
   hero: { picture: "headset", text: spaced(code, 4) },
   lines: [
-    "Where you are signed in, on the same Wi-Fi: Account, Sign in a headset. It is good for five minutes.",
+    "Where you are signed in, on the same Wi-Fi: Account, Headset. It is good for five minutes.",
   ],
   back: { id: "back", name: "Back", press: hideCode },
   groups: [],
@@ -114,19 +114,10 @@ const readGuest = (name: string): LivePage => {
   };
 };
 
-const cards = (
-  keys: readonly LiveKey[],
-  { isCompact, isSideways }: BoardContext,
-): LiveGroup => ({
-  columns: isCompact && !isSideways ? 2 : Math.min(keys.length, 3),
-  isSmall: true,
-  keys,
-});
-
 const CODE_KEY: LiveKey = {
   id: "show-code",
   name: "Show a code",
-  picture: "headset",
+  picture: "visor",
   note: "For a headset",
   press: showCode,
 };
@@ -141,14 +132,14 @@ const readWelcome = (context: BoardContext): LivePage => {
           {
             id: "sign-in",
             name: "Sign in",
-            picture: "shield",
+            picture: "passkey",
             note: "With a passkey",
             press: signIn,
           },
           {
             id: "create",
             name: "New account",
-            picture: "callsign",
+            picture: "newPilot",
             note: "No password, no email",
             press: () => openField("create"),
           },
@@ -162,7 +153,7 @@ const readWelcome = (context: BoardContext): LivePage => {
       : ["Keeps your rating, stars, paints and settings in every browser."],
     ...readWord(),
     tabs: keys.includes(CODE_KEY) && keys.length > 1 ? [LOST_KEY] : [],
-    groups: [cards(keys, context)],
+    groups: [settingCards(keys, context)],
   };
 };
 
@@ -175,8 +166,8 @@ const LOST_KEY: LiveKey = {
 const LEAVE_KEY: LiveKey = {
   id: "sign-out",
   name: "Sign out",
-  picture: "leave",
-  note: "In this browser",
+  picture: "signOut",
+  note: "This browser",
   press: signOut,
 };
 
@@ -186,7 +177,7 @@ const everywhereKeys = (sessions: number): readonly LiveKey[] =>
         {
           id: "sign-out-everywhere",
           name: "Sign out all",
-          picture: "people",
+          picture: "signOutAll",
           note: `All ${sessions} browsers`,
           press: signOutEverywhere,
         },
@@ -200,22 +191,24 @@ const ownerKeys = ({
 }: Overview): readonly LiveKey[] => [
   {
     id: "let-in-headset",
-    name: "Sign in a headset",
-    picture: "headset",
-    note: "By its code",
+    name: "Headset",
+    spoken: "Sign in a headset by its code",
+    picture: "visor",
+    note: "Sign it in",
     press: () => openField("letIn"),
   },
   {
     id: "add-passkey",
-    name: "Add a passkey",
-    picture: "shield",
-    note: `${passkeys.length} so far`,
+    name: "Passkeys",
+    spoken: `Add a passkey to the ${passkeys.length} there are`,
+    picture: "morePasskeys",
+    note: `Add to ${passkeys.length}`,
     press: addPasskey,
   },
   {
     id: "new-codes",
     name: "New codes",
-    picture: "reset",
+    picture: "codes",
     note: `${recoveryCodes} left`,
     spoken: `Get new recovery codes in place of the ${recoveryCodes} that are left`,
     press: renewCodes,
@@ -223,7 +216,7 @@ const ownerKeys = ({
   {
     id: "new-name",
     name: "Username",
-    picture: "callsign",
+    picture: "nameTag",
     note: "Change it",
     press: () => openField("rename"),
   },
@@ -235,7 +228,9 @@ const readOwned = (overview: Overview, context: BoardContext): LivePage => ({
   title: overview.username,
   ...readWord(),
   // What needs a passkey is not for a headset
-  groups: [cards(context.isWorn ? [LEAVE_KEY] : ownerKeys(overview), context)],
+  groups: [
+    settingCards(context.isWorn ? [LEAVE_KEY] : ownerKeys(overview), context),
+  ],
 });
 
 /** The same and more as a page of its own, for whom this one does not work. */

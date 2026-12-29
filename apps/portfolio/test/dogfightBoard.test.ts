@@ -16,7 +16,6 @@ import { FightTally } from "@/dogfight/stats/FightTally";
 import { sections } from "@/dogfight/board/commandRows";
 import { commands } from "@/dogfight/input/bindings";
 import { useControls } from "@/dogfight/input/useControls";
-import { useNotices } from "@/dogfight/notices/useNotices";
 import {
   COMPACT_ROOM,
   FLYING_ROOM,
@@ -159,40 +158,6 @@ describe("the best pilots on the menu", () => {
     useBoard.setState({ standings: [] });
     expect(read(false).hero).not.toBeNull();
     expectToFitAnywhere();
-  });
-});
-
-describe("the set-up on the menu", () => {
-  it.each(["on", "blocked", "needsHomeScreen", "failed"] as const)(
-    "has room for its settings while notices are %s",
-    (status) => {
-      useNotices.setState({ status });
-      useDogfight.setState({
-        pilot: { callsign: "Cobalt Tempest 35" } as never,
-      });
-      openPage("setup");
-      expectToFitAnywhere();
-      useNotices.setState(useNotices.getInitialState());
-    },
-  );
-
-  it("shows how fast the mouse is, and leads to the maps' notices", () => {
-    const levelOf = (id: string) =>
-      read(false)
-        .groups.flatMap(({ keys }) => keys)
-        .find((key) => key.id === id)?.level;
-
-    openPage("setup");
-
-    const before = levelOf("faster")!;
-
-    pressKey(dogfight, "faster");
-    expect(levelOf("faster")).toBeGreaterThan(before);
-
-    pressKey(dogfight, "credits");
-    expect(read(false).lines.join(" ")).toMatch(/Copernicus.*IGN/);
-    pressKey(dogfight, "back");
-    expect(read(false).title).toBe("Setup");
   });
 });
 

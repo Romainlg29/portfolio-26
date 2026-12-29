@@ -23,6 +23,9 @@ export type BoardPage =
   | "credits"
   | "pause";
 
+/** What the set-up is parted into. That of the view is the seat in a headset. */
+export type SetupPart = "general" | "sound" | "view";
+
 /** What is typed on the page of the account. */
 export type AccountField = "create" | "rename" | "recover" | "letIn";
 
@@ -53,6 +56,8 @@ type BoardState = {
   terms: RoomTerms;
   /** Which kind of controls is shown */
   section: Section;
+  /** And which part of the set-up */
+  setup: SetupPart;
   rebinding: Rebinding | null;
   /** What the last change did */
   note: string;
@@ -84,6 +89,7 @@ export const useBoard = create<BoardState>()(() => ({
     skill: "veteran",
   },
   section: "flying",
+  setup: "general",
   rebinding: null,
   note: "",
   list: { flights: null, isPartial: false },
@@ -101,6 +107,7 @@ export const openPage = (page: BoardPage): void => {
     code: "",
     field: null,
     section: "flying",
+    setup: "general",
     rebinding: null,
     note: "",
     isSharing: false,

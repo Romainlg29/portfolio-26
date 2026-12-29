@@ -181,3 +181,34 @@ export const hills = (painter: Painter): void => {
     path.lineTo(80, 45);
   });
 };
+
+type Arrow = Place & { angle: number };
+
+/** A stout one, to the right until it is turned by `angle`. */
+export const arrow = (painter: Painter, { x, y, angle }: Arrow): void => {
+  const { context } = painter;
+
+  context.save();
+  context.translate(x, y);
+  context.rotate(angle);
+  area(painter, "bright", (path) => {
+    path.moveTo(26, 0);
+    path.lineTo(0, -20);
+    path.lineTo(0, -7);
+    path.lineTo(-24, -7);
+    path.lineTo(-24, 7);
+    path.lineTo(0, 7);
+    path.lineTo(0, 20);
+  });
+  context.restore();
+};
+
+/** Somebody from the front, down to the shoulders. */
+export const bust = (painter: Painter, x: number): void => {
+  area(painter, "body", (path) => path.arc(x, -15, 15, 0, Math.PI * 2));
+  area(painter, "body", (path) => {
+    path.moveTo(x - 27, 30);
+    path.quadraticCurveTo(x - 27, 5, x, 5);
+    path.quadraticCurveTo(x + 27, 5, x + 27, 30);
+  });
+};

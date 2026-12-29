@@ -64,7 +64,7 @@ const readPage = (): WornPage => {
         text: `${link.slice(0, 4)}-${link.slice(4)}`,
       },
       lines: [
-        "On your phone or computer, on the same Wi-Fi: Account, Sign in a headset. It is good for five minutes.",
+        "On your phone or computer, on the same Wi-Fi: Account, Headset. It is good for five minutes.",
       ],
       groups: [],
     };
@@ -76,8 +76,8 @@ const readPage = (): WornPage => {
       groups: withKey({
         id: SIGN_OUT,
         name: "Sign out",
-        picture: "leave",
-        note: "In this browser",
+        picture: "signOut",
+        note: "This browser",
       }),
     };
   }
@@ -105,7 +105,7 @@ const readPage = (): WornPage => {
     groups: withKey({
       id: SHOW_CODE,
       name: "Show a code",
-      picture: "headset",
+      picture: "visor",
       note: "To type where you are signed in",
     }),
   };

@@ -1,7 +1,8 @@
+import { canPoint } from "./canPoint";
+
 /** Whether there is a mouse, and a browser that gives it to a page. */
 export const canTakeMouse = (): boolean =>
-  "requestPointerLock" in Element.prototype &&
-  matchMedia("(any-pointer: fine)").matches;
+  "requestPointerLock" in Element.prototype && canPoint();
 
 /** An iPhone takes no mouse, and has no such element at all. */
 export const isMouseTaken = (): boolean => Boolean(document.pointerLockElement);
