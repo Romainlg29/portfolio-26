@@ -18,6 +18,7 @@ import { Headset } from "@/headset/Headset";
 import { AircraftConsole, EngineCamera, Jet } from "@/jet";
 import { Ears } from "@/sound/Ears";
 import { FirstPicture, type OnReady } from "./FirstPicture";
+import { MirrorFeed } from "./MirrorFeed";
 import { VisitStats } from "./VisitStats";
 import { WarmUp } from "./WarmUp";
 
@@ -27,6 +28,7 @@ export const Scene: FC<{ onReady: OnReady }> = ({ onReady }) => (
     <StationCamera screenOf={useScreenOf()} />
     <DeckRests />
     <DeckLights />
+    <MirrorFeed />
     <Suspense fallback={null}>
       <Hangar>
         <Jet />

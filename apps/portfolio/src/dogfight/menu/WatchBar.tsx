@@ -1,3 +1,4 @@
+import { Button } from "glisse";
 import { type FC, useCallback } from "react";
 import { usePress } from "@/shell/usePress";
 import type { Dogfight } from "../combat/Dogfight";
@@ -23,20 +24,15 @@ const Keys: FC<BarProps> = ({ dogfight }) => {
 
   return (
     <div className="watch-bar" role="group" aria-label="Watching live">
-      <button type="button" className="key glass glass-key" {...nextJet}>
+      <Button className="key" {...nextJet}>
         Next jet
-      </button>
-      <button
-        type="button"
-        className="key glass glass-key"
-        title={title}
-        {...nextCamera}
-      >
+      </Button>
+      <Button className="key" title={title} {...nextCamera}>
         Camera: {name}
-      </button>
-      <button type="button" className="key glass glass-key" {...leave}>
+      </Button>
+      <Button className="key" {...leave}>
         {isApart ? "Stop watching" : "Leave"}
-      </button>
+      </Button>
     </div>
   );
 };

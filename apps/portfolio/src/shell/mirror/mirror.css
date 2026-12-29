@@ -1,0 +1,19 @@
+/* Higher than the glass by what it grows and follows a finger */
+#hangar .mirror-strip {
+  position: fixed;
+  right: 0;
+  left: 0;
+  width: 100%;
+  height: calc(env(safe-area-inset-top) + 104px);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+#hangar .mirror-strip[data-place="top"] {
+  top: 0;
+}
+
+#hangar .mirror-strip[data-place="bottom"] {
+  bottom: 0;
+  height: calc(env(safe-area-inset-bottom) + 104px);
+}

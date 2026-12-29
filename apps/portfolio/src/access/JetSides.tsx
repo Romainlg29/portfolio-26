@@ -1,33 +1,24 @@
-import { type FC, useCallback } from "react";
+import { TabBar } from "glisse";
+import type { FC } from "react";
 import { type JetSide, useJetSide } from "@/camera/jetSide";
-import { bendGlass } from "@/shell/bendGlass";
 import { JET_SIDES } from "./jetTurns";
 
-const SideKey: FC<{ side: JetSide; label: string }> = ({ side, label }) => {
-  const isCurrent = useJetSide((state) => state.side === side);
-  const press = useCallback(() => useJetSide.getState().lookAt(side), [side]);
+const TABS = JET_SIDES.map(({ side, label }) => ({ value: side, label }));
+
+const lookAt = (side: string): void =>
+  useJetSide.getState().lookAt(side as JetSide);
+
+/** The sides of the jet, always seen beside it: a press or a drag goes to one. */
+export const JetSides: FC = () => {
+  const side = useJetSide((state) => state.side);
 
   return (
-    <button
-      type="button"
-      aria-current={isCurrent ? "true" : undefined}
-      onClick={press}
-    >
-      {label}
-    </button>
+    <TabBar
+      className="jet-sides"
+      aria-label="Sides of the jet"
+      items={TABS}
+      value={side}
+      onValueChange={lookAt}
+    />
   );
 };
-
-/** The sides of the jet, always seen beside it: a press goes to one. */
-export const JetSides: FC = () => (
-  <div
-    ref={bendGlass}
-    className="jet-sides glass glass-tabs"
-    role="group"
-    aria-label="Sides of the jet"
-  >
-    {JET_SIDES.map(({ side, label }) => (
-      <SideKey key={side} side={side} label={label} />
-    ))}
-  </div>
-);
