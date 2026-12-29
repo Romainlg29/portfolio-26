@@ -4,6 +4,7 @@ import {
   Object3D,
   PerspectiveCamera,
   Quaternion,
+  Ray,
   Vector3,
 } from "three";
 import { afterEach, describe, expect, it } from "vitest";
@@ -18,6 +19,7 @@ const DEGREE = Math.PI / 180;
 /** Each control stands up from its hinge, which turns about x. */
 const LEVER_METERS = 0.02;
 const NOWHERE = new Vector3(0, 0, 5);
+const DOWN = new Vector3(0, -1, 0);
 
 type Row = { id: ControlId; x: number; limits: [number, number]; at?: number };
 
@@ -64,8 +66,16 @@ const sitDown = (): Object3D => {
   return jet;
 };
 
-/** A hand in the jet's own frame. */
-const handAt = (jet: Object3D, place: Vector3, twistRadians = 0): Pincer => ({
+/** A hand in the jet's own frame, whose finger points down at the panel. */
+const handAt = (
+  jet: Object3D,
+  place: Vector3,
+  twistRadians = 0,
+  palm = NOWHERE,
+): Pincer => ({
+  side: "right",
+  finger: new Ray(place.clone(), DOWN.clone()).applyMatrix4(jet.matrixWorld),
+  palm: jet.localToWorld(palm.clone()),
   pinch: jet.localToWorld(place.clone()),
   turn: jet
     .getWorldQuaternion(new Quaternion())
@@ -106,7 +116,7 @@ describe("a hand that takes a switch", () => {
     const grip = new ControlGrip();
 
     putOn("battery", false);
-    grip.seek(handAt(jet, endAt(0, 25)), NOWHERE);
+    grip.seek(handAt(jet, endAt(0, 25)));
     expect(grip.control?.id).toBe("battery");
     expect(grip.take("grip", handAt(jet, endAt(0, 25)))).toBe(true);
 
@@ -130,7 +140,7 @@ describe("a hand that takes a switch", () => {
     const grip = new ControlGrip();
 
     putOn("battery", false);
-    grip.seek(handAt(jet, endAt(0, 25)), NOWHERE);
+    grip.seek(handAt(jet, endAt(0, 25)));
     grip.take("grip", handAt(jet, endAt(0, 25)));
     expect(grip.follow(handAt(jet, endAt(0, -20)))).toBe(true);
     putOn("battery", false);
@@ -143,7 +153,7 @@ describe("a hand that takes a switch", () => {
     const grip = new ControlGrip();
     const hand = handAt(jet, endAt(0, 25));
 
-    grip.seek(hand, NOWHERE);
+    grip.seek(hand);
     grip.take("grip", hand);
     grip.follow(hand);
     // The trigger did not take it
@@ -159,7 +169,7 @@ describe("a hand that takes a switch", () => {
     const grip = new ControlGrip();
     const hand = handAt(jet, endAt(0.2, 0));
 
-    grip.seek(hand, NOWHERE);
+    grip.seek(hand);
     expect(grip.control?.id).toBe("arm-guard");
     grip.take("grip", hand);
     expect(grip.follow(handAt(jet, endAt(0.2, 30)))).toBe(false);
@@ -167,7 +177,7 @@ describe("a hand that takes a switch", () => {
     expect(isOn("arm-guard")).toBe(true);
     grip.letGo("grip");
 
-    grip.seek(handAt(jet, endAt(0.2, 25)), NOWHERE);
+    grip.seek(handAt(jet, endAt(0.2, 25)));
     expect(["master-arm", "arm-guard"]).toContain(grip.control?.id);
   });
 });
@@ -182,7 +192,7 @@ describe("a hand that takes a knob", () => {
     useCockpit.setState(({ knobs }) => ({
       knobs: { ...knobs, "flood-light": 0.4 },
     }));
-    grip.seek(handAt(jet, middle), NOWHERE);
+    grip.seek(handAt(jet, middle));
     grip.take("grip", handAt(jet, middle));
     grip.follow(handAt(jet, middle));
     expect(share()).toBeCloseTo(0.4);
@@ -213,41 +223,85 @@ describe("a hand on a lever", () => {
     return jet;
   };
 
-  it("has the lever, whatever its fingers come by", () => {
+  /** Its middle is so far before the stick, and its finger at a place. */
+  const seekFrom = (metersOff: number, finger: Vector3): ControlGrip => {
     const jet = createSeat();
     const grip = new ControlGrip();
-    const fingers = handAt(jet, endAt(0, 25));
+    const palm = STICK.clone().add(new Vector3(0, 0, -0.035 - metersOff));
 
-    grip.seek(fingers, jet.localToWorld(STICK.clone()));
+    grip.seek(handAt(jet, finger, 0, palm));
+
+    return grip;
+  };
+
+  it("has the lever, whatever its fingers come by", () => {
+    const grip = seekFrom(0, endAt(0, 25));
+
     expect(grip.lever).toBe("right");
+    expect(grip.isForLever).toBe(true);
     expect(grip.control).toBeNull();
   });
 
-  it("takes a switch at its fingers when it is only by the lever", () => {
-    const jet = createSeat();
-    const grip = new ControlGrip();
-    const palm = STICK.clone().add(new Vector3(0, 0, -0.075));
+  it("takes a switch that is nearer than the lever, and not both", () => {
+    const grip = seekFrom(0.05, endAt(0, 25));
 
-    grip.seek(handAt(jet, endAt(0, 25)), jet.localToWorld(palm.clone()));
     expect(grip.control?.id).toBe("battery");
-    expect(grip.lever).toBeNull();
+    expect(grip.isForLever).toBe(false);
+    expect(seekFrom(0.05, NOWHERE).lever).toBe("right");
+  });
 
-    grip.seek(handAt(jet, NOWHERE), jet.localToWorld(palm));
-    expect(grip.lever).toBe("right");
+  it("has the lever round it where there is no switch, and none from afar", () => {
+    expect(seekFrom(0.12, NOWHERE).isForLever).toBe(true);
+    expect(seekFrom(0.12, endAt(0, 25)).isForLever).toBe(false);
+    expect(seekFrom(0.3, NOWHERE).isForLever).toBe(false);
   });
 });
 
 describe("a hand by something else", () => {
-  it("takes no button, nor what is out of its reach", () => {
+  it("takes what its finger points at before what is aside of it", () => {
     const jet = sitDown();
     const grip = new ControlGrip();
-    const byButton = handAt(jet, endAt(0.6, 0));
 
-    grip.seek(byButton, NOWHERE);
+    // Over the switch, and nearer to the knob beside it
+    grip.seek(handAt(jet, new Vector3(0.2, 0.18, 0)));
+    expect(grip.control?.id).toBe("arm-guard");
+
+    // Between two of them, the nearest
+    grip.seek(handAt(jet, new Vector3(0.32, 0.01, 0)));
+    expect(grip.control?.id).toBe("flood-light");
+  });
+
+  it("takes a switch from a little off, and moves it by as much", () => {
+    const jet = sitDown();
+    const grip = new ControlGrip();
+    const off = new Vector3(0.06, 0.02, 0);
+
+    grip.seek(handAt(jet, endAt(0, 25).add(off)));
+    expect(grip.take("grip", handAt(jet, endAt(0, 25).add(off)))).toBe(true);
+    expect(grip.follow(handAt(jet, endAt(0, 25).add(off)))).toBe(false);
+    expect(grip.isLost(handAt(jet, endAt(0, 25).add(off)))).toBe(false);
+    expect(grip.follow(handAt(jet, endAt(0, -20).add(off)))).toBe(true);
+    expect(heldAt("battery")).toBeLessThan(-10);
+  });
+
+  it("presses a button that it closes on, and holds nothing", () => {
+    const jet = sitDown();
+    const grip = new ControlGrip();
+
+    grip.seek(handAt(jet, endAt(0.6, 0)));
+    expect(grip.control?.id).toBe("menu");
+    expect(grip.isAt).toBe(false);
+    expect(grip.take("grip", handAt(jet, endAt(0.6, 0)))).toBe(true);
+    expect(grip.isHolding).toBe(false);
+  });
+
+  it("takes nothing that is out of its reach", () => {
+    const jet = sitDown();
+    const grip = new ControlGrip();
+
+    grip.seek(handAt(jet, new Vector3(0, 0.02, 0.2)));
     expect(grip.control).toBeNull();
-    expect(grip.take("grip", byButton)).toBe(false);
-
-    grip.seek(handAt(jet, new Vector3(0, 0.08, 0)), NOWHERE);
+    grip.seek(handAt(jet, new Vector3(0, 0.4, 0)));
     expect(grip.control).toBeNull();
   });
 });

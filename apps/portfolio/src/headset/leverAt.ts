@@ -29,6 +29,17 @@ const metersTo = (
         place.copy(palm).applyMatrix4(inverse.copy(lever.matrixWorld).invert()),
       );
 
+/**
+ * How far a hand is from what there is to hold of a lever.
+ * @param palm The middle of the hand, in the world
+ * @hot
+ */
+export const metersToLever = (
+  { grips }: CockpitAim,
+  side: HandSide,
+  palm: Vector3,
+): number => metersTo(grips[side], side, palm);
+
 /** The lever that a hand is by, named after the hand that flies with it. */
 export type NearLever = { side: HandSide; meters: number };
 
@@ -39,12 +50,12 @@ export type NearLever = { side: HandSide; meters: number };
  * @hot
  */
 export const findLever = (
-  { grips }: CockpitAim,
+  aim: CockpitAim,
   palm: Vector3,
   into: NearLever,
 ): void => {
-  const left = metersTo(grips.left, "left", palm);
-  const right = metersTo(grips.right, "right", palm);
+  const left = metersToLever(aim, "left", palm);
+  const right = metersToLever(aim, "right", palm);
 
   into.side = left < right ? "left" : "right";
   into.meters = Math.min(left, right);

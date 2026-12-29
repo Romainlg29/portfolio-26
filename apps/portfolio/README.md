@@ -419,7 +419,7 @@ taken on and off again is `WornSession`, for the hangar and the fight alike: eac
   plates here, and by the menu's set-up in a fight. It is kept between visits.
 - `Strides` has them walk about: a ring where a hand points, and then a blink. The
   grips have the parked jet's stick and throttle as in a fight (`SeatGrips` for both,
-  and `ParkedLevers`), wherever the hands are.
+  and `ParkedLevers`), by the same rules.
 - The hardpoints' markers are elements of the page, which a headset does not show.
   `HardpointAnchors` gives `useLabels` where they are, `StoreMarks` draws them in the
   scene, all at once, and `StoreBoard` is the choice of what to hang (`storeCells`
@@ -1169,8 +1169,8 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 
 | To                              | Controllers                                             |
 | ------------------------------- | ------------------------------------------------------- |
-| Hold the stick, and fly by it   | Squeeze the right grip; lean the hand, or move it       |
-| Hold the throttle               | Squeeze the left grip, and push the hand                |
+| Hold the stick, and fly by it   | Squeeze the right grip at it; lean the hand, or move it |
+| Hold the throttle               | Squeeze the left grip at it, and push the hand          |
 | Fly by thumb, gripped or not    | Right stick; left stick for throttle, and rudder aside  |
 | Fire what is chosen             | Right grip and trigger                                  |
 | Choose gun, radar or heat       | Right grip and A                                        |
@@ -1208,11 +1208,16 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
   puts before what is set). Moved by two fifths of its way it is pressed as by a
   mouse, so what a control does is never told here, and one that is refused springs
   back. A finger alone only presses buttons and screens.
-- What a hand takes as its grip closes is decided once, in this order: the lever that
-  it is on (`leverAt`), the switch at its fingers, the lever that it is by, a switch a
-  little farther off, and by none of them its own lever, from wherever it is. Either
-  lever or switch is named before that. What it closed on it keeps to until it opens,
-  and a grip that slackens a little is still closed (`isSqueezed`).
+- What a hand takes as its grip closes is decided once (`ControlGrip.seek`): what is under
+  its first finger, or else the nearest to that finger, up to 10 cm (`CockpitAim.nearestTo`).
+  What the finger points at counts as nearer than what is aside of it, so the glove points
+  until it closes, and then it goes to what it took. The stick or the throttle is taken
+  by its own hand when that is on it, or by it with no switch much nearer, or within
+  18 cm of it with no switch at all. From farther off a grip takes nothing. What it would
+  take is lit and named before. What it closed on it keeps to until it opens, and a
+  grip that slackens a little is still closed (`isSqueezed`).
+- A button that a hand closes on is pressed, within 4 cm. The eject handle wants the hand
+  within 3 cm, as nobody is to have it by mistake.
 - An empty hand never fires. The stick, the throttle and the buttons on them are not
   for a finger or a ray (`isOnLever`), and by a lever that is not held the trigger does
   nothing. One that is pulled as the hand closes on the stick does not count either.

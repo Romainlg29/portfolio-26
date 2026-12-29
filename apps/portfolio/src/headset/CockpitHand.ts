@@ -22,6 +22,9 @@ export type Reaching = {
   twistRadians: number;
 };
 
+/** So near to a button or a screen, a finger is there to press it. */
+const BEFORE_METERS = 0.04;
+
 /** What a finger presses. All the rest wants a whole hand (`ControlGrip`). */
 const PRESSED_KINDS = new Set(["button", "pedal"]);
 
@@ -81,6 +84,19 @@ export class CockpitHand {
     if (this._drawn) this._draw(this._drawn);
 
     return this._isOn ? found.distance : null;
+  }
+
+  /**
+   * Whether its finger is about to press something, nearer than what it could hold.
+   * @param meters How far that is ahead, or null
+   */
+  isBefore(meters: number | null, others: number): boolean {
+    const { control } = this._found;
+
+    if (!this._isOn || meters === null) return false;
+    if (control && !PRESSED_KINDS.has(control.kind)) return false;
+
+    return meters < Math.min(others, BEFORE_METERS);
   }
 
   /** Takes what it is on by the trigger. */

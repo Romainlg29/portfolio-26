@@ -8,10 +8,10 @@ export const FINGERS = [
 ] as const;
 
 /**
- * Ready to point, half open about a switch, closed on it with thumb and finger,
- * round a lever, or at ease.
+ * Ready to point, closed on a switch with thumb and finger, round a lever, or at
+ * ease.
  */
-export type GlovePose = "point" | "reach" | "pinch" | "hold" | "rest";
+export type GlovePose = "point" | "pinch" | "hold" | "rest";
 
 /** How far a finger's three joints close, and it turns aside, radians. */
 type Bend = readonly [number, number, number, number];
@@ -31,13 +31,6 @@ export const POSES: Readonly<Record<GlovePose, Float32Array>> = {
     [1.15, 1.35, 0.7, 0],
     [1.2, 1.35, 0.7, 0],
     [1.1, 1.3, 0.7, 0],
-  ),
-  reach: createPose(
-    [0.45, -0.05, 0, 0.3],
-    [0.62, 0.7, 0.25, -0.1],
-    [0.62, 0.7, 0.3, 0],
-    [0.6, 0.65, 0.3, 0],
-    [0.55, 0.6, 0.3, 0],
   ),
   // The ends of the thumb and the finger are the width of a switch apart
   pinch: createPose(
