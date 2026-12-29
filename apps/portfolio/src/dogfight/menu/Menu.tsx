@@ -91,7 +91,7 @@ const Ending: FC = () => {
         <strong>{isAlone ? PLAYGROUND_TITLE : TITLES[result.score]}</strong>{" "}
         <span>{describeEnding(result, isAlone)}</span>
       </p>
-      <button type="button" className="key" onClick={skipEnd}>
+      <button type="button" className="key glass glass-key" onClick={skipEnd}>
         Skip
       </button>
     </div>

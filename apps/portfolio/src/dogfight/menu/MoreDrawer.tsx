@@ -148,7 +148,7 @@ export const MoreDrawer: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
         </span>
       </button>
       {isOpen ? (
-        <div className="touch-drawer">
+        <div className="touch-drawer glass-sheet">
           <JetKeys dogfight={dogfight} />
           <HelmetKey
             setting="seeThrough"

@@ -29,6 +29,7 @@ beforeEach(() => {
   vi.stubGlobal("document", {
     documentElement: { dataset: {} },
     querySelector: () => ({}),
+    querySelectorAll: () => [],
   });
   vi.stubGlobal("location", { pathname: "/", reload });
   vi.stubGlobal("sessionStorage", {

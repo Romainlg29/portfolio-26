@@ -5,6 +5,7 @@ import {
   toggleFullscreen,
   useIsFullscreen,
 } from "./fullscreen";
+import { Icon } from "./Icon";
 import { usePress } from "./usePress";
 
 type FullscreenProps = { className: string };
@@ -19,6 +20,25 @@ export const FullscreenKey: FC<FullscreenProps> = ({ className }) => {
   return canFullscreen() ? (
     <button type="button" className={className} aria-pressed={isOn} {...press}>
       Fullscreen<span aria-hidden> {isOn ? "on" : "off"}</span>
+    </button>
+  ) : null;
+};
+
+/** The same as a picture, beside others. */
+export const FullscreenIconKey: FC<FullscreenProps> = ({ className }) => {
+  const isOn = useIsFullscreen();
+  const press = usePress(toggle, "lift");
+
+  return canFullscreen() ? (
+    <button
+      type="button"
+      className={className}
+      title="Fullscreen"
+      aria-label="Fullscreen"
+      aria-pressed={isOn}
+      {...press}
+    >
+      <Icon name={isOn ? "smaller" : "larger"} />
     </button>
   ) : null;
 };

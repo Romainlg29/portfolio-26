@@ -40,18 +40,24 @@ const Made: FC<SheetProps & { file: File }> = ({ clips, file }) => {
       )}
       <div className="clip-keys">
         {isShared && (
-          <button type="button" className="key main" onClick={share}>
+          <button
+            type="button"
+            className="key glass glass-key main"
+            onClick={share}
+          >
             Share
           </button>
         )}
         <a
-          className={isShared ? "key" : "key main"}
+          className={
+            isShared ? "key glass glass-key" : "key glass glass-key main"
+          }
           href={address ?? undefined}
           download={file.name}
         >
           Save
         </a>
-        <button type="button" className="key" onClick={close}>
+        <button type="button" className="key glass glass-key" onClick={close}>
           Done
         </button>
       </div>
@@ -66,7 +72,7 @@ const Filming: FC<SheetProps> = ({ clips }) => {
   return (
     <div className="clip-keys">
       <progress aria-label="Filming the clip" value={share} />
-      <button type="button" className="key" onClick={cancel}>
+      <button type="button" className="key glass glass-key" onClick={cancel}>
         Cancel
       </button>
     </div>
@@ -79,7 +85,7 @@ const Failed: FC<SheetProps> = ({ clips }) => {
   return (
     <div className="clip-keys">
       <p role="alert">No clip could be made here.</p>
-      <button type="button" className="key" onClick={close}>
+      <button type="button" className="key glass glass-key" onClick={close}>
         Back
       </button>
     </div>

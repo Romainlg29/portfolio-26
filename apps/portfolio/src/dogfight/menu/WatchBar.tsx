@@ -23,13 +23,18 @@ const Keys: FC<BarProps> = ({ dogfight }) => {
 
   return (
     <div className="watch-bar" role="group" aria-label="Watching live">
-      <button type="button" className="key" {...nextJet}>
+      <button type="button" className="key glass glass-key" {...nextJet}>
         Next jet
       </button>
-      <button type="button" className="key" title={title} {...nextCamera}>
+      <button
+        type="button"
+        className="key glass glass-key"
+        title={title}
+        {...nextCamera}
+      >
         Camera: {name}
       </button>
-      <button type="button" className="key" {...leave}>
+      <button type="button" className="key glass glass-key" {...leave}>
         {isApart ? "Stop watching" : "Leave"}
       </button>
     </div>

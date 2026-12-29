@@ -1,3 +1,5 @@
+@import "./glass.css";
+
 :root {
   --bright: #f1f3f5;
   --body: #b3b7bc;
@@ -41,11 +43,13 @@ a {
   display: flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0 18px;
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
   color: var(--body);
-  background: #000;
+  background: var(--glass-solid);
   font-size: 13px;
-  text-decoration-color: var(--dim);
+  text-decoration: none;
 }
 
 .skip:hover {
@@ -125,29 +129,21 @@ a {
 .streaming {
   position: fixed;
   z-index: 2;
-  right: 12px;
-  bottom: 72px;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
   margin: 0;
-  padding: 6px 14px;
+  padding: 8px 16px;
+  border-radius: 999px;
   color: var(--bright);
-  background: rgb(5 6 7 / 82%);
+  background: var(--glass-solid);
   font-size: 14px;
   pointer-events: none;
 }
 
-/* Turned sideways, a phone has its camera or its round corners there */
-.overlay .corner {
-  right: max(12px, env(safe-area-inset-right));
-}
-
-.overlay .back {
-  left: max(12px, env(safe-area-inset-left));
-}
-
-/* Over the sides of the jet, where they stand over the corners */
-@media (max-width: 1360px) {
+/* Over the sides of the jet, where there is no room beside them */
+@media (max-width: 1080px) {
   .overlay:has(.jet-sides) .streaming {
-    bottom: 128px;
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px);
   }
 }
 
@@ -155,14 +151,15 @@ a {
 .screen-hint {
   position: fixed;
   z-index: 1;
-  /* Under what is said at the top in the seat */
-  top: 64px;
+  /* Under the buttons, and what is said there in the seat */
+  top: calc(max(12px, env(safe-area-inset-top)) + 112px);
   right: max(24px, env(safe-area-inset-right));
   max-width: 220px;
   margin: 0;
-  padding: 6px 14px;
+  padding: 10px 16px;
+  border-radius: 18px;
   color: var(--bright);
-  background: rgb(5 6 7 / 82%);
+  background: var(--glass-solid);
   font-size: 14px;
   pointer-events: none;
   animation: outline-gone 1s ease-in 8s forwards;

@@ -1,5 +1,6 @@
 import { type FC, useEffect } from "react";
 import { currentRoute } from "@/router";
+import { Icon } from "@/shell/Icon";
 import { player } from "./SoundPlayer";
 import { canSound, useSound } from "./useSound";
 
@@ -37,11 +38,13 @@ export const SoundKey: FC = () => {
     <button
       type="button"
       className="corner-key"
+      title="Sound"
+      aria-label="Sound"
       aria-pressed={isOn}
       aria-keyshortcuts="M"
       onClick={toggle}
     >
-      Sound<span aria-hidden> {isOn ? "on" : "off"}</span>
+      <Icon name={isOn ? "sound" : "silence"} />
     </button>
   ) : null;
 };

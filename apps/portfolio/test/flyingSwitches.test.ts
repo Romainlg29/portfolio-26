@@ -89,7 +89,11 @@ const words = (): readonly string[] =>
 beforeEach(() => {
   vi.useFakeTimers();
   Object.assign(hands, { pitch: 0, roll: 0 });
+  // One start and one wind for all, which are drawn by chance otherwise
+  const draw = vi.spyOn(Math, "random").mockReturnValue(0.5);
+
   combat = createFight();
+  draw.mockRestore();
   leave = takeOff(new CombatSeat(combat), "dogfight");
   // Past the wait before a fight
   while (combat.view?.phase !== "live") fly(0.5);
@@ -351,6 +355,20 @@ const missing = (): readonly string[] =>
   readSystemRows(new CombatSeat(combat))
     .filter((row) => isMissing(row))
     .map((row) => `${row.name} ${wordOf(row)}`);
+
+describe("an engine that loses its fuel in the air", () => {
+  it("goes on through a gust, and is out only once it has slowed down", () => {
+    flyEngines([0.9, 1], STEP_SECONDS);
+    flyPower(STEP_SECONDS);
+    expect(useEngines.getState().phases.left).toBe("running");
+    expect(missing()).toEqual([]);
+
+    flyEngines([0.5, 1], STEP_SECONDS);
+    flyPower(STEP_SECONDS);
+    expect(useEngines.getState().phases.left).toBe("starting");
+    expect(missing()).toEqual(["ENG 1 START", "GEN 1 OUT"]);
+  });
+});
 
 describe("the systems screen of a jet that flies", () => {
   it("has nothing stand out as a fight begins", () => {

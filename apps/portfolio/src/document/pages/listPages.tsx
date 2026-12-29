@@ -1,8 +1,7 @@
 import type { FC } from "react";
 import { contacts, dayOf, gitHub, profile } from "@/content";
 import { ContributionGrid } from "../ContributionGrid";
-import { LinkList, Subject } from "../Marks";
-import { Redacted } from "../Redacted";
+import { LinkList } from "../Marks";
 import {
   ArticleRegister,
   ProjectRegister,
@@ -15,7 +14,7 @@ const PROFILE_URL = `https://github.com/${profile.gitHubLogin}`;
 export const ProjectsPage: FC = () => (
   <>
     <header>
-      <Subject>Projects</Subject>
+      <h1>Projects</h1>
     </header>
     <ProjectRegister heading="h2" />
   </>
@@ -25,7 +24,7 @@ export const ProjectsPage: FC = () => (
 export const ArticlesPage: FC = () => (
   <>
     <header>
-      <Subject>Articles</Subject>
+      <h1>Articles</h1>
     </header>
     <ArticleRegister heading="h2" />
     <p>
@@ -41,7 +40,7 @@ export const GitHubPage: FC = () => {
   return (
     <>
       <header>
-        <Subject>GitHub</Subject>
+        <h1>GitHub</h1>
       </header>
       {contributions !== null && <ContributionGrid {...contributions} />}
       {repositories !== null && <RepositoryRegister heading="h2" />}
@@ -61,12 +60,10 @@ export const GitHubPage: FC = () => {
 export const AboutPage: FC = () => (
   <div className="prose">
     <header>
-      <Subject>About</Subject>
+      <h1>About</h1>
       <p className="lead">{profile.headline}</p>
     </header>
-    <p>
-      <Redacted>{profile.interests}</Redacted>
-    </p>
+    <p>{profile.interests}</p>
     <p>
       I work with {profile.tools.join(", ")}. See{" "}
       <a href="/projects">the projects</a>.
@@ -77,7 +74,7 @@ export const AboutPage: FC = () => (
 export const ContactPage: FC = () => (
   <>
     <header>
-      <Subject>Contact</Subject>
+      <h1>Contact</h1>
     </header>
     <LinkList links={contacts} />
   </>

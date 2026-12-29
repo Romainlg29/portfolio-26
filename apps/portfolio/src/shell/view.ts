@@ -1,5 +1,6 @@
 import { dropGrant } from "@/headset/granted";
 import { record } from "@/stats/record";
+import { bendGlass } from "./bendGlass";
 import { isMissingCode, reloadOutdated } from "./outdated";
 import { showTextOf } from "./pageText";
 import { mayRetry } from "./retry";
@@ -28,10 +29,18 @@ const remember = (view: View): void => {
   }
 };
 
+/** The bar over the text is written at the build, so no component bends its glass. */
+const bendBar = (): void => {
+  for (const glass of document.querySelectorAll<HTMLElement>(".bar .glass")) {
+    bendGlass(glass);
+  }
+};
+
 const showText = async (): Promise<void> => {
   unmount?.();
   unmount = null;
-  if (!(await showTextOf(location.pathname))) location.reload();
+  if (await showTextOf(location.pathname)) bendBar();
+  else location.reload();
 };
 
 /**

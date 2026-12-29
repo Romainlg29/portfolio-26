@@ -216,6 +216,13 @@ export const turnEngines = (deltaSeconds: number): void => {
   showDials();
 };
 
+/**
+ * An engine in the air has gone out once it turns slower than this, from
+ * 0 to 1. A gust may cut its fuel for a moment, and it goes on: its generator
+ * does so until then too, as `DRIVES` in `crates/combat/src/systems.rs` has it.
+ */
+const FLAMED_OUT_BELOW = 0.6;
+
 /** Has the phase of an engine go with how fast the flight rules have it turn. */
 const followTurning = (side: EngineSide, turning: number): void => {
   const { phases, settle, flameOut } = useEngines.getState();
@@ -223,7 +230,7 @@ const followTurning = (side: EngineSide, turning: number): void => {
 
   if (phase === "stopping" && turning <= 0) settle(side);
   else if (phase === "starting" && turning >= 1) settle(side);
-  else if (phase === "running" && turning < 1) flameOut(side);
+  else if (phase === "running" && turning < FLAMED_OUT_BELOW) flameOut(side);
 };
 
 /**
