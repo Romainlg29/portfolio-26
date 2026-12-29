@@ -1,6 +1,6 @@
 import type { Painter } from "@/consoles";
 import type { Shade } from "@/consoles/theme";
-import type { Condition, JetCondition } from "../../seat";
+import type { Condition, JetCondition, JetPart } from "../../seat";
 import { JET_PARTS, JET_PLAN, PLAN } from "./jetPlan";
 import { area, line, type Place } from "./marks";
 
@@ -16,20 +16,26 @@ const LOOKS: Readonly<Record<Condition, Look>> = {
   burning: { fill: "threat", edge: "threat", dashes: WHOLE },
 };
 
+/** An engine that stands still, with nothing wrong with it. */
+const STILL: Look = { fill: "screen", edge: "dim", dashes: [2, 2] };
+
 /**
  * The jet from above, nose up, each of its parts as it is.
  * @param place Its middle, and from nose to tail, in the screen's units
+ * @param still What does not run, and is whole
  */
 export const paintJetPlan = (
   painter: Painter,
   condition: JetCondition,
   place: Place & { length: number },
+  still: readonly JetPart[] = [],
 ): void => {
   const { x, y, length } = place;
   const scale = length / PLAN.length;
 
   for (const part of JET_PARTS) {
-    const { fill, edge, dashes } = LOOKS[condition[part]];
+    const isStill = condition[part] === "whole" && still.includes(part);
+    const { fill, edge, dashes } = isStill ? STILL : LOOKS[condition[part]];
     const trace = (path: CanvasRenderingContext2D): void => {
       const [first] = JET_PLAN[part];
 
