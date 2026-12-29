@@ -10,6 +10,7 @@ import { keepLit } from "./AirLight";
 import { amountsOf } from "./amounts";
 import { type Wound, WOUNDS } from "./outlets";
 import { testDepth } from "./testDepth";
+import { layTrailCards } from "./trailCards";
 
 const LOOK = { smokeSeconds: 7, flameLengthMeters: 8 } as const;
 
@@ -68,6 +69,7 @@ export class JetDamage {
       flight: this._flight,
       backdrop: backdropForEyes(),
     });
+    layTrailCards(this._damage.mesh);
     this._stopLight = keepLit(this._damage);
   }
 

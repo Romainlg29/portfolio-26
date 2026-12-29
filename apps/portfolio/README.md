@@ -820,7 +820,8 @@ README has the protocol.
   Fire and smoke are aeronautic's (`JetDamage`) for the visitor's jet and the nearest: they
   begin where the jet was hit, if that is over what burns, and run along its skin to where the
   air leaves it. The leaks, the jets that are drawn simply and a headset that is late with its
-  frames have `Particles`.
+  frames have `Particles`. `layTrailCards` has its smoke look right to who flies in it, behind a
+  jet that burns.
 - How that skin runs is in `public/models/jet.shape`, which aeronautic's `shape-capture` measures
   from the model. Make it again whenever the shape of the model changes, in a copy of aeronautic
   and on a graphics card (Mesa's `lavapipe` does too):
