@@ -25,9 +25,17 @@ const OUT_SECONDS: f32 = 1.5;
 /// What is left of them as they wake.
 const WAKES_WITH: f32 = 0.3;
 
+/// What the jet's own air does for its pilot.
+pub(crate) struct Comfort {
+    /// What thin air takes from them each second
+    pub chokes: f32,
+    /// How well they rest, up to 1
+    pub rests: f32,
+}
+
 /// What is left of a pilot after some time under a load, from 1, rested, to 0, spent. Who
 /// has fainted is below that: from -1 up to 0, where they wake.
-pub(crate) fn stamina_after(stamina: f32, load_factor: f32, seconds: f32) -> f32 {
+pub(crate) fn stamina_after(stamina: f32, load_factor: f32, comfort: &Comfort, seconds: f32) -> f32 {
     if is_out(stamina) {
         let next = stamina + seconds / OUT_SECONDS;
 
@@ -39,8 +47,10 @@ pub(crate) fn stamina_after(stamina: f32, load_factor: f32, seconds: f32) -> f32
         -too_much * too_much / LASTS_SECONDS
     } else {
         // Hardly any while it still pulls, and all of it in level flight
-        (-too_much / EASY_BY).min(1.0) / RESTS_SECONDS
+        (-too_much / EASY_BY).min(1.0) / RESTS_SECONDS * comfort.rests
     };
+    // Who has no air does not rest at all
+    let change = if comfort.chokes > 0.0 { change.min(0.0) - comfort.chokes } else { change };
 
     let next = (stamina + change * seconds).min(1.0);
 
@@ -62,6 +72,19 @@ pub(crate) fn bearable_loads(stamina: f32) -> [f32; 2] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn stamina_after(stamina: f32, load_factor: f32, seconds: f32) -> f32 {
+        super::stamina_after(stamina, load_factor, &Comfort { chokes: 0.0, rests: 1.0 }, seconds)
+    }
+
+    #[test]
+    fn faints_without_air_however_easily_it_flies() {
+        let gasping = Comfort { chokes: 0.03, rests: 1.0 };
+        let after = |seconds: f32| super::stamina_after(1.0, 1.0, &gasping, seconds);
+
+        assert!((0.6..0.8).contains(&after(10.0)));
+        assert!(is_out(after(40.0)));
+    }
 
     /// How long a rested pilot lasts.
     fn seconds_at(load_factor: f32) -> f32 {

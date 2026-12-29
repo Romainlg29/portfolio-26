@@ -226,7 +226,7 @@ fn radar_of(you: &Combatant) -> Radar {
 fn radar_mode(of: &Combatant) -> RadarMode {
     if !of.jet.airframe.has_radar() {
         RadarMode::Broken
-    } else if !of.is_radar_on {
+    } else if !of.is_radar_on || !of.jet.systems.has_main_power() {
         RadarMode::Off
     } else if of.sight.radar && of.lock_by == LockSensor::Radar && of.lock > 0.0 {
         RadarMode::Track
@@ -323,21 +323,33 @@ fn heard(side: Side, enemy: Side, around: &Surroundings) -> Option<WarningKind> 
     let [own, foe] = [side, enemy].map(|side| &around.combatants[side as usize]);
     let own = &own.jet;
     let is_in_clear = around.clear[enemy as usize];
-    let is_heard = is_in_clear
-        && own.position.distance(foe.jet.position) < tuning::WARNED_WITHIN_METERS
-        && is_within(foe.jet.position, foe.jet.nose(), own.position, tuning::RADAR_REACH_RADIANS);
+    let is_near = is_in_clear && own.position.distance(foe.jet.position) < tuning::WARNED_WITHIN_METERS;
+    let is_heard =
+        is_near && is_within(foe.jet.position, foe.jet.nose(), own.position, tuning::RADAR_REACH_RADIANS);
     let is_guiding = || {
         around.missiles.iter().any(|missile| {
             missile.by == enemy && is_radar_guided_at(side, missile) && !missile.is_seeking(own)
         })
     };
 
-    match radar_mode(foe) {
-        _ if !is_heard => None,
-        RadarMode::Off | RadarMode::Broken => None,
-        _ if foe.sights[side as usize].radar && is_guiding() => Some(WarningKind::Launch),
-        RadarMode::Track if foe.target == side => Some(WarningKind::Track),
-        RadarMode::Track | RadarMode::Search => Some(WarningKind::Search),
+    let is_jamming = foe.jet.systems.is_jamming();
+    let is_lit = foe.target == side
+        && foe.jet.systems.has_laser()
+        && foe.sights[side as usize].infrared
+        && own.position.distance(foe.jet.position) < tuning::ARMED_LASER_METERS;
+
+    let mode = radar_mode(foe);
+    let is_sending = is_heard && matches!(mode, RadarMode::Search | RadarMode::Track);
+
+    if is_sending && foe.sights[side as usize].radar && is_guiding() {
+        Some(WarningKind::Launch)
+    } else if is_lit || is_sending && mode == RadarMode::Track && foe.target == side {
+        Some(WarningKind::Track)
+    } else if is_sending || is_near && is_jamming {
+        // What jams is heard all round it
+        Some(WarningKind::Search)
+    } else {
+        None
     }
 }
 
@@ -370,6 +382,8 @@ mod tests {
     use super::*;
     use crate::battle::Battle;
     use crate::fight::Fight;
+    use crate::jet::Controls;
+    use crate::systems::Switches;
     use glam::Quat;
 
     /// Both high over the gulf and nose to nose, so many metres apart.
@@ -392,6 +406,43 @@ mod tests {
 
     fn run(fight: &mut Fight, seconds: f32) {
         (0..(seconds / STEP_SECONDS) as u32).for_each(|_| fight.step());
+    }
+
+    fn switch(fight: &mut Fight, side: Side, switches: Switches) {
+        fight.control(side, 1, Controls { throttle: 0.8, switches, ..Controls::default() });
+        fight.step();
+    }
+
+    #[test]
+    fn a_jammer_hides_how_far_a_jet_is_and_tells_that_it_is_there() {
+        let mut fight = facing(50_000.0);
+        let has = |fight: &Fight| fight.combatants[0].sight.radar;
+        assert!(has(&fight));
+
+        switch(&mut fight, Side::Two, Switches::JAMS);
+        assert!(!has(&fight), "not from here");
+        fight.switch_radar(Side::Two);
+        fight.step();
+        let warnings = &known(&fight, Side::One).radar_warnings;
+        assert_eq!(warnings.len(), 1, "and heard, with its radar silent: {warnings:?}");
+
+        let mut near = facing(20_000.0);
+        switch(&mut near, Side::Two, Switches::JAMS);
+        assert!(has(&near), "a radar burns through nearer by");
+    }
+
+    #[test]
+    fn a_laser_tells_the_range_of_what_is_only_warm_and_is_noticed() {
+        let mut fight = facing(20_000.0);
+        fight.switch_radar(Side::One);
+        fight.step();
+        let range = |fight: &Fight| known(fight, Side::One).tracks[0].range_meters;
+        assert_eq!(range(&fight), None);
+
+        switch(&mut fight, Side::One, Switches::LASER_ON);
+        fight.step();
+        assert!(range(&fight).is_some());
+        assert!(known(&fight, Side::Two).is_tracked());
     }
 
     fn known(fight: &Fight, side: Side) -> &Picture {

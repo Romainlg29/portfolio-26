@@ -35,6 +35,12 @@ pub mod tuning {
     pub const INFRARED_METERS: f32 = 45_000.0;
     /// Heat has a direction. Only within this does a laser say how far off it is.
     pub const LASER_METERS: f32 = 10_000.0;
+    /// The same once its pilot has it send with all it has, which the other jet notices.
+    pub const ARMED_LASER_METERS: f32 = 25_000.0;
+    /// Of how far a radar finds a jet, what is left of it against one that jams.
+    pub const JAMMED_SHARE: f32 = 0.6;
+    /// Of its heat, what a jet has left once both engines have stopped.
+    pub const COLD_SHARE: f32 = 0.35;
     /// How much farther the heat of a jet is seen in reheat, and from behind.
     pub const REHEAT_SCALE: f32 = 2.2;
     pub const TAIL_SCALE: f32 = 1.6;
@@ -155,15 +161,18 @@ fn radar_meters(from: Vec3, Seen { jet, given_away, .. }: &Seen) -> f32 {
     let square_meters = Rcs::get().square_meters(towards, *given_away);
 
     // An echo pales with the fourth power of the way
-    (RADAR_METERS * powf(square_meters / RADAR_SQUARE_METERS, 0.25)).min(RADAR_METERS)
+    let found = (RADAR_METERS * powf(square_meters / RADAR_SQUARE_METERS, 0.25)).min(RADAR_METERS);
+
+    if jet.systems.is_jamming() { (found * JAMMED_SHARE).max(BURNS_THROUGH_METERS) } else { found }
 }
 
 /// How many times farther than nose on and without reheat a jet's heat is seen.
 pub fn heat(from: Vec3, jet: &Jet) -> f32 {
     let from_behind = (jet.position - from).normalize_or(jet.nose()).dot(jet.nose()).max(0.0);
     let reheat = if jet.is_in_reheat() { REHEAT_SCALE } else { 1.0 };
+    let warmth = 1.0 - (1.0 - COLD_SHARE) * (1.0 - jet.systems.warmth());
 
-    reheat * (1.0 + (TAIL_SCALE - 1.0) * from_behind)
+    warmth * reheat * (1.0 + (TAIL_SCALE - 1.0) * from_behind)
 }
 
 /// What `seer` has of the other jet, with its radar sending or silent. No sensor sees
@@ -179,21 +188,27 @@ pub fn look(seer: &Jet, is_radar_on: bool, seen: &Seen, ground: &Ground, sky: Sk
     let heat = heat(from, seen.jet) * sky.heat_share(from, to);
     let is_ahead = |reach| is_within(seer.position, seer.nose(), seen.jet.position, reach);
     let eyes = is_through_air && meters < sky.eyes_meters(from, to, seen.jet.is_in_reheat());
+    // On its battery alone a jet has no more than its pilot's eyes
+    let has_power = seer.systems.has_main_power();
     let radar = is_radar_on
+        && has_power
         && seer.airframe.has_radar()
         && is_ahead(RADAR_REACH_RADIANS)
         && meters < radar_meters(seer.position, seen) * seer.airframe.radar_share()
         && !is_in_notch(seer.position, seen.jet, ground);
     let infrared = is_through_air
+        && has_power
         && meters < INFRARED_METERS * heat * seer.airframe.infrared_share()
         && is_ahead(INFRARED_REACH_RADIANS);
+
+    let laser_meters = if seer.systems.has_laser() { ARMED_LASER_METERS } else { LASER_METERS };
 
     Sight {
         eyes,
         radar,
         infrared,
-        das: is_through_air && meters < DAS_METERS * heat * seer.airframe.cameras_share(),
-        has_range: eyes || radar || infrared && meters < LASER_METERS,
+        das: is_through_air && has_power && meters < DAS_METERS * heat * seer.airframe.cameras_share(),
+        has_range: eyes || radar || infrared && meters < laser_meters,
     }
 }
 
@@ -202,7 +217,9 @@ pub fn sees_missile(seer: &Jet, missile: Vec3, is_burning: bool, ground: &Ground
     let from = seer.position;
     let most_meters = if is_burning { DAS_BURNING_METERS } else { DAS_COASTING_METERS };
 
-    from.distance(missile) < most_meters * sky.heat_share(from, missile) * seer.airframe.cameras_share()
+    seer.systems.has_main_power()
+        && from.distance(missile)
+            < most_meters * sky.heat_share(from, missile) * seer.airframe.cameras_share()
         && sky.is_clear(from, missile)
         && ground.is_clear(from, missile)
 }
