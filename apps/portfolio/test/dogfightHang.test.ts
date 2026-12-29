@@ -149,7 +149,7 @@ const createDesk = () => {
     );
   };
 
-  return { desk, scope, parts, right, press, tilt, go, pointAt };
+  return { desk, arranger, scope, parts, right, press, tilt, go, pointAt };
 };
 
 const HAND = new Vector3(0.2, -0.3, -0.4);
@@ -221,6 +221,19 @@ describe("laying the display out by hand", () => {
 
     expect(hung!.z).toBeGreaterThan(-0.9);
     expect(hung!.z).toBeLessThan(-0.3);
+  });
+});
+
+describe("what a hand is on", () => {
+  it("is all that has an outline", () => {
+    const { scope, arranger, go, pointAt } = createDesk();
+
+    pointAt(HAND, ...middleOf(scope));
+    go(2);
+    expect(arranger.pointed).toEqual([null, "speed"]);
+    pointAt(HAND, 5, 5);
+    go(2);
+    expect(arranger.pointed).toEqual([null, null]);
   });
 });
 

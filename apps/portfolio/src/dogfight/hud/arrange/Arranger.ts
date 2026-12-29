@@ -45,6 +45,8 @@ export class Arranger {
   scope: Scope | null = null;
   /** What the thing that is dragged is in line with */
   guides: Guides = { x: null, y: null };
+  /** What a pointer or a hand is on: only that has its outline */
+  pointed: readonly (Subject | null)[] = [];
   protected _held: Movable | null = null;
   protected _stretch: Stretch | null = null;
   /** From where it is held to where it is drawn from */

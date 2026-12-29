@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { HelmetBoot } from "@/dogfight/boot/HelmetBoot";
+import { HelmetBoot, type Moment } from "@/dogfight/boot/HelmetBoot";
 import { TEST_SECONDS, WAITS_AT_SECONDS } from "@/dogfight/boot/selfTest";
 import type { Combat } from "@/dogfight/combat/Combat";
 import { leaveLight, screenGlow } from "@/scene/leaveLight";
 
 const FRAME = 1 / 60;
-const SEEN = { isSeen: true, isLoading: false };
+const SEEN: Moment = { isSeen: true, isLoading: false };
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -65,6 +65,18 @@ describe("the visor before a fight", () => {
     fly(3);
     expect(boot.isTesting).toBe(false);
     expect(boot.light.share).toBe(1);
+  });
+
+  it("is lit while the pilot lays the display out, and dark again after it", () => {
+    const { boot, combat, fly } = putOn();
+
+    boot.start(false);
+    combat.view = { phase: "countdown", seconds: 1 };
+    fly(1, { ...SEEN, isArranging: true });
+    expect(boot.light.share).toBe(1);
+    expect(boot.isTesting).toBe(true);
+    fly(1);
+    expect(boot.light.share).toBe(0);
   });
 
   it("holds its test until the other pilot is there, and never goes back", () => {

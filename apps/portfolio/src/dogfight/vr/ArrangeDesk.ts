@@ -47,7 +47,10 @@ const HOW_HELD = "Push, pull: distance   Thumbstick: distance, size";
 type ArrangingHands = Readonly<Record<HandSide, ArrangingHand>>;
 
 /** What a hand can take: one thing for as long as the hand is on it. */
-type Handle = Item & { grab: (hand: ArrangingHand) => Held | null };
+type Handle = Item & {
+  subject: Subject | null;
+  grab: (hand: ArrangingHand) => Held | null;
+};
 
 type Grab = {
   handle: Handle;
@@ -63,6 +66,7 @@ type ArrangeDeskOptions = {
   pages: Pick<LoosePages, "partOf">;
 };
 
+const SUBJECTS = Object.keys(SUBJECT_NAMES) as Subject[];
 const SIDES: readonly HandSide[] = ["left", "right"];
 const NOBODY: Readonly<Record<HandSide, Grab | null>> = {
   left: null,
@@ -134,6 +138,10 @@ export class ArrangeDesk extends Group implements Panel {
 
   light(items: readonly (Item | null)[]): void {
     const { subject } = useArranging.getState();
+    this._arranger.pointed = items.map((item) =>
+      item && "subject" in item ? (item as Handle).subject : null,
+    );
+
     const isHeld = SIDES.some((side) => this._grabs[side] !== null);
 
     this._desk.show(
@@ -203,6 +211,8 @@ export class ArrangeDesk extends Group implements Panel {
 
         return name === SUBJECT_NAMES[subject] ? null : name;
       },
+      subject:
+        SUBJECTS.find((subject) => SUBJECT_NAMES[subject] === name) ?? null,
       grab,
       press: () => {},
       take: (raycaster) => {

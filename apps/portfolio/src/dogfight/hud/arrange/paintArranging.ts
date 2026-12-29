@@ -17,9 +17,9 @@ import { aimPixels } from "../paintLock";
 import { paintZone } from "../paintZone";
 import { boxOf, restingBoxOf } from "../placeItem";
 import type { Box, Scope } from "../Scope";
-import { CIRCLE_RADIANS } from "./Arranger";
+import { type Arranger, CIRCLE_RADIANS } from "./Arranger";
 import { SUBJECT_NAMES } from "./arrangeKeys";
-import { paintCard, paintCorners } from "./paintCard";
+import { paintCorners, paintOutline } from "./paintCard";
 import type { Guides } from "./snap";
 import { useArranging } from "./useArranging";
 
@@ -74,7 +74,6 @@ const CLOSING = 180;
 const SECONDS_LEFT = 154;
 const HINT = "What the instructor says in the school is written here";
 const HINT_SIZE = 12;
-const NO_GUIDES: Guides = { x: null, y: null };
 
 /** Where a lesson has its words, and as large. */
 const paintHint = (scope: Scope): void => {
@@ -121,22 +120,32 @@ const nameY = (
   { top, bottom }: Pick<Box, "top" | "bottom">,
 ): number => (top > 28 * scale ? top - 15 * scale : bottom + 15 * scale);
 
-/** The glass that an item is on, and the name of what is chosen. */
-const paintItem = (scope: Scope, item: Item, isChosen: boolean): void => {
+type Marks = { isPointed: boolean; isChosen: boolean };
+
+/** The outline of what is pointed at, and the corners and the name of what is chosen. */
+const paintMarks = (
+  scope: Scope,
+  item: Item,
+  { isPointed, isChosen }: Marks,
+): void => {
   const isHung = scope.isHung(item);
   const box = isHung ? restingBoxOf(item, scope) : boxOf(item, scope);
   const isHidden = scope.arrangement.items[item]?.isHidden === true;
 
-  paintCard(scope, box, isChosen);
+  if (isPointed) paintOutline(scope, box);
   // What hangs in the cockpit has its frame and its name there
   if (isHung) return;
   if (isChosen) paintCorners(scope, box);
+  // One that is hidden has only its name to be found by
   if (!isChosen && !isHidden) return;
 
   scope.text(
     `${SUBJECT_NAMES[item]}${isHidden ? " (hidden)" : ""}`,
-    { x: (box.left + box.right) / 2, y: nameY(scope, box) },
-    { size: 12, ink: "bright", align: "center" },
+    {
+      x: (box.left + box.right) / 2,
+      y: isChosen ? nameY(scope, box) : (box.top + box.bottom) / 2,
+    },
+    { size: 12, ink: isChosen ? "bright" : "dim", align: "center" },
   );
 };
 
@@ -154,7 +163,11 @@ const paintGuides = (scope: Scope, { x, y }: Guides): void => {
   );
 };
 
-const paintCircle = (scope: Scope, isChosen: boolean): void => {
+const paintCircle = (
+  scope: Scope,
+  isChosen: boolean,
+  isPointed: boolean,
+): void => {
   const { middleX, middleY, scale } = scope;
   const y = middleY + aimPixels(scope);
   const arm = 7 * scale;
@@ -162,7 +175,7 @@ const paintCircle = (scope: Scope, isChosen: boolean): void => {
   scope.ring(
     { x: middleX, y },
     scope.pixelsOff(CIRCLE_RADIANS) / scale,
-    isChosen ? "bright" : "dim",
+    isChosen || isPointed ? "bright" : "dim",
   );
   // Where the pilot looks, for the circle to be put under it
   scope.strokes(
@@ -182,18 +195,24 @@ const paintCircle = (scope: Scope, isChosen: boolean): void => {
 };
 
 /** The display with something in each place, for the pilot to lay it out. */
-export const paintArranging = (scope: Scope, guides = NO_GUIDES): void => {
+export const paintArranging = (
+  scope: Scope,
+  { guides, pointed }: Pick<Arranger, "guides" | "pointed">,
+): void => {
   const { subject } = useArranging.getState();
 
-  paintCircle(scope, subject === "circle");
+  paintCircle(scope, subject === "circle", pointed.includes("circle"));
+  paintAll(scope);
   for (const item of ITEMS) {
-    const paint = (): void => paintItem(scope, item, item === subject);
+    const paint = (): void =>
+      paintMarks(scope, item, {
+        isPointed: pointed.includes(item),
+        isChosen: item === subject,
+      });
 
-    // Its glass goes where it is itself
+    // They go where it is itself
     if (scope.isHung(item)) scope.placed(item, paint, true);
     else paint();
   }
-  // The numbers go on their glass, and are not dimmed by it
-  paintAll(scope);
   paintGuides(scope, guides);
 };

@@ -1,6 +1,6 @@
 import type { Box, Scope } from "../Scope";
 
-/** Of the corners of a card, and how far outside them their arcs are. */
+/** Of the corners of an outline, and how far outside them their arcs are. */
 const RADIUS = 12;
 const AWAY = 5;
 const ARC_THICKNESS = 3;
@@ -10,12 +10,8 @@ const ARC_ENDS = 0.12;
 const radiusOf = ({ top, bottom }: Box, scale: number): number =>
   Math.min(RADIUS * scale, (bottom - top) / 2);
 
-/** The dimmed glass that something is on while it is laid out. */
-export const paintCard = (
-  { context, scale }: Scope,
-  box: Box,
-  isChosen: boolean,
-): void => {
+/** Round what is pointed at, and nothing behind it: the world is to be seen. */
+export const paintOutline = ({ context, scale }: Scope, box: Box): void => {
   const { left, top, right, bottom } = box;
 
   context.beginPath();
@@ -26,10 +22,8 @@ export const paintCard = (
     bottom - top,
     radiusOf(box, scale),
   );
-  context.fillStyle = `rgba(12, 14, 16, ${isChosen ? 0.5 : 0.28})`;
-  context.fill();
-  context.strokeStyle = `rgba(255, 255, 255, ${isChosen ? 0.6 : 0.2})`;
-  context.lineWidth = scale;
+  context.strokeStyle = "rgba(255, 255, 255, 0.85)";
+  context.lineWidth = 1.5 * scale;
   context.stroke();
 };
 

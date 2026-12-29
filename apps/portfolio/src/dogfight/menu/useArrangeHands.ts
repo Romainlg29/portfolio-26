@@ -21,6 +21,7 @@ export const createArrangeHandlers = (
 
     event.currentTarget.setPointerCapture(event.pointerId);
     arranger.take(placeOf(event));
+    arranger.pointed = [arranger.held];
   },
   onPointerMove: (event: PointerEvent) => {
     if (!isArranging()) {
@@ -32,9 +33,12 @@ export const createArrangeHandlers = (
     const place = placeOf(event);
     const { currentTarget, pointerId } = event;
 
+    const subject = arranger.held ?? arranger.at(place);
+
+    arranger.pointed = [subject];
     currentTarget.classList.toggle(
       "on-key",
-      arranger.isHolding || arranger.at(place) !== null,
+      arranger.isHolding || subject !== null,
     );
     // A second finger does not make it jump
     if (currentTarget.hasPointerCapture(pointerId)) arranger.move(place);
@@ -43,6 +47,8 @@ export const createArrangeHandlers = (
     if (!isArranging()) look.onPointerUp(event);
     else if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       arranger.letGo();
+      // A finger is on nothing once it is lifted
+      if (event.pointerType !== "mouse") arranger.pointed = [];
     }
   },
   onPointerCancel: () => {
