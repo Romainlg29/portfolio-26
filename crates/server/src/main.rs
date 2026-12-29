@@ -34,6 +34,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         return rename_account(env::args().nth(2), env::args().nth(3)).await;
     }
 
+    if env::args().nth(1).as_deref() == Some("hide-flight") {
+        return hide_flight(env::args().nth(2)).await;
+    }
+
     tracing_subscriber::fmt().json().flatten_event(true).init();
     let data = env::var("DATA_DIR").unwrap_or_else(|_| "data".into());
     let origins = env::var("ALLOWED_ORIGINS").unwrap_or_default();
@@ -87,6 +91,16 @@ async fn rename_account(from: Option<String>, to: Option<String>) -> Result<(), 
     records.change_username(account, to).await?.map_err(|obstacle| format!("{obstacle:?}"))?;
 
     Ok(())
+}
+
+/// `server hide-flight <number>` takes a flight out of the gallery for good. It may be done while
+/// the server runs.
+async fn hide_flight(flight: Option<String>) -> Result<(), Box<dyn std::error::Error>> {
+    let flight = flight.ok_or("which flight?")?.parse()?;
+    let data = env::var("DATA_DIR").unwrap_or_else(|_| "data".into());
+    let records = Records::open(&Path::new(&data).join(records::FILE))?;
+
+    if records.hide_for_good(flight).await? { Ok(()) } else { Err("nobody has shown that flight".into()) }
 }
 
 /// `server health` asks a running server how it is, as its container holds no other

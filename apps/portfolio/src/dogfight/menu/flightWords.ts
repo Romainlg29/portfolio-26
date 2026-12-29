@@ -34,6 +34,13 @@ export const isAlone = (opponent: string): boolean => opponent === NOBODY;
 export const describeOpponent = (opponent: string): string =>
   isAlone(opponent) ? "Free flight" : `Against ${opponent}`;
 
+/** The same of a flight that can be somebody else's. */
+export const describeFlight = (opponent: string, pilot?: string): string => {
+  if (pilot === undefined) return describeOpponent(opponent);
+
+  return isAlone(opponent) ? pilot : `${pilot} against ${opponent}`;
+};
+
 /** How it went. One that was cut short was neither won nor lost. */
 export const describeScore = ({
   score,

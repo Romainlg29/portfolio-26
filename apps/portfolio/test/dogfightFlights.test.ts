@@ -9,6 +9,10 @@ import { fetchFlights } from "@/dogfight/net/flightServer";
 
 const ADDRESS = "wss://combat.test/v1/play";
 const CREATED = 201;
+const OWNER = {
+  pilot: 4,
+  caller: { type: "browser", token: "secret" },
+} as const;
 
 const createStorage = () => {
   const flights = new Map<string, unknown>();
@@ -81,6 +85,7 @@ const server = (id: number, endedAt: number) => ({
   ending: "shotDown",
   seconds: 90,
   endedAt,
+  isShared: false,
 });
 
 const answer = vi.fn<typeof fetch>();
@@ -194,7 +199,7 @@ describe("the list of flights", () => {
 
   it("has none of a server that knows of none", async () => {
     answer.mockResolvedValue(new Response(null, { status: 404 }));
-    expect(await fetchFlights(ADDRESS, 4)).toEqual([]);
+    expect(await fetchFlights(ADDRESS, OWNER)).toEqual([]);
     expect(answer.mock.calls[0]![0]).toBe(
       "https://combat.test/v1/pilots/4/flights",
     );
@@ -202,7 +207,7 @@ describe("the list of flights", () => {
 
   it("refuses an answer that is no list", async () => {
     answer.mockResolvedValue(Response.json([{ id: "seven" }]));
-    await expect(fetchFlights(ADDRESS, 4)).rejects.toThrow();
+    await expect(fetchFlights(ADDRESS, OWNER)).rejects.toThrow();
   });
 
   it("finds the fight that was just flown", () => {

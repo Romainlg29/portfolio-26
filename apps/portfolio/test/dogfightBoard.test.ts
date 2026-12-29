@@ -43,7 +43,7 @@ const dogfight = {
   ask: (wish: Wish) => asked.push(wish),
   goOn: vi.fn<() => void>(),
   combat: { downed: 2, tally: new FightTally() },
-  flights: { last: { key: "last" } },
+  flights: { last: { key: "last", serverId: null } },
   rules: { daily: () => DAY },
   school: { run: { id: "gates" }, instructor: { isFlying: false } },
 } as unknown as Dogfight;

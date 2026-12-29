@@ -6,6 +6,7 @@ pub mod arms;
 mod callsign;
 pub mod dailies;
 mod flights;
+mod gallery;
 pub mod guard;
 mod hands;
 pub mod lobby;

@@ -29,7 +29,7 @@ const MOST_SECONDS: u32 = 30 * 60;
 /// Together they hold no more than 48 MB.
 static RECEIVING: Semaphore = Semaphore::const_new(8);
 /// Read back, a recording takes up many times its bytes.
-static READING: Semaphore = Semaphore::const_new(1);
+pub static READING: Semaphore = Semaphore::const_new(1);
 
 #[derive(Deserialize)]
 pub struct Against {
@@ -122,6 +122,15 @@ pub async fn recognize(lobby: &Lobby, headers: &HeaderMap) -> Result<Pilot, Resp
         .ok_or_else(unknown)?;
 
     records.recognize(token).await.map_err(IntoResponse::into_response)?.ok_or_else(unknown)
+}
+
+/// The same for what others may ask as well. None for whoever does not say who they are.
+pub async fn asker(lobby: &Lobby, headers: &HeaderMap) -> Result<Option<Pilot>, Response> {
+    match recognize(lobby, headers).await {
+        Ok(pilot) => Ok(Some(pilot)),
+        Err(refused) if refused.status() == StatusCode::UNAUTHORIZED => Ok(None),
+        Err(refused) => Err(refused),
+    }
 }
 
 fn flown(pilot: Pilot, opponent: String, paints: Vec<Paint>, header: &Header) -> Flown {

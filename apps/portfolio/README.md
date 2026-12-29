@@ -958,6 +958,9 @@ README has the protocol.
   opponent, with the rank that it has worked out itself. A flight keeps
   the `paints` of its jets by the number of their side, beside its recording and not in it,
   so a replay shows them as they were flown (`paintsOf` in `replay/roster.ts`).
+- Flights are private. The server hands a recording only to who flew it, until one of them
+  shares it (`gallery/useSharing.ts`), under Flights or after the fight. `board/pages/gallery.ts` lists
+  what is shared, for anybody to watch.
 - In a fight against a bot a `Coach` (`school/coach`) says which move would do now. `Duel`
   reads how the two jets fly round each other from what the pilot's own sensors see, and
   `tips.ts` lists when each tip fits, the gravest first. `paintCoach` shows it for a few

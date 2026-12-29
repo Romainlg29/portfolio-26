@@ -132,6 +132,7 @@ impl Records {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gallery;
     use combat::daily::Task;
     use combat::fight::{STEPS_PER_SECOND, Side};
     use combat::jet::Controls;
@@ -189,6 +190,31 @@ mod tests {
         }
         assert!(matches!(judge(&records, &pilot, DAY + 1, today + 1, &bytes), Err(Refused::NotDone)));
         assert!(matches!(judge(&records, &pilot, DAY, today, b"garbage"), Err(Refused::NotDone)));
+    }
+
+    #[tokio::test]
+    async fn nobody_shows_how_it_is_done_while_it_counts() {
+        let records = Records::in_memory();
+        let (pilot, _) = records.enlist().await.unwrap();
+        let flown = crate::flights::Flown {
+            mode: crate::protocol::Mode::Training,
+            pilots: [Some(pilot.id), None],
+            callsigns: [pilot.callsign, "Nobody".into()],
+            fliers: Vec::new(),
+            paints: Vec::new(),
+            score: crate::rating::Score::Drawn,
+            ending: None,
+            seconds: 90,
+            is_uploaded: true,
+        };
+        let id = records.keep_flight(&flown, &fly_through(DAY)).unwrap();
+        let today = i64::from(DAY);
+
+        for now in [today, today + 1] {
+            assert!(matches!(records.show_flight(id, pilot.id, now), Err(gallery::Refused::StillCounts)));
+        }
+        records.show_flight(id, pilot.id, today + 2).unwrap();
+        std::fs::remove_dir_all(records.flights()).unwrap();
     }
 
     #[tokio::test]

@@ -10,6 +10,7 @@ import {
 import { filmEnd } from "../../clips/filmClip";
 import { canFilm } from "../../clips/useClip";
 import { isKill } from "../../combat/fallenOf";
+import { isShown, toggleShown, useSharing } from "../../gallery/useSharing";
 import { useFlightReplay } from "../../replay/useFlightReplay";
 import type { Ended, Side } from "../../net/messages";
 import type { BoardContext, LiveKey, LivePage, ReadPage } from "../liveBoard";
@@ -122,6 +123,38 @@ const watchKeys = (dogfight: Dogfight): readonly LiveKey[] => {
   ];
 };
 
+/** Shows a fight to everybody, once the server has it. A headset has no room for it. */
+const shareKeys = (dogfight: Dogfight): readonly LiveKey[] => {
+  const flown = readFlown(dogfight);
+
+  if (!flown || flown.serverId === null || isInVr()) return [];
+
+  const isOn = isShown(flown);
+
+  return [
+    {
+      id: "share-flight",
+      name: isOn ? "In the gallery" : "Share in gallery",
+      spoken: isOn
+        ? "In the gallery, for everybody to see. Take it out"
+        : "Share it with everybody in the gallery",
+      isOn,
+      press: () => void toggleShown(flown),
+    },
+  ];
+};
+
+/** Why it cannot be seen, or not be shared. */
+const readTrouble = (dogfight: Dogfight): string | null => {
+  const flown = readFlown(dogfight);
+  const { refused } = useSharing.getState();
+
+  if (!flown) return null;
+  if (refused && refused.id === flown.serverId) return refused.words;
+
+  return flown.key === useFlightReplay.getState().failed ? CANNOT_SHOW : null;
+};
+
 /** What there is to see from outside. Of a fight that is on nothing is kept yet. */
 const readOutside = (
   dogfight: Dogfight,
@@ -130,7 +163,9 @@ const readOutside = (
   if (code !== undefined) return watchLiveKeys(dogfight, code);
 
   // One who only watched has not flown it
-  return useDogfight.getState().watching === null ? watchKeys(dogfight) : [];
+  return useDogfight.getState().watching === null
+    ? [...watchKeys(dogfight), ...shareKeys(dogfight)]
+    : [];
 };
 
 /** The jet that the visitor flew, or null for one who only watched. */
@@ -242,18 +277,23 @@ const readFightDebrief: ReadPage = (context) => {
   const again = againKeys(dogfight, lastWish, isAlone);
 
   if (dogfight.combat.isAmongMany) {
-    return readStandings(result, ownSide(dogfight), [
-      ...again,
-      ...readOutside(dogfight, result.goesOn),
-      back,
-    ]);
+    return {
+      ...readStandings(result, ownSide(dogfight), [
+        ...again,
+        ...readOutside(dogfight, result.goesOn),
+        back,
+      ]),
+      alert: readTrouble(dogfight),
+    };
   }
-
-  const { failed } = useFlightReplay.getState();
 
   return {
     ...readOwnFight(context, result),
-    alert: readFlown(dogfight)?.key === failed ? CANNOT_SHOW : null,
-    groups: inRows(context, again, [...watchKeys(dogfight), back]),
+    alert: readTrouble(dogfight),
+    groups: inRows(context, again, [
+      ...watchKeys(dogfight),
+      ...shareKeys(dogfight),
+      back,
+    ]),
   };
 };

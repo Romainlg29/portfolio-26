@@ -15,6 +15,7 @@ export type BoardPage =
   | "rooms"
   | "openRoom"
   | "flights"
+  | "gallery"
   | "pilots"
   | "keys"
   | "setup"
@@ -51,6 +52,10 @@ type BoardState = {
   /** What the last change did */
   note: string;
   list: FlightList;
+  /** Whether a press on one of them shares it, and does not show it */
+  isSharing: boolean;
+  /** What others show. Null until the server tells of it */
+  gallery: readonly ListedFlight[] | "failed" | null;
   /** Null until the server tells of them, or for good where it does not */
   standings: readonly Standing[] | null;
   /** The fastest at the challenge of today, in the same way */
@@ -76,6 +81,8 @@ export const useBoard = create<BoardState>()(() => ({
   rebinding: null,
   note: "",
   list: { flights: null, isPartial: false },
+  isSharing: false,
+  gallery: null,
   standings: null,
   fastest: null,
   flown: null,
@@ -89,6 +96,7 @@ export const openPage = (page: BoardPage): void => {
     section: "flying",
     rebinding: null,
     note: "",
+    isSharing: false,
   });
   // Whoever goes elsewhere has left the questions, but for a friend's code
   goToStep(page === "join" || page === "rooms" ? "people" : "home");

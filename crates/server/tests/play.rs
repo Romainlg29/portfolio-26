@@ -96,11 +96,20 @@ impl Server {
         (head.split(' ').nth(1).unwrap().parse().unwrap(), body)
     }
 
+    /// The head and the body of the answer to one who says who they are.
+    async fn ask_as(&self, token: &str, request: &str) -> (String, Vec<u8>) {
+        let headers = format!("Origin: https://site.example\r\nAuthorization: Bearer {token}\r\n");
+
+        self.ask(request, &headers, b"").await
+    }
+
     /// The flights of a pilot, once there are any: they are kept after the last word.
-    async fn flights_of(&self, pilot: i64) -> Value {
+    async fn flights_of(&self, pilot: &Pilot) -> Value {
         let wait = async {
             loop {
-                let flights = self.read(&format!("/v1/pilots/{pilot}/flights")).await;
+                let request = format!("GET /v1/pilots/{}/flights", pilot.id);
+                let flights: Value =
+                    serde_json::from_slice(&self.ask_as(&pilot.token, &request).await.1).unwrap();
 
                 if flights != json!([]) {
                     return flights;
@@ -479,7 +488,7 @@ async fn a_fight_can_be_seen_again_by_both() {
     two.say(json!({ "type": "leave" })).await;
     one.hear("ended").await;
 
-    let (of_one, of_two) = (server.flights_of(one.id).await, server.flights_of(two.id).await);
+    let (of_one, of_two) = (server.flights_of(&one).await, server.flights_of(&two).await);
     assert_eq!((&of_one[0]["side"], &of_one[0]["score"]), (&json!("one"), &json!("won")));
     assert_eq!((&of_two[0]["side"], &of_two[0]["score"]), (&json!("two"), &json!("lost")));
     assert_eq!((&of_one[0]["mode"], &of_one[0]["ending"]), (&json!("ranked"), &json!("forfeited")));
@@ -487,9 +496,10 @@ async fn a_fight_can_be_seen_again_by_both() {
     assert!(of_one[0]["seconds"].as_u64() >= Some(4) && of_one[0]["endedAt"].as_i64() > Some(0));
     assert_eq!(of_one[0]["id"], of_two[0]["id"]);
 
-    let (head, bytes) = server.ask(&format!("GET /v1/flights/{}", of_one[0]["id"]), "", b"").await;
+    let path = format!("/v1/flights/{}", of_one[0]["id"]);
+    let (head, bytes) = server.ask_as(&two.token, &format!("GET {path}")).await;
     assert!(head.starts_with("HTTP/1.1 200") && head.contains("application/octet-stream"), "{head}");
-    assert!(head.contains("immutable") && !head.contains("max-age=5\r\n"), "{head}");
+    assert!(head.contains("cache-control: no-store"), "{head}");
     let recording = Recording::read(&bytes).unwrap();
     assert!(recording.frames() > 0);
     assert_eq!(recording.header.winner, Some(Side::One));
@@ -499,7 +509,30 @@ async fn a_fight_can_be_seen_again_by_both() {
         assert!(server.get(&format!("/v1/flights/{unknown}")).await.starts_with("HTTP/1.1 404"));
     }
     assert!(server.get("/v1/flights/..%2Fportfolio.db").await.starts_with("HTTP/1.1 400"));
-    assert_eq!(server.read("/v1/pilots/999/flights").await, json!([]));
+
+    // It is theirs until one of them shows it to everybody
+    let stranger = server.join(None).await;
+    let asks = async |token: &str, request: String| {
+        let head = server.ask_as(token, &request).await.0;
+
+        head.split(' ').nth(1).unwrap().parse::<u16>().unwrap()
+    };
+    assert_eq!(server.read(&format!("/v1/pilots/{}/flights", one.id)).await, json!([]));
+    assert!(server.get(&path).await.starts_with("HTTP/1.1 404"));
+    assert_eq!(asks(&stranger.token, format!("GET {path}")).await, 404);
+    assert_eq!(asks(&stranger.token, format!("POST {path}/show")).await, 404);
+    assert_eq!(asks("made up", format!("POST {path}/show")).await, 401);
+    assert_eq!(server.read("/v1/gallery").await, json!([]));
+
+    assert_eq!(asks(&one.token, format!("POST {path}/show")).await, 204);
+    assert_eq!(server.ask(&format!("GET {path}"), "", b"").await.1, bytes);
+    let shown = server.read("/v1/gallery").await;
+    assert_eq!((&shown[0]["id"], &shown[0]["opponent"]), (&of_one[0]["id"], &opponent));
+    assert_eq!((&shown[0]["isShared"], &shown[0]["pilot"]), (&json!(true), &of_two[0]["opponent"]));
+
+    assert_eq!(asks(&two.token, format!("POST {path}/hide")).await, 204);
+    assert!(server.get(&path).await.starts_with("HTTP/1.1 404"));
+    assert_eq!(asks(&one.token, format!("POST {path}/show")).await, 403);
 }
 
 #[tokio::test]
@@ -513,7 +546,7 @@ async fn keeps_what_was_flown_when_it_stops() {
     server.lobby.close();
     pilot.hear("closing").await;
 
-    let flights = server.flights_of(pilot.id).await;
+    let flights = server.flights_of(&pilot).await;
     assert_eq!((&flights[0]["mode"], &flights[0]["ending"]), (&json!("training"), &Value::Null));
     assert_eq!(
         (&flights[0]["score"], &flights[0]["opponent"]),
@@ -547,12 +580,12 @@ async fn takes_in_a_training_flight_from_a_page() {
         server.upload(&pilot.token, "%20Simulator,%0A%20Ace%20&paints=gold,aggressor", &bytes).await;
     assert_eq!(status, 201);
     let id = serde_json::from_slice::<Value>(&answer).unwrap()["id"].clone();
-    let flights = server.read(&format!("/v1/pilots/{}/flights", pilot.id)).await;
+    let flights = server.flights_of(&pilot).await;
     assert_eq!((&flights[0]["id"], &flights[0]["opponent"]), (&id, &json!("Simulator, Ace")));
     assert_eq!((&flights[0]["mode"], &flights[0]["side"]), (&json!("training"), &json!("one")));
     assert_eq!((&flights[0]["score"], &flights[0]["seconds"]), (&json!("lost"), &json!(10)));
     assert_eq!(flights[0]["paints"], json!(["gold", "aggressor"]));
-    assert_eq!(server.ask(&format!("GET /v1/flights/{id}"), "", b"").await.1, bytes);
+    assert_eq!(server.ask_as(&pilot.token, &format!("GET /v1/flights/{id}")).await.1, bytes);
     assert_eq!(server.read("/v1/leaderboard").await, json!([]), "it rates nobody");
 
     let empty = Fight::new(Default::default(), 5).recorded().recording().unwrap();
@@ -560,7 +593,7 @@ async fn takes_in_a_training_flight_from_a_page() {
     assert_eq!(server.upload(&pilot.token, "Ace", b"garbage").await.0, 400);
     assert_eq!(server.upload(&pilot.token, "Ace", &empty).await.0, 400, "nothing was flown");
     assert_eq!(server.upload(&pilot.token, "Ace", &vec![0; 6 * 1024 * 1024 + 1]).await.0, 413);
-    assert_eq!(server.read(&format!("/v1/pilots/{}/flights", pilot.id)).await.as_array().unwrap().len(), 1);
+    assert_eq!(server.flights_of(&pilot).await.as_array().unwrap().len(), 1);
 
     let authorization = format!("Authorization: Bearer {}\r\n", pilot.token);
     let elsewhere = format!("Origin: https://elsewhere.example\r\n{authorization}");
@@ -690,13 +723,13 @@ async fn friends_fight_bots_together_in_a_private_room() {
     host.hear("ended").await;
 
     // Each finds it among their flights, to be seen again
-    for (pilot, side) in [(host.id, "one"), (guest.id, "two")] {
+    for (pilot, side) in [(&host, "one"), (&guest, "two")] {
         let flight = server.flights_of(pilot).await[0].clone();
         assert_eq!((&flight["mode"], &flight["side"]), (&json!("room"), &json!(side)));
         assert_eq!((&flight["score"], &flight["opponent"]), (&json!("lost"), &json!("3 others")));
         assert_eq!(flight["players"].as_array().unwrap().len(), 4);
         assert_eq!(flight["paints"].as_array().unwrap().len(), 4);
-        let bytes = server.ask(&format!("GET /v1/flights/{}", flight["id"]), "", b"").await.1;
+        let bytes = server.ask_as(&pilot.token, &format!("GET /v1/flights/{}", flight["id"])).await.1;
         assert_eq!(Recording::read(&bytes).unwrap().header.teams.len(), 4);
     }
 }
