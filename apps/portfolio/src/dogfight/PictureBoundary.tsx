@@ -49,6 +49,9 @@ export class PictureBoundary extends Component<
         <a className="key" href="/">
           Back to the hangar
         </a>
+        <a className="key" href="/account/">
+          Your account
+        </a>
         {reasons.map((reason) => (
           <p key={reason} className="reason">
             {reason}

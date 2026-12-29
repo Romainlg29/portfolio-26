@@ -1255,10 +1255,17 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 
 `/account/` (`src/account`) is a page of its own: creating an account, signing in with a passkey,
 passkeys, recovery codes, the username, a copy of all that is kept, and deleting it. The server's half
-is in `crates/README.md`, "Accounts". The dogfight shows the way there under Setup, once the server
-says that it has accounts.
+is in `crates/README.md`, "Accounts".
 
-- **Nothing else runs there.** `vite/policy.ts` writes a content security policy into the page, by which
+The same is on the cockpit's screen (`board/pages/account.ts`), under Setup, once the server says that it
+has accounts. Both read `useAccount` and do the same `deeds`, so what is said and done is written once.
+What is typed there is in `accountFields.ts`. Signing in or out opens the line to the server anew
+(`meetAgain`), which then says who the pilot is.
+
+- **The page is the fallback**: "Web page" leads to it, and only it removes a passkey, hands out the data
+  and deletes the account. It also works where no jet can be drawn.
+- **In a headset** there is only "Show a code", or signing out, as a browser shows no passkey there.
+- **Nothing else runs on the page.** `vite/policy.ts` writes a content security policy into the page, by which
   it loads the site's own files and asks the combat server, and nobody else. It has no analytics, and
   nginx lets no page show it in a frame.
 - **What could take the account away** is asked for once more with a passkey (`surely` in `deeds.ts`),

@@ -19,8 +19,12 @@ export type BoardPage =
   | "pilots"
   | "keys"
   | "setup"
+  | "account"
   | "credits"
   | "pause";
+
+/** What is typed on the page of the account. */
+export type AccountField = "create" | "rename" | "recover" | "letIn";
 
 /** A command whose keys are changed. */
 export type Rebinding = {
@@ -42,8 +46,9 @@ type BoardState = {
   page: BoardPage;
   /** Which part of a page that has too much for one screen */
   part: number;
-  /** As much of an invitation's code as was typed */
+  /** As much of an invitation's code, or of what the account asks for, as was typed */
   code: string;
+  field: AccountField | null;
   /** What the next room is opened with */
   terms: RoomTerms;
   /** Which kind of controls is shown */
@@ -69,6 +74,7 @@ export const useBoard = create<BoardState>()(() => ({
   page: "fight",
   part: 0,
   code: "",
+  field: null,
   terms: {
     isPublic: true,
     format: "freeForAll",
@@ -93,6 +99,7 @@ export const openPage = (page: BoardPage): void => {
     page,
     part: 0,
     code: "",
+    field: null,
     section: "flying",
     rebinding: null,
     note: "",

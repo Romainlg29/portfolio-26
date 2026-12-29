@@ -41,8 +41,10 @@ export const showCode = (): void =>
 
     useAccount.setState({ link: code });
     try {
-      do await wait(ASK_AGAIN_MILLISECONDS);
-      while (!(await isLetIn(ticket)));
+      do {
+        await wait(ASK_AGAIN_MILLISECONDS);
+        if (useAccount.getState().link !== code) return null;
+      } while (!(await isLetIn(ticket)));
     } finally {
       useAccount.setState({ link: null });
     }
@@ -50,6 +52,9 @@ export const showCode = (): void =>
 
     return null;
   });
+
+/** Nobody waits for it to be typed any more. */
+export const hideCode = (): void => useAccount.setState({ link: null });
 
 /** Asks which device it is that shows a code. */
 export const lookAtCode = (code: string): void =>
