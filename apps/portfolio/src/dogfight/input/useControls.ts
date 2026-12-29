@@ -41,6 +41,8 @@ const saved = z.object({
   isLookUpInverted: orElse(z.boolean(), false),
   /** Else a mouse to the right looks right, and a finger pulls the picture */
   isLookAsideInverted: orElse(z.boolean(), false),
+  /** Whether the flight computer helps to aim the gun */
+  isGunAidOn: orElse(z.boolean(), true),
   /** Null until it is chosen: it is then as the system asks for motion */
   isVibrationOn: orElse(z.nullable(z.boolean()), null),
 });
@@ -148,6 +150,7 @@ useControls.subscribe((state) => {
     isLookUpInverted,
     isLookAsideInverted,
     isVibrationOn,
+    isGunAidOn,
   } = state;
 
   try {
@@ -160,6 +163,7 @@ useControls.subscribe((state) => {
         isLookUpInverted,
         isLookAsideInverted,
         isVibrationOn,
+        isGunAidOn,
       }),
     );
   } catch {
