@@ -147,6 +147,7 @@ const fightWith = (you: Suffering, foe: Suffering): Combat => {
     own: jet,
     foe: jet,
     others: { seen: new Map() },
+    gunAid: { isHolding: false },
     launchReach: { current: null },
     missiles: new Map(),
     arenaMeters: 0,

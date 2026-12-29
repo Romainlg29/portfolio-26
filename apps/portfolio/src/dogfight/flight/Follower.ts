@@ -47,6 +47,11 @@ export class Follower {
   protected readonly _spin = new Vector3();
   protected _seenAtStep = -1;
 
+  /** How its velocity is seen to change, metres a second, each second. */
+  get acceleration(): Readonly<Vector3> {
+    return this._acceleration;
+  }
+
   /** How hard it is seen to turn, in g: what its wings hold of it. */
   get loadFactor(): number {
     const { x, y, z } = this._acceleration;

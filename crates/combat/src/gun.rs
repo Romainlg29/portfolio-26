@@ -28,7 +28,7 @@ pub struct GunSettings {
 
 impl Default for GunSettings {
     fn default() -> Self {
-        Self { rounds_per_second: 28.0, spread_radians: 0.0025, damage: 14.0 }
+        Self { rounds_per_second: 28.0, spread_radians: 0.0025, damage: 28.0 }
     }
 }
 

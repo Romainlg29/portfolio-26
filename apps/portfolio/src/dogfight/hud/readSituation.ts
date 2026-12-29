@@ -25,6 +25,8 @@ export type Target = {
   readonly towards: Vector3;
   /** Of its movement, what the visitor's jet does not share. Null unranged */
   readonly drift: Vector3 | null;
+  /** How its velocity changes. Null unranged */
+  readonly acceleration: Readonly<Vector3> | null;
   /** Null while nothing tells how far it is */
   meters: number | null;
   /** How fast that shrinks, metres a second */
@@ -55,7 +57,11 @@ export type Situation = {
 /** A jet that is seen now, where the picture draws it. */
 const seen = (
   { own }: Combat,
-  { position, velocity }: Pick<Follower, "position" | "velocity">,
+  {
+    position,
+    velocity,
+    acceleration,
+  }: Pick<Follower, "position" | "velocity" | "acceleration">,
 ) => {
   const towards = new Vector3().subVectors(position, own.position);
   const meters = towards.length();
@@ -64,6 +70,7 @@ const seen = (
   return {
     towards,
     drift,
+    acceleration,
     meters,
     closing: -drift.dot(towards) / (meters || 1),
   };
@@ -73,6 +80,7 @@ const seen = (
 const remembered = ({ direction, rangeMeters, closingSpeed }: SensorTrack) => ({
   towards: new Vector3().fromArray(direction).multiplyScalar(rangeMeters ?? 1),
   drift: null,
+  acceleration: null,
   meters: rangeMeters,
   closing: closingSpeed,
 });

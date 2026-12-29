@@ -3,6 +3,7 @@ import { type Ahead, Follower } from "../flight/Follower";
 import { OwnJet, STEP_SECONDS } from "../flight/OwnJet";
 import type { Rules } from "../flight/Rules";
 import type { JetAction, PilotInput } from "../input/PilotInput";
+import { useControls } from "../input/useControls";
 import type { HoldAction } from "../input/ways";
 import type { Line } from "../net/Line";
 import type {
@@ -17,6 +18,7 @@ import type {
   View,
 } from "../net/messages";
 import { HeadLook } from "./HeadLook";
+import { GunAid } from "./GunAid";
 import { isFireHeld } from "./isFireHeld";
 import { LaunchReach } from "./LaunchReach";
 import { MissileWatch, type Watched } from "./MissileWatch";
@@ -108,6 +110,8 @@ export class Combat {
   protected _stores: string | null = null;
   protected _fight: number | null = null;
   protected readonly _choice = new TargetChoice();
+  /** Helps to aim the gun while its trigger is held */
+  readonly gunAid = new GunAid();
   protected _seconds = 0;
   /** Since the last word of the server */
   protected _untoldSeconds = 0;
@@ -323,6 +327,10 @@ export class Combat {
     }
 
     input.read(seconds);
+    // Not over an instructor who flies in the pilot's place
+    if (useControls.getState().isGunAidOn && !input.copilot) {
+      this.gunAid.steer(this, input.controls, seconds);
+    }
     this._seconds += seconds;
     while (this._seconds >= STEP_SECONDS) {
       this._seconds -= STEP_SECONDS;
