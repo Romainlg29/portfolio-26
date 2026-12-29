@@ -59,7 +59,6 @@ describe("the settings of an account", () => {
 
     expect(server.get("aids")).toEqual({
       ghost: "off",
-      isCoached: true,
       planeVoice: "plane-9",
       instructorVoice: "instructor-1",
     });
@@ -67,7 +66,7 @@ describe("the settings of an account", () => {
 
   it("are taken over by every other", async () => {
     useAids.setState({ ghost: "off" });
-    server.set("aids", { ghost: "instructor", isCoached: false });
+    server.set("aids", { ghost: "instructor" });
     server.set("look", { paint: "ocean", visor: "amber" });
     await sync.meet(welcome("signedIn"));
 
@@ -97,7 +96,7 @@ describe("the settings of an account", () => {
     sync.dispose();
 
     // Meanwhile, in another browser
-    server.set("aids", { ghost: "instructor", isCoached: true });
+    server.set("aids", { ghost: "instructor" });
     server.set("look", { paint: "gold", visor: "rose" });
     sync = new SettingsSync(ADDRESS);
     await sync.meet(welcome("signedIn"));
@@ -112,7 +111,7 @@ describe("settings that are not the account's", () => {
     useAids.setState({ ghost: "off" });
     await sync.meet(welcome("signedIn"));
     useAids.setState({ ghost: "best" });
-    server.set("aids", { ghost: "instructor", isCoached: true });
+    server.set("aids", { ghost: "instructor" });
     await sync.meet(welcome("signedIn", 8));
 
     expect(useAids.getState().ghost).toBe("instructor");

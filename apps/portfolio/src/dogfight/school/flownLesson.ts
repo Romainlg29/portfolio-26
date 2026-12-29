@@ -5,8 +5,8 @@ import type { Moment } from "./Moment";
 
 /** One thing to do with the jet, told as an instructor in the back seat would. */
 export type Move = {
-  /** Its recording, which names no key */
-  line: InstructorLine;
+  /** Its recording, which names no key. None outside the school */
+  line?: InstructorLine;
   /** As short as a shout */
   cue: string;
   /** How it is done. `{pull}` becomes the key or the stick for it */

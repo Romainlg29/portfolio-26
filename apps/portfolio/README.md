@@ -743,7 +743,7 @@ README has the protocol.
     again while it lasts, a light of the caution panel once. Such a call is dropped when it
     has waited for three seconds.
   - `Lecture` (`school`) finds the instructor's words in how a lesson goes. Each move of a
-    lesson, and each tip of the coach, carries the number of its `line`. New words need a
+    lesson carries the number of its `line`. New words need a
     new line there and in the list, and a recording in each voice: a test looks for them.
   - A `Speaker` says one line after the other, and breaks off for something newer. The
     instructor is quieter while the plane speaks, and begins nothing new until it is done.
@@ -1035,10 +1035,8 @@ README has the protocol.
 - Flights are private. The server hands a recording only to who flew it, until one of them
   shares it (`gallery/useSharing.ts`), under Flights or after the fight. `board/pages/gallery.ts` lists
   what is shared, for anybody to watch.
-- In a fight against a bot a `Coach` (`school/coach`) says which move would do now. `Duel`
-  reads how the two jets fly round each other from what the pilot's own sensors see, and
-  `tips.ts` lists when each tip fits, the gravest first. `paintCoach` shows it for a few
-  seconds. Whether it speaks is in `dogfight-aids`, set in the menu over the fight.
+- The instructor stays in the school. In any other fight nobody says what to do but the
+  plane, with its warnings, and the daily challenge has its task on the display alone.
 - A `Ghost` flies along in a lesson: the visitor's own best, kept in `dogfight-ghost-…`, or the
   instructor's, from `instructorTracks.json`. Each goal is a race from where it is
   begun, so a track is kept as seen from its start. After a change to a lesson or to how a

@@ -1,7 +1,6 @@
 import {
   flownDay,
   hasGoals,
-  isBotFight,
   isPlayground,
   useDogfight,
 } from "../../combat/useDogfight";
@@ -9,12 +8,7 @@ import { canBeShown, isLesson } from "@/deck/lessons";
 import type { HelmetSetting } from "@/jet/cockpit/seat";
 import { toggleHelmet, useHelmet } from "../../hud/useHelmet";
 import type { Dogfight } from "../../combat/Dogfight";
-import {
-  type GhostChoice,
-  nextGhost,
-  toggleCoach,
-  useAids,
-} from "../../school/useAids";
+import { type GhostChoice, nextGhost, useAids } from "../../school/useAids";
 import type { LiveKey, ReadPage } from "../liveBoard";
 import { headsetKeys } from "./fight";
 
@@ -79,22 +73,6 @@ const schoolKeys = (dogfight: Dogfight): readonly LiveKey[] => {
   ];
 };
 
-/** Has the coach speak up in a fight against a bot, or not. */
-const coachKeys = (): readonly LiveKey[] => {
-  const { isCoached } = useAids.getState();
-
-  return [
-    {
-      id: "coach",
-      name: "Coach",
-      value: isCoached ? "Gives hints" : "Silent",
-      spoken: `Hints of the coach: ${isCoached ? "on" : "off"}`,
-      isOn: isCoached,
-      press: toggleCoach,
-    },
-  ];
-};
-
 const waitWords = (state: ReturnType<typeof useDogfight.getState>): string => {
   if (flownDay(state) !== null) return "The clock waits for you";
 
@@ -144,11 +122,6 @@ export const readPause: ReadPage = ({ dogfight, isCompact, isWorn }) => {
         label: flownDay(state) === null ? "School" : "Daily challenge",
         columns: 2,
         keys: isRaced ? schoolKeys(dogfight) : [],
-      },
-      {
-        label: "School",
-        columns: 2,
-        keys: isBotFight(state) ? coachKeys() : [],
       },
       { label: "Helmet", columns: 4, keys: isWorn ? helmetKeys() : [] },
     ],
