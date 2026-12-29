@@ -73,6 +73,8 @@ struct Inner {
     arms: Arms,
     /// What the trained bot flies by. Without one it flies as an ace does
     pilot: Option<Arc<Network>>,
+    /// As `pilot`, where there are only guns
+    gunfighter: Option<Arc<Network>>,
     /// Counts connections and fights, so that each has a number of its own
     numbers: AtomicU64,
     /// True once the server stops
@@ -177,6 +179,7 @@ impl Lobby {
             notices,
             arms: Arms::default(),
             pilot: crate::pilot::built_in(),
+            gunfighter: crate::pilot::built_in_guns(),
             numbers: AtomicU64::new(1),
             is_closed: watch::Sender::new(false),
         }))
@@ -197,10 +200,11 @@ impl Lobby {
     }
 
     /// A bot of that skill, the trained one with what it flies by.
-    fn bot(&self, side: Side, skill: Skill) -> Bot {
+    fn bot(&self, side: Side, skill: Skill, battle: Battle) -> Bot {
         let bot = Bot::new(side, skill, rand::random());
+        let network = if battle == Battle::Guns { &self.0.gunfighter } else { &self.0.pilot };
 
-        match &self.0.pilot {
+        match network {
             Some(network) if skill == Skill::Ai => bot.with_network(network.clone()),
             _ => bot,
         }
@@ -314,7 +318,7 @@ impl Lobby {
         let line = hall.lines.get(&pilot.id).cloned().ok_or(Refusal::Unavailable)?;
         let name = if skill == Skill::Ai { "AI".to_owned() } else { format!("{skill:?}") };
         let bot = Contender::Bot {
-            bot: Box::new(self.bot(Side::Two, skill)),
+            bot: Box::new(self.bot(Side::Two, skill, battle)),
             callsign: format!("Simulator, {name}"),
         };
         let contenders = vec![Contender::Pilot { pilot, line }, bot];
@@ -492,7 +496,7 @@ impl Lobby {
                         bots += 1;
 
                         Contender::Bot {
-                            bot: Box::new(self.bot(side, terms.skill)),
+                            bot: Box::new(self.bot(side, terms.skill, terms.battle)),
                             callsign: format!("{:?} {bots}", terms.skill),
                         }
                     }

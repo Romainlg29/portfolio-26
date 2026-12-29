@@ -228,6 +228,8 @@ struct Page {
     reach_finder: Option<ReachFinder>,
     /// What the trained bot flies by, once the page has handed it in
     network: Option<Arc<Network>>,
+    /// As `network`, where there are only guns
+    gunfighter: Option<Arc<Network>>,
 }
 
 impl Page {
@@ -267,6 +269,7 @@ thread_local! {
         air: Box::default(),
         reach_finder: None,
         network: None,
+        gunfighter: None,
     });
 }
 
@@ -440,6 +443,16 @@ extern "C" fn learn() -> bool {
     })
 }
 
+/// As `learn`, for the model that flies where there are only guns.
+#[unsafe(no_mangle)]
+extern "C" fn learn_guns() -> bool {
+    with_page(|page| {
+        page.gunfighter = Network::read(&std::mem::take(&mut page.file)).ok().map(Arc::new);
+
+        page.gunfighter.is_some()
+    })
+}
+
 /// Begins a fight against a bot, with the load in the text. `skill` counts up from the
 /// rookie to the ace, and then comes the trained one, `seed` is a whole number, and `battle` is 0 for a dogfight, 1 for one
 /// beyond visual range and 2 for one with guns only. `sky` is a place in `Sky::ALL`.
@@ -454,8 +467,10 @@ extern "C" fn train(bytes: usize, skill: u32, seed: f64, battle: u32, sky: u32) 
         };
         let mut bot = Bot::new(Side::Two, skill, (seed as u64).wrapping_add(1));
 
+        let network = if battle_at(battle) == Battle::Guns { &page.gunfighter } else { &page.network };
+
         if skill == Skill::Ai
-            && let Some(network) = &page.network
+            && let Some(network) = network
         {
             bot = bot.with_network(network.clone());
         }

@@ -4,6 +4,19 @@ use combat::bot::{Bot, Habits, Network, Reflexes, Skill};
 use combat::fight::{Entrant, Fight, Side};
 use combat::loadout::Loadout;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Set once, by `--guns`: all fights are of `Battle::Guns`.
+pub static IS_GUNS_ONLY: AtomicBool = AtomicBool::new(false);
+
+pub fn is_guns_only() -> bool {
+    IS_GUNS_ONLY.load(Ordering::Relaxed)
+}
+
+/// The battle within sight: with `--guns`, the one with nothing but guns.
+pub fn close_battle() -> Battle {
+    if is_guns_only() { Battle::Guns } else { Battle::Dogfight }
+}
 
 #[derive(Clone, Copy, Default)]
 pub struct Score {
@@ -136,7 +149,7 @@ pub fn score_with_habits(
 fn group(network: &Arc<Network>, teams: &[usize], pilots: usize, reflexes: Reflexes, number: u64) -> Score {
     let seed = 0x6EED_0000_0000 + number;
     let entrants = teams.iter().map(|team| Entrant { loadout: Loadout::default(), team: *team });
-    let mut fight = Fight::among(Battle::Dogfight, entrants.collect(), seed).expect("teams").in_wind();
+    let mut fight = Fight::among(close_battle(), entrants.collect(), seed).expect("teams").in_wind();
     let mut bots: Vec<Bot> = fight
         .sides()
         .zip(0..)
@@ -193,7 +206,11 @@ pub fn report(network: &Network, fights: usize, threads: usize) {
     let network = Arc::new(network.clone());
     println!("Trained by rules {}", network.rules);
 
-    for battle in [Battle::Dogfight, Battle::Bvr] {
+    for battle in [close_battle(), Battle::Bvr] {
+        if is_guns_only() && battle == Battle::Bvr {
+            continue;
+        }
+
         for skill in [Skill::Rookie, Skill::Veteran, Skill::Ace] {
             let Score { wins, losses, draws } = score(&network, skill, battle, fights, threads);
             println!("{battle:?} against the {skill:?}: {wins} won, {losses} lost, {draws} drawn");
