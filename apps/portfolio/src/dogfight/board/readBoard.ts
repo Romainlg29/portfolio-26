@@ -60,7 +60,6 @@ const TABLESS: ReadonlySet<BoardPage> = new Set([
   "rooms",
   "openRoom",
   "gallery",
-  "account",
   "credits",
 ]);
 

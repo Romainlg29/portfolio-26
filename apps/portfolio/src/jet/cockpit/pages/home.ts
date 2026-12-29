@@ -1,5 +1,6 @@
 import type { Painter } from "@/consoles";
 import type { Board, BoardKey } from "@/deck/board";
+import { openAccount } from "@/deck/useDeck";
 import { areEnginesOn } from "../../power";
 import { summarize, useLoadout } from "../../hardpoints";
 import { TABS } from "../tabs";
@@ -9,6 +10,11 @@ import { boardTiles, paintWords } from "./board";
 import { FLYING_ROOM } from "./boardLayout";
 
 const PAGE = "page-";
+const ACCOUNT: BoardKey = {
+  id: "account",
+  name: "Account",
+  spoken: "Your account",
+};
 
 const card = (
   page: PageId,
@@ -58,12 +64,14 @@ const SMALL: readonly PageId[] = [
   "setup",
 ];
 
-const readTabs = (): readonly BoardKey[] =>
-  SMALL.map((page) => ({
+const readTabs = (): readonly BoardKey[] => [
+  ACCOUNT,
+  ...SMALL.map((page) => ({
     id: `${PAGE}${page}`,
     name: page === "setup" ? "Fight screens" : TABS[page].title,
     spoken: TABS[page].spoken,
-  }));
+  })),
+];
 
 const readHome = (): Board => {
   const cards = readCards();
@@ -87,6 +95,12 @@ const readHome = (): Board => {
 };
 
 const open = (id: string): void => {
+  if (id === ACCOUNT.id) {
+    openAccount();
+
+    return;
+  }
+
   const page = PAGES.find((known) => id === `${PAGE}${known}`);
 
   if (page) readPage(page);

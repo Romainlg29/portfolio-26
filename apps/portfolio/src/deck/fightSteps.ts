@@ -291,11 +291,16 @@ export const LEAVING = {
 } as const;
 
 export type LobbyTab = {
-  page: "flights" | "pilots" | "keys" | "setup";
+  page: "account" | "flights" | "pilots" | "keys" | "setup";
   name: string;
   spoken: string;
 };
 
+export const ACCOUNT_TAB: LobbyTab = {
+  page: "account",
+  name: "Account",
+  spoken: "Your account",
+};
 export const KEYS_TAB: LobbyTab = {
   page: "keys",
   name: "Controls",
@@ -309,6 +314,7 @@ export const SETUP_TAB: LobbyTab = {
 
 /** All that is not a fight, under the first question. */
 export const LOBBY_TABS: readonly LobbyTab[] = [
+  ACCOUNT_TAB,
   { page: "flights", name: "Flights", spoken: "Your flights" },
   { page: "pilots", name: "Pilots", spoken: "Best pilots" },
   KEYS_TAB,
