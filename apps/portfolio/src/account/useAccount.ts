@@ -10,6 +10,8 @@ type AccountState = {
   codes: readonly string[] | null;
   /** What this browser shows, to be typed where the owner is signed in */
   link: string | null;
+  /** Whether a QR code is looked for with the camera, and whether that is allowed yet */
+  scan: "asking" | "looking" | null;
   /** Another browser that shows one, and is not let in yet */
   guest: { code: string; name: string } | null;
   isBusy: boolean;
@@ -22,6 +24,7 @@ export const useAccount = create<AccountState>()(() => ({
   overview: null,
   codes: null,
   link: null,
+  scan: null,
   guest: null,
   isBusy: false,
   word: null,

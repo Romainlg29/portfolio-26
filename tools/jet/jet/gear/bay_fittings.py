@@ -7,7 +7,7 @@ flat: the stores' fins come within 30 mm of the walls.
 import numpy as np
 
 from .. import openings
-from . import dressing, kit, liner, parts
+from . import dressing, kit
 from .liner import FRAME
 
 BAY = openings.WEAPON_BAY

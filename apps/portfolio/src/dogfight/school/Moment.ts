@@ -18,7 +18,7 @@ const FAR_METERS = 20_000;
 
 const path = new Vector3();
 
-/** The pilot's jet and what is round it, as the coach and the instructor see it. */
+/** The pilot's jet and what is round it, as the instructor sees it. */
 export class Moment {
   readonly position = new Vector3();
   readonly velocity = new Vector3();

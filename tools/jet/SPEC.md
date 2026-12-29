@@ -47,6 +47,11 @@ jet fed through its cables. A toggle is `CTRL_Toggle_<Name>_<side>`, ±25°, awa
 legends again after a change to a panel: `python -m jet.cockpit.textures`. It stops if a legend is cut or lies on another.
 `JET_FONT` names the font's file.
 
+A headset draws level 1, whose textures are a quarter as wide as they are painted, with the eyes as near as level 0 has
+them. It has the legends apart, `textures/jet/legends_*.avif`: whole, in bold, brighter, and each panel written as much
+larger as leaves its words room, up to 16%. After any change to a panel: `python -m jet.cockpit.textures --worn`, which the
+whole painting does too, then `node pipeline/legends.js`. The places are the same, so that no model is built again.
+
 A guard is a red cover (`Guard_Red`), one clean satin red, inside a yellow and black frame on its panel. MASTER ARM is
 written on its cover, the other guards' names on the panel, on the pilot's side. The jet is a prototype: none of its
 panels or switches is worn, guards included. Amber means caution: `ARM`, a lamp that warns, the lit end of a guarded

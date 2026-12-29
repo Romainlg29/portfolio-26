@@ -44,12 +44,17 @@ export const wornWays = ["tap", "held"] as const;
 
 export type WornWay = (typeof wornWays)[number];
 export type WornPress = Readonly<{ button: WornButton; way: WornWay }>;
-export type ButtonDeeds = Readonly<Record<WornWay, WornAction | null>>;
+/** What a press does: nothing, one thing, or two at once. */
+export type Deeds = readonly WornAction[];
+export type ButtonDeeds = Readonly<Record<WornWay, Deeds>>;
+
+/** As many as one press can do. */
+export const MOST_DEEDS = 2;
 
 /**
  * What the buttons do for a hand that grips the stick, or the throttle. Only the
  * thumbsticks do theirs for any hand. The gun is always on exactly one button, which
- * does nothing else: it fires for as long as that is held.
+ * does nothing else by being held: it fires for as long as that is.
  */
 export type WornBindings = Readonly<Record<WornButton, ButtonDeeds>>;
 
@@ -62,14 +67,14 @@ export const wornPresses: readonly WornPress[] = wornButtons.flatMap((button) =>
 );
 
 export const defaultWornBindings: WornBindings = {
-  "left-trigger": { tap: "releaseDecoy", held: "releaseChaff" },
-  "left-lower": { tap: "toggleBrake", held: "toggleLimiter" },
-  "left-upper": { tap: "switchRadar", held: "seeThrough" },
-  "left-stick": { tap: "pickOnScreen", held: "helmetMarks" },
-  "right-trigger": { tap: "fire", held: null },
-  "right-lower": { tap: "nextArm", held: "showMissile" },
-  "right-upper": { tap: "lock", held: "nextTarget" },
-  "right-stick": { tap: "centerLook", held: "nextCamera" },
+  "left-trigger": { tap: ["releaseDecoy"], held: ["releaseChaff"] },
+  "left-lower": { tap: ["toggleBrake"], held: ["toggleLimiter"] },
+  "left-upper": { tap: ["switchRadar"], held: ["seeThrough"] },
+  "left-stick": { tap: ["pickOnScreen"], held: ["helmetMarks"] },
+  "right-trigger": { tap: ["fire"], held: [] },
+  "right-lower": { tap: ["nextArm"], held: ["showMissile"] },
+  "right-upper": { tap: ["lock"], held: ["nextTarget"] },
+  "right-stick": { tap: ["centerLook"], held: ["nextCamera"] },
 };
 
 const PART_NAMES: Readonly<Record<WornSide, Record<WornPart, string>>> = {
@@ -110,27 +115,108 @@ export const pressesOf = (
   bindings: WornBindings,
   action: WornAction,
 ): readonly WornPress[] =>
-  wornPresses.filter(({ button, way }) => bindings[button][way] === action);
+  wornPresses.filter(({ button, way }) =>
+    bindings[button][way].includes(action),
+  );
 
-/** Whether the gun can be fired, and nothing else happens as it is. */
+/** Whether a button fires the gun for as long as it is held. */
+export const hasGun = (bindings: WornBindings, button: WornButton): boolean =>
+  bindings[button].tap.includes("fire");
+
+/** Whether the gun can be fired, and nothing else begins as it goes on. */
 export const isFlyable = (bindings: WornBindings): boolean => {
   const [press, ...others] = pressesOf(bindings, "fire");
 
   return (
     press?.way === "tap" &&
     others.length === 0 &&
-    bindings[press.button].held === null
+    bindings[press.button].held.length === 0
   );
 };
 
 const set = (
   bindings: WornBindings,
   { button, way }: WornPress,
-  action: WornAction | null,
+  deeds: Deeds,
 ): WornBindings => ({
   ...bindings,
-  [button]: { ...bindings[button], [way]: action },
+  [button]: { ...bindings[button], [way]: deeds },
 });
+
+const without = (deeds: Deeds, action: WornAction): Deeds =>
+  deeds.filter((other) => other !== action);
+
+/** Has no button do it, for it to be put on another. */
+const takeOut = (bindings: WornBindings, action: WornAction): WornBindings => {
+  let left = bindings;
+
+  for (const press of pressesOf(bindings, action)) {
+    left = set(left, press, without(left[press.button][press.way], action));
+  }
+
+  return left;
+};
+
+/** Takes an action off its button. The gun stays: a jet has to have one. */
+export const takeOff = (
+  bindings: WornBindings,
+  action: WornAction,
+): WornBindings => (action === "fire" ? bindings : takeOut(bindings, action));
+
+/**
+ * Whether a press may do an action, whatever else it does. The gun is only for a
+ * tap, and nothing is held for on its button.
+ */
+export const canPut = (
+  bindings: WornBindings,
+  { button, way }: WornPress,
+  action: WornAction,
+): boolean => {
+  if (way === "tap") return true;
+
+  return action !== "fire" && !hasGun(bindings, button);
+};
+
+/** What a press does beside an action. */
+export const othersOn = (
+  bindings: WornBindings,
+  { button, way }: WornPress,
+  action: WornAction,
+): Deeds => without(bindings[button][way], action);
+
+/** Whether a press has room for an action beside what it does. */
+export const canShare = (
+  bindings: WornBindings,
+  press: WornPress,
+  action: WornAction,
+): boolean =>
+  canPut(bindings, press, action) &&
+  othersOn(bindings, press, action).length < MOST_DEEDS;
+
+/**
+ * Has a press do an action beside what it does already. The gun leaves its old
+ * button free to be held for something, and takes that from its new one.
+ */
+export const share = (
+  bindings: WornBindings,
+  press: WornPress,
+  action: WornAction,
+): WornBindings => {
+  if (!canShare(bindings, press, action)) return bindings;
+
+  const { button, way } = press;
+  const [from] = pressesOf(bindings, action);
+  const left = takeOut(bindings, action);
+  const put = set(left, press, [...left[button][way], action]);
+
+  if (action !== "fire" || !from || from.button === button) return put;
+
+  return set(
+    set(put, { button: from.button, way: "held" }, put[button].held),
+    { button, way: "held" },
+    [],
+  );
+};
 
 /** Has two buttons do all that the other did. */
 const swapButtons = (
@@ -143,54 +229,51 @@ const swapButtons = (
   [other]: bindings[one],
 });
 
-/**
- * Whether an action can be put on a press. The gun is only for a tap, and gives
- * its own button up for nothing but what another one does.
- */
-export const canPut = (
-  bindings: WornBindings,
-  { button, way }: WornPress,
-  action: WornAction | null,
-): boolean => {
-  if (bindings[button].tap === "fire") {
-    return (
-      way === "tap" &&
-      action !== null &&
-      (action === "fire" || pressesOf(bindings, action).length > 0)
-    );
-  }
-
-  return action !== "fire" || way === "tap";
-};
-
-/**
- * Puts an action on a press. What was there goes to where the action comes from,
- * so that nothing is lost, unless another press does that too. The gun changes
- * places with the whole of a button.
- */
-export const putOn = (
+/** Whether what a press does can go to where an action comes from. */
+export const canSwap = (
   bindings: WornBindings,
   press: WornPress,
-  action: WornAction | null,
+  action: WornAction,
+): boolean =>
+  canPut(bindings, press, action) &&
+  // The gun has to have somewhere to go
+  (!bindings[press.button][press.way].includes("fire") ||
+    pressesOf(bindings, action).length > 0);
+
+/**
+ * Has a press do an action alone, and what it did go to where that comes from. The
+ * gun changes places with the whole of a button.
+ */
+export const swap = (
+  bindings: WornBindings,
+  press: WornPress,
+  action: WornAction,
 ): WornBindings => {
   const { button, way } = press;
   const before = bindings[button][way];
-
-  if (before === action || !canPut(bindings, press, action)) return bindings;
-  if (action === null) return set(bindings, press, null);
-
   const [from] = pressesOf(bindings, action);
 
-  if (from === undefined) return set(bindings, press, action);
-  if (before === "fire" || action === "fire") {
+  if (before.includes(action) || !canSwap(bindings, press, action)) {
+    return bindings;
+  }
+  if (from === undefined) return set(bindings, press, [action]);
+  if (before.includes("fire") || action === "fire") {
     const swapped = swapButtons(bindings, button, from.button);
 
     // One that was held comes to be tapped, and what was tapped is held
-    return putOn(swapped, press, action);
+    return swap(swapped, press, action);
   }
 
-  const put = set(bindings, press, action);
-  const isLost = before !== null && pressesOf(put, before).length === 0;
+  const beside = without(bindings[from.button][from.way], action);
+  // What it shared its button with goes along, where there is no room for all
+  const goesAlong = beside.length + before.length > MOST_DEEDS;
 
-  return set(put, from, isLost ? before : null);
+  return set(
+    set(takeOut(bindings, action), press, [
+      action,
+      ...(goesAlong ? beside : []),
+    ]),
+    from,
+    [...(goesAlong ? [] : beside), ...before],
+  );
 };

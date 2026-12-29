@@ -35,10 +35,7 @@ const RIVALS: Readonly<Record<Rival, string>> = {
 };
 
 /** What the display reads of the school. */
-export type Taught = Pick<
-  School,
-  "run" | "moment" | "ghost" | "instructor" | "coach"
->;
+export type Taught = Pick<School, "run" | "moment" | "ghost" | "instructor">;
 
 const right = new Vector3();
 const over = new Vector3();

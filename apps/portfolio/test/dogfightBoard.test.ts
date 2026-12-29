@@ -283,7 +283,7 @@ describe("the menu in a headset", () => {
 
   it.each([
     [{ type: "lesson", lesson: "gates" }, ["show-me", "ghost"]],
-    [{ type: "train", skill: "rookie" }, ["coach"]],
+    [{ type: "train", skill: "rookie" }, []],
     [{ type: "queue" }, []],
   ] as const)("has room for what helps in %o", (lastWish, helps) => {
     const mode = lastWish.type === "queue" ? "ranked" : "training";

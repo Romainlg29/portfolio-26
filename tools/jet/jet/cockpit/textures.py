@@ -1,4 +1,5 @@
-"""Paints the cockpit's textures. Run as `python -m jet.cockpit.textures`.
+"""Paints the cockpit's textures. Run as `python -m jet.cockpit.textures`, or
+with `--worn` for the legends alone, as a headset has them.
 
 The tiles are noise shaped in the frequency domain, so they repeat without a
 seam. The results are kept in the repository: building the cockpit only reads
@@ -6,6 +7,7 @@ them.
 """
 
 import os
+import sys
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -15,7 +17,16 @@ from .materials import TEXTURES
 
 TILE = 512
 FONT = os.environ.get("JET_FONT", "/usr/share/fonts/opentype/inter/Inter-SemiBold.otf")
+WORN_FONT = os.environ.get("JET_WORN_FONT", "/usr/share/fonts/opentype/inter/Inter-Bold.otf")
 WHITE = (0.60, 0.60, 0.58)
+# Lenses take the edge off small letters: what a headset has instead
+WORN_WHITE = (0.86, 0.86, 0.84)
+# How much larger a cell is written there: the first at which nothing in it meets
+WORN_GROWTHS = (1.16, 1.12, 1.08, 1.04, 1.0)
+# Between two words, or a word and a line, in metres
+WORN_GAP = 0.0012
+# Their housings cover the ends of anything wider
+HOUSED = ("display_knob", "volume_knob")
 CAP = (0.030, 0.032, 0.035)
 LAMP_OUT = (0.20, 0.125, 0.05)
 OVERSAMPLE = 2
@@ -134,7 +145,8 @@ def _glass(name, size_meters, prints, seed):
 class _Sheet:
     """The atlas being painted: colour, light and height."""
 
-    def __init__(self):
+    def __init__(self, font=FONT, white=WHITE):
+        self.face, self.white, self.growth, self.gap = font, white, 1.0, 0.0
         size = legends.SIZE * OVERSAMPLE
         self.scale = legends.pixels_per_meter() * OVERSAMPLE
         self.color = Image.new("RGB", (size, size), _bytes((0.018, 0.019, 0.021)))
@@ -151,11 +163,13 @@ class _Sheet:
     def font(self, size):
         pixels = max(round(size * self.scale * 1.38), 6)
         if pixels not in self.fonts:
-            self.fonts[pixels] = ImageFont.truetype(FONT, pixels)
+            self.fonts[pixels] = ImageFont.truetype(self.face, pixels)
         return self.fonts[pixels]
 
-    def text(self, at, words, size, color=WHITE, glow=0.8, anchor="mm", room=None):
+    def text(self, at, words, size, color=None, glow=0.8, anchor="mm", room=None):
         """Write in capitals this high, or smaller for the widest line to have room."""
+        color = color or self.white
+        size *= self.growth
         lines = words.split("\n")
         font = self.font(size)
         widest = max(font.getlength(line) for line in lines)
@@ -172,9 +186,11 @@ class _Sheet:
     def _claim(self, line, box):
         """Nothing written may be cut by its cell's edge or meet other writing."""
         name, (left, top, right, bottom) = self.cell
-        if box[0] < left or box[1] < top or box[2] > right or box[3] > bottom:
+        gap = self.gap * self.scale
+        if box[0] < left + gap or box[1] < top or box[2] > right - gap or box[3] > bottom:
             raise ValueError(f"{name}: {line} is cut")
         for other, (x0, y0, x1, y1) in self.written:
+            x0, x1 = x0 - gap, x1 + gap
             if box[0] < x1 and x0 < box[2] and box[1] < y1 and y0 < box[3]:
                 raise ValueError(f"{name}: {line} meets {other}")
         self.written.append((line, box))
@@ -227,10 +243,10 @@ def _paint_cell(sheet, name):
             y, words, *start = rest
             x = start[0] if start else -cell.width / 2 + 0.0110
             sheet.text(at(x, y), words, legends.TITLE, anchor="lm")
-            after = x + sheet.font(legends.TITLE).getlength(words) / scale + 0.0040
+            after = x + sheet.font(legends.TITLE * sheet.growth).getlength(words) / scale + 0.0040
             ends = [at(after, y), at(cell.width / 2 - 0.0110, y)]
             for draw, strength in ((color, 0.5), (glow, 0.3)):
-                draw.line(ends, fill=_bytes([c * strength for c in WHITE]), width=thin)
+                draw.line(ends, fill=_bytes([c * strength for c in sheet.white]), width=thin)
         elif kind == "cap":
             words = rest[0].replace(" ", "\n")
             size = 0.0076 if len(words) == 1 else 0.0052
@@ -241,8 +257,8 @@ def _paint_cell(sheet, name):
                 angle = np.radians(240 - step * 30)
                 reach = 0.0032 if step % 5 == 0 else 0.0018
                 ends = [at(x + np.cos(angle) * r, y + np.sin(angle) * r) for r in (radius, radius + reach)]
-                color.line(ends, fill=_bytes(WHITE), width=thin)
-                glow.line(ends, fill=_bytes([c * 0.7 for c in WHITE]), width=thin)
+                color.line(ends, fill=_bytes(sheet.white), width=thin)
+                glow.line(ends, fill=_bytes([c * 0.7 for c in sheet.white]), width=thin)
         elif kind == "lamp":
             # Dark until there is something to warn of
             color.rectangle(whole, fill=_bytes((0.022, 0.020, 0.018)))
@@ -268,15 +284,20 @@ def _paint_cell(sheet, name):
                 draw.rounded_rectangle(
                     around(x, y, w / 2, h / 2),
                     radius=radius * scale,
-                    outline=_bytes([c * strength * 0.8 for c in WHITE]),
+                    outline=_bytes([c * strength * 0.8 for c in sheet.white]),
                     width=max(round(line * scale), 1),
                 )
         elif kind == "line":
             x0, y0, x1, y1, line = rest
+            if sheet.gap:
+                (from_x, from_y), (to_x, to_y) = at(x0, y0), at(x1, y1)
+                sheet._claim(
+                    "a line", (min(from_x, to_x), min(from_y, to_y), max(from_x, to_x), max(from_y, to_y))
+                )
             for draw, strength in ((color, 1), (glow, 0.7)):
                 draw.line(
                     [at(x0, y0), at(x1, y1)],
-                    fill=_bytes([c * strength for c in WHITE]),
+                    fill=_bytes([c * strength for c in sheet.white]),
                     width=max(round(line * scale), 1),
                 )
         elif kind == "hazard":
@@ -344,6 +365,37 @@ def _stripes(color, box, pitch):
         start += pitch
 
 
+def _paint_worn_cell(sheet, name):
+    """The cell written as large as leaves every word in it its own room."""
+    left, top, width, height = (each * OVERSAMPLE for each in legends.packed()[name])
+    box = (left, top, left + width, top + height)
+    before = [(image, image.crop(box)) for image in (sheet.color, sheet.glow, sheet.groove)]
+    for growth in WORN_GROWTHS[-1:] if name in HOUSED else WORN_GROWTHS:
+        sheet.growth = growth
+        # As it is on a monitor, it has what room there is
+        sheet.gap = 0.0 if growth == WORN_GROWTHS[-1] else WORN_GAP
+        try:
+            _paint_cell(sheet, name)
+            return
+        except ValueError:
+            if growth == WORN_GROWTHS[-1]:
+                raise
+            for image, clean in before:
+                image.paste(clean, box[:2])
+
+
+def _worn_legends():
+    """The same legends in the same places, for eyes behind lenses."""
+    sheet = _Sheet(WORN_FONT, WORN_WHITE)
+    for name in legends.CELLS:
+        _paint_worn_cell(sheet, name)
+    size = legends.SIZE
+    for name, image, side in (("color", sheet.color, size), ("glow", sheet.glow, size // 2)):
+        image.resize((side, side), Image.LANCZOS).save(
+            TEXTURES / f"cockpit_legends_worn_{name}.png", optimize=True
+        )
+
+
 def _legends():
     sheet = _Sheet()
     for name in legends.CELLS:
@@ -379,7 +431,8 @@ def paint():
     _glass("glass", (0.80, 0.24), 13, 21)
     _glass("glass_small", (0.104, 0.078), 1, 25)
     _legends()
+    _worn_legends()
 
 
 if __name__ == "__main__":
-    paint()
+    _worn_legends() if "--worn" in sys.argv else paint()

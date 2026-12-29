@@ -44,6 +44,17 @@ const CLOUDLESS_METERS = 3;
 type Output = { _renderOutput: (target: RenderTarget) => void };
 
 /**
+ * Has three resolve a picture's depth with its colours, on a headset too. There it
+ * would smooth the edges inside of the chip, which keeps the colours and forgets
+ * the depth: all was as far as the sky, and clouds were drawn over the cockpit.
+ * Three 0.187 has no other way to say so than this.
+ */
+const keepDepth = (target: RenderTarget): void => {
+  (target as { _autoAllocateDepthBuffer?: boolean })._autoAllocateDepthBuffer =
+    false;
+};
+
+/**
  * Draws a frame with clouds in it. First all that is solid, into a picture of
  * its own with its depth. Then that picture, the clouds over it, and on top what
  * is seen through: flames, smoke and flares are not lost in a cloud behind them.
@@ -64,6 +75,7 @@ export class CloudView {
       depthTexture: new DepthTexture(1, 1, FloatType),
       samples,
     });
+    keepDepth(this._solid);
 
     const material = new MeshBasicNodeMaterial({
       transparent: true,

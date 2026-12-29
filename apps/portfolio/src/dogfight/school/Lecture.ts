@@ -2,7 +2,6 @@ import { isLesson, LESSON_IDS, type LessonId } from "@/deck/lessons";
 import type { RankId } from "@/deck/useRecords";
 import type { Ended } from "../net/messages";
 import { INSTRUCTOR, type InstructorLine } from "../voices/lines";
-import { TIPS } from "./coach/tips";
 import type { LessonRun, Mark } from "./LessonRun";
 
 const GRADES: Readonly<Record<Mark["grade"], InstructorLine>> = {
@@ -25,20 +24,14 @@ export const briefingOf = (id: LessonId): InstructorLine =>
 
 const linesOf = ({ id, goals }: LessonRun): readonly InstructorLine[] => [
   ...(isLesson(id) ? [briefingOf(id)] : []),
-  ...goals.flatMap(({ moves }) => moves.map(({ line }) => line)),
+  ...goals.flatMap(({ moves }) => moves.flatMap(({ line }) => line ?? [])),
   ...Object.values(GRADES),
   ...Object.values(INSTRUCTOR),
 ];
 
-/** All that a coach may say in a fight. */
-export const COACH_LINES: readonly InstructorLine[] = TIPS.map(
-  ({ line }) => line,
-);
-
-/** How a flight went, as far as there is a word for it. */
+/** How a lesson went, as far as there is a word for it. */
 export type Outcome = {
   isPassed: boolean;
-  isBest: boolean;
   /** By what end. Unknown to one who only looks at the lesson */
   ending: Ended["ending"] | undefined;
   /** Whether the next chapter was shut before */
@@ -46,7 +39,10 @@ export type Outcome = {
   promotion?: RankId | null;
 };
 
-/** Finds the words for how a lesson goes. Who says them, and if at all, is not its part. */
+/**
+ * Finds the words for how a lesson goes. Who says them, and if at all, is not its part.
+ * The instructor stays in the school: any other flight has none, nor has the challenge of a day.
+ */
 export class Lecture {
   /** What there may be to say in the flight that is on */
   lines: readonly InstructorLine[] = [];
@@ -69,11 +65,11 @@ export class Lecture {
   }
 
   begin(run: LessonRun | null): void {
-    this._run = run;
+    this._run = run?.day === null ? run : null;
     this._hasBegun = false;
     this._wasShown = false;
     this._called = null;
-    this.lines = run ? linesOf(run) : COACH_LINES;
+    this.lines = this._run ? linesOf(this._run) : [];
   }
 
   /**
@@ -97,43 +93,32 @@ export class Lecture {
   }
 
   grade(grade: Mark["grade"]): void {
-    const { _run: run } = this;
-    const passed = run?.day === null ? INSTRUCTOR.passed : INSTRUCTOR.dayDone;
-
     this._say([
       GRADES[grade],
-      ...(run?.isPassed === true ? [passed] : this._nextMove()),
+      ...(this._run?.isPassed === true
+        ? [INSTRUCTOR.passed]
+        : this._nextMove()),
     ]);
-  }
-
-  tip(line: InstructorLine): void {
-    this._say([line]);
   }
 
   end({
     isPassed,
-    isBest,
     ending,
     opensChapter = false,
     promotion = null,
   }: Outcome): void {
-    const { _run: run } = this;
-
-    this._run = null;
-    if (!isPassed) {
-      // Whoever stops by themselves knows it
-      this._say(ending === "forfeited" ? [] : [INSTRUCTOR.failed]);
-
-      return;
-    }
-
     const rank = promotion === null ? null : PROMOTIONS[promotion];
 
-    this._say([
-      ...(run?.day !== null && isBest ? [INSTRUCTOR.dayBest] : []),
-      ...(opensChapter ? [INSTRUCTOR.nextChapter] : []),
-      ...(rank === null ? [] : [rank]),
-    ]);
+    if (isPassed) {
+      this._say([
+        ...(opensChapter ? [INSTRUCTOR.nextChapter] : []),
+        ...(rank === null ? [] : [rank]),
+      ]);
+    } else if (ending !== "forfeited") {
+      // Whoever stops by themselves knows it
+      this._say([INSTRUCTOR.failed]);
+    }
+    this._run = null;
   }
 
   dispose(): void {
@@ -173,7 +158,7 @@ export class Lecture {
   }
 
   protected _say(lines: readonly InstructorLine[]): void {
-    if (lines.length === 0) return;
+    if (!this._run || lines.length === 0) return;
 
     for (const listener of this._listeners) listener(lines);
   }

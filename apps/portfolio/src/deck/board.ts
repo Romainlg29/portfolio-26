@@ -100,6 +100,8 @@ export type PictureName =
   | "horizon"
   | "reset"
   | "split"
+  | "scan"
+  | "camera"
   | "passkey"
   | "morePasskeys"
   | "newPilot"

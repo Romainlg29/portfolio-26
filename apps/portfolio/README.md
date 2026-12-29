@@ -443,6 +443,8 @@ taken on and off again is `WornSession`, for the hangar and the fight alike: eac
   out the other's in every frame.
 - A new shader that reads `screenUV` of such a picture has to go through that lens,
   or it is right for neither eye.
+- Whoever goes on in VR to another page has the page itself after 45 seconds without a
+  picture (`granted.ts`), and can press for VR there: nobody is stuck in the dark.
 - Compilations ask one after the other (`inTurn` in `rehearse.ts`). Two at a time took
   each other's state in three: one failed, and the next picture could go into a target
   that nobody sees.
@@ -554,6 +556,7 @@ itself but the plan on the monitor (25 kB) and the code of the lamps and flames.
 | `jet-plan`, traced for the monitors       | 25 kB   | After the first picture                                                            |
 | `jet-1`                                   | 1.30 MB | After the first picture, unless the network is slow; else as the visitor goes near |
 | `jet-0`                                   | 3.28 MB | At the jet, the seat and the bench of a desktop                                    |
+| What is written on the panels             | 0.12 MB | With `jet-1`, in a headset alone: its own is a quarter as wide (`sharpLegends.ts`) |
 | `stores`                                  | 0.26 MB | At the jet, when the bay opens, or when something hangs under a wing               |
 | The day's light                           | 0.12 MB | When the doors open                                                                |
 
@@ -740,7 +743,7 @@ README has the protocol.
     again while it lasts, a light of the caution panel once. Such a call is dropped when it
     has waited for three seconds.
   - `Lecture` (`school`) finds the instructor's words in how a lesson goes. Each move of a
-    lesson, and each tip of the coach, carries the number of its `line`. New words need a
+    lesson carries the number of its `line`. New words need a
     new line there and in the list, and a recording in each voice: a test looks for them.
   - A `Speaker` says one line after the other, and breaks off for something newer. The
     instructor is quieter while the plane speaks, and begins nothing new until it is done.
@@ -1032,10 +1035,8 @@ README has the protocol.
 - Flights are private. The server hands a recording only to who flew it, until one of them
   shares it (`gallery/useSharing.ts`), under Flights or after the fight. `board/pages/gallery.ts` lists
   what is shared, for anybody to watch.
-- In a fight against a bot a `Coach` (`school/coach`) says which move would do now. `Duel`
-  reads how the two jets fly round each other from what the pilot's own sensors see, and
-  `tips.ts` lists when each tip fits, the gravest first. `paintCoach` shows it for a few
-  seconds. Whether it speaks is in `dogfight-aids`, set in the menu over the fight.
+- The instructor stays in the school. In any other fight nobody says what to do but the
+  plane, with its warnings, and the daily challenge has its task on the display alone.
 - A `Ghost` flies along in a lesson: the visitor's own best, kept in `dogfight-ghost-…`, or the
   instructor's, from `instructorTracks.json`. Each goal is a race from where it is
   begun, so a track is kept as seen from its start. After a change to a lesson or to how a
@@ -1203,9 +1204,14 @@ another button, in the hangar too.
 - `input/wornBindings.ts` is the one table of what each button does, tapped and held.
   `deck/wornKeys` is the page that changes it, and the cards over the hands, the menu
   and the lessons all read it. It is kept with the keys in `dogfight-controls`, but is
-  reset by itself. An action that is put on a button changes places with what was
-  there (`putOn`). The gun is always on one button, alone, as that fires for as long as
-  it is held. A hand that grips nothing always has the menu on B and Y.
+  reset by itself. One chooses an action there, and then presses or holds its button:
+  `ButtonEar` has the buttons as long as the page asks, and they do nothing else. Only a
+  trigger is chosen on the page, as it is what points at it. Where a button does something
+  already, the page asks whether it is to do both (`share`), two being the most, or to
+  change places (`swap`). Of the two, flares, chaff and the gun go at once, whatever the
+  other waits for. The gun is always on one button, which nothing else can be put on
+  by holding it, as it fires for as long as that is. A hand that grips nothing always
+  has the menu on B and Y.
 - The thumb of the hand on the throttle moves a cursor over the wide screen
   (`ScreenCursor`), as in a real jet, for both hands to stay on the levers. It hovers and
   presses as a pointer does, so all that answers to one answers to it: tracks on the
@@ -1269,7 +1275,9 @@ another button, in the hangar too.
 - The headset stops the window's own frames meanwhile, and may slow its timers to one a
   second. Three waits for its shaders by both, and the land for its tiles by frames, so
   `windowFrames` has them go on: by messages to itself until the headset draws, and
-  then by its frames. It also takes over who asked before. An emulator in a desktop
+  then by its frames. Until then it gives no more than 72 a second, as the page draws by
+  them too, and faster only what asks for no time at all, or once the page draws no more
+  and only the headset's first picture is left to make. It also takes over who asked before. An emulator in a desktop
   browser stops and slows nothing, and does not show what waits for ever.
 - `VrCockpit` puts the visitor's head where the pilot's is, whatever the height of
   their chair. The head is only ever moved by the visitor: no shaking, no sinking
@@ -1327,13 +1335,19 @@ What is typed there is in `accountFields.ts`. Signing in or out opens the line t
 
 - **The page is the fallback**: "Web page" leads to it, and only it removes a passkey, hands out the data
   and deletes the account. It also works where no jet can be drawn.
-- **In a headset** there is only "Show a code", or signing out, as a browser shows no passkey there.
+- **In a headset** there is only "Scan a QR code", "Show a code", or signing out, as a browser shows no passkey there.
 - **Nothing else runs on the page.** `vite/policy.ts` writes a content security policy into the page, by which
   it loads the site's own files and asks the combat server, and nobody else. It has no analytics, and
   nginx lets no page show it in a frame.
 - **What could take the account away** is asked for once more with a passkey (`surely` in `deeds.ts`),
   if the server says `unconfirmed`.
 - **A headset** shows a code there, which its owner types on a phone or computer (`link.ts`).
+- **Or it scans one** with its camera (`scan/`), so that nobody takes it off. The owner's page shows the QR code
+  after a passkey (`offer.ts`), flat and white over the whole page (`qrSheet.ts`), as no camera would read it on the
+  cockpit's screen. A Quest gives its cameras by `getUserMedia`, from the Quest 3 on and once "Headset cameras" is
+  allowed. Before that it gives only the picture of the wearer's avatar, which `headsetCamera.ts` does not take. The
+  question may end VR: the page then goes on scanning without it. Pictures are read in a worker, and none leaves
+  the headset.
 - **Who asks** (`net/caller.ts`) is the account, by a cookie that no script reads, or else the pilot of
   the browser, by its token. Never both.
 - **Settings** (`SettingsSync`): a part that was changed in this browser since it last met the account

@@ -2,7 +2,7 @@ import { useSound } from "@/sound/useSound";
 import { useBoard } from "../board/useBoard";
 import { passedAt } from "../boot/selfTest";
 import type { Dogfight } from "../combat/Dogfight";
-import { isBotFight, useDogfight } from "../combat/useDogfight";
+import { useDogfight } from "../combat/useDogfight";
 import type { Theatre } from "../replay/Theatre";
 import { CockpitVoices } from "../voices/CockpitVoices";
 import { isInVr } from "../vr/useVr";
@@ -31,7 +31,7 @@ export class FlightSound {
     this._flight = flight;
     this._sound = sound;
     this._voices = voices;
-    this._expect();
+    voices.expect(school.lecture.lines);
     this._stops = [
       combat.onEvent((event) => {
         sound.strike(event, combat);
@@ -43,7 +43,7 @@ export class FlightSound {
       // What a flight may need is fetched as it begins
       useDogfight.subscribe(({ stage }, before) => {
         if (stage === "fight" && before.stage !== "fight") {
-          this._expect();
+          voices.expect(school.lecture.lines);
         }
       }),
     ];
@@ -72,14 +72,6 @@ export class FlightSound {
   dispose(): void {
     for (const stop of this._stops) stop();
     this._sound.dispose();
-  }
-
-  /** A coach has a word in fights against a bot alone. */
-  protected _expect(): void {
-    const { run, lecture } = this._flight.school;
-    const isTaught = run !== null || isBotFight(useDogfight.getState());
-
-    this._voices.expect(isTaught ? lecture.lines : []);
   }
 
   protected _speak(

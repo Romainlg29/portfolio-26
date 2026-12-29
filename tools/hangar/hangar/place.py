@@ -2,7 +2,7 @@
 
 import math
 
-from mathutils import Matrix, Vector
+from mathutils import Matrix
 
 from .fittings import FRONT, front_of, letters, pad, screws, together
 from .layout import FLOOR_Z

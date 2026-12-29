@@ -9,7 +9,15 @@ import {
   signOutEverywhere,
 } from "@/account/deeds";
 import { hideCode, letIn, showCode, turnAway } from "@/account/link";
+import { showOffer } from "@/account/offer";
 import { copyCodes, saveCodes } from "@/account/recoveryFile";
+import {
+  canScan,
+  SCAN_KEY,
+  scan,
+  scanPage,
+  stopScan,
+} from "@/account/scan/scan";
 import { refresh, useAccount } from "@/account/useAccount";
 import type { Dogfight } from "../../combat/Dogfight";
 import {
@@ -20,7 +28,7 @@ import {
   type ReadPage,
 } from "../liveBoard";
 import { settingCards } from "../settingCards";
-import { openPage } from "../useBoard";
+import { openPage, useBoard } from "../useBoard";
 import {
   openField,
   readField,
@@ -122,12 +130,49 @@ const CODE_KEY: LiveKey = {
   press: showCode,
 };
 
+/** Without a passkey: as a headset, or an old browser. */
+const strangerKeys = (): readonly LiveKey[] => [
+  ...(canScan() ? [{ id: "scan", ...SCAN_KEY, press: scan }] : []),
+  CODE_KEY,
+];
+
+const setPairing = (isPairing: boolean) => (): void =>
+  useBoard.setState({ isPairing });
+
+/** How a headset is signed in: by its camera, or by hand. */
+const readPairing = (context: BoardContext): LivePage => ({
+  title: "Sign in a headset",
+  ...readWord(),
+  back: { id: "back", name: "Back", press: setPairing(false) },
+  groups: [
+    settingCards(
+      [
+        {
+          id: "show-offer",
+          name: "Show a QR code",
+          picture: "scan",
+          note: "A Quest 3 or 3S scans it",
+          press: showOffer,
+        },
+        {
+          id: "type-code",
+          name: "Type its code",
+          picture: "visor",
+          note: "Any headset",
+          press: () => openField("letIn"),
+        },
+      ],
+      context,
+    ),
+  ],
+});
+
 const readWelcome = (context: BoardContext): LivePage => {
   const { isWorn, isCompact } = context;
   // A headset shows nobody the browser's own windows
   const keys: readonly LiveKey[] =
     isWorn || !canPasskeys()
-      ? [CODE_KEY]
+      ? strangerKeys()
       : [
           {
             id: "sign-in",
@@ -143,7 +188,7 @@ const readWelcome = (context: BoardContext): LivePage => {
             note: "No password, no email",
             press: () => openField("create"),
           },
-          CODE_KEY,
+          ...strangerKeys(),
         ];
 
   return {
@@ -152,7 +197,7 @@ const readWelcome = (context: BoardContext): LivePage => {
       ? []
       : ["Keeps your rating, stars, paints and settings in every browser."],
     ...readWord(),
-    tabs: keys.includes(CODE_KEY) && keys.length > 1 ? [LOST_KEY] : [],
+    tabs: keys.length > 2 ? [LOST_KEY] : [],
     groups: [settingCards(keys, context)],
   };
 };
@@ -195,7 +240,7 @@ const ownerKeys = ({
     spoken: "Sign in a headset by its code",
     picture: "visor",
     note: "Sign it in",
-    press: () => openField("letIn"),
+    press: setPairing(true),
   },
   {
     id: "add-passkey",
@@ -244,11 +289,21 @@ const pageKey = (dogfight: Dogfight): LiveKey => ({
 const readContent = (context: BoardContext): LivePage => {
   const { status, overview, codes, link, guest } = useAccount.getState();
   const field = readField();
+  const scanning = scanPage();
 
   if (codes) return readCodes(codes, context);
+  if (scanning) {
+    return {
+      ...scanning,
+      back: { id: "back", name: "Back", press: stopScan },
+    };
+  }
   if (link !== null) return readShownCode(link);
   if (guest) return readGuest(guest.name);
   if (field) return readTyping(field, context.isCompact);
+  if (overview && useBoard.getState().isPairing && !context.isWorn) {
+    return readPairing(context);
+  }
   if (overview) return readOwned(overview, context);
   if (status === "signedOut") return readWelcome(context);
   if (status === "none") {

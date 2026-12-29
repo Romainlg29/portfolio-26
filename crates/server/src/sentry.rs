@@ -68,8 +68,9 @@ impl Danger {
     fn of(path: Option<&str>, status: StatusCode) -> Option<Self> {
         let Some(path) = path else { return (status == StatusCode::NOT_FOUND).then_some(Self::Probing) };
         let is_judged = ["/school/", "/daily/", "/show"].iter().any(|part| path.contains(part));
-        let is_secret =
-            ["/sign-in/", "/recover/", "/confirm/", "/link/"].iter().any(|part| path.contains(part));
+        let is_secret = ["/sign-in/", "/recover/", "/confirm/", "/link/", "/offer/"]
+            .iter()
+            .any(|part| path.contains(part));
 
         match status {
             StatusCode::TOO_MANY_REQUESTS => Some(Self::Flooding),

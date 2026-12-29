@@ -131,13 +131,6 @@ export const hasGoals = (
   state: Pick<DogfightState, "mode" | "lastWish">,
 ): boolean => flownLesson(state) !== null || flownDay(state) !== null;
 
-/** Whether a bot is fought, or was last, for nothing but the training. */
-export const isBotFight = ({
-  mode,
-  lastWish,
-}: Pick<DogfightState, "mode" | "lastWish">): boolean =>
-  mode === "training" && lastWish?.type === "train";
-
 /** The battle that was last asked for. */
 export const battleOf = ({
   lastWish,

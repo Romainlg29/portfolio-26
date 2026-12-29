@@ -3,6 +3,7 @@ import { askAccount, Refused } from "./accountServer";
 import { nameOfDevice } from "./askPasskey";
 import { surely } from "./surely";
 import { attempt, refresh, useAccount } from "./useAccount";
+import { wait } from "./wait";
 
 /** The server lets each visitor ask no more than every 2 s in the long run. */
 const ASK_AGAIN_MILLISECONDS = 4000;
@@ -10,11 +11,6 @@ const ASK_AGAIN_MILLISECONDS = 4000;
 const asked = z.object({ ticket: z.string(), code: z.string() });
 const standing = z.object({ username: z.nullable(z.string()) });
 const guest = z.object({ name: z.string() });
-
-const wait = (milliseconds: number): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, milliseconds);
-  });
 
 /** Whether somebody has typed the code by now. The net may be away for a moment. */
 const isLetIn = async (ticket: string): Promise<boolean> => {

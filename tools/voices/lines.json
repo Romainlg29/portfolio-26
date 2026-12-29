@@ -58,16 +58,6 @@
     "B18": "The rings hug the ground, over ridges and down valleys. Look one ring ahead. The ground does not forgive.",
     "B19": "An ace, and neither of you has a missile. All that you have learned, at two hundred metres.",
     "B20": "The AI pilot learned to fight by itself, over and over. Beat it, and there is nothing left to teach you.",
-    "C01": "Turn across its way. Pull hard, a missile comes. Flares and chaff!",
-    "C02": "Make it fly past: scissors. It comes in too fast. Slow down, and turn, and turn back.",
-    "C03": "Break turn! It is on your tail. Roll on edge, then pull all the way.",
-    "C04": "You are slow. Nose down, and full power. A slow jet cannot turn.",
-    "C05": "Ease off. The load tires you. Let go of the stick for a breath.",
-    "C06": "Gun range. Aim where it will be, and fire.",
-    "C07": "Good moment for a high yo-yo. Too fast for its turn. Pull up, roll, and come down behind it.",
-    "C08": "Good moment for a low yo-yo. You do not gain on it. Dive inside its turn, then come up behind.",
-    "C09": "Two circles: fast wins. Both turn the same way. Keep your speed, and pull.",
-    "C10": "One circle: tight wins. Go slow, and pull all you have.",
     "D01": "I have the jet. Pull the stick to take over.",
     "D02": "Your jet.",
     "F01": "Perfect.",
@@ -154,11 +144,6 @@
     "M71": "Nose on it. One circle or two, yo-yos, scissors. You know them all.",
     "M72": "Nose on the ring, and fire. Short bursts.",
     "M73": "Finish it. Do not let it off.",
-    "M74": "Bring it down. It taught itself to fly. Show it who is the legend.",
-    "Y01": "Through the rings. They follow the ground. Go back for one that you miss.",
-    "Y02": "Through the rings. Look at the ring after the next. Go back for one that you miss.",
-    "Y03": "Shoot it down. From behind, until it fills the sight. Short bursts.",
-    "Y04": "Challenge done.",
-    "Y05": "Your best of the day."
+    "M74": "Bring it down. It taught itself to fly. Show it who is the legend."
   }
 }

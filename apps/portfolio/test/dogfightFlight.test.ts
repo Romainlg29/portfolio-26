@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Vector3 } from "three";
 import { Combat } from "@/dogfight/combat/Combat";
 import { Follower } from "@/dogfight/flight/Follower";
@@ -211,7 +211,11 @@ describe("a fight before the merge", () => {
 describe("a broken jet", () => {
   /** How the visitor's jet lies after a second's pull with these parts left. */
   const rightWingAfterPull = (airframe: View["you"]["airframe"]): number => {
+    // One start for all: where a fight begins and how its air moves are drawn by
+    // chance, and both tilt the jet a little
+    const draw = vi.spyOn(Math, "random").mockReturnValue(0.5);
     const { views, step } = createFight(0);
+    draw.mockRestore();
 
     for (let i = 0; i < 400; i += 1) step();
 

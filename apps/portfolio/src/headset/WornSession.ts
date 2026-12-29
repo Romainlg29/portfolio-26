@@ -140,6 +140,7 @@ export class WornSession {
     this._askedAt = performance.now();
     // The page is not drawn now, or the shaders would be made for one eye again
     stage.setFrameloop("never");
+    windowFrames.hurry();
     await within(
       LONGEST_DARK_MILLISECONDS,
       this._place.prepare(session, stage),

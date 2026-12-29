@@ -46,6 +46,41 @@ const pauseUnseen = ({ target }: Event): void => {
   }
 };
 
+/** How often the page is drawn while the headset's shaders are made. */
+const SELDOM_MILLISECONDS = 100;
+
+/**
+ * Has the page be drawn only now and then, until somebody flies.
+ * @returns How to have it drawn as always again
+ */
+const drawSeldom = ({ setFrameloop, invalidate }: Stage): (() => void) => {
+  if (useDogfight.getState().stage !== "lobby") return () => {};
+
+  const timer = setInterval(() => invalidate(), SELDOM_MILLISECONDS);
+  let isSeldom = true;
+  const goOn = (): void => {
+    if (!isSeldom) return;
+
+    isSeldom = false;
+    clearInterval(timer);
+    stops.forEach((stop) => stop());
+    // Once the headset is on, its own frames draw
+    if (!useVr.getState().isOpen) setFrameloop("always");
+  };
+  const stops = [
+    useDogfight.subscribe(({ stage }) => {
+      if (stage !== "lobby") goOn();
+    }),
+    useVr.subscribe(({ isOpen }) => {
+      if (isOpen) goOn();
+    }),
+  ];
+
+  setFrameloop("demand");
+
+  return goOn;
+};
+
 /** A fight, from the seat of whoever wears a headset. */
 export class VrFlight implements WornPlace {
   readonly name = "dogfight-vr";
@@ -61,7 +96,18 @@ export class VrFlight implements WornPlace {
     this._display = display;
   }
 
-  async rehearse({ scene, renderer, camera }: Stage): Promise<void> {
+  /** While nobody flies: shaders are made between two frames, and wait for each. */
+  async rehearse(stage: Stage): Promise<void> {
+    const goOn = drawSeldom(stage);
+
+    try {
+      await this._compile(stage);
+    } finally {
+      goOn();
+    }
+  }
+
+  protected async _compile({ scene, renderer, camera }: Stage): Promise<void> {
     const eyes = createEyes(camera);
 
     keepEyesApart(renderer, camera);
@@ -85,7 +131,7 @@ export class VrFlight implements WornPlace {
     this._cockpit = cockpit;
     scene.add(cockpit);
     // What was made before is only found again
-    await this.rehearse(stage);
+    await this._compile(stage);
     // It is drawn without the seat, by an eye of its own
     await compilePasses(renderer, [cockpit.picturePass(scene)], {
       isAll: true,
