@@ -153,6 +153,24 @@ impl Training {
         events
     }
 
+    /// Flies on as the pilot of a recording did, to its end. Returns what is recorded of that:
+    /// the same to the last bit, if all that it says went as it says.
+    pub fn record_again(mut self, recording: &Recording) -> Option<Vec<u8>> {
+        let mut inputs = recording.inputs_of(Side::One).peekable();
+        let steps = recording.header.steps;
+
+        for step in 0..=steps {
+            while let Some((_, input)) = inputs.next_if(|(at, _)| *at <= step) {
+                self.fight.put_in(Side::One, input);
+            }
+            if step < steps {
+                self.step();
+            }
+        }
+
+        self.fight.recording()
+    }
+
     /// Flies on as the pilot of a recording did, for so many steps at most, until the lesson
     /// is passed. None if it never is.
     pub(crate) fn fly_again(mut self, recording: &Recording, most_steps: u32) -> Option<Run> {

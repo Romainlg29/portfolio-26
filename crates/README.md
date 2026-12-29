@@ -535,8 +535,8 @@ are none, and every address below answers `noAccounts`.
 - **What is left to know.** A script that got into a page of the site could act as whoever is signed in,
   and take the account over if a passkey was shown and not used up yet: hence no scripts from elsewhere there but the
   site's own analytics. Who shares a network, as in a café, can still talk somebody into typing a code.
-  A lesson with the seed of a flight in the gallery is refused from anybody but its pilot. Somebody
-  who changes that seed can still pass a simple one, for stars and paints.
+  And nobody can tell a pilot from a program that holds the stick for them, or from a friend who
+  hands over their own recording with another seed: a simple lesson can be passed so, for stars and paints.
 - **Deleting** takes the pilot, the rating, notices and training flights along. Flights with others
   stay, by "Deleted pilot". The same happens to an account after three years without a visit.
 
@@ -638,6 +638,16 @@ all from 0 to 1. A `hit` tells its `place`, in the frame of the jet that was str
 Without a socket: `/v1/status`, `/v1/leaderboard?limit=`, `/v1/pilots/{id}`, `/health`,
 the challenge of a day, and the recordings below.
 
+## Attempts
+
+What counts for a pilot is begun with the server (`attempts.rs`). A page asks for an attempt before
+a lesson or a challenge: an `id`, and the `seed` that a lesson has to be flown with. It is good for
+one flight of that pilot, for three days, and not for one that is longer than the time since it was
+given. So a recording cannot be sent in twice, nor by somebody else. The page has the next one ready
+all the time, and a flight that began without one, as off the net, does not count.
+
+`POST /v1/attempts` gives one. `?attempt=<id>` goes with what is sent in, and without it the answer is 403.
+
 ## The daily challenge
 
 One short task a day, the same for everybody: a course high up, one along the ground, or a
@@ -666,6 +676,7 @@ with each report.
   pilot did again, from the same seed, against the same bot. It can only do so for a page on
   the same `RULES`. Whether a pilot was shown it by the instructor only the page knows, and then
   sends nothing.
+- **A chapter** opens with the checkride before it, also here: 403 for a lesson that is still closed.
 - **The best** of each pilot in each lesson is in the table `lessons` of `portfolio.db`. The rank
   goes by the sum of the stars, and the paints that a pilot may wear by the rank.
 
@@ -700,17 +711,21 @@ that was cut short, whose `ending` is then null. None is ever deleted.
   is a 404, until one of the pilots shows it in the **gallery** (`gallery.rs`, table `shares`).
   Each of them can hide it again, and then only that one can show it once more. The gallery
   has the last 60, six of one pilot at most. A flight that would win the challenge of
-  a day is not shown while that still counts. What a page says of its own bot is only
-  repeated there if it is a name the server knows. To take out what should not be there, for good:
+  a day is not shown while that still counts. To take out what should not be there, for good:
   `docker exec <container> combat hide-flight <id>`.
 
-| Address                                                 | What for                                                             |
-| ------------------------------------------------------- | -------------------------------------------------------------------- |
-| `GET /v1/pilots/{id}/flights`                           | The last 50 of the pilot who asks, and none of anybody else          |
-| `GET /v1/flights/{id}`                                  | A recording                                                          |
-| `GET /v1/gallery`                                       | Those that are shown, each with the `pilot` who shows it             |
-| `POST /v1/flights/{id}/show`, `/hide`                   | 403 if another has hidden it, 409 while the challenge still counts   |
-| `POST /v1/flights?opponent=<name>&paints=<own>,<other>` | Sends one in, 6 MB at most, with `Authorization: Bearer <the token>` |
+- **A flight of a page** is only shown once the server has flown it itself (`checks.rs`): it takes
+  the seed, the load and what the pilot did, works out the bot and all else anew, and has to come to
+  the same bytes. That needs the same `RULES`. Lessons, copies of what another has shown, and whatever
+  does not hold are a 422. The paints are those that the pilot has earned.
+
+| Address                                                 | What for                                                                         |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `GET /v1/pilots/{id}/flights`                           | The last 50 of the pilot who asks, and none of anybody else                      |
+| `GET /v1/flights/{id}`                                  | A recording                                                                      |
+| `GET /v1/gallery`                                       | Those that are shown, each with the `pilot` who shows it                         |
+| `POST /v1/flights/{id}/show`, `/hide`                   | 403 if another has hidden it, 409 while the challenge still counts, 422 as above |
+| `POST /v1/flights?opponent=<name>&paints=<own>,<other>` | Sends one in, 6 MB at most, with `Authorization: Bearer <the token>`             |
 
 ## Hosting
 

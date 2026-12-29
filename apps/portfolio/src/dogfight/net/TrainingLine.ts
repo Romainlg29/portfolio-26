@@ -2,6 +2,7 @@ import { type Paint, wornPaint } from "@/deck/useLook";
 import type { FlownFlight } from "../flights/flight";
 import { scoreOf } from "../flights/scoreOf";
 import type { Rules } from "../flight/Rules";
+import type { Attempt } from "./attemptServer";
 import { BOT_CALLSIGNS, botPaintOf } from "./bots";
 import { readTerms } from "../school/flownLesson";
 import type { Line, LineListener } from "./Line";
@@ -36,11 +37,17 @@ const SHORTEST_KEPT_SECONDS = 5;
 /** @param isLeaving Whether the page goes away */
 type KeepFlight = (flight: FlownFlight, isLeaving: boolean) => void;
 
+/** Hands over what a lesson or a challenge begins with, or null where none is to be had. */
+type TakeAttempt = () => Attempt | null;
+
+type CourseMessage = Extract<PilotMessage, { type: "daily" | "lesson" }>;
+
 type End = Pick<FlownFlight, "score" | "ending">;
 
 const CUT_SHORT: End = { score: null, ending: null };
 
 const keepNothing: KeepFlight = () => {};
+const takeNone: TakeAttempt = () => null;
 
 /** What a press does. The rest is of no use to a fight that is on. */
 const ACTS: Readonly<
@@ -87,6 +94,9 @@ export class TrainingLine implements Line {
   protected readonly _rules: Rules;
   protected readonly _listener: LineListener;
   protected readonly _keep: KeepFlight;
+  protected readonly _takeAttempt: TakeAttempt;
+  /** What the server knows the flight by, if it is to count */
+  protected _attempt: string | null = null;
   protected _fight = 0;
   protected _id = "";
   protected _opponent = "";
@@ -98,15 +108,20 @@ export class TrainingLine implements Line {
   protected _steps = 0;
   protected _isOn = false;
 
-  /** @param keep Takes each flight in once it is over, or cut short */
+  /**
+   * @param keep Takes each flight in once it is over, or cut short
+   * @param takeAttempt Has what the server gives to begin with
+   */
   constructor(
     rules: Rules,
     listener: LineListener,
     keep: KeepFlight = keepNothing,
+    takeAttempt: TakeAttempt = takeNone,
   ) {
     this._rules = rules;
     this._listener = listener;
     this._keep = keep;
+    this._takeAttempt = takeAttempt;
   }
 
   send(message: PilotMessage): void {
@@ -115,6 +130,7 @@ export class TrainingLine implements Line {
     if (BEGINS.has(message.type)) {
       // The rules have room for one: the next takes the place of its recording
       this.close();
+      this._attempt = null;
     }
     if (message.type === "train") {
       rules.train(message);
@@ -122,15 +138,8 @@ export class TrainingLine implements Line {
     } else if (message.type === "playground") {
       rules.practise(message);
       this._begin(TARGETS[message.drill], { isPlayground: true });
-    } else if (message.type === "daily") {
-      rules.flyDaily(message.day);
-      this._begin("Daily challenge", { isPlayground: true });
-    } else if (message.type === "lesson") {
-      const { setting } = readTerms(rules.lesson(message.lesson));
-
-      rules.flyLesson(message.lesson);
-      if (setting.type === "train") this._begin(BOT_CALLSIGNS[setting.skill]);
-      else this._begin(TARGETS[setting.drill], { isPlayground: true });
+    } else if (message.type === "daily" || message.type === "lesson") {
+      this._beginCourse(message);
     }
     if (!this._isOn) return;
 
@@ -142,6 +151,26 @@ export class TrainingLine implements Line {
       ACTS[message.type]?.(rules, message);
       if (message.type === "leave") this._report();
     }
+  }
+
+  /** What everybody flies alike, and what counts if the server has given an attempt at it. */
+  protected _beginCourse(message: CourseMessage): void {
+    const { _rules: rules } = this;
+    const attempt = this._takeAttempt();
+
+    this._attempt = attempt?.id ?? null;
+    if (message.type === "daily") {
+      rules.flyDaily(message.day);
+      this._begin("Daily challenge", { isPlayground: true });
+
+      return;
+    }
+
+    const { setting } = readTerms(rules.lesson(message.lesson));
+
+    rules.flyLesson(message.lesson, attempt?.seed);
+    if (setting.type === "train") this._begin(BOT_CALLSIGNS[setting.skill]);
+    else this._begin(TARGETS[setting.drill], { isPlayground: true });
   }
 
   close(): void {
@@ -224,9 +253,11 @@ export class TrainingLine implements Line {
       if (!file) return;
 
       const { _id: id, _opponent: opponent, _paints: paints } = this;
+      const { _attempt: attempt } = this;
+      const endedAt = Date.now();
 
       this._keep(
-        { ...end, id, opponent, paints, seconds, endedAt: Date.now(), file },
+        { ...end, id, opponent, paints, attempt, seconds, endedAt, file },
         isLeaving,
       );
     } catch {

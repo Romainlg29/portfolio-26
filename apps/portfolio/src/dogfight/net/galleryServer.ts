@@ -7,10 +7,14 @@ const NOT_FOUND = 404;
 const REFUSALS: ReadonlyMap<number, Refusal> = new Map([
   [403, "hidden"],
   [409, "stillCounts"],
+  [422, "notTrue"],
 ]);
 
-/** Another of its pilots has hidden it, or it could win the challenge of the day for others. */
-export type Refusal = "hidden" | "stillCounts" | "failed";
+/**
+ * Another of its pilots has hidden it, it could win the challenge of the day for others, or it is
+ * a lesson or did not go as its recording says.
+ */
+export type Refusal = "hidden" | "stillCounts" | "notTrue" | "failed";
 
 /** What pilots show to everybody. A server from before there was a gallery has none. */
 export const fetchGallery = async (

@@ -156,7 +156,13 @@ describe("the menu with one's flights", () => {
 
   it("knows of a flight of this browser what the server says of it", () => {
     const { mode: _mode, side: _side, players: _players, ...rest } = flight;
-    const local = { ...rest, id: "here", uploadedAs: 7, isRefused: false };
+    const local = {
+      ...rest,
+      id: "here",
+      uploadedAs: 7,
+      isRefused: false,
+      attempt: null,
+    };
     const merged = (isShared: boolean) =>
       mergeFlights([local], [{ ...flight, isShared }]);
 

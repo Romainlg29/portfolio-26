@@ -1,5 +1,7 @@
 //! Flights that their pilots show to everybody. A recording is for those who flew it, until one
 //! of them shows it here, and each of them can take it out again.
+use crate::attempts::is_of_attempt;
+use crate::checks::is_true;
 use crate::flights::{FlightError, FlightId, PastFlight, SEEN, read_past};
 use crate::lobby::Lobby;
 use crate::records::{PilotId, Records, RecordsError, unix_seconds};
@@ -19,10 +21,6 @@ const SECONDS_A_DAY: i64 = 24 * 60 * 60;
 const MOST_LISTED: u32 = 60;
 /// Of one pilot, so that nobody has the gallery to themselves.
 const MOST_OF_ONE: u32 = 6;
-/// Whom a page flies against by itself. It says so in words of its own, and what else it says is
-/// not for everybody to read.
-const PAGE_OPPONENTS: [&str; 8] =
-    ["Nobody", "Drone", "Bandit", "Instructor", "Rookie", "Veteran", "Ace", "AI"];
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -41,6 +39,8 @@ pub enum Refused {
     Hidden,
     /// Whoever had it could still send it in as their own for the challenge of the day
     StillCounts,
+    /// It is of a lesson, or somebody else's, or did not go as it says
+    NotTrue,
     Flight(FlightError),
 }
 
@@ -56,6 +56,7 @@ impl IntoResponse for Refused {
             Self::Unknown => StatusCode::NOT_FOUND.into_response(),
             Self::Hidden => StatusCode::FORBIDDEN.into_response(),
             Self::StillCounts => StatusCode::CONFLICT.into_response(),
+            Self::NotTrue => StatusCode::UNPROCESSABLE_ENTITY.into_response(),
             Self::Flight(error) => error.into_response(),
         }
     }
@@ -126,15 +127,7 @@ impl Records {
             let mut shown = connection
                 .prepare_cached(&question)?
                 .query_map([MOST_OF_ONE, MOST_LISTED], |row| {
-                    let mut flight = read_past(row)?;
-                    let is_unknown =
-                        row.get("is_uploaded")? && !PAGE_OPPONENTS.contains(&flight.opponent.as_str());
-
-                    if is_unknown {
-                        flight.opponent = "Simulator".into();
-                    }
-
-                    Ok(Shown { flight, pilot: row.get("callsign")? })
+                    Ok(Shown { flight: read_past(row)?, pilot: row.get("callsign")? })
                 })?
                 .collect::<Result<Vec<_>, _>>()?;
 
@@ -158,6 +151,12 @@ impl Records {
             read => read?,
         };
         let recording = Recording::read(&bytes).ok_or(Refused::Unknown)?;
+        let seed = recording.header.seed;
+
+        if is_of_attempt(seed) || self.is_copy(seed, pilot)? {
+            return Err(Refused::NotTrue);
+        }
+
         // As long as `dailies.rs` takes them
         let still_counts = (today - 1..=today)
             .filter_map(|day| u32::try_from(day).ok())
@@ -167,18 +166,32 @@ impl Records {
             return Err(Refused::StillCounts);
         }
 
+        // What the server has flown itself is as it says
+        if let Some(opponent) = self.uploaded_against(flight)?
+            && !is_true(&opponent, &recording, &bytes)
+        {
+            return Err(Refused::NotTrue);
+        }
+
         let connection = self.connection();
         connection.execute(
             "INSERT INTO shares (flight, pilot, is_shown, seed, changed_at) VALUES (?1, ?2, 1, ?3, ?4)
             ON CONFLICT (flight) DO UPDATE SET is_shown = 1, changed_at = excluded.changed_at
             WHERE is_shown = 0 AND pilot = excluded.pilot",
-            params![flight, pilot, recording.header.seed.to_string(), unix_seconds()],
+            params![flight, pilot, seed.to_string(), unix_seconds()],
         )?;
         let is_shown =
             connection
                 .query_row("SELECT is_shown FROM shares WHERE flight = ?1", [flight], |row| row.get(0))?;
 
         if is_shown { Ok(()) } else { Err(Refused::Hidden) }
+    }
+
+    /// Whom a page says it was against, or none for a flight of the server's own.
+    fn uploaded_against(&self, flight: FlightId) -> Result<Option<String>, RecordsError> {
+        let question = "SELECT two_callsign FROM flights WHERE id = ?1 AND is_uploaded = 1";
+
+        Ok(self.connection().query_row(question, [flight], |row| row.get(0)).optional()?)
     }
 
     /// Whoever hides it is the only one who can show it again.
@@ -206,13 +219,13 @@ impl Records {
 
     /// Whether another pilot has shown a flight from the same seed to everybody. Seeds are drawn, so
     /// this one is a copy of it.
-    pub fn is_copy(&self, recording: &Recording, pilot: PilotId) -> Result<bool, RecordsError> {
+    fn is_copy(&self, seed: u64, pilot: PilotId) -> Result<bool, RecordsError> {
         let question = "SELECT 1 FROM shares JOIN flights ON flights.id = flight
             WHERE seed = ?1 AND one IS NOT ?2 AND two IS NOT ?2";
-        let seed = recording.header.seed.to_string();
-        let found = self.connection().query_row(question, params![seed, pilot], |_| Ok(())).optional()?;
+        let connection = self.connection();
+        let is_copy = connection.prepare_cached(question)?.exists(params![seed.to_string(), pilot])?;
 
-        Ok(found.is_some())
+        Ok(is_copy)
     }
 }
 
@@ -226,6 +239,7 @@ pub fn has_flown(connection: &Connection, flight: FlightId, pilot: PilotId) -> r
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::checks::fly;
     use crate::flights::{Flier, Flown};
     use crate::protocol::Mode;
     use crate::rating::Score;
@@ -244,7 +258,7 @@ mod tests {
         fight.recording().unwrap()
     }
 
-    fn keep(records: &Records, pilots: [Option<&Pilot>; 2], opponent: &str) -> FlightId {
+    fn keep(records: &Records, pilots: [Option<&Pilot>; 2], (opponent, seed): (&str, u64)) -> FlightId {
         let flown = Flown {
             mode: if pilots[1].is_some() { Mode::Friendly } else { Mode::Training },
             pilots: pilots.map(|pilot| pilot.map(|pilot| pilot.id)),
@@ -257,7 +271,9 @@ mod tests {
             is_uploaded: pilots[1].is_none(),
         };
 
-        records.keep_flight(&flown, &recording(7)).unwrap()
+        records
+            .keep_flight(&flown, &if pilots[1].is_some() { recording(7) } else { fly(opponent, seed) })
+            .unwrap()
     }
 
     async fn listed(records: &Records) -> Vec<FlightId> {
@@ -270,7 +286,7 @@ mod tests {
         let (one, _) = records.enlist().await.unwrap();
         let (two, _) = records.enlist().await.unwrap();
         let (three, _) = records.enlist().await.unwrap();
-        let id = keep(&records, [Some(&one), Some(&two)], "");
+        let id = keep(&records, [Some(&one), Some(&two)], ("", 7));
         let sees =
             async |pilot: Option<&Pilot>| records.may_see(id, pilot.map(|pilot| pilot.id)).await.unwrap();
 
@@ -331,45 +347,51 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_flight_that_was_shown_is_a_copy_for_all_others() {
+    async fn nobody_shows_what_another_has_flown() {
         let records = Records::in_memory();
         let (one, _) = records.enlist().await.unwrap();
         let (two, _) = records.enlist().await.unwrap();
-        let id = keep(&records, [Some(&one), None], "Rookie");
-        let bytes = recording(7);
-        let sent = Recording::read(&bytes).unwrap();
-        assert!(!records.is_copy(&sent, two.id).unwrap(), "nobody else can have it");
-
+        let id = keep(&records, [Some(&one), None], ("Rookie", 7));
         records.show_flight(id, one.id, 0).unwrap();
         records.hide_flight(id, one.id).unwrap();
-        // Also once they have it on their own list
-        keep(&records, [Some(&two), None], "Rookie");
-        assert!(records.is_copy(&sent, two.id).unwrap() && !records.is_copy(&sent, one.id).unwrap());
-        assert!(!records.is_copy(&Recording::read(&recording(8)).unwrap(), two.id).unwrap());
+
+        let copy = keep(&records, [Some(&two), None], ("Rookie", 7));
+        assert!(matches!(records.show_flight(copy, two.id, 0), Err(Refused::NotTrue)));
+        let own = keep(&records, [Some(&two), None], ("Rookie", 8));
+        records.show_flight(own, two.id, 0).unwrap();
         fs::remove_dir_all(records.flights()).unwrap();
     }
 
     #[tokio::test]
-    async fn nobody_fills_the_gallery_or_writes_on_its_walls() {
+    async fn nobody_shows_what_did_not_happen() {
+        let records = Records::in_memory();
+        let (one, _) = records.enlist().await.unwrap();
+        let of_lesson = keep(&records, [Some(&one), None], ("Rookie", (1 << 41) + 5));
+        assert!(matches!(records.show_flight(of_lesson, one.id, 0), Err(Refused::NotTrue)));
+
+        // Flown against a weaker one, and called another
+        let id = keep(&records, [Some(&one), None], ("Rookie", 7));
+        records.connection().execute("UPDATE flights SET two_callsign = 'Ace' WHERE id = ?1", [id]).unwrap();
+        assert!(matches!(records.show_flight(id, one.id, 0), Err(Refused::NotTrue)));
+        fs::remove_dir_all(records.flights()).unwrap();
+    }
+
+    #[tokio::test]
+    async fn nobody_has_the_gallery_to_themselves() {
         let records = Records::in_memory();
         let (one, _) = records.enlist().await.unwrap();
         let (two, _) = records.enlist().await.unwrap();
-        let of_two = keep(&records, [Some(&two), None], "Buy my watches");
-        records.show_flight(of_two, two.id, 0).unwrap();
-        let ids: Vec<_> = (0..=MOST_OF_ONE)
-            .map(|_| {
-                let id = keep(&records, [Some(&one), None], "Bandit");
-                records.show_flight(id, one.id, 0).unwrap();
+        let show = |pilot: &Pilot, seed| {
+            let id = keep(&records, [Some(pilot), None], ("Bandit", seed));
+            records.show_flight(id, pilot.id, 0).unwrap();
 
-                id
-            })
-            .collect();
+            id
+        };
+        let of_two = show(&two, 100);
+        let ids: Vec<_> = (0..=u64::from(MOST_OF_ONE)).map(|seed| show(&one, seed)).collect();
 
-        let shown = records.shown_flights().await.unwrap();
-        let listed: Vec<_> = shown.iter().map(|shown| shown.flight.id).collect();
+        let listed = listed(&records).await;
         assert!(listed.iter().eq(ids[1..].iter().rev().chain([&of_two])), "{listed:?}");
-        assert_eq!(shown[0].flight.opponent, "Bandit");
-        assert_eq!(shown.last().unwrap().flight.opponent, "Simulator");
         fs::remove_dir_all(records.flights()).unwrap();
     }
 }

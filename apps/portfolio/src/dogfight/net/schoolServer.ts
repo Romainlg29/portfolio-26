@@ -6,8 +6,8 @@ import { callAs, type Caller } from "./caller";
 import { httpAddress } from "./httpAddress";
 
 const PATIENCE_MILLISECONDS = 60_000;
-/** It was not passed, or by other rules, and will not be another time either. */
-const REFUSALS: ReadonlySet<number> = new Set([400, 409, 413, 422]);
+/** It was not passed, was sent in before, or was flown by other rules, and will not be another time either. */
+const REFUSALS: ReadonlySet<number> = new Set([400, 403, 409, 413, 422]);
 
 const reached = z.object({
   lessons: z.record(z.string(), record),
@@ -53,19 +53,20 @@ export const fetchReached = async (
 type Sending = {
   lesson: LessonId;
   caller: Caller;
+  attempt: string;
   file: Uint8Array<ArrayBuffer>;
 };
 
 /** Sends a lesson in, which the server flies again to see what it is worth. */
 export const sendLesson = async (
   serverAddress: string,
-  { lesson, caller, file }: Sending,
+  { lesson, caller, attempt, file }: Sending,
 ): Promise<Judged> => {
   const { credentials, headers } = callAs(caller);
 
   try {
     const answer = await fetch(
-      httpAddress(serverAddress, `/school/${lesson}`),
+      httpAddress(serverAddress, `/school/${lesson}?attempt=${attempt}`),
       {
         method: "POST",
         credentials,

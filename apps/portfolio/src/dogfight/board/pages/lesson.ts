@@ -80,6 +80,7 @@ const SERVER_WORDS: Readonly<
   kept: [],
   refused: ["The server did not take it in, so the stars do not count."],
   later: ["The server cannot be asked now. It gets this flight later."],
+  uncounted: ["It began without the server, so the stars do not count."],
 };
 
 /** Why it is not passed: the jet was lost, or the visitor had enough. */

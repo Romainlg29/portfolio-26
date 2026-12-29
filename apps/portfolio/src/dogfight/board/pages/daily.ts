@@ -96,6 +96,9 @@ export const readDailyPage: ReadPage = ({ dogfight, isCompact }) => {
 const describeStanding = ({ standing }: DayResult): readonly string[] => {
   if (standing === null) return [];
   if (standing === "asking") return ["The server flies it again to time it."];
+  if (standing === "uncounted") {
+    return ["It began without the server, so it does not count."];
+  }
   if (standing === "failed") return ["The server did not take it in."];
 
   const { place, seconds } = standing;

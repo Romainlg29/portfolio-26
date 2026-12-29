@@ -1,10 +1,11 @@
 //! The task of each day, and who was the fastest at it. A page sends its recording, which is
 //! flown again here: nobody is taken at their word.
+use crate::attempts::Of;
 use crate::lobby::Lobby;
 use crate::records::{Pilot, PilotId, Records, RecordsError, unix_seconds};
 use crate::upload::take_in;
 use axum::Json;
-use axum::extract::{Path, Request, State};
+use axum::extract::{Path, Query, Request, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use combat::daily::Daily;
@@ -40,6 +41,8 @@ enum Refused {
     OtherDay,
     /// It is no recording, or the task was not done in it
     NotDone,
+    /// It was not begun with the server, or was sent in before, or is somebody else's
+    NoAttempt,
     Records(RecordsError),
 }
 
@@ -54,6 +57,7 @@ impl IntoResponse for Refused {
         match self {
             Self::OtherDay => StatusCode::GONE.into_response(),
             Self::NotDone => StatusCode::UNPROCESSABLE_ENTITY.into_response(),
+            Self::NoAttempt => StatusCode::FORBIDDEN.into_response(),
             Self::Records(error) => error.into_response(),
         }
     }
@@ -69,24 +73,37 @@ pub async fn standings(
 pub async fn fly(
     State(lobby): State<Lobby>,
     Path(day): Path<u32>,
+    Query(Of { attempt }): Query<Of>,
     request: Request,
 ) -> Result<Response, Response> {
     let today = unix_seconds() / SECONDS_A_DAY;
-    let flown =
-        take_in(&lobby, request, move |records, pilot, bytes| judge(records, &pilot, day, today, bytes));
+    let flown = take_in(&lobby, request, move |records, pilot, bytes| {
+        judge(records, &pilot, (day, today), &attempt, bytes)
+    });
 
     flown.await?.map(|flown| Json(flown).into_response()).map_err(IntoResponse::into_response)
 }
 
-fn judge(records: &Records, pilot: &Pilot, day: u32, today: i64, bytes: &[u8]) -> Result<Flown, Refused> {
+fn judge(
+    records: &Records,
+    pilot: &Pilot,
+    (day, today): (u32, i64),
+    attempt: &str,
+    bytes: &[u8],
+) -> Result<Flown, Refused> {
     // One that was begun before midnight still counts for that day
     if !(today - 1..=today).contains(&i64::from(day)) {
         return Err(Refused::OtherDay);
     }
 
-    let seconds = Recording::read(bytes)
-        .and_then(|recording| Daily::of(day).seconds_in(&recording))
-        .ok_or(Refused::NotDone)?;
+    let recording = Recording::read(bytes).ok_or(Refused::NotDone)?;
+
+    // The seed is the day's, the same for everybody
+    if records.use_attempt(pilot.id, attempt, &recording)?.is_none() {
+        return Err(Refused::NoAttempt);
+    }
+
+    let seconds = Daily::of(day).seconds_in(&recording).ok_or(Refused::NotDone)?;
     let seconds = f64::from(seconds);
     let standing = records.keep_daily(day, pilot.id, seconds)?;
 
@@ -180,16 +197,23 @@ mod tests {
         let bytes = fly_through(DAY);
         let today = i64::from(DAY);
 
-        let flown = judge(&records, &pilot, DAY, today, &bytes).ok().expect("it went through all rings");
+        let sends = |day, now, bytes: &[u8]| {
+            let attempt = records.attempt_from(pilot.id, 7, 600);
+
+            judge(&records, &pilot, (day, now), &attempt, bytes)
+        };
+        assert!(matches!(judge(&records, &pilot, (DAY, today), "", &bytes), Err(Refused::NoAttempt)));
+
+        let flown = sends(DAY, today, &bytes).ok().expect("it went through all rings");
         assert!((60.0..240.0).contains(&flown.seconds), "{flown:?}");
         assert_eq!((flown.standing.place, &flown.standing.callsign), (1, &pilot.callsign));
-        assert!(judge(&records, &pilot, DAY, today + 1, &bytes).is_ok(), "a little after midnight");
+        assert!(sends(DAY, today + 1, &bytes).is_ok(), "a little after midnight");
 
         for (day, now, sent) in [(DAY, today + 2, &bytes[..]), (DAY + 1, today, &bytes)] {
-            assert!(matches!(judge(&records, &pilot, day, now, sent), Err(Refused::OtherDay)));
+            assert!(matches!(sends(day, now, sent), Err(Refused::OtherDay)));
         }
-        assert!(matches!(judge(&records, &pilot, DAY + 1, today + 1, &bytes), Err(Refused::NotDone)));
-        assert!(matches!(judge(&records, &pilot, DAY, today, b"garbage"), Err(Refused::NotDone)));
+        assert!(matches!(sends(DAY + 1, today + 1, &bytes), Err(Refused::NotDone)));
+        assert!(matches!(sends(DAY, today, b"garbage"), Err(Refused::NotDone)));
     }
 
     #[tokio::test]
@@ -199,7 +223,7 @@ mod tests {
         let flown = crate::flights::Flown {
             mode: crate::protocol::Mode::Training,
             pilots: [Some(pilot.id), None],
-            callsigns: [pilot.callsign, "Nobody".into()],
+            callsigns: [pilot.callsign, "Daily challenge".into()],
             fliers: Vec::new(),
             paints: Vec::new(),
             score: crate::rating::Score::Drawn,
