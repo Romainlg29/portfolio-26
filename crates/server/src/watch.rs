@@ -33,13 +33,15 @@ pub struct Messenger {
     token: Option<String>,
     /// When each danger was last told
     told: HashMap<Danger, i64>,
+    /// What did not get through, for the next time
+    unsent: Option<String>,
 }
 
 impl Messenger {
     pub fn new(address: &str, token: Option<String>) -> Result<Self, Box<dyn std::error::Error>> {
         let client = Client::builder().timeout(PATIENCE).redirect(redirect::Policy::none()).build()?;
 
-        Ok(Self { client, address: Url::parse(address)?, token, told: HashMap::new() })
+        Ok(Self { client, address: Url::parse(address)?, token, told: HashMap::new(), unsent: None })
     }
 
     /// What has not been told lately, in words. No addresses, as it goes to somebody else's
@@ -68,7 +70,8 @@ impl Messenger {
     }
 
     async fn tell(&mut self, alerts: &[Alert], now: i64) {
-        let Some(words) = self.words(alerts, now) else { return };
+        // The newest first, as only one that did not get through is kept
+        let Some(words) = self.words(alerts, now).or_else(|| self.unsent.take()) else { return };
         let request = self.client.post(self.address.clone());
         let request = match &self.token {
             Some(token) => request.bearer_auth(token),
@@ -78,15 +81,18 @@ impl Messenger {
         let request = if self.address.host_str().is_some_and(|host| host.ends_with("discord.com")) {
             request
                 .header(header::CONTENT_TYPE, "application/json")
-                .body(json!({ "content": words }).to_string())
+                .body(json!({ "content": &words }).to_string())
         } else {
-            request.body(words)
+            request.body(words.clone())
         };
 
         // Whoever has the address could write to it, so it stays out of the log
         match request.send().await.and_then(|answer| answer.error_for_status()) {
             Ok(_) => {}
-            Err(error) => tracing::error!(error = %error.without_url(), "an alert did not go out"),
+            Err(error) => {
+                tracing::error!(error = %error.without_url(), "an alert did not go out");
+                self.unsent = Some(words);
+            }
         }
     }
 }
@@ -259,6 +265,13 @@ fn of_whom(address: IpAddr) -> String {
 
 #[cfg(test)]
 mod tests {
+    use axum::Router;
+    use axum::http::StatusCode;
+    use axum::routing::post;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex};
+    use tokio::net::TcpListener;
+
     use super::*;
 
     const NOBODY: Presence = Presence { pilots_online: 2, pilots_waiting: 0, pilots_fighting: 1 };
@@ -324,5 +337,34 @@ mod tests {
 
         assert_eq!(messenger.words(&attack, BETWEEN_MESSAGES - 1), None);
         assert!(messenger.words(&attack, BETWEEN_MESSAGES).is_some());
+    }
+
+    #[tokio::test]
+    async fn tells_again_what_did_not_get_through() {
+        let is_open = Arc::new(AtomicBool::new(false));
+        let got = Arc::new(Mutex::new(Vec::new()));
+        let answer = {
+            let (is_open, got) = (is_open.clone(), got.clone());
+            move |words: String| async move {
+                if !is_open.load(Ordering::Relaxed) {
+                    return StatusCode::FORBIDDEN;
+                }
+                got.lock().unwrap().push(words);
+                StatusCode::OK
+            }
+        };
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}/combat", listener.local_addr().unwrap());
+        tokio::spawn(axum::serve(listener, Router::new().route("/combat", post(answer))).into_future());
+
+        let mut messenger = Messenger::new(&address, None).unwrap();
+        messenger.tell(&[alert(Danger::Disk, None, 1, 0)], 0).await;
+        assert!(got.lock().unwrap().is_empty());
+
+        is_open.store(true, Ordering::Relaxed);
+        for minute in 1..4 {
+            messenger.tell(&[], minute * 60).await;
+        }
+        assert_eq!(*got.lock().unwrap(), ["Combat server: the disk is nearly full (seen 1 times)"]);
     }
 }
