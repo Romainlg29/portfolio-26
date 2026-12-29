@@ -748,6 +748,7 @@ that `matched` has the `arenaMeters` of `battle.rs`.
 | `ACCOUNTS_DOMAIN`   | Turns accounts on, such as `romain-legall.fr`. Passkeys are bound to this domain for good |
 | `PILOT_FILE`        | Another model for the AI bot than the one built in                                        |
 | `ALERTS_URL`        | Is told of alerts, as below                                                               |
+| `ALERTS_TOKEN`      | What is shown there, as `Authorization: Bearer`                                           |
 | `DATA_DIR`          | Where `portfolio.db` and the recordings are. Losing it loses all of them                  |
 
 ### Watching over it
@@ -774,8 +775,9 @@ metrics. The privacy page says so. Nobody is shut out by an alert: the limits of
 
 - `docker exec <container> combat alerts [days]` and `combat metrics [hours]` print them, in UTC.
 - The log has each alert as a warning, without the address.
-- `ALERTS_URL` is told of each kind once an hour at most, also without addresses. Set it in
-  Dokploy, as a Discord webhook or a topic of ntfy. Anybody who knows it can write there.
+- `ALERTS_URL` is told of each kind once an hour at most, also without addresses. That is the
+  topic `combat` of the ntfy for all projects, which takes it with `ALERTS_TOKEN`, set in Dokploy.
+  A Discord webhook would do as well, without a token.
 
 A whole server that is down cannot tell anybody. That takes a check from outside.
 

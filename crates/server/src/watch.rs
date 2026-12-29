@@ -29,15 +29,17 @@ const PATIENCE: Duration = Duration::from_secs(10);
 pub struct Messenger {
     client: Client,
     address: Url,
+    /// Shown to a server that not everybody may write to
+    token: Option<String>,
     /// When each danger was last told
     told: HashMap<Danger, i64>,
 }
 
 impl Messenger {
-    pub fn new(address: &str) -> Result<Self, Box<dyn std::error::Error>> {
+    pub fn new(address: &str, token: Option<String>) -> Result<Self, Box<dyn std::error::Error>> {
         let client = Client::builder().timeout(PATIENCE).redirect(redirect::Policy::none()).build()?;
 
-        Ok(Self { client, address: Url::parse(address)?, told: HashMap::new() })
+        Ok(Self { client, address: Url::parse(address)?, token, told: HashMap::new() })
     }
 
     /// What has not been told lately, in words. No addresses, as it goes to somebody else's
@@ -68,6 +70,10 @@ impl Messenger {
     async fn tell(&mut self, alerts: &[Alert], now: i64) {
         let Some(words) = self.words(alerts, now) else { return };
         let request = self.client.post(self.address.clone());
+        let request = match &self.token {
+            Some(token) => request.bearer_auth(token),
+            None => request,
+        };
         // Others, such as ntfy, take plain words
         let request = if self.address.host_str().is_some_and(|host| host.ends_with("discord.com")) {
             request
@@ -302,7 +308,7 @@ mod tests {
 
     #[test]
     fn tells_of_each_danger_once_an_hour_and_never_an_address() {
-        let mut messenger = Messenger::new("https://ntfy.example/combat").unwrap();
+        let mut messenger = Messenger::new("https://ntfy.example/combat", None).unwrap();
         let attack = [
             alert(Danger::BreakIn, Some("203.0.113.7"), 7, 0),
             alert(Danger::BreakIn, None, 60, 0),

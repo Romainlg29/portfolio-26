@@ -67,8 +67,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tokio::spawn(lobby.clone().make_matches());
     tokio::spawn(lobby.clone().tell_of_searches());
     tokio::spawn(lobby.clone().clear_out());
-    let messenger = env::var("ALERTS_URL").ok().filter(|address| !address.is_empty());
-    let messenger = messenger.map(|address| Messenger::new(&address)).transpose()?;
+    // Compose passes on as empty what is not set
+    let [alerts, token] =
+        ["ALERTS_URL", "ALERTS_TOKEN"].map(|name| env::var(name).ok().filter(|value| !value.is_empty()));
+    let messenger = alerts.map(|address| Messenger::new(&address, token)).transpose()?;
     tokio::spawn(lobby.clone().watch(Path::new(&data).into(), messenger));
 
     // Sockets stay open for as long as somebody plays, so nothing would come of
