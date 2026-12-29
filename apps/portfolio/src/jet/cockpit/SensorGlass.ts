@@ -1,4 +1,4 @@
-import { RenderTarget, type Texture, Vector4 } from "three";
+import { RenderTarget, type Texture, Vector2, Vector4 } from "three";
 import {
   dot,
   float,
@@ -14,7 +14,7 @@ import {
   vec3,
 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { ScreenMaterial } from "@/consoles/ScreenMaterial";
+import { mains, ScreenMaterial } from "@/consoles/ScreenMaterial";
 import { screenGlow } from "@/scene/leaveLight";
 
 const LUMINANCE = vec3(0.2126, 0.7152, 0.0722);
@@ -28,6 +28,21 @@ const GRAINS = vec2(838, 264);
 /** A page's black, and what is drawn on it, as light. */
 const BLACK = 0.004;
 const DRAWN = 0.05;
+
+/**
+ * The mark is two bars side by side, as on a jet's own radar. It is darker round
+ * each, so that they are seen on anything, but not on what is between them. In
+ * shares of the screen's width.
+ */
+const MARK = {
+  inner: 0.0065,
+  outer: 0.0098,
+  height: 0.012,
+  clear: 0.0045,
+  patch: 0.0135,
+} as const;
+const MARK_LIGHT = 0.9;
+const PATCH_LIGHT = 0.25;
 
 const grainAt = (place: Node<"vec2">, seconds: Node<"float">): Node<"float"> =>
   fract(
@@ -47,6 +62,8 @@ export class SensorGlass extends ScreenMaterial {
   readonly isBlackHot = uniform(0);
   /** Changes the grain, as each picture of a camera does */
   readonly seconds = uniform(0);
+  /** The mark that a thumb moves, in the middle of its two bars: off the glass */
+  readonly mark = uniform(new Vector2(-1, -1));
   /** Given its texture once there is a camera, of the same kind as this */
   readonly picture = texture(NO_PICTURE.texture);
 
@@ -72,8 +89,26 @@ export class SensorGlass extends ScreenMaterial {
       .mul(this.isPictureShown)
       .mul(smoothstep(float(BLACK), float(DRAWN), drawn).oneMinus());
 
-    this.emissiveNode = (this.emissiveNode as Node<"vec3">).add(
-      vec3(light).mul(share).mul(this.brightness).mul(screenGlow),
+    const fromMark = place
+      .sub(this.mark)
+      .mul(vec2(1, uniform(1 / aspect)))
+      .abs();
+    const inPatch = step(fromMark.x.max(fromMark.y), float(MARK.patch)).mul(
+      step(float(MARK.clear), fromMark.x),
     );
+    const onBar = step(float(MARK.inner), fromMark.x)
+      .mul(step(fromMark.x, float(MARK.outer)))
+      .mul(step(fromMark.y, float(MARK.height)));
+
+    this.emissiveNode = (this.emissiveNode as Node<"vec3">)
+      .add(vec3(light).mul(share).mul(this.brightness).mul(screenGlow))
+      .mul(mix(float(1), float(PATCH_LIGHT), inPatch))
+      .add(
+        vec3(MARK_LIGHT)
+          .mul(onBar)
+          .mul(this.brightness)
+          .mul(mains)
+          .mul(screenGlow),
+      );
   }
 }

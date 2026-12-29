@@ -404,7 +404,8 @@ taken on and off again is `WornSession`, for the hangar and the fight alike: eac
 | Move the seat closer, higher           | The plates over the right sill                               |
 | Scroll a page                          | Either stick, up and down                                    |
 | Hold the jet's stick, and its throttle | Right grip, and left grip, squeezed; lean and push           |
-| Move them by thumb, gripped or not     | Right stick, and left stick                                  |
+| Move them by thumb                     | Right stick, and left stick of a hand that grips nothing     |
+| Pick on the screen, throttle in hand   | Left stick moves the cursor, and pressed picks               |
 
 - The visitor is taken to a station with their eyes shut (`eyelids`): the hangar
   goes dark, `Wearer` moves the room, and it comes back. The camera never flies,
@@ -1177,7 +1178,9 @@ another button, in the hangar too.
 | ------------------------------- | ------------------------------------------------------- |
 | Hold the stick, and fly by it   | Squeeze the right grip at it; lean the hand, or move it |
 | Hold the throttle               | Squeeze the left grip at it, and push the hand          |
-| Fly by thumb, gripped or not    | Right stick; left stick for throttle, and rudder aside  |
+| Fly by thumb                    | Right stick; left stick for throttle, and rudder aside  |
+| Pick a target on the screen     | Left grip and stick for the cursor; pressed, it picks   |
+| Rudder, with the stick held     | Right stick aside                                       |
 | Fire what is chosen             | Right grip and trigger                                  |
 | Choose gun, radar or heat       | Right grip and A                                        |
 | Watch your missile              | The same, held; touch its picture to put it away        |
@@ -1188,7 +1191,7 @@ another button, in the hangar too.
 | Radar, and see through the jet  | Left grip and Y; held, the view                         |
 | Night view, then thermal        | Right stick pressed, held                               |
 | Helmet marks                    | Left stick pressed, held                                |
-| Sit straight before the display | Either stick pressed                                    |
+| Sit straight before the display | Right stick pressed; the left one of a free hand too    |
 | Menu                            | B or Y of a hand that grips nothing                     |
 | The cockpit's buttons, screens  | Touch them with a finger, or point and pull the trigger |
 | A switch, a guard, a lever      | Grip it, and move the hand; or point, and the trigger   |
@@ -1203,6 +1206,13 @@ another button, in the hangar too.
   reset by itself. An action that is put on a button changes places with what was
   there (`putOn`). The gun is always on one button, alone, as that fires for as long as
   it is held. A hand that grips nothing always has the menu on B and Y.
+- The thumb of the hand on the throttle moves a cursor over the wide screen
+  (`ScreenCursor`), as in a real jet, for both hands to stay on the levers. It hovers and
+  presses as a pointer does, so all that answers to one answers to it: tracks on the
+  radar and the tactical page, tabs, ranges. `SensorGlass` draws it, and no page is
+  drawn anew for it. That thumb moves no lever then, and the pedals are the other
+  thumb's while that hand has the stick. A hand out of the headset's sight keeps the
+  throttle until it opens.
 - A button that does a second thing when held does its first as it is let go of,
   but the gun, flares and chaff, which cannot wait. A button that was down before the grip was
   squeezed does nothing: a trigger that pressed a switch fires no shot.

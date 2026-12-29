@@ -16,6 +16,7 @@ import { seatOffset } from "@/headset/seatPlace";
 import { fightHints } from "@/deck/controllers";
 import { cockpitInReach, leaveSeat } from "@/headset/cockpitInReach";
 import { HandPair, type OtherUse } from "@/headset/HandPair";
+import { ScreenCursor } from "@/headset/ScreenCursor";
 import { hasBoard } from "@/jet/cockpit/boardOnScreen";
 import { Blackout } from "./Blackout";
 import { useHelmet } from "../hud/useHelmet";
@@ -64,6 +65,7 @@ export class VrCockpit extends Group implements WornHead {
   /** What the seat is in, while the world is seen from it */
   protected readonly _world: Object3D;
   protected readonly _pair: HandPair;
+  protected readonly _cursor = new ScreenCursor();
   protected readonly _hands: VrHands;
   protected readonly _letGo: () => void;
   /** Hears no more of what the pilot puts on the buttons */
@@ -86,6 +88,7 @@ export class VrCockpit extends Group implements WornHead {
     this._display = display;
     this._hands = new VrHands({
       combat,
+      cursor: this._cursor,
       onCenter: () => this.center(),
       onMenu: () => this._switchMenu(),
       onPlay: () => this._cinema.desk.togglePlay(),
@@ -109,6 +112,7 @@ export class VrCockpit extends Group implements WornHead {
     this._pair = new HandPair({
       session,
       panels: [this._picture, this._cinema.desk],
+      cursor: this._cursor,
     });
     this._hint();
     this._forget = useControls.subscribe(({ worn }, before) => {

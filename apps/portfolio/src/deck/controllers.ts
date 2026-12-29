@@ -2,18 +2,22 @@ import { create } from "zustand";
 import {
   nameOfPress,
   nameOnHand,
-  partOf,
   pressesOf,
   sideOf,
   type WornAction,
   wornActions,
-  type WornPress,
   wornPresses,
   type WornSide,
 } from "@/dogfight/input/wornBindings";
 import { useControls } from "@/dogfight/input/useControls";
 import type { BoardEntry, BoardKey } from "./board";
 import { shutWornKeys, WORN_KEYS } from "./wornKeys";
+
+/** What the thumbsticks do for hands that hold both levers. */
+const STICK_HINTS = {
+  left: { name: "Screen cursor", value: "Stick" },
+  right: { name: "Rudder", value: "Stick" },
+} as const satisfies Record<WornSide, BoardEntry>;
 
 /**
  * What the buttons do for a hand that holds the stick, or the throttle. That a
@@ -22,7 +26,7 @@ import { shutWornKeys, WORN_KEYS } from "./wornKeys";
 export const fightHints = (side: WornSide): readonly BoardEntry[] => {
   const { worn } = useControls.getState();
 
-  return wornPresses
+  const presses = wornPresses
     .filter(({ button }) => sideOf(button) === side)
     .flatMap((press) => {
       const action = worn[press.button][press.way];
@@ -31,6 +35,8 @@ export const fightHints = (side: WornSide): readonly BoardEntry[] => {
         ? []
         : [{ name: wornActions[action], value: nameOnHand(press) }];
     });
+
+  return [...presses, STICK_HINTS[side]];
 };
 
 /** The parked jet lets nothing go. */
@@ -38,11 +44,13 @@ export const SEAT_HINTS = {
   right: [
     { name: "Roll and pitch", value: "Lean" },
     { name: "Climb out", value: "B" },
-    { name: "Recentre", value: "Stick" },
+    { name: "Pedals", value: "Stick" },
+    { name: "Recentre", value: "Stick pressed" },
   ],
   left: [
     { name: "Throttle", value: "Push" },
-    { name: "Pedals", value: "Stick" },
+    { name: "Screen cursor", value: "Stick" },
+    { name: "Pick on screen", value: "Stick pressed" },
     { name: "Climb out", value: "Y" },
   ],
 } as const satisfies Record<"left" | "right", readonly BoardEntry[]>;
@@ -54,6 +62,8 @@ export const FIXED_CONTROLS = {
     { name: "Hold the throttle", value: "Left grip" },
     { name: "Fly by thumb", value: "Right stick" },
     { name: "Throttle, rudder", value: "Left stick" },
+    { name: "Screen cursor", value: "Left grip + stick" },
+    { name: "Rudder, gripping", value: "Right grip + stick" },
   ],
   fighting: [],
   view: [],
@@ -84,6 +94,7 @@ const ACTIONS_OF: Readonly<Record<FightPage, readonly WornAction[]>> = {
     "releaseDecoy",
     "releaseChaff",
     "switchRadar",
+    "pickOnScreen",
   ],
   view: [
     "centerLook",
@@ -94,19 +105,6 @@ const ACTIONS_OF: Readonly<Record<FightPage, readonly WornAction[]>> = {
     "helmetMarks",
   ],
   utility: ["openMenu"],
-};
-
-/** "Right A, held". Two places are one line: they are both sticks at first. */
-const placesOf = (presses: readonly WornPress[]): string => {
-  const isEitherStick =
-    presses.length === 2 &&
-    presses.every(
-      ({ button, way }) => partOf(button) === "stick" && way === "tap",
-    );
-
-  return isEitherStick
-    ? "Either stick pressed"
-    : presses.map((press) => nameOfPress(press)).join(" / ");
 };
 
 /** What a headset's controllers do in a fight, by the kinds the menu has. */
@@ -120,7 +118,12 @@ export const fightControllers = (page: FightPage): readonly BoardEntry[] => {
 
       return presses.length === 0
         ? []
-        : [{ name: wornActions[action], value: placesOf(presses) }];
+        : [
+            {
+              name: wornActions[action],
+              value: presses.map((press) => nameOfPress(press)).join(" / "),
+            },
+          ];
     }),
   ];
 };
@@ -143,6 +146,7 @@ const IN_HANGAR: readonly BoardEntry[] = [
   { name: "Round the jet", value: "Left stick" },
   { name: "Recentre", value: "Stick pressed" },
   { name: "Hold stick, throttle", value: "Grips squeezed" },
+  { name: "Screen cursor", value: "Left grip + stick" },
   { name: "Move the seat", value: "Plates on the right" },
 ];
 

@@ -108,11 +108,38 @@ const readWays = (kept: Readonly<Record<string, unknown>>): Ways => {
   return ways;
 };
 
+/**
+ * Whether a page kept it that had no cursor on the screen yet: it kept all of the
+ * buttons, changed or not. What it had on the left stick is what that did at first.
+ */
+const isBeforeCursor = (kept: Readonly<Record<string, unknown>>): boolean => {
+  const { data } = buttonDeeds.safeParse(kept["left-stick"]);
+
+  return (
+    wornButtons.every((button) => button in kept) &&
+    data?.tap === "centerLook" &&
+    data.held === "helmetMarks"
+  );
+};
+
+/** Only what was changed, for the rest to be as each page has it at first. */
+const changedButtons = (worn: WornBindings): Partial<WornBindings> =>
+  Object.fromEntries(
+    wornButtons
+      .filter((button) => {
+        const { tap, held } = defaultWornBindings[button];
+
+        return worn[button].tap !== tap || worn[button].held !== held;
+      })
+      .map((button) => [button, worn[button]]),
+  );
+
 /** All as at first, if what is left of it could not fire the gun. */
 const readWorn = (kept: Readonly<Record<string, unknown>>): WornBindings => {
   const worn: Record<WornButton, ButtonDeeds> = { ...defaultWornBindings };
 
   for (const button of wornButtons) {
+    if (button === "left-stick" && isBeforeCursor(kept)) continue;
     worn[button] = buttonDeeds.safeParse(kept[button]).data ?? worn[button];
   }
 
@@ -196,7 +223,7 @@ useControls.subscribe((state) => {
       JSON.stringify({
         bindings,
         ways,
-        worn,
+        worn: changedButtons(worn),
         mouseSpeed,
         isLookUpInverted,
         isLookAsideInverted,
