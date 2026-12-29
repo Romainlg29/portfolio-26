@@ -93,8 +93,8 @@ their `stamina`, and the page darkens the sight by it.
   by one, each from its own place, the lowest first. An empty rack stays, with its weight
   and its drag, until its wing goes.
 - **Flares and chaff:** 48 of each to a jet, one of each at most every 0.4 s.
-- **Gun:** 180 rounds, 28 a second, which take their time: aim ahead. Six or seven hits from
-  behind bring a jet down. A page can have its flight computer help to aim: while the trigger is
+- **Gun:** 180 rounds, 28 a second, which take their time: aim ahead. From dead astern it takes
+  some 4 to 11 hits to bring a jet down, by where they strike. A page can have its flight computer help to aim: while the trigger is
   held with the nose near the sight's mark, it flies onto it and lets the rounds go once they
   would hit (`apps/portfolio/src/dogfight/combat/GunAid.ts`).
 - **The ground:** all of Corsica (`ground.rs`), a height every 50 m about the Gulf of Porto,
