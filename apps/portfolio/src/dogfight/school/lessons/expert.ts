@@ -131,7 +131,7 @@ export const expert = {
   },
   notch: {
     setting: { type: "playground", drill: "radar" },
-    loadout: ARMED,
+    loadout: CLEAN,
     reading: readThreat,
     goals: [
       {
