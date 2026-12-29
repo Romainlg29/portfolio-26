@@ -7,8 +7,10 @@ import type { Mark } from "./LessonRun";
 export type LessonResult = {
   lesson: LessonId;
   isPassed: boolean;
+  /** Whether the instructor has flown some of it */
+  isAssisted: boolean;
   points: number;
-  /** None for one that was not flown to its end */
+  /** None for one that was not flown to its end, or not alone */
   stars: number;
   marks: readonly Mark[];
   /** Whether it never went better */

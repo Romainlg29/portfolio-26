@@ -1,5 +1,6 @@
 import type { BoardKey } from "./board";
 import {
+  canBeShown,
   type Chapter,
   chapterOf,
   chapters,
@@ -89,6 +90,14 @@ const readLesson = (id: LessonId): StepPage => {
     lines,
     keys: [
       askKey({ type: "lesson", lesson: id }, { name: "Fly", isMain: true }),
+      ...(canBeShown(id)
+        ? [
+            askKey(
+              { type: "lesson", lesson: id, isShown: true },
+              { name: "Show me first" },
+            ),
+          ]
+        : []),
     ],
   };
 };

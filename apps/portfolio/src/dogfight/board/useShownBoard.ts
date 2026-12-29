@@ -11,6 +11,7 @@ import { useHelmet } from "../hud/useHelmet";
 import { useControls } from "../input/useControls";
 import { useNotices } from "../notices/useNotices";
 import { useFlightReplay } from "../replay/useFlightReplay";
+import { useAids } from "../school/useAids";
 import { useSchool } from "../school/useSchool";
 import { useVr } from "../vr/useVr";
 import { boardContext, SIDEWAYS_QUERY, SMALL_QUERY } from "./boardContext";
@@ -76,6 +77,7 @@ const useAllItTells = (): void => {
   useSound();
   useVr();
   useHelmet();
+  useAids();
   useIsFullscreen();
   useSyncExternalStore(followShape, readShape);
 };

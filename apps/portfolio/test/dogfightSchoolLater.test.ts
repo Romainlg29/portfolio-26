@@ -1,6 +1,5 @@
 import { describe, it } from "vitest";
 import { beginSchoolDays, expectToPass } from "./flySchool";
-import { obey } from "./schoolPupils";
 
 beginSchoolDays();
 
@@ -18,5 +17,5 @@ describe("a lesson of the later chapters, flown by the real rules", () => {
     "long-shot",
     "cobra",
     "canyon",
-  ] as const)("can be passed: %s", (lesson) => expectToPass(lesson, obey));
+  ] as const)("can be passed: %s", (lesson) => expectToPass(lesson));
 });

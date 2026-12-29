@@ -25,8 +25,8 @@ export type Stage = "lobby" | "fight" | "debrief";
 export type Wish =
   | { type: "train"; skill: Skill; battle?: Battle; sky?: Sky }
   | { type: "playground"; drill: Drill; sky?: Sky }
-  /** One of the school, each under a sky of its own */
-  | { type: "lesson"; lesson: LessonId }
+  /** One of the school, each under a sky of its own. Shown, the instructor flies it */
+  | { type: "lesson"; lesson: LessonId; isShown?: boolean }
   | { type: "queue"; battle?: Battle }
   | { type: "host"; battle?: Battle; sky?: Sky }
   | { type: "join"; code: string }

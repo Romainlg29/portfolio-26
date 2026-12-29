@@ -3,24 +3,22 @@ import { LESSON_IDS } from "@/deck/lessons";
 import { rankAt } from "@/deck/useRecords";
 import { mostPoints, pointsOf, starsFor } from "@/dogfight/school/scoring";
 import { beginSchoolDays, expectToPass, flySchool } from "./flySchool";
-import { flyFigures, flyGates, level, shoot, turnHard } from "./schoolPupils";
+import { level } from "@/dogfight/school/instructor/instructors";
 
 beginSchoolDays();
 
 describe("a lesson of the basics, flown by the real rules", () => {
-  it.each([
-    ["gates", flyGates],
-    ["hard-turn", turnHard],
-    ["over-the-top", flyFigures],
-    ["gun-pass", shoot],
-  ] as const)("can be passed: %s", (lesson, pupil) =>
-    expectToPass(lesson, pupil),
+  it.each(["gates", "hard-turn", "over-the-top", "gun-pass"] as const)(
+    "can be passed: %s",
+    (lesson) => expectToPass(lesson),
   );
 });
 
 describe("any lesson", () => {
   it.each(LESSON_IDS)("is not passed by flying straight on: %s", (lesson) => {
-    expect(flySchool(lesson, level, 40).run.isPassed).toBe(false);
+    expect(flySchool(lesson, level, { mostSeconds: 40 }).run.isPassed).toBe(
+      false,
+    );
   });
 });
 
