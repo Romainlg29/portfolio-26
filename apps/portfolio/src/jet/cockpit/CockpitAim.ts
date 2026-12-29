@@ -37,18 +37,45 @@ const inNode = new Ray();
 const grown = new Box3();
 const hit = new Vector3();
 const middle = new Vector3();
+const ahead = new Vector3();
+/** How far a control is from a hand, and how far that counts as. */
+const span = { meters: 0, counted: 0 };
 
 /** So much nearer another one has to be for a hand to be at that instead. */
 const STAYS_METERS = 0.008;
 
-/** What a whole hand takes hold of. The rest is pressed, or is the flight's. */
-const GRIPPED_KINDS: ReadonlySet<ControlKind> = new Set<ControlKind>([
-  "toggle",
-  "guard",
-  "lever",
-  "knob",
-  "handle",
-]);
+/**
+ * How near a finger has to be to a control for its hand to close on that. A
+ * switch is meant from farther off than a button, which goes in at once.
+ */
+const MOST_METERS: Readonly<Record<ControlKind, number>> = {
+  toggle: 0.1,
+  guard: 0.1,
+  lever: 0.1,
+  knob: 0.1,
+  button: 0.04,
+  handle: 0.03,
+  // A foot's, and what a hand has its own way to hold
+  pedal: -1,
+  stick: -1,
+  throttle: -1,
+};
+/** From the finger's end back to where it and the thumb meet, and ahead of it. */
+const BEHIND_METERS = 0.08;
+const AHEAD_METERS = 0.25;
+/** What of each of those metres counts. */
+const AHEAD_COUNTS = 0.12;
+const BEHIND_COUNTS = 0.35;
+/** And of how far off its middle is, for one that is in two of them. */
+const MIDDLE_COUNTS = 0.1;
+
+/** What a hand is nearest to, and by how much. To be written into. */
+export type Nearest = {
+  control: Control | null;
+  meters: number;
+  /** The same, by how much it is what is meant: less for what it points at */
+  counted: number;
+};
 
 /** A place of the picture, in pixels from its corner. */
 export type Point = { x: number; y: number };
@@ -191,39 +218,68 @@ export class CockpitAim {
   }
 
   /**
-   * The control that a hand could take hold of, no farther from it than that.
-   * @param place Where its finger and its thumb meet, in the world
-   * @param before What it was at: a hand that trembles stays at that
+   * What a hand would take: what its first finger is on or points at, or else the
+   * nearest to that finger. The levers and their buttons are not among them.
+   * @param finger From the finger's end, the way it points
+   * @param into What it was at, where a hand that trembles stays, and is at now
    * @hot
    */
-  nearestTo(
-    place: Vector3,
-    meters: number,
-    before: Control | null = null,
-  ): Control | null {
-    let nearest: Control | null = null;
+  nearestTo(finger: Ray, into: Nearest): void {
+    const { control: before } = into;
     let least = Infinity;
 
+    into.control = null;
+    into.meters = Infinity;
+    into.counted = Infinity;
     for (const id of this._nodes.keys()) {
-      const node = this._nodes.get(id)!;
       const control = controlNamed(id);
-      const box = GRIPPED_KINDS.has(control.kind) ? touchBoxOf(node) : null;
 
-      if (!box || isCovered(id)) continue;
-
-      hit.copy(place).applyMatrix4(inverse.copy(node.matrixWorld).invert());
-      if (box.distanceToPoint(hit) > meters) continue;
+      if (isOnLever(id) || isCovered(id)) continue;
+      if (!this._measure(finger, this._nodes.get(id)!)) continue;
+      if (span.counted > MOST_METERS[control.kind]) continue;
 
       const stays = control === before ? STAYS_METERS : 0;
-      const distance = hit.distanceTo(box.getCenter(middle)) - stays;
 
-      if (distance > least) continue;
+      if (span.counted - stays >= least) continue;
 
-      least = distance;
-      nearest = control;
+      least = span.counted - stays;
+      into.control = control;
+      into.meters = span.meters;
+      into.counted = span.counted;
     }
+  }
 
-    return nearest;
+  /**
+   * Finds how far a control is from a finger, or from the hand behind it. What it
+   * points at counts as nearer than what is aside of it.
+   * @returns Whether it has a place at all, and is written into `span`
+   * @hot
+   */
+  protected _measure(finger: Ray, node: Object3D): boolean {
+    const box = touchBoxOf(node);
+
+    if (!box) return false;
+
+    inNode.copy(finger).applyMatrix4(inverse.copy(node.matrixWorld).invert());
+    box.getCenter(middle);
+
+    const along = MathUtils.clamp(
+      ahead.copy(middle).sub(inNode.origin).dot(inNode.direction),
+      -BEHIND_METERS,
+      AHEAD_METERS,
+    );
+
+    hit.copy(inNode.origin).addScaledVector(inNode.direction, along);
+
+    const aside = box.distanceToPoint(hit);
+
+    span.meters = aside + Math.max(along, 0);
+    span.counted =
+      aside +
+      hit.distanceTo(middle) * MIDDLE_COUNTS +
+      along * (along > 0 ? AHEAD_COUNTS : -BEHIND_COUNTS);
+
+    return true;
   }
 
   /** @hot */

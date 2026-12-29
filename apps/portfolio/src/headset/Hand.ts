@@ -4,6 +4,7 @@ import {
   type Object3D,
   type PerspectiveCamera,
   Quaternion,
+  Ray,
   Raycaster,
   Vector3,
 } from "three";
@@ -35,8 +36,6 @@ const LEVER_WORDS = {
   left: { own: "Throttle: squeeze the grip", other: "Throttle: left hand" },
   right: { own: "Stick: squeeze the grip", other: "Stick: right hand" },
 } as const satisfies Record<HandSide, { own: string; other: string }>;
-/** Let go of, once the hand is so far off. */
-const LOST_METERS = 0.15;
 const PRESS = { strength: 0.6, milliseconds: 20 } as const;
 
 const nameOfOutline = (): string | null => {
@@ -89,6 +88,8 @@ export class Hand extends Group implements GrippingHand {
   /** In the world: where its finger and its thumb meet, and how it is turned */
   readonly pinch = new Vector3();
   readonly turn = new Quaternion();
+  readonly finger = new Ray();
+  readonly palm = new Vector3();
   isTracked = false;
   isSqueezed = false;
   source: XRInputSource | null = null;
@@ -107,7 +108,9 @@ export class Hand extends Group implements GrippingHand {
   /** Whether it has the stick, or the throttle: its card is for those. */
   protected _hasLever = false;
   protected _isTaking = false;
-  /** Whether its grip closed on something else than its lever */
+  /** Whether it is settled what its grip closed on */
+  protected _isSettled = false;
+  /** Whether that was not its own lever */
   protected _isSpent = false;
 
   constructor(side: HandSide, scene: SceneHand | null) {
@@ -170,34 +173,35 @@ export class Hand extends Group implements GrippingHand {
       .add(glove.position)
       .applyMatrix4(this.matrixWorld);
     this.getWorldQuaternion(this.turn).multiply(glove.quaternion);
+    glove.getWorldPosition(this.palm);
   }
 
   /**
-   * Closes on the switch that it is at, before a lever can have it, and lets go
-   * of that as it opens. What it closed on it keeps to: it has no lever by the
-   * same squeeze.
+   * Closes on what is under its finger or nearest to that, and lets go as it
+   * opens. What it closed on it keeps to: it has no lever by the same squeeze.
    */
   grasp(): void {
-    const { grip, isSqueezed: wasSqueezed } = this;
+    const { grip } = this;
 
-    this.isSqueezed = isSqueezed(this.source, wasSqueezed);
+    this.isSqueezed = isSqueezed(this.source, this.isSqueezed);
     if (!this.isSqueezed) {
+      this._isSettled = false;
       this._isSpent = false;
       grip.letGo("grip");
     }
-    if (grip.isHolding || (this.isSqueezed && wasSqueezed)) return;
+    // One that closed out of sight is settled once it is seen again
+    if (grip.isHolding || this._isSettled || !this.isTracked) return;
 
     // What it has by its ray it keeps, whatever it comes by
-    if (this._isTaking || !this.isTracked) {
-      grip.leave();
+    if (this._isTaking) grip.leave();
+    else grip.seek(this);
+    if (!this.isSqueezed) return;
 
-      return;
-    }
+    const isFree = this.item === null && !this._isTaking;
 
-    grip.seek(this, this._glove.getWorldPosition(middle));
-    if (!this.isSqueezed || this.item) return;
-    if (grip.take("grip", this)) this._feelPress();
-    this._isSpent = grip.isHolding || this._isAtOtherLever;
+    this._isSettled = true;
+    this._isSpent = !isFree || !grip.isForLever;
+    if (isFree && grip.take("grip", this)) this._feelPress();
   }
 
   /** Finds what the hand is on, the headset's own panels first. */
@@ -206,9 +210,10 @@ export class Hand extends Group implements GrippingHand {
     this._find(panels);
     if (this.item) this.grip.leave();
 
-    const isAt = this.grip.control !== null || this.grip.lever !== null;
+    const isAt = this._isAt;
 
-    this._glove.close(isAt ? "reach" : "point", 0, seconds);
+    // Also by a switch: a grip takes what is under this finger, so it is to be seen
+    this._glove.close("point", 0, seconds);
     if (isAt) {
       this._beAt();
 
@@ -233,13 +238,13 @@ export class Hand extends Group implements GrippingHand {
 
     this._isBusy = true;
     if (grip.follow(this)) this._feelPress();
-    if (grip.placeOf(middle).distanceTo(this.pinch) > LOST_METERS) {
+    if (grip.isLost(this)) {
       grip.letGo();
 
       return;
     }
 
-    this.worldToLocal(glove.position.copy(middle));
+    this.worldToLocal(grip.placeOf(glove.position));
     this._signs.nameAt(glove.position, grip.words);
     if (!isHandle) {
       glove.position.sub(
@@ -288,7 +293,7 @@ export class Hand extends Group implements GrippingHand {
 
     this._isTaking = true;
     if (this.item) return;
-    if (this.grip.take("trigger", this)) {
+    if (this.grip.isAt && this.grip.take("trigger", this)) {
       this._feelPress();
 
       return;
@@ -346,12 +351,17 @@ export class Hand extends Group implements GrippingHand {
       .set(0, 0, -1)
       .applyQuaternion(glove.quaternion)
       .transformDirection(this.matrixWorld);
+    this.finger.copy(ray);
     ray.origin.addScaledVector(ray.direction, -BEHIND_METERS);
   }
 
-  /** Whether it is by the lever that only the other hand flies with. */
-  protected get _isAtOtherLever(): boolean {
-    return this.grip.lever !== null && this.grip.lever !== this.side;
+  /** Whether its fingers are at something to hold, and not before a button. */
+  protected get _isAt(): boolean {
+    const { grip, cockpit } = this;
+
+    if (grip.lever !== null) return true;
+
+    return grip.isAt && !cockpit.isBefore(this._meters, grip.meters);
   }
 
   /** What it is by, in words, and how to take it. */
@@ -360,7 +370,7 @@ export class Hand extends Group implements GrippingHand {
 
     if (lever === null) return words;
 
-    return LEVER_WORDS[lever][this._isAtOtherLever ? "other" : "own"];
+    return LEVER_WORDS[lever][lever === this.side ? "own" : "other"];
   }
 
   /** Is by what it could take hold of: that is named, and there is no ray. */
@@ -393,8 +403,16 @@ export class Hand extends Group implements GrippingHand {
       raycaster.far = REACH_METERS;
       this._show(fromFinger(meters), this.cockpit.words);
       // Nothing is in the way of the eyes until there is something to press
-      if (meters === null) this._signs.hideRay();
+      if (meters === null) this._nameNearest();
     } else this._pointInScene();
+  }
+
+  /** What a grip would close on is named, also where the finger is at nothing. */
+  protected _nameNearest(): void {
+    const { words } = this.grip;
+
+    if (words === null) this._signs.hideRay();
+    else this._signs.nameAt(this.worldToLocal(middle.copy(this.pinch)), words);
   }
 
   /** What is outlined is known by one name: it is this hand's if it changed it. */

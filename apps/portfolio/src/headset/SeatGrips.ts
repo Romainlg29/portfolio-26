@@ -15,7 +15,7 @@ export type GrippingHand = Readonly<Held> & {
   isTracked: boolean;
   /** Whether its grip is closed */
   isSqueezed: boolean;
-  /** Whether it closed on something else than its lever */
+  /** Whether it closed on something else than its lever, or on nothing */
   isTaken: boolean;
 };
 
@@ -30,8 +30,8 @@ const createHeld = (): Held => ({
 
 /**
  * The jet's stick and throttle in the wearer's hands, in the hangar and in the
- * air: the right grip takes the one, and the left grip the other, wherever the
- * hands are. The thumbsticks move them too, gripped or not, and the left one
+ * air: the right grip takes the one, and the left grip the other, where the hand is
+ * at it. The thumbsticks move them too, gripped or not, and the left one
  * the pedals. What the jet does for that is for its owner to say.
  */
 export class SeatGrips {

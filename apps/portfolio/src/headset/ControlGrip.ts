@@ -3,6 +3,7 @@ import {
   MathUtils,
   type Object3D,
   Quaternion,
+  type Ray,
   Vector3,
 } from "three";
 import { press, turnTo } from "@/jet/cockpit/actions";
@@ -17,20 +18,22 @@ import { pullOut } from "@/jet/cockpit/ejectPull";
 import { dropControl, holdAt } from "@/jet/cockpit/heldControls";
 import { touchBoxOf } from "@/jet/cockpit/joinControls";
 import { hasBoard } from "@/jet/cockpit/boardOnScreen";
+import type { Nearest } from "@/jet/cockpit/CockpitAim";
 import { cockpitInReach } from "./cockpitInReach";
-import { findLever, type NearLever } from "./leverAt";
+import { findLever, metersToLever, type NearLever } from "./leverAt";
 import type { HandSide } from "./SeatGrips";
 
 /**
- * How near a hand is to what it takes as it closes. One that is on a lever has
- * that, and next comes the switch that its fingers are at.
+ * How near a hand is to a lever. One that is by it has it unless a switch is much
+ * nearer, and one that is only round it has it where there is no switch at all.
  */
-const REACH_METERS = {
-  onLever: 0.02,
-  atSwitch: 0.015,
-  byLever: 0.06,
-  bySwitch: 0.04,
-} as const;
+const LEVER_METERS = { by: 0.06, round: 0.18 } as const;
+/** So many times nearer a switch has to be than the lever that a hand is by. */
+const MUCH_NEARER = 2;
+/** Its fingers are at a switch that is no farther from them. */
+const AT_METERS = 0.05;
+/** Let go of, once the hand has gone so far from it. */
+const LOST_METERS = 0.15;
 /** A switch goes over once it was moved by so much of its way, either way. */
 const FLICK_SHARE = 0.4;
 /** The handle fires so far up. */
@@ -42,13 +45,23 @@ const LEAST_SHARE = 0.004;
 /** Where along a switch it is held, from its hinge to its end. */
 const HELD_SHARE = 0.8;
 
-/** Where a hand is in the world: its finger's and its thumb's meeting place. */
-export type Pincer = { pinch: Vector3; turn: Quaternion };
+/** Where a hand is in the world. */
+export type Pincer = {
+  side: HandSide;
+  /** Where its finger and its thumb meet */
+  pinch: Vector3;
+  turn: Quaternion;
+  /** From its first finger's end, the way that points */
+  finger: Ray;
+  /** Its middle */
+  palm: Vector3;
+};
 
 /** What has it, for the other to let go of nothing. */
 type HeldBy = "grip" | "trigger";
 
 const now = new Vector3();
+const place = new Vector3();
 const turned = new Quaternion();
 const nearLever: NearLever = { side: "right", meters: Infinity };
 
@@ -83,7 +96,18 @@ export class ControlGrip {
   control: Control | null = null;
   /** The lever that it is by, named after its hand, or null */
   lever: HandSide | null = null;
+  /** How far its fingers are from the control */
+  meters = Infinity;
+  /** Whether a grip that closes now has the hand's own lever */
+  isForLever = false;
   protected _heldBy: HeldBy | null = null;
+  protected readonly _nearest: Nearest = {
+    control: null,
+    meters: Infinity,
+    counted: Infinity,
+  };
+  /** How far the hand was from it as it took it */
+  protected _gap = 0;
   protected _node: Object3D | null = null;
   protected readonly _limits: Limits = { min: 0, max: 0 };
   /** Where it is held, in its own frame */
@@ -105,43 +129,68 @@ export class ControlGrip {
     return this._heldBy !== null;
   }
 
+  /** Whether its ray gives way to it: before a button a finger still points. */
+  get isAt(): boolean {
+    return (
+      this.control !== null &&
+      this.control.kind !== "button" &&
+      this.meters <= AT_METERS
+    );
+  }
+
   /** What it would take or has, in words. */
   get words(): string | null {
     return this.control && nameControl(this.control);
   }
 
   /**
-   * Finds what the hand is at, a lever or something smaller. A menu is on a
-   * screen, and nothing counts then.
-   * @param palm The middle of the hand, in the world
+   * Finds what the hand would close on: what is under its finger, or the nearest,
+   * and a lever only if the hand is there. No control counts under a menu.
    * @hot
    */
-  seek({ pinch }: Pincer, palm: Vector3): void {
-    const aim = hasBoard() ? null : cockpitInReach();
-    const { onLever, atSwitch, byLever, bySwitch } = REACH_METERS;
-    const { control: before } = this;
+  seek({ side, finger, palm }: Pincer): void {
+    const aim = cockpitInReach();
+    const { _nearest: nearest } = this;
 
-    this.control = null;
-    this.lever = null;
+    nearest.control = this.control;
+    this.leave();
     if (!aim) return;
 
     findLever(aim, palm, nearLever);
 
-    const { side, meters } = nearLever;
+    const isByLever = nearLever.meters <= LEVER_METERS.by;
 
-    if (meters > onLever) {
-      this.control = aim.nearestTo(pinch, atSwitch, before);
+    if (!hasBoard()) {
+      aim.nearestTo(finger, nearest);
+      if (!isByLever || nearest.counted * MUCH_NEARER < nearLever.meters) {
+        this.control = nearest.control;
+        this.meters = nearest.meters;
+      }
     }
-    if (!this.control && meters < byLever) this.lever = side;
-    else this.control ??= aim.nearestTo(pinch, bySwitch, before);
+    if (this.control) return;
+
+    if (isByLever) this.lever = nearLever.side;
+    this.isForLever = isByLever
+      ? nearLever.side === side
+      : metersToLever(aim, side, palm) <= LEVER_METERS.round;
   }
 
-  /** @returns Whether there was something to take */
+  /** Presses a button that the hand closes on: there is nothing of it to hold. */
+  protected _pressed(): boolean {
+    if (this.control?.kind !== "button") return false;
+
+    press(this.control.id);
+
+    return true;
+  }
+
+  /** @returns Whether there was something to take, or to press */
   take(by: HeldBy, { pinch, turn }: Pincer): boolean {
     const { control } = this;
     const node = control && cockpitInReach()?.nodeOf(control.id);
     const box = node && touchBoxOf(node);
 
+    if (this._pressed()) return true;
     if (!control || !box || !node.parent) return false;
 
     const { min, max } = node.userData as Limits;
@@ -160,6 +209,7 @@ export class ControlGrip {
     node.parent.worldToLocal(this._from.copy(pinch));
     this._turnIn(turn, this._takenTurn).invert();
     if (control.kind === "handle") this._value = min;
+    this._gap = this._metersTo(pinch);
 
     return true;
   }
@@ -199,6 +249,11 @@ export class ControlGrip {
     return into.copy(this._point).applyMatrix4(this._node!.matrixWorld);
   }
 
+  /** Whether the hand has left it behind. @hot */
+  isLost({ pinch }: Pincer): boolean {
+    return this._metersTo(pinch) > this._gap + LOST_METERS;
+  }
+
   letGo(by?: HeldBy): void {
     if (!this.isHolding || (by && by !== this._heldBy)) return;
 
@@ -213,6 +268,13 @@ export class ControlGrip {
     this.letGo();
     this.control = null;
     this.lever = null;
+    this.meters = Infinity;
+    this.isForLever = false;
+  }
+
+  /** @hot */
+  protected _metersTo(pinch: Vector3): number {
+    return this.placeOf(place).distanceTo(pinch);
   }
 
   /** @hot */
