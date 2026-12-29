@@ -478,7 +478,7 @@ subscriber is gone has them forgotten.
 The page says where its browser takes notices, so the server sends to the known push
 services only (`SERVICES`). A notice is empty: its words are in
 `apps/portfolio/public/dogfight-notices.js`. The key that signs them is made at the first
-start and kept in `pilots.db`. A page that finds another key subscribes anew.
+start and kept in `portfolio.db`. A page that finds another key subscribes anew.
 
 ## The protocol
 
@@ -550,7 +550,7 @@ counts since the first of January 1970 in UTC, so the page needs no server for i
 - **The time** is never the page's word. It sends its recording, and the server flies what the
   pilot did again, in the fight as it is on that day, and sees for itself when it was done.
   It can only do so for a page on the same `RULES`.
-- **The best** of each pilot on each day is in the table `dailies` of `pilots.db`. A flight
+- **The best** of each pilot on each day is in the table `dailies` of `portfolio.db`. A flight
   is taken on its day, and on the one after for who began before midnight.
 
 | Address                | What for                                                                                                                              |
@@ -573,7 +573,7 @@ that was cut short, whose `ending` is then null. None is ever deleted.
 - **Among many** the file is of version 3, as its sides take more bits. One between two is
   still of version 2.
 - **The server** keeps `flights/<id>.flight` in `DATA_DIR`, and who flew it in the table
-  `flights` of `pilots.db`. Those of a room are in `fliers`, one row for each jet, and each
+  `flights` of `portfolio.db`. Those of a room are in `fliers`, one row for each jet, and each
   pilot has it on their list, with `players`: the callsigns by the number of the side.
 - **A page** flies training by itself. It keeps the last flights in the browser, and sends
   them in for a pilot whom the server knows. The server believes them no further than that
@@ -604,7 +604,21 @@ that `matched` has the `arenaMeters` of `battle.rs`.
 | `PORT`              | 8080 in the container, 8788 without one                               |
 | `ARMS`, `ARMS_FILE` | Other guns and missiles, as above. Neither has to be there            |
 | `PILOT_FILE`        | Another model for the AI bot than the one built in                    |
-| `DATA_DIR`          | Where `pilots.db` and the recordings are. Losing it loses all of them |
+| `DATA_DIR`          | Where `portfolio.db` and the recordings are. Losing it loses all of them |
+
+### Changing the database
+
+`portfolio.db` says itself how many steps it has had (`user_version`), and at its start the
+server takes those that are missing (`migrations.rs`), each whole or not at all. To change a
+table, add a file to `server/src/migrations` and a step for it at the end of `STEPS`. One that
+has been on the server never changes again.
+
+- **Up only.** Before the first missing step the server leaves a copy, `before-step-<n>.db`. To go
+  back, stop the server, put that copy in place of `portfolio.db`, remove `portfolio.db-wal` and
+  `portfolio.db-shm`, and start the server from before. What was kept since the copy is lost.
+- **An older server** refuses a file that has had more steps than it knows, and does not start.
+- **`pilots.db`** is the file from before it had a general name. The first start with the new name
+  copies it to `portfolio.db` and leaves it as it was.
 
 Measured with 200 pilots in 100 fights at once: a fifth of one processor core, 16 MB of
 memory, and 14 kB a second to each pilot.

@@ -32,7 +32,7 @@ impl Server {
         static FOLDERS: AtomicU32 = AtomicU32::new(0);
         let number = FOLDERS.fetch_add(1, Ordering::Relaxed);
         let folder = std::env::temp_dir().join(format!("portfolio-play-{}-{number}", std::process::id()));
-        let records = Records::open(&folder.join("pilots.db")).unwrap();
+        let records = Records::open(&folder.join("portfolio.db")).unwrap();
         // The push service of these tests is one of their own
         let notices = Notices::new(&records, |_| true).unwrap();
         let lobby = Lobby::new(records, Guard::new("https://site.example"), notices);
@@ -498,7 +498,7 @@ async fn a_fight_can_be_seen_again_by_both() {
     for unknown in ["999", "-1"] {
         assert!(server.get(&format!("/v1/flights/{unknown}")).await.starts_with("HTTP/1.1 404"));
     }
-    assert!(server.get("/v1/flights/..%2Fpilots.db").await.starts_with("HTTP/1.1 400"));
+    assert!(server.get("/v1/flights/..%2Fportfolio.db").await.starts_with("HTTP/1.1 400"));
     assert_eq!(server.read("/v1/pilots/999/flights").await, json!([]));
 }
 

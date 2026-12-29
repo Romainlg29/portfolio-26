@@ -704,7 +704,7 @@ mod tests {
     #[tokio::test]
     async fn every_fight_has_the_arms_it_was_given() {
         let folder = std::env::temp_dir().join(format!("portfolio-lobby-{}", std::process::id()));
-        let records = Records::open(&folder.join("pilots.db")).unwrap();
+        let records = Records::open(&folder.join(crate::records::FILE)).unwrap();
         let notices = Notices::new(&records, |_| true).unwrap();
         let arms = crate::arms::read(Some(r#"{ "gun": { "damage": 20 } }"#), None).unwrap();
         assert_ne!(arms, Arms::default());

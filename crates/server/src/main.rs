@@ -9,7 +9,7 @@ use server::guard::Guard;
 use server::lobby::Lobby;
 use server::notices::{Notices, is_push_service};
 use server::pilot;
-use server::records::Records;
+use server::records::{self, Records};
 use std::env;
 use std::io;
 use std::path::Path;
@@ -38,7 +38,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         tracing::info!(?arms, "guns and missiles are not the usual ones");
     }
     let trained = pilot::read(env::var("PILOT_FILE").ok().as_deref())?;
-    let records = Records::open(&Path::new(&data).join("pilots.db"))?;
+    let records = Records::open(&Path::new(&data).join(records::FILE))?;
     let notices = Notices::new(&records, is_push_service)?;
     let mut lobby = Lobby::new(records, Guard::new(&origins), notices).with_arms(arms);
     if let Some(trained) = trained {
