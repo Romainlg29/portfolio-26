@@ -434,13 +434,8 @@ extern "C" fn train(bytes: usize, skill: u32, seed: f64, battle: u32, sky: u32) 
 
         let network = if battle_at(battle) == Battle::Guns { &page.gunfighter } else { &page.network };
 
-        page.training = Some(Training::against(
-            skill,
-            page.read_loadout(bytes),
-            terms,
-            seed as u64,
-            network.as_ref(),
-        ));
+        page.training =
+            Some(Training::against(skill, page.read_loadout(bytes), terms, seed as u64, network.as_ref()));
     });
 }
 
