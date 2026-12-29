@@ -29,6 +29,9 @@ const MUZZLE = [0.95, 0.35, -4.2] as const;
 const TRACER_EVERY = 2;
 const TRACER_CANDELAS = 60_000;
 const TRACER_RADIUS_METERS = 0.05;
+/** Brighter and longer than a rifle's: this one has to show beside a sunlit jet. */
+const FLASH_CANDELAS = 60_000;
+const FLASH_LENGTH_METERS = 1.6;
 
 /**
  * The gun of one jet, by aeronautic: its flash, its tracers, and the smoke that it
@@ -57,6 +60,8 @@ export class JetGun {
       tracerEvery: TRACER_EVERY,
       tracerCandelas: TRACER_CANDELAS,
       tracerRadiusMeters: TRACER_RADIUS_METERS,
+      flashCandelas: FLASH_CANDELAS,
+      flashLengthMeters: FLASH_LENGTH_METERS,
     });
     this._stopLight = keepLit(this._gunfire);
   }

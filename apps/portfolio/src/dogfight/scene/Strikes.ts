@@ -20,9 +20,9 @@ const LOOK = {
   hitFlashRadiusMeters: 0.35,
   sparkCandelas: 6000,
   sparkSpeedMetersPerSecond: 60,
-  puffSquareMeters: 6,
+  puffSquareMeters: 2.5,
   dustHeightMeters: 6,
-  dustSquareMeters: 24,
+  dustSquareMeters: 14,
   splashHeightMeters: 9,
   splashSquareMeters: 16,
 } as const;
