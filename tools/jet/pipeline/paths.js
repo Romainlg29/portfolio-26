@@ -9,3 +9,6 @@ export const RAW = "/tmp/jet/raw";
 
 /** What the page loads */
 export const MODELS = path.join(TOOLS, "../../apps/portfolio/public/models");
+
+/** What the page loads beside the models */
+export const TEXTURES = path.join(TOOLS, "../../apps/portfolio/public/textures/jet");
