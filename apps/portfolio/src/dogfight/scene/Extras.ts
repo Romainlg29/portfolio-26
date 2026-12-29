@@ -60,11 +60,14 @@ export class Extras {
     return this._patience === undefined;
   }
 
-  /** Has none of them be there, or as many as at first again. */
+  /** Has none of them be there, or all begin again as at first. */
   spare(isSpared: boolean): void {
     if (isSpared === this._isSpared) return;
 
     this._isSpared = isSpared;
+    for (let index = 0; index < this._turns.length; index += 1) {
+      this._turns[index] = Number(index < this._first);
+    }
     this._moveTo(isSpared ? 0 : this._first);
   }
 

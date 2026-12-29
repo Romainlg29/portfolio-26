@@ -182,10 +182,13 @@ describe("one extra after the other", () => {
   it("has none on a low battery, and the first ones after it", () => {
     const extras = new Extras(2, 4);
 
+    draw(extras, 10, () => SMOOTH);
     extras.spare(true);
     expect(draw(extras, 300, () => SMOOTH)).toBe(0);
     expect(extras.level).toBe(0);
     extras.spare(false);
     expect(extras.level).toBe(2);
+    draw(extras, 10, () => SMOOTH);
+    expect(extras.level).toBe(4);
   });
 });
