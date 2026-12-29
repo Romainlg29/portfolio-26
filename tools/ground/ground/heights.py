@@ -3,6 +3,8 @@
 import numpy
 from scipy import ndimage
 
+from . import airfields
+
 # A height is a whole number of these
 STEP_METERS = 2
 # Where the sea is, so that the coast crosses the water steeply
@@ -46,7 +48,14 @@ def far_steps(meters, square):
     to_edge = numpy.minimum(to_edge[:, None], to_edge[None, :])
     away = numpy.hypot(*numpy.meshgrid(*[index * square.cell_meters - square.half_meters] * 2))
     share = _smooth(to_edge / SINKS_WITHIN_METERS) * _smooth((REACHES_METERS - away) / SINKS_WITHIN_METERS)
-    return _dry(_to_steps(meters * share), square)
+    return level_steps(_dry(_to_steps(meters * share), square), square)
+
+
+def level_steps(steps, square):
+    """With the airfields' even ground, to the nearest step: `exact` has it as it is."""
+    meters, is_moved = airfields.level(steps * float(STEP_METERS), square)
+    return numpy.where(is_moved, numpy.maximum(numpy.round(meters / STEP_METERS), 1), steps).astype(int)
+
 
 
 def near_steps(meters, square, around, around_square):
