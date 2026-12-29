@@ -10,6 +10,7 @@ import { HoldSign } from "./HoldSign";
 import { COLUMN_ROWS, columnEdge, tapeY } from "./layout";
 import { paintBoot } from "./paintBoot";
 import { paintCautions } from "./paintCautions";
+import { paintCoach } from "./paintCoach";
 import { paintCondition } from "./paintCondition";
 import { paintFight } from "./paintFight";
 import { paintFlight } from "./paintFlight";
@@ -171,11 +172,14 @@ export class HeadUpDisplay {
     scope.context.globalAlpha = 1;
   }
 
-  /** Says what there is to do in a lesson. */
+  /** Says what there is to do in a lesson, and what would do in a fight. */
   protected _teach(scope: Scope): void {
     const { _school: school, _isCalm: isCalm } = this;
 
-    if (school) paintLesson(scope, school, isCalm);
+    if (!school) return;
+
+    paintLesson(scope, school, isCalm);
+    paintCoach(scope, school.coach, isCalm);
   }
 
   protected _paint(scope: Scope, view: View, seconds: number): void {

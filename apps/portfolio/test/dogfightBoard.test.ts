@@ -315,18 +315,18 @@ describe("the menu in a headset", () => {
     expectToFit(readWorn(), WORN_ROOM);
   });
 
-  it("has room for what helps in a lesson, too", () => {
-    useDogfight.setState({
-      stage: "fight",
-      mode: "training",
-      lastWish: { type: "lesson", lesson: "gates" },
-    });
+  it.each([
+    [{ type: "lesson", lesson: "gates" }, ["show-me", "ghost"]],
+    [{ type: "train", skill: "rookie" }, ["coach"]],
+    [{ type: "queue" }, []],
+  ] as const)("has room for what helps in %o", (lastWish, helps) => {
+    const mode = lastWish.type === "queue" ? "ranked" : "training";
 
-    const keys = readWorn().groups.flatMap((group) => group.keys);
+    useDogfight.setState({ stage: "fight", mode, lastWish });
 
-    expect(keys.map(({ id }) => id)).toEqual(
-      expect.arrayContaining(["show-me", "ghost"]),
-    );
+    const shown = readWorn().groups.find(({ label }) => label === "School");
+
+    expect(shown?.keys.map(({ id }) => id) ?? []).toEqual(helps);
     expectToFit(readWorn(), WORN_ROOM);
     expectToFitAnywhere();
   });

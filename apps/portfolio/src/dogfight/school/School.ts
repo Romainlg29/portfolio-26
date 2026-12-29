@@ -2,14 +2,16 @@ import { isLesson, type LessonId } from "@/deck/lessons";
 import { keepDaily } from "@/deck/useDaily";
 import { keepRecord, readRank } from "@/deck/useRecords";
 import type { Combat } from "../combat/Combat";
-import { useDogfight } from "../combat/useDogfight";
+import { isBotFight, useDogfight } from "../combat/useDogfight";
 import type { Rules } from "../flight/Rules";
 import type { Ended } from "../net/messages";
+import { Coach } from "./coach/Coach";
 import type { DayCourse } from "./flownLesson";
 import { Ghost } from "./ghosts/Ghost";
 import { Instructor } from "./instructor/Instructor";
 import { LessonRun } from "./LessonRun";
 import { Moment } from "./Moment";
+import { useAids } from "./useAids";
 import { useSchool } from "./useSchool";
 
 /** What a lesson has to say to the ears. */
@@ -26,6 +28,8 @@ export class School {
   /** Who flies along, and who shows how it is done */
   readonly ghost: Ghost;
   readonly instructor: Instructor;
+  /** Who has a word to say in a fight against a bot */
+  readonly coach = new Coach();
 
   protected readonly _combat: Combat;
   protected readonly _groundHeight: (x: number, z: number) => number;
@@ -59,6 +63,7 @@ export class School {
   begin(flown: LessonId | DayCourse | null, isShown = false): void {
     this.instructor.give();
     this.moment.reset();
+    this.coach.reset();
     useSchool.setState({ result: null, day: null });
     this.run =
       flown === null
@@ -83,9 +88,13 @@ export class School {
   /** Goes on by a frame, after the fight has. */
   advance(seconds: number): void {
     const { run, moment, _combat: combat } = this;
+    const state = useDogfight.getState();
 
-    if (!run || seconds === 0 || combat.view?.phase !== "live") return;
-    if (useDogfight.getState().stage !== "fight") return;
+    if (seconds === 0 || combat.view?.phase !== "live") return;
+    if (state.stage !== "fight") return;
+
+    if (isBotFight(state)) this._coach(seconds);
+    if (!run) return;
 
     moment.read(combat, this._groundHeight);
     this.ghost.advance(moment, combat.own.attitude);
@@ -97,6 +106,7 @@ export class School {
   end({ score, ending }: Ended): void {
     const { run } = this;
 
+    this.coach.reset();
     if (!run) return;
 
     this.run = null;
@@ -112,6 +122,20 @@ export class School {
     this.instructor.give();
     this._stopHearing();
     this._listeners.clear();
+  }
+
+  /** @hot */
+  protected _coach(seconds: number): void {
+    const { coach, moment } = this;
+
+    if (!useAids.getState().isCoached) {
+      coach.hush();
+
+      return;
+    }
+
+    moment.read(this._combat, this._groundHeight);
+    coach.advance(moment, seconds);
   }
 
   protected _keepDay({ isPassed, allSeconds }: LessonRun, day: number): void {

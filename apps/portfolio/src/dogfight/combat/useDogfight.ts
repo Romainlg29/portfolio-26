@@ -98,10 +98,10 @@ export const useDogfight = create<DogfightState>()(() => ({
   isEndSeen: false,
 }));
 
-/** Whether what is flown, or was last, is the playground and not a fight. */
 /** The end was seen enough of: what is left is not shown. */
 export const skipEnd = (): void => useDogfight.setState({ isEndSeen: true });
 
+/** Whether what is flown, or was last, is the playground and not a fight. */
 export const isPlayground = ({
   mode,
   lastWish,
@@ -126,6 +126,13 @@ export const flownDay = ({
 export const hasGoals = (
   state: Pick<DogfightState, "mode" | "lastWish">,
 ): boolean => flownLesson(state) !== null || flownDay(state) !== null;
+
+/** Whether a bot is fought, or was last, for nothing but the training. */
+export const isBotFight = ({
+  mode,
+  lastWish,
+}: Pick<DogfightState, "mode" | "lastWish">): boolean =>
+  mode === "training" && lastWish?.type === "train";
 
 /** The battle that was last asked for. */
 export const battleOf = ({
