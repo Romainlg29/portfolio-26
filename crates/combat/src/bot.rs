@@ -14,10 +14,13 @@ use libm::{acosf, atan2f, cosf};
 use serde::{Deserialize, Serialize};
 
 mod beyond;
+mod gunner;
 mod helmet;
 mod network;
 mod neural;
 mod target;
+
+use gunner::{Gunner, Marksmanship};
 
 pub use beyond::Habits;
 pub use network::{INTERFACE, Layer, MEMORY, Memory, ModelError, Network};
@@ -52,6 +55,8 @@ struct Traits {
     gun_meters: f32,
     /// How far beside its mark it fires already
     gun_radians: f32,
+    /// How it shoots where there are only guns
+    marksmanship: Marksmanship,
     /// What it knows to do beside pointing at the other one
     moves: &'static [Move],
 }
@@ -86,6 +91,12 @@ impl Skill {
                 seconds_to_helmet_lock: None,
                 gun_meters: 600.0,
                 gun_radians: 0.05,
+                marksmanship: Marksmanship {
+                    minds_turns: 0.4,
+                    fires_within_radians: 0.03,
+                    fires_within_meters: 800.0,
+                    turns_at_speed: 280.0,
+                },
                 moves: &[],
             },
             Self::Veteran => Traits {
@@ -97,6 +108,12 @@ impl Skill {
                 seconds_to_helmet_lock: Some(2.3),
                 gun_meters: 800.0,
                 gun_radians: 0.03,
+                marksmanship: Marksmanship {
+                    minds_turns: 0.8,
+                    fires_within_radians: 0.02,
+                    fires_within_meters: 950.0,
+                    turns_at_speed: 240.0,
+                },
                 moves: &[Move::Break, Move::Dive],
             },
             Self::Ace | Self::Ai => Traits {
@@ -108,6 +125,12 @@ impl Skill {
                 seconds_to_helmet_lock: Some(1.5),
                 gun_meters: 1_000.0,
                 gun_radians: 0.015,
+                marksmanship: Marksmanship {
+                    minds_turns: 1.0,
+                    fires_within_radians: 0.015,
+                    fires_within_meters: 1_100.0,
+                    turns_at_speed: 215.0,
+                },
                 moves: &[Move::Brake, Move::Break, Move::Dive, Move::YoYo],
             },
         }
@@ -260,6 +283,7 @@ pub struct Bot {
     last_seen: Vec3,
     /// Whether it uses its gun and missiles: a target does not
     is_armed: bool,
+    gunner: Gunner,
     /// What a trained pilot keeps in its head, and none for the others
     mind: Option<Box<neural::Mind>>,
 }
@@ -278,6 +302,7 @@ impl Bot {
             seconds_looking: 0.0,
             last_seen: Vec3::Y * 4_000.0,
             is_armed: true,
+            gunner: Gunner::default(),
             mind: None,
         }
     }
@@ -352,7 +377,10 @@ impl Bot {
         if let Some(mind) = &mut self.mind {
             mind.remember(&view);
 
-            if !neural::is_beyond_sight(&view, fight.battle(), mind.reflexes.near_meters) {
+            // No network has learned to fight with guns only yet: the ace's hands do better
+            if fight.battle() != Battle::Guns
+                && !neural::is_beyond_sight(&view, fight.battle(), mind.reflexes.near_meters)
+            {
                 return self.fly_by_choice(&view, fight);
             }
         }
@@ -366,7 +394,11 @@ impl Bot {
         }
 
         self.steps_to_thought -= 1;
-        let mut controls = self.fly(&view);
+        let mut controls = if fight.battle() == Battle::Guns {
+            self.fly_for_guns(&view, fight.battle())
+        } else {
+            self.fly(&view)
+        };
         controls.is_firing &= self.is_armed;
         fight.control(self.side, view.step, controls);
 
@@ -613,6 +645,31 @@ mod tests {
         println!("{endings:?}, half are over after {} s", seconds[30]);
         assert!(endings.get("ShotDown").is_some_and(|times| *times > 40), "{endings:?}");
         assert!(seconds[30] > 20, "{seconds:?}");
+    }
+
+    #[test]
+    fn fights_with_guns_only_and_the_better_pilot_wins() {
+        for lesser in [Skill::Rookie, Skill::Veteran] {
+            let mut wins = [0; 2];
+            let mut endings = BTreeMap::new();
+
+            for seed in 0..20 {
+                let is_swapped = seed % 2 == 1;
+                let skills = if is_swapped { [lesser, Skill::Ace] } else { [Skill::Ace, lesser] };
+                let ace = if is_swapped { Side::Two } else { Side::One };
+                let (outcome, _) = play_in(Battle::Guns, Sky::Day, skills, seed);
+                *endings.entry(format!("{:?}", outcome.ending)).or_insert(0) += 1;
+
+                if let Some(winner) = outcome.winner {
+                    wins[usize::from(winner != ace)] += 1;
+                }
+            }
+
+            println!("ace {}, {lesser:?} {}, {endings:?}", wins[0], wins[1]);
+            assert!(wins[0] > wins[1] * 2, "{wins:?}");
+            assert!(endings.get("ShotDown").is_some_and(|times| *times > 10), "{endings:?}");
+            assert!(endings.get("Collided").is_none_or(|times| *times < 4), "{endings:?}");
+        }
     }
 
     #[test]

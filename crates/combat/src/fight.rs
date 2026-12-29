@@ -278,6 +278,7 @@ fn fuel_of(loadout: &Loadout, terms: &Terms) -> f32 {
 
 impl Combatant {
     fn new(side: Side, loadout: Loadout, terms: &Terms) -> Self {
+        let loadout = terms.allowed(loadout);
         // Nose to nose, one flying north and one flying south
         let (towards, attitude) = match side {
             Side::One => (1.0, Quat::IDENTITY),
@@ -1159,6 +1160,7 @@ impl Fight {
 mod tests {
     use super::*;
     use crate::airframe::System;
+    use crate::jet::EMPTY_MASS_KILOGRAMS;
     use crate::loadout::LoadoutRequest;
 
     /// A fight that is on, with both jets flying level.
@@ -1596,5 +1598,27 @@ mod tests {
         assert!(one.distance(two) >= 80_000.0 && !fight.is_fire_held());
         assert!(!fight.combatants[0].is_outside(Battle::Bvr.terms().arena_meters));
         assert_eq!(Fight::new(Default::default(), 1).battle(), Battle::Dogfight);
+    }
+
+    #[test]
+    fn with_guns_only_every_jet_is_clean_whatever_was_asked_for() {
+        let laden = || -> Loadout {
+            let json = r#"{ "assignment": { "bay-1": "aam_long_range", "left-wing-1": "fuel_tank" }, "arePylonsFitted": true }"#;
+
+            serde_json::from_str::<LoadoutRequest>(json).unwrap().try_into().unwrap()
+        };
+        let internal = Battle::Guns.terms().fuel_kilograms;
+        let entrants = (0..4).map(|team| Entrant { loadout: laden(), team }).collect();
+
+        for fight in
+            [Fight::of(Battle::Guns, [laden(), laden()], 1), Fight::among(Battle::Guns, entrants, 1).unwrap()]
+        {
+            assert!(fight.is_fire_held());
+            for Combatant { loadout, jet, rounds, .. } in &fight.combatants {
+                assert!(loadout.stores().is_empty() && *rounds == gun::ROUNDS);
+                assert_eq!(loadout.burden(internal).mass_kilograms, EMPTY_MASS_KILOGRAMS, "nor any pylon");
+                assert_eq!(jet.fuel_kilograms, internal);
+            }
+        }
     }
 }

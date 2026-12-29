@@ -1015,7 +1015,7 @@ mod tests {
 
     #[test]
     fn flies_again_to_the_last_bit() {
-        for battle in [Battle::Dogfight, Battle::Bvr] {
+        for battle in [Battle::Dogfight, Battle::Bvr, Battle::Guns] {
             let fight = flown(battle, 7);
             let recording = Recording::read(&fight.recording().unwrap()).unwrap();
             let again = recording.fly_again(|_| {}).unwrap();
