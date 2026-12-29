@@ -154,7 +154,7 @@ fn bell(random: &mut Random) -> f32 {
 
 pub fn tune(network: &Network, rounds: usize, threads: usize) {
     let network = Arc::new(network.clone());
-    let start = numbers(Skill::Ai.long_range_habits());
+    let start = numbers(Habits::TUNED);
     let mean = search(start, BOUNDS, rounds, |member, round| {
         // All of a round fly the same fights, and each round other ones
         let first = 10_000 + (round * FIGHTS) as u64;
@@ -164,9 +164,7 @@ pub fn tune(network: &Network, rounds: usize, threads: usize) {
     });
 
     // Fights that the search never saw, beside those of the ace's own habits
-    for (name, tried) in
-        [("its own habits", Skill::Ai.long_range_habits()), ("the found habits", habits(mean))]
-    {
+    for (name, tried) in [("its own habits", Habits::TUNED), ("the found habits", habits(mean))] {
         let (veteran, ace) = worth(&network, tried, 0, 1_000, threads);
         println!(
             "With {name}: {} won {} lost against the veteran, {} won {} lost against the ace",

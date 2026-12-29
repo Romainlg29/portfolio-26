@@ -233,14 +233,14 @@ impl Lobby {
         }
     }
 
-    /// A bot of that skill, all but the ace with what the trained one flies by.
+    /// A bot of that skill, which flies by the network where there is one.
     fn bot(&self, side: Side, skill: Skill, battle: Battle) -> Bot {
         let bot = Bot::new(side, skill, rand::random());
         let network = if battle == Battle::Guns { &self.0.gunfighter } else { &self.0.pilot };
 
         match network {
-            Some(network) if skill != Skill::Ace => bot.with_network(network.clone()),
-            _ => bot,
+            Some(network) => bot.with_network(network.clone()),
+            None => bot,
         }
     }
 
@@ -354,10 +354,9 @@ impl Lobby {
         }
 
         let line = hall.lines.get(&pilot.id).cloned().ok_or(Refusal::Unavailable)?;
-        let name = if skill == Skill::Ai { "AI".to_owned() } else { format!("{skill:?}") };
         let bot = Contender::Bot {
             bot: Box::new(self.bot(Side::Two, skill, battle)),
-            callsign: format!("Simulator, {name}"),
+            callsign: format!("Simulator, {skill:?}"),
         };
         let contenders = vec![Contender::Pilot { pilot, line }, bot];
         let fight = self.new_fight(battle, sky, [loadout, Loadout::default()]);

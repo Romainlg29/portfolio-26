@@ -3,7 +3,7 @@ import * as z from "zod/mini";
 export const vector = z.tuple([z.number(), z.number(), z.number()]);
 
 /** In the order that the rules count them, as the drills are. */
-export const SKILLS = ["rookie", "veteran", "ace", "ai"] as const;
+export const SKILLS = ["rookie", "veteran", "ace"] as const;
 
 export type Skill = (typeof SKILLS)[number];
 

@@ -443,8 +443,7 @@ extern "C" fn train(bytes: usize, skill: u32, seed: f64, battle: u32, sky: u32) 
         let skill = match skill {
             0 => Skill::Rookie,
             1 => Skill::Veteran,
-            2 => Skill::Ace,
-            _ => Skill::Ai,
+            _ => Skill::Ace,
         };
         let terms = (battle_at(battle), sky_at(sky));
 

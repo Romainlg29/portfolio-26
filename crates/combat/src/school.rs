@@ -112,8 +112,15 @@ pub struct Score {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Setting {
-    Playground { drill: Drill },
-    Train { skill: Skill },
+    Playground {
+        drill: Drill,
+    },
+    Train {
+        skill: Skill,
+        /// Whether the bot flies by the network. All others of the school fly by script.
+        #[serde(skip)]
+        is_by_network: bool,
+    },
 }
 
 #[derive(Serialize)]

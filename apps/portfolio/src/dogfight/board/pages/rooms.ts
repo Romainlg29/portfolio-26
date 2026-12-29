@@ -18,7 +18,7 @@ import { openPage, useBoard } from "../useBoard";
 
 /** As `rooms.rs` has them: from a pair on each side to all that can fly. */
 const JETS = [4, 6, 8] as const;
-const SKILLS: readonly Skill[] = ["rookie", "veteran", "ace", "ai"];
+const SKILLS: readonly Skill[] = ["rookie", "veteran", "ace"];
 /** For each on the list. More would be too small to press. */
 const MOST_LISTED = 4;
 const KEPT_FOR_FIGHTS = 2;
@@ -39,7 +39,6 @@ const SKILL_WORDS: Readonly<Record<Skill, string>> = {
   rookie: "Rookies",
   veteran: "Veterans",
   ace: "Aces",
-  ai: "Trained AI",
 };
 
 const formatWords = ({

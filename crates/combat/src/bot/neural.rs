@@ -12,7 +12,7 @@
 //! flies as the ace does: in training it never learned to break away from a missile that it
 //! cannot see.
 use super::network::Network;
-use super::{Bot, Move, Skill, target};
+use super::{Bot, Habits, Move, Skill, target};
 use crate::airframe::SYSTEMS;
 use crate::battle::{Battle, Terms};
 use crate::fight::{Fight, LaunchRefusal, STEP_SECONDS, Side};
@@ -113,7 +113,7 @@ impl Reflexes {
                 gun_radians: 0.03,
                 ..Self::default()
             },
-            Skill::Ace | Skill::Ai => Self::default(),
+            Skill::Ace => Self::default(),
         }
     }
 }
@@ -512,15 +512,21 @@ fn chosen_target(view: &View, choice: usize) -> Option<u32> {
 impl Bot {
     /// A trained pilot that is told what to choose, for training it.
     pub fn guided(side: Side, seed: u64) -> Self {
-        Self { mind: Some(Box::new(Mind::new(None))), ..Self::new(side, Skill::Ai, seed) }
+        let bot = Self::new(side, Skill::Ace, seed).with_habits(Habits::TUNED);
+
+        Self { mind: Some(Box::new(Mind::new(None))), ..bot }
     }
 
-    /// Flies by this network from now on. Without one, `Skill::Ai` flies as an ace does.
-    /// Flies by a network. A rookie or a veteran does too, dulled to its level.
+    /// Flies by a network from now on, which `tools/trainer` taught: an ace with all of it, a
+    /// rookie or a veteran dulled to its level. Without one, each flies by its script.
     pub fn with_network(mut self, network: Arc<Network>) -> Self {
         let mut mind = Mind::new(Some(network));
         mind.reflexes = Reflexes::of(self.skill);
         self.mind = Some(Box::new(mind));
+
+        if self.skill == Skill::Ace {
+            self.habits = Habits::TUNED;
+        }
 
         self
     }
@@ -917,7 +923,7 @@ mod tests {
         let network = blank();
         let play = || {
             let mut fight = Fight::new(Default::default(), 5).in_wind();
-            let mut bot = Bot::new(Side::One, Skill::Ai, 7).with_network(network.clone());
+            let mut bot = Bot::new(Side::One, Skill::Ace, 7).with_network(network.clone());
             let mut other = Bot::new(Side::Two, Skill::Ace, 8);
 
             for _ in 0..60 * 40 {

@@ -224,9 +224,9 @@ fly.
 
 ## Who flies by a network
 
-In free training and in rooms the rookie, the veteran and the AI bot all fly by the trained
-network within sight (`models/pilot.bin`, and `models/guns.bin` with guns only), and the ace by
-its script. The network is far better than the scripts of the easier levels, so it is dulled
+In free training and in rooms the rookie, the veteran and the ace all fly by the trained
+network within sight (`models/pilot.bin`, and `models/guns.bin` with guns only), and an ace with
+all of it. The network is far better than the scripts of the easier levels, so it is dulled
 for them (`Reflexes::of` in `bot/neural.rs`): a rookie makes up its mind once a second, pulls
 less hard, waits long between launches and drops no decoys, a veteran somewhat less of each.
 That way each wins about half of its duels against the script of its level. Lessons keep the
@@ -455,16 +455,16 @@ The same missile at a jet that comes from straight behind, by how both fly:
 
 The DAS sees such a jet from 15 km, or 33 km in reheat, which is where it may be launched at.
 
-## The AI bot
+## The network
 
-`Skill::Ai` flies by a small network that `../tools/trainer` taught, from
+The bots fly by a small network that `../tools/trainer` taught, from
 `combat/models/pilot.bin`. It reads only its view, with a list of the other jets, missiles and
 warnings of any length up to twelve, chooses five times a second which way to go, how fast,
 which jet to go for, when to launch and whether to let decoys go, keeps a memory from one
 choice to the next, and leaves the stick to the same hands
 as the other bots (`bot/neural.rs`). The server is built with the model, or reads the file that
 `PILOT_FILE` names. The page downloads it beside `rules.wasm`. A model for other observations
-or choices is left alone, and the bot then flies as the ace does. Beyond 12 km the network
+or choices is left alone, and each bot then flies by its script. Beyond 12 km the network
 does not choose: the habits of `bot/beyond.rs` fly there, as `trainer tune` found them.
 
 ## Fire held until the merge
@@ -756,7 +756,7 @@ that `matched` has the `arenaMeters` of `battle.rs`.
 | `PORT`              | 8080 in the container, 8788 without one                                                   |
 | `ARMS`, `ARMS_FILE` | Other guns and missiles, as above. Neither has to be there                                |
 | `ACCOUNTS_DOMAIN`   | Turns accounts on, such as `romain-legall.fr`. Passkeys are bound to this domain for good |
-| `PILOT_FILE`        | Another model for the AI bot than the one built in                                        |
+| `PILOT_FILE`        | Another model for the bots than the one built in                                          |
 | `ALERTS_URL`        | Is told of alerts, as below                                                               |
 | `ALERTS_TOKEN`      | What is shown there, as `Authorization: Bearer`                                           |
 | `DATA_DIR`          | Where `portfolio.db` and the recordings are. Losing it loses all of them                  |
