@@ -48,6 +48,7 @@ const stopMenu = (event: MouseEvent): void => event.preventDefault();
 /** What launches a missile, and what draws one off. */
 const MissileKeys: FC<TouchProps> = ({ dogfight }) => (
   <>
+    <span className="touch-row" />
     <ChaffKey dogfight={dogfight} />
     <LockKey dogfight={dogfight} />
     <FlaresKey dogfight={dogfight} />

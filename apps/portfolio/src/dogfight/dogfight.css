@@ -487,17 +487,16 @@ a {
 
 .touch-ring {
   position: absolute;
-  top: var(--y, calc(100% - 116px));
+  top: var(--y, calc(100% - 104px));
   left: var(--x, 128px);
   width: 124px;
   height: 124px;
   margin: -62px 0 0 -62px;
-  border: 2px solid rgb(241 243 245 / 50%);
   border-radius: 50%;
-  background: rgb(5 6 7 / 18%);
+  background: rgb(5 6 7 / 14%);
   box-shadow:
-    0 0 0 1px rgb(5 6 7 / 45%),
-    inset 0 0 0 1px rgb(5 6 7 / 45%);
+    inset 0 0 0 1.5px rgb(255 255 255 / 34%),
+    0 0 0 0.5px rgb(5 6 7 / 40%);
   pointer-events: none;
 }
 
@@ -505,24 +504,24 @@ a {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 50px;
-  height: 50px;
-  margin: -25px 0 0 -25px;
-  border: 1.5px solid rgb(241 243 245 / 75%);
+  width: 54px;
+  height: 54px;
+  margin: -27px 0 0 -27px;
   border-radius: 50%;
-  background: linear-gradient(
-    160deg,
-    rgb(132 140 150 / 88%),
-    rgb(72 79 88 / 88%) 60%
-  );
-  box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 45%);
+  background: rgb(255 255 255 / 66%);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 35%);
 }
 
 /*
- * The keys lie round the thumb's joint, at the corner. Each has its place from
- * there and keeps it: what comes and goes has a place of its own.
+ * What fires is under the thumb at the corner, and over it one row for what defends and
+ * aims. What comes and goes is over that. Each keeps its place, whatever is there.
  */
 .touch-keys {
+  --cell: min(50px, 13vw);
+  /* From the corner to the middle of the last of the row */
+  --row: calc(20px + var(--cell) / 2);
+  --row-up: 142px;
+
   position: fixed;
   z-index: 1;
   right: env(safe-area-inset-right);
@@ -535,9 +534,24 @@ a {
   position: absolute;
   right: calc(-1 * env(safe-area-inset-right));
   bottom: calc(-1 * env(safe-area-inset-bottom));
-  width: calc(236px + env(safe-area-inset-right));
-  height: calc(180px + env(safe-area-inset-bottom));
-  clip-path: polygon(18% 0, 100% 0, 100% 100%, 46% 100%, 0 74%, 0 34%);
+  width: calc(
+    var(--row) + 3.5 * var(--cell) + 10px + env(safe-area-inset-right)
+  );
+  height: calc(178px + env(safe-area-inset-bottom));
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 20% 100%, 0 56%);
+}
+
+/* The glass that the keys of the row lie on */
+.touch-row {
+  position: absolute;
+  right: calc(var(--row) - var(--cell) / 2 - 4px);
+  bottom: calc(var(--row-up) - 26px);
+  width: calc(var(--cell) * 4 + 8px);
+  height: 52px;
+  border-radius: 999px;
+  background: var(--touch-glass);
+  box-shadow: var(--touch-rim);
+  pointer-events: none;
 }
 
 .touch-key {
@@ -593,50 +607,59 @@ a {
 .touch-key[data-action="gun"] {
   --size: 84px;
   --right: 62px;
-  --up: 66px;
+  --up: 62px;
 }
 
 .touch-key[data-action="launch"] {
-  --size: 68px;
+  --size: 66px;
   /* No flare is to become a missile */
+  --around: 3px;
+  --right: 150px;
+  --up: 53px;
+}
+
+.touch-key:is(
+  [data-action="releaseChaff"],
+  [data-action="releaseDecoy"],
+  [data-action="lock"],
+  [data-action="lookAtFoe"]
+) {
+  --size: 46px;
   --around: 2px;
-  --right: 149px;
-  --up: 48px;
-}
-
-.touch-key[data-action="lock"] {
-  --right: 206px;
-  --up: 90px;
-}
-
-.touch-key[data-action="releaseDecoy"] {
-  --right: 138px;
-  --up: 115px;
-}
-
-.touch-key[data-action="lookAtFoe"] {
-  --right: 82px;
-  --up: 143px;
+  --up: var(--row-up);
 }
 
 .touch-key[data-action="releaseChaff"] {
-  --right: 191px;
-  --up: 151px;
+  --right: calc(var(--row) + 3 * var(--cell));
 }
 
-.touch-key[data-action="watchMissile"] {
-  --right: 134px;
-  --up: 178px;
+.touch-key[data-action="releaseDecoy"] {
+  --right: calc(var(--row) + 2 * var(--cell));
+}
+
+.touch-key[data-action="lock"] {
+  --right: calc(var(--row) + var(--cell));
+}
+
+.touch-key[data-action="lookAtFoe"] {
+  --right: var(--row);
+}
+
+.touch-key:is(
+  [data-action="watchMissile"],
+  [data-action="nextTarget"],
+  [data-action="putOutFire"]
+) {
+  --up: 200px;
+  --right: 98px;
 }
 
 .touch-key[data-action="nextTarget"] {
-  --right: 134px;
-  --up: 236px;
+  --right: 156px;
 }
 
 .touch-key[data-action="putOutFire"] {
-  --right: 191px;
-  --up: 209px;
+  --right: 214px;
 }
 
 .touch-key[data-action="putOutFire"] .touch-face {
@@ -644,10 +667,15 @@ a {
   background: var(--threat);
 }
 
-/* Glass without its blur: it has its own light at the rim, and dark enough a face to
-   be read over a bright sky */
-.touch-face,
-.touch-grip {
+/* Glass without its blur, as over a replay */
+.touch {
+  --touch-glass: rgb(58 65 73 / 66%);
+  --touch-rim:
+    inset 0 0 0 0.5px rgb(255 255 255 / 36%),
+    inset 0 1px 0 rgb(255 255 255 / 24%), 0 4px 18px rgb(0 0 0 / 20%);
+}
+
+.touch-face {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -656,16 +684,21 @@ a {
   overflow: hidden;
   border-radius: 999px;
   color: var(--bright);
-  background: linear-gradient(
-    160deg,
-    rgb(112 120 130 / 76%),
-    rgb(66 73 81 / 76%) 55%,
-    rgb(82 89 98 / 76%)
-  );
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 34%),
-    inset 0 1.5px 1px rgb(255 255 255 / 46%),
-    0 0 0 1px rgb(5 6 7 / 40%);
+  background: var(--touch-glass);
+  box-shadow: var(--touch-rim);
+}
+
+/* On the row they are pictures, and it is the glass */
+.touch-row
+  ~ .touch-key:is(
+    [data-action="releaseChaff"],
+    [data-action="releaseDecoy"],
+    [data-action="lock"],
+    [data-action="lookAtFoe"]
+  ):not([data-on], [data-pressed])
+  .touch-face {
+  background: none;
+  box-shadow: none;
 }
 
 .touch-face {
@@ -692,15 +725,16 @@ a {
 }
 
 .touch-key b {
-  font-size: 12px;
+  font-size: 11px;
+  font-weight: 590;
   font-variant-numeric: tabular-nums;
   line-height: 12px;
 }
 
 .touch-key[data-action="releaseDecoy"] svg,
 .touch-key[data-action="releaseChaff"] svg {
-  width: 23px;
-  height: 23px;
+  width: 21px;
+  height: 21px;
 }
 
 .touch-key[data-action="launch"] svg {
@@ -721,20 +755,16 @@ a {
 /* On, or ready to go: the key is lit, as a chosen tile of the screens is */
 .touch-key:is([data-on], [data-state="ready"]) .touch-face {
   color: #0b0d0f;
-  background: linear-gradient(#fff, #cdd2d6);
+  background: rgb(255 255 255 / 94%);
 }
 
 /* Not now */
-.touch-key[data-state="waiting"] .touch-face {
-  color: #c3c8cd;
-  background: rgb(46 51 57 / 72%);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 20%);
+.touch-key:is([data-state="waiting"], [data-state="empty"]) .touch-face {
+  color: rgb(255 255 255 / 58%);
 }
 
 .touch-key[data-state="empty"] .touch-face {
-  color: #979ca2;
-  background: rgb(32 36 41 / 72%);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%);
+  color: rgb(255 255 255 / 38%);
 }
 
 .touch-key[data-state="empty"] b {
@@ -753,12 +783,13 @@ a {
 /* At once as it goes down, and seen under the thumb by its edge */
 .touch-key[data-pressed] .touch-face {
   color: #0b0d0f;
-  background: #aeb4ba;
-  box-shadow: inset 0 0 0 2px #fff;
-  scale: 1.1;
+  background: #fff;
+  box-shadow: 0 0 0 6px rgb(255 255 255 / 26%);
+  scale: 1.06;
   transition: none;
 }
 
+/* As the volume of a phone: it fills from below, and reheat is the hot part on top */
 .touch-lever {
   /* So far in from a bare edge, where the browser has swipes of its own */
   --edge: max(0px, 16px - env(safe-area-inset-right));
@@ -766,46 +797,61 @@ a {
   position: fixed;
   /* Over the plate between the keys, which reaches as high sideways */
   z-index: 2;
-  /* Its handle at the top stays clear of the key above */
   top: calc(env(safe-area-inset-top) + 80px);
-  right: calc(3px + env(safe-area-inset-right));
-  bottom: calc(128px + env(safe-area-inset-bottom));
-  width: calc(52px + var(--edge));
+  right: calc(2px + env(safe-area-inset-right));
+  bottom: calc(118px + env(safe-area-inset-bottom));
+  width: calc(56px + var(--edge));
 }
 
-/* Reheat is the part over the stop */
 .touch-way {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 23px;
-  width: 6px;
-  border: 1px solid rgb(5 6 7 / 70%);
-  border-radius: 3px;
+  inset: 0 calc(6px + var(--edge)) 0 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--touch-glass);
+  box-shadow: var(--touch-rim);
+}
+
+.touch-way::before,
+.touch-way::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.touch-way::before {
   background: linear-gradient(
     to top,
-    rgb(241 243 245 / 75%) calc(var(--dry) * 100% - 2px),
-    rgb(5 6 7 / 70%) 0 calc(var(--dry) * 100% + 2px),
+    rgb(255 255 255 / 74%) calc(var(--dry) * 100%),
     var(--threat) 0
   );
+  clip-path: inset(calc((1 - var(--share)) * 100%) 0 0);
+}
+
+/* The stop before it */
+.touch-way::after {
+  top: auto;
+  bottom: calc(var(--dry) * 100%);
+  height: 1.5px;
+  background: rgb(5 6 7 / 45%);
 }
 
 .touch-grip {
   position: absolute;
-  z-index: 0;
-  right: calc(4px + var(--edge));
-  bottom: calc(var(--share) * 100%);
-  left: 4px;
-  height: 30px;
-  margin-bottom: -15px;
-  font-size: 13px;
+  right: calc(6px + var(--edge));
+  bottom: 14px;
+  left: 6px;
+  color: #0b0d0f;
+  font-size: 14px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;
+  text-align: center;
 }
 
-.touch-lever[data-reheat] .touch-grip {
-  color: #0b0d0f;
-  background: var(--threat);
+/* Nothing white is behind it yet */
+.touch-lever[data-low] .touch-grip {
+  color: var(--bright);
 }
 
 .touch-more {
@@ -856,6 +902,7 @@ a {
   row-gap: 12px;
   margin: 4px 8px 8px;
   padding: 14px 6px 12px;
+  border-radius: 28px;
   background: rgb(40 45 51 / 82%);
 }
 
@@ -886,7 +933,7 @@ a {
 
 .touch-drawer-key[aria-pressed="true"] .touch-face {
   color: #0b0d0f;
-  background: linear-gradient(#fff, #cdd2d6);
+  background: rgb(255 255 255 / 94%);
 }
 
 /* A screen that was brought near is there to be read. The stick brings the
@@ -917,6 +964,7 @@ a {
   [data-leaning]
     :is(
       .touch-lever,
+      .touch-row,
       .touch-key[data-action="lock"],
       .touch-key[data-action="lookAtFoe"],
       .touch-key[data-action="nextTarget"],
@@ -932,15 +980,25 @@ a {
   }
 }
 
+/* Sideways the row makes way for the throttle, which reaches farther down */
+@media (orientation: landscape) {
+  .touch-keys {
+    --cell: 44px;
+    --row: calc(116px - min(16px, env(safe-area-inset-right)));
+    --row-up: 136px;
+  }
+}
+
 @media (orientation: portrait) {
   .touch-lever {
     top: auto;
-    /* Between the height that is read and the key to look at the foe */
+    /* Over the row */
     bottom: calc(184px + env(safe-area-inset-bottom));
-    height: 148px;
+    /* Clear of the height, which is read at the middle of the screen */
+    height: clamp(96px, 50dvh - 222px, 156px);
   }
 
   .touch-ring {
-    left: var(--x, 80px);
+    left: var(--x, 78px);
   }
 }
