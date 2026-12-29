@@ -146,8 +146,8 @@ const pageKeys = (dogfight: Dogfight): readonly LiveKey[] => {
 };
 
 const PLANE_NAMES: Readonly<Record<PlaneVoice, string>> = {
-  "plane-9": "Modern",
-  "plane-8": "Classic",
+  "plane-9": "Woman",
+  "plane-8": "Man",
   off: "Silent",
 };
 
