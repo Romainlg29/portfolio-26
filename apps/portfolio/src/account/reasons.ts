@@ -16,12 +16,17 @@ const WORDS: ReadonlyMap<string, string> = new Map([
   ["fighting", "You are in a fight. End it first."],
   ["expired", "That took too long. Try again."],
   ["badPasskey", "That passkey opens no account here."],
-  ["badCode", "That is no recovery code, or it was used already."],
+  ["badCode", "That code is wrong, too old or used already."],
+  [
+    "anotherNetwork",
+    "The two devices have to be on the same Wi-Fi. A VPN or iCloud Private Relay gets in the way.",
+  ],
   ["mostPasskeys", "You have ten passkeys, and that is all there can be."],
   ["lastPasskey", "It is your only passkey. Add another one first."],
   ["full", "There is no room for another account."],
   ["gone", "It is not there any more."],
   ["notShown", "No passkey was used, so nothing has changed."],
+  ["noPasskeys", "This browser knows no passkeys. Do that in another one."],
   ["alreadyThere", "This device has a passkey for your account already."],
 ]);
 

@@ -1,29 +1,15 @@
 import * as z from "zod/mini";
 import { dropToken, readToken } from "@/dogfight/net/token";
-import { askAccount, Refused } from "./accountServer";
+import { askAccount } from "./accountServer";
 import { keepFile } from "./keepFile";
 import { makePasskey, nameOfDevice, showPasskey } from "./askPasskey";
+import { surely } from "./surely";
 import { attempt, refresh, useAccount } from "./useAccount";
 
 const withCodes = z.object({ recoveryCodes: z.array(z.string()) });
 
 const showCodes = (answer: unknown): void =>
   useAccount.setState({ codes: z.parse(withCodes, answer).recoveryCodes });
-
-/** What could take an account away needs a passkey, unless one was just shown. */
-const surely = async <Answer>(ask: () => Promise<Answer>): Promise<Answer> => {
-  try {
-    return await ask();
-  } catch (error) {
-    if (!(error instanceof Refused) || error.reason !== "unconfirmed") {
-      throw error;
-    }
-  }
-
-  await showPasskey("/confirm");
-
-  return ask();
-};
 
 export const createAccount = (username: string): void =>
   void attempt(async () => {

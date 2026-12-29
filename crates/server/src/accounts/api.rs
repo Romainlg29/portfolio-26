@@ -1,5 +1,6 @@
 //! `/v1/account`: every address that has to do with accounts. The README lists them.
 use super::ceremonies::Ceremony;
+use super::links::{Mismatch, Standing};
 use super::settings::Changed;
 use super::store::{Obstacle, SESSION_SECONDS, Session, SignedIn, read_code};
 use super::usernames::Username;
@@ -35,6 +36,10 @@ pub fn router() -> Router<Lobby> {
         .route("/sign-in/finish", post(finish_sign_in))
         .route("/recover/begin", post(begin_recover))
         .route("/recover/finish", post(finish_recover))
+        .route("/link/begin", post(begin_link))
+        .route("/link/finish", post(finish_link))
+        .route("/link/look", post(look_at_link))
+        .route("/link/approve", post(approve_link))
         .route("/confirm/begin", post(begin_confirm))
         .route("/confirm/finish", post(finish_confirm))
         .route("/passkeys/begin", post(begin_add))
@@ -80,6 +85,8 @@ enum Refusal {
     /// It is not from a passkey that is known here
     BadPasskey,
     BadCode,
+    /// The browser that shows the code is somewhere else
+    AnotherNetwork,
     MostPasskeys,
     LastPasskey,
     Gone,
@@ -92,7 +99,7 @@ impl IntoResponse for Refusal {
     fn into_response(self) -> Response {
         let status = match self {
             Self::NoAccounts | Self::Gone => StatusCode::NOT_FOUND,
-            Self::NotWelcome | Self::Unconfirmed => StatusCode::FORBIDDEN,
+            Self::NotWelcome | Self::Unconfirmed | Self::AnotherNetwork => StatusCode::FORBIDDEN,
             Self::TooMany => StatusCode::TOO_MANY_REQUESTS,
             Self::SignedOut | Self::BadPasskey | Self::BadCode => StatusCode::UNAUTHORIZED,
             Self::BadUsername | Self::BadSettings => StatusCode::UNPROCESSABLE_ENTITY,
@@ -127,6 +134,15 @@ impl From<Obstacle> for Refusal {
             Obstacle::MostPasskeys => Self::MostPasskeys,
             Obstacle::LastPasskey => Self::LastPasskey,
             Obstacle::Gone => Self::Gone,
+        }
+    }
+}
+
+impl From<Mismatch> for Refusal {
+    fn from(mismatch: Mismatch) -> Self {
+        match mismatch {
+            Mismatch::BadCode => Self::BadCode,
+            Mismatch::AnotherNetwork => Self::AnotherNetwork,
         }
     }
 }
@@ -186,7 +202,8 @@ impl FromRequestParts<Lobby> for Owner {
     }
 }
 
-/// And who has just shown a passkey, for what somebody at an open computer may not do.
+/// And who has just shown a passkey, for what somebody at an open computer may not do. It is good
+/// for one such thing: `use_up`.
 struct SureOwner(Owner);
 
 impl FromRequestParts<Lobby> for SureOwner {
@@ -233,9 +250,21 @@ struct Coded {
     code: String,
 }
 
+#[derive(Deserialize)]
+struct Naming {
+    /// What the browser is, such as the kind of device
+    #[serde(default)]
+    name: String,
+}
+
+#[derive(Deserialize)]
+struct Ticketed {
+    ticket: String,
+}
+
 impl Accounts {
     fn ask<T>(&self, options: T, ceremony: Ceremony) -> Answer<Json<Asked<T>>> {
-        let ticket = self.ceremonies.begin(ceremony).ok_or(Refusal::TooMany)?;
+        let ticket = self.ceremonies.begin(ceremony);
 
         Ok(Json(Asked { ticket, options }))
     }
@@ -261,6 +290,13 @@ fn read_name(text: &str) -> String {
         "" => "Passkey".into(),
         name => name.into(),
     }
+}
+
+/// It stands in a sentence that asks for trust, so there is room for one plain word only.
+fn read_device(text: &str) -> String {
+    let word: String = text.chars().take_while(char::is_ascii_alphanumeric).take(20).collect();
+
+    if word.is_empty() { "Browser".into() } else { word }
 }
 
 fn signed_in(signed: &SignedIn, body: serde_json::Value) -> Response {
@@ -367,6 +403,64 @@ async fn finish_sign_in(
     Ok(signed_in(&signed, body))
 }
 
+/// For a browser without a passkey, which shows the code.
+async fn begin_link(
+    State(lobby): State<Lobby>,
+    visit: Visit,
+    Json(naming): Json<Naming>,
+) -> Answer<impl IntoResponse> {
+    if session_of(lobby.records(), &visit.headers).await?.is_some() {
+        return Err(Refusal::SignedIn);
+    }
+
+    let address = lobby.guard().address(&visit.headers);
+    let asked = visit.accounts.links.begin(read_device(&naming.name), address).ok_or(Refusal::TooMany)?;
+
+    Ok(Json(json!({ "ticket": asked.ticket, "code": asked.code })))
+}
+
+/// Asked again and again by the browser that shows the code, until somebody has typed it.
+async fn finish_link(
+    State(lobby): State<Lobby>,
+    visit: Visit,
+    Json(ticketed): Json<Ticketed>,
+) -> Answer<Response> {
+    match visit.accounts.links.take(&ticketed.ticket) {
+        Standing::Waiting => Ok((StatusCode::ACCEPTED, Json(json!({ "username": null }))).into_response()),
+        Standing::Gone => Err(Refusal::Expired),
+        Standing::Approved(account) => {
+            let signed = lobby.records().sign_in_by_link(account).await??;
+            let body = json!({ "username": signed.username });
+
+            Ok(signed_in(&signed, body))
+        }
+    }
+}
+
+/// So that the owner sees whom they let in, before they do.
+async fn look_at_link(
+    State(lobby): State<Lobby>,
+    owner: Owner,
+    Json(coded): Json<Coded>,
+) -> Answer<impl IntoResponse> {
+    let address = lobby.guard().address(&owner.visit.headers);
+    let name = owner.visit.accounts.links.look(&coded.code, address)?;
+
+    Ok(Json(json!({ "name": name })))
+}
+
+async fn approve_link(
+    State(lobby): State<Lobby>,
+    SureOwner(owner): SureOwner,
+    Json(coded): Json<Coded>,
+) -> Answer<StatusCode> {
+    let address = lobby.guard().address(&owner.visit.headers);
+    owner.visit.accounts.links.approve(&coded.code, address, owner.session.account)?;
+    lobby.records().use_up(&owner.token).await?;
+
+    Ok(StatusCode::NO_CONTENT)
+}
+
 async fn begin_confirm(State(lobby): State<Lobby>, owner: Owner) -> Answer<impl IntoResponse> {
     let accounts = &owner.visit.accounts;
     let account = owner.session.account;
@@ -425,6 +519,7 @@ async fn finish_add(
     let passkey =
         accounts.webauthn.finish_passkey_registration(&new.credential, &asked).map_err(bad_passkey)?;
     lobby.records().add_passkey(owner.session.account, passkey, read_name(&new.name)).await??;
+    lobby.records().use_up(&owner.token).await?;
 
     Ok(StatusCode::NO_CONTENT)
 }
@@ -435,6 +530,9 @@ async fn remove_passkey(
     Path(id): Path<i64>,
 ) -> Answer<StatusCode> {
     lobby.records().remove_passkey(&owner.token, owner.session.account, id).await??;
+    lobby.records().use_up(&owner.token).await?;
+    // The page of whoever may stay comes back by itself
+    lobby.dismiss(owner.session.pilot);
 
     Ok(StatusCode::NO_CONTENT)
 }
@@ -467,6 +565,7 @@ async fn finish_recover(
     let passkey =
         visit.accounts.webauthn.finish_passkey_registration(&new.credential, &asked).map_err(bad_passkey)?;
     let signed = lobby.records().recover(account, code_hash, passkey, read_name(&new.name)).await??;
+    lobby.dismiss(signed.pilot);
     let body = json!({ "username": signed.username });
 
     Ok(signed_in(&signed, body))
@@ -477,6 +576,7 @@ async fn renew_codes(
     SureOwner(owner): SureOwner,
 ) -> Answer<Json<serde_json::Value>> {
     let codes = lobby.records().renew_codes(owner.session.account).await??;
+    lobby.records().use_up(&owner.token).await?;
 
     Ok(Json(json!({ "recoveryCodes": codes })))
 }
@@ -494,6 +594,7 @@ async fn change_username(
     }
 
     lobby.records().change_username(owner.session.account, username.clone()).await??;
+    lobby.records().use_up(&owner.token).await?;
 
     Ok(Json(json!({ "username": username.as_str() })))
 }
@@ -514,6 +615,7 @@ async fn keep_settings(
 
 async fn export(State(lobby): State<Lobby>, SureOwner(owner): SureOwner) -> Answer<Response> {
     let all = lobby.records().export(owner.session.account).await?.ok_or(Refusal::Gone)?;
+    lobby.records().use_up(&owner.token).await?;
     let name = HeaderValue::from_static("attachment; filename=\"account.json\"");
 
     Ok(([(header::CONTENT_DISPOSITION, name)], Json(all)).into_response())
