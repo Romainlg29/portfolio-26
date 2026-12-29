@@ -11,6 +11,8 @@ import type { View } from "@/dogfight/net/messages";
 const FRAME_SECONDS = 1 / 72;
 const QUEST =
   "Mozilla/5.0 (X11; Linux x86_64; Quest 3) AppleWebKit/537.36 OculusBrowser/41.0 Chrome/138.0 VR Safari/537.36";
+/** Frames after which a hand that closed on its lever may fire. */
+const SETTLED = 40;
 const [TRIGGER, GRIP, STICK, LOWER, UPPER] = [0, 1, 3, 4, 5] as const;
 
 /** One controller, as the headset's browser describes it. */
@@ -22,6 +24,9 @@ const createHand = (handedness: "left" | "right") => {
     attitude: new Quaternion(),
     isTracked: true,
     isTaken: false,
+    get isSqueezed() {
+      return buttons[GRIP]!.value > 0.5;
+    },
     source: { handedness, gamepad: { buttons, axes } } as unknown,
   };
 
@@ -31,6 +36,7 @@ const createHand = (handedness: "left" | "right") => {
       attitude: Quaternion;
       isTracked: boolean;
       isTaken: boolean;
+      isSqueezed: boolean;
       source: XRInputSource | null;
     },
     press: (button: number, value = 1) => {
@@ -172,7 +178,7 @@ describe("the trigger of a hand that holds the stick", () => {
     const { right, input, pass } = wearHeadset();
 
     right.press(GRIP);
-    pass();
+    pass(SETTLED);
     right.press(TRIGGER);
     pass(3);
     expect(input.controls.isFiring).toBe(true);
@@ -192,11 +198,27 @@ describe("the trigger of a hand that holds the stick", () => {
     expect(input.controls.isFiring).toBe(false);
   });
 
+  it("does not fire for one that closes with the hand", () => {
+    const { right, input, pass } = wearHeadset();
+
+    right.press(GRIP);
+    pass(3);
+    right.press(TRIGGER);
+    pass(SETTLED);
+    expect(input.controls.isFiring).toBe(false);
+
+    right.press(TRIGGER, 0);
+    pass();
+    right.press(TRIGGER);
+    pass();
+    expect(input.controls.isFiring).toBe(true);
+  });
+
   it("lets go what A has chosen: gun, radar, heat, and round again", () => {
     const { right, input, act, pass } = wearHeadset();
 
     right.press(GRIP);
-    pass();
+    pass(SETTLED);
     expect(input.trigger).toBe("gun");
 
     // The one led by radar hangs there chosen already
@@ -237,7 +259,7 @@ describe("a button that is held", () => {
     const { left, act, pass } = wearHeadset();
 
     left.press(GRIP);
-    pass();
+    pass(SETTLED);
     left.press(TRIGGER);
     pass();
     expect(act.mock.calls).toEqual([["releaseDecoy"]]);
@@ -281,6 +303,26 @@ describe("a hand that squeezes its grip", () => {
     right.press(GRIP, 0);
     pass();
     expect(input.controls.roll).toBeCloseTo(0);
+  });
+
+  it("holds the stick as it did while it is out of sight", () => {
+    const { right, input, pass } = wearHeadset();
+
+    pass();
+    right.press(GRIP);
+    pass();
+    right.hand.place.x += 0.1;
+    pass(30);
+
+    const { roll } = input.controls;
+
+    expect(roll).toBeGreaterThan(0.2);
+    right.hand.isTracked = false;
+    pass(5);
+    expect(input.controls.roll).toBeCloseTo(roll, 1);
+    right.press(GRIP, 0);
+    pass(60);
+    expect(input.controls.roll).toBeCloseTo(0, 1);
   });
 
   it("holds the lever, which stays where it is let go", () => {

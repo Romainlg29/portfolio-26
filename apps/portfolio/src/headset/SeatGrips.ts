@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from "three";
 import { shapeStick } from "@/dogfight/input/Controller";
-import { BUTTONS, isDown, pulse, thumbOf } from "./gamepad";
+import { pulse, thumbOf } from "./gamepad";
 import { type Held, type Lean, leanOf, PUSH_METERS } from "./lean";
 
 /** How fast a thumb moves the lever that its hand holds, of all it has. */
@@ -13,7 +13,9 @@ export type HandSide = "left" | "right";
 export type GrippingHand = Readonly<Held> & {
   source: XRInputSource | null;
   isTracked: boolean;
-  /** Whether it has a switch, or a knob, and no lever then */
+  /** Whether its grip is closed */
+  isSqueezed: boolean;
+  /** Whether it closed on something else than its lever */
   isTaken: boolean;
 };
 
@@ -71,14 +73,21 @@ export class SeatGrips {
   }
 
   /** @hot */
-  protected _isGripped({ source, isTracked, isTaken }: GrippingHand): boolean {
-    return isTracked && !isTaken && isDown(source, BUTTONS.grip);
+  protected _isGripped({
+    isTracked,
+    isSqueezed,
+    isTaken,
+  }: GrippingHand): boolean {
+    return isTracked && !isTaken && isSqueezed;
   }
 
   /** @hot */
   protected _holdStick(hand: GrippingHand): void {
     const { _takenStick: taken, _lean: lean } = this;
     const hadStick = this._hasStick;
+
+    // One that is out of sight for a moment holds it as it last did
+    if (hadStick && hand.source && hand.isSqueezed && !hand.isTracked) return;
 
     this._hasStick = this._isGripped(hand);
     lean.pitch = 0;
