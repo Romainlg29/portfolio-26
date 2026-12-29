@@ -68,14 +68,15 @@ pub struct Reflexes {
     pub near_meters: f32,
 }
 
+/// What `trainer tune-reflexes` found to win most, against aces.
 impl Default for Reflexes {
     fn default() -> Self {
         Self {
-            seconds_between_launches: 4.0,
-            launch_scale: 1.0,
-            gun_meters: 1_000.0,
-            gun_radians: 0.02,
-            near_meters: 12_000.0,
+            seconds_between_launches: 8.5,
+            launch_scale: 1.09,
+            gun_meters: 1_080.0,
+            gun_radians: 0.0175,
+            near_meters: 12_200.0,
         }
     }
 }
