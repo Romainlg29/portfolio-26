@@ -1008,16 +1008,17 @@ README has the protocol.
   camera stands (`FlightReplay.show`), and writes the names (`FilmLabels`), the numbers
   (`FilmNumbers`), the map (`FilmMap`) and the head of the timeline itself. The store of
   the replay has only what changes by a press, and the seconds eight times a second.
-- Its controls are glass without a blur, as the keys of a flight: a round each along the
-  top, and one card at the foot. On a phone all speeds are behind one key, which goes
-  from full speed down to the slowest and then to the fast ones.
+- Its controls are as few as an Apple player's. Over the picture are only the way out, the
+  camera, "More", who is followed with speed and height, the bar and three keys. All else is
+  on a sheet (`FilmFollowed`, `FilmCameras`, `FilmView`), and the map and the graph are there
+  once they are switched on.
 - A replay plays from a tenth to eight times as fast, steps by one recorded frame, and shows
   a marked part over and over. At its own speed it slows down round a loss (`slowMotion`,
   as a clip does), among many only round the one that the camera is on. What the visitor likes to see is kept in their browser (`useFilmOptions`).
   The sky and the picture can be others than they were: `shownViews` has the scene go
   by the replay's choice, and by the helmet only in a fight. The controls go after a few
-  seconds without a hand on them, and are back once it waits or ends. A touch screen keeps a key
-  to close it and one for the controls (`FilmWayOut`). The `?` key shows all the keys (`FilmKeysSheet`).
+  seconds without a hand on them, and are back once it waits or ends: a tap brings them on a
+  touch screen. The `?` key shows all the keys (`FilmKeysSheet`).
 - The Missile key goes from one missile to the next, and to the next launch when none is in
   the air. `TrackedMissile` stays for a moment where one ended, or on the jet that it hit,
   and then the jet from before is followed again.

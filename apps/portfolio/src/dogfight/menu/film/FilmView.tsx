@@ -1,6 +1,8 @@
 import { type ChangeEvent, type FC, useCallback } from "react";
 import { Picker } from "@/shell/Picker";
+import type { ClipStudio } from "../../clips/ClipStudio";
 import { type Sky, SKIES } from "../../net/messages";
+import type { FlightReplay } from "../../replay/FlightReplay";
 import {
   type FilmSwitch,
   toggleOption,
@@ -9,16 +11,20 @@ import {
 import {
   type Sight,
   SIGHTS,
+  type Speed,
+  SPEEDS,
   useFlightReplay,
 } from "../../replay/useFlightReplay";
+import { FilmActs } from "./FilmActs";
 import { FilmKey } from "./FilmKey";
 import { SIGHT_WORDS } from "./filmWords";
-import { closeSheet, useFilmPanel } from "./useFilmPanel";
+import { closeSheet, toggleSheet, useFilmPanel } from "./useFilmPanel";
 
 const SWITCHES: readonly { option: FilmSwitch; name: string }[] = [
   { option: "hasNames", name: "Names" },
   { option: "hasNumbers", name: "Numbers" },
   { option: "hasMap", name: "Map" },
+  { option: "hasGraph", name: "Graph" },
   { option: "hasPaths", name: "Flight paths" },
   { option: "isSlowAtLosses", name: "Slow motion at kills" },
 ];
@@ -80,7 +86,7 @@ const Lens: FC = () => {
   return (
     <label className="film-lens">
       <span>
-        Lens <b>{lens.toFixed(1)}x</b>
+        Zoom <b>{lens.toFixed(1)}x</b>
       </span>
       <input
         type="range"
@@ -96,33 +102,85 @@ const Lens: FC = () => {
 
 const SKY_CHOICES = [null, ...SKIES] as const;
 
-/** What is shown of the flight, and in what light. */
-export const FilmView: FC = () => {
+type FilmProps = { film: FlightReplay };
+
+const SpeedKey: FC<FilmProps & { speed: Speed }> = ({ film, speed }) => {
+  const isChosen = useFlightReplay((state) => state.speed === speed);
+  const choose = useCallback(() => film.setSpeed(speed), [film, speed]);
+
+  return (
+    <FilmKey
+      title={`${speed} times as fast`}
+      isChosen={isChosen}
+      onPress={choose}
+    >
+      {speed}×
+    </FilmKey>
+  );
+};
+
+const FrameKeys: FC<FilmProps> = ({ film }) => {
+  const stepBack = useCallback(() => film.step(-1), [film]);
+  const stepOn = useCallback(() => film.step(1), [film]);
+
+  return (
+    <div className="film-row">
+      <span>Frame by frame</span>
+      <FilmKey icon="frameBack" title="One frame back" onPress={stepBack} />
+      <FilmKey icon="frameOn" title="One frame on" onPress={stepOn} />
+    </div>
+  );
+};
+
+const showKeys = (): void => toggleSheet("keys");
+
+/** All that is wanted now and then: what is made of the flight, its pace and its look. */
+export const FilmView: FC<FilmProps & { clips: ClipStudio }> = ({
+  film,
+  clips,
+}) => {
   const isOpen = useFilmPanel((state) => state.sheet === "view");
 
   return (
     <Picker
       className="film-sheet"
       isOpen={isOpen}
-      title="View"
+      title="More"
       onClose={closeSheet}
     >
+      <FilmActs film={film} clips={clips} />
+      <h2>Speed</h2>
+      <div className="film-group">
+        <div role="group" aria-label="Speed" className="film-segments">
+          {SPEEDS.map((speed) => (
+            <SpeedKey key={speed} film={film} speed={speed} />
+          ))}
+        </div>
+        <FrameKeys film={film} />
+      </div>
       <h2>Show</h2>
-      {SWITCHES.map((shown) => (
-        <Switch key={shown.option} {...shown} />
-      ))}
-      <Lens />
+      <div className="film-group">
+        {SWITCHES.map((shown) => (
+          <Switch key={shown.option} {...shown} />
+        ))}
+        <Lens />
+      </div>
       <h2>Picture</h2>
-      <div role="group" aria-label="Picture">
+      <div role="group" aria-label="Picture" className="film-segments">
         {SIGHTS.map((sight) => (
           <SightKey key={sight} sight={sight} />
         ))}
       </div>
       <h2>Sky</h2>
-      <div role="group" aria-label="Sky">
+      <div role="group" aria-label="Sky" className="film-segments">
         {SKY_CHOICES.map((sky) => (
           <SkyKey key={sky ?? "flown"} sky={sky} />
         ))}
+      </div>
+      <div className="film-only-mouse">
+        <FilmKey title="Keyboard shortcuts" shortcut="?" onPress={showKeys}>
+          Keyboard shortcuts
+        </FilmKey>
       </div>
     </Picker>
   );

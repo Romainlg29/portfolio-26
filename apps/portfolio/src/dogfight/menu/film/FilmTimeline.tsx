@@ -37,25 +37,32 @@ const GraphKey: FC = () => {
   );
 };
 
-const Clock: FC<Pick<TimelineProps, "film">> = ({ film }) => {
+/** How far it is, and how much is left. */
+const Clock: FC<Pick<TimelineProps, "film">> = ({ film: { endSeconds } }) => {
   const seconds = useFlightReplay((state) => state.seconds);
 
   return (
     <p className="film-clock">
-      <b>{describeLength(seconds)}</b> / {describeLength(film.endSeconds)}
+      <span>{describeLength(seconds)}</span>
+      <span>
+        −
+        {describeLength(
+          Math.max(Math.floor(endSeconds) - Math.floor(seconds), 0),
+        )}
+      </span>
     </p>
   );
 };
 
 /** Goes along with each frame, and not only as often as the time is told. */
-const Playhead: FC<{ film: FlightReplay }> = ({ film }) => {
+const Played: FC<{ film: FlightReplay }> = ({ film }) => {
   const head = useRef<HTMLElement>(null);
   const overlay = useMemo<Overlay>(
     () => ({
       show: (_camera, { seconds, endSeconds }) => {
         const share = Math.min(seconds / endSeconds, 1);
 
-        head.current?.style.setProperty("left", `${share * 100}%`);
+        head.current?.style.setProperty("width", `${share * 100}%`);
       },
     }),
     [],
@@ -63,7 +70,7 @@ const Playhead: FC<{ film: FlightReplay }> = ({ film }) => {
 
   useOverlay(film, overlay);
 
-  return <i ref={head} className="film-playhead" />;
+  return <i ref={head} className="film-played" />;
 };
 
 const Bar: FC<TimelineProps> = ({ film, flight: { endSeconds } }) => {
@@ -92,6 +99,7 @@ const Bar: FC<TimelineProps> = ({ film, flight: { endSeconds } }) => {
 export const FilmTimeline: FC<TimelineProps> = ({ film, flight }) => {
   const hint = useRef<HTMLSpanElement>(null);
   const { endSeconds } = flight;
+  const hasGraph = useFilmOptions((state) => state.hasGraph);
   /** Says what time it is under the pointer */
   const point = useCallback(
     ({ currentTarget, clientX }: PointerEvent<HTMLElement>) => {
@@ -108,18 +116,22 @@ export const FilmTimeline: FC<TimelineProps> = ({ film, flight }) => {
 
   return (
     <div className="film-timeline">
-      <div className="film-timeline-head">
-        <GraphKey />
-        <Clock film={film} />
-      </div>
+      {hasGraph && (
+        <div className="film-graph-card film-glass">
+          <GraphKey />
+          <FilmGraph film={film} flight={flight} />
+        </div>
+      )}
       <div className="film-track" onPointerMove={point}>
-        <FilmGraph film={film} flight={flight} />
+        <i className="film-line">
+          <Played film={film} />
+        </i>
         <Bar film={film} flight={flight} />
         <FilmMoments film={film} flight={flight} />
         <FilmSection film={film} />
-        <Playhead film={film} />
         <span ref={hint} className="film-hint" aria-hidden />
       </div>
+      <Clock film={film} />
     </div>
   );
 };

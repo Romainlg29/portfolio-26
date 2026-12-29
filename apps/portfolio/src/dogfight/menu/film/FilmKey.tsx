@@ -11,7 +11,8 @@ type FilmKeyProps = {
   icon?: IconName;
   /** Whether it is on, for one that can be */
   isChosen?: boolean | undefined;
-  isMain?: boolean;
+  /** Whether the sheet that it opens is there */
+  isOpen?: boolean;
   /** What is seen of it. Beside an icon it makes way on a narrow screen */
   children?: ReactNode;
 };
@@ -26,7 +27,7 @@ export const FilmKey: FC<FilmKeyProps> = ({
   shortcut,
   icon,
   isChosen,
-  isMain = false,
+  isOpen,
   children,
 }) => {
   const hint =
@@ -38,10 +39,11 @@ export const FilmKey: FC<FilmKeyProps> = ({
     <button
       type="button"
       className="film-key"
-      data-main={isMain || undefined}
       title={hint}
       aria-label={icon ? title : undefined}
       aria-pressed={isChosen}
+      aria-haspopup={isOpen === undefined ? undefined : "dialog"}
+      aria-expanded={isOpen}
       onMouseDown={keepFocus}
       onClick={onPress}
     >

@@ -17,7 +17,7 @@ const KEYS: readonly (readonly [string, string])[] = [
   ["+ −", "Nearer or farther"],
   ["I O L", "Start of the loop, its end, loop on or off"],
   ["N G T", "Names, map, flight paths"],
-  ["V", "What is shown, and how"],
+  ["V", "More"],
   ["P", "Save a picture"],
   ["H", "Hide all but the picture"],
   ["Esc", "Close"],

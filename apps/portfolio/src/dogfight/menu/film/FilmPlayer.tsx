@@ -6,14 +6,14 @@ import type { OpenFlight } from "../../replay/useFlightReplay";
 import { FilmCameras } from "./FilmCameras";
 import { FilmCaption } from "./FilmCaption";
 import { FilmHead } from "./FilmHead";
-import { FilmJets } from "./FilmJets";
+import { FilmFollowed } from "./FilmFollowed";
 import { FilmKeysSheet } from "./FilmKeysSheet";
 import { FilmMapCard } from "./FilmMapCard";
 import { FilmStage } from "./FilmStage";
 import { FilmTimeline } from "./FilmTimeline";
+import { FilmTitle } from "./FilmTitle";
 import { FilmTransport } from "./FilmTransport";
 import { FilmView } from "./FilmView";
-import { FilmWayOut } from "./FilmWayOut";
 import { useFilmKeys } from "./useFilmKeys";
 import { isPutAway, resetPanel, useFilmPanel } from "./useFilmPanel";
 import { useIdle } from "./useIdle";
@@ -48,10 +48,12 @@ const useRoom = (film: FlightReplay, isAlone: boolean) => {
   return dock;
 };
 
-/** The controls of a whole flight that is shown again, over its picture. */
+/**
+ * The controls of a whole flight that is shown again, over its picture. Only what is
+ * always wanted is there, and the rest on sheets: the flight is what there is to see.
+ */
 export const FilmPlayer: FC<PlayerProps> = ({ film, clips, flight }) => {
   const isAlone = useFilmPanel(isPutAway);
-  const isBare = useFilmPanel((state) => state.isBare);
   const hasMap = useFilmOptions((state) => state.hasMap);
   const dock = useRoom(film, isAlone);
 
@@ -65,25 +67,20 @@ export const FilmPlayer: FC<PlayerProps> = ({ film, clips, flight }) => {
       <main
         className="film"
         data-alone={isAlone || undefined}
-        data-bare={isBare || undefined}
         aria-label="Replay of a flight"
       >
-        <FilmHead film={film} clips={clips} />
-        {isAlone && <FilmWayOut film={film} />}
-        <FilmJets film={film} flight={flight} />
+        <FilmHead film={film} />
         {hasMap && <FilmMapCard film={film} flight={flight} />}
         <FilmCaption flight={flight} />
         <section ref={dock} className="film-dock" aria-label="Controls">
-          <div className="film-card">
-            <FilmTimeline film={film} flight={flight} />
-            <div className="film-controls">
-              <FilmTransport film={film} />
-              <FilmCameras film={film} />
-            </div>
-          </div>
+          <FilmTitle film={film} flight={flight} />
+          <FilmTimeline film={film} flight={flight} />
+          <FilmTransport film={film} />
         </section>
       </main>
-      <FilmView />
+      <FilmFollowed film={film} flight={flight} />
+      <FilmCameras film={film} />
+      <FilmView film={film} clips={clips} />
       <FilmKeysSheet />
     </>
   );
