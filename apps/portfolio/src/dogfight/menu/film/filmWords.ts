@@ -1,5 +1,6 @@
 import type { Who } from "../../combat/seats";
 import type { FlightMoment } from "../../replay/flightMoments";
+import type { NumberName } from "../../replay/FilmNumbers";
 import type { Graph } from "../../replay/useFilmOptions";
 import type { FilmedJet, Team } from "../../replay/roster";
 import type { Shot, Sight } from "../../replay/useFlightReplay";
@@ -28,6 +29,13 @@ export const SIGHT_WORDS: Readonly<Record<Sight, string>> = {
   eyes: "Normal",
   night: "Night vision",
   thermal: "Thermal",
+};
+
+export const NUMBER_WORDS: Readonly<Record<NumberName, string>> = {
+  speed: "Speed",
+  height: "Height",
+  load: "Load",
+  range: "Range",
 };
 
 export const GRAPH_WORDS: Readonly<Record<Graph, string>> = {

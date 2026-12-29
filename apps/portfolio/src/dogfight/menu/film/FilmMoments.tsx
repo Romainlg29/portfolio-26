@@ -4,7 +4,6 @@ import { type FlightMoment, isLandmark } from "../../replay/flightMoments";
 import type { OpenFlight } from "../../replay/useFlightReplay";
 import { describeLength } from "../flightWords";
 import { keepFocus } from "../keepFocus";
-import { FilmIcon } from "./FilmIcon";
 import { LEAD_SECONDS } from "./moments";
 import { teamOf, tellMoment } from "./filmWords";
 
@@ -38,46 +37,22 @@ const Landmark: FC<MomentsProps & { moment: FlightMoment }> = ({
       tabIndex={-1}
       onMouseDown={keepFocus}
       onClick={go}
-    >
-      <FilmIcon name={type} />
-    </button>
+    />
   );
 };
 
-/** All that happened, over the bar where it happened. */
-export const FilmMoments = memo<MomentsProps>(({ film, flight }) => {
-  const { moments, endSeconds } = flight;
-  const flares = useMemo(
-    () =>
-      moments
-        .filter((moment) => !isLandmark(moment))
-        .map(({ seconds }) => `M${(seconds / endSeconds).toFixed(4)} 0V1`)
-        .join(""),
-    [moments, endSeconds],
-  );
-
-  return (
-    <>
-      <svg
-        className="film-flares"
-        viewBox="0 0 1 1"
-        preserveAspectRatio="none"
-        aria-hidden
-      >
-        <path d={flares} />
-      </svg>
-      {moments
-        .filter((moment) => isLandmark(moment))
-        .map((moment) => (
-          <Landmark
-            key={`${moment.type}-${moment.seconds}-${moment.missile}-${moment.on}`}
-            film={film}
-            flight={flight}
-            moment={moment}
-          />
-        ))}
-    </>
-  );
-});
+/** All that mattered, each a dot on the bar where it happened. */
+export const FilmMoments = memo<MomentsProps>(({ film, flight }) =>
+  flight.moments
+    .filter((moment) => isLandmark(moment))
+    .map((moment) => (
+      <Landmark
+        key={`${moment.type}-${moment.seconds}-${moment.missile}-${moment.on}`}
+        film={film}
+        flight={flight}
+        moment={moment}
+      />
+    )),
+);
 
 FilmMoments.displayName = "FilmMoments";

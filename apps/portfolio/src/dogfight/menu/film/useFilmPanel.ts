@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-export type Sheet = "view" | "keys";
+export type Sheet = "followed" | "cameras" | "view" | "keys";
 
 type FilmPanel = {
   /** Nobody moved for a while, and the picture has the screen for itself */

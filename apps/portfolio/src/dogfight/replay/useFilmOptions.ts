@@ -1,7 +1,7 @@
 import * as z from "zod/mini";
 import { create } from "zustand";
 
-const STORAGE_KEY = "dogfight-replay";
+const STORAGE_KEY = "dogfight-replay-shown";
 
 /** What the graph over the bar is of. */
 export const GRAPHS = ["height", "speed", "load", "distance"] as const;
@@ -16,7 +16,8 @@ const saved = z.object({
   hasNames: orElse(z.boolean(), true),
   /** Speed, height and load of whom is followed */
   hasNumbers: orElse(z.boolean(), true),
-  hasMap: orElse(z.boolean(), true),
+  hasMap: orElse(z.boolean(), false),
+  hasGraph: orElse(z.boolean(), false),
   /** Where jets and missiles came from, as ribbons in the air */
   hasPaths: orElse(z.boolean(), false),
   isSlowAtLosses: orElse(z.boolean(), true),
