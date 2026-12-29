@@ -29,15 +29,17 @@ const PATIENCE: Duration = Duration::from_secs(10);
 pub struct Messenger {
     client: Client,
     address: Url,
+    /// Shown to a server that not everybody may write to
+    token: Option<String>,
     /// When each danger was last told
     told: HashMap<Danger, i64>,
 }
 
 impl Messenger {
-    pub fn new(address: &str) -> Result<Self, Box<dyn std::error::Error>> {
+    pub fn new(address: &str, token: Option<String>) -> Result<Self, Box<dyn std::error::Error>> {
         let client = Client::builder().timeout(PATIENCE).redirect(redirect::Policy::none()).build()?;
 
-        Ok(Self { client, address: Url::parse(address)?, told: HashMap::new() })
+        Ok(Self { client, address: Url::parse(address)?, token, told: HashMap::new() })
     }
 
     /// What has not been told lately, in words. No addresses, as it goes to somebody else's
@@ -68,6 +70,10 @@ impl Messenger {
     async fn tell(&mut self, alerts: &[Alert], now: i64) {
         let Some(words) = self.words(alerts, now) else { return };
         let request = self.client.post(self.address.clone());
+        let request = match &self.token {
+            Some(token) => request.bearer_auth(token),
+            None => request,
+        };
         // Others, such as ntfy, take plain words
         let request = if self.address.host_str().is_some_and(|host| host.ends_with("discord.com")) {
             request
@@ -138,7 +144,9 @@ impl Lobby {
                 tracing::warn!(danger = name(alert.danger), times = alert.times, "{}", alert.danger.words());
             }
             if count % LOOKS_BETWEEN_LINES == 0 {
-                tracing::info!(?load, ?answers, ?presence, "how the server fares");
+                // Dokploy paints a line red that says "failed", even of none
+                let Answers { all: requests, refused, failed: unanswered } = answers;
+                tracing::info!(?load, requests, refused, unanswered, ?presence, "how the server fares");
             }
             count += 1;
 
@@ -302,7 +310,7 @@ mod tests {
 
     #[test]
     fn tells_of_each_danger_once_an_hour_and_never_an_address() {
-        let mut messenger = Messenger::new("https://ntfy.example/combat").unwrap();
+        let mut messenger = Messenger::new("https://ntfy.example/combat", None).unwrap();
         let attack = [
             alert(Danger::BreakIn, Some("203.0.113.7"), 7, 0),
             alert(Danger::BreakIn, None, 60, 0),
