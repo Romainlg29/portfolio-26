@@ -40,7 +40,7 @@ const LAND = vec3(0.1, 0.14, 0.17);
 const CLOUD = whiteLight.mul(vec3(0.42, 0.48, 0.6));
 /** What drops too fine to be seen take of the view. */
 const FILM = 0.06;
-/** And what the breath on cold glass does: thickest low, where no air blows. */
+/** And what the breath on cold glass does, once it is white all over. */
 const MIST = 0.8;
 
 /** Water at a point of the glass: how far off its middle, and how much. */
