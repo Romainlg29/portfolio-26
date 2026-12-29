@@ -1,0 +1,29 @@
+/* A sheet to choose from. What is chosen for stays in sight behind it */
+.picker {
+  --lg-sheet-width: 460px;
+
+  color: var(--body);
+  font-family: var(--glass-words);
+  font-size: 16px;
+}
+
+.picker .lg-sheet-scrim {
+  background: rgb(0 0 0 / 18%);
+}
+
+.picker .lg-sheet-panel.lg-glass {
+  --lg-blur: 22px;
+  --lg-saturate: 1.7;
+
+  background-color: rgb(30 33 37 / 62%);
+}
+
+.picker .lg-sheet-title {
+  color: var(--bright);
+  font-weight: 600;
+}
+
+.picker .lg-sheet-close.lg-button {
+  width: 44px;
+  height: 44px;
+}

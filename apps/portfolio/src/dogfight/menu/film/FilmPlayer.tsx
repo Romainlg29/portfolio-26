@@ -52,7 +52,6 @@ const useRoom = (film: FlightReplay, isAlone: boolean) => {
 export const FilmPlayer: FC<PlayerProps> = ({ film, clips, flight }) => {
   const isAlone = useFilmPanel(isPutAway);
   const isBare = useFilmPanel((state) => state.isBare);
-  const sheet = useFilmPanel((state) => state.sheet);
   const hasMap = useFilmOptions((state) => state.hasMap);
   const dock = useRoom(film, isAlone);
 
@@ -74,8 +73,6 @@ export const FilmPlayer: FC<PlayerProps> = ({ film, clips, flight }) => {
         <FilmJets film={film} flight={flight} />
         {hasMap && <FilmMapCard film={film} flight={flight} />}
         <FilmCaption flight={flight} />
-        {sheet === "view" && <FilmView />}
-        {sheet === "keys" && <FilmKeysSheet />}
         <section ref={dock} className="film-dock" aria-label="Controls">
           <FilmTimeline film={film} flight={flight} />
           <div className="film-controls">
@@ -84,6 +81,8 @@ export const FilmPlayer: FC<PlayerProps> = ({ film, clips, flight }) => {
           </div>
         </section>
       </main>
+      <FilmView />
+      <FilmKeysSheet />
     </>
   );
 };

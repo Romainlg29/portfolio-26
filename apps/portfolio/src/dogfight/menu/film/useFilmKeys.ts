@@ -118,11 +118,18 @@ const actOf = ({
   };
 };
 
-/** The ends of the loop and the sheet's sliders go by the arrows themselves. */
-const isOwnSlider = ({ key, target }: KeyboardEvent): boolean =>
-  key.startsWith("Arrow") &&
-  target instanceof HTMLElement &&
-  target.closest(".film-section, .film-sheet") !== null;
+/**
+ * The ends of the loop and the sheet's sliders go by the arrows themselves, and what the
+ * sheet can switch by the space bar.
+ */
+const isOwnKey = ({ key, target }: KeyboardEvent): boolean => {
+  if (!(target instanceof HTMLElement)) return false;
+
+  return key === " "
+    ? target.closest(".film-sheet") !== null
+    : key.startsWith("Arrow") &&
+        target.closest(".film-section, .film-sheet") !== null;
+};
 
 /**
  * The keys of a flight that is shown again. They come before the jet's, and
@@ -135,7 +142,7 @@ export const useFilmKeys = (film: FlightReplay, clips: ClipStudio): void => {
     const flight = new FreeFlight(film);
     const press = (event: KeyboardEvent): void => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if (isOwnSlider(event)) return;
+      if (isOwnKey(event)) return;
 
       const isTaken = flight.press(event);
       const act = isTaken ? null : actOf(event);

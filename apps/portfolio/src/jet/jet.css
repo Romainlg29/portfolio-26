@@ -123,49 +123,31 @@
 }
 
 /* What fits on the hardpoint pressed */
-.store-choice {
-  position: fixed;
-  z-index: 3;
-  right: max(16px, env(safe-area-inset-right));
-  bottom: max(16px, env(safe-area-inset-bottom));
+.store-rows {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 6px;
-  align-items: center;
-  width: 380px;
-  max-height: calc(100dvh - 104px);
-  padding: 14px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  font-size: 15px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
 }
 
-.store-choice h2 {
-  margin: 0 0 0 8px;
-  color: var(--bright);
-  font-size: 1rem;
-  font-weight: 400;
-}
-
-.store-choice button {
+.store-rows button {
   display: flex;
-  grid-column: 1 / -1;
   align-items: center;
   justify-content: space-between;
-  min-height: 44px;
-  padding: 8px 16px;
+  min-height: 52px;
+  padding: 8px 18px;
   border: 0;
-  border-radius: 16px;
-  color: var(--body);
-  background: rgb(255 255 255 / 7%);
+  border-radius: 18px;
+  color: var(--bright);
+  background: rgb(255 255 255 / 8%);
   font: inherit;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .store-choice-row {
   display: flex;
-  grid-column: 1 / -1;
-  gap: 6px;
+  gap: 8px;
 }
 
 .store-choice-row button:first-child {
@@ -183,45 +165,56 @@
   line-height: 1.2;
 }
 
-.store-choice .store-choice-close {
-  grid-column: 2;
-  border-radius: 999px;
+.store-rows button:active {
+  background: rgb(255 255 255 / 20%);
 }
 
 @media (hover: hover) {
-  .store-choice button:hover {
-    color: var(--bright);
-    background: rgb(255 255 255 / 13%);
+  .store-rows button:hover {
+    background: rgb(255 255 255 / 15%);
   }
 }
 
-.store-choice [aria-pressed="true"],
-.store-choice [aria-pressed="true"]:hover {
+.store-rows [aria-pressed="true"],
+.store-rows [aria-pressed="true"]:hover {
   color: #050607;
   background: var(--bright);
 }
 
-.store-choice [aria-pressed="true"] small {
-  color: inherit;
-}
-
-.store-choice small {
-  color: var(--dim);
+.store-rows small {
+  color: var(--body);
   font-size: 13px;
 }
 
-@media (max-width: 800px) {
-  .store-choice {
-    right: max(8px, env(safe-area-inset-right));
-    bottom: max(8px, env(safe-area-inset-bottom));
-    left: max(8px, env(safe-area-inset-left));
-    width: auto;
-    max-height: 70dvh;
+.store-rows [aria-pressed="true"] small {
+  color: inherit;
+}
+
+@media (max-width: 480px) {
+  .store-choice-row {
+    gap: 6px;
+  }
+
+  .store-choice-row button:first-child {
+    padding: 8px 14px;
   }
 
   .store-choice-row button + button {
-    flex-basis: 54px;
+    flex-basis: 52px;
   }
+
+  .store-rows small {
+    font-size: 12px;
+  }
+}
+
+/* Its words would be read through the sheet over them */
+.jet-sides {
+  transition: opacity 200ms;
+}
+
+#hangar:has(.store-choice[open]) .jet-sides {
+  opacity: 0;
 }
 
 /* The cockpit and the bench for the keyboard: the picture shows what has the focus */

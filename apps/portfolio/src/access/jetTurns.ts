@@ -3,7 +3,7 @@ import type { JetSide } from "@/camera/jetSide";
 /** The sides in their order round the jet, from its nose, as they are named. */
 export const JET_SIDES: readonly { side: JetSide; label: string }[] = [
   { side: "front", label: "Front" },
-  { side: "bay", label: "Weapon bay" },
+  { side: "bay", label: "Bay" },
   { side: "rear", label: "Rear" },
   { side: "flames", label: "Exhausts" },
   { side: "nozzles", label: "Nozzles" },
