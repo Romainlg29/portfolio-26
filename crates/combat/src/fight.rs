@@ -611,6 +611,10 @@ impl Fight {
         }
     }
 
+    pub(crate) fn position_of(&self, side: Side) -> Vec3 {
+        self.combatants[side as usize].jet.position
+    }
+
     pub(crate) fn is_live(&self) -> bool {
         matches!(self.phase, Phase::Live { .. })
     }

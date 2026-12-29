@@ -1,4 +1,5 @@
 //! What anybody may ask without a socket: `/health` and, under `/v1`, who flies.
+use crate::dailies;
 use crate::flights::{FlightError, FlightId, PastFlight};
 use crate::lobby::{Lobby, Presence};
 use crate::records::{PastFight, Pilot, PilotId, RecordsError};
@@ -34,11 +35,13 @@ pub fn router(lobby: Lobby) -> Router {
         .route("/pilots/{id}", get(pilot))
         .route("/pilots/{id}/flights", get(flights))
         .route("/flights/{id}", get(flight))
+        .route("/daily/{day}", get(dailies::standings))
         .layer(SetResponseHeaderLayer::if_not_present(
             header::CACHE_CONTROL,
             HeaderValue::from_static("public, max-age=5"),
         ))
         .route("/flights", post(upload).layer(DefaultBodyLimit::max(upload::LARGEST)))
+        .route("/daily/{day}", post(dailies::fly).layer(DefaultBodyLimit::max(upload::LARGEST)))
         .layer(cors);
 
     Router::new()

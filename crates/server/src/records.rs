@@ -80,6 +80,14 @@ const TABLES: &str = "
         ending TEXT,
         PRIMARY KEY (flight, place)
     ) STRICT;
+    -- The best of each pilot in the task of a day, whose days count from 1970
+    CREATE TABLE IF NOT EXISTS dailies (
+        day INTEGER NOT NULL,
+        pilot INTEGER NOT NULL REFERENCES pilots (id) ON DELETE CASCADE,
+        seconds REAL NOT NULL,
+        flown_at INTEGER NOT NULL,
+        PRIMARY KEY (day, pilot)
+    ) STRICT;
     CREATE INDEX IF NOT EXISTS pilots_by_standing ON pilots (rating - 2 * deviation) WHERE fought_at IS NOT NULL;
     CREATE INDEX IF NOT EXISTS fights_of_one ON fights (one, id);
     CREATE INDEX IF NOT EXISTS fights_of_two ON fights (two, id);

@@ -1,5 +1,6 @@
 import * as z from "zod/mini";
 import type { LessonId } from "@/deck/lessons";
+import type { DayId } from "../flownLesson";
 import { once } from "@/scene/once";
 import { readTrack, type Track, writeTrack } from "./Track";
 
@@ -35,7 +36,7 @@ export const writeTracks = (tracks: Tracks): z.infer<typeof written> =>
   );
 
 /** How the visitor has flown each goal of a lesson at best. */
-export const readBest = (lesson: LessonId): Tracks => {
+export const readBest = (lesson: LessonId | DayId): Tracks => {
   try {
     const kept = localStorage.getItem(`${STORAGE_KEY}${lesson}`);
 
@@ -46,8 +47,26 @@ export const readBest = (lesson: LessonId): Tracks => {
   }
 };
 
-export const keepBest = (lesson: LessonId, tracks: Tracks): void => {
+/** Those of other days, which nobody can fly again. */
+const forgetOtherDays = (day: DayId): void => {
+  const kept = Array.from({ length: localStorage.length }, (_key, index) =>
+    localStorage.key(index),
+  );
+
+  for (const key of kept) {
+    const isOtherDay =
+      key?.startsWith(`${STORAGE_KEY}day-`) === true &&
+      key !== `${STORAGE_KEY}${day}`;
+
+    if (isOtherDay) localStorage.removeItem(key);
+  }
+};
+
+const isDay = (id: LessonId | DayId): id is DayId => id.startsWith("day-");
+
+export const keepBest = (lesson: LessonId | DayId, tracks: Tracks): void => {
   try {
+    if (isDay(lesson)) forgetOtherDays(lesson);
     localStorage.setItem(
       `${STORAGE_KEY}${lesson}`,
       JSON.stringify(writeTracks(tracks)),
@@ -59,7 +78,7 @@ export const keepBest = (lesson: LessonId, tracks: Tracks): void => {
 
 /** How the instructor flies them: `test/instructorTracks.test.ts` writes it. */
 export const loadInstructorTracks = once(
-  async (): Promise<Readonly<Partial<Record<LessonId, Tracks>>>> => {
+  async (): Promise<Readonly<Partial<Record<LessonId | DayId, Tracks>>>> => {
     const { default: lessons } = await import("./instructorTracks.json");
 
     return Object.fromEntries(

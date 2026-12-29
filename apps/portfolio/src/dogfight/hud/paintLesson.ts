@@ -10,6 +10,7 @@ import type { Moment } from "../school/Moment";
 import type { Gap, Rival } from "../school/ghosts/Ghost";
 import type { School } from "../school/School";
 import { nameControls, readDevice } from "../school/controlNames";
+import { formatSeconds } from "../school/formatSeconds";
 import { MOST_STARS } from "@/deck/lessons";
 import { tapeY } from "./layout";
 import type { Ink, Scope, Segment, Spot } from "./Scope";
@@ -212,7 +213,7 @@ const paintMove = (
   );
   const lines = [
     ...breakWords(nameControls(move.how, readDevice()), Math.min(letters, 64)),
-    ...(lesson.reading ? [lesson.reading(moment)] : []),
+    ...(lesson.reading ? [lesson.reading(moment, run.allSeconds)] : []),
     ...(instructor.isFlying
       ? breakWords(nameControls(SHOWS, readDevice()), letters)
       : []),
@@ -331,10 +332,19 @@ const paintPassed = (scope: Scope, run: LessonRun, isCalm: boolean): void => {
   const { stars, points, passedSeconds } = run;
 
   scope.text(
-    "LESSON PASSED",
+    run.day === null ? "LESSON PASSED" : "CHALLENGE DONE",
     { x: middleX, y },
     { size: 24, ink: "bright", align: "center" },
   );
+  if (run.day !== null) {
+    scope.text(
+      formatSeconds(run.allSeconds),
+      { x: middleX, y: y + 38 * scale },
+      { size: 32, ink: "bright", align: "center" },
+    );
+
+    return;
+  }
   for (let i = 0; i < MOST_STARS; i += 1) {
     const isIn = isCalm || passedSeconds > (i + 1) * (LANDING_SECONDS / 8);
     const isWon = i < stars && isIn;

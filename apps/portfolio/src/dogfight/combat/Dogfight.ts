@@ -23,15 +23,25 @@ import { Flights } from "../flights/Flights";
 import { createFlightStorage } from "../flights/FlightStorage";
 import { readToken, ServerLine } from "../net/ServerLine";
 import { TrainingLine } from "../net/TrainingLine";
+import { sendDaily } from "../net/dailyServer";
+import { lessonOfDay, readDaily } from "../school/daily";
+import { CLEAN, type DayCourse } from "../school/flownLesson";
 import { School } from "../school/School";
 import { syllabus } from "../school/syllabus";
+import { useSchool } from "../school/useSchool";
 import { FlightReplay } from "../replay/FlightReplay";
 import { SeatHand } from "../seat/SeatHand";
 import { holdSeatKey, isSeatKey, pressSeatKey } from "../seat/seatKeys";
 import { Combat } from "./Combat";
 import { fallenOf } from "./fallenOf";
 import { RoomClock } from "./RoomClock";
-import { flownLesson, isFlying, useDogfight, type Wish } from "./useDogfight";
+import {
+  flownDay,
+  flownLesson,
+  isFlying,
+  useDogfight,
+  type Wish,
+} from "./useDogfight";
 
 /** The Escape that frees the mouse can still arrive after that. */
 const SAME_PRESS_MILLISECONDS = 300;
@@ -44,6 +54,13 @@ const readLoadout = (): Loadout => {
     assignment: assignment as Loadout["assignment"],
     arePylonsFitted,
   };
+};
+
+/** What hangs on the jet. A lesson and a challenge are the same for all. */
+const loadoutFor = (wish: Wish): Loadout => {
+  if (wish.type === "lesson") return syllabus[wish.lesson].loadout;
+
+  return wish.type === "daily" ? CLEAN : readLoadout();
 };
 
 /**
@@ -75,6 +92,7 @@ export class Dogfight {
 
   protected readonly _input: PilotInput;
   protected readonly _server: Line | null;
+  protected readonly _serverAddress: string | null;
   protected readonly _training: TrainingLine;
   protected readonly _listening = new AbortController();
   protected readonly _stopWatching: () => void;
@@ -88,6 +106,7 @@ export class Dogfight {
     const send = (message: PilotMessage) => this._line().send(message);
 
     this.rules = rules;
+    this._serverAddress = serverAddress;
     this.film = new FlightReplay(rules);
     this.clips = new ClipStudio(this.film);
     this.flights = new Flights({
@@ -128,9 +147,7 @@ export class Dogfight {
 
   /** Asks for a fight. */
   ask(wish: Wish): void {
-    // A lesson is the same for all, whatever hangs in their hangar
-    const loadout =
-      wish.type === "lesson" ? syllabus[wish.lesson].loadout : readLoadout();
+    const loadout = loadoutFor(wish);
 
     this._loadout = loadout;
     useDogfight.setState({
@@ -217,6 +234,8 @@ export class Dogfight {
       const { setting, sky = "day" } = syllabus[wish.lesson];
 
       this._training.send({ ...setting, sky, loadout });
+    } else if (wish.type === "daily") {
+      this._training.send(wish);
     } else if (wish.type === "room") {
       this._server?.send({ type: "openRoom", ...wish.terms, loadout });
     } else if (wish.type === "watch") {
@@ -302,9 +321,10 @@ export class Dogfight {
     combat.begin(message, this._loadout);
 
     const { lastWish } = useDogfight.getState();
+    const asked = { mode: message.mode, lastWish };
 
     this.school.begin(
-      flownLesson({ mode: message.mode, lastWish }),
+      flownLesson(asked) ?? this._courseOf(flownDay(asked)),
       lastWish?.type === "lesson" && lastWish.isShown === true,
     );
     // Nobody waits for the helmet of one who only watches
@@ -325,6 +345,39 @@ export class Dogfight {
     });
   }
 
+  protected _courseOf(day: number | null): DayCourse | null {
+    if (day === null) return null;
+
+    return { day, lesson: lessonOfDay(readDaily(this.rules.daily(day))) };
+  }
+
+  /** Has the server time the challenge that was just flown, and say who was faster. */
+  protected async _sendDay(): Promise<void> {
+    const { day: flown } = useSchool.getState();
+    const { _serverAddress: address, flights } = this;
+    const token = readToken();
+    const { last } = flights;
+
+    if (flown?.isPassed !== true) return;
+    if (address === null || token === null || !last) return;
+
+    const tell = (standing: typeof flown.standing): void => {
+      // Another one may be flown by then
+      if (useSchool.getState().day?.seconds !== flown.seconds) return;
+
+      useSchool.setState({ day: { ...flown, standing } });
+    };
+
+    tell("asking");
+    try {
+      const file = new Uint8Array(await flights.read(last));
+
+      tell(await sendDaily(address, { day: flown.day, token, file }));
+    } catch {
+      tell("failed");
+    }
+  }
+
   protected _end(message: Ended): void {
     const { combat } = this;
 
@@ -333,6 +386,7 @@ export class Dogfight {
 
     combat.end(fallenOf(message).foe);
     this.school.end(message);
+    void this._sendDay();
     useDogfight.setState({
       isOut: false,
       stage: "debrief",

@@ -570,6 +570,28 @@ async fn takes_in_a_training_flight_from_a_page() {
     assert!(head.starts_with("HTTP/1.1 200") && head.contains("authorization,content-type"), "{head}");
 }
 
+/// `dailies.rs` has the flights that do it.
+#[tokio::test]
+async fn takes_no_other_flight_for_the_task_of_a_day() {
+    let server = Server::start().await;
+    let pilot = server.join(None).await;
+    let seconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    let today = seconds / (24 * 60 * 60);
+    let bytes = train_in_the_page().recording().unwrap();
+    let send = async |day: u64, token: &str, body: &[u8]| {
+        let headers = format!("Origin: https://site.example\r\nAuthorization: Bearer {token}\r\n");
+        let (head, _) = server.ask(&format!("POST /v1/daily/{day}"), &headers, body).await;
+
+        head.split(' ').nth(1).unwrap().to_owned()
+    };
+
+    assert_eq!(send(today, "made up", &bytes).await, "401");
+    assert_eq!(send(today, &pilot.token, &bytes).await, "422", "a fight is no task");
+    assert_eq!(send(today, &pilot.token, b"garbage").await, "422");
+    assert_eq!(send(today + 5, &pilot.token, &bytes).await, "410");
+    assert_eq!(server.read(&format!("/v1/daily/{today}")).await, json!([]));
+}
+
 /// What a pilot asks a room for.
 fn room(is_public: bool, format: &str, jets: usize) -> Value {
     json!({ "type": "openRoom", "isPublic": is_public, "format": format, "jets": jets })

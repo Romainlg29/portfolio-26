@@ -7,6 +7,7 @@ use combat::airframe::{Airframe, PARTS, SYSTEMS};
 use combat::arms::Arms;
 use combat::battle::Battle;
 use combat::bot::{Bot, Network, Skill};
+use combat::daily::Daily;
 use combat::drone::Drone;
 use combat::fight::{Ending, Entry, Event, Fight, STEP_SECONDS, Side};
 use combat::ground::{Ground, MAP_METERS, Square};
@@ -468,6 +469,22 @@ extern "C" fn practise(bytes: usize, drill: u32, seed: f64, sky: u32) {
     });
 }
 
+/// Writes the task of a day in the text, by how many days it is since 1970. Returns its length.
+#[unsafe(no_mangle)]
+extern "C" fn tell_daily(day: u32) -> usize {
+    with_page(|page| page.write(Some(&Daily::of(day))))
+}
+
+/// Begins to fly the task of a day.
+#[unsafe(no_mangle)]
+extern "C" fn fly_daily(day: u32) {
+    with_page(|page| {
+        let (fight, drone) = Daily::of(day).begin();
+
+        page.training = Some(Training { fight, foe: drone.map(Foe::Drone) });
+    });
+}
+
 /// Takes the controls in the numbers into the training fight.
 #[unsafe(no_mangle)]
 extern "C" fn control(number: u32, is_firing: bool) {
@@ -760,6 +777,24 @@ mod tests {
             assert!(report.view.missiles.is_empty() && report.view.you.health == 100.0, "drill {drill}");
             assert!(report.view.foe.is_none_or(|foe| !foe.is_firing));
         }
+    }
+
+    #[test]
+    fn flies_the_task_of_a_day() {
+        assert!(tell_daily(20_451) > 0);
+        with_page(|page| assert!(page.text.starts_with(b"{\"task\":{\"type\":\"rings\"")));
+        fly_daily(20_450);
+        be_ready();
+
+        for _ in 0..60 * 5 {
+            step();
+        }
+
+        assert!(with_page(|page| page.training.as_mut().unwrap().report()).view.foe.is_some());
+        // The page's own recording is what the server judges
+        record();
+        let recording = with_page(|page| Recording::read(&page.file)).unwrap();
+        assert_eq!(Daily::of(20_450).seconds_in(&recording), None);
     }
 
     #[test]

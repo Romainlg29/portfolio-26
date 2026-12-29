@@ -32,6 +32,8 @@ type Exports = {
   fly: (seconds: number) => void;
   train: (...terms: TrainingTerms) => void;
   practise: (bytes: number, drill: number, seed: number, sky: number) => void;
+  tell_daily: (day: number) => number;
+  fly_daily: (day: number) => void;
   control: (number: number, isFiring: boolean) => void;
   be_ready: () => void;
   switch_weapon: () => void;
@@ -342,6 +344,16 @@ export class Rules {
       drawSeed(),
       SKIES.indexOf(sky),
     );
+  }
+
+  /** What is to be done on a day, counted since 1970, as JSON says it. */
+  daily(day: number): unknown {
+    return this._readText(this._exports.tell_daily(day));
+  }
+
+  /** Begins to fly the challenge of a day. */
+  flyDaily(day: number): void {
+    this._exports.fly_daily(day);
   }
 
   /** Hands the controls that are held to the training fight. */

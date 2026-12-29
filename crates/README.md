@@ -526,7 +526,24 @@ body's tank burn; and `leaks`, how fast the left, the right and the body's tank 
 all from 0 to 1. A `hit` tells its `place`, in the frame of the jet that was struck.
 
 Without a socket: `/v1/status`, `/v1/leaderboard?limit=`, `/v1/pilots/{id}`, `/health`,
-and the recordings below.
+the challenge of a day, and the recordings below.
+
+## The daily challenge
+
+One short task a day, the same for everybody: a course high up, one along the ground, or a
+few drones for the gun, in turn. `daily.rs` in `combat` draws it from the day alone, which
+counts since the first of January 1970 in UTC, so the page needs no server for it.
+
+- **The time** is never the page's word. It sends its recording, and the server flies what the
+  pilot did again, in the fight as it is on that day, and sees for itself when it was done.
+  It can only do so for a page on the same `RULES`.
+- **The best** of each pilot on each day is in the table `dailies` of `pilots.db`. A flight
+  is taken on its day, and on the one after for who began before midnight.
+
+| Address                | What for                                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/daily/{day}`  | The ten fastest: `place`, `callsign`, `seconds`                                                                                       |
+| `POST /v1/daily/{day}` | Sends a recording in, as below. Tells its `seconds`, and the pilot's `standing`. 410 for another day, 422 where the task was not done |
 
 ## Recordings
 

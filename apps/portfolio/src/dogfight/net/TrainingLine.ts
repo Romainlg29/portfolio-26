@@ -69,6 +69,12 @@ const ACTS: Readonly<
   leave: (rules) => rules.leave(),
 };
 
+const BEGINS: ReadonlySet<PilotMessage["type"]> = new Set([
+  "train",
+  "playground",
+  "daily",
+]);
+
 type Terms = { battle?: Battle | undefined; isPlayground?: boolean };
 
 let fights = 0;
@@ -105,7 +111,7 @@ export class TrainingLine implements Line {
   send(message: PilotMessage): void {
     const { _rules: rules } = this;
 
-    if (message.type === "train" || message.type === "playground") {
+    if (BEGINS.has(message.type)) {
       // The rules have room for one: the next takes the place of its recording
       this.close();
     }
@@ -115,6 +121,9 @@ export class TrainingLine implements Line {
     } else if (message.type === "playground") {
       rules.practise(message);
       this._begin(TARGETS[message.drill], { isPlayground: true });
+    } else if (message.type === "daily") {
+      rules.flyDaily(message.day);
+      this._begin("Daily challenge", { isPlayground: true });
     }
     if (!this._isOn) return;
 

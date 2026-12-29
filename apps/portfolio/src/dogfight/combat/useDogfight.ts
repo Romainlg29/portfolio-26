@@ -27,6 +27,8 @@ export type Wish =
   | { type: "playground"; drill: Drill; sky?: Sky }
   /** One of the school, each under a sky of its own. Shown, the instructor flies it */
   | { type: "lesson"; lesson: LessonId; isShown?: boolean }
+  /** The challenge of a day, counted since 1970 */
+  | { type: "daily"; day: number }
   | { type: "queue"; battle?: Battle }
   | { type: "host"; battle?: Battle; sky?: Sky }
   | { type: "join"; code: string }
@@ -111,6 +113,18 @@ export const flownLesson = ({
   lastWish,
 }: Pick<DogfightState, "mode" | "lastWish">): LessonId | null =>
   mode === "training" && lastWish?.type === "lesson" ? lastWish.lesson : null;
+
+/** The day whose challenge is flown, or was last, or null for anything else. */
+export const flownDay = ({
+  mode,
+  lastWish,
+}: Pick<DogfightState, "mode" | "lastWish">): number | null =>
+  mode === "training" && lastWish?.type === "daily" ? lastWish.day : null;
+
+/** Whether there are goals to be flown, by a lesson or by the challenge of a day. */
+export const hasGoals = (
+  state: Pick<DogfightState, "mode" | "lastWish">,
+): boolean => flownLesson(state) !== null || flownDay(state) !== null;
 
 /** The battle that was last asked for. */
 export const battleOf = ({

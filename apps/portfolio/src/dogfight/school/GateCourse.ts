@@ -24,6 +24,12 @@ export type GatePlan = Readonly<{
   hugsGround?: boolean;
 }>;
 
+/** Rings that stay where they are, also when one is missed. */
+export type FixedGates = Readonly<{
+  places: readonly Vector3[];
+  radiusMeters: number;
+}>;
+
 export type Gate = {
   readonly place: Vector3;
   /** The way through it, a unit vector */
@@ -42,23 +48,27 @@ export class GateCourse {
   readonly radiusMeters: number;
   passed = 0;
 
-  protected readonly _plan: GatePlan;
+  /** None for rings that stay where they are */
+  protected readonly _plan: GatePlan | null;
   protected readonly _groundHeight: (x: number, z: number) => number;
   protected readonly _before = new Vector3();
 
   constructor(
-    plan: GatePlan,
+    plan: GatePlan | FixedGates,
     moment: Moment,
     groundHeight: (x: number, z: number) => number,
   ) {
-    this._plan = plan;
+    const isFixed = "places" in plan;
+
+    this._plan = isFixed ? null : plan;
     this._groundHeight = groundHeight;
     this.radiusMeters = plan.radiusMeters;
-    this.gates = plan.steps.map(() => ({
+    this.gates = (isFixed ? plan.places : plan.steps).map(() => ({
       place: new Vector3(),
       way: new Vector3(),
     }));
-    this._lay(moment);
+    if (isFixed) this._put(plan.places, moment);
+    else this._lay(moment);
     this._before.copy(moment.position);
   }
 
@@ -121,8 +131,20 @@ export class GateCourse {
     return toGate.length() > MISSED_METERS && toGate.dot(heading) < 0;
   }
 
+  /** Puts each where it belongs, square to the way from the one before. */
+  protected _put(places: readonly Vector3[], { position }: Moment): void {
+    from.copy(position);
+    for (const [index, { place, way }] of this.gates.entries()) {
+      place.copy(places[index]!);
+      way.subVectors(place, from).normalize();
+      from.copy(place);
+    }
+  }
+
   /** Puts all that are left ahead of the jet, over the ground there. */
   protected _lay({ position, heading }: Moment, first?: GateStep): void {
+    if (!this._plan) return;
+
     const { steps, lowestMeters, hugsGround = false } = this._plan;
 
     ahead.copy(heading).setY(0).normalize();

@@ -1,6 +1,6 @@
 import { presets } from "@/jet/hardpoints";
 import type { Drill, Loadout, Skill, Sky } from "../net/messages";
-import type { GatePlan } from "./GateCourse";
+import type { FixedGates, GatePlan } from "./GateCourse";
 import type { JudgeMaker, Test } from "./judges";
 import type { Moment } from "./Moment";
 
@@ -11,7 +11,7 @@ export type Move = {
   /** How it is done. `{pull}` becomes the key or the stick for it */
   how: string;
   /** What says that it is done, or the rings that it goes through */
-  judge: JudgeMaker | GatePlan;
+  judge: JudgeMaker | GatePlan | FixedGates;
   /** What says that the figure is spoilt, and starts again from its first move */
   isSpoilt?: Test;
 };
@@ -34,9 +34,15 @@ export type FlownLesson = {
   sky?: Sky;
   loadout: Loadout;
   goals: readonly Goal[];
-  /** Beside the points, what is worth keeping an eye on */
-  reading?: (moment: Moment) => string;
+  /** Beside the points, what is worth an eye. `seconds` is since the lesson began */
+  reading?: (moment: Moment, seconds: number) => string;
 };
+
+/** The challenge of a day, which is flown as a lesson is. */
+export type DayId = `day-${number}`;
+export type DayCourse = { day: number; lesson: FlownLesson };
+
+export const dayIdOf = (day: number): DayId => `day-${day}`;
 
 /** Nothing but the gun. */
 export const CLEAN: Loadout = { assignment: {}, arePylonsFitted: false };

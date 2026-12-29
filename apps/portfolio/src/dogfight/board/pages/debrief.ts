@@ -15,6 +15,7 @@ import type { Side } from "../../net/messages";
 import type { LiveKey, ReadPage } from "../liveBoard";
 import { isInVr } from "../../vr/useVr";
 import { useBoard } from "../useBoard";
+import { readDayDebrief } from "./daily";
 import { readLessonDebrief } from "./lesson";
 import { readStandings } from "./standings";
 import { CANNOT_SHOW, watchKey } from "./flights";
@@ -131,13 +132,18 @@ const backKey = (dogfight: Dogfight, name: string): LiveKey => ({
 
 /** How a lesson or a fight went, and what to do next. */
 export const readDebrief: ReadPage = (context) => {
-  const { dogfight, isWorn } = context;
+  const { dogfight } = context;
 
   return (
     readLessonDebrief(dogfight, [
-      ...(isWorn ? [] : watchKeys(dogfight)),
+      ...watchKeys(dogfight),
       backKey(dogfight, "School"),
-    ]) ?? readFightDebrief(context)
+    ]) ??
+    readDayDebrief(dogfight, [
+      ...watchKeys(dogfight),
+      backKey(dogfight, "Back"),
+    ]) ??
+    readFightDebrief(context)
   );
 };
 

@@ -1,11 +1,16 @@
+import { isLesson } from "@/deck/lessons";
 import type { Combat } from "../../combat/Combat";
 import type { Demand } from "../../input/PilotInput";
 import type { LessonRun } from "../LessonRun";
 import type { Moment } from "../Moment";
 import { instructors } from "./instructors";
+import type { Flier } from "./steering";
 
 /** How far a stick is moved by who wants the jet back. */
 const TAKES_OVER = 0.5;
+
+const teacherOf = ({ id }: LessonRun): Flier | undefined =>
+  isLesson(id) ? instructors[id] : undefined;
 
 /** Shows how a lesson is flown, until the pilot takes the stick. */
 export class Instructor {
@@ -26,7 +31,7 @@ export class Instructor {
 
   /** Takes the stick. What is flown from here on brings the pilot no stars. */
   take(run: LessonRun): void {
-    if (!instructors[run.id]) return;
+    if (!teacherOf(run)) return;
 
     run.isAssisted = true;
     this._run = run;
@@ -65,6 +70,6 @@ export class Instructor {
       isFiring: false,
     });
     combat.input.lever.share = null;
-    instructors[run.id]?.({ combat, run, moment, demand });
+    teacherOf(run)?.({ combat, run, moment, demand });
   }
 }
