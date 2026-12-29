@@ -437,8 +437,8 @@ fn test(network: &Arc<Network>, battle: Option<Battle>, threads: usize) -> ([f64
     let mut shares = [f64::NAN; 9];
     let mut hard = Vec::new();
 
-    for (row, tested) in [Battle::Dogfight, Battle::Bvr].into_iter().enumerate() {
-        if battle.is_some_and(|battle| battle != tested) {
+    for (row, tested) in [eval::close_battle(), Battle::Bvr].into_iter().enumerate() {
+        if battle.is_some_and(|battle| battle != tested) || eval::is_guns_only() && tested == Battle::Bvr {
             continue;
         }
 

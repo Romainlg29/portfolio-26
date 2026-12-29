@@ -13,11 +13,18 @@ const trained = readFileSync(
   new URL("../../../crates/combat/models/pilot.bin", import.meta.url),
 );
 
+const gunsModel = readFileSync(new URL("guns.bin", FLIGHT));
+const trainedForGuns = readFileSync(
+  new URL("../../../crates/combat/models/guns.bin", import.meta.url),
+);
+
 const createRules = () => new Rules(new WebAssembly.Instance(module));
 
 describe("the trained bot", () => {
-  it("has in the page the model that the server is built with", () => {
+  it("has in the page the models that the server is built with", () => {
     expect(model.equals(trained)).toBe(true);
+    expect(gunsModel.equals(trainedForGuns)).toBe(true);
+    expect(createRules().learnGuns(gunsModel)).toBe(true);
   });
 
   it("takes that model, and nothing else for one", () => {

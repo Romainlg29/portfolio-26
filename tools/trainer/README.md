@@ -13,7 +13,18 @@ cargo run --release -- tune-reflexes ../../crates/combat/models/pilot.bin   # wh
 cargo test
 ```
 
-Then, from the repository's root, `pnpm --filter portfolio rules` hands the model to the page.
+Then, from the repository's root, `pnpm --filter portfolio rules` hands the models to the page.
+
+The guns-only mode has a model of its own, `crates/combat/models/guns.bin`. `--guns` trains and
+tests in that mode; give `train` its own `--run` and `--out`, and start from a model that flies:
+
+```sh
+cargo run --release -- train --guns --from ../../crates/combat/models/pilot.bin \
+  --run runs/guns --out ../../crates/combat/models/guns.bin
+```
+
+There, whatever it chooses, its nose goes for the mark while there is a shot to be had, with the
+same hands as the scripted bots' (`bot/gunner.rs`): what it learns is how to get there.
 
 | Option           | What it does                                                         |
 | ---------------- | -------------------------------------------------------------------- |
