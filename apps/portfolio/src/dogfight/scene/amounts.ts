@@ -31,7 +31,11 @@ export type Amounts = {
    * a string of beads
    */
   missileSmoke: { missiles: number; puffs: number; seconds: number };
-  /** One jet's flares in the air at once, and the puffs of smoke behind each */
+  /**
+   * One jet's flares in the air at once, and the puffs of smoke behind each: as
+   * many on every device, for them to look the same. With too few, they are a
+   * string of beads, or a cord as smooth as a ribbon
+   */
   flares: { flares: number; puffs: number };
   /** Of one jet's gun, and of all that rounds strike */
   gun: "low" | "medium" | "high";
@@ -58,7 +62,7 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     hasGlassEffects: true,
     contrails: "medium",
     missileSmoke: { missiles: 8, puffs: 4096, seconds: 30 },
-    flares: { flares: 128, puffs: 384 },
+    flares: { flares: 96, puffs: 512 },
     gun: "high",
     damage: { points: 6, puffs: 160, flames: 12 },
     skimming: { wakePieces: 384, sprayEveryMeters: 3 },
@@ -75,7 +79,7 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     hasGlassEffects: false,
     contrails: "low",
     missileSmoke: { missiles: 6, puffs: 3072, seconds: 20 },
-    flares: { flares: 80, puffs: 256 },
+    flares: { flares: 48, puffs: 512 },
     gun: "medium",
     damage: { points: 4, puffs: 100, flames: 9 },
     skimming: { wakePieces: 256, sprayEveryMeters: 6 },
@@ -92,7 +96,7 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     hasGlassEffects: false,
     contrails: null,
     missileSmoke: { missiles: 4, puffs: 2048, seconds: 8 },
-    flares: { flares: 40, puffs: 160 },
+    flares: { flares: 24, puffs: 512 },
     gun: "low",
     damage: { points: 4, puffs: 60, flames: 6 },
     skimming: { wakePieces: 160, sprayEveryMeters: 0 },

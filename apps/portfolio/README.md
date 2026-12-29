@@ -916,8 +916,9 @@ README has the protocol.
   (`fitHeadset`), and are hidden by the depth test itself (`testDepth`). One that is late with
   its frames has particles for smoke and blasts (`drawsSmoke`).
 - Flares and their smoke fall in the wake of the jet that lets them go, more so in a hard turn:
-  `Flares` tells aeronautic what the jet weighs and how wide it is. A headset that has no
-  time for the smoke has the flames alone.
+  `Flares` tells aeronautic what the jet weighs and how wide it is. Every device
+  has as many puffs behind each flare, or their smoke would be thin cords on a phone. A headset
+  that has no time for the smoke has the flames alone.
 - What a damaged jet gives off is in `outlets.ts`: dark smoke only from a fire, a faint haze
   from an engine that is failing, pale vapour from a leaking tank, and nothing from holes.
   Fire and smoke are aeronautic's (`JetDamage`) for the visitor's jet and the nearest: they
