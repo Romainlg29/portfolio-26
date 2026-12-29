@@ -14,5 +14,5 @@ const LOUDEST_PASCALS = 1200;
 const HEARS = 0.6;
 
 /** How loud it is, up to 1, and how hard it shakes what is there. */
-export const loudnessOf = ({ pascals }: Pick<Boom, "pascals">): number =>
+export const boomShareOf = ({ pascals }: Pick<Boom, "pascals">): number =>
   Math.min((pascals / LOUDEST_PASCALS) ** HEARS, 1);

@@ -16,6 +16,7 @@ import type {
   LivePage,
   ReadPage,
 } from "./liveBoard";
+import { readAccount } from "./pages/account";
 import { readCredits } from "./pages/credits";
 import { readDailyPage } from "./pages/daily";
 import { readDebrief } from "./pages/debrief";
@@ -41,6 +42,7 @@ const PAGES: Readonly<Record<BoardPage, ReadPage>> = {
   pilots: readPilots,
   keys: readKeys,
   setup: readSetup,
+  account: readAccount,
   credits: readCredits,
   pause: readPause,
 };
@@ -58,6 +60,7 @@ const TABLESS: ReadonlySet<BoardPage> = new Set([
   "rooms",
   "openRoom",
   "gallery",
+  "account",
   "credits",
 ]);
 

@@ -37,6 +37,7 @@ import { SeatHand } from "../seat/SeatHand";
 import { holdSeatKey, isSeatKey, pressSeatKey } from "../seat/seatKeys";
 import { Combat } from "./Combat";
 import { fallenOf } from "./fallenOf";
+import { hearLobby, isOfLobby } from "./hearLobby";
 import { RoomClock } from "./RoomClock";
 import {
   flownDay,
@@ -87,7 +88,7 @@ export class Dogfight {
   readonly school: School;
 
   protected readonly _input: PilotInput;
-  protected readonly _server: Line | null;
+  protected readonly _server: ServerLine | null;
   protected readonly _progress: Progress;
   protected readonly _settings: SettingsSync;
   protected readonly _training: TrainingLine;
@@ -199,6 +200,11 @@ export class Dogfight {
   /** Has the fight of the room begin, for whoever opened it. */
   beginRoom(): void {
     this._server?.send({ type: "beginRoom" });
+  }
+
+  /** Has the server look again who the pilot is, as after signing in. */
+  meetAgain(): void {
+    this._server?.renew();
   }
 
   /** Has another name drawn for the pilot. */
@@ -379,7 +385,7 @@ export class Dogfight {
     if (useDogfight.getState().stage !== "fight") return;
 
     combat.end(fallenOf(message).foe);
-    this.school.end();
+    this.school.end(message.ending);
     void this._progress.send();
     useDogfight.setState({
       isOut: false,
@@ -429,60 +435,3 @@ export class Dogfight {
     }
   }
 }
-
-/** Those of a fight, and of the notices. */
-const APART = ["matched", "view", "events", "ended", "subscribed"] as const;
-
-type LobbyMessage = Exclude<ServerMessage, { type: (typeof APART)[number] }>;
-
-const isOfLobby = (message: ServerMessage): message is LobbyMessage =>
-  !APART.some((type) => type === message.type);
-
-/** What the server says of the pilot and of who waits, and not of a fight. */
-const hearLobby = (message: LobbyMessage): void => {
-  const { pilot } = useDogfight.getState();
-
-  switch (message.type) {
-    case "welcome":
-      useDogfight.setState({ pilot: message.pilot });
-      break;
-    case "renamed":
-      if (pilot) {
-        useDogfight.setState({
-          pilot: { ...pilot, callsign: message.callsign },
-        });
-      }
-      break;
-    case "queued":
-      useDogfight.setState({ queue: message });
-      break;
-    case "hosting":
-      useDogfight.setState({ inviteCode: message.code });
-      break;
-    case "room":
-      useDogfight.setState({
-        room: message,
-        queue: null,
-        inviteCode: null,
-        refusal: null,
-      });
-      break;
-    case "rooms":
-      useDogfight.setState({ rooms: message.rooms, fights: message.fights });
-      break;
-    case "opponentAway":
-      useDogfight.setState({ isOpponentAway: message.isAway });
-      break;
-    case "refused":
-      useDogfight.setState({
-        refusal: message.reason,
-        queue: null,
-        inviteCode: null,
-        room: null,
-      });
-      break;
-    case "cancelled":
-    case "closing":
-      useDogfight.setState({ queue: null, inviteCode: null, room: null });
-  }
-};

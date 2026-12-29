@@ -3,14 +3,13 @@ import { createGain } from "@/sound/graph/nodes";
 import type { Combat } from "../combat/Combat";
 import { STEP_SECONDS } from "../flight/OwnJet";
 import { cautionsAboard } from "../hud/cautions";
-import type { Chime } from "../school/School";
 import type { FightEvent } from "../net/messages";
 import { roughnessOf } from "../scene/buffet";
 import { rainAt } from "../sky/airOf";
 import { Thunder } from "../sky/Thunder";
 import { Annunciator } from "./Annunciator";
 import { bearingOf } from "./bearingOf";
-import { type Boom, loudnessOf } from "./boom";
+import { type Boom, boomShareOf } from "./boom";
 import { Breathing } from "./Breathing";
 import { type Strike, STRIKES } from "./bursts";
 import { createNoise } from "./createNoise";
@@ -18,15 +17,17 @@ import { type Heard, heardOf, nearness } from "./heardOf";
 import { rumbleOf } from "./rumbleOf";
 import { playBurst } from "./playBurst";
 import { runningOf } from "./runningOf";
-import { ALERT_LEVEL, ALERTS, CHIME_LEVEL, CHIMES } from "./tones";
+import {
+  ALERT_LEVEL,
+  ALERTS,
+  CHIME_LEVEL,
+  CHIMES,
+  loudnessOf,
+  PASSED,
+} from "./tones";
 import { Voice } from "./Voice";
 import { volumeOf } from "./volumeOf";
 
-const VOLUME = 0.5;
-/** What is heard of it behind a dark visor. */
-const QUIET = 0.3;
-/** One part of the helmet has passed its test. */
-const PASSED = { hertz: 1560, seconds: 0.05, level: 0.16 } as const;
 /** How soon what is heard follows what is flown. */
 const GLIDE_SECONDS = 0.08;
 
@@ -104,7 +105,8 @@ const pointToMissile = ({ view, missiles, own }: Combat): boolean => {
  * tones that say what the eyes have no time for. All of it is made here.
  */
 export class CockpitSound {
-  protected readonly _context: AudioContext;
+  /** What anything else that is heard in the seat is played by */
+  readonly context: AudioContext;
   protected readonly _output: GainNode;
   protected readonly _noise: AudioBuffer;
   protected readonly _engine: Voice;
@@ -123,6 +125,8 @@ export class CockpitSound {
   protected readonly _breathing = new Breathing();
   protected readonly _annunciator = new Annunciator();
   protected readonly _thunder = new Thunder();
+  /** Whether somebody speaks, whom all else is to be quieter for */
+  isTalkedOver = false;
   protected _followedAt = 0;
   protected _struckAt = 0;
 
@@ -134,7 +138,7 @@ export class CockpitSound {
     const limiter = context.createDynamicsCompressor();
 
     output.connect(limiter).connect(context.destination);
-    this._context = context;
+    this.context = context;
     this._output = output;
     this._noise = loops.pink;
     this._engine = new Voice(context, loops.deep, output, {
@@ -193,13 +197,14 @@ export class CockpitSound {
     const speedShare = Math.min(own.velocity.length() / LOUDEST_SPEED, 1.4);
     const load = Math.max(own.loadFactor - 1, 0);
     const isLive = view?.phase === "live";
-    const now = this._context.currentTime;
+    const now = this.context.currentTime;
     const seconds = now - this._followedAt;
 
     this._followedAt = now;
+
     this._glide(
       this._output.gain,
-      isHeard ? VOLUME * (QUIET + (1 - QUIET) * light) : 0,
+      isHeard ? loudnessOf(light, this.isTalkedOver) : 0,
     );
     this._run(combat);
     this._glide(this._rumble.level.gain, rumbleOf(combat, speedShare));
@@ -224,7 +229,7 @@ export class CockpitSound {
   }
 
   /** Says how a lesson goes: the better, the higher it climbs. */
-  chime(chime: Chime): void {
+  chime(chime: keyof typeof CHIMES): void {
     const { hertz, seconds } = CHIMES[chime];
 
     for (const [index, tone] of hertz.entries()) {
@@ -259,7 +264,7 @@ export class CockpitSound {
       return;
     }
 
-    const now = this._context.currentTime;
+    const now = this.context.currentTime;
 
     if (event.weapon === "gun") {
       if (now - this._struckAt < SECONDS_BETWEEN_ROUNDS_HEARD) return;
@@ -273,7 +278,7 @@ export class CockpitSound {
 
   /** Makes the shock wave of another jet heard, from where that jet was. */
   boom(boom: Boom, combat: Combat): void {
-    const share = BOOM_ABOARD * loudnessOf(boom);
+    const share = BOOM_ABOARD * boomShareOf(boom);
 
     this._make(
       { name: "sonicBoom", share, isAboard: false },
@@ -282,7 +287,7 @@ export class CockpitSound {
   }
 
   dispose(): void {
-    void this._context.close();
+    void this.context.close();
   }
 
   protected _glide(
@@ -290,18 +295,18 @@ export class CockpitSound {
     value: number,
     seconds = GLIDE_SECONDS,
   ): void {
-    parameter.setTargetAtTime(value, this._context.currentTime, seconds);
+    parameter.setTargetAtTime(value, this.context.currentTime, seconds);
   }
 
   /** The gun's rate is a tone of its own, over its noise. */
   protected _chopGun(): void {
-    const chop = this._context.createOscillator();
-    const depth = createGain(this._context, 1.6);
+    const chop = this.context.createOscillator();
+    const depth = createGain(this.context, 1.6);
 
     chop.type = "sawtooth";
     chop.frequency.value = GUN_HERTZ;
     // Louder and softer with each round, but only while there is any
-    const rounds = createGain(this._context, 0.6);
+    const rounds = createGain(this.context, 0.6);
 
     this._gun.level.disconnect();
     this._gun.level.connect(rounds).connect(this._output);
@@ -418,7 +423,7 @@ export class CockpitSound {
   /** The seeker's tone, and the warnings over it. */
   protected _sing(combat: Combat, isLive: boolean): void {
     const { view, toFoe } = combat;
-    const now = this._context.currentTime;
+    const now = this.context.currentTime;
     const lock = isLive ? view!.you.lock : 0;
     const isLocked = lock >= 1;
     const isMissileComing = pointToMissile(combat);
@@ -462,12 +467,12 @@ export class CockpitSound {
     const { bursts, ring }: Strike = STRIKES[name];
 
     for (const burst of bursts) {
-      playBurst(this._context, burst, {
+      playBurst(this.context, burst, {
         noise: this._noise,
         output: this._output,
         side,
         share,
-        start: this._context.currentTime,
+        start: this.context.currentTime,
       });
     }
     if (!ring) return;
@@ -481,7 +486,7 @@ export class CockpitSound {
     { seconds, level }: { seconds: number; level: number },
     afterSeconds = 0,
   ): void {
-    const { _context: context } = this;
+    const { context } = this;
     const start = context.currentTime + afterSeconds;
     const source = context.createOscillator();
     const gain = createGain(context, 0);

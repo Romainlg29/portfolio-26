@@ -1,13 +1,14 @@
-import { isLesson } from "@/deck/lessons";
+import { chapterWith, isLesson, lessonAfter } from "@/deck/lessons";
 import { keepDaily } from "@/deck/useDaily";
-import { keepRecord, readRank } from "@/deck/useRecords";
+import { isOpen, keepRecord, readRank } from "@/deck/useRecords";
 import type { Combat } from "../combat/Combat";
 import { isBotFight, useDogfight } from "../combat/useDogfight";
 import type { Rules } from "../flight/Rules";
-import type { LessonProgress } from "../net/messages";
+import type { Ended, LessonProgress } from "../net/messages";
 import { Coach } from "./coach/Coach";
 import { Ghost } from "./ghosts/Ghost";
 import { Instructor } from "./instructor/Instructor";
+import { Lecture, type Outcome } from "./Lecture";
 import { type Flown, LessonRun } from "./LessonRun";
 import { Moment } from "./Moment";
 import { useAids } from "./useAids";
@@ -29,6 +30,8 @@ export class School {
   readonly instructor: Instructor;
   /** Who has a word to say in a fight against a bot */
   readonly coach = new Coach();
+  /** What is said aloud of it */
+  readonly lecture = new Lecture();
 
   protected readonly _combat: Combat;
   protected readonly _groundHeight: (x: number, z: number) => number;
@@ -64,14 +67,20 @@ export class School {
       flown === null
         ? null
         : new LessonRun(flown, {
-            onMove: () => this._ring("move"),
+            onMove: () => {
+              this._ring("move");
+              this.lecture.move();
+            },
+            onSpoilt: () => this.lecture.spoil(),
             onGoal: ({ grade, seconds }) => {
+              this.lecture.grade(grade);
               this.ghost.finish(this.run!.marks.length - 1, seconds);
               this._ring(grade === "PERFECT" ? "perfect" : "goal");
             },
             onPass: () => this._ring("pass"),
           });
     this.ghost.begin(this.run);
+    this.lecture.begin(this.run);
     if (isShown) this.show();
   }
 
@@ -99,11 +108,12 @@ export class School {
     moment.read(combat, this._groundHeight);
     this.ghost.advance(moment, combat.own.attitude);
     run.advance(seconds);
+    this.lecture.advance(this.instructor.isFlying);
     if (run.isOver) this._leave();
   }
 
   /** The flight has ended, by whatever end. */
-  end(): void {
+  end(ending?: Ended["ending"]): void {
     const { run } = this;
 
     this.coach.reset();
@@ -113,13 +123,16 @@ export class School {
     this.instructor.give();
     this.ghost.begin(null);
 
-    if (run.day === null) this._keepLesson(run);
-    else this._keepDay(run, run.day);
+    const kept =
+      run.day === null ? this._keepLesson(run) : this._keepDay(run, run.day);
+
+    this.lecture.end({ isPassed: run.isPassed, ending, ...kept });
   }
 
   dispose(): void {
     this.instructor.give();
     this._listeners.clear();
+    this.lecture.dispose();
   }
 
   /** @hot */
@@ -132,32 +145,44 @@ export class School {
       return;
     }
 
+    const before = coach.tip;
+
     moment.read(this._combat, this._groundHeight);
     coach.advance(moment, seconds);
+    if (coach.tip && coach.tip !== before) this.lecture.tip(coach.tip.line);
   }
 
-  protected _keepDay({ isPassed, allSeconds }: LessonRun, day: number): void {
+  protected _keepDay(
+    { isPassed, allSeconds }: LessonRun,
+    day: number,
+  ): Pick<Outcome, "isBest"> {
+    const isBest = isPassed && keepDaily(day, allSeconds);
+
     useSchool.setState({
-      day: {
-        day,
-        isPassed,
-        seconds: allSeconds,
-        isBest: isPassed && keepDaily(day, allSeconds),
-        standing: null,
-      },
+      day: { day, isPassed, seconds: allSeconds, isBest, standing: null },
     });
+
+    return { isBest };
   }
 
-  protected _keepLesson(run: LessonRun): void {
+  protected _keepLesson(
+    run: LessonRun,
+  ): Pick<Outcome, "isBest" | "opensChapter" | "promotion"> {
     const { id: lesson, isPassed, isAssisted, points, marks } = run;
 
-    if (!isLesson(lesson)) return;
+    if (!isLesson(lesson)) return { isBest: false };
+
+    const next = lessonAfter(lesson);
+    const isNextOpen = (): boolean =>
+      next !== null && isOpen(chapterWith(next));
+    const wasNextOpen = isNextOpen();
 
     const counts = isPassed && !isAssisted;
     const stars = counts ? run.stars : 0;
     const before = readRank();
     const isBest = counts && keepRecord(lesson, { points, stars });
     const after = readRank();
+    const promotion = after.name === before.name ? null : after;
 
     useSchool.setState({
       result: {
@@ -168,10 +193,16 @@ export class School {
         stars,
         marks,
         isBest,
-        promotion: after.name === before.name ? null : after,
+        promotion,
         server: null,
       },
     });
+
+    return {
+      isBest,
+      opensChapter: isNextOpen() && !wasNextOpen,
+      promotion: promotion?.id ?? null,
+    };
   }
 
   protected _ring(chime: Chime): void {

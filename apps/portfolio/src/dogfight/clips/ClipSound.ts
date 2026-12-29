@@ -3,7 +3,7 @@ import { jetOf, type ShownJet } from "../combat/ShownFight";
 import type { Wreck } from "../combat/wreckOf";
 import type { FightEvent, Side } from "../net/messages";
 import type { FlightReplay } from "../replay/FlightReplay";
-import { type Boom, loudnessOf } from "../sound/boom";
+import { type Boom, boomShareOf } from "../sound/boom";
 import { nearness, type SoundName } from "../sound/heardOf";
 
 /** Where a sound of the picture is half as loud. The camera is never far. */
@@ -99,7 +99,7 @@ export class ClipSound {
 
   /** The shock wave of a jet goes by the camera. */
   boom(at: number, boom: Boom): void {
-    this.cues.push({ name: "sonicBoom", at, share: loudnessOf(boom) });
+    this.cues.push({ name: "sonicBoom", at, share: boomShareOf(boom) });
   }
 
   /** A jet is lost. */

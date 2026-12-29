@@ -11,6 +11,10 @@ const withCodes = z.object({ recoveryCodes: z.array(z.string()) });
 const showCodes = (answer: unknown): void =>
   useAccount.setState({ codes: z.parse(withCodes, answer).recoveryCodes });
 
+/** The owner has them, and nobody sees them again. */
+export const keepCodes = (): void =>
+  useAccount.setState({ codes: null, word: null });
+
 export const createAccount = (username: string): void =>
   void attempt(async () => {
     const answer = await makePasskey(nameOfDevice(), {

@@ -39,7 +39,7 @@ repository's Actions.
 | `src/camera`   | The stations, and the flights between them                          |
 | `src/stage`    | What happens to the visitor: climbing in, the ejection, the tremor  |
 | `src/headset`  | The hangar in a headset, which only a headset fetches               |
-| `src/sound`    | What is heard, made in the page: no file of it is downloaded        |
+| `src/sound`    | What is heard, made in the page: only voices are files              |
 | `src/dogfight` | The hidden fight, a page of its own at `/dogfight`                  |
 | `src/router`   | An address for each station and each page                           |
 | `src/content`  | What the site says                                                  |
@@ -458,7 +458,7 @@ taken on and off again is `WornSession`, for the hangar and the fight alike: eac
 
 ## Sound
 
-All of it is synthesis: noises, tones and short sounds computed when they are
+All of it is synthesis, but for the voices of the dogfight: noises, tones and short sounds computed when they are
 first wanted (`synthesis`), and nodes of the Web Audio API that filter and place
 them (`graph`). It is a chunk of its own, some 8 kB, fetched at the visitor's
 first press while the sound is on, as browsers let nothing sound before one.
@@ -637,6 +637,7 @@ README has the protocol.
 | `hud`     | The helmet's display, its cautions, and what the load does to the eyes      |
 | `school`  | The lessons: what is said in them, how they go, and what the server says    |
 | `sound`   | The engines, the air, the gun and the tones                                 |
+| `voices`  | What the plane and the instructor say aloud, and when                       |
 | `board`   | The menu, as the cockpit's wide screen shows it                             |
 | `haptics` | What a phone's vibration tells the hand, and when                           |
 | `menu`    | What is still laid over the picture: a caption, a replay's keys, touch keys |
@@ -727,6 +728,20 @@ README has the protocol.
   hangar, from `stores.glb`. `storeShapes.ts` joins each into one draw, with its colours in
   its points and without the grain of its paint, so that one shader is enough for all.
 - Sounds outside come from their side of the pilot's head (`bearingOf`).
+- The plane and the instructor speak (`CockpitVoices`). Each line is a recording,
+  `public/voices/<voice>/<line>.webm`, numbered as in `tools/voices/lines.json`, which holds
+  their words. `Clips` fetches those that the flight may need as it begins, and a line
+  that is not there is left out. All that is said is on the display too.
+  - `PlaneCalls` finds what the plane has to say in the fight: a danger is said at once and
+    again while it lasts, a light of the caution panel once. Such a call is dropped when it
+    has waited for three seconds.
+  - `Lecture` (`school`) finds the instructor's words in how a lesson goes. Each move of a
+    lesson, and each tip of the coach, carries the number of its `line`. New words need a
+    new line there and in the list, and a recording in each voice: a test looks for them.
+  - A `Speaker` says one line after the other, and breaks off for something newer. The
+    instructor is quieter while the plane speaks, and begins nothing new until it is done.
+    The sounds of the seat are quieter under both.
+  - Whose voices they are is chosen under Setup, and kept with the account (`useAids`).
 - The land is all of Corsica, and jets meet over the Gulf of Porto. Its heights come inside `rules.wasm`,
   so that what is drawn is what one flies into: `Rules.readGround` for all of it,
   and `Rules.groundHeight` for a place. `tools/ground` makes them and the tiles,
@@ -1262,10 +1277,17 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 
 `/account/` (`src/account`) is a page of its own: creating an account, signing in with a passkey,
 passkeys, recovery codes, the username, a copy of all that is kept, and deleting it. The server's half
-is in `crates/README.md`, "Accounts". The dogfight shows the way there under Setup, once the server
-says that it has accounts.
+is in `crates/README.md`, "Accounts".
 
-- **Nothing else runs there.** `vite/policy.ts` writes a content security policy into the page, by which
+The same is on the cockpit's screen (`board/pages/account.ts`), under Setup, once the server says that it
+has accounts. Both read `useAccount` and do the same `deeds`, so what is said and done is written once.
+What is typed there is in `accountFields.ts`. Signing in or out opens the line to the server anew
+(`meetAgain`), which then says who the pilot is.
+
+- **The page is the fallback**: "Web page" leads to it, and only it removes a passkey, hands out the data
+  and deletes the account. It also works where no jet can be drawn.
+- **In a headset** there is only "Show a code", or signing out, as a browser shows no passkey there.
+- **Nothing else runs on the page.** `vite/policy.ts` writes a content security policy into the page, by which
   it loads the site's own files and asks the combat server, and nobody else. It has no analytics, and
   nginx lets no page show it in a frame.
 - **What could take the account away** is asked for once more with a passkey (`surely` in `deeds.ts`),

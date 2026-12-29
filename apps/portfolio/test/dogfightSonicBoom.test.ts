@@ -4,7 +4,7 @@ import { ShownJet } from "@/dogfight/combat/ShownFight";
 import type { InFull, Theatre } from "@/dogfight/replay/Theatre";
 import { BoomEar } from "@/dogfight/scene/BoomEar";
 import { SonicBooms } from "@/dogfight/scene/SonicBooms";
-import { type Boom, loudnessOf } from "@/dogfight/sound/boom";
+import { type Boom, boomShareOf } from "@/dogfight/sound/boom";
 
 const FRAME = 1 / 60;
 const METERS_UP = 1000;
@@ -77,8 +77,8 @@ describe("a jet faster than sound", () => {
     const [far] = passBy({ aside: 1500 }) as [Heard];
 
     expect(far.seconds).toBeGreaterThan(near.seconds + 1);
-    expect(loudnessOf(far.boom)).toBeLessThan(loudnessOf(near.boom) / 2);
-    expect(loudnessOf(near.boom)).toBeLessThanOrEqual(1);
+    expect(boomShareOf(far.boom)).toBeLessThan(boomShareOf(near.boom) / 2);
+    expect(boomShareOf(near.boom)).toBeLessThanOrEqual(1);
   });
 
   it("is not heard by who flies along with it", () => {

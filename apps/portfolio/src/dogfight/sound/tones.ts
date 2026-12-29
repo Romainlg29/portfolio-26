@@ -20,3 +20,19 @@ export const CHIMES: Readonly<
   pass: { hertz: [440, 554, 659, 880, 1109, 1319], seconds: 0.16 },
 };
 export const CHIME_LEVEL = 0.2;
+
+/** One part of the helmet has passed its test. */
+export const PASSED = { hertz: 1560, seconds: 0.05, level: 0.16 } as const;
+
+const VOLUME = 0.5;
+/** What is left of it while somebody speaks. */
+const UNDER_WORDS = 0.55;
+/** What is heard of it behind a dark visor. */
+const QUIET = 0.3;
+
+/**
+ * How loud the seat is.
+ * @param light How much the visor lets through
+ */
+export const loudnessOf = (light: number, isTalkedOver: boolean): number =>
+  VOLUME * (isTalkedOver ? UNDER_WORDS : 1) * (QUIET + (1 - QUIET) * light);

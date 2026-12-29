@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
+import { useAccount } from "@/account/useAccount";
 import type { Board } from "@/deck/board";
 import { useDaily } from "@/deck/useDaily";
 import { useLook } from "@/deck/useLook";
@@ -70,6 +71,7 @@ const useFirstPage = (): void => {
 /** Draws the component again when anything changes that the menu tells of. */
 const useAllItTells = (): void => {
   useBoard();
+  useAccount();
   useSharing();
   useDogfight();
   useEmbed();

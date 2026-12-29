@@ -1,7 +1,7 @@
 import { CameraShake } from "@aeronautic/core";
 import { type PerspectiveCamera, Vector3 } from "three";
 import type { InFull, Theatre } from "../replay/Theatre";
-import { type Boom, loudnessOf } from "../sound/boom";
+import { type Boom, boomShareOf } from "../sound/boom";
 import { BoomEar } from "./BoomEar";
 
 /** How hard the loudest one throws what films it. */
@@ -78,7 +78,7 @@ export class SonicBooms {
   }
 
   protected _clap(boom: Boom): void {
-    const speed = JOLT_METERS_PER_SECOND * loudnessOf(boom);
+    const speed = JOLT_METERS_PER_SECOND * boomShareOf(boom);
 
     this._shake.jolt(
       [speed * ASIDE * (Math.random() < 0.5 ? -1 : 1), speed, 0],
