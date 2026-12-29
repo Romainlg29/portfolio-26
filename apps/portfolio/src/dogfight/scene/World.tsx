@@ -162,7 +162,6 @@ export const World: FC<WorldProps> = ({
       <primitive object={clouds.sky.object} />
       <primitive object={ground} />
       <primitive object={sea} />
-      <primitive object={clouds.puffs} />
       <primitive object={clouds.worn} />
       <primitive object={skies} />
       <primitive object={wisps} />

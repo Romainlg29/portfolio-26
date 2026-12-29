@@ -756,11 +756,13 @@ README has the protocol.
 - A headset draws two pictures at once, and has no time for the clouds twice.
   `WornClouds` has the same ones drawn once, from between the eyes, and each eye
   looks them up by the way it looks. They are far enough for both to see the same.
-  earthkit also tells how far off each cloud is, so a nearer mountain hides it.
+  earthkit also tells how far off each cloud is, so a nearer mountain hides it. The clouds' picture and the helmet's
+  display take turns (`turns.ts`): one is drawn in one frame, and the other in the next. Both hang in the world, so no head
+  that turns sees it.
 - `Savings` has a headset draw less, one thing after the other, and only once its
-  frames come late: coarser edges of the picture, a coarser picture of the clouds, a
-  coarser land (`wornDetail`). Smoke in puffs and the buildings go near the end, and last of all the
-  clouds become the simple ones of `scene/Clouds.ts`.
+  frames come late: coarser edges of the picture, a coarser picture of the clouds, simple smoke, no buildings, and
+  last of all a coarser land (`wornDetail`). If all of that is no help, the frames are late for something else, and all of it
+  is given back. How far it came is counted with the frames (`saved`).
 - Where a device is too slow for clouds with a volume, earthkit gives that up and
   draws a flat layer. `CloudSky` then asks for fewer and thinner ones, which would
   otherwise be a white sheet over the land.

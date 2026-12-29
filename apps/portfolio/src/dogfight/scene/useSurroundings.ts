@@ -2,32 +2,29 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useMemo, useRef } from "react";
 import { type PerspectiveCamera, type Scene, Vector3 } from "three";
 import type { WebGPURenderer } from "three/webgpu";
-import { type QualityTier, useQuality } from "@/quality";
+import { useQuality } from "@/quality";
 import { recordPasses } from "@/scene/rehearse";
 import { useInstance } from "@aeronautic/core/react";
 import { CloudView } from "../clouds/cloudView";
 import { nothingSolid } from "../clouds/solidScene";
 import { type CloudMoment, WornClouds } from "../clouds/WornClouds";
 import type { Rules } from "../flight/Rules";
-import { isStormy } from "../sky/airOf";
 import { Skies } from "../sky/Skies";
 import type { Theatre } from "../replay/Theatre";
 import { isNightShown, isThermalShown } from "../replay/shownViews";
 import type { Ground } from "../ground";
 import { isInVr, useVr } from "../vr/useVr";
+import { isTurnOfClouds } from "../vr/turns";
 import { wornDetail } from "../vr/wornDetail";
-import { amountsOf } from "./amounts";
-import { Clouds } from "./Clouds";
 import type { Sea } from "./Sea";
 import { showSight } from "./sight";
 import { SkyDome } from "./SkyDome";
 import { useSurface } from "./useSurface";
 
-/** earthkit's clouds, and the simple ones for a headset that has no time for those. */
+/** earthkit's clouds, on the page and in a headset. */
 export type CloudsOfBothKinds = {
-  puffs: Clouds;
   sky: CloudView;
-  /** The same in a headset, for as long as its frames come in time */
+  /** The same in a headset */
   worn: WornClouds;
   /** Lets frames be drawn from now on */
   beginDrawing: () => void;
@@ -43,7 +40,7 @@ const prepareDrawing = (
   void recordPasses(renderer, () => sky.render(renderer, scene, camera));
 
 /**
- * Makes both kinds of clouds, and takes the drawing of the frame from React
+ * Makes the clouds, and takes the drawing of the frame from React
  * Three Fiber. A headset draws two pictures at once, and has its clouds drawn
  * before that: see `WornClouds`.
  *
@@ -51,14 +48,9 @@ const prepareDrawing = (
  * and so does all else that the graphics card is asked for: also the hangar
  * that this page may be made behind.
  */
-const useClouds = (
-  tier: QualityTier,
-  antialias: boolean,
-): CloudsOfBothKinds => {
-  const { clouds: count } = amountsOf(tier);
+const useClouds = (antialias: boolean): CloudsOfBothKinds => {
   const scene = useThree((state) => state.scene);
   const renderer = useThree((state) => state.renderer);
-  const puffs = useInstance(() => new Clouds(count), [count]);
   const sky = useInstance(() => new CloudView(antialias ? 4 : 0), [antialias]);
   const worn = useInstance(() => new WornClouds(), []);
 
@@ -84,8 +76,8 @@ const useClouds = (
 
   // The same for as long as they are, for what is to begin only once
   return useMemo(
-    () => ({ puffs, sky, worn, beginDrawing }),
-    [puffs, sky, worn, beginDrawing],
+    () => ({ sky, worn, beginDrawing }),
+    [sky, worn, beginDrawing],
   );
 };
 
@@ -105,6 +97,7 @@ const moment: CloudMoment = {
   sky: "day",
   seconds: 0,
   pixels: 0,
+  isDue: true,
 };
 
 /**
@@ -119,7 +112,6 @@ export const followSurroundings = (
 ): void => {
   const { position: eye } = theatre.shown.own;
   const isWorn = isInVr();
-  const { hasVolume } = wornDetail;
 
   clouds.sky.showSky(theatre.sky);
   skies.follow(theatre, seconds);
@@ -129,15 +121,14 @@ export const followSurroundings = (
   if (isWorn) ground.fit(wornDetail);
   ground.follow(eye, camera, renderer);
   sea.follow(eye, seconds, camera, renderer);
-  // Under a storm there are no small ones
-  clouds.puffs.visible = isWorn && !hasVolume && !isStormy(theatre.sky);
-  if (clouds.puffs.visible) clouds.puffs.follow(eye, seconds);
   if (!isWorn) clouds.sky.follow(eye, seconds, camera, renderer);
-  if (isWorn && hasVolume) {
+  if (isWorn) {
     moment.eye = eye;
     moment.sky = theatre.sky;
     moment.seconds = seconds;
     moment.pixels = wornDetail.cloudPixels;
+    // On a screen the view may be another from one frame to the next
+    moment.isDue = isTurnOfClouds() || useVr.getState().cinema?.isOn === true;
     clouds.worn.draw(renderer, camera, moment);
   } else clouds.worn.visible = false;
 };
@@ -147,7 +138,7 @@ export const useSurroundings = (rules: Rules): Surroundings => {
   const { tier, antialias } = useQuality();
   const dome = useInstance(() => new SkyDome(), []);
   const { ground, sea } = useSurface(rules, tier);
-  const clouds = useClouds(tier, antialias);
+  const clouds = useClouds(antialias);
   const scene = useThree((state) => state.scene);
   const renderer = useThree((state) => state.renderer) as WebGPURenderer;
   const skies = useInstance(

@@ -32,6 +32,7 @@ const SMOOTHS_SECONDS = 0.5;
 /** How long the mark of a new target takes to close in on its jet. */
 const MARKS_SECONDS = 0.7;
 
+const always = (): boolean => true;
 const nose = new Vector3();
 
 /**
@@ -49,6 +50,9 @@ export class HeadUpDisplay {
   protected readonly _holdSign = new HoldSign();
   protected _scope: Scope | null = null;
   protected _worn: Scope | null = null;
+  protected _isDue: () => boolean = always;
+  /** What went by since a visor was painted last */
+  protected _unpaintedSeconds = 0;
   /** The corners of each screen of the cockpit, in the jet's frame */
   protected _screens: readonly (readonly Vector3[])[] = [];
   protected _isAside = false;
@@ -99,12 +103,27 @@ export class HeadUpDisplay {
     return this._strain.loss;
   }
 
-  /** Draws on a visor in the scene in place of the page's canvas, or no more. */
-  wear(visor: Visor | null): void {
+  /**
+   * Draws on a visor in the scene in place of the page's canvas, or no more.
+   * @param isDue Whether to draw in this frame
+   */
+  wear(visor: Visor | null, isDue = always): void {
+    this._isDue = isDue;
     this._worn = visor ? new Scope(visor.context, visor) : null;
   }
 
+  /** @hot */
   draw(camera: PerspectiveCamera, seconds: number): void {
+    this._unpaintedSeconds += seconds;
+    if (!this._isDue()) return;
+
+    const passed = this._unpaintedSeconds;
+
+    this._unpaintedSeconds = 0;
+    this._draw(camera, passed);
+  }
+
+  protected _draw(camera: PerspectiveCamera, seconds: number): void {
     const { _combat: combat, _strain: strain } = this;
     const { own, view } = combat;
     const scope = this._worn ?? this._scope;
