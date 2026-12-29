@@ -452,7 +452,7 @@ export class Combat {
     jet.isBayOpen = view?.you.isBayOpen ?? false;
     jet.isFiring = this.isGunFiring;
     jet.loadFactor = own.loadFactor;
-    jet.push(own.throttle, own.systems.engines);
+    jet.spool(own.throttle, own.systems.engines);
     jet.surfaces.copy(own.surfaces);
     if (!view) return;
 

@@ -119,7 +119,9 @@ const throwEngine =
 /** Puts back whatever a start needs, and lights what stands still. */
 const relightBoth = (seat: FlyingSeat): void => {
   const engines = useEngines.getState();
-  const isRunning = Object.values(engines.phases).every(isTurning);
+  const isRunning = Object.values(engines.phases).every((phase) =>
+    isTurning(phase),
+  );
 
   if (isRunning) {
     say("Engine start: both engines run");

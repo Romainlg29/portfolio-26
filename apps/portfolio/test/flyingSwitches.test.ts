@@ -142,7 +142,9 @@ describe("the switches of a jet that flies", () => {
     expect(combat.own.systems.engines).toEqual([1, 1]);
     expect(isOn("ignition")).toBe(true);
   });
+});
 
+describe("the current of a jet that flies", () => {
   it("goes dark without generators and battery, and its trigger is dead", () => {
     press("first-generator");
     press("second-generator");
@@ -164,7 +166,9 @@ describe("the switches of a jet that flies", () => {
     expect(combat.input.isSafe).toBe(false);
     expect(combat.view?.sensors.radar.mode).not.toBe("off");
   });
+});
 
+describe("what a flying jet lowers and lets go of", () => {
   it("lowers the gear by its lever, which brakes and shows", () => {
     const lever = controlNamed("gear");
     const limits = { min: -30, max: 30 };
@@ -210,7 +214,9 @@ describe("the switches of a jet that flies", () => {
     press("engine-guard");
     expect(isOn("engine-master")).toBe(true);
   });
+});
 
+describe("the hands on a flying jet", () => {
   it("holds heading and height until the stick is moved", () => {
     hands.roll = 0.5;
     fly(0.6);
@@ -252,7 +258,9 @@ describe("the switches of a jet that flies", () => {
     fly(1);
     expect(combat.input.controls.yaw).toBe(0);
   });
+});
 
+describe("the air of who flies", () => {
   it("takes the oxygen off by any of what gives it", () => {
     for (const id of ["oxygen", "oxygen-supply"] as const) {
       press(id);
@@ -275,7 +283,9 @@ describe("the switches of a jet that flies", () => {
     fly(60);
     expect(words()).toEqual([]);
   });
+});
 
+describe("any control in flight", () => {
   it("says why it refuses, and puts back what it cannot do", () => {
     for (const id of ["external-power", "canopy"] as const) {
       press(id);
