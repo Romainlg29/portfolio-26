@@ -496,20 +496,20 @@ are none, and every address below answers `noAccounts`.
 - **Deleting** takes the pilot, the rating, notices and training flights along. Flights with others
   stay, by "Deleted pilot". The same happens to an account after three years without a visit.
 
-| `POST /v1/account…`                                 | What for                                                       |
-| --------------------------------------------------- | -------------------------------------------------------------- |
-| `GET /v1/account`                                   | Who is signed in, and with which passkeys                      |
-| `/create/begin` `{ username }`, `/create/finish`    | Makes one. Tells the recovery codes, once                      |
-| `/sign-in/begin`, `/sign-in/finish`                 | The passkey says whose it is                                   |
-| `/recover/begin` `{ code }`, `/recover/finish`      | A new passkey for a code                                       |
-| `/confirm/begin`, `/confirm/finish`                 | Shows that it is still the owner                               |
-| 🔑 `/passkeys/begin`, `/passkeys/finish`            | Another passkey, ten at most                                   |
-| 🔑 `/passkeys/{id}/remove`                          | Also signs out everybody else. The last one stays              |
-| 🔑 `/recovery-codes`                                | New ones in place of all before                                |
-| 🔑 `/username` `{ username }`                       | Another one, also in flights that are over. Not during a fight |
-| 🔑 `/export`                                        | All that is kept, as JSON                                      |
-| 🔑 `/delete`                                        | For good. Not during a fight                                   |
-| `/sign-out`, `/sign-out-everywhere`                 |                                                                |
+| `POST /v1/account…`                              | What for                                                       |
+| ------------------------------------------------ | -------------------------------------------------------------- |
+| `GET /v1/account`                                | Who is signed in, and with which passkeys                      |
+| `/create/begin` `{ username }`, `/create/finish` | Makes one. Tells the recovery codes, once                      |
+| `/sign-in/begin`, `/sign-in/finish`              | The passkey says whose it is                                   |
+| `/recover/begin` `{ code }`, `/recover/finish`   | A new passkey for a code                                       |
+| `/confirm/begin`, `/confirm/finish`              | Shows that it is still the owner                               |
+| 🔑 `/passkeys/begin`, `/passkeys/finish`         | Another passkey, ten at most                                   |
+| 🔑 `/passkeys/{id}/remove`                       | Also signs out everybody else. The last one stays              |
+| 🔑 `/recovery-codes`                             | New ones in place of all before                                |
+| 🔑 `/username` `{ username }`                    | Another one, also in flights that are over. Not during a fight |
+| 🔑 `/export`                                     | All that is kept, as JSON                                      |
+| 🔑 `/delete`                                     | For good. Not during a fight                                   |
+| `/sign-out`, `/sign-out-everywhere`              |                                                                |
 
 A `begin` answers `{ ticket, publicKey }`, for `navigator.credentials`. Its `finish` takes
 `{ ticket, credential }`, and a `name` for a new passkey. Whatever is refused says why, as `reason`.
@@ -647,13 +647,13 @@ change from both, as GitHub lists only the first of them. The page is then on th
 and the server on the last ones. Merge what is in `crates` on its own, and afterwards see
 that `matched` has the `arenaMeters` of `battle.rs`.
 
-| Setting             | What it is for                                                        |
-| ------------------- | --------------------------------------------------------------------- |
-| `ALLOWED_ORIGINS`   | The sites whose pages may connect, with commas between them           |
-| `PORT`              | 8080 in the container, 8788 without one                               |
-| `ARMS`, `ARMS_FILE` | Other guns and missiles, as above. Neither has to be there            |
-| `ACCOUNTS_DOMAIN`   | Turns accounts on. Passkeys are bound to this domain for good         |
-| `PILOT_FILE`        | Another model for the AI bot than the one built in                    |
+| Setting             | What it is for                                                           |
+| ------------------- | ------------------------------------------------------------------------ |
+| `ALLOWED_ORIGINS`   | The sites whose pages may connect, with commas between them              |
+| `PORT`              | 8080 in the container, 8788 without one                                  |
+| `ARMS`, `ARMS_FILE` | Other guns and missiles, as above. Neither has to be there               |
+| `ACCOUNTS_DOMAIN`   | Turns accounts on. Passkeys are bound to this domain for good            |
+| `PILOT_FILE`        | Another model for the AI bot than the one built in                       |
 | `DATA_DIR`          | Where `portfolio.db` and the recordings are. Losing it loses all of them |
 
 Once a day the server writes `copies/portfolio.db` in `DATA_DIR`, whole and as of then. That is the
