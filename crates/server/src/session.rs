@@ -1,4 +1,5 @@
 //! One pilot's socket, from the first hello to the last word.
+use crate::accounts::{self, session_of};
 use crate::arena::{Act, Directive, Line, Seat};
 use crate::guard::Pass;
 use crate::lobby::Lobby;
@@ -40,7 +41,7 @@ pub async fn connect(State(lobby): State<Lobby>, headers: HeaderMap, upgrade: We
         .read_buffer_size(BUFFER)
         .write_buffer_size(0)
         .max_write_buffer_size(16 * BUFFER)
-        .on_upgrade(move |socket| serve(socket, lobby, pass))
+        .on_upgrade(move |socket| serve(socket, lobby, pass, headers))
 }
 
 /// False once there is nobody to hear it.
@@ -68,8 +69,8 @@ async fn hear(socket: &mut WebSocket, late: Instant) -> Heard {
     }
 }
 
-async fn serve(mut socket: WebSocket, lobby: Lobby, pass: Pass) {
-    let (pilot, token) = match greet(&mut socket, &lobby, &pass).await {
+async fn serve(mut socket: WebSocket, lobby: Lobby, pass: Pass, headers: HeaderMap) {
+    let (pilot, token) = match greet(&mut socket, &lobby, &pass, &headers).await {
         Ok(Some(known)) => known,
         Ok(None) => return,
         Err(reason) => {
@@ -99,6 +100,7 @@ async fn greet(
     socket: &mut WebSocket,
     lobby: &Lobby,
     pass: &Pass,
+    headers: &HeaderMap,
 ) -> Result<Option<(Pilot, Option<String>)>, Refusal> {
     let text = match hear(socket, Instant::now() + SILENCE).await {
         Heard::Text(text) => text,
@@ -108,6 +110,13 @@ async fn greet(
     let Ok(FromPilot::Hello { token }) = serde_json::from_str(&text) else {
         return Err(Refusal::Unclear);
     };
+
+    // Whoever is signed in is that pilot, whatever the browser was before
+    if let Some(session) = signed_in(lobby, headers).await.map_err(unavailable)?
+        && let Some(pilot) = lobby.records().find(session.pilot).await.map_err(unavailable)?
+    {
+        return Ok(Some((pilot, None)));
+    }
 
     if let Some(token) = token.filter(|token| token.len() <= LONGEST_TOKEN)
         && let Some(pilot) = lobby.records().recognize(&token).await.map_err(unavailable)?
@@ -122,6 +131,13 @@ async fn greet(
     let (pilot, token) = lobby.records().enlist().await.map_err(unavailable)?;
 
     Ok(Some((pilot, Some(token))))
+}
+
+async fn signed_in(lobby: &Lobby, headers: &HeaderMap) -> Result<Option<accounts::Session>, RecordsError> {
+    match lobby.accounts() {
+        Some(_) => session_of(lobby.records(), headers).await,
+        None => Ok(None),
+    }
 }
 
 fn unavailable(error: RecordsError) -> Refusal {

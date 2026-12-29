@@ -1,4 +1,5 @@
 //! Who is here, who waits, and who fights whom.
+use crate::accounts::Accounts;
 use crate::arena::{Arena, Contender, Directive, FightId, Line, MOST_WATCHERS, Seat, Stand};
 use crate::guard::Guard;
 use crate::news::News;
@@ -69,6 +70,8 @@ struct Inner {
     records: Records,
     guard: Guard,
     notices: Notices,
+    /// None for a server without any
+    accounts: Option<Arc<Accounts>>,
     /// Those of every fight
     arms: Arms,
     /// What the trained bot flies by. Without one it flies as an ace does
@@ -177,6 +180,7 @@ impl Lobby {
             records,
             guard,
             notices,
+            accounts: None,
             arms: Arms::default(),
             pilot: crate::pilot::built_in(),
             gunfighter: crate::pilot::built_in_guns(),
@@ -197,6 +201,33 @@ impl Lobby {
         Arc::get_mut(&mut self.0).expect("the lobby is already shared").pilot = Some(pilot);
 
         self
+    }
+
+    /// With accounts, for a server that has any.
+    pub fn with_accounts(mut self, accounts: Accounts) -> Self {
+        Arc::get_mut(&mut self.0).expect("the lobby is already shared").accounts = Some(Arc::new(accounts));
+
+        self
+    }
+
+    pub fn accounts(&self) -> Option<Arc<Accounts>> {
+        self.0.accounts.clone()
+    }
+
+    /// Whether the pilot is in a fight with others.
+    pub fn is_fighting(&self, pilot: PilotId) -> bool {
+        self.hall().is_bound(pilot)
+    }
+
+    /// Hangs up on a pilot who is signed out everywhere, or is no more.
+    pub fn dismiss(&self, pilot: PilotId) {
+        let mut hall = self.hall();
+        hall.stop_waiting(pilot);
+        hall.stop_watching(pilot);
+
+        if let Some(line) = hall.lines.get(&pilot) {
+            line.direct(Directive::Close(ToPilot::Refused { reason: Refusal::SignedOut }));
+        }
     }
 
     /// A bot of that skill, the trained one with what it flies by.
@@ -685,6 +716,13 @@ impl Lobby {
                 Ok(forgotten) => tracing::info!(forgotten, "cleared out old pilots"),
                 Err(error) => tracing::error!(%error, "could not clear out old pilots"),
             }
+            match self.records().forget_accounts().await {
+                Ok(forgotten) => tracing::info!(forgotten, "cleared out old accounts"),
+                Err(error) => tracing::error!(%error, "could not clear out old accounts"),
+            }
+            if let Err(error) = self.records().keep_copy().await {
+                tracing::error!(%error, "could not copy the records");
+            }
         }
     }
 
@@ -708,7 +746,7 @@ mod tests {
     #[tokio::test]
     async fn every_fight_has_the_arms_it_was_given() {
         let folder = std::env::temp_dir().join(format!("portfolio-lobby-{}", std::process::id()));
-        let records = Records::open(&folder.join("pilots.db")).unwrap();
+        let records = Records::open(&folder.join(crate::records::FILE)).unwrap();
         let notices = Notices::new(&records, |_| true).unwrap();
         let arms = crate::arms::read(Some(r#"{ "gun": { "damage": 20 } }"#), None).unwrap();
         assert_ne!(arms, Arms::default());

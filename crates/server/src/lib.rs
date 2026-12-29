@@ -1,4 +1,5 @@
 //! Brings two pilots together, runs their fight, and keeps who is how good.
+pub mod accounts;
 pub mod api;
 mod arena;
 pub mod arms;
@@ -9,6 +10,7 @@ pub mod guard;
 mod hands;
 pub mod lobby;
 pub mod look;
+mod migrations;
 mod news;
 pub mod notices;
 pub mod pilot;
