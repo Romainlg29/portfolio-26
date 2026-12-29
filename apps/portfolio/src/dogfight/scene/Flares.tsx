@@ -1,4 +1,4 @@
-import { Countermeasures } from "@aeronautic/countermeasures";
+import { Countermeasures, FLARE } from "@aeronautic/countermeasures";
 import type { Flight } from "@aeronautic/core";
 import { useInstance } from "@aeronautic/core/react";
 import { useFrame } from "@react-three/fiber";
@@ -32,8 +32,17 @@ const SALVO = {
 /** What the jet's wake is as strong as: the empty jet of the rules, with some fuel. */
 const MASS_KILOGRAMS = 18_000;
 const SPAN_METERS = 13.6;
-/** The air behind a jet is stirred, more than a clear day's is. */
-const TURBULENCE = 0.06;
+/**
+ * The air behind a jet is stirred, far more than a clear day's is: the smoke of a
+ * salvo is one soft cloud some seconds later. In still air each flare leaves a cord.
+ */
+const TURBULENCE = 0.8;
+/** Its smoke as magnesia is, whiter than aeronautic has it, and seen through sooner */
+const FLARE_BURNT = {
+  ...FLARE.mju7,
+  smokeExtinctionSquareMetersPerKilogram: 1000,
+  smokeAlbedo: 0.9,
+};
 
 /**
  * No light on what is round them: by day it hardly shows, and all that is drawn
@@ -42,6 +51,7 @@ const TURBULENCE = 0.06;
 const createFlares = (tier: QualityTier, flight: Flight) => {
   const flares = new Countermeasures({
     dispensers: DISPENSERS,
+    flare: FLARE_BURNT,
     quality: { ...amountsOf(tier).flares, chaff: 1, lights: 0 },
     flight,
     exposure: EXPOSURE,
