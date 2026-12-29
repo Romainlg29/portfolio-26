@@ -12,6 +12,7 @@ import { readingOf } from "@/dogfight/board/readingOf";
 import { type BoardPage, openPage, useBoard } from "@/dogfight/board/useBoard";
 import type { Dogfight } from "@/dogfight/combat/Dogfight";
 import { useDogfight, type Wish } from "@/dogfight/combat/useDogfight";
+import { FightTally } from "@/dogfight/stats/FightTally";
 import { sections } from "@/dogfight/board/commandRows";
 import { commands } from "@/dogfight/input/bindings";
 import { useControls } from "@/dogfight/input/useControls";
@@ -41,7 +42,7 @@ const asked: Wish[] = [];
 const dogfight = {
   ask: (wish: Wish) => asked.push(wish),
   goOn: vi.fn<() => void>(),
-  combat: { downed: 2 },
+  combat: { downed: 2, tally: new FightTally() },
   flights: { last: { key: "last" } },
   rules: { daily: () => DAY },
   school: { run: { id: "gates" }, instructor: { isFlying: false } },

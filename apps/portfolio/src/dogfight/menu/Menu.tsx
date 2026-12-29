@@ -83,10 +83,10 @@ const Ending: FC = () => {
   if (!result) return null;
 
   return (
-    <div className="ending">
+    <div className="ending" data-score={isAlone ? undefined : result.score}>
       <p role="status">
         <strong>{isAlone ? PLAYGROUND_TITLE : TITLES[result.score]}</strong>{" "}
-        {describeEnding(result, isAlone)}
+        <span>{describeEnding(result, isAlone)}</span>
       </p>
       <button type="button" className="key" onClick={skipEnd}>
         Skip

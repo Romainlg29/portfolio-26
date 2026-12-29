@@ -11,14 +11,27 @@ import { filmEnd } from "../../clips/filmClip";
 import { canFilm } from "../../clips/useClip";
 import { isKill } from "../../combat/fallenOf";
 import { useFlightReplay } from "../../replay/useFlightReplay";
-import type { Side } from "../../net/messages";
-import type { LiveKey, ReadPage } from "../liveBoard";
+import type { Ended, Side } from "../../net/messages";
+import type { BoardContext, LiveKey, LivePage, ReadPage } from "../liveBoard";
 import { isInVr } from "../../vr/useVr";
 import { useBoard } from "../useBoard";
 import { readDayDebrief } from "./daily";
+import { readFigures } from "./figures";
 import { readLessonDebrief } from "./lesson";
 import { readStandings } from "./standings";
 import { CANNOT_SHOW, watchKey } from "./flights";
+
+const MOST_FIGURES_COMPACT = 3;
+
+/** A headset has no room for them, nor a phone that says why it was not rated. */
+const countFigures = (
+  { isCompact, isWorn }: BoardContext,
+  isUnranked: boolean,
+): number => {
+  if (isWorn || (isUnranked && isCompact)) return 0;
+
+  return isCompact ? MOST_FIGURES_COMPACT : Infinity;
+};
 
 /** Each by a code that is then used up. */
 const ONCE: ReadonlySet<Wish["type"]> = new Set(["join", "host", "watch"]);
@@ -147,54 +160,100 @@ export const readDebrief: ReadPage = (context) => {
   );
 };
 
-const readFightDebrief: ReadPage = ({ dogfight }) => {
+/** After a fight between two, or a flight in the playground. */
+const readOwnFight = (
+  context: BoardContext,
+  result: Ended,
+): Pick<LivePage, "title" | "hero" | "lines"> => {
   const state = useDogfight.getState();
-  const { result, lastWish, mode } = state;
-  const isAlone = isPlayground(state);
-  const flown = readFlown(dogfight);
-  const { failed } = useFlightReplay.getState();
-  const back = backKey(dogfight, "Menu");
+  const { lastWish, mode, opponent } = state;
+  const { dogfight } = context;
+  const { downed, tally } = dogfight.combat;
+  const { score } = result;
 
-  if (!result) {
-    return { title: "After the fight", groups: [{ columns: 1, keys: [back] }] };
+  if (isPlayground(state)) {
+    return {
+      title: "After the flight",
+      hero: { picture: "playground", text: PLAYGROUND_TITLE },
+      lines: [
+        describeEnding(result, true),
+        ...(downed > 0 ? [describeDowned(downed)] : []),
+      ],
+    };
   }
 
-  if (dogfight.combat.isAmongMany) {
-    return readStandings(result, ownSide(dogfight), [
-      ...againKeys(dogfight, lastWish, isAlone),
-      ...readOutside(dogfight, result.goesOn),
-      back,
-    ]);
-  }
-
-  const { score, rating } = result;
-  const { downed } = dogfight.combat;
   const isUnranked = lastWish?.type === "queue" && mode === "friendly";
+  const figures = readFigures(tally.read(), {
+    rating: result.rating,
+    seconds: readFlown(dogfight)?.seconds ?? null,
+  });
 
   return {
-    title: "After the fight",
+    title: opponent ? `Against ${opponent.callsign}` : "After the fight",
     hero: {
-      picture: isAlone ? "playground" : score,
-      text: isAlone ? PLAYGROUND_TITLE : TITLES[score],
+      picture: score,
+      text: TITLES[score],
+      isBad: score === "lost",
+      figures: figures.slice(0, countFigures(context, isUnranked)),
     },
     lines: [
-      describeEnding(result, isAlone),
-      ...(isAlone && downed > 0 ? [describeDowned(downed)] : []),
-      ...(rating
-        ? [
-            `Rating ${Math.round(rating.before)}, now ${Math.round(rating.after)}.`,
-          ]
-        : []),
+      describeEnding(result, false),
       ...(isUnranked
         ? [
             "Unrated: too many fights today between the same two pilots or on one network.",
           ]
         : []),
     ],
-    alert: flown?.key === failed ? CANNOT_SHOW : null,
-    groups: [
-      { columns: 1, keys: againKeys(dogfight, lastWish, isAlone) },
-      { columns: 2, keys: [...watchKeys(dogfight), back] },
-    ],
+  };
+};
+
+/** A headset, whose letters are larger, has room for a single row. */
+const inRows = (
+  { isCompact, isWorn }: BoardContext,
+  again: readonly LiveKey[],
+  others: readonly LiveKey[],
+): LivePage["groups"] => {
+  if (isWorn) {
+    const keys = [...again, ...others];
+
+    return [{ columns: keys.length, keys }];
+  }
+
+  return [
+    { columns: 1, keys: again },
+    {
+      columns: isCompact ? Math.min(others.length, 2) : others.length,
+      keys: others,
+    },
+  ];
+};
+
+const readFightDebrief: ReadPage = (context) => {
+  const { dogfight } = context;
+  const state = useDogfight.getState();
+  const { result, lastWish } = state;
+  const isAlone = isPlayground(state);
+  const back = backKey(dogfight, "Menu");
+
+  if (!result) {
+    return { title: "After the fight", groups: [{ columns: 1, keys: [back] }] };
+  }
+
+  const again = againKeys(dogfight, lastWish, isAlone);
+
+  if (dogfight.combat.isAmongMany) {
+    return readStandings(result, ownSide(dogfight), [
+      ...again,
+      ...readOutside(dogfight, result.goesOn),
+      back,
+    ]);
+  }
+
+  const { failed } = useFlightReplay.getState();
+
+  return {
+    ...readOwnFight(context, result),
+    alert: readFlown(dogfight)?.key === failed ? CANNOT_SHOW : null,
+    groups: inRows(context, again, [...watchKeys(dogfight), back]),
   };
 };

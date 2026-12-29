@@ -21,6 +21,7 @@ import { LABEL } from "./lines";
 import { paintPilots } from "./paintPilots";
 
 const LARGEST_NAME = 13;
+const FIGURE_SIZE = 19;
 /** With a value under it, a key needs this much of its height for each. */
 const VALUE_SHARE = 0.38;
 
@@ -105,6 +106,23 @@ const paintEntries = (
   }
 };
 
+const paintFigures = (
+  painter: Painter,
+  figures: BoardLayout["figures"],
+  scale: number,
+): void => {
+  for (const { entry, box } of figures) {
+    painter.text(entry.value, box.x, box.y + box.height * 0.38, {
+      size: FIGURE_SIZE * scale,
+      shade: "bright",
+    });
+    painter.text(entry.name, box.x, box.y + box.height * 0.82, {
+      size: (LINE_SIZE - 2) * scale,
+      shade: "dim",
+    });
+  }
+};
+
 const STEP = { width: 18, height: 4, gap: 5 } as const;
 
 /** One mark for each step, bright as far as one is. */
@@ -132,10 +150,8 @@ export const paintWords = (
   room: Room,
 ): void => {
   const { scale = 1 } = room;
-  const { title, steps, hero, lines, labels, entries, pilots } = layOutBoard(
-    board,
-    room,
-  );
+  const placed = layOutBoard(board, room);
+  const { title, steps, hero, lines, labels, entries, pilots } = placed;
   const titleSize = TITLE_SIZE * scale * (board.isCompact ? 0.8 : 1);
 
   painter.text(title.text, title.x, title.y, {
@@ -148,7 +164,7 @@ export const paintWords = (
   if (hero && board.hero) {
     painter.text(hero.text.text, hero.text.x, hero.text.y, {
       size: HERO_SIZE * scale,
-      shade: "bright",
+      shade: board.hero.isBad === true ? "threat" : "bright",
     });
     if (hero.picture) paintPicture(painter, board.hero.picture, hero.picture);
   }
@@ -161,6 +177,7 @@ export const paintWords = (
   for (const { text, x, y } of labels) {
     painter.text(text.toUpperCase(), x, y, { ...LABEL, size: 10 * scale });
   }
+  paintFigures(painter, placed.figures, scale);
   paintEntries(painter, entries, scale);
   if (pilots) paintPilots(painter, board.pilots, pilots);
 };

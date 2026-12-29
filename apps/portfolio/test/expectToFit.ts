@@ -4,7 +4,10 @@ import { layOutBoard, type Room } from "@/jet/cockpit/pages/boardLayout";
 
 /** Every key within the room, and none over another. */
 export const expectToFit = (board: Board, room: Room): void => {
-  const { title, steps, keys, lines, entries } = layOutBoard(board, room);
+  const { title, steps, keys, lines, entries, figures } = layOutBoard(
+    board,
+    room,
+  );
   const letters = room.scale ?? (board.isCompact ? 0.8 : 1);
   const bottom = room.y + room.height + 0.01;
 
@@ -33,7 +36,7 @@ export const expectToFit = (board: Board, room: Room): void => {
 
   expect(end, board.title).toBeLessThan(room.x + room.width - marks);
   for (const { y } of lines) expect(y).toBeLessThan(bottom);
-  for (const { box } of entries) {
+  for (const { box } of [...entries, ...figures]) {
     expect(box.y + box.height).toBeLessThanOrEqual(bottom);
   }
 };
