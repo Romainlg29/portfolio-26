@@ -144,7 +144,9 @@ impl Lobby {
                 tracing::warn!(danger = name(alert.danger), times = alert.times, "{}", alert.danger.words());
             }
             if count % LOOKS_BETWEEN_LINES == 0 {
-                tracing::info!(?load, ?answers, ?presence, "how the server fares");
+                // Dokploy paints a line red that says "failed", even of none
+                let Answers { all: requests, refused, failed: unanswered } = answers;
+                tracing::info!(?load, requests, refused, unanswered, ?presence, "how the server fares");
             }
             count += 1;
 
