@@ -31,25 +31,27 @@ a {
   outline-offset: 3px;
 }
 
+/* Where the hangar's own way to the text is once it is open, and off the words below */
 .skip {
   position: fixed;
   z-index: 5;
+  top: max(12px, env(safe-area-inset-top));
   right: max(12px, env(safe-area-inset-right));
-  bottom: max(10px, env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 18px;
   border: 1px solid var(--glass-line);
   border-radius: 999px;
-  color: var(--body);
+  color: var(--bright);
   background: var(--glass-solid);
-  font-size: 13px;
+  font-size: 15px;
+  font-weight: 510;
   text-decoration: none;
 }
 
-.skip:hover {
-  color: var(--bright);
+.skip:is(:hover, :active) {
+  background: rgb(58 63 69);
 }
 
 /* The hangar and the text have their own ways: this one comes back for the keyboard */
