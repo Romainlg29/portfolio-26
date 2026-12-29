@@ -597,6 +597,15 @@ impl Fight {
             && !combatant.jet.is_pilot_out()
     }
 
+    pub(crate) fn is_limiter_off(&self, side: Side) -> bool {
+        self.combatants[side as usize].controls.is_limiter_off
+    }
+
+    /// Metres over the sea of the ground under a place.
+    pub(crate) fn ground_height(&self, place: Vec3) -> f32 {
+        self.ground.height(place.x, place.z)
+    }
+
     pub fn phase(&self) -> Phase {
         self.phase
     }
@@ -610,10 +619,6 @@ impl Fight {
             Phase::Over(outcome) => Some(outcome),
             _ => None,
         }
-    }
-
-    pub(crate) fn position_of(&self, side: Side) -> Vec3 {
-        self.combatants[side as usize].jet.position
     }
 
     pub(crate) fn is_live(&self) -> bool {

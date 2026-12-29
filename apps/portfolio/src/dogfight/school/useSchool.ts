@@ -18,6 +18,11 @@ export type LessonResult = {
   isBest: boolean;
   /** What the pilot is called since then, or null if that is as before */
   promotion: Rank | null;
+  /**
+   * What the server made of it. Null where nobody is asked, as for one without stars, and
+   * `later` while it cannot be asked.
+   */
+  server: "asking" | "kept" | "refused" | "later" | null;
 };
 
 /** How the challenge of a day went. */

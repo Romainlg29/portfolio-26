@@ -80,7 +80,7 @@ export class Flights {
 
   /** The recording of a flight. It throws if there is none to be had. */
   async read({ localId, serverId }: ListedFlight): Promise<Uint8Array> {
-    const file = localId === null ? null : await this._readFile(localId);
+    const file = localId === null ? null : await this.readKept(localId);
 
     if (file) return file;
     if (serverId === null || this._serverAddress === null) {
@@ -114,7 +114,7 @@ export class Flights {
 
     if (flight?.uploadedAs !== null || flight.isRefused) return;
 
-    const file = await this._readFile(id);
+    const file = await this.readKept(id);
 
     if (file) await this._send(flight, file);
   }
@@ -169,9 +169,8 @@ export class Flights {
     }
   }
 
-  protected async _readFile(
-    id: string,
-  ): Promise<Uint8Array<ArrayBuffer> | null> {
+  /** A recording that is still in this browser, by its id there, or null. */
+  async readKept(id: string): Promise<Uint8Array<ArrayBuffer> | null> {
     if (this._last?.flight.id === id) return toOwnBytes(this._last.file);
 
     try {

@@ -144,7 +144,7 @@ mod tests {
     fn fly_through(day: u32) -> Vec<u8> {
         let daily = Daily::of(day);
         let Task::Rings { places, radius_meters, .. } = &daily.task else { panic!("no course") };
-        let mut fight = daily.begin().0;
+        let mut fight = daily.begin().fight;
         let mut ahead = places.iter().copied().peekable();
         fight.be_ready(Side::One);
 

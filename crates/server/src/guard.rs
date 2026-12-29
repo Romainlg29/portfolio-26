@@ -18,7 +18,8 @@ const ENLISTING: Limit = Limit { at_once: 10.0, a_second: 1.0 / 60.0 };
 /// A page says in each visit where its notices go, and when somebody changes how often.
 const SUBSCRIBING: Limit = Limit { at_once: 30.0, a_second: 1.0 / 60.0 };
 /// Flights that pages send in, each of which stays on the disk.
-const UPLOADING: Limit = Limit { at_once: 20.0, a_second: 1.0 / 30.0 };
+/// A lesson of the school is two of them: one to keep, and one to be judged.
+const UPLOADING: Limit = Limit { at_once: 40.0, a_second: 1.0 / 15.0 };
 
 /// All that has to do with accounts, codes that are tried out among it.
 const ASKING: Limit = Limit { at_once: 60.0, a_second: 0.5 };
@@ -325,7 +326,7 @@ mod tests {
         drop(passes);
         assert!(guard.admit(&headers).is_ok());
 
-        let uploaded = (0..30).filter(|_| guard.admit_upload(&headers).is_ok()).count();
+        let uploaded = (0..60).filter(|_| guard.admit_upload(&headers).is_ok()).count();
         assert_eq!(uploaded, UPLOADING.at_once as usize);
     }
 

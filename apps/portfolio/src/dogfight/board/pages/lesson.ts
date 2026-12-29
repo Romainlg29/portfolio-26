@@ -72,6 +72,16 @@ const describeMark = ({ title, grade, points }: Mark): string =>
 const describePoints = ({ points, isBest }: LessonResult): string =>
   `${points.toLocaleString("en")} points${isBest ? ", your best so far" : ""}.`;
 
+/** Only what the server has seen flown counts. */
+const SERVER_WORDS: Readonly<
+  Record<NonNullable<LessonResult["server"]>, readonly string[]>
+> = {
+  asking: ["The server flies it again to give you the stars."],
+  kept: [],
+  refused: ["The server did not take it in, so the stars do not count."],
+  later: ["The server cannot be asked now. It gets this flight later."],
+};
+
 /** Why it is not passed: the jet was lost, or the visitor had enough. */
 const describeEnd = (): string => {
   const ending = useDogfight.getState().result?.ending ?? "forfeited";
@@ -90,7 +100,7 @@ export const readLessonDebrief = (
 
   if (!result || flownLesson(useDogfight.getState()) === null) return null;
 
-  const { stars, isPassed, isAssisted, marks, promotion } = result;
+  const { stars, isPassed, isAssisted, marks, promotion, server } = result;
   const next = nextKeys(dogfight, result);
 
   return {
@@ -110,6 +120,7 @@ export const readLessonDebrief = (
         : isPassed
           ? `${stars} of ${MOST_STARS} stars. ${describePoints(result)}`
           : describeEnd(),
+      ...(server === null ? [] : SERVER_WORDS[server]),
       ...(marks.length > 0
         ? [`${marks.map((mark) => describeMark(mark)).join(". ")}.`]
         : []),

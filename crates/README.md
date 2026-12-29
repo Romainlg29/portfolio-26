@@ -443,7 +443,7 @@ Nobody shoots back. There is no clock, a target that is down is followed by the 
 4 s, and spent rounds, flares and missiles come back after 5 s. Only the ground, the edge
 of the arena and giving up end it. Running into a target does not.
 
-The page's school has more drills there (`Training::range` in `page`), whose targets come in
+The page's school has more drills there (`training.rs` in `combat`), whose targets come in
 by an `Entry`: head-on and then in a hard turn to the left (`Drone::rival`), on the pilot's
 tail with a gun or with heat missiles, from 24 km off without or with radar missiles, or
 head-on as an ace with only a gun. What is shot from behind or from afar there hits, but
@@ -493,20 +493,20 @@ are none, and every address below answers `noAccounts`.
 - **Deleting** takes the pilot, the rating, notices and training flights along. Flights with others
   stay, by "Deleted pilot". The same happens to an account after three years without a visit.
 
-| `POST /v1/account…`                                 | What for                                                       |
-| --------------------------------------------------- | -------------------------------------------------------------- |
-| `GET /v1/account`                                   | Who is signed in, and with which passkeys                      |
-| `/create/begin` `{ username }`, `/create/finish`    | Makes one. Tells the recovery codes, once                      |
-| `/sign-in/begin`, `/sign-in/finish`                 | The passkey says whose it is                                   |
-| `/recover/begin` `{ code }`, `/recover/finish`      | A new passkey for a code                                       |
-| `/confirm/begin`, `/confirm/finish`                 | Shows that it is still the owner                               |
-| 🔑 `/passkeys/begin`, `/passkeys/finish`            | Another passkey, ten at most                                   |
-| 🔑 `/passkeys/{id}/remove`                          | Also signs out everybody else. The last one stays              |
-| 🔑 `/recovery-codes`                                | New ones in place of all before                                |
-| 🔑 `/username` `{ username }`                       | Another one, also in flights that are over. Not during a fight |
-| 🔑 `/export`                                        | All that is kept, as JSON                                      |
-| 🔑 `/delete`                                        | For good. Not during a fight                                   |
-| `/sign-out`, `/sign-out-everywhere`                 |                                                                |
+| `POST /v1/account…`                              | What for                                                       |
+| ------------------------------------------------ | -------------------------------------------------------------- |
+| `GET /v1/account`                                | Who is signed in, and with which passkeys                      |
+| `/create/begin` `{ username }`, `/create/finish` | Makes one. Tells the recovery codes, once                      |
+| `/sign-in/begin`, `/sign-in/finish`              | The passkey says whose it is                                   |
+| `/recover/begin` `{ code }`, `/recover/finish`   | A new passkey for a code                                       |
+| `/confirm/begin`, `/confirm/finish`              | Shows that it is still the owner                               |
+| 🔑 `/passkeys/begin`, `/passkeys/finish`         | Another passkey, ten at most                                   |
+| 🔑 `/passkeys/{id}/remove`                       | Also signs out everybody else. The last one stays              |
+| 🔑 `/recovery-codes`                             | New ones in place of all before                                |
+| 🔑 `/username` `{ username }`                    | Another one, also in flights that are over. Not during a fight |
+| 🔑 `/export`                                     | All that is kept, as JSON                                      |
+| 🔑 `/delete`                                     | For good. Not during a fight                                   |
+| `/sign-out`, `/sign-out-everywhere`              |                                                                |
 
 A `begin` answers `{ ticket, publicKey }`, for `navigator.credentials`. Its `finish` takes
 `{ ticket, credential }`, and a `name` for a new passkey. Whatever is refused says why, as `reason`.
@@ -529,22 +529,22 @@ start and kept in `portfolio.db`. A page that finds another key subscribes anew.
 
 JSON over `/v1/play`. `protocol.rs` is the truth of it.
 
-| The page says                                                                                            | What for                                                                                                                                                  |
-| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hello { token }`                                                                                        | First, with `null` for somebody new                                                                                                                       |
-| `queue`, `host`, `train { skill }`, `join { code }`, each `{ loadout }`                                  | `skill` is `rookie`, `veteran`, `ace` or `ai`. All but `join` take a `battle`, `dogfight` without one. `host` and `train` take a `sky`, `day` without one |
-| `cancel`                                                                                                 | Neither waits nor hosts any more                                                                                                                          |
-| `ready`                                                                                                  | It can show the fight, which begins 4 s after both can                                                                                                    |
-| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring, isLimiterOff }`                      | One for each step that the page flies, sixty a second                                                                                                     |
-| `switchWeapon`, `launch`, `releaseDecoy`, `releaseChaff`, `switchRadar`, `putOutFire`, `leave`, `rename` | `releaseDecoy` lets a flare go, `putOutFire` shuts down the engine that burns                                                                             |
-| `lock { look }`                                                                                          | The helmet lock, see "Locking". `look` is the head's direction `[x, y, z]`, or left out                                                                   |
-| `select { id }`                                                                                          | Goes for another jet, see "Among many"                                                                                                                    |
-| `openRoom { isPublic, format, battle, sky, jets, skill }`, `enterRoom { code }`, each `{ loadout }`      | See "Rooms"                                                                                                                                               |
-| `chooseTeam { team }`, `beginRoom`, `listRooms`                                                          | In a room, its team and for its host the start. The list is of the public ones                                                                            |
-| `watchRoom { code }`                                                                                     | Watches the fight of a room that has begun, until `leave`                                                                                                 |
-| `dress { paint, rank }`                                                                                  | How the pilot is painted, and what the school calls them, for others to see from the next fight on: `look` of an `opponent` and of `players`              |
-| `subscribe { endpoint, frequency }`, `unsubscribe { endpoint }`                                          | Notices, at that address of a push service, `eachTime`, `hourly` or `daily`                                                                               |
-| `here`                                                                                                   | Once a minute, if there is nothing else, or it is cut off                                                                                                 |
+| The page says                                                                                            | What for                                                                                                                                                                   |
+| -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hello { token }`                                                                                        | First, with `null` for somebody new                                                                                                                                        |
+| `queue`, `host`, `train { skill }`, `join { code }`, each `{ loadout }`                                  | `skill` is `rookie`, `veteran`, `ace` or `ai`. All but `join` take a `battle`, `dogfight` without one. `host` and `train` take a `sky`, `day` without one                  |
+| `cancel`                                                                                                 | Neither waits nor hosts any more                                                                                                                                           |
+| `ready`                                                                                                  | It can show the fight, which begins 4 s after both can                                                                                                                     |
+| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring, isLimiterOff }`                      | One for each step that the page flies, sixty a second                                                                                                                      |
+| `switchWeapon`, `launch`, `releaseDecoy`, `releaseChaff`, `switchRadar`, `putOutFire`, `leave`, `rename` | `releaseDecoy` lets a flare go, `putOutFire` shuts down the engine that burns                                                                                              |
+| `lock { look }`                                                                                          | The helmet lock, see "Locking". `look` is the head's direction `[x, y, z]`, or left out                                                                                    |
+| `select { id }`                                                                                          | Goes for another jet, see "Among many"                                                                                                                                     |
+| `openRoom { isPublic, format, battle, sky, jets, skill }`, `enterRoom { code }`, each `{ loadout }`      | See "Rooms"                                                                                                                                                                |
+| `chooseTeam { team }`, `beginRoom`, `listRooms`                                                          | In a room, its team and for its host the start. The list is of the public ones                                                                                             |
+| `watchRoom { code }`                                                                                     | Watches the fight of a room that has begun, until `leave`                                                                                                                  |
+| `dress { paint }`                                                                                        | How the pilot is painted, for others to see from the next fight on: `look` of an `opponent` and of `players`. What is not earned yet is grey, and the rank is the server's |
+| `subscribe { endpoint, frequency }`, `unsubscribe { endpoint }`                                          | Notices, at that address of a push service, `eachTime`, `hourly` or `daily`                                                                                                |
+| `here`                                                                                                   | Once a minute, if there is nothing else, or it is cut off                                                                                                                  |
 
 `loadout` is `{ assignment, arePylonsFitted }` as the site saves it in `jet-loadout`;
 without one the jet has the `air` preset. A rack is named after its store, as
@@ -603,6 +603,25 @@ counts since the first of January 1970 in UTC, so the page needs no server for i
 | `GET /v1/daily/{day}`  | The ten fastest: `place`, `callsign`, `seconds`                                                                                       |
 | `POST /v1/daily/{day}` | Sends a recording in, as below. Tells its `seconds`, and the pilot's `standing`. 410 for another day, 422 where the task was not done |
 
+## The school
+
+The page's twenty lessons are judged by the rules, so that the page and the server come to the
+same stars. `school/lessons.rs` in `combat` says what each asks, `judges.rs` when a move is done,
+and `run.rs` what it brings. The page flies a lesson in a `Training` and is told how it goes
+with each report.
+
+- **The stars** are never the page's word. It sends its recording, and the server flies what the
+  pilot did again, from the same seed, against the same bot. It can only do so for a page on
+  the same `RULES`. Whether a pilot was shown it by the instructor only the page knows, and then
+  sends nothing.
+- **The best** of each pilot in each lesson is in the table `lessons` of `portfolio.db`. The rank
+  goes by the sum of the stars, and the paints that a pilot may wear by the rank.
+
+| Address                    | What for                                                                                                                                                              |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/school`           | What the pilot who asks has reached: the best of their `lessons`, and of the last `daily` challenge its `day`, its `seconds` and the `streak` of days                 |
+| `POST /v1/school/{lesson}` | Sends a recording in, as below. Tells its `score`, and the pilot's `best`, both `points` and `stars`. 409 for one by other rules, 422 where the lesson was not passed |
+
 ## Recordings
 
 Every fight that got off the ground is kept, to show it again and to teach bots. Also one
@@ -644,13 +663,13 @@ change from both, as GitHub lists only the first of them. The page is then on th
 and the server on the last ones. Merge what is in `crates` on its own, and afterwards see
 that `matched` has the `arenaMeters` of `battle.rs`.
 
-| Setting             | What it is for                                                        |
-| ------------------- | --------------------------------------------------------------------- |
-| `ALLOWED_ORIGINS`   | The sites whose pages may connect, with commas between them           |
-| `PORT`              | 8080 in the container, 8788 without one                               |
-| `ARMS`, `ARMS_FILE` | Other guns and missiles, as above. Neither has to be there            |
-| `ACCOUNTS_DOMAIN`   | Turns accounts on. Passkeys are bound to this domain for good         |
-| `PILOT_FILE`        | Another model for the AI bot than the one built in                    |
+| Setting             | What it is for                                                           |
+| ------------------- | ------------------------------------------------------------------------ |
+| `ALLOWED_ORIGINS`   | The sites whose pages may connect, with commas between them              |
+| `PORT`              | 8080 in the container, 8788 without one                                  |
+| `ARMS`, `ARMS_FILE` | Other guns and missiles, as above. Neither has to be there               |
+| `ACCOUNTS_DOMAIN`   | Turns accounts on. Passkeys are bound to this domain for good            |
+| `PILOT_FILE`        | Another model for the AI bot than the one built in                       |
 | `DATA_DIR`          | Where `portfolio.db` and the recordings are. Losing it loses all of them |
 
 Once a day the server writes `copies/portfolio.db` in `DATA_DIR`, whole and as of then. That is the

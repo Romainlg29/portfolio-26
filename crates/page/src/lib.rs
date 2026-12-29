@@ -6,16 +6,17 @@
 use combat::airframe::{Airframe, PARTS, SYSTEMS};
 use combat::arms::Arms;
 use combat::battle::Battle;
-use combat::bot::{Bot, Network, Skill};
+use combat::bot::{Network, Skill};
 use combat::daily::Daily;
-use combat::drone::Drone;
-use combat::fight::{Ending, Entry, Event, Fight, STEP_SECONDS, Side};
+use combat::fight::{Ending, Event, STEP_SECONDS, Side};
 use combat::ground::{Ground, MAP_METERS, Square};
 use combat::jet::{Burden, Controls, Jet, Surfaces};
 use combat::loadout::{Loadout, LoadoutRequest, MissileKind};
 use combat::reach::{ReachFinder, Shot};
 use combat::recording::{Recording, Turn};
+use combat::school::{Lesson, LessonId, Progress, Run};
 use combat::sky::Sky;
+use combat::training::{Drill, Training};
 use combat::view::View;
 use combat::wind::Winds;
 use glam::{Quat, Vec3};
@@ -130,24 +131,30 @@ impl ShotNumbers {
     }
 }
 
-/// The visitor flies as `Side::One`.
-struct Training {
-    fight: Fight,
-    /// Nobody, where there is nothing to fly at
-    foe: Option<Foe>,
-}
-
-enum Foe {
-    Bot(Bot),
-    Drone(Drone),
-}
-
 /// What the page is told of a training fight.
 #[derive(Serialize)]
 struct Report {
     view: View,
     events: Vec<Event>,
     end: Option<End>,
+}
+
+/// The same, with how the lesson goes that is flown in it.
+#[derive(Serialize)]
+struct Taught<'a> {
+    #[serde(flatten)]
+    report: Report,
+    /// None for a fight that is no lesson, and no challenge of a day
+    #[serde(skip_serializing_if = "Option::is_none")]
+    lesson: Option<Progress<'a>>,
+}
+
+/// What is to be done on a day, and how it is flown.
+#[derive(Serialize)]
+struct ToldDaily {
+    #[serde(flatten)]
+    daily: Daily,
+    lesson: Lesson,
 }
 
 /// What the page is told of a frame of a recording.
@@ -165,53 +172,11 @@ struct End {
     ending: Ending,
 }
 
-impl Training {
-    fn new(loadout: Loadout, bot: Bot, battle: Battle, sky: Sky, seed: u64) -> Self {
-        Self {
-            fight: Fight::of(battle, [loadout, Loadout::default()], seed).under(sky).in_wind().recorded(),
-            foe: Some(Foe::Bot(bot)),
-        }
-    }
-
-    /// A range by its place in the page's `DRILLS`. The first has nothing on it, the
-    /// next two are the playground's, and only the lessons have the others.
-    fn range(loadout: Loadout, drill: u32, sky: Sky, seed: u64) -> Self {
-        let drone = Foe::Drone;
-        let bot = |make: fn(Side, u64) -> Bot| Foe::Bot(make(Side::Two, seed.wrapping_add(1)));
-        let (entry, foe) = match drill {
-            0 => (Entry::Ahead, None),
-            1 => (Entry::Ahead, Some(drone(Drone::new(Side::Two)))),
-            2 => (Entry::Ahead, Some(bot(Bot::bandit))),
-            3 => (Entry::HeadOn, Some(drone(Drone::rival(Side::Two)))),
-            4 => (Entry::Behind, Some(bot(Bot::chaser))),
-            5 => (Entry::BehindWithHeat, Some(bot(Bot::launcher))),
-            6 => (Entry::Far, Some(bot(Bot::trespasser))),
-            7 => (Entry::FarWithRadar, Some(bot(Bot::launcher))),
-            _ => (Entry::HeadOn, Some(bot(|side, seed| Bot::new(side, Skill::Ace, seed)))),
-        };
-        let fight = Fight::range(loadout, foe.is_some(), seed).with_entry(entry);
-
-        Self { fight: fight.under(sky).in_wind().recorded(), foe }
-    }
-
-    fn step(&mut self) {
-        match self.foe.as_mut().filter(|_| self.fight.has_target()) {
-            Some(Foe::Bot(bot)) => bot.act(&mut self.fight),
-            Some(Foe::Drone(drone)) => drone.act(&mut self.fight),
-            None => {}
-        }
-        self.fight.step();
-    }
-
-    fn report(&mut self) -> Report {
-        // The bot reads the fight itself
-        self.fight.take_events(Side::Two);
-
-        Report {
-            view: self.fight.view(Side::One),
-            events: self.fight.take_events(Side::One),
-            end: self.fight.outcome().map(|outcome| End { winner: outcome.winner, ending: outcome.ending }),
-        }
+fn report_of(training: &mut Training) -> Report {
+    Report {
+        events: training.take_events(),
+        view: training.fight.view(Side::One),
+        end: training.fight.outcome().map(|outcome| End { winner: outcome.winner, ending: outcome.ending }),
     }
 }
 
@@ -239,15 +204,15 @@ impl Page {
             .and_then(|request| request.try_into().ok())
             .unwrap_or_default()
     }
+}
 
-    /// Returns the length of what it wrote, and 0 if there was nothing to say.
-    fn write(&mut self, report: Option<&impl Serialize>) -> usize {
-        let mut room = &mut self.text[..];
+/// Returns the length of what it wrote, and 0 if there was nothing to say.
+fn write_in(text: &mut [u8; TEXT_BYTES], report: Option<&impl Serialize>) -> usize {
+    let mut room = &mut text[..];
 
-        match report.map(|report| serde_json::to_writer(&mut room, report)) {
-            Some(Ok(())) => TEXT_BYTES - room.len(),
-            _ => 0,
-        }
+    match report.map(|report| serde_json::to_writer(&mut room, report)) {
+        Some(Ok(())) => TEXT_BYTES - room.len(),
+        _ => 0,
     }
 }
 
@@ -452,23 +417,24 @@ extern "C" fn train(bytes: usize, skill: u32, seed: f64, battle: u32, sky: u32) 
             2 => Skill::Ace,
             _ => Skill::Ai,
         };
-        let mut bot = Bot::new(Side::Two, skill, (seed as u64).wrapping_add(1));
+        let terms = (battle_at(battle), sky_at(sky));
 
-        if skill == Skill::Ai
-            && let Some(network) = &page.network
-        {
-            bot = bot.with_network(network.clone());
-        }
-
-        page.training =
-            Some(Training::new(page.read_loadout(bytes), bot, battle_at(battle), sky_at(sky), seed as u64));
+        page.training = Some(Training::against(
+            skill,
+            page.read_loadout(bytes),
+            terms,
+            seed as u64,
+            page.network.as_ref(),
+        ));
     });
 }
 
-/// Begins to fly on a range with the load in the text, as `Training::range` reads `drill`.
+/// Begins to fly on a range with the load in the text, `drill` is a place in `Drill::ALL`.
 #[unsafe(no_mangle)]
 extern "C" fn practise(bytes: usize, drill: u32, seed: f64, sky: u32) {
     with_page(|page| {
+        let drill = Drill::ALL.get(drill as usize).copied().unwrap_or(Drill::Free);
+
         page.training = Some(Training::range(page.read_loadout(bytes), drill, sky_at(sky), seed as u64));
     });
 }
@@ -476,16 +442,35 @@ extern "C" fn practise(bytes: usize, drill: u32, seed: f64, sky: u32) {
 /// Writes the task of a day in the text, by how many days it is since 1970. Returns its length.
 #[unsafe(no_mangle)]
 extern "C" fn tell_daily(day: u32) -> usize {
-    with_page(|page| page.write(Some(&Daily::of(day))))
+    with_page(|page| {
+        let daily = Daily::of(day);
+        let lesson = daily.lesson();
+
+        write_in(&mut page.text, Some(&ToldDaily { daily, lesson }))
+    })
 }
 
 /// Begins to fly the task of a day.
 #[unsafe(no_mangle)]
 extern "C" fn fly_daily(day: u32) {
-    with_page(|page| {
-        let (fight, drone) = Daily::of(day).begin();
+    with_page(|page| page.training = Some(Daily::of(day).begin()));
+}
 
-        page.training = Some(Training { fight, foe: drone.map(Foe::Drone) });
+/// Writes how a lesson is flown in the text, by its place in `LessonId::ALL`. Returns its
+/// length, and 0 if there is no such lesson.
+#[unsafe(no_mangle)]
+extern "C" fn tell_lesson(lesson: u32) -> usize {
+    with_page(|page| {
+        write_in(&mut page.text, LessonId::ALL.get(lesson as usize).map(|id| id.lesson()).as_ref())
+    })
+}
+
+/// Begins to fly a lesson.
+#[unsafe(no_mangle)]
+extern "C" fn fly_lesson(lesson: u32, seed: f64) {
+    with_page(|page| {
+        page.training =
+            LessonId::ALL.get(lesson as usize).map(|id| id.begin(seed as u64, page.network.as_ref()));
     });
 }
 
@@ -495,8 +480,8 @@ extern "C" fn control(number: u32, is_firing: bool) {
     with_page(|page| {
         let controls = page.numbers.controls(is_firing);
 
-        if let Some(Training { fight, .. }) = &mut page.training {
-            fight.control(Side::One, number, controls);
+        if let Some(training) = &mut page.training {
+            training.fight.control(Side::One, number, controls);
         }
     });
 }
@@ -568,9 +553,13 @@ extern "C" fn step() {
 #[unsafe(no_mangle)]
 extern "C" fn report() -> usize {
     with_page(|page| {
-        let report = page.training.as_mut().map(Training::report);
+        let told = page.training.as_mut().map(|training| {
+            let report = report_of(training);
 
-        page.write(report.as_ref())
+            Taught { report, lesson: training.run().map(Run::progress) }
+        });
+
+        write_in(&mut page.text, told.as_ref())
     })
 }
 
@@ -621,7 +610,7 @@ extern "C" fn show_frame(frame: usize, side: usize) -> usize {
             Some(Told { report: frame_of(recording, frame, *side)?, turns: recording.turns_at(frame) })
         });
 
-        page.write(told.as_ref())
+        write_in(&mut page.text, told.as_ref())
     })
 }
 
@@ -662,7 +651,7 @@ mod tests {
             control(number, false);
             step();
 
-            let view = with_page(|page| page.training.as_mut().unwrap().report().view);
+            let view = with_page(|page| report_of(page.training.as_mut().unwrap()).view);
             let jet = view.you;
 
             if is_flying {
@@ -737,12 +726,12 @@ mod tests {
             step();
         }
 
-        let view = with_page(|page| page.training.as_mut().unwrap().report().view);
+        let view = with_page(|page| report_of(page.training.as_mut().unwrap()).view);
         let towards = view.foe.expect("in sight at the start").motion.position - view.you.motion.position;
         lock(towards.x, towards.y, towards.z);
         step();
 
-        let view = with_page(|page| page.training.as_mut().unwrap().report().view);
+        let view = with_page(|page| report_of(page.training.as_mut().unwrap()).view);
         assert!(view.you.lock_on.is_some_and(|lock| lock.by == LockBy::Helmet));
     }
 
@@ -752,7 +741,7 @@ mod tests {
         be_ready();
         release_chaff();
         let is_released = || {
-            with_page(|page| page.training.as_mut().unwrap().report())
+            with_page(|page| report_of(page.training.as_mut().unwrap()))
                 .events
                 .iter()
                 .any(|event| matches!(event, Event::ChaffReleased { by: Side::One }))
@@ -777,10 +766,38 @@ mod tests {
                 step();
             }
 
-            let report = with_page(|page| page.training.as_mut().unwrap().report());
+            let report = with_page(|page| report_of(page.training.as_mut().unwrap()));
             assert!(report.view.missiles.is_empty() && report.view.you.health == 100.0, "drill {drill}");
             assert!(report.view.foe.is_none_or(|foe| !foe.is_firing));
         }
+    }
+
+    #[test]
+    fn tells_how_a_lesson_goes() {
+        assert!(tell_lesson(0) > 0);
+        with_page(|page| {
+            assert!(page.text.starts_with(b"{\"setting\":{\"type\":\"playground\",\"drill\":\"free\"}"))
+        });
+        assert_eq!(tell_lesson(20), 0);
+        fly_lesson(0, 7.0);
+        be_ready();
+        with_page(|page| page.numbers.controls[3] = 1.1);
+        control(0, false);
+
+        for _ in 0..60 * 12 {
+            step();
+        }
+
+        let bytes = report();
+        let told: serde_json::Value = with_page(|page| serde_json::from_slice(&page.text[..bytes])).unwrap();
+        let lesson = &told["lesson"];
+        assert_eq!(lesson["marks"][0]["grade"], "PERFECT");
+        assert!(lesson["course"]["gates"].as_array().is_some_and(|gates| gates.len() == 5));
+        assert!(lesson["stars"].is_null() && told["view"]["step"].is_number());
+
+        practise(0, 0, 3.0, 0);
+        let bytes = report();
+        assert!(!with_page(|page| String::from_utf8_lossy(&page.text[..bytes]).contains("lesson")));
     }
 
     #[test]
@@ -794,7 +811,7 @@ mod tests {
             step();
         }
 
-        assert!(with_page(|page| page.training.as_mut().unwrap().report()).view.foe.is_some());
+        assert!(with_page(|page| report_of(page.training.as_mut().unwrap())).view.foe.is_some());
         // The page's own recording is what the server judges
         record();
         let recording = with_page(|page| Recording::read(&page.file)).unwrap();

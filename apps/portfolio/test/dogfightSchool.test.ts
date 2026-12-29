@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LESSON_IDS } from "@/deck/lessons";
 import { rankAt } from "@/deck/useRecords";
-import { mostPoints, pointsOf, starsFor } from "@/dogfight/school/scoring";
 import { beginSchoolDays, expectToPass, flySchool } from "./flySchool";
 import { level } from "@/dogfight/school/instructor/instructors";
 
@@ -19,26 +18,6 @@ describe("any lesson", () => {
     expect(flySchool(lesson, level, { mostSeconds: 40 }).run.isPassed).toBe(
       false,
     );
-  });
-});
-
-describe("the points of a lesson", () => {
-  it("are fewer the later, and never none", () => {
-    expect(pointsOf(5, 10, 1)).toBe(1000);
-    expect(pointsOf(20, 10, 0)).toBeLessThan(1000);
-    expect(pointsOf(500, 10, 0)).toBe(300);
-  });
-
-  it("grow with each perfect goal after another, up to twice as many", () => {
-    expect([1, 2, 3, 9].map((streak) => pointsOf(1, 10, streak))).toEqual([
-      1000, 1250, 1500, 2000,
-    ]);
-  });
-
-  it("bring three stars for all of them, and one for any end", () => {
-    expect(starsFor(mostPoints(4), 4)).toBe(3);
-    expect(starsFor(mostPoints(4) * 0.6, 4)).toBe(2);
-    expect(starsFor(1200, 4)).toBe(1);
   });
 });
 
