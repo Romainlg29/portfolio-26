@@ -24,7 +24,7 @@ pub fn is_true(opponent: &str, recording: &Recording, bytes: &[u8]) -> bool {
     rules == RULES
         && *steps <= MOST_STEPS
         && loadouts.iter().all(|loadout| loadout.is_sound())
-        // A lesson's rookie and veteran are scripts, the others fly by the network
+        // The school's bots are scripts but for the last, all others fly by the network
         && [true, false].into_iter().any(|is_trained| {
             begin(opponent, &recording.header, is_trained)
                 .and_then(|training| training.record_again(recording))
@@ -38,7 +38,7 @@ fn begin(opponent: &str, header: &Header, is_trained: bool) -> Option<Training> 
     let loadout = header.loadouts.first()?.clone();
     let network = if battle == Battle::Guns { &GUNFIGHTER } else { &school::NETWORK };
     let against = |skill| {
-        let network = network.as_ref().filter(|_| is_trained || skill == Skill::Ai);
+        let network = network.as_ref().filter(|_| is_trained);
 
         Training::against(skill, loadout.clone(), (battle, sky), seed, network)
     };
@@ -49,7 +49,6 @@ fn begin(opponent: &str, header: &Header, is_trained: bool) -> Option<Training> 
         "Rookie" => against(Skill::Rookie),
         "Veteran" => against(Skill::Veteran),
         "Ace" => against(Skill::Ace),
-        "AI" => against(Skill::Ai),
         "Nobody" => range(Drill::Free),
         "Drone" => range(Drill::Drones),
         "Bandit" => range(Drill::Bandit),
@@ -100,7 +99,7 @@ mod tests {
 
     #[test]
     fn knows_a_flight_that_went_as_it_says() {
-        for opponent in ["Rookie", "Veteran", "Ace", "AI", "Nobody", "Drone", "Bandit"] {
+        for opponent in ["Rookie", "Veteran", "Ace", "Nobody", "Drone", "Bandit"] {
             assert!(holds(opponent, &fly(opponent, 5)), "{opponent}");
         }
         assert!(holds("Daily challenge", &fly("Daily challenge", FIRST_DAY + 20_451)));
