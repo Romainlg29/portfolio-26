@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { refresh, useAccount } from "@/account/useAccount";
 import { todayIs } from "@/deck/useDaily";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
@@ -142,6 +143,33 @@ const useRooms = (dogfight: Dogfight): void => {
   }, [dogfight, isOpen, isOnline]);
 };
 
+/**
+ * Asks who is signed in while that is looked at. The server knows the pilot by
+ * the line, which has to be made anew once that is somebody else.
+ */
+const useOwner = (dogfight: Dogfight): void => {
+  const isOpen = useBoard((state) => state.page === "account");
+  const status = useAccount((state) => state.status);
+  const username = useAccount((state) => state.overview?.username);
+
+  useEffect(() => {
+    if (isOpen) void refresh();
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (status !== "signedIn" && status !== "signedOut") return;
+
+    const { account, pilot } = useDogfight.getState();
+    const isKnown =
+      account === status &&
+      (username === undefined || username === pilot?.callsign);
+
+    // What was typed has done its work
+    useBoard.setState({ field: null });
+    if (!isKnown) dogfight.meetAgain();
+  }, [dogfight, status, username]);
+};
+
 const useFlown = (): void => {
   const flown = useJustFlown();
 
@@ -155,5 +183,6 @@ export const useBoardData = (dogfight: Dogfight): void => {
   useStandings();
   useFastest();
   useRooms(dogfight);
+  useOwner(dogfight);
   useFlown();
 };

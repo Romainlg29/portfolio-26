@@ -1,28 +1,12 @@
 import { type ChangeEvent, type FC, useCallback, useState } from "react";
-import { keepFile } from "./keepFile";
-import { useAccount } from "./useAccount";
-
-const done = (): void => useAccount.setState({ codes: null });
-
-const write = (codes: readonly string[]): string =>
-  `Recovery codes for ${location.host}, each good for once:\n\n${codes.join("\n")}\n`;
+import { keepCodes } from "./deeds";
+import { copyCodes, saveCodes } from "./recoveryFile";
 
 /** The only time that anybody sees them. */
 export const RecoveryCodes: FC<{ codes: readonly string[] }> = ({ codes }) => {
   const [isKept, setIsKept] = useState(false);
-  const [isCopied, setIsCopied] = useState(false);
-  const save = useCallback(
-    () => keepFile("recovery-codes.txt", write(codes)),
-    [codes],
-  );
-  const copy = useCallback(() => {
-    navigator.clipboard.writeText(write(codes)).then(
-      () => setIsCopied(true),
-      () => {
-        // They can still be marked, or saved as a file
-      },
-    );
-  }, [codes]);
+  const save = useCallback(() => saveCodes(codes), [codes]);
+  const copy = useCallback(() => void copyCodes(codes), [codes]);
   const agree = useCallback(
     ({ target }: ChangeEvent<HTMLInputElement>) => setIsKept(target.checked),
     [],
@@ -42,13 +26,13 @@ export const RecoveryCodes: FC<{ codes: readonly string[] }> = ({ codes }) => {
       </ul>
       <div className="keys">
         <button onClick={save}>Save as a file</button>
-        <button onClick={copy}>{isCopied ? "Copied" : "Copy"}</button>
+        <button onClick={copy}>Copy</button>
       </div>
       <label className="agree">
         <input type="checkbox" checked={isKept} onChange={agree} />
         I have kept them in a safe place
       </label>
-      <button className="main" disabled={!isKept} onClick={done}>
+      <button className="main" disabled={!isKept} onClick={keepCodes}>
         Go on
       </button>
     </section>

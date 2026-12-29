@@ -11,16 +11,8 @@ import { MOUSE_SPEED, useControls } from "../../input/useControls";
 import type { Frequency } from "../../net/messages";
 import { type NoticeStatus, useNotices } from "../../notices/useNotices";
 import { useVr } from "../../vr/useVr";
-import type {
-  BoardContext,
-  LiveGroup,
-  LiveKey,
-  LivePage,
-  ReadPage,
-} from "../liveBoard";
+import type { LiveGroup, LiveKey, LivePage, ReadPage } from "../liveBoard";
 import { openPage } from "../useBoard";
-
-const ACCOUNT = "/account/";
 
 const FREQUENCIES: readonly { frequency: Frequency; name: string }[] = [
   { frequency: "eachTime", name: "Every time" },
@@ -218,24 +210,16 @@ const creditKeys = (): readonly LiveKey[] => [
   { id: "credits", name: "Map credits", press: () => openPage("credits") },
 ];
 
-/** It is a page of its own, and not one for a frame or a headset. */
-const accountKeys = ({ dogfight, isWorn }: BoardContext): readonly LiveKey[] =>
-  isWorn || useDogfight.getState().account === "none"
+const accountKeys = (): readonly LiveKey[] =>
+  useDogfight.getState().account === "none"
     ? []
-    : [
-        {
-          id: "account",
-          name: "Account",
-          press: () =>
-            dogfight.boot.leave(() => window.top?.location.assign(ACCOUNT)),
-        },
-      ];
+    : [{ id: "account", name: "Account", press: () => openPage("account") }];
 
 /** How the page is seen and heard, and how the head is turned. */
 export const readSetup: ReadPage = (context) => {
   const { dogfight, isCompact, isSideways, isWorn } = context;
   const isLobby = useDogfight.getState().stage === "lobby";
-  const tabs = isLobby ? [...accountKeys(context), ...creditKeys()] : [];
+  const tabs = isLobby ? [...accountKeys(), ...creditKeys()] : [];
 
   if (isWorn) return { ...readWornSetup(dogfight), tabs };
 
