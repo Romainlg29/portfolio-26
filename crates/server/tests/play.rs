@@ -103,6 +103,16 @@ impl Server {
         self.ask(request, &headers, b"").await
     }
 
+    /// What a pilot is given to begin a lesson with, as if that had been a minute ago.
+    async fn attempt_for(&self, token: &str) -> String {
+        let (head, body) = self.ask_as(token, "POST /v1/attempts").await;
+        assert!(head.starts_with("HTTP/1.1 201") && head.contains("no-store"), "{head}");
+        let records = rusqlite::Connection::open(self.folder.join("portfolio.db")).unwrap();
+        records.execute("UPDATE attempts SET given_at = given_at - 60", []).unwrap();
+
+        serde_json::from_slice::<Value>(&body).unwrap()["id"].as_str().unwrap().into()
+    }
+
     /// The flights of a pilot, once there are any: they are kept after the last word.
     async fn flights_of(&self, pilot: &Pilot) -> Value {
         let wait = async {
@@ -584,7 +594,7 @@ async fn takes_in_a_training_flight_from_a_page() {
     assert_eq!((&flights[0]["id"], &flights[0]["opponent"]), (&id, &json!("Simulator, Ace")));
     assert_eq!((&flights[0]["mode"], &flights[0]["side"]), (&json!("training"), &json!("one")));
     assert_eq!((&flights[0]["score"], &flights[0]["seconds"]), (&json!("lost"), &json!(10)));
-    assert_eq!(flights[0]["paints"], json!(["gold", "aggressor"]));
+    assert_eq!(flights[0]["paints"], json!(["grey", "aggressor"]), "gold is still to be earned");
     assert_eq!(server.ask_as(&pilot.token, &format!("GET /v1/flights/{id}")).await.1, bytes);
     assert_eq!(server.read("/v1/leaderboard").await, json!([]), "it rates nobody");
 
@@ -635,17 +645,20 @@ async fn takes_no_other_flight_for_the_task_of_a_day() {
     let seconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
     let today = seconds / (24 * 60 * 60);
     let bytes = train_in_the_page().recording().unwrap();
-    let send = async |day: u64, token: &str, body: &[u8]| {
+    let send = async |day: u64, token: &str, attempt: &str, body: &[u8]| {
         let headers = format!("Origin: https://site.example\r\nAuthorization: Bearer {token}\r\n");
-        let (head, _) = server.ask(&format!("POST /v1/daily/{day}"), &headers, body).await;
+        let (head, _) = server.ask(&format!("POST /v1/daily/{day}?attempt={attempt}"), &headers, body).await;
 
         head.split(' ').nth(1).unwrap().to_owned()
     };
 
-    assert_eq!(send(today, "made up", &bytes).await, "401");
-    assert_eq!(send(today, &pilot.token, &bytes).await, "422", "a fight is no task");
-    assert_eq!(send(today, &pilot.token, b"garbage").await, "422");
-    assert_eq!(send(today + 5, &pilot.token, &bytes).await, "410");
+    let attempt = server.attempt_for(&pilot.token).await;
+    assert_eq!(send(today, "made up", &attempt, &bytes).await, "401");
+    assert_eq!(send(today, &pilot.token, "", &bytes).await, "403", "it was not begun with the server");
+    assert_eq!(send(today, &pilot.token, &attempt, &bytes).await, "422", "a fight is no task");
+    assert_eq!(send(today, &pilot.token, &attempt, &bytes).await, "403", "it is used up");
+    assert_eq!(send(today, &pilot.token, "", b"garbage").await, "422");
+    assert_eq!(send(today + 5, &pilot.token, "", &bytes).await, "410");
     assert_eq!(server.read(&format!("/v1/daily/{today}")).await, json!([]));
 }
 
@@ -664,7 +677,7 @@ async fn tells_only_the_pilot_what_they_have_reached() {
     assert!(head.starts_with("HTTP/1.1 401"), "{head}");
 
     for (lesson, token, status) in
-        [("gates", "made up", "401"), ("gates", &pilot.token, "422"), ("acrobatics", &pilot.token, "400")]
+        [("gates", "made up", "401"), ("gates", &pilot.token, "403"), ("acrobatics", &pilot.token, "400")]
     {
         let (head, _) = server.ask(&format!("POST /v1/school/{lesson}"), &headers(token), &bytes).await;
         assert_eq!(head.split(' ').nth(1), Some(status), "{lesson}");

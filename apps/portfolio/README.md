@@ -983,6 +983,9 @@ README has the protocol.
   it shows the stars at once, and what the browser keeps is only a copy. While the server
   cannot be asked, the flight waits in `dogfight-school-unsent`. A site without a server goes
   by the browser alone.
+- A lesson begins with an attempt of the server's (`school/useAttempt.ts`), whose seed it is flown
+  with. `askWhenAble` waits a few seconds for one. Without it the lesson is flown all the same,
+  and its stars do not count.
 - The daily challenge is flown as a lesson is, by a `LessonRun` with a `day`. What it is comes
   from the rules (`daily.rs` in `crates/combat`), and `school/daily.ts` puts words to it: a
   leg of four rings each, which stay where they are, or a drone each. The best of the day and

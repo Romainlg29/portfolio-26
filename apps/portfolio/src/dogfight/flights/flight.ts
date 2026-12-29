@@ -32,6 +32,8 @@ const localFlight = z.object({
   uploadedAs: z.nullable(z.number()),
   /** Whether the server wants it no more than before if it is asked again */
   isRefused: z.boolean(),
+  /** What the server gave a lesson or a challenge to begin with, so that it counts */
+  attempt: z._default(z.nullable(z.string()), null),
 });
 
 const serverFlight = z.object({
@@ -62,7 +64,8 @@ export type ShownFlight = z.infer<typeof shownFlight>;
 export type FlownFlight = Pick<
   LocalFlight,
   "id" | "opponent" | "paints" | "score" | "ending" | "seconds" | "endedAt"
-> & { file: Uint8Array<ArrayBuffer> };
+> &
+  Partial<Pick<LocalFlight, "attempt">> & { file: Uint8Array<ArrayBuffer> };
 
 /** A flight in the list, wherever its recording is. */
 export type ListedFlight = Omit<ServerFlight, "id" | "score"> & {

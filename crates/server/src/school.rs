@@ -1,12 +1,13 @@
 //! How far each pilot got in the dogfight's school, and in the challenges of the days. A page
 //! sends its recording of a lesson, which is flown again here: nobody is taken at their word.
+use crate::attempts::Of;
 use crate::lobby::Lobby;
 use crate::look::Rank;
 use crate::pilot;
 use crate::records::{PilotId, Records, RecordsError, name, unix_seconds};
 use crate::upload::{recognize, take_in};
 use axum::Json;
-use axum::extract::{Path, Request, State};
+use axum::extract::{Path, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use combat::bot::Network;
@@ -17,9 +18,12 @@ use serde::Serialize;
 use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock};
 
+/// The last lessons of the chapters, but for the last chapter. `lessons.ts` in the page has the same.
+const CHECKRIDES: [LessonId; 3] =
+    [LessonId::FirstCheckride, LessonId::SecondCheckride, LessonId::ThirdCheckride];
 /// What the bot of the last lesson flies by. Pages have this one, also where the server's own
 /// bot flies by another.
-static NETWORK: LazyLock<Option<Arc<Network>>> = LazyLock::new(pilot::built_in);
+pub static NETWORK: LazyLock<Option<Arc<Network>>> = LazyLock::new(pilot::built_in);
 
 /// All that a pilot has reached, for their page to show.
 #[derive(Debug, PartialEq, Serialize)]
@@ -52,8 +56,10 @@ enum Refused {
     OtherRules,
     /// It is no recording, or the lesson was not passed in it
     NotPassed,
-    /// Somebody else has flown it, and shown it to everybody
-    Copy,
+    /// It was not begun with the server, or was sent in before, or is somebody else's
+    NoAttempt,
+    /// A checkride before it is still to be passed
+    Locked,
     Records(RecordsError),
 }
 
@@ -67,7 +73,8 @@ impl IntoResponse for Refused {
     fn into_response(self) -> Response {
         match self {
             Self::OtherRules => StatusCode::CONFLICT.into_response(),
-            Self::NotPassed | Self::Copy => StatusCode::UNPROCESSABLE_ENTITY.into_response(),
+            Self::NoAttempt | Self::Locked => StatusCode::FORBIDDEN.into_response(),
+            Self::NotPassed => StatusCode::UNPROCESSABLE_ENTITY.into_response(),
             Self::Records(error) => error.into_response(),
         }
     }
@@ -84,23 +91,34 @@ pub async fn reached(State(lobby): State<Lobby>, headers: HeaderMap) -> Result<R
 pub async fn fly(
     State(lobby): State<Lobby>,
     Path(lesson): Path<LessonId>,
+    Query(Of { attempt }): Query<Of>,
     request: Request,
 ) -> Result<Response, Response> {
-    let flown =
-        take_in(&lobby, request, move |records, pilot, bytes| judge(records, pilot.id, lesson, bytes));
+    let flown = take_in(&lobby, request, move |records, pilot, bytes| {
+        judge(records, pilot.id, lesson, &attempt, bytes)
+    });
 
     flown.await?.map(|flown| Json(flown).into_response()).map_err(IntoResponse::into_response)
 }
 
-fn judge(records: &Records, pilot: PilotId, lesson: LessonId, bytes: &[u8]) -> Result<Flown, Refused> {
+fn judge(
+    records: &Records,
+    pilot: PilotId,
+    lesson: LessonId,
+    attempt: &str,
+    bytes: &[u8],
+) -> Result<Flown, Refused> {
     let recording = Recording::read(bytes).ok_or(Refused::NotPassed)?;
 
     if recording.header.rules != RULES {
         return Err(Refused::OtherRules);
     }
 
-    if records.is_copy(&recording, pilot)? {
-        return Err(Refused::Copy);
+    if records.use_attempt(pilot, attempt, &recording)? != Some(recording.header.seed) {
+        return Err(Refused::NoAttempt);
+    }
+    if !records.is_open(pilot, lesson)? {
+        return Err(Refused::Locked);
     }
 
     let score = lesson.score_in(&recording, NETWORK.as_ref()).ok_or(Refused::NotPassed)?;
@@ -129,6 +147,21 @@ impl Records {
         )?)
     }
 
+    /// Each checkride opens the lessons after it.
+    fn is_open(&self, pilot: PilotId, lesson: LessonId) -> Result<bool, RecordsError> {
+        let connection = self.connection();
+        let mut question =
+            connection.prepare_cached("SELECT 1 FROM lessons WHERE pilot = ?1 AND lesson = ?2")?;
+
+        for checkride in CHECKRIDES.into_iter().filter(|checkride| *checkride < lesson) {
+            if !question.exists(params![pilot, name(checkride)])? {
+                return Ok(false);
+            }
+        }
+
+        Ok(true)
+    }
+
     pub async fn reached(&self, pilot: PilotId) -> Result<Reached, RecordsError> {
         self.ask(move |connection| {
             let lessons = connection
@@ -145,11 +178,14 @@ impl Records {
 
     /// What the school calls a pilot.
     pub async fn rank_of(&self, pilot: PilotId) -> Result<Rank, RecordsError> {
-        let question = "SELECT coalesce(sum(stars), 0) FROM lessons WHERE pilot = ?1";
-        let stars = self.ask(move |connection| connection.query_row(question, [pilot], |row| row.get(0)));
-
-        Ok(Rank::of(stars.await?))
+        self.ask(move |connection| read_rank(connection, pilot)).await
     }
+}
+
+pub fn read_rank(connection: &Connection, pilot: PilotId) -> rusqlite::Result<Rank> {
+    let question = "SELECT coalesce(sum(stars), 0) FROM lessons WHERE pilot = ?1";
+
+    connection.query_row(question, [pilot], |row| row.get(0)).map(Rank::of)
 }
 
 fn last_day_of(connection: &Connection, pilot: PilotId) -> rusqlite::Result<Option<FlownDay>> {
@@ -204,31 +240,60 @@ mod tests {
         let (pilot, _) = records.enlist().await.unwrap();
         let bytes = turn_hard();
 
-        let Flown { score, best } = judge(&records, pilot.id, LessonId::HardTurn, &bytes).unwrap();
+        let sends = |pilot, lesson, bytes: &[u8]| {
+            let attempt = records.attempt_from(pilot, 7, 600);
+
+            judge(&records, pilot, lesson, &attempt, bytes)
+        };
+
+        let Flown { score, best } = sends(pilot.id, LessonId::HardTurn, &bytes).unwrap();
         assert!(score.stars >= 1 && score.points >= 1_200, "{score:?}");
         assert_eq!(score, best);
         let reached = records.reached(pilot.id).await.unwrap();
         assert_eq!(reached, Reached { lessons: BTreeMap::from([("hard-turn".into(), best)]), daily: None });
 
         for (lesson, sent) in [(LessonId::Gates, &bytes[..]), (LessonId::HardTurn, b"garbage")] {
-            assert!(matches!(judge(&records, pilot.id, lesson, sent), Err(Refused::NotPassed)));
+            assert!(matches!(sends(pilot.id, lesson, sent), Err(Refused::NotPassed)));
         }
-
-        // One that everybody could see is worth nothing to others
-        let (other, _) = records.enlist().await.unwrap();
-        let order = "INSERT INTO flights (mode, one, one_callsign, two_callsign, score, seconds, bytes, is_uploaded, ended_at)
-            VALUES ('training', ?1, '', '', 'won', 60, 5, 1, 1)";
-        records.connection().execute(order, [pilot.id]).unwrap();
-        let order = "INSERT INTO shares VALUES (1, ?1, 1, '7', 0)";
-        records.connection().execute(order, [pilot.id]).unwrap();
-        assert!(matches!(judge(&records, other.id, LessonId::HardTurn, &bytes), Err(Refused::Copy)));
-        assert!(judge(&records, pilot.id, LessonId::HardTurn, &bytes).is_ok());
 
         // The same flight, as a page with other rules would have it
         let mut other = bytes;
         let at = other.windows(RULES.len()).position(|part| part == RULES.as_bytes()).unwrap();
         other[at] = if other[at] == b'0' { b'1' } else { b'0' };
-        assert!(matches!(judge(&records, pilot.id, LessonId::HardTurn, &other), Err(Refused::OtherRules)));
+        assert!(matches!(sends(pilot.id, LessonId::HardTurn, &other), Err(Refused::OtherRules)));
+    }
+
+    #[tokio::test]
+    async fn a_recording_counts_once_and_for_who_began_it() {
+        let records = Records::in_memory();
+        let (pilot, _) = records.enlist().await.unwrap();
+        let (thief, _) = records.enlist().await.unwrap();
+        let bytes = turn_hard();
+        let sends = |pilot, attempt: &str| judge(&records, pilot, LessonId::HardTurn, attempt, &bytes);
+        let attempt = records.attempt_from(pilot.id, 7, 600);
+
+        assert!(matches!(sends(thief.id, &attempt), Err(Refused::NoAttempt)));
+        // Their own attempt has another seed than what they have copied
+        let own = records.attempt_from(thief.id, 8, 600);
+        assert!(matches!(sends(thief.id, &own), Err(Refused::NoAttempt)));
+        assert!(matches!(sends(pilot.id, ""), Err(Refused::NoAttempt)));
+        assert!(sends(pilot.id, &attempt).is_ok());
+        assert!(matches!(sends(pilot.id, &attempt), Err(Refused::NoAttempt)));
+        assert_eq!(records.reached(thief.id).await.unwrap().lessons.len(), 0);
+    }
+
+    #[tokio::test]
+    async fn a_checkride_opens_the_next_chapter() {
+        let records = Records::in_memory();
+        let (pilot, _) = records.enlist().await.unwrap();
+        let is_open = |lesson| records.is_open(pilot.id, lesson).unwrap();
+        let pass = |lesson| records.keep_lesson(pilot.id, lesson, Score { points: 1, stars: 1 }).unwrap();
+
+        assert!(is_open(LessonId::FirstCheckride) && !is_open(LessonId::BreakTurn));
+        pass(LessonId::FirstCheckride);
+        assert!(is_open(LessonId::SecondCheckride) && !is_open(LessonId::Scissors));
+        pass(LessonId::ThirdCheckride);
+        assert!(!is_open(LessonId::Cobra), "the second one is missing");
     }
 
     #[tokio::test]

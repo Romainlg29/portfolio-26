@@ -6,6 +6,8 @@ import { serverAddress } from "../serverAddress";
 
 const REFUSAL_WORDS: Readonly<Record<Refusal, string>> = {
   hidden: "Somebody who flew in it does not want it in the gallery.",
+  notTrue:
+    "Lessons stay private, and so does what the server cannot fly again.",
   stillCounts:
     "It can go into the gallery in two days, once its challenge is over.",
   failed: "The server did not answer. Try again.",

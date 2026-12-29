@@ -1,12 +1,13 @@
 //! Takes in a training flight that a page has flown by itself, against its own bot.
 //! Nothing it says is believed further than its own list of flights: it rates nobody.
 use crate::accounts::session_of;
-use crate::flights::{FlightId, Flown};
+use crate::flights::{FlightError, FlightId, Flown};
 use crate::lobby::Lobby;
-use crate::look::Paint;
+use crate::look::{Look, Paint, Rank};
 use crate::protocol::Mode;
 use crate::rating::Score;
-use crate::records::{Pilot, Records};
+use crate::records::{Pilot, Records, RecordsError};
+use crate::school::read_rank;
 use crate::session::LONGEST_TOKEN;
 use axum::Json;
 use axum::body::Bytes;
@@ -52,8 +53,11 @@ pub async fn upload(
 ) -> Result<Response, Response> {
     let opponent = read_callsign(&against.opponent);
     let paints = read_paints(&against.paints);
-    let keep = move |records: &Records, pilot: Pilot, bytes: &[u8]| {
+    let keep = move |records: &Records, pilot: Pilot, bytes: &[u8]| -> Result<_, FlightError> {
         let Some(header) = read_header(bytes) else { return Ok(None) };
+
+        let rank = read_rank(&records.connection(), pilot.id).map_err(RecordsError::from)?;
+        let paints = earned(&paints, rank);
 
         records.keep_flight(&flown(pilot, opponent, paints, &header), bytes).map(Some)
     };
@@ -182,6 +186,15 @@ fn read_paints(text: &str) -> Vec<Paint> {
     paints.filter(|paints| paints.len() == 2).unwrap_or_default()
 }
 
+/// The pilot's as far as they have earned it, and the bot's, of which only the enemy's is not plain.
+fn earned(paints: &[Paint], rank: Rank) -> Vec<Paint> {
+    match *paints {
+        [own, Paint::Aggressor] => vec![Look::earned(own, rank).paint, Paint::Aggressor],
+        [own, _] => vec![Look::earned(own, rank).paint, Paint::Grey],
+        _ => Vec::new(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -196,6 +209,8 @@ mod tests {
     #[test]
     fn reads_the_paints_of_both_or_of_none() {
         assert_eq!(read_paints("gold,aggressor"), [Paint::Gold, Paint::Aggressor]);
+        assert_eq!(earned(&[Paint::Gold, Paint::Aggressor], Rank::Ace), [Paint::Grey, Paint::Aggressor]);
+        assert_eq!(earned(&[Paint::Ocean, Paint::Gold], Rank::Ace), [Paint::Ocean, Paint::Grey]);
 
         for odd in ["", "gold", "gold,invisible", "gold,grey,grey", "gold,grey,grey,grey"] {
             assert!(read_paints(odd).is_empty(), "{odd}");

@@ -34,7 +34,12 @@ export const fetchDaily = async (
   return z.parse(z.array(standing), await answer.json());
 };
 
-type Sending = { day: number; caller: Caller; file: Uint8Array<ArrayBuffer> };
+type Sending = {
+  day: number;
+  caller: Caller;
+  attempt: string;
+  file: Uint8Array<ArrayBuffer>;
+};
 
 /**
  * Sends a flight in, which the server flies again to take its time.
@@ -42,19 +47,22 @@ type Sending = { day: number; caller: Caller; file: Uint8Array<ArrayBuffer> };
  */
 export const sendDaily = async (
   serverAddress: string,
-  { day, caller, file }: Sending,
+  { day, caller, attempt, file }: Sending,
 ): Promise<DailyStanding> => {
   const { credentials, headers } = callAs(caller);
-  const answer = await fetch(addressOf(serverAddress, day), {
-    method: "POST",
-    credentials,
-    headers: {
-      ...headers,
-      "Content-Type": "application/octet-stream",
+  const answer = await fetch(
+    `${addressOf(serverAddress, day)}?attempt=${attempt}`,
+    {
+      method: "POST",
+      credentials,
+      headers: {
+        ...headers,
+        "Content-Type": "application/octet-stream",
+      },
+      body: file,
+      signal: AbortSignal.timeout(PATIENCE_MILLISECONDS),
     },
-    body: file,
-    signal: AbortSignal.timeout(PATIENCE_MILLISECONDS),
-  });
+  );
 
   if (!answer.ok) throw new Error(`The challenge answers ${answer.status}`);
 

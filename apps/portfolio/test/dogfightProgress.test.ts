@@ -21,6 +21,7 @@ const PASSED: LessonResult = {
   server: null,
 };
 
+let attempt: string | null = "first";
 const answer = vi.fn<typeof fetch>();
 const asked = (): readonly string[] =>
   answer.mock.calls.map(
@@ -35,6 +36,7 @@ const createProgress = (serverAddress: string | null = ADDRESS): Progress =>
     flights: {
       last: { localId: "one" } as ListedFlight,
       readKept: (id) => Promise.resolve(id === "one" ? FILE : null),
+      readAttempt: () => Promise.resolve(attempt),
     },
     serverAddress,
     readCaller: () => ({ type: "browser", token: "token" }),
@@ -48,6 +50,7 @@ const passGates = (): void => {
 
 beginSchoolDays();
 beforeEach(() => {
+  attempt = "first";
   answer.mockReset();
   vi.stubGlobal("fetch", answer);
 });
@@ -108,7 +111,10 @@ describe("a lesson that was passed", () => {
     stop();
 
     expect(words).toEqual(["asking", "kept"]);
-    expect(asked()).toEqual(["POST /school/gates", "GET /school"]);
+    expect(asked()).toEqual([
+      "POST /school/gates?attempt=first",
+      "GET /school",
+    ]);
     expect(answer.mock.calls[0]![1]?.body).toEqual(FILE);
     expect(starsOf("gates")).toBe(3);
   });
@@ -142,10 +148,23 @@ describe("a lesson that was passed", () => {
     await createProgress().meet();
 
     expect(asked()).toEqual([
-      "POST /school/gates",
+      "POST /school/gates?attempt=first",
       "GET /school",
       "GET /school",
     ]);
+  });
+});
+
+describe("a lesson that the server has no part in", () => {
+  it("does not count if it was not begun with the server", async () => {
+    attempt = null;
+    passGates();
+    answer.mockResolvedValueOnce(reached());
+    await createProgress().send();
+
+    expect(useSchool.getState().result?.server).toBe("uncounted");
+    expect(asked()).toEqual(["GET /school"]);
+    expect(starsOf("gates")).toBe(0);
   });
 
   it("is not sent if the instructor flew some of it", async () => {

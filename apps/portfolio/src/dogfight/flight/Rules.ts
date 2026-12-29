@@ -363,9 +363,12 @@ export class Rules {
     return this._readText(this._exports.tell_lesson(LESSON_IDS.indexOf(id)));
   }
 
-  /** Begins to fly a lesson. */
-  flyLesson(id: LessonId): void {
-    this._exports.fly_lesson(LESSON_IDS.indexOf(id), drawSeed());
+  /**
+   * Begins to fly a lesson.
+   * @param seed The server's, for one that is to count
+   */
+  flyLesson(id: LessonId, seed = drawSeed()): void {
+    this._exports.fly_lesson(LESSON_IDS.indexOf(id), seed);
   }
 
   /** Hands the controls that are held to the training fight. */
