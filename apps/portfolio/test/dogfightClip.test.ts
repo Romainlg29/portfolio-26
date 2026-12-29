@@ -125,7 +125,12 @@ const createStudio = () => {
   const film = new FlightReplay(createRules());
   const studio = new ClipStudio(film);
 
-  film.open(flown.file, { side: "one", opponent: "Drone", players: [] });
+  film.open(flown.file, {
+    side: "one",
+    opponent: "Drone",
+    players: [],
+    paints: [],
+  });
   useFlightReplay.setState({ isPlaying: false });
 
   /** Draws as the page does, until the clip is made or so many frames are. */

@@ -127,10 +127,11 @@ export class Flights {
 
     if (this._serverAddress === null || token === null) return;
 
-    const { opponent } = flight;
+    const { opponent, paints } = flight;
     const sent = await sendFlight(this._serverAddress, {
       token,
       opponent,
+      paints,
       file,
     });
 

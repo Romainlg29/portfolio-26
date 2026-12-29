@@ -3,6 +3,7 @@
 use crate::flights::{Flier, Flown};
 use crate::hands::Hands;
 use crate::lobby::Lobby;
+use crate::look::Paint;
 use crate::protocol::{Mode, Opponent, Player as Named, ToPilot};
 use crate::rating::Score;
 use crate::records::{Pilot, PilotId, RankedResult, RatingChange};
@@ -157,6 +158,11 @@ impl Player {
             Contender::Pilot { pilot, .. } => Some(pilot.id),
             Contender::Bot { .. } => None,
         }
+    }
+
+    /// A bot's is the plain one.
+    fn paint(&self) -> Paint {
+        self.as_opponent().look.unwrap_or_default().paint
     }
 
     fn as_opponent(&self) -> Opponent {
@@ -586,6 +592,7 @@ impl Arena {
             pilots: [0, 1].map(|index| players[index].pilot_id().filter(|_| is_between_two)),
             callsigns: [0, 1].map(|index| players[index].as_opponent().callsign),
             fliers,
+            paints: players.iter().map(Player::paint).collect(),
             score: Score::of_first(outcome.and_then(|outcome| outcome.winner)),
             ending: outcome.map(|outcome| outcome.ending),
             seconds: fight.steps() / STEPS_PER_SECOND,

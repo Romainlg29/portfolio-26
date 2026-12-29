@@ -196,6 +196,7 @@ const FLOWN: ListedFlight = {
   side: "three",
   opponent: "7 others",
   players: [],
+  paints: [],
   score: "lost",
   ending: "shotDown",
   seconds: 90,

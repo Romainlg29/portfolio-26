@@ -1,13 +1,13 @@
-import type { Paint } from "@/deck/useLook";
+import { type Paint, wornPaint } from "@/deck/useLook";
 import type { FlownFlight } from "../flights/flight";
 import { scoreOf } from "../flights/scoreOf";
 import type { Rules } from "../flight/Rules";
+import { BOT_CALLSIGNS, botPaintOf } from "./bots";
 import type { Line, LineListener } from "./Line";
 import {
   type Battle,
   type Drill,
   type PilotMessage,
-  type Skill,
   trainingReport,
 } from "./messages";
 
@@ -16,13 +16,6 @@ const STEPS_BETWEEN_VIEWS = 3;
 const STEPS_PER_SECOND = 60;
 /** The visitor's, in every training fight. */
 const OWN_SIDE = "one";
-
-const CALLSIGNS: Readonly<Record<Skill, string>> = {
-  rookie: "Rookie",
-  veteran: "Veteran",
-  ace: "Ace",
-  ai: "AI",
-};
 
 const TARGETS: Readonly<Record<Drill, string>> = {
   free: "Nobody",
@@ -76,14 +69,7 @@ const BEGINS: ReadonlySet<PilotMessage["type"]> = new Set([
   "daily",
 ]);
 
-/** The best of the bots are painted as those who play the enemy. */
-const BOT_PAINTS: Readonly<Partial<Record<Skill, Paint>>> = {
-  ace: "aggressor",
-  ai: "aggressor",
-};
-
 type Terms = {
-  paint?: Paint | undefined;
   battle?: Battle | undefined;
   isPlayground?: boolean;
 };
@@ -102,6 +88,8 @@ export class TrainingLine implements Line {
   protected _fight = 0;
   protected _id = "";
   protected _opponent = "";
+  /** The visitor's and the opponent's, as the fight began */
+  protected _paints: readonly Paint[] = [];
   /** The first step that was flown, and the last one that is known of */
   protected _liveSince: number | null = null;
   protected _lastStep = 0;
@@ -128,10 +116,7 @@ export class TrainingLine implements Line {
     }
     if (message.type === "train") {
       rules.train(message);
-      this._begin(CALLSIGNS[message.skill], {
-        battle: message.battle,
-        paint: BOT_PAINTS[message.skill],
-      });
+      this._begin(BOT_CALLSIGNS[message.skill], { battle: message.battle });
     } else if (message.type === "playground") {
       rules.practise(message);
       this._begin(TARGETS[message.drill], { isPlayground: true });
@@ -163,8 +148,10 @@ export class TrainingLine implements Line {
 
   protected _begin(
     callsign: string,
-    { battle = "dogfight", paint = "grey", isPlayground = false }: Terms,
+    { battle = "dogfight", isPlayground = false }: Terms,
   ): void {
+    const paint = botPaintOf(callsign);
+
     fights += 1;
     // The server's fights count up from one: none of them is below it
     this._fight = -fights;
@@ -172,6 +159,7 @@ export class TrainingLine implements Line {
     this._isOn = true;
     this._id = `${Date.now()}-${fights}`;
     this._opponent = callsign;
+    this._paints = [wornPaint(), paint];
     this._liveSince = null;
     this._listener.onMessage({
       type: "matched",
@@ -224,10 +212,10 @@ export class TrainingLine implements Line {
 
       if (!file) return;
 
-      const { _id: id, _opponent: opponent } = this;
+      const { _id: id, _opponent: opponent, _paints: paints } = this;
 
       this._keep(
-        { ...end, id, opponent, seconds, endedAt: Date.now(), file },
+        { ...end, id, opponent, paints, seconds, endedAt: Date.now(), file },
         isLeaving,
       );
     } catch {

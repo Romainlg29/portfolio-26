@@ -1,5 +1,6 @@
 //! Every fight that was flown, to show it again and to teach bots: its recording in a
 //! file of its own, and who flew it in the records. None is ever deleted.
+use crate::look::Paint;
 use crate::protocol::Mode;
 use crate::rating::Score;
 use crate::records::{PilotId, Records, RecordsError, name, seen_by, unix_seconds};
@@ -25,6 +26,8 @@ pub struct Flown {
     pub callsigns: [String; 2],
     /// Among many everybody who was there, by the number of their side. Else nobody
     pub fliers: Vec<Flier>,
+    /// How each jet was painted, by the number of its side. Empty if nobody said
+    pub paints: Vec<Paint>,
     /// How it went for the first of the two
     pub score: Score,
     /// None for a fight that was cut short
@@ -55,6 +58,8 @@ pub struct PastFlight {
     pub opponent: String,
     /// Among many the callsigns of all, by the number of their side. Else empty
     pub players: Vec<String>,
+    /// By the number of the side. Empty for a flight from before that was kept
+    pub paints: Vec<String>,
     pub score: String,
     pub ending: Option<String>,
     pub seconds: u32,
@@ -143,10 +148,10 @@ impl Records {
         self.ask(move |connection| {
             let question = "
                 SELECT id, mode, iif(one = ?1, two_callsign, one_callsign), score, ending, seconds, ended_at,
-                one IS ?1, NULL FROM flights WHERE one = ?1 OR two = ?1
+                one IS ?1, NULL, paints FROM flights WHERE one = ?1 OR two = ?1
                 UNION ALL
                 SELECT flights.id, mode, '', fliers.score, fliers.ending, seconds, ended_at,
-                TRUE, fliers.place FROM fliers JOIN flights ON flights.id = flight WHERE pilot = ?1
+                TRUE, fliers.place, paints FROM fliers JOIN flights ON flights.id = flight WHERE pilot = ?1
                 ORDER BY 1 DESC LIMIT ?2";
             let mut flights: Vec<PastFlight> = connection
                 .prepare_cached(question)?
@@ -160,6 +165,7 @@ impl Records {
                         side: Side::ALL.get(usize::from(place)).map(name).unwrap_or_default(),
                         opponent: row.get(2)?,
                         players: Vec::new(),
+                        paints: split_paints(&row.get::<_, String>(9)?),
                         score: seen_by(is_first, row.get(3)?),
                         ending: row.get(4)?,
                         seconds: row.get(5)?,
@@ -203,6 +209,15 @@ impl Records {
     }
 }
 
+/// All of them in one column, as nobody asks for one alone.
+fn join_paints(paints: &[Paint]) -> String {
+    paints.iter().map(name).collect::<Vec<_>>().join(",")
+}
+
+fn split_paints(column: &str) -> Vec<String> {
+    column.split(',').filter(|paint| !paint.is_empty()).map(Into::into).collect()
+}
+
 /// Whom it was against, in a flight of many.
 fn others_of(PastFlight { side, players, .. }: &PastFlight) -> String {
     let mut others = players.iter().zip(Side::ALL).filter(|(_, other)| name(other) != *side);
@@ -230,8 +245,8 @@ fn uploaded_bytes(transaction: &Transaction) -> rusqlite::Result<i64> {
 fn insert(transaction: &Transaction, flown: &Flown, bytes: i64) -> rusqlite::Result<FlightId> {
     transaction.query_row(
         "INSERT INTO flights (mode, one, two, one_callsign, two_callsign, score, ending, seconds, bytes,
-        is_uploaded, ended_at) VALUES (?1, (SELECT id FROM pilots WHERE id = ?2),
-        (SELECT id FROM pilots WHERE id = ?3), ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11) RETURNING id",
+        is_uploaded, ended_at, paints) VALUES (?1, (SELECT id FROM pilots WHERE id = ?2),
+        (SELECT id FROM pilots WHERE id = ?3), ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12) RETURNING id",
         params![
             name(flown.mode),
             flown.pilots[0],
@@ -243,7 +258,8 @@ fn insert(transaction: &Transaction, flown: &Flown, bytes: i64) -> rusqlite::Res
             flown.seconds,
             bytes,
             flown.is_uploaded,
-            unix_seconds()
+            unix_seconds(),
+            join_paints(&flown.paints)
         ],
         |row| row.get(0),
     )
@@ -275,6 +291,7 @@ mod tests {
             score: Score::Won,
             ending: Some(Ending::ShotDown),
             fliers: Vec::new(),
+            paints: vec![Paint::Ocean, Paint::Grey],
             seconds: 61,
             is_uploaded: false,
         }
@@ -303,6 +320,10 @@ mod tests {
         assert_eq!((of_two[0].id, of_two[0].side.as_str(), of_two[0].score.as_str()), (id, "two", "lost"));
         assert_eq!((&of_one[0].opponent, &of_two[0].opponent), (&two.callsign, &one.callsign));
         assert_eq!((of_one[0].mode.as_str(), of_one[0].ending.as_deref()), ("friendly", Some("shotDown")));
+        assert_eq!(
+            (&of_one[0].paints, &of_two[0].paints),
+            (&vec!["ocean".into(), "grey".into()], &of_one[0].paints)
+        );
 
         records
             .ask(move |connection| connection.execute("DELETE FROM pilots WHERE id = ?1", [one.id]))
@@ -342,6 +363,7 @@ mod tests {
                 flier(None, "Ace 1", Score::Lost, Some(Ending::ShotDown)),
                 flier(Some(&three), "Heron", Score::Won, Some(Ending::ShotDown)),
             ],
+            paints: vec![Paint::Gold, Paint::Grey, Paint::Desert],
             ..flown([None, None])
         };
         let before = records.keep_flight(&flown([Some(&one), None]), b"flown").unwrap();
@@ -352,6 +374,7 @@ mod tests {
         assert_eq!((of_one[0].side.as_str(), of_one[0].score.as_str()), ("one", "lost"));
         assert_eq!((of_one[0].mode.as_str(), of_one[0].ending.as_deref()), ("room", Some("crashed")));
         assert_eq!(of_one[0].players, ["Lynx", "Ace 1", "Heron"]);
+        assert_eq!(of_one[0].paints, ["gold", "grey", "desert"]);
         assert_eq!(of_one[0].opponent, "2 others");
         assert!(of_one[1].players.is_empty(), "one between two has none");
 
