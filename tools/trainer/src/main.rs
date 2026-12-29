@@ -3,6 +3,7 @@ mod curves;
 mod eval;
 mod learn;
 mod play;
+mod tune;
 
 use combat::battle::Battle;
 use combat::bot::Network;
@@ -13,7 +14,8 @@ const HELP: &str =
     "trainer train [--decisions 20000000] [--out FILE] [--run DIR] [--battle dogfight|bvr|both]
               [--threads N] [--gpu] [--resume] [--patience 10]
               [--from FILE] [--league DIR] [--against FILE]
-trainer eval FILE [--fights 200] [--threads N]";
+trainer eval FILE [--fights 200] [--threads N]
+trainer tune FILE [--rounds 15] [--threads N]";
 
 /// Where the game takes its model from.
 const MODEL: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/combat/models/pilot.bin");
@@ -87,6 +89,13 @@ fn run() -> Result<(), String> {
             let fights = words.number("--fights", 200)?;
             let path = words.0.get(1).map_or_else(|| MODEL.into(), PathBuf::from);
             eval::report(&read(&path)?, fights, threads);
+
+            Ok(())
+        }
+        Some("tune") => {
+            let rounds = words.number("--rounds", 15)?;
+            let path = words.0.get(1).map_or_else(|| MODEL.into(), PathBuf::from);
+            tune::tune(&read(&path)?, rounds, threads);
 
             Ok(())
         }
