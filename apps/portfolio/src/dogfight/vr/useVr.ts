@@ -20,6 +20,8 @@ export type VrCinema = {
 type Vr = {
   /** Has the headset show the fight, once what it takes is there */
   enter: (() => Promise<void>) | null;
+  /** Whether what it takes is being made */
+  isPreparing: boolean;
   /** From the press until the headset gives the page back */
   isOpen: boolean;
   /** Whether the headset has its picture: it comes a while after the press */
@@ -41,6 +43,7 @@ const nothing = (): void => {};
 /** Whether the fight is seen in a headset. What does that is only fetched there. */
 export const useVr = create<Vr>()(() => ({
   enter: null,
+  isPreparing: false,
   isOpen: false,
   isShown: false,
   hasFailed: false,

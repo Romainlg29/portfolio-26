@@ -2,16 +2,18 @@ import { type RootStore, useStore } from "@react-three/fiber";
 import { useEffect } from "react";
 import { isHeadset } from "@/quality/isHeadset";
 import { takeGrant } from "./granted";
+import { windowFrames } from "./windowFrames";
 import type { WornPlace } from "./WornSession";
 
 type Changes = {
   enter?: (() => Promise<void>) | null;
+  isPreparing?: boolean;
   hasFailed?: boolean;
 };
 
 /**
- * On a headset only: fetches what shows a place in it, and has the page offer
- * it. Who comes from another page with the headset on is in it at once.
+ * On a headset only: fetches what shows a place in it, makes that ready, and has
+ * the page offer it. Who comes from another page with the headset on is in it at once.
  * @param createPlace Fetches it. The same function for as long as the place is
  * @param tell Tells the page
  */
@@ -23,6 +25,8 @@ export const useWornSession = (
 
   useEffect(() => {
     if (!isHeadset()) return;
+
+    windowFrames.watch();
 
     const listening = new AbortController();
     const { signal } = listening;
@@ -38,15 +42,21 @@ export const useWornSession = (
         const worn = new WornSession(store, place);
 
         signal.addEventListener("abort", () => worn.dispose());
-        tell({ enter: () => worn.enter() });
 
         const session = await takeGrant();
 
         if (session) void worn.enter(session);
+        else {
+          tell({ isPreparing: true });
+          await worn.rehearse();
+        }
+        if (signal.aborted) return;
+
+        tell({ enter: () => worn.enter(), isPreparing: false });
       } catch (error) {
         // The page goes on without it
         console.warn("VR did not load.", error);
-        tell({ hasFailed: true });
+        tell({ hasFailed: true, isPreparing: false });
       }
     };
 
@@ -54,7 +64,7 @@ export const useWornSession = (
 
     return () => {
       listening.abort();
-      tell({ enter: null });
+      tell({ enter: null, isPreparing: false });
     };
   }, [store, createPlace, tell]);
 };

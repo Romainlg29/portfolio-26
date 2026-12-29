@@ -1,4 +1,4 @@
-import { keepWindowFrames } from "./keepWindowFrames";
+import { windowFrames } from "./windowFrames";
 
 declare global {
   interface Window {
@@ -7,22 +7,23 @@ declare global {
   }
 }
 
-let restoreFrames: (() => void) | null = null;
+let isHeld = false;
 
 /** Gives the window its frames back, and knows of no session any more. */
 const forget = (): void => {
   window.grantedVr = undefined;
-  restoreFrames?.();
-  restoreFrames = null;
+  if (isHeld) windowFrames.release();
+  isHeld = false;
 };
 
 const hold = (): void => {
   const { grantedVr } = window;
 
-  if (!grantedVr || restoreFrames) return;
+  if (!grantedVr || isHeld) return;
 
   // The headset stops them from now on, and all that loads waits by them
-  restoreFrames = keepWindowFrames();
+  isHeld = true;
+  windowFrames.hold();
   grantedVr.then(
     (session) => session.addEventListener("end", forget, { once: true }),
     forget,

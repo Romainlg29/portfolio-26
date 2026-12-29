@@ -71,7 +71,18 @@ const readWaiting = (context: BoardContext): LivePage | null => {
 
 /** On a headset only: takes its wearer into the cockpit. */
 export const headsetKeys = (): readonly LiveKey[] => {
-  const { enter, isOpen } = useVr.getState();
+  const { enter, isOpen, isPreparing } = useVr.getState();
+
+  if (isPreparing) {
+    return [
+      {
+        id: "vr-ready",
+        name: "Fly in VR",
+        note: "Getting ready…",
+        picture: "headset",
+      },
+    ];
+  }
 
   return isHeadset() && enter && !isOpen
     ? [

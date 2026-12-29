@@ -329,16 +329,16 @@ type Options = {
 };
 
 /**
- * Makes every pipeline of some passes, all at once. Three's own
- * `compileAsync` waits for each object's before it asks for the next one's.
+ * Asks for every pipeline of some passes.
+ * @param made Is given what each takes
  */
-export const compilePasses = async (
+const askFor = async (
   renderer: WebGPURenderer,
   passes: readonly Pass[],
-  { inScene, isAll = false, hasOutput = false, isLeftOut }: Options = {},
+  made: Promise<void>[],
+  { inScene, isAll = false, hasOutput = false, isLeftOut }: Options,
 ): Promise<void> => {
   const pipelines = internalsOf(renderer)._pipelines;
-  const made: Promise<void>[] = [];
   const make = pipelines.getForRender.bind(pipelines);
 
   const collect: PipelineMaker = (renderObject, promises = null) =>
@@ -359,6 +359,42 @@ export const compilePasses = async (
   } finally {
     pipelines.getForRender = make;
   }
+};
 
+/** Of each renderer, when the last of its compilations has asked for all it takes. */
+const asked = new WeakMap<WebGPURenderer, Promise<unknown>>();
+
+/**
+ * Has one compilation ask after the other. Three keeps what it sets for one on the
+ * renderer over its pauses, so two at a time take each other's: one of them fails,
+ * and what is drawn next can go into a target that nobody sees.
+ */
+const inTurn = (
+  renderer: WebGPURenderer,
+  ask: () => Promise<void>,
+): Promise<void> => {
+  const asking = (asked.get(renderer) ?? Promise.resolve()).then(ask);
+
+  // One that fails is told to whoever wants it, and not to the next
+  asked.set(
+    renderer,
+    asking.catch(() => {}),
+  );
+
+  return asking;
+};
+
+/**
+ * Makes every pipeline of some passes, all at once. Three's own
+ * `compileAsync` waits for each object's before it asks for the next one's.
+ */
+export const compilePasses = async (
+  renderer: WebGPURenderer,
+  passes: readonly Pass[],
+  options: Options = {},
+): Promise<void> => {
+  const made: Promise<void>[] = [];
+
+  await inTurn(renderer, () => askFor(renderer, passes, made, options));
   await Promise.all(made);
 };
