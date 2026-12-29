@@ -1,51 +1,17 @@
-import { Quaternion, Vector3 } from "three";
+import { Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { pressWornKeys, shutWornKeys, useWornKeys } from "@/deck/wornKeys";
 import { useDogfight } from "@/dogfight/combat/useDogfight";
 import { useHelmet } from "@/dogfight/hud/useHelmet";
 import { FULL_THROTTLE, PilotInput } from "@/dogfight/input/PilotInput";
 import { useControls } from "@/dogfight/input/useControls";
 import { VrHands } from "@/dogfight/vr/VrHands";
 import type { View } from "@/dogfight/net/messages";
+import { createHand, GRIP, LOWER, STICK, TRIGGER, UPPER } from "./createHand";
 
 const FRAME_SECONDS = 1 / 72;
 /** Frames after which a hand that closed on its lever may fire. */
 const SETTLED = 40;
-const [TRIGGER, GRIP, STICK, LOWER, UPPER] = [0, 1, 3, 4, 5] as const;
-
-/** One controller, as the headset's browser describes it. */
-const createHand = (handedness: "left" | "right") => {
-  const buttons = Array.from({ length: 6 }, () => ({ value: 0 }));
-  const axes = [0, 0, 0, 0];
-  const hand = {
-    place: new Vector3(),
-    attitude: new Quaternion(),
-    isTracked: true,
-    isTaken: false,
-    get isSqueezed() {
-      return buttons[GRIP]!.value > 0.5;
-    },
-    source: { handedness, gamepad: { buttons, axes } } as unknown,
-  };
-
-  return {
-    hand: hand as unknown as {
-      place: Vector3;
-      attitude: Quaternion;
-      isTracked: boolean;
-      isTaken: boolean;
-      isSqueezed: boolean;
-      source: XRInputSource | null;
-    },
-    press: (button: number, value = 1) => {
-      buttons[button]!.value = value;
-    },
-    tilt: (across: number, down: number) => {
-      axes[2] = across;
-      axes[3] = down;
-    },
-  };
-};
-
 const wearHeadset = () => {
   const left = createHand("left");
   const right = createHand("right");
@@ -319,12 +285,12 @@ describe("the thumb of the hand on the throttle", () => {
 });
 
 describe("a button that was given something else to do", () => {
-  const { bindWorn } = useControls.getState();
+  const { shareWorn, swapWorn, takeOffWorn } = useControls.getState();
 
   it("fires the gun from the other hand, as long as that grips", () => {
     const { left, right, input, pass } = wearHeadset();
 
-    bindWorn({ button: "left-lower", way: "tap" }, "fire");
+    swapWorn({ button: "left-lower", way: "tap" }, "fire");
     left.press(GRIP);
     right.press(GRIP);
     pass(SETTLED);
@@ -347,8 +313,8 @@ describe("a button that was given something else to do", () => {
   it("launches at once where it does nothing else", () => {
     const { right, act, pass } = wearHeadset();
 
-    bindWorn({ button: "right-lower", way: "tap" }, "launch");
-    bindWorn({ button: "right-lower", way: "held" }, null);
+    swapWorn({ button: "right-lower", way: "tap" }, "launch");
+    takeOffWorn("showMissile");
     right.press(GRIP);
     pass(SETTLED);
     right.press(LOWER);
@@ -356,16 +322,53 @@ describe("a button that was given something else to do", () => {
     expect(act.mock.calls).toEqual([["launch"]]);
   });
 
+  it("does two things at once, and the one that cannot wait first", () => {
+    const { right, act, pass } = wearHeadset();
+
+    shareWorn({ button: "right-upper", way: "tap" }, "releaseDecoy");
+    right.press(GRIP);
+    pass(SETTLED);
+    right.press(UPPER);
+    pass();
+    expect(act.mock.calls).toEqual([["releaseDecoy"]]);
+    right.press(UPPER, 0);
+    pass();
+    expect(act.mock.calls).toEqual([["releaseDecoy"], ["lock"]]);
+  });
+
   it("does nothing where nothing is on it, and still opens the menu", () => {
     const { right, act, onMenu, pass } = wearHeadset();
 
-    bindWorn({ button: "right-upper", way: "tap" }, null);
+    takeOffWorn("lock");
     right.press(GRIP);
     pass(SETTLED);
     tap(right, UPPER, pass);
     expect(act).not.toHaveBeenCalled();
     right.press(GRIP, 0);
     pass();
+    tap(right, UPPER, pass);
+    expect(onMenu).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the menu that asks for a button", () => {
+  it("has the next one, which does nothing else", () => {
+    const { right, onMenu, pass } = wearHeadset();
+
+    pressWornKeys("worn-open");
+    pressWornKeys("worn-action-launch");
+    pass();
+    right.press(UPPER);
+    pass(60);
+    // It is over the lock's button, by being held: that does the next target
+    expect(useWornKeys.getState().taken).toEqual({
+      button: "right-upper",
+      way: "held",
+    });
+    right.press(UPPER, 0);
+    pass(3);
+    shutWornKeys();
+    expect(onMenu).not.toHaveBeenCalled();
     tap(right, UPPER, pass);
     expect(onMenu).toHaveBeenCalledOnce();
   });

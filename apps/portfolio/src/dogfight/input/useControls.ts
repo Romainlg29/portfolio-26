@@ -19,10 +19,14 @@ import {
 } from "./ways";
 import {
   type ButtonDeeds,
+  type Deeds,
   defaultWornBindings,
   isFlyable,
   isWornAction,
-  putOn,
+  MOST_DEEDS,
+  share,
+  swap,
+  takeOff,
   type WornAction,
   type WornBindings,
   type WornButton,
@@ -38,7 +42,18 @@ const code = z.string().check(z.refine(canBind));
 const codes = z.array(code).check(z.maxLength(MOST_CODES));
 const way = z.enum(["hold", "toggle"]);
 const wornAction = z.nullable(z.custom<WornAction>(isWornAction));
-const buttonDeeds = z.object({ tap: wornAction, held: wornAction });
+/** An older page kept one action for a press, or null */
+const deeds = z.pipe(
+  z.union([wornAction, z.array(z.custom<WornAction>(isWornAction))]),
+  z.transform((kept): Deeds => {
+    if (kept === null) return [];
+
+    return typeof kept === "string"
+      ? [kept]
+      : [...new Set(kept)].slice(0, MOST_DEEDS);
+  }),
+);
+const buttonDeeds = z.object({ tap: deeds, held: deeds });
 
 // Named so, as it is no promise's
 const { catch: orElse } = z;
@@ -108,6 +123,9 @@ const readWays = (kept: Readonly<Record<string, unknown>>): Ways => {
   return ways;
 };
 
+const isSame = (some: Deeds | undefined, others: Deeds): boolean =>
+  some?.join() === others.join();
+
 /**
  * Whether a page kept it that had no cursor on the screen yet: it kept all of the
  * buttons, changed or not. What it had on the left stick is what that did at first.
@@ -117,8 +135,8 @@ const isBeforeCursor = (kept: Readonly<Record<string, unknown>>): boolean => {
 
   return (
     wornButtons.every((button) => button in kept) &&
-    data?.tap === "centerLook" &&
-    data.held === "helmetMarks"
+    isSame(data?.tap, ["centerLook"]) &&
+    isSame(data?.held, ["helmetMarks"])
   );
 };
 
@@ -129,7 +147,9 @@ const changedButtons = (worn: WornBindings): Partial<WornBindings> =>
       .filter((button) => {
         const { tap, held } = defaultWornBindings[button];
 
-        return worn[button].tap !== tap || worn[button].held !== held;
+        return (
+          !isSame(worn[button].tap, tap) || !isSame(worn[button].held, held)
+        );
       })
       .map((button) => [button, worn[button]]),
   );
@@ -182,8 +202,12 @@ type ControlsState = ControlSettings & {
   chooseWay: (command: WayCommand, way: Way) => void;
   /** All as at first, but for a headset's buttons */
   reset: () => void;
-  /** Puts an action on a button of a headset's controller, or nothing */
-  bindWorn: (press: WornPress, action: WornAction | null) => void;
+  /** Has a button of a headset's controller do an action too, if it can */
+  shareWorn: (press: WornPress, action: WornAction) => void;
+  /** Has it do that alone, and what it did go to where that comes from */
+  swapWorn: (press: WornPress, action: WornAction) => void;
+  /** Has no button do it */
+  takeOffWorn: (action: WornAction) => void;
   /** Those buttons as at first, and nothing else */
   resetWorn: () => void;
 };
@@ -200,8 +224,11 @@ export const useControls = create<ControlsState>()((set) => ({
   chooseWay: (command, chosen) =>
     set(({ ways }) => ({ ways: { ...ways, [command]: chosen } })),
   reset: () => set(({ worn }) => ({ ...parseControls(null), worn })),
-  bindWorn: (press, action) =>
-    set(({ worn }) => ({ worn: putOn(worn, press, action) })),
+  shareWorn: (press, action) =>
+    set(({ worn }) => ({ worn: share(worn, press, action) })),
+  swapWorn: (press, action) =>
+    set(({ worn }) => ({ worn: swap(worn, press, action) })),
+  takeOffWorn: (action) => set(({ worn }) => ({ worn: takeOff(worn, action) })),
   resetWorn: () => set({ worn: defaultWornBindings }),
 }));
 

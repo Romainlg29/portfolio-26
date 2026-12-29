@@ -743,7 +743,7 @@ README has the protocol.
     again while it lasts, a light of the caution panel once. Such a call is dropped when it
     has waited for three seconds.
   - `Lecture` (`school`) finds the instructor's words in how a lesson goes. Each move of a
-    lesson, and each tip of the coach, carries the number of its `line`. New words need a
+    lesson carries the number of its `line`. New words need a
     new line there and in the list, and a recording in each voice: a test looks for them.
   - A `Speaker` says one line after the other, and breaks off for something newer. The
     instructor is quieter while the plane speaks, and begins nothing new until it is done.
@@ -1035,10 +1035,8 @@ README has the protocol.
 - Flights are private. The server hands a recording only to who flew it, until one of them
   shares it (`gallery/useSharing.ts`), under Flights or after the fight. `board/pages/gallery.ts` lists
   what is shared, for anybody to watch.
-- In a fight against a bot a `Coach` (`school/coach`) says which move would do now. `Duel`
-  reads how the two jets fly round each other from what the pilot's own sensors see, and
-  `tips.ts` lists when each tip fits, the gravest first. `paintCoach` shows it for a few
-  seconds. Whether it speaks is in `dogfight-aids`, set in the menu over the fight.
+- The instructor stays in the school. In any other fight nobody says what to do but the
+  plane, with its warnings, and the daily challenge has its task on the display alone.
 - A `Ghost` flies along in a lesson: the visitor's own best, kept in `dogfight-ghost-…`, or the
   instructor's, from `instructorTracks.json`. Each goal is a race from where it is
   begun, so a track is kept as seen from its start. After a change to a lesson or to how a
@@ -1206,9 +1204,14 @@ another button, in the hangar too.
 - `input/wornBindings.ts` is the one table of what each button does, tapped and held.
   `deck/wornKeys` is the page that changes it, and the cards over the hands, the menu
   and the lessons all read it. It is kept with the keys in `dogfight-controls`, but is
-  reset by itself. An action that is put on a button changes places with what was
-  there (`putOn`). The gun is always on one button, alone, as that fires for as long as
-  it is held. A hand that grips nothing always has the menu on B and Y.
+  reset by itself. One chooses an action there, and then presses or holds its button:
+  `ButtonEar` has the buttons as long as the page asks, and they do nothing else. Only a
+  trigger is chosen on the page, as it is what points at it. Where a button does something
+  already, the page asks whether it is to do both (`share`), two being the most, or to
+  change places (`swap`). Of the two, flares, chaff and the gun go at once, whatever the
+  other waits for. The gun is always on one button, which nothing else can be put on
+  by holding it, as it fires for as long as that is. A hand that grips nothing always
+  has the menu on B and Y.
 - The thumb of the hand on the throttle moves a cursor over the wide screen
   (`ScreenCursor`), as in a real jet, for both hands to stay on the levers. It hovers and
   presses as a pointer does, so all that answers to one answers to it: tracks on the

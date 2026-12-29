@@ -2,6 +2,7 @@ import type { RootStore } from "@react-three/fiber";
 import { Group, type PerspectiveCamera } from "three";
 import { SEAT_HINTS } from "@/deck/controllers";
 import { currentRoute } from "@/router";
+import { ButtonEar } from "./ButtonEar";
 import { cockpitInReach } from "./cockpitInReach";
 import { BUTTONS, isDown, thumbOf } from "./gamepad";
 import type { Hand } from "./Hand";
@@ -45,6 +46,9 @@ export class Hands extends Group {
   /** Gives the page back */
   protected readonly _leave: () => void;
   protected readonly _down = new Set<string>();
+  /** Has the buttons while the screen asks for one */
+  protected readonly _ear = new ButtonEar();
+  protected _isHeard = false;
   protected _last = 0;
 
   constructor({ session, store, wearer }: HandsOptions) {
@@ -92,6 +96,7 @@ export class Hands extends Group {
     else this._levers.release();
     this._cursor.follow(this._levers.push, seconds);
     this._pair.act(this._otherUse, seconds);
+    this._isHeard = this._ear.listen(this._pair, milliseconds);
     for (const hand of [this._pair.left, this._pair.right]) {
       this._readButtons(hand);
       this._scroll(hand, seconds);
@@ -148,7 +153,7 @@ export class Hands extends Group {
     if (isPressed) this._down.add(name);
     else this._down.delete(name);
 
-    return isPressed && !wasPressed;
+    return isPressed && !wasPressed && !this._isHeard;
   }
 
   /** Each thumb scrolls the monitor that its own hand is on. */
