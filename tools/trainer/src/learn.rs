@@ -439,6 +439,7 @@ fn test(
     network: &Arc<Network>,
     battle: Option<Battle>,
     rivals: &[(String, Arc<Network>)],
+    against: Option<&Arc<Network>>,
     threads: usize,
 ) -> ([f64; 9], f32) {
     let mut shares = [f64::NAN; 9];
@@ -478,6 +479,20 @@ fn test(
         let mean = climbed.iter().sum::<f32>() / climbed.len() as f32;
         println!("  against the models from before: {:.0} %", mean * 100.0);
         hard.extend(std::iter::repeat_n(mean, hard.len()));
+    }
+
+    // One that only learns to beat another is kept by how well it does that
+    if let Some(target) = against {
+        let target = [(String::new(), target.clone())];
+        let hunted: Vec<f32> = eval::ladder(network, &target, TEST_FIGHTS, threads)
+            .iter()
+            .filter(|(_, tested, _)| battle.is_none_or(|battle| battle == *tested))
+            .map(|(_, _, score)| score.share())
+            .collect();
+        let share = hunted.iter().sum::<f32>() / hunted.len() as f32;
+        println!("  against the one that it hunts: {:.0} %", share * 100.0);
+
+        return (shares, share);
     }
 
     (shares, hard.iter().sum::<f32>() / hard.len() as f32)
@@ -636,7 +651,7 @@ pub fn train(settings: &Settings) -> Result<(), String> {
 
         let is_tested = round == 1 || round % ROUNDS_BETWEEN_TESTS == 0 || decisions >= goal;
         let (shares, share) = if is_tested {
-            test(&training.flown.actor, settings.battle, &rivals, settings.threads)
+            test(&training.flown.actor, settings.battle, &rivals, setup.against.as_ref(), settings.threads)
         } else {
             ([f64::NAN; 9], 0.0)
         };
