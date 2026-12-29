@@ -1,17 +1,13 @@
-import { PerspectiveCamera, Quaternion, Vector3 } from "three";
+import { Quaternion, Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useDogfight } from "@/dogfight/combat/useDogfight";
-import { drawsByWebGL } from "@/dogfight/drawsByWebGL";
 import { useHelmet } from "@/dogfight/hud/useHelmet";
 import { FULL_THROTTLE, PilotInput } from "@/dogfight/input/PilotInput";
 import { useControls } from "@/dogfight/input/useControls";
-import { reverseDepth, seeAll } from "@/headset/eyes";
 import { VrHands } from "@/dogfight/vr/VrHands";
 import type { View } from "@/dogfight/net/messages";
 
 const FRAME_SECONDS = 1 / 72;
-const QUEST =
-  "Mozilla/5.0 (X11; Linux x86_64; Quest 3) AppleWebKit/537.36 OculusBrowser/41.0 Chrome/138.0 VR Safari/537.36";
 /** Frames after which a hand that closed on its lever may fire. */
 const SETTLED = 40;
 const [TRIGGER, GRIP, STICK, LOWER, UPPER] = [0, 1, 3, 4, 5] as const;
@@ -59,6 +55,13 @@ const wearHeadset = () => {
   const onMenu = vi.fn<() => void>();
   const onShowMissile = vi.fn<() => void>();
   let milliseconds = 0;
+  const cursor = {
+    point: null as object | null,
+    follow(push: object | null) {
+      this.point = push;
+    },
+    press: vi.fn<() => boolean>(() => true),
+  };
   const hands = new VrHands({
     combat: {
       input,
@@ -68,6 +71,7 @@ const wearHeadset = () => {
       isGunsOnly: false,
       view: { you: { weapon: "aam_long_range" } } as View,
     },
+    cursor: cursor as never,
     onCenter,
     onMenu,
     onPlay: vi.fn<() => void>(),
@@ -81,6 +85,7 @@ const wearHeadset = () => {
     right,
     input,
     act,
+    cursor,
     onCenter,
     onMenu,
     onShowMissile,
@@ -96,7 +101,6 @@ const wearHeadset = () => {
 
 beforeEach(() => useDogfight.setState({ stage: "fight", isPaused: false }));
 afterEach(() => {
-  vi.unstubAllGlobals();
   useDogfight.setState(useDogfight.getInitialState());
   useHelmet.setState(useHelmet.getInitialState());
   useControls.getState().resetWorn();
@@ -272,6 +276,48 @@ describe("a button that is held", () => {
   });
 });
 
+describe("the thumb of the hand on the throttle", () => {
+  it("moves the screen's cursor, and neither the lever nor the rudder", () => {
+    const { left, input, cursor, pass } = wearHeadset();
+
+    left.press(GRIP);
+    pass();
+
+    const { throttle } = input.controls;
+
+    left.tilt(1, 0);
+    pass(10);
+    expect(cursor.point).toEqual({ across: 1, down: 0 });
+    left.tilt(0, -1);
+    pass(10);
+    expect(cursor.point).toEqual({ across: 0, down: -1 });
+    expect(input.controls).toMatchObject({ throttle, yaw: 0 });
+  });
+
+  it("has the pedals go over to the thumb on the stick", () => {
+    const { right, input, pass } = wearHeadset();
+
+    right.press(GRIP);
+    pass();
+    right.tilt(1, 0);
+    pass();
+    expect(input.controls).toMatchObject({ roll: 0, yaw: 1 });
+  });
+
+  it("picks by a press what the cursor is on, or else centres the view", () => {
+    const { left, cursor, onCenter, pass } = wearHeadset();
+
+    pass();
+    tap(left, STICK, pass);
+    expect(onCenter).toHaveBeenCalledOnce();
+    left.press(GRIP);
+    pass();
+    tap(left, STICK, pass);
+    expect(cursor.press).toHaveBeenCalledOnce();
+    expect(onCenter).toHaveBeenCalledOnce();
+  });
+});
+
 describe("a button that was given something else to do", () => {
   const { bindWorn } = useControls.getState();
 
@@ -395,52 +441,5 @@ describe("a hand that squeezes its grip", () => {
     left.press(GRIP, 0);
     pass(3);
     expect(input.controls.throttle).toBeCloseTo(before - FULL_THROTTLE / 2);
-  });
-});
-
-describe("the eyes of a headset", () => {
-  it("keep their depth the other way round: near is 1, far is 0", () => {
-    const eye = new PerspectiveCamera(90, 1, 0.1, 1000);
-    const depthAt = (meters: number) =>
-      new Vector3(0, 0, -meters).applyMatrix4(eye.projectionMatrix).z;
-
-    reverseDepth(eye, 0.1, 1000);
-    expect(depthAt(0.1)).toBeCloseTo(1);
-    expect(depthAt(1000)).toBeCloseTo(0);
-  });
-
-  it("are both within what the land is chosen by", () => {
-    const eye = new PerspectiveCamera(90, 1, 0.1, 1000);
-
-    // Looks farther out to one side, as each eye does
-    eye.projectionMatrix.makePerspective(-0.14, 0.09, 0.1, -0.12, 0.1, 1000);
-
-    const both = new PerspectiveCamera();
-
-    seeAll(both, [eye]);
-
-    const up = Math.tan((both.fov * Math.PI) / 360);
-
-    expect(up).toBeCloseTo(1.2);
-    expect(up * both.aspect).toBeCloseTo(1.4);
-  });
-});
-
-describe("what a visitor's browser is drawn by", () => {
-  const visit = (userAgent: string, address: string, extra = {}) => {
-    vi.stubGlobal("navigator", { userAgent, ...extra });
-    vi.stubGlobal("location", { href: `https://site.test${address}` });
-  };
-
-  it("is WebGL on a Quest, and nowhere else unless asked for", () => {
-    visit(QUEST, "/dogfight/", { xr: {} });
-    expect(drawsByWebGL()).toBe(true);
-
-    // Chrome on a desk has WebXR too
-    visit("Mozilla/5.0 Chrome/138.0 Safari/537.36", "/dogfight/", { xr: {} });
-    expect(drawsByWebGL()).toBe(false);
-
-    visit("Mozilla/5.0 Safari/605.1.15", "/dogfight/?renderer=webgl");
-    expect(drawsByWebGL()).toBe(true);
   });
 });

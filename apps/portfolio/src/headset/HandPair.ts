@@ -7,6 +7,7 @@ import {
 import { cockpitInReach } from "./cockpitInReach";
 import { Hand } from "./Hand";
 import type { Panel } from "./panel";
+import type { ScreenCursor } from "./ScreenCursor";
 import type { SceneHand, SceneTouch } from "./SceneHand";
 
 /**
@@ -20,6 +21,8 @@ type HandPairOptions = {
   panels: readonly Panel[];
   /** What of the scene answers a mouse, if anything does */
   touch?: SceneTouch;
+  /** What is on the screen where neither hand points at one */
+  cursor: ScreenCursor;
 };
 
 const STRAIGHT = new Quaternion();
@@ -33,11 +36,12 @@ export class HandPair extends Group {
   readonly right: Hand;
   protected readonly _session: XRSession;
   protected readonly _panels: readonly Panel[];
+  protected readonly _cursor: ScreenCursor;
   protected readonly _listening = new AbortController();
   /** The hand that last pressed: it comes first where both are on a thing */
   protected _first: Hand;
 
-  constructor({ session, panels, touch }: HandPairOptions) {
+  constructor({ session, panels, touch, cursor }: HandPairOptions) {
     super();
 
     const { signal } = this._listening;
@@ -45,6 +49,7 @@ export class HandPair extends Group {
 
     this._session = session;
     this._panels = panels;
+    this._cursor = cursor;
     this.left = new Hand("left", createScene());
     this.right = new Hand("right", createScene());
     this.add(this.left, this.right);
@@ -99,6 +104,7 @@ export class HandPair extends Group {
     this._listening.abort();
     this.left.dispose();
     this.right.dispose();
+    this._cursor.hide();
     cockpitInReach()?.hover(null);
     cockpitInReach()?.light(null);
   }
@@ -143,7 +149,7 @@ export class HandPair extends Group {
     const aim = cockpitInReach();
     const found = this._first.cockpit.found ?? this._other.cockpit.found;
 
-    aim?.hover(found?.point ?? null);
+    aim?.hover(found?.point ?? this._cursor.point);
     aim?.light(this._first.control ?? this._other.control);
   }
 

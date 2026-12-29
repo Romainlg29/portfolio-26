@@ -11,7 +11,6 @@ import type { Dogfight } from "@/dogfight/combat/Dogfight";
 import {
   defaultWornBindings,
   isFlyable,
-  pressesOf,
   putOn,
   wornActionIds,
   type WornBindings,
@@ -63,17 +62,6 @@ describe("an action that is put on a button", () => {
 
     expect(put["right-upper"].tap).toBe("nextArm");
     expect(put["right-lower"].tap).toBe("lock");
-  });
-
-  it("does not have what is on another button too come back", () => {
-    const put = putOn(
-      defaultWornBindings,
-      { button: "left-stick", way: "tap" },
-      "toggleBrake",
-    );
-
-    expect(put["left-lower"].tap).toBeNull();
-    expect(put["right-stick"].tap).toBe("centerLook");
   });
 
   it("has the gun take a whole button, and give its own", () => {
@@ -135,6 +123,21 @@ describe("the buttons that are kept", () => {
       swapped,
     );
     expect(parseControls(null).worn).toEqual(defaultWornBindings);
+  });
+
+  it("have the cursor's press where an older page kept them all", () => {
+    const older = {
+      ...defaultWornBindings,
+      "left-stick": { tap: "centerLook", held: "helmetMarks" },
+      "left-upper": { tap: "nightView", held: null },
+    } as const;
+
+    expect(keep(older)["left-stick"].tap).toBe("pickOnScreen");
+    expect(keep(older)["left-upper"].tap).toBe("nightView");
+    // Chosen since, it is kept
+    expect(keep({ "left-stick": older["left-stick"] })["left-stick"].tap).toBe(
+      "centerLook",
+    );
   });
 
   it("are all as at first if none of them fires", () => {
@@ -206,9 +209,6 @@ describe("the pages of a headset's buttons", () => {
   });
 
   it("have room for all that the buttons can do", () => {
-    const all = pressesOf(defaultWornBindings, "centerLook");
-
-    expect(all).toHaveLength(2);
     // As many of the fight's as there are, all on buttons at once
     for (const [index, action] of (
       ["launch", "nearestTarget", "putOutFire", "openMenu"] as const

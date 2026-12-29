@@ -2,6 +2,7 @@ import { hold, letGo, turnTo } from "@/jet/cockpit/actions";
 import { controlNamed } from "@/jet/cockpit/controls";
 import { MAXIMUM_THROTTLE } from "@/jet/engines";
 import { flight } from "@/jet/settings";
+import type { Push } from "./ScreenCursor";
 import { type GrippingHands, type HandSide, SeatGrips } from "./SeatGrips";
 
 /** How far a thumb alone moves the throttle in a second, of all it has. */
@@ -20,11 +21,16 @@ export class ParkedLevers {
     return this._grips.isHolding(side);
   }
 
+  /** What the thumb on the throttle asks of the screen's cursor. */
+  get push(): Push | null {
+    return this._grips.push;
+  }
+
   track(hands: GrippingHands, seconds: number): void {
     const grips = this._grips;
     const throttle = flight.values.throttle / MAXIMUM_THROTTLE;
 
-    grips.track(hands, throttle, seconds);
+    grips.track(hands, throttle);
     this._moveStick();
     if (grips.leverShare !== null) this._setThrottle(grips.leverShare);
     else if (grips.leverRate !== 0) {

@@ -1,6 +1,7 @@
 import type { Combat } from "../combat/Combat";
 import { isFlying } from "../combat/useDogfight";
 import { nextCamera, toggleHelmet } from "../hud/useHelmet";
+import type { ScreenCursor } from "@/headset/ScreenCursor";
 import { BUTTONS, isDown, pulse } from "@/headset/gamepad";
 import {
   type GrippingHands,
@@ -110,6 +111,8 @@ export type VrHandsOptions = {
     Combat,
     "input" | "act" | "onEvent" | "isGunFiring" | "isGunsOnly" | "view"
   >;
+  /** What the thumb on the throttle moves over the wide screen */
+  cursor: Pick<ScreenCursor, "follow" | "press" | "point">;
   onCenter: () => void;
   onMenu: () => void;
   /** Has a replay wait, or go on */
@@ -174,9 +177,10 @@ export class VrHands implements InputDevice {
     this._last = milliseconds;
     this._hands = hands;
     if (isFlying()) {
-      this._grips.track(hands, controls.throttle / FULL_THROTTLE, seconds);
+      this._grips.track(hands, controls.throttle / FULL_THROTTLE);
       this._moveLever();
     } else this.release();
+    this._options.cursor.follow(this._grips.push, seconds);
     if (this._gun && !this._isFor(this._gun)) this._gun = null;
     this._noteHold("left", milliseconds);
     this._noteHold("right", milliseconds);
@@ -315,12 +319,24 @@ export class VrHands implements InputDevice {
     else if (action === "togglePlay") onPlay();
     // It centres the view from the menu too
     else if (action === "centerLook") onCenter();
+    else if (action === "pickOnScreen") this._pick(press);
     else if (action !== null && isFlying()) this._fly(action, press);
+  }
+
+  /** Without a hand on the throttle there is no cursor: it centres the view then. */
+  protected _pick({ side }: Press): void {
+    const { cursor, onCenter } = this._options;
+
+    if (!cursor.point) onCenter();
+    else if (cursor.press()) this._pulse(side, CHOICE_PULSE);
   }
 
   /** What only a jet that flies is asked. */
   protected _fly(
-    action: Exclude<HeldAction, "openMenu" | "centerLook" | "togglePlay">,
+    action: Exclude<
+      HeldAction,
+      "openMenu" | "centerLook" | "togglePlay" | "pickOnScreen"
+    >,
     press: Press,
   ): void {
     const { combat, onShowMissile } = this._options;

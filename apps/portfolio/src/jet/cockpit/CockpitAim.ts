@@ -136,6 +136,11 @@ export class CockpitAim {
     );
   }
 
+  /** The screen that has a mark for a thumb to move, if one has. */
+  get markedScreen(): CockpitScreen | null {
+    return this._screens.find(({ mark }) => mark !== undefined) ?? null;
+  }
+
   get size(): { width: number; height: number } {
     const { clientWidth: width, clientHeight: height } = this._canvas;
 
