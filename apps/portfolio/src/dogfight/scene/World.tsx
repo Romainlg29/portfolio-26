@@ -125,7 +125,7 @@ export const World: FC<WorldProps> = ({
   const { dome, ground, sea, clouds, skies } = surroundings;
   const wisps = useInstance(() => new Wisps(), []);
   const missiles = useMissiles(tier, theatre, shapes);
-  const fires = useFires(tier, theatre);
+  const fires = useFires(tier, theatre, dogfight.rules);
   const { particles } = fires;
   const seat = useSeat(dogfight);
 
