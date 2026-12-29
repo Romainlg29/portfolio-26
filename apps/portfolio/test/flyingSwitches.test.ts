@@ -17,6 +17,12 @@ import {
 import { followJet } from "@/jet/cockpit/flyingActions";
 import { switchesThrown } from "@/jet/cockpit/jetSwitches";
 import { openScreens, takeOff } from "@/jet/cockpit/takeOff";
+import {
+  isMissing,
+  readSystemRows,
+  stillEngines,
+  wordOf,
+} from "@/jet/cockpit/systemStates";
 import { isOn, useCockpit } from "@/jet/cockpit/useCockpit";
 import { flyEngines, useEngines } from "@/jet/engines";
 import { flyPower, usePower } from "@/jet/power";
@@ -337,5 +343,67 @@ describe("any control in flight", () => {
       expect(after.message, id).not.toContain("not in flight");
       expect(after.message, id).not.toContain("exercise");
     }
+  });
+});
+
+/** What the systems screen has stand out, as `name word`. */
+const missing = (): readonly string[] =>
+  readSystemRows(new CombatSeat(combat))
+    .filter((row) => isMissing(row))
+    .map((row) => `${row.name} ${wordOf(row)}`);
+
+describe("the systems screen of a jet that flies", () => {
+  it("has nothing stand out as a fight begins", () => {
+    expect(missing()).toEqual([]);
+  });
+
+  it.each([
+    ["battery", "BATTERY OFF"],
+    ["fuel-boost", "FUEL PUMP OFF"],
+    ["ignition", "IGNITION OFF"],
+    ["engine-control", "ENG CTRL SEC"],
+    ["anti-ice", "ANTI-ICE OFF"],
+    ["radar", "RADAR OFF"],
+    ["air-conditioning", "CABIN AIR OFF"],
+    ["pressurization", "CABIN AIR OFF"],
+    ["oxygen", "OXYGEN OFF"],
+    ["suit-vent", "SUIT FAN OFF"],
+    ["defog", "DEFOG OFF"],
+    ["second-generator", "GEN 2 OFF"],
+  ] as const)("says that %s is off, and no more once it is on", (id, words) => {
+    press(id);
+    fly(0.5);
+    expect(missing()).toEqual([words]);
+    press(id);
+    fly(2);
+    expect(missing()).toEqual([]);
+  });
+
+  it("tells an engine that is off from its generator, which has none", () => {
+    press("first-engine");
+    fly(4);
+    expect(missing()).toEqual(["ENG 1 OFF", "GEN 1 OUT"]);
+    expect(stillEngines(new CombatSeat(combat))).toEqual(["leftEngine"]);
+
+    press("first-engine");
+    fly(4);
+    expect(missing()).toContain("ENG 1 START");
+    fly(8);
+    expect(missing()).toEqual([]);
+  });
+
+  it("has what needs more than the battery out without generators", () => {
+    press("jammer");
+    press("first-generator");
+    press("second-generator");
+    fly(0.5);
+    expect(missing()).toEqual([
+      "GEN 1 OFF",
+      "GEN 2 OFF",
+      "FUEL PUMP OUT",
+      "RADAR OUT",
+      "JAMMER OUT",
+      "CABIN AIR OUT",
+    ]);
   });
 });

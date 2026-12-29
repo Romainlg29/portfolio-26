@@ -873,6 +873,10 @@ README has the protocol.
   cockpit"). Their answer, `systems`, drives the engines' dials and sound, the power, the
   screens and the cautions (`flyEngines`, `flyPower`, `switchCautions`). Every fight begins
   with all of them where they belong.
+- The systems page lists each system as on, off or out (`systemStates.ts`): out is switched on
+  and does not work, as a generator whose engine stands still. What should work and does not is
+  lit, and an engine that is off is dashed in the picture of the jet. A part of a split screen
+  has room for only what is lit, after the cautions.
 - What the rules need not know stays in the page: the autopilot (`Autopilot`), which holds the
   height and the course until the stick is moved, the trim, the lamps, the mist on the canopy
   (`mistOn`) and the volumes. Only the external power and the canopy's handle are refused in
