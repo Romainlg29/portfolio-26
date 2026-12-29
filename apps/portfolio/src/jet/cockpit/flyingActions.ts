@@ -120,6 +120,20 @@ export const followLimiter = (): void => {
   }
 };
 
+/** Has its switch stand as the air brake is, whichever way it was asked for. */
+export const followAirBrake = (): void => {
+  const isOut = flyingSeat()?.readIsBrakeOut();
+
+  if (isOut !== undefined && isOn("air-brake-switch") !== isOut) {
+    switchTo("air-brake-switch", isOut);
+  }
+};
+
+const toggleAirBrake = (seat: FlyingSeat): void => {
+  say(`Air brake ${seat.toggleBrake() ? "out" : "in"}`);
+  followAirBrake();
+};
+
 /** Has its switch fall back once the pilot has taken the stick. */
 const followAutopilot = (): void => {
   const seat = flyingSeat();
@@ -137,6 +151,7 @@ const followAutopilot = (): void => {
 export const followJet = (): void => {
   followRadar();
   followLimiter();
+  followAirBrake();
   followAutopilot();
   followFire();
   followTarget();
@@ -190,10 +205,8 @@ const FLYING: ReadonlyMap<ControlId, (seat: FlyingSeat) => void> = new Map([
   ],
   ["radar", switchRadar],
   ["flight-controls", switchLimiter],
-  [
-    "air-brake",
-    (seat) => say(`Air brake ${seat.toggleBrake() ? "out" : "in"}`),
-  ],
+  ["air-brake", toggleAirBrake],
+  ["air-brake-switch", toggleAirBrake],
   ...pushedInFlight,
   ["eject", pressHandle],
 ]);
@@ -204,6 +217,13 @@ const HELD: ReadonlyMap<ControlId, string> = new Map([
   ["external-power", "External power: its cable stayed in the hangar"],
   ["stick", "Stick: take it, and fly"],
   ["throttle", "Throttle: drag it"],
+]);
+
+/** Those that stand as the jet is: see `followJet`. */
+const FOLLOWING: ReadonlySet<ControlId> = new Set([
+  "radar",
+  "flight-controls",
+  "air-brake-switch",
 ]);
 
 /** Leaves the switch where it is thrown: what it stands for follows it. */
@@ -235,12 +255,10 @@ export const pressInFlight = ({ id, kind, label }: Control): boolean => {
   const act = FLYING.get(id);
 
   // It moves all the same: a control that stands still looks painted on
-  if (id === "radar" || id === "flight-controls") {
-    // They stand as the jet is: see `followRadar` and `followLimiter`
-  } else if (kind === "toggle") {
+  if (kind === "toggle" && !FOLLOWING.has(id)) {
     switchTo(id, true);
     springOff(id);
-  } else {
+  } else if (!FOLLOWING.has(id)) {
     pressTo(id, true);
     setTimeout(() => pressTo(id, false), PRESS_MILLISECONDS);
   }

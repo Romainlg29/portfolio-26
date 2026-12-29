@@ -35,6 +35,7 @@ const SWITCHED_OFF: readonly ControlId[] = [
   "jettison",
   "gear",
   "autopilot",
+  "air-brake-switch",
   "jammer",
   "laser",
   "chaff",
