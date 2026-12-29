@@ -8,8 +8,9 @@
 //! contact by the same layers and takes the most of each, so that it takes any number of
 //! them, in any order: a duel and a fight of eight are the same to it.
 //!
-//! Beyond sight it does not choose yet, and flies as the ace does: in training it never
-//! learned to break away from a missile that it cannot see.
+//! It keeps a memory from one choice to the next. Beyond sight it does not choose, and
+//! flies as the ace does: in training it never learned to break away from a missile that it
+//! cannot see.
 use super::network::Network;
 use super::{Bot, Move, Skill, target};
 use crate::airframe::SYSTEMS;
@@ -97,6 +98,8 @@ impl Choice {
 pub(super) struct Mind {
     /// Nobody, while it is trained and told what to choose
     network: Option<Arc<Network>>,
+    /// What the network's memory holds
+    memory: Vec<f32>,
     choice: Choice,
     steps_to_choice: u32,
     /// The choice is new, so that whom it goes for is still to be done
@@ -111,6 +114,7 @@ impl Mind {
     pub(super) fn new(network: Option<Arc<Network>>) -> Self {
         Self {
             network,
+            memory: Vec::new(),
             choice: Choice::default(),
             steps_to_choice: 0,
             is_fresh: false,
@@ -448,12 +452,12 @@ fn chosen_target(view: &View, choice: usize) -> Option<u32> {
 impl Bot {
     /// A trained pilot that is told what to choose, for training it.
     pub fn guided(side: Side, seed: u64) -> Self {
-        Self { mind: Some(Mind::new(None)), ..Self::new(side, Skill::Ai, seed) }
+        Self { mind: Some(Box::new(Mind::new(None))), ..Self::new(side, Skill::Ai, seed) }
     }
 
     /// Flies by this network from now on. Without one, `Skill::Ai` flies as an ace does.
     pub fn with_network(mut self, network: Arc<Network>) -> Self {
-        self.mind = Some(Mind::new(Some(network)));
+        self.mind = Some(Box::new(Mind::new(Some(network))));
 
         self
     }
@@ -654,7 +658,8 @@ impl Bot {
         if mind.steps_to_choice == 0
             && let Some(network) = &mind.network
         {
-            let logits = network.forward(&self.tell(&mind, view, fight));
+            let told = self.tell(&mind, view, fight);
+            let logits = network.forward(&told, &mut mind.memory);
             mind.choice = Choice::draw(&logits, &mut self.random);
             mind.steps_to_choice = STEPS_BETWEEN_CHOICES;
             mind.is_fresh = true;
@@ -730,7 +735,7 @@ impl Bot {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bot::network::Layer;
+    use crate::bot::network::{Layer, Memory};
     use crate::fight::Entrant;
     use crate::loadout::Loadout;
 
@@ -767,6 +772,23 @@ mod tests {
         });
 
         assert_eq!((friends, foes), (1, 2));
+    }
+
+    /// A network that chooses by nothing.
+    fn blank() -> Arc<Network> {
+        let blank = |inputs: usize, outputs| Layer {
+            inputs,
+            outputs,
+            weights: vec![0.0; inputs * outputs],
+            biases: vec![0.0; outputs],
+        };
+
+        Arc::new(Network {
+            encoder: vec![blank(FEATURES, 4)],
+            layers: vec![blank(OWN + 4, 8), blank(8 + 3, LOGITS)],
+            memory: Some(Memory { gates: blank(8 + 3, 6), candidate: blank(8 + 3, 3) }),
+            rules: String::new(),
+        })
     }
 
     #[test]
@@ -815,17 +837,7 @@ mod tests {
 
     #[test]
     fn flies_by_its_network_the_same_way_from_the_same_seed() {
-        let blank = |inputs: usize, outputs| Layer {
-            inputs,
-            outputs,
-            weights: vec![0.0; inputs * outputs],
-            biases: vec![0.0; outputs],
-        };
-        let network = Arc::new(Network {
-            encoder: vec![blank(FEATURES, 4)],
-            layers: vec![blank(OWN + 4, LOGITS)],
-            rules: String::new(),
-        });
+        let network = blank();
         let play = || {
             let mut fight = Fight::new(Default::default(), 5).in_wind();
             let mut bot = Bot::new(Side::One, Skill::Ai, 7).with_network(network.clone());

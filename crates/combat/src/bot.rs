@@ -19,7 +19,8 @@ mod network;
 mod neural;
 mod target;
 
-pub use network::{INTERFACE, Layer, ModelError, Network};
+pub use beyond::Habits;
+pub use network::{INTERFACE, Layer, MEMORY, Memory, ModelError, Network};
 pub use neural::{CONTACTS, Choice, FEATURES, HEADS, LOGITS, OBSERVATIONS, OWN, STEPS_BETWEEN_CHOICES};
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -67,6 +68,11 @@ enum Move {
 }
 
 impl Skill {
+    /// How a bot of this skill flies beyond sight.
+    pub fn long_range_habits(self) -> Habits {
+        self.habits()
+    }
+
     fn traits(self) -> Traits {
         match self {
             Self::Rookie => Traits {
@@ -236,7 +242,8 @@ fn aside(own: &Motion, away: Vec3) -> Vec3 {
 
 pub struct Bot {
     side: Side,
-    skill: Skill,
+    /// How it flies beyond sight
+    habits: beyond::Habits,
     traits: Traits,
     random: Random,
     /// Where it wants to go, a unit vector
@@ -252,14 +259,14 @@ pub struct Bot {
     /// Whether it uses its gun and missiles: a target does not
     is_armed: bool,
     /// What a trained pilot keeps in its head, and none for the others
-    mind: Option<neural::Mind>,
+    mind: Option<Box<neural::Mind>>,
 }
 
 impl Bot {
     pub fn new(side: Side, skill: Skill, seed: u64) -> Self {
         Self {
             side,
-            skill,
+            habits: skill.habits(),
             traits: skill.traits(),
             random: Random::new(seed),
             course: Vec3::ZERO,
@@ -309,6 +316,13 @@ impl Bot {
         traits.bears_fire = around(traits.bears_fire);
         traits.gun_meters = around(traits.gun_meters);
         traits.gun_radians = around(traits.gun_radians);
+
+        self
+    }
+
+    /// Flies beyond sight as told, to find out what is best there.
+    pub fn with_habits(mut self, habits: Habits) -> Self {
+        self.habits = habits;
 
         self
     }
@@ -380,7 +394,7 @@ impl Bot {
         }
 
         if battle == Battle::Bvr
-            && let Some(course) = beyond::course(view, self.side, &self.skill.habits())
+            && let Some(course) = beyond::course(view, self.side, &self.habits)
         {
             return course;
         }
@@ -512,7 +526,7 @@ impl Bot {
         let Some(foe) = &view.foe else { return };
         let meters = foe.motion.position.distance(view.you.motion.position);
         let wanted = view.you.weapon;
-        let habits = self.skill.habits();
+        let habits = self.habits;
 
         if is_chosen
             && !view.is_fire_held

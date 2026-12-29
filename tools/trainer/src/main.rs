@@ -3,6 +3,7 @@ mod curves;
 mod eval;
 mod learn;
 mod play;
+mod tune;
 
 use combat::battle::Battle;
 use combat::bot::Network;
@@ -11,8 +12,10 @@ use std::process::ExitCode;
 
 const HELP: &str =
     "trainer train [--decisions 20000000] [--out FILE] [--run DIR] [--battle dogfight|bvr|both]
-              [--threads N] [--gpu] [--resume]
-trainer eval FILE [--fights 200] [--threads N]";
+              [--threads N] [--gpu] [--resume] [--patience 10]
+              [--from FILE] [--league DIR] [--against FILE] [--rate 0.0007]
+trainer eval FILE [--fights 200] [--threads N]
+trainer tune FILE [--rounds 15] [--threads N]";
 
 /// Where the game takes its model from.
 const MODEL: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/combat/models/pilot.bin");
@@ -70,6 +73,14 @@ fn run() -> Result<(), String> {
                 is_on_gpu: words.flag("--gpu"),
                 is_resumed: words.flag("--resume"),
                 threads,
+                patience: words.number("--patience", 10)?,
+                rate: match words.take("--rate") {
+                    Some(word) => word.parse().map_err(|_| "--rate takes a number")?,
+                    None => learn::RATE,
+                },
+                from: words.take("--from").map(PathBuf::from),
+                league: words.take("--league").map(PathBuf::from),
+                against: words.take("--against").map(PathBuf::from),
             };
 
             if words.0.len() > 1 {
@@ -82,6 +93,13 @@ fn run() -> Result<(), String> {
             let fights = words.number("--fights", 200)?;
             let path = words.0.get(1).map_or_else(|| MODEL.into(), PathBuf::from);
             eval::report(&read(&path)?, fights, threads);
+
+            Ok(())
+        }
+        Some("tune") => {
+            let rounds = words.number("--rounds", 15)?;
+            let path = words.0.get(1).map_or_else(|| MODEL.into(), PathBuf::from);
+            tune::tune(&read(&path)?, rounds, threads);
 
             Ok(())
         }

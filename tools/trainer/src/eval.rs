@@ -1,6 +1,6 @@
 //! How well a model does against the scripted bots, from either side.
 use combat::battle::Battle;
-use combat::bot::{Bot, Network, Skill};
+use combat::bot::{Bot, Habits, Network, Skill};
 use combat::fight::{Entrant, Fight, Side};
 use combat::loadout::Loadout;
 use std::sync::Arc;
@@ -28,12 +28,17 @@ impl Score {
 }
 
 /// One fight. The same number gives the same fight.
-fn fight(network: &Arc<Network>, skill: Skill, battle: Battle, number: u64) -> Score {
+fn fight(network: &Arc<Network>, skill: Skill, battle: Battle, habits: Option<Habits>, number: u64) -> Score {
     let own = if number.is_multiple_of(2) { Side::One } else { Side::Two };
     // Apart from any seed that training draws
     let seed = 0x5EED_0000_0000 + number / 2;
     let mut fight = Fight::of(battle, Default::default(), seed).in_wind();
     let mut pilot = Bot::new(own, Skill::Ai, seed * 2).with_network(network.clone());
+
+    if let Some(habits) = habits {
+        pilot = pilot.with_habits(habits);
+    }
+
     let mut other = Bot::new(own.other(), skill, seed * 2 + 1);
 
     loop {
@@ -78,7 +83,19 @@ fn across(fights: usize, threads: usize, one: impl Fn(u64) -> Score + Sync) -> S
 }
 
 pub fn score(network: &Arc<Network>, skill: Skill, battle: Battle, fights: usize, threads: usize) -> Score {
-    across(fights, threads, |number| fight(network, skill, battle, number))
+    across(fights, threads, |number| fight(network, skill, battle, None, number))
+}
+
+/// Beyond visual range, flying beyond sight by these habits, in the fights from `first` on.
+pub fn score_with_habits(
+    network: &Arc<Network>,
+    skill: Skill,
+    habits: Habits,
+    first: u64,
+    fights: usize,
+    threads: usize,
+) -> Score {
+    across(fights, threads, |number| fight(network, skill, Battle::Bvr, Some(habits), first + number))
 }
 
 /// A fight of many, with the model in the first team and aces in the others, or all of the

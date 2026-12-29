@@ -17,14 +17,20 @@ const CRANK_RADIANS: f32 = 0.87;
 /// How steeply it goes down as it turns square, for the ground to be behind it.
 const NOTCH_DIVE: f32 = 0.35;
 
-pub(super) struct Habits {
+/// How a bot goes about the part of a fight that is beyond sight.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Habits {
     /// Of the farthest that a missile locks, from where it launches one
     pub launches_within_share: f32,
     pub seconds_between_launches: f32,
-    /// Whether it turns off to the side while its missile flies
-    cranks: bool,
+    /// How far it turns off to the side while its missile flies, and 0 to fly straight on
+    pub crank_radians: f32,
     /// From where it turns square to a missile
-    notches_within_meters: f32,
+    pub notches_within_meters: f32,
+    /// How steeply it goes down as it does, for the ground to be behind it
+    pub notch_dive: f32,
+    /// The height that it flies at
+    pub cruise_meters: f32,
 }
 
 impl Skill {
@@ -33,20 +39,35 @@ impl Skill {
             Self::Rookie => Habits {
                 launches_within_share: 0.95,
                 seconds_between_launches: 30.0,
-                cranks: false,
+                crank_radians: 0.0,
                 notches_within_meters: 0.0,
+                notch_dive: NOTCH_DIVE,
+                cruise_meters: CRUISE_METERS,
             },
             Self::Veteran => Habits {
                 launches_within_share: 0.7,
                 seconds_between_launches: 24.0,
-                cranks: true,
+                crank_radians: CRANK_RADIANS,
                 notches_within_meters: 5_000.0,
+                notch_dive: NOTCH_DIVE,
+                cruise_meters: CRUISE_METERS,
             },
-            Self::Ace | Self::Ai => Habits {
+            // What `trainer tune` found to win most, against the veteran and the ace
+            Self::Ai => Habits {
+                launches_within_share: 0.54,
+                seconds_between_launches: 17.5,
+                crank_radians: 0.44,
+                notches_within_meters: 9_800.0,
+                notch_dive: 0.09,
+                cruise_meters: 8_700.0,
+            },
+            Self::Ace => Habits {
                 launches_within_share: 0.55,
                 seconds_between_launches: 18.0,
-                cranks: true,
+                crank_radians: CRANK_RADIANS,
                 notches_within_meters: 8_000.0,
+                notch_dive: NOTCH_DIVE,
+                cruise_meters: CRUISE_METERS,
             },
         }
     }
@@ -62,11 +83,11 @@ pub(super) fn course(view: &View, side: Side, habits: &Habits) -> Option<Vec3> {
     });
 
     if let Some(missile) = coming {
-        return Some(notch(own, missile));
+        return Some(notch(own, missile, habits.notch_dive));
     }
 
     let Some(track) = view.target_track() else {
-        return Some(cruise(own, search(view, side)));
+        return Some(cruise(own, search(view, side), habits.cruise_meters));
     };
 
     if track.range_meters.is_some_and(|meters| meters < NEAR_METERS) {
@@ -75,11 +96,11 @@ pub(super) fn course(view: &View, side: Side, habits: &Habits) -> Option<Vec3> {
 
     let is_guiding = view.missiles.iter().any(|missile| missile.is_yours && missile.is_guided == Some(true));
 
-    if habits.cranks && is_guiding {
-        return Some(cruise(own, crank(own, track.direction)));
+    if habits.crank_radians > 0.0 && is_guiding {
+        return Some(cruise(own, crank(own, track.direction, habits.crank_radians), habits.cruise_meters));
     }
 
-    Some(cruise(own, track.direction))
+    Some(cruise(own, track.direction, habits.cruise_meters))
 }
 
 /// Where a radar is heard from, or else over to where the other side began.
@@ -98,26 +119,26 @@ fn search(view: &View, side: Side) -> Vec3 {
 }
 
 /// Level, but for what it takes to get back to its height.
-fn cruise(own: &Motion, way: Vec3) -> Vec3 {
+fn cruise(own: &Motion, way: Vec3, meters: f32) -> Vec3 {
     let level = way.with_y(0.0).normalize_or(Vec3::NEG_Z);
-    let climb = ((CRUISE_METERS - own.position.y) / CLIMBS_WITHIN_METERS).clamp(-0.4, 0.3);
+    let climb = ((meters - own.position.y) / CLIMBS_WITHIN_METERS).clamp(-0.4, 0.3);
 
     (level + Vec3::Y * climb).normalize()
 }
 
 /// To the side that it flies to already: the missile keeps its radar, and the other jet's
 /// missile gets a longer way.
-fn crank(own: &Motion, direction: Vec3) -> Vec3 {
+fn crank(own: &Motion, direction: Vec3, radians: f32) -> Vec3 {
     let is_right = direction.cross(Vec3::Y).dot(own.velocity) > 0.0;
-    let turn = if is_right { -CRANK_RADIANS } else { CRANK_RADIANS };
+    let turn = if is_right { -radians } else { radians };
 
     Quat::from_rotation_y(turn) * direction
 }
 
-fn notch(own: &Motion, missile: &SeenMissile) -> Vec3 {
+fn notch(own: &Motion, missile: &SeenMissile, dive: f32) -> Vec3 {
     let along = own.position - missile.position;
     let across = along.cross(Vec3::Y).normalize_or(Vec3::X);
     let nearer = if across.dot(own.velocity) < 0.0 { -across } else { across };
 
-    (nearer + Vec3::NEG_Y * NOTCH_DIVE).normalize()
+    (nearer + Vec3::NEG_Y * dive).normalize()
 }
