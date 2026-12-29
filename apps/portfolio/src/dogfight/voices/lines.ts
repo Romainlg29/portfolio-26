@@ -7,10 +7,10 @@
 export type PlaneLine = `P${number}`;
 
 /**
- * What an instructor says: before a lesson (B), in it (M), of how it went (F), as they
- * fly themselves (D), as a coach (C) and in the challenge of a day (Y).
+ * What an instructor says in the school: before a lesson (B), in it (M), of how it
+ * went (F) and as they fly themselves (D).
  */
-export type InstructorLine = `${"B" | "C" | "D" | "F" | "M" | "Y"}${number}`;
+export type InstructorLine = `${"B" | "D" | "F" | "M"}${number}`;
 
 export type Line = PlaneLine | InstructorLine;
 
@@ -80,6 +80,4 @@ export const INSTRUCTOR = {
   again: "F05",
   failed: "F06",
   nextChapter: "F07",
-  dayDone: "Y04",
-  dayBest: "Y05",
 } as const satisfies Readonly<Record<string, InstructorLine>>;

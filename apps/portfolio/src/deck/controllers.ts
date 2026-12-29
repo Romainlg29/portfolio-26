@@ -28,13 +28,14 @@ export const fightHints = (side: WornSide): readonly BoardEntry[] => {
 
   const presses = wornPresses
     .filter(({ button }) => sideOf(button) === side)
-    .flatMap((press) => {
-      const action = worn[press.button][press.way];
-
-      return action === null || action === "centerLook"
-        ? []
-        : [{ name: wornActions[action], value: nameOnHand(press) }];
-    });
+    .flatMap((press) =>
+      worn[press.button][press.way]
+        .filter((action) => action !== "centerLook")
+        .map((action) => ({
+          name: wornActions[action],
+          value: nameOnHand(press),
+        })),
+    );
 
   return [...presses, STICK_HINTS[side]];
 };

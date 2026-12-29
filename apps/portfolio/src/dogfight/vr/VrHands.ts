@@ -2,7 +2,8 @@ import type { Combat } from "../combat/Combat";
 import { isFlying } from "../combat/useDogfight";
 import { nextCamera, toggleHelmet } from "../hud/useHelmet";
 import type { ScreenCursor } from "@/headset/ScreenCursor";
-import { BUTTONS, isDown, pulse } from "@/headset/gamepad";
+import { ButtonEar } from "@/headset/ButtonEar";
+import { BUTTONS, HELD_MILLISECONDS, isDown, pulse } from "@/headset/gamepad";
 import {
   type GrippingHands,
   type HandSide,
@@ -21,6 +22,7 @@ import {
   type WornButton,
   wornButtons,
   wornSides,
+  type WornWay,
 } from "../input/wornBindings";
 
 const GUN_PULSE = { strength: 0.35, milliseconds: 40, everySeconds: 0.06 };
@@ -28,8 +30,6 @@ const HIT_PULSE = { strength: 1, milliseconds: 180 };
 const LAUNCH_PULSE = { strength: 0.7, milliseconds: 90 };
 const CHOICE_PULSE = { strength: 0.5, milliseconds: 30 };
 
-/** Held so long, a button does its other thing. */
-const HELD_MILLISECONDS = 450;
 const UP = -1;
 /**
  * A hand that closes on its lever pulls the trigger a little with it. What is
@@ -40,6 +40,9 @@ const SETTLES_MILLISECONDS = 250;
 const LONGEST_SECONDS = 0.1;
 
 type HeldAction = WornAction | "togglePlay";
+
+const MENU = ["openMenu"] as const;
+const PLAY = ["togglePlay"] as const;
 
 /** A button, and what it does. */
 type Press = {
@@ -83,25 +86,19 @@ const AT_ONCE: ReadonlySet<HeldAction> = new Set([
   "releaseChaff",
 ]);
 
-const tapOf = ({ does }: Press): HeldAction | null =>
-  does === "openMenu" || does === "togglePlay"
-    ? does
-    : useControls.getState().worn[does].tap;
+const deedsOf = ({ does }: Press, way: WornWay): readonly HeldAction[] => {
+  if (does === "openMenu") return MENU;
+  if (does === "togglePlay") return PLAY;
 
-const heldOf = ({ does }: Press): WornAction | null =>
-  does === "openMenu" || does === "togglePlay"
-    ? null
-    : useControls.getState().worn[does].held;
+  return useControls.getState().worn[does][way];
+};
 
 /**
  * A button that does a second thing when it is held does its first as it is let
  * go of, but for one that cannot wait.
  */
-const waits = (press: Press): boolean => {
-  const tap = tapOf(press);
-
-  return heldOf(press) !== null && tap !== null && !AT_ONCE.has(tap);
-};
+const waits = (press: Press, action: HeldAction): boolean =>
+  deedsOf(press, "held").length > 0 && !AT_ONCE.has(action);
 
 /** What the trigger can be set to, in the order that a button goes through them. */
 const ARMS = ["gun", "aam_long_range", "aam_short_range"] as const;
@@ -129,6 +126,8 @@ export type VrHandsOptions = {
 export class VrHands implements InputDevice {
   protected readonly _options: VrHandsOptions;
   protected readonly _grips = new SeatGrips();
+  /** Has the buttons while the menu asks for one */
+  protected readonly _ear = new ButtonEar();
   protected _hands: GrippingHands | null = null;
   /** By its place in the list: since when it is down, or `UP` */
   protected readonly _since = new Float64Array(PRESSES.length).fill(UP);
@@ -184,7 +183,8 @@ export class VrHands implements InputDevice {
     if (this._gun && !this._isFor(this._gun)) this._gun = null;
     this._noteHold("left", milliseconds);
     this._noteHold("right", milliseconds);
-    this._press(milliseconds);
+    if (this._ear.listen(hands, milliseconds)) this._letBe();
+    else this._press(milliseconds);
   }
 
   /** @hot */
@@ -257,6 +257,13 @@ export class VrHands implements InputDevice {
     pulse(this._hands?.[side].source ?? null, strength, milliseconds);
   }
 
+  /** What is down now does nothing here, until it is pressed again. @hot */
+  protected _letBe(): void {
+    this._since.fill(UP);
+    this._wasDown.fill(true);
+    this._gun = null;
+  }
+
   /** @hot */
   protected _press(milliseconds: number): void {
     for (let index = 0; index < PRESSES.length; index += 1) {
@@ -282,16 +289,18 @@ export class VrHands implements InputDevice {
 
     this._since[index] = milliseconds;
     this._wasHeld[index] = false;
-    if (!waits(press)) this._act(tapOf(press), press);
+    for (const action of deedsOf(press, "tap")) {
+      if (!waits(press, action)) this._act(action, press);
+    }
   }
 
   /** @hot */
   protected _stayDown(index: number, press: Press, milliseconds: number): void {
-    const held = heldOf(press);
+    const deeds = deedsOf(press, "held");
 
     // While the menu is up there is nothing to hold for
     if (
-      held === null ||
+      deeds.length === 0 ||
       this._wasHeld[index] === true ||
       milliseconds - this._since[index]! < HELD_MILLISECONDS ||
       !isFlying()
@@ -300,19 +309,21 @@ export class VrHands implements InputDevice {
     }
 
     this._wasHeld[index] = true;
-    this._act(held, press);
+    for (const action of deeds) this._act(action, press);
     this._pulse(press.side, CHOICE_PULSE);
   }
 
   protected _up(index: number, press: Press): void {
     this._since[index] = UP;
     if (this._gun === press) this._gun = null;
-    if (waits(press) && this._wasHeld[index] !== true) {
-      this._act(tapOf(press), press);
+    if (this._wasHeld[index] === true) return;
+
+    for (const action of deedsOf(press, "tap")) {
+      if (waits(press, action)) this._act(action, press);
     }
   }
 
-  protected _act(action: HeldAction | null, press: Press): void {
+  protected _act(action: HeldAction, press: Press): void {
     const { onCenter, onMenu, onPlay } = this._options;
 
     if (action === "openMenu") onMenu();
@@ -320,7 +331,7 @@ export class VrHands implements InputDevice {
     // It centres the view from the menu too
     else if (action === "centerLook") onCenter();
     else if (action === "pickOnScreen") this._pick(press);
-    else if (action !== null && isFlying()) this._fly(action, press);
+    else if (isFlying()) this._fly(action, press);
   }
 
   /** Without a hand on the throttle there is no cursor: it centres the view then. */

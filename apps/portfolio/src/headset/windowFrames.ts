@@ -4,6 +4,11 @@
  * it draws them.
  */
 const STEP_MILLISECONDS = 1000 / 72;
+/**
+ * Where the page draws nothing any more, and only what is made for the headset waits
+ * by them, some hundred times: it is in the dark for as long.
+ */
+const HURRIED_MILLISECONDS = 4;
 
 type Waiting = Map<number, FrameRequestCallback>;
 
@@ -47,6 +52,7 @@ export class WindowFrames {
   protected _last = 0;
   protected _clock: MessageChannel | null = null;
   protected _ranAt = 0;
+  protected _stepMilliseconds = STEP_MILLISECONDS;
 
   /** From now on it knows who waits, for `hold` to leave none of them behind. */
   watch(): void {
@@ -77,6 +83,11 @@ export class WindowFrames {
     this._clock.port2.postMessage(null);
   }
 
+  /** The page draws no more: what still waits is all for the headset. */
+  hurry(): void {
+    this._stepMilliseconds = HURRIED_MILLISECONDS;
+  }
+
   /**
    * One frame, of the headset. Its own are the clock from here on.
    * @hot
@@ -94,6 +105,7 @@ export class WindowFrames {
     if (!this._isHeld) return;
 
     this._isHeld = false;
+    this._stepMilliseconds = STEP_MILLISECONDS;
     this._stopClock();
     for (const [handle, callback] of [...this._waiting, ...this._soon]) {
       this._ask(handle, callback);
@@ -110,7 +122,7 @@ export class WindowFrames {
     const now = performance.now();
 
     this._runSoon(now);
-    if (now - this._ranAt >= STEP_MILLISECONDS) {
+    if (now - this._ranAt >= this._stepMilliseconds) {
       this._runFrame(now);
       // From its end: one that took long leaves the page time for all else
       this._ranAt = performance.now();

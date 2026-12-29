@@ -4,7 +4,7 @@ import { LESSON_IDS } from "@/deck/lessons";
 import type { Combat } from "@/dogfight/combat/Combat";
 import type { View } from "@/dogfight/net/messages";
 import { instructors } from "@/dogfight/school/instructor/instructors";
-import { briefingOf, COACH_LINES } from "@/dogfight/school/Lecture";
+import { briefingOf, Lecture } from "@/dogfight/school/Lecture";
 import { syllabus } from "@/dogfight/school/syllabus";
 import {
   INSTRUCTOR_VOICES,
@@ -39,10 +39,9 @@ describe("the recordings", () => {
       ...LESSON_IDS.flatMap((id) => [
         briefingOf(id),
         ...syllabus[id].goals.flatMap(({ moves }) =>
-          moves.map(({ line }) => line),
+          moves.map(({ line }) => line!),
         ),
       ]),
-      ...COACH_LINES,
       ...Object.values(INSTRUCTOR),
     ];
 
@@ -57,10 +56,10 @@ describe("the recordings", () => {
       words.toLowerCase().replaceAll(/[^a-z ]/g, "");
     const apart = LESSON_IDS.flatMap((id) =>
       syllabus[id].goals.flatMap(({ moves }) =>
-        moves.filter(({ cue, line }) => {
+        moves.filter(({ cue, line = "" }) => {
           const [first = ""] = plain(cue).split(" ");
 
-          return !plain(written.instructor[line]!).includes(first);
+          return !plain(written.instructor[line] ?? "").includes(first);
         }),
       ),
     );
@@ -175,6 +174,25 @@ describe("an instructor", () => {
 
   it("says so where they fly themselves", () => {
     expect(listenTo(true)[0]).toBe("D01");
+  });
+
+  it("stays in the school: the challenge of a day has none", () => {
+    const heard: InstructorLine[] = [];
+    const { run } = flySchool(1, () => {}, {
+      mostSeconds: 5,
+      onSay: (lines) => heard.push(...lines),
+    });
+
+    expect(run.move?.cue).toBeTruthy();
+    expect(heard).toEqual([]);
+  });
+
+  it("has nothing at hand for a fight that is no lesson", () => {
+    const lecture = new Lecture();
+
+    lecture.begin(null);
+    lecture.advance(false);
+    expect(lecture.lines).toEqual([]);
   });
 });
 

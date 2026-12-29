@@ -16,7 +16,6 @@ import { paintArranging } from "./arrange/paintArranging";
 import { useArranging } from "./arrange/useArranging";
 import { paintBoot } from "./paintBoot";
 import { paintCautions } from "./paintCautions";
-import { paintCoach } from "./paintCoach";
 import { paintCondition } from "./paintCondition";
 import { paintFight } from "./paintFight";
 import { paintFlight } from "./paintFlight";
@@ -222,14 +221,11 @@ export class HeadUpDisplay {
     }
   }
 
-  /** Says what there is to do in a lesson, and what would do in a fight. */
+  /** Says what there is to do in a lesson. */
   protected _teach(scope: Scope): void {
     const { _school: school, _isCalm: isCalm } = this;
 
-    if (!school) return;
-
-    paintLesson(scope, school, isCalm);
-    paintCoach(scope, school.coach, isCalm);
+    if (school) paintLesson(scope, school, isCalm);
   }
 
   protected _paint(scope: Scope, view: View, seconds: number): void {

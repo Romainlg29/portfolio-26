@@ -10,11 +10,12 @@ import {
   FloatType,
   FramebufferTexture,
   PerspectiveCamera,
+  RenderTarget,
   Scene,
   type Texture,
   type Vector2,
 } from "three";
-import type { WebGPURenderer } from "three/webgpu";
+import { WebGPURenderer } from "three/webgpu";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CloudView } from "@/dogfight/clouds/cloudView";
 import { fitHeadset } from "@/dogfight/scene/fitHeadset";
@@ -163,6 +164,20 @@ describe("the copy of the depth on a headset", () => {
   });
 });
 
+/** Whether three itself would, for a headset that offers it. */
+const smoothsInChip = (target: RenderTarget): boolean => {
+  const { backend } = new WebGPURenderer({
+    forceWebGL: true,
+    canvas: {} as HTMLCanvasElement,
+  });
+
+  return (
+    backend as unknown as {
+      _useMultisampledExtension: (target: RenderTarget) => boolean;
+    }
+  )._useMultisampledExtension.call({ extensions: { has: () => true } }, target);
+};
+
 describe("the picture of what is solid", () => {
   it("is never hidden, but leaves its depth to what is seen through", () => {
     const { material } = new CloudView(1).object as Mesh<
@@ -173,6 +188,15 @@ describe("the picture of what is solid", () => {
     // WebGL keeps the depth only of what it tests
     expect(material.depthTest && material.depthWrite).toBe(true);
     expect(material.depthFunc).toBe(AlwaysDepth);
+  });
+
+  it("is not smoothed inside of a headset's chip, which forgets its depth", () => {
+    const { target } = new CloudView(4);
+
+    expect(target.samples).toBe(4);
+    expect(smoothsInChip(target)).toBe(false);
+    // Three does so for any other picture, or this would tell nothing
+    expect(smoothsInChip(new RenderTarget(1, 1, { samples: 4 }))).toBe(true);
   });
 });
 
