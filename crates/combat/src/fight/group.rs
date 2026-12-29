@@ -314,6 +314,11 @@ impl Fight {
         }
     }
 
+    /// Who hit that jet last, if anybody has.
+    pub fn hit_by(&self, side: Side) -> Option<Side> {
+        self.combatants[side as usize].hit_by
+    }
+
     /// How each of them has done so far.
     pub fn standings(&self) -> Vec<Standing> {
         self.sides()

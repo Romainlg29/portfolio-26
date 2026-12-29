@@ -18,8 +18,9 @@ use crate::tanks::Tanks;
 use crate::view::{read_vector, rounded_vector};
 use crate::wind::{Breeze, Winds};
 use glam::{Quat, Vec3};
-use libm::hypotf;
+use libm::{cosf, hypotf, sinf, sqrtf};
 use serde::{Deserialize, Serialize};
+use std::f32::consts::TAU;
 
 mod group;
 mod lock;
@@ -34,6 +35,15 @@ pub const STEP_SECONDS: f32 = 1.0 / STEPS_PER_SECOND as f32;
 
 /// How far from the middle any arena reaches: all of the island.
 pub const ARENA_METERS: f32 = MAP_METERS;
+/// How far from the middle of the map a scattered fight may have its own middle, and of
+/// the arena how far out its jets may then begin.
+const SPAWNS_WITHIN_METERS: f32 = 60_000.0;
+const SPAWNS_WITHIN_SHARE: f32 = 0.75;
+/// How much higher or lower than usual. The lowest is still above every summit.
+const SPAWNS_HIGHER_METERS: f32 = 1_200.0;
+const SPAWN_SEED: u64 = 0x5CA7_7E12_0000_0000;
+/// One who is put elsewhere for training is not put in the ground.
+const LOWEST_START_METERS: f32 = 800.0;
 /// How long a jet may stay outside.
 pub const MOST_SECONDS_OUTSIDE: f32 = 30.0;
 /// How long a page may take to load before the fight begins without it.
@@ -417,6 +427,8 @@ pub struct Fight {
     sky: Sky,
     /// Whether the air moves
     is_windy: bool,
+    /// Whether it began somewhere on the map, and not in the middle
+    is_scattered: bool,
     /// By the number of their side
     pub(crate) combatants: Vec<Combatant>,
     /// More than two may be in it, and it goes on until one team is left
@@ -436,6 +448,8 @@ pub struct Fight {
     /// Set where one flies to get skill, and not against anyone
     range: Option<range::Range>,
     seed: u64,
+    /// Over what place of the map it is fought: where two who fly at each other would meet
+    middle: Vec3,
     recorder: Option<Recorder>,
     /// What its guns and missiles are like
     arms: Arms,
@@ -455,6 +469,7 @@ impl Fight {
             battle,
             sky: Sky::default(),
             is_windy: false,
+            is_scattered: false,
             combatants: vec![Combatant::new(Side::One, one, terms), Combatant::new(Side::Two, two, terms)],
             is_group: false,
             missiles: Vec::new(),
@@ -469,6 +484,7 @@ impl Fight {
             all_events: Vec::new(),
             range: None,
             seed,
+            middle: Vec3::ZERO,
             recorder: None,
             arms: Arms::default(),
         }
@@ -478,6 +494,33 @@ impl Fight {
     /// from the start.
     pub fn with_arms(mut self, arms: Arms) -> Self {
         self.arms = arms;
+
+        self
+    }
+
+    /// Has it begin anywhere over the map, turned any way and somewhat higher or lower, in
+    /// place of in the middle. The jets stand to each other as they would have, so that
+    /// neither gains by it. The same seed gives the same place.
+    pub fn scattered(mut self) -> Self {
+        let Terms { arena_meters, start_meters_from_middle, .. } = *self.battle.terms();
+        // Apart from what the fight itself draws, so that nothing else changes
+        let mut random = Random::new(self.seed ^ SPAWN_SEED);
+        let reach = (SPAWNS_WITHIN_SHARE * arena_meters - start_meters_from_middle).min(SPAWNS_WITHIN_METERS);
+        // As many to each square of the map
+        let (away, bearing) = (reach * sqrtf(random.share()), TAU * random.share());
+        let lift = random.either_way() * SPAWNS_HIGHER_METERS;
+        let place = Vec3::new(away * sinf(bearing), lift, -away * cosf(bearing));
+        let turn = Quat::from_rotation_y(TAU * random.share());
+
+        self.middle = place.with_y(0.0);
+        self.is_scattered = true;
+
+        for combatant in &mut self.combatants {
+            let jet = &mut combatant.jet;
+            jet.position = turn * jet.position + place;
+            jet.velocity = turn * jet.velocity;
+            jet.attitude = turn * jet.attitude;
+        }
 
         self
     }
@@ -530,6 +573,7 @@ impl Fight {
         recorder.set_arms(&self.arms);
         recorder.set_sky(self.sky);
         recorder.set_wind(self.is_windy);
+        recorder.set_scattered(self.is_scattered);
         recorder.set_entry(self.range.as_ref().map_or_else(Entry::default, range::Range::entry));
         self.recorder = Some(recorder);
 
@@ -636,6 +680,11 @@ impl Fight {
         matches!(self.phase, Phase::Live { .. })
     }
 
+    /// Where on the map the fight is, level with the sea.
+    pub(crate) fn middle(&self) -> Vec3 {
+        self.middle
+    }
+
     /// Has one of them come in otherwise, before the first step.
     pub fn start_as(&mut self, side: Side, start: Start) {
         if self.steps > 0 {
@@ -647,6 +696,8 @@ impl Fight {
         let jet = &mut combatant.jet;
         let speed = jet.velocity.length();
         jet.position += start.aside;
+        jet.position.y =
+            jet.position.y.max(self.ground.height(jet.position.x, jet.position.z) + LOWEST_START_METERS);
         jet.velocity = turn * jet.velocity * ((speed + start.faster) / speed.max(1.0));
         jet.attitude = turn * jet.attitude;
         jet.fuel_kilograms *= start.fuel_share;
@@ -1686,6 +1737,37 @@ mod tests {
                 assert_eq!(loadout.burden(internal).mass_kilograms, EMPTY_MASS_KILOGRAMS, "nor any pylon");
                 assert_eq!(jet.fuel_kilograms, internal);
             }
+        }
+    }
+
+    #[test]
+    fn scatters_fights_over_the_map_without_favouring_either() {
+        for battle in [Battle::Dogfight, Battle::Bvr, Battle::Guns] {
+            let plain = Fight::of(battle, Default::default(), 1);
+            let apart =
+                |fight: &Fight| fight.combatants[0].jet.position.distance(fight.combatants[1].jet.position);
+            let places: Vec<Vec3> = (0..200)
+                .map(|seed| {
+                    let fight = Fight::of(battle, Default::default(), seed).scattered();
+                    assert!((apart(&fight) - apart(&plain)).abs() < 1.0);
+
+                    for combatant in &fight.combatants {
+                        let jet = &combatant.jet;
+                        assert!(!combatant.is_outside(battle.terms().arena_meters * 0.8));
+                        assert!(jet.position.y > 3_000.0);
+                        // Still at each other
+                        let ahead = (fight.middle() - jet.position).with_y(0.0).normalize();
+                        assert!(jet.velocity.normalize().dot(ahead) > 0.99);
+                    }
+
+                    fight.middle()
+                })
+                .collect();
+            let far = places.iter().filter(|place| place.length() > 20_000.0).count();
+
+            assert!(far > 100, "{battle:?}: only {far} of 200 are far from the middle");
+            let again = Fight::of(battle, Default::default(), 7).scattered();
+            assert_eq!(again.middle(), places[7]);
         }
     }
 }

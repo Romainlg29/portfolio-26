@@ -9,7 +9,7 @@
 //! After the first of the other layers comes the memory, a GRU: numbers that it keeps from
 //! one choice to the next, so that it knows of what it sees no more. The second layer
 //! reads them beside what the first one made.
-use super::neural::{CONTACTS, FEATURES, HEADS, LOGITS, OWN};
+use super::neural::{CONTACTS, FEATURES, HEADS, LOGITS, OWN, PLAIN_OWN};
 use libm::{expf, tanhf};
 use std::fmt;
 
@@ -17,7 +17,10 @@ use std::fmt;
 const MARK: &[u8; 4] = b"PLT1";
 /// Which observations go in and which choices come out. It goes up whenever either means
 /// something else, and a model of another one is not flown.
-pub const INTERFACE: u32 = 3;
+pub const INTERFACE: u32 = 4;
+/// The one before, which was told nothing of the ground round about. Its models are still
+/// flown: they take no account of what they were not taught.
+const BLIND_INTERFACE: u32 = 3;
 /// The numbers that the memory of a pilot holds.
 pub const MEMORY: usize = 64;
 /// More than any model of this shape would have.
@@ -74,6 +77,13 @@ impl fmt::Display for ModelError {
 impl std::error::Error for ModelError {}
 
 impl Layer {
+    /// Takes `count` more inputs after the first `at`, which add nothing yet.
+    fn widen(&mut self, at: usize, count: usize) {
+        let place = at * self.outputs;
+        self.weights.splice(place..place, std::iter::repeat_n(0.0, count * self.outputs));
+        self.inputs += count;
+    }
+
     fn apply(&self, input: &[f32], output: &mut Vec<f32>) {
         output.clear();
         output.extend_from_slice(&self.biases);
@@ -196,7 +206,14 @@ impl Network {
     pub fn read(bytes: &[u8]) -> Result<Self, ModelError> {
         let mut rest = bytes.strip_prefix(MARK.as_slice()).ok_or(ModelError::NotAModel)?;
 
-        for size in [INTERFACE as usize, OWN, CONTACTS, FEATURES, HEADS.len()] {
+        let interface = read_word(&mut rest)?;
+        let own = match u32::try_from(interface) {
+            Ok(INTERFACE) => OWN,
+            Ok(BLIND_INTERFACE) => PLAIN_OWN,
+            _ => return Err(ModelError::OtherInterface),
+        };
+
+        for size in [own, CONTACTS, FEATURES, HEADS.len()] {
             if read_word(&mut rest)? != size {
                 return Err(ModelError::OtherInterface);
             }
@@ -236,10 +253,14 @@ impl Network {
             })
             .transpose()?;
         let remembered = memory.as_ref().map_or(0, |memory| memory.candidate.outputs);
-        let layers = read_layers(&mut rest, OWN + pooled, &widths, remembered)?;
+        let mut layers = read_layers(&mut rest, own + pooled, &widths, remembered)?;
 
         if !rest.is_empty() {
             return Err(ModelError::NotAModel);
+        }
+
+        if let Some(first) = layers.first_mut() {
+            first.widen(own, OWN - own);
         }
 
         Ok(Self { encoder, layers, memory, rules })
@@ -311,6 +332,27 @@ fn read_numbers(rest: &mut &[u8], count: usize) -> Result<Vec<f32>, ModelError> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn flies_a_model_that_saw_no_ground_as_it_did() {
+        let mut blind = some();
+        blind.layers[0] = Layer {
+            inputs: PLAIN_OWN + 4,
+            outputs: 8,
+            weights: (0..(PLAIN_OWN + 4) * 8).map(|place| (place % 5) as f32 * 0.01).collect(),
+            biases: vec![0.5; 8],
+        };
+        let mut bytes = blind.to_bytes();
+        bytes[4..8].copy_from_slice(&BLIND_INTERFACE.to_le_bytes());
+        bytes[8..12].copy_from_slice(&(PLAIN_OWN as u32).to_le_bytes());
+        let read = Network::read(&bytes).unwrap();
+        let mut told = vec![0.25; OWN + CONTACTS * FEATURES];
+        let seen = read.forward(&told, &mut Vec::new());
+        told[PLAIN_OWN..OWN].fill(3.0);
+
+        assert_eq!(read.layers[0].inputs, OWN + 4);
+        assert_eq!(read.forward(&told, &mut Vec::new()), seen);
+    }
 
     fn some() -> Network {
         let layer = |inputs: usize, outputs: usize| Layer {

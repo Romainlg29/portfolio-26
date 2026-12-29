@@ -28,7 +28,12 @@ use std::f32::consts::{FRAC_PI_2, PI};
 use std::sync::Arc;
 
 /// How many numbers about itself and the one it goes for.
-pub const OWN: usize = 128;
+pub const OWN: usize = PLAIN_OWN + LOOKS.len() * LOOK_METERS.len();
+/// Of those, the ones before the look at the ground round about.
+pub(super) const PLAIN_OWN: usize = 128;
+/// Which ways it looks at the ground, in radians to the left of its heading, and how far.
+const LOOKS: [f32; 8] = [0.0, 0.44, -0.44, 1.05, -1.05, 1.92, -1.92, PI];
+const LOOK_METERS: [f32; 3] = [1_500.0, 4_000.0, 10_000.0];
 /// The most contacts it is told of.
 pub const CONTACTS: usize = 12;
 /// The numbers of each contact, the first of which tells that there is one.
@@ -196,7 +201,7 @@ impl Mind {
     }
 
     /// The way to the other one, by the best that there is to go by.
-    fn to_foe(&self, view: &View, side: Side) -> Vec3 {
+    fn to_foe(&self, view: &View, middle: Vec3) -> Vec3 {
         let own = &view.you.motion;
 
         if let Some(foe) = &view.foe {
@@ -218,10 +223,11 @@ impl Mind {
                 (place + velocity * self.seconds_since_seen - own.position).normalize_or(Vec3::NEG_Z)
             }
             None => {
-                let towards = if side == Side::One { Vec3::NEG_Z } else { Vec3::Z };
-                let from_middle = own.position.with_y(0.0);
+                let away = (middle - own.position).with_y(0.0);
+                // Over where they were to meet it goes on as it flies, and comes round again
+                let way = if away.length() > 12_000.0 { away } else { own.velocity.with_y(0.0) };
 
-                if from_middle.dot(towards) > 12_000.0 { -from_middle.normalize_or(towards) } else { towards }
+                way.normalize_or(Vec3::NEG_Z)
             }
         }
     }
@@ -604,7 +610,7 @@ impl Bot {
         told.one(mind.seconds_since_launch.min(30.0) / 30.0);
 
         // The other one
-        let to_foe = mind.to_foe(view, self.side);
+        let to_foe = mind.to_foe(view, fight.middle());
         told.all(heading.turn(to_foe));
         told.one((own.attitude * Vec3::NEG_Z).dot(to_foe));
         told.flag(view.foe.is_some());
@@ -690,7 +696,18 @@ impl Bot {
         told.one(friends as f32 / 4.0);
         told.one(view.sensors.tracks.len() as f32 / 4.0);
 
-        debug_assert!(told.at <= OWN, "{}", told.at);
+        debug_assert!(told.at <= PLAIN_OWN, "{}", told.at);
+        told.at = PLAIN_OWN;
+
+        // How high it is over the ground round about, for valleys to go down into and
+        // summits to stay clear of
+        for radians in LOOKS {
+            let way = heading.ahead * cosf(radians) - heading.right * sinf(radians);
+
+            for meters in LOOK_METERS {
+                told.one((own.position.y - fight.ground_height(own.position + way * meters)) / 1_500.0);
+            }
+        }
 
         for (place, contact) in contacts(view).iter().enumerate() {
             told.at = OWN + place * FEATURES;
@@ -701,11 +718,11 @@ impl Bot {
     }
 
     /// Where what it chose leads now, a unit vector.
-    fn chosen_course(&self, mind: &Mind, view: &View) -> Vec3 {
+    fn chosen_course(&self, mind: &Mind, view: &View, middle: Vec3) -> Vec3 {
         let [turn, climb, from, ..] = mind.choice.0;
         let mark = match threat(view) {
             Some(threat) if from == 1 => threat,
-            _ => Mind::lead(view).unwrap_or_else(|| mind.to_foe(view, self.side)),
+            _ => Mind::lead(view).unwrap_or_else(|| mind.to_foe(view, middle)),
         };
 
         if TURNS[turn] == 0.0 && CLIMBS[climb] == 0.0 {
@@ -746,7 +763,7 @@ impl Bot {
 
         // Kept off the ground and inside of the arena, whatever it chose
         let safe = super::safety(view, fight.battle());
-        self.course = safe.unwrap_or_else(|| self.chosen_course(&mind, view));
+        self.course = safe.unwrap_or_else(|| self.chosen_course(&mind, view, fight.middle()));
         self.traits.most_pitch = if safe.is_some() { 1.0 } else { PULLS[pull].min(mind.reflexes.most_pitch) };
         let (throttle, airbrake) = POWERS[power];
         self.in_move = (airbrake > 0.0 && safe.is_none()).then_some(Move::Brake);

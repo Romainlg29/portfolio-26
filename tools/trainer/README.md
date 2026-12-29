@@ -11,6 +11,7 @@ cargo run --release -- eval                  # the game's model against the scri
 cargo run --release -- tune                  # how it had best fly beyond sight
 cargo run --release -- tune-reflexes ../../crates/combat/models/pilot.bin   # when it had best shoot
 cargo test
+sh train-league.sh                           # a long run against a league, see below
 ```
 
 Then, from the repository's root, `pnpm --filter portfolio rules` hands the models to the page.
@@ -38,6 +39,7 @@ same hands as the scripted bots' (`bot/gunner.rs`): what it learns is how to get
 | `--rate R`       | How far each step goes at the start, 0.0007 by default               |
 | `--league DIR`   | Models that are flown against too                                    |
 | `--against FILE` | The only opponent, to train one that hunts it                        |
+| `--rivals DIR`   | Models from before that each test is flown against too               |
 | `--gpu`          | Learns on the graphics card (build with `--features gpu`). Not tried |
 
 The networks are small and the fights take most of the time, so try the processor first.
@@ -62,8 +64,9 @@ The gun, the helmet lock, the choice of missile, putting out fires and staying o
 are reflexes, as in the other bots. It reads only its own view of the fight: what its sensors
 do not know, it does not know either. It is told two things:
 
-- 128 numbers about itself (speed, height, weapons, what is broken, fires, leaks, what its
-  warnings hear) and about the jet that it goes for.
+- 152 numbers about itself (speed, height, weapons, what is broken, fires, leaks, what its
+  warnings hear) and about the jet that it goes for. The last 24 are how high it is over the
+  ground 1.5, 4 and 10 km off, in eight ways round about.
 - A list of up to 12 contacts of 28 numbers each: the other jets, friend or foe, every missile
   and every warning.
 
@@ -71,7 +74,7 @@ do not know, it does not know either. It is told two things:
 
 The actor and the critic are each a small "deep set", and the actor has a memory. One layer of 32, the encoder, reads
 every contact by itself, and the maximum over the contacts, place by place, goes beside the
-128 numbers into an MLP of 96 × 96 with `tanh`. In PyTorch:
+152 numbers into an MLP of 96 × 96 with `tanh`. In PyTorch:
 
 ```python
 e = torch.tanh(encoder(contacts))                  # [batch, 12, 32]
@@ -113,15 +116,17 @@ Where to read:
 
 No two fights are alike, or it would learn one of them by heart:
 
-- **Numbers:** a little over half are duels, the rest 2v2, 1v2, 3v3, 4v4 and free-for-alls of
-  three or four.
-- **Opponents:** the latest network, earlier snapshots of it, and the scripted rookie,
-  veteran and ace, most of them with habits of their own (`Bot::varied`). Wingmen are now and
-  then scripted or an earlier self.
+- **Numbers:** under a third are duels, the rest teams of every size up to 4v4, uneven ones,
+  three teams at once and free-for-alls of three to six.
+- **Opponents:** the latest network, earlier snapshots of it, the scripted rookie, veteran and
+  ace, and in `train-league.sh` the models from before. Most have habits of their own
+  (`Bot::varied`): how hard they pull, how late they answer, when they launch, how high they
+  fly beyond sight. Wingmen are now and then scripted or an earlier self.
+- **Place:** anywhere over the map, turned any way, as in the game (`Fight::scattered`).
 - **Loads:** the game's own, or missiles and tanks drawn by chance.
-- **Starts:** half somewhere else, turned, faster or slower; some short of fuel, some with a
-  damaged hull and systems.
-- **Sky:** day, or else another, with wind.
+- **Starts:** mostly somewhere else beside the others, turned, higher, lower, faster or slower;
+  some short of fuel, some with a damaged hull and systems.
+- **Sky:** day, night, storm or stormy night, with wind.
 
 The reward is who wins, the hull that each side loses, a little for dodging and for getting
 behind, and among many for bringing one down and staying up. Each flare, each bundle of chaff
@@ -145,9 +150,22 @@ scripted bot, and the fights of many against aces. The CSV is there for
 `pandas` or a notebook. Test fights are flown every 50 rounds, always the same ones. Each test also keeps the
 model of that moment in `checkpoints/`, to show later how it got better.
 
+## Against the models from before
+
+The scripted bots are soon beaten, so they no longer tell two good models apart. `rivals/` keeps
+models from before, and `eval --rivals rivals/dogfight` (or `rivals/guns`, with `--guns`) flies
+duels against each. It also tells what the lost jets were lost to.
+
+`train-league.sh` is the long run: it first trains a hunter whose only opponent is the model as
+it is, then the model against the rivals, the hunter and its own earlier selves. It writes to
+`runs/league/` and leaves the game's models alone. Copy a `best.bin` over the model in
+`crates/combat/models/` once its `eval.txt` is better, and weigh the rookie and the veteran
+again, as they are the same network held back.
+
 ## When to train again
 
 A model says which observations and choices it was made for (`INTERFACE` in `network.rs`).
 Raise that number when either changes: an older model is then left alone, and the bots fly
-by their scripts until you train a new one. A change of the flight or the weapons does not stop
+by their scripts until you train a new one. A model from before the ground was told is still
+read, with weights of nothing for what is new, so it flies as it did and can learn from there. A change of the flight or the weapons does not stop
 a model from flying, but it may fly worse. `eval` tells.

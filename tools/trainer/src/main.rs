@@ -14,8 +14,8 @@ use std::sync::atomic::Ordering;
 const HELP: &str =
     "trainer train [--decisions 20000000] [--out FILE] [--run DIR] [--battle dogfight|bvr|both]
               [--threads N] [--gpu] [--resume] [--patience 10]
-              [--from FILE] [--league DIR] [--against FILE] [--rate 0.0007]
-trainer eval FILE [--fights 200] [--threads N]
+              [--from FILE] [--league DIR] [--against FILE] [--rate 0.0007] [--rivals DIR]
+trainer eval FILE [--fights 200] [--threads N] [--rivals DIR]
 trainer tune FILE [--rounds 15] [--threads N]
 trainer tune-reflexes FILE [--rounds 12] [--threads N]
 
@@ -86,6 +86,7 @@ fn run() -> Result<(), String> {
                 from: words.take("--from").map(PathBuf::from),
                 league: words.take("--league").map(PathBuf::from),
                 against: words.take("--against").map(PathBuf::from),
+                rivals: words.take("--rivals").map(PathBuf::from),
             };
 
             if words.0.len() > 1 {
@@ -96,8 +97,10 @@ fn run() -> Result<(), String> {
         }
         Some("eval") => {
             let fights = words.number("--fights", 200)?;
+            let rivals = words.take("--rivals").map(PathBuf::from);
+            let rivals = rivals.as_ref().map(learn::named).transpose()?.unwrap_or_default();
             let path = words.0.get(1).map_or_else(|| MODEL.into(), PathBuf::from);
-            eval::report(&read(&path)?, fights, threads);
+            eval::report(&read(&path)?, &rivals, fights, threads);
 
             Ok(())
         }

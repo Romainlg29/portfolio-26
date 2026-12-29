@@ -249,7 +249,7 @@ impl Lobby {
     }
 
     fn prepare(&self, fight: Fight, sky: Sky) -> Fight {
-        fight.with_arms(self.0.arms.clone()).under(sky).in_wind().recorded()
+        fight.scattered().with_arms(self.0.arms.clone()).under(sky).in_wind().recorded()
     }
 
     pub fn records(&self) -> &Records {

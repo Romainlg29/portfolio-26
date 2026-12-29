@@ -1,7 +1,6 @@
 //! How a bot flies while the other jet is beyond sight: towards what its sensors tell, off
 //! to the side once its own missile is on the way, and square to one that comes.
 use super::Skill;
-use crate::fight::Side;
 use crate::loadout::MissileKind;
 use crate::view::{Motion, SeenMissile, View};
 use glam::{Quat, Vec3};
@@ -78,7 +77,7 @@ impl Skill {
 }
 
 /// Where to fly, or nothing once it is near enough for a dogfight.
-pub(super) fn course(view: &View, side: Side, habits: &Habits) -> Option<Vec3> {
+pub(super) fn course(view: &View, merge: Vec3, habits: &Habits) -> Option<Vec3> {
     let own = &view.you.motion;
     let coming = view.missiles.iter().find(|missile| {
         !missile.is_yours
@@ -91,7 +90,7 @@ pub(super) fn course(view: &View, side: Side, habits: &Habits) -> Option<Vec3> {
     }
 
     let Some(track) = view.target_track() else {
-        return Some(cruise(own, search(view, side), habits.cruise_meters));
+        return Some(cruise(own, search(view, merge), habits.cruise_meters));
     };
 
     if track.range_meters.is_some_and(|meters| meters < NEAR_METERS) {
@@ -108,18 +107,17 @@ pub(super) fn course(view: &View, side: Side, habits: &Habits) -> Option<Vec3> {
 }
 
 /// Where a radar is heard from, or else over to where the other side began.
-fn search(view: &View, side: Side) -> Vec3 {
+fn search(view: &View, merge: Vec3) -> Vec3 {
     if let Some(warning) = view.sensors.radar_warnings.first() {
         let bearing = warning.bearing_radians;
 
         return Vec3::new(sinf(bearing), 0.0, -cosf(bearing));
     }
 
-    let towards = if side == Side::One { Vec3::NEG_Z } else { Vec3::Z };
-    let from_middle = view.you.motion.position.with_y(0.0);
+    let away = (merge - view.you.motion.position).with_y(0.0);
 
-    // Past the middle there is nothing more ahead: it comes round again
-    if from_middle.dot(towards) > NEAR_METERS { -from_middle } else { towards }
+    // Near where they were to meet it goes on as it flies, and comes round again
+    if away.length() > NEAR_METERS { away } else { view.you.motion.velocity }
 }
 
 /// Level, but for what it takes to get back to its height.

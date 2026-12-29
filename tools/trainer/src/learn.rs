@@ -60,6 +60,8 @@ pub struct Settings {
     pub league: Option<PathBuf>,
     /// A model that is the only opponent, to learn what beats it
     pub against: Option<PathBuf>,
+    /// A folder of models from before, which the tests are flown against too
+    pub rivals: Option<PathBuf>,
 }
 
 #[derive(Module, Debug)]
@@ -433,7 +435,12 @@ fn read_critic(path: &PathBuf) -> Result<Network, String> {
 /// As the bot of the game is tested: by each scripted bot, in each battle. Returns the
 /// shares won, in the order of the curves' columns, and NaN for a battle left out. Their mean
 /// against the veteran and the ace, and in fights of many, decides which model is kept.
-fn test(network: &Arc<Network>, battle: Option<Battle>, threads: usize) -> ([f64; 9], f32) {
+fn test(
+    network: &Arc<Network>,
+    battle: Option<Battle>,
+    rivals: &[(String, Arc<Network>)],
+    threads: usize,
+) -> ([f64; 9], f32) {
     let mut shares = [f64::NAN; 9];
     let mut hard = Vec::new();
 
@@ -456,6 +463,21 @@ fn test(network: &Arc<Network>, battle: Option<Battle>, threads: usize) -> ([f64
         let share = eval::group_score(network, teams, pilots, GROUP_TEST_FIGHTS, threads).share();
         shares[6 + column] = f64::from(share);
         hard.push(share);
+    }
+
+    // The models from before count for as much as all the rest together, as they are the
+    // ones that can still tell two good models apart
+    let ladder = eval::ladder(network, rivals, TEST_FIGHTS / 2, threads);
+    let climbed: Vec<f32> = ladder
+        .iter()
+        .filter(|(_, tested, _)| battle.is_none_or(|battle| battle == *tested))
+        .map(|(_, _, score)| score.share())
+        .collect();
+
+    if !climbed.is_empty() {
+        let mean = climbed.iter().sum::<f32>() / climbed.len() as f32;
+        println!("  against the models from before: {:.0} %", mean * 100.0);
+        hard.extend(std::iter::repeat_n(mean, hard.len()));
     }
 
     (shares, hard.iter().sum::<f32>() / hard.len() as f32)
@@ -485,8 +507,8 @@ fn write(path: &PathBuf, bytes: &[u8]) -> Result<(), String> {
     fs::write(path, bytes).map_err(report)
 }
 
-/// All models in a folder, in the order of their names.
-fn league(folder: &PathBuf) -> Result<Vec<Arc<Network>>, String> {
+/// All models in a folder with their names, in the order of those.
+pub fn named(folder: &PathBuf) -> Result<Vec<(String, Arc<Network>)>, String> {
     let report = |error| format!("{}: {error}", folder.display());
     let mut files: Vec<PathBuf> = fs::read_dir(folder)
         .map_err(report)?
@@ -494,8 +516,14 @@ fn league(folder: &PathBuf) -> Result<Vec<Arc<Network>>, String> {
         .collect::<Result<_, _>>()?;
     files.retain(|file| file.extension().is_some_and(|extension| extension == "bin"));
     files.sort();
+    let name = |file: &PathBuf| file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
 
-    files.iter().map(|file| crate::read(file).map(Arc::new)).collect()
+    files.iter().map(|file| Ok((name(file), Arc::new(crate::read(file)?)))).collect()
+}
+
+/// All models in a folder, in the order of their names.
+fn league(folder: &PathBuf) -> Result<Vec<Arc<Network>>, String> {
+    Ok(named(folder)?.into_iter().map(|(_, network)| network).collect())
 }
 
 pub fn train(settings: &Settings) -> Result<(), String> {
@@ -522,6 +550,7 @@ pub fn train(settings: &Settings) -> Result<(), String> {
         league: settings.league.as_ref().map(league).transpose()?.unwrap_or_default(),
         against,
     };
+    let rivals = settings.rivals.as_ref().map(named).transpose()?.unwrap_or_default();
     let curves_failed = |error| format!("{}: {error}", settings.run.display());
     let mut curves = Curves::open(&settings.run, settings.is_resumed).map_err(curves_failed)?;
     let (mut decisions, seconds_before) = curves.reached();
@@ -607,7 +636,7 @@ pub fn train(settings: &Settings) -> Result<(), String> {
 
         let is_tested = round == 1 || round % ROUNDS_BETWEEN_TESTS == 0 || decisions >= goal;
         let (shares, share) = if is_tested {
-            test(&training.flown.actor, settings.battle, settings.threads)
+            test(&training.flown.actor, settings.battle, &rivals, settings.threads)
         } else {
             ([f64::NAN; 9], 0.0)
         };
