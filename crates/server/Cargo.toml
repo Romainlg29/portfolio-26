@@ -11,6 +11,8 @@ axum = { version = "0.8", features = ["ws"] }
 base64 = "0.22"
 combat = { path = "../combat" }
 futures-util = "0.3"
+# For how full the disk is
+libc = "0.2"
 rand = "0.10"
 reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 rusqlite = { version = "0.44", features = ["bundled"] }

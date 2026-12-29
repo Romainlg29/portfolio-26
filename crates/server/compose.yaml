@@ -12,6 +12,8 @@ services:
       # ACCOUNTS_DOMAIN: romain-legall.fr
       # Other guns and missiles: only what is to change, as ../README.md lists it
       # ARMS: '{ "shortRange": { "mostLoadFactor": 60 }, "gun": { "damage": 20 } }'
+      # Set in Dokploy, as whoever has it can write there: a Discord webhook, or a topic of ntfy
+      ALERTS_URL: ${ALERTS_URL:-}
       # Another model for the AI bot than the one built in: a file in the volume
       # PILOT_FILE: /data/pilot.bin
     expose:

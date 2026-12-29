@@ -1,7 +1,7 @@
 //! `PORT` says where it listens, `DATA_DIR` where it keeps its pilots, and
 //! `ALLOWED_ORIGINS` which sites' pages may connect, with commas between them. `ARMS`, or a
 //! file that `ARMS_FILE` names, changes what guns and missiles are like, and `PILOT_FILE` what
-//! the trained bot flies by.
+//! the trained bot flies by. `ALERTS_URL` is told of what somebody should look at.
 use combat::arms::Arms;
 use server::accounts::{Accounts, Username};
 use server::api;
@@ -11,6 +11,7 @@ use server::lobby::Lobby;
 use server::notices::{Notices, is_push_service};
 use server::pilot;
 use server::records::{self, Records};
+use server::watch::Messenger;
 use std::env;
 use std::io;
 use std::path::Path;
@@ -38,6 +39,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         return hide_flight(env::args().nth(2)).await;
     }
 
+    if let Some(what @ ("alerts" | "metrics")) = env::args().nth(1).as_deref() {
+        return tell(what, env::args().nth(2)).await;
+    }
+
     tracing_subscriber::fmt().json().flatten_event(true).init();
     let data = env::var("DATA_DIR").unwrap_or_else(|_| "data".into());
     let origins = env::var("ALLOWED_ORIGINS").unwrap_or_default();
@@ -62,6 +67,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tokio::spawn(lobby.clone().make_matches());
     tokio::spawn(lobby.clone().tell_of_searches());
     tokio::spawn(lobby.clone().clear_out());
+    let messenger = env::var("ALERTS_URL").ok().filter(|address| !address.is_empty());
+    let messenger = messenger.map(|address| Messenger::new(&address)).transpose()?;
+    tokio::spawn(lobby.clone().watch(Path::new(&data).into(), messenger));
 
     // Sockets stay open for as long as somebody plays, so nothing would come of
     // waiting for them to end
@@ -101,6 +109,27 @@ async fn hide_flight(flight: Option<String>) -> Result<(), Box<dyn std::error::E
     let records = Records::open(&Path::new(&data).join(records::FILE))?;
 
     if records.hide_for_good(flight).await? { Ok(()) } else { Err("nobody has shown that flight".into()) }
+}
+
+/// `server alerts <days>` and `server metrics <hours>` print what the server has kept of itself.
+/// Times are in UTC.
+async fn tell(what: &str, count: Option<String>) -> Result<(), Box<dyn std::error::Error>> {
+    let data = env::var("DATA_DIR").unwrap_or_else(|_| "data".into());
+    let records = Records::open(&Path::new(&data).join(records::FILE))?;
+    let count = count.map(|count| count.parse()).transpose()?;
+    let (heading, lines) = if what == "alerts" {
+        ("began\tlast\tkind\ttimes\tfrom", records.tell_alerts(count.unwrap_or(7)).await?)
+    } else {
+        (
+            "hour\tcpu % (mean/most)\tMB (mean/most)\tmachine cpu %\tmachine memory %\tdisk %\tpilots\trequests\trefused\tfailed",
+            records.tell_metrics(count.unwrap_or(24)).await?,
+        )
+    };
+
+    println!("{heading}");
+    lines.iter().for_each(|line| println!("{line}"));
+
+    Ok(())
 }
 
 /// `server health` asks a running server how it is, as its container holds no other
