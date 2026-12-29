@@ -131,7 +131,8 @@ No two fights are alike, or it would learn one of them by heart:
   some short of fuel, some with a damaged hull and systems.
 - **Sky:** day, night, storm or stormy night, with wind.
 
-The reward is who wins, the hull that each side loses, a little for dodging and for getting
+The reward is who wins (a draw costs, and within sight so does every moment that the fight
+goes on), the hull that each side loses, a little for dodging and for getting
 behind, and among many for bringing one down and staying up. Each flare, each bundle of chaff
 and each missile that hits nothing costs a little, so that they are not thrown away.
 

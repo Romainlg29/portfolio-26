@@ -29,6 +29,11 @@ const DECOY_COST: f32 = 0.002;
 const WASTED_MISSILE_COST: f32 = 0.03;
 /// For a missile that came and hit nothing, which tells of a dodge long before the end.
 const DODGE_WORTH: f32 = 0.1;
+/// For a fight that nobody won: not far off what losing on points costs.
+const DRAW_COST: f32 = 0.6;
+/// Within sight, what each second costs that the fight is still on, so that a pilot presses
+/// for an end. What the end itself is worth counts for almost nothing minutes before it.
+const WAITING_COST: f32 = 0.001;
 /// For being behind the other one and near, which no win tells of until much later.
 const PLACE_WORTH: f32 = 0.2;
 const PLACE_METERS: f32 = 6_000.0;
@@ -136,6 +141,8 @@ pub struct Room {
     is_against_itself: bool,
     /// How well each jet stood at the last look, for what has changed since
     standings: Vec<Standing>,
+    /// The step of the fight at that look
+    paid_at: u32,
     random: Random,
 }
 
@@ -390,7 +397,7 @@ impl Room {
         let is_against_itself = pilots.iter().all(|pilot| *pilot == 0);
         let standings = fight.standings();
 
-        Self { fight, seats, is_against_itself, standings, random }
+        Self { fight, seats, is_against_itself, standings, paid_at: 0, random }
     }
 
     /// Pays for each missile of another one that is no more and did no harm, and takes for
@@ -425,6 +432,9 @@ impl Room {
         let views: Vec<View> = self.seats.iter().map(|seat| self.fight.view(seat.side)).collect();
         let standings = self.fight.standings();
         let outcome = self.fight.outcome();
+        // By the time gone by, as some looks come sooner after one another than others
+        let seconds = (self.fight.steps() - self.paid_at) as f32 / STEPS_PER_SECOND as f32;
+        self.paid_at = self.fight.steps();
         let lost: Vec<f32> = standings
             .iter()
             .zip(&self.standings)
@@ -490,13 +500,17 @@ impl Room {
                 }
             }
 
+            if outcome.is_none() && !seat.is_down && self.fight.battle() != Battle::Bvr {
+                reward -= WAITING_COST * seconds;
+            }
+
             if let Some(outcome) = outcome {
                 let full = if outcome.ending == Ending::TimeUp { 0.5 } else { 1.0 };
                 reward += match outcome.winner {
                     Some(winner) if self.fight.is_friend(winner, seat.side) => full,
                     Some(_) => -full,
                     // Nothing is gained by staying away
-                    None => -0.3,
+                    None => -DRAW_COST,
                 };
             }
 
