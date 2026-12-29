@@ -125,6 +125,14 @@ repository's Actions.
   `GROUPS`). The pilot leans in to a page opened there (`readPage`), and not to one that
   a switch brings up (`showPage`). In the air every page is a tab, as there is no time.
   None of the ground's pages (home, start-up, the dogfight's menu) opens there.
+- In the air the wide screen can show two or three pages side by side (`panes`, in
+  `useCockpit`; none is a whole screen). SPLIT adds one, and after three it is whole
+  again. `page` is the part that is chosen, by its title: the tabs change that one
+  (`putPage`), and a tab that another part shows has the two change places. A switch
+  that asks for a page leaves it where it is, if it is there (`showPage`). Each page
+  has a smaller self that fits any width it is given (`pages/panes`), drawn by the
+  same functions as the whole one. What is split is kept with the tabs of that kind of
+  fight, in `jet-screens`; what was kept before has no `panes`, and opens whole.
 - A cockpit page with a `live` goes on by itself while it is seen
   (`useLivePage`): how often, and which part of it is drawn again. The others
   ask for no frame, and in the hangar only the infrared's does (`isOnGround`), for
@@ -1006,6 +1014,8 @@ At first it is as below. The mouse's buttons and its wheel are free.
 | Next target               | , or the key beside 1          | ←                      |
 | Nearest target            | The same, a long press         |                        |
 | Next screen tab           | 7                              | Start, held            |
+| Split the screen          | 9                              |                        |
+| Next part of the screen   | 0                              |                        |
 | Night view                | N                              | ←, held                |
 | Thermal view              | Alt and N                      | ←, held once more      |
 | Helmet marks              | I                              | →, held                |

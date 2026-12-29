@@ -226,6 +226,12 @@ export const commandRows: readonly CommandRow[] = [
     name: "Helmet symbology",
     controller: "Right, held",
   },
+  {
+    section: "view",
+    command: "nextSmallPage",
+    name: "Small screen",
+    controller: "",
+  },
   ...([1, 2, 3, 4, 5, 6] as const).map((place): CommandRow => ({
     section: "utility",
     command: `showPage${place}`,
@@ -240,8 +246,14 @@ export const commandRows: readonly CommandRow[] = [
   },
   {
     section: "utility",
-    command: "nextSmallPage",
-    name: "Small screen",
+    command: "splitScreen",
+    name: "Split screen",
+    controller: "",
+  },
+  {
+    section: "utility",
+    command: "nextPane",
+    name: "Next screen part",
     controller: "",
   },
   {

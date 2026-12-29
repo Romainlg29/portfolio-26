@@ -19,7 +19,7 @@ import { useScreenPower, whileLit } from "./screenPower";
 import { useScreenSetup } from "./screenSetup";
 import { flyingSeat } from "./seat";
 import { useBoardOnScreen } from "./boardOnScreen";
-import { useCockpit } from "./useCockpit";
+import { pagesInSight, useCockpit } from "./useCockpit";
 
 /** The pages that show where a knob is. */
 const KNOB_PAGES = new Set(["lights", "systems"]);
@@ -30,12 +30,14 @@ const isShownOtherwise = (
   before: ReturnType<typeof useCockpit.getState>,
 ): boolean =>
   state.page !== before.page ||
+  state.panes !== before.panes ||
   state.smallPage !== before.smallPage ||
   state.mapRangeMeters !== before.mapRangeMeters ||
   state.hardpoint !== before.hardpoint ||
   state.switchedOn !== before.switchedOn ||
   state.message !== before.message ||
-  (KNOB_PAGES.has(state.page) && state.knobs !== before.knobs);
+  (state.knobs !== before.knobs &&
+    pagesInSight().some((page) => KNOB_PAGES.has(page)));
 
 const SMALL = whileLit(paintSmallScreen);
 
@@ -99,7 +101,7 @@ export const useScreenPaints = (
       useWeightOnWheels.subscribe(refresh),
       useBuiltInTests.subscribe(refresh),
       onEnvironmentShown(() => {
-        if (useCockpit.getState().page === "systems") wide.refresh();
+        if (pagesInSight().includes("systems")) wide.refresh();
       }),
       useThermal.subscribe(refresh),
       useEngines.subscribe(refresh),

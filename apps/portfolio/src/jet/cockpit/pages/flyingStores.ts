@@ -18,7 +18,7 @@ const NEXT: Box = { x: 582, y: BODY_TOP + 60, width: 118, height: 44 };
 const LOCK: Box = { x: 372, y: 176, width: 328, height: 10 };
 
 /** What hangs at a hardpoint, and how much of a rack is left. */
-const nameOf = (load: ReturnType<typeof readLoad>): string => {
+export const nameOf = (load: ReturnType<typeof readLoad>): string => {
   if (!load) return "–";
 
   const { shortName } = storeOf(load.kind);
@@ -26,7 +26,7 @@ const nameOf = (load: ReturnType<typeof readLoad>): string => {
   return load.count > 1 ? `${shortName}×${load.left}` : shortName;
 };
 
-const paintPlace = (
+export const paintPlace = (
   painter: Painter,
   { stores, weapon }: Readonly<Arms>,
   id: HardpointId,
@@ -39,16 +39,34 @@ const paintPlace = (
 
   if (isChosen) painter.fillBox(box, "faint");
   painter.outline(box, isChosen ? "bright" : isLoaded ? "body" : "line");
-  painter.text(`${id.at(0)!.toUpperCase()}${id.at(-1)}`, middle, box.y + 14, {
-    ...LABEL,
-    align: "center",
-  });
-  painter.text(nameOf(load), middle, box.y + 34, {
-    size: 13,
+  painter.text(
+    `${id.at(0)!.toUpperCase()}${id.at(-1)}`,
+    middle,
+    box.y + box.height * 0.28,
+    {
+      ...LABEL,
+      align: "center",
+    },
+  );
+  painter.text(nameOf(load), middle, box.y + box.height * 0.68, {
+    size: Math.min(13, box.width * 0.21),
     isMono: true,
     align: "center",
     shade: isChosen ? "bright" : isLoaded ? "body" : "dim",
   });
+};
+
+/** How far the seeker is to its lock, as a bar. */
+export const paintLock = (
+  painter: Painter,
+  lockShare: number,
+  box: Box,
+): void => {
+  painter.outline(box, "dim");
+  painter.fillBox(
+    { ...box, width: box.width * Math.min(lockShare, 1) },
+    lockShare >= 1 ? "bright" : "body",
+  );
 };
 
 const paintArms = (painter: Painter, arms: Readonly<Arms>): void => {
@@ -83,11 +101,7 @@ const paintArms = (painter: Painter, arms: Readonly<Arms>): void => {
     LOCK.y - 12,
     { ...LABEL, shade: lockShare >= 1 ? "bright" : "dim" },
   );
-  painter.outline(LOCK, "dim");
-  painter.fillBox(
-    { ...LOCK, width: LOCK.width * Math.min(lockShare, 1) },
-    lockShare >= 1 ? "bright" : "body",
-  );
+  paintLock(painter, lockShare, LOCK);
 };
 
 /** What is left to use in the air, where nothing is hung any more. */

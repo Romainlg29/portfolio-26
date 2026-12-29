@@ -24,12 +24,21 @@ import { storesPage } from "./pages/stores";
 import { isEngineBurning, systemsPage } from "./pages/systems";
 import { tacticalPage } from "./pages/tactical";
 import { flightStateTiles, TABS_X } from "./pages/flightState";
+import { paintPanes, paneTiles } from "./pages/panes";
 import { flyingSeat, type FlyingSeat } from "./seat";
 import { TABS } from "./tabs";
-import { type Page, paintTile, type Tile } from "./tile";
-import { type PageId, pagesShown, showPage, useCockpit } from "./useCockpit";
+import { type Box, type Page, paintTile, type Tile } from "./tile";
+import {
+  type PageId,
+  pagesShown,
+  putPage,
+  splitScreen,
+  useCockpit,
+} from "./useCockpit";
 
-const TAB_ROW = { end: 700, height: 30, gap: 4 } as const;
+const TAB_ROW = { y: 8, end: 634, height: 30, gap: 4 } as const;
+const SPLIT: Box = { x: 638, y: TAB_ROW.y, width: 62, height: TAB_ROW.height };
+const SPLIT_VALUES = ["1 PAGE", "1 PAGE", "2 PAGES", "3 PAGES"] as const;
 
 export const pageOf = (page: PageId, blueprint: Blueprint | null): Page =>
   ({
@@ -61,7 +70,7 @@ const tabTiles = (seat: FlyingSeat, current: PageId): readonly Tile[] => {
     spoken: `${TABS[page].spoken}${page === current ? ", shown" : ""}`,
     box: {
       x: TABS_X + index * (width + TAB_ROW.gap),
-      y: 8,
+      y: TAB_ROW.y,
       width,
       height: TAB_ROW.height,
     },
@@ -69,39 +78,69 @@ const tabTiles = (seat: FlyingSeat, current: PageId): readonly Tile[] => {
     value: null,
     isOn: page === current,
     look: page === "systems" && isEngineBurning(seat) ? "fire" : "plain",
-    activate: () => showPage(page),
+    activate: () => putPage(page),
   }));
+};
+
+/** One page more beside the others, until there is no room for any. */
+const splitTile = (panes: readonly PageId[]): Tile => {
+  const count = Math.max(panes.length, 1);
+
+  return {
+    id: "split",
+    spoken: `Split screen, ${count} ${count === 1 ? "page" : "pages"} shown`,
+    box: SPLIT,
+    text: "SPLIT",
+    value: SPLIT_VALUES[count]!,
+    isOn: count > 1,
+    activate: splitScreen,
+  };
+};
+
+/** All of the screen round the pages of a jet that flies. */
+const flyingTiles = (seat: FlyingSeat): readonly Tile[] => {
+  const { page, panes } = useCockpit.getState();
+
+  return [
+    ...flightStateTiles(seat),
+    ...tabTiles(seat, page),
+    splitTile(panes),
+    // The weapons' page has it large
+    ...(page === "stores" && panes.length === 0 ? [] : [masterArmLine()]),
+  ];
 };
 
 /** Everything on the wide screen that can be pressed, as it is now. */
 export const wideScreenTiles = (
   blueprint: Blueprint | null,
 ): readonly Tile[] => {
-  const { page } = useCockpit.getState();
+  const { page, panes } = useCockpit.getState();
   const { board, press } = useBoardOnScreen.getState();
   const seat = flyingSeat();
 
   if (board) return boardTiles(board, roomOf(board), press);
 
+  if (seat) {
+    return [
+      ...flyingTiles(seat),
+      ...(panes.length > 0
+        ? paneTiles(panes, page)
+        : pageOf(page, blueprint).tiles()),
+    ];
+  }
+
   const shown = pageOf(page, blueprint);
 
   if (shown.hasWholeScreen === true) return shown.tiles();
 
-  return [
-    ...(seat
-      ? [...flightStateTiles(seat), ...tabTiles(seat, page)]
-      : headerTiles(page)),
-    ...shown.tiles(),
-    // The weapons' page in the air has it large
-    ...(seat && page === "stores" ? [] : [masterArmLine()]),
-  ];
+  return [...headerTiles(page), ...shown.tiles(), masterArmLine()];
 };
 
 /** The cockpit's wide screen, read from what is set when it is drawn. */
 export const paintWideScreen =
   (blueprint: Blueprint | null): Paint =>
   (painter) => {
-    const { page, message } = useCockpit.getState();
+    const { page, panes, message } = useCockpit.getState();
     const { board, press } = useBoardOnScreen.getState();
 
     if (board) {
@@ -112,7 +151,8 @@ export const paintWideScreen =
 
     const shown = pageOf(page, blueprint);
 
-    shown.paint(painter);
+    if (panes.length > 0) paintPanes(painter, panes, blueprint);
+    else shown.paint(painter);
     for (const tile of wideScreenTiles(blueprint)) paintTile(painter, tile);
     if (shown.hasWholeScreen === true) return 0;
     if (!flyingSeat()) paintTitle(painter, page);

@@ -1,7 +1,12 @@
 import { create } from "zustand";
 import type { HardpointId } from "../hardpoints";
 import type { ControlId } from "./controlRow";
-import { FLYING_PAGES, screenSetup } from "./screenSetup";
+import {
+  FLYING_PAGES,
+  keepPanes,
+  screenSetup,
+  splitFurther,
+} from "./screenSetup";
 import { flyingSeat } from "./seat";
 
 /** What the wide screen shows: all of it at once, or one part of it large. */
@@ -47,7 +52,10 @@ export const MAP_RANGES_METERS = [15, 30, 60] as const;
 export type SmallPageId = "horizon" | "menu" | "weapons" | "systems" | "entry";
 
 type CockpitState = {
+  /** The page of the wide screen: of several, the one that the tabs change */
   page: PageId;
+  /** Those side by side, `page` among them, or none for a whole screen */
+  panes: readonly PageId[];
   /** Whether the pilot leans in to it: not to one that a switch has opened */
   isReading: boolean;
   smallPage: SmallPageId;
@@ -89,6 +97,7 @@ const LEFT_ON: readonly ControlId[] = [
 /** What the pilot has set in the cockpit. The jet itself is in its settings. */
 export const useCockpit = create<CockpitState>()(() => ({
   page: "home",
+  panes: [],
   isReading: false,
   smallPage: "horizon",
   mapRangeMeters: 30,
@@ -155,16 +164,32 @@ export const say = (message: string): void => useCockpit.setState({ message });
 const canShow = (page: PageId): boolean =>
   !flyingSeat() || FLYING_PAGES.includes(page);
 
-/** Opens a page, and leaves the screen as it is for one that is not there. */
+/** The parts of a split screen once one of them has another page. */
+const withPage = (
+  { panes, page: chosen }: CockpitState,
+  page: PageId,
+): readonly PageId[] => {
+  // The ground's pages have the whole screen
+  if (!flyingSeat()) return [];
+  if (panes.includes(page)) return panes;
+
+  return panes.map((pane) => (pane === chosen ? page : pane));
+};
+
+/**
+ * Opens a page, and leaves the screen as it is for one that is not there. On a
+ * split screen it takes the part that is chosen, unless another has it already.
+ */
 export const showPage = (page: PageId): void => {
   if (!canShow(page)) return;
 
-  useCockpit.setState(({ isReading }) => ({
+  useCockpit.setState((state) => ({
     page,
+    panes: withPage(state, page),
     focusedTile: null,
     // A page opens on its first question
     hardpoint: null,
-    isReading: isReading && page !== "home",
+    isReading: state.isReading && page !== "home",
   }));
 };
 
@@ -174,6 +199,75 @@ export const readPage = (page: PageId): void => {
 
   showPage(page);
   useCockpit.setState({ isReading: page !== "home" });
+};
+
+/**
+ * Puts a page in the part of the screen that is chosen, as its tab does. The two
+ * change places if another part has it.
+ */
+export const putPage = (page: PageId): void => {
+  const { panes, page: chosen } = useCockpit.getState();
+
+  if (!panes.includes(page)) showPage(page);
+  else {
+    useCockpit.setState({
+      page,
+      panes: panes.map((pane) => {
+        if (pane === chosen) return page;
+
+        return pane === page ? chosen : pane;
+      }),
+      focusedTile: null,
+    });
+  }
+  if (panes.length > 0) keepPanes(useCockpit.getState().panes);
+};
+
+/** Puts the tab after the one shown there, past those that other parts have. */
+export const putNextPage = (): void => {
+  const { page, panes } = useCockpit.getState();
+  const pages = pagesShown();
+  const place = pages.indexOf(page);
+  const next = [...pages.slice(place + 1), ...pages.slice(0, place + 1)].find(
+    (other) => !panes.includes(other),
+  );
+
+  if (next) putPage(next);
+};
+
+/** Shows one page more beside the others, or after the most a single one. */
+export const splitScreen = (): void => {
+  if (!flyingSeat()) {
+    say("Screen: it splits in flight");
+
+    return;
+  }
+
+  const { page, panes } = useCockpit.getState();
+  const next = splitFurther(panes.length > 0 ? panes : [page], pagesShown());
+
+  useCockpit.setState({ panes: next, focusedTile: null });
+  keepPanes(next);
+  say(next.length > 0 ? `Screen: ${next.length} pages` : "Screen: one page");
+};
+
+/** Chooses the part of a split screen that the tabs change. */
+export const choosePane = (page: PageId): void => {
+  if (useCockpit.getState().panes.includes(page)) showPage(page);
+};
+
+export const chooseNextPane = (): void => {
+  const { page, panes } = useCockpit.getState();
+
+  if (panes.length === 0) say("Screen: not split");
+  else choosePane(panes[(panes.indexOf(page) + 1) % panes.length]!);
+};
+
+/** Every page that is on the wide screen now. */
+export const pagesInSight = (): readonly PageId[] => {
+  const { page, panes } = useCockpit.getState();
+
+  return panes.length > 0 ? panes : [page];
 };
 
 /** The next range of the map, in or out, as far as there is one. */

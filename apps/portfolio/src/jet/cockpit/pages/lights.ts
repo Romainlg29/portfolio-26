@@ -2,7 +2,7 @@ import type { PictureName } from "@/deck/board";
 import { type LightSwitch, useJetSettings } from "../../settings";
 import { turnTo } from "../actions";
 import { controlNamed } from "../controls";
-import type { Page, Tile } from "../tile";
+import type { Box, Page, Tile } from "../tile";
 import { useCockpit } from "../useCockpit";
 import { cardTile } from "./cardTile";
 import { BODY_TOP } from "./lines";
@@ -27,7 +27,7 @@ const BRIGHTNESS_STEP = 0.1;
 
 const lightTile = (
   { light, name, picture }: (typeof SWITCHES)[number],
-  index: number,
+  box: Box,
 ): Tile => {
   const { lights, toggleLight } = useJetSettings.getState();
   const note = lights[light] ? "On" : "Off";
@@ -35,7 +35,7 @@ const lightTile = (
   return cardTile({
     id: light,
     spoken: `${name} lights, ${note.toLowerCase()}`,
-    box: { x: 20 + index * (CARD.width + GAP), y: BODY_TOP, ...CARD },
+    box,
     text: name,
     note,
     picture,
@@ -46,14 +46,13 @@ const lightTile = (
 
 const brightness = (): number => useCockpit.getState().knobs.brightness ?? 0;
 
-const brightnessTile = (step: 1 | -1, index: number): Tile => {
-  const { width, ...rest } = SCREENS;
+const brightnessTile = (step: 1 | -1, box: Box): Tile => {
   const name = step === 1 ? "Screens brighter" : "Screens dimmer";
 
   return cardTile({
     id: step === 1 ? "brighter" : "dimmer",
     spoken: name,
-    box: { x: 20 + index * (width + GAP), width, ...rest },
+    box,
     text: name,
     picture: step === 1 ? "brighter" : "dimmer",
     level: brightness(),
@@ -62,13 +61,27 @@ const brightnessTile = (step: 1 | -1, index: number): Tile => {
   });
 };
 
+/** Three over two, as the whole screen has them. */
+const pageBox = (index: number): Box => {
+  if (index < SWITCHES.length) {
+    return { x: 20 + index * (CARD.width + GAP), y: BODY_TOP, ...CARD };
+  }
+
+  const column = index - SWITCHES.length;
+
+  return { x: 20 + column * (SCREENS.width + GAP), ...SCREENS };
+};
+
+/** A key for each light, then the two for the screens. */
+export const lightTiles = (boxOf: (index: number) => Box): readonly Tile[] => [
+  ...SWITCHES.map((light, index) => lightTile(light, boxOf(index))),
+  brightnessTile(-1, boxOf(SWITCHES.length)),
+  brightnessTile(1, boxOf(SWITCHES.length + 1)),
+];
+
 /** The jet's own lights, and that of its screens. */
 export const lightsPage: Page = {
-  tiles: () => [
-    ...SWITCHES.map((light, index) => lightTile(light, index)),
-    brightnessTile(-1, 0),
-    brightnessTile(1, 1),
-  ],
+  tiles: () => lightTiles(pageBox),
   // Its cards say all that there is
   paint: () => {},
 };

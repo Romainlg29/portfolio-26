@@ -2,9 +2,12 @@ import { press } from "@/jet/cockpit/actions";
 import { toggleHelmetView } from "@/jet/cockpit/flyingActions";
 import { smallPageAfter } from "@/jet/cockpit/screenSetup";
 import {
+  chooseNextPane,
   pagesShown,
+  putNextPage,
+  putPage,
   say,
-  showPage,
+  splitScreen,
   useCockpit,
 } from "@/jet/cockpit/useCockpit";
 import { flyingSeat } from "@/jet/cockpit/seat";
@@ -22,15 +25,8 @@ export const isSeatKey = (action: Action): action is SeatKey =>
 const showTab = (place: number) => (): void => {
   const page = pagesShown()[place - 1];
 
-  if (page) showPage(page);
+  if (page) putPage(page);
   else say(`Screen: no tab ${place}`);
-};
-
-const nextTab = (): void => {
-  const pages = pagesShown();
-  const place = pages.indexOf(useCockpit.getState().page) + 1;
-
-  showPage(pages[place % pages.length]!);
 };
 
 /**
@@ -47,7 +43,9 @@ const KEYS: Readonly<Record<SeatKey, () => void>> = {
   showPage4: showTab(4),
   showPage5: showTab(5),
   showPage6: showTab(6),
-  nextPage: nextTab,
+  nextPage: putNextPage,
+  splitScreen,
+  nextPane: chooseNextPane,
   nextSmallPage: () =>
     useCockpit.setState(({ smallPage }) => ({
       smallPage: smallPageAfter(smallPage),
