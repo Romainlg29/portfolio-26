@@ -109,10 +109,11 @@ export class School {
     this.coach.reset();
     if (!run) return;
 
+    // While the run is still on, as a win finishes its goal like any other
+    if (score === "won" && ending !== "forfeited") run.win();
     this.run = null;
     this.instructor.give();
     this.ghost.begin(null);
-    if (score === "won" && ending !== "forfeited") run.win();
 
     if (run.day === null) this._keepLesson(run);
     else this._keepDay(run, run.day);
