@@ -1,39 +1,60 @@
 import { useInstance } from "@aeronautic/core/react";
 import { useEffect } from "react";
-import type { Object3D } from "three";
+import { Group } from "three";
 import type { QualityTier } from "@/quality";
-import type { Theatre } from "../replay/Theatre";
+import type { GroundHeight } from "../combat/wreckOf";
+import type { InFull, Theatre } from "../replay/Theatre";
 import { amountsOf } from "./amounts";
 import { Blasts } from "./Blasts";
 import { Effects } from "./Effects";
+import { JetGun } from "./JetGun";
 import { Particles } from "./Particles";
+import { Strikes } from "./Strikes";
 import { WreckFire } from "./WreckFire";
+
+const IN_FULL = ["own", "nearest"] as const satisfies readonly InFull[];
 
 /** All that burns and smokes, by what happens in what is shown. */
 class Fires {
   readonly particles: Particles;
+  /** All the others, to be in the scene */
+  readonly object = new Group();
 
   protected readonly _theatre: Theatre;
   protected readonly _blasts: Blasts;
   protected readonly _effects: Effects;
   protected readonly _wreckFire: WreckFire;
+  protected readonly _strikes: Strikes;
+  protected readonly _guns: Readonly<Record<InFull, JetGun>>;
 
-  constructor(theatre: Theatre, tier: QualityTier) {
+  constructor(theatre: Theatre, tier: QualityTier, groundHeight: GroundHeight) {
     const particles = new Particles(amountsOf(tier).particles);
 
     this.particles = particles;
     this._theatre = theatre;
     this._blasts = new Blasts(particles, tier);
-    this._effects = new Effects(particles, this._blasts, amountsOf(tier));
+    this._strikes = new Strikes(tier, groundHeight);
+    this._guns = {
+      own: new JetGun(tier, this._strikes.stopRound),
+      nearest: new JetGun(tier, this._strikes.stopRound),
+    };
+    this._effects = new Effects(
+      particles,
+      this._blasts,
+      this._strikes,
+      amountsOf(tier),
+    );
     this._wreckFire = new WreckFire(
       particles,
       this._blasts,
       amountsOf(tier).smokeEveryMeters,
     );
-  }
-
-  get object(): Object3D {
-    return this._blasts.object;
+    this.object.add(
+      this._blasts.object,
+      this._strikes.object,
+      this._guns.own.object,
+      this._guns.nearest.object,
+    );
   }
 
   /** Returns how to stop. */
@@ -41,7 +62,12 @@ class Fires {
     const { _effects: effects, _theatre: theatre } = this;
 
     return theatre.listen({
-      onCut: () => effects.clear(),
+      onCut: () => {
+        effects.clear();
+        for (const inFull of IN_FULL) this._guns[inFull].clear();
+      },
+      // Its rounds are those of the jet that it was before
+      onNearest: () => this._guns.nearest.clear(),
       onEvent: (event) =>
         effects.show(
           event,
@@ -72,18 +98,33 @@ class Fires {
     }
     this._wreckFire.burn(wreckage, seconds);
     this._blasts.follow(shown.own.position, pace);
+    this._strikes.follow(shown.own.position, seconds, pace);
+    for (const inFull of IN_FULL) {
+      this._guns[inFull].follow(
+        this._theatre.jetOf(inFull),
+        shown.own.position,
+        pace,
+        areJetsOn,
+      );
+    }
   }
 
   free(): void {
     this._blasts.free();
+    this._strikes.free();
+    for (const inFull of IN_FULL) this._guns[inFull].free();
   }
 }
 
 /** Fire and smoke for what happens in the fight, and in its replay. */
-export const useFires = (tier: QualityTier, theatre: Theatre): Fires => {
+export const useFires = (
+  tier: QualityTier,
+  theatre: Theatre,
+  rules: { groundHeight: GroundHeight },
+): Fires => {
   const fires = useInstance(
-    () => new Fires(theatre, tier),
-    [theatre, tier],
+    () => new Fires(theatre, tier, (x, z) => rules.groundHeight(x, z)),
+    [theatre, tier, rules],
     (made) => made.free(),
   );
 

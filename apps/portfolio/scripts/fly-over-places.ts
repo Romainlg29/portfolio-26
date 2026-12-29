@@ -29,6 +29,10 @@ export type Place = {
   beside?: [number, number, number];
   /** Flares let go so many seconds before it */
   flares?: number;
+  /** Whose gun fires, all the while */
+  firing?: "own" | "foe";
+  /** Whether the visitor's rounds strike `foe` */
+  isStruck?: boolean;
 };
 
 /** Some of all that a jet can have there. */
@@ -287,6 +291,39 @@ export const PLACES: Readonly<Record<string, Place>> = {
     flares: 11,
     eye: [220, 40, -2300],
     looks: [0, -60, -2650],
+  },
+  // The gun: from the seat, from beside, at another jet, and at the sea and the land
+  gun: { ...OPEN_SKY, firing: "own" },
+  gunAside: { ...OPEN_SKY, firing: "own", eye: [16, 3, 12], looks: [0, 0, 14] },
+  gunHits: { ...OPEN_SKY, foe: [4, 6, 350], firing: "own", isStruck: true },
+  gunHitsNear: {
+    ...OPEN_SKY,
+    foe: [4, 6, 350],
+    firing: "own",
+    isStruck: true,
+    eye: [18, 12, 325],
+  },
+  gunnedAt: {
+    ...OPEN_SKY,
+    foe: [30, 20, -260],
+    firing: "foe",
+    eye: [-9, 5, 30],
+  },
+  strafeSea: {
+    position: [-17_000, 160, 4000],
+    headingDegrees: 75,
+    pitchDegrees: -12,
+    speed: 5,
+    firing: "own",
+    eye: [40, 25, 660],
+    looks: [0, 0, 760],
+  },
+  strafeLand: {
+    position: [24_000, 2300, 0],
+    headingDegrees: 60,
+    pitchDegrees: -40,
+    speed: 5,
+    firing: "own",
   },
   mountains: { position: [24_000, 2300, 0], headingDegrees: 60, speed: 250 },
   ajaccio: { position: [4000, 900, 42_000], headingDegrees: 60, speed: 240 },

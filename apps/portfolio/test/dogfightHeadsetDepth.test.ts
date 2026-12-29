@@ -1,5 +1,6 @@
 import { nothingSolid, solidScene } from "@/dogfight/clouds/solidScene";
 import { AfterburnerBatch } from "@aeronautic/afterburner";
+import { Countermeasures } from "@aeronautic/countermeasures";
 import {
   AlwaysDepth,
   type BufferGeometry,
@@ -8,7 +9,10 @@ import {
   DepthTexture,
   FloatType,
   FramebufferTexture,
+  PerspectiveCamera,
+  Scene,
   type Texture,
+  type Vector2,
 } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -206,6 +210,30 @@ describe("flames", () => {
     expect(flames.mesh.material === material).toBe(false);
     expect(flames.mesh.material.depthTest).toBe(true);
     flames.dispose();
+  });
+
+  it("still are where aeronautic turns the test off as it draws", () => {
+    const flares = new Countermeasures();
+    const { smoke } = flares;
+    const camera = new PerspectiveCamera();
+    const renderer = {
+      info: { frame: 1 },
+      getDrawingBufferSize: (size: Vector2) => size.set(1, 1),
+    };
+
+    testDepth(flares.group);
+    testDepth(flares.group);
+    smoke.onBeforeRender(
+      renderer as never,
+      new Scene(),
+      camera,
+      smoke.geometry,
+      smoke.material,
+      null as never,
+    );
+
+    expect(smoke.material.depthTest).toBe(true);
+    flares.dispose();
   });
 
   it("are left as aeronautic has them elsewhere", () => {
