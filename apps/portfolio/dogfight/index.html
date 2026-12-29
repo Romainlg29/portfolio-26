@@ -12,11 +12,19 @@
     <meta name="robots" content="noindex" />
     <meta name="theme-color" content="#000000" />
     <meta name="color-scheme" content="dark" />
+    <!-- One page goes over into the next. Before any style sheet: Chrome decides at the
+         first of them -->
+    <style>
+      @view-transition {
+        navigation: auto;
+      }
+    </style>
     <link rel="icon" href="/icon.webp" type="image/webp" />
     <!-- On the Home Screen, which is where an iPhone lets it notify -->
     <link rel="manifest" href="/dogfight.webmanifest" />
     <link rel="apple-touch-icon" href="/dogfight-192.png" />
     <link rel="stylesheet" href="/src/dogfight/dogfight.css" />
+    <link rel="stylesheet" href="/src/shell/loading.css" />
     <script>
       // In the hangar's frame, nothing is shown of it until it is asked to be
       if (window.parent !== window && /[?&]embed\b/.test(location.search)) {
@@ -39,6 +47,29 @@
   </head>
   <body>
     <div id="dogfight"></div>
+    <div id="loading">
+      <!--jet-->
+      <a
+        class="glass glass-key loading-back"
+        data-icon="only"
+        href="/jet"
+        aria-label="Back to the hangar"
+        title="Back to the hangar"
+      >
+        <svg class="icon" viewBox="0 0 256 256" aria-hidden="true">
+          <path
+            d="M168.49,199.51a12,12,0,0,1-17,17l-80-80a12,12,0,0,1,0-17l80-80a12,12,0,0,1,17,17L97,128Z"
+          />
+        </svg>
+      </a>
+      <div class="loading-words">
+        <p class="loading-name">Dogfight</p>
+        <p class="loading-line">From the cockpit of the jet</p>
+        <progress id="loading-progress" max="1" aria-label="Loading"></progress>
+        <div class="loading-track"></div>
+        <p id="loading-stage" role="status">Fuelling the jet</p>
+      </div>
+    </div>
     <noscript>The dogfight needs scripts. <a href="/">Back</a></noscript>
     <script type="module" src="/src/dogfight/main.tsx"></script>
   </body>

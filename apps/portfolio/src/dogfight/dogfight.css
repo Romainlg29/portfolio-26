@@ -102,25 +102,18 @@ a {
   visibility: hidden;
 }
 
-.loading {
-  position: fixed;
-  z-index: 3;
-  inset: 0;
-  display: flex;
-  align-items: flex-end;
-  margin: 0;
-  padding: 24px;
-  color: var(--dim);
-  background: #000;
-}
-
 /* In the hangar's frame nothing is seen until a fight */
 [data-deck]:not([data-deck="flight"]) {
   background: transparent;
 }
 
-[data-deck]:not([data-deck="flight"]) :is(.picture, .loading) {
+[data-deck]:not([data-deck="flight"]) :is(.picture, #loading) {
   visibility: hidden;
+}
+
+/* The hangar is around the frame, and not where a link in it leads */
+[data-deck] .loading-back {
+  display: none;
 }
 
 /* Said where there is no picture to have a screen in */

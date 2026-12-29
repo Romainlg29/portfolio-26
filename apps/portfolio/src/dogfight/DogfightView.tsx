@@ -9,6 +9,7 @@ import {
 } from "react";
 import { AgXToneMapping } from "three";
 import { useQuality } from "@/quality";
+import { liftLoading } from "@/shell/loadingScreen";
 import { useInstance } from "@aeronautic/core/react";
 import type { Dogfight } from "./combat/Dogfight";
 import { loadDogfight } from "./combat/loadDogfight";
@@ -56,14 +57,6 @@ const prepare = ({ renderer, camera }: RootState): void => {
   // The theatre places it, and passes of their own draw from it at once
   camera.removeFromParent();
 };
-
-const Loading: FC = () => (
-  <p className="loading" role="status">
-    Fuelling the jet
-  </p>
-);
-
-const fuelling = <Loading />;
 
 /** What minds the picture, once there is one. */
 const Minders: FC<{
@@ -145,9 +138,19 @@ const Laid: FC<{
         </>
       )}
       <Menu dogfight={dogfight} arranger={display.arranger} />
-      {!isReady && <Loading />}
     </>
   );
+};
+
+/** Whether there is a picture yet, and how to say so: the loading screen then goes. */
+const useFirstPicture = (): [isReady: boolean, showPicture: () => void] => {
+  const [isReady, setIsReady] = useState(false);
+  const showPicture = useCallback(() => {
+    setIsReady(true);
+    liftLoading();
+  }, []);
+
+  return [isReady, showPicture];
 };
 
 const Pilot: FC = () => {
@@ -170,8 +173,7 @@ const Pilot: FC = () => {
     (canvas: HTMLCanvasElement | null) => display.show(canvas),
     [display],
   );
-  const [isReady, setIsReady] = useState(false);
-  const showPicture = useCallback(() => setIsReady(true), []);
+  const [isReady, showPicture] = useFirstPicture();
   const sharpness = sharpnessOf(tier);
   const look = useArrangeHands(display.arranger, useHeadLook(dogfight));
 
@@ -219,7 +221,7 @@ const Pilot: FC = () => {
 /** The dogfight: a page of its own, so the hangar's memory is free for it. */
 export const DogfightView: FC = () => (
   <PictureBoundary>
-    <Suspense fallback={fuelling}>
+    <Suspense fallback={null}>
       <Pilot />
     </Suspense>
   </PictureBoundary>

@@ -596,6 +596,11 @@ tail by what is loaded, and gives way to the jet itself.
 - `loading.css` moves transforms and opacities only: a window that goes along
   the jet, and what is in it as far back.
 - It takes no time of its own: the hangar is shown as soon as it is there.
+- The dogfight is a page of its own on a phone, and starts with the same screen:
+  `jetDrawing.ts` writes `vite/loadingJet.html` in both. A quarter of its bar is the
+  scripts, then come the rules, then the models (`dogfight/main.tsx`).
+- Pages go over into one another (`@view-transition`). The rule is in the pages
+  themselves, before their style sheets: Chrome decides at the first of those.
 
 ## The glass
 
