@@ -729,7 +729,7 @@ README has the protocol.
   its points and without the grain of its paint, so that one shader is enough for all.
 - Sounds outside come from their side of the pilot's head (`bearingOf`).
 - The plane and the instructor speak (`CockpitVoices`). Each line is a recording,
-  `public/voices/<voice>/<line>.mp3`, numbered as in `tools/voices/lines.json`, which holds
+  `public/voices/<voice>/<line>.webm`, numbered as in `tools/voices/lines.json`, which holds
   their words. `Clips` fetches those that the flight may need as it begins, and a line
   that is not there is left out. All that is said is on the display too.
   - `PlaneCalls` finds what the plane has to say in the fight: a danger is said at once and

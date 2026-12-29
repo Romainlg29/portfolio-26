@@ -70,7 +70,7 @@ describe("the recordings", () => {
 
   it("are there for every voice", () => {
     const fileOf = (voice: string, line: string): URL =>
-      new URL(`../public/voices/${voice}/${line}.mp3`, import.meta.url);
+      new URL(`../public/voices/${voice}/${line}.webm`, import.meta.url);
     const missing = [
       ...PLANE_VOICES.map((voice) => [voice, written.plane] as const),
       ...INSTRUCTOR_VOICES.map((voice) => [voice, written.instructor] as const),

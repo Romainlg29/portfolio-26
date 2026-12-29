@@ -3,7 +3,10 @@ import type { Line } from "./lines";
 /** So many at a time: the picture's own files are on their way too. */
 const AT_ONCE = 4;
 
-/** The recordings of one voice, each fetched once and kept as sound. */
+/**
+ * The recordings of one voice, each fetched once and kept as sound. They
+ * are Opus in WebM, which Safari's Web Audio has read for longer than Opus in Ogg.
+ */
 export class Clips {
   protected readonly _context: BaseAudioContext;
   protected readonly _folder: string;
@@ -41,7 +44,7 @@ export class Clips {
   protected async _fetch(line: Line): Promise<void> {
     this._asked.add(line);
     try {
-      const response = await fetch(`${this._folder}/${line}.mp3`);
+      const response = await fetch(`${this._folder}/${line}.webm`);
 
       if (!response.ok) throw new Error(`${response.status}`);
 
