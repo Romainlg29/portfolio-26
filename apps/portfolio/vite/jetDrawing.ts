@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { Plugin } from "vite";
 import { readStations } from "./hangarFiles.ts";
 import lines from "./jetLines.json" with { type: "json" };
@@ -9,7 +10,10 @@ type View = { position: Point; target: Point; fov: number };
 
 /** The height of the window, in the drawing's own unit. */
 const WINDOW_UNITS = 4000;
+/** Where a page has the drawing, and where the drawing has its lines. */
 const PLACE = "<!--jet-->";
+const LINES = "<!--lines-->";
+const DRAWING = new URL("loadingJet.html", import.meta.url);
 
 const minus = (left: Point, right: Point): Point => [
   left[0] - right[0],
@@ -95,7 +99,7 @@ export const drawJet = (view: View, id: string): string => {
   ].join("");
 };
 
-/** Writes the drawing of the loading screen in the page: it asks for no file. */
+/** Writes the drawing of the loading screen in the pages with one: it asks for no file. */
 export const jetDrawing = (): Plugin => {
   let folder = "";
 
@@ -111,9 +115,12 @@ export const jetDrawing = (): Plugin => {
 
         if (desk === undefined) return html;
 
-        return html.replace(
-          PLACE,
-          () => drawJet(desk.wide, "wide") + drawJet(desk.portrait, "upright"),
+        return html.replace(PLACE, () =>
+          readFileSync(DRAWING, "utf8").replace(
+            LINES,
+            () =>
+              drawJet(desk.wide, "wide") + drawJet(desk.portrait, "upright"),
+          ),
         );
       },
     },

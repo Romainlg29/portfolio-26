@@ -9,7 +9,7 @@ import { showTextOf } from "./pageText";
 export const mountHangar = (element: Element): (() => void) => {
   const root = createRoot(element);
   const stopFollowing = followLinks();
-  const stopReporting = reportLoading();
+  const stopReporting = reportLoading({ lastWords: "Lights coming on" });
   const stopReading = subscribeToRoute(() => {
     void showTextOf(location.pathname);
   });
