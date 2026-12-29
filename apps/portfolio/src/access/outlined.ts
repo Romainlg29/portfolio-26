@@ -83,5 +83,10 @@ export const placeOutline = (
   };
 };
 
+/** The same function for as long as the thing is the same one. */
+export const finderOf = (
+  name: OutlineName,
+): (() => readonly Shape[]) | undefined => finders.get(name);
+
 export const shapesOf = (name: OutlineName): readonly Shape[] =>
   finders.get(name)?.() ?? [];

@@ -365,6 +365,10 @@ reader.
   for no thing, such as the text version, shows itself. The mouse, or a headset's
   ray, gets the same outline, and a first visitor sees each drawn once (`useFirstCue`). Who
   asked for less motion sees them too, without the drawing.
+- A finger cannot hover to find out, so on a touched screen a light beats on each thing
+  at the desk (`Beacons`, put in their places by `BeaconTracker`). The canopy has one with
+  its name, for a mouse too: nothing else says that the jet can be sat in. No sentence
+  says what can be pressed.
 - A headset's browser can number the click of its ray otherwise than the press, and
   React Three Fiber then drops it. `clickAsPressed` makes the click itself there.
 - An outline is an SVG path over the canvas: it has no shader, is a hair wide at

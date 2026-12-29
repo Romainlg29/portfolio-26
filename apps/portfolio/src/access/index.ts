@@ -1,3 +1,4 @@
+export { BeaconTracker } from "./BeaconTracker";
 export { JetTargets } from "./JetTargets";
 export { OutlineTracker } from "./OutlineTracker";
 export { hoverOutline, leaveOutline, placeOutline } from "./outlined";
