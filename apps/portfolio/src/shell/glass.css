@@ -1,7 +1,8 @@
 /*
- * What is pressed on a page is of glass: it blurs and lights up what is behind it, and has
- * a lit rim. Chrome bends it at the rim too (`bendGlass`), which Safari cannot do yet.
- * Nothing here is over a fight that is flown by touch, where each blur would cost frames.
+ * What is pressed on a page is of glass. Where scripts run it is Glisse's, which bends what
+ * is behind it and gives way under a finger. The rest here is what stands in for it: on
+ * the pages as they are written, before their scripts come, and on those without any.
+ * In the cockpit it is only dimmed (`dogfight.css`): a blur would cost frames there.
  */
 :root {
   --glass-fill: rgb(38 42 47 / 42%);
@@ -21,8 +22,8 @@
   color: var(--bright);
   background: var(--glass-fill);
   box-shadow: var(--glass-shade);
-  -webkit-backdrop-filter: var(--glass-bend,) var(--glass-filter);
-  backdrop-filter: var(--glass-bend,) var(--glass-filter);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
 }
 
 /* The rim: lit from the upper left, and a little from across */
@@ -142,27 +143,42 @@
   background: var(--glass-lens);
 }
 
-/* Where it can, it slides from one to the next */
-@supports (anchor-name: --chosen) {
-  .glass-tabs > [aria-current] {
-    background: none;
-    anchor-name: --chosen;
-  }
+/* Glisse's, with the words and the sizes of this site */
+.lg-button.lg-button,
+.glass-link > a {
+  gap: 8px;
+  height: 52px;
+  padding: 0 20px;
+  border-radius: 26px;
+  font-size: 15px;
+  line-height: 1.2;
+}
 
-  .glass-tabs:has(> [aria-current])::after {
-    position: absolute;
-    top: anchor(--chosen top);
-    left: anchor(--chosen left);
-    width: anchor-size(--chosen width);
-    height: anchor-size(--chosen height);
-    border-radius: 999px;
-    background: var(--glass-lens);
-    box-shadow: inset 0 1px 1px rgb(255 255 255 / 18%);
-    content: "";
-    transition:
-      left 380ms var(--glass-ease),
-      width 380ms var(--glass-ease);
-  }
+.glass-link {
+  display: inline-flex;
+  flex: none;
+  border-radius: 26px;
+}
+
+.glass-link > a {
+  display: flex;
+  align-items: center;
+  color: var(--bright);
+  text-decoration: none;
+  white-space: nowrap;
+  -webkit-user-drag: none;
+}
+
+.lg-button.main {
+  color: #050607;
+  background-color: rgb(241 243 245 / 92%);
+}
+
+.lg-tab-bar {
+  --lg-muted: #d5d9dd;
+  /* The chosen one is lit, where Glisse would darken it: the hangar is dark enough */
+  --lg-tab-well: transparent;
+  --lg-tab-selection: var(--glass-lens);
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
@@ -174,8 +190,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .glass-key,
-  .glass-tabs::after {
+  .glass-key {
     transition: none !important;
   }
 }

@@ -1,3 +1,4 @@
+import { Glass } from "glisse";
 import { type FC, useCallback, useEffect, useState } from "react";
 import { AccessKeys } from "@/access/AccessKeys";
 import "@/access/access.css";
@@ -12,9 +13,9 @@ import { onProgress } from "@/loading";
 import { navigate, parentPath, type Route, useRoute } from "@/router";
 import { SoundKey } from "@/sound/SoundKey";
 import { StageNote } from "@/stage/StageNote";
-import { bendGlass } from "./bendGlass";
 import { FullscreenIconKey, HomeScreenHint } from "./FullscreenKey";
 import { Icon } from "./Icon";
+import { MirrorStrips } from "./mirror/MirrorStrips";
 import { showView } from "./view";
 
 /** Says what is still coming once the hangar is up: the finer jet. */
@@ -78,7 +79,7 @@ const Corner: FC<{ isAtDesk: boolean; onReadText: () => void }> = ({
   isAtDesk,
   onReadText,
 }) => (
-  <div className="corner glass" ref={bendGlass}>
+  <Glass interactive className="corner">
     {isAtDesk && (
       <button type="button" className="corner-key" onClick={onReadText}>
         <Icon name="text" />
@@ -89,7 +90,7 @@ const Corner: FC<{ isAtDesk: boolean; onReadText: () => void }> = ({
     <DogfightKey />
     <SoundKey />
     <FullscreenIconKey className="corner-key" />
-  </div>
+  </Glass>
 );
 
 /**
@@ -107,6 +108,7 @@ export const Overlay: FC = () => {
 
   return (
     <div className="overlay">
+      <MirrorStrips />
       <Outlines />
       <AccessKeys onReadText={readText} />
       <Place route={route} />

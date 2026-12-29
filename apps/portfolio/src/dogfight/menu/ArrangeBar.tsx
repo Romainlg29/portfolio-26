@@ -1,3 +1,4 @@
+import { Button } from "glisse";
 import { type FC, useEffect } from "react";
 import { useLook } from "@/deck/useLook";
 import {
@@ -23,15 +24,9 @@ const ARROWS: ReadonlyMap<string, readonly [right: number, down: number]> =
 const Key: FC<{ arrangeKey: ArrangeKey }> = ({
   arrangeKey: { id, name, press },
 }) => (
-  <button
-    type="button"
-    className={
-      id === "done" ? "key glass glass-key main" : "key glass glass-key"
-    }
-    onClick={press}
-  >
+  <Button className={id === "done" ? "key main" : "key"} onClick={press}>
     {name}
-  </button>
+  </Button>
 );
 
 /** Before the jet's own keys hear of it: Escape would go back to the fight. */

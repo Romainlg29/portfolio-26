@@ -599,17 +599,26 @@ tail by what is loaded, and gives way to the jet itself.
 
 ## The glass
 
-All that is pressed and is not in a scene is of one glass, `shell/glass.css`:
-`.glass` with its blur and its lit rim, `.glass-key` for a button by itself,
-`.glass-tabs` for several with a lens over the chosen one, and `.glass-sheet`
-for a panel that scrolls. The screens in the scene have nothing of it.
+All that is pressed and is not in a scene is of [Glisse](https://glisse.kelvinzhang.com)'s
+glass: `Button`, `Glass` and `TabBar`, sized and lit for this site in `shell/glass.css`.
+It bends what is behind it, gives way under a finger, and the lens of the tabs lifts,
+follows a drag and springs to where it is let go. The screens in the scene have nothing
+of it.
 
-- `bendGlass` bends what is behind the rim, as a `ref`. It is for Chrome with a
-  mouse: Safari knows no SVG filter in `backdrop-filter` (WebKit bug 245510),
-  and has the blur and the rim without the bend.
-- A blur is worked out again for each frame of what is behind it. In the hangar
-  that is rare, as nothing is drawn when nothing moves. The dogfight has none
-  on a touch screen (`--glass-filter`), and its keys are painted as glass.
+- Chrome bends what is behind an element by itself. Safari knows no SVG filter in
+  `backdrop-filter` (WebKit bug 245510), so there Glisse draws the glass from a canvas
+  that it reads when it likes. The hangar's own is empty once it is shown:
+  `MirrorFeed` copies what is under the glass, in the frame that drew it, to the two
+  hidden strips of `MirrorStrips`. Glisse looks for them where the glass is, and takes
+  what is in an element with `overflow: hidden` as cut at its edge, so `body` has none.
+- In Safari the glass over the text blurs and has its rim, without the bend. The lens
+  of its tabs bends the words in every browser.
+- `.glass`, `.glass-key` and `.glass-tabs` are a still glass that looks the same: for the
+  pages as they are written, without scripts, and for the account's, whose policy lets no
+  script add a style. `.glass-sheet` is a panel that scrolls.
+- The dogfight's keys give way too, but nothing is bent over a fight
+  (`data-glisse-refraction`), and nothing is blurred there on any screen: it would be
+  worked out again for each frame.
 - What follows a pointer or the camera is `--glass-solid`, without a blur.
 
 ## The text version
@@ -626,6 +635,9 @@ a server.
 - `document.css` is its whole look, on the glass of `shell/glass.css`. The typeface is
   preloaded (`vite/fonts.ts`), and `optional`, so a line is never set twice. On
   a phone the sections are a bar under the thumb, elsewhere they are at the top.
+- `liveGlass.tsx` puts Glisse's bar and links in the place of the written ones once the
+  text is shown. A section then opens without loading the page (`goTo`), so the bar stays
+  and its lens slides there.
 - Behind the hangar the text follows the camera: `pageText.ts` fetches the page
   of the address it goes to, so a screen reader has it.
 

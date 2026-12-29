@@ -33,6 +33,15 @@
   box-shadow: inset 0 0 0 1px var(--glass-line);
 }
 
+.lg-glass.lg-glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.lg-button:not(.main) {
+  background-color: rgb(12 14 16 / 68%);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -275,28 +284,20 @@ a {
   text-align: center;
 }
 
-.arrange-bar > .glass-key {
+/* One sheet of glass is enough: its keys are only lit places on it */
+.arrange-bar > .lg-button {
+  height: 44px;
   padding: 0 14px;
   font-size: 14px;
+  box-shadow: none;
 }
 
-/* One sheet of glass is enough: its keys are only lit places on it */
-.arrange-bar > .glass-key:not(.main) {
+.arrange-bar > .lg-button:not(.main) {
   background-color: rgb(255 255 255 / 10%);
 }
 
-.arrange-bar > .glass-key {
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
-.arrange-bar > .glass-key::before {
-  content: none;
-}
-
 @media (hover: hover) {
-  .arrange-bar > .glass-key:not(.main):hover {
+  .arrange-bar > .lg-button:not(.main):hover {
     background-color: rgb(255 255 255 / 20%);
   }
 }
