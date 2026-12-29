@@ -190,6 +190,14 @@ button.danger {
   list-style: none;
 }
 
+.shown {
+  margin: 16px 0;
+  color: var(--bright);
+  font:
+    clamp(2rem, 10vw, 3rem) / 1.2 "B612 Mono",
+    monospace;
+}
+
 .agree {
   display: flex;
   gap: 10px;

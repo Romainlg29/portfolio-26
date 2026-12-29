@@ -15,14 +15,12 @@ import {
   signOutEverywhere,
 } from "./deeds";
 import { formatDay, Passkeys } from "./Passkeys";
+import { CodeTyped } from "./CodeTyped";
+import { readField } from "./readField";
 import { useAccount } from "./useAccount";
 
-const rename = (event: SubmitEvent<HTMLFormElement>): void => {
-  event.preventDefault();
-  changeUsername(
-    String(new FormData(event.currentTarget).get("username") ?? "").trim(),
-  );
-};
+const rename = (event: SubmitEvent<HTMLFormElement>): void =>
+  changeUsername(readField(event, "username"));
 
 const Username: FC<{ isBusy: boolean; username: string }> = ({
   isBusy,
@@ -110,6 +108,7 @@ export const Owned: FC<{ overview: Overview }> = ({ overview }) => {
         )}
       </div>
       <Passkeys passkeys={passkeys} />
+      <CodeTyped />
       <section>
         <h2>Recovery codes</h2>
         <p>

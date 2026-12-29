@@ -11,7 +11,7 @@ use webauthn_rs::prelude::{DiscoverableAuthentication, PasskeyAuthentication, Pa
 
 /// As long as a browser is told to wait for one, and a little more.
 const PATIENCE: Duration = Duration::from_secs(5 * 60);
-const MOST: usize = 2000;
+const MOST: usize = 10_000;
 
 pub enum Ceremony {
     Create {
@@ -42,22 +42,26 @@ pub enum Ceremony {
 pub struct Ceremonies(Mutex<HashMap<String, (Instant, Ceremony)>>);
 
 impl Ceremonies {
-    /// Returns the ticket to answer with, or none while there are too many.
-    pub fn begin(&self, ceremony: Ceremony) -> Option<String> {
+    /// Returns the ticket to answer with. When there are too many the oldest makes room, so that
+    /// whoever asks without end keeps nobody else out.
+    pub fn begin(&self, ceremony: Ceremony) -> String {
         let now = Instant::now();
         let mut open = self.0.lock().unwrap_or_else(PoisonError::into_inner);
 
         if open.len() >= MOST {
             open.retain(|_, (since, _)| now.duration_since(*since) < PATIENCE);
         }
-        if open.len() >= MOST {
-            return None;
+        if open.len() >= MOST
+            && let Some(oldest) =
+                open.iter().min_by_key(|(_, (since, _))| *since).map(|(ticket, _)| ticket.clone())
+        {
+            open.remove(&oldest);
         }
 
         let ticket = format!("{:032x}", rand::random::<u128>());
         open.insert(ticket.clone(), (now, ceremony));
 
-        Some(ticket)
+        ticket
     }
 
     /// What was asked with that ticket, which is worth nothing from then on.

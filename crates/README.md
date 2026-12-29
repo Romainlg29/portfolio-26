@@ -482,12 +482,14 @@ are none, and every address below answers `noAccounts`.
   `SameSite=Strict`. So the server has to be on the same site as the page, such as on a subdomain.
   It ends 30 days after the last visit, and after 180 days in any case. `play` and `flights` go by
   it before they go by a token.
-- **Only the site's pages** are answered: each request has to name an `Origin` of `ALLOWED_ORIGINS`.
+- **Only the site's pages** are answered: each request has to name an `Origin` of `ALLOWED_ORIGINS`, or
+  the server's own. Browsers leave it out where a page reads from its own site, and say
+  `Sec-Fetch-Site: same-origin` instead.
 - **A question to a passkey** is answered once, within 5 minutes, by its `ticket`, and only for
   what it was asked for (`ceremonies.rs`). The checks are those of `webauthn-rs`. The user has to be
   verified every time, by a finger, a face or a PIN.
-- **What could take an account away** needs a passkey shown within the last 5 minutes: those
-  marked with a key below. `confirm` asks for one.
+- **What could take an account away** needs a passkey shown for just that, within the last
+  5 minutes: those marked with a key below. `confirm` asks for one. To have signed in is not enough.
 - **Usernames** (`usernames.rs`) are 3 to 20 plain letters, digits, `-` and `_`. None looks like
   another, poses as the site or is on the list of rude words. For the rest there is
   `docker exec <container> combat rename-account <username> <new username>`.
@@ -497,24 +499,36 @@ are none, and every address below answers `noAccounts`.
   of 8 kB at most. The page reads them with care, as the server only keeps them.
 - **The welcome** of `play` says as `account` whether the pilot is `signedIn`, `signedOut`, or `none`
   where there are no accounts. The page shows the way to them by that.
+- **A browser without a passkey**, such as a headset's, shows a code of 8 letters (`links.rs`). Its
+  owner types that where they are signed in, sees what device it is, and lets it in with a passkey. The
+  code is good once, for 5 minutes, and only if both have the same address, as somebody could else
+  be talked into typing the code of a stranger. That session has shown no passkey, so it cannot
+  do what needs one.
+- **What is left to know.** A script that got into a page of the site could act as whoever is signed in,
+  and take the account over if a passkey was shown and not used up yet: hence no scripts from elsewhere there but the
+  site's own analytics. Who shares a network, as in a café, can still talk somebody into typing a code.
+  Recordings of others are public, so a lesson can be sent in that somebody else has flown.
 - **Deleting** takes the pilot, the rating, notices and training flights along. Flights with others
   stay, by "Deleted pilot". The same happens to an account after three years without a visit.
 
-| `POST /v1/account…`                              | What for                                                       |
-| ------------------------------------------------ | -------------------------------------------------------------- |
-| `GET /v1/account`                                | Who is signed in, and with which passkeys                      |
-| `/create/begin` `{ username }`, `/create/finish` | Makes one. Tells the recovery codes, once                      |
-| `/sign-in/begin`, `/sign-in/finish`              | The passkey says whose it is                                   |
-| `/recover/begin` `{ code }`, `/recover/finish`   | A new passkey for a code                                       |
-| `/confirm/begin`, `/confirm/finish`              | Shows that it is still the owner                               |
-| 🔑 `/passkeys/begin`, `/passkeys/finish`         | Another passkey, ten at most                                   |
-| 🔑 `/passkeys/{id}/remove`                       | Also signs out everybody else. The last one stays              |
-| 🔑 `/recovery-codes`                             | New ones in place of all before                                |
-| 🔑 `/username` `{ username }`                    | Another one, also in flights that are over. Not during a fight |
-| `GET /settings`, `/settings`                     | How the game is set, by parts. Those that are sent are changed |
-| 🔑 `/export`                                     | All that is kept, as JSON                                      |
-| 🔑 `/delete`                                     | For good. Not during a fight                                   |
-| `/sign-out`, `/sign-out-everywhere`              |                                                                |
+| `POST /v1/account…`                                   | What for                                                       |
+| ----------------------------------------------------- | -------------------------------------------------------------- |
+| `GET /v1/account`                                     | Who is signed in, and with which passkeys                      |
+| `/create/begin` `{ username }`, `/create/finish`      | Makes one. Tells the recovery codes, once                      |
+| `/sign-in/begin`, `/sign-in/finish`                   | The passkey says whose it is                                   |
+| `/recover/begin` `{ code }`, `/recover/finish`        | A new passkey for a code                                       |
+| `/confirm/begin`, `/confirm/finish`                   | Shows that it is still the owner                               |
+| `/link/begin` `{ name }`, `/link/finish` `{ ticket }` | A code for a browser to show, and whether it is let in by now  |
+| `/link/look` `{ code }`                               | Which device shows that code                                   |
+| 🔑 `/link/approve` `{ code }`                         | Lets it in                                                     |
+| 🔑 `/passkeys/begin`, `/passkeys/finish`              | Another passkey, ten at most                                   |
+| 🔑 `/passkeys/{id}/remove`                            | Also signs out everybody else. The last one stays              |
+| 🔑 `/recovery-codes`                                  | New ones in place of all before                                |
+| 🔑 `/username` `{ username }`                         | Another one, also in flights that are over. Not during a fight |
+| `GET /settings`, `/settings`                          | How the game is set, by parts. Those that are sent are changed |
+| 🔑 `/export`                                          | All that is kept, as JSON                                      |
+| 🔑 `/delete`                                          | For good. Not during a fight                                   |
+| `/sign-out`, `/sign-out-everywhere`                   |                                                                |
 
 A `begin` answers `{ ticket, publicKey }`, for `navigator.credentials`. Its `finish` takes
 `{ ticket, credential }`, and a `name` for a new passkey. Whatever is refused says why, as `reason`.
@@ -671,14 +685,14 @@ change from both, as GitHub lists only the first of them. The page is then on th
 and the server on the last ones. Merge what is in `crates` on its own, and afterwards see
 that `matched` has the `arenaMeters` of `battle.rs`.
 
-| Setting             | What it is for                                                           |
-| ------------------- | ------------------------------------------------------------------------ |
-| `ALLOWED_ORIGINS`   | The sites whose pages may connect, with commas between them              |
-| `PORT`              | 8080 in the container, 8788 without one                                  |
-| `ARMS`, `ARMS_FILE` | Other guns and missiles, as above. Neither has to be there               |
-| `ACCOUNTS_DOMAIN`   | Turns accounts on. Passkeys are bound to this domain for good            |
-| `PILOT_FILE`        | Another model for the AI bot than the one built in                       |
-| `DATA_DIR`          | Where `portfolio.db` and the recordings are. Losing it loses all of them |
+| Setting             | What it is for                                                                            |
+| ------------------- | ----------------------------------------------------------------------------------------- |
+| `ALLOWED_ORIGINS`   | The sites whose pages may connect, with commas between them                               |
+| `PORT`              | 8080 in the container, 8788 without one                                                   |
+| `ARMS`, `ARMS_FILE` | Other guns and missiles, as above. Neither has to be there                                |
+| `ACCOUNTS_DOMAIN`   | Turns accounts on, such as `romain-legall.fr`. Passkeys are bound to this domain for good |
+| `PILOT_FILE`        | Another model for the AI bot than the one built in                                        |
+| `DATA_DIR`          | Where `portfolio.db` and the recordings are. Losing it loses all of them                  |
 
 Once a day the server writes `copies/portfolio.db` in `DATA_DIR`, whole and as of then. That is the
 file for a backup to take, along with `flights`: `portfolio.db` itself may be halfway through a

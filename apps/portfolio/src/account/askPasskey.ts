@@ -45,6 +45,8 @@ export const makePasskey = async (
   name: string,
   { path, body, token = null }: Asking,
 ): Promise<unknown> => {
+  if (!canPasskeys()) throw new Refused("noPasskeys");
+
   const { ticket, publicKey } = z.parse(
     asked,
     await askAccount(`${path}/begin`, body),
@@ -62,6 +64,8 @@ export const makePasskey = async (
 
 /** Has the visitor show a passkey. */
 export const showPasskey = async (path: string): Promise<unknown> => {
+  if (!canPasskeys()) throw new Refused("noPasskeys");
+
   const { ticket, publicKey } = z.parse(
     asked,
     await askAccount(`${path}/begin`),

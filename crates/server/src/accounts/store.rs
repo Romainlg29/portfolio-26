@@ -44,6 +44,7 @@ pub struct Session {
 pub struct SignedIn {
     pub token: String,
     pub username: String,
+    pub pilot: PilotId,
 }
 
 #[derive(Debug, Serialize)]
@@ -86,8 +87,8 @@ fn new_token() -> String {
     format!("{:032x}", rand::random::<u128>())
 }
 
-fn new_code() -> String {
-    (0..CODE_LETTERS).map(|_| LETTERS[rand::random_range(0..LETTERS.len())] as char).collect()
+pub fn draw_code(letters: usize) -> String {
+    (0..letters).map(|_| LETTERS[rand::random_range(0..LETTERS.len())] as char).collect()
 }
 
 /// In groups, as it is easier to copy.
@@ -97,10 +98,14 @@ fn spaced(code: &str) -> String {
     groups.join("-")
 }
 
-/// None for what cannot be a code. Forgives how it is written.
+/// Forgives how a code is written.
+pub fn plain_code(text: &str) -> String {
+    text.chars().take(100).filter(char::is_ascii_alphanumeric).collect::<String>().to_ascii_uppercase()
+}
+
+/// None for what cannot be a recovery code.
 pub fn read_code(text: &str) -> Option<String> {
-    let code: String =
-        text.chars().take(100).filter(char::is_ascii_alphanumeric).collect::<String>().to_ascii_uppercase();
+    let code = plain_code(text);
 
     (code.len() == CODE_LETTERS).then(|| hash(&code))
 }
@@ -157,7 +162,7 @@ fn add_passkey(
 fn draw_codes(transaction: &Transaction, account: AccountId) -> rusqlite::Result<Vec<String>> {
     transaction.execute("DELETE FROM recovery_codes WHERE account = ?1", [account])?;
 
-    let codes: Vec<String> = (0..RECOVERY_CODES).map(|_| new_code()).collect();
+    let codes: Vec<String> = (0..RECOVERY_CODES).map(|_| draw_code(CODE_LETTERS)).collect();
 
     for code in &codes {
         transaction.execute(
@@ -169,11 +174,12 @@ fn draw_codes(transaction: &Transaction, account: AccountId) -> rusqlite::Result
     Ok(codes.iter().map(|code| spaced(code)).collect())
 }
 
+/// It may not do what needs a passkey until one is shown for that, also if one has just signed in.
 fn open_session(transaction: &Transaction, account: AccountId, now: i64) -> rusqlite::Result<SignedIn> {
     let token = new_token();
     transaction.execute(
         "INSERT INTO sessions (token_hash, account, created_at, seen_at, confirmed_at)
-        VALUES (?1, ?2, ?3, ?3, ?3)",
+        VALUES (?1, ?2, ?3, ?3, 0)",
         params![hash(&token), account, now],
     )?;
     // The oldest make room
@@ -183,10 +189,9 @@ fn open_session(transaction: &Transaction, account: AccountId, now: i64) -> rusq
         params![account, MOST_SESSIONS],
     )?;
 
-    let username =
-        transaction.query_row("SELECT username FROM accounts WHERE id = ?1", [account], |row| row.get(0))?;
-
-    Ok(SignedIn { token, username })
+    transaction.query_row("SELECT username, pilot FROM accounts WHERE id = ?1", [account], |row| {
+        Ok(SignedIn { token, username: row.get(0)?, pilot: row.get(1)? })
+    })
 }
 
 /// What others see of a pilot, also in the flights that are over.
@@ -345,6 +350,18 @@ impl Records {
         .await
     }
 
+    /// Signs in a browser that its owner has let in from another one.
+    pub async fn sign_in_by_link(&self, account: AccountId) -> Outcome<SignedIn> {
+        self.change(move |transaction| {
+            if !exists(transaction, "SELECT 1 FROM accounts WHERE id = ?1", [account])? {
+                return Ok(Err(Obstacle::Gone));
+            }
+
+            open_session(transaction, account, unix_seconds()).map(Ok)
+        })
+        .await
+    }
+
     /// The session may do what needs a passkey from now on, for a while.
     pub async fn confirm(&self, token: &str, account: AccountId, passkey: Passkey) -> Outcome<()> {
         let token_hash = hash(token);
@@ -360,6 +377,18 @@ impl Records {
             }
 
             Ok(Ok(()))
+        })
+        .await
+    }
+
+    /// A passkey was shown for one thing, which is done.
+    pub async fn use_up(&self, token: &str) -> Result<(), RecordsError> {
+        let token_hash = hash(token);
+
+        self.ask(move |connection| {
+            connection
+                .execute("UPDATE sessions SET confirmed_at = 0 WHERE token_hash = ?1", [token_hash])
+                .map(|_| ())
         })
         .await
     }
