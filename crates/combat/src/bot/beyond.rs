@@ -52,7 +52,16 @@ impl Skill {
                 notch_dive: NOTCH_DIVE,
                 cruise_meters: CRUISE_METERS,
             },
-            Self::Ace | Self::Ai => Habits {
+            // What `trainer tune` found to win most, against the veteran and the ace
+            Self::Ai => Habits {
+                launches_within_share: 0.54,
+                seconds_between_launches: 17.5,
+                crank_radians: 0.44,
+                notches_within_meters: 9_800.0,
+                notch_dive: 0.09,
+                cruise_meters: 8_700.0,
+            },
+            Self::Ace => Habits {
                 launches_within_share: 0.55,
                 seconds_between_launches: 18.0,
                 crank_radians: CRANK_RADIANS,

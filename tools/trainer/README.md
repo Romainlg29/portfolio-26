@@ -8,6 +8,7 @@ cd tools/trainer
 cargo run --release -- train                 # 20 million choices, from nothing
 cargo run --release -- train --resume        # as many more, from where it got to
 cargo run --release -- eval                  # the game's model against the scripted bots
+cargo run --release -- tune                  # how it had best fly beyond sight
 cargo test
 ```
 
@@ -20,6 +21,11 @@ Then, from the repository's root, `pnpm --filter portfolio rules` hands the mode
 | `--threads N`    | How many fights fly at once, one a core by default                   |
 | `--out FILE`     | Where the best model goes. **The default is the game's own**         |
 | `--run DIR`      | Checkpoints and curves, `runs/pilot` by default                      |
+| `--patience N`   | Stops after N tests in a row without gain, 10 by default. 0 never    |
+| `--from FILE`    | A model to start from                                                |
+| `--rate R`       | How far each step goes at the start, 0.0007 by default               |
+| `--league DIR`   | Models that are flown against too                                    |
+| `--against FILE` | The only opponent, to train one that hunts it                        |
 | `--gpu`          | Learns on the graphics card (build with `--features gpu`). Not tried |
 
 The networks are small and the fights take most of the time, so try the processor first.
@@ -51,15 +57,20 @@ do not know, it does not know either. It is told two things:
 
 ## The network, for who knows PyTorch
 
-The actor and the critic are each a small "deep set". One layer of 32, the encoder, reads
+The actor and the critic are each a small "deep set", and the actor has a memory. One layer of 32, the encoder, reads
 every contact by itself, and the maximum over the contacts, place by place, goes beside the
 128 numbers into an MLP of 96 × 96 with `tanh`. In PyTorch:
 
 ```python
 e = torch.tanh(encoder(contacts))                  # [batch, 12, 32]
 e = e.masked_fill(~present, -1).amax(dim=1)        # [batch, 32]
-logits = trunk(torch.cat([own, e], dim=1))
+x = torch.tanh(first(torch.cat([own, e], dim=1)))  # [batch, 96]
+h = gru(x, h)                                      # nn.GRUCell(96, 64), as `Memory` has it
+logits = head(torch.tanh(second(torch.cat([x, h], dim=1))))
 ```
+
+The memory is learned over runs of 16 choices (`SEQUENCE`), each begun with what it held as
+the fight was flown: truncated backpropagation through time. The critic has no memory.
 
 The same weights read every contact, so their order does not matter, and one model flies a duel
 and a fight of eight. The actor's eight heads are eight independent `Categorical`
@@ -104,12 +115,19 @@ The reward is who wins, the hull that each side loses, a little for dodging and 
 behind, and among many for bringing one down and staying up. Each flare, each bundle of chaff
 and each missile that hits nothing costs a little, so that they are not thrown away.
 
+Beyond 12 km the network does not choose. The habits of the scripted bots fly there
+(`bot/beyond.rs`), as PPO never learned to shake off a missile that it cannot see. `tune`
+searches those habits by the cross-entropy method: it tries 40 sets of them, keeps the best
+eight, draws the next 40 around those, and so on. What it prints goes into `Skill::Ai` in
+`beyond.rs`.
+
 ## The curves
 
 Each run writes `runs/pilot/curves.csv`, a line a round, and `curves.html`, which draws it and
 loads again every 30 seconds: open it in a browser while it trains. It has the duels against each
 scripted bot, and the fights of many against aces. The CSV is there for
-`pandas` or a notebook. Test fights are flown every 25 rounds, always the same ones.
+`pandas` or a notebook. Test fights are flown every 50 rounds, always the same ones. Each test also keeps the
+model of that moment in `checkpoints/`, to show later how it got better.
 
 ## When to train again
 
