@@ -92,7 +92,7 @@ const Choice: FC<{ id: HardpointId }> = ({ id }) => {
   return (
     <div
       ref={box}
-      className="store-choice"
+      className="store-choice glass-sheet"
       role="dialog"
       aria-label={`What ${name} carries`}
       tabIndex={-1}

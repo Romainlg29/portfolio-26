@@ -1,4 +1,5 @@
 import { type FC, useEffect } from "react";
+import { Icon } from "@/shell/Icon";
 import { CodeShown } from "./CodeShown";
 import { Owned } from "./Owned";
 import { canPasskeys } from "./askPasskey";
@@ -57,12 +58,15 @@ export const AccountPage: FC = () => {
   return (
     <>
       <nav>
-        <a href="/dogfight/">Dogfight</a>
+        <a className="glass glass-key" href="/dogfight/">
+          <Icon name="back" />
+          Dogfight
+        </a>
       </nav>
       <h1>{username ?? "Account"}</h1>
       <Word />
       <Content />
-      <section>
+      <section className="foot">
         <a href="/privacy/">What is kept of you, and for how long</a>
       </section>
     </>

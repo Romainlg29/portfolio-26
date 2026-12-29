@@ -96,7 +96,7 @@ const SKY_CHOICES = [null, ...SKIES] as const;
 
 /** What is shown of the flight, and in what light. */
 export const FilmView: FC = () => (
-  <section className="film-sheet" aria-label="View">
+  <section className="film-sheet glass-sheet" aria-label="View">
     <h2>Show</h2>
     {SWITCHES.map((shown) => (
       <Switch key={shown.option} {...shown} />

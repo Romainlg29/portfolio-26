@@ -25,7 +25,9 @@ const Key: FC<{ arrangeKey: ArrangeKey }> = ({
 }) => (
   <button
     type="button"
-    className={id === "done" ? "key main" : "key"}
+    className={
+      id === "done" ? "key glass glass-key main" : "key glass glass-key"
+    }
     onClick={press}
   >
     {name}

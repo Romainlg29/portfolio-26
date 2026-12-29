@@ -232,10 +232,11 @@
 }
 
 .loading-track {
-  height: 1px;
-  margin-top: 22px;
+  height: 4px;
+  margin-top: 20px;
   overflow: hidden;
-  background: var(--line);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 14%);
 }
 
 .loading-track::after {

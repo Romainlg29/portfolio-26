@@ -1,5 +1,6 @@
 import type { FC } from "react";
 import { type StationName, useRoute } from "@/router";
+import { Icon } from "@/shell/Icon";
 import { openDogfight, useDeck, waitsForServer } from "./useDeck";
 
 /** Where the jet is set up, and where it leaves from. */
@@ -20,10 +21,13 @@ export const DogfightKey: FC = () => {
 
   return (
     <button type="button" className="corner-key" onClick={openDogfight}>
-      Dogfight
-      {seconds !== null && ` · searching ${seconds} s`}
-      {isHeld && " · waiting for the server"}
-      {code !== null && ` · code ${code}`}
+      <Icon name="dogfight" />
+      <span>
+        Dogfight
+        {seconds !== null && ` · searching ${seconds} s`}
+        {isHeld && " · waiting for the server"}
+        {code !== null && ` · code ${code}`}
+      </span>
     </button>
   );
 };

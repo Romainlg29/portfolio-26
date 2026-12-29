@@ -3,9 +3,8 @@ import { addLinksOf, addToHead, type PageLink } from "./viewLinks.ts";
 
 /** What the consoles and the hangar's page are written with. */
 const HANGAR_TYPEFACES = /\/b612(?:-mono)?-latin-400-normal-[\w-]+\.woff2$/;
-/** What the text is typed with. */
-const TEXT_TYPEFACES =
-  /\/courier-prime-latin-(?:400|700)-normal-[\w-]+\.woff2$/;
+/** What the text is set in. */
+const TEXT_TYPEFACES = /\/b612-latin-400-normal-[\w-]+\.woff2$/;
 
 const linksTo = (files: readonly string[], typefaces: RegExp): PageLink[] =>
   files

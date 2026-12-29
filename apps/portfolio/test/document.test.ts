@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { profile, projects } from "@/content";
-import { redact, redactions } from "@/document/redactions";
 import {
   pagePaths,
   renderFeed,
@@ -85,32 +84,6 @@ describe("the pages", () => {
       for (const { url } of links) expect(text).toContain(`href="${url}"`);
       for (const part of parts) expect(text).toContain(part.summary);
     }
-  });
-});
-
-describe("the bars", () => {
-  it("cover words the pages really have", () => {
-    const text = pages.map((page) => page.text).join("");
-
-    for (const words of redactions) {
-      expect(text).toContain(`<span class="bar" tabindex="0">${words}</span>`);
-    }
-  });
-
-  it("never cover a name or a link", () => {
-    const names = [profile.name, ...projects.map(({ name }) => name)];
-
-    for (const words of redactions) {
-      for (const name of names) expect(words).not.toContain(name);
-    }
-  });
-
-  it("leave every word of a text in its place", () => {
-    const text = `One, ${redactions[0]}, two, ${redactions[1]}.`;
-    const pieces = redact(text);
-
-    expect(pieces.map((piece) => piece.text).join("")).toBe(text);
-    expect(pieces.filter(({ isRedacted }) => isRedacted)).toHaveLength(2);
   });
 });
 

@@ -27,10 +27,11 @@
 .outlines p,
 .shown-on-focus:focus-visible {
   margin: 0;
-  padding: 5px 10px;
-  border: 1px solid #43484d;
+  padding: 6px 14px;
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
   color: var(--bright);
-  background: rgb(5 6 7 / 90%);
+  background: var(--glass-solid);
   font: inherit;
   font-size: 13px;
   line-height: 1.4;
@@ -115,7 +116,7 @@
 .shown-on-focus:focus-visible {
   position: fixed;
   z-index: 2;
-  bottom: 124px;
+  bottom: 96px;
   left: 50%;
   width: auto;
   height: auto;
@@ -124,118 +125,107 @@
   transform: translateX(-50%);
 }
 
-/* What is laid over the picture has its own dark behind it, small as it is: the
-   lit floor, the keyboard and the switches would show through the words */
-:is(.back, .corner, .corner-note, .jet-sides) {
-  background: rgb(5 6 7 / 82%);
+/* Up a level, and what can always be reached: along the top, clear of a phone's camera */
+:is(.back, .corner) {
+  position: fixed;
+  z-index: 2;
+  top: max(12px, env(safe-area-inset-top));
 }
 
-:is(.back, .corner, .jet-sides) {
-  border: 1px solid #43484d;
+.back {
+  left: max(12px, env(safe-area-inset-left));
+  gap: 4px;
+  min-height: 52px;
+  padding: 0 20px 0 12px;
 }
 
 .corner {
-  position: fixed;
-  z-index: 2;
-  right: 12px;
-  bottom: max(12px, env(safe-area-inset-bottom));
+  right: max(12px, env(safe-area-inset-right));
   display: flex;
+  padding: 4px;
 }
 
-:is(.back, .corner-key, .jet-sides button) {
+.corner-key {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
   min-height: 44px;
-  padding: 8px 14px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
   color: var(--bright);
+  background: none;
   font: inherit;
   font-size: 14px;
   white-space: nowrap;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    scale 260ms var(--glass-ease),
+    background-color 160ms;
 }
 
-:is(.corner-key, .jet-sides button) {
-  border: 0;
-  background: none;
+.corner-key:has(span) {
+  padding-right: 16px;
 }
 
-:is(.corner-key, .jet-sides button):focus-visible {
+.corner-key:active {
+  scale: 0.94;
+}
+
+@media (hover: hover) {
+  .corner-key:hover {
+    background: var(--glass-hover);
+  }
+}
+
+.corner-key:focus-visible {
   outline-offset: -3px;
 }
 
 .corner-note {
-  align-self: stretch;
+  max-width: 40vw;
   margin: 0;
   padding: 10px 14px;
   color: var(--body);
   font-size: 14px;
 }
 
-.corner-key[aria-pressed="false"] {
-  color: var(--body);
-}
-
-.back {
-  position: fixed;
-  z-index: 2;
-  bottom: max(12px, env(safe-area-inset-bottom));
-  left: 12px;
-}
-
-:is(.back, .corner-key, .jet-sides button):hover {
-  color: var(--bright);
-  background: #23272b;
-}
-
-/* The way round the jet: between the corners where there is room, or over them */
+/* The way round the jet, under a thumb */
 .jet-sides {
   position: fixed;
   z-index: 2;
-  bottom: max(12px, env(safe-area-inset-bottom));
+  bottom: max(16px, env(safe-area-inset-bottom));
   left: 50%;
-  display: flex;
   transform: translateX(-50%);
 }
 
-.jet-sides button {
-  border-bottom: 2px solid transparent;
-  color: var(--body);
-}
-
-.jet-sides button[aria-current] {
-  border-bottom-color: var(--bright);
-  color: var(--bright);
-}
-
-@media (max-width: 1360px) {
-  .jet-sides {
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 54px);
-  }
-}
-
 @media (max-width: 480px) {
-  .overlay :is(.back, .corner-key) {
-    padding-inline: 10px;
+  .jet-sides {
+    right: 12px;
+    left: 12px;
+    transform: none;
   }
 
-  .jet-sides button {
-    padding-inline: 8px;
+  .jet-sides > button {
+    flex: auto;
+    padding: 0 6px;
     font-size: 13px;
   }
 }
 
-/* Three buttons in the corner leave no room beside them */
-@media (max-width: 400px) {
-  .overlay :is(.back, .corner-key) {
-    padding-inline: 7px;
-    font-size: 13px;
-  }
-}
-
-@media (max-width: 350px) {
-  .jet-sides button {
-    padding-inline: 5px;
-  }
-
+@media (max-width: 360px) {
   .back {
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 108px);
+    width: 52px;
+    padding: 0 3px 0 0;
+    font-size: 0;
+  }
+
+  .jet-sides > button {
+    padding: 0 4px;
+    font-size: 12px;
   }
 }

@@ -1,3 +1,4 @@
+@import "../shell/glass.css";
 @import "./menu/film/film.css";
 
 :root {
@@ -18,6 +19,19 @@
     Arial,
     sans-serif;
   -webkit-text-size-adjust: 100%;
+}
+
+/* The picture behind them never rests here, and each blur is worked out for each
+   frame: a phone has its frames for the fight */
+@media (pointer: coarse) {
+  :root {
+    --glass-fill: rgb(30 34 38 / 72%);
+    --glass-filter: brightness(1);
+  }
+
+  .glass-sheet {
+    background: var(--glass-solid);
+  }
 }
 
 * {
@@ -105,14 +119,12 @@ a {
 .panel {
   position: fixed;
   z-index: 2;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: min(460px, 100%);
-  padding: max(28px, env(safe-area-inset-top)) 28px
-    max(28px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left));
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  width: min(460px, 100% - 24px);
+  max-height: calc(100% - 24px);
+  padding: 28px;
   overflow-y: auto;
-  background: var(--screen);
 }
 
 .panel h1 {
@@ -132,29 +144,6 @@ a {
   color: var(--dim);
   font-size: 13px;
   overflow-wrap: anywhere;
-}
-
-.key {
-  display: inline-block;
-  min-height: 44px;
-  padding: 9px 18px;
-  border: 1px solid var(--line);
-  border-radius: 0;
-  color: var(--bright);
-  background: var(--screen);
-  font: inherit;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.key:hover {
-  border-color: var(--bright);
-}
-
-.key.main {
-  border-color: var(--bright);
-  color: #050607;
-  background: var(--bright);
 }
 
 /* Where a finger looks round there is no mouse to offer */
@@ -177,9 +166,10 @@ a {
   top: 0;
   left: 0;
   margin: 0;
-  padding: 4px 10px;
+  padding: 5px 14px;
+  border-radius: 999px;
   color: #d9ffe1;
-  background: rgb(5 6 7 / 85%);
+  background: var(--glass-solid);
   font-size: 14px;
   white-space: nowrap;
   pointer-events: none;
@@ -286,7 +276,7 @@ a {
 }
 
 .arrange-bar > .key {
-  padding: 9px 13px;
+  padding: 0 14px;
   font-size: 14px;
   pointer-events: auto;
 }
@@ -312,8 +302,11 @@ a {
 .ending p {
   margin: 0;
   padding: 18px 40px 20px;
-  border-top: 3px solid var(--bright);
-  background: var(--screen);
+  border-radius: 28px;
+  background: var(--glass-solid);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-line),
+    inset 0 1px 0 rgb(255 255 255 / 20%);
   text-align: center;
   animation: ending-in 0.4s ease-out;
 }
@@ -324,10 +317,6 @@ a {
   font-size: clamp(2.25rem, 5vw, 3.5rem);
   font-weight: 400;
   line-height: 1.2;
-}
-
-.ending[data-score="lost"] p {
-  border-color: var(--threat);
 }
 
 .ending[data-score="lost"] strong {
@@ -391,6 +380,7 @@ a {
   min-height: 0;
   max-width: 100%;
   max-height: calc(100% - 60px);
+  border-radius: 20px;
   background: #000;
 }
 
@@ -408,8 +398,10 @@ a {
 
 .clip progress {
   width: min(320px, 50vw);
-  height: 4px;
+  height: 6px;
+  overflow: hidden;
   border: 0;
+  border-radius: 999px;
   background: var(--line);
   appearance: none;
 }
@@ -481,7 +473,12 @@ a {
   margin: -25px 0 0 -25px;
   border: 1.5px solid rgb(241 243 245 / 75%);
   border-radius: 50%;
-  background: linear-gradient(rgb(52 57 62 / 88%), rgb(11 13 15 / 88%));
+  background: linear-gradient(
+    160deg,
+    rgb(96 104 112 / 88%),
+    rgb(22 25 29 / 88%) 60%
+  );
+  box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 45%);
 }
 
 /*
@@ -607,45 +604,31 @@ a {
 
 .touch-key[data-action="putOutFire"] .touch-face {
   color: #0b0d0f;
-  background: rgb(5 6 7 / 70%);
-}
-
-.touch-key[data-action="putOutFire"] .touch-face::before {
   background: var(--threat);
 }
 
-/* Cut at the corners, as the mirrors and the screens' tiles are */
+/* Glass without its blur: it has its own light at the rim, and dark enough a face to
+   be read over a bright sky */
 .touch-face,
 .touch-grip {
-  --cut: 24%;
-
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
+  border-radius: 999px;
   color: var(--bright);
-  background: rgb(241 243 245 / 62%);
-  clip-path: polygon(
-    var(--cut) 0,
-    calc(100% - var(--cut)) 0,
-    100% var(--cut),
-    100% calc(100% - var(--cut)),
-    calc(100% - var(--cut)) 100%,
-    var(--cut) 100%,
-    0 calc(100% - var(--cut)),
-    0 var(--cut)
+  background: linear-gradient(
+    160deg,
+    rgb(78 85 93 / 78%),
+    rgb(22 25 29 / 78%) 55%,
+    rgb(40 45 50 / 78%)
   );
-}
-
-.touch-face::before,
-.touch-grip::before {
-  position: absolute;
-  z-index: -1;
-  inset: 1.5px;
-  background: linear-gradient(#2b3035, #0b0d0f);
-  clip-path: inherit;
-  content: "";
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 26%),
+    inset 0 1.5px 1px rgb(255 255 255 / 38%),
+    0 0 0 1px rgb(5 6 7 / 40%);
 }
 
 .touch-face {
@@ -701,22 +684,20 @@ a {
 /* On, or ready to go: the key is lit, as a chosen tile of the screens is */
 .touch-key:is([data-on], [data-state="ready"]) .touch-face {
   color: #0b0d0f;
-  background: rgb(5 6 7 / 70%);
-}
-
-.touch-key:is([data-on], [data-state="ready"]) .touch-face::before {
   background: linear-gradient(#fff, #cdd2d6);
 }
 
 /* Not now */
 .touch-key[data-state="waiting"] .touch-face {
-  color: #a3a8ad;
-  background: rgb(241 243 245 / 32%);
+  color: #b0b5ba;
+  background: rgb(22 25 29 / 72%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 20%);
 }
 
 .touch-key[data-state="empty"] .touch-face {
   color: #868b90;
-  background: rgb(241 243 245 / 22%);
+  background: rgb(14 16 18 / 72%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%);
 }
 
 .touch-key[data-state="empty"] b {
@@ -735,13 +716,10 @@ a {
 /* At once as it goes down, and seen under the thumb by its edge */
 .touch-key[data-pressed] .touch-face {
   color: #0b0d0f;
-  background: #fff;
+  background: #aeb4ba;
+  box-shadow: inset 0 0 0 2px #fff;
   scale: 1.1;
   transition: none;
-}
-
-.touch-key[data-pressed] .touch-face::before {
-  background: #aeb4ba;
 }
 
 .touch-lever {
@@ -776,8 +754,6 @@ a {
 }
 
 .touch-grip {
-  --cut: 8px;
-
   position: absolute;
   z-index: 0;
   right: calc(4px + var(--edge));
@@ -791,6 +767,7 @@ a {
 }
 
 .touch-lever[data-reheat] .touch-grip {
+  color: #0b0d0f;
   background: var(--threat);
 }
 
@@ -839,23 +816,21 @@ a {
   gap: 6px;
   margin: 8px;
   padding: 8px;
-  background: rgb(5 6 7 / 90%);
 }
 
 .touch-drawer-key {
   height: 48px;
   padding: 0 4px;
-  border: 1px solid #43484d;
-  border-radius: 0;
+  border: 0;
+  border-radius: 18px;
   color: var(--bright);
-  background: linear-gradient(#24282c, #0b0d0f);
+  background: rgb(255 255 255 / 10%);
   font: inherit;
   font-size: 13px;
   line-height: 1.2;
 }
 
 .touch-drawer-key[aria-pressed="true"] {
-  border-color: var(--bright);
   color: #050607;
   background: var(--bright);
 }

@@ -2,17 +2,15 @@ import type { FC } from "react";
 import { articles, dayOf, findRepository, gitHub, projects } from "@/content";
 import { pagePath } from "@/router/routes";
 import { Stars } from "./Marks";
-import { itemCode } from "./sheets";
 
 /** Under a sheet's title, or under a section's. */
 type Level = { heading: "h2" | "h3" };
 
-/** The projects, each with its number, its state and a link to its sheet. */
+/** The projects, each with its state and a link to its sheet. */
 export const ProjectRegister: FC<Level> = ({ heading: Heading }) => (
   <ol className="register">
-    {projects.map((project, index) => (
+    {projects.map((project) => (
       <li key={project.slug}>
-        <span className="code">{itemCode("P", index)}</span>
         <div>
           <Heading>
             <a href={pagePath("projects", project.slug)}>{project.name}</a>
@@ -34,11 +32,8 @@ export const ArticleRegister: FC<Level> = ({ heading: Heading }) =>
     <p>No article yet. They will be listed here as they are written.</p>
   ) : (
     <ol className="register">
-      {articles.map(({ slug, title, summary, date }, index) => (
+      {articles.map(({ slug, title, summary, date }) => (
         <li key={slug}>
-          <span className="code">
-            {itemCode("A", articles.length - 1 - index)}
-          </span>
           <div>
             <Heading>
               <a href={pagePath("articles", slug)}>{title}</a>
@@ -57,9 +52,8 @@ export const ArticleRegister: FC<Level> = ({ heading: Heading }) =>
 export const RepositoryRegister: FC<Level> = ({ heading: Heading }) => (
   <ol className="register">
     {gitHub.repositories?.map(
-      ({ name, url, description, language, stars, pushedAt }, index) => (
+      ({ name, url, description, language, stars, pushedAt }) => (
         <li key={name}>
-          <span className="code">{itemCode("G", index)}</span>
           <div>
             <Heading>
               <a href={url} rel="noreferrer" target="_blank">

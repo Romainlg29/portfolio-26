@@ -23,7 +23,7 @@ const KEYS: readonly (readonly [string, string])[] = [
 
 /** All that the keyboard can do in a replay. */
 export const FilmKeysSheet: FC = () => (
-  <section className="film-sheet" aria-label="Keyboard shortcuts">
+  <section className="film-sheet glass-sheet" aria-label="Keyboard shortcuts">
     <h2>Keyboard</h2>
     <dl className="film-shortcuts">
       {KEYS.map(([keys, does]) => (
