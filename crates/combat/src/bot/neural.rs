@@ -66,6 +66,12 @@ pub struct Reflexes {
     pub gun_radians: f32,
     /// From where a fight beyond sight becomes one like any other, which the network flies
     pub near_meters: f32,
+    /// How often it makes up its mind: the longer it waits, the later it answers
+    pub steps_between_choices: u32,
+    /// The hardest that it pulls, whatever it chose
+    pub most_pitch: f32,
+    /// Whether it lets go of flares and chaff
+    pub uses_decoys: bool,
 }
 
 /// What `trainer tune-reflexes` found to win most, against aces.
@@ -77,6 +83,37 @@ impl Default for Reflexes {
             gun_meters: 1_080.0,
             gun_radians: 0.0175,
             near_meters: 12_200.0,
+            steps_between_choices: STEPS_BETWEEN_CHOICES,
+            most_pitch: 1.0,
+            uses_decoys: true,
+        }
+    }
+}
+
+impl Reflexes {
+    /// The network is far better than the script of the easier levels, so it is dulled for
+    /// them until it wins about as often as that script against itself: it makes up its mind
+    /// late, pulls less hard, waits longer to launch and shoots as they do.
+    fn of(skill: Skill) -> Self {
+        match skill {
+            Skill::Rookie => Self {
+                steps_between_choices: 60,
+                most_pitch: 0.45,
+                seconds_between_launches: 30.0,
+                gun_meters: 600.0,
+                gun_radians: 0.05,
+                uses_decoys: false,
+                ..Self::default()
+            },
+            Skill::Veteran => Self {
+                steps_between_choices: 48,
+                most_pitch: 0.6,
+                seconds_between_launches: 20.0,
+                gun_meters: 800.0,
+                gun_radians: 0.03,
+                ..Self::default()
+            },
+            Skill::Ace | Skill::Ai => Self::default(),
         }
     }
 }
@@ -479,8 +516,11 @@ impl Bot {
     }
 
     /// Flies by this network from now on. Without one, `Skill::Ai` flies as an ace does.
+    /// Flies by a network. A rookie or a veteran does too, dulled to its level.
     pub fn with_network(mut self, network: Arc<Network>) -> Self {
-        self.mind = Some(Box::new(Mind::new(Some(network))));
+        let mut mind = Mind::new(Some(network));
+        mind.reflexes = Reflexes::of(self.skill);
+        self.mind = Some(Box::new(mind));
 
         self
     }
@@ -685,7 +725,7 @@ impl Bot {
             let told = self.tell(&mind, view, fight);
             let logits = network.forward(&told, &mut mind.memory);
             mind.choice = Choice::draw(&logits, &mut self.random);
-            mind.steps_to_choice = STEPS_BETWEEN_CHOICES;
+            mind.steps_to_choice = mind.reflexes.steps_between_choices;
             mind.is_fresh = true;
         }
 
@@ -701,7 +741,7 @@ impl Bot {
         // Kept off the ground and inside of the arena, whatever it chose
         let safe = super::safety(view, fight.battle());
         self.course = safe.unwrap_or_else(|| self.chosen_course(&mind, view));
-        self.traits.most_pitch = if safe.is_some() { 1.0 } else { PULLS[pull] };
+        self.traits.most_pitch = if safe.is_some() { 1.0 } else { PULLS[pull].min(mind.reflexes.most_pitch) };
         let (throttle, airbrake) = POWERS[power];
         self.in_move = (airbrake > 0.0 && safe.is_none()).then_some(Move::Brake);
         // Where there are only guns, it shoots with the same hands as the ace: whatever it
@@ -755,7 +795,7 @@ impl Bot {
         self.put_out_fires(view, fight);
 
         // Whatever it chose, none are let go while nothing comes: there are not so many
-        if threat(view).is_some() {
+        if mind.reflexes.uses_decoys && threat(view).is_some() {
             if decoys == 1 || decoys == 3 {
                 fight.release_decoy(self.side);
             }

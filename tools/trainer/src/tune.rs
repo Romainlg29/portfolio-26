@@ -59,6 +59,7 @@ fn reflexes(numbers: [f32; 5]) -> Reflexes {
         gun_meters: gun,
         gun_radians: beside,
         near_meters: near,
+        ..Reflexes::default()
     }
 }
 
