@@ -16,6 +16,8 @@ type Control = {
   commands: readonly Command[];
   /** Its name on the page of a headset's controllers */
   worn: WornName;
+  /** What a headset has instead of a button for it */
+  wornWords?: string;
   /** Which way that hand goes with it */
   motion?: string;
   /** What a thumb finds it by */
@@ -54,7 +56,43 @@ const controls = {
     motion: "back",
     touch: "throttle down",
   },
-  gun: { commands: ["fire"], worn: "Fire, launch", touch: "GUN" },
+  gun: { commands: ["fire"], worn: "Fire, launch", touch: "the gun's key" },
+  missile: {
+    commands: ["launch"],
+    worn: "Fire, launch",
+    touch: "the missile's key",
+  },
+  weapon: {
+    commands: ["switchWeapon"],
+    worn: "Gun, radar, heat",
+    touch: "Heat missile, behind the dots",
+  },
+  lock: {
+    commands: ["lock"],
+    worn: "Lock, or drop it",
+    touch: "the brackets",
+  },
+  look: {
+    commands: ["lookAtFoe"],
+    worn: "Lock, or drop it",
+    wornWords: "your head",
+    touch: "the eye",
+  },
+  flares: {
+    commands: ["releaseDecoy"],
+    worn: "Flares",
+    touch: "the flares' key",
+  },
+  chaff: {
+    commands: ["releaseChaff"],
+    worn: "Chaff",
+    touch: "the chaff's key",
+  },
+  limiter: {
+    commands: ["toggleLimiter"],
+    worn: "AoA limiter",
+    touch: "AoA limiter, behind the dots",
+  },
 } as const satisfies Readonly<Record<string, Control>>;
 
 export type ControlName = keyof typeof controls;
@@ -95,11 +133,11 @@ const nameWorn = (name: WornName): string => {
 
 /** What does it on a device: the visitor's own keys, where they changed them. */
 export const nameControl = (name: ControlName, device: Device): string => {
-  const { commands, worn, motion, touch }: Control = controls[name];
+  const { commands, worn, wornWords, motion, touch }: Control = controls[name];
 
   if (device === "touch") return touch;
   if (device === "headset") {
-    const press = nameWorn(worn);
+    const press = wornWords ?? nameWorn(worn);
 
     return motion === undefined ? press : `${press} ${motion}`;
   }

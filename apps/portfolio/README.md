@@ -920,14 +920,21 @@ README has the protocol.
 - Training is a whole fight in the page (`TrainingLine`): no server is needed. The playground
   is flown the same way, with a target that never shoots, or none (`crates/README.md`).
 - The school teaches by flights in the page. `deck/lessons.ts` has what the menu says of
-  each lesson, `school/syllabus.ts` how it is flown: goals, each of a few moves with
+  each lesson, `school/lessons` how it is flown: goals, each of a few moves with
   a judge (`judges.ts`) or a course of rings (`GateCourse`). `LessonRun` follows it and
   `paintLesson` shows it on the helmet's display, so a lesson is the same on a desk, a
   phone and in a headset. Sentences name a control as `{pull}`, and `controlNames.ts`
   puts in what it is on. A goal's points go by its time against `parSeconds`. The best of each
   lesson is kept in `dogfight-school` (`deck/useRecords.ts`), and a passed checkride opens
   the next chapter. `test/flySchool.ts` flies lessons with the real rules: a new one
-  needs a pupil there that passes it.
+  needs an instructor in `school/instructor` that passes it. The same one flies it for a
+  visitor who asks to be shown, as `PilotInput.copilot`, until they move the stick.
+- A `Ghost` flies along in a lesson: the visitor's own best, kept in `dogfight-ghost-…`, or the
+  instructor's, from `instructorTracks.json`. Each goal is a race from where it is
+  begun, so a track is kept as seen from its start. After a change to a lesson or to how a
+  jet flies, `pnpm ghosts` flies the instructor's anew.
+- Who flies against the visitor in a lesson is a drill of the range
+  (`crates/README.md`), and what the instructors fire there does no harm.
 - `Notices` subscribes the browser, which keeps it, and tells the server at each
   visit. `public/dogfight-notices.js` is the worker that shows a notice. An
   iPhone allows them only from its Home Screen, hence `dogfight.webmanifest`.

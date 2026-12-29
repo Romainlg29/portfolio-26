@@ -24,6 +24,7 @@ use serde::{Deserialize, Serialize};
 mod group;
 mod lock;
 mod range;
+pub use range::Entry;
 
 pub use group::{Entrant, Standing};
 pub use lock::{LaunchRefusal, LockBy, LockOn};
@@ -518,6 +519,7 @@ impl Fight {
         recorder.set_arms(&self.arms);
         recorder.set_sky(self.sky);
         recorder.set_wind(self.is_windy);
+        recorder.set_entry(self.range.as_ref().map_or_else(Entry::default, range::Range::entry));
         self.recorder = Some(recorder);
 
         self
@@ -1079,10 +1081,18 @@ impl Fight {
     fn hit(&mut self, on: Side, by: Side, weapon: Weapon, before: &Airframe, strike: Strike) {
         let Strike { place, hull_damage: damage } = strike;
         let internal_kilograms = self.battle.terms().fuel_kilograms;
+        let is_blunt = on == Side::One && self.range.as_ref().is_some_and(|range| range.entry().is_blunt());
         let combatant = &mut self.combatants[on as usize];
-        combatant.suffer(before, damage, &mut self.random);
-        combatant.shed(internal_kilograms);
-        combatant.hit_by = Some(by);
+
+        // The bang is all there is of it
+        if is_blunt {
+            combatant.jet.airframe = *before;
+        } else {
+            combatant.suffer(before, damage, &mut self.random);
+            combatant.shed(internal_kilograms);
+            combatant.hit_by = Some(by);
+        }
+
         self.tell_all(Event::Hit { on, weapon, damage, place });
     }
 

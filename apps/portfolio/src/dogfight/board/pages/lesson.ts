@@ -38,10 +38,11 @@ const flyKey = (
 /** On to the next one, if this one opens it, and the same again. */
 const nextKeys = (
   dogfight: Dogfight,
-  { lesson, isPassed }: LessonResult,
+  { lesson, isPassed, isAssisted }: LessonResult,
 ): readonly LiveKey[] => {
   const next = lessonAfter(lesson);
-  const hasNext = isPassed && next !== null && isOpen(chapterWith(next));
+  const hasNext =
+    isPassed && !isAssisted && next !== null && isOpen(chapterWith(next));
 
   return [
     ...(hasNext
@@ -55,7 +56,11 @@ const nextKeys = (
       : []),
     flyKey(dogfight, lesson, {
       id: "again",
-      name: isPassed ? "Fly it better" : "Try again",
+      name: isAssisted
+        ? "Fly it yourself"
+        : isPassed
+          ? "Fly it better"
+          : "Try again",
       isMain: !hasNext,
     }),
   ];
@@ -85,18 +90,22 @@ export const readLessonDebrief = (
 
   if (!result || flownLesson(useDogfight.getState()) === null) return null;
 
-  const { stars, isPassed, marks, promotion } = result;
+  const { stars, isPassed, isAssisted, marks, promotion } = result;
   const next = nextKeys(dogfight, result);
 
   return {
     title: `School: ${lessonOf(result.lesson).name}`,
-    hero: { picture: PICTURES[stars]!, text: PRAISES[stars]! },
+    hero: isAssisted
+      ? { picture: "school", text: "That is how" }
+      : { picture: PICTURES[stars]!, text: PRAISES[stars]! },
     alert: null,
     lines: [
       ...(promotion ? [`You are now ${promotion.name}!`] : []),
-      isPassed
-        ? `${stars} of ${MOST_STARS} stars. ${describePoints(result)}`
-        : describeEnd(),
+      isAssisted
+        ? "The instructor flew some of it, so it brings no stars. Now you."
+        : isPassed
+          ? `${stars} of ${MOST_STARS} stars. ${describePoints(result)}`
+          : describeEnd(),
       ...(marks.length > 0
         ? [`${marks.map((mark) => describeMark(mark)).join(". ")}.`]
         : []),

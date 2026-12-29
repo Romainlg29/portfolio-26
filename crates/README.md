@@ -431,6 +431,13 @@ Nobody shoots back. There is no clock, a target that is down is followed by the 
 4 s, and spent rounds, flares and missiles come back after 5 s. Only the ground, the edge
 of the arena and giving up end it. Running into a target does not.
 
+The page's school has more drills there (`Training::range` in `page`), whose targets come in
+by an `Entry`: head-on and then in a hard turn to the left (`Drone::rival`), on the pilot's
+tail with a gun or with heat missiles, from 24 km off without or with radar missiles, or
+head-on as an ace with only a gun. What is shot from behind or from afar there hits, but
+does no harm, and the one with radar missiles gives way to the next within 9 km. A
+recording keeps the entry, since the flight is flown again from it.
+
 ## Ranked
 
 Glicko-2 (`rating.rs`, tested by the example of its paper). The queue looks near a

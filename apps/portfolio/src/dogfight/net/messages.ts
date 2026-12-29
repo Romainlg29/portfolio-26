@@ -498,8 +498,22 @@ export type SeenJet = z.infer<typeof seenJet>;
 export type OtherJet = z.infer<typeof otherJet>;
 export type MissileKind = z.infer<typeof missileKind>;
 export type Skill = "rookie" | "veteran" | "ace" | "ai";
-/** What there is to do in the playground: nothing but flying, or a target. */
-export type Drill = "free" | "drones" | "bandit";
+/**
+ * What there is to do on a range. The playground has the first three: nothing but flying,
+ * or a target. The others are for the lessons, with somebody who comes head-on and turns,
+ * is on the pilot's tail, launches from there, comes from far off, launches from there, or
+ * fights by the gun alone.
+ */
+export type Drill =
+  | "free"
+  | "drones"
+  | "bandit"
+  | "rival"
+  | "chaser"
+  | "heat"
+  | "far"
+  | "radar"
+  | "duel";
 
 export type { Loadout, PilotMessage, RoomTerms } from "./pilotMessages";
 

@@ -347,6 +347,14 @@ impl TryFrom<LoadoutRequest> for Loadout {
 }
 
 impl Loadout {
+    /// The missiles of one kind out of the `air` load, or none at all.
+    pub fn only(kind: Option<MissileKind>) -> Self {
+        let mut loadout = Self::default();
+        loadout.stores.retain(|_, load| kind.is_some_and(|kind| load.store == kind.store()));
+
+        loadout
+    }
+
     /// What the jet it hangs on weighs and drags, but for its fuel, of which so much fits
     /// inside of it.
     pub fn burden(&self, internal_fuel_kilograms: f32) -> Burden {

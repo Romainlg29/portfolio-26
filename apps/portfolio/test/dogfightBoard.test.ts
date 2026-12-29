@@ -41,6 +41,7 @@ const dogfight = {
   goOn: vi.fn<() => void>(),
   combat: { downed: 2 },
   flights: { last: { key: "last" } },
+  school: { run: { id: "gates" }, instructor: { isFlying: false } },
 } as unknown as Dogfight;
 
 const read = (isCompact: boolean): Board =>
@@ -230,6 +231,8 @@ describe("the questions on the way to a fight", () => {
       const next = stepOn(id);
 
       if (next !== null) return wishesFrom(next);
+      // A chapter of the school that is not open yet
+      if (id.startsWith("locked-")) return [];
 
       return [
         id === "join" || id === "rooms" ? id : JSON.stringify(wishOn(id)),
@@ -240,11 +243,11 @@ describe("the questions on the way to a fight", () => {
   it("lead to every fight there is, and to each only once", () => {
     const wishes = wishesFrom("home");
 
-    // Two battles against five and three drills, each under four skies, two
-    // ranked ones, a friend's code, the rooms, and the five lessons that are
-    // open at first. The next of them has a key of its own as well
-    expect(new Set(wishes).size).toBe(61);
-    expect(wishes).toHaveLength(62);
+    // Two battles against five and three drills, each under four skies, two ranked
+    // ones, a friend's code, the rooms, and the five lessons that are open at first.
+    expect(new Set(wishes).size).toBe(65);
+    // The next lesson has a key of its own as well
+    expect(wishes).toHaveLength(67);
     expect(wishes).not.toContain("null");
   });
 
@@ -300,6 +303,22 @@ describe("the menu in a headset", () => {
     });
     openPage(page);
     expectToFit(readWorn(), WORN_ROOM);
+  });
+
+  it("has room for what helps in a lesson, too", () => {
+    useDogfight.setState({
+      stage: "fight",
+      mode: "training",
+      lastWish: { type: "lesson", lesson: "gates" },
+    });
+
+    const keys = readWorn().groups.flatMap((group) => group.keys);
+
+    expect(keys.map(({ id }) => id)).toEqual(
+      expect.arrayContaining(["show-me", "ghost"]),
+    );
+    expectToFit(readWorn(), WORN_ROOM);
+    expectToFitAnywhere();
   });
 
   it("leads out of it, and to all that the page has", () => {

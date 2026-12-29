@@ -99,7 +99,17 @@ const STILL_AIR = -1;
 const HEIGHT_STEP_METERS = 2;
 const SKILLS: readonly Skill[] = ["rookie", "veteran", "ace", "ai"];
 const BATTLES: readonly Battle[] = ["dogfight", "bvr"];
-const DRILLS: readonly Drill[] = ["free", "drones", "bandit"];
+const DRILLS: readonly Drill[] = [
+  "free",
+  "drones",
+  "bandit",
+  "rival",
+  "chaser",
+  "heat",
+  "far",
+  "radar",
+  "duel",
+];
 const MOST_SEEDS = 2 ** 32;
 
 const drawSeed = (): number => Math.floor(Math.random() * MOST_SEEDS);

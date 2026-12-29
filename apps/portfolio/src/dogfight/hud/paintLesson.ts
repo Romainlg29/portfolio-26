@@ -7,6 +7,8 @@ import {
   PRAISE_SECONDS,
 } from "../school/LessonRun";
 import type { Moment } from "../school/Moment";
+import type { Gap, Rival } from "../school/ghosts/Ghost";
+import type { School } from "../school/School";
 import { nameControls, readDevice } from "../school/controlNames";
 import { MOST_STARS } from "@/deck/lessons";
 import { tapeY } from "./layout";
@@ -26,10 +28,21 @@ const HOW_SIZE = 12;
 /** How long praise takes to come in. */
 const ARRIVES_SECONDS = 0.18;
 
+/** So near, the ghost is all round the pilot, or as good as beside them. */
+const NAMED_FROM_METERS = 60;
+const RIVALS: Readonly<Record<Rival, string>> = {
+  best: "YOUR BEST",
+  instructor: "THE INSTRUCTOR",
+};
+
+/** What the display reads of the school. */
+export type Taught = Pick<School, "run" | "moment" | "ghost" | "instructor">;
+
 const right = new Vector3();
 const over = new Vector3();
 const corner = new Vector3();
 const toGate = new Vector3();
+const toGhost = new Vector3();
 const spot: Spot = { x: 0, y: 0, isAhead: false };
 
 /** A ring round its place, square to the way through it. */
@@ -146,6 +159,9 @@ const breakWords = (words: string, letters: number): readonly string[] => {
   return lines;
 };
 
+/** While somebody else has the stick. */
+const SHOWS = "The instructor flies. To take over: {pull}.";
+
 const BAR = { width: 190, height: 5 } as const;
 
 /** How much of the move is done, and one mark for each goal over it. */
@@ -164,7 +180,11 @@ const paintProgress = (scope: Scope, run: LessonRun, y: number): void => {
  * What to do now, and how.
  * @returns Where the words end, in pixels from the top
  */
-const paintMove = (scope: Scope, run: LessonRun, moment: Moment): number => {
+const paintMove = (
+  scope: Scope,
+  run: LessonRun,
+  { moment, instructor }: Taught,
+): number => {
   const { goal, move, goals, marks, points, streak, lesson } = run;
   const { middleX, scale } = scope;
   const top = tapeY(scope) + 44 * scale;
@@ -193,6 +213,9 @@ const paintMove = (scope: Scope, run: LessonRun, moment: Moment): number => {
   const lines = [
     ...breakWords(nameControls(move.how, readDevice()), Math.min(letters, 64)),
     ...(lesson.reading ? [lesson.reading(moment)] : []),
+    ...(instructor.isFlying
+      ? breakWords(nameControls(SHOWS, readDevice()), letters)
+      : []),
   ];
 
   for (const [index, line] of lines.entries()) {
@@ -210,15 +233,66 @@ const paintMove = (scope: Scope, run: LessonRun, moment: Moment): number => {
   return end;
 };
 
+const describeGap = ({ rival, seconds }: Gap): string => {
+  const far = `${Math.abs(seconds).toFixed(1)} S`;
+
+  return `${far} ${seconds < 0 ? "FASTER" : "SLOWER"} THAN ${RIVALS[rival]}`;
+};
+
+/** Where the ghost goes next: the shape of the figure, ahead of the pilot. */
+const paintGhostWay = (scope: Scope, { ghost, moment }: Taught): void => {
+  const segments: Segment[] = [];
+
+  // A piece, and then none: it is no ring to fly through
+  for (let i = 0; i + 1 < ghost.way.length; i += 2) {
+    // Right beside the pilot it would lie across the cockpit
+    if (ghost.way[i]!.distanceTo(moment.position) < NAMED_FROM_METERS) continue;
+
+    const from = scope.spotOf(
+      toGhost.subVectors(ghost.way[i]!, moment.position),
+      spot,
+    );
+    const { x, y, isAhead } = from;
+
+    scope.spotOf(toGhost.subVectors(ghost.way[i + 1]!, moment.position), spot);
+    if (isAhead && spot.isAhead) segments.push([x, y, spot.x, spot.y]);
+  }
+
+  scope.strokes(segments, "dim", 1.6);
+};
+
+/** Shows where the ghost goes, and says whose it is right under it. */
+const paintGhost = (scope: Scope, taught: Taught): void => {
+  const { ghost, moment } = taught;
+
+  if (ghost.rival === null) return;
+
+  paintGhostWay(scope, taught);
+  if (ghost.meters < NAMED_FROM_METERS) return;
+
+  scope.spotOf(toGhost.subVectors(ghost.position, moment.position), spot);
+  if (!scope.isOnPicture(spot, 24)) return;
+
+  scope.text(
+    RIVALS[ghost.rival],
+    { x: spot.x, y: spot.y + 22 * scope.scale },
+    { size: 11, align: "center" },
+  );
+};
+
 const describeTimes = (times: number): string =>
   times > 1 ? `  x${times}` : "";
+
+type ShownPraise = Praise & {
+  secondsLeft: number;
+  gap: Gap | null;
+  isCalm: boolean;
+};
 
 /** A goal is flown: how well, and what for. */
 const paintPraise = (
   scope: Scope,
-  { grade, points, times }: Praise,
-  secondsLeft: number,
-  isCalm: boolean,
+  { grade, points, times, secondsLeft, gap, isCalm }: ShownPraise,
 ): void => {
   const { middleX, middleY, scale } = scope;
   const passed = PRAISE_SECONDS - secondsLeft;
@@ -240,6 +314,13 @@ const paintPraise = (
       { x: middleX, y: y + 28 * scale },
       { size: 16, align: "center" },
     );
+    if (gap) {
+      scope.text(
+        describeGap(gap),
+        { x: middleX, y: y + 48 * scale },
+        { size: 12, align: "center" },
+      );
+    }
   });
 };
 
@@ -289,20 +370,27 @@ const paintStar = (
 /** What a lesson adds to the display: rings, what to do, and how it goes. */
 export const paintLesson = (
   scope: Scope,
-  run: LessonRun,
-  moment: Moment,
+  taught: Taught,
   isCalm: boolean,
 ): void => {
-  const { course } = run;
+  const { run, moment, ghost } = taught;
 
-  if (run.praise) paintPraise(scope, run.praise, run.praiseSeconds, isCalm);
+  if (!run) return;
+
+  const { course, praise, praiseSeconds: secondsLeft } = run;
+
+  if (praise) {
+    paintPraise(scope, { ...praise, secondsLeft, gap: ghost.gap, isCalm });
+  }
   if (run.isPassed) {
     paintPassed(scope, run, isCalm);
 
     return;
   }
 
-  const wordsEnd = paintMove(scope, run, moment);
+  const wordsEnd = paintMove(scope, run, taught);
+
+  paintGhost(scope, taught);
 
   if (course) {
     paintGates(scope, { course, moment, wordsEnd, isNamed: !run.praise });

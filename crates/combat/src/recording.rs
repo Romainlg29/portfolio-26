@@ -9,7 +9,7 @@
 use crate::airframe::{PARTS, SYSTEMS};
 use crate::arms::Arms;
 use crate::battle::Battle;
-use crate::fight::{Combatant, Ending, Entrant, Event, Fight, MOST_JETS, Outcome, Side};
+use crate::fight::{Combatant, Ending, Entrant, Entry, Event, Fight, MOST_JETS, Outcome, Side};
 use crate::jet::{Controls, Surfaces};
 use crate::loadout::{Hardpoint, Load, Loadout, MissileKind};
 use crate::missile::Missile;
@@ -64,6 +64,9 @@ pub struct Header {
     pub is_fire_held: bool,
     /// None for a fight between two, else whether a range had targets
     pub range_has_targets: Option<bool>,
+    /// How they came in
+    #[serde(default, skip_serializing_if = "Entry::is_ahead")]
+    pub range_entry: Entry,
     pub steps: u32,
     pub frames: u32,
     /// None while nobody has won, for a draw, and where the pilot left a range
@@ -270,6 +273,7 @@ impl Recorder {
                 arms: Arms::default(),
                 is_fire_held,
                 range_has_targets,
+                range_entry: Entry::default(),
                 steps: 0,
                 frames: 0,
                 winner: None,
@@ -290,6 +294,10 @@ impl Recorder {
 
     pub fn set_sky(&mut self, sky: Sky) {
         self.header.sky = sky;
+    }
+
+    pub fn set_entry(&mut self, entry: Entry) {
+        self.header.range_entry = entry;
     }
 
     pub fn set_wind(&mut self, is_windy: bool) {
@@ -488,6 +496,7 @@ impl Recording {
             arms,
             is_fire_held,
             range_has_targets,
+            range_entry,
             steps,
             ..
         } = self.header.clone();
@@ -495,7 +504,7 @@ impl Recording {
             let [one, two] = loadouts.try_into().ok()?;
 
             match range_has_targets {
-                Some(has_targets) => Fight::range(one, has_targets, seed),
+                Some(has_targets) => Fight::range(one, has_targets, seed).with_entry(range_entry),
                 None => Fight::of(battle, [one, two], seed),
             }
         } else {

@@ -3,7 +3,8 @@ import { GateCourse } from "./GateCourse";
 import type { Judge } from "./judges";
 import type { Moment } from "./Moment";
 import { type Grade, gradeOf, pointsOf, starsFor, timesOf } from "./scoring";
-import { type FlownLesson, type Goal, type Move, syllabus } from "./syllabus";
+import type { FlownLesson, Goal, Move } from "./flownLesson";
+import { syllabus } from "./syllabus";
 
 /** How long the praise for a goal stays before the eyes. */
 export const PRAISE_SECONDS = 2.2;
@@ -11,7 +12,12 @@ export const PRAISE_SECONDS = 2.2;
 export const LANDING_SECONDS = 3.4;
 
 /** How a goal went. */
-export type Mark = { title: string; grade: Grade; points: number };
+export type Mark = {
+  title: string;
+  grade: Grade;
+  points: number;
+  seconds: number;
+};
 
 export type Praise = Mark & { times: number };
 
@@ -29,6 +35,8 @@ export class LessonRun {
   readonly lesson: FlownLesson;
   readonly marks: Mark[] = [];
   points = 0;
+  /** Whether the instructor has flown some of it, which then counts for nothing */
+  isAssisted = false;
   /** How many goals in a row were perfect */
   streak = 0;
   /** Into the goal that is on */
@@ -148,6 +156,7 @@ export class LessonRun {
       title,
       grade,
       points: pointsOf(this.seconds, parSeconds, this.streak),
+      seconds: this.seconds,
     };
 
     this.points += mark.points;
