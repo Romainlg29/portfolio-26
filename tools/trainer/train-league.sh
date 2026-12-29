@@ -4,6 +4,7 @@
 #
 #   sh train-league.sh              # both, a night's worth
 #   MAIN=50000000 sh train-league.sh dogfight
+#   GPU=metal sh train-league.sh    # learns on a Mac's graphics card, about twice as fast
 #
 # What comes out is in runs/league/<mode>/best.bin. The game's own models are not touched.
 set -eu
@@ -11,7 +12,13 @@ cd "$(dirname "$0")"
 
 HUNT=${HUNT:-20000000}
 MAIN=${MAIN:-150000000}
-trainer() { cargo run --release -q -- "$@"; }
+
+# Metal alone is slower than the processor: fusion joins its many small operations
+if [ "${GPU:-}" = metal ]; then
+  trainer() { cargo run --release -q --features gpu,burn/metal,burn/fusion,burn/autotune -- "$@" --gpu; }
+else
+  trainer() { cargo run --release -q -- "$@"; }
+fi
 
 mode() {
   name=$1
