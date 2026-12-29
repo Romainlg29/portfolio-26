@@ -1,6 +1,6 @@
 //! How well a model does against the scripted bots, from either side.
 use combat::battle::Battle;
-use combat::bot::{Bot, Habits, Network, Skill};
+use combat::bot::{Bot, Habits, Network, Reflexes, Skill};
 use combat::fight::{Entrant, Fight, Side};
 use combat::loadout::Loadout;
 use std::sync::Arc;
@@ -28,7 +28,14 @@ impl Score {
 }
 
 /// One fight. The same number gives the same fight.
-fn fight(network: &Arc<Network>, skill: Skill, battle: Battle, habits: Option<Habits>, number: u64) -> Score {
+fn fight(
+    network: &Arc<Network>,
+    skill: Skill,
+    battle: Battle,
+    habits: Option<Habits>,
+    reflexes: Option<Reflexes>,
+    number: u64,
+) -> Score {
     let own = if number.is_multiple_of(2) { Side::One } else { Side::Two };
     // Apart from any seed that training draws
     let seed = 0x5EED_0000_0000 + number / 2;
@@ -37,6 +44,10 @@ fn fight(network: &Arc<Network>, skill: Skill, battle: Battle, habits: Option<Ha
 
     if let Some(habits) = habits {
         pilot = pilot.with_habits(habits);
+    }
+
+    if let Some(reflexes) = reflexes {
+        pilot = pilot.with_reflexes(reflexes);
     }
 
     let mut other = Bot::new(own.other(), skill, seed * 2 + 1);
@@ -83,7 +94,29 @@ fn across(fights: usize, threads: usize, one: impl Fn(u64) -> Score + Sync) -> S
 }
 
 pub fn score(network: &Arc<Network>, skill: Skill, battle: Battle, fights: usize, threads: usize) -> Score {
-    across(fights, threads, |number| fight(network, skill, battle, None, number))
+    across(fights, threads, |number| fight(network, skill, battle, None, None, number))
+}
+
+/// With these reflexes, in the fights from `first` on: against the ace, a duel in either
+/// battle, or one of the fights of many.
+pub fn score_with_reflexes(
+    network: &Arc<Network>,
+    reflexes: Reflexes,
+    kind: Kind,
+    first: u64,
+    fights: usize,
+    threads: usize,
+) -> Score {
+    across(fights, threads, |number| match kind {
+        Kind::Duel(battle) => fight(network, Skill::Ace, battle, None, Some(reflexes), first + number),
+        Kind::Group(teams, pilots) => group(network, teams, pilots, reflexes, first + number),
+    })
+}
+
+#[derive(Clone, Copy)]
+pub enum Kind {
+    Duel(Battle),
+    Group(&'static [usize], usize),
 }
 
 /// Beyond visual range, flying beyond sight by these habits, in the fights from `first` on.
@@ -95,12 +128,12 @@ pub fn score_with_habits(
     fights: usize,
     threads: usize,
 ) -> Score {
-    across(fights, threads, |number| fight(network, skill, Battle::Bvr, Some(habits), first + number))
+    across(fights, threads, |number| fight(network, skill, Battle::Bvr, Some(habits), None, first + number))
 }
 
 /// A fight of many, with the model in the first team and aces in the others, or all of the
 /// first team the model's. The same number gives the same fight.
-fn group(network: &Arc<Network>, teams: &[usize], pilots: usize, number: u64) -> Score {
+fn group(network: &Arc<Network>, teams: &[usize], pilots: usize, reflexes: Reflexes, number: u64) -> Score {
     let seed = 0x6EED_0000_0000 + number;
     let entrants = teams.iter().map(|team| Entrant { loadout: Loadout::default(), team: *team });
     let mut fight = Fight::among(Battle::Dogfight, entrants.collect(), seed).expect("teams").in_wind();
@@ -109,7 +142,9 @@ fn group(network: &Arc<Network>, teams: &[usize], pilots: usize, number: u64) ->
         .zip(0..)
         .map(|(side, place)| {
             if place < pilots {
-                Bot::new(side, Skill::Ai, seed * 8 + place as u64).with_network(network.clone())
+                let bot = Bot::new(side, Skill::Ai, seed * 8 + place as u64).with_network(network.clone());
+
+                bot.with_reflexes(reflexes)
             } else {
                 Bot::new(side, Skill::Ace, seed * 8 + place as u64)
             }
@@ -151,7 +186,7 @@ pub fn group_score(
     fights: usize,
     threads: usize,
 ) -> Score {
-    across(fights, threads, |number| group(network, teams, pilots, number))
+    across(fights, threads, |number| group(network, teams, pilots, Reflexes::default(), number))
 }
 
 pub fn report(network: &Network, fights: usize, threads: usize) {

@@ -15,7 +15,8 @@ const HELP: &str =
               [--threads N] [--gpu] [--resume] [--patience 10]
               [--from FILE] [--league DIR] [--against FILE] [--rate 0.0007]
 trainer eval FILE [--fights 200] [--threads N]
-trainer tune FILE [--rounds 15] [--threads N]";
+trainer tune FILE [--rounds 15] [--threads N]
+trainer tune-reflexes FILE [--rounds 12] [--threads N]";
 
 /// Where the game takes its model from.
 const MODEL: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/combat/models/pilot.bin");
@@ -93,6 +94,13 @@ fn run() -> Result<(), String> {
             let fights = words.number("--fights", 200)?;
             let path = words.0.get(1).map_or_else(|| MODEL.into(), PathBuf::from);
             eval::report(&read(&path)?, fights, threads);
+
+            Ok(())
+        }
+        Some("tune-reflexes") => {
+            let rounds = words.number("--rounds", 12)?;
+            let path = words.0.get(1).map_or_else(|| MODEL.into(), PathBuf::from);
+            tune::tune_reflexes(&read(&path)?, rounds, threads);
 
             Ok(())
         }
