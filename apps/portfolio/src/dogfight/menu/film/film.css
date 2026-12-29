@@ -3,6 +3,11 @@
 .film-stage {
   --edge: 20px;
   --film-plate: rgb(5 6 7 / 72%);
+  /* Glass as in a flight: without a blur, over a picture that never rests */
+  --film-glass: rgb(40 45 51 / 80%);
+  --film-rim:
+    inset 0 0 0 1px rgb(255 255 255 / 16%),
+    inset 0 1px 0 rgb(255 255 255 / 22%), 0 6px 24px rgb(0 0 0 / 22%);
   --hair: rgb(241 243 245 / 16%);
 }
 
@@ -115,6 +120,7 @@
   z-index: 2;
   inset: 0;
   color: var(--body);
+  font-family: var(--glass-words);
   font-size: 14px;
   line-height: 1.4;
   pointer-events: none;
@@ -156,10 +162,7 @@
 .film-icon {
   display: block;
   flex: none;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 1.5;
-  stroke-linejoin: round;
+  fill: currentcolor;
 }
 
 .film-key {
@@ -167,19 +170,25 @@
   gap: 8px;
   align-items: center;
   justify-content: center;
-  min-width: 40px;
-  height: 40px;
-  padding: 0 10px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 12px;
   border: 0;
   border-radius: 999px;
-  color: var(--body);
+  color: var(--bright);
   background: none;
+  font-weight: 510;
   white-space: nowrap;
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: scale 0.18s ease-out;
+}
+
+.film-key:active {
+  scale: 0.93;
 }
 
 .film-key:hover {
-  color: var(--bright);
   background: var(--hair);
 }
 
@@ -188,9 +197,15 @@
   background: var(--bright);
 }
 
+.film-key[data-main] .film-icon {
+  width: 24px;
+  height: 24px;
+}
+
 .film-key[data-main] {
-  width: 52px;
-  height: 44px;
+  flex: none;
+  width: 56px;
+  height: 56px;
   color: #050607;
   background: var(--bright);
 }
@@ -206,8 +221,8 @@
   align-items: center;
   padding: max(12px, env(safe-area-inset-top))
     max(var(--edge), env(safe-area-inset-right)) 28px
-    max(calc(var(--edge) - 10px), env(safe-area-inset-left));
-  background: linear-gradient(rgb(5 6 7 / 62%), transparent);
+    max(var(--edge), env(safe-area-inset-left));
+  background: linear-gradient(rgb(5 6 7 / 46%), transparent);
 }
 
 .film-head h1 {
@@ -216,37 +231,48 @@
   min-width: 0;
   margin: 0;
   color: var(--bright);
-  font-size: 16px;
-  font-weight: 400;
+  font-size: 17px;
+  font-weight: 600;
   text-overflow: ellipsis;
+  text-shadow: 0 1px 6px rgb(0 0 0 / 55%);
   white-space: nowrap;
 }
 
 .film-head > div {
   display: flex;
-  gap: 2px;
+  gap: 8px;
 }
 
 .film-head .film-key {
-  color: var(--bright);
+  background: var(--film-glass);
+  box-shadow: var(--film-rim);
+}
+
+@media (hover: hover) {
+  .film-head .film-key:hover {
+    background: rgb(72 80 89 / 88%);
+  }
 }
 
 .film-head .film-key[aria-pressed="true"] {
   color: #050607;
+  background: var(--bright);
 }
 
 /* Who can be followed, and how the one that is flies */
 .film-jets {
   position: absolute;
-  top: calc(max(12px, env(safe-area-inset-top)) + 56px);
+  top: calc(max(12px, env(safe-area-inset-top)) + 60px);
   left: max(var(--edge), env(safe-area-inset-left));
   width: 196px;
   /* As far as to the controls under it, which have the graph's name on top */
-  max-height: calc(100% - var(--dock, 160px) - 84px);
+  max-height: calc(100% - var(--dock, 200px) - 80px);
   margin: 0;
   padding: 0;
   overflow: hidden auto;
-  border-radius: 20px;
+  border-radius: 22px;
+  background: var(--film-glass);
+  box-shadow: var(--film-rim);
   list-style: none;
   scrollbar-width: none;
   overscroll-behavior: contain;
@@ -286,6 +312,7 @@
 
 .film-jets [aria-pressed="true"] {
   color: var(--bright);
+  font-weight: 600;
 }
 
 .film-jets [aria-pressed="true"]::before {
@@ -295,7 +322,7 @@
 .film-jets b {
   overflow: hidden;
   flex: 1;
-  font-weight: 400;
+  font-weight: inherit;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -336,6 +363,7 @@
 .film-jets dd {
   margin: 0;
   color: var(--bright);
+  font-weight: 510;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -343,13 +371,14 @@
 /* From above, north up */
 .film-map {
   position: absolute;
-  top: calc(max(12px, env(safe-area-inset-top)) + 56px);
+  top: calc(max(12px, env(safe-area-inset-top)) + 60px);
   right: max(var(--edge), env(safe-area-inset-right));
   width: 196px;
   height: 196px;
   padding: 0;
   overflow: hidden;
-  border-radius: 20px;
+  border-radius: 22px;
+  box-shadow: var(--film-rim);
 }
 
 .film-map canvas {
@@ -386,46 +415,78 @@
   }
 }
 
-/* The bar and the keys, under the picture */
+/* The bar and the keys, on a card over the foot of the picture */
 .film-dock {
   position: absolute;
   z-index: 0;
   right: 0;
   bottom: 0;
   left: 0;
-  padding: 28px max(var(--edge), env(safe-area-inset-right))
-    max(12px, env(safe-area-inset-bottom))
+  padding: 0 max(var(--edge), env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom))
     max(var(--edge), env(safe-area-inset-left));
-  background: linear-gradient(transparent, rgb(5 6 7 / 78%) 44px);
+}
+
+.film-card {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 12px 18px 14px;
+  border-radius: 30px;
+  background: var(--film-glass);
+  box-shadow: var(--film-rim);
 }
 
 .film-timeline {
   position: relative;
 }
 
+.film-timeline-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+}
+
+/* Pressed over more than is seen of it */
 .film-graph-key {
-  position: absolute;
-  z-index: 4;
-  top: -22px;
-  left: 0;
-  padding: 0;
+  position: relative;
+  height: 26px;
+  padding: 0 11px;
   border: 0;
-  color: var(--body);
-  background: none;
+  border-radius: 999px;
+  color: var(--bright);
+  background: rgb(255 255 255 / 12%);
   font-size: 12px !important;
-  line-height: 20px;
-  text-shadow: 0 0 4px #000;
+  font-weight: 510 !important;
+  line-height: 26px;
+}
+
+.film-graph-key::after {
+  content: "";
+  position: absolute;
+  inset: -9px -8px;
 }
 
 .film-graph-key:hover {
-  color: var(--bright);
-  text-decoration: underline;
+  background: rgb(255 255 255 / 20%);
 }
 
 .film-track {
   position: relative;
   height: 66px;
-  border-bottom: 3px solid var(--hair);
+}
+
+/* The bar itself */
+.film-track::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -4px;
+  left: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 22%);
+  pointer-events: none;
 }
 
 .film-graph,
@@ -507,10 +568,10 @@
 .film-playhead::before {
   content: "";
   position: absolute;
-  bottom: -4px;
+  bottom: -6px;
   left: 50%;
-  width: 11px;
-  height: 11px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   background: inherit;
   translate: -50% 0;
@@ -622,15 +683,16 @@
 
 .film-controls {
   display: flex;
-  gap: 8px 24px;
+  gap: 10px 24px;
   align-items: center;
   justify-content: space-between;
-  margin-top: 12px;
+  margin-top: 16px;
 }
 
 .film-transport,
 .film-transport > div {
   display: flex;
+  gap: 2px;
   flex: none;
   align-items: center;
 }
@@ -641,13 +703,18 @@
 
 .film-clock {
   margin: 0;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .film-clock b {
   color: var(--bright);
-  font-weight: 400;
+  font-weight: 600;
+}
+
+.film-transport > .film-speed-one {
+  display: none;
 }
 
 .film-speed .film-key {
@@ -660,9 +727,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* On a narrow screen they go by under the finger */
+/* On a narrow screen they go by under the finger, and fade out where there are more */
 .film-cameras {
   display: flex;
+  gap: 6px;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -676,19 +744,34 @@
   flex: none;
 }
 
+.film-cameras .film-key {
+  height: 38px;
+  padding: 0 14px;
+}
+
+.film-cameras .film-key:not([aria-pressed="true"]) {
+  background: rgb(255 255 255 / 10%);
+}
+
 /* What the director has chosen */
 .film-cameras [data-on]::after {
   content: "";
   position: absolute;
-  right: 10px;
-  bottom: 4px;
-  left: 10px;
+  right: 16px;
+  bottom: 5px;
+  left: 16px;
   height: 2px;
+  border-radius: 1px;
   background: var(--bright);
   pointer-events: none;
 }
 
-/* What is open over the picture, on a sheet */
+/* What is open over the picture, on a sheet: what it lies on makes way */
+.film:has(~ .film-sheet[open]) > :is(.film-dock, .film-jets) {
+  visibility: hidden;
+  opacity: 0;
+}
+
 .film-sheet .lg-sheet-body h2 {
   margin: 16px 0 6px;
   color: var(--bright);
@@ -707,7 +790,7 @@
 }
 
 .film-sheet .film-key:not([aria-pressed="true"]) {
-  color: var(--bright);
+  background: rgb(255 255 255 / 10%);
 }
 
 .film-sheet .film-key {
@@ -716,22 +799,61 @@
   border-radius: 999px;
   font: inherit;
   font-size: 15px;
-  box-shadow: inset 0 0 0 1px var(--hair);
 }
 
 .film-switch {
   display: flex;
+  flex-direction: row-reverse;
   align-items: center;
-  min-height: 44px;
+  justify-content: space-between;
+  min-height: 46px;
   color: var(--bright);
   cursor: pointer;
 }
 
+.film-switch + .film-switch {
+  border-top: 1px solid rgb(255 255 255 / 10%);
+}
+
+/* A box to the browser and to who hears it, a switch to the eye */
 .film-switch input {
-  width: 18px;
-  height: 18px;
-  margin: 0 12px 0 0;
-  accent-color: var(--bright);
+  position: relative;
+  flex: none;
+  width: 50px;
+  height: 30px;
+  margin: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 20%);
+  appearance: none;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.film-switch input::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 35%);
+  transition: translate 0.25s cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+
+.film-switch input:checked {
+  background: #30b455;
+}
+
+.film-switch input:checked::before {
+  translate: 20px 0;
+}
+
+@media (forced-colors: active) {
+  .film-switch input {
+    appearance: auto;
+  }
 }
 
 .film-lens {
@@ -817,6 +939,18 @@
   .film-transport {
     justify-content: space-between;
   }
+
+  .film-cameras {
+    /* As far as the card's own edge */
+    margin: 0 -18px;
+    padding: 0 18px;
+    mask: linear-gradient(
+      90deg,
+      transparent,
+      #000 20px calc(100% - 28px),
+      transparent
+    );
+  }
 }
 
 /* A phone, held upright or on its side */
@@ -834,7 +968,7 @@
   .film-jets {
     width: 148px;
     /* Of many the rest is a scroll away, for the jet to be seen beside them */
-    max-height: min(264px, 100% - var(--dock, 160px) - 84px);
+    max-height: min(264px, 100% - var(--dock, 200px) - 80px);
     font-size: 13px;
   }
 
@@ -851,25 +985,65 @@
   .film-caption {
     top: auto;
     right: var(--edge);
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 206px);
+    bottom: calc(var(--dock, 250px) + 12px);
     left: var(--edge);
   }
 
-  /* Beside the graph's name, for the keys to have the row */
-  .film-clock {
-    position: absolute;
-    top: 6px;
-    right: max(var(--edge), env(safe-area-inset-right));
-    text-shadow: 0 0 4px #000;
+  .film-card {
+    padding: 10px 14px 12px;
+    border-radius: 28px;
   }
 
-  .film-transport {
+  .film-cameras {
+    margin: 0 -14px;
+    padding: 0 14px;
+  }
+
+  /* The play key is in the middle, with one key at each end */
+  .film-transport > .film-speed {
+    display: none;
+  }
+
+  .film-transport > .film-speed-one {
+    display: flex;
+  }
+
+  .film-play {
+    flex: 0 1 auto !important;
+    gap: 0 !important;
+    width: 244px;
+    min-width: 0;
+  }
+
+  .film-play .film-key:not([data-main]) {
+    flex: 1 1 0;
+    min-width: 24px;
+    padding: 0;
+  }
+
+  .film-speed-one .film-key {
+    width: 44px;
+    padding: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .film-transport > .film-key {
+    width: 44px;
+    padding: 0;
+  }
+
+  .film-head h1 {
+    font-size: 15px;
+  }
+
+  .film-head > div {
     gap: 6px;
   }
 
-  .film-transport .film-key {
-    min-width: 36px;
-    padding: 0 6px;
+  .film-head .film-key {
+    min-width: 42px;
+    height: 42px;
+    padding: 0;
   }
 }
 
@@ -878,11 +1052,12 @@
   .film-controls {
     flex-direction: row;
     align-items: center;
-    margin-top: 6px;
+    gap: 16px;
+    margin-top: 10px;
   }
 
   .film-track {
-    height: 40px;
+    height: 36px;
   }
 
   .film-graph {
@@ -890,14 +1065,50 @@
     height: 16px;
   }
 
-  .film-clock {
-    position: static;
+  .film-card {
+    padding: 6px 16px 8px;
+    border-radius: 26px;
+  }
+
+  .film-timeline-head {
+    height: 22px;
+  }
+
+  .film-graph-key {
+    height: 20px;
+    line-height: 20px;
+  }
+
+  .film-key[data-main] {
+    width: 48px;
+    height: 44px;
+  }
+
+  .film-jets button {
+    height: 40px;
+  }
+
+  .film-cameras {
+    margin: 0;
+    padding: 0 20px;
   }
 
   .film-caption {
-    top: calc(max(12px, env(safe-area-inset-top)) + 52px);
+    top: calc(max(12px, env(safe-area-inset-top)) + 54px);
     bottom: auto;
     right: 180px;
     left: 180px;
+  }
+}
+
+@media (max-width: 360px) {
+  .film-transport {
+    gap: 2px;
+  }
+
+  .film-speed-one .film-key,
+  .film-transport > .film-key {
+    min-width: 40px;
+    width: 40px;
   }
 }

@@ -6,6 +6,7 @@ import { Rules } from "@/dogfight/flight/Rules";
 import {
   goToMoment,
   markSection,
+  nextSpeed,
   toggleSection,
 } from "@/dogfight/menu/film/moments";
 import { graphOf } from "@/dogfight/menu/film/graphOf";
@@ -141,6 +142,17 @@ describe("going about in a replay", () => {
     expect(film.seconds).toBeGreaterThan(0);
     for (let i = 0; i < 50; i += 1) goToMoment(film, -1);
     expect(film.seconds).toBe(0);
+  });
+
+  it("goes through every speed by one key, the slow ones first", () => {
+    const { film } = open();
+    const speeds = Array.from({ length: 7 }, () => {
+      nextSpeed(film);
+
+      return useFlightReplay.getState().speed;
+    });
+
+    expect(speeds).toEqual([0.5, 0.25, 0.1, 2, 4, 8, 1]);
   });
 });
 

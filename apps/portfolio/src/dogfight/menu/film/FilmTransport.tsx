@@ -1,10 +1,9 @@
 import { type FC, useCallback, useEffect, useRef } from "react";
 import type { FlightReplay } from "../../replay/FlightReplay";
 import { useFlightReplay } from "../../replay/useFlightReplay";
-import { describeLength } from "../flightWords";
 import { FilmIcon } from "./FilmIcon";
 import { FilmKey } from "./FilmKey";
-import { changeSpeed, goToMoment, toggleSection } from "./moments";
+import { changeSpeed, goToMoment, nextSpeed, toggleSection } from "./moments";
 
 type FilmProps = { film: FlightReplay };
 
@@ -52,13 +51,21 @@ const SpeedKeys: FC<FilmProps> = ({ film }) => {
   );
 };
 
-const Clock: FC<FilmProps> = ({ film }) => {
-  const seconds = useFlightReplay((state) => state.seconds);
+/** All speeds behind one key, where there is no room for three. */
+const SpeedKey: FC<FilmProps> = ({ film }) => {
+  const speed = useFlightReplay((state) => state.speed);
+  const change = useCallback(() => nextSpeed(film), [film]);
 
   return (
-    <p className="film-clock">
-      <b>{describeLength(seconds)}</b> / {describeLength(film.endSeconds)}
-    </p>
+    <div className="film-speed-one">
+      <FilmKey
+        title={`Speed: ${speed}x. Change it`}
+        isChosen={speed !== 1}
+        onPress={change}
+      >
+        {speed}x
+      </FilmKey>
+    </div>
   );
 };
 
@@ -73,7 +80,8 @@ export const FilmTransport: FC<FilmProps> = ({ film }) => {
 
   return (
     <div className="film-transport">
-      <div role="group" aria-label="Play">
+      <SpeedKey film={film} />
+      <div role="group" aria-label="Play" className="film-play">
         <FilmKey
           icon="previous"
           title="Previous event"
@@ -100,7 +108,6 @@ export const FilmTransport: FC<FilmProps> = ({ film }) => {
           onPress={goOn}
         />
       </div>
-      <Clock film={film} />
       <SpeedKeys film={film} />
       <FilmKey
         icon="loop"

@@ -74,10 +74,12 @@ export const FilmPlayer: FC<PlayerProps> = ({ film, clips, flight }) => {
         {hasMap && <FilmMapCard film={film} flight={flight} />}
         <FilmCaption flight={flight} />
         <section ref={dock} className="film-dock" aria-label="Controls">
-          <FilmTimeline film={film} flight={flight} />
-          <div className="film-controls">
-            <FilmTransport film={film} />
-            <FilmCameras film={film} />
+          <div className="film-card">
+            <FilmTimeline film={film} flight={flight} />
+            <div className="film-controls">
+              <FilmTransport film={film} />
+              <FilmCameras film={film} />
+            </div>
           </div>
         </section>
       </main>

@@ -1008,6 +1008,9 @@ README has the protocol.
   camera stands (`FlightReplay.show`), and writes the names (`FilmLabels`), the numbers
   (`FilmNumbers`), the map (`FilmMap`) and the head of the timeline itself. The store of
   the replay has only what changes by a press, and the seconds eight times a second.
+- Its controls are glass without a blur, as the keys of a flight: a round each along the
+  top, and one card at the foot. On a phone all speeds are behind one key, which goes
+  from full speed down to the slowest and then to the fast ones.
 - A replay plays from a tenth to eight times as fast, steps by one recorded frame, and shows
   a marked part over and over. At its own speed it slows down round a loss (`slowMotion`,
   as a clip does), among many only round the one that the camera is on. What the visitor likes to see is kept in their browser (`useFilmOptions`).
