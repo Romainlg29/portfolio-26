@@ -12,7 +12,8 @@ import { paintOthers } from "./paintOthers";
 import { paintPipper } from "./paintPipper";
 import { paintZone, signed, ZONE_PIXELS } from "./paintZone";
 import type { Situation, Target, Warning } from "./readSituation";
-import type { Ink, Scope, Spot } from "./Scope";
+import type { Ink } from "./inks";
+import type { Scope, Spot } from "./Scope";
 
 const NAUTICAL_MILES = 1 / 1852;
 const KNOTS = 1.943_84;

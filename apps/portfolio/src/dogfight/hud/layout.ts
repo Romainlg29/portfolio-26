@@ -25,7 +25,7 @@ export const tapeY = ({ scale, isOverThumbs }: Scope): number =>
   (isOverThumbs ? 112 : 62) * scale;
 
 /** What each takes up at most, from its home and at a scale of 1. */
-const EXTENTS: Readonly<Record<Item, Box>> = {
+export const EXTENTS: Readonly<Record<Item, Box>> = {
   speed: { left: -12, right: 90, top: -30, bottom: 125 },
   altitude: { left: -72, right: 12, top: -30, bottom: 14 },
   heading: { left: -190, right: 165, top: -32, bottom: 40 },

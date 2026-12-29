@@ -14,7 +14,8 @@ import { formatSeconds } from "../school/formatSeconds";
 import { MOST_STARS } from "@/deck/lessons";
 import { breakWords, lettersAcross } from "./breakWords";
 import { tapeY } from "./layout";
-import type { Ink, Scope, Segment, Spot } from "./Scope";
+import type { Ink } from "./inks";
+import type { Scope, Segment, Spot } from "./Scope";
 
 const UP = new Vector3(0, 1, 0);
 const CORNERS = 28;

@@ -6,6 +6,7 @@ import {
 } from "../../combat/useDogfight";
 import { canBeShown, isLesson } from "@/deck/lessons";
 import type { HelmetSetting } from "@/jet/cockpit/seat";
+import { startArranging } from "../../hud/arrange/useArranging";
 import { toggleHelmet, useHelmet } from "../../hud/useHelmet";
 import type { Dogfight } from "../../combat/Dogfight";
 import { type GhostChoice, nextGhost, useAids } from "../../school/useAids";
@@ -32,6 +33,20 @@ const helmetKeys = (): readonly LiveKey[] => {
     helmetKey("helmetMarks", "Symbology", isMarking),
   ];
 };
+
+/** Its own hands are what a headset is laid out by: that is one press away. */
+const arrangeKeys = (isWatching: boolean): readonly LiveKey[] =>
+  isWatching
+    ? []
+    : [
+        {
+          id: "arrange-helmet",
+          name: "Arrange",
+          value: "HUD, screens",
+          spoken: "Arrange the helmet's display and the screens",
+          press: startArranging,
+        },
+      ];
 
 const GHOST_NAMES: Readonly<Record<GhostChoice, string>> = {
   best: "Your best",
@@ -123,7 +138,11 @@ export const readPause: ReadPage = ({ dogfight, isCompact, isWorn }) => {
         columns: 2,
         keys: isRaced ? schoolKeys(dogfight) : [],
       },
-      { label: "Helmet", columns: 4, keys: isWorn ? helmetKeys() : [] },
+      {
+        label: "Helmet",
+        columns: 5,
+        keys: isWorn ? [...helmetKeys(), ...arrangeKeys(isWatching)] : [],
+      },
     ],
   };
 };

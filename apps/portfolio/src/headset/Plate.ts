@@ -5,7 +5,7 @@ import {
   PlaneGeometry,
   SRGBColorSpace,
 } from "three";
-import { OVER_ALL } from "./overlay";
+import { glowAsScreens, OVER_ALL } from "./overlay";
 
 const PIXELS = { width: 1024, height: 128 };
 const FONT = '600 60px "B612", sans-serif';
@@ -45,6 +45,7 @@ export class Plate extends Mesh<PlaneGeometry, MeshBasicMaterial> {
     this.renderOrder = DRAWN_LAST;
     this.frustumCulled = false;
     this.visible = false;
+    glowAsScreens(this);
   }
 
   /** Writes on it, if it says something else now, or is lit. */

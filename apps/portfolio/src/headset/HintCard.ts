@@ -6,7 +6,7 @@ import {
   SRGBColorSpace,
 } from "three";
 import type { BoardEntry } from "@/deck/board";
-import { ORDER, OVER_ALL } from "./overlay";
+import { glowAsScreens, ORDER, OVER_ALL } from "./overlay";
 
 const PIXELS = { width: 640, height: 512 } as const;
 const WIDTH_METERS = 0.17;
@@ -49,6 +49,7 @@ export class HintCard extends Mesh<PlaneGeometry, MeshBasicMaterial> {
     this.renderOrder = ORDER.ray;
     this.frustumCulled = false;
     this.visible = false;
+    glowAsScreens(this);
   }
 
   /** Writes other rows on it, each a button and what it does. */

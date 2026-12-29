@@ -1,9 +1,13 @@
 import {
   type Arrangement,
   type Display,
+  type Hung,
   type Item,
   type ItemPlace,
   LIMITS,
+  type LoosePage,
+  MOST_LOOSE_PAGES,
+  type PagePlace,
   PLAIN,
   PLAIN_ITEM,
 } from "@/deck/arrangement";
@@ -42,6 +46,14 @@ export const stepDisplay = (measure: Measure, steps: number): void => {
   });
 };
 
+const tidyHung = ({ x, y, z, turn, isFixed }: Hung): Hung => ({
+  x: tidy(x),
+  y: tidy(y),
+  z: tidy(z),
+  turn: [tidy(turn[0]), tidy(turn[1]), tidy(turn[2]), tidy(turn[3])],
+  isFixed,
+});
+
 /** Changes one item. While it is dragged that is not kept yet. */
 export const changeItem = (
   item: Item,
@@ -61,6 +73,7 @@ export const changeItem = (
         right: tidy(place.right),
         down: tidy(place.down),
         size: within(LIMITS.size, place.size),
+        hung: place.hung && tidyHung(place.hung),
       },
     },
   });
@@ -68,6 +81,39 @@ export const changeItem = (
 
 export const placeNow = (item: Item): ItemPlace =>
   arrangementOf().items[item] ?? PLAIN_ITEM;
+
+/** Whether one more page can be taken out, or this one is already. */
+export const canTakeOut = (page: LoosePage): boolean => {
+  const { pages } = arrangementOf();
+
+  return (
+    pages[page] !== undefined || Object.keys(pages).length < MOST_LOOSE_PAGES
+  );
+};
+
+/** Hangs a page of the wide screen somewhere, or puts it away for null. */
+export const changePage = (
+  page: LoosePage,
+  place: PagePlace | null,
+  isKept = true,
+): void => {
+  const arrangement = arrangementOf();
+  const { [page]: _before, ...pages } = arrangement.pages;
+  const save = isKept ? arrange : arrangeForNow;
+
+  save(displayNow(), {
+    ...arrangement,
+    pages: place
+      ? {
+          ...pages,
+          [page]: {
+            size: within(LIMITS.size, place.size),
+            hung: tidyHung(place.hung),
+          },
+        }
+      : pages,
+  });
+};
 
 /** @param degrees Under the middle of the sight */
 export const aimAt = (degrees: number, isKept = true): void => {
@@ -92,10 +138,11 @@ export const putBack = (item: Item | null): void => {
 };
 
 export const isPlain = (): boolean => {
-  const { items, ...rest } = arrangementOf();
+  const { items, pages, ...rest } = arrangementOf();
 
   return (
     Object.keys(items).length === 0 &&
+    Object.keys(pages).length === 0 &&
     rest.spread === 1 &&
     rest.text === 1 &&
     rest.down === 0 &&

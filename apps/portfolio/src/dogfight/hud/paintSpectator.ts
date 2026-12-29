@@ -5,7 +5,8 @@ import { callsignOf, useDogfight } from "../combat/useDogfight";
 import { useSpectator } from "../combat/useSpectator";
 import { type Player, SIDES, type View } from "../net/messages";
 import { tapeY } from "./layout";
-import type { Ink, Scope, Spot } from "./Scope";
+import type { Ink } from "./inks";
+import type { Scope, Spot } from "./Scope";
 
 /** Over a jet, for its name not to be on it. */
 const NAME_OVER_PIXELS = 16;
