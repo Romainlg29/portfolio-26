@@ -163,23 +163,33 @@ they could, to stay as good as their skill: they launch within 0.6 rad (long ran
 (short) of the nose. Farther off with the short range missile a veteran takes 2.3 s to look
 over and take the jet with the helmet, an ace 1.5 s, and a rookie only points.
 
-## Two battles
+## Three battles
 
 `battle.rs` holds what differs between them, and all of it can be tuned there.
 
-|                           | `dogfight`           | `bvr`, beyond visual range |
-| ------------------------- | -------------------- | -------------------------- |
-| Between the jets at first | 11 km                | 80 km                      |
-| Height and speed at first | 4,500 m, 260 m/s     | 9,000 m, 300 m/s           |
-| At most                   | 5 minutes            | 10 minutes                 |
-| Fire                      | Held until the merge | Free from the start        |
+|                           | `dogfight`           | `bvr`, beyond visual range | `guns`               |
+| ------------------------- | -------------------- | -------------------------- | -------------------- |
+| Between the jets at first | 11 km                | 80 km                      | 6 km                 |
+| Height and speed at first | 4,500 m, 260 m/s     | 9,000 m, 300 m/s           | 4,500 m, 260 m/s     |
+| At most                   | 5 minutes            | 10 minutes                 | 5 minutes            |
+| Fire                      | Held until the merge | Free from the start        | Held until the merge |
+| What hangs from the jets  | What the pilot chose | What the pilot chose       | Nothing              |
+
+With `guns` every jet is clean, without so much as a pylon, whatever its pilot asked for
+(`Terms::allowed`). So all are alike, and only the flying decides.
 
 The queue only pairs pilots who asked for the same one, whoever joins by a code gets the
-host's, and both count for the same rating. The playground is a dogfight.
+host's, and all count for the same rating. The playground is a dogfight.
 
 A bot in BVR (`bot/beyond.rs`) flies to what its sensors tell, launches from a share of the
 farthest that a missile locks, then turns off to the side while its radar guides it, and
 goes low and square to a missile that comes. A rookie does neither of the last two.
+
+With guns only a scripted bot (`bot/gunner.rs`) reckons where the other jet will be when its
+rounds are there, by the turn that it sees it fly, and leads its nose along with that. It takes
+power off to turn in less room and not to shoot past, and swerves for a jet that it would run
+into. The better the bot, the more it minds the other one's turn, and the slower it dares to
+fly. The trained one flies as an ace here, until it has a network for this.
 
 ## Among many
 
@@ -210,7 +220,7 @@ core, and 2.5 to 4 kB for a view.
 ## Rooms
 
 `server/src/rooms.rs` has the rooms in which up to eight meet for a fight among many. Its
-opener says what is flown: `freeForAll` or `teams`, dogfight or BVR, the sky, how many jets,
+opener says what is flown: `freeForAll` or `teams`, which battle, the sky, how many jets,
 and how good the bots are that take the seats left empty.
 
 - **A public one** is on the list, and starts by itself: 45 s after it was opened, or 5 s after

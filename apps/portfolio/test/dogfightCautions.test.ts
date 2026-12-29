@@ -254,6 +254,16 @@ const screenOf = (combat: Combat): readonly string[] => {
 };
 
 describe("what the displays tell", () => {
+  it("is nothing of missiles where there are only guns", () => {
+    const armed = visorOf(fightWith(FIT, FIT)).join(" ");
+    const combat = Object.assign(fightWith(FIT, FIT), { isGunsOnly: true });
+    const words = visorOf(combat).join(" ");
+
+    expect(armed).toMatch(/HEAT|RADAR/);
+    expect(words).toContain("GUN");
+    expect(words).not.toMatch(/HEAT|RADAR|FLR|CHF|LOCK|MSL/);
+  });
+
   it("is the same whether the other jet is whole or falls apart", () => {
     expect(visorOf(fightWith(FIT, DYING))).toEqual(
       visorOf(fightWith(FIT, FIT)),

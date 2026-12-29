@@ -126,6 +126,11 @@ export class Combat {
     return this.others.foe;
   }
 
+  /** Whether no jet has any missile, and so nothing is told of them. */
+  get isGunsOnly(): boolean {
+    return this.battle === "guns";
+  }
+
   /** Whether the visitor watches the others: lost, or never in it. */
   get isOut(): boolean {
     return (

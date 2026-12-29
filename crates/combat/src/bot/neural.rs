@@ -147,6 +147,12 @@ impl Mind {
         }
     }
 
+    /// Whether its network can fight this battle. Where it cannot, the bot flies by the
+    /// ace's script, as for guns only until there is a model for that.
+    pub(super) fn has_learned(&self, battle: Battle) -> bool {
+        battle != Battle::Guns
+    }
+
     pub(super) fn remember(&mut self, view: &View) {
         if let Some(foe) = &view.foe {
             self.seen = Some((foe.motion.position, foe.motion.velocity));

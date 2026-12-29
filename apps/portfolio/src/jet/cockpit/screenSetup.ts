@@ -3,7 +3,7 @@ import { SCALES_METERS } from "../sensors";
 import type { PageId, SmallPageId } from "./useCockpit";
 
 /** What there is to fight: each has screens of its own. */
-export const FIGHT_KINDS = ["dogfight", "bvr"] as const;
+export const FIGHT_KINDS = ["dogfight", "bvr", "guns"] as const;
 export type FightKind = (typeof FIGHT_KINDS)[number];
 
 /** In the air: nothing of the ground, nor of what is set up on it. */
@@ -44,6 +44,7 @@ export const FIRST_SETUPS: Setups = {
     smallPage: "weapons",
     scaleMeters: 80_000,
   },
+  guns: { pages: FLYING_PAGES, smallPage: "horizon", scaleMeters: 20_000 },
 };
 
 const pick = <Choice>(
@@ -80,6 +81,7 @@ export const parseSetups = (text: string | null): Setups => {
     return {
       dogfight: parseSetup(saved?.dogfight, FIRST_SETUPS.dogfight),
       bvr: parseSetup(saved?.bvr, FIRST_SETUPS.bvr),
+      guns: parseSetup(saved?.guns, FIRST_SETUPS.guns),
     };
   } catch {
     return FIRST_SETUPS;

@@ -36,6 +36,8 @@ describe("a wish carried in the dogfight's address", () => {
     { type: "train", skill: "ace", battle: "bvr" },
     { type: "train", skill: "veteran" },
     { type: "train", skill: "ai", battle: "bvr" },
+    { type: "queue", battle: "guns" },
+    { type: "train", skill: "ace", battle: "guns" },
     { type: "playground", drill: "drones" },
   ] as const)("comes back as it went: $type", (wish) => {
     expect(readWish(writeWish(wish))).toEqual(wish);
@@ -47,6 +49,8 @@ describe("a wish carried in the dogfight's address", () => {
     expect(readWish(null)).toBeNull();
     expect(readWish("bvr-")).toBeNull();
     expect(readWish("bvr-drones")).toBeNull();
+    expect(readWish("guns-")).toBeNull();
+    expect(readWish("guns-drones")).toBeNull();
   });
 });
 

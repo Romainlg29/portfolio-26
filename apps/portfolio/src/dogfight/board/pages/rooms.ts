@@ -4,6 +4,7 @@ import { useDogfight } from "../../combat/useDogfight";
 import { askWhenAble } from "../../embed/askWhenAble";
 import {
   type Battle,
+  BATTLES,
   type ListedFight,
   type ListedRoom,
   type Room,
@@ -26,6 +27,7 @@ const TEAMS = [0, 1] as const;
 const BATTLE_WORDS: Readonly<Record<Battle, string>> = {
   dogfight: "Dogfight",
   bvr: "BVR",
+  guns: "Guns only",
 };
 const SKY_WORDS: Readonly<Record<Sky, string>> = {
   day: "Clear day",
@@ -174,8 +176,7 @@ const termKeys = (terms: RoomTerms): readonly LiveKey[] => [
     id: "room-battle",
     name: "Battle",
     value: BATTLE_WORDS[terms.battle],
-    press: () =>
-      change({ battle: terms.battle === "bvr" ? "dogfight" : "bvr" }),
+    press: () => change({ battle: after(BATTLES, terms.battle) }),
   },
   {
     id: "room-sky",

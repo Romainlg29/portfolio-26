@@ -10,6 +10,7 @@ const CLOSES_SECONDS = 0.45;
 const OPENS_SECONDS: Readonly<Record<Battle, number>> = {
   dogfight: 0.9,
   bvr: 2.8,
+  guns: 0.9,
 };
 /** Before a menu, and for a fight that goes on. */
 const RETURNS_SECONDS = 1.2;
@@ -143,9 +144,7 @@ export class HelmetBoot {
     if (view?.phase === "live" || view?.phase === "over") {
       this.isTesting = false;
       this._isStruck =
-        battle === "dogfight" &&
-        !this._isCalm &&
-        this._combat.head.worn === null;
+        battle !== "bvr" && !this._isCalm && this._combat.head.worn === null;
       this._open(OPENS_SECONDS[battle]);
 
       return;

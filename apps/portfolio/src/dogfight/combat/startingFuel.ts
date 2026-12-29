@@ -9,4 +9,5 @@ import type { Battle } from "../net/messages";
 export const INTERNAL_FUEL_KILOGRAMS: Readonly<Record<Battle, number>> = {
   dogfight: FULL_FUEL_KILOGRAMS,
   bvr: 4200,
+  guns: FULL_FUEL_KILOGRAMS,
 };

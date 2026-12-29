@@ -393,6 +393,9 @@ type StoreRow = readonly [words: string, isSpent: boolean];
 const readArms = ({ combat, view, isAside }: FightPicture): StoreRow[] => {
   const { you } = view;
   const { trigger } = combat.input;
+
+  if (combat.isGunsOnly) return [[`GUN ${you.rounds}`, you.rounds === 0]];
+
   const count = countLeft(you.stores, you.weapon);
   const missile = trigger === "missile" ? CHOSEN : "";
   const gun = trigger === "gun" ? CHOSEN : "";
@@ -413,8 +416,8 @@ const readArms = ({ combat, view, isAside }: FightPicture): StoreRow[] => {
 };
 
 /** On a phone each count is on its own key, under the thumb. */
-const readCompactArms = ({ view }: FightPicture): StoreRow[] => {
-  const locked = lockWords(view.you);
+const readCompactArms = ({ combat, view }: FightPicture): StoreRow[] => {
+  const locked = combat.isGunsOnly ? null : lockWords(view.you);
 
   return locked === null ? [] : [[locked, false]];
 };
@@ -488,7 +491,7 @@ const paintClock = (scope: Scope, { phase, seconds }: View): void => {
 export const paintFight = (scope: Scope, picture: FightPicture): void => {
   const { combat, view, situation, isMarking } = picture;
 
-  paintHelmetCircle(scope, view);
+  if (!combat.isGunsOnly) paintHelmetCircle(scope, view);
   if (isMarking) {
     paintOthers(scope, situation.others);
     paintFriends(scope, combat, view);

@@ -62,17 +62,20 @@ const JetKey: FC<JetKeyProps> = ({ dogfight, action, name, isOn }) => {
 const JetKeys: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
   const isRadarOn = useTouchKeys((keys) => keys.isRadarOn);
   const isLimiterOff = useTouchKeys((keys) => keys.isLimiterOff);
+  const hasMissiles = useTouchKeys(({ isGunsOnly }) => !isGunsOnly);
   const isRadarMissile = useTouchKeys(
     ({ weapon }) => weapon === "aam_long_range",
   );
 
   return (
     <>
-      <JetKey
-        dogfight={dogfight}
-        action="switchWeapon"
-        name={isRadarMissile ? "Radar missile" : "Heat missile"}
-      />
+      {hasMissiles ? (
+        <JetKey
+          dogfight={dogfight}
+          action="switchWeapon"
+          name={isRadarMissile ? "Radar missile" : "Heat missile"}
+        />
+      ) : null}
       <JetKey
         dogfight={dogfight}
         action="switchRadar"

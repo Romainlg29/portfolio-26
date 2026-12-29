@@ -377,9 +377,9 @@ extern "C" fn ground_height(x: f32, z: f32) -> f32 {
 #[unsafe(no_mangle)]
 extern "C" fn hang(bytes: usize, battle: u32) {
     with_page(|page| {
-        let internal_fuel = battle_at(battle).terms().fuel_kilograms;
+        let terms = battle_at(battle).terms();
 
-        page.numbers.burden = page.read_loadout(bytes).burden(internal_fuel);
+        page.numbers.burden = terms.allowed(page.read_loadout(bytes)).burden(terms.fuel_kilograms);
     });
 }
 
@@ -418,7 +418,11 @@ fn winds_of(seed: f32, sky: u32) -> Option<Winds> {
 }
 
 fn battle_at(number: u32) -> Battle {
-    if number == 1 { Battle::Bvr } else { Battle::Dogfight }
+    match number {
+        1 => Battle::Bvr,
+        2 => Battle::Guns,
+        _ => Battle::Dogfight,
+    }
 }
 
 fn sky_at(place: u32) -> Sky {
@@ -437,8 +441,8 @@ extern "C" fn learn() -> bool {
 }
 
 /// Begins a fight against a bot, with the load in the text. `skill` counts up from the
-/// rookie to the ace, and then comes the trained one, `seed` is a whole number, and `battle` is 0 for a dogfight and 1 for one
-/// beyond visual range. `sky` is a place in `Sky::ALL`.
+/// rookie to the ace, and then comes the trained one, `seed` is a whole number, and `battle` is 0 for a dogfight, 1 for one
+/// beyond visual range and 2 for one with guns only. `sky` is a place in `Sky::ALL`.
 #[unsafe(no_mangle)]
 extern "C" fn train(bytes: usize, skill: u32, seed: f64, battle: u32, sky: u32) {
     with_page(|page| {
@@ -640,7 +644,7 @@ mod tests {
     /// What the page works out ahead has to be what the fight then says, in moving air too.
     #[test]
     fn flies_as_the_fight_does() {
-        for (sky, battle) in [(0, 0), (2, 0), (3, 1)] {
+        for (sky, battle) in [(0, 0), (2, 0), (3, 1), (0, 2)] {
             flies_along(sky, battle);
         }
     }
@@ -708,7 +712,7 @@ mod tests {
 
     #[test]
     fn trains_for_the_battle_that_the_page_asks_for() {
-        for (number, battle) in [(0, Battle::Dogfight), (1, Battle::Bvr)] {
+        for (number, battle) in [(0, Battle::Dogfight), (1, Battle::Bvr), (2, Battle::Guns)] {
             train(0, 0, 7.0, number, 0);
             with_training(|training| assert_eq!(training.fight.battle(), battle));
         }

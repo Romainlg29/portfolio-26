@@ -30,6 +30,8 @@ export type TouchKeys = Readonly<{
   isRadarOn: boolean;
   isEngineBurning: boolean;
   isLimiterOff: boolean;
+  /** Whether there are neither missiles nor what draws them off */
+  isGunsOnly: boolean;
   throttlePercent: number;
 }>;
 
@@ -52,6 +54,7 @@ type Read = {
   isOnFoe: boolean;
   hasChoice: boolean;
   isLimiterOff: boolean;
+  isGunsOnly: boolean;
   throttle: number;
 };
 
@@ -61,6 +64,7 @@ export const readTouchKeys = ({
   isOnFoe,
   hasChoice,
   isLimiterOff,
+  isGunsOnly,
   throttle,
 }: Read): TouchKeys => {
   const { you, sensors } = view;
@@ -85,6 +89,7 @@ export const readTouchKeys = ({
       sensors.radar.mode === "search" || sensors.radar.mode === "track",
     isEngineBurning: isEngineBurning(you),
     isLimiterOff,
+    isGunsOnly,
     throttlePercent: Math.round(throttle * 100),
   };
 };

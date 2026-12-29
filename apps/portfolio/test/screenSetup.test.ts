@@ -24,7 +24,11 @@ describe("the screens of a fight", () => {
       smallPage: "weapons",
       scaleMeters: 160_000,
     };
-    const kept = { dogfight: setup, bvr: { ...setup, pages: ["lights"] } };
+    const kept = {
+      dogfight: setup,
+      bvr: { ...setup, pages: ["lights"] },
+      guns: { ...setup, smallPage: "systems" },
+    };
 
     expect(parseSetups(JSON.stringify(kept))).toEqual(kept);
   });

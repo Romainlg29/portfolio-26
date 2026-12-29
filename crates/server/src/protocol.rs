@@ -319,6 +319,7 @@ mod tests {
         for kind in ["queue", "train", "host"] {
             assert_eq!(read(&format!(r#"{{ "type": "{kind}" }}"#)), Battle::Dogfight);
             assert_eq!(read(&format!(r#"{{ "type": "{kind}", "battle": "bvr" }}"#)), Battle::Bvr);
+            assert_eq!(read(&format!(r#"{{ "type": "{kind}", "battle": "guns" }}"#)), Battle::Guns);
         }
     }
 }

@@ -2,6 +2,7 @@ import type { Vector3, Vector3Like } from "three";
 import type { GroundHeights, HeightSquare } from "../ground/heights";
 import {
   type Battle,
+  BATTLES,
   type Drill,
   type Loadout,
   type MissileKind,
@@ -100,7 +101,6 @@ const STILL_AIR = -1;
 /** As in `crates/combat/src/ground.rs`. */
 const HEIGHT_STEP_METERS = 2;
 const SKILLS: readonly Skill[] = ["rookie", "veteran", "ace", "ai"];
-const BATTLES: readonly Battle[] = ["dogfight", "bvr"];
 const DRILLS: readonly Drill[] = [
   "free",
   "drones",

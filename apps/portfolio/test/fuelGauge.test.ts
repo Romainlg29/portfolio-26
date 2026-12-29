@@ -46,7 +46,7 @@ let leave = (): void => undefined;
 afterEach(() => leave());
 
 describe("the fuel gauge", () => {
-  it.each(["dogfight", "bvr"] as const)(
+  it.each(["dogfight", "bvr", "guns"] as const)(
     "is full with what a %s begins with, and half with half of it",
     (battle) => {
       const { combat, view } = startFight(battle);

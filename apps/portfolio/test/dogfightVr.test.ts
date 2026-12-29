@@ -56,6 +56,7 @@ const wearHeadset = () => {
       act,
       onEvent: () => () => {},
       isGunFiring: false,
+      isGunsOnly: false,
       view: { you: { weapon: "aam_long_range" } } as View,
     },
     onCenter,
