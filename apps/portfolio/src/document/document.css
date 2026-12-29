@@ -1,0 +1,447 @@
+/* The text version: the hangar's dark and the light of its lamps, the words on it, and glass
+   over them for what is pressed. A phone has its sections under the thumb. */
+
+/* Optional, and asked for with the page: the text is never set twice */
+@font-face {
+  font-family: Read;
+  font-display: optional;
+  src: url("@fontsource/b612/files/b612-latin-400-normal.woff2") format("woff2");
+}
+
+#document {
+  --edge: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --hair: rgb(255 255 255 / 9%);
+  --plate: rgb(255 255 255 / 5.5%);
+
+  min-height: 100vh;
+  padding: calc(max(12px, env(safe-area-inset-top)) + 84px)
+    max(var(--edge), 50vw - 23rem)
+    calc(max(16px, env(safe-area-inset-bottom)) + 104px);
+  font:
+    1.0625rem/1.6 Read,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  overflow-wrap: break-word;
+}
+
+/* The light of the lamps over the page, which goes by before it */
+#document::before {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background:
+    radial-gradient(
+      60rem 34rem at 82% -8rem,
+      rgb(150 168 188 / 26%),
+      transparent 70%
+    ),
+    radial-gradient(
+      46rem 30rem at 0% 105%,
+      rgb(120 134 150 / 12%),
+      transparent 70%
+    ),
+    #060708;
+  content: "";
+}
+
+[data-view="hangar"] #document:not(:focus-within)::before {
+  display: none;
+}
+
+:where(#document) :where(h1, h2, h3, p, dl, dd, ol, ul, figure) {
+  margin: 0;
+}
+
+:where(#document) :where(h1, h2, h3) {
+  color: var(--bright);
+  font-size: inherit;
+  font-weight: 400;
+}
+
+#text:focus {
+  outline: none;
+}
+
+/* Along the top: his name, the sections and the way to the hangar */
+.bar {
+  position: fixed;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(12px, env(safe-area-inset-top)) var(--edge) 0;
+  pointer-events: none;
+}
+
+.bar > * {
+  pointer-events: auto;
+}
+
+/* The words go under it, and fade as they do */
+.bar::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -28px;
+  background: linear-gradient(rgb(6 7 8 / 80%) 20%, transparent);
+  content: "";
+  pointer-events: none;
+}
+
+.bar .glass-tabs > a {
+  gap: 8px;
+}
+
+.bar .glass-tabs .icon {
+  display: none;
+}
+
+/* A phone, held upright: the sections go down to the thumb */
+@media (max-width: 760px) {
+  .bar .glass-tabs {
+    position: fixed;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    left: max(12px, env(safe-area-inset-left));
+    max-width: 460px;
+    margin: 0 auto;
+  }
+
+  .bar::after {
+    position: fixed;
+    z-index: -1;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: calc(max(14px, env(safe-area-inset-bottom)) + 84px);
+    background: linear-gradient(transparent, rgb(6 7 8 / 88%) 70%);
+    content: "";
+    pointer-events: none;
+  }
+
+  .bar .glass-tabs > a {
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    min-height: 54px;
+    padding: 0 2px;
+    font-size: 11px;
+  }
+
+  .bar .glass-tabs .icon {
+    display: block;
+  }
+}
+
+/* What a page is about */
+#text > header,
+#text > :is(article, .prose) > header {
+  margin-bottom: 2.75rem;
+}
+
+:where(#document) h1 {
+  font-size: clamp(2.1rem, 1.4rem + 3.4vw, 3.25rem);
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.lead {
+  max-width: 36rem;
+  margin-top: 0.75rem;
+  font-size: 1.1875rem;
+  line-height: 1.5;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2.25rem;
+  margin-top: 1.5rem;
+}
+
+.facts dt,
+:where(#document) :is(.aside, figcaption, .date) {
+  color: var(--dim);
+  font-size: 0.875rem;
+}
+
+.facts dd {
+  color: var(--bright);
+}
+
+:where(#document) section {
+  margin-top: 2.75rem;
+}
+
+:where(#document) section > h2 {
+  margin-bottom: 0.875rem;
+  font-size: 1.375rem;
+  line-height: 1.25;
+}
+
+:where(#document) section > p {
+  max-width: 38rem;
+}
+
+:where(#document) section p + p {
+  margin-top: 1em;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 0;
+  list-style: none;
+}
+
+header .links {
+  margin-top: 1.75rem;
+}
+
+/* What can be opened: one plate, a row for each, pressed anywhere */
+.register,
+.parts {
+  overflow: hidden;
+  padding: 0;
+  border-radius: 24px;
+  background: var(--plate);
+  box-shadow: inset 0 0 0 1px var(--hair);
+  list-style: none;
+}
+
+.register li {
+  position: relative;
+  display: grid;
+  gap: 2px 1.5rem;
+  padding: 1rem 1.25rem;
+  transition: background-color 160ms;
+}
+
+:is(.register li, .parts > div) + :is(li, div) {
+  border-top: 1px solid var(--hair);
+}
+
+.register :is(h2, h3) {
+  font-size: 1.125rem;
+}
+
+.register a {
+  text-decoration: none;
+}
+
+.register a::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.register a:focus-visible {
+  outline: none;
+}
+
+.register a:focus-visible::after {
+  border-radius: 24px;
+  outline: 2px solid var(--bright);
+  outline-offset: -3px;
+}
+
+.register li:active {
+  background: rgb(255 255 255 / 9%);
+}
+
+@media (hover: hover) {
+  .register li:hover {
+    background: rgb(255 255 255 / 6%);
+  }
+}
+
+.register + p {
+  margin-top: 1.25rem;
+}
+
+.register .aside {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  align-items: center;
+}
+
+.stars {
+  color: var(--bright);
+}
+
+.spoken-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.parts > div {
+  display: grid;
+  gap: 2px 1.5rem;
+  padding: 0.875rem 1.25rem;
+}
+
+.parts dt {
+  color: var(--bright);
+}
+
+.grid {
+  margin-bottom: 1.5rem;
+  padding: 1.25rem;
+  border-radius: 24px;
+  background: var(--plate);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+
+.grid svg {
+  display: block;
+  width: 100%;
+  margin-bottom: 0.875rem;
+}
+
+.level-0 {
+  fill: rgb(255 255 255 / 7%);
+}
+
+.level-1 {
+  fill: #4a5058;
+}
+
+.level-2 {
+  fill: #7c848d;
+}
+
+.level-3 {
+  fill: #b5bcc4;
+}
+
+.level-4 {
+  fill: var(--bright);
+}
+
+/* To be read from one end to the other */
+.prose {
+  max-width: 40rem;
+}
+
+.prose > * + :is(p, ul, pre) {
+  margin-top: 1.25em;
+}
+
+.prose > header + * {
+  margin-top: 0;
+}
+
+.prose .date {
+  margin-bottom: 0.5rem;
+}
+
+.prose > h2 {
+  margin-top: 2.25em;
+  font-size: 1.375rem;
+}
+
+.prose ul {
+  padding-left: 1.25rem;
+}
+
+.prose pre {
+  padding: 1rem 1.25rem;
+  overflow-x: auto;
+  border-radius: 18px;
+  background: var(--plate);
+  box-shadow: inset 0 0 0 1px var(--hair);
+  font:
+    0.875rem/1.6 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+}
+
+.neighbours {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 3rem;
+}
+
+.neighbours a {
+  padding: 0.875rem 1.25rem;
+  border-radius: 22px;
+  background: var(--plate);
+  box-shadow: inset 0 0 0 1px var(--hair);
+  text-decoration: none;
+}
+
+.neighbours a:is(:hover, :active) {
+  background: rgb(255 255 255 / 10%);
+}
+
+.neighbours a[rel="next"] {
+  grid-column: 2;
+  text-align: right;
+}
+
+.neighbours span {
+  display: block;
+  color: var(--dim);
+  font-size: 0.875rem;
+}
+
+/* Already there: it would only load the page again */
+[data-view="hangar"] #document a[data-view="hangar"] {
+  display: none;
+}
+
+@media (min-width: 48rem) {
+  .register li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .parts > div {
+    grid-template-columns: 11rem minmax(0, 1fr);
+  }
+}
+
+@media print {
+  #document {
+    padding: 0;
+    color: #222;
+  }
+
+  #document::before,
+  .bar,
+  .neighbours,
+  .skip {
+    display: none;
+  }
+
+  #document :is(h1, h2, h3, a, dt, dd) {
+    color: #000;
+  }
+
+  .prose a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.8em;
+  }
+
+  :where(#document) :is(li, .parts > div, h2) {
+    break-inside: avoid;
+  }
+
+  .prose pre {
+    white-space: pre-wrap;
+  }
+}

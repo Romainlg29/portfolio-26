@@ -12,7 +12,9 @@ import { onProgress } from "@/loading";
 import { navigate, parentPath, type Route, useRoute } from "@/router";
 import { SoundKey } from "@/sound/SoundKey";
 import { StageNote } from "@/stage/StageNote";
-import { FullscreenKey, HomeScreenHint } from "./FullscreenKey";
+import { bendGlass } from "./bendGlass";
+import { FullscreenIconKey, HomeScreenHint } from "./FullscreenKey";
+import { Icon } from "./Icon";
 import { showView } from "./view";
 
 /** Says what is still coming once the hangar is up: the finer jet. */
@@ -76,16 +78,17 @@ const Corner: FC<{ isAtDesk: boolean; onReadText: () => void }> = ({
   isAtDesk,
   onReadText,
 }) => (
-  <div className="corner">
+  <div className="corner glass" ref={bendGlass}>
     {isAtDesk && (
       <button type="button" className="corner-key" onClick={onReadText}>
-        Text version
+        <Icon name="text" />
+        <span>Text version</span>
       </button>
     )}
     <EnterVrKey />
     <DogfightKey />
     <SoundKey />
-    <FullscreenKey className="corner-key" />
+    <FullscreenIconKey className="corner-key" />
   </div>
 );
 

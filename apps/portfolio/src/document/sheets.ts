@@ -9,33 +9,15 @@ import {
 } from "@/content";
 import { matchRoute, pagePath, type Route, routes } from "@/router/routes";
 
-/** One address as a page of the file. */
+/** One address as a page of the text version. */
 export type Sheet = {
   path: string;
   route: Route;
-  /** Its mark in the file, such as `P-02` for the second project */
-  code: string;
   title: string;
   description: string;
   project: Project | null;
   article: Article | null;
 };
-
-/** The file's own mark: his initials, and his number on GitHub. */
-export const FILE_NUMBER = "RLG-29";
-
-const LETTERS = new Map([
-  ["/", "00"],
-  ["/projects", "P"],
-  ["/github", "G"],
-  ["/articles", "A"],
-  ["/about", "B"],
-  ["/contact", "C"],
-  ["/jet", "H-1"],
-  ["/doors", "H-2"],
-  ["/cockpit", "H-3"],
-  ["/bench", "H-4"],
-]);
 
 const DESCRIPTIONS = new Map([
   [
@@ -48,10 +30,6 @@ const DESCRIPTIONS = new Map([
   ["/contact", `Where to find ${profile.name}.`],
 ]);
 
-/** An item's mark under its section's letter. */
-export const itemCode = (letter: string, index: number): string =>
-  `${letter}-${String(index + 1).padStart(2, "0")}`;
-
 /** What an address says about itself. An unknown one is the cover. */
 export const sheetOf = (path: string): Sheet => {
   const route = matchRoute(path);
@@ -62,7 +40,6 @@ export const sheetOf = (path: string): Sheet => {
   if (project !== null) {
     return {
       ...sheet,
-      code: itemCode("P", projects.indexOf(project)),
       title: project.name,
       description: `${project.tagline}.`,
     };
@@ -71,8 +48,6 @@ export const sheetOf = (path: string): Sheet => {
   if (article !== null) {
     return {
       ...sheet,
-      // The first written keeps its number as others are added
-      code: itemCode("A", articles.length - 1 - articles.indexOf(article)),
       title: article.title,
       description: article.summary,
     };
@@ -80,7 +55,6 @@ export const sheetOf = (path: string): Sheet => {
 
   return {
     ...sheet,
-    code: LETTERS.get(route.path) ?? "00",
     title: route.path === "/" ? profile.name : route.title,
     description: DESCRIPTIONS.get(route.path) ?? profile.description,
   };
@@ -92,10 +66,6 @@ export const pagePaths = (): string[] => [
   ...projects.map(({ slug }) => pagePath("projects", slug)),
   ...articles.map(({ slug }) => pagePath("articles", slug)),
 ];
-
-/** How many sheets there are to read. */
-export const countSheets = (): number =>
-  pagePaths().filter((path) => isRead(sheetOf(path))).length;
 
 /** Whether an address has words of its own, rather than a place in the hangar. */
 export const isRead = ({ route }: Sheet): boolean =>

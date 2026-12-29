@@ -7,25 +7,15 @@ import {
   projects,
 } from "@/content";
 import { pagePath } from "@/router/routes";
-import {
-  DeclassifiedStamp,
-  Fact,
-  LinkList,
-  Section,
-  Stars,
-  Subject,
-} from "../Marks";
+import { Fact, LinkList, Section, Stars } from "../Marks";
 import { Neighbours } from "../Neighbours";
-import { Redacted } from "../Redacted";
 
 const Parts: FC<{ parts: readonly ProjectPart[] }> = ({ parts }) => (
   <dl className="parts">
     {parts.map(({ name, summary }) => (
       <div key={name}>
         <dt>{name}</dt>
-        <dd>
-          <Redacted>{summary}</Redacted>
-        </dd>
+        <dd>{summary}</dd>
       </div>
     ))}
   </dl>
@@ -63,8 +53,7 @@ const inOrder = projects.map(({ slug, name }) => ({
 export const ProjectPage: FC<{ project: Project }> = ({ project }) => (
   <article>
     <header>
-      <DeclassifiedStamp />
-      <Subject>{project.name}</Subject>
+      <h1>{project.name}</h1>
       <dl className="facts">
         <Fact name="Status">{project.status}</Fact>
         {project.license !== null && (
@@ -75,15 +64,13 @@ export const ProjectPage: FC<{ project: Project }> = ({ project }) => (
       <p className="lead">{project.tagline}</p>
       <LinkList links={project.links} />
     </header>
-    <Section id="summary" code="1." title="Summary">
+    <Section id="summary" title="Summary">
       {project.paragraphs.map((paragraph) => (
-        <p key={paragraph}>
-          <Redacted>{paragraph}</Redacted>
-        </p>
+        <p key={paragraph}>{paragraph}</p>
       ))}
     </Section>
     {project.parts.length > 0 && (
-      <Section id="parts" code="2." title="Parts">
+      <Section id="parts" title="Parts">
         <Parts parts={project.parts} />
       </Section>
     )}

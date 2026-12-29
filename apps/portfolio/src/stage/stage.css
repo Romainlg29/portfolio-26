@@ -1,26 +1,22 @@
 .stage-note {
   position: fixed;
   z-index: 2;
-  bottom: 24px;
+  bottom: max(24px, env(safe-area-inset-bottom));
   left: 50%;
   margin: 0;
-  padding: 6px 14px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 8px 18px;
+  border-radius: 22px;
   color: var(--bright);
-  background: rgb(5 6 7 / 80%);
+  background: var(--glass-solid);
   font-size: 15px;
   transform: translateX(-50%);
 }
 
-/* Clear of the buttons in the corners */
-@media (max-width: 800px) {
-  .stage-note {
-    bottom: 64px;
-  }
-}
-
-/* And of the sides of the jet */
+/* Clear of the sides of the jet */
 .overlay:has(.jet-sides) .stage-note {
-  bottom: 128px;
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px);
 }
 
 .stage-note[hidden] {

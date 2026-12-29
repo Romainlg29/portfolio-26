@@ -43,13 +43,13 @@ export class PictureBoundary extends Component<
     if (reasons.length === 0) return null;
 
     return (
-      <main className="panel">
+      <main className="panel glass-sheet">
         <h1>The jet does not start</h1>
         <p>This browser could not draw the dogfight, or lost its files.</p>
-        <a className="key" href="/">
+        <a className="key glass glass-key" href="/">
           Back to the hangar
         </a>
-        <a className="key" href="/account/">
+        <a className="key glass glass-key" href="/account/">
           Your account
         </a>
         {reasons.map((reason) => (

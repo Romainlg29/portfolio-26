@@ -1,6 +1,7 @@
 import type { FC, ReactNode } from "react";
 import { profile } from "@/content";
 import type { PageName } from "@/router/routes";
+import { Icon, type IconName } from "@/shell/Icon";
 import { ArticlePage } from "./pages/ArticlePage";
 import { Cover } from "./pages/Cover";
 import { HangarPage } from "./pages/HangarPage";
@@ -12,7 +13,7 @@ import {
   ProjectsPage,
 } from "./pages/listPages";
 import { ProjectPage } from "./pages/ProjectPage";
-import { FILE_NUMBER, isRead, pagePaths, type Sheet, sheetOf } from "./sheets";
+import { isRead, type Sheet, sheetOf } from "./sheets";
 
 const pages: ReadonlyMap<PageName | null, FC> = new Map([
   ["projects", ProjectsPage],
@@ -22,7 +23,13 @@ const pages: ReadonlyMap<PageName | null, FC> = new Map([
   ["contact", ContactPage],
 ]);
 
-const sections = ["/projects", "/articles", "/github", "/about", "/contact"];
+const sections: readonly { section: string; icon: IconName }[] = [
+  { section: "/projects", icon: "projects" },
+  { section: "/articles", icon: "articles" },
+  { section: "/github", icon: "github" },
+  { section: "/about", icon: "about" },
+  { section: "/contact", icon: "contact" },
+];
 
 const bodyOf = (sheet: Sheet): ReactNode => {
   const { route, project, article } = sheet;
@@ -37,14 +44,18 @@ const bodyOf = (sheet: Sheet): ReactNode => {
   return Page && <Page />;
 };
 
-/** Over the paper: his name, back to the cover, and the file's sections. */
-const Strip: FC<{ sheet: Sheet }> = ({ sheet: { path } }) => (
-  <div className="strip">
-    <a href="/" aria-current={path === "/" ? "page" : undefined}>
+/** Over the text: his name, the sections, and the way to the hangar. */
+const Bar: FC<{ sheet: Sheet }> = ({ sheet: { path } }) => (
+  <div className="bar">
+    <a
+      className="glass glass-key"
+      href="/"
+      aria-current={path === "/" ? "page" : undefined}
+    >
       {profile.name}
     </a>
-    <nav aria-label="Sections">
-      {sections.map((section) => (
+    <nav className="glass glass-tabs" aria-label="Sections">
+      {sections.map(({ section, icon }) => (
         <a
           key={section}
           href={section}
@@ -56,47 +67,20 @@ const Strip: FC<{ sheet: Sheet }> = ({ sheet: { path } }) => (
                 : undefined
           }
         >
+          <Icon name={icon} />
           {sheetOf(section).title}
         </a>
       ))}
     </nav>
+    <a
+      className="glass glass-key"
+      href={`${path}?view=hangar`}
+      data-view="hangar"
+    >
+      <Icon name="hangar" />
+      3D hangar
+    </a>
   </div>
-);
-
-/**
- * The line at the head and the foot of a page, where its classification stands,
- * struck out: the file is open.
- */
-const Banner: FC<{ start: string; end: string }> = ({ start, end }) => (
-  <div className="banner">
-    <span>{start}</span>
-    <s aria-hidden>Secret</s>
-    <span>{end}</span>
-  </div>
-);
-
-/** Its place among the sheets there are to read, if it is one of them. */
-const pageNumberOf = (sheet: Sheet): string => {
-  const read = pagePaths().filter((path) => isRead(sheetOf(path)));
-  const index = read.indexOf(sheet.path);
-
-  return index === -1 ? "" : `Page ${index + 1} of ${read.length}`;
-};
-
-/** Under the paper: the bars, and the way to the hangar. */
-const Foot: FC<{ sheet: Sheet }> = ({ sheet }) => (
-  <footer>
-    <p>
-      <label>
-        <input type="checkbox" id="lift" /> Lift every bar
-      </label>
-    </p>
-    <p>
-      <a href={`${sheet.path}?view=hangar`} data-view="hangar">
-        Enter the hangar in 3D
-      </a>
-    </p>
-  </footer>
 );
 
 /** One address as plain HTML: what the consoles show there, to be read. */
@@ -105,13 +89,10 @@ export const Document: FC<{ path: string }> = ({ path }) => {
 
   return (
     <>
-      <Strip sheet={sheet} />
+      <Bar sheet={sheet} />
       <main id="text" tabIndex={-1}>
-        <Banner start={`File ${FILE_NUMBER}`} end={`Sheet ${sheet.code}`} />
         {bodyOf(sheet)}
-        <Banner start={`File ${FILE_NUMBER}`} end={pageNumberOf(sheet)} />
       </main>
-      <Foot sheet={sheet} />
     </>
   );
 };

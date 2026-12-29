@@ -135,7 +135,7 @@ export const FilmJets = memo<{ film: FlightReplay; flight: OpenFlight }>(
     useOverlay(film, numbers);
 
     return (
-      <ul className="film-jets" aria-label="What to follow">
+      <ul className="film-jets glass-sheet" aria-label="What to follow">
         {jets.map((jet, index) => (
           <JetRow
             key={jet.who}

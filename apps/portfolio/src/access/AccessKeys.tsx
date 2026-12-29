@@ -1,6 +1,8 @@
 import { type FC, type MouseEvent, useCallback, useEffect } from "react";
 import { pressJetButton } from "@/desk/buttonPresses";
 import { navigate, type Route, useRoute } from "@/router";
+import { bendGlass } from "@/shell/bendGlass";
+import { Icon } from "@/shell/Icon";
 import { useButtonName } from "./buttonName";
 import { JetSides } from "./JetSides";
 import { type AccessKey, isUnder, keysAt, wayBack } from "./keys";
@@ -74,7 +76,13 @@ const Back: FC<{ route: Route }> = ({ route }) => {
 
   return (
     way && (
-      <button type="button" className="back" onClick={goBack}>
+      <button
+        ref={bendGlass}
+        type="button"
+        className="back glass glass-key"
+        onClick={goBack}
+      >
+        <Icon name="back" />
         Back<span className="spoken"> to {way.name}</span>
       </button>
     )

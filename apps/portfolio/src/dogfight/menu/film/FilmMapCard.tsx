@@ -41,7 +41,7 @@ export const FilmMapCard: FC<{ film: FlightReplay; flight: OpenFlight }> = ({
     // The list of jets does the same for who does not see it
     <button
       type="button"
-      className="film-map"
+      className="film-map glass-sheet"
       tabIndex={-1}
       aria-hidden
       onMouseDown={keepFocus}

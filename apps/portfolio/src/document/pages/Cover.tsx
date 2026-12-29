@@ -1,38 +1,25 @@
 import type { FC } from "react";
-import { contacts, dayOf, gitHub, profile } from "@/content";
-import { DeclassifiedStamp, Fact, LinkList, Section, Subject } from "../Marks";
-import { Redacted } from "../Redacted";
+import { contacts, gitHub, profile } from "@/content";
+import { LinkList, Section } from "../Marks";
 import { ArticleRegister, ProjectRegister } from "../Registers";
-import { countSheets } from "../sheets";
 
-/** The whole file at a glance: who, what, and where the rest is. */
+/** All of it at a glance: who, what, and where the rest is. */
 export const Cover: FC = () => {
-  const { contributions, repositories, fetchedAt } = gitHub;
+  const { contributions, repositories } = gitHub;
 
   return (
     <>
-      <header className="cover">
-        <DeclassifiedStamp />
-        <Subject>{profile.name}</Subject>
-        <dl className="facts">
-          <Fact name="Sheets">{countSheets()}</Fact>
-          <Fact name="Occupation">Software engineer</Fact>
-          <Fact name="Base">Brest, France</Fact>
-          {fetchedAt !== null && (
-            <Fact name="Records as of">
-              <time dateTime={fetchedAt}>{dayOf(fetchedAt)}</time>
-            </Fact>
-          )}
-        </dl>
+      <header>
+        <h1>{profile.name}</h1>
         <p className="lead">{profile.headline}</p>
       </header>
-      <Section id="projects" code="1." title="Projects">
+      <Section id="projects" title="Projects">
         <ProjectRegister heading="h3" />
       </Section>
-      <Section id="articles" code="2." title="Articles">
+      <Section id="articles" title="Articles">
         <ArticleRegister heading="h3" />
       </Section>
-      <Section id="github" code="3." title="GitHub">
+      <Section id="github" title="GitHub">
         <p>
           {contributions !== null &&
             `${contributions.total.toLocaleString("en")} contributions in the last year. `}
@@ -43,13 +30,11 @@ export const Cover: FC = () => {
           </a>
         </p>
       </Section>
-      <Section id="about" code="4." title="About">
-        <p>
-          <Redacted>{profile.interests}</Redacted>
-        </p>
+      <Section id="about" title="About">
+        <p>{profile.interests}</p>
         <p>I work with {profile.tools.join(", ")}.</p>
       </Section>
-      <Section id="contact" code="5." title="Contact">
+      <Section id="contact" title="Contact">
         <LinkList links={contacts} />
       </Section>
     </>

@@ -597,6 +597,21 @@ tail by what is loaded, and gives way to the jet itself.
   the jet, and what is in it as far back.
 - It takes no time of its own: the hangar is shown as soon as it is there.
 
+## The glass
+
+All that is pressed and is not in a scene is of one glass, `shell/glass.css`:
+`.glass` with its blur and its lit rim, `.glass-key` for a button by itself,
+`.glass-tabs` for several with a lens over the chosen one, and `.glass-sheet`
+for a panel that scrolls. The screens in the scene have nothing of it.
+
+- `bendGlass` bends what is behind the rim, as a `ref`. It is for Chrome with a
+  mouse: Safari knows no SVG filter in `backdrop-filter` (WebKit bug 245510),
+  and has the blur and the rim without the bend.
+- A blur is worked out again for each frame of what is behind it. In the hangar
+  that is rare, as nothing is drawn when nothing moves. The dogfight has none
+  on a touch screen (`--glass-filter`), and its keys are painted as glass.
+- What follows a pointer or the camera is `--glass-solid`, without a blur.
+
 ## The text version
 
 Vite alone writes one `index.html` with an empty body. `vite/prerender.ts` runs
@@ -608,11 +623,9 @@ a server.
 
 - The page needs no script. The one it has chooses between the text and the
   hangar, and only fetches the hangar's code for the hangar.
-- `dossier.css` is its whole look. The typefaces are preloaded, for the text
-  only (`vite/fonts.ts`), and `optional`, so a line is never set twice.
-- `redactions.ts` lists the words under a bar. They stay in the HTML, for a
-  screen reader and a search engine, and a test checks that they are still
-  words of the content. Names, links and contacts are never covered.
+- `document.css` is its whole look, on the glass of `shell/glass.css`. The typeface is
+  preloaded (`vite/fonts.ts`), and `optional`, so a line is never set twice. On
+  a phone the sections are a bar under the thumb, elsewhere they are at the top.
 - Behind the hangar the text follows the camera: `pageText.ts` fetches the page
   of the address it goes to, so a screen reader has it.
 
