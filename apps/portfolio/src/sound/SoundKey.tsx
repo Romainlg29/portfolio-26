@@ -1,3 +1,4 @@
+import { Button } from "glisse";
 import { type FC, useEffect } from "react";
 import { currentRoute } from "@/router";
 import { Icon } from "@/shell/Icon";
@@ -26,6 +27,9 @@ const useSoundKey = (): void => {
   }, []);
 };
 
+const SOUND_ICON = <Icon name="sound" />;
+const SILENCE_ICON = <Icon name="silence" />;
+
 /** Turns the sound on and off. The hangar is heard while this is there. */
 export const SoundKey: FC = () => {
   const isOn = useSound((state) => state.isOn);
@@ -35,16 +39,13 @@ export const SoundKey: FC = () => {
   useSoundKey();
 
   return canSound() ? (
-    <button
-      type="button"
-      className="corner-key"
+    <Button
+      icon={isOn ? SOUND_ICON : SILENCE_ICON}
       title="Sound"
       aria-label="Sound"
       aria-pressed={isOn}
       aria-keyshortcuts="M"
       onClick={toggle}
-    >
-      <Icon name={isOn ? "sound" : "silence"} />
-    </button>
+    />
   ) : null;
 };

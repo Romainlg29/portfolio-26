@@ -78,9 +78,12 @@ const Back: FC<{ route: Route }> = ({ route }) => {
 
   return (
     way && (
-      <Button className="back" icon={BACK_ICON} onClick={goBack}>
-        <span className="spoken">Back to {way.name}</span>
-      </Button>
+      <Button
+        className="back"
+        icon={BACK_ICON}
+        aria-label={`Back to ${way.name}`}
+        onClick={goBack}
+      />
     )
   );
 };

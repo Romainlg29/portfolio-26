@@ -101,11 +101,7 @@
   flex: none;
   width: 22px;
   height: 22px;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  fill: currentcolor;
 }
 
 /* Several side by side, with a lens over the one that is chosen */
@@ -185,7 +181,7 @@
  * As Apple's is over a dark picture: nearly clear, with what is behind it bent far in from
  * a fine bright rim, and not a grey plate. A light of its own keeps it seen over black.
  */
-:is(.lg-button, .lg-tab-bar, .glass-link, .corner) {
+:is(.lg-button, .lg-tab-bar, .glass-link) {
   --lg-field-glass: rgb(255 255 255 / 7%);
   --lg-field-glass-active: rgb(255 255 255 / 16%);
   --lg-field-saturate: 1.8;
@@ -207,7 +203,7 @@
   font-weight: 510;
 }
 
-:is(.lg-button, .lg-tab-bar-glass, .glass-link, .corner).lg-glass[data-rim] {
+:is(.lg-button, .lg-tab-bar-glass, .glass-link).lg-glass[data-rim] {
   box-shadow:
     0 0 0 0.5px var(--lg-field-outline),
     0 8px 28px rgb(0 0 0 / 28%);

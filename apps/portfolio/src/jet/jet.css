@@ -257,15 +257,16 @@
   width: max-content;
   max-width: calc(100% - 24px);
   margin: 0;
-  padding: 8px 18px;
-  border-radius: 22px;
+  padding: 7px 14px;
+  border-radius: 999px;
   color: var(--bright);
   background: var(--glass-solid);
-  font-size: 14px;
-  text-align: center;
+  font-family: var(--glass-words);
+  font-size: 13px;
+  font-weight: 510;
   transform: translateX(-50%);
   pointer-events: none;
-  animation: cockpit-hint 1s ease-in 10s forwards;
+  animation: cockpit-hint 600ms ease-in 5s forwards;
 }
 
 @keyframes cockpit-hint {

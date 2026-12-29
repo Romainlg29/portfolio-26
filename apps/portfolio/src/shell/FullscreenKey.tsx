@@ -1,4 +1,5 @@
-import type { FC } from "react";
+import { Button } from "glisse";
+import type { FC, ReactNode } from "react";
 import {
   canFullscreen,
   needsHomeScreen,
@@ -8,38 +9,37 @@ import {
 import { Icon } from "./Icon";
 import { usePress } from "./usePress";
 
-type FullscreenProps = { className: string };
+type FullscreenProps = { className: string; children?: ReactNode };
 
 const toggle = (): void => void toggleFullscreen();
 
 /** Gives the page all of the screen, and gives it back. */
-export const FullscreenKey: FC<FullscreenProps> = ({ className }) => {
+export const FullscreenKey: FC<FullscreenProps> = ({ className, children }) => {
   const isOn = useIsFullscreen();
   const press = usePress(toggle, "lift");
 
   return canFullscreen() ? (
     <button type="button" className={className} aria-pressed={isOn} {...press}>
-      Fullscreen<span aria-hidden> {isOn ? "on" : "off"}</span>
+      {children}
     </button>
   ) : null;
 };
 
+const LARGER_ICON = <Icon name="larger" />;
+const SMALLER_ICON = <Icon name="smaller" />;
+
 /** The same as a picture, beside others. */
-export const FullscreenIconKey: FC<FullscreenProps> = ({ className }) => {
+export const FullscreenIconKey: FC = () => {
   const isOn = useIsFullscreen();
-  const press = usePress(toggle, "lift");
 
   return canFullscreen() ? (
-    <button
-      type="button"
-      className={className}
+    <Button
+      icon={isOn ? SMALLER_ICON : LARGER_ICON}
       title="Fullscreen"
       aria-label="Fullscreen"
       aria-pressed={isOn}
-      {...press}
-    >
-      <Icon name={isOn ? "smaller" : "larger"} />
-    </button>
+      onClick={toggle}
+    />
   ) : null;
 };
 

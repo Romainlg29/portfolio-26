@@ -1,6 +1,7 @@
 import { type FC, useCallback, useState } from "react";
 import type { HelmetSetting } from "@/jet/cockpit/seat";
 import { FullscreenKey } from "@/shell/FullscreenKey";
+import { Icon, type IconName } from "@/shell/Icon";
 import { usePress } from "@/shell/usePress";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
@@ -12,13 +13,24 @@ import { keepTouch } from "./keepTouch";
 import { TouchPicture } from "./TouchPicture";
 import { useTouchKeys } from "./useTouchKeys";
 
+/** What is seen of a key: a round of glass, lit while it is on, and its name under it. */
+const Face: FC<{ icon: IconName; name: string }> = ({ icon, name }) => (
+  <>
+    <span className="touch-face">
+      <Icon name={icon} />
+    </span>
+    <span className="touch-drawer-name">{name}</span>
+  </>
+);
+
 type HelmetKeyProps = {
+  icon: IconName;
   setting: HelmetSetting;
   state: keyof Helmet;
   name: string;
 };
 
-const HelmetKey: FC<HelmetKeyProps> = ({ setting, state, name }) => {
+const HelmetKey: FC<HelmetKeyProps> = ({ setting, state, icon, name }) => {
   const isOn = useHelmet((helmet) => helmet[state]);
   const press = usePress(useCallback(() => pressSeatKey(setting), [setting]));
 
@@ -29,19 +41,20 @@ const HelmetKey: FC<HelmetKeyProps> = ({ setting, state, name }) => {
       aria-pressed={isOn}
       {...press}
     >
-      {name}
+      <Face icon={icon} name={name} />
     </button>
   );
 };
 
 type JetKeyProps = {
   dogfight: Dogfight;
+  icon: IconName;
   action: "toggleLimiter" | "switchRadar" | "switchWeapon";
   name: string;
   isOn?: boolean;
 };
 
-const JetKey: FC<JetKeyProps> = ({ dogfight, action, name, isOn }) => {
+const JetKey: FC<JetKeyProps> = ({ dogfight, action, icon, name, isOn }) => {
   const press = usePress(
     useCallback(() => dogfight.combat.act(action), [dogfight, action]),
   );
@@ -53,7 +66,7 @@ const JetKey: FC<JetKeyProps> = ({ dogfight, action, name, isOn }) => {
       aria-pressed={isOn}
       {...press}
     >
-      {name}
+      <Face icon={icon} name={name} />
     </button>
   );
 };
@@ -73,18 +86,21 @@ const JetKeys: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
         <JetKey
           dogfight={dogfight}
           action="switchWeapon"
+          icon="bay"
           name={isRadarMissile ? "Radar missile" : "Heat missile"}
         />
       ) : null}
       <JetKey
         dogfight={dogfight}
         action="switchRadar"
+        icon="radar"
         name="Radar"
         isOn={isRadarOn}
       />
       <JetKey
         dogfight={dogfight}
         action="toggleLimiter"
+        icon="limiter"
         name="AoA limiter"
         isOn={!isLimiterOff}
       />
@@ -108,7 +124,7 @@ const VibrationKey: FC = () => {
       aria-pressed={isOn}
       {...press}
     >
-      Vibration
+      <Face icon="vibration" name="Vibration" />
     </button>
   );
 };
@@ -120,7 +136,7 @@ const MenuKey: FC = () => {
 
   return (
     <button type="button" className="touch-drawer-key" {...press}>
-      Menu
+      <Face icon="menu" name="Menu" />
     </button>
   );
 };
@@ -153,21 +169,31 @@ export const MoreDrawer: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
           <HelmetKey
             setting="seeThrough"
             state="isSeeThrough"
+            icon="through"
             name="DAS view"
           />
           <HelmetKey
             setting="nightView"
             state="isNightView"
+            icon="night"
             name="Night vision"
           />
           <HelmetKey
             setting="thermalView"
             state="isThermalView"
+            icon="thermal"
             name="Thermal view"
           />
-          <HelmetKey setting="helmetMarks" state="isMarking" name="Symbology" />
+          <HelmetKey
+            setting="helmetMarks"
+            state="isMarking"
+            icon="marks"
+            name="Symbology"
+          />
           <VibrationKey />
-          <FullscreenKey className="touch-drawer-key" />
+          <FullscreenKey className="touch-drawer-key">
+            <Face icon="larger" name="Fullscreen" />
+          </FullscreenKey>
           <MenuKey />
         </div>
       ) : null}
