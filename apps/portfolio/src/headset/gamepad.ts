@@ -11,6 +11,8 @@ export const BUTTONS = {
 /** A thumbstick is the second pair of axes: the first is a touchpad's. */
 const AXES = { across: 2, down: 3 } as const;
 const PRESSED = 0.5;
+/** Held so long, a button does its other thing. */
+export const HELD_MILLISECONDS = 450;
 
 type Held = Pick<XRInputSource, "gamepad"> | null;
 
