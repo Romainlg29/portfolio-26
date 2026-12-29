@@ -57,7 +57,7 @@ const nowOf = (): Arrangement => useLook.getState().displays.desk ?? PLAIN;
 const wordAt = (word: string, arrangement: Arrangement) => {
   const { scope, words } = createScope(arrangement);
 
-  paintArranging(scope);
+  paintArranging(scope, new Arranger());
 
   return words.get(word)!;
 };

@@ -712,6 +712,9 @@ README has the protocol.
   wide screen come out the same way (`LoosePages`), answer a press there, and go back when
   they are let go of by the screen. Nothing hung costs nothing: hung items are painted on one
   second canvas (`Sheet`) in every other of the visor's frames, and one page a frame at most.
+- Nothing is behind the items while they are laid out, and the world stays lit
+  (`Moment.isArranging`). Only what a pointer or a hand is on has an outline
+  (`Arranger.pointed`), and what is chosen has its corners.
 - Glass in the cockpit is only dimmed, with no blur and no shine: `headset/glass.ts` paints it
   for the plates, the `KeyBar` and the loose pages, and `dogfight.css` sets it for the page.
 - Behind a menu the cockpit is dark by the picture's exposure. What a hand points with, and

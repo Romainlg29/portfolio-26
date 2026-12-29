@@ -1,5 +1,6 @@
 import type { WebGPURenderer } from "three/webgpu";
 import { leaveLight } from "@/scene/leaveLight";
+import { useArranging } from "../hud/arrange/useArranging";
 import { useEmbed } from "../embed/useEmbed";
 import type { HelmetBoot, Moment } from "./HelmetBoot";
 
@@ -27,6 +28,7 @@ export class VisorLight {
 
     moment.isSeen = isReady && view === "flight";
     moment.isLoading = isLoading;
+    moment.isArranging = useArranging.getState().isOn;
     boot.advance(seconds, eyeSeconds, moment);
     leaveLight(renderer, EXPOSURE * boot.dazzle, boot.light.share);
   }
