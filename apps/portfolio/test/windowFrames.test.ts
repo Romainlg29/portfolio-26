@@ -48,6 +48,23 @@ describe("the window's frames while a headset is worn", () => {
     expect(stopped.setTimeout).not.toHaveBeenCalled();
   });
 
+  it("come no faster than a headset draws, for what draws by them", async () => {
+    let drawn = 0;
+    const draw = (): void => {
+      drawn += 1;
+      window.requestAnimationFrame(draw);
+    };
+
+    frames.hold();
+    draw();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 200);
+    });
+
+    expect(drawn).toBeGreaterThan(1);
+    expect(drawn).toBeLessThan(18);
+  });
+
   it("come also for whoever asked before the headset stopped them", async () => {
     frames.watch();
     await new Promise<number>((resolve) => {

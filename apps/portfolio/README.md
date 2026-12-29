@@ -443,6 +443,8 @@ taken on and off again is `WornSession`, for the hangar and the fight alike: eac
   out the other's in every frame.
 - A new shader that reads `screenUV` of such a picture has to go through that lens,
   or it is right for neither eye.
+- Whoever goes on in VR to another page has the page itself after 45 seconds without a
+  picture (`granted.ts`), and can press for VR there: nobody is stuck in the dark.
 - Compilations ask one after the other (`inTurn` in `rehearse.ts`). Two at a time took
   each other's state in three: one failed, and the next picture could go into a target
   that nobody sees.
@@ -1269,7 +1271,8 @@ another button, in the hangar too.
 - The headset stops the window's own frames meanwhile, and may slow its timers to one a
   second. Three waits for its shaders by both, and the land for its tiles by frames, so
   `windowFrames` has them go on: by messages to itself until the headset draws, and
-  then by its frames. It also takes over who asked before. An emulator in a desktop
+  then by its frames. Until then it gives no more than 72 a second, as the page draws by
+  them too, and faster only what asks for no time at all. It also takes over who asked before. An emulator in a desktop
   browser stops and slows nothing, and does not show what waits for ever.
 - `VrCockpit` puts the visitor's head where the pilot's is, whatever the height of
   their chair. The head is only ever moved by the visitor: no shaking, no sinking
