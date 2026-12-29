@@ -1,14 +1,27 @@
 import * as z from "zod/mini";
+import { PAINTS } from "@/deck/useLook";
 import { SIDES } from "../net/messages";
+
+// Named so, as it is no promise's
+const { catch: orElse } = z;
 
 const score = z.enum(["won", "drawn", "lost"]);
 const mode = z.enum(["ranked", "friendly", "training", "room"]);
 const side = z.enum(SIDES);
+/**
+ * How each jet was painted, by the number of its side. Empty for a flight from
+ * before that was kept, and grey where this page has never heard of the paint.
+ */
+const paints = z._default(
+  z.readonly(z.array(orElse(z.enum(PAINTS), "grey"))),
+  () => [],
+);
 
 /** What this browser knows of a training flight beside its recording. */
 const localFlight = z.object({
   id: z.string(),
   opponent: z.string(),
+  paints,
   /** Null for a flight that was cut short, as its ending is */
   score: z.nullable(score),
   ending: z.nullable(z.string()),
@@ -28,6 +41,7 @@ const serverFlight = z.object({
   opponent: z.string(),
   /** The callsigns of all, by the number of their side. Only among many */
   players: z._default(z.array(z.string()), () => []),
+  paints,
   score,
   ending: z.nullable(z.string()),
   seconds: z.number(),
@@ -41,7 +55,7 @@ export type ServerFlight = z.infer<typeof serverFlight>;
 /** A training flight as it is handed over once it has been flown. */
 export type FlownFlight = Pick<
   LocalFlight,
-  "id" | "opponent" | "score" | "ending" | "seconds" | "endedAt"
+  "id" | "opponent" | "paints" | "score" | "ending" | "seconds" | "endedAt"
 > & { file: Uint8Array<ArrayBuffer> };
 
 /** A flight in the list, wherever its recording is. */

@@ -127,7 +127,12 @@ const open = (side: Side) => {
 
   film.listen(listener);
   expect(
-    film.open(createFile(), { side, opponent: "3 others", players: PLAYERS }),
+    film.open(createFile(), {
+      side,
+      opponent: "3 others",
+      players: PLAYERS,
+      paints: [],
+    }),
   ).toBe(true);
 
   return { film, listener };
@@ -263,6 +268,7 @@ describe("a room flight on the list", () => {
       side: "three",
       opponent: "3 others",
       players: PLAYERS,
+      paints: [],
       score: "won",
       ending: "shotDown",
       seconds: 90,

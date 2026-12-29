@@ -942,7 +942,9 @@ README has the protocol.
   `dogfight-look`, and `deck/lockerSteps.ts` are the pages of the locker. A look that is not
   earned is not worn. `jet/Coat.ts` paints a jet by multiples of its grey, so light and wear
   stay as they were. The page tells the server its paint and rank (`dress`), which tells the
-  opponent: they are for show, so the server takes a pilot's word for them.
+  opponent: they are for show, so the server takes a pilot's word for them. A flight keeps
+  the `paints` of its jets by the number of their side, beside its recording and not in it,
+  so a replay shows them as they were flown (`paintsOf` in `replay/roster.ts`).
 - In a fight against a bot a `Coach` (`school/coach`) says which move would do now. `Duel`
   reads how the two jets fly round each other from what the pilot's own sensors see, and
   `tips.ts` lists when each tip fits, the gravest first. `paintCoach` shows it for a few

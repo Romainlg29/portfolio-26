@@ -70,7 +70,12 @@ const open = () => {
   const watcher = new ReplayCamera(film.groundHeight);
 
   film.hand = watcher;
-  film.open(flown.file, { side: "one", opponent: "Ace", players: [] });
+  film.open(flown.file, {
+    side: "one",
+    opponent: "Ace",
+    players: [],
+    paints: [],
+  });
 
   /** One frame of it, as the theatre has them. */
   const go = (seconds = FRAME): number => {
