@@ -59,6 +59,8 @@ pub struct Breeze {
     pub wind: Vec3,
     /// How fast it turns about the jet's length, right wing up, radians a second
     pub rolls: f32,
+    /// Whether there is water in it that freezes on what it meets
+    pub is_icy: bool,
 }
 
 impl Winds {
@@ -131,6 +133,7 @@ impl Winds {
         Breeze {
             wind: self.steady(position.y) + gust,
             rolls: (right_gust - left_gust).dot(up) * freely / (2.0 * WING_METERS),
+            is_icy: self.sky.is_stormy() && (DECK_BASE_METERS..DECK_TOP_METERS).contains(&position.y),
         }
     }
 }

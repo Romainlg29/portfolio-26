@@ -64,16 +64,18 @@ export const FIGHT_CONTROLLERS = {
   utility: [
     { name: "This menu", value: "B or Y" },
     { name: "Pause a replay", value: "A or X" },
-    { name: "Switch or screen", value: "Touch it" },
-    { name: "The same, from afar", value: "Point, trigger" },
-    { name: "Knob", value: "Trigger, and turn" },
-    { name: "Eject", value: "Trigger, and pull" },
+    { name: "Button or screen", value: "Touch it" },
+    { name: "Switch, guard, lever", value: "Grip it, and move" },
+    { name: "Knob", value: "Grip it, and turn" },
+    { name: "Eject", value: "Grip it, and pull" },
+    { name: "From afar", value: "Point, trigger" },
   ],
 } as const satisfies Record<string, readonly BoardEntry[]>;
 
 const IN_HANGAR: readonly BoardEntry[] = [
   { name: "Press a thing", value: "Touch it" },
   { name: "The same, from afar", value: "Point, trigger" },
+  { name: "Switch or knob", value: "Grip it, and move" },
   { name: "Change a store", value: "Its diamond, trigger" },
   { name: "Go back", value: "B or Y" },
   { name: "Stand elsewhere", value: "Stick ahead, let go" },

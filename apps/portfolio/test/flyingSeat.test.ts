@@ -48,6 +48,7 @@ const fightWith = (attitude: Quaternion, foe = still(0, 1000, -2000)): Combat =>
   ({
     own: { attitude, ...still(0, 1000, 0) },
     missiles: new Map(),
+    input: { controls: {}, trim: {} },
     view: {
       sensors: {
         radar: { mode: "search", rangeMeters: 160_000, reachRadians: 1.2 },

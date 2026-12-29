@@ -7,6 +7,7 @@ use crate::loadout::{Hardpoint, Load, MissileKind};
 use crate::picture::{Picture, Track};
 use crate::sensors::{Sight, tuning};
 use crate::sky::Sky;
+use crate::systems::Systems;
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
@@ -143,6 +144,9 @@ pub struct OwnJet {
     pub airframe: [f32; PARTS],
     #[serde(skip_serializing_if = "Option::is_none")]
     pub damage: Option<Damage>,
+    /// How its systems do, once its pilot has touched a switch that moves them
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub systems: Option<Systems>,
     pub rounds: u32,
     /// Flares
     pub decoys: u32,
@@ -172,6 +176,26 @@ pub struct OwnJet {
     pub seconds_outside: f32,
 }
 
+/// What others see of a jet's systems: a nozzle with no fire in it, and wheels.
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeenSystems {
+    /// How fast each turns, from 0 to 1
+    #[serde(serialize_with = "rounded_shares")]
+    pub engines: [f32; 2],
+    #[serde(serialize_with = "rounded")]
+    pub gear: f32,
+}
+
+impl SeenSystems {
+    /// None where there is nothing to see.
+    pub(crate) fn of(systems: &Systems) -> Option<Self> {
+        let Systems { engines, gear, .. } = *systems;
+
+        (engines != [1.0; 2] || gear > 0.0).then_some(Self { engines, gear })
+    }
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SeenJet {
@@ -184,6 +208,8 @@ pub struct SeenJet {
     pub airframe: [f32; PARTS],
     #[serde(skip_serializing_if = "Option::is_none")]
     pub damage: Option<Damage>,
+    #[serde(rename = "systems", skip_serializing_if = "Option::is_none")]
+    pub seen_systems: Option<SeenSystems>,
     pub is_firing: bool,
     /// Its bay stands open, to launch from it
     pub is_bay_open: bool,
@@ -317,6 +343,7 @@ impl Fight {
             health: combatant.health,
             airframe: combatant.jet.airframe.0,
             damage: Damage::of(combatant),
+            seen_systems: SeenSystems::of(&combatant.jet.systems),
             is_firing: self.is_firing(side),
             is_bay_open: combatant.is_bay_open(),
             wing_stores: combatant.loadout.wing_stores(),
@@ -379,6 +406,7 @@ fn own_jet(you: &Combatant, is_firing: bool) -> OwnJet {
         health: you.health,
         airframe: you.jet.airframe.0,
         damage: Damage::of(you),
+        systems: (!you.jet.systems.is_untouched()).then_some(you.jet.systems),
         rounds: you.rounds,
         decoys: you.decoys,
         chaff: you.chaff,

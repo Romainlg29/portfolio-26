@@ -1,4 +1,5 @@
 import { Vector3 } from "three";
+import { useCockpit } from "@/jet/cockpit/useCockpit";
 import { createFilter, createGain, playLoop } from "@/sound/graph/nodes";
 import type { Combat } from "../combat/Combat";
 import { STEP_SECONDS } from "../flight/OwnJet";
@@ -71,6 +72,13 @@ const CHIMES: Readonly<
   pass: { hertz: [440, 554, 659, 880, 1109, 1319], seconds: 0.16 },
 };
 const CHIME_LEVEL = 0.2;
+
+/** What the knobs of a cockpit leave of a tone: 1 where they are left. */
+const volumeOf = (knob: "first-volume" | "second-volume"): number => {
+  const { knobs } = useCockpit.getState();
+
+  return 4 * (knobs[knob] ?? 0.5) * (knobs["panel-volume"] ?? 0.5);
+};
 
 /** A noise that never ends, through a filter and at a level that glide. */
 class Voice {
@@ -262,7 +270,11 @@ export class CockpitSound {
     const { hertz, seconds } = CHIMES[chime];
 
     for (const [index, tone] of hertz.entries()) {
-      this._ring(tone, { seconds, level: CHIME_LEVEL }, index * seconds * 0.8);
+      this._ring(
+        tone,
+        { seconds, level: CHIME_LEVEL * volumeOf("second-volume") },
+        index * seconds * 0.8,
+      );
     }
   }
 
@@ -333,7 +345,11 @@ export class CockpitSound {
   protected _run({ own, view, shown }: Combat): void {
     const { throttle } = own;
     const { airframe, damage } = shown.own;
-    const running = runningOf(airframe, view?.you.fuelKilograms);
+    const running = runningOf(
+      airframe,
+      view?.you.fuelKilograms,
+      own.systems.engines,
+    );
     const roughness = running > 0 ? roughnessOf(airframe, damage) : 0;
     // Another each time that this is asked, some thirty times a second
     const steady = 1 - roughness * STUMBLE * Math.random();
@@ -381,7 +397,11 @@ export class CockpitSound {
     const { hertz, seconds: each } = ALERTS[alert];
 
     for (const [index, tone] of hertz.entries()) {
-      this._ring(tone, { seconds: each, level: ALERT_LEVEL }, index * each);
+      this._ring(
+        tone,
+        { seconds: each, level: ALERT_LEVEL * volumeOf("first-volume") },
+        index * each,
+      );
     }
   }
 
@@ -445,7 +465,9 @@ export class CockpitSound {
     );
     this._glide(
       this._seeker.level.gain,
-      lock === 0 ? 0 : 0.05 + 0.05 * Number(isLocked),
+      lock === 0
+        ? 0
+        : (0.05 + 0.05 * Number(isLocked)) * volumeOf("second-volume"),
       0.02,
     );
 
@@ -460,7 +482,9 @@ export class CockpitSound {
     );
     this._glide(
       this._warning.level.gain,
-      (isLive && isMissileComing && isOn) || isChirping ? 0.06 : 0,
+      (isLive && isMissileComing && isOn) || isChirping
+        ? 0.06 * volumeOf("first-volume")
+        : 0,
       0.005,
     );
   }

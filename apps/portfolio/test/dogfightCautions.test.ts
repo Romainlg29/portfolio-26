@@ -141,6 +141,7 @@ const fightWith = (you: Suffering, foe: Suffering): Combat => {
     attitude: new Quaternion(),
     throttle: 0.8,
     loadFactor: 1,
+    systems: { engines: [1, 1], auxiliary: 0, gear: 0, ice: 0 },
   };
 
   return {

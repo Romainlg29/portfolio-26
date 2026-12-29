@@ -102,6 +102,34 @@ their `stamina`, and the page darkens the sight by it.
   battle (`MAP_METERS`). Jets, missiles and rounds end in it, and no sensor or
   missile sees through it: a ridge breaks a lock. `../tools/ground` makes `combat/ground`.
 
+## The switches in the cockpit
+
+What the pilot has switched is a number in `controls.switches`, a bit for each switch that
+does not stand as a fight begins with it: `Switches` in `systems.rs`, and `jetSwitches.ts` in
+the page. `Systems` has what comes of it, and a jet whose switches nobody touches flies as if
+there were none, to the bit.
+
+| Switch                        | What it does in the air                                                                                       |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Engine 1, engine 2            | Off, it runs down in 3 s, and the jet is pulled to its side. On, it is back in 9 s, if it can be lit          |
+| Engine master                 | Shuts the fuel to both                                                                                        |
+| Ignition                      | What burns goes on. What is out stays out                                                                     |
+| Engine control on secondary   | No reheat, and an engine 2.5 times as slow to answer                                                          |
+| Fuel boost                    | Without it no reheat, at most 90 % throttle, and 60 % over 6,000 m. An engine starves in a push below 0 g     |
+| Generators, battery, APU      | Without a generator that turns or the APU, no radar, helmet, DAS, jammer or laser. Without the battery too, no weapon goes |
+| Fuel dump                     | 25 kg a second, down to 700 kg                                                                                |
+| Landing gear                  | Down in 4 s, and brakes hard                                                                                  |
+| Anti-ice                      | Off in a storm's cloud, ice takes up to 60 % of the thrust in 75 s. It melts in 12 s                           |
+| Cabin air, oxygen             | Without them the pilot blacks out sooner in thin air, and faints high up                                      |
+| G suit                        | Without it the pilot bears less load                                                                          |
+| Jammer                        | Other radars find the jet later. It is found by who comes near, and missiles go for its noise in the notch    |
+| Laser                         | Armed, the infrared sensor has a range from farther off                                                       |
+| Emergency jettison            | Drops all that hangs under the wings                                                                          |
+
+An engine is lit by a spark, with fuel, below 12,000 m, and with air to turn it: 140 m/s of
+wind, the APU, or the other engine. The stick needs the pumps on the engines: with none
+turning the APU gives most of their force, and what is left without it is less than half.
+
 ## Wind and rough air
 
 `wind.rs` works out how the air moves from a number (`windSeed` in a view), the sky, the place and
@@ -558,7 +586,7 @@ JSON over `/v1/play`. `protocol.rs` is the truth of it.
 | `queue`, `host`, `train { skill }`, `join { code }`, each `{ loadout }`                                  | `skill` is `rookie`, `veteran`, `ace` or `ai`. All but `join` take a `battle`, `dogfight` without one. `host` and `train` take a `sky`, `day` without one                  |
 | `cancel`                                                                                                 | Neither waits nor hosts any more                                                                                                                                           |
 | `ready`                                                                                                  | It can show the fight, which begins 4 s after both can                                                                                                                     |
-| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring, isLimiterOff }`                      | One for each step that the page flies, sixty a second                                                                                                                      |
+| `controls { number, pitch, roll, yaw, throttle, airbrake, isFiring, isLimiterOff, switches }`                 | One for each step that the page flies, sixty a second. `switches` is 0 if left out                                                                                                                      |
 | `switchWeapon`, `launch`, `releaseDecoy`, `releaseChaff`, `switchRadar`, `putOutFire`, `leave`, `rename` | `releaseDecoy` lets a flare go, `putOutFire` shuts down the engine that burns                                                                                              |
 | `lock { look }`                                                                                          | The helmet lock, see "Locking". `look` is the head's direction `[x, y, z]`, or left out                                                                                    |
 | `select { id }`                                                                                          | Goes for another jet, see "Among many"                                                                                                                                     |
@@ -598,7 +626,8 @@ The world is three.js's: metres, y up, a jet along its own -z, attitudes as x, y
 Both jets have an `airframe` in the view: how whole the left wing, the right wing, the left
 engine, the right engine and the nose are, from 1 to 0. Both have `surfaces`: elevons as
 they pitch and as they roll, split rudders and air brake, each a share of its travel. One's
-own has `fuelKilograms` too.
+own has `fuelKilograms` too, and `systems`: how fast each engine and the APU turn, how far the
+gear is down and how much ice there is, from 0 to 1.
 
 A jet that is damaged inside also has a `damage`: `systems`, how whole the left elevon, the
 right elevon, the rudders, the left tank, the right tank, the body's tank, the hydraulics, the

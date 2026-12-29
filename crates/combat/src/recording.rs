@@ -16,8 +16,10 @@ use crate::missile::Missile;
 use crate::picture::{Picture, Radar, RadarMode};
 use crate::sensors::Sight;
 use crate::sky::Sky;
+use crate::systems::{Switches, Systems};
 use crate::view::{
-    Damage, Motion, OtherJet, OwnJet, PhaseName, SeenJet, SeenMissile, View, rounded, rounded_vector,
+    Damage, Motion, OtherJet, OwnJet, PhaseName, SeenJet, SeenMissile, SeenSystems, View, rounded,
+    rounded_vector,
 };
 use crate::wind::Winds;
 use glam::{Quat, Vec3};
@@ -202,6 +204,13 @@ const IS_RADAR_ON: i32 = 16;
 /// are out. Files from before pilots grew
 /// tired have none there, which says that they are rested.
 const SPENT_AT: usize = 5;
+const SPENT: i32 = 0xff;
+/// And after that, which engines have stopped, and whether the gear is out.
+const LEFT_HAS_STOPPED: i32 = 1 << 13;
+const RIGHT_HAS_STOPPED: i32 = 1 << 14;
+const IS_GEAR_OUT: i32 = 1 << 15;
+/// Of its push, less than which an engine is as good as out.
+const STANDS_STILL: f32 = 0.5;
 
 /// Of the stores' number, the first bits say which hardpoints still hold something, and
 /// after them come two for each: how many have left the rack there.
@@ -425,7 +434,10 @@ pub(crate) fn numbers_of(
         | (i32::from(combatant.weapon == MissileKind::ShortRange) * HAS_SHORT_RANGE_CHOSEN)
         | (i32::from(is_there) * IS_THERE)
         | (i32::from(combatant.is_radar_on) * IS_RADAR_ON)
-        | ((((1.0 - jet.stamina) * 100.0).round() as i32) << SPENT_AT);
+        | ((((1.0 - jet.stamina) * 100.0).round() as i32) << SPENT_AT)
+        | (i32::from(jet.systems.push(0) < STANDS_STILL) * LEFT_HAS_STOPPED)
+        | (i32::from(jet.systems.push(1) < STANDS_STILL) * RIGHT_HAS_STOPPED)
+        | (i32::from(jet.systems.gear > 0.5) * IS_GEAR_OUT);
     let values = jet
         .position
         .to_array()
@@ -728,6 +740,15 @@ impl Shown {
         }
     }
 
+    /// Its engines and its gear, either way: a frame says no more of them.
+    fn systems(&self) -> Option<Systems> {
+        let share = |flag: i32| if self.flags & flag != 0 { 1.0 } else { 0.0 };
+        let engines = [1.0 - share(LEFT_HAS_STOPPED), 1.0 - share(RIGHT_HAS_STOPPED)];
+        let systems = Systems { engines, gear: share(IS_GEAR_OUT), ..Systems::default() };
+
+        (!systems.is_untouched()).then_some(systems)
+    }
+
     fn as_own(&self) -> OwnJet {
         OwnJet {
             motion: self.motion,
@@ -735,11 +756,12 @@ impl Shown {
             load_factor: self.load_factor,
             angle_of_attack_radians: self.angle_of_attack_radians,
             fuel_kilograms: self.fuel_kilograms,
-            stamina: 1.0 - (self.flags >> SPENT_AT).clamp(0, 200) as f32 / 100.0,
+            stamina: 1.0 - (self.flags >> SPENT_AT & SPENT) as f32 / 100.0,
             acknowledged: 0,
             health: self.health,
             airframe: self.airframe,
             damage: self.damage,
+            systems: self.systems(),
             rounds: self.rounds,
             decoys: self.decoys,
             chaff: self.chaff,
@@ -777,6 +799,7 @@ impl Shown {
             health: self.health,
             airframe: self.airframe,
             damage: self.damage,
+            seen_systems: self.systems().as_ref().and_then(SeenSystems::of),
             is_firing: self.flags & IS_FIRING != 0,
             is_bay_open: self.flags & IS_BAY_OPEN != 0,
             wing_stores: self
@@ -792,9 +815,10 @@ impl Shown {
 
 /// Controls as whole numbers. `Controls::within_reach` leaves nothing between them.
 fn whole(controls: &Controls) -> [i32; 6] {
-    let Controls { pitch, roll, yaw, throttle, airbrake, is_firing, is_limiter_off } = *controls;
+    let Controls { pitch, roll, yaw, throttle, airbrake, is_firing, is_limiter_off, switches } = *controls;
     let steps = |value: f32| (value * Controls::STEPS).round() as i32;
-    let switches = i32::from(is_firing) | i32::from(is_limiter_off) << 1;
+    // The last came later: a file from before has none, and they were all as they belong
+    let switches = i32::from(is_firing) | i32::from(is_limiter_off) << 1 | (switches.0 as i32) << 2;
 
     [steps(pitch), steps(roll), steps(yaw), steps(throttle), steps(airbrake), switches]
 }
@@ -810,6 +834,7 @@ fn from_whole([pitch, roll, yaw, throttle, airbrake, switches]: [i32; 6]) -> Con
         airbrake: share(airbrake),
         is_firing: switches & 1 != 0,
         is_limiter_off: switches & 2 != 0,
+        switches: Switches(switches as u32 >> 2),
     }
 }
 
@@ -1035,6 +1060,30 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn flies_again_with_every_switch_that_was_thrown() {
+        let mut fight = Fight::range(Default::default(), false, 3).under(Sky::Storm).in_wind().recorded();
+        fight.be_ready(Side::One);
+
+        for step in 0..(Switches::COUNT + 1) * 240 {
+            let switches = Switches((1 << (step / 240)) >> 1);
+            fight.control(Side::One, step, Controls { throttle: 0.9, switches, ..Controls::default() });
+            fight.step();
+        }
+
+        assert_ne!(fight.combatants[0].jet.systems, Systems::default());
+
+        let recording = Recording::read(&fight.recording().unwrap()).unwrap();
+        let again = recording.fly_again(|_| {}).unwrap();
+        assert_eq!(format!("{:?}", again.combatants[0].jet), format!("{:?}", fight.combatants[0].jet));
+
+        let stopped = (0..recording.frames())
+            .filter_map(|frame| recording.view(frame, Side::One)?.you.systems)
+            .filter(|systems| systems.engines[0] == 0.0)
+            .count();
+        assert!(stopped > 0, "a frame says that an engine has stopped");
     }
 
     #[test]

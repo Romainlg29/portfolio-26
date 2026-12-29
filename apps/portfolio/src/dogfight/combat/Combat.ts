@@ -1,5 +1,6 @@
 import { Vector3 } from "three";
 import { type Ahead, Follower } from "../flight/Follower";
+import { Autopilot } from "../flight/Autopilot";
 import { OwnJet, STEP_SECONDS } from "../flight/OwnJet";
 import type { Rules } from "../flight/Rules";
 import type { JetAction, PilotInput } from "../input/PilotInput";
@@ -115,6 +116,8 @@ export class Combat {
   protected readonly _choice = new TargetChoice();
   /** Helps to aim the gun while its trigger is held */
   readonly gunAid = new GunAid();
+  /** Holds heading and height while its switch is on */
+  readonly autopilot = new Autopilot();
   protected _seconds = 0;
   /** Since the last word of the server */
   protected _untoldSeconds = 0;
@@ -200,6 +203,7 @@ export class Combat {
       this.tally.clear();
       this.head.reset();
       this.input.release();
+      this.autopilot.letGo();
     }
   }
 
@@ -332,6 +336,8 @@ export class Combat {
     }
 
     input.read(seconds);
+    if (input.copilot) this.autopilot.letGo();
+    else this.autopilot.steer(own, input);
     // Not over an instructor who flies in the pilot's place
     if (useControls.getState().isGunAidOn && !input.copilot) {
       this.gunAid.steer(this, input.controls, seconds);
@@ -446,7 +452,7 @@ export class Combat {
     jet.isBayOpen = view?.you.isBayOpen ?? false;
     jet.isFiring = this.isGunFiring;
     jet.loadFactor = own.loadFactor;
-    jet.throttle = own.throttle;
+    jet.push(own.throttle, own.systems.engines);
     jet.surfaces.copy(own.surfaces);
     if (!view) return;
 

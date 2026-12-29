@@ -9,7 +9,6 @@ import {
   takeSeat,
 } from "../src/jet/cockpit/seat";
 import { isOn, switchTo, useCockpit } from "../src/jet/cockpit/useCockpit";
-import { useEngines } from "../src/jet/engines";
 
 const act = vi.fn<FlyingSeat["act"]>();
 const moveLever = vi.fn<FlyingSeat["moveLever"]>();
@@ -26,6 +25,7 @@ const seat = {
   readArms: () => ({ chaff: chaffLeft }),
   readRadar: () => radarMode,
   readCondition: () => ({ leftEngine: firstEngine }),
+  readFlown: () => ({ metersPerSecond: 250, altitudeMeters: 5000 }),
 } as unknown as FlyingSeat;
 
 let leave = (): void => undefined;
@@ -94,16 +94,6 @@ describe("the controls in a fight", () => {
     turnTo(controlNamed("throttle"), 0.4);
 
     expect(moveLever).toHaveBeenCalledWith(0.4);
-  });
-
-  it("leaves the engines alone, and says why", () => {
-    const before = useEngines.getState();
-
-    press("first-engine");
-    vi.runAllTimers();
-
-    expect(useEngines.getState()).toEqual(before);
-    expect(message()).toContain("in flight");
   });
 
   it("puts a fire out with the switch of the engine that burns", () => {

@@ -1,9 +1,6 @@
 import {
-  BoxGeometry,
   Euler,
   Group,
-  Mesh,
-  MeshBasicMaterial,
   type Object3D,
   type PerspectiveCamera,
   Quaternion,
@@ -13,34 +10,28 @@ import {
 import { buttonName } from "@/access/buttonName";
 import { useOutlines } from "@/access/outlined";
 import { OUTLINE_NAMES } from "@/access/outlineNames";
+import type { Control } from "@/jet/cockpit/controls";
 import type { BoardEntry } from "@/deck/board";
-import { ORDER, OVER_ALL } from "./overlay";
 import { CockpitHand } from "./CockpitHand";
 import { cockpitInReach } from "./cockpitInReach";
+import { ControlGrip } from "./ControlGrip";
 import { Fingertip } from "./Fingertip";
-import { pulse, triggerOf } from "./gamepad";
+import { BUTTONS, isDown, pulse, triggerOf } from "./gamepad";
 import { Glove } from "./Glove";
-import { HintCard } from "./HintCard";
+import { HandSigns } from "./HandSigns";
 import { type Item, meetFirst, type Panel } from "./panel";
-import { Plate } from "./Plate";
 import type { SceneHand } from "./SceneHand";
 import type { GrippingHand, HandSide } from "./SeatGrips";
 
-/** How far a ray is drawn that meets nothing, and how far one reaches. */
-const RAY_METERS = 1.2;
+/** How far a ray reaches. */
 const REACH_METERS = 60;
 /** In the seat nothing is farther off than this. */
 const SEAT_METERS = 1.6;
-const THICKNESS_METERS = 0.0025;
 /** A ray begins so far behind the finger's end, to find what it is in. */
 const BEHIND_METERS = 0.05;
-/** How high the name's plate is, a metre away, and how far over the ray. */
-const NAME_METERS = 0.032;
-const NAME_RAISED = 0.05;
-/** The card stands over the hand, and is there while the hand is looked at. */
-const CARD_RAISED_METERS = 0.09;
-const LOOKED_AT = { from: Math.cos(0.3), until: Math.cos(0.45) } as const;
 const TICK = { strength: 0.25, milliseconds: 12 } as const;
+/** So near to a button or a screen, a hand that closes presses it. */
+const SQUEEZED_METERS = 0.035;
 const PRESS = { strength: 0.6, milliseconds: 20 } as const;
 
 const nameOfOutline = (): string | null => {
@@ -57,15 +48,20 @@ const nameOfOutline = (): string | null => {
 const fromFinger = (meters: number | null): number | null =>
   meters === null ? null : meters - BEHIND_METERS;
 
-/** How a hand lies on its lever: the stick stands, and the throttle is a bar. */
-const LIES: Readonly<Record<HandSide, Quaternion>> = {
-  right: new Quaternion(),
-  left: new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -Math.PI / 2),
+/**
+ * How a hand lies on its lever: the stick stands, and the throttle is a bar.
+ * The one's middle is a little behind the place that the model has for the hand.
+ */
+const LIES: Readonly<Record<HandSide, { turn: Quaternion; at: Vector3 }>> = {
+  right: { turn: new Quaternion(), at: new Vector3(0.0085, 0, 0.0168) },
+  left: {
+    turn: new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -Math.PI / 2),
+    at: new Vector3(-0.0085, 0, 0.0088),
+  },
 };
 
 const angles = new Euler();
-const towards = new Vector3();
-const looking = new Vector3();
+const middle = new Vector3();
 const inverse = new Quaternion();
 
 /**
@@ -77,23 +73,23 @@ export class Hand extends Group implements GrippingHand {
   readonly side: HandSide;
   readonly raycaster = new Raycaster(undefined, undefined, 0, REACH_METERS);
   readonly cockpit = new CockpitHand();
+  /** The switch, or knob, that it is at or has */
+  readonly grip = new ControlGrip();
   /** The hand to the scene's own things, where it has any to press */
   readonly scene: SceneHand | null;
   /** In the seat's frame */
   readonly place = new Vector3();
   readonly attitude = new Quaternion();
   twistRadians = 0;
+  /** In the world: where its finger and its thumb meet, and how it is turned */
+  readonly pinch = new Vector3();
+  readonly turn = new Quaternion();
   isTracked = false;
   source: XRInputSource | null = null;
   /** What of the headset's own panels it is on */
   item: Item | null = null;
   protected readonly _glove: Glove;
-  protected readonly _card = new HintCard();
-  protected readonly _name = new Plate(NAME_METERS);
-  protected readonly _ray = new Mesh(
-    new BoxGeometry(1, 1, 1).translate(0, 0, -0.5),
-    new MeshBasicMaterial({ ...OVER_ALL, opacity: 0.7 }),
-  );
+  protected readonly _signs = new HandSigns();
   protected readonly _finger = new Fingertip();
   /** What the scene called what it is on, as it came to it */
   protected _outline: string | null = null;
@@ -102,22 +98,35 @@ export class Hand extends Group implements GrippingHand {
   /** How far the finger's end is from what it is on: in it, less than nothing. */
   protected _meters: number | null = null;
   protected _isBusy = false;
+  /** Whether it has the stick, or the throttle: its card is for those. */
+  protected _hasLever = false;
   protected _isTaking = false;
+  protected _isSqueezed = false;
+  /** Whether it closed on what is only pressed */
+  protected _hasSqueezed = false;
 
   constructor(side: HandSide, scene: SceneHand | null) {
     super();
     this.side = side;
     this.scene = scene;
     this._glove = new Glove(side);
-    this._ray.renderOrder = ORDER.ray;
-    this._ray.frustumCulled = false;
     this.visible = false;
-    this.add(this._glove, this._ray, this._name, this._card);
+    this.add(this._glove, this._signs);
   }
 
   /** Whether it does something else than to point. */
   get isBusy(): boolean {
     return this._isBusy;
+  }
+
+  /** Whether it closed on something, and has no lever until it opens. */
+  get isTaken(): boolean {
+    return this.grip.isHolding || this._hasSqueezed;
+  }
+
+  /** What it is on, or has, for the cockpit to light. */
+  get control(): Control | null {
+    return this.grip.control ?? this.cockpit.found?.control ?? null;
   }
 
   /**
@@ -133,7 +142,7 @@ export class Hand extends Group implements GrippingHand {
   ): void {
     this.visible = Boolean(ray);
     this.isTracked = Boolean(ray && grip);
-    this._name.visible = false;
+    this._hasLever = false;
     if (!ray) {
       this.rest();
 
@@ -150,13 +159,57 @@ export class Hand extends Group implements GrippingHand {
     this.place.copy(glove.position).applyQuaternion(seat);
     this.attitude.copy(glove.quaternion).premultiply(seat);
     this._aimRay();
+    this.pinch
+      .copy(glove.pinch)
+      .applyQuaternion(glove.quaternion)
+      .add(glove.position)
+      .applyMatrix4(this.matrixWorld);
+    this.getWorldQuaternion(this.turn).multiply(glove.quaternion);
+  }
+
+  /**
+   * Closes on the switch that it is at, before a lever can have it, and lets go
+   * of that as it opens.
+   */
+  grasp(): void {
+    const { grip, _isSqueezed: wasSqueezed } = this;
+    const isSqueezed = this.isTracked && isDown(this.source, BUTTONS.grip);
+
+    this._isSqueezed = isSqueezed;
+    if (!isSqueezed) {
+      this._hasSqueezed = false;
+      grip.letGo("grip");
+    }
+    if (grip.isHolding || (isSqueezed && wasSqueezed)) return;
+
+    // What it has by its ray it keeps, whatever it comes by
+    if (this._isTaking) {
+      grip.leave();
+
+      return;
+    }
+
+    grip.seek(this.side, this, this._glove.getWorldPosition(middle));
+    if (!isSqueezed || this.item) return;
+    if (grip.take("grip", this)) this._feelPress();
+    else if (this._isAtFlat) {
+      this._hasSqueezed = true;
+      this._feelPress();
+      this.cockpit.touch(this);
+    }
   }
 
   /** Finds what the hand is on, the headset's own panels first. */
   point(panels: readonly Panel[], seconds: number): void {
     this._isBusy = false;
-    this._glove.close("point", 0, seconds);
     this._find(panels);
+    if (this.item) this.grip.leave();
+    this._glove.close(this.grip.control ? "reach" : "point", 0, seconds);
+    if (this.grip.control) {
+      this._beAt();
+
+      return;
+    }
     if (this._finger.follow(this._meters)) this._touch();
     else if (this._finger.hasLeft) this._lift();
     this._feel();
@@ -169,19 +222,41 @@ export class Hand extends Group implements GrippingHand {
     this._show(meters - BEHIND_METERS, null);
   }
 
+  /** Moves the switch that it has, and is seen to hold it. */
+  work(seconds: number): void {
+    const { grip, _glove: glove } = this;
+    const isHandle = grip.control?.kind === "handle";
+
+    this._isBusy = true;
+    if (grip.follow(this)) this._feelPress();
+
+    this.worldToLocal(grip.placeOf(glove.position));
+    this._signs.nameAt(glove.position, grip.words);
+    if (!isHandle) {
+      glove.position.sub(
+        middle.copy(glove.pinch).applyQuaternion(glove.quaternion),
+      );
+    }
+    glove.close(isHandle ? "hold" : "pinch", 0, seconds);
+  }
+
   /** Closes round a lever, wherever the hand itself is. */
   hold(lever: Object3D, seconds: number): void {
     const { _glove: glove } = this;
 
+    const { turn, at } = LIES[this.side];
+
     if (!this._isBusy) this.leave();
     this._isBusy = true;
-    this._ray.visible = false;
+    this._hasLever = true;
+    this._signs.hideRay();
     lever.updateWorldMatrix(true, false);
     this.worldToLocal(glove.position.setFromMatrixPosition(lever.matrixWorld));
     glove.quaternion
       .setFromRotationMatrix(lever.matrixWorld)
       .premultiply(this.getWorldQuaternion(inverse).invert())
-      .multiply(LIES[this.side]);
+      .multiply(turn);
+    glove.position.add(middle.copy(at).applyQuaternion(glove.quaternion));
     glove.close("hold", triggerOf(this.source), seconds);
   }
 
@@ -189,12 +264,12 @@ export class Hand extends Group implements GrippingHand {
   rest(): void {
     this.leave();
     this._isBusy = true;
-    this._ray.visible = false;
+    this._signs.hideRay();
   }
 
   /** What the buttons do, for the card. */
   hint(rows: readonly BoardEntry[]): void {
-    this._card.say(rows);
+    this._signs.hint(rows);
   }
 
   take(): void {
@@ -202,6 +277,11 @@ export class Hand extends Group implements GrippingHand {
 
     this._isTaking = true;
     if (this.item) return;
+    if (this.grip.take("trigger", this)) {
+      this._feelPress();
+
+      return;
+    }
     if (cockpitInReach()) this.cockpit.take(this);
     else this.scene?.take();
   }
@@ -216,6 +296,7 @@ export class Hand extends Group implements GrippingHand {
     if (!this._isTaking) return;
 
     this._isTaking = false;
+    this.grip.letGo("trigger");
     this.cockpit.letGo();
     if (!cockpitInReach()) this.scene?.letGo(false);
   }
@@ -224,6 +305,7 @@ export class Hand extends Group implements GrippingHand {
   leave(): void {
     if (this.scene?.object) this.scene.leave();
     this.cockpit.leave();
+    this.grip.leave();
     this._finger.lift();
     this._isTaking = false;
     this.item = null;
@@ -233,52 +315,52 @@ export class Hand extends Group implements GrippingHand {
 
   /** Turns what is read to the eyes, and keeps it as large at any distance. */
   faceTo(camera: PerspectiveCamera): void {
-    const { _name: name, _card: card, _glove: glove } = this;
-
-    if (name.visible) {
-      const meters = name.position.distanceTo(camera.position);
-
-      name.scale.setScalar(meters);
-      name.position.y += meters * NAME_RAISED;
-      name.quaternion.copy(camera.quaternion);
-    }
-
-    towards.copy(glove.position).sub(camera.position).normalize();
-    looking.set(0, 0, -1).applyQuaternion(camera.quaternion);
-    card.visible =
-      this._isBusy &&
-      towards.dot(looking) > (card.visible ? LOOKED_AT.until : LOOKED_AT.from);
-    if (!card.visible) return;
-
-    card.position.copy(glove.position);
-    card.position.y += CARD_RAISED_METERS;
-    card.quaternion.copy(camera.quaternion);
+    this._signs.faceTo(camera, this._glove.position, this._hasLever);
   }
 
   override dispose(): void {
     this.cockpit.leave();
+    this.grip.leave();
     this._glove.dispose();
-    this._card.dispose();
-    this._name.dispose();
-    this._ray.geometry.dispose();
-    this._ray.material.dispose();
+    this._signs.dispose();
   }
 
   protected _aimRay(): void {
-    const { _glove: glove, _ray: drawn } = this;
+    const { _glove: glove, _signs: signs } = this;
     const { ray } = this.raycaster;
 
-    drawn.quaternion.copy(glove.quaternion);
-    drawn.position
-      .copy(glove.tip)
-      .applyQuaternion(glove.quaternion)
-      .add(glove.position);
-    ray.origin.copy(drawn.position).applyMatrix4(this.matrixWorld);
+    signs.aim(glove);
+    ray.origin.copy(signs.start).applyMatrix4(this.matrixWorld);
     ray.direction
       .set(0, 0, -1)
-      .applyQuaternion(drawn.quaternion)
+      .applyQuaternion(glove.quaternion)
       .transformDirection(this.matrixWorld);
     ray.origin.addScaledVector(ray.direction, -BEHIND_METERS);
+  }
+
+  /** Whether its finger is about at a button, or at a screen. */
+  protected get _isAtFlat(): boolean {
+    return (
+      cockpitInReach() !== null &&
+      this._meters !== null &&
+      this._meters < SQUEEZED_METERS
+    );
+  }
+
+  /** Is by a switch that it could take: it is named, and there is no ray. */
+  protected _beAt(): void {
+    this._finger.lift();
+    this.cockpit.leave();
+    this._meters = null;
+    this._signs.nameAt(
+      this.worldToLocal(middle.copy(this.pinch)),
+      this.grip.words,
+    );
+    this._feel();
+  }
+
+  protected _feelPress(): void {
+    pulse(this.source, PRESS.strength, PRESS.milliseconds);
   }
 
   protected _find(panels: readonly Panel[]): void {
@@ -298,7 +380,7 @@ export class Hand extends Group implements GrippingHand {
       raycaster.far = REACH_METERS;
       this._show(fromFinger(meters), this.cockpit.words);
       // Nothing is in the way of the eyes until there is something to press
-      this._ray.visible = meters !== null;
+      if (meters === null) this._signs.hideRay();
     } else this._pointInScene();
   }
 
@@ -308,7 +390,7 @@ export class Hand extends Group implements GrippingHand {
 
     if (!scene) {
       this._show(null, null);
-      this._ray.visible = false;
+      this._signs.hideRay();
 
       return;
     }
@@ -325,7 +407,7 @@ export class Hand extends Group implements GrippingHand {
 
   /** A finger that comes to a thing takes it, and what is no slider is pressed. */
   protected _touch(): void {
-    pulse(this.source, PRESS.strength, PRESS.milliseconds);
+    this._feelPress();
     if (this.item) this.item.press();
     else if (cockpitInReach()) this.cockpit.touch(this);
     else {
@@ -342,7 +424,9 @@ export class Hand extends Group implements GrippingHand {
   /** A tick as it comes to something else. */
   protected _feel(): void {
     const key =
-      this.item ?? (cockpitInReach() ? this.cockpit.key : this._outline);
+      this.item ??
+      this.grip.control?.id ??
+      (cockpitInReach() ? this.cockpit.key : this._outline);
 
     if (key !== null && key !== this._key) {
       pulse(this.source, TICK.strength, TICK.milliseconds);
@@ -352,19 +436,6 @@ export class Hand extends Group implements GrippingHand {
 
   protected _show(meters: number | null, name: string | null): void {
     this._meters = meters;
-    this._ray.visible = true;
-    this._ray.scale.set(
-      THICKNESS_METERS,
-      THICKNESS_METERS,
-      Math.max(0.001, meters ?? RAY_METERS),
-    );
-    this._name.visible = meters !== null && name !== null;
-    if (meters === null || name === null) return;
-
-    this._name.say(name);
-    this._name.position
-      .set(0, 0, -Math.max(0, meters))
-      .applyQuaternion(this._ray.quaternion)
-      .add(this._ray.position);
+    this._signs.reach(meters, name);
   }
 }

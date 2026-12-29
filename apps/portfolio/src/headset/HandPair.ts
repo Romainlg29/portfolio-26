@@ -68,6 +68,8 @@ export class HandPair extends Group {
     }
     this._aim(this.left, frame, space, seat);
     this._aim(this.right, frame, space, seat);
+    this.left.grasp();
+    this.right.grasp();
   }
 
   /** Has them do what they do, the first one first: it has what both are on. */
@@ -130,7 +132,8 @@ export class HandPair extends Group {
 
     const use = otherUse(hand);
 
-    if (typeof use === "number") hand.reachTo(use);
+    if (hand.grip.isHolding) hand.work(seconds);
+    else if (typeof use === "number") hand.reachTo(use);
     else if (use) hand.hold(use, seconds);
     else hand.point(this._panels, seconds);
   }
@@ -141,7 +144,7 @@ export class HandPair extends Group {
     const found = this._first.cockpit.found ?? this._other.cockpit.found;
 
     aim?.hover(found?.point ?? null);
-    aim?.light(found?.control ?? null);
+    aim?.light(this._first.control ?? this._other.control);
   }
 
   protected _putFirst(hand: Hand): void {

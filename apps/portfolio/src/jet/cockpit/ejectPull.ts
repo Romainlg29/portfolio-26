@@ -24,6 +24,9 @@ const goOut = (): void => {
   else eject();
 };
 
+/** Fires at once: a hand has pulled the handle all the way. */
+export const pullOut = goOut;
+
 /** Takes the handle in hand: kept there, it fires. */
 export const takeHandle = (): void => {
   pressTo("eject", true);

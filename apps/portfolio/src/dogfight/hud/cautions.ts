@@ -5,6 +5,7 @@ import {
   isLost,
   systemOf,
 } from "../combat/parts";
+import { switchCautions } from "@/jet/cockpit/switchCautions";
 import type { View } from "../net/messages";
 
 /** One light of the caution panel, as a sensor aboard sets it. */
@@ -89,6 +90,11 @@ const fuelRows = (
     : [];
 };
 
+const byUrgency = (rows: readonly Caution[]): readonly Caution[] => [
+  ...rows.filter(({ level }) => level === "warning"),
+  ...rows.filter(({ level }) => level === "caution"),
+];
+
 /**
  * What the caution panel of the visitor's own jet shows, the most urgent
  * first. It is all that they are told: never of a hit, nor of the other jet.
@@ -118,12 +124,24 @@ export const cautionsOf = (
     ...(avionics < AVIONICS_WEAK ? [caution("AVIONICS")] : []),
   ];
 
-  return [
-    ...rows.filter(({ level }) => level === "warning"),
-    ...rows.filter(({ level }) => level === "caution"),
-  ];
+  return byUrgency(rows);
 };
 
-/** What the panel shows by the last word of the server. */
-export const cautionsAboard = ({ you }: View): readonly Caution[] =>
-  cautionsOf(you.airframe, you.damage, you.fuelKilograms);
+/** What the panel shows by the last word of the server, and by the switches. */
+export const cautionsAboard = ({ you }: View): readonly Caution[] => {
+  const broken = cautionsOf(you.airframe, you.damage, you.fuelKilograms);
+  const switched = switchCautions().filter(
+    ({ word }) => !broken.some((row) => row.word === word),
+  );
+
+  if (switched.length === 0) return broken;
+
+  const rows = [
+    ...broken,
+    ...switched.map(({ word, level }) =>
+      level === "warning" ? warn(word) : caution(word),
+    ),
+  ];
+
+  return byUrgency(rows);
+};

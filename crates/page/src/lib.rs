@@ -16,6 +16,7 @@ use combat::reach::{ReachFinder, Shot};
 use combat::recording::{Recording, Turn};
 use combat::school::{Lesson, LessonId, Progress, Run};
 use combat::sky::Sky;
+use combat::systems::{Switches, Systems};
 use combat::training::{Drill, Training};
 use combat::view::View;
 use combat::wind::Winds;
@@ -59,11 +60,16 @@ struct Numbers {
     sky: f32,
     /// The step of the fight that comes next, by which the gusts go. `fly` counts it on
     step: f32,
+    /// Those that stand otherwise than usual, as `Switches` has them: a whole number
+    switches: f32,
+    /// How fast each engine turns, then the small turbine, the gear and the ice
+    systems_now: [f32; 5],
 }
 
 impl Numbers {
     fn jet(&self) -> Jet {
         let [pitch_rate, roll_rate, yaw_rate] = self.rates;
+        let [left, right, auxiliary, gear, ice] = self.systems_now;
 
         Jet {
             position: Vec3::from_array(self.position),
@@ -79,6 +85,7 @@ impl Numbers {
             surfaces: Surfaces::from_array(self.surfaces),
             fuel_kilograms: self.fuel_kilograms,
             stamina: self.stamina,
+            systems: Systems { engines: [left, right], auxiliary, gear, ice, switches: self.switches() },
         }
     }
 
@@ -93,6 +100,12 @@ impl Numbers {
         self.surfaces = jet.surfaces.to_array();
         self.fuel_kilograms = jet.fuel_kilograms;
         self.stamina = jet.stamina;
+        let Systems { engines: [left, right], auxiliary, gear, ice, .. } = jet.systems;
+        self.systems_now = [left, right, auxiliary, gear, ice];
+    }
+
+    fn switches(&self) -> Switches {
+        Switches(self.switches as u32)
     }
 
     fn controls(&self, is_firing: bool) -> Controls {
@@ -100,7 +113,9 @@ impl Numbers {
 
         let is_limiter_off = self.is_limiter_off > 0.0;
 
-        Controls { pitch, roll, yaw, throttle, airbrake, is_firing, is_limiter_off }.within_reach()
+        let switches = self.switches();
+
+        Controls { pitch, roll, yaw, throttle, airbrake, is_firing, is_limiter_off, switches }.within_reach()
     }
 
     fn winds(&self) -> Option<Winds> {
@@ -224,6 +239,7 @@ thread_local! {
             airframe: Airframe::default().0,
             systems: Airframe::default().1,
             wind_seed: -1.0,
+            systems_now: [1.0, 1.0, 0.0, 0.0, 0.0],
             ..Numbers::default()
         }),
         text: Box::new([0; TEXT_BYTES]),

@@ -315,7 +315,10 @@ impl Missile {
         match self.kind {
             MissileKind::ShortRange => is_target_seen || self.has_heat(target, sky),
             MissileKind::LongRange => {
-                is_target_seen || self.is_seeking(target) && !is_in_notch(self.position, target, ground)
+                // One that jams is a beacon, wherever it flies
+                is_target_seen
+                    || self.is_seeking(target)
+                        && (target.systems.is_jamming() || !is_in_notch(self.position, target, ground))
             }
         }
     }
@@ -464,6 +467,7 @@ impl Missile {
             // Flares pale beside a reheat
             MissileKind::ShortRange if target.is_in_reheat() => 0.08,
             MissileKind::ShortRange => 0.3,
+            MissileKind::LongRange if target.systems.is_jamming() => 0.03,
             // Chaff hangs still, as does, to a radar, a jet that flies square to it
             MissileKind::LongRange => {
                 let along = to_target.normalize_or_zero().dot(target.velocity.normalize_or_zero());

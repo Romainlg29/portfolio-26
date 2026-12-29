@@ -392,7 +392,8 @@ taken on and off again is `WornSession`, for the hangar and the fight alike: eac
 
 | To                                     | Controllers                                                  |
 | -------------------------------------- | ------------------------------------------------------------ |
-| Press a thing, a link or a switch      | Touch it, or point at it and pull the trigger                |
+| Press a thing, a link or a button      | Touch it, or point at it and pull the trigger                |
+| Move a switch, a knob or a lever       | Grip it, and move or turn the hand                           |
 | Pull a slider, a handle                | The same, with the trigger held                              |
 | Go back, and from the desk to the page | B or Y, or the plate at the lower left                       |
 | Change what a hardpoint carries        | Its diamond on the jet, then the board                       |
@@ -824,6 +825,16 @@ README has the protocol.
   replay, whose camera stays with the body. `LooseParts` draws the pieces: copies of the
   jet seen from outside, whose hull `breakHull` tears in two as it is loaded. From the
   visitor's own seat there is only the blast, as no piece may fly through the camera.
+- The cockpit's switches work in the air as they do on the ground, and stay where they are
+  put. Their stores are the one truth of where they stand: `switchesThrown` makes a number of
+  them for the rules, which say what comes of it (`crates/README.md`, "The switches in the
+  cockpit"). Their answer, `systems`, drives the engines' dials and sound, the power, the
+  screens and the cautions (`flyEngines`, `flyPower`, `switchCautions`). Every fight begins
+  with all of them where they belong.
+- What the rules need not know stays in the page: the autopilot (`Autopilot`), which holds the
+  height and the course until the stick is moved, the trim, the lamps, the mist on the canopy
+  (`mistOn`) and the volumes. Only the external power and the canopy's handle are refused in
+  the air, and say why (`flyingSwitches.ts`).
 - Nothing says what was hit, on either jet. The pilot has how the jet flies, a jolt
   (`Jolt`), the buffet of what is torn (`buffet.ts`), a rough engine, and the cockpit's
   own cautions (`cautions.ts`, with the tones of `Annunciator`).
@@ -1131,8 +1142,9 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 | Helmet marks                    | Left stick pressed, held                                |
 | Sit straight before the display | Either stick pressed                                    |
 | Menu                            | B or Y of a hand that grips nothing                     |
-| The cockpit's switches, screens | Touch them with a finger, or point and pull the trigger |
-| A knob, the handle of the seat  | The trigger held; turn the hand, or pull it up          |
+| The cockpit's buttons, screens  | Touch them with a finger, or point and pull the trigger |
+| A switch, a guard, a lever      | Grip it, and move the hand; or point, and the trigger   |
+| A knob, the handle of the seat  | Grip it, and turn the hand, or pull it up               |
 
 - As on a real stick and throttle, what fights is only there for a hand that holds
   them. There is one trigger, so `PilotInput.trigger` says what it lets go, and the
@@ -1140,10 +1152,22 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 - A button that does a second thing when held does its first as it is let go of,
   but the flares, which cannot wait. A button that was down before the grip was
   squeezed does nothing: a trigger that pressed a switch fires no shot.
-- The wearer sees gloves (`Glove`, one draw each). One that points has its first
-  finger out, and its end is what touches (`Fingertip`). One that grips sits on the
-  lever itself, at the model's `VR_Grip_*` nodes, wherever the hand really is. While
-  it is looked at, a card over it says what its buttons do (`FIGHT_HINTS`).
+- The wearer sees gloves (`Glove`, one draw each). Their shape is `hand.glb`, the
+  WebXR input profiles' own hand (MIT, see `hand.LICENSE.txt`), of which the left one
+  is the mirror image. `gloveModel` hangs its joints one on the other and adds the
+  cloth and the cuff, `GloveMaterial` the leather inside, and `glovePoses` has how
+  far each joint closes. One that points has its first finger out, and its end is
+  what touches (`Fingertip`). One that grips sits on the lever itself, at the model's
+  `VR_Grip_*` nodes, wherever the hand really is. While it is looked at, a card over
+  it says what its buttons do (`FIGHT_HINTS`).
+- A switch, a guard, a lever, a knob and the eject handle want to be gripped, and
+  then moved (`ControlGrip`). A hand whose thumb and finger are within 3 cm of one
+  opens about it, and it is named. The grip, the trigger or a bare hand's pinch takes
+  it, and only a hand by none has the stick or the throttle by its grip. The control
+  goes with the hand about its own hinge (`heldControls`, which `useDrives` puts
+  before what is set). Past the middle it is pressed as by a mouse, so what a control
+  does is never told here, and one that is refused springs back. A finger alone only
+  presses buttons and screens.
 - The hands are the hangar's (`HandPair`, `CockpitHand`, `SeatGrips`), and press what
   a mouse presses (`cockpitInReach`). Only what a fight's buttons do is here
   (`VrHands`). What the grips read is turned into the seat first: centred anew, the

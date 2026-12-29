@@ -97,6 +97,7 @@ describe("what a lesson begins with", () => {
         airbrake: 0,
         isFiring: false,
         isLimiterOff: false,
+      switches: 0,
       });
     }
     line.send({ type: "leave" });

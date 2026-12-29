@@ -1,7 +1,12 @@
+import { playCue } from "@/sound/cues";
 import { selectTrack } from "../sensors";
-import type { Control, ControlId } from "./controlRow";
+import { usePower } from "../power";
+import { type Control, type ControlId, KEYPAD_KEYS } from "./controlRow";
+import { guardOver } from "./controls";
 import { pressHandle } from "./ejectPull";
 import { environmentActions } from "./environment/environmentSwitches";
+import { flightKnobs } from "./flightSwitches";
+import { followFire, latchedInFlight, pushedInFlight } from "./flyingSwitches";
 import { lightActions, lightKnobs } from "./lightSwitches";
 import { flyingSeat, type FlyingSeat, type HelmetSetting } from "./seat";
 import { isOn, pressTo, say, springOff, switchTo } from "./useCockpit";
@@ -17,8 +22,35 @@ const SAME: ReadonlySet<ControlId> = new Set<ControlId>([
   "cursor",
   "master-arm",
   "arm-guard",
+  "engine-guard",
+  "fuel-guard",
+  "jettison-guard",
+  "engine-master",
+  "ignition",
+  "engine-control",
+  "fuel-boost",
+  "first-generator",
+  "second-generator",
+  "battery",
+  "auxiliary-power",
+  "trim",
   "brightness",
-  ...[...lightActions, ...lightKnobs, ...environmentActions].map(([id]) => id),
+  "panel-volume",
+  "first-volume",
+  "second-volume",
+  "formation-light",
+  "console-light",
+  "flood-light",
+  "cabin-temperature",
+  "oxygen-flow",
+  "oxygen-mixture",
+  ...KEYPAD_KEYS.map((key) => `keypad-${key}` as const),
+  ...[
+    ...lightActions,
+    ...lightKnobs,
+    ...flightKnobs,
+    ...environmentActions,
+  ].map(([id]) => id),
 ]);
 
 const whileArmed =
@@ -30,6 +62,12 @@ const whileArmed =
 
 /** Silent, the jet is not heard: and sees with its other sensors only. */
 const switchRadar = (seat: FlyingSeat): void => {
+  if (!usePower.getState().isMainPowered) {
+    say("Radar: no current but the battery's");
+
+    return;
+  }
+
   const mode = seat.readRadar();
 
   if (mode === "broken") {
@@ -82,19 +120,27 @@ export const followLimiter = (): void => {
   }
 };
 
-/** Shuts the engine that burns, for its fire to go out. */
-export const putOutFire = (seat: FlyingSeat): void => {
-  seat.act("putOutFire");
-  say("Engine shut down, fire out");
+/** Has its switch fall back once the pilot has taken the stick. */
+const followAutopilot = (): void => {
+  const seat = flyingSeat();
+
+  if (!seat || !isOn("autopilot")) return;
+  if (!usePower.getState().isMainPowered) seat.holdCourse(false);
+  if (seat.readIsCourseHeld()) return;
+
+  switchTo("autopilot", false);
+  playCue("tone");
+  say("Autopilot off: you have the stick");
 };
 
-/** The switch of an engine only does something once it burns. */
-const shutEngine =
-  (engine: "leftEngine" | "rightEngine", name: string) =>
-  (seat: FlyingSeat): void => {
-    if (seat.readCondition()[engine] === "burning") putOutFire(seat);
-    else say(`${name}: the jet minds it in flight`);
-  };
+/** Has all the switches that the jet itself can move stand as it is. */
+export const followJet = (): void => {
+  followRadar();
+  followLimiter();
+  followAutopilot();
+  followFire();
+  followTarget();
+};
 
 /** What each of the helmet's views is called when it is set. */
 export const HELMET_VIEWS: Readonly<Record<HelmetSetting, string>> = {
@@ -148,18 +194,26 @@ const FLYING: ReadonlyMap<ControlId, (seat: FlyingSeat) => void> = new Map([
     "air-brake",
     (seat) => say(`Air brake ${seat.toggleBrake() ? "out" : "in"}`),
   ],
-  ["first-engine", shutEngine("leftEngine", "Engine 1")],
-  ["second-engine", shutEngine("rightEngine", "Engine 2")],
+  ...pushedInFlight,
   ["eject", pressHandle],
 ]);
 
-/** Why the rest stays as it is. */
+/** What a jet that flies cannot do, and why. */
 const HELD: ReadonlyMap<ControlId, string> = new Map([
-  ["gear", "Gear: up and locked in a fight"],
-  ["canopy", "Canopy: locked in flight"],
-  ["jammer", "Jammer: not fitted for this flight"],
-  ["laser", "Laser: not fitted for this flight"],
+  ["canopy", "Canopy: the air holds it shut. Pull the handle to eject"],
+  ["external-power", "External power: its cable stayed in the hangar"],
+  ["stick", "Stick: take it, and fly"],
+  ["throttle", "Throttle: drag it"],
 ]);
+
+/** Leaves the switch where it is thrown: what it stands for follows it. */
+const latch = (id: ControlId, act: (seat: FlyingSeat) => void): void => {
+  const guard = guardOver(id);
+
+  if (guard !== null && !isOn(guard)) switchTo(guard, true);
+  switchTo(id, !isOn(id));
+  act(flyingSeat()!);
+};
 
 /**
  * Has a press on a control do what it does in the air.
@@ -169,6 +223,14 @@ export const pressInFlight = ({ id, kind, label }: Control): boolean => {
   const seat = flyingSeat();
 
   if (!seat || SAME.has(id)) return false;
+
+  const latched = latchedInFlight.get(id);
+
+  if (latched) {
+    latch(id, latched);
+
+    return true;
+  }
 
   const act = FLYING.get(id);
 
@@ -183,7 +245,7 @@ export const pressInFlight = ({ id, kind, label }: Control): boolean => {
     setTimeout(() => pressTo(id, false), PRESS_MILLISECONDS);
   }
   if (act) act(seat);
-  else say(HELD.get(id) ?? `${label}: the jet minds it in flight`);
+  else say(HELD.get(id) ?? `${label}: not in flight`);
 
   return true;
 };

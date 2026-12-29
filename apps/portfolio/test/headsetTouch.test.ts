@@ -108,14 +108,19 @@ describe("a hand held out to the cockpit", () => {
     expect(hand.found).toBeNull();
   });
 
-  it("moves a switch by a finger, and not the lever", () => {
+  it("presses a button by a finger, and no switch nor lever", () => {
     const hand = sitDown();
     const isOn = () => useCockpit.getState().switchedOn.has("battery");
     const before = isOn();
 
+    hand.reach(holdOut(PLACES.menu));
+    hand.touch(holdOut(PLACES.menu));
+    expect(useCockpit.getState().pressed.has("menu")).toBe(true);
+
+    // A switch wants to be gripped
     hand.reach(holdOut(PLACES.battery));
     hand.touch(holdOut(PLACES.battery));
-    expect(isOn()).toBe(!before);
+    expect(isOn()).toBe(before);
 
     hand.reach(holdOut(PLACES.throttle));
     hand.touch(holdOut(PLACES.throttle));

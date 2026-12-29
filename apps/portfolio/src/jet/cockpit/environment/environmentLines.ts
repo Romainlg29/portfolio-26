@@ -1,4 +1,5 @@
 import { useEngines } from "../../engines";
+import { isOnWheels } from "../../sensors";
 import { isOn } from "../useCockpit";
 import { useEnvironment } from "./useEnvironment";
 
@@ -8,7 +9,11 @@ type Line = readonly [string, string];
  * The intakes' and the wings' heat: it waits for air to flow over them, which
  * a parked jet has none of, so on automatic it says why it is held.
  */
-const readAntiIce = (): string => (isOn("anti-ice") ? "No airflow" : "Off");
+const readAntiIce = (): string => {
+  if (!isOn("anti-ice")) return "Off";
+
+  return isOnWheels() ? "No airflow" : "Auto";
+};
 
 /** The cockpit's air, one dial a line, in steps an eye can follow. */
 export const environmentLines = (): readonly Line[] => {
