@@ -17,6 +17,18 @@ import {
   wayCommands,
   type Ways,
 } from "./ways";
+import {
+  type ButtonDeeds,
+  defaultWornBindings,
+  isFlyable,
+  isWornAction,
+  putOn,
+  type WornAction,
+  type WornBindings,
+  type WornButton,
+  wornButtons,
+  type WornPress,
+} from "./wornBindings";
 
 const STORAGE_KEY = "dogfight-controls";
 
@@ -25,6 +37,8 @@ export const MOUSE_SPEED = { least: 0.2, most: 3, step: 0.1 } as const;
 const code = z.string().check(z.refine(canBind));
 const codes = z.array(code).check(z.maxLength(MOST_CODES));
 const way = z.enum(["hold", "toggle"]);
+const wornAction = z.nullable(z.custom<WornAction>(isWornAction));
+const buttonDeeds = z.object({ tap: wornAction, held: wornAction });
 
 // Named so, as it is no promise's
 const { catch: orElse } = z;
@@ -33,6 +47,7 @@ const { catch: orElse } = z;
 const saved = z.object({
   bindings: orElse(z.record(z.string(), z.unknown()), {}),
   ways: orElse(z.record(z.string(), z.unknown()), {}),
+  worn: orElse(z.record(z.string(), z.unknown()), {}),
   mouseSpeed: orElse(
     z.number().check(z.gte(MOUSE_SPEED.least), z.lte(MOUSE_SPEED.most)),
     1,
@@ -49,11 +64,13 @@ const saved = z.object({
 
 export type ControlSettings = Omit<
   z.infer<typeof saved>,
-  "bindings" | "ways"
+  "bindings" | "ways" | "worn"
 > & {
   bindings: Bindings;
   /** Which commands last as long as their key is held */
   ways: Ways;
+  /** What the buttons of a headset's controllers do */
+  worn: WornBindings;
 };
 
 /**
@@ -91,6 +108,44 @@ const readWays = (kept: Readonly<Record<string, unknown>>): Ways => {
   return ways;
 };
 
+/**
+ * Whether a page kept it that had no cursor on the screen yet: it kept all of the
+ * buttons, changed or not. What it had on the left stick is what that did at first.
+ */
+const isBeforeCursor = (kept: Readonly<Record<string, unknown>>): boolean => {
+  const { data } = buttonDeeds.safeParse(kept["left-stick"]);
+
+  return (
+    wornButtons.every((button) => button in kept) &&
+    data?.tap === "centerLook" &&
+    data.held === "helmetMarks"
+  );
+};
+
+/** Only what was changed, for the rest to be as each page has it at first. */
+const changedButtons = (worn: WornBindings): Partial<WornBindings> =>
+  Object.fromEntries(
+    wornButtons
+      .filter((button) => {
+        const { tap, held } = defaultWornBindings[button];
+
+        return worn[button].tap !== tap || worn[button].held !== held;
+      })
+      .map((button) => [button, worn[button]]),
+  );
+
+/** All as at first, if what is left of it could not fire the gun. */
+const readWorn = (kept: Readonly<Record<string, unknown>>): WornBindings => {
+  const worn: Record<WornButton, ButtonDeeds> = { ...defaultWornBindings };
+
+  for (const button of wornButtons) {
+    if (button === "left-stick" && isBeforeCursor(kept)) continue;
+    worn[button] = buttonDeeds.safeParse(kept[button]).data ?? worn[button];
+  }
+
+  return isFlyable(worn) ? worn : defaultWornBindings;
+};
+
 /** Reads what was kept of a visit before, which anything may have written. */
 export const parseControls = (text: string | null): ControlSettings => {
   let kept: unknown = {};
@@ -107,6 +162,7 @@ export const parseControls = (text: string | null): ControlSettings => {
     ...data,
     bindings: readBindings(data.bindings),
     ways: readWays(data.ways),
+    worn: readWorn(data.worn),
   };
 };
 
@@ -124,8 +180,12 @@ type ControlsState = ControlSettings & {
   bind: (command: Command, code: string, place: number) => void;
   unbind: (command: Command, code: string) => void;
   chooseWay: (command: WayCommand, way: Way) => void;
-  /** All as at first */
+  /** All as at first, but for a headset's buttons */
   reset: () => void;
+  /** Puts an action on a button of a headset's controller, or nothing */
+  bindWorn: (press: WornPress, action: WornAction | null) => void;
+  /** Those buttons as at first, and nothing else */
+  resetWorn: () => void;
 };
 
 /** How the visitor flies, kept between visits. */
@@ -139,13 +199,17 @@ export const useControls = create<ControlsState>()((set) => ({
     set(({ bindings }) => ({ bindings: unbind(bindings, command, code) })),
   chooseWay: (command, chosen) =>
     set(({ ways }) => ({ ways: { ...ways, [command]: chosen } })),
-  reset: () => set(parseControls(null)),
+  reset: () => set(({ worn }) => ({ ...parseControls(null), worn })),
+  bindWorn: (press, action) =>
+    set(({ worn }) => ({ worn: putOn(worn, press, action) })),
+  resetWorn: () => set({ worn: defaultWornBindings }),
 }));
 
 useControls.subscribe((state) => {
   const {
     bindings,
     ways,
+    worn,
     mouseSpeed,
     isLookUpInverted,
     isLookAsideInverted,
@@ -159,6 +223,7 @@ useControls.subscribe((state) => {
       JSON.stringify({
         bindings,
         ways,
+        worn: changedButtons(worn),
         mouseSpeed,
         isLookUpInverted,
         isLookAsideInverted,

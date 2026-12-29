@@ -139,10 +139,12 @@ const createSeat = () => {
   return { left, right, grips, step };
 };
 
+const parkJet = (): void => {
+  flight.set({ throttle: 0.5, roll: 0, pitch: 0, yaw: 0 });
+};
+
 describe("the parked jet's stick and throttle in two hands", () => {
-  beforeEach(() => {
-    flight.set({ throttle: 0.5, roll: 0, pitch: 0, yaw: 0 });
-  });
+  beforeEach(parkJet);
 
   it("stay where they are for a hand that has a switch", () => {
     const { left, step } = createSeat();
@@ -174,20 +176,6 @@ describe("the parked jet's stick and throttle in two hands", () => {
     expect(flight.values.roll).toBeLessThan(0.46);
   });
 
-  it("move by the thumbs as well while they are gripped", () => {
-    const { left, right, step } = createSeat();
-
-    left.squeeze(1);
-    right.squeeze(1);
-    step();
-    left.axes[3] = -1;
-    right.axes[3] = 1;
-    step();
-    step();
-    expect(flight.values.throttle).toBeCloseTo(0.5 + 0.12 * 1.1);
-    expect(flight.values.pitch).toBe(1);
-  });
-
   it("stay, and spring back, where they are let go", () => {
     const { left, right, step } = createSeat();
 
@@ -207,5 +195,45 @@ describe("the parked jet's stick and throttle in two hands", () => {
     step();
     expect(flight.values.throttle).toBe(throttle);
     expect(useCockpit.getState().isLetGo).toBe(true);
+  });
+});
+
+describe("the thumbs over the parked jet's stick and throttle", () => {
+  beforeEach(parkJet);
+
+  it("move them, but for the throttle that a hand holds", () => {
+    const { left, right, grips, step } = createSeat();
+
+    left.axes[3] = -1;
+    step();
+    expect(grips.push).toBeNull();
+
+    const { throttle } = flight.values;
+
+    expect(throttle).toBeGreaterThan(0.5);
+    left.squeeze(1);
+    right.squeeze(1);
+    right.axes[2] = 1;
+    step();
+    // The one thumb has the cursor then, and the other the pedals
+    expect(flight.values.throttle).toBe(throttle);
+    expect(grips.push).toEqual({ across: 0, down: -1 });
+    expect(flight.values).toMatchObject({ roll: 0, yaw: 1 });
+  });
+
+  it("have the throttle still held by a hand that is out of sight", () => {
+    const { left, grips, step } = createSeat();
+
+    left.squeeze(1);
+    step();
+    left.hand.isTracked = false;
+    left.hand.place.z = -1;
+    left.axes[3] = -1;
+    step();
+    expect(grips.isHolding("left")).toBe(true);
+    expect(flight.values.throttle).toBeCloseTo(0.5);
+    left.squeeze(0);
+    step();
+    expect(grips.isHolding("left")).toBe(false);
   });
 });

@@ -1,10 +1,9 @@
 import { Quaternion, Vector3 } from "three";
 import { shapeStick } from "@/dogfight/input/Controller";
 import { pulse, thumbOf } from "./gamepad";
+import type { Push } from "./ScreenCursor";
 import { type Held, type Lean, leanOf, PUSH_METERS } from "./lean";
 
-/** How fast a thumb moves the lever that its hand holds, of all it has. */
-const THUMB_SHARE_A_SECOND = 0.6;
 const GRAB_PULSE = { strength: 0.4, milliseconds: 25 } as const;
 
 export type HandSide = "left" | "right";
@@ -31,8 +30,10 @@ const createHeld = (): Held => ({
 /**
  * The jet's stick and throttle in the wearer's hands, in the hangar and in the
  * air: the right grip takes the one, and the left grip the other, where the hand is
- * at it. The thumbsticks move them too, gripped or not, and the left one
- * the pedals. What the jet does for that is for its owner to say.
+ * at it. The thumbsticks move them too, and the left one the pedals. That of a hand
+ * on the throttle has the screen's cursor instead (`ScreenCursor`), and the pedals
+ * are then for the thumb on the stick, whose hand rolls already. What the jet does
+ * for that is for its owner to say.
  */
 export class SeatGrips {
   /** Of the stick and the pedals, each -1 to 1 or a little past it */
@@ -41,6 +42,7 @@ export class SeatGrips {
   leverShare: number | null = null;
   /** How fast a thumb alone moves it, -1 to 1 */
   leverRate = 0;
+  protected readonly _push = { across: 0, down: 0 };
   protected readonly _takenStick = createHeld();
   protected readonly _lean: Lean = { pitch: 0, roll: 0 };
   protected _hasStick = false;
@@ -52,15 +54,20 @@ export class SeatGrips {
     return side === "right" ? this._hasStick : this.leverShare !== null;
   }
 
+  /** Which way the thumb of the hand on the throttle pushes, or null without one. */
+  get push(): Push | null {
+    return this.leverShare === null ? null : this._push;
+  }
+
   /**
    * Takes in what the hands do.
    * @param lever Where the jet has its lever, 0 to 1
    * @hot
    */
-  track({ left, right }: GrippingHands, lever: number, seconds: number): void {
+  track({ left, right }: GrippingHands, lever: number): void {
     this._holdStick(right);
+    this._holdLever(left, lever);
     this._moveByThumbs(left.source, right.source);
-    this._holdLever(left, lever, seconds);
   }
 
   release(): void {
@@ -112,39 +119,37 @@ export class SeatGrips {
   ): void {
     const { pose, _lean: lean } = this;
     const across = thumbOf(left, "across");
-    const isPedal = Math.abs(across) > Math.abs(thumbOf(left, "down"));
+    const down = thumbOf(left, "down");
+    const isPedal = Math.abs(across) > Math.abs(down);
+    const hasLever = this.leverShare !== null;
+    const aside = thumbOf(right, "across");
 
-    pose.roll = shapeStick(lean.roll) + thumbOf(right, "across");
+    this._push.across = across;
+    this._push.down = down;
+    this.leverRate = hasLever || isPedal ? 0 : -down;
+    pose.roll = shapeStick(lean.roll) + (this._hasStick ? 0 : aside);
     pose.pitch = shapeStick(lean.pitch) + thumbOf(right, "down");
-    pose.yaw = isPedal ? across : 0;
+    pose.yaw =
+      (hasLever || !isPedal ? 0 : across) + (this._hasStick ? aside : 0);
   }
 
-  /** The lever follows the hand that holds it, and that hand's thumb too. @hot */
-  protected _holdLever(
-    hand: GrippingHand,
-    lever: number,
-    seconds: number,
-  ): void {
-    const { source, place } = hand;
-    const down = thumbOf(source, "down");
-    const isLever = Math.abs(down) > Math.abs(thumbOf(source, "across"));
-    const rate = isLever ? -down : 0;
+  /** The lever follows the hand that holds it. @hot */
+  protected _holdLever(hand: GrippingHand, lever: number): void {
+    const { source, place, isSqueezed, isTracked } = hand;
+    const hadLever = this.leverShare !== null;
 
+    // One that is out of sight, as low as it is, still holds it
+    if (hadLever && source && isSqueezed && !isTracked) return;
     if (!this._isGripped(hand)) {
       this.leverShare = null;
-      this.leverRate = rate;
 
       return;
     }
-    if (this.leverShare === null) {
+    if (!hadLever) {
       this._takenAlong = place.z;
       this._takenShare = clampShare(lever);
       pulse(source, GRAB_PULSE.strength, GRAB_PULSE.milliseconds);
     }
-    this.leverRate = 0;
-    this._takenShare = clampShare(
-      this._takenShare + rate * THUMB_SHARE_A_SECOND * seconds,
-    );
     this.leverShare = clampShare(
       this._takenShare + (this._takenAlong - place.z) / PUSH_METERS,
     );

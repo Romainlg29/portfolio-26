@@ -143,7 +143,11 @@ const ParkedInstruments: FC<{ rig: Airframe } & ScreenMeshes> = ({
   useSpringBack();
   useCockpitPointer(
     rig,
-    { mesh: wideMesh, console: wide.screen },
+    {
+      mesh: wideMesh,
+      console: wide.screen,
+      mark: wide.material.mark.value,
+    },
     { mesh: smallMesh, console: small.screen },
     isSeated,
   );
@@ -177,7 +181,11 @@ const FlyingInstruments: FC<{ rig: Airframe } & ScreenMeshes & FlyingProps> = ({
     () =>
       onReach(
         new CockpitAim(canvas, camera, rig.root, [
-          { mesh: meshes.wideMesh, console: wide.screen },
+          {
+            mesh: meshes.wideMesh,
+            console: wide.screen,
+            mark: wide.material.mark.value,
+          },
           { mesh: meshes.smallMesh, console: small.screen },
         ]),
       ),
@@ -189,6 +197,7 @@ const FlyingInstruments: FC<{ rig: Airframe } & ScreenMeshes & FlyingProps> = ({
       meshes.wideMesh,
       meshes.smallMesh,
       wide.screen,
+      wide.material,
       small.screen,
     ],
   );

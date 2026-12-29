@@ -2,7 +2,12 @@ import { type Camera, type Mesh, Raycaster, Vector2 } from "three";
 import type { Console } from "@/consoles";
 
 /** One of the cockpit's screens: what is on it, and the mesh it is on. */
-export type CockpitScreen = { mesh: Mesh; console: Console };
+export type CockpitScreen = {
+  mesh: Mesh;
+  console: Console;
+  /** Where its glass draws the mark that a thumb moves, for one that has it */
+  mark?: Vector2;
+};
 
 /** A point of a screen, as shares of it. */
 export type ScreenPoint = {

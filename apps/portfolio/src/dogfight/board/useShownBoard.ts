@@ -5,6 +5,7 @@ import { useDaily } from "@/deck/useDaily";
 import { useLook } from "@/deck/useLook";
 import { useRecords } from "@/deck/useRecords";
 import { goToStep, useStep } from "@/deck/useStep";
+import { useWornKeys } from "@/deck/wornKeys";
 import { useIsFullscreen } from "@/shell/fullscreen";
 import { useSound } from "@/sound/useSound";
 import type { Dogfight } from "../combat/Dogfight";
@@ -81,6 +82,7 @@ const useAllItTells = (): void => {
   useLook();
   useSchool();
   useControls();
+  useWornKeys();
   useFlightReplay(({ loading, failed }) => `${loading} ${failed}`);
   useNotices();
   useSound();

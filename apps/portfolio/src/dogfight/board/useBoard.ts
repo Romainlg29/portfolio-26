@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { goToStep } from "@/deck/useStep";
+import { shutWornKeys } from "@/deck/wornKeys";
 import type { ListedFlight } from "../flights/flight";
 import type { Command } from "../input/bindings";
 import type { DailyStanding } from "../net/dailyServer";
@@ -101,6 +102,7 @@ export const useBoard = create<BoardState>()(() => ({
 }));
 
 export const openPage = (page: BoardPage): void => {
+  shutWornKeys();
   useBoard.setState({
     page,
     part: 0,

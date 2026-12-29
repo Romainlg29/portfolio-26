@@ -8,7 +8,9 @@ import type { Hand } from "./Hand";
 import { HandPair, type OtherUse } from "./HandPair";
 import { ParkedLevers } from "./ParkedLevers";
 import { SceneTouch } from "./SceneHand";
+import { ScreenCursor } from "./ScreenCursor";
 import { StoreBoard } from "./StoreBoard";
+import type { HandSide } from "./SeatGrips";
 import { StoreMarks } from "./StoreMarks";
 import { Strides } from "./Strides";
 import { goBack, WayPlates } from "./WayPlates";
@@ -28,13 +30,14 @@ type HandsOptions = {
  * What the wearer's two hands do in the hangar, past pointing and pressing
  * (`HandPair`): B or Y goes back, and a thumbstick's press puts them in their
  * place again. In the seat the grips have the stick and the throttle
- * (`ParkedLevers`), and on foot the thumbsticks go about (`Strides`).
+ * (`ParkedLevers`), and the thumb on that the screen's cursor, and on foot the thumbsticks go about (`Strides`).
  */
 export class Hands extends Group {
   protected readonly _wearer: Wearer;
   protected readonly _touch: SceneTouch;
   protected readonly _pair: HandPair;
   protected readonly _levers = new ParkedLevers();
+  protected readonly _cursor = new ScreenCursor();
   protected readonly _strides: Strides;
   protected readonly _ways: WayPlates;
   protected readonly _marks = new StoreMarks();
@@ -58,6 +61,7 @@ export class Hands extends Group {
       session,
       panels: [this._ways, this._board, this._marks],
       touch: this._touch,
+      cursor: this._cursor,
     });
     this._pair.left.hint(SEAT_HINTS.left);
     this._pair.right.hint(SEAT_HINTS.right);
@@ -86,6 +90,7 @@ export class Hands extends Group {
     this._pair.track(frame, space);
     if (cockpitInReach()) this._levers.track(this._pair, seconds);
     else this._levers.release();
+    this._cursor.follow(this._levers.push, seconds);
     this._pair.act(this._otherUse, seconds);
     for (const hand of [this._pair.left, this._pair.right]) {
       this._readButtons(hand);
@@ -121,8 +126,14 @@ export class Hands extends Group {
       goBack(this._leave);
     }
     if (this._goesDown(source, BUTTONS.stick, `${side} stick`)) {
-      this._wearer.center();
+      this._pressStick(side);
     }
+  }
+
+  /** On the throttle it is the screen's cursor that a thumb presses. */
+  protected _pressStick(side: HandSide): void {
+    if (side === "left" && this._cursor.point) this._cursor.press();
+    else this._wearer.center();
   }
 
   /** Whether a button went down in this frame. */
