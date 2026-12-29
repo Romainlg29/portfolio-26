@@ -655,7 +655,8 @@ impl Records {
                 "lessons": of_pilot("SELECT lesson, points, stars, flown_at FROM lessons WHERE pilot = ?1")?,
                 "dailyChallenges": of_pilot("SELECT day, seconds, flown_at FROM dailies WHERE pilot = ?1")?,
                 "flights": of_pilot(
-                    "SELECT id, mode, ended_at, seconds, score AS score_of_first, ending FROM flights
+                    "SELECT id, mode, ended_at, seconds, score AS score_of_first, ending,
+                    EXISTS (SELECT 1 FROM shares WHERE flight = flights.id AND is_shown = 1) AS is_shared FROM flights
                     WHERE one = ?1 OR two = ?1 OR id IN (SELECT flight FROM fliers WHERE pilot = ?1)"
                 )?,
                 "notices": of_pilot("SELECT endpoint, frequency FROM subscribers WHERE pilot = ?1")?,
