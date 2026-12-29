@@ -19,6 +19,7 @@ mod queue;
 mod rating;
 pub mod records;
 pub mod rooms;
+mod school;
 mod session;
 mod stakes;
 mod upload;

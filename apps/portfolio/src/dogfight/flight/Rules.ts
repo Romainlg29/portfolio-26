@@ -1,14 +1,17 @@
 import type { Vector3, Vector3Like } from "three";
+import { LESSON_IDS, type LessonId } from "@/deck/lessons";
 import type { GroundHeights, HeightSquare } from "../ground/heights";
 import {
   type Battle,
   BATTLES,
   type Drill,
+  DRILLS,
   type Loadout,
   type MissileKind,
   type Side,
   SIDES,
   type Skill,
+  SKILLS,
   SKIES,
   type Sky,
 } from "../net/messages";
@@ -35,6 +38,8 @@ type Exports = {
   practise: (bytes: number, drill: number, seed: number, sky: number) => void;
   tell_daily: (day: number) => number;
   fly_daily: (day: number) => void;
+  tell_lesson: (lesson: number) => number;
+  fly_lesson: (lesson: number, seed: number) => void;
   control: (number: number, isFiring: boolean) => void;
   be_ready: () => void;
   switch_weapon: () => void;
@@ -101,18 +106,6 @@ const NUMBERS = 54;
 const STILL_AIR = -1;
 /** As in `crates/combat/src/ground.rs`. */
 const HEIGHT_STEP_METERS = 2;
-const SKILLS: readonly Skill[] = ["rookie", "veteran", "ace", "ai"];
-const DRILLS: readonly Drill[] = [
-  "free",
-  "drones",
-  "bandit",
-  "rival",
-  "chaser",
-  "heat",
-  "far",
-  "radar",
-  "duel",
-];
 const MOST_SEEDS = 2 ** 32;
 
 const drawSeed = (): number => Math.floor(Math.random() * MOST_SEEDS);
@@ -355,6 +348,16 @@ export class Rules {
   /** Begins to fly the challenge of a day. */
   flyDaily(day: number): void {
     this._exports.fly_daily(day);
+  }
+
+  /** How a lesson is flown, as JSON says it. */
+  lesson(id: LessonId): unknown {
+    return this._readText(this._exports.tell_lesson(LESSON_IDS.indexOf(id)));
+  }
+
+  /** Begins to fly a lesson. */
+  flyLesson(id: LessonId): void {
+    this._exports.fly_lesson(LESSON_IDS.indexOf(id), drawSeed());
   }
 
   /** Hands the controls that are held to the training fight. */

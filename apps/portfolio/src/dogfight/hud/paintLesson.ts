@@ -3,7 +3,7 @@ import type { Gate, GateCourse } from "../school/GateCourse";
 import {
   LANDING_SECONDS,
   type LessonRun,
-  type Praise,
+  type Mark,
   PRAISE_SECONDS,
 } from "../school/LessonRun";
 import type { Moment } from "../school/Moment";
@@ -268,7 +268,7 @@ const paintGhost = (scope: Scope, taught: Taught): void => {
 const describeTimes = (times: number): string =>
   times > 1 ? `  x${times}` : "";
 
-type ShownPraise = Praise & {
+type ShownPraise = Mark & {
   secondsLeft: number;
   gap: Gap | null;
   isCalm: boolean;

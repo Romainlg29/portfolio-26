@@ -1,8 +1,6 @@
 import { Vector3 } from "three";
 import type { Combat } from "../combat/Combat";
-import type { FightEvent, MissileKind, Side, View } from "../net/messages";
-
-type HitEvent = Extract<FightEvent, { type: "hit" }>;
+import type { MissileKind, View } from "../net/messages";
 
 /** A missile as it was seen last. */
 type Coming = { seenAt: number; meters: number };
@@ -20,30 +18,7 @@ const FAR_METERS = 20_000;
 
 const path = new Vector3();
 
-/** What has happened in a lesson so far. */
-export type Tally = {
-  downed: number;
-  /** Rounds and missiles that struck the other jet */
-  hitsOnFoe: number;
-  hitsOnOwn: number;
-  launched: number;
-  /** Missiles that came for the pilot, and went by */
-  evaded: number;
-  flares: number;
-  chaff: number;
-};
-
-const emptyTally = (): Tally => ({
-  downed: 0,
-  hitsOnFoe: 0,
-  hitsOnOwn: 0,
-  launched: 0,
-  evaded: 0,
-  flares: 0,
-  chaff: 0,
-});
-
-/** The pilot's jet and what is round it, as a lesson is judged by it. */
+/** The pilot's jet and what is round it, as the coach and the instructor see it. */
 export class Moment {
   readonly position = new Vector3();
   readonly velocity = new Vector3();
@@ -72,33 +47,27 @@ export class Moment {
   /** Towards a launch, from 0 to 1 */
   lock = 0;
   weapon: MissileKind = "aam_short_range";
-  isLimiterOff = false;
   /** How many missiles are on their way here */
   coming = 0;
   /** To the nearest of them that is seen */
   missileMeters = Infinity;
-  readonly tally = emptyTally();
 
   /**
    * Missiles that come for the pilot, as each was seen last. Not all launches are told:
    * only what the sensors have is known of.
    */
   protected readonly _coming = new Map<number, Coming>();
-  /** The step up to which one that is gone has struck, and was not evaded */
-  protected _struckUntil = 0;
   protected readonly _lastSeen = new Vector3();
   protected readonly _toThreat = new Vector3();
 
   reset(): void {
-    Object.assign(this.tally, emptyTally());
     this._coming.clear();
-    this._struckUntil = 0;
     this.toThreat = null;
   }
 
   /** @hot */
   read(
-    { own, foe, view, shown, input }: Combat,
+    { own, foe, view, shown }: Combat,
     groundHeight: (x: number, z: number) => number,
   ): void {
     const { position, velocity, attitude } = own;
@@ -130,7 +99,6 @@ export class Moment {
     }
     this.lock = view?.you.lock ?? 0;
     this.weapon = view?.you.weapon ?? "aam_short_range";
-    this.isLimiterOff = input.controls.isLimiterOff;
     if (view) {
       this._follow(view);
       this._mind(view);
@@ -199,43 +167,6 @@ export class Moment {
 
     const longest = known.meters < NEAR_METERS ? GONE_STEPS : LOST_STEPS;
 
-    if (step - known.seenAt < longest) return;
-
-    this._coming.delete(id);
-    if (known.seenAt > this._struckUntil) this.tally.evaded += 1;
-  }
-
-  hear(event: FightEvent, side: Side): void {
-    const { tally } = this;
-
-    switch (event.type) {
-      case "targetDowned":
-        tally.downed += 1;
-        break;
-      case "hit":
-        if (event.on === side) this._takeHit(event.weapon);
-        else tally.hitsOnFoe += 1;
-        break;
-      case "launched":
-        if (event.by === side) tally.launched += 1;
-        break;
-      case "decoyReleased":
-        if (event.by === side) tally.flares += 1;
-        break;
-      case "chaffReleased":
-        if (event.by === side) tally.chaff += 1;
-        break;
-      case "missileEnded":
-      case "downed":
-    }
-  }
-
-  protected _takeHit(weapon: HitEvent["weapon"]): void {
-    this.tally.hitsOnOwn += 1;
-    if (weapon === "gun") return;
-
-    for (const { seenAt } of this._coming.values()) {
-      this._struckUntil = Math.max(this._struckUntil, seenAt);
-    }
+    if (step - known.seenAt >= longest) this._coming.delete(id);
   }
 }

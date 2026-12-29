@@ -618,6 +618,7 @@ impl Records {
                     seconds, iif(one = ?1, one_change, two_change) AS rating_change
                     FROM fights WHERE one = ?1 OR two = ?1"
                 )?,
+                "lessons": of_pilot("SELECT lesson, points, stars, flown_at FROM lessons WHERE pilot = ?1")?,
                 "dailyChallenges": of_pilot("SELECT day, seconds, flown_at FROM dailies WHERE pilot = ?1")?,
                 "flights": of_pilot(
                     "SELECT id, mode, ended_at, seconds, score AS score_of_first, ending FROM flights

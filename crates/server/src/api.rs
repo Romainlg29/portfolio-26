@@ -4,6 +4,7 @@ use crate::dailies;
 use crate::flights::{FlightError, FlightId, PastFlight};
 use crate::lobby::{Lobby, Presence};
 use crate::records::{PastFight, Pilot, PilotId, RecordsError};
+use crate::school;
 use crate::session;
 use crate::upload::{self, upload};
 use axum::body::Body;
@@ -45,6 +46,8 @@ pub fn router(lobby: Lobby) -> Router {
         ))
         .route("/flights", post(upload).layer(DefaultBodyLimit::max(upload::LARGEST)))
         .route("/daily/{day}", post(dailies::fly).layer(DefaultBodyLimit::max(upload::LARGEST)))
+        .route("/school", get(school::reached))
+        .route("/school/{lesson}", post(school::fly).layer(DefaultBodyLimit::max(upload::LARGEST)))
         .nest("/account", accounts::router())
         .layer(cors);
 

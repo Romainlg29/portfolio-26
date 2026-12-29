@@ -576,6 +576,12 @@ async fn takes_in_a_training_flight_from_a_page() {
 async fn an_opponent_is_seen_as_they_are_dressed() {
     let server = Server::start().await;
     let (mut one, mut two) = (server.join(None).await, server.join(None).await);
+    let records = rusqlite::Connection::open(server.folder.join("portfolio.db")).unwrap();
+    // Nine stars, of which the page says something else
+    for lesson in ["gates", "hard-turn", "gun-pass"] {
+        let order = "INSERT INTO lessons VALUES (?1, ?2, 3000, 3, 0)";
+        records.execute(order, rusqlite::params![one.id, lesson]).unwrap();
+    }
     one.say(json!({ "type": "dress", "paint": "ocean", "rank": "ace" })).await;
     // One that a later page may have is passed over, and so is none at all
     two.say(json!({ "type": "dress", "paint": "invisible", "rank": "ace" })).await;
@@ -585,7 +591,7 @@ async fn an_opponent_is_seen_as_they_are_dressed() {
     let plain = json!({ "paint": "grey", "rank": "cadet" });
     assert_eq!(one.hear("matched").await["opponent"]["look"], plain);
     let seen = two.hear("matched").await["opponent"]["look"].clone();
-    assert_eq!(seen, json!({ "paint": "ocean", "rank": "ace" }));
+    assert_eq!(seen, json!({ "paint": "ocean", "rank": "wingman" }));
 }
 
 /// `dailies.rs` has the flights that do it.
@@ -608,6 +614,28 @@ async fn takes_no_other_flight_for_the_task_of_a_day() {
     assert_eq!(send(today, &pilot.token, b"garbage").await, "422");
     assert_eq!(send(today + 5, &pilot.token, &bytes).await, "410");
     assert_eq!(server.read(&format!("/v1/daily/{today}")).await, json!([]));
+}
+
+/// `school.rs` has the flights that do it.
+#[tokio::test]
+async fn tells_only_the_pilot_what_they_have_reached() {
+    let server = Server::start().await;
+    let pilot = server.join(None).await;
+    let headers = |token: &str| format!("Origin: https://site.example\r\nAuthorization: Bearer {token}\r\n");
+    let bytes = train_in_the_page().recording().unwrap();
+
+    let (head, body) = server.ask("GET /v1/school", &headers(&pilot.token), b"").await;
+    assert!(head.starts_with("HTTP/1.1 200") && head.contains("cache-control: no-store"), "{head}");
+    assert_eq!(serde_json::from_slice::<Value>(&body).unwrap(), json!({ "lessons": {}, "daily": null }));
+    let (head, _) = server.ask("GET /v1/school", &headers("made up"), b"").await;
+    assert!(head.starts_with("HTTP/1.1 401"), "{head}");
+
+    for (lesson, token, status) in
+        [("gates", "made up", "401"), ("gates", &pilot.token, "422"), ("acrobatics", &pilot.token, "400")]
+    {
+        let (head, _) = server.ask(&format!("POST /v1/school/{lesson}"), &headers(token), &bytes).await;
+        assert_eq!(head.split(' ').nth(1), Some(status), "{lesson}");
+    }
 }
 
 /// What a pilot asks a room for.

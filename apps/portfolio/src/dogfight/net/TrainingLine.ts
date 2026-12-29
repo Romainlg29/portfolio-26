@@ -3,6 +3,7 @@ import type { FlownFlight } from "../flights/flight";
 import { scoreOf } from "../flights/scoreOf";
 import type { Rules } from "../flight/Rules";
 import { BOT_CALLSIGNS, botPaintOf } from "./bots";
+import { readTerms } from "../school/flownLesson";
 import type { Line, LineListener } from "./Line";
 import {
   type Battle,
@@ -67,6 +68,7 @@ const BEGINS: ReadonlySet<PilotMessage["type"]> = new Set([
   "train",
   "playground",
   "daily",
+  "lesson",
 ]);
 
 type Terms = {
@@ -123,6 +125,12 @@ export class TrainingLine implements Line {
     } else if (message.type === "daily") {
       rules.flyDaily(message.day);
       this._begin("Daily challenge", { isPlayground: true });
+    } else if (message.type === "lesson") {
+      const { setting } = readTerms(rules.lesson(message.lesson));
+
+      rules.flyLesson(message.lesson);
+      if (setting.type === "train") this._begin(BOT_CALLSIGNS[setting.skill]);
+      else this._begin(TARGETS[setting.drill], { isPlayground: true });
     }
     if (!this._isOn) return;
 
@@ -148,7 +156,7 @@ export class TrainingLine implements Line {
 
   protected _begin(
     callsign: string,
-    { battle = "dogfight", isPlayground = false }: Terms,
+    { battle = "dogfight", isPlayground = false }: Terms = {},
   ): void {
     const paint = botPaintOf(callsign);
 
@@ -182,13 +190,16 @@ export class TrainingLine implements Line {
   }
 
   protected _report(): void {
-    const { onMessage } = this._listener;
-    const { view, events, end } = trainingReport.parse(this._rules.report());
+    const { onMessage, onLesson } = this._listener;
+    const { view, events, end, lesson } = trainingReport.parse(
+      this._rules.report(),
+    );
 
     if (view.phase === "live") this._liveSince ??= view.step;
     this._lastStep = view.step;
     onMessage({ type: "view", fight: this._fight, ...view });
     if (events.length > 0) onMessage({ type: "events", events });
+    if (lesson) onLesson?.(lesson);
     if (!end) return;
 
     const { ending } = end;

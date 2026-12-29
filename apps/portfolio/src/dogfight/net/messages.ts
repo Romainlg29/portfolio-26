@@ -1,11 +1,10 @@
 import * as z from "zod/mini";
 import { FULL_FUEL_KILOGRAMS } from "@/jet/fuel";
+import { lessonProgress, vector } from "./lessonMessages";
 import { look } from "./look";
 import { FIRES, LEAKS, NO_DAMAGE, SYSTEMS, WHOLE } from "../combat/parts";
 
 /** What the combat server and a page say to each other: `crates/README.md`. */
-
-const vector = z.tuple([z.number(), z.number(), z.number()]);
 
 const motion = {
   position: vector,
@@ -459,15 +458,20 @@ const message = z.discriminatedUnion("type", [
   z.object({ type: z.literal("closing") }),
 ]);
 
-/** What a training fight in the page tells of itself. */
-export const trainingReport = z.object({
+/** What a fight in the page tells of itself. */
+const pageReport = z.object({
   view: z.object(view),
   events: z.array(event),
   end: z.nullable(z.object({ winner: z.nullable(side), ending })),
 });
 
+export const trainingReport = z.extend(pageReport, {
+  /** Only of a flight that is judged */
+  lesson: z.optional(lessonProgress),
+});
+
 /** A frame of a recording, as the rules tell it. */
-export const recordedFrame = z.extend(trainingReport, {
+export const recordedFrame = z.extend(pageReport, {
   /** How each jet turns, by its place in `SIDES` */
   turns: z.array(z.object({ rates: vector, loadFactor: z.number() })),
 });
@@ -502,24 +506,14 @@ export type Side = z.infer<typeof side>;
 export type SeenJet = z.infer<typeof seenJet>;
 export type OtherJet = z.infer<typeof otherJet>;
 export type MissileKind = z.infer<typeof missileKind>;
-export type Skill = "rookie" | "veteran" | "ace" | "ai";
-/**
- * What there is to do on a range. The playground has the first three: nothing but flying,
- * or a target. The others are for the lessons, with somebody who comes head-on and turns,
- * is on the pilot's tail, launches from there, comes from far off, launches from there, or
- * fights by the gun alone.
- */
-export type Drill =
-  | "free"
-  | "drones"
-  | "bandit"
-  | "rival"
-  | "chaser"
-  | "heat"
-  | "far"
-  | "radar"
-  | "duel";
 
+export {
+  type Drill,
+  DRILLS,
+  type LessonProgress,
+  type Skill,
+  SKILLS,
+} from "./lessonMessages";
 export type { Loadout, PilotMessage, RoomTerms } from "./pilotMessages";
 
 /** Reads a message, or null if it is none a page of this age knows. */

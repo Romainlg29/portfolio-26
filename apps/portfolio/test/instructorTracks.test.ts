@@ -9,8 +9,8 @@ import {
   writeTracks,
 } from "@/dogfight/school/ghosts/tracks";
 import { instructors } from "@/dogfight/school/instructor/instructors";
-import { syllabus } from "@/dogfight/school/syllabus";
-import { beginSchoolDays, flySchool, windOf } from "./flySchool";
+import { lessonOf } from "@/dogfight/school/syllabus";
+import { beginSchoolDays, createRules, flySchool, windOf } from "./flySchool";
 
 const file = new URL(
   "../src/dogfight/school/ghosts/instructorTracks.json",
@@ -20,9 +20,11 @@ const file = new URL(
 const FLIGHTS = 5;
 const shown = LESSON_IDS.filter((id) => canBeShown(id));
 
+const rules = createRules();
+
 const racesOf = (lesson: LessonId): number[] =>
-  [...syllabus[lesson].goals.keys()].filter((goal) =>
-    isRace(syllabus[lesson], goal),
+  [...lessonOf(rules, lesson).goals.keys()].filter((goal) =>
+    isRace(lessonOf(rules, lesson), goal),
   );
 
 const flyBest = (lesson: LessonId): ReadonlyMap<number, Track> => {
@@ -62,7 +64,7 @@ describe("the instructor's ghost", () => {
     expect([...tracks.keys()]).toEqual(racesOf(lesson));
     for (const [goal, { seconds }] of tracks) {
       expect(seconds).toBeLessThan(
-        syllabus[lesson].goals[goal]!.parSeconds * 1.5,
+        lessonOf(rules, lesson).goals[goal]!.parSeconds * 1.5,
       );
     }
   });

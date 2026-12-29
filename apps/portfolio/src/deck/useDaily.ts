@@ -34,7 +34,7 @@ const readSaved = (): FlownDay | null => {
   }
 };
 
-/** How the visitor does in the daily challenge. It stays in their browser. */
+/** How the visitor does in the daily challenge. With a combat server it is that one's word. */
 export const useDaily = create<{ last: FlownDay | null }>()(() => ({
   last: readSaved(),
 }));
@@ -53,6 +53,16 @@ export const streakOn = (day: number): number => {
   return last && last.day >= day - 1 ? last.streak : 0;
 };
 
+/** Keeps this one, or that there was none yet. */
+export const takeDaily = (last: FlownDay | null): void => {
+  useDaily.setState({ last });
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(last));
+  } catch {
+    // Then only for as long as the page is open
+  }
+};
+
 /**
  * Takes in a challenge that was flown to its end.
  * @returns Whether it is the best of that day
@@ -67,14 +77,7 @@ export const keepDaily = (day: number, seconds: number): boolean => {
   }
 
   const streak = isSameDay ? last.streak : streakOn(day) + 1;
-  const flown: FlownDay = { day, seconds, streak };
-
-  useDaily.setState({ last: flown });
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(flown));
-  } catch {
-    // Then only for as long as the page is open
-  }
+  takeDaily({ day, seconds, streak });
 
   return true;
 };

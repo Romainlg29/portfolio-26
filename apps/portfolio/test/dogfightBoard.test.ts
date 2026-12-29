@@ -22,9 +22,9 @@ import {
   SIDEWAYS_ROOM,
   WORN_ROOM,
 } from "@/jet/cockpit/pages/boardLayout";
+import { DAY } from "./day";
 import { expectToFit } from "./expectToFit";
 
-const DAY = { task: { type: "drones", count: 3 }, sky: "storm", parSeconds: 1 };
 const LOBBY_PAGES: readonly BoardPage[] = [
   "fight",
   "daily",

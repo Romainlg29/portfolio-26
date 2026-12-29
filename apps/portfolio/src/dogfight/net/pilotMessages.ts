@@ -1,5 +1,5 @@
+import type { LessonId } from "@/deck/lessons";
 import type { Paint } from "@/deck/useLook";
-import type { RankId } from "@/deck/useRecords";
 import type { Battle, Drill, Format, Frequency, Skill, Sky } from "./messages";
 
 /** What hangs on the jet, as the site keeps it. */
@@ -22,7 +22,7 @@ export type RoomTerms = {
 export type PilotMessage =
   | { type: "hello"; token: string | null }
   /** How others see the pilot, from the next fight on */
-  | { type: "dress"; paint: Paint; rank: RankId }
+  | { type: "dress"; paint: Paint }
   | { type: "queue"; battle?: Battle; loadout: Loadout }
   | {
       type: "train";
@@ -34,6 +34,8 @@ export type PilotMessage =
   | { type: "playground"; drill: Drill; sky?: Sky; loadout: Loadout }
   /** The challenge of a day, counted since 1970. Only the page itself flies it */
   | { type: "daily"; day: number }
+  /** So is a lesson */
+  | { type: "lesson"; lesson: LessonId }
   | { type: "host"; battle?: Battle; sky?: Sky; loadout: Loadout }
   | { type: "join"; code: string; loadout: Loadout }
   | ({ type: "openRoom"; loadout: Loadout } & RoomTerms)

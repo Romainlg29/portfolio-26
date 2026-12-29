@@ -623,7 +623,7 @@ README has the protocol.
 | `clouds`  | earthkit's clouds, drawn without an earthkit globe                          |
 | `glass`   | The sun's glare and a cloud's drops on the canopy                           |
 | `hud`     | The helmet's display, its cautions, and what the load does to the eyes      |
-| `school`  | The lessons: their goals, what judges them, their points and stars          |
+| `school`  | The lessons: what is said in them, how they go, and what the server says    |
 | `sound`   | The engines, the air, the gun and the tones                                 |
 | `board`   | The menu, as the cockpit's wide screen shows it                             |
 | `haptics` | What a phone's vibration tells the hand, and when                           |
@@ -925,24 +925,31 @@ README has the protocol.
 - Training is a whole fight in the page (`TrainingLine`): no server is needed. The playground
   is flown the same way, with a target that never shoots, or none (`crates/README.md`).
 - The school teaches by flights in the page. `deck/lessons.ts` has what the menu says of
-  each lesson, `school/lessons` how it is flown: goals, each of a few moves with
-  a judge (`judges.ts`) or a course of rings (`GateCourse`). `LessonRun` follows it and
+  each lesson, and `school/lessons` what is said while it is flown: goals, each of a few
+  moves. What a move asks, its time, its points and its stars are the rules'
+  (`school` in `crates/combat`), which have the same goals and moves in the same order.
+  `TrainingLine` hands on how it goes a few times a second, `LessonRun` follows that and
   `paintLesson` shows it on the helmet's display, so a lesson is the same on a desk, a
   phone and in a headset. Sentences name a control as `{pull}`, and `controlNames.ts`
-  puts in what it is on. A goal's points go by its time against `parSeconds`. The best of each
-  lesson is kept in `dogfight-school` (`deck/useRecords.ts`), and a passed checkride opens
+  puts in what it is on. The best of each
+  lesson is in `dogfight-school` (`deck/useRecords.ts`), and a passed checkride opens
   the next chapter. `test/flySchool.ts` flies lessons with the real rules: a new one
   needs an instructor in `school/instructor` that passes it. The same one flies it for a
   visitor who asks to be shown, as `PilotInput.copilot`, until they move the stick.
+- How far a pilot got is the server's word. `Progress` sends it the recording of each lesson
+  that was passed, and takes over what it answers. The page works by the same rules, so
+  it shows the stars at once, and what the browser keeps is only a copy. While the server
+  cannot be asked, the flight waits in `dogfight-school-unsent`. A site without a server goes
+  by the browser alone.
 - The daily challenge is flown as a lesson is, by a `LessonRun` with a `day`. What it is comes
-  from the rules (`daily.rs` in `crates/combat`), and `school/daily.ts` makes goals of it: a
+  from the rules (`daily.rs` in `crates/combat`), and `school/daily.ts` puts words to it: a
   leg of four rings each, which stay where they are, or a drone each. The best of the day and
   the streak are in `dogfight-daily` (`deck/useDaily.ts`), and the server times it anew.
 - A rank dresses its pilot: `deck/useLook.ts` keeps the paint and the visor in
   `dogfight-look`, and `deck/lockerSteps.ts` are the pages of the locker. A look that is not
   earned is not worn. `jet/Coat.ts` paints a jet by multiples of its grey, so light and wear
-  stay as they were. The page tells the server its paint and rank (`dress`), which tells the
-  opponent: they are for show, so the server takes a pilot's word for them. A flight keeps
+  stay as they were. The page tells the server which paint is worn (`dress`), and that tells the
+  opponent, with the rank that it has worked out itself. A flight keeps
   the `paints` of its jets by the number of their side, beside its recording and not in it,
   so a replay shows them as they were flown (`paintsOf` in `replay/roster.ts`).
 - In a fight against a bot a `Coach` (`school/coach`) says which move would do now. `Duel`
