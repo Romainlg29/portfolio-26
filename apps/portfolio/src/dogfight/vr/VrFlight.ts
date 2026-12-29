@@ -1,7 +1,7 @@
 import type { WebGPURenderer } from "three/webgpu";
 import { blurEdges } from "@/headset/edgeBlur";
 import type { Saving } from "@/headset/Savings";
-import { createEyes } from "@/headset/session";
+import { createEyes, keepEyesApart } from "@/headset/session";
 import type { Stage, WornPlace } from "@/headset/WornSession";
 import { compilePasses } from "@/scene/rehearse";
 import type { Dogfight } from "../combat/Dogfight";
@@ -61,10 +61,18 @@ export class VrFlight implements WornPlace {
     this._display = display;
   }
 
-  async prepare(
-    session: XRSession,
-    { scene, renderer, camera }: Stage,
-  ): Promise<void> {
+  async rehearse({ scene, renderer, camera }: Stage): Promise<void> {
+    const eyes = createEyes(camera);
+
+    keepEyesApart(renderer, camera);
+    await compilePasses(renderer, [{ scene, camera: eyes, target: null }], {
+      isAll: true,
+    });
+    await compileHelmet(renderer, scene, { camera: eyes, solid: null });
+  }
+
+  async prepare(session: XRSession, stage: Stage): Promise<void> {
+    const { scene, renderer, camera } = stage;
     const cockpit = new VrCockpit({
       session,
       renderer,
@@ -73,14 +81,11 @@ export class VrFlight implements WornPlace {
       dogfight: this._dogfight,
       display: this._display,
     });
-    const eyes = createEyes(camera);
 
     this._cockpit = cockpit;
     scene.add(cockpit);
-    await compilePasses(renderer, [{ scene, camera: eyes, target: null }], {
-      isAll: true,
-    });
-    await compileHelmet(renderer, scene, { camera: eyes, solid: null });
+    // What was made before is only found again
+    await this.rehearse(stage);
     // It is drawn without the seat, by an eye of its own
     await compilePasses(renderer, [cockpit.picturePass(scene)], {
       isAll: true,

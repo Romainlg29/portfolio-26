@@ -4,6 +4,8 @@ import type { Wearer } from "./Wearer";
 type HeadsetState = {
   /** Has the headset show the hangar, once what it takes is there */
   enter: (() => Promise<void>) | null;
+  /** Whether what it takes is being made */
+  isPreparing: boolean;
   /** From the press until the headset gives the page back */
   isOpen: boolean;
   hasFailed: boolean;
@@ -14,6 +16,7 @@ type HeadsetState = {
 /** Whether the hangar is seen in a headset. What does that is only fetched there. */
 export const useHeadset = create<HeadsetState>()(() => ({
   enter: null,
+  isPreparing: false,
   isOpen: false,
   hasFailed: false,
   wearer: null,

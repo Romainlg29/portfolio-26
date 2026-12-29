@@ -19,6 +19,14 @@ const createSession = () => {
 
 let page: Partial<Window>;
 
+/** Whether a frame that is asked for now is asked of the window itself. */
+const hasOwnFrames = (): boolean => {
+  own.mockClear();
+  page.requestAnimationFrame!(() => {});
+
+  return own.mock.calls.length === 1;
+};
+
 /** Opens a page in VR, or on a headset that refuses it. */
 const open = (grantedVr?: Promise<XRSession>) => {
   page = {
@@ -42,10 +50,10 @@ describe("a page that a headset goes on in", () => {
     const session = createSession();
 
     open(Promise.resolve(session));
-    expect(page.requestAnimationFrame).not.toBe(own);
+    expect(hasOwnFrames()).toBe(false);
 
     expect(await takeGrant()).toBe(session);
-    expect(page.requestAnimationFrame).toBe(own);
+    expect(hasOwnFrames()).toBe(true);
     expect(await takeGrant()).toBeNull();
   });
 
@@ -55,7 +63,7 @@ describe("a page that a headset goes on in", () => {
 
     open(Promise.reject(new Error("No")));
     expect(await takeGrant()).toBeNull();
-    expect(page.requestAnimationFrame).toBe(own);
+    expect(hasOwnFrames()).toBe(true);
   });
 
   it("has none once it was taken off while the page loaded", async () => {
@@ -66,7 +74,7 @@ describe("a page that a headset goes on in", () => {
     await session.end();
 
     expect(await takeGrant()).toBeNull();
-    expect(page.requestAnimationFrame).toBe(own);
+    expect(hasOwnFrames()).toBe(true);
   });
 
   it("leaves VR where it has nothing to show in it", async () => {

@@ -442,6 +442,9 @@ taken on and off again is `WornSession`, for the hangar and the fight alike: eac
   out the other's in every frame.
 - A new shader that reads `screenUV` of such a picture has to go through that lens,
   or it is right for neither eye.
+- Compilations ask one after the other (`inTurn` in `rehearse.ts`). Two at a time took
+  each other's state in three: one failed, and the next picture could go into a target
+  that nobody sees.
 - VR begins after the first picture, also where the browser carries it over from
   the page before: the canvas stays black meanwhile, and would be given up.
 - The menu's "Controls" are shown on the jet's screen itself (`deck/controllers`),
@@ -1231,10 +1234,16 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
   had WebXR for WebGL for years, and for WebGPU only just.
 - `WornSession` opens and ends the session. While it is on, the headset's own frames
   drive the scene, and React Three Fiber's loop stands still.
-- The headset stops the window's own frames meanwhile, and shows black until it is
-  given a picture. Three waits for its shaders by those frames, and the land for
-  its tiles, so `keepWindowFrames` has them go on by a clock. An emulator in a
-  desktop browser stops nothing, and does not show what waits for ever.
+- The headset shows black until it is given a picture, so what takes long of the first
+  one is made before (`WornPlace.rehearse`), while the page says "Getting VR ready…".
+  Only the hands and the like are left for after the press (`prepare`), and whatever
+  is not made after 5 seconds comes into the picture as it is. `hangar-vr` and
+  `dogfight-vr` tell Rybbit how long it was dark, also when no picture came at all.
+- The headset stops the window's own frames meanwhile, and may slow its timers to one a
+  second. Three waits for its shaders by both, and the land for its tiles by frames, so
+  `windowFrames` has them go on: by messages to itself until the headset draws, and
+  then by its frames. It also takes over who asked before. An emulator in a desktop
+  browser stops and slows nothing, and does not show what waits for ever.
 - `VrCockpit` puts the visitor's head where the pilot's is, whatever the height of
   their chair. The head is only ever moved by the visitor: no shaking, no sinking
   under load and no look at the other jet. In rough air only the

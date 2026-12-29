@@ -2,9 +2,35 @@ import { advance, type RootStore } from "@react-three/fiber";
 import type { PerspectiveCamera } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { record } from "@/stats/record";
-import { keepWindowFrames } from "./keepWindowFrames";
 import { type Saving, Savings } from "./Savings";
 import { PICTURE_SHARE, setPace } from "./session";
+import { windowFrames } from "./windowFrames";
+
+/**
+ * Whoever wears the headset is in the dark for no longer than this: what is not
+ * made by then comes into the picture as it is.
+ */
+const LONGEST_DARK_MILLISECONDS = 5000;
+/** Nor is anybody kept from it for longer than this. */
+const LONGEST_REHEARSAL_MILLISECONDS = 25_000;
+
+/** Waits for some work, but only so long. What fails after that is only noted. */
+const within = async (
+  milliseconds: number,
+  work: Promise<void>,
+): Promise<void> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const isLate = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, milliseconds);
+  });
+
+  try {
+    await Promise.race([work, isLate]);
+  } finally {
+    clearTimeout(timer);
+  }
+  work.catch((error: unknown) => console.warn("VR lacks something.", error));
+};
 
 /** What is drawn, and by what. */
 export type Stage = Pick<
@@ -20,7 +46,12 @@ export type WornPlace = {
   features: string[];
   /** Tells the page */
   onChange: (state: { isOpen?: boolean; hasFailed?: boolean }) => void;
-  /** Makes all that the first picture takes: the headset shows nothing yet */
+  /**
+   * Makes what takes long of the first picture while the page still shows, before
+   * anybody can put the headset on for it
+   */
+  rehearse: (stage: Stage) => Promise<void>;
+  /** Makes what is left of it: the headset shows nothing yet */
   prepare: (session: XRSession, stage: Stage) => Promise<void>;
   /** What it does without once frames come late, the least missed first */
   saveBy: (renderer: WebGPURenderer) => readonly Saving[];
@@ -44,15 +75,27 @@ export class WornSession {
   protected readonly _place: WornPlace;
   protected _isOpen = false;
   protected _session: XRSession | null = null;
-  protected _restoreFrames: (() => void) | null = null;
   protected _savings: Savings | null = null;
   protected _hasBegun = false;
   protected _frames = 0;
+  protected _askedAt = 0;
   protected _beganAt = 0;
 
   constructor(store: RootStore, place: WornPlace) {
     this._store = store;
     this._place = place;
+  }
+
+  /** To be waited for before `enter` is offered. The place opens without it too. */
+  async rehearse(): Promise<void> {
+    try {
+      await within(
+        LONGEST_REHEARSAL_MILLISECONDS,
+        this._place.rehearse(this._stage()),
+      );
+    } catch (error) {
+      console.warn("VR was not made ready.", error);
+    }
   }
 
   /**
@@ -64,7 +107,7 @@ export class WornSession {
 
     this._isOpen = true;
     this._place.onChange({ isOpen: true, hasFailed: false });
-    this._restoreFrames = keepWindowFrames();
+    windowFrames.hold();
     try {
       const session =
         granted ??
@@ -94,9 +137,13 @@ export class WornSession {
     const stage = this._stage();
     const { renderer } = stage;
 
+    this._askedAt = performance.now();
     // The page is not drawn now, or the shaders would be made for one eye again
     stage.setFrameloop("never");
-    await this._place.prepare(session, stage);
+    await within(
+      LONGEST_DARK_MILLISECONDS,
+      this._place.prepare(session, stage),
+    );
     // It may have been taken off while that went on
     if (this._session !== session) return;
 
@@ -122,6 +169,7 @@ export class WornSession {
     if (!frame || !this._hasBegun) return;
 
     this._frames += 1;
+    windowFrames.run(time);
     this._savings?.track(time);
     this._place.track(frame, time, this._stage());
     advance(time, true, this._store.getState());
@@ -134,7 +182,7 @@ export class WornSession {
 
     this._session = null;
     this._hasBegun = false;
-    this._endFrames();
+    windowFrames.release();
     renderer.xr.enabled = false;
     renderer.xr.setReferenceSpace(null as never);
     void renderer.setAnimationLoop(null);
@@ -144,17 +192,22 @@ export class WornSession {
     this._savings = null;
   };
 
+  /** Also of one that never had a picture, or nobody would hear of it. */
   protected _tell(): void {
-    if (this._frames === 0) return;
+    if (this._askedAt === 0) return;
 
-    const seconds = (performance.now() - this._beganAt) / 1000;
+    const now = performance.now();
+    const beganAt = this._frames === 0 ? now : this._beganAt;
+    const seconds = (now - beganAt) / 1000;
 
     record(this._place.name, {
       seconds: Math.round(seconds),
-      framesPerSecond: Math.round(this._frames / seconds),
+      framesPerSecond: Math.round(this._frames / Math.max(seconds, 1)),
       saved: this._savings?.count ?? 0,
+      secondsInTheDark: Math.round((beganAt - this._askedAt) / 1000),
     });
     this._frames = 0;
+    this._askedAt = 0;
   }
 
   protected _giveUp(): void {
@@ -163,13 +216,8 @@ export class WornSession {
     if (this._session) void this._session.end();
     else {
       this._isOpen = false;
-      this._endFrames();
+      windowFrames.release();
       this._place.onChange({ isOpen: false });
     }
-  }
-
-  protected _endFrames(): void {
-    this._restoreFrames?.();
-    this._restoreFrames = null;
   }
 }

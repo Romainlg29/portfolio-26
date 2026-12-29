@@ -3,6 +3,7 @@ import { useJetSide } from "@/camera/jetSide";
 import { viewOf } from "@/camera/stations";
 import type { RootStore } from "@react-three/fiber";
 import type { PlanarReflection } from "@/hangar/PlanarReflection";
+import { warmUp } from "@/loading/warmUp";
 import { currentRoute, type Route } from "@/router";
 import { compilePasses } from "@/scene/rehearse";
 import { eyelids, openEyes } from "./eyelids";
@@ -38,10 +39,22 @@ export class HangarVisit implements WornPlace {
     this._reflection = reflection;
   }
 
-  async prepare(
-    session: XRSession,
-    { scene, renderer, camera }: Stage,
-  ): Promise<void> {
+  /** After all that the page itself gets ready, for that to be in it. */
+  rehearse(stage: Stage): Promise<void> {
+    return warmUp(() => this._compile(stage));
+  }
+
+  protected async _compile({ scene, renderer, camera }: Stage): Promise<void> {
+    keepEyesApart(renderer, camera);
+    await compilePasses(
+      renderer,
+      [{ scene, camera: createEyes(camera), target: null }],
+      { isAll: true },
+    );
+  }
+
+  async prepare(session: XRSession, stage: Stage): Promise<void> {
+    const { scene, renderer, camera } = stage;
     const view = viewOf(currentRoute(), useJetSide.getState().side);
 
     this._wearer = new Wearer(renderer, view);
@@ -52,12 +65,8 @@ export class HangarVisit implements WornPlace {
       wearer: this._wearer,
     });
     scene.add(this._hands);
-    keepEyesApart(renderer, camera);
-    await compilePasses(
-      renderer,
-      [{ scene, camera: createEyes(camera), target: null }],
-      { isAll: true },
-    );
+    // What was made before is only found again
+    await this._compile(stage);
   }
 
   /** Opens the wearer's eyes in the hangar. */
