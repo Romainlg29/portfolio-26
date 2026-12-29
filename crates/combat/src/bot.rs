@@ -278,7 +278,25 @@ impl Bot {
         Self { is_armed: false, ..Self::new(side, Skill::Veteran, seed) }
     }
 
-    /// Does its part, before each step of the fight.
+    /// One for a lesson: it chases as a rookie does, with nothing but its gun.
+    pub fn chaser(side: Side, seed: u64) -> Self {
+        Self::new(side, Skill::Rookie, seed)
+    }
+
+    /// Another, which only has missiles to shoot with.
+    pub fn launcher(side: Side, seed: u64) -> Self {
+        let mut bot = Self::new(side, Skill::Rookie, seed);
+        bot.traits.gun_meters = 0.0;
+        bot.traits.seconds_between_launches = 9.0;
+
+        bot
+    }
+
+    /// And one that comes on and never shoots.
+    pub fn trespasser(side: Side, seed: u64) -> Self {
+        Self { is_armed: false, ..Self::new(side, Skill::Rookie, seed) }
+    }
+
     /// A scripted bot with habits of its own, some way off those of its skill, so that a
     /// pilot that is trained against it cannot learn it by heart.
     pub fn varied(mut self) -> Self {
@@ -295,6 +313,7 @@ impl Bot {
         self
     }
 
+    /// Does its part, before each step of the fight.
     pub fn act(&mut self, fight: &mut Fight) {
         let view = fight.view(self.side);
 

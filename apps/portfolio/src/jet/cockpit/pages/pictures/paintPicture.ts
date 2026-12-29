@@ -3,6 +3,7 @@ import type { PictureName } from "@/deck/board";
 import type { Box } from "../../tile";
 import * as fights from "./fights";
 import * as jets from "./jet";
+import * as manoeuvres from "./manoeuvres";
 import * as lights from "./lights";
 import * as others from "./people";
 import * as lessons from "./school";
@@ -25,6 +26,7 @@ export const PICTURES: Readonly<
   ...jets,
   ...others,
   ...lessons,
+  ...manoeuvres,
   ...SIGNS,
   ...skies,
 };

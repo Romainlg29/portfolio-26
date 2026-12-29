@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, expect, vi } from "vitest";
 import { Quaternion, Vector3 } from "three";
 import type { LessonId } from "@/deck/lessons";
+import { useRecords } from "@/deck/useRecords";
+import { useSchool } from "@/dogfight/school/useSchool";
 import { Combat } from "@/dogfight/combat/Combat";
 import { useDogfight } from "@/dogfight/combat/useDogfight";
 import { Rules } from "@/dogfight/flight/Rules";
@@ -12,18 +15,31 @@ import {
 import type { Ended } from "@/dogfight/net/messages";
 import { TrainingLine } from "@/dogfight/net/TrainingLine";
 import type { LessonRun } from "@/dogfight/school/LessonRun";
+import type { Moment } from "@/dogfight/school/Moment";
 import { School } from "@/dogfight/school/School";
 import { syllabus } from "@/dogfight/school/syllabus";
 
 const module = new WebAssembly.Module(
   readFileSync(new URL("../src/dogfight/flight/rules.wasm", import.meta.url)),
 );
+/** The same wind on every run: the pupil is no better than it has to be. */
+const drawAlike = (): (() => number) => {
+  let state = 7;
+
+  return () => {
+    state = (state * 16_807) % 2_147_483_647;
+
+    return state / 2_147_483_647;
+  };
+};
+
 const FRAME_SECONDS = 1 / 30;
 
 /** Everything a pupil can see and do. */
 export type Cockpit = {
   combat: Combat;
   run: LessonRun;
+  moment: Moment;
   demand: Demand;
 };
 
@@ -100,7 +116,9 @@ export const flySchool = (
   });
   const hands: InputDevice = {
     read: (demand) => {
-      if (school.run) pupil({ combat, run: school.run, demand });
+      if (school.run) {
+        pupil({ combat, run: school.run, moment: school.moment, demand });
+      }
     },
     release: () => {},
     dispose: () => {},
@@ -127,4 +145,32 @@ export const flySchool = (
   if (outcome.ended) school.end(outcome.ended);
 
   return { ended: outcome.ended, seconds, run, times };
+};
+
+/** Has each test begin with the same wind, and without a star. */
+export const beginSchoolDays = (): void => {
+  beforeEach(() => {
+    vi.spyOn(Math, "random").mockImplementation(drawAlike());
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    useRecords.setState({ records: new Map() });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    useDogfight.setState(useDogfight.getInitialState());
+  });
+};
+
+/** Has a pupil fly a lesson, who passes it and is told so. */
+export const expectToPass = (lesson: LessonId, pupil: Pupil): void => {
+  const { run, ended } = flySchool(lesson, pupil, 300);
+
+  expect(run.isPassed).toBe(true);
+  expect(ended?.ending).toBe("forfeited");
+  expect(useSchool.getState().result).toMatchObject({
+    lesson,
+    isPassed: true,
+    isBest: true,
+  });
+  expect(useRecords.getState().records.get(lesson)?.stars).toBe(run.stars);
 };
