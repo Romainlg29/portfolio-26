@@ -13,7 +13,7 @@ export const PLANE_VOICES = ["plane-9", "plane-8", "off"] as const;
 
 export type PlaneVoice = (typeof PLANE_VOICES)[number];
 
-/** Who teaches, and coaches in a fight against a bot. */
+/** Who teaches in the school. */
 export const INSTRUCTOR_VOICES = [
   "instructor-1",
   "instructor-4",
@@ -27,8 +27,6 @@ const { catch: orElse } = z;
 
 const saved = z.object({
   ghost: orElse(z.enum(GHOSTS), "best"),
-  /** Whether a coach has a word to say in a fight against a bot */
-  isCoached: orElse(z.boolean(), true),
   planeVoice: orElse(z.enum(PLANE_VOICES), "plane-9"),
   instructorVoice: orElse(z.enum(INSTRUCTOR_VOICES), "instructor-1"),
 });
@@ -77,6 +75,3 @@ export const nextInstructorVoice = (): void =>
   useAids.setState(({ instructorVoice }) => ({
     instructorVoice: after(INSTRUCTOR_VOICES, instructorVoice),
   }));
-
-export const toggleCoach = (): void =>
-  useAids.setState(({ isCoached }) => ({ isCoached: !isCoached }));

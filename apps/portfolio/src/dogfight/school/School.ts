@@ -2,16 +2,14 @@ import { chapterWith, isLesson, lessonAfter } from "@/deck/lessons";
 import { keepDaily } from "@/deck/useDaily";
 import { isOpen, keepRecord, readRank } from "@/deck/useRecords";
 import type { Combat } from "../combat/Combat";
-import { isBotFight, useDogfight } from "../combat/useDogfight";
+import { useDogfight } from "../combat/useDogfight";
 import type { Rules } from "../flight/Rules";
 import type { Ended, LessonProgress } from "../net/messages";
-import { Coach } from "./coach/Coach";
 import { Ghost } from "./ghosts/Ghost";
 import { Instructor } from "./instructor/Instructor";
 import { Lecture, type Outcome } from "./Lecture";
 import { type Flown, LessonRun } from "./LessonRun";
 import { Moment } from "./Moment";
-import { useAids } from "./useAids";
 import { useSchool } from "./useSchool";
 
 /** What a lesson has to say to the ears. */
@@ -28,8 +26,6 @@ export class School {
   /** Who flies along, and who shows how it is done */
   readonly ghost: Ghost;
   readonly instructor: Instructor;
-  /** Who has a word to say in a fight against a bot */
-  readonly coach = new Coach();
   /** What is said aloud of it */
   readonly lecture = new Lecture();
 
@@ -61,7 +57,6 @@ export class School {
   begin(flown: Flown | null, isShown = false): void {
     this.instructor.give();
     this.moment.reset();
-    this.coach.reset();
     useSchool.setState({ result: null, day: null });
     this.run =
       flown === null
@@ -97,13 +92,9 @@ export class School {
   /** Goes on by a frame, after the fight has. */
   advance(seconds: number): void {
     const { run, moment, _combat: combat } = this;
-    const state = useDogfight.getState();
 
     if (seconds === 0 || combat.view?.phase !== "live") return;
-    if (state.stage !== "fight") return;
-
-    if (isBotFight(state)) this._coach(seconds);
-    if (!run) return;
+    if (useDogfight.getState().stage !== "fight" || !run) return;
 
     moment.read(combat, this._groundHeight);
     this.ghost.advance(moment, combat.own.attitude);
@@ -116,17 +107,22 @@ export class School {
   end(ending?: Ended["ending"]): void {
     const { run } = this;
 
-    this.coach.reset();
     if (!run) return;
 
     this.run = null;
     this.instructor.give();
     this.ghost.begin(null);
 
-    const kept =
-      run.day === null ? this._keepLesson(run) : this._keepDay(run, run.day);
+    if (run.day !== null) {
+      this._keepDay(run, run.day);
 
-    this.lecture.end({ isPassed: run.isPassed, ending, ...kept });
+      return;
+    }
+    this.lecture.end({
+      isPassed: run.isPassed,
+      ending,
+      ...this._keepLesson(run),
+    });
   }
 
   dispose(): void {
@@ -135,42 +131,20 @@ export class School {
     this.lecture.dispose();
   }
 
-  /** @hot */
-  protected _coach(seconds: number): void {
-    const { coach, moment } = this;
-
-    if (!useAids.getState().isCoached) {
-      coach.hush();
-
-      return;
-    }
-
-    const before = coach.tip;
-
-    moment.read(this._combat, this._groundHeight);
-    coach.advance(moment, seconds);
-    if (coach.tip && coach.tip !== before) this.lecture.tip(coach.tip.line);
-  }
-
-  protected _keepDay(
-    { isPassed, allSeconds }: LessonRun,
-    day: number,
-  ): Pick<Outcome, "isBest"> {
+  protected _keepDay({ isPassed, allSeconds }: LessonRun, day: number): void {
     const isBest = isPassed && keepDaily(day, allSeconds);
 
     useSchool.setState({
       day: { day, isPassed, seconds: allSeconds, isBest, standing: null },
     });
-
-    return { isBest };
   }
 
   protected _keepLesson(
     run: LessonRun,
-  ): Pick<Outcome, "isBest" | "opensChapter" | "promotion"> {
+  ): Pick<Outcome, "opensChapter" | "promotion"> {
     const { id: lesson, isPassed, isAssisted, points, marks } = run;
 
-    if (!isLesson(lesson)) return { isBest: false };
+    if (!isLesson(lesson)) return {};
 
     const next = lessonAfter(lesson);
     const isNextOpen = (): boolean =>
@@ -199,7 +173,6 @@ export class School {
     });
 
     return {
-      isBest,
       opensChapter: isNextOpen() && !wasNextOpen,
       promotion: promotion?.id ?? null,
     };

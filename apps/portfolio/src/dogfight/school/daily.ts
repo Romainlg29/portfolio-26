@@ -38,14 +38,12 @@ export const readDaily = (told: unknown): Daily => z.parse(daily, told);
 const moveOf = (task: Daily["task"]): Move =>
   task.type === "rings"
     ? {
-        line: task.isLow ? "Y01" : "Y02",
         cue: "THROUGH THE RINGS",
         how: task.isLow
           ? "They follow the ground. Go back for one that you miss."
           : "Look at the ring after the next. Go back for one that you miss.",
       }
     : {
-        line: "Y03",
         cue: "SHOOT IT DOWN",
         how: "From behind, until it fills the sight: {gun}, in short bursts",
       };
