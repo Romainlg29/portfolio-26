@@ -253,7 +253,7 @@ impl Records {
         // Nothing but its own folder may be written to
         connection.pragma_update(None, "temp_store", "MEMORY")?;
         connection.execute_batch(TABLES)?;
-        add_frequency(&connection)?;
+        add_columns(&connection)?;
 
         Ok(Self { connection: Arc::new(Mutex::new(connection)), flights: flights.into() })
     }
@@ -446,13 +446,20 @@ impl Records {
     }
 }
 
-/// For a file from before one could choose.
-fn add_frequency(connection: &Connection) -> rusqlite::Result<()> {
-    let question = "SELECT count(*) FROM pragma_table_info('subscribers') WHERE name = 'frequency'";
+/// What a file from before has not. Each goes to a table that `TABLES` has made.
+const ADDED: [(&str, &str, &str); 2] = [
+    ("subscribers", "frequency", "TEXT NOT NULL DEFAULT 'hourly'"),
+    // Of all jets by the numbers of their sides, with commas between them
+    ("flights", "paints", "TEXT NOT NULL DEFAULT ''"),
+];
 
-    if connection.query_row(question, [], |row| row.get::<_, u32>(0))? == 0 {
-        connection
-            .execute_batch("ALTER TABLE subscribers ADD COLUMN frequency TEXT NOT NULL DEFAULT 'hourly'")?;
+fn add_columns(connection: &Connection) -> rusqlite::Result<()> {
+    for (table, column, kind) in ADDED {
+        let question = "SELECT count(*) FROM pragma_table_info(?1) WHERE name = ?2";
+
+        if connection.query_row(question, [table, column], |row| row.get::<_, u32>(0))? == 0 {
+            connection.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {kind}"))?;
+        }
     }
 
     Ok(())
@@ -629,6 +636,22 @@ mod tests {
         let question = "SELECT frequency FROM subscribers";
         let kept: String = records.connection().query_row(question, [], |row| row.get(0)).unwrap();
         assert_eq!(kept, "hourly");
+    }
+
+    #[test]
+    fn opens_a_file_from_before_flights_had_paints() {
+        let connection = Connection::open_in_memory().unwrap();
+        connection.execute_batch(TABLES).unwrap();
+        connection
+            .execute_batch(
+                "INSERT INTO flights (mode, one_callsign, two_callsign, score, seconds, bytes, is_uploaded, ended_at)
+                VALUES ('ranked', 'Lynx', 'Heron', 'won', 60, 5, 0, 0)",
+            )
+            .unwrap();
+        let records = Records::prepare(connection, Path::new("nowhere")).unwrap();
+        let question = "SELECT paints FROM flights";
+        let kept: String = records.connection().query_row(question, [], |row| row.get(0)).unwrap();
+        assert_eq!(kept, "");
     }
 
     #[tokio::test]

@@ -1,7 +1,8 @@
 //! Takes in a training flight that a page has flown by itself, against its own bot.
 //! Nothing it says is believed further than its own list of flights: it rates nobody.
-use crate::flights::{FlightError, FlightId, Flown};
+use crate::flights::{FlightId, Flown};
 use crate::lobby::Lobby;
+use crate::look::Paint;
 use crate::protocol::Mode;
 use crate::rating::Score;
 use crate::records::{Pilot, Records};
@@ -33,6 +34,9 @@ static READING: Semaphore = Semaphore::const_new(1);
 pub struct Against {
     #[serde(default)]
     opponent: String,
+    /// The pilot's and the bot's, with a comma between them
+    #[serde(default)]
+    paints: String,
 }
 
 #[derive(Serialize)]
@@ -46,7 +50,13 @@ pub async fn upload(
     request: Request,
 ) -> Result<Response, Response> {
     let opponent = read_callsign(&against.opponent);
-    let kept = take_in(&lobby, request, move |records, pilot, bytes| keep(records, pilot, opponent, bytes));
+    let paints = read_paints(&against.paints);
+    let keep = move |records: &Records, pilot: Pilot, bytes: &[u8]| {
+        let Some(header) = read_header(bytes) else { return Ok(None) };
+
+        records.keep_flight(&flown(pilot, opponent, paints, &header), bytes).map(Some)
+    };
+    let kept = take_in(&lobby, request, keep);
 
     match kept.await? {
         Ok(Some(id)) => Ok((StatusCode::CREATED, Json(Kept { id })).into_response()),
@@ -102,26 +112,18 @@ async fn recognize(records: &Records, headers: &HeaderMap) -> Result<Pilot, Resp
     records.recognize(token).await.map_err(IntoResponse::into_response)?.ok_or_else(unknown)
 }
 
-/// None for what is no recording.
-fn keep(
-    records: &Records,
-    pilot: Pilot,
-    opponent: String,
-    bytes: &[u8],
-) -> Result<Option<FlightId>, FlightError> {
-    let Some(header) = read_header(bytes) else { return Ok(None) };
-    let flown = Flown {
+fn flown(pilot: Pilot, opponent: String, paints: Vec<Paint>, header: &Header) -> Flown {
+    Flown {
         mode: Mode::Training,
         pilots: [Some(pilot.id), None],
         callsigns: [pilot.callsign, opponent],
         fliers: Vec::new(),
+        paints,
         score: Score::of_first(header.winner),
         ending: header.ending,
         seconds: header.steps / STEPS_PER_SECOND,
         is_uploaded: true,
-    };
-
-    records.keep_flight(&flown, bytes).map(Some)
+    }
 }
 
 /// Whoever flies it again goes by the steps in the header, so those have to be the ones
@@ -152,6 +154,13 @@ fn read_callsign(text: &str) -> String {
     }
 }
 
+/// Of both jets, or of none: a page from before it says nothing.
+fn read_paints(text: &str) -> Vec<Paint> {
+    let paints: Option<Vec<_>> = text.split(',').take(3).map(Paint::read).collect();
+
+    paints.filter(|paints| paints.len() == 2).unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -161,5 +170,14 @@ mod tests {
         assert_eq!(read_callsign("  Simulator,\n Ace\u{0} "), "Simulator, Ace");
         assert_eq!(read_callsign(&"é".repeat(100)), "é".repeat(LONGEST_CALLSIGN));
         assert_eq!(read_callsign(" \t"), "Simulator");
+    }
+
+    #[test]
+    fn reads_the_paints_of_both_or_of_none() {
+        assert_eq!(read_paints("gold,aggressor"), [Paint::Gold, Paint::Aggressor]);
+
+        for odd in ["", "gold", "gold,invisible", "gold,grey,grey", "gold,grey,grey,grey"] {
+            assert!(read_paints(odd).is_empty(), "{odd}");
+        }
     }
 }

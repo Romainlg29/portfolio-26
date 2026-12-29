@@ -1,4 +1,5 @@
 import * as z from "zod/mini";
+import type { Paint } from "@/deck/useLook";
 import { readServerFlights, type ServerFlight } from "../flights/flight";
 import { httpAddress } from "./httpAddress";
 
@@ -48,17 +49,21 @@ export const fetchFlight = async (
 type Sending = {
   token: string;
   opponent: string;
+  paints: readonly Paint[];
   file: Uint8Array<ArrayBuffer>;
 };
 
 /** Sends a training flight in, for bots to learn from. */
 export const sendFlight = async (
   serverAddress: string,
-  { token, opponent, file }: Sending,
+  { token, opponent, paints, file }: Sending,
 ): Promise<Sent> => {
   if (file.length > LARGEST_BYTES) return "refused";
 
-  const against = new URLSearchParams({ opponent }).toString();
+  const against = new URLSearchParams({
+    opponent,
+    paints: paints.join(","),
+  }).toString();
 
   try {
     const answer = await fetch(

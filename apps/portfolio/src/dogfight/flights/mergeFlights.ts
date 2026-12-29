@@ -9,6 +9,7 @@ export const listLocal = (flight: LocalFlight): ListedFlight => ({
   side: "one",
   players: [],
   opponent: flight.opponent,
+  paints: flight.paints,
   score: flight.score,
   ending: flight.ending,
   seconds: flight.seconds,
