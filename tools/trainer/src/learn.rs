@@ -11,7 +11,7 @@ use burn::tensor::activation::{log_softmax, sigmoid, tanh};
 use burn::tensor::{Device, Int, Tensor, TensorData};
 use combat::battle::Battle;
 use combat::bot::{
-    CONTACTS, FEATURES, HEADS, LOGITS, Layer, MEMORY, Memory, Network, OBSERVATIONS, OWN, Skill,
+    CONTACTS, FEATURES, HEADS, LOGITS, Layer, MEMORY, Memory, Network, OBSERVATIONS, OWN, Skill, was_taught,
 };
 use combat::random::Random;
 use std::fs;
@@ -31,7 +31,9 @@ const PASSES: usize = 2;
 pub const RATE: f64 = 7e-4;
 const CLIP: f32 = 0.2;
 const CRITIC_WEIGHT: f32 = 0.5;
-const CURIOSITY: f32 = 0.002;
+/// How much trying other ways is worth beside winning. At 0.002, which did for eight heads,
+/// ten of them drifted towards chance and the pilot got worse.
+pub const CURIOSITY: f32 = 0.0005;
 const ROUNDS_BETWEEN_SNAPSHOTS: usize = 15;
 const MOST_SNAPSHOTS: usize = 20;
 const ROUNDS_BETWEEN_TESTS: usize = 50;
@@ -54,6 +56,10 @@ pub struct Settings {
     pub patience: usize,
     /// How far each step goes, at the start
     pub rate: f64,
+    /// What trying other ways is worth, `CURIOSITY` unless told
+    pub curiosity: f32,
+    /// How far the ways that a model from before lacks are held back when it goes on
+    pub held_back: f32,
     /// A model to start from
     pub from: Option<PathBuf>,
     /// A folder of models that are flown against too
@@ -324,9 +330,9 @@ fn widened(network: &Network, random: &mut Random) -> Network {
 
 /// Lets a model try the ways that it was not taught, which it is otherwise held back from
 /// all but altogether.
-fn woken(mut network: Network) -> Network {
+fn woken(mut network: Network, held_back: f32) -> Network {
     if let Some(last) = network.layers.last_mut() {
-        last.biases.iter_mut().filter(|bias| **bias < -20.0).for_each(|bias| *bias += 27.0);
+        last.biases.iter_mut().filter(|bias| **bias < -20.0).for_each(|bias| *bias = -held_back);
     }
 
     network
@@ -358,8 +364,8 @@ impl Training {
     }
 
     /// Learns from one batch.
-    fn learn(&mut self, batch: &[&Vec<Moment>], rate: f64) -> Measures {
-        let graded = grade(&self.actor, &self.critic, batch, &self.device);
+    fn learn(&mut self, batch: &[&Vec<Moment>], rate: f64, curiosity: f32) -> Measures {
+        let graded = grade(&self.actor, &self.critic, batch, curiosity, &self.device);
         self.actor = self.actor_optimiser.step(rate, self.actor.clone(), graded.actor);
         self.critic = self.critic_optimiser.step(rate, self.critic.clone(), graded.critic);
 
@@ -387,6 +393,8 @@ struct Graded {
 #[derive(Clone, Copy, Default)]
 struct Measures {
     entropy: f32,
+    /// The same, head by head
+    heads: [f32; HEADS.len()],
     policy_loss: f32,
     value_loss: f32,
     /// How far the policy moved, about: the mean of `ratio - 1 - ln ratio`
@@ -398,6 +406,7 @@ struct Measures {
 impl Measures {
     fn add(&mut self, other: Self, part: f32) {
         self.entropy += other.entropy * part;
+        self.heads.iter_mut().zip(other.heads).for_each(|(sum, head)| *sum += head * part);
         self.policy_loss += other.policy_loss * part;
         self.value_loss += other.value_loss * part;
         self.kl += other.kl * part;
@@ -405,7 +414,7 @@ impl Measures {
     }
 }
 
-fn grade(actor: &Net, critic: &Net, batch: &[&Vec<Moment>], device: &Device) -> Graded {
+fn grade(actor: &Net, critic: &Net, batch: &[&Vec<Moment>], curiosity_worth: f32, device: &Device) -> Graded {
     // Every run is made as long as the longest, and what fills it up counts for nothing
     let runs = batch.len();
     let count = runs * SEQUENCE;
@@ -432,6 +441,7 @@ fn grade(actor: &Net, critic: &Net, batch: &[&Vec<Moment>], device: &Device) -> 
     let mut likelihood = zeros();
     let mut curiosity = zeros();
     let mut at = 0;
+    let mut heads = [0.0; HEADS.len()];
 
     for (head, ways) in HEADS.into_iter().enumerate() {
         let shares = log_softmax(logits.clone().slice([0..count, at..at + ways]), 1);
@@ -440,7 +450,9 @@ fn grade(actor: &Net, critic: &Net, batch: &[&Vec<Moment>], device: &Device) -> 
             places().map(|moment| moment.map_or(0, |moment| moment.choice.0[head] as i64)).collect();
         let chosen = Tensor::<2, Int>::from_data(TensorData::new(chosen, [count, 1]), device);
         likelihood = likelihood + shares.clone().gather(1, chosen);
-        curiosity = curiosity - (shares.clone().exp() * shares).sum_dim(1);
+        let undecided = -(shares.clone().exp() * shares).sum_dim(1);
+        heads[head] = mean(undecided.clone()).into_scalar();
+        curiosity = curiosity + undecided;
     }
 
     // Nothing has moved where there is nothing
@@ -455,7 +467,7 @@ fn grade(actor: &Net, critic: &Net, batch: &[&Vec<Moment>], device: &Device) -> 
     let gain = mean(gain);
     let policy_loss: f32 = gain.clone().neg().into_scalar();
     let entropy: f32 = curiosity.clone().into_scalar();
-    let loss = gain.neg() - curiosity * CURIOSITY;
+    let loss = gain.neg() - curiosity * curiosity_worth;
     let actor_grads = GradientsParams::from_grads(loss.backward(), actor);
 
     let off = critic.forward(told, remembered) - target;
@@ -467,7 +479,7 @@ fn grade(actor: &Net, critic: &Net, batch: &[&Vec<Moment>], device: &Device) -> 
     Graded {
         actor: actor_grads,
         critic: critic_grads,
-        measures: Measures { entropy, policy_loss, value_loss, kl, clip_fraction },
+        measures: Measures { entropy, heads, policy_loss, value_loss, kl, clip_fraction },
     }
 }
 
@@ -631,7 +643,10 @@ pub fn train(settings: &Settings) -> Result<(), String> {
     let (actor, critic) = if settings.is_resumed {
         (crate::read(&actor_file)?, read_critic(&critic_file)?)
     } else if let Some(from) = &settings.from {
-        (woken(widened(&crate::read(from)?, &mut random)), fresh(1, 1.0, false, &mut random))
+        (
+            woken(widened(&crate::read(from)?, &mut random), settings.held_back),
+            fresh(1, 1.0, false, &mut random),
+        )
     } else {
         (fresh_actor(&mut random), fresh(1, 1.0, false, &mut random))
     };
@@ -640,6 +655,7 @@ pub fn train(settings: &Settings) -> Result<(), String> {
     } else {
         0.0
     };
+    let start = settings.from.is_some().then(|| Arc::new(actor.clone()));
     let mut training = Training::new(actor, critic, settings.is_on_gpu)?;
     let against = settings.against.as_ref().map(|path| crate::read(path).map(Arc::new)).transpose()?;
     let mut setup = Setup {
@@ -718,7 +734,7 @@ pub fn train(settings: &Settings) -> Result<(), String> {
             }
 
             for batch in order.chunks_exact(size) {
-                measures.add(training.learn(batch, rate), part);
+                measures.add(training.learn(batch, rate, settings.curiosity), part);
             }
         }
 
@@ -755,7 +771,27 @@ pub fn train(settings: &Settings) -> Result<(), String> {
             f64::from(measures.kl),
             f64::from(measures.clip_fraction),
         ]);
-        row[12..].copy_from_slice(&shares);
+        row[12..21].copy_from_slice(&shares);
+        row[21..31].iter_mut().zip(measures.heads).for_each(|(to, head)| *to = f64::from(head));
+        let moments: Vec<&Moment> = runs.iter().flatten().collect();
+        let untaught =
+            |moment: &&&Moment| moment.choice.0.iter().enumerate().any(|(head, way)| !was_taught(head, *way));
+        row[31] = moments.iter().filter(untaught).count() as f64 / moments.len() as f64;
+        row[32..39]
+            .iter_mut()
+            .zip(tally.parts)
+            .for_each(|(to, part)| *to = f64::from(part) / f64::from(tally.fights));
+
+        if let Some(start) = start.as_ref().filter(|_| is_tested) {
+            let foe = eval::Foe::Rival(start.clone());
+            let close = eval::close_battle();
+            let battle = settings.battle.unwrap_or(close);
+            let score = eval::against(&training.flown.actor, &foe, battle, TEST_FIGHTS, settings.threads);
+            row[39] = f64::from(score.share());
+            row[40] = f64::from(score.draws) / TEST_FIGHTS as f64;
+            println!("  against where it began: {:.0} %, {:.0} % drawn", row[39] * 100.0, row[40] * 100.0);
+        }
+
         curves.add(row).map_err(curves_failed)?;
 
         if is_tested {

@@ -37,6 +37,8 @@ below): what it learns is how to get there.
 | `--patience N`   | Stops after N tests in a row without gain, 10 by default. 0 never    |
 | `--from FILE`    | A model to start from                                                |
 | `--rate R`       | How far each step goes at the start, 0.0007 by default               |
+| `--curiosity C`  | What trying other ways is worth, 0.0005 by default                   |
+| `--held-back H`  | How far new ways are held back in an older model, 3 by default       |
 | `--league DIR`   | Models that are flown against too                                    |
 | `--against FILE` | The only opponent, to train one that hunts it                        |
 | `--rivals DIR`   | Models from before that each test is flown against too               |
@@ -168,6 +170,15 @@ loads again every 30 seconds: open it in a browser while it trains. It has the d
 scripted bot, and the fights of many against aces. The CSV is there for
 `pandas` or a notebook. Test fights are flown every 50 rounds, always the same ones. Each test also keeps the
 model of that moment in `checkpoints/`, to show later how it got better.
+
+To find out why a run does not learn, look at these first:
+
+- **`against_start`**, the duels with the model that the run began from. It is the fairest
+  sign of learning, as the opponent never changes.
+- **`entropy_*`** and **`new_ways_share`**: entropy that climbs with a falling share of wins
+  means that `--curiosity` outweighs the rest.
+- **`reward_*`**: what the return is made of, so which reward drives it.
+- **`explained_variance`**: near 0 the critic foresees nothing, and the steps are noise.
 
 ## Against the models from before
 
