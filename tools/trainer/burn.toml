@@ -1,0 +1,4 @@
+# Burn joins the work of the graphics card into larger pieces. At its default of five it
+# crashes on a Mac with a network of this size (burn-cubecl-fusion 0.22.1), and one is as fast.
+[fusion.beam_search]
+max_blocks = 1
