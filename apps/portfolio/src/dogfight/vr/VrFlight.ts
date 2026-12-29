@@ -29,10 +29,11 @@ const saveBy = (renderer: WebGPURenderer): readonly Saving[] => {
   return [
     more,
     COARSER_CLOUDS,
-    NO_SMOKE,
     COARSEST_CLOUDS,
     NO_BUILDINGS,
     COARSER_LAND,
+    // Late, for a flare or a missile to look as it does on the page
+    NO_SMOKE,
     most,
   ];
 };

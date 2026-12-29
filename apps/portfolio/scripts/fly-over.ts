@@ -143,7 +143,7 @@ const takeOver = async (sky: Sky): Promise<void> => {
   host.dogfight = dogfight;
 };
 
-/** Runs in the page: EXTRAS=on or off holds the glare and the drops so. */
+/** Runs in the page: EXTRAS=on or off holds all that comes and goes with the frames so. */
 const holdExtras = async (isOn: boolean): Promise<void> => {
   // By the address the page had it from: by any other it is another store
   const { name } = performance
@@ -153,7 +153,7 @@ const holdExtras = async (isOn: boolean): Promise<void> => {
     useExtras: { setState: (state: object) => void };
   };
 
-  useExtras.setState({ isOn });
+  useExtras.setState({ level: isOn ? Infinity : 0 });
   useExtras.setState = () => {};
 };
 
