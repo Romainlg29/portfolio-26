@@ -102,7 +102,8 @@ pub async fn take_in<T: Send + 'static>(
     })
 }
 
-async fn recognize(lobby: &Lobby, headers: &HeaderMap) -> Result<Pilot, Response> {
+/// Who asks, by the session of their account or else by the token of their browser.
+pub async fn recognize(lobby: &Lobby, headers: &HeaderMap) -> Result<Pilot, Response> {
     let records = lobby.records();
     let unknown = || StatusCode::UNAUTHORIZED.into_response();
 

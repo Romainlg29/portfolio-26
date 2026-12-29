@@ -11,12 +11,12 @@ import {
 
 const STORAGE_KEY = "dogfight-school";
 
-const record = z.object({
+/** The best that was flown in a lesson. */
+export const record = z.object({
   points: z.number().check(z.nonnegative()),
   stars: z.number().check(z.minimum(1), z.maximum(MOST_STARS)),
 });
 
-/** The best that was flown in a lesson. */
 export type LessonRecord = z.infer<typeof record>;
 
 type Records = ReadonlyMap<LessonId, LessonRecord>;
@@ -40,7 +40,10 @@ const readSaved = (): Records => {
   return saved;
 };
 
-/** What the visitor has passed in the dogfight's school. It stays in their browser. */
+/**
+ * What the visitor has passed in the dogfight's school. With a combat server it is that
+ * one's word, of which the browser keeps a copy.
+ */
 export const useRecords = create<{ records: Records }>()(() => ({
   records: readSaved(),
 }));
@@ -48,6 +51,19 @@ export const useRecords = create<{ records: Records }>()(() => ({
 /** Takes in what the same pilot has flown on another page. */
 export const followRecords = (key: string | null): void => {
   if (key === STORAGE_KEY) useRecords.setState({ records: readSaved() });
+};
+
+/** Keeps these and no others. */
+export const takeRecords = (records: Records): void => {
+  useRecords.setState({ records });
+  try {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(Object.fromEntries(records)),
+    );
+  } catch {
+    // Then only for as long as the page is open
+  }
 };
 
 /**
@@ -60,20 +76,7 @@ export const keepRecord = (id: LessonId, flown: LessonRecord): boolean => {
 
   if (before && before.points >= flown.points) return false;
 
-  const after = new Map(records).set(id, {
-    points: flown.points,
-    stars: Math.max(flown.stars, before?.stars ?? 0),
-  });
-
-  useRecords.setState({ records: after });
-  try {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify(Object.fromEntries(after)),
-    );
-  } catch {
-    // Then only for as long as the page is open
-  }
+  takeRecords(new Map(records).set(id, flown));
 
   return true;
 };

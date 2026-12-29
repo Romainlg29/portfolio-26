@@ -2,7 +2,7 @@ import { HelmetBoot } from "../boot/HelmetBoot";
 import { ClipStudio } from "../clips/ClipStudio";
 import { isInPage } from "@/deck/protocol";
 import { useLook, wornPaint } from "@/deck/useLook";
-import { readRank, useRecords } from "@/deck/useRecords";
+import { useRecords } from "@/deck/useRecords";
 import { useLoadout } from "@/jet/hardpoints";
 import type { Rules } from "../flight/Rules";
 import { Controller } from "../input/Controller";
@@ -25,11 +25,9 @@ import { Flights } from "../flights/Flights";
 import { createFlightStorage } from "../flights/FlightStorage";
 import { readToken, ServerLine } from "../net/ServerLine";
 import { TrainingLine } from "../net/TrainingLine";
-import { lessonOfDay, readDaily } from "../school/daily";
-import { CLEAN, type DayCourse } from "../school/flownLesson";
+import { Progress } from "../school/Progress";
 import { School } from "../school/School";
-import { syllabus } from "../school/syllabus";
-import { sendDay } from "../school/sendDay";
+import { readCourse } from "../school/readCourse";
 import { FlightReplay } from "../replay/FlightReplay";
 import { SeatHand } from "../seat/SeatHand";
 import { holdSeatKey, isSeatKey, pressSeatKey } from "../seat/seatKeys";
@@ -55,13 +53,6 @@ const readLoadout = (): Loadout => {
     assignment: assignment as Loadout["assignment"],
     arePylonsFitted,
   };
-};
-
-/** What hangs on the jet. A lesson and a challenge are the same for all. */
-const loadoutFor = (wish: Wish): Loadout => {
-  if (wish.type === "lesson") return syllabus[wish.lesson].loadout;
-
-  return wish.type === "daily" ? CLEAN : readLoadout();
 };
 
 /**
@@ -93,7 +84,7 @@ export class Dogfight {
 
   protected readonly _input: PilotInput;
   protected readonly _server: Line | null;
-  protected readonly _serverAddress: string | null;
+  protected readonly _progress: Progress;
   protected readonly _training: TrainingLine;
   protected readonly _listening = new AbortController();
   protected readonly _stopWatching: () => void;
@@ -108,11 +99,15 @@ export class Dogfight {
     const send = (message: PilotMessage) => this._line().send(message);
 
     this.rules = rules;
-    this._serverAddress = serverAddress;
     this.film = new FlightReplay(rules);
     this.clips = new ClipStudio(this.film);
     this.flights = new Flights({
       storage: createFlightStorage(),
+      serverAddress,
+      readToken,
+    });
+    this._progress = new Progress({
+      flights: this.flights,
       serverAddress,
       readToken,
     });
@@ -134,7 +129,10 @@ export class Dogfight {
     );
     this._training = new TrainingLine(
       rules,
-      { onMessage: (message) => this._hear(message) },
+      {
+        onMessage: (message) => this._hear(message),
+        onLesson: (told) => this.school.follow(told),
+      },
       (flight, isLeaving) => void this.flights.keep(flight, isLeaving),
     );
     addEventListener("pagehide", () => this._training.save(), {
@@ -152,7 +150,7 @@ export class Dogfight {
 
   /** Asks for a fight. */
   ask(wish: Wish): void {
-    const loadout = loadoutFor(wish);
+    const loadout = this._loadoutFor(wish);
 
     this._loadout = loadout;
     useDogfight.setState({
@@ -237,9 +235,7 @@ export class Dogfight {
     } else if (wish.type === "playground") {
       this._training.send({ ...wish, loadout });
     } else if (wish.type === "lesson") {
-      const { setting, sky = "day" } = syllabus[wish.lesson];
-
-      this._training.send({ ...setting, sky, loadout });
+      this._training.send({ type: "lesson", lesson: wish.lesson });
     } else if (wish.type === "daily") {
       this._training.send(wish);
     } else if (wish.type === "room") {
@@ -330,7 +326,7 @@ export class Dogfight {
     const asked = { mode: message.mode, lastWish };
 
     this.school.begin(
-      flownLesson(asked) ?? this._courseOf(flownDay(asked)),
+      readCourse(this.rules, flownLesson(asked), flownDay(asked)),
       lastWish?.type === "lesson" && lastWish.isShown === true,
     );
     // Nobody waits for the helmet of one who only watches
@@ -353,17 +349,18 @@ export class Dogfight {
 
   /** Tells the server how others see the visitor. An older one takes no notice. */
   protected _dress(): void {
-    this._server?.send({
-      type: "dress",
-      paint: wornPaint(),
-      rank: readRank().id,
-    });
+    this._server?.send({ type: "dress", paint: wornPaint() });
   }
 
-  protected _courseOf(day: number | null): DayCourse | null {
-    if (day === null) return null;
+  /** What hangs on the jet. A lesson and a challenge are the same for all. */
+  protected _loadoutFor(wish: Wish): Loadout {
+    const course = readCourse(
+      this.rules,
+      wish.type === "lesson" ? wish.lesson : null,
+      wish.type === "daily" ? wish.day : null,
+    );
 
-    return { day, lesson: lessonOfDay(readDaily(this.rules.daily(day))) };
+    return course?.lesson.loadout ?? readLoadout();
   }
 
   protected _end(message: Ended): void {
@@ -373,8 +370,8 @@ export class Dogfight {
     if (useDogfight.getState().stage !== "fight") return;
 
     combat.end(fallenOf(message).foe);
-    this.school.end(message);
-    void sendDay(this._serverAddress, this.flights);
+    this.school.end();
+    void this._progress.send();
     useDogfight.setState({
       isOut: false,
       stage: "debrief",
@@ -392,6 +389,7 @@ export class Dogfight {
         this._dress();
         void this.notices.greet(message.pushKey);
         void this.flights.sendPending();
+        void this._progress.meet();
       }
       if (message.type === "room") this._roomClock.follow(message);
       this._mindWatching(message);

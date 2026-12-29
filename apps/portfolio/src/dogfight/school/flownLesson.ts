@@ -1,7 +1,5 @@
-import { presets } from "@/jet/hardpoints";
-import type { Drill, Loadout, Skill, Sky } from "../net/messages";
-import type { FixedGates, GatePlan } from "./GateCourse";
-import type { JudgeMaker, Test } from "./judges";
+import * as z from "zod/mini";
+import { DRILLS, SKILLS, type Sky } from "../net/messages";
 import type { Moment } from "./Moment";
 
 /** One thing to do with the jet, told as an instructor in the back seat would. */
@@ -10,57 +8,77 @@ export type Move = {
   cue: string;
   /** How it is done. `{pull}` becomes the key or the stick for it */
   how: string;
-  /** What says that it is done, or the rings that it goes through */
-  judge: JudgeMaker | GatePlan | FixedGates;
-  /** What says that the figure is spoilt, and starts again from its first move */
-  isSpoilt?: Test;
 };
 
 /** A few moves that count as one, against the clock. */
-export type Goal = {
-  title: string;
-  /** Within this it is perfect */
-  parSeconds: number;
-  moves: readonly Move[];
-};
+type TaughtGoal = { title: string; moves: readonly Move[] };
 
-/** What there is in the air: a target, or a bot that fights back. */
-export type Setting =
-  | { type: "playground"; drill: Drill }
-  | { type: "train"; skill: Skill };
-
-export type FlownLesson = {
-  setting: Setting;
-  sky?: Sky;
-  loadout: Loadout;
-  goals: readonly Goal[];
+/** What the page says of a lesson. */
+export type TaughtLesson = {
+  goals: readonly TaughtGoal[];
   /** Beside the points, what is worth an eye. `seconds` is since the lesson began */
   reading?: (moment: Moment, seconds: number) => string;
 };
 
+/** What there is in the air: a target, or a bot that fights back. */
+const setting = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("playground"), drill: z.enum(DRILLS) }),
+  z.object({ type: z.literal("train"), skill: z.enum(SKILLS) }),
+]);
+
+const goalTerms = z.object({
+  /** Within this it is perfect */
+  parSeconds: z.number(),
+  /** How many it has */
+  moves: z.number(),
+  /** Where its first ring is, if those stay where they are */
+  firstPlace: z.nullable(z.tuple([z.number(), z.number(), z.number()])),
+});
+
+/** How a lesson is flown, as `school.rs` in `crates/combat` tells it. */
+export const lessonTerms = z.object({
+  setting,
+  loadout: z.object({
+    assignment: z.record(z.string(), z.string()),
+    arePylonsFitted: z.boolean(),
+  }),
+  goals: z.array(goalTerms),
+});
+
+export type LessonTerms = z.infer<typeof lessonTerms>;
+export type Goal = Omit<LessonTerms["goals"][number], "moves"> & TaughtGoal;
+
+export type FlownLesson = Omit<LessonTerms, "goals"> & {
+  sky?: Sky;
+  goals: readonly Goal[];
+  reading?: TaughtLesson["reading"];
+};
+
+export const readTerms = (told: unknown): LessonTerms =>
+  z.parse(lessonTerms, told);
+
+/** Puts what is said to how it is flown. Both have the same goals and moves. */
+export const teach = (
+  terms: LessonTerms,
+  { goals, reading }: TaughtLesson,
+): FlownLesson => ({
+  ...terms,
+  goals: terms.goals.map((goal, index) => {
+    const taught = goals[index];
+
+    if (taught?.moves.length !== goal.moves) {
+      throw new Error(`The rules have other moves for goal ${index + 1}`);
+    }
+
+    return { ...goal, ...taught };
+  }),
+  reading,
+});
+
 /** The challenge of a day, which is flown as a lesson is. */
 export type DayId = `day-${number}`;
-export type DayCourse = { day: number; lesson: FlownLesson };
 
 export const dayIdOf = (day: number): DayId => `day-${day}`;
-
-/** Nothing but the gun. */
-export const CLEAN: Loadout = { assignment: {}, arePylonsFitted: false };
-export const ARMED: Loadout = {
-  assignment: presets.find(({ id }) => id === "air")!
-    .assignment as Loadout["assignment"],
-  arePylonsFitted: false,
-};
-
-/** Only what flies by heat, so that it is what the jet has chosen. */
-export const HEAT: Loadout = {
-  assignment: Object.fromEntries(
-    Object.entries(ARMED.assignment).filter(
-      ([, store]) => store === "aam_short_range",
-    ),
-  ),
-  arePylonsFitted: false,
-};
 
 export const readLoad = ({ loadFactor, stamina }: Moment): string =>
   `${loadFactor.toFixed(1)} G   STAMINA ${Math.round(Math.max(stamina, 0) * 100)}%`;

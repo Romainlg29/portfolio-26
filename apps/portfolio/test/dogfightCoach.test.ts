@@ -12,7 +12,7 @@ import { TIPS } from "@/dogfight/school/coach/tips";
 import { nameControls } from "@/dogfight/school/controlNames";
 import { Moment } from "@/dogfight/school/Moment";
 import { School } from "@/dogfight/school/School";
-import { CLEAN } from "@/dogfight/school/flownLesson";
+import type { Loadout } from "@/dogfight/net/messages";
 import { steerTo } from "@/dogfight/school/instructor/steering";
 import { toggleCoach, useAids } from "@/dogfight/school/useAids";
 import { beginSchoolDays } from "./flySchool";
@@ -21,6 +21,8 @@ const module = new WebAssembly.Module(
   readFileSync(new URL("../src/dogfight/flight/rules.wasm", import.meta.url)),
 );
 const FRAME_SECONDS = 1 / 30;
+/** Nothing but the gun. */
+const CLEAN: Loadout = { assignment: {}, arePylonsFitted: false };
 
 type Told = { id: string; at: number };
 

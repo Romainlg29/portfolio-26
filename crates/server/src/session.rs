@@ -3,6 +3,7 @@ use crate::accounts::{self, session_of};
 use crate::arena::{Act, Directive, Line, Seat};
 use crate::guard::Pass;
 use crate::lobby::Lobby;
+use crate::look::Look;
 use crate::protocol::{Frequency, FromPilot, Refusal, ToPilot};
 use crate::records::{Pilot, RecordsError};
 use axum::extract::State;
@@ -249,7 +250,11 @@ impl Session {
     async fn answer(&mut self, message: FromPilot) -> Result<Option<ToPilot>, Refusal> {
         match message {
             FromPilot::Hello { .. } | FromPilot::Here => {}
-            FromPilot::Dress(look) => self.pilot.look = look,
+            FromPilot::Dress { paint } => {
+                let rank = self.lobby.records().rank_of(self.pilot.id).await.map_err(unavailable)?;
+
+                self.pilot.look = Look::earned(paint, rank);
+            }
             FromPilot::Rename => {
                 if !self.pass.may_enlist() {
                     return Err(Refusal::TooMany);

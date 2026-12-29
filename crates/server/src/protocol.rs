@@ -1,7 +1,7 @@
 //! What travels between the server and a page, as JSON. The README lists it for whoever
 //! writes the other end.
 use crate::arena::FightId;
-use crate::look::Look;
+use crate::look::{Look, Paint};
 use crate::rating::Score;
 use crate::records::{Pilot, RatingChange};
 use crate::rooms::{ListedFight, ListedRoom, RoomView, Terms};
@@ -24,7 +24,9 @@ pub enum FromPilot {
     /// Draws another callsign
     Rename,
     /// How the pilot is seen by others from the next fight on
-    Dress(Look),
+    Dress {
+        paint: Paint,
+    },
     /// Waits for a ranked opponent, also during a training fight
     Queue {
         /// A page from before there were two says none

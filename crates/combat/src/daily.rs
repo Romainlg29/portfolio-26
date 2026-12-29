@@ -1,19 +1,20 @@
 //! One short task a day, the same for everybody: the day alone says what it is, under what
 //! sky and in what wind. The page flies it, and the server flies it again to know its time.
-use crate::drone::Drone;
-use crate::fight::{Event, Fight, STEP_SECONDS, STEPS_PER_SECOND, Side};
+use crate::fight::{STEPS_PER_SECOND, Side};
 use crate::ground::Ground;
 use crate::loadout::Loadout;
 use crate::random::Random;
 use crate::recording::{RULES, Recording};
+use crate::school::{Goal, JudgeMaker, Lesson, Move, Setting, count};
 use crate::sky::Sky;
+use crate::training::{Drill, Training};
 use glam::{Quat, Vec3};
 use serde::{Serialize, Serializer};
 
 /// Whoever takes longer has lost their way, or left it on overnight.
 const MOST_SECONDS: u32 = 10 * 60;
-/// The page is a few steps ahead of the word it goes by, and so is the ring it draws.
-const RING_SLACK_METERS: f32 = 6.0;
+/// So many rings are one goal. The page's ghost and its praise go by goals.
+const RINGS_A_LEG: usize = 4;
 const HIGHEST_METERS: f32 = 8_000.0;
 /// How near the edge of the map a course comes before it turns back to the middle.
 const FROM_MIDDLE_METERS: f32 = 60_000.0;
@@ -110,7 +111,7 @@ impl Daily {
         let course = if kind == 0 { &HIGH } else { &LOW };
         // Nobody sees a hill come at night
         let sky = if course.is_low { Sky::Day } else { sky };
-        let own = begin(seed, sky, false).view(Side::One).you.motion;
+        let own = begin(seed, sky, Drill::Free).fight.view(Side::One).you.motion;
         let places = lay(course, own.position, own.velocity, &mut random);
         let starts = std::iter::once(&own.position).chain(&places);
         let meters: f32 = starts.zip(&places).map(|(from, place)| from.distance(*place)).sum();
@@ -119,11 +120,37 @@ impl Daily {
         Self { task, sky, par_seconds: (meters / PAR_SPEED).round(), seed }
     }
 
-    /// The flight as it begins, and who flies in it beside the pilot.
-    pub fn begin(&self) -> (Fight, Option<Drone>) {
-        let has_drones = matches!(self.task, Task::Drones { .. });
+    fn drill(&self) -> Drill {
+        match self.task {
+            Task::Rings { .. } => Drill::Free,
+            Task::Drones { .. } => Drill::Drones,
+        }
+    }
 
-        (begin(self.seed, self.sky, has_drones), has_drones.then(|| Drone::new(Side::Two)))
+    /// The task as the lessons are told: a few rings at a time, or one drone after the other.
+    pub fn lesson(&self) -> Lesson {
+        let judges: Vec<_> = match &self.task {
+            Task::Rings { places, radius_meters, .. } => places
+                .chunks(RINGS_A_LEG)
+                .map(|leg| JudgeMaker::Rings { places: leg.into(), radius_meters: *radius_meters })
+                .collect(),
+            Task::Drones { count: drones } => {
+                (0..*drones).map(|_| count(1, |moment| moment.tally.downed)).collect()
+            }
+        };
+        let par_seconds = self.par_seconds / judges.len() as f32;
+        let goal = |judge| Goal { par_seconds, moves: vec![Move::new(judge)] };
+
+        Lesson {
+            setting: Setting::Playground { drill: self.drill() },
+            loadout: Loadout::only(None),
+            goals: judges.into_iter().map(goal).collect(),
+        }
+    }
+
+    /// The flight as it begins.
+    pub fn begin(&self) -> Training {
+        begin(self.seed, self.sky, self.drill()).following(self.lesson())
     }
 
     /// How long the task took in a recording, or none if it was not done there. Only what the
@@ -133,86 +160,12 @@ impl Daily {
             return None;
         }
 
-        let (mut fight, mut drone) = self.begin();
-        let mut inputs = recording.inputs_of(Side::One).peekable();
-        let mut judge = Judge::new(self);
-        let last = recording.header.steps.min(MOST_SECONDS * STEPS_PER_SECOND);
-
-        for step in 0..=last {
-            while let Some((_, input)) = inputs.next_if(|(at, _)| *at <= step) {
-                fight.put_in(Side::One, input);
-            }
-            if let Some(drone) = drone.as_mut().filter(|_| fight.has_target()) {
-                drone.act(&mut fight);
-            }
-            fight.step();
-            if judge.is_done(&mut fight) {
-                return Some(judge.live_steps as f32 * STEP_SECONDS);
-            }
-            if fight.outcome().is_some() {
-                return None;
-            }
-        }
-
-        None
+        Some(self.begin().fly_again(recording, MOST_SECONDS * STEPS_PER_SECOND)?.seconds())
     }
 }
 
-fn begin(seed: u64, sky: Sky, has_drones: bool) -> Fight {
-    Fight::range(Loadout::only(None), has_drones, seed).under(sky).in_wind().recorded()
-}
-
-/// Follows a flight, step by step.
-struct Judge<'a> {
-    task: &'a Task,
-    live_steps: u32,
-    done: u32,
-    before: Option<Vec3>,
-}
-
-impl<'a> Judge<'a> {
-    fn new(daily: &'a Daily) -> Self {
-        Self { task: &daily.task, live_steps: 0, done: 0, before: None }
-    }
-
-    /// Takes in the step that was just flown. Returns whether the task is done by it.
-    fn is_done(&mut self, fight: &mut Fight) -> bool {
-        if !fight.is_live() {
-            return false;
-        }
-
-        self.live_steps += 1;
-
-        match self.task {
-            Task::Drones { count } => {
-                let events = fight.take_events(Side::One);
-                self.done +=
-                    events.iter().filter(|event| matches!(event, Event::TargetDowned)).count() as u32;
-
-                self.done >= *count
-            }
-            Task::Rings { places, radius_meters, .. } => {
-                let now = fight.position_of(Side::One);
-                let from = self.before.replace(now).unwrap_or(now);
-
-                if let Some(place) = places.get(self.done as usize)
-                    && distance_to_way(*place, from, now) <= radius_meters + RING_SLACK_METERS
-                {
-                    self.done += 1;
-                }
-
-                self.done as usize >= places.len()
-            }
-        }
-    }
-}
-
-/// How near a straight way comes to a place.
-fn distance_to_way(place: Vec3, from: Vec3, to: Vec3) -> f32 {
-    let way = to - from;
-    let share = ((place - from).dot(way) / way.length_squared().max(1e-6)).clamp(0.0, 1.0);
-
-    place.distance(from + way * share)
+fn begin(seed: u64, sky: Sky, drill: Drill) -> Training {
+    Training::range(Loadout::only(None), drill, sky, seed)
 }
 
 /// Puts the rings one after the other, each some way on from the last and round a turn.
@@ -288,7 +241,7 @@ mod tests {
         for day in 20_400..20_800 {
             let daily = Daily::of(day);
             let Task::Rings { places, .. } = &daily.task else { continue };
-            let mut from = daily.begin().0.position_of(Side::One);
+            let mut from = daily.begin().fight.view(Side::One).you.motion.position;
             assert!((80.0..180.0).contains(&daily.par_seconds), "day {day}: {} s", daily.par_seconds);
 
             for place in places {
@@ -303,18 +256,15 @@ mod tests {
     }
 
     fn fly(daily: &Daily, seconds: u32) -> Recording {
-        let (mut fight, mut drone) = daily.begin();
-        fight.be_ready(Side::One);
+        let mut training = daily.begin();
+        training.fight.be_ready(Side::One);
 
         for step in 0..seconds * STEPS_PER_SECOND {
-            if let Some(drone) = drone.as_mut().filter(|_| fight.has_target()) {
-                drone.act(&mut fight);
-            }
-            fight.control(Side::One, step, Controls { throttle: 0.9, ..Controls::default() });
-            fight.step();
+            training.fight.control(Side::One, step, Controls { throttle: 0.9, ..Controls::default() });
+            training.step();
         }
 
-        Recording::read(&fight.recording().unwrap()).unwrap()
+        Recording::read(&training.fight.recording().unwrap()).unwrap()
     }
 
     #[test]
@@ -333,7 +283,7 @@ mod tests {
         let mut places = Vec::new();
         recording.fly_again(|fight| {
             if fight.is_live() && fight.steps() % 300 == 0 {
-                places.push(fight.position_of(Side::One));
+                places.push(fight.view(Side::One).you.motion.position);
             }
         });
         places.truncate(3);

@@ -391,7 +391,8 @@ impl Records {
             let now = unix_seconds();
 
             connection.execute(
-                "DELETE FROM pilots WHERE (seen_at < ?1 OR (fought_at IS NULL AND seen_at < ?2))
+                "DELETE FROM pilots WHERE (seen_at < ?1 OR (fought_at IS NULL AND seen_at < ?2
+                AND id NOT IN (SELECT pilot FROM lessons)))
                 AND id NOT IN (SELECT pilot FROM accounts)",
                 [now - KEPT_AT_ALL * SECONDS_A_DAY, now - KEPT_WITHOUT_A_FIGHT * SECONDS_A_DAY],
             )

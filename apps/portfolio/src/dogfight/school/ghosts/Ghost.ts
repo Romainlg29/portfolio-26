@@ -43,15 +43,6 @@ const WAY_PIECES = 16;
 
 const NORTH = new Vector3(0, 0, -1);
 
-/** Of rings that stay where they are: the ghost has to go through the same ones. */
-const firstPlaceOf = ({ moves }: Goal): Vector3 | null => {
-  const judge = moves[0]?.judge;
-
-  return typeof judge === "object" && "places" in judge
-    ? (judge.places[0] ?? null)
-    : null;
-};
-
 const NONE: Tracks = new Map();
 
 /**
@@ -151,7 +142,8 @@ export class Ghost {
 
   /** Lets a goal begin where the pilot is, or where its rings are. */
   protected _beginGoal(goal: Goal, { position, heading }: Moment): void {
-    const place = firstPlaceOf(goal);
+    // Rings that stay where they are: the ghost has to go through the same ones
+    const place = goal.firstPlace && new Vector3(...goal.firstPlace);
     const from = place ?? position;
     const way = place ? NORTH : heading;
 

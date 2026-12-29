@@ -1,15 +1,14 @@
-import { isLesson, type LessonId } from "@/deck/lessons";
+import { isLesson } from "@/deck/lessons";
 import { keepDaily } from "@/deck/useDaily";
 import { keepRecord, readRank } from "@/deck/useRecords";
 import type { Combat } from "../combat/Combat";
 import { isBotFight, useDogfight } from "../combat/useDogfight";
 import type { Rules } from "../flight/Rules";
-import type { Ended } from "../net/messages";
+import type { LessonProgress } from "../net/messages";
 import { Coach } from "./coach/Coach";
-import type { DayCourse } from "./flownLesson";
 import { Ghost } from "./ghosts/Ghost";
 import { Instructor } from "./instructor/Instructor";
-import { LessonRun } from "./LessonRun";
+import { type Flown, LessonRun } from "./LessonRun";
 import { Moment } from "./Moment";
 import { useAids } from "./useAids";
 import { useSchool } from "./useSchool";
@@ -35,7 +34,6 @@ export class School {
   protected readonly _groundHeight: (x: number, z: number) => number;
   protected readonly _leave: () => void;
   protected readonly _listeners = new Set<(chime: Chime) => void>();
-  protected readonly _stopHearing: () => void;
 
   /** @param leave Ends the flight, once a lesson is over */
   constructor(combat: Combat, rules: Rules, leave: () => void) {
@@ -44,9 +42,6 @@ export class School {
     this._leave = leave;
     this.ghost = new Ghost(this._groundHeight);
     this.instructor = new Instructor(combat, this.moment);
-    this._stopHearing = combat.onEvent((event, { side }) => {
-      if (this.run) this.moment.hear(event, side);
-    });
   }
 
   /** Calls back for all that is to be heard. Returns how to stop. */
@@ -60,7 +55,7 @@ export class School {
    * @param flown A lesson, or the challenge of a day. None for a fight that is neither
    * @param isShown Whether the instructor flies it at first
    */
-  begin(flown: LessonId | DayCourse | null, isShown = false): void {
+  begin(flown: Flown | null, isShown = false): void {
     this.instructor.give();
     this.moment.reset();
     this.coach.reset();
@@ -68,7 +63,7 @@ export class School {
     this.run =
       flown === null
         ? null
-        : new LessonRun(flown, this._groundHeight, {
+        : new LessonRun(flown, {
             onMove: () => this._ring("move"),
             onGoal: ({ grade, seconds }) => {
               this.ghost.finish(this.run!.marks.length - 1, seconds);
@@ -85,6 +80,11 @@ export class School {
     if (this.run) this.instructor.take(this.run);
   }
 
+  /** What the rules say of the lesson that is flown in their fight. */
+  follow(told: LessonProgress): void {
+    this.run?.follow(told);
+  }
+
   /** Goes on by a frame, after the fight has. */
   advance(seconds: number): void {
     const { run, moment, _combat: combat } = this;
@@ -98,19 +98,17 @@ export class School {
 
     moment.read(combat, this._groundHeight);
     this.ghost.advance(moment, combat.own.attitude);
-    run.advance(moment, seconds);
+    run.advance(seconds);
     if (run.isOver) this._leave();
   }
 
   /** The flight has ended, by whatever end. */
-  end({ score, ending }: Ended): void {
+  end(): void {
     const { run } = this;
 
     this.coach.reset();
     if (!run) return;
 
-    // While the run is still on, as a win finishes its goal like any other
-    if (score === "won" && ending !== "forfeited") run.win();
     this.run = null;
     this.instructor.give();
     this.ghost.begin(null);
@@ -121,7 +119,6 @@ export class School {
 
   dispose(): void {
     this.instructor.give();
-    this._stopHearing();
     this._listeners.clear();
   }
 
@@ -172,6 +169,7 @@ export class School {
         marks,
         isBest,
         promotion: after.name === before.name ? null : after,
+        server: null,
       },
     });
   }

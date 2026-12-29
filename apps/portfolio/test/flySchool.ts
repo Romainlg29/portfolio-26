@@ -17,7 +17,7 @@ import { instructors } from "@/dogfight/school/instructor/instructors";
 import type { Flier } from "@/dogfight/school/instructor/steering";
 import type { LessonRun } from "@/dogfight/school/LessonRun";
 import { School } from "@/dogfight/school/School";
-import { syllabus } from "@/dogfight/school/syllabus";
+import { lessonOf } from "@/dogfight/school/syllabus";
 
 const module = new WebAssembly.Module(
   readFileSync(new URL("../src/dogfight/flight/rules.wasm", import.meta.url)),
@@ -64,26 +64,21 @@ type SchoolTerms = {
 /** What the page asks for, to fly a lesson or the challenge of a day. */
 const askFor = (rules: Rules, flown: LessonId | number) => {
   if (typeof flown === "number") {
-    const lesson = lessonOfDay(readDaily(rules.daily(flown)));
-    const wish = { type: "daily", day: flown } as const;
-
     return {
-      course: { day: flown, lesson },
-      loadout: lesson.loadout,
-      wish,
-      message: wish,
+      lesson: lessonOfDay(readDaily(rules.daily(flown))),
+      message: { type: "daily", day: flown } as const,
     };
   }
 
-  const { setting, loadout } = syllabus[flown];
-
   return {
-    course: flown,
-    loadout,
-    wish: { type: "lesson", lesson: flown } as const,
-    message: { ...setting, sky: "day", loadout } as const,
+    lesson: lessonOf(rules, flown),
+    message: { type: "lesson", lesson: flown } as const,
   };
 };
+
+/** The page's rules, without the trained bot's network. */
+export const createRules = (): Rules =>
+  new Rules(new WebAssembly.Instance(module));
 
 /** Has a pupil fly a lesson by the real rules, or the challenge of a day. */
 export const flySchool = (
@@ -91,15 +86,16 @@ export const flySchool = (
   pupil: Flier,
   { mostSeconds = 300, onFrame, isShown = false }: SchoolTerms = {},
 ): Flown => {
-  const rules = new Rules(new WebAssembly.Instance(module));
-  const { course, loadout, wish, message: asked } = askFor(rules, flown);
+  const rules = createRules();
+  const { lesson, message: asked } = askFor(rules, flown);
   const outcome: { ended: Ended | null } = { ended: null };
   const line = new TrainingLine(rules, {
+    onLesson: (told) => school.follow(told),
     onMessage: (message) => {
       if (message.type === "matched") {
-        combat.begin(message, loadout);
+        combat.begin(message, lesson.loadout);
         useDogfight.setState({ stage: "fight", mode: "training" });
-        school.begin(course, isShown);
+        school.begin({ id: flown, lesson }, isShown);
       } else if (message.type === "view") combat.take(message);
       else if (message.type === "events") combat.tell(message.events);
       else if (message.type === "ended") outcome.ended = message;
@@ -119,7 +115,7 @@ export const flySchool = (
     line.send({ type: "leave" }),
   );
 
-  useDogfight.setState({ lastWish: wish });
+  useDogfight.setState({ lastWish: asked });
   line.send(asked);
   line.send({ type: "ready" });
 
@@ -138,7 +134,7 @@ export const flySchool = (
     });
     if (run.marks.length > times.length) times.push(seconds);
   }
-  if (outcome.ended) school.end(outcome.ended);
+  if (outcome.ended) school.end();
 
   return { ended: outcome.ended, seconds, run, times };
 };
