@@ -197,7 +197,9 @@
   --lg-blur: 2px;
   --lg-glass-bend: 3;
   --lg-glass-depth: 0.62;
-  --lg-tab-bend: 0.32;
+  /* Little, and hardly in colours: more would tear the words that the lens is dragged over */
+  --lg-tab-bend: 0.08;
+  --lg-tab-dispersion: 0.3;
 
   font-family: var(--glass-words);
   font-weight: 510;
