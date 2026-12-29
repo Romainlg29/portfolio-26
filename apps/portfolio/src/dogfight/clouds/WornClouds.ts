@@ -36,7 +36,7 @@ import { type Pass, recordPasses } from "@/scene/rehearse";
 import type { Sky } from "../net/messages";
 import { asWorn, OWN_METERS } from "../scene/sight";
 import { isStormy } from "../sky/airOf";
-import { CloudSky } from "./CloudSky";
+import { CLOUD_MIDDLE_METERS, CloudSky } from "./CloudSky";
 
 /** Before all else that is seen through. */
 const RENDER_ORDER = -1e9;
@@ -50,6 +50,10 @@ const CORNERS = [
   [-1, -1],
 ] as const;
 const METERS_A_KILOMETER = 1000;
+/** Farther than this none is: earthkit says so where a ray meets no cloud. */
+const MOST_KILOMETERS = 60_000;
+/** Of a look along the horizon, which never comes to the clouds. */
+const LEAST_SLOPE = 0.01;
 /** Less than this of a cloud is not worth its place in the picture. */
 const LEAST_COVER = 0.002;
 
@@ -90,6 +94,8 @@ export class WornClouds extends Group {
   protected readonly _through = uniform(new Matrix4());
   /** The clouds' light and cover, as earthkit has them */
   protected readonly _light = new NodeMaterial();
+  /** From the eye up to the middle of the clouds' layer, or down with a minus */
+  protected readonly _layerMeters = uniform(0);
   protected readonly _drawing = new QuadMesh(this._light);
   protected _sky: CloudSky | null = null;
   protected _distances: Texture | null = null;
@@ -150,6 +156,7 @@ export class WornClouds extends Group {
       camera.projectionMatrix,
       camera.matrixWorldInverse,
     );
+    this._layerMeters.value = CLOUD_MIDDLE_METERS - eye.y;
     this._size.set(pixels, Math.round(pixels / camera.aspect));
     this._picture.setSize(this._size.x, this._size.y);
     this._render(renderer);
@@ -243,8 +250,11 @@ export class WornClouds extends Group {
     const nearest = CORNERS.map(
       ([x, y]) => distances.sample(place.add(texel.mul(vec2(x, y)))).x,
     ).reduce((least, other) => least.min(other));
+    // Older frames may have one where this one's rays met none
+    const toLayer = this._layerMeters.abs().div(ray.y.abs().max(LEAST_SLOPE));
     const meters = nearest
-      .mul(METERS_A_KILOMETER)
+      .greaterThan(MOST_KILOMETERS)
+      .select(toLayer, nearest.mul(METERS_A_KILOMETER))
       .clamp(OWN_METERS, farMeters * FARTHEST_SHARE);
     const point = cameraPosition.add(ray.mul(meters));
     const drawn = cameraProjectionMatrix.mul(

@@ -314,12 +314,6 @@ export class Dogfight {
   protected _begin(message: Matched): void {
     const { combat } = this;
 
-    // Such a camera would make the wearer of a headset sick
-    if (message.watching !== undefined && isInVr()) {
-      this._server?.send({ type: "leave" });
-
-      return;
-    }
     // Somebody was found for one who trained meanwhile, or watched a flight
     if (message.mode !== "training") this._training.close();
     this.film.close();

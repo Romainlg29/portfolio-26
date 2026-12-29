@@ -63,6 +63,7 @@ export const FIGHT_CONTROLLERS = {
   ],
   utility: [
     { name: "This menu", value: "B or Y" },
+    { name: "Pause a replay", value: "A or X" },
     { name: "Switch or screen", value: "Touch it" },
     { name: "The same, from afar", value: "Point, trigger" },
     { name: "Knob", value: "Trigger, and turn" },

@@ -13,7 +13,7 @@ import {
   ZeroFactor,
 } from "three";
 import { gain, OWN_METERS } from "../scene/sight";
-import { ORDER } from "./overlay";
+import { ORDER } from "@/headset/overlay";
 
 /**
  * What the world is multiplied by: red and blue mostly go, and green stays, as

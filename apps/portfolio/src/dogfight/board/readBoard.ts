@@ -49,9 +49,6 @@ const TABS: Readonly<Record<Stage, readonly LobbyTab[]>> = {
   debrief: [],
 };
 
-/** A flight is shown again from outside, which would make a wearer sick. */
-const PAGE_ONLY: ReadonlySet<BoardPage> = new Set(["flights"]);
-
 /** Parts of the way to a fight and of the set-up, which lead to them. */
 const TABLESS: ReadonlySet<BoardPage> = new Set([
   "daily",
@@ -60,11 +57,6 @@ const TABLESS: ReadonlySet<BoardPage> = new Set([
   "openRoom",
   "credits",
 ]);
-
-const readTabs = ({ isWorn }: BoardContext): readonly LobbyTab[] =>
-  TABS[useDogfight.getState().stage].filter(
-    ({ page }) => !isWorn || !PAGE_ONLY.has(page),
-  );
 
 const hangarKey = ({ dogfight }: BoardContext): LiveKey => ({
   id: "hangar",
@@ -135,7 +127,7 @@ const readTitle = (): string => {
 
 /** The menu as it is to be now, by where the visitor is. */
 export const readBoard = (context: BoardContext): LiveBoard => {
-  const tabs = readTabs(context);
+  const tabs = TABS[useDogfight.getState().stage];
   const open = readOpen(tabs);
   const page = open === null ? readFirst(context) : PAGES[open](context);
   const isDeep = open !== null || (page.back ?? null) !== null;

@@ -10,7 +10,7 @@ import {
 } from "three";
 import { screenGlow } from "@/scene/leaveLight";
 import type { Visor } from "../hud/Scope";
-import { hangBefore, ORDER, OVER_ALL } from "./overlay";
+import { hangBefore, ORDER, OVER_ALL } from "@/headset/overlay";
 
 /** What a headset shows sharply: farther out nobody reads. */
 const DEGREES = 58;

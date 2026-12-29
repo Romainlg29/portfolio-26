@@ -3,7 +3,8 @@ import { type Object3D, Vector3 } from "three";
 import type { QualityTier } from "@/quality";
 import { isHeadset } from "@/quality/isHeadset";
 import { solidScene } from "../clouds/solidScene";
-import { isInVr } from "../vr/useVr";
+import { drawsSmoke } from "../vr/wornDetail";
+import { testDepth } from "./testDepth";
 import { keepLit } from "./AirLight";
 import { particleKinds } from "./kinds";
 import type { Particles } from "./Particles";
@@ -45,8 +46,8 @@ export class Blasts {
 
   /** @param scale Against that of a whole jet */
   explode(position: Vector3, velocity: Vector3, scale: number): void {
-    if (isInVr()) {
-      this._explodeInHeadset(position, velocity, scale);
+    if (!drawsSmoke()) {
+      this._explodeInParticles(position, velocity, scale);
 
       return;
     }
@@ -68,7 +69,8 @@ export class Blasts {
    * @hot
    */
   follow(eye: Vector3, pace: number): void {
-    this.object.visible = !isInVr();
+    this.object.visible = drawsSmoke();
+    testDepth(this.object);
     this.object.position.copy(eye).negate();
     this._explosions.timeScale = pace;
   }
@@ -78,8 +80,8 @@ export class Blasts {
     this._explosions.dispose();
   }
 
-  /** Drawn twice, the other is too much, and there it has no depth to read. */
-  protected _explodeInHeadset(
+  /** For a headset that has no time for the other. */
+  protected _explodeInParticles(
     position: Vector3,
     velocity: Vector3,
     scale: number,

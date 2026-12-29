@@ -27,6 +27,10 @@ const WEATHER = {
   seed: 23,
 } as const;
 
+/** How high the middle of its clouds is. */
+export const CLOUD_MIDDLE_METERS =
+  WEATHER.altitudeMeters + WEATHER.thicknessMeters / 2;
+
 /**
  * The same sky where the device is too slow for clouds with a volume, and
  * earthkit draws a flat layer. That has no gaps in a cloud, nor soft edges: as

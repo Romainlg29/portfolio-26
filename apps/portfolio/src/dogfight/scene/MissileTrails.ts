@@ -3,7 +3,8 @@ import type { Flight } from "@aeronautic/core";
 import { Group, Object3D } from "three";
 import type { ShownFight, ShownMissile } from "../combat/ShownFight";
 import { solidScene } from "../clouds/solidScene";
-import { isInVr } from "../vr/useVr";
+import { drawsSmoke } from "../vr/wornDetail";
+import { testDepth } from "./testDepth";
 import { keepLit } from "./AirLight";
 import type { Amounts } from "./amounts";
 import { MISSILES } from "./MissileBodies";
@@ -72,8 +73,8 @@ export class MissileTrails extends Group {
   follow({ missiles, own }: ShownFight, seconds: number, pace: number): void {
     this.position.copy(own.position).negate();
     this._smoke.timeScale = pace;
-    // A headset has no depth for it to be hidden by: there `Effects` has puffs
-    if (isInVr()) {
+    // A headset may have no time for it: there `Effects` has puffs
+    if (!drawsSmoke()) {
       if (this._smoke.trails.length > 0) this.clearSmoke();
       this.mesh.visible = false;
 
@@ -89,6 +90,7 @@ export class MissileTrails extends Group {
       if (missile.isBurning) this._burn(id, missile, seconds);
     }
     this.mesh.visible = this._smoke.trails.length > 0;
+    testDepth(this.mesh);
   }
 
   /** All smoke is gone at once: what is shown next is another moment. */

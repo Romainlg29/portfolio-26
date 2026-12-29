@@ -8,7 +8,7 @@ import {
   RingGeometry,
 } from "three";
 import { turnRound } from "@/access/useJetTurns";
-import { ORDER, OVER_ALL } from "@/dogfight/vr/overlay";
+import { ORDER, OVER_ALL } from "./overlay";
 import { FLOOR_METERS } from "@/hangar/layout";
 import { currentRoute } from "@/router";
 import { thumbOf } from "./gamepad";

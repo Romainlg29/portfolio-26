@@ -104,6 +104,8 @@ const HEADSET: Amounts = {
   buildingMeters: 5000,
   shadeStride: 1,
   smokeEveryMeters: 11,
+  contrails: "low",
+  skimming: amounts.medium.skimming,
 };
 
 /** What this device has the strength for. */

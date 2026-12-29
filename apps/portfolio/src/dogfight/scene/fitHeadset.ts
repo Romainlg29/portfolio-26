@@ -74,7 +74,7 @@ const sendFar = (
  * 10 km away is told apart. And its chip smooths edges only while it draws: a
  * copy of the depth in between would cost more than the picture, and be empty.
  * What asks for one then finds nothing before it, so it has to be hidden in
- * another way: flames by `testFlames`.
+ * another way: flames by `testDepth`.
  */
 export const fitHeadset = (renderer: WebGPURenderer): void => {
   const backend = renderer.backend as unknown as Backend;

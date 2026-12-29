@@ -24,6 +24,7 @@ import {
 } from "@/jet/cockpit/pages/boardLayout";
 import { expectToFit } from "./expectToFit";
 
+const DAY = { task: { type: "drones", count: 3 }, sky: "storm", parSeconds: 1 };
 const LOBBY_PAGES: readonly BoardPage[] = [
   "fight",
   "daily",
@@ -37,15 +38,12 @@ const LOBBY_PAGES: readonly BoardPage[] = [
   "credits",
 ];
 const asked: Wish[] = [];
-/** What `Rules.daily` tells: the longest words there are for it. */
-const task = { type: "drones", count: 3 };
-const today = { task, sky: "nightStorm", parSeconds: 135 };
 const dogfight = {
   ask: (wish: Wish) => asked.push(wish),
   goOn: vi.fn<() => void>(),
   combat: { downed: 2 },
   flights: { last: { key: "last" } },
-  rules: { daily: () => today },
+  rules: { daily: () => DAY },
   school: { run: { id: "gates" }, instructor: { isFlying: false } },
 } as unknown as Dogfight;
 
@@ -333,9 +331,10 @@ describe("the menu in a headset", () => {
     expectToFitAnywhere();
   });
 
-  it("leads out of it, and to nothing that needs a page", () => {
+  it("leads out of it, and to all that the page has", () => {
     expect(readWorn().back?.id).toBe("leave-vr");
     expect(readWorn().tabs.map(({ id }) => id)).toEqual([
+      "tab-flights",
       "tab-pilots",
       "tab-keys",
       "tab-setup",

@@ -2,10 +2,16 @@ import { useEffect } from "react";
 import type { ClipStudio } from "../../clips/ClipStudio";
 import type { FlightReplay } from "../../replay/FlightReplay";
 import { toggleOption } from "../../replay/useFilmOptions";
-import { SHOTS, useFlightReplay } from "../../replay/useFlightReplay";
+import { useFlightReplay } from "../../replay/useFlightReplay";
 import { FreeFlight } from "./FreeFlight";
 import { keepPhoto } from "./keepPhoto";
-import { changeSpeed, goToMoment, markSection, toggleSection } from "./moments";
+import {
+  changeSpeed,
+  goToMoment,
+  markSection,
+  nextShot,
+  toggleSection,
+} from "./moments";
 import {
   closeSheet,
   toggleBare,
@@ -20,12 +26,6 @@ const TURNS_PIXELS = 24;
 const ZOOMS_TIMES = 1.15;
 
 type Act = (film: FlightReplay, clips: ClipStudio) => void;
-
-const filmNext: Act = (film) => {
-  const shown = SHOTS.indexOf(useFlightReplay.getState().shot);
-
-  film.film(SHOTS[(shown + 1) % SHOTS.length]!);
-};
 
 /** By their place in the list. After the last jet comes a missile. */
 const followAt = (film: FlightReplay, place: number): void => {
@@ -65,7 +65,7 @@ const NAMED: ReadonlyMap<string, Act> = new Map<string, Act>([
   [",", (film) => film.step(-1)],
   [".", (film) => film.step(1)],
   ["m", (film) => film.followNextMissile()],
-  ["c", filmNext],
+  ["c", nextShot],
   ["i", (film) => markSection(film, "fromSeconds", film.seconds)],
   ["o", (film) => markSection(film, "untilSeconds", film.seconds)],
   ["l", toggleSection],

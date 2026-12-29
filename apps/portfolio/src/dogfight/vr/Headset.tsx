@@ -1,50 +1,20 @@
-import { useStore } from "@react-three/fiber";
-import { type FC, useEffect } from "react";
-import { takeGrant } from "@/headset/granted";
-import { isHeadset } from "@/quality/isHeadset";
+import { type FC, useCallback } from "react";
+import { useWornSession } from "@/headset/useWornSession";
 import type { Dogfight } from "../combat/Dogfight";
 import type { HeadUpDisplay } from "../hud/HeadUpDisplay";
 import { useVr } from "./useVr";
 
 type HeadsetProps = { dogfight: Dogfight; display: HeadUpDisplay };
 
-/** On a headset only: fetches what shows the fight in it. */
+/** Lets a headset show the fight. */
 export const Headset: FC<HeadsetProps> = ({ dogfight, display }) => {
-  const store = useStore();
+  const createPlace = useCallback(async () => {
+    const { VrFlight } = await import("./VrFlight");
 
-  useEffect(() => {
-    if (!isHeadset()) return;
+    return new VrFlight(dogfight, display);
+  }, [dogfight, display]);
 
-    const listening = new AbortController();
-    const { signal } = listening;
-    const fetchVr = async (): Promise<void> => {
-      try {
-        const { VrFlight } = await import("./VrFlight");
-
-        if (signal.aborted) return;
-
-        const flight = new VrFlight({ store, dogfight, display });
-
-        signal.addEventListener("abort", () => flight.dispose());
-        useVr.setState({ enter: () => flight.enter() });
-
-        const session = await takeGrant();
-
-        if (session) void flight.enter(session);
-      } catch (error) {
-        // The page goes on without it
-        console.warn("VR did not load.", error);
-        useVr.setState({ hasFailed: true });
-      }
-    };
-
-    void fetchVr();
-
-    return () => {
-      listening.abort();
-      useVr.setState({ enter: null });
-    };
-  }, [store, dogfight, display]);
+  useWornSession(createPlace, useVr.setState);
 
   return null;
 };

@@ -26,7 +26,8 @@ import { PILOT_JET } from "../scene/ghost";
 import { MissileCamera, WIDE_DEGREES } from "../scene/MissileCamera";
 import { SkyDome } from "../scene/SkyDome";
 import { nightTint } from "./NightSight";
-import { ORDER, OVER_ALL } from "./overlay";
+import { ORDER, OVER_ALL } from "@/headset/overlay";
+import { createScreen } from "./pictureScreen";
 import { useVr } from "./useVr";
 
 /** As sharp as a headset shows a thing of this size. */
@@ -52,18 +53,6 @@ type MissilePictureOptions = {
   /** The wearer's, to share its near and its far with */
   camera: PerspectiveCamera;
   isCalm: boolean;
-};
-
-/** What was drawn has its first row at the top, and a plane has it at the foot. */
-const createScreen = (): PlaneGeometry => {
-  const plane = new PlaneGeometry(WIDTH_METERS, WIDTH_METERS);
-  const { uv } = plane.attributes;
-
-  for (let corner = 0; corner < uv!.count; corner += 1) {
-    uv!.setY(corner, 1 - uv!.getY(corner));
-  }
-
-  return plane;
 };
 
 /**
@@ -134,7 +123,7 @@ export class MissilePicture extends Group implements Panel {
     this._marks.generateMipmaps = false;
 
     this._screen = new Mesh(
-      createScreen(),
+      createScreen(WIDTH_METERS, WIDTH_METERS),
       // Nothing behind it is mixed in
       new MeshBasicMaterial({ ...OVER_ALL, map: this._target.texture }),
     );
