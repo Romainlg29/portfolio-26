@@ -26,7 +26,8 @@ export type ConsoleView = {
  */
 export class Painter {
   readonly regions: Region[] = [];
-  readonly width = CONSOLE_WIDTH;
+  /** In its units. A screen of the scene has as many as any other */
+  readonly width: number;
   height = 0;
   /** Whether the page read the clock: it is another picture in a moment */
   isMoving = false;
@@ -35,8 +36,9 @@ export class Painter {
   readonly context: CanvasRenderingContext2D;
   protected _offset = 0;
 
-  constructor(context: CanvasRenderingContext2D) {
+  constructor(context: CanvasRenderingContext2D, width = CONSOLE_WIDTH) {
     this.context = context;
+    this.width = width;
   }
 
   /**

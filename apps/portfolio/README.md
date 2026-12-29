@@ -668,9 +668,20 @@ README has the protocol.
   server for that way instead of the head's.
 - `hud/arrange` is what it is laid out with: `Arranger` for a pointer or a ray, `arrangeKeys`
   for the keys on the page (`ArrangeBar`) and in a headset (`ArrangeDesk`). The menu is
-  shut meanwhile, and `paintArranging` writes something in every place. A headset, a
+  shut meanwhile, and `paintArranging` writes something in every place. What is chosen has
+  corners to size it by, and what is dragged snaps to the middle, the edges and the other
+  items (`snapBox`). A headset, a
   desktop and a phone held either way each keep a layout of their own
   (`deck/arrangement.ts`), in `dogfight-look` with the visor's colour, and so with the account.
+- In a headset the display hangs still while it is laid out, and its things are moved as a
+  headset's windows are (`vr/loose`). A hand holds one with the trigger or the grip, and
+  drawing it nearer takes it off the display: it then has a place in the cockpit (`hung`),
+  goes with the head or stays, and always faces the eyes (`Carry`). Up to three pages of the
+  wide screen come out the same way (`LoosePages`), answer a press there, and go back when
+  they are let go of by the screen. Nothing hung costs nothing: hung items are painted on one
+  second canvas (`Sheet`) in every other of the visor's frames, and one page a frame at most.
+- Behind a menu the cockpit is dark by the picture's exposure. What a hand points with, and
+  every `Plate`, has to go through `glowAsScreens`, or it is as dark as the rest.
 - The helmet has four views (`useHelmet`), put on anew for each fight: its marks
   on tracks, seeing through the jet (the jet fades to a ghost, `ghost.ts`, the
   screens stay), a night view and a thermal one, of which only one is on at a time.

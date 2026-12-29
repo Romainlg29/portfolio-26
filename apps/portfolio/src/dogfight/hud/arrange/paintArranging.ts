@@ -15,10 +15,11 @@ import { type FlownJet, paintHeading, paintNumbers } from "../paintFlight";
 import { tapeY } from "../layout";
 import { aimPixels } from "../paintLock";
 import { paintZone } from "../paintZone";
-import { boxOf } from "../placeItem";
-import type { Scope } from "../Scope";
+import { boxOf, restingBoxOf } from "../placeItem";
+import type { Box, Scope } from "../Scope";
 import { CIRCLE_RADIANS } from "./Arranger";
 import { SUBJECT_NAMES } from "./arrangeKeys";
+import type { Guides } from "./snap";
 import { useArranging } from "./useArranging";
 
 /** Some flight, for each item to have as much to say as it ever has. */
@@ -72,6 +73,7 @@ const CLOSING = 180;
 const SECONDS_LEFT = 154;
 const HINT = "What the instructor says in the school is written here";
 const HINT_SIZE = 12;
+const NO_GUIDES: Guides = { x: null, y: null };
 /** One that is hidden is still there to be found. */
 const HIDDEN_SHARE = 0.3;
 
@@ -114,13 +116,30 @@ const paintAll = (scope: Scope): void => {
   scope.placed("hints", () => paintHint(scope));
 };
 
+/** Over it, or under it where there is no room. On the sheet there is none round it. */
+const nameY = (
+  scope: Scope,
+  item: Item,
+  { top, bottom }: Pick<Box, "top" | "bottom">,
+): number => {
+  const { scale } = scope;
+
+  if (scope.isHung(item)) return top + 7 * scale;
+
+  return top > 20 * scale ? top - 9 * scale : bottom + 9 * scale;
+};
+
 /** The edge of what can be taken, and the name of what is chosen. */
 const paintEdge = (scope: Scope, item: Item, isChosen: boolean): void => {
-  const { left, right, top, bottom } = boxOf(item, scope);
-  const { scale } = scope;
+  const { left, right, top, bottom } = scope.isHung(item)
+    ? restingBoxOf(item, scope)
+    : boxOf(item, scope);
   const isHidden = scope.arrangement.items[item]?.isHidden === true;
 
-  scope.faded(isChosen ? 1 : HIDDEN_SHARE, () =>
+  // Its frame is in the scene, corners and all
+  const isFramed = isChosen && scope.isHung(item);
+
+  scope.faded(isFramed ? 0 : isChosen ? 1 : HIDDEN_SHARE, () =>
     scope.shape(
       [
         [left, top],
@@ -133,15 +152,57 @@ const paintEdge = (scope: Scope, item: Item, isChosen: boolean): void => {
     ),
   );
   if (!isChosen && !isHidden) return;
+  if (isChosen && !scope.isHung(item)) {
+    paintCorners(scope, { left, right, top, bottom });
+  }
 
   scope.text(
     `${SUBJECT_NAMES[item].toUpperCase()}${isHidden ? " HIDDEN" : ""}`,
     {
       x: (left + right) / 2,
-      // Over it, or in it where there is no room
-      y: top > 20 * scale ? top - 9 * scale : bottom + 9 * scale,
+      y: nameY(scope, item, { top, bottom }),
     },
     { size: 11, ink: "bright", align: "center" },
+  );
+};
+
+/** To take it by, and make it larger or smaller. */
+const paintCorners = (
+  scope: Scope,
+  { left, right, top, bottom }: Box,
+): void => {
+  const half = 4 * scope.scale;
+
+  for (const [x, y] of [
+    [left, top],
+    [right, top],
+    [right, bottom],
+    [left, bottom],
+  ] as const) {
+    scope.shape(
+      [
+        [x - half, y - half],
+        [x + half, y - half],
+        [x + half, y + half],
+        [x - half, y + half],
+      ],
+      "bright",
+      { fill: 1 },
+    );
+  }
+};
+
+/** What something that is dragged is in line with, right over the picture. */
+const paintGuides = (scope: Scope, { x, y }: Guides): void => {
+  const { width, height } = scope;
+
+  scope.strokes(
+    [
+      ...(x === null ? [] : [[x, 0, x, height] as const]),
+      ...(y === null ? [] : [[0, y, width, y] as const]),
+    ],
+    "friend",
+    1,
   );
 };
 
@@ -173,10 +234,17 @@ const paintCircle = (scope: Scope, isChosen: boolean): void => {
 };
 
 /** The display with something in each place, for the pilot to lay it out. */
-export const paintArranging = (scope: Scope): void => {
+export const paintArranging = (scope: Scope, guides = NO_GUIDES): void => {
   const { subject } = useArranging.getState();
 
   paintCircle(scope, subject === "circle");
   paintAll(scope);
-  for (const item of ITEMS) paintEdge(scope, item, item === subject);
+  paintGuides(scope, guides);
+  for (const item of ITEMS) {
+    const paint = (): void => paintEdge(scope, item, item === subject);
+
+    // Its edge goes where it is itself
+    if (scope.isHung(item)) scope.placed(item, paint, true);
+    else paint();
+  }
 };

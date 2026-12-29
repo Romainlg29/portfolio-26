@@ -6,32 +6,9 @@ import {
   PLAIN,
 } from "@/deck/arrangement";
 import { homeOf } from "./layout";
+import { colorOf, type Ink } from "./inks";
+import type { Sheet } from "./Sheet";
 import { placeItem } from "./placeItem";
-
-/** The display's colours: a HUD's green, and the site's one red for harm. */
-const inks = {
-  green: "#9dffb0",
-  dim: "rgba(157, 255, 176, 0.75)",
-  bright: "#ffffff",
-  threat: "#ff5230",
-  /** Of one's own team, and of nothing else */
-  friend: "#7cc8ff",
-} satisfies Record<string, string>;
-
-export type Ink = keyof typeof inks;
-
-/** Under the rest, as three quarters of its light come through. */
-const DIM = "bf";
-
-/** What all of it is written in from now on. Harm and friends keep their colours. */
-let visor = { green: inks.green, dim: inks.dim };
-
-export const wearVisor = (color: string): void => {
-  visor = { green: color, dim: `${color}${DIM}` };
-};
-
-const colorOf = (ink: Ink): string =>
-  ink === "green" || ink === "dim" ? visor[ink] : inks[ink];
 
 export type Spot = { x: number; y: number; isAhead: boolean };
 
@@ -64,6 +41,8 @@ export type Visor = {
   readonly pixelRatio: number;
   /** How much of the sight it takes up, from edge to edge */
   readonly degrees: number;
+  /** For what the pilot has taken off it, and hung somewhere */
+  readonly sheet?: Sheet;
 };
 
 const direction = new Vector3();
@@ -82,7 +61,8 @@ export type Segment = readonly [x1: number, y1: number, x2: number, y2: number];
 
 /** The canvas over the picture, and where in it a direction of the world is. */
 export class Scope {
-  readonly context: CanvasRenderingContext2D;
+  /** Of the canvas, or of the sheet while an item goes there */
+  context: CanvasRenderingContext2D;
   width = 0;
   height = 0;
   /** What a line and a letter grow by: a phone is held nearer */
@@ -100,6 +80,8 @@ export class Scope {
   /** Of the item that is being drawn */
   protected _shift = UNSHIFTED;
   protected _isOverScreens = false;
+  /** Whether what is drawn goes on the sheet */
+  protected _isOff = false;
 
   /** @param visor What the canvas is part of, if it is not laid out in the page */
   constructor(context: CanvasRenderingContext2D, visor: Visor | null = null) {
@@ -126,11 +108,17 @@ export class Scope {
   /**
    * Draws an item where the pilot has put it, and not at all if they hid it. What
    * is drawn need not know: it goes by the places that it was made for.
+   * @param isAlways Also if it is hidden, for it to be found again
    */
-  placed(item: Item, paint: () => void): void {
+  placed(item: Item, paint: () => void, isAlways = false): void {
     const { context, arrangement } = this;
 
-    if (arrangement.items[item]?.isHidden === true) return;
+    if (!isAlways && arrangement.items[item]?.isHidden === true) return;
+    if (this.isHung(item)) {
+      this._write(item, paint);
+
+      return;
+    }
 
     const { x, y, size, isMoved } = placeItem(item, this);
     const home = homeOf(item, this);
@@ -153,8 +141,37 @@ export class Scope {
     context.restore();
   }
 
-  /** How far down the picture something is that an item draws at a height. */
+  /** Whether the pilot has taken it off the display, and hung it somewhere. */
+  isHung(item: Item): boolean {
+    return (
+      this._visor?.sheet !== undefined &&
+      Boolean(this.arrangement.items[item]?.hung)
+    );
+  }
+
+  /** Draws an item on the sheet in place of the display. */
+  protected _write(item: Item, paint: () => void): void {
+    const { context, _visor: visor } = this;
+    const sheet = visor!.sheet!;
+
+    // The light of the display is its light too
+    sheet.context.globalAlpha = context.globalAlpha;
+    this.context = sheet.context;
+    this._isOverScreens = true;
+    this._isOff = true;
+    sheet.write(item, homeOf(item, this), this.scale, paint);
+    this._isOff = false;
+    this._isOverScreens = false;
+    this.context = context;
+  }
+
+  /**
+   * How far down the picture something is that an item draws at a height. One that
+   * is off the display is under all of it, and in nothing's way.
+   */
   downOf(y: number): number {
+    if (this._isOff) return Infinity;
+
     return y * this._shift.size + this._shift.down;
   }
 
@@ -188,6 +205,7 @@ export class Scope {
     camera.getWorldPosition(this._eye);
     this._screens.length = 0;
     this._boxY = null;
+    visor?.sheet?.wipe();
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.clearRect(0, 0, clientWidth, clientHeight);
     context.lineCap = "round";

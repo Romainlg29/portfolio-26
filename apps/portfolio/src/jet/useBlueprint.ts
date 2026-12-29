@@ -4,7 +4,7 @@ import { once } from "@/scene/once";
 import { type Blueprint, traceBlueprint } from "./blueprint";
 import { loadJetToTrace } from "./jetModels";
 
-const loadBlueprint = once(async () => {
+export const loadBlueprint = once(async () => {
   await firstPicture;
 
   return traceBlueprint((await loadJetToTrace()).scene);

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { Group, PerspectiveCamera, Raycaster, Vector3 } from "three";
-import { type Arrangement, PLAIN, PLAIN_ITEM } from "@/deck/arrangement";
+import { PerspectiveCamera, Vector3 } from "three";
+import { type Arrangement, ITEMS, PLAIN, PLAIN_ITEM } from "@/deck/arrangement";
 import { rereadLook, useLook } from "@/deck/useLook";
 import { Arranger } from "@/dogfight/hud/arrange/Arranger";
 import { readArrangeKeys } from "@/dogfight/hud/arrange/arrangeKeys";
@@ -12,7 +12,7 @@ import {
 } from "@/dogfight/hud/arrange/useArranging";
 import { boxOf, placeItem } from "@/dogfight/hud/placeItem";
 import { Scope } from "@/dogfight/hud/Scope";
-import { ArrangeDesk } from "@/dogfight/vr/ArrangeDesk";
+import { SHEET, slotOf } from "@/dogfight/hud/Sheet";
 
 const WIDTH = 1200;
 const HEIGHT = 760;
@@ -153,8 +153,9 @@ describe("dragging on the display", () => {
 
     const { x, y } = placeItem("speed", createScope(nowOf()).scope);
 
-    expect(x - before.x).toBeCloseTo(120, 0);
-    expect(y - before.y).toBeCloseTo(-60, 0);
+    // It may be drawn to a line that is near
+    expect(Math.abs(x - before.x - 120)).toBeLessThan(6);
+    expect(Math.abs(y - before.y + 60)).toBeLessThan(6);
     // The next visit finds it there
     useLook.setState(useLook.getInitialState());
     rereadLook();
@@ -175,7 +176,9 @@ describe("dragging on the display", () => {
     expect(boxOf("altitude", arranger.scope!).right).toBeLessThanOrEqual(WIDTH);
     drag(from.x);
     arranger.scope!.arrangement = nowOf();
-    expect(placeItem("altitude", arranger.scope!).x).toBeCloseTo(from.x, 0);
+    expect(
+      Math.abs(placeItem("altitude", arranger.scope!).x - from.x),
+    ).toBeLessThan(6);
   });
 
   it("lowers the lock's circle by as many degrees as it is dragged", () => {
@@ -223,45 +226,70 @@ describe("the keys and what they keep", () => {
   });
 });
 
-describe("arranging in a headset", () => {
-  it("drags by a ray what hangs far before the eyes", () => {
-    vi.stubGlobal("document", {
-      createElement: () => ({
-        getContext: () =>
-          new Proxy(
-            { measureText: () => ({ width: 9 }) } as Record<string, unknown>,
-            { get: (target, key: string) => target[key] ?? (() => {}) },
-          ),
-      }),
+describe("making an item larger, and lining it up", () => {
+  const createArranger = (item: "speed" | "altitude") => {
+    const arranger = new Arranger();
+
+    arranger.scope = createScope(nowOf()).scope;
+    choose(item);
+
+    return arranger;
+  };
+
+  it("grows by a corner, and the corner across from it stays", () => {
+    const arranger = createArranger("altitude");
+    const before = boxOf("altitude", arranger.scope!);
+    const width = before.right - before.left;
+    const height = before.bottom - before.top;
+
+    arranger.take({ x: before.left, y: before.bottom });
+    arranger.move({
+      x: before.left - width / 2,
+      y: before.bottom + height / 2,
     });
+    arranger.letGo();
 
-    const take = vi.fn();
-    const move = vi.fn<Arranger["move"]>();
-    const letGo = vi.fn();
-    const arranger = { take, move, letGo, isHolding: true };
-    const visor = new Group();
+    const after = boxOf("altitude", createScope(nowOf()).scope);
 
-    visor.position.set(0, 0, -80);
-    visor.updateMatrixWorld();
+    expect(nowOf().items.altitude!.size).toBeCloseTo(1.5);
+    expect(after.right).toBeCloseTo(before.right, 0);
+    expect(after.top).toBeCloseTo(before.top, 0);
+  });
 
-    const desk = new ArrangeDesk(
-      arranger as unknown as Arranger,
-      Object.assign(visor, { face: { side: 860 }, sideMeters: 80 }),
-    );
-    const hand = new Raycaster(new Vector3(), new Vector3(0, 0, -1));
-    const item = desk.meet(hand)!.item;
+  it("is drawn to the middle of the picture when it comes near", () => {
+    const arranger = createArranger("speed");
+    const { left, right, top, bottom } = boxOf("speed", arranger.scope!);
+    const from = { x: (left + right) / 2, y: (top + bottom) / 2 };
 
-    item.take!(hand);
-    expect(take).toHaveBeenCalledWith({ x: 430, y: 430 });
-    // A quarter of its width to the right, and as much down
-    hand.ray.direction.set(20, -20, -80).normalize();
-    expect(desk.meet(hand)!.item).toBe(item);
-    expect(move.mock.lastCall![0].x).toBeCloseTo(645);
-    expect(move.mock.lastCall![0].y).toBeCloseTo(645);
-    item.letGo!();
-    expect(letGo).toHaveBeenCalledOnce();
+    arranger.take(from);
+    arranger.move({ x: WIDTH / 2 + 4, y: from.y });
 
-    useArranging.setState({ isOn: false });
-    expect(desk.meet(hand)).toBeNull();
+    const now = boxOf("speed", createScope(nowOf()).scope);
+
+    expect((now.left + now.right) / 2).toBeCloseTo(WIDTH / 2, 0);
+    expect(arranger.guides.x).toBeCloseTo(WIDTH / 2);
+    arranger.letGo();
+    expect(arranger.guides).toEqual({ x: null, y: null });
+  });
+});
+
+describe("the sheet of what is off the display", () => {
+  it("has a part for each item, and none over another", () => {
+    for (const [index, item] of ITEMS.entries()) {
+      const one = slotOf(item);
+
+      expect(one.right).toBeLessThanOrEqual(SHEET.width);
+      expect(one.bottom).toBeLessThanOrEqual(SHEET.height);
+      for (const other of ITEMS.slice(index + 1)) {
+        const two = slotOf(other);
+        const isApart =
+          one.right <= two.left ||
+          two.right <= one.left ||
+          one.bottom <= two.top ||
+          two.bottom <= one.top;
+
+        expect(isApart, `${item} and ${other}`).toBe(true);
+      }
+    }
   });
 });

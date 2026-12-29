@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { VISOR_COLORS } from "@/deck/lookColors";
 import { followLook, useLook, wornVisor } from "@/deck/useLook";
-import { wearVisor } from "./Scope";
+import { wearVisor } from "./inks";
 
 /** Has the helmet write in the colour that the visitor has chosen. */
 export const useVisor = (): void => {

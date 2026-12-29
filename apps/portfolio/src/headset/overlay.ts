@@ -1,5 +1,11 @@
-import type { Mesh, PerspectiveCamera } from "three";
+import type {
+  BufferGeometry,
+  Mesh,
+  MeshBasicMaterial,
+  PerspectiveCamera,
+} from "three";
 import { Quaternion, Vector3 } from "three";
+import { screenGlow } from "@/scene/leaveLight";
 
 /** After all that is in the world, in this order. */
 export const ORDER = {
@@ -18,6 +24,18 @@ export const OVER_ALL = {
   depthWrite: false,
   fog: false,
 } as const;
+
+/**
+ * Has a mesh glow as the screens do: behind a menu the cockpit is dark, and what a
+ * hand points with would be as dark as the rest.
+ */
+export const glowAsScreens = (
+  mesh: Mesh<BufferGeometry, MeshBasicMaterial>,
+): void => {
+  mesh.onBeforeRender = () => {
+    mesh.material.color.setScalar(screenGlow.value);
+  };
+};
 
 const place = new Vector3();
 const attitude = new Quaternion();
