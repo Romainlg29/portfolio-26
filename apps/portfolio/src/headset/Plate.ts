@@ -5,16 +5,13 @@ import {
   PlaneGeometry,
   SRGBColorSpace,
 } from "three";
+import { GLASS_INK, paintGlass, paintRim } from "./glass";
 import { glowAsScreens, OVER_ALL } from "./overlay";
 
 const PIXELS = { width: 1024, height: 128 };
-const FONT = '600 60px "B612", sans-serif';
-const PADDING = 44;
+const FONT = '400 56px "B612", sans-serif';
+const PADDING = 52;
 const RIM = 4;
-const LOOKS = {
-  rest: { ground: "rgba(14, 18, 22, 0.88)", ink: "#e8edf0", rim: "#7b868d" },
-  lit: { ground: "#e8edf0", ink: "#080b0e", rim: "#e8edf0" },
-} as const;
 /** After the hands' rays. */
 const DRAWN_LAST = 1005;
 
@@ -66,7 +63,6 @@ export class Plate extends Mesh<PlaneGeometry, MeshBasicMaterial> {
   protected _paint(): void {
     const { _context: context, _words: words } = this;
     const { width, height } = PIXELS;
-    const { ground, ink, rim } = this._isLit ? LOOKS.lit : LOOKS.rest;
 
     context.clearRect(0, 0, width, height);
     context.font = FONT;
@@ -76,20 +72,11 @@ export class Plate extends Mesh<PlaneGeometry, MeshBasicMaterial> {
       context.measureText(words).width + PADDING * 2,
     );
 
-    context.fillStyle = ground;
-    context.beginPath();
-    context.roundRect(
-      (width - across) / 2 + RIM,
-      RIM,
-      across - RIM * 2,
-      height - RIM * 2,
-      20,
-    );
-    context.fill();
-    context.lineWidth = RIM;
-    context.strokeStyle = rim;
-    context.stroke();
-    context.fillStyle = ink;
+    const box = { x: (width - across) / 2, y: 0, width: across, height };
+
+    paintGlass(context, box, height, this._isLit ? "main" : "panel");
+    paintRim(context, box, height, RIM);
+    context.fillStyle = this._isLit ? GLASS_INK.dark : GLASS_INK.bright;
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.fillText(words, width / 2, height / 2 + 4, width - PADDING);

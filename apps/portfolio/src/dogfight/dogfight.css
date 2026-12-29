@@ -21,17 +21,16 @@
   -webkit-text-size-adjust: 100%;
 }
 
-/* The picture behind them never rests here, and each blur is worked out for each
-   frame: a phone has its frames for the fight */
-@media (pointer: coarse) {
-  :root {
-    --glass-fill: rgb(30 34 38 / 72%);
-    --glass-filter: brightness(1);
-  }
+/* In the cockpit glass is only dimmed. A blur would also be worked out for each frame,
+   as the picture behind it never rests */
+:root {
+  --glass-fill: rgb(12 14 16 / 68%);
+  --glass-filter: brightness(1);
+}
 
-  .glass-sheet {
-    background: var(--glass-solid);
-  }
+.glass-sheet {
+  background: rgb(12 14 16 / 78%);
+  box-shadow: inset 0 0 0 1px var(--glass-line);
 }
 
 * {
@@ -262,8 +261,10 @@ a {
   flex-wrap: wrap;
   gap: 6px;
   justify-content: center;
-  padding: 0 12px;
-  pointer-events: none;
+  width: fit-content;
+  max-width: min(720px, 100% - 24px);
+  margin: 0 auto;
+  padding: 10px 12px 12px;
 }
 
 .arrange-bar > p {
@@ -272,13 +273,32 @@ a {
   color: var(--bright);
   font-size: 14px;
   text-align: center;
-  text-shadow: 0 0 4px #000;
 }
 
-.arrange-bar > .key {
+.arrange-bar > .glass-key {
   padding: 0 14px;
   font-size: 14px;
-  pointer-events: auto;
+}
+
+/* One sheet of glass is enough: its keys are only lit places on it */
+.arrange-bar > .glass-key:not(.main) {
+  background-color: rgb(255 255 255 / 10%);
+}
+
+.arrange-bar > .glass-key {
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.arrange-bar > .glass-key::before {
+  content: none;
+}
+
+@media (hover: hover) {
+  .arrange-bar > .glass-key:not(.main):hover {
+    background-color: rgb(255 255 255 / 20%);
+  }
 }
 
 /*

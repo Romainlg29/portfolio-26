@@ -19,6 +19,7 @@ import { boxOf, restingBoxOf } from "../placeItem";
 import type { Box, Scope } from "../Scope";
 import { CIRCLE_RADIANS } from "./Arranger";
 import { SUBJECT_NAMES } from "./arrangeKeys";
+import { paintCard, paintCorners } from "./paintCard";
 import type { Guides } from "./snap";
 import { useArranging } from "./useArranging";
 
@@ -74,8 +75,6 @@ const SECONDS_LEFT = 154;
 const HINT = "What the instructor says in the school is written here";
 const HINT_SIZE = 12;
 const NO_GUIDES: Guides = { x: null, y: null };
-/** One that is hidden is still there to be found. */
-const HIDDEN_SHARE = 0.3;
 
 /** Where a lesson has its words, and as large. */
 const paintHint = (scope: Scope): void => {
@@ -116,80 +115,29 @@ const paintAll = (scope: Scope): void => {
   scope.placed("hints", () => paintHint(scope));
 };
 
-/** Over it, or under it where there is no room. On the sheet there is none round it. */
+/** Over it, or under it where there is no room. */
 const nameY = (
-  scope: Scope,
-  item: Item,
+  { scale }: Scope,
   { top, bottom }: Pick<Box, "top" | "bottom">,
-): number => {
-  const { scale } = scope;
+): number => (top > 28 * scale ? top - 15 * scale : bottom + 15 * scale);
 
-  if (scope.isHung(item)) return top + 7 * scale;
-
-  return top > 20 * scale ? top - 9 * scale : bottom + 9 * scale;
-};
-
-/** The edge of what can be taken, and the name of what is chosen. */
-const paintEdge = (scope: Scope, item: Item, isChosen: boolean): void => {
-  const { left, right, top, bottom } = scope.isHung(item)
-    ? restingBoxOf(item, scope)
-    : boxOf(item, scope);
+/** The glass that an item is on, and the name of what is chosen. */
+const paintItem = (scope: Scope, item: Item, isChosen: boolean): void => {
+  const isHung = scope.isHung(item);
+  const box = isHung ? restingBoxOf(item, scope) : boxOf(item, scope);
   const isHidden = scope.arrangement.items[item]?.isHidden === true;
 
-  // Its frame is in the scene, corners and all
-  const isFramed = isChosen && scope.isHung(item);
-
-  scope.faded(isFramed ? 0 : isChosen ? 1 : HIDDEN_SHARE, () =>
-    scope.shape(
-      [
-        [left, top],
-        [right, top],
-        [right, bottom],
-        [left, bottom],
-      ],
-      isChosen ? "bright" : "dim",
-      { dashes: isChosen ? [] : [4, 4] },
-    ),
-  );
+  paintCard(scope, box, isChosen);
+  // What hangs in the cockpit has its frame and its name there
+  if (isHung) return;
+  if (isChosen) paintCorners(scope, box);
   if (!isChosen && !isHidden) return;
-  if (isChosen && !scope.isHung(item)) {
-    paintCorners(scope, { left, right, top, bottom });
-  }
 
   scope.text(
-    `${SUBJECT_NAMES[item].toUpperCase()}${isHidden ? " HIDDEN" : ""}`,
-    {
-      x: (left + right) / 2,
-      y: nameY(scope, item, { top, bottom }),
-    },
-    { size: 11, ink: "bright", align: "center" },
+    `${SUBJECT_NAMES[item]}${isHidden ? " (hidden)" : ""}`,
+    { x: (box.left + box.right) / 2, y: nameY(scope, box) },
+    { size: 12, ink: "bright", align: "center" },
   );
-};
-
-/** To take it by, and make it larger or smaller. */
-const paintCorners = (
-  scope: Scope,
-  { left, right, top, bottom }: Box,
-): void => {
-  const half = 4 * scope.scale;
-
-  for (const [x, y] of [
-    [left, top],
-    [right, top],
-    [right, bottom],
-    [left, bottom],
-  ] as const) {
-    scope.shape(
-      [
-        [x - half, y - half],
-        [x + half, y - half],
-        [x + half, y + half],
-        [x - half, y + half],
-      ],
-      "bright",
-      { fill: 1 },
-    );
-  }
 };
 
 /** What something that is dragged is in line with, right over the picture. */
@@ -227,9 +175,9 @@ const paintCircle = (scope: Scope, isChosen: boolean): void => {
   if (!isChosen) return;
 
   scope.text(
-    SUBJECT_NAMES.circle.toUpperCase(),
-    { x: middleX, y: y - scope.pixelsOff(CIRCLE_RADIANS) - 9 * scale },
-    { size: 11, ink: "bright", align: "center" },
+    SUBJECT_NAMES.circle,
+    { x: middleX, y: y - scope.pixelsOff(CIRCLE_RADIANS) - 12 * scale },
+    { size: 12, ink: "bright", align: "center" },
   );
 };
 
@@ -238,13 +186,14 @@ export const paintArranging = (scope: Scope, guides = NO_GUIDES): void => {
   const { subject } = useArranging.getState();
 
   paintCircle(scope, subject === "circle");
-  paintAll(scope);
-  paintGuides(scope, guides);
   for (const item of ITEMS) {
-    const paint = (): void => paintEdge(scope, item, item === subject);
+    const paint = (): void => paintItem(scope, item, item === subject);
 
-    // Its edge goes where it is itself
+    // Its glass goes where it is itself
     if (scope.isHung(item)) scope.placed(item, paint, true);
     else paint();
   }
+  // The numbers go on their glass, and are not dimmed by it
+  paintAll(scope);
+  paintGuides(scope, guides);
 };

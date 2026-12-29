@@ -6,21 +6,21 @@ import {
   SRGBColorSpace,
 } from "three";
 import type { BoardEntry } from "@/deck/board";
+import { paintGlass, paintRim } from "./glass";
 import { glowAsScreens, ORDER, OVER_ALL } from "./overlay";
 
 const PIXELS = { width: 640, height: 512 } as const;
 const WIDTH_METERS = 0.17;
 const ROW_PIXELS = 62;
-const PADDING = 26;
+const PADDING = 34;
+const RADIUS = 48;
 const FONTS = {
-  name: '600 34px "B612", sans-serif',
+  name: '400 34px "B612", sans-serif',
   value: '400 34px "B612", sans-serif',
 } as const;
 const COLORS = {
-  ground: "rgba(14, 18, 22, 0.86)",
-  rim: "#7b868d",
   name: "#9dffb0",
-  value: "#e8edf0",
+  value: "#ffffff",
 } as const;
 
 /** What a hand's buttons do now, on a card beside it. */
@@ -75,13 +75,10 @@ export class HintCard extends Mesh<PlaneGeometry, MeshBasicMaterial> {
 
     context.clearRect(0, 0, width, height);
     if (rows.length > 0) {
-      context.fillStyle = COLORS.ground;
-      context.strokeStyle = COLORS.rim;
-      context.lineWidth = 3;
-      context.beginPath();
-      context.roundRect(2, top + 2, width - 4, tall - 4, 22);
-      context.fill();
-      context.stroke();
+      const box = { x: 0, y: top, width, height: tall };
+
+      paintGlass(context, box, RADIUS);
+      paintRim(context, box, RADIUS, 3);
       context.textBaseline = "middle";
     }
     for (const [index, { name, value }] of rows.entries()) {

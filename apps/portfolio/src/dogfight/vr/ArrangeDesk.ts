@@ -26,18 +26,19 @@ import {
   type HungVisor,
   Takes,
 } from "./loose/Takes";
-import { KeyPlates } from "./loose/KeyPlates";
+import { KeyBar } from "./loose/KeyBar";
+import { UNIT_METERS } from "./loose/hang";
 import type { HungItems } from "./loose/HungItems";
 import type { LoosePages } from "./loose/LoosePages";
-import { ThingFrame } from "./loose/ThingFrame";
+import { BAR_ROOM, ThingFrame } from "./loose/ThingFrame";
 import { meetWideScreen } from "./loose/things";
 import { STILL_METERS } from "./VrVisor";
 
 const UPRIGHT = new Quaternion();
-/** Under the display, leaning to the eyes. */
-const PLACE = { x: 0, y: -0.46, z: -0.85 } as const;
+/** Under the wide screen, whose pages are taken out by hand, leaning to the eyes. */
+const PLACE = { x: 0, y: -0.68, z: -0.86 } as const;
 /** Its tools are so far under a thing, a metre off. */
-const UNDER = 0.045;
+const UNDER = 0.02;
 const LONGEST_SECONDS = 0.1;
 
 const HOW = "Point, hold the trigger or the grip, and move";
@@ -79,9 +80,9 @@ export class ArrangeDesk extends Group implements Panel {
   protected readonly _hung: Pick<HungItems, "partOf">;
   protected readonly _pages: Pick<LoosePages, "partOf">;
   /** Always there, for all of the display */
-  protected readonly _desk = new KeyPlates();
+  protected readonly _desk = new KeyBar();
   /** Under what is chosen */
-  protected readonly _tools = new KeyPlates();
+  protected readonly _tools = new KeyBar();
   protected readonly _frame = new ThingFrame();
   protected readonly _handles = new Map<string, Handle>();
   protected readonly _grabs: Record<HandSide, Grab | null> = { ...NOBODY };
@@ -125,6 +126,7 @@ export class ArrangeDesk extends Group implements Panel {
       this._tools.meet(raycaster) ??
       this._desk.meet(raycaster) ??
       this._meetCorner(raycaster) ??
+      this._meetBar(raycaster) ??
       this._meetLoose(raycaster) ??
       this._meetFlat(raycaster)
     );
@@ -136,14 +138,14 @@ export class ArrangeDesk extends Group implements Panel {
 
     this._desk.show(
       this._isOn
-        ? [...keysOf("all"), { id: "done", name: "Done", press: stopArranging }]
+        ? [{ id: "done", name: "Done", press: stopArranging }, ...keysOf("all")]
         : [],
-      isHeld ? HOW_HELD : subject === "all" ? HOW : describeSubject(),
+      isHeld ? HOW_HELD : HOW,
       items,
     );
     this._tools.show(
       this._isOn && !isHeld && subject !== "all" ? keysOf(subject) : [],
-      null,
+      describeSubject(),
       items,
     );
     this._frameChosen(subject);
@@ -239,6 +241,21 @@ export class ArrangeDesk extends Group implements Panel {
         };
   }
 
+  /** What is chosen is taken by the bar under it as well. */
+  protected _meetBar(raycaster: Raycaster): Met | null {
+    const distance = this._frame.meetBar(raycaster);
+
+    return distance === null
+      ? null
+      : { distance, item: this._looseOf(useArranging.getState().subject) };
+  }
+
+  protected _looseOf(subject: Subject): Handle {
+    return this._create(subject, SUBJECT_NAMES[subject], (hand) =>
+      this._takes.loose(subject, hand),
+    );
+  }
+
   /** What hangs by itself, the nearest first. */
   protected _meetLoose(raycaster: Raycaster): Met | null {
     let first: Met | null = null;
@@ -254,9 +271,7 @@ export class ArrangeDesk extends Group implements Panel {
 
       first = {
         distance: hit.distance,
-        item: this._create(subject, SUBJECT_NAMES[subject], (hand) =>
-          this._takes.loose(subject, hand),
-        ),
+        item: this._looseOf(subject),
       };
     }
 
@@ -371,7 +386,8 @@ export class ArrangeDesk extends Group implements Panel {
       this._tools.hangUnder(
         part.position,
         part.quaternion,
-        (height / 2) * part.scale.y + UNDER * part.position.length(),
+        (height / 2) * part.scale.y +
+          (BAR_ROOM * UNIT_METERS + UNDER) * part.position.length(),
       );
 
       return;
