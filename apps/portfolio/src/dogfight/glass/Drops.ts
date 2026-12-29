@@ -40,6 +40,8 @@ const LAND = vec3(0.1, 0.14, 0.17);
 const CLOUD = whiteLight.mul(vec3(0.42, 0.48, 0.6));
 /** What drops too fine to be seen take of the view. */
 const FILM = 0.06;
+/** And what the breath on cold glass does, once it is white all over. */
+const MIST = 0.8;
 
 /** Water at a point of the glass: how far off its middle, and how much. */
 type Water = { bend: Node<"vec2">; cover: Node<"float"> };
@@ -124,6 +126,8 @@ const runs = (
 export class Drops extends Mesh<BufferGeometry, MeshBasicNodeMaterial> {
   protected readonly _wetness = uniform(0);
   protected readonly _flow = uniform(0);
+  /** How much of the inside is misted over, 0 to 1 */
+  protected readonly _mist = uniform(0);
   /** How much of what is round the jet is cloud, 0 to 1 */
   protected readonly _whiteness = uniform(0);
 
@@ -150,7 +154,12 @@ export class Drops extends Mesh<BufferGeometry, MeshBasicNodeMaterial> {
     water = over(water, beads(on, this._wetness, BEAD_CELLS[1]));
     if (!isCalm) water = over(water, runs(on, this._wetness, this._flow));
 
-    const film = this._wetness.mul(FILM).mul(clearOfFrame(depth));
+    const breath = this._mist.mul(MIST).mul(this._mist.mul(0.5).add(0.5));
+    const film = this._wetness
+      .mul(FILM)
+      .add(breath)
+      .mul(clearOfFrame(depth))
+      .toVar();
     const cover = water.cover.mul(0.8);
 
     material.outputNode = vec4(
@@ -166,16 +175,22 @@ export class Drops extends Mesh<BufferGeometry, MeshBasicNodeMaterial> {
   /**
    * @param water What is on the glass
    * @param strength How much of it is shown, 0 to 1
-   * @param taken What a cloud takes of the light just ahead, 0 to 1
+   * @param air What a cloud takes of the light just ahead, and how much of the
+   * glass is misted over inside, both 0 to 1
    * @hot
    */
-  follow(water: Readonly<CanopyWater>, strength: number, taken: number): void {
+  follow(
+    water: Readonly<CanopyWater>,
+    strength: number,
+    { taken, mist }: { taken: number; mist: number },
+  ): void {
     const { wetness, flowMeters } = water;
 
     this._wetness.value = wetness * strength;
     this._flow.value = flowMeters;
     this._whiteness.value = taken;
-    this.visible = this._wetness.value > 0.01;
+    this._mist.value = mist * strength;
+    this.visible = this._wetness.value > 0.01 || this._mist.value > 0.01;
   }
 
   override dispose(): void {

@@ -140,7 +140,7 @@ impl Fight {
         for combatant in &mut self.combatants {
             combatant.sight = Sight::default();
             combatant.sights = [Sight::default(); MOST_JETS];
-            combatant.picture = Picture::default();
+            combatant.picture = Picture::of_nobody(combatant);
         }
         self.combatants[0].lock = 0.0;
         self.combatants[0].is_helmet_locked = false;
@@ -279,6 +279,7 @@ fn is_due(seconds: &mut f32, is_spent: bool) -> bool {
 mod tests {
     use super::*;
     use crate::loadout::LoadoutRequest;
+    use crate::picture::RadarMode;
 
     fn begun(has_targets: bool) -> Fight {
         let mut fight = Fight::range(Loadout::default(), has_targets, 1);
@@ -298,6 +299,16 @@ mod tests {
         for _ in 0..(seconds * STEPS_PER_SECOND as f32) as u32 {
             fight.step();
         }
+    }
+
+    #[test]
+    fn the_radar_can_be_silent_with_nobody_to_find() {
+        let mut fight = begun(false);
+        assert_eq!(fight.view(Side::One).sensors.radar.mode, RadarMode::Search);
+
+        fight.switch_radar(Side::One);
+        run(&mut fight, 0.1);
+        assert_eq!(fight.view(Side::One).sensors.radar.mode, RadarMode::Off);
     }
 
     #[test]

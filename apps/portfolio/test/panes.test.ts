@@ -65,6 +65,10 @@ const seat = {
   readSecondsToTurnBack: () => null,
   readIsLimiterOff: () => false,
   readHelmet: () => ({}),
+  readFlown: () => ({ metersPerSecond: 250, altitudeMeters: 5000 }),
+  readSystems: () => ({ engines: [1, 1], auxiliary: 0, gear: 0, ice: 0 }),
+  throwSwitches: vi.fn(),
+  trim: vi.fn(),
   readArms: () => ({
     stores: {},
     weapon: "aam_short_range",

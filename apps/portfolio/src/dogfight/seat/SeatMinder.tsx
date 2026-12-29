@@ -1,10 +1,6 @@
 import { useFrame } from "@react-three/fiber";
 import { type FC, useRef } from "react";
-import {
-  followLimiter,
-  followRadar,
-  followTarget,
-} from "@/jet/cockpit/flyingActions";
+import { followJet } from "@/jet/cockpit/flyingActions";
 import type { Dogfight } from "../combat/Dogfight";
 import { isFlying } from "../combat/useDogfight";
 import { isUrgentlyWarned } from "../hud/readSituation";
@@ -43,9 +39,7 @@ export const SeatMinder: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
     const isOver = isLooking && dogfight.hand.lookAhead();
 
     passed.current = 0;
-    followRadar();
-    followLimiter();
-    followTarget();
+    followJet();
     markLeaning(dogfight);
     if (!isLooking && cursor?.hidden === false) dogfight.hand.lookAway();
     if (cursor) cursor.hidden = !isOver;

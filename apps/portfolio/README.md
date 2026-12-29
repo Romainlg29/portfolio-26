@@ -825,6 +825,16 @@ README has the protocol.
   replay, whose camera stays with the body. `LooseParts` draws the pieces: copies of the
   jet seen from outside, whose hull `breakHull` tears in two as it is loaded. From the
   visitor's own seat there is only the blast, as no piece may fly through the camera.
+- The cockpit's switches work in the air as they do on the ground, and stay where they are
+  put. Their stores are the one truth of where they stand: `switchesThrown` makes a number of
+  them for the rules, which say what comes of it (`crates/README.md`, "The switches in the
+  cockpit"). Their answer, `systems`, drives the engines' dials and sound, the power, the
+  screens and the cautions (`flyEngines`, `flyPower`, `switchCautions`). Every fight begins
+  with all of them where they belong.
+- What the rules need not know stays in the page: the autopilot (`Autopilot`), which holds the
+  height and the course until the stick is moved, the trim, the lamps, the mist on the canopy
+  (`mistOn`) and the volumes. Only the external power and the canopy's handle are refused in
+  the air, and say why (`flyingSwitches.ts`).
 - Nothing says what was hit, on either jet. The pilot has how the jet flies, a jolt
   (`Jolt`), the buffet of what is torn (`buffet.ts`), a rough engine, and the cockpit's
   own cautions (`cautions.ts`, with the tones of `Annunciator`).

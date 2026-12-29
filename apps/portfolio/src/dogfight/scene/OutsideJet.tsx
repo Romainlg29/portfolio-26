@@ -103,13 +103,12 @@ const throttleOf = (throttle: number, wholeness: number): number => {
 /** @hot */
 const writeThrottles = (
   throttles: number[],
-  { throttle, airframe }: ShownJet,
+  { throttle, engines, airframe }: ShownJet,
 ): void => {
   for (let index = 0; index < ENGINES.length; index += 1) {
-    throttles[index] = throttleOf(
-      throttle,
-      wholenessOf(airframe, ENGINES[index]!),
-    );
+    throttles[index] =
+      engines[index]! *
+      throttleOf(throttle, wholenessOf(airframe, ENGINES[index]!));
   }
 };
 

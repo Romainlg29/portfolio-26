@@ -122,10 +122,12 @@ impl Tanks {
         let mut damage = 0.0;
         let mut spreads = 0.0;
         let feeds = if jet.fuel_kilograms > 0.0 { ENGINE_FEEDS * jet.throttle.min(1.0) } else { 0.0 };
+        let pushes = [jet.systems.push(0), jet.systems.push(1)];
         let airframe = &mut jet.airframe;
 
         for (at, (engine, elevon)) in ENGINES.into_iter().enumerate() {
-            let fed = if airframe.has_lost(engine) { 0.0 } else { feeds };
+            // One that is shut gets no more fuel
+            let fed = if airframe.has_lost(engine) { 0.0 } else { feeds * pushes[at] };
             let burnt = self.burn(at, fed, seconds);
 
             airframe.wear_part(engine, burnt * BURNS_ENGINE);

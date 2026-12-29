@@ -24,6 +24,7 @@ const jetAt = (x: number) => ({
   airframe: [1, 1, 1, 1, 1],
   isFiring: false,
   isBayOpen: false,
+  systems: { engines: [1, 1], auxiliary: 0, gear: 0, ice: 0 },
   wingStores: {},
 });
 

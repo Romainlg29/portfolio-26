@@ -32,7 +32,7 @@ pub enum Hardpoint {
 }
 
 impl Hardpoint {
-    const ON_WINGS: [Self; WING_HARDPOINTS] =
+    pub(crate) const ON_WINGS: [Self; WING_HARDPOINTS] =
         [Self::LeftWing1, Self::LeftWing2, Self::RightWing1, Self::RightWing2];
 
     pub fn is_in_bay(self) -> bool {

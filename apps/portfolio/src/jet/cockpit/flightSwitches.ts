@@ -1,6 +1,7 @@
 import { flight, useJetSettings } from "../settings";
 import { usePower } from "../power";
 import type { ControlId } from "./controlRow";
+import { flyingSeat } from "./seat";
 import { isOn, say, springOff, switchTo, useCockpit } from "./useCockpit";
 
 /**
@@ -23,6 +24,8 @@ const centerTrim = (): void => {
 
 /** Moves each surface to both its stops, as the jet tests itself. */
 export const runControlTest = (): void => {
+  // In the air they are what the jet flies by
+  if (flyingSeat()) return;
   if (usePower.getState().isPowered) {
     useJetSettings.getState().checkControls(true);
   } else say("Flight controls: no power");

@@ -17,7 +17,10 @@ export class ShownJet {
   /** Nose up, right wing down, nose right, radians a second. Only a recorded flight tells */
   readonly rates = new Vector3();
   gusts = 0;
+  /** What the engines that turn make of the lever */
   throttle = 0;
+  /** How fast each engine turns, from 0 to 1 */
+  readonly engines: [left: number, right: number] = [1, 1];
   loadFactor = 1;
   health = 100;
   airframe: Airframe = WHOLE;
@@ -26,6 +29,13 @@ export class ShownJet {
   isFiring = false;
   isBayOpen = false;
   wingStores = NO_STORES;
+
+  /** @hot */
+  push(throttle: number, [left, right]: readonly [number, number]): void {
+    this.engines[0] = left;
+    this.engines[1] = right;
+    this.throttle = throttle * Math.max(left, right);
+  }
 
   /** @hot */
   copy(jet: Readonly<ShownJet>): this {
@@ -37,6 +47,8 @@ export class ShownJet {
     this.rates.copy(jet.rates);
     this.gusts = jet.gusts;
     this.throttle = jet.throttle;
+    this.engines[0] = jet.engines[0];
+    this.engines[1] = jet.engines[1];
     this.loadFactor = jet.loadFactor;
     this.health = jet.health;
     this.airframe = jet.airframe;

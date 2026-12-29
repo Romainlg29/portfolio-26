@@ -91,12 +91,18 @@ const mark = (): void => {
     bearingDegrees: track.bearingDegrees,
     rangeMeters: track.rangeMeters,
   });
-  answer(`Mark: steerpoint on track ${track.id}, exercise`);
+  answer(
+    `Mark: steerpoint on track ${track.id}${isOnWheels() ? ", exercise" : ""}`,
+  );
 };
 
 const KEYS: Readonly<Partial<Record<KeypadKey, () => void>>> = {
   BIT: () => {
-    answer("Built-in test: computers pass, moving the surfaces");
+    answer(
+      isOnWheels()
+        ? "Built-in test: computers pass, moving the surfaces"
+        : "Built-in test: computers pass, surfaces left to fly",
+    );
     runControlTest();
   },
   MRK: mark,

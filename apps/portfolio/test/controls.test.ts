@@ -263,6 +263,7 @@ describe("the cockpit's air", () => {
     temperatureShare: 1,
     flowShare: 0.5,
     mixtureShare: 0.4,
+    altitudeMeters: 0,
   };
 
   it("settles slowly on what is asked, then stays as it is", () => {

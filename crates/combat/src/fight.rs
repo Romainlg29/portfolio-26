@@ -338,7 +338,8 @@ impl Combatant {
     /// What a radar sees of it besides the clean jet.
     fn given_away(&self) -> GivenAway {
         GivenAway {
-            is_bay_open: self.is_bay_open(),
+            // The gear's doors and legs are as loud as the bay
+            is_bay_open: self.is_bay_open() || self.jet.systems.gear > 0.0,
             is_torn: self.jet.airframe.is_torn(),
             ..self.loadout.given_away()
         }
@@ -372,6 +373,15 @@ impl Combatant {
             [(Part::LeftWing, Hardpoint::LeftWing2), (Part::RightWing, Hardpoint::RightWing2)]
         {
             if self.jet.airframe.has_lost(wing) {
+                self.lose_store(hardpoint, internal_kilograms);
+            }
+        }
+    }
+
+    /// Drops all that hangs under the wings, tanks too, as its pilot asked for.
+    fn jettison(&mut self, internal_kilograms: f32) {
+        if self.jet.systems.jettisons() {
+            for hardpoint in Hardpoint::ON_WINGS {
                 self.lose_store(hardpoint, internal_kilograms);
             }
         }
@@ -594,6 +604,7 @@ impl Fight {
             && combatant.fallen.is_none()
             && combatant.controls.is_firing
             && combatant.rounds > 0
+            && combatant.jet.systems.has_power()
             && !combatant.jet.is_pilot_out()
     }
 
@@ -662,8 +673,11 @@ impl Fight {
     pub fn let_go(&mut self, side: Side) {
         self.note(side, Input::LetGo);
         let combatant = &mut self.combatants[side as usize];
-        combatant.controls =
-            Controls { throttle: combatant.controls.throttle.min(1.0), ..Controls::default() };
+        combatant.controls = Controls {
+            throttle: combatant.controls.throttle.min(1.0),
+            switches: combatant.controls.switches,
+            ..Controls::default()
+        };
     }
 
     /// Changes over to the other kind of missile.
@@ -678,7 +692,9 @@ impl Fight {
     /// Launches the chosen missile, once it is locked.
     pub fn launch(&mut self, side: Side) {
         self.note(side, Input::Launch);
-        let may_fire = self.may_act(side) && !self.is_fire_held;
+        let may_fire = self.may_act(side)
+            && !self.is_fire_held
+            && self.combatants[side as usize].jet.systems.has_power();
 
         if !may_fire || self.combatants[side as usize].jet.is_pilot_out() || !self.is_locked(side) {
             return;
@@ -735,6 +751,7 @@ impl Fight {
 
         if !is_live
             || combatant.jet.is_pilot_out()
+            || !combatant.jet.systems.has_power()
             || combatant.decoys == 0
             || combatant.seconds_to_decoy > 0.0
         {
@@ -759,6 +776,7 @@ impl Fight {
 
         if !is_live
             || combatant.jet.is_pilot_out()
+            || !combatant.jet.systems.has_power()
             || combatant.chaff == 0
             || combatant.seconds_to_chaff > 0.0
         {
@@ -909,6 +927,7 @@ impl Fight {
             combatant.jet.step_in(&breeze, &combatant.controls, &burden, STEP_SECONDS);
             combatant.jet.airframe.strain(combatant.jet.load_factor, STEP_SECONDS);
             combatant.shed(fuel_kilograms);
+            combatant.jettison(fuel_kilograms);
             combatant.smoulder(&mut self.random);
             combatant.rest(STEP_SECONDS);
             combatant.seconds_outside = if combatant.is_outside(arena_meters) {
@@ -1167,6 +1186,7 @@ mod tests {
     use crate::airframe::System;
     use crate::jet::EMPTY_MASS_KILOGRAMS;
     use crate::loadout::LoadoutRequest;
+    use crate::systems::Switches;
 
     /// A fight that is on, with both jets flying level.
     fn live() -> Fight {
@@ -1195,6 +1215,48 @@ mod tests {
         for _ in 0..(seconds * STEPS_PER_SECOND as f32) as u32 {
             fight.step();
         }
+    }
+
+    fn switch(fight: &mut Fight, side: Side, switches: Switches) {
+        let controls = Controls { throttle: 0.8, switches, ..Controls::default() };
+        fight.control(side, 1, controls);
+    }
+
+    #[test]
+    fn drops_what_hangs_under_the_wings_and_keeps_the_bay() {
+        let mut fight = live();
+        let wing = Hardpoint::LeftWing1;
+        let load = r#"{ "assignment": { "left-wing-1": "fuel_tank", "bay-2": "aam_short_range" } }"#;
+        let request: crate::loadout::LoadoutRequest = serde_json::from_str(load).unwrap();
+        fight.combatants[0].loadout = request.try_into().unwrap();
+        fight.combatants[0].jet.fuel_kilograms += fight.combatants[0].loadout.fuel_kilograms();
+        let before = fight.combatants[0].jet.fuel_kilograms;
+        assert!(fight.combatants[0].loadout.stores().contains_key(&wing));
+
+        switch(&mut fight, Side::One, Switches::JETTISONS);
+        fight.step();
+
+        let combatant = &fight.combatants[0];
+        assert!(combatant.loadout.wing_stores().is_empty() && !combatant.loadout.stores().is_empty());
+        assert!(combatant.jet.fuel_kilograms < before - 900.0, "the tank's fuel is gone with it");
+    }
+
+    #[test]
+    fn sees_and_fires_nothing_without_current() {
+        let generators = Switches::LEFT_GENERATOR_OFF.with(Switches::RIGHT_GENERATOR_OFF);
+        let mut fight = chasing(1_000.0);
+        switch(&mut fight, Side::One, generators);
+        run(&mut fight, 0.1);
+        let sight = fight.combatants[0].sight;
+        assert!(sight.eyes && !sight.radar && !sight.infrared && !sight.das, "{sight:?}");
+
+        fight.release_decoy(Side::One);
+        assert_eq!(fight.combatants[0].decoys, DECOYS - 1, "the battery lets one go");
+        run(&mut fight, 1.0);
+        switch(&mut fight, Side::One, generators.with(Switches::BATTERY_OFF));
+        run(&mut fight, 0.1);
+        fight.release_decoy(Side::One);
+        assert_eq!(fight.combatants[0].decoys, DECOYS - 1);
     }
 
     /// Once it flies, only its own seeker leads it.

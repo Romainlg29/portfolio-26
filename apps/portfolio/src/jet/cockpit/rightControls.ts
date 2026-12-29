@@ -45,8 +45,8 @@ export const rightPanels: readonly ControlPanel[] = [
     id: "radios",
     name: "Radios",
     controls: [
-      knob("first-volume", "Console_R_01", "Radio 1 volume"),
-      knob("second-volume", "Console_R_02", "Radio 2 volume"),
+      knob("first-volume", "Console_R_01", "Radio 1 volume: warnings"),
+      knob("second-volume", "Console_R_02", "Radio 2 volume: seeker"),
     ],
   },
   {

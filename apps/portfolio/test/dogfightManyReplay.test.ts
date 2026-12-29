@@ -33,6 +33,7 @@ const jetAt = (place: number, seconds: number) => ({
   damage: undefined,
   isFiring: false,
   isBayOpen: false,
+  systems: { engines: [1, 1], auxiliary: 0, gear: 0, ice: 0 },
 });
 
 const lossOf = (place: number) =>

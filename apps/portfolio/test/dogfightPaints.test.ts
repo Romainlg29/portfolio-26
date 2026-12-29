@@ -37,6 +37,7 @@ const flyAce = (): FlownFlight => {
       airbrake: 0,
       isFiring: false,
       isLimiterOff: false,
+      switches: 0,
     });
   }
   line.close();

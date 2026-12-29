@@ -11,17 +11,20 @@ export {
 } from "./checklist";
 export {
   cautionsOf,
+  engineNumber,
   hasPower,
   hasStartAir,
   isAuxiliaryRunning,
   isGeneratorOnLine,
   PARKED,
+  type PowerState,
   type StartSwitch,
   wrongSwitch,
 } from "./powerModel";
 export {
   act,
   areEnginesOn,
+  flyPower,
   onPowerShown,
   readStatus,
   runPower,

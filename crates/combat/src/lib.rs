@@ -26,6 +26,7 @@ pub mod recording;
 pub mod school;
 mod sensors;
 pub mod sky;
+pub mod systems;
 mod tanks;
 pub mod training;
 pub mod view;

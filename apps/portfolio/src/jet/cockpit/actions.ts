@@ -87,8 +87,19 @@ const actions = new Map<ControlId, () => void>([
       say(isOn("master-arm") ? "Master arm: armed" : "Master arm: safe");
     },
   ],
-  ["fuel-dump", () => say("Fuel dump: not on the ground")],
-  ["jettison", () => say("Jettison: not on the ground")],
+  [
+    "fuel-dump",
+    () => say(flyingSeat() ? "Fuel dump shut" : "Fuel dump: not on the ground"),
+  ],
+  [
+    "jettison",
+    () =>
+      say(
+        flyingSeat()
+          ? "Jettison: switch back off"
+          : "Jettison: not on the ground",
+      ),
+  ],
 ]);
 
 /** What follows as a knob turns. The others are only read where they matter. */
@@ -168,6 +179,8 @@ const moveGuard = ({ id, guards }: Control): void => {
   const isUp = !isOn(id);
 
   switchTo(id, isUp);
+  // Over a switch that is on for as long as the jet flies, it falls clear of it
+  if (id === "engine-guard" && flyingSeat()) return;
   if (!isUp && guards && isOn(guards)) {
     switchTo(guards, false);
     actions.get(guards)?.();

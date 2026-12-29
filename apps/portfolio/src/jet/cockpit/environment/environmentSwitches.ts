@@ -1,4 +1,5 @@
 import { playCue } from "@/sound/cues";
+import { isOnWheels } from "../../sensors";
 import type { ControlId } from "../controlRow";
 import { isOn, say, switchTo } from "../useCockpit";
 
@@ -14,6 +15,15 @@ const latch = (id: ControlId, name: string) => (): void => {
 
 /** On, it still has no air to work with, and says so. */
 const throwAntiIce = (): void => {
+  if (!isOnWheels()) {
+    say(
+      isOn("anti-ice")
+        ? "Anti-ice automatic"
+        : "Anti-ice off: clouds choke the engines with ice",
+    );
+
+    return;
+  }
   if (isOn("anti-ice")) {
     playCue("caution");
     say("Anti-ice automatic: held, no airflow");

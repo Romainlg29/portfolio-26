@@ -22,6 +22,8 @@ export type EnvironmentDemand = {
   isSuitVented: boolean;
   isOxygenSupplied: boolean;
   isOxygenEmergency: boolean;
+  /** 0 in the hangar */
+  altitudeMeters: number;
   /** Where the knobs are, 0 to 1 */
   temperatureShare: number;
   flowShare: number;
@@ -30,6 +32,14 @@ export type EnvironmentDemand = {
 
 const HANGAR_CELSIUS = 14;
 const HANGAR_KILOPASCALS = 101.3;
+const COOLS_A_METER = 0.0065;
+/** Over 11 km it gets no colder. */
+const COLDEST_OUTSIDE_CELSIUS = -56.5;
+/** What a cabin that holds its air feels of the height, as `systems.rs` has it. */
+const CABIN_SHARE = 0.4;
+/** The canopy mists from here on, and is white all over there. */
+const MISTS_CELSIUS = -3;
+const MISTED_CELSIUS = -15;
 /** What a shut cabin holds over the air outside, on the ground. */
 const CABIN_EXCESS_KILOPASCALS = 3.4;
 const COLDEST_CELSIUS = 16;
@@ -59,6 +69,18 @@ const THERE = 0.04;
 
 const NAMES = Object.keys(SECONDS) as (keyof Environment)[];
 
+/** By the standard atmosphere. */
+const kilopascalsAt = (altitudeMeters: number): number =>
+  HANGAR_KILOPASCALS * (1 - 2.25577e-5 * altitudeMeters) ** 5.2559;
+
+/** How much of the canopy is misted over, from 0 to 1. */
+export const mistOn = (glassCelsius: number): number =>
+  MathUtils.clamp(
+    (MISTS_CELSIUS - glassCelsius) / (MISTS_CELSIUS - MISTED_CELSIUS),
+    0,
+    1,
+  );
+
 export const cabinCelsiusAt = (share: number): number =>
   MathUtils.lerp(COLDEST_CELSIUS, WARMEST_CELSIUS, share);
 
@@ -84,10 +106,15 @@ const oxygenShare = (demand: EnvironmentDemand): number => {
 
 /** Where everything comes to, left alone. */
 export const settledEnvironment = (demand: EnvironmentDemand): Environment => {
-  const { isCooling, isCanopyOpen, isDefogging } = demand;
+  const { isCooling, isCanopyOpen, isDefogging, altitudeMeters } = demand;
+  const outsideCelsius = Math.max(
+    HANGAR_CELSIUS - COOLS_A_METER * altitudeMeters,
+    COLDEST_OUTSIDE_CELSIUS,
+  );
   const kept = isCooling ? (isCanopyOpen ? KEPT_WHEN_OPEN : 1) : 0;
   const cabinCelsius = MathUtils.lerp(
-    HANGAR_CELSIUS,
+    // Its computers keep an unheated cabin from getting as cold as the air
+    (HANGAR_CELSIUS + outsideCelsius) / 2,
     cabinCelsiusAt(demand.temperatureShare),
     kept,
   );
@@ -97,9 +124,10 @@ export const settledEnvironment = (demand: EnvironmentDemand): Environment => {
   return {
     cabinCelsius,
     cabinKilopascals:
-      HANGAR_KILOPASCALS + (isHeld ? CABIN_EXCESS_KILOPASCALS : 0),
+      kilopascalsAt(altitudeMeters * (isHeld ? CABIN_SHARE : 1)) +
+      (isHeld ? CABIN_EXCESS_KILOPASCALS : 0),
     glassCelsius:
-      (HANGAR_CELSIUS + cabinCelsius) / 2 +
+      (outsideCelsius + cabinCelsius) / 2 +
       (isDefogging ? DEFOG_CELSIUS : 0) * kept,
     suitCelsius: cabinCelsius + (isVented ? VENTED_SUIT_CELSIUS : SUIT_CELSIUS),
     oxygenLitersPerMinute: oxygenFlow(demand),

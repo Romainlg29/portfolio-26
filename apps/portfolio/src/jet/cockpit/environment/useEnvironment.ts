@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { hasStartAir, usePower } from "../../power";
 import { useEngines } from "../../engines";
 import { useJetSettings } from "../../settings";
+import { flyingSeat, readFlown } from "../seat";
 import { useCockpit } from "../useCockpit";
 import {
   type Environment,
@@ -27,10 +28,11 @@ const readDemand = (): EnvironmentDemand => {
     isDefogging: switchedOn.has("defog"),
     isSuitVented: switchedOn.has("suit-vent"),
     isOxygenSupplied:
+      power.isMainPowered &&
       switchedOn.has("oxygen") &&
-      switchedOn.has("oxygen-supply") &&
-      power.isMainPowered,
+      switchedOn.has("oxygen-supply"),
     isOxygenEmergency: switchedOn.has("oxygen-emergency"),
+    altitudeMeters: Math.max(readFlown().altitudeMeters, 0),
     temperatureShare: knobs["cabin-temperature"] ?? 0.5,
     flowShare: knobs["oxygen-flow"] ?? 0.5,
     mixtureShare: knobs["oxygen-mixture"] ?? 0.5,
@@ -43,6 +45,18 @@ export const useEnvironment = create<Environment>()(() =>
 );
 
 let timer: ReturnType<typeof setTimeout> | undefined;
+
+/** All as it comes to, at once: for a jet that is in the air already. */
+export const settleEnvironment = (): void =>
+  useEnvironment.setState(settledEnvironment(readDemand()));
+
+/** Goes on by some seconds, as the height does too. A jet that flies asks for it. */
+export const flyEnvironment = (seconds: number): void => {
+  const now = useEnvironment.getState();
+  const next = stepEnvironment(now, settledEnvironment(readDemand()), seconds);
+
+  if (next !== now) useEnvironment.setState(next);
+};
 
 /** Goes on a second at a time, and only until everything has settled. */
 const goOn = (): void => {
@@ -61,6 +75,8 @@ const goOn = (): void => {
 };
 
 const follow = (): void => {
+  if (flyingSeat()) return;
+
   timer ??= setTimeout(goOn, STEP_MILLISECONDS);
 };
 

@@ -7,7 +7,8 @@
 use crate::aerodynamics::{self, Push};
 use crate::air::{GRAVITY, TROPOPAUSE_METERS, density, relative_density, speed_of_sound};
 use crate::airframe::{Airframe, Part};
-use crate::pilot;
+use crate::pilot::{self, Comfort};
+use crate::systems::{Around, SECONDARY_IS_SLOWER, Switches, Systems};
 use crate::wind::{self, Breeze, Winds};
 use aeronautic_flight_data::{Air, Controls as Deflections};
 use glam::{Quat, Vec3};
@@ -140,6 +141,9 @@ pub struct Controls {
     /// Lets the nose go past the angle at which the wing stalls
     #[serde(default)]
     pub is_limiter_off: bool,
+    /// Which switches stand otherwise than a fight begins with. An older page says none
+    #[serde(default)]
+    pub switches: Switches,
 }
 
 impl Controls {
@@ -162,6 +166,7 @@ impl Controls {
             yaw: clean(self.yaw, -1.0, 1.0),
             throttle: clean(self.throttle, 0.0, MAXIMUM_THROTTLE),
             airbrake: clean(self.airbrake, 0.0, 1.0),
+            switches: self.switches.within_reach(),
             ..self
         }
     }
@@ -278,6 +283,8 @@ pub struct Jet {
     pub surfaces: Surfaces,
     /// What it still has to fly with
     pub airframe: Airframe,
+    /// And what its pilot has switched on
+    pub systems: Systems,
 }
 
 impl Jet {
@@ -296,6 +303,7 @@ impl Jet {
             stamina: 1.0,
             surfaces: Surfaces::default(),
             airframe: Airframe::default(),
+            systems: Systems::default(),
         }
     }
 
@@ -304,7 +312,10 @@ impl Jet {
     }
 
     pub fn is_in_reheat(&self) -> bool {
-        self.throttle > 1.0 && self.fuel_kilograms > 0.0 && self.airframe.has_reheat()
+        self.throttle > 1.0
+            && self.fuel_kilograms > 0.0
+            && self.airframe.has_reheat()
+            && self.systems.has_reheat()
     }
 
     /// Whether its pilot has fainted.
@@ -324,11 +335,23 @@ impl Jet {
 
     pub fn step_in(&mut self, breeze: &Breeze, controls: &Controls, burden: &Burden, seconds: f32) {
         // Who has fainted holds nothing. The levers stay where they were
-        let limp = Controls { throttle: controls.throttle, ..Controls::default() };
+        let limp =
+            Controls { throttle: controls.throttle, switches: controls.switches, ..Controls::default() };
         let controls = if self.is_pilot_out() { &limp } else { controls };
         let is_dry = self.fuel_kilograms <= 0.0;
-        let asked = if is_dry { 0.0 } else { controls.throttle };
-        self.throttle += (asked - self.throttle) * (seconds / SPOOL_SECONDS).min(1.0);
+        let around = Around {
+            speed: self.velocity.distance(breeze.wind),
+            altitude_meters: self.position.y,
+            load_factor: self.load_factor,
+        };
+        self.systems.step(controls.switches, breeze, &around, seconds);
+        self.fuel_kilograms = self.systems.dump(self.fuel_kilograms, seconds);
+
+        let asked =
+            if is_dry { 0.0 } else { controls.throttle.min(self.systems.most_throttle(self.position.y)) };
+        let spool_seconds =
+            if self.systems.is_on_secondary() { SPOOL_SECONDS * SECONDARY_IS_SLOWER } else { SPOOL_SECONDS };
+        self.throttle += (asked - self.throttle) * (seconds / spool_seconds).min(1.0);
 
         let (up, right) = (self.attitude * Vec3::Y, self.attitude * Vec3::X);
         // What it does to the air is what counts, and not where it gets to
@@ -366,21 +389,23 @@ impl Jet {
         let torn_drag = self.airframe.torn_drag() * aerodynamics::reference().wing_area_square_meters;
         let from_air = whole
             - lift_direction * (whole_lift * (1.0 - lift_share) - rattled * lift_share)
-            - along_path * pressure * (torn_drag + burden.drag_area_square_meters);
+            - along_path
+                * pressure
+                * (torn_drag + burden.drag_area_square_meters + self.systems.drag_square_meters());
 
         // Thrust, and the fuel it takes
-        let engines = [Part::LeftEngine, Part::RightEngine].map(|engine| {
+        let engines = [(0, Part::LeftEngine), (1, Part::RightEngine)].map(|(index, engine)| {
             if is_dry {
                 return 0.0;
             }
 
             let throttle = self.throttle.min(self.airframe.most_throttle(engine));
-            let share = self.airframe.thrust_share(engine) / 2.0;
+            let share = self.airframe.thrust_share(engine) / 2.0 * self.systems.push(index);
             let burnt = share * consumption(throttle, self.position.y, mach) * seconds;
             self.fuel_kilograms = (self.fuel_kilograms - burnt).max(0.0);
 
             // An intake turned away from the wind swallows less of it
-            share * thrust(throttle, self.position.y, mach) * (1.0 - 0.25 * stalled)
+            share * thrust(throttle, self.position.y, mach) * (1.0 - 0.25 * stalled) * self.systems.breath()
         });
         let engines_thrust = engines[0] + engines[1];
         let mass = burden.mass_kilograms + self.fuel_kilograms;
@@ -427,7 +452,8 @@ impl Jet {
 
         self.angle_of_attack_radians = alpha;
         self.load_factor = from_air.dot(up) / weight;
-        self.stamina = pilot::stamina_after(self.stamina, self.load_factor, seconds);
+        let comfort = Comfort { chokes: self.systems.chokes(self.position.y), rests: self.systems.rests() };
+        self.stamina = pilot::stamina_after(self.stamina, self.load_factor, &comfort, seconds);
         self.velocity += (force / mass - Vec3::Y * GRAVITY) * seconds;
         self.position += self.velocity * seconds;
     }
@@ -484,7 +510,7 @@ impl Jet {
         let followed = yaw_inertia * flow.mass;
 
         // What is torn answers later, and turns its nose slower
-        let agility = airframe.pitch_share();
+        let agility = airframe.pitch_share() * self.systems.force();
         let most_pitch_rate = MOST_PITCH_RATE * agility;
         // How fast its angle may change while it rolls
         let spared = PULLS_IN_A_ROLL * reach.y - thrown * (self.roll_rate * path_pitch_rate).abs();
@@ -519,7 +545,8 @@ impl Jet {
             limited
         };
 
-        let engines_lean = airframe.thrust_share(Part::LeftEngine) - airframe.thrust_share(Part::RightEngine);
+        let engines_lean = airframe.thrust_share(Part::LeftEngine) * self.systems.push(0)
+            - airframe.thrust_share(Part::RightEngine) * self.systems.push(1);
         let pushing = if self.fuel_kilograms > 0.0 { self.throttle.min(1.0) } else { 0.0 };
         let pulled_aside =
             engines_lean * pushing * ENGINE_SIDESLIP_RADIANS + airframe.lean() * WING_SIDESLIP_RADIANS;
@@ -590,7 +617,7 @@ impl Jet {
     fn reach(&self, flow: &Flow) -> Vec3 {
         let sideways = flow.thrust * sinf(NOZZLE_RADIANS);
 
-        flow.push.reach * flow.lift_share * self.airframe.turning_shares()
+        flow.push.reach * flow.lift_share * self.airframe.turning_shares() * self.systems.force()
             + Vec3::new(NOZZLE_ARM_METERS, NOZZLE_ARM_METERS, NOZZLE_SIDE_METERS) * sideways
     }
 
@@ -1541,10 +1568,66 @@ mod tests {
         assert!(storm.1 > high.1 && storm.1 < 0.5, "it rocks, and stays the right way up: {storm:?}");
     }
 
+    /// How it flies level for a while, by switches that stand so.
+    fn switched(switches: Switches, throttle: f32, seconds: f32) -> Jet {
+        let mut jet = level(5_000.0, 230.0);
+        let controls = Controls { throttle, switches, ..Controls::default() };
+        (0..(seconds / STEP) as u32).for_each(|_| jet.step(&controls, &CLEAN, STEP));
+
+        jet
+    }
+
+    #[test]
+    fn slows_down_and_leans_with_an_engine_shut() {
+        let whole = switched(Switches::default(), 1.0, 20.0);
+        let one = switched(Switches::LEFT_ENGINE_OFF, 1.0, 20.0);
+        let none = switched(Switches::MASTER_OFF, 1.0, 20.0);
+        let speed = |jet: &Jet| jet.velocity.length();
+
+        assert!(speed(&one) < speed(&whole) - 10.0, "{} {}", speed(&one), speed(&whole));
+        assert!(speed(&none) < speed(&one) - 20.0, "{} {}", speed(&none), speed(&one));
+        assert!(one.fuel_kilograms > whole.fuel_kilograms && none.fuel_kilograms > one.fuel_kilograms);
+        assert!(one.surfaces.yaw.abs() > whole.surfaces.yaw.abs(), "it has to be held straight");
+
+        let other = switched(Switches::RIGHT_ENGINE_OFF, 1.0, 20.0);
+        let nose = |jet: &Jet| jet.nose().x;
+        assert!(nose(&one) * nose(&other) < 0.0, "each to its own side: {} {}", nose(&one), nose(&other));
+    }
+
+    #[test]
+    fn has_no_reheat_on_its_simple_computer() {
+        assert!(switched(Switches::default(), 1.1, 6.0).is_in_reheat());
+        assert!(!switched(Switches::SECONDARY_CONTROL, 1.1, 6.0).is_in_reheat());
+        assert!(!switched(Switches::BOOST_OFF, 1.1, 6.0).is_in_reheat());
+    }
+
+    #[test]
+    fn its_gear_holds_it_back() {
+        let [clean, wheels] =
+            [Switches::default(), Switches::GEAR_DOWN].map(|switches| switched(switches, 0.8, 20.0));
+
+        assert!(wheels.velocity.length() < clean.velocity.length() - 25.0);
+    }
+
+    #[test]
+    fn answers_later_without_current() {
+        let dark =
+            Switches::LEFT_GENERATOR_OFF.with(Switches::RIGHT_GENERATOR_OFF).with(Switches::BATTERY_OFF);
+        let rolled = |switches: Switches| {
+            let mut jet = level(5_000.0, 230.0);
+            let controls = Controls { roll: 1.0, throttle: 0.8, switches, ..Controls::default() };
+            (0..15).for_each(|_| jet.step(&controls, &CLEAN, STEP));
+
+            jet.roll_rate
+        };
+
+        assert!(rolled(dark) < rolled(Switches::default()) * 0.8);
+    }
+
     #[test]
     fn is_carried_along_by_a_wind_from_the_side() {
         let mut jet = level(3000.0, 230.0);
-        let breeze = Breeze { wind: Vec3::X * 20.0, rolls: 0.0 };
+        let breeze = Breeze { wind: Vec3::X * 20.0, ..Breeze::default() };
         jet.velocity += breeze.wind;
 
         for _ in 0..60 * 30 {

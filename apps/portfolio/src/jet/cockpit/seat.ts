@@ -1,4 +1,5 @@
 import type { StoreKind } from "../hardpoints";
+import type { JetSystems } from "./jetSwitches";
 import type { Emitter, Sighting, Track } from "../sensors";
 
 /** How the jet flies, as its instruments read it. */
@@ -118,6 +119,17 @@ export type FlyingSeat = {
   readCautions: () => readonly FlightCaution[];
   /** How each part of the jet is */
   readCondition: () => JetCondition;
+  /** What the switches have come to */
+  readSystems: () => Readonly<JetSystems>;
+  /** Tells the jet how the switches stand, as `switchesThrown` has them */
+  throwSwitches: (thrown: number) => void;
+  /** Moves the neutral of the stick and of the pedals */
+  trim: (neutral: { roll: number; yaw: number }) => void;
+  /** Steps on a pedal for a moment, -1 for the left one */
+  pushPedal: (yaw: number) => void;
+  /** Has the autopilot keep to heading and height, or lets go */
+  holdCourse: (isHeld: boolean) => void;
+  readIsCourseHeld: () => boolean;
 };
 
 /** Nose up two degrees, as the jet stands on its gear. */

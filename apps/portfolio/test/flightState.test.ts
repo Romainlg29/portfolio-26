@@ -1,3 +1,4 @@
+import { Quaternion, Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Combat } from "../src/dogfight/combat/Combat";
 import { CombatSeat } from "../src/dogfight/seat/CombatSeat";
@@ -11,14 +12,19 @@ import { takeOff } from "../src/jet/cockpit/takeOff";
 import { isOn } from "../src/jet/cockpit/useCockpit";
 import { inFuelKilograms } from "../src/jet/fuel";
 
-const own = { fuelKilograms: 2994 };
+const own = {
+  fuelKilograms: 2994,
+  attitude: new Quaternion(),
+  velocity: new Vector3(),
+  position: new Vector3(),
+};
 const you = { secondsOutside: 0 };
 const controls = { isLimiterOff: false };
 
 const combat = {
   own,
   view: { you },
-  input: { controls },
+  input: { controls, trim: {} },
   act: () => {
     controls.isLimiterOff = !controls.isLimiterOff;
   },
