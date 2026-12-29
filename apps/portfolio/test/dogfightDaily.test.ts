@@ -97,7 +97,11 @@ describe("what the menu says of it", () => {
     };
     const mine = { callsign: "Cobalt Tempest 35", seconds: 50 };
 
-    expect(read(null)?.hero).toEqual({ picture: "won", text: "0:50.0" });
+    expect(read(null)?.hero).toEqual({
+      picture: "won",
+      text: "0:50.0",
+      isBad: false,
+    });
     expect(read(null)?.lines).toEqual([
       "Your best of the day. 1 day in a row.",
     ]);

@@ -107,7 +107,7 @@ export const readLessonDebrief = (
     title: `School: ${lessonOf(result.lesson).name}`,
     hero: isAssisted
       ? { picture: "school", text: "That is how" }
-      : { picture: PICTURES[stars]!, text: PRAISES[stars]! },
+      : { picture: PICTURES[stars]!, text: PRAISES[stars]!, isBad: !isPassed },
     alert: null,
     lines: [
       ...(promotion

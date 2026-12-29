@@ -830,6 +830,9 @@ README has the protocol.
   the end. `ReplayCamera` is behind whoever shoots and then beside the other.
   Whoever asked for less motion stays in the seat. It is shown once, and can be
   skipped. Then the pilot is back in the seat, with the debrief on the screen.
+- The debrief of a fight between two has what it came to (`Combat.tally`): hits, missiles,
+  and the rating or the time flown. A small screen shows the first three, and a headset none. What went badly
+  is titled in red (`BoardHero.isBad`).
 - The menu is on the cockpit's wide screen and nowhere else. `readBoard` writes it
   as a `Board` (`deck/board.ts`): words, keys and the names of pictures, and nothing
   drawn. `boardLayout.ts` finds each its place, and `pages/pictures` draws the cards. On the dogfight's own page, in a pause and

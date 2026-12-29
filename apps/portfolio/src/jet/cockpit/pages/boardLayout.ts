@@ -19,6 +19,8 @@ export type BoardLayout = {
   keys: readonly PlacedKey[];
   lines: readonly (PlacedText & { isAlert: boolean })[];
   labels: readonly PlacedText[];
+  /** The numbers of the hero */
+  figures: readonly PlacedEntry[];
   entries: readonly PlacedEntry[];
   /** Where the best pilots stand, if they are shown */
   pilots: Box | null;
@@ -41,6 +43,7 @@ const TAB_HEIGHT = 22;
 const LONE_TAB_SHARE = 4;
 const BACK_WIDTH = { wide: 84, compact: 50 } as const;
 const HERO_HEIGHT = 40;
+const FIGURE_HEIGHT = 38;
 const TALLEST_CARD = 180;
 /** Between groups side by side */
 const ASIDE_GAP = 16;
@@ -217,6 +220,21 @@ const placeEntries = (
   }));
 };
 
+/** Side by side, each with as much of the row. */
+const placeFigures = (
+  { hero }: Board,
+  { x, y, width }: Box,
+): readonly PlacedEntry[] =>
+  (hero?.figures ?? []).map((entry, index, { length }) => ({
+    entry,
+    box: {
+      x: x + (index * width) / length,
+      y,
+      width: width / length,
+      height: FIGURE_HEIGHT,
+    },
+  }));
+
 /** The top row: what leads back, what is asked, and how far one is. */
 const layOutHead = (
   { title, back, progress, isCompact, isSideways }: Board,
@@ -296,8 +314,9 @@ const layOut = (board: Board, room: Room): BoardLayout => {
   const lines = layOutLines(board, rest);
   const under =
     rest.y + lines.length * LINE_HEIGHT + (lines.length > 0 ? LINES_GAP : 0);
+  const figures = placeFigures(board, { ...rest, y: under });
   const placed = placeEntries(board, { ...rest, y: under });
-  const last = placed.reduce(
+  const last = [...figures, ...placed].reduce(
     (most, { box }) => Math.max(most, box.y + box.height + GAP),
     under,
   );
@@ -321,6 +340,7 @@ const layOut = (board: Board, room: Room): BoardLayout => {
     ],
     labels: groups.labels,
     lines,
+    figures,
     entries: placed,
     pilots: board.pilots.length > 0 ? rest : null,
   };
@@ -353,7 +373,7 @@ export const layOutBoard = (board: Board, room: Room): BoardLayout => {
     width: room.width / scale,
     height: room.height / scale,
   });
-  const { title, steps, hero, keys, lines, labels, entries, pilots } = placed;
+  const { title, steps, hero, keys, lines, labels, pilots } = placed;
 
   return {
     title: place(title),
@@ -365,7 +385,8 @@ export const layOutBoard = (board: Board, room: Room): BoardLayout => {
     keys: keys.map((key) => placeBox(key)),
     lines: lines.map((line) => place(line)),
     labels: labels.map((label) => place(label)),
-    entries: entries.map((entry) => placeBox(entry)),
+    figures: placed.figures.map((figure) => placeBox(figure)),
+    entries: placed.entries.map((entry) => placeBox(entry)),
     pilots: pilots && placeBox({ box: pilots }).box,
   };
 };

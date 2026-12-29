@@ -17,6 +17,7 @@ import type {
   Sky,
   View,
 } from "../net/messages";
+import { FightTally } from "../stats/FightTally";
 import { HeadLook } from "./HeadLook";
 import { GunAid } from "./GunAid";
 import { isFireHeld } from "./isFireHeld";
@@ -109,6 +110,8 @@ export class Combat {
   /** What hangs there by the last word, or null before the first */
   protected _stores: string | null = null;
   protected _fight: number | null = null;
+  /** What the fight has come to for the visitor so far */
+  readonly tally = new FightTally();
   protected readonly _choice = new TargetChoice();
   /** Helps to aim the gun while its trigger is held */
   readonly gunAid = new GunAid();
@@ -194,6 +197,7 @@ export class Combat {
     this.launchReach.reset();
     this._present();
     if (!isResumed) {
+      this.tally.clear();
       this.head.reset();
       this.input.release();
     }
@@ -249,6 +253,7 @@ export class Combat {
   tell(events: readonly FightEvent[]): void {
     for (const event of events) {
       if (event.type === "targetDowned") this.downed += 1;
+      this.tally.take(event, this.side);
       this.missileWatch.hear(event);
       for (const listener of this._listeners) listener(event, this);
     }

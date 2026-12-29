@@ -142,6 +142,7 @@ export const readDayDebrief = (
     hero: {
       picture,
       text: isPassed ? formatSeconds(seconds) : "Not this time",
+      isBad: !isPassed,
     },
     lines: isPassed
       ? [describeFlight(flown), ...describeStanding(flown)]

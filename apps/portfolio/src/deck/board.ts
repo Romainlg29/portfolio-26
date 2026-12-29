@@ -150,7 +150,14 @@ export type BoardPilot = {
 };
 
 /** What a page is about, large: a picture, and a word or a code beside it. */
-export type BoardHero = { picture: PictureName; text: string };
+export type BoardHero = {
+  picture: PictureName;
+  text: string;
+  /** Written in red: it went badly */
+  isBad?: boolean;
+  /** What it came to: a few numbers in a row, each large over its name */
+  figures?: readonly BoardEntry[];
+};
 
 /** Which step of how many a choice is at, from 1. */
 export type BoardProgress = { at: number; count: number };

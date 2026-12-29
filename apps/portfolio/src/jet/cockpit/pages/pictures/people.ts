@@ -1,5 +1,5 @@
 import type { Painter } from "@/consoles";
-import { area, brackets, jet, line } from "./marks";
+import { area, jet, line, type Place, traceJet } from "./marks";
 
 type Draw = (painter: Painter) => void;
 
@@ -148,15 +148,59 @@ export const drawn: Draw = (painter) => {
   jet(painter, { x: 30, y: 0, length: 56, degrees: 0, shade: "threat" });
 };
 
-/** The pilot's own jet, only an outline now, in the other's sights. */
-export const lost: Draw = (painter) => {
-  jet(painter, {
-    x: 0,
-    y: 0,
-    length: 60,
-    degrees: 150,
-    shade: "body",
-    isHollow: true,
+/** Where the jet that is lost breaks, from over its nose to under its tail. */
+const BREAK: readonly (readonly [number, number])[] = [
+  [16, -50],
+  [12, -16],
+  [16, -7],
+  [6, 3],
+  [14, 13],
+  [5, 24],
+  [10, 50],
+];
+const FAR = 90;
+const LOST_JET = { x: 0, y: 0, length: 82, degrees: 0 } as const;
+
+type Half = Place & { degrees: number; side: -1 | 1 };
+
+/** All of the jet at one side of the break, with the break itself in red. */
+const half = (painter: Painter, { x, y, degrees, side }: Half): void => {
+  const { context } = painter;
+
+  context.save();
+  context.translate(x, y);
+  context.rotate((degrees * Math.PI) / 180);
+  context.beginPath();
+  context.moveTo(side * FAR, -FAR);
+  for (const [across, along] of BREAK) context.lineTo(across, along);
+  context.lineTo(side * FAR, FAR);
+  context.closePath();
+  context.clip();
+  jet(painter, { ...LOST_JET, shade: "body", isHollow: true });
+  context.beginPath();
+  traceJet(context, LOST_JET);
+  context.clip();
+  line(painter, { shade: "threat", thickness: 5 }, (path) => {
+    for (const [across, along] of BREAK) path.lineTo(across, along);
   });
-  brackets(painter, { x: 0, y: 0 }, 38, "threat");
+  context.restore();
+};
+
+/** Small pieces that fly off between the halves. */
+const SHARDS: readonly (readonly number[])[] = [
+  [17, -31, 22, -34, 21, -27],
+  [27, -21, 33, -20, 28, -15],
+];
+
+/** The pilot's own jet, broken in two. */
+export const lost: Draw = (painter) => {
+  half(painter, { x: -9, y: 0, degrees: -7, side: -1 });
+  half(painter, { x: 8, y: 3, degrees: 16, side: 1 });
+  for (const points of SHARDS) {
+    area(painter, "threat", (path) => {
+      for (let i = 0; i < points.length; i += 2) {
+        path.lineTo(points[i]!, points[i + 1]!);
+      }
+    });
+  }
 };

@@ -54,7 +54,7 @@ export const BoardKeys: FC<{ board: Board; onPress: Press }> = ({
       {alert !== null && <p role="alert">{alert}</p>}
       <p role="status">{lines.join(" ")}</p>
       <ul>
-        {entries.map(({ name, value }) => (
+        {[...(hero?.figures ?? []), ...entries].map(({ name, value }) => (
           <li key={name}>
             {name}: {value}
           </li>
