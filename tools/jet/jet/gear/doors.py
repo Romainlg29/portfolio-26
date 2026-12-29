@@ -11,7 +11,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 from .. import openings, rig
-from . import kit, links, panels, parts
+from . import bay_fittings, kit, links, panels, parts
 from .liner import PRIMER, skin_z
 
 # name: limits, rest, group
@@ -169,18 +169,21 @@ def _structure(name, leaf, level):
         made.append(leaf.rail([(leaf.x(share, y), y) for share in shares], width, height * 0.92))
     if not leaf.panel:
         made.append(leaf.pan((hinge_share, (hinge_share + free_share) / 2, free_share), ys))
-    if not level.fine:
+    if not level.fair:
         return made
     for low, high in pairwise(ys):
         # A shallow bead stiffens each bay between the ribs
         middle = (low + high) / 2
         made.append(leaf.rail([(leaf.x(share, middle), middle) for share in (0.30, 0.66)], 0.016, 0.0095))
+    if name == "Bay":
+        made += bay_fittings.door(leaf, level, ys, ARM_STATIONS)
+        made += [_hinge_arm(leaf, y, level) for y in ARM_STATIONS]
+    if not level.fine:
+        return made + _latches(leaf, ys, height, level)
     for share in (hinge_share, free_share):
         points = [(leaf.x(share, y), y) for y in np.arange(front - 0.02, aft, -0.21)]
         heads = [leaf.back(x, y) + leaf.normal(x, y) * height for x, y in points]
         made.append(kit.dome(heads, [leaf.normal(x, y) for x, y in points], 0.0036, PRIMER))
-    if name == "Bay":
-        made += [_hinge_arm(leaf, y) for y in ARM_STATIONS]
     made += _knuckles(name, leaf, ys) + _latches(leaf, ys, height, level)
     return made
 
@@ -198,7 +201,7 @@ def _knuckles(name, leaf, ys):
     return made
 
 
-def _hinge_arm(leaf, y):
+def _hinge_arm(leaf, y, level):
     """A plate on edge from the hinge out over the door: what carries it."""
     x = leaf.hinge_x(y)
     inward = np.sign(leaf.free_x - x)
@@ -208,19 +211,21 @@ def _hinge_arm(leaf, y):
     across *= inward * np.sign(across[0])
     turn = np.identity(4)
     turn[:3, 0], turn[:3, 1], turn[:3, 2], turn[:3, 3] = across, normal, (0, 1, 0), foot - across * 0.14
-    holes = [kit.circle(radius, 7, (out, up)) for out, up, radius in ARM_HOLES]
+    holes = [kit.circle(radius, 7, (out, up)) for out, up, radius in ARM_HOLES] if level.fine else []
     return kit.prism(ARM_OUTLINE, ARM_THICKNESS, PRIMER, holes, bevel=0).at(turn).tinted(ARM_TONE)
 
 
 def _latches(leaf, ys, height, level):
     """Rollers near the free edge for the latches to pull on."""
+    # A finish of their own would be a draw call for each door
+    finish = "Metal_Chrome" if level.fine else PRIMER
     made = []
     for y in ys[1:-1][:: max(len(ys) // 3, 1)]:
         x = leaf.x(0.90, y)
         normal = leaf.normal(x, y)
         at = leaf.back(x, y) + normal * (height + 0.008)
         made.append(kit.box((0.018, 0.034, height + 0.016), "Metal_Steel", 0).at(kit.along(leaf.back(x, y) + normal * (height + 0.014) / 2, normal, (1, 0, 0))))
-        made.append(kit.lathe([(-0.022, 0), (-0.022, 0.006), (0.022, 0.006), (0.022, 0)], "Metal_Chrome", 6).at(kit.along(at, (0, 1, 0))))
+        made.append(kit.lathe([(-0.022, 0), (-0.022, 0.006), (0.022, 0.006), (0.022, 0)], finish, 6).at(kit.along(at, (0, 1, 0))))
     return made
 
 

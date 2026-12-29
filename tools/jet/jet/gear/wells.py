@@ -3,7 +3,7 @@
 import numpy as np
 
 from .. import openings
-from . import kit, liner, main_layout, nose, parts
+from . import bay_fittings, kit, liner, main_layout, nose, parts
 from .liner import FRAME, Well, skin_z
 
 NOSE = openings.NOSE_WELL
@@ -86,14 +86,17 @@ def _nose_equipment(well, level):
             points = [(side * (_nose_half(y) - inset), y, roof - drop) for y in (6.50, 5.9, 5.2, 4.42)]
             line = parts.pipe if index else parts.loom
             well.add(line(points, 0.0052 if index else 0.009, level))
-    if not level.fine:
-        return
+    # On its walls, between the frames
+    well.add(*bay_fittings.well(level, [
+        ((side * (_nose_half(y) - 0.0012), y, roof - 0.235), (-side, 0, 0))
+        for side, y in ((-1, 5.99), (1, 5.73), (-1, 4.95), (1, 4.95))
+    ]))
 
     def from_run(random_):
         side, y = random_.choice((-1, 1)), random_.uniform(4.65, 6.05)
         return (side * (_nose_half(y) - 0.045), y, roof - 0.14), (0, 0, -1)
 
-    for _ in range(8):
+    for _ in range(8 if level.fine else 3):
         start = from_run(random)
         side = np.sign(start[0][0])
         y = float(np.clip(start[0][1] + random.uniform(-0.3, 0.3), 4.62, 5.95))
@@ -213,6 +216,9 @@ def _main_equipment(well, level):
     well.add(liner.bottle((1.53, AFT_Y + 0.085, -0.17), (0, 0, 1), 0.26, 0.050, level, foot=(0, -1, 0)))
     well.add(liner.crate((1.36, AFT_Y + 0.05, -0.50), (0.24, 0.17, 0.070), (0, 1, 0), level, (1, 0, 0), plugs=2))
     _main_runs(well, level)
+    well.add(*bay_fittings.well(level, [
+        ((INNER_X + 0.0012, y, -0.52 if y > -1.3 else -0.36), (1, 0, 0)) for y in (-0.82, -1.70, -2.56)
+    ]))
     if level.fine:
         _main_branches(well, level, random)
 
@@ -232,7 +238,7 @@ def _main_runs(well, level):
         plan = ((1.35, -0.2), (1.35, -0.75), (1.36, -1.25), (1.70, -1.48), (1.70, -2.1), (1.70, -3.0))
         path = [(x + 0.025 * index, y, roof - 0.034 + 0.004 * (k % 2)) for k, (x, y) in enumerate(plan)]
         well.add(parts.loom(path, 0.0095 - 0.002 * index, level))
-    if level.fine:
+    if level.fair:
         for index, z in enumerate((-0.10, -0.125, -0.155)):
             x = INNER_X + 0.040
             points = [(x, -1.20 - index * 0.03, roof - 0.05), (x, -1.20 - index * 0.03, z), (x, -2.20, z), (x, -2.24, z - 0.05), (x, -3.0, z - 0.05)]

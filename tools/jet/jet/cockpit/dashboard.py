@@ -291,7 +291,7 @@ def shield_z(x, y):
     return ledge + np.maximum(_crown(y) - ledge, 0) * (1 - fall)
 
 
-def _shield_front(x, detail):
+def front_y(x, detail):
     """The station of the shield's aft edge, just under the hood's back."""
     tucked = layout.SCREEN_RADIUS + detail.pick(0.051, 0.047, 0.030)
     return layout.EYE[1] + np.sqrt(tucked**2 - np.asarray(x) ** 2)
@@ -316,7 +316,7 @@ def _shoulders(part, detail):
     wide = float(layout.clear_half_width(4.30)) + 0.001
     # Closer together towards the wall, where it falls away
     x = 0.372 + (wide - 0.372) * np.linspace(0, 1, detail.pick(13, 6, 2)) ** 0.65
-    y = _shield_front(x, detail)
+    y = front_y(x, detail)
     top = shield_z(x, y) - detail.pick(0, 0.002, 0.009)
     roll = SHOULDER_ROLL if detail.is_hero else SHOULDER_ROLL[[0, 2, 5]]
     edge = np.stack([np.column_stack([x, y - aft, top - down]) for aft, down in roll])
@@ -339,7 +339,7 @@ def _glare_shield(part, detail):
     share = np.sin(np.linspace(-np.pi / 2, np.pi / 2, detail.pick(29, 17, 9)))
     start_wide = float(layout.clear_half_width(4.37)) + 0.001
     x0 = share * start_wide
-    y0 = _shield_front(x0, detail)
+    y0 = front_y(x0, detail)
     t = np.linspace(0, 1, detail.pick(16, 11, 5))[:, None] ** 1.3
     y = y0 + (5.935 - y0) * t
     x = share * np.maximum(layout.clear_half_width(y) + 0.001, 0.002)
@@ -351,13 +351,14 @@ def _glare_shield(part, detail):
         return
     # Hot-air slots that keep the windscreen clear
     for side in (-1, 1):
-        for index in range(detail.pick(16, 0, 0)):
-            y = 4.90 + index * 0.034
+        count = detail.pick(16, 8, 0)
+        for index in range(count):
+            y = 4.90 + index * 0.544 / count
             x = side * (float(layout.clear_half_width(y)) * 0.80)
             z = float(shield_z(x, y))
             slope = float(shield_z(x + 0.004, y) - shield_z(x - 0.004, y)) / 0.008
             fall = float(shield_z(x, y + 0.01) - shield_z(x, y - 0.01)) / 0.02
-            slot = box((0.012, 0.024, 0.0045))
+            slot = box((0.012, detail.pick(0.024, 0.046, 0), 0.0045))
             part.add(slot.at(basis((x, y, z - 0.0014), (1, 0, slope), (0, 1, fall))), "Panel_Black")
     # Two seams where the covering's pieces meet
     for side in (-1, 1):

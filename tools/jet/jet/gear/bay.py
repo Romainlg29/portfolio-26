@@ -3,7 +3,7 @@
 import numpy as np
 
 from .. import openings, rig
-from . import bay_walls, kit, liner, parts
+from . import bay_fittings, bay_walls, kit, liner, parts
 from .liner import FRAME, Well, skin_z
 
 BAY = openings.WEAPON_BAY
@@ -49,7 +49,7 @@ def _lining(level):
         # Deep under the roof, shallow down the walls beside the stores
         line = [(HALF_WIDTH, roof), (-HALF_WIDTH, roof)]
         well.add(liner.frame(line, 0.042, level, 0.026, 0.085, FRAME).at(liner.across(y)))
-        for side in (-1, 1) if level.fine else ():
+        for side in (-1, 1) if level.fair else ():
             wall = [(side * HALF_WIDTH, foot), (side * HALF_WIDTH, roof)][:: side]
             well.add(liner.frame(wall, 0.016, level, 0.026, 0, FRAME).at(liner.across(y)))
             well.add(liner.rivet_line((side * HALF_WIDTH, y + 0.018, foot), (side * HALF_WIDTH, y + 0.018, roof - 0.04), (-side, 0, 0), level, 0.09))
@@ -63,6 +63,7 @@ def _lining(level):
         _ends(well, level)
         _equipment(well, level)
         well.add(*bay_walls.boxes(level))
+        well.add(*bay_fittings.walls(level), *bay_fittings.lamps(level))
     return well.mesh()
 
 
@@ -79,11 +80,11 @@ def _ends(well, level):
 
 def _equipment(well, level):
     roof = well.roof_z
-    for x, y, length in ((0.30, 0.62, 0.24), (-0.30, 0.55, 0.20), (0.0, 0.52, 0.26), (0.30, -2.42, 0.20), (0.0, 3.36, 0.22)):
+    for x, y, length in ((0.30, 0.62, 0.24), (-0.30, 0.52, 0.20), (0.0, 0.52, 0.26), (0.30, -2.19, 0.20), (0.0, 3.36, 0.22)):
         well.add(liner.crate((x, y, roof - 0.045), (length, 0.15, 0.075), (0, 0, -1), level, plugs=3))
     for side in (-1, 1):
         well.add(liner.manifold((side * 0.30, 0.28, roof - 0.045), (0.18, 0.09, 0.05), (0, 0, -1), level))
-        well.add(liner.bottle((side * 0.30, 3.30, roof - 0.075), (0, 1, 0), 0.30, 0.045, level, foot=(0, 0, 1)))
+        well.add(liner.bottle((side * 0.30, 3.45, roof - 0.075), (0, 1, 0), 0.30, 0.045, level, foot=(0, 0, 1)))
 
 
 def _piping(level):
@@ -102,7 +103,7 @@ def _piping(level):
         if level.fine:
             for y in np.linspace(FRONT_Y - 0.4, AFT_Y + 0.4, 12):
                 made.append(kit.box((0.056, 0.012, 0.045), "Metal_Dark", 0).moved(side * (HALF_WIDTH - 0.045), y, roof - 0.072))
-    if level.fine:
+    if level.fair:
         for index, (x, y, z) in HARDPOINTS.items():
             side = 1 if x > 0 else -1
             start = np.array((side * 0.235, y - 0.55, roof - 0.05))
@@ -136,6 +137,10 @@ def _launcher(drop, level):
         # Hooks for the store's lugs, and the pistons that push it away
         made.append(kit.box((0.020, 0.050, 0.030), "Metal_Steel", 0).moved(0, y, 0.0155))
         made.append(kit.lathe([(-0.002, 0), (-0.002, 0.018), (0.004, 0.018), (0.004, 0.011), (0.03, 0.011)], "Metal_Steel", 9).moved(0, y * 1.75, 0))
+    for y in (-0.18, 0.18) if not level.fine else ():
+        for side in (-1, 1):
+            brace = kit.box((0.040, 0.020, 0.008), "Metal_Steel", 0)
+            made.append(brace.at(kit.along((side * 0.044, y, 0.018), (side * 0.7, 0, 0.7), (side * 0.7, 0, -0.7))))
     if level.fine:
         for y in (-0.18, 0.18):
             for side in (-1, 1):

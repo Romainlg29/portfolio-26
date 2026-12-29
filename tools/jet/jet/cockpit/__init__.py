@@ -1,7 +1,7 @@
 """Everything inside the canopy. `build(root, detail)` makes it."""
 
 from .. import rig
-from . import bow, consoles, dashboard, grips, layout, seat, tub
+from . import bow, consoles, dashboard, furnishings, grips, layout, seat, tub
 from .detail import Detail
 from .part import Part, shade
 
@@ -17,6 +17,7 @@ def build(root, detail=0):
     tub.add_hoses(fixed, detail)
     dashboard.add(fixed, root, detail)
     consoles.add(fixed, root, detail)
+    furnishings.add(fixed, detail)
     grips.add(fixed, root, detail)
     # The seat never leaves the tub: one mesh, but where it is looked at closely
     chair = Part() if detail.is_hero else fixed

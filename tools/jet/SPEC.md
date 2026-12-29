@@ -111,7 +111,7 @@ on them.
 | level | triangles | download | where |
 | --- | --- | --- | --- |
 | 0 | up to 400,000 | 4 MB | the hangar on a desktop, the cockpit |
-| 1 | 120,000 | 1.3 MB | the hangar on a phone, a close chase |
+| 1 | 120,000 | 1.4 MB | the hangar on a phone, a close chase |
 | 2 | 34,000 | 260 kB | the opponent, a few lengths away |
 | 3 | 6,000 | 110 kB | past 500 m |
 | 4 | 600 | 15 kB | a speck, shadows |

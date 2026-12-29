@@ -47,7 +47,7 @@ export const LEVELS = [
   },
   {
     triangles: 120_000,
-    bytes: 1.3 * MEGABYTE,
+    bytes: 1.4 * MEGABYTE,
     drawCalls: 435,
     textureMegabytes: 110,
     skinPixels: 2048,

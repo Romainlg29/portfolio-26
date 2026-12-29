@@ -9,7 +9,7 @@ import math
 from mathutils import Matrix, Vector
 
 from . import layout
-from .shell import at_floor
+from .place import at_floor
 from .solid import beam, box, curve, cylinder, lathe, rod, standing_box, tube
 from .tunnel_frame import (
     FRAME_BOTTOM, PLATE_DEPTH, SPRAY_DEPTH, SPRAY_RADIUS, around, coupling, joined, stud, turned_to,

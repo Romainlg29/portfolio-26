@@ -102,7 +102,7 @@ def _ledge(part, detail):
     line = np.stack([(outer + inner) / 2 + 0.004, y, z + 0.001], 1)[2:-2]
     bead = circle(0.0065, detail.sides(10)) * (1.3, 1.0)
     _both_sides(part, sweep(line, bead), "Cockpit_Rubber")
-    if detail.is_hero:
+    if not detail.is_far:
         places = np.arange(2.82, 5.60, 0.105)
         for side in (-1, 1):
             spots = [
@@ -173,6 +173,8 @@ PAD_PROFILE = (
     (0.0240, 0.0105),
     (0.0255, 0.0125),
 )
+# As much of it as shows its seam
+PAD_NEAR_PROFILE = tuple(PAD_PROFILE[index] for index in (0, 2, 3, 5, 6))
 PAD_CORNER = 0.026
 
 
@@ -188,7 +190,7 @@ def _wall_pad(start, end, detail):
     # Counter-clockwise with y across and z up, which faces out of the aircraft
     outline = np.vstack([np.stack([y, low], 1), np.stack([y, high], 1)[::-1]])
     rings = []
-    for distance, lift in PAD_PROFILE if detail.is_hero else PAD_PROFILE[:4:2]:
+    for distance, lift in PAD_PROFILE if detail.is_hero else PAD_NEAR_PROFILE:
         along, height = inset(outline, distance).T
         rings.append(np.stack([_wall_x(along) + 0.001 - lift, along, height], 1))
     pad = grid(np.stack(rings), closed=True)

@@ -5,8 +5,9 @@ import math
 import numpy
 from mathutils import Matrix, Vector
 
-from . import layout, materials, rig
+from . import layout, materials, rig, services
 from .layout import BACK_Y, CENTER_X, DOORS_Y, EAST_X, EAVES_HEIGHT, FLOOR_Z, RIDGE_HEIGHT, WEST_X
+from .place import at_floor
 from .solid import Solid, beam, box, rod, standing_box
 
 RIB_PITCH_METERS = 1.1
@@ -20,11 +21,6 @@ FRAME_DENSITY = 0.22
 # The floor's lightmap spends most of itself on what the visitor stands near
 FLOOR_BREAKS_X = ((WEST_X, 0.0), (-12.0, 0.07), (8.0, 0.92), (EAST_X, 1.0))
 FLOOR_BREAKS_Y = ((DOORS_Y, 0.0), (-11.0, 0.06), (25.0, 0.96), (BACK_Y, 1.0))
-
-
-def at_floor(x, y, turn_degrees=0.0):
-    """A frame on the hangar's floor."""
-    return Matrix.Translation((x, y, FLOOR_Z)) @ Matrix.Rotation(math.radians(turn_degrees), 4, "Z")
 
 
 def floor(root, made):
@@ -84,7 +80,8 @@ def _walls(builder):
     _wall(builder, CENTER_X + opening, DOORS_Y, 180, 2 * opening, header, layout.DOOR_HEIGHT)
 
 
-def _truss_places():
+def truss_places():
+    """How far along the room each truss stands on its two columns."""
     count = int((BACK_Y - DOORS_Y - 2) // TRUSS_PITCH_METERS)
     return [DOORS_Y + 2.6 + i * TRUSS_PITCH_METERS for i in range(count + 1)]
 
@@ -124,7 +121,7 @@ def _roof(builder):
             [(0, 1, 2, 3)],
         )
         builder.add(sheet, "wall", ROOF_DENSITY, flat=2)
-    for y in _truss_places():
+    for y in truss_places():
         builder.add(_truss(y), "structure", FRAME_DENSITY, flat=1)
         for x in (WEST_X + 0.28, EAST_X - 0.28):
             column = standing_box((0.34, 0.30, EAVES_HEIGHT)).moved(at_floor(x, y))
@@ -149,8 +146,8 @@ def _crane(builder, y=-8.0, height=10.4):
         builder.add(girder, "structure", FRAME_DENSITY)
     trolley_x = 13.0
     builder.add(box((1.5, 1.9, 0.5), 0.05).at(trolley_x, y, level + 0.72), "steel_dark", 0.3)
-    builder.add(rod((trolley_x, y, level + 0.5), (trolley_x, y, level - 2.6), 0.03, 6), "steel_dark", 0.2)
     builder.add(box((0.34, 0.22, 0.52), 0.05).at(trolley_x, y, level - 2.8), "yellow", 0.4)
+    services.hook(builder, trolley_x, y, level - 3.04)
 
 
 def strip_places():
