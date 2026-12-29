@@ -14,6 +14,9 @@ import { DRY_SHARE, shareOfThrottle } from "../input/throttleTrack";
 import { keepTouch } from "./keepTouch";
 import { useTouchKeys } from "./useTouchKeys";
 
+/** Under this the figure is not on the lit part. */
+const LOW_SHARE = 0.2;
+
 /**
  * The throttle at the edge. It goes on from where it was, wherever the thumb
  * comes down on it, and stays where it is left.
@@ -56,13 +59,14 @@ export const TouchLever: FC<{ dogfight: Dogfight }> = ({
     [percent],
   );
   const isReheat = percent > 100;
+  const isLow = shareOfThrottle(percent / 100) < LOW_SHARE;
 
   return (
     <div
       ref={keepTouch}
       className="touch-lever"
       style={style}
-      data-reheat={isReheat || undefined}
+      data-low={isLow || undefined}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}

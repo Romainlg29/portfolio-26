@@ -1203,11 +1203,14 @@ views, radar, the other missile, the angle limiter, vibration, fullscreen and th
 menu (`MoreDrawer`), each a round with its picture and its name under it, white while
 it is on.
 
-- The gun and the missile are the largest and lie where the right thumb rests, the
-  others round them. No key ever moves or is taken away under a thumb. A key has a
-  picture and what is left (`TouchPicture`), its name is for readers. It is white
-  when it is on or ready, fills up while a lock is won, and is dim when it can do
-  nothing now (`readTouchKeys`).
+- The gun and the missile are the largest and lie where the right thumb rests. Over them
+  one row of glass has what defends and aims (`.touch-row`): chaff, flares, the lock and
+  looking at the other jet. What comes and goes is over the row. No key ever moves or is
+  taken away under a thumb. A key has a picture and what is left (`TouchPicture`), its name
+  is for readers. It is white when it is on or ready, fills up while a lock is won, and is
+  dim when it can do nothing now (`readTouchKeys`).
+- The throttle fills from below as the volume of a phone does, orange in reheat. It ends
+  under the height, which is read at the middle of the screen.
 - A key acts as the finger comes down, once. A finger that lands between two keys
   has the nearest (`nearestKey`), and not the picture behind. The thumb on the gun
   can slide to look round while it fires. A thumb that only rests on the stick is
