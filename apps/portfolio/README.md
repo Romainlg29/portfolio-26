@@ -1207,6 +1207,7 @@ says that it has accounts.
   nginx lets no page show it in a frame.
 - **What could take the account away** is asked for once more with a passkey (`surely` in `deeds.ts`),
   if the server says `unconfirmed`.
+- **A headset** shows a code there, which its owner types on a phone or computer (`link.ts`).
 - **Who asks** (`net/caller.ts`) is the account, by a cookie that no script reads, or else the pilot of
   the browser, by its token. Never both.
 - **Settings** (`SettingsSync`): a part that was changed in this browser since it last met the account

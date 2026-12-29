@@ -57,6 +57,7 @@ type Exports = {
   file: () => number;
   make_file: (bytes: number) => number;
   learn: () => number;
+  learn_guns: () => number;
   open_recording: () => number;
   show_frame: (frame: number, side: number) => number;
 };
@@ -437,11 +438,23 @@ export class Rules {
    * cannot fly: that bot then flies as an ace does.
    */
   learn(model: Uint8Array): boolean {
-    const at = this._exports.make_file(model.length);
-
-    new Uint8Array(this._exports.memory.buffer, at, model.length).set(model);
+    this._putFile(model);
 
     return this._exports.learn() !== 0;
+  }
+
+  /** As `learn`, for what it flies by where there are only guns. */
+  learnGuns(model: Uint8Array): boolean {
+    this._putFile(model);
+
+    return this._exports.learn_guns() !== 0;
+  }
+
+  /** Puts a file where the rules read it. */
+  private _putFile(file: Uint8Array): void {
+    const at = this._exports.make_file(file.length);
+
+    new Uint8Array(this._exports.memory.buffer, at, file.length).set(file);
   }
 
   /** Opens a recording, for `showFrame`. Returns how many frames it has. */
