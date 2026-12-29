@@ -136,65 +136,19 @@
   left: max(12px, env(safe-area-inset-left));
 }
 
-/* Round, as it says where it leads by its arrow alone */
-.back.lg-button {
-  width: 48px;
-  padding: 0 3px 0 0;
-}
-
 .corner {
   right: max(12px, env(safe-area-inset-right));
   display: flex;
-  padding: 2px;
-  border-radius: 24px;
-}
-
-.corner-key {
-  display: flex;
   gap: 8px;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 11px;
-  border: 0;
-  border-radius: 999px;
-  color: var(--bright);
-  background: none;
-  font: inherit;
-  font-size: 16px;
-  white-space: nowrap;
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  transition:
-    scale 260ms var(--glass-ease),
-    background-color 160ms;
-}
-
-.corner-key:has(span) {
-  padding-right: 16px;
-}
-
-.corner-key:active {
-  scale: 0.94;
-}
-
-@media (hover: hover) {
-  .corner-key:hover {
-    background: var(--glass-hover);
-  }
-}
-
-.corner-key:focus-visible {
-  outline-offset: -3px;
 }
 
 .corner-note {
   max-width: 40vw;
   margin: 0;
   padding: 10px 14px;
-  color: var(--body);
+  border-radius: 18px;
+  color: var(--bright);
+  background: var(--glass-solid);
   font-size: 14px;
 }
 

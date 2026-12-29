@@ -1,5 +1,9 @@
+import { Button } from "glisse";
 import { type FC, useCallback } from "react";
+import { Icon } from "@/shell/Icon";
 import { useHeadset } from "./useHeadset";
+
+const HEADSET_ICON = <Icon name="headset" />;
 
 /** On a headset only: puts its wearer in the hangar. */
 export const EnterVrKey: FC = () => {
@@ -17,14 +21,20 @@ export const EnterVrKey: FC = () => {
         </p>
       )}
       {isPreparing && (
-        <button type="button" className="corner-key" disabled>
-          Getting VR ready…
-        </button>
+        <Button
+          icon={HEADSET_ICON}
+          loading
+          title="Getting VR ready"
+          aria-label="Getting VR ready"
+        />
       )}
       {enter && !isOpen && (
-        <button type="button" className="corner-key" onClick={press}>
-          Enter VR
-        </button>
+        <Button
+          icon={HEADSET_ICON}
+          title="Enter VR"
+          aria-label="Enter VR"
+          onClick={press}
+        />
       )}
     </>
   );

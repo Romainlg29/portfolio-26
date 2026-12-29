@@ -614,6 +614,9 @@ of it.
 - It is set as Apple's own is over a dark picture (`glass.css`): nearly clear, a fine
   bright rim, what is behind bent far in, and words in the device's typeface. Over text
   it is darker and frosted, for its words to be read.
+- What is at the top of the hangar is a round of glass each, with a picture and no word
+  (`shell/Icon.tsx`: solid shapes, most of them Phosphor's). A name is read aloud and
+  shown under a pointer. Only the dogfight's has words, while an opponent is waited for.
 - What is chosen from a list is on a sheet from the bottom (`shell/Picker.tsx`): what a
   hardpoint carries, and what a replay shows. It is a modal `<dialog>`, dragged down,
   or shut by Escape, its button or a press beside it. The keys pressed in flight are not
@@ -1176,7 +1179,8 @@ On a screen that is touched there are a stick, a lever and keys for the gun,
 missile, lock, chaff, flares and looking at the other jet, one to watch a missile
 while one is in the air, and one for the next target where there are several. All else is behind the key with three dots: the helmet's
 views, radar, the other missile, the angle limiter, vibration, fullscreen and the
-menu (`MoreDrawer`).
+menu (`MoreDrawer`), each a round with its picture and its name under it, white while
+it is on.
 
 - The gun and the missile are the largest and lie where the right thumb rests, the
   others round them. No key ever moves or is taken away under a thumb. A key has a

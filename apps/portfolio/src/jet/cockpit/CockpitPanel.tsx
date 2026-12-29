@@ -148,10 +148,7 @@ export const CockpitPanel: FC = () => {
       </div>
       <ControlLabel />
       <p className="cockpit-hint">
-        Everything answers.{" "}
-        {isTouch()
-          ? "Drag to look round, tap a screen to lean in."
-          : "Drag or use the arrow keys to look round, scroll to lean in."}
+        {isTouch() ? "Drag to look, tap to use" : "Drag to look, click to use"}
       </p>
     </FlightProvider>
   );

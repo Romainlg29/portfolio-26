@@ -1,4 +1,4 @@
-import { Glass } from "glisse";
+import { Button } from "glisse";
 import { type FC, useCallback, useEffect, useState } from "react";
 import { AccessKeys } from "@/access/AccessKeys";
 import "@/access/access.css";
@@ -74,23 +74,27 @@ const Place: FC<{ route: Route }> = ({ route: { station, title } }) => {
   );
 };
 
+const TEXT_ICON = <Icon name="text" />;
+
 /** What can always be reached by hand: the text from the desk, the sound and the screen. */
 const Corner: FC<{ isAtDesk: boolean; onReadText: () => void }> = ({
   isAtDesk,
   onReadText,
 }) => (
-  <Glass interactive className="corner">
+  <div className="corner">
     {isAtDesk && (
-      <button type="button" className="corner-key" onClick={onReadText}>
-        <Icon name="text" />
-        <span>Text version</span>
-      </button>
+      <Button
+        icon={TEXT_ICON}
+        title="Text version"
+        aria-label="Text version"
+        onClick={onReadText}
+      />
     )}
     <EnterVrKey />
     <DogfightKey />
     <SoundKey />
-    <FullscreenIconKey className="corner-key" />
-  </Glass>
+    <FullscreenIconKey />
+  </div>
 );
 
 /**
