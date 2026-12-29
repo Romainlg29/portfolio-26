@@ -1,6 +1,8 @@
 import { HelmetBoot } from "../boot/HelmetBoot";
 import { ClipStudio } from "../clips/ClipStudio";
 import { isInPage } from "@/deck/protocol";
+import { useLook, wornPaint } from "@/deck/useLook";
+import { readRank, useRecords } from "@/deck/useRecords";
 import { useLoadout } from "@/jet/hardpoints";
 import type { Rules } from "../flight/Rules";
 import { Controller } from "../input/Controller";
@@ -23,12 +25,11 @@ import { Flights } from "../flights/Flights";
 import { createFlightStorage } from "../flights/FlightStorage";
 import { readToken, ServerLine } from "../net/ServerLine";
 import { TrainingLine } from "../net/TrainingLine";
-import { sendDaily } from "../net/dailyServer";
 import { lessonOfDay, readDaily } from "../school/daily";
 import { CLEAN, type DayCourse } from "../school/flownLesson";
 import { School } from "../school/School";
 import { syllabus } from "../school/syllabus";
-import { useSchool } from "../school/useSchool";
+import { sendDay } from "../school/sendDay";
 import { FlightReplay } from "../replay/FlightReplay";
 import { SeatHand } from "../seat/SeatHand";
 import { holdSeatKey, isSeatKey, pressSeatKey } from "../seat/seatKeys";
@@ -96,6 +97,7 @@ export class Dogfight {
   protected readonly _training: TrainingLine;
   protected readonly _listening = new AbortController();
   protected readonly _stopWatching: () => void;
+  protected readonly _stopDressing: readonly (() => void)[];
   protected readonly _roomClock = new RoomClock();
   protected _loadout = readLoadout();
   protected _mouseLostAt = -Infinity;
@@ -127,6 +129,9 @@ export class Dogfight {
     this._stopWatching = useDogfight.subscribe((state) => {
       if (!isFlying(state)) this.mouse.letGo();
     });
+    this._stopDressing = [useLook, useRecords].map((store) =>
+      store.subscribe(() => this._dress()),
+    );
     this._training = new TrainingLine(
       rules,
       { onMessage: (message) => this._hear(message) },
@@ -210,6 +215,7 @@ export class Dogfight {
   dispose(): void {
     this.boot.stay();
     this._stopWatching();
+    for (const stop of this._stopDressing) stop();
     this.mouse.dispose();
     this._input.dispose();
     this._server?.close();
@@ -345,37 +351,19 @@ export class Dogfight {
     });
   }
 
+  /** Tells the server how others see the visitor. An older one takes no notice. */
+  protected _dress(): void {
+    this._server?.send({
+      type: "dress",
+      paint: wornPaint(),
+      rank: readRank().id,
+    });
+  }
+
   protected _courseOf(day: number | null): DayCourse | null {
     if (day === null) return null;
 
     return { day, lesson: lessonOfDay(readDaily(this.rules.daily(day))) };
-  }
-
-  /** Has the server time the challenge that was just flown, and say who was faster. */
-  protected async _sendDay(): Promise<void> {
-    const { day: flown } = useSchool.getState();
-    const { _serverAddress: address, flights } = this;
-    const token = readToken();
-    const { last } = flights;
-
-    if (flown?.isPassed !== true) return;
-    if (address === null || token === null || !last) return;
-
-    const tell = (standing: typeof flown.standing): void => {
-      // Another one may be flown by then
-      if (useSchool.getState().day?.seconds !== flown.seconds) return;
-
-      useSchool.setState({ day: { ...flown, standing } });
-    };
-
-    tell("asking");
-    try {
-      const file = new Uint8Array(await flights.read(last));
-
-      tell(await sendDaily(address, { day: flown.day, token, file }));
-    } catch {
-      tell("failed");
-    }
   }
 
   protected _end(message: Ended): void {
@@ -386,7 +374,7 @@ export class Dogfight {
 
     combat.end(fallenOf(message).foe);
     this.school.end(message);
-    void this._sendDay();
+    void sendDay(this._serverAddress, this.flights);
     useDogfight.setState({
       isOut: false,
       stage: "debrief",
@@ -401,6 +389,7 @@ export class Dogfight {
 
     if (isOfLobby(message)) {
       if (message.type === "welcome") {
+        this._dress();
         void this.notices.greet(message.pushKey);
         void this.flights.sendPending();
       }

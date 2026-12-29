@@ -1,3 +1,4 @@
+import type { Paint } from "@/deck/useLook";
 import type { FlownFlight } from "../flights/flight";
 import { scoreOf } from "../flights/scoreOf";
 import type { Rules } from "../flight/Rules";
@@ -75,7 +76,17 @@ const BEGINS: ReadonlySet<PilotMessage["type"]> = new Set([
   "daily",
 ]);
 
-type Terms = { battle?: Battle | undefined; isPlayground?: boolean };
+/** The best of the bots are painted as those who play the enemy. */
+const BOT_PAINTS: Readonly<Partial<Record<Skill, Paint>>> = {
+  ace: "aggressor",
+  ai: "aggressor",
+};
+
+type Terms = {
+  paint?: Paint | undefined;
+  battle?: Battle | undefined;
+  isPlayground?: boolean;
+};
 
 let fights = 0;
 
@@ -117,7 +128,10 @@ export class TrainingLine implements Line {
     }
     if (message.type === "train") {
       rules.train(message);
-      this._begin(CALLSIGNS[message.skill], { battle: message.battle });
+      this._begin(CALLSIGNS[message.skill], {
+        battle: message.battle,
+        paint: BOT_PAINTS[message.skill],
+      });
     } else if (message.type === "playground") {
       rules.practise(message);
       this._begin(TARGETS[message.drill], { isPlayground: true });
@@ -149,7 +163,7 @@ export class TrainingLine implements Line {
 
   protected _begin(
     callsign: string,
-    { battle = "dogfight", isPlayground = false }: Terms,
+    { battle = "dogfight", paint = "grey", isPlayground = false }: Terms,
   ): void {
     fights += 1;
     // The server's fights count up from one: none of them is below it
@@ -165,7 +179,7 @@ export class TrainingLine implements Line {
       mode: "training",
       battle,
       side: OWN_SIDE,
-      opponent: { callsign, rating: null },
+      opponent: { callsign, rating: null, look: { paint, rank: "cadet" } },
       isResumed: false,
       isPlayground,
       stepsPerSecond: STEPS_PER_SECOND,

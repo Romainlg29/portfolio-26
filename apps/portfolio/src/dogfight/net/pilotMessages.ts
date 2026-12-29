@@ -1,3 +1,5 @@
+import type { Paint } from "@/deck/useLook";
+import type { RankId } from "@/deck/useRecords";
 import type { Battle, Drill, Format, Frequency, Skill, Sky } from "./messages";
 
 /** What hangs on the jet, as the site keeps it. */
@@ -19,6 +21,8 @@ export type RoomTerms = {
 /** What a page asks for, and what its pilot does. */
 export type PilotMessage =
   | { type: "hello"; token: string | null }
+  /** How others see the pilot, from the next fight on */
+  | { type: "dress"; paint: Paint; rank: RankId }
   | { type: "queue"; battle?: Battle; loadout: Loadout }
   | {
       type: "train";

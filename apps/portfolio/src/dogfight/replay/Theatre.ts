@@ -1,3 +1,4 @@
+import { type Paint, wornPaint } from "@/deck/useLook";
 import type { PerspectiveCamera, Vector3 } from "three";
 import { isCalm } from "@/scene/isCalm";
 import { isFilming } from "../clips/useClip";
@@ -6,8 +7,8 @@ import type { Dogfight } from "../combat/Dogfight";
 import { jetOf, type ShownFight, type ShownJet } from "../combat/ShownFight";
 import type { Falling } from "../combat/Falling";
 import { type Fallen, fallenOf, isKill } from "../combat/fallenOf";
-import { OTHERS, SEATS, seatOf, type Who } from "../combat/seats";
-import { useDogfight } from "../combat/useDogfight";
+import { OTHERS, placeOf, SEATS, seatOf, type Who } from "../combat/seats";
+import { paintAt, useDogfight } from "../combat/useDogfight";
 import { Wreckage } from "../combat/Wreckage";
 import { type GroundHeight, type Wreck, wreckOf } from "../combat/wreckOf";
 import type { FightEvent, Side, Sky } from "../net/messages";
@@ -179,6 +180,20 @@ export class Theatre {
   /** The seat of a jet that is drawn in full. */
   seatOf(inFull: InFull): Who {
     return inFull === "own" ? "own" : this._nearest;
+  }
+
+  /**
+   * How the jet in a seat is painted. An old flight does not say who flew against whom.
+   * @hot
+   */
+  paintOf(who: Who): Paint {
+    const { side, spectator } = this._combat;
+    const isWatched = useDogfight.getState().watching !== null;
+    const seat = this.isReplaying ? who : spectator.seatNow(who);
+
+    if (seat === "own" && (this._isFilm || !isWatched)) return wornPaint();
+
+    return this._isFilm ? "grey" : paintAt(placeOf(seat, side));
   }
 
   /** @hot */

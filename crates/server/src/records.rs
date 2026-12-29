@@ -1,6 +1,7 @@
 //! Pilots, their ratings and their last fights, in one SQLite file. Of a pilot's
 //! token only its hash is kept, and nothing else tells who somebody is.
 use crate::callsign;
+use crate::look::Look;
 use crate::protocol::Frequency;
 use crate::rating::{Rating, Score};
 use combat::fight::Ending;
@@ -139,6 +140,9 @@ pub struct Pilot {
     pub losses: u32,
     /// Unix seconds
     pub fought_at: Option<i64>,
+    /// As their page has said since it came. It is not kept
+    #[serde(skip)]
+    pub look: Look,
 }
 
 impl Pilot {
@@ -153,6 +157,7 @@ impl Pilot {
             draws: row.get(6)?,
             losses: row.get(7)?,
             fought_at: row.get(8)?,
+            look: Look::default(),
         })
     }
 

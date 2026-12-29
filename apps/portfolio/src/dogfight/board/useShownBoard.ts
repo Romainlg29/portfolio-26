@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
 import type { Board } from "@/deck/board";
 import { useDaily } from "@/deck/useDaily";
+import { useLook } from "@/deck/useLook";
 import { useRecords } from "@/deck/useRecords";
 import { goToStep, useStep } from "@/deck/useStep";
 import { useIsFullscreen } from "@/shell/fullscreen";
@@ -73,6 +74,7 @@ const useAllItTells = (): void => {
   useStep();
   useRecords();
   useDaily();
+  useLook();
   useSchool();
   useControls();
   useFlightReplay(({ loading, failed }) => `${loading} ${failed}`);

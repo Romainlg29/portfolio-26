@@ -3,7 +3,9 @@ import { hasSky, type PlainWish, type WishUnderSky } from "./protocol";
 import { bestOf, streakOn, todayIs } from "./useDaily";
 import { readSchool } from "./schoolSteps";
 import { askKey, backTo, stepKey, type StepPage } from "./stepKeys";
+import { readLocker } from "./lockerSteps";
 import {
+  isLockerStep,
   isOpponent,
   isSchoolStep,
   isSkyStep,
@@ -217,6 +219,7 @@ const readSkyStep = (step: SkyStep): StepPage => {
 export const readStep = (step: Step): StepPage => {
   if (isSkyStep(step)) return readSkyStep(step);
   if (isSchoolStep(step)) return readSchool(step);
+  if (isLockerStep(step)) return readLocker(step);
   if (isOpponent(step)) {
     const isAgainstPeople = step === "queue" || step === "host";
 

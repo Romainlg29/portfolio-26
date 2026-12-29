@@ -5,6 +5,7 @@ import * as fights from "./fights";
 import * as jets from "./jet";
 import * as manoeuvres from "./manoeuvres";
 import * as lights from "./lights";
+import * as things from "./locker";
 import * as others from "./people";
 import * as lessons from "./school";
 import * as screens from "./screens";
@@ -26,6 +27,7 @@ export const PICTURES: Readonly<
   ...jets,
   ...others,
   ...lessons,
+  ...things,
   ...manoeuvres,
   ...SIGNS,
   ...skies,

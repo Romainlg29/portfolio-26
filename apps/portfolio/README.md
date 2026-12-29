@@ -935,6 +935,11 @@ README has the protocol.
   from the rules (`daily.rs` in `crates/combat`), and `school/daily.ts` makes goals of it: a
   leg of four rings each, which stay where they are, or a drone each. The best of the day and
   the streak are in `dogfight-daily` (`deck/useDaily.ts`), and the server times it anew.
+- A rank dresses its pilot: `deck/useLook.ts` keeps the paint and the visor in
+  `dogfight-look`, and `deck/lockerSteps.ts` are the pages of the locker. A look that is not
+  earned is not worn. `jet/Coat.ts` paints a jet by multiples of its grey, so light and wear
+  stay as they were. The page tells the server its paint and rank (`dress`), which tells the
+  opponent: they are for show, so the server takes a pilot's word for them.
 - A `Ghost` flies along in a lesson: the visitor's own best, kept in `dogfight-ghost-…`, or the
   instructor's, from `instructorTracks.json`. Each goal is a race from where it is
   begun, so a track is kept as seen from its start. After a change to a lesson or to how a

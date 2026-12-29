@@ -570,6 +570,22 @@ async fn takes_in_a_training_flight_from_a_page() {
     assert!(head.starts_with("HTTP/1.1 200") && head.contains("authorization,content-type"), "{head}");
 }
 
+#[tokio::test]
+async fn an_opponent_is_seen_as_they_are_dressed() {
+    let server = Server::start().await;
+    let (mut one, mut two) = (server.join(None).await, server.join(None).await);
+    one.say(json!({ "type": "dress", "paint": "ocean", "rank": "ace" })).await;
+    // One that a later page may have is passed over, and so is none at all
+    two.say(json!({ "type": "dress", "paint": "invisible", "rank": "ace" })).await;
+    one.say(json!({ "type": "queue" })).await;
+    two.say(json!({ "type": "queue" })).await;
+
+    let plain = json!({ "paint": "grey", "rank": "cadet" });
+    assert_eq!(one.hear("matched").await["opponent"]["look"], plain);
+    let seen = two.hear("matched").await["opponent"]["look"].clone();
+    assert_eq!(seen, json!({ "paint": "ocean", "rank": "ace" }));
+}
+
 /// `dailies.rs` has the flights that do it.
 #[tokio::test]
 async fn takes_no_other_flight_for_the_task_of_a_day() {

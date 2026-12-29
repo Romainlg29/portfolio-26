@@ -8,16 +8,19 @@ import type { Wreckage } from "../combat/Wreckage";
 import type { JetLevel } from "@/quality";
 import type { Theatre } from "../replay/Theatre";
 import { copyStumps, copyWing, loadOutsideJet } from "./breakableJet";
+import { coatOf } from "@/jet/Coat";
 import { copyHull } from "./breakHull";
 import { AT_ONCE } from "./frames";
 
 /** One piece, drawn wherever it falls. */
 class LoosePart extends Group {
+  readonly who: Who;
   protected readonly _falling: Falling;
 
   /** @param parts In the jet's own frame */
-  constructor(falling: Falling, parts: readonly Mesh[]) {
+  constructor(who: Who, falling: Falling, parts: readonly Mesh[]) {
     super();
+    this.who = who;
     this._falling = falling;
 
     const held = new Group();
@@ -61,13 +64,18 @@ class Parts extends Group {
 
     this._parts = pieces
       .filter(({ who }) => whose.includes(who))
-      .map(({ falling }) => new LoosePart(falling, looks[falling.name]));
+      .map(
+        ({ who, falling }) => new LoosePart(who, falling, looks[falling.name]),
+      );
     this.add(...this._parts);
   }
 
   /** @hot */
-  follow(eye: Vector3): void {
-    for (const part of this._parts) part.follow(eye);
+  follow(theatre: Theatre): void {
+    for (const part of this._parts) {
+      part.follow(theatre.shown.own.position);
+      if (part.visible) coatOf(part).paint(theatre.paintOf(part.who));
+    }
   }
 }
 
@@ -86,7 +94,7 @@ export const LooseParts: FC<LoosePartsProps> = ({ theatre, whose, level }) => {
     [scene, theatre, whose],
   );
 
-  useFrame(() => parts.follow(theatre.shown.own.position), AT_ONCE);
+  useFrame(() => parts.follow(theatre), AT_ONCE);
 
   return <primitive object={parts} />;
 };

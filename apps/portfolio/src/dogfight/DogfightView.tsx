@@ -18,6 +18,7 @@ import { Rests } from "./embed/Rests";
 import { useEmbed } from "./embed/useEmbed";
 import { useHangarLink } from "./embed/useHangarLink";
 import { PictureBoundary } from "./PictureBoundary";
+import { useVisor } from "./hud/useVisor";
 import { HeadUpDisplay } from "./hud/HeadUpDisplay";
 import { Menu } from "./menu/Menu";
 import { MouseHint } from "./menu/MouseHint";
@@ -93,6 +94,8 @@ const Jets: FC<{
   theatre: Theatre;
   display: HeadUpDisplay;
 }> = ({ dogfight, theatre, display }) => {
+  useVisor();
+
   const { finestJetLevel } = useQuality();
   const isFightOfMany = useDogfight(({ players }) => players.length > 2);
   const isFilmOfMany = useFlightReplay(
