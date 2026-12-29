@@ -201,7 +201,7 @@
 .loading-words {
   position: absolute;
   right: max(24px, env(safe-area-inset-right));
-  bottom: max(10px, env(safe-area-inset-bottom));
+  bottom: max(28px, env(safe-area-inset-bottom));
   left: max(24px, env(safe-area-inset-left));
   transition: opacity 300ms ease-out;
 }
@@ -250,22 +250,14 @@
   transition: transform 700ms ease-out;
 }
 
-/* As high as the link beside it, which is a thumb's */
 .loading-state {
   display: flex;
   gap: 0.75em;
-  align-items: center;
-  height: 44px;
+  justify-content: space-between;
+  margin-top: 12px;
   color: var(--dim);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
-}
-
-/* No room for it beside the link: the line above says as much */
-@media (max-width: 359px) {
-  #loading-share {
-    display: none;
-  }
 }
 
 [data-ready] #loading {
