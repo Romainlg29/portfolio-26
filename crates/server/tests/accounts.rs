@@ -684,10 +684,16 @@ async fn a_visitor_cannot_try_for_ever() {
         request.body(r#"{ "code": "AAAAA-AAAAA-AAAAA-AAAAA" }"#).send().await.unwrap().status()
     };
 
-    for _ in 0..60 {
-        assert_eq!(ask().await, StatusCode::UNAUTHORIZED);
+    let begin = std::time::Instant::now();
+    let mut tries = 0;
+    while ask().await == StatusCode::UNAUTHORIZED {
+        tries += 1;
     }
     assert_eq!(ask().await, StatusCode::TOO_MANY_REQUESTS);
+
+    // On a busy machine some of the allowance is back before all of it is used up
+    let gained = begin.elapsed().as_secs() / 2 + 1;
+    assert!((60..=60 + gained).contains(&tries), "{tries}");
 }
 
 #[tokio::test]

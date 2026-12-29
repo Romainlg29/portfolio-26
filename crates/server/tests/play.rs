@@ -9,6 +9,7 @@ use server::guard::Guard;
 use server::lobby::Lobby;
 use server::notices::Notices;
 use server::records::Records;
+use server::sentry::Danger;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -863,4 +864,26 @@ async fn a_private_fight_is_watched_by_its_code_until_it_ends() {
     assert_eq!(ended["standings"].as_array().unwrap().len(), 2);
     watcher.say(json!({ "type": "watchRoom", "code": code })).await;
     assert_eq!(watcher.hear("refused").await["reason"], "noSuchCode");
+}
+
+#[tokio::test]
+async fn notices_who_looks_for_a_way_in() {
+    let server = Server::start().await;
+    let visitor = |address: &str| format!("Origin: https://site.example\r\nX-Forwarded-For: {address}\r\n");
+
+    for path in ["/.env", "/wp-login.php", "/v1/admin", "/v1/.git/config"].iter().cycle().take(12) {
+        server.ask(&format!("GET {path}"), &visitor("203.0.113.9"), b"").await;
+    }
+    // Somebody who mistyped, and flights that are gone
+    server.ask("GET /favicon.ico", &visitor("203.0.113.8"), b"").await;
+    for _ in 0..12 {
+        server.ask("GET /v1/flights/404", &visitor("203.0.113.8"), b"").await;
+    }
+
+    let alerts = server.lobby.sentry().take_alerts(0);
+    let told: Vec<_> = alerts.iter().map(|alert| (alert.danger, alert.source, alert.times)).collect();
+    assert_eq!(told, [(Danger::Probing, Some("203.0.113.9".parse().unwrap()), 12)]);
+
+    let answers = server.lobby.sentry().take_answers();
+    assert_eq!((answers.all, answers.refused, answers.failed), (25, 25, 0));
 }
