@@ -20,8 +20,13 @@ import { ScreenCursor } from "@/headset/ScreenCursor";
 import { hasBoard } from "@/jet/cockpit/boardOnScreen";
 import { stopArranging, useArranging } from "../hud/arrange/useArranging";
 import { ArrangeDesk } from "./ArrangeDesk";
+import type { Head } from "./loose/hang";
+import { HungItems } from "./loose/HungItems";
+import { LoosePages } from "./loose/LoosePages";
 import { Blackout } from "./Blackout";
 import { useHelmet } from "../hud/useHelmet";
+import { PLAIN } from "@/deck/arrangement";
+import { useLook } from "@/deck/useLook";
 import { useControls } from "../input/useControls";
 import { markReversed, reverseDepth, seeAll } from "@/headset/eyes";
 import { Cinema } from "./Cinema";
@@ -29,6 +34,7 @@ import { FrameRate } from "./FrameRate";
 import { NightSight } from "./NightSight";
 import { MissilePicture } from "./MissilePicture";
 import { VrHands } from "./VrHands";
+import { isTurnOfClouds } from "./turns";
 import { useVr } from "./useVr";
 import { VrVisor } from "./VrVisor";
 
@@ -59,7 +65,14 @@ export class VrCockpit extends Group implements WornHead {
   /** The wearer's room, put so that their head is where the pilot's is */
   protected readonly _room = new Group();
   protected readonly _rate = new FrameRate();
-  protected readonly _visor = new VrVisor();
+  /** What the pilot has taken off the display, and out of the wide screen */
+  protected readonly _hung = new HungItems();
+  protected readonly _pages = new LoosePages();
+  protected readonly _visor = new VrVisor(this._hung.sheet);
+  protected readonly _head: Head = {
+    place: new Vector3(),
+    turn: this.attitude,
+  };
   protected readonly _blackout = new Blackout();
   protected readonly _night = new NightSight();
   protected readonly _picture: MissilePicture;
@@ -89,14 +102,7 @@ export class VrCockpit extends Group implements WornHead {
     this._camera = camera;
     this._dogfight = dogfight;
     this._display = display;
-    this._hands = new VrHands({
-      combat,
-      cursor: this._cursor,
-      onCenter: () => this.center(),
-      onMenu: () => this._switchMenu(),
-      onPlay: () => this._cinema.desk.togglePlay(),
-      onShowMissile: () => combat.missileWatch.follow(),
-    });
+    this._hands = this._createHands();
     this._letGo = combat.input.add(this._hands);
     this._picture = new MissilePicture({
       dogfight,
@@ -106,16 +112,23 @@ export class VrCockpit extends Group implements WornHead {
       isCalm: isCalm(),
     });
     this._world = scene;
-    this._arrangeDesk = new ArrangeDesk(display.arranger, this._visor);
+    this._arrangeDesk = new ArrangeDesk({
+      arranger: display.arranger,
+      visor: this._visor,
+      hung: this._hung,
+      pages: this._pages,
+    });
     this._cinema = new Cinema({
       dogfight,
       camera,
       onShow: (isOn) => this._changePlace(isOn),
       onLook: (eyes) => this._lookFrom(eyes),
     });
+    const { desk } = this._cinema;
+
     this._pair = new HandPair({
       session,
-      panels: [this._arrangeDesk, this._picture, this._cinema.desk],
+      panels: [this._arrangeDesk, this._picture, desk, this._pages],
       cursor: this._cursor,
     });
     this._hint();
@@ -127,6 +140,8 @@ export class VrCockpit extends Group implements WornHead {
       this._room,
       this._night,
       this._picture,
+      this._pages,
+      this._hung,
       this._arrangeDesk,
       this._visor,
       this._blackout,
@@ -138,6 +153,19 @@ export class VrCockpit extends Group implements WornHead {
       cinema: this._cinema,
     });
     display.wear(this._visor.face, this._visor.isDue);
+  }
+
+  protected _createHands(): VrHands {
+    const { combat } = this._dogfight;
+
+    return new VrHands({
+      combat,
+      cursor: this._cursor,
+      onCenter: () => this.center(),
+      onMenu: () => this._switchMenu(),
+      onPlay: () => this._cinema.desk.togglePlay(),
+      onShowMissile: () => combat.missileWatch.follow(),
+    });
   }
 
   /** Has the way the wearer looks now be ahead. */
@@ -220,9 +248,37 @@ export class VrCockpit extends Group implements WornHead {
 
     this._blackout.follow(camera, this._display.loss);
     this._night.follow(camera, this, useHelmet.getState().isNightView);
-    this._visor.visible = !hasBoard();
-    this._visor.follow(camera);
+    this._hangAll(camera);
     this._tellRate();
+  }
+
+  /**
+   * Hangs the display, and what was taken off it. All of it is still while it is laid
+   * out: what goes with the head runs from who looks at it.
+   * @hot
+   */
+  protected _hangAll(camera: PerspectiveCamera): void {
+    const { _visor: visor, _hung: hung, _pages: pages, _head: head } = this;
+    const isStill = useArranging.getState().isOn;
+    const arrangement = useLook.getState().displays.worn ?? PLAIN;
+    const isShown = !hasBoard();
+    const isDue = isShown && !isTurnOfClouds();
+
+    camera.getWorldPosition(head.place);
+    this.worldToLocal(head.place);
+    visor.visible = isShown;
+    visor.follow(camera, isStill);
+    hung.visible = isShown;
+    hung.follow(arrangement, isStill ? null : head, isDue);
+    pages.visible =
+      isShown &&
+      useDogfight.getState().stage === "fight" &&
+      !this._dogfight.combat.isOut;
+    if (!pages.visible) return;
+
+    pages.follow(arrangement, isStill ? null : head);
+    // In a frame that has neither the clouds nor the sheet to draw
+    if (isDue && !hung.sheet.isDue) pages.draw(this._last);
   }
 
   /** Has the wearer's own camera be where their eyes are. @hot */
@@ -239,7 +295,13 @@ export class VrCockpit extends Group implements WornHead {
   protected _changePlace(isAtScreen: boolean): void {
     (isAtScreen ? this._cinema.room : this._world).add(this);
     leaveSeat(isAtScreen);
-    for (const part of [this._visor, this._blackout, this._night]) {
+    for (const part of [
+      this._visor,
+      this._hung,
+      this._pages,
+      this._blackout,
+      this._night,
+    ]) {
       part.visible = false;
     }
     if (!isAtScreen) return;
@@ -260,6 +322,8 @@ export class VrCockpit extends Group implements WornHead {
     this._camera.removeFromParent();
     this._camera.scale.setScalar(1);
     this._visor.dispose();
+    this._hung.dispose();
+    this._pages.dispose();
     this._blackout.dispose();
     this._night.dispose();
     this._picture.dispose();

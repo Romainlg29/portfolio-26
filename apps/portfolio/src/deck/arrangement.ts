@@ -20,6 +20,24 @@ export const DISPLAYS = ["worn", "desk", "upright", "sideways"] as const;
 
 export type Display = (typeof DISPLAYS)[number];
 
+/** The pages of the wide screen that a hand can take out, as the jet flies. */
+export const LOOSE_PAGES = [
+  "tactical",
+  "radar",
+  "defence",
+  "stores",
+  "systems",
+  "lights",
+] as const;
+
+export type LoosePage = (typeof LOOSE_PAGES)[number];
+
+/** As many as there are at once: each is one more picture to draw. */
+export const MOST_LOOSE_PAGES = 3;
+
+/** How far from the eyes something is hung, in metres. */
+export const HANGS_METERS = { least: 0.25, most: 20 } as const;
+
 export const LIMITS = {
   /** How far from the middle everything is, as a share of where it was made for */
   spread: { least: 0.4, most: 1.2, step: 0.1 },
@@ -43,12 +61,34 @@ const within = ({ least, most }: Limit, plain: number) =>
 
 const anywhere = within({ least: -2, most: 2 }, 0);
 
+const anyWay = { least: -HANGS_METERS.most, most: HANGS_METERS.most } as const;
+const meters = within(anyWay, 0);
+const turn = within({ least: -1, most: 1 }, 0);
+
+/** Where a hand has hung something in a headset, from the eyes of the seat. */
+const hung = z.object({
+  x: meters,
+  y: meters,
+  z: within(anyWay, -1),
+  /** How it is turned: a quaternion, whose `w` is the real part */
+  turn: orElse(z.tuple([turn, turn, turn, turn]), [0, 0, 0, 1]),
+  /** Whether it stays in the cockpit, and does not go with the head */
+  isFixed: orElse(z.boolean(), false),
+});
+
 const itemPlace = z.object({
   /** From where it was made for, in heights of the picture */
   right: anywhere,
   down: anywhere,
   size: within(LIMITS.size, 1),
   isHidden: orElse(z.boolean(), false),
+  /** Or null for one that is on the display itself, as far off as the world */
+  hung: orElse(z.nullable(hung), null),
+});
+
+const pagePlace = z.object({
+  size: within(LIMITS.size, 1),
+  hung,
 });
 
 const arrangement = z.object({
@@ -57,11 +97,15 @@ const arrangement = z.object({
   down: within(LIMITS.down, 0),
   aimDegrees: within(LIMITS.aimDegrees, 0),
   items: orElse(z.partialRecord(z.enum(ITEMS), itemPlace), {}),
+  /** Of the wide screen, taken out of it */
+  pages: orElse(z.partialRecord(z.enum(LOOSE_PAGES), pagePlace), {}),
 });
 
 /** How one display is laid out. */
 export type Arrangement = z.infer<typeof arrangement>;
 export type ItemPlace = z.infer<typeof itemPlace>;
+export type PagePlace = z.infer<typeof pagePlace>;
+export type Hung = z.infer<typeof hung>;
 
 /** Of each display that somebody has arranged. */
 export const savedDisplays = orElse(
@@ -76,6 +120,7 @@ export const PLAIN: Arrangement = {
   down: 0,
   aimDegrees: 0,
   items: {},
+  pages: {},
 };
 
 export const PLAIN_ITEM: ItemPlace = {
@@ -83,6 +128,7 @@ export const PLAIN_ITEM: ItemPlace = {
   down: 0,
   size: 1,
   isHidden: false,
+  hung: null,
 };
 
 /** What would kill the pilot, or is the lesson itself, is always there. */

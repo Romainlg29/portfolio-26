@@ -86,3 +86,11 @@ export const boxOf = (item: Item, scope: Scope): Box => {
     bottom: y + bottom * size,
   };
 };
+
+/** The same as it was made, for one that is not on the picture at all. */
+export const restingBoxOf = (item: Item, scope: Scope): Box => {
+  const { x, y } = homeOf(item, scope);
+  const { left, right, top, bottom } = extentOf(item, scope);
+
+  return { left: x + left, right: x + right, top: y + top, bottom: y + bottom };
+};

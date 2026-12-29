@@ -141,7 +141,7 @@ export class HeadUpDisplay {
     scope.begin(camera, Math.min(devicePixelRatio, MOST_PIXEL_RATIO));
     this._arrange(scope);
     if (useArranging.getState().isOn) {
-      paintArranging(scope);
+      paintArranging(scope, this.arranger.guides);
 
       return;
     }

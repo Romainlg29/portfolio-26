@@ -9,7 +9,7 @@ import {
 import type { BoardEntry } from "@/deck/board";
 import type { Glove } from "./Glove";
 import { HintCard } from "./HintCard";
-import { ORDER, OVER_ALL } from "./overlay";
+import { glowAsScreens, ORDER, OVER_ALL } from "./overlay";
 import { Plate } from "./Plate";
 
 /** How far a ray is drawn that meets nothing. */
@@ -43,6 +43,7 @@ export class HandSigns extends Group {
     super();
     this._ray.renderOrder = ORDER.ray;
     this._ray.frustumCulled = false;
+    glowAsScreens(this._ray);
     this.add(this._ray, this._name, this._card);
   }
 

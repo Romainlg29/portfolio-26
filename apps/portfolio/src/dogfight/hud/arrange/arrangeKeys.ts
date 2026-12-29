@@ -1,7 +1,15 @@
-import { canHide, type Item, ITEMS, LIMITS } from "@/deck/arrangement";
+import {
+  canHide,
+  type Hung,
+  type Item,
+  ITEMS,
+  LIMITS,
+  type LoosePage,
+} from "@/deck/arrangement";
 import {
   arrangementOf,
   changeItem,
+  changePage,
   type Measure,
   placeNow,
   putBack,
@@ -9,6 +17,8 @@ import {
 } from "./changeDisplay";
 import {
   choose,
+  isItem,
+  pageOfSubject,
   stopArranging,
   type Subject,
   useArranging,
@@ -29,6 +39,12 @@ export const SUBJECT_NAMES: Readonly<Record<Subject, string>> = {
   warnings: "Warnings",
   hints: "Hints",
   circle: "Lock circle",
+  "page-tactical": "Tactical page",
+  "page-radar": "Radar page",
+  "page-defence": "Defence page",
+  "page-stores": "Stores page",
+  "page-systems": "Systems page",
+  "page-lights": "Lights page",
 };
 
 const SUBJECTS: readonly Subject[] = ["all", ...ITEMS, "circle"];
@@ -66,16 +82,53 @@ const circleKeys = (): readonly ArrangeKey[] => [
   measureKey("Lower", "aimDegrees", 1),
 ];
 
+/** What hangs somewhere goes with the head, or is a part of the cockpit. */
+const stayKey = (
+  { isFixed }: Hung,
+  change: (isFixed: boolean) => void,
+): ArrangeKey => ({
+  id: "stay",
+  name: isFixed ? "Follow my head" : "Stay in cockpit",
+  press: () => change(!isFixed),
+});
+
+const pageKeys = (page: LoosePage): readonly ArrangeKey[] => {
+  const place = arrangementOf().pages[page];
+
+  if (!place) return [];
+
+  return [
+    stayKey(place.hung, (isFixed) =>
+      changePage(page, { ...place, hung: { ...place.hung, isFixed } }),
+    ),
+    {
+      id: "putAway",
+      name: "Put away",
+      press: () => {
+        changePage(page, null);
+        choose("all");
+      },
+    },
+  ];
+};
+
 export const resize = (item: Item, by: number, isKept = true): void =>
   changeItem(item, { size: placeNow(item).size + by }, isKept);
 
 const itemKeys = (item: Item): readonly ArrangeKey[] => {
-  const { isHidden } = placeNow(item);
+  const { isHidden, hung } = placeNow(item);
   const { step } = LIMITS.size;
 
   return [
     { id: "smaller", name: "Smaller", press: () => resize(item, -step) },
     { id: "bigger", name: "Bigger", press: () => resize(item, step) },
+    ...(hung
+      ? [
+          stayKey(hung, (isFixed) =>
+            changeItem(item, { hung: { ...hung, isFixed } }),
+          ),
+        ]
+      : []),
     ...(canHide(item)
       ? [
           {
@@ -104,20 +157,26 @@ export const describeSubject = (): string => {
     return `${name}: ${Math.abs(aimDegrees).toFixed(0)}° ${aimDegrees > 0 ? "lower" : "higher"}`;
   }
 
+  if (!isItem(subject)) return name;
+
   const { size, isHidden } = placeNow(subject);
 
   return `${name}: ${isHidden ? "hidden" : percent(size)}`;
 };
 
-/** What there is to do with what is chosen, and how to choose something else. */
+/** What there is to do with something. */
+export const keysOf = (subject: Subject): readonly ArrangeKey[] => {
+  const page = pageOfSubject(subject);
+
+  if (page) return pageKeys(page);
+  if (isItem(subject)) return itemKeys(subject);
+
+  return subject === "circle" ? circleKeys() : wholeKeys();
+};
+
+/** The same for what is chosen, and how to choose something else. */
 export const readArrangeKeys = (): readonly ArrangeKey[] => {
-  const { subject } = useArranging.getState();
-  const own =
-    subject === "all"
-      ? wholeKeys()
-      : subject === "circle"
-        ? circleKeys()
-        : itemKeys(subject);
+  const own = keysOf(useArranging.getState().subject);
 
   return [
     { id: "previous", name: "Previous", press: chooseNext(-1) },

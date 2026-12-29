@@ -8,7 +8,8 @@ import {
 import { conditionAboard, type HurtJet } from "./conditionOf";
 import { isLit } from "./isLit";
 import { columnEdge } from "./layout";
-import type { Ink, Scope } from "./Scope";
+import type { Ink } from "./inks";
+import type { Scope } from "./Scope";
 
 const PIXELS_A_METER = 4.2;
 /** From the window of the speed to the middle of the jet. */
