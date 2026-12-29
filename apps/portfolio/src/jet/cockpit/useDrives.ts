@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useJetSettings } from "../settings";
 import { controlAt, controls } from "./controls";
 import { poseOf } from "./controlPose";
+import { heldAt, onHeld } from "./heldControls";
 import { useCockpit } from "./useCockpit";
 
 /** How fast each kind moves, in its own unit a second. */
@@ -31,7 +32,11 @@ export const useDrives = (rig: Airframe): void => {
               (kind === "handle") === isHandle,
           )
           .map(({ node }) => node),
-        from: (_values, part) => poseOf(controlAt(part.name)!, part),
+        from: (_values, part) => {
+          const control = controlAt(part.name)!;
+
+          return heldAt(control.id) ?? poseOf(control, part);
+        },
         rate,
       }),
     );
@@ -49,6 +54,7 @@ export const useDrives = (rig: Airframe): void => {
         if (isMoved) refresh();
       }),
       useJetSettings.subscribe(refresh),
+      onHeld(refresh),
     ];
 
     refresh();

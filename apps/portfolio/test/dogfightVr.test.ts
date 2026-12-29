@@ -21,6 +21,7 @@ const createHand = (handedness: "left" | "right") => {
     place: new Vector3(),
     attitude: new Quaternion(),
     isTracked: true,
+    isTaken: false,
     source: { handedness, gamepad: { buttons, axes } } as unknown,
   };
 
@@ -29,6 +30,7 @@ const createHand = (handedness: "left" | "right") => {
       place: Vector3;
       attitude: Quaternion;
       isTracked: boolean;
+      isTaken: boolean;
       source: XRInputSource | null;
     },
     press: (button: number, value = 1) => {
