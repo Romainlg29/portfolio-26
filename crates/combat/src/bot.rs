@@ -307,7 +307,7 @@ impl Bot {
         if let Some(mind) = &mut self.mind {
             mind.remember(&view);
 
-            if !mind.leaves_to_the_ace(&view, fight.battle()) {
+            if !neural::is_beyond_sight(&view, fight.battle()) {
                 return self.fly_by_choice(&view, fight);
             }
         }

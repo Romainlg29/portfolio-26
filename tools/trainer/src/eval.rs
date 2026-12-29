@@ -148,18 +148,6 @@ pub fn report(network: &Network, fights: usize, threads: usize) {
         }
     }
 
-    // The same model, with the ace's habits until the other one is near
-    if network.flies_beyond_sight {
-        let hybrid = Arc::new(Network { flies_beyond_sight: false, ..(*network).clone() });
-
-        for skill in [Skill::Veteran, Skill::Ace] {
-            let Score { wins, losses, draws } = score(&hybrid, skill, Battle::Bvr, fights, threads);
-            println!(
-                "Bvr as the ace until near, against the {skill:?}: {wins} won, {losses} lost, {draws} drawn"
-            );
-        }
-    }
-
     for (name, teams, pilots, _) in GROUPS {
         let Score { wins, losses, draws } = group_score(&network, teams, pilots, fights, threads);
         println!("{name}: {wins} won, {losses} lost, {draws} drawn");

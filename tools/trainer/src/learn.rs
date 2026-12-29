@@ -52,8 +52,6 @@ pub struct Settings {
     pub threads: usize,
     /// Tests in a row without gain after which it stops, or 0 to go on to the end
     pub patience: usize,
-    /// Choices over which fights beyond visual range move out to their full distance
-    pub ramp: usize,
     /// A model to start from
     pub from: Option<PathBuf>,
     /// A folder of models that are flown against too
@@ -150,7 +148,6 @@ impl Net {
             encoder: all_plain(&self.encoder, &like.encoder)?,
             layers: all_plain(&self.layers, &like.layers)?,
             memory,
-            flies_beyond_sight: like.flies_beyond_sight,
             rules: combat::recording::RULES.to_owned(),
         })
     }
@@ -227,7 +224,7 @@ fn fresh(outputs: usize, last_scale: f32, has_memory: bool, random: &mut Random)
         Memory { gates, candidate: layer(MEMORY) }
     });
 
-    Network { encoder, layers, memory, flies_beyond_sight: true, rules: combat::recording::RULES.to_owned() }
+    Network { encoder, layers, memory, rules: combat::recording::RULES.to_owned() }
 }
 
 /// It starts out leaning towards flying straight at the other one at full power, as a
@@ -522,13 +519,10 @@ pub fn train(settings: &Settings) -> Result<(), String> {
         earlier: Vec::new(),
         league: settings.league.as_ref().map(league).transpose()?.unwrap_or_default(),
         against,
-        ramp: 0.0,
     };
-    let ramp = |decisions: usize| (decisions as f32 / settings.ramp.max(1) as f32).min(1.0);
     let curves_failed = |error| format!("{}: {error}", settings.run.display());
     let mut curves = Curves::open(&settings.run, settings.is_resumed).map_err(curves_failed)?;
     let (mut decisions, seconds_before) = curves.reached();
-    setup.ramp = ramp(decisions);
     let mut rooms: Vec<Room> = (0..ROOMS).map(|place| Room::new(0x1000 + place as u64, &setup)).collect();
     let mut tests_without_gain = 0;
     let goal = decisions + settings.decisions;
@@ -539,7 +533,6 @@ pub fn train(settings: &Settings) -> Result<(), String> {
     while decisions < goal {
         round += 1;
         let mut runs: Vec<Vec<Moment>> = Vec::new();
-        setup.ramp = ramp(decisions);
         let mut tally = Tally::default();
 
         std::thread::scope(|scope| {
@@ -653,8 +646,7 @@ pub fn train(settings: &Settings) -> Result<(), String> {
 
             // The first round is only where it starts from
             if round > 1 {
-                // Until the fights are as far off as in the game, it is still finding out
-                let has_gained = share > best + LEAST_GAIN || setup.ramp < 1.0;
+                let has_gained = share > best + LEAST_GAIN;
                 tests_without_gain = if has_gained { 0 } else { tests_without_gain + 1 };
             }
 

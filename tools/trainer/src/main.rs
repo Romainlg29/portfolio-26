@@ -11,7 +11,7 @@ use std::process::ExitCode;
 
 const HELP: &str =
     "trainer train [--decisions 20000000] [--out FILE] [--run DIR] [--battle dogfight|bvr|both]
-              [--threads N] [--gpu] [--resume] [--patience 10] [--ramp 10000000]
+              [--threads N] [--gpu] [--resume] [--patience 10]
               [--from FILE] [--league DIR] [--against FILE]
 trainer eval FILE [--fights 200] [--threads N]";
 
@@ -72,7 +72,6 @@ fn run() -> Result<(), String> {
                 is_resumed: words.flag("--resume"),
                 threads,
                 patience: words.number("--patience", 10)?,
-                ramp: words.number("--ramp", 10_000_000)?,
                 from: words.take("--from").map(PathBuf::from),
                 league: words.take("--league").map(PathBuf::from),
                 against: words.take("--against").map(PathBuf::from),

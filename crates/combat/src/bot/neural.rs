@@ -8,8 +8,9 @@
 //! contact by the same layers and takes the most of each, so that it takes any number of
 //! them, in any order: a duel and a fight of eight are the same to it.
 //!
-//! It keeps a memory from one choice to the next. Whether it also chooses while the other
-//! one is beyond sight, or flies as the ace does until then, is for its model to say.
+//! It keeps a memory from one choice to the next. Beyond sight it does not choose, and
+//! flies as the ace does: in training it never learned to break away from a missile that it
+//! cannot see.
 use super::network::Network;
 use super::{Bot, Move, Skill, target};
 use crate::airframe::SYSTEMS;
@@ -123,13 +124,6 @@ impl Mind {
         }
     }
 
-    /// Whether the other one is so far off that the ace's habits fly. One that is told
-    /// what to choose, or whose network says so, chooses there too.
-    pub(super) fn leaves_to_the_ace(&self, view: &View, battle: Battle) -> bool {
-        self.network.as_ref().is_some_and(|network| !network.flies_beyond_sight)
-            && is_beyond_sight(view, battle)
-    }
-
     pub(super) fn remember(&mut self, view: &View) {
         if let Some(foe) = &view.foe {
             self.seen = Some((foe.motion.position, foe.motion.velocity));
@@ -185,7 +179,7 @@ impl Mind {
 
 /// Whether the other one is still so far off that the trained pilot leaves the flying to
 /// the ace's habits.
-fn is_beyond_sight(view: &View, battle: Battle) -> bool {
+pub(super) fn is_beyond_sight(view: &View, battle: Battle) -> bool {
     let meters = match &view.foe {
         Some(foe) => Some(foe.motion.position.distance(view.you.motion.position)),
         None => view.target_track().and_then(|track| track.range_meters),
@@ -472,7 +466,7 @@ impl Bot {
     pub fn observe(&self, fight: &Fight) -> Option<[f32; OBSERVATIONS]> {
         let mind = self.mind.as_ref()?;
         let view = fight.view(self.side);
-        let is_its_own = view.phase == PhaseName::Live && !mind.leaves_to_the_ace(&view, fight.battle());
+        let is_its_own = view.phase == PhaseName::Live && !is_beyond_sight(&view, fight.battle());
 
         (is_its_own && mind.steps_to_choice == 0).then(|| self.tell(mind, &view, fight))
     }
@@ -781,7 +775,7 @@ mod tests {
     }
 
     /// A network that chooses by nothing.
-    fn blank(flies_beyond_sight: bool) -> Arc<Network> {
+    fn blank() -> Arc<Network> {
         let blank = |inputs: usize, outputs| Layer {
             inputs,
             outputs,
@@ -793,27 +787,21 @@ mod tests {
             encoder: vec![blank(FEATURES, 4)],
             layers: vec![blank(OWN + 4, 8), blank(8 + 3, LOGITS)],
             memory: Some(Memory { gates: blank(8 + 3, 6), candidate: blank(8 + 3, 3) }),
-            flies_beyond_sight,
             rules: String::new(),
         })
     }
 
     #[test]
-    fn leaves_the_flying_beyond_sight_to_the_ace_if_its_network_says_so() {
-        for (flies_beyond_sight, chooses) in [(false, false), (true, true)] {
-            let mut fight = Fight::of(Battle::Bvr, Default::default(), 1);
-            let mut bot = Bot::new(Side::One, Skill::Ai, 1).with_network(blank(flies_beyond_sight));
-            let mut other = Bot::new(Side::Two, Skill::Rookie, 2);
-            let mut has_chosen = false;
+    fn leaves_the_flying_beyond_sight_to_the_ace() {
+        let mut fight = Fight::of(Battle::Bvr, Default::default(), 1);
+        let mut bot = Bot::guided(Side::One, 1);
+        let mut other = Bot::new(Side::Two, Skill::Rookie, 2);
 
-            for _ in 0..60 * 20 {
-                bot.act(&mut fight);
-                other.act(&mut fight);
-                fight.step();
-                has_chosen |= bot.observe(&fight).is_some();
-            }
-
-            assert_eq!(has_chosen, chooses);
+        for _ in 0..60 * 20 {
+            bot.act(&mut fight);
+            other.act(&mut fight);
+            fight.step();
+            assert_eq!(bot.observe(&fight), None);
         }
     }
 
@@ -849,7 +837,7 @@ mod tests {
 
     #[test]
     fn flies_by_its_network_the_same_way_from_the_same_seed() {
-        let network = blank(false);
+        let network = blank();
         let play = || {
             let mut fight = Fight::new(Default::default(), 5).in_wind();
             let mut bot = Bot::new(Side::One, Skill::Ai, 7).with_network(network.clone());

@@ -51,8 +51,6 @@ pub struct Network {
     pub layers: Vec<Layer>,
     /// Between the first and the second of them, or none, as a critic has
     pub memory: Option<Memory>,
-    /// It chooses also while the other one is far off, and not the ace's habits
-    pub flies_beyond_sight: bool,
     /// The `RULES` that it was trained by
     pub rules: String,
 }
@@ -173,7 +171,6 @@ impl Network {
         [OWN, CONTACTS, FEATURES].into_iter().for_each(|size| word(size as u32));
         word(HEADS.len() as u32);
         HEADS.iter().for_each(|head| word(*head as u32));
-        word(u32::from(self.flies_beyond_sight));
         word(self.memory.as_ref().map_or(0, |memory| memory.candidate.outputs as u32));
 
         for layers in [&self.encoder, &self.layers] {
@@ -211,7 +208,6 @@ impl Network {
             }
         }
 
-        let flies_beyond_sight = read_word(&mut rest)? != 0;
         let memory = read_word(&mut rest)?;
 
         if memory > MOST_WIDTH {
@@ -246,7 +242,7 @@ impl Network {
             return Err(ModelError::NotAModel);
         }
 
-        Ok(Self { encoder, layers, memory, flies_beyond_sight, rules })
+        Ok(Self { encoder, layers, memory, rules })
     }
 }
 
@@ -328,7 +324,6 @@ mod tests {
             encoder: vec![layer(FEATURES, 4)],
             layers: vec![layer(OWN + 4, 8), layer(8 + 3, LOGITS)],
             memory: Some(Memory { gates: layer(8 + 3, 6), candidate: layer(8 + 3, 3) }),
-            flies_beyond_sight: true,
             rules: "abc".into(),
         }
     }
@@ -365,7 +360,6 @@ mod tests {
             encoder: vec![layer(FEATURES, 1, &[(1, 0, 1.0)])],
             layers: vec![layer(OWN + 1, 2, &[(0, 0, 2.0), (OWN, 1, 3.0)])],
             memory: None,
-            flies_beyond_sight: false,
             rules: String::new(),
         };
         let run = |input: &[f32]| network.forward(input, &mut Vec::new());
