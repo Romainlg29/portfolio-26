@@ -6,6 +6,7 @@ use combat::battle::Battle;
 use combat::bot::{Bot, Choice, HEADS, MEMORY, Network, OBSERVATIONS, Skill};
 use combat::fight::{Ending, Entrant, Event, Fight, STEPS_PER_SECOND, Side, Standing, Start};
 use combat::loadout::{Hardpoint, Load, Loadout, LoadoutRequest};
+use combat::picture::WarningKind;
 use combat::random::Random;
 use combat::sky::Sky;
 use combat::view::View;
@@ -23,10 +24,13 @@ const FRIEND_SHARE: f32 = 0.3;
 /// Among many, for bringing one down, and for being brought down.
 const KILL_WORTH: f32 = 0.3;
 const FALL_WORTH: f32 = 0.5;
-/// What each flare or bundle of chaff costs, and each missile that hits nothing, so that
-/// they are kept for when they can do something.
+/// What each flare or bundle of chaff costs, and each missile until it hits, so that they
+/// are kept for when they can do something.
 const DECOY_COST: f32 = 0.002;
-const WASTED_MISSILE_COST: f32 = 0.03;
+const MISSILE_COST: f32 = 0.05;
+/// Beyond visual range, for flying square to a missile or a radar that guides one, which is
+/// how it is shaken off. No win tells of it until much later.
+const NOTCH_WORTH: f32 = 0.15;
 /// For a missile that came and hit nothing, which tells of a dodge long before the end.
 const DODGE_WORTH: f32 = 0.1;
 /// For being behind the other one and near, which no win tells of until much later.
@@ -247,6 +251,25 @@ fn scripted(random: &mut Random) -> Skill {
     }
 }
 
+/// From 0 to 1, how square a jet flies to what comes at it, and 0 while nothing does.
+fn notch_of(view: &View) -> f32 {
+    let own = &view.you.motion;
+    let missile = view
+        .missiles
+        .iter()
+        .find(|missile| !missile.is_yours && !missile.is_friend)
+        .map(|missile| missile.position - own.position);
+    let warning = || {
+        let launch = view.sensors.radar_warnings.iter().find(|warning| warning.kind == WarningKind::Launch);
+
+        launch.map(|warning| Vec3::new(warning.bearing_radians.sin(), 0.0, -warning.bearing_radians.cos()))
+    };
+
+    missile
+        .or_else(warning)
+        .map_or(0.0, |way| 1.0 - own.velocity.normalize_or_zero().dot(way.normalize_or_zero()).abs())
+}
+
 /// Flares and chaff that a jet has left.
 fn left(view: &View) -> u32 {
     view.you.decoys + view.you.chaff
@@ -397,27 +420,28 @@ impl Room {
     }
 
     /// Pays for each missile of another one that is no more and did no harm, and takes for
-    /// each of one's own that did none.
-    fn note_dodges(&mut self) {
+    /// each of one's own until it hits.
+    fn note_missiles(&mut self) {
+        // It takes more to get away from one that was launched from far off
+        let dodge_worth = if self.fight.battle() == Battle::Bvr { 2.0 * DODGE_WORTH } else { DODGE_WORTH };
+
         for seat in &mut self.seats {
             let events = self.fight.take_events(seat.side);
-            let mut dodged = 0;
-            let mut wasted = 0;
+            let mut reward = 0.0;
 
             for event in &events {
                 match event {
-                    Event::Launched { by, missile, .. } if *by == seat.side => seat.launched.push(*missile),
-                    Event::MissileEnded { missile, has_hit: false } if !seat.launched.contains(missile) => {
-                        dodged += 1;
+                    Event::Launched { by, missile, .. } if *by == seat.side => {
+                        seat.launched.push(*missile);
+                        reward -= MISSILE_COST;
                     }
-                    Event::MissileEnded { has_hit: false, .. } => wasted += 1,
+                    Event::MissileEnded { missile, has_hit } if seat.launched.contains(missile) => {
+                        reward += if *has_hit { MISSILE_COST } else { 0.0 };
+                    }
+                    Event::MissileEnded { has_hit: false, .. } => reward += dodge_worth,
                     _ => {}
                 }
             }
-
-            // It takes more to get away from one that was launched from far off
-            let worth = if self.fight.battle() == Battle::Bvr { 2.0 * DODGE_WORTH } else { DODGE_WORTH };
-            let reward = worth * dodged as f32 - WASTED_MISSILE_COST * wasted as f32;
 
             if let Some(moment) = seat.moments.as_mut().and_then(|moments| moments.last_mut())
                 && !moment.is_last
@@ -468,9 +492,13 @@ impl Room {
 
             // Where it is beside the one that it goes for
             let target = views[place].sensors.target_id.map(|id| id as usize).filter(|id| *id < views.len());
-            let now = target
+            let mut now = target
                 .filter(|target| standings[*target].fallen.is_none())
                 .map_or(0.0, |target| place_of(&views[place], &views[target]) * PLACE_WORTH);
+
+            if self.fight.battle() == Battle::Bvr {
+                now += notch_of(&views[place]) * NOTCH_WORTH;
+            }
             // Only what changes is paid, so that staying in a place earns nothing
             reward += if outcome.is_some() { 0.0 } else { DISCOUNT * now } - seat.place;
             seat.place = now;
@@ -570,7 +598,7 @@ impl Room {
 
             self.seats.iter_mut().for_each(|seat| seat.bot.act(&mut self.fight));
             self.fight.step();
-            self.note_dodges();
+            self.note_missiles();
 
             let has_newly_fallen = self
                 .seats

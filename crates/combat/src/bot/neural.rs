@@ -51,7 +51,7 @@ const POWERS: [(f32, f32); 4] = [(0.0, 1.0), (0.75, 0.0), (1.0, 0.0), (1.05, 0.0
 const PULLS: [f32; 3] = [0.45, 0.7, 1.0];
 /// From how far off it launches once it has a lock, as a share of the farthest that the
 /// missile locks from. The first holds fire.
-const LAUNCHES_WITHIN: [f32; 5] = [0.0, 0.4, 0.6, 0.8, 0.95];
+const LAUNCHES_WITHIN: [f32; 5] = [0.0, 0.25, 0.4, 0.6, 0.8];
 
 /// It waits this long after a launch, to see what comes of it.
 const SECONDS_BETWEEN_LAUNCHES: f32 = 4.0;
