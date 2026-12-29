@@ -1,6 +1,7 @@
 import type { Painter } from "@/consoles";
 import type { PictureName } from "@/deck/board";
 import type { Box } from "../../tile";
+import * as account from "./account";
 import * as fights from "./fights";
 import * as jets from "./jet";
 import * as manoeuvres from "./manoeuvres";
@@ -10,6 +11,7 @@ import * as others from "./people";
 import * as lessons from "./school";
 import * as screens from "./screens";
 import * as settings from "./settings";
+import * as setup from "./setup";
 import * as skies from "./skies";
 
 /** What the pictures are drawn in, their middle at 0, 0. */
@@ -18,7 +20,7 @@ const HEIGHT = 90;
 /** A sign is about as wide as it is high. */
 const SIGN_WIDTH = 104;
 
-const SIGNS = { ...settings, ...lights, ...screens };
+const SIGNS = { ...account, ...setup, ...settings, ...lights, ...screens };
 
 export const PICTURES: Readonly<
   Record<PictureName, (painter: Painter) => void>

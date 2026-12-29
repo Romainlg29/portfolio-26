@@ -99,7 +99,22 @@ export type PictureName =
   | "bulb"
   | "horizon"
   | "reset"
-  | "split";
+  | "split"
+  | "passkey"
+  | "morePasskeys"
+  | "newPilot"
+  | "codes"
+  | "nameTag"
+  | "signOut"
+  | "signOutAll"
+  | "visor"
+  | "planeVoice"
+  | "instructorVoice"
+  | "gunAid"
+  | "seatCloser"
+  | "seatFarther"
+  | "seatHigher"
+  | "seatLower";
 
 /** Something to be pressed. */
 export type BoardKey = {

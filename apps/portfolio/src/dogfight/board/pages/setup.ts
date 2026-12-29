@@ -1,3 +1,4 @@
+import type { PictureName } from "@/deck/board";
 import {
   canFullscreen,
   isFullscreen,
@@ -17,9 +18,11 @@ import {
   type PlaneVoice,
   useAids,
 } from "../../school/useAids";
+import { canPoint } from "../../input/canPoint";
 import { useVr } from "../../vr/useVr";
-import type { LiveGroup, LiveKey, LivePage, ReadPage } from "../liveBoard";
-import { openPage } from "../useBoard";
+import type { BoardContext, LiveKey, ReadPage } from "../liveBoard";
+import { settingCards } from "../settingCards";
+import { openPage, type SetupPart, useBoard } from "../useBoard";
 
 const FREQUENCIES: readonly { frequency: Frequency; name: string }[] = [
   { frequency: "eachTime", name: "Every time" },
@@ -34,8 +37,7 @@ const NOTICE_LINES: Readonly<Partial<Record<NoticeStatus, string>>> = {
   failed: "Notifications did not turn on.",
 };
 
-/** On an upright phone, where a card is as large as two fingers. */
-const NARROW_COLUMNS = 2;
+const describe = (isOn: boolean): string => (isOn ? "On" : "Off");
 
 const changeSpeed = (steps: 1 | -1) => (): void => {
   const { least, most, step } = MOUSE_SPEED;
@@ -66,8 +68,7 @@ const lookKeys = (): readonly LiveKey[] => {
   const { isLookUpInverted, isLookAsideInverted } = useControls.getState();
 
   return [
-    speedKey("slower", -1),
-    speedKey("faster", 1),
+    ...(canPoint() ? [speedKey("slower", -1), speedKey("faster", 1)] : []),
     {
       id: "isLookUpInverted",
       name: "Up, down",
@@ -87,53 +88,52 @@ const lookKeys = (): readonly LiveKey[] => {
   ];
 };
 
-const pageKeys = (dogfight: Dogfight): readonly LiveKey[] => {
-  const { isOn, toggle } = useSound.getState();
-  const isFull = isFullscreen();
-  const { pilot, stage, account } = useDogfight.getState();
+const gunAidKey = (): LiveKey => {
   const { isGunAidOn } = useControls.getState();
+
+  return {
+    id: "gunAid",
+    name: "Gun aid",
+    note: describe(isGunAidOn),
+    picture: "gunAid",
+    spoken: `Aiming help for the gun, ${isGunAidOn ? "on" : "off"}`,
+    isOn: isGunAidOn,
+    press: () => useControls.setState({ isGunAidOn: !isGunAidOn }),
+  };
+};
+
+const fullscreenKeys = (): readonly LiveKey[] => {
+  const isFull = isFullscreen();
+
+  if (!canFullscreen()) return [];
 
   return [
     {
-      id: "gunAid",
-      name: isGunAidOn ? "Gun aid on" : "Gun aid off",
-      spoken: `Aiming help for the gun, ${isGunAidOn ? "on" : "off"}`,
-      isOn: isGunAidOn,
-      press: () => useControls.setState({ isGunAidOn: !isGunAidOn }),
+      id: "fullscreen",
+      name: "Fullscreen",
+      note: describe(isFull),
+      picture: "fullscreen",
+      isOn: isFull,
+      press: () => void toggleFullscreen(),
     },
-    ...(canSound()
-      ? [
-          {
-            id: "sound",
-            name: isOn ? "Sound on" : "Sound off",
-            picture: isOn ? ("soundOn" as const) : ("soundOff" as const),
-            press: toggle,
-          },
-        ]
-      : []),
-    ...(canFullscreen()
-      ? [
-          {
-            id: "fullscreen",
-            name: "Fullscreen",
-            picture: "fullscreen" as const,
-            isOn: isFull,
-            press: () => void toggleFullscreen(),
-          },
-        ]
-      : []),
-    // A username is chosen, and changed where the account is
-    ...(pilot && stage === "lobby" && account !== "signedIn"
-      ? [
-          {
-            id: "rename",
-            name: pilot.callsign,
-            picture: "callsign" as const,
-            spoken: `You fly as ${pilot.callsign}: draw another callsign`,
-            press: () => dogfight.rename(),
-          },
-        ]
-      : []),
+  ];
+};
+
+/** A username is chosen, and changed where the account is. */
+const callsignKeys = (dogfight: Dogfight): readonly LiveKey[] => {
+  const { pilot, stage, account } = useDogfight.getState();
+
+  if (!pilot || stage !== "lobby" || account === "signedIn") return [];
+
+  return [
+    {
+      id: "rename",
+      name: "Callsign",
+      note: pilot.callsign,
+      picture: "nameTag",
+      spoken: `You fly as ${pilot.callsign}: draw another callsign`,
+      press: () => dogfight.rename(),
+    },
   ];
 };
 
@@ -149,27 +149,39 @@ const INSTRUCTOR_NAMES: Readonly<Record<InstructorVoice, string>> = {
   off: "Silent",
 };
 
-/** Who speaks in the seat. A press goes on to the next one, who says something. */
-const voiceKeys = (): readonly LiveKey[] => {
+/**
+ * What is heard, and who speaks in the seat. A press on a voice goes on to the
+ * next one, who says something.
+ */
+const soundKeys = (): readonly LiveKey[] => {
+  const { isOn, toggle } = useSound.getState();
   const { planeVoice, instructorVoice } = useAids.getState();
   const plane = PLANE_NAMES[planeVoice];
   const instructor = INSTRUCTOR_NAMES[instructorVoice];
 
-  if (!canSound()) return [];
-
   return [
+    {
+      id: "sound",
+      name: "Sound",
+      note: describe(isOn),
+      picture: isOn ? "soundOn" : "soundOff",
+      isOn,
+      press: toggle,
+    },
     {
       id: "plane-voice",
       name: "Plane voice",
-      value: plane,
+      note: plane,
+      picture: "planeVoice",
       spoken: `Voice of the plane: ${plane}`,
       isOn: planeVoice !== "off",
       press: nextPlaneVoice,
     },
     {
       id: "instructor-voice",
-      name: "Instructor voice",
-      value: instructor,
+      name: "Instructor",
+      note: instructor,
+      picture: "instructorVoice",
       spoken: `Voice of the instructor: ${instructor}`,
       isOn: instructorVoice !== "off",
       press: nextInstructorVoice,
@@ -177,29 +189,28 @@ const voiceKeys = (): readonly LiveKey[] => {
   ];
 };
 
-/** Has the visitor told when somebody looks for a fight, or no more. */
+/**
+ * Has the visitor told when somebody looks for a fight, or no more. While it is
+ * on, each press has it told less often, and the last one never.
+ */
 const noticeKeys = ({ notices }: Dogfight): readonly LiveKey[] => {
   const { status, frequency } = useNotices.getState();
 
   if (status === "on") {
     const index = FREQUENCIES.findIndex((one) => one.frequency === frequency);
-    const next = FREQUENCIES[(index + 1) % FREQUENCIES.length]!;
-    const name = FREQUENCIES[index]?.name ?? "";
+    const next = FREQUENCIES[index + 1];
+    const name = FREQUENCIES[index]?.name ?? "On";
 
     return [
       {
         id: "notices",
-        name: "Notices on",
+        name: "Notices",
+        note: name,
         picture: "bellOn",
-        spoken: "Notify me when somebody looks for a fight, on",
-        press: () => void notices.turnOff(),
-      },
-      {
-        id: "frequency",
-        name,
-        picture: "clock",
-        spoken: `How often: ${name}`,
-        press: () => void notices.choose(next.frequency),
+        isOn: true,
+        spoken: `Notify me when somebody looks for a fight: ${name}`,
+        press: () =>
+          void (next ? notices.choose(next.frequency) : notices.turnOff()),
       },
     ];
   }
@@ -208,7 +219,8 @@ const noticeKeys = ({ notices }: Dogfight): readonly LiveKey[] => {
   return [
     {
       id: "notices",
-      name: status === "asking" ? "Asking" : "Notices off",
+      name: "Notices",
+      note: status === "asking" ? "Asking" : "Off",
       picture: "bellOff",
       spoken: "Notify me when somebody looks for a fight, off",
       press: () => {
@@ -218,79 +230,102 @@ const noticeKeys = ({ notices }: Dogfight): readonly LiveKey[] => {
   ];
 };
 
-const seatKey = (move: SeatMove, name: string): LiveKey => ({
+const seatKey = (
+  move: SeatMove,
+  name: string,
+  picture: PictureName,
+): LiveKey => ({
   id: `seat-${move}`,
   name,
+  picture,
   spoken: `Seat ${move}`,
   press: () => moveSeat(move),
 });
 
-/** What can be set in a headset, where there is no mouse and no page. */
-const readWornSetup = (dogfight: Dogfight): LivePage => {
-  const { framesPerSecond, center } = useVr.getState();
-  const keys: readonly LiveKey[] = [
-    { id: "center", name: "Centre view", picture: "center", press: center },
-    ...pageKeys(dogfight).filter(({ id }) => id !== "fullscreen"),
-  ];
+/** In a headset the head is turned by itself, and it is the seat that moves. */
+const seatKeys = (): readonly LiveKey[] => [
+  {
+    id: "center",
+    name: "Centre",
+    picture: "center",
+    spoken: "Centre view",
+    press: useVr.getState().center,
+  },
+  seatKey("closer", "Closer", "seatCloser"),
+  seatKey("farther", "Farther", "seatFarther"),
+  seatKey("higher", "Higher", "seatHigher"),
+  seatKey("lower", "Lower", "seatLower"),
+];
+
+type Part = { name: string; keys: readonly LiveKey[]; lines?: string[] };
+
+const readParts = ({
+  dogfight,
+  isWorn,
+}: BoardContext): Readonly<Record<SetupPart, Part>> => {
+  const isLobby = useDogfight.getState().stage === "lobby";
+  const hasNotices = isLobby && !isWorn;
+  const line = NOTICE_LINES[useNotices.getState().status];
 
   return {
-    title: `Setup, ${framesPerSecond} frames a second`,
-    groups: [
-      { columns: keys.length, keys },
-      { columns: 2, isSmall: true, keys: voiceKeys() },
-      {
-        label: "Seat",
-        columns: 4,
-        isSmall: true,
-        keys: [
-          seatKey("closer", "Closer"),
-          seatKey("farther", "Farther"),
-          seatKey("higher", "Higher"),
-          seatKey("lower", "Lower"),
-        ],
-      },
-    ],
+    general: {
+      name: "General",
+      keys: [
+        gunAidKey(),
+        ...(isWorn ? [] : fullscreenKeys()),
+        ...callsignKeys(dogfight),
+        ...(hasNotices ? noticeKeys(dogfight) : []),
+      ],
+      lines: hasNotices && line !== undefined ? [line] : [],
+    },
+    sound: { name: "Sound", keys: canSound() ? soundKeys() : [] },
+    view: isWorn
+      ? { name: "Seat", keys: seatKeys() }
+      : { name: "Look", keys: lookKeys() },
   };
 };
 
+const PARTS = [
+  "general",
+  "sound",
+  "view",
+] as const satisfies readonly SetupPart[];
+
 /** The notice that the ground's pictures come with. */
-const creditKeys = (): readonly LiveKey[] => [
-  { id: "credits", name: "Map credits", press: () => openPage("credits") },
-];
+const CREDITS: LiveKey = {
+  id: "credits",
+  name: "Map credits",
+  press: () => openPage("credits"),
+};
 
-/** How the page is seen and heard, and how the head is turned. */
+const titleOf = (part: SetupPart, { isWorn }: BoardContext): string => {
+  if (isWorn) {
+    return `Setup, ${useVr.getState().framesPerSecond} frames a second`;
+  }
+  if (part !== "view" || !canPoint()) return "Setup";
+
+  return `Mouse speed ${useControls.getState().mouseSpeed.toFixed(1)}`;
+};
+
+/** One kind of thing at a time, each a card that says how it stands. */
 export const readSetup: ReadPage = (context) => {
-  const { dogfight, isCompact, isSideways, isWorn } = context;
+  const parts = readParts(context);
+  const open = useBoard.getState().setup;
+  const { keys, lines = [] } = parts[open];
   const isLobby = useDogfight.getState().stage === "lobby";
-  const tabs = isLobby ? creditKeys() : [];
-
-  if (isWorn) return { ...readWornSetup(dogfight), tabs };
-
-  const line = NOTICE_LINES[useNotices.getState().status];
-  const lines = isLobby && line !== undefined ? [line] : [];
-  const isNarrow = isCompact && !isSideways;
-  const cards = (keys: readonly LiveKey[]): LiveGroup => ({
-    columns: isNarrow ? NARROW_COLUMNS : keys.length,
-    isSmall: true,
-    keys,
-  });
 
   return {
-    title: "Setup",
+    title: titleOf(open, context),
     lines,
-    tabs,
-    groups: [
-      cards([...pageKeys(dogfight), ...(isLobby ? noticeKeys(dogfight) : [])]),
-      {
-        ...cards(lookKeys()),
-        // It would take a row's height from the cards of an upright phone
-        ...(isNarrow
-          ? {}
-          : {
-              label: `Mouse, speed ${useControls.getState().mouseSpeed.toFixed(1)}`,
-            }),
-      },
-      { ...cards(voiceKeys()), columns: 2 },
+    tabs: [
+      ...PARTS.filter((part) => parts[part].keys.length > 0).map((part) => ({
+        id: `setup-${part}`,
+        name: parts[part].name,
+        isOn: part === open,
+        press: () => useBoard.setState({ setup: part }),
+      })),
+      ...(isLobby ? [CREDITS] : []),
     ],
+    groups: [settingCards(keys, context)],
   };
 };

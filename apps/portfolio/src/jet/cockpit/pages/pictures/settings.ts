@@ -1,5 +1,5 @@
 import type { Painter } from "@/consoles";
-import { area, brackets, jet, line } from "./marks";
+import { area, arrow, brackets, jet, line } from "./marks";
 
 type Draw = (painter: Painter) => void;
 
@@ -34,8 +34,19 @@ export const soundOff: Draw = (painter) => {
 
 /** All of a screen, its corners pulled out. */
 export const fullscreen: Draw = (painter) => {
-  painter.fillBox({ x: -30, y: -18, width: 60, height: 36 }, "line");
-  brackets(painter, { x: 0, y: 0 }, 40);
+  painter.fillBox({ x: -18, y: -12, width: 36, height: 24 }, "body");
+  line(painter, { shade: "bright", thickness: 5 }, (path) => {
+    for (const [across, down] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ] as const) {
+      path.moveTo(across * 36, down * 13);
+      path.lineTo(across * 36, down * 28);
+      path.lineTo(across * 20, down * 28);
+    }
+  });
 };
 
 /** The name on a pilot's chest. */
@@ -112,32 +123,21 @@ export const faster = mouseThatLeaves(3);
 
 const DOWN = Math.PI / 2;
 
-type Arrow = { x: number; y: number; angle: number };
-
-const arrow = (painter: Painter, { x, y, angle }: Arrow): void => {
-  const { context } = painter;
-
-  context.save();
-  context.translate(x, y);
-  context.rotate(angle);
-  area(painter, "bright", (path) => {
-    path.moveTo(26, 0);
-    path.lineTo(0, -20);
-    path.lineTo(0, -7);
-    path.lineTo(-24, -7);
-    path.lineTo(-24, 7);
-    path.lineTo(0, 7);
-    path.lineTo(0, 20);
+const eye = (painter: Painter, x: number): void => {
+  area(painter, "body", (path) => {
+    path.moveTo(x - 26, 0);
+    path.quadraticCurveTo(x, -38, x + 26, 0);
+    path.quadraticCurveTo(x, 38, x - 26, 0);
   });
-  context.restore();
+  area(painter, "screen", (path) => path.arc(x, 0, 10, 0, Math.PI * 2));
 };
 
-/** Which way one looks when the mouse goes up, or to the right. */
+/** Which way one looks when the mouse or a finger goes up, or to the right. */
 const look =
   (angle: number): Draw =>
   (painter) => {
-    mouse(painter, -24);
-    arrow(painter, { x: 26, y: 0, angle });
+    eye(painter, -26);
+    arrow(painter, { x: 28, y: 0, angle });
   };
 
 export const lookUpNormal = look(-DOWN);
