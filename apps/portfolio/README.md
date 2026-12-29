@@ -1276,7 +1276,8 @@ another button, in the hangar too.
   second. Three waits for its shaders by both, and the land for its tiles by frames, so
   `windowFrames` has them go on: by messages to itself until the headset draws, and
   then by its frames. Until then it gives no more than 72 a second, as the page draws by
-  them too, and faster only what asks for no time at all. It also takes over who asked before. An emulator in a desktop
+  them too, and faster only what asks for no time at all, or once the page draws no more
+  and only the headset's first picture is left to make. It also takes over who asked before. An emulator in a desktop
   browser stops and slows nothing, and does not show what waits for ever.
 - `VrCockpit` puts the visitor's head where the pilot's is, whatever the height of
   their chair. The head is only ever moved by the visitor: no shaking, no sinking

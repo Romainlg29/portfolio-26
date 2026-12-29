@@ -48,23 +48,6 @@ describe("the window's frames while a headset is worn", () => {
     expect(stopped.setTimeout).not.toHaveBeenCalled();
   });
 
-  it("come no faster than a headset draws, for what draws by them", async () => {
-    let drawn = 0;
-    const draw = (): void => {
-      drawn += 1;
-      window.requestAnimationFrame(draw);
-    };
-
-    frames.hold();
-    draw();
-    await new Promise((resolve) => {
-      setTimeout(resolve, 200);
-    });
-
-    expect(drawn).toBeGreaterThan(1);
-    expect(drawn).toBeLessThan(18);
-  });
-
   it("come also for whoever asked before the headset stopped them", async () => {
     frames.watch();
     await new Promise<number>((resolve) => {
@@ -86,6 +69,43 @@ describe("the window's frames while a headset is worn", () => {
     frames.run(20);
 
     expect(draw.mock.calls).toStrictEqual([[10], [20]]);
+  });
+});
+
+/** How often somebody draws in a while who asks for the next one each time. */
+const countDrawn = async (): Promise<number> => {
+  let drawn = 0;
+  const draw = (): void => {
+    drawn += 1;
+    window.requestAnimationFrame(draw);
+  };
+
+  draw();
+  await new Promise((resolve) => {
+    setTimeout(resolve, 200);
+  });
+
+  return drawn;
+};
+
+describe("the pace of the window's frames", () => {
+  it("is the headset's, as the page draws by them", async () => {
+    frames.hold();
+
+    const drawn = await countDrawn();
+
+    expect(drawn).toBeGreaterThan(1);
+    expect(drawn).toBeLessThan(18);
+  });
+
+  it("is quicker once the page draws no more, and only until it does", async () => {
+    frames.hold();
+    frames.hurry();
+    expect(await countDrawn()).toBeGreaterThan(20);
+
+    frames.release();
+    frames.hold();
+    expect(await countDrawn()).toBeLessThan(18);
   });
 });
 
