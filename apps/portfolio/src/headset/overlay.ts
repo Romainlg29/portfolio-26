@@ -1,4 +1,4 @@
-import type { Mesh, Object3D, PerspectiveCamera } from "three";
+import type { Mesh, PerspectiveCamera } from "three";
 import { Quaternion, Vector3 } from "three";
 
 /** After all that is in the world, in this order. */
@@ -24,18 +24,22 @@ const attitude = new Quaternion();
 const ahead = new Vector3();
 
 /**
- * Hangs a mesh before the eyes, however the head turns.
- * @param inside What the mesh is a part of
+ * Hangs a mesh before the eyes, however the head turns. It is part of something
+ * that has no parent but the scene.
+ * @param looked Which way it hangs in the world, if not where the eyes look now
  * @hot
  */
 export const hangBefore = (
   mesh: Mesh,
   camera: PerspectiveCamera,
-  inside: Object3D,
   meters: number,
+  looked?: Quaternion,
 ): void => {
+  const inside = mesh.parent!;
+
   camera.getWorldPosition(place);
-  camera.getWorldQuaternion(attitude);
+  if (looked) attitude.copy(looked);
+  else camera.getWorldQuaternion(attitude);
   ahead.set(0, 0, -meters).applyQuaternion(attitude);
   mesh.position.copy(inside.worldToLocal(place.add(ahead)));
   mesh.quaternion.copy(inside.quaternion).invert().multiply(attitude);

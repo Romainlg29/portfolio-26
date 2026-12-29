@@ -133,7 +133,6 @@ export class WornSession {
     const { renderer } = stage;
 
     this._session = null;
-    this._savings = null;
     this._hasBegun = false;
     this._endFrames();
     renderer.xr.enabled = false;
@@ -142,6 +141,7 @@ export class WornSession {
     this._place.end(stage);
     this._isOpen = false;
     this._tell();
+    this._savings = null;
   };
 
   protected _tell(): void {
@@ -152,6 +152,7 @@ export class WornSession {
     record(this._place.name, {
       seconds: Math.round(seconds),
       framesPerSecond: Math.round(this._frames / seconds),
+      saved: this._savings?.count ?? 0,
     });
     this._frames = 0;
   }

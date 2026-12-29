@@ -1,11 +1,12 @@
 //! Every fight that was flown, to show it again and to teach bots: its recording in a
 //! file of its own, and who flew it in the records. None is ever deleted.
+use crate::gallery::has_flown;
 use crate::look::Paint;
 use crate::protocol::Mode;
 use crate::rating::Score;
 use crate::records::{PilotId, Records, RecordsError, name, seen_by, unix_seconds};
 use combat::fight::{Ending, Side};
-use rusqlite::{Transaction, params};
+use rusqlite::{Connection, Row, Transaction, params};
 use serde::Serialize;
 use std::fs;
 use std::io::{self, Write};
@@ -64,6 +65,8 @@ pub struct PastFlight {
     pub ending: Option<String>,
     pub seconds: u32,
     pub ended_at: i64,
+    /// Whether everybody can see it
+    pub is_shared: bool,
 }
 
 #[derive(Debug)]
@@ -151,50 +154,44 @@ impl Records {
         }
     }
 
-    fn flight_path(&self, id: FlightId) -> PathBuf {
+    pub fn flight_path(&self, id: FlightId) -> PathBuf {
         self.flights().join(format!("{id}.flight"))
     }
 
     /// The newest first.
     pub async fn flights_of(&self, pilot: PilotId) -> Result<Vec<PastFlight>, RecordsError> {
         self.ask(move |connection| {
-            let question = "
-                SELECT id, mode, iif(one = ?1, two_callsign, one_callsign), score, ending, seconds, ended_at,
-                one IS ?1, NULL, paints FROM flights WHERE one = ?1 OR two = ?1
-                UNION ALL
-                SELECT flights.id, mode, '', fliers.score, fliers.ending, seconds, ended_at,
-                TRUE, fliers.place, paints FROM fliers JOIN flights ON flights.id = flight WHERE pilot = ?1
-                ORDER BY 1 DESC LIMIT ?2";
+            let question = format!(
+                "WITH seen AS (
+                    SELECT id AS flight, ?1 AS pilot FROM flights WHERE one = ?1 OR two = ?1
+                    UNION SELECT flight, pilot FROM fliers WHERE pilot = ?1
+                    ORDER BY 1 DESC LIMIT ?2
+                ) {SEEN} ORDER BY flights.id DESC"
+            );
             let mut flights: Vec<PastFlight> = connection
-                .prepare_cached(question)?
-                .query_map(params![pilot, MOST_LISTED], |row| {
-                    let is_first: bool = row.get(7)?;
-                    let place = row.get::<_, Option<u8>>(8)?.unwrap_or(u8::from(!is_first));
-
-                    Ok(PastFlight {
-                        id: row.get(0)?,
-                        mode: row.get(1)?,
-                        side: Side::ALL.get(usize::from(place)).map(name).unwrap_or_default(),
-                        opponent: row.get(2)?,
-                        players: Vec::new(),
-                        paints: split_paints(&row.get::<_, String>(9)?),
-                        score: seen_by(is_first, row.get(3)?),
-                        ending: row.get(4)?,
-                        seconds: row.get(5)?,
-                        ended_at: row.get(6)?,
-                    })
-                })?
+                .prepare_cached(&question)?
+                .query_map(params![pilot, MOST_LISTED], read_past)?
                 .collect::<Result<_, _>>()?;
 
-            for flight in flights.iter_mut().filter(|flight| flight.opponent.is_empty()) {
-                flight.players = connection
-                    .prepare_cached("SELECT callsign FROM fliers WHERE flight = ?1 ORDER BY place")?
-                    .query_map([flight.id], |row| row.get(0))?
-                    .collect::<Result<_, _>>()?;
-                flight.opponent = others_of(flight);
+            for flight in &mut flights {
+                flight.name_players(connection)?;
             }
 
             Ok(flights)
+        })
+        .await
+    }
+
+    /// Whether somebody may have the recording: who flew it, and everybody once it is shown.
+    pub async fn may_see(&self, id: FlightId, pilot: Option<PilotId>) -> Result<bool, RecordsError> {
+        self.ask(move |connection| {
+            let question = "SELECT 1 FROM shares WHERE flight = ?1 AND is_shown = 1";
+
+            if connection.prepare_cached(question)?.exists([id])? {
+                return Ok(true);
+            }
+
+            pilot.map_or(Ok(false), |pilot| has_flown(connection, id, pilot))
         })
         .await
     }
@@ -218,6 +215,58 @@ impl Records {
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
             Err(error) => Err(error.into()),
         }
+    }
+}
+
+/// Asks for flights as pilots have them, each `flight` as its `pilot` from the table `seen`.
+/// `read_past` reads what comes of it.
+pub const SEEN: &str = "
+    SELECT flights.id, mode, one_callsign, two_callsign, one IS seen.pilot AS is_one, place, seconds,
+    ended_at, paints, is_uploaded, callsign,
+    iif(place IS NULL, flights.score, fliers.score) AS score,
+    iif(place IS NULL, flights.ending, fliers.ending) AS ending,
+    EXISTS (SELECT 1 FROM shares WHERE flight = flights.id AND is_shown = 1) AS is_shared
+    FROM seen JOIN flights ON flights.id = seen.flight
+    LEFT JOIN (SELECT flight, place, pilot, score, ending FROM fliers) AS fliers
+    ON fliers.flight = seen.flight AND fliers.pilot = seen.pilot
+    LEFT JOIN (SELECT id, callsign FROM pilots) AS pilots ON pilots.id = seen.pilot";
+
+/// Of one among many `name_players` says the rest.
+pub fn read_past(row: &Row) -> rusqlite::Result<PastFlight> {
+    let is_one: bool = row.get("is_one")?;
+    let place: Option<u8> = row.get("place")?;
+    let side = place.unwrap_or(u8::from(!is_one));
+
+    Ok(PastFlight {
+        id: row.get("id")?,
+        mode: row.get("mode")?,
+        side: Side::ALL.get(usize::from(side)).map(name).unwrap_or_default(),
+        opponent: match place {
+            Some(_) => String::new(),
+            None => row.get(if is_one { "two_callsign" } else { "one_callsign" })?,
+        },
+        players: Vec::new(),
+        paints: split_paints(&row.get::<_, String>("paints")?),
+        score: seen_by(is_one || place.is_some(), row.get("score")?),
+        ending: row.get("ending")?,
+        seconds: row.get("seconds")?,
+        ended_at: row.get("ended_at")?,
+        is_shared: row.get("is_shared")?,
+    })
+}
+
+impl PastFlight {
+    /// Among many, says who they were.
+    pub fn name_players(&mut self, connection: &Connection) -> rusqlite::Result<()> {
+        if self.opponent.is_empty() {
+            self.players = connection
+                .prepare_cached("SELECT callsign FROM fliers WHERE flight = ?1 ORDER BY place")?
+                .query_map([self.id], |row| row.get(0))?
+                .collect::<Result<_, _>>()?;
+            self.opponent = others_of(self);
+        }
+
+        Ok(())
     }
 }
 

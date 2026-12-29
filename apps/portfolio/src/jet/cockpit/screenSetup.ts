@@ -23,10 +23,25 @@ export const FLYING_SMALL_PAGES: readonly SmallPageId[] = [
   "systems",
 ];
 
+/** The most pages that the wide screen has side by side. */
+export const MOST_PANES = 3;
+
+/** What one wants beside another page, the most useful first. */
+const BESIDE: readonly PageId[] = [
+  "radar",
+  "defence",
+  "tactical",
+  "stores",
+  "systems",
+  "lights",
+];
+
 /** How the pilot wants the screens of a fight. */
 export type ScreenSetup = {
   /** The wide one's tabs in their order: it opens on the first */
   pages: readonly PageId[];
+  /** Those it opens on side by side, or none for the first tab alone */
+  panes: readonly PageId[];
   smallPage: SmallPageId;
   /** How far the radar's page and the tactical one show */
   scaleMeters: number;
@@ -38,13 +53,24 @@ const STORAGE_KEY = "jet-screens";
 
 /** One near to the other is watched, and one far off is searched for. */
 export const FIRST_SETUPS: Setups = {
-  dogfight: { pages: FLYING_PAGES, smallPage: "horizon", scaleMeters: 20_000 },
+  dogfight: {
+    pages: FLYING_PAGES,
+    panes: [],
+    smallPage: "horizon",
+    scaleMeters: 20_000,
+  },
   bvr: {
     pages: ["radar", ...FLYING_PAGES.filter((page) => page !== "radar")],
+    panes: [],
     smallPage: "weapons",
     scaleMeters: 80_000,
   },
-  guns: { pages: FLYING_PAGES, smallPage: "horizon", scaleMeters: 20_000 },
+  guns: {
+    pages: FLYING_PAGES,
+    panes: [],
+    smallPage: "horizon",
+    scaleMeters: 20_000,
+  },
 };
 
 const pick = <Choice>(
@@ -53,15 +79,27 @@ const pick = <Choice>(
   otherwise: Choice,
 ): Choice => choices.find((choice) => choice === wanted) ?? otherwise;
 
-const parseSetup = (kept: unknown, first: ScreenSetup): ScreenSetup => {
-  const saved = (kept ?? {}) as Partial<Record<keyof ScreenSetup, unknown>>;
-  const asked: unknown[] = Array.isArray(saved.pages) ? saved.pages : [];
-  const pages = [...new Set(asked)].flatMap((wanted) =>
+/** The pages of the air among what was kept, each once. */
+const parsePages = (kept: unknown): readonly PageId[] => {
+  const asked: unknown[] = Array.isArray(kept) ? kept : [];
+
+  return [...new Set(asked)].flatMap((wanted) =>
     FLYING_PAGES.filter((page) => page === wanted),
   );
+};
+
+/** One page alone is not beside any other: the screen is then whole. */
+const asPanes = (pages: readonly PageId[]): readonly PageId[] =>
+  pages.length > 1 ? pages.slice(0, MOST_PANES) : [];
+
+const parseSetup = (kept: unknown, first: ScreenSetup): ScreenSetup => {
+  const saved = (kept ?? {}) as Partial<Record<keyof ScreenSetup, unknown>>;
+  const pages = parsePages(saved.pages);
 
   return {
     pages: pages.length > 0 ? pages : first.pages,
+    // Kept before there were any, it has none
+    panes: asPanes(parsePages(saved.panes)),
     smallPage: pick(FLYING_SMALL_PAGES, saved.smallPage, first.smallPage),
     scaleMeters: pick<number>(
       SCALES_METERS,
@@ -133,13 +171,46 @@ const change = (changed: Partial<ScreenSetup>): void => {
 
 /** Takes a page off the wide screen, or puts it back after the others. */
 export const togglePage = (page: PageId): void => {
-  const { pages } = screenSetup();
+  const { pages, panes } = screenSetup();
   const others = pages.filter((other) => other !== page);
 
   // A screen with no page at all would have nothing to press
   if (others.length === 0) return;
 
-  change({ pages: others.length < pages.length ? others : [...pages, page] });
+  change(
+    others.length < pages.length
+      ? { pages: others, panes: asPanes(panes.filter((pane) => pane !== page)) }
+      : { pages: [...pages, page] },
+  );
+};
+
+/** Has a fight begin with these side by side, or with none. */
+export const keepPanes = (panes: readonly PageId[]): void =>
+  change({ panes: asPanes(panes) });
+
+/**
+ * The same screen in one part more, or whole again after the last.
+ * @param shown What it shows now: more than one is side by side
+ * @returns Those side by side, or none for a whole screen
+ */
+export const splitFurther = (
+  shown: readonly PageId[],
+  pages: readonly PageId[],
+): readonly PageId[] => {
+  if (shown.length >= MOST_PANES) return [];
+
+  const next = BESIDE.find(
+    (page) => pages.includes(page) && !shown.includes(page),
+  );
+
+  return next ? [...shown, next] : [];
+};
+
+/** Splits the screen that a fight begins with. */
+export const nextSplit = (): void => {
+  const { pages, panes } = screenSetup();
+
+  keepPanes(splitFurther(panes.length > 0 ? panes : [pages[0]!], pages));
 };
 
 const after = <Choice>(choices: readonly Choice[], choice: Choice): Choice =>

@@ -25,7 +25,7 @@ import {
   showPage,
   type SmallPageId,
   switchTo,
-  pagesShown,
+  putNextPage,
   type PageId,
   useCockpit,
 } from "./useCockpit";
@@ -78,7 +78,8 @@ const actions = new Map<ControlId, () => void>([
   ["radar", toggleRadar],
   ["trigger", pull("Trigger")],
   ["release", pull("Release")],
-  ["cursor", () => moveCursor()],
+  // The throttle's hat goes through the wide screen's pages
+  ["cursor", putNextPage],
   [
     "master-arm",
     () => {
@@ -106,15 +107,6 @@ const knobActions = new Map<ControlId, (share: number) => void>([
   ...lightKnobs,
   ...flightKnobs,
 ]);
-
-/** The throttle's hat goes through the wide screen's pages. */
-const moveCursor = (): void => {
-  const { page } = useCockpit.getState();
-
-  const pages = pagesShown();
-
-  showPage(pages[(pages.indexOf(page) + 1) % pages.length]!);
-};
 
 export const toggleCanopy = (): void => {
   const { isCanopyOpen } = useJetSettings.getState();

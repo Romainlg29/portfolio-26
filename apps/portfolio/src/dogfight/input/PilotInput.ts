@@ -38,6 +38,8 @@ export const SEAT_KEYS = [
   "showPage5",
   "showPage6",
   "nextPage",
+  "splitScreen",
+  "nextPane",
   "nextSmallPage",
   "shorterRange",
   "longerRange",

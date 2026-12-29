@@ -3,13 +3,14 @@ import {
   MathUtils,
   Mesh,
   MeshBasicMaterial,
-  type Object3D,
   type PerspectiveCamera,
   PlaneGeometry,
+  Quaternion,
   SRGBColorSpace,
 } from "three";
 import { screenGlow } from "@/scene/leaveLight";
 import type { Visor } from "../hud/Scope";
+import { isTurnOfClouds } from "./turns";
 import { hangBefore, ORDER, OVER_ALL } from "@/headset/overlay";
 
 /** What a headset shows sharply: farther out nobody reads. */
@@ -26,7 +27,11 @@ const BRIGHTNESS = 1.6;
 export class VrVisor extends Mesh<PlaneGeometry, MeshBasicMaterial> {
   readonly face: Visor;
 
+  /** Whether it is painted in this frame */
+  readonly isDue = (): boolean => this.visible && !isTurnOfClouds();
   protected readonly _texture: CanvasTexture;
+  /** Where the eyes looked when it was painted last */
+  protected readonly _looked = new Quaternion();
 
   constructor() {
     const canvas = document.createElement("canvas");
@@ -56,13 +61,17 @@ export class VrVisor extends Mesh<PlaneGeometry, MeshBasicMaterial> {
 
   /**
    * Hangs before the eyes. What is painted later in the frame is shown in it.
+   * In a frame that it is not painted in, it hangs in the world as it did.
    * @hot
    */
-  follow(camera: PerspectiveCamera, inside: Object3D): void {
-    hangBefore(this, camera, inside, METERS);
+  follow(camera: PerspectiveCamera): void {
+    if (this.isDue()) {
+      camera.getWorldQuaternion(this._looked);
+      this._texture.needsUpdate = true;
+    }
+    hangBefore(this, camera, METERS, this._looked);
     // It is a screen as well, whatever it lets through
     this.material.color.setScalar(BRIGHTNESS * screenGlow.value);
-    this._texture.needsUpdate = true;
   }
 
   override dispose(): void {

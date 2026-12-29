@@ -3,6 +3,7 @@ import type { Saving } from "./Savings";
 
 /** What the picture's edges are drawn with at first: 1 is a headset's most. */
 const LEAST = 0.33;
+const MORE = 0.67;
 
 /**
  * Has the picture's edges be drawn a little coarser, and gives what makes them
@@ -13,5 +14,8 @@ export const blurEdges = ({
 }: WebGPURenderer): readonly [more: Saving, most: Saving] => {
   xr.setFoveation(LEAST);
 
-  return [() => xr.setFoveation(0.67), () => xr.setFoveation(1)];
+  return [
+    (isSaved) => xr.setFoveation(isSaved ? MORE : LEAST),
+    (isSaved) => xr.setFoveation(isSaved ? 1 : MORE),
+  ];
 };

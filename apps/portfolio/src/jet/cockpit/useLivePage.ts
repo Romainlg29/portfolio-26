@@ -24,12 +24,25 @@ const CALM_MILLISECONDS = 2000;
 const FLIGHT_STATE: Live = { milliseconds: 1000, part: null, wholeEvery: 1 };
 
 /** What goes on by itself on a page now, or undefined for a still one. */
-export const liveOf = (page: PageId): Live | undefined => {
+const liveOfPage = (page: PageId): Live | undefined => {
   const { live } = pageOf(page, null);
 
   if (isOnWheels()) return live?.isOnGround === true ? live : undefined;
 
   return live ?? FLIGHT_STATE;
+};
+
+/** The same for several side by side, all drawn as often as the quickest. */
+export const liveOf = (
+  page: PageId,
+  panes: readonly PageId[] = [],
+): Live | undefined => {
+  if (panes.length === 0) return liveOfPage(page);
+
+  const paces = panes.map((pane) => liveOfPage(pane)?.milliseconds ?? Infinity);
+  const milliseconds = Math.min(...paces);
+
+  return { milliseconds, part: null, wholeEvery: 1 };
 };
 
 let wasWarned = false;
@@ -46,8 +59,12 @@ const hearWarning = (): void => {
 };
 
 /** Goes on with one page until it is told to stop. */
-const play = (wide: Console, page: PageId): (() => void) | undefined => {
-  const live = liveOf(page);
+const play = (
+  wide: Console,
+  page: PageId,
+  panes: readonly PageId[],
+): (() => void) | undefined => {
+  const live = liveOf(page, panes);
 
   if (!live) return undefined;
 
@@ -110,12 +127,13 @@ export const useLivePage = (
   isSeated: boolean,
 ): void => {
   const page = useCockpit((state) => state.page);
+  const panes = useCockpit((state) => state.panes);
   const isParked = useWeightOnWheels((state) => state.isOnWheels);
 
   useEffect(() => (isSeated ? keepMoving(wide) : undefined), [wide, isSeated]);
   useEffect(
-    () => (isSeated ? play(wide, page) : undefined),
-    [wide, isSeated, page, isParked],
+    () => (isSeated ? play(wide, page, panes) : undefined),
+    [wide, isSeated, page, panes, isParked],
   );
   useEffect(
     () => (isSeated && !isParked ? followJet(small) : undefined),

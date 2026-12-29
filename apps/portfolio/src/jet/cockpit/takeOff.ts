@@ -90,11 +90,11 @@ export const openScreens = (fight: FightKind): void => {
   chooseFight(fight);
   setSwitches();
 
-  const { pages, smallPage, scaleMeters } = screenSetup();
+  const { pages, panes, smallPage, scaleMeters } = screenSetup();
 
   useSensors.setState({ scaleMeters });
-  useCockpit.setState({ smallPage, message: "" });
-  showPage(pages[0]!);
+  useCockpit.setState({ smallPage, message: "", panes });
+  showPage(panes[0] ?? pages[0]!);
 };
 
 /**

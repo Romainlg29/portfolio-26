@@ -16,18 +16,28 @@ const kept = z.object({ id: z.number() });
 /** What became of a flight that was sent in: `later` is worth another try. */
 export type Sent = { id: number } | "refused" | "later";
 
+/** Whose flights are asked for, and what shows that they may have them. */
+export type Owner = { pilot: number; caller: Caller | null };
+
+/** Nobody says who they are where the server has not said it either. */
+const callAsAny = (caller: Caller | null) => (caller ? callAs(caller) : {});
+
 /**
- * The last flights of a pilot, the newest first. A server from before there
+ * The last flights of the pilot who asks, the newest first. A server from before there
  * were any has none.
  */
 export const fetchFlights = async (
   serverAddress: string,
-  pilot: number,
+  { pilot, caller }: Owner,
   signal?: AbortSignal,
 ): Promise<readonly ServerFlight[]> => {
   const address = httpAddress(serverAddress, `/pilots/${pilot}/flights`);
   // The one that has just been flown is not in an answer from before
-  const answer = await fetch(address, { signal, cache: "no-store" });
+  const answer = await fetch(address, {
+    ...callAsAny(caller),
+    signal,
+    cache: "no-store",
+  });
 
   if (answer.status === NOT_FOUND) return [];
   if (!answer.ok) throw new Error(`The flights answer ${answer.status}`);
@@ -35,12 +45,16 @@ export const fetchFlights = async (
   return readServerFlights(await answer.json());
 };
 
-/** The recording of a flight. */
+/** The recording of a flight: one of whoever asks, or one that is shown to everybody. */
 export const fetchFlight = async (
   serverAddress: string,
   id: number,
+  caller: Caller | null,
 ): Promise<Uint8Array<ArrayBuffer>> => {
-  const answer = await fetch(httpAddress(serverAddress, `/flights/${id}`));
+  const answer = await fetch(httpAddress(serverAddress, `/flights/${id}`), {
+    ...callAsAny(caller),
+    cache: "no-store",
+  });
 
   if (!answer.ok) throw new Error(`The flight answers ${answer.status}`);
 

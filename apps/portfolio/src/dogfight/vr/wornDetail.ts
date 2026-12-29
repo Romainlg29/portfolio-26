@@ -5,8 +5,6 @@ import { isInVr } from "./useVr";
 export type WornDetail = {
   /** How wide the picture of the clouds is, that both eyes look through */
   cloudPixels: number;
-  /** Whether the clouds are those of the page, or simple puffs */
-  hasVolume: boolean;
   /** Whether the land may be as fine as the device's amounts have it */
   isFineLand: boolean;
   hasBuildings: boolean;
@@ -19,7 +17,6 @@ export type WornDetail = {
 
 const FINEST: Readonly<WornDetail> = {
   cloudPixels: 1280,
-  hasVolume: true,
   isFineLand: true,
   hasBuildings: true,
   hasSmoke: true,
@@ -31,16 +28,18 @@ export const wornDetail: WornDetail = { ...FINEST };
 export const restoreDetail = (): void => void Object.assign(wornDetail, FINEST);
 
 const save =
-  (less: Partial<WornDetail>): Saving =>
-  () =>
-    void Object.assign(wornDetail, less);
+  (less: Partial<WornDetail>, before: Partial<WornDetail> = FINEST): Saving =>
+  (isSaved) => {
+    for (const key of Object.keys(less) as (keyof WornDetail)[]) {
+      Object.assign(wornDetail, { [key]: (isSaved ? less : before)[key] });
+    }
+  };
 
 export const COARSER_CLOUDS = save({ cloudPixels: 900 });
-export const COARSEST_CLOUDS = save({ cloudPixels: 640 });
+export const COARSEST_CLOUDS = save({ cloudPixels: 640 }, { cloudPixels: 900 });
 export const COARSER_LAND = save({ isFineLand: false });
 export const NO_BUILDINGS = save({ hasBuildings: false });
 export const NO_SMOKE = save({ hasSmoke: false });
-export const PUFFS = save({ hasVolume: false });
 
 /**
  * Whether smoke and blasts are drawn as the page has them, in aeronautic's

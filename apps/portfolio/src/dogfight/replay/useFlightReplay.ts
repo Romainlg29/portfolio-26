@@ -49,6 +49,8 @@ export type Section = { fromSeconds: number; untilSeconds: number };
 /** The flight that is shown. */
 export type OpenFlight = {
   opponent: string;
+  /** Whose it is, or nobody for the visitor's own */
+  pilot?: string;
   /** Everybody in it, the visitor first */
   jets: readonly FilmedJet[];
   hasMissiles: boolean;

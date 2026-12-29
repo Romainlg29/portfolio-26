@@ -52,6 +52,8 @@ enum Refused {
     OtherRules,
     /// It is no recording, or the lesson was not passed in it
     NotPassed,
+    /// Somebody else has flown it, and shown it to everybody
+    Copy,
     Records(RecordsError),
 }
 
@@ -65,7 +67,7 @@ impl IntoResponse for Refused {
     fn into_response(self) -> Response {
         match self {
             Self::OtherRules => StatusCode::CONFLICT.into_response(),
-            Self::NotPassed => StatusCode::UNPROCESSABLE_ENTITY.into_response(),
+            Self::NotPassed | Self::Copy => StatusCode::UNPROCESSABLE_ENTITY.into_response(),
             Self::Records(error) => error.into_response(),
         }
     }
@@ -95,6 +97,10 @@ fn judge(records: &Records, pilot: PilotId, lesson: LessonId, bytes: &[u8]) -> R
 
     if recording.header.rules != RULES {
         return Err(Refused::OtherRules);
+    }
+
+    if records.is_copy(&recording, pilot)? {
+        return Err(Refused::Copy);
     }
 
     let score = lesson.score_in(&recording, NETWORK.as_ref()).ok_or(Refused::NotPassed)?;
@@ -207,6 +213,16 @@ mod tests {
         for (lesson, sent) in [(LessonId::Gates, &bytes[..]), (LessonId::HardTurn, b"garbage")] {
             assert!(matches!(judge(&records, pilot.id, lesson, sent), Err(Refused::NotPassed)));
         }
+
+        // One that everybody could see is worth nothing to others
+        let (other, _) = records.enlist().await.unwrap();
+        let order = "INSERT INTO flights (mode, one, one_callsign, two_callsign, score, seconds, bytes, is_uploaded, ended_at)
+            VALUES ('training', ?1, '', '', 'won', 60, 5, 1, 1)";
+        records.connection().execute(order, [pilot.id]).unwrap();
+        let order = "INSERT INTO shares VALUES (1, ?1, 1, '7', 0)";
+        records.connection().execute(order, [pilot.id]).unwrap();
+        assert!(matches!(judge(&records, other.id, LessonId::HardTurn, &bytes), Err(Refused::Copy)));
+        assert!(judge(&records, pilot.id, LessonId::HardTurn, &bytes).is_ok());
 
         // The same flight, as a page with other rules would have it
         let mut other = bytes;

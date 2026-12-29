@@ -40,12 +40,32 @@ describe("the edges of a headset's picture", () => {
     expect(steps).toHaveLength(1);
   });
 
+  it("stay sharp while land loads for a moment", () => {
+    const { steps, run } = createBlur();
+
+    run(400, () => false);
+    run(140, () => true);
+    run(2000, () => false);
+    expect(steps).toHaveLength(1);
+  });
+
   it("are drawn coarser, step by step, while frames are late", () => {
     const { steps, run } = createBlur();
 
-    run(2000, (frame) => frame % 2 === 0);
+    run(1300, (frame) => frame % 2 === 0);
     expect(steps).toHaveLength(3);
     expect(steps.at(-1)).toBe(1);
     expect(steps).toStrictEqual(steps.toSorted((left, right) => left - right));
+    // It helped, and stays so
+    run(3000, () => false);
+    expect(steps).toHaveLength(3);
+  });
+
+  it("are as sharp as before if coarser ones were no help", () => {
+    const { steps, run } = createBlur();
+
+    run(6000, (frame) => frame % 2 === 0);
+    expect(steps.at(-1)).toBe(steps[0]);
+    expect(steps).toHaveLength(5);
   });
 });

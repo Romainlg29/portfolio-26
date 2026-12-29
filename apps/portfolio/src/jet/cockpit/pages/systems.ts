@@ -7,7 +7,7 @@ import {
 } from "../../engines";
 import { FULL_FUEL_KILOGRAMS, inFuelKilograms } from "../../fuel";
 import { onOrOff, readAuxiliary, readStatus } from "../../power";
-import { isOnWheels } from "../../sensors";
+import { isOnWheels, type Point } from "../../sensors";
 import { flight, useJetSettings } from "../../settings";
 import { toggleBay, toggleCanopy } from "../actions";
 import type { Box, Page, Tile } from "../tile";
@@ -92,7 +92,7 @@ const turningOf = (engine: "leftEngine" | "rightEngine"): number => {
 };
 
 /** How fast each fan turns, and how hot what the hotter sends out is. */
-const engineGauge = () => {
+const engineGauge = (isShort: boolean) => {
   const { left, right, exhaustKelvins } = engineReadings;
   const turnings = [turningOf("leftEngine"), turningOf("rightEngine")] as const;
   const shares = [
@@ -109,13 +109,24 @@ const engineGauge = () => {
   return {
     // Its value takes nearly the whole line, once both turn
     label: "ENG",
-    value: isOff ? "OFF" : `${fans.join("/")} % ${celsius} °C`,
+    value: isOff
+      ? "OFF"
+      : isShort
+        ? `${fans.join("/")} %`
+        : `${fans.join("/")} % ${celsius} °C`,
     share: isOff ? 0 : Math.max(...shares),
   };
 };
 
+/** Narrower than this, a gauge has no room for how hot it is. */
+const WIDE_GAUGE = 170;
+
 /** Fuel and engines, and what the lever asks of them. */
-export const paintGauges = (painter: Painter, column: Column): void => {
+export const paintGauges = (
+  painter: Painter,
+  column: Column,
+  top: number = BODY_TOP,
+): void => {
   const throttle = Math.round(flight.values.throttle * 100);
   const lever = {
     label: "THROTTLE",
@@ -123,9 +134,11 @@ export const paintGauges = (painter: Painter, column: Column): void => {
     share: Math.min(flight.values.throttle / MAXIMUM_THROTTLE, 1),
   };
 
-  paintGauge(painter, column, BODY_TOP + 6, fuelGauge());
-  paintGauge(painter, column, BODY_TOP + 30, lever);
-  paintGauge(painter, column, BODY_TOP + 54, engineGauge());
+  const isShort = column.width < WIDE_GAUGE;
+
+  paintGauge(painter, column, top + 6, fuelGauge());
+  paintGauge(painter, column, top + 30, lever);
+  paintGauge(painter, column, top + 54, engineGauge(isShort));
 };
 
 /** Where the stick is in its travel, and the pedals under it. */
@@ -158,7 +171,7 @@ const GAUGES: Column = { x: 20, width: 186 };
 const SWITCH_LINES: Column = { ...GAUGES, spacing: 14 };
 const ENVIRONMENT: Column = { x: 354, width: 182, spacing: 15.5 };
 /** In the air the openings stay shut, and what is wrong takes their place. */
-const CAUTIONS = { x: 560, spacing: 15 } as const;
+const CAUTIONS = { x: 560, y: BODY_TOP + 6, spacing: 15 } as const;
 const OPENINGS = { x: 560, width: 140, height: 44 } as const;
 
 const trimWords = (knob: "trim-roll" | "trim-yaw"): string =>
@@ -170,11 +183,15 @@ const openingTiles = (): readonly Tile[] => [
   gearTile({ ...OPENINGS, y: BODY_TOP + 100 }),
 ];
 
-const paintCautions = (painter: Painter): void => {
+export const paintCautions = (
+  painter: Painter,
+  { x, y }: Point = CAUTIONS,
+  most = Infinity,
+): void => {
   const cautions = flyingSeat()?.readCautions() ?? [];
 
-  for (const [index, { word, level }] of cautions.entries()) {
-    painter.text(word, CAUTIONS.x, BODY_TOP + 6 + index * CAUTIONS.spacing, {
+  for (const [index, { word, level }] of cautions.slice(0, most).entries()) {
+    painter.text(word, x, y + index * CAUTIONS.spacing, {
       size: 12,
       isMono: true,
       shade: level === "warning" ? "threat" : "bright",
@@ -195,13 +212,16 @@ export const isEngineBurning = (seat: FlyingSeat): boolean => {
 };
 
 /** Where the stick was: it is not looked at while an engine burns. */
-const fireTiles = (seat: FlyingSeat): readonly Tile[] =>
+export const fireTiles = (
+  seat: FlyingSeat,
+  box: Box = FIRE,
+): readonly Tile[] =>
   isEngineBurning(seat)
     ? [
         {
           id: "engine-fire",
           spoken: "Engine fire: shut the engine down and put it out",
-          box: FIRE,
+          box,
           text: "PUT OUT",
           value: "ENG FIRE",
           isOn: false,

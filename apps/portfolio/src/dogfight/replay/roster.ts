@@ -26,7 +26,7 @@ export type Loss = {
 /** What is known of a flight beside its recording, for it to be shown again. */
 export type Flown = Pick<
   ListedFlight,
-  "side" | "opponent" | "players" | "paints"
+  "side" | "opponent" | "players" | "paints" | "pilot"
 >;
 
 /** The team of each jet, by its seat. Between two each is its own. */
@@ -44,11 +44,11 @@ export const teamsOf = (
 /** Everybody in a flight, the visitor first. */
 export const rosterOf = (
   header: FlightHeader,
-  { side, opponent, players }: Flown,
+  { side, opponent, players, pilot = "You" }: Flown,
 ): readonly FilmedJet[] => {
   const teams = teamsOf(header, side);
   const jets = SEATS.filter((who) => teams.has(who)).map((who): FilmedJet => {
-    if (who === "own") return { who, callsign: "You", team: "own" };
+    if (who === "own") return { who, callsign: pilot, team: "own" };
 
     const isFriend = teams.get(who) === teams.get("own");
 
@@ -71,11 +71,13 @@ export const paintsOf = ({
   side,
   opponent,
   paints,
+  pilot,
 }: Omit<Flown, "players">): ReadonlyMap<Who, Paint> =>
   new Map(
     SEATS.map((who) => {
       const known = paints[placeOf(who, side)];
-      const likely = who === "own" ? wornPaint() : botPaintOf(opponent);
+      const own = pilot === undefined ? wornPaint() : "grey";
+      const likely = who === "own" ? own : botPaintOf(opponent);
 
       return [who, known ?? likely] as const;
     }),

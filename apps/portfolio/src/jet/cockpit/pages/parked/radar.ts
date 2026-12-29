@@ -54,9 +54,9 @@ export const parkedRadarPage: Page = {
   ],
   paint: (painter) => {
     paintScale(painter, SCALE_Y);
-    paintGrid(painter);
+    paintGrid(painter, SCOPE);
     paintNotice(painter);
-    paintGoal(painter);
+    paintGoal(painter, SCOPE);
     paintTest(painter, "radar", COLUMN, 53);
     painter.stroke([COLUMN.x, 148, COLUMN.x + COLUMN.width, 148], "line");
   },

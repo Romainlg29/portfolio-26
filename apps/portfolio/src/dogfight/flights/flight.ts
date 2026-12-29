@@ -47,10 +47,16 @@ const serverFlight = z.object({
   seconds: z.number(),
   /** Seconds, unlike those of this browser */
   endedAt: z.number(),
+  /** Whether everybody can see it */
+  isShared: z._default(z.boolean(), false),
 });
+
+/** One in the gallery, as whoever shows it has it. */
+const shownFlight = z.extend(serverFlight, { pilot: z.string() });
 
 export type LocalFlight = z.infer<typeof localFlight>;
 export type ServerFlight = z.infer<typeof serverFlight>;
+export type ShownFlight = z.infer<typeof shownFlight>;
 
 /** A training flight as it is handed over once it has been flown. */
 export type FlownFlight = Pick<
@@ -64,6 +70,8 @@ export type ListedFlight = Omit<ServerFlight, "id" | "score"> & {
   score: ServerFlight["score"] | null;
   localId: string | null;
   serverId: number | null;
+  /** Whose flight it is, or nobody for the visitor's own */
+  pilot?: string;
 };
 
 /** Reads what a browser kept, or null for what is no flight. */
@@ -72,3 +80,6 @@ export const readLocalFlight = (kept: unknown): LocalFlight | null =>
 
 export const readServerFlights = (answer: unknown): readonly ServerFlight[] =>
   z.parse(z.array(serverFlight), answer);
+
+export const readShownFlights = (answer: unknown): readonly ShownFlight[] =>
+  z.parse(z.array(shownFlight), answer);

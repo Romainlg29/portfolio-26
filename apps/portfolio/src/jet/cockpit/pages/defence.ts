@@ -1,5 +1,5 @@
 import type { Painter } from "@/consoles";
-import { type Point, type Track, traitsOf, useMeasures } from "../../sensors";
+import { type Track, traitsOf, useMeasures } from "../../sensors";
 import { press as pressControl } from "../actions";
 import { throwOut } from "../defenceSwitches";
 import { pointOut } from "../pointOut";
@@ -10,7 +10,7 @@ import { isWorking } from "../heldSwitches";
 import { isOn, say } from "../useCockpit";
 import { LABEL, paintLines } from "./lines";
 import { heardLines, paintHeard } from "./heard";
-import { around, INNER, OUTER, SCOPE } from "./rose";
+import { around, INNER, OUTER, type Rose, SCOPE } from "./rose";
 import { inKilometers, inThreeFigures, paintExercise } from "./sensorParts";
 
 /** Farther than this an emitter is at the edge, and never in the middle. */
@@ -30,17 +30,15 @@ const emitters = (): readonly Track[] =>
   );
 
 /** The more it could harm, the nearer the middle: and so by how far it is. */
-const reachOf = ({ rangeMeters }: Track): number =>
-  SCOPE.radius *
+const reachOf = ({ rangeMeters }: Track, radius: number): number =>
+  radius *
   (INNER + (OUTER - INNER) * Math.min(rangeMeters / FARTHEST_METERS, 1));
 
 /** What the emitters are laid out on, all round the jet. */
 export const paintRose = (
   painter: Painter,
-  center: Point = SCOPE.center,
+  { center, radius }: Rose = SCOPE,
 ): void => {
-  const { radius } = SCOPE;
-
   painter.ring(center, radius, "dim");
   painter.ring(center, radius * 0.6, "line");
   for (let bearing = 0; bearing < 360; bearing += TICK_DEGREES) {
@@ -67,9 +65,13 @@ export const paintRose = (
 };
 
 /** An emitter by its letter; in the air it has a hat, and a missile a box. */
-const paintEmitter = (painter: Painter, track: Track): void => {
+const paintEmitter = (
+  painter: Painter,
+  track: Track,
+  { center, radius }: Rose,
+): void => {
   const { kind, bearingDegrees } = track;
-  const { x, y } = around(bearingDegrees, reachOf(track));
+  const { x, y } = around(bearingDegrees, reachOf(track, radius), center);
   const isMissile = kind === "missile";
   const shade = isMissile ? "threat" : "bright";
 
@@ -88,9 +90,13 @@ const paintEmitter = (painter: Painter, track: Track): void => {
 };
 
 /** A line in from the edge, the way a missile comes from. */
-const paintMissileLine = (painter: Painter, { bearingDegrees }: Incoming) => {
-  const from = around(bearingDegrees, SCOPE.radius);
-  const to = around(bearingDegrees, SCOPE.radius * INNER);
+const paintMissileLine = (
+  painter: Painter,
+  { bearingDegrees }: Incoming,
+  { center, radius }: Rose,
+): void => {
+  const from = around(bearingDegrees, radius, center);
+  const to = around(bearingDegrees, radius * INNER, center);
 
   painter.context.setLineDash([4, 3]);
   painter.stroke([from.x, from.y, to.x, to.y], "threat", 1.2);
@@ -115,22 +121,31 @@ const rangeLine = (warning: Incoming | null): readonly [string, string] => {
 };
 
 /** The one thing on the screens that has a colour, when there is one. */
-const paintWarning = (painter: Painter, warning: Incoming | null): void => {
-  const middle = WARNING.x + WARNING.width / 2;
+export const paintWarningBox = (
+  painter: Painter,
+  warning: Incoming | null,
+  box: Box,
+  name: string,
+): void => {
+  const middle = box.x + box.width / 2;
 
-  if (warning) painter.fillBox(WARNING, "threat");
-  painter.outline(WARNING, warning ? "threat" : "dim");
-  painter.text("MISSILE APPROACH", middle, WARNING.y + 14, {
+  if (warning) painter.fillBox(box, "threat");
+  painter.outline(box, warning ? "threat" : "dim");
+  painter.text(name, middle, box.y + box.height * 0.24, {
     ...LABEL,
     align: "center",
     shade: warning ? "screen" : "dim",
   });
-  painter.text(warningWord(warning), middle, WARNING.y + 38, {
-    size: 24,
+  painter.text(warningWord(warning), middle, box.y + box.height * 0.655, {
+    size: box.height * 0.415,
     isMono: true,
     align: "center",
     shade: warning ? "screen" : "body",
   });
+};
+
+const paintWarning = (painter: Painter, warning: Incoming | null): void => {
+  paintWarningBox(painter, warning, WARNING, "MISSILE APPROACH");
   paintLines(
     painter,
     { x: WARNING.x, width: WARNING.width, spacing: 14.5 },
@@ -185,7 +200,14 @@ const press = (measure: Measure) => (): void => {
 };
 
 /** What the jet throws out or puts on to be missed, lit once it is let to. */
-const measureTiles = (): readonly Tile[] =>
+export const measureTiles = (
+  boxOf: (index: number) => Box = (index) => ({
+    x: 520 + index * 62,
+    y: 46,
+    width: 56,
+    height: 44,
+  }),
+): readonly Tile[] =>
   measuresShown().map((measure, index) => {
     const { id, name } = measure;
     const value = readMeasure(measure);
@@ -193,7 +215,7 @@ const measureTiles = (): readonly Tile[] =>
     return {
       id,
       spoken: `${name}, ${isOn(id) ? "on" : "off"}, ${id === "jammer" ? value.toLowerCase() : `${value} left`}`,
-      box: { x: 520 + index * 62, y: 46, width: 56, height: 44 },
+      box: boxOf(index),
       text: name.toUpperCase(),
       value,
       isOn: isOn(id),
@@ -202,20 +224,22 @@ const measureTiles = (): readonly Tile[] =>
   });
 
 /** Where the jammer sends: at each emitter, short of it. */
-const paintJamming = (painter: Painter): void => {
+const paintJamming = (painter: Painter, { center, radius }: Rose): void => {
   for (const track of emitters()) {
-    const reach = reachOf(track) - 10;
+    const reach = reachOf(track, radius) - 10;
 
     for (const share of [0.45, 0.65, 0.85]) {
-      const from = around(track.bearingDegrees - 7, reach * share);
-      const to = around(track.bearingDegrees + 7, reach * share);
+      const from = around(track.bearingDegrees - 7, reach * share, center);
+      const to = around(track.bearingDegrees + 7, reach * share, center);
 
       painter.stroke([from.x, from.y, to.x, to.y], "body", 1.2);
     }
   }
 };
 
-const emitterLines = (): readonly (readonly [string, string])[] =>
+/** Who is heard, or seen to guide, and from where. */
+export const emitterLines = (): readonly (readonly [string, string])[] =>
+  heardLines() ??
   emitters()
     .slice(0, LISTED)
     .map(({ kind, bearingDegrees }) => [
@@ -223,26 +247,37 @@ const emitterLines = (): readonly (readonly [string, string])[] =>
       `${inThreeFigures(bearingDegrees)}°`,
     ]);
 
+/** All that the warning receiver has round the jet. */
+export const paintReceiver = (
+  painter: Painter,
+  warning: Incoming | null,
+  rose: Rose,
+): void => {
+  paintRose(painter, rose);
+  if (isWorking("jammer")) paintJamming(painter, rose);
+  if (warning) paintMissileLine(painter, warning, rose);
+  paintHeard(painter, rose);
+  for (const track of emitters().toReversed()) {
+    paintEmitter(painter, track, rose);
+  }
+};
+
 /** Who looks at the jet, from where, and what it has against them. */
 export const defencePage: Page = {
   live: { milliseconds: 250, part: null, wholeEvery: 1 },
-  tiles: measureTiles,
+  tiles: () => measureTiles(),
   paint: (painter) => {
     const warning = readIncoming();
 
     painter.text("RWR", 20, 53, { ...LABEL, size: 12, shade: "body" });
     painter.text("360°", 20, 70, LABEL);
-    paintRose(painter);
-    if (isWorking("jammer")) paintJamming(painter);
-    if (warning) paintMissileLine(painter, warning);
-    paintHeard(painter);
-    for (const track of emitters().toReversed()) paintEmitter(painter, track);
+    paintReceiver(painter, warning, SCOPE);
     paintWarning(painter, warning);
     painter.text("EMITTERS", EMITTERS.x, 108, LABEL);
     painter.text("BRG", EMITTERS.x + EMITTERS.width, 108, {
       ...LABEL,
       align: "right",
     });
-    paintLines(painter, EMITTERS, heardLines() ?? emitterLines(), 126);
+    paintLines(painter, EMITTERS, emitterLines(), 126);
   },
 };

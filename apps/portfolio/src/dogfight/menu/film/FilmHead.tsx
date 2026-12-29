@@ -4,7 +4,7 @@ import { filmClip } from "../../clips/filmClip";
 import { canFilm } from "../../clips/useClip";
 import type { FlightReplay } from "../../replay/FlightReplay";
 import { useFlightReplay } from "../../replay/useFlightReplay";
-import { describeOpponent } from "../flightWords";
+import { describeFlight } from "../flightWords";
 import { FilmKey } from "./FilmKey";
 import { keepPhoto } from "./keepPhoto";
 import { toggleBare, toggleSheet, useFilmPanel } from "./useFilmPanel";
@@ -55,13 +55,14 @@ const toggleKeys = (): void => toggleSheet("keys");
 /** What flight it is, and what can be done with all of it. */
 export const FilmHead: FC<HeadProps> = ({ film, clips }) => {
   const opponent = useFlightReplay((state) => state.flight?.opponent ?? "");
+  const pilot = useFlightReplay((state) => state.flight?.pilot);
   const sheet = useFilmPanel((state) => state.sheet);
   const close = useCallback(() => film.close(), [film]);
 
   return (
     <header className="film-head">
       <FilmKey icon="close" title="Close the replay" onPress={close} />
-      <h1>{describeOpponent(opponent)}</h1>
+      <h1>{describeFlight(opponent, pilot)}</h1>
       <div>
         {canFilm() && <ClipKey clips={clips} />}
         <PhotoKey clips={clips} />

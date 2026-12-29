@@ -1,15 +1,16 @@
 //! What anybody may ask without a socket: `/health` and, under `/v1`, who flies.
 use crate::accounts;
 use crate::dailies;
-use crate::flights::{FlightError, FlightId, PastFlight};
+use crate::flights::{FlightError, FlightId};
+use crate::gallery;
 use crate::lobby::{Lobby, Presence};
 use crate::records::{PastFight, Pilot, PilotId, RecordsError};
 use crate::school;
 use crate::session;
-use crate::upload::{self, upload};
+use crate::upload::{self, asker, upload};
 use axum::body::Body;
 use axum::extract::{DefaultBodyLimit, Path, Query, State};
-use axum::http::{HeaderValue, Method, StatusCode, header};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get, post};
 use axum::{Json, Router};
@@ -25,6 +26,8 @@ const MOST_ON_LEADERBOARD: u32 = 100;
 const USUALLY_ON_LEADERBOARD: u32 = 20;
 /// Bytes of a flight in memory at a time, for each that is fetched.
 const CHUNK: usize = 64 * 1024;
+/// For what is not for everybody, or can be taken back.
+const NOT_STORED: [(HeaderName, &str); 1] = [(header::CACHE_CONTROL, "no-store")];
 
 pub fn router(lobby: Lobby) -> Router {
     let cors = CorsLayer::new()
@@ -39,12 +42,15 @@ pub fn router(lobby: Lobby) -> Router {
         .route("/pilots/{id}", get(pilot))
         .route("/pilots/{id}/flights", get(flights))
         .route("/flights/{id}", get(flight))
+        .route("/gallery", get(gallery::gallery))
         .route("/daily/{day}", get(dailies::standings))
         .layer(SetResponseHeaderLayer::if_not_present(
             header::CACHE_CONTROL,
             HeaderValue::from_static("public, max-age=5"),
         ))
         .route("/flights", post(upload).layer(DefaultBodyLimit::max(upload::LARGEST)))
+        .route("/flights/{id}/show", post(gallery::show))
+        .route("/flights/{id}/hide", post(gallery::hide))
         .route("/daily/{day}", post(dailies::fly).layer(DefaultBodyLimit::max(upload::LARGEST)))
         .route("/school", get(school::reached))
         .route("/school/{lesson}", post(school::fly).layer(DefaultBodyLimit::max(upload::LARGEST)))
@@ -115,26 +121,42 @@ async fn pilot(State(lobby): State<Lobby>, Path(id): Path<PilotId>) -> Result<Re
     Ok(Json(Profile { pilot, recent_fights }).into_response())
 }
 
-/// None for a pilot nobody knows, as for one who has not flown.
+/// Only a pilot themselves are told. For all others there is the gallery.
 async fn flights(
     State(lobby): State<Lobby>,
     Path(id): Path<PilotId>,
-) -> Result<Json<Vec<PastFlight>>, RecordsError> {
-    Ok(Json(lobby.records().flights_of(id).await?))
+    headers: HeaderMap,
+) -> Result<Response, Response> {
+    let asker = asker(&lobby, &headers).await?;
+    let flights = match asker.filter(|pilot| pilot.id == id) {
+        Some(_) => lobby.records().flights_of(id).await.map_err(IntoResponse::into_response)?,
+        None => Vec::new(),
+    };
+
+    Ok((NOT_STORED, Json(flights)).into_response())
 }
 
-/// A flight never changes, so whoever has it need not ask again.
-async fn flight(State(lobby): State<Lobby>, Path(id): Path<FlightId>) -> Result<Response, FlightError> {
-    let Some((file, bytes)) = lobby.records().open_flight(id).await? else {
-        return Ok(StatusCode::NOT_FOUND.into_response());
+/// One that is not for whoever asks is as good as none.
+async fn flight(
+    State(lobby): State<Lobby>,
+    Path(id): Path<FlightId>,
+    headers: HeaderMap,
+) -> Result<Response, Response> {
+    let asker = asker(&lobby, &headers).await?;
+    let records = lobby.records();
+    let may_see =
+        records.may_see(id, asker.map(|pilot| pilot.id)).await.map_err(IntoResponse::into_response)?;
+    let file =
+        if may_see { records.open_flight(id).await.map_err(IntoResponse::into_response)? } else { None };
+    let Some((file, bytes)) = file else {
+        return Err((StatusCode::NOT_FOUND, NOT_STORED).into_response());
     };
     let headers = [
         (header::CONTENT_TYPE, HeaderValue::from_static("application/octet-stream")),
         (header::CONTENT_LENGTH, bytes.into()),
-        (header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=31536000, immutable")),
     ];
 
-    Ok((headers, bit_by_bit(file)).into_response())
+    Ok((NOT_STORED, headers, bit_by_bit(file)).into_response())
 }
 
 /// Many who fetch slowly would otherwise fill the memory with whole files.

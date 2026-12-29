@@ -6,6 +6,7 @@ import {
   nextFight,
   nextScale,
   nextSmallPage,
+  nextSplit,
   resetSetup,
   screenSetup,
   togglePage,
@@ -20,7 +21,7 @@ import { BODY_TOP, LABEL } from "./lines";
 const GAP = 6;
 const PAGE_CARD = { width: 108.3, height: 72 } as const;
 const PAGES_TOP = BODY_TOP + 12;
-const CHOICE = { width: 165.5, height: 58 } as const;
+const CHOICE = { width: 131.2, height: 57 } as const;
 const CHOICES_TOP = PAGES_TOP + PAGE_CARD.height + GAP;
 
 const PICTURES: Readonly<Partial<Record<PageId, PictureName>>> = {
@@ -67,7 +68,9 @@ const pageTile = (page: PageId, index: number): Tile => {
 type Choice = Omit<Parameters<typeof cardTile>[0], "box">;
 
 const choices = (): readonly Choice[] => {
-  const { smallPage, scaleMeters } = screenSetup();
+  const { smallPage, scaleMeters, panes } = screenSetup();
+  const names = panes.map((page) => TABS[page].name).join(", ");
+  const spokenPanes = panes.map((page) => TABS[page].spoken.toLowerCase());
   const { fight } = useScreenSetup.getState();
   const kilometers = scaleMeters / 1000;
   const small = SMALL_PAGES[smallPage]!;
@@ -80,6 +83,15 @@ const choices = (): readonly Choice[] => {
       note: "Which fight",
       picture: fight,
       activate: nextFight,
+    },
+    {
+      id: "setup-split",
+      spoken: `Wide screen opens on ${panes.length > 0 ? `${spokenPanes.join(", ")} side by side` : "one page"}`,
+      text: panes.length > 0 ? names : "One page",
+      note: "Split screen",
+      picture: "split",
+      isOn: panes.length > 0,
+      activate: nextSplit,
     },
     {
       id: "setup-small",

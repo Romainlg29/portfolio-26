@@ -1,11 +1,9 @@
 import type { QualityTier } from "@/quality";
 import { isHeadset } from "@/quality/isHeadset";
-import type { CloudCount } from "./Clouds";
 import type { SeaDetail } from "./Sea";
 
 /** What a device has the strength for. */
 export type Amounts = {
-  clouds: CloudCount;
   particles: number;
   sea: SeaDetail;
   /** How many pixels of the picture one of the ground's may be spread on */
@@ -43,7 +41,6 @@ export type Amounts = {
 
 export const amounts: Readonly<Record<QualityTier, Amounts>> = {
   high: {
-    clouds: { clouds: 130, puffs: 15 },
     particles: 4096,
     sea: { waveGrid: 256, framesPerStep: 1 },
     groundPixels: 4,
@@ -59,7 +56,6 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     maximumPixelRatio: 2,
   },
   medium: {
-    clouds: { clouds: 100, puffs: 11 },
     particles: 2560,
     sea: { waveGrid: 128, framesPerStep: 1 },
     groundPixels: 6,
@@ -75,7 +71,6 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     maximumPixelRatio: 1.5,
   },
   low: {
-    clouds: { clouds: 70, puffs: 9 },
     particles: 1536,
     sea: { waveGrid: 128, framesPerStep: 2 },
     groundPixels: 10,

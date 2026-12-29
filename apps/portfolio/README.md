@@ -125,6 +125,14 @@ repository's Actions.
   `GROUPS`). The pilot leans in to a page opened there (`readPage`), and not to one that
   a switch brings up (`showPage`). In the air every page is a tab, as there is no time.
   None of the ground's pages (home, start-up, the dogfight's menu) opens there.
+- In the air the wide screen can show two or three pages side by side (`panes`, in
+  `useCockpit`; none is a whole screen). SPLIT adds one, and after three it is whole
+  again. `page` is the part that is chosen, by its title: the tabs change that one
+  (`putPage`), and a tab that another part shows has the two change places. A switch
+  that asks for a page leaves it where it is, if it is there (`showPage`). Each page
+  has a smaller self that fits any width it is given (`pages/panes`), drawn by the
+  same functions as the whole one. What is split is kept with the tabs of that kind of
+  fight, in `jet-screens`; what was kept before has no `panes`, and opens whole.
 - A cockpit page with a `live` goes on by itself while it is seen
   (`useLivePage`): how often, and which part of it is drawn again. The others
   ask for no frame, and in the hangar only the infrared's does (`isOnGround`), for
@@ -748,11 +756,13 @@ README has the protocol.
 - A headset draws two pictures at once, and has no time for the clouds twice.
   `WornClouds` has the same ones drawn once, from between the eyes, and each eye
   looks them up by the way it looks. They are far enough for both to see the same.
-  earthkit also tells how far off each cloud is, so a nearer mountain hides it.
+  earthkit also tells how far off each cloud is, so a nearer mountain hides it. The clouds' picture and the helmet's
+  display take turns (`turns.ts`): one is drawn in one frame, and the other in the next. Both hang in the world, so no head
+  that turns sees it.
 - `Savings` has a headset draw less, one thing after the other, and only once its
-  frames come late: coarser edges of the picture, a coarser picture of the clouds, a
-  coarser land (`wornDetail`). Smoke in puffs and the buildings go near the end, and last of all the
-  clouds become the simple ones of `scene/Clouds.ts`.
+  frames come late: coarser edges of the picture, a coarser picture of the clouds, simple smoke, no buildings, and
+  last of all a coarser land (`wornDetail`). If all of that is no help, the frames are late for something else, and all of it
+  is given back. How far it came is counted with the frames (`saved`).
 - Where a device is too slow for clouds with a volume, earthkit gives that up and
   draws a flat layer. `CloudSky` then asks for fewer and thinner ones, which would
   otherwise be a white sheet over the land.
@@ -958,6 +968,9 @@ README has the protocol.
   opponent, with the rank that it has worked out itself. A flight keeps
   the `paints` of its jets by the number of their side, beside its recording and not in it,
   so a replay shows them as they were flown (`paintsOf` in `replay/roster.ts`).
+- Flights are private. The server hands a recording only to who flew it, until one of them
+  shares it (`gallery/useSharing.ts`), under Flights or after the fight. `board/pages/gallery.ts` lists
+  what is shared, for anybody to watch.
 - In a fight against a bot a `Coach` (`school/coach`) says which move would do now. `Duel`
   reads how the two jets fly round each other from what the pilot's own sensors see, and
   `tips.ts` lists when each tip fits, the gravest first. `paintCoach` shows it for a few
@@ -1006,6 +1019,8 @@ At first it is as below. The mouse's buttons and its wheel are free.
 | Next target               | , or the key beside 1          | ←                      |
 | Nearest target            | The same, a long press         |                        |
 | Next screen tab           | 7                              | Start, held            |
+| Split the screen          | 9                              |                        |
+| Next part of the screen   | 0                              |                        |
 | Night view                | N                              | ←, held                |
 | Thermal view              | Alt and N                      | ←, held once more      |
 | Helmet marks              | I                              | →, held                |
