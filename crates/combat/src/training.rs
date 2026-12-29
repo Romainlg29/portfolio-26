@@ -64,8 +64,8 @@ impl Training {
         Self { fight, foe, run: None, events: Vec::new() }
     }
 
-    /// Against a bot. Without a network the rookie and the veteran fly by their scripts, and
-    /// the trained one as an ace does.
+    /// Against a bot, which flies by the network if it is given one, and by its script if
+    /// not.
     pub fn against(
         skill: Skill,
         loadout: Loadout,
@@ -75,10 +75,7 @@ impl Training {
     ) -> Self {
         let mut bot = Bot::new(Side::Two, skill, seed.wrapping_add(1));
 
-        // The ace is the only one that still flies by a script whenever there is a network
-        if skill != Skill::Ace
-            && let Some(network) = network
-        {
+        if let Some(network) = network {
             bot = bot.with_network(network.clone());
         }
 
@@ -112,9 +109,9 @@ impl Training {
         let loadout = lesson.loadout.clone();
         let training = match lesson.setting {
             Setting::Playground { drill } => Self::range(loadout, drill, Sky::Day, seed),
-            Setting::Train { skill } => {
+            Setting::Train { skill, is_by_network } => {
                 // The school goes on against the scripts: only its last lesson is the AI's
-                let network = network.filter(|_| skill == Skill::Ai);
+                let network = network.filter(|_| is_by_network);
 
                 Self::against(skill, loadout, (Battle::Dogfight, Sky::Day), seed, network)
             }

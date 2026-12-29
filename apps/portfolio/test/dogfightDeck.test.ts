@@ -35,7 +35,7 @@ describe("a wish carried in the dogfight's address", () => {
     { type: "queue", battle: "bvr" },
     { type: "train", skill: "ace", battle: "bvr" },
     { type: "train", skill: "veteran" },
-    { type: "train", skill: "ai", battle: "bvr" },
+    { type: "train", skill: "veteran", battle: "bvr" },
     { type: "queue", battle: "guns" },
     { type: "train", skill: "ace", battle: "guns" },
     { type: "playground", drill: "drones" },

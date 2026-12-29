@@ -9,7 +9,7 @@ import { hasSky, readWish, type WishUnderSky, writeWish } from "./protocol";
 
 const STEP = "step-";
 /** Whom a battle is asked against, as a wish without its battle is written. */
-const OPPONENTS = ["queue", "host", "rookie", "veteran", "ace", "ai"] as const;
+const OPPONENTS = ["queue", "host", "rookie", "veteran", "ace"] as const;
 
 export type Opponent = (typeof OPPONENTS)[number];
 

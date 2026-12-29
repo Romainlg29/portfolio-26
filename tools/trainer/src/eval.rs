@@ -53,7 +53,7 @@ fn fight(
     // Apart from any seed that training draws
     let seed = 0x5EED_0000_0000 + number / 2;
     let mut fight = Fight::of(battle, Default::default(), seed).in_wind();
-    let mut pilot = Bot::new(own, Skill::Ai, seed * 2).with_network(network.clone());
+    let mut pilot = Bot::new(own, Skill::Ace, seed * 2).with_network(network.clone());
 
     if let Some(habits) = habits {
         pilot = pilot.with_habits(habits);
@@ -155,7 +155,7 @@ fn group(network: &Arc<Network>, teams: &[usize], pilots: usize, reflexes: Refle
         .zip(0..)
         .map(|(side, place)| {
             if place < pilots {
-                let bot = Bot::new(side, Skill::Ai, seed * 8 + place as u64).with_network(network.clone());
+                let bot = Bot::new(side, Skill::Ace, seed * 8 + place as u64).with_network(network.clone());
 
                 bot.with_reflexes(reflexes)
             } else {
