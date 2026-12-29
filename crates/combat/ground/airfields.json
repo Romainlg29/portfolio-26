@@ -1,0 +1,7 @@
+[
+  {"name": "Ajaccio", "widthMeters": 45, "ends": [{"runway": "02", "east": 10625.0, "south": 39788.0, "heightMeters": 3.0}, {"runway": "20", "east": 11640.0, "south": 37605.0, "heightMeters": 3.1}]},
+  {"name": "Bastia", "widthMeters": 45, "ends": [{"runway": "16", "east": 66959.7, "south": -32646.2, "heightMeters": 3.1}, {"runway": "34", "east": 67718.9, "south": -30241.1, "heightMeters": 7.5}]},
+  {"name": "Calvi", "widthMeters": 45, "ends": [{"runway": "18", "east": 10622.5, "south": -30068.5, "heightMeters": 17.2}, {"runway": "36", "east": 10625.8, "south": -27759.0, "heightMeters": 63.1}]},
+  {"name": "Figari", "widthMeters": 45, "ends": [{"runway": "05", "east": 34805.5, "south": 86129.5, "heightMeters": 10.0}, {"runway": "23", "east": 36633.1, "south": 84451.2, "heightMeters": 24.0}]},
+  {"name": "Solenzara", "widthMeters": 45, "ends": [{"runway": "18", "east": 61205.9, "south": 37037.2, "heightMeters": 6.3}, {"runway": "36", "east": 61266.4, "south": 39657.0, "heightMeters": 4.3}]}
+]
