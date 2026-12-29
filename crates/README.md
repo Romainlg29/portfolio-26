@@ -462,9 +462,54 @@ Nobody can tell two friends in one home from one visitor with two devices. So th
 fights a day within an address are rated, and ten between the same two pilots anywhere
 (`stakes.rs`). The rest are `friendly` and change no rating.
 
-There are no accounts. A new pilot gets a token, which the page keeps, and a drawn
-callsign: nobody types a name, so there is nothing to moderate. The server keeps only a
-hash of the token.
+A new pilot gets a token, which the page keeps, and a drawn callsign: nobody has to type a
+name. The server keeps only a hash of the token.
+
+## Accounts
+
+Whoever wants to be the same pilot in every browser makes an account (`accounts.rs`), signs in
+with a passkey, and has a username in place of the drawn callsign. Without `ACCOUNTS_DOMAIN` there
+are none, and every address below answers `noAccounts`.
+
+- **What is kept:** the username, the public half of each passkey, and hashes of sessions and
+  recovery codes. No password, email or address. Nothing in the file opens an account.
+- **The pilot** is the one the browser was, by the token it sends along (`Authorization`). That
+  token is worth nothing from then on. Without one a new pilot is made.
+- **The session** is a cookie that no script reads: `__Host-session`, `HttpOnly`, `Secure`,
+  `SameSite=Strict`. So the server has to be on the same site as the page, such as on a subdomain.
+  It ends 30 days after the last visit, and after 180 days in any case. `play` and `flights` go by
+  it before they go by a token.
+- **Only the site's pages** are answered: each request has to name an `Origin` of `ALLOWED_ORIGINS`.
+- **A question to a passkey** is answered once, within 5 minutes, by its `ticket`, and only for
+  what it was asked for (`ceremonies.rs`). The checks are those of `webauthn-rs`. The user has to be
+  verified every time, by a finger, a face or a PIN.
+- **What could take an account away** needs a passkey shown within the last 5 minutes: those
+  marked with a key below. `confirm` asks for one.
+- **Usernames** (`usernames.rs`) are 3 to 20 plain letters, digits, `-` and `_`. None looks like
+  another, poses as the site or is on the list of rude words. For the rest there is
+  `docker exec <container> combat rename-account <username> <new username>`.
+- **Recovery:** ten codes of 99 bits, each good for one new passkey. Using one signs out everybody.
+  Whoever has neither a passkey nor a code has lost the account.
+- **Deleting** takes the pilot, the rating, notices and training flights along. Flights with others
+  stay, by "Deleted pilot". The same happens to an account after three years without a visit.
+
+| `POST /v1/account…`                                 | What for                                                       |
+| --------------------------------------------------- | -------------------------------------------------------------- |
+| `GET /v1/account`                                   | Who is signed in, and with which passkeys                      |
+| `/create/begin` `{ username }`, `/create/finish`    | Makes one. Tells the recovery codes, once                      |
+| `/sign-in/begin`, `/sign-in/finish`                 | The passkey says whose it is                                   |
+| `/recover/begin` `{ code }`, `/recover/finish`      | A new passkey for a code                                       |
+| `/confirm/begin`, `/confirm/finish`                 | Shows that it is still the owner                               |
+| 🔑 `/passkeys/begin`, `/passkeys/finish`            | Another passkey, ten at most                                   |
+| 🔑 `/passkeys/{id}/remove`                          | Also signs out everybody else. The last one stays              |
+| 🔑 `/recovery-codes`                                | New ones in place of all before                                |
+| 🔑 `/username` `{ username }`                       | Another one, also in flights that are over. Not during a fight |
+| 🔑 `/export`                                        | All that is kept, as JSON                                      |
+| 🔑 `/delete`                                        | For good. Not during a fight                                   |
+| `/sign-out`, `/sign-out-everywhere`                 |                                                                |
+
+A `begin` answers `{ ticket, publicKey }`, for `navigator.credentials`. Its `finish` takes
+`{ ticket, credential }`, and a `name` for a new passkey. Whatever is refused says why, as `reason`.
 
 ## Notices
 
@@ -604,8 +649,14 @@ that `matched` has the `arenaMeters` of `battle.rs`.
 | `ALLOWED_ORIGINS`   | The sites whose pages may connect, with commas between them           |
 | `PORT`              | 8080 in the container, 8788 without one                               |
 | `ARMS`, `ARMS_FILE` | Other guns and missiles, as above. Neither has to be there            |
+| `ACCOUNTS_DOMAIN`   | Turns accounts on. Passkeys are bound to this domain for good         |
 | `PILOT_FILE`        | Another model for the AI bot than the one built in                    |
 | `DATA_DIR`          | Where `portfolio.db` and the recordings are. Losing it loses all of them |
+
+Once a day the server writes `copies/portfolio.db` in `DATA_DIR`, whole and as of then. That is the
+file for a backup to take, along with `flights`: `portfolio.db` itself may be halfway through a
+change. The backup is made in Dokploy, as nothing here sends one elsewhere. Keep backups for 30 days
+at most, so that a deleted account is gone from them too.
 
 ### Changing the database
 
@@ -616,7 +667,8 @@ has been on the server never changes again.
 
 - **Up only.** Before the first missing step the server leaves a copy, `before-step-<n>.db`. To go
   back, stop the server, put that copy in place of `portfolio.db`, remove `portfolio.db-wal` and
-  `portfolio.db-shm`, and start the server from before. What was kept since the copy is lost.
+  `portfolio.db-shm`, and start the server from before. What was kept since the copy is lost. The
+  copy goes after 30 days.
 - **An older server** refuses a file that has had more steps than it knows, and does not start.
 - **`pilots.db`** is the file from before it had a general name. The first start with the new name
   copies it to `portfolio.db` and leaves it as it was.

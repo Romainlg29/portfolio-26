@@ -1,4 +1,5 @@
 //! What anybody may ask without a socket: `/health` and, under `/v1`, who flies.
+use crate::accounts;
 use crate::dailies;
 use crate::flights::{FlightError, FlightId, PastFlight};
 use crate::lobby::{Lobby, Presence};
@@ -28,7 +29,9 @@ pub fn router(lobby: Lobby) -> Router {
     let cors = CorsLayer::new()
         .allow_origin(lobby.guard().origins())
         .allow_methods([Method::GET, Method::POST])
-        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE]);
+        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE])
+        // For the cookie of whoever is signed in
+        .allow_credentials(true);
     let answers = Router::new()
         .route("/status", get(status))
         .route("/leaderboard", get(leaderboard))
@@ -42,6 +45,7 @@ pub fn router(lobby: Lobby) -> Router {
         ))
         .route("/flights", post(upload).layer(DefaultBodyLimit::max(upload::LARGEST)))
         .route("/daily/{day}", post(dailies::fly).layer(DefaultBodyLimit::max(upload::LARGEST)))
+        .nest("/account", accounts::router())
         .layer(cors);
 
     Router::new()

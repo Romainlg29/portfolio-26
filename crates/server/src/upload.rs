@@ -1,5 +1,6 @@
 //! Takes in a training flight that a page has flown by itself, against its own bot.
 //! Nothing it says is believed further than its own list of flights: it rates nobody.
+use crate::accounts::session_of;
 use crate::flights::{FlightId, Flown};
 use crate::lobby::Lobby;
 use crate::look::Paint;
@@ -73,7 +74,7 @@ pub async fn take_in<T: Send + 'static>(
     read: impl FnOnce(&Records, Pilot, &[u8]) -> T + Send + 'static,
 ) -> Result<T, Response> {
     lobby.guard().admit_upload(request.headers()).map_err(IntoResponse::into_response)?;
-    let pilot = recognize(lobby.records(), request.headers()).await?;
+    let pilot = recognize(lobby, request.headers()).await?;
 
     let receive = async {
         let place = RECEIVING.acquire().await;
@@ -101,8 +102,18 @@ pub async fn take_in<T: Send + 'static>(
     })
 }
 
-async fn recognize(records: &Records, headers: &HeaderMap) -> Result<Pilot, Response> {
+async fn recognize(lobby: &Lobby, headers: &HeaderMap) -> Result<Pilot, Response> {
+    let records = lobby.records();
     let unknown = || StatusCode::UNAUTHORIZED.into_response();
+
+    // The cookie comes along from the pages of this site only, which have to say so
+    if lobby.accounts().is_some()
+        && headers.contains_key(header::ORIGIN)
+        && let Some(session) = session_of(records, headers).await.map_err(IntoResponse::into_response)?
+    {
+        return records.find(session.pilot).await.map_err(IntoResponse::into_response)?.ok_or_else(unknown);
+    }
+
     let token = headers
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok()?.strip_prefix("Bearer "))

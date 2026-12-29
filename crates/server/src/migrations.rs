@@ -8,10 +8,14 @@ use rusqlite::{Connection, OpenFlags, Transaction};
 use std::fs::{self, File};
 use std::io;
 use std::path::Path;
+use std::time::Duration;
+
+/// How the copy from before a step is called, up to its number.
+const BEFORE_STEP: &str = "before-step-";
 
 type Step = fn(&Transaction) -> rusqlite::Result<()>;
 
-const STEPS: &[Step] = &[pilots];
+const STEPS: &[Step] = &[pilots, accounts];
 
 /// SQLite keeps it in 32 bits.
 fn number_of(steps: &[Step]) -> u32 {
@@ -93,7 +97,7 @@ fn take(connection: &mut Connection, steps: &[Step], copies: Option<&Path>) -> R
     }
     // One that has had none is new, or was just taken over and is still there as it was
     if let Some(folder) = copies.filter(|_| had > 0) {
-        copy(connection, &folder.join(format!("before-step-{}.db", had + 1)))?;
+        copy(connection, &folder.join(format!("{BEFORE_STEP}{}.db", had + 1)))?;
     }
 
     // Else a table could not be made anew without losing what points at it
@@ -115,8 +119,23 @@ fn take(connection: &mut Connection, steps: &[Step], copies: Option<&Path>) -> R
     Ok(())
 }
 
+/// Removes the copies from before a step once they are old, as somebody may have deleted their
+/// account since.
+pub fn forget_copies(folder: &Path, oldest: Duration) -> io::Result<()> {
+    for file in fs::read_dir(folder)? {
+        let file = file?;
+        let is_copy = file.file_name().to_string_lossy().starts_with(BEFORE_STEP);
+
+        if is_copy && file.metadata()?.modified()?.elapsed().is_ok_and(|age| age > oldest) {
+            fs::remove_file(file.path())?;
+        }
+    }
+
+    Ok(())
+}
+
 /// A file is there under its name once it is whole, and not before.
-fn copy(connection: &Connection, path: &Path) -> Result<(), MigrationError> {
+pub fn copy(connection: &Connection, path: &Path) -> Result<(), MigrationError> {
     let draft = path.with_extension("draft");
 
     // From a server that was stopped halfway
@@ -152,6 +171,10 @@ fn pilots(transaction: &Transaction) -> rusqlite::Result<()> {
     }
 
     Ok(())
+}
+
+fn accounts(transaction: &Transaction) -> rusqlite::Result<()> {
+    transaction.execute_batch(include_str!("migrations/002_accounts.sql"))
 }
 
 #[cfg(test)]
@@ -242,6 +265,12 @@ mod tests {
         assert_eq!(steps_of(&before), 1);
         assert!(!before.column_exists(None, "pilots", "note").unwrap());
         assert!(connection.column_exists(None, "pilots", "note").unwrap());
+
+        forget_copies(&folder.0, Duration::from_secs(60)).unwrap();
+        assert!(folder.0.join("before-step-2.db").exists());
+        forget_copies(&folder.0, Duration::ZERO).unwrap();
+        let left: Vec<_> = fs::read_dir(&folder.0).unwrap().map(|file| file.unwrap().file_name()).collect();
+        assert_eq!(left, ["portfolio.db"]);
     }
 
     /// As the server left it before its steps were numbered.

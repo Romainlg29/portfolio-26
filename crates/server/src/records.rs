@@ -11,7 +11,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub type PilotId = i64;
 
@@ -29,6 +29,12 @@ const KEPT_WITHOUT_A_FIGHT: i64 = 30;
 const KEPT_AT_ALL: i64 = 365;
 /// How often another callsign is drawn when somebody has the first.
 const MOST_DRAWS: u32 = 20;
+/// For another process that writes to the file.
+const PATIENCE: Duration = Duration::from_secs(5);
+/// Where the copy of each day is, in the folder of the file.
+const COPIES: &str = "copies";
+/// Of those from before a step.
+const OLDEST_COPY: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 const RECENT_FIGHTS: u32 = 10;
 const MOST_SUBSCRIBERS: u32 = 5000;
 
@@ -122,6 +128,8 @@ pub struct RankedResult {
 #[derive(Clone)]
 pub struct Records {
     connection: Arc<Mutex<Connection>>,
+    /// None in memory
+    path: Option<Arc<Path>>,
     /// The folder with the recordings of flights
     flights: Arc<Path>,
 }
@@ -130,7 +138,7 @@ pub fn unix_seconds() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs() as i64)
 }
 
-fn hash(token: &str) -> String {
+pub fn hash(token: &str) -> String {
     Sha256::digest(token).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
@@ -160,8 +168,12 @@ impl Records {
 
         let connection = Connection::open(path)?;
         connection.pragma_update(None, "journal_mode", "WAL")?;
+        // `combat rename-account` writes to it from beside the server
+        connection.busy_timeout(PATIENCE)?;
 
-        Ok(Self::prepare(connection, &folder.join("flights"), Some(folder))?)
+        let records = Self::prepare(connection, &folder.join("flights"), Some(folder))?;
+
+        Ok(Self { path: Some(path.into()), ..records })
     }
 
     /// Its flights still go to a folder, which is only there once the first is kept.
@@ -184,7 +196,27 @@ impl Records {
         migrations::run(&mut connection, copies)?;
         connection.pragma_update(None, "foreign_keys", true)?;
 
-        Ok(Self { connection: Arc::new(Mutex::new(connection)), flights: flights.into() })
+        Ok(Self { connection: Arc::new(Mutex::new(connection)), path: None, flights: flights.into() })
+    }
+
+    /// Writes a copy that is whole, in place of the one of the day before. A backup of the
+    /// folder may catch the file itself halfway through a change.
+    pub async fn keep_copy(&self) -> std::result::Result<(), MigrationError> {
+        let Some(path) = self.path.clone() else { return Ok(()) };
+
+        let copying = tokio::task::spawn_blocking(move || {
+            let folder = path.with_file_name(COPIES);
+            std::fs::create_dir_all(&folder)?;
+            migrations::forget_copies(path.parent().unwrap_or(Path::new("")), OLDEST_COPY)?;
+            // On a line of its own, so that nobody waits for it
+            let connection = Connection::open(&path)?;
+            connection.busy_timeout(PATIENCE)?;
+            connection.pragma_update(None, "temp_store", "MEMORY")?;
+
+            migrations::copy(&connection, &folder.join(FILE))
+        });
+
+        copying.await.expect("no copy panics")
     }
 
     pub fn flights(&self) -> &Path {
@@ -222,27 +254,18 @@ impl Records {
     pub async fn enlist(&self) -> Result<(Pilot, String)> {
         let token = format!("{:032x}", rand::random::<u128>());
         let token_hash = hash(&token);
-        let pilot = self
-            .ask(move |connection| {
-                let Rating { rating, deviation, volatility } = Rating::default();
-                let order = format!(
-                    "INSERT INTO pilots (token_hash, callsign, rating, deviation, volatility, seen_at)
-                    VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING {PILOT}"
-                );
-
-                with_free_callsign(|callsign| {
-                    let values = params![token_hash, callsign, rating, deviation, volatility, unix_seconds()];
-                    connection.query_row(&order, values, Pilot::read)
-                })
-            })
-            .await?;
+        let pilot = self.ask(move |connection| insert_pilot(connection, &token_hash)).await?;
 
         Ok((pilot, token))
     }
 
-    /// Draws another callsign.
+    /// Draws another callsign, but for whoever has an account: theirs is their username.
     pub async fn rename(&self, id: PilotId) -> Result<Pilot> {
         self.ask(move |connection| {
+            if connection.prepare_cached("SELECT 1 FROM accounts WHERE pilot = ?1")?.exists([id])? {
+                return read_pilot(connection, id);
+            }
+
             let order = format!("UPDATE pilots SET callsign = ?2 WHERE id = ?1 RETURNING {PILOT}");
             with_free_callsign(|callsign| connection.query_row(&order, params![id, callsign], Pilot::read))
         })
@@ -362,17 +385,33 @@ impl Records {
         .await
     }
 
+    /// Accounts are kept for longer: see `forget_accounts`.
     pub async fn forget_old(&self) -> Result<usize> {
         self.ask(|connection| {
             let now = unix_seconds();
 
             connection.execute(
-                "DELETE FROM pilots WHERE seen_at < ?1 OR (fought_at IS NULL AND seen_at < ?2)",
+                "DELETE FROM pilots WHERE (seen_at < ?1 OR (fought_at IS NULL AND seen_at < ?2))
+                AND id NOT IN (SELECT pilot FROM accounts)",
                 [now - KEPT_AT_ALL * SECONDS_A_DAY, now - KEPT_WITHOUT_A_FIGHT * SECONDS_A_DAY],
             )
         })
         .await
     }
+}
+
+/// With a callsign that is drawn for them.
+pub fn insert_pilot(connection: &Connection, token_hash: &str) -> rusqlite::Result<Pilot> {
+    let Rating { rating, deviation, volatility } = Rating::default();
+    let order = format!(
+        "INSERT INTO pilots (token_hash, callsign, rating, deviation, volatility, seen_at)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING {PILOT}"
+    );
+
+    with_free_callsign(|callsign| {
+        let values = params![token_hash, callsign, rating, deviation, volatility, unix_seconds()];
+        connection.query_row(&order, values, Pilot::read)
+    })
 }
 
 fn read_pilot(connection: &Connection, id: PilotId) -> rusqlite::Result<Pilot> {

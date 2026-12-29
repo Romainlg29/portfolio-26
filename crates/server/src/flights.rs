@@ -139,6 +139,18 @@ impl Records {
         Ok(id)
     }
 
+    /// For flights that are no longer listed. One that cannot be removed is only told of.
+    pub async fn remove_files(&self, flights: Vec<FlightId>) {
+        for id in flights {
+            match tokio::fs::remove_file(self.flight_path(id)).await {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                    tracing::error!(id, %error, "could not remove a flight");
+                }
+                _ => {}
+            }
+        }
+    }
+
     fn flight_path(&self, id: FlightId) -> PathBuf {
         self.flights().join(format!("{id}.flight"))
     }
