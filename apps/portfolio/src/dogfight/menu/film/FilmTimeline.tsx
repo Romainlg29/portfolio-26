@@ -37,6 +37,16 @@ const GraphKey: FC = () => {
   );
 };
 
+const Clock: FC<Pick<TimelineProps, "film">> = ({ film }) => {
+  const seconds = useFlightReplay((state) => state.seconds);
+
+  return (
+    <p className="film-clock">
+      <b>{describeLength(seconds)}</b> / {describeLength(film.endSeconds)}
+    </p>
+  );
+};
+
 /** Goes along with each frame, and not only as often as the time is told. */
 const Playhead: FC<{ film: FlightReplay }> = ({ film }) => {
   const head = useRef<HTMLElement>(null);
@@ -98,7 +108,10 @@ export const FilmTimeline: FC<TimelineProps> = ({ film, flight }) => {
 
   return (
     <div className="film-timeline">
-      <GraphKey />
+      <div className="film-timeline-head">
+        <GraphKey />
+        <Clock film={film} />
+      </div>
       <div className="film-track" onPointerMove={point}>
         <FilmGraph film={film} flight={flight} />
         <Bar film={film} flight={flight} />

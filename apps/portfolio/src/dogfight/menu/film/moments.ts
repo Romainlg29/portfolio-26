@@ -42,6 +42,18 @@ export const changeSpeed = (film: FlightReplay, way: 1 | -1): void => {
   if (speed !== undefined) film.setSpeed(speed);
 };
 
+/** From full speed down to the slowest, and then the fast ones: for a single key. */
+const SPEEDS_ROUND = [
+  ...SPEEDS.filter((speed) => speed <= 1).toReversed(),
+  ...SPEEDS.filter((speed) => speed > 1),
+];
+
+export const nextSpeed = (film: FlightReplay): void => {
+  const place = SPEEDS_ROUND.indexOf(useFlightReplay.getState().speed);
+
+  film.setSpeed(SPEEDS_ROUND[(place + 1) % SPEEDS_ROUND.length]!);
+};
+
 /** Films by the next camera, and after the last one by the director's choice. */
 export const nextShot = (film: FlightReplay): void => {
   const shown = SHOTS.indexOf(useFlightReplay.getState().shot);
