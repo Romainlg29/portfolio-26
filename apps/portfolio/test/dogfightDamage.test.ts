@@ -8,7 +8,9 @@ import { ShownJet } from "@/dogfight/combat/ShownFight";
 import { JetDamage } from "@/dogfight/scene/JetDamage";
 
 const EYE = new Vector3(5000, 800, -3000);
-const file = readFileSync("public/models/jet.shape");
+const file = readFileSync(
+  new URL("../public/models/jet.shape", import.meta.url),
+);
 const capture = readCapture(
   file.buffer.slice(
     file.byteOffset,
