@@ -3,6 +3,7 @@ import type { Board, BoardKey } from "@/deck/board";
 import {
   controllerKeys,
   controllersOf,
+  gripLines,
   SHUT_CONTROLLERS,
   useControllers,
 } from "@/deck/controllers";
@@ -22,6 +23,7 @@ import {
   waitsForServer,
 } from "@/deck/useDeck";
 import { type Step, useStep } from "@/deck/useStep";
+import { readWornKeys } from "@/deck/wornKeys";
 import { readWornAccount, useWornAccount } from "@/deck/wornAccount";
 import { isWorn } from "@/headset/useHeadset";
 import type { Page } from "../tile";
@@ -65,10 +67,15 @@ const controllersBoard = (): Board | null => {
 
   if (shown === null || !isWorn()) return null;
 
+  const keys = readWornKeys();
+
+  if (keys) return { ...EMPTY, ...keys };
+
   return {
     ...EMPTY,
     title: "Controls",
     back: { id: SHUT_CONTROLLERS, name: "Back" },
+    lines: gripLines(shown),
     entries: controllersOf(shown),
     tabs: controllerKeys(shown),
   };

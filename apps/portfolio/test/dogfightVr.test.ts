@@ -4,6 +4,7 @@ import { useDogfight } from "@/dogfight/combat/useDogfight";
 import { drawsByWebGL } from "@/dogfight/drawsByWebGL";
 import { useHelmet } from "@/dogfight/hud/useHelmet";
 import { FULL_THROTTLE, PilotInput } from "@/dogfight/input/PilotInput";
+import { useControls } from "@/dogfight/input/useControls";
 import { reverseDepth, seeAll } from "@/headset/eyes";
 import { VrHands } from "@/dogfight/vr/VrHands";
 import type { View } from "@/dogfight/net/messages";
@@ -98,6 +99,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   useDogfight.setState(useDogfight.getInitialState());
   useHelmet.setState(useHelmet.getInitialState());
+  useControls.getState().resetWorn();
 });
 
 describe("the thumbs on a headset's controllers", () => {
@@ -267,6 +269,59 @@ describe("a button that is held", () => {
     left.press(TRIGGER, 0);
     pass();
     expect(act.mock.calls).toEqual([["releaseDecoy"], ["releaseChaff"]]);
+  });
+});
+
+describe("a button that was given something else to do", () => {
+  const { bindWorn } = useControls.getState();
+
+  it("fires the gun from the other hand, as long as that grips", () => {
+    const { left, right, input, pass } = wearHeadset();
+
+    bindWorn({ button: "left-lower", way: "tap" }, "fire");
+    left.press(GRIP);
+    right.press(GRIP);
+    pass(SETTLED);
+    right.press(TRIGGER);
+    pass(3);
+    // What was on X: the air brake, once it is let go of
+    right.press(TRIGGER, 0);
+    pass();
+    expect(input.controls.isFiring).toBe(false);
+    expect(input.isBrakeOut).toBe(true);
+
+    left.press(LOWER);
+    pass(60);
+    expect(input.controls.isFiring).toBe(true);
+    left.press(GRIP, 0);
+    pass();
+    expect(input.controls.isFiring).toBe(false);
+  });
+
+  it("launches at once where it does nothing else", () => {
+    const { right, act, pass } = wearHeadset();
+
+    bindWorn({ button: "right-lower", way: "tap" }, "launch");
+    bindWorn({ button: "right-lower", way: "held" }, null);
+    right.press(GRIP);
+    pass(SETTLED);
+    right.press(LOWER);
+    pass();
+    expect(act.mock.calls).toEqual([["launch"]]);
+  });
+
+  it("does nothing where nothing is on it, and still opens the menu", () => {
+    const { right, act, onMenu, pass } = wearHeadset();
+
+    bindWorn({ button: "right-upper", way: "tap" }, null);
+    right.press(GRIP);
+    pass(SETTLED);
+    tap(right, UPPER, pass);
+    expect(act).not.toHaveBeenCalled();
+    right.press(GRIP, 0);
+    pass();
+    tap(right, UPPER, pass);
+    expect(onMenu).toHaveBeenCalledOnce();
   });
 });
 

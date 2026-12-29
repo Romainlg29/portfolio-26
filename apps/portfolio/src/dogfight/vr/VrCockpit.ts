@@ -13,12 +13,13 @@ import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
 import type { HeadUpDisplay } from "../hud/HeadUpDisplay";
 import { seatOffset } from "@/headset/seatPlace";
-import { FIGHT_HINTS } from "@/deck/controllers";
+import { fightHints } from "@/deck/controllers";
 import { cockpitInReach, leaveSeat } from "@/headset/cockpitInReach";
 import { HandPair, type OtherUse } from "@/headset/HandPair";
 import { hasBoard } from "@/jet/cockpit/boardOnScreen";
 import { Blackout } from "./Blackout";
 import { useHelmet } from "../hud/useHelmet";
+import { useControls } from "../input/useControls";
 import { markReversed, reverseDepth, seeAll } from "@/headset/eyes";
 import { Cinema } from "./Cinema";
 import { FrameRate } from "./FrameRate";
@@ -65,6 +66,8 @@ export class VrCockpit extends Group implements WornHead {
   protected readonly _pair: HandPair;
   protected readonly _hands: VrHands;
   protected readonly _letGo: () => void;
+  /** Hears no more of what the pilot puts on the buttons */
+  protected readonly _forget: () => void;
   protected _isCentred = false;
   protected _last = 0;
   /** Whose own command to look ahead is heard */
@@ -107,8 +110,10 @@ export class VrCockpit extends Group implements WornHead {
       session,
       panels: [this._picture, this._cinema.desk],
     });
-    this._pair.left.hint(FIGHT_HINTS.left);
-    this._pair.right.hint(FIGHT_HINTS.right);
+    this._hint();
+    this._forget = useControls.subscribe(({ worn }, before) => {
+      if (worn !== before.worn) this._hint();
+    });
     this._room.add(this._pair);
     this.add(
       this._room,
@@ -159,6 +164,12 @@ export class VrCockpit extends Group implements WornHead {
     this._pair.act(this._otherUse, seconds);
     this._pair.faceTo(this._camera);
     this._last = time;
+  }
+
+  /** Writes what the buttons do on the cards over the hands. */
+  protected _hint(): void {
+    this._pair.left.hint(fightHints("left"));
+    this._pair.right.hint(fightHints("right"));
   }
 
   /** The headset's own button to look ahead moves the room under the seat. */
@@ -233,6 +244,7 @@ export class VrCockpit extends Group implements WornHead {
     combat.head.worn = null;
     combat.head.reset();
     this._letGo();
+    this._forget();
     this._hearReset(null);
     this._display.wear(null);
     this._camera.removeFromParent();
