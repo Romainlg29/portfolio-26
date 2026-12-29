@@ -10,7 +10,8 @@ import { useNearVolumes } from "./NearVolumesScope";
 import type { CloudsOfBothKinds } from "./useSurroundings";
 
 /**
- * Flames, contrails, blasts, the smoke of missiles, and the glare of flares, read how far off the picture behind them is.
+ * Flames, contrails, blasts, the smoke of missiles, flares and what a gun does read
+ * how far off the picture behind them is.
  * Until a frame was drawn there is no such texture, and what WebGPU then
  * refuses, three takes for the pipeline that it is just making: often the
  * sky's. The frames drawn unseen make theirs, so they show those that are out
@@ -20,8 +21,10 @@ const isFlame = ({ name, userData }: Object3D): boolean =>
   "afterburnerBatch" in userData ||
   "contrails" in userData ||
   "missileSmoke" in userData ||
+  "countermeasures" in userData ||
+  "gunfire" in userData ||
   name === "ExplosionsPuffs" ||
-  name === "CountermeasuresGlare";
+  name.startsWith("BulletImpacts");
 
 const showFlames = (scene: Object3D): void =>
   scene.traverse((object) => {

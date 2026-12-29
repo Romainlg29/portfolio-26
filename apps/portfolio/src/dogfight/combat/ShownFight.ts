@@ -31,10 +31,10 @@ export class ShownJet {
   wingStores = NO_STORES;
 
   /** @hot */
-  push(throttle: number, [left, right]: readonly [number, number]): void {
-    this.engines[0] = left;
-    this.engines[1] = right;
-    this.throttle = throttle * Math.max(left, right);
+  spool(throttle: number, engines: readonly [number, number]): void {
+    this.engines[0] = engines[0];
+    this.engines[1] = engines[1];
+    this.throttle = throttle * Math.max(engines[0], engines[1]);
   }
 
   /** @hot */

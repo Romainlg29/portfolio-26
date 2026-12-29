@@ -60,6 +60,7 @@ type Host = {
   /** Milliseconds of the longest frame yet */
   longest?: number;
   launch?: (flown: ReturnType<typeof flownFrom>, passed: number) => void;
+  strike?: () => void;
   lookBeside?: (
     camera: PerspectiveCamera,
     beside: NonNullable<Place["beside"]>,
@@ -111,6 +112,7 @@ const takeOver = async (sky: Sky): Promise<void> => {
     shown.own.velocity.copy(own.velocity);
     shown.own.attitude.copy(own.attitude);
     Object.assign(shown.own, { loadFactor, throttle });
+    shown.own.isFiring = flown.firing === "own";
     host.launch?.(flown, passed);
     if (!flown.foe) return;
 
@@ -120,6 +122,8 @@ const takeOver = async (sky: Sky): Promise<void> => {
       .applyQuaternion(own.attitude)
       .add(own.position);
     shown.foe.isSeen = true;
+    shown.foe.isFiring = flown.firing === "foe";
+    if (flown.isStruck === true) host.strike?.();
     if (flown.wingStores) shown.foe.wingStores = flown.wingStores;
   };
   PilotCamera.prototype.place = function (
@@ -188,6 +192,8 @@ const flownFrom = (place: Place) => {
     missile,
     beside,
     flares,
+    firing,
+    isStruck,
   } = place;
   const [y, x, z] = [-headingDegrees, pitchDegrees, -rollDegrees].map(
     (degrees) => (degrees * Math.PI) / 360,
@@ -221,6 +227,8 @@ const flownFrom = (place: Place) => {
     missile,
     beside,
     flares,
+    firing,
+    isStruck,
     /** Until the picture is taken: all is seen from its first moment */
     waits: settleSeconds(place) + seconds,
   };

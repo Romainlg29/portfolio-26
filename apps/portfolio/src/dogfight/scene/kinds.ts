@@ -145,17 +145,7 @@ export const particleKinds = {
     color: [0.95, 1.03, 1.12],
     glow: 0.3,
   },
-  /** Where a round strikes */
-  impact: {
-    lifeSeconds: 0.07,
-    meters: 1.4,
-    growth: 16,
-    drag: 0,
-    lengthMeters: 0,
-    color: [9, 6.8, 4],
-    glow: 1,
-  },
-  /** Paint and splinters that it throws up */
+  /** Earth and splinters that a wreck throws up */
   debris: {
     lifeSeconds: 0.55,
     meters: 0.7,

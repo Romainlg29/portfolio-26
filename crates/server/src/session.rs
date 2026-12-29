@@ -5,7 +5,8 @@ use crate::guard::Pass;
 use crate::lobby::Lobby;
 use crate::look::Look;
 use crate::protocol::{AccountState, Frequency, FromPilot, Refusal, ToPilot};
-use crate::records::{Pilot, RecordsError};
+use crate::records::{Pilot, RecordsError, unix_seconds};
+use crate::sentry::Danger;
 use axum::extract::State;
 use axum::extract::ws::{Message, Utf8Bytes, WebSocket, WebSocketUpgrade};
 use axum::http::HeaderMap;
@@ -199,7 +200,11 @@ impl Session {
 
                     match heard {
                         Heard::Gone => false,
-                        _ if count > FLOOD => false,
+                        _ if count > FLOOD => {
+                            self.lobby.sentry().saw(Danger::Flooding, self.pass.address, unix_seconds());
+
+                            false
+                        }
                         Heard::Text(text) if count <= MOST_MESSAGES => self.listen(&text).await,
                         _ => true,
                     }

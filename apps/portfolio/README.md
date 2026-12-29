@@ -808,7 +808,14 @@ README has the protocol.
   in a replay. The vapour is only particles on phones, for which the other is too
   much, and over one's own wings from the seat, where it would fill the picture.
   So are the blasts (`Blasts`).
-  Guns and sparks are `Particles`.
+- The gun is aeronautic's too (`JetGun`): the flash, the smoke that stays in the air, and every
+  other round a tracer. A real one's light is lost by day, and here a pilot aims by them, so
+  they are far brighter. Its rounds fly as the server's do, and are only to be seen: the server
+  says what they hit. `Strikes` shows it, as sparks where it says a jet was struck, and asks
+  `Rules.groundHeight` where a round goes in, for dust or a splash. The visitor's jet and the
+  nearest have a gun each; those that are drawn simply have `Particles`.
+- Aeronautic's hits begin at the last frame, and a jet goes 4 m in one: `Strikes` keeps them
+  until the frame is drawn, and puts them back by that much.
 - Flames and wing vapour are worked out along each look through them, and a replay is right
   behind a jet. Within 250 m `NearVolumes` draws those of both jets at half the picture's
   width and height, and lays them over it; farther off they are in the scene itself, as they
@@ -819,14 +826,9 @@ README has the protocol.
   by the jet. In a headset the puffs have no depth of the picture to read
   (`fitHeadset`), and are hidden by the depth test itself (`testDepth`). One that is late with
   its frames has particles for smoke and blasts (`drawsSmoke`).
-- The smoke of flares is the same puffs (`FlareSmoke`), fed with what a flare burns.
-  The smoke that `Countermeasures` itself draws is one smooth ribbon a flare, and is
-  only for a headset that has no time for the puffs. Where the flares are is read from its `_burning`, which it does
-  not promise to keep: look there first when a newer one is taken.
-- The fire of flares is `FlareFlames`, in place of `Countermeasures.trail`, a flat strip some forty
-  metres long with a blunt end. It reads `_burning` too, right before it is drawn, when
-  aeronautic has moved the flares: a frame earlier it would be beside their glare. A headset has
-  it as well, and no glare.
+- Flares and their smoke fall in the wake of the jet that lets them go, more so in a hard turn:
+  `Flares` tells aeronautic what the jet weighs and how wide it is. A headset that has no
+  time for the smoke has the flames alone.
 - What a damaged jet gives off is in `outlets.ts`: dark smoke only from a fire, a faint haze
   from an engine that is failing, pale vapour from a leaking tank, and nothing from holes.
 - The rules move the jet in gusts and near its stall (`crates/README.md`, "Wind and rough air").
@@ -1176,13 +1178,19 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
   `VR_Grip_*` nodes, wherever the hand really is. While it is looked at, a card over
   it says what its buttons do (`FIGHT_HINTS`).
 - A switch, a guard, a lever, a knob and the eject handle want to be gripped, and
-  then moved (`ControlGrip`). A hand whose thumb and finger are within 3 cm of one
-  opens about it, and it is named. The grip, the trigger or a bare hand's pinch takes
-  it, and only a hand by none has the stick or the throttle by its grip. The control
-  goes with the hand about its own hinge (`heldControls`, which `useDrives` puts
-  before what is set). Past the middle it is pressed as by a mouse, so what a control
-  does is never told here, and one that is refused springs back. A finger alone only
-  presses buttons and screens.
+  then moved (`ControlGrip`). The grip, the trigger or a bare hand's pinch takes one,
+  and it goes with the hand about its own hinge (`heldControls`, which `useDrives`
+  puts before what is set). Moved by two fifths of its way it is pressed as by a
+  mouse, so what a control does is never told here, and one that is refused springs
+  back. A finger alone only presses buttons and screens.
+- What a hand takes as its grip closes is decided once, in this order: the lever that
+  it is on (`leverAt`), the switch at its fingers, the lever that it is by, a switch a
+  little farther off, and by none of them its own lever, from wherever it is. Either
+  lever or switch is named before that. What it closed on it keeps to until it opens,
+  and a grip that slackens a little is still closed (`isSqueezed`).
+- An empty hand never fires. The stick, the throttle and the buttons on them are not
+  for a finger or a ray (`isOnLever`), and by a lever that is not held the trigger does
+  nothing. One that is pulled as the hand closes on the stick does not count either.
 - The hands are the hangar's (`HandPair`, `CockpitHand`, `SeatGrips`), and press what
   a mouse presses (`cockpitInReach`). Only what a fight's buttons do is here
   (`VrHands`). What the grips read is turned into the seat first: centred anew, the
@@ -1230,17 +1238,18 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 - The menu is on the wide screen in a headset too, written larger (`WORN_ROOM`), with
   the controllers' buttons in place of the keyboard's and without what needs the page.
   A hand presses its keys from any distance, and the visor is hidden meanwhile.
-- An effect that is laid out on the picture itself, and not in the world, has no
-  eye to be laid out for: three then stops with an error. The glare of the flares
-  is one, and is left out.
+- Aeronautic draws its effects for both eyes, and has the depth itself hide them, only where
+  it is given no picture of the depth. So the flares and the gun have none on a headset
+  (`backdropForEyes`), and there the glare is by eye too.
 - An effect of aeronautic that is hidden by a copy of the depth (`sceneDepth`), and
   not by the depth itself, finds that copy empty on a headset. `fitHeadset` fills it
   once with "as far as can be", anew when its size changes: what WebGL leaves in a
   new one can also read as "right before the eye", which hides the effect
   everywhere. Such an effect then draws over the cockpit, unless something else
   hides it. For flames `testDepth` turns the depth test on. On the headset's flat
-  page, blasts and smoke are given the depth that `CloudView` keeps (`solidScene`),
-  and the glare is left out. A new effect needs one of these.
+  page, blasts and the smoke of missiles are given the depth that `CloudView` keeps (`solidScene`),
+  and the glare is left out (`showGlare`). Aeronautic turns the test off right before it draws
+  there, so `testDepth` turns it on after that. A new effect needs one of these.
 
 ## Accounts
 

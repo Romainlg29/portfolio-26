@@ -31,8 +31,10 @@ export type Amounts = {
    * a string of beads
    */
   missileSmoke: { missiles: number; puffs: number; seconds: number };
-  /** The same of one jet's flares, eight of which are let go at once */
-  flareSmoke: { missiles: number; puffs: number };
+  /** One jet's flares in the air at once, and the puffs of smoke behind each */
+  flares: { flares: number; puffs: number };
+  /** Of one jet's gun, and of all that rounds strike */
+  gun: "low" | "medium" | "high";
   /** Of a low pass over the sea: no spray at all with 0 metres */
   skimming: { wakePieces: number; sprayEveryMeters: number };
   /** Device pixels a CSS pixel: the sea and the clouds fill all of them */
@@ -51,7 +53,8 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     hasGlassEffects: true,
     contrails: "medium",
     missileSmoke: { missiles: 8, puffs: 4096, seconds: 30 },
-    flareSmoke: { missiles: 32, puffs: 384 },
+    flares: { flares: 128, puffs: 384 },
+    gun: "high",
     skimming: { wakePieces: 384, sprayEveryMeters: 3 },
     maximumPixelRatio: 2,
   },
@@ -66,7 +69,8 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     hasGlassEffects: false,
     contrails: "low",
     missileSmoke: { missiles: 6, puffs: 3072, seconds: 20 },
-    flareSmoke: { missiles: 16, puffs: 256 },
+    flares: { flares: 80, puffs: 256 },
+    gun: "medium",
     skimming: { wakePieces: 256, sprayEveryMeters: 6 },
     maximumPixelRatio: 1.5,
   },
@@ -81,7 +85,8 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     hasGlassEffects: false,
     contrails: null,
     missileSmoke: { missiles: 4, puffs: 2048, seconds: 8 },
-    flareSmoke: { missiles: 8, puffs: 160 },
+    flares: { flares: 40, puffs: 160 },
+    gun: "low",
     skimming: { wakePieces: 160, sprayEveryMeters: 0 },
     maximumPixelRatio: 1.25,
   },

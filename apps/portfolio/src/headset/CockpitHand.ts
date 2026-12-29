@@ -1,25 +1,17 @@
 import { type Raycaster, Vector3 } from "three";
 import { CONSOLE_WIDTH } from "@/consoles/regions";
-import { hold, letGo, press, turnTo } from "@/jet/cockpit/actions";
+import { press, turnTo } from "@/jet/cockpit/actions";
 import { hasBoard } from "@/jet/cockpit/boardOnScreen";
 import { createReached, type Reached } from "@/jet/cockpit/CockpitAim";
 import { nameControl } from "@/jet/cockpit/controlPose";
 import type { Control } from "@/jet/cockpit/controls";
-import { dropHandle, pullHandle, takeHandle } from "@/jet/cockpit/ejectPull";
 import type { ScreenPoint } from "@/jet/cockpit/screens";
-import { flyingSeat } from "@/jet/cockpit/seat";
 import { useCockpit } from "@/jet/cockpit/useCockpit";
-import { flight } from "@/jet/settings";
 import { cockpitInReach } from "./cockpitInReach";
 
-/** How far a hand moves for all that the stick or the throttle has. */
-const STICK_METERS = 0.12;
-const THROTTLE_METERS = 0.22;
 /** How far it turns, or is raised, for all that a knob has. */
 const KNOB_RADIANS = 2.2;
 const KNOB_METERS = 0.18;
-/** The handle takes its pull in a window's pixels. */
-const HANDLE_PIXELS_A_METER = 1000;
 /** Less than that on a knob, or on a screen, is a press. */
 const DRAG_SHARE = 0.04;
 
@@ -30,20 +22,12 @@ export type Reaching = {
   twistRadians: number;
 };
 
-const moved = new Vector3();
-const leant = { roll: 0, pitch: 0 };
-
 /** What a finger presses. All the rest wants a whole hand (`ControlGrip`). */
 const PRESSED_KINDS = new Set(["button", "pedal"]);
 
-const shareOf = ({ id, kind }: Control): number =>
-  kind === "throttle"
-    ? flight.values.throttle
-    : (useCockpit.getState().knobs[id] ?? 0);
-
 /**
  * A hand in the cockpit, parked or flying: it presses what it points at, turns
- * the knobs, pulls the handle, and draws along what a screen lets one draw.
+ * the knobs, and draws along what a screen lets one draw.
  */
 export class CockpitHand {
   protected readonly _found = createReached();
@@ -126,9 +110,7 @@ export class CockpitHand {
 
     this._held = null;
     this._drawn = null;
-    if (held?.kind === "stick") letGo();
-    else if (held?.kind === "handle") dropHandle();
-    else if (held?.kind === "knob" && !this._hasMoved) press(held.id);
+    if (held && !this._hasMoved) press(held.id);
     if (drawn && !this._hasMoved) cockpitInReach()?.pressScreen(drawn);
   }
 
@@ -147,35 +129,20 @@ export class CockpitHand {
   }
 
   protected _takeControl(control: Control): void {
-    const { kind, id } = control;
-
-    if (kind === "stick") {
-      // In the air it is the grip's alone
-      if (!flyingSeat()) this._held = control;
-    } else if (kind === "throttle" || kind === "knob" || kind === "handle") {
+    if (control.kind === "knob") {
       this._held = control;
-      this._from = shareOf(control);
-      if (kind === "handle") takeHandle();
-    } else press(id);
+      this._from = useCockpit.getState().knobs[control.id] ?? 0;
+    } else press(control.id);
   }
 
   /** @hot */
   protected _pull(control: Control, { place, twistRadians }: Reaching): void {
-    moved.copy(place).sub(this._takenAt);
-    if (control.kind === "stick") {
-      leant.roll = moved.x / STICK_METERS;
-      leant.pitch = moved.z / STICK_METERS;
-      hold(leant);
-    } else if (control.kind === "handle") {
-      pullHandle(moved.y * HANDLE_PIXELS_A_METER);
-    } else if (control.kind === "knob") {
-      const turned =
-        (this._takenTwist - twistRadians) / KNOB_RADIANS +
-        moved.y / KNOB_METERS;
+    const raised = place.y - this._takenAt.y;
+    const turned =
+      (this._takenTwist - twistRadians) / KNOB_RADIANS + raised / KNOB_METERS;
 
-      this._hasMoved ||= Math.abs(turned) > DRAG_SHARE;
-      if (this._hasMoved) turnTo(control, this._from + turned);
-    } else turnTo(control, this._from - moved.z / THROTTLE_METERS);
+    this._hasMoved ||= Math.abs(turned) > DRAG_SHARE;
+    if (this._hasMoved) turnTo(control, this._from + turned);
   }
 
   /** Has what is drawn along on a screen go with the hand. */

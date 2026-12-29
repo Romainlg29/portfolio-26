@@ -7,6 +7,7 @@ import {
   type Texture,
 } from "three";
 import { texture } from "three/tsl";
+import { isHeadset } from "@/quality/isHeadset";
 
 /** One depth for all of the picture. A `DepthTexture` cannot be given its own. */
 const createDepth = (depth: number): Texture => {
@@ -39,6 +40,13 @@ const REVERSED_FAR = createDepth(0);
 export const solidScene = {
   depth: texture(new DepthTexture(1, 1, FloatType)),
 } as unknown as SceneBackdrop;
+
+/**
+ * `solidScene`, for effects that aeronautic can draw for both eyes of a headset by
+ * itself. It does so only where it is given no such picture.
+ */
+export const backdropForEyes = (): SceneBackdrop | undefined =>
+  isHeadset() ? undefined : solidScene;
 
 /**
  * Has nothing that is solid be told of any more.
