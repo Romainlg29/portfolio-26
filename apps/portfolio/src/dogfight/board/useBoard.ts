@@ -53,6 +53,8 @@ type BoardState = {
   /** As much of an invitation's code, or of what the account asks for, as was typed */
   code: string;
   field: AccountField | null;
+  /** Whether the owner is asked how to sign in a headset */
+  isPairing: boolean;
   /** What the next room is opened with */
   terms: RoomTerms;
   /** Which kind of controls is shown */
@@ -81,6 +83,7 @@ export const useBoard = create<BoardState>()(() => ({
   part: 0,
   code: "",
   field: null,
+  isPairing: false,
   terms: {
     isPublic: true,
     format: "freeForAll",
@@ -108,6 +111,7 @@ export const openPage = (page: BoardPage): void => {
     part: 0,
     code: "",
     field: null,
+    isPairing: false,
     section: "flying",
     setup: "general",
     rebinding: null,

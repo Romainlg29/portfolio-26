@@ -1,12 +1,20 @@
 import { create } from "zustand";
 import { signOut } from "@/account/deeds";
 import { hideCode, showCode } from "@/account/link";
+import {
+  canScan,
+  SCAN_KEY,
+  scan,
+  scanPage,
+  stopScan,
+} from "@/account/scan/scan";
 import { refresh, useAccount } from "@/account/useAccount";
 import type { Board, BoardKey } from "./board";
 
 const KEY = "account-";
 const SHUT = `${KEY}shut`;
 const SHOW_CODE = `${KEY}show-code`;
+const SCAN = `${KEY}scan`;
 const SIGN_OUT = `${KEY}sign-out`;
 const AGAIN = `${KEY}again`;
 
@@ -28,11 +36,15 @@ export const openWornAccount = (): void => {
 
 const DEEDS: Readonly<Record<string, () => void>> = {
   [SHUT]: () => {
+    const { link, scan: scanning } = useAccount.getState();
+
     // The first press leaves the code, and the next one the page
-    if (useAccount.getState().link === null) setShown(false);
+    if (scanning !== null) stopScan();
+    else if (link === null) setShown(false);
     else hideCode();
   },
   [SHOW_CODE]: showCode,
+  [SCAN]: scan,
   [SIGN_OUT]: signOut,
   [AGAIN]: () => void refresh(),
 };
@@ -53,22 +65,40 @@ const withKey = (key: BoardKey): Board["groups"] => [
   { columns: 1, keys: [key] },
 ];
 
+const readShownCode = (link: string): WornPage => ({
+  title: "Sign in with a code",
+  hero: {
+    picture: "headset",
+    text: `${link.slice(0, 4)}-${link.slice(4)}`,
+  },
+  lines: [
+    "On your phone or computer, on the same Wi-Fi: Account, Headset. It is good for five minutes.",
+  ],
+  groups: [],
+});
+
+const signInKeys = (): Board["groups"] => [
+  {
+    columns: canScan() ? 2 : 1,
+    keys: [
+      ...(canScan() ? [{ id: SCAN, ...SCAN_KEY }] : []),
+      {
+        id: SHOW_CODE,
+        name: "Show a code",
+        picture: "visor",
+        note: "To type where you are signed in",
+      },
+    ],
+  },
+];
+
 const readPage = (): WornPage => {
   const { status, overview, link, isBusy } = useAccount.getState();
 
-  if (link !== null) {
-    return {
-      title: "Sign in with a code",
-      hero: {
-        picture: "headset",
-        text: `${link.slice(0, 4)}-${link.slice(4)}`,
-      },
-      lines: [
-        "On your phone or computer, on the same Wi-Fi: Account, Headset. It is good for five minutes.",
-      ],
-      groups: [],
-    };
-  }
+  const scanning = scanPage();
+
+  if (scanning) return scanning;
+  if (link !== null) return readShownCode(link);
   if (overview) {
     return {
       title: overview.username,
@@ -102,12 +132,7 @@ const readPage = (): WornPage => {
   return {
     title: "Account",
     lines: ["Make your account on a phone or computer, then sign in here."],
-    groups: withKey({
-      id: SHOW_CODE,
-      name: "Show a code",
-      picture: "visor",
-      note: "To type where you are signed in",
-    }),
+    groups: signInKeys(),
   };
 };
 
