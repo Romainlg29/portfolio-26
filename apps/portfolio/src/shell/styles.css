@@ -37,17 +37,20 @@ a {
   z-index: 5;
   top: max(12px, env(safe-area-inset-top));
   right: max(12px, env(safe-area-inset-right));
-  display: flex;
-  align-items: center;
-  min-height: 48px;
-  padding: 0 18px;
+  display: grid;
+  width: 48px;
+  height: 48px;
   border: 1px solid var(--glass-line);
   border-radius: 999px;
   color: var(--bright);
   background: var(--glass-solid);
-  font-size: 15px;
-  font-weight: 510;
-  text-decoration: none;
+  place-items: center;
+}
+
+.skip svg {
+  width: 22px;
+  height: 22px;
+  fill: currentcolor;
 }
 
 .skip:is(:hover, :active) {

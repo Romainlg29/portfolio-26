@@ -80,7 +80,19 @@
     <!--analytics-->
   </head>
   <body>
-    <a class="skip" href="#text" data-view="text">Skip to the text</a>
+    <a
+      class="skip"
+      href="#text"
+      data-view="text"
+      aria-label="Read as text"
+      title="Read as text"
+    >
+      <svg viewBox="0 0 256 256" aria-hidden="true">
+        <path
+          d="M28,64A12,12,0,0,1,40,52H216a12,12,0,0,1,0,24H40A12,12,0,0,1,28,64Zm12,52H168a12,12,0,0,0,0-24H40a12,12,0,0,0,0,24Zm176,16H40a12,12,0,0,0,0,24H216a12,12,0,0,0,0-24Zm-48,40H40a12,12,0,0,0,0,24H168a12,12,0,0,0,0-24Z"
+        />
+      </svg>
+    </a>
     <div id="hangar"></div>
     <div id="loading">
       <!--jet-->
