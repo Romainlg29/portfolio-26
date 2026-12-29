@@ -183,17 +183,19 @@ export class Theatre {
   }
 
   /**
-   * How the jet in a seat is painted. An old flight does not say who flew against whom.
+   * How the jet in a seat is painted: in a whole flight, as it was back then.
    * @hot
    */
   paintOf(who: Who): Paint {
+    if (this._isFilm) return this._film.paintOf(who);
+
     const { side, spectator } = this._combat;
     const isWatched = useDogfight.getState().watching !== null;
     const seat = this.isReplaying ? who : spectator.seatNow(who);
 
-    if (seat === "own" && (this._isFilm || !isWatched)) return wornPaint();
+    if (seat === "own" && !isWatched) return wornPaint();
 
-    return this._isFilm ? "grey" : paintAt(placeOf(seat, side));
+    return paintAt(placeOf(seat, side));
   }
 
   /** @hot */

@@ -3,13 +3,14 @@
 //! file that `ARMS_FILE` names, changes what guns and missiles are like, and `PILOT_FILE` what
 //! the trained bot flies by.
 use combat::arms::Arms;
+use server::accounts::{Accounts, Username};
 use server::api;
 use server::arms;
 use server::guard::Guard;
 use server::lobby::Lobby;
 use server::notices::{Notices, is_push_service};
 use server::pilot;
-use server::records::Records;
+use server::records::{self, Records};
 use std::env;
 use std::io;
 use std::path::Path;
@@ -29,6 +30,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(check_health(&port).await?);
     }
 
+    if env::args().nth(1).as_deref() == Some("rename-account") {
+        return rename_account(env::args().nth(2), env::args().nth(3)).await;
+    }
+
     tracing_subscriber::fmt().json().flatten_event(true).init();
     let data = env::var("DATA_DIR").unwrap_or_else(|_| "data".into());
     let origins = env::var("ALLOWED_ORIGINS").unwrap_or_default();
@@ -38,11 +43,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         tracing::info!(?arms, "guns and missiles are not the usual ones");
     }
     let trained = pilot::read(env::var("PILOT_FILE").ok().as_deref())?;
-    let records = Records::open(&Path::new(&data).join("pilots.db"))?;
+    let records = Records::open(&Path::new(&data).join(records::FILE))?;
     let notices = Notices::new(&records, is_push_service)?;
     let mut lobby = Lobby::new(records, Guard::new(&origins), notices).with_arms(arms);
     if let Some(trained) = trained {
         lobby = lobby.with_pilot(trained);
+    }
+    if let Some(domain) = env::var("ACCOUNTS_DOMAIN").ok().filter(|domain| !domain.is_empty()) {
+        lobby = lobby.with_accounts(Accounts::new(&domain, &origins)?);
+        tracing::info!(domain, "has accounts");
     }
     let listener = TcpListener::bind(format!("0.0.0.0:{port}")).await?;
     tracing::info!("listening on port {port}");
@@ -60,6 +69,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     lobby.close();
     tokio::time::sleep(FAREWELL).await;
     tracing::info!("stopped");
+
+    Ok(())
+}
+
+/// `server rename-account <username> <new username>` takes a name from somebody who should not
+/// have it. It may be done while the server runs.
+async fn rename_account(from: Option<String>, to: Option<String>) -> Result<(), Box<dyn std::error::Error>> {
+    let (Some(from), Some(to)) = (from, to) else {
+        return Err("which account, and what is it to be called?".into());
+    };
+    let to = Username::read(&to).ok_or("nobody may be called that")?;
+    let data = env::var("DATA_DIR").unwrap_or_else(|_| "data".into());
+    let records = Records::open(&Path::new(&data).join(records::FILE))?;
+    let account = records.account_called(&from).await?.ok_or("there is no such account")?;
+
+    records.change_username(account, to).await?.map_err(|obstacle| format!("{obstacle:?}"))?;
 
     Ok(())
 }

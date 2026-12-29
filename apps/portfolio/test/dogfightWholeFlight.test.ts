@@ -118,7 +118,12 @@ const open = (file = flown.file) => {
   return {
     listener,
     replay,
-    isOpen: replay.open(file, { side: "one", opponent: "Ace", players: [] }),
+    isOpen: replay.open(file, {
+      side: "one",
+      opponent: "Ace",
+      players: [],
+      paints: [],
+    }),
   };
 };
 
@@ -399,7 +404,12 @@ describe("a recording that is opened", () => {
     seed.mockRestore();
     fly(5);
     other.fly(5);
-    replay.open(flown.file, { side: "one", opponent: "Ace", players: [] });
+    replay.open(flown.file, {
+      side: "one",
+      opponent: "Ace",
+      players: [],
+      paints: [],
+    });
     replay.seek(3);
     fly(5);
     other.fly(5);

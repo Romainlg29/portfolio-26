@@ -1,7 +1,7 @@
 import type { PerspectiveCamera } from "three";
+import type { Paint } from "@/deck/useLook";
 import { seatOf, SEATS, type Who } from "../combat/seats";
 import type { Rules } from "../flight/Rules";
-import type { ListedFlight } from "../flights/flight";
 import { readHeader } from "../flights/readHeader";
 import { Director } from "./Director";
 import type { Cut } from "./directFlight";
@@ -13,7 +13,7 @@ import { Orbit } from "./Orbit";
 import { FRAMES_A_SECOND } from "./RecordedFlight";
 import type { ReplayCamera } from "./ReplayCamera";
 import { AFTERMATH_SECONDS, type ReplayListener } from "./ReplayedFight";
-import { type Loss, rosterOf, teamsOf } from "./roster";
+import { type Flown, type Loss, paintsOf, rosterOf, teamsOf } from "./roster";
 import { paceAmong, paceRound } from "./slowMotion";
 import {
   AS_OPENED,
@@ -69,6 +69,7 @@ export class FlightReplay extends FollowedFlight {
 
   protected _listener: FilmListener = silent;
   protected _untilTold = 0;
+  protected _paints: ReadonlyMap<Who, Paint> = new Map();
   /** What a step goes on by while it waits */
   protected _owedSeconds = 0;
   protected readonly _director = new Director({
@@ -89,6 +90,14 @@ export class FlightReplay extends FollowedFlight {
   }
 
   /**
+   * How a jet was painted when it was flown.
+   * @hot
+   */
+  paintOf(who: Who): Paint {
+    return this._paints.get(who) ?? "grey";
+  }
+
+  /**
    * Tells what happens in the flight from now on.
    * @returns How to stop
    */
@@ -104,10 +113,7 @@ export class FlightReplay extends FollowedFlight {
    * Opens a recording, and shows it from its start.
    * @returns Whether it is one that can be shown
    */
-  open(
-    file: Uint8Array,
-    flown: Pick<ListedFlight, "side" | "opponent" | "players">,
-  ): boolean {
+  open(file: Uint8Array, flown: Flown): boolean {
     const { side, opponent } = flown;
     const header = readHeader(file);
     const isAmongMany = header !== null && header.teams.length > 0;
@@ -134,6 +140,7 @@ export class FlightReplay extends FollowedFlight {
     };
 
     this._isAmongMany = isAmongMany;
+    this._paints = paintsOf(flown);
     this._castFor(flight.jets, moments);
     this._cast.open(teamsOf(header, side), this._findLosses(moments));
     this.pace = 1;

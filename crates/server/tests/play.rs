@@ -32,7 +32,7 @@ impl Server {
         static FOLDERS: AtomicU32 = AtomicU32::new(0);
         let number = FOLDERS.fetch_add(1, Ordering::Relaxed);
         let folder = std::env::temp_dir().join(format!("portfolio-play-{}-{number}", std::process::id()));
-        let records = Records::open(&folder.join("pilots.db")).unwrap();
+        let records = Records::open(&folder.join("portfolio.db")).unwrap();
         // The push service of these tests is one of their own
         let notices = Notices::new(&records, |_| true).unwrap();
         let lobby = Lobby::new(records, Guard::new("https://site.example"), notices);
@@ -498,7 +498,7 @@ async fn a_fight_can_be_seen_again_by_both() {
     for unknown in ["999", "-1"] {
         assert!(server.get(&format!("/v1/flights/{unknown}")).await.starts_with("HTTP/1.1 404"));
     }
-    assert!(server.get("/v1/flights/..%2Fpilots.db").await.starts_with("HTTP/1.1 400"));
+    assert!(server.get("/v1/flights/..%2Fportfolio.db").await.starts_with("HTTP/1.1 400"));
     assert_eq!(server.read("/v1/pilots/999/flights").await, json!([]));
 }
 
@@ -543,13 +543,15 @@ async fn takes_in_a_training_flight_from_a_page() {
     let pilot = server.join(None).await;
     let bytes = train_in_the_page().recording().unwrap();
 
-    let (status, answer) = server.upload(&pilot.token, "%20Simulator,%0A%20Ace%20", &bytes).await;
+    let (status, answer) =
+        server.upload(&pilot.token, "%20Simulator,%0A%20Ace%20&paints=gold,aggressor", &bytes).await;
     assert_eq!(status, 201);
     let id = serde_json::from_slice::<Value>(&answer).unwrap()["id"].clone();
     let flights = server.read(&format!("/v1/pilots/{}/flights", pilot.id)).await;
     assert_eq!((&flights[0]["id"], &flights[0]["opponent"]), (&id, &json!("Simulator, Ace")));
     assert_eq!((&flights[0]["mode"], &flights[0]["side"]), (&json!("training"), &json!("one")));
     assert_eq!((&flights[0]["score"], &flights[0]["seconds"]), (&json!("lost"), &json!(10)));
+    assert_eq!(flights[0]["paints"], json!(["gold", "aggressor"]));
     assert_eq!(server.ask(&format!("GET /v1/flights/{id}"), "", b"").await.1, bytes);
     assert_eq!(server.read("/v1/leaderboard").await, json!([]), "it rates nobody");
 
@@ -665,6 +667,7 @@ async fn friends_fight_bots_together_in_a_private_room() {
         assert_eq!((&flight["mode"], &flight["side"]), (&json!("room"), &json!(side)));
         assert_eq!((&flight["score"], &flight["opponent"]), (&json!("lost"), &json!("3 others")));
         assert_eq!(flight["players"].as_array().unwrap().len(), 4);
+        assert_eq!(flight["paints"].as_array().unwrap().len(), 4);
         let bytes = server.ask(&format!("GET /v1/flights/{}", flight["id"]), "", b"").await.1;
         assert_eq!(Recording::read(&bytes).unwrap().header.teams.len(), 4);
     }

@@ -20,6 +20,10 @@ const SUBSCRIBING: Limit = Limit { at_once: 30.0, a_second: 1.0 / 60.0 };
 /// Flights that pages send in, each of which stays on the disk.
 const UPLOADING: Limit = Limit { at_once: 20.0, a_second: 1.0 / 30.0 };
 
+/// All that has to do with accounts, codes that are tried out among it.
+const ASKING: Limit = Limit { at_once: 60.0, a_second: 0.5 };
+const CREATING: Limit = Limit { at_once: 5.0, a_second: 1.0 / 600.0 };
+
 #[derive(Clone, Copy)]
 struct Limit {
     at_once: f32,
@@ -67,6 +71,8 @@ struct Visitor {
     enlisting: Allowance,
     subscribing: Allowance,
     uploading: Allowance,
+    asking: Allowance,
+    creating: Allowance,
 }
 
 impl Visitor {
@@ -77,15 +83,24 @@ impl Visitor {
             enlisting: Allowance::new(ENLISTING, now),
             subscribing: Allowance::new(SUBSCRIBING, now),
             uploading: Allowance::new(UPLOADING, now),
+            asking: Allowance::new(ASKING, now),
+            creating: Allowance::new(CREATING, now),
         }
     }
 
     /// Whether forgetting them would allow them nothing more.
     fn is_quiet(&self, now: Instant) -> bool {
         self.sockets == 0
-            && [&self.connecting, &self.enlisting, &self.subscribing, &self.uploading]
-                .iter()
-                .all(|allowance| allowance.is_full(now))
+            && [
+                &self.connecting,
+                &self.enlisting,
+                &self.subscribing,
+                &self.uploading,
+                &self.asking,
+                &self.creating,
+            ]
+            .iter()
+            .all(|allowance| allowance.is_full(now))
     }
 }
 
@@ -173,11 +188,31 @@ impl Guard {
             return Err(StatusCode::FORBIDDEN);
         }
 
-        let now = Instant::now();
-        let may_upload =
-            address_of(headers).is_none_or(|address| self.open().visitor(address, now).uploading.take(now));
+        let may_upload = self.take(headers, |visitor| &mut visitor.uploading);
 
         if may_upload { Ok(()) } else { Err(StatusCode::TOO_MANY_REQUESTS) }
+    }
+
+    /// Only for pages, which always say where they are from when they ask across sites. As a
+    /// cookie comes along by itself, whoever does not say so gets nothing.
+    pub fn admit_account(&self, headers: &HeaderMap) -> Result<(), StatusCode> {
+        if !headers.contains_key(header::ORIGIN) || !self.is_welcome(headers) {
+            return Err(StatusCode::FORBIDDEN);
+        }
+
+        let may_ask = self.take(headers, |visitor| &mut visitor.asking);
+
+        if may_ask { Ok(()) } else { Err(StatusCode::TOO_MANY_REQUESTS) }
+    }
+
+    pub fn may_create_account(&self, headers: &HeaderMap) -> bool {
+        self.take(headers, |visitor| &mut visitor.creating)
+    }
+
+    fn take(&self, headers: &HeaderMap, allowance: fn(&mut Visitor) -> &mut Allowance) -> bool {
+        let now = Instant::now();
+
+        address_of(headers).is_none_or(|address| allowance(self.open().visitor(address, now)).take(now))
     }
 
     /// Browsers say which page opens a socket, and let any page do it. Without an
