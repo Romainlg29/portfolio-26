@@ -122,6 +122,9 @@ const createController = () => {
       attitude: new Quaternion(),
       isTracked: true,
       isTaken: false,
+      get isSqueezed() {
+        return buttons[1]!.value > 0.5;
+      },
       source: { gamepad: { buttons, axes } } as unknown as XRInputSource,
     },
   };

@@ -22,7 +22,7 @@ import { useCockpit } from "@/jet/cockpit/useCockpit";
 
 const CENTIMETER = 0.01;
 /** Where each control of the test's cockpit is, from left to right. */
-const PLACES = { menu: 0, throttle: 0.5, "flood-light": 1, battery: 1.5 };
+const PLACES = { menu: 0, trigger: 0.5, "flood-light": 1, battery: 1.5 };
 
 const createAim = (screens: never[] = []): CockpitAim => {
   const model = new Group();
@@ -108,7 +108,7 @@ describe("a hand held out to the cockpit", () => {
     expect(hand.found).toBeNull();
   });
 
-  it("presses a button by a finger, and no switch nor lever", () => {
+  it("presses a button by a finger, and no switch", () => {
     const hand = sitDown();
     const isOn = () => useCockpit.getState().switchedOn.has("battery");
     const before = isOn();
@@ -121,12 +121,15 @@ describe("a hand held out to the cockpit", () => {
     hand.reach(holdOut(PLACES.battery));
     hand.touch(holdOut(PLACES.battery));
     expect(isOn()).toBe(before);
+  });
 
-    hand.reach(holdOut(PLACES.throttle));
-    hand.touch(holdOut(PLACES.throttle));
-    hand.reach({ ...holdOut(PLACES.throttle), place: new Vector3(0, 0, -2) });
-    expect(hand.reach(holdOut(0))).not.toBeNull();
-    expect(hand.found?.control?.id).toBe("menu");
+  it("never presses what is on the stick: it would fire", () => {
+    const hand = sitDown();
+
+    expect(hand.reach(holdOut(PLACES.trigger))).toBeNull();
+    hand.touch(holdOut(PLACES.trigger));
+    hand.take(holdOut(PLACES.trigger));
+    expect(useCockpit.getState().pressed.has("trigger")).toBe(false);
   });
 
   it("turns a knob as it is turned itself, to the right for more", () => {

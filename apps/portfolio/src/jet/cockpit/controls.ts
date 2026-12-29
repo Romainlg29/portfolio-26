@@ -52,6 +52,17 @@ const guardByToggle = new Map(
 export const controlNamed = (id: ControlId): Control => byId.get(id)!;
 export const controlAt = (node: string): Control | undefined =>
   byNode.get(node);
+const onLevers = new Set(
+  panels
+    .filter(({ id }) => id === "stick" || id === "throttle")
+    .flatMap((panel) => panel.controls.map(({ id }) => id)),
+);
+
+/**
+ * Whether it is the stick, the throttle, or a button on one of them. A hand has
+ * its own controller for those, and presses none of them by what it touches.
+ */
+export const isOnLever = (id: ControlId): boolean => onLevers.has(id);
 /** The guard over a switch, or null for one that has none. */
 export const guardOver = (id: ControlId): ControlId | null =>
   guardByToggle.get(id) ?? null;

@@ -106,7 +106,7 @@ describe("a hand that takes a switch", () => {
     const grip = new ControlGrip();
 
     putOn("battery", false);
-    grip.seek("right", handAt(jet, endAt(0, 25)), NOWHERE);
+    grip.seek(handAt(jet, endAt(0, 25)), NOWHERE);
     expect(grip.control?.id).toBe("battery");
     expect(grip.take("grip", handAt(jet, endAt(0, 25)))).toBe(true);
 
@@ -130,7 +130,7 @@ describe("a hand that takes a switch", () => {
     const grip = new ControlGrip();
 
     putOn("battery", false);
-    grip.seek("right", handAt(jet, endAt(0, 25)), NOWHERE);
+    grip.seek(handAt(jet, endAt(0, 25)), NOWHERE);
     grip.take("grip", handAt(jet, endAt(0, 25)));
     expect(grip.follow(handAt(jet, endAt(0, -20)))).toBe(true);
     putOn("battery", false);
@@ -143,7 +143,7 @@ describe("a hand that takes a switch", () => {
     const grip = new ControlGrip();
     const hand = handAt(jet, endAt(0, 25));
 
-    grip.seek("right", hand, NOWHERE);
+    grip.seek(hand, NOWHERE);
     grip.take("grip", hand);
     grip.follow(hand);
     // The trigger did not take it
@@ -159,15 +159,15 @@ describe("a hand that takes a switch", () => {
     const grip = new ControlGrip();
     const hand = handAt(jet, endAt(0.2, 0));
 
-    grip.seek("right", hand, NOWHERE);
+    grip.seek(hand, NOWHERE);
     expect(grip.control?.id).toBe("arm-guard");
     grip.take("grip", hand);
-    expect(grip.follow(handAt(jet, endAt(0.2, 40)))).toBe(false);
+    expect(grip.follow(handAt(jet, endAt(0.2, 30)))).toBe(false);
     expect(grip.follow(handAt(jet, endAt(0.2, 80)))).toBe(true);
     expect(isOn("arm-guard")).toBe(true);
     grip.letGo("grip");
 
-    grip.seek("right", handAt(jet, endAt(0.2, 25)), NOWHERE);
+    grip.seek(handAt(jet, endAt(0.2, 25)), NOWHERE);
     expect(["master-arm", "arm-guard"]).toContain(grip.control?.id);
   });
 });
@@ -182,7 +182,7 @@ describe("a hand that takes a knob", () => {
     useCockpit.setState(({ knobs }) => ({
       knobs: { ...knobs, "flood-light": 0.4 },
     }));
-    grip.seek("left", handAt(jet, middle), NOWHERE);
+    grip.seek(handAt(jet, middle), NOWHERE);
     grip.take("grip", handAt(jet, middle));
     grip.follow(handAt(jet, middle));
     expect(share()).toBeCloseTo(0.4);
@@ -194,17 +194,60 @@ describe("a hand that takes a knob", () => {
   });
 });
 
+describe("a hand on a lever", () => {
+  const STICK = new Vector3(0.05, 0.05, 0.3);
+
+  const createSeat = (): Object3D => {
+    const jet = sitDown();
+    const stick = new Object3D();
+
+    takeAway();
+    stick.name = "VR_Grip_Stick_R";
+    stick.position.copy(STICK);
+    jet.add(stick);
+    jet.updateMatrixWorld(true);
+    takeAway = putInReach(
+      new CockpitAim({} as HTMLCanvasElement, new PerspectiveCamera(), jet, []),
+    );
+
+    return jet;
+  };
+
+  it("has the lever, whatever its fingers come by", () => {
+    const jet = createSeat();
+    const grip = new ControlGrip();
+    const fingers = handAt(jet, endAt(0, 25));
+
+    grip.seek(fingers, jet.localToWorld(STICK.clone()));
+    expect(grip.lever).toBe("right");
+    expect(grip.control).toBeNull();
+  });
+
+  it("takes a switch at its fingers when it is only by the lever", () => {
+    const jet = createSeat();
+    const grip = new ControlGrip();
+    const palm = STICK.clone().add(new Vector3(0, 0, -0.075));
+
+    grip.seek(handAt(jet, endAt(0, 25)), jet.localToWorld(palm.clone()));
+    expect(grip.control?.id).toBe("battery");
+    expect(grip.lever).toBeNull();
+
+    grip.seek(handAt(jet, NOWHERE), jet.localToWorld(palm));
+    expect(grip.lever).toBe("right");
+  });
+});
+
 describe("a hand by something else", () => {
   it("takes no button, nor what is out of its reach", () => {
     const jet = sitDown();
     const grip = new ControlGrip();
     const byButton = handAt(jet, endAt(0.6, 0));
 
-    grip.seek("right", byButton, NOWHERE);
+    grip.seek(byButton, NOWHERE);
     expect(grip.control).toBeNull();
     expect(grip.take("grip", byButton)).toBe(false);
 
-    grip.seek("right", handAt(jet, new Vector3(0, 0.08, 0)), NOWHERE);
+    grip.seek(handAt(jet, new Vector3(0, 0.08, 0)), NOWHERE);
     expect(grip.control).toBeNull();
   });
 });
