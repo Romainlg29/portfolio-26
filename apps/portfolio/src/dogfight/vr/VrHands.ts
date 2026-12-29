@@ -33,6 +33,7 @@ type HeldAction =
   | "toggleBrake"
   | "nextCamera"
   | "openMenu"
+  | "togglePlay"
   | "fire"
   | "nextArm"
   | "showMissile";
@@ -75,6 +76,7 @@ const PRESSES: readonly Press[] = [
     held: "nextTarget",
   },
   { side: "right", button: upper, isHolding: false, action: "openMenu" },
+  { side: "right", button: lower, isHolding: false, action: "togglePlay" },
   { side: "right", button: stick, action: "centerLook", held: "nextCamera" },
   {
     side: "left",
@@ -99,6 +101,7 @@ const PRESSES: readonly Press[] = [
     held: "seeThrough",
   },
   { side: "left", button: upper, isHolding: false, action: "openMenu" },
+  { side: "left", button: lower, isHolding: false, action: "togglePlay" },
   { side: "left", button: stick, action: "centerLook", held: "helmetMarks" },
 ];
 
@@ -109,6 +112,8 @@ export type VrHandsOptions = {
   combat: Pick<Combat, "input" | "act" | "onEvent" | "isGunFiring" | "view">;
   onCenter: () => void;
   onMenu: () => void;
+  /** Has a replay wait, or go on */
+  onPlay: () => void;
   /** Shows the missile that was launched last */
   onShowMissile: () => void;
 };
@@ -275,16 +280,19 @@ export class VrHands implements InputDevice {
   }
 
   protected _act(action: HeldAction): void {
-    const { onCenter, onMenu } = this._options;
+    const { onCenter, onMenu, onPlay } = this._options;
 
     if (action === "openMenu") onMenu();
+    else if (action === "togglePlay") onPlay();
     // It centres the view from the menu too
     else if (action === "centerLook") onCenter();
     else if (isFlying()) this._fly(action);
   }
 
   /** What only a jet that flies is asked. */
-  protected _fly(action: Exclude<HeldAction, "openMenu" | "centerLook">): void {
+  protected _fly(
+    action: Exclude<HeldAction, "openMenu" | "centerLook" | "togglePlay">,
+  ): void {
     const { combat, onShowMissile } = this._options;
     const { input } = combat;
 

@@ -46,7 +46,7 @@ import { OtherStores } from "./OtherStores";
 import { Reheat } from "./Reheat";
 import { loadStoreShapes } from "./storeShapes";
 import { ShownWings } from "./ShownWings";
-import { testFlames } from "./testFlames";
+import { testDepth } from "./testDepth";
 import { useHeat } from "./useHeat";
 import { WingVapour } from "./WingVapour";
 
@@ -192,7 +192,7 @@ export const OutsideJet: FC<OutsideJetProps> = ({ theatre, who }) => {
     const isShown = jet.isSeen && (who === "nearest" || isOutside);
 
     current.visible = isShown;
-    if (flames.current) testFlames(flames.current);
+    if (flames.current) testDepth(flames.current.mesh);
     showEffect(flames.current, isShown, pace);
     showEffect(vapour.current, isShown && hasWings(jet.airframe), pace);
     current.position.subVectors(jet.position, shown.own.position);

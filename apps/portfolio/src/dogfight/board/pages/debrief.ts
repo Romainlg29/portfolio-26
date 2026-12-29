@@ -13,6 +13,7 @@ import { isKill } from "../../combat/fallenOf";
 import { useFlightReplay } from "../../replay/useFlightReplay";
 import type { Side } from "../../net/messages";
 import type { LiveKey, ReadPage } from "../liveBoard";
+import { isInVr } from "../../vr/useVr";
 import { useBoard } from "../useBoard";
 import { readLessonDebrief } from "./lesson";
 import { readStandings } from "./standings";
@@ -80,6 +81,7 @@ const hasSomeoneLost = ({ combat }: Dogfight): boolean => {
   return result !== null && isKill(result);
 };
 
+/** A clip is cut and shared on the page itself. */
 const watchKeys = (dogfight: Dogfight): readonly LiveKey[] => {
   const flown = readFlown(dogfight);
 
@@ -94,7 +96,7 @@ const watchKeys = (dogfight: Dogfight): readonly LiveKey[] => {
       name: isLoading ? "Loading" : "Watch it again",
       press,
     },
-    ...(hasKill && canFilm()
+    ...(hasKill && canFilm() && !isInVr()
       ? [
           {
             id: "share-clip",
@@ -139,7 +141,7 @@ export const readDebrief: ReadPage = (context) => {
   );
 };
 
-const readFightDebrief: ReadPage = ({ dogfight, isWorn }) => {
+const readFightDebrief: ReadPage = ({ dogfight }) => {
   const state = useDogfight.getState();
   const { result, lastWish, mode } = state;
   const isAlone = isPlayground(state);
@@ -154,7 +156,7 @@ const readFightDebrief: ReadPage = ({ dogfight, isWorn }) => {
   if (dogfight.combat.isAmongMany) {
     return readStandings(result, ownSide(dogfight), [
       ...againKeys(dogfight, lastWish, isAlone),
-      ...(isWorn ? [] : readOutside(dogfight, result.goesOn)),
+      ...readOutside(dogfight, result.goesOn),
       back,
     ]);
   }
@@ -186,7 +188,7 @@ const readFightDebrief: ReadPage = ({ dogfight, isWorn }) => {
     alert: flown?.key === failed ? CANNOT_SHOW : null,
     groups: [
       { columns: 1, keys: againKeys(dogfight, lastWish, isAlone) },
-      { columns: 2, keys: [...(isWorn ? [] : watchKeys(dogfight)), back] },
+      { columns: 2, keys: [...watchKeys(dogfight), back] },
     ],
   };
 };

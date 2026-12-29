@@ -1,3 +1,4 @@
+import { nothingSolid, solidScene } from "@/dogfight/clouds/solidScene";
 import { AfterburnerBatch } from "@aeronautic/afterburner";
 import {
   AlwaysDepth,
@@ -13,7 +14,7 @@ import type { WebGPURenderer } from "three/webgpu";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CloudView } from "@/dogfight/clouds/cloudView";
 import { fitHeadset } from "@/dogfight/scene/fitHeadset";
-import { testFlames } from "@/dogfight/scene/testFlames";
+import { testDepth } from "@/dogfight/scene/testDepth";
 
 const QUEST =
   "Mozilla/5.0 (X11; Linux x86_64; Quest 3) AppleWebKit/537.36 OculusBrowser/41.0 Chrome/138.0 VR Safari/537.36";
@@ -186,7 +187,7 @@ describe("flames", () => {
   it("are hidden by what is before them on a headset", () => {
     const flames = createFlames();
 
-    testFlames(flames);
+    testDepth(flames.mesh);
 
     expect(flames.mesh.material.depthTest).toBe(true);
     flames.dispose();
@@ -195,12 +196,12 @@ describe("flames", () => {
   it("still are once the batch has made another material", () => {
     const flames = createFlames();
 
-    testFlames(flames);
+    testDepth(flames.mesh);
 
     const { material } = flames.mesh;
 
     flames.setQuality("low");
-    testFlames(flames);
+    testDepth(flames.mesh);
 
     expect(flames.mesh.material === material).toBe(false);
     expect(flames.mesh.material.depthTest).toBe(true);
@@ -212,9 +213,25 @@ describe("flames", () => {
 
     const flames = createFlames();
 
-    testFlames(flames);
+    testDepth(flames.mesh);
 
     expect(flames.mesh.material.depthTest).toBe(false);
     flames.dispose();
+  });
+});
+
+describe("what smoke ends at in a headset", () => {
+  it("is as far as can be, whichever way the depths are kept", () => {
+    const depthOf = (): number =>
+      (
+        solidScene.depth as unknown as {
+          value: { image: { data: Float32Array } };
+        }
+      ).value.image.data[0]!;
+
+    nothingSolid(true);
+    expect(depthOf()).toBe(0);
+    nothingSolid(false);
+    expect(depthOf()).toBe(1);
   });
 });

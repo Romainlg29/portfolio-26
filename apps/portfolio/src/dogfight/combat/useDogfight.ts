@@ -96,6 +96,9 @@ export const useDogfight = create<DogfightState>()(() => ({
 }));
 
 /** Whether what is flown, or was last, is the playground and not a fight. */
+/** The end was seen enough of: what is left is not shown. */
+export const skipEnd = (): void => useDogfight.setState({ isEndSeen: true });
+
 export const isPlayground = ({
   mode,
   lastWish,

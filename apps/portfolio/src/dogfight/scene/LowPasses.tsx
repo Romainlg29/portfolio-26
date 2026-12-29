@@ -4,7 +4,7 @@ import { type FC, useEffect } from "react";
 import { useQuality } from "@/quality";
 import type { Dogfight } from "../combat/Dogfight";
 import type { Theatre } from "../replay/Theatre";
-import { isInVr } from "../vr/useVr";
+import { drawsSmoke } from "../vr/wornDetail";
 import { amountsOf } from "./amounts";
 import { AT_ONCE } from "./frames";
 import type { Particles } from "./Particles";
@@ -36,8 +36,7 @@ export const LowPasses: FC<LowPassesProps> = ({
   );
 
   useFrame(() => {
-    // A headset has to draw all of it twice
-    if (isInVr()) return;
+    if (!drawsSmoke()) return;
 
     sea.follow(theatre.shown, theatre.passedSeconds, !theatre.isOutside);
   }, AT_ONCE);

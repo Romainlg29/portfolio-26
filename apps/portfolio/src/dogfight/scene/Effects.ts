@@ -4,7 +4,7 @@ import { jetOf, type ShownFight, type ShownJet } from "../combat/ShownFight";
 import { isLost, PARTS } from "../combat/parts";
 import type { Wreck } from "../combat/wreckOf";
 import type { FightEvent, Side } from "../net/messages";
-import { isInVr } from "../vr/useVr";
+import { drawsSmoke } from "../vr/wornDetail";
 import type { Amounts } from "./amounts";
 import type { Blasts } from "./Blasts";
 import { damageLooks, particleKinds } from "./kinds";
@@ -296,11 +296,11 @@ export class Effects {
   }
 
   /**
-   * `MissileTrails` has their smoke, but not in a headset: there it is these puffs.
+   * `MissileTrails` has their smoke, but where there is no time for that, it is these puffs.
    * @hot
    */
   protected _trail(missiles: ShownFight["missiles"]): void {
-    const hasPuffs = isInVr();
+    const hasPuffs = !drawsSmoke();
 
     for (const id of this._trails.keys()) {
       if (!missiles.has(id)) this._trails.delete(id);

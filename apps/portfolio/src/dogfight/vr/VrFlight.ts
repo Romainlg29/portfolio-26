@@ -18,6 +18,7 @@ import {
   COARSER_LAND,
   COARSEST_CLOUDS,
   NO_BUILDINGS,
+  NO_SMOKE,
   PUFFS,
   restoreDetail,
 } from "./wornDetail";
@@ -40,6 +41,7 @@ const saveBy = (renderer: WebGPURenderer): readonly Saving[] => {
     COARSER_LAND,
     most,
     COARSEST_CLOUDS,
+    NO_SMOKE,
     NO_BUILDINGS,
     PUFFS,
   ];
