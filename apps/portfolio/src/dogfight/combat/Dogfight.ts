@@ -23,12 +23,14 @@ import type {
 import { Notices } from "../notices/Notices";
 import { Flights } from "../flights/Flights";
 import { createFlightStorage } from "../flights/FlightStorage";
-import { readToken, ServerLine } from "../net/ServerLine";
+import { ServerLine } from "../net/ServerLine";
+import { readCaller } from "../net/caller";
 import { TrainingLine } from "../net/TrainingLine";
 import { Progress } from "../school/Progress";
 import { School } from "../school/School";
 import { readCourse } from "../school/readCourse";
 import { FlightReplay } from "../replay/FlightReplay";
+import { SettingsSync } from "../settings/SettingsSync";
 import { SeatHand } from "../seat/SeatHand";
 import { holdSeatKey, isSeatKey, pressSeatKey } from "../seat/seatKeys";
 import { Combat } from "./Combat";
@@ -85,6 +87,7 @@ export class Dogfight {
   protected readonly _input: PilotInput;
   protected readonly _server: Line | null;
   protected readonly _progress: Progress;
+  protected readonly _settings: SettingsSync;
   protected readonly _training: TrainingLine;
   protected readonly _listening = new AbortController();
   protected readonly _stopWatching: () => void;
@@ -104,13 +107,14 @@ export class Dogfight {
     this.flights = new Flights({
       storage: createFlightStorage(),
       serverAddress,
-      readToken,
+      readCaller,
     });
     this._progress = new Progress({
       flights: this.flights,
       serverAddress,
-      readToken,
+      readCaller,
     });
+    this._settings = new SettingsSync(serverAddress);
     this._input = new PilotInput([
       this.keyboard,
       new Controller(act),
@@ -222,6 +226,7 @@ export class Dogfight {
     this._listening.abort();
     this.film.close();
     this.school.dispose();
+    this._settings.dispose();
   }
 
   /** In a headset there is nothing to look round for with it. */
@@ -386,10 +391,13 @@ export class Dogfight {
 
     if (isOfLobby(message)) {
       if (message.type === "welcome") {
+        // Whoever asks from now on is known by it
+        useDogfight.setState({ account: message.account });
         this._dress();
         void this.notices.greet(message.pushKey);
         void this.flights.sendPending();
         void this._progress.meet();
+        void this._settings.meet(message);
       }
       if (message.type === "room") this._roomClock.follow(message);
       this._mindWatching(message);

@@ -1,5 +1,6 @@
 //! `/v1/account`: every address that has to do with accounts. The README lists them.
 use super::ceremonies::Ceremony;
+use super::settings::Changed;
 use super::store::{Obstacle, SESSION_SECONDS, Session, SignedIn, read_code};
 use super::usernames::Username;
 use super::{Accounts, cookie, session_of};
@@ -41,6 +42,7 @@ pub fn router() -> Router<Lobby> {
         .route("/passkeys/{id}/remove", post(remove_passkey))
         .route("/recovery-codes", post(renew_codes))
         .route("/username", post(change_username))
+        .route("/settings", get(settings).post(keep_settings))
         .route("/export", post(export))
         .route("/sign-out", post(sign_out))
         .route("/sign-out-everywhere", post(sign_out_everywhere))
@@ -68,6 +70,7 @@ enum Refusal {
     /// A passkey has to be shown first, at `confirm`
     Unconfirmed,
     BadUsername,
+    BadSettings,
     UsernameTaken,
     HasAccount,
     /// A fight is on: it ends first
@@ -92,7 +95,7 @@ impl IntoResponse for Refusal {
             Self::NotWelcome | Self::Unconfirmed => StatusCode::FORBIDDEN,
             Self::TooMany => StatusCode::TOO_MANY_REQUESTS,
             Self::SignedOut | Self::BadPasskey | Self::BadCode => StatusCode::UNAUTHORIZED,
-            Self::BadUsername => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::BadUsername | Self::BadSettings => StatusCode::UNPROCESSABLE_ENTITY,
             Self::SignedIn
             | Self::UsernameTaken
             | Self::HasAccount
@@ -493,6 +496,20 @@ async fn change_username(
     lobby.records().change_username(owner.session.account, username.clone()).await??;
 
     Ok(Json(json!({ "username": username.as_str() })))
+}
+
+async fn settings(State(lobby): State<Lobby>, owner: Owner) -> Answer<impl IntoResponse> {
+    Ok(Json(lobby.records().settings(owner.session.account).await?))
+}
+
+async fn keep_settings(
+    State(lobby): State<Lobby>,
+    owner: Owner,
+    Json(changed): Json<Changed>,
+) -> Answer<StatusCode> {
+    let is_kept = lobby.records().keep_settings(owner.session.account, changed).await?;
+
+    if is_kept { Ok(StatusCode::NO_CONTENT) } else { Err(Refusal::BadSettings) }
 }
 
 async fn export(State(lobby): State<Lobby>, SureOwner(owner): SureOwner) -> Answer<Response> {

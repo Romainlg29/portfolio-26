@@ -37,7 +37,7 @@ const createProgress = (serverAddress: string | null = ADDRESS): Progress =>
       readKept: (id) => Promise.resolve(id === "one" ? FILE : null),
     },
     serverAddress,
-    readToken: () => "token",
+    readCaller: () => ({ type: "browser", token: "token" }),
   });
 
 /** As the school leaves it once a lesson is over. */

@@ -1,6 +1,7 @@
 import * as z from "zod/mini";
 import type { Paint } from "@/deck/useLook";
 import { readServerFlights, type ServerFlight } from "../flights/flight";
+import { callAs, type Caller } from "./caller";
 import { httpAddress } from "./httpAddress";
 
 /** The server takes no more. */
@@ -47,7 +48,7 @@ export const fetchFlight = async (
 };
 
 type Sending = {
-  token: string;
+  caller: Caller;
   opponent: string;
   paints: readonly Paint[];
   file: Uint8Array<ArrayBuffer>;
@@ -56,7 +57,7 @@ type Sending = {
 /** Sends a training flight in, for bots to learn from. */
 export const sendFlight = async (
   serverAddress: string,
-  { token, opponent, paints, file }: Sending,
+  { caller, opponent, paints, file }: Sending,
 ): Promise<Sent> => {
   if (file.length > LARGEST_BYTES) return "refused";
 
@@ -65,13 +66,16 @@ export const sendFlight = async (
     paints: paints.join(","),
   }).toString();
 
+  const { credentials, headers } = callAs(caller);
+
   try {
     const answer = await fetch(
       httpAddress(serverAddress, `/flights?${against}`),
       {
         method: "POST",
+        credentials,
         headers: {
-          Authorization: `Bearer ${token}`,
+          ...headers,
           "Content-Type": "application/octet-stream",
         },
         body: file,

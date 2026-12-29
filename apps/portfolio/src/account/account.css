@@ -1,0 +1,223 @@
+@import "@fontsource/b612/latin-400.css";
+@import "@fontsource/b612-mono/latin-400.css";
+
+:root {
+  --bright: #f1f3f5;
+  --body: #b3b7bc;
+  --dim: #83888e;
+  --line: #43484d;
+  --threat: #ff7a5c;
+
+  color: var(--body);
+  background: #000;
+  font:
+    16px/1.6 B612,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: max(28px, env(safe-area-inset-top))
+    max(20px, env(safe-area-inset-right)) max(48px, env(safe-area-inset-bottom))
+    max(20px, env(safe-area-inset-left));
+}
+
+a {
+  color: var(--bright);
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--bright);
+  outline-offset: 3px;
+}
+
+h1,
+h2,
+h3 {
+  color: var(--bright);
+  font-weight: 400;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  margin: 24px 0 8px;
+  font-size: clamp(1.8rem, 6vw, 2.4rem);
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+}
+
+h3 {
+  margin: 20px 0 4px;
+  font-size: 1rem;
+}
+
+p {
+  margin: 0 0 12px;
+}
+
+section {
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+label {
+  display: block;
+  color: var(--bright);
+}
+
+input {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 6px 0;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--bright);
+  background: #000;
+  /* Less, and an iPhone zooms in on it */
+  font:
+    16px/1.5 "B612 Mono",
+    monospace;
+}
+
+button {
+  min-height: 44px;
+  padding: 9px 18px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--bright);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--bright);
+}
+
+button:disabled {
+  color: var(--dim);
+  border-color: var(--line);
+  cursor: default;
+}
+
+button.main {
+  color: #000;
+  border-color: var(--bright);
+  background: var(--bright);
+}
+
+button.main:disabled {
+  background: var(--dim);
+  border-color: var(--dim);
+}
+
+button.danger {
+  color: var(--threat);
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.help {
+  color: var(--dim);
+  font-size: 14px;
+}
+
+.word {
+  min-height: 1.6em;
+  margin: 12px 0;
+  color: var(--bright);
+}
+
+.word.trouble {
+  color: var(--threat);
+}
+
+.passkeys {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.passkeys li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.passkeys strong {
+  display: block;
+  color: var(--bright);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 4px 20px;
+  margin: 16px 0;
+  padding: 0;
+  color: var(--bright);
+  font-family: "B612 Mono", monospace;
+  list-style: none;
+}
+
+.agree {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+}
+
+.agree input {
+  width: 20px;
+  min-height: 20px;
+  margin: 0;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+th,
+td {
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  color: var(--bright);
+  font-weight: 400;
+}

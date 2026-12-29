@@ -166,6 +166,10 @@ export const nextScale = (): void =>
 export const resetSetup = (): void =>
   change(FIRST_SETUPS[useScreenSetup.getState().fight]);
 
+/** Takes over what another page has written. */
+export const rereadSetup = (): void =>
+  useScreenSetup.setState({ setups: readSaved() });
+
 /** The hangar is another page: what is set there is taken in from here. */
 export const followSetup = (): (() => void) => {
   const listening = new AbortController();
@@ -173,7 +177,7 @@ export const followSetup = (): (() => void) => {
   addEventListener(
     "storage",
     ({ key }) => {
-      if (key === STORAGE_KEY) useScreenSetup.setState({ setups: readSaved() });
+      if (key === STORAGE_KEY) rereadSetup();
     },
     { signal: listening.signal },
   );

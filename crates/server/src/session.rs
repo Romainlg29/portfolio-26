@@ -4,7 +4,7 @@ use crate::arena::{Act, Directive, Line, Seat};
 use crate::guard::Pass;
 use crate::lobby::Lobby;
 use crate::look::Look;
-use crate::protocol::{Frequency, FromPilot, Refusal, ToPilot};
+use crate::protocol::{AccountState, Frequency, FromPilot, Refusal, ToPilot};
 use crate::records::{Pilot, RecordsError};
 use axum::extract::State;
 use axum::extract::ws::{Message, Utf8Bytes, WebSocket, WebSocketUpgrade};
@@ -71,7 +71,7 @@ async fn hear(socket: &mut WebSocket, late: Instant) -> Heard {
 }
 
 async fn serve(mut socket: WebSocket, lobby: Lobby, pass: Pass, headers: HeaderMap) {
-    let (pilot, token) = match greet(&mut socket, &lobby, &pass, &headers).await {
+    let Known { pilot, token, account } = match greet(&mut socket, &lobby, &pass, &headers).await {
         Ok(Some(known)) => known,
         Ok(None) => return,
         Err(reason) => {
@@ -82,7 +82,7 @@ async fn serve(mut socket: WebSocket, lobby: Lobby, pass: Pass, headers: HeaderM
 
     let push_key = lobby.notices().public_key();
 
-    if !say(&mut socket, &ToPilot::Welcome { pilot: pilot.clone(), token, push_key }).await {
+    if !say(&mut socket, &ToPilot::Welcome { pilot: pilot.clone(), token, push_key, account }).await {
         return;
     }
 
@@ -96,13 +96,21 @@ async fn serve(mut socket: WebSocket, lobby: Lobby, pass: Pass, headers: HeaderM
     lobby.leave(id, connection);
 }
 
-/// Who it is, with a token if they are new. Nothing for whoever hung up first.
+/// Who has said hello.
+struct Known {
+    pilot: Pilot,
+    /// If they are new
+    token: Option<String>,
+    account: AccountState,
+}
+
+/// Who it is. Nothing for whoever hung up first.
 async fn greet(
     socket: &mut WebSocket,
     lobby: &Lobby,
     pass: &Pass,
     headers: &HeaderMap,
-) -> Result<Option<(Pilot, Option<String>)>, Refusal> {
+) -> Result<Option<Known>, Refusal> {
     let text = match hear(socket, Instant::now() + SILENCE).await {
         Heard::Text(text) => text,
         Heard::Other => return Err(Refusal::Unclear),
@@ -116,13 +124,15 @@ async fn greet(
     if let Some(session) = signed_in(lobby, headers).await.map_err(unavailable)?
         && let Some(pilot) = lobby.records().find(session.pilot).await.map_err(unavailable)?
     {
-        return Ok(Some((pilot, None)));
+        return Ok(Some(Known { pilot, token: None, account: AccountState::SignedIn }));
     }
+
+    let account = if lobby.accounts().is_some() { AccountState::SignedOut } else { AccountState::None };
 
     if let Some(token) = token.filter(|token| token.len() <= LONGEST_TOKEN)
         && let Some(pilot) = lobby.records().recognize(&token).await.map_err(unavailable)?
     {
-        return Ok(Some((pilot, None)));
+        return Ok(Some(Known { pilot, token: None, account }));
     }
 
     if !pass.may_enlist() {
@@ -131,7 +141,7 @@ async fn greet(
 
     let (pilot, token) = lobby.records().enlist().await.map_err(unavailable)?;
 
-    Ok(Some((pilot, Some(token))))
+    Ok(Some(Known { pilot, token: Some(token), account }))
 }
 
 async fn signed_in(lobby: &Lobby, headers: &HeaderMap) -> Result<Option<accounts::Session>, RecordsError> {

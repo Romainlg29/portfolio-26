@@ -58,10 +58,13 @@ const readSaved = (): Look => {
 /** What the visitor has chosen of all that they have earned. */
 export const useLook = create<Look>()(() => readSaved());
 
+/** Takes over what another page has written. */
+export const rereadLook = (): void => useLook.setState(readSaved());
+
 /** The hangar and the dogfight in its frame are two pages, of one pilot and one jet. */
 export const followLook = ({ key }: StorageEvent): void => {
   followRecords(key);
-  if (key === STORAGE_KEY) useLook.setState(readSaved());
+  if (key === STORAGE_KEY) rereadLook();
 };
 
 const wear = (look: Partial<Look>): void => {

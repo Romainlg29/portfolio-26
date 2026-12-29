@@ -187,6 +187,16 @@ pub enum Refusal {
     Unavailable,
 }
 
+/// Whether the pilot has an account here, as far as their browser shows.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AccountState {
+    /// This server has no accounts
+    None,
+    SignedOut,
+    SignedIn,
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum ToPilot {
@@ -196,6 +206,7 @@ pub enum ToPilot {
         token: Option<String>,
         /// What a browser asks for before it lets this server send it notices
         push_key: String,
+        account: AccountState,
     },
     Subscribed {
         is_subscribed: bool,

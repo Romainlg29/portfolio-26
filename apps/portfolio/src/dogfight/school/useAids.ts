@@ -41,6 +41,9 @@ useAids.subscribe((aids) => {
   }
 });
 
+/** Takes over what another page has written. */
+export const rereadAids = (): void => useAids.setState(readSaved());
+
 /** The next one after another: the pilot's best, the instructor, and nobody. */
 export const nextGhost = (): void => {
   const at = GHOSTS.indexOf(useAids.getState().ghost);

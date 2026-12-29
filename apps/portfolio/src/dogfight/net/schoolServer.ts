@@ -2,6 +2,7 @@ import * as z from "zod/mini";
 import { isLesson, type LessonId } from "@/deck/lessons";
 import type { FlownDay } from "@/deck/useDaily";
 import { type LessonRecord, record } from "@/deck/useRecords";
+import { callAs, type Caller } from "./caller";
 import { httpAddress } from "./httpAddress";
 
 const PATIENCE_MILLISECONDS = 60_000;
@@ -28,10 +29,10 @@ export type Judged = z.infer<typeof flown> | "refused" | "later";
 /** It throws where the server cannot be asked, or is from before it kept any of it. */
 export const fetchReached = async (
   serverAddress: string,
-  token: string,
+  caller: Caller,
 ): Promise<Reached> => {
   const answer = await fetch(httpAddress(serverAddress, "/school"), {
-    headers: { Authorization: `Bearer ${token}` },
+    ...callAs(caller),
     cache: "no-store",
     signal: AbortSignal.timeout(PATIENCE_MILLISECONDS),
   });
@@ -51,22 +52,25 @@ export const fetchReached = async (
 
 type Sending = {
   lesson: LessonId;
-  token: string;
+  caller: Caller;
   file: Uint8Array<ArrayBuffer>;
 };
 
 /** Sends a lesson in, which the server flies again to see what it is worth. */
 export const sendLesson = async (
   serverAddress: string,
-  { lesson, token, file }: Sending,
+  { lesson, caller, file }: Sending,
 ): Promise<Judged> => {
+  const { credentials, headers } = callAs(caller);
+
   try {
     const answer = await fetch(
       httpAddress(serverAddress, `/school/${lesson}`),
       {
         method: "POST",
+        credentials,
         headers: {
-          Authorization: `Bearer ${token}`,
+          ...headers,
           "Content-Type": "application/octet-stream",
         },
         body: file,

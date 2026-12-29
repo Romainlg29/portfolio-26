@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { Paint } from "@/deck/useLook";
 import type { LessonId } from "@/deck/lessons";
 import {
+  type AccountState,
   type Battle,
   type Drill,
   type Ended,
@@ -42,6 +43,8 @@ type DogfightState = {
   /** Null where the site has no combat server */
   isOnline: boolean | null;
   pilot: Pilot | null;
+  /** Whether the pilot is signed in, or could be */
+  account: AccountState;
   /** Since it began to look for somebody, and how many do */
   queue: { seconds: number; pilotsWaiting: number } | null;
   /** The code a friend joins by */
@@ -78,6 +81,7 @@ export const useDogfight = create<DogfightState>()(() => ({
   stage: "lobby",
   isOnline: null,
   pilot: null,
+  account: "none",
   queue: null,
   inviteCode: null,
   refusal: null,

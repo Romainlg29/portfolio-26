@@ -374,6 +374,11 @@ const standing = z.object({
 /** How often to be told of who looks for a fight, at most. */
 const frequency = z.enum(["eachTime", "hourly", "daily"]);
 
+/** `none` on a server without accounts. */
+const ACCOUNT_STATES = ["none", "signedOut", "signedIn"] as const;
+
+export type AccountState = (typeof ACCOUNT_STATES)[number];
+
 const message = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("welcome"),
@@ -382,6 +387,8 @@ const message = z.discriminatedUnion("type", [
     token: z.nullable(z.string()),
     /** Lets the server send this browser notices. An older one has none */
     pushKey: z.optional(z.string()),
+    /** An older one has no accounts */
+    account: z._default(z.enum(ACCOUNT_STATES), "none"),
   }),
   z.object({
     type: z.literal("subscribed"),
@@ -478,6 +485,7 @@ export const recordedFrame = z.extend(pageReport, {
 
 export type ServerMessage = z.infer<typeof message>;
 export type View = Extract<ServerMessage, { type: "view" }>;
+export type Welcome = Extract<ServerMessage, { type: "welcome" }>;
 export type Matched = Extract<ServerMessage, { type: "matched" }>;
 export type Ended = Extract<ServerMessage, { type: "ended" }>;
 export type Motion = Pick<View["you"], keyof typeof motion>;

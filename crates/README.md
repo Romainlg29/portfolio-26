@@ -493,6 +493,10 @@ are none, and every address below answers `noAccounts`.
   `docker exec <container> combat rename-account <username> <new username>`.
 - **Recovery:** ten codes of 99 bits, each good for one new passkey. Using one signs out everybody.
   Whoever has neither a passkey nor a code has lost the account.
+- **Settings** (`settings.rs`) are five parts, `controls`, `loadout`, `screens`, `aids` and `look`,
+  of 8 kB at most. The page reads them with care, as the server only keeps them.
+- **The welcome** of `play` says as `account` whether the pilot is `signedIn`, `signedOut`, or `none`
+  where there are no accounts. The page shows the way to them by that.
 - **Deleting** takes the pilot, the rating, notices and training flights along. Flights with others
   stay, by "Deleted pilot". The same happens to an account after three years without a visit.
 
@@ -507,6 +511,7 @@ are none, and every address below answers `noAccounts`.
 | 🔑 `/passkeys/{id}/remove`                       | Also signs out everybody else. The last one stays              |
 | 🔑 `/recovery-codes`                             | New ones in place of all before                                |
 | 🔑 `/username` `{ username }`                    | Another one, also in flights that are over. Not during a fight |
+| `GET /settings`, `/settings`                     | How the game is set, by parts. Those that are sent are changed |
 | 🔑 `/export`                                     | All that is kept, as JSON                                      |
 | 🔑 `/delete`                                     | For good. Not during a fight                                   |
 | `/sign-out`, `/sign-out-everywhere`              |                                                                |
@@ -693,7 +698,7 @@ has been on the server never changes again.
   copy goes after 30 days.
 - **An older server** refuses a file that has had more steps than it knows, and does not start.
 - **`pilots.db`** is the file from before it had a general name. The first start with the new name
-  copies it to `portfolio.db` and leaves it as it was.
+  copies it to `portfolio.db`, and it goes 30 days after it was last written to.
 
 Measured with 200 pilots in 100 fights at once: a fifth of one processor core, 16 MB of
 memory, and 14 kB a second to each pilot.
