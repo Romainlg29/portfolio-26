@@ -8,7 +8,7 @@ import math
 
 from mathutils import Matrix, Vector
 
-from . import keyboard, monitors, mouse, rig
+from . import deskware, keyboard, monitors, mouse, rig
 from .layout import DESK_DEPTH, DESK_HEIGHT, DESK_WIDTH
 from .solid import (
     beam, box, curve, cylinder, lathe, prism, rod, rounded_rectangle, standing_box, tube,
@@ -250,6 +250,7 @@ def build(root, made):
     _tablet(still, lights)
     _headset(still)
     _small_cables(still)
+    deskware.build(still, on_top, TOP)
     mouse.build(root, made, on_top(*MOUSE_AT))
     _jet_button(root, still, lights, made)
     monitors.build(root, still, lights, made, TOP)

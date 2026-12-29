@@ -13,7 +13,7 @@ import bpy
 
 from . import (
     baked, cables, clutter, desk, environment, export, layout, legends, lightmap, materials,
-    occlusion, rig, shell, states, stations, stills, tunnel, tunnel_art,
+    occlusion, rig, services, shell, states, stations, stills, tunnel, tunnel_art, worklights,
 )
 
 TOOLS = Path(__file__).resolve().parent.parent
@@ -72,9 +72,11 @@ def model(jet, workspace):
     hangar_root = rig.empty("ROOT_Hangar", floor_y=layout.FLOOR_Z)
     still = rig.Builder()
     shell.build(hangar_root, still, made["Hangar"])
-    clutter.build(hangar_root, still, made["Hangar"])
-    tunnel.build(hangar_root, made["Hangar"])
+    services.build(still, shell.truss_places())
+    worklights.build(hangar_root, still, made["Hangar"])
     still.node("HANGAR_Static", made["Hangar"], hangar_root)
+    clutter.build(hangar_root, made["Hangar"])
+    tunnel.build(hangar_root, made["Hangar"])
     desk.build(rig.empty("ROOT_Desk", matrix=layout.DESK), made["Desk"])
     cables.build(rig.empty("ROOT_Cables"), made["Cable"], belly_z)
 

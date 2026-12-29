@@ -546,16 +546,16 @@ The jet's normal maps are kept as two channels on the card, for half the memory.
 
 ## What is downloaded, and when
 
-With brotli the desk takes some 1.2 MB, half of it code, and nothing more by
+With brotli the desk takes some 1.3 MB, half of it code, and nothing more by
 itself but the plan on the monitor (25 kB) and the code of the lamps and flames.
 
 | What                                      | Size    | When                                                                               |
 | ----------------------------------------- | ------- | ---------------------------------------------------------------------------------- |
-| Hangar, desk, cables, `jet-2`             | 0.65 MB | With the page                                                                      |
+| Hangar, desk, cables, `jet-2`             | 0.79 MB | With the page                                                                      |
 | The night's light, and the tunnel's plate | 0.17 MB | With the page                                                                      |
 | `jet-plan`, traced for the monitors       | 25 kB   | After the first picture                                                            |
-| `jet-1`                                   | 1.22 MB | After the first picture, unless the network is slow; else as the visitor goes near |
-| `jet-0`                                   | 3.25 MB | At the jet, the seat and the bench of a desktop                                    |
+| `jet-1`                                   | 1.30 MB | After the first picture, unless the network is slow; else as the visitor goes near |
+| `jet-0`                                   | 3.28 MB | At the jet, the seat and the bench of a desktop                                    |
 | What is written on the panels             | 0.12 MB | With `jet-1`, in a headset alone: its own is a quarter as wide (`sharpLegends.ts`) |
 | `stores`                                  | 0.26 MB | At the jet, when the bay opens, or when something hangs under a wing               |
 | The day's light                           | 0.12 MB | When the doors open                                                                |

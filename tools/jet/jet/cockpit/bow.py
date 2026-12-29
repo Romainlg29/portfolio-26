@@ -126,11 +126,9 @@ def _channel(part, detail):
     shares = np.linspace(-1, 1, detail.pick(41, 11, 0)) * _foot()
     points = _place(shares[:, None], section[None, :, 0], section[None, :, 1])[0]
     part.add(_facing(grid(points), (0, 4.6, 0.8)), "Cockpit_Grey")
-    if not detail.is_hero:
-        return
     for share in SPLICES:
         for side in (1, -1) if share else (1,):
-            plate = prism(round_rectangle(0.088, 0.062, 0.006, 2), 0.0030, 0.0012, 1)
+            plate = prism(round_rectangle(0.088, 0.062, 0.006, detail.pick(2, 1, 0)), 0.0030, 0.0012, detail.fine_bevel)
             spot = _frame(side * share, 0.0, CHANNEL_DEPTH - 0.0006)
             # Narrower than the channel's crown, but for its tabs
             plate.vertices[:, 1] *= 0.46
@@ -140,8 +138,6 @@ def _channel(part, detail):
 
 
 def _fasteners(part, detail):
-    if not detail.is_hero:
-        return
     foot = _foot()
     dense = np.linspace(-foot, foot, 400)
     line = _place(dense, 0.0, FLANGE_DEPTH)[0]
@@ -182,15 +178,13 @@ def _mirror(part, share, width, detail):
     glass = prism(outline * (1 - 0.009 / width, 1 - 0.009 / MIRROR_HEIGHT), 0.0050, bottom=0.004)
     # Without its polish, bright steel would stand there white
     part.add(glass.at(spot), "Metal_Chrome" if detail.is_hero else "Metal_Titanium")
-    if not detail.is_hero:
-        return
     stalk = [
         foot[:3, 3] - foot[:3, 2] * 0.002,
         foot[:3, 3] + foot[:3, 2] * 0.014,
         middle - np.array(spot)[:3, 2] * 0.010,
     ]
-    part.add(tube(stalk, 0.0048, 8, 6), "Metal_Steel")
-    collar = lathe([(0.011, 0), (0.011, 0.003), (0.007, 0.007)], 12)
+    part.add(tube(stalk, 0.0048, detail.pick(8, 5, 0), detail.pick(6, 3, 0)), "Metal_Steel")
+    collar = lathe([(0.011, 0), (0.011, 0.003), (0.007, 0.007)], detail.sides(12))
     part.add(collar.at(_frame(share, 0.0, CHANNEL_DEPTH - 0.0005)), "Cockpit_MetalDark")
 
 
