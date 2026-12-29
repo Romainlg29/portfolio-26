@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useDogfight } from "../combat/useDogfight";
 import type { ListedFlight } from "../flights/flight";
 import { findJustFlown } from "../flights/findJustFlown";
+import { readCaller } from "../net/caller";
 import { fetchFlights } from "../net/flightServer";
 import { serverAddress } from "../serverAddress";
 
@@ -27,7 +28,11 @@ export const useJustFlown = (): ListedFlight | null => {
     const { signal } = stopping;
     const ask = async (): Promise<void> => {
       try {
-        const listed = await fetchFlights(address, pilot, signal);
+        const listed = await fetchFlights(
+          address,
+          { pilot, caller: readCaller() },
+          signal,
+        );
         const flown = findJustFlown(listed, { mode, opponent }, Date.now());
 
         if (flown && !signal.aborted) setFound(flown);

@@ -21,6 +21,7 @@ import { readDailyPage } from "./pages/daily";
 import { readDebrief } from "./pages/debrief";
 import { readFight } from "./pages/fight";
 import { readFlights } from "./pages/flights";
+import { readGallery } from "./pages/gallery";
 import { readJoin } from "./pages/join";
 import { readKeys } from "./pages/keys";
 import { readPause } from "./pages/pause";
@@ -36,6 +37,7 @@ const PAGES: Readonly<Record<BoardPage, ReadPage>> = {
   rooms: readRooms,
   openRoom: readOpenRoom,
   flights: readFlights,
+  gallery: readGallery,
   pilots: readPilots,
   keys: readKeys,
   setup: readSetup,
@@ -55,6 +57,7 @@ const TABLESS: ReadonlySet<BoardPage> = new Set([
   "join",
   "rooms",
   "openRoom",
+  "gallery",
   "credits",
 ]);
 

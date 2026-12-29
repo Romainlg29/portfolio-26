@@ -12,6 +12,7 @@ import { useEmbed } from "../embed/useEmbed";
 import { useHelmet } from "../hud/useHelmet";
 import { useControls } from "../input/useControls";
 import { useNotices } from "../notices/useNotices";
+import { useSharing } from "../gallery/useSharing";
 import { useFlightReplay } from "../replay/useFlightReplay";
 import { useAids } from "../school/useAids";
 import { useSchool } from "../school/useSchool";
@@ -69,6 +70,7 @@ const useFirstPage = (): void => {
 /** Draws the component again when anything changes that the menu tells of. */
 const useAllItTells = (): void => {
   useBoard();
+  useSharing();
   useDogfight();
   useEmbed();
   useStep();

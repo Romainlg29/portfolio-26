@@ -88,7 +88,7 @@ export class Flights {
       throw new Error("The recording is gone");
     }
 
-    return fetchFlight(this._serverAddress, serverId);
+    return fetchFlight(this._serverAddress, serverId, this._readCaller());
   }
 
   /** Sends what an earlier visit could not. Once in a visit is enough. */

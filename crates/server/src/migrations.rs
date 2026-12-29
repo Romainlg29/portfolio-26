@@ -17,7 +17,7 @@ pub const EARLIER: &str = "pilots.db";
 
 type Step = fn(&Transaction) -> rusqlite::Result<()>;
 
-const STEPS: &[Step] = &[pilots, accounts, lessons, settings];
+const STEPS: &[Step] = &[pilots, accounts, lessons, settings, shares];
 
 /// SQLite keeps it in 32 bits.
 fn number_of(steps: &[Step]) -> u32 {
@@ -188,6 +188,10 @@ fn lessons(transaction: &Transaction) -> rusqlite::Result<()> {
 
 fn settings(transaction: &Transaction) -> rusqlite::Result<()> {
     transaction.execute_batch(include_str!("migrations/004_settings.sql"))
+}
+
+fn shares(transaction: &Transaction) -> rusqlite::Result<()> {
+    transaction.execute_batch(include_str!("migrations/005_shares.sql"))
 }
 
 #[cfg(test)]

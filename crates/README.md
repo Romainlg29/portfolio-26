@@ -507,7 +507,8 @@ are none, and every address below answers `noAccounts`.
 - **What is left to know.** A script that got into a page of the site could act as whoever is signed in,
   and take the account over if a passkey was shown and not used up yet: hence no scripts from elsewhere there but the
   site's own analytics. Who shares a network, as in a café, can still talk somebody into typing a code.
-  Recordings of others are public, so a lesson can be sent in that somebody else has flown.
+  A lesson with the seed of a flight in the gallery is refused from anybody but its pilot. Somebody
+  who changes that seed can still pass a simple one, for stars and paints.
 - **Deleting** takes the pilot, the rating, notices and training flights along. Flights with others
   stay, by "Deleted pilot". The same happens to an account after three years without a visit.
 
@@ -666,10 +667,20 @@ that was cut short, whose `ending` is then null. None is ever deleted.
   them in for a pilot whom the server knows. The server believes them no further than that
   pilot's own list. All of them together may take up 5 GB.
 
+- **Who may have one:** those who flew in it, by their account or their token. For all others it
+  is a 404, until one of the pilots shows it in the **gallery** (`gallery.rs`, table `shares`).
+  Each of them can hide it again, and then only that one can show it once more. The gallery
+  has the last 60, six of one pilot at most. A flight that would win the challenge of
+  a day is not shown while that still counts. What a page says of its own bot is only
+  repeated there if it is a name the server knows. To take out what should not be there, for good:
+  `docker exec <container> combat hide-flight <id>`.
+
 | Address                                                 | What for                                                             |
 | ------------------------------------------------------- | -------------------------------------------------------------------- |
-| `GET /v1/pilots/{id}/flights`                           | A pilot's last 50                                                    |
+| `GET /v1/pilots/{id}/flights`                           | The last 50 of the pilot who asks, and none of anybody else          |
 | `GET /v1/flights/{id}`                                  | A recording                                                          |
+| `GET /v1/gallery`                                       | Those that are shown, each with the `pilot` who shows it             |
+| `POST /v1/flights/{id}/show`, `/hide`                   | 403 if another has hidden it, 409 while the challenge still counts   |
 | `POST /v1/flights?opponent=<name>&paints=<own>,<other>` | Sends one in, 6 MB at most, with `Authorization: Bearer <the token>` |
 
 ## Hosting

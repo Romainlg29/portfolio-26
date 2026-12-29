@@ -114,7 +114,7 @@ export class FlightReplay extends FollowedFlight {
    * @returns Whether it is one that can be shown
    */
   open(file: Uint8Array, flown: Flown): boolean {
-    const { side, opponent } = flown;
+    const { side, opponent, pilot } = flown;
     const header = readHeader(file);
     const isAmongMany = header !== null && header.teams.length > 0;
 
@@ -133,6 +133,7 @@ export class FlightReplay extends FollowedFlight {
     });
     const flight = {
       opponent,
+      pilot,
       jets: rosterOf(header, flown),
       hasMissiles: moments.some(({ type }) => type === "launch"),
       endSeconds,

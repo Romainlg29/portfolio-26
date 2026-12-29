@@ -7,6 +7,8 @@ import {
   describeScore,
   isAlone,
 } from "../../menu/flightWords";
+import { isShown, toggleShown, useSharing } from "../../gallery/useSharing";
+import { serverAddress } from "../../serverAddress";
 import { useFlightReplay } from "../../replay/useFlightReplay";
 import { watchFlight } from "../../replay/watchFlight";
 import {
@@ -15,7 +17,7 @@ import {
   partOf,
   type ReadPage,
 } from "../liveBoard";
-import { type FlightList, useBoard } from "../useBoard";
+import { type FlightList, openPage, useBoard } from "../useBoard";
 
 export const CANNOT_SHOW = "This flight cannot be shown.";
 
@@ -29,7 +31,11 @@ export const watchKey = (
 });
 
 /** How it went, and nothing of that for a flight that was only left. */
-const pictureOf = ({ opponent, score, ending }: ListedFlight): PictureName => {
+export const pictureOf = ({
+  opponent,
+  score,
+  ending,
+}: ListedFlight): PictureName => {
   if (isAlone(opponent)) return "playground";
 
   return ending === null || score === null ? "leave" : score;
@@ -53,6 +59,44 @@ const flightKey = (dogfight: Dogfight, flight: ListedFlight): LiveKey => {
   };
 };
 
+/** The same one, to be shared or to be had back. */
+const shareCard = (flight: ListedFlight): LiveKey => {
+  const isOn = isShown(flight);
+  const isBusy = useSharing.getState().busy === flight.serverId;
+  const opponent = describeOpponent(flight.opponent);
+  const moment = describeMoment(flight.endedAt);
+  const stands = isOn ? "Everybody sees it" : "Only for who flew it";
+
+  return {
+    id: `share-${flight.key}`,
+    name: isAlone(flight.opponent) ? opponent : flight.opponent,
+    picture: pictureOf(flight),
+    note: isBusy ? "One moment" : `${isOn ? "Shared" : "Private"}, ${moment}`,
+    spoken: `${isOn ? "Take out of" : "Share in"} the gallery: ${opponent}, ${moment}. ${stands}`,
+    isOn,
+    press: () => void toggleShown(flight),
+  };
+};
+
+/** Without a server there is nobody to share them with. */
+const galleryKeys = (
+  isSharing: boolean,
+  hasAny: boolean,
+): readonly LiveKey[] => {
+  if (serverAddress() === null) return [];
+
+  const shareKey: LiveKey = {
+    id: "share-flights",
+    name: isSharing ? "Done" : "Share flights",
+    press: () => useBoard.setState({ isSharing: !isSharing, part: 0 }),
+  };
+
+  return [
+    { id: "gallery", name: "Gallery", press: () => openPage("gallery") },
+    ...(hasAny ? [shareKey] : []),
+  ];
+};
+
 const readNone = ({ flights }: FlightList): LivePage["hero"] => {
   if (flights === null) return { picture: "search", text: "One moment" };
 
@@ -61,23 +105,41 @@ const readNone = ({ flights }: FlightList): LivePage["hero"] => {
     : null;
 };
 
+const readLines = (
+  { isPartial }: FlightList,
+  isSharing: boolean,
+): readonly string[] => {
+  if (isPartial) return ["The server did not send its flights."];
+
+  return isSharing
+    ? ["Press one to show it to everybody in the gallery, or to hide it again."]
+    : [];
+};
+
 /** What was flown before, to be seen again from its start to its end. */
 export const readFlights: ReadPage = ({ dogfight, isCompact }) => {
-  const { list } = useBoard.getState();
-  const flights = list.flights ?? [];
+  const { list, isSharing } = useBoard.getState();
+  const all = list.flights ?? [];
+  // One that the server does not have, it cannot show
+  const sharable = all.filter(({ serverId }) => serverId !== null);
+  const flights = isSharing ? sharable : all;
   const { shown, pager } = partOf(flights, isCompact ? 4 : 6);
   const { failed } = useFlightReplay.getState();
+  const refused = isSharing ? useSharing.getState().refused : null;
+  const cannotShow = flights.some(({ key }) => key === failed);
 
   return {
-    title: "Your flights",
+    title: isSharing ? "Share your flights" : "Your flights",
     hero: readNone(list),
-    lines: list.isPartial ? ["The server did not send its flights."] : [],
-    alert: flights.some(({ key }) => key === failed) ? CANNOT_SHOW : null,
-    tabs: pager,
+    lines: readLines(list, isSharing),
+    alert: refused?.words ?? (cannotShow ? CANNOT_SHOW : null),
+    tabs: [...galleryKeys(isSharing, sharable.length > 0), ...pager],
     groups: [
       {
         columns: isCompact ? 2 : 3,
-        keys: shown.map((flight) => flightKey(dogfight, flight)),
+        keys: shown.map((flight) =>
+          isSharing ? shareCard(flight) : flightKey(dogfight, flight),
+        ),
       },
     ],
   };

@@ -201,6 +201,7 @@ const FLOWN: ListedFlight = {
   ending: "shotDown",
   seconds: 90,
   endedAt: 1000,
+  isShared: false,
   localId: null,
   serverId: 4,
 };
@@ -258,6 +259,7 @@ describe("the end of a fight among many", () => {
       "again",
       "watch-flown",
       "share-clip",
+      "share-flight",
       "back",
     ]);
     expectToFitAnywhere();

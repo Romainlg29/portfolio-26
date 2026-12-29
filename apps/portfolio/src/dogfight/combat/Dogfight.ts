@@ -21,6 +21,7 @@ import type {
   ServerMessage,
 } from "../net/messages";
 import { Notices } from "../notices/Notices";
+import { tellSent } from "../gallery/useSharing";
 import { Flights } from "../flights/Flights";
 import { createFlightStorage } from "../flights/FlightStorage";
 import { ServerLine } from "../net/ServerLine";
@@ -137,7 +138,8 @@ export class Dogfight {
         onMessage: (message) => this._hear(message),
         onLesson: (told) => this.school.follow(told),
       },
-      (flight, isLeaving) => void this.flights.keep(flight, isLeaving),
+      (flight, isLeaving) =>
+        void this.flights.keep(flight, isLeaving).then(tellSent),
     );
     addEventListener("pagehide", () => this._training.save(), {
       signal: this._listening.signal,

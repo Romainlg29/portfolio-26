@@ -2,10 +2,12 @@ import { useEffect } from "react";
 import { todayIs } from "@/deck/useDaily";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
-import { mergeFlights } from "../flights/mergeFlights";
+import { listServer, mergeFlights } from "../flights/mergeFlights";
+import { readCaller } from "../net/caller";
 import { fetchDaily } from "../net/dailyServer";
 import { fetchLeaderboard } from "../net/fetchLeaderboard";
 import { fetchFlights } from "../net/flightServer";
+import { fetchGallery } from "../net/galleryServer";
 import { serverAddress } from "../serverAddress";
 import { useJustFlown } from "./useJustFlown";
 import { type FlightList, useBoard } from "./useBoard";
@@ -33,7 +35,11 @@ const useFlightList = ({ flights }: Dogfight): void => {
       if (address === null || pilot === undefined) return;
 
       try {
-        const server = await fetchFlights(address, pilot, signal);
+        const server = await fetchFlights(
+          address,
+          { pilot, caller: readCaller() },
+          signal,
+        );
 
         // Read again: one can have been sent in meanwhile
         const merged = mergeFlights(await flights.list(), server);
@@ -48,6 +54,32 @@ const useFlightList = ({ flights }: Dogfight): void => {
 
     return () => stopping.abort();
   }, [flights, pilot, isOpen]);
+};
+
+/** What others show, anew each time that it is looked at. */
+const useGallery = (): void => {
+  const isOpen = useBoard((state) => state.page === "gallery");
+
+  useEffect(() => {
+    const address = serverAddress();
+
+    if (!isOpen || address === null) return;
+
+    const stopping = new AbortController();
+    const { signal } = stopping;
+
+    fetchGallery(address, signal).then(
+      (shown) =>
+        useBoard.setState({
+          gallery: shown.map((flight) => listServer(flight)),
+        }),
+      () => {
+        if (!signal.aborted) useBoard.setState({ gallery: "failed" });
+      },
+    );
+
+    return () => stopping.abort();
+  }, [isOpen]);
 };
 
 /** Reads them anew each time that they are looked at. */
@@ -119,6 +151,7 @@ const useFlown = (): void => {
 /** Fetches what the pages of the menu tell of, while they are open. */
 export const useBoardData = (dogfight: Dogfight): void => {
   useFlightList(dogfight);
+  useGallery();
   useStandings();
   useFastest();
   useRooms(dogfight);
