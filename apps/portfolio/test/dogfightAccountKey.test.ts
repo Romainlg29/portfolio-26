@@ -117,6 +117,12 @@ describe("the account on the cockpit's screen", () => {
     expectToFitAnywhere();
     expect(idsOn("worn")).toEqual(["sign-out"]);
 
+    pressKey(dogfight, "let-in-headset");
+    expect(idsOn("wide")).toContain("show-offer");
+    expectToFitAnywhere();
+    pressKey(dogfight, "back");
+    expect(idsOn("wide")).toContain("let-in-headset");
+
     useAccount.setState({ guest: { code: "ABCDEFGH", name: "Quest" } });
     expectToFitAnywhere();
     useAccount.setState({ link: "ABCDEFGH" });

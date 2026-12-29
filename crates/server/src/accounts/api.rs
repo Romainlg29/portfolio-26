@@ -1,6 +1,7 @@
 //! `/v1/account`: every address that has to do with accounts. The README lists them.
 use super::ceremonies::Ceremony;
 use super::links::{Mismatch, Standing};
+use super::offers::OfferStanding;
 use super::settings::Changed;
 use super::store::{Obstacle, SESSION_SECONDS, Session, SignedIn, read_code};
 use super::usernames::Username;
@@ -40,6 +41,10 @@ pub fn router() -> Router<Lobby> {
         .route("/link/finish", post(finish_link))
         .route("/link/look", post(look_at_link))
         .route("/link/approve", post(approve_link))
+        .route("/offer/make", post(make_offer))
+        .route("/offer/standing", post(offer_standing))
+        .route("/offer/withdraw", post(withdraw_offer))
+        .route("/offer/take", post(take_offer))
         .route("/confirm/begin", post(begin_confirm))
         .route("/confirm/finish", post(finish_confirm))
         .route("/passkeys/begin", post(begin_add))
@@ -258,6 +263,13 @@ struct Naming {
 }
 
 #[derive(Deserialize)]
+struct Taking {
+    code: String,
+    #[serde(default)]
+    name: String,
+}
+
+#[derive(Deserialize)]
 struct Ticketed {
     ticket: String,
 }
@@ -459,6 +471,52 @@ async fn approve_link(
     lobby.records().use_up(&owner.token).await?;
 
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// What the owner shows as a QR code, for a headset to read.
+async fn make_offer(
+    State(lobby): State<Lobby>,
+    SureOwner(owner): SureOwner,
+) -> Answer<Json<serde_json::Value>> {
+    let address = lobby.guard().address(&owner.visit.headers);
+    // Before it is made, so that no one passkey makes two
+    lobby.records().use_up(&owner.token).await?;
+    let code = owner.visit.accounts.offers.make(owner.session.account, address);
+
+    Ok(Json(json!({ "code": code })))
+}
+
+/// Asked again and again by the page that shows it, until somebody has read it.
+async fn offer_standing(owner: Owner) -> Answer<Json<serde_json::Value>> {
+    match owner.visit.accounts.offers.standing(owner.session.account) {
+        OfferStanding::Open => Ok(Json(json!({ "takenBy": null }))),
+        OfferStanding::TakenBy(name) => Ok(Json(json!({ "takenBy": name }))),
+        OfferStanding::Gone => Err(Refusal::Expired),
+    }
+}
+
+async fn withdraw_offer(owner: Owner) -> StatusCode {
+    owner.visit.accounts.offers.withdraw(owner.session.account);
+
+    StatusCode::NO_CONTENT
+}
+
+/// By the headset that has read it. It has shown no passkey, as with a code.
+async fn take_offer(
+    State(lobby): State<Lobby>,
+    visit: Visit,
+    Json(taking): Json<Taking>,
+) -> Answer<Response> {
+    if session_of(lobby.records(), &visit.headers).await?.is_some() {
+        return Err(Refusal::SignedIn);
+    }
+
+    let address = lobby.guard().address(&visit.headers);
+    let account = visit.accounts.offers.take(&taking.code, address, read_device(&taking.name))?;
+    let signed = lobby.records().sign_in_by_link(account).await??;
+    let body = json!({ "username": signed.username });
+
+    Ok(signed_in(&signed, body))
 }
 
 async fn begin_confirm(State(lobby): State<Lobby>, owner: Owner) -> Answer<impl IntoResponse> {

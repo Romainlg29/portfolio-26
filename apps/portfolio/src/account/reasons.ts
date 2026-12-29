@@ -21,6 +21,15 @@ const WORDS: ReadonlyMap<string, string> = new Map([
     "anotherNetwork",
     "The two devices have to be on the same Wi-Fi. A VPN or iCloud Private Relay gets in the way.",
   ],
+  [
+    "noCamera",
+    "The headset gives no camera. A Quest 3 or 3S has one: allow Headset cameras by the lock beside the address, or show a code.",
+  ],
+  [
+    "cameraBlocked",
+    "The camera is not allowed. Allow Headset cameras by the lock beside the address, or show a code.",
+  ],
+  ["cameraBusy", "Something else uses the camera. Close it, or show a code."],
   ["mostPasskeys", "You have ten passkeys, and that is all there can be."],
   ["lastPasskey", "It is your only passkey. Add another one first."],
   ["full", "There is no room for another account."],

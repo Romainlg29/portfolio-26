@@ -1331,13 +1331,19 @@ What is typed there is in `accountFields.ts`. Signing in or out opens the line t
 
 - **The page is the fallback**: "Web page" leads to it, and only it removes a passkey, hands out the data
   and deletes the account. It also works where no jet can be drawn.
-- **In a headset** there is only "Show a code", or signing out, as a browser shows no passkey there.
+- **In a headset** there is only "Scan a QR code", "Show a code", or signing out, as a browser shows no passkey there.
 - **Nothing else runs on the page.** `vite/policy.ts` writes a content security policy into the page, by which
   it loads the site's own files and asks the combat server, and nobody else. It has no analytics, and
   nginx lets no page show it in a frame.
 - **What could take the account away** is asked for once more with a passkey (`surely` in `deeds.ts`),
   if the server says `unconfirmed`.
 - **A headset** shows a code there, which its owner types on a phone or computer (`link.ts`).
+- **Or it scans one** with its camera (`scan/`), so that nobody takes it off. The owner's page shows the QR code
+  after a passkey (`offer.ts`), flat and white over the whole page (`qrSheet.ts`), as no camera would read it on the
+  cockpit's screen. A Quest gives its cameras by `getUserMedia`, from the Quest 3 on and once "Headset cameras" is
+  allowed. Before that it gives only the picture of the wearer's avatar, which `headsetCamera.ts` does not take. The
+  question may end VR: the page then goes on scanning without it. Pictures are read in a worker, and none leaves
+  the headset.
 - **Who asks** (`net/caller.ts`) is the account, by a cookie that no script reads, or else the pilot of
   the browser, by its token. Never both.
 - **Settings** (`SettingsSync`): a part that was changed in this browser since it last met the account
