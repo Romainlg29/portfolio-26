@@ -1,4 +1,4 @@
-import { type RootState, useFrame, useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useMemo, useRef } from "react";
 import { type PerspectiveCamera, type Scene, Vector3 } from "three";
 import type { WebGPURenderer } from "three/webgpu";
@@ -6,6 +6,7 @@ import { type QualityTier, useQuality } from "@/quality";
 import { recordPasses } from "@/scene/rehearse";
 import { useInstance } from "@aeronautic/core/react";
 import { CloudView } from "../clouds/cloudView";
+import { nothingSolid } from "../clouds/solidScene";
 import { type CloudMoment, WornClouds } from "../clouds/WornClouds";
 import type { Rules } from "../flight/Rules";
 import { isStormy } from "../sky/airOf";
@@ -68,7 +69,13 @@ const useClouds = (
     ({ camera }) => {
       const eye = camera as PerspectiveCamera;
 
-      if (isInVr()) renderer.render(scene, eye);
+      const { cinema } = useVr.getState();
+
+      if (isInVr()) nothingSolid(renderer.reversedDepthBuffer);
+
+      if (cinema?.isOn === true) {
+        cinema.draw(renderer as WebGPURenderer, scene, eye);
+      } else if (isInVr()) renderer.render(scene, eye);
       else if (isDrawn.current) sky.render(renderer, scene, eye);
       else prepareDrawing(sky, renderer as WebGPURenderer, scene, eye);
     },
@@ -89,6 +96,7 @@ type Surroundings = {
   sea: Sea;
   clouds: CloudsOfBothKinds;
   skies: Skies;
+  renderer: WebGPURenderer;
 };
 
 /** What the headset's clouds are told of each frame, written over for each */
@@ -104,13 +112,11 @@ const moment: CloudMoment = {
  * @hot
  */
 export const followSurroundings = (
-  { dome, ground, sea, clouds, skies }: Surroundings,
+  { dome, ground, sea, clouds, skies, renderer }: Surroundings,
   theatre: Theatre,
   seconds: number,
-  state: RootState,
+  camera: PerspectiveCamera,
 ): void => {
-  const camera = state.camera as PerspectiveCamera;
-  const renderer = state.renderer as WebGPURenderer;
   const { position: eye } = theatre.shown.own;
   const isWorn = isInVr();
   const { hasVolume } = wornDetail;
@@ -143,12 +149,12 @@ export const useSurroundings = (rules: Rules): Surroundings => {
   const { ground, sea } = useSurface(rules, tier);
   const clouds = useClouds(tier, antialias);
   const scene = useThree((state) => state.scene);
-  const renderer = useThree((state) => state.renderer);
+  const renderer = useThree((state) => state.renderer) as WebGPURenderer;
   const skies = useInstance(
-    () => new Skies(scene, renderer as WebGPURenderer),
+    () => new Skies(scene, renderer),
     [scene, renderer],
     (made) => made.free(),
   );
 
-  return { dome, ground, sea, clouds, skies };
+  return { dome, ground, sea, clouds, skies, renderer };
 };

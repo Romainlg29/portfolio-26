@@ -12,7 +12,6 @@ import { Wreckage } from "../combat/Wreckage";
 import { type GroundHeight, type Wreck, wreckOf } from "../combat/wreckOf";
 import type { FightEvent, Side, Sky } from "../net/messages";
 import { STEP_SECONDS } from "../flight/OwnJet";
-import { isInVr } from "../vr/useVr";
 import type { FlightReplay } from "./FlightReplay";
 import { Recording } from "./Recording";
 import { Replay } from "./Replay";
@@ -283,9 +282,7 @@ export class Theatre {
       return seconds;
     }
     if (this._film.isOpen) {
-      // As the end of a fight, it is nothing to see from within a headset
-      if (isInVr()) this._film.close();
-      else return this._showFilm(camera, seconds);
+      return this._showFilm(camera, seconds);
     }
     if (stage === "debrief" && this._isDue(seconds)) {
       if (this._replaying !== this._replay) this._enter(camera);
@@ -449,8 +446,7 @@ export class Theatre {
   /** @hot */
   protected _isDue(seconds: number): boolean {
     this._untilReplay -= seconds;
-    // Seen from a camera that flies about, it would make a headset's wearer sick
-    if (isInVr() || useDogfight.getState().isEndSeen) return false;
+    if (useDogfight.getState().isEndSeen) return false;
     if (this._replaying === this._replay) return !this._replay.isOver;
 
     return this._untilReplay <= 0 && this._hasReplay();

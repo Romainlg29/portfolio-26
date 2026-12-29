@@ -10,7 +10,8 @@ import type { Who } from "../combat/seats";
 import { jetOf, type ShownFight } from "../combat/ShownFight";
 import type { Theatre } from "../replay/Theatre";
 import { solidScene } from "../clouds/solidScene";
-import { isInVr } from "../vr/useVr";
+import { drawsSmoke } from "../vr/wornDetail";
+import { testDepth } from "./testDepth";
 import { keepLit } from "./AirLight";
 import type { Amounts } from "./amounts";
 
@@ -73,8 +74,8 @@ const burnOf = (
 /**
  * The smoke that a jet's flares leave, in the puffs that aeronautic draws the
  * smoke of missiles with: what it draws behind flares is a smooth ribbon each,
- * which by day looks like a rope. The ribbons are left for a headset,
- * which has no depth that the puffs could be hidden by (`fitHeadset`).
+ * which by day looks like a rope. The ribbons are left for a headset that has no
+ * time for the puffs.
  *
  * The visitor's jet is always at the middle, so the air goes by: this is it.
  */
@@ -140,7 +141,7 @@ export class FlareSmoke extends Group {
     seconds: number,
     pace: number,
   ): void {
-    const hasPuffs = !isInVr();
+    const hasPuffs = drawsSmoke();
 
     this.position.copy(own.position).negate();
     this._smoke.timeScale = pace;
@@ -167,6 +168,7 @@ export class FlareSmoke extends Group {
         .addScaledVector(flare.velocity, seconds);
     }
     this.mesh.visible = this._smoke.trails.length > 0;
+    testDepth(this.mesh);
   }
 
   protected _light(flares: Countermeasures, flare: Flare): Burning {

@@ -699,7 +699,7 @@ README has the protocol.
   For one who came to watch another jet has that seat, so the two change places. `WatchBar`
   goes on to the next jet, or the next camera (`SpectatorCamera`, with those of the replay),
   and so do the missile key and the key that looks at the foe. Nobody sits in it, so there is no cockpit and no
-  sound of one. A headset goes back to the menu at once, as such a camera makes one sick.
+  sound of one. In a headset it is seen on a screen (`Cinema`).
 - A fight among many is not shown again at its end by itself: the debrief and the list of
   flights have it whole.
 - A jet seen from outside is the same model as the pilot's own, as fine as the
@@ -743,7 +743,7 @@ README has the protocol.
   earthkit also tells how far off each cloud is, so a nearer mountain hides it.
 - `Savings` has a headset draw less, one thing after the other, and only once its
   frames come late: coarser edges of the picture, a coarser picture of the clouds, a
-  coarser land (`wornDetail`). The buildings go near the end, and last of all the
+  coarser land (`wornDetail`). Smoke in puffs and the buildings go near the end, and last of all the
   clouds become the simple ones of `scene/Clouds.ts`.
 - Where a device is too slow for clouds with a volume, earthkit gives that up and
   draws a flat layer. `CloudSky` then asks for fewer and thinner ones, which would
@@ -773,7 +773,7 @@ README has the protocol.
   flies (`airspeed.ts`). They keep clocks of their own, which `Theatre.pace` slows
   in a replay. The vapour is only particles on phones, for which the other is too
   much, and over one's own wings from the seat, where it would fill the picture.
-  So are the blasts (`Blasts`), but in a headset, which has particles for them.
+  So are the blasts (`Blasts`).
   Guns and sparks are `Particles`.
 - Flames and wing vapour are worked out along each look through them, and a replay is right
   behind a jet. Within 250 m `NearVolumes` draws those of both jets at half the picture's
@@ -782,11 +782,12 @@ README has the protocol.
 - A missile's smoke is laid along its way for as long as `isBurning` says, and as
   much of it as its motor burns just then (`motorBurn.ts`, the numbers of
   `crates/combat/src/missile.rs`). It stays in the air, so `MissileTrails` is what goes
-  by the jet. In a headset it is particles: `fitHeadset` leaves the
-  puffs no depth to read, by which they would show through what is before them.
+  by the jet. In a headset the puffs have no depth of the picture to read
+  (`fitHeadset`), and are hidden by the depth test itself (`testDepth`). One that is late with
+  its frames has particles for smoke and blasts (`drawsSmoke`).
 - The smoke of flares is the same puffs (`FlareSmoke`), fed with what a flare burns.
   The smoke that `Countermeasures` itself draws is one smooth ribbon a flare, and is
-  only for a headset. Where the flares are is read from its `_burning`, which it does
+  only for a headset that has no time for the puffs. Where the flares are is read from its `_burning`, which it does
   not promise to keep: look there first when a newer one is taken.
 - The fire of flares is `FlareFlames`, in place of `Countermeasures.trail`, a flat strip some forty
   metres long with a blunt end. It reads `_burning` too, right before it is drawn, when
@@ -1100,6 +1101,12 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
   aside or behind, and none to turn it to the other jet, which would make its
   wearer sick. Nor do the eyes zoom in.
 
+- What the page shows from outside the jet, a headset shows on a large screen in the dark
+  (`Cinema`): replays, past flights and fights that are only watched. A camera that flies
+  about would make the wearer sick. `useVr` holds it, `World` films by its camera in place of
+  the eyes', and `CinemaDesk` has the keys that the page has under its picture. The right
+  thumb turns the camera, the left one goes on, back, nearer and farther; A or X waits, and B
+  or Y shuts it. Clips are still cut and shared on the page alone.
 - A headset draws by WebGL (`drawsByWebGL`) and in the low tier: its browser has
   had WebXR for WebGL for years, and for WebGPU only just.
 - `VrFlight` opens and ends the session. While it is on, the headset's own frames
@@ -1141,7 +1148,7 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
   once with "as far as can be", anew when its size changes: what WebGL leaves in a
   new one can also read as "right before the eye", which hides the effect
   everywhere. Such an effect then draws over the cockpit, unless something else
-  hides it. For flames `testFlames` turns the depth test on. On the headset's flat
+  hides it. For flames `testDepth` turns the depth test on. On the headset's flat
   page, blasts and smoke are given the depth that `CloudView` keeps (`solidScene`),
   and the glare is left out. A new effect needs one of these.
 

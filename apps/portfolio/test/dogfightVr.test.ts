@@ -60,6 +60,7 @@ const wearHeadset = () => {
     },
     onCenter,
     onMenu,
+    onPlay: vi.fn<() => void>(),
     onShowMissile,
   });
 

@@ -2,11 +2,17 @@ import { type FC, useCallback, useEffect } from "react";
 import { BoardMenu } from "../board/BoardMenu";
 import type { Dogfight } from "../combat/Dogfight";
 import { type LessonId, lessonOf } from "@/deck/lessons";
-import { flownLesson, isPlayground, useDogfight } from "../combat/useDogfight";
+import {
+  flownLesson,
+  isPlayground,
+  skipEnd,
+  useDogfight,
+} from "../combat/useDogfight";
 import { useEmbed } from "../embed/useEmbed";
 import { type OpenFlight, useFlightReplay } from "../replay/useFlightReplay";
 import { describeEnding, PLAYGROUND_TITLE, TITLES } from "./endings";
 import { useClip } from "../clips/useClip";
+import { useVr } from "../vr/useVr";
 import { ClipSheet } from "./ClipSheet";
 import { FilmPlayer } from "./film/FilmPlayer";
 import { WatchBar } from "./WatchBar";
@@ -42,8 +48,6 @@ const Versus: FC = () => {
     </p>
   );
 };
-
-const skipEnd = (): void => useDogfight.setState({ isEndSeen: true });
 
 /** Over the last seconds, which are seen from outside, where no screen is. */
 const Ending: FC = () => {
@@ -96,6 +100,10 @@ export const Menu: FC<MenuProps> = ({ dogfight }) => {
   const isFlight = useEmbed((state) => state.view === "flight");
   const flight = useFlightReplay((state) => state.flight);
   const hasClip = useClip((state) => state.stage !== null);
+  // Nobody sees the page: the headset has a desk of its own (`CinemaDesk`)
+  const isWorn = useVr((state) => state.isShown);
+
+  if (isWorn) return <BoardMenu dogfight={dogfight} />;
 
   return (
     <>

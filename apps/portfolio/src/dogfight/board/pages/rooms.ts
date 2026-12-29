@@ -88,13 +88,9 @@ const fightKey = (dogfight: Dogfight, fight: ListedFight): LiveKey => ({
 });
 
 /** Rooms to go into come first, but not so many that no fight is seen. */
-const listedKeys = (
-  dogfight: Dogfight,
-  isWorn: boolean,
-): readonly LiveKey[] => {
+const listedKeys = (dogfight: Dogfight): readonly LiveKey[] => {
   const state = useDogfight.getState();
-  // Seen from outside it would make a wearer sick
-  const fights = isWorn ? [] : state.fights;
+  const { fights } = state;
   const rooms = (state.rooms ?? []).slice(
     0,
     MOST_LISTED - Math.min(fights.length, KEPT_FOR_FIGHTS),
@@ -109,9 +105,9 @@ const listedKeys = (
 };
 
 /** The public rooms, and the way to one of one's own. */
-export const readRooms: ReadPage = ({ dogfight, isCompact, isWorn }) => {
+export const readRooms: ReadPage = ({ dogfight, isCompact }) => {
   const { rooms, isOnline } = useDogfight.getState();
-  const shown = listedKeys(dogfight, isWorn);
+  const shown = listedKeys(dogfight);
   const none =
     isOnline === true && rooms !== null
       ? "No room is open now. Open one, and bots fly along if nobody comes."

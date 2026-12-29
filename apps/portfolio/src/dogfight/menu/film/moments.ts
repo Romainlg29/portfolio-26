@@ -2,6 +2,7 @@ import type { FlightReplay } from "../../replay/FlightReplay";
 import { type FlightMoment, isLandmark } from "../../replay/flightMoments";
 import {
   type Section,
+  SHOTS,
   SPEEDS,
   useFlightReplay,
 } from "../../replay/useFlightReplay";
@@ -39,6 +40,13 @@ export const changeSpeed = (film: FlightReplay, way: 1 | -1): void => {
   const speed = SPEEDS[place];
 
   if (speed !== undefined) film.setSpeed(speed);
+};
+
+/** Films by the next camera, and after the last one by the director's choice. */
+export const nextShot = (film: FlightReplay): void => {
+  const shown = SHOTS.indexOf(useFlightReplay.getState().shot);
+
+  film.film(SHOTS[(shown + 1) % SHOTS.length]!);
 };
 
 /** Has what is shown just now repeat, or go on again. */
