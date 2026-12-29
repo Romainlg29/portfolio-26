@@ -220,7 +220,17 @@ With guns only a scripted bot (`bot/gunner.rs`) reckons where the other jet will
 rounds are there, by the turn that it sees it fly, and leads its nose along with that. It takes
 power off to turn in less room and not to shoot past, and swerves for a jet that it would run
 into. The better the bot, the more it minds the other one's turn, and the slower it dares to
-fly. The trained one flies as an ace here, until it has a network for this.
+fly.
+
+## Who flies by a network
+
+In free training and in rooms the rookie, the veteran and the AI bot all fly by the trained
+network within sight (`models/pilot.bin`, and `models/guns.bin` with guns only), and the ace by
+its script. The network is far better than the scripts of the easier levels, so it is dulled
+for them (`Reflexes::of` in `bot/neural.rs`): a rookie makes up its mind once a second, pulls
+less hard, waits long between launches and drops no decoys, a veteran somewhat less of each.
+That way each wins about half of its duels against the script of its level. Lessons keep the
+scripts for their opponents, but for the last one.
 
 ## Among many
 

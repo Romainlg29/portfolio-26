@@ -267,6 +267,7 @@ fn aside(own: &Motion, away: Vec3) -> Vec3 {
 
 pub struct Bot {
     side: Side,
+    skill: Skill,
     /// How it flies beyond sight
     habits: beyond::Habits,
     traits: Traits,
@@ -292,6 +293,7 @@ impl Bot {
     pub fn new(side: Side, skill: Skill, seed: u64) -> Self {
         Self {
             side,
+            skill,
             habits: skill.habits(),
             traits: skill.traits(),
             random: Random::new(seed),
