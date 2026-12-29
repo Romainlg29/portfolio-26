@@ -82,6 +82,8 @@ class Track {
  * two fans of spray, and mist past the canopy.
  */
 export class SeaSkimming extends Group {
+  /** Whether there is more than the wake: the spray, and the mist */
+  hasSpray = true;
   protected readonly _particles: Particles;
   protected readonly _groundHeight: GroundHeight;
   protected readonly _sprayEveryMeters: number;
@@ -142,7 +144,7 @@ export class SeaSkimming extends Group {
       return;
     }
     this._lay(track, strength);
-    if (this._sprayEveryMeters > 0 && strength > SPRAYS_FROM) {
+    if (this.hasSpray && strength > SPRAYS_FROM) {
       this._spray(track, jet.velocity, strength, seconds);
     }
   }
@@ -250,7 +252,7 @@ export class SeaSkimming extends Group {
    * @hot
    */
   protected _pass({ position, velocity }: ShownJet, seconds: number): void {
-    if (this._sprayEveryMeters === 0) return;
+    if (!this.hasSpray) return;
 
     this._untilMist -= mistOf(this._tracks.own.skim) * MIST_A_SECOND * seconds;
     if (this._untilMist > 0) return;

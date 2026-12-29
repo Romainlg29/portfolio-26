@@ -1,28 +1,67 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useEffect, useRef } from "react";
-import { useQuality } from "@/quality";
-import { isFilming } from "../clips/useClip";
 import { useInstance } from "@aeronautic/core/react";
+import { type QualityTier, useQuality } from "@/quality";
+import { sparingRatio, useBattery, watchBattery } from "@/quality/battery";
+import { firstPlaceOf, PictureScale } from "@/quality/PictureScale";
+import { isFilming } from "../clips/useClip";
 import { isInVr } from "../vr/useVr";
-import { amounts } from "./amounts";
+import { amountsOf, FINEST_PIXEL_RATIO } from "./amounts";
 import { Extras } from "./Extras";
 import { AT_ONCE } from "./frames";
-import { PictureScale } from "./PictureScale";
+import { Upkeep } from "./Upkeep";
 import { tellExtras } from "./useExtras";
 
+/** How sharp the picture can be, and is at first. */
+export type Sharpness = {
+  /** Device pixels a CSS pixel of the finest picture */
+  finest: number;
+  /** Where `PictureScale` begins */
+  first: number;
+};
+
+/** What a device is trusted with, before anything is known of its frames. */
+export const sharpnessOf = (tier: QualityTier): Sharpness => {
+  const finest = Math.min(devicePixelRatio, FINEST_PIXEL_RATIO);
+
+  return {
+    finest,
+    first: firstPlaceOf(finest, amountsOf(tier).firstPixelRatio),
+  };
+};
+
+/** Device pixels a CSS pixel at first. */
+export const firstRatioOf = ({ finest, first }: Sharpness): number =>
+  finest * new PictureScale(first).scale;
+
 /**
- * Leaves out the extras where the device falls behind, and only once they are
- * gone draws coarser. The visor is a canvas of its own, and what is written
- * there stays sharp.
+ * Has the picture be as rich and as sharp as the device keeps up with, and as its
+ * battery allows: see `Upkeep`. The visor is a canvas of its own, and what is
+ * written there stays sharp.
  */
-export const KeepsUp: FC<{ finest: number }> = ({ finest }) => {
+export const KeepsUp: FC<Sharpness> = ({ finest, first }) => {
   const setDpr = useThree((state) => state.setDpr);
-  const { hasGlassEffects } = amounts[useQuality().tier];
-  const picture = useInstance(() => new PictureScale(), []);
-  const extras = useInstance(() => new Extras(), []);
+  const { firstExtras, mostExtras } = amountsOf(useQuality().tier);
+  const isLow = useBattery((state) => state.isLow);
+  const upkeep = useInstance(
+    () =>
+      new Upkeep(new Extras(firstExtras, mostExtras), new PictureScale(first)),
+    [firstExtras, mostExtras, first],
+  );
   const last = useRef(0);
 
-  useEffect(() => () => tellExtras(false), []);
+  useEffect(() => {
+    const ratio = finest * upkeep.picture.scale;
+
+    upkeep.extras.spare(isLow);
+    tellExtras(upkeep.extras.level);
+    setDpr(isLow ? sparingRatio(ratio, finest) : ratio);
+  }, [upkeep, isLow, finest, setDpr]);
+  useEffect(() => {
+    watchBattery();
+
+    return () => tellExtras(0);
+  }, []);
 
   useFrame(() => {
     // A headset has a picture of its own, and this one is not seen
@@ -40,12 +79,12 @@ export const KeepsUp: FC<{ finest: number }> = ({ finest }) => {
     const passed = last.current > 0 ? now - last.current : 0;
 
     last.current = now;
-    if (passed === 0) return;
+    if (passed === 0 || !upkeep.add(passed)) return;
 
-    if (hasGlassEffects && extras.add(passed, picture.scale === 1)) {
-      tellExtras(extras.isOn);
-    }
-    if (!extras.isOn && picture.add(passed)) setDpr(finest * picture.scale);
+    const ratio = finest * upkeep.picture.scale;
+
+    tellExtras(upkeep.extras.level);
+    setDpr(isLow ? sparingRatio(ratio, finest) : ratio);
   }, AT_ONCE);
 
   return null;

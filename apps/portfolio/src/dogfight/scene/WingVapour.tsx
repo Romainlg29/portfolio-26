@@ -11,6 +11,7 @@ import { useQuality } from "@/quality";
 import { useAirLight } from "./AirLight";
 import { amountsOf } from "./amounts";
 import { useNearVolumes } from "./NearVolumesScope";
+import { canHaveExtra } from "./useExtras";
 
 /** What is inside of the jet does not shape the air round it. */
 const isOutside = (mesh: Mesh): boolean => mesh.visible;
@@ -29,13 +30,16 @@ type WingVapourProps = {
   ref: Ref<Vapour>;
 };
 
-/** What a hard turn wrings out of the air, by aeronautic. */
+/**
+ * What a hard turn wrings out of the air, by aeronautic. It is made on any device
+ * that may have room for it, and seen while `hasExtra` says so.
+ */
 export const WingVapour: FC<WingVapourProps> = ({ flight, object, ref }) => {
   const { tier } = useQuality();
   const airLight = useAirLight();
   const volumes = useNearVolumes();
 
-  if (!amountsOf(tier).hasWingVapour) return null;
+  if (!canHaveExtra("wingVapour", amountsOf(tier))) return null;
 
   return (
     <WingVapor

@@ -18,6 +18,7 @@ import { Headset } from "@/headset/Headset";
 import { AircraftConsole, EngineCamera, Jet } from "@/jet";
 import { Ears } from "@/sound/Ears";
 import { FirstPicture, type OnReady } from "./FirstPicture";
+import { KeepsSharp } from "./KeepsSharp";
 import { MirrorFeed } from "./MirrorFeed";
 import { VisitStats } from "./VisitStats";
 import { WarmUp } from "./WarmUp";
@@ -49,6 +50,7 @@ export const Scene: FC<{ onReady: OnReady }> = ({ onReady }) => (
         <Ears />
         <FirstPicture onReady={onReady} />
         <VisitStats />
+        <KeepsSharp />
         <WarmUp />
         <Headset />
       </Hangar>

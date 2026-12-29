@@ -38,15 +38,18 @@ describe("how much a jet stirs up the sea", () => {
 
 describe("a low pass", () => {
   /** Flies one jet for a second, and counts the puffs of spray and mist. */
-  const fly = (land: number, sprayEveryMeters = 6) => {
+  const fly = (land: number, hasSpray = true) => {
     const heights: number[] = [];
     const particles = {
       emit: (_kind: unknown, { y }: Vector3) => void heights.push(y),
     } as unknown as Particles;
     const sea = new SeaSkimming(particles, () => land, {
       wakePieces: 64,
-      sprayEveryMeters,
+      sprayEveryMeters: 6,
     });
+
+    sea.hasSpray = hasSpray;
+
     const own = new ShownJet();
     const fight = { own, foe: new ShownJet(), missiles: new Map() };
 
@@ -67,7 +70,7 @@ describe("a low pass", () => {
     expect(fly(3)).toHaveLength(0);
   });
 
-  it("throws up none where the device has no strength for it", () => {
-    expect(fly(0, 0)).toHaveLength(0);
+  it("throws up none but its wake where there is no room for it", () => {
+    expect(fly(0, false)).toHaveLength(0);
   });
 });

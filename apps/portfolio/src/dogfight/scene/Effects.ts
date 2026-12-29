@@ -81,7 +81,10 @@ export type Explosive = Pick<Blasts, "explode" | "explodeJet" | "clear">;
 /** What draws the rounds that strike. */
 export type Struck = Pick<Strikes, "strike" | "clear">;
 
-type EffectsOptions = Pick<Amounts, "smokeEveryMeters" | "hasWingVapour">;
+type EffectsOptions = Pick<Amounts, "smokeEveryMeters"> & {
+  /** Whether `WingVapour` is drawn now: where it is not, particles are */
+  hasWingVapour: () => boolean;
+};
 
 /** Turns what happens in the fight into fire and smoke. */
 export class Effects {
@@ -93,7 +96,7 @@ export class Effects {
   protected readonly _trails = new Map<number, Vector3>();
   protected readonly _untilRound = createZeros();
   protected readonly _untilVapour = createZeros();
-  protected readonly _hasWingVapour: boolean;
+  protected readonly _hasWingVapour: () => boolean;
   protected readonly _untilSmoke = createZeros();
 
   constructor(
@@ -133,7 +136,7 @@ export class Effects {
     const { own, missiles } = fight;
 
     if (own.isSeen) this._smoulder("own", own, seconds, drawsSmoke());
-    if (own.isSeen && (isFromSeat || !this._hasWingVapour)) {
+    if (own.isSeen && (isFromSeat || !this._hasWingVapour())) {
       this._wring("own", own, seconds);
     }
     for (const who of OTHERS) {
@@ -154,7 +157,7 @@ export class Effects {
    * @hot
    */
   protected _isWrung(isInFull: boolean, jet: ShownJet, own: ShownJet): boolean {
-    if (isInFull) return !this._hasWingVapour;
+    if (isInFull) return !this._hasWingVapour();
 
     return jet.position.distanceTo(own.position) < VAPOUR_SEEN_METERS;
   }

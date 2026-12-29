@@ -5,6 +5,7 @@ import { type FC, lazy, Suspense } from "react";
 import { AgXToneMapping } from "three";
 import { useQuality } from "@/quality";
 import { useRoute } from "@/router";
+import { firstRatioOf } from "@/scene/KeepsSharp";
 import type { OnReady } from "@/scene/FirstPicture";
 import { LoadedScene } from "@/scene/LoadedScene";
 import { steadyFrames } from "@/scene/steadyFrames";
@@ -76,7 +77,7 @@ export const HangarView: FC = () => {
     <HangarBoundary>
       <HangarCanvas
         createRenderer={renderer}
-        pixelRatio={Math.min(devicePixelRatio, maximumPixelRatio)}
+        pixelRatio={firstRatioOf(maximumPixelRatio)}
         onCreated={prepare}
       >
         <LoadedScene onReady={showFirstPicture} />

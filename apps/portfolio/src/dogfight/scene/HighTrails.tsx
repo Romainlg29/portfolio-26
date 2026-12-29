@@ -11,6 +11,7 @@ import { useAirLight } from "./AirLight";
 import { amountsOf } from "./amounts";
 import { AT_ONCE } from "./frames";
 import { testDepth } from "./testDepth";
+import { hasExtra } from "./useExtras";
 
 const EXHAUSTS = ["FX_Exhaust_L", "FX_Exhaust_R"] as const;
 const SPAN_METERS = 13.6;
@@ -57,7 +58,11 @@ export const HighTrails: FC<HighTrailsProps> = ({
     if (!current) return;
 
     const { isSeen, position } = theatre.jetOf(who);
-    const isShown = isSeen && position.y > COLD_FROM_METERS && drawsSmoke();
+    const isShown =
+      isSeen &&
+      position.y > COLD_FROM_METERS &&
+      hasExtra("highTrails") &&
+      drawsSmoke();
 
     // While it is out of sight it does not fly on
     if (isShown && !current.mesh.visible) current.reset();
@@ -65,8 +70,6 @@ export const HighTrails: FC<HighTrailsProps> = ({
     testDepth(current.mesh);
     current.timeScale = theatre.pace;
   }, AT_ONCE);
-
-  if (!quality) return null;
 
   return (
     <Contrails

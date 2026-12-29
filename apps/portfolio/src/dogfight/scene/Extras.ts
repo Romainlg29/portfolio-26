@@ -14,18 +14,23 @@ const QUICK_FRAMES = 6;
 const LONGEST_MILLISECONDS = 50;
 /** Longer than this nothing was drawn: another tab, or a stop. */
 const PAUSE_MILLISECONDS = 250;
-/** Smooth rounds before each time they come: about 2 seconds, then a minute. */
+/** So much later than late, they all go at once. */
+const FAR_TOO_LATE = 1.5;
+/** Smooth rounds before each time that one comes: about 2 seconds, then a minute. */
 const PATIENCE = [2, 60] as const;
 
 /**
- * Whether there is room for what the picture can do without. It comes only once
- * the frames have kept up, and goes as soon as they do not, before the picture
- * gets any coarser. It comes back once at most, so nothing flickers.
+ * For how much of what the picture can do without there is room. One after the
+ * other comes, once the frames have kept up, and the last goes first as soon as
+ * they do not, before the picture gets any coarser. Each comes back once at most,
+ * so nothing flickers.
  */
 export class Extras {
-  protected _isOn = false;
-  /** How many times it has come */
-  protected _turns = 0;
+  protected readonly _first: number;
+  /** Of each, how many times it has come */
+  protected readonly _turns: number[];
+  protected _level: number;
+  protected _isSpared = false;
   protected _smoothRounds = 0;
   protected _frames = -FRAMES_TO_SETTLE;
   protected _milliseconds = 0;
@@ -33,19 +38,48 @@ export class Extras {
   /** Known for good once it was seen: a slow device gives long frames on any screen */
   protected _isQuickScreen = false;
 
-  get isOn(): boolean {
-    return this._isOn;
+  /**
+   * @param first How many there are before anything is known of the frames
+   * @param most How many there can be
+   */
+  constructor(first: number, most: number) {
+    this._first = first;
+    this._level = first;
+    this._turns = Array.from({ length: most }, (_turns, index) =>
+      Number(index < first),
+    );
+  }
+
+  /** How many there are now. */
+  get level(): number {
+    return this._level;
+  }
+
+  /** Whether no other one will come. */
+  get isSettled(): boolean {
+    return this._patience === undefined;
+  }
+
+  /** Has none of them be there, or all begin again as at first. */
+  spare(isSpared: boolean): void {
+    if (isSpared === this._isSpared) return;
+
+    this._isSpared = isSpared;
+    for (let index = 0; index < this._turns.length; index += 1) {
+      this._turns[index] = Number(index < this._first);
+    }
+    this._moveTo(isSpared ? 0 : this._first);
   }
 
   /**
    * Takes in how long a frame took.
    * @param milliseconds By the screen's own clock, in whole steps of which frames come
-   * @param isSharp Whether the picture is as fine as it can be
-   * @returns Whether it came or went
+   * @param isSharp Whether the picture is no coarser than it was at first
+   * @returns Whether one came or went
    * @hot
    */
   add(milliseconds: number, isSharp: boolean): boolean {
-    if (milliseconds > PAUSE_MILLISECONDS) return false;
+    if (this._isSpared || milliseconds > PAUSE_MILLISECONDS) return false;
 
     this._frames += 1;
     if (this._frames <= 0) return false;
@@ -59,38 +93,48 @@ export class Extras {
     const slow = this._isQuickScreen
       ? SLOW_MILLISECONDS
       : SLOW_SCREEN_MILLISECONDS;
-    const isLate = this._milliseconds / this._frames > slow;
+    const lateness = this._milliseconds / this._frames / slow;
 
     this._frames = 0;
     this._milliseconds = 0;
     this._quickFrames = 0;
+    if (lateness > 1 && this._level > 0) return this._drop(lateness);
 
-    return this._isOn ? this._keep(isLate) : this._wait(isLate || !isSharp);
+    return this._wait(lateness > 1 || !isSharp);
   }
 
-  protected _keep(isLate: boolean): boolean {
-    if (isLate) this._turn(false);
+  /** Smooth rounds before the next one comes, or undefined if none does. */
+  protected get _patience(): number | undefined {
+    const turns = this._turns[this._level];
 
-    return isLate;
+    return turns === undefined || this._isSpared ? undefined : PATIENCE[turns];
+  }
+
+  protected _drop(lateness: number): boolean {
+    this._moveTo(lateness > FAR_TOO_LATE ? 0 : this._level - 1);
+
+    return true;
   }
 
   protected _wait(isInNeed: boolean): boolean {
-    const patience = PATIENCE[this._turns];
+    const { _patience: patience } = this;
 
     if (patience === undefined) return false;
 
     this._smoothRounds = isInNeed ? 0 : this._smoothRounds + 1;
     if (this._smoothRounds < patience) return false;
 
-    this._turns += 1;
-    this._turn(true);
+    this._turns[this._level]! += 1;
+    this._moveTo(this._level + 1);
 
     return true;
   }
 
-  protected _turn(isOn: boolean): void {
-    this._isOn = isOn;
+  protected _moveTo(level: number): void {
+    this._level = level;
     this._smoothRounds = 0;
+    this._milliseconds = 0;
+    this._quickFrames = 0;
     this._frames = -FRAMES_TO_SETTLE;
   }
 }

@@ -869,8 +869,10 @@ README has the protocol.
   display take turns (`turns.ts`): one is drawn in one frame, and the other in the next. Both hang in the world, so no head
   that turns sees it.
 - `Savings` has a headset draw less, one thing after the other, and only once its
-  frames come late: coarser edges of the picture, a coarser picture of the clouds, simple smoke, no buildings, and
-  last of all a coarser land (`wornDetail`). If all of that is no help, the frames are late for something else, and all of it
+  frames come late: coarser edges of the picture, a coarser picture of the clouds, no buildings, a coarser land,
+  and only then simple smoke (`wornDetail`). After a smooth minute the last of them is tried without, and each time
+  after twice as long. There is no vapour of wings by aeronautic in VR, and nothing on the glass: both read how far
+  off the picture is, which a headset does not tell. If all of that is no help, the frames are late for something else, and all of it
   is given back. How far it came is counted with the frames (`saved`).
 - Where a device is too slow for clouds with a volume, earthkit gives that up and
   draws a flat layer. `CloudSky` then asks for fewer and thinner ones, which would
@@ -879,9 +881,12 @@ README has the protocol.
   run aft and dry (`Drops`). Only the graphics card knows where the clouds are, so
   `CloudProbe` has it work out a picture of 32 pixels five times a second: whether
   the eye is in one, and whether one hides the sun.
-- `Extras` says whether there is room for that: only on the high tier, not in VR,
-  once the frames have kept up for a while. It is the first thing to go when they
-  are late, before `PictureScale` draws coarser, and comes back once at most. Late is
+- Every device can have the same effects. The tier only says what it begins with
+  (`amounts.ts`), and its frames say what it has from then on. `Extras` counts how
+  many of `EXTRAS` there is room for: spray over the sea, trails high up, the vapour
+  of wings and what is seen on the glass. They come one by one once the frames have
+  kept up, go one by one when they are late, or all at once when they are far too
+  late, and each comes back once at most. `hasExtra` asks for one. Late is
   for the screen: one of 50 Hz has 20 ms a frame, and any quicker one is asked for 60
   frames a second. A screen is a quick one as soon as it showed short frames.
 - earthkit puts a tileset on the globe, and `Ground` puts it back about the middle
@@ -889,8 +894,18 @@ README has the protocol.
   picture of the one being drawn. The light and the shadows are the page's own, and
   are worked out as it loads (`shade.ts`).
 - `PictureScale` draws coarser while frames are late, down to 0.6 of the finest,
-  and tries a finer picture again later. Where that makes nothing faster it stays
-  sharp. The visor is a canvas of its own and is always sharp.
+  and tries a finer picture later: also one finer than the first, so a quick phone's
+  gets as sharp as a computer's. Where a coarser one makes nothing faster it stays
+  sharp. `Upkeep` says which comes first: what a phone gained in sharpness goes, then the
+  extras, and only then is the picture coarser than at first. The hangar has it too
+  (`KeepsSharp`), and only judges frames that follow each other, as it draws none
+  while nothing moves.
+- On a low battery that nothing charges (`quality/battery.ts`), there are no extras,
+  the picture is no finer than it need be, and a headset makes its first savings
+  anyway. Only Chrome and its kin tell a page of the battery. An iPhone in Low Power
+  Mode gives 30 frames a second, which are late, and so it draws little too.
+- Who asks their system for more contrast, or for less transparency, has nothing on
+  the canopy's glass (`isClearViewAsked`). The visor is a canvas of its own and is always sharp.
 - The menu's Pilots page shows the ten best, from the combat server's
   `/v1/leaderboard`.
 - `src/dogfight/stats` only listens to the fight, as `src/stats` does to the
@@ -898,8 +913,8 @@ README has the protocol.
 - Flares (`Flares`), the vapour of hard turns (`WingVapour`) all flames
   (`Reheat`, `MissileMotors`) and the smoke of missiles (`MissileTrails`) are aeronautic's, by the numbers of how each jet
   flies (`airspeed.ts`). They keep clocks of their own, which `Theatre.pace` slows
-  in a replay. The vapour is only particles on phones, for which the other is too
-  much, and over one's own wings from the seat, where it would fill the picture.
+  in a replay. The vapour is only particles in a headset, where `Extras` has no
+  room for the other, and over one's own wings from the seat, where it would fill the picture.
   So are the blasts (`Blasts`): that of a whole jet is as large as the jet, and its pieces come
   off the wings and the body.
 - The gun is aeronautic's too (`JetGun`): the flash, the smoke that stays in the air, and every

@@ -15,6 +15,7 @@ import { JetGun } from "./JetGun";
 import { loadJetShape } from "./jetShape";
 import { Particles } from "./Particles";
 import { Strikes } from "./Strikes";
+import { canHaveExtra, hasExtra } from "./useExtras";
 import { WreckFire } from "./WreckFire";
 
 const IN_FULL = ["own", "nearest"] as const satisfies readonly InFull[];
@@ -56,12 +57,11 @@ class Fires {
       own: new JetDamage(tier, shape),
       nearest: new JetDamage(tier, shape),
     };
-    this._effects = new Effects(
-      particles,
-      this._blasts,
-      this._strikes,
-      amountsOf(tier),
-    );
+    this._effects = new Effects(particles, this._blasts, this._strikes, {
+      smokeEveryMeters: amountsOf(tier).smokeEveryMeters,
+      hasWingVapour: () =>
+        canHaveExtra("wingVapour", amountsOf(tier)) && hasExtra("wingVapour"),
+    });
     this._wreckFire = new WreckFire(
       particles,
       this._blasts,
