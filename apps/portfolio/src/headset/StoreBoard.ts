@@ -7,7 +7,7 @@ import {
   type Raycaster,
   SRGBColorSpace,
 } from "three";
-import { ORDER, OVER_ALL } from "@/dogfight/vr/overlay";
+import { ORDER, OVER_ALL } from "./overlay";
 import { type HardpointId, hardpointOf, useLoadout } from "@/jet/hardpoints";
 import { type Anchor, useLabels } from "@/jet/hardpoints/useLabels";
 import { hangAt } from "@/jet/labelActions";

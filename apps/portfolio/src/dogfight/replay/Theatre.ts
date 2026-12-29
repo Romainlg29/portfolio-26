@@ -1,3 +1,4 @@
+import { type Paint, wornPaint } from "@/deck/useLook";
 import type { PerspectiveCamera, Vector3 } from "three";
 import { isCalm } from "@/scene/isCalm";
 import { isFilming } from "../clips/useClip";
@@ -6,13 +7,12 @@ import type { Dogfight } from "../combat/Dogfight";
 import { jetOf, type ShownFight, type ShownJet } from "../combat/ShownFight";
 import type { Falling } from "../combat/Falling";
 import { type Fallen, fallenOf, isKill } from "../combat/fallenOf";
-import { OTHERS, SEATS, seatOf, type Who } from "../combat/seats";
-import { useDogfight } from "../combat/useDogfight";
+import { OTHERS, placeOf, SEATS, seatOf, type Who } from "../combat/seats";
+import { paintAt, useDogfight } from "../combat/useDogfight";
 import { Wreckage } from "../combat/Wreckage";
 import { type GroundHeight, type Wreck, wreckOf } from "../combat/wreckOf";
 import type { FightEvent, Side, Sky } from "../net/messages";
 import { STEP_SECONDS } from "../flight/OwnJet";
-import { isInVr } from "../vr/useVr";
 import type { FlightReplay } from "./FlightReplay";
 import { Recording } from "./Recording";
 import { Replay } from "./Replay";
@@ -182,6 +182,20 @@ export class Theatre {
     return inFull === "own" ? "own" : this._nearest;
   }
 
+  /**
+   * How the jet in a seat is painted. An old flight does not say who flew against whom.
+   * @hot
+   */
+  paintOf(who: Who): Paint {
+    const { side, spectator } = this._combat;
+    const isWatched = useDogfight.getState().watching !== null;
+    const seat = this.isReplaying ? who : spectator.seatNow(who);
+
+    if (seat === "own" && (this._isFilm || !isWatched)) return wornPaint();
+
+    return this._isFilm ? "grey" : paintAt(placeOf(seat, side));
+  }
+
   /** @hot */
   jetOf(inFull: InFull): ShownJet {
     return jetOf(this.shown, this.seatOf(inFull));
@@ -283,9 +297,7 @@ export class Theatre {
       return seconds;
     }
     if (this._film.isOpen) {
-      // As the end of a fight, it is nothing to see from within a headset
-      if (isInVr()) this._film.close();
-      else return this._showFilm(camera, seconds);
+      return this._showFilm(camera, seconds);
     }
     if (stage === "debrief" && this._isDue(seconds)) {
       if (this._replaying !== this._replay) this._enter(camera);
@@ -449,8 +461,7 @@ export class Theatre {
   /** @hot */
   protected _isDue(seconds: number): boolean {
     this._untilReplay -= seconds;
-    // Seen from a camera that flies about, it would make a headset's wearer sick
-    if (isInVr() || useDogfight.getState().isEndSeen) return false;
+    if (useDogfight.getState().isEndSeen) return false;
     if (this._replaying === this._replay) return !this._replay.isOver;
 
     return this._untilReplay <= 0 && this._hasReplay();

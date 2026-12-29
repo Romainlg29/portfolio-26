@@ -23,10 +23,10 @@ const FRIEND_SHARE: f32 = 0.3;
 /// Among many, for bringing one down, and for being brought down.
 const KILL_WORTH: f32 = 0.3;
 const FALL_WORTH: f32 = 0.5;
-/// What each flare or bundle of chaff costs, and each missile until it hits, so that they
-/// are kept for when they can do something.
+/// What each flare or bundle of chaff costs, and each missile that hits nothing, so that
+/// they are kept for when they can do something.
 const DECOY_COST: f32 = 0.002;
-const MISSILE_COST: f32 = 0.05;
+const WASTED_MISSILE_COST: f32 = 0.03;
 /// For a missile that came and hit nothing, which tells of a dodge long before the end.
 const DODGE_WORTH: f32 = 0.1;
 /// For being behind the other one and near, which no win tells of until much later.
@@ -378,7 +378,7 @@ impl Room {
     }
 
     /// Pays for each missile of another one that is no more and did no harm, and takes for
-    /// each of one's own until it hits.
+    /// each of one's own that did none.
     fn note_missiles(&mut self) {
         for seat in &mut self.seats {
             let events = self.fight.take_events(seat.side);
@@ -386,12 +386,9 @@ impl Room {
 
             for event in &events {
                 match event {
-                    Event::Launched { by, missile, .. } if *by == seat.side => {
-                        seat.launched.push(*missile);
-                        reward -= MISSILE_COST;
-                    }
+                    Event::Launched { by, missile, .. } if *by == seat.side => seat.launched.push(*missile),
                     Event::MissileEnded { missile, has_hit } if seat.launched.contains(missile) => {
-                        reward += if *has_hit { MISSILE_COST } else { 0.0 };
+                        reward -= if *has_hit { 0.0 } else { WASTED_MISSILE_COST };
                     }
                     Event::MissileEnded { has_hit: false, .. } => reward += DODGE_WORTH,
                     _ => {}

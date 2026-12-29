@@ -1,15 +1,20 @@
 import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
 import type { Board } from "@/deck/board";
-import { useStep } from "@/deck/useStep";
+import { useDaily } from "@/deck/useDaily";
+import { useLook } from "@/deck/useLook";
+import { useRecords } from "@/deck/useRecords";
+import { goToStep, useStep } from "@/deck/useStep";
 import { useIsFullscreen } from "@/shell/fullscreen";
 import { useSound } from "@/sound/useSound";
 import type { Dogfight } from "../combat/Dogfight";
-import { useDogfight } from "../combat/useDogfight";
+import { flownDay, flownLesson, useDogfight } from "../combat/useDogfight";
 import { useEmbed } from "../embed/useEmbed";
 import { useHelmet } from "../hud/useHelmet";
 import { useControls } from "../input/useControls";
 import { useNotices } from "../notices/useNotices";
 import { useFlightReplay } from "../replay/useFlightReplay";
+import { useAids } from "../school/useAids";
+import { useSchool } from "../school/useSchool";
 import { useVr } from "../vr/useVr";
 import { boardContext, SIDEWAYS_QUERY, SMALL_QUERY } from "./boardContext";
 import { askLayout } from "./keyNames";
@@ -51,7 +56,14 @@ const useFirstPage = (): void => {
   const stage = useDogfight((state) => state.stage);
   const isPaused = useDogfight((state) => state.isPaused);
 
-  useEffect(() => openPage("fight"), [stage, isPaused]);
+  useEffect(() => {
+    const flown = useDogfight.getState();
+    const isBack = stage === "lobby";
+
+    openPage(isBack && flownDay(flown) !== null ? "daily" : "fight");
+    // Whoever comes from a lesson is still at school
+    if (isBack && flownLesson(flown) !== null) goToStep("school");
+  }, [stage, isPaused]);
 };
 
 /** Draws the component again when anything changes that the menu tells of. */
@@ -60,12 +72,17 @@ const useAllItTells = (): void => {
   useDogfight();
   useEmbed();
   useStep();
+  useRecords();
+  useDaily();
+  useLook();
+  useSchool();
   useControls();
   useFlightReplay(({ loading, failed }) => `${loading} ${failed}`);
   useNotices();
   useSound();
   useVr();
   useHelmet();
+  useAids();
   useIsFullscreen();
   useSyncExternalStore(followShape, readShape);
 };

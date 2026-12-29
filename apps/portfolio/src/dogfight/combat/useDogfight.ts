@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import type { Paint } from "@/deck/useLook";
+import type { LessonId } from "@/deck/lessons";
 import {
   type Battle,
   type Drill,
@@ -24,6 +26,10 @@ export type Stage = "lobby" | "fight" | "debrief";
 export type Wish =
   | { type: "train"; skill: Skill; battle?: Battle; sky?: Sky }
   | { type: "playground"; drill: Drill; sky?: Sky }
+  /** One of the school, each under a sky of its own. Shown, the instructor flies it */
+  | { type: "lesson"; lesson: LessonId; isShown?: boolean }
+  /** The challenge of a day, counted since 1970 */
+  | { type: "daily"; day: number }
   | { type: "queue"; battle?: Battle }
   | { type: "host"; battle?: Battle; sky?: Sky }
   | { type: "join"; code: string }
@@ -92,12 +98,41 @@ export const useDogfight = create<DogfightState>()(() => ({
   isEndSeen: false,
 }));
 
+/** The end was seen enough of: what is left is not shown. */
+export const skipEnd = (): void => useDogfight.setState({ isEndSeen: true });
+
 /** Whether what is flown, or was last, is the playground and not a fight. */
 export const isPlayground = ({
   mode,
   lastWish,
 }: Pick<DogfightState, "mode" | "lastWish">): boolean =>
   mode === "training" && lastWish?.type === "playground";
+
+/** The lesson that is flown, or was last, or null for anything else. */
+export const flownLesson = ({
+  mode,
+  lastWish,
+}: Pick<DogfightState, "mode" | "lastWish">): LessonId | null =>
+  mode === "training" && lastWish?.type === "lesson" ? lastWish.lesson : null;
+
+/** The day whose challenge is flown, or was last, or null for anything else. */
+export const flownDay = ({
+  mode,
+  lastWish,
+}: Pick<DogfightState, "mode" | "lastWish">): number | null =>
+  mode === "training" && lastWish?.type === "daily" ? lastWish.day : null;
+
+/** Whether there are goals to be flown, by a lesson or by the challenge of a day. */
+export const hasGoals = (
+  state: Pick<DogfightState, "mode" | "lastWish">,
+): boolean => flownLesson(state) !== null || flownDay(state) !== null;
+
+/** Whether a bot is fought, or was last, for nothing but the training. */
+export const isBotFight = ({
+  mode,
+  lastWish,
+}: Pick<DogfightState, "mode" | "lastWish">): boolean =>
+  mode === "training" && lastWish?.type === "train";
 
 /** The battle that was last asked for. */
 export const battleOf = ({
@@ -109,6 +144,17 @@ export const battleOf = ({
 export const callsignOf = (place: number): string | null =>
   useDogfight.getState().players.find(({ side }) => side === SIDES[place])
     ?.callsign ?? null;
+
+/** The paint of a jet that somebody else flies, by its place among all. */
+export const paintAt = (place: number): Paint => {
+  const { players, opponent } = useDogfight.getState();
+  const look =
+    players.length === 0
+      ? opponent?.look
+      : players.find(({ side }) => side === SIDES[place])?.look;
+
+  return look?.paint ?? "grey";
+};
 
 /** Whether there is a fight, and no menu over it. */
 export const isFlying = (

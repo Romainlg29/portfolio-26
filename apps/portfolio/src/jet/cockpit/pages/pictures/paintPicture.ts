@@ -3,8 +3,11 @@ import type { PictureName } from "@/deck/board";
 import type { Box } from "../../tile";
 import * as fights from "./fights";
 import * as jets from "./jet";
+import * as manoeuvres from "./manoeuvres";
 import * as lights from "./lights";
+import * as things from "./locker";
 import * as others from "./people";
+import * as lessons from "./school";
 import * as screens from "./screens";
 import * as settings from "./settings";
 import * as skies from "./skies";
@@ -23,6 +26,9 @@ export const PICTURES: Readonly<
   ...fights,
   ...jets,
   ...others,
+  ...lessons,
+  ...things,
+  ...manoeuvres,
   ...SIGNS,
   ...skies,
 };

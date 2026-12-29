@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { type FC, use, useCallback, useRef } from "react";
 import { Group, type Object3D, Vector3 } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
+import { coatOf } from "@/jet/Coat";
 import { SHUT, showParts } from "@/jet/visibleParts";
 import { ENGINES, wholenessOf } from "../combat/parts";
 import { OTHERS, type Other } from "../combat/seats";
@@ -72,6 +73,7 @@ const OneFarJet: FC<{ theatre: Theatre; who: Other }> = ({ theatre, who }) => {
     jet.visible = seen.isSeen && theatre.seatOf("nearest") !== who;
     if (jet.visible) {
       jet.follow(seen, shown.own.position, theatre.middle);
+      coatOf(jet).paint(theatre.paintOf(who));
     }
   }, AT_ONCE);
   useHeat(

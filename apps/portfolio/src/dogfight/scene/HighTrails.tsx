@@ -6,10 +6,11 @@ import { type FC, useEffect, useRef } from "react";
 import type { Object3D } from "three";
 import { useQuality } from "@/quality";
 import type { InFull, Theatre } from "../replay/Theatre";
-import { isInVr } from "../vr/useVr";
+import { drawsSmoke } from "../vr/wornDetail";
 import { useAirLight } from "./AirLight";
-import { amounts } from "./amounts";
+import { amountsOf } from "./amounts";
 import { AT_ONCE } from "./frames";
+import { testDepth } from "./testDepth";
 
 const EXHAUSTS = ["FX_Exhaust_L", "FX_Exhaust_R"] as const;
 const SPAN_METERS = 13.6;
@@ -35,7 +36,7 @@ export const HighTrails: FC<HighTrailsProps> = ({
 }) => {
   const { tier } = useQuality();
   const airLight = useAirLight();
-  const { contrails: quality } = amounts[tier];
+  const { contrails: quality } = amountsOf(tier);
   const trails = useRef<Trails>(null);
 
   // What was flown before a cut is another flight
@@ -56,11 +57,12 @@ export const HighTrails: FC<HighTrailsProps> = ({
     if (!current) return;
 
     const { isSeen, position } = theatre.jetOf(who);
-    const isShown = isSeen && position.y > COLD_FROM_METERS && !isInVr();
+    const isShown = isSeen && position.y > COLD_FROM_METERS && drawsSmoke();
 
     // While it is out of sight it does not fly on
     if (isShown && !current.mesh.visible) current.reset();
     current.mesh.visible = isShown;
+    testDepth(current.mesh);
     current.timeScale = theatre.pace;
   }, AT_ONCE);
 

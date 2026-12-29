@@ -1,3 +1,4 @@
+import type { Paint } from "@/deck/useLook";
 import type { FlownFlight } from "../flights/flight";
 import { scoreOf } from "../flights/scoreOf";
 import type { Rules } from "../flight/Rules";
@@ -27,6 +28,12 @@ const TARGETS: Readonly<Record<Drill, string>> = {
   free: "Nobody",
   drones: "Drone",
   bandit: "Bandit",
+  rival: "Instructor",
+  chaser: "Instructor",
+  heat: "Instructor",
+  far: "Instructor",
+  radar: "Instructor",
+  duel: "Instructor",
 };
 
 /** What was hardly flown is not worth keeping. */
@@ -63,7 +70,23 @@ const ACTS: Readonly<
   leave: (rules) => rules.leave(),
 };
 
-type Terms = { battle?: Battle | undefined; isPlayground?: boolean };
+const BEGINS: ReadonlySet<PilotMessage["type"]> = new Set([
+  "train",
+  "playground",
+  "daily",
+]);
+
+/** The best of the bots are painted as those who play the enemy. */
+const BOT_PAINTS: Readonly<Partial<Record<Skill, Paint>>> = {
+  ace: "aggressor",
+  ai: "aggressor",
+};
+
+type Terms = {
+  paint?: Paint | undefined;
+  battle?: Battle | undefined;
+  isPlayground?: boolean;
+};
 
 let fights = 0;
 
@@ -99,16 +122,22 @@ export class TrainingLine implements Line {
   send(message: PilotMessage): void {
     const { _rules: rules } = this;
 
-    if (message.type === "train" || message.type === "playground") {
+    if (BEGINS.has(message.type)) {
       // The rules have room for one: the next takes the place of its recording
       this.close();
     }
     if (message.type === "train") {
       rules.train(message);
-      this._begin(CALLSIGNS[message.skill], { battle: message.battle });
+      this._begin(CALLSIGNS[message.skill], {
+        battle: message.battle,
+        paint: BOT_PAINTS[message.skill],
+      });
     } else if (message.type === "playground") {
       rules.practise(message);
       this._begin(TARGETS[message.drill], { isPlayground: true });
+    } else if (message.type === "daily") {
+      rules.flyDaily(message.day);
+      this._begin("Daily challenge", { isPlayground: true });
     }
     if (!this._isOn) return;
 
@@ -134,7 +163,7 @@ export class TrainingLine implements Line {
 
   protected _begin(
     callsign: string,
-    { battle = "dogfight", isPlayground = false }: Terms,
+    { battle = "dogfight", paint = "grey", isPlayground = false }: Terms,
   ): void {
     fights += 1;
     // The server's fights count up from one: none of them is below it
@@ -150,7 +179,7 @@ export class TrainingLine implements Line {
       mode: "training",
       battle,
       side: OWN_SIDE,
-      opponent: { callsign, rating: null },
+      opponent: { callsign, rating: null, look: { paint, rank: "cadet" } },
       isResumed: false,
       isPlayground,
       stepsPerSecond: STEPS_PER_SECOND,

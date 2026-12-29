@@ -1,5 +1,6 @@
 import * as z from "zod/mini";
 import { FULL_FUEL_KILOGRAMS } from "@/jet/fuel";
+import { look } from "./look";
 import { FIRES, LEAKS, NO_DAMAGE, SYSTEMS, WHOLE } from "../combat/parts";
 
 /** What the combat server and a page say to each other: `crates/README.md`. */
@@ -356,6 +357,8 @@ const player = z.object({
   team: side,
   isBot: z.boolean(),
   callsign: z.string(),
+  /** None for a bot, or from an older server */
+  look: z.nullish(look),
 });
 
 /** Among many: how one jet did, the best first. */
@@ -426,6 +429,7 @@ const message = z.discriminatedUnion("type", [
     opponent: z.object({
       callsign: z.string(),
       rating: z.nullable(z.number()),
+      look: z.nullish(look),
     }),
     isResumed: z.boolean(),
     /** The code of a fight that is only watched, by whoever flies none of its jets */
@@ -498,8 +502,22 @@ export type SeenJet = z.infer<typeof seenJet>;
 export type OtherJet = z.infer<typeof otherJet>;
 export type MissileKind = z.infer<typeof missileKind>;
 export type Skill = "rookie" | "veteran" | "ace" | "ai";
-/** What there is to do in the playground: nothing but flying, or a target. */
-export type Drill = "free" | "drones" | "bandit";
+/**
+ * What there is to do on a range. The playground has the first three: nothing but flying,
+ * or a target. The others are for the lessons, with somebody who comes head-on and turns,
+ * is on the pilot's tail, launches from there, comes from far off, launches from there, or
+ * fights by the gun alone.
+ */
+export type Drill =
+  | "free"
+  | "drones"
+  | "bandit"
+  | "rival"
+  | "chaser"
+  | "heat"
+  | "far"
+  | "radar"
+  | "duel";
 
 export type { Loadout, PilotMessage, RoomTerms } from "./pilotMessages";
 

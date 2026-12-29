@@ -3,6 +3,7 @@ import { showOnlyReflected } from "@/hangar";
 import { useQuality } from "@/quality";
 import { JetBody } from "./JetBody";
 import { loadJet } from "./jetModels";
+import { usePaint } from "./usePaint";
 
 /** The jet in the floor: a lighter one, its parts moving with the other's. */
 export const ReflectedJet: FC = () => {
@@ -15,6 +16,8 @@ export const ReflectedJet: FC = () => {
 
     return { ...jet, scene };
   }, [jet]);
+
+  usePaint(model.scene);
 
   return <JetBody model={model} />;
 };

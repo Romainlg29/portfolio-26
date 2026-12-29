@@ -9,6 +9,7 @@ pub mod airframe;
 pub mod arms;
 pub mod battle;
 pub mod bot;
+pub mod daily;
 pub mod drone;
 pub mod fight;
 pub mod ground;

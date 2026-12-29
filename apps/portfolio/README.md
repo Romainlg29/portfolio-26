@@ -375,11 +375,13 @@ reader.
 
 In a headset's own browser (`isHeadset`) the page has "Enter VR" beside its other
 buttons. It puts the visitor in the hangar, at the station they were reading. No
-other browser fetches `HangarVisit`, which leads the rest of `src/headset`.
+other browser fetches `HangarVisit`, which leads the rest of `src/headset`. How a headset is
+taken on and off again is `WornSession`, for the hangar and the fight alike: each is a
+`WornPlace`, which `useWornSession` fetches.
 
 | To                                     | Controllers                                                  |
 | -------------------------------------- | ------------------------------------------------------------ |
-| Press a thing, a link or a switch      | Point either one at it, pull its trigger                     |
+| Press a thing, a link or a switch      | Touch it, or point at it and pull the trigger                |
 | Pull a slider, a handle                | The same, with the trigger held                              |
 | Go back, and from the desk to the page | B or Y, or the plate at the lower left                       |
 | Change what a hardpoint carries        | Its diamond on the jet, then the board                       |
@@ -404,8 +406,8 @@ other browser fetches `HangarVisit`, which leads the rest of `src/headset`.
 - The seat is where a fight has it, and is moved by its wearer (`seatPlace`): by the
   plates here, and by the menu's set-up in a fight. It is kept between visits.
 - `Strides` has them walk about: a ring where a hand points, and then a blink. The
-  grips have the parked jet's stick and throttle as in a fight (`SeatGrips`, and
-  `leanOf` for both), wherever the hands are.
+  grips have the parked jet's stick and throttle as in a fight (`SeatGrips` for both,
+  and `ParkedLevers`), wherever the hands are.
 - The hardpoints' markers are elements of the page, which a headset does not show.
   `HardpointAnchors` gives `useLabels` where they are, `StoreMarks` draws them in the
   scene, all at once, and `StoreBoard` is the choice of what to hang (`storeCells`
@@ -621,6 +623,7 @@ README has the protocol.
 | `clouds`  | earthkit's clouds, drawn without an earthkit globe                          |
 | `glass`   | The sun's glare and a cloud's drops on the canopy                           |
 | `hud`     | The helmet's display, its cautions, and what the load does to the eyes      |
+| `school`  | The lessons: their goals, what judges them, their points and stars          |
 | `sound`   | The engines, the air, the gun and the tones                                 |
 | `board`   | The menu, as the cockpit's wide screen shows it                             |
 | `haptics` | What a phone's vibration tells the hand, and when                           |
@@ -698,7 +701,7 @@ README has the protocol.
   For one who came to watch another jet has that seat, so the two change places. `WatchBar`
   goes on to the next jet, or the next camera (`SpectatorCamera`, with those of the replay),
   and so do the missile key and the key that looks at the foe. Nobody sits in it, so there is no cockpit and no
-  sound of one. A headset goes back to the menu at once, as such a camera makes one sick.
+  sound of one. In a headset it is seen on a screen (`Cinema`).
 - A fight among many is not shown again at its end by itself: the debrief and the list of
   flights have it whole.
 - A jet seen from outside is the same model as the pilot's own, as fine as the
@@ -723,8 +726,7 @@ README has the protocol.
 - `Buildings` stands Corsica's houses on it, a file and a draw for each 3.2 km of land, within `buildingMeters`
   (`amounts.ts`) of the camera. One house (`buildingShape.ts`) is drawn as often as a file says, and the vertices give it
   its place, its size, its roof and its light, so a pixel only costs the air before it. Far off they sink into the
-  ground, for none to pop up. They are only seen: nothing flies into them. Without a file the land is as it was. A headset has none until its frames were measured
-  over a town: there `?buildings` at the end of the address shows them (`drawsBuildings`). A house without a
+  ground, for none to pop up. They are only seen: nothing flies into them. Without a file the land is as it was. A house without a
   size is in the scene from the start, for `FlightReady` to make their shader.
 - The sea's waves and its water's colour are [earthkit's](https://github.com/romainlg29/earthkit)
   `WaveSurface`, under this page's own sky (`Sea`). `SeaFrame` stands in for the
@@ -736,8 +738,15 @@ README has the protocol.
   `CloudView` takes the drawing of the frame: all that is solid first, then the
   clouds over it, then what is seen through, so that flames and smoke are not
   lost in a cloud behind them. The cockpit has no cloud over it, and what is near
-  it only some. A headset cannot be drawn so, and has the simple clouds of
-  `scene/Clouds.ts`.
+  it only some.
+- A headset draws two pictures at once, and has no time for the clouds twice.
+  `WornClouds` has the same ones drawn once, from between the eyes, and each eye
+  looks them up by the way it looks. They are far enough for both to see the same.
+  earthkit also tells how far off each cloud is, so a nearer mountain hides it.
+- `Savings` has a headset draw less, one thing after the other, and only once its
+  frames come late: coarser edges of the picture, a coarser picture of the clouds, a
+  coarser land (`wornDetail`). Smoke in puffs and the buildings go near the end, and last of all the
+  clouds become the simple ones of `scene/Clouds.ts`.
 - Where a device is too slow for clouds with a volume, earthkit gives that up and
   draws a flat layer. `CloudSky` then asks for fewer and thinner ones, which would
   otherwise be a white sheet over the land.
@@ -766,7 +775,7 @@ README has the protocol.
   flies (`airspeed.ts`). They keep clocks of their own, which `Theatre.pace` slows
   in a replay. The vapour is only particles on phones, for which the other is too
   much, and over one's own wings from the seat, where it would fill the picture.
-  So are the blasts (`Blasts`), but in a headset, which has particles for them.
+  So are the blasts (`Blasts`).
   Guns and sparks are `Particles`.
 - Flames and wing vapour are worked out along each look through them, and a replay is right
   behind a jet. Within 250 m `NearVolumes` draws those of both jets at half the picture's
@@ -775,11 +784,12 @@ README has the protocol.
 - A missile's smoke is laid along its way for as long as `isBurning` says, and as
   much of it as its motor burns just then (`motorBurn.ts`, the numbers of
   `crates/combat/src/missile.rs`). It stays in the air, so `MissileTrails` is what goes
-  by the jet. In a headset it is particles: `fitHeadset` leaves the
-  puffs no depth to read, by which they would show through what is before them.
+  by the jet. In a headset the puffs have no depth of the picture to read
+  (`fitHeadset`), and are hidden by the depth test itself (`testDepth`). One that is late with
+  its frames has particles for smoke and blasts (`drawsSmoke`).
 - The smoke of flares is the same puffs (`FlareSmoke`), fed with what a flare burns.
   The smoke that `Countermeasures` itself draws is one smooth ribbon a flare, and is
-  only for a headset. Where the flares are is read from its `_burning`, which it does
+  only for a headset that has no time for the puffs. Where the flares are is read from its `_burning`, which it does
   not promise to keep: look there first when a newer one is taken.
 - The fire of flares is `FlareFlames`, in place of `Countermeasures.trail`, a flat strip some forty
   metres long with a blunt end. It reads `_burning` too, right before it is drawn, when
@@ -911,6 +921,35 @@ README has the protocol.
   material that shines by itself in the cockpit has to do the same.
 - Training is a whole fight in the page (`TrainingLine`): no server is needed. The playground
   is flown the same way, with a target that never shoots, or none (`crates/README.md`).
+- The school teaches by flights in the page. `deck/lessons.ts` has what the menu says of
+  each lesson, `school/lessons` how it is flown: goals, each of a few moves with
+  a judge (`judges.ts`) or a course of rings (`GateCourse`). `LessonRun` follows it and
+  `paintLesson` shows it on the helmet's display, so a lesson is the same on a desk, a
+  phone and in a headset. Sentences name a control as `{pull}`, and `controlNames.ts`
+  puts in what it is on. A goal's points go by its time against `parSeconds`. The best of each
+  lesson is kept in `dogfight-school` (`deck/useRecords.ts`), and a passed checkride opens
+  the next chapter. `test/flySchool.ts` flies lessons with the real rules: a new one
+  needs an instructor in `school/instructor` that passes it. The same one flies it for a
+  visitor who asks to be shown, as `PilotInput.copilot`, until they move the stick.
+- The daily challenge is flown as a lesson is, by a `LessonRun` with a `day`. What it is comes
+  from the rules (`daily.rs` in `crates/combat`), and `school/daily.ts` makes goals of it: a
+  leg of four rings each, which stay where they are, or a drone each. The best of the day and
+  the streak are in `dogfight-daily` (`deck/useDaily.ts`), and the server times it anew.
+- A rank dresses its pilot: `deck/useLook.ts` keeps the paint and the visor in
+  `dogfight-look`, and `deck/lockerSteps.ts` are the pages of the locker. A look that is not
+  earned is not worn. `jet/Coat.ts` paints a jet by multiples of its grey, so light and wear
+  stay as they were. The page tells the server its paint and rank (`dress`), which tells the
+  opponent: they are for show, so the server takes a pilot's word for them.
+- In a fight against a bot a `Coach` (`school/coach`) says which move would do now. `Duel`
+  reads how the two jets fly round each other from what the pilot's own sensors see, and
+  `tips.ts` lists when each tip fits, the gravest first. `paintCoach` shows it for a few
+  seconds. Whether it speaks is in `dogfight-aids`, set in the menu over the fight.
+- A `Ghost` flies along in a lesson: the visitor's own best, kept in `dogfight-ghost-…`, or the
+  instructor's, from `instructorTracks.json`. Each goal is a race from where it is
+  begun, so a track is kept as seen from its start. After a change to a lesson or to how a
+  jet flies, `pnpm ghosts` flies the instructor's anew.
+- Who flies against the visitor in a lesson is a drill of the range
+  (`crates/README.md`), and what the instructors fire there does no harm.
 - `Notices` subscribes the browser, which keeps it, and tells the server at each
   visit. `public/dogfight-notices.js` is the worker that shows a notice. An
   iPhone allows them only from its Home Screen, hence `dogfight.webmanifest`.
@@ -1039,44 +1078,53 @@ down far enough to look at every control: `seatReach.test.ts` does so, on the mo
 In the headset's own browser (`isHeadset`) the menu has "Fly
 in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 
-| To                              | Controllers                                              |
-| ------------------------------- | -------------------------------------------------------- |
-| Pitch and roll                  | Right stick, or squeeze the right grip and lean the hand |
-| Throttle, brake when idle       | Left stick, or squeeze the left grip and push the hand   |
-| Both of these at once           | A gripped hand's thumb still moves its stick or throttle |
-| Rudder                          | Left stick, sideways                                     |
-| Gun                             | Right trigger                                            |
-| Launch                          | A                                                        |
-| Watch your missile              | A, held on; touch its picture to put it away             |
-| Other missile                   | B                                                        |
-| Flares, and chaff               | X; held, chaff too                                       |
-| See through the jet             | B, held                                                  |
-| Night view, then thermal        | Right stick pressed, held                                |
-| Helmet marks                    | Left stick pressed, held                                 |
-| Radar on or silent              | Y, held                                                  |
-| Angle limiter off and on        | Left stick pressed                                       |
-| Sit straight before the display | Right stick pressed                                      |
-| Menu                            | Y, then either hand points and its trigger presses       |
-| The cockpit's switches, screens | Bring a controller to one, and pull its trigger          |
+| To                              | Controllers                                             |
+| ------------------------------- | ------------------------------------------------------- |
+| Hold the stick, and fly by it   | Squeeze the right grip; lean the hand, or move it       |
+| Hold the throttle               | Squeeze the left grip, and push the hand                |
+| Fly by thumb, gripped or not    | Right stick; left stick for throttle, and rudder aside  |
+| Fire what is chosen             | Right grip and trigger                                  |
+| Choose gun, radar or heat       | Right grip and A                                        |
+| Watch your missile              | The same, held; touch its picture to put it away        |
+| Lock what you look at, or drop  | Right grip and B                                        |
+| Next target                     | The same, held                                          |
+| Flares, and chaff               | Left grip and trigger; held, chaff too                  |
+| Air brake, and angle limiter    | Left grip and X; held, the limiter                      |
+| Radar, and see through the jet  | Left grip and Y; held, the view                         |
+| Night view, then thermal        | Right stick pressed, held                               |
+| Helmet marks                    | Left stick pressed, held                                |
+| Sit straight before the display | Either stick pressed                                    |
+| Menu                            | B or Y of a hand that grips nothing                     |
+| The cockpit's switches, screens | Touch them with a finger, or point and pull the trigger |
+| A knob, the handle of the seat  | The trigger held; turn the hand, or pull it up          |
 
+- As on a real stick and throttle, what fights is only there for a hand that holds
+  them. There is one trigger, so `PilotInput.trigger` says what it lets go, and the
+  display marks it. Without a headset each has a key of its own, and it is null.
 - A button that does a second thing when held does its first as it is let go of,
-  but X and A, whose flares and missile cannot wait. The left trigger locks by
-  the helmet, or drops the lock, when its hand is on nothing of the cockpit.
-- A guard, what it covers and the handle of the seat answer only to the left
-  trigger held on them: a shot by the gun's hand can neither eject nor safe the
-  master arm.
-- The rest of the flat page's commands are the cockpit's: the screens' tabs and
-  the radar's range by their tiles, the small screen's pages, the air brake, the
-  master arm and the handle of the seat (pulled twice) by their switches. A hand
-  reaches `Pointers`' ray a quarter of a metre past its controller, and not while
-  it squeezes its grip. A trigger that pressed something fires no shot.
+  but the flares, which cannot wait. A button that was down before the grip was
+  squeezed does nothing: a trigger that pressed a switch fires no shot.
+- The wearer sees gloves (`Glove`, one draw each). One that points has its first
+  finger out, and its end is what touches (`Fingertip`). One that grips sits on the
+  lever itself, at the model's `VR_Grip_*` nodes, wherever the hand really is. While
+  it is looked at, a card over it says what its buttons do (`FIGHT_HINTS`).
+- The hands are the hangar's (`HandPair`, `CockpitHand`, `SeatGrips`), and press what
+  a mouse presses (`cockpitInReach`). Only what a fight's buttons do is here
+  (`VrHands`). What the grips read is turned into the seat first: centred anew, the
+  wearer may face another way than their room does.
 - Three are left out. The head looks round by itself, so there is no key to look
   aside or behind, and none to turn it to the other jet, which would make its
   wearer sick. Nor do the eyes zoom in.
 
+- What the page shows from outside the jet, a headset shows on a large screen in the dark
+  (`Cinema`): replays, past flights and fights that are only watched. A camera that flies
+  about would make the wearer sick. `useVr` holds it, `World` films by its camera in place of
+  the eyes', and `CinemaDesk` has the keys that the page has under its picture. The right
+  thumb turns the camera, the left one goes on, back, nearer and farther; A or X waits, and B
+  or Y shuts it. Clips are still cut and shared on the page alone.
 - A headset draws by WebGL (`drawsByWebGL`) and in the low tier: its browser has
   had WebXR for WebGL for years, and for WebGPU only just.
-- `VrFlight` opens and ends the session. While it is on, the headset's own frames
+- `WornSession` opens and ends the session. While it is on, the headset's own frames
   drive the scene, and React Three Fiber's loop stands still.
 - The headset stops the window's own frames meanwhile, and shows black until it is
   given a picture. Three waits for its shaders by those frames, and the land for
@@ -1084,7 +1132,7 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
   desktop browser stops nothing, and does not show what waits for ever.
 - `VrCockpit` puts the visitor's head where the pilot's is, whatever the height of
   their chair. The head is only ever moved by the visitor: no shaking, no sinking
-  under load, no look at the other jet, and no replay from outside. In rough air only the
+  under load and no look at the other jet. In rough air only the
   jet itself moves, by 1 to 2 degrees a second in a storm. The sky takes 1.8 seconds
   or more to come through the visor, and never dazzles.
 - The scene keeps its depth reversed, and a headset hands out projections that do
@@ -1106,7 +1154,7 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
   does. For the thermal view what draws the world turns grey by itself (`asWorn`).
 - The menu is on the wide screen in a headset too, written larger (`WORN_ROOM`), with
   the controllers' buttons in place of the keyboard's and without what needs the page.
-  `Pointers` presses its keys from any distance, and the visor is hidden meanwhile.
+  A hand presses its keys from any distance, and the visor is hidden meanwhile.
 - An effect that is laid out on the picture itself, and not in the world, has no
   eye to be laid out for: three then stops with an error. The glare of the flares
   is one, and is left out.
@@ -1115,7 +1163,7 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
   once with "as far as can be", anew when its size changes: what WebGL leaves in a
   new one can also read as "right before the eye", which hides the effect
   everywhere. Such an effect then draws over the cockpit, unless something else
-  hides it. For flames `testFlames` turns the depth test on. On the headset's flat
+  hides it. For flames `testDepth` turns the depth test on. On the headset's flat
   page, blasts and smoke are given the depth that `CloudView` keeps (`solidScene`),
   and the glare is left out. A new effect needs one of these.
 

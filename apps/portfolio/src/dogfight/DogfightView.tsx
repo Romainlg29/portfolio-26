@@ -18,17 +18,19 @@ import { Rests } from "./embed/Rests";
 import { useEmbed } from "./embed/useEmbed";
 import { useHangarLink } from "./embed/useHangarLink";
 import { PictureBoundary } from "./PictureBoundary";
+import { useVisor } from "./hud/useVisor";
 import { HeadUpDisplay } from "./hud/HeadUpDisplay";
 import { Menu } from "./menu/Menu";
 import { MouseHint } from "./menu/MouseHint";
 import { TouchControls } from "./menu/TouchControls";
 import { useHeadLook } from "./menu/useHeadLook";
-import { amounts } from "./scene/amounts";
+import { amountsOf } from "./scene/amounts";
 import { createDogfightRenderer } from "./scene/createDogfightRenderer";
 import { Theatre } from "./replay/Theatre";
 import { ClipCapture } from "./scene/ClipCapture";
 import { FarJets } from "./scene/FarJets";
 import { FlightPaths } from "./scene/FlightPaths";
+import { GhostJet } from "./scene/GhostJet";
 import { HeatGlints } from "./scene/HeatGlints";
 import { KeepsUp } from "./scene/KeepsUp";
 import { LooseParts } from "./scene/LooseParts";
@@ -92,6 +94,8 @@ const Jets: FC<{
   theatre: Theatre;
   display: HeadUpDisplay;
 }> = ({ dogfight, theatre, display }) => {
+  useVisor();
+
   const { finestJetLevel } = useQuality();
   const isFightOfMany = useDogfight(({ players }) => players.length > 2);
   const isFilmOfMany = useFlightReplay(
@@ -111,6 +115,9 @@ const Jets: FC<{
           <FarJets theatre={theatre} />
         </Suspense>
       )}
+      <Suspense fallback={null}>
+        <GhostJet dogfight={dogfight} theatre={theatre} />
+      </Suspense>
     </>
   );
 };
@@ -144,7 +151,7 @@ const Pilot: FC = () => {
   useCockpitSound(dogfight);
 
   const display = useInstance(
-    () => new HeadUpDisplay(dogfight.combat, dogfight.boot),
+    () => new HeadUpDisplay(dogfight.combat, dogfight.boot, dogfight.school),
     [dogfight],
   );
   const theatre = useInstance(() => new Theatre(dogfight), [dogfight]);
@@ -158,7 +165,7 @@ const Pilot: FC = () => {
   );
   const [isReady, setIsReady] = useState(false);
   const showPicture = useCallback(() => setIsReady(true), []);
-  const finest = Math.min(devicePixelRatio, amounts[tier].maximumPixelRatio);
+  const finest = Math.min(devicePixelRatio, amountsOf(tier).maximumPixelRatio);
   const look = useHeadLook(dogfight);
 
   useStageMark();

@@ -1353,6 +1353,7 @@ dependencies = [
  "base64 0.22.1",
  "combat",
  "futures-util",
+ "glam",
  "rand 0.10.5",
  "reqwest",
  "rusqlite",

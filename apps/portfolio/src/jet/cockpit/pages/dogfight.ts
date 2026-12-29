@@ -82,7 +82,10 @@ const firstBoard = (): Board => {
   return {
     ...EMPTY,
     ...page,
-    lines: deck.missed === null ? [] : ["One moment: that is being fetched."],
+    lines:
+      deck.missed === null
+        ? (page.lines ?? [])
+        : ["One moment: that is being fetched."],
     tabs: tabsOn(step),
     groups: [{ columns: keys.length, keys }],
   };

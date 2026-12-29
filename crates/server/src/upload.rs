@@ -45,9 +45,25 @@ pub async fn upload(
     Query(against): Query<Against>,
     request: Request,
 ) -> Result<Response, Response> {
+    let opponent = read_callsign(&against.opponent);
+    let kept = take_in(&lobby, request, move |records, pilot, bytes| keep(records, pilot, opponent, bytes));
+
+    match kept.await? {
+        Ok(Some(id)) => Ok((StatusCode::CREATED, Json(Kept { id })).into_response()),
+        Ok(None) => Err(StatusCode::BAD_REQUEST.into_response()),
+        Err(error) => Err(error.into_response()),
+    }
+}
+
+/// Receives what a pilot sends in, and hands it to `read` on a thread that may take its
+/// time. One is read after the other.
+pub async fn take_in<T: Send + 'static>(
+    lobby: &Lobby,
+    request: Request,
+    read: impl FnOnce(&Records, Pilot, &[u8]) -> T + Send + 'static,
+) -> Result<T, Response> {
     lobby.guard().admit_upload(request.headers()).map_err(IntoResponse::into_response)?;
     let pilot = recognize(lobby.records(), request.headers()).await?;
-    let opponent = read_callsign(&against.opponent);
 
     let receive = async {
         let place = RECEIVING.acquire().await;
@@ -60,24 +76,19 @@ pub async fn upload(
 
     let turn = READING.acquire().await;
     let records = lobby.records().clone();
-    let kept = tokio::task::spawn_blocking(move || {
+    let answer = tokio::task::spawn_blocking(move || {
         // Until it is done, also when the page has hung up meanwhile
         let _held = (place, turn);
 
-        keep(&records, pilot, opponent, &bytes)
+        read(&records, pilot, &bytes)
     })
     .await;
 
-    match kept {
-        Ok(Ok(Some(id))) => Ok((StatusCode::CREATED, Json(Kept { id })).into_response()),
-        Ok(Ok(None)) => Err(StatusCode::BAD_REQUEST.into_response()),
-        Ok(Err(error)) => Err(error.into_response()),
-        Err(error) => {
-            tracing::error!(%error, "could not read a flight that was sent in");
+    answer.map_err(|error| {
+        tracing::error!(%error, "could not read a flight that was sent in");
 
-            Err(StatusCode::BAD_REQUEST.into_response())
-        }
-    }
+        StatusCode::BAD_REQUEST.into_response()
+    })
 }
 
 async fn recognize(records: &Records, headers: &HeaderMap) -> Result<Pilot, Response> {

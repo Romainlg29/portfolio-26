@@ -10,18 +10,20 @@ import type { Pass } from "@/scene/rehearse";
 import { isCalm } from "@/scene/isCalm";
 import type { WornHead } from "../combat/HeadLook";
 import type { Dogfight } from "../combat/Dogfight";
-import { isFlying, useDogfight } from "../combat/useDogfight";
+import { useDogfight } from "../combat/useDogfight";
 import type { HeadUpDisplay } from "../hud/HeadUpDisplay";
 import { seatOffset } from "@/headset/seatPlace";
+import { FIGHT_HINTS } from "@/deck/controllers";
+import { cockpitInReach, leaveSeat } from "@/headset/cockpitInReach";
+import { HandPair, type OtherUse } from "@/headset/HandPair";
 import { hasBoard } from "@/jet/cockpit/boardOnScreen";
 import { Blackout } from "./Blackout";
 import { useHelmet } from "../hud/useHelmet";
-import type { SeatHand } from "../seat/SeatHand";
-import { markReversed, reverseDepth, seeAll } from "./eyes";
+import { markReversed, reverseDepth, seeAll } from "@/headset/eyes";
+import { Cinema } from "./Cinema";
 import { FrameRate } from "./FrameRate";
 import { NightSight } from "./NightSight";
 import { MissilePicture } from "./MissilePicture";
-import { Pointers } from "./Pointers";
 import { VrHands } from "./VrHands";
 import { useVr } from "./useVr";
 import { VrVisor } from "./VrVisor";
@@ -56,12 +58,15 @@ export class VrCockpit extends Group implements WornHead {
   protected readonly _visor = new VrVisor();
   protected readonly _blackout = new Blackout();
   protected readonly _night = new NightSight();
-  protected readonly _pilotHand: SeatHand;
   protected readonly _picture: MissilePicture;
-  protected readonly _pointers: Pointers;
+  protected readonly _cinema: Cinema;
+  /** What the seat is in, while the world is seen from it */
+  protected readonly _world: Object3D;
+  protected readonly _pair: HandPair;
   protected readonly _hands: VrHands;
   protected readonly _letGo: () => void;
   protected _isCentred = false;
+  protected _last = 0;
   /** Whose own command to look ahead is heard */
   protected _heard: XRReferenceSpace | null = null;
 
@@ -76,14 +81,12 @@ export class VrCockpit extends Group implements WornHead {
     this._camera = camera;
     this._dogfight = dogfight;
     this._display = display;
-    this._pilotHand = dogfight.hand;
     this._hands = new VrHands({
-      session,
       combat,
       onCenter: () => this.center(),
       onMenu: () => this._switchMenu(),
+      onPlay: () => this._cinema.desk.togglePlay(),
       onShowMissile: () => combat.missileWatch.follow(),
-      onTouch: (side, isSure) => this._pointers.press(side, isSure),
     });
     this._letGo = combat.input.add(this._hands);
     this._picture = new MissilePicture({
@@ -93,8 +96,20 @@ export class VrCockpit extends Group implements WornHead {
       camera,
       isCalm: isCalm(),
     });
-    this._pointers = new Pointers(session, this._picture);
-    this._room.add(this._pointers);
+    this._world = scene;
+    this._cinema = new Cinema({
+      dogfight,
+      camera,
+      onShow: (isOn) => this._changePlace(isOn),
+      onLook: (eyes) => this._lookFrom(eyes),
+    });
+    this._pair = new HandPair({
+      session,
+      panels: [this._picture, this._cinema.desk],
+    });
+    this._pair.left.hint(FIGHT_HINTS.left);
+    this._pair.right.hint(FIGHT_HINTS.right);
+    this._room.add(this._pair);
     this.add(
       this._room,
       this._night,
@@ -103,7 +118,11 @@ export class VrCockpit extends Group implements WornHead {
       this._blackout,
     );
     combat.head.worn = this;
-    useVr.setState({ center: this._center, leave: this._leave });
+    useVr.setState({
+      center: this._center,
+      leave: this._leave,
+      cinema: this._cinema,
+    });
     display.wear(this._visor.face);
   }
 
@@ -131,11 +150,15 @@ export class VrCockpit extends Group implements WornHead {
       for (const eye of xr.getCamera().cameras) reverseDepth(eye, near, far);
       markReversed(xr.getCamera());
     }
-    this._pointers.track(frame, space);
-    const isMenu = hasBoard();
+    // The cockpit still is where it was last drawn, and so are the hands in it
+    this._pair.track(frame, space!, this._room.quaternion);
+    this._hands.track(this._pair, time);
+    const seconds = (time - this._last) / 1000;
 
-    this._pointers.reach(isMenu || isFlying() ? this._pilotHand : null, isMenu);
-    this._hands.track(frame, space, time);
+    if (this._cinema.isOn) this._cinema.desk.steer(this._pair, seconds);
+    this._pair.act(this._otherUse, seconds);
+    this._pair.faceTo(this._camera);
+    this._last = time;
   }
 
   /** The headset's own button to look ahead moves the room under the seat. */
@@ -166,24 +189,42 @@ export class VrCockpit extends Group implements WornHead {
     seat: Vector3,
     jetAttitude: Quaternion,
   ): void {
-    const { xr } = this._renderer;
-
     // All that is hung round the wearer goes with them
     this.position
       .copy(seat)
       .add(seatOffset(offset).applyQuaternion(jetAttitude));
     this.quaternion.copy(jetAttitude);
-    if (camera.parent !== this._room) this._room.add(camera);
-    this.updateMatrixWorld();
-    xr.updateCamera(camera);
+    this._lookFrom(camera);
     this.attitude.copy(this._room.quaternion).multiply(camera.quaternion);
-    seeAll(camera, xr.getCamera().cameras);
 
     this._visor.follow(camera, this);
     this._blackout.follow(camera, this, this._display.loss);
     this._night.follow(camera, this, useHelmet.getState().isNightView);
     this._visor.visible = !hasBoard();
     this._tellRate();
+  }
+
+  /** Has the wearer's own camera be where their eyes are. @hot */
+  protected _lookFrom(camera: PerspectiveCamera): void {
+    const { xr } = this._renderer;
+
+    if (camera.parent !== this._room) this._room.add(camera);
+    this.updateMatrixWorld();
+    xr.updateCamera(camera);
+    seeAll(camera, xr.getCamera().cameras);
+  }
+
+  /** Takes the wearer to the screen, or back into the jet. */
+  protected _changePlace(isAtScreen: boolean): void {
+    (isAtScreen ? this._cinema.room : this._world).add(this);
+    leaveSeat(isAtScreen);
+    for (const part of [this._visor, this._blackout, this._night]) {
+      part.visible = false;
+    }
+    if (!isAtScreen) return;
+
+    this.position.set(0, 0, 0);
+    this.quaternion.identity();
   }
 
   override dispose(): void {
@@ -200,9 +241,10 @@ export class VrCockpit extends Group implements WornHead {
     this._blackout.dispose();
     this._night.dispose();
     this._picture.dispose();
-    // A session can end with a hand on a switch: nothing stays lit
-    this._pointers.reach(null, false);
-    this._pointers.dispose();
+    this._cinema.dispose();
+    leaveSeat(false);
+    useVr.setState({ cinema: null });
+    this._pair.dispose();
   }
 
   /**
@@ -234,6 +276,11 @@ export class VrCockpit extends Group implements WornHead {
     this._isCentred = true;
   }
 
+  protected readonly _otherUse: OtherUse = ({ side }) =>
+    this._hands.isHolding(side)
+      ? (cockpitInReach()?.grips[side] ?? null)
+      : null;
+
   protected readonly _center = (): void => this.center();
 
   protected readonly _leave = (): void => void this._session.end();
@@ -241,7 +288,11 @@ export class VrCockpit extends Group implements WornHead {
   protected _switchMenu(): void {
     const { stage, isPaused } = useDogfight.getState();
 
-    if (stage !== "fight") return;
+    if (stage !== "fight") {
+      if (this._cinema.isOn) this._cinema.desk.leave();
+
+      return;
+    }
     if (isPaused) this._dogfight.goOn();
     else useDogfight.setState({ isPaused: true });
   }

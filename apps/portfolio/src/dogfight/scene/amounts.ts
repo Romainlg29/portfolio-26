@@ -1,4 +1,5 @@
 import type { QualityTier } from "@/quality";
+import { isHeadset } from "@/quality/isHeadset";
 import type { CloudCount } from "./Clouds";
 import type { SeaDetail } from "./Sea";
 
@@ -90,3 +91,23 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     maximumPixelRatio: 1.25,
   },
 };
+
+/**
+ * What a headset has the strength for. Its land is as fine as a computer's: a
+ * picture for each eye is as large as a screen, and hills are what a pilot
+ * goes by. `wornDetail` takes of it once frames come late.
+ */
+const HEADSET: Amounts = {
+  ...amounts.low,
+  particles: 2560,
+  groundPixels: 5,
+  buildingMeters: 5000,
+  shadeStride: 1,
+  smokeEveryMeters: 11,
+  contrails: "low",
+  skimming: amounts.medium.skimming,
+};
+
+/** What this device has the strength for. */
+export const amountsOf = (tier: QualityTier): Amounts =>
+  isHeadset() ? HEADSET : amounts[tier];

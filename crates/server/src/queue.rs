@@ -113,8 +113,16 @@ pub mod tests {
 
     pub fn ticket(id: PilotId, rating: f64, since: Instant) -> Ticket {
         let rating = Rating { rating, deviation: 60.0, ..Rating::default() };
-        let pilot =
-            Pilot { id, callsign: id.to_string(), rating, wins: 0, draws: 0, losses: 0, fought_at: None };
+        let pilot = Pilot {
+            id,
+            callsign: id.to_string(),
+            rating,
+            wins: 0,
+            draws: 0,
+            losses: 0,
+            fought_at: None,
+            look: Default::default(),
+        };
 
         Ticket { pilot, loadout: Loadout::default(), battle: Battle::Dogfight, address: None, since }
     }

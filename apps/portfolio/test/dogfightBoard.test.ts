@@ -1,6 +1,8 @@
 import { Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readStep, wishOn } from "@/deck/fightSteps";
+import { readStep } from "@/deck/fightSteps";
+import { wishOn } from "@/deck/stepKeys";
+import { CHAPTER_IDS, LESSON_IDS } from "@/deck/lessons";
 import { goToStep, type Step, stepOn, useStep } from "@/deck/useStep";
 import type { Board } from "@/deck/board";
 import { hearOnBoard } from "@/dogfight/board/hearOnBoard";
@@ -22,8 +24,10 @@ import {
 } from "@/jet/cockpit/pages/boardLayout";
 import { expectToFit } from "./expectToFit";
 
+const DAY = { task: { type: "drones", count: 3 }, sky: "storm", parSeconds: 1 };
 const LOBBY_PAGES: readonly BoardPage[] = [
   "fight",
+  "daily",
   "join",
   "rooms",
   "openRoom",
@@ -39,6 +43,8 @@ const dogfight = {
   goOn: vi.fn<() => void>(),
   combat: { downed: 2 },
   flights: { last: { key: "last" } },
+  rules: { daily: () => DAY },
+  school: { run: { id: "gates" }, instructor: { isFlying: false } },
 } as unknown as Dogfight;
 
 const read = (isCompact: boolean): Board =>
@@ -96,6 +102,11 @@ describe("the dogfight's menu on a screen of the jet", () => {
     useBoard.setState({
       list: { flights, isPartial: true },
       standings,
+      fastest: standings.map(({ callsign }, index) => ({
+        place: index + 1,
+        callsign,
+        seconds: 100 + index,
+      })),
     } as never);
     expectToFitAnywhere();
   });
@@ -228,9 +239,13 @@ describe("the questions on the way to a fight", () => {
       const next = stepOn(id);
 
       if (next !== null) return wishesFrom(next);
+      // A chapter that is not open yet, or a paint
+      if (/^(locked|wear)-/.test(id)) return [];
 
       return [
-        id === "join" || id === "rooms" ? id : JSON.stringify(wishOn(id)),
+        ["join", "rooms", "daily"].includes(id)
+          ? id
+          : JSON.stringify(wishOn(id)),
       ];
     });
   };
@@ -238,10 +253,11 @@ describe("the questions on the way to a fight", () => {
   it("lead to every fight there is, and to each only once", () => {
     const wishes = wishesFrom("home");
 
-    // Two battles against five and three drills, each under four skies, two
-    // ranked battles, whose sky is drawn, a friend's code, and the rooms
-    expect(new Set(wishes).size).toBe(56);
-    expect(wishes).toHaveLength(56);
+    // Two battles against five and three drills, each under four skies, two ranked
+    // ones, a friend's code, the rooms, the challenge of today, and the five lessons that are open at first.
+    expect(new Set(wishes).size).toBe(66);
+    // The next lesson has a key of its own as well
+    expect(wishes).toHaveLength(68);
     expect(wishes).not.toContain("null");
   });
 
@@ -252,6 +268,19 @@ describe("the questions on the way to a fight", () => {
       expectToFitAnywhere();
     },
   );
+
+  it("have room for every page of the school, on any screen", () => {
+    const steps: readonly Step[] = [
+      "school",
+      ...CHAPTER_IDS.map((id) => `chapter-${id}` as const),
+      ...LESSON_IDS.map((id) => `lesson-${id}` as const),
+    ];
+
+    for (const step of steps) {
+      goToStep(step);
+      expectToFitAnywhere();
+    }
+  });
 
   it("give way to what is waited for", () => {
     useDogfight.setState({ inviteCode: "ABCDEF" });
@@ -286,9 +315,26 @@ describe("the menu in a headset", () => {
     expectToFit(readWorn(), WORN_ROOM);
   });
 
-  it("leads out of it, and to nothing that needs a page", () => {
+  it.each([
+    [{ type: "lesson", lesson: "gates" }, ["show-me", "ghost"]],
+    [{ type: "train", skill: "rookie" }, ["coach"]],
+    [{ type: "queue" }, []],
+  ] as const)("has room for what helps in %o", (lastWish, helps) => {
+    const mode = lastWish.type === "queue" ? "ranked" : "training";
+
+    useDogfight.setState({ stage: "fight", mode, lastWish });
+
+    const shown = readWorn().groups.find(({ label }) => label === "School");
+
+    expect(shown?.keys.map(({ id }) => id) ?? []).toEqual(helps);
+    expectToFit(readWorn(), WORN_ROOM);
+    expectToFitAnywhere();
+  });
+
+  it("leads out of it, and to all that the page has", () => {
     expect(readWorn().back?.id).toBe("leave-vr");
     expect(readWorn().tabs.map(({ id }) => id)).toEqual([
+      "tab-flights",
       "tab-pilots",
       "tab-keys",
       "tab-setup",

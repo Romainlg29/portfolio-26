@@ -10,6 +10,7 @@ import { useDogfight } from "../combat/useDogfight";
 import type { Theatre } from "../replay/Theatre";
 import { CockpitGlass } from "../glass/CockpitGlass";
 import type { HeadUpDisplay } from "../hud/HeadUpDisplay";
+import { useVr } from "../vr/useVr";
 import { FlightReady } from "./FlightReady";
 import { FIRST } from "./frames";
 import { loadStoreShapes } from "./storeShapes";
@@ -33,6 +34,14 @@ type WorldProps = {
   /** Called once there is a picture to be shown */
   onReady: () => void;
 };
+
+/**
+ * What films from outside the jet: the window's own camera, but in a headset one
+ * for a screen. Whoever moves a head that is worn makes its wearer sick.
+ * @hot
+ */
+const outsideOf = (eyes: PerspectiveCamera): PerspectiveCamera =>
+  useVr.getState().cinema?.camera ?? eyes;
 
 /** Holds the camera in the visitor's own cockpit, or behind their missile. */
 const useSeat = (dogfight: Dogfight) =>
@@ -67,11 +76,26 @@ const useSeat = (dogfight: Dogfight) =>
           gusts.shake(camera, seconds);
         },
         /**
-         * Flies nothing: the others are watched, and first where the own one was lost.
+         * Films what is to be seen now: from the seat, or from outside the jet.
+         * @returns What it is seen by
          * @hot
          */
-        spectate(camera: PerspectiveCamera, seconds: number): void {
-          outside.place(camera, seconds);
+        look(
+          theatre: Theatre,
+          eyes: PerspectiveCamera,
+          seconds: number,
+          eyeSeconds: number,
+        ): PerspectiveCamera {
+          const { isReplaying, isSpectating } = theatre;
+          const isOutside = isReplaying || isSpectating;
+          const camera = isOutside ? outsideOf(eyes) : eyes;
+
+          if (isSpectating) outside.place(camera, seconds);
+          else if (isReplaying) theatre.place(camera, seconds);
+          else this.place(camera, seconds, eyeSeconds);
+          useVr.getState().cinema?.show(isOutside);
+
+          return camera;
         },
         free: () => pilot.free(),
       };
@@ -108,23 +132,23 @@ export const World: FC<WorldProps> = ({
   useEffect(() => display.connect(), [display]);
 
   useFrame((state, delta) => {
-    const camera = state.camera as PerspectiveCamera;
+    const eyes = state.camera as PerspectiveCamera;
     const { stage, mode, isPaused } = useDogfight.getState();
     // Only a fight in the page can wait for the visitor
     const isStill = isPaused && mode === "training";
     const passed = isStill ? 0 : stepOf(dogfight, delta);
-    const seconds = isStill ? 0 : theatre.advance(camera, passed);
+    const seconds = isStill ? 0 : theatre.advance(outsideOf(eyes), passed);
 
+    dogfight.school.advance(seconds);
     // The pilot still turns to what there is to read
     if (isStill) dogfight.combat.lookOn(delta);
     theatre.pace = delta > 0 ? seconds / delta : 1;
 
     const { shown, isReplaying } = theatre;
     const { own } = shown;
+    const camera = seat.look(theatre, eyes, seconds, delta);
 
-    if (theatre.isSpectating) seat.spectate(camera, seconds);
-    else (isReplaying ? theatre : seat).place(camera, seconds, delta);
-    followSurroundings(surroundings, theatre, seconds, state);
+    followSurroundings(surroundings, theatre, seconds, camera);
     wisps.follow(own);
     fires.advance(seconds, stage === "fight" || isReplaying);
     followMissiles(missiles, shown, seconds, theatre.pace);
@@ -139,6 +163,7 @@ export const World: FC<WorldProps> = ({
       <primitive object={ground} />
       <primitive object={sea} />
       <primitive object={clouds.puffs} />
+      <primitive object={clouds.worn} />
       <primitive object={skies} />
       <primitive object={wisps} />
       <primitive object={particles} />

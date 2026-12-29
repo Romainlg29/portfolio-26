@@ -7,8 +7,9 @@ use combat::airframe::{Airframe, PARTS, SYSTEMS};
 use combat::arms::Arms;
 use combat::battle::Battle;
 use combat::bot::{Bot, Network, Skill};
+use combat::daily::Daily;
 use combat::drone::Drone;
-use combat::fight::{Ending, Event, Fight, STEP_SECONDS, Side};
+use combat::fight::{Ending, Entry, Event, Fight, STEP_SECONDS, Side};
 use combat::ground::{Ground, MAP_METERS, Square};
 use combat::jet::{Burden, Controls, Jet, Surfaces};
 use combat::loadout::{Loadout, LoadoutRequest, MissileKind};
@@ -172,15 +173,25 @@ impl Training {
         }
     }
 
-    /// A range with nothing on it for `drill` 0, drones for 1, and a bandit after that.
+    /// A range by its place in the page's `DRILLS`. The first has nothing on it, the
+    /// next two are the playground's, and only the lessons have the others.
     fn range(loadout: Loadout, drill: u32, sky: Sky, seed: u64) -> Self {
-        let foe = match drill {
-            0 => None,
-            1 => Some(Foe::Drone(Drone::new(Side::Two))),
-            _ => Some(Foe::Bot(Bot::bandit(Side::Two, seed.wrapping_add(1)))),
+        let drone = Foe::Drone;
+        let bot = |make: fn(Side, u64) -> Bot| Foe::Bot(make(Side::Two, seed.wrapping_add(1)));
+        let (entry, foe) = match drill {
+            0 => (Entry::Ahead, None),
+            1 => (Entry::Ahead, Some(drone(Drone::new(Side::Two)))),
+            2 => (Entry::Ahead, Some(bot(Bot::bandit))),
+            3 => (Entry::HeadOn, Some(drone(Drone::rival(Side::Two)))),
+            4 => (Entry::Behind, Some(bot(Bot::chaser))),
+            5 => (Entry::BehindWithHeat, Some(bot(Bot::launcher))),
+            6 => (Entry::Far, Some(bot(Bot::trespasser))),
+            7 => (Entry::FarWithRadar, Some(bot(Bot::launcher))),
+            _ => (Entry::HeadOn, Some(bot(|side, seed| Bot::new(side, Skill::Ace, seed)))),
         };
+        let fight = Fight::range(loadout, foe.is_some(), seed).with_entry(entry);
 
-        Self { fight: Fight::range(loadout, foe.is_some(), seed).under(sky).in_wind().recorded(), foe }
+        Self { fight: fight.under(sky).in_wind().recorded(), foe }
     }
 
     fn step(&mut self) {
@@ -455,6 +466,22 @@ extern "C" fn train(bytes: usize, skill: u32, seed: f64, battle: u32, sky: u32) 
 extern "C" fn practise(bytes: usize, drill: u32, seed: f64, sky: u32) {
     with_page(|page| {
         page.training = Some(Training::range(page.read_loadout(bytes), drill, sky_at(sky), seed as u64));
+    });
+}
+
+/// Writes the task of a day in the text, by how many days it is since 1970. Returns its length.
+#[unsafe(no_mangle)]
+extern "C" fn tell_daily(day: u32) -> usize {
+    with_page(|page| page.write(Some(&Daily::of(day))))
+}
+
+/// Begins to fly the task of a day.
+#[unsafe(no_mangle)]
+extern "C" fn fly_daily(day: u32) {
+    with_page(|page| {
+        let (fight, drone) = Daily::of(day).begin();
+
+        page.training = Some(Training { fight, foe: drone.map(Foe::Drone) });
     });
 }
 
@@ -738,7 +765,7 @@ mod tests {
 
     #[test]
     fn a_target_on_the_range_never_shoots() {
-        for drill in 0..3 {
+        for drill in [0, 1, 2, 3, 6] {
             practise(0, drill, 3.0, 0);
             be_ready();
 
@@ -750,6 +777,24 @@ mod tests {
             assert!(report.view.missiles.is_empty() && report.view.you.health == 100.0, "drill {drill}");
             assert!(report.view.foe.is_none_or(|foe| !foe.is_firing));
         }
+    }
+
+    #[test]
+    fn flies_the_task_of_a_day() {
+        assert!(tell_daily(20_451) > 0);
+        with_page(|page| assert!(page.text.starts_with(b"{\"task\":{\"type\":\"rings\"")));
+        fly_daily(20_450);
+        be_ready();
+
+        for _ in 0..60 * 5 {
+            step();
+        }
+
+        assert!(with_page(|page| page.training.as_mut().unwrap().report()).view.foe.is_some());
+        // The page's own recording is what the server judges
+        record();
+        let recording = with_page(|page| Recording::read(&page.file)).unwrap();
+        assert_eq!(Daily::of(20_450).seconds_in(&recording), None);
     }
 
     #[test]

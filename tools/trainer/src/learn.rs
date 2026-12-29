@@ -28,18 +28,18 @@ const CHOICES_A_ROUND: usize = 128;
 /// Runs of choices, of `SEQUENCE` each.
 const BATCH: usize = 4096 / SEQUENCE;
 const PASSES: usize = 2;
-const RATE: f64 = 7e-4;
+pub const RATE: f64 = 7e-4;
 const CLIP: f32 = 0.2;
 const CRITIC_WEIGHT: f32 = 0.5;
 const CURIOSITY: f32 = 0.002;
 const ROUNDS_BETWEEN_SNAPSHOTS: usize = 15;
 const MOST_SNAPSHOTS: usize = 20;
-const ROUNDS_BETWEEN_TESTS: usize = 25;
-const TEST_FIGHTS: usize = 200;
+const ROUNDS_BETWEEN_TESTS: usize = 50;
+const TEST_FIGHTS: usize = 400;
 /// A test has to beat the best by so much to count against stopping early.
 const LEAST_GAIN: f32 = 0.005;
 /// Fights of many take longer, so fewer are flown to test.
-const GROUP_TEST_FIGHTS: usize = 60;
+const GROUP_TEST_FIGHTS: usize = 200;
 
 pub struct Settings {
     pub decisions: usize,
@@ -52,6 +52,8 @@ pub struct Settings {
     pub threads: usize,
     /// Tests in a row without gain after which it stops, or 0 to go on to the end
     pub patience: usize,
+    /// How far each step goes, at the start
+    pub rate: f64,
     /// A model to start from
     pub from: Option<PathBuf>,
     /// A folder of models that are flown against too
@@ -577,7 +579,7 @@ pub fn train(settings: &Settings) -> Result<(), String> {
         // Smaller steps towards the end
         let left =
             1.0 - ((decisions + settings.decisions - goal) as f64 / settings.decisions as f64).min(1.0);
-        let rate = RATE * (0.2 + 0.8 * left);
+        let rate = settings.rate * (0.2 + 0.8 * left);
         let mut order: Vec<&Vec<Moment>> = runs.iter().collect();
         let mut measures = Measures::default();
         let size = BATCH.min(order.len());
@@ -648,6 +650,13 @@ pub fn train(settings: &Settings) -> Result<(), String> {
             if round > 1 {
                 let has_gained = share > best + LEAST_GAIN;
                 tests_without_gain = if has_gained { 0 } else { tests_without_gain + 1 };
+            }
+
+            // One that goes on from a model starts from how good that is
+            if round == 1 && (settings.is_resumed || settings.from.is_some()) && best == 0.0 {
+                best = share;
+                write(&best_file, best.to_string().as_bytes())?;
+                write(&settings.out, &training.flown.actor.to_bytes())?;
             }
 
             if round > 1 && share > best {

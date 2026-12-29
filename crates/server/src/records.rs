@@ -1,6 +1,7 @@
 //! Pilots, their ratings and their last fights, in one SQLite file. Of a pilot's
 //! token only its hash is kept, and nothing else tells who somebody is.
 use crate::callsign;
+use crate::look::Look;
 use crate::protocol::Frequency;
 use crate::rating::{Rating, Score};
 use combat::fight::Ending;
@@ -80,6 +81,14 @@ const TABLES: &str = "
         ending TEXT,
         PRIMARY KEY (flight, place)
     ) STRICT;
+    -- The best of each pilot in the task of a day, whose days count from 1970
+    CREATE TABLE IF NOT EXISTS dailies (
+        day INTEGER NOT NULL,
+        pilot INTEGER NOT NULL REFERENCES pilots (id) ON DELETE CASCADE,
+        seconds REAL NOT NULL,
+        flown_at INTEGER NOT NULL,
+        PRIMARY KEY (day, pilot)
+    ) STRICT;
     CREATE INDEX IF NOT EXISTS pilots_by_standing ON pilots (rating - 2 * deviation) WHERE fought_at IS NOT NULL;
     CREATE INDEX IF NOT EXISTS fights_of_one ON fights (one, id);
     CREATE INDEX IF NOT EXISTS fights_of_two ON fights (two, id);
@@ -131,6 +140,9 @@ pub struct Pilot {
     pub losses: u32,
     /// Unix seconds
     pub fought_at: Option<i64>,
+    /// As their page has said since it came. It is not kept
+    #[serde(skip)]
+    pub look: Look,
 }
 
 impl Pilot {
@@ -145,6 +157,7 @@ impl Pilot {
             draws: row.get(6)?,
             losses: row.get(7)?,
             fought_at: row.get(8)?,
+            look: Look::default(),
         })
     }
 

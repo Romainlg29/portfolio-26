@@ -6,7 +6,8 @@ import { isHeadset } from "@/quality/isHeadset";
 import { readPage, showPage, useCockpit } from "@/jet/cockpit/useCockpit";
 import { act, usePower } from "@/jet/power";
 import { navigate } from "@/router";
-import { CANCEL, KEYS_TAB, tabKeyOf, wishOn } from "./fightSteps";
+import { CANCEL, KEYS_TAB, tabKeyOf } from "./fightSteps";
+import { wishOn } from "./stepKeys";
 import type { Heard } from "./board";
 import { openControllers, pressControllers } from "./controllers";
 import {
@@ -23,6 +24,7 @@ import {
   WORN,
   writeWish,
 } from "./protocol";
+import { pressLook } from "./useLook";
 import { goToStep, stepKeyId, type Step, stepOn, useStep } from "./useStep";
 
 const PAGE = "/dogfight/";
@@ -186,6 +188,7 @@ const takeStep = (step: Step): void => {
 export const pressBoard = (id: string): void => {
   // Nobody is there to press it any more
   if (useDeck.getState().isLeaving || pressControllers(id)) return;
+  if (pressLook(id)) return;
   if (isWorn() && id === tabKeyOf(KEYS_TAB).id) {
     openControllers();
 

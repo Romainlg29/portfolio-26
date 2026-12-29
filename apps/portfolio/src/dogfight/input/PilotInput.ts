@@ -121,9 +121,16 @@ export class PilotInput {
   /** Where a finger holds the lever, over whatever moves it */
   readonly lever: LeverSetting = { share: null };
 
+  /**
+   * What the one trigger there is lets go, for hands that have no other button
+   * for it. Null has the gun and the missiles each on their own.
+   */
+  trigger: "gun" | "missile" | null = null;
   /** The master arm is off: nothing fires, whoever asks */
   isSafe = false;
   isBrakeOut = false;
+  /** Who flies in the pilot's place: it sees what they ask for, and puts in its own */
+  copilot: ((demand: Demand) => void) | null = null;
 
   protected _burstSeconds = 0;
   protected readonly _devices: Set<InputDevice>;
@@ -162,6 +169,7 @@ export class PilotInput {
     demand.lookUp = 0;
     demand.isZooming = false;
     for (const device of this._devices) device.read(demand, seconds);
+    this.copilot?.(demand);
 
     controls.pitch = clamp(demand.pitch);
     controls.roll = clamp(demand.roll);

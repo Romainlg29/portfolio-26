@@ -26,6 +26,44 @@ export type PictureName =
   | "free"
   | "drones"
   | "bandit"
+  | "school"
+  | "daily"
+  | "locked"
+  | "locker"
+  | "paintGrey"
+  | "paintOcean"
+  | "paintDesert"
+  | "paintAggressor"
+  | "paintGold"
+  | "visorGreen"
+  | "visorAmber"
+  | "visorAqua"
+  | "visorViolet"
+  | "visorRose"
+  | "patchCadet"
+  | "patchWingman"
+  | "patchFlightLead"
+  | "patchAce"
+  | "patchLegend"
+  | "gates"
+  | "hardTurn"
+  | "loop"
+  | "gunPass"
+  | "checkride"
+  | "breakTurn"
+  | "yoYo"
+  | "twoCircle"
+  | "oneCircle"
+  | "flares"
+  | "scissors"
+  | "overShoulder"
+  | "notch"
+  | "longShot"
+  | "cobra"
+  | "canyon"
+  | "oneStar"
+  | "twoStars"
+  | "threeStars"
   | "weapons"
   | "engine"
   | "headset"
@@ -71,6 +109,8 @@ export type BoardKey = {
   note?: string;
   /** How far something is turned up, from 0 to 1: a bar on a card */
   level?: number;
+  /** How many of three stars a card has. Without a count it shows none at all */
+  stars?: number;
   /** The keys of a keyboard that it is on, each drawn beside its name */
   caps?: readonly string[];
   /** Under the name, for a key that says how something stands */

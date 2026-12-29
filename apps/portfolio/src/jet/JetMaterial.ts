@@ -16,6 +16,7 @@ import {
   normalLocal,
   normalMap,
   normalView,
+  positionGeometry,
   smoothstep,
   transformNormalToView,
   uniform,
@@ -44,6 +45,8 @@ const legendLight = uniform(1);
 /** The cockpit's own lamp, read by its finishes: see `floodCockpit`. */
 const floodColor = new Vector3(0, 0, 0);
 const NO_LIGHT = new Vector3(0, 0, 0);
+/** Of a finish that is left as it was delivered. */
+const PLAIN = new Vector3(1, 1, 1);
 /** What comes into the open cockpit, none until then: see `openCockpit`. */
 export const cockpitLight = uniform(new Vector3(0, 0, 0));
 
@@ -118,6 +121,24 @@ const bumps = (): Node<"vec3"> => {
   return vec3(slopes.mul(share), height).mul(0.5).add(0.5);
 };
 
+/** Up and down by turns, along straight lines: from 0 to 1. */
+const zigzag = (along: Node<"float">): Node<"float"> =>
+  along.fract().sub(0.5).abs().mul(2);
+
+/** Which of its two shades a place is painted in: shards with straight edges. */
+const splinters = (): Node<"float"> => {
+  const { x, z } = positionGeometry;
+  const across = zigzag(x.mul(0.21).add(z.mul(0.13)).add(0.2));
+  const along = zigzag(z.mul(0.17).sub(x.mul(0.09)));
+  const aslant = zigzag(x.mul(0.34).sub(z.mul(0.27)));
+
+  return smoothstep(
+    0.74,
+    0.76,
+    across.add(along).add(aslant.mul(0.5)).mul(0.6),
+  );
+};
+
 /**
  * What draws every finish, told apart by what each reads of its material. Its
  * nodes are the same for all, so three builds one shader and compiles one,
@@ -129,7 +150,9 @@ const createNodes = () => {
   // What the bay's opening puts in the shade, its lamps then light
   const lampShare = surface.z.mul(mix(1, bayOpening, surface.w.ceil()));
   const relief = ownTexture("_relief");
-  const color = ownTexture("_map").rgb.mul(paint.rgb.mul(paint.rgb));
+  const color = ownTexture("_map")
+    .rgb.mul(paint.rgb.mul(paint.rgb))
+    .mul(mix(own("_dark", "vec3"), own("_light", "vec3"), splinters()));
   const normal = normalMap(
     bumps(),
     own("_bumpScale", "vec2"),
@@ -190,6 +213,14 @@ export const finishKey = (material: MeshStandardMaterial): string =>
     material.side === FrontSide,
   ].join(" ");
 
+/** What a jet is painted in, as so many times the grey of its texture. */
+type Shades = { dark: Vector3; light: Vector3 };
+
+const UNPAINTED: Shades = { dark: PLAIN, light: PLAIN };
+
+/** All of a simple model in one picture. */
+const ATLAS = "Jet_Atlas";
+
 /**
  * Every finish of the jet that reads the same textures, as one material: the
  * colour, roughness, metalness and occlusion come with each point, so a strut, its bolts
@@ -208,6 +239,10 @@ export class JetMaterial extends MeshStandardNodeMaterial {
   protected readonly _seamShare: number;
   protected readonly _lampColor: Vector3;
   protected readonly _floodColor: Vector3;
+  protected readonly _dark: Vector3;
+  protected readonly _light: Vector3;
+  protected readonly _source: MeshStandardMaterial;
+  protected readonly _lamps: LampLight;
 
   /**
    * @param source A loaded material, one of those it stands for
@@ -218,8 +253,13 @@ export class JetMaterial extends MeshStandardNodeMaterial {
     source: MeshStandardMaterial,
     isSkin: boolean,
     lamps: LampLight = bayLamps,
+    { dark, light }: Shades = UNPAINTED,
   ) {
     super();
+    this._source = source;
+    this._lamps = lamps;
+    this._dark = dark;
+    this._light = light;
     this.name = source.name;
     this.side = source.side;
 
@@ -241,5 +281,17 @@ export class JetMaterial extends MeshStandardNodeMaterial {
     this.aoNode = nodes.openness;
     this.emissiveNode = this._glowMap ? nodes.glow : nodes.lampLight;
     this.normalNode = nodes.normal;
+  }
+
+  /** Whether it is what the outside of the jet is painted with. */
+  get isPainted(): boolean {
+    return this._seamShare === 1 || this.name === ATLAS;
+  }
+
+  /** The same in two shades, which can be changed later on. */
+  coated(dark: Vector3, light: Vector3): JetMaterial {
+    const isSkin = this._seamShare === 1;
+
+    return new JetMaterial(this._source, isSkin, this._lamps, { dark, light });
   }
 }

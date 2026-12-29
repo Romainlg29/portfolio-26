@@ -1,4 +1,6 @@
-import { CANCEL, wishOn } from "@/deck/fightSteps";
+import { CANCEL } from "@/deck/fightSteps";
+import { wishOn } from "@/deck/stepKeys";
+import { pressLook } from "@/deck/useLook";
 import { goToStep, stepOn } from "@/deck/useStep";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
@@ -9,6 +11,8 @@ import { openPage } from "./useBoard";
 
 /** The keys that the hangar has too, before there is a word of this page. */
 const pressAsk = (dogfight: Dogfight, id: string): void => {
+  if (pressLook(id)) return;
+
   const wish = wishOn(id);
 
   if (wish) askWhenAble(dogfight, wish);

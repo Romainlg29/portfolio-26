@@ -259,7 +259,8 @@ describe("the way to watch", () => {
       "watch-ON1",
       "watch-ON2",
     ]);
-    expect(keysOf(true)).not.toContain("watch-ON1");
+    // In a headset they are seen on a screen
+    expect(keysOf(true)).toContain("watch-ON1");
     expectToFit(read(), FLYING_ROOM);
     expectToFit(read(true), COMPACT_ROOM);
     expectToFit(read(true, true), SIDEWAYS_ROOM);

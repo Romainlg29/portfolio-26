@@ -1,3 +1,4 @@
+import { isInPage } from "@/deck/protocol";
 import { record } from "@/stats/record";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight, type Wish } from "../combat/useDogfight";
@@ -8,9 +9,7 @@ import { FightTally } from "./FightTally";
 const endOfWait = (): string => {
   const { stage, lastWish } = useDogfight.getState();
 
-  if (lastWish?.type === "train" || lastWish?.type === "playground") {
-    return "bot";
-  }
+  if (lastWish && isInPage(lastWish)) return "bot";
 
   return stage === "fight" ? "matched" : "given-up";
 };
@@ -22,6 +21,8 @@ const secondsSince = (milliseconds: number): number =>
 const botOf = (mode: Mode | null, wish: Wish | null): string => {
   if (mode !== "training") return "none";
   if (wish?.type === "train") return wish.skill;
+  if (wish?.type === "daily") return "daily";
+  if (wish?.type === "lesson") return `lesson-${wish.lesson}`;
 
   return wish?.type === "playground" ? `playground-${wish.drill}` : "none";
 };

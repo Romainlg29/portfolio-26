@@ -431,6 +431,13 @@ Nobody shoots back. There is no clock, a target that is down is followed by the 
 4 s, and spent rounds, flares and missiles come back after 5 s. Only the ground, the edge
 of the arena and giving up end it. Running into a target does not.
 
+The page's school has more drills there (`Training::range` in `page`), whose targets come in
+by an `Entry`: head-on and then in a hard turn to the left (`Drone::rival`), on the pilot's
+tail with a gun or with heat missiles, from 24 km off without or with radar missiles, or
+head-on as an ace with only a gun. What is shot from behind or from afar there hits, but
+does no harm, and the one with radar missiles gives way to the next within 9 km. A
+recording keeps the entry, since the flight is flown again from it.
+
 ## Ranked
 
 Glicko-2 (`rating.rs`, tested by the example of its paper). The queue looks near a
@@ -478,6 +485,7 @@ JSON over `/v1/play`. `protocol.rs` is the truth of it.
 | `openRoom { isPublic, format, battle, sky, jets, skill }`, `enterRoom { code }`, each `{ loadout }`      | See "Rooms"                                                                                                                                               |
 | `chooseTeam { team }`, `beginRoom`, `listRooms`                                                          | In a room, its team and for its host the start. The list is of the public ones                                                                            |
 | `watchRoom { code }`                                                                                     | Watches the fight of a room that has begun, until `leave`                                                                                                 |
+| `dress { paint, rank }`                                                                                  | How the pilot is painted, and what the school calls them, for others to see from the next fight on: `look` of an `opponent` and of `players`              |
 | `subscribe { endpoint, frequency }`, `unsubscribe { endpoint }`                                          | Notices, at that address of a push service, `eachTime`, `hourly` or `daily`                                                                               |
 | `here`                                                                                                   | Once a minute, if there is nothing else, or it is cut off                                                                                                 |
 
@@ -519,7 +527,24 @@ body's tank burn; and `leaks`, how fast the left, the right and the body's tank 
 all from 0 to 1. A `hit` tells its `place`, in the frame of the jet that was struck.
 
 Without a socket: `/v1/status`, `/v1/leaderboard?limit=`, `/v1/pilots/{id}`, `/health`,
-and the recordings below.
+the challenge of a day, and the recordings below.
+
+## The daily challenge
+
+One short task a day, the same for everybody: a course high up, one along the ground, or a
+few drones for the gun, in turn. `daily.rs` in `combat` draws it from the day alone, which
+counts since the first of January 1970 in UTC, so the page needs no server for it.
+
+- **The time** is never the page's word. It sends its recording, and the server flies what the
+  pilot did again, in the fight as it is on that day, and sees for itself when it was done.
+  It can only do so for a page on the same `RULES`.
+- **The best** of each pilot on each day is in the table `dailies` of `pilots.db`. A flight
+  is taken on its day, and on the one after for who began before midnight.
+
+| Address                | What for                                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/daily/{day}`  | The ten fastest: `place`, `callsign`, `seconds`                                                                                       |
+| `POST /v1/daily/{day}` | Sends a recording in, as below. Tells its `seconds`, and the pilot's `standing`. 410 for another day, 422 where the task was not done |
 
 ## Recordings
 

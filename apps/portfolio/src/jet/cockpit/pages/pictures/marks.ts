@@ -47,27 +47,37 @@ type JetLook = Place & {
   isHollow?: boolean;
 };
 
-export const jet = (
-  { context }: Painter,
-  { x, y, length, degrees, shade, isHollow = false }: JetLook,
+/** Goes round the jet from above, for whoever then fills or cuts by it. */
+export const traceJet = (
+  context: CanvasRenderingContext2D,
+  { x, y, length, degrees }: Omit<JetLook, "shade" | "isHollow">,
 ): void => {
   const half = length / 2;
 
   context.save();
   context.translate(x, y);
   context.rotate((degrees * Math.PI) / 180);
-  context.beginPath();
   for (const [across, along] of JET_OUTLINE) {
     context.lineTo(across * half, along * half);
   }
   context.closePath();
+  context.restore();
+};
+
+export const jet = (
+  { context }: Painter,
+  { shade, isHollow = false, ...place }: JetLook,
+): void => {
+  context.beginPath();
+  traceJet(context, place);
   context.fillStyle = shades[isHollow ? "faint" : shade];
   context.fill();
-  if (isHollow) {
-    context.strokeStyle = shades[shade];
-    context.lineWidth = 1.4;
-    context.stroke();
-  }
+  if (!isHollow) return;
+
+  context.save();
+  context.strokeStyle = shades[shade];
+  context.lineWidth = 1.4;
+  context.stroke();
   context.restore();
 };
 

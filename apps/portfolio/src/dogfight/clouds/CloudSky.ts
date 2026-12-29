@@ -1,4 +1,4 @@
-import { Clouds } from "@earthkit/clouds";
+import { type CloudQuality, Clouds } from "@earthkit/clouds";
 import type { Atmosphere, Earth } from "@earthkit/globe";
 import type { PluginContext, PluginFrame } from "@earthkit/globe/plugin";
 import { Matrix4, PerspectiveCamera, type Object3D, type Vector3 } from "three";
@@ -26,6 +26,10 @@ const WEATHER = {
   shadows: false,
   seed: 23,
 } as const;
+
+/** How high the middle of its clouds is. */
+export const CLOUD_MIDDLE_METERS =
+  WEATHER.altitudeMeters + WEATHER.thicknessMeters / 2;
 
 /**
  * The same sky where the device is too slow for clouds with a volume, and
@@ -93,7 +97,8 @@ export class CloudSky {
   };
   protected _update: ((frame: PluginFrame) => unknown) | null = null;
 
-  constructor() {
+  /** @param quality By itself it is the finest that frames leave room for */
+  constructor(quality: CloudQuality | "auto" = "auto") {
     this._camera.matrixAutoUpdate = false;
     this._camera.matrixWorldAutoUpdate = false;
     // The sun's way, from the arena's axes to the globe's
@@ -103,7 +108,11 @@ export class CloudSky {
     );
     this._air = createCloudAir(this._sun);
     // Nothing above 'high', which already is more than the jets leave room for
-    this._clouds = new Clouds({ ...WEATHER, highestQuality: "high" });
+    this._clouds = new Clouds({
+      ...WEATHER,
+      quality,
+      highestQuality: "high",
+    });
     this._clouds.install(this._createContext());
   }
 

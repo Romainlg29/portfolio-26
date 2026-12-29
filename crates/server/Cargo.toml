@@ -32,5 +32,6 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["json"] }
 
 [dev-dependencies]
+glam = { version = "0.34", features = ["libm", "scalar-math"] }
 # The one that axum brings along
 tokio-tungstenite = "0.29"

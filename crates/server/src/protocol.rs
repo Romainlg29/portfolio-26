@@ -1,6 +1,7 @@
 //! What travels between the server and a page, as JSON. The README lists it for whoever
 //! writes the other end.
 use crate::arena::FightId;
+use crate::look::Look;
 use crate::rating::Score;
 use crate::records::{Pilot, RatingChange};
 use crate::rooms::{ListedFight, ListedRoom, RoomView, Terms};
@@ -22,6 +23,8 @@ pub enum FromPilot {
     },
     /// Draws another callsign
     Rename,
+    /// How the pilot is seen by others from the next fight on
+    Dress(Look),
     /// Waits for a ranked opponent, also during a training fight
     Queue {
         /// A page from before there were two says none
@@ -143,6 +146,8 @@ pub struct Opponent {
     pub callsign: String,
     /// None for a bot
     pub rating: Option<f64>,
+    /// None for a bot
+    pub look: Option<Look>,
 }
 
 /// One of those in a fight among many.
@@ -154,6 +159,8 @@ pub struct Player {
     pub team: Side,
     pub is_bot: bool,
     pub callsign: String,
+    /// None for a bot
+    pub look: Option<Look>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]

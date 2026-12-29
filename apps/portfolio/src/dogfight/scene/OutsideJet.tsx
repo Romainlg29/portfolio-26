@@ -21,6 +21,7 @@ import {
 } from "react";
 import type { Group, Object3D } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
+import { coatOf } from "@/jet/Coat";
 import { bayOpening } from "@/jet/JetMaterial";
 import { BAY_CLIP, type JetModel } from "@/jet/jetModels";
 import { SHUT, showParts } from "@/jet/visibleParts";
@@ -46,7 +47,7 @@ import { OtherStores } from "./OtherStores";
 import { Reheat } from "./Reheat";
 import { loadStoreShapes } from "./storeShapes";
 import { ShownWings } from "./ShownWings";
-import { testFlames } from "./testFlames";
+import { testDepth } from "./testDepth";
 import { useHeat } from "./useHeat";
 import { WingVapour } from "./WingVapour";
 
@@ -69,6 +70,8 @@ const Outside: FC<{ theatre: Theatre; who: InFull }> = ({ theatre, who }) => {
 
   useFrame(() => {
     const { isBayOpen, isSeen } = theatre.jetOf(who);
+
+    if (isSeen) coatOf(rig.root).paint(theatre.paintOf(theatre.seatOf(who)));
 
     rig.setClip(BAY_CLIP, isSeen && isBayOpen ? 1 : 0, BAY_RATE);
 
@@ -192,7 +195,7 @@ export const OutsideJet: FC<OutsideJetProps> = ({ theatre, who }) => {
     const isShown = jet.isSeen && (who === "nearest" || isOutside);
 
     current.visible = isShown;
-    if (flames.current) testFlames(flames.current);
+    if (flames.current) testDepth(flames.current.mesh);
     showEffect(flames.current, isShown, pace);
     showEffect(vapour.current, isShown && hasWings(jet.airframe), pace);
     current.position.subVectors(jet.position, shown.own.position);

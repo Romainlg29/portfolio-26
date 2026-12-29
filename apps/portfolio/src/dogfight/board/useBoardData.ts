@@ -1,7 +1,9 @@
 import { useEffect } from "react";
+import { todayIs } from "@/deck/useDaily";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
 import { mergeFlights } from "../flights/mergeFlights";
+import { fetchDaily } from "../net/dailyServer";
 import { fetchLeaderboard } from "../net/fetchLeaderboard";
 import { fetchFlights } from "../net/flightServer";
 import { serverAddress } from "../serverAddress";
@@ -70,6 +72,28 @@ const useStandings = (): void => {
   }, [isOpen]);
 };
 
+/** The same for the challenge of today. */
+const useFastest = (): void => {
+  const isOpen = useBoard((state) => state.page === "daily");
+
+  useEffect(() => {
+    const address = serverAddress();
+
+    if (!isOpen || address === null) return;
+
+    const stopping = new AbortController();
+
+    fetchDaily(address, todayIs(), stopping.signal).then(
+      (fastest) => useBoard.setState({ fastest }),
+      () => {
+        // It can be flown all the same
+      },
+    );
+
+    return () => stopping.abort();
+  }, [isOpen]);
+};
+
 /** Asks again and again who has a room open, for as long as that is looked at. */
 const useRooms = (dogfight: Dogfight): void => {
   const isOpen = useBoard((state) => state.page === "rooms");
@@ -96,6 +120,7 @@ const useFlown = (): void => {
 export const useBoardData = (dogfight: Dogfight): void => {
   useFlightList(dogfight);
   useStandings();
+  useFastest();
   useRooms(dogfight);
   useFlown();
 };

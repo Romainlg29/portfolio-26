@@ -161,10 +161,14 @@ impl Player {
 
     fn as_opponent(&self) -> Opponent {
         match &self.contender {
-            Contender::Pilot { pilot, .. } => {
-                Opponent { callsign: pilot.callsign.clone(), rating: Some(pilot.rating.rating) }
+            Contender::Pilot { pilot, .. } => Opponent {
+                callsign: pilot.callsign.clone(),
+                rating: Some(pilot.rating.rating),
+                look: Some(pilot.look),
+            },
+            Contender::Bot { callsign, .. } => {
+                Opponent { callsign: callsign.clone(), rating: None, look: None }
             }
-            Contender::Bot { callsign, .. } => Opponent { callsign: callsign.clone(), rating: None },
         }
     }
 }
@@ -424,7 +428,11 @@ impl Arena {
     /// Among many there is not one: that is for `players` to tell.
     fn opponent_of(&self, side: Side) -> Opponent {
         if self.fight.is_group() {
-            return Opponent { callsign: format!("{} others", self.players.len() - 1), rating: None };
+            return Opponent {
+                callsign: format!("{} others", self.players.len() - 1),
+                rating: None,
+                look: None,
+            };
         }
 
         self.players[side.other() as usize].as_opponent()
@@ -439,11 +447,13 @@ impl Arena {
         self.players
             .iter()
             .zip(Side::ALL)
-            .map(|(player, side)| Named {
+            .map(|(player, side)| (player, side, player.as_opponent()))
+            .map(|(player, side, Opponent { callsign, look, .. })| Named {
                 side,
                 team: self.fight.team_of(side),
                 is_bot: player.pilot_id().is_none(),
-                callsign: player.as_opponent().callsign,
+                callsign,
+                look,
             })
             .collect()
     }

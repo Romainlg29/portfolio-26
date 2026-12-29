@@ -1,12 +1,13 @@
 import type { BoardKey } from "@/deck/board";
 import {
-  askKey,
   CALLING,
   CANCEL,
+  DAILY,
   JOIN,
   readStep,
   ROOMS,
 } from "@/deck/fightSteps";
+import { askKey } from "@/deck/stepKeys";
 import { stepKeyId, useStep } from "@/deck/useStep";
 import { isHeadset } from "@/quality/isHeadset";
 import { needsHomeScreen } from "@/shell/fullscreen";
@@ -117,6 +118,7 @@ const isThere = ({ id }: BoardKey): boolean =>
   id !== TO_PEOPLE || serverAddress() !== null;
 
 const withDeed = (key: BoardKey): LiveKey => {
+  if (key.id === DAILY) return { ...key, press: () => openPage("daily") };
   if (key.id === JOIN) return { ...key, press: () => openPage("join") };
   if (key.id === ROOMS) return { ...key, press: () => openPage("rooms") };
 
@@ -140,7 +142,7 @@ export const readFight: ReadPage = (context) => {
 
   return {
     ...page,
-    lines: readLines(isHome, isCompact),
+    lines: page.lines ?? readLines(isHome, isCompact),
     alert: readAlert(),
     groups: [{ columns: keys.length, keys }],
   };

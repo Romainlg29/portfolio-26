@@ -1,7 +1,8 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useEffect, useRef, useState } from "react";
-import type { Object3D } from "three";
+import type { Object3D, PerspectiveCamera } from "three";
 import type { WebGPURenderer } from "three/webgpu";
+import { isHeadset } from "@/quality/isHeadset";
 import { compilePasses, type Pass } from "@/scene/rehearse";
 import type { Ground } from "../ground";
 import { compileHelmet } from "./compileHelmet";
@@ -85,12 +86,18 @@ export const FlightReady: FC<{
     // First what the other one is drawn from
     const passes = [{ scene, camera, target, isOpaqueOnly: true }, canvas];
 
+    // Only who is likely to put one on waits for what a headset draws
+    const worn = isHeadset()
+      ? clouds.worn.passesOf(renderer, camera as PerspectiveCamera)
+      : [];
+
     const compile = async (): Promise<void> => {
       await compilePasses(renderer, passes, {
         isAll: true,
         hasOutput: true,
         isLeftOut: isFlame,
       });
+      await compilePasses(renderer, worn);
       await compileHelmet(renderer, scene, { camera, solid: target });
       await untilReady(ground);
       await compileGround(renderer, ground, passes);
