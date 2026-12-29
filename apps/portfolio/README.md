@@ -1163,13 +1163,19 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
   `VR_Grip_*` nodes, wherever the hand really is. While it is looked at, a card over
   it says what its buttons do (`FIGHT_HINTS`).
 - A switch, a guard, a lever, a knob and the eject handle want to be gripped, and
-  then moved (`ControlGrip`). A hand whose thumb and finger are within 3 cm of one
-  opens about it, and it is named. The grip, the trigger or a bare hand's pinch takes
-  it, and only a hand by none has the stick or the throttle by its grip. The control
-  goes with the hand about its own hinge (`heldControls`, which `useDrives` puts
-  before what is set). Past the middle it is pressed as by a mouse, so what a control
-  does is never told here, and one that is refused springs back. A finger alone only
-  presses buttons and screens.
+  then moved (`ControlGrip`). The grip, the trigger or a bare hand's pinch takes one,
+  and it goes with the hand about its own hinge (`heldControls`, which `useDrives`
+  puts before what is set). Moved by two fifths of its way it is pressed as by a
+  mouse, so what a control does is never told here, and one that is refused springs
+  back. A finger alone only presses buttons and screens.
+- What a hand takes as its grip closes is decided once, in this order: the lever that
+  it is on (`leverAt`), the switch at its fingers, the lever that it is by, a switch a
+  little farther off, and by none of them its own lever, from wherever it is. Either
+  lever or switch is named before that. What it closed on it keeps to until it opens,
+  and a grip that slackens a little is still closed (`isSqueezed`).
+- An empty hand never fires. The stick, the throttle and the buttons on them are not
+  for a finger or a ray (`isOnLever`), and by a lever that is not held the trigger does
+  nothing. One that is pulled as the hand closes on the stick does not count either.
 - The hands are the hangar's (`HandPair`, `CockpitHand`, `SeatGrips`), and press what
   a mouse presses (`cockpitInReach`). Only what a fight's buttons do is here
   (`VrHands`). What the grips read is turned into the seat first: centred anew, the

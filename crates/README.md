@@ -747,7 +747,39 @@ that `matched` has the `arenaMeters` of `battle.rs`.
 | `ARMS`, `ARMS_FILE` | Other guns and missiles, as above. Neither has to be there                                |
 | `ACCOUNTS_DOMAIN`   | Turns accounts on, such as `romain-legall.fr`. Passkeys are bound to this domain for good |
 | `PILOT_FILE`        | Another model for the AI bot than the one built in                                        |
+| `ALERTS_URL`        | Is told of alerts, as below                                                               |
+| `ALERTS_TOKEN`      | What is shown there, as `Authorization: Bearer`                                           |
 | `DATA_DIR`          | Where `portfolio.db` and the recordings are. Losing it loses all of them                  |
+
+### Watching over it
+
+Once a minute the server keeps how it fares (`watch.rs`, table `metrics`): its processor time and
+memory as shares of what the container may use, those of the whole machine (`machine.rs`), the disk,
+pilots, and how many requests came, were refused or failed. Once an hour the log has a line of it.
+
+`sentry.rs` goes by every answer and counts refusals by address. Some of a kind within ten minutes are
+an alert, and so are ten times as many from all addresses together:
+
+| Alert                         | From one address | What it is                                                           |
+| ----------------------------- | ---------------- | -------------------------------------------------------------------- |
+| `breakIn`                     | 5                | Wrong passkeys, recovery codes or codes of another browser           |
+| `cheating`                    | 5                | Lessons, challenges and shared flights that the server does not take |
+| `probing`                     | 10               | Addresses that do not exist, such as `/.env`                         |
+| `trespassing`                 | 10               | Pages of other sites                                                 |
+| `flooding`                    | 20               | More than is allowed (`guard.rs`), or a socket that is hung up on    |
+| `failing`                     | 5, from anybody  | Answers of 500 and above                                             |
+| `processor`, `memory`, `disk` |                  | Over 90% for five minutes                                            |
+
+Alerts are counted within the minute, and stay with their address (`/64` for IPv6) for 30 days, as do
+metrics. The privacy page says so. Nobody is shut out by an alert: the limits of `guard.rs` hold anyway.
+
+- `docker exec <container> combat alerts [days]` and `combat metrics [hours]` print them, in UTC.
+- The log has each alert as a warning, without the address.
+- `ALERTS_URL` is told of each kind once an hour at most, also without addresses. That is the
+  topic `combat` of the ntfy for all projects, which takes it with `ALERTS_TOKEN`, set in Dokploy.
+  A Discord webhook would do as well, without a token.
+
+A whole server that is down cannot tell anybody. That takes a check from outside.
 
 Once a day the server writes `copies/portfolio.db` in `DATA_DIR`, whole and as of then. That is the
 file for a backup to take, along with `flights`: `portfolio.db` itself may be halfway through a

@@ -18,6 +18,18 @@ type Held = Pick<XRInputSource, "gamepad"> | null;
 export const isDown = (source: Held, button: number): boolean =>
   (source?.gamepad?.buttons[button]?.value ?? 0) > PRESSED;
 
+/** A grip that has closed on something may slacken a little. */
+const SQUEEZED = { from: 0.4, until: 0.2 } as const;
+
+/**
+ * Whether a hand squeezes its grip.
+ * @param wasSqueezed Whether it did in the frame before
+ * @hot
+ */
+export const isSqueezed = (source: Held, wasSqueezed: boolean): boolean =>
+  (source?.gamepad?.buttons[BUTTONS.grip]?.value ?? 0) >
+  (wasSqueezed ? SQUEEZED.until : SQUEEZED.from);
+
 /** How far the trigger is pulled, 0 to 1. @hot */
 export const triggerOf = (source: Held): number =>
   source?.gamepad?.buttons[BUTTONS.trigger]?.value ?? 0;

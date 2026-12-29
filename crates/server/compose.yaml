@@ -12,6 +12,10 @@ services:
       # ACCOUNTS_DOMAIN: romain-legall.fr
       # Other guns and missiles: only what is to change, as ../README.md lists it
       # ARMS: '{ "shortRange": { "mostLoadFactor": 60 }, "gun": { "damage": 20 } }'
+      # Where alerts go, with a token that may write there. The token is set in Dokploy, and
+      # without one nothing gets there
+      ALERTS_URL: ${ALERTS_URL:-https://ntfy.romain-legall.fr/combat}
+      ALERTS_TOKEN: ${ALERTS_TOKEN:-}
       # Another model for the AI bot than the one built in: a file in the volume
       # PILOT_FILE: /data/pilot.bin
     expose:

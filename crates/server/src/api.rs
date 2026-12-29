@@ -7,11 +7,13 @@ use crate::gallery;
 use crate::lobby::{Lobby, Presence};
 use crate::records::{PastFight, Pilot, PilotId, RecordsError};
 use crate::school;
+use crate::sentry;
 use crate::session;
 use crate::upload::{self, asker, upload};
 use axum::body::Body;
 use axum::extract::{DefaultBodyLimit, Path, Query, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
+use axum::middleware;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get, post};
 use axum::{Json, Router};
@@ -65,6 +67,10 @@ pub fn router(lobby: Lobby) -> Router {
         .layer(SetResponseHeaderLayer::overriding(
             header::X_CONTENT_TYPE_OPTIONS,
             HeaderValue::from_static("nosniff"),
+        ))
+        .layer(middleware::from_fn_with_state(
+            (lobby.sentry().clone(), lobby.guard().clone()),
+            sentry::look_on,
         ))
         .with_state(lobby)
 }

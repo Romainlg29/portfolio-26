@@ -8,6 +8,7 @@ use crate::protocol::{Mode, Refusal, ToPilot};
 use crate::queue::{Queue, Ticket};
 use crate::records::{Pilot, PilotId, Records};
 use crate::rooms::{ListedFight, Party, RoomError, Rooms, Terms};
+use crate::sentry::Sentry;
 use crate::stakes::Stakes;
 use combat::arms::Arms;
 use combat::battle::Battle;
@@ -69,6 +70,7 @@ struct Inner {
     hall: Mutex<Hall>,
     records: Records,
     guard: Guard,
+    sentry: Sentry,
     notices: Notices,
     /// None for a server without any
     accounts: Option<Arc<Accounts>>,
@@ -179,6 +181,7 @@ impl Lobby {
             hall: Mutex::default(),
             records,
             guard,
+            sentry: Sentry::default(),
             notices,
             accounts: None,
             arms: Arms::default(),
@@ -255,6 +258,10 @@ impl Lobby {
 
     pub fn guard(&self) -> &Guard {
         &self.0.guard
+    }
+
+    pub fn sentry(&self) -> &Sentry {
+        &self.0.sentry
     }
 
     pub fn notices(&self) -> &Notices {
