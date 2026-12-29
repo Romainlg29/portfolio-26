@@ -7,7 +7,7 @@ import {
 } from "three";
 import { smoothstep, uniform, uv } from "three/tsl";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { hangBefore, ORDER, OVER_ALL } from "./overlay";
+import { hangBefore, ORDER, OVER_ALL } from "@/headset/overlay";
 
 const METERS = 10;
 /** Of its distance: past the edges of any headset's sight. */

@@ -19,7 +19,7 @@ import { HandPair, type OtherUse } from "@/headset/HandPair";
 import { hasBoard } from "@/jet/cockpit/boardOnScreen";
 import { Blackout } from "./Blackout";
 import { useHelmet } from "../hud/useHelmet";
-import { markReversed, reverseDepth, seeAll } from "./eyes";
+import { markReversed, reverseDepth, seeAll } from "@/headset/eyes";
 import { Cinema } from "./Cinema";
 import { FrameRate } from "./FrameRate";
 import { NightSight } from "./NightSight";

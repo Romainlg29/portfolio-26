@@ -5,7 +5,7 @@ import {
   PlaneGeometry,
   SRGBColorSpace,
 } from "three";
-import { OVER_ALL } from "@/dogfight/vr/overlay";
+import { OVER_ALL } from "./overlay";
 
 const PIXELS = { width: 1024, height: 128 };
 const FONT = '600 60px "B612", sans-serif';

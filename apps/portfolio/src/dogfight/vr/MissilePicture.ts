@@ -26,7 +26,7 @@ import { PILOT_JET } from "../scene/ghost";
 import { MissileCamera, WIDE_DEGREES } from "../scene/MissileCamera";
 import { SkyDome } from "../scene/SkyDome";
 import { nightTint } from "./NightSight";
-import { ORDER, OVER_ALL } from "./overlay";
+import { ORDER, OVER_ALL } from "@/headset/overlay";
 import { createScreen } from "./pictureScreen";
 import { useVr } from "./useVr";
 

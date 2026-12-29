@@ -11,7 +11,7 @@ import {
   SRGBColorSpace,
   Vector3,
 } from "three";
-import { ORDER, OVER_ALL } from "@/dogfight/vr/overlay";
+import { ORDER, OVER_ALL } from "./overlay";
 import { hardpoints, useLoadout } from "@/jet/hardpoints";
 import { isBehindBody } from "@/jet/hardpoints/behindBody";
 import { describeLabel, nameOfLabel } from "@/jet/hardpoints/labels";

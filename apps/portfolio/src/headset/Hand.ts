@@ -14,7 +14,7 @@ import { buttonName } from "@/access/buttonName";
 import { useOutlines } from "@/access/outlined";
 import { OUTLINE_NAMES } from "@/access/outlineNames";
 import type { BoardEntry } from "@/deck/board";
-import { ORDER, OVER_ALL } from "@/dogfight/vr/overlay";
+import { ORDER, OVER_ALL } from "./overlay";
 import { CockpitHand } from "./CockpitHand";
 import { cockpitInReach } from "./cockpitInReach";
 import { Fingertip } from "./Fingertip";

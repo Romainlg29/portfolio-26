@@ -6,7 +6,7 @@ import {
   SRGBColorSpace,
 } from "three";
 import type { BoardEntry } from "@/deck/board";
-import { ORDER, OVER_ALL } from "@/dogfight/vr/overlay";
+import { ORDER, OVER_ALL } from "./overlay";
 
 const PIXELS = { width: 640, height: 512 } as const;
 const WIDTH_METERS = 0.17;

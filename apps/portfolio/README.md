@@ -375,7 +375,9 @@ reader.
 
 In a headset's own browser (`isHeadset`) the page has "Enter VR" beside its other
 buttons. It puts the visitor in the hangar, at the station they were reading. No
-other browser fetches `HangarVisit`, which leads the rest of `src/headset`.
+other browser fetches `HangarVisit`, which leads the rest of `src/headset`. How a headset is
+taken on and off again is `WornSession`, for the hangar and the fight alike: each is a
+`WornPlace`, which `useWornSession` fetches.
 
 | To                                     | Controllers                                                  |
 | -------------------------------------- | ------------------------------------------------------------ |
@@ -1109,7 +1111,7 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
   or Y shuts it. Clips are still cut and shared on the page alone.
 - A headset draws by WebGL (`drawsByWebGL`) and in the low tier: its browser has
   had WebXR for WebGL for years, and for WebGPU only just.
-- `VrFlight` opens and ends the session. While it is on, the headset's own frames
+- `WornSession` opens and ends the session. While it is on, the headset's own frames
   drive the scene, and React Three Fiber's loop stands still.
 - The headset stops the window's own frames meanwhile, and shows black until it is
   given a picture. Three waits for its shaders by those frames, and the land for
@@ -1117,7 +1119,7 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
   desktop browser stops nothing, and does not show what waits for ever.
 - `VrCockpit` puts the visitor's head where the pilot's is, whatever the height of
   their chair. The head is only ever moved by the visitor: no shaking, no sinking
-  under load, no look at the other jet, and no replay from outside. In rough air only the
+  under load and no look at the other jet. In rough air only the
   jet itself moves, by 1 to 2 degrees a second in a storm. The sky takes 1.8 seconds
   or more to come through the visor, and never dazzles.
 - The scene keeps its depth reversed, and a headset hands out projections that do

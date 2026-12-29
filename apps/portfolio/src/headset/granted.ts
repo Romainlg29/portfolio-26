@@ -1,4 +1,4 @@
-import { keepWindowFrames } from "@/dogfight/vr/keepWindowFrames";
+import { keepWindowFrames } from "./keepWindowFrames";
 
 declare global {
   interface Window {
