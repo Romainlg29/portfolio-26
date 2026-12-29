@@ -67,7 +67,11 @@ const Bar: FC<{ arranger: Arranger }> = ({ arranger }) => {
   useArrows(arranger);
 
   return (
-    <div className="arrange-bar" role="group" aria-label="Helmet display">
+    <div
+      className="arrange-bar glass-sheet"
+      role="group"
+      aria-label="Helmet display"
+    >
       <p role="status">{describeSubject()}</p>
       {readArrangeKeys().map((key) => (
         <Key key={key.id} arrangeKey={key} />

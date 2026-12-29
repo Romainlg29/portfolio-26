@@ -2,7 +2,7 @@
  * What is pressed on a page is of glass. Where scripts run it is Glisse's, which bends what
  * is behind it and gives way under a finger. The rest here is what stands in for it: on
  * the pages as they are written, before their scripts come, and on those without any.
- * Nothing is blurred over a fight that is flown by touch, where it would cost frames.
+ * In the cockpit it is only dimmed (`dogfight.css`): a blur would cost frames there.
  */
 :root {
   --glass-fill: rgb(38 42 47 / 42%);

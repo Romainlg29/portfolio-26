@@ -9,6 +9,7 @@ import {
 import { Painter } from "@/consoles/Painter";
 import type { Region } from "@/consoles/regions";
 import type { LoosePage as PageName } from "@/deck/arrangement";
+import { cutWindow, paintRim } from "@/headset/glass";
 import { type Item, meetObject, type Met } from "@/headset/panel";
 import { ORDER, OVER_ALL } from "@/headset/overlay";
 import type { Blueprint } from "@/jet/blueprint";
@@ -18,10 +19,13 @@ import { whileLit } from "@/jet/cockpit/screenPower";
 import { screenGlow } from "@/scene/leaveLight";
 import { playCue } from "@/sound/cues";
 import { createScreen } from "../pictureScreen";
+import { WINDOW_RADIUS } from "./ThingFrame";
 
 /** In the units of the cockpit's screens. */
-const PAGE = { width: 334, height: 214, margin: 10 } as const;
+const PAGE = { width: 334, height: 214, margin: 16 } as const;
 const PIXEL_RATIO = 2;
+/** A little of the world comes through it. */
+const OPACITY = 0.92;
 const BRIGHTNESS = 1.3;
 /** A page is drawn no more often than this, however quick it is on the screen. */
 const LEAST_MILLISECONDS = 150;
@@ -58,10 +62,7 @@ export class LoosePage extends Mesh<PlaneGeometry, MeshBasicMaterial> {
     this.renderOrder = ORDER.picture;
     this.frustumCulled = false;
     this._texture = texture;
-    this._painter = new Painter(
-      canvas.getContext("2d", { alpha: false })!,
-      PAGE.width,
-    );
+    this._painter = new Painter(canvas.getContext("2d")!, PAGE.width);
   }
 
   /** How long it has been due, in milliseconds: less than nothing if it is not. */
@@ -92,19 +93,20 @@ export class LoosePage extends Mesh<PlaneGeometry, MeshBasicMaterial> {
         page,
         {
           x: margin,
-          y: margin / 2,
+          y: margin * 0.6,
           width: width - margin * 2,
-          height: height - margin * 1.5,
+          height: height - margin * 1.6,
         },
         blueprint,
       );
 
       return 0;
     })(painter, 0);
-    painter.outline(
-      { x: 1, y: 1, width: width - 2, height: height - 2 },
-      "line",
-    );
+
+    const glass = { x: 0, y: 0, width, height };
+
+    cutWindow(painter.context, glass, WINDOW_RADIUS, OPACITY);
+    paintRim(painter.context, glass, WINDOW_RADIUS, 1.5);
     painter.end();
     this._texture.needsUpdate = true;
   }

@@ -617,7 +617,7 @@ of it.
   pages as they are written, without scripts, and for the account's, whose policy lets no
   script add a style. `.glass-sheet` is a panel that scrolls.
 - The dogfight's keys give way too, but nothing is bent over a fight
-  (`data-glisse-refraction`), and nothing is blurred there on a touch screen: it would be
+  (`data-glisse-refraction`), and nothing is blurred there on any screen: it would be
   worked out again for each frame.
 - What follows a pointer or the camera is `--glass-solid`, without a blur.
 
@@ -705,6 +705,8 @@ README has the protocol.
   wide screen come out the same way (`LoosePages`), answer a press there, and go back when
   they are let go of by the screen. Nothing hung costs nothing: hung items are painted on one
   second canvas (`Sheet`) in every other of the visor's frames, and one page a frame at most.
+- Glass in the cockpit is only dimmed, with no blur and no shine: `headset/glass.ts` paints it
+  for the plates, the `KeyBar` and the loose pages, and `dogfight.css` sets it for the page.
 - Behind a menu the cockpit is dark by the picture's exposure. What a hand points with, and
   every `Plate`, has to go through `glowAsScreens`, or it is as dark as the rest.
 - The helmet has four views (`useHelmet`), put on anew for each fight: its marks
