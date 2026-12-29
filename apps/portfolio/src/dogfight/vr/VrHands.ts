@@ -1,7 +1,6 @@
 import type { Combat } from "../combat/Combat";
 import { isFlying } from "../combat/useDogfight";
 import { nextCamera, toggleHelmet } from "../hud/useHelmet";
-import type { HelmetSetting } from "@/jet/cockpit/seat";
 import { BUTTONS, isDown, pulse } from "@/headset/gamepad";
 import {
   type GrippingHands,
@@ -9,11 +8,19 @@ import {
   SeatGrips,
 } from "@/headset/SeatGrips";
 import {
-  type JetAction,
   type Demand,
   FULL_THROTTLE,
   type InputDevice,
 } from "../input/PilotInput";
+import { useControls } from "../input/useControls";
+import {
+  partOf,
+  sideOf,
+  type WornAction,
+  type WornButton,
+  wornButtons,
+  wornSides,
+} from "../input/wornBindings";
 
 const GUN_PULSE = { strength: 0.35, milliseconds: 40, everySeconds: 0.06 };
 const HIT_PULSE = { strength: 1, milliseconds: 180 };
@@ -31,86 +38,71 @@ const SETTLES_MILLISECONDS = 250;
 /** A frame that came late moves no lever farther than this. */
 const LONGEST_SECONDS = 0.1;
 
-type HeldAction =
-  | JetAction
-  | HelmetSetting
-  | "switchRadar"
-  | "toggleBrake"
-  | "nextCamera"
-  | "openMenu"
-  | "togglePlay"
-  | "fire"
-  | "nextArm"
-  | "showMissile";
+type HeldAction = WornAction | "togglePlay";
 
-/**
- * A button that does a second thing when it is held does its first as it is let
- * go of, but the one that cannot wait.
- */
+/** A button, and what it does. */
 type Press = {
   side: HandSide;
   button: number;
   /** Whether that hand has its lever, or has not. Left out, either will do */
   isHolding?: boolean;
-  action: HeldAction;
-  held?: HeldAction;
-  isAtOnce?: boolean;
+  /** Always the same, or by what the pilot put on that button */
+  does: "openMenu" | "togglePlay" | WornButton;
 };
 
-const { trigger, stick, lower, upper } = BUTTONS;
+const { trigger } = BUTTONS;
 
 /**
- * What the buttons do. As on the real stick and throttle, what fights is only
- * there for a hand that holds them. One that does not is free for the cockpit:
- * its trigger is the pointer's own (`HandPair`).
+ * As on the real stick and throttle, what fights is only there for a hand that
+ * holds them. One that does not is free for the cockpit: its trigger is the
+ * pointer's own (`HandPair`), and its other buttons are never changed, so there is
+ * always a way to the menu.
  */
 const PRESSES: readonly Press[] = [
-  { side: "right", button: trigger, isHolding: true, action: "fire" },
-  {
-    side: "right",
-    button: lower,
-    isHolding: true,
-    action: "nextArm",
-    held: "showMissile",
-  },
-  {
-    side: "right",
-    button: upper,
-    isHolding: true,
-    action: "lock",
-    held: "nextTarget",
-  },
-  { side: "right", button: upper, isHolding: false, action: "openMenu" },
-  { side: "right", button: lower, isHolding: false, action: "togglePlay" },
-  { side: "right", button: stick, action: "centerLook", held: "nextCamera" },
-  {
-    side: "left",
-    button: trigger,
-    isHolding: true,
-    action: "releaseDecoy",
-    held: "releaseChaff",
-    isAtOnce: true,
-  },
-  {
-    side: "left",
-    button: lower,
-    isHolding: true,
-    action: "toggleBrake",
-    held: "toggleLimiter",
-  },
-  {
-    side: "left",
-    button: upper,
-    isHolding: true,
-    action: "switchRadar",
-    held: "seeThrough",
-  },
-  { side: "left", button: upper, isHolding: false, action: "openMenu" },
-  { side: "left", button: lower, isHolding: false, action: "togglePlay" },
-  { side: "left", button: stick, action: "centerLook", held: "helmetMarks" },
+  ...wornButtons.map((does): Press => {
+    const part = partOf(does);
+
+    return {
+      side: sideOf(does),
+      button: BUTTONS[part],
+      ...(part === "stick" ? {} : { isHolding: true }),
+      does,
+    };
+  }),
+  ...wornSides.flatMap((side): readonly Press[] => [
+    { side, button: BUTTONS.upper, isHolding: false, does: "openMenu" },
+    { side, button: BUTTONS.lower, isHolding: false, does: "togglePlay" },
+  ]),
 ];
 
-/** What the trigger can be set to, in the order that A goes through them. */
+/** What cannot wait to see whether its button is held. */
+const AT_ONCE: ReadonlySet<HeldAction> = new Set([
+  "fire",
+  "releaseDecoy",
+  "releaseChaff",
+]);
+
+const tapOf = ({ does }: Press): HeldAction | null =>
+  does === "openMenu" || does === "togglePlay"
+    ? does
+    : useControls.getState().worn[does].tap;
+
+const heldOf = ({ does }: Press): WornAction | null =>
+  does === "openMenu" || does === "togglePlay"
+    ? null
+    : useControls.getState().worn[does].held;
+
+/**
+ * A button that does a second thing when it is held does its first as it is let
+ * go of, but for one that cannot wait.
+ */
+const waits = (press: Press): boolean => {
+  const tap = tapOf(press);
+
+  return heldOf(press) !== null && tap !== null && !AT_ONCE.has(tap);
+};
+
+/** What the trigger can be set to, in the order that a button goes through them. */
 const ARMS = ["gun", "aam_long_range", "aam_short_range"] as const;
 
 export type VrHandsOptions = {
@@ -129,7 +121,7 @@ export type VrHandsOptions = {
 /**
  * A headset's two controllers as stick and throttle: whoever squeezes a grip has
  * the stick in that hand, or the lever, and its buttons with it. The thumbs fly
- * without.
+ * without. What each button does is the pilot's to choose (`wornBindings`).
  */
 export class VrHands implements InputDevice {
   protected readonly _options: VrHandsOptions;
@@ -144,7 +136,10 @@ export class VrHands implements InputDevice {
   protected readonly _stopFeeling: () => void;
   /** Since when each hand has its lever */
   protected readonly _heldSince = { left: UP, right: UP };
-  protected _isGunHeld = false;
+  /** The button that has the gun fire now */
+  protected _gun: Press | null = null;
+  /** The hand that last let something go: it is the one that feels it */
+  protected _firedBy: HandSide = "right";
   protected _hadLever = false;
   protected _untilPulse = 0;
   protected _last = 0;
@@ -182,7 +177,7 @@ export class VrHands implements InputDevice {
       this._grips.track(hands, controls.throttle / FULL_THROTTLE, seconds);
       this._moveLever();
     } else this.release();
-    if (!this._grips.isHolding("right")) this._isGunHeld = false;
+    if (this._gun && !this._isFor(this._gun)) this._gun = null;
     this._noteHold("left", milliseconds);
     this._noteHold("right", milliseconds);
     this._press(milliseconds);
@@ -198,14 +193,14 @@ export class VrHands implements InputDevice {
     demand.pitch += pose.pitch;
     demand.yaw += pose.yaw;
     demand.lever += leverRate;
-    demand.isFiring ||= this._isGunHeld;
+    demand.isFiring ||= this._gun !== null;
     this._feelGun(seconds);
   }
 
   release(): void {
     this._grips.release();
     this._moveLever();
-    this._isGunHeld = false;
+    this._gun = null;
   }
 
   dispose(): void {
@@ -220,6 +215,11 @@ export class VrHands implements InputDevice {
 
     if (!this._grips.isHolding(side)) since[side] = UP;
     else if (since[side] === UP) since[side] = milliseconds;
+  }
+
+  /** Whether a button does its thing for that hand as it is: gripping, or not. */
+  protected _isFor({ side, isHolding }: Press): boolean {
+    return isHolding === undefined || isHolding === this._grips.isHolding(side);
   }
 
   /** Whether a trigger is only pulled with the hand that closes. */
@@ -274,27 +274,20 @@ export class VrHands implements InputDevice {
 
   /** What went down for one thing does no other as the hand takes its lever. */
   protected _down(index: number, press: Press, milliseconds: number): void {
-    const { side, action, held, isHolding, isAtOnce } = press;
-
-    if (isHolding !== undefined && isHolding !== this._grips.isHolding(side)) {
-      return;
-    }
-    if (this._isSettling(press, milliseconds)) return;
+    if (!this._isFor(press) || this._isSettling(press, milliseconds)) return;
 
     this._since[index] = milliseconds;
     this._wasHeld[index] = false;
-    if (held === undefined || isAtOnce === true) this._act(action);
+    if (!waits(press)) this._act(tapOf(press), press);
   }
 
   /** @hot */
-  protected _stayDown(
-    index: number,
-    { side, held }: Press,
-    milliseconds: number,
-  ): void {
+  protected _stayDown(index: number, press: Press, milliseconds: number): void {
+    const held = heldOf(press);
+
     // While the menu is up there is nothing to hold for
     if (
-      held === undefined ||
+      held === null ||
       this._wasHeld[index] === true ||
       milliseconds - this._since[index]! < HELD_MILLISECONDS ||
       !isFlying()
@@ -303,37 +296,39 @@ export class VrHands implements InputDevice {
     }
 
     this._wasHeld[index] = true;
-    this._act(held);
-    this._pulse(side, CHOICE_PULSE);
+    this._act(held, press);
+    this._pulse(press.side, CHOICE_PULSE);
   }
 
-  protected _up(index: number, { action, held, isAtOnce }: Press): void {
-    const isTap = held !== undefined && isAtOnce !== true;
-
+  protected _up(index: number, press: Press): void {
     this._since[index] = UP;
-    if (action === "fire") this._isGunHeld = false;
-    if (isTap && this._wasHeld[index] !== true) this._act(action);
+    if (this._gun === press) this._gun = null;
+    if (waits(press) && this._wasHeld[index] !== true) {
+      this._act(tapOf(press), press);
+    }
   }
 
-  protected _act(action: HeldAction): void {
+  protected _act(action: HeldAction | null, press: Press): void {
     const { onCenter, onMenu, onPlay } = this._options;
 
     if (action === "openMenu") onMenu();
     else if (action === "togglePlay") onPlay();
     // It centres the view from the menu too
     else if (action === "centerLook") onCenter();
-    else if (isFlying()) this._fly(action);
+    else if (action !== null && isFlying()) this._fly(action, press);
   }
 
   /** What only a jet that flies is asked. */
   protected _fly(
     action: Exclude<HeldAction, "openMenu" | "centerLook" | "togglePlay">,
+    press: Press,
   ): void {
     const { combat, onShowMissile } = this._options;
     const { input } = combat;
 
-    if (action === "fire") this._fire();
-    else if (action === "nextArm") this._chooseNextArm();
+    if (action === "fire") this._fire(press);
+    else if (action === "launch") this._launch(press);
+    else if (action === "nextArm") this._chooseNextArm(press);
     else if (action === "showMissile") onShowMissile();
     else if (action === "toggleBrake") input.isBrakeOut = !input.isBrakeOut;
     else if (action === "nextCamera") toggleHelmet(nextCamera());
@@ -348,21 +343,24 @@ export class VrHands implements InputDevice {
   }
 
   /** The trigger has what was chosen go: rounds as long as it is held. */
-  protected _fire(): void {
-    const { combat } = this._options;
-
-    if (combat.input.trigger === "gun") {
-      this._isGunHeld = true;
+  protected _fire(press: Press): void {
+    if (this._options.combat.input.trigger !== "gun") {
+      this._launch(press);
 
       return;
     }
 
-    combat.act("launch");
-    this._pulse("right", LAUNCH_PULSE);
+    this._gun = press;
+    this._firedBy = press.side;
+  }
+
+  protected _launch({ side }: Press): void {
+    this._options.combat.act("launch");
+    this._pulse(side, LAUNCH_PULSE);
   }
 
   /** The gun, the missile led by radar, and the one led by heat, in turn. */
-  protected _chooseNextArm(): void {
+  protected _chooseNextArm({ side }: Press): void {
     const { combat } = this._options;
 
     if (combat.isGunsOnly) return;
@@ -373,7 +371,7 @@ export class VrHands implements InputDevice {
 
     combat.input.trigger = next === "gun" ? "gun" : "missile";
     if (next !== "gun" && next !== weapon) combat.act("switchWeapon");
-    this._pulse("right", CHOICE_PULSE);
+    this._pulse(side, CHOICE_PULSE);
   }
 
   /** @hot */
@@ -382,6 +380,6 @@ export class VrHands implements InputDevice {
     if (!this._options.combat.isGunFiring || this._untilPulse > 0) return;
 
     this._untilPulse = GUN_PULSE.everySeconds;
-    this._pulse("right", GUN_PULSE);
+    this._pulse(this._firedBy, GUN_PULSE);
   }
 }

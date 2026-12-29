@@ -33,6 +33,7 @@ import {
   writeWish,
 } from "./protocol";
 import { pressLook } from "./useLook";
+import { pressWornKeys } from "./wornKeys";
 import { openWornAccount, pressWornAccount } from "./wornAccount";
 import { goToStep, stepKeyId, type Step, stepOn, useStep } from "./useStep";
 
@@ -201,7 +202,7 @@ const takeStep = (step: Step): void => {
 export const pressBoard = (id: string): void => {
   // Nobody is there to press it any more
   if (useDeck.getState().isLeaving || pressControllers(id)) return;
-  if (pressWornAccount(id) || pressLook(id)) return;
+  if (pressWornKeys(id) || pressWornAccount(id) || pressLook(id)) return;
   if (isWorn() && id === tabKeyOf(ACCOUNT_TAB).id) {
     openWornAccount();
 

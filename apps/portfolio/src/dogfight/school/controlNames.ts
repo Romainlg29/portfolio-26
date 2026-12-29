@@ -1,21 +1,28 @@
-import { FIGHT_CONTROLLERS } from "@/deck/controllers";
 import { commandRows } from "../board/commandRows";
 import { nameOfCode, readLayout } from "../board/keyNames";
 import type { Command } from "../input/bindings";
 import { useControls } from "../input/useControls";
+import {
+  isWornAction,
+  nameOfPress,
+  nameOnHand,
+  partOf,
+  pressesOf,
+  sideOf,
+  type WornAction,
+} from "../input/wornBindings";
 import { isInVr } from "../vr/useVr";
 
 /** What the hands of a pilot are on. */
 export type Device = "keyboard" | "gamepad" | "touch" | "headset";
 
-type WornName = (typeof FIGHT_CONTROLLERS)[
-  | "flying"
-  | "fighting"][number]["name"];
+/** A hand on its lever, or what the pilot has put on a button. */
+type Worn = "Right grip" | "Left grip" | WornAction;
 
 type Control = {
   commands: readonly Command[];
-  /** Its name on the page of a headset's controllers */
-  worn: WornName;
+  /** What does it on a headset's controllers */
+  worn: Worn;
   /** What a headset has instead of a button for it */
   wornWords?: string;
   /** Which way that hand goes with it */
@@ -28,79 +35,74 @@ type Control = {
 const controls = {
   pull: {
     commands: ["pitchUp"],
-    worn: "Hold the stick",
+    worn: "Right grip",
     motion: "back",
     touch: "stick back",
   },
   push: {
     commands: ["pitchDown"],
-    worn: "Hold the stick",
+    worn: "Right grip",
     motion: "ahead",
     touch: "stick ahead",
   },
   roll: {
     commands: ["rollLeft", "rollRight"],
-    worn: "Hold the stick",
+    worn: "Right grip",
     motion: "aside",
     touch: "stick aside",
   },
   faster: {
     commands: ["throttleUp"],
-    worn: "Hold the throttle",
+    worn: "Left grip",
     motion: "ahead",
     touch: "throttle up",
   },
   slower: {
     commands: ["throttleDown"],
-    worn: "Hold the throttle",
+    worn: "Left grip",
     motion: "back",
     touch: "throttle down",
   },
-  gun: { commands: ["fire"], worn: "Fire, launch", touch: "the gun's key" },
+  gun: { commands: ["fire"], worn: "fire", touch: "the gun's key" },
   missile: {
     commands: ["launch"],
-    worn: "Fire, launch",
+    worn: "fire",
     touch: "the missile's key",
   },
   weapon: {
     commands: ["switchWeapon"],
-    worn: "Gun, radar, heat",
+    worn: "nextArm",
     touch: "Heat missile, behind the dots",
   },
   lock: {
     commands: ["lock"],
-    worn: "Lock, or drop it",
+    worn: "lock",
     touch: "the brackets",
   },
   look: {
     commands: ["lookAtFoe"],
-    worn: "Lock, or drop it",
+    worn: "lock",
     wornWords: "your head",
     touch: "the eye",
   },
   flares: {
     commands: ["releaseDecoy"],
-    worn: "Flares",
+    worn: "releaseDecoy",
     touch: "the flares' key",
   },
   chaff: {
     commands: ["releaseChaff"],
-    worn: "Chaff",
+    worn: "releaseChaff",
     touch: "the chaff's key",
   },
   limiter: {
     commands: ["toggleLimiter"],
-    worn: "AoA limiter",
+    worn: "toggleLimiter",
     touch: "AoA limiter, behind the dots",
   },
 } as const satisfies Readonly<Record<string, Control>>;
 
 export type ControlName = keyof typeof controls;
-
-const wornNames: readonly { name: string; value: string }[] = [
-  ...FIGHT_CONTROLLERS.flying,
-  ...FIGHT_CONTROLLERS.fighting,
-];
 
 const hasGamepad = (): boolean =>
   navigator.getGamepads?.().some((pad) => pad?.connected === true) ?? false;
@@ -119,16 +121,19 @@ const nameOnKeyboard = (command: Command): string => {
   return press === undefined ? "no key yet" : nameOfCode(press, readLayout());
 };
 
-const SAME = "The same";
+/** "Right grip + trigger": all but a thumbstick wants its hand's grip squeezed. */
+const nameWorn = (worn: Worn): string => {
+  if (!isWornAction(worn)) return worn;
 
-/** On a headset's controllers. "The same, held" is held of the entry before. */
-const nameWorn = (name: WornName): string => {
-  const place = wornNames.findIndex((entry) => entry.name === name);
-  const { value } = wornNames[place]!;
+  const [press] = pressesOf(useControls.getState().worn, worn);
 
-  return value.startsWith(SAME)
-    ? value.replace(SAME, wornNames[place - 1]!.value)
-    : value;
+  if (press === undefined) return "no button yet";
+  if (partOf(press.button) === "stick") return nameOfPress(press);
+
+  const name = nameOnHand(press);
+  const grip = sideOf(press.button) === "left" ? "Left grip" : "Right grip";
+
+  return `${grip} + ${name.replace("Trigger", "trigger")}`;
 };
 
 /** What does it on a device: the visitor's own keys, where they changed them. */

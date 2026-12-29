@@ -17,6 +17,7 @@ import { PressReader } from "@/dogfight/input/PressReader";
 import { type Action, PilotInput } from "@/dogfight/input/PilotInput";
 import { parseControls, useControls } from "@/dogfight/input/useControls";
 import { defaultWays } from "@/dogfight/input/ways";
+import { defaultWornBindings } from "@/dogfight/input/wornBindings";
 import { commandRows } from "@/dogfight/board/commandRows";
 import { nameOfCode } from "@/dogfight/board/keyNames";
 
@@ -153,6 +154,7 @@ describe("the kept controls", () => {
     ).toEqual({
       bindings: { ...defaultBindings, fire: ["Semicolon"] },
       ways: { ...defaultWays, lookAtFoe: "hold" },
+      worn: defaultWornBindings,
       mouseSpeed: 1,
       isLookUpInverted: true,
       isLookAsideInverted: false,

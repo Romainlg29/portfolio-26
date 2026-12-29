@@ -1170,6 +1170,8 @@ down far enough to look at every control: `seatReach.test.ts` does so, on the mo
 
 In the headset's own browser (`isHeadset`) the menu has "Fly
 in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
+At first the controllers do as below. "Change", among the controls, puts any of it on
+another button, in the hangar too.
 
 | To                              | Controllers                                             |
 | ------------------------------- | ------------------------------------------------------- |
@@ -1195,8 +1197,14 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
 - As on a real stick and throttle, what fights is only there for a hand that holds
   them. There is one trigger, so `PilotInput.trigger` says what it lets go, and the
   display marks it. Without a headset each has a key of its own, and it is null.
+- `input/wornBindings.ts` is the one table of what each button does, tapped and held.
+  `deck/wornKeys` is the page that changes it, and the cards over the hands, the menu
+  and the lessons all read it. It is kept with the keys in `dogfight-controls`, but is
+  reset by itself. An action that is put on a button changes places with what was
+  there (`putOn`). The gun is always on one button, alone, as that fires for as long as
+  it is held. A hand that grips nothing always has the menu on B and Y.
 - A button that does a second thing when held does its first as it is let go of,
-  but the flares, which cannot wait. A button that was down before the grip was
+  but the gun, flares and chaff, which cannot wait. A button that was down before the grip was
   squeezed does nothing: a trigger that pressed a switch fires no shot.
 - The wearer sees gloves (`Glove`, one draw each). Their shape is `hand.glb`, the
   WebXR input profiles' own hand (MIT, see `hand.LICENSE.txt`), of which the left one
@@ -1205,7 +1213,7 @@ in VR". No other browser fetches `VrFlight`, which is all of `src/dogfight/vr`.
   far each joint closes. One that points has its first finger out, and its end is
   what touches (`Fingertip`). One that grips sits on the lever itself, at the model's
   `VR_Grip_*` nodes, wherever the hand really is. While it is looked at, a card over
-  it says what its buttons do (`FIGHT_HINTS`).
+  it says what its buttons do (`fightHints`).
 - A switch, a guard, a lever, a knob and the eject handle want to be gripped, and
   then moved (`ControlGrip`). The grip, the trigger or a bare hand's pinch takes one,
   and it goes with the hand about its own hinge (`heldControls`, which `useDrives`

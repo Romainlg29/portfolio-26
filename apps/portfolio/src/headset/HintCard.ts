@@ -70,6 +70,7 @@ export class HintCard extends Mesh<PlaneGeometry, MeshBasicMaterial> {
     const { width, height } = PIXELS;
     const tall = Math.min(height, rows.length * ROW_PIXELS + PADDING * 2);
     const top = height - tall;
+    const pitch = (tall - PADDING * 2) / Math.max(rows.length, 1);
 
     context.clearRect(0, 0, width, height);
     if (rows.length > 0) {
@@ -83,7 +84,7 @@ export class HintCard extends Mesh<PlaneGeometry, MeshBasicMaterial> {
       context.textBaseline = "middle";
     }
     for (const [index, { name, value }] of rows.entries()) {
-      const y = top + PADDING + (index + 0.5) * ROW_PIXELS;
+      const y = top + PADDING + (index + 0.5) * pitch;
 
       context.textAlign = "left";
       context.font = FONTS.name;
