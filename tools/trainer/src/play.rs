@@ -39,6 +39,15 @@ const PLACE_WORTH: f32 = 0.2;
 const PLACE_METERS: f32 = 6_000.0;
 /// How many choices in a row the memory is learned over.
 pub const SEQUENCE: usize = 32;
+/// What the rewards of a learner are made of, in the order of `Tally::parts`.
+pub const PARTS: usize = 7;
+const HULL: usize = 0;
+const PLACE: usize = 1;
+const MISSILES: usize = 2;
+const DECOYS: usize = 3;
+const KILLS: usize = 4;
+const WAITING: usize = 5;
+const END: usize = 6;
 /// How often one that is flown against is given more than the game would.
 const CHEATS: f32 = 0.25;
 /// At most, how much more its jet does, and how many times over it takes a hit.
@@ -154,6 +163,8 @@ pub struct Tally {
     pub fights: u32,
     pub returns: f32,
     pub seconds: f32,
+    /// The same rewards by what each was for, see `PARTS`
+    pub parts: [f32; PARTS],
 }
 
 impl Tally {
@@ -164,6 +175,7 @@ impl Tally {
         self.fights += other.fights;
         self.returns += other.returns;
         self.seconds += other.seconds;
+        self.parts.iter_mut().zip(other.parts).for_each(|(sum, part)| *sum += part);
     }
 }
 
@@ -174,8 +186,8 @@ struct Seat {
     memory: Vec<f32>,
     /// Those that it has yet to learn from, and none if it does not learn
     moments: Option<Vec<Moment>>,
-    /// All that it has earned in this fight
-    earned: f32,
+    /// All that it has earned in this fight, by what it was for
+    earned: [f32; PARTS],
     /// How near it was to a good place at the last look
     place: f32,
     /// The missiles that it has let go of
@@ -448,7 +460,7 @@ impl Room {
                     bot,
                     memory: Vec::new(),
                     moments: (pilot == 0).then(Vec::new),
-                    earned: 0.0,
+                    earned: [0.0; PARTS],
                     place: 0.0,
                     launched: Vec::new(),
                     decoys: left(&fight.view(side)),
@@ -484,7 +496,7 @@ impl Room {
                 && !moment.is_last
             {
                 moment.reward += reward;
-                seat.earned += reward;
+                seat.earned[MISSILES] += reward;
             }
         }
     }
@@ -534,7 +546,8 @@ impl Room {
                 .map(|(_, lost)| lost)
                 .sum();
             let taken = lost[place] + FRIEND_SHARE * friends / (team_size - 1.0).max(1.0);
-            let mut reward = HULL_WORTH * (dealt / team_size - taken) / 100.0;
+            let mut parts = [0.0; PARTS];
+            parts[HULL] = HULL_WORTH * (dealt / team_size - taken) / 100.0;
 
             // Where it is beside the one that it goes for
             let target = views[place].sensors.target_id.map(|id| id as usize).filter(|id| *id < views.len());
@@ -542,11 +555,11 @@ impl Room {
                 .filter(|target| standings[*target].fallen.is_none())
                 .map_or(0.0, |target| place_of(&views[place], &views[target]) * PLACE_WORTH);
             // Only what changes is paid, so that staying in a place earns nothing
-            reward += if outcome.is_some() { 0.0 } else { DISCOUNT * now } - seat.place;
+            parts[PLACE] = if outcome.is_some() { 0.0 } else { DISCOUNT * now } - seat.place;
             seat.place = now;
 
             let decoys = left(&views[place]);
-            reward -= DECOY_COST * seat.decoys.saturating_sub(decoys) as f32;
+            parts[DECOYS] = -DECOY_COST * seat.decoys.saturating_sub(decoys) as f32;
             seat.decoys = decoys;
 
             let has_fallen = own.fallen.is_some() && !seat.is_down;
@@ -554,21 +567,21 @@ impl Room {
 
             if self.fight.is_group() {
                 // A wreck that is hit again goes to who hit it last, so a count can go down
-                reward += KILL_WORTH * own.kills.saturating_sub(self.standings[place].kills) as f32;
-                reward -= if has_fallen { FALL_WORTH } else { 0.0 };
+                parts[KILLS] = KILL_WORTH * own.kills.saturating_sub(self.standings[place].kills) as f32;
+                parts[KILLS] -= if has_fallen { FALL_WORTH } else { 0.0 };
 
                 if is_free_for_all && own.fallen.is_none() {
-                    reward += OUTLAST_WORTH * newly_lost as f32;
+                    parts[KILLS] += OUTLAST_WORTH * newly_lost as f32;
                 }
             }
 
             if outcome.is_none() && !seat.is_down && self.fight.battle() != Battle::Bvr {
-                reward -= WAITING_COST * seconds;
+                parts[WAITING] = -WAITING_COST * seconds;
             }
 
             if let Some(outcome) = outcome {
                 let full = if outcome.ending == Ending::TimeUp { 0.5 } else { 1.0 };
-                reward += match outcome.winner {
+                parts[END] = match outcome.winner {
                     Some(winner) if self.fight.is_friend(winner, seat.side) => full,
                     Some(_) => -full,
                     // Nothing is gained by staying away
@@ -579,8 +592,8 @@ impl Room {
             if let Some(moment) = seat.moments.as_mut().and_then(|moments| moments.last_mut())
                 && !moment.is_last
             {
-                moment.reward += reward;
-                seat.earned += reward;
+                moment.reward += parts.iter().sum::<f32>();
+                seat.earned.iter_mut().zip(parts).for_each(|(sum, part)| *sum += part);
                 moment.is_last = outcome.is_some() || seat.is_down;
             }
         }
@@ -701,7 +714,8 @@ impl Room {
         for seat in &mut self.seats {
             if let Some(moments) = seat.moments.take() {
                 tally.fights += 1;
-                tally.returns += seat.earned;
+                tally.returns += seat.earned.iter().sum::<f32>();
+                tally.parts.iter_mut().zip(seat.earned).for_each(|(sum, part)| *sum += part);
                 tally.seconds += self.fight.steps() as f32 / STEPS_PER_SECOND as f32;
                 cut(weighed(moments), learned);
             }

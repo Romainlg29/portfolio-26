@@ -6,7 +6,7 @@ use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 
 /// The columns of the file, in order.
-pub const COLUMNS: [&str; 21] = [
+pub const COLUMNS: [&str; 41] = [
     "choices",
     "seconds",
     "win_share",
@@ -28,13 +28,33 @@ pub const COLUMNS: [&str; 21] = [
     "two_on_two",
     "four_on_four",
     "free_for_all",
+    "entropy_turn",
+    "entropy_climb",
+    "entropy_mark",
+    "entropy_power",
+    "entropy_pull",
+    "entropy_launch",
+    "entropy_decoys",
+    "entropy_target",
+    "entropy_missile",
+    "entropy_gun",
+    "new_ways_share",
+    "reward_hull",
+    "reward_place",
+    "reward_missiles",
+    "reward_decoys",
+    "reward_kills",
+    "reward_waiting",
+    "reward_end",
+    "against_start",
+    "against_start_draws",
 ];
 
 /// The numbers of one round. Those that were not measured in it are NaN, and left empty.
 pub type Row = [f64; COLUMNS.len()];
 
 /// One chart: its title, what to look for, and the columns in it.
-const CHARTS: [(&str, &str, &[&str]); 11] = [
+const CHARTS: [(&str, &str, &[&str]); 15] = [
     (
         "Dogfight: share won in test fights",
         "The one that matters. A draw counts half. 0.5 is as good as the bot it faces.",
@@ -73,15 +93,57 @@ const CHARTS: [(&str, &str, &[&str]); 11] = [
         "How far each round moves the policy. Spikes mean steps that are too large.",
         &["kl", "clip_fraction"],
     ),
+    (
+        "Against where it began",
+        "Duels with the model that the run started from. Above 0.5 it has learned something.",
+        &["against_start", "against_start_draws"],
+    ),
+    (
+        "Entropy by head",
+        "A head that stays near its most is one that nothing is learned for.",
+        &[
+            "entropy_turn",
+            "entropy_climb",
+            "entropy_mark",
+            "entropy_power",
+            "entropy_pull",
+            "entropy_launch",
+            "entropy_decoys",
+            "entropy_target",
+            "entropy_missile",
+            "entropy_gun",
+        ],
+    ),
+    (
+        "Choices with a way that older models lack",
+        "Should settle. If it climbs while the wins fall, it is only trying them out.",
+        &["new_ways_share"],
+    ),
+    (
+        "Reward per fight, by what for",
+        "Where the return comes from. Waiting far below 0 means fights that drag on.",
+        &[
+            "reward_hull",
+            "reward_place",
+            "reward_missiles",
+            "reward_decoys",
+            "reward_kills",
+            "reward_waiting",
+            "reward_end",
+        ],
+    ),
     ("Length of a fight, seconds", "Short can be quick kills, or flying into trouble.", &["fight_seconds"]),
 ];
-const COLOURS: [&str; 3] = ["#2f7ed8", "#e8871e", "#2e9e5b"];
+const COLOURS: [&str; 10] = [
+    "#2f7ed8", "#e8871e", "#2e9e5b", "#c0392b", "#8e44ad", "#16a5a5", "#b8860b", "#d94f8c", "#555555",
+    "#7a5230",
+];
 
 const WIDTH: f64 = 560.0;
-const HEIGHT: f64 = 220.0;
+const HEIGHT: f64 = 260.0;
 const LEFT: f64 = 52.0;
 const RIGHT: f64 = 12.0;
-const TOP: f64 = 10.0;
+const TOP: f64 = 50.0;
 const BOTTOM: f64 = 24.0;
 
 pub struct Curves {
@@ -133,7 +195,9 @@ fn read(file: &Path) -> Vec<Row> {
     text.lines()
         .skip(1)
         .filter_map(|line| {
-            let values: Vec<f64> = line.split(',').map(|word| word.parse().unwrap_or(f64::NAN)).collect();
+            let mut values: Vec<f64> = line.split(',').map(|word| word.parse().unwrap_or(f64::NAN)).collect();
+            // A run from before there were as many columns goes on with the rest left empty
+            values.resize(COLUMNS.len(), f64::NAN);
 
             Row::try_from(values).ok()
         })
@@ -230,8 +294,8 @@ fn chart(rows: &[Row], columns: &[&str]) -> String {
             "<polyline fill=none stroke=\"{colour}\" stroke-width=1.8 points=\"{}\"/>\
              <text x={} y={} style=\"fill:{colour};font-weight:600\">{name}</text>",
             path.join(" "),
-            LEFT + 8.0 + place as f64 * 130.0,
-            TOP + 10.0,
+            LEFT + (place % 3) as f64 * 165.0,
+            10.0 + (place / 3) as f64 * 12.0,
         );
     }
 

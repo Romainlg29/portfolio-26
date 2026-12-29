@@ -33,6 +33,11 @@ const OLD_HEADS: [&[usize]; 8] = [
     &[0, 1, 2, 3],
     &[0, 1, 2],
 ];
+/// Whether a model from before had this way of this head. The heads that it had not were
+/// as good as at their first way.
+pub fn was_taught(head: usize, way: usize) -> bool {
+    OLD_HEADS.get(head).map_or(way == 0, |ways| ways.contains(&way))
+}
 /// How much a way that a model was not taught is held back: all but never taken.
 const UNTAUGHT: f32 = -30.0;
 /// The numbers that the memory of a pilot holds.

@@ -23,7 +23,7 @@ mod target;
 use gunner::{Gunner, Marksmanship};
 
 pub use beyond::Habits;
-pub use network::{INTERFACE, Layer, MEMORY, Memory, ModelError, Network};
+pub use network::{INTERFACE, Layer, MEMORY, Memory, ModelError, Network, was_taught};
 pub use neural::{
     CONTACTS, Choice, FEATURES, HEADS, LOGITS, OBSERVATIONS, OWN, Reflexes, STEPS_BETWEEN_CHOICES,
 };

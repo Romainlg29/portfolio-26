@@ -14,7 +14,7 @@ use std::sync::atomic::Ordering;
 const HELP: &str =
     "trainer train [--decisions 20000000] [--out FILE] [--run DIR] [--battle dogfight|bvr|both]
               [--threads N] [--gpu] [--resume] [--patience 10]
-              [--from FILE] [--league DIR] [--against FILE] [--rate 0.0007] [--rivals DIR]
+              [--from FILE] [--league DIR] [--against FILE] [--rate 0.0007] [--curiosity 0.0005] [--held-back 3] [--rivals DIR]
 trainer eval FILE [--fights 200] [--threads N] [--rivals DIR]
 trainer tune FILE [--rounds 15] [--threads N]
 trainer tune-reflexes FILE [--rounds 12] [--threads N]
@@ -82,6 +82,14 @@ fn run() -> Result<(), String> {
                 rate: match words.take("--rate") {
                     Some(word) => word.parse().map_err(|_| "--rate takes a number")?,
                     None => learn::RATE,
+                },
+                curiosity: match words.take("--curiosity") {
+                    Some(word) => word.parse().map_err(|_| "--curiosity takes a number")?,
+                    None => learn::CURIOSITY,
+                },
+                held_back: match words.take("--held-back") {
+                    Some(word) => word.parse().map_err(|_| "--held-back takes a number")?,
+                    None => 3.0,
                 },
                 from: words.take("--from").map(PathBuf::from),
                 league: words.take("--league").map(PathBuf::from),
