@@ -1,6 +1,5 @@
 import { Vector3 } from "three";
-import { useCockpit } from "@/jet/cockpit/useCockpit";
-import { createFilter, createGain, playLoop } from "@/sound/graph/nodes";
+import { createGain } from "@/sound/graph/nodes";
 import type { Combat } from "../combat/Combat";
 import { STEP_SECONDS } from "../flight/OwnJet";
 import { cautionsAboard } from "../hud/cautions";
@@ -18,6 +17,8 @@ import { type Heard, heardOf, nearness } from "./heardOf";
 import { rumbleOf } from "./rumbleOf";
 import { playBurst } from "./playBurst";
 import { runningOf } from "./runningOf";
+import { Voice } from "./Voice";
+import { volumeOf } from "./volumeOf";
 
 const VOLUME = 0.5;
 /** What is heard of it behind a dark visor. */
@@ -72,33 +73,6 @@ const CHIMES: Readonly<
   pass: { hertz: [440, 554, 659, 880, 1109, 1319], seconds: 0.16 },
 };
 const CHIME_LEVEL = 0.2;
-
-/** What the knobs of a cockpit leave of a tone: 1 where they are left. */
-const volumeOf = (knob: "first-volume" | "second-volume"): number => {
-  const { knobs } = useCockpit.getState();
-
-  return 4 * (knobs[knob] ?? 0.5) * (knobs["panel-volume"] ?? 0.5);
-};
-
-/** A noise that never ends, through a filter and at a level that glide. */
-class Voice {
-  readonly level: GainNode;
-  readonly filter: BiquadFilterNode;
-
-  constructor(
-    context: AudioContext,
-    buffer: AudioBuffer,
-    output: AudioNode,
-    filter: { type: BiquadFilterType; hertz: number },
-  ) {
-    this.level = createGain(context, 0);
-    this.filter = createFilter(context, filter.type, filter.hertz, 0.7);
-    playLoop(context, buffer)
-      .connect(this.filter)
-      .connect(this.level)
-      .connect(output);
-  }
-}
 
 type Tone = { source: OscillatorNode; level: GainNode };
 

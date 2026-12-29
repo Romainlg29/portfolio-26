@@ -233,11 +233,11 @@ const followTurning = (side: EngineSide, turning: number): void => {
  * @hot
  */
 export const flyEngines = (
-  [left, right]: readonly [left: number, right: number],
+  turning: readonly [left: number, right: number],
   deltaSeconds: number,
 ): void => {
-  followTurning("left", left);
-  followTurning("right", right);
+  followTurning("left", turning[0]);
+  followTurning("right", turning[1]);
   for (const side of ENGINE_SIDES) {
     spools[side].step(deltaSeconds, "run", flight.values.throttle);
   }
