@@ -40,9 +40,12 @@ same hands as the scripted bots' (`bot/gunner.rs`): what it learns is how to get
 | `--league DIR`   | Models that are flown against too                                    |
 | `--against FILE` | The only opponent, to train one that hunts it                        |
 | `--rivals DIR`   | Models from before that each test is flown against too               |
-| `--gpu`          | Learns on the graphics card (build with `--features gpu`). Not tried |
+| `--gpu`          | Learns on the graphics card (build with `--features gpu`, see below) |
 
-The networks are small and the fights take most of the time, so try the processor first.
+On a Mac mini with an M4 the graphics card learns about twice as fast as the processor, but
+only when built with `--features gpu,burn/metal,burn/fusion,burn/autotune`. With `gpu` alone
+it is slower than the processor. `GPU=metal sh train-league.sh` does both. The fights are
+always flown on the processor.
 
 ## What it learns
 
