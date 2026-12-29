@@ -9,17 +9,12 @@ import { columnEdge, tapeY } from "./layout";
 import { lockWords, paintHelmetCircle, refusalWords } from "./paintLock";
 import { paintFriends } from "./paintFriends";
 import { paintOthers } from "./paintOthers";
+import { paintPipper } from "./paintPipper";
 import type { Situation, Target, Warning } from "./readSituation";
 import type { Ink, Scope, Spot } from "./Scope";
 
 const NAUTICAL_MILES = 1 / 1852;
 const KNOTS = 1.943_84;
-const GRAVITY = 9.80665;
-/** As the server's gun: `crates/combat/src/gun.rs`. */
-const MUZZLE_METERS_PER_SECOND = 1050;
-const GUN_METERS = 1300;
-/** With the nose farther off, no round goes near the target. */
-const GUN_RADIANS = MathUtils.degToRad(25);
 /** Before what the trigger lets go, where one trigger is all there is. */
 const CHOSEN = "> ";
 const WEAPONS = { aam_long_range: "RADAR", aam_short_range: "HEAT" } as const;
@@ -34,8 +29,6 @@ const THREAT_PIXELS = 8;
 type Place = Pick<Spot, "x" | "y">;
 
 const spot: Spot = { x: 0, y: 0, isAhead: false };
-const pipper: Spot = { x: 0, y: 0, isAhead: false };
-const lead = new Vector3();
 const nose = new Vector3();
 
 /** What a fight's symbols are drawn from. */
@@ -109,42 +102,6 @@ const paintLocator = (scope: Scope, { towards }: Target): Place => {
   scope.text(`${Math.round(degrees)}°`, place, { size: 14, align: "center" });
 
   return { x: place.x, y: place.y - 18 * scale };
-};
-
-/**
- * Where to put the nose for the rounds to be there when the jet is. It shows
- * only when a burst can hit, which takes knowing how far the jet is.
- */
-const paintPipper = (scope: Scope, target: Target, view: View): void => {
-  const { drift, meters, towards } = target;
-
-  if (drift === null || meters === null || meters >= GUN_METERS) return;
-  if (nose.angleTo(towards) >= GUN_RADIANS) return;
-  if (view.you.rounds === 0 || isFireHeld(view)) return;
-
-  const seconds = meters / MUZZLE_METERS_PER_SECOND;
-
-  lead.copy(drift).multiplyScalar(seconds).add(towards);
-  lead.y += (GRAVITY * seconds * seconds) / 2;
-  scope.spotOf(lead, pipper);
-  if (!pipper.isAhead) return;
-
-  const { x, y } = pipper;
-  const { scale } = scope;
-  const radius = 21;
-
-  scope.ring(pipper, radius, "dim");
-  // What is left of the gun's reach runs back to the top as it closes
-  scope.ring(pipper, radius, "green", {
-    share: meters / GUN_METERS,
-    thickness: 3,
-  });
-  scope.ring(pipper, 1.4, "green", { thickness: 2.4 });
-  scope.strokes([
-    [x - (radius + 5) * scale, y, x - radius * scale, y],
-    [x + radius * scale, y, x + (radius + 5) * scale, y],
-    [x, y + radius * scale, x, y + (radius + 5) * scale],
-  ]);
 };
 
 /** How many times larger than the jet's own mark a new one begins. */
@@ -360,7 +317,7 @@ const paintTarget = (
     paintFigures(scope, target, zone !== null);
   }
   if (isArmed) paintSeeker(scope, view, launch);
-  paintPipper(scope, target, view);
+  paintPipper(scope, target, view, combat);
 };
 
 /** A missile that comes: a solid diamond where it is, or pointed at. */
