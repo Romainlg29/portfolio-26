@@ -9,11 +9,7 @@
 
   color: var(--body);
   background: #000;
-  font:
-    16px/1.6 B612,
-    "Helvetica Neue",
-    Arial,
-    sans-serif;
+  font: 16px/1.5 var(--glass-words);
   -webkit-text-size-adjust: 100%;
 }
 
@@ -87,11 +83,6 @@ a {
   padding: 0;
   overflow: hidden;
   clip-path: inset(50%);
-}
-
-/* What is only heard asks for no typeface */
-[data-view="hangar"] #document:not(:focus-within) * {
-  font-family: monospace !important;
 }
 
 [data-view="hangar"] #document:focus-within {

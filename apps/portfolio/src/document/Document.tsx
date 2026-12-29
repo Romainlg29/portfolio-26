@@ -41,7 +41,7 @@ const bodyOf = (sheet: Sheet): ReactNode => {
 const Bar: FC<{ sheet: Sheet }> = ({ sheet: { path } }) => (
   <div className="bar">
     <a
-      className="glass glass-key"
+      className="bar-name"
       href="/"
       aria-current={path === "/" ? "page" : undefined}
     >
@@ -69,9 +69,11 @@ const Bar: FC<{ sheet: Sheet }> = ({ sheet: { path } }) => (
       className="glass glass-key"
       href={`${path}?view=hangar`}
       data-view="hangar"
+      data-icon="only"
+      aria-label="3D hangar"
+      title="3D hangar"
     >
       <Icon name="hangar" />
-      3D hangar
     </a>
   </div>
 );

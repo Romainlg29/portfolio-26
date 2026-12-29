@@ -34,6 +34,7 @@
   background: var(--glass-solid);
   font: inherit;
   font-size: 13px;
+  font-weight: 510;
   line-height: 1.4;
   white-space: nowrap;
 }

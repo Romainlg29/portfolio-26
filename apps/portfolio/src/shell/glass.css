@@ -13,7 +13,7 @@
   /* Of what goes along with a pointer or the camera: a blur would lag behind it */
   --glass-solid: rgb(27 30 34 / 88%);
   --glass-line: rgb(255 255 255 / 14%);
-  /* The words on glass, in the device's own typeface: on an iPhone, Apple's */
+  /* All words of the pages, in the device's own typeface: on an iPhone, Apple's */
   --glass-words: system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --glass-ease: cubic-bezier(0.3, 1.25, 0.5, 1);
 }
@@ -104,6 +104,11 @@
   fill: currentcolor;
 }
 
+/* The rest of what a part is lit on */
+.icon-unlit {
+  opacity: 0.42;
+}
+
 /* Several side by side, with a lens over the one that is chosen */
 .glass-tabs {
   display: flex;
@@ -154,6 +159,15 @@
 
 .lg-button.lg-button[data-icon="only"] {
   width: 48px;
+  padding: 0;
+}
+
+/* A picture alone is a round */
+.glass-link > a[data-icon="only"],
+.glass-key[data-icon="only"] {
+  justify-content: center;
+  width: 48px;
+  min-height: 48px;
   padding: 0;
 }
 
@@ -226,8 +240,8 @@
 }
 
 .lg-tab-icon > .icon {
-  width: 25px;
-  height: 25px;
+  width: 26px;
+  height: 26px;
 }
 
 .lg-tab-bar {

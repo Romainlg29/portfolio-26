@@ -2,6 +2,7 @@ import { Button } from "glisse";
 import { type FC, useCallback, useEffect, useRef, useState } from "react";
 import type { ClipStudio } from "../clips/ClipStudio";
 import { useClip } from "../clips/useClip";
+import { FilmIcon } from "./film/FilmIcon";
 
 type SheetProps = { clips: ClipStudio };
 
@@ -35,6 +36,15 @@ const Made: FC<SheetProps & { file: File }> = ({ clips, file }) => {
 
   return (
     <>
+      <Button
+        className="key clip-close"
+        data-icon="only"
+        aria-label="Close the clip"
+        title="Close the clip"
+        onClick={close}
+      >
+        <FilmIcon name="close" />
+      </Button>
       {address !== null && (
         // What is heard in it are engines, and nobody speaks
         <video src={address} autoPlay loop muted playsInline controls />
@@ -54,9 +64,6 @@ const Made: FC<SheetProps & { file: File }> = ({ clips, file }) => {
         >
           Save
         </a>
-        <Button className="key" onClick={close}>
-          Done
-        </Button>
       </div>
     </>
   );

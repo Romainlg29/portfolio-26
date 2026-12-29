@@ -58,17 +58,22 @@ export const AccountPage: FC = () => {
   return (
     <>
       <nav>
-        <a className="glass glass-key" href="/dogfight/">
+        <a
+          className="glass glass-key"
+          data-icon="only"
+          href="/dogfight/"
+          aria-label="Back to the dogfight"
+          title="Back to the dogfight"
+        >
           <Icon name="back" />
-          Dogfight
         </a>
       </nav>
       <h1>{username ?? "Account"}</h1>
       <Word />
       <Content />
-      <section className="foot">
-        <a href="/privacy/">What is kept of you, and for how long</a>
-      </section>
+      <a className="row" href="/privacy/">
+        What is kept of you, and for how long
+      </a>
     </>
   );
 };
