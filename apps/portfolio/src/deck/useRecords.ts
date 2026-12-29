@@ -45,6 +45,11 @@ export const useRecords = create<{ records: Records }>()(() => ({
   records: readSaved(),
 }));
 
+/** Takes in what the same pilot has flown on another page. */
+export const followRecords = (key: string | null): void => {
+  if (key === STORAGE_KEY) useRecords.setState({ records: readSaved() });
+};
+
 /**
  * Keeps how a lesson was flown, if it never went better.
  * @returns Whether it is the best so far
@@ -98,14 +103,37 @@ export const nextLesson = (): LessonId | null =>
 
 /** What a pilot is called, from so many stars on. */
 const RANKS = [
-  { name: "Legend", stars: 52 },
-  { name: "Ace", stars: 36 },
-  { name: "Flight lead", stars: 20 },
-  { name: "Wingman", stars: 8 },
-  { name: "Cadet", stars: 0 },
+  { id: "legend", stars: 52 },
+  { id: "ace", stars: 36 },
+  { id: "flightLead", stars: 20 },
+  { id: "wingman", stars: 8 },
+  { id: "cadet", stars: 0 },
 ] as const;
 
+export const RANK_IDS = [
+  "cadet",
+  "wingman",
+  "flightLead",
+  "ace",
+  "legend",
+] as const;
+
+export type RankId = (typeof RANK_IDS)[number];
+
+export const RANK_NAMES: Readonly<Record<RankId, string>> = {
+  cadet: "Cadet",
+  wingman: "Wingman",
+  flightLead: "Flight lead",
+  ace: "Ace",
+  legend: "Legend",
+};
+
+/** From how many stars on a pilot has a rank. */
+export const starsFor = (rank: RankId): number =>
+  RANKS.find(({ id }) => id === rank)!.stars;
+
 export type Rank = {
+  id: RankId;
   name: string;
   stars: number;
   /** The next one, and how many stars it still takes, or null at the top */
@@ -117,9 +145,12 @@ export const rankAt = (stars: number): Rank => {
   const next = RANKS[place - 1];
 
   return {
-    name: RANKS[place]!.name,
+    id: RANKS[place]!.id,
+    name: RANK_NAMES[RANKS[place]!.id],
     stars,
-    next: next ? { name: next.name, missing: next.stars - stars } : null,
+    next: next
+      ? { name: RANK_NAMES[next.id], missing: next.stars - stars }
+      : null,
   };
 };
 

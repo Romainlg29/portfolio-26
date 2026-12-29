@@ -233,12 +233,14 @@ impl Session {
     async fn answer(&mut self, message: FromPilot) -> Result<Option<ToPilot>, Refusal> {
         match message {
             FromPilot::Hello { .. } | FromPilot::Here => {}
+            FromPilot::Dress(look) => self.pilot.look = look,
             FromPilot::Rename => {
                 if !self.pass.may_enlist() {
                     return Err(Refusal::TooMany);
                 }
 
-                self.pilot = self.lobby.records().rename(self.pilot.id).await.map_err(unavailable)?;
+                let renamed = self.lobby.records().rename(self.pilot.id).await.map_err(unavailable)?;
+                self.pilot = Pilot { look: self.pilot.look, ..renamed };
 
                 return Ok(Some(ToPilot::Renamed { callsign: self.pilot.callsign.clone() }));
             }
@@ -335,7 +337,7 @@ impl Session {
     /// The pilot with the rating that the last fight left them.
     async fn as_of_now(&mut self) -> Result<Pilot, Refusal> {
         let found = self.lobby.records().find(self.pilot.id).await.map_err(unavailable)?;
-        self.pilot = found.ok_or(Refusal::Unavailable)?;
+        self.pilot = Pilot { look: self.pilot.look, ..found.ok_or(Refusal::Unavailable)? };
 
         Ok(self.pilot.clone())
     }

@@ -69,7 +69,16 @@ const readChapters = (): StepPage => ({
   back: backTo("home"),
   progress: null,
   lines: [describeRank()],
-  keys: [...nextKeys(), ...chapters.map((chapter) => chapterKey(chapter))],
+  keys: [
+    ...nextKeys(),
+    ...chapters.map((chapter) => chapterKey(chapter)),
+    stepKey("locker", {
+      name: "Locker",
+      note: "Paint and helmet",
+      spoken: "Your locker: paint and helmet",
+      picture: "locker",
+    }),
+  ],
 });
 
 const readChapter = (chapter: Chapter): StepPage => ({

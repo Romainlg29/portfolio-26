@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { Paint } from "@/deck/useLook";
 import type { LessonId } from "@/deck/lessons";
 import {
   type Battle,
@@ -136,6 +137,17 @@ export const battleOf = ({
 export const callsignOf = (place: number): string | null =>
   useDogfight.getState().players.find(({ side }) => side === SIDES[place])
     ?.callsign ?? null;
+
+/** The paint of a jet that somebody else flies, by its place among all. */
+export const paintAt = (place: number): Paint => {
+  const { players, opponent } = useDogfight.getState();
+  const look =
+    players.length === 0
+      ? opponent?.look
+      : players.find(({ side }) => side === SIDES[place])?.look;
+
+  return look?.paint ?? "grey";
+};
 
 /** Whether there is a fight, and no menu over it. */
 export const isFlying = (

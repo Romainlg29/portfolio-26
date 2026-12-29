@@ -239,8 +239,8 @@ describe("the questions on the way to a fight", () => {
       const next = stepOn(id);
 
       if (next !== null) return wishesFrom(next);
-      // A chapter of the school that is not open yet
-      if (id.startsWith("locked-")) return [];
+      // A chapter that is not open yet, or a paint
+      if (/^(locked|wear)-/.test(id)) return [];
 
       return [
         ["join", "rooms", "daily"].includes(id)

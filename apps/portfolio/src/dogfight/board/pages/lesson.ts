@@ -100,7 +100,11 @@ export const readLessonDebrief = (
       : { picture: PICTURES[stars]!, text: PRAISES[stars]! },
     alert: null,
     lines: [
-      ...(promotion ? [`You are now ${promotion.name}!`] : []),
+      ...(promotion
+        ? [
+            `You are now ${promotion.name}! A new paint and visor are in your locker.`,
+          ]
+        : []),
       isAssisted
         ? "The instructor flew some of it, so it brings no stars. Now you."
         : isPassed

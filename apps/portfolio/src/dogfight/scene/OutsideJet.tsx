@@ -21,6 +21,7 @@ import {
 } from "react";
 import type { Group, Object3D } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
+import { coatOf } from "@/jet/Coat";
 import { bayOpening } from "@/jet/JetMaterial";
 import { BAY_CLIP, type JetModel } from "@/jet/jetModels";
 import { SHUT, showParts } from "@/jet/visibleParts";
@@ -69,6 +70,8 @@ const Outside: FC<{ theatre: Theatre; who: InFull }> = ({ theatre, who }) => {
 
   useFrame(() => {
     const { isBayOpen, isSeen } = theatre.jetOf(who);
+
+    if (isSeen) coatOf(rig.root).paint(theatre.paintOf(theatre.seatOf(who)));
 
     rig.setClip(BAY_CLIP, isSeen && isBayOpen ? 1 : 0, BAY_RATE);
 

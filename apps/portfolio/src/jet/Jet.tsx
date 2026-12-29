@@ -29,6 +29,7 @@ import { Loadout } from "./Loadout";
 import { ReflectedJet } from "./ReflectedJet";
 import { flight, lookUnderJet } from "./settings";
 import { useJetModel } from "./useJetModel";
+import { usePaint } from "./usePaint";
 
 /** What the two engines are spooled to. */
 const throttleNow = (): number => engineReadings.throttle;
@@ -74,6 +75,7 @@ export const Jet: FC = () => {
 
   useEffect(() => flight.subscribe(() => invalidate()), [invalidate]);
   useBayUnderJet();
+  usePaint(model.scene);
 
   return (
     <FlightProvider flight={flight}>

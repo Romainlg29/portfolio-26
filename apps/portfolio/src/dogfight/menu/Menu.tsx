@@ -9,6 +9,8 @@ import {
   skipEnd,
   useDogfight,
 } from "../combat/useDogfight";
+import { RANK_NAMES } from "@/deck/useRecords";
+import type { Matched } from "../net/messages";
 import { useEmbed } from "../embed/useEmbed";
 import { type OpenFlight, useFlightReplay } from "../replay/useFlightReplay";
 import { describeEnding, PLAYGROUND_TITLE, TITLES } from "./endings";
@@ -20,14 +22,22 @@ import { WatchBar } from "./WatchBar";
 
 type MenuProps = { dogfight: Dogfight };
 
+/** A pilot has a rank of the school, and a bot has none. */
+const describeOpponent = (opponent: Matched["opponent"] | null): string => {
+  const { callsign = "nobody", rating = null, look } = opponent ?? {};
+  const rank = rating === null || !look ? "" : `, ${RANK_NAMES[look.rank]}`;
+
+  return `Against ${callsign}${rank}`;
+};
+
 const whatIsFlown = (
   lesson: LessonId | null,
   isAlone: boolean,
-  callsign = "nobody",
+  opponent: Matched["opponent"] | null,
 ): string => {
   if (lesson !== null) return `School: ${lessonOf(lesson).name}`;
 
-  return isAlone ? "Playground" : `Against ${callsign}`;
+  return isAlone ? "Playground" : describeOpponent(opponent);
 };
 
 /** Says who the visitor flies against. */
@@ -44,7 +54,7 @@ const Versus: FC = () => {
 
   const flown = isDaily
     ? "Daily challenge"
-    : whatIsFlown(lesson, isAlone, opponent?.callsign);
+    : whatIsFlown(lesson, isAlone, opponent);
 
   return (
     <p className="versus" role="status" data-away={isAway || undefined}>

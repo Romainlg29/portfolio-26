@@ -22,6 +22,8 @@ import { openScreens, takeOff } from "@/jet/cockpit/takeOff";
 import { turnEngines } from "@/jet/engines";
 import { flight } from "@/jet/settings";
 import { showParts } from "@/jet/visibleParts";
+import { wornPaint } from "@/deck/useLook";
+import { coatOf } from "@/jet/Coat";
 import { useQuality } from "@/quality";
 import type { Dogfight } from "../combat/Dogfight";
 import { BoardReading } from "../board/BoardReading";
@@ -99,6 +101,7 @@ export const PilotJet: FC<{
     if (!group.current) return;
 
     group.current.visible = !theatre.isOutside;
+    coatOf(model.scene).paint(wornPaint());
     group.current.quaternion.copy(combat.own.attitude);
   }, AT_ONCE);
 

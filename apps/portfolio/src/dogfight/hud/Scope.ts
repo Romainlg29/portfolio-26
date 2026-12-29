@@ -1,16 +1,29 @@
 import { type PerspectiveCamera, Quaternion, Vector3 } from "three";
 
 /** The display's colours: a HUD's green, and the site's one red for harm. */
-export const inks = {
+const inks = {
   green: "#9dffb0",
   dim: "rgba(157, 255, 176, 0.75)",
   bright: "#ffffff",
   threat: "#ff5230",
   /** Of one's own team, and of nothing else */
   friend: "#7cc8ff",
-} as const;
+} satisfies Record<string, string>;
 
 export type Ink = keyof typeof inks;
+
+/** Under the rest, as three quarters of its light come through. */
+const DIM = "bf";
+
+/** What all of it is written in from now on. Harm and friends keep their colours. */
+let visor = { green: inks.green, dim: inks.dim };
+
+export const wearVisor = (color: string): void => {
+  visor = { green: color, dim: `${color}${DIM}` };
+};
+
+const colorOf = (ink: Ink): string =>
+  ink === "green" || ink === "dim" ? visor[ink] : inks[ink];
 
 export type Spot = { x: number; y: number; isAhead: boolean };
 
@@ -309,7 +322,7 @@ export class Scope {
       const before = context.globalAlpha;
 
       context.globalAlpha = before * fill;
-      context.fillStyle = inks[ink];
+      context.fillStyle = colorOf(ink);
       context.fill();
       context.globalAlpha = before;
     }
@@ -372,7 +385,7 @@ export class Scope {
     context.strokeStyle = EDGE;
     context.lineWidth = (thickness + 2) * scale;
     context.stroke();
-    context.strokeStyle = inks[ink];
+    context.strokeStyle = colorOf(ink);
     context.lineWidth = thickness * scale;
     context.stroke();
   }
@@ -418,7 +431,7 @@ export class Scope {
     context.strokeStyle = EDGE;
     context.lineWidth = 3.2 * this.scale;
     context.strokeText(value, x, y);
-    context.fillStyle = inks[ink];
+    context.fillStyle = colorOf(ink);
     context.fillText(value, x, y);
   }
 }

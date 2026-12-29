@@ -20,6 +20,11 @@ export type SkyStep = `sky-${string}`;
 export type ChapterStep = `chapter-${ChapterId}`;
 export type LessonStep = `lesson-${LessonId}`;
 
+/** Where one chooses from what the ranks have brought. */
+export type LockerStep = "locker" | "paints" | "visors";
+
+const LOCKER_STEPS: readonly LockerStep[] = ["locker", "paints", "visors"];
+
 export type SchoolStep = "school" | ChapterStep | LessonStep;
 
 const CHAPTER = "chapter-";
@@ -32,6 +37,7 @@ export type Step =
   | "bots"
   | "drills"
   | SchoolStep
+  | LockerStep
   | Opponent
   | SkyStep;
 
@@ -45,6 +51,7 @@ const STEPS: readonly Step[] = [
   "school",
   ...CHAPTER_IDS.map((id): ChapterStep => `${CHAPTER}${id}`),
   ...LESSON_IDS.map((id): LessonStep => `${LESSON}${id}`),
+  ...LOCKER_STEPS,
   ...OPPONENTS,
 ];
 
@@ -92,6 +99,9 @@ export const chapterUnder = (step: Step): ChapterId | null =>
 /** The lesson that a step tells of, or null. */
 export const lessonUnder = (step: Step): LessonId | null =>
   LESSON_IDS.find((id) => step === `${LESSON}${id}`) ?? null;
+
+export const isLockerStep = (step: Step): step is LockerStep =>
+  LOCKER_STEPS.some((one) => one === step);
 
 export const goToStep = (step: Step): void => useStep.setState({ step });
 

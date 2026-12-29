@@ -24,6 +24,7 @@ import {
   WORN,
   writeWish,
 } from "./protocol";
+import { pressLook } from "./useLook";
 import { goToStep, stepKeyId, type Step, stepOn, useStep } from "./useStep";
 
 const PAGE = "/dogfight/";
@@ -187,6 +188,7 @@ const takeStep = (step: Step): void => {
 export const pressBoard = (id: string): void => {
   // Nobody is there to press it any more
   if (useDeck.getState().isLeaving || pressControllers(id)) return;
+  if (pressLook(id)) return;
   if (isWorn() && id === tabKeyOf(KEYS_TAB).id) {
     openControllers();
 

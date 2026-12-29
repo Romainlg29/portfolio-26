@@ -8,6 +8,7 @@ mod flights;
 pub mod guard;
 mod hands;
 pub mod lobby;
+pub mod look;
 mod news;
 pub mod notices;
 pub mod pilot;
