@@ -259,7 +259,7 @@ pub struct Bot {
     /// Whether it uses its gun and missiles: a target does not
     is_armed: bool,
     /// What a trained pilot keeps in its head, and none for the others
-    mind: Option<neural::Mind>,
+    mind: Option<Box<neural::Mind>>,
 }
 
 impl Bot {

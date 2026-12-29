@@ -452,12 +452,12 @@ fn chosen_target(view: &View, choice: usize) -> Option<u32> {
 impl Bot {
     /// A trained pilot that is told what to choose, for training it.
     pub fn guided(side: Side, seed: u64) -> Self {
-        Self { mind: Some(Mind::new(None)), ..Self::new(side, Skill::Ai, seed) }
+        Self { mind: Some(Box::new(Mind::new(None))), ..Self::new(side, Skill::Ai, seed) }
     }
 
     /// Flies by this network from now on. Without one, `Skill::Ai` flies as an ace does.
     pub fn with_network(mut self, network: Arc<Network>) -> Self {
-        self.mind = Some(Mind::new(Some(network)));
+        self.mind = Some(Box::new(Mind::new(Some(network))));
 
         self
     }
