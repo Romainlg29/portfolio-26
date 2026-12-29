@@ -12,6 +12,8 @@ const OPENS_SECONDS: Readonly<Record<Battle, number>> = {
   bvr: 2.8,
   guns: 0.9,
 };
+/** For the display to be laid out in a fight that has not begun, and back. */
+const ARRANGES_SECONDS = 0.6;
 /** Before a menu, and for a fight that goes on. */
 const RETURNS_SECONDS = 1.2;
 /** To who wears a headset nothing may begin to move at once. */
@@ -31,6 +33,8 @@ export type Moment = {
   isSeen: boolean;
   /** Whether land is still on its way */
   isLoading: boolean;
+  /** Whether the pilot lays the display out: that is done before the world */
+  isArranging?: boolean;
 };
 
 /**
@@ -138,7 +142,8 @@ export class HelmetBoot {
   }
 
   /** @hot */
-  protected _test(seconds: number, { isSeen }: Moment): void {
+  protected _test(seconds: number, moment: Moment): void {
+    const { isSeen, isArranging = false } = moment;
     const { view, battle } = this._combat;
 
     if (view?.phase === "live" || view?.phase === "over") {
@@ -151,6 +156,8 @@ export class HelmetBoot {
     }
     if (!isSeen) return;
 
+    this._lightFor(isArranging);
+
     const counted =
       view?.phase === "countdown" ? TEST_SECONDS - view.seconds : null;
     const most = counted === null ? WAITS_AT_SECONDS : counted + AHEAD_SECONDS;
@@ -160,6 +167,15 @@ export class HelmetBoot {
       counted ?? 0,
       Math.min(this.seconds + seconds, most),
     );
+  }
+
+  /** Has the world be seen while the display is laid out, before the jets fly too. */
+  protected _lightFor(isArranging: boolean): void {
+    const goal = isArranging ? 1 : 0;
+
+    if (this.isLeaving || this.light.goal === goal) return;
+
+    this.light.turnTo(goal, ARRANGES_SECONDS);
   }
 
   protected _open(seconds: number): void {

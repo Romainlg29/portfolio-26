@@ -1,5 +1,5 @@
 import { Button } from "glisse";
-import { type FC, useEffect } from "react";
+import { type FC, useCallback, useEffect } from "react";
 import { useLook } from "@/deck/useLook";
 import {
   type ArrangeKey,
@@ -66,11 +66,16 @@ const Bar: FC<{ arranger: Arranger }> = ({ arranger }) => {
   useLook();
   useArrows(arranger);
 
+  const pointNowhere = useCallback(() => {
+    arranger.pointed = [];
+  }, [arranger]);
+
   return (
     <div
       className="arrange-bar glass-sheet"
       role="group"
       aria-label="Helmet display"
+      onPointerEnter={pointNowhere}
     >
       <p role="status">{describeSubject()}</p>
       {readArrangeKeys().map((key) => (
