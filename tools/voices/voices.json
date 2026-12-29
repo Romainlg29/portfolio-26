@@ -1,0 +1,34 @@
+{
+  "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+  "voices": {
+    "plane-8": {
+      "lines": "plane",
+      "reference": "samples/plane-8-source.wav",
+      "transcript": "Pull up. Pull up. Missile. Missile. Engine fire, left. Fuel low. Shoot. All systems ready.",
+      "designed_with": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign, seed 1001",
+      "description": "Adult man, medium pitch, over-articulated consonants. Recorded machine announcement. Completely monotone and emotionless, mechanical, flat pitch, even rhythm, every word clipped and clearly separated, no warmth, no breath, no acting."
+    },
+    "plane-9": {
+      "lines": "plane",
+      "reference": "samples/plane-9-source.wav",
+      "transcript": "Pull up. Pull up. Missile. Missile. Engine fire, left. Fuel low. Shoot. All systems ready.",
+      "designed_with": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign, seed 1001",
+      "description": "Young woman, clear and clean studio sound, very precise diction. Recorded machine announcement. Completely monotone and emotionless, mechanical, flat pitch, even rhythm, every word clipped and clearly separated, no warmth, no breath, no acting."
+    },
+    "instructor-1": {
+      "lines": "instructor",
+      "reference": "samples/instructor-1.wav",
+      "transcript": "Break! It is on your tail. Roll on edge, and pull all the way. Ease off. A tired pilot pulls less and less. Nose on the ring, and fire. Perfect. You are a wingman now.",
+      "designed_with": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign, seed 1001",
+      "description": "Veteran male fighter pilot in his fifties, American accent. Calm, dry, slightly gravelly voice, speaking to a student over the radio with quiet authority.",
+      "calmest": ["M55"]
+    },
+    "instructor-4": {
+      "lines": "instructor",
+      "reference": "samples/instructor-4.wav",
+      "transcript": "Break! It is on your tail. Roll on edge, and pull all the way. Ease off. A tired pilot pulls less and less. Nose on the ring, and fire. Perfect. You are a wingman now.",
+      "designed_with": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign, seed 1001",
+      "description": "Stern female squadron leader in her forties, low voice. Firm, economical, commanding delivery with no wasted words."
+    }
+  }
+}
