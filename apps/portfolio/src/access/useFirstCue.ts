@@ -37,7 +37,8 @@ const DOINGS = ["pointerdown", "keydown", "wheel"] as const;
  */
 export const useFirstCue = (): void => {
   useEffect(() => {
-    if (wasSeen()) return;
+    // A touched screen has `DeskTabs`, which say it for good
+    if (wasSeen() || matchMedia("(hover: none)").matches) return;
 
     let isWanted = true;
     let pending = 0;

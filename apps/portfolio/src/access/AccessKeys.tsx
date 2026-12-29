@@ -4,6 +4,8 @@ import { pressJetButton } from "@/desk/buttonPresses";
 import { navigate, type Route, useRoute } from "@/router";
 import { Icon } from "@/shell/Icon";
 import { useButtonName } from "./buttonName";
+import { ClimbIn } from "./ClimbIn";
+import { DeskTabs } from "./DeskTabs";
 import { JetSides } from "./JetSides";
 import { type AccessKey, isUnder, keysAt, wayBack } from "./keys";
 import { clearOutlines, focusOutline } from "./outlined";
@@ -48,6 +50,8 @@ const Key: FC<KeyProps> = ({ item, onReadText }) => {
   const press = usePress({ item, onReadText });
   const outlineIt = useCallback(() => focusOutline(outline ?? null), [outline]);
   const leave = useCallback(() => focusOutline(null), []);
+
+  if (outline === "canopy") return <ClimbIn onPress={press} />;
 
   return (
     <button
@@ -102,6 +106,7 @@ export const AccessKeys: FC<{ onReadText: () => void }> = ({ onReadText }) => {
     <nav className="access-keys" aria-label="Hangar" tabIndex={-1}>
       <Back route={route} />
       {route.station === "jet" && <JetSides />}
+      {route.station === "desk" && <DeskTabs />}
       {keysAt(route).map((item) => (
         <Key key={item.label} item={item} onReadText={onReadText} />
       ))}

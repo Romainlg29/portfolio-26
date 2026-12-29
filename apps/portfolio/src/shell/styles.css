@@ -137,9 +137,15 @@ a {
   pointer-events: none;
 }
 
-/* Over the sides of the jet, where there is no room beside them */
+/* Over what is at the foot, where there is no room beside it */
 @media (max-width: 1080px) {
   .overlay:has(.jet-sides) .streaming {
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 134px);
+  }
+}
+
+@media (hover: none) {
+  .overlay:has(.desk-tabs) .streaming {
     bottom: calc(max(16px, env(safe-area-inset-bottom)) + 74px);
   }
 }

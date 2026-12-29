@@ -108,133 +108,6 @@
   }
 }
 
-/* A light on what can be pressed, for a finger, which cannot hover to find out */
-.beacons {
-  position: fixed;
-  z-index: 1;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.beacon {
-  position: absolute;
-  top: -22px;
-  left: -22px;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  color: var(--bright);
-  background: none;
-  cursor: pointer;
-  pointer-events: auto;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  transition: opacity 300ms;
-  animation: beacon-comes 420ms ease-out;
-}
-
-/* The names of a first visit say more, and stand where the lights are */
-.outlines.is-cue ~ .beacons > .beacon {
-  opacity: 0;
-}
-
-.beacon:is([hidden], :not([data-placed])),
-[data-cut] .beacon {
-  visibility: hidden;
-}
-
-.beacon-light {
-  position: relative;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--bright);
-  box-shadow:
-    0 0 0 5px rgb(255 255 255 / 22%),
-    0 0 14px rgb(0 0 0 / 60%);
-}
-
-/* It only grows and fades, which costs the picture no frame */
-.beacon-light::after {
-  position: absolute;
-  inset: -5px;
-  border: 1.5px solid var(--bright);
-  border-radius: 50%;
-  content: "";
-  animation: beacon-beats 2.4s ease-out infinite;
-}
-
-/* Over what it names, with a point to it */
-.beacon.is-named {
-  top: -56px;
-  left: -56px;
-  display: flex;
-  gap: 12px;
-  justify-content: center;
-  width: 112px;
-  border: 1px solid var(--glass-line);
-  border-radius: 999px;
-  background: var(--glass-solid);
-  font: 510 14px/1.2 var(--glass-words);
-}
-
-.beacon.is-named::after {
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  width: 1px;
-  height: 12px;
-  background: rgb(255 255 255 / 55%);
-  content: "";
-}
-
-.is-named > .beacon-light {
-  width: 8px;
-  height: 8px;
-  box-shadow: 0 0 0 4px rgb(255 255 255 / 22%);
-}
-
-/* A mouse has the outlines */
-@media (hover: hover) {
-  .beacon:not(.is-named) {
-    display: none;
-  }
-
-  .beacon:hover {
-    border-color: var(--bright);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .beacon,
-  .beacon-light::after {
-    animation: none;
-  }
-}
-
-@keyframes beacon-comes {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes beacon-beats {
-  from {
-    opacity: 0.9;
-    transform: scale(0.7);
-  }
-
-  70%,
-  to {
-    opacity: 0;
-    transform: scale(2.1);
-  }
-}
-
 /* The hidden buttons. The way back is seen, and one with nothing to outline
    is while it has the focus */
 .access-keys:focus {
@@ -280,8 +153,8 @@
   font-size: 14px;
 }
 
-/* The way round the jet, under a thumb */
-.jet-sides {
+/* The ways from the desk and round the jet, under a thumb */
+:is(.jet-sides, .desk-tabs) {
   position: fixed;
   z-index: 2;
   right: 0;
@@ -289,4 +162,31 @@
   left: 0;
   width: max-content;
   margin: 0 auto;
+}
+
+/* A mouse has the outlines */
+@media (hover: hover) {
+  .desk-tabs {
+    display: none;
+  }
+}
+
+/* Over the sides of the jet */
+.climb-in.climb-in {
+  position: fixed;
+  z-index: 2;
+  right: 0;
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 74px);
+  left: 0;
+  width: max-content;
+  margin: 0 auto;
+}
+
+/* Where the window is low, beside them */
+@media (max-height: 500px) and (min-width: 700px) {
+  .climb-in.climb-in {
+    right: max(16px, env(safe-area-inset-right));
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 7px);
+    left: auto;
+  }
 }
