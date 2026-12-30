@@ -1,0 +1,16 @@
+Trained by rules 2753499f88326df8
+Dogfight against the Rookie: 599 won, 0 lost, 1 drawn
+Dogfight against the Veteran: 563 won, 36 lost, 1 drawn (lost to missile 35, the ground 1)
+Dogfight against the Ace: 548 won, 48 lost, 4 drawn (lost to missile 48)
+Bvr against the Rookie: 571 won, 29 lost, 0 drawn (lost to missile 29)
+Bvr against the Veteran: 574 won, 26 lost, 0 drawn (lost to missile 26)
+Bvr against the Ace: 535 won, 64 lost, 1 drawn (lost to missile 64)
+2 against 2 aces: 569 won, 29 lost, 2 drawn (lost to gun 1, missile 180, a collision 5)
+4 against 4 aces: 556 won, 39 lost, 5 drawn (lost to gun 3, missile 668, the ground 1, a collision 33)
+1 among 3 aces, each for itself: 222 won, 335 lost, 43 drawn (lost to gun 4, missile 358, the ground 2, a collision 8)
+Dogfight against v3-ace: 490 won, 78 lost, 32 drawn (lost to gun 5, missile 68, the ground 1, points 4)
+Bvr against v3-ace: 301 won, 289 lost, 10 drawn (lost to missile 289)
+Dogfight against v3-halfway: 466 won, 102 lost, 32 drawn (lost to gun 6, missile 92, the ground 1, points 3)
+Bvr against v3-halfway: 339 won, 250 lost, 11 drawn (lost to missile 250)
+Dogfight against v3-hunter: 475 won, 87 lost, 38 drawn (lost to gun 3, missile 80, points 4)
+Bvr against v3-hunter: 273 won, 320 lost, 7 drawn (lost to missile 320)
