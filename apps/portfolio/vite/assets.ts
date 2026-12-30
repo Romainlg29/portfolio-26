@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
-import { globSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { brotliCompressSync, constants } from "node:zlib";
 import type { Plugin } from "vite";
+import { filesIn } from "./filesIn.ts";
 import { readLighting, readStations } from "./hangarFiles.ts";
 
 const MODULE = "virtual:assets";
@@ -49,7 +50,7 @@ export const assets = (): Plugin => {
   let folder = "";
 
   const load = (): string => {
-    const files = globSync(FILES, { cwd: folder }).toSorted();
+    const files = filesIn(folder, FILES);
 
     return [
       `export const files = new Map(${JSON.stringify(files.map((path) => [`/${path}`, describeAsset(folder, path)]))});`,

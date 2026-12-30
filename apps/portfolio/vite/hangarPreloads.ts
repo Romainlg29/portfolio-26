@@ -1,7 +1,8 @@
-import { globSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin, Rolldown } from "vite";
 import { addressOf } from "./assets.ts";
+import { filesIn } from "./filesIn.ts";
 import { addLinksOf, type PageLink } from "./viewLinks.ts";
 
 /** What the first picture of the hangar is made of. */
@@ -63,13 +64,11 @@ export const hangarPreloads = (): Plugin => {
       handler: (html, { bundle }) => {
         if (!bundle) return html;
 
-        const files = globSync(FIRST_FILES, { cwd: folder })
-          .toSorted()
-          .map((path): PageLink => ({
-            rel: "preload",
-            href: addressOf(path, readFileSync(join(folder, path))),
-            as: "fetch",
-          }));
+        const files = filesIn(folder, FIRST_FILES).map((path): PageLink => ({
+          rel: "preload",
+          href: addressOf(path, readFileSync(join(folder, path))),
+          as: "fetch",
+        }));
 
         return addLinksOf("hangar", html, [...codeLinks(bundle), ...files]);
       },
