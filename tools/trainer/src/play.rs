@@ -37,7 +37,7 @@ const FALL_WORTH: f32 = 0.5;
 const DECOY_COST: f32 = 0.002;
 const WASTED_MISSILE_COST: f32 = 0.03;
 /// For a missile that came and hit nothing, which tells of a dodge long before the end.
-const DODGE_WORTH: f32 = 0.25;
+const DODGE_WORTH: f32 = 0.1;
 /// For a fight that nobody won: not far off what losing on points costs.
 const DRAW_COST: f32 = 0.5;
 /// For flying into the other one in a duel. Nobody wins that, but it must not be a cheap way
