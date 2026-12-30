@@ -70,6 +70,9 @@ export class PlanarReflection {
       minFilter: LinearMipmapLinearFilter,
       // The lamps are a texel wide at this size, and would be stairs
       samples: 4,
+      // Only the smoothed colours are read, so a phone's chip can keep the rest
+      storeMultisampledColorBuffer: false,
+      storeMultisampledDepthBuffer: false,
       // As the canvas's own: a pipeline is then made once for both, where one
       // for each took the other's place at every frame
       colorSpace: LinearSRGBColorSpace,
