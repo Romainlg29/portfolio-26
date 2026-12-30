@@ -17,10 +17,13 @@ const STEPS = new Map<string, 1 | -1>([
 /** What moves by the arrows itself, or is a choice laid over the jet. */
 const OTHERS = "input, select, textarea, [role=dialog]";
 
-const onKeyDown = (event: KeyboardEvent): void => {
+/** Goes round by an arrow, unless something else has already used the key. */
+export const turnByKey = (event: KeyboardEvent): void => {
   const step = STEPS.get(event.key);
   const target = event.target as Element | null;
 
+  // The tabs of the sides have already gone to the next one
+  if (event.defaultPrevented) return;
   if (step === undefined || target?.closest?.(OTHERS)) return;
   if (event.ctrlKey || event.metaKey || event.altKey) return;
 
@@ -82,11 +85,11 @@ export const useJetTurns = (isAtJet: boolean): void => {
 
     const stopFollowing = followDrags();
 
-    addEventListener("keydown", onKeyDown);
+    addEventListener("keydown", turnByKey);
 
     return () => {
       stopFollowing();
-      removeEventListener("keydown", onKeyDown);
+      removeEventListener("keydown", turnByKey);
     };
   }, [isAtJet]);
 };
