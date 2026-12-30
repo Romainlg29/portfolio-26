@@ -156,7 +156,8 @@ page flies in still air as well.
 Ajaccio, Bastia, Calvi, Figari and Solenzara have their real runways, in `ground/airfields.json`:
 where each end is, how high, and how wide it is. `airfield.rs` reads them for the fight, the
 server and the page. `../tools/ground` levels the land under them, to an even slope from one end to
-the other and 75 m to both sides.
+the other and 75 m to both sides. Each one's `pads` are what else is even: the ground under its taxiways
+and where jets are parked, in metres along the runway from its middle and to the right of it.
 
 `wheels.rs` is what carries a jet there. It asks only for a gear that is all the way out:
 
@@ -164,8 +165,10 @@ the other and 75 m to both sides.
   is with the gear in, or if a wing, the nose or the tail touches.
 - **Rolling:** the pedals steer the nose wheel, less so the faster it goes. The air brake brakes the wheels too, as does
   an idle throttle. Tyres grip less on the grass beside the runway.
-- **Elsewhere** than on an airfield, up to 400 m beside its runway and 250 m past its ends, no wheel carries.
+- **Elsewhere** than on an airfield, up to 600 m beside its runway and 300 m past its ends, no wheel carries.
 - On the ground the lever does not fold the legs.
+- **In the wind** a jet that stands has no angle of attack, up to 15 m/s of air: a wind from behind would be a
+  stall otherwise, and shake its pilot.
 
 It keeps nothing from one step to the next, so nothing of it is sent or recorded.
 

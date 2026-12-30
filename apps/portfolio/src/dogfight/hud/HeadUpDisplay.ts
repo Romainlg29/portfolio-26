@@ -14,6 +14,7 @@ import { COLUMN_ROWS, columnEdge } from "./layout";
 import { Arranger } from "./arrange/Arranger";
 import { paintArranging } from "./arrange/paintArranging";
 import { useArranging } from "./arrange/useArranging";
+import { toldSpeedOf } from "./groundRoll";
 import { paintApproach } from "./paintApproach";
 import { paintBoot } from "./paintBoot";
 import { paintCautions } from "./paintCautions";
@@ -279,9 +280,8 @@ export class HeadUpDisplay {
 
   /** Takes in where the pilot looks, and what the speed does. */
   protected _follow(scope: Scope, seconds: number): void {
-    const { own, shown } = this._combat;
-    const { attitude } = own;
-    const speed = own.velocity.distanceTo(shown.own.wind);
+    const { attitude } = this._combat.own;
+    const speed = toldSpeedOf(this._combat);
     const away = scope.radiansFromSight(
       nose.set(0, 0, -1).applyQuaternion(attitude),
     );

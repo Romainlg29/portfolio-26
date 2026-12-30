@@ -8,6 +8,7 @@ pip install -r requirements.txt
 python3 -m ground                       # some twenty minutes, over the network, and 3 GB of memory
 python3 -m ground details               # only the places of more detail, in the tiles that are there
 python3 -m ground buildings             # only the buildings, on the tiles that are there
+python3 -m ground aprons                # only what is round the runways: some seconds
 pnpm --filter portfolio rules           # the heights are compiled into the page's rules
 ```
 
@@ -29,8 +30,11 @@ pnpm --filter portfolio rules           # the heights are compiled into the page
   many in a row are as guessed: the open sea takes next to nothing. The sea is at -20 m, for a clear coast. Along the edge of `near` the heights are those that `far`
   has between its corners, so the two meet without a gap.
 - **Airfields** (`airfields.py`) are levelled by `crates/combat/ground/airfields.json`: an even slope from one end of a
-  runway to the other, and back to the land as it was further out. The finest tiles there count their heights in steps of 0.1 m, for the
+  runway to the other, on its `pads` too, and back to the land as it was further out. The finest tiles there count their heights in steps of 0.1 m, for the
   wheels to stand on what is seen. Make the details and the rules anew after a change to that file.
+- **Aprons** (`aprons.py`) are what is round the runways, for `dogfight/airfields/places.json` of the page. IGN's map has the
+  outlines of what is paved, and the towers. The rest is worked out from those: a yellow line goes where both sides of a
+  taxiway are as far off, and stands, airliners, masts and lamps are where there is room for them.
 - **Colours** are those of the ground without the sun that was on it (`pictures.py`): the page throws its own light and
   shadows. The sea is left out, and so is Capraia, which is Italy's and on no French photograph.
 - **Buildings** (`buildings.py`) are turned boxes with a roof. An outline that fills its box badly, as an L does, is cut

@@ -124,7 +124,7 @@ export const followSurroundings = (
   ground.alsoShow(useVr.getState().picture);
   if (isWorn) ground.fit(wornDetail);
   ground.follow(eye, camera, renderer);
-  runways.follow(eye, camera.position, theatre.sky);
+  runways.follow(eye, camera.position, theatre.sky, theatre.shown.own.wind);
   sea.follow(eye, seconds, camera, renderer);
   if (!isWorn) clouds.sky.follow(eye, seconds, camera, renderer);
   if (isWorn) {
@@ -145,11 +145,11 @@ export const useSurroundings = (rules: Rules): Surroundings => {
   const { ground, sea } = useSurface(rules, tier);
   const runways = useInstance(
     () =>
-      new Runways(
-        readAirfields(rules),
-        ground.shades[1],
-        amountsOf(tier).runwayLampMeters,
-      ),
+      new Runways(readAirfields(rules), {
+        shade: ground.shades[1],
+        lampMeters: amountsOf(tier).runwayLampMeters,
+        heightAt: (x, z) => rules.groundHeight(x, z),
+      }),
     [rules, ground, tier],
     (made) => made.free(),
   );

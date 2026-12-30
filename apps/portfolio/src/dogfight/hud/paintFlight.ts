@@ -1,5 +1,6 @@
 import { MathUtils, type Quaternion, Vector3 } from "three";
 import type { Combat } from "../combat/Combat";
+import { findCourse, type GoingJet, toldSpeedOf } from "./groundRoll";
 import { columnEdge, tapeY } from "./layout";
 import { paintLadder } from "./paintLadder";
 import type { Scope, Segment, Spot } from "./Scope";
@@ -21,6 +22,7 @@ const FEET_A_PIXEL = 90;
 const nose = new Vector3();
 const wing = new Vector3();
 const roof = new Vector3();
+const course = new Vector3();
 const spot: Spot = { x: 0, y: 0, isAhead: false };
 
 /** What of the flight is not read from the jet as it is now. */
@@ -301,7 +303,7 @@ export const staminaRows = ({
     : [];
 
 /** What of a fight the numbers are read from. */
-export type FlownJet = {
+export type FlownJet = GoingJet & {
   own: Pick<
     Combat["own"],
     | "position"
@@ -312,7 +314,6 @@ export type FlownJet = {
     | "stamina"
   >;
   input: Pick<Combat["input"], "controls">;
-  shown: { own: Pick<Combat["shown"]["own"], "wind"> };
 };
 
 const paintAltitude = (scope: Scope, { own }: FlownJet): void =>
@@ -325,11 +326,11 @@ const paintAltitude = (scope: Scope, { own }: FlownJet): void =>
 
 const paintSpeed = (
   scope: Scope,
-  { own, input, shown }: FlownJet,
+  flown: FlownJet,
   { acceleration, isAside }: FlightLook,
 ): void => {
-  // Through the air, as any jet tells it
-  const speed = own.velocity.distanceTo(shown.own.wind);
+  const { own, input } = flown;
+  const speed = toldSpeedOf(flown);
 
   paintWindow(scope, {
     value: Math.round(speed * KNOTS),
@@ -423,13 +424,14 @@ export const paintNumbers = (
 /** Which way the nose points, the jet goes, and the wind. */
 export const paintHeading = (
   scope: Scope,
-  { own: { attitude, velocity }, shown }: FlownJet,
+  flown: FlownJet,
   target: Vector3 | null,
 ): void => {
-  nose.set(0, 0, -1).applyQuaternion(attitude);
+  nose.set(0, 0, -1).applyQuaternion(flown.own.attitude);
+  findCourse(flown, nose, course);
   scope.placed("heading", () => {
-    paintTape(scope, velocity, target);
-    paintWind(scope, shown.own.wind);
+    paintTape(scope, course, target);
+    paintWind(scope, flown.shown.own.wind);
   });
 };
 
@@ -444,16 +446,17 @@ export const paintFlight = (
   look: FlightLook,
   target: Vector3 | null,
 ): void => {
-  const { attitude, velocity } = combat.own;
+  const { attitude } = combat.own;
 
   nose.set(0, 0, -1).applyQuaternion(attitude);
+  findCourse(combat, nose, course);
   if (look.isAside) {
     paintAttitude(scope, attitude);
   } else {
-    paintLadder(scope, { nose, velocity });
+    paintLadder(scope, { nose, velocity: course });
     paintNose(scope);
     paintHeading(scope, combat, target);
   }
-  paintPath(scope, velocity);
+  paintPath(scope, course);
   paintNumbers(scope, combat, look);
 };

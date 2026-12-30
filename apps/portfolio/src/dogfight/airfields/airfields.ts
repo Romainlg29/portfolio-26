@@ -9,14 +9,24 @@ const end = z.object({
   heightMeters: z.number(),
 });
 
+/** In metres along the runway from its middle, and to the right of it. */
+const pad = z.object({
+  along: z.tuple([z.number(), z.number()]),
+  across: z.tuple([z.number(), z.number()]),
+});
+
 const airfield = z.object({
   name: z.string(),
   widthMeters: z.number(),
   ends: z.tuple([end, end]),
+  /** The even ground beside that round its runway */
+  pads: z.array(pad),
 });
 
 /** One of the island's, as `crates/combat/ground/airfields.json` has it. */
 export type Airfield = z.infer<typeof airfield>;
+
+export type Pad = z.infer<typeof pad>;
 
 export type RunwayEnd = Airfield["ends"][number];
 
@@ -36,7 +46,7 @@ export type RunwayLayout = {
   half: number;
   /** Level, from the first end to the second */
   ahead: Vector3;
-  /** A place on it, from its middle: how far along, and how far to the right */
+  /** A place in its plane, from its middle: how far along from its first end, and to the right */
   placeAt: (along: number, aside: number) => Vector3;
 };
 

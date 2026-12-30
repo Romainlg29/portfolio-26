@@ -5,6 +5,7 @@ import {
   float,
   Fn,
   fwidth,
+  max,
   mix,
   mx_noise_float,
   positionWorld,
@@ -25,6 +26,7 @@ import {
 import { throughAir } from "../scene/air";
 import { asWorn } from "../scene/sight";
 import { DIGITS } from "./digits";
+import { asphaltAt, grain, repeated, stripe } from "./surfaces";
 
 /** What each sends back of the light. */
 const ASPHALT = vec3(0.1, 0.101, 0.104);
@@ -52,26 +54,6 @@ const RUBBER_FROM = 180;
 const RUBBER_TO = 950;
 
 type Value = Node<"float">;
-
-/**
- * How much of a pixel a stripe covers, at any distance.
- * @param off From its middle
- */
-const stripe = (off: Value, half: number, pixel: Value): Value =>
-  float(half)
-    .sub(abs(off))
-    .div(pixel)
-    .add(0.5)
-    .clamp(0, 1)
-    .mul(
-      float(half * 2)
-        .div(pixel)
-        .min(1),
-    );
-
-/** The same place in each of many stretches that follow each other, from their middle. */
-const repeated = (value: Value, every: number): Value =>
-  value.div(every).fract().sub(0.5).mul(every);
 
 /** Its two digits, as somebody who lands reads them. */
 const numberAt = (
@@ -162,7 +144,16 @@ const rubberAt = (): Value => {
     .mul(0.5)
     .add(0.55);
 
-  return touched.mul(tracks).mul(streaks);
+  // One tyre after the other, each as wide as it is
+  const tyres = smoothstep(
+    0.1,
+    0.45,
+    mx_noise_float(vec3(place.x.div(26), place.y.mul(5), 8)),
+  )
+    .mul(smoothstep(11, 5, abs(place.y)))
+    .mul(0.55);
+
+  return touched.mul(tracks.mul(streaks).add(tyres)).clamp(0, 1);
 };
 
 /**
@@ -187,6 +178,9 @@ export class RunwayMaterial extends MeshBasicNodeMaterial {
       const patches = mx_noise_float(vec3(place.div(vec2(23, 9)), 0))
         .mul(0.12)
         .add(1);
+      const pixel = max(fwidth(place.x), fwidth(place.y)).max(0.002).toVar();
+      // Paint wears off where the stones stick out, and tyres go over it
+      const wear = grain(place, 0.3, pixel).mul(0.5).add(0.98).clamp(0.6, 1);
       const isShoulder = smoothstep(
         size.y.div(2),
         size.y.div(2).add(0.4),
@@ -194,11 +188,12 @@ export class RunwayMaterial extends MeshBasicNodeMaterial {
       );
       const worn = mix(ASPHALT, SHOULDER, isShoulder)
         .mul(patches)
+        .mul(asphaltAt(place, pixel))
         .mul(rubberAt().mul(-RUBBER).add(1));
       const color = mix(
         worn,
         PAINT.mul(rubberAt().mul(-RUBBER).add(1)),
-        paintAt(digits).mul(isShoulder.oneMinus()),
+        paintAt(digits).mul(isShoulder.oneMinus()).mul(wear),
       );
 
       return asWorn(

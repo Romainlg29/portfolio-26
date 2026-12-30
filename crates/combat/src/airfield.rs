@@ -10,8 +10,10 @@ use std::sync::OnceLock;
 const PAD_HALF_WIDTH_METERS: f32 = 75.0;
 const PAD_PAST_END_METERS: f32 = 60.0;
 /// Where wheels still carry a jet: on the taxiways and the grass beside the runway.
-const FIELD_HALF_WIDTH_METERS: f32 = 400.0;
-const FIELD_PAST_END_METERS: f32 = 250.0;
+const FIELD_HALF_WIDTH_METERS: f32 = 600.0;
+const FIELD_PAST_END_METERS: f32 = 300.0;
+/// How far any of the even ground is from the line between the two ends, at most.
+const PAD_REACHES_METERS: f32 = 600.0;
 
 /// Where a runway begins, for who lands on it that way.
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -37,6 +39,15 @@ pub struct Airfield {
     pub name: String,
     pub width_meters: f32,
     pub ends: [End; 2],
+    /// What else is even beside the runway: under its taxiways and where jets are parked
+    pub pads: Vec<Pad>,
+}
+
+/// Some even ground, in metres along a runway from its middle and to the right of it.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct Pad {
+    pub along: [f32; 2],
+    pub across: [f32; 2],
 }
 
 /// Where something is beside a runway.
@@ -99,19 +110,36 @@ impl Airfield {
         low.midpoint(high) + self.spot(x, z).along / self.length_meters() * (high - low)
     }
 
+    /// All of the even ground: about the runway, and then beside it.
+    fn even_ground(&self) -> impl Iterator<Item = Pad> {
+        let half_length = self.length_meters() / 2.0 + PAD_PAST_END_METERS;
+        let around = Pad {
+            along: [-half_length, half_length],
+            across: [-PAD_HALF_WIDTH_METERS, PAD_HALF_WIDTH_METERS],
+        };
+
+        std::iter::once(around).chain(self.pads.iter().cloned())
+    }
+
     /// Whether the even ground is on a cell of a square, turned any way against it.
     fn is_on_cell(&self, cell_middle: Vec2, cell_meters: f32) -> bool {
+        self.even_ground().any(|pad| self.is_pad_on_cell(&pad, cell_middle, cell_meters))
+    }
+
+    fn is_pad_on_cell(&self, pad: &Pad, cell_middle: Vec2, cell_meters: f32) -> bool {
         let half_cell = cell_meters / 2.0;
-        let half_length = self.length_meters() / 2.0 + PAD_PAST_END_METERS;
+        let [half_length, half_width] = [pad.along, pad.across].map(|[from, to]| (to - from) / 2.0);
+        let [ahead, aside] = [pad.along, pad.across].map(|[from, to]| from.midpoint(to));
+        let pad_middle = self.middle() + self.way() * ahead + self.way().perp() * aside;
         let way = self.way().abs();
         let reach = half_cell * (way.x + way.y);
-        let Spot { along, across } = self.spot(cell_middle.x, cell_middle.y);
-        let away = (cell_middle - self.middle()).abs();
+        let from_middle = cell_middle - pad_middle;
+        let away = from_middle.abs();
 
-        along.abs() < half_length + reach
-            && across.abs() < PAD_HALF_WIDTH_METERS + reach
-            && away.x < half_cell + half_length * way.x + PAD_HALF_WIDTH_METERS * way.y
-            && away.y < half_cell + half_length * way.y + PAD_HALF_WIDTH_METERS * way.x
+        self.way().dot(from_middle).abs() < half_length + reach
+            && self.way().perp_dot(from_middle).abs() < half_width + reach
+            && away.x < half_cell + half_length * way.x + half_width * way.y
+            && away.y < half_cell + half_length * way.y + half_width * way.x
     }
 }
 
@@ -130,7 +158,7 @@ impl Levelled {
         let half_cells = far.cells as f32 / 2.0;
         let corner = |meters: f32| (meters / far.cell_meters + half_cells) as usize;
         let [one, two] = [0, 1].map(|end| airfield.ends[end].place());
-        let around = Vec2::splat(PAD_HALF_WIDTH_METERS + PAD_PAST_END_METERS + 2.0 * far.cell_meters);
+        let around = Vec2::splat(PAD_REACHES_METERS + 2.0 * far.cell_meters);
         let (north_west, south_east) = (one.min(two) - around, one.max(two) + around);
         let first = [corner(north_west.y), corner(north_west.x)];
         let corners = [corner(south_east.y) - first[0] + 1, corner(south_east.x) - first[1] + 1];
@@ -191,6 +219,16 @@ mod tests {
             for step in 0..=200 {
                 for across in [-74.0, 0.0, 74.0] {
                     let along = (step as f32 / 100.0 - 1.0) * half;
+                    let place = middle + way * along + way.perp() * across;
+                    let off = ground.height(place.x, place.y) - airfield.plane_height(place.x, place.y);
+
+                    assert!(off.abs() < 0.01, "{} is {off} m off at {along} {across}", airfield.name);
+                }
+            }
+            for pad in &airfield.pads {
+                for (along, across) in
+                    pad.along.into_iter().flat_map(|along| pad.across.map(|across| (along, across)))
+                {
                     let place = middle + way * along + way.perp() * across;
                     let off = ground.height(place.x, place.y) - airfield.plane_height(place.x, place.y);
 

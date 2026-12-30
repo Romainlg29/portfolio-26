@@ -8,17 +8,29 @@ import { Gusts } from "@/dogfight/scene/Gusts";
 const FRAME_SECONDS = 1 / 60;
 const FLIGHT_SECONDS = 20;
 
-type Air = { gusts: number; isCalm?: boolean; isWorn?: boolean };
+type Air = {
+  gusts: number;
+  isCalm?: boolean;
+  isWorn?: boolean;
+  isParked?: boolean;
+};
 
 /** How far the seat is thrown at most, in metres and in degrees. */
-const sitThrough = ({ gusts, isCalm = false, isWorn = false }: Air) => {
+const sitThrough = ({
+  gusts,
+  isCalm = false,
+  isWorn = false,
+  isParked = false,
+}: Air) => {
   const own = new ShownJet();
 
   own.position.set(0, 3000, 0);
   own.gusts = gusts;
-  own.velocity.set(0, 0, -260);
+  own.velocity.set(0, 0, isParked ? -0.04 : -260);
 
   const combat = {
+    own,
+    approach: { isOnWheels: isParked },
     shown: { own },
     head: isWorn ? { worn: {} } : new HeadLook(),
   } as unknown as Combat;
@@ -50,7 +62,7 @@ it("shakes more in rough air, but the pilot can still aim", () => {
   expect(storm.degrees).toBeLessThan(1.5);
 });
 
-it.each([{ isCalm: true }, { isWorn: true }])(
+it.each([{ isCalm: true }, { isWorn: true }, { isParked: true }])(
   "keeps the seat still for %o",
   (air) => {
     expect(sitThrough({ gusts: 4.8, ...air })).toEqual({

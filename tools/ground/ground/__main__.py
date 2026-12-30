@@ -4,12 +4,14 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import buildings, heights, pictures, sources, tiles
+from . import aprons, buildings, heights, pictures, sources, tiles
 from .place import FAR, NEAR
 
 REPOSITORY = Path(__file__).resolve().parents[3]
 RULES = REPOSITORY / "crates/combat/ground"
 PAGE = REPOSITORY / "apps/portfolio/public/tiles/ground"
+# What is round the runways goes with the page's own code
+APRONS = REPOSITORY / "apps/portfolio/src/dogfight/airfields/places.json"
 BUILDINGS = REPOSITORY / "apps/portfolio/public/tiles/buildings"
 # Pixels a side of each square's picture: 3 m of ground in one, and 12.5 m
 PICTURE_PIXELS = {NEAR: 8192, FAR: 16384}
@@ -49,9 +51,13 @@ def make_buildings():
     buildings.write(features, PAGE, BUILDINGS)
 
 
+def make_aprons():
+    aprons.write(APRONS)
+
+
 def main():
-    parts = {"ground": make_ground, "details": make_details, "buildings": make_buildings}
-    chosen = sys.argv[1:] or ["ground", "buildings"]
+    parts = {"ground": make_ground, "details": make_details, "buildings": make_buildings, "aprons": make_aprons}
+    chosen = sys.argv[1:] or ["ground", "buildings", "aprons"]
     for part in chosen:
         if part not in parts:
             raise SystemExit(f"{part} is none of {', '.join(parts)}")

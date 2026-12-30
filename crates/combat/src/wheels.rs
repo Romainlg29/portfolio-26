@@ -230,6 +230,7 @@ mod tests {
     use crate::jet::Burden;
     use crate::loadout::Loadout;
     use crate::systems::Switches;
+    use crate::wind::Breeze;
     use glam::Quat;
 
     const STEP: f32 = 1.0 / 60.0;
@@ -276,6 +277,23 @@ mod tests {
             assert!((jet.load_factor - 1.0).abs() < 0.05, "{jet:?}");
             assert_eq!(parked_at(&jet, &down(0.0)).map(|found| &found.name), Some(&airfield.name));
             assert!(parked_at(&jet, &down(0.5)).is_none());
+        }
+    }
+
+    /// A wind from behind comes at a wing from nowhere it could fly: that is no stall.
+    #[test]
+    fn stands_in_any_wind_without_a_stall() {
+        for turned in 0..8 {
+            let mut jet = over(&Airfield::all()[0], 600.0, 2.5, 0.0);
+            let way = Quat::from_rotation_y(turned as f32 * std::f32::consts::FRAC_PI_4);
+            let breeze = Breeze { wind: way * Vec3::new(0.0, 0.3, -13.0), ..Breeze::default() };
+
+            for step in 0..60 * 10 {
+                jet.step_in(&breeze, &down(0.0), &burden(), STEP);
+                assert!(!has_crashed(&jet));
+                assert!(step < 180 || jet.angle_of_attack_radians.abs() < 0.02, "{turned} {jet:?}");
+            }
+            assert!(jet.velocity.length() < 0.5, "{turned} {jet:?}");
         }
     }
 
