@@ -209,6 +209,7 @@ const YOU = {
   lock: 0,
   isTracked: false,
   secondsOutside: 0,
+  overspeeds: [],
 };
 const fly = (you: object = {}, height = 3000): Combat =>
   ({

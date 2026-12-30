@@ -757,7 +757,8 @@ impl Shown {
     fn systems(&self) -> Option<Systems> {
         let share = |flag: i32| if self.flags & flag != 0 { 1.0 } else { 0.0 };
         let engines = [1.0 - share(LEFT_HAS_STOPPED), 1.0 - share(RIGHT_HAS_STOPPED)];
-        let systems = Systems { engines, gear: share(IS_GEAR_OUT), ..Systems::default() };
+        let systems =
+            Systems { engines, gear: share(IS_GEAR_OUT), bay: share(IS_BAY_OPEN), ..Systems::default() };
 
         (!systems.is_untouched()).then_some(systems)
     }
@@ -775,6 +776,7 @@ impl Shown {
             airframe: self.airframe,
             damage: self.damage,
             systems: self.systems(),
+            overspeeds: self.motion.overspeeds(&self.systems().unwrap_or_default()),
             rounds: self.rounds,
             decoys: self.decoys,
             chaff: self.chaff,

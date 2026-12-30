@@ -32,6 +32,7 @@ export const switchCautions = (): readonly FlightCaution[] => {
 
   if (!seat) return [];
 
+  const { ice, gearWholeness, bayWholeness } = seat.readSystems();
   const power = usePower.getState();
   const { left, right } = useEngines.getState().phases;
   const hasEngine = left === "running" || right === "running";
@@ -40,8 +41,10 @@ export const switchCautions = (): readonly FlightCaution[] => {
     !power.isMainPowered &&
       warning(power.isPowered ? "ON BATTERY" : "NO POWER"),
     !hasEngine && !isAuxiliaryRunning(power) && warning("HYD"),
-    seat.readSystems().ice > ICED && warning("ENG ICE"),
+    ice > ICED && warning("ENG ICE"),
     isThrown("oxygenOff") && (isHigh ? warning : caution)("OXYGEN"),
+    gearWholeness <= 0 && caution("GEAR JAM"),
+    bayWholeness <= 0 && caution("BAY DOOR"),
     left !== "running" && caution("L ENG"),
     right !== "running" && caution("R ENG"),
     ...SWITCH_WORDS.map(([name, word]) => isThrown(name) && caution(word)),

@@ -62,14 +62,15 @@ struct Numbers {
     step: f32,
     /// Those that stand otherwise than usual, as `Switches` has them: a whole number
     switches: f32,
-    /// How fast each engine turns, then the small turbine, the gear and the ice
-    systems_now: [f32; 5],
+    /// How fast each engine turns, then the small turbine, the gear and the ice, how far
+    /// the bay is open, and how whole the gear and the bay's doors are
+    systems_now: [f32; 8],
 }
 
 impl Numbers {
     fn jet(&self) -> Jet {
         let [pitch_rate, roll_rate, yaw_rate] = self.rates;
-        let [left, right, auxiliary, gear, ice] = self.systems_now;
+        let [left, right, auxiliary, gear, ice, bay, gear_wholeness, bay_wholeness] = self.systems_now;
 
         Jet {
             position: Vec3::from_array(self.position),
@@ -85,7 +86,16 @@ impl Numbers {
             surfaces: Surfaces::from_array(self.surfaces),
             fuel_kilograms: self.fuel_kilograms,
             stamina: self.stamina,
-            systems: Systems { engines: [left, right], auxiliary, gear, ice, switches: self.switches() },
+            systems: Systems {
+                engines: [left, right],
+                auxiliary,
+                gear,
+                ice,
+                bay,
+                gear_wholeness,
+                bay_wholeness,
+                switches: self.switches(),
+            },
             // The page only ever flies the real jet
             boost: 1.0,
         }
@@ -102,8 +112,10 @@ impl Numbers {
         self.surfaces = jet.surfaces.to_array();
         self.fuel_kilograms = jet.fuel_kilograms;
         self.stamina = jet.stamina;
-        let Systems { engines: [left, right], auxiliary, gear, ice, .. } = jet.systems;
-        self.systems_now = [left, right, auxiliary, gear, ice];
+        let Systems {
+            engines: [left, right], auxiliary, gear, ice, bay, gear_wholeness, bay_wholeness, ..
+        } = jet.systems;
+        self.systems_now = [left, right, auxiliary, gear, ice, bay, gear_wholeness, bay_wholeness];
     }
 
     fn switches(&self) -> Switches {
@@ -241,7 +253,7 @@ thread_local! {
             airframe: Airframe::default().0,
             systems: Airframe::default().1,
             wind_seed: -1.0,
-            systems_now: [1.0, 1.0, 0.0, 0.0, 0.0],
+            systems_now: [1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0],
             ..Numbers::default()
         }),
         text: Box::new([0; TEXT_BYTES]),

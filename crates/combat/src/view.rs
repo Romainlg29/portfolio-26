@@ -4,6 +4,7 @@ use crate::airframe::{Airframe, PARTS, SYSTEMS};
 use crate::fight::{Combatant, Ending, Fight, LaunchRefusal, LockOn, Phase, Side};
 use crate::jet::{Jet, Surfaces};
 use crate::loadout::{Hardpoint, Load, MissileKind};
+use crate::overspeed::{Exposed, Rush};
 use crate::picture::{Picture, Track};
 use crate::sensors::{Sight, tuning};
 use crate::sky::Sky;
@@ -86,6 +87,16 @@ impl From<&Jet> for Motion {
     }
 }
 
+impl Motion {
+    pub(crate) fn rush(&self) -> Rush {
+        Rush::new(self.velocity.length(), self.position.y)
+    }
+
+    pub(crate) fn overspeeds(&self, systems: &Systems) -> Vec<Exposed> {
+        self.rush().too_fast_for(systems)
+    }
+}
+
 /// What a jet suffers from besides the parts of its airframe.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -147,6 +158,9 @@ pub struct OwnJet {
     /// How its systems do, once its pilot has touched a switch that moves them
     #[serde(skip_serializing_if = "Option::is_none")]
     pub systems: Option<Systems>,
+    /// What of it goes too fast, or all but: first a warning, and then it wears
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub overspeeds: Vec<Exposed>,
     pub rounds: u32,
     /// Flares
     pub decoys: u32,
@@ -407,6 +421,7 @@ fn own_jet(you: &Combatant, is_firing: bool) -> OwnJet {
         airframe: you.jet.airframe.0,
         damage: Damage::of(you),
         systems: (!you.jet.systems.is_untouched()).then_some(you.jet.systems),
+        overspeeds: Motion::from(&you.jet).overspeeds(&you.jet.systems),
         rounds: you.rounds,
         decoys: you.decoys,
         chaff: you.chaff,

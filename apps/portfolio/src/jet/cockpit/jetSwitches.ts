@@ -9,6 +9,11 @@ export type JetSystems = {
   auxiliary: number;
   gear: number;
   ice: number;
+  /** How far the bay's doors stand open */
+  bay: number;
+  /** From 1 to 0, where it is jammed by the wind of too much speed */
+  gearWholeness: number;
+  bayWholeness: number;
 };
 
 /** The bits of `Switches` in `crates/combat/src/systems.rs`, in its order. */

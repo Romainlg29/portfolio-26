@@ -17,6 +17,7 @@ mod gun;
 pub mod jet;
 pub mod loadout;
 mod missile;
+pub mod overspeed;
 pub mod picture;
 pub(crate) mod pilot;
 pub mod random;

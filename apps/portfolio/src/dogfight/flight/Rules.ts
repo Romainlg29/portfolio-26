@@ -88,7 +88,8 @@ export const NUMBER = {
   step: 53,
   /** Of the controls: `jetSwitches.ts` */
   switches: 54,
-  /** Both engines, the small turbine, the gear and the ice: `SYSTEMS_NOW` */
+  /** Both engines, the small turbine, the gear, the ice, how far the bay is
+   * open, and how whole the gear and its doors are */
   systemsNow: 55,
 } as const;
 
@@ -105,7 +106,7 @@ const SHOT_NUMBERS = 14;
 /** The wind, and how strong its gusts are. */
 const AIR_NUMBERS = 4;
 
-const NUMBERS = 60;
+const NUMBERS = 63;
 /** In place of a seed, where no wind blows. */
 const STILL_AIR = -1;
 /** As in `crates/combat/src/ground.rs`. */

@@ -1,10 +1,11 @@
 import type { Combat } from "../combat/Combat";
-import { buffetOf, stallShareOf } from "../scene/buffet";
+import { buffetOf, isWingTooFast, stallShareOf } from "../scene/buffet";
 
 /** The air that tears at what is broken, at full speed. */
 const TORN_LEVEL = 0.8;
 /** The same as the wing nears its stall, and in gusts of so many m/s. */
 const STALL_LEVEL = 0.5;
+const OVERSPEED_LEVEL = 0.6;
 const GUST_LEVEL = 0.35;
 const STRONG_GUSTS = 5;
 /** Of what the air does to a jet that is whole, how much comes and goes. */
@@ -27,6 +28,7 @@ export const rumbleOf = (
 
   const rough = Math.min(gusts / STRONG_GUSTS, 1);
   const shaken =
+    OVERSPEED_LEVEL * Number(isWingTooFast(view)) +
     STALL_LEVEL * stallShareOf(own.angleOfAttackRadians) +
     GUST_LEVEL * rough * rough;
 

@@ -49,7 +49,7 @@ describe("the rumble of the air", () => {
     const combat = {
       own: { angleOfAttackRadians },
       shown: { own },
-      view: { phase: "live" },
+      view: { phase: "live", you: { overspeeds: [] } },
     } as unknown as Combat;
 
     return rumbleOf(combat, 0.5);

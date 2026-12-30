@@ -173,6 +173,15 @@ const throwAutopilot = (seat: FlyingSeat): void => {
   );
 };
 
+/** What its wind breaks no motor moves: `overspeed.rs` of the rules. */
+const throwGear = (seat: FlyingSeat): void => {
+  const { gearWholeness } = seat.readSystems();
+
+  if (gearWholeness <= 0) say("Gear: jammed, it was let down too fast");
+  else if (!isOn("gear")) say("Gear coming up");
+  else say("Gear coming down: it brakes hard, and too much speed jams it");
+};
+
 /** What stays where it is thrown in the air, and what follows. */
 export const latchedInFlight: ReadonlyMap<
   ControlId,
@@ -181,10 +190,7 @@ export const latchedInFlight: ReadonlyMap<
   ["first-engine", throwEngine("left", "first-engine")],
   ["second-engine", throwEngine("right", "second-engine")],
   ["autopilot", throwAutopilot],
-  [
-    "gear",
-    telling("gear", "Gear", ["coming down: it brakes hard", "coming up"]),
-  ],
+  ["gear", throwGear],
   [
     "fuel-dump",
     telling("fuel-dump", "Fuel dump", [

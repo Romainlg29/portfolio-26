@@ -1,6 +1,6 @@
 import type { Combat } from "../combat/Combat";
 import type { FightEvent, Side } from "../net/messages";
-import { buffetOf, stallShareOf } from "../scene/buffet";
+import { buffetOf, isWingTooFast, stallShareOf } from "../scene/buffet";
 import type { FeelName } from "./feels";
 
 /** A pull that is hard for the jet too, in g. */
@@ -40,6 +40,7 @@ export const readGoing = ({
     buffet:
       stallShareOf(own.angleOfAttackRadians) > 0 ||
       own.loadFactor >= HARD_LOAD ||
+      isWingTooFast(view) ||
       buffetOf(airframe, damage) >= LEAST_BUFFET,
   };
 };

@@ -85,6 +85,9 @@ const GEAR_SECONDS: f32 = 4.0;
 /// As a plate across the wind: more than all the rest of the jet.
 const GEAR_DRAG_SQUARE_METERS: f32 = 1.6;
 
+/// What the doors of the bay catch while they stand open.
+const BAY_DRAG_SQUARE_METERS: f32 = 0.3;
+
 /// How long it takes in a cloud until an engine chokes on its ice, and to melt it.
 const ICES_SECONDS: f32 = 75.0;
 const MELTS_SECONDS: f32 = 12.0;
@@ -119,6 +122,12 @@ pub struct Systems {
     pub gear: f32,
     /// How much ice is in the inlets
     pub ice: f32,
+    /// How far the bay's doors stand open. The fight moves them, for what is let go
+    pub bay: f32,
+    /// How whole the gear is, from 1 to 0, where it jams as it stands: `overspeed.rs`
+    pub gear_wholeness: f32,
+    /// And the doors of the bay, which no longer shut
+    pub bay_wholeness: f32,
     /// As the pilot has them now. A page knows its own
     #[serde(skip)]
     pub switches: Switches,
@@ -126,7 +135,16 @@ pub struct Systems {
 
 impl Default for Systems {
     fn default() -> Self {
-        Self { engines: [1.0; 2], auxiliary: 0.0, gear: 0.0, ice: 0.0, switches: Switches(0) }
+        Self {
+            engines: [1.0; 2],
+            auxiliary: 0.0,
+            gear: 0.0,
+            ice: 0.0,
+            bay: 0.0,
+            gear_wholeness: 1.0,
+            bay_wholeness: 1.0,
+            switches: Switches(0),
+        }
     }
 }
 
@@ -242,7 +260,28 @@ impl Systems {
     }
 
     pub(crate) fn drag_square_meters(&self) -> f32 {
-        self.gear * GEAR_DRAG_SQUARE_METERS
+        self.gear * GEAR_DRAG_SQUARE_METERS + self.bay * BAY_DRAG_SQUARE_METERS
+    }
+
+    /// Has the bay's doors stand as they should, or open for good once they are broken.
+    pub(crate) fn hold_bay(&mut self, is_open: bool) {
+        self.bay = if is_open || self.is_bay_jammed() { 1.0 } else { 0.0 };
+    }
+
+    pub fn is_bay_jammed(&self) -> bool {
+        self.bay_wholeness <= 0.0
+    }
+
+    pub fn is_gear_jammed(&self) -> bool {
+        self.gear_wholeness <= 0.0
+    }
+
+    pub(crate) fn wear_bay(&mut self, share: f32) {
+        self.bay_wholeness = (self.bay_wholeness - share).max(0.0);
+    }
+
+    pub(crate) fn wear_gear(&mut self, share: f32) {
+        self.gear_wholeness = (self.gear_wholeness - share).max(0.0);
     }
 
     /// Of the fuel, what is left after some time.
@@ -287,7 +326,7 @@ impl Systems {
         self.auxiliary = towards(self.auxiliary, if is_run { 1.0 } else { 0.0 }, seconds / turbine_seconds);
 
         // Its motors need current, and what holds it up is a lock: without any it stays as it is
-        if has_power {
+        if has_power && !self.is_gear_jammed() {
             let gear = if self.has(Switches::GEAR_DOWN) { 1.0 } else { 0.0 };
             self.gear = towards(self.gear, gear, seconds / GEAR_SECONDS);
         }

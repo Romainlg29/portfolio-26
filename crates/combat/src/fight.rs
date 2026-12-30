@@ -345,7 +345,7 @@ impl Combatant {
     }
 
     pub fn is_bay_open(&self) -> bool {
-        self.bay_open_seconds > 0.0
+        self.bay_open_seconds > 0.0 || self.jet.systems.is_bay_jammed()
     }
 
     /// What a radar sees of it besides the clean jet.
@@ -992,6 +992,7 @@ impl Fight {
         for combatant in self.combatants.iter_mut().filter(|combatant| combatant.fallen.is_none()) {
             let burden = combatant.loadout.burden(fuel_kilograms);
             let breeze = winds.map_or_else(Breeze::default, |winds| combatant.jet.breeze_in(&winds, seconds));
+            combatant.jet.systems.hold_bay(combatant.bay_open_seconds > 0.0);
             combatant.jet.step_in(&breeze, &combatant.controls, &burden, STEP_SECONDS);
             combatant.jet.airframe.strain(combatant.jet.load_factor, STEP_SECONDS);
             combatant.shed(fuel_kilograms);
@@ -1254,6 +1255,7 @@ mod tests {
     use crate::airframe::System;
     use crate::jet::EMPTY_MASS_KILOGRAMS;
     use crate::loadout::LoadoutRequest;
+    use crate::overspeed::Exposed;
     use crate::systems::Switches;
 
     /// A fight that is on, with both jets flying level.
@@ -1307,6 +1309,45 @@ mod tests {
         let combatant = &fight.combatants[0];
         assert!(combatant.loadout.wing_stores().is_empty() && !combatant.loadout.stores().is_empty());
         assert!(combatant.jet.fuel_kilograms < before - 900.0, "the tank's fuel is gone with it");
+    }
+
+    /// Has the first jet go on at a speed for a while, whatever slows it.
+    fn hurry(fight: &mut Fight, meters_per_second: f32, seconds: f32) {
+        for _ in 0..(seconds * STEPS_PER_SECOND as f32) as u32 {
+            let jet = &mut fight.combatants[0].jet;
+            jet.velocity = jet.velocity.normalize() * meters_per_second;
+            fight.step();
+        }
+    }
+
+    #[test]
+    fn a_gear_that_is_let_down_too_fast_jams_where_it_is() {
+        let mut fight = live();
+        switch(&mut fight, Side::One, Switches::GEAR_DOWN);
+        hurry(&mut fight, 330.0, 1.0);
+        assert_eq!(fight.view(Side::One).you.overspeeds, [Exposed::Gear]);
+
+        hurry(&mut fight, 330.0, 14.0);
+        let jammed = fight.combatants[0].jet.systems;
+        assert!(jammed.is_gear_jammed() && jammed.gear > 0.0, "{jammed:?}");
+        assert_eq!(fight.combatants[0].jet.airframe, Airframe::default(), "the wings bear it");
+
+        switch(&mut fight, Side::One, Switches::default());
+        hurry(&mut fight, 120.0, 6.0);
+        assert_eq!(fight.combatants[0].jet.systems.gear, jammed.gear);
+    }
+
+    #[test]
+    fn doors_that_broke_stay_open_for_all_to_see() {
+        let mut fight = live();
+        run(&mut fight, 0.1);
+        assert!(!fight.combatants[0].is_bay_open());
+
+        fight.combatants[0].jet.systems.bay_wholeness = 0.0;
+        run(&mut fight, 5.0);
+        assert!(fight.combatants[0].given_away().is_bay_open);
+        assert!(fight.view(Side::One).you.is_bay_open);
+        assert_eq!(fight.combatants[0].jet.systems.bay, 1.0);
     }
 
     #[test]

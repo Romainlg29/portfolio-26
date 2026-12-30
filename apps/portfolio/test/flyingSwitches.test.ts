@@ -16,6 +16,7 @@ import {
 } from "@/jet/cockpit/environment/useEnvironment";
 import { followJet } from "@/jet/cockpit/flyingActions";
 import { switchesThrown } from "@/jet/cockpit/jetSwitches";
+import { switchCautions } from "@/jet/cockpit/switchCautions";
 import { openScreens, takeOff } from "@/jet/cockpit/takeOff";
 import {
   isMissing,
@@ -198,6 +199,21 @@ describe("what a flying jet lowers and lets go of", () => {
     fly(5);
     expect(combat.own.systems.gear).toBe(0);
     expect(speed()).toBeGreaterThan(braked);
+  });
+
+  it("jams a gear that stays out at a fighting speed, and says why", () => {
+    press("gear");
+    expect(message()).toContain("too much speed");
+    fly(3);
+    expect(combat.view!.you.overspeeds).toEqual(["gear"]);
+    combat.input.controls.throttle = 1.1;
+    fly(30);
+    expect(combat.own.systems.gearWholeness).toBe(0);
+    expect(switchCautions().map(({ word }) => word)).toContain("GEAR JAM");
+    press("gear");
+    fly(5);
+    expect(message()).toContain("jammed");
+    expect(combat.own.systems.gear).toBeGreaterThan(0);
   });
 
   it("dumps fuel until its guard falls", () => {

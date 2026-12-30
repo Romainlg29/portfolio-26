@@ -833,7 +833,7 @@ impl Bot {
             is_limiter_off: pull == LIMITER_OFF && safe.is_none() && mind.reflexes.most_pitch >= 1.0,
             ..flown
         };
-        fight.control(self.side, view.step, controls);
+        fight.control(self.side, view.step, super::within_speed(view, controls));
 
         self.use_helmet(view, fight);
         let has_chosen_weapon = self.choose_weapon(view, fight, MISSILES[missile]);
