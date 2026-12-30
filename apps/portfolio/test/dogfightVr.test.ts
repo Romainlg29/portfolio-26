@@ -1,5 +1,6 @@
 import { Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Tears } from "@/dogfight/combat/Tears";
 import { pressWornKeys, shutWornKeys, useWornKeys } from "@/deck/wornKeys";
 import { useDogfight } from "@/dogfight/combat/useDogfight";
 import { useHelmet } from "@/dogfight/hud/useHelmet";
@@ -33,6 +34,7 @@ const wearHeadset = () => {
       input,
       act,
       onEvent: () => () => {},
+      tears: new Tears(),
       isGunFiring: false,
       isGunsOnly: false,
       view: { you: { weapon: "aam_long_range" } } as View,

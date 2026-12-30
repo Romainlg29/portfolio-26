@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
+import { Tears } from "@/dogfight/combat/Tears";
 import { ShownJet } from "@/dogfight/combat/ShownFight";
 import { type AirOf, type FeltAir, Rules } from "@/dogfight/flight/Rules";
 import type { Combat } from "@/dogfight/combat/Combat";
@@ -50,6 +51,7 @@ describe("the rumble of the air", () => {
     const combat = {
       own: { angleOfAttackRadians, loadFactor: 1 },
       shown: { own },
+      tears: new Tears(),
       landing: createQuietLanding(),
       view: { phase: "live", you: { overspeeds: [] } },
     } as unknown as Combat;

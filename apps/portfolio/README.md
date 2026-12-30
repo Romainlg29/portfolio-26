@@ -1005,6 +1005,9 @@ README has the protocol.
   What the page adds goes by them: `Theatre` asks for the air about each jet that is shown
   (`Rules.feelAir`), the seat rattles (`Gusts`) and is thrown by sudden load (`PilotCamera`), and
   the air rumbles (`rumbleOf`). The arrow beside the compass says where the wind goes, in knots.
+- `Tears` tells of each piece that the visitor's own jet loses, and of its side. The head is thrown
+  that way (`Jolt`), metal tears on that side of the cockpit, and a phone or the controllers of a
+  headset shake. Nothing says so on a display.
 - A jet that is lost does not vanish: `Wreckage` breaks it into its body, its nose and
   both wings, and each is a `Falling`, which the air slows by its shape. The body burns all
   the way down (`WreckFire`), goes off once more on land and burns on there; the sea

@@ -107,7 +107,13 @@ const ARMS = ["gun", "aam_long_range", "aam_short_range"] as const;
 export type VrHandsOptions = {
   combat: Pick<
     Combat,
-    "input" | "act" | "onEvent" | "isGunFiring" | "isGunsOnly" | "view"
+    | "input"
+    | "act"
+    | "onEvent"
+    | "tears"
+    | "isGunFiring"
+    | "isGunsOnly"
+    | "view"
   >;
   /** What the thumb on the throttle moves over the wide screen */
   cursor: Pick<ScreenCursor, "follow" | "press" | "point">;
@@ -136,7 +142,7 @@ export class VrHands implements InputDevice {
   protected readonly _wasHeld: boolean[] = PRESSES.map(() => false);
   /** Whether its button was down in the frame before, whatever that did */
   protected readonly _wasDown: boolean[] = PRESSES.map(() => true);
-  protected readonly _stopFeeling: () => void;
+  protected readonly _stops: readonly (() => void)[];
   /** Since when each hand has its lever */
   protected readonly _heldSince = { left: UP, right: UP };
   /** The button that has the gun fire now */
@@ -150,12 +156,17 @@ export class VrHands implements InputDevice {
   constructor(options: VrHandsOptions) {
     this._options = options;
     options.combat.input.trigger = "gun";
-    this._stopFeeling = options.combat.onEvent((event, { side }) => {
-      if (event.type !== "hit" || event.on !== side) return;
-
+    const feelBlow = () => {
       this._pulse("left", HIT_PULSE);
       this._pulse("right", HIT_PULSE);
-    });
+    };
+
+    this._stops = [
+      options.combat.onEvent((event, { side }) => {
+        if (event.type === "hit" && event.on === side) feelBlow();
+      }),
+      options.combat.tears.onTear(feelBlow),
+    ];
   }
 
   /** Whether a hand has its lever, and points at nothing meanwhile. */
@@ -211,7 +222,7 @@ export class VrHands implements InputDevice {
   dispose(): void {
     this.release();
     this._options.combat.input.trigger = null;
-    this._stopFeeling();
+    for (const stop of this._stops) stop();
   }
 
   /** @hot */

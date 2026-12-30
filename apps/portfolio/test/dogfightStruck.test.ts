@@ -1,9 +1,10 @@
 import { PerspectiveCamera, Quaternion, Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Tears } from "@/dogfight/combat/Tears";
 import type { Combat } from "@/dogfight/combat/Combat";
 import { type Damage, NO_DAMAGE, WHOLE } from "@/dogfight/combat/parts";
 import type { Caution } from "@/dogfight/hud/cautions";
-import type { FightEvent } from "@/dogfight/net/messages";
+import type { FightEvent, View } from "@/dogfight/net/messages";
 import { buffetOf, roughnessOf, strainOf } from "@/dogfight/scene/buffet";
 import { Jolt, shockOf } from "@/dogfight/scene/Jolt";
 import { PilotCamera } from "@/dogfight/scene/PilotCamera";
@@ -166,6 +167,7 @@ describe("the jolt of a hit", () => {
 const seat = (isCalm = false, isWorn = false) => {
   const listeners: ((event: FightEvent, combat: Combat) => void)[] = [];
   const shown = { own: { airframe: WHOLE, damage: NO_DAMAGE, health: 100 } };
+  const tears = new Tears();
   const combat = {
     side: "one",
     own: {
@@ -183,6 +185,7 @@ const seat = (isCalm = false, isWorn = false) => {
     isGunFiring: false,
     view: { phase: "live", you: { overspeeds: [] } },
     shown,
+    tears,
     landing: createQuietLanding(),
     onEvent: (listener: (typeof listeners)[number]) => {
       listeners.push(listener);
@@ -200,6 +203,7 @@ const seat = (isCalm = false, isWorn = false) => {
   return {
     shown,
     pilot,
+    tears,
     tell: (event: FightEvent) => {
       for (const listener of listeners) listener(event, combat);
     },
@@ -228,6 +232,25 @@ describe("the pilot's head", () => {
     tell(hit("one", "longRange"));
     expect(byRound).toBeGreaterThan(0);
     expect(shake()).toBeGreaterThan(byRound * 3);
+  });
+
+  it("drops to the side that a piece breaks off, and more with a wing", () => {
+    const { tears, shake } = seat();
+    const after = (leftWing: number) => {
+      const airframe = [leftWing, 1, 1, 1, 1];
+      const you = { airframe, damage: NO_DAMAGE } as unknown as View["you"];
+
+      tears.watch({ fight: 1, you });
+
+      return shake();
+    };
+
+    expect(after(1)).toBe(0);
+
+    const byTip = after(0.6);
+
+    expect(byTip).toBeGreaterThan(0);
+    expect(after(0)).toBeGreaterThan(byTip);
   });
 
   it("stays still while a leak slowly takes the jet's health", () => {
