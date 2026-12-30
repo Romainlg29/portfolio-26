@@ -836,7 +836,11 @@ README has the protocol.
 - `dogfight/airfields` draws the runways that the rules tell of. One shader paints all of them, on two
   triangles each, and a single draw has all lamps of one. A strip is drawn a hair nearer than it is, for the coarse land of
   afar not to stick out of it. `Approach` knows the way to the nearest one, for the display
-  (`paintApproach`), the voices and the warnings.
+  (`paintApproach`), the voices and the warnings. What is round a runway comes from `places.json`, which
+  `tools/ground` writes: `createPavement` lays the grass, the taxiways and their paint on each other in one
+  draw, and `Fixtures` puts up the airliners, towers, masts and signs in another. Nothing of it can be hit.
+- A jet that stands has a speed of nothing, whatever the wind is, and its display points where its nose
+  does: `hud/groundRoll.ts` goes over from the ground to the air as it rolls faster.
 - `TyreSmoke` is aeronautic's `Tires`: smoke as they touch down, and spray in a storm. It goes with the
   frame rate, as the other extras do.
 - What hangs from a jet and the missiles in the air (`MissileBodies`) are the models of the

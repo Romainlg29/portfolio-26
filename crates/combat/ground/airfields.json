@@ -9,7 +9,26 @@
         "south": 39788.0,
         "heightMeters": 3.0
       },
-      { "runway": "20", "east": 11640.0, "south": 37605.0, "heightMeters": 3.1 }
+      {
+        "runway": "20",
+        "east": 11640.0,
+        "south": 37605.0,
+        "heightMeters": 3.1
+      }
+    ],
+    "pads": [
+      {
+        "along": [-1230, 900],
+        "across": [-280, -75]
+      },
+      {
+        "along": [-800, 200],
+        "across": [-370, -280]
+      },
+      {
+        "along": [-450, 220],
+        "across": [75, 285]
+      }
     ]
   },
   {
@@ -27,6 +46,16 @@
         "east": 67718.9,
         "south": -30241.1,
         "heightMeters": 7.5
+      }
+    ],
+    "pads": [
+      {
+        "along": [-1000, 1290],
+        "across": [75, 345]
+      },
+      {
+        "along": [-50, 350],
+        "across": [345, 570]
       }
     ]
   },
@@ -46,6 +75,12 @@
         "south": -27759.0,
         "heightMeters": 63.1
       }
+    ],
+    "pads": [
+      {
+        "along": [50, 1160],
+        "across": [75, 270]
+      }
     ]
   },
   {
@@ -64,6 +99,16 @@
         "south": 84451.2,
         "heightMeters": 24.0
       }
+    ],
+    "pads": [
+      {
+        "along": [-350, 350],
+        "across": [-190, -75]
+      },
+      {
+        "along": [-350, 350],
+        "across": [75, 325]
+      }
     ]
   },
   {
@@ -76,7 +121,22 @@
         "south": 37037.2,
         "heightMeters": 6.3
       },
-      { "runway": "36", "east": 61266.4, "south": 39657.0, "heightMeters": 4.3 }
+      {
+        "runway": "36",
+        "east": 61266.4,
+        "south": 39657.0,
+        "heightMeters": 4.3
+      }
+    ],
+    "pads": [
+      {
+        "along": [-1570, 1600],
+        "across": [75, 240]
+      },
+      {
+        "along": [-850, 850],
+        "across": [240, 525]
+      }
     ]
   }
 ]

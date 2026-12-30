@@ -1,9 +1,4 @@
-import {
-  AdditiveBlending,
-  type InstancedBufferGeometry,
-  Mesh,
-  type Vector3,
-} from "three";
+import { AdditiveBlending, type InstancedBufferGeometry, Mesh } from "three";
 import {
   attribute,
   cameraPosition,
@@ -24,98 +19,21 @@ import {
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { hazeShare } from "../scene/air";
 import { addNumbers, createQuads } from "../scene/quads";
-import { type Airfield, layOut, lengthMeters } from "./airfields";
+import { KIND, type Lamp, SLOPE } from "./lamps";
 
 /** Half as wide as one is seen, in radians, and never smaller than its lamp. */
 const RADIANS = 0.0026;
 const LAMP_METERS = 0.16;
-/** They stand beside the runway, on short legs. */
-const ASIDE_METERS = 1.5;
-const OVER_METERS = 0.5;
-/** How many mark each end. */
-const END_LAMPS = 12;
 /** The last of the runway is yellow, for a pilot to see it come. */
 const YELLOW_METERS = 600;
-
-/** What a lamp is, as the shader has it. */
-const KIND = { edge: 0, end: 1, slope: 2 } as const;
-
-/** Four beside the runway tell how steep the way down is: white from above each angle. */
-const SLOPE = {
-  alongMeters: 300,
-  asideMeters: 15,
-  apartMeters: 9,
-  degrees: [2.5, 2.83, 3.17, 3.5],
-  larger: 1.7,
-} as const;
 
 const WHITE = vec3(3, 2.6, 2);
 const YELLOW = vec3(3, 1.7, 0.4);
 const GREEN = vec3(0.3, 3, 0.9);
 const RED = vec3(3.4, 0.3, 0.2);
+const BLUE = vec3(0.25, 0.6, 3.4);
 
-/** One that is made: from the runway's middle, as the world lies. */
-type Lamp = {
-  place: Vector3;
-  kind: (typeof KIND)[keyof typeof KIND];
-  /** The way of those that it is for */
-  way: Vector3;
-  /** What else its kind goes by: how far along it is, or an angle */
-  value: number;
-};
-
-const placeLamps = (field: Airfield, everyMeters: number): readonly Lamp[] => {
-  const { long, half, ahead, placeAt } = layOut(field);
-  const back = ahead.clone().negate();
-  const lamps: Lamp[] = [];
-  const put = (
-    along: number,
-    aside: number,
-    lamp: Omit<Lamp, "place">,
-  ): void => {
-    const place = placeAt(along, aside);
-
-    place.y += OVER_METERS;
-    lamps.push({ place, ...lamp });
-  };
-
-  for (let along = 0; along <= long; along += everyMeters) {
-    for (const side of [-1, 1]) {
-      put(along, side * (half + ASIDE_METERS), {
-        kind: KIND.edge,
-        way: ahead,
-        value: along,
-      });
-    }
-  }
-  for (const isFirst of [true, false]) {
-    const way = isFirst ? ahead : back;
-    const toAlong = (meters: number): number =>
-      isFirst ? meters : long - meters;
-
-    for (let index = 0; index < END_LAMPS; index += 1) {
-      put(toAlong(-1), (index / (END_LAMPS - 1) - 0.5) * half * 2, {
-        kind: KIND.end,
-        way,
-        value: 0,
-      });
-    }
-    for (const [index, degrees] of SLOPE.degrees.entries()) {
-      const aside = half + SLOPE.asideMeters + index * SLOPE.apartMeters;
-
-      // To the left of those who land
-      put(toAlong(SLOPE.alongMeters), isFirst ? -aside : aside, {
-        kind: KIND.slope,
-        way,
-        value: Math.tan((degrees * Math.PI) / 180),
-      });
-    }
-  }
-
-  return lamps;
-};
-
-/** The lamps along one runway, each as large as a point of light is seen. */
+/** The lamps of one airfield, each as large as a point of light is seen. */
 export class RunwayLights extends Mesh<
   InstancedBufferGeometry,
   MeshBasicNodeMaterial
@@ -123,9 +41,8 @@ export class RunwayLights extends Mesh<
   /** Of what they give by night */
   protected readonly _strength = uniform(1);
 
-  /** @param everyMeters How far apart those along its edges are */
-  constructor(field: Airfield, everyMeters: number) {
-    const lamps = placeLamps(field, everyMeters);
+  /** @param long How long the runway is, in metres */
+  constructor(lamps: readonly Lamp[], long: number) {
     const geometry = createQuads(lamps.length);
     const places = addNumbers(geometry, "lamp", lamps.length);
     const looks = addNumbers(geometry, "look", lamps.length);
@@ -145,7 +62,7 @@ export class RunwayLights extends Mesh<
     );
     this.frustumCulled = false;
     this.renderOrder = 3;
-    this._dress(lengthMeters(field));
+    this._dress(long);
   }
 
   /** @param strength Of what they give by night: hardly any is seen by day */
@@ -170,13 +87,15 @@ export class RunwayLights extends Mesh<
     const ahead = toEye.x.mul(look.y).add(toEye.z.mul(look.z)).negate();
     const isAhead = step(0, ahead);
     const isEnd = step(KIND.end, look.x);
-    const isSlope = step(KIND.slope, look.x);
+    const isTaxi = step(KIND.taxi, look.x);
+    const isFlood = step(KIND.flood, look.x);
+    const isSlope = step(KIND.slope, look.x).mul(isTaxi.oneMinus());
 
     this.material.positionNode = Fn(() => {
       const right = vec3(1, 0, 0).transformDirection(cameraWorldMatrix);
       const up = vec3(0, 1, 0).transformDirection(cameraWorldMatrix);
       const half = max(away.mul(RADIANS), LAMP_METERS).mul(
-        mix(1, SLOPE.larger, isSlope),
+        mix(1, SLOPE.larger, isSlope.add(isFlood)),
       );
 
       return lamp.xyz.add(right.mul(corner.x).add(up.mul(corner.y)).mul(half));
@@ -189,7 +108,9 @@ export class RunwayLights extends Mesh<
       const isOver = step(lamp.w, toEye.y.div(ahead.max(1)));
       const slope = mix(RED, WHITE, isOver).mul(isAhead);
 
-      return mix(mix(edge, end, isEnd), slope, isSlope);
+      const beside = mix(BLUE, WHITE, isFlood);
+
+      return mix(mix(mix(edge, end, isEnd), slope, isSlope), beside, isTaxi);
     })();
     const soft = smoothstep(0, 1, varying(corner).length().oneMinus());
 

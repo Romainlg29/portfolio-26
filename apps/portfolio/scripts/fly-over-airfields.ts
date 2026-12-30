@@ -66,6 +66,23 @@ export const AIRFIELDS = {
     foe: [0, 0, 60],
     eye: [-14, 2.5, 38],
   },
+  /** Before the parked airliners, from over the jet and from its own seat */
+  airfieldApron: {
+    position: [10_725, 5.45, 39_003],
+    headingDegrees: 25,
+    speed: 0,
+    throttle: 0,
+    gear: 1,
+    eye: [16, 5, 26],
+    looks: [-70, -8, -120],
+  },
+  airfieldSeat: {
+    position: [10_793, 5.45, 39_426],
+    headingDegrees: 25,
+    speed: 0,
+    throttle: 0,
+    gear: 1,
+  },
   gearFolding: {
     position: [9572, 350, 42_056],
     headingDegrees: 25,

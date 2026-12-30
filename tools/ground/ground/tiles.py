@@ -215,8 +215,9 @@ def _build_mesh(tile, steps):
     weights = 1.0
     if not tile.children:
         most_off = min(most_off, FINEST_MESH_METERS)
-        if tile.is_of_airfield:
-            weights = numpy.where(_is_near_moved(tile, steps), most_off / AIRFIELD_MESH_METERS, 1.0)
+    # The coarser ones as well: they are there until the finest have come, and would stick out of what is paved
+    if tile.is_of_airfield:
+        weights = numpy.where(_is_near_moved(tile, steps), most_off / AIRFIELD_MESH_METERS, 1.0)
     corners, triangles = triangulate(meters, most_off, weights)
     if len(triangles) == 0:
         return None

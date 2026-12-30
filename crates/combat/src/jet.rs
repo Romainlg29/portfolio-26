@@ -120,7 +120,9 @@ const COUNTED_ON: f32 = 0.3;
 const PULLS_IN_A_ROLL: f32 = 0.3;
 const ROLLS_IN_A_PULL: f32 = 0.5;
 const LEAST_SPARED: f32 = 0.1;
-/// Metres a second under which the wings do nothing for a jet on its wheels.
+/// Metres a second through the air under which the wings do nothing for a jet on its wheels,
+/// and from which they do all: a wind from behind is slower than the first.
+const RESTS_UNDER_SPEED: f32 = 15.0;
 const FLIES_AT_SPEED: f32 = 30.0;
 /// Pascals under which no wing lifts anything worth telling.
 const LEAST_LIFTING_PRESSURE: f32 = 1.0;
@@ -741,7 +743,7 @@ impl Flow {
 
 /// On its wheels and slow, where the air comes from says nothing of how the jet flies.
 fn settled(rolling: Option<&Rolling>, speed: f32) -> f32 {
-    rolling.map_or(1.0, |_| (speed / FLIES_AT_SPEED).min(1.0))
+    rolling.map_or(1.0, |_| smooth_step((speed - RESTS_UNDER_SPEED) / (FLIES_AT_SPEED - RESTS_UNDER_SPEED)))
 }
 
 fn stalled_share(alpha: f32) -> f32 {
