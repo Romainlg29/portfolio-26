@@ -14,6 +14,9 @@ type Shock = Readonly<{
 /** A round is small and sharp. A missile bursts near by, and heaves the jet. */
 const ROUND: Shock = { meters: 0.012, seconds: 0.18, hertz: 16 };
 const MISSILE: Shock = { meters: 0.06, seconds: 1, hertz: 6 };
+/** A landing goes through the seat: by how fast the jet came down, metres a second. */
+const LANDING: Shock = { meters: 0.05, seconds: 0.5, hertz: 5 };
+const LANDS_FULLY_AT = 6;
 /** Of the shock, what goes every way and not along it. */
 const RATTLE = 0.35;
 
@@ -52,10 +55,24 @@ export class Jolt {
     const [x, y] = place ?? [0, 0];
     const aside = Math.hypot(x, y);
 
+    this._begin(shock, aside > 0 ? x / aside : 0, aside > 0 ? y / aside : 1);
+  }
+
+  /** The jet comes down on the ground, and the head goes on. */
+  land(sinks: number): void {
+    const share = Math.min(sinks / LANDS_FULLY_AT, 1);
+    const shock = { ...LANDING, meters: LANDING.meters * share };
+
+    if (shock.meters < this.meters) return;
+
+    this._begin(shock, 0, -1);
+  }
+
+  protected _begin(shock: Shock, x: number, y: number): void {
     this._shock = shock;
     this._secondsLeft = shock.seconds;
-    this._x = aside > 0 ? x / aside : 0;
-    this._y = aside > 0 ? y / aside : 1;
+    this._x = x;
+    this._y = y;
   }
 
   /**

@@ -74,6 +74,8 @@ const seat = {
     bay: 0,
     gearWholeness: 1,
     bayWholeness: 1,
+    legs: [1, 1, 1],
+    tyres: [1, 1, 1],
   }),
   throwSwitches: vi.fn(),
   trim: vi.fn(),

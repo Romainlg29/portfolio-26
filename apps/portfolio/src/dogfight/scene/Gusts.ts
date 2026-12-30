@@ -60,7 +60,7 @@ export class Gusts {
   protected _feel(): void {
     const { shown, own, approach } = this._combat;
     // The ground holds a jet that stands: it rocks the more, the faster it rolls
-    const share = approach.isOnWheels
+    const share = approach.isOnGround
       ? Math.min(own.velocity.length() / ROCKS_FULLY_SPEED, 1)
       : 1;
     const wanted = shown.own.gusts * RATTLE_SHARE * share;

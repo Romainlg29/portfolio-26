@@ -1,4 +1,6 @@
 import { Quaternion, Vector3, Vector4 } from "three";
+import { brokenIn } from "../airfields/broken";
+import type { OwnJet } from "../flight/OwnJet";
 import type { SeenJet, SeenMissile } from "../net/messages";
 import { type Airframe, type Damage, NO_DAMAGE, WHOLE } from "./parts";
 import type { Other, Who } from "./seats";
@@ -30,6 +32,8 @@ export class ShownJet {
   isBayOpen = false;
   /** How far its landing gear is out, from 0 to 1 */
   gear = 0;
+  /** What of its wheels is gone: `airfields/broken.ts` */
+  broken = 0;
   wingStores = NO_STORES;
 
   /** @hot */
@@ -37,6 +41,21 @@ export class ShownJet {
     this.engines[0] = engines[0];
     this.engines[1] = engines[1];
     this.throttle = throttle * Math.max(engines[0], engines[1]);
+  }
+
+  /**
+   * Goes as the visitor's own does.
+   * @hot
+   */
+  flyAs(own: Readonly<OwnJet>): void {
+    this.position.copy(own.position);
+    this.attitude.copy(own.attitude);
+    this.velocity.copy(own.velocity);
+    this.surfaces.copy(own.surfaces);
+    this.loadFactor = own.loadFactor;
+    this.gear = own.systems.gear;
+    this.broken = brokenIn(own.systems);
+    this.spool(own.throttle, own.systems.engines);
   }
 
   /** @hot */
@@ -59,6 +78,7 @@ export class ShownJet {
     this.isFiring = jet.isFiring;
     this.isBayOpen = jet.isBayOpen;
     this.gear = jet.gear;
+    this.broken = jet.broken;
     this.wingStores = jet.wingStores;
 
     return this;

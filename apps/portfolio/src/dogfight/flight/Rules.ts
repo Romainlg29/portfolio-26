@@ -92,6 +92,8 @@ export const NUMBER = {
   /** Both engines, the small turbine, the gear, the ice, how far the bay is
    * open, and how whole the gear and its doors are */
   systemsNow: 55,
+  /** Each leg, the nose one first, and then each tyre */
+  wheels: 63,
 } as const;
 
 /** Where each thing is in the shot, as `ShotNumbers` in `crates/page`. */
@@ -107,7 +109,7 @@ const SHOT_NUMBERS = 14;
 /** The wind, and how strong its gusts are. */
 const AIR_NUMBERS = 4;
 
-const NUMBERS = 63;
+const NUMBERS = 69;
 /** In place of a seed, where no wind blows. */
 const STILL_AIR = -1;
 /** As in `crates/combat/src/ground.rs`. */

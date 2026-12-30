@@ -82,6 +82,8 @@ const DUMPED_KILOGRAMS_PER_SECOND: f32 = 25.0;
 const KEPT_KILOGRAMS: f32 = 700.0;
 
 const GEAR_SECONDS: f32 = 4.0;
+/// From here on the legs are locked, and carry.
+pub(crate) const LOCKED: f32 = 0.95;
 /// As a plate across the wind: more than all the rest of the jet.
 const GEAR_DRAG_SQUARE_METERS: f32 = 1.6;
 
@@ -128,6 +130,11 @@ pub struct Systems {
     pub gear_wholeness: f32,
     /// And the doors of the bay, which no longer shut
     pub bay_wholeness: f32,
+    /// How whole each leg is, the nose one, then the left and the right one. At 0 it has
+    /// broken off: `wheels.rs`
+    pub legs: [f32; 3],
+    /// And each tyre, which has burst at 0
+    pub tyres: [f32; 3],
     /// As the pilot has them now. A page knows its own
     #[serde(skip)]
     pub switches: Switches,
@@ -143,6 +150,8 @@ impl Default for Systems {
             bay: 0.0,
             gear_wholeness: 1.0,
             bay_wholeness: 1.0,
+            legs: [1.0; 3],
+            tyres: [1.0; 3],
             switches: Switches(0),
         }
     }
@@ -153,8 +162,8 @@ pub(crate) struct Around {
     pub speed: f32,
     pub altitude_meters: f32,
     pub load_factor: f32,
-    /// Its weight is on its wheels
-    pub is_on_wheels: bool,
+    /// Its wheels or its belly touch an airfield
+    pub is_on_ground: bool,
 }
 
 fn towards(value: f32, goal: f32, step: f32) -> f32 {
@@ -169,13 +178,19 @@ impl Systems {
 
     /// Whether something of it has to be mended.
     pub(crate) fn is_worn(&self) -> bool {
-        self.ice > 0.0 || self.gear_wholeness < 1.0 || self.bay_wholeness < 1.0
+        self.ice > 0.0
+            || self.gear_wholeness < 1.0
+            || self.bay_wholeness < 1.0
+            || self.legs != [1.0; 3]
+            || self.tyres != [1.0; 3]
     }
 
     pub(crate) fn mend(&mut self) {
         self.ice = 0.0;
         self.gear_wholeness = 1.0;
         self.bay_wholeness = 1.0;
+        self.legs = [1.0; 3];
+        self.tyres = [1.0; 3];
     }
 
     fn has(&self, switch: Switches) -> bool {
@@ -289,6 +304,42 @@ impl Systems {
         self.gear_wholeness <= 0.0
     }
 
+    /// Whether it cannot stand on all of its legs.
+    pub(crate) fn is_lame(&self) -> bool {
+        self.gear < LOCKED || self.legs.contains(&0.0)
+    }
+
+    /// All that is broken of its wheels: a bit for each leg, then one for each tyre.
+    pub(crate) fn broken(&self) -> u8 {
+        let bits = |left: [f32; 3]| {
+            left.into_iter().enumerate().fold(0, |bits, (index, left)| bits | u8::from(left <= 0.0) << index)
+        };
+
+        bits(self.legs) | bits(self.tyres) << 3
+    }
+
+    /// Breaks what those bits say.
+    pub(crate) fn with_broken(self, bits: u8) -> Self {
+        let left =
+            |first: usize| std::array::from_fn(|index| f32::from(u8::from(bits & 1 << (first + index) == 0)));
+
+        Self { legs: left(0), tyres: left(3), ..self }
+    }
+
+    pub fn has_lost_leg(&self, index: usize) -> bool {
+        self.legs[index] <= 0.0
+    }
+
+    pub fn has_burst(&self, index: usize) -> bool {
+        self.tyres[index] <= 0.0
+    }
+
+    /// Takes a share of a leg and of its tyre away. A leg takes its wheel along.
+    pub(crate) fn wear_wheel(&mut self, index: usize, leg: f32, tyre: f32) {
+        self.legs[index] = (self.legs[index] - leg).max(0.0);
+        self.tyres[index] = if self.has_lost_leg(index) { 0.0 } else { (self.tyres[index] - tyre).max(0.0) };
+    }
+
     pub(crate) fn wear_bay(&mut self, share: f32) {
         self.bay_wholeness = (self.bay_wholeness - share).max(0.0);
     }
@@ -339,8 +390,8 @@ impl Systems {
         self.auxiliary = towards(self.auxiliary, if is_run { 1.0 } else { 0.0 }, seconds / turbine_seconds);
 
         // Its motors need current, and what holds it up is a lock: without any it stays as it is.
-        // Nor does it come up while the jet stands on it
-        let is_held = around.is_on_wheels && !self.has(Switches::GEAR_DOWN);
+        // Nor does it come up while the jet stands on it, or down while it lies on its belly
+        let is_held = around.is_on_ground && !(self.has(Switches::GEAR_DOWN) && self.gear >= LOCKED);
 
         if has_power && !is_held && !self.is_gear_jammed() {
             let gear = if self.has(Switches::GEAR_DOWN) { 1.0 } else { 0.0 };
@@ -376,11 +427,11 @@ mod tests {
 
     const STEP: f32 = 1.0 / 60.0;
     const FAST: Around =
-        Around { speed: 250.0, altitude_meters: 5_000.0, load_factor: 1.0, is_on_wheels: false };
+        Around { speed: 250.0, altitude_meters: 5_000.0, load_factor: 1.0, is_on_ground: false };
 
     #[test]
     fn the_gear_stays_down_with_weight_on_it() {
-        let standing = Around { is_on_wheels: true, ..FAST };
+        let standing = Around { is_on_ground: true, ..FAST };
         let mut systems = after(Switches::GEAR_DOWN, 5.0);
         go_on(&mut systems, Switches(0), &standing, 5.0);
         assert_eq!(systems.gear, 1.0);

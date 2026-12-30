@@ -11,6 +11,7 @@ import { Annunciator } from "@/dogfight/sound/Annunciator";
 import { STRIKES } from "@/dogfight/sound/bursts";
 import { heardOf } from "@/dogfight/sound/heardOf";
 import { runningOf } from "@/dogfight/sound/runningOf";
+import { createQuietLanding } from "./noAirfields";
 
 const FRAME = 1 / 60;
 
@@ -175,6 +176,7 @@ const seat = (isCalm = false, isWorn = false) => {
     isGunFiring: false,
     view: { phase: "live", you: { overspeeds: [] } },
     shown,
+    landing: createQuietLanding(),
     onEvent: (listener: (typeof listeners)[number]) => {
       listeners.push(listener);
 

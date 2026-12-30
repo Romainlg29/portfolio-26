@@ -51,6 +51,36 @@ export const STRIKES: Readonly<Record<SoundName, Strike>> = {
       { hertz: 65, seconds: 1.1, level: 1.5, afterSeconds: 0.11 },
     ],
   },
+  /** Wheels that come down: the legs' thud, and the tyres that spin up */
+  touchdown: {
+    bursts: [
+      { hertz: 75, seconds: 0.45, level: 1.5 },
+      { hertz: 1300, seconds: 0.22, level: 0.4, afterSeconds: 0.02 },
+    ],
+  },
+  /** The jet's own skin on the runway */
+  scrape: {
+    bursts: [
+      { hertz: 95, seconds: 0.7, level: 1.5 },
+      { hertz: 1900, seconds: 0.5, level: 0.7 },
+    ],
+    ring: { hertz: [310, 730, 1370], seconds: 0.4, level: 0.06 },
+  },
+  tyreBurst: {
+    bursts: [
+      { hertz: 1700, seconds: 0.08, level: 1.2 },
+      { hertz: 140, seconds: 0.5, level: 1.4 },
+    ],
+  },
+  /** Steel that gives way, and what falls on the runway after it */
+  legBreaks: {
+    bursts: [
+      { hertz: 900, seconds: 0.18, level: 1.1 },
+      { hertz: 90, seconds: 0.9, level: 1.6 },
+      { hertz: 1500, seconds: 0.3, level: 0.6, afterSeconds: 0.16 },
+    ],
+    ring: { hertz: [210, 540, 1190], seconds: 0.6, level: 0.09 },
+  },
   /** A crack, where it is near enough, and what rolls after it */
   thunder: {
     bursts: [

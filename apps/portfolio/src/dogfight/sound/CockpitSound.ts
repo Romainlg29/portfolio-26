@@ -1,5 +1,6 @@
 import { Vector3 } from "three";
 import { createGain } from "@/sound/graph/nodes";
+import type { Thump } from "../airfields/Landing";
 import type { Combat } from "../combat/Combat";
 import { STEP_SECONDS } from "../flight/OwnJet";
 import { cautionsAboard } from "../hud/cautions";
@@ -13,7 +14,7 @@ import { type Boom, boomShareOf } from "./boom";
 import { Breathing } from "./Breathing";
 import { type Strike, STRIKES } from "./bursts";
 import { createNoise } from "./createNoise";
-import { type Heard, heardOf, nearness } from "./heardOf";
+import { type Heard, heardOf, heardOfThump, nearness } from "./heardOf";
 import { rumbleOf } from "./rumbleOf";
 import { playBurst } from "./playBurst";
 import { runningOf } from "./runningOf";
@@ -25,6 +26,7 @@ import {
   loudnessOf,
   PASSED,
 } from "./tones";
+import { createTone, ringTone, type Tone } from "./tone";
 import { Voice } from "./Voice";
 import { volumeOf } from "./volumeOf";
 
@@ -42,6 +44,7 @@ const TRACKED_HERTZ = 640;
 
 /** Each round that strikes would be a buzz. */
 const SECONDS_BETWEEN_ROUNDS_HEARD = 0.07;
+const SECONDS_BETWEEN_THUMPS = 0.08;
 /** How far to a side a hit is heard, for each metre from the jet's middle. */
 const SIDE_A_METER = 0.15;
 const MOST_SIDE = 0.6;
@@ -54,27 +57,16 @@ const WINDMILL_LEVEL = 0.12;
 /** How far an engine that runs rough falls away, at the worst. */
 const STUMBLE = 0.55;
 const STUMBLE_GLIDE_SECONDS = 0.025;
+/** Metal on a runway, at its loudest. */
+const GRIND_LEVEL = 0.5;
 /** Rain on the canopy, over the air that goes by. */
 const RAIN_LEVEL = 0.16;
 /** Of a sonic boom, what comes through the canopy and the helmet. */
 const BOOM_ABOARD = 0.7;
 
-type Tone = { source: OscillatorNode; level: GainNode };
-
-const createTone = (
-  context: AudioContext,
-  type: OscillatorType,
-  output: AudioNode,
-): Tone => {
-  const source = context.createOscillator();
-  const level = createGain(context, 0);
-
-  source.type = type;
-  source.connect(level).connect(output);
-  source.start();
-
-  return { source, level };
-};
+/** @param aside Metres to the right of the jet's middle */
+const sideOf = (aside: number): number =>
+  Math.min(Math.max(aside * SIDE_A_METER, -MOST_SIDE), MOST_SIDE);
 
 const towards = new Vector3();
 const toMissile = new Vector3();
@@ -108,6 +100,8 @@ export class CockpitSound {
   /** What anything else that is heard in the seat is played by */
   readonly context: AudioContext;
   protected readonly _output: GainNode;
+  /** What strikes a tone, and where to */
+  protected readonly _bell: Parameters<typeof ringTone>[0];
   protected readonly _noise: AudioBuffer;
   protected readonly _engine: Voice;
   protected readonly _reheat: Voice;
@@ -120,6 +114,8 @@ export class CockpitSound {
   protected readonly _otherSide: StereoPannerNode;
   /** The air that tears at what is broken */
   protected readonly _rumble: Voice;
+  /** Metal that the runway grinds */
+  protected readonly _grind: Voice;
   /** The pilot's own, in the mask */
   protected readonly _breath: Voice;
   protected readonly _breathing = new Breathing();
@@ -129,6 +125,7 @@ export class CockpitSound {
   isTalkedOver = false;
   protected _followedAt = 0;
   protected _struckAt = 0;
+  protected _thumpedAt = 0;
 
   protected constructor(
     context: AudioContext,
@@ -140,6 +137,7 @@ export class CockpitSound {
     output.connect(limiter).connect(context.destination);
     this.context = context;
     this._output = output;
+    this._bell = { context, output };
     this._noise = loops.pink;
     this._engine = new Voice(context, loops.deep, output, {
       type: "lowpass",
@@ -156,6 +154,10 @@ export class CockpitSound {
     this._rumble = new Voice(context, loops.deep, output, {
       type: "lowpass",
       hertz: 110,
+    });
+    this._grind = new Voice(context, loops.crackle, output, {
+      type: "bandpass",
+      hertz: 2100,
     });
     this._breath = new Voice(context, loops.pink, output, {
       type: "bandpass",
@@ -209,6 +211,10 @@ export class CockpitSound {
     this._run(combat);
     this._glide(this._rumble.level.gain, rumbleOf(combat, speedShare));
     this._glide(
+      this._grind.level.gain,
+      isLive ? GRIND_LEVEL * combat.landing.grinds : 0,
+    );
+    this._glide(
       this._air.level.gain,
       0.35 * speedShare ** 2 +
         0.045 * load +
@@ -225,7 +231,7 @@ export class CockpitSound {
 
   /** Says that a part of the helmet works. */
   passTest(): void {
-    this._ring(PASSED.hertz, PASSED);
+    ringTone(this._bell, PASSED.hertz, PASSED);
   }
 
   /** Says how a lesson goes: the better, the higher it climbs. */
@@ -233,7 +239,8 @@ export class CockpitSound {
     const { hertz, seconds } = CHIMES[chime];
 
     for (const [index, tone] of hertz.entries()) {
-      this._ring(
+      ringTone(
+        this._bell,
         tone,
         { seconds, level: CHIME_LEVEL * volumeOf("second-volume") },
         index * seconds * 0.8,
@@ -271,9 +278,23 @@ export class CockpitSound {
 
       this._struckAt = now;
     }
-    const side = (event.place?.[0] ?? 0) * SIDE_A_METER;
 
-    this._make(heard, Math.min(Math.max(side, -MOST_SIDE), MOST_SIDE));
+    this._make(heard, sideOf(event.place?.[0] ?? 0));
+  }
+
+  /** Makes the ground heard that the jet comes down on. */
+  thump(thump: Thump): void {
+    const now = this.context.currentTime;
+
+    // Two wheels at once are one thud
+    if (
+      thump.kind === "wheel" &&
+      now - this._thumpedAt < SECONDS_BETWEEN_THUMPS
+    ) {
+      return;
+    }
+    this._thumpedAt = now;
+    this._make(heardOfThump(thump), sideOf(thump.aside));
   }
 
   /** Makes the shock wave of another jet heard, from where that jet was. */
@@ -370,7 +391,8 @@ export class CockpitSound {
     const { hertz, seconds: each } = ALERTS[alert];
 
     for (const [index, tone] of hertz.entries()) {
-      this._ring(
+      ringTone(
+        this._bell,
         tone,
         { seconds: each, level: ALERT_LEVEL * volumeOf("first-volume") },
         index * each,
@@ -477,26 +499,6 @@ export class CockpitSound {
     }
     if (!ring) return;
 
-    for (const hertz of ring.hertz) this._ring(hertz, ring);
-  }
-
-  /** Strikes one tone, which dies away by itself. */
-  protected _ring(
-    hertz: number,
-    { seconds, level }: { seconds: number; level: number },
-    afterSeconds = 0,
-  ): void {
-    const { context } = this;
-    const start = context.currentTime + afterSeconds;
-    const source = context.createOscillator();
-    const gain = createGain(context, 0);
-
-    source.type = "triangle";
-    source.frequency.value = hertz;
-    gain.gain.setTargetAtTime(level, start, 0.003);
-    gain.gain.setTargetAtTime(0, start + seconds / 3, seconds / 4);
-    source.connect(gain).connect(this._output);
-    source.start(start);
-    source.stop(start + seconds * 2);
+    for (const hertz of ring.hertz) ringTone(this._bell, hertz, ring);
   }
 }

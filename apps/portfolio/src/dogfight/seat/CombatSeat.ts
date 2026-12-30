@@ -208,7 +208,7 @@ export class CombatSeat implements FlyingSeat {
 
   readonly readIsCourseHeld = (): boolean => this._combat.autopilot.isOn;
 
-  readonly readIsOnRunway = (): boolean => this._combat.approach.isOnWheels;
+  readonly readIsOnRunway = (): boolean => this._combat.approach.isOnGround;
 
   readonly readAirfields = (): readonly SeenAirfield[] =>
     this._sensors.airfields();

@@ -9,10 +9,10 @@ import {
 const NOSE = new Vector3(0, 0, -1);
 const WIND = new Vector3(3, 0, -4);
 
-const going = (velocity: Vector3, isOnWheels = true): GoingJet => ({
+const going = (velocity: Vector3, isOnGround = true): GoingJet => ({
   own: { velocity },
   shown: { own: { wind: WIND } },
-  approach: { isOnWheels },
+  approach: { isOnGround },
 });
 const courseOf = (jet: GoingJet): Vector3 =>
   findCourse(jet, NOSE, new Vector3()).normalize();

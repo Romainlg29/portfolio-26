@@ -3,6 +3,7 @@
 use crate::airframe::{Airframe, Part, SYSTEMS, Strike};
 use crate::arms::Arms;
 use crate::battle::{Battle, Terms};
+use crate::belly;
 use crate::ground::{Ground, MAP_METERS};
 use crate::gun::{self, Round};
 use crate::jet::{Controls, Jet};
@@ -16,7 +17,6 @@ use crate::sensors::{LockSensor, Seen, Sight, look};
 use crate::sky::Sky;
 use crate::tanks::Tanks;
 use crate::view::{read_vector, rounded_vector};
-use crate::wheels;
 use crate::wind::{Breeze, Winds};
 use glam::{Quat, Vec3};
 use libm::{cosf, hypotf, sinf, sqrtf};
@@ -1248,7 +1248,7 @@ impl Fight {
 
         if combatant.health <= 0.0 {
             Some(Ending::ShotDown)
-        } else if self.ground.holds(combatant.jet.position) || wheels::has_crashed(&combatant.jet) {
+        } else if self.ground.holds(combatant.jet.position) || belly::has_crashed(&combatant.jet) {
             Some(Ending::Crashed)
         } else if combatant.seconds_outside > MOST_SECONDS_OUTSIDE {
             Some(Ending::LeftArena)

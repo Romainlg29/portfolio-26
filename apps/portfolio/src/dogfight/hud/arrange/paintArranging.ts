@@ -35,7 +35,7 @@ const FLOWN: FlownJet = {
   } as FlownJet["own"],
   input: { controls: { throttle: 0.85, airbrake: 0, isLimiterOff: false } },
   shown: { own: { wind: new Vector3(6, 0, 4) } },
-  approach: { isOnWheels: false },
+  approach: { isOnGround: false },
 } as FlownJet;
 const LOOK = { acceleration: 3, isAside: false } as const;
 const TARGET = new Vector3(0.25, 0, -1);

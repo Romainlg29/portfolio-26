@@ -31,6 +31,9 @@ const TORN_SHAKE_METERS = 0.007;
 const TORN_SHAKES_FULLY_SPEED = 300;
 /** An engine that runs rough is felt through the seat, more under power. */
 const ROUGH_SHAKE_METERS = 0.0022;
+/** Wheels that roll fast, and skin that grinds on the runway. */
+const ROLL_SHAKE_METERS = 0.0016;
+const GRIND_SHAKE_METERS = 0.012;
 
 const place = new Vector3();
 const attitude = new Quaternion();
@@ -43,7 +46,7 @@ export class PilotCamera {
   /** The load without its bumps */
   protected _load = 1;
   protected readonly _jolt = new Jolt();
-  protected readonly _stopListening: () => void;
+  protected readonly _stops: readonly (() => void)[];
   protected _zoom = 1;
 
   /** @param isCalm Whether the visitor asked for less movement */
@@ -51,14 +54,17 @@ export class PilotCamera {
     this._combat = combat;
     this._isCalm = isCalm;
     // Health also falls by a fire or a leak, which strike nothing
-    this._stopListening = combat.onEvent((event, { side }) => {
-      if (event.type === "hit" && event.on === side) this._jolt.take(event);
-    });
+    this._stops = [
+      combat.onEvent((event, { side }) => {
+        if (event.type === "hit" && event.on === side) this._jolt.take(event);
+      }),
+      combat.landing.onThump(({ sinks }) => this._jolt.land(sinks)),
+    ];
   }
 
   /** Feels no more hits. */
   free(): void {
-    this._stopListening();
+    for (const stop of this._stops) stop();
   }
 
   /**
@@ -119,12 +125,14 @@ export class PilotCamera {
 
   /** @hot */
   protected _shake(eye: Vector3, seconds: number): void {
-    const { own, isGunFiring, shown, view } = this._combat;
+    const { own, isGunFiring, shown, view, landing } = this._combat;
     const { airframe, damage } = shown.own;
     const speed = Math.min(own.velocity.length() / TORN_SHAKES_FULLY_SPEED, 1);
     const meters =
       stallShareOf(own.angleOfAttackRadians) * SHAKE_METERS +
       Number(isGunFiring) * GUN_SHAKE_METERS +
+      landing.rolls * ROLL_SHAKE_METERS +
+      landing.grinds * GRIND_SHAKE_METERS +
       Number(isWingTooFast(view)) * OVERSPEED_SHAKE_METERS +
       buffetOf(airframe, damage) * speed * speed * TORN_SHAKE_METERS +
       roughnessOf(airframe, damage) *

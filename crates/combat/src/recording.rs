@@ -212,6 +212,9 @@ const SPENT: i32 = 0xff;
 const LEFT_HAS_STOPPED: i32 = 1 << 13;
 const RIGHT_HAS_STOPPED: i32 = 1 << 14;
 const IS_GEAR_OUT: i32 = 1 << 15;
+/// Then what is broken of its wheels, as `Systems::broken` has it.
+const BROKEN_AT: usize = 16;
+const BROKEN: i32 = 0x3f;
 /// Of its push, less than which an engine is as good as out.
 const STANDS_STILL: f32 = 0.5;
 
@@ -445,7 +448,8 @@ pub(crate) fn numbers_of(
         | ((((1.0 - jet.stamina) * 100.0).round() as i32) << SPENT_AT)
         | (i32::from(jet.systems.push(0) < STANDS_STILL) * LEFT_HAS_STOPPED)
         | (i32::from(jet.systems.push(1) < STANDS_STILL) * RIGHT_HAS_STOPPED)
-        | (i32::from(jet.systems.gear > 0.5) * IS_GEAR_OUT);
+        | (i32::from(jet.systems.gear > 0.5) * IS_GEAR_OUT)
+        | (i32::from(jet.systems.broken()) << BROKEN_AT);
     let values = jet
         .position
         .to_array()
@@ -758,7 +762,8 @@ impl Shown {
         let share = |flag: i32| if self.flags & flag != 0 { 1.0 } else { 0.0 };
         let engines = [1.0 - share(LEFT_HAS_STOPPED), 1.0 - share(RIGHT_HAS_STOPPED)];
         let systems =
-            Systems { engines, gear: share(IS_GEAR_OUT), bay: share(IS_BAY_OPEN), ..Systems::default() };
+            Systems { engines, gear: share(IS_GEAR_OUT), bay: share(IS_BAY_OPEN), ..Systems::default() }
+                .with_broken((self.flags >> BROKEN_AT & BROKEN) as u8);
 
         (!systems.is_untouched()).then_some(systems)
     }

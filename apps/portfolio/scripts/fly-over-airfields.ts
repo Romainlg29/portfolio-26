@@ -66,16 +66,43 @@ export const AIRFIELDS = {
     foe: [0, 0, 60],
     eye: [-14, 2.5, 38],
   },
-  /** Before the parked airliners, from over the jet and from its own seat */
+  /** Another one that slides on its left wing, its leg gone */
+  airfieldLeaning: {
+    position: [10_625, 4.98, 39_788],
+    headingDegrees: 25,
+    rollDegrees: -15.7,
+    speed: 60,
+    throttle: 0,
+    gear: 1,
+    broken: 0b010_010,
+    foe: [0, 0, 60],
+    eye: [-10, 3, 77],
+    looks: [12, -3, -22],
+  },
+  /** And on its belly */
+  airfieldBelly: {
+    position: [10_625, 3.78, 39_788],
+    headingDegrees: 25,
+    speed: 60,
+    throttle: 0,
+    foe: [0, 0, 60],
+    eye: [-13, 2.4, 42],
+  },
+  /**
+   * Another jet before the parked airliners. The own one is behind the eye: it is
+   * the model of its seat, which has no wheels
+   */
   airfieldApron: {
-    position: [10_725, 5.45, 39_003],
+    position: [10_750, 5.45, 38_949],
     headingDegrees: 25,
     speed: 0,
     throttle: 0,
     gear: 1,
-    eye: [16, 5, 26],
-    looks: [-70, -8, -120],
+    foe: [0, 0, -60],
+    eye: [13, 1.5, -38],
+    looks: [-45, -4, -160],
   },
+  /** Down the runway, from its own seat */
   airfieldSeat: {
     position: [10_793, 5.45, 39_426],
     headingDegrees: 25,

@@ -5,6 +5,7 @@ import { ShownJet } from "@/dogfight/combat/ShownFight";
 import { type AirOf, type FeltAir, Rules } from "@/dogfight/flight/Rules";
 import type { Combat } from "@/dogfight/combat/Combat";
 import { rumbleOf } from "@/dogfight/sound/rumbleOf";
+import { createQuietLanding } from "./noAirfields";
 
 const module = new WebAssembly.Module(
   readFileSync(new URL("../src/dogfight/flight/rules.wasm", import.meta.url)),
@@ -49,6 +50,7 @@ describe("the rumble of the air", () => {
     const combat = {
       own: { angleOfAttackRadians },
       shown: { own },
+      landing: createQuietLanding(),
       view: { phase: "live", you: { overspeeds: [] } },
     } as unknown as Combat;
 

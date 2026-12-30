@@ -1,6 +1,7 @@
 import { MathUtils, Vector3 } from "three";
 import type { Airfield, RunwayEnd } from "../airfields/airfields";
 import type { Approach } from "../airfields/Approach";
+import { type Landing, landingWords } from "../airfields/Landing";
 import { GEAR_LOCKED } from "../airfields/wheels";
 import { countLeft } from "@/jet/hardpoints";
 import type { Combat } from "../combat/Combat";
@@ -16,6 +17,8 @@ const LOW_FUEL_KILOGRAMS = 900;
 const OUTLINED_FROM_METERS = 900;
 const OUTLINED_TO_METERS = 40_000;
 const GLIDE_WITHIN_METERS = 15_000;
+/** How long a landing is told of. */
+const LANDED_FOR_SECONDS = 10;
 /** As in `crates/combat/src/fight/service.rs`: it stands. */
 const STANDS_AT = 1;
 
@@ -27,7 +30,7 @@ const from: Spot = { x: 0, y: 0, isAhead: false };
 const to: Spot = { x: 0, y: 0, isAhead: false };
 
 type Seen = {
-  combat: Pick<Combat, "own" | "approach" | "isGunsOnly">;
+  combat: Pick<Combat, "own" | "approach" | "landing" | "isGunsOnly">;
   view: View;
 };
 
@@ -112,7 +115,7 @@ const groundWords = (speed: number, serviceSeconds: number | null): string => {
 
 /** Each row that there is to say, the first one over the other. */
 export const approachRows = (
-  { airfield, end, meters, towards, glideDegrees, isOnWheels }: Approach,
+  { airfield, end, meters, towards, glideDegrees, isOnGround }: Approach,
   { speed, gear }: { speed: number; gear: number },
   serviceSeconds: number | null,
 ): readonly string[] => {
@@ -120,7 +123,7 @@ export const approachRows = (
 
   const name = airfield.name.toUpperCase();
 
-  if (isOnWheels) return [name, groundWords(speed, serviceSeconds)];
+  if (isOnGround) return [name, groundWords(speed, serviceSeconds)];
 
   const way = `${name} ${end.runway}  ${(meters * NAUTICAL_MILES).toFixed(1)} NM  ${compassOf(towards)}`;
 
@@ -134,33 +137,40 @@ export const approachRows = (
   return [way, `${gearWords(gear)}${glide}`];
 };
 
+/** How the jet came down, for a while. */
+const landingRows = (landing: Landing): readonly string[] =>
+  landing.sinceSeconds < LANDED_FOR_SECONDS ? [landingWords(landing)] : [];
+
 /**
  * The way to the nearest airfield, once the gear is out or the jet needs one, and
  * what the crew does there.
  */
 export const paintApproach = (scope: Scope, { combat, view }: Seen): void => {
-  const { approach, own, isGunsOnly } = combat;
+  const { approach, own, landing, isGunsOnly } = combat;
   const { gear } = own.systems;
   const isWanted =
-    gear > 0 || approach.isOnWheels || lacksCrew(view, isGunsOnly);
+    gear > 0 || approach.isOnGround || lacksCrew(view, isGunsOnly);
 
   if (!isWanted || !approach.airfield) return;
 
-  const { meters, isOnWheels, airfield } = approach;
+  const { meters, isOnGround, airfield } = approach;
 
   if (
-    !isOnWheels &&
+    !isOnGround &&
     meters > OUTLINED_FROM_METERS &&
     meters < OUTLINED_TO_METERS
   ) {
     paintRunway(scope, airfield, own.position);
   }
 
-  const rows = approachRows(
-    approach,
-    { speed: own.velocity.length(), gear },
-    view.you.serviceSeconds,
-  );
+  const rows = [
+    ...approachRows(
+      approach,
+      { speed: own.velocity.length(), gear },
+      view.you.serviceSeconds,
+    ),
+    ...landingRows(landing),
+  ];
 
   scope.placed("heading", () => {
     for (const [index, row] of rows.entries()) {

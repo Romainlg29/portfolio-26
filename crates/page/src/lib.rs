@@ -66,12 +66,15 @@ struct Numbers {
     /// How fast each engine turns, then the small turbine, the gear and the ice, how far
     /// the bay is open, and how whole the gear and the bay's doors are
     systems_now: [f32; 8],
+    /// How whole each leg is, the nose one first, and then each tyre
+    wheels: [f32; 6],
 }
 
 impl Numbers {
     fn jet(&self) -> Jet {
         let [pitch_rate, roll_rate, yaw_rate] = self.rates;
         let [left, right, auxiliary, gear, ice, bay, gear_wholeness, bay_wholeness] = self.systems_now;
+        let [legs, tyres] = [0, 3].map(|first| std::array::from_fn(|index| self.wheels[first + index]));
 
         Jet {
             position: Vec3::from_array(self.position),
@@ -95,6 +98,8 @@ impl Numbers {
                 bay,
                 gear_wholeness,
                 bay_wholeness,
+                legs,
+                tyres,
                 switches: self.switches(),
             },
             // The page only ever flies the real jet
@@ -114,9 +119,19 @@ impl Numbers {
         self.fuel_kilograms = jet.fuel_kilograms;
         self.stamina = jet.stamina;
         let Systems {
-            engines: [left, right], auxiliary, gear, ice, bay, gear_wholeness, bay_wholeness, ..
+            engines: [left, right],
+            auxiliary,
+            gear,
+            ice,
+            bay,
+            gear_wholeness,
+            bay_wholeness,
+            legs,
+            tyres,
+            ..
         } = jet.systems;
         self.systems_now = [left, right, auxiliary, gear, ice, bay, gear_wholeness, bay_wholeness];
+        self.wheels = std::array::from_fn(|index| if index < 3 { legs[index] } else { tyres[index - 3] });
     }
 
     fn switches(&self) -> Switches {
@@ -255,6 +270,7 @@ thread_local! {
             systems: Airframe::default().1,
             wind_seed: -1.0,
             systems_now: [1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0],
+            wheels: [1.0; 6],
             ..Numbers::default()
         }),
         text: Box::new([0; TEXT_BYTES]),

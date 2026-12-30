@@ -159,10 +159,23 @@ server and the page. `../tools/ground` levels the land under them, to an even sl
 the other and 75 m to both sides. Each one's `pads` are what else is even: the ground under its taxiways
 and where jets are parked, in metres along the runway from its middle and to the right of it.
 
-`wheels.rs` is what carries a jet there. It asks only for a gear that is all the way out:
+`wheels.rs` is what carries a jet there, on a gear that is all the way out:
 
-- **The legs** give way by half a metre at most. Past that, at about 7 m/s down, the jet is lost, as it
-  is with the gear in, or if a wing, the nose or the tail touches.
+- **The legs** are springs that get harder the deeper they go, and take less of the bounce out of a hard landing
+  than of a soft one. What happens goes by how fast a jet comes down:
+
+  | Down, m/s | What the jet does                                                         |
+  | --------- | ------------------------------------------------------------------------- |
+  | Up to 2   | Stays down, or nearly                                                     |
+  | 2 to 5    | Bounces, by up to some 3 m                                                |
+  | About 6   | Bursts its tyres                                                          |
+  | From 6.5  | Loses its main legs, then the nose leg, and slides to a stop on its belly |
+  | From 11   | Crashes                                                                   |
+
+- **A bounce** comes down again by itself: with the lever at idle, low over an airfield and with its gear out, the computer
+  holds a little less than the jet's weight (`eased`).
+- **Tyres** also wear when the jet comes down aslant or rolls at over 105 m/s, and legs by the same or by fast
+  rolling on grass. A burst one rolls on its rim, which grips less and pulls to its side.
 - **Rolling:** the pedals steer the nose wheel, less so the faster it goes. The air brake brakes the wheels too, as does
   an idle throttle. Tyres grip less on the grass beside the runway.
 - **Elsewhere** than on an airfield, up to 600 m beside its runway and 300 m past its ends, no wheel carries.
@@ -170,19 +183,24 @@ and where jets are parked, in metres along the runway from its middle and to the
 - **In the wind** a jet that stands has no angle of attack, up to 15 m/s of air: a wind from behind would be a
   stall otherwise, and shake its pilot.
 
-It keeps nothing from one step to the next, so nothing of it is sent or recorded.
+`belly.rs` is what the rest of a jet does on the ground, for one without its gear or with a leg gone. The belly, the nose, the
+tail and the wings' tips give way a little, slow the jet down, and grind themselves away: a tip its wing, and the nose its
+radar. Only what is driven in by 40 cm is a crash.
+
+What is broken is kept in `Systems::legs` and `Systems::tyres`. Others see it, and a recording keeps it, as a bit for each
+(`Systems::broken`). All else is worked out anew at each step.
 
 `fight/service.rs` is the crew. A jet that stands on an airfield with its throttle idle gets, all
 at once:
 
-| What               | How fast                                                            |
-| ------------------ | ------------------------------------------------------------------- |
-| Fuel               | 250 kg a second, to as much as it began with                        |
-| Gun, flares, chaff | A crate each half a second: 12 rounds, 4 flares or 4 of chaff       |
-| Missiles           | One each 2 s, where it hung                                         |
-| Repairs            | Hull, airframe, systems, a jammed gear or bay: all of it after 12 s |
+| What               | How fast                                                                    |
+| ------------------ | --------------------------------------------------------------------------- |
+| Fuel               | 250 kg a second, to as much as it began with                                |
+| Gun, flares, chaff | A crate each half a second: 12 rounds, 4 flares or 4 of chaff               |
+| Missiles           | One each 2 s, where it hung                                                 |
+| Repairs            | Hull, airframe, systems, a jammed gear or bay, wheels: all of it after 12 s |
 
-It stops as soon as the jet moves or its throttle is up, and can be shot at meanwhile. The view's
+A jet on its belly gets it too, and is put back on its wheels once it is mended. It stops as soon as the jet moves or its throttle is up, and can be shot at meanwhile. The view's
 `you.serviceSeconds` is what is left of it, 0 when the jet is ready, and null when nobody is at it.
 Bots do not land.
 

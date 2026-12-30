@@ -1,6 +1,7 @@
 import { type Tire, Tires } from "@aeronautic/tires";
 import { Camera, Matrix4, type Object3D, Plane, Vector3 } from "three";
 import type { QualityTier } from "@/quality";
+import { hasBurst } from "../airfields/broken";
 import {
   GEAR_LOCKED,
   isTouching,
@@ -119,7 +120,9 @@ export class TyreSmoke {
       const of = WHEELS[index]!;
 
       this._wheels[index]!.isOnGround =
-        isNear && isTouching(of, metersOver(of, jet, this._groundHeight));
+        isNear &&
+        !hasBurst(jet.broken, index) &&
+        isTouching(of, metersOver(of, jet, this._groundHeight));
     }
     this._tellAir(jet, sky);
   }

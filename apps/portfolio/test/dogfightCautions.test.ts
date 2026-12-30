@@ -135,6 +135,16 @@ type Suffering = { health: number; airframe: Airframe; damage: Damage };
 const FIT: Suffering = { health: 100, airframe: WHOLE, damage: NO_DAMAGE };
 const DYING: Suffering = { health: 5, airframe: GONE, damage: RUINED };
 
+/** Systems with nothing broken, wheels in. */
+const WORKING = {
+  engines: [1, 1],
+  auxiliary: 0,
+  gear: 0,
+  ice: 0,
+  legs: [1, 1, 1],
+  tyres: [1, 1, 1],
+};
+
 const fightWith = (you: Suffering, foe: Suffering): Combat => {
   const jet = {
     position: new Vector3(0, 3000, 0),
@@ -142,7 +152,7 @@ const fightWith = (you: Suffering, foe: Suffering): Combat => {
     attitude: new Quaternion(),
     throttle: 0.8,
     loadFactor: 1,
-    systems: { engines: [1, 1], auxiliary: 0, gear: 0, ice: 0 },
+    systems: WORKING,
   };
 
   return {

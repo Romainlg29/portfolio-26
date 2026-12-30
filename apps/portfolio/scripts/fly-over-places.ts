@@ -33,6 +33,8 @@ export type Place = {
   flares?: number;
   /** How far its landing gear is out, from 0 to 1 */
   gear?: number;
+  /** What of its wheels is gone: `broken.ts` of the airfields */
+  broken?: number;
   /** Whose gun fires, all the while */
   firing?: "own" | "foe";
   /** Whether the visitor's rounds strike `foe` */

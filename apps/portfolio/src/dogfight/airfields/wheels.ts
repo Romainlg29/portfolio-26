@@ -34,8 +34,14 @@ export const WHEELS = [
 
 export type Wheel = (typeof WHEELS)[number];
 
+/** Whatever of a jet meets the ground, and how much farther down it hangs in flight. */
+export type Foot = Readonly<{ foot: Vector3; hangsMeters: number }>;
+
 /** From here on the legs are locked, and carry. */
 export const GEAR_LOCKED = 0.95;
+
+/** How much lower a wheel stands once its tyre has burst. */
+export const TYRE_METERS = 0.12;
 
 /** Wheels as near to the ground as this turn with it. */
 const TOUCHES_METERS = 0.03;
@@ -45,23 +51,23 @@ type Placed = {
   readonly attitude: Parameters<Vector3["applyQuaternion"]>[0];
 };
 
-const foot = new Vector3();
+const place = new Vector3();
 
 /**
- * How far over the ground a wheel would be, were it as far in as when the jet
+ * How far over the ground a wheel or a skid would be, were it as far in as when the jet
  * stands.
  * @hot
  */
 export const metersOver = (
-  wheel: Wheel,
+  { foot }: Foot,
   { position, attitude }: Placed,
   groundHeight: GroundHeight,
 ): number => {
-  foot.copy(wheel.foot).applyQuaternion(attitude).add(position);
+  place.copy(foot).applyQuaternion(attitude).add(position);
 
-  return foot.y - groundHeight(foot.x, foot.z);
+  return place.y - groundHeight(place.x, place.z);
 };
 
 /** @hot */
-export const isTouching = (wheel: Wheel, meters: number): boolean =>
-  meters < wheel.hangsMeters + TOUCHES_METERS;
+export const isTouching = (foot: Foot, meters: number): boolean =>
+  meters < foot.hangsMeters + TOUCHES_METERS;

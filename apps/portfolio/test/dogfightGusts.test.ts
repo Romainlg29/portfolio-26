@@ -30,7 +30,7 @@ const sitThrough = ({
 
   const combat = {
     own,
-    approach: { isOnWheels: isParked },
+    approach: { isOnGround: isParked },
     shown: { own },
     head: isWorn ? { worn: {} } : new HeadLook(),
   } as unknown as Combat;

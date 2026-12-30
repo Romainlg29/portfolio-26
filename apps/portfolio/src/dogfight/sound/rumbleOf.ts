@@ -8,6 +8,9 @@ const STALL_LEVEL = 0.5;
 const OVERSPEED_LEVEL = 0.6;
 const GUST_LEVEL = 0.35;
 const STRONG_GUSTS = 5;
+/** And as it rolls, or slides on its skin. */
+const ROLL_LEVEL = 0.4;
+const GRIND_LEVEL = 0.9;
 /** Of what the air does to a jet that is whole, how much comes and goes. */
 const FLUTTERS = 0.5;
 
@@ -17,7 +20,12 @@ const FLUTTERS = 0.5;
  * @hot
  */
 export const rumbleOf = (
-  { own, shown, view }: Pick<Combat, "own" | "shown" | "view">,
+  {
+    own,
+    shown,
+    view,
+    landing,
+  }: Pick<Combat, "own" | "shown" | "view" | "landing">,
   speedShare: number,
 ): number => {
   const { airframe, damage, gusts } = shown.own;
@@ -28,6 +36,8 @@ export const rumbleOf = (
 
   const rough = Math.min(gusts / STRONG_GUSTS, 1);
   const shaken =
+    ROLL_LEVEL * landing.rolls +
+    GRIND_LEVEL * landing.grinds +
     OVERSPEED_LEVEL * Number(isWingTooFast(view)) +
     STALL_LEVEL * stallShareOf(own.angleOfAttackRadians) +
     GUST_LEVEL * rough * rough;

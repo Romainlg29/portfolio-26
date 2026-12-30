@@ -1,3 +1,4 @@
+import { type Broken, brokenIn } from "../airfields/broken";
 import { SEATS, seatAt } from "../combat/seats";
 import { ShownJet } from "../combat/ShownFight";
 import type { Rules } from "../flight/Rules";
@@ -26,7 +27,7 @@ type Seen = Pick<
   | "damage"
   | "isFiring"
   | "isBayOpen"
-> & { systems: Pick<View["you"]["systems"], "engines" | "gear"> };
+> & { systems: Pick<View["you"]["systems"], "engines" | "gear"> & Broken };
 
 type Turns = ReturnType<typeof recordedFrame.parse>["turns"];
 
@@ -46,6 +47,7 @@ const writeJet = (
   jet.isFiring = seen.isFiring;
   jet.isBayOpen = seen.isBayOpen;
   jet.gear = seen.systems.gear;
+  jet.broken = brokenIn(seen.systems);
   jet.wingStores = wingStores;
   jet.isSeen = true;
 };

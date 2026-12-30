@@ -91,6 +91,7 @@ export class ShownJets implements Readonly<Record<Who, ShownJet>> {
       jet.spool(seen.throttle, seen.systems.engines);
       jet.isBayOpen = seen.isBayOpen;
       jet.gear = seen.systems.gear;
+      jet.broken = seen.systems.broken;
       jet.wingStores = seen.wingStores;
       jet.surfaces.lerp(seenSurfaces.fromArray(seen.surfaces), share);
     }

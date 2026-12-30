@@ -203,6 +203,13 @@ pub struct SeenSystems {
     pub engines: [f32; 2],
     #[serde(serialize_with = "rounded")]
     pub gear: f32,
+    /// A bit for each leg that is gone, then one for each tyre that has burst
+    #[serde(skip_serializing_if = "is_none_broken")]
+    pub broken: u8,
+}
+
+fn is_none_broken(broken: &u8) -> bool {
+    *broken == 0
 }
 
 impl SeenSystems {
@@ -210,7 +217,9 @@ impl SeenSystems {
     pub(crate) fn of(systems: &Systems) -> Option<Self> {
         let Systems { engines, gear, .. } = *systems;
 
-        (engines != [1.0; 2] || gear > 0.0).then_some(Self { engines, gear })
+        let broken = systems.broken();
+
+        (engines != [1.0; 2] || gear > 0.0 || broken > 0).then_some(Self { engines, gear, broken })
     }
 }
 

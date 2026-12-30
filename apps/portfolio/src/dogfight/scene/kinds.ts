@@ -58,6 +58,26 @@ export const particleKinds = {
     color: [10, 6, 2.4],
     glow: 1,
   },
+  /** Metal that the runway grinds off */
+  groundSpark: {
+    lifeSeconds: 0.55,
+    meters: 0.09,
+    growth: -0.08,
+    drag: 1.1,
+    lengthMeters: 1.6,
+    color: [13, 6.5, 1.8],
+    glow: 1,
+  },
+  /** And the dust and smoke of that */
+  groundDust: {
+    lifeSeconds: 2.6,
+    meters: 0.7,
+    growth: 2.8,
+    drag: 1.4,
+    lengthMeters: 0,
+    color: [0.17, 0.165, 0.16],
+    glow: 0.6,
+  },
   /** Foil that turns in the sun, and stays where it was let go */
   chaff: {
     lifeSeconds: 1.8,
