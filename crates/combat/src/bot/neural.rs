@@ -116,28 +116,42 @@ impl Default for Reflexes {
 impl Reflexes {
     /// The network is far better than the script of the easier levels, so it is dulled for
     /// them until it wins about as often as that script against itself: it makes up its mind
-    /// late, pulls less hard, waits longer to launch and shoots as they do.
+    /// late, pulls less hard, launches late and from near, and shoots as they do.
     fn of(skill: Skill) -> Self {
         match skill {
             Skill::Rookie => Self {
-                steps_between_choices: 60,
-                most_pitch: 0.45,
-                seconds_between_launches: 30.0,
+                steps_between_choices: 102,
+                most_pitch: 0.33,
+                seconds_between_launches: 48.0,
+                launch_scale: 0.55,
                 gun_meters: 600.0,
                 gun_radians: 0.05,
                 uses_decoys: false,
                 ..Self::default()
             },
             Skill::Veteran => Self {
-                steps_between_choices: 48,
-                most_pitch: 0.6,
-                seconds_between_launches: 20.0,
-                gun_meters: 800.0,
-                gun_radians: 0.03,
+                steps_between_choices: 78,
+                most_pitch: 0.44,
+                seconds_between_launches: 32.0,
+                launch_scale: 0.78,
+                gun_meters: 700.0,
+                gun_radians: 0.04,
                 ..Self::default()
             },
             Skill::Ace => Self::default(),
         }
+    }
+
+    /// The same with guns only, where another model flies, which needs less dulling.
+    fn of_guns(skill: Skill) -> Self {
+        let held = Self::of(skill);
+        let (steps_between_choices, most_pitch, gun_meters, gun_radians) = match skill {
+            Skill::Rookie => (60, 0.45, 600.0, 0.05),
+            Skill::Veteran => (48, 0.6, 800.0, 0.03),
+            Skill::Ace => return held,
+        };
+
+        Self { steps_between_choices, most_pitch, gun_meters, gun_radians, ..held }
     }
 }
 
@@ -550,6 +564,18 @@ impl Bot {
 
         if self.skill == Skill::Ace {
             self.habits = Habits::TUNED;
+        }
+
+        self
+    }
+
+    /// Fits how far it is dulled to the battle that it is in, as the model of one with
+    /// guns only is another. To be called after `with_network`.
+    pub fn in_battle(mut self, battle: Battle) -> Self {
+        if let Some(mind) = &mut self.mind
+            && battle == Battle::Guns
+        {
+            mind.reflexes = Reflexes::of_guns(self.skill);
         }
 
         self

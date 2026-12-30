@@ -239,7 +239,7 @@ impl Lobby {
         let network = if battle == Battle::Guns { &self.0.gunfighter } else { &self.0.pilot };
 
         match network {
-            Some(network) => bot.with_network(network.clone()),
+            Some(network) => bot.with_network(network.clone()).in_battle(battle),
             None => bot,
         }
     }
