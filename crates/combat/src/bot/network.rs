@@ -200,9 +200,15 @@ impl Network {
     /// The last layer's numbers, as they are. `remembered` is what the memory holds, and
     /// is empty before the first choice.
     pub fn forward(&self, input: &[f32], remembered: &mut Vec<f32>) -> Vec<f32> {
+        self.forward_beside(input, &[], remembered)
+    }
+
+    /// The same for a network that is told more than a pilot is: `beside` goes in last.
+    pub fn forward_beside(&self, input: &[f32], beside: &[f32], remembered: &mut Vec<f32>) -> Vec<f32> {
         let (own, contacts) = input.split_at(OWN);
         let mut value = own.to_vec();
         value.extend(self.pooled(contacts));
+        value.extend_from_slice(beside);
         let mut next = Vec::new();
 
         for (place, layer) in self.layers.iter().enumerate() {

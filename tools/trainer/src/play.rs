@@ -15,7 +15,16 @@ use std::sync::Arc;
 
 /// How much a choice counts for the one before it.
 pub const DISCOUNT: f32 = 0.997;
-const TRACE: f32 = 0.95;
+const TRACE: f32 = 0.98;
+/// How often a team is flown by a script, and by one that does not learn
+const SCRIPTS: f32 = 0.15;
+const FROZEN: f32 = 0.6;
+/// Of those that do not learn, how many come from the league, when there is one
+const LEAGUE: f32 = 0.8;
+/// Of the fights, how many are one against one whatever else would come. With guns alone
+/// most of the rest are duels as well. Far fights were not trained with more.
+const DUELS: f32 = 0.6;
+const GUNS_DUELS: f32 = 0.5;
 /// Of one fight, what the hull of one jet is worth, beside 1 for who wins.
 const HULL_WORTH: f32 = 0.5;
 /// Beside its own hull, what those of its team are worth to it.
@@ -66,6 +75,8 @@ pub struct Moment {
     pub told: [f32; OBSERVATIONS],
     /// What the memory held before it was told that
     pub remembered: [f32; MEMORY],
+    /// What is so, whether the pilot knows it or not, for the critic alone
+    pub whole: [f32; WHOLE],
     pub choice: Choice,
     /// How likely the network that chose it held it, as a logarithm
     pub likelihood: f32,
@@ -77,6 +88,100 @@ pub struct Moment {
     /// Filled in once the fight has gone on
     pub advantage: f32,
     pub target: f32,
+}
+
+/// What the critic is told beside what the pilot sees: how the nearest others really stand,
+/// the missiles that come, and how the fight stands. It only judges while training, so it
+/// may know what no pilot does.
+const FOES: usize = 3;
+const FOE: usize = 13;
+const THREATS: usize = 2;
+const THREAT: usize = 6;
+pub const WHOLE: usize = FOES * FOE + THREATS * THREAT + 7;
+
+fn whole(fight: &Fight, views: &[View], standings: &[Standing], place: usize) -> [f32; WHOLE] {
+    let own = &views[place];
+    let side = standings[place].side;
+    let motion = &own.you.motion;
+    let turn = |way: Vec3| (motion.attitude.inverse() * way).to_array();
+    let nose = motion.attitude * Vec3::NEG_Z;
+    let others = |is_friend: bool| {
+        (0..views.len()).filter(move |other| {
+            *other != place
+                && standings[*other].fallen.is_none()
+                && fight.is_friend(side, standings[*other].side) == is_friend
+        })
+    };
+    let away = |other: usize| views[other].you.motion.position - motion.position;
+    let mut foes: Vec<usize> = others(false).collect();
+    foes.sort_by(|one, two| away(*one).length().total_cmp(&away(*two).length()));
+    let mut numbers = Vec::with_capacity(WHOLE);
+
+    for foe in foes.iter().take(FOES) {
+        let seen = &views[*foe].you;
+        let meters = away(*foe).length();
+        let direction = away(*foe).normalize_or(Vec3::NEG_Z);
+        numbers.push(1.0);
+        numbers.extend(turn(direction));
+        numbers.push(meters / 10_000.0);
+        numbers.push(1.0 / (1.0 + meters / 2_000.0));
+        numbers.extend(turn((seen.motion.velocity - motion.velocity) / 300.0));
+        numbers.push(-(seen.motion.attitude * Vec3::NEG_Z).dot(direction));
+        numbers.push(nose.dot(direction));
+        numbers.push(seen.health / 100.0);
+        numbers.push(seen.stores.len() as f32 / 8.0);
+    }
+
+    numbers.resize(FOES * FOE, 0.0);
+    // Each knows its own missiles, and at whom they were launched
+    let mut threats: Vec<(f32, Vec3, Vec3)> = foes
+        .iter()
+        .flat_map(|foe| &views[*foe].missiles)
+        .filter(|missile| missile.is_yours)
+        .map(|missile| {
+            let away = missile.position - motion.position;
+            (away.length(), away.normalize_or(Vec3::NEG_Z), missile.velocity - motion.velocity)
+        })
+        .collect();
+    threats.sort_by(|one, two| one.0.total_cmp(&two.0));
+
+    for (meters, direction, velocity) in threats.iter().take(THREATS) {
+        numbers.push(1.0);
+        numbers.extend(turn(*direction));
+        numbers.push(1.0 / (1.0 + meters / 1_000.0));
+        numbers.push(-velocity.dot(*direction) / 600.0);
+    }
+
+    numbers.resize(FOES * FOE + THREATS * THREAT, 0.0);
+    let mine = own.missiles.iter().filter(|missile| missile.is_yours);
+    numbers.extend([
+        own.you.health / 100.0,
+        own.seconds / 300.0,
+        others(true).count() as f32 / 4.0,
+        foes.len() as f32 / 4.0,
+        threats.len() as f32 / 4.0,
+        mine.count() as f32 / 4.0,
+        own.you.stores.len() as f32 / 8.0,
+    ]);
+
+    let mut told = [0.0; WHOLE];
+    told.iter_mut().zip(numbers).for_each(|(to, from)| *to = from.clamp(-5.0, 5.0));
+    told
+}
+
+/// All that the critic is told beside what the pilot sees: that, and what the pilot remembers.
+pub const BESIDE: usize = WHOLE + MEMORY;
+
+impl Moment {
+    pub fn beside(&self) -> [f32; BESIDE] {
+        beside(&self.whole, &self.remembered)
+    }
+}
+
+fn beside(whole: &[f32; WHOLE], remembered: &[f32; MEMORY]) -> [f32; BESIDE] {
+    let mut all = [0.0; BESIDE];
+    all.iter_mut().zip(whole.iter().chain(remembered)).for_each(|(to, from)| *to = *from);
+    all
 }
 
 /// What both sides of a network are made of, as it flies.
@@ -94,6 +199,8 @@ pub struct Setup {
     pub earlier: Vec<Arc<Network>>,
     /// Pilots that stay: they are flown against now and then as the earlier ones are
     pub league: Vec<Arc<Network>>,
+    /// How often each of those is chosen beside the others, all alike if there is none
+    pub weights: Vec<f32>,
     /// All opponents are this one, to learn what beats it
     pub against: Option<Arc<Network>>,
 }
@@ -101,10 +208,25 @@ pub struct Setup {
 impl Setup {
     /// One to fly against that does not learn any more, if there is any.
     fn frozen(&self, random: &mut Random) -> Option<Arc<Network>> {
-        let is_from_league = !self.league.is_empty() && (self.earlier.is_empty() || random.happens(0.4));
+        let is_from_league = !self.league.is_empty() && (self.earlier.is_empty() || random.happens(LEAGUE));
         let pool = if is_from_league { &self.league } else { &self.earlier };
 
-        let chosen = (!pool.is_empty()).then(|| &pool[index(random, pool.len())])?;
+        if pool.is_empty() {
+            return None;
+        }
+
+        let place = if is_from_league && self.weights.len() == pool.len() {
+            let mut left = random.share() * self.weights.iter().sum::<f32>();
+            let found = self.weights.iter().position(|weight| {
+                left -= weight;
+                left < 0.0
+            });
+
+            found.unwrap_or(pool.len() - 1)
+        } else {
+            index(random, pool.len())
+        };
+        let chosen = &pool[place];
 
         Some(if random.happens(MUTANTS) { Arc::new(mutated(chosen, random)) } else { chosen.clone() })
     }
@@ -212,7 +334,17 @@ pub struct Room {
 }
 
 /// How many are in each team of a fight, the first of which is the one that learns.
-fn teams(random: &mut Random) -> Vec<usize> {
+fn teams(random: &mut Random, battle: Battle) -> Vec<usize> {
+    let duels = match battle {
+        _ if crate::eval::is_guns_only() => GUNS_DUELS,
+        Battle::Bvr => 0.0,
+        _ => DUELS,
+    };
+
+    if random.happens(duels) {
+        return vec![1, 1];
+    }
+
     let sizes: [(f32, &[usize]); 13] = [
         (0.30, &[1, 1]),
         (0.11, &[2, 2]),
@@ -367,7 +499,7 @@ impl Room {
         let is_far = !crate::eval::is_guns_only() && random.happens(0.1);
         let battle = setup.battle.unwrap_or(if is_far { Battle::Bvr } else { crate::eval::close_battle() });
         let sky = if random.happens(0.4) { Sky::Day } else { Sky::ALL[1 + index(&mut random, 3)] };
-        let sizes = teams(&mut random);
+        let sizes = teams(&mut random, battle);
         let entrants: Vec<Entrant> = sizes
             .iter()
             .enumerate()
@@ -391,8 +523,8 @@ impl Room {
                 match () {
                     () if team == 0 => 0,
                     () if setup.against.is_some() => 2,
-                    () if share < 0.3 => 1,
-                    () if share < 0.55 => 2,
+                    () if share < SCRIPTS => 1,
+                    () if share < SCRIPTS + FROZEN => 2,
                     () => 0,
                 }
             })
@@ -632,7 +764,14 @@ impl Room {
                 made += due.len();
             }
 
+            let views: Vec<View> = if due.is_empty() {
+                Vec::new()
+            } else {
+                self.seats.iter().map(|seat| self.fight.view(seat.side)).collect()
+            };
+
             for (place, told) in due {
+                let whole = whole(&self.fight, &views, &self.standings, place);
                 let seat = &mut self.seats[place];
                 let mut remembered = [0.0; MEMORY];
                 remembered.iter_mut().zip(&seat.memory).for_each(|(to, from)| *to = *from);
@@ -644,9 +783,14 @@ impl Room {
                     moments.push(Moment {
                         told,
                         remembered,
+                        whole,
                         choice,
                         likelihood: likelihood(&logits, choice),
-                        expected: learner.critic.forward(&told, &mut Vec::new())[0],
+                        expected: learner.critic.forward_beside(
+                            &told,
+                            &beside(&whole, &remembered),
+                            &mut Vec::new(),
+                        )[0],
                         reward: 0.0,
                         is_last: false,
                         advantage: 0.0,
@@ -753,6 +897,7 @@ mod tests {
         Moment {
             told: [0.0; OBSERVATIONS],
             remembered: [0.0; MEMORY],
+            whole: [0.0; WHOLE],
             choice: Choice::default(),
             likelihood: 0.0,
             expected: 0.0,

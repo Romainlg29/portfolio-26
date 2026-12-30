@@ -96,7 +96,13 @@ logits = head(torch.tanh(second(torch.cat([x, h], dim=1))))
 ```
 
 The memory is learned over runs of 32 choices (`SEQUENCE`, six seconds), each begun with what it held as
-the fight was flown: truncated backpropagation through time. The critic has no memory.
+the fight was flown: truncated backpropagation through time.
+
+The critic only judges while training, so it is told what no pilot knows: how the three nearest
+foes really stand, the two nearest missiles that come, how the fight stands, and what the
+actor's memory holds. It has no memory of its own, and a `critic.bin` of before this cannot be
+resumed. With `--from`, the first 20 rounds teach the critic alone, so that a pilot who already
+flies well is not changed by a judge that knows nothing yet.
 
 The same weights read every contact, so their order does not matter, and one model flies a duel
 and a fight of eight. The actor's ten heads are ten independent `Categorical`
@@ -179,6 +185,17 @@ To find out why a run does not learn, look at these first:
   means that `--curiosity` outweighs the rest.
 - **`reward_*`**: what the return is made of, so which reward drives it.
 - **`explained_variance`**: near 0 the critic foresees nothing, and the steps are noise.
+
+## Who it learns against
+
+A team is flown by a script 15 % of the time, and by a pilot that does not learn 60 % of the
+time: one of `--league` in four cases of five, and otherwise an earlier self. The more one of
+the league still wins at a test, the more it is met. A test prints the score against each.
+In close fights 60 % are duels besides those of the usual mix.
+
+The bigger dogfight model of the game came out of this, started from a model and continued with
+`--held-back 6 --rate 0.0003`, and `--curiosity 0.001` for guns. A longer memory (runs of 64
+or 96 choices) was tried too and did not help.
 
 ## Against the models from before
 
