@@ -1,5 +1,6 @@
 import { Vector3 } from "three";
 import { type Approach, createApproach } from "../airfields/Approach";
+import { Landing } from "../airfields/Landing";
 import { type Ahead, Follower } from "../flight/Follower";
 import { Autopilot } from "../flight/Autopilot";
 import { OwnJet, STEP_SECONDS } from "../flight/OwnJet";
@@ -82,6 +83,8 @@ export class Combat {
   readonly launchReach: LaunchReach;
   /** The way to the nearest airfield */
   readonly approach: Approach;
+  /** How it comes down there */
+  readonly landing: Landing;
   readonly input: PilotInput;
   /** From the visitor's jet to the one they go for */
   readonly toFoe = new Vector3();
@@ -132,6 +135,7 @@ export class Combat {
     this.input = input;
     this.launchReach = new LaunchReach(rules);
     this.approach = createApproach(rules);
+    this.landing = new Landing((x, z) => rules.groundHeight(x, z));
     this._message = { type: "controls", number: 0, ...input.controls };
   }
 
@@ -456,12 +460,9 @@ export class Combat {
     jet.airframe = view?.you.airframe ?? WHOLE;
     jet.damage = view?.you.damage ?? NO_DAMAGE;
     jet.isBayOpen = view?.you.isBayOpen ?? false;
-    jet.gear = own.systems.gear;
     jet.isFiring = this.isGunFiring;
-    jet.loadFactor = own.loadFactor;
-    jet.spool(own.throttle, own.systems.engines);
-    jet.surfaces.copy(own.surfaces);
     this.approach.follow(own);
+    this.landing.follow(own, seconds);
     if (!view) return;
 
     jet.wingStores = view.you.stores;
@@ -470,11 +471,7 @@ export class Combat {
 
   /** @hot */
   protected _place(): void {
-    const { own, shown } = this;
-
-    shown.own.position.copy(own.position);
-    shown.own.attitude.copy(own.attitude);
-    shown.own.velocity.copy(own.velocity);
+    this.shown.own.flyAs(this.own);
   }
 
   /** @hot */

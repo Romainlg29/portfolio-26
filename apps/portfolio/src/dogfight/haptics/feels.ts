@@ -11,6 +11,7 @@ const NAMES = [
   "buffet",
   "gun",
   "press",
+  "touchdown",
   "warning",
   "round",
   "launch",
@@ -26,6 +27,7 @@ export const FEELS: Readonly<Record<FeelName, Feel>> = {
   // The gun's beat, light and even
   gun: { pattern: [12, 48, 12, 48], restMilliseconds: 120 },
   press: { pattern: [14], restMilliseconds: 40 },
+  touchdown: { pattern: [60], restMilliseconds: 150 },
   // Two knocks, and a wait: nothing else has a wait in it
   warning: { pattern: [45, 70, 45], restMilliseconds: 800 },
   round: { pattern: [32], restMilliseconds: 110 },

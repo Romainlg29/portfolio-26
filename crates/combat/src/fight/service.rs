@@ -38,11 +38,16 @@ impl Combatant {
             || self.jet.airframe != Airframe::default()
             || self.tanks.fires != [0.0; 3]
             || self.jet.systems.is_worn()
+            || self.jet.systems.is_lame()
     }
 
     fn mend(&mut self) {
         self.health = FULL_HEALTH;
         self.jet.airframe = Airframe::default();
+        // Who lies on the ground, or lacks a leg, is lifted on to new ones
+        if self.jet.systems.is_lame() {
+            wheels::set_upright(&mut self.jet);
+        }
         self.jet.systems.mend();
         self.tanks = Tanks::default();
         self.hit_by = None;
@@ -162,6 +167,20 @@ mod tests {
         assert_eq!(own.loadout, own.full);
         assert!(own.jet.fuel_kilograms > fuel_of(&own.full, terms) - 10.0, "{}", own.jet.fuel_kilograms);
         assert_eq!(own.service_seconds(terms).map(f32::round), Some(0.0));
+        assert_eq!(fight.outcome(), None);
+    }
+
+    #[test]
+    fn a_jet_on_its_belly_is_put_on_new_wheels() {
+        let mut fight = spent();
+        let own = &mut fight.combatants[0].jet;
+        own.systems.legs = [0.0; 3];
+        own.position.y -= 1.6;
+        wait(&mut fight, SECONDS_TO_MEND + 3.0);
+
+        let own = &fight.combatants[0].jet;
+        assert!(!own.systems.is_worn() && !own.systems.is_lame(), "{own:?}");
+        assert!((own.load_factor - 1.0).abs() < 0.1, "{own:?}");
         assert_eq!(fight.outcome(), None);
     }
 

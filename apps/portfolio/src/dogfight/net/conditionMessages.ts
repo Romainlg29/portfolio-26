@@ -25,6 +25,12 @@ export const damage = z._default(
   }),
 );
 
+/** The nose wheel's, the left one's and the right one's. */
+const wheelShares = z._default(
+  z.tuple([z.number(), z.number(), z.number()]),
+  () => [1, 1, 1] as [number, number, number],
+);
+
 const engineShares = z.tuple([z.number(), z.number()]);
 
 /** Only said once a switch was thrown, and never by an older server. */
@@ -38,6 +44,8 @@ export const systems = z._default(
     bay: z._default(z.number(), 0),
     gearWholeness: z._default(z.number(), 1),
     bayWholeness: z._default(z.number(), 1),
+    legs: wheelShares,
+    tyres: wheelShares,
   }),
   () => ({
     engines: [1, 1] as [number, number],
@@ -47,6 +55,8 @@ export const systems = z._default(
     bay: 0,
     gearWholeness: 1,
     bayWholeness: 1,
+    legs: [1, 1, 1] as [number, number, number],
+    tyres: [1, 1, 1] as [number, number, number],
   }),
 );
 
@@ -58,6 +68,11 @@ export const overspeeds = z._default(
 
 /** What of that others see: a jet whose engine stands still, or its gear. */
 export const seenSystems = z._default(
-  z.object({ engines: engineShares, gear: z.number() }),
-  () => ({ engines: [1, 1] as [number, number], gear: 0 }),
+  z.object({
+    engines: engineShares,
+    gear: z.number(),
+    /** `airfields/broken.ts` */
+    broken: z._default(z.number(), 0),
+  }),
+  () => ({ engines: [1, 1] as [number, number], gear: 0, broken: 0 }),
 );

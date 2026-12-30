@@ -1,3 +1,4 @@
+import type { Thump } from "../airfields/Landing";
 import type { FightEvent, Side } from "../net/messages";
 
 /** Where a sound from outside is half as loud as at the seat. */
@@ -17,7 +18,11 @@ export type SoundName =
   | "boom"
   | "farLaunch"
   | "sonicBoom"
-  | "thunder";
+  | "thunder"
+  | "touchdown"
+  | "scrape"
+  | "tyreBurst"
+  | "legBreaks";
 
 /** One sound to make. */
 export type Heard = Readonly<{
@@ -27,6 +32,26 @@ export type Heard = Readonly<{
   /** Whether it is heard through the visitor's own jet, and not from outside */
   isAboard: boolean;
 }>;
+
+/** As fast as this, metres a second, a jet comes down as loud as it gets. */
+const LANDS_LOUDEST_AT = 5;
+
+const THUMPS = {
+  wheel: "touchdown",
+  skin: "scrape",
+  burst: "tyreBurst",
+  leg: "legBreaks",
+} as const satisfies Record<Thump["kind"], SoundName>;
+
+/** What the pilot hears of the ground. What breaks is always as loud. */
+export const heardOfThump = ({ kind, sinks }: Thump): Heard => ({
+  name: THUMPS[kind],
+  share:
+    kind === "burst" || kind === "leg"
+      ? 1
+      : Math.min(Math.sqrt(sinks / LANDS_LOUDEST_AT), 1),
+  isAboard: true,
+});
 
 /** How much of a sound is left from so far off. */
 export const nearness = (meters: number, halfMeters = LAUNCH_METERS): number =>

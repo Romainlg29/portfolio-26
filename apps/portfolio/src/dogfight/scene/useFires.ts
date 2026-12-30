@@ -10,6 +10,7 @@ import type { InFull, Theatre } from "../replay/Theatre";
 import { amountsOf } from "./amounts";
 import { Blasts } from "./Blasts";
 import { Effects } from "./Effects";
+import { GroundSparks } from "./GroundSparks";
 import { JetDamage } from "./JetDamage";
 import { JetGun } from "./JetGun";
 import { loadJetShape } from "./jetShape";
@@ -43,6 +44,7 @@ class Fires {
   protected readonly _guns: Readonly<Record<InFull, JetGun>>;
   protected readonly _damages: Readonly<Record<InFull, JetDamage>>;
   protected readonly _tyres: Readonly<Record<InFull, TyreSmoke>>;
+  protected readonly _sparks: Readonly<Record<InFull, GroundSparks>>;
 
   constructor({ theatre, tier, groundHeight, shape }: FiresOptions) {
     const particles = new Particles(amountsOf(tier).particles);
@@ -62,6 +64,10 @@ class Fires {
     this._tyres = {
       own: new TyreSmoke(tier, groundHeight),
       nearest: new TyreSmoke(tier, groundHeight),
+    };
+    this._sparks = {
+      own: new GroundSparks(particles, groundHeight),
+      nearest: new GroundSparks(particles, groundHeight),
     };
     this._effects = new Effects(particles, this._blasts, this._strikes, {
       smokeEveryMeters: amountsOf(tier).smokeEveryMeters,
@@ -155,6 +161,9 @@ class Fires {
         this._theatre,
         seconds,
       );
+      if (areJetsOn) {
+        this._sparks[inFull].follow(this._theatre.jetOf(inFull), seconds);
+      }
     }
   }
 

@@ -123,10 +123,10 @@ describe("the way to an airfield", () => {
   it("ends on the wheels, and not on legs that are folded", () => {
     const standing = { before: -400, over: STANDS_METERS, sinks: 0, speed: 0 };
 
-    expect(approachOf({ ...standing, gear: 1 }).isOnWheels).toBe(true);
-    expect(approachOf({ ...standing, gear: 0.5 }).isOnWheels).toBe(false);
+    expect(approachOf({ ...standing, gear: 1 }).isOnGround).toBe(true);
+    expect(approachOf({ ...standing, gear: 0.5 }).isOnGround).toBe(false);
     expect(
-      approachOf({ ...standing, over: STANDS_METERS + 1, gear: 1 }).isOnWheels,
+      approachOf({ ...standing, over: STANDS_METERS + 1, gear: 1 }).isOnGround,
     ).toBe(false);
   });
 });

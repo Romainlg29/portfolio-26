@@ -2,6 +2,8 @@ import { MathUtils, Vector3 } from "three";
 import type { GroundHeight } from "../combat/wreckOf";
 import type { OwnJet } from "../flight/OwnJet";
 import { type Airfield, readAirfields, type RunwayEnd } from "./airfields";
+import { brokenIn, hasLostLeg } from "./broken";
+import { SKIDS } from "./skids";
 import { GEAR_LOCKED, isTouching, metersOver, WHEELS } from "./wheels";
 
 /** How far past its end a runway is touched. */
@@ -13,7 +15,7 @@ const LANDS_WITHIN_METERS = 15_000;
 const LANDS_UNDER_METERS = 1500;
 /** Legs that are out at least so far are meant to land on. */
 const GEAR_WANTED = 0.5;
-/** What the legs bear is a third more than this, straight down. */
+/** Tyres burst a little over this, and then the legs break. */
 const SINKS_TOO_FAST = 5;
 const SINKS_UNDER_METERS = 60;
 /** As slow, low and near as this without wheels, they were forgotten. */
@@ -22,6 +24,9 @@ const FORGETS_GEAR_METERS = 120;
 const FORGETS_GEAR_WITHIN_METERS = 4000;
 
 type Flown = Pick<OwnJet, "position" | "attitude" | "velocity" | "systems">;
+
+/** Higher than this nothing of a jet touches the ground. */
+const TOUCHES_UNDER_METERS = 6;
 
 const middleOf = (from: number, to: number): number => (from + to) / 2;
 
@@ -40,7 +45,8 @@ export class Approach {
   readonly towards = new Vector3();
   /** The same over the ground */
   meters = Infinity;
-  isOnWheels = false;
+  /** Whether its wheels touch, or its belly */
+  isOnGround = false;
 
   protected readonly _groundHeight: GroundHeight;
   protected _height = 0;
@@ -60,7 +66,7 @@ export class Approach {
 
   /** Whether the ground that comes up is where the pilot wants to be. */
   get isLanding(): boolean {
-    return this.isOnWheels || (this._gear >= GEAR_WANTED && this._isNear(1));
+    return this.isOnGround || (this._gear >= GEAR_WANTED && this._isNear(1));
   }
 
   /** Whether a jet without its wheels is on its way up from the runway. */
@@ -70,7 +76,7 @@ export class Approach {
 
   get isSinkingTooFast(): boolean {
     return (
-      !this.isOnWheels &&
+      !this.isOnGround &&
       this._sinks > SINKS_TOO_FAST &&
       this._height < Math.min(this._sinks * 6, SINKS_UNDER_METERS)
     );
@@ -96,7 +102,10 @@ export class Approach {
     this._sinks = -velocity.y;
     this._speed = velocity.length();
     this._gear = systems.gear;
-    this.isOnWheels = systems.gear >= GEAR_LOCKED && this._touches(jet);
+    // Its height first: nearly always that is all there is to ask
+    this.isOnGround =
+      this._height < TOUCHES_UNDER_METERS &&
+      (this._rolls(jet) || this._slides(jet));
   }
 
   /** @hot */
@@ -108,12 +117,29 @@ export class Approach {
   }
 
   /** @hot */
-  protected _touches(jet: Flown): boolean {
-    // Its height first: nearly always that is all there is to ask
-    if (this._height > 6) return false;
+  protected _rolls(jet: Flown): boolean {
+    if (jet.systems.gear < GEAR_LOCKED) return false;
 
-    for (const wheel of WHEELS) {
-      if (isTouching(wheel, metersOver(wheel, jet, this._groundHeight))) {
+    const broken = brokenIn(jet.systems);
+
+    for (let index = 0; index < WHEELS.length; index += 1) {
+      const wheel = WHEELS[index]!;
+
+      if (
+        !hasLostLeg(broken, index) &&
+        isTouching(wheel, metersOver(wheel, jet, this._groundHeight))
+      ) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /** @hot */
+  protected _slides(jet: Flown): boolean {
+    for (const skid of SKIDS) {
+      if (isTouching(skid, metersOver(skid, jet, this._groundHeight))) {
         return true;
       }
     }

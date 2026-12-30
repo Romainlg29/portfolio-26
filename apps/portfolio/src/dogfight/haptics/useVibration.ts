@@ -4,7 +4,7 @@ import { fallenOf } from "../combat/fallenOf";
 import { isFlying, useDogfight } from "../combat/useDogfight";
 import { useEmbed } from "../embed/useEmbed";
 import { isInVr } from "../vr/useVr";
-import { feelOf, readGoing } from "./feelOf";
+import { feelOf, feelOfThump, readGoing } from "./feelOf";
 import { canFeel, isVibrationOn, vibrator } from "./vibration";
 
 const FOLLOW_MILLISECONDS = 50;
@@ -47,6 +47,11 @@ export const useVibration = (combat: Combat): void => {
         vibrator.feel(feel, performance.now());
       }
     });
+    const stopLanding = combat.landing.onThump((thump) => {
+      if (isFlying() && isShown()) {
+        vibrator.feel(feelOfThump(thump), performance.now());
+      }
+    });
     const stopWatching = useDogfight.subscribe((state, before) => {
       if (isFlying(state) || !isFlying(before)) return;
 
@@ -59,6 +64,7 @@ export const useVibration = (combat: Combat): void => {
     return () => {
       clearInterval(timer);
       stopHearing();
+      stopLanding();
       stopWatching();
       vibrator.stop();
     };

@@ -12,7 +12,7 @@ const BY_AIR_FROM = 40;
 export type GoingJet = {
   own: Pick<Combat["own"], "velocity">;
   shown: { own: Pick<Combat["shown"]["own"], "wind"> };
-  approach: Pick<Combat["approach"], "isOnWheels">;
+  approach: Pick<Combat["approach"], "isOnGround">;
 };
 
 /**
@@ -20,7 +20,7 @@ export type GoingJet = {
  * @hot
  */
 const airShareOf = ({ own, approach }: GoingJet): number =>
-  approach.isOnWheels
+  approach.isOnGround
     ? MathUtils.smoothstep(own.velocity.length(), BY_GROUND_UNTIL, BY_AIR_FROM)
     : 1;
 

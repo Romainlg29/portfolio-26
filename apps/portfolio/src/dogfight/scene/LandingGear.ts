@@ -5,15 +5,18 @@ import type { Paint } from "@/deck/useLook";
 import { coatOf } from "@/jet/Coat";
 import type { JetModel } from "@/jet/jetModels";
 import { FOLDED_DOORS, GEAR_CLIP } from "@/jet/landingGear";
+import { hasBurst, hasLostLeg } from "../airfields/broken";
 import {
   GEAR_LOCKED,
   isTouching,
   metersOver,
+  TYRE_METERS,
   type Wheel,
   WHEELS,
 } from "../airfields/wheels";
 import type { ShownJet } from "../combat/ShownFight";
 import type { GroundHeight } from "../combat/wreckOf";
+import { LostLeg } from "./LostLeg";
 
 /** As long as the legs take in `crates/combat/src/systems.rs`. */
 const FOLDS_SECONDS = 4;
@@ -25,6 +28,9 @@ const STEERS_UP_TO = 40;
 /** The farthest a leg goes in before it breaks. */
 const GOES_IN_METERS = 0.35;
 
+/** Of a wheel, what is left of it without its tyre. */
+const RIM_SHARE = 0.72;
+
 const ahead = new Vector3();
 const AXLE = new Vector3(1, 0, 0);
 
@@ -33,12 +39,15 @@ class Leg {
   protected readonly _wheel: Object3D;
   protected readonly _oleo: Object3D;
   protected readonly _of: Wheel;
+  protected readonly _index: number;
   /** Where the clip leaves the oleo once the leg is down */
   protected _restsAt: number | null = null;
   protected _turned = 0;
   protected _turnsAt = 0;
 
-  constructor(gear: Object3D, of: Wheel) {
+  /** @param index Its place in `WHEELS` */
+  constructor(gear: Object3D, of: Wheel, index: number) {
+    this._index = index;
     this._wheel = gear.getObjectByName(of.wheel)!;
     this._oleo = gear.getObjectByName(`CTRL_Gear_${of.part}_Oleo`)!;
     this._of = of;
@@ -61,7 +70,11 @@ class Leg {
     seconds: number,
   ): void {
     const { hangsMeters, radiusMeters } = this._of;
-    const meters = metersOver(this._of, jet, groundHeight);
+    const isBurst = hasBurst(jet.broken, this._index);
+    const meters =
+      metersOver(this._of, jet, groundHeight) + (isBurst ? TYRE_METERS : 0);
+
+    this._wheel.scale.setScalar(isBurst ? RIM_SHARE : 1);
 
     this._restsAt ??= this._oleo.position.x;
     this._oleo.position.x =
@@ -84,6 +97,8 @@ export class LandingGear extends Object3D {
   protected readonly _rig: Airframe;
   protected readonly _gear: Object3D;
   protected readonly _legs: readonly Leg[];
+  /** The same, once they are gone */
+  protected readonly _lost: readonly LostLeg[];
   protected readonly _steered: Object3D;
   /** What the jet's own model has in its place, if it is fine enough */
   protected readonly _doors: Object3D | undefined;
@@ -97,7 +112,16 @@ export class LandingGear extends Object3D {
     this.name = "LandingGear";
     this._gear = clone(scene);
     this._rig = new Airframe(this._gear, { animations });
-    this._legs = WHEELS.map((wheel) => new Leg(this._gear, wheel));
+    this._legs = WHEELS.map(
+      (wheel, index) => new Leg(this._gear, wheel, index),
+    );
+    this._lost = WHEELS.map(
+      ({ part }) =>
+        new LostLeg(
+          this._gear.getObjectByName(`HINGE_Gear_${part}_Fold`)!,
+          this._gear,
+        ),
+    );
     this._steered = this._gear.getObjectByName("CTRL_Gear_Nose_C_Steer")!;
     this._doors = jet.getObjectByName(FOLDED_DOORS);
     this.visible = false;
@@ -119,6 +143,7 @@ export class LandingGear extends Object3D {
    * @hot
    */
   follow(jet: ShownJet, groundHeight: GroundHeight, seconds: number): void {
+    const passed = this._isSettled ? seconds : 0;
     // Others tell of it now and then, and a recorded flight only of in or out
     const reach = this._isSettled ? seconds / FOLDS_SECONDS : 1;
 
@@ -130,6 +155,14 @@ export class LandingGear extends Object3D {
 
     this._fold();
     if (this._out >= GEAR_LOCKED) this._roll(jet, groundHeight, seconds);
+    for (let index = 0; index < this._lost.length; index += 1) {
+      this._lost[index]!.follow(
+        hasLostLeg(jet.broken, index),
+        jet,
+        groundHeight,
+        passed,
+      );
+    }
   }
 
   free(): void {

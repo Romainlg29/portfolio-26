@@ -37,6 +37,7 @@ export class FlightSound {
         sound.strike(event, combat);
         voices.hear(event, combat);
       }),
+      combat.landing.onThump((thump) => sound.thump(thump)),
       theatre.listen({ onBoom: (boom) => sound.boom(boom, combat) }),
       school.onChime((chime) => sound.chime(chime)),
       school.lecture.onSay((lines) => voices.teach(lines)),

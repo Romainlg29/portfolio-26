@@ -10,7 +10,7 @@ use crate::airframe::{Airframe, Part};
 use crate::overspeed::Rush;
 use crate::pilot::{self, Comfort};
 use crate::systems::{Around, SECONDARY_IS_SLOWER, Switches, Systems};
-use crate::wheels::{self, Rolling};
+use crate::wheels::{self, Rolling, Wear};
 use crate::wind::{self, Breeze, Winds};
 use aeronautic_flight_data::{Air, Controls as Deflections};
 use glam::{Quat, Vec3};
@@ -350,14 +350,17 @@ impl Jet {
         let controls = if self.is_pilot_out() { &limp } else { controls };
         let is_dry = self.fuel_kilograms <= 0.0;
         let standing_weight = (burden.mass_kilograms + self.fuel_kilograms) * GRAVITY;
-        let rolling = wheels::roll(self, controls, self.turning(), standing_weight);
+        let rolling = wheels::roll(self, controls, self.turning(), standing_weight, seconds);
         let around = Around {
             speed: self.velocity.distance(breeze.wind),
             altitude_meters: self.position.y,
             load_factor: self.load_factor,
-            is_on_wheels: rolling.is_some(),
+            is_on_ground: rolling.is_some(),
         };
         self.systems.step(controls.switches, breeze, &around, seconds);
+        if let Some(rolling) = &rolling {
+            self.wear_by(&rolling.wear);
+        }
         self.fuel_kilograms = self.systems.dump(self.fuel_kilograms, seconds);
 
         let asked =
@@ -507,7 +510,8 @@ impl Jet {
         let bearable = |load_factor: f32| load_factor.clamp(least, most);
         let end = airframe.load_share() * rated * self.boost * flow.bears;
         // A stick let go holds the path, whichever way up
-        let load_factor = bearable(up_share + (end - up_share) * controls.pitch.abs());
+        let held = up_share - wheels::eased(self, controls);
+        let load_factor = bearable(held + (end - held) * controls.pitch.abs());
         let alpha_for = |load_factor: f32| {
             let square_meters =
                 |newtons: f32| newtons / (flow.pressure * flow.lift_share).max(LEAST_LIFTING_PRESSURE);
@@ -622,6 +626,18 @@ impl Jet {
         let wanted = flow.rolling.map_or(wanted, |rolling| wanted.lerp(rolling.wanted, rolling.share));
 
         self.steer(wanted, controls.airbrake, flow, seconds);
+    }
+
+    /// Loses what a step on the ground takes.
+    fn wear_by(&mut self, wear: &Wear) {
+        for index in 0..wear.legs.len() {
+            self.systems.wear_wheel(index, wear.legs[index], wear.tyres[index]);
+        }
+        for part in Part::ALL {
+            if wear.parts[part as usize] > 0.0 {
+                self.airframe.wear_part(part, wear.parts[part as usize]);
+            }
+        }
     }
 
     /// What the air and the wheels do to it by themselves, with every surface let go.
@@ -786,7 +802,7 @@ fn consumption(throttle: f32, altitude_meters: f32, mach: f32) -> f32 {
     (dry + reheat) * each_newton * breath(altitude_meters, mach)
 }
 
-fn smooth_step(share: f32) -> f32 {
+pub(crate) fn smooth_step(share: f32) -> f32 {
     let share = share.clamp(0.0, 1.0);
 
     share * share * (3.0 - 2.0 * share)

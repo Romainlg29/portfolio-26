@@ -833,6 +833,11 @@ README has the protocol.
 - `LandingGear` is a model of its own under a jet with its gear out, by the clip that the
   hangar folds it with: a jet with its gear in costs nothing more. It is eased, as others tell of
   it now and then. Its legs give way and its wheels turn as the ground has them.
+- What the rules say is broken shows there: a burst tyre is a bare rim, and a leg that broke off tumbles over the runway behind
+  its jet (`LostLeg`). `GroundSparks` is what skin and rims throw up.
+- `Landing` looks at how the visitor's jet comes down. Each blow of a wheel or of the skin is told to the seat, which it
+  jolts, to the sounds and to the phone's motor, and the display says how it went for ten seconds:
+  `TOUCHDOWN 300 FT/MIN  GOOD`, and how often it bounced.
 - `dogfight/airfields` draws the runways that the rules tell of. One shader paints all of them, on two
   triangles each, and a single draw has all lamps of one. A strip is drawn a hair nearer than it is, for the coarse land of
   afar not to stick out of it. `Approach` knows the way to the nearest one, for the display

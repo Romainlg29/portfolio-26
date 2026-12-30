@@ -1,6 +1,6 @@
 import { useEngines } from "../engines";
 import { isAuxiliaryRunning, usePower } from "../power";
-import { isThrown, type JetSwitch } from "./jetSwitches";
+import { isThrown, type JetSwitch, type JetSystems } from "./jetSwitches";
 import { flyingSeat, type FlightCaution } from "./seat";
 
 /** So much ice in the inlets is felt. */
@@ -26,13 +26,26 @@ const SWITCH_WORDS: readonly (readonly [JetSwitch, string])[] = [
   ["jams", "JAMMING"],
 ];
 
+/** What landings and the wind of too much speed have broken. */
+const brokenCautions = ({
+  gearWholeness,
+  bayWholeness,
+  legs,
+  tyres,
+}: Readonly<JetSystems>) => [
+  gearWholeness <= 0 && caution("GEAR JAM"),
+  legs.includes(0) && warning("GEAR LOST"),
+  !legs.includes(0) && tyres.includes(0) && caution("TYRE"),
+  bayWholeness <= 0 && caution("BAY DOOR"),
+];
+
 /** What the switches of a jet that flies have left it without. */
 export const switchCautions = (): readonly FlightCaution[] => {
   const seat = flyingSeat();
 
   if (!seat) return [];
 
-  const { ice, gearWholeness, bayWholeness } = seat.readSystems();
+  const systems = seat.readSystems();
   const power = usePower.getState();
   const { left, right } = useEngines.getState().phases;
   const hasEngine = left === "running" || right === "running";
@@ -41,10 +54,9 @@ export const switchCautions = (): readonly FlightCaution[] => {
     !power.isMainPowered &&
       warning(power.isPowered ? "ON BATTERY" : "NO POWER"),
     !hasEngine && !isAuxiliaryRunning(power) && warning("HYD"),
-    ice > ICED && warning("ENG ICE"),
+    systems.ice > ICED && warning("ENG ICE"),
     isThrown("oxygenOff") && (isHigh ? warning : caution)("OXYGEN"),
-    gearWholeness <= 0 && caution("GEAR JAM"),
-    bayWholeness <= 0 && caution("BAY DOOR"),
+    ...brokenCautions(systems),
     left !== "running" && caution("L ENG"),
     right !== "running" && caution("R ENG"),
     ...SWITCH_WORDS.map(([name, word]) => isThrown(name) && caution(word)),

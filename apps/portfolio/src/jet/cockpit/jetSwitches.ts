@@ -14,6 +14,10 @@ export type JetSystems = {
   /** From 1 to 0, where it is jammed by the wind of too much speed */
   gearWholeness: number;
   bayWholeness: number;
+  /** The nose leg, the left and the right one. At 0 it has broken off */
+  legs: [nose: number, left: number, right: number];
+  /** And their tyres, which have burst at 0 */
+  tyres: [nose: number, left: number, right: number];
 };
 
 /** The bits of `Switches` in `crates/combat/src/systems.rs`, in its order. */

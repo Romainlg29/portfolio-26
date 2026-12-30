@@ -6,7 +6,7 @@ import { cautionsAboard } from "../src/dogfight/hud/cautions";
 import { readWarning } from "../src/dogfight/hud/readSituation";
 import type { View } from "../src/dogfight/net/messages";
 import { rumbleOf } from "../src/dogfight/sound/rumbleOf";
-import { createEmptyApproach } from "./noAirfields";
+import { createEmptyApproach, createQuietLanding } from "./noAirfields";
 
 type Overspeeds = View["you"]["overspeeds"];
 
@@ -18,6 +18,7 @@ const flying = (
   missileWarnings: readonly unknown[] = [],
 ): Combat =>
   ({
+    landing: createQuietLanding(),
     own: {
       position: new Vector3(0, altitudeMeters, 0),
       velocity: new Vector3(0, -100, -400),

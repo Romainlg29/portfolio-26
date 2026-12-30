@@ -1,3 +1,4 @@
+import { Landing } from "../src/dogfight/airfields/Landing";
 import { Approach } from "@/dogfight/airfields/Approach";
 
 /** What a fight knows of airfields where there are none, over the sea. */
@@ -19,3 +20,6 @@ export const createEmptyAirfields = () => {
         .written,
   };
 };
+
+/** A landing in which nothing touches the ground. */
+export const createQuietLanding = (): Landing => new Landing(() => -Infinity);

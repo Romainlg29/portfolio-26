@@ -105,7 +105,12 @@ const sitDown = () => {
     velocity: new Vector3(),
     loadFactor: 1,
   };
-  const combat = { own, head, onEvent: () => vi.fn<() => void>() };
+  const combat = {
+    own,
+    head,
+    onEvent: () => vi.fn<() => void>(),
+    landing: { onThump: () => vi.fn<() => void>(), rolls: 0, grinds: 0 },
+  };
   const seat = new PilotCamera(combat as unknown as Combat, true);
   const camera = new PerspectiveCamera(
     58,
