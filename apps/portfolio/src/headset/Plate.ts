@@ -5,11 +5,11 @@ import {
   PlaneGeometry,
   SRGBColorSpace,
 } from "three";
-import { GLASS_INK, paintGlass, paintRim } from "./glass";
+import { GLASS_INK, glassFont, paintGlass, paintRim } from "./glass";
 import { glowAsScreens, OVER_ALL } from "./overlay";
 
 const PIXELS = { width: 1024, height: 128 };
-const FONT = '400 56px "B612", sans-serif';
+const FONT = glassFont(58);
 const PADDING = 52;
 const RIM = 4;
 /** After the hands' rays. */
@@ -20,7 +20,6 @@ export class Plate extends Mesh<PlaneGeometry, MeshBasicMaterial> {
   protected readonly _context: CanvasRenderingContext2D;
   protected readonly _texture: CanvasTexture;
   protected _words = "";
-  protected _isLit = false;
 
   /** @param heightMeters Its own, at a scale of 1 */
   constructor(heightMeters: number) {
@@ -45,12 +44,11 @@ export class Plate extends Mesh<PlaneGeometry, MeshBasicMaterial> {
     glowAsScreens(this);
   }
 
-  /** Writes on it, if it says something else now, or is lit. */
-  say(words: string, isLit = false): void {
-    if (words === this._words && isLit === this._isLit) return;
+  /** Writes on it, if it says something else now. */
+  say(words: string): void {
+    if (words === this._words) return;
 
     this._words = words;
-    this._isLit = isLit;
     this._paint();
   }
 
@@ -74,9 +72,9 @@ export class Plate extends Mesh<PlaneGeometry, MeshBasicMaterial> {
 
     const box = { x: (width - across) / 2, y: 0, width: across, height };
 
-    paintGlass(context, box, height, this._isLit ? "main" : "panel");
+    paintGlass(context, box, height);
     paintRim(context, box, height, RIM);
-    context.fillStyle = this._isLit ? GLASS_INK.dark : GLASS_INK.bright;
+    context.fillStyle = GLASS_INK.bright;
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.fillText(words, width / 2, height / 2 + 4, width - PADDING);

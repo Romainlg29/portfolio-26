@@ -6,7 +6,7 @@ import {
   SRGBColorSpace,
 } from "three";
 import type { BoardEntry } from "@/deck/board";
-import { paintGlass, paintRim } from "./glass";
+import { GLASS_INK, glassFont, paintGlass, paintRim } from "./glass";
 import { glowAsScreens, ORDER, OVER_ALL } from "./overlay";
 
 const PIXELS = { width: 640, height: 512 } as const;
@@ -14,14 +14,9 @@ const WIDTH_METERS = 0.17;
 const ROW_PIXELS = 62;
 const PADDING = 34;
 const RADIUS = 48;
-const FONTS = {
-  name: '400 34px "B612", sans-serif',
-  value: '400 34px "B612", sans-serif',
-} as const;
-const COLORS = {
-  name: "#9dffb0",
-  value: "#ffffff",
-} as const;
+/** Between two rows, thinner than the edge. */
+const LINE = { height: 2, color: "rgba(255, 255, 255, 0.12)" } as const;
+const FONTS = { name: glassFont(33, 590), value: glassFont(33) } as const;
 
 /** What a hand's buttons do now, on a card beside it. */
 export class HintCard extends Mesh<PlaneGeometry, MeshBasicMaterial> {
@@ -84,14 +79,23 @@ export class HintCard extends Mesh<PlaneGeometry, MeshBasicMaterial> {
     for (const [index, { name, value }] of rows.entries()) {
       const y = top + PADDING + (index + 0.5) * pitch;
 
+      if (index > 0) {
+        context.fillStyle = LINE.color;
+        context.fillRect(
+          PADDING,
+          y - pitch / 2,
+          width - PADDING * 2,
+          LINE.height,
+        );
+      }
       context.textAlign = "left";
       context.font = FONTS.name;
-      context.fillStyle = COLORS.name;
-      context.fillText(value, PADDING, y, width * 0.4);
+      context.fillStyle = GLASS_INK.bright;
+      context.fillText(name, PADDING, y, width * 0.54);
       context.textAlign = "right";
       context.font = FONTS.value;
-      context.fillStyle = COLORS.value;
-      context.fillText(name, width - PADDING, y, width * 0.5);
+      context.fillStyle = GLASS_INK.dim;
+      context.fillText(value, width - PADDING, y, width * 0.34);
     }
     this._texture.needsUpdate = true;
   }

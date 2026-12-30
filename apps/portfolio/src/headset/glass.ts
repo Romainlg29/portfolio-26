@@ -1,10 +1,12 @@
+import { type ShapeName, SHAPES } from "@/shell/shapes";
+
 /** Where something is on a canvas, in its own units. */
 export type GlassBox = { x: number; y: number; width: number; height: number };
 
 /** Only dimmed: nothing is blurred behind it, and nothing shines on it. */
 const LOOKS = {
   /** A window, or a few words by themselves */
-  panel: "rgba(12, 14, 16, 0.72)",
+  panel: "rgba(12, 14, 16, 0.82)",
   /** What can be pressed on one */
   key: "rgba(255, 255, 255, 0.1)",
   lit: "rgba(255, 255, 255, 0.32)",
@@ -14,7 +16,20 @@ const LOOKS = {
 
 export type GlassLook = keyof typeof LOOKS;
 
-export const GLASS_INK = { bright: "#ffffff", dark: "#050607" } as const;
+export const GLASS_INK = {
+  bright: "#ffffff",
+  dim: "rgba(235, 240, 245, 0.62)",
+  dark: "#050607",
+} as const;
+
+/** The typeface of the page's own glass (`--glass-words`). */
+const WORDS = 'system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif';
+
+export const glassFont = (size: number, weight = 510): string =>
+  `${weight} ${size}px ${WORDS}`;
+
+/** What icons are drawn on, along each side. */
+const SHAPE_SIDE = 256;
 
 const RIM = "rgba(255, 255, 255, 0.18)";
 
@@ -60,6 +75,31 @@ export const paintGlass = (
   trace(context, box, radius);
   context.fillStyle = LOOKS[look];
   context.fill();
+};
+
+const outlines = new Map<ShapeName, Path2D>();
+
+const outlineOf = (shape: ShapeName): Path2D => {
+  const known = outlines.get(shape) ?? new Path2D(SHAPES[shape]);
+
+  outlines.set(shape, known);
+
+  return known;
+};
+
+/** Paints an icon round a point, in the ink that is chosen. */
+export const paintShape = (
+  context: CanvasRenderingContext2D,
+  shape: ShapeName,
+  { x, y, size }: { x: number; y: number; size: number },
+): void => {
+  const scale = size / SHAPE_SIDE;
+
+  context.save();
+  context.translate(x - size / 2, y - size / 2);
+  context.scale(scale, scale);
+  context.fill(outlineOf(shape));
+  context.restore();
 };
 
 /** Leaves only a rounded window of what is painted, and lets a little through. */

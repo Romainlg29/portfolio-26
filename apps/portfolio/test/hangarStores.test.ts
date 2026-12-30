@@ -34,6 +34,7 @@ const rayTo = (from: Vector3, to: Vector3) =>
   new Raycaster(from, to.clone().sub(from).normalize());
 
 beforeEach(() => {
+  vi.stubGlobal("Path2D", vi.fn());
   vi.stubGlobal("document", {
     createElement: () => ({ getContext: () => pen }),
   });

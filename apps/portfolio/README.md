@@ -435,7 +435,7 @@ taken on and off again is `WornSession`, for the hangar and the fight alike: eac
   (`cockpitInReach`), so that whatever answers a mouse answers a hand. What is new
   in the scene needs nothing for it.
 - What HTML shows over the picture is not seen there. The name of what is aimed at
-  is a `Plate` by the hand, and the ways out are plates in the room (`WayPlates`).
+  is a `Plate` by the hand, and the ways out are bars of glass in the room (`WayBars`).
 - The floor's reflection, the lamps' light and what hides the flames are pictures
   for one eye. They are drawn once for both, from between them (`PictureEye`), and
   each eye finds its place in them by the point it looks at (`pictureLens`), not by
@@ -657,6 +657,14 @@ The page of a replay (`dogfight/menu/film`) is what every page looks like. What 
 - **White, grey and glass.** A colour says something: a team, a threat, the part that is cut.
 - **It leaves**, if it can: while a film plays the controls fade, and a tap brings them back.
 
+A headset has the same, painted on canvases that hang in the air (`src/headset`). All of them
+are a `GlassBoard`: panes of dimmed glass with parts that a hand presses, painted only when
+they say something else. `GlassBar` is a row of keys, `glassKeys` how a key, a stepper and a
+row are laid out, and `GlassList` what is chosen from, with its tick, over the key that opened
+it. An icon has no word on it: the hand that points at it says its name (`HandSigns`). The page
+and the headset draw the same icons (`shell/shapes.ts`). Sizes are in millimetres a metre away,
+and a key is 52. The menu on the wide screen is one of the jet's own screens, and stays so.
+
 ## The text version
 
 Vite alone writes one `index.html` with an empty body. `vite/prerender.ts` runs
@@ -728,7 +736,8 @@ README has the protocol.
   `HeadUpDisplay` hands the angle to `HeadLook.aimDownRadians`, and `Combat` asks the
   server for that way instead of the head's.
 - `hud/arrange` is what it is laid out with: `Arranger` for a pointer or a ray, `arrangeKeys`
-  for the keys on the page (`ArrangeBar`) and in a headset (`ArrangeDesk`). The menu is
+  for the keys on the page (`ArrangeBar`) and in a headset (`ArrangeDesk`, which has them
+  as icons and steppers by `arrangeTools`). The menu is
   shut meanwhile, and `paintArranging` writes something in every place. What is chosen has
   corners to size it by, and what is dragged snaps to the middle, the edges and the other
   items (`snapBox`). A headset, a
@@ -745,7 +754,7 @@ README has the protocol.
   (`Moment.isArranging`). Only what a pointer or a hand is on has an outline
   (`Arranger.pointed`), and what is chosen has its corners.
 - Glass in the cockpit is only dimmed, with no blur and no shine: `headset/glass.ts` paints it
-  for the plates, the `KeyBar` and the loose pages, and `dogfight.css` sets it for the page.
+  for all that hangs in the air and the loose pages, and `dogfight.css` sets it for the page.
 - Behind a menu the cockpit is dark by the picture's exposure. What a hand points with, and
   every `Plate`, has to go through `glowAsScreens`, or it is as dark as the rest.
 - The helmet has four views (`useHelmet`), put on anew for each fight: its marks
@@ -1375,7 +1384,8 @@ another button, in the hangar too.
 - What the page shows from outside the jet, a headset shows on a large screen in the dark
   (`Cinema`): replays, past flights and fights that are only watched. A camera that flies
   about would make the wearer sick. `useVr` holds it, `World` films by its camera in place of
-  the eyes', and `CinemaDesk` has the keys that the page has under its picture. The right
+  the eyes', and `CinemaDesk` has the keys that the page has under its picture: the flight's knob is
+  dragged on a `FilmBar`, and the camera and whom to follow are lists over it. The right
   thumb turns the camera, the left one goes on, back, nearer and farther; A or X waits, and B
   or Y shuts it. Clips are still cut and shared on the page alone.
 - A headset draws by WebGL (`drawsByWebGL`) and in the low tier: its browser has
