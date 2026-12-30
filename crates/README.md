@@ -262,7 +262,8 @@ all of it. The network is far better than the scripts of the easier levels, so i
 for them (`Reflexes::of` in `bot/neural.rs`): a rookie makes up its mind once a second, pulls
 less hard, waits long between launches and drops no decoys, a veteran somewhat less of each.
 That way each wins about half of its duels against the script of its level. Once
-its missiles are gone, whatever its level, its nose goes for a gun shot as the scripted bots' do. Lessons keep the
+its missiles are gone, whatever its level, its nose goes for a gun shot as the scripted bots' do. In a fight of three sides or more, or of teams of four, an ace draws its
+choices less sharply, so that the many who shoot at it foresee it less. Lessons keep the
 scripts for their opponents, but for the last one.
 
 ## Among many

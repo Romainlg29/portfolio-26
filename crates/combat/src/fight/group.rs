@@ -141,6 +141,15 @@ impl Fight {
         self.is_group
     }
 
+    /// Whether so many are at it that one is shot at from more than one way: three sides
+    /// or more, or teams of four.
+    pub fn is_melee(&self) -> bool {
+        let of_team = |lead: Side| self.sides().filter(|side| self.team_of(*side) == lead).count();
+        let teams: Vec<Side> = self.sides().filter(|side| self.team_of(*side) == *side).collect();
+
+        self.is_group && (teams.len() >= 3 || teams.into_iter().map(of_team).any(|jets| jets >= 4))
+    }
+
     pub fn sides(&self) -> impl Iterator<Item = Side> + use<> {
         Side::ALL.into_iter().take(self.combatants.len())
     }
@@ -351,6 +360,15 @@ mod tests {
         let entrants = teams.iter().map(|team| Entrant { loadout: Loadout::default(), team: *team });
 
         Fight::among(Battle::Dogfight, entrants.collect(), 3).unwrap()
+    }
+
+    #[test]
+    fn a_melee_is_three_sides_or_teams_of_four() {
+        assert!(!among(&[0, 1]).is_melee());
+        assert!(!among(&[0, 0, 1, 1]).is_melee());
+        assert!(!among(&[0, 0, 0, 1, 1, 1]).is_melee());
+        assert!(among(&[0, 1, 2]).is_melee());
+        assert!(among(&[0, 0, 0, 0, 1, 1, 1, 1]).is_melee());
     }
 
     fn begin(mut fight: Fight) -> Fight {
