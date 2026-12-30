@@ -1,0 +1,622 @@
+diff --git a/crates/combat/src/bot/network.rs b/crates/combat/src/bot/network.rs
+index 68642ddc..983345c3 100644
+--- a/crates/combat/src/bot/network.rs
++++ b/crates/combat/src/bot/network.rs
+@@ -200,9 +200,15 @@ impl Network {
+     /// The last layer's numbers, as they are. `remembered` is what the memory holds, and
+     /// is empty before the first choice.
+     pub fn forward(&self, input: &[f32], remembered: &mut Vec<f32>) -> Vec<f32> {
++        self.forward_beside(input, &[], remembered)
++    }
++
++    /// The same for a network that is told more than a pilot is: `beside` goes in last.
++    pub fn forward_beside(&self, input: &[f32], beside: &[f32], remembered: &mut Vec<f32>) -> Vec<f32> {
+         let (own, contacts) = input.split_at(OWN);
+         let mut value = own.to_vec();
+         value.extend(self.pooled(contacts));
++        value.extend_from_slice(beside);
+         let mut next = Vec::new();
+ 
+         for (place, layer) in self.layers.iter().enumerate() {
+diff --git a/tools/trainer/src/learn.rs b/tools/trainer/src/learn.rs
+index b45be6d6..b08e295f 100644
+--- a/tools/trainer/src/learn.rs
++++ b/tools/trainer/src/learn.rs
+@@ -2,7 +2,7 @@
+ //! expected likelier, a little at a time, and again.
+ use crate::curves::{self, Curves};
+ use crate::eval;
+-use crate::play::{Learner, Moment, Room, SEQUENCE, Setup, Tally};
++use crate::play::{BESIDE, Learner, Moment, Room, SEQUENCE, Setup, Tally, knob};
+ use burn::grad_clipping::GradientClippingConfig;
+ use burn::module::{Module, Param};
+ use burn::nn::Linear;
+@@ -16,7 +16,7 @@ use combat::bot::{
+ use combat::random::Random;
+ use std::fs;
+ use std::path::PathBuf;
+-use std::sync::Arc;
++use std::sync::{Arc, LazyLock};
+ use std::time::Instant;
+ 
+ const WIDTHS: [usize; 2] = [160, 160];
+@@ -26,14 +26,20 @@ const ROOMS: usize = 512;
+ /// Choices that each room is flown for before the network learns from them.
+ const CHOICES_A_ROUND: usize = 128;
+ /// Runs of choices, of `SEQUENCE` each.
+-const BATCH: usize = 4096 / SEQUENCE;
+-const PASSES: usize = 2;
++static BATCH: LazyLock<usize> = LazyLock::new(|| 4096 / *SEQUENCE);
++/// How much more those are met that still win, or 0 for all alike
++static HARDER: LazyLock<f32> = LazyLock::new(|| knob("HARDER", 0.0));
++static PASSES: LazyLock<usize> = LazyLock::new(|| knob("PASSES", 2.0) as usize);
+ pub const RATE: f64 = 7e-4;
+ const CLIP: f32 = 0.2;
+ const CRITIC_WEIGHT: f32 = 0.5;
+ /// How much trying other ways is worth beside winning. At 0.002, which did for eight heads,
+ /// ten of them drifted towards chance and the pilot got worse.
+ pub const CURIOSITY: f32 = 0.0005;
++/// Rounds at the start in which only the critic learns
++static WARM: LazyLock<f32> = LazyLock::new(|| knob("WARM", 0.0));
++/// How many times the actor's rate the critic learns at
++static CRITIC_RATE: LazyLock<f32> = LazyLock::new(|| knob("CRITIC_RATE", 1.0));
+ const ROUNDS_BETWEEN_SNAPSHOTS: usize = 15;
+ const MOST_SNAPSHOTS: usize = 20;
+ const ROUNDS_BETWEEN_TESTS: usize = 50;
+@@ -164,7 +170,8 @@ impl Net {
+ 
+     /// What `Network::forward` does, for runs of choices one after another, all of the same
+     /// length. `remembered` is what each run began with.
+-    fn forward(&self, told: Tensor<2>, remembered: Tensor<2>) -> Tensor<2> {
++    /// `beside` is what it is told more than a pilot.
++    fn forward(&self, told: Tensor<2>, beside: Option<Tensor<2>>, remembered: Tensor<2>) -> Tensor<2> {
+         let [count, _] = told.dims();
+         let runs = remembered.dims()[0];
+         let own = told.clone().slice([0..count, 0..OWN]);
+@@ -175,7 +182,7 @@ impl Net {
+         let width = encoded.dims()[1];
+         let encoded = encoded * present.clone() + (present - 1.0);
+         let most = encoded.reshape([count, CONTACTS, width]).max_dim(1).reshape([count, width]);
+-        let mut value = Tensor::cat(vec![own, most], 1);
++        let mut value = Tensor::cat([Some(own), Some(most), beside].into_iter().flatten().collect(), 1);
+ 
+         for (place, layer) in self.layers.iter().enumerate() {
+             value = layer.forward(value);
+@@ -216,6 +223,15 @@ fn fresh_layers(mut inputs: usize, widths: &[usize], last_scale: f32, random: &m
+         .collect()
+ }
+ 
++/// One that judges, and is told more than a pilot.
++fn fresh_critic(random: &mut Random) -> Network {
++    let mut critic = fresh(1, 1.0, false, random);
++    let pooled = ENCODER_WIDTHS[ENCODER_WIDTHS.len() - 1];
++    critic.layers[0] = fresh_layers(OWN + pooled + BESIDE, &WIDTHS[..1], 1.0, random).remove(0);
++
++    critic
++}
++
+ /// Small numbers to start from, with a memory or without.
+ fn fresh(outputs: usize, last_scale: f32, has_memory: bool, random: &mut Random) -> Network {
+     let pooled = ENCODER_WIDTHS[ENCODER_WIDTHS.len() - 1];
+@@ -364,10 +380,13 @@ impl Training {
+     }
+ 
+     /// Learns from one batch.
+-    fn learn(&mut self, batch: &[&Vec<Moment>], rate: f64, curiosity: f32) -> Measures {
++    fn learn(&mut self, batch: &[&Vec<Moment>], rate: f64, has_warmed: bool, curiosity: f32) -> Measures {
+         let graded = grade(&self.actor, &self.critic, batch, curiosity, &self.device);
+-        self.actor = self.actor_optimiser.step(rate, self.actor.clone(), graded.actor);
+-        self.critic = self.critic_optimiser.step(rate, self.critic.clone(), graded.critic);
++        if has_warmed {
++            self.actor = self.actor_optimiser.step(rate, self.actor.clone(), graded.actor);
++        }
++
++        self.critic = self.critic_optimiser.step(rate * f64::from(*CRITIC_RATE), self.critic.clone(), graded.critic);
+ 
+         graded.measures
+     }
+@@ -417,14 +436,17 @@ impl Measures {
+ fn grade(actor: &Net, critic: &Net, batch: &[&Vec<Moment>], curiosity_worth: f32, device: &Device) -> Graded {
+     // Every run is made as long as the longest, and what fills it up counts for nothing
+     let runs = batch.len();
+-    let count = runs * SEQUENCE;
+-    let places = || batch.iter().flat_map(|run| (0..SEQUENCE).map(|step| run.get(step)));
++    let count = runs * *SEQUENCE;
++    let places = || batch.iter().flat_map(|run| (0..*SEQUENCE).map(|step| run.get(step)));
+     let real = places().flatten().count() as f32;
+     let told: Vec<f32> =
+         places().flat_map(|moment| moment.map_or([0.0; OBSERVATIONS], |moment| moment.told)).collect();
+     let told = Tensor::<2>::from_data(TensorData::new(told, [count, OBSERVATIONS]), device);
+     let remembered: Vec<f32> = batch.iter().flat_map(|run| run[0].remembered).collect();
+     let remembered = Tensor::<2>::from_data(TensorData::new(remembered, [runs, MEMORY]), device);
++    let beside: Vec<f32> =
++        places().flat_map(|moment| moment.map_or([0.0; BESIDE], Moment::beside)).collect();
++    let beside = Tensor::<2>::from_data(TensorData::new(beside, [count, BESIDE]), device);
+     let column = |value: fn(&Moment) -> f32, filler: f32| {
+         let values: Vec<f32> = places().map(|moment| moment.map_or(filler, value)).collect();
+ 
+@@ -437,7 +459,7 @@ fn grade(actor: &Net, critic: &Net, batch: &[&Vec<Moment>], curiosity_worth: f32
+     let target = column(|moment| moment.target, 0.0);
+     let mean = |values: Tensor<2>| (values * weight.clone()).sum() / real;
+ 
+-    let logits = actor.forward(told.clone(), remembered.clone());
++    let logits = actor.forward(told.clone(), None, remembered.clone());
+     let mut likelihood = zeros();
+     let mut curiosity = zeros();
+     let mut at = 0;
+@@ -470,7 +492,7 @@ fn grade(actor: &Net, critic: &Net, batch: &[&Vec<Moment>], curiosity_worth: f32
+     let loss = gain.neg() - curiosity * curiosity_worth;
+     let actor_grads = GradientsParams::from_grads(loss.backward(), actor);
+ 
+-    let off = critic.forward(told, remembered) - target;
++    let off = critic.forward(told, Some(beside), remembered) - target;
+     let error = mean(off.powi_scalar(2));
+     let value_loss: f32 = error.clone().into_scalar();
+     let loss = error * CRITIC_WEIGHT;
+@@ -511,7 +533,7 @@ fn critic_bytes(critic: &Network) -> Vec<u8> {
+ 
+ fn read_critic(path: &PathBuf) -> Result<Network, String> {
+     let bytes = fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
+-    let mut critic = fresh(1, 1.0, false, &mut Random::new(0));
++    let mut critic = fresh_critic(&mut Random::new(0));
+     let mut numbers = bytes.as_chunks().0.iter().map(|bytes| f32::from_le_bytes(*bytes));
+ 
+     if bytes.len() != critic_bytes(&critic).len() {
+@@ -536,7 +558,7 @@ fn test(
+     rivals: &[(String, Arc<Network>)],
+     against: Option<&Arc<Network>>,
+     threads: usize,
+-) -> ([f64; 9], f32) {
++) -> ([f64; 9], f32, Vec<(String, f32)>) {
+     let mut shares = [f64::NAN; 9];
+     let mut hard = Vec::new();
+ 
+@@ -570,6 +592,22 @@ fn test(
+         .map(|(_, _, score)| score.share())
+         .collect();
+ 
++    let told: Vec<(String, f32)> = ladder
++        .iter()
++        .filter(|(_, tested, _)| *tested != Battle::Bvr)
++        .map(|(name, _, score)| (name.clone(), score.share()))
++        .collect();
++
++    for (name, _, score) in ladder.iter().filter(|(_, tested, _)| *tested != Battle::Bvr) {
++        println!(
++            "    {name}: {} won, {} lost, {} drawn ({})",
++            score.wins,
++            score.losses,
++            score.draws,
++            score.losses_told()
++        );
++    }
++
+     if !climbed.is_empty() {
+         let mean = climbed.iter().sum::<f32>() / climbed.len() as f32;
+         println!("  against the models from before: {:.0} %", mean * 100.0);
+@@ -587,10 +625,10 @@ fn test(
+         let share = hunted.iter().sum::<f32>() / hunted.len() as f32;
+         println!("  against the one that it hunts: {:.0} %", share * 100.0);
+ 
+-        return (shares, share);
++        return (shares, share, told);
+     }
+ 
+-    (shares, hard.iter().sum::<f32>() / hard.len() as f32)
++    (shares, hard.iter().sum::<f32>() / hard.len() as f32, told)
+ }
+ 
+ /// How much of the returns the critic had foreseen.
+@@ -631,11 +669,6 @@ pub fn named(folder: &PathBuf) -> Result<Vec<(String, Arc<Network>)>, String> {
+     files.iter().map(|file| Ok((name(file), Arc::new(crate::read(file)?)))).collect()
+ }
+ 
+-/// All models in a folder, in the order of their names.
+-fn league(folder: &PathBuf) -> Result<Vec<Arc<Network>>, String> {
+-    Ok(named(folder)?.into_iter().map(|(_, network)| network).collect())
+-}
+-
+ pub fn train(settings: &Settings) -> Result<(), String> {
+     let mut random = Random::new(1);
+     let [actor_file, critic_file, best_file] =
+@@ -645,10 +678,10 @@ pub fn train(settings: &Settings) -> Result<(), String> {
+     } else if let Some(from) = &settings.from {
+         (
+             woken(widened(&crate::read(from)?, &mut random), settings.held_back),
+-            fresh(1, 1.0, false, &mut random),
++            fresh_critic(&mut random),
+         )
+     } else {
+-        (fresh_actor(&mut random), fresh(1, 1.0, false, &mut random))
++        (fresh_actor(&mut random), fresh_critic(&mut random))
+     };
+     let mut best: f32 = if settings.is_resumed {
+         fs::read_to_string(&best_file).ok().and_then(|text| text.trim().parse().ok()).unwrap_or(0.0)
+@@ -658,10 +691,13 @@ pub fn train(settings: &Settings) -> Result<(), String> {
+     let start = settings.from.is_some().then(|| Arc::new(actor.clone()));
+     let mut training = Training::new(actor, critic, settings.is_on_gpu)?;
+     let against = settings.against.as_ref().map(|path| crate::read(path).map(Arc::new)).transpose()?;
++    let kept = settings.league.as_ref().map(named).transpose()?.unwrap_or_default();
++    let names: Vec<String> = kept.iter().map(|(name, _)| name.clone()).collect();
+     let mut setup = Setup {
+         battle: settings.battle,
+         earlier: Vec::new(),
+-        league: settings.league.as_ref().map(league).transpose()?.unwrap_or_default(),
++        league: kept.iter().map(|(_, network)| network.clone()).collect(),
++        weights: Vec::new(),
+         against,
+     };
+     let rivals = settings.rivals.as_ref().map(named).transpose()?.unwrap_or_default();
+@@ -725,16 +761,16 @@ pub fn train(settings: &Settings) -> Result<(), String> {
+         let rate = settings.rate * (0.2 + 0.8 * left);
+         let mut order: Vec<&Vec<Moment>> = runs.iter().collect();
+         let mut measures = Measures::default();
+-        let size = BATCH.min(order.len());
+-        let part = 1.0 / (PASSES * (order.len() / size)) as f32;
++        let size = (*BATCH).min(order.len());
++        let part = 1.0 / (*PASSES * (order.len() / size)) as f32;
+ 
+-        for _ in 0..PASSES {
++        for _ in 0..*PASSES {
+             for place in (1..order.len()).rev() {
+                 order.swap(place, (random.share() * (place + 1) as f32) as usize % (place + 1));
+             }
+ 
+             for batch in order.chunks_exact(size) {
+-                measures.add(training.learn(batch, rate, settings.curiosity), part);
++                measures.add(training.learn(batch, rate, round as f32 > *WARM, settings.curiosity), part);
+             }
+         }
+ 
+@@ -749,11 +785,22 @@ pub fn train(settings: &Settings) -> Result<(), String> {
+         }
+ 
+         let is_tested = round == 1 || round % ROUNDS_BETWEEN_TESTS == 0 || decisions >= goal;
+-        let (shares, share) = if is_tested {
++        let (shares, share, told) = if is_tested {
+             test(&training.flown.actor, settings.battle, &rivals, setup.against.as_ref(), settings.threads)
+         } else {
+-            ([f64::NAN; 9], 0.0)
++            ([f64::NAN; 9], 0.0, Vec::new())
+         };
++
++        // The more one still wins, the more it is met. Those that are not tested against
++        // count as an even match.
++        if is_tested && *HARDER > 0.0 {
++            setup.weights = names
++                .iter()
++                .map(|name| told.iter().find(|(tested, _)| tested == name).map_or(0.5, |(_, share)| *share))
++                .map(|share| 0.05 + (1.0 - share).powf(*HARDER))
++                .collect();
++        }
++
+         let fought = f64::from(tally.wins + tally.losses + tally.draws);
+         let seconds = seconds_before + started.elapsed().as_secs_f64();
+         let mut row: curves::Row = [f64::NAN; curves::COLUMNS.len()];
+@@ -901,7 +948,7 @@ mod tests {
+         let data = TensorData::new(told.clone(), [count, OBSERVATIONS]);
+         let remembered = TensorData::new(began.clone(), [2, MEMORY]);
+         let learned = Net::from_network(&network, &device)
+-            .forward(Tensor::from_data(data, &device), Tensor::from_data(remembered, &device));
++            .forward(Tensor::from_data(data, &device), None, Tensor::from_data(remembered, &device));
+         let learned: Vec<f32> = learned.into_data().try_into_vec().unwrap();
+         let flown: Vec<f32> = told
+             .chunks(3 * OBSERVATIONS)
+@@ -921,4 +968,27 @@ mod tests {
+             "{learned:?} {flown:?}"
+         );
+     }
++
++    #[test]
++    fn a_critic_judges_the_same_on_either_side() {
++        let device = Device::flex();
++        let mut random = Random::new(5);
++        let critic = fresh_critic(&mut random);
++        let mut told: Vec<f32> = (0..OBSERVATIONS).map(|_| random.either_way()).collect();
++        // Whether there is a contact is always one or nothing
++        told[OWN..].chunks_mut(FEATURES).enumerate().for_each(|(place, one)| one[0] = (place % 2) as f32);
++        let beside: Vec<f32> = (0..BESIDE).map(|_| random.either_way()).collect();
++        let expected = critic.forward_beside(&told, &beside, &mut Vec::new())[0];
++        let judged: Vec<f32> = Net::from_network(&critic, &device)
++            .forward(
++                Tensor::from_data(TensorData::new(told, [1, OBSERVATIONS]), &device),
++                Some(Tensor::from_data(TensorData::new(beside, [1, BESIDE]), &device)),
++                Tensor::from_data(TensorData::new(vec![0.0; MEMORY], [1, MEMORY]), &device),
++            )
++            .into_data()
++            .try_into_vec()
++            .unwrap();
++
++        assert!((judged[0] - expected).abs() < 1e-4, "{} {expected}", judged[0]);
++    }
+ }
+diff --git a/tools/trainer/src/play.rs b/tools/trainer/src/play.rs
+index 322fea7b..14ddea43 100644
+--- a/tools/trainer/src/play.rs
++++ b/tools/trainer/src/play.rs
+@@ -11,11 +11,22 @@ use combat::sky::Sky;
+ use combat::view::View;
+ use glam::Vec3;
+ use std::f32::consts::{PI, TAU};
+-use std::sync::Arc;
++use std::sync::{Arc, LazyLock};
+ 
+ /// How much a choice counts for the one before it.
+-pub const DISCOUNT: f32 = 0.997;
+-const TRACE: f32 = 0.95;
++pub static DISCOUNT: LazyLock<f32> = LazyLock::new(|| knob("DISCOUNT", 0.997));
++static TRACE: LazyLock<f32> = LazyLock::new(|| knob("TRACE", 0.95));
++/// Of the fights, how many are one against one, whatever else would come
++static DUELS: LazyLock<f32> = LazyLock::new(|| knob("DUELS", 0.0));
++/// How often a team is flown by a script, and by one that does not learn
++static SCRIPTS: LazyLock<f32> = LazyLock::new(|| knob("SCRIPTS", 0.3));
++static FROZEN: LazyLock<f32> = LazyLock::new(|| knob("FROZEN", 0.25));
++static LEAGUE: LazyLock<f32> = LazyLock::new(|| knob("LEAGUE", 0.4));
++
++/// A number of an experiment, from the environment.
++pub fn knob(name: &str, usual: f32) -> f32 {
++    std::env::var(name).ok().and_then(|text| text.parse().ok()).unwrap_or(usual)
++}
+ /// Of one fight, what the hull of one jet is worth, beside 1 for who wins.
+ const HULL_WORTH: f32 = 0.5;
+ /// Beside its own hull, what those of its team are worth to it.
+@@ -38,7 +49,7 @@ const WAITING_COST: f32 = 0.001;
+ const PLACE_WORTH: f32 = 0.2;
+ const PLACE_METERS: f32 = 6_000.0;
+ /// How many choices in a row the memory is learned over.
+-pub const SEQUENCE: usize = 32;
++pub static SEQUENCE: LazyLock<usize> = LazyLock::new(|| knob("SEQUENCE", 32.0) as usize);
+ /// What the rewards of a learner are made of, in the order of `Tally::parts`.
+ pub const PARTS: usize = 7;
+ const HULL: usize = 0;
+@@ -66,6 +77,8 @@ pub struct Moment {
+     pub told: [f32; OBSERVATIONS],
+     /// What the memory held before it was told that
+     pub remembered: [f32; MEMORY],
++    /// What is so, whether the pilot knows it or not, for the critic alone
++    pub whole: [f32; WHOLE],
+     pub choice: Choice,
+     /// How likely the network that chose it held it, as a logarithm
+     pub likelihood: f32,
+@@ -79,6 +92,100 @@ pub struct Moment {
+     pub target: f32,
+ }
+ 
++/// What the critic is told beside what the pilot sees: how the nearest others really stand,
++/// the missiles that come, and how the fight stands. It only judges while training, so it
++/// may know what no pilot does.
++const FOES: usize = 3;
++const FOE: usize = 13;
++const THREATS: usize = 2;
++const THREAT: usize = 6;
++pub const WHOLE: usize = FOES * FOE + THREATS * THREAT + 7;
++
++fn whole(fight: &Fight, views: &[View], standings: &[Standing], place: usize) -> [f32; WHOLE] {
++    let own = &views[place];
++    let side = standings[place].side;
++    let motion = &own.you.motion;
++    let turn = |way: Vec3| (motion.attitude.inverse() * way).to_array();
++    let nose = motion.attitude * Vec3::NEG_Z;
++    let others = |is_friend: bool| {
++        (0..views.len()).filter(move |other| {
++            *other != place
++                && standings[*other].fallen.is_none()
++                && fight.is_friend(side, standings[*other].side) == is_friend
++        })
++    };
++    let away = |other: usize| views[other].you.motion.position - motion.position;
++    let mut foes: Vec<usize> = others(false).collect();
++    foes.sort_by(|one, two| away(*one).length().total_cmp(&away(*two).length()));
++    let mut numbers = Vec::with_capacity(WHOLE);
++
++    for foe in foes.iter().take(FOES) {
++        let seen = &views[*foe].you;
++        let meters = away(*foe).length();
++        let direction = away(*foe).normalize_or(Vec3::NEG_Z);
++        numbers.push(1.0);
++        numbers.extend(turn(direction));
++        numbers.push(meters / 10_000.0);
++        numbers.push(1.0 / (1.0 + meters / 2_000.0));
++        numbers.extend(turn((seen.motion.velocity - motion.velocity) / 300.0));
++        numbers.push(-(seen.motion.attitude * Vec3::NEG_Z).dot(direction));
++        numbers.push(nose.dot(direction));
++        numbers.push(seen.health / 100.0);
++        numbers.push(seen.stores.len() as f32 / 8.0);
++    }
++
++    numbers.resize(FOES * FOE, 0.0);
++    // Each knows its own missiles, and at whom they were launched
++    let mut threats: Vec<(f32, Vec3, Vec3)> = foes
++        .iter()
++        .flat_map(|foe| &views[*foe].missiles)
++        .filter(|missile| missile.is_yours)
++        .map(|missile| {
++            let away = missile.position - motion.position;
++            (away.length(), away.normalize_or(Vec3::NEG_Z), missile.velocity - motion.velocity)
++        })
++        .collect();
++    threats.sort_by(|one, two| one.0.total_cmp(&two.0));
++
++    for (meters, direction, velocity) in threats.iter().take(THREATS) {
++        numbers.push(1.0);
++        numbers.extend(turn(*direction));
++        numbers.push(1.0 / (1.0 + meters / 1_000.0));
++        numbers.push(-velocity.dot(*direction) / 600.0);
++    }
++
++    numbers.resize(FOES * FOE + THREATS * THREAT, 0.0);
++    let mine = own.missiles.iter().filter(|missile| missile.is_yours);
++    numbers.extend([
++        own.you.health / 100.0,
++        own.seconds / 300.0,
++        others(true).count() as f32 / 4.0,
++        foes.len() as f32 / 4.0,
++        threats.len() as f32 / 4.0,
++        mine.count() as f32 / 4.0,
++        own.you.stores.len() as f32 / 8.0,
++    ]);
++
++    let mut told = [0.0; WHOLE];
++    told.iter_mut().zip(numbers).for_each(|(to, from)| *to = from.clamp(-5.0, 5.0));
++    told
++}
++
++/// All that the critic is told beside what the pilot sees: that, and what the pilot remembers.
++pub const BESIDE: usize = WHOLE + MEMORY;
++
++impl Moment {
++    pub fn beside(&self) -> [f32; BESIDE] {
++        beside(&self.whole, &self.remembered)
++    }
++}
++
++fn beside(whole: &[f32; WHOLE], remembered: &[f32; MEMORY]) -> [f32; BESIDE] {
++    let mut all = [0.0; BESIDE];
++    all.iter_mut().zip(whole.iter().chain(remembered)).for_each(|(to, from)| *to = *from);
++    all
++}
++
+ /// What both sides of a network are made of, as it flies.
+ pub struct Learner {
+     pub actor: Arc<Network>,
+@@ -94,6 +201,8 @@ pub struct Setup {
+     pub earlier: Vec<Arc<Network>>,
+     /// Pilots that stay: they are flown against now and then as the earlier ones are
+     pub league: Vec<Arc<Network>>,
++    /// How often each of those is chosen beside the others, all alike if there is none
++    pub weights: Vec<f32>,
+     /// All opponents are this one, to learn what beats it
+     pub against: Option<Arc<Network>>,
+ }
+@@ -101,10 +210,25 @@ pub struct Setup {
+ impl Setup {
+     /// One to fly against that does not learn any more, if there is any.
+     fn frozen(&self, random: &mut Random) -> Option<Arc<Network>> {
+-        let is_from_league = !self.league.is_empty() && (self.earlier.is_empty() || random.happens(0.4));
++        let is_from_league = !self.league.is_empty() && (self.earlier.is_empty() || random.happens(*LEAGUE));
+         let pool = if is_from_league { &self.league } else { &self.earlier };
+ 
+-        let chosen = (!pool.is_empty()).then(|| &pool[index(random, pool.len())])?;
++        if pool.is_empty() {
++            return None;
++        }
++
++        let place = if is_from_league && self.weights.len() == pool.len() {
++            let mut left = random.share() * self.weights.iter().sum::<f32>();
++            let found = self.weights.iter().position(|weight| {
++                left -= weight;
++                left < 0.0
++            });
++
++            found.unwrap_or(pool.len() - 1)
++        } else {
++            index(random, pool.len())
++        };
++        let chosen = &pool[place];
+ 
+         Some(if random.happens(MUTANTS) { Arc::new(mutated(chosen, random)) } else { chosen.clone() })
+     }
+@@ -213,6 +337,10 @@ pub struct Room {
+ 
+ /// How many are in each team of a fight, the first of which is the one that learns.
+ fn teams(random: &mut Random) -> Vec<usize> {
++    if random.happens(*DUELS) {
++        return vec![1, 1];
++    }
++
+     let sizes: [(f32, &[usize]); 13] = [
+         (0.30, &[1, 1]),
+         (0.11, &[2, 2]),
+@@ -391,8 +519,8 @@ impl Room {
+                 match () {
+                     () if team == 0 => 0,
+                     () if setup.against.is_some() => 2,
+-                    () if share < 0.3 => 1,
+-                    () if share < 0.55 => 2,
++                    () if share < *SCRIPTS => 1,
++                    () if share < *SCRIPTS + *FROZEN => 2,
+                     () => 0,
+                 }
+             })
+@@ -555,7 +683,7 @@ impl Room {
+                 .filter(|target| standings[*target].fallen.is_none())
+                 .map_or(0.0, |target| place_of(&views[place], &views[target]) * PLACE_WORTH);
+             // Only what changes is paid, so that staying in a place earns nothing
+-            parts[PLACE] = if outcome.is_some() { 0.0 } else { DISCOUNT * now } - seat.place;
++            parts[PLACE] = if outcome.is_some() { 0.0 } else { *DISCOUNT * now } - seat.place;
+             seat.place = now;
+ 
+             let decoys = left(&views[place]);
+@@ -632,7 +760,14 @@ impl Room {
+                 made += due.len();
+             }
+ 
++            let views: Vec<View> = if due.is_empty() {
++                Vec::new()
++            } else {
++                self.seats.iter().map(|seat| self.fight.view(seat.side)).collect()
++            };
++
+             for (place, told) in due {
++                let whole = whole(&self.fight, &views, &self.standings, place);
+                 let seat = &mut self.seats[place];
+                 let mut remembered = [0.0; MEMORY];
+                 remembered.iter_mut().zip(&seat.memory).for_each(|(to, from)| *to = *from);
+@@ -644,9 +779,10 @@ impl Room {
+                     moments.push(Moment {
+                         told,
+                         remembered,
++                        whole,
+                         choice,
+                         likelihood: likelihood(&logits, choice),
+-                        expected: learner.critic.forward(&told, &mut Vec::new())[0],
++                        expected: learner.critic.forward_beside(&told, &beside(&whole, &remembered), &mut Vec::new())[0],
+                         reward: 0.0,
+                         is_last: false,
+                         advantage: 0.0,
+@@ -725,7 +861,7 @@ impl Room {
+ 
+ /// Into the runs of choices that the memory is learned over.
+ fn cut(moments: Vec<Moment>, learned: &mut Vec<Vec<Moment>>) {
+-    learned.extend(moments.chunks(SEQUENCE).map(<[Moment]>::to_vec));
++    learned.extend(moments.chunks(*SEQUENCE).map(<[Moment]>::to_vec));
+ }
+ 
+ /// How much better each choice went than was expected, by all that came after it. `next`
+@@ -735,8 +871,8 @@ fn weighed(mut moments: Vec<Moment>, mut next: f32) -> Vec<Moment> {
+ 
+     for moment in moments.iter_mut().rev() {
+         let goes_on = if moment.is_last { 0.0 } else { 1.0 };
+-        let surprise = moment.reward + DISCOUNT * next * goes_on - moment.expected;
+-        advantage = surprise + DISCOUNT * TRACE * advantage * goes_on;
++        let surprise = moment.reward + *DISCOUNT * next * goes_on - moment.expected;
++        advantage = surprise + *DISCOUNT * *TRACE * advantage * goes_on;
+         next = moment.expected;
+         moment.advantage = advantage;
+         moment.target = advantage + moment.expected;
+@@ -753,6 +889,7 @@ mod tests {
+         Moment {
+             told: [0.0; OBSERVATIONS],
+             remembered: [0.0; MEMORY],
++            whole: [0.0; WHOLE],
+             choice: Choice::default(),
+             likelihood: 0.0,
+             expected: 0.0,
+@@ -784,7 +921,7 @@ mod tests {
+         let expecting = |expected| Moment { expected, ..moment(0.0, false) };
+         let weighed = weighed(vec![expecting(0.5)], 0.5);
+ 
+-        assert!((weighed[0].advantage - (DISCOUNT - 1.0) * 0.5).abs() < 1e-6);
++        assert!((weighed[0].advantage - (*DISCOUNT - 1.0) * 0.5).abs() < 1e-6);
+     }
+ 
+     #[test]
+@@ -792,7 +929,7 @@ mod tests {
+         let weighed = weighed(vec![moment(0.0, false), moment(1.0, true), moment(0.0, true)], 0.0);
+ 
+         assert_eq!(weighed[1].advantage, 1.0);
+-        assert!((weighed[0].advantage - DISCOUNT * TRACE).abs() < 1e-6);
++        assert!((weighed[0].advantage - *DISCOUNT * *TRACE).abs() < 1e-6);
+         assert_eq!(weighed[2].advantage, 0.0);
+     }
+ }
