@@ -15,6 +15,7 @@ import { JetDamage } from "./JetDamage";
 import { JetGun } from "./JetGun";
 import { loadJetShape } from "./jetShape";
 import { Particles } from "./Particles";
+import { Shards } from "./Shards";
 import { Strikes } from "./Strikes";
 import { TyreSmoke } from "./TyreSmoke";
 import { canHaveExtra, hasExtra } from "./useExtras";
@@ -30,6 +31,10 @@ type FiresOptions = {
   shape: CapturedShape;
 };
 
+/** Bits of skin that a hit tears off, and how far apart. */
+const TORN_BY_SHELL = { count: 3, meters: 0.3 };
+const TORN_BY_WARHEAD = { count: 26, meters: 1.6 };
+
 /** All that burns and smokes, by what happens in what is shown. */
 class Fires {
   readonly particles: Particles;
@@ -40,6 +45,7 @@ class Fires {
   protected readonly _blasts: Blasts;
   protected readonly _effects: Effects;
   protected readonly _wreckFire: WreckFire;
+  protected readonly _shards = new Shards();
   protected readonly _strikes: Strikes;
   protected readonly _guns: Readonly<Record<InFull, JetGun>>;
   protected readonly _damages: Readonly<Record<InFull, JetDamage>>;
@@ -81,6 +87,7 @@ class Fires {
     );
     this.object.add(
       this._blasts.object,
+      this._shards.object,
       this._strikes.object,
       this._guns.own.object,
       this._guns.nearest.object,
@@ -98,6 +105,7 @@ class Fires {
     return theatre.listen({
       onCut: () => {
         effects.clear();
+        this._shards.clear();
         for (const inFull of IN_FULL) {
           this._guns[inFull].clear();
           this._damages[inFull].clear();
@@ -143,6 +151,7 @@ class Fires {
     this._wreckFire.burn(wreckage, seconds);
     this._blasts.follow(shown.own.position, pace);
     this._strikes.follow(shown.own.position, seconds, pace);
+    this._shards.follow(shown.own.position, seconds);
     for (const inFull of IN_FULL) {
       this._guns[inFull].follow(
         this._theatre.jetOf(inFull),
@@ -170,6 +179,7 @@ class Fires {
   free(): void {
     this._blasts.free();
     this._strikes.free();
+    this._shards.free();
     for (const inFull of IN_FULL) {
       this._guns[inFull].free();
       this._damages[inFull].free();
@@ -177,9 +187,21 @@ class Fires {
     }
   }
 
-  /** Has what burns next in a jet come out where it was hit. */
-  protected _tear({ on, place }: Extract<FightEvent, { type: "hit" }>): void {
+  /** Has bits of a jet fly off where it was hit, and what burns next come out there. */
+  protected _tear({
+    on,
+    place,
+    weapon,
+  }: Extract<FightEvent, { type: "hit" }>): void {
     const { _theatre: theatre } = this;
+    const jet = jetOf(theatre.shown, theatre.seatOfSide(on));
+
+    if (place && jet.isSeen) {
+      const { count, meters } =
+        weapon === "gun" ? TORN_BY_SHELL : TORN_BY_WARHEAD;
+
+      this._shards.tear(jet, place, count, meters);
+    }
 
     for (const inFull of IN_FULL) {
       if (place && theatre.seatOfSide(on) === theatre.seatOf(inFull)) {

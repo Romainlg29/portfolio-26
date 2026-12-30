@@ -1,5 +1,10 @@
 import { Falling, type PieceName, PIECES } from "./Falling";
-import { isLost } from "./parts";
+import {
+  holderOf,
+  isPieceGone,
+  LOOSE_PIECES,
+  type LoosePieceName,
+} from "./pieces";
 import { SEATS, type Who } from "./seats";
 import { jetOf, type ShownFight, type ShownJet } from "./ShownFight";
 import type { GroundHeight } from "./wreckOf";
@@ -12,13 +17,21 @@ export type Piece = {
   wasThere: boolean | null;
 };
 
-/** Only a wing can be lost by a jet that flies on. */
-const isWing = (name: PieceName): name is "leftWing" | "rightWing" =>
-  name === "leftWing" || name === "rightWing";
+/** Whether a jet can lose it and fly on. */
+const canComeOff = (name: PieceName): name is LoosePieceName =>
+  name !== "body" && name !== "nose";
+
+/** What a jet that blows up breaks into: the rest goes down with these. */
+const LARGE: ReadonlySet<PieceName> = new Set([
+  "body",
+  "nose",
+  "leftWing",
+  "rightWing",
+]);
 
 /**
- * All that broke off the jets, and falls: a wing that was shot off, or
- * every piece of a jet that blew up.
+ * All that broke off the jets, and falls: a wing or a bit of it that was
+ * shot off, or every piece of a jet that blew up.
  */
 export class Wreckage {
   readonly pieces: readonly Piece[] = SEATS.flatMap((who) =>
@@ -42,9 +55,13 @@ export class Wreckage {
       if (piece.who !== who) continue;
 
       piece.wasThere = null;
+      if (!LARGE.has(falling.name)) continue;
       // What it had lost before is on its way down already
-      if (isWing(falling.name) && isLost(jet.airframe, falling.name)) continue;
+      if (canComeOff(falling.name) && isPieceGone(falling.name, jet)) continue;
 
+      falling.lacks = new Set(
+        LOOSE_PIECES.filter((name) => isPieceGone(name, jet)),
+      );
       falling.blowOff(jet, this._groundHeight);
     }
   }
@@ -68,22 +85,46 @@ export class Wreckage {
   }
 
   /**
-   * Sees a wing go.
+   * Sees a piece go.
    * @hot
    */
   protected _watch(piece: Piece, jet: ShownJet): void {
     const { falling, wasThere } = piece;
 
-    if (!isWing(falling.name)) return;
+    if (!canComeOff(falling.name)) return;
     if (!jet.isSeen) {
       piece.wasThere = null;
 
       return;
     }
 
-    const isThere = !isLost(jet.airframe, falling.name);
+    const isThere = !isPieceGone(falling.name, jet);
 
-    if (!isThere && wasThere === true) falling.breakOff(jet, false);
+    if (!isThere && wasThere === true) this._breakOff(piece, falling.name, jet);
     piece.wasThere = isThere;
+  }
+
+  protected _breakOff(
+    { who, falling }: Piece,
+    name: LoosePieceName,
+    jet: ShownJet,
+  ): void {
+    const holder = holderOf(name);
+
+    // It is on its way down with what it hangs from
+    if (holder && isPieceGone(holder, jet)) return;
+
+    // Of this frame's losses, those go along with it: they are watched after it
+    falling.lacks = new Set(
+      LOOSE_PIECES.filter((other) =>
+        this.pieces.some(
+          (piece) =>
+            piece.who === who &&
+            piece.falling.name === other &&
+            piece.wasThere === false,
+        ),
+      ),
+    );
+    falling.breakOff(jet, false);
   }
 }

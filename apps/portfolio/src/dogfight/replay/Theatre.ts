@@ -8,6 +8,7 @@ import { jetOf, type ShownFight, type ShownJet } from "../combat/ShownFight";
 import type { Falling } from "../combat/Falling";
 import { type Fallen, fallenOf, isKill } from "../combat/fallenOf";
 import { OTHERS, placeOf, SEATS, seatOf, type Who } from "../combat/seats";
+import { Scars } from "../combat/Scars";
 import { paintAt, useDogfight } from "../combat/useDogfight";
 import { Wreckage } from "../combat/Wreckage";
 import { type GroundHeight, type Wreck, wreckOf } from "../combat/wreckOf";
@@ -73,6 +74,8 @@ export class Theatre {
   passedSeconds = 0;
   /** What broke off the jets that are shown */
   readonly wreckage: Wreckage;
+  /** What struck them, on their skin */
+  readonly scars = new Scars();
   readonly groundHeight: GroundHeight;
 
   protected readonly _combat: Combat;
@@ -245,6 +248,7 @@ export class Theatre {
         if (stage === "fight" && before.stage !== "fight") {
           this._recording.clear();
           this.wreckage.clear();
+          this.scars.clear();
         }
         if (result !== before.result) {
           this._untilReplay = STARTS_AFTER_SECONDS;
@@ -272,6 +276,7 @@ export class Theatre {
 
     return () => {
       for (const stop of stops) stop();
+      this.scars.free();
     };
   }
 
@@ -286,6 +291,7 @@ export class Theatre {
     for (const who of SEATS) this._follow(who, this.passedSeconds);
     this._findNearest();
     this.wreckage.advance(this.shown, this.passedSeconds);
+    this.scars.advance(this.shown, this.passedSeconds);
 
     return this.passedSeconds;
   }
@@ -384,6 +390,9 @@ export class Theatre {
   }
 
   protected _tell(event: FightEvent): void {
+    if (event.type === "hit") {
+      this.scars.strike(this.seatOfSide(event.on), event);
+    }
     for (const listener of this._listeners) listener.onEvent?.(event);
     if (event.type === "targetDowned") this._loseFoe();
     if (event.type === "downed") this._loseOne(this.seatOfSide(event.side));
@@ -465,6 +474,7 @@ export class Theatre {
 
   protected _cut(): void {
     this.wreckage.clear();
+    this.scars.clear();
     for (const listener of this._listeners) listener.onCut?.();
   }
 

@@ -73,7 +73,13 @@ const Outside: FC<{ theatre: Theatre; who: InFull }> = ({ theatre, who }) => {
   useFrame(() => {
     const { isBayOpen, isSeen } = theatre.jetOf(who);
 
-    if (isSeen) coatOf(rig.root).paint(theatre.paintOf(theatre.seatOf(who)));
+    if (isSeen) {
+      const seat = theatre.seatOf(who);
+      const coat = coatOf(rig.root);
+
+      coat.paint(theatre.paintOf(seat));
+      coat.scar(theatre.scars.of(seat));
+    }
 
     rig.setClip(BAY_CLIP, isSeen && isBayOpen ? 1 : 0, BAY_RATE);
 
@@ -214,10 +220,7 @@ export const OutsideJet: FC<OutsideJetProps> = ({ theatre, who }) => {
     group,
     useCallback(() => theatre.jetOf(who).throttle, [theatre, who]),
   );
-  const readAirframe = useCallback(
-    () => theatre.jetOf(who).airframe,
-    [theatre, who],
-  );
+  const readSuffered = useCallback(() => theatre.jetOf(who), [theatre, who]);
 
   return (
     <>
@@ -226,7 +229,7 @@ export const OutsideJet: FC<OutsideJetProps> = ({ theatre, who }) => {
           <primitive object={object} />
           <FlightControls throttles={throttles} />
           <Outside theatre={theatre} who={who} />
-          <ShownWings readAirframe={readAirframe} />
+          <ShownWings readSuffered={readSuffered} />
           <Reheat ref={flames} flight={flight} throttles={throttles} />
         </Airframe>
         <ShownGear theatre={theatre} who={who} jet={object} />

@@ -473,6 +473,11 @@ shoot misses more.
 A holed wing bears less (`Airframe::strain`): some 13 g with hardly a hole, and 5.5 g about to
 break. The computer never asks for so much, but with the limiter off a hard pull tears it off.
 
+What is worn comes off bit by bit in the picture, which the page works out by itself
+(`dogfight/combat/pieces.ts`): a wing loses its tip under 65 % and a piece of its leading edge under
+35 %, an elevon its outer panel under 35 %, and the rudders and the cone over the radar go at 0. The
+rules know nothing of it: what a part still does depends on how whole it is and on nothing else.
+
 ### Too fast
 
 `overspeed.rs` has the speeds that a jet bears. They go by how hard the air pushes, as the speed

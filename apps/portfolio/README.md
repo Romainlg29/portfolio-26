@@ -977,6 +977,14 @@ README has the protocol.
   air leaves it. The leaks, the jets that are drawn simply and a headset that is late with its
   frames have `Particles`. `layTrailCards` has its smoke look right to who flies in it, behind a
   jet that burns.
+- What struck a jet stays on its skin. `Scars` keeps a `ScarMap` for each, made with the first hit:
+  the jet from above in 512 by 512 texels, how deep a hole is and how sooty the skin. `JetMaterial`
+  reads it by where a point is in the jet's own frame, so all levels, the seat and the pieces that
+  fall show the same, for one texture more in the one shader. A jet that comes into sight hurt, or a
+  replay that begins there, has holes made up by what its parts have left. A repair wipes all.
+- A wing comes apart bit by bit. `breakWings` cuts it at load, and as long as it is whole it is drawn as
+  one. `pieces.ts` has when each piece goes, `partTags.ts` what is drawn without it, and `Wreckage`
+  has it fall. `Shards` are the small bits of skin that a hit throws off.
 - How that skin runs is in `public/models/jet.shape`, which aeronautic's `shape-capture` measures
   from the model. Make it again whenever the shape of the model changes, in a copy of aeronautic
   and on a graphics card (Mesa's `lavapipe` does too):

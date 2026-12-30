@@ -2,15 +2,18 @@ import {
   FrontSide,
   InterpolationSamplingMode,
   InterpolationSamplingType,
+  Matrix4,
   type MeshStandardMaterial,
   RGFormat,
   type Texture,
   type Vector2,
   Vector3,
+  Vector4,
 } from "three";
 import {
   attribute,
   cameraWorldMatrix,
+  context,
   materialReference,
   mix,
   normalLocal,
@@ -21,15 +24,19 @@ import {
   transformNormalToView,
   uniform,
   varying,
+  vec2,
   vec3,
+  vec4,
 } from "three/tsl";
 import { MeshStandardNodeMaterial, type Node } from "three/webgpu";
 import { engineGlow } from "@/hangar/engineGlow";
 import { flameGleam, isMirror } from "@/hangar/flameGleam";
+import { SCARRED_METERS } from "./scarredMeters";
 import {
   plainColor,
   plainNormals,
   plainRoughness,
+  plainScars,
 } from "@/scene/plainTextures";
 
 /** How far the weapon bay's doors have turned out of the light, 0 to 1. */
@@ -106,8 +113,16 @@ const PAINT_SHINE = 0.04;
 const own = <Type extends string>(name: string, type: Type): Node<Type> =>
   materialReference(name, type) as unknown as Node<Type>;
 
-const ownTexture = (name: string): Node<"vec4"> =>
-  materialReference(name, "texture") as unknown as Node<"vec4">;
+/** @param at Where it is read, if not where the model has it */
+const ownTexture = (
+  name: string,
+  at?: readonly [Node<"float">, Node<"float">],
+): Node<"vec4"> => {
+  const read = materialReference(name, "texture") as unknown as Node<"vec4">;
+
+  // As a node of its own it is told by its context where to be read
+  return at ? context(read, { getUV: () => vec2(at[0], at[1]) }) : read;
+};
 
 /** The finish's bumps; the skin's are flat between its seams, all blocks. */
 const bumps = (): Node<"vec3"> => {
@@ -139,6 +154,34 @@ const splinters = (): Node<"float"> => {
   );
 };
 
+/** How square to the ground skin must be for what is struck from above to show. */
+const LEAST_LEVEL = 0.2;
+const LEVEL = 0.5;
+/** In the map of scars, the edge of a hole, and of the bare metal round it. */
+const HOLE = 0.5;
+const BARE = 0.3;
+const BARE_METAL = vec3(0.3, 0.3, 0.31);
+const SOOT = vec3(0.012, 0.011, 0.01);
+const INSIDE = vec3(0.004, 0.004, 0.004);
+
+/**
+ * What struck the jet, seen from above as `Scars` has it: how much of a place is
+ * open, bare metal and soot. A round goes in at the top and out at the bottom, so
+ * both sides show the same.
+ */
+const scars = () => {
+  const placed = vec4(positionGeometry, 1);
+  const read = ownTexture("_scars", [
+    placed.dot(own("_across", "vec4")),
+    placed.dot(own("_along", "vec4")),
+  ]);
+  const level = smoothstep(LEAST_LEVEL, LEVEL, normalLocal.y.abs());
+  const hole = smoothstep(HOLE - 0.03, HOLE + 0.03, read.x).mul(level);
+  const bare = smoothstep(BARE - 0.04, BARE + 0.04, read.x).mul(level);
+
+  return { hole, bare, soot: read.y.mul(level) };
+};
+
 /**
  * What draws every finish, told apart by what each reads of its material. Its
  * nodes are the same for all, so three builds one shader and compiles one,
@@ -150,9 +193,15 @@ const createNodes = () => {
   // What the bay's opening puts in the shade, its lamps then light
   const lampShare = surface.z.mul(mix(1, bayOpening, surface.w.ceil()));
   const relief = ownTexture("_relief");
-  const color = ownTexture("_map")
+  const { hole, bare, soot } = scars();
+  const painted = ownTexture("_map")
     .rgb.mul(paint.rgb.mul(paint.rgb))
     .mul(mix(own("_dark", "vec3"), own("_light", "vec3"), splinters()));
+  const color = mix(
+    mix(mix(painted, SOOT, soot), BARE_METAL, bare),
+    INSIDE,
+    hole,
+  );
   const normal = normalMap(
     bumps(),
     own("_bumpScale", "vec2"),
@@ -161,8 +210,10 @@ const createNodes = () => {
   const facing = bent.transformDirection(cameraWorldMatrix);
   const flames = engineGlow(facing, true);
   const flood = facing.y.saturate().add(FLOOD_WRAP);
-  const roughness = relief.y.mul(paint.a);
-  const metalness = relief.z.mul(surface.x);
+  const roughness = mix(relief.y.mul(paint.a), 1, hole.max(soot));
+  const metalness = mix(relief.z.mul(surface.x), 0.8, bare).mul(
+    hole.max(soot.mul(bare.oneMinus())).oneMinus(),
+  );
   const openness = varying(surface.y.mul(surface.w.mul(bayOpening).oneMinus()));
   const gleam = flameGleam(
     facing,
@@ -213,13 +264,27 @@ export const finishKey = (material: MeshStandardMaterial): string =>
     material.side === FrontSide,
   ].join(" ");
 
-/** What a jet is painted in, as so many times the grey of its texture. */
-type Shades = { dark: Vector3; light: Vector3 };
+type Coating = {
+  /** What a jet is painted in, as so many times the grey of its texture */
+  dark: Vector3;
+  light: Vector3;
+  /** How a mesh stands in the jet's own frame, by which it finds its scars */
+  stands: Matrix4;
+};
 
-const UNPAINTED: Shades = { dark: PLAIN, light: PLAIN };
+const UNPAINTED: Coating = { dark: PLAIN, light: PLAIN, stands: new Matrix4() };
 
 /** All of a simple model in one picture. */
 const ATLAS = "Jet_Atlas";
+
+/** One way in the jet's frame, from 0 to 1 over the map. */
+const rowOf = ({ elements }: Matrix4, row: 0 | 2, meters: number): Vector4 => {
+  const [x, y, z, at] = [0, 4, 8, 12].map(
+    (column) => elements[column + row]! / meters,
+  ) as [number, number, number, number];
+
+  return new Vector4(x, y, z, at + 0.5);
+};
 
 /**
  * Every finish of the jet that reads the same textures, as one material: the
@@ -241,6 +306,10 @@ export class JetMaterial extends MeshStandardNodeMaterial {
   protected readonly _floodColor: Vector3;
   protected readonly _dark: Vector3;
   protected readonly _light: Vector3;
+  /** From a point of the mesh to the map of scars, as a dot product each */
+  protected readonly _across: Vector4;
+  protected readonly _along: Vector4;
+  protected _scars: Texture = plainScars;
   protected readonly _source: MeshStandardMaterial;
   protected readonly _lamps: LampLight;
 
@@ -253,13 +322,15 @@ export class JetMaterial extends MeshStandardNodeMaterial {
     source: MeshStandardMaterial,
     isSkin: boolean,
     lamps: LampLight = bayLamps,
-    { dark, light }: Shades = UNPAINTED,
+    { dark, light, stands }: Coating = UNPAINTED,
   ) {
     super();
     this._source = source;
     this._lamps = lamps;
     this._dark = dark;
     this._light = light;
+    this._across = rowOf(stands, 0, SCARRED_METERS.wide);
+    this._along = rowOf(stands, 2, SCARRED_METERS.long);
     this.name = source.name;
     this.side = source.side;
 
@@ -288,10 +359,19 @@ export class JetMaterial extends MeshStandardNodeMaterial {
     return this._seamShare === 1 || this.name === ATLAS;
   }
 
-  /** The same in two shades, which can be changed later on. */
-  coated(dark: Vector3, light: Vector3): JetMaterial {
+  /**
+   * The same in two shades, which can be changed later on.
+   * @param stands How what it is on stands in the jet's own frame
+   */
+  coated(dark: Vector3, light: Vector3, stands: Matrix4): JetMaterial {
     const isSkin = this._seamShare === 1;
+    const coating = { dark, light, stands };
 
-    return new JetMaterial(this._source, isSkin, this._lamps, { dark, light });
+    return new JetMaterial(this._source, isSkin, this._lamps, coating);
+  }
+
+  /** Shows what struck the jet: see `Scars`. */
+  scar(scars: Texture | null): void {
+    this._scars = scars ?? plainScars;
   }
 }
