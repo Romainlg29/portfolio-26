@@ -142,12 +142,12 @@ impl Reflexes {
         }
     }
 
-    /// The same with guns only, where another model flies, which needs less dulling.
+    /// The same with guns only, where another model flies and is weighed by itself.
     fn of_guns(skill: Skill) -> Self {
         let held = Self::of(skill);
         let (steps_between_choices, most_pitch, gun_meters, gun_radians) = match skill {
             Skill::Rookie => (60, 0.45, 600.0, 0.05),
-            Skill::Veteran => (48, 0.6, 800.0, 0.03),
+            Skill::Veteran => (44, 0.63, 830.0, 0.029),
             Skill::Ace => return held,
         };
 
