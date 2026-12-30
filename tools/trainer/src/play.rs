@@ -680,14 +680,14 @@ impl Room {
             let Some(moments) = &mut seat.moments else { continue };
 
             if moments.last().is_some_and(|last| last.is_last) {
-                cut(weighed(std::mem::take(moments)), learned);
-            } else if moments.len() > 1 {
-                let mut done = weighed(std::mem::take(moments));
-
-                if let Some(last) = done.pop() {
-                    moments.push(last);
-                }
-
+                cut(weighed(std::mem::take(moments), 0.0), learned);
+            } else if moments.len() > 1
+                && let Some(last) = moments.pop()
+            {
+                // The fight goes on: what the critic expects of the last stands for all
+                // that is still to come of it
+                let done = weighed(std::mem::take(moments), last.expected);
+                moments.push(last);
                 cut(done, learned);
             }
         }
@@ -717,7 +717,7 @@ impl Room {
                 tally.returns += seat.earned.iter().sum::<f32>();
                 tally.parts.iter_mut().zip(seat.earned).for_each(|(sum, part)| *sum += part);
                 tally.seconds += self.fight.steps() as f32 / STEPS_PER_SECOND as f32;
-                cut(weighed(moments), learned);
+                cut(weighed(moments, 0.0), learned);
             }
         }
     }
@@ -728,10 +728,10 @@ fn cut(moments: Vec<Moment>, learned: &mut Vec<Vec<Moment>>) {
     learned.extend(moments.chunks(SEQUENCE).map(<[Moment]>::to_vec));
 }
 
-/// How much better each choice went than was expected, by all that came after it.
-fn weighed(mut moments: Vec<Moment>) -> Vec<Moment> {
+/// How much better each choice went than was expected, by all that came after it. `next`
+/// is what is expected from after them all, if the fight goes on.
+fn weighed(mut moments: Vec<Moment>, mut next: f32) -> Vec<Moment> {
     let mut advantage = 0.0;
-    let mut next = 0.0;
 
     for moment in moments.iter_mut().rev() {
         let goes_on = if moment.is_last { 0.0 } else { 1.0 };
@@ -780,8 +780,16 @@ mod tests {
     }
 
     #[test]
+    fn a_fight_that_goes_on_is_not_counted_as_worth_nothing() {
+        let expecting = |expected| Moment { expected, ..moment(0.0, false) };
+        let weighed = weighed(vec![expecting(0.5)], 0.5);
+
+        assert!((weighed[0].advantage - (DISCOUNT - 1.0) * 0.5).abs() < 1e-6);
+    }
+
+    #[test]
     fn a_reward_counts_for_what_led_to_it_but_not_across_fights() {
-        let weighed = weighed(vec![moment(0.0, false), moment(1.0, true), moment(0.0, true)]);
+        let weighed = weighed(vec![moment(0.0, false), moment(1.0, true), moment(0.0, true)], 0.0);
 
         assert_eq!(weighed[1].advantage, 1.0);
         assert!((weighed[0].advantage - DISCOUNT * TRACE).abs() < 1e-6);
