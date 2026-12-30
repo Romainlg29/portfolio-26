@@ -1,3 +1,4 @@
+import type { SeenAirfield } from "../seat";
 import type { Painter } from "@/consoles";
 import { shades } from "@/consoles/theme";
 import type { Area, Point, Track } from "../../sensors";
@@ -155,6 +156,26 @@ export const paintTrack = (
   paintFrame(painter, track, at);
   if (isSelected || isActive) paintCorners(painter, at, 9);
   if (isLocked) painter.ring(at, 9, "bright");
+};
+
+const RUNWAY_REACH = 8;
+
+/** An airfield: its runway, as it lies, and its name under it. */
+export const paintAirfield = (
+  painter: Painter,
+  { name, runwayDegrees }: SeenAirfield,
+  { x, y }: Point,
+): void => {
+  const angle = (runwayDegrees * Math.PI) / 180;
+  const across = Math.sin(angle) * RUNWAY_REACH;
+  const up = Math.cos(angle) * RUNWAY_REACH;
+
+  painter.stroke([x - across, y + up, x + across, y - up], "body", 3);
+  painter.text(name.toUpperCase(), x, y + RUNWAY_REACH + 6, {
+    size: 8,
+    align: "center",
+    shade: "dim",
+  });
 };
 
 /** The steerpoint: a dot in a square on its corner, as no track is. */

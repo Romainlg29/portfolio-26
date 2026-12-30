@@ -1,3 +1,4 @@
+import type { TireQualityName } from "@aeronautic/tires";
 import type { QualityTier } from "@/quality";
 import { isHeadset } from "@/quality/isHeadset";
 import type { SeaDetail } from "./Sea";
@@ -14,6 +15,8 @@ export type Amounts = {
   groundPixels: number;
   /** How far off the last of the buildings are drawn */
   buildingMeters: number;
+  /** How far apart the lamps along a runway's edges are */
+  runwayLampMeters: number;
   /** Every how many of the island's heights, 100 m apart, one is lit by */
   shadeStride: number;
   smokeEveryMeters: number;
@@ -45,6 +48,8 @@ export type Amounts = {
    * puffs of smoke behind each, and its tongues of flame
    */
   damage: { points: number; puffs: number; flames: number };
+  /** The smoke of tyres that touch down, and the water that they throw */
+  tyres: TireQualityName;
   /** Of a low pass over the sea */
   skimming: { wakePieces: number; sprayEveryMeters: number };
   /**
@@ -60,6 +65,7 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     sea: { waveGrid: 256, framesPerStep: 1 },
     groundPixels: 4,
     buildingMeters: 8000,
+    runwayLampMeters: 60,
     shadeStride: 1,
     smokeEveryMeters: 8,
     firstExtras: 3,
@@ -69,6 +75,7 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     flares: { flares: 96, puffs: 512 },
     gun: "high",
     damage: { points: 6, puffs: 160, flames: 12 },
+    tyres: "high",
     skimming: { wakePieces: 384, sprayEveryMeters: 3 },
     firstPixelRatio: 2,
   },
@@ -77,6 +84,7 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     sea: { waveGrid: 128, framesPerStep: 1 },
     groundPixels: 6,
     buildingMeters: 5000,
+    runwayLampMeters: 60,
     shadeStride: 2,
     smokeEveryMeters: 11,
     firstExtras: 2,
@@ -86,6 +94,7 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     flares: { flares: 48, puffs: 512 },
     gun: "medium",
     damage: { points: 4, puffs: 100, flames: 9 },
+    tyres: "medium",
     skimming: { wakePieces: 256, sprayEveryMeters: 6 },
     firstPixelRatio: 1.5,
   },
@@ -94,6 +103,7 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     sea: { waveGrid: 128, framesPerStep: 2 },
     groundPixels: 10,
     buildingMeters: 3000,
+    runwayLampMeters: 120,
     shadeStride: 2,
     smokeEveryMeters: 15,
     firstExtras: 0,
@@ -103,6 +113,7 @@ export const amounts: Readonly<Record<QualityTier, Amounts>> = {
     flares: { flares: 24, puffs: 512 },
     gun: "low",
     damage: { points: 4, puffs: 60, flames: 6 },
+    tyres: "low",
     skimming: { wakePieces: 160, sprayEveryMeters: 6 },
     firstPixelRatio: 1.25,
   },

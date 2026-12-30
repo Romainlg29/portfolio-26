@@ -30,6 +30,7 @@ export type JetAction =
 export const SEAT_KEYS = [
   "switchRadar",
   "toggleBrake",
+  "toggleGear",
   "toggleMasterArm",
   "showPage1",
   "showPage2",

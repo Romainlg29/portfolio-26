@@ -108,11 +108,12 @@ const takeOver = async (sky: Sky): Promise<void> => {
       .addScaledVector(own.velocity, passed);
     flown.position = own.position.toArray();
     own.attitude.fromArray(flown.attitude);
-    Object.assign(own, { loadFactor, throttle });
+    own.systems.gear = flown.gear;
+    combat.approach.follow(Object.assign(own, { loadFactor, throttle }));
     shown.own.position.copy(own.position);
     shown.own.velocity.copy(own.velocity);
     shown.own.attitude.copy(own.attitude);
-    Object.assign(shown.own, { loadFactor, throttle });
+    Object.assign(shown.own, { loadFactor, throttle, gear: flown.gear });
     shown.own.isFiring = flown.firing === "own";
     host.launch?.(flown, passed);
     if (!flown.foe) return;
@@ -186,6 +187,7 @@ const flownFrom = (place: Place) => {
     speed,
     loadFactor = 1,
     throttle = 0.8,
+    gear = 0,
     foe,
     wingStores,
     eye,
@@ -223,6 +225,7 @@ const flownFrom = (place: Place) => {
     ],
     loadFactor,
     throttle,
+    gear,
     foe,
     wingStores,
     eye,

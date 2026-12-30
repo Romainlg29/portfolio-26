@@ -66,6 +66,7 @@ export const FIXED_CONTROLS = {
     { name: "Screen cursor", value: "Left grip + stick" },
     { name: "Rudder, gripping", value: "Right grip + stick" },
   ],
+  jet: [],
   fighting: [],
   view: [],
   utility: [
@@ -83,7 +84,8 @@ type FightPage = keyof typeof FIXED_CONTROLS;
 
 /** On which page each action is told of. */
 const ACTIONS_OF: Readonly<Record<FightPage, readonly WornAction[]>> = {
-  flying: ["toggleBrake", "toggleLimiter", "putOutFire"],
+  flying: [],
+  jet: ["toggleBrake", "toggleGear", "toggleLimiter", "putOutFire"],
   fighting: [
     "fire",
     "launch",
@@ -154,6 +156,7 @@ const IN_HANGAR: readonly BoardEntry[] = [
 const PAGES = {
   hangar: "Hangar",
   flying: "Flying",
+  jet: "Jet",
   fighting: "Fighting",
   view: "View",
   utility: "Utility",

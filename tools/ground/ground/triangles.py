@@ -11,17 +11,17 @@ def _reach(errors, rows, columns, down, across):
     return numpy.where(is_inside, errors[numpy.clip(row, 0, last), numpy.clip(column, 0, last)], 0)
 
 
-def _settle(heights, errors, rows, columns, end, finer, directions):
+def _settle(heights, errors, weights, rows, columns, end, finer, directions):
     """How far off the middle of a side is from straight between its ends, or whatever needs that middle."""
     down, across = end
     between = (heights[rows - down, columns - across] + heights[rows + down, columns + across]) / 2
-    error = numpy.abs(between - heights[rows, columns])
+    error = numpy.abs(between - heights[rows, columns]) * weights[rows, columns]
     for south, east in directions if finer else ():
         error = numpy.maximum(error, _reach(errors, rows, columns, south * finer, east * finer))
     errors[rows, columns] = error
 
 
-def _measure(heights):
+def _measure(heights, weights):
     """How far off the ground would be without each corner, from the smallest triangles up."""
     errors = numpy.zeros(heights.shape)
     cells = heights.shape[0] - 1
@@ -34,23 +34,23 @@ def _measure(heights):
         finer = side // 4
         for rows, columns, end in ((on_grid, between, (0, half)), (between, on_grid, (half, 0))):
             rows, columns = numpy.meshgrid(rows, columns, indexing="ij")
-            _settle(heights, errors, rows, columns, end, finer, slanted)
+            _settle(heights, errors, weights, rows, columns, end, finer, slanted)
         rows, columns = numpy.meshgrid(between, between, indexing="ij")
         is_rising = (rows + columns - side) // side % 2 == 1
         for chosen, end in ((is_rising, (half, -half)), (~is_rising, (half, half))):
-            _settle(heights, errors, rows[chosen], columns[chosen], end, half, straight)
+            _settle(heights, errors, weights, rows[chosen], columns[chosen], end, half, straight)
         side *= 2
     return errors
 
 
-def triangulate(heights, most_off):
+def triangulate(heights, most_off, weights=1.0):
     """
     Covers all of a square, of 2^n cells a side, within some metres of its heights where a corner is.
     Returns the rows and columns of the corners used, and triangles of three of those, face up. What is
-    under the sea is left out.
+    under the sea is left out. Where a corner has a weight, it may be off by so many times less.
     """
     cells = heights.shape[0] - 1
-    errors = _measure(heights)
+    errors = _measure(heights, numpy.broadcast_to(weights, heights.shape))
     places = {}
     triangles = []
 

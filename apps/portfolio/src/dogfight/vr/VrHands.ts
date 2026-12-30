@@ -14,6 +14,7 @@ import {
   FULL_THROTTLE,
   type InputDevice,
 } from "../input/PilotInput";
+import { press as pressControl } from "@/jet/cockpit/actions";
 import { useControls } from "../input/useControls";
 import {
   partOf,
@@ -358,6 +359,7 @@ export class VrHands implements InputDevice {
     else if (action === "nextArm") this._chooseNextArm(press);
     else if (action === "showMissile") onShowMissile();
     else if (action === "toggleBrake") input.isBrakeOut = !input.isBrakeOut;
+    else if (action === "toggleGear") pressControl("gear");
     else if (action === "nextCamera") toggleHelmet(nextCamera());
     else if (
       action === "seeThrough" ||

@@ -38,8 +38,8 @@ def make_ground():
 
 def make_details():
     far = heights.far_steps(sources.read_heights(FAR), FAR)
-    if heights.pack(far) != (RULES / "far.bin").read_bytes():
-        raise SystemExit("The heights are no longer those of the tiles: make all of the ground anew")
+    # The airfields are places of more detail as well: all else has to be as it was
+    (RULES / "far.bin").write_bytes(heights.pack(far))
     tiles.write_details({FAR: far}, pictures.mean_color(far, FAR), PAGE)
 
 

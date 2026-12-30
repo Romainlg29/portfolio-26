@@ -50,6 +50,8 @@ const readCorners = (file: Buffer) => {
 
   return {
     name,
+    /** What its heights are counted in */
+    stepMeters: scale[1]!,
     corners: Array.from({ length: accessors[0]!.count }, (_unused, corner) => ({
       x: read(corner, 0),
       y: read(corner, 1),
@@ -131,10 +133,11 @@ describe("the ground", () => {
 describe("its tiles", () => {
   it("have their corners on the ground that is flown into", () => {
     let farthest = 0;
+    let rolledOn = 0;
 
     for (const { content } of tiles) {
       const [path] = content.uri.split("?");
-      const { name, corners } = readCorners(
+      const { name, corners, stepMeters } = readCorners(
         readFileSync(new URL(path!, folder)),
       );
       const { heights, cells, cellMeters } = name === "near" ? near : far;
@@ -147,12 +150,19 @@ describe("its tiles", () => {
 
         // Its skirts come after, and hang from the same corners
         if (!seen.has(at)) {
-          farthest = Math.max(farthest, Math.abs(y - heights[at]!));
+          const flown = rules.groundHeight(x, z);
+
+          // Round an airfield a fine tile lies as it is rolled on, but for what it rounds
+          if (stepMeters < 1 && flown > 0) {
+            rolledOn += 1;
+            expect(Math.abs(y - flown)).toBeLessThan(stepMeters);
+          } else farthest = Math.max(farthest, Math.abs(y - heights[at]!));
         }
         seen.add(at);
       }
     }
     expect(farthest).toBeLessThan(0.001);
+    expect(rolledOn).toBeGreaterThan(100);
   });
 
   it("have addresses that change with what is in them", () => {

@@ -830,6 +830,15 @@ README has the protocol.
   device takes, with its gear hidden. What it has under its wings and whether its
   bay stands open come with each view: the bay is opened by the model's own clip,
   and `OtherStores` draws the stores and the racks, with what is left on them.
+- `LandingGear` is a model of its own under a jet with its gear out, by the clip that the
+  hangar folds it with: a jet with its gear in costs nothing more. It is eased, as others tell of
+  it now and then. Its legs give way and its wheels turn as the ground has them.
+- `dogfight/airfields` draws the runways that the rules tell of. One shader paints all of them, on two
+  triangles each, and a single draw has all lamps of one. A strip is drawn a hair nearer than it is, for the coarse land of
+  afar not to stick out of it. `Approach` knows the way to the nearest one, for the display
+  (`paintApproach`), the voices and the warnings.
+- `TyreSmoke` is aeronautic's `Tires`: smoke as they touch down, and spray in a storm. It goes with the
+  frame rate, as the other extras do.
 - What hangs from a jet and the missiles in the air (`MissileBodies`) are the models of the
   hangar, from `stores.glb`. `storeShapes.ts` joins each into one draw, with its colours in
   its points and without the grain of its paint, so that one shader is enough for all.

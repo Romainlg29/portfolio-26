@@ -15,6 +15,7 @@ import { JetGun } from "./JetGun";
 import { loadJetShape } from "./jetShape";
 import { Particles } from "./Particles";
 import { Strikes } from "./Strikes";
+import { TyreSmoke } from "./TyreSmoke";
 import { canHaveExtra, hasExtra } from "./useExtras";
 import { WreckFire } from "./WreckFire";
 
@@ -41,6 +42,7 @@ class Fires {
   protected readonly _strikes: Strikes;
   protected readonly _guns: Readonly<Record<InFull, JetGun>>;
   protected readonly _damages: Readonly<Record<InFull, JetDamage>>;
+  protected readonly _tyres: Readonly<Record<InFull, TyreSmoke>>;
 
   constructor({ theatre, tier, groundHeight, shape }: FiresOptions) {
     const particles = new Particles(amountsOf(tier).particles);
@@ -56,6 +58,10 @@ class Fires {
     this._damages = {
       own: new JetDamage(tier, shape),
       nearest: new JetDamage(tier, shape),
+    };
+    this._tyres = {
+      own: new TyreSmoke(tier, groundHeight),
+      nearest: new TyreSmoke(tier, groundHeight),
     };
     this._effects = new Effects(particles, this._blasts, this._strikes, {
       smokeEveryMeters: amountsOf(tier).smokeEveryMeters,
@@ -74,6 +80,8 @@ class Fires {
       this._guns.nearest.object,
       this._damages.own.object,
       this._damages.nearest.object,
+      this._tyres.own.object,
+      this._tyres.nearest.object,
     );
   }
 
@@ -87,12 +95,14 @@ class Fires {
         for (const inFull of IN_FULL) {
           this._guns[inFull].clear();
           this._damages[inFull].clear();
+          this._tyres[inFull].clear();
         }
       },
       // Its rounds and its smoke are those of the jet that it was before
       onNearest: () => {
         this._guns.nearest.clear();
         this._damages.nearest.clear();
+        this._tyres.nearest.clear();
       },
       onEvent: (event) => {
         if (event.type === "hit") this._tear(event);
@@ -140,6 +150,11 @@ class Fires {
         pace,
         areJetsOn,
       );
+      this._tyres[inFull].follow(
+        this._theatre.jetOf(inFull),
+        this._theatre,
+        seconds,
+      );
     }
   }
 
@@ -149,6 +164,7 @@ class Fires {
     for (const inFull of IN_FULL) {
       this._guns[inFull].free();
       this._damages[inFull].free();
+      this._tyres[inFull].free();
     }
   }
 

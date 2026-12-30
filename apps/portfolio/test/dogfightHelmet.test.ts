@@ -18,6 +18,7 @@ import { wearGhost } from "@/dogfight/scene/ghost";
 import { CombatSeat } from "@/dogfight/seat/CombatSeat";
 import { flightStateTiles } from "@/jet/cockpit/pages/flightState";
 import { takeSeat } from "@/jet/cockpit/seat";
+import { createEmptyApproach } from "./noAirfields";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -122,6 +123,7 @@ const combatWith = (missiles: unknown[], height = 4000) => {
     foe,
     others: { seen: new Map([[1, foe]]) },
     missiles: new Map(missiles.entries()),
+    approach: createEmptyApproach(),
   } as unknown as Combat;
 };
 const track = (changes: object = {}) => ({

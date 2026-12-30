@@ -28,6 +28,8 @@ export class ShownJet {
   isSeen = false;
   isFiring = false;
   isBayOpen = false;
+  /** How far its landing gear is out, from 0 to 1 */
+  gear = 0;
   wingStores = NO_STORES;
 
   /** @hot */
@@ -56,6 +58,7 @@ export class ShownJet {
     this.isSeen = jet.isSeen;
     this.isFiring = jet.isFiring;
     this.isBayOpen = jet.isBayOpen;
+    this.gear = jet.gear;
     this.wingStores = jet.wingStores;
 
     return this;

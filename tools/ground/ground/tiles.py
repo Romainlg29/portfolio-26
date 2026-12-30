@@ -11,7 +11,7 @@ import numpy
 from PIL import Image
 from scipy import ndimage
 
-from . import pictures, sources
+from . import airfields, pictures, sources
 from .heights import STEP_METERS
 from .place import FAR, NEAR
 from .triangles import triangulate
@@ -26,6 +26,11 @@ QUALITY = 60
 MESH_PIXELS = 1.0
 # And the finest by no more than this, whatever their pixels: they are flown over low, and into
 FINEST_MESH_METERS = 4.0
+# But round an airfield they are what is rolled on, and as even as a runway: they count in finer steps
+AIRFIELD_MESH_METERS = 0.1
+AIRFIELD_STEP_METERS = 0.1
+# Where the exact heights are, beside the steps of each square
+AIRFIELDS = "airfields"
 # Skirts hang from a tile's sides, to hide what is between it and a coarser one. In the same share
 SKIRT_PIXELS = 1.5
 
@@ -77,6 +82,16 @@ class Tile:
         return self.side_meters / PIXELS
 
     @property
+    def is_of_airfield(self):
+        """Whether it is one of the fine ones, with some of an airfield on it."""
+        return self.is_detailed and airfields.reaches(self.west_meters, self.north_meters, self.side_meters)
+
+    @property
+    def step_meters(self):
+        """What its heights are counted in."""
+        return AIRFIELD_STEP_METERS if self.is_of_airfield else STEP_METERS
+
+    @property
     def is_detailed(self):
         """Whether it is of a place whose pictures are finer than the island's, and goes on being halved."""
         if self.level < FAR_LEVEL or self.square is not FAR:
@@ -103,7 +118,26 @@ def _cut(tile, steps):
     column = round((tile.west_meters + square.half_meters) / square.cell_meters)
     row = round((tile.north_meters + square.half_meters) / square.cell_meters)
     cells = round(tile.side_meters / square.cell_meters)
-    return steps[square][row : row + cells + 1, column : column + cells + 1] * float(STEP_METERS)
+    part = slice(row, row + cells + 1), slice(column, column + cells + 1)
+    if tile.is_of_airfield and square is FAR:
+        return steps[AIRFIELDS][0][part]
+    return steps[square][part] * float(STEP_METERS)
+
+
+def _with_airfields(steps):
+    """Along with the steps, the island in metres, where a runway is no staircase, and which corners that has moved."""
+    return {**steps, AIRFIELDS: airfields.level(steps[FAR] * float(STEP_METERS), FAR)}
+
+
+def _is_near_moved(tile, steps):
+    """The corners of a tile that are of an airfield, or next to one that is."""
+    moved = steps[AIRFIELDS][1]
+    column = round((tile.west_meters + FAR.half_meters) / FAR.cell_meters)
+    row = round((tile.north_meters + FAR.half_meters) / FAR.cell_meters)
+    cells = round(tile.side_meters / FAR.cell_meters)
+    part = moved[max(row - 2, 0) : row + cells + 3, max(column - 2, 0) : column + cells + 3]
+    near = ndimage.binary_dilation(part, iterations=2)
+    return near[2 : 3 + cells, 2 : 3 + cells]
 
 
 def _paint(tile, painted):
@@ -175,9 +209,15 @@ def _hang_skirts(corners, triangles, cells):
     return hanging, numpy.concatenate([triangles, *skirts])
 
 
-def _build_mesh(tile, meters):
+def _build_mesh(tile, steps):
+    meters = _cut(tile, steps)
     most_off = tile.pixel_meters * MESH_PIXELS
-    corners, triangles = triangulate(meters, most_off if tile.children else min(most_off, FINEST_MESH_METERS))
+    weights = 1.0
+    if not tile.children:
+        most_off = min(most_off, FINEST_MESH_METERS)
+        if tile.is_of_airfield:
+            weights = numpy.where(_is_near_moved(tile, steps), most_off / AIRFIELD_MESH_METERS, 1.0)
+    corners, triangles = triangulate(meters, most_off, weights)
     if len(triangles) == 0:
         return None
     cells = meters.shape[0] - 1
@@ -189,7 +229,7 @@ def _build_mesh(tile, meters):
     # In cells and in steps, which the node makes metres
     points = numpy.zeros((len(corners), 4), "<i2")
     points[:, 0] = corners[:, 1]
-    points[:, 1] = numpy.floor(heights / STEP_METERS)
+    points[:, 1] = numpy.floor(heights / tile.step_meters + 1e-6)
     points[:, 2] = corners[:, 0]
     middles = 0.5 + corners[:, ::-1] / cells * (PIXELS - 1)
     places = numpy.round(middles / PIXELS * 65535).astype("<u2")
@@ -199,6 +239,7 @@ def _build_mesh(tile, meters):
 def _pack(tile, mesh, picture):
     """A glTF 2.0 file: x east, y up and z south, as the page has them."""
     points, places, triangles = mesh
+    step_meters = tile.step_meters
     is_small = len(points) < 65536
     parts = [
         (points.tobytes(), {"byteStride": 8, "target": _VERTICES}),
@@ -223,7 +264,7 @@ def _pack(tile, mesh, picture):
                 "name": tile.square.name,
                 "mesh": 0,
                 "translation": [tile.west_meters, 0, tile.north_meters],
-                "scale": [cell_meters, STEP_METERS, cell_meters],
+                "scale": [cell_meters, step_meters, cell_meters],
             }
         ],
         "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "TEXCOORD_0": 1}, "indices": 2, "material": 0}]}],
@@ -268,7 +309,7 @@ def _box(tile, lowest, highest):
 
 def _write(tile, steps, painted, plain, folder):
     """Writes a tile and all that are finer, and returns what the tileset says of it. Nothing for one of only sea."""
-    mesh = _build_mesh(tile, _cut(tile, steps))
+    mesh = _build_mesh(tile, steps)
     if mesh is None:
         return None
     if tile.level == FAR_LEVEL and tile.is_detailed:
@@ -276,14 +317,19 @@ def _write(tile, steps, painted, plain, folder):
     children = [_write(child, steps, painted, plain, folder) for child in tile.children]
     children = [child for child in children if child is not None]
     file = _pack(tile, mesh, _paint(tile, painted[tile.square]))
+    return _describe(tile, mesh, file, children, folder)
+
+
+def _describe(tile, mesh, file, children, folder):
+    """Puts a tile where the page asks for it, and says of it what the tileset has to."""
     path = folder / str(tile.level) / str(tile.column) / f"{tile.row}.glb"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(file)
-    heights = mesh[0][:, 1] * STEP_METERS
+    meters = mesh[0][:, 1] * tile.step_meters
     # One that changes has another address, so that each can be kept for good
     version = hashlib.sha256(file).hexdigest()[:8]
     entry = {
-        "boundingVolume": {"box": _box(tile, int(heights.min()), int(heights.max()))},
+        "boundingVolume": {"box": _box(tile, int(numpy.floor(meters.min())), int(numpy.ceil(meters.max())))},
         "geometricError": tile.pixel_meters if children else 0,
         "content": {"uri": f"{path.relative_to(folder).as_posix()}?v={version}"},
     }
@@ -301,8 +347,19 @@ def write(steps, colors, plain, folder):
         square: _coarsen(Picture(color, 2 * square.half_meters / color.shape[0]), PIXELS)
         for square, color in colors.items()
     }
-    root = _write(Tile(0, 0, 0), steps, painted, plain, folder)
+    root = _write(Tile(0, 0, 0), _with_airfields(steps), painted, plain, folder)
     _save({**root, "refine": "REPLACE"}, folder)
+
+
+def _reshape(tile, steps, entry, folder):
+    """Makes the ground of a coarse tile anew, and leaves its picture."""
+    mesh = _build_mesh(tile, steps)
+    file = (folder / entry["content"]["uri"].split("?")[0]).read_bytes()
+    length = struct.unpack_from("<I", file, 12)[0]
+    view = json.loads(file[20 : 20 + length])["bufferViews"][3]
+    start = 28 + length + view["byteOffset"]
+    file = _pack(tile, mesh, file[start : start + view["byteLength"]])
+    return _describe(tile, mesh, file, entry["children"], folder)
 
 
 def write_details(steps, plain, folder):
@@ -314,6 +371,8 @@ def write_details(steps, plain, folder):
             return _write(tile, steps, {}, plain, folder) if tile.is_detailed else entry
         if "children" not in entry:
             return entry
+        if airfields.reaches(tile.west_meters, tile.north_meters, tile.side_meters):
+            entry = _reshape(tile, steps, entry, folder)
         by_place = {tuple(child["content"]["uri"].split("?")[0].split("/")): child for child in entry["children"]}
         children = [
             renew(child, by_place[name])
@@ -322,4 +381,5 @@ def write_details(steps, plain, folder):
         ]
         return {**entry, "children": children}
 
+    steps = _with_airfields(steps)
     _save(renew(Tile(0, 0, 0), tileset["root"]), folder)

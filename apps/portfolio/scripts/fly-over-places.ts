@@ -1,3 +1,5 @@
+import { AIRFIELDS } from "./fly-over-airfields.ts";
+
 /** Where `fly-over.ts` can fly, and what is there with the jet. */
 export type Place = {
   /** Metres east, over the sea, and south of the middle */
@@ -29,6 +31,8 @@ export type Place = {
   beside?: [number, number, number];
   /** Flares let go so many seconds before it */
   flares?: number;
+  /** How far its landing gear is out, from 0 to 1 */
+  gear?: number;
   /** Whose gun fires, all the while */
   firing?: "own" | "foe";
   /** Whether the visitor's rounds strike `foe` */
@@ -401,6 +405,7 @@ export const PLACES: Readonly<Record<string, Place>> = {
     throttle: 1.1,
     foe: [32, -5, 150],
   },
+  ...AIRFIELDS,
   bonifacio: {
     position: [38_000, 700, 95_000],
     headingDegrees: 60,

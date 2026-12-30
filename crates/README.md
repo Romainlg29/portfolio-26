@@ -151,6 +151,38 @@ A fight only has wind if it was asked for (`Fight::in_wind`). The server and the
 Recordings from before, and tests, have still air. An older server says no `windSeed`, and its
 page flies in still air as well.
 
+## Airfields
+
+Ajaccio, Bastia, Calvi, Figari and Solenzara have their real runways, in `ground/airfields.json`:
+where each end is, how high, and how wide it is. `airfield.rs` reads them for the fight, the
+server and the page. `../tools/ground` levels the land under them, to an even slope from one end to
+the other and 75 m to both sides.
+
+`wheels.rs` is what carries a jet there. It asks only for a gear that is all the way out:
+
+- **The legs** give way by half a metre at most. Past that, at about 7 m/s down, the jet is lost, as it
+  is with the gear in, or if a wing, the nose or the tail touches.
+- **Rolling:** the pedals steer the nose wheel, less so the faster it goes. The air brake brakes the wheels too, as does
+  an idle throttle. Tyres grip less on the grass beside the runway.
+- **Elsewhere** than on an airfield, up to 400 m beside its runway and 250 m past its ends, no wheel carries.
+- On the ground the lever does not fold the legs.
+
+It keeps nothing from one step to the next, so nothing of it is sent or recorded.
+
+`fight/service.rs` is the crew. A jet that stands on an airfield with its throttle idle gets, all
+at once:
+
+| What               | How fast                                                            |
+| ------------------ | ------------------------------------------------------------------- |
+| Fuel               | 250 kg a second, to as much as it began with                        |
+| Gun, flares, chaff | A crate each half a second: 12 rounds, 4 flares or 4 of chaff       |
+| Missiles           | One each 2 s, where it hung                                         |
+| Repairs            | Hull, airframe, systems, a jammed gear or bay: all of it after 12 s |
+
+It stops as soon as the jet moves or its throttle is up, and can be shot at meanwhile. The view's
+`you.serviceSeconds` is what is left of it, 0 when the jet is ready, and null when nobody is at it.
+Bots do not land.
+
 ## Locking
 
 A missile is only launched at a locked jet. There are two ways to a lock
@@ -400,7 +432,7 @@ out, in `overspeeds`: `airframe`, `bay` and `gear`. A bot takes the power off at
 wings bear, and brakes at 99 %.
 
 The hull has 100 points, which strikes on the skin and fires take. A jet is down without
-hull, without either wing or without its pilot. Nothing is repaired in a fight.
+hull, without either wing or without its pilot. Only at an airfield is anything repaired.
 
 The page never says that anything was struck, on either jet. The pilot has the jet's own
 behaviour, the sound, the shake, the cautions and the picture of their own jet's systems.

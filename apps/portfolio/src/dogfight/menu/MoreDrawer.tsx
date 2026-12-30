@@ -1,8 +1,7 @@
 import { type FC, useCallback, useState } from "react";
-import { press } from "@/jet/cockpit/actions";
 import type { HelmetSetting } from "@/jet/cockpit/seat";
 import { FullscreenKey } from "@/shell/FullscreenKey";
-import { Icon, type IconName } from "@/shell/Icon";
+import type { IconName } from "@/shell/Icon";
 import { usePress } from "@/shell/usePress";
 import type { Dogfight } from "../combat/Dogfight";
 import { useDogfight } from "../combat/useDogfight";
@@ -10,19 +9,10 @@ import { canFeel, isVibrationOn } from "../haptics/vibration";
 import { useControls } from "../input/useControls";
 import { type Helmet, useHelmet } from "../hud/useHelmet";
 import { pressSeatKey } from "../seat/seatKeys";
+import { JetKeys } from "./JetKeys";
 import { keepTouch } from "./keepTouch";
+import { KeyFace } from "./KeyFace";
 import { TouchPicture } from "./TouchPicture";
-import { useTouchKeys } from "./useTouchKeys";
-
-/** What is seen of a key: a round of glass, lit while it is on, and its name under it. */
-const Face: FC<{ icon: IconName; name: string }> = ({ icon, name }) => (
-  <>
-    <span className="touch-face">
-      <Icon name={icon} />
-    </span>
-    <span className="touch-drawer-name">{name}</span>
-  </>
-);
 
 type HelmetKeyProps = {
   icon: IconName;
@@ -42,89 +32,8 @@ const HelmetKey: FC<HelmetKeyProps> = ({ setting, state, icon, name }) => {
       aria-pressed={isOn}
       {...press}
     >
-      <Face icon={icon} name={name} />
+      <KeyFace icon={icon} name={name} />
     </button>
-  );
-};
-
-type JetKeyProps = {
-  dogfight: Dogfight;
-  icon: IconName;
-  action: "toggleLimiter" | "switchRadar" | "switchWeapon";
-  name: string;
-  isOn?: boolean;
-};
-
-const JetKey: FC<JetKeyProps> = ({ dogfight, action, icon, name, isOn }) => {
-  const press = usePress(
-    useCallback(() => dogfight.combat.act(action), [dogfight, action]),
-  );
-
-  return (
-    <button
-      type="button"
-      className="touch-drawer-key"
-      aria-pressed={isOn}
-      {...press}
-    >
-      <Face icon={icon} name={name} />
-    </button>
-  );
-};
-
-const flipAirBrake = (): void => press("air-brake");
-
-const AirBrakeKey: FC = () => {
-  const isOut = useTouchKeys((keys) => keys.isBrakeOut);
-  const flip = usePress(flipAirBrake);
-
-  return (
-    <button
-      type="button"
-      className="touch-drawer-key"
-      aria-pressed={isOut}
-      {...flip}
-    >
-      <Face icon="airBrake" name="Air brake" />
-    </button>
-  );
-};
-
-/** The keys that say how the jet is set, and change it. */
-const JetKeys: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
-  const isRadarOn = useTouchKeys((keys) => keys.isRadarOn);
-  const isLimiterOff = useTouchKeys((keys) => keys.isLimiterOff);
-  const hasMissiles = useTouchKeys(({ isGunsOnly }) => !isGunsOnly);
-  const isRadarMissile = useTouchKeys(
-    ({ weapon }) => weapon === "aam_long_range",
-  );
-
-  return (
-    <>
-      {hasMissiles ? (
-        <JetKey
-          dogfight={dogfight}
-          action="switchWeapon"
-          icon="missile"
-          name={isRadarMissile ? "Radar missile" : "Heat missile"}
-        />
-      ) : null}
-      <AirBrakeKey />
-      <JetKey
-        dogfight={dogfight}
-        action="switchRadar"
-        icon="radar"
-        name="Radar"
-        isOn={isRadarOn}
-      />
-      <JetKey
-        dogfight={dogfight}
-        action="toggleLimiter"
-        icon="limiter"
-        name="AoA limiter"
-        isOn={!isLimiterOff}
-      />
-    </>
   );
 };
 
@@ -144,7 +53,7 @@ const VibrationKey: FC = () => {
       aria-pressed={isOn}
       {...press}
     >
-      <Face icon="vibration" name="Vibration" />
+      <KeyFace icon="vibration" name="Vibration" />
     </button>
   );
 };
@@ -156,7 +65,7 @@ const MenuKey: FC = () => {
 
   return (
     <button type="button" className="touch-drawer-key" {...press}>
-      <Face icon="menu" name="Menu" />
+      <KeyFace icon="menu" name="Menu" />
     </button>
   );
 };
@@ -212,7 +121,7 @@ export const MoreDrawer: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
           />
           <VibrationKey />
           <FullscreenKey className="touch-drawer-key">
-            <Face icon="larger" name="Fullscreen" />
+            <KeyFace icon="larger" name="Fullscreen" />
           </FullscreenKey>
           <MenuKey />
         </div>

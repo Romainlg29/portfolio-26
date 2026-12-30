@@ -46,6 +46,7 @@ import { NOZZLES } from "./nozzles";
 import { OtherStores } from "./OtherStores";
 import { Reheat } from "./Reheat";
 import { loadStoreShapes } from "./storeShapes";
+import { ShownGear } from "./ShownGear";
 import { ShownWings } from "./ShownWings";
 import { testDepth } from "./testDepth";
 import { useHeat } from "./useHeat";
@@ -175,8 +176,7 @@ const createCopy = (model: JetModel): Object3D => clone(model.scene);
  * a replay their own. The rest are `FarJets`.
  */
 export const OutsideJet: FC<OutsideJetProps> = ({ theatre, who }) => {
-  const { finestJetLevel } = useQuality();
-  const model = use(loadOutsideJet(finestJetLevel));
+  const model = use(loadOutsideJet(useQuality().finestJetLevel));
   const shapes = use(loadStoreShapes());
   const object = useMemo(() => createCopy(model), [model]);
   const group = useRef<Group>(null);
@@ -229,6 +229,7 @@ export const OutsideJet: FC<OutsideJetProps> = ({ theatre, who }) => {
           <ShownWings readAirframe={readAirframe} />
           <Reheat ref={flames} flight={flight} throttles={throttles} />
         </Airframe>
+        <ShownGear theatre={theatre} who={who} jet={object} />
         <primitive object={stores} />
         <WingVapour ref={vapour} object={object} flight={flight} />
         <HighTrails

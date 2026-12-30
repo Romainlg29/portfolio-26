@@ -32,6 +32,7 @@ type Exports = {
   ground_cell_meters: (isNear: boolean) => number;
   map_meters: () => number;
   ground_height: (x: number, z: number) => number;
+  airfields: () => number;
   hang: (bytes: number, battle: number) => void;
   fly: (seconds: number) => void;
   train: (...terms: TrainingTerms) => void;
@@ -347,6 +348,11 @@ export class Rules {
       drawSeed(),
       SKIES.indexOf(sky),
     );
+  }
+
+  /** Where a jet can land, as JSON says it. */
+  airfields(): unknown {
+    return this._readText(this._exports.airfields());
   }
 
   /** What is to be done on a day, counted since 1970, as JSON says it. */

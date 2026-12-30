@@ -75,6 +75,8 @@ const beginFight = () => {
     hang: () => {},
     step: () => {},
     reach: () => null,
+    airfields: () => [],
+    groundHeight: () => 0,
   } as unknown as Rules;
   const combat = new Combat(
     rules,

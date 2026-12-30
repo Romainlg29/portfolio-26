@@ -144,7 +144,12 @@ const viewOf = (targetId: 1 | 2): View => {
 const flying = () => {
   const sent: PilotMessage[] = [];
   const combat = new Combat(
-    { hang: vi.fn(), reset: vi.fn() } as unknown as Rules,
+    {
+      hang: vi.fn(),
+      reset: vi.fn(),
+      airfields: () => [],
+      groundHeight: () => 0,
+    } as unknown as Rules,
     { send: (message) => sent.push(message), close: vi.fn() },
     new PilotInput([]),
   );

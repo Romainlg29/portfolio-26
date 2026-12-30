@@ -5,6 +5,8 @@ import type { WebGPURenderer } from "three/webgpu";
 import { useQuality } from "@/quality";
 import { recordPasses } from "@/scene/rehearse";
 import { useInstance } from "@aeronautic/core/react";
+import { Runways } from "../airfields/Runways";
+import { readAirfields } from "../airfields/airfields";
 import { CloudView } from "../clouds/cloudView";
 import { nothingSolid } from "../clouds/solidScene";
 import { type CloudMoment, WornClouds } from "../clouds/WornClouds";
@@ -16,6 +18,7 @@ import type { Ground } from "../ground";
 import { isInVr, useVr } from "../vr/useVr";
 import { isTurnOfClouds } from "../vr/turns";
 import { wornDetail } from "../vr/wornDetail";
+import { amountsOf } from "./amounts";
 import type { Sea } from "./Sea";
 import { showSight } from "./sight";
 import { SkyDome } from "./SkyDome";
@@ -86,6 +89,7 @@ type Surroundings = {
   dome: SkyDome;
   ground: Ground;
   sea: Sea;
+  runways: Runways;
   clouds: CloudsOfBothKinds;
   skies: Skies;
   renderer: WebGPURenderer;
@@ -105,7 +109,7 @@ const moment: CloudMoment = {
  * @hot
  */
 export const followSurroundings = (
-  { dome, ground, sea, clouds, skies, renderer }: Surroundings,
+  { dome, ground, sea, runways, clouds, skies, renderer }: Surroundings,
   theatre: Theatre,
   seconds: number,
   camera: PerspectiveCamera,
@@ -120,6 +124,7 @@ export const followSurroundings = (
   ground.alsoShow(useVr.getState().picture);
   if (isWorn) ground.fit(wornDetail);
   ground.follow(eye, camera, renderer);
+  runways.follow(eye, camera.position, theatre.sky);
   sea.follow(eye, seconds, camera, renderer);
   if (!isWorn) clouds.sky.follow(eye, seconds, camera, renderer);
   if (isWorn) {
@@ -138,6 +143,16 @@ export const useSurroundings = (rules: Rules): Surroundings => {
   const { tier, antialias } = useQuality();
   const dome = useInstance(() => new SkyDome(), []);
   const { ground, sea } = useSurface(rules, tier);
+  const runways = useInstance(
+    () =>
+      new Runways(
+        readAirfields(rules),
+        ground.shades[1],
+        amountsOf(tier).runwayLampMeters,
+      ),
+    [rules, ground, tier],
+    (made) => made.free(),
+  );
   const clouds = useClouds(antialias);
   const scene = useThree((state) => state.scene);
   const renderer = useThree((state) => state.renderer) as WebGPURenderer;
@@ -147,5 +162,5 @@ export const useSurroundings = (rules: Rules): Surroundings => {
     (made) => made.free(),
   );
 
-  return { dome, ground, sea, clouds, skies, renderer };
+  return { dome, ground, sea, runways, clouds, skies, renderer };
 };

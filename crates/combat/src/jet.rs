@@ -10,6 +10,7 @@ use crate::airframe::{Airframe, Part};
 use crate::overspeed::Rush;
 use crate::pilot::{self, Comfort};
 use crate::systems::{Around, SECONDARY_IS_SLOWER, Switches, Systems};
+use crate::wheels::{self, Rolling};
 use crate::wind::{self, Breeze, Winds};
 use aeronautic_flight_data::{Air, Controls as Deflections};
 use glam::{Quat, Vec3};
@@ -119,6 +120,8 @@ const COUNTED_ON: f32 = 0.3;
 const PULLS_IN_A_ROLL: f32 = 0.3;
 const ROLLS_IN_A_PULL: f32 = 0.5;
 const LEAST_SPARED: f32 = 0.1;
+/// Metres a second under which the wings do nothing for a jet on its wheels.
+const FLIES_AT_SPEED: f32 = 30.0;
 /// Pascals under which no wing lifts anything worth telling.
 const LEAST_LIFTING_PRESSURE: f32 = 1.0;
 /// Radians. Under it there is no telling how far aside it could be held.
@@ -344,10 +347,13 @@ impl Jet {
             Controls { throttle: controls.throttle, switches: controls.switches, ..Controls::default() };
         let controls = if self.is_pilot_out() { &limp } else { controls };
         let is_dry = self.fuel_kilograms <= 0.0;
+        let standing_weight = (burden.mass_kilograms + self.fuel_kilograms) * GRAVITY;
+        let rolling = wheels::roll(self, controls, self.turning(), standing_weight);
         let around = Around {
             speed: self.velocity.distance(breeze.wind),
             altitude_meters: self.position.y,
             load_factor: self.load_factor,
+            is_on_wheels: rolling.is_some(),
         };
         self.systems.step(controls.switches, breeze, &around, seconds);
         self.fuel_kilograms = self.systems.dump(self.fuel_kilograms, seconds);
@@ -363,7 +369,7 @@ impl Jet {
         let airflow = self.velocity - breeze.wind;
         let speed = airflow.length().max(LEAST_AIRSPEED);
         let through_air = self.attitude.inverse() * airflow;
-        let alpha = atan2f(-through_air.y, -through_air.z);
+        let alpha = atan2f(-through_air.y, -through_air.z) * settled(rolling.as_ref(), speed);
         let sideslip = asinf((through_air.x / speed).clamp(-1.0, 1.0));
         let pressure = 0.5 * density(self.position.y) * speed * speed;
         let mach = speed / speed_of_sound(self.position.y);
@@ -432,7 +438,8 @@ impl Jet {
         // To lift the nose, the nozzles push the tail down
         let thrust_direction = self.attitude
             * Vec3::new(-sinf(yaw * NOZZLE_RADIANS), -sinf(pitch * NOZZLE_RADIANS), -1.0).normalize();
-        let force = from_air + thrust_direction * engines_thrust;
+        let from_wheels = rolling.map_or(Vec3::ZERO, |rolling| rolling.force);
+        let force = from_air + from_wheels + thrust_direction * engines_thrust;
 
         self.turn(
             controls,
@@ -455,6 +462,7 @@ impl Jet {
                 bears: (FULL_LOAD_KILOGRAMS / (mass + HUNG_COUNTS_MORE * hung.kilograms)).min(1.0),
                 unseen_roll,
                 thrust: engines_thrust,
+                rolling,
             },
             up.y,
             right.y,
@@ -462,7 +470,7 @@ impl Jet {
         );
 
         self.angle_of_attack_radians = alpha;
-        self.load_factor = from_air.dot(up) / weight;
+        self.load_factor = (from_air + from_wheels).dot(up) / weight;
         let comfort = Comfort { chokes: self.systems.chokes(self.position.y), rests: self.systems.rests() };
         // Nor does the pilot of a jet that outdoes the real one tire of it
         self.stamina = if self.boost > 1.0 {
@@ -609,18 +617,21 @@ impl Jet {
             -(roll_rate * sine + yaw_rate * cosine),
             -(roll_rate * cosine - yaw_rate * sine),
         );
+        let wanted = flow.rolling.map_or(wanted, |rolling| wanted.lerp(rolling.wanted, rolling.share));
 
         self.steer(wanted, controls.airbrake, flow, seconds);
     }
 
-    /// What the air does to it by itself, with every surface let go.
+    /// What the air and the wheels do to it by themselves, with every surface let go.
     fn turned_by_air(&self, flow: &Flow) -> Vec3 {
         let inertia = flow.inertia();
         let rudderless =
             RUDDERLESS_CUBIC_METERS * self.airframe.rudder_loss() * flow.pressure * flow.sideslip;
         let rates = self.turning();
 
-        flow.push.moment * flow.lift_share + Vec3::Y * rudderless - rates.cross(inertia * rates)
+        let by_air = flow.push.moment * flow.lift_share + Vec3::Y * rudderless - rates.cross(inertia * rates);
+
+        flow.rolling.map_or(by_air, |rolling| by_air + rolling.moment)
     }
 
     /// What it lifts once its elevons only hold its nose where it is. As they move they push
@@ -716,6 +727,8 @@ struct Flow {
     unseen_roll: f32,
     /// What the air does to a whole jet
     push: Push,
+    /// And what the ground does, while it is on its wheels
+    rolling: Option<Rolling>,
 }
 
 impl Flow {
@@ -724,6 +737,11 @@ impl Flow {
         Vec3::from_array(aerodynamics::reference().inertia_square_meters) * self.mass
             + Vec3::Z * self.hung_swing
     }
+}
+
+/// On its wheels and slow, where the air comes from says nothing of how the jet flies.
+fn settled(rolling: Option<&Rolling>, speed: f32) -> f32 {
+    rolling.map_or(1.0, |_| (speed / FLIES_AT_SPEED).min(1.0))
 }
 
 fn stalled_share(alpha: f32) -> f32 {

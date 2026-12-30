@@ -26,7 +26,7 @@ type Seen = Pick<
   | "damage"
   | "isFiring"
   | "isBayOpen"
-> & { systems: Pick<View["you"]["systems"], "engines"> };
+> & { systems: Pick<View["you"]["systems"], "engines" | "gear"> };
 
 type Turns = ReturnType<typeof recordedFrame.parse>["turns"];
 
@@ -45,6 +45,7 @@ const writeJet = (
   jet.damage = seen.damage;
   jet.isFiring = seen.isFiring;
   jet.isBayOpen = seen.isBayOpen;
+  jet.gear = seen.systems.gear;
   jet.wingStores = wingStores;
   jet.isSeen = true;
 };
