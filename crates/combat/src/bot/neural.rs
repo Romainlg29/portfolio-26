@@ -77,6 +77,11 @@ const GUN_FREE_RADIANS: f32 = 0.06;
 /// missile locks from. The first holds fire.
 const LAUNCHES_WITHIN: [f32; 5] = [0.0, 0.4, 0.6, 0.8, 0.95];
 
+/// In a melee an ace's choices are drawn less sharply than its network has them, so that it
+/// is harder to foresee for the many who shoot at it: this is what its logits are taken by.
+/// In a duel the exact choice counts for more.
+const MELEE_SHARPNESS: f32 = 0.5;
+
 /// What it does by reflex, beside what its network chooses.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Reflexes {
@@ -799,7 +804,13 @@ impl Bot {
             && let Some(network) = &mind.network
         {
             let told = self.tell(&mind, view, fight);
-            let logits = network.forward(&told, &mut mind.memory);
+            let mut logits = network.forward(&told, &mut mind.memory);
+
+            // Weighed for the model of the fights with missiles, and for an ace
+            if fight.is_melee() && fight.battle() != Battle::Guns && self.skill == Skill::Ace {
+                logits.iter_mut().for_each(|logit| *logit *= MELEE_SHARPNESS);
+            }
+
             mind.choice = Choice::draw(&logits, &mut self.random);
             mind.steps_to_choice = mind.reflexes.steps_between_choices;
             mind.is_fresh = true;
