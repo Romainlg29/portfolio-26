@@ -631,7 +631,9 @@ of it.
   hidden strips of `MirrorStrips`. Glisse looks for them where the glass is, and takes
   what is in an element with `overflow: hidden` as cut at its edge, so `body` has none.
   Each copy has Safari's page wait for its graphics process, so the strips rest for
-  nine times as long as a copy took, and take the last picture in any case.
+  nine times as long as a copy took, and take the last picture in any case. It is made
+  once the frame's code is over (`afterFrame`): Safari never shows a picture that was
+  read before.
 - It is set as Apple's own is over a dark picture (`glass.css`): nearly clear, a fine
   bright rim, what is behind bent far in, and words in the device's typeface. Over text
   it is darker and frosted, for its words to be read.

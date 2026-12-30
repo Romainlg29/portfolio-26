@@ -1,3 +1,5 @@
+import { afterFrame } from "@/scene/afterFrame";
+
 /** The strips there are of the picture, each a canvas right under what it repeats. */
 const strips = new Set<HTMLCanvasElement>();
 /** Fine enough for what is seen through glass, and little to copy. */
@@ -86,6 +88,16 @@ export const restAfter = (copyMilliseconds: number): number =>
 let restsUntil = 0;
 let untilNext: ReturnType<typeof setTimeout> | undefined;
 
+const copyToAll = (picture: HTMLCanvasElement): void => {
+  const start = performance.now();
+
+  for (const strip of strips) copyTo(strip, picture);
+
+  const end = performance.now();
+
+  restsUntil = end + restAfter(end - start);
+};
+
 /**
  * Copies what was just drawn. It must be asked in the frame that drew it. Safari has the
  * page wait there for its graphics process, for as long as that has other work: the
@@ -94,22 +106,18 @@ let untilNext: ReturnType<typeof setTimeout> | undefined;
 export const copyPicture = (picture: HTMLCanvasElement): void => {
   if (strips.size === 0) return;
 
-  const start = performance.now();
+  const early = restsUntil - performance.now();
 
-  if (start < restsUntil) {
+  if (early > 0) {
     untilNext ??= setTimeout(() => {
       untilNext = undefined;
       askFrame();
-    }, restsUntil - start);
+    }, early);
 
     return;
   }
 
   clearTimeout(untilNext);
   untilNext = undefined;
-  for (const strip of strips) copyTo(strip, picture);
-
-  const end = performance.now();
-
-  restsUntil = end + restAfter(end - start);
+  afterFrame(() => copyToAll(picture));
 };
