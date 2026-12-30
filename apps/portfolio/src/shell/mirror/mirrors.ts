@@ -1,6 +1,6 @@
 import { afterFrame } from "@/scene/afterFrame";
 
-/** A canvas that says how often it was painted: `vite/stillGlass.ts` has Glisse read it. */
+/** A canvas that says how often it was painted: `vite/libraryFixes.ts` has Glisse read it. */
 type Strip = HTMLCanvasElement & { copies?: number };
 
 /** The strips there are of the picture, each a canvas right under what it repeats. */

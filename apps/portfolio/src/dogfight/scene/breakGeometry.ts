@@ -19,7 +19,7 @@ class Points {
   protected readonly _sides: Float32Array;
   /** Two points, and how far from the first to the second */
   protected readonly _between: [number, number, number][] = [];
-  protected readonly _known = new Map<string, number>();
+  protected readonly _known = new Map<number, number>();
   protected readonly _count: number;
 
   constructor(source: BufferGeometry, placed: Matrix4, cut: Cut) {
@@ -41,7 +41,7 @@ class Points {
   /** The point where an edge is cut: one for both triangles beside it. */
   cutBetween(one: number, two: number): number {
     const [from, to] = one < two ? [one, two] : [two, one];
-    const key = `${from} ${to}`;
+    const key = from * this._count + to;
     const known = this._known.get(key);
 
     if (known !== undefined) return known;
@@ -92,23 +92,30 @@ const createHalf = (
   corners: readonly number[],
 ): BufferGeometry => {
   const half = new BufferGeometry();
-  const places = new Map<number, number>();
-  const packed = corners.map((corner) => {
-    const place = places.get(corner) ?? places.size;
+  const { count } = attributes.position!;
+  /** Where each point goes, plus one: 0 for those that are left out */
+  const places = new Uint32Array(count);
+  const packed = new Uint32Array(corners.length);
+  let size = 0;
 
-    places.set(corner, place);
+  for (let i = 0; i < corners.length; i += 1) {
+    const corner = corners[i]!;
 
-    return place;
-  });
+    if (places[corner] === 0) places[corner] = size += 1;
+    packed[i] = places[corner]! - 1;
+  }
 
-  half.setIndex(new BufferAttribute(new Uint32Array(packed), 1));
+  half.setIndex(new BufferAttribute(packed, 1));
   for (const [name, { array, itemSize, normalized }] of Object.entries(
     attributes,
   )) {
     const Numbers = array.constructor as new (length: number) => typeof array;
-    const kept = new Numbers(places.size * itemSize);
+    const kept = new Numbers(size * itemSize);
 
-    for (const [from, to] of places) {
+    for (let from = 0; from < count; from += 1) {
+      const to = places[from]! - 1;
+
+      if (to < 0) continue;
       for (let item = 0; item < itemSize; item += 1) {
         kept[to * itemSize + item] = array[from * itemSize + item]!;
       }
@@ -135,17 +142,25 @@ export const breakGeometry = (
   const broken: number[] = [];
   const rimCorners: number[] = [];
 
-  for (let at = 0; at < count; at += CORNERS) {
-    const corners = [at, at + 1, at + 2].map((i) =>
-      index ? index.getX(i) : i,
-    );
-    const halves = [kept, broken] as const;
-    const sides = corners.map((corner) => points.isBroken(corner));
+  const cornerAt = (at: number): number => (index ? index.getX(at) : at);
 
-    if (sides[0] === sides[1] && sides[1] === sides[2]) {
-      halves[Number(sides[0])]!.push(...corners);
+  for (let at = 0; at < count; at += CORNERS) {
+    const first = cornerAt(at);
+    const second = cornerAt(at + 1);
+    const third = cornerAt(at + 2);
+    const isFirstBroken = points.isBroken(first);
+    const isSecondBroken = points.isBroken(second);
+    const isThirdBroken = points.isBroken(third);
+
+    // Nearly all of them are whole
+    if (isFirstBroken === isSecondBroken && isSecondBroken === isThirdBroken) {
+      (isFirstBroken ? broken : kept).push(first, second, third);
       continue;
     }
+
+    const corners = [first, second, third];
+    const sides = [isFirstBroken, isSecondBroken, isThirdBroken];
+    const halves = [kept, broken] as const;
 
     // The corner that is alone on its side comes first, turning the same way
     const alone = [0, 1, 2].find(

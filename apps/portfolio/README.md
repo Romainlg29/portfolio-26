@@ -634,7 +634,7 @@ of it.
   nine times as long as a copy took, and take the last picture in any case. It is made
   once the frame's code is over (`afterFrame`): Safari never shows a picture that was
   read before. Glisse takes a canvas as another picture in each frame of the screen:
-  `vite/stillGlass.ts` has it go by the strips' count of copies, so that it rests
+  `vite/libraryFixes.ts` has it go by the strips' count of copies, so that it rests
   while nothing moves.
 - It is set as Apple's own is over a dark picture (`glass.css`): nearly clear, a fine
   bright rim, what is behind bent far in, and words in the device's typeface. Over text
@@ -948,6 +948,9 @@ README has the protocol.
 - Unpacked, a picture takes as much memory as it does on the graphics card. `letGo.ts`
   closes each once the card has it: with all that is sharpest, 580 MB of 720 MB. A
   texture cloned later, or one sent again, would find nothing: give it a picture first.
+- Three spaces out each normal of the jets as it first sends them. `vite/libraryFixes.ts`
+  has it do so without an array for each, which held a frame for a third of a second in
+  Safari. A fix that no longer fits its library stops the build.
 - `PictureScale` draws coarser while frames are late, down to 0.6 of the finest,
   and tries a finer picture later: also one finer than the first, so a quick phone's
   gets as sharp as a computer's. Where a coarser one makes nothing faster it stays
