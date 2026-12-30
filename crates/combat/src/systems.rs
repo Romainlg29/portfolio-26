@@ -153,6 +153,8 @@ pub(crate) struct Around {
     pub speed: f32,
     pub altitude_meters: f32,
     pub load_factor: f32,
+    /// Its weight is on its wheels
+    pub is_on_wheels: bool,
 }
 
 fn towards(value: f32, goal: f32, step: f32) -> f32 {
@@ -163,6 +165,17 @@ impl Systems {
     /// Whether nobody has touched anything that still shows.
     pub(crate) fn is_untouched(&self) -> bool {
         Self { switches: Switches(0), ..*self } == Self::default()
+    }
+
+    /// Whether something of it has to be mended.
+    pub(crate) fn is_worn(&self) -> bool {
+        self.ice > 0.0 || self.gear_wholeness < 1.0 || self.bay_wholeness < 1.0
+    }
+
+    pub(crate) fn mend(&mut self) {
+        self.ice = 0.0;
+        self.gear_wholeness = 1.0;
+        self.bay_wholeness = 1.0;
     }
 
     fn has(&self, switch: Switches) -> bool {
@@ -326,7 +339,10 @@ impl Systems {
         self.auxiliary = towards(self.auxiliary, if is_run { 1.0 } else { 0.0 }, seconds / turbine_seconds);
 
         // Its motors need current, and what holds it up is a lock: without any it stays as it is
-        if has_power && !self.is_gear_jammed() {
+        // Nor does it come up while the jet stands on it
+        let is_held = around.is_on_wheels && !self.has(Switches::GEAR_DOWN);
+
+        if has_power && !is_held && !self.is_gear_jammed() {
             let gear = if self.has(Switches::GEAR_DOWN) { 1.0 } else { 0.0 };
             self.gear = towards(self.gear, gear, seconds / GEAR_SECONDS);
         }
@@ -359,7 +375,18 @@ mod tests {
     use super::*;
 
     const STEP: f32 = 1.0 / 60.0;
-    const FAST: Around = Around { speed: 250.0, altitude_meters: 5_000.0, load_factor: 1.0 };
+    const FAST: Around =
+        Around { speed: 250.0, altitude_meters: 5_000.0, load_factor: 1.0, is_on_wheels: false };
+
+    #[test]
+    fn the_gear_stays_down_with_weight_on_it() {
+        let standing = Around { is_on_wheels: true, ..FAST };
+        let mut systems = after(Switches::GEAR_DOWN, 5.0);
+        go_on(&mut systems, Switches(0), &standing, 5.0);
+        assert_eq!(systems.gear, 1.0);
+        go_on(&mut systems, Switches(0), &FAST, 5.0);
+        assert_eq!(systems.gear, 0.0);
+    }
 
     fn go_on(systems: &mut Systems, switches: Switches, around: &Around, seconds: f32) {
         let breeze = Breeze { is_icy: true, ..Breeze::default() };

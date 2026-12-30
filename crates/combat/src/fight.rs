@@ -16,6 +16,7 @@ use crate::sensors::{LockSensor, Seen, Sight, look};
 use crate::sky::Sky;
 use crate::tanks::Tanks;
 use crate::view::{read_vector, rounded_vector};
+use crate::wheels;
 use crate::wind::{Breeze, Winds};
 use glam::{Quat, Vec3};
 use libm::{cosf, hypotf, sinf, sqrtf};
@@ -25,6 +26,7 @@ use std::f32::consts::TAU;
 mod group;
 mod lock;
 mod range;
+mod service;
 pub use range::Entry;
 
 pub use group::{Entrant, Standing};
@@ -248,6 +250,10 @@ pub(crate) struct Combatant {
     /// The number of the last controls that were taken in
     pub acknowledged: u32,
     pub loadout: Loadout,
+    /// What it began with, which the crew of an airfield gives it again
+    full: Loadout,
+    /// None in flight
+    service: Option<service::Service>,
     pub rounds: u32,
     /// Flares
     pub decoys: u32,
@@ -318,6 +324,8 @@ impl Combatant {
             },
             controls: Controls { throttle: 0.8, ..Controls::default() },
             acknowledged: 0,
+            full: loadout.clone(),
+            service: None,
             loadout,
             rounds: gun::ROUNDS,
             decoys: DECOYS,
@@ -999,6 +1007,7 @@ impl Fight {
             combatant.jettison(fuel_kilograms);
             combatant.smoulder(&mut self.random);
             combatant.rest(STEP_SECONDS);
+            combatant.be_served(self.battle.terms());
             combatant.seconds_outside = if combatant.is_outside(arena_meters) {
                 combatant.seconds_outside + STEP_SECONDS
             } else {
@@ -1239,7 +1248,7 @@ impl Fight {
 
         if combatant.health <= 0.0 {
             Some(Ending::ShotDown)
-        } else if self.ground.holds(combatant.jet.position) {
+        } else if self.ground.holds(combatant.jet.position) || wheels::has_crashed(&combatant.jet) {
             Some(Ending::Crashed)
         } else if combatant.seconds_outside > MOST_SECONDS_OUTSIDE {
             Some(Ending::LeftArena)
