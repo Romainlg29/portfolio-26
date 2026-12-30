@@ -1,0 +1,16 @@
+Trained by rules 2753499f88326df8
+Guns against the Rookie: 582 won, 0 lost, 18 drawn
+Guns against the Veteran: 548 won, 4 lost, 48 drawn (lost to gun 1, the ground 1, points 2)
+Guns against the Ace: 541 won, 24 lost, 35 drawn (lost to gun 15, points 9)
+2 against 2 aces: 466 won, 113 lost, 21 drawn (lost to gun 172, the ground 10, a collision 106)
+4 against 4 aces: 441 won, 147 lost, 12 drawn (lost to gun 545, the ground 39, a collision 395)
+1 among 3 aces, each for itself: 172 won, 357 lost, 71 drawn (lost to gun 277, the ground 33, a collision 28)
+Guns against run1-40M: 477 won, 35 lost, 88 drawn (lost to gun 10, the ground 1, points 24)
+Guns against run1-90M: 407 won, 62 lost, 131 drawn (lost to gun 24, the ground 2, points 36)
+Guns against run1-hunter: 452 won, 44 lost, 104 drawn (lost to gun 15, the ground 1, points 28)
+Guns against today: 388 won, 69 lost, 143 drawn (lost to gun 19, the ground 4, points 46)
+Guns against v0-guns: 489 won, 29 lost, 82 drawn (lost to gun 7, the ground 2, points 20)
+Guns against v1-guns: 439 won, 48 lost, 113 drawn (lost to gun 25, points 23)
+Guns against run1-115M: 405 won, 52 lost, 143 drawn (lost to gun 20, the ground 1, points 31)
+Guns against run1-20M: 461 won, 43 lost, 96 drawn (lost to gun 14, the ground 2, points 27)
+Guns against run1-65M: 468 won, 46 lost, 86 drawn (lost to gun 18, the ground 1, points 27)
