@@ -1,11 +1,14 @@
 import { Vector3 } from "three";
 import type { ShownJet } from "../combat/ShownFight";
-import { type Part, PARTS } from "../combat/parts";
+import { isLosingOil, type Part, PARTS } from "../combat/parts";
 import { damageLooks } from "./kinds";
 import type { ParticleKind } from "./Particles";
 
 /** From this whole down, an engine that still runs burns oil, and shows it. */
 const HAZES_UNDER = 0.5;
+
+/** One that loses oil leaves a thin brown trail, as long as it turns. */
+const OIL_HAZE = 0.35;
 
 /** On the belly, under the tank: what is inside the hull is not seen. */
 const BODY_TANK = new Vector3(0, -0.9, 2.5);
@@ -64,7 +67,9 @@ const haze = (index: number, engine: Part, site: Site): Wound => {
 
       if (wholeness <= 0 || damage.fires[index]! > 0) return 0;
 
-      return Math.max(1 - wholeness / HAZES_UNDER, 0);
+      const oily = isLosingOil(damage, index) && damage.oil[index]! > 0;
+
+      return Math.max(1 - wholeness / HAZES_UNDER, oily ? OIL_HAZE : 0);
     },
   };
 };

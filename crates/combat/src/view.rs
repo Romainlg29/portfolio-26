@@ -110,6 +110,13 @@ pub struct Damage {
     /// How fast fuel runs out, from 0 to 1: the left wing's tank, the right one's, the body's
     #[serde(serialize_with = "rounded_shares")]
     pub leaks: [f32; 3],
+    /// What is left of each engine's oil, from 1 to 0
+    #[serde(serialize_with = "rounded_shares", skip_serializing_if = "has_all_oil")]
+    pub oil: [f32; 2],
+}
+
+fn has_all_oil(oil: &[f32; 2]) -> bool {
+    *oil == [1.0; 2]
 }
 
 impl Damage {
@@ -118,11 +125,14 @@ impl Damage {
         let airframe = &combatant.jet.airframe;
         let leaks = combatant.tanks.leaks(&combatant.jet);
 
-        Self { systems: airframe.1, fires: combatant.tanks.fires, leaks }.unless_whole()
+        let oil = combatant.innards.oil;
+
+        Self { systems: airframe.1, fires: combatant.tanks.fires, leaks, oil }.unless_whole()
     }
 
     pub(crate) fn unless_whole(self) -> Option<Self> {
-        let is_whole = self.systems == Airframe::default().1 && self.fires == [0.0; 3];
+        let is_whole =
+            self.systems == Airframe::default().1 && self.fires == [0.0; 3] && self.oil == [1.0; 2];
 
         (!is_whole).then_some(self)
     }

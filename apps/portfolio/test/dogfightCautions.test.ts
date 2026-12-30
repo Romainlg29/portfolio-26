@@ -93,6 +93,20 @@ describe("the caution panel", () => {
   });
 });
 
+describe("what runs dry later, on the caution panel", () => {
+  it("falls from a caution to a warning with the oil of an engine", () => {
+    expect(panelOf({ ...NO_DAMAGE, oil: [0.9, 1] })).toEqual([]);
+    expect(panelOf({ ...NO_DAMAGE, oil: [0.5, 1] })).toEqual(["L OIL caution"]);
+    expect(panelOf({ ...NO_DAMAGE, oil: [1, 0] })).toEqual(["R OIL warning"]);
+  });
+
+  it("says no more of the oil once that engine has stopped", () => {
+    expect(panelOf({ ...NO_DAMAGE, oil: [0, 1] }, [1, 1, 0, 1, 1])).toEqual([
+      "L ENG caution",
+    ]);
+  });
+});
+
 describe("the sensors on the caution panel", () => {
   it("loses the radar with the nose, or with the avionics", () => {
     expect(panelOf(NO_DAMAGE, [1, 1, 1, 1, 0])).toEqual([
@@ -127,6 +141,7 @@ const RUINED: Damage = {
   systems: SYSTEMS.map(() => 0),
   fires: [1, 1, 1],
   leaks: [1, 1, 1],
+  oil: [0, 0],
 };
 const GONE: Airframe = [0, 0, 0, 0, 0];
 

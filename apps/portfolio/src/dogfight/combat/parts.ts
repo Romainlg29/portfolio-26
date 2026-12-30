@@ -43,12 +43,15 @@ export type Damage = Readonly<{
   fires: readonly number[];
   /** How fast fuel runs out, from 0 to 1, in the order of `LEAKS` */
   leaks: readonly number[];
+  /** What is left of each engine's oil, from 1 to 0, in the order of `ENGINES` */
+  oil: readonly number[];
 }>;
 
 export const NO_DAMAGE: Damage = {
   systems: SYSTEMS.map(() => 1),
   fires: FIRES.map(() => 0),
   leaks: LEAKS.map(() => 0),
+  oil: ENGINES.map(() => 1),
 };
 
 export const systemOf = (damage: Damage, system: System): number =>
@@ -56,6 +59,13 @@ export const systemOf = (damage: Damage, system: System): number =>
 
 export const wholenessOf = (airframe: Airframe, part: Part): number =>
   airframe[PARTS.indexOf(part)]!;
+
+/**
+ * Whether an engine loses oil, or has none left: whole ones keep all of it.
+ * @param index Of the engine in `ENGINES`
+ */
+export const isLosingOil = ({ oil }: Damage, index: number): boolean =>
+  oil[index]! < 1;
 
 /** Whether it broke off, or stopped for good. */
 export const isLost = (airframe: Airframe, part: Part): boolean =>

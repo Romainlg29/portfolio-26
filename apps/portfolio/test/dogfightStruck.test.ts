@@ -4,7 +4,7 @@ import type { Combat } from "@/dogfight/combat/Combat";
 import { type Damage, NO_DAMAGE, WHOLE } from "@/dogfight/combat/parts";
 import type { Caution } from "@/dogfight/hud/cautions";
 import type { FightEvent } from "@/dogfight/net/messages";
-import { buffetOf, roughnessOf } from "@/dogfight/scene/buffet";
+import { buffetOf, roughnessOf, strainOf } from "@/dogfight/scene/buffet";
 import { Jolt, shockOf } from "@/dogfight/scene/Jolt";
 import { PilotCamera } from "@/dogfight/scene/PilotCamera";
 import { Annunciator } from "@/dogfight/sound/Annunciator";
@@ -119,6 +119,10 @@ describe("damaged engines and wings", () => {
     expect(roughnessOf([1, 1, 0.7, 1, 1], NO_DAMAGE)).toBeCloseTo(0.3);
     expect(roughnessOf(WHOLE, burning)).toBe(0.6);
     expect(roughnessOf([1, 1, 0, 1, 1], burning)).toBe(0);
+    expect(roughnessOf(WHOLE, { ...NO_DAMAGE, oil: [1, 0.5] })).toBe(0);
+    expect(roughnessOf(WHOLE, { ...NO_DAMAGE, oil: [1, 0] })).toBeGreaterThan(
+      0.4,
+    );
   });
 
   it("buffet more for a wing than for an elevon", () => {
@@ -128,6 +132,9 @@ describe("damaged engines and wings", () => {
     };
 
     expect(buffetOf(WHOLE, NO_DAMAGE)).toBe(0);
+    expect([strainOf(100, 9), strainOf(20, 1), strainOf(20, 9)]).toEqual([
+      0, 0, 1,
+    ]);
     expect(buffetOf([0, 1, 1, 1, 1], NO_DAMAGE)).toBe(1);
     expect(buffetOf(WHOLE, elevon)).toBe(0.5);
   });

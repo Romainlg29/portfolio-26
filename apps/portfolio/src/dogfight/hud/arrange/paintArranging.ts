@@ -46,6 +46,7 @@ const WARNED: WarnedJet = {
       systems: [...NO_DAMAGE.systems],
       fires: [0.6, 0, 0],
       leaks: [0, 0.6, 0],
+      oil: [...NO_DAMAGE.oil],
     },
     fuelKilograms: 800,
     overspeeds: [],

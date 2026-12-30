@@ -23,8 +23,11 @@ const flying = (
       position: new Vector3(0, altitudeMeters, 0),
       velocity: new Vector3(0, -100, -400),
       angleOfAttackRadians: 0,
+      loadFactor: 1,
     },
-    shown: { own: { airframe: WHOLE, damage: NO_DAMAGE, gusts: 0 } },
+    shown: {
+      own: { health: 100, airframe: WHOLE, damage: NO_DAMAGE, gusts: 0 },
+    },
     missiles: new Map(),
     approach: createEmptyApproach(),
     view: {

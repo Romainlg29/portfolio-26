@@ -1,5 +1,12 @@
 import * as z from "zod/mini";
-import { FIRES, LEAKS, NO_DAMAGE, SYSTEMS, WHOLE } from "../combat/parts";
+import {
+  ENGINES,
+  FIRES,
+  LEAKS,
+  NO_DAMAGE,
+  SYSTEMS,
+  WHOLE,
+} from "../combat/parts";
 
 /** How a jet is, as the server says it: what is hit, and what its switches do. */
 
@@ -17,11 +24,14 @@ export const damage = z._default(
     systems: shares(SYSTEMS.length),
     fires: shares(FIRES.length),
     leaks: shares(LEAKS.length),
+    /** Only said once some is gone, and never by an older server */
+    oil: z._default(shares(ENGINES.length), () => [...NO_DAMAGE.oil]),
   }),
   () => ({
     systems: [...NO_DAMAGE.systems],
     fires: [...NO_DAMAGE.fires],
     leaks: [...NO_DAMAGE.leaks],
+    oil: [...NO_DAMAGE.oil],
   }),
 );
 

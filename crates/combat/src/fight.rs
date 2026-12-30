@@ -1,11 +1,12 @@
 //! Two jets or up to eight, one arena, and who is left. Whoever runs it hands in what the
 //! pilots do and calls `step`, sixty times for each second.
-use crate::airframe::{Airframe, Part, SYSTEMS, Strike};
+use crate::airframe::{Airframe, Part, SYSTEMS};
 use crate::arms::Arms;
 use crate::battle::{Battle, Terms};
 use crate::belly;
 use crate::ground::{Ground, MAP_METERS};
 use crate::gun::{self, Round};
+use crate::innards::Innards;
 use crate::jet::{Controls, Jet};
 use crate::loadout::{Hardpoint, Loadout, MissileKind, Station};
 use crate::missile::{Decoy, Fate, Missile, Traits};
@@ -15,6 +16,7 @@ use crate::rcs::GivenAway;
 use crate::recording::{Input, Recorder, numbers_of};
 use crate::sensors::{LockSensor, Seen, Sight, look};
 use crate::sky::Sky;
+use crate::strikes::Strike;
 use crate::tanks::Tanks;
 use crate::view::{read_vector, rounded_vector};
 use crate::wind::{Breeze, Winds};
@@ -71,6 +73,10 @@ const LOCK_LOSS: f32 = 2.0;
 const CHAFF_BREAKS_LOCK: f32 = 0.3;
 const BEAM_SHARE: f32 = 0.35;
 /// No fuse is exact: a missile goes off up to so far from where it was nearest, each way.
+/// How likely a hit that breaks the bay's doors for good is to break a missile behind them
+/// too, and that one then goes off.
+const STORE_IS_STRUCK: f32 = 0.6;
+const STORE_GOES_OFF: f32 = 0.15;
 const FUSE_SPREAD_METERS: f32 = 1.5;
 /// With fire held, jets that draw apart again within this have passed each other.
 const PASS_METERS: f32 = 2_000.0;
@@ -262,9 +268,11 @@ pub(crate) struct Combatant {
     pub is_radar_on: bool,
     /// What holds the jet together, from `FULL_HEALTH`
     pub health: f32,
-    /// How many times over it takes a hit, and 1 but for the trainer's cheats
+    /// How many times over it takes a hit: 1 but for the targets of a range, and the
+    /// trainer's cheats
     pub toughness: f32,
     pub tanks: Tanks,
+    pub innards: Innards,
     pub weapon: MissileKind,
     /// How far a lock has come, from 0 to 1
     pub lock: f32,
@@ -334,6 +342,7 @@ impl Combatant {
             health: FULL_HEALTH,
             toughness: 1.0,
             tanks: Tanks::default(),
+            innards: Innards::default(),
             weapon,
             lock: 0.0,
             lock_by: LockSensor::of(weapon),
@@ -370,10 +379,40 @@ impl Combatant {
         hypotf(self.jet.position.x, self.jet.position.z) > arena_meters
     }
 
-    /// Takes a hit, which may light what it broke.
-    fn suffer(&mut self, before: &Airframe, hull_damage: f32, random: &mut Random) {
+    /// Takes a hit, which may light what it broke, and opens what runs dry later.
+    fn suffer(&mut self, before: &Airframe, strike: &Strike, random: &mut Random) {
         self.tanks.catch_fire(before, &self.jet.airframe, random);
-        self.weaken(hull_damage);
+        self.innards.open(before, &mut self.jet, random);
+        self.weaken(strike.hull_damage);
+
+        // Its drum is torn open, or its breech jams
+        if strike.gun > 0.0 && random.happens(strike.gun) {
+            self.rounds = 0;
+        }
+        for (leg, share) in strike.legs.into_iter().enumerate() {
+            self.jet.systems.wear_wheel(leg, share, share * 2.0);
+        }
+        if strike.bay > 0.0 {
+            self.jet.systems.wear_bay(strike.bay);
+            self.strike_bay(strike.bay, random);
+        }
+    }
+
+    /// What strikes the bay may strike what hangs in it: mostly that is only broken, but a
+    /// motor or a warhead may go off, and then the jet with it.
+    fn strike_bay(&mut self, share: f32, random: &mut Random) {
+        if !random.happens(share * STORE_IS_STRUCK) {
+            return;
+        }
+
+        let held: Vec<Hardpoint> =
+            self.loadout.stores().keys().copied().filter(|hardpoint| hardpoint.is_in_bay()).collect();
+        let Some(hardpoint) = held.get((random.share() * held.len() as f32) as usize) else { return };
+        self.loadout.lose(*hardpoint);
+
+        if random.happens(STORE_GOES_OFF) {
+            self.weaken(f32::INFINITY);
+        }
     }
 
     /// Lets go of what hung from a wing, and of the fuel in it.
@@ -410,9 +449,10 @@ impl Combatant {
 
     /// What leaks and burns goes on, whatever else happens.
     fn smoulder(&mut self, random: &mut Random) {
-        let damage = self.tanks.step(&mut self.jet, random, STEP_SECONDS);
+        let burnt = self.tanks.step(&mut self.jet, random, STEP_SECONDS);
+        let torn = self.innards.step(&mut self.jet, self.health / FULL_HEALTH, STEP_SECONDS);
 
-        self.weaken(damage);
+        self.weaken(burnt + torn);
     }
 
     fn weaken(&mut self, damage: f32) {
@@ -1134,9 +1174,10 @@ impl Fight {
                 let off = Vec3::from_array([(); 3].map(|()| random.either_way() * FUSE_SPREAD_METERS));
                 let jet = &mut self.combatants[target as usize].jet;
                 let at = jet.attitude.inverse() * (at + off);
+                let past = jet.attitude.inverse() * (missile.velocity - jet.velocity);
                 let Traits { damage, lethal_meters, .. } = missile.traits;
                 let before = jet.airframe;
-                let strike = jet.airframe.blast(at, damage, lethal_meters, random);
+                let strike = jet.airframe.blast(at, past, damage, lethal_meters, random);
                 self.hit(target, missile.by, missile.kind.into(), &before, strike);
             }
 
@@ -1172,7 +1213,10 @@ impl Fight {
                 let [from, to] = way.map(|place| jet.attitude.inverse() * place);
                 let before = jet.airframe;
 
-                if let Some(strike) = jet.airframe.shoot(from, to, self.arms.gun.damage) {
+                let pace = round.pace_past(jet);
+                let points = self.arms.gun.damage;
+
+                if let Some(strike) = jet.airframe.shoot(from, to, points, pace, &mut self.random) {
                     self.hit(target, round.by, Weapon::Gun, &before, strike);
 
                     return false;
@@ -1186,7 +1230,7 @@ impl Fight {
     }
 
     fn hit(&mut self, on: Side, by: Side, weapon: Weapon, before: &Airframe, strike: Strike) {
-        let Strike { place, hull_damage: damage } = strike;
+        let Strike { place, hull_damage: damage, .. } = strike;
         let internal_kilograms = self.battle.terms().fuel_kilograms;
         let is_blunt = on == Side::One && self.range.as_ref().is_some_and(|range| range.entry().is_blunt());
         let combatant = &mut self.combatants[on as usize];
@@ -1195,7 +1239,7 @@ impl Fight {
         if is_blunt {
             combatant.jet.airframe = *before;
         } else {
-            combatant.suffer(before, damage, &mut self.random);
+            combatant.suffer(before, &strike, &mut self.random);
             combatant.shed(internal_kilograms);
             combatant.hit_by = Some(by);
         }
@@ -1540,7 +1584,7 @@ mod tests {
             Side::Two,
             Weapon::ShortRange,
             &before,
-            Strike { place: Vec3::ZERO, hull_damage: 55.0 },
+            Strike { hull_damage: 55.0, ..Strike::default() },
         );
 
         let one = &fight.combatants[0];
@@ -1560,6 +1604,51 @@ mod tests {
         fight.combatants[1].jet.airframe.wear_system(System::Pilot, 1.0);
         fight.step();
         assert_eq!(fight.outcome(), Some(Outcome { winner: Some(Side::One), ending: Ending::ShotDown }));
+    }
+
+    fn struck(strike: Strike, seed: u64) -> Fight {
+        let mut fight = Fight::new(Default::default(), seed);
+        let before = fight.combatants[0].jet.airframe;
+        fight.hit(Side::One, Side::Two, Weapon::Gun, &before, strike);
+
+        fight
+    }
+
+    #[test]
+    fn a_hit_on_the_bay_breaks_a_missile_and_seldom_sets_it_off() {
+        let fights: Vec<_> =
+            (0..200).map(|seed| struck(Strike { bay: 1.0, ..Strike::default() }, seed)).collect();
+        let whole = Loadout::default().stores().len();
+        let count =
+            |is_so: fn(&Combatant) -> bool| fights.iter().filter(|fight| is_so(&fight.combatants[0])).count();
+
+        assert!(fights.iter().all(|fight| fight.combatants[0].is_bay_open()), "the doors are jammed");
+        assert!(fights.iter().all(|fight| fight.combatants[0].loadout.stores().len() + 1 >= whole));
+        assert!(
+            (90..150).contains(&count(|one| one.loadout.stores().len() < Loadout::default().stores().len()))
+        );
+        assert!((6..35).contains(&count(|one| one.health <= 0.0)));
+    }
+
+    #[test]
+    fn a_struck_gun_fires_no_more_and_a_struck_leg_is_gone() {
+        let one = &struck(Strike { gun: 1.0, legs: [0.0, 1.0, 0.0], ..Strike::default() }, 1).combatants[0];
+
+        assert_eq!((one.rounds, one.health), (0, FULL_HEALTH));
+        assert!(one.jet.systems.has_lost_leg(1) && !one.jet.systems.has_lost_leg(2));
+    }
+
+    #[test]
+    fn a_dead_engine_takes_its_generator_along() {
+        let mut fight = live();
+        fight.combatants[0].jet.airframe.wear_part(Part::LeftEngine, 1.0);
+        run(&mut fight, 4.0);
+        let systems = fight.combatants[0].jet.systems;
+        assert!(systems.engines == [0.0, 1.0] && systems.has_main_power(), "{systems:?}");
+
+        fight.combatants[0].jet.airframe.wear_part(Part::RightEngine, 1.0);
+        run(&mut fight, 4.0);
+        assert!(!fight.combatants[0].jet.systems.has_main_power());
     }
 
     #[test]

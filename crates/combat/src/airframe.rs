@@ -1,12 +1,11 @@
-//! What a jet is made of, and what is left of it. A hit goes where it strikes: through
-//! the skin and into what lies behind it. A wing can break off, an engine stop, the
-//! hydraulics run dry and the radar go blind, and the jet flies on by what it still has.
-//! What burns and leaks after that is in `tanks.rs`.
+//! What a jet is made of, and what is left of it. A wing can break off, an engine stop,
+//! the hydraulics run dry and the radar go blind, and the jet flies on by what it still
+//! has. How a hit gets there is in `strikes.rs`, what burns after it in `tanks.rs`, and
+//! what runs dry or tears itself apart in `innards.rs`.
 //!
 //! Places are in the jet's own frame, as the site's model has them: x to the right, y up,
 //! and the nose towards -z.
 use crate::jet::MAXIMUM_THROTTLE;
-use crate::random::Random;
 use glam::Vec3;
 
 /// What holds the jet up, drives it and sees for it.
@@ -26,11 +25,11 @@ impl Part {
     pub const ALL: [Self; PARTS] =
         [Self::LeftWing, Self::RightWing, Self::LeftEngine, Self::RightEngine, Self::Nose];
 
-    /// The damage that it takes to have it break off or stop. A round does some 14.
-    fn toughness(self) -> f32 {
+    /// The damage that it takes to have it break off or stop. A round does some 28.
+    pub(crate) fn toughness(self) -> f32 {
         match self {
             Self::LeftWing | Self::RightWing => 62.0,
-            Self::LeftEngine | Self::RightEngine => 34.0,
+            Self::LeftEngine | Self::RightEngine => 44.0,
             Self::Nose => 27.0,
         }
     }
@@ -67,7 +66,7 @@ impl System {
         Self::Pilot,
     ];
 
-    fn toughness(self) -> f32 {
+    pub(crate) fn toughness(self) -> f32 {
         match self {
             Self::LeftElevon | Self::RightElevon => 26.0,
             Self::Rudders => 45.0,
@@ -79,86 +78,8 @@ impl System {
     }
 }
 
-/// Whose a volume is.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Piece {
-    /// Holds the rest together
-    Fuselage,
-    Part(Part),
-    System(System),
-}
-
-/// An ellipsoid that fills some of the jet: whose it is, its middle, and how far it
-/// reaches each way, in metres.
-struct Volume {
-    piece: Piece,
-    middle: Vec3,
-    reach: Vec3,
-}
-
-const fn volume(piece: Piece, middle: [f32; 3], reach: [f32; 3]) -> Volume {
-    Volume { piece, middle: Vec3::from_array(middle), reach: Vec3::from_array(reach) }
-}
-
-/// The jet, roughly: 15 m long and 11 m across.
-const VOLUMES: [Volume; 19] = [
-    volume(Piece::Fuselage, [0.0, 0.1, -1.5], [1.25, 1.0, 6.0]),
-    volume(Piece::Part(Part::Nose), [0.0, 0.0, -7.1], [0.55, 0.5, 1.3]),
-    volume(Piece::Part(Part::LeftEngine), [-0.75, 0.0, 5.0], [0.65, 0.65, 2.6]),
-    volume(Piece::Part(Part::RightEngine), [0.75, 0.0, 5.0], [0.65, 0.65, 2.6]),
-    volume(Piece::Part(Part::LeftWing), [-2.6, -0.1, 2.6], [1.7, 0.25, 3.2]),
-    volume(Piece::Part(Part::LeftWing), [-4.4, -0.1, 4.0], [1.3, 0.18, 1.5]),
-    volume(Piece::Part(Part::RightWing), [2.6, -0.1, 2.6], [1.7, 0.25, 3.2]),
-    volume(Piece::Part(Part::RightWing), [4.4, -0.1, 4.0], [1.3, 0.18, 1.5]),
-    volume(Piece::System(System::LeftElevon), [-3.2, -0.1, 5.75], [1.9, 0.16, 0.77]),
-    volume(Piece::System(System::RightElevon), [3.2, -0.1, 5.75], [1.9, 0.16, 0.77]),
-    volume(Piece::System(System::Rudders), [-5.65, -0.15, 6.2], [0.8, 0.12, 0.75]),
-    volume(Piece::System(System::Rudders), [5.65, -0.15, 6.2], [0.8, 0.12, 0.75]),
-    volume(Piece::System(System::LeftTank), [-2.5, -0.1, 2.4], [1.1, 0.2, 1.8]),
-    volume(Piece::System(System::RightTank), [2.5, -0.1, 2.4], [1.1, 0.2, 1.8]),
-    volume(Piece::System(System::BodyTank), [0.0, 0.1, -0.5], [0.95, 0.7, 2.4]),
-    volume(Piece::System(System::Hydraulics), [0.0, -0.4, 3.0], [0.6, 0.3, 1.4]),
-    volume(Piece::System(System::Avionics), [0.0, 0.0, -5.6], [0.5, 0.4, 0.9]),
-    volume(Piece::System(System::Pilot), [0.0, 0.75, -4.4], [0.4, 0.5, 0.6]),
-    // The spine behind the canopy
-    volume(Piece::Fuselage, [0.0, 0.9, -1.5], [0.5, 0.6, 3.0]),
-];
-
-impl Volume {
-    /// How far along a line it goes in, if it does. `along` is a unit long.
-    fn entry(&self, from: Vec3, along: Vec3) -> Option<f32> {
-        // Squeezed until the ellipsoid is a ball of radius one
-        let (from, along) = ((from - self.middle) / self.reach, along / self.reach);
-        let (square, half, rest) = (along.length_squared(), from.dot(along), from.length_squared() - 1.0);
-        let within = half * half - square * rest;
-
-        (within >= 0.0).then(|| (-half - within.sqrt()) / square)
-    }
-
-    /// About how far a place is from its skin, metres.
-    fn gap(&self, place: Vec3) -> f32 {
-        let away = place - self.middle;
-        let share = (away / self.reach).length();
-
-        if share <= 1.0 { 0.0 } else { away.length() * (1.0 - 1.0 / share) }
-    }
-}
-
-/// How far a round and its splinters go on inside, and what each thing that they go
-/// through leaves of them. An engine leaves next to nothing.
-const PIERCES_METERS: f32 = 3.0;
-const LEFT_BEHIND_SKIN: f32 = 0.65;
-const LEFT_BEHIND_ENGINE: f32 = 0.2;
-/// What each thing in between leaves of a warhead's fragments.
-const LEFT_IN_COVER: f32 = 0.6;
-/// How much luck there is in where the fragments of a warhead go, each way.
-const FRAGMENT_LUCK: f32 = 0.35;
 /// What is left of a part under this holds nothing any more.
 const LEAST_WHOLENESS: f32 = 0.01;
-/// Of a strike on the outside, what the whole jet feels of it.
-const FUSELAGE_HULL_SHARE: f32 = 1.0;
-const PART_HULL_SHARE: f32 = 0.35;
-
 /// Of its lift, what a wing has once it broke off outside of its root.
 const STUMP_LIFT: f32 = 0.5;
 /// Of its lift, what holes take from a wing that is about to break.
@@ -216,15 +137,6 @@ impl Default for Airframe {
     }
 }
 
-/// What a round or a missile did, besides what it wore.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Strike {
-    /// Where on the jet
-    pub place: Vec3,
-    /// What the whole jet feels of it
-    pub hull_damage: f32,
-}
-
 impl Airframe {
     pub fn of(&self, part: Part) -> f32 {
         self.0[part as usize]
@@ -236,111 +148,6 @@ impl Airframe {
 
     pub fn has_lost(&self, part: Part) -> bool {
         self.of(part) <= 0.0
-    }
-
-    /// Takes a round that flies by from one place towards another. It may well go through
-    /// just over a wing, and strike nothing.
-    pub fn shoot(&mut self, from: Vec3, to: Vec3, damage: f32) -> Option<Strike> {
-        let along = (to - from).normalize_or(Vec3::NEG_Z);
-        let mut pierced: Vec<(f32, Piece)> = VOLUMES
-            .iter()
-            .filter(|volume| self.is_there(volume))
-            .filter_map(|volume| Some((volume.entry(from, along)?, volume.piece)))
-            .collect();
-        pierced.sort_by(|one, two| one.0.total_cmp(&two.0));
-
-        let skin = pierced.first()?.0;
-        let mut left = damage;
-        let mut hull_damage = 0.0;
-
-        for (meters, piece) in pierced {
-            if meters - skin > PIERCES_METERS {
-                break;
-            }
-
-            hull_damage += self.wear(piece, left);
-            left *= match piece {
-                Piece::Part(Part::LeftEngine | Part::RightEngine) => LEFT_BEHIND_ENGINE,
-                _ => LEFT_BEHIND_SKIN,
-            };
-        }
-
-        Some(Strike { place: from + along * skin, hull_damage })
-    }
-
-    /// Takes the fragments of a warhead that goes off somewhere near: more on what is
-    /// nearer, less on what something else covers, and nothing beyond `lethal_meters`.
-    pub fn blast(&mut self, at: Vec3, damage: f32, lethal_meters: f32, random: &mut Random) -> Strike {
-        let whole = *self;
-        let mut place = Vec3::ZERO;
-        let mut nearest = f32::MAX;
-        let mut hull_damage = 0.0;
-
-        for volume in VOLUMES.iter().filter(|volume| whole.is_there(volume)) {
-            let gap = volume.gap(at);
-            let luck = 1.0 + random.either_way() * FRAGMENT_LUCK;
-
-            if gap < nearest {
-                nearest = gap;
-                place = volume.middle;
-            }
-            if gap >= lethal_meters {
-                continue;
-            }
-
-            // The farther they are, the more thinly the fragments are spread
-            let near = 1.0 - gap / lethal_meters;
-            let cover = whole.cover(at, volume);
-
-            hull_damage += self.wear(volume.piece, damage * near * near * cover * luck);
-        }
-
-        Strike { place, hull_damage }
-    }
-
-    /// What gets to a volume of what goes off at a place, through all that lies between.
-    fn cover(&self, at: Vec3, covered: &Volume) -> f32 {
-        let way = covered.middle - at;
-        let along = way.normalize_or(Vec3::NEG_Z);
-        let end = covered.entry(at, along).unwrap_or_else(|| way.length());
-
-        VOLUMES
-            .iter()
-            .filter(|volume| volume.piece != covered.piece && self.is_there(volume))
-            .filter(|volume| volume.entry(at, along).is_some_and(|meters| (0.0..end).contains(&meters)))
-            .fold(1.0, |left, _| left * LEFT_IN_COVER)
-    }
-
-    /// Nothing strikes what has fallen off. What stopped is still in the way.
-    fn is_there(&self, volume: &Volume) -> bool {
-        use System::{LeftElevon, LeftTank, RightElevon, RightTank, Rudders};
-
-        match volume.piece {
-            Piece::System(Rudders) => {
-                !self.has_lost(if volume.middle.x < 0.0 { Part::LeftWing } else { Part::RightWing })
-            }
-            Piece::Part(wing @ (Part::LeftWing | Part::RightWing)) => !self.has_lost(wing),
-            Piece::System(LeftElevon | LeftTank) => !self.has_lost(Part::LeftWing),
-            Piece::System(RightElevon | RightTank) => !self.has_lost(Part::RightWing),
-            _ => true,
-        }
-    }
-
-    /// Returns what the whole jet feels of it.
-    fn wear(&mut self, piece: Piece, damage: f32) -> f32 {
-        match piece {
-            Piece::Fuselage => damage * FUSELAGE_HULL_SHARE,
-            Piece::Part(part) => {
-                self.wear_part(part, damage / part.toughness());
-
-                damage * PART_HULL_SHARE
-            }
-            Piece::System(system) => {
-                self.wear_system(system, damage / system.toughness());
-
-                0.0
-            }
-        }
     }
 
     /// Takes a share of a part away.
@@ -544,69 +351,6 @@ fn less(wholeness: f32, share: f32) -> f32 {
 mod tests {
     use super::*;
 
-    const ROUND: f32 = 14.0;
-
-    fn shoot(airframe: &mut Airframe, from: [f32; 3], to: [f32; 3]) -> Option<Strike> {
-        airframe.shoot(from.into(), to.into(), ROUND)
-    }
-
-    /// What one round wears, named, from the first that it strikes in either list.
-    fn worn(from: [f32; 3], to: [f32; 3]) -> (Vec<Part>, Vec<System>) {
-        let mut airframe = Airframe::default();
-        shoot(&mut airframe, from, to);
-
-        (
-            Part::ALL.into_iter().filter(|part| airframe.of(*part) < 1.0).collect(),
-            System::ALL.into_iter().filter(|system| airframe.of_system(*system) < 1.0).collect(),
-        )
-    }
-
-    #[test]
-    fn a_round_strikes_what_lies_in_its_way() {
-        let behind = |x: f32, y: f32| worn([x, y, 20.0], [x, y, 0.0]);
-
-        assert_eq!(behind(0.75, 0.0), (vec![Part::RightEngine], vec![]), "the engine stops it");
-        assert_eq!(behind(-4.8, -0.1), (vec![Part::LeftWing], vec![System::LeftElevon]));
-        assert_eq!(behind(5.6, -0.15).1, [System::Rudders]);
-        assert_eq!(behind(0.0, 2.5), (vec![], vec![]), "it has no fin");
-
-        let head_on = worn([0.0, 0.0, -20.0], [0.0, 0.0, 0.0]);
-        assert_eq!(head_on, (vec![Part::Nose], vec![System::Avionics]));
-
-        let above = |x: f32, z: f32| worn([x, 9.0, z], [x, 0.0, z]);
-        assert_eq!(above(0.0, -4.4).1, [System::Pilot]);
-        assert_eq!(above(0.0, 0.0).1, [System::BodyTank]);
-        assert_eq!(above(2.5, 2.4), (vec![Part::RightWing], vec![System::RightTank]));
-    }
-
-    #[test]
-    fn a_round_that_passes_beside_strikes_nothing() {
-        let mut airframe = Airframe::default();
-
-        for from in [[3.0, 1.5, 20.0], [0.0, -1.5, 20.0], [-6.5, 0.0, 20.0]] {
-            let [x, y, _] = from;
-            assert_eq!(shoot(&mut airframe, from, [x, y, 0.0]), None, "{from:?}");
-        }
-
-        assert_eq!(airframe, Airframe::default());
-    }
-
-    #[test]
-    fn a_few_rounds_do_heavy_damage() {
-        let mut airframe = Airframe::default();
-        (0..3).for_each(|_| _ = shoot(&mut airframe, [0.75, 0.0, 20.0], [0.75, 0.0, 0.0]));
-        assert!(airframe.has_lost(Part::RightEngine), "three stop an engine: {airframe:?}");
-
-        let mut airframe = Airframe::default();
-        (0..5).for_each(|_| _ = shoot(&mut airframe, [-3.0, 9.0, 3.0], [-3.0, 0.0, 3.0]));
-        assert!(airframe.has_lost(Part::LeftWing), "five break a wing: {airframe:?}");
-        assert!(airframe.can_fly() && airframe.is_torn());
-
-        let mut airframe = Airframe::default();
-        (0..2).for_each(|_| _ = shoot(&mut airframe, [0.0, 9.0, -4.4], [0.0, 0.0, -4.4]));
-        assert!(!airframe.can_fly(), "two in the cockpit: {airframe:?}");
-    }
-
     #[test]
     fn sensors_grow_short_sighted_before_they_go_blind() {
         let with = |nose: f32, avionics: f32| {
@@ -647,37 +391,6 @@ mod tests {
             let before = airframe;
             airframe.strain(9.0 * airframe.load_share(), 1.0);
             assert_eq!(airframe, before);
-        }
-    }
-
-    #[test]
-    fn what_broke_off_is_not_struck_again() {
-        let mut airframe = Airframe::default();
-        airframe.wear_part(Part::LeftWing, 1.0);
-        assert_eq!(airframe.of_system(System::LeftTank), 0.0, "its tank is open");
-        assert_eq!(shoot(&mut airframe, [-4.8, 9.0, 4.0], [-4.8, 0.0, 4.0]), None);
-    }
-
-    #[test]
-    fn a_blast_breaks_what_is_near_and_spares_what_is_covered() {
-        let mut airframe = Airframe::default();
-        let strike = airframe.blast(Vec3::new(-7.0, 0.0, 4.0), 150.0, 9.0, &mut Random::new(1));
-        assert!(strike.place.x < -2.0, "{strike:?}");
-        assert!(airframe.has_lost(Part::LeftWing), "{airframe:?}");
-        assert!(airframe.of(Part::RightWing) > 0.8 && airframe.of(Part::Nose) > 0.9, "{airframe:?}");
-        assert!(airframe.of(Part::RightEngine) > airframe.of(Part::LeftEngine), "{airframe:?}");
-
-        let mut airframe = Airframe::default();
-        let far = airframe.blast(Vec3::Y * 15.0, 150.0, 9.0, &mut Random::new(1));
-        assert_eq!((airframe, far.hull_damage), (Airframe::default(), 0.0));
-    }
-
-    #[test]
-    fn a_warhead_beside_the_jet_ends_it() {
-        for seed in 0..20 {
-            let mut airframe = Airframe::default();
-            let strike = airframe.blast(Vec3::new(0.0, -1.8, 0.0), 150.0, 9.0, &mut Random::new(seed));
-            assert!(strike.hull_damage >= 100.0 || !airframe.can_fly(), "{seed}: {strike:?} {airframe:?}");
         }
     }
 

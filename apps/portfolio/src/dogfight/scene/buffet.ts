@@ -70,6 +70,28 @@ export const buffetOf = (airframe: Airframe, damage: Damage): number => {
   return Math.min(torn, 1);
 };
 
+const FULL_HEALTH = 100;
+/** As `innards.rs` of the rules has it: what a hull bears, broken and whole, in g. */
+const BROKEN_HULL_BEARS = 5;
+const HULL_BEARS = 13;
+/** It groans from so many g before that. */
+const GROANS_BEFORE = 3;
+
+/**
+ * How near the hull is to giving way, from 0 to 1, by what is left of it.
+ * @hot
+ */
+export const strainOf = (health: number, loadFactor: number): number => {
+  const bears = BROKEN_HULL_BEARS + (HULL_BEARS * health) / FULL_HEALTH;
+  const past = Math.abs(loadFactor) - bears + GROANS_BEFORE;
+
+  return Math.min(Math.max(past / GROANS_BEFORE, 0), 1);
+};
+
+/** Bearings without oil, from this little on. */
+const DRY_OIL = 0.2;
+const DRY_ROUGHNESS = 0.6;
+
 /**
  * How unevenly the engines run, from 0 to 1. One that stopped shakes nothing.
  * @hot
@@ -87,6 +109,7 @@ export const roughnessOf = (airframe: Airframe, damage: Damage): number => {
       roughest,
       1 - wholenessOf(airframe, engine),
       damage.fires[index]!,
+      damage.oil[index]! < DRY_OIL ? DRY_ROUGHNESS : 0,
     );
   }
 

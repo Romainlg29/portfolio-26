@@ -99,7 +99,7 @@ describe("what the menu says of it", () => {
 
     expect(read(null)?.hero).toEqual({
       picture: "won",
-      text: "0:50.0",
+      text: "0:49.0",
       isBad: false,
     });
     expect(read(null)?.lines).toEqual([

@@ -48,7 +48,7 @@ describe("the rumble of the air", () => {
   const rumble = (angleOfAttackRadians: number, gusts: number): number => {
     const own = Object.assign(new ShownJet(), { gusts });
     const combat = {
-      own: { angleOfAttackRadians },
+      own: { angleOfAttackRadians, loadFactor: 1 },
       shown: { own },
       landing: createQuietLanding(),
       view: { phase: "live", you: { overspeeds: [] } },

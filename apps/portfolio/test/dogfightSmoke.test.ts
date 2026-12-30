@@ -119,6 +119,9 @@ describe("what a damaged jet gives off", () => {
 
   it("is a faint haze from a bad engine, and nothing once it stops", () => {
     const haze = fly({ airframe: [1, 1, 0.1, 1, 1] });
+
+    expect(fly({ damage: { oil: [0.6, 1] } }).length).toBeGreaterThan(0);
+    expect(fly({ damage: { oil: [0, 1] } })).toHaveLength(0);
     const soot = smokeOf(fly({ damage: { fires: [1, 0, 0] } }));
 
     expect(haze.length).toBeGreaterThan(0);

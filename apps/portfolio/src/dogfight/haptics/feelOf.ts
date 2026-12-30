@@ -1,6 +1,11 @@
 import type { Combat } from "../combat/Combat";
 import type { FightEvent, Side } from "../net/messages";
-import { buffetOf, isWingTooFast, stallShareOf } from "../scene/buffet";
+import {
+  buffetOf,
+  isWingTooFast,
+  stallShareOf,
+  strainOf,
+} from "../scene/buffet";
 import type { Thump } from "../airfields/Landing";
 import type { FeelName } from "./feels";
 
@@ -55,6 +60,7 @@ export const readGoing = ({
       landing.grinds > 0 ||
       stallShareOf(own.angleOfAttackRadians) > 0 ||
       own.loadFactor >= HARD_LOAD ||
+      strainOf(shown.own.health, own.loadFactor) > 0 ||
       isWingTooFast(view) ||
       buffetOf(airframe, damage) >= LEAST_BUFFET,
   };
