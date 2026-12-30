@@ -302,7 +302,7 @@ pub struct LoadoutRequest {
 }
 
 /// What a jet carries just now. Pylons stay once what they carried is gone.
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Loadout {
     stores: BTreeMap<Hardpoint, Load>,
     pylons: usize,
@@ -463,6 +463,20 @@ impl Loadout {
         }
 
         Some(station)
+    }
+
+    /// How many hardpoints hold less than they do of a full one.
+    pub(crate) fn missing_of(&self, full: &Self) -> usize {
+        full.stores.iter().filter(|(hardpoint, load)| self.stores.get(hardpoint) != Some(load)).count()
+    }
+
+    /// Hangs up again what one hardpoint has lost of a full one, if any has.
+    pub(crate) fn hang_one_of(&mut self, full: &Self) {
+        let missing = full.stores.iter().find(|(hardpoint, load)| self.stores.get(hardpoint) != Some(load));
+
+        if let Some((hardpoint, load)) = missing {
+            self.stores.insert(*hardpoint, *load);
+        }
     }
 
     pub fn stores(&self) -> &BTreeMap<Hardpoint, Load> {

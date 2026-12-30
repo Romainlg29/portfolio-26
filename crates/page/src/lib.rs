@@ -3,6 +3,7 @@
 //!
 //! The page writes and reads two buffers: `numbers`, laid out as `Numbers`, and `text`,
 //! for JSON. Both stay where they are for good, though the memory they are in may grow.
+use combat::airfield::Airfield;
 use combat::airframe::{Airframe, PARTS, SYSTEMS};
 use combat::arms::Arms;
 use combat::battle::Battle;
@@ -357,6 +358,12 @@ extern "C" fn map_meters() -> f32 {
 #[unsafe(no_mangle)]
 extern "C" fn ground_height(x: f32, z: f32) -> f32 {
     Ground::get().height(x, z)
+}
+
+/// Writes all the airfields in the text, as `airfields.json` has them. Returns its length.
+#[unsafe(no_mangle)]
+extern "C" fn airfields() -> usize {
+    with_page(|page| write_in(&mut page.text, Some(&Airfield::all())))
 }
 
 /// Hangs on the jet that `fly` flies what the text says, for a battle as `train` has it.

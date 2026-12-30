@@ -174,6 +174,10 @@ pub struct OwnJet {
     /// How long it has been outside of the arena
     #[serde(serialize_with = "rounded")]
     pub seconds_outside: f32,
+    /// How long the crew of the airfield that it stands on still needs, and 0 once all is
+    /// filled, armed and mended
+    #[serde(serialize_with = "rounded_if_any", skip_serializing_if = "Option::is_none")]
+    pub service_seconds: Option<f32>,
 }
 
 /// What others see of a jet's systems: a nozzle with no fire in it, and wheels.
@@ -389,6 +393,7 @@ impl Fight {
             lock_on: you.lock_on(),
             launch_refusal: self.launch_refusal(side),
             helmet_radians: tuning::HELMET_REACH_RADIANS,
+            service_seconds: you.service_seconds(self.battle().terms()),
             ..own_jet(you, self.is_firing(side))
         }
     }
@@ -420,6 +425,7 @@ fn own_jet(you: &Combatant, is_firing: bool) -> OwnJet {
         is_firing,
         is_tracked: you.picture.is_tracked(),
         seconds_outside: you.seconds_outside,
+        service_seconds: None,
     }
 }
 
@@ -430,6 +436,10 @@ pub(crate) fn round(value: f32) -> f64 {
 
 pub(crate) fn rounded<S: Serializer>(value: &f32, serializer: S) -> Result<S::Ok, S::Error> {
     round(*value).serialize(serializer)
+}
+
+fn rounded_if_any<S: Serializer>(value: &Option<f32>, serializer: S) -> Result<S::Ok, S::Error> {
+    value.map(round).serialize(serializer)
 }
 
 fn rounded_shares<S: Serializer, const COUNT: usize>(

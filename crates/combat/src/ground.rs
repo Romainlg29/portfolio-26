@@ -1,5 +1,6 @@
 //! The ground under the fight: all of Corsica, as `tools/ground` fetched it. Its middle is
 //! in the Gulf of Porto, where the heights are fine. Coarser ones go on round them.
+use crate::airfield::{Airfield, Levelled};
 use glam::{Vec2, Vec3};
 use std::sync::OnceLock;
 
@@ -77,12 +78,16 @@ impl Square {
         Self { heights, cells, cell_meters }
     }
 
+    /// Where a place is, counted in cells from the north-west.
+    fn in_cells(&self, x: f32, z: f32) -> [f32; 2] {
+        [x, z].map(|meters| meters / self.cell_meters + self.cells as f32 / 2.0)
+    }
+
     /// The height of a place, straight between the four corners round it, or nothing
     /// outside of the square.
     fn height(&self, x: f32, z: f32) -> Option<f32> {
         let corners = self.cells + 1;
-        let half = self.cells as f32 / 2.0;
-        let (across, down) = (x / self.cell_meters + half, z / self.cell_meters + half);
+        let [across, down] = self.in_cells(x, z);
         let is_inside = |place: f32| (0.0..self.cells as f32).contains(&place);
 
         if !is_inside(across) || !is_inside(down) {
@@ -103,6 +108,8 @@ impl Square {
 pub struct Ground {
     near: Square,
     far: Square,
+    /// The ground about each airfield
+    levelled: Vec<Levelled>,
     summit_meters: f32,
 }
 
@@ -116,7 +123,9 @@ impl Ground {
             let far = Square::unpack(include_bytes!("../ground/far.bin"), FAR_CELLS, FAR_CELL_METERS);
             let summit = near.heights.iter().chain(&far.heights).max().copied().unwrap_or(0);
 
-            Self { near, far, summit_meters: f32::from(summit) * STEP_METERS }
+            let levelled = Airfield::all().iter().map(|airfield| Levelled::of(airfield, &far)).collect();
+
+            Self { near, far, levelled, summit_meters: f32::from(summit) * STEP_METERS }
         })
     }
 
@@ -127,7 +136,17 @@ impl Ground {
 
     /// Metres over the sea of the ground at a place, and 0 where the sea is.
     pub fn height(&self, x: f32, z: f32) -> f32 {
-        self.near.height(x, z).or_else(|| self.far.height(x, z)).unwrap_or(0.0).max(0.0)
+        self.near.height(x, z).or_else(|| self.far_height(x, z)).unwrap_or(0.0).max(0.0)
+    }
+
+    /// Outside of the near square, where all the airfields are.
+    fn far_height(&self, x: f32, z: f32) -> Option<f32> {
+        let [across, down] = self.far.in_cells(x, z);
+
+        self.levelled
+            .iter()
+            .find_map(|levelled| levelled.height(across, down))
+            .or_else(|| self.far.height(x, z))
     }
 
     /// Whether something is in the ground, or in the sea.

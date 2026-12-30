@@ -792,6 +792,7 @@ impl Shown {
             is_firing: self.flags & IS_FIRING != 0,
             is_tracked: false,
             seconds_outside: 0.0,
+            service_seconds: None,
         }
     }
 

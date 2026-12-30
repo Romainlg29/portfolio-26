@@ -5,6 +5,7 @@
 //! its own -z, its right wing along x.
 mod aerodynamics;
 mod air;
+pub mod airfield;
 pub mod airframe;
 pub mod arms;
 pub mod battle;
@@ -30,4 +31,5 @@ pub mod systems;
 mod tanks;
 pub mod training;
 pub mod view;
+mod wheels;
 pub mod wind;
