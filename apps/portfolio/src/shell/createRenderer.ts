@@ -6,7 +6,7 @@ import {
   type WebGPURenderer,
 } from "three/webgpu";
 import { isHeadset } from "@/quality/isHeadset";
-import { avoidTransients } from "@/scene/avoidTransients";
+import { fitSafari } from "@/scene/fitSafari";
 import { keepPipelines } from "@/scene/keepPipelines";
 import { keepSamplesInChip } from "@/scene/keepSamplesInChip";
 import { prepareRenderer } from "@/scene/prepareRenderer";
@@ -78,7 +78,7 @@ const watchLoss = (renderer: WebGPURenderer): void => {
 export const createRenderer =
   (antialias: boolean): ((props: object) => Promise<WebGPURenderer>) =>
   async (props) => {
-    avoidTransients();
+    fitSafari();
 
     const parameters = {
       ...props,

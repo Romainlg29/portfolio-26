@@ -553,7 +553,10 @@ The four samples a pixel of the hangar, its reflection and the dogfight's solid 
 are thrown away once they are smoothed (`keepSamplesInChip`, `storeMultisampled…`). Where
 the browser can say so to a phone's graphics chip, it never puts them in memory. So
 nothing may read the depth of the picture that the hangar draws. Safari 27.2 can be told
-so too, but its graphics process breaks down over it, so it is not (`avoidTransients`).
+so too, but its graphics process breaks down over it, so it is not (`fitSafari`).
+
+`fitSafari` also has new buffers sent instead of filled by their mapped memory: Safari has the
+page wait for its graphics process for that, once for 3 seconds as the dogfight loaded.
 
 ## What is downloaded, and when
 
