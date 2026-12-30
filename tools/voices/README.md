@@ -27,8 +27,8 @@ It needs Python 3.12, ffmpeg and these packages: `torch==2.8.0`, `qwen-tts==0.1.
 ## Settings
 
 - Model: `Qwen/Qwen3-TTS-12Hz-1.7B-Base` (Apache 2.0), with its default sampling. Seeds start at 1001.
-- Checks: the words, by speech recognition (`small.en`); silence, clipping, length, an abrupt end;
-  and pitch within 3 semitones of the sample's own range. A line gets at most 5 takes. The best one
+- Checks: the words, by speech recognition (`small.en`) of the take and of its Opus version; silence, clipping, length, an abrupt end, a stray pause;
+  and pitch within 3 semitones of the sample's own range. A line gets at most 5 takes, or as many as `--takes` says. The best one
   is kept, so look in `takes/manifest.json` for a best take that still lists problems.
 - Seeds repeat only with the same lines in the same batch, which the manifest names in `made_with`.
 - Finishing: 20 ms of silence before and 80 ms after, about -18 LUFS (RMS below 0.8 s), peaks at
