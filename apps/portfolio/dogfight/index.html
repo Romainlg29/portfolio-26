@@ -34,6 +34,9 @@
     <script>
       // From one page to the next a headset goes on in VR, if it is asked at once
       navigator.xr?.addEventListener("sessiongranted", () => {
+        // In the hangar's frame it is the hangar that goes on
+        if (window.parent !== window) return;
+
         if (window.parent !== window) return;
 
         window.grantedVr = navigator.xr.requestSession("immersive-vr", {

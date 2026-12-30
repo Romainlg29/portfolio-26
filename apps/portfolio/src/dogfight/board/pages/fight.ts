@@ -12,7 +12,7 @@ import { stepKeyId, useStep } from "@/deck/useStep";
 import { isHeadset } from "@/quality/isHeadset";
 import { needsHomeScreen } from "@/shell/fullscreen";
 import { battleOf, useDogfight } from "../../combat/useDogfight";
-import { useEmbed } from "../../embed/useEmbed";
+import { isEmbedded, useEmbed } from "../../embed/useEmbed";
 import { describeRefusal, LONG_WAIT_SECONDS } from "../../menu/lobbyWords";
 import { serverAddress } from "../../serverAddress";
 import { useVr } from "../../vr/useVr";
@@ -147,7 +147,8 @@ export const readFight: ReadPage = (context) => {
   const isHome = step === "home";
   const { keys: answers, ...page } = readStep(step);
   const keys = [
-    ...(isHome ? headsetKeys() : []),
+    // The hangar round this page has its own way into the headset
+    ...(isHome && !isEmbedded ? headsetKeys() : []),
     ...answers.filter((key) => isThere(key)).map((key) => withDeed(key)),
   ];
 

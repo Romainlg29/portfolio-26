@@ -26,3 +26,10 @@ export const useEmbed = create<Embed>()(() => ({
   held: null,
   board: null,
 }));
+
+/** Whether a picture that is made is out of sight in the hangar's frame. */
+export const isAtRest = (): boolean => {
+  const { isReady, view } = useEmbed.getState();
+
+  return isEmbedded && isReady && view !== "flight";
+};

@@ -1,5 +1,6 @@
 import { useThree } from "@react-three/fiber";
 import { type FC, useEffect } from "react";
+import { isWorn } from "@/headset/useHeadset";
 import { useDeck } from "./useDeck";
 
 /** Draws no hangar while the fight covers all of it. */
@@ -14,6 +15,9 @@ export const DeckRests: FC = () => {
     setFrameloop("never");
 
     return () => {
+      // Whoever is back in a headset sees it by that one's frames
+      if (isWorn()) return;
+
       setFrameloop("demand");
       invalidate();
     };

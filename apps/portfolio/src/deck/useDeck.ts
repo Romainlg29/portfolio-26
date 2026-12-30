@@ -2,7 +2,7 @@ import { create } from "zustand";
 import type { Wish } from "@/dogfight/combat/useDogfight";
 import { useLook } from "@/camera/look";
 import { isWorn } from "@/headset/useHeadset";
-import { isHeadset } from "@/quality/isHeadset";
+import { handover } from "@/headset/handover";
 import { readPage, showPage, useCockpit } from "@/jet/cockpit/useCockpit";
 import { act, usePower } from "@/jet/power";
 import { navigate } from "@/router";
@@ -70,23 +70,18 @@ const EMPTY: Deck = {
 
 export const useDeck = create<Deck>()(() => EMPTY);
 
-/**
- * `/?together` keeps both on a headset too, to try whether its memory is enough.
- * Nothing links to it. It is read at once, as the address changes with the view.
- */
-const isTogetherAsked =
-  typeof location !== "undefined" &&
-  new URLSearchParams(location.search).has("together");
-
 /** Asked as the page opens: later the note is of this one. */
 const isShortOfMemory = hasRunOut();
 
+/** Whether a headset once went dark between the hangar and the fight. */
+let hasLostHeadset = false;
+
 /**
- * Whether the fight can be kept in a frame beside the hangar. A headset goes to the
- * dogfight's own page, and so does a phone that has once run out of memory for both.
+ * Whether the fight can be kept in a frame beside the hangar. Whoever has once run out
+ * of memory for both goes to the dogfight's own page, and so does a headset that
+ * cannot be passed from one to the other.
  */
-export const canEmbed = (): boolean =>
-  isTogetherAsked || (!isShortOfMemory && !isHeadset());
+export const canEmbed = (): boolean => !isShortOfMemory && !hasLostHeadset;
 
 let untilDark: ReturnType<typeof setTimeout> | undefined;
 
@@ -146,7 +141,51 @@ const enterFight = (): void => {
 
   // It is not drawn from here on: a slow one would be left in half light
   hangarLight.cutTo(0);
-  show("flight");
+  if (isWorn()) void enterWorn();
+  else show("flight");
+};
+
+let isPassing = false;
+
+/** Passes the headset on to the fight, which is seen once it is in it. */
+const enterWorn = async (): Promise<void> => {
+  const framed = handover.findFramed?.();
+
+  if (isPassing || !framed) return;
+
+  isPassing = true;
+
+  const session = handover.give();
+
+  lent = session;
+  session?.addEventListener("end", () => (lent = null), { once: true });
+  hasLostHeadset = session === null || !(await framed.take(session));
+  isPassing = false;
+  // It may be over by now
+  if (useDeck.getState().status?.stage === "lobby") leaveFight();
+  else show("flight");
+};
+
+/** The headset, while the fight's page has it. */
+let lent: XRSession | null = null;
+
+/**
+ * Takes the headset back, if it is still worn. Who put it on in the fight is in the
+ * hangar with it as well.
+ */
+const wearAgain = (): void => {
+  const session = handover.findFramed?.()?.give() ?? null;
+
+  lent = null;
+  if (session) void handover.take(session);
+};
+
+/** Back to the menu, on the screen of the jet. */
+const leaveFight = (): void => {
+  show("rest");
+  showMenu();
+  stayInHangar();
+  wearAgain();
 };
 
 /** Has the dogfight get ready, out of sight. */
@@ -275,6 +314,9 @@ export const hearHello = (send: (message: HangarMessage) => void): void => {
   show("rest");
   if (isLeaving) stayInHangar();
   if (view === "flight") showMenu();
+  // The page that had the headset is gone, and nobody draws for it
+  if (lent) void handover.take(lent);
+  lent = null;
   if (wish) tell({ type: "ask", wish });
   tell({ type: "press", id: stepKeyId(useStep.getState().step) });
   if (missed !== null) tell({ type: "press", id: missed });
@@ -292,10 +334,12 @@ export const hearStatus = (status: FrameStatus): void => {
   if (status.stage === "fight" && view !== "flight") {
     leaveInTheDark(enterFight);
     enterFight();
-  } else if (status.stage === "lobby" && (view === "flight" || isLeaving)) {
-    show("rest");
-    showMenu();
-    stayInHangar();
+  } else if (
+    status.stage === "lobby" &&
+    (view === "flight" || isLeaving) &&
+    !isPassing
+  ) {
+    leaveFight();
   }
 };
 
