@@ -1,6 +1,7 @@
 import { files } from "virtual:assets";
 import { SRGBColorSpace, Texture } from "three";
 import { type GLTF, GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { letGoOnceSent, texturesOf } from "./letGo";
 import { planesPlugin } from "./planesPlugin";
 import { reportTransfer } from "./progress";
 import { type LightRange, readPanorama } from "./panorama";
@@ -40,6 +41,7 @@ export const loadModel = (path: string): Promise<GLTF> => {
     .loadAsync(url, ({ loaded }) => report(Math.min(loaded / bytes, 1)))
     .then((gltf) => {
       report(1);
+      letGoOnceSent(texturesOf(gltf.scene));
 
       return gltf;
     });
@@ -78,6 +80,7 @@ const loadImage = async (url: string): Promise<Texture> => {
 
   texture.flipY = false;
   texture.needsUpdate = true;
+  letGoOnceSent([texture]);
 
   return texture;
 };
