@@ -8,6 +8,7 @@ import {
   systemOf,
   wholenessOf,
 } from "../combat/parts";
+import type { View } from "../net/messages";
 
 /**
  * The air breaks away from the wing before it stalls, and shakes the jet: from
@@ -29,6 +30,12 @@ export const stallShareOf = (angleOfAttackRadians: number): number =>
     ),
     1,
   );
+
+/** Whether the jet goes faster than its wings bear, or all but. */
+export const isWingTooFast = (
+  view: Pick<View, "you" | "phase"> | null,
+): boolean =>
+  view?.phase === "live" && view.you.overspeeds.includes("airframe");
 
 /** How much each spoils the flow of air once it is gone. */
 const TORN_PARTS: readonly (readonly [Part, number])[] = [

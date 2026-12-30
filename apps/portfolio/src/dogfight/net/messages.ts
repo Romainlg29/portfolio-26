@@ -1,6 +1,12 @@
 import * as z from "zod/mini";
 import { FULL_FUEL_KILOGRAMS } from "@/jet/fuel";
-import { airframe, damage, seenSystems, systems } from "./conditionMessages";
+import {
+  airframe,
+  damage,
+  overspeeds,
+  seenSystems,
+  systems,
+} from "./conditionMessages";
 import { lessonProgress, vector } from "./lessonMessages";
 import { look } from "./look";
 
@@ -90,6 +96,7 @@ const ownJet = z.object({
   airframe,
   damage,
   systems,
+  overspeeds,
   rounds: z.number(),
   /** Flares, against what goes by heat */
   decoys: z.number(),

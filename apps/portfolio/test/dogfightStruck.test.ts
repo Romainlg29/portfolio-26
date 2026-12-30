@@ -173,7 +173,7 @@ const seat = (isCalm = false, isWorn = false) => {
       attitude: new Quaternion(),
     },
     isGunFiring: false,
-    view: { phase: "live" },
+    view: { phase: "live", you: { overspeeds: [] } },
     shown,
     onEvent: (listener: (typeof listeners)[number]) => {
       listeners.push(listener);

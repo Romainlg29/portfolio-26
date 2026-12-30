@@ -63,6 +63,9 @@ export class OwnJet {
     auxiliary: 0,
     gear: 0,
     ice: 0,
+    bay: 0,
+    gearWholeness: 1,
+    bayWholeness: 1,
   };
   /** What is left of the pilot, from 1, rested, to 0, spent by pulling hard */
   stamina = 1;
@@ -182,6 +185,9 @@ export class OwnJet {
     systems.auxiliary = numbers[at + 2]!;
     systems.gear = numbers[at + 3]!;
     systems.ice = numbers[at + 4]!;
+    systems.bay = numbers[at + 5]!;
+    systems.gearWholeness = numbers[at + 6]!;
+    systems.bayWholeness = numbers[at + 7]!;
   }
 
   /**
@@ -292,8 +298,12 @@ export class OwnJet {
     numbers[NUMBER.fuelKilograms] = you.fuelKilograms;
     numbers[NUMBER.stamina] = you.stamina;
 
-    const { engines, auxiliary, gear, ice } = you.systems;
+    const { engines, auxiliary, gear, ice, bay, gearWholeness, bayWholeness } =
+      you.systems;
 
-    numbers.set([...engines, auxiliary, gear, ice], NUMBER.systemsNow);
+    numbers.set(
+      [...engines, auxiliary, gear, ice, bay, gearWholeness, bayWholeness],
+      NUMBER.systemsNow,
+    );
   }
 }

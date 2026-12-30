@@ -34,13 +34,26 @@ export const systems = z._default(
     auxiliary: z.number(),
     gear: z.number(),
     ice: z.number(),
+    /** The rest is for an older server, on which nothing goes too fast */
+    bay: z._default(z.number(), 0),
+    gearWholeness: z._default(z.number(), 1),
+    bayWholeness: z._default(z.number(), 1),
   }),
   () => ({
     engines: [1, 1] as [number, number],
     auxiliary: 0,
     gear: 0,
     ice: 0,
+    bay: 0,
+    gearWholeness: 1,
+    bayWholeness: 1,
   }),
+);
+
+/** What goes too fast for what it bears: `overspeed.rs` of the rules. */
+export const overspeeds = z._default(
+  z.array(z.enum(["airframe", "bay", "gear"])),
+  () => [],
 );
 
 /** What of that others see: a jet whose engine stands still, or its gear. */

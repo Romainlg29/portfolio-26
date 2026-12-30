@@ -7,6 +7,7 @@ use crate::ground::Ground;
 use crate::gun::MUZZLE_METERS_PER_SECOND;
 use crate::jet::{Controls, MAXIMUM_THROTTLE};
 use crate::loadout::MissileKind;
+use crate::overspeed::Exposed;
 use crate::random::Random;
 use crate::view::{Damage, Motion, PhaseName, View};
 use glam::Vec3;
@@ -263,6 +264,22 @@ fn aside(own: &Motion, away: Vec3) -> Vec3 {
     if right.dot(own.velocity) < 0.0 { -right } else { right }
 }
 
+/// Of the speed that its wings bear, from where it takes the power off, and from where it
+/// brakes too: whatever it is after, it is not worth a wing.
+const EASES_OFF_FROM: f32 = 0.96;
+const BRAKES_FROM: f32 = 0.99;
+
+/// Holds the jet to what it bears.
+fn within_speed(view: &View, controls: Controls) -> Controls {
+    let share = view.you.motion.rush().share_of(Exposed::Airframe);
+
+    Controls {
+        throttle: if share > EASES_OFF_FROM { 0.0 } else { controls.throttle },
+        airbrake: if share > BRAKES_FROM { 1.0 } else { controls.airbrake },
+        ..controls
+    }
+}
+
 pub struct Bot {
     side: Side,
     skill: Skill,
@@ -434,7 +451,7 @@ impl Bot {
             self.fly(&view)
         };
         controls.is_firing &= self.is_armed;
-        fight.control(self.side, view.step, controls);
+        fight.control(self.side, view.step, within_speed(&view, controls));
 
         if self.is_armed {
             self.use_helmet(&view, fight);
@@ -868,6 +885,23 @@ mod tests {
     #[test]
     fn goes_the_same_way_from_the_same_seed() {
         assert_eq!(play([Skill::Ace; 2], 3), play([Skill::Ace; 2], 3));
+    }
+
+    #[test]
+    fn eases_off_before_its_wings_give_way() {
+        let mut view = Fight::new(Default::default(), 1).view(Side::One);
+        view.you.motion.position = Vec3::Y * 1_000.0;
+        let mut flown = |speed: f32| {
+            view.you.motion.velocity = Vec3::NEG_Z * speed;
+            let Controls { throttle, airbrake, .. } =
+                within_speed(&view, Controls { throttle: 1.1, ..Controls::default() });
+
+            (throttle, airbrake)
+        };
+
+        assert_eq!(flown(390.0), (1.1, 0.0));
+        assert_eq!(flown(420.0), (0.0, 0.0));
+        assert_eq!(flown(440.0), (0.0, 1.0));
     }
 
     #[test]

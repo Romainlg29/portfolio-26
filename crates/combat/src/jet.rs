@@ -7,6 +7,7 @@
 use crate::aerodynamics::{self, Push};
 use crate::air::{GRAVITY, TROPOPAUSE_METERS, density, relative_density, speed_of_sound};
 use crate::airframe::{Airframe, Part};
+use crate::overspeed::Rush;
 use crate::pilot::{self, Comfort};
 use crate::systems::{Around, SECONDARY_IS_SLOWER, Switches, Systems};
 use crate::wind::{self, Breeze, Winds};
@@ -366,6 +367,7 @@ impl Jet {
         let sideslip = asinf((through_air.x / speed).clamp(-1.0, 1.0));
         let pressure = 0.5 * density(self.position.y) * speed * speed;
         let mach = speed / speed_of_sound(self.position.y);
+        let rush = Rush::new(speed, self.position.y);
         let stalled = stalled_share(alpha);
         let along_path = airflow / speed;
         let lift_direction = right.cross(along_path).normalize_or(up);
@@ -439,6 +441,7 @@ impl Jet {
                 sideslip,
                 speed,
                 mach,
+                rush,
                 stalled,
                 pressure,
                 lift_share,
@@ -467,6 +470,10 @@ impl Jet {
         } else {
             pilot::stamina_after(self.stamina, self.load_factor, &comfort, seconds)
         };
+        // Nor does one break that outdoes the real one
+        if self.boost <= 1.0 {
+            rush.wear(&mut self.airframe, &mut self.systems, &self.surfaces, seconds);
+        }
         self.velocity += (force / mass - Vec3::Y * GRAVITY) * seconds;
         self.position += self.velocity * seconds;
     }
@@ -630,7 +637,11 @@ impl Jet {
     fn reach(&self, flow: &Flow) -> Vec3 {
         let sideways = flow.thrust * sinf(NOZZLE_RADIANS);
 
-        flow.push.reach * flow.lift_share * self.airframe.turning_shares() * self.systems.force()
+        flow.push.reach
+            * flow.lift_share
+            * self.airframe.turning_shares()
+            * self.systems.force()
+            * flow.rush.leaves_surfaces()
             + Vec3::new(NOZZLE_ARM_METERS, NOZZLE_ARM_METERS, NOZZLE_SIDE_METERS) * sideways
     }
 
@@ -684,6 +695,7 @@ struct Flow {
     sideslip: f32,
     speed: f32,
     mach: f32,
+    rush: Rush,
     /// 0 while the air follows the wing, 1 once it has let go
     stalled: f32,
     pressure: f32,
@@ -1255,14 +1267,19 @@ mod tests {
     }
 
     #[test]
-    fn pulls_its_nine_g_however_fast() {
-        for speed in [250.0, 300.0, 400.0, 550.0] {
+    fn pulls_its_nine_g_as_fast_as_its_wings_bear() {
+        let pulled = |speed: f32| {
             let mut jet = level(3000.0, speed);
-
             fly(&mut jet, Controls { throttle: 1.1, pitch: 1.0, ..Controls::default() }, 2.0);
 
-            assert!((8.5..9.5).contains(&jet.load_factor), "{speed}: {}", jet.load_factor);
+            jet.load_factor
+        };
+
+        for speed in [250.0, 300.0, 400.0, 470.0] {
+            assert!((8.5..9.5).contains(&pulled(speed)), "{speed}: {}", pulled(speed));
         }
+        // Far past that its surfaces are too heavy, but it still comes out of a dive
+        assert!((6.5..8.5).contains(&pulled(550.0)), "{}", pulled(550.0));
     }
 
     #[test]

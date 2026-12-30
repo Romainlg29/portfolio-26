@@ -138,6 +138,19 @@ const threatsOf = ({ own, missiles }: Combat, view: View): Vector3[] =>
       : new Vector3().fromArray(direction);
   });
 
+/** What goes too fast. The wings come first: nobody flies on without them. */
+const OVERSPEEDS = [
+  ["airframe", "OVERSPEED"],
+  ["gear", "GEAR OVERSPEED"],
+  ["bay", "BAY OVERSPEED"],
+] as const;
+
+const overspeedOf = ({ you }: View): Warning | null => {
+  const found = OVERSPEEDS.find(([part]) => you.overspeeds.includes(part));
+
+  return found ? { words: found[1], isUrgent: true } : null;
+};
+
 /** What would kill the pilot first. Only that one is said. */
 const warningOf = (
   { own }: Combat,
@@ -154,6 +167,10 @@ const warningOf = (
   if (secondsToSea < LOW_SECONDS || position.y * FEET < LOW_FEET) {
     return { words: "PULL UP", isUrgent: true };
   }
+
+  const overspeed = overspeedOf(view);
+
+  if (overspeed) return overspeed;
   if (secondsLeft !== null) {
     return { words: `TURN BACK ${secondsLeft}`, isUrgent: true };
   }

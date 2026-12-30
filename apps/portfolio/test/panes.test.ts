@@ -66,7 +66,15 @@ const seat = {
   readIsLimiterOff: () => false,
   readHelmet: () => ({}),
   readFlown: () => ({ metersPerSecond: 250, altitudeMeters: 5000 }),
-  readSystems: () => ({ engines: [1, 1], auxiliary: 0, gear: 0, ice: 0 }),
+  readSystems: () => ({
+    engines: [1, 1],
+    auxiliary: 0,
+    gear: 0,
+    ice: 0,
+    bay: 0,
+    gearWholeness: 1,
+    bayWholeness: 1,
+  }),
   throwSwitches: vi.fn(),
   trim: vi.fn(),
   readArms: () => ({

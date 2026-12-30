@@ -47,6 +47,7 @@ const WARNED: WarnedJet = {
       leaks: [0, 0.6, 0],
     },
     fuelKilograms: 800,
+    overspeeds: [],
   },
 };
 const ARMS: ArmsPicture = {

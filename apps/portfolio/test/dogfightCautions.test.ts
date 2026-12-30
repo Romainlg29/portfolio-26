@@ -170,6 +170,7 @@ const fightWith = (you: Suffering, foe: Suffering): Combat => {
         isBayOpen: false,
         isTracked: false,
         secondsOutside: 0,
+        overspeeds: [],
       },
       foe: { ...foe, seenBy: { eyes: true, radar: true, infrared: false } },
       others: [],

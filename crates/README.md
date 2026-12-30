@@ -118,7 +118,7 @@ there were none, to the bit.
 | Fuel boost                  | Without it no reheat, at most 90 % throttle, and 60 % over 6,000 m. An engine starves in a push below 0 g                  |
 | Generators, battery, APU    | Without a generator that turns or the APU, no radar, helmet, DAS, jammer or laser. Without the battery too, no weapon goes |
 | Fuel dump                   | 25 kg a second, down to 700 kg                                                                                             |
-| Landing gear                | Down in 4 s, and brakes hard                                                                                               |
+| Landing gear                | Down in 4 s, and brakes hard. Over 300 knots it wears until it jams                                                        |
 | Anti-ice                    | Off in a storm's cloud, ice takes up to 60 % of the thrust in 75 s. It melts in 12 s                                       |
 | Cabin air, oxygen           | Without them the pilot blacks out sooner in thin air, and faints high up                                                   |
 | G suit                      | Without it the pilot bears less load                                                                                       |
@@ -381,6 +381,23 @@ is gone. Of the bots a rookie lets it burn, a veteran and an ace shut the engine
 
 A holed wing bears less (`Airframe::strain`): some 13 g with hardly a hole, and 5.5 g about to
 break. The computer never asks for so much, but with the limiter off a hard pull tears it off.
+
+### Too fast
+
+`overspeed.rs` has the speeds that a jet bears. They go by how hard the air pushes, as the speed
+at sea level that pushes as much, and by the speed of sound:
+
+| What is out in the wind | Bears               | Past that                                                              |
+| ----------------------- | ------------------- | ---------------------------------------------------------------------- |
+| Wings and surfaces      | 800 knots, Mach 2   | Both wings and all surfaces wear, those held across the wind the most  |
+| The bay's doors         | 650 knots, Mach 1.6 | They wear while they are open, then stay open: seen by radar, and slow |
+| The gear                | 300 knots, Mach 0.9 | It wears while it is out, then jams where it is                        |
+
+What each loses grows with how far past its limit the jet is. Level, with all of its reheat, it
+gets to none of the wings': only a dive with the power on does. Over 700 knots the surfaces are too
+heavy to go all the way. The view names what is within 2 % of its limit or past it, while it is
+out, in `overspeeds`: `airframe`, `bay` and `gear`. A bot takes the power off at 96 % of what its
+wings bear, and brakes at 99 %.
 
 The hull has 100 points, which strikes on the skin and fires take. A jet is down without
 hull, without either wing or without its pilot. Nothing is repaired in a fight.
@@ -646,7 +663,8 @@ Both jets have an `airframe` in the view: how whole the left wing, the right win
 engine, the right engine and the nose are, from 1 to 0. Both have `surfaces`: elevons as
 they pitch and as they roll, split rudders and air brake, each a share of its travel. One's
 own has `fuelKilograms` too, and `systems`: how fast each engine and the APU turn, how far the
-gear is down and how much ice there is, from 0 to 1.
+gear is down, how much ice there is and how far the bay is open, from 0 to 1, and how whole the
+gear and the bay's doors are, from 1 to 0.
 
 A jet that is damaged inside also has a `damage`: `systems`, how whole the left elevon, the
 right elevon, the rudders, the left tank, the right tank, the body's tank, the hydraulics, the

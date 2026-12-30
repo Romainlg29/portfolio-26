@@ -1,6 +1,6 @@
 import { type PerspectiveCamera, Quaternion, Vector3 } from "three";
 import type { Combat } from "../combat/Combat";
-import { buffetOf, roughnessOf, stallShareOf } from "./buffet";
+import { buffetOf, isWingTooFast, roughnessOf, stallShareOf } from "./buffet";
 import { Jolt } from "./Jolt";
 
 /** The pilot's eye, in the jet's frame. */
@@ -22,6 +22,8 @@ const BUMP_METERS = 0.009;
 const MOST_BUMP_METERS = 0.012;
 const SHAKE_METERS = 0.008;
 const GUN_SHAKE_METERS = 0.0025;
+/** What the air does to a jet that is faster than its wings bear. */
+const OVERSPEED_SHAKE_METERS = 0.005;
 /** How fast the eyes go to what they lean in to, a second. */
 const ZOOM_RATE = 9;
 /** A torn jet buffets as hard as the air presses on it: by its speed squared. */
@@ -123,6 +125,7 @@ export class PilotCamera {
     const meters =
       stallShareOf(own.angleOfAttackRadians) * SHAKE_METERS +
       Number(isGunFiring) * GUN_SHAKE_METERS +
+      Number(isWingTooFast(view)) * OVERSPEED_SHAKE_METERS +
       buffetOf(airframe, damage) * speed * speed * TORN_SHAKE_METERS +
       roughnessOf(airframe, damage) *
         Math.min(own.throttle, 1) *

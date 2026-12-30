@@ -129,12 +129,18 @@ export const cautionsOf = (
 
 /** What of a view the panel goes by. */
 export type WarnedJet = {
-  you: Pick<View["you"], "airframe" | "damage" | "fuelKilograms">;
+  you: Pick<
+    View["you"],
+    "airframe" | "damage" | "fuelKilograms" | "overspeeds"
+  >;
 };
 
 /** What the panel shows by the last word of the server, and by the switches. */
 export const cautionsAboard = ({ you }: WarnedJet): readonly Caution[] => {
-  const broken = cautionsOf(you.airframe, you.damage, you.fuelKilograms);
+  const broken = [
+    ...(you.overspeeds.length > 0 ? [warn("OVERSPEED")] : []),
+    ...cautionsOf(you.airframe, you.damage, you.fuelKilograms),
+  ];
   const switched = switchCautions().filter(
     ({ word }) => !broken.some((row) => row.word === word),
   );

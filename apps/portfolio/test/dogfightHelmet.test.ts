@@ -149,7 +149,7 @@ const viewWith = (
   ({
     phase: "live",
     foe: { seenBy: { radar: true, infrared: false } },
-    you: { secondsOutside: 0, isTracked: false, ...you },
+    you: { secondsOutside: 0, overspeeds: [], isTracked: false, ...you },
     sensors: { radar: { rangeMeters: 50_000 }, tracks, missileWarnings },
     ...changes,
   }) as unknown as View;
