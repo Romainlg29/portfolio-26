@@ -10,7 +10,7 @@ type Internals = { _getFrameBufferTarget: () => RenderTarget | null };
  * itself, and they take no memory: 64 MB of it, on a screen of 1700 pixels. Only
  * for a renderer that draws its scene at once, and whose depth nothing reads.
  *
- * Safari is left out, see `avoidTransients`.
+ * Safari is left out, see `fitSafari`.
  *
  * Three takes this for a target of one's own, and not for the renderer's.
  */
