@@ -143,11 +143,26 @@ describe("a fight that is found from the hangar", () => {
 });
 
 describe("a fight asked for on a phone", () => {
+  it("is asked for in the hangar's own page", () => {
+    const heard = openHangar();
+    const goTo = vi.fn<(address: string) => void>();
+
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    vi.stubGlobal("location", { pathname: "/cockpit", assign: goTo });
+    pressBoard("ask-ace");
+    waitForDark();
+
+    expect(heard.at(-1)).toMatchObject({ type: "ask" });
+    expect(goTo).not.toHaveBeenCalled();
+  });
+});
+
+describe("a fight asked for on a headset", () => {
   it("goes to its own page once, and only in the dark", () => {
     const goTo = vi.fn<(address: string) => void>();
 
     openHangar();
-    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    vi.stubGlobal("navigator", { userAgent: "OculusBrowser/41", xr: {} });
     vi.stubGlobal("location", { pathname: "/cockpit", assign: goTo });
     pressBoard("ask-bvr-ace");
     pressBoard("ask-ace");

@@ -14,7 +14,6 @@ import { useCockpit } from "../src/jet/cockpit/useCockpit";
 import { expectToFit } from "./expectToFit";
 
 const assign = vi.fn();
-let isPhone = false;
 
 const press = (page: Page, id: string): void =>
   page
@@ -26,11 +25,10 @@ const idsShown = (): readonly string[] =>
 
 beforeEach(() => {
   vi.useFakeTimers();
-  isPhone = false;
   assign.mockClear();
   vi.stubGlobal("location", { pathname: "/", assign });
   vi.stubGlobal("history", { pushState: () => {} });
-  vi.stubGlobal("matchMedia", () => ({ matches: isPhone }));
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
   vi.stubGlobal("navigator", { userAgent: "" });
   vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
   resetDeck();
@@ -71,8 +69,8 @@ describe("the account, from the first page of the parked jet", () => {
     });
   });
 
-  it("is a page of its own on a phone, which opens at it", () => {
-    isPhone = true;
+  it("is a page of its own on a headset, which opens at it", () => {
+    vi.stubGlobal("navigator", { userAgent: "OculusBrowser/41", xr: {} });
     press(homePage, "account");
     vi.advanceTimersByTime(LIGHTS_OUT_SECONDS * 1000);
 

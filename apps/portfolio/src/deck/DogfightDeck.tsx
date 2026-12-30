@@ -3,6 +3,7 @@ import { followLoadout } from "@/jet/hardpoints/useLoadout";
 import { followSetup } from "@/jet/cockpit/screenSetup";
 import { followSound } from "@/sound/useSound";
 import "./deck.css";
+import { noteBothKept } from "./memoryGuard";
 import { followLook } from "./useLook";
 import { type FrameMessage, post, readPost } from "./protocol";
 import { dropDeck, hearHello, hearStatus, resetDeck, useDeck } from "./useDeck";
@@ -25,6 +26,7 @@ const Frame: FC = () => {
   const frame = useRef<HTMLIFrameElement>(null);
   const isShown = view === "flight";
 
+  useEffect(noteBothKept, []);
   useEffect(() => {
     const listening = new AbortController();
 
