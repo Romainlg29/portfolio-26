@@ -74,6 +74,8 @@ export class CloudView {
       type: HalfFloatType,
       depthTexture: new DepthTexture(1, 1, FloatType),
       samples,
+      // Only the smoothed colours are read, so a phone's chip can keep the rest
+      storeMultisampledColorBuffer: false,
     });
     keepDepth(this._solid);
 

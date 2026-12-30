@@ -548,6 +548,11 @@ public.
 
 The jet's normal maps are kept as two channels on the card, for half the memory.
 
+The four samples a pixel of the hangar, its reflection and the dogfight's solid picture
+are thrown away once they are smoothed (`keepSamplesInChip`, `storeMultisampled…`). Where
+the browser can say so to a phone's graphics chip, it never puts them in memory. So
+nothing may read the depth of the picture that the hangar draws.
+
 ## What is downloaded, and when
 
 With brotli the desk takes some 1.3 MB, half of it code, and nothing more by

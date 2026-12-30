@@ -7,6 +7,7 @@ import {
 } from "three/webgpu";
 import { isHeadset } from "@/quality/isHeadset";
 import { keepPipelines } from "@/scene/keepPipelines";
+import { keepSamplesInChip } from "@/scene/keepSamplesInChip";
 import { prepareRenderer } from "@/scene/prepareRenderer";
 import { isWebGLAsked, leaveRenderer } from "./fallback";
 
@@ -91,6 +92,7 @@ export const createRenderer =
 
     watchLoss(renderer);
     keepPipelines(renderer);
+    keepSamplesInChip(renderer);
     // Whoever waits for it is told if it fails
     prepareRenderer(renderer).catch(() => {});
 
