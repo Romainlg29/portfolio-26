@@ -1,4 +1,6 @@
 import { Vector3 } from "three";
+import { readAirfields } from "../airfields/airfields";
+import { Approach } from "../airfields/Approach";
 import { type Ahead, Follower } from "../flight/Follower";
 import { Autopilot } from "../flight/Autopilot";
 import { OwnJet, STEP_SECONDS } from "../flight/OwnJet";
@@ -79,6 +81,8 @@ export class Combat {
   readonly missileWatch = new MissileWatch(this.missiles);
   /** From how far the chosen missile gets to the target */
   readonly launchReach: LaunchReach;
+  /** The way to the nearest airfield */
+  readonly approach: Approach;
   readonly input: PilotInput;
   /** From the visitor's jet to the one they go for */
   readonly toFoe = new Vector3();
@@ -128,6 +132,9 @@ export class Combat {
     this.own = new OwnJet(rules);
     this.input = input;
     this.launchReach = new LaunchReach(rules);
+    this.approach = new Approach(readAirfields(rules), (x, z) =>
+      rules.groundHeight(x, z),
+    );
     this._message = { type: "controls", number: 0, ...input.controls };
   }
 
@@ -452,10 +459,12 @@ export class Combat {
     jet.airframe = view?.you.airframe ?? WHOLE;
     jet.damage = view?.you.damage ?? NO_DAMAGE;
     jet.isBayOpen = view?.you.isBayOpen ?? false;
+    jet.gear = own.systems.gear;
     jet.isFiring = this.isGunFiring;
     jet.loadFactor = own.loadFactor;
     jet.spool(own.throttle, own.systems.engines);
     jet.surfaces.copy(own.surfaces);
+    this.approach.follow(own);
     if (!view) return;
 
     jet.wingStores = view.you.stores;

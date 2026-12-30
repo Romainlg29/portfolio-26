@@ -16,6 +16,7 @@ export const commands = [
   "putOutFire",
   "switchRadar",
   "toggleBrake",
+  "toggleGear",
   "toggleMasterArm",
   "lock",
   "nextTarget",
@@ -105,6 +106,7 @@ export const defaultBindings: Bindings = {
   putOutFire: ["Backspace"],
   switchRadar: ["KeyT"],
   toggleBrake: ["KeyH"],
+  toggleGear: ["Alt+KeyG", "Semicolon"],
   toggleMasterArm: ["KeyM"],
   lock: ["KeyP", "Mouse1"],
   // The first is under the right hand, the other beside the 1 under the left

@@ -18,6 +18,7 @@ import { inSlices } from "@/scene/steps";
 import { bendMirrors } from "./bendMirrors";
 import { createStandIn } from "./cockpitStandIn";
 import { joiningParts } from "./joinParts";
+import { foldGearAway, GEAR_CLIP, keepOnlyGear } from "./landingGear";
 import { poseInFlight, whileParked } from "./parkedPose";
 import { sharpenLegends } from "./sharpLegends";
 import { STAND_IN } from "./visibleParts";
@@ -45,6 +46,8 @@ const standInOf = ({ scene }: JetModel): Mesh => {
 type ReadJet = {
   parked: Object3D;
   flying: Object3D;
+  /** To be left with nothing but its landing gear */
+  gear: Object3D;
   animations: readonly AnimationClip[];
 };
 
@@ -53,13 +56,18 @@ const reads = new Map<string, Promise<ReadJet>>();
 const copyJet = async (file: string): Promise<ReadJet> => {
   const { scene, animations } = await loadModel(`/models/${file}.glb`);
 
-  return { parked: scene, flying: clone(scene), animations };
+  return {
+    parked: scene,
+    flying: clone(scene),
+    gear: clone(scene),
+    animations,
+  };
 };
 
 /**
- * A jet's file, read once, with a copy of its nodes for the flying jet, whose
- * parts are joined otherwise. Both share the textures, which are most of it.
- * The copy is taken before anyone has changed a part.
+ * A jet's file, read once, with copies of its nodes for the flying jet and for its
+ * gear, whose parts are joined otherwise. All share the textures, which are most of
+ * it. The copies are taken before anyone has changed a part.
  */
 const readJet = (file: string): Promise<ReadJet> => {
   const known = reads.get(file) ?? copyJet(file);
@@ -96,6 +104,7 @@ const load = async (
 
   if (isFlying) {
     poseInFlight(scene, animations);
+    foldGearAway(scene);
     await prepare();
   } else {
     await whileParked(scene, animations, prepare);
@@ -125,6 +134,25 @@ const flying = ([0, 1, 2, 3, 4] as const).map((level) =>
 /** A level of the jet as it flies: a model of its own, its gear folded away. */
 export const loadFlyingJet = (level: JetLevel): Promise<JetModel> =>
   flying[level]!();
+
+const gears = ([0, 1, 2] as const).map((level) =>
+  once(async (): Promise<JetModel> => {
+    const { gear, animations } = await readJet(`jet-${level}`);
+    const clip = animations.find(({ name }) => name === GEAR_CLIP)!;
+
+    keepOnlyGear(gear);
+    await whileParked(gear, animations, () => inSlices(joiningParts(gear, clip)));
+
+    return { level, scene: gear, animations: [clip] };
+  }),
+);
+
+/**
+ * The landing gear by itself, to go under a flying jet of any level. To be copied,
+ * not shown. The simplest models have none, so theirs is another's.
+ */
+export const loadJetGear = (level: JetLevel): Promise<JetModel> =>
+  gears[Math.min(level, gears.length - 1)]!();
 
 /** Level 3 without its finish, a tenth of the first level: only to be traced. */
 export const loadJetToTrace = once(() => load(3, "jet-plan"));

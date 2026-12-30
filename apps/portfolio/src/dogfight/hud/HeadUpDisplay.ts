@@ -14,6 +14,7 @@ import { COLUMN_ROWS, columnEdge } from "./layout";
 import { Arranger } from "./arrange/Arranger";
 import { paintArranging } from "./arrange/paintArranging";
 import { useArranging } from "./arrange/useArranging";
+import { paintApproach } from "./paintApproach";
 import { paintBoot } from "./paintBoot";
 import { paintCautions } from "./paintCautions";
 import { paintCondition } from "./paintCondition";
@@ -253,6 +254,7 @@ export class HeadUpDisplay {
     paintCautions(scope, view, isCalm);
     paintCondition(scope, view, isCalm);
     paintModes(scope);
+    paintApproach(scope, { combat, view });
   }
 
   protected _mark(id: number | null, seconds: number): void {

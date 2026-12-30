@@ -71,6 +71,15 @@ export type Condition = "whole" | "weak" | "lost" | "burning";
 
 export type JetCondition = Readonly<Record<JetPart, Condition>>;
 
+/** An airfield as a map has it: from the jet, its nose at 0. */
+export type SeenAirfield = Readonly<{
+  name: string;
+  bearingDegrees: number;
+  rangeMeters: number;
+  /** The way that its runway lies, from the jet's nose */
+  runwayDegrees: number;
+}>;
+
 /**
  * What the cockpit is told while it flies. Whoever flies the jet gives it: the
  * cockpit knows nothing of the fight it is in.
@@ -130,6 +139,10 @@ export type FlyingSeat = {
   /** Has the autopilot keep to heading and height, or lets go */
   holdCourse: (isHeld: boolean) => void;
   readIsCourseHeld: () => boolean;
+  /** Whether its wheels are on the ground */
+  readIsOnRunway: () => boolean;
+  /** Where it could land */
+  readAirfields: () => readonly SeenAirfield[];
 };
 
 /** Nose up two degrees, as the jet stands on its gear. */

@@ -140,7 +140,7 @@ const threatsOf = ({ own, missiles }: Combat, view: View): Vector3[] =>
 
 /** What would kill the pilot first. Only that one is said. */
 const warningOf = (
-  { own }: Combat,
+  { own, approach }: Combat,
   view: View,
   isMissileComing: boolean,
 ): Warning | null => {
@@ -151,7 +151,15 @@ const warningOf = (
   const secondsLeft = secondsToTurnBack(view);
 
   if (isMissileComing) return { words: "MISSILE", isUrgent: true };
-  if (secondsToSea < LOW_SECONDS || position.y * FEET < LOW_FEET) {
+  if (approach.isGearForgotten) return { words: "GEAR", isUrgent: true };
+  if (approach.isLanding) {
+    if (approach.isSinkingTooFast) {
+      return { words: "SINK RATE", isUrgent: true };
+    }
+  } else if (
+    !approach.isLeaving &&
+    (secondsToSea < LOW_SECONDS || position.y * FEET < LOW_FEET)
+  ) {
     return { words: "PULL UP", isUrgent: true };
   }
   if (secondsLeft !== null) {

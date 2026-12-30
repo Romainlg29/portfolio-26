@@ -6,6 +6,7 @@ import {
   type Track,
   trackOf,
 } from "@/jet/sensors";
+import type { SeenAirfield } from "@/jet/cockpit/seat";
 import type { Combat } from "../combat/Combat";
 import { type SensorTrack, SIDES } from "../net/messages";
 
@@ -95,6 +96,32 @@ export class SensorReader {
     }
 
     return tracks.toSorted((one, other) => one.rangeMeters - other.rangeMeters);
+  }
+
+  /** No sensor has them: they are on the map. */
+  airfields(): readonly SeenAirfield[] {
+    const { own, approach } = this._combat;
+    const heading = this._headingDegrees();
+
+    return approach.airfields.map(({ name, ends: [one, other] }) => {
+      this._away.set(
+        (one.east + other.east) / 2 - own.position.x,
+        0,
+        (one.south + other.south) / 2 - own.position.z,
+      );
+
+      const bearingDegrees = offNose(headingOf(this._away) - heading);
+      const rangeMeters = this._away.length();
+
+      this._away.set(other.east - one.east, 0, other.south - one.south);
+
+      return {
+        name,
+        bearingDegrees,
+        rangeMeters,
+        runwayDegrees: offNose(headingOf(this._away) - heading),
+      };
+    });
   }
 
   sightings(): readonly Sighting[] {

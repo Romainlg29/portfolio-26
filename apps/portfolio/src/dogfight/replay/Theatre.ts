@@ -73,11 +73,11 @@ export class Theatre {
   passedSeconds = 0;
   /** What broke off the jets that are shown */
   readonly wreckage: Wreckage;
+  readonly groundHeight: GroundHeight;
 
   protected readonly _combat: Combat;
   protected readonly _rules: Dogfight["rules"];
   protected readonly _recording = new Recording();
-  protected readonly _groundHeight: GroundHeight;
   protected readonly _camera: ReplayCamera;
   protected readonly _replay: Replay;
   protected readonly _film: FlightReplay;
@@ -110,7 +110,7 @@ export class Theatre {
 
     const groundHeight = (x: number, z: number) => rules.groundHeight(x, z);
 
-    this._groundHeight = groundHeight;
+    this.groundHeight = groundHeight;
     this.wreckage = new Wreckage(groundHeight, (falling) => {
       for (const listener of this._listeners) listener.onLand?.(falling);
     });
@@ -407,7 +407,7 @@ export class Theatre {
     if (foe.position.lengthSq() === 0) return;
 
     this.wreckage.breakUp("foe", foe);
-    this._tellFall(wreckOf(foe, this._groundHeight), "foe");
+    this._tellFall(wreckOf(foe, this.groundHeight), "foe");
   }
 
   /** One is lost, and the others go on. */
@@ -417,7 +417,7 @@ export class Theatre {
     if ((this._unseenSeconds.get(who) ?? 0) > SEEN_BEFORE_SECONDS) return;
 
     this.wreckage.breakUp(who, jet);
-    this._tellFall(wreckOf(jet, this._groundHeight), who);
+    this._tellFall(wreckOf(jet, this.groundHeight), who);
   }
 
   /** @hot */

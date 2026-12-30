@@ -110,6 +110,11 @@ const ownJet = z.object({
   /** The other radar is locked on, or a missile's own seeker is */
   isTracked: z.boolean(),
   secondsOutside: z.number(),
+  /**
+   * How long the crew of an airfield still has to do, or null where there is none.
+   * An older server has no airfields
+   */
+  serviceSeconds: z._default(z.nullable(z.number()), null),
 });
 
 const seenJet = z.object({

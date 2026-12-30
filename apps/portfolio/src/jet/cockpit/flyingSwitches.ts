@@ -173,6 +173,18 @@ const throwAutopilot = (seat: FlyingSeat): void => {
   );
 };
 
+const tellGear = telling("gear", "Gear", [
+  "coming down: it brakes hard",
+  "coming up",
+]);
+
+/** A jet that stands on its legs does not fold them, whatever its lever says. */
+const throwGear = (seat: FlyingSeat): void => {
+  if (!isOn("gear") && seat.readIsOnRunway()) {
+    say("Gear: it comes up once you fly");
+  } else tellGear();
+};
+
 /** What stays where it is thrown in the air, and what follows. */
 export const latchedInFlight: ReadonlyMap<
   ControlId,
@@ -181,10 +193,7 @@ export const latchedInFlight: ReadonlyMap<
   ["first-engine", throwEngine("left", "first-engine")],
   ["second-engine", throwEngine("right", "second-engine")],
   ["autopilot", throwAutopilot],
-  [
-    "gear",
-    telling("gear", "Gear", ["coming down: it brakes hard", "coming up"]),
-  ],
+  ["gear", throwGear],
   [
     "fuel-dump",
     telling("fuel-dump", "Fuel dump", [
