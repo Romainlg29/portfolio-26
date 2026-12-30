@@ -4,6 +4,7 @@ import { readBoard, toBoard } from "@/dogfight/board/readBoard";
 import { openPage, useBoard } from "@/dogfight/board/useBoard";
 import { Combat } from "@/dogfight/combat/Combat";
 import { Dogfight } from "@/dogfight/combat/Dogfight";
+import { NO_DAMAGE } from "@/dogfight/combat/parts";
 import { SEATS, seatAt } from "@/dogfight/combat/seats";
 import { useDogfight } from "@/dogfight/combat/useDogfight";
 import { useSpectator } from "@/dogfight/combat/useSpectator";
@@ -36,6 +37,7 @@ const jetAt = (x: number) => ({
   throttle: 1,
   health: 100,
   airframe: [1, 1, 1, 1, 1],
+  damage: NO_DAMAGE,
   isFiring: false,
   isBayOpen: false,
   systems: { engines: [1, 1], auxiliary: 0, gear: 0, ice: 0 },

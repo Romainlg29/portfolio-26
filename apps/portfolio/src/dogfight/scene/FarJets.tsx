@@ -64,7 +64,7 @@ class FarJet extends Group {
 
     this._near.visible = !isFar;
     this._far.visible = isFar;
-    for (const wings of this._wings) wings.show(jet.airframe);
+    for (const wings of this._wings) wings.show(jet);
   }
 
   /**
@@ -125,6 +125,7 @@ const OneFarJet: FC<{ theatre: Theatre; who: Other }> = ({ theatre, who }) => {
 
       jet.follow(seen, shown.own.position, theatre.middle);
       coatOf(jet).paint(paint);
+      coatOf(jet).scar(theatre.scars.of(who));
       jet.showGear(seen, theatre, paint);
     }
   }, AT_ONCE);

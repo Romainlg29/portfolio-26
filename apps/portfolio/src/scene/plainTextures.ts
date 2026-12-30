@@ -34,6 +34,8 @@ export const plainBlack = createTexel([0, 0, 0, 255]);
 export const plainRoughness = createTexel([255, 255, 255, 255]);
 /** Two slopes and not the rest, as the maps are kept: read by the same code. */
 export const plainNormals = createTexel([128, 128], RGFormat);
+/** Of what nothing ever struck: see `Scars`. */
+export const plainScars = createTexel([0, 0], RGFormat);
 
 plainColor.colorSpace = SRGBColorSpace;
 plainBlack.colorSpace = SRGBColorSpace;

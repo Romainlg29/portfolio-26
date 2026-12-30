@@ -1041,8 +1041,10 @@ impl Fight {
             let burden = combatant.loadout.burden(fuel_kilograms);
             let breeze = winds.map_or_else(Breeze::default, |winds| combatant.jet.breeze_in(&winds, seconds));
             combatant.jet.systems.hold_bay(combatant.bay_open_seconds > 0.0);
+            let leant = combatant.jet.airframe.lean();
             combatant.jet.step_in(&breeze, &combatant.controls, &burden, STEP_SECONDS);
             combatant.jet.airframe.strain(combatant.jet.load_factor, STEP_SECONDS);
+            combatant.jet.give_way(leant);
             combatant.shed(fuel_kilograms);
             combatant.jettison(fuel_kilograms);
             combatant.smoulder(&mut self.random);
@@ -1240,6 +1242,7 @@ impl Fight {
             combatant.jet.airframe = *before;
         } else {
             combatant.suffer(before, &strike, &mut self.random);
+            combatant.jet.give_way(before.lean());
             combatant.shed(internal_kilograms);
             combatant.hit_by = Some(by);
         }

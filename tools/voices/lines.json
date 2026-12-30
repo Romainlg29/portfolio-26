@@ -35,7 +35,21 @@
     "P33": "All systems ready.",
     "P34": "On battery.",
     "P35": "Engine ice.",
-    "P36": "Oxygen."
+    "P36": "Oxygen.",
+    "P37": "Too low. Gear.",
+    "P38": "Sink rate.",
+    "P39": "Overspeed.",
+    "P40": "Gear overspeed.",
+    "P41": "Bay overspeed.",
+    "P42": "Left oil pressure low.",
+    "P43": "Left oil pressure lost.",
+    "P44": "Right oil pressure low.",
+    "P45": "Right oil pressure lost.",
+    "P46": "Gear jammed.",
+    "P47": "Gear lost.",
+    "P48": "Tyre burst.",
+    "P49": "Bay door failure.",
+    "P50": "Ready for take-off."
   },
   "instructor": {
     "B01": "Fly through the rings in the sky, the bright one first. Roll towards where you want to go, then pull. That is how every jet turns.",

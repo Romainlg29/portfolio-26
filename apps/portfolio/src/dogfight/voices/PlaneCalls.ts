@@ -8,10 +8,18 @@ import { readSituation, readWarning } from "../hud/readSituation";
 import type { FightEvent, View } from "../net/messages";
 import { lineOfCaution, PLANE, type PlaneLine } from "./lines";
 
-/** What would kill the pilot, and how soon it is said again while it lasts. */
+/**
+ * What asks for something at once, by how its words begin, and how soon it is said again
+ * while it lasts. The gear's speed comes before the gear, whose word is the same.
+ */
 const WARNINGS = [
   { starts: "MISSILE", line: PLANE.missile, everySeconds: 5 },
+  { starts: "GEAR OVERSPEED", line: PLANE.gearOverspeed, everySeconds: 5 },
+  { starts: "GEAR", line: PLANE.gearForgotten, everySeconds: 3 },
+  { starts: "SINK RATE", line: PLANE.sinkRate, everySeconds: 2 },
   { starts: "PULL UP", line: PLANE.pullUp, everySeconds: 2.4 },
+  { starts: "OVERSPEED", line: PLANE.overspeed, everySeconds: 4 },
+  { starts: "BAY OVERSPEED", line: PLANE.bayOverspeed, everySeconds: 5 },
   { starts: "TURN BACK", line: PLANE.turnBack, everySeconds: 6 },
   { starts: "TRACKED", line: PLANE.tracked, everySeconds: 25 },
 ] as const;
@@ -79,6 +87,7 @@ export class PlaneCalls {
   protected _seconds = 0;
   protected _wasShot = false;
   protected _wasLimiterOff = false;
+  protected _wasServiced = false;
 
   reset(): void {
     this._saidAt.clear();
@@ -88,6 +97,7 @@ export class PlaneCalls {
     this._stock = null;
     this._wasShot = false;
     this._wasLimiterOff = false;
+    this._wasServiced = false;
   }
 
   /** Takes in something that happened. */
@@ -116,6 +126,7 @@ export class PlaneCalls {
 
     const others = [
       ...this._heard,
+      ...this._serviced(view),
       ...this._newCautions(view),
       ...this._emptied(view),
       ...this._limiter(combat),
@@ -147,6 +158,21 @@ export class PlaneCalls {
     return warning && this._isDue(warning.line, warning.everySeconds)
       ? warning.line
       : null;
+  }
+
+  /** A crew is done with the jet. What it has repaired can break anew, and is told again. */
+  protected _serviced(view: View): readonly PlaneLine[] {
+    const { serviceSeconds } = view.you;
+    const isDone = this._wasServiced && serviceSeconds === 0;
+
+    this._wasServiced = serviceSeconds !== null && serviceSeconds > 0;
+    if (!isDone) return [];
+
+    const lit = new Set(cautionsAboard(view).map((row) => lineOfCaution(row)));
+
+    for (const line of this._told) if (!lit.has(line)) this._told.delete(line);
+
+    return [PLANE.serviced];
   }
 
   /** What comes and goes is not told again. */

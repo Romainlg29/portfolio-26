@@ -473,6 +473,20 @@ shoot misses more.
 A holed wing bears less (`Airframe::strain`): some 13 g with hardly a hole, and 5.5 g about to
 break. The computer never asks for so much, but with the limiter off a hard pull tears it off.
 
+What is worn comes off bit by bit in the picture, which the page works out by itself
+(`dogfight/combat/pieces.ts`): a wing loses its tip under 65 % and a piece of its leading edge under
+35 %, an elevon its outer panel under 35 %, and the rudders and the cone over the radar go at 0. Of
+these the rules know the two that a wing flies on, by the same numbers in `airframe.rs`: with its tip
+5 % of its lift goes at once, and with its leading edge as much again.
+
+What goes at once also tips the jet over that side before the computer can answer (`Jet::give_way`):
+some 0.3 rad/s for a tip and 1.5 for a whole wing, less where it is slow and little hangs on its wings.
+
+An elevon that is gone does nothing at all, and only on its own side. A pair goes the same way for a
+pull and against each other for a roll, so the one that is left brings some of the other
+(`Airframe::unpaired`): a pull also rolls the jet over it, and a roll also moves the nose. With both
+gone, the nozzles still move the nose and the canards roll the jet a little.
+
 ### Too fast
 
 `overspeed.rs` has the speeds that a jet bears. They go by how hard the air pushes, as the speed

@@ -84,6 +84,13 @@ const LEAST_WHOLENESS: f32 = 0.01;
 const STUMP_LIFT: f32 = 0.5;
 /// Of its lift, what holes take from a wing that is about to break.
 const HOLED_LIFT_LOSS: f32 = 0.3;
+/// How whole a wing is when its tip breaks away, and then a piece of its leading edge, and
+/// what of its lift goes at once with each. The page shows them go: its `pieces.ts` has the
+/// same numbers.
+const TIP_GOES_AT: f32 = 0.65;
+const TIP_LIFT: f32 = 0.05;
+const EDGE_GOES_AT: f32 = 0.35;
+const EDGE_LIFT: f32 = 0.05;
 /// What an elevon that is gone does to the balance, as a share of a wing's lift.
 const ELEVON_LIFT: f32 = 0.12;
 /// Of its force on a roll, what is left with the outer elevon gone, and what holes in the
@@ -255,26 +262,52 @@ impl Airframe {
     }
 
     fn wing_lift(&self, wing: Part) -> f32 {
-        if self.has_lost(wing) { STUMP_LIFT } else { 1.0 - HOLED_LIFT_LOSS * (1.0 - self.of(wing)) }
+        if self.has_lost(wing) {
+            return STUMP_LIFT;
+        }
+
+        let left = self.of(wing);
+        let tip = if left <= TIP_GOES_AT { TIP_LIFT } else { 0.0 };
+        let edge = if left <= EDGE_GOES_AT { EDGE_LIFT } else { 0.0 };
+
+        1.0 - HOLED_LIFT_LOSS * (1.0 - left) - tip - edge
     }
 
     /// Of all their force, what the hydraulics still give the surfaces.
-    fn authority(&self) -> f32 {
+    pub fn authority(&self) -> f32 {
         DRY_AUTHORITY + (1.0 - DRY_AUTHORITY) * self.of_system(System::Hydraulics)
     }
 
     /// Of its force on a roll, what the elevons still have.
     pub fn roll_share(&self) -> f32 {
-        let of = |wing: Part, elevon: System| {
-            let holed =
-                if self.has_lost(wing) { STUMP_ROLL } else { 1.0 - HOLED_ROLL_LOSS * (1.0 - self.of(wing)) };
-
-            holed.min(self.of_system(elevon))
-        };
-        let elevons = of(Part::LeftWing, System::LeftElevon) + of(Part::RightWing, System::RightElevon);
+        let [left, right] = self.elevons();
 
         // The canards and the rudder still roll it a little
-        (elevons / 2.0).max(0.15) * self.authority()
+        ((left + right) / 2.0).max(0.15) * self.authority()
+    }
+
+    /// Of its force on a roll, what each elevon still has. One that is gone does nothing.
+    fn elevons(&self) -> [f32; 2] {
+        [(Part::LeftWing, System::LeftElevon), (Part::RightWing, System::RightElevon)].map(
+            |(wing, elevon)| {
+                let holed = if self.has_lost(wing) {
+                    STUMP_ROLL
+                } else {
+                    1.0 - HOLED_ROLL_LOSS * (1.0 - self.of(wing))
+                };
+
+                holed.min(self.of_system(elevon))
+            },
+        )
+    }
+
+    /// How much more the right elevon does than the left one, as a share of what a whole pair
+    /// does. They go the same way for a pull, and against each other for a roll: with one
+    /// alone, the one brings some of the other.
+    pub fn unpaired(&self) -> f32 {
+        let [left, right] = self.elevons();
+
+        (right - left) / 2.0
     }
 
     /// Of the load that a whole jet may pull, what the computer still allows.
@@ -350,6 +383,36 @@ fn less(wholeness: f32, share: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_wing_carries_less_at_once_as_its_tip_goes_and_then_its_edge() {
+        let lean = |lost: f32| {
+            let mut airframe = Airframe::default();
+            airframe.wear_part(Part::RightWing, lost);
+
+            airframe.lean()
+        };
+
+        for goes_at in [TIP_GOES_AT, EDGE_GOES_AT] {
+            let lost = 1.0 - goes_at;
+
+            assert!(lean(lost + 0.005) - lean(lost - 0.005) > 0.04, "at {goes_at}");
+        }
+        assert!(lean(0.2) - lean(0.19) < 0.01, "a hole alone is no step");
+    }
+
+    #[test]
+    fn an_elevon_that_is_gone_does_nothing_and_leaves_the_other_one_unpaired() {
+        let mut airframe = Airframe::default();
+        assert_eq!(airframe.unpaired(), 0.0);
+
+        airframe.wear_system(System::LeftElevon, 1.0);
+        assert_eq!(airframe.elevons(), [0.0, 1.0]);
+        assert_eq!(airframe.unpaired(), 0.5);
+
+        airframe.wear_system(System::RightElevon, 1.0);
+        assert_eq!(airframe.unpaired(), 0.0, "none is left to roll it");
+    }
 
     #[test]
     fn sensors_grow_short_sighted_before_they_go_blind() {

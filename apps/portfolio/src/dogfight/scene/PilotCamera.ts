@@ -65,6 +65,7 @@ export class PilotCamera {
         if (event.type === "hit" && event.on === side) this._jolt.take(event);
       }),
       combat.landing.onThump(({ sinks }) => this._jolt.land(sinks)),
+      combat.tears.onTear((tear) => this._jolt.tear(tear)),
     ];
   }
 

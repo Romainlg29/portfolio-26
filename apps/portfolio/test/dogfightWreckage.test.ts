@@ -71,7 +71,9 @@ describe("a jet that blows up in the air", () => {
       "foe leftWing",
       "foe rightWing",
     ]);
-    for (const { falling } of scene.wreckage.pieces.slice(4, 8)) {
+    for (const { falling } of scene.wreckage.pieces) {
+      if (!falling.isThere) continue;
+
       expect(
         falling.position.distanceTo(scene.shown.foe.position),
       ).toBeLessThan(9);
@@ -129,6 +131,36 @@ describe("a wing that was shot off", () => {
     scene.pass(0.1);
     expect(scene.there()).toEqual(["foe leftWing"]);
     expect(scene.pieceOf("leftWing").fire).toBe(0);
+  });
+
+  it("loses its tip and its edge before, and falls without them", () => {
+    const scene = setUp(overSea);
+
+    scene.pass(0.1);
+    scene.shown.foe.airframe = [0.5, 1, 1, 1, 1];
+    scene.pass(0.1);
+    expect(scene.there()).toEqual(["foe leftTip"]);
+
+    scene.shown.foe.airframe = [0.2, 1, 1, 1, 1];
+    scene.pass(0.1);
+    expect(scene.there()).toEqual(["foe leftTip", "foe leftEdge"]);
+    expect([...scene.pieceOf("leftEdge").lacks]).toContain("leftTip");
+
+    scene.shown.foe.airframe = LEFT_GONE;
+    scene.pass(0.1);
+    expect(scene.there()).toHaveLength(3);
+    expect(scene.pieceOf("leftWing").lacks).toEqual(
+      new Set(["leftTip", "leftEdge", "leftRudder"]),
+    );
+  });
+
+  it("takes along what hangs from it when it goes at once", () => {
+    const scene = setUp(overSea);
+
+    scene.pass(0.1);
+    scene.shown.foe.airframe = LEFT_GONE;
+    scene.pass(0.1);
+    expect(scene.pieceOf("leftWing").lacks.size).toBe(0);
   });
 
   it("does not fall again if the jet was not seen with it", () => {

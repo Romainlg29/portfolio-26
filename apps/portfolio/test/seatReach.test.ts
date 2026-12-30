@@ -8,6 +8,7 @@ import {
   type Vector4Tuple,
 } from "three";
 import { describe, expect, it, vi } from "vitest";
+import { Tears } from "@/dogfight/combat/Tears";
 import type { Combat } from "@/dogfight/combat/Combat";
 import { HeadLook } from "@/dogfight/combat/HeadLook";
 import { PilotCamera } from "@/dogfight/scene/PilotCamera";
@@ -109,6 +110,7 @@ const sitDown = () => {
     own,
     head,
     onEvent: () => vi.fn<() => void>(),
+    tears: new Tears(),
     landing: { onThump: () => vi.fn<() => void>(), rolls: 0, grinds: 0 },
   };
   const seat = new PilotCamera(combat as unknown as Combat, true);

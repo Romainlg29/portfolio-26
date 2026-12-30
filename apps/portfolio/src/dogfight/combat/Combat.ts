@@ -33,6 +33,7 @@ import { seatOf, type Who } from "./seats";
 import { ShownJets } from "./ShownJets";
 import { Spectator } from "./Spectator";
 import { TargetChoice } from "./TargetChoice";
+import { Tears } from "./Tears";
 import { nextAngle } from "./useSpectator";
 
 /** A missile in the air, as it is shown. */
@@ -85,6 +86,8 @@ export class Combat {
   readonly approach: Approach;
   /** How it comes down there */
   readonly landing: Landing;
+  /** What breaks off the visitor's jet */
+  readonly tears = new Tears();
   readonly input: PilotInput;
   /** From the visitor's jet to the one they go for */
   readonly toFoe = new Vector3();
@@ -260,6 +263,7 @@ export class Combat {
     this._untoldSeconds = 0;
     this._see(view, { beforeSeconds, seconds: this._aheadSeconds(share) });
     this.shown.see(view, this.side, this.isAmongMany);
+    if (!this.isOut) this.tears.watch(view);
   }
 
   tell(events: readonly FightEvent[]): void {

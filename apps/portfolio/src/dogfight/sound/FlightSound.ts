@@ -38,6 +38,7 @@ export class FlightSound {
         voices.hear(event, combat);
       }),
       combat.landing.onThump((thump) => sound.thump(thump)),
+      combat.tears.onTear(({ aside }) => sound.tear(aside)),
       theatre.listen({ onBoom: (boom) => sound.boom(boom, combat) }),
       school.onChime((chime) => sound.chime(chime)),
       school.lecture.onSay((lines) => voices.teach(lines)),
