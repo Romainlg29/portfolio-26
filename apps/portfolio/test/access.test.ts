@@ -14,6 +14,8 @@ import {
   useOutlines,
 } from "@/access/outlined";
 import { boxesOf } from "@/access/partBoxes";
+import { turnByKey } from "@/access/useJetTurns";
+import { useJetSide } from "@/camera/jetSide";
 import { matchRoute, routes } from "@/router/routes";
 
 const pathsOf = (keys: readonly AccessKey[]): string[] =>
@@ -151,6 +153,22 @@ describe("turning round the jet", () => {
     expect(sideAfter("front", 1)).toBe("bay");
     expect(sideAfter("nozzles", 1)).toBe("front");
     expect(sideAfter("front", -1)).toBe("nozzles");
+  });
+
+  it("goes one side on by an arrow, and none by one that a tab has used", () => {
+    const press = (): Event =>
+      Object.assign(new Event("keydown", { cancelable: true }), {
+        key: "ArrowRight",
+      });
+    const used = press();
+
+    used.preventDefault();
+    useJetSide.setState({ side: "rear" });
+    turnByKey(used as KeyboardEvent);
+    expect(useJetSide.getState().side).toBe("rear");
+
+    turnByKey(press() as KeyboardEvent);
+    expect(useJetSide.getState().side).toBe(sideAfter("rear", 1));
   });
 
   it("takes a drag across, and neither a press nor one up", () => {
