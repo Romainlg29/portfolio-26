@@ -14,7 +14,7 @@ import { type Boom, boomShareOf } from "./boom";
 import { Breathing } from "./Breathing";
 import { type Strike, STRIKES } from "./bursts";
 import { createNoise } from "./createNoise";
-import { type Heard, heardOf, heardOfThump, nearness } from "./heardOf";
+import { aboard, type Heard, heardOf, heardOfThump, nearness } from "./heardOf";
 import { rumbleOf } from "./rumbleOf";
 import { playBurst } from "./playBurst";
 import { runningOf } from "./runningOf";
@@ -295,6 +295,14 @@ export class CockpitSound {
     }
     this._thumpedAt = now;
     this._make(heardOfThump(thump), sideOf(thump.aside));
+  }
+
+  /**
+   * Makes heard that something breaks off the jet: as metal does on the ground.
+   * @param aside On which side, from -1 on the left to 1
+   */
+  tear(aside: number): void {
+    this._make(aboard("legBreaks"), sideOf(aside));
   }
 
   /** Makes the shock wave of another jet heard, from where that jet was. */

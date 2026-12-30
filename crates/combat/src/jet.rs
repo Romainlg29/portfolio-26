@@ -89,6 +89,13 @@ const LEAST_AUTHORITY: f32 = 0.15;
 const RESPONSE_SECONDS: f32 = 0.14;
 /// How soon a surface or a nozzle is where the computer wants it, and an airbrake.
 const ACTUATOR_SECONDS: f32 = 0.05;
+/// Of what one elevon does the other way when it is left alone, what the canards and the
+/// nozzles do not take back out.
+const UNPAIRED_SHARE: f32 = 0.35;
+/// How fast a jet tips when it loses all the lift of one side at once, radians a second, and
+/// from which speed on, metres a second: slower, less hangs on its wings.
+const GIVES_WAY_RATE: f32 = 3.0;
+const GIVES_WAY_SPEED: f32 = 150.0;
 const AIRBRAKE_SECONDS: f32 = 0.35;
 /// How fast it closes in on the angle it wants, each second.
 const ANGLE_GAIN: f32 = 4.0;
@@ -179,6 +186,15 @@ impl Controls {
 }
 
 impl Airframe {
+    /// What one elevon that is left alone does besides what it is moved for, as shares of what
+    /// a whole pair turns the jet by: a pull rolls it over that elevon, and a roll moves the
+    /// nose. The computer does not know that it is alone, and only sees the jet turn.
+    fn one_sided(&self, surfaces: &Surfaces) -> Vec3 {
+        let unpaired = self.unpaired() * UNPAIRED_SHARE * self.authority();
+
+        Vec3::new(surfaces.roll * unpaired, 0.0, -surfaces.pitch * unpaired)
+    }
+
     /// The stick that holds a torn jet level, in level flight.
     pub(crate) fn roll_trim(&self) -> f32 {
         -self.lean() * DRIFT_ROLL_RATE / (ROLL_RATE * self.roll_share())
@@ -662,16 +678,26 @@ impl Jet {
             + (holding - self.surfaces.pitch) * flow.push.pull_lifts * flow.lift_share * cosf(flow.alpha)
     }
 
+    /// What the surfaces would turn it by, fully deflected, with none of them damaged.
+    fn whole_reach(&self, flow: &Flow) -> Vec3 {
+        flow.push.reach * flow.lift_share * self.systems.force() * flow.rush.leaves_surfaces()
+    }
+
+    /// A part of a wing breaks away: what it held up is gone at once, and the jet tips over
+    /// that side before the computer can answer.
+    /// @param leant How its wings leant before (`Airframe::lean`)
+    pub fn give_way(&mut self, leant: f32) {
+        let held_up = (self.velocity.length() / GIVES_WAY_SPEED).min(1.0);
+
+        self.roll_rate += (self.airframe.lean() - leant) * GIVES_WAY_RATE * held_up;
+    }
+
     /// What all the surfaces and the nozzles turn it by, fully deflected, with what is left
     /// of them.
     fn reach(&self, flow: &Flow) -> Vec3 {
         let sideways = flow.thrust * sinf(NOZZLE_RADIANS);
 
-        flow.push.reach
-            * flow.lift_share
-            * self.airframe.turning_shares()
-            * self.systems.force()
-            * flow.rush.leaves_surfaces()
+        self.whole_reach(flow) * self.airframe.turning_shares()
             + Vec3::new(NOZZLE_ARM_METERS, NOZZLE_ARM_METERS, NOZZLE_SIDE_METERS) * sideways
     }
 
@@ -688,6 +714,7 @@ impl Jet {
 
         // What the surfaces and the nozzles can add
         let reach = self.reach(flow);
+        let whole = self.whole_reach(flow);
         // The heavier it is, the later it answers
         let quickness = Vec3::new(flow.bears, flow.bears, flow.nimble) / RESPONSE_SECONDS;
         let needed = inertia * (wanted - rates) * quickness * shares - by_itself;
@@ -705,7 +732,8 @@ impl Jet {
         surfaces.airbrake += (airbrake - surfaces.airbrake) * (seconds / AIRBRAKE_SECONDS).min(1.0);
 
         let steered = Vec3::new(surfaces.pitch, -surfaces.yaw, -surfaces.roll) * reach
-            - Vec3::Y * turned_by_roll * surfaces.roll;
+            - Vec3::Y * turned_by_roll * surfaces.roll
+            + self.airframe.one_sided(surfaces) * whole;
         let unseen = Vec3::Z * flow.unseen_roll;
         let rates = (rates + (by_itself + steered + unseen) / inertia * seconds)
             .clamp(Vec3::splat(-MOST_TUMBLE_RATE), Vec3::splat(MOST_TUMBLE_RATE));
@@ -1427,6 +1455,48 @@ mod tests {
 
         assert!((3..60).contains(&spins), "{spins}");
         assert!(recovered * 10 >= spins * 8, "{recovered} of {spins}");
+    }
+
+    /// With its trim held, so that only what the pull itself does is left.
+    #[test]
+    fn a_pull_with_one_elevon_rolls_it_over_that_one() {
+        let rolled = |lost: Option<System>| {
+            let mut jet = level(5000.0, 250.0);
+
+            if let Some(system) = lost {
+                jet.airframe.wear_system(system, 1.0);
+            }
+            let trim = jet.airframe.roll_trim();
+            let by = |pitch: f32| {
+                let mut jet = jet;
+                fly(&mut jet, Controls { pitch, roll: trim, throttle: 1.0, ..Controls::default() }, 0.8);
+
+                (jet.attitude * Vec3::X).y
+            };
+
+            by(0.8) - by(0.0)
+        };
+
+        assert!(rolled(None).abs() < 0.001);
+        assert!(rolled(Some(System::LeftElevon)) < -0.03, "{}", rolled(Some(System::LeftElevon)));
+        assert!(rolled(Some(System::RightElevon)) > 0.03, "{}", rolled(Some(System::RightElevon)));
+    }
+
+    #[test]
+    fn tips_over_the_side_that_gives_way() {
+        let kick = |lost: f32, speed: f32| {
+            let mut jet = level(5000.0, speed);
+            let leant = jet.airframe.lean();
+            jet.airframe.wear_part(Part::LeftWing, lost);
+            jet.give_way(leant);
+
+            jet.roll_rate
+        };
+
+        let [tip, wing] = [kick(0.4, 250.0), kick(1.0, 250.0)];
+
+        assert!(tip < -0.2 && wing < tip * 2.0 && wing > -2.0, "{tip} {wing}");
+        assert_eq!(kick(1.0, 0.0), 0.0, "nothing hangs on the wings of one that stands");
     }
 
     /// One thing gone, and a pilot who only holds the wings level: it can be flown home.

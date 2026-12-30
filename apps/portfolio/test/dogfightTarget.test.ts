@@ -1,6 +1,7 @@
 import { Vector3 } from "three";
 import { describe, expect, it, vi } from "vitest";
 import { Combat } from "@/dogfight/combat/Combat";
+import { NO_DAMAGE, WHOLE } from "@/dogfight/combat/parts";
 import { TargetChoice } from "@/dogfight/combat/TargetChoice";
 import type { Rules } from "@/dogfight/flight/Rules";
 import { readSituation, targetOfMissile } from "@/dogfight/hud/readSituation";
@@ -107,6 +108,8 @@ const jetAt = (x: number, z: number) => ({
   velocity: [0, 0, 0],
   attitude: [0, 0, 0, 1],
   surfaces: [0, 0, 0, 0],
+  airframe: WHOLE,
+  damage: NO_DAMAGE,
 });
 
 const PLACES: Readonly<Record<number, [number, number]>> = {

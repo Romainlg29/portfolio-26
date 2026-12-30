@@ -57,7 +57,12 @@ export const heardOfThump = ({ kind, sinks }: Thump): Heard => ({
 export const nearness = (meters: number, halfMeters = LAUNCH_METERS): number =>
   1 / (1 + (meters / halfMeters) ** 2);
 
-const aboard = (name: SoundName): Heard => ({ name, share: 1, isAboard: true });
+/** A sound that comes through the jet itself. */
+export const aboard = (name: SoundName): Heard => ({
+  name,
+  share: 1,
+  isAboard: true,
+});
 
 const outside = (name: SoundName, share: number): Heard | null =>
   share < FAINTEST ? null : { name, share, isAboard: false };

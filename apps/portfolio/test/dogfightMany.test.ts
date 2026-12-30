@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { Combat } from "@/dogfight/combat/Combat";
+import { NO_DAMAGE } from "@/dogfight/combat/parts";
 import { placeOf, SEATS, seatAt, seatOf } from "@/dogfight/combat/seats";
 import type { Rules } from "@/dogfight/flight/Rules";
 import { PilotInput } from "@/dogfight/input/PilotInput";
@@ -22,6 +23,7 @@ const jetAt = (x: number) => ({
   throttle: 1,
   health: 100,
   airframe: [1, 1, 1, 1, 1],
+  damage: NO_DAMAGE,
   isFiring: false,
   isBayOpen: false,
   systems: { engines: [1, 1], auxiliary: 0, gear: 0, ice: 0 },

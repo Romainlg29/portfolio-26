@@ -52,6 +52,9 @@ export const useVibration = (combat: Combat): void => {
         vibrator.feel(feelOfThump(thump), performance.now());
       }
     });
+    const stopTearing = combat.tears.onTear(() => {
+      if (isFlying() && isShown()) vibrator.feel("struck", performance.now());
+    });
     const stopWatching = useDogfight.subscribe((state, before) => {
       if (isFlying(state) || !isFlying(before)) return;
 
@@ -65,6 +68,7 @@ export const useVibration = (combat: Combat): void => {
       clearInterval(timer);
       stopHearing();
       stopLanding();
+      stopTearing();
       stopWatching();
       vibrator.stop();
     };

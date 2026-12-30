@@ -1,4 +1,5 @@
 import type { Vector3 } from "three";
+import type { Tear } from "../combat/Tears";
 import type { FightEvent } from "../net/messages";
 
 type Hit = Extract<FightEvent, { type: "hit" }>;
@@ -17,6 +18,9 @@ const MISSILE: Shock = { meters: 0.06, seconds: 1, hertz: 6 };
 /** A landing goes through the seat: by how fast the jet came down, metres a second. */
 const LANDING: Shock = { meters: 0.05, seconds: 0.5, hertz: 5 };
 const LANDS_FULLY_AT = 6;
+/** A piece breaks away: a crack first, and the jet drops on that side. */
+const TORN: Shock = { meters: 0.035, seconds: 0.6, hertz: 7 };
+const WING_TORN: Shock = { meters: 0.08, seconds: 1.2, hertz: 4 };
 /** Of the shock, what goes every way and not along it. */
 const RATTLE = 0.35;
 
@@ -66,6 +70,16 @@ export class Jolt {
     if (shock.meters < this.meters) return;
 
     this._begin(shock, 0, -1);
+  }
+
+  /** Something breaks off, and that side of the jet gives way. */
+  tear({ piece, aside }: Tear): void {
+    const isWing = piece === "leftWing" || piece === "rightWing";
+    const shock = isWing ? WING_TORN : TORN;
+
+    if (shock.meters < this.meters) return;
+
+    this._begin(shock, aside * Math.SQRT1_2, -Math.SQRT1_2);
   }
 
   protected _begin(shock: Shock, x: number, y: number): void {
