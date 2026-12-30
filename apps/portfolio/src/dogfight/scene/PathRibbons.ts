@@ -8,7 +8,7 @@ import {
   type PerspectiveCamera,
   Vector3,
 } from "three";
-import { attribute } from "three/tsl";
+import { attribute, varying, vertexIndex } from "three/tsl";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { jetOf } from "../combat/ShownFight";
 import type { FlightReplay } from "../replay/FlightReplay";
@@ -92,19 +92,28 @@ export class PathRibbons extends Mesh<BufferGeometry, MeshBasicNodeMaterial> {
     this.visible = false;
 
     const ink = attribute<"vec4">("ink", "vec4");
+    // Its two sides are points in turn. The last pixel fades: nothing else smooths
+    // the edges of what is seen through
+    const across = varying(vertexIndex.mod(2).toFloat());
+    const edge = across.min(across.oneMinus()).div(across.fwidth()).saturate();
 
     this.material.colorNode = ink.xyz;
-    this.material.opacityNode = ink.w;
+    this.material.opacityNode = ink.w.mul(edge);
   }
 
-  /** @hot */
-  follow(film: FlightReplay, camera: PerspectiveCamera): void {
+  /**
+   * `rows` is how many pixels high the picture is.
+   * @hot
+   */
+  follow(film: FlightReplay, camera: PerspectiveCamera, rows: number): void {
     const { flight } = useFlightReplay.getState();
+    // Half a pixel more on each side, as the last one fades
+    const half = HALF_WIDTH + 0.5 / rows;
 
     this._count = 0;
     this._corners = 0;
     this._width =
-      (HALF_WIDTH * 2 * Math.tan((camera.fov * Math.PI) / 360)) / camera.zoom;
+      (half * 2 * Math.tan((camera.fov * Math.PI) / 360)) / camera.zoom;
     for (const { who, team } of flight?.jets ?? NOBODY) {
       const { isSeen, position } = jetOf(film, who);
 

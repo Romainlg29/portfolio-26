@@ -1,10 +1,11 @@
 import type { Contrails as Trails } from "@aeronautic/contrails";
 import { ContrailEngine, Contrails } from "@aeronautic/contrails/react";
-import type { Flight } from "@aeronautic/core";
-import { useFrame } from "@react-three/fiber";
-import { type FC, useEffect, useRef } from "react";
-import type { Object3D } from "three";
+import type { Flight, VolumeTarget } from "@aeronautic/core";
+import { useFrame, useThree } from "@react-three/fiber";
+import { type FC, useEffect, useMemo, useRef } from "react";
+import type { Object3D, Scene } from "three";
 import { useQuality } from "@/quality";
+import { backdropForEyes } from "../clouds/solidScene";
 import type { InFull, Theatre } from "../replay/Theatre";
 import { drawsSmoke } from "../vr/wornDetail";
 import { useAirLight } from "./AirLight";
@@ -28,6 +29,17 @@ type HighTrailsProps = {
   object: Object3D;
 };
 
+/**
+ * The scene, with what is solid in it told from the outside. Without that
+ * aeronautic would copy the depth of the frame, which is a picture more to keep.
+ */
+const passOf = (scene: Scene): VolumeTarget | null => {
+  const backdrop = backdropForEyes();
+
+  // Only these two are read of one
+  return backdrop ? ({ scene, backdrop } as VolumeTarget) : null;
+};
+
 /** What a jet's exhaust freezes to where it is cold enough, by aeronautic. */
 export const HighTrails: FC<HighTrailsProps> = ({
   theatre,
@@ -37,6 +49,8 @@ export const HighTrails: FC<HighTrailsProps> = ({
 }) => {
   const { tier } = useQuality();
   const airLight = useAirLight();
+  const scene = useThree((state) => state.scene);
+  const pass = useMemo(() => passOf(scene), [scene]);
   const { contrails: quality } = amountsOf(tier);
   const trails = useRef<Trails>(null);
 
@@ -75,6 +89,7 @@ export const HighTrails: FC<HighTrailsProps> = ({
     <Contrails
       ref={trails}
       flight={flight}
+      pass={pass}
       quality={quality}
       spanMeters={SPAN_METERS}
       lengthSeconds={LENGTH_SECONDS}

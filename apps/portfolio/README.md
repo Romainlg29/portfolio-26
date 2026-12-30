@@ -893,6 +893,11 @@ README has the protocol.
   clouds over it, then what is seen through, so that flames and smoke are not
   lost in a cloud behind them. The cockpit has no cloud over it, and what is near
   it only some.
+- Only the picture of what is solid has its edges smoothed, and the renderer's own
+  has not (`createDogfightRenderer`): smoothing takes four times a picture's memory,
+  and smoke has no edges. What is seen through and has some fades them by itself
+  (`PathRibbons`). An effect of aeronautic is always given `solidScene` or
+  `backdropForEyes()`: without it a copy of the depth is made, as large as the picture's.
 - A headset draws two pictures at once, and has no time for the clouds twice.
   `WornClouds` has the same ones drawn once, from between the eyes, and each eye
   looks them up by the way it looks. They are far enough for both to see the same.

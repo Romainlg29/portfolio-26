@@ -2,6 +2,7 @@ import { AfterburnerBatch } from "@aeronautic/afterburner";
 import type { Flight } from "@aeronautic/core";
 import { Group, Object3D, Vector3 } from "three";
 import type { QualityTier } from "@/quality";
+import { backdropForEyes } from "../clouds/solidScene";
 import type { ShownFight } from "../combat/ShownFight";
 import { MISSILES, MOST_MISSILES } from "./MissileBodies";
 import { MotorGlints } from "./MotorGlints";
@@ -30,6 +31,7 @@ export class MissileMotors extends Group {
       exposure: EXPOSURE,
       quality: tier === "high" ? "medium" : "low",
       haze: false,
+      backdrop: backdropForEyes(),
     });
     this._batch.flight = flight;
     this._batch.mesh.renderOrder = RENDER_ORDER;
