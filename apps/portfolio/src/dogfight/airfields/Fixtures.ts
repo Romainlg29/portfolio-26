@@ -19,6 +19,7 @@ import {
   createSock,
   createSockPole,
   createTower,
+  LIVERY_COUNT,
   SOCK_METERS,
 } from "./fixtureShapes";
 import { type AirfieldPlaces, pairsOf, pairsOfAll } from "./places";
@@ -35,6 +36,18 @@ const AHEAD = new Vector3(0, 0, -1);
 
 /** Along the runway from its middle, to the right of it, and which way it points. */
 type Spot = { along: number; aside: number; degrees: number };
+
+/** What stands about the runways, by its name: made once for all of them. */
+const shapes = new Map<string, BufferGeometry>();
+
+/** A copy of a shape to be moved: many stand there more than once, and take long to make. */
+const copyOf = (name: string, create: () => BufferGeometry): BufferGeometry => {
+  const shape = shapes.get(name) ?? create();
+
+  shapes.set(name, shape);
+
+  return shape.clone();
+};
 
 const placesOfAll = ({
   planes,
@@ -55,20 +68,35 @@ const placesOfAll = ({
   });
 
   return [
-    ...spots.map((spot, index) => [createAirliner(index), spot] as const),
+    ...spots.map(
+      (spot, index) =>
+        [
+          copyOf(`airliner ${index % LIVERY_COUNT}`, () =>
+            createAirliner(index),
+          ),
+          spot,
+        ] as const,
+    ),
     ...spots
       .filter((_spot, index) => index % 2 === 0)
-      .map((spot) => [createFuelTruck(), besidePlane(spot)] as const),
+      .map(
+        (spot) =>
+          [copyOf("FuelTruck", createFuelTruck), besidePlane(spot)] as const,
+      ),
     ...towers.map(
       ([along, aside, height]) =>
         [createTower(height!), still([along!, aside!])] as const,
     ),
-    ...pairsOfAll(masts).map((at) => [createMast(), still(at)] as const),
+    ...pairsOfAll(masts).map(
+      (at) => [copyOf("Mast", createMast), still(at)] as const,
+    ),
     ...holds
       .map((line) => pairsOf(line))
       .flatMap(([one, other]) => [signAt(one!, other!), signAt(other!, one!)])
-      .map((spot) => [createSign(), spot] as const),
-    ...pairsOfAll(socks).map((at) => [createSockPole(), still(at)] as const),
+      .map((spot) => [copyOf("Sign", createSign), spot] as const),
+    ...pairsOfAll(socks).map(
+      (at) => [copyOf("SockPole", createSockPole), still(at)] as const,
+    ),
   ];
 };
 

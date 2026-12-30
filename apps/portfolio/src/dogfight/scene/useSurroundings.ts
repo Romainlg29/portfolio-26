@@ -14,7 +14,7 @@ import type { Rules } from "../flight/Rules";
 import { Skies } from "../sky/Skies";
 import type { Theatre } from "../replay/Theatre";
 import { isNightShown, isThermalShown } from "../replay/shownViews";
-import type { Ground } from "../ground";
+import type { Ground, GroundLight } from "../ground";
 import { isInVr, useVr } from "../vr/useVr";
 import { isTurnOfClouds } from "../vr/turns";
 import { wornDetail } from "../vr/wornDetail";
@@ -139,10 +139,13 @@ export const followSurroundings = (
 };
 
 /** The land, the sea and the clouds, as fine as the device has the strength for. */
-export const useSurroundings = (rules: Rules): Surroundings => {
+export const useSurroundings = (
+  rules: Rules,
+  light: GroundLight,
+): Surroundings => {
   const { tier, antialias } = useQuality();
   const dome = useInstance(() => new SkyDome(), []);
-  const { ground, sea } = useSurface(rules, tier);
+  const { ground, sea } = useSurface(light, tier);
   const runways = useInstance(
     () =>
       new Runways(readAirfields(rules), {

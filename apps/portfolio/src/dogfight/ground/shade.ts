@@ -1,10 +1,5 @@
-import {
-  DataTexture,
-  LinearFilter,
-  LinearMipmapLinearFilter,
-  type Vector3,
-} from "three";
-import { type HeightSquare, halfMetersOf } from "./heights";
+import type { Vector3Like } from "three";
+import type { GroundHeights, HeightSquare } from "./heights";
 
 /** How far round it a place's openness to the sky is judged, and the coast is felt. */
 const ROUND_METERS = 300;
@@ -14,6 +9,13 @@ const DEEPEST = 0.35;
 
 /** How high the shadow reaches over each corner, in metres over the sea. */
 export type Shadow = { tops: Float32Array; square: HeightSquare };
+
+/** What `shadeOf` has worked out of a square, four bytes for each corner. */
+export type Shade = Pick<HeightSquare, "cells" | "cellMeters"> & {
+  texels: Uint8Array<ArrayBuffer>;
+};
+
+export type GroundLight = { near: Shade; far: Shade };
 
 const clamp = (value: number, least: number, most: number): number =>
   Math.min(Math.max(value, least), most);
@@ -46,7 +48,7 @@ const readBetween = (
  */
 export const castShadows = (
   square: HeightSquare,
-  sun: Vector3,
+  sun: Vector3Like,
   around: Shadow | null,
 ): Shadow => {
   if (sun.z > -Math.abs(sun.x)) {
@@ -92,41 +94,55 @@ export const castShadows = (
   return { tops, square };
 };
 
+/** Evens out the values along each line, where the ends go on for ever. */
+const blurAlong = (
+  from: Float32Array,
+  corners: number,
+  round: number,
+  { step, lineStep }: { step: number; lineStep: number },
+): Float32Array => {
+  const to = new Float32Array(from.length);
+  const width = round * 2 + 1;
+  const last = corners - 1;
+
+  for (let line = 0; line < corners; line += 1) {
+    const start = line * lineStep;
+    let sum = 0;
+
+    for (let i = -round; i <= round; i += 1) {
+      sum += from[start + clamp(i, 0, last) * step]!;
+    }
+    for (let i = 0; i < corners; i += 1) {
+      const comes = i + round < last ? i + round + 1 : last;
+      const goes = i > round ? i - round : 0;
+
+      to[start + i * step] = sum / width;
+      sum += from[start + comes * step]! - from[start + goes * step]!;
+    }
+  }
+
+  return to;
+};
+
 /** Evens out values over some cells round each corner, by rows and by columns. */
 const blur = (
   values: Float32Array,
   corners: number,
   round: number,
-): Float32Array => {
-  const pass = (from: Float32Array, step: number, lineStep: number) => {
-    const to = new Float32Array(from.length);
-    const width = round * 2 + 1;
-
-    for (let line = 0; line < corners; line += 1) {
-      const start = line * lineStep;
-      const read = (index: number): number =>
-        from[start + clamp(index, 0, corners - 1) * step]!;
-      let sum = 0;
-
-      for (let i = -round; i <= round; i += 1) sum += read(i);
-      for (let i = 0; i < corners; i += 1) {
-        to[start + i * step] = sum / width;
-        sum += read(i + round + 1) - read(i - round);
-      }
-    }
-
-    return to;
-  };
-
-  return pass(pass(values, 1, corners), corners, 1);
-};
+): Float32Array =>
+  blurAlong(
+    blurAlong(values, corners, round, { step: 1, lineStep: corners }),
+    corners,
+    round,
+    { step: corners, lineStep: 1 },
+  );
 
 /**
  * What the light needs to know of the ground, a texel for each corner: which
  * way it leans east and south, how much of the sun gets there, and how open it
  * is to the sky. Where the sea is, the last tells how near the coast is.
  */
-export const createShadeTexture = ({ tops, square }: Shadow): DataTexture => {
+const shadeOf = ({ tops, square }: Shadow): Shade => {
   const { heights, cells, cellMeters } = square;
   const corners = cells + 1;
   const round = Math.max(Math.round(ROUND_METERS / cellMeters), 2);
@@ -137,7 +153,7 @@ export const createShadeTexture = ({ tops, square }: Shadow): DataTexture => {
     corners,
     round,
   );
-  const data = new Uint8Array(corners * corners * 4);
+  const texels = new Uint8Array(corners * corners * 4);
 
   for (let row = 0; row < corners; row += 1) {
     const north = Math.max(row - 1, 0) * corners;
@@ -153,34 +169,39 @@ export const createShadeTexture = ({ tops, square }: Shadow): DataTexture => {
         (2 * cellMeters);
       const leanSouth =
         (land[north + column]! - land[south + column]!) / (2 * cellMeters);
-      const length = Math.hypot(leanEast, 1, leanSouth);
+      const length = Math.sqrt(leanEast * leanEast + 1 + leanSouth * leanSouth);
       const sun = clamp(0.5 - (tops[at]! - height) / SHADOW_EDGE_METERS, 0, 1);
       const rise = (height - landRound[at]!) / (round * cellMeters);
       const openness =
         heights[at]! > 0 ? clamp(0.8 + rise, DEEPEST, 1) : coastRound[at]!;
 
-      data[at * 4] = Math.round((leanEast / length) * 127.5 + 127.5);
-      data[at * 4 + 1] = Math.round((leanSouth / length) * 127.5 + 127.5);
-      data[at * 4 + 2] = Math.round(sun * 255);
-      data[at * 4 + 3] = Math.round(openness * 255);
+      texels[at * 4] = Math.round((leanEast / length) * 127.5 + 127.5);
+      texels[at * 4 + 1] = Math.round((leanSouth / length) * 127.5 + 127.5);
+      texels[at * 4 + 2] = Math.round(sun * 255);
+      texels[at * 4 + 3] = Math.round(openness * 255);
     }
   }
 
-  const texture = new DataTexture(data, corners, corners);
-
-  texture.magFilter = LinearFilter;
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.generateMipmaps = true;
-  texture.anisotropy = 4;
-  texture.needsUpdate = true;
-
-  return texture;
+  return { texels, cells, cellMeters };
 };
 
-/** Where a place is on such a texture, from its metres off the middle. */
-export const shadeScaleOf = (
-  square: Pick<HeightSquare, "cells" | "cellMeters">,
-) => ({
-  scale: square.cells / (square.cells + 1) / (2 * halfMetersOf(square)),
-  offset: 0.5,
+/** The light on both squares, which takes a while: `loadGroundLight` has a worker do it. */
+export const lightGround = (
+  { near, far }: GroundHeights,
+  sun: Vector3Like,
+): GroundLight => {
+  const farShadow = castShadows(far, sun, null);
+
+  return {
+    near: shadeOf(castShadows(near, sun, farShadow)),
+    far: shadeOf(farShadow),
+  };
+};
+
+/** Has a worker give the light away, and not a copy of it. */
+export const handedOver = ({
+  near,
+  far,
+}: GroundLight): StructuredSerializeOptions => ({
+  transfer: [near.texels.buffer, far.texels.buffer],
 });

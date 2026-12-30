@@ -1,5 +1,11 @@
-import { describe, expect, it } from "vitest";
-import { needsMirror, partUnder } from "@/shell/mirror/mirrors";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  addStrip,
+  copyPicture,
+  feedStrips,
+  needsMirror,
+  partUnder,
+} from "@/shell/mirror/mirrors";
 
 const SAFARI =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1";
@@ -25,5 +31,61 @@ describe("the picture behind the glass", () => {
     expect(partUnder(shown, shown, { width: 300, height: 700 })).toEqual([
       0, 0, 300, 700,
     ]);
+  });
+});
+
+describe("the copies of it", () => {
+  afterEach(() => void vi.useRealTimers());
+
+  /** A strip whose copies each take a while, and how many were made. */
+  const setUp = (copyMilliseconds: number) => {
+    vi.useFakeTimers();
+
+    const box = { left: 0, top: 0, width: 100, height: 100 };
+    const drawImage = vi.fn(
+      () => void vi.setSystemTime(Date.now() + copyMilliseconds),
+    );
+    const canvas = {
+      width: 0,
+      height: 0,
+      getBoundingClientRect: () => box,
+      getContext: () => ({ drawImage }),
+    } as unknown as HTMLCanvasElement;
+    const clock = vi
+      .spyOn(performance, "now")
+      .mockImplementation(() => Date.now());
+    const askFrame = vi.fn(() => copyPicture(canvas));
+    const stopFeed = feedStrips(askFrame);
+    const stopStrip = addStrip(canvas);
+
+    return {
+      drawImage,
+      draw: () => copyPicture(canvas),
+      stop: () => {
+        stopStrip();
+        stopFeed();
+        clock.mockRestore();
+      },
+    };
+  };
+
+  it("are of every picture where they cost nothing", () => {
+    const { draw, drawImage, stop } = setUp(0);
+
+    for (let frame = 0; frame < 10; frame += 1) draw();
+    expect(drawImage).toHaveBeenCalledTimes(11);
+    stop();
+  });
+
+  it("are few where they are slow, and there is one of the last picture", () => {
+    const { draw, drawImage, stop } = setUp(20);
+
+    for (let frame = 0; frame < 10; frame += 1) draw();
+    expect(drawImage).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1000);
+    expect(drawImage).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(5000);
+    expect(drawImage).toHaveBeenCalledTimes(2);
+    stop();
   });
 });

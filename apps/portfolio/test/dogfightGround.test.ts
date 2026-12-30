@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Rules } from "@/dogfight/flight/Rules";
 import { halfMetersOf } from "@/dogfight/ground/heights";
-import { castShadows } from "@/dogfight/ground/shade";
+import { castShadows, lightGround } from "@/dogfight/ground/shade";
 import { SUN_DIRECTION } from "@/dogfight/scene/air";
 
 const module = new WebAssembly.Module(
@@ -127,6 +127,31 @@ describe("the ground", () => {
         far.heights[first * corners + first + along / finer],
       );
     }
+  });
+});
+
+describe("its light", () => {
+  const { near: light, far: farLight } = lightGround(
+    { near, far },
+    SUN_DIRECTION,
+  );
+  const skyAt = (at: number): number => farLight.texels[at * 4 + 3]!;
+
+  it("has four bytes for each corner of both squares", () => {
+    expect(light.texels).toHaveLength((near.cells + 1) ** 2 * 4);
+    expect(farLight.texels).toHaveLength((far.cells + 1) ** 2 * 4);
+  });
+
+  it("tells of the coast in the sea, and is level and lit far from it", () => {
+    // A corner of the map, in the open sea
+    expect([...farLight.texels.subarray(0, 3)]).toEqual([128, 128, 128]);
+    expect(skyAt(0)).toBe(0);
+
+    const shore = far.heights.findIndex(
+      (height, at) => height <= 0 && far.heights[at + 1]! > 0,
+    );
+
+    expect(skyAt(shore)).toBeGreaterThan(0);
   });
 });
 

@@ -1,9 +1,9 @@
 import {
   BoxGeometry,
+  BufferAttribute,
   type BufferGeometry,
   Color,
   CylinderGeometry,
-  Float32BufferAttribute,
   Matrix4,
   Shape,
   ExtrudeGeometry,
@@ -21,6 +21,8 @@ const YELLOW = 0xd7_9a_12;
 const RUBBER = 0x17_17_18;
 /** Under the wings and on the tails of each, in turn. */
 const LIVERIES = [0x1c_3f_7a, 0xb0_2a_22, 0x2a_6d_62] as const;
+/** After so many airliners they look the same again. */
+export const LIVERY_COUNT = LIVERIES.length;
 
 /** A piece in its colour. Nose along -z and up along y, as every jet of the page. */
 const piece = (
@@ -30,16 +32,12 @@ const piece = (
 ): BufferGeometry => {
   const made = geometry.index ? geometry.toNonIndexed() : geometry;
   const parts = new Color(color).toArray();
-  const count = made.getAttribute("position").count;
+  const colors = new Float32Array(made.getAttribute("position").count * 3);
+
+  for (let at = 0; at < colors.length; at += 3) colors.set(parts, at);
 
   made.translate(x, y, z);
-  made.setAttribute(
-    "color",
-    new Float32BufferAttribute(
-      Array.from({ length: count }).flatMap(() => parts),
-      3,
-    ),
-  );
+  made.setAttribute("color", new BufferAttribute(colors, 3));
   made.deleteAttribute("uv");
 
   return made;

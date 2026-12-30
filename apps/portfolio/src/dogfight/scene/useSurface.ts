@@ -2,22 +2,20 @@ import { useInstance } from "@aeronautic/core/react";
 import { useState } from "react";
 import { addressOf } from "@/loading";
 import type { QualityTier } from "@/quality";
-import type { Rules } from "../flight/Rules";
-import { Ground } from "../ground";
+import { Ground, type GroundLight } from "../ground";
 import { amountsOf } from "./amounts";
 import { Sea } from "./Sea";
 
 const TILES = "/tiles/ground/tileset.json";
 const BUILDINGS = "/tiles/buildings/index.json";
 
-/** What is under the fight: the island by the rules' own heights, and the sea round it. */
+/** What is under the fight: the island, and the sea round it. */
 export const useSurface = (
-  rules: Rules,
+  light: GroundLight,
   tier: QualityTier,
 ): { ground: Ground; sea: Sea } => {
   const {
     groundPixels: coarsestPixels,
-    shadeStride,
     buildingMeters: reachMeters,
     sea: detail,
   } = amountsOf(tier);
@@ -25,14 +23,13 @@ export const useSurface = (
   const ground = useInstance(
     () =>
       new Ground({
-        // Not kept: it is a lot, and the shades have what they need of it
-        heights: rules.readGround(shadeStride),
+        light,
         address: addressOf(TILES),
         coarsestPixels,
         buildings: { address: addressOf(BUILDINGS), reachMeters },
         onFailure: setFailure,
       }),
-    [rules, shadeStride, coarsestPixels, reachMeters],
+    [light, coarsestPixels, reachMeters],
   );
   const sea = useInstance(
     () => new Sea(ground.shades, detail),
