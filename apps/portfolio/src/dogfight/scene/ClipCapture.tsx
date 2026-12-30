@@ -1,6 +1,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { type FC, useEffect } from "react";
+import { type FC, useCallback, useEffect } from "react";
 import { useQuality } from "@/quality";
+import { afterFrame } from "@/scene/afterFrame";
 import { clipSizeFor, pixelRatioFor } from "../clips/clipPicture";
 import { useClip } from "../clips/useClip";
 import type { Dogfight } from "../combat/Dogfight";
@@ -14,6 +15,11 @@ export const ClipCapture: FC<{ dogfight: Dogfight; theatre: Theatre }> = ({
   const isRolling = useClip((state) => state.stage === "filming");
   const isFine = useQuality().tier === "high";
   const get = useThree((state) => state.get);
+
+  const take = useCallback(
+    () => clips.take(get().renderer.domElement),
+    [clips, get],
+  );
 
   useEffect(() => clips.listenTo(theatre), [clips, theatre]);
 
@@ -29,9 +35,7 @@ export const ClipCapture: FC<{ dogfight: Dogfight; theatre: Theatre }> = ({
     return () => setDpr(dpr);
   }, [isRolling, isFine, get]);
 
-  useFrame(({ renderer }) => clips.take(renderer.domElement), {
-    phase: "finish",
-  });
+  useFrame(() => afterFrame(take), { phase: "finish" });
 
   return null;
 };

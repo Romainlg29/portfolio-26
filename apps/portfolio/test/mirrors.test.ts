@@ -34,57 +34,75 @@ describe("the picture behind the glass", () => {
   });
 });
 
+/** A strip whose copies each take a while, and how many were made. */
+const setUp = (copyMilliseconds: number) => {
+  vi.useFakeTimers();
+
+  const box = { left: 0, top: 0, width: 100, height: 100 };
+  const drawImage = vi.fn(
+    () => void vi.setSystemTime(Date.now() + copyMilliseconds),
+  );
+  const canvas = {
+    width: 0,
+    height: 0,
+    getBoundingClientRect: () => box,
+    getContext: () => ({ drawImage }),
+  } as unknown as HTMLCanvasElement;
+  const clock = vi
+    .spyOn(performance, "now")
+    .mockImplementation(() => Date.now());
+  const askFrame = vi.fn(() => copyPicture(canvas));
+  const stopFeed = feedStrips(askFrame);
+  const stopStrip = addStrip(canvas);
+
+  return {
+    drawImage,
+    draw: () => copyPicture(canvas),
+    stop: () => {
+      stopStrip();
+      stopFeed();
+      clock.mockRestore();
+    },
+  };
+};
+
 describe("the copies of it", () => {
   afterEach(() => void vi.useRealTimers());
 
-  /** A strip whose copies each take a while, and how many were made. */
-  const setUp = (copyMilliseconds: number) => {
-    vi.useFakeTimers();
-
-    const box = { left: 0, top: 0, width: 100, height: 100 };
-    const drawImage = vi.fn(
-      () => void vi.setSystemTime(Date.now() + copyMilliseconds),
-    );
-    const canvas = {
-      width: 0,
-      height: 0,
-      getBoundingClientRect: () => box,
-      getContext: () => ({ drawImage }),
-    } as unknown as HTMLCanvasElement;
-    const clock = vi
-      .spyOn(performance, "now")
-      .mockImplementation(() => Date.now());
-    const askFrame = vi.fn(() => copyPicture(canvas));
-    const stopFeed = feedStrips(askFrame);
-    const stopStrip = addStrip(canvas);
-
-    return {
-      drawImage,
-      draw: () => copyPicture(canvas),
-      stop: () => {
-        stopStrip();
-        stopFeed();
-        clock.mockRestore();
-      },
-    };
-  };
-
-  it("are of every picture where they cost nothing", () => {
+  it("wait for the frame to be over, or Safari never shows it", async () => {
     const { draw, drawImage, stop } = setUp(0);
 
-    for (let frame = 0; frame < 10; frame += 1) draw();
-    expect(drawImage).toHaveBeenCalledTimes(11);
+    draw();
+    expect(drawImage).not.toHaveBeenCalled();
+    await Promise.resolve();
+    expect(drawImage).toHaveBeenCalled();
     stop();
   });
 
-  it("are few where they are slow, and there is one of the last picture", () => {
+  it("are of every picture where they cost nothing", async () => {
+    const { draw, drawImage, stop } = setUp(0);
+
+    await vi.advanceTimersByTimeAsync(0);
+    drawImage.mockClear();
+    for (let frame = 0; frame < 10; frame += 1) {
+      draw();
+      await Promise.resolve();
+    }
+    expect(drawImage).toHaveBeenCalledTimes(10);
+    stop();
+  });
+
+  it("are few where they are slow, and there is one of the last picture", async () => {
     const { draw, drawImage, stop } = setUp(20);
 
-    for (let frame = 0; frame < 10; frame += 1) draw();
+    for (let frame = 0; frame < 10; frame += 1) {
+      await Promise.resolve();
+      draw();
+    }
     expect(drawImage).toHaveBeenCalledTimes(1);
-    vi.advanceTimersByTime(1000);
+    await vi.advanceTimersByTimeAsync(1000);
     expect(drawImage).toHaveBeenCalledTimes(2);
-    vi.advanceTimersByTime(5000);
+    await vi.advanceTimersByTimeAsync(5000);
     expect(drawImage).toHaveBeenCalledTimes(2);
     stop();
   });
