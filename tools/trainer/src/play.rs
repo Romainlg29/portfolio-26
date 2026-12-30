@@ -37,9 +37,12 @@ const FALL_WORTH: f32 = 0.5;
 const DECOY_COST: f32 = 0.002;
 const WASTED_MISSILE_COST: f32 = 0.03;
 /// For a missile that came and hit nothing, which tells of a dodge long before the end.
-const DODGE_WORTH: f32 = 0.1;
+const DODGE_WORTH: f32 = 0.25;
 /// For a fight that nobody won: not far off what losing on points costs.
 const DRAW_COST: f32 = 0.5;
+/// For flying into the other one in a duel. Nobody wins that, but it must not be a cheap way
+/// out of a fight that is going badly.
+const COLLISION_COST: f32 = 1.0;
 /// Within sight, what each second costs that the fight is still on, so that a pilot presses
 /// for an end. What the end itself is worth counts for almost nothing minutes before it.
 const WAITING_COST: f32 = 0.001;
@@ -91,7 +94,7 @@ pub struct Moment {
 }
 
 /// What the critic is told beside what the pilot sees: how the nearest others really stand,
-/// the missiles that come, and how the fight stands. It only judges while training, so it
+/// the missiles that are after it, and how the fight stands. It only judges while training, so it
 /// may know what no pilot does.
 const FOES: usize = 3;
 const FOE: usize = 13;
@@ -137,7 +140,7 @@ fn whole(fight: &Fight, views: &[View], standings: &[Standing], place: usize) ->
     let mut threats: Vec<(f32, Vec3, Vec3)> = foes
         .iter()
         .flat_map(|foe| &views[*foe].missiles)
-        .filter(|missile| missile.is_yours)
+        .filter(|missile| missile.is_yours && missile.target == Some(side as u32))
         .map(|missile| {
             let away = missile.position - motion.position;
             (away.length(), away.normalize_or(Vec3::NEG_Z), missile.velocity - motion.velocity)
@@ -716,6 +719,7 @@ impl Room {
                 parts[END] = match outcome.winner {
                     Some(winner) if self.fight.is_friend(winner, seat.side) => full,
                     Some(_) => -full,
+                    None if outcome.ending == Ending::Collided && !self.fight.is_group() => -COLLISION_COST,
                     // Nothing is gained by staying away
                     None => -DRAW_COST,
                 };

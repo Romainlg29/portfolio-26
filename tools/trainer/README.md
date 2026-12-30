@@ -186,6 +186,13 @@ To find out why a run does not learn, look at these first:
 - **`reward_*`**: what the return is made of, so which reward drives it.
 - **`explained_variance`**: near 0 the critic foresees nothing, and the steps are noise.
 
+## What it is told of missiles
+
+Of the one that comes, the last three plain numbers tell whether it is after the jet itself, how
+soon it would be there, and how fast the line to it turns. The one that comes is the nearest of
+those that the missile warning says can reach the jet, so that one aimed at a team mate does not
+hide it. Models of before interface 6 are flown with these inputs at nothing, as they were taught.
+
 ## Who it learns against
 
 A team is flown by a script 15 % of the time, and by a pilot that does not learn 60 % of the
