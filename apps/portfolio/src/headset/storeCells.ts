@@ -7,7 +7,8 @@ const PADDING = 24;
 const GAP = 12;
 export const HEAD_PIXELS = 120;
 const ROW_PIXELS = 132;
-const CLOSE_PIXELS = 240;
+/** As high as it is wide: it is round. */
+const CLOSE_PIXELS = HEAD_PIXELS - PADDING - GAP;
 /** The first of a row names the kind, and has the room for it. */
 const FIRST_PIXELS = 620;
 
@@ -32,7 +33,7 @@ export const cellsAt = (id: HardpointId): readonly Cell[] => {
     x: BOARD.width - PADDING - CLOSE_PIXELS,
     y: PADDING,
     width: CLOSE_PIXELS,
-    height: HEAD_PIXELS - PADDING - GAP,
+    height: CLOSE_PIXELS,
     words: "Close",
     mass: null,
     choice: "close",

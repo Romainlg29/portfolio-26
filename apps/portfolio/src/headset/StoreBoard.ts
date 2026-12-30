@@ -7,6 +7,13 @@ import {
   type Raycaster,
   SRGBColorSpace,
 } from "three";
+import {
+  GLASS_INK,
+  glassFont,
+  paintGlass,
+  paintRim,
+  paintShape,
+} from "./glass";
 import { ORDER, OVER_ALL } from "./overlay";
 import { type HardpointId, hardpointOf, useLoadout } from "@/jet/hardpoints";
 import { type Anchor, useLabels } from "@/jet/hardpoints/useLabels";
@@ -26,15 +33,11 @@ const WIDTH_METERS = 0.75;
 const HEIGHT_METERS = (WIDTH_METERS * BOARD.height) / BOARD.width;
 /** As far as a hand reaches out, and low enough for one to point at it. */
 const FROM_EYES_METERS = 1.1;
-const UNDER_METERS = 0.18;
-const INK = "#e8edf0";
-const DIM = "#9aa4ab";
-const GROUND = "rgba(8, 10, 12, 0.94)";
-const DARK = "#080b0e";
-const RIM = "#43484d";
-const LIT = "#2a3238";
-const FONT = '"B612", sans-serif';
-const CORNER = 14;
+const UNDER_METERS = 0.1;
+const CORNER = 34;
+const RADIUS = 58;
+const PADDING = 30;
+const ICON = 40;
 
 type Key = Item & Cell;
 
@@ -148,18 +151,21 @@ export class StoreBoard
     if (id === null) return;
 
     context.clearRect(0, 0, BOARD.width, BOARD.height);
-    context.fillStyle = GROUND;
-    context.strokeStyle = RIM;
-    context.lineWidth = 4;
-    context.beginPath();
-    context.roundRect(2, 2, BOARD.width - 4, heightOf(this._keys) - 4, CORNER);
-    context.fill();
-    context.stroke();
+
+    const pane = {
+      x: 0,
+      y: 0,
+      width: BOARD.width,
+      height: heightOf(this._keys),
+    };
+
+    paintGlass(context, pane, RADIUS);
+    paintRim(context, pane, RADIUS, 3);
     context.textBaseline = "middle";
     context.textAlign = "left";
-    context.fillStyle = INK;
-    context.font = `600 54px ${FONT}`;
-    context.fillText(hardpointOf(id).name, 40, HEAD_PIXELS / 2 + 6);
+    context.fillStyle = GLASS_INK.bright;
+    context.font = glassFont(50, 700);
+    context.fillText(hardpointOf(id).name, PADDING + 24, HEAD_PIXELS / 2 + 6);
 
     const carried = useLoadout.getState().assignment[id] ?? null;
 
@@ -173,20 +179,25 @@ export class StoreBoard
     const isLit = this._lit.includes(key);
     const middle = y + height / 2;
 
-    context.beginPath();
-    context.roundRect(x, y, width, height, CORNER);
-    context.fillStyle = isOn ? INK : isLit ? LIT : GROUND;
-    context.fill();
-    context.strokeStyle = isLit ? INK : RIM;
-    context.lineWidth = isLit ? 6 : 3;
-    context.stroke();
-    context.fillStyle = isOn ? DARK : INK;
-    context.font = `600 44px ${FONT}`;
-    context.fillText(words, x + 24, mass === null ? middle : middle - 20);
+    paintGlass(
+      context,
+      key,
+      CORNER,
+      isOn ? (isLit ? "mainLit" : "main") : isLit ? "lit" : "key",
+    );
+    context.fillStyle = isOn ? GLASS_INK.dark : GLASS_INK.bright;
+    if (key.choice === "close") {
+      paintShape(context, "close", { x: x + width / 2, y: middle, size: ICON });
+
+      return;
+    }
+
+    context.font = glassFont(42, 590);
+    context.fillText(words, x + PADDING, mass === null ? middle : middle - 20);
     if (mass === null) return;
 
-    if (!isOn) context.fillStyle = DIM;
-    context.font = `32px ${FONT}`;
-    context.fillText(mass, x + 24, middle + 30);
+    if (!isOn) context.fillStyle = GLASS_INK.dim;
+    context.font = glassFont(32);
+    context.fillText(mass, x + PADDING, middle + 28);
   }
 }

@@ -14,7 +14,7 @@ import { StoreBoard } from "./StoreBoard";
 import type { HandSide } from "./SeatGrips";
 import { StoreMarks } from "./StoreMarks";
 import { Strides } from "./Strides";
-import { goBack, WayPlates } from "./WayPlates";
+import { goBack, WayBars } from "./WayBars";
 import type { Wearer } from "./Wearer";
 
 const PIXELS_A_SECOND = 1100;
@@ -40,7 +40,7 @@ export class Hands extends Group {
   protected readonly _levers = new ParkedLevers();
   protected readonly _cursor = new ScreenCursor();
   protected readonly _strides: Strides;
-  protected readonly _ways: WayPlates;
+  protected readonly _ways: WayBars;
   protected readonly _marks = new StoreMarks();
   protected readonly _board = new StoreBoard();
   /** Gives the page back */
@@ -57,7 +57,7 @@ export class Hands extends Group {
     this._touch = new SceneTouch(store);
     this._leave = () => void session.end();
     this._strides = new Strides(wearer);
-    this._ways = new WayPlates({
+    this._ways = new WayBars({
       leave: this._leave,
       center: () => wearer.center(),
     });

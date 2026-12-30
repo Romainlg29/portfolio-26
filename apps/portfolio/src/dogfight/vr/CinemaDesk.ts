@@ -1,38 +1,35 @@
-import {
-  Group,
-  Mesh,
-  MeshBasicMaterial,
-  PlaneGeometry,
-  type Raycaster,
-} from "three";
+import { Group, type Raycaster } from "three";
 import { thumbOf } from "@/headset/gamepad";
-import { type Item, meetObject, type Met, type Panel } from "@/headset/panel";
-import { Plate } from "@/headset/Plate";
+import { GlassBar } from "@/headset/GlassBar";
+import type { GlassGroup, GlassKey } from "@/headset/glassKeys";
+import { GlassList, type ListRow } from "@/headset/GlassList";
+import { type Item, meetFirst, type Met, type Panel } from "@/headset/panel";
 import type { GrippingHands } from "@/headset/SeatGrips";
 import type { Dogfight } from "../combat/Dogfight";
 import { skipEnd, useDogfight } from "../combat/useDogfight";
-import { nextAngle, useSpectator } from "../combat/useSpectator";
+import { LIVE_ANGLES, useSpectator } from "../combat/useSpectator";
 import { SHOT_WORDS } from "../menu/film/filmWords";
-import { changeSpeed, goToMoment, nextShot } from "../menu/film/moments";
-import { describeLength } from "../menu/flightWords";
-import { useFlightReplay } from "../replay/useFlightReplay";
-import { OVER_ALL } from "@/headset/overlay";
+import { changeSpeed, goToMoment } from "../menu/film/moments";
+import { TEAM_COLORS } from "../replay/teamColors";
+import { SHOTS, useFlightReplay } from "../replay/useFlightReplay";
+import { FilmBar } from "./FilmBar";
 
 /** What is on the screen: a flight again, a fight that is on, or how one ended. */
 type Show = "film" | "live" | "end";
 
-type Key = Item & { plate: Plate; words: () => string };
+/** What is chosen from a list over the bar. */
+type Choice = "camera" | "followed";
 
 /** The desk is under the screen, and leans to the eyes. */
 const PLACE = { x: 0, y: -0.5, z: -0.95 } as const;
-const PLATE_METERS = 0.05;
-const COLUMN_METERS = 0.36;
-const ROW_METERS = 0.066;
-const COLUMNS = 3;
-const RAIL = { width: 1.02, height: 0.026, y: 0.075 } as const;
-const COLORS = { rail: 0x39424a, gone: 0xe8edf0 } as const;
-/** After the plates. */
-const DRAWN_LAST = 1006;
+/** The screen behind it is large, and so is what goes with it. */
+const SCALE = 1.2;
+/** A list stands so far over the middle of the bar, on the left edge of that. */
+const LIST = { x: -0.144, y: 0.08 } as const;
+const BAR_WIDTH = 620;
+const PLAY_SIZE = 62;
+/** A longer callsign would push the other keys away. */
+const MOST_LETTERS = 12;
 
 /** What a thumb does in a second, pushed all the way. */
 const TURNS_PIXELS = 420;
@@ -40,159 +37,69 @@ const ZOOMS = 1.4;
 /** A thumb goes on by a step at a time: each one is a cut. */
 const SKIPS = { seconds: 2, everySeconds: 0.25 } as const;
 
+/** A missile is nobody's. */
+const MISSILE = "#ffffff";
+const NOTHING: readonly never[] = [];
+const END: readonly GlassGroup[] = [
+  [{ id: "skip", name: "Skip", words: "Skip", press: skipEnd }],
+];
+
 const showOf = (): Show => {
   if (useDogfight.getState().stage === "fight") return "live";
 
   return useFlightReplay.getState().flight === null ? "end" : "film";
 };
 
-const createKey = (words: () => string, press: () => void): Key => ({
-  plate: new Plate(PLATE_METERS),
-  words,
-  name: null,
-  press,
-});
-
-const createBar = (color: number): Mesh<PlaneGeometry, MeshBasicMaterial> => {
-  const bar = new Mesh(
-    // It grows to the right
-    new PlaneGeometry(RAIL.width, RAIL.height).translate(RAIL.width / 2, 0, 0),
-    new MeshBasicMaterial({ ...OVER_ALL, color }),
-  );
-
-  bar.position.set(-RAIL.width / 2, RAIL.y, 0);
-  bar.renderOrder = DRAWN_LAST;
-
-  return bar;
-};
-
-const filmKeys = ({ film }: Dogfight): readonly Key[] => [
-  createKey(
-    () => "Previous event",
-    () => goToMoment(film, -1),
-  ),
-  createKey(
-    () => (useFlightReplay.getState().isPlaying ? "Pause" : "Play"),
-    () => film.togglePlay(),
-  ),
-  createKey(
-    () => "Next event",
-    () => goToMoment(film, 1),
-  ),
-  createKey(
-    () => "Slower",
-    () => changeSpeed(film, -1),
-  ),
-  createKey(
-    () => `Speed: ${useFlightReplay.getState().speed}x`,
-    () => film.setSpeed(1),
-  ),
-  createKey(
-    () => "Faster",
-    () => changeSpeed(film, 1),
-  ),
-  createKey(
-    () => `Camera: ${SHOT_WORDS[useFlightReplay.getState().shot].name}`,
-    () => nextShot(film),
-  ),
-  createKey(
-    () => "Next jet",
-    () => film.followNextJet(),
-  ),
-  createKey(
-    () => "Next missile",
-    () => film.followNextMissile(),
-  ),
-  createKey(
-    () =>
-      `${describeLength(useFlightReplay.getState().seconds)} / ${describeLength(film.endSeconds)}`,
-    () => film.togglePlay(),
-  ),
-  createKey(
-    () => "Close",
-    () => film.close(),
-  ),
-];
-
-const liveKeys = (dogfight: Dogfight): readonly Key[] => [
-  createKey(
-    () => "Next jet",
-    () => dogfight.combat.spectator.next(),
-  ),
-  createKey(
-    () => `Camera: ${SHOT_WORDS[useSpectator.getState().angle].name}`,
-    nextAngle,
-  ),
-  createKey(
-    () =>
-      useDogfight.getState().watching === null ? "Leave" : "Stop watching",
-    () => dogfight.leaveFight(),
-  ),
-];
+const shorten = (name: string): string =>
+  name.length > MOST_LETTERS ? `${name.slice(0, MOST_LETTERS - 1)}…` : name;
 
 /** The keys under the screen, which the page has under its picture. */
 export class CinemaDesk extends Group implements Panel {
   protected readonly _dogfight: Dogfight;
-  protected readonly _keys: Readonly<Record<Show, readonly Key[]>>;
-  protected readonly _rail = createBar(COLORS.rail);
-  protected readonly _gone = createBar(COLORS.gone);
-  protected readonly _seek: Item = {
-    name: "Go there",
-    press: () => this._goThere(),
-  };
+  protected readonly _film: FilmBar;
+  protected readonly _bar = new GlassBar(BAR_WIDTH);
+  protected readonly _list = new GlassList();
+  protected readonly _boards: readonly (FilmBar | GlassBar | GlassList)[];
   protected _show: Show = "end";
-  /** Where a hand is on the rail, from its start */
-  protected _share = 0;
+  /** Which list is open */
+  protected _choice: Choice | null = null;
   protected _untilSkip = 0;
 
   constructor(dogfight: Dogfight) {
     super();
     this._dogfight = dogfight;
-    this._keys = {
-      film: filmKeys(dogfight),
-      live: liveKeys(dogfight),
-      end: [createKey(() => "Skip", skipEnd)],
-    };
-    for (const keys of Object.values(this._keys)) this._lay(keys);
-    this.add(this._rail, this._gone);
+    this._film = new FilmBar({
+      film: dogfight.film,
+      groups: () => [this._seenKeys(), this._playKeys(), this._speedKeys()],
+    });
+    this._boards = [this._list, this._film, this._bar];
+    this._list.position.set(LIST.x, LIST.y, 0);
+    this.add(...this._boards);
     this.position.set(PLACE.x, PLACE.y, PLACE.z);
+    this.scale.setScalar(SCALE);
     this.lookAt(0, 0, 0);
   }
 
   /** Has the keys be those of what is shown now. */
   follow(): void {
-    const { seconds } = useFlightReplay.getState();
-    const { endSeconds } = this._dogfight.film;
+    const show = showOf();
 
-    this._show = showOf();
-    for (const [show, keys] of Object.entries(this._keys)) {
-      for (const { plate } of keys) plate.visible = show === this._show;
-    }
-    this._rail.visible = this._show === "film";
-    this._gone.visible = this._rail.visible;
-    this._gone.scale.x = Math.max(seconds / Math.max(endSeconds, 1), 0.001);
+    if (show !== this._show) this._choice = null;
+    this._show = show;
+    this._film.follow();
+    this._film.visible = show === "film";
+    this._bar.say(
+      show === "live" ? this._liveKeys() : show === "end" ? END : NOTHING,
+    );
+    this._list.say(this._rows());
   }
 
   meet(raycaster: Raycaster): Met | null {
-    for (const key of this._keys[this._show]) {
-      const hit = key.plate.visible ? meetObject(raycaster, key.plate) : null;
-
-      if (hit) return { item: key, distance: hit.distance };
-    }
-
-    const hit = this._rail.visible ? meetObject(raycaster, this._rail) : null;
-
-    if (!hit) return null;
-
-    this._share = hit.uv?.x ?? 0;
-
-    return { item: this._seek, distance: hit.distance };
+    return meetFirst(raycaster, this._boards);
   }
 
   light(items: readonly (Item | null)[]): void {
-    for (const key of this._keys[this._show]) {
-      key.plate.say(key.words(), items.includes(key));
-    }
+    for (const board of this._boards) board.light(items);
   }
 
   /**
@@ -220,31 +127,184 @@ export class CinemaDesk extends Group implements Panel {
 
   /** Has it over with: the way back that B and Y are everywhere else. */
   leave(): void {
-    if (this._show === "film") this._dogfight.film.close();
+    if (this._choice !== null) this._choice = null;
+    else if (this._show === "film") this._dogfight.film.close();
     else if (this._show === "end") skipEnd();
   }
 
   override dispose(): void {
-    for (const { plate } of Object.values(this._keys).flat()) plate.dispose();
-    for (const { geometry, material } of [this._rail, this._gone]) {
-      geometry.dispose();
-      material.dispose();
-    }
+    for (const board of this._boards) board.dispose();
   }
 
-  /** In rows, the last one in the middle as well. */
-  protected _lay(keys: readonly Key[]): void {
-    for (const [index, { plate }] of keys.entries()) {
-      const row = Math.floor(index / COLUMNS);
-      const inRow = Math.min(keys.length - row * COLUMNS, COLUMNS);
+  protected _toggle(choice: Choice): void {
+    this._choice = this._choice === choice ? null : choice;
+  }
 
-      plate.position.set(
-        ((index % COLUMNS) - (inRow - 1) / 2) * COLUMN_METERS,
-        -row * ROW_METERS,
-        0,
+  /** From where it is seen: its list opens over it. */
+  protected _cameraKey(): GlassKey {
+    const { shot } = useFlightReplay.getState();
+    const { angle } = useSpectator.getState();
+    const seen = this._show === "live" ? angle : shot;
+
+    return {
+      id: "camera",
+      name: "Camera",
+      icon: "camera",
+      // A replay has no room for the word: the list says which it is
+      ...(this._show === "live" ? { words: SHOT_WORDS[seen].name } : {}),
+      isOn: this._choice === "camera",
+      press: () => this._toggle("camera"),
+    };
+  }
+
+  protected _seenKeys(): GlassGroup {
+    const { flight, followed } = useFlightReplay.getState();
+    const jet = flight?.jets.find(({ who }) => who === followed);
+
+    return [
+      this._cameraKey(),
+      {
+        id: "followed",
+        name: "Follow",
+        words: shorten(jet?.callsign ?? "Missile"),
+        mark: jet ? TEAM_COLORS[jet.team] : MISSILE,
+        isOn: this._choice === "followed",
+        press: () => this._toggle("followed"),
+      },
+    ];
+  }
+
+  protected _playKeys(): GlassGroup {
+    const { film } = this._dogfight;
+    const { isPlaying } = useFlightReplay.getState();
+
+    return [
+      {
+        id: "previous",
+        name: "Previous event",
+        icon: "previous",
+        press: () => goToMoment(film, -1),
+      },
+      {
+        id: "play",
+        name: isPlaying ? "Pause" : "Play",
+        icon: isPlaying ? "pause" : "play",
+        size: PLAY_SIZE,
+        press: () => film.togglePlay(),
+      },
+      {
+        id: "next",
+        name: "Next event",
+        icon: "next",
+        press: () => goToMoment(film, 1),
+      },
+    ];
+  }
+
+  protected _speedKeys(): GlassGroup {
+    const { film } = this._dogfight;
+
+    return [
+      {
+        id: "slower",
+        name: "Slower",
+        icon: "less",
+        press: () => changeSpeed(film, -1),
+      },
+      { label: "Speed", value: `${useFlightReplay.getState().speed}×` },
+      {
+        id: "faster",
+        name: "Faster",
+        icon: "greater",
+        press: () => changeSpeed(film, 1),
+      },
+    ];
+  }
+
+  protected _liveKeys(): readonly GlassGroup[] {
+    const { combat } = this._dogfight;
+    const isApart = useDogfight.getState().watching !== null;
+
+    return [
+      [
+        {
+          id: "leave",
+          name: isApart ? "Stop watching" : "Leave",
+          icon: "close",
+          press: () => this._dogfight.leaveFight(),
+        },
+        this._cameraKey(),
+        {
+          id: "nextJet",
+          name: "Next jet",
+          icon: "next",
+          press: () => combat.spectator.next(),
+        },
+      ],
+    ];
+  }
+
+  /** What the open list has. */
+  protected _rows(): readonly ListRow[] {
+    if (this._choice === null) return NOTHING;
+    if (this._choice === "followed") return this._followedRows();
+
+    if (this._show === "live") {
+      const { angle: seen } = useSpectator.getState();
+
+      return LIVE_ANGLES.map((angle) =>
+        this._row(angle, SHOT_WORDS[angle].name, angle === seen, () =>
+          useSpectator.setState({ angle }),
+        ),
       );
-      this.add(plate);
     }
+
+    const { shot: seen } = useFlightReplay.getState();
+
+    return SHOTS.map((shot) =>
+      this._row(shot, SHOT_WORDS[shot].name, shot === seen, () =>
+        this._dogfight.film.film(shot),
+      ),
+    );
+  }
+
+  protected _followedRows(): readonly ListRow[] {
+    const { film } = this._dogfight;
+    const { flight, followed } = useFlightReplay.getState();
+    const jets = (flight?.jets ?? []).map(({ who, callsign, team }) => ({
+      ...this._row(who, callsign, who === followed, () => film.follow(who)),
+      mark: TEAM_COLORS[team],
+    }));
+
+    if (flight?.hasMissiles !== true) return jets;
+
+    return [
+      ...jets,
+      {
+        ...this._row("missile", "Missile", followed === "missile", () =>
+          film.followNextMissile(),
+        ),
+        mark: MISSILE,
+      },
+    ];
+  }
+
+  /** A choice shuts its list. */
+  protected _row(
+    id: string,
+    name: string,
+    isChosen: boolean,
+    choose: () => void,
+  ): ListRow {
+    return {
+      id,
+      name,
+      isChosen,
+      press: () => {
+        choose();
+        this._choice = null;
+      },
+    };
   }
 
   /** @hot */
@@ -254,11 +314,5 @@ export class CinemaDesk extends Group implements Panel {
 
     this._untilSkip = SKIPS.everySeconds;
     this._dogfight.film.skip(way * SKIPS.seconds);
-  }
-
-  protected _goThere(): void {
-    const { film } = this._dogfight;
-
-    film.seek(this._share * film.endSeconds);
   }
 }

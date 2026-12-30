@@ -59,6 +59,7 @@ beforeEach(() => {
     getItem: (key: string) => kept.get(key) ?? null,
     setItem: (key: string, text: string) => void kept.set(key, text),
   });
+  vi.stubGlobal("Path2D", vi.fn());
   vi.stubGlobal("document", {
     createElement: () => ({ getContext: createContext }),
   });

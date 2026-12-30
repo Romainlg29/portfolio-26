@@ -1,21 +1,19 @@
 import { Group, type Mesh, Quaternion, type Raycaster, Vector3 } from "three";
 import { ITEMS, LOOSE_PAGES } from "@/deck/arrangement";
 import { pulse } from "@/headset/gamepad";
+import { GlassBar } from "@/headset/GlassBar";
+import type { GlassGroup } from "@/headset/glassKeys";
 import { type Item, meetObject, type Met, type Panel } from "@/headset/panel";
 import type { HandSide } from "@/headset/SeatGrips";
-import {
-  describeSubject,
-  keysOf,
-  SUBJECT_NAMES,
-} from "../hud/arrange/arrangeKeys";
+import { SUBJECT_NAMES } from "../hud/arrange/arrangeKeys";
 import type { Arranger } from "../hud/arrange/Arranger";
+import { toolsOf, wholeTools } from "../hud/arrange/arrangeTools";
 import { canTakeOut } from "../hud/arrange/changeDisplay";
 import {
   choose,
   isItem,
   pageOfSubject,
   pageSubject,
-  stopArranging,
   type Subject,
   useArranging,
 } from "../hud/arrange/useArranging";
@@ -26,7 +24,6 @@ import {
   type HungVisor,
   Takes,
 } from "./loose/Takes";
-import { KeyBar } from "./loose/KeyBar";
 import { UNIT_METERS } from "./loose/hang";
 import type { HungItems } from "./loose/HungItems";
 import type { LoosePages } from "./loose/LoosePages";
@@ -41,8 +38,13 @@ const PLACE = { x: 0, y: -0.68, z: -0.86 } as const;
 const UNDER = 0.02;
 const LONGEST_SECONDS = 0.1;
 
-const HOW = "Point, hold the trigger or the grip, and move";
-const HOW_HELD = "Push, pull: distance   Thumbstick: distance, size";
+/** In millimetres, a metre away. */
+const DESK_WIDTH = 860;
+const TOOLS_WIDTH = 640;
+/** Only while something is held, as there is no key for it. */
+const HOW_HELD: readonly GlassGroup[] = [
+  [{ label: "Thumbstick: nearer, farther, larger, smaller" }],
+];
 
 type ArrangingHands = Readonly<Record<HandSide, ArrangingHand>>;
 
@@ -84,9 +86,9 @@ export class ArrangeDesk extends Group implements Panel {
   protected readonly _hung: Pick<HungItems, "partOf">;
   protected readonly _pages: Pick<LoosePages, "partOf">;
   /** Always there, for all of the display */
-  protected readonly _desk = new KeyBar();
+  protected readonly _desk = new GlassBar(DESK_WIDTH, 0);
   /** Under what is chosen */
-  protected readonly _tools = new KeyBar();
+  protected readonly _tools = new GlassBar(TOOLS_WIDTH, 0);
   protected readonly _frame = new ThingFrame();
   protected readonly _handles = new Map<string, Handle>();
   protected readonly _grabs: Record<HandSide, Grab | null> = { ...NOBODY };
@@ -144,18 +146,10 @@ export class ArrangeDesk extends Group implements Panel {
 
     const isHeld = SIDES.some((side) => this._grabs[side] !== null);
 
-    this._desk.show(
-      this._isOn
-        ? [{ id: "done", name: "Done", press: stopArranging }, ...keysOf("all")]
-        : [],
-      isHeld ? HOW_HELD : HOW,
-      items,
-    );
-    this._tools.show(
-      this._isOn && !isHeld && subject !== "all" ? keysOf(subject) : [],
-      describeSubject(),
-      items,
-    );
+    this._desk.say(this._isOn ? (isHeld ? HOW_HELD : wholeTools()) : []);
+    this._tools.say(this._isOn && !isHeld ? toolsOf(subject) : []);
+    this._desk.light(items);
+    this._tools.light(items);
     this._frameChosen(subject);
   }
 
@@ -393,7 +387,7 @@ export class ArrangeDesk extends Group implements Panel {
       ).parameters;
 
       this._frame.surround(part);
-      this._tools.hangUnder(
+      this._hangTools(
         part.position,
         part.quaternion,
         (height / 2) * part.scale.y +
@@ -405,6 +399,15 @@ export class ArrangeDesk extends Group implements Panel {
 
     this._frame.visible = false;
     this._toolsUnderFlat(subject);
+  }
+
+  /** Hangs them under something, as large to the eyes as they are elsewhere. */
+  protected _hangTools(place: Vector3, turn: Quaternion, meters: number): void {
+    const { _tools: tools } = this;
+
+    tools.scale.setScalar(place.length());
+    tools.quaternion.copy(turn);
+    tools.position.set(0, -meters, 0).applyQuaternion(turn).add(place);
   }
 
   /** The same for what is on the display itself. */
@@ -420,6 +423,6 @@ export class ArrangeDesk extends Group implements Panel {
       (0.5 - box.bottom / side) * meters,
       -STILL_METERS,
     );
-    this._tools.hangUnder(this._point, UPRIGHT, UNDER * STILL_METERS);
+    this._hangTools(this._point, UPRIGHT, UNDER * STILL_METERS);
   }
 }

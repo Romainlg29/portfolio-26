@@ -1,6 +1,7 @@
 import type { FC, ReactNode } from "react";
 import { keepFocus } from "../keepFocus";
-import { FilmIcon, type IconName } from "./FilmIcon";
+import type { ShapeName } from "@/shell/shapes";
+import { FilmIcon } from "./FilmIcon";
 
 type FilmKeyProps = {
   onPress: () => void;
@@ -8,7 +9,7 @@ type FilmKeyProps = {
   title?: string;
   /** The key that does the same */
   shortcut?: string;
-  icon?: IconName;
+  icon?: ShapeName;
   /** Whether it is on, for one that can be */
   isChosen?: boolean | undefined;
   /** Whether the sheet that it opens is there */
