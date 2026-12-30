@@ -70,11 +70,19 @@ const EMPTY: Deck = {
 export const useDeck = create<Deck>()(() => EMPTY);
 
 /**
+ * `/?together` keeps both on any device, to try whether its memory is enough.
+ * Nothing links to it. It is read at once, as the address changes with the view.
+ */
+const isTogetherAsked =
+  typeof location !== "undefined" &&
+  new URLSearchParams(location.search).has("together");
+
+/**
  * Whether the fight can be kept in a frame beside the hangar. A phone or a
- * headset has no memory for both, and goes to the dogfight's own page.
+ * headset is taken to have no memory for both, and goes to the dogfight's own page.
  */
 export const canEmbed = (): boolean =>
-  !matchMedia("(pointer: coarse)").matches && !isHeadset();
+  isTogetherAsked || (!matchMedia("(pointer: coarse)").matches && !isHeadset());
 
 let untilDark: ReturnType<typeof setTimeout> | undefined;
 
