@@ -1,5 +1,7 @@
 import type { RootStore } from "@react-three/fiber";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Handover } from "@/headset/handover";
+import { windowFrames } from "@/headset/windowFrames";
 import { WornSession, type WornPlace } from "@/headset/WornSession";
 
 const createSession = (): XRSession =>
@@ -18,6 +20,7 @@ const createPage = () => {
     setFramebufferScaleFactor: vi.fn<() => void>(),
     setReferenceSpace: vi.fn<() => void>(),
     setSession: vi.fn<() => Promise<void>>(async () => {}),
+    _onSessionEnd: vi.fn<() => void>(),
   };
   const state = {
     renderer: { xr, setAnimationLoop: vi.fn<() => Promise<void>>() },
@@ -90,6 +93,76 @@ describe("a headset that shows a place", () => {
     await worn.enter(createSession());
     expect(told.at(-1)).toBe("begin");
     worn.dispose();
+  });
+});
+
+describe("a headset that goes on in another page", () => {
+  it("is let go of without its end, which is the other page's from then on", async () => {
+    const told: string[] = [];
+    const { store, xr } = createPage();
+    const worn = new WornSession(store, createPlace(told));
+    const session = createSession();
+    const hasEnded = vi.fn<() => void>();
+
+    session.addEventListener("end", hasEnded);
+    expect(worn.give()).toBeNull();
+    await worn.enter(session);
+    expect(worn.give()).toBe(session);
+    expect(hasEnded).not.toHaveBeenCalled();
+    expect(xr._onSessionEnd).toHaveBeenCalledOnce();
+    expect(told.at(-1)).toBe("end");
+    expect(hasOwnFrames()).toBe(true);
+
+    void session.end();
+    expect(told.filter((word) => word === "end")).toHaveLength(1);
+
+    await worn.enter(createSession());
+    expect(told.at(-1)).toBe("begin");
+    worn.dispose();
+  });
+
+  it("is given back if it asks for no picture there", async () => {
+    vi.useFakeTimers();
+
+    const session = createSession();
+    const hasEnded = vi.fn<() => void>();
+    const page = new Handover();
+
+    page.offer(new WornSession(createPage().store, createPlace([])));
+    session.addEventListener("end", hasEnded);
+
+    const taking = page.take(session);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await taking).toBe(false);
+    expect(hasEnded).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+  });
+
+  it("is given back by a page that has nothing to show", async () => {
+    const session = createSession();
+    const hasEnded = vi.fn<() => void>();
+
+    session.addEventListener("end", hasEnded);
+    expect(await new Handover().take(session)).toBe(false);
+    expect(hasEnded).toHaveBeenCalledOnce();
+  });
+
+  it("has the frame's own work go on while the page round it is worn", () => {
+    const framed = new Handover();
+    const parent = new Handover();
+    const work = vi.fn<() => void>();
+
+    parent.findFramed = () => framed;
+    windowFrames.watch();
+    parent.tellFrame(16);
+    window.requestAnimationFrame(work);
+    expect(work).not.toHaveBeenCalled();
+    parent.tellFrame(32);
+    expect(work).toHaveBeenCalledOnce();
+
+    parent.tellLeft();
+    expect(hasOwnFrames()).toBe(true);
   });
 });
 

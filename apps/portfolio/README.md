@@ -456,8 +456,9 @@ taken on and off again is `WornSession`, for the hangar and the fight alike: eac
   the page before: the canvas stays black meanwhile, and would be given up.
 - The menu's "Controls" are shown on the jet's screen itself (`deck/controllers`),
   and its other pages are left out: they are the dogfight's, and would end VR.
-- A session belongs to its page, and the fight is another one. A fight that is
-  asked for in the headset goes to `/dogfight/` with `worn` in the address. The
+- A fight that is asked for in the headset gets the hangar's own session (`headset/handover.ts`,
+  below). Only where the fight is on its own page does the session end with the hangar's: it
+  goes to `/dogfight/` with `worn` in the address. The
   headset ends VR there, and says to the new page as it opens that it may go on
   (`sessiongranted`). It takes the answer only then, so a script in the page's head
   asks for the session, and `granted.ts` keeps it until the picture is there.
@@ -605,7 +606,7 @@ tail by what is loaded, and gives way to the jet itself.
 - `loading.css` moves transforms and opacities only: a window that goes along
   the jet, and what is in it as far back.
 - It takes no time of its own: the hangar is shown as soon as it is there.
-- The dogfight is a page of its own too, in a headset or by its address, and starts with the same screen:
+- The dogfight is a page of its own too, by its address, and starts with the same screen:
   `jetDrawing.ts` writes `vite/loadingJet.html` in both. A quarter of its bar is the
   scripts, then come the rules, then the models (`dogfight/main.tsx`).
 - Pages go over into one another (`@view-transition`). The rule is in the pages
@@ -1143,11 +1144,17 @@ README has the protocol.
   come on again. The two talk by `deck/protocol.ts` only. A picture out of sight draws nothing. Nor
   does one that is being made: `FlightReady` has no frame drawn (`beginDrawing`) until every
   shader and the first land are there. A frame that waits for a shader holds up the
-  graphics card for the hangar too, and with it whoever has just pressed FIGHT. A headset
-  goes to the page itself, and so does a phone that has run out of memory for both once
-  (`memoryGuard`: the tab was closed without a goodbye). It carries what was
+  graphics card for the hangar too, and with it whoever has just pressed FIGHT. Who
+  has run out of memory for both once (`memoryGuard`: the tab was closed without a goodbye)
+  goes to the page itself for the rest of the visit. It carries what was
   asked for in the address (`?wish=`, with `bvr-` before it for BVR, and before that
   `night-`, `storm-` or `nightStorm-`), once its lights are out as well.
+- A headset stays on between the two, as leaving a page would end VR. The hangar gives its
+  running session to the frame once it is dark, and takes it back after the fight
+  (`headset/handover.ts`, `WornSession.give`). Both pages are of one origin, so they call each other.
+  While the hangar is worn the browser stops the frames of both windows, so the hangar's own
+  frames drive what the fight has to get ready. If the fight's page asks for no picture within 5
+  seconds, VR ends, the fight goes on flat, and the next one opens on its own page.
 - Between hangar and fight the pilot puts the helmet on (`HelmetBoot`). Its visor is
   dark, and it tests itself for as long as the rules count down, when the jets
   hang still. The page says `ready` to the server once it is seen and its land
@@ -1493,8 +1500,7 @@ Setup has one kind at a time (`SetupPart`), and a new setting goes to the part i
 beside each other are drawn at one size, among the `SIGNS` of `paintPicture.ts`.
 
 The same is on the cockpit's screen (`board/pages/account.ts`), under Account on the first page of the jet
-and of the dogfight's menu. In a headset the hangar has it itself (`deck/wornAccount.ts`), as the
-dogfight's own page would end VR. A phone that is short of memory goes to the dogfight's page for it (`?open=account`). Both read `useAccount` and do the same `deeds`, so what is said and done is written once.
+and of the dogfight's menu. While a headset is worn the hangar has it itself (`deck/wornAccount.ts`). A device that is short of memory goes to the dogfight's page for it (`?open=account`). Both read `useAccount` and do the same `deeds`, so what is said and done is written once.
 What is typed there is in `accountFields.ts`. Signing in or out opens the line to the server anew
 (`meetAgain`), which then says who the pilot is.
 

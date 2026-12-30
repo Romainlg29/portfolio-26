@@ -69,12 +69,13 @@ describe("the account, from the first page of the parked jet", () => {
     });
   });
 
-  it("is a page of its own on a headset, which opens at it", () => {
+  it("is asked of it on a headset too, which stays on the page", () => {
     vi.stubGlobal("navigator", { userAgent: "OculusBrowser/41", xr: {} });
     press(homePage, "account");
     vi.advanceTimersByTime(LIGHTS_OUT_SECONDS * 1000);
 
-    expect(assign).toHaveBeenCalledWith("/dogfight/?open=account");
+    expect(assign).not.toHaveBeenCalled();
+    expect(useDeck.getState().missed).toBe("tab-account");
   });
 
   it("stays in VR, with a code to type where one is signed in", () => {

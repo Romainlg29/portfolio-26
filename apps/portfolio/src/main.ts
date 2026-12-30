@@ -1,8 +1,10 @@
 import { listenForGrant } from "@/headset/granted";
+import { openHandover } from "@/headset/handover";
 import { showTextOf } from "@/shell/pageText";
 import { showView, viewOf } from "@/shell/view";
 
 listenForGrant();
+openHandover();
 
 document.addEventListener("click", (event) => {
   // "Read as text": it is laid out before the browser follows the link

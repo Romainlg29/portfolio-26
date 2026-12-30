@@ -2,6 +2,7 @@ import "@fontsource/b612/latin-400.css";
 import "@fontsource/b612-mono/latin-400.css";
 import { createRoot } from "react-dom/client";
 import { listenForGrant } from "@/headset/granted";
+import { openHandover } from "@/headset/handover";
 import { liftLoading, reportLoading, showShare } from "@/shell/loadingScreen";
 import { loadDogfight } from "./combat/loadDogfight";
 import { DogfightView } from "./DogfightView";
@@ -11,6 +12,7 @@ const SCRIPTS_SHARE = 0.25;
 const RULES_SHARE = 0.4;
 
 listenForGrant();
+openHandover();
 
 const root = createRoot(document.querySelector("#dogfight")!);
 

@@ -2,6 +2,7 @@ import { type RootStore, useStore } from "@react-three/fiber";
 import { useEffect } from "react";
 import { isHeadset } from "@/quality/isHeadset";
 import { takeGrant } from "./granted";
+import { handover } from "./handover";
 import { windowFrames } from "./windowFrames";
 import type { WornPlace } from "./WornSession";
 
@@ -41,6 +42,8 @@ export const useWornSession = (
 
         const worn = new WornSession(store, place);
 
+        worn.onFrame = handover.tellFrame;
+        worn.onLeave = handover.tellLeft;
         signal.addEventListener("abort", () => worn.dispose());
 
         const session = await takeGrant();
@@ -52,6 +55,7 @@ export const useWornSession = (
         }
         if (signal.aborted) return;
 
+        signal.addEventListener("abort", handover.offer(worn));
         tell({ enter: () => worn.enter(), isPreparing: false });
       } catch (error) {
         // The page goes on without it

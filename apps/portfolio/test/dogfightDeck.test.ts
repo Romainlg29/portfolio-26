@@ -13,6 +13,9 @@ import {
   resetDeck,
   useDeck,
 } from "../src/deck/useDeck";
+import { Handover, handover } from "../src/headset/handover";
+import { useHeadset } from "../src/headset/useHeadset";
+import type { WornSession } from "../src/headset/WornSession";
 import { useCockpit } from "../src/jet/cockpit/useCockpit";
 
 const LOBBY: FrameStatus = {
@@ -157,22 +160,6 @@ describe("a fight asked for on a phone", () => {
   });
 });
 
-describe("a fight asked for on a headset", () => {
-  it("goes to its own page once, and only in the dark", () => {
-    const goTo = vi.fn<(address: string) => void>();
-
-    openHangar();
-    vi.stubGlobal("navigator", { userAgent: "OculusBrowser/41", xr: {} });
-    vi.stubGlobal("location", { pathname: "/cockpit", assign: goTo });
-    pressBoard("ask-bvr-ace");
-    pressBoard("ask-ace");
-    expect(goTo).not.toHaveBeenCalled();
-
-    waitForDark();
-    expect(goTo.mock.calls).toEqual([["/dogfight/?wish=bvr-ace"]]);
-  });
-});
-
 describe("a key on the jet's screen in the hangar", () => {
   it("asks for its fight, and takes it back", () => {
     const heard = openHangar();
@@ -215,5 +202,127 @@ describe("a key on the jet's screen in the hangar", () => {
 
     pressBoard("tab-keys");
     expect(heard.at(-1)).toEqual({ type: "press", id: "tab-keys" });
+  });
+});
+
+/** A page that a headset can show, and whether it does. */
+const createWearer = (canDraw = true) => {
+  const page = new Handover();
+  const worn = {
+    session: null as XRSession | null,
+    get isOpen() {
+      return this.session !== null;
+    },
+    give() {
+      const { session } = this;
+
+      this.session = null;
+
+      return session;
+    },
+    enter(session: XRSession) {
+      this.session = session;
+
+      return Promise.resolve();
+    },
+    isDrawing() {
+      if (!canDraw) this.session = null;
+
+      return Promise.resolve(canDraw);
+    },
+  };
+
+  return { page, worn, offered: worn as unknown as WornSession };
+};
+
+/** The hangar as a headset shows it, with the fight ready in its frame. */
+const wearHangar = (canFrameDraw = true) => {
+  const heard = openHangar();
+  const hangar = createWearer();
+  const framed = createWearer(canFrameDraw);
+  const session = new EventTarget() as unknown as XRSession;
+
+  vi.stubGlobal("navigator", { userAgent: "OculusBrowser/41", xr: {} });
+  hangar.worn.session = session;
+  handover.offer(hangar.offered);
+  framed.page.offer(framed.offered);
+  handover.findFramed = () => framed.page;
+  useHeadset.setState({ isOpen: true });
+
+  return { heard, session, hangar: hangar.worn, framed: framed.worn };
+};
+
+const waitForHeadset = (): Promise<unknown> =>
+  vi.advanceTimersByTimeAsync(LIGHTS_OUT_SECONDS * 1000);
+
+describe("a fight asked for on a headset", () => {
+  afterEach(() => {
+    handover.findFramed = null;
+    useHeadset.setState({ isOpen: false });
+  });
+
+  it("has the same session go to the fight, and come back with its end", async () => {
+    const { heard, session, hangar, framed } = wearHangar();
+
+    pressBoard("ask-ace");
+    expect(heard.at(-1)).toMatchObject({ type: "ask" });
+    hearStatus(FIGHT);
+    expect(hangar.session).toBe(session);
+
+    await waitForHeadset();
+    expect(framed.session).toBe(session);
+    expect(hangar.session).toBeNull();
+    expect(useDeck.getState().view).toBe("flight");
+
+    hearStatus(LOBBY);
+    expect(hangar.session).toBe(session);
+    expect(framed.session).toBeNull();
+    expect(useDeck.getState().view).toBe("rest");
+  });
+
+  it("comes back at once if the fight is over while it is passed on", async () => {
+    const { session, hangar } = wearHangar();
+
+    hearStatus(FIGHT);
+    vi.advanceTimersByTime(LIGHTS_OUT_SECONDS * 1000);
+    hearStatus(LOBBY);
+    await waitForHeadset();
+
+    expect(hangar.session).toBe(session);
+    expect(useDeck.getState()).toMatchObject({
+      view: "rest",
+      isLeaving: false,
+    });
+  });
+
+  it("comes back if the fight's page is gone and opens anew", async () => {
+    const { session, hangar, framed } = wearHangar();
+
+    hearStatus(FIGHT);
+    await waitForHeadset();
+    framed.session = null;
+    hearHello(() => {});
+
+    expect(hangar.session).toBe(session);
+  });
+
+  // The last one: a visit remembers it
+  it("goes to its own page once a headset went dark on the way", async () => {
+    const goTo = vi.fn<(address: string) => void>();
+
+    wearHangar(false);
+    hearStatus(FIGHT);
+    await waitForHeadset();
+    expect(useDeck.getState().view).toBe("flight");
+
+    hearStatus(LOBBY);
+    useHeadset.setState({ isOpen: false });
+    vi.stubGlobal("location", { pathname: "/cockpit", assign: goTo });
+    pressBoard("ask-bvr-ace");
+    pressBoard("ask-ace");
+    expect(goTo).not.toHaveBeenCalled();
+
+    waitForDark();
+    expect(goTo.mock.calls).toEqual([["/dogfight/?wish=bvr-ace"]]);
   });
 });

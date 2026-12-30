@@ -1,6 +1,7 @@
 import { type FC, useEffect, useRef } from "react";
 import { followLoadout } from "@/jet/hardpoints/useLoadout";
 import { followSetup } from "@/jet/cockpit/screenSetup";
+import { handover } from "@/headset/handover";
 import { followSound } from "@/sound/useSound";
 import "./deck.css";
 import { noteBothKept } from "./memoryGuard";
@@ -27,6 +28,13 @@ const Frame: FC = () => {
   const isShown = view === "flight";
 
   useEffect(noteBothKept, []);
+  useEffect(() => {
+    handover.findFramed = () => frame.current?.contentWindow?.handover;
+
+    return () => {
+      handover.findFramed = null;
+    };
+  }, []);
   useEffect(() => {
     const listening = new AbortController();
 
@@ -73,7 +81,7 @@ const Frame: FC = () => {
       className="deck"
       title="Dogfight"
       src={SOURCE}
-      allow="fullscreen; gamepad; web-share"
+      allow="fullscreen; gamepad; web-share; xr-spatial-tracking"
       data-view={view}
       inert={!isShown}
     />

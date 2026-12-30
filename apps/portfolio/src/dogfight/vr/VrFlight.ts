@@ -7,6 +7,7 @@ import { compilePasses } from "@/scene/rehearse";
 import type { Dogfight } from "../combat/Dogfight";
 import { isFlying, useDogfight } from "../combat/useDogfight";
 import type { HeadUpDisplay } from "../hud/HeadUpDisplay";
+import { isAtRest } from "../embed/useEmbed";
 import { compileHelmet } from "../scene/compileHelmet";
 import { VrCockpit } from "./VrCockpit";
 import { takeTurns } from "./turns";
@@ -66,7 +67,9 @@ const drawSeldom = ({ setFrameloop, invalidate }: Stage): (() => void) => {
     clearInterval(timer);
     stops.forEach((stop) => stop());
     // Once the headset is on, its own frames draw
-    if (!useVr.getState().isOpen) setFrameloop("always");
+    if (!useVr.getState().isOpen) {
+      setFrameloop(isAtRest() ? "never" : "always");
+    }
   };
   const stops = [
     useDogfight.subscribe(({ stage }) => {
@@ -91,6 +94,8 @@ export class VrFlight implements WornPlace {
   protected readonly _dogfight: Dogfight;
   protected readonly _display: HeadUpDisplay;
   protected _cockpit: VrCockpit | null = null;
+  /** Until this place is shown no more: the headset may go on without it */
+  protected _shown: AbortController | null = null;
 
   constructor(dogfight: Dogfight, display: HeadUpDisplay) {
     this._dogfight = dogfight;
@@ -142,7 +147,10 @@ export class VrFlight implements WornPlace {
 
   begin(session: XRSession): void {
     this._dogfight.boot.wake();
-    session.addEventListener("visibilitychange", pauseUnseen);
+    this._shown = new AbortController();
+    session.addEventListener("visibilitychange", pauseUnseen, {
+      signal: this._shown.signal,
+    });
     useVr.setState({ isShown: true });
   }
 
@@ -159,8 +167,10 @@ export class VrFlight implements WornPlace {
       this._cockpit.dispose();
     }
     this._cockpit = null;
+    this._shown?.abort();
+    this._shown = null;
     if (isFlying()) useDogfight.setState({ isPaused: true });
     useVr.setState({ isOpen: false, isShown: false });
-    setFrameloop("always");
+    setFrameloop(isAtRest() ? "never" : "always");
   }
 }

@@ -11,8 +11,23 @@ import { useDogfight } from "../combat/useDogfight";
 import { useFlightReplay } from "../replay/useFlightReplay";
 import { hearOnBoard } from "../board/hearOnBoard";
 import { pressKey } from "../board/pressKey";
+import { useVr } from "../vr/useVr";
 import { askWhenAble, giveUpHeld, giveUpSearch } from "./askWhenAble";
 import { useEmbed } from "./useEmbed";
+
+/**
+ * Whether the picture is made. If the hangar is seen in a headset, it is once it can be
+ * seen in that: the shaders for two eyes come after those for the page.
+ */
+const canBeSeen = (): boolean => {
+  const { enter, hasFailed } = useVr.getState();
+  const canBeWorn = enter !== null || hasFailed;
+
+  return (
+    useEmbed.getState().isReady &&
+    (canBeWorn || window.parent.handover?.isWorn !== true)
+  );
+};
 
 const readStatus = (): FrameStatus => {
   const state = useDogfight.getState();
@@ -27,7 +42,7 @@ const readStatus = (): FrameStatus => {
     (stage === "fight" && !isReady && state.mode === "training");
 
   return {
-    isReady,
+    isReady: canBeSeen(),
     // A flight that is shown again is to be seen as a fight is
     stage: useFlightReplay.getState().flight === null ? stage : "fight",
     isOnline,
@@ -63,6 +78,7 @@ const reportStatus = (signal: AbortSignal): void => {
     useDogfight.subscribe(ask),
     useEmbed.subscribe(ask),
     useFlightReplay.subscribe(ask),
+    useVr.subscribe(ask),
   ];
 
   signal.addEventListener("abort", () => {

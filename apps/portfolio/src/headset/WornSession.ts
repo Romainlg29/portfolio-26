@@ -33,6 +33,12 @@ const within = async (
   work.catch((error: unknown) => console.warn("VR lacks something.", error));
 };
 
+/**
+ * The part of three 0.187 that gives the page back. It is only called for a session
+ * that ends, and not for one that goes on elsewhere.
+ */
+type Internals = { _onSessionEnd: () => void };
+
 /** What is drawn, and by what. */
 export type Stage = Pick<
   ReturnType<RootStore["getState"]>,
@@ -72,6 +78,11 @@ export type WornPlace = {
  * says when a frame is drawn, and not the window.
  */
 export class WornSession {
+  /** Also told of each frame that is drawn. @hot */
+  onFrame: ((time: number) => void) | null = null;
+  /** Also told once nothing more is drawn for the headset */
+  onLeave: (() => void) | null = null;
+
   protected readonly _store: RootStore;
   protected readonly _place: WornPlace;
   protected _isOpen = false;
@@ -85,6 +96,11 @@ export class WornSession {
   constructor(store: RootStore, place: WornPlace) {
     this._store = store;
     this._place = place;
+  }
+
+  /** From the press until the headset is given back, or to another page. */
+  get isOpen(): boolean {
+    return this._isOpen;
   }
 
   /** To be waited for before `enter` is offered. The place opens without it too. */
@@ -123,6 +139,48 @@ export class WornSession {
       console.warn("VR did not start.", error);
       this._giveUp();
     }
+  }
+
+  /**
+   * Stops drawing for the headset and leaves it on, for another page to go on in it.
+   * @returns Its session, or null where it shows nothing of this page yet
+   */
+  give(): XRSession | null {
+    const { _session: session } = this;
+
+    if (!session || !this._hasBegun) return null;
+
+    const { xr } = this._stage().renderer as unknown as { xr: Internals };
+
+    session.removeEventListener("end", this._leave);
+    this._leave();
+    xr._onSessionEnd();
+
+    return session;
+  }
+
+  /**
+   * Whether the headset asks for pictures. It is taken off if it asks for none though
+   * somebody looks: they would be in the dark for good.
+   */
+  async isDrawing(): Promise<boolean> {
+    const { _session: session } = this;
+    // By the clock: a headset may slow the timers to one a second
+    const until = performance.now() + LONGEST_DARK_MILLISECONDS;
+
+    while (performance.now() < until) {
+      if (this._frames > 0 || this._session !== session) break;
+
+      await new Promise((resolve) => {
+        setTimeout(resolve, 100);
+      });
+    }
+    if (this._session === null || this._session !== session) return false;
+    if (this._frames > 0 || session.visibilityState === "hidden") return true;
+
+    await session.end();
+
+    return false;
   }
 
   dispose(): void {
@@ -177,6 +235,7 @@ export class WornSession {
 
     this._frames += 1;
     windowFrames.run(time);
+    this.onFrame?.(time);
     this._savings?.track(time);
     this._place.track(frame, time, this._stage());
     advance(time, true, this._store.getState());
@@ -195,6 +254,7 @@ export class WornSession {
     void renderer.setAnimationLoop(null);
     this._place.end(stage);
     this._isOpen = false;
+    this.onLeave?.();
     this._tell();
     this._savings = null;
   };
