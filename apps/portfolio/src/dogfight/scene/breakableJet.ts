@@ -12,6 +12,7 @@ import { type JetModel, loadFlyingJet, loadJet } from "@/jet/jetModels";
 import type { JetLevel } from "@/quality";
 import { meshesOf } from "@/scene/meshesOf";
 import { once } from "@/scene/once";
+import { finish, inSlices, type Steps } from "@/scene/steps";
 import {
   isPieceGone,
   LOOSE_PIECES,
@@ -325,8 +326,8 @@ const tagPanels = (root: Object3D): void => {
   }
 };
 
-/** Has all that can come off a model be parts of their own, which look as before. */
-export const breakWings = (root: Object3D): void => {
+/** Does what `breakWings` does, a part a step. */
+const breakingWings = function* (root: Object3D): Steps<void> {
   root.updateWorldMatrix(true, true);
 
   const tear: Tear = {
@@ -346,7 +347,9 @@ export const breakWings = (root: Object3D): void => {
       const broken = breakMesh(tear, mesh, wing, cutOf(wing));
 
       broken?.updateWorldMatrix(false, false);
+      yield;
       if (broken) breakIntoBits(tear, broken, wing);
+      yield;
     }
   }
   tagPanels(root);
@@ -354,11 +357,14 @@ export const breakWings = (root: Object3D): void => {
   root.updateWorldMatrix(false, true);
 };
 
+/** Has all that can come off a model be parts of their own, which look as before. */
+export const breakWings = (root: Object3D): void => finish(breakingWings(root));
+
 const levels = ([0, 1, 2, 3, 4] as const).map((level) =>
   once(async (): Promise<JetModel> => {
     const model = await loadJet(level);
 
-    breakWings(model.scene);
+    await inSlices(breakingWings(model.scene));
 
     return model;
   }),
@@ -372,7 +378,7 @@ const outsides = ([0, 1, 2, 3, 4] as const).map((level) =>
   once(async (): Promise<JetModel> => {
     const model = await loadFlyingJet(level);
 
-    breakWings(model.scene);
+    await inSlices(breakingWings(model.scene));
 
     return model;
   }),
