@@ -9,7 +9,7 @@
 //! After the first of the other layers comes the memory, a GRU: numbers that it keeps from
 //! one choice to the next, so that it knows of what it sees no more. The second layer
 //! reads them beside what the first one made.
-use super::neural::{CONTACTS, FEATURES, HEADS, LOGITS, OWN, PLAIN_OWN};
+use super::neural::{CONTACTS, FEATURES, HEADS, LOGITS, MORE_OF_COMING, OWN, PLAIN_OWN};
 use libm::{expf, tanhf};
 use std::fmt;
 
@@ -17,11 +17,13 @@ use std::fmt;
 const MARK: &[u8; 4] = b"PLT1";
 /// Which observations go in and which choices come out. It goes up whenever either means
 /// something else, and a model of another one is not flown.
-pub const INTERFACE: u32 = 5;
+pub const INTERFACE: u32 = 6;
 /// Those before it, whose models are still flown, as they did: the first was told nothing
 /// of the ground round about, and neither had as many ways to choose from.
 const BLIND_INTERFACE: u32 = 3;
 const PLAIN_INTERFACE: u32 = 4;
+/// Told all but the last about a missile that comes, and otherwise as today's.
+const QUIET_INTERFACE: u32 = 5;
 /// The heads of those, and which of today's ways each of theirs is.
 const OLD_HEADS: [&[usize]; 8] = [
     &[0, 1, 2, 4, 5, 7, 9, 10, 12, 13, 14],
@@ -101,6 +103,11 @@ impl Layer {
         let place = at * self.outputs;
         self.weights.splice(place..place, std::iter::repeat_n(0.0, count * self.outputs));
         self.inputs += count;
+    }
+
+    /// Takes no account of these inputs any more, until it learns to.
+    fn hush(&mut self, inputs: std::ops::Range<usize>) {
+        self.weights[inputs.start * self.outputs..inputs.end * self.outputs].fill(0.0);
     }
 
     /// Gives each head the ways that it has today. `kept` says where those that it has go,
@@ -271,7 +278,7 @@ impl Network {
 
         let interface = read_word(&mut rest)?;
         let (own, is_old) = match u32::try_from(interface) {
-            Ok(INTERFACE) => (OWN, false),
+            Ok(INTERFACE | QUIET_INTERFACE) => (OWN, false),
             Ok(PLAIN_INTERFACE) => (OWN, true),
             Ok(BLIND_INTERFACE) => (PLAIN_OWN, true),
             _ => return Err(ModelError::OtherInterface),
@@ -330,6 +337,11 @@ impl Network {
 
         if let Some(first) = layers.first_mut() {
             first.widen(own, OWN - own);
+
+            // It was taught nothing of these, so whatever it holds there is chance
+            if u32::try_from(interface) != Ok(INTERFACE) {
+                first.hush(PLAIN_OWN - MORE_OF_COMING..PLAIN_OWN);
+            }
         }
 
         if is_old && let Some(last) = layers.last_mut() {
@@ -405,6 +417,28 @@ fn read_numbers(rest: &mut &[u8], count: usize) -> Result<Vec<f32>, ModelError> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn takes_no_account_of_what_an_older_model_was_not_told() {
+        let layer = |inputs: usize, outputs: usize| Layer {
+            inputs,
+            outputs,
+            weights: vec![0.01; inputs * outputs],
+            biases: vec![0.0; outputs],
+        };
+        let old = Network {
+            encoder: vec![layer(FEATURES, 4)],
+            layers: vec![layer(OWN + 4, 8), layer(8, LOGITS)],
+            memory: None,
+            rules: "abc".into(),
+        };
+        let read = Network::read(&old.bytes_as(QUIET_INTERFACE, OWN, &HEADS)).unwrap();
+        let mut told = vec![0.25; OWN + CONTACTS * FEATURES];
+        let seen = read.forward(&told, &mut Vec::new());
+        told[PLAIN_OWN - MORE_OF_COMING..PLAIN_OWN].fill(3.0);
+
+        assert_eq!(read.forward(&told, &mut Vec::new()), seen);
+    }
 
     #[test]
     fn flies_an_older_model_as_it_did() {

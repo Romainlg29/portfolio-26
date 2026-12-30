@@ -31,6 +31,9 @@ use std::sync::Arc;
 pub const OWN: usize = PLAIN_OWN + LOOKS.len() * LOOK_METERS.len();
 /// Of those, the ones before the look at the ground round about.
 pub(super) const PLAIN_OWN: usize = 128;
+/// The last of the plain ones, which tell more of a missile that comes. Models of before
+/// were told nothing there.
+pub(super) const MORE_OF_COMING: usize = 3;
 /// Which ways it looks at the ground, in radians to the left of its heading, and how far.
 const LOOKS: [f32; 8] = [0.0, 0.44, -0.44, 1.05, -1.05, 1.92, -1.92, PI];
 const LOOK_METERS: [f32; 3] = [1_500.0, 4_000.0, 10_000.0];
@@ -295,7 +298,13 @@ pub(super) fn is_beyond_sight(view: &View, battle: Battle, near_meters: f32) -> 
     battle == Battle::Bvr && meters.is_none_or(|meters| meters >= near_meters)
 }
 
-/// The nearest missile that comes, or whence one does.
+/// Whether the warning says that this one can reach the own jet, and so is not after another.
+fn is_after_own(view: &View, missile: &SeenMissile) -> bool {
+    view.sensors.missile_warnings.iter().any(|warning| warning.id == missile.id)
+}
+
+/// The missile that comes, or whence one does: the nearest of those that are after the own
+/// jet, and else the nearest of all.
 fn coming(view: &View) -> Option<&SeenMissile> {
     let own = view.you.motion.position;
 
@@ -304,7 +313,11 @@ fn coming(view: &View) -> Option<&SeenMissile> {
         .filter(|missile| !missile.is_yours && !missile.is_friend)
         // One that has gone by is no more to be feared
         .filter(|missile| (missile.velocity - view.you.motion.velocity).dot(own - missile.position) > 0.0)
-        .min_by(|a, b| a.position.distance_squared(own).total_cmp(&b.position.distance_squared(own)))
+        .min_by(|a, b| {
+            let distance = |missile: &SeenMissile| missile.position.distance_squared(own);
+
+            (!is_after_own(view, a)).cmp(&!is_after_own(view, b)).then(distance(a).total_cmp(&distance(b)))
+        })
 }
 
 fn threat(view: &View) -> Option<Vec3> {
@@ -748,6 +761,22 @@ impl Bot {
         let friends = view.others.iter().filter(|other| other.is_friend).count();
         told.one(friends as f32 / 4.0);
         told.one(view.sensors.tracks.len() as f32 / 4.0);
+
+        // More of the one that comes: whether it is after itself, how soon it would be
+        // there, and how fast the line to it turns, which is what shakes it off
+        match coming(view) {
+            Some(missile) => {
+                let away = missile.position - own.position;
+                let meters = away.length();
+                let direction = away.normalize_or_zero();
+                let relative = missile.velocity - own.velocity;
+                let seconds = meters / (-relative.dot(direction)).max(50.0);
+                told.flag(is_after_own(view, missile));
+                told.one(1.0 / (1.0 + seconds / 4.0));
+                told.one(relative.cross(direction).length() / meters.max(100.0) * 5.0);
+            }
+            None => told.all([0.0; MORE_OF_COMING]),
+        }
 
         debug_assert!(told.at <= PLAIN_OWN, "{}", told.at);
         told.at = PLAIN_OWN;
