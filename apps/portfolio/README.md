@@ -943,6 +943,9 @@ README has the protocol.
   of the arena. All tiles share one shader (`GroundMaterial`), which reads the
   picture of the one being drawn. The light and the shadows are the page's own, and
   are worked out as it loads (`shade.ts`), by a worker: it takes half a second.
+- Unpacked, a picture takes as much memory as it does on the graphics card. `letGo.ts`
+  closes each once the card has it: with all that is sharpest, 580 MB of 720 MB. A
+  texture cloned later, or one sent again, would find nothing: give it a picture first.
 - `PictureScale` draws coarser while frames are late, down to 0.6 of the finest,
   and tries a finer picture later: also one finer than the first, so a quick phone's
   gets as sharp as a computer's. Where a coarser one makes nothing faster it stays
