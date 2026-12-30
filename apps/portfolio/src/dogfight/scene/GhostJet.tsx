@@ -8,7 +8,7 @@ import { MeshBasicNodeMaterial } from "three/webgpu";
 import { SHUT, showParts } from "@/jet/visibleParts";
 import { meshesOf } from "@/scene/meshesOf";
 import type { Dogfight } from "../combat/Dogfight";
-import { WHOLE } from "../combat/parts";
+import { NO_DAMAGE, WHOLE } from "../combat/parts";
 import { hasGoals, useDogfight } from "../combat/useDogfight";
 import type { Theatre } from "../replay/Theatre";
 import { loadOutsideJet, WingParts } from "./breakableJet";
@@ -49,7 +49,7 @@ class GhostModel extends Group {
       .add(FACE)
       .mul(this._strength);
     showParts(model, SHUT);
-    new WingParts(model).show(WHOLE);
+    new WingParts(model).show({ airframe: WHOLE, damage: NO_DAMAGE });
     for (const mesh of meshesOf(model)) mesh.material = this._material;
     this.add(model);
     this.visible = false;

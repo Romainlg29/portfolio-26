@@ -11,11 +11,12 @@ import { type Object3D, Quaternion, Vector3, Vector4 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { ENGINES } from "@/dogfight/combat/parts";
+import { type Airframe, ENGINES, NO_DAMAGE } from "@/dogfight/combat/parts";
 import { ShownJet } from "@/dogfight/combat/ShownFight";
 import { createFlight, writeFlight } from "@/dogfight/scene/airspeed";
-import { loadOutsideJet } from "@/dogfight/scene/breakableJet";
+import { loadOutsideJet, WingParts } from "@/dogfight/scene/breakableJet";
 import { NOZZLES } from "@/dogfight/scene/nozzles";
+import { SHUT, showParts } from "@/jet/visibleParts";
 import { planesPlugin } from "@/loading/planesPlugin";
 import { meshesOf } from "@/scene/meshesOf";
 
@@ -288,4 +289,56 @@ describe("the nozzles", () => {
     expect(jet.exhaust("L").x).toBeGreaterThan(0.1);
     expect(jet.exhaust("R").x).toBeGreaterThan(0.1);
   });
+});
+
+/** How far out there is anything to see of it, and which mesh that is. */
+const outermost = (jet: Object3D): { meters: number; name: string } => {
+  const corner = new Vector3();
+  let [meters, name] = [0, ""];
+
+  jet.updateWorldMatrix(true, true);
+  for (const mesh of meshesOf(jet)) {
+    const { index, attributes } = mesh.geometry;
+
+    if (!mesh.visible || !index) continue;
+    for (const at of index.array) {
+      corner.fromBufferAttribute(attributes.position!, at);
+      mesh.localToWorld(corner);
+      if (Math.abs(corner.x) <= meters) continue;
+
+      meters = Math.abs(corner.x);
+      name = `${mesh.parent?.name} ${mesh.name}`;
+    }
+  }
+
+  return { meters, name };
+};
+
+describe.each([0, 1, 2, 3, 4] as const)("the wings of level %i", (level) => {
+  it("end where they broke, with nothing left in the air", async () => {
+    const jet = clone((await loadOutsideJet(level)).scene);
+    const parts = new WingParts(jet);
+
+    // The strips that glow at night are not lit
+    showParts(jet, SHUT);
+
+    const endsAt = (wings: number): ReturnType<typeof outermost> => {
+      const airframe: Airframe = [wings, wings, 1, 1, 1];
+
+      parts.show({ airframe, damage: NO_DAMAGE });
+
+      return outermost(jet);
+    };
+
+    expect(endsAt(1).meters).toBeGreaterThan(6.5);
+    for (const [wings, meters] of [
+      [0.5, 5.4],
+      [0.2, 5.4],
+      [0, 3.55],
+    ] as const) {
+      const { meters: found, name } = endsAt(wings);
+
+      expect(found, name).toBeLessThan(meters);
+    }
+  }, 60_000);
 });

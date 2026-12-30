@@ -7,7 +7,9 @@ import type { Who } from "../combat/seats";
 import type { Wreckage } from "../combat/Wreckage";
 import type { JetLevel } from "@/quality";
 import type { Theatre } from "../replay/Theatre";
-import { copyStumps, copyWing, loadOutsideJet } from "./breakableJet";
+import { LOOSE_PIECES } from "../combat/pieces";
+import { copyPiece, copyStumps, loadOutsideJet } from "./breakableJet";
+import { isDrawnWithout, type TaggedPart, tagOf } from "./partTags";
 import { coatOf } from "@/jet/Coat";
 import { copyHull } from "./breakHull";
 import { AT_ONCE } from "./frames";
@@ -15,7 +17,11 @@ import { AT_ONCE } from "./frames";
 /** One piece, drawn wherever it falls. */
 class LoosePart extends Group {
   readonly who: Who;
+  /** In the jet's own frame, as its coat needs it */
+  readonly held = new Group();
   protected readonly _falling: Falling;
+  /** What it may lack too, as the jet did when it left it */
+  protected readonly _bits: readonly TaggedPart[];
 
   /** @param parts In the jet's own frame */
   constructor(who: Who, falling: Falling, parts: readonly Mesh[]) {
@@ -23,12 +29,17 @@ class LoosePart extends Group {
     this.who = who;
     this._falling = falling;
 
-    const held = new Group();
-
-    held.position.copy(middleOf(falling.name)).negate();
     // The same piece of the other jet is drawn by the same
-    held.add(...parts.map((part) => part.clone()));
-    this.add(held);
+    const own = parts.map((part) => part.clone());
+
+    this._bits = own.flatMap((part) => {
+      const comesOff = tagOf(part);
+
+      return comesOff ? [{ part, comesOff }] : [];
+    });
+    this.held.position.copy(middleOf(falling.name)).negate();
+    if (own.length > 0) this.held.add(...own);
+    this.add(this.held);
     this.visible = false;
   }
 
@@ -44,6 +55,9 @@ class LoosePart extends Group {
 
     this.position.subVectors(position, eye);
     this.quaternion.copy(attitude);
+    for (const { part, comesOff } of this._bits) {
+      part.visible = isDrawnWithout(comesOff, this._falling.lacks);
+    }
   }
 }
 
@@ -55,17 +69,17 @@ class Parts extends Group {
     super();
 
     const { body, nose } = copyHull(jet);
-    const looks: Readonly<Record<PieceName, readonly Mesh[]>> = {
-      body: [...body, ...copyStumps(jet)],
-      nose,
-      leftWing: copyWing(jet, "leftWing"),
-      rightWing: copyWing(jet, "rightWing"),
-    };
+    const looks = new Map<PieceName, readonly Mesh[]>([
+      ["body", [...body, ...copyStumps(jet)]],
+      ["nose", nose],
+      ...LOOSE_PIECES.map((name) => [name, copyPiece(jet, name)] as const),
+    ]);
 
     this._parts = pieces
       .filter(({ who }) => whose.includes(who))
       .map(
-        ({ who, falling }) => new LoosePart(who, falling, looks[falling.name]),
+        ({ who, falling }) =>
+          new LoosePart(who, falling, looks.get(falling.name)!),
       );
     this.add(...this._parts);
   }
@@ -74,7 +88,12 @@ class Parts extends Group {
   follow(theatre: Theatre): void {
     for (const part of this._parts) {
       part.follow(theatre.shown.own.position);
-      if (part.visible) coatOf(part).paint(theatre.paintOf(part.who));
+      if (!part.visible) continue;
+
+      const coat = coatOf(part.held);
+
+      coat.paint(theatre.paintOf(part.who));
+      coat.scar(theatre.scars.of(part.who));
     }
   }
 }

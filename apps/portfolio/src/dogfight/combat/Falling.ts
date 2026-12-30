@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from "three";
+import type { LoosePieceName } from "./pieces";
 import type { ShownJet } from "./ShownFight";
 import { type GroundHeight, hasHitGround } from "./wreckOf";
 
@@ -12,6 +13,8 @@ const BOUNCES_UP_METERS_PER_SECOND = 26;
 
 const FORWARD = new Vector3(0, 0, -1);
 const UP = new Vector3(0, 1, 0);
+
+const NOTHING: ReadonlySet<LoosePieceName> = new Set();
 
 const thrown = new Vector3();
 const turn = new Quaternion();
@@ -42,6 +45,25 @@ const wing = (side: number): Kind => ({
   burnsSeconds: 4,
 });
 
+/** A small and flat piece, which flutters: the air has it at once. */
+const panel = (
+  middle: readonly [number, number, number],
+  radiansPerSecond: number,
+  fallsMetersPerSecond: number,
+): Kind => {
+  const side = Math.sign(middle[0]);
+
+  return {
+    middle: new Vector3(...middle),
+    axis: new Vector3(1, 0.35 * side, 0.6 * side).normalize(),
+    radiansPerSecond,
+    fallsMetersPerSecond,
+    thrownMetersPerSecond: new Vector3(3 * side, 6, 0),
+    fire: 0,
+    burnsSeconds: 1,
+  };
+};
+
 const kinds = {
   /** The engines and the tanks: what burns, all the way down */
   body: {
@@ -64,7 +86,26 @@ const kinds = {
   },
   leftWing: wing(-1),
   rightWing: wing(1),
-} as const satisfies Record<string, Kind>;
+  leftTip: panel([-5.7, -0.15, 4.9], 7.5, 38),
+  rightTip: panel([5.7, -0.15, 4.9], 7.5, 38),
+  leftEdge: panel([-4.1, -0.1, 1.9], 9, 34),
+  rightEdge: panel([4.1, -0.1, 1.9], 9, 34),
+  leftElevon: panel([-4.5, -0.1, 5.5], 11, 28),
+  rightElevon: panel([4.5, -0.1, 5.5], 11, 28),
+  leftInnerElevon: panel([-2.8, -0.05, 6.4], 10, 30),
+  rightInnerElevon: panel([2.8, -0.05, 6.4], 10, 30),
+  leftRudder: panel([-5.9, -0.15, 5.6], 13, 26),
+  rightRudder: panel([5.9, -0.15, 5.6], 13, 26),
+  radome: {
+    middle: new Vector3(0, -0.05, -8.1),
+    axis: new Vector3(1, 0.4, 0.1).normalize(),
+    radiansPerSecond: 8,
+    fallsMetersPerSecond: 50,
+    thrownMetersPerSecond: new Vector3(1.5, 9, -4),
+    fire: 0,
+    burnsSeconds: 1,
+  },
+} as const satisfies Record<LoosePieceName | "body" | "nose", Kind>;
 
 export type PieceName = keyof typeof kinds;
 
@@ -84,6 +125,8 @@ export class Falling {
   isThere = false;
   /** Whether it lies on the ground */
   isLying = false;
+  /** What the jet had lost already as this left it, which it lacks too */
+  lacks: ReadonlySet<LoosePieceName> = NOTHING;
 
   protected readonly _kind: Kind;
   protected _isAlight = false;

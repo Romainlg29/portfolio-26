@@ -86,23 +86,41 @@ class Points {
   }
 }
 
+/** With only the points that it needs, so that its bounds are its own. */
 const createHalf = (
   attributes: Record<string, BufferAttribute>,
   corners: readonly number[],
 ): BufferGeometry => {
   const half = new BufferGeometry();
+  const places = new Map<number, number>();
+  const packed = corners.map((corner) => {
+    const place = places.get(corner) ?? places.size;
 
-  half.setIndex(new BufferAttribute(new Uint32Array(corners), 1));
-  for (const [name, attribute] of Object.entries(attributes)) {
-    half.setAttribute(name, attribute);
+    places.set(corner, place);
+
+    return place;
+  });
+
+  half.setIndex(new BufferAttribute(new Uint32Array(packed), 1));
+  for (const [name, { array, itemSize, normalized }] of Object.entries(
+    attributes,
+  )) {
+    const Numbers = array.constructor as new (length: number) => typeof array;
+    const kept = new Numbers(places.size * itemSize);
+
+    for (const [from, to] of places) {
+      for (let item = 0; item < itemSize; item += 1) {
+        kept[to * itemSize + item] = array[from * itemSize + item]!;
+      }
+    }
+    half.setAttribute(name, new BufferAttribute(kept, itemSize, normalized));
   }
 
   return half;
 };
 
 /**
- * Cuts a geometry in two, each with the triangles that it needs and both with
- * the same points. Null when the cut leaves it whole.
+ * Cuts a geometry in two, each with the triangles and the points that it needs. Null when the cut leaves it whole.
  * @param placed Where it stands in the frame that the cut is in
  */
 export const breakGeometry = (

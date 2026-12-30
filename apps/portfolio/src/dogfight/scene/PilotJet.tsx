@@ -109,7 +109,7 @@ export const PilotJet: FC<{
       }),
     [combat],
   );
-  const readAirframe = useCallback(() => combat.shown.own.airframe, [combat]);
+  const readSuffered = useCallback(() => combat.shown.own, [combat]);
   const reach = useCallback((aim: CockpitAim) => hand.reachInto(aim), [hand]);
 
   useFrame(() => {
@@ -124,6 +124,7 @@ export const PilotJet: FC<{
 
     group.current.visible = !theatre.isOutside;
     coatOf(model.scene).paint(wornPaint());
+    coatOf(model.scene).scar(theatre.scars.of("own"));
     group.current.quaternion.copy(combat.own.attitude);
   }, AT_ONCE);
   useCockpitSystems(combat);
@@ -141,7 +142,7 @@ export const PilotJet: FC<{
         <SeatView />
         <FormationLights />
         <SeatLamps />
-        <ShownWings readAirframe={readAirframe} />
+        <ShownWings readSuffered={readSuffered} />
         <FlyingCockpit onReach={reach} />
         <BoardReading head={combat.head} corners={corners[0]} />
       </Airframe>

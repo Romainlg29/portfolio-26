@@ -1,4 +1,4 @@
-import { type Object3D, Vector3 } from "three";
+import { Matrix4, type Object3D, type Texture, Vector3 } from "three";
 import type { Paint } from "@/deck/useLook";
 import { meshesOf } from "@/scene/meshesOf";
 import { JetMaterial } from "./JetMaterial";
@@ -36,14 +36,26 @@ const SHADES: Readonly<Record<Paint, Shades>> = {
 class Coat {
   protected readonly _dark = new Vector3(1, 1, 1);
   protected readonly _light = new Vector3(1, 1, 1);
-  protected readonly _materials = new Map<JetMaterial, JetMaterial>();
+  /** By the one that a mesh shared, and by how the mesh stands in the jet */
+  protected readonly _materials = new Map<string, JetMaterial>();
+  protected _scars: Texture | null = null;
   protected _paint: Paint = "grey";
 
   /** Gives a model a paint of its own, which it no longer shares with its copies. */
   constructor(root: Object3D) {
+    root.updateWorldMatrix(true, true);
+
+    const toRoot = root.matrixWorld.clone().invert();
+
     for (const mesh of meshesOf(root)) {
-      if (!(mesh.material instanceof JetMaterial)) continue;
-      if (mesh.material.isPainted) mesh.material = this._ownOf(mesh.material);
+      const { material, matrixWorld } = mesh;
+
+      if (!(material instanceof JetMaterial) || !material.isPainted) continue;
+
+      mesh.material = this._ownOf(
+        material,
+        new Matrix4().multiplyMatrices(toRoot, matrixWorld),
+      );
     }
   }
 
@@ -58,14 +70,30 @@ class Coat {
     this._light.fromArray(shades[1]);
   }
 
-  protected _ownOf(shared: JetMaterial): JetMaterial {
-    const known = this._materials.get(shared);
+  /**
+   * Shows what struck it.
+   * @param scars Seen from above. Null: nothing did
+   * @hot
+   */
+  scar(scars: Texture | null): void {
+    if (scars === this._scars) return;
+
+    this._scars = scars;
+    for (const material of this._materials.values()) material.scar(scars);
+  }
+
+  protected _ownOf(shared: JetMaterial, stands: Matrix4): JetMaterial {
+    const key = [
+      shared.uuid,
+      ...stands.elements.map((value) => value.toFixed(3)),
+    ].join(" ");
+    const known = this._materials.get(key);
 
     if (known) return known;
 
-    const own = shared.coated(this._dark, this._light);
+    const own = shared.coated(this._dark, this._light, stands);
 
-    this._materials.set(shared, own);
+    this._materials.set(key, own);
 
     return own;
   }
