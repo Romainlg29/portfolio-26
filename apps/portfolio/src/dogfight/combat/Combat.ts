@@ -1,6 +1,5 @@
 import { Vector3 } from "three";
-import { readAirfields } from "../airfields/airfields";
-import { Approach } from "../airfields/Approach";
+import { type Approach, createApproach } from "../airfields/Approach";
 import { type Ahead, Follower } from "../flight/Follower";
 import { Autopilot } from "../flight/Autopilot";
 import { OwnJet, STEP_SECONDS } from "../flight/OwnJet";
@@ -132,9 +131,7 @@ export class Combat {
     this.own = new OwnJet(rules);
     this.input = input;
     this.launchReach = new LaunchReach(rules);
-    this.approach = new Approach(readAirfields(rules), (x, z) =>
-      rules.groundHeight(x, z),
-    );
+    this.approach = createApproach(rules);
     this._message = { type: "controls", number: 0, ...input.controls };
   }
 

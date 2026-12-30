@@ -1,12 +1,19 @@
 import type { Command } from "../input/bindings";
 
 /** What the commands are for, each kind a page of its own. */
-export const sections = ["flying", "fighting", "view", "utility"] as const;
+export const sections = [
+  "flying",
+  "jet",
+  "fighting",
+  "view",
+  "utility",
+] as const;
 
 export type Section = (typeof sections)[number];
 
 export const SECTION_NAMES: Readonly<Record<Section, string>> = {
   flying: "Flying",
+  jet: "Jet",
   fighting: "Fighting",
   view: "View",
   utility: "Utility",
@@ -70,30 +77,30 @@ export const commandRows: readonly CommandRow[] = [
     controller: "Left trigger",
   },
   {
-    section: "flying",
+    section: "jet",
     command: "toggleBrake",
     name: "Air brake",
     controller: "Press the left stick",
   },
   {
-    section: "flying",
+    section: "jet",
     command: "toggleGear",
     name: "Landing gear",
     controller: "Hold the pad's down",
   },
   {
-    section: "flying",
+    section: "jet",
     command: "toggleLimiter",
     name: "AoA limiter",
     controller: "Back or select",
   },
   {
-    section: "flying",
+    section: "jet",
     command: "putOutFire",
     name: "Put out engine fire",
     controller: "Back or select, held",
   },
-  { section: "flying", command: "eject", name: "Eject, twice", controller: "" },
+  { section: "jet", command: "eject", name: "Eject, twice", controller: "" },
   {
     section: "fighting",
     command: "fire",

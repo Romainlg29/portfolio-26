@@ -17,7 +17,11 @@ import {
   vec3,
 } from "three/tsl";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
-import { eyePlace, type GroundShade, landLight } from "../ground/GroundMaterial";
+import {
+  eyePlace,
+  type GroundShade,
+  landLight,
+} from "../ground/GroundMaterial";
 import { throughAir } from "../scene/air";
 import { asWorn } from "../scene/sight";
 import { DIGITS } from "./digits";
@@ -36,17 +40,24 @@ const BARS = { middle: 21, half: 15, every: 3.6, thick: 0.9 } as const;
 const NUMBER = { from: 46, long: 12, wide: 5.2, gap: 1 } as const;
 const AIM = { middle: 322, half: 22, aside: 10, thick: 3 } as const;
 /** Smaller bars that tell how much of it is behind. */
-const TOUCHES = { from: 150, every: 150, until: 610, half: 11, aside: 9, thick: 1.5 } as const;
+const TOUCHES = {
+  from: 150,
+  every: 150,
+  until: 610,
+  half: 11,
+  aside: 9,
+  thick: 1.5,
+} as const;
 const RUBBER_FROM = 180;
 const RUBBER_TO = 950;
 
-type Number = Node<"float">;
+type Value = Node<"float">;
 
 /**
  * How much of a pixel a stripe covers, at any distance.
  * @param off From its middle
  */
-const stripe = (off: Number, half: number, pixel: Number): Number =>
+const stripe = (off: Value, half: number, pixel: Value): Value =>
   float(half)
     .sub(abs(off))
     .div(pixel)
@@ -59,16 +70,16 @@ const stripe = (off: Number, half: number, pixel: Number): Number =>
     );
 
 /** The same place in each of many stretches that follow each other, from their middle. */
-const repeated = (value: Number, every: number): Number =>
+const repeated = (value: Value, every: number): Value =>
   value.div(every).fract().sub(0.5).mul(every);
 
 /** Its two digits, as somebody who lands reads them. */
 const numberAt = (
   digits: Texture,
-  along: Number,
-  across: Number,
+  along: Value,
+  across: Value,
   number: Node<"vec2">,
-): Number => {
+): Value => {
   const { from, long, wide, gap } = NUMBER;
   const isRight = step(0, across);
   const digit = mix(number.x, number.y, isRight);
@@ -85,7 +96,7 @@ const numberAt = (
 };
 
 /** What is painted on a runway, from none, 0, to all, 1. */
-const paintAt = (digits: Texture): Number => {
+const paintAt = (digits: Texture): Value => {
   // Along it, and to the right of whoever lands from its first end
   const place = uv();
   const size = varying(attribute<"vec2">("size", "vec2"));
@@ -108,7 +119,11 @@ const paintAt = (digits: Texture): Number => {
   const edge = stripe(aside.sub(half.sub(EDGE.inside)), EDGE.half, pixel.y);
   const bars = stripe(along.sub(BARS.middle), BARS.half, pixel.x)
     .mul(
-      stripe(repeated(aside.add(BARS.every / 2), BARS.every), BARS.thick, pixel.y),
+      stripe(
+        repeated(aside.add(BARS.every / 2), BARS.every),
+        BARS.thick,
+        pixel.y,
+      ),
     )
     .mul(step(aside, half.sub(3)))
     .mul(step(BARS.every / 2, aside));
@@ -135,7 +150,7 @@ const paintAt = (digits: Texture): Number => {
 };
 
 /** Where wheels come down, on both sides of the middle, from 0 to 1. */
-const rubberAt = (): Number => {
+const rubberAt = (): Value => {
   const place = uv();
   const size = varying(attribute<"vec2">("size", "vec2"));
   const along = place.x.min(size.x.sub(place.x));
@@ -155,9 +170,14 @@ const rubberAt = (): Number => {
  * its corners how long it is and what its numbers are.
  */
 export class RunwayMaterial extends MeshBasicNodeMaterial {
-  /** @param shade How all of the island is lit */
-  constructor(digits: Texture, { texture: map, scale }: GroundShade) {
+  /**
+   * @param digits All ten of them, in one picture
+   * @param shade How all of the island is lit
+   */
+  constructor(digits: Texture, shade: GroundShade) {
     super({ fog: false });
+
+    const { texture: map, scale } = shade;
 
     this.colorNode = Fn(() => {
       const size = varying(attribute<"vec2">("size", "vec2"));

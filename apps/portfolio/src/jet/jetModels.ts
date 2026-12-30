@@ -141,7 +141,9 @@ const gears = ([0, 1, 2] as const).map((level) =>
     const clip = animations.find(({ name }) => name === GEAR_CLIP)!;
 
     keepOnlyGear(gear);
-    await whileParked(gear, animations, () => inSlices(joiningParts(gear, clip)));
+    await whileParked(gear, animations, () =>
+      inSlices(joiningParts(gear, clip)),
+    );
 
     return { level, scene: gear, animations: [clip] };
   }),

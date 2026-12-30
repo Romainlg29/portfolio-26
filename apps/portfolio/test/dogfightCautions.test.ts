@@ -19,6 +19,7 @@ import type { Painter } from "@/consoles";
 import { systemsPage } from "@/jet/cockpit/pages/systems";
 import { takeSeat } from "@/jet/cockpit/seat";
 import { Quaternion, Vector3 } from "three";
+import { createEmptyApproach } from "./noAirfields";
 
 const FULL_TANKS = 6000;
 
@@ -151,6 +152,7 @@ const fightWith = (you: Suffering, foe: Suffering): Combat => {
     gunAid: { isHolding: false },
     launchReach: { current: null },
     missiles: new Map(),
+    approach: createEmptyApproach(),
     arenaMeters: 0,
     input: { trigger: null },
     isPlayground: false,

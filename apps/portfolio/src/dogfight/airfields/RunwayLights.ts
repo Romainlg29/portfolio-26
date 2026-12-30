@@ -179,9 +179,7 @@ export class RunwayLights extends Mesh<
         mix(1, SLOPE.larger, isSlope),
       );
 
-      return lamp.xyz.add(
-        right.mul(corner.x).add(up.mul(corner.y)).mul(half),
-      );
+      return lamp.xyz.add(right.mul(corner.x).add(up.mul(corner.y)).mul(half));
     })();
 
     const color = Fn(() => {

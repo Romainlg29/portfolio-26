@@ -38,10 +38,7 @@ class Leg {
   protected _turned = 0;
   protected _turnsAt = 0;
 
-  constructor(
-    gear: Object3D,
-    of: Wheel,
-  ) {
+  constructor(gear: Object3D, of: Wheel) {
     this._wheel = gear.getObjectByName(of.wheel)!;
     this._oleo = gear.getObjectByName(`CTRL_Gear_${of.part}_Oleo`)!;
     this._of = of;
@@ -69,8 +66,9 @@ class Leg {
     this._restsAt ??= this._oleo.position.x;
     this._oleo.position.x =
       this._restsAt + MathUtils.clamp(meters, -GOES_IN_METERS, hangsMeters);
-    if (isTouching(this._of, meters)) this._turnsAt = metersPerSecond / radiusMeters;
-    else this._turnsAt *= Math.exp(-seconds / TURNS_ON_SECONDS);
+    if (isTouching(this._of, meters)) {
+      this._turnsAt = metersPerSecond / radiusMeters;
+    } else this._turnsAt *= Math.exp(-seconds / TURNS_ON_SECONDS);
 
     this._turned = (this._turned + this._turnsAt * seconds) % (Math.PI * 2);
     this._wheel.quaternion.setFromAxisAngle(AXLE, this._turned);

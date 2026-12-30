@@ -117,7 +117,7 @@ describe("a combination", () => {
     expect(pressMade(bindings, "KeyX", new Set(["Alt"]))).toBe("Alt+KeyX");
     expect(pressMade(bindings, "KeyX", new Set())).toBe("KeyX");
     expect(pressMade(bindings, "KeyX", new Set(["Shift"]))).toBe("KeyX");
-    expect(pressMade(bindings, "Semicolon", new Set(["Alt"]))).toBeNull();
+    expect(pressMade(bindings, "Quote", new Set(["Alt"]))).toBeNull();
   });
 
   it("is chosen by holding Alt and pressing a key, or Alt by itself", () => {
@@ -145,14 +145,14 @@ describe("the kept controls", () => {
     expect(
       parseControls(
         JSON.stringify({
-          bindings: { fire: ["Semicolon"] },
+          bindings: { fire: ["Quote"] },
           isLookUpInverted: true,
           isLookAsideInverted: "nonsense",
           ways: { lookAtFoe: "hold", zoomIn: "nonsense", fire: "toggle" },
         }),
       ),
     ).toEqual({
-      bindings: { ...defaultBindings, fire: ["Semicolon"] },
+      bindings: { ...defaultBindings, fire: ["Quote"] },
       ways: { ...defaultWays, lookAtFoe: "hold" },
       worn: defaultWornBindings,
       mouseSpeed: 1,
@@ -178,11 +178,11 @@ describe("controls kept by an older page", () => {
   it("lose only what is no command any more", () => {
     const { bindings } = parseControls(
       JSON.stringify({
-        bindings: { fire: ["Semicolon"], lookRound: ["Mouse0"] },
+        bindings: { fire: ["Quote"], lookRound: ["Mouse0"] },
       }),
     );
 
-    expect(bindings).toEqual({ ...defaultBindings, fire: ["Semicolon"] });
+    expect(bindings).toEqual({ ...defaultBindings, fire: ["Quote"] });
   });
 
   it("keep their keys from what is new", () => {
@@ -228,9 +228,9 @@ describe("keys and buttons", () => {
     const actions: Action[] = [];
     const input = new PilotInput([new Keyboard((act) => actions.push(act))]);
 
-    useControls.getState().bind("launch", "Semicolon", 0);
+    useControls.getState().bind("launch", "Quote", 0);
     useControls.getState().bind("fire", "Mouse4", 0);
-    send("keydown", { code: "Semicolon" });
+    send("keydown", { code: "Quote" });
     send("keydown", { code: "Enter" });
     send("mousedown", { button: 4 });
     input.read(STEP_SECONDS);

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { WHEELS } from "@/dogfight/airfields/wheels";
 import { TUNNEL } from "@/hangar/tunnelFire";
 import { controls } from "@/jet/cockpit/controls";
 import {
@@ -9,6 +10,7 @@ import {
   PYLON_MASS_KILOGRAMS,
   stores,
 } from "@/jet/hardpoints";
+import { GEAR_CLIP } from "@/jet/landingGear";
 import { readLighting, readStations } from "../vite/hangarFiles";
 
 const PUBLIC = new URL("../public", import.meta.url).pathname;
@@ -21,22 +23,27 @@ const gltf = z.object({
       extras: z.record(z.string(), z.unknown()).optional(),
     }),
   ),
+  animations: z.array(z.object({ name: z.string() })).default([]),
 });
 
-/** The nodes of a model, from the JSON a GLB starts with. */
-const nodesOf = (model: string) => {
+/** What a model says it has, by the JSON a GLB starts with. */
+const readModel = (model: string) => {
   const file = readFileSync(`${PUBLIC}/models/${model}.glb`);
   const json = file.subarray(
     HEADER_BYTES,
     HEADER_BYTES + file.readUInt32LE(12),
   );
 
-  return new Map(
-    gltf
-      .parse(JSON.parse(json.toString()))
-      .nodes.map(({ name, extras }) => [name, extras ?? {}]),
-  );
+  return gltf.parse(JSON.parse(json.toString()));
 };
+
+const nodesOf = (model: string) =>
+  new Map(
+    readModel(model).nodes.map(({ name, extras }) => [name, extras ?? {}]),
+  );
+
+const clipsOf = (model: string): readonly string[] =>
+  readModel(model).animations.map(({ name }) => name);
 
 describe("the exhaust tunnel", () => {
   it("stands where its fire is worked out", () => {
@@ -119,6 +126,19 @@ describe("the models", () => {
     }
     expect(masses.get(PYLON)).toBe(PYLON_MASS_KILOGRAMS);
     expect(nodes.has("HP_Pylon_C")).toBe(true);
+  });
+});
+
+describe("the jet's landing gear", () => {
+  it.each([0, 1, 2])("has legs that fold in level %i", (level) => {
+    const jet = nodesOf(`jet-${level}`);
+
+    for (const { part, wheel } of WHEELS) {
+      expect(jet.has(wheel), wheel).toBe(true);
+      expect(jet.has(`CTRL_Gear_${part}_Oleo`), part).toBe(true);
+    }
+    expect(jet.has("CTRL_Gear_Nose_C_Steer")).toBe(true);
+    expect(clipsOf(`jet-${level}`)).toContain(GEAR_CLIP);
   });
 });
 

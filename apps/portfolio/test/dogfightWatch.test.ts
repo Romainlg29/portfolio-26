@@ -23,6 +23,7 @@ import {
   SIDEWAYS_ROOM,
 } from "@/jet/cockpit/pages/boardLayout";
 import { expectToFit } from "./expectToFit";
+import { createEmptyAirfields } from "./noAirfields";
 
 const FRAME = 1 / 60;
 const CODE = "K7MNPQ";
@@ -91,7 +92,11 @@ const ALL = SIDES.map((_side, place) => place);
 
 const beginToWatch = () => {
   const sent: PilotMessage[] = [];
-  const rules = { hang: () => {} } as unknown as Rules;
+  const rules = {
+    hang: () => {},
+    airfields: () => [],
+    groundHeight: () => 0,
+  } as unknown as Rules;
   const combat = new Combat(
     rules,
     { send: (message) => sent.push(message), close: () => {} },
@@ -189,9 +194,8 @@ class OpenSocket {
 }
 
 const exports = {
-  memory: new WebAssembly.Memory({ initial: 1 }),
+  ...createEmptyAirfields(),
   numbers: () => 0,
-  text: () => 1024,
   shot: () => 0,
   air: () => 0,
   map_meters: () => 120_000,

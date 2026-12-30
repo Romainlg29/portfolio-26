@@ -11,6 +11,7 @@ import { backdropForEyes } from "../clouds/solidScene";
 import type { ShownJet } from "../combat/ShownFight";
 import type { GroundHeight } from "../combat/wreckOf";
 import type { Sky } from "../net/messages";
+import type { Theatre } from "../replay/Theatre";
 import { isStormy } from "../sky/airOf";
 import { drawsSmoke } from "../vr/wornDetail";
 import { keepLit } from "./AirLight";
@@ -27,10 +28,12 @@ const HANGS_SECONDS = 20;
 /** Near the ground the wind is weaker. */
 const WIND_SHARE = 0.5;
 /** Less of a change of the wind is not told. */
-const WIND_CHANGE = 0.5;
+const WIND_CHANGE = 1;
 
 const ONE = new Vector3(1, 1, 1);
 const shift = new Matrix4();
+
+type Shown = Pick<Theatre, "shown" | "pace" | "sky">;
 
 /**
  * The smoke of tyres that touch down, and the water that they throw in a storm, by
@@ -48,6 +51,9 @@ export class TyreSmoke {
   /** The camera, as it stands in the world */
   protected readonly _camera = new Camera();
   protected _hangs = 0;
+  /** What it was last told of the air */
+  protected readonly _wind = new Vector3();
+  protected _isWet = false;
 
   constructor(tier: QualityTier, groundHeight: GroundHeight) {
     this._groundHeight = groundHeight;
@@ -82,15 +88,11 @@ export class TyreSmoke {
   }
 
   /**
-   * @param eye What is at the middle of the picture
-   * @param pace How fast time goes by in what is shown
+   * @param theatre The visitor's own jet is at the middle of its picture
    * @hot
    */
-  follow(
-    jet: ShownJet,
-    eye: Vector3,
-    { pace, seconds, sky }: { pace: number; seconds: number; sky: Sky },
-  ): void {
+  follow(jet: ShownJet, theatre: Shown, seconds: number): void {
+    const { shown, pace, sky } = theatre;
     const { _tires: tires, object } = this;
     const { position, attitude } = jet;
     const height = this._groundHeight(position.x, position.z);
@@ -108,15 +110,15 @@ export class TyreSmoke {
     object.visible = isShown;
     if (!isShown) return;
 
-    this._eye.copy(eye);
+    this._eye.copy(shown.own.position);
     testDepth(object);
     tires.timeScale = pace;
     tires.group.matrixWorld.compose(position, attitude, ONE);
     this._runway.constant = -height;
-    for (const [index, wheel] of this._wheels.entries()) {
+    for (let index = 0; index < WHEELS.length; index += 1) {
       const of = WHEELS[index]!;
 
-      wheel.isOnGround =
+      this._wheels[index]!.isOnGround =
         isNear && isTouching(of, metersOver(of, jet, this._groundHeight));
     }
     this._tellAir(jet, sky);
@@ -135,20 +137,27 @@ export class TyreSmoke {
 
   /** @hot */
   protected _tellAir({ wind }: ShownJet, sky: Sky): void {
-    const { settings } = this._tires;
-    const waterDepthMeters = isStormy(sky) ? RAIN_METERS : 0;
-    const [x, , z] = settings.windMetersPerSecond ?? [0, 0, 0];
-    const isAsBefore =
-      settings.waterDepthMeters === waterDepthMeters &&
-      Math.hypot(x - wind.x * WIND_SHARE, z - wind.z * WIND_SHARE) <
-        WIND_CHANGE;
+    const isWet = isStormy(sky);
 
-    if (isAsBefore) return;
+    if (
+      isWet === this._isWet &&
+      this._wind.distanceToSquared(wind) < WIND_CHANGE * WIND_CHANGE
+    ) {
+      return;
+    }
+    this._isWet = isWet;
+    this._wind.copy(wind);
+    this._setAir();
+  }
+
+  /** Not in every frame: it makes new settings. */
+  protected _setAir(): void {
+    const { x, z } = this._wind;
 
     this._tires.setSettings({
-      ...settings,
-      waterDepthMeters,
-      windMetersPerSecond: [wind.x * WIND_SHARE, 0, wind.z * WIND_SHARE],
+      ...this._tires.settings,
+      waterDepthMeters: this._isWet ? RAIN_METERS : 0,
+      windMetersPerSecond: [x * WIND_SHARE, 0, z * WIND_SHARE],
     });
   }
 

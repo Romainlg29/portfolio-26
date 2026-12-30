@@ -76,7 +76,8 @@ class FarJet extends Group {
     { groundHeight, passedSeconds }: Theatre,
     paint: Paint,
   ): void {
-    const isShown = this._near.visible && (jet.gear > 0 || this._gear?.visible);
+    const isShown =
+      this._near.visible && (jet.gear > 0 || this._gear?.visible === true);
 
     if (!isShown) {
       if (this._gear) this._gear.visible = false;

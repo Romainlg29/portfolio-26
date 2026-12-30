@@ -4,15 +4,15 @@ import { battleOf, useDogfight } from "@/dogfight/combat/useDogfight";
 import { Rules } from "@/dogfight/flight/Rules";
 import { readMessage, type ServerMessage } from "@/dogfight/net/messages";
 import { TrainingLine } from "@/dogfight/net/TrainingLine";
+import { createEmptyAirfields } from "./noAirfields";
 
 const MAP_METERS = 120_000;
 const LOADOUT = { assignment: {}, arePylonsFitted: false };
 
 /** The rules as the page calls them, with nothing behind. */
 const createExports = () => ({
-  memory: new WebAssembly.Memory({ initial: 1 }),
+  ...createEmptyAirfields(),
   numbers: () => 0,
-  text: () => 1024,
   shot: () => 0,
   air: () => 0,
   map_meters: () => MAP_METERS,

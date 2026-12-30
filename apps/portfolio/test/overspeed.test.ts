@@ -6,6 +6,7 @@ import { cautionsAboard } from "../src/dogfight/hud/cautions";
 import { readWarning } from "../src/dogfight/hud/readSituation";
 import type { View } from "../src/dogfight/net/messages";
 import { rumbleOf } from "../src/dogfight/sound/rumbleOf";
+import { createEmptyApproach } from "./noAirfields";
 
 type Overspeeds = View["you"]["overspeeds"];
 
@@ -24,6 +25,7 @@ const flying = (
     },
     shown: { own: { airframe: WHOLE, damage: NO_DAMAGE, gusts: 0 } },
     missiles: new Map(),
+    approach: createEmptyApproach(),
     view: {
       phase: "live",
       sensors: { missileWarnings },

@@ -152,8 +152,8 @@ class Fires {
       );
       this._tyres[inFull].follow(
         this._theatre.jetOf(inFull),
-        shown.own.position,
-        { pace, seconds, sky: this._theatre.sky },
+        this._theatre,
+        seconds,
       );
     }
   }

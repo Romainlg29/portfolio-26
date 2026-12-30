@@ -44,19 +44,13 @@ export const lacksCrew = (
   );
 };
 
+/** Where a side of a runway's end is on the visor. */
 const spotOfCorner = (
   scope: Scope,
   { east, south, heightMeters }: RunwayEnd,
-  aside: { x: number; z: number },
-  eye: Vector3,
+  aside: Vector3,
   spot: Spot,
-): Spot =>
-  scope.spotOf(
-    corner
-      .set(east + aside.x, heightMeters, south + aside.z)
-      .sub(eye),
-    spot,
-  );
+): Spot => scope.spotOf(corner.set(east, heightMeters, south).add(aside), spot);
 
 /** The runway's edges, where it is in the world: it is a hair from afar. */
 const paintRunway = (
@@ -65,22 +59,22 @@ const paintRunway = (
   eye: Vector3,
 ): void => {
   const [one, other] = ends;
-  const long = Math.hypot(other.east - one.east, other.south - one.south);
-  const across = {
-    x: (-(other.south - one.south) / long) * (widthMeters / 2),
-    z: ((other.east - one.east) / long) * (widthMeters / 2),
-  };
-  const back = { x: -across.x, z: -across.z };
+  const across = new Vector3(one.south - other.south, 0, other.east - one.east)
+    .normalize()
+    .multiplyScalar(widthMeters / 2);
+  // From the eye's own place
+  const left = across.clone().negate().sub(eye);
+  const right = across.clone().sub(eye);
   const segments: Segment[] = [];
 
   for (const [start, startAside, stop, stopAside] of [
-    [one, across, other, across],
-    [one, back, other, back],
-    [one, across, one, back],
-    [other, across, other, back],
+    [one, right, other, right],
+    [one, left, other, left],
+    [one, right, one, left],
+    [other, right, other, left],
   ] as const) {
-    spotOfCorner(scope, start, startAside, eye, from);
-    spotOfCorner(scope, stop, stopAside, eye, to);
+    spotOfCorner(scope, start, startAside, from);
+    spotOfCorner(scope, stop, stopAside, to);
     if (from.isAhead && to.isAhead) {
       segments.push([from.x, from.y, to.x, to.y]);
     }
@@ -141,10 +135,7 @@ export const approachRows = (
  * The way to the nearest airfield, once the gear is out or the jet needs one, and
  * what the crew does there.
  */
-export const paintApproach = (
-  scope: Scope,
-  { combat, view }: Seen,
-): void => {
+export const paintApproach = (scope: Scope, { combat, view }: Seen): void => {
   const { approach, own, isGunsOnly } = combat;
   const { gear } = own.systems;
   const isWanted =

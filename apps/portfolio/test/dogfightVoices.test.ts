@@ -23,6 +23,7 @@ import {
 import { PlaneCalls } from "@/dogfight/voices/PlaneCalls";
 import { Speaker } from "@/dogfight/voices/Speaker";
 import { beginSchoolDays, flySchool } from "./flySchool";
+import { createEmptyApproach } from "./noAirfields";
 
 const read = (path: string): string =>
   readFileSync(new URL(path, import.meta.url), "utf8");
@@ -216,6 +217,7 @@ const fly = (you: object = {}, height = 3000): Combat =>
     side: 0,
     own: { position: { y: height }, velocity: { y: 0 } },
     missiles: new Map(),
+    approach: createEmptyApproach(),
     input: { controls: { isLimiterOff: false } },
     view: {
       phase: "live",

@@ -32,7 +32,12 @@ import {
   sightingTiles,
   trackTiles,
 } from "./sensorParts";
-import { paintAirfield, paintName, paintSteerpoint, paintTrack } from "./symbols";
+import {
+  paintAirfield,
+  paintName,
+  paintSteerpoint,
+  paintTrack,
+} from "./symbols";
 
 const PLAN: Area = { x: 100, y: 46, width: 404, height: 148 };
 /** Of the picture's height, how far down the jet is: what matters is ahead. */

@@ -1,7 +1,7 @@
 import { MathUtils, Vector3 } from "three";
 import type { GroundHeight } from "../combat/wreckOf";
 import type { OwnJet } from "../flight/OwnJet";
-import type { Airfield, RunwayEnd } from "./airfields";
+import { type Airfield, readAirfields, type RunwayEnd } from "./airfields";
 import { GEAR_LOCKED, isTouching, metersOver, WHEELS } from "./wheels";
 
 /** How far past its end a runway is touched. */
@@ -24,6 +24,10 @@ const FORGETS_GEAR_WITHIN_METERS = 4000;
 type Flown = Pick<OwnJet, "position" | "attitude" | "velocity" | "systems">;
 
 const middleOf = (from: number, to: number): number => (from + to) / 2;
+
+/** @hot */
+const longOf = (east: number, south: number): number =>
+  Math.sqrt(east * east + south * south);
 
 /** The nearest airfield, and how the visitor's jet comes to it. */
 export class Approach {
@@ -56,9 +60,7 @@ export class Approach {
 
   /** Whether the ground that comes up is where the pilot wants to be. */
   get isLanding(): boolean {
-    return (
-      this.isOnWheels || (this._gear >= GEAR_WANTED && this._isNear(1))
-    );
+    return this.isOnWheels || (this._gear >= GEAR_WANTED && this._isNear(1));
   }
 
   /** Whether a jet without its wheels is on its way up from the runway. */
@@ -125,8 +127,9 @@ export class Approach {
     let nearest: Airfield | null = null;
 
     for (const airfield of this.airfields) {
-      const [from, to] = airfield.ends;
-      const meters = Math.hypot(
+      const from = airfield.ends[0];
+      const to = airfield.ends[1];
+      const meters = longOf(
         middleOf(from.east, to.east) - x,
         middleOf(from.south, to.south) - z,
       );
@@ -138,12 +141,13 @@ export class Approach {
     }
     if (!nearest) return;
 
-    const [one, other] = nearest.ends;
+    const one = nearest.ends[0];
+    const other = nearest.ends[1];
 
     if (nearest !== this.airfield || least > CHOSEN_FROM_METERS) {
       const isOne =
-        Math.hypot(one.east - x, one.south - z) <
-        Math.hypot(other.east - x, other.south - z);
+        longOf(one.east - x, one.south - z) <
+        longOf(other.east - x, other.south - z);
 
       this.end = isOne ? one : other;
     }
@@ -152,14 +156,18 @@ export class Approach {
     const from = this.end!;
     const to = from === one ? other : one;
     const share =
-      TOUCHES_AFTER_METERS /
-      Math.hypot(to.east - from.east, to.south - from.south);
+      TOUCHES_AFTER_METERS / longOf(to.east - from.east, to.south - from.south);
 
     this.towards.set(
       MathUtils.lerp(from.east, to.east, share) - x,
       MathUtils.lerp(from.heightMeters, to.heightMeters, share) - y,
       MathUtils.lerp(from.south, to.south, share) - z,
     );
-    this.meters = Math.hypot(this.towards.x, this.towards.z);
+    this.meters = longOf(this.towards.x, this.towards.z);
   }
 }
+
+export const createApproach = (
+  rules: Parameters<typeof readAirfields>[0] & { groundHeight: GroundHeight },
+): Approach =>
+  new Approach(readAirfields(rules), (x, z) => rules.groundHeight(x, z));

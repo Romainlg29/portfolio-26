@@ -12,7 +12,7 @@ const SOURCES = [
   "crates/combat/build.rs",
   "crates/{combat,page}/src/**/*.rs",
   "crates/combat/flight/*.flight",
-  "crates/combat/ground/*.bin",
+  "crates/combat/ground/*.{bin,json}",
   "crates/combat/rcs/*.rcs",
 ];
 
