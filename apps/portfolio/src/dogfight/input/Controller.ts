@@ -29,7 +29,7 @@ const ACTIONS: readonly Button[] = [
   // Held, it zooms
   { button: ZOOM, action: "lock", isTap: true },
   { button: 12, action: "switchWeapon", held: "seeThrough" },
-  { button: 13, action: "releaseChaff" },
+  { button: 13, action: "releaseChaff", held: "toggleGear" },
   { button: 14, action: "nextTarget", held: "nextCamera" },
   { button: 15, action: "switchRadar", held: "helmetMarks" },
 ];

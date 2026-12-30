@@ -77,6 +77,12 @@ export const commandRows: readonly CommandRow[] = [
   },
   {
     section: "flying",
+    command: "toggleGear",
+    name: "Landing gear",
+    controller: "Hold the pad's down",
+  },
+  {
+    section: "flying",
     command: "toggleLimiter",
     name: "AoA limiter",
     controller: "Back or select",

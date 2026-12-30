@@ -12,6 +12,7 @@ export const wornActions = {
   switchRadar: "Radar",
   pickOnScreen: "Pick on screen",
   toggleBrake: "Air brake",
+  toggleGear: "Landing gear",
   toggleLimiter: "AoA limiter",
   putOutFire: "Put out engine fire",
   centerLook: "Centre the view",

@@ -8,6 +8,7 @@ import type {
   JetCondition,
   RadarMode,
   SeatAction,
+  SeenAirfield,
 } from "@/jet/cockpit/seat";
 import type { JetSystems } from "@/jet/cockpit/jetSwitches";
 import type { Emitter, Sighting, Track } from "@/jet/sensors";
@@ -206,4 +207,9 @@ export class CombatSeat implements FlyingSeat {
   };
 
   readonly readIsCourseHeld = (): boolean => this._combat.autopilot.isOn;
+
+  readonly readIsOnRunway = (): boolean => this._combat.approach.isOnWheels;
+
+  readonly readAirfields = (): readonly SeenAirfield[] =>
+    this._sensors.airfields();
 }

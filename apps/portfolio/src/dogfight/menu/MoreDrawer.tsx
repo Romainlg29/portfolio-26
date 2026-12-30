@@ -1,6 +1,7 @@
 import { type FC, useCallback, useState } from "react";
 import { press } from "@/jet/cockpit/actions";
 import type { HelmetSetting } from "@/jet/cockpit/seat";
+import { useCockpit } from "@/jet/cockpit/useCockpit";
 import { FullscreenKey } from "@/shell/FullscreenKey";
 import { Icon, type IconName } from "@/shell/Icon";
 import { usePress } from "@/shell/usePress";
@@ -90,6 +91,24 @@ const AirBrakeKey: FC = () => {
   );
 };
 
+const flipGear = (): void => press("gear");
+
+const GearKey: FC = () => {
+  const isDown = useCockpit(({ switchedOn }) => switchedOn.has("gear"));
+  const flip = usePress(flipGear);
+
+  return (
+    <button
+      type="button"
+      className="touch-drawer-key"
+      aria-pressed={isDown}
+      {...flip}
+    >
+      <Face icon="gear" name="Landing gear" />
+    </button>
+  );
+};
+
 /** The keys that say how the jet is set, and change it. */
 const JetKeys: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
   const isRadarOn = useTouchKeys((keys) => keys.isRadarOn);
@@ -110,6 +129,7 @@ const JetKeys: FC<{ dogfight: Dogfight }> = ({ dogfight }) => {
         />
       ) : null}
       <AirBrakeKey />
+      <GearKey />
       <JetKey
         dogfight={dogfight}
         action="switchRadar"

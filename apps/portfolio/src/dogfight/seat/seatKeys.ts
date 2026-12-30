@@ -36,6 +36,7 @@ const showTab = (place: number) => (): void => {
 const KEYS: Readonly<Record<SeatKey, () => void>> = {
   switchRadar: () => press("radar"),
   toggleBrake: () => press("air-brake"),
+  toggleGear: () => press("gear"),
   toggleMasterArm: () => press("master-arm"),
   showPage1: showTab(1),
   showPage2: showTab(2),

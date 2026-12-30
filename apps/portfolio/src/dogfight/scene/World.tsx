@@ -129,7 +129,7 @@ export const World: FC<WorldProps> = ({
   const shapes = use(loadStoreShapes());
   const { tier } = useQuality();
   const surroundings = useSurroundings(dogfight.rules);
-  const { dome, ground, sea, clouds, skies } = surroundings;
+  const { dome, ground, sea, runways, clouds, skies } = surroundings;
   const wisps = useInstance(() => new Wisps(), []);
   const missiles = useMissiles(tier, theatre, shapes);
   const fires = useFires(tier, theatre, dogfight.rules);
@@ -170,6 +170,7 @@ export const World: FC<WorldProps> = ({
       <primitive object={dome} />
       <primitive object={clouds.sky.object} />
       <primitive object={ground} />
+      <primitive object={runways} />
       <primitive object={sea} />
       <primitive object={clouds.worn} />
       <primitive object={skies} />

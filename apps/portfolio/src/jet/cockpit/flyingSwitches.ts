@@ -173,13 +173,18 @@ const throwAutopilot = (seat: FlyingSeat): void => {
   );
 };
 
-/** What its wind breaks no motor moves: `overspeed.rs` of the rules. */
+/**
+ * What its wind breaks no motor moves: `overspeed.rs` of the rules. And a jet that
+ * stands on its legs does not fold them, whatever its lever says.
+ */
 const throwGear = (seat: FlyingSeat): void => {
   const { gearWholeness } = seat.readSystems();
 
   if (gearWholeness <= 0) say("Gear: jammed, it was let down too fast");
-  else if (!isOn("gear")) say("Gear coming up");
-  else say("Gear coming down: it brakes hard, and too much speed jams it");
+  else if (isOn("gear")) {
+    say("Gear coming down: it brakes hard, and too much speed jams it");
+  } else if (seat.readIsOnRunway()) say("Gear: it comes up once you fly");
+  else say("Gear coming up");
 };
 
 /** What stays where it is thrown in the air, and what follows. */

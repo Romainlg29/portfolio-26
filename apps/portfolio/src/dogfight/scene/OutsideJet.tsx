@@ -14,6 +14,7 @@ import {
   type FC,
   use,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -23,7 +24,7 @@ import type { Group, Object3D } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { coatOf } from "@/jet/Coat";
 import { bayOpening } from "@/jet/JetMaterial";
-import { BAY_CLIP, type JetModel } from "@/jet/jetModels";
+import { BAY_CLIP, type JetModel, loadJetGear } from "@/jet/jetModels";
 import { SHUT, showParts } from "@/jet/visibleParts";
 import { useQuality } from "@/quality";
 import { useInstance } from "@aeronautic/core/react";
@@ -40,6 +41,7 @@ import { createFlight, writeFlight } from "./airspeed";
 import { loadOutsideJet } from "./breakableJet";
 import { Flares } from "./Flares";
 import { HighTrails } from "./HighTrails";
+import { LandingGear } from "./LandingGear";
 import { AT_ONCE } from "./frames";
 import { useNearness } from "./NearVolumesScope";
 import { NOZZLES } from "./nozzles";
@@ -144,6 +146,42 @@ const FlightControls: FC<Throttles> = ({ throttles }) => (
   </>
 );
 
+/** Its landing gear, for as long as any of it is out. */
+const Gear: FC<{ theatre: Theatre; who: InFull; jet: Object3D }> = ({
+  theatre,
+  who,
+  jet,
+}) => {
+  const { finestJetLevel } = useQuality();
+  const model = use(loadJetGear(finestJetLevel));
+  const gear = useInstance(
+    () => new LandingGear(model, jet),
+    [model, jet],
+    (made) => made.free(),
+  );
+
+  useEffect(() => {
+    const settle = (): void => gear.settle();
+
+    return theatre.listen({
+      onCut: settle,
+      ...(who === "nearest" && { onNearest: settle }),
+    });
+  }, [theatre, who, gear]);
+
+  // After `Outside`, which shows all that its bay does not hide
+  useFrame(() => {
+    const shown = theatre.jetOf(who);
+
+    if (!shown.isSeen) return;
+
+    gear.follow(shown, theatre.groundHeight, theatre.passedSeconds);
+    gear.paint(theatre.paintOf(theatre.seatOf(who)));
+  }, AT_ONCE);
+
+  return <primitive object={gear} />;
+};
+
 /** The vapour is that of both wings, and would hang where one is gone. @hot */
 const hasVapour = (airframe: Parts): boolean =>
   hasExtra("wingVapour") &&
@@ -229,6 +267,7 @@ export const OutsideJet: FC<OutsideJetProps> = ({ theatre, who }) => {
           <ShownWings readAirframe={readAirframe} />
           <Reheat ref={flames} flight={flight} throttles={throttles} />
         </Airframe>
+        <Gear theatre={theatre} who={who} jet={object} />
         <primitive object={stores} />
         <WingVapour ref={vapour} object={object} flight={flight} />
         <HighTrails

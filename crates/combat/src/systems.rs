@@ -338,7 +338,7 @@ impl Systems {
         let turbine_seconds = if is_run { AUXILIARY_SECONDS } else { AUXILIARY_STOPS_SECONDS };
         self.auxiliary = towards(self.auxiliary, if is_run { 1.0 } else { 0.0 }, seconds / turbine_seconds);
 
-        // Its motors need current, and what holds it up is a lock: without any it stays as it is
+        // Its motors need current, and what holds it up is a lock: without any it stays as it is.
         // Nor does it come up while the jet stands on it
         let is_held = around.is_on_wheels && !self.has(Switches::GEAR_DOWN);
 

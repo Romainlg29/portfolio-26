@@ -32,7 +32,7 @@ import {
   sightingTiles,
   trackTiles,
 } from "./sensorParts";
-import { paintName, paintSteerpoint, paintTrack } from "./symbols";
+import { paintAirfield, paintName, paintSteerpoint, paintTrack } from "./symbols";
 
 const PLAN: Area = { x: 100, y: 46, width: 404, height: 148 };
 /** Of the picture's height, how far down the jet is: what matters is ahead. */
@@ -171,6 +171,14 @@ const paintSightings = (painter: Painter, plan: Area): void => {
   }
 };
 
+const paintAirfields = (painter: Painter, plan: Area): void => {
+  for (const airfield of flyingSeat()?.readAirfields() ?? []) {
+    const at = onPlan(airfield, jetOn(plan), unitsPerMeter(plan));
+
+    if (isInside(at, plan)) paintAirfield(painter, airfield, at);
+  }
+};
+
 const paintGoal = (painter: Painter, plan: Area): void => {
   const { steerpoint } = useSensors.getState();
 
@@ -190,6 +198,7 @@ export const paintFromAbove = (
 ): void => {
   painter.scrolled(plan, 0, () => {
     paintPlan(painter, blueprint, plan);
+    paintAirfields(painter, plan);
     paintLockLine(painter, plan);
     paintGoal(painter, plan);
     paintSightings(painter, plan);

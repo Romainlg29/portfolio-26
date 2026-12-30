@@ -2,15 +2,19 @@ import { useInstance } from "@aeronautic/core/react";
 import { useFrame } from "@react-three/fiber";
 import { type FC, use, useCallback, useRef } from "react";
 import { Group, type Object3D, Vector3 } from "three";
+import { type JetModel, loadJetGear } from "@/jet/jetModels";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
+import type { Paint } from "@/deck/useLook";
 import { coatOf } from "@/jet/Coat";
 import { SHUT, showParts } from "@/jet/visibleParts";
+import { useQuality } from "@/quality";
 import { ENGINES, wholenessOf } from "../combat/parts";
 import { OTHERS, type Other } from "../combat/seats";
 import { jetOf, type ShownJet } from "../combat/ShownFight";
 import type { Theatre } from "../replay/Theatre";
 import { loadOutsideJet, WingParts } from "./breakableJet";
 import { AT_ONCE } from "./frames";
+import { LandingGear } from "./LandingGear";
 import { LooseParts } from "./LooseParts";
 import { MotorGlints } from "./MotorGlints";
 import { useHeat } from "./useHeat";
@@ -32,9 +36,13 @@ class FarJet extends Group {
   protected readonly _near: Object3D;
   protected readonly _far: Object3D;
   protected readonly _wings: readonly WingParts[];
+  protected readonly _gearModel: JetModel;
+  /** Made the first time that it is seen: few of them ever land */
+  protected _gear: LandingGear | null = null;
 
-  constructor(near: Object3D, far: Object3D) {
+  constructor(near: Object3D, far: Object3D, gear: JetModel) {
     super();
+    this._gearModel = gear;
     this._near = clone(near);
     this._far = clone(far);
     for (const model of [this._near, this._far]) showParts(model, SHUT);
@@ -58,12 +66,52 @@ class FarJet extends Group {
     this._far.visible = isFar;
     for (const wings of this._wings) wings.show(jet.airframe);
   }
+
+  /**
+   * Has its landing gear out for as long as it is near enough to be seen.
+   * @hot
+   */
+  showGear(
+    jet: ShownJet,
+    { groundHeight, passedSeconds }: Theatre,
+    paint: Paint,
+  ): void {
+    const isShown = this._near.visible && (jet.gear > 0 || this._gear?.visible);
+
+    if (!isShown) {
+      if (this._gear) this._gear.visible = false;
+      this._gear?.settle();
+
+      return;
+    }
+
+    this._gear ??= this._makeGear();
+    this._gear.follow(jet, groundHeight, passedSeconds);
+    this._gear.paint(paint);
+  }
+
+  free(): void {
+    this._gear?.free();
+  }
+
+  protected _makeGear(): LandingGear {
+    const gear = new LandingGear(this._gearModel, this._near);
+
+    this.add(gear);
+
+    return gear;
+  }
 }
 
 const OneFarJet: FC<{ theatre: Theatre; who: Other }> = ({ theatre, who }) => {
   const near = use(loadOutsideJet(NEAR_LEVEL));
   const far = use(loadOutsideJet(FAR_LEVEL));
-  const jet = useInstance(() => new FarJet(near.scene, far.scene), [near, far]);
+  const gear = use(loadJetGear(useQuality().finestJetLevel));
+  const jet = useInstance(
+    () => new FarJet(near.scene, far.scene, gear),
+    [near, far, gear],
+    (made) => made.free(),
+  );
   const group = useRef<Group>(jet);
 
   useFrame(() => {
@@ -72,8 +120,11 @@ const OneFarJet: FC<{ theatre: Theatre; who: Other }> = ({ theatre, who }) => {
 
     jet.visible = seen.isSeen && theatre.seatOf("nearest") !== who;
     if (jet.visible) {
+      const paint = theatre.paintOf(who);
+
       jet.follow(seen, shown.own.position, theatre.middle);
-      coatOf(jet).paint(theatre.paintOf(who));
+      coatOf(jet).paint(paint);
+      jet.showGear(seen, theatre, paint);
     }
   }, AT_ONCE);
   useHeat(
