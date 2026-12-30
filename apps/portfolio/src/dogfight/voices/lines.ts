@@ -19,6 +19,11 @@ export const PLANE = {
   pullUp: "P02",
   turnBack: "P03",
   tracked: "P04",
+  gearForgotten: "P37",
+  sinkRate: "P38",
+  overspeed: "P39",
+  gearOverspeed: "P40",
+  bayOverspeed: "P41",
   shoot: "P21",
   hit: "P22",
   missed: "P23",
@@ -28,6 +33,7 @@ export const PLANE = {
   chaffOut: "P27",
   limiterOff: "P28",
   ready: "P33",
+  serviced: "P50",
 } as const satisfies Readonly<Record<string, PlaneLine>>;
 
 /** Of each part of the helmet that passes its test, as `TESTS` has them. */
@@ -59,6 +65,14 @@ const CAUTIONS: Readonly<Record<string, PlaneLine>> = {
   "ON BATTERY warning": "P34",
   "ENG ICE warning": "P35",
   "OXYGEN warning": "P36",
+  "L OIL caution": "P42",
+  "L OIL warning": "P43",
+  "R OIL caution": "P44",
+  "R OIL warning": "P45",
+  "GEAR JAM caution": "P46",
+  "GEAR LOST warning": "P47",
+  "TYRE caution": "P48",
+  "BAY DOOR caution": "P49",
 };
 
 export const lineOfCaution = (light: {

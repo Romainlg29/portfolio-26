@@ -211,6 +211,7 @@ const YOU = {
   isTracked: false,
   secondsOutside: 0,
   overspeeds: [],
+  serviceSeconds: null,
 };
 const fly = (you: object = {}, height = 3000): Combat =>
   ({
@@ -274,6 +275,56 @@ describe("the plane", () => {
     calls.hear({ type: "missileEnded", missile: 1, hasHit: false }, combat);
 
     expect(calls.advance(combat, 0.1).others).toEqual([PLANE.missed]);
+  });
+});
+
+describe("the plane on its limits, and on the ground", () => {
+  it.each([
+    ["airframe", PLANE.overspeed],
+    ["gear", PLANE.gearOverspeed],
+    ["bay", PLANE.bayOverspeed],
+  ])("warns of too much speed for the %s", (part, line) => {
+    const told = new PlaneCalls().advance(fly({ overspeeds: [part] }), 0.1);
+
+    expect(told).toEqual({ urgent: line, others: [] });
+  });
+
+  it.each([
+    [{ isGearForgotten: true }, PLANE.gearForgotten],
+    [{ isLanding: true, isSinkingTooFast: true }, PLANE.sinkRate],
+  ])("warns of a landing that goes wrong: %o", (how, line) => {
+    const approach = { isLanding: false, isLeaving: false, ...how };
+    const combat = Object.assign(fly({}, 50), { approach });
+
+    expect(new PlaneCalls().advance(combat, 0.1).urgent).toBe(line);
+  });
+
+  it("tells when a crew is done, and of what breaks after that", () => {
+    const calls = new PlaneCalls();
+    const low = { fuelKilograms: 800 };
+    const fuelLow = lineOfCaution({ word: "FUEL LOW", level: "caution" });
+    const hear = (you: object) => calls.advance(fly(you), 0.1).others;
+
+    expect(hear(low)).toEqual([fuelLow]);
+    expect(hear({ ...low, serviceSeconds: 3 })).toEqual([]);
+    expect(hear({ serviceSeconds: 0 })).toEqual([PLANE.serviced]);
+    expect(hear({ serviceSeconds: 0 })).toEqual([]);
+    expect(hear(low)).toEqual([fuelLow]);
+  });
+
+  it("has words for what landings and leaks break", () => {
+    const lights = [
+      ["L OIL", "warning"],
+      ["R OIL", "caution"],
+      ["GEAR JAM", "caution"],
+      ["GEAR LOST", "warning"],
+      ["TYRE", "caution"],
+      ["BAY DOOR", "caution"],
+    ] as const;
+
+    for (const [word, level] of lights) {
+      expect(lineOfCaution({ word, level }), word).not.toBeNull();
+    }
   });
 });
 
