@@ -71,6 +71,11 @@ impl Round {
         nearest_pass(before, after, JET_RADIUS_METERS).map(|_| [before, after])
     }
 
+    /// How fast it meets a jet, metres a second.
+    pub fn pace_past(&self, target: &Jet) -> f32 {
+        self.velocity.distance(target.velocity)
+    }
+
     /// Whether its time is up, or it is in the ground.
     pub fn is_spent(&self, ground: &Ground) -> bool {
         self.seconds_left <= 0.0 || ground.holds(self.position)

@@ -1,6 +1,6 @@
 //! What goes on after a hit: fuel that runs out of its tanks, and what burns.
 use crate::airframe::{Airframe, Part, System};
-use crate::jet::Jet;
+use crate::jet::{FIGHT_FUEL_KILOGRAMS, Jet};
 use crate::random::Random;
 
 /// Where fuel is, and runs out, in the order that a view tells it.
@@ -13,6 +13,8 @@ const BODY_FIRE: usize = 2;
 
 /// Of all the fuel aboard, what each holds at first. They are emptied evenly.
 const FIRST_SHARES: [f32; 3] = [0.21, 0.21, 0.58];
+/// What a jet that fights has aboard at first, about.
+const FULL_KILOGRAMS: f32 = FIGHT_FUEL_KILOGRAMS;
 /// What runs out each second of a tank that is torn open.
 const LEAK_KILOGRAMS_PER_SECOND: f32 = 25.0;
 
@@ -32,8 +34,13 @@ const BURNS_ENGINE: f32 = 0.09;
 const BURNS_NEARBY: f32 = 0.025;
 const ENGINE_FIRE_DAMAGE: f32 = 1.5;
 const BODY_FIRE_DAMAGE: f32 = 5.0;
-/// How likely it is each second that the tank in a full fire goes up at once.
-const EXPLODES: f32 = 0.04;
+/// How likely it is each second that the tank in a full fire goes up at once: while it is
+/// full, and once there is more vapour than fuel in it.
+const FULL_EXPLODES: f32 = 0.02;
+const EMPTY_EXPLODES: f32 = 0.07;
+/// How likely it is each second that the reheat lights what runs out of the body's tank in
+/// front of it, when that is torn open.
+const REHEAT_LIGHTS: f32 = 0.025;
 /// How likely it is each second that a full fire of an engine gets to the body's tank.
 const SPREADS: f32 = 0.02;
 /// And what that takes from the tank.
@@ -114,6 +121,7 @@ impl Tanks {
     pub fn step(&mut self, jet: &mut Jet, random: &mut Random, seconds: f32) -> f32 {
         let leaks = self.leaks(jet);
         self.leak(jet, leaks, seconds);
+        self.light_by_reheat(jet, leaks[BODY_FIRE] * seconds, random);
 
         if self.fires == [0.0; 3] {
             return 0.0;
@@ -123,6 +131,8 @@ impl Tanks {
         let mut spreads = 0.0;
         let feeds = if jet.fuel_kilograms > 0.0 { ENGINE_FEEDS * jet.throttle.min(1.0) } else { 0.0 };
         let pushes = [jet.systems.push(0), jet.systems.push(1)];
+        let filled = self.shares[BODY_FIRE] * jet.fuel_kilograms / (FIRST_SHARES[BODY_FIRE] * FULL_KILOGRAMS);
+        let explodes = EMPTY_EXPLODES + (FULL_EXPLODES - EMPTY_EXPLODES) * filled.min(1.0);
         let airframe = &mut jet.airframe;
 
         for (at, (engine, elevon)) in ENGINES.into_iter().enumerate() {
@@ -149,11 +159,20 @@ impl Tanks {
         airframe.wear_system(System::Hydraulics, burnt * BURNS_NEARBY);
         airframe.wear_system(System::Avionics, burnt * BURNS_NEARBY);
 
-        if burnt > 0.0 && random.happens(burnt * EXPLODES) {
+        if burnt > 0.0 && random.happens(burnt * explodes) {
             return f32::INFINITY;
         }
 
         damage + burnt * BODY_FIRE_DAMAGE
+    }
+
+    /// The fuel trails past the nozzles. A pilot who leaves the reheat off runs no such risk.
+    fn light_by_reheat(&mut self, jet: &Jet, leaked: f32, random: &mut Random) {
+        let is_lit = jet.throttle > 1.0 && jet.airframe.has_reheat() && jet.systems.has_reheat();
+
+        if leaked > 0.0 && is_lit && self.fires[BODY_FIRE] == 0.0 && random.happens(leaked * REHEAT_LIGHTS) {
+            self.fires[BODY_FIRE] = FIRST_FLAMES;
+        }
     }
 
     /// One fire goes on: stronger by what feeds it, weaker by the wind. Returns how much
@@ -174,7 +193,6 @@ impl Tanks {
 mod tests {
     use super::*;
 
-    use crate::jet::FIGHT_FUEL_KILOGRAMS;
     use glam::{Quat, Vec3};
 
     const STEP: f32 = 1.0 / 60.0;
@@ -219,6 +237,25 @@ mod tests {
         go_on(&mut tanks, &mut jet, 90.0);
         assert_eq!((jet.fuel_kilograms, tanks.leaks(&jet)), (0.0, [0.0; 3]));
         assert!(!jet.airframe.has_lost(Part::LeftEngine), "dry is not broken");
+    }
+
+    #[test]
+    fn the_reheat_lights_what_leaks_in_front_of_it() {
+        let burns = |throttle: f32| {
+            (0..60)
+                .filter(|seed| {
+                    let (mut tanks, mut jet) = (Tanks::default(), jet(throttle));
+                    let mut random = Random::new(*seed);
+                    jet.airframe.wear_system(System::BodyTank, 0.6);
+                    (0..1800).for_each(|_| _ = tanks.step(&mut jet, &mut random, STEP));
+
+                    tanks.fires[BODY_FIRE] > 0.0
+                })
+                .count()
+        };
+
+        assert_eq!(burns(1.0), 0);
+        assert!((8..45).contains(&burns(1.3)), "{}", burns(1.3));
     }
 
     #[test]

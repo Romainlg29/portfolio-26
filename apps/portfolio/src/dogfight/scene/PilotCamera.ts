@@ -1,6 +1,12 @@
 import { type PerspectiveCamera, Quaternion, Vector3 } from "three";
 import type { Combat } from "../combat/Combat";
-import { buffetOf, isWingTooFast, roughnessOf, stallShareOf } from "./buffet";
+import {
+  buffetOf,
+  isWingTooFast,
+  roughnessOf,
+  stallShareOf,
+  strainOf,
+} from "./buffet";
 import { Jolt } from "./Jolt";
 
 /** The pilot's eye, in the jet's frame. */
@@ -134,6 +140,7 @@ export class PilotCamera {
       landing.rolls * ROLL_SHAKE_METERS +
       landing.grinds * GRIND_SHAKE_METERS +
       Number(isWingTooFast(view)) * OVERSPEED_SHAKE_METERS +
+      strainOf(shown.own.health, own.loadFactor) * TORN_SHAKE_METERS +
       buffetOf(airframe, damage) * speed * speed * TORN_SHAKE_METERS +
       roughnessOf(airframe, damage) *
         Math.min(own.throttle, 1) *

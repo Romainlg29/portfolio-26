@@ -37,13 +37,21 @@ impl Combatant {
         self.health < FULL_HEALTH
             || self.jet.airframe != Airframe::default()
             || self.tanks.fires != [0.0; 3]
+            || self.innards != Innards::default()
             || self.jet.systems.is_worn()
             || self.jet.systems.is_lame()
     }
 
     fn mend(&mut self) {
         self.health = FULL_HEALTH;
+        for (index, engine) in [Part::LeftEngine, Part::RightEngine].into_iter().enumerate() {
+            // The new one is started from outside
+            if self.jet.airframe.has_lost(engine) {
+                self.jet.systems.engines[index] = 1.0;
+            }
+        }
         self.jet.airframe = Airframe::default();
+        self.innards = Innards::default();
         // Who lies on the ground, or lacks a leg, is lifted on to new ones
         if self.jet.systems.is_lame() {
             wheels::set_upright(&mut self.jet);

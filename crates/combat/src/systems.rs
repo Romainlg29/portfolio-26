@@ -164,6 +164,8 @@ pub(crate) struct Around {
     pub load_factor: f32,
     /// Its wheels or its belly touch an airfield
     pub is_on_ground: bool,
+    /// Which engines are broken for good
+    pub are_broken: [bool; 2],
 }
 
 fn towards(value: f32, goal: f32, step: f32) -> f32 {
@@ -408,6 +410,7 @@ impl Systems {
                 around.speed > WINDMILL_SPEED || self.is_auxiliary_running() || before[1 - engine] >= DRIVES;
             let can_light = has_spark && has_air && around.altitude_meters < RELIGHT_METERS;
             let burns = is_fed
+                && !around.are_broken[engine]
                 && !self.is_shut(engine)
                 && self.ice < CHOKES_AT
                 && (turning >= BURNS_BY_ITSELF || can_light);
@@ -426,8 +429,13 @@ mod tests {
     use super::*;
 
     const STEP: f32 = 1.0 / 60.0;
-    const FAST: Around =
-        Around { speed: 250.0, altitude_meters: 5_000.0, load_factor: 1.0, is_on_ground: false };
+    const FAST: Around = Around {
+        speed: 250.0,
+        altitude_meters: 5_000.0,
+        load_factor: 1.0,
+        is_on_ground: false,
+        are_broken: [false; 2],
+    };
 
     #[test]
     fn the_gear_stays_down_with_weight_on_it() {

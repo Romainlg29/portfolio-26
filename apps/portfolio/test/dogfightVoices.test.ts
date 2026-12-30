@@ -200,7 +200,7 @@ describe("an instructor", () => {
 const YOU = {
   health: 1,
   airframe: {},
-  damage: { systems: {}, fires: [0, 0, 0], leaks: [] },
+  damage: { systems: {}, fires: [0, 0, 0], leaks: [], oil: [1, 1] },
   fuelKilograms: 5000,
   rounds: 100,
   decoys: 2,

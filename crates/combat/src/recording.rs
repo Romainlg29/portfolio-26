@@ -215,6 +215,10 @@ const IS_GEAR_OUT: i32 = 1 << 15;
 /// Then what is broken of its wheels, as `Systems::broken` has it.
 const BROKEN_AT: usize = 16;
 const BROKEN: i32 = 0x3f;
+/// Then how much of each engine's oil is gone, in sevenths. Files from before that have none
+/// there, which says that all of it is still in.
+const OIL_GONE_AT: [usize; 2] = [22, 25];
+const OIL_GONE: i32 = 7;
 /// Of its push, less than which an engine is as good as out.
 const STANDS_STILL: f32 = 0.5;
 
@@ -449,7 +453,11 @@ pub(crate) fn numbers_of(
         | (i32::from(jet.systems.push(0) < STANDS_STILL) * LEFT_HAS_STOPPED)
         | (i32::from(jet.systems.push(1) < STANDS_STILL) * RIGHT_HAS_STOPPED)
         | (i32::from(jet.systems.gear > 0.5) * IS_GEAR_OUT)
-        | (i32::from(jet.systems.broken()) << BROKEN_AT);
+        | (i32::from(jet.systems.broken()) << BROKEN_AT)
+        | OIL_GONE_AT
+            .into_iter()
+            .zip(combatant.innards.oil)
+            .fold(0, |gone, (at, left)| gone | (((1.0 - left) * OIL_GONE as f32).round() as i32) << at);
     let values = jet
         .position
         .to_array()
@@ -717,13 +725,14 @@ impl Shown {
         let surfaces = Surfaces::from_array(std::array::from_fn(|_| next()));
         let (fuel_kilograms, health) = (next(), next());
         let airframe = std::array::from_fn(|_| next());
+        let [rounds, decoys, chaff, stores, flags]: [i32; WHOLE] =
+            std::array::from_fn(|index| numbers[NUMBERS - WHOLE + index]);
         let damage = Damage {
             systems: std::array::from_fn(|_| next()),
             fires: std::array::from_fn(|_| next()),
             leaks: std::array::from_fn(|_| next()),
+            oil: OIL_GONE_AT.map(|at| 1.0 - (flags >> at & OIL_GONE) as f32 / OIL_GONE as f32),
         };
-        let [rounds, decoys, chaff, stores, flags]: [i32; WHOLE] =
-            std::array::from_fn(|index| numbers[NUMBERS - WHOLE + index]);
 
         Self {
             motion: Motion {

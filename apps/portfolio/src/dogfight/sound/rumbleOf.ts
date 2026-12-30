@@ -1,11 +1,18 @@
 import type { Combat } from "../combat/Combat";
-import { buffetOf, isWingTooFast, stallShareOf } from "../scene/buffet";
+import {
+  buffetOf,
+  isWingTooFast,
+  stallShareOf,
+  strainOf,
+} from "../scene/buffet";
 
 /** The air that tears at what is broken, at full speed. */
 const TORN_LEVEL = 0.8;
 /** The same as the wing nears its stall, and in gusts of so many m/s. */
 const STALL_LEVEL = 0.5;
 const OVERSPEED_LEVEL = 0.6;
+/** And as a broken hull is about to give way under a pull. */
+const STRAIN_LEVEL = 0.8;
 const GUST_LEVEL = 0.35;
 const STRONG_GUSTS = 5;
 /** And as it rolls, or slides on its skin. */
@@ -39,6 +46,7 @@ export const rumbleOf = (
     ROLL_LEVEL * landing.rolls +
     GRIND_LEVEL * landing.grinds +
     OVERSPEED_LEVEL * Number(isWingTooFast(view)) +
+    STRAIN_LEVEL * strainOf(shown.own.health, own.loadFactor) +
     STALL_LEVEL * stallShareOf(own.angleOfAttackRadians) +
     GUST_LEVEL * rough * rough;
 

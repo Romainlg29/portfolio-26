@@ -356,6 +356,7 @@ impl Jet {
             altitude_meters: self.position.y,
             load_factor: self.load_factor,
             is_on_ground: rolling.is_some(),
+            are_broken: [Part::LeftEngine, Part::RightEngine].map(|engine| self.airframe.has_lost(engine)),
         };
         self.systems.step(controls.switches, breeze, &around, seconds);
         if let Some(rolling) = &rolling {

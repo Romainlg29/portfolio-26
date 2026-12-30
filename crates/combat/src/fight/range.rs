@@ -5,6 +5,8 @@ use super::*;
 use serde::{Deserialize, Serialize};
 
 /// How long until the next target is there, and until what is spent is back.
+/// Who learns to shoot need not hit as well as in a fight.
+const TARGET_TOUGHNESS: f32 = 0.6;
 const SECONDS_TO_NEXT: f32 = 4.0;
 const SECONDS_TO_REFILL: f32 = 5.0;
 const TARGET_LOWEST_METERS: f32 = 2_500.0;
@@ -168,6 +170,7 @@ impl Fight {
         place.y = own.position.y.clamp(lowest, TARGET_HIGHEST_METERS);
 
         let mut target = Combatant::new(Side::Two, entry.loadout(), terms);
+        target.toughness = TARGET_TOUGHNESS;
         target.jet = Jet::new(place, Quat::from_rotation_arc(Vec3::NEG_Z, way), terms.start_speed);
         if let Some(winds) = self.winds() {
             target.jet.velocity += winds.steady(place.y);
@@ -376,7 +379,9 @@ mod tests {
         for (entry, is_hurt) in [(Entry::BehindWithHeat, false), (Entry::HeadOn, true)] {
             let mut fight = Fight::range(Loadout::default(), true, 1).with_entry(entry);
             let before = fight.combatants[0].jet.airframe;
-            let strike = fight.combatants[0].jet.airframe.shoot(Vec3::Z * 20.0, Vec3::NEG_Z * 20.0, 30.0);
+            let (from, to) = (Vec3::Z * 20.0, Vec3::NEG_Z * 20.0);
+            let random = &mut fight.random;
+            let strike = fight.combatants[0].jet.airframe.shoot(from, to, 30.0, 1_050.0, random);
             fight.hit(
                 Side::One,
                 Side::Two,
