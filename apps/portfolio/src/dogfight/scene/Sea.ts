@@ -42,10 +42,13 @@ import type { GroundShade } from "../ground";
 import { SeaFrame } from "./seaFrame";
 import { asWorn } from "./sight";
 
-/** To the horizon, in rings that grow: what is near needs small triangles. */
-const RINGS = 30;
+/**
+ * To the horizon, in rings that grow: what is near needs small triangles, all
+ * the more from a runway that is a few metres above it.
+ */
+const RINGS = 38;
 const SPOKES = 72;
-const FIRST_RING_METERS = 60;
+const FIRST_RING_METERS = 6;
 const LAST_RING_METERS = 260_000;
 
 /** The middle of the arena on the globe, as the land has it. */
