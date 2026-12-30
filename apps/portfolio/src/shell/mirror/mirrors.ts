@@ -1,7 +1,10 @@
 import { afterFrame } from "@/scene/afterFrame";
 
+/** A canvas that says how often it was painted: `vite/stillGlass.ts` has Glisse read it. */
+type Strip = HTMLCanvasElement & { copies?: number };
+
 /** The strips there are of the picture, each a canvas right under what it repeats. */
-const strips = new Set<HTMLCanvasElement>();
+const strips = new Set<Strip>();
 /** Fine enough for what is seen through glass, and little to copy. */
 const PIXEL_RATIO = 1.5;
 /** Asks the scene for a frame, for a strip that has just come. */
@@ -34,7 +37,7 @@ export const partUnder = (
   ];
 };
 
-const copyTo = (strip: HTMLCanvasElement, picture: HTMLCanvasElement): void => {
+const copyTo = (strip: Strip, picture: HTMLCanvasElement): void => {
   const box = strip.getBoundingClientRect();
   const shown = picture.getBoundingClientRect();
   const width = Math.round(box.width * PIXEL_RATIO);
@@ -56,10 +59,11 @@ const copyTo = (strip: HTMLCanvasElement, picture: HTMLCanvasElement): void => {
       width,
       height,
     );
+  strip.copies = (strip.copies ?? 0) + 1;
 };
 
 /** Has a strip follow the picture. Returns how to stop it. */
-export const addStrip = (strip: HTMLCanvasElement): (() => void) => {
+export const addStrip = (strip: Strip): (() => void) => {
   strips.add(strip);
   restsUntil = 0;
   askFrame();

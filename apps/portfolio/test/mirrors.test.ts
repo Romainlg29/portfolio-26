@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   addStrip,
@@ -6,6 +7,7 @@ import {
   needsMirror,
   partUnder,
 } from "@/shell/mirror/mirrors";
+import { letGlassRest } from "../vite/stillGlass";
 
 const SAFARI =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1";
@@ -47,7 +49,7 @@ const setUp = (copyMilliseconds: number) => {
     height: 0,
     getBoundingClientRect: () => box,
     getContext: () => ({ drawImage }),
-  } as unknown as HTMLCanvasElement;
+  } as unknown as HTMLCanvasElement & { copies?: number };
   const clock = vi
     .spyOn(performance, "now")
     .mockImplementation(() => Date.now());
@@ -56,6 +58,7 @@ const setUp = (copyMilliseconds: number) => {
   const stopStrip = addStrip(canvas);
 
   return {
+    canvas,
     drawImage,
     draw: () => copyPicture(canvas),
     stop: () => {
@@ -65,6 +68,18 @@ const setUp = (copyMilliseconds: number) => {
     },
   };
 };
+
+describe("the glass over a still picture", () => {
+  it("is not drawn again: the installed Glisse can be told so", () => {
+    const glisse = readFileSync(
+      new URL("../node_modules/glisse/dist/index.js", import.meta.url),
+      "utf8",
+    );
+
+    expect(letGlassRest(glisse)).toContain("media.copies ?? frame");
+    expect(() => letGlassRest("another version")).toThrow("Glisse");
+  });
+});
 
 describe("the copies of it", () => {
   afterEach(() => void vi.useRealTimers());
@@ -80,7 +95,7 @@ describe("the copies of it", () => {
   });
 
   it("are of every picture where they cost nothing", async () => {
-    const { draw, drawImage, stop } = setUp(0);
+    const { canvas, draw, drawImage, stop } = setUp(0);
 
     await vi.advanceTimersByTimeAsync(0);
     drawImage.mockClear();
@@ -89,6 +104,7 @@ describe("the copies of it", () => {
       await Promise.resolve();
     }
     expect(drawImage).toHaveBeenCalledTimes(10);
+    expect(canvas.copies).toBe(11);
     stop();
   });
 
