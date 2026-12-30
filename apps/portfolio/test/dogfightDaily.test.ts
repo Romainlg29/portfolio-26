@@ -86,8 +86,7 @@ describe("the challenge of a day", () => {
 
 describe("what the menu says of it", () => {
   it("tells the time, the streak, and who was faster", () => {
-    flySchool(DRONES, fly);
-
+    const { run } = flySchool(DRONES, fly);
     const read = (standing: DayResult["standing"]) => {
       const { day } = useSchool.getState();
 
@@ -99,7 +98,7 @@ describe("what the menu says of it", () => {
 
     expect(read(null)?.hero).toEqual({
       picture: "won",
-      text: "0:49.0",
+      text: formatSeconds(run.allSeconds),
       isBad: false,
     });
     expect(read(null)?.lines).toEqual([
