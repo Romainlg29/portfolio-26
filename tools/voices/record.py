@@ -16,6 +16,7 @@ import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 HERE = Path(__file__).resolve().parent
 WORKSPACE = Path(os.environ.get("VOICES_WORKSPACE", ".")).resolve()  # samples, models, takes
@@ -32,7 +33,6 @@ LINES = json.loads((HERE / "lines.json").read_text(encoding="utf-8"))
 MANIFEST = WORKSPACE / "takes" / "manifest.json"
 
 FIRST_SEED = 1001
-MAX_TAKES = 5  # the first one and 4 more
 CPU_THREADS = 6  # for the speech model; the recogniser takes 4 more
 TOKENS_PER_SECOND = 12.5
 PITCH_MARGIN = 3  # semitones outside the sample's own range
@@ -55,7 +55,7 @@ NUMBERS = {
     "90": "ninety", "200": "two hundred", "250": "two hundred and fifty", "360": "three sixty",
     "1300": "thirteen hundred", "2000": "two thousand",
 }
-SPELLINGS = {"metres": "meters", "towards": "toward", "farther": "further", "ok": "okay", "missle": "missile", "breaks": "brakes", "site": "sight", "gs": "g", "yoyo": "yo yo", "yoyos": "yo yos"}
+SPELLINGS = {"metres": "meters", "towards": "toward", "farther": "further", "ok": "okay", "missle": "missile", "tire": "tyre", "sync": "sink", "write": "right", "breaks": "brakes", "site": "sight", "gs": "g", "yoyo": "yo yo", "yoyos": "yo yos"}
 
 
 def words(text):
@@ -92,6 +92,13 @@ def pitch(wav, sr):
     return float(np.median(f0[voiced])) if voiced.sum() >= 8 else None  # 40 ms
 
 
+def has_stray_pause(wav, sr, text):
+    """Whether it stops for longer than 0.2 s in a text that has no comma or stop inside."""
+    speech = librosa.effects.split(wav, top_db=30, frame_length=512, hop_length=128)
+    longest = max((b[0] - a[1] for a, b in zip(speech[:-1], speech[1:])), default=0)
+    return longest > 0.2 * sr and not re.search(r"[.,:;!?]\s", text)
+
+
 class Checker:
     def __init__(self):
         from faster_whisper import WhisperModel
@@ -125,7 +132,11 @@ class Checker:
         letters = len(re.sub(r"[^a-z]", "", text.lower()))
         median = pitch(wav, sr)
         heard = self.hear(wav, sr)
-        errors = word_errors(text, heard)
+        with TemporaryDirectory() as folder:  # and again as the game plays it: Opus can blur a consonant
+            sf.write(Path(folder) / "take.wav", wav, sr, subtype="PCM_16")
+            encode(Path(folder) / "take.wav", Path(folder) / "take.webm")
+            heard_encoded = self.hear(decode(Path(folder) / "take.webm"), 48000)
+        errors = max(word_errors(text, heard), word_errors(text, heard_encoded))
         tail = db(rms(wav[-int(0.05 * sr):])) - db(rms(spoken))
         problems = []
         if rms(wav) < 0.005:
@@ -136,6 +147,8 @@ class Checker:
             problems.append("odd length")
         if max((b[0] - a[1] for a, b in zip(speech[:-1], speech[1:])), default=0) > 1.5 * sr:
             problems.append("long gap")
+        if has_stray_pause(wav, sr, text):
+            problems.append("pause")
         if tail > -20:
             problems.append("abrupt end")
         if median is None or not low <= median <= high:
@@ -148,13 +161,14 @@ class Checker:
             "semitones_from_usual": round(12 * float(np.log2(median / usual)), 1) if median else None,
             "tail_db": round(tail, 1),
             "heard": heard,
+            "heard_encoded": heard_encoded,
             "word_errors": errors,
             "problems": problems,
         }
 
 
 def rank(take, calmest):
-    cost = {"silent": 100, "clipped": 20, "odd length": 20, "long gap": 10, "abrupt end": 8, "pitch": 5, "words": 5}
+    cost = {"silent": 100, "clipped": 20, "odd length": 20, "long gap": 10, "pause": 8, "abrupt end": 8, "pitch": 5, "words": 5}
     total = sum(cost[p] for p in take["problems"]) + 5 * take["word_errors"]
     off = abs(take["semitones_from_usual"]) if take["semitones_from_usual"] is not None else 12
     return (total, off if calmest else 0, take["seed"])
@@ -204,7 +218,7 @@ def write_manifest(manifest):
     temporary.replace(MANIFEST)
 
 
-def pending(manifest, voice, only):
+def pending(manifest, voice, only, most):
     """Lines that still need a take, with the seed to use, shortest first."""
     todo = []
     for line, text in LINES[VOICES[voice]["lines"]].items():
@@ -216,7 +230,7 @@ def pending(manifest, voice, only):
         takes = entry["takes"]
         good = [t for t in takes if not t["problems"]]
         wants_all = line in VOICES[voice].get("calmest", [])
-        if len(takes) < MAX_TAKES and (wants_all or not good):
+        if len(takes) < most and (wants_all or not good):
             todo.append((len(takes), len(text), line))
     first = min((n for n, _, _ in todo), default=0)
     return [(line, FIRST_SEED + n) for n, _, line in sorted(todo) if n == first]
@@ -243,7 +257,7 @@ def record(args):
             folder = WORKSPACE / "takes" / voice
             folder.mkdir(parents=True, exist_ok=True)
             prompt = tts.create_voice_clone_prompt(ref_audio=str(WORKSPACE / settings["reference"]), ref_text=settings["transcript"])
-            while todo := pending(manifest, voice, only):
+            while todo := pending(manifest, voice, only, args.takes):
                 checks, size = [], args.batch
                 while todo:
                     group, seed = todo[:size], todo[0][1]
@@ -341,6 +355,7 @@ if __name__ == "__main__":
     parser.add_argument("--voices", default=",".join(VOICES))
     parser.add_argument("--only", default="", help="line ids, separated by commas")
     parser.add_argument("--batch", type=int, default=8, help="lines made at the same time")
+    parser.add_argument("--takes", type=int, default=5, help="the most takes of a line")
     parser.add_argument("--mode", default="hybrid", choices=["hybrid", "cpu"])
     arguments = parser.parse_args()
     (record if arguments.command == "record" else finish)(arguments)
