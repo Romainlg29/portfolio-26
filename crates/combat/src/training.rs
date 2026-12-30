@@ -76,7 +76,7 @@ impl Training {
         let mut bot = Bot::new(Side::Two, skill, seed.wrapping_add(1));
 
         if let Some(network) = network {
-            bot = bot.with_network(network.clone());
+            bot = bot.with_network(network.clone()).in_battle(battle);
         }
 
         let fight = Fight::of(battle, [loadout, Loadout::default()], seed);
