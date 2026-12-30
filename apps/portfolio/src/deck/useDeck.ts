@@ -32,6 +32,7 @@ import {
   WORN,
   writeWish,
 } from "./protocol";
+import { hasRunOut } from "./memoryGuard";
 import { pressLook } from "./useLook";
 import { pressWornKeys } from "./wornKeys";
 import { openWornAccount, pressWornAccount } from "./wornAccount";
@@ -70,19 +71,22 @@ const EMPTY: Deck = {
 export const useDeck = create<Deck>()(() => EMPTY);
 
 /**
- * `/?together` keeps both on any device, to try whether its memory is enough.
+ * `/?together` keeps both on a headset too, to try whether its memory is enough.
  * Nothing links to it. It is read at once, as the address changes with the view.
  */
 const isTogetherAsked =
   typeof location !== "undefined" &&
   new URLSearchParams(location.search).has("together");
 
+/** Asked as the page opens: later the note is of this one. */
+const isShortOfMemory = hasRunOut();
+
 /**
- * Whether the fight can be kept in a frame beside the hangar. A phone or a
- * headset is taken to have no memory for both, and goes to the dogfight's own page.
+ * Whether the fight can be kept in a frame beside the hangar. A headset goes to the
+ * dogfight's own page, and so does a phone that has once run out of memory for both.
  */
 export const canEmbed = (): boolean =>
-  isTogetherAsked || (!matchMedia("(pointer: coarse)").matches && !isHeadset());
+  isTogetherAsked || (!isShortOfMemory && !isHeadset());
 
 let untilDark: ReturnType<typeof setTimeout> | undefined;
 
