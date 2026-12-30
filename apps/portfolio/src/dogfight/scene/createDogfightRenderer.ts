@@ -11,6 +11,12 @@ import { fitHeadset } from "./fitHeadset";
 /**
  * The renderer's factory, for R3F. Its depth is kept the other way round, which
  * tells apart both the cockpit's switches and a jet that is 10 km away.
+ *
+ * On the page `CloudView` smooths the edges of all that is solid, in a picture of
+ * its own. What the renderer draws over it is clouds, smoke and flames, whose edges
+ * are soft: smoothed as well, they took a phone four times their picture's memory.
+ * A headset has all of it drawn at once, and smoothed.
+ * @param antialias Whether edges are smoothed at all
  */
 export const createDogfightRenderer = (
   antialias: boolean,
@@ -20,7 +26,7 @@ export const createDogfightRenderer = (
   sceneDepth().value.type = FloatType;
 
   const create = webgpuGl({
-    antialias,
+    antialias: antialias && isHeadset(),
     powerPreference: "high-performance",
     reversedDepthBuffer: true,
     forceWebGL: drawsByWebGL(),

@@ -2,7 +2,6 @@ import { Explosions, EXPLOSIONS_QUALITY } from "@aeronautic/damage";
 import type { CapturedShape } from "@aeronautic/core";
 import { Object3D, Vector3 } from "three";
 import type { QualityTier } from "@/quality";
-import { isHeadset } from "@/quality/isHeadset";
 import { solidScene } from "../clouds/solidScene";
 import type { ShownJet } from "../combat/ShownFight";
 import { drawsSmoke } from "../vr/wornDetail";
@@ -46,8 +45,8 @@ export class Blasts {
       quality: { ...EXPLOSIONS_QUALITY[tier], lights: 0 },
       radiusMeters: RADIUS_METERS,
       smokeSeconds: SMOKE_SECONDS,
-      // On its flat page a headset has no other depth to hide them by
-      backdrop: isHeadset() ? solidScene : undefined,
+      // Not the frame's own depth: that would be copied, and be empty on a headset
+      backdrop: solidScene,
     });
     this._stopLight = keepLit(this._explosions);
     this.object = this._explosions.group;
