@@ -17,14 +17,18 @@ export const FlightPaths: FC<{ film: FlightReplay }> = ({ film }) => {
   );
 
   useEffect(() => () => void (ribbons.visible = false), [ribbons]);
-  useFrame(({ camera }) => {
+  useFrame(({ camera, size, viewport }) => {
     const isShown =
       film.isOpen &&
       useFlightReplay.getState().isSurveyed &&
       useFilmOptions.getState().hasPaths;
 
     ribbons.visible = isShown;
-    if (isShown) ribbons.follow(film, camera as PerspectiveCamera);
+    if (!isShown) return;
+
+    const rows = size.height * viewport.dpr;
+
+    ribbons.follow(film, camera as PerspectiveCamera, rows);
   }, AFTER_JETS);
 
   return <primitive object={ribbons} />;

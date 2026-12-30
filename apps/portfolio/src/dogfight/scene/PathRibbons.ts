@@ -101,14 +101,19 @@ export class PathRibbons extends Mesh<BufferGeometry, MeshBasicNodeMaterial> {
     this.material.opacityNode = ink.w.mul(edge);
   }
 
-  /** @hot */
-  follow(film: FlightReplay, camera: PerspectiveCamera): void {
+  /**
+   * `rows` is how many pixels high the picture is.
+   * @hot
+   */
+  follow(film: FlightReplay, camera: PerspectiveCamera, rows: number): void {
     const { flight } = useFlightReplay.getState();
+    // Half a pixel more on each side, as the last one fades
+    const half = HALF_WIDTH + 0.5 / rows;
 
     this._count = 0;
     this._corners = 0;
     this._width =
-      (HALF_WIDTH * 2 * Math.tan((camera.fov * Math.PI) / 360)) / camera.zoom;
+      (half * 2 * Math.tan((camera.fov * Math.PI) / 360)) / camera.zoom;
     for (const { who, team } of flight?.jets ?? NOBODY) {
       const { isSeen, position } = jetOf(film, who);
 
