@@ -59,6 +59,7 @@ const copyTo = (strip: HTMLCanvasElement, picture: HTMLCanvasElement): void => {
 /** Has a strip follow the picture. Returns how to stop it. */
 export const addStrip = (strip: HTMLCanvasElement): (() => void) => {
   strips.add(strip);
+  restsUntil = 0;
   askFrame();
 
   return () => void strips.delete(strip);
@@ -73,7 +74,42 @@ export const feedStrips = (ask: () => void): (() => void) => {
   };
 };
 
-/** Copies what was just drawn. It must be asked in the frame that drew it. */
+/** For how much longer than it took a copy is left, for the copies to be a tenth at most. */
+const RESTS_PER_COPY = 9;
+/** One slow copy, while something loads, is not to leave the glass behind for long. */
+const LONGEST_REST_MILLISECONDS = 1000;
+
+/** How long to leave the strips as they are after a copy that took a while. */
+export const restAfter = (copyMilliseconds: number): number =>
+  Math.min(copyMilliseconds * RESTS_PER_COPY, LONGEST_REST_MILLISECONDS);
+
+let restsUntil = 0;
+let untilNext: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * Copies what was just drawn. It must be asked in the frame that drew it. Safari has the
+ * page wait there for its graphics process, for as long as that has other work: the
+ * strips then miss some pictures, but never the last.
+ */
 export const copyPicture = (picture: HTMLCanvasElement): void => {
+  if (strips.size === 0) return;
+
+  const start = performance.now();
+
+  if (start < restsUntil) {
+    untilNext ??= setTimeout(() => {
+      untilNext = undefined;
+      askFrame();
+    }, restsUntil - start);
+
+    return;
+  }
+
+  clearTimeout(untilNext);
+  untilNext = undefined;
   for (const strip of strips) copyTo(strip, picture);
+
+  const end = performance.now();
+
+  restsUntil = end + restAfter(end - start);
 };

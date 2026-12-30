@@ -1,7 +1,7 @@
 import { useFrame } from "@react-three/fiber";
 import { type FC, use, useEffect } from "react";
 import type { PerspectiveCamera } from "three";
-import { useQuality } from "@/quality";
+import { type QualityTier, useQuality } from "@/quality";
 import { isCalm } from "@/scene/isCalm";
 import { useInstance } from "@aeronautic/core/react";
 import { VisorLight } from "../boot/VisorLight";
@@ -10,7 +10,9 @@ import { useDogfight } from "../combat/useDogfight";
 import type { Theatre } from "../replay/Theatre";
 import { CockpitGlass } from "../glass/CockpitGlass";
 import type { HeadUpDisplay } from "../hud/HeadUpDisplay";
+import { loadGroundLight } from "../ground";
 import { useVr } from "../vr/useVr";
+import { amountsOf } from "./amounts";
 import { FlightReady } from "./FlightReady";
 import { FIRST } from "./frames";
 import { loadStoreShapes } from "./storeShapes";
@@ -111,6 +113,17 @@ const useSeat = (dogfight: Dogfight, booms: SonicBooms) =>
     (seat) => seat.free(),
   );
 
+const useBooms = (theatre: Theatre): SonicBooms => {
+  const booms = useInstance(() => new SonicBooms(theatre, isCalm()), [theatre]);
+
+  useEffect(() => booms.connect(), [booms]);
+
+  return booms;
+};
+
+const lightFor = ({ rules }: Dogfight, tier: QualityTier) =>
+  loadGroundLight(rules, amountsOf(tier).shadeStride);
+
 /** What goes by in a frame: one of the video's, while a clip is made. */
 const stepOf = ({ clips }: Dogfight, delta: number): number =>
   clips.stepOf(Math.min(delta, LONGEST_FRAME_SECONDS));
@@ -125,20 +138,20 @@ export const World: FC<WorldProps> = ({
   display,
   onReady,
 }) => {
-  // First of all: what is made before a pause is made again after it
-  const shapes = use(loadStoreShapes());
   const { tier } = useQuality();
-  const surroundings = useSurroundings(dogfight.rules);
+  // First of all: what is made before a pause is made again after it
+  const lighting = lightFor(dogfight, tier);
+  const shapes = use(loadStoreShapes());
+  const surroundings = useSurroundings(dogfight.rules, use(lighting));
   const { dome, ground, sea, runways, clouds, skies } = surroundings;
   const wisps = useInstance(() => new Wisps(), []);
   const missiles = useMissiles(tier, theatre, shapes);
   const fires = useFires(tier, theatre, dogfight.rules);
   const { particles } = fires;
-  const booms = useInstance(() => new SonicBooms(theatre, isCalm()), [theatre]);
+  const booms = useBooms(theatre);
   const seat = useSeat(dogfight, booms);
 
   useEffect(() => display.connect(), [display]);
-  useEffect(() => booms.connect(), [booms]);
 
   useFrame((state, delta) => {
     const eyes = state.camera as PerspectiveCamera;

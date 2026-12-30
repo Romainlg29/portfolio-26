@@ -10,7 +10,6 @@ import {
   type Vector3,
 } from "three";
 import type { MeshBasicNodeMaterial, Node, WebGPURenderer } from "three/webgpu";
-import { SUN_DIRECTION } from "../scene/air";
 import { Buildings, type BuildingsOptions } from "./Buildings";
 import {
   createGroundColor,
@@ -18,9 +17,9 @@ import {
   GroundMaterial,
   type GroundShade,
 } from "./GroundMaterial";
-import type { GroundHeights } from "./heights";
 import { createRockTexture } from "./rockTexture";
-import { castShadows, createShadeTexture, shadeScaleOf } from "./shade";
+import type { GroundLight } from "./shade";
+import { createShadeTexture, shadeScaleOf } from "./shadeTexture";
 
 /** Where it is on the globe, for earthkit: anywhere would do. */
 const MIDDLE: [number, number] = [8.665, 42.27];
@@ -70,7 +69,7 @@ export type LandDetail = { isFineLand: boolean; hasBuildings: boolean };
 export type SecondView = { camera: Camera; pixels: number };
 
 export type GroundOptions = {
-  heights: GroundHeights;
+  light: GroundLight;
   /** Of its `tileset.json` */
   address: string;
   /** How many pixels of the screen one of a tile's picture may be spread on */
@@ -101,7 +100,7 @@ export class Ground extends Object3D {
   protected _second: SecondView | null = null;
 
   constructor({
-    heights,
+    light,
     address,
     coarsestPixels,
     buildings,
@@ -110,21 +109,18 @@ export class Ground extends Object3D {
     super();
     this._coarsestPixels = coarsestPixels;
 
-    const { near, far } = heights;
-    const farShadow = castShadows(far, SUN_DIRECTION, null);
-    const nearShadow = castShadows(near, SUN_DIRECTION, farShadow);
-    const farShade = createShadeTexture(farShadow);
+    const { near, far } = light;
+    const nearShade = createShadeTexture(near);
+    const farShade = createShadeTexture(far);
     const rock = createRockTexture();
     const color = createGroundColor(rock, farShade);
-
-    const nearShade = createShadeTexture(nearShadow);
 
     this._textures = [nearShade, farShade, rock];
 
     const shades: Partial<Record<string, GroundShade>> &
       Record<"near" | "far", GroundShade> = {
-      near: { texture: nearShade, scale: shadeScaleOf(near).scale },
-      far: { texture: farShade, scale: shadeScaleOf(far).scale },
+      near: { texture: nearShade, scale: shadeScaleOf(near) },
+      far: { texture: farShade, scale: shadeScaleOf(far) },
     };
 
     this.shades = [shades.near, shades.far];

@@ -630,6 +630,8 @@ of it.
   `MirrorFeed` copies what is under the glass, in the frame that drew it, to the two
   hidden strips of `MirrorStrips`. Glisse looks for them where the glass is, and takes
   what is in an element with `overflow: hidden` as cut at its edge, so `body` has none.
+  Each copy has Safari's page wait for its graphics process, so the strips rest for
+  nine times as long as a copy took, and take the last picture in any case.
 - It is set as Apple's own is over a dark picture (`glass.css`): nearly clear, a fine
   bright rim, what is behind bent far in, and words in the device's typeface. Over text
   it is darker and frosted, for its words to be read.
@@ -938,7 +940,7 @@ README has the protocol.
 - earthkit puts a tileset on the globe, and `Ground` puts it back about the middle
   of the arena. All tiles share one shader (`GroundMaterial`), which reads the
   picture of the one being drawn. The light and the shadows are the page's own, and
-  are worked out as it loads (`shade.ts`).
+  are worked out as it loads (`shade.ts`), by a worker: it takes half a second.
 - `PictureScale` draws coarser while frames are late, down to 0.6 of the finest,
   and tries a finer picture later: also one finer than the first, so a quick phone's
   gets as sharp as a computer's. Where a coarser one makes nothing faster it stays
