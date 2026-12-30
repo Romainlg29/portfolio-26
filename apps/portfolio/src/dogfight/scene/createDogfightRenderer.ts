@@ -4,6 +4,7 @@ import { FloatType } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { isHeadset } from "@/quality/isHeadset";
 import { drawsByWebGL } from "../drawsByWebGL";
+import { avoidTransients } from "@/scene/avoidTransients";
 import { keepPipelines } from "@/scene/keepPipelines";
 import { countBindings } from "./countBindings";
 import { fitHeadset } from "./fitHeadset";
@@ -33,6 +34,8 @@ export const createDogfightRenderer = (
   });
 
   return async (props) => {
+    avoidTransients();
+
     const renderer = await create(props);
 
     // Tiles fade in and out, by a pipeline that none may need in between

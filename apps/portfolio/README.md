@@ -552,7 +552,8 @@ The jet's normal maps are kept as two channels on the card, for half the memory.
 The four samples a pixel of the hangar, its reflection and the dogfight's solid picture
 are thrown away once they are smoothed (`keepSamplesInChip`, `storeMultisampled…`). Where
 the browser can say so to a phone's graphics chip, it never puts them in memory. So
-nothing may read the depth of the picture that the hangar draws.
+nothing may read the depth of the picture that the hangar draws. Safari 27.2 can be told
+so too, but its graphics process breaks down over it, so it is not (`avoidTransients`).
 
 ## What is downloaded, and when
 
