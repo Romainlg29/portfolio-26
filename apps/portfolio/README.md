@@ -633,7 +633,9 @@ of it.
   Each copy has Safari's page wait for its graphics process, so the strips rest for
   nine times as long as a copy took, and take the last picture in any case. It is made
   once the frame's code is over (`afterFrame`): Safari never shows a picture that was
-  read before.
+  read before. Glisse takes a canvas as another picture in each frame of the screen:
+  `vite/stillGlass.ts` has it go by the strips' count of copies, so that it rests
+  while nothing moves.
 - It is set as Apple's own is over a dark picture (`glass.css`): nearly clear, a fine
   bright rim, what is behind bent far in, and words in the device's typeface. Over text
   it is darker and frosted, for its words to be read.

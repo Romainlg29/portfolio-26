@@ -9,6 +9,7 @@ import { policy } from "./vite/policy.ts";
 import { preloadedFonts } from "./vite/fonts.ts";
 import { hangarPreloads } from "./vite/hangarPreloads.ts";
 import { prerenderedDocument } from "./vite/prerender.ts";
+import { stillGlass } from "./vite/stillGlass.ts";
 
 /**
  * Chunks of their own for what an update of the site leaves as it was, so that
@@ -37,6 +38,7 @@ export default defineConfig({
     hangarPreloads(),
     jetDrawing(),
     policy(),
+    stillGlass(),
     prerenderedDocument(),
   ],
   resolve: {
