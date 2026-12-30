@@ -29,6 +29,23 @@ export const AIRFIELDS = {
     eye: [0, 6, 25],
     looks: [0, -60, 300],
   },
+  /** Lined up with the others' runways, a few kilometres off */
+  airfieldCalvi: {
+    position: [10_620, 260, -32_500],
+    headingDegrees: 180,
+    speed: 0,
+    gear: 1,
+    eye: [0, 7, 28],
+    looks: [0, -70, 1500],
+  },
+  airfieldFigari: {
+    position: [32_970, 170, 87_814],
+    headingDegrees: 47,
+    speed: 0,
+    gear: 1,
+    eye: [0, 7, 28],
+    looks: [0, -70, 1500],
+  },
   /** Another jet, parked on it before the own one */
   airfieldParked: {
     position: [10_793, 5.45, 39_426],
@@ -38,6 +55,16 @@ export const AIRFIELDS = {
     gear: 1,
     foe: [0, 0, 60],
     eye: [-11, 0.4, 73],
+  },
+  /** The same at the speed of a landing, for what its tyres throw up */
+  airfieldRolling: {
+    position: [10_625, 5.45, 39_788],
+    headingDegrees: 25,
+    speed: 75,
+    throttle: 0,
+    gear: 1,
+    foe: [0, 0, 60],
+    eye: [-14, 2.5, 38],
   },
   gearFolding: {
     position: [9572, 350, 42_056],

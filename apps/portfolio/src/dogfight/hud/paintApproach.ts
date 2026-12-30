@@ -19,6 +19,9 @@ const GLIDE_WITHIN_METERS = 15_000;
 /** As in `crates/combat/src/fight/service.rs`: it stands. */
 const STANDS_AT = 1;
 
+/** Under what the page says there now and then, such as how to look round. */
+const ROWS_BELOW_TAPE = 80;
+
 const corner = new Vector3();
 const from: Spot = { x: 0, y: 0, isAhead: false };
 const to: Spot = { x: 0, y: 0, isAhead: false };
@@ -165,7 +168,7 @@ export const paintApproach = (scope: Scope, { combat, view }: Seen): void => {
         row,
         {
           x: scope.middleX,
-          y: tapeY(scope) + (50 + index * 17) * scope.scale,
+          y: tapeY(scope) + (ROWS_BELOW_TAPE + index * 17) * scope.scale,
         },
         { size: index === 0 ? 11 : 13, align: "center" },
       );

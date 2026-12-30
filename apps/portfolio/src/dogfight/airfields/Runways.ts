@@ -26,6 +26,8 @@ const LIT_METERS = 25_000;
  * from afar, and would stick out of it.
  */
 const NEARER = { least: 0.0006, most: 0.02, fromMeters: 500, toMeters: 6000 };
+/** How much of that way is left for the lamps. */
+const LAMPS_NEARER = 0.998;
 /** Of their light by night. The lamps that show the slope are seen by day too. */
 const BY_DAY = 0.45;
 const IN_STORM = 0.8;
@@ -121,7 +123,6 @@ export class Runways extends Group {
 
       lights.visible = away < LIT_METERS;
       strip.visible = away < SEEN_METERS;
-      lights.position.copy(position);
       lights.shine(strength);
 
       const share = Math.min(
@@ -136,6 +137,9 @@ export class Runways extends Group {
       // Smaller and nearer by as much, it looks the same
       strip.scale.setScalar(size);
       position.lerp(camera, 1 - size);
+      // A hair nearer yet, for the strip not to hide the lamps on it
+      lights.scale.setScalar(size * LAMPS_NEARER);
+      lights.position.copy(position).lerp(camera, 1 - LAMPS_NEARER);
     }
   }
 

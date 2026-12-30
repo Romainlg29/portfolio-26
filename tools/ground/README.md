@@ -28,6 +28,9 @@ pnpm --filter portfolio rules           # the heights are compiled into the page
 - **Heights** are whole steps of 2 m, each written as what it is off a guess from its neighbours (`heights.pack`), and how
   many in a row are as guessed: the open sea takes next to nothing. The sea is at -20 m, for a clear coast. Along the edge of `near` the heights are those that `far`
   has between its corners, so the two meet without a gap.
+- **Airfields** (`airfields.py`) are levelled by `crates/combat/ground/airfields.json`: an even slope from one end of a
+  runway to the other, and back to the land as it was further out. The finest tiles there count their heights in steps of 0.1 m, for the
+  wheels to stand on what is seen. Make the details and the rules anew after a change to that file.
 - **Colours** are those of the ground without the sun that was on it (`pictures.py`): the page throws its own light and
   shadows. The sea is left out, and so is Capraia, which is Italy's and on no French photograph.
 - **Buildings** (`buildings.py`) are turned boxes with a roof. An outline that fills its box badly, as an L does, is cut

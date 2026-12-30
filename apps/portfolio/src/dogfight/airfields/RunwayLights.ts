@@ -27,7 +27,7 @@ import { addNumbers, createQuads } from "../scene/quads";
 import { type Airfield, layOut, lengthMeters } from "./airfields";
 
 /** Half as wide as one is seen, in radians, and never smaller than its lamp. */
-const RADIANS = 0.0013;
+const RADIANS = 0.0026;
 const LAMP_METERS = 0.16;
 /** They stand beside the runway, on short legs. */
 const ASIDE_METERS = 1.5;
