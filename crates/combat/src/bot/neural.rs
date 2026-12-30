@@ -82,6 +82,10 @@ const LAUNCHES_WITHIN: [f32; 5] = [0.0, 0.4, 0.6, 0.8, 0.95];
 /// In a duel the exact choice counts for more.
 const MELEE_SHARPNESS: f32 = 0.5;
 
+/// With guns only, where aiming asks for the exact choice, the model of an ace is instead
+/// drawn more sharply than it was taught, however many there are.
+const GUNS_SHARPNESS: f32 = 2.5;
+
 /// What it does by reflex, beside what its network chooses.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Reflexes {
@@ -806,10 +810,14 @@ impl Bot {
             let told = self.tell(&mind, view, fight);
             let mut logits = network.forward(&told, &mut mind.memory);
 
-            // Weighed for the model of the fights with missiles, and for an ace
-            if fight.is_melee() && fight.battle() != Battle::Guns && self.skill == Skill::Ace {
-                logits.iter_mut().for_each(|logit| *logit *= MELEE_SHARPNESS);
-            }
+            // Each weighed for its own model, and for an ace
+            let sharpness = match (self.skill, fight.battle()) {
+                (Skill::Ace, Battle::Guns) => GUNS_SHARPNESS,
+                (Skill::Ace, _) if fight.is_melee() => MELEE_SHARPNESS,
+                _ => 1.0,
+            };
+
+            logits.iter_mut().for_each(|logit| *logit *= sharpness);
 
             mind.choice = Choice::draw(&logits, &mut self.random);
             mind.steps_to_choice = mind.reflexes.steps_between_choices;
