@@ -1,7 +1,6 @@
 import { type Paint, wornPaint } from "@/deck/useLook";
 import type { PerspectiveCamera, Vector3 } from "three";
 import { isCalm } from "@/scene/isCalm";
-import { isFilming } from "../clips/useClip";
 import type { Combat } from "../combat/Combat";
 import type { Dogfight } from "../combat/Dogfight";
 import { jetOf, type ShownFight, type ShownJet } from "../combat/ShownFight";
@@ -42,9 +41,6 @@ const LOW: ReadonlySet<Angle> = new Set(["chase", "cinematic", "tail"]);
 
 /** How far the picture moves up from under the controls of a replay. */
 const roomFor = (coveredPixels: number): number => {
-  // A clip has no controls over it
-  if (isFilming()) return 0;
-
   return LOW.has(useFlightReplay.getState().angle)
     ? coveredPixels
     : coveredPixels / 2;
@@ -373,6 +369,16 @@ export class Theatre {
    */
   protected _followRoom(camera: PerspectiveCamera): void {
     const { _room: room } = this;
+    const { frame } = this._film;
+
+    if (frame) {
+      this._camera.frame(camera, frame);
+      // The next one without it is made anew
+      room.width = 0;
+
+      return;
+    }
+
     const wanted = roomFor(this._film.coveredPixels);
     const isSameWindow =
       room.width === innerWidth && room.height === innerHeight;
@@ -382,7 +388,7 @@ export class Theatre {
     const isNear = Math.abs(wanted - room.covered) < 1;
     const share = 1 - Math.exp(-this._handSeconds / MAKES_ROOM_SECONDS);
 
-    if (!isSameWindow || isNear || isFilming()) room.covered = wanted;
+    if (!isSameWindow || isNear) room.covered = wanted;
     else room.covered += (wanted - room.covered) * share;
     room.width = innerWidth;
     room.height = innerHeight;

@@ -7,7 +7,7 @@ import {
   PLAYGROUND_TITLE,
   TITLES,
 } from "../../menu/endings";
-import { filmEnd } from "../../clips/filmClip";
+import { editEnd } from "../../clips/filmClip";
 import { canFilm } from "../../clips/useClip";
 import { isKill } from "../../combat/fallenOf";
 import { isShown, toggleShown, useSharing } from "../../gallery/useSharing";
@@ -116,7 +116,7 @@ const watchKeys = (dogfight: Dogfight): readonly LiveKey[] => {
           {
             id: "share-clip",
             name: "Share a clip",
-            press: () => void filmEnd(dogfight, flown),
+            press: () => void editEnd(dogfight, flown),
           },
         ]
       : []),

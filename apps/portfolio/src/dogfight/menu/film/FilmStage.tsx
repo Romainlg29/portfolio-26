@@ -1,10 +1,6 @@
 import { type FC, memo, useCallback, useEffect, useRef } from "react";
 import { useInstance } from "@aeronautic/core/react";
-import {
-  FilmLabels,
-  type LabelName,
-  MISSILE_LABELS,
-} from "../../replay/FilmLabels";
+import { FilmLabels, type LabelName } from "../../replay/FilmLabels";
 import type { FlightReplay } from "../../replay/FlightReplay";
 import { useFilmOptions } from "../../replay/useFilmOptions";
 import type { FilmedJet, Team } from "../../replay/roster";
@@ -15,8 +11,6 @@ import { isPutAway, showControls, useFilmPanel } from "./useFilmPanel";
 import { useOverlay } from "./useOverlay";
 
 type LabelsProps = { film: FlightReplay; labels: FilmLabels };
-
-const MISSILES = Array.from({ length: MISSILE_LABELS }, (_none, i) => i);
 
 type LabelProps = {
   labels: FilmLabels;
@@ -49,19 +43,15 @@ const Label: FC<LabelProps> = ({ labels, name, team, onChoose, children }) => {
   );
 };
 
-const MissileLabel: FC<LabelsProps & { label: number }> = ({
+const MissileLabel: FC<LabelsProps & { id: number }> = ({
   film,
   labels,
-  label,
+  id,
 }) => {
-  const choose = useCallback(() => {
-    const id = labels.missileOf(label);
-
-    if (id !== null) film.followMissile(id);
-  }, [film, labels, label]);
+  const choose = useCallback(() => film.followMissile(id), [film, id]);
 
   return (
-    <Label labels={labels} name={label} onChoose={choose}>
+    <Label labels={labels} name={id} onChoose={choose}>
       Missile
     </Label>
   );
@@ -84,6 +74,7 @@ const JetLabel: FC<LabelsProps & { jet: FilmedJet }> = ({
 const Labels = memo<{ film: FlightReplay; jets: OpenFlight["jets"] }>(
   ({ film, jets }) => {
     const labels = useInstance(() => new FilmLabels(), []);
+    const airborne = useFlightReplay((state) => state.airborne);
 
     useOverlay(film, labels);
 
@@ -92,8 +83,8 @@ const Labels = memo<{ film: FlightReplay; jets: OpenFlight["jets"] }>(
         {jets.map((jet) => (
           <JetLabel key={jet.who} film={film} labels={labels} jet={jet} />
         ))}
-        {MISSILES.map((label) => (
-          <MissileLabel key={label} film={film} labels={labels} label={label} />
+        {airborne.map((id) => (
+          <MissileLabel key={id} film={film} labels={labels} id={id} />
         ))}
       </>
     );

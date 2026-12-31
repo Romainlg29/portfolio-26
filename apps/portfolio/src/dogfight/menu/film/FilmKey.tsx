@@ -12,6 +12,7 @@ type FilmKeyProps = {
   icon?: ShapeName;
   /** Whether it is on, for one that can be */
   isChosen?: boolean | undefined;
+  isDisabled?: boolean;
   /** Whether the sheet that it opens is there */
   isOpen?: boolean;
   /** What is seen of it. Beside an icon it makes way on a narrow screen */
@@ -28,6 +29,7 @@ export const FilmKey: FC<FilmKeyProps> = ({
   shortcut,
   icon,
   isChosen,
+  isDisabled,
   isOpen,
   children,
 }) => {
@@ -45,6 +47,7 @@ export const FilmKey: FC<FilmKeyProps> = ({
       aria-pressed={isChosen}
       aria-haspopup={isOpen === undefined ? undefined : "dialog"}
       aria-expanded={isOpen}
+      disabled={isDisabled}
       onMouseDown={keepFocus}
       onClick={onPress}
     >

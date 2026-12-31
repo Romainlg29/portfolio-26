@@ -27,7 +27,7 @@ const ZOOMS_TIMES = 1.15;
 
 type Act = (film: FlightReplay, clips: ClipStudio) => void;
 
-/** By their place in the list. After the last jet comes a missile. */
+/** By their place in the list. After the last jet come the missiles. */
 const followAt = (film: FlightReplay, place: number): void => {
   const jets = useFlightReplay.getState().flight?.jets ?? [];
   const jet = jets[place - 1];

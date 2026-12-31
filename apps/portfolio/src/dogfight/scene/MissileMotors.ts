@@ -4,10 +4,12 @@ import { Group, Object3D, Vector3 } from "three";
 import type { QualityTier } from "@/quality";
 import { backdropForEyes } from "../clouds/solidScene";
 import type { ShownFight } from "../combat/ShownFight";
-import { MISSILES, MOST_MISSILES } from "./MissileBodies";
+import { MISSILES } from "./MissileBodies";
 import { MotorGlints } from "./MotorGlints";
 import { testDepth } from "./testDepth";
 
+/** They burn for seconds, so of many missiles in the air only a few do. */
+const MOST_MOTORS = 12;
 /** Under full daylight a flame has to hold its own. */
 const EXPOSURE = 10;
 /** Over its smoke, which is all round it and would hide it from close by. */
@@ -20,7 +22,7 @@ const along = new Vector3();
 /** The flames of the missiles whose motors burn, by aeronautic. */
 export class MissileMotors extends Group {
   protected readonly _batch: AfterburnerBatch;
-  protected readonly _glints = new MotorGlints(MOST_MISSILES);
+  protected readonly _glints = new MotorGlints(MOST_MOTORS);
   protected readonly _tails: Object3D[] = [];
 
   /** @param flight The air they fly in */
@@ -36,7 +38,7 @@ export class MissileMotors extends Group {
     this._batch.flight = flight;
     this._batch.mesh.renderOrder = RENDER_ORDER;
     this.add(this._batch.mesh, this._glints);
-    for (let i = 0; i < MOST_MISSILES; i += 1) {
+    for (let i = 0; i < MOST_MOTORS; i += 1) {
       const tail = new Object3D();
 
       this._tails.push(tail);
@@ -56,7 +58,7 @@ export class MissileMotors extends Group {
     testDepth(this._batch.mesh);
     this._batch.timeScale = pace;
     for (const { follower, isBurning, kind } of missiles.values()) {
-      if (count === MOST_MISSILES) break;
+      if (count === MOST_MOTORS) break;
       if (!isBurning) continue;
 
       const tail = this._tails[count]!;
@@ -75,7 +77,7 @@ export class MissileMotors extends Group {
     this._batch.mesh.visible = count > 0;
     // The others are out: too small to be seen. One is always as large as it
     // is, for `FlightReady` to have its shader made
-    for (let i = Math.max(count, 1); i < MOST_MISSILES; i += 1) {
+    for (let i = Math.max(count, 1); i < MOST_MOTORS; i += 1) {
       this._tails[i]!.scale.setScalar(1e-6);
     }
   }

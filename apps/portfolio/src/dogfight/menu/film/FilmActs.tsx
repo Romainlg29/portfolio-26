@@ -1,6 +1,5 @@
 import { type FC, useCallback, useState } from "react";
 import type { ClipStudio } from "../../clips/ClipStudio";
-import { filmClip } from "../../clips/filmClip";
 import { canFilm } from "../../clips/useClip";
 import type { FlightReplay } from "../../replay/FlightReplay";
 import { useFlightReplay } from "../../replay/useFlightReplay";
@@ -12,11 +11,11 @@ import { closeSheet, toggleBare } from "./useFilmPanel";
 type FilmProps = { film: FlightReplay };
 type ClipsProps = { clips: ClipStudio };
 
-/** Makes a video of the part that is marked, or of the kill near by. */
+/** Has a video be made of the part that is marked, or of the kill near by. */
 const ClipKey: FC<ClipsProps> = ({ clips }) => {
   const make = useCallback(() => {
     closeSheet();
-    void filmClip(clips);
+    clips.open();
   }, [clips]);
 
   return (

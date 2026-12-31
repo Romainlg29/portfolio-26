@@ -7,7 +7,9 @@ const RADIUS = PADDING + ROW.radius;
 /** Any more are in a second column. */
 const ROWS = 5;
 const COLUMNS = 2;
-const MOST_ROWS = 7;
+const TALLEST = 7;
+/** More than these are left out. */
+export const MOST_ROWS = TALLEST * COLUMNS;
 const TICK = 18;
 const MARK_RADIUS = 5;
 
@@ -63,7 +65,7 @@ export class GlassList extends GlassBoard {
   constructor(isAtRight = false) {
     super({
       width: ROW.width * COLUMNS + PADDING * 2,
-      height: ROW.height * MOST_ROWS + PADDING * 2,
+      height: ROW.height * TALLEST + PADDING * 2,
       hangsBy: 1,
     });
     this._isAtRight = isAtRight;
@@ -83,7 +85,7 @@ export class GlassList extends GlassBoard {
     if (rows.length === 0) return { panes: [], parts: [] };
 
     const columns = rows.length > ROWS ? COLUMNS : 1;
-    const tall = Math.min(Math.ceil(rows.length / columns), MOST_ROWS);
+    const tall = Math.min(Math.ceil(rows.length / columns), TALLEST);
     const width = columns * ROW.width + PADDING * 2;
     const height = tall * ROW.height + PADDING * 2;
     const x = this._isAtRight ? this.size.width - width : 0;

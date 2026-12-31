@@ -184,6 +184,24 @@ export class FollowedFlight extends RecordedFlight implements Filmed, Staged {
     return this._missileTeams.get(id) ?? "foe";
   }
 
+  /**
+   * Tells the controls which missiles there are, once they are others.
+   * @hot
+   */
+  protected _tellAirborne(): void {
+    const { airborne } = useFlightReplay.getState();
+    let isAsTold = airborne.length === this._missiles.size;
+
+    for (const id of airborne) isAsTold &&= this._missiles.has(id);
+    if (!isAsTold) this._listAirborne();
+  }
+
+  protected _listAirborne(): void {
+    useFlightReplay.setState({
+      airborne: [...this._missiles.keys()].toSorted((one, next) => one - next),
+    });
+  }
+
   protected get _followed(): ShownJet {
     const { jet } = this._cast;
     const followed = this._seat(jet);

@@ -5,16 +5,15 @@ import { ClipSound } from "@/dogfight/clips/ClipSound";
 import { ClipStudio } from "@/dogfight/clips/ClipStudio";
 import {
   clipSizeFor,
-  cropOf,
+  fitFrame,
   pixelRatioFor,
+  shapeFor,
 } from "@/dogfight/clips/clipPicture";
-import {
-  LONGEST_CLIP_SECONDS,
-  paceAt,
-  planClip,
-  planSection,
-} from "@/dogfight/clips/planClip";
+import { LONGEST_CLIP_SECONDS, paceAt } from "@/dogfight/clips/clipEdit";
+import type { Written } from "@/dogfight/clips/ClipRecorder";
+import { planClip, planSection } from "@/dogfight/clips/planClip";
 import { NO_CLIP, useClip } from "@/dogfight/clips/useClip";
+import { useClipStyle } from "@/dogfight/clips/useClipStyle";
 import type { FlownFlight } from "@/dogfight/flights/flight";
 import { Rules } from "@/dogfight/flight/Rules";
 import type { ServerMessage } from "@/dogfight/net/messages";
@@ -28,6 +27,8 @@ const STEPS_A_SECOND = 60;
 const SECONDS_BETWEEN_LAUNCHES = 4;
 const SIZE = { width: 1280, height: 720 };
 const CANVAS = {} as HTMLCanvasElement;
+
+const LIKED = useClipStyle.getState();
 
 const written = vi.hoisted(() => ({
   titles: [] as string[],
@@ -48,8 +49,8 @@ vi.mock("@/dogfight/clips/ClipRecorder", () => ({
         get seconds() {
           return written.titles.length / 30;
         },
-        add: (_picture: unknown, title: string) => {
-          written.titles.push(title);
+        add: (_picture: unknown, _part: unknown, { caption }: Written) => {
+          written.titles.push(caption?.words ?? "");
 
           return written.isFull ? new Promise(() => {}) : Promise.resolve();
         },
@@ -153,6 +154,9 @@ const createStudio = () => {
 };
 
 beforeEach(() => {
+  vi.stubGlobal("innerWidth", 1440);
+  vi.stubGlobal("innerHeight", 900);
+  useClipStyle.setState(LIKED);
   written.titles = [];
   written.isFull = false;
   written.isBroken = false;
@@ -205,22 +209,21 @@ describe("what a clip shows", () => {
   });
 
   it("is slower only round a kill", () => {
-    const plan = planClip(60, 60, KILLS);
-
-    expect(paceAt(57, plan)).toBe(1);
-    expect(paceAt(60, plan)).toBeLessThan(1);
-    expect(paceAt(62, plan)).toBe(1);
-    expect(paceAt(40, planClip(40, 60, KILLS))).toBe(1);
+    expect(paceAt(57, KILLS, "kills")).toBe(1);
+    expect(paceAt(60, KILLS, "kills")).toBeLessThan(1);
+    expect(paceAt(62, KILLS, "kills")).toBe(1);
+    expect(paceAt(60, KILLS, "none")).toBe(1);
+    expect(paceAt(40, KILLS, "all")).toBeLessThan(1);
   });
 });
 
 describe("the picture of a clip", () => {
   it("is upright on a phone that is", () => {
-    expect(clipSizeFor({ width: 390, height: 844 }, false)).toEqual({
+    expect(clipSizeFor(shapeFor({ width: 390, height: 844 }), false)).toEqual({
       width: 720,
       height: 1280,
     });
-    expect(clipSizeFor({ width: 1440, height: 900 }, true)).toEqual({
+    expect(clipSizeFor(shapeFor({ width: 1440, height: 900 }), true)).toEqual({
       width: 1920,
       height: 1080,
     });
@@ -233,7 +236,7 @@ describe("the picture of a clip", () => {
       width: window.width * ratio,
       height: window.height * ratio,
     };
-    const { width, height, left, top } = cropOf(picture, SIZE);
+    const { width, height, left, top } = fitFrame(picture, SIZE);
 
     expect(width).toBeGreaterThanOrEqual(SIZE.width - 1e-6);
     expect(width / height).toBeCloseTo(SIZE.width / SIZE.height);
@@ -247,7 +250,9 @@ describe("the studio", () => {
     const { film, studio, draw } = createStudio();
 
     expect(film.kills.length).toBeGreaterThan(0);
-    await studio.begin(SIZE);
+    studio.open();
+    await studio.film(SIZE);
+    await draw(60);
     expect(useFlightReplay.getState().followed).toBe("missile");
     await draw();
 
@@ -259,7 +264,8 @@ describe("the studio", () => {
       type: "video/mp4",
     });
     expect(written.titles[0]).toBe("Against Drone");
-    expect(written.titles.at(-1)).toBe("Splash one");
+    expect(written.titles.at(-1)).toBe("");
+    expect(written.titles).toContain("Drone shot down");
     // Longer than what it shows, as part of it is slow
     expect(written.titles.length * FRAME).toBeGreaterThan(9);
     expect(written.titles.length * FRAME).toBeLessThan(13);
@@ -269,7 +275,8 @@ describe("the studio", () => {
     const { film, studio, draw } = createStudio();
 
     written.isFull = true;
-    await studio.begin(SIZE);
+    studio.open();
+    await studio.film(SIZE);
     await draw(200);
 
     const { seconds } = film;
@@ -285,7 +292,8 @@ describe("the studio", () => {
     film.seek(3);
     film.setSpeed(2);
     film.film("cinematic");
-    await studio.begin(SIZE);
+    studio.open();
+    await studio.film(SIZE);
     await draw();
     studio.close();
 
@@ -297,7 +305,8 @@ describe("the studio", () => {
       isPlaying: false,
       seconds: 3,
     });
-    expect(film.pace).toBe(1);
+    expect(film.pace).toBeNull();
+    expect(film.frame).toBeNull();
   });
 });
 
@@ -306,7 +315,8 @@ describe("a clip of the studio", () => {
     const { film, studio } = createStudio();
 
     film.film("orbit");
-    await studio.begin(SIZE);
+    studio.open();
+    await studio.film(SIZE);
 
     expect(useFlightReplay.getState()).toMatchObject({
       shot: "orbit",
@@ -317,7 +327,8 @@ describe("a clip of the studio", () => {
   it("stops when a fight closes the replay", async () => {
     const { film, studio, draw } = createStudio();
 
-    await studio.begin(SIZE);
+    studio.open();
+    await studio.film(SIZE);
     await draw(80);
     film.close();
 
@@ -329,7 +340,8 @@ describe("a clip of the studio", () => {
   it("closes a replay that was only opened for the clip", async () => {
     const { film, studio, draw } = createStudio();
 
-    await studio.begin(SIZE, true);
+    studio.open(true);
+    await studio.film(SIZE);
     await draw();
     studio.close();
 
@@ -340,9 +352,102 @@ describe("a clip of the studio", () => {
     const { studio } = createStudio();
 
     written.isBroken = true;
-    await studio.begin(SIZE);
+    studio.open();
+    await studio.film(SIZE);
 
     expect(useClip.getState().stage).toBe("failed");
+  });
+});
+
+describe("a clip that is edited", () => {
+  const seen = () => {
+    const { shot, followed } = useFlightReplay.getState();
+
+    return { shot, followed };
+  };
+
+  it("is shown over and over until it is made", () => {
+    const { film, studio } = createStudio();
+
+    studio.open();
+
+    const { fromSeconds, untilSeconds } = useClip.getState().edit!;
+
+    for (let i = 0; i < 15 / FRAME; i += 1) {
+      film.advance(studio.stepOf(FRAME));
+      expect(film.seconds).toBeGreaterThanOrEqual(fromSeconds);
+      expect(film.seconds).toBeLessThanOrEqual(untilSeconds);
+    }
+    expect(useFlightReplay.getState().isPlaying).toBe(true);
+  });
+
+  it("has the length and the views that were chosen, and no words", async () => {
+    const { film, studio, draw } = createStudio();
+
+    film.seek(8);
+    studio.open();
+    useClipStyle.setState({ hasTitle: false, hasKills: false, motion: "none" });
+
+    const { edit } = useClip.getState();
+    const view = { jet: "own", missile: null, pose: null } as const;
+
+    studio.change({
+      ...edit!,
+      fromSeconds: 6,
+      untilSeconds: 9,
+      cuts: [
+        { ...view, shot: "tail", seconds: 0 },
+        { ...view, shot: "above", seconds: 7.5 },
+      ],
+    });
+    await studio.film(SIZE);
+    // With what is flown before the first picture
+    await draw(75);
+    expect(seen()).toEqual({ shot: "tail", followed: "own" });
+    await draw(30);
+    expect(seen()).toEqual({ shot: "above", followed: "own" });
+    await draw();
+
+    expect(useClip.getState().stage).toBe("ready");
+    expect(new Set(written.titles)).toEqual(new Set([""]));
+    expect(written.titles.length * FRAME).toBeCloseTo(3, 0);
+  });
+});
+
+describe("a clip that is changed", () => {
+  it("can be changed after it was made, from where it was", async () => {
+    const { studio, draw } = createStudio();
+
+    studio.open();
+
+    const edit = { ...useClip.getState().edit!, title: "Look at this" };
+
+    studio.change(edit);
+    await studio.film(SIZE);
+    await draw();
+    expect(written.titles[0]).toBe("Look at this");
+    studio.reopen();
+
+    expect(useClip.getState()).toMatchObject({ stage: "editing", edit });
+  });
+
+  it("goes to another kill, and stays as long as it was", () => {
+    const { film, studio } = createStudio();
+
+    studio.open();
+
+    const [first] = film.kills;
+    const before = useClip.getState().edit!;
+
+    expect(film.kills.length).toBeGreaterThan(1);
+    studio.choose(first!);
+
+    const { fromSeconds, untilSeconds, cuts } = useClip.getState().edit!;
+
+    expect(fromSeconds).toBeLessThan(first!);
+    expect(untilSeconds).toBeGreaterThan(first!);
+    expect(untilSeconds).toBeLessThan(before.untilSeconds);
+    expect(cuts[0]!.missile).not.toBeNull();
   });
 });
 
