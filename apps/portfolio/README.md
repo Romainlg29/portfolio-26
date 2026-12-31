@@ -925,7 +925,7 @@ README has the protocol.
 - `Savings` has a headset draw less, one thing after the other, and only once its
   frames come late: coarser edges of the picture, a coarser picture of the clouds, no buildings, a coarser land,
   and only then simple smoke (`wornDetail`). After a smooth minute the last of them is tried without, and each time
-  after twice as long. There is no vapour of wings by aeronautic in VR, and nothing on the glass: both read how far
+  after twice as long. In VR aeronautic draws only the trails of the wingtips, and there is nothing on the glass, which reads how far
   off the picture is, which a headset does not tell. If all of that is no help, the frames are late for something else, and all of it
   is given back. How far it came is counted with the frames (`saved`).
 - Where a device is too slow for clouds with a volume, earthkit gives that up and
@@ -973,13 +973,13 @@ README has the protocol.
 - Flares (`Flares`), the vapour of hard turns (`WingVapour`) all flames
   (`Reheat`, `MissileMotors`) and the smoke of missiles (`MissileTrails`) are aeronautic's, by the numbers of how each jet
   flies (`airspeed.ts`). They keep clocks of their own, which `Theatre.pace` slows
-  in a replay. The vapour is only particles in a headset, where `Extras` has no
-  room for the other, and over one's own wings from the seat, where it would fill the picture.
-  The trails of the wingtips are particles too, on one's own jet wherever it is seen from and
-  on the nearest one from outside, for a replay to show those of the fight. Puffs over the
-  wings are not seen from outside on those two, where they would be balls of cotton.
-  A particle is centred on where it is let go, so each piece of a trail is let go half its
-  length behind the tip, and is as long as the way flown since the last one.
+  in a replay. The trails of the wingtips are aeronautic's too: on one's own jet, the nearest,
+  and in a headset on both, where they are all of `WingVapour` there is (`TipTrails` round the
+  seat). The wings have no other vapour of aeronautic's in a headset, and none over one's own
+  from the seat, where it would fill the picture: particles do there. Particles also draw the
+  trails where aeronautic's are not: far jets, a jet that lost a wing, and a device with no
+  room for them. A particle is centred on where it is let go, so each piece of a trail is let
+  go half its length behind the tip, and is as long as the way flown since the last one.
   So are the blasts (`Blasts`): that of a whole jet is as large as the jet, and its pieces come
   off the wings and the body.
 - The gun is aeronautic's too (`JetGun`): the flash, the smoke that stays in the air, and every

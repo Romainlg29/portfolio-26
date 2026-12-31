@@ -93,6 +93,8 @@ export type Struck = Pick<Strikes, "strike" | "clear">;
 type EffectsOptions = Pick<Amounts, "smokeEveryMeters"> & {
   /** Whether `WingVapour` is drawn now: from the seat, particles stand in for it */
   hasWingVapour: () => boolean;
+  /** Whether aeronautic draws the trails of the tips of jets drawn in full */
+  hasTipVapour: () => boolean;
 };
 
 /** Turns what happens in the fight into fire and smoke. */
@@ -108,15 +110,19 @@ export class Effects {
   /** How far each has flown since its tips last left a piece of trail */
   protected readonly _sinceTip = createZeros();
   protected readonly _hasWingVapour: () => boolean;
+  protected readonly _hasTipVapour: () => boolean;
   protected readonly _untilSmoke = createZeros();
+  /** The other jet that is drawn in full, as of this frame */
+  protected _inFull: Who = "foe";
 
   constructor(
     particles: Particles,
     blasts: Explosive,
     strikes: Struck,
-    { smokeEveryMeters, hasWingVapour }: EffectsOptions,
+    { smokeEveryMeters, hasWingVapour, hasTipVapour }: EffectsOptions,
   ) {
     this._hasWingVapour = hasWingVapour;
+    this._hasTipVapour = hasTipVapour;
     this._particles = particles;
     this._blasts = blasts;
     this._strikes = strikes;
@@ -148,14 +154,20 @@ export class Effects {
   ): void {
     const { own, missiles } = fight;
 
+    this._inFull = inFull;
+
     if (own.isSeen) this._smoulder("own", own, seconds, drawsSmoke());
     if (own.isSeen) this._wring("own", own, seconds, isFromSeat);
     for (const who of OTHERS) {
       const jet = jetOf(fight, who);
 
       if (!jet.isSeen) continue;
-      if (this._isWrung(who === inFull, jet, own, isFromSeat)) {
-        this._wring(who, jet, seconds, isFromSeat || who !== inFull);
+      const isInFull = who === inFull;
+
+      if (isInFull || this._isNear(jet, own)) {
+        const hasPuffs = isInFull ? isFromSeat && !this._hasWingVapour() : true;
+
+        this._wring(who, jet, seconds, hasPuffs);
       }
       if (jet.isFiring && who !== inFull) this._shoot(who, jet, seconds);
       this._smoulder(who, jet, seconds, who === inFull && drawsSmoke());
@@ -164,17 +176,11 @@ export class Effects {
   }
 
   /**
-   * Whether another jet leaves particles of vapour, and near enough to be seen.
+   * Whether another jet that is drawn simply is near enough for its vapour to be
+   * seen.
    * @hot
    */
-  protected _isWrung(
-    isInFull: boolean,
-    jet: ShownJet,
-    own: ShownJet,
-    isFromSeat: boolean,
-  ): boolean {
-    if (isInFull) return !isFromSeat || !this._hasWingVapour();
-
+  protected _isNear(jet: ShownJet, own: ShownJet): boolean {
     return jet.position.distanceTo(own.position) < VAPOUR_SEEN_METERS;
   }
 
@@ -224,7 +230,14 @@ export class Effects {
   ): void {
     const meters = jet.velocity.length() * seconds;
 
-    this._trailTips(who, jet, meters);
+    // aeronautic's are those of both wings: with one gone, particles are left
+    const isDrawn =
+      (who === "own" || who === this._inFull) &&
+      this._hasTipVapour() &&
+      !isLost(jet.airframe, "leftWing") &&
+      !isLost(jet.airframe, "rightWing");
+
+    if (!isDrawn) this._trailTips(who, jet, meters);
     this._untilVapour[who] -= meters;
     if (jet.loadFactor < WINGS_SHOW_AT_G || this._untilVapour[who] > 0) return;
 
