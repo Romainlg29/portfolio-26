@@ -72,7 +72,7 @@ their `stamina`, and the page darkens the sight by it.
 - **Long range missile:** needs a lock of 1.6 s by any sensor, or the pilot's eyes. Over the
   datalink it is told where the target is by whatever its jet has of it, and flies by inertia
   on the last it was told once nothing has it. From 10 km on only its own radar and its jet's
-  guide it. Hides from both: the notch. Draws it off: chaff. Turns at up to 40 g and reaches Mach 3.3 at 5,000 m, Mach
+  guide it, and there the notch hides from both. Draws it off: chaff. Turns at up to 40 g and reaches Mach 3.3 at 5,000 m, Mach
   4.4 when fired high and fast.
 - **Short range missile:** goes by heat, and needs the infrared sensor or the DAS, and a lock
   of 0.8 s. Its own seeker finds a jet within 10 km nose on, and farther off from behind or in
@@ -217,7 +217,7 @@ it has come.
   chosen missile's sensor has the jet, anywhere that it covers and however near, but no farther
   off than the missile's range. For heat that is the infrared sensor ahead and the DAS all round.
   For a long range missile it is any sensor, the radar first. It runs out twice as fast as it builds once that is over.
-- **Helmet:** the pilot looks at the jet and presses `lock`. Whatever radar, infrared or DAS has
+- **Helmet:** the pilot looks at the jet and presses `lock`. Whatever radar, infrared or DAS has, or for a long range missile the eyes,
   within 8° of the head's direction is taken (`helmetRadians`, the circle on the visor), and
   held wherever the head and the nose go, for as long as one of the two has it. A press
   with another jet nearer to where the head points takes that one, and else it drops it. It goes by the chosen missile's sensor where that has the jet, and else by

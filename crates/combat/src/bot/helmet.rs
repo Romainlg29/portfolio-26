@@ -37,23 +37,23 @@ pub(super) fn is_aimed(view: &View, foe: &SeenJet) -> bool {
 /// The lock and the refusal as a bot goes by them. It was taught to launch a long range
 /// missile only by its radar and near its nose, and keeps to that, whatever else it may do.
 pub(super) fn as_taught(view: &View) -> (f32, Option<LaunchRefusal>) {
-    use LaunchRefusal::{FireHeld, NoMissile, NoRadar, OffAxis, TooClose, TooFar};
-    let (lock, refusal) = (view.you.lock, view.you.launch_refusal);
+    use LaunchRefusal::{FireHeld, NoLock, NoMissile, NoRadar, OffAxis, TooClose, TooFar};
+    let refusal = view.you.launch_refusal;
 
     if view.you.weapon != MissileKind::LongRange || matches!(refusal, Some(NoMissile | FireHeld)) {
-        return (lock, refusal);
+        return (view.you.lock, refusal);
     }
 
     let by_radar = view.target_track().filter(|track| track.sources.contains(&Source::Radar));
     let Some(track) = by_radar else { return (0.0, Some(NoRadar)) };
     let nose = view.you.motion.attitude * Vec3::NEG_Z;
+    let lock = view.you.radar_lock;
 
-    if nose.angle_between(track.direction) <= LONG_RANGE_LAUNCH_RADIANS
-        || matches!(refusal, Some(TooClose | TooFar))
-    {
-        (lock, refusal)
-    } else {
-        (0.0, Some(OffAxis))
+    match refusal {
+        Some(TooClose | TooFar) => (0.0, refusal),
+        _ if nose.angle_between(track.direction) > LONG_RANGE_LAUNCH_RADIANS => (0.0, Some(OffAxis)),
+        None if lock < 1.0 => (lock, Some(NoLock)),
+        _ => (lock, refusal),
     }
 }
 

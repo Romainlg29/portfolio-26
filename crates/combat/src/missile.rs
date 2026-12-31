@@ -319,13 +319,17 @@ impl Missile {
 
     /// Where its guidance takes its target to be, and how it flies there, if anything tells.
     fn aim(&self, target: &Jet, is_target_seen: bool, ground: &Ground, sky: Sky) -> Option<(Vec3, Vec3)> {
+        let along = self.velocity.normalize_or(Vec3::NEG_Z);
+        // Its own seeker only finds what it looks at
+        let is_facing = is_within(self.position, along, target.position, self.traits.seeker_radians);
         let is_found = ground.is_clear(self.position, target.position)
+            && (is_target_seen || is_facing)
             && self.has_found(target, is_target_seen, ground, sky);
 
         match self.told {
             _ if is_found => Some((target.position, target.velocity)),
             // Near enough to look for itself, it goes by what it finds and no longer by hearsay
-            Some(told) if !self.is_seeking(target) => Some(match told {
+            Some(told) if !(is_facing && self.is_seeking(target)) => Some(match told {
                 Told::Place { position, velocity } => (position, velocity),
                 Told::Bearing { from, way } => {
                     let along = self.position.distance(from) + AHEAD_ON_BEARING_METERS;

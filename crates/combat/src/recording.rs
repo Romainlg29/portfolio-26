@@ -802,6 +802,7 @@ impl Shown {
             },
             is_bay_open: self.flags & IS_BAY_OPEN != 0,
             lock: 0.0,
+            radar_lock: 0.0,
             lock_on: None,
             launch_refusal: None,
             helmet_radians: 0.0,

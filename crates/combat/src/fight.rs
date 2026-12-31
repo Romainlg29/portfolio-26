@@ -278,6 +278,8 @@ pub(crate) struct Combatant {
     pub lock: f32,
     /// The sensor that the lock is held or built by
     pub lock_by: LockSensor,
+    /// The same as `lock` as far as the radar alone has built it: what bots go by
+    pub radar_lock: f32,
     /// Its pilot chose the other jet with the helmet, so the nose need not point at it
     pub is_helmet_locked: bool,
     /// Of its target
@@ -346,6 +348,7 @@ impl Combatant {
             weapon,
             lock: 0.0,
             lock_by: LockSensor::of(weapon),
+            radar_lock: 0.0,
             is_helmet_locked: false,
             sight: Sight::default(),
             sights: [Sight::default(); MOST_JETS],
@@ -1840,7 +1843,7 @@ mod tests {
     }
 
     #[test]
-    fn a_jet_in_the_notch_slips_out_of_a_lock() {
+    fn a_jet_in_the_notch_slips_out_of_a_radar_lock() {
         let mut fight = notching();
         run(&mut fight, 0.5);
 

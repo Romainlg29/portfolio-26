@@ -53,7 +53,10 @@ impl Combatant {
         if !self.loadout.has(self.weapon) {
             return Some(LaunchRefusal::NoMissile);
         }
-        if !self.sight.is_seen_for(self.weapon) {
+        // On its battery alone a jet has no datalink to tell a radar missile anything
+        let is_untold = self.weapon == MissileKind::LongRange && !self.jet.systems.has_main_power();
+
+        if is_untold || !self.sight.is_seen_for(self.weapon) {
             return Some(match LockSensor::of(self.weapon) {
                 LockSensor::Radar => LaunchRefusal::NoRadar,
                 LockSensor::Infrared => LaunchRefusal::NoHeat,
@@ -121,6 +124,9 @@ impl Combatant {
         let is_held = is_seen && (self.is_helmet_locked || self.loadout.has(self.weapon) && is_near_enough());
         let step = STEP_SECONDS / traits.lock_seconds;
         let change = if is_held { step } else { -step * LOCK_LOSS };
+        let by_radar = if is_held && self.sight.radar { step } else { -step * LOCK_LOSS };
+        // Whatever has taken the lock away since the last step has taken this too
+        self.radar_lock = (self.radar_lock.min(self.lock) + by_radar).clamp(0.0, 1.0);
         self.lock = (self.lock + change).clamp(0.0, 1.0);
 
         if self.lock == 0.0 && !self.sight.may_lock_for(self.weapon) {
@@ -578,6 +584,36 @@ mod tests {
             fight.launch(Side::One);
             assert!(fight.combatants[0].release.is_none() && fight.missiles.is_empty(), "{refusal:?}");
         }
+    }
+
+    #[test]
+    fn launches_no_long_range_missile_without_a_datalink() {
+        let mut fight = chasing(3_000.0, 90.0);
+        hold(&mut fight, 3_000.0, 90.0, 2.0);
+        let switches = crate::systems::Switches(
+            crate::systems::Switches::LEFT_GENERATOR_OFF.0 | crate::systems::Switches::RIGHT_GENERATOR_OFF.0,
+        );
+        fight.control(Side::One, 1, Controls { throttle: 0.8, switches, ..Controls::default() });
+        hold(&mut fight, 3_000.0, 90.0, 0.1);
+
+        assert_eq!(fight.launch_refusal(Side::One), Some(LaunchRefusal::NoRadar));
+    }
+
+    #[test]
+    fn keeps_count_of_what_the_radar_alone_has_locked() {
+        let mut fight = chasing(4_000.0, 10.0);
+        fight.switch_radar(Side::One);
+        hold(&mut fight, 4_000.0, 10.0, 3.0);
+        assert_eq!(fight.view(Side::One).you.lock, 1.0);
+        assert_eq!(fight.view(Side::One).you.radar_lock, 0.0);
+
+        fight.switch_radar(Side::One);
+        hold(&mut fight, 4_000.0, 10.0, 0.8);
+        let half = fight.view(Side::One).you.radar_lock;
+        assert!((0.3..0.7).contains(&half), "{half}");
+
+        hold(&mut fight, 4_000.0, 10.0, 1.0);
+        assert_eq!(fight.view(Side::One).you.radar_lock, 1.0);
     }
 
     #[test]
