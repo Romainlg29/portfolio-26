@@ -978,6 +978,8 @@ README has the protocol.
   The trails of the wingtips are particles too, on one's own jet wherever it is seen from and
   on the nearest one from outside, for a replay to show those of the fight. Puffs over the
   wings are not seen from outside on those two, where they would be balls of cotton.
+  A particle is centred on where it is let go, so each piece of a trail is let go half its
+  length behind the tip, and is as long as the way flown since the last one.
   So are the blasts (`Blasts`): that of a whole jet is as large as the jet, and its pieces come
   off the wings and the body.
 - The gun is aeronautic's too (`JetGun`): the flash, the smoke that stays in the air, and every

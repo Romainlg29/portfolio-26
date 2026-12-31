@@ -61,14 +61,23 @@ const WING_ROOTS = [new Vector3(-2.6, 0.5, 2.6), new Vector3(2.6, 0.5, 2.6)];
 /** A turn of so many g shows at the tips, and of so many over the wings. */
 const TIPS_SHOW_AT_G = 4.5;
 const WINGS_SHOW_AT_G = 6.2;
-/** As far as a piece of a tip's trail is long, but for some to overlap. */
+/** From one puff over the wings to the next. */
 const VAPOUR_EVERY_METERS = 9;
+/** A tip's trail gets a piece at each frame, unless the jet has hardly moved. */
+const TIP_EVERY_METERS = 2;
+/** Against the way that it covers, for each piece to overlap the next. */
+const TIP_OVERLAPS = 4 / 3;
+/** A longer one would be straight across a turn. */
+const LONGEST_TIP_PIECE_METERS = 24;
+/** Its end is faint: that much may stand ahead of the tip. */
+const TIP_LEADS_METERS = 1;
 /** Of a jet that is drawn simply. */
 const VAPOUR_SEEN_METERS = 2500;
 
 const place = new Vector3();
 const flight = new Vector3();
 const mixed = createMixedKind();
+const piece = { ...particleKinds.tipVapour, lengthMeters: 0 };
 
 const createZeros = (): Record<Who, number> =>
   Object.fromEntries(SEATS.map((who) => [who, 0])) as Record<Who, number>;
@@ -96,6 +105,8 @@ export class Effects {
   protected readonly _trails = new Map<number, Vector3>();
   protected readonly _untilRound = createZeros();
   protected readonly _untilVapour = createZeros();
+  /** How far each has flown since its tips last left a piece of trail */
+  protected readonly _sinceTip = createZeros();
   protected readonly _hasWingVapour: () => boolean;
   protected readonly _untilSmoke = createZeros();
 
@@ -207,16 +218,55 @@ export class Effects {
    */
   protected _wring(
     who: Who,
-    { position, attitude, velocity, loadFactor, airframe }: ShownJet,
+    jet: ShownJet,
     seconds: number,
     hasPuffs: boolean,
   ): void {
-    this._untilVapour[who] -= velocity.length() * seconds;
-    if (loadFactor < TIPS_SHOW_AT_G || this._untilVapour[who] > 0) return;
+    const meters = jet.velocity.length() * seconds;
+
+    this._trailTips(who, jet, meters);
+    this._untilVapour[who] -= meters;
+    if (jet.loadFactor < WINGS_SHOW_AT_G || this._untilVapour[who] > 0) return;
 
     this._untilVapour[who] = Math.max(
       this._untilVapour[who] + VAPOUR_EVERY_METERS,
       0,
+    );
+    if (!hasPuffs) return;
+
+    flight.copy(jet.velocity).multiplyScalar(0.94);
+    for (const root of WING_ROOTS) {
+      place.copy(root).applyQuaternion(jet.attitude).add(jet.position);
+      this._particles.emit(particleKinds.wingVapour, place, flight);
+    }
+  }
+
+  /**
+   * Draws the trails of the tips on from where they got to: each piece of them
+   * ends at its tip, as a particle is centred on where it is let go.
+   * @param meters How far the jet came in this frame
+   * @hot
+   */
+  protected _trailTips(
+    who: Who,
+    { position, attitude, velocity, loadFactor, airframe }: ShownJet,
+    meters: number,
+  ): void {
+    if (loadFactor < TIPS_SHOW_AT_G) {
+      this._sinceTip[who] = 0;
+
+      return;
+    }
+    this._sinceTip[who] += meters;
+
+    const since = this._sinceTip[who];
+
+    if (since < TIP_EVERY_METERS) return;
+
+    this._sinceTip[who] = 0;
+    piece.lengthMeters = Math.min(
+      since * TIP_OVERLAPS,
+      LONGEST_TIP_PIECE_METERS,
     );
     // Nearly at rest, and still along the way that it came
     flight.copy(velocity).multiplyScalar(0.02);
@@ -224,15 +274,15 @@ export class Effects {
       // No tip, no trail: the wings come first of all parts
       if (isLost(airframe, PARTS[index]!)) continue;
 
-      place.copy(WING_TIPS[index]!).applyQuaternion(attitude).add(position);
-      this._particles.emit(particleKinds.tipVapour, place, flight);
-    }
-    if (!hasPuffs || loadFactor < WINGS_SHOW_AT_G) return;
-
-    flight.copy(velocity).multiplyScalar(0.94);
-    for (const root of WING_ROOTS) {
-      place.copy(root).applyQuaternion(attitude).add(position);
-      this._particles.emit(particleKinds.wingVapour, place, flight);
+      place
+        .copy(WING_TIPS[index]!)
+        .applyQuaternion(attitude)
+        .add(position)
+        .addScaledVector(
+          velocity,
+          (TIP_LEADS_METERS - piece.lengthMeters / 2) / velocity.length(),
+        );
+      this._particles.emit(piece, place, flight);
     }
   }
 
