@@ -1146,11 +1146,18 @@ README has the protocol.
   would not promise. It shows the part that was marked, or else `planClip` takes the kill
   near to where the replay is, or that moment itself. Among many a kill of the visitor's comes before those of others, and
   whoever made it is followed. A kill is seen from the missile that made it, or else as `Cinema` has
-  it, slower round the end. A camera in `Orbit` is left as it was put. While it films,
+  it, slower round the end. A camera in `Orbit` is left as it was put. That is only what is
+  offered at first: `menu/clip` has it be edited over the replay itself, which plays in the frame
+  of the video (`film.frame`, which `ReplayCamera` takes for the whole window) again and again.
+  A `ClipEdit` is a start, an end, a title, and cuts: each has a view that `ClipCamera` takes from
+  its moment on, and a drag of the picture keeps its `Orbit` in the cut. `clipEdit.ts` works out
+  how long it is once it is slowed. How it looks beside that, such as its shape and which words are
+  on it, is the visitor's liking and stays in their browser (`useClipStyle`). `paintWords` writes
+  on the preview and on the video alike. While it films,
   the flight goes on by a thirtieth of a second for each frame drawn (`stepOf` in
   `World`), and waits while the encoder is busy: a slow device needs longer for it and
-  makes the same clip. `ClipRecorder` cuts the picture to 16:9, or 9:16 on an upright
-  phone, and is loaded with `mediabunny` only then. `ClipSound` notes what is to be
+  makes the same clip. `ClipRecorder` takes the frame out of the picture, wide, tall or square, and
+  is loaded with `mediabunny` only then. `ClipSound` notes what is to be
   heard, and `renderSound` makes it at once at the end. H.264 has AAC beside it or no
   sound: few players take another.
 - The fight is asked for from the hangar: the "Dogfight" key at `/doors` (which

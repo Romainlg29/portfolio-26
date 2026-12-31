@@ -1,7 +1,7 @@
-import { paceRound } from "../replay/slowMotion";
 import type { Section } from "../replay/useFlightReplay";
+import { LONGEST_CLIP_SECONDS } from "./clipEdit";
 
-/** What a clip shows of a flight, in seconds from the flight's start. */
+/** What a clip shows of a flight at first, in seconds from the flight's start. */
 export type ClipPlan = {
   fromSeconds: number;
   untilSeconds: number;
@@ -10,7 +10,7 @@ export type ClipPlan = {
 };
 
 const BEFORE_KILL_SECONDS = 4;
-const AFTER_KILL_SECONDS = 3.5;
+export const AFTER_KILL_SECONDS = 3.5;
 /** A kill this near to where the replay is, is what the visitor means. */
 const KILL_WITHIN_SECONDS = 12;
 /** On both sides of a moment without a kill. */
@@ -18,9 +18,6 @@ const AROUND_SECONDS = 5;
 /** This early, or at its end, a replay was not taken to any moment yet. */
 const EARLY_SECONDS = 10;
 const LATE_SECONDS = 1;
-
-/** A longer one takes a phone's memory, and nobody's patience. */
-export const LONGEST_CLIP_SECONDS = 60;
 
 const nearTo = (seconds: number, kills: readonly number[]): number | null => {
   const apartFrom = (kill: number): number => Math.abs(kill - seconds);
@@ -69,13 +66,6 @@ export const planClip = (
     killSeconds: null,
   };
 };
-
-/**
- * How fast the flight goes by in the clip.
- * @hot
- */
-export const paceAt = (seconds: number, { killSeconds }: ClipPlan): number =>
-  killSeconds === null ? 1 : paceRound(seconds - killSeconds);
 
 /** What the visitor marked themselves, from its start if it is too long. */
 export const planSection = (

@@ -9,9 +9,10 @@ import {
   Quality,
   type VideoCodec,
 } from "mediabunny";
-import { profile } from "@/content/profile";
 import { type ClipSound } from "./ClipSound";
-import { cropOf, type Size } from "./clipPicture";
+import type { Frame, Size } from "./clipPicture";
+import type { ShownCaption } from "./clipWords";
+import { paintWords, type WordsLook } from "./paintWords";
 import { CHANNELS, renderSound, SAMPLE_RATE } from "./renderSound";
 
 export const FRAMES_A_SECOND = 30;
@@ -22,19 +23,13 @@ const VIDEO_CODECS: VideoCodec[] = ["avc", "vp9", "av1"];
 const PICTURE_QUALITY = new Quality("high");
 const SOUND_QUALITY = new Quality("high");
 
-/** Of the clip's shorter side. */
-const LETTER_SHARE = 0.034;
-const LINE_SHARE = 0.05;
-const MARGIN_SHARE = 0.045;
-const SHADE_SHARE = 0.2;
+/** What is written on a picture. */
+export type Written = { caption: ShownCaption | null; look: WordsLook };
 
-const addressOf = (site: string): string => `${new URL(site).host}/dogfight`;
-
-/** Writes the frames of a clip into a video, with words under each. */
+/** Writes the frames of a clip into a video, with words on each. */
 export class ClipRecorder {
   protected readonly _canvas: OffscreenCanvas;
   protected readonly _context: OffscreenCanvasRenderingContext2D;
-  protected readonly _shade: CanvasGradient;
   protected readonly _target = new BufferTarget();
   protected readonly _output = new Output({
     format: new Mp4OutputFormat({ fastStart: "in-memory" }),
@@ -51,14 +46,6 @@ export class ClipRecorder {
   ) {
     this._canvas = new OffscreenCanvas(width, height);
     this._context = this._canvas.getContext("2d", { alpha: false })!;
-    this._shade = this._context.createLinearGradient(
-      0,
-      height - Math.min(width, height) * SHADE_SHARE,
-      0,
-      height,
-    );
-    this._shade.addColorStop(0, "rgb(0 0 0 / 0)");
-    this._shade.addColorStop(1, "rgb(0 0 0 / 0.6)");
     this._pictures = new CanvasSource(this._canvas, {
       codec,
       quality: PICTURE_QUALITY,
@@ -71,7 +58,7 @@ export class ClipRecorder {
   }
 
   /** Begins a video. It throws where the browser can write none. */
-  static async create(size: Size): Promise<ClipRecorder> {
+  static async create(size: Size, hasSound: boolean): Promise<ClipRecorder> {
     const codec = await getFirstEncodableVideoCodec(VIDEO_CODECS, {
       ...size,
       quality: PICTURE_QUALITY,
@@ -80,14 +67,16 @@ export class ClipRecorder {
     if (!codec) throw new Error("No video can be written here");
 
     // Beside H.264, few players take any other sound than this
-    const soundCodec = await getFirstEncodableAudioCodec(
-      codec === "avc" ? ["aac"] : ["aac", "opus"],
-      {
-        numberOfChannels: CHANNELS,
-        sampleRate: SAMPLE_RATE,
-        quality: SOUND_QUALITY,
-      },
-    );
+    const soundCodec = hasSound
+      ? await getFirstEncodableAudioCodec(
+          codec === "avc" ? ["aac"] : ["aac", "opus"],
+          {
+            numberOfChannels: CHANNELS,
+            sampleRate: SAMPLE_RATE,
+            quality: SOUND_QUALITY,
+          },
+        )
+      : null;
     const recorder = new ClipRecorder(
       size,
       codec,
@@ -105,13 +94,17 @@ export class ClipRecorder {
   }
 
   /**
-   * Takes in a picture, to be called before the browser shows it.
+   * Takes in a part of a picture, to be called before the browser shows it.
    * @returns Once there is room for the next one
    */
-  add(picture: HTMLCanvasElement, title: string): Promise<void> {
+  add(
+    picture: HTMLCanvasElement,
+    part: Frame,
+    written: Written,
+  ): Promise<void> {
     const { seconds } = this;
 
-    this._paint(picture, title);
+    this._paint(picture, part, written);
     this._frames += 1;
 
     return this._pictures.add(seconds, FRAME_SECONDS);
@@ -133,41 +126,24 @@ export class ClipRecorder {
     await this._output.cancel();
   }
 
-  protected _paint(picture: HTMLCanvasElement, title: string): void {
-    const { _context: context } = this;
-    const { width, height } = this._canvas;
-    const { left, top, ...crop } = cropOf(picture, this._canvas);
-    const short = Math.min(width, height);
-    const margin = short * MARGIN_SHARE;
+  protected _paint(
+    picture: HTMLCanvasElement,
+    { left, top, width, height }: Frame,
+    { caption, look }: Written,
+  ): void {
+    const { _context: context, _canvas: canvas } = this;
 
     context.drawImage(
       picture,
       left,
       top,
-      crop.width,
-      crop.height,
-      0,
-      0,
       width,
       height,
+      0,
+      0,
+      canvas.width,
+      canvas.height,
     );
-    context.fillStyle = this._shade;
-    context.fillRect(0, height - short * SHADE_SHARE, width, height);
-    context.font = `${short * LETTER_SHARE}px B612, sans-serif`;
-    context.fillStyle = "#f1f3f5";
-    // A missile that is followed is at the left
-    context.textAlign = "right";
-    context.fillText(
-      addressOf(profile.siteUrl),
-      width - margin,
-      height - margin,
-      width / 2,
-    );
-    context.fillText(
-      title,
-      width - margin,
-      height - margin - short * LINE_SHARE,
-      width / 2,
-    );
+    paintWords(context, canvas, caption, look);
   }
 }

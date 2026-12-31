@@ -60,7 +60,7 @@ export class ClipSound {
       reheat: isMotorOn || throttle > 1 ? 1 : 0,
       air: speed ** 2,
       gun: Math.max(...isFiring),
-      pace,
+      pace: pace ?? 1,
     });
   }
 

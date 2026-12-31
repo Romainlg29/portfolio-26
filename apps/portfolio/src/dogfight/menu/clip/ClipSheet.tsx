@@ -1,8 +1,8 @@
 import { Button } from "glisse";
 import { type FC, useCallback, useEffect, useRef, useState } from "react";
-import type { ClipStudio } from "../clips/ClipStudio";
-import { useClip } from "../clips/useClip";
-import { FilmIcon } from "./film/FilmIcon";
+import type { ClipStudio } from "../../clips/ClipStudio";
+import { useClip } from "../../clips/useClip";
+import { FilmIcon } from "../film/FilmIcon";
 
 type SheetProps = { clips: ClipStudio };
 
@@ -33,6 +33,7 @@ const Made: FC<SheetProps & { file: File }> = ({ clips, file }) => {
     });
   }, [file]);
   const close = useCallback(() => clips.close(), [clips]);
+  const edit = useCallback(() => clips.reopen(), [clips]);
 
   return (
     <>
@@ -64,6 +65,9 @@ const Made: FC<SheetProps & { file: File }> = ({ clips, file }) => {
         >
           Save
         </a>
+        <Button className="key" onClick={edit}>
+          Edit
+        </Button>
       </div>
     </>
   );
@@ -71,7 +75,7 @@ const Made: FC<SheetProps & { file: File }> = ({ clips, file }) => {
 
 const Filming: FC<SheetProps> = ({ clips }) => {
   const share = useClip((state) => state.share);
-  const cancel = useCallback(() => clips.close(), [clips]);
+  const cancel = useCallback(() => clips.reopen(), [clips]);
 
   return (
     <div className="clip-keys">
@@ -84,7 +88,7 @@ const Filming: FC<SheetProps> = ({ clips }) => {
 };
 
 const Failed: FC<SheetProps> = ({ clips }) => {
-  const close = useCallback(() => clips.close(), [clips]);
+  const close = useCallback(() => clips.reopen(), [clips]);
 
   return (
     <div className="clip-keys">
@@ -96,7 +100,7 @@ const Failed: FC<SheetProps> = ({ clips }) => {
   );
 };
 
-/** A clip of a replay: how far it is, then the video and where it can go. */
+/** A clip once it is edited: how far it is, then the video and where it can go. */
 export const ClipSheet: FC<SheetProps> = ({ clips }) => {
   const stage = useClip((state) => state.stage);
   const file = useClip((state) => state.file);
@@ -111,7 +115,7 @@ export const ClipSheet: FC<SheetProps> = ({ clips }) => {
         if (event.key !== "Escape") return;
 
         event.preventDefault();
-        clips.close();
+        clips.reopen();
       },
       { signal: listening.signal },
     );

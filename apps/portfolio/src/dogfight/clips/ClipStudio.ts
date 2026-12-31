@@ -11,9 +11,20 @@ import {
 } from "../replay/useFlightReplay";
 import type { ClipRecorder } from "./ClipRecorder";
 import { ClipSound } from "./ClipSound";
-import type { Size } from "./clipPicture";
-import { type ClipPlan, paceAt, planClip, planSection } from "./planClip";
-import { isFilming, NO_CLIP, useClip } from "./useClip";
+import { ClipCamera } from "./ClipCamera";
+import {
+  type ClipEdit,
+  type ClipShot,
+  type ClipView,
+  lengthOf,
+  paceAt,
+  withLength,
+} from "./clipEdit";
+import { fitFrame, type Size, windowSize } from "./clipPicture";
+import { captionOf } from "./clipWords";
+import { type ClipPlan, planClip, planSection } from "./planClip";
+import { NO_CLIP, useClip } from "./useClip";
+import { useClipStyle } from "./useClipStyle";
 
 /** Flown before the first frame, for its smoke to be in the air already. */
 const LEAD_SECONDS = 1.5;
@@ -25,7 +36,6 @@ const JUST_BEFORE_SECONDS = 0.15;
 const KILLS_WITHIN_METERS = 400;
 /** What is as good as no choice of the visitor's own. */
 const DIRECTED: ReadonlySet<Shot> = new Set(["auto", "chase", "cinematic"]);
-const KILL_TITLE = "Splash one";
 
 /** Where the visitor had the replay, to be given back to them. */
 type Bookmark = {
@@ -40,7 +50,8 @@ type Filming = {
   recorder: ClipRecorder;
   frameSeconds: number;
   sound: ClipSound;
-  plan: ClipPlan;
+  size: Size;
+  edit: ClipEdit;
   startSeconds: number;
 };
 
@@ -54,6 +65,7 @@ const nameFile = (opponent: string, ending: string): string =>
  */
 export class ClipStudio {
   protected readonly _film: FlightReplay;
+  protected readonly _camera: ClipCamera;
   protected _filming: Filming | null = null;
   protected _bookmark: Bookmark | null = null;
   /** Another number since one was cancelled */
@@ -67,6 +79,7 @@ export class ClipStudio {
 
   constructor(film: FlightReplay) {
     this._film = film;
+    this._camera = new ClipCamera(film);
     // A fight that begins closes the replay, and its clip
     useFlightReplay.subscribe(({ flight }, before) => {
       if (before.flight && !flight) this._drop();
@@ -100,10 +113,12 @@ export class ClipStudio {
 
         if (!filming || !this._isRolling) return;
 
-        const { recorder, sound, plan } = filming;
-        const apart = this._film.seconds - (plan.killSeconds ?? -Infinity);
+        const { recorder, sound, edit } = filming;
+        const isTold = edit.kills.some(
+          (kill) => Math.abs(this._film.seconds - kill) < AT_KILL_SECONDS,
+        );
 
-        if (Math.abs(apart) < AT_KILL_SECONDS) sound.blowUp(recorder.seconds);
+        if (isTold) sound.blowUp(recorder.seconds);
         else sound.blowUpFar(recorder.seconds, wreck);
       },
     });
@@ -112,29 +127,105 @@ export class ClipStudio {
   protected get _isRolling(): boolean {
     const { _filming: filming } = this;
 
-    return filming !== null && this._film.seconds >= filming.plan.fromSeconds;
+    return filming !== null && this._film.seconds >= filming.edit.fromSeconds;
   }
 
   /**
-   * Films the moment that the replay is at, or the kill near to it.
+   * Has the moment that the replay is at, or the kill near to it, be edited.
    * @param closesAfter Whether the replay was only opened for the clip
    */
-  async begin(size: Size, closesAfter = false): Promise<void> {
+  open(closesAfter = false): void {
     const { _film: film } = this;
 
-    if (!film.isOpen || isFilming()) return;
+    if (!film.isOpen || useClip.getState().stage !== null) return;
+
+    // Looking for the missile moves it
+    this._keepPlace();
+
+    const { section, flight, shot } = useFlightReplay.getState();
+    const plan = section
+      ? planSection(section, film.kills)
+      : planClip(film.seconds, film.endSeconds, film.kills, film.ownKills);
+    const { killSeconds } = plan;
+    const view = this._viewFor(plan, section === null && DIRECTED.has(shot));
+    const told = film.ownKills.length > 0 ? film.ownKills : film.kills;
+
+    this._closesAfter = closesAfter;
+    this._show({
+      fromSeconds: plan.fromSeconds,
+      untilSeconds: Math.min(plan.untilSeconds, film.lastSeconds),
+      cuts: [{ ...view, seconds: 0 }],
+      kills:
+        killSeconds === null || told.includes(killSeconds)
+          ? told
+          : [...told, killSeconds],
+      title: describeOpponent(flight?.opponent ?? ""),
+    });
+  }
+
+  /** Has it be about another kill, as long as it is now. */
+  choose(killSeconds: number): void {
+    const { _film: film } = this;
+    const { edit } = useClip.getState();
+
+    if (!edit) return;
+
+    const { motion } = useClipStyle.getState();
+    const plan = planClip(killSeconds, film.endSeconds, [killSeconds]);
+    const { fromSeconds, untilSeconds } = plan;
+    const view = this._viewFor(plan, true);
+
+    this._show(
+      withLength(
+        {
+          ...edit,
+          fromSeconds,
+          untilSeconds: Math.min(untilSeconds, film.lastSeconds),
+          cuts: [{ ...view, seconds: 0 }],
+        },
+        motion,
+        lengthOf(edit, motion),
+        film.lastSeconds,
+      ),
+    );
+  }
+
+  /** Has the clip be another one from now on. */
+  change(edit: ClipEdit): void {
+    const { fromSeconds, untilSeconds } = edit;
+
+    useClip.setState({ edit });
+    this._film.repeat({ fromSeconds, untilSeconds });
+  }
+
+  /** Goes back to what was filmed, or was about to be, to change it. */
+  reopen(): void {
+    const { edit } = useClip.getState();
+
+    this._stopFilming();
+    if (edit && this._film.isOpen) this._show(edit);
+    else this.close();
+  }
+
+  /** Makes the video of what was edited. */
+  async film(size: Size): Promise<void> {
+    const { _film: film } = this;
+    const { edit, stage } = useClip.getState();
+
+    if (!film.isOpen || !edit || stage !== "editing") return;
 
     this._take += 1;
-    this._closesAfter = closesAfter;
-    this._keepPlace();
 
     const { _take: take } = this;
 
     useFlightReplay.setState({ isPlaying: false });
-    useClip.setState({ ...NO_CLIP, stage: "filming" });
+    useClip.setState({ stage: "filming", share: 0, file: null });
     try {
       const { ClipRecorder, FRAME_SECONDS } = await import("./ClipRecorder");
-      const recorder = await ClipRecorder.create(size);
+      const recorder = await ClipRecorder.create(
+        size,
+        useClipStyle.getState().hasSound,
+      );
 
       if (take !== this._take) {
         await recorder.cancel();
@@ -142,19 +233,18 @@ export class ClipStudio {
         return;
       }
 
-      const { section } = useFlightReplay.getState();
-      const plan = section
-        ? planSection(section, film.kills)
-        : planClip(film.seconds, film.endSeconds, film.kills, film.ownKills);
-
-      this._stage(plan);
+      film.repeat(null);
+      film.seek(Math.max(edit.fromSeconds - LEAD_SECONDS, 0));
+      this._camera.begin();
       this._filming = {
         recorder,
         frameSeconds: FRAME_SECONDS,
         sound: new ClipSound(film),
-        plan,
+        size,
+        edit,
         startSeconds: film.seconds,
       };
+      useFlightReplay.setState({ isPlaying: true });
     } catch {
       if (take === this._take) this._fail();
     }
@@ -166,16 +256,33 @@ export class ClipStudio {
    * @hot
    */
   stepOf(seconds: number): number {
-    if (!isFilming()) return seconds;
+    const { stage, edit } = useClip.getState();
+
+    if (stage === "editing" && edit) {
+      this._direct(edit);
+
+      return seconds;
+    }
+    if (stage !== "filming") return seconds;
 
     const { _filming: filming } = this;
 
     this._hasGoneOn = filming !== null && !this._isWaiting;
     if (!filming || this._isWaiting) return 0;
 
-    this._film.pace = paceAt(this._film.seconds, filming.plan);
+    // The window can be another one by now: a phone was turned
+    this._film.frame = fitFrame(windowSize(), filming.size);
+    this._direct(filming.edit);
 
     return filming.frameSeconds;
+  }
+
+  /** @hot */
+  protected _direct({ cuts, kills }: ClipEdit): void {
+    const { _film: film } = this;
+
+    film.pace = paceAt(film.seconds, kills, useClipStyle.getState().motion);
+    this._camera.follow(cuts);
   }
 
   /** Makes a picture of the next frame, without what is over it. */
@@ -202,21 +309,21 @@ export class ClipStudio {
 
     if (!filming || !this._hasGoneOn) return;
 
-    const { recorder, sound, plan, startSeconds } = filming;
+    const { edit, sound, startSeconds } = filming;
     const { seconds } = film;
 
     this._hasGoneOn = false;
     if (this._isRolling) {
       sound.follow();
-      void this._waitFor(recorder.add(picture, this._titleOf(plan)));
+      void this._waitFor(this._write(picture, filming));
     }
     useClip.setState({
       share: Math.min(
-        (seconds - startSeconds) / (plan.untilSeconds - startSeconds),
+        (seconds - startSeconds) / (edit.untilSeconds - startSeconds),
         1,
       ),
     });
-    if (seconds >= plan.untilSeconds || !useFlightReplay.getState().isPlaying) {
+    if (seconds >= edit.untilSeconds || !useFlightReplay.getState().isPlaying) {
       void this._finish(filming);
     }
   }
@@ -228,36 +335,57 @@ export class ClipStudio {
     else this._returnToPlace();
   }
 
-  protected _titleOf({ killSeconds }: ClipPlan): string {
+  /** Hands the part of the picture that is the clip's to the recorder. */
+  protected _write(
+    picture: HTMLCanvasElement,
+    { recorder, size, edit }: Filming,
+  ): Promise<void> {
     const { flight } = useFlightReplay.getState();
-    const isOver =
-      killSeconds !== null &&
-      this._film.seconds >= killSeconds &&
-      this._film.isWonAt(killSeconds);
+    const style = useClipStyle.getState();
 
-    return isOver ? KILL_TITLE : describeOpponent(flight?.opponent ?? "");
+    return recorder.add(picture, fitFrame(picture, size), {
+      caption: flight && captionOf(edit, style, flight, this._film.seconds),
+      look: style,
+    });
   }
 
-  /** Goes to where the clip begins, with the camera on what matters. */
-  protected _stage({ fromSeconds, killSeconds }: ClipPlan): void {
+  /** Shows a clip over and over, to be edited. */
+  protected _show(edit: ClipEdit): void {
     const { _film: film } = this;
-    const { shot, section } = useFlightReplay.getState();
-    const startSeconds = Math.max(fromSeconds - LEAD_SECONDS, 0);
-    // A camera that the visitor has set up themselves is left to them
-    const isDirected =
-      killSeconds !== null && section === null && DIRECTED.has(shot);
-    const missile = isDirected ? this._findKiller(killSeconds) : null;
 
     film.setSpeed(1);
-    film.repeat(null);
-    if (isDirected) film.follow(film.leadAt(killSeconds));
-    film.seek(startSeconds);
-    if (isDirected) film.film("cinematic");
-    if (missile !== null && film.missiles.has(missile)) {
-      film.followMissile(missile);
-      film.film("chase");
-    }
+    useClip.setState({ ...NO_CLIP, stage: "editing", edit });
+    this.change(edit);
+    film.seek(edit.fromSeconds);
+    this._camera.begin();
     useFlightReplay.setState({ isPlaying: true });
+  }
+
+  /** The view that is best for a moment, or that of the visitor's own choice. */
+  protected _viewFor({ killSeconds }: ClipPlan, isDirected: boolean): ClipView {
+    const { _film: film } = this;
+    const { shot, missile } = useFlightReplay.getState();
+
+    if (killSeconds !== null && isDirected) {
+      const killer = this._findKiller(killSeconds);
+
+      return {
+        shot: killer === null ? "cinematic" : "chase",
+        jet: film.leadAt(killSeconds),
+        missile: killer,
+        pose: null,
+      };
+    }
+
+    // One that is flown about stands still in no clip, but goes round
+    const kept: ClipShot = shot === "free" ? "orbit" : shot;
+
+    return {
+      shot: kept,
+      jet: film.jet,
+      missile,
+      pose: kept === "orbit" ? film.orbit.wanted : null,
+    };
   }
 
   /** The missile that is about to end somebody's flight, if one is. */
@@ -300,7 +428,7 @@ export class ClipStudio {
     const { flight } = useFlightReplay.getState();
 
     this._filming = null;
-    this._film.pace = 1;
+    this._film.pace = null;
     useFlightReplay.setState({ isPlaying: false });
     try {
       const video = await recorder.finish(sound);
@@ -342,21 +470,26 @@ export class ClipStudio {
   }
 
   protected _fail(): void {
-    this._drop();
+    this._stopFilming();
     useFlightReplay.setState({ isPlaying: false });
     useClip.setState({ stage: "failed" });
   }
 
-  protected _drop(): void {
+  protected _stopFilming(): void {
     const { _filming: filming } = this;
 
     this._take += 1;
     this._filming = null;
     this._isWaiting = false;
-    this._film.pace = 1;
-    useClip.setState(NO_CLIP);
     void filming?.recorder.cancel().catch(() => {
       // It had failed, and there is nothing left of it
     });
+  }
+
+  protected _drop(): void {
+    this._stopFilming();
+    this._film.pace = null;
+    this._film.frame = null;
+    useClip.setState(NO_CLIP);
   }
 }

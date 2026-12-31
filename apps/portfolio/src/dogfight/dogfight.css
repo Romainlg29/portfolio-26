@@ -1,5 +1,6 @@
 @import "../shell/glass.css";
 @import "./menu/film/film.css";
+@import "./menu/clip/clip.css";
 
 :root {
   --bright: #f1f3f5;

@@ -19,7 +19,7 @@ import { useClip } from "../clips/useClip";
 import type { Arranger } from "../hud/arrange/Arranger";
 import { useVr } from "../vr/useVr";
 import { ArrangeBar } from "./ArrangeBar";
-import { ClipSheet } from "./ClipSheet";
+import { ClipView } from "./clip/ClipView";
 import { FilmPlayer } from "./film/FilmPlayer";
 import { WatchBar } from "./WatchBar";
 
@@ -106,7 +106,7 @@ const Film: FC<MenuProps & { flight: OpenFlight; hasClip: boolean }> = ({
   hasClip,
 }) =>
   hasClip ? (
-    <ClipSheet clips={clips} />
+    <ClipView film={film} clips={clips} />
   ) : (
     <FilmPlayer film={film} clips={clips} flight={flight} />
   );
