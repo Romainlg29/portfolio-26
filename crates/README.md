@@ -288,6 +288,10 @@ choices less sharply, so that the many who shoot at it foresee it less. With
 guns only, where aiming asks for the exact choice, it draws them more sharply instead. Lessons keep the
 scripts for their opponents, but for the last one.
 
+Within sight a fight of the game opens head-on: each flies at the other one and passes it on
+the right, and the network takes over once they have met, or as soon as a missile comes. Left
+to itself the dogfight model dives away at once, and the two never cross.
+
 ## Among many
 
 `fight/group.rs` has up to eight jets in one fight, each for itself or in teams. The server's
