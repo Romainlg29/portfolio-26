@@ -854,6 +854,9 @@ impl Fight {
         let mut missile =
             Missile::launch(self.missiles_launched, kind, side, &combatant.jet, station, traits);
         missile.target = combatant.target;
+        let target = &self.combatants[combatant.target as usize].jet;
+        missile.launched_at(&combatant.jet, target.position);
+        missile.link(&combatant.jet, combatant.sights[combatant.target as usize], target);
         let event = Event::Launched { by: side, missile: missile.id, weapon: kind.into() };
         self.missiles.push(missile);
         self.tell_of(side, event);
@@ -1166,9 +1169,15 @@ impl Fight {
             missile.wind = winds.map_or(Vec3::ZERO, |winds| winds.steady(missile.position.y));
             let target = missile.target;
             let guide = &self.combatants[missile.by as usize];
-            let is_target_seen =
-                guide.fallen.is_none() && guide.sights[target as usize].is_seen_for(missile.kind);
+            let sight = match guide.fallen {
+                None => guide.sights[target as usize],
+                Some(_) => Sight::default(),
+            };
+            // Its own kind of sensor follows the target all the way. The others only tell the
+            // way, over the datalink
+            let is_target_seen = sight.has(LockSensor::of(missile.kind));
             let target_jet = &self.combatants[target as usize].jet;
+            missile.link(&guide.jet, sight, target_jet);
             let fate = missile.step(target_jet, is_target_seen, self.ground, self.sky, STEP_SECONDS);
 
             if let Fate::Hits(at) = fate {
@@ -1835,7 +1844,10 @@ mod tests {
         let mut fight = notching();
         run(&mut fight, 0.5);
 
-        assert!(!fight.combatants[0].sight.radar && fight.combatants[0].lock < 1.0);
+        let you = &fight.combatants[0];
+        assert!(!you.sight.radar && you.sight.infrared);
+        // The infrared sensor still has it, and a missile goes by what that says
+        assert_eq!(you.lock_by, LockSensor::Infrared);
     }
 
     #[test]
