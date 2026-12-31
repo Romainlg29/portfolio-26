@@ -1,20 +1,14 @@
 import { create } from "zustand";
 
-export type PanelName =
-  | "camera"
-  | "speed"
-  | "length"
-  | "texts"
-  | "words"
-  | "format";
-
-/** What the visitor has taken hold of: the part that is seen, or words on it. */
-export type Selected = { type: "part" } | { type: "text"; id: number };
+/** What is worked on: each has its own controls over the bar of all of them. */
+export type EditorMode = "video" | "camera" | "speed" | "text" | "format";
 
 type EditorState = {
-  selected: Selected | null;
-  /** What is chosen from just now, over the timeline */
-  panel: PanelName | null;
+  mode: EditorMode;
+  /** The words that the visitor has taken hold of */
+  textId: number | null;
+  /** Whether they are being written, with a keyboard on the screen of a phone */
+  isWriting: boolean;
   /** Of the timeline, for each second */
   pixels: number;
   /** Whether a hand pulls something on the timeline, which stays there meanwhile */
@@ -26,8 +20,9 @@ const LEAST_PIXELS = 12;
 const MOST_PIXELS = 220;
 
 const AS_OPENED: EditorState = {
-  selected: null,
-  panel: null,
+  mode: "video",
+  textId: null,
+  isWriting: false,
   pixels: USUAL_PIXELS,
   isHeld: false,
 };
@@ -37,11 +32,15 @@ export const useEditor = create<EditorState>()(() => AS_OPENED);
 
 export const resetEditor = (): void => useEditor.setState(AS_OPENED);
 
-export const openPanel = (panel: PanelName | null): void =>
-  useEditor.setState({ panel });
+export const setMode = (mode: EditorMode): void =>
+  useEditor.setState({ mode, textId: null, isWriting: false });
 
-export const select = (selected: Selected | null): void =>
-  useEditor.setState({ selected });
+/** Takes hold of words, and shows what can be done with them. */
+export const holdText = (textId: number): void =>
+  useEditor.setState({ mode: "text", textId });
+
+export const letGoOfText = (): void =>
+  useEditor.setState({ textId: null, isWriting: false });
 
 /** @param times Of what there is: over 1 it comes nearer */
 export const zoomTimeline = (times: number): void =>

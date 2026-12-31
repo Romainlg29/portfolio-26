@@ -7,12 +7,11 @@ import {
 } from "react";
 import { CLIP_SHOTS, type ClipPart, type ClipShot } from "../../clips/clipEdit";
 import { useClip } from "../../clips/useClip";
-import type { Who } from "../../combat/seats";
 import type { FlightMoment } from "../../replay/flightMoments";
 import { type OpenFlight, useFlightReplay } from "../../replay/useFlightReplay";
 import { nameMissile, SHOT_WORDS } from "../film/filmWords";
 import { keepFocus } from "../keepFocus";
-import { ClipChoice, ClipRow } from "./ClipChoice";
+import { ClipMenu, type MenuGroup } from "./ClipMenu";
 import { changePart, type EditProps, viewBy, viewOf } from "./editing";
 
 /** The missiles that fly while a part is on. One that hits is what there is to see. */
@@ -50,44 +49,46 @@ const Followed: FC<Pick<EditProps, "clips"> & { part: ClipPart }> = ({
   part,
 }) => {
   const flight = useFlightReplay((state) => state.flight);
-  const followJet = useCallback(
-    (jet: Who) => changePart(clips, { jet, missile: null }),
-    [clips],
-  );
-  const followMissile = useCallback(
-    (missile: number) => changePart(clips, viewOf(part, missile)),
-    [clips, part],
-  );
+  const groups = useMemo<readonly MenuGroup[]>(() => {
+    if (!flight) return [];
 
-  if (!flight) return null;
+    const missiles = missilesIn(part, flight.moments);
 
-  const missiles = missilesIn(part, flight.moments);
+    return [
+      {
+        name: "Jets",
+        items: flight.jets.map(({ who, callsign }) => ({
+          key: who,
+          words: callsign,
+          isChosen: part.missile === null && part.jet === who,
+          onChoose: () => changePart(clips, { jet: who, missile: null }),
+        })),
+      },
+      {
+        name: "Missiles",
+        items: missiles.flatMap(({ missile }, i) =>
+          missile === null
+            ? []
+            : [
+                {
+                  key: missile,
+                  words: numberMissile(missiles, i, flight),
+                  isChosen: part.missile === missile,
+                  onChoose: () => changePart(clips, viewOf(part, missile)),
+                },
+              ],
+        ),
+      },
+    ];
+  }, [clips, flight, part]);
+  const chosen = groups
+    .flatMap(({ items }) => items)
+    .find(({ isChosen }) => isChosen);
 
   return (
-    <ClipRow name="Follow">
-      {flight.jets.map(({ who, callsign }) => (
-        <ClipChoice
-          key={who}
-          value={who}
-          isChosen={part.missile === null && part.jet === who}
-          onChoose={followJet}
-        >
-          {callsign}
-        </ClipChoice>
-      ))}
-      {missiles.map(({ missile }, i) =>
-        missile === null ? null : (
-          <ClipChoice
-            key={missile}
-            value={missile}
-            isChosen={part.missile === missile}
-            onChoose={followMissile}
-          >
-            {numberMissile(missiles, i, flight)}
-          </ClipChoice>
-        ),
-      )}
-    </ClipRow>
+    <ClipMenu name="Whom the camera follows" groups={groups}>
+      {chosen?.words ?? "Follow"}
+    </ClipMenu>
   );
 };
 
@@ -111,19 +112,19 @@ const CameraCard: FC<CardProps> = ({ shot, isChosen, address, onChoose }) => {
     <button
       type="button"
       className="cut-card"
-      title={title}
+      title={`${name}: ${title}`}
+      aria-label={name}
       aria-pressed={isChosen}
       onMouseDown={keepFocus}
       onClick={choose}
     >
       <i style={style} />
-      <span>{name}</span>
     </button>
   );
 };
 
 /** From where the part that is seen is filmed. */
-export const CameraPanel: FC<EditProps> = ({ film, clips, edit }) => {
+export const CameraTray: FC<EditProps> = ({ film, clips, edit }) => {
   const place = useClip((state) => state.place);
   const part = edit.parts[place]!;
   const { thumbs } = clips.preview;
@@ -155,6 +156,10 @@ export const CameraPanel: FC<EditProps> = ({ film, clips, edit }) => {
 
   return (
     <>
+      <div className="cut-line">
+        <b className="cut-name">{SHOT_WORDS[part.shot].name}</b>
+        <Followed clips={clips} part={part} />
+      </div>
       <div className="cut-cards" role="group" aria-label="Camera">
         {CLIP_SHOTS.map((shot) => (
           <CameraCard
@@ -170,7 +175,6 @@ export const CameraPanel: FC<EditProps> = ({ film, clips, edit }) => {
           />
         ))}
       </div>
-      <Followed clips={clips} part={part} />
     </>
   );
 };

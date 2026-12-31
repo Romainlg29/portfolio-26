@@ -34,10 +34,11 @@ export type ClipView = {
   pose: OrbitPose | null;
 };
 
-/** How fast a part is: slow only round its kills, or all of it alike. */
-export const SPEEDS = ["kills", 0.25, 0.5, 1, 2] as const;
+/** How fast a part is: slow only round its kills, or all of it alike, as times real time. */
+export type ClipSpeed = "kills" | number;
 
-export type ClipSpeed = (typeof SPEEDS)[number];
+export const tellSpeed = (speed: number): string =>
+  `${Number(speed.toFixed(2))}×`;
 
 /** A piece of the flight, in seconds from its start, which is shown in one go. */
 export type ClipPart = ClipView & {

@@ -1,8 +1,7 @@
-import { Button } from "glisse";
 import { type FC, useCallback, useEffect, useRef, useState } from "react";
 import type { ClipStudio } from "../../clips/ClipStudio";
 import { useClip } from "../../clips/useClip";
-import { FilmIcon } from "../film/FilmIcon";
+import { ClipKey } from "./ClipKey";
 
 type SheetProps = { clips: ClipStudio };
 
@@ -37,38 +36,40 @@ const Made: FC<SheetProps & { file: File }> = ({ clips, file }) => {
 
   return (
     <>
-      <Button
-        className="key clip-close"
-        data-icon="only"
-        aria-label="Close the clip"
-        title="Close the clip"
-        onClick={close}
-      >
-        <FilmIcon name="close" />
-      </Button>
+      <header>
+        <div className="cut-glass">
+          <ClipKey
+            kind="bare"
+            icon="close"
+            title="Close the clip"
+            onPress={close}
+          />
+        </div>
+        <div className="cut-glass">
+          <ClipKey kind="bare" onPress={edit}>
+            Edit
+          </ClipKey>
+        </div>
+      </header>
       {address !== null && (
         // What is heard in it are engines, and nobody speaks
         <video src={address} autoPlay loop muted playsInline controls />
       )}
-      <div className="clip-keys">
-        {isShared && (
-          <Button className="key main" onClick={share}>
-            Share
-          </Button>
-        )}
+      <footer>
         <a
-          className={
-            isShared ? "key glass glass-key" : "key glass glass-key main"
-          }
+          className="cut-key"
+          data-kind={isShared ? "large" : "main"}
           href={address ?? undefined}
           download={file.name}
         >
           Save
         </a>
-        <Button className="key" onClick={edit}>
-          Edit
-        </Button>
-      </div>
+        {isShared && (
+          <ClipKey kind="main" onPress={share}>
+            Share
+          </ClipKey>
+        )}
+      </footer>
     </>
   );
 };
@@ -78,12 +79,15 @@ const Filming: FC<SheetProps> = ({ clips }) => {
   const cancel = useCallback(() => clips.reopen(), [clips]);
 
   return (
-    <div className="clip-keys">
-      <progress aria-label="Filming the clip" value={share} />
-      <Button className="key" onClick={cancel}>
-        Cancel
-      </Button>
-    </div>
+    <footer>
+      <div className="cut-glass clip-progress">
+        <span>
+          Exporting <b>{Math.round(share * 100)}%</b>
+        </span>
+        <progress aria-label="Exporting the clip" value={share} />
+        <ClipKey kind="bare" icon="close" title="Cancel" onPress={cancel} />
+      </div>
+    </footer>
   );
 };
 
@@ -91,12 +95,12 @@ const Failed: FC<SheetProps> = ({ clips }) => {
   const close = useCallback(() => clips.reopen(), [clips]);
 
   return (
-    <div className="clip-keys">
+    <footer>
       <p role="alert">No clip could be made here.</p>
-      <Button className="key" onClick={close}>
+      <ClipKey kind="large" onPress={close}>
         Back
-      </Button>
-    </div>
+      </ClipKey>
+    </footer>
   );
 };
 

@@ -3,7 +3,7 @@ import { type ClipText, textsAt } from "../../clips/clipTexts";
 import { type Box, boxOf } from "../../clips/paintWords";
 import { useClip } from "../../clips/useClip";
 import { changeText, selectText } from "./editing";
-import { useEditor } from "./useEditor";
+import { holdText, useEditor } from "./useEditor";
 
 type Point = { x: number; y: number };
 type Held = {
@@ -67,10 +67,8 @@ export class TextHand {
 
   /** The words that are selected and seen just now, and where. */
   selectedBox(): Box | null {
-    const { selected } = useEditor.getState();
-    const shown = this._shown().find(
-      ({ id }) => selected?.type === "text" && selected.id === id,
-    );
+    const { textId } = useEditor.getState();
+    const shown = this._shown().find(({ id }) => id === textId);
 
     return shown ? this._boxOf(shown) : null;
   }
@@ -98,13 +96,13 @@ export class TextHand {
   protected _take(event: PointerEvent, element: HTMLElement): boolean {
     const from = this._pointOf(event);
     const corner = CORNER_PIXELS * devicePixelRatio;
-    const { selected } = useEditor.getState();
+    const { textId } = useEditor.getState();
 
     for (const text of this._shown().toReversed()) {
       const box = this._boxOf(text);
       const right = Math.abs(from.x - box.x);
       const down = Math.abs(from.y - box.y);
-      const isSelected = selected?.type === "text" && selected.id === text.id;
+      const isSelected = text.id === textId;
       const isCorner =
         isSelected &&
         Math.hypot(
@@ -160,7 +158,7 @@ export class TextHand {
   }
 
   protected _change(text: ClipText, changes: Partial<ClipText>): void {
-    useEditor.setState({ selected: { type: "text", id: text.id } });
+    holdText(text.id);
     changeText(this._clips, text.id, changes, `place ${text.id}`);
   }
 

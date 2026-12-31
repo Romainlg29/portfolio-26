@@ -2,18 +2,15 @@ import { useEffect } from "react";
 import type { ClipStudio } from "../../clips/ClipStudio";
 import type { FlightReplay } from "../../replay/FlightReplay";
 import { pause, removeSelected, splitHere } from "./editing";
-import { openPanel, select, useEditor } from "./useEditor";
+import { letGoOfText, useEditor } from "./useEditor";
 
 const FRAME_SECONDS = 1 / 30;
 const LONG_SECONDS = 1;
 
-/** One step back at a time: from a panel, from what is selected, from the clip. */
+/** One step back at a time: from words that are held, and then from the clip. */
 const goBack = (clips: ClipStudio): void => {
-  const { panel, selected } = useEditor.getState();
-
-  if (panel) openPanel(null);
-  else if (selected) select(null);
-  else clips.close();
+  if (useEditor.getState().textId === null) clips.close();
+  else letGoOfText();
 };
 
 const press = (
@@ -77,6 +74,8 @@ export const useEditorKeys = (film: FlightReplay, clips: ClipStudio): void => {
         const isButton = target instanceof HTMLButtonElement && key === " ";
 
         if (isWriting && key === "Enter") target.blur();
+        // An open menu is closed by the browser, and the clip stays
+        if (key === "Escape" && document.querySelector(":popover-open")) return;
         if (key === "Escape") {
           event.preventDefault();
           goBack(clips);

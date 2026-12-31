@@ -12,15 +12,15 @@ import {
   pulledTo,
   secondsIn,
   startOf,
+  tellSpeed,
   trimmed,
 } from "../../clips/clipEdit";
 import { aspectOf } from "../../clips/ClipThumbs";
 import { useClip } from "../../clips/useClip";
 import { SHOT_WORDS } from "../film/filmWords";
 import { type EditProps, pause } from "./editing";
-import { SPEED_WORDS } from "./SpeedPanel";
 import { TimelineEnd } from "./TimelineEnd";
-import { select, useEditor } from "./useEditor";
+import { letGoOfText, setMode, useEditor } from "./useEditor";
 
 type PartProps = EditProps & {
   part: ClipPart;
@@ -30,7 +30,7 @@ type PartProps = EditProps & {
 };
 
 /** As high as the strip is, in pixels. */
-export const STRIP_PIXELS = 52;
+export const STRIP_PIXELS = 56;
 
 /** The moments that have a picture on the strip, each at the middle of its own. */
 export const tilesOf = (
@@ -177,47 +177,51 @@ const Tags: FC<{ part: ClipPart; length: number | null }> = ({
 }) => (
   <span className="line-tags" aria-hidden>
     <b>{SHOT_WORDS[shot].name}</b>
-    {speed !== "kills" && speed !== 1 && <b>{SPEED_WORDS.get(speed)}</b>}
+    {speed !== "kills" && speed !== 1 && <b>{tellSpeed(speed)}</b>}
     {length !== null && <b>{length.toFixed(1)} s</b>}
   </span>
 );
 
-/** One part of the clip on the timeline. A press takes hold of it. */
+/** One part of the clip on the timeline. The one under the playhead can be trimmed. */
 export const TimelinePart: FC<PartProps> = (props) => {
-  const { film, clips, edit, part, place } = props;
+  const { clips, edit, part, place } = props;
   const pixels = useEditor((state) => state.pixels);
   const isSeen = useClip((state) => state.place === place);
-  const isSelected = useEditor(
-    ({ selected }) => selected?.type === "part" && isSeen,
-  );
+  const mode = useEditor((state) => state.mode);
+  const isHeld = useEditor((state) => state.isHeld);
+  const isTrimmed = isSeen && mode === "video";
+  // Only of one among others is it to be said which it is
+  const isMarked =
+    isSeen && edit.parts.length > 1 && (mode === "camera" || mode === "speed");
   const length = lengthOfPart(part, edit.kills);
   const width = length * pixels;
   const style = useMemo(() => ({ width }), [width]);
   const choose = useCallback(() => {
-    if (isSelected) {
-      select(null);
-
-      return;
-    }
+    const { mode: before } = useEditor.getState();
 
     pause();
     if (!isSeen) clips.preview.jump(place, part.fromSeconds);
-    select({ type: "part" });
-  }, [clips, isSeen, isSelected, part, place]);
+    letGoOfText();
+    if (before === "text" || before === "format") setMode("video");
+  }, [clips, isSeen, part, place]);
 
   return (
-    <div className="line-part" data-on={isSelected || undefined} style={style}>
+    <div
+      className="line-part"
+      data-on={isTrimmed ? "trimmed" : isMarked ? "marked" : undefined}
+      style={style}
+    >
       <button
         type="button"
         className="line-hold"
-        aria-pressed={isSelected}
+        aria-pressed={isSeen}
         aria-label={`Part ${place + 1}, ${SHOT_WORDS[part.shot].name}, ${length.toFixed(1)} seconds`}
         onClick={choose}
       >
         <Strip clips={clips} edit={edit} part={part} />
-        <Tags part={part} length={isSelected ? length : null} />
+        <Tags part={part} length={isTrimmed && isHeld ? length : null} />
       </button>
-      {isSelected && <Ends {...props} film={film} />}
+      {isTrimmed && <Ends {...props} />}
     </div>
   );
 };

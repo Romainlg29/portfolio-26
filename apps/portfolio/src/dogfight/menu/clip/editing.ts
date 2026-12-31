@@ -19,7 +19,7 @@ import { useClip } from "../../clips/useClip";
 import { chooseStyle, likedLook } from "../../clips/useClipStyle";
 import type { FlightReplay } from "../../replay/FlightReplay";
 import { useFlightReplay } from "../../replay/useFlightReplay";
-import { openPanel, select, useEditor } from "./useEditor";
+import { holdText, letGoOfText, setMode, useEditor } from "./useEditor";
 
 /** What each part of the editor has to do with. */
 export type EditProps = {
@@ -59,7 +59,7 @@ export const changePart = (
   if (edit) clips.change(withPart(edit, place, changes), gesture);
 };
 
-/** Cuts where the playhead is, and takes hold of what comes after. */
+/** Cuts where the playhead is. */
 export const splitHere = (clips: ClipStudio, film: FlightReplay): void => {
   const { edit, place } = useClip.getState();
 
@@ -73,7 +73,6 @@ export const splitHere = (clips: ClipStudio, film: FlightReplay): void => {
   pause();
   clips.change(next);
   clips.preview.jump(place + 1, seconds);
-  select({ type: "part" });
 };
 
 /** Shows the part once more, and asks for a camera for it. */
@@ -87,29 +86,29 @@ export const repeatPart = (clips: ClipStudio): void => {
   pause();
   clips.change(next);
   clips.preview.goTo(startOf(next, place + 1));
-  select({ type: "part" });
-  openPanel("camera");
+  setMode("camera");
 };
 
-/** Takes away what is selected: words, or else the part that is seen. */
+/** Takes away the words that are selected, or else the part that is seen. */
 export const removeSelected = (clips: ClipStudio): void => {
   const { edit, place } = useClip.getState();
-  const { selected } = useEditor.getState();
+  const { textId } = useEditor.getState();
 
   if (!edit) return;
-  if (selected?.type === "text") {
-    if (selected.id === TITLE_ID) chooseStyle({ hasTitle: false });
-    clips.change(withoutText(edit, selected.id));
-  } else {
-    const next = without(edit, place);
+  if (textId !== null) {
+    if (textId === TITLE_ID) chooseStyle({ hasTitle: false });
+    clips.change(withoutText(edit, textId));
+    letGoOfText();
 
-    if (next === edit) return;
-
-    clips.change(next);
-    clips.preview.goTo(startOf(next, Math.min(place, next.parts.length - 1)));
+    return;
   }
-  select(null);
-  openPanel(null);
+
+  const next = without(edit, place);
+
+  if (next === edit) return;
+
+  clips.change(next);
+  clips.preview.goTo(startOf(next, Math.min(place, next.parts.length - 1)));
 };
 
 /** Writes something new where the playhead is. */
@@ -124,8 +123,8 @@ export const writeHere = (clips: ClipStudio): void => {
 
   pause();
   clips.change(added.edit);
-  select({ type: "text", id: added.id });
-  openPanel("words");
+  holdText(added.id);
+  useEditor.setState({ isWriting: true });
 };
 
 /** Changes words, and has the next clip be written alike. */
@@ -146,15 +145,10 @@ export const changeText = (
 };
 
 /** Takes hold of words. Pressed once more, they are written in. */
-export const selectText = (text: ClipText): void => {
-  const { selected } = useEditor.getState();
-  const isAgain = selected?.type === "text" && selected.id === text.id;
+export const selectText = ({ id }: ClipText): void => {
+  const isAgain = useEditor.getState().textId === id;
 
   pause();
-  if (isAgain) {
-    openPanel("words");
-
-    return;
-  }
-  select({ type: "text", id: text.id });
+  holdText(id);
+  if (isAgain) useEditor.setState({ isWriting: true });
 };
