@@ -82,7 +82,7 @@ export type Explosive = Pick<Blasts, "explode" | "explodeJet" | "clear">;
 export type Struck = Pick<Strikes, "strike" | "clear">;
 
 type EffectsOptions = Pick<Amounts, "smokeEveryMeters"> & {
-  /** Whether `WingVapour` is drawn now: where it is not, particles are */
+  /** Whether `WingVapour` is drawn now: from the seat, particles stand in for it */
   hasWingVapour: () => boolean;
 };
 
@@ -122,7 +122,9 @@ export class Effects {
 
   /**
    * @param isFromSeat Whether the visitor's jet is seen from its seat: right
-   *   over the wings, `WingVapour` would fill the picture, so particles do
+   *   over the wings, `WingVapour` would fill the picture, so particles do.
+   *   From outside, a jet that is drawn in full keeps the trails of its tips,
+   *   and has no puffs over its wings, which would be balls of cotton up close
    * @param inFull The other jet that is drawn in full, with `WingVapour`, a
    *   `JetGun` and its `JetDamage`, as the visitor's own
    * @hot
@@ -136,15 +138,13 @@ export class Effects {
     const { own, missiles } = fight;
 
     if (own.isSeen) this._smoulder("own", own, seconds, drawsSmoke());
-    if (own.isSeen && (isFromSeat || !this._hasWingVapour())) {
-      this._wring("own", own, seconds);
-    }
+    if (own.isSeen) this._wring("own", own, seconds, isFromSeat);
     for (const who of OTHERS) {
       const jet = jetOf(fight, who);
 
       if (!jet.isSeen) continue;
-      if (this._isWrung(who === inFull, jet, own)) {
-        this._wring(who, jet, seconds);
+      if (this._isWrung(who === inFull, jet, own, isFromSeat)) {
+        this._wring(who, jet, seconds, isFromSeat || who !== inFull);
       }
       if (jet.isFiring && who !== inFull) this._shoot(who, jet, seconds);
       this._smoulder(who, jet, seconds, who === inFull && drawsSmoke());
@@ -153,11 +153,16 @@ export class Effects {
   }
 
   /**
-   * Whether another jet's vapour is of particles, and near enough to be seen.
+   * Whether another jet leaves particles of vapour, and near enough to be seen.
    * @hot
    */
-  protected _isWrung(isInFull: boolean, jet: ShownJet, own: ShownJet): boolean {
-    if (isInFull) return !this._hasWingVapour();
+  protected _isWrung(
+    isInFull: boolean,
+    jet: ShownJet,
+    own: ShownJet,
+    isFromSeat: boolean,
+  ): boolean {
+    if (isInFull) return !isFromSeat || !this._hasWingVapour();
 
     return jet.position.distanceTo(own.position) < VAPOUR_SEEN_METERS;
   }
@@ -197,12 +202,14 @@ export class Effects {
 
   /**
    * Leaves the vapour of a hard turn.
+   * @param hasPuffs Whether there is some over the wings too
    * @hot
    */
   protected _wring(
     who: Who,
     { position, attitude, velocity, loadFactor, airframe }: ShownJet,
     seconds: number,
+    hasPuffs: boolean,
   ): void {
     this._untilVapour[who] -= velocity.length() * seconds;
     if (loadFactor < TIPS_SHOW_AT_G || this._untilVapour[who] > 0) return;
@@ -220,7 +227,7 @@ export class Effects {
       place.copy(WING_TIPS[index]!).applyQuaternion(attitude).add(position);
       this._particles.emit(particleKinds.tipVapour, place, flight);
     }
-    if (loadFactor < WINGS_SHOW_AT_G) return;
+    if (!hasPuffs || loadFactor < WINGS_SHOW_AT_G) return;
 
     flight.copy(velocity).multiplyScalar(0.94);
     for (const root of WING_ROOTS) {

@@ -975,6 +975,9 @@ README has the protocol.
   flies (`airspeed.ts`). They keep clocks of their own, which `Theatre.pace` slows
   in a replay. The vapour is only particles in a headset, where `Extras` has no
   room for the other, and over one's own wings from the seat, where it would fill the picture.
+  The trails of the wingtips are particles too, on one's own jet wherever it is seen from and
+  on the nearest one from outside, for a replay to show those of the fight. Puffs over the
+  wings are not seen from outside on those two, where they would be balls of cotton.
   So are the blasts (`Blasts`): that of a whole jet is as large as the jet, and its pieces come
   off the wings and the body.
 - The gun is aeronautic's too (`JetGun`): the flash, the smoke that stays in the air, and every
