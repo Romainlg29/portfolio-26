@@ -10,7 +10,7 @@ import {
   useFlightReplay,
 } from "../../replay/useFlightReplay";
 import { FilmChoice } from "./FilmChoice";
-import { NUMBER_WORDS } from "./filmWords";
+import { describeMissile, nameMissile, NUMBER_WORDS } from "./filmWords";
 import { closeSheet, useFilmPanel } from "./useFilmPanel";
 import { useOverlay } from "./useOverlay";
 import { WrittenNumber } from "./WrittenNumber";
@@ -41,8 +41,32 @@ const JetChoice: FC<{ film: FlightReplay; jet: FilmedJet }> = ({
   );
 };
 
-const MissileChoice: FC<{ film: FlightReplay }> = ({ film }) => {
-  const isChosen = useFlightReplay((state) => state.followed === "missile");
+const MissileChoice: FC<FollowedProps & { id: number }> = ({
+  film,
+  flight,
+  id,
+}) => {
+  const isChosen = useFlightReplay(({ missile }) => missile === id);
+  const choose = useCallback(() => {
+    film.followMissile(id);
+    closeSheet();
+  }, [film, id]);
+
+  return (
+    <li data-team={film.teamOfMissile(id)}>
+      <FilmChoice
+        name={nameMissile(id, flight)}
+        says={describeMissile(id, flight)}
+        isChosen={isChosen}
+        onChoose={choose}
+        mark={MARK}
+      />
+    </li>
+  );
+};
+
+/** While none is in the air, there is the next one to go to. */
+const NextMissile: FC<{ film: FlightReplay }> = ({ film }) => {
   const choose = useCallback(() => {
     film.followNextMissile();
     closeSheet();
@@ -51,14 +75,25 @@ const MissileChoice: FC<{ film: FlightReplay }> = ({ film }) => {
   return (
     <li>
       <FilmChoice
-        name="Missile"
-        says={isChosen ? "Again for the next launch" : undefined}
-        isChosen={isChosen}
+        name="Next missile"
+        says="Goes to its launch"
+        isChosen={false}
         onChoose={choose}
         mark={MARK}
       />
     </li>
   );
+};
+
+/** Each missile that is in the air, for as long as it is. */
+const Missiles: FC<FollowedProps> = ({ film, flight }) => {
+  const airborne = useFlightReplay((state) => state.airborne);
+
+  if (airborne.length === 0) return <NextMissile film={film} />;
+
+  return airborne.map((id) => (
+    <MissileChoice key={id} film={film} flight={flight} id={id} />
+  ));
 };
 
 /** How the one that is followed flies just now, all of it. */
@@ -83,10 +118,8 @@ const Numbers: FC<{ film: FlightReplay }> = ({ film }) => {
 };
 
 /** Who and what can be followed. */
-export const FilmFollowed: FC<FollowedProps> = ({
-  film,
-  flight: { jets, hasMissiles },
-}) => {
+export const FilmFollowed: FC<FollowedProps> = ({ film, flight }) => {
+  const { jets, hasMissiles } = flight;
   const isOpen = useFilmPanel((state) => state.sheet === "followed");
 
   return (
@@ -101,7 +134,7 @@ export const FilmFollowed: FC<FollowedProps> = ({
         {jets.map((jet) => (
           <JetChoice key={jet.who} film={film} jet={jet} />
         ))}
-        {hasMissiles && <MissileChoice film={film} />}
+        {hasMissiles && <Missiles film={film} flight={flight} />}
       </ul>
     </Picker>
   );
