@@ -107,7 +107,7 @@ export class Dogfight {
 
     this.rules = rules;
     this.film = new FlightReplay(rules);
-    this.clips = new ClipStudio(this.film);
+    this.clips = new ClipStudio(this.film, () => this.boot.light.share > 0.99);
     this.flights = new Flights({
       storage: createFlightStorage(),
       serverAddress,

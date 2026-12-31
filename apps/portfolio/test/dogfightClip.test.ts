@@ -120,9 +120,9 @@ const flyAtDrones = (seconds: number): FlownFlight => {
 
 const flown = flyAtDrones(30);
 
-const createStudio = () => {
+const createStudio = (isLit?: () => boolean) => {
   const film = new FlightReplay(createRules());
-  const studio = new ClipStudio(film);
+  const studio = new ClipStudio(film, isLit);
 
   film.open(flown.file, {
     side: "one",
@@ -334,6 +334,25 @@ describe("a clip that is edited", () => {
     }
 
     expect(useClip.getState().place).toBe(1);
+  });
+
+  it("has small pictures only of a world in full light", () => {
+    const light = { isOn: false };
+    const { film, studio } = createStudio(() => light.isOn);
+    const keep = vi
+      .spyOn(studio.preview.thumbs, "keep")
+      .mockImplementation(() => {});
+
+    vi.stubGlobal("innerWidth", 1280);
+    studio.open();
+    film.frame = { left: 0, top: 0, width: 1280, height: 720 };
+    for (let i = 0; i < 30; i += 1) studio.take(CANVAS);
+    expect(keep).not.toHaveBeenCalled();
+
+    light.isOn = true;
+    for (let i = 0; i < 3; i += 1) studio.take(CANVAS);
+    expect(keep).toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 
   it("is made of its parts in their order, and has no words", async () => {

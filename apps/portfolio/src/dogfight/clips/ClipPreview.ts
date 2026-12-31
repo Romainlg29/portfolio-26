@@ -48,8 +48,8 @@ const cover = (
   screen.hidden = false;
 };
 
-/** What is drawn right after it opens is not all there yet. */
-const SETTLES_FRAMES = 12;
+/** Pictures wait for so long once somebody goes elsewhere, for that to be seen. */
+const RESTS_FRAMES = 15;
 
 /**
  * Shows a clip while it is edited: its parts one after the other, again and again.
@@ -64,6 +64,7 @@ export class ClipPreview {
 
   protected readonly _film: FlightReplay;
   protected readonly _camera: ClipCamera;
+  protected readonly _isLit: () => boolean;
   protected _looks: Look[] = [];
   /** The one that this frame is drawn for */
   protected _look: Look | null = null;
@@ -71,10 +72,14 @@ export class ClipPreview {
   protected _backTo: number | null = null;
   /** How many frames until what is drawn is the clip again */
   protected _untilShown = 0;
+  /** How many frames until more pictures are taken */
+  protected _rests = 0;
 
-  constructor(film: FlightReplay, camera: ClipCamera) {
+  /** @param isLit Whether the world is seen in full light: small pictures wait for it */
+  constructor(film: FlightReplay, camera: ClipCamera, isLit: () => boolean) {
     this._film = film;
     this._camera = camera;
+    this._isLit = isLit;
   }
 
   /** Where it is, in seconds of the clip. */
@@ -110,8 +115,7 @@ export class ClipPreview {
 
     const { fromSeconds, untilSeconds } = part;
 
-    // Whoever goes elsewhere has no need of what was still to be taken
-    this._looks = [];
+    this._rests = RESTS_FRAMES;
     this._backTo = null;
     this._look = null;
     this._film.repeat({ fromSeconds, untilSeconds });
@@ -136,9 +140,9 @@ export class ClipPreview {
     useFlightReplay.setState({ isPlaying: !isPlaying });
   }
 
-  /** Takes small pictures from elsewhere, or of what was not seen yet. */
+  /** Takes small pictures from elsewhere, or of what was not seen yet: these come first. */
   scan(looks: readonly Look[]): void {
-    this._looks = looks.filter((look) => this.thumbs.isMissing(look));
+    this._looks = [...looks, ...this._looks];
   }
 
   /** It is a clip again of which nothing is known. */
@@ -147,6 +151,7 @@ export class ClipPreview {
     this._look = null;
     this._backTo = null;
     this._untilShown = 0;
+    this._rests = 0;
     this.isLooping = false;
     this.thumbs.clear();
     this._film.onRepeat = null;
@@ -155,7 +160,7 @@ export class ClipPreview {
   /** Begins, or goes on once the clip was changed. */
   begin(): void {
     this._film.onRepeat = () => this._goOn();
-    this._untilShown = SETTLES_FRAMES;
+    this._untilShown = 1;
   }
 
   /**
@@ -180,14 +185,18 @@ export class ClipPreview {
     const { _look: look, screen, _film: film } = this;
     const frame = frameIn(picture, film);
 
-    if (!frame) return;
+    if (!frame || !this._isLit()) return;
     if (look) this.thumbs.keep(picture, frame, look);
     else this._takeSeen(picture, frame, edit);
 
-    if (this._looks.length > 0 && screen) {
+    const isTaking = screen !== null && this._rests <= 0;
+    const next = isTaking ? this._nextLook(edit) : null;
+
+    this._rests -= 1;
+    if (screen && next) {
       if (screen.hidden !== false) cover(screen, picture, frame);
       this._backTo ??= film.seconds;
-      this._show(this._looks.shift()!);
+      this._show(next);
       this._untilShown = 2;
 
       return;
@@ -199,6 +208,17 @@ export class ClipPreview {
     this._look = null;
     this._untilShown -= 1;
     if (screen?.hidden === false && this._untilShown <= 0) screen.hidden = true;
+  }
+
+  /** The first that is still to be taken, if there is any. */
+  protected _nextLook({ format }: ClipEdit): Look | null {
+    const at = this._looks.findIndex(
+      (look) => look.shape === format.shape && this.thumbs.isMissing(look),
+    );
+
+    this._looks = at < 0 ? [] : this._looks.slice(at);
+
+    return this._looks.shift() ?? null;
   }
 
   /** What is played anyway is taken as it goes by. */

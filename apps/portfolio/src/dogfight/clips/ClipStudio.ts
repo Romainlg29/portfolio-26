@@ -78,11 +78,12 @@ export class ClipStudio {
   /** What waits for the picture of the next frame */
   protected _keepPhoto: BlobCallback | null = null;
 
-  constructor(film: FlightReplay) {
+  /** @param isLit Whether the world is seen in full light */
+  constructor(film: FlightReplay, isLit: () => boolean = () => true) {
     this._film = film;
     this._camera = new ClipCamera(film);
     this._drafts = new ClipDrafts(film);
-    this.preview = new ClipPreview(film, this._camera);
+    this.preview = new ClipPreview(film, this._camera, isLit);
     // A fight that begins closes the replay, and its clip
     useFlightReplay.subscribe(({ flight }, before) => {
       if (before.flight && !flight) this._drop();
