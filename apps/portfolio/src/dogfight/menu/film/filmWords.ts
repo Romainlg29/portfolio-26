@@ -2,8 +2,9 @@ import type { Who } from "../../combat/seats";
 import type { FlightMoment } from "../../replay/flightMoments";
 import type { NumberName } from "../../replay/FilmNumbers";
 import type { Graph } from "../../replay/useFilmOptions";
+import { describeLength } from "../flightWords";
 import type { FilmedJet, Team } from "../../replay/roster";
-import type { Shot, Sight } from "../../replay/useFlightReplay";
+import type { OpenFlight, Shot, Sight } from "../../replay/useFlightReplay";
 
 export const SHOT_WORDS: Readonly<
   Record<Shot, { name: string; title: string }>
@@ -53,6 +54,43 @@ const WEAPONS: ReadonlyMap<string | null, string> = new Map([
 
 const nameOf = (who: Who | null, jets: readonly FilmedJet[]): string =>
   jets.find((jet) => jet.who === who)?.callsign ?? "Somebody";
+
+const launchOf = (
+  missile: number | null,
+  { moments }: Pick<OpenFlight, "moments">,
+): FlightMoment | undefined =>
+  missile === null
+    ? undefined
+    : moments.find((moment) => moment.missile === missile);
+
+/** What a missile goes by: whoever launched it. */
+export const nameMissile = (
+  missile: number | null,
+  flight: Pick<OpenFlight, "moments" | "jets">,
+): string => {
+  const by = launchOf(missile, flight)?.by ?? null;
+
+  if (by === null) return "Missile";
+
+  return by === "own" ? "Your missile" : `${nameOf(by, flight.jets)}'s missile`;
+};
+
+const RANGES: ReadonlyMap<string | null, string> = new Map([
+  ["longRange", "Long range"],
+  ["shortRange", "Short range"],
+]);
+
+/** Tells a missile from the others of the same jet. */
+export const describeMissile = (
+  missile: number,
+  flight: Pick<OpenFlight, "moments">,
+): string | undefined => {
+  const launch = launchOf(missile, flight);
+
+  if (!launch) return undefined;
+
+  return `${RANGES.get(launch.weapon) ?? "Fired"} at ${describeLength(launch.seconds)}`;
+};
 
 /** Whose moment it is: of a hit and a loss, of the jet that it befell. */
 export const teamOf = (

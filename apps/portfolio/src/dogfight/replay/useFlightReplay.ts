@@ -74,6 +74,8 @@ type FlightReplayState = {
   followed: Followed;
   /** Which missile, while one is followed */
   missile: number | null;
+  /** All that are in the air just now, in the order of their launches */
+  airborne: readonly number[];
   shot: Shot;
   /** The one that is filmed from now: with the director, its choice */
   angle: Angle;
@@ -88,6 +90,8 @@ type FlightReplayState = {
   isSurveyed: boolean;
 };
 
+const NONE: readonly number[] = [];
+
 /** How each flight is shown at first. */
 export const AS_OPENED = {
   loading: null,
@@ -97,6 +101,7 @@ export const AS_OPENED = {
   speed: 1,
   followed: "own",
   missile: null,
+  airborne: NONE,
   shot: "chase",
   angle: "chase",
   lens: 1,

@@ -7,7 +7,7 @@ import {
 } from "three";
 import { describe, expect, it } from "vitest";
 import { ShownJet, type ShownMissile } from "@/dogfight/combat/ShownFight";
-import { MissileBodies, MOST_MISSILES } from "@/dogfight/scene/MissileBodies";
+import { MissileBodies, MOST_BODIES } from "@/dogfight/scene/MissileBodies";
 import type { ShapeName } from "@/dogfight/scene/storeShapes";
 
 /** Two metres long, and hung by its upper side. */
@@ -68,10 +68,10 @@ describe("the missiles in the air", () => {
   });
 
   it("are no more than there is room for", () => {
-    const all = Array.from({ length: MOST_MISSILES + 3 }, (_one, index) =>
+    const all = Array.from({ length: MOST_BODIES + 3 }, (_one, index) =>
       missile("aam_short_range", index),
     );
 
-    expect(show(all).get("aam_short_range")!.count).toBe(MOST_MISSILES);
+    expect(show(all).get("aam_short_range")!.count).toBe(MOST_BODIES);
   });
 });

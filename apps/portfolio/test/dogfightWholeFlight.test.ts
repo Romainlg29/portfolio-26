@@ -315,6 +315,22 @@ describe("the missiles of a replay", () => {
     expect(seen).toEqual(launches.map(([, { missile }]) => missile));
   });
 
+  it("are all told of while they fly", () => {
+    const { replay } = open();
+    const flying = (): readonly number[] =>
+      [...replay.missiles.keys()].toSorted((one, other) => one - other);
+    const most = { told: 0 };
+
+    for (const second of everySecond) {
+      replay.seek(second);
+      expect(useFlightReplay.getState().airborne).toEqual(flying());
+      play(replay, 0.5);
+      expect(useFlightReplay.getState().airborne).toEqual(flying());
+      most.told = Math.max(most.told, flying().length);
+    }
+    expect(most.told).toBeGreaterThan(0);
+  });
+
   it("give the camera back to the jet that was followed", () => {
     const { replay } = open();
 

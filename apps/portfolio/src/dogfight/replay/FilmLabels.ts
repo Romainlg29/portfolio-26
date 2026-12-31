@@ -1,10 +1,8 @@
 import { type PerspectiveCamera, Vector3 } from "three";
-import { SEATS, type Who } from "../combat/seats";
+import type { Who } from "../combat/seats";
 import { jetOf } from "../combat/ShownFight";
 import type { FlightReplay, Overlay } from "./FlightReplay";
 
-/** More are seldom in the air at once. */
-export const MISSILE_LABELS = 4;
 const METERS_A_KILOMETER = 1000;
 /** Nearer than this, what it names is seen by itself. */
 const LEAST_METERS = 100;
@@ -22,6 +20,20 @@ export type Labelled = Pick<
 
 const seen = new Vector3();
 
+/** Where what goes by a name is, or null while there is nothing to name. */
+const placeOfNamed = (name: LabelName, labelled: Labelled): Vector3 | null => {
+  if (typeof name !== "number") {
+    const { isSeen, position } = jetOf(labelled, name);
+
+    return isSeen ? position : null;
+  }
+
+  // The camera is on that one, which is named with the controls
+  if (name === labelled.trackedMissile) return null;
+
+  return labelled.missiles.get(name)?.follower.position ?? null;
+};
+
 const describeRange = (meters: number): string =>
   `${(meters / METERS_A_KILOMETER).toFixed(1)} km`;
 
@@ -31,44 +43,18 @@ const describeRange = (meters: number): string =>
  */
 export class FilmLabels implements Overlay {
   protected readonly _labels = new Map<LabelName, HTMLElement>();
-  protected readonly _missiles: (number | null)[] = Array.from(
-    { length: MISSILE_LABELS },
-    () => null,
-  );
 
-  /** Moves an element from now on, or no more. A number is a missile's label. */
+  /** Moves an element from now on, or no more. A missile's name is its number. */
   keep(name: LabelName, element: HTMLElement | null): void {
     if (element) this._labels.set(name, element);
     else this._labels.delete(name);
   }
 
-  /** The missile that a label is on. */
-  missileOf(label: number): number | null {
-    return this._missiles[label] ?? null;
-  }
-
   show(camera: PerspectiveCamera, labelled: Labelled): void {
     if (this._labels.size === 0) return;
 
-    const { missiles, trackedMissile } = labelled;
-
-    for (const who of SEATS) {
-      const { isSeen, position } = jetOf(labelled, who);
-
-      this._show(who, isSeen ? position : null, { camera, labelled });
-    }
-
-    const others = [...missiles.keys()].filter((id) => id !== trackedMissile);
-
-    for (let label = 0; label < MISSILE_LABELS; label += 1) {
-      const id = others[label] ?? null;
-      const missile = id === null ? undefined : missiles.get(id);
-
-      this._missiles[label] = id;
-      this._show(label, missile?.follower.position ?? null, {
-        camera,
-        labelled,
-      });
+    for (const name of this._labels.keys()) {
+      this._show(name, placeOfNamed(name, labelled), { camera, labelled });
     }
   }
 
