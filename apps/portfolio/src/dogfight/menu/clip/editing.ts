@@ -1,17 +1,25 @@
+import type { ClipEdit, ClipShot, ClipView } from "../../clips/clipEdit";
 import {
-  type ClipEdit,
-  type ClipView,
-  type Motion,
-  mostSecondsOf,
-  trimmed,
-  withView,
+  canRepeat,
+  repeated,
+  split,
+  startOf,
+  without,
+  withPart,
 } from "../../clips/clipEdit";
 import type { ClipStudio } from "../../clips/ClipStudio";
+import {
+  addText,
+  type ClipText,
+  TITLE_ID,
+  withoutText,
+  withText,
+} from "../../clips/clipTexts";
 import { useClip } from "../../clips/useClip";
-import { chooseStyle } from "../../clips/useClipStyle";
-import type { Span } from "../../replay/slowMotion";
+import { chooseStyle, likedLook } from "../../clips/useClipStyle";
 import type { FlightReplay } from "../../replay/FlightReplay";
 import { useFlightReplay } from "../../replay/useFlightReplay";
+import { openPanel, select, useEditor } from "./useEditor";
 
 /** What each part of the editor has to do with. */
 export type EditProps = {
@@ -20,80 +28,133 @@ export type EditProps = {
   edit: ClipEdit;
 };
 
-/** How much of the flight is on the strip, by the length of the clip. */
-const STRIP_TIMES = 2;
-const LEAST_STRIP_SECONDS = 14;
-/** The last moment is no longer one of the clip. */
-const BEFORE_END_SECONDS = 1 / 30;
+/** These show no missile, but the jets. */
+const OF_JETS: ReadonlySet<ClipShot> = new Set(["auto", "cinematic"]);
 
-/** The part of the flight that the clip is cut out of, on its strip. */
-export const stripOf = (
-  { fromSeconds, untilSeconds }: ClipEdit,
-  lastSeconds: number,
-): Span => {
-  const wanted = (untilSeconds - fromSeconds) * STRIP_TIMES;
-  const seconds = Math.min(Math.max(wanted, LEAST_STRIP_SECONDS), lastSeconds);
-  const start = (fromSeconds + untilSeconds - seconds) / 2;
-  const from = Math.min(Math.max(start, 0), lastSeconds - seconds);
+export const pause = (): void => useFlightReplay.setState({ isPlaying: false });
 
-  return { from, until: from + seconds };
+/** The view of a part once it is filmed by another camera. */
+export const viewBy = (view: ClipView, shot: ClipShot): ClipView => ({
+  shot,
+  jet: view.jet,
+  missile: OF_JETS.has(shot) ? null : view.missile,
+  pose: null,
+});
+
+/** The view of it on a missile, which not every camera films. */
+export const viewOf = (view: ClipView, missile: number): ClipView => ({
+  ...view,
+  missile,
+  shot: OF_JETS.has(view.shot) ? "chase" : view.shot,
+});
+
+/** Changes the part that is seen just now. */
+export const changePart = (
+  clips: ClipStudio,
+  changes: Parameters<typeof withPart>[2],
+  gesture: string | null = null,
+): void => {
+  const { edit, place } = useClip.getState();
+
+  if (edit) clips.change(withPart(edit, place, changes), gesture);
 };
 
-/** Goes to a moment of the clip, and waits there. */
-export const showMoment = (film: FlightReplay, seconds: number): void => {
-  const { edit } = useClip.getState();
+/** Cuts where the playhead is, and takes hold of what comes after. */
+export const splitHere = (clips: ClipStudio, film: FlightReplay): void => {
+  const { edit, place } = useClip.getState();
 
   if (!edit) return;
 
-  const { fromSeconds, untilSeconds } = edit;
+  const { seconds } = film;
+  const next = split(edit, { place, seconds });
 
-  useFlightReplay.setState({ isPlaying: false });
-  film.seek(
-    Math.min(Math.max(seconds, fromSeconds), untilSeconds - BEFORE_END_SECONDS),
-  );
+  if (next === edit) return;
+
+  pause();
+  clips.change(next);
+  clips.preview.jump(place + 1, seconds);
+  select({ type: "part" });
 };
 
-/** Shows the clip on from where it is, or waits. */
-export const togglePlay = (film: FlightReplay): void => {
-  const { edit } = useClip.getState();
-  const { isPlaying } = useFlightReplay.getState();
+/** Shows the part once more, and asks for a camera for it. */
+export const repeatPart = (clips: ClipStudio): void => {
+  const { edit, place } = useClip.getState();
+
+  if (!edit || !canRepeat(edit, place)) return;
+
+  const next = repeated(edit, place);
+
+  pause();
+  clips.change(next);
+  clips.preview.goTo(startOf(next, place + 1));
+  select({ type: "part" });
+  openPanel("camera");
+};
+
+/** Takes away what is selected: words, or else the part that is seen. */
+export const removeSelected = (clips: ClipStudio): void => {
+  const { edit, place } = useClip.getState();
+  const { selected } = useEditor.getState();
 
   if (!edit) return;
+  if (selected?.type === "text") {
+    if (selected.id === TITLE_ID) chooseStyle({ hasTitle: false });
+    clips.change(withoutText(edit, selected.id));
+  } else {
+    const next = without(edit, place);
 
-  const isInside =
-    film.seconds >= edit.fromSeconds &&
-    film.seconds < Math.min(edit.untilSeconds, film.endSeconds) - 0.1;
+    if (next === edit) return;
 
-  if (!isPlaying && !isInside) film.seek(edit.fromSeconds);
-  useFlightReplay.setState({ isPlaying: !isPlaying });
-};
-
-/** Shows it from its start, as it is by now. */
-export const playAnew = (film: FlightReplay): void => {
-  film.seek(useClip.getState().edit?.fromSeconds ?? 0);
-  useFlightReplay.setState({ isPlaying: true });
-};
-
-/** Has the part that is seen just now be seen from elsewhere. */
-export const changeView = (
-  { film, clips }: Pick<EditProps, "film" | "clips">,
-  view: Partial<ClipView>,
-): void => {
-  const { edit } = useClip.getState();
-
-  if (edit) clips.change(withView(edit, film.seconds, view));
-};
-
-/** A slower clip is a longer one, which can be too long by that. */
-export const changeMotion = (
-  { film, clips, edit }: EditProps,
-  motion: Motion,
-): void => {
-  const { lastSeconds } = film;
-  const most = edit.fromSeconds + mostSecondsOf(motion);
-
-  chooseStyle({ motion });
-  if (edit.untilSeconds > most) {
-    clips.change(trimmed(edit, "untilSeconds", most, { lastSeconds, motion }));
+    clips.change(next);
+    clips.preview.goTo(startOf(next, Math.min(place, next.parts.length - 1)));
   }
+  select(null);
+  openPanel(null);
+};
+
+/** Writes something new where the playhead is. */
+export const writeHere = (clips: ClipStudio): void => {
+  const { edit } = useClip.getState();
+
+  if (!edit) return;
+
+  // The title and the kills are below: this one has a place of its own
+  const look = { ...likedLook(), y: 0.3 };
+  const added = addText(edit, clips.preview.elapsed, look);
+
+  pause();
+  clips.change(added.edit);
+  select({ type: "text", id: added.id });
+  openPanel("words");
+};
+
+/** Changes words, and has the next clip be written alike. */
+export const changeText = (
+  clips: ClipStudio,
+  id: number,
+  changes: Partial<ClipText>,
+  gesture: string | null = null,
+): void => {
+  const { edit } = useClip.getState();
+  const { face, color, entrance } = changes;
+
+  if (!edit) return;
+  if (face) chooseStyle({ face });
+  if (color) chooseStyle({ color });
+  if (entrance) chooseStyle({ entrance });
+  clips.change(withText(edit, id, changes), gesture);
+};
+
+/** Takes hold of words. Pressed once more, they are written in. */
+export const selectText = (text: ClipText): void => {
+  const { selected } = useEditor.getState();
+  const isAgain = selected?.type === "text" && selected.id === text.id;
+
+  pause();
+  if (isAgain) {
+    openPanel("words");
+
+    return;
+  }
+  select({ type: "text", id: text.id });
 };

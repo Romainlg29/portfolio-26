@@ -1,40 +1,65 @@
 import { useEffect } from "react";
 import type { ClipStudio } from "../../clips/ClipStudio";
 import type { FlightReplay } from "../../replay/FlightReplay";
-import { showMoment, togglePlay } from "./editing";
+import { pause, removeSelected, splitHere } from "./editing";
+import { openPanel, select, useEditor } from "./useEditor";
 
-const KEY_SECONDS: ReadonlyMap<string, number> = new Map([
-  ["ArrowLeft", -0.1],
-  ["ArrowRight", 0.1],
-]);
+const FRAME_SECONDS = 1 / 30;
+const LONG_SECONDS = 1;
+
+/** One step back at a time: from a panel, from what is selected, from the clip. */
+const goBack = (clips: ClipStudio): void => {
+  const { panel, selected } = useEditor.getState();
+
+  if (panel) openPanel(null);
+  else if (selected) select(null);
+  else clips.close();
+};
 
 const press = (
   event: KeyboardEvent,
   film: FlightReplay,
   clips: ClipStudio,
-): void => {
-  const { key, target } = event;
+): boolean => {
+  const { key, shiftKey, metaKey, ctrlKey } = event;
+  const { preview } = clips;
+  const step = shiftKey ? LONG_SECONDS : FRAME_SECONDS;
 
-  if (key === "Escape") {
-    event.preventDefault();
-    clips.close();
+  if ((metaKey || ctrlKey) && key.toLowerCase() === "z") {
+    if (shiftKey) clips.redo();
+    else clips.undo();
 
-    return;
+    return true;
   }
-  // What is written in has these keys for itself
-  if (target instanceof HTMLInputElement) {
-    if (key === "Enter") target.blur();
+  if (metaKey || ctrlKey) return false;
 
-    return;
-  }
+  switch (key) {
+    case "ArrowLeft":
+    case "ArrowRight": {
+      pause();
+      preview.goTo(preview.elapsed + (key === "ArrowLeft" ? -step : step));
 
-  const adds = KEY_SECONDS.get(key);
+      return true;
+    }
+    case "s": {
+      splitHere(clips, film);
 
-  if (adds !== undefined) showMoment(film, film.seconds + adds);
-  // A button that has the focus is pressed by it
-  if (key === " " && !(target instanceof HTMLButtonElement)) {
-    event.preventDefault();
-    togglePlay(film);
+      return true;
+    }
+    case "Backspace":
+    case "Delete": {
+      removeSelected(clips);
+
+      return true;
+    }
+    case " ": {
+      preview.togglePlay();
+
+      return true;
+    }
+    default: {
+      return false;
+    }
   }
 };
 
@@ -43,9 +68,24 @@ export const useEditorKeys = (film: FlightReplay, clips: ClipStudio): void => {
   useEffect(() => {
     const listening = new AbortController();
 
-    addEventListener("keydown", (event) => press(event, film, clips), {
-      signal: listening.signal,
-    });
+    addEventListener(
+      "keydown",
+      (event) => {
+        const { key, target } = event;
+        const isWriting = target instanceof HTMLInputElement;
+        // A button that has the focus is pressed by it
+        const isButton = target instanceof HTMLButtonElement && key === " ";
+
+        if (isWriting && key === "Enter") target.blur();
+        if (key === "Escape") {
+          event.preventDefault();
+          goBack(clips);
+        } else if (!isWriting && !isButton && press(event, film, clips)) {
+          event.preventDefault();
+        }
+      },
+      { signal: listening.signal },
+    );
 
     return () => listening.abort();
   }, [film, clips]);

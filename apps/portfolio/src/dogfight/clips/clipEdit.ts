@@ -7,6 +7,8 @@ import {
   type Span,
 } from "../replay/slowMotion";
 import type { Shot } from "../replay/useFlightReplay";
+import type { ClipShape } from "./clipPicture";
+import type { ClipText } from "./clipTexts";
 
 /** The angles that a clip can have. A hand that turns one has it in orbit. */
 export const CLIP_SHOTS = [
@@ -32,57 +34,68 @@ export type ClipView = {
   pose: OrbitPose | null;
 };
 
-/** A view, and the second of the flight that it begins at. */
-export type ClipCut = ClipView & { seconds: number };
+/** How fast a part is: slow only round its kills, or all of it alike. */
+export const SPEEDS = ["kills", 0.25, 0.5, 1, 2] as const;
 
-/** What a clip is made of, in seconds from the flight's start. */
-export type ClipEdit = {
+export type ClipSpeed = (typeof SPEEDS)[number];
+
+/** A piece of the flight, in seconds from its start, which is shown in one go. */
+export type ClipPart = ClipView & {
+  id: number;
   fromSeconds: number;
   untilSeconds: number;
-  /** In their order. The first is on from the flight's start */
-  cuts: readonly ClipCut[];
-  /** The losses that it tells of, and is slow round */
-  kills: readonly number[];
-  title: string;
+  speed: ClipSpeed;
 };
 
-/** What is slow in it. */
-export const MOTIONS = ["none", "kills", "all"] as const;
+export type PartEnd = "fromSeconds" | "untilSeconds";
 
-export type Motion = (typeof MOTIONS)[number];
+/** What kind of a video it is. */
+export type ClipFormat = {
+  shape: ClipShape;
+  isFine: boolean;
+  hasSound: boolean;
+  /** Says where the game is */
+  hasAddress: boolean;
+};
+
+/** What a clip is made of. */
+export type ClipEdit = {
+  /** One after the other as they are watched, from wherever in the flight */
+  parts: readonly ClipPart[];
+  texts: readonly ClipText[];
+  format: ClipFormat;
+  /** The losses that it tells of, and is slow round */
+  kills: readonly number[];
+};
+
+/** Where in a clip something is: in which part, and at which second of the flight. */
+export type ClipPlace = { place: number; seconds: number };
 
 export const LENGTHS = [5, 10, 15, 30] as const;
 
-export const SHORTEST_SECONDS = 1;
+export const SHORTEST_SECONDS = 0.5;
 /** A longer one takes a phone's memory, and nobody's patience. */
 export const LONGEST_CLIP_SECONDS = 60;
-const HALF_PACE = 0.5;
 /** Of what is shown, how much is before the kill. */
 const BEFORE_SHARE = 0.6;
-/** A view is on for at least so long. */
-const APART_SECONDS = 0.3;
 const HALVINGS = 30;
 
 const clamp = (value: number, least: number, most: number): number =>
   Math.min(Math.max(value, least), most);
 
-/** How much of the flight a clip can have. */
-export const mostSecondsOf = (motion: Motion): number =>
-  motion === "all" ? LONGEST_CLIP_SECONDS * HALF_PACE : LONGEST_CLIP_SECONDS;
+/** One more than any that there is. */
+export const nextId = (ones: readonly { id: number }[]): number =>
+  Math.max(0, ...ones.map(({ id }) => id)) + 1;
 
 /**
- * How fast the flight goes by at a moment of the clip.
+ * How fast the flight goes by at a moment of a part.
  * @hot
  */
 export const paceAt = (
+  { speed }: Pick<ClipPart, "speed">,
   seconds: number,
   kills: readonly number[],
-  motion: Motion,
-): number => {
-  if (motion === "all") return HALF_PACE;
-
-  return motion === "kills" ? paceAmong(seconds, kills) : 1;
-};
+): number => (speed === "kills" ? paceAmong(seconds, kills) : speed);
 
 const overlapOf = (one: Span, other: Span): number =>
   Math.max(
@@ -90,184 +103,315 @@ const overlapOf = (one: Span, other: Span): number =>
     0,
   );
 
-/** How long the clip is by a moment of the flight, as it is watched. */
-export const elapsedAt = (
-  { fromSeconds, kills }: Pick<ClipEdit, "fromSeconds" | "kills">,
-  motion: Motion,
+/** How long a part is watched until a second of the flight. */
+export const elapsedIn = (
+  {
+    fromSeconds,
+    untilSeconds,
+    speed,
+  }: Pick<ClipPart, "fromSeconds" | "untilSeconds" | "speed">,
   seconds: number,
+  kills: readonly number[],
 ): number => {
-  const shown = Math.max(seconds - fromSeconds, 0);
+  const until = clamp(seconds, fromSeconds, untilSeconds);
+  const shown = until - fromSeconds;
 
-  if (motion === "none") return shown;
-  if (motion === "all") return shown / HALF_PACE;
+  if (speed !== "kills") return shown / speed;
 
   let slow = 0;
 
   for (const span of mergeSlow(kills)) {
-    slow += overlapOf(span, { from: fromSeconds, until: seconds });
+    slow += overlapOf(span, { from: fromSeconds, until });
   }
 
   return shown + slow * (1 / SLOW_PACE - 1);
 };
 
-export const lengthOf = (edit: ClipEdit, motion: Motion): number =>
-  elapsedAt(edit, motion, edit.untilSeconds);
-
-/** The kill that a clip is about, if one is in it. */
-const killIn = ({
-  fromSeconds,
-  untilSeconds,
-  kills,
-}: ClipEdit): number | null =>
-  kills.findLast((kill) => kill >= fromSeconds && kill <= untilSeconds) ?? null;
-
-/**
- * Makes it as long as is wished for, round its kill or else its middle.
- * @param lastSeconds Until when there is something to see
- */
-export const withLength = (
-  edit: ClipEdit,
-  motion: Motion,
-  wantedSeconds: number,
-  lastSeconds: number,
-): ClipEdit => {
-  const kill = killIn(edit);
-  const middle = (edit.fromSeconds + edit.untilSeconds) / 2;
-  const beforeShare = kill === null ? 1 / 2 : BEFORE_SHARE;
-  const spread = (seconds: number): ClipEdit => {
-    const start = (kill ?? middle) - seconds * beforeShare;
-    const fromSeconds = clamp(start, 0, Math.max(lastSeconds - seconds, 0));
-
-    return {
-      ...edit,
-      fromSeconds,
-      untilSeconds: Math.min(fromSeconds + seconds, lastSeconds),
-    };
-  };
-  let least = 0;
-  let most = Math.min(lastSeconds, wantedSeconds);
+/** Finds where a value that only grows is as large as is wanted. */
+const solve = (
+  valueAt: (at: number) => number,
+  wanted: number,
+  from: number,
+  until: number,
+): number => {
+  let least = from;
+  let most = until;
 
   for (let i = 0; i < HALVINGS; i += 1) {
     const half = (least + most) / 2;
 
-    if (lengthOf(spread(half), motion) < wantedSeconds) least = half;
+    if (valueAt(half) < wanted) least = half;
     else most = half;
   }
 
-  return spread(most);
+  return most;
 };
 
-/** Moves one end of it, and never past the other or too far from it. */
-export const trimmed = (
-  edit: ClipEdit,
-  end: "fromSeconds" | "untilSeconds",
-  seconds: number,
-  { lastSeconds, motion }: { lastSeconds: number; motion: Motion },
-): ClipEdit => {
-  const { fromSeconds, untilSeconds } = edit;
-  const most = mostSecondsOf(motion);
+/** Which second of the flight it is, once a part was watched for so long. */
+export const secondsIn = (
+  part: ClipPart,
+  elapsed: number,
+  kills: readonly number[],
+): number => {
+  const { fromSeconds, untilSeconds, speed } = part;
 
-  return end === "fromSeconds"
-    ? {
-        ...edit,
-        fromSeconds: clamp(
-          seconds,
-          Math.max(untilSeconds - most, 0),
-          Math.max(untilSeconds - SHORTEST_SECONDS, 0),
-        ),
-      }
-    : {
-        ...edit,
-        untilSeconds: clamp(
-          seconds,
-          Math.min(fromSeconds + SHORTEST_SECONDS, lastSeconds),
-          Math.min(fromSeconds + most, lastSeconds),
-        ),
-      };
+  if (speed !== "kills") {
+    return clamp(fromSeconds + elapsed * speed, fromSeconds, untilSeconds);
+  }
+
+  return solve(
+    (at) => elapsedIn(part, at, kills),
+    elapsed,
+    fromSeconds,
+    untilSeconds,
+  );
 };
 
-/**
- * The place of the view that is on at a moment.
- * @hot
- */
-export const placeAt = (cuts: readonly ClipCut[], seconds: number): number => {
+export const lengthOfPart = (part: ClipPart, kills: readonly number[]) =>
+  elapsedIn(part, part.untilSeconds, kills);
+
+/** When a part begins in the clip, or how long all is after the last. */
+export const startOf = (
+  { parts, kills }: Pick<ClipEdit, "parts" | "kills">,
+  place: number,
+): number => {
+  let start = 0;
+
+  for (let i = 0; i < place && i < parts.length; i += 1) {
+    start += lengthOfPart(parts[i]!, kills);
+  }
+
+  return start;
+};
+
+export const lengthOf = (edit: Pick<ClipEdit, "parts" | "kills">): number =>
+  startOf(edit, edit.parts.length);
+
+/** When something is seen in the clip. */
+export const elapsedAt = (
+  edit: Pick<ClipEdit, "parts" | "kills">,
+  { place, seconds }: ClipPlace,
+): number =>
+  startOf(edit, place) + elapsedIn(edit.parts[place]!, seconds, edit.kills);
+
+/** What is seen at a moment of the clip. */
+export const placeAt = (
+  edit: Pick<ClipEdit, "parts" | "kills">,
+  elapsed: number,
+): ClipPlace => {
+  const { parts, kills } = edit;
+  let start = 0;
   let place = 0;
 
-  while (place < cuts.length - 1 && cuts[place + 1]!.seconds <= seconds) {
+  while (place < parts.length - 1) {
+    const length = lengthOfPart(parts[place]!, kills);
+
+    if (start + length > elapsed) break;
+
+    start += length;
     place += 1;
   }
 
-  return place;
+  return { place, seconds: secondsIn(parts[place]!, elapsed - start, kills) };
 };
 
-/** The views that are seen of it, each with its own span. */
-export const partsOf = ({
-  fromSeconds,
-  untilSeconds,
-  cuts,
-}: ClipEdit): readonly (Span & { cut: ClipCut })[] =>
-  cuts
-    .map((cut, place) => ({
-      cut,
-      from: Math.max(cut.seconds, fromSeconds),
-      until: Math.min(cuts[place + 1]?.seconds ?? Infinity, untilSeconds),
-    }))
-    .filter(({ from, until }) => until > from);
-
-/** Has the view that is on at a moment be another one. */
-export const withView = (
+const replacePart = (
   edit: ClipEdit,
-  seconds: number,
-  view: Partial<ClipView>,
+  place: number,
+  changes: Partial<ClipPart>,
+): ClipEdit => ({
+  ...edit,
+  parts: edit.parts.map((part, i) =>
+    i === place ? { ...part, ...changes } : part,
+  ),
+});
+
+/** Which second of the flight an end is at, once it is pulled along the clip. */
+export const pulledTo = (
+  part: ClipPart,
+  end: PartEnd,
+  elapsed: number,
+  { kills, lastSeconds }: Pick<ClipEdit, "kills"> & { lastSeconds: number },
+): number => {
+  // As if the part were all of the flight: it can be longer as well
+  const all = { ...part, fromSeconds: 0, untilSeconds: lastSeconds };
+
+  return secondsIn(all, elapsedIn(all, part[end], kills) + elapsed, kills);
+};
+
+/** What of the longest clip the other parts leave to one. */
+const roomFor = (edit: ClipEdit, place: number): number =>
+  LONGEST_CLIP_SECONDS -
+  lengthOf(edit) +
+  lengthOfPart(edit.parts[place]!, edit.kills);
+
+/** What is written from the start of a part stays there, wherever that is. */
+const withTextsFrom = (
+  texts: readonly ClipText[],
+  { id, fromSeconds: before }: ClipPart,
+  fromSeconds: number,
+): readonly ClipText[] =>
+  texts.map((text) =>
+    text.part === id && text.kill === null && text.seconds <= before
+      ? { ...text, seconds: fromSeconds }
+      : text,
+  );
+
+/** Moves one end of a part, and never past the other. */
+export const trimmed = (
+  edit: ClipEdit,
+  place: number,
+  { end, seconds }: { end: PartEnd; seconds: number },
+  lastSeconds: number,
 ): ClipEdit => {
-  const place = placeAt(edit.cuts, seconds);
+  const part = edit.parts[place]!;
+  const { fromSeconds, untilSeconds } = part;
+  const within = clamp(seconds, 0, lastSeconds);
+  const isStart = end === "fromSeconds";
+  const wanted = isStart
+    ? Math.min(within, untilSeconds - SHORTEST_SECONDS)
+    : Math.max(within, fromSeconds + SHORTEST_SECONDS);
+  const pulled = { ...part, [end]: wanted };
+  const room = roomFor(edit, place);
+
+  // As far as the longest clip goes, and there it stays
+  if (lengthOfPart(pulled, edit.kills) > room) return edit;
+
+  const next = replacePart(edit, place, pulled);
+
+  return isStart
+    ? { ...next, texts: withTextsFrom(edit.texts, part, wanted) }
+    : next;
+};
+
+/** Has the clip be as long as is wished for, by one of its parts. */
+export const withLength = (
+  edit: ClipEdit,
+  place: number,
+  wantedSeconds: number,
+  lastSeconds: number,
+): ClipEdit => {
+  const { kills } = edit;
+  const part = edit.parts[place]!;
+  const { fromSeconds, untilSeconds } = part;
+  const others = lengthOf(edit) - lengthOfPart(part, kills);
+  const wanted = Math.max(wantedSeconds - others, SHORTEST_SECONDS);
+  const kill =
+    kills.findLast((one) => one >= fromSeconds && one <= untilSeconds) ?? null;
+  const middle = kill ?? (fromSeconds + untilSeconds) / 2;
+  const beforeShare = kill === null ? 1 / 2 : BEFORE_SHARE;
+  const spread = (seconds: number): ClipPart => {
+    const from = clamp(
+      middle - seconds * beforeShare,
+      0,
+      Math.max(lastSeconds - seconds, 0),
+    );
+
+    return {
+      ...part,
+      fromSeconds: from,
+      untilSeconds: Math.min(from + seconds, lastSeconds),
+    };
+  };
+  const fastest = part.speed === "kills" ? 1 : part.speed;
+  const seconds = solve(
+    (at) => lengthOfPart(spread(at), kills),
+    wanted,
+    0,
+    Math.min(lastSeconds, wanted * fastest),
+  );
+  const next = spread(seconds);
 
   return {
-    ...edit,
-    cuts: edit.cuts.map((cut, i) => (i === place ? { ...cut, ...view } : cut)),
+    ...replacePart(edit, place, next),
+    texts: withTextsFrom(edit.texts, part, next.fromSeconds),
   };
 };
 
-/** Whether there is room for another view to begin at a moment. */
-export const canSplit = (edit: ClipEdit, seconds: number): boolean =>
-  partsOf(edit).some(
-    ({ from, until }) =>
-      seconds - from >= APART_SECONDS && until - seconds >= APART_SECONDS,
+/** Has a part be seen otherwise, or go by otherwise. */
+export const withPart = (
+  edit: ClipEdit,
+  place: number,
+  changes: Partial<ClipView & Pick<ClipPart, "speed">>,
+): ClipEdit => {
+  const next = replacePart(edit, place, changes);
+
+  if (lengthOf(next) <= LONGEST_CLIP_SECONDS) return next;
+
+  // A slower one is longer: what is too much goes from its end
+  const part = next.parts[place]!;
+
+  return replacePart(next, place, {
+    untilSeconds: secondsIn(part, roomFor(next, place), edit.kills),
+  });
+};
+
+/** Whether there is enough on both sides of a moment to cut there. */
+export const canSplit = (
+  { parts }: ClipEdit,
+  { place, seconds }: ClipPlace,
+): boolean => {
+  const { fromSeconds, untilSeconds } = parts[place]!;
+
+  return (
+    seconds - fromSeconds >= SHORTEST_SECONDS &&
+    untilSeconds - seconds >= SHORTEST_SECONDS
   );
+};
 
-/** Has another view begin at a moment, which is at first the same. */
-export const split = (edit: ClipEdit, seconds: number): ClipEdit => {
-  if (!canSplit(edit, seconds)) return edit;
+/** Cuts a part in two, which go on as one until either is changed. */
+export const split = (edit: ClipEdit, at: ClipPlace): ClipEdit => {
+  if (!canSplit(edit, at)) return edit;
 
-  const cut = { ...edit.cuts[placeAt(edit.cuts, seconds)]!, seconds };
+  const { parts, texts } = edit;
+  const { place, seconds } = at;
+  const part = parts[place]!;
+  const id = nextId(parts);
 
   return {
     ...edit,
-    cuts: [...edit.cuts, cut].toSorted(
-      (one, other) => one.seconds - other.seconds,
+    parts: parts.toSpliced(
+      place,
+      1,
+      { ...part, untilSeconds: seconds },
+      { ...part, id, fromSeconds: seconds },
+    ),
+    texts: texts.map((text) =>
+      text.part === part.id && text.seconds >= seconds
+        ? { ...text, part: id }
+        : text,
     ),
   };
 };
 
-/** Has the view that is on go on over the one before it, or else after it. */
-export const join = (edit: ClipEdit, seconds: number): ClipEdit => {
-  const { cuts, fromSeconds } = edit;
-  const place = placeAt(cuts, seconds);
-  const isFirst = cuts[place]!.seconds <= fromSeconds;
-  const gone = isFirst ? place + 1 : place - 1;
+/** Whether a part can be shown once more, or it would be too long. */
+export const canRepeat = (edit: ClipEdit, place: number): boolean =>
+  lengthOf(edit) + lengthOfPart(edit.parts[place]!, edit.kills) <=
+  LONGEST_CLIP_SECONDS;
 
-  if (!cuts[gone]) return edit;
+/** Shows a part once more, right after it. */
+export const repeated = (edit: ClipEdit, place: number): ClipEdit =>
+  canRepeat(edit, place)
+    ? {
+        ...edit,
+        parts: edit.parts.toSpliced(place + 1, 0, {
+          ...edit.parts[place]!,
+          id: nextId(edit.parts),
+        }),
+      }
+    : edit;
 
-  const kept = isFirst
-    ? cuts[place]!
-    : { ...cuts[place]!, seconds: cuts[gone].seconds };
+/** Takes a part out, and what is written on it. One always stays. */
+export const without = (edit: ClipEdit, place: number): ClipEdit => {
+  const { parts, texts } = edit;
+
+  if (parts.length < 2) return edit;
+
+  const { id } = parts[place]!;
 
   return {
     ...edit,
-    cuts: cuts.flatMap((cut, i) => {
-      if (i === gone) return [];
-
-      return [i === place ? kept : cut];
-    }),
+    parts: parts.toSpliced(place, 1),
+    texts: texts.filter((text) => text.part !== id),
   };
 };

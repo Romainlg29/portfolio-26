@@ -1,12 +1,12 @@
 import type { FlightMoment } from "../replay/flightMoments";
 import type { FlightReplay } from "../replay/FlightReplay";
 import { useFlightReplay } from "../replay/useFlightReplay";
-import { type ClipCut, placeAt } from "./clipEdit";
+import type { ClipView } from "./clipEdit";
 
 /** Right after its launch, the camera would be inside of the jet. */
 const AFTER_LAUNCH_SECONDS = 0.6;
 
-const isSameView = (one: ClipCut, other: ClipCut): boolean =>
+const isSameView = (one: ClipView, other: ClipView): boolean =>
   one.shot === other.shot &&
   one.jet === other.jet &&
   one.missile === other.missile;
@@ -19,40 +19,28 @@ const launchOf = (missile: number, moments: readonly FlightMoment[]): number =>
 /** Has a replay be seen from where each part of a clip is to be. */
 export class ClipCamera {
   protected readonly _film: FlightReplay;
-  protected _cut: ClipCut | null = null;
-  protected _place = -1;
-  protected _seconds = -Infinity;
+  protected _view: ClipView | null = null;
 
   constructor(film: FlightReplay) {
     this._film = film;
   }
 
-  /** Has the next view be taken anew. */
+  /** Has the next view be taken anew, after a jump. */
   begin(): void {
-    this._cut = null;
+    this._view = null;
   }
 
   /** @hot */
-  follow(cuts: readonly ClipCut[]): void {
-    const { _film: film, _cut: before } = this;
-    const { seconds } = film;
-    const place = placeAt(cuts, seconds);
-    const cut = cuts[place];
-
-    if (!cut) return;
-
-    const isGoingOn =
-      before !== null && place === this._place && seconds >= this._seconds;
+  follow(view: ClipView): void {
+    const { _view: before } = this;
 
     // A hand that turns the camera has it already where the new pose is
-    if (!isGoingOn || !isSameView(before, cut)) this._take(cut);
-    this._cut = cut;
-    this._place = place;
-    this._seconds = seconds;
-    this._takeMissile(cut);
+    if (before === null || !isSameView(before, view)) this._take(view);
+    this._view = view;
+    this._takeMissile(view);
   }
 
-  protected _take({ shot, jet, pose }: ClipCut): void {
+  protected _take({ shot, jet, pose }: ClipView): void {
     const { _film: film } = this;
 
     film.follow(jet);
@@ -61,7 +49,7 @@ export class ClipCamera {
   }
 
   /** @hot */
-  protected _takeMissile({ missile, shot }: ClipCut): void {
+  protected _takeMissile({ missile, shot }: ClipView): void {
     if (missile === null || shot === "auto") return;
 
     const { _film: film } = this;

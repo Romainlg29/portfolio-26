@@ -9,14 +9,13 @@ type ChoiceProps<Value> = {
   children: ReactNode;
 };
 
-/** Things of one kind to choose from, after what they are. */
+/** Things of one kind to choose from, side by side. */
 export const ClipRow: FC<{ name: string; children: ReactNode }> = ({
   name,
   children,
 }) => (
   <div className="cut-row" role="group" aria-label={name}>
-    <span aria-hidden>{name}</span>
-    <div className="film-segments">{children}</div>
+    {children}
   </div>
 );
 

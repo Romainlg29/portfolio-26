@@ -1,15 +1,8 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { type FC, useCallback, useEffect } from "react";
-import { useQuality } from "@/quality";
 import { afterFrame } from "@/scene/afterFrame";
-import {
-  clipSizeFor,
-  pixelRatioFor,
-  shapeFor,
-  windowSize,
-} from "../clips/clipPicture";
+import { clipSizeFor, pixelRatioFor, windowSize } from "../clips/clipPicture";
 import { useClip } from "../clips/useClip";
-import { useClipStyle } from "../clips/useClipStyle";
 import type { Dogfight } from "../combat/Dogfight";
 import type { Theatre } from "../replay/Theatre";
 
@@ -19,7 +12,6 @@ export const ClipCapture: FC<{ dogfight: Dogfight; theatre: Theatre }> = ({
   theatre,
 }) => {
   const isRolling = useClip((state) => state.stage === "filming");
-  const isFine = useQuality().tier === "high";
   const get = useThree((state) => state.get);
 
   const take = useCallback(
@@ -35,12 +27,12 @@ export const ClipCapture: FC<{ dogfight: Dogfight; theatre: Theatre }> = ({
     const { viewport, setDpr } = get();
     const { dpr } = viewport;
     const window = windowSize();
-    const shape = useClipStyle.getState().shape ?? shapeFor(window);
+    const format = useClip.getState().edit?.format;
 
-    setDpr(pixelRatioFor(window, clipSizeFor(shape, isFine)));
+    if (format) setDpr(pixelRatioFor(window, clipSizeFor(format)));
 
     return () => setDpr(dpr);
-  }, [isRolling, isFine, get]);
+  }, [isRolling, get]);
 
   useFrame(() => afterFrame(take), { phase: "finish" });
 
