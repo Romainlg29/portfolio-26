@@ -6,6 +6,7 @@ import { useFilmOptions } from "../../replay/useFilmOptions";
 import { type OpenFlight, useFlightReplay } from "../../replay/useFlightReplay";
 import { describeFlight } from "../flightWords";
 import { keepFocus } from "../keepFocus";
+import { nameMissile } from "./filmWords";
 import { FilmIcon } from "./FilmIcon";
 import { toggleSheet, useFilmPanel } from "./useFilmPanel";
 import { useOverlay } from "./useOverlay";
@@ -30,14 +31,15 @@ const Numbers: FC<{ film: FlightReplay }> = ({ film }) => {
 const toggleFollowed = (): void => toggleSheet("followed");
 
 /** What flight it is, and who is followed in it: a press chooses another. */
-export const FilmTitle: FC<TitleProps> = ({
-  film,
-  flight: { jets, opponent, pilot },
-}) => {
+export const FilmTitle: FC<TitleProps> = ({ film, flight }) => {
+  const { jets, opponent, pilot } = flight;
+  const missile = useFlightReplay((state) => state.missile);
   const followed = useFlightReplay((state) => state.followed);
   const hasNumbers = useFilmOptions((state) => state.hasNumbers);
   const isOpen = useFilmPanel((state) => state.sheet === "followed");
-  const name = jets.find(({ who }) => who === followed)?.callsign ?? "Missile";
+  const name =
+    jets.find(({ who }) => who === followed)?.callsign ??
+    nameMissile(missile, flight);
 
   return (
     <div className="film-title">
@@ -46,7 +48,7 @@ export const FilmTitle: FC<TitleProps> = ({
         <button
           type="button"
           title="Follow another"
-          aria-label={`Follows ${name === "You" ? "you" : name}. Follow another`}
+          aria-label={`Follows ${name.replace(/^You/u, "you")}. Follow another`}
           aria-haspopup="dialog"
           aria-expanded={isOpen}
           onMouseDown={keepFocus}

@@ -184,6 +184,7 @@ export class FlightReplay extends FollowedFlight {
     // Of one that is lost by now there is only where it was
     this.own.copy(this._before.own);
     this._showMoment();
+    this._tellAirborne();
     this._track(0);
     this._cast.recast(this._seconds);
     // Before it was launched, or after it ended, there is nothing to wait for
@@ -245,9 +246,9 @@ export class FlightReplay extends FollowedFlight {
    */
   followNextMissile(): void {
     const { trackedMissile } = this;
-    const others = [...this._missiles.keys()]
-      .filter((id) => id !== trackedMissile)
-      .toSorted((one, other) => one - other);
+    const others = useFlightReplay
+      .getState()
+      .airborne.filter((id) => id !== trackedMissile);
     const next =
       others.find((id) => id > (trackedMissile ?? -1)) ?? others[0] ?? null;
 
@@ -321,6 +322,7 @@ export class FlightReplay extends FollowedFlight {
     if (passed === 0) return 0;
 
     this._goOn(passed);
+    this._tellAirborne();
     this._direct();
     this._tellFollowed();
     this._lookAtLoss();

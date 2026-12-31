@@ -209,6 +209,24 @@ describe("the names in the picture", () => {
     expect(label.style.translate).toBe("800.0px 450.0px");
     expect(label.dataset.range).toBe("5.0 km");
 
+    // As many missiles as there are, but for the one that the camera is on
+    const marks = Array.from({ length: 9 }, () => ({
+      ...label,
+      hidden: true,
+      style: {},
+      dataset: {},
+    })) as unknown as HTMLElement[];
+    const position = foe.position.clone();
+    const missiles = new Map(
+      marks.map((_mark, id) => [id, { follower: { position } } as never]),
+    );
+
+    for (const [id, mark] of marks.entries()) labels.keep(id, mark);
+    labels.show(camera, { ...shown, missiles, trackedMissile: 4 });
+    expect(marks.map(({ hidden }) => hidden)).toEqual(
+      marks.map((_mark, id) => id === 4),
+    );
+
     camera.rotateY(Math.PI);
     camera.updateMatrixWorld();
     labels.show(camera, shown);

@@ -2,16 +2,20 @@ import { Group, type Raycaster } from "three";
 import { thumbOf } from "@/headset/gamepad";
 import { GlassBar } from "@/headset/GlassBar";
 import type { GlassGroup, GlassKey } from "@/headset/glassKeys";
-import { GlassList, type ListRow } from "@/headset/GlassList";
+import { GlassList, type ListRow, MOST_ROWS } from "@/headset/GlassList";
 import { type Item, meetFirst, type Met, type Panel } from "@/headset/panel";
 import type { GrippingHands } from "@/headset/SeatGrips";
 import type { Dogfight } from "../combat/Dogfight";
 import { skipEnd, useDogfight } from "../combat/useDogfight";
 import { LIVE_ANGLES, useSpectator } from "../combat/useSpectator";
-import { SHOT_WORDS } from "../menu/film/filmWords";
+import { nameMissile, SHOT_WORDS } from "../menu/film/filmWords";
 import { changeSpeed, goToMoment } from "../menu/film/moments";
 import { TEAM_COLORS } from "../replay/teamColors";
-import { SHOTS, useFlightReplay } from "../replay/useFlightReplay";
+import {
+  type OpenFlight,
+  SHOTS,
+  useFlightReplay,
+} from "../replay/useFlightReplay";
 import { FilmBar } from "./FilmBar";
 
 /** What is on the screen: a flight again, a fight that is on, or how one ended. */
@@ -158,7 +162,7 @@ export class CinemaDesk extends Group implements Panel {
   }
 
   protected _seenKeys(): GlassGroup {
-    const { flight, followed } = useFlightReplay.getState();
+    const { flight, followed, missile } = useFlightReplay.getState();
     const jet = flight?.jets.find(({ who }) => who === followed);
 
     return [
@@ -166,7 +170,9 @@ export class CinemaDesk extends Group implements Panel {
       {
         id: "followed",
         name: "Follow",
-        words: shorten(jet?.callsign ?? "Missile"),
+        words: shorten(
+          jet?.callsign ?? (flight ? nameMissile(missile, flight) : "Missile"),
+        ),
         mark: jet ? TEAM_COLORS[jet.team] : MISSILE,
         isOn: this._choice === "followed",
         press: () => this._toggle("followed"),
@@ -278,15 +284,32 @@ export class CinemaDesk extends Group implements Panel {
 
     if (flight?.hasMissiles !== true) return jets;
 
-    return [
-      ...jets,
-      {
-        ...this._row("missile", "Missile", followed === "missile", () =>
-          film.followNextMissile(),
-        ),
-        mark: MISSILE,
-      },
-    ];
+    return [...jets, ...this._missileRows(flight, MOST_ROWS - jets.length)];
+  }
+
+  /** Each missile in the air, or the next one if there are none, or too many. */
+  protected _missileRows(flight: OpenFlight, most: number): readonly ListRow[] {
+    const { film } = this._dogfight;
+    const { airborne, missile } = useFlightReplay.getState();
+    const areAll = airborne.length > 0 && airborne.length <= most;
+    const listed = areAll ? airborne : airborne.slice(0, most - 1);
+    const rows = listed.map((id) => ({
+      ...this._row(
+        `missile-${id}`,
+        nameMissile(id, flight),
+        id === missile,
+        () => film.followMissile(id),
+      ),
+      mark: TEAM_COLORS[film.teamOfMissile(id)],
+    }));
+
+    if (areAll) return rows;
+
+    const next = this._row("missile", "Next missile", false, () =>
+      film.followNextMissile(),
+    );
+
+    return [...rows, { ...next, mark: MISSILE }];
   }
 
   /** A choice shuts its list. */

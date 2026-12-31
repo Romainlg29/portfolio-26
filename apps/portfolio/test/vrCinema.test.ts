@@ -22,6 +22,9 @@ const film = {
   close: vi.fn<() => void>(),
   film: vi.fn<(shot: string) => void>(),
   follow: vi.fn<(who: string) => void>(),
+  followMissile: vi.fn<(id: number) => void>(),
+  followNextMissile: vi.fn<() => void>(),
+  teamOfMissile: () => "foe",
 };
 const flight = {
   moments: [],
@@ -162,6 +165,32 @@ describe("the desk under a headset's screen", () => {
     useFlightReplay.setState({ flight });
     createDesk().desk.leave();
     expect(film.close).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the missiles on the desk", () => {
+  it("lists each missile in the air, or the next one", () => {
+    useFlightReplay.setState({
+      flight: { ...(flight as object), hasMissiles: true } as never,
+      airborne: [3, 5],
+    });
+
+    const { press, shown } = createDesk();
+
+    press("followed");
+    expect(shown()).toEqual(expect.arrayContaining(["missile-3", "missile-5"]));
+    expect(shown()).not.toContain("missile");
+    press("missile-5");
+    expect(film.followMissile).toHaveBeenCalledWith(5);
+
+    // More than the list has room for
+    const airborne = Array.from({ length: 20 }, (_none, id) => id);
+
+    useFlightReplay.setState({ airborne });
+    press("followed");
+    expect(shown()).toContain("missile-10");
+    press("missile");
+    expect(film.followNextMissile).toHaveBeenCalledOnce();
   });
 });
 

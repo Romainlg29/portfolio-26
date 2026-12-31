@@ -5,8 +5,8 @@ import type { StoreShapes } from "./storeShapes";
 
 type Kind = ShownMissile["kind"];
 
-/** More than two jets can launch before the first are spent. */
-export const MOST_MISSILES = 12;
+/** Of each kind: more than eight jets have in the air at once. */
+export const MOST_BODIES = 48;
 
 /** From its middle to its nozzle, and the nozzle's radius, as in `stores.glb`. */
 export const MISSILES: Readonly<
@@ -42,8 +42,8 @@ export class MissileBodies extends StoreBatch {
     super(
       shapes,
       new Map([
-        ["aam_long_range", MOST_MISSILES],
-        ["aam_short_range", MOST_MISSILES],
+        ["aam_long_range", MOST_BODIES],
+        ["aam_short_range", MOST_BODIES],
       ]),
     );
     this._middles = {

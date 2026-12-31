@@ -1097,7 +1097,7 @@ README has the protocol.
   `ScreenKeys` in the hangar), for keyboards and screen readers. On a small screen
   the keys are in the middle of the screen, as large as a finger.
 - A whole flight is shown again by `FlightReplay`, with the controls of `FilmPlayer`
-  (`menu/film`). It follows any jet or a missile, by one of eight cameras. Three are
+  (`menu/film`). It follows any jet or any missile in the air (`airborne`), by one of eight cameras. Three are
   `ReplayCamera`'s own: behind it, on the line from it to the other (Duel), and by the
   visitor's hand (`Orbit`), which a drag, a wheel or a pinch goes on to from wherever the
   camera is (`CameraDrag`), also while the replay waits. The other five are each a `Rig` in
