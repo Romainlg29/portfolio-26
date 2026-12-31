@@ -129,12 +129,33 @@ mod tests {
         assert!(ahead < 0.3, "{ahead}");
     }
 
-    #[test]
-    fn is_the_same_from_the_left_and_the_right_and_from_any_distance() {
-        let towards = Vec3::new(0.4, -0.2, -0.7);
-        let mirrored = towards * Vec3::new(-1.0, 1.0, 1.0);
+    /// Over 30 degrees around the right side, or around the left one as a mirror has it.
+    fn abeam(across: f32, given_away: GivenAway) -> f32 {
+        let looks = (0..900).map(|step| {
+            // Evenly over the cone, by the golden angle
+            let (turn, along) = (step as f32 * 2.399_963, 1.0 - 0.134 * (step as f32 + 0.5) / 900.0);
+            let off = (1.0 - along * along).sqrt();
 
-        assert_eq!(seen(towards, CLEAN), seen(mirrored, CLEAN));
+            seen(Vec3::new(across * along, off * turn.cos(), off * turn.sin()), given_away)
+        });
+
+        looks.sum::<f32>() / 900.0
+    }
+
+    #[test]
+    fn is_much_the_same_from_the_left_and_the_right() {
+        for given_away in [CLEAN, PYLONS] {
+            let (left, right) = (abeam(-1.0, given_away), abeam(1.0, given_away));
+
+            // The model's sides differ a little, and each was captured
+            assert!((left / right - 1.0).abs() < 0.15, "{left} and {right}");
+        }
+    }
+
+    #[test]
+    fn is_the_same_from_any_distance() {
+        let towards = Vec3::new(0.4, -0.2, -0.7);
+
         assert_eq!(seen(towards, CLEAN), seen(towards * 60_000.0, CLEAN));
     }
 

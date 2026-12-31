@@ -378,9 +378,9 @@ the ground.
   and by what it carries, out of `combat/rcs/jet.rcs`, captured from the site's models
   (`combat/rcs/README.md` tells how, and when to do it again). Pylons, stores, racks and an
   open bay each add their own echo, and the stump of a wing a guessed 1 m². Within 10° of its
-  nose, a clean jet is mostly found from 75 km, one with bare pylons from 82 km, one with a
-  missile on each from 87 km, and one with racks or its bay open from the full 120 km. From
-  10° to 30° off, where the fewest echoes are, these are 53, 61, 66 and 120 km. A little
+  nose, a clean jet is mostly found from 77 km, one with bare pylons from 82 km, one with a
+  missile on each from 89 km, and one with racks or its bay open from the full 120 km. From
+  10° to 30° off, where the fewest echoes are, these are 55, 61, 68 and 120 km. A little
   turn changes an echo much, so at 30 to 60 km a contact may go for a fraction of a second. Tracks
   and locks outlast that.
 - **Notch:** a Doppler radar takes what moves less than 45 m/s along its beam for the ground,
