@@ -5,6 +5,7 @@ import { type Airframe, type Damage, NO_DAMAGE } from "@/dogfight/combat/parts";
 import type { Who } from "@/dogfight/combat/seats";
 import type { FightEvent } from "@/dogfight/net/messages";
 import { Effects } from "@/dogfight/scene/Effects";
+import { particleKinds } from "@/dogfight/scene/kinds";
 import type { ParticleKind } from "@/dogfight/scene/Particles";
 import { type Puff, SeenParticles } from "./seenParticles";
 
@@ -224,5 +225,41 @@ describe("a gun", () => {
   it("is of particles for a jet that is drawn simply, and only for that", () => {
     expect(fire("jet3").length).toBeGreaterThan(0);
     expect(fire("foe")).toHaveLength(0);
+  });
+});
+
+describe("the vapour of a hard turn", () => {
+  const turn = (isFromSeat: boolean): ParticleKind[] => {
+    const particles = new SeenParticles(64);
+    const effects = new Effects(particles, noBlasts, noStrikes, {
+      smokeEveryMeters: SMOKE_EVERY_METERS,
+      hasWingVapour: () => true,
+    });
+    const own = createJet();
+
+    own.loadFactor = 8;
+    effects.advance(
+      { own, foe: new ShownJet(), missiles: new Map() },
+      1 / 60,
+      isFromSeat,
+    );
+
+    return particles.puffs.map(({ kind }) => kind);
+  };
+
+  it("trails from both tips, seen from the seat or from outside", () => {
+    for (const isFromSeat of [true, false]) {
+      const tips = turn(isFromSeat).filter(
+        ({ lifeSeconds }) =>
+          lifeSeconds === particleKinds.tipVapour.lifeSeconds,
+      );
+
+      expect(tips).toHaveLength(2);
+    }
+  });
+
+  it("has puffs over the wings only as seen from the seat", () => {
+    expect(turn(true)).toContainEqual(particleKinds.wingVapour);
+    expect(turn(false)).not.toContainEqual(particleKinds.wingVapour);
   });
 });
