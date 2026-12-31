@@ -71,5 +71,15 @@ export const renderFeed = (): string => {
   ].join("\n");
 };
 
+/** The folders of `public/`: files for the hangar and the dogfight, not to be found. */
+const UNLISTED_FOLDERS = ["models", "textures", "tiles", "voices"];
+
+/** `/assets/` stays open: a search engine needs its code and styles to see a page. */
 export const renderRobots = (): string =>
-  `User-agent: *\nDisallow:\n\nSitemap: ${urlOf("/sitemap.xml")}\n`;
+  [
+    "User-agent: *",
+    ...UNLISTED_FOLDERS.map((folder) => `Disallow: /${folder}/`),
+    "",
+    `Sitemap: ${urlOf("/sitemap.xml")}`,
+    "",
+  ].join("\n");

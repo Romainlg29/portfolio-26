@@ -687,7 +687,9 @@ Vite alone writes one `index.html` with an empty body. `vite/prerender.ts` runs
 the React components of `src/document` once, at the build, and writes a file for
 each address: `/projects/earthkit` is `dist/projects/earthkit/index.html`, with
 its own title, words and structured data. `sitemap.xml`, `feed.xml` and
-`robots.txt` come from the same list. nginx serves files, and nothing renders on
+`robots.txt` come from the same list. `robots.txt` keeps search engines off
+the folders of `public/` (models, textures, tiles, voices), and leaves `/assets/`
+open, which they need to see a page. nginx serves files, and nothing renders on
 a server.
 
 - The page needs no script. The one it has chooses between the text and the

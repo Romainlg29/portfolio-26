@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { profile, projects } from "@/content";
 import {
@@ -99,5 +100,24 @@ describe("the files for machines", () => {
     }
     expect(renderRobots()).toContain(`Sitemap: ${profile.siteUrl}/sitemap.xml`);
     expect(renderFeed()).toMatch(/^<\?xml[\s\S]*<rss[\s\S]*<\/rss>\n$/);
+  });
+
+  it("keep search engines off the 3D files, and off nothing a page is made of", () => {
+    const closed = [...renderRobots().matchAll(/^Disallow: (.*)$/gm)].map(
+      ([, path]) => path!,
+    );
+    const folders = readdirSync(new URL("../public", import.meta.url), {
+      withFileTypes: true,
+    })
+      .filter((entry) => entry.isDirectory())
+      .map(({ name }) => `/${name}/`);
+
+    expect(closed.toSorted()).toEqual(folders.toSorted());
+    for (const path of [...pagePaths(), "/assets/index.js"]) {
+      expect(
+        closed.some((start) => path.startsWith(start)),
+        path,
+      ).toBe(false);
+    }
   });
 });
