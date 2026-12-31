@@ -26,8 +26,9 @@ Then `cargo test -p combat` holds the jet to published figures of its class.
 - **Pylons and stores** are left out: `loadout.rs` adds the drag of what a jet carries.
 - **Centre of mass:** 1.2 m behind the model's origin. Slow, the jet is then a little unstable, as
   modern fighters are. At the origin its elevons use up their force to hold the nose up.
-- **Sharpness 0.4:** its leading edge flaps, which droop as it pulls, keep some of the pull that a
-  sharp edge loses. The capture has them still.
+- **Sharpness 0.4:** the capture flies its leading edge flaps, which droop as it pulls. At the
+  default of 0.5 a hard turn then drags more (0.43 against 0.39 at 25°) and the stall moves out
+  to 30°, past what `aerodynamics.rs` holds the jet to. 0.4 keeps both near where they were.
 - **Friction 0.004:** a painted jet with gaps, and not a polished one.
 
 ## What is not to be trusted
