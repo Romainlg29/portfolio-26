@@ -32,11 +32,14 @@ describe("the launch zone", () => {
     expect(launchAt(20_000).refusal).toBeNull();
     expect(launchAt(500).refusal).toBe("TOO CLOSE");
     expect(launchAt(80_000).refusal).toBe("TOO FAR");
-    expect(launchAt(20_000, 1).refusal).toBeNull();
-    expect(launchAt(20_000, 1.1).refusal).toBe("OFF AXIS");
-    expect(launchAt(20_000, 0, { ...BOTH, radar: false }).refusal).toBe(
-      "NO RADAR",
-    );
+  });
+
+  it("takes a target from any side, by whatever sensor has it", () => {
+    const cameras = { radar: false, infrared: false, das: true };
+    const none = { radar: false, infrared: false, das: false };
+
+    expect(launchAt(20_000, Math.PI, cameras).refusal).toBeNull();
+    expect(launchAt(20_000, 0, none).refusal).toBe("NO TRACK");
   });
 
   it("calls to shoot only where the target cannot outrun it", () => {
