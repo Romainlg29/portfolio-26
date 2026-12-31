@@ -8,6 +8,7 @@ import type { Flight } from "@aeronautic/core";
 import { useAirframe } from "@aeronautic/controls/react";
 import { useFrame } from "@react-three/fiber";
 import { type FC, type Ref, useMemo, useRef } from "react";
+import { UNLIT_FLAMES } from "@/jet/engine/unlitFlames";
 import { useQuality } from "@/quality";
 import { AFTER_JETS } from "./frames";
 import { useNearVolumes } from "./NearVolumesScope";
@@ -56,7 +57,7 @@ export const Reheat: FC<ReheatProps> = ({ flight, throttles, ref }) => {
       ref={ref}
       preset="afterburner"
       exposure={EXPOSURE}
-      quality={tier === "high" ? "medium" : "low"}
+      quality={UNLIT_FLAMES[tier === "high" ? "medium" : "low"]}
       haze={false}
       flight={flight}
       pass={volumes?.pass ?? null}

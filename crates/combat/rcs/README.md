@@ -16,14 +16,14 @@ pnpm --filter portfolio rules
 cargo test
 ```
 
-The first takes some 15 minutes on an Apple M4, and writes this folder's `jet.rcs` when all is
+The first takes some 30 minutes on an Apple M4, and writes this folder's `jet.rcs` when all is
 done. It installs the tool in `target/rcs`, at the commit of the reader in `Cargo.lock`, and
 puts the pylons, racks and stores together itself: the page draws those by code
 (`apps/portfolio/scripts/capture-rcs.ts`).
 
 That is half the tool's resolution, and what the file here was made with, from the models of
-commit `6d51548` with the tool of `fa31445`. Once the jet's shape has settled, take it at full
-resolution, in some 3 hours:
+commit `22bfd8a` with the tool of `3d147c1`. Once the jet's shape has settled, take it at full
+resolution, in some 6 hours:
 
 ```sh
 pnpm --filter portfolio rcs
@@ -45,16 +45,17 @@ is only good to see whether it works.
 | `heavy`    | The preset `heavy`: a cruise missile on each inner one, a fuel tank outside  |
 | `bay open` | The doors open on the six missiles of the preset `air`, nothing on the wings |
 
-Their averages within 30° of each axis, in m²:
+The jet's two sides differ a little, so the tool measures both, and the file has both. The
+averages within 30° of each axis, in m², where `Side` is the mean of the two:
 
 | State      | Front | Side | Rear | Below | Above |
 | ---------- | ----- | ---- | ---- | ----- | ----- |
-| `clean`    | 0.078 | 3.97 | 1.61 | 26.6  | 43.0  |
-| `pylons`   | 0.107 | 9.08 | 1.63 | 28.8  | 43.0  |
-| `singles`  | 0.125 | 10.8 | 1.84 | 31.5  | 43.0  |
-| `racks`    | 0.875 | 13.9 | 2.66 | 35.1  | 43.0  |
-| `heavy`    | 0.141 | 13.6 | 2.19 | 41.1  | 43.1  |
-| `bay open` | 4.26  | 9.16 | 5.85 | 47.7  | 42.8  |
+| `clean`    | 0.079 | 3.89 | 1.59 | 27.5  | 42.7  |
+| `pylons`   | 0.107 | 8.74 | 1.61 | 30.3  | 42.7  |
+| `singles`  | 0.125 | 10.4 | 1.81 | 32.8  | 42.7  |
+| `racks`    | 0.877 | 13.2 | 2.64 | 37.4  | 42.7  |
+| `heavy`    | 0.140 | 12.8 | 2.15 | 42.3  | 42.6  |
+| `bay open` | 4.07  | 8.42 | 5.58 | 48.7  | 42.3  |
 
 A fight adds up what a jet has. Each pylon is a quarter of what `pylons` has more than
 `clean`, each load a quarter of what its state has more than `pylons`, and the open bay is what

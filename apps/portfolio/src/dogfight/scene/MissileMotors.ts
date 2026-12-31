@@ -1,6 +1,7 @@
 import { AfterburnerBatch } from "@aeronautic/afterburner";
 import type { Flight } from "@aeronautic/core";
 import { Group, Object3D, Vector3 } from "three";
+import { UNLIT_FLAMES } from "@/jet/engine/unlitFlames";
 import type { QualityTier } from "@/quality";
 import { backdropForEyes } from "../clouds/solidScene";
 import type { ShownFight } from "../combat/ShownFight";
@@ -31,7 +32,7 @@ export class MissileMotors extends Group {
     this._batch = new AfterburnerBatch({
       preset: "solid-booster",
       exposure: EXPOSURE,
-      quality: tier === "high" ? "medium" : "low",
+      quality: UNLIT_FLAMES[tier === "high" ? "medium" : "low"],
       haze: false,
       backdrop: backdropForEyes(),
     });

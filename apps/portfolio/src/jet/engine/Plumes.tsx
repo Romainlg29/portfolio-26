@@ -16,6 +16,7 @@ import { HOOKS, PROFILE, SCALES } from "./plumeLook";
 import { PlumeView } from "./PlumeView";
 import { ReflectedFlames } from "./reflectedFlames";
 import { sharePlumes } from "./sharedPlumes";
+import { UNLIT_FLAMES } from "./unlitFlames";
 import { useBurning } from "./useBurning";
 import { useReadyPlumes } from "./useReadyPlumes";
 import { useTunnelAir, useTunnelFire } from "./useTunnelFire";
@@ -62,7 +63,7 @@ export const Plumes: FC = () => {
         {...PROFILE}
         hooks={HOOKS}
         pass={pass}
-        quality={tier}
+        quality={UNLIT_FLAMES[tier]}
         haze={false}
         flight={null}
         responseSeconds={RESPONSE_SECONDS}
