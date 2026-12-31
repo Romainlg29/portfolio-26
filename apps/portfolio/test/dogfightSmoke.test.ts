@@ -263,3 +263,27 @@ describe("the vapour of a hard turn", () => {
     expect(turn(false)).not.toContainEqual(particleKinds.wingVapour);
   });
 });
+
+describe("a tip's trail", () => {
+  it("ends at the tip, but for its faint end", () => {
+    const particles = new SeenParticles(64);
+    const effects = new Effects(particles, noBlasts, noStrikes, {
+      smokeEveryMeters: SMOKE_EVERY_METERS,
+      hasWingVapour: () => true,
+    });
+    const own = createJet();
+
+    own.loadFactor = 5;
+    effects.advance(
+      { own, foe: new ShownJet(), missiles: new Map() },
+      1 / 60,
+      false,
+    );
+
+    expect(particles.puffs).toHaveLength(2);
+    for (const { kind, position } of particles.puffs) {
+      // It flies to -z, and its tips are 6.1 m aft of its middle
+      expect(position.z - kind.lengthMeters / 2).toBeCloseTo(6.1 - 1);
+    }
+  });
+});
