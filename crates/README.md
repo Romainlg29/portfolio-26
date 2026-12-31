@@ -69,9 +69,10 @@ their `stamina`, and the page darkens the sight by it.
   and the jet rocks, the more the nearer. `wind::buffet` has from where to where.
 - **The arena's edge:** whoever leaves it has 30 s to turn back.
 
-- **Long range missile:** needs the radar, and a lock of 1.6 s. Its jet has to go on
-  seeing the target until the last 10 km, where its own radar finds it. Hides from both:
-  the notch. Draws it off: chaff. Turns at up to 40 g and reaches Mach 3.3 at 5,000 m, Mach
+- **Long range missile:** needs a lock of 1.6 s by any sensor, or the pilot's eyes. Over the
+  datalink it is told where the target is by whatever its jet has of it, and flies by inertia
+  on the last it was told once nothing has it. From 10 km on only its own radar and its jet's
+  guide it, and there the notch hides from both. Draws it off: chaff. Turns at up to 40 g and reaches Mach 3.3 at 5,000 m, Mach
   4.4 when fired high and fast.
 - **Short range missile:** goes by heat, and needs the infrared sensor or the DAS, and a lock
   of 0.8 s. Its own seeker finds a jet within 10 km nose on, and farther off from behind or in
@@ -80,7 +81,9 @@ their `stamina`, and the page darkens the sight by it.
 - **Over the shoulder:** launched at what is beside or behind its jet, a short range missile
   falls clear, swings its nose up to 90° off its way and has its motor push it round. The DAS
   leads it until its seeker faces the target. The turn takes most of its motor's burn, so it
-  then flies slower, and is easier to outrun or to outturn.
+  then flies slower, and is easier to outrun or to outturn. A long range one, launched more
+  than 60° off the nose, pulls round with its fins alone. Straight behind, at 4 or 8 km, it
+  still misses.
 - **In flight:** a missile weighs less as it burns, then coasts and slows down in the air,
   sooner when low. Its fins need speed and thick air for their full load, and a hard turn
   costs speed. So it seldom misses who breaks at 9 g well within its range, and never gets to
@@ -212,24 +215,25 @@ it has come.
 
 - **Boresight**, what there is without the helmet: the lock builds by itself while the
   chosen missile's sensor has the jet, anywhere that it covers and however near, but no farther
-  off than the missile's range. For heat that is the infrared sensor ahead and the DAS all round. It runs out twice as fast as it builds once that is over.
-- **Helmet:** the pilot looks at the jet and presses `lock`. Whatever radar, infrared or DAS has
+  off than the missile's range. For heat that is the infrared sensor ahead and the DAS all round.
+  For a long range missile it is any sensor, the radar first. It runs out twice as fast as it builds once that is over.
+- **Helmet:** the pilot looks at the jet and presses `lock`. Whatever radar, infrared or DAS has, or for a long range missile the eyes,
   within 8° of the head's direction is taken (`helmetRadians`, the circle on the visor), and
   held wherever the head and the nose go, for as long as one of the two has it. A press
   with another jet nearer to where the head points takes that one, and else it drops it. It goes by the chosen missile's sensor where that has the jet, and else by
-  the other, after the old lock has run out. A lock by one is of no use to the other: it
-  builds anew. A radar lock is heard by the other jet as `track`, one by heat is not.
+  the other, after the old lock has run out. For a short range missile a lock by one is of no
+  use to the other: it builds anew. A long range one keeps it. A radar lock is heard by the other jet as `track`, one by heat is not.
 
 A lock builds at angles, and near by, where no launch is allowed. A pass that is too close
 only holds the launch back, and the lock is still there after it. The launch is allowed so
 far from the nose, by either lock:
 
-| Missile     | From the nose         | Its seeker turns to |
-| ----------- | --------------------- | ------------------- |
-| Long range  | 1.05 rad, 120° in all | 1.25 rad            |
-| Short range | All round             | 1.3 rad             |
+| Missile     | From the nose | Its seeker turns to |
+| ----------- | ------------- | ------------------- |
+| Long range  | All round     | 1.25 rad            |
+| Short range | All round     | 1.3 rad             |
 
-A short range missile cannot come round in time to what is close behind. Its nearest launch is
+No missile can come round in time to what is close behind. Its nearest launch is
 300 m up to square to the nose, and from there grows to 2,500 m straight behind
 (`least_meters_at`).
 
@@ -243,9 +247,10 @@ off or where it is.
 A page from before the helmet never sends `lock`, and has boresight as it always was. A
 server from before takes no notice of `lock`, and says nothing of `lockOn`: a page then has
 `helmetRadians` 0, and draws no circle. Bots make less of the wide cone than
-they could, to stay as good as their skill: they launch within 0.6 rad (long range) or 0.9 rad
-(short) of the nose. Farther off with the short range missile a veteran takes 2.3 s to look
-over and take the jet with the helmet, an ace 1.5 s, and a rookie only points.
+they could, to stay as good as their skill. They launch a long range missile only by radar, within
+0.6 rad (scripts) or 1.05 rad (the network) of the nose, and a short range one within 0.9 rad.
+Farther off with the short range missile a veteran takes 2.3 s to look over and take the jet with
+the helmet, an ace 1.5 s, and a rookie only points.
 
 ## Three battles
 

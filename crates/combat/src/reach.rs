@@ -134,6 +134,7 @@ impl Shot {
 
         let mut missile = Missile::launch(0, kind, Side::One, &jet, Hardpoint::Bay2, traits);
         let mut target = Target::new(self.target_at(meters), self.target_velocity);
+        missile.launched_at(&jet, target.position);
         let away = (target.position - self.from).with_y(0.0).normalize_or(Vec3::NEG_Z);
 
         loop {

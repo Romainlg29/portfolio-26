@@ -41,4 +41,16 @@ describe("what a lock is called", () => {
       ),
     ).toBe("RDR LOCK");
   });
+
+  it("says when a radar missile starts without the radar", () => {
+    const lockOn = {
+      by: "boresight",
+      sensor: "infrared",
+      progress: 1,
+    } as const;
+
+    expect(lockWords(you({ lockOn, weapon: "aam_long_range" }))).toBe(
+      "IOG LOCK",
+    );
+  });
 });

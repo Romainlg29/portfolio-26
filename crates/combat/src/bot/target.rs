@@ -1,4 +1,5 @@
 //! Which of several jets a bot goes for.
+use super::helmet::as_taught;
 use crate::picture::Track;
 use crate::view::View;
 use glam::Vec3;
@@ -19,7 +20,7 @@ fn effort(view: &View, track: &Track) -> Option<f32> {
 /// The number of a jet that is worth leaving its target for, if there is one. It stays
 /// with one that it could launch at.
 pub fn better_target(view: &View) -> Option<u32> {
-    if view.you.lock >= 1.0 || view.is_fire_held {
+    if as_taught(view).0 >= 1.0 || view.is_fire_held {
         return None;
     }
 

@@ -11,6 +11,7 @@
 //! It keeps a memory from one choice to the next. Beyond sight it does not choose, and
 //! flies as the ace does: in training it never learned to break away from a missile that it
 //! cannot see.
+use super::helmet::as_taught;
 use super::network::Network;
 use super::{Bot, Habits, Move, Skill, target};
 use crate::airframe::SYSTEMS;
@@ -698,11 +699,12 @@ impl Bot {
         told.one(held(MissileKind::LongRange));
         told.one(held(MissileKind::ShortRange));
         told.flag(you.weapon == MissileKind::LongRange);
-        told.one(you.lock);
-        told.flag(you.launch_refusal.is_none());
-        told.flag(you.launch_refusal == Some(LaunchRefusal::OffAxis));
-        told.flag(you.launch_refusal == Some(LaunchRefusal::TooFar));
-        told.flag(you.launch_refusal == Some(LaunchRefusal::TooClose));
+        let (lock, refusal) = as_taught(view);
+        told.one(lock);
+        told.flag(refusal.is_none());
+        told.flag(refusal == Some(LaunchRefusal::OffAxis));
+        told.flag(refusal == Some(LaunchRefusal::TooFar));
+        told.flag(refusal == Some(LaunchRefusal::TooClose));
         told.one(you.rounds as f32 / gun::ROUNDS as f32);
         told.one(you.decoys as f32 / 48.0);
         told.flag(you.is_tracked);
@@ -962,7 +964,7 @@ impl Bot {
         if is_within
             && has_chosen_weapon
             && !view.is_fire_held
-            && view.you.lock >= 1.0
+            && as_taught(view).0 >= 1.0
             && mind.seconds_since_launch >= mind.reflexes.seconds_between_launches
         {
             fight.launch(self.side);

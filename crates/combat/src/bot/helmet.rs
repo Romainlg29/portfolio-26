@@ -4,6 +4,7 @@
 use super::Bot;
 use crate::fight::{Fight, LaunchRefusal, LockBy, STEP_SECONDS};
 use crate::loadout::MissileKind;
+use crate::picture::Source;
 use crate::sensors::is_within;
 use crate::view::{SeenJet, View};
 use glam::Vec3;
@@ -12,6 +13,8 @@ use glam::Vec3;
 const POINTED_RADIANS: f32 = 0.9;
 /// The same for the long range missile, which it launches at nothing else.
 const POINTED_LONG_RANGE_RADIANS: f32 = 0.6;
+/// Farther off the nose than this no bot launches it at all.
+const LONG_RANGE_LAUNCH_RADIANS: f32 = 1.05;
 
 fn is_pointed_at(view: &View, foe: &SeenJet, radians: f32) -> bool {
     let own = &view.you.motion;
@@ -28,6 +31,29 @@ pub(super) fn is_aimed(view: &View, foe: &SeenJet) -> bool {
     match view.you.weapon {
         MissileKind::LongRange => is_pointed_at(view, foe, POINTED_LONG_RANGE_RADIANS),
         MissileKind::ShortRange => has_taken(view) || is_pointed_at(view, foe, POINTED_RADIANS),
+    }
+}
+
+/// The lock and the refusal as a bot goes by them. It was taught to launch a long range
+/// missile only by its radar and near its nose, and keeps to that, whatever else it may do.
+pub(super) fn as_taught(view: &View) -> (f32, Option<LaunchRefusal>) {
+    use LaunchRefusal::{FireHeld, NoLock, NoMissile, NoRadar, OffAxis, TooClose, TooFar};
+    let refusal = view.you.launch_refusal;
+
+    if view.you.weapon != MissileKind::LongRange || matches!(refusal, Some(NoMissile | FireHeld)) {
+        return (view.you.lock, refusal);
+    }
+
+    let by_radar = view.target_track().filter(|track| track.sources.contains(&Source::Radar));
+    let Some(track) = by_radar else { return (0.0, Some(NoRadar)) };
+    let nose = view.you.motion.attitude * Vec3::NEG_Z;
+    let lock = view.you.radar_lock;
+
+    match refusal {
+        Some(TooClose | TooFar) => (0.0, refusal),
+        _ if nose.angle_between(track.direction) > LONG_RANGE_LAUNCH_RADIANS => (0.0, Some(OffAxis)),
+        None if lock < 1.0 => (lock, Some(NoLock)),
+        _ => (lock, refusal),
     }
 }
 
