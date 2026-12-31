@@ -8,6 +8,11 @@ type ClipState = {
   share: number;
   file: File | null;
   edit: ClipEdit | null;
+  /** Which of its parts the preview is in */
+  place: number;
+  /** What it was before each change, and what was taken back */
+  past: readonly ClipEdit[];
+  future: readonly ClipEdit[];
 };
 
 export const NO_CLIP: ClipState = {
@@ -15,6 +20,9 @@ export const NO_CLIP: ClipState = {
   share: 0,
   file: null,
   edit: null,
+  place: 0,
+  past: [],
+  future: [],
 };
 
 /** The clip that is being made, or was. */

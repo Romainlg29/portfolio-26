@@ -11,8 +11,8 @@ import {
 } from "mediabunny";
 import { type ClipSound } from "./ClipSound";
 import type { Frame, Size } from "./clipPicture";
-import type { ShownCaption } from "./clipWords";
-import { paintWords, type WordsLook } from "./paintWords";
+import type { ShownText } from "./clipTexts";
+import { paintWords } from "./paintWords";
 import { CHANNELS, renderSound, SAMPLE_RATE } from "./renderSound";
 
 export const FRAMES_A_SECOND = 30;
@@ -24,7 +24,7 @@ const PICTURE_QUALITY = new Quality("high");
 const SOUND_QUALITY = new Quality("high");
 
 /** What is written on a picture. */
-export type Written = { caption: ShownCaption | null; look: WordsLook };
+export type Written = { texts: readonly ShownText[]; hasAddress: boolean };
 
 /** Writes the frames of a clip into a video, with words on each. */
 export class ClipRecorder {
@@ -129,7 +129,7 @@ export class ClipRecorder {
   protected _paint(
     picture: HTMLCanvasElement,
     { left, top, width, height }: Frame,
-    { caption, look }: Written,
+    { texts, hasAddress }: Written,
   ): void {
     const { _context: context, _canvas: canvas } = this;
 
@@ -144,6 +144,6 @@ export class ClipRecorder {
       canvas.width,
       canvas.height,
     );
-    paintWords(context, canvas, caption, look);
+    paintWords(context, canvas, texts, hasAddress);
   }
 }

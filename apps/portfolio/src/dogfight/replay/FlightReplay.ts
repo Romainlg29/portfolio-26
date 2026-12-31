@@ -65,6 +65,8 @@ export class FlightReplay extends FollowedFlight {
   pace: number | null = null;
   /** Where in the window a clip has its picture, if one is made */
   frame: Frame | null = null;
+  /** Goes on from the end of what is marked, in place of its start */
+  onRepeat: (() => void) | null = null;
   readonly orbit = new Orbit();
   /** What is told of over the picture, for each frame of it */
   readonly overlays = new Set<Overlay>();
@@ -389,7 +391,8 @@ export class FlightReplay extends FollowedFlight {
     const { section, isPlaying } = useFlightReplay.getState();
 
     if (section && isPlaying && this._seconds >= section.untilSeconds) {
-      this.seek(section.fromSeconds);
+      if (this.onRepeat) this.onRepeat();
+      else this.seek(section.fromSeconds);
     }
   }
 

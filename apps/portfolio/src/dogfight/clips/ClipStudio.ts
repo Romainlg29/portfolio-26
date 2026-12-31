@@ -1,7 +1,6 @@
+import type { Who } from "../combat/seats";
 import { describeOpponent } from "../menu/flightWords";
 import type { FlightReplay } from "../replay/FlightReplay";
-import { jetOf } from "../combat/ShownFight";
-import type { Who } from "../combat/seats";
 import type { Theatre } from "../replay/Theatre";
 import {
   type Section,
@@ -9,34 +8,27 @@ import {
   type Speed,
   useFlightReplay,
 } from "../replay/useFlightReplay";
-import type { ClipRecorder } from "./ClipRecorder";
-import { ClipSound } from "./ClipSound";
 import { ClipCamera } from "./ClipCamera";
+import { ClipDrafts, isDirected } from "./ClipDrafts";
 import {
   type ClipEdit,
-  type ClipShot,
-  type ClipView,
+  elapsedAt,
   lengthOf,
   paceAt,
   withLength,
 } from "./clipEdit";
-import { fitFrame, type Size, windowSize } from "./clipPicture";
-import { captionOf } from "./clipWords";
-import { type ClipPlan, planClip, planSection } from "./planClip";
+import { clipSizeFor, fitFrame, type Size, windowSize } from "./clipPicture";
+import { ClipPreview, GOES_ON_SECONDS } from "./ClipPreview";
+import type { ClipRecorder } from "./ClipRecorder";
+import { ClipSound } from "./ClipSound";
+import { textsAt, TITLE_ID } from "./clipTexts";
+import { planClip, planSection } from "./planClip";
 import { NO_CLIP, useClip } from "./useClip";
-import { useClipStyle } from "./useClipStyle";
 
 /** Flown before the first frame, for its smoke to be in the air already. */
 const LEAD_SECONDS = 1.5;
 /** A jet that is lost this near to it is the one that the clip is about. */
 const AT_KILL_SECONDS = 0.2;
-/** The last picture before a kill that is sure to have its missile. */
-const JUST_BEFORE_SECONDS = 0.15;
-/** As far as the fastest missile comes in that time, and a little more. */
-const KILLS_WITHIN_METERS = 400;
-/** What is as good as no choice of the visitor's own. */
-const DIRECTED: ReadonlySet<Shot> = new Set(["auto", "chase", "cinematic"]);
-
 /** Where the visitor had the replay, to be given back to them. */
 type Bookmark = {
   seconds: number;
@@ -52,8 +44,12 @@ type Filming = {
   sound: ClipSound;
   size: Size;
   edit: ClipEdit;
-  startSeconds: number;
+  /** Which of its parts it is at */
+  place: number;
 };
+
+/** As many changes as can be taken back. */
+const MOST_PAST = 60;
 
 const nameFile = (opponent: string, ending: string): string =>
   `dogfight-${opponent.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")}.${ending}`;
@@ -65,7 +61,12 @@ const nameFile = (opponent: string, ending: string): string =>
  */
 export class ClipStudio {
   protected readonly _film: FlightReplay;
+  /** What is seen of the clip while it is edited */
+  readonly preview: ClipPreview;
   protected readonly _camera: ClipCamera;
+  protected readonly _drafts: ClipDrafts;
+  /** What the last change was part of, such as a drag */
+  protected _gesture: string | null = null;
   protected _filming: Filming | null = null;
   protected _bookmark: Bookmark | null = null;
   /** Another number since one was cancelled */
@@ -77,9 +78,12 @@ export class ClipStudio {
   /** What waits for the picture of the next frame */
   protected _keepPhoto: BlobCallback | null = null;
 
-  constructor(film: FlightReplay) {
+  /** @param isLit Whether the world is seen in full light */
+  constructor(film: FlightReplay, isLit: () => boolean = () => true) {
     this._film = film;
     this._camera = new ClipCamera(film);
+    this._drafts = new ClipDrafts(film);
+    this.preview = new ClipPreview(film, this._camera, isLit);
     // A fight that begins closes the replay, and its clip
     useFlightReplay.subscribe(({ flight }, before) => {
       if (before.flight && !flight) this._drop();
@@ -127,7 +131,11 @@ export class ClipStudio {
   protected get _isRolling(): boolean {
     const { _filming: filming } = this;
 
-    return filming !== null && this._film.seconds >= filming.edit.fromSeconds;
+    if (!filming) return false;
+
+    const { edit, place } = filming;
+
+    return this._film.seconds >= edit.parts[place]!.fromSeconds;
   }
 
   /**
@@ -146,56 +154,107 @@ export class ClipStudio {
     const plan = section
       ? planSection(section, film.kills)
       : planClip(film.seconds, film.endSeconds, film.kills, film.ownKills);
-    const { killSeconds } = plan;
-    const view = this._viewFor(plan, section === null && DIRECTED.has(shot));
-    const told = film.ownKills.length > 0 ? film.ownKills : film.kills;
+    const view = this._drafts.viewFor(
+      plan,
+      section === null && isDirected(shot),
+    );
+    const title = describeOpponent(flight?.opponent ?? "");
 
     this._closesAfter = closesAfter;
-    this._show({
-      fromSeconds: plan.fromSeconds,
-      untilSeconds: Math.min(plan.untilSeconds, film.lastSeconds),
-      cuts: [{ ...view, seconds: 0 }],
-      kills:
-        killSeconds === null || told.includes(killSeconds)
-          ? told
-          : [...told, killSeconds],
-      title: describeOpponent(flight?.opponent ?? ""),
-    });
+    useClip.setState(NO_CLIP);
+    this._show(this._drafts.make(plan, view, title));
   }
 
-  /** Has it be about another kill, as long as it is now. */
+  /** Has it be about another kill, as long as it is now, and begins anew. */
   choose(killSeconds: number): void {
     const { _film: film } = this;
     const { edit } = useClip.getState();
 
     if (!edit) return;
 
-    const { motion } = useClipStyle.getState();
     const plan = planClip(killSeconds, film.endSeconds, [killSeconds]);
-    const { fromSeconds, untilSeconds } = plan;
-    const view = this._viewFor(plan, true);
-
-    this._show(
-      withLength(
-        {
-          ...edit,
-          fromSeconds,
-          untilSeconds: Math.min(untilSeconds, film.lastSeconds),
-          cuts: [{ ...view, seconds: 0 }],
-        },
-        motion,
-        lengthOf(edit, motion),
-        film.lastSeconds,
-      ),
+    const title = edit.texts.find(({ id }) => id === TITLE_ID)?.words;
+    const draft = this._drafts.make(
+      plan,
+      this._drafts.viewFor(plan, true),
+      title ?? "",
     );
+    const next = withLength(
+      { ...draft, format: edit.format },
+      0,
+      lengthOf(edit),
+      film.lastSeconds,
+    );
+
+    this.settle();
+    this.change(next);
+    this._show(next);
   }
 
-  /** Has the clip be another one from now on. */
-  change(edit: ClipEdit): void {
-    const { fromSeconds, untilSeconds } = edit;
+  /**
+   * Has the clip be another one from now on.
+   * @param gesture What it is part of: all of a drag is taken back at once
+   */
+  change(edit: ClipEdit, gesture: string | null = null): void {
+    const { edit: before, past } = useClip.getState();
 
-    useClip.setState({ edit });
-    this._film.repeat({ fromSeconds, untilSeconds });
+    if (!before || before === edit) return;
+
+    const isSame = gesture !== null && gesture === this._gesture;
+
+    this._gesture = gesture;
+    this._put(edit, {
+      past: isSame ? past : [...past, before].slice(-MOST_PAST),
+      future: [],
+    });
+  }
+
+  /** What comes next is a change of its own. */
+  settle(): void {
+    this._gesture = null;
+  }
+
+  /** Takes the last change back. */
+  undo(): void {
+    const { edit, past, future } = useClip.getState();
+    const before = past.at(-1);
+
+    if (!edit || !before) return;
+
+    this.settle();
+    this._put(before, { past: past.slice(0, -1), future: [edit, ...future] });
+  }
+
+  /** Does again what was taken back. */
+  redo(): void {
+    const { edit, past, future } = useClip.getState();
+    const [after] = future;
+
+    if (!edit || !after) return;
+
+    this.settle();
+    this._put(after, { past: [...past, edit], future: future.slice(1) });
+  }
+
+  /** Has the preview stay where it is, as far as that is still in the clip. */
+  protected _put(
+    edit: ClipEdit,
+    history: { past: readonly ClipEdit[]; future: readonly ClipEdit[] },
+  ): void {
+    const { edit: before, place } = useClip.getState();
+    const at = Math.min(place, edit.parts.length - 1);
+    const part = edit.parts[at]!;
+    const isSame = part === before?.parts[place];
+
+    useClip.setState({ ...history, edit, place: at });
+    if (isSame) return;
+
+    const { fromSeconds, untilSeconds } = part;
+    const { seconds } = this._film;
+
+    if (seconds >= fromSeconds && seconds < untilSeconds) {
+      this._film.repeat({ fromSeconds, untilSeconds });
+    } else this.preview.jump(at, seconds);
   }
 
   /** Goes back to what was filmed, or was about to be, to change it. */
@@ -208,7 +267,7 @@ export class ClipStudio {
   }
 
   /** Makes the video of what was edited. */
-  async film(size: Size): Promise<void> {
+  async film(): Promise<void> {
     const { _film: film } = this;
     const { edit, stage } = useClip.getState();
 
@@ -217,15 +276,14 @@ export class ClipStudio {
     this._take += 1;
 
     const { _take: take } = this;
+    const size = clipSizeFor(edit.format);
 
+    this.preview.clear();
     useFlightReplay.setState({ isPlaying: false });
     useClip.setState({ stage: "filming", share: 0, file: null });
     try {
       const { ClipRecorder, FRAME_SECONDS } = await import("./ClipRecorder");
-      const recorder = await ClipRecorder.create(
-        size,
-        useClipStyle.getState().hasSound,
-      );
+      const recorder = await ClipRecorder.create(size, edit.format.hasSound);
 
       if (take !== this._take) {
         await recorder.cancel();
@@ -234,17 +292,15 @@ export class ClipStudio {
       }
 
       film.repeat(null);
-      film.seek(Math.max(edit.fromSeconds - LEAD_SECONDS, 0));
-      this._camera.begin();
       this._filming = {
         recorder,
         frameSeconds: FRAME_SECONDS,
         sound: new ClipSound(film),
         size,
         edit,
-        startSeconds: film.seconds,
+        place: 0,
       };
-      useFlightReplay.setState({ isPlaying: true });
+      this._leadTo(0);
     } catch {
       if (take === this._take) this._fail();
     }
@@ -258,31 +314,41 @@ export class ClipStudio {
   stepOf(seconds: number): number {
     const { stage, edit } = useClip.getState();
 
-    if (stage === "editing" && edit) {
-      this._direct(edit);
-
-      return seconds;
-    }
+    if (stage === "editing" && edit) return this.preview.stepOf(edit, seconds);
     if (stage !== "filming") return seconds;
 
-    const { _filming: filming } = this;
+    const { _filming: filming, _film: film } = this;
 
     this._hasGoneOn = filming !== null && !this._isWaiting;
     if (!filming || this._isWaiting) return 0;
 
+    const { parts, kills } = filming.edit;
+    const part = parts[filming.place]!;
+
     // The window can be another one by now: a phone was turned
-    this._film.frame = fitFrame(windowSize(), filming.size);
-    this._direct(filming.edit);
+    film.frame = fitFrame(windowSize(), filming.size);
+    film.pace = paceAt(part, film.seconds, kills);
+    this._camera.follow(part);
 
     return filming.frameSeconds;
   }
 
-  /** @hot */
-  protected _direct({ cuts, kills }: ClipEdit): void {
-    const { _film: film } = this;
+  /** Flies to where a part of what is filmed begins, from a little before. */
+  protected _leadTo(place: number): void {
+    const { _filming: filming, _film: film } = this;
 
-    film.pace = paceAt(film.seconds, kills, useClipStyle.getState().motion);
-    this._camera.follow(cuts);
+    if (!filming) return;
+
+    const { fromSeconds } = filming.edit.parts[place]!;
+    const isOn =
+      place > 0 && Math.abs(film.seconds - fromSeconds) < GOES_ON_SECONDS;
+
+    filming.place = place;
+    if (!isOn) {
+      film.seek(Math.max(fromSeconds - LEAD_SECONDS, 0));
+      this._camera.begin();
+    }
+    useFlightReplay.setState({ isPlaying: true });
   }
 
   /** Makes a picture of the next frame, without what is over it. */
@@ -305,11 +371,15 @@ export class ClipStudio {
       this._keepPhoto = null;
     }
 
+    const { stage, edit: shown } = useClip.getState();
+
+    if (stage === "editing" && shown) this.preview.take(picture, shown);
+
     const { _filming: filming, _film: film } = this;
 
     if (!filming || !this._hasGoneOn) return;
 
-    const { edit, sound, startSeconds } = filming;
+    const { edit, sound, recorder, place } = filming;
     const { seconds } = film;
 
     this._hasGoneOn = false;
@@ -317,15 +387,15 @@ export class ClipStudio {
       sound.follow();
       void this._waitFor(this._write(picture, filming));
     }
-    useClip.setState({
-      share: Math.min(
-        (seconds - startSeconds) / (edit.untilSeconds - startSeconds),
-        1,
-      ),
-    });
-    if (seconds >= edit.untilSeconds || !useFlightReplay.getState().isPlaying) {
-      void this._finish(filming);
-    }
+    useClip.setState({ share: Math.min(recorder.seconds / lengthOf(edit), 1) });
+
+    const isDone =
+      seconds >= edit.parts[place]!.untilSeconds ||
+      !useFlightReplay.getState().isPlaying;
+
+    if (!isDone) return;
+    if (place < edit.parts.length - 1) this._leadTo(place + 1);
+    else void this._finish(filming);
   }
 
   /** Puts the clip away, made or not, and gives the replay back. */
@@ -338,76 +408,24 @@ export class ClipStudio {
   /** Hands the part of the picture that is the clip's to the recorder. */
   protected _write(
     picture: HTMLCanvasElement,
-    { recorder, size, edit }: Filming,
+    { recorder, size, edit, place }: Filming,
   ): Promise<void> {
-    const { flight } = useFlightReplay.getState();
-    const style = useClipStyle.getState();
+    const { seconds } = this._film;
 
     return recorder.add(picture, fitFrame(picture, size), {
-      caption: flight && captionOf(edit, style, flight, this._film.seconds),
-      look: style,
+      texts: textsAt(edit, elapsedAt(edit, { place, seconds })),
+      hasAddress: edit.format.hasAddress,
     });
   }
 
-  /** Shows a clip over and over, to be edited. */
+  /** Shows a clip from its start, to be edited. */
   protected _show(edit: ClipEdit): void {
-    const { _film: film } = this;
-
-    film.setSpeed(1);
-    useClip.setState({ ...NO_CLIP, stage: "editing", edit });
-    this.change(edit);
-    film.seek(edit.fromSeconds);
-    this._camera.begin();
+    this._film.setSpeed(1);
+    useClip.setState({ stage: "editing", share: 0, file: null, edit });
+    this.settle();
+    this.preview.begin();
+    this.preview.goTo(0);
     useFlightReplay.setState({ isPlaying: true });
-  }
-
-  /** The view that is best for a moment, or that of the visitor's own choice. */
-  protected _viewFor({ killSeconds }: ClipPlan, isDirected: boolean): ClipView {
-    const { _film: film } = this;
-    const { shot, missile } = useFlightReplay.getState();
-
-    if (killSeconds !== null && isDirected) {
-      const killer = this._findKiller(killSeconds);
-
-      return {
-        shot: killer === null ? "cinematic" : "chase",
-        jet: film.leadAt(killSeconds),
-        missile: killer,
-        pose: null,
-      };
-    }
-
-    // One that is flown about stands still in no clip, but goes round
-    const kept: ClipShot = shot === "free" ? "orbit" : shot;
-
-    return {
-      shot: kept,
-      jet: film.jet,
-      missile,
-      pose: kept === "orbit" ? film.orbit.wanted : null,
-    };
-  }
-
-  /** The missile that is about to end somebody's flight, if one is. */
-  protected _findKiller(killSeconds: number): number | null {
-    const { _film: film } = this;
-
-    film.seek(killSeconds - JUST_BEFORE_SECONDS);
-
-    const victim = jetOf(film, film.victimAt(killSeconds));
-    let nearest: number | null = null;
-    let meters = KILLS_WITHIN_METERS;
-
-    for (const [id, { follower }] of film.missiles) {
-      const apart = follower.position.distanceTo(victim.position);
-
-      if (apart >= meters) continue;
-
-      nearest = id;
-      meters = apart;
-    }
-
-    return nearest;
   }
 
   protected async _waitFor(room: Promise<void>): Promise<void> {
@@ -488,6 +506,7 @@ export class ClipStudio {
 
   protected _drop(): void {
     this._stopFilming();
+    this.preview.clear();
     this._film.pace = null;
     this._film.frame = null;
     useClip.setState(NO_CLIP);

@@ -1149,11 +1149,17 @@ README has the protocol.
   it, slower round the end. A camera in `Orbit` is left as it was put. That is only what is
   offered at first: `menu/clip` has it be edited over the replay itself, which plays in the frame
   of the video (`film.frame`, which `ReplayCamera` takes for the whole window) again and again.
-  A `ClipEdit` is a start, an end, a title, and cuts: each has a view that `ClipCamera` takes from
-  its moment on, and a drag of the picture keeps its `Orbit` in the cut. `clipEdit.ts` works out
-  how long it is once it is slowed. How it looks beside that, such as its shape and which words are
-  on it, is the visitor's liking and stays in their browser (`useClipStyle`). `paintWords` writes
-  on the preview and on the video alike. While it films,
+  A `ClipEdit` is a row of parts, as in any editor of videos: each is a piece of the flight with
+  its own camera and speed, so the same second can be in two of them, and words that belong to a
+  part and to a second of the flight in it (`clipTexts`). `clipEdit.ts` works out where in the clip
+  each second is. `ClipPreview` plays the parts one after the other; `ClipCamera` takes the view of
+  the one that is on, and a drag of the picture keeps its `Orbit` in it. The pictures on the
+  timeline and of each camera are the replay itself, seen from there for one frame: meanwhile the
+  last picture lies over it (`ClipPreview.scan`). `TimelineScroll` has the timeline scroll under a
+  playhead that stays. Each change is kept for undo, a drag as one (`ClipStudio.change`). What the
+  visitor likes, such as the shape and the style of words, stays in their browser
+  (`useClipStyle`) for the next clip. `paintWords` writes on the preview and on the video alike,
+  and a title is there from the first picture on, which stands for the video. While it films,
   the flight goes on by a thirtieth of a second for each frame drawn (`stepOf` in
   `World`), and waits while the encoder is busy: a slow device needs longer for it and
   makes the same clip. `ClipRecorder` takes the frame out of the picture, wide, tall or square, and

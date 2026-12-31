@@ -1,91 +1,95 @@
-import { type FC, useCallback, useEffect, useRef, useState } from "react";
-import { lengthOf } from "../../clips/clipEdit";
-import { filmClip } from "../../clips/filmClip";
-import { useClipStyle } from "../../clips/useClipStyle";
+import { type FC, useCallback, useEffect, useRef } from "react";
 import { FilmKey } from "../film/FilmKey";
-import { keepFocus } from "../keepFocus";
+import { CameraPanel } from "./CameraPanel";
 import { ClipPicture } from "./ClipPicture";
-import { ClipStrip } from "./ClipStrip";
+import { ClipTimeline } from "./ClipTimeline";
+import { ClipTools } from "./ClipTools";
+import { ClipTransport } from "./ClipTransport";
 import type { EditProps } from "./editing";
 import { FormatPanel } from "./FormatPanel";
 import { LengthPanel } from "./LengthPanel";
-import { TextPanel } from "./TextPanel";
-import { ViewPanel } from "./ViewPanel";
+import { SpeedPanel } from "./SpeedPanel";
+import { TextsPanel } from "./TextsPanel";
+import { openPanel, type PanelName, resetEditor, useEditor } from "./useEditor";
 import { useEditorKeys } from "./useEditorKeys";
+import { WordsPanel } from "./WordsPanel";
 
-const PANELS = [
-  { name: "Length", Panel: LengthPanel },
-  { name: "View", Panel: ViewPanel },
-  { name: "Text", Panel: TextPanel },
-  { name: "Format", Panel: FormatPanel },
-] as const;
+const PANELS: Readonly<
+  Record<PanelName, { name: string; Panel: FC<EditProps> }>
+> = {
+  camera: { name: "Camera", Panel: CameraPanel },
+  speed: { name: "Speed", Panel: SpeedPanel },
+  length: { name: "Length", Panel: LengthPanel },
+  texts: { name: "Text", Panel: TextsPanel },
+  words: { name: "Edit text", Panel: WordsPanel },
+  format: { name: "Format", Panel: FormatPanel },
+};
 
-type PanelName = (typeof PANELS)[number]["name"];
+const closePanel = (): void => openPanel(null);
 
-const Tab: FC<{
-  name: PanelName;
-  isOn: boolean;
-  onOpen: (name: PanelName) => void;
-}> = ({ name, isOn, onOpen }) => {
-  const open = useCallback(() => onOpen(name), [name, onOpen]);
+/** What is chosen from, over the timeline: the picture stays as large as it is. */
+const OpenPanel: FC<EditProps & { panel: PanelName }> = ({
+  panel,
+  ...props
+}) => {
+  const { name, Panel } = PANELS[panel];
+  const { preview } = props.clips;
+  const isOfPart = panel === "camera" || panel === "speed";
+
+  useEffect(() => {
+    preview.isLooping = isOfPart;
+
+    return () => {
+      preview.isLooping = false;
+    };
+  }, [preview, isOfPart]);
 
   return (
-    <button
-      type="button"
-      role="tab"
-      className="film-key"
-      aria-selected={isOn}
-      onMouseDown={keepFocus}
-      onClick={open}
-    >
-      {name}
-    </button>
+    <section key={panel} className="cut-panel" aria-label={name}>
+      <header>
+        <h2>{name}</h2>
+        <FilmKey icon="chosen" title="Done" onPress={closePanel} />
+      </header>
+      <Panel {...props} />
+    </section>
   );
 };
 
 /**
- * Has a clip be edited, over the very picture that it will have: how long it is, from
- * where it is seen, what is written on it, and its shape.
+ * Has a clip be edited as phones edit videos: its picture, under it a timeline that
+ * moves under the playhead, and the tools for what is selected.
  */
-export const ClipEditor: FC<EditProps> = ({ film, clips, edit }) => {
-  const [panel, setPanel] = useState<PanelName>("Length");
-  const motion = useClipStyle((state) => state.motion);
+export const ClipEditor: FC<EditProps> = (props) => {
+  const { film, clips } = props;
+  const panel = useEditor((state) => state.panel);
   const editor = useRef<HTMLElement>(null);
   const close = useCallback(() => clips.close(), [clips]);
-  const make = useCallback(() => void filmClip(clips), [clips]);
-  const { Panel } = PANELS.find(({ name }) => name === panel)!;
+  const make = useCallback(() => void clips.film(), [clips]);
 
   useEditorKeys(film, clips);
-  useEffect(() => editor.current?.focus({ preventScroll: true }), []);
+  useEffect(() => {
+    editor.current?.focus({ preventScroll: true });
+
+    return resetEditor;
+  }, []);
 
   return (
     <main ref={editor} className="cut" aria-label="Edit the clip" tabIndex={-1}>
-      <ClipPicture film={film} clips={clips} edit={edit} />
+      <ClipPicture {...props} />
       <header className="cut-top">
         <div className="film-glass">
           <FilmKey icon="close" title="Close the clip" onPress={close} />
         </div>
-        <output aria-label="Length of the video">
-          {lengthOf(edit, motion).toFixed(1)} s
-        </output>
         <button type="button" className="film-key cut-make" onClick={make}>
-          Make video
+          Export
         </button>
       </header>
       <section className="cut-dock" aria-label="Controls">
-        <ClipStrip film={film} clips={clips} edit={edit} />
-        <div className="cut-panel" role="tabpanel" aria-label={panel}>
-          <Panel film={film} clips={clips} edit={edit} />
-        </div>
-        <div className="cut-tabs film-glass" role="tablist">
-          {PANELS.map(({ name }) => (
-            <Tab
-              key={name}
-              name={name}
-              isOn={name === panel}
-              onOpen={setPanel}
-            />
-          ))}
+        <ClipTransport {...props} />
+        <div className="cut-desk">
+          <ClipTimeline {...props} />
+          <ClipTools {...props} />
+          {panel && <OpenPanel {...props} panel={panel} />}
         </div>
       </section>
     </main>

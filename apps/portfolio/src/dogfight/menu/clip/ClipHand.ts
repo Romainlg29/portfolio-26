@@ -1,8 +1,8 @@
 import type { ClipStudio } from "../../clips/ClipStudio";
 import type { FlightReplay } from "../../replay/FlightReplay";
-import { changeView } from "./editing";
+import { changePart } from "./editing";
 
-/** Has a hand that turns the picture be the camera of that part of the clip. */
+/** Has a hand that turns the picture be the camera of the part that is seen. */
 export class ClipHand {
   protected readonly _film: FlightReplay;
   protected readonly _clips: ClipStudio;
@@ -25,8 +25,8 @@ export class ClipHand {
   }
 
   protected _keep(): void {
-    const { _film: film, _clips: clips } = this;
+    const { wanted: pose } = this._film.orbit;
 
-    changeView({ film, clips }, { shot: "orbit", pose: film.orbit.wanted });
+    changePart(this._clips, { shot: "orbit", pose }, "camera");
   }
 }

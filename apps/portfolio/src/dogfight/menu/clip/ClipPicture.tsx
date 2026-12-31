@@ -1,85 +1,118 @@
-import { type FC, useEffect, useMemo, useRef } from "react";
+import { type FC, type RefObject, useEffect, useMemo, useRef } from "react";
 import { useInstance } from "@aeronautic/core/react";
-import { type ClipEdit, elapsedAt } from "../../clips/clipEdit";
-import {
-  clipSizeFor,
-  fitFrame,
-  shapeFor,
-  windowSize,
-} from "../../clips/clipPicture";
-import { captionAt, captionsOf } from "../../clips/clipWords";
-import { paintWords } from "../../clips/paintWords";
-import type { ClipStyle } from "../../clips/useClipStyle";
-import { useClipStyle } from "../../clips/useClipStyle";
-import type { Overlay } from "../../replay/FlightReplay";
-import { type OpenFlight, useFlightReplay } from "../../replay/useFlightReplay";
+import { type ClipShape, clipSizeFor, fitFrame } from "../../clips/clipPicture";
+import type { ClipPreview } from "../../clips/ClipPreview";
+import { type ShownText, textsAt } from "../../clips/clipTexts";
+import { type Box, paintWords } from "../../clips/paintWords";
+import { useClip } from "../../clips/useClip";
+import type { FlightReplay, Overlay } from "../../replay/FlightReplay";
+import { useFlightReplay } from "../../replay/useFlightReplay";
 import { CameraDrag } from "../film/CameraDrag";
 import { useOverlay } from "../film/useOverlay";
 import { ClipHand } from "./ClipHand";
-import { type EditProps, togglePlay } from "./editing";
+import type { EditProps } from "./editing";
+import { TextHand } from "./TextHand";
+import { openPanel, select, useEditor } from "./useEditor";
 
-const NOBODY: Pick<OpenFlight, "moments" | "jets"> = { moments: [], jets: [] };
+/** By then all has come in, and nothing goes yet. */
+const WHOLE = 60;
+
+/** Round what is selected, with a corner to size it by. */
+const frameBox = (
+  context: CanvasRenderingContext2D,
+  { x, y, width, height }: Box,
+): void => {
+  const line = devicePixelRatio;
+
+  context.save();
+  context.strokeStyle = "#fff";
+  context.lineWidth = 1.5 * line;
+  context.shadowColor = "rgb(0 0 0 / 0.6)";
+  context.shadowBlur = 3 * line;
+  context.strokeRect(x - width / 2, y - height / 2, width, height);
+  context.fillStyle = "#fff";
+  context.beginPath();
+  context.arc(x + width / 2, y + height / 2, 6 * line, 0, 2 * Math.PI);
+  context.fill();
+  context.restore();
+};
+
+/** What is written in while it waits is seen whole, however it comes in. */
+const shownWhole = (shown: readonly ShownText[]): readonly ShownText[] => {
+  const { selected } = useEditor.getState();
+
+  if (selected?.type !== "text" || useFlightReplay.getState().isPlaying) {
+    return shown;
+  }
+
+  return shown.map((one) =>
+    one.text.id === selected.id ? { ...one, since: WHOLE, left: WHOLE } : one,
+  );
+};
 
 /** Writes on a canvas over the picture just what will be on the video. */
 const wordsOn = (
   canvas: HTMLCanvasElement,
-  edit: ClipEdit,
-  style: ClipStyle,
+  hand: TextHand,
+  preview: ClipPreview,
 ): Overlay => {
   const context = canvas.getContext("2d")!;
-  const flight = useFlightReplay.getState().flight ?? NOBODY;
-  const captions = captionsOf(edit, style, flight);
-  let painted = "";
 
   return {
-    show: (_camera, { seconds }) => {
-      const caption = captionAt(
-        captions,
-        elapsedAt(edit, style.motion, seconds),
-      );
+    show: () => {
+      const { edit } = useClip.getState();
       const { width, height } = canvas;
-      const wanted = `${width} ${height} ${caption?.words} ${caption?.share}`;
 
-      if (wanted === painted) return;
+      if (!edit) return;
 
-      painted = wanted;
+      const { hasAddress } = edit.format;
+      const box = hand.selectedBox();
+
       context.clearRect(0, 0, width, height);
-      paintWords(context, canvas, caption, style);
+      paintWords(
+        context,
+        canvas,
+        shownWhole(textsAt(edit, preview.elapsed)),
+        hasAddress,
+      );
+      if (box) frameBox(context, box);
+      if (hand.isCentered) {
+        context.fillStyle = "#ffd60a";
+        context.fillRect(width / 2 - 1, 0, 2, height);
+      }
     },
   };
 };
 
-/** The room that the controls leave, with the clip's picture in its middle. */
-export const ClipPicture: FC<EditProps> = ({ film, clips, edit }) => {
-  const room = useRef<HTMLDivElement>(null);
-  const frame = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const style = useClipStyle();
-  const { shape } = style;
-  const drag = useInstance(
-    () => new CameraDrag(new ClipHand(film, clips), () => togglePlay(film)),
-    [film, clips],
-  );
-  const overlay = useMemo<Overlay>(() => {
-    let words: Overlay | null = null;
+/** A press beside all words lets go of what is selected, or plays and waits. */
+const press = (preview: ClipPreview): void => {
+  const { selected, panel } = useEditor.getState();
 
-    return {
-      show: (camera, shown) => {
-        if (canvas.current) words ??= wordsOn(canvas.current, edit, style);
-        words?.show(camera, shown);
-      },
-    };
-  }, [edit, style]);
+  if (selected?.type === "text") {
+    select(null);
+    if (panel === "words") openPanel(null);
+  } else preview.togglePlay();
+};
 
-  useOverlay(film, overlay);
-  useEffect(() => drag.connect(room.current!), [drag]);
+type Pieces = {
+  room: RefObject<HTMLDivElement | null>;
+  frame: RefObject<HTMLDivElement | null>;
+  canvas: RefObject<HTMLCanvasElement | null>;
+};
+
+/** Has the video's frame be as large as the room for it is. */
+const useFrame = (
+  { room, frame, canvas }: Pieces,
+  film: FlightReplay,
+  shape: ClipShape,
+): void => {
   useEffect(() => {
     const fit = (): void => {
       if (!room.current || !frame.current || !canvas.current) return;
 
       const fitted = fitFrame(
         room.current.getBoundingClientRect(),
-        clipSizeFor(shape ?? shapeFor(windowSize()), false),
+        clipSizeFor({ shape, isFine: false }),
       );
       const { left, top, width, height } = fitted;
 
@@ -103,12 +136,50 @@ export const ClipPicture: FC<EditProps> = ({ film, clips, edit }) => {
       observer.disconnect();
       removeEventListener("resize", fit);
     };
-  }, [film, shape]);
+  }, [room, frame, canvas, film, shape]);
+};
+
+/** The room that the controls leave, with the clip's picture in its middle. */
+export const ClipPicture: FC<EditProps> = ({ film, clips, edit }) => {
+  const room = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const screen = useRef<HTMLCanvasElement>(null);
+  const { shape } = edit.format;
+  const drag = useInstance(
+    () => new CameraDrag(new ClipHand(film, clips), () => press(clips.preview)),
+    [film, clips],
+  );
+  const words = useRef<Overlay>(null);
+  const overlay = useMemo<Overlay>(
+    () => ({ show: (camera, shown) => words.current?.show(camera, shown) }),
+    [],
+  );
+
+  useOverlay(film, overlay);
+  useEffect(() => {
+    const hand = new TextHand(clips, canvas.current!);
+    const letGo = hand.connect(room.current!);
+    const stop = drag.connect(room.current!);
+    const { preview } = clips;
+
+    words.current = wordsOn(canvas.current!, hand, preview);
+    preview.screen = screen.current;
+
+    return () => {
+      letGo();
+      stop();
+      words.current = null;
+      preview.screen = null;
+    };
+  }, [clips, drag]);
+  useFrame({ room, frame, canvas }, film, shape);
 
   return (
     <>
       <div ref={room} className="cut-room" aria-hidden />
       <div ref={frame} className="cut-frame" aria-hidden>
+        <canvas ref={screen} hidden />
         <canvas ref={canvas} />
       </div>
     </>

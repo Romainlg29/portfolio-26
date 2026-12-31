@@ -20,7 +20,13 @@ export const windowSize = (): Size => ({
 export const shapeFor = ({ width, height }: Size): ClipShape =>
   height > width ? "tall" : "wide";
 
-export const clipSizeFor = (shape: ClipShape, isFine: boolean): Size => {
+export const clipSizeFor = ({
+  shape,
+  isFine,
+}: {
+  shape: ClipShape;
+  isFine: boolean;
+}): Size => {
   const short = isFine ? SHORT_SIDE.fine : SHORT_SIDE.usual;
   const long = (short * 16) / 9;
 
