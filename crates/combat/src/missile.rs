@@ -6,7 +6,7 @@ use crate::ground::Ground;
 use crate::jet::Jet;
 use crate::loadout::{MissileKind, Station};
 use crate::random::Random;
-use crate::sensors::{heat, is_in_notch, is_within};
+use crate::sensors::{Sight, heat, is_in_notch, is_within};
 use crate::sky::Sky;
 use glam::Vec3;
 use libm::{cosf, sinf};
@@ -25,6 +25,12 @@ const SWINGS_RADIANS_PER_SECOND: f32 = 5.0;
 const RIGHT_BEHIND_RADIANS: f32 = 0.3;
 /// Launched at what is farther off its way than this, it first turns there as hard as it can.
 const TURNED_IN_RADIANS: f32 = 0.7;
+/// The same for a long range missile is only for what is launched at farther off the nose
+/// than this: nearer, it leads its target from the start.
+const TURNS_IN_BEYOND_RADIANS: f32 = 1.05;
+/// Told only which way its target lies, it flies this far past itself along that line, about
+/// as far as its own seeker sees.
+const AHEAD_ON_BEARING_METERS: f32 = 10_000.0;
 /// It is pushed down off its jet, and its motor waits until it is well below.
 const EJECTED_METERS_PER_SECOND: f32 = 8.0;
 /// How hard it turns with the line to its target.
@@ -92,8 +98,8 @@ pub const LONG_RANGE: Traits = Traits {
     least_meters: 600.0,
     // About as far as it reaches a jet that flies at it, at 9,000 m
     most_meters: 70_000.0,
-    // 120 degrees in all. The radar covers a little more, for the lock to outlast a turn
-    cone_radians: 1.05,
+    // All round: its jet's datalink tells it where to turn, until its seeker has the target
+    cone_radians: PI,
     lock_seconds: 1.6,
     damage: 260.0,
     fuse_meters: 10.0,
@@ -210,6 +216,16 @@ impl Decoy {
     }
 }
 
+/// What a long range missile has been told of where its target is, over the datalink. It
+/// flies by that until its own seeker has it.
+#[derive(Clone, Copy, Debug)]
+enum Told {
+    /// Where it was and how it flew, flown on since: inertial guidance
+    Place { position: Vec3, velocity: Vec3 },
+    /// Only which way it lies, from where it was seen
+    Bearing { from: Vec3, way: Vec3 },
+}
+
 pub struct Missile {
     pub id: u32,
     pub kind: MissileKind,
@@ -225,6 +241,7 @@ pub struct Missile {
     has_turned_in: bool,
     /// Where its nose points as it comes round to its target. Else that is its way
     pushes_to: Option<Vec3>,
+    told: Option<Told>,
     pub traits: Traits,
     age_seconds: f32,
     /// What its fins do just now, in metres a second squared
@@ -261,12 +278,66 @@ impl Missile {
             velocity: jet.velocity + down * EJECTED_METERS_PER_SECOND,
             is_drawn_off: false,
             is_guided: true,
-            has_turned_in: false,
+            // A long range one only turns round when it is launched at what is far off
+            has_turned_in: kind == MissileKind::LongRange,
             pushes_to: None,
+            told: None,
             traits: *traits,
             age_seconds: 0.0,
             turning: Vec3::ZERO,
             wind: Vec3::ZERO,
+        }
+    }
+
+    /// Has it turn round first, if it is a long range one that is launched at what is far
+    /// beside or behind its jet.
+    pub fn launched_at(&mut self, from: &Jet, target: Vec3) {
+        if !is_within(from.position, from.nose(), target, TURNS_IN_BEYOND_RADIANS) {
+            self.has_turned_in = false;
+        }
+    }
+
+    /// Takes in what its jet has of the target just now, by any sensor. A short range
+    /// missile has no use for it.
+    pub fn link(&mut self, guide: &Jet, sight: Sight, target: &Jet) {
+        if self.kind != MissileKind::LongRange || !sight.is_any() || !guide.systems.has_main_power() {
+            return;
+        }
+
+        let from = guide.position;
+        let way = (target.position - from).normalize_or(guide.nose());
+
+        self.told = Some(match self.told {
+            _ if sight.has_range => Told::Place { position: target.position, velocity: target.velocity },
+            // What it has of the range and the speed still holds, only the way is new
+            Some(Told::Place { position, velocity }) => {
+                Told::Place { position: from + way * position.distance(from), velocity }
+            }
+            _ => Told::Bearing { from, way },
+        });
+    }
+
+    /// Where its guidance takes its target to be, and how it flies there, if anything tells.
+    fn aim(&self, target: &Jet, is_target_seen: bool, ground: &Ground, sky: Sky) -> Option<(Vec3, Vec3)> {
+        let along = self.velocity.normalize_or(Vec3::NEG_Z);
+        // Its own seeker only finds what it looks at
+        let is_facing = is_within(self.position, along, target.position, self.traits.seeker_radians);
+        let is_found = ground.is_clear(self.position, target.position)
+            && (is_target_seen || is_facing)
+            && self.has_found(target, is_target_seen, ground, sky);
+
+        match self.told {
+            _ if is_found => Some((target.position, target.velocity)),
+            // Near enough to look for itself, it goes by what it finds and no longer by hearsay
+            Some(told) if !(is_facing && self.is_seeking(target)) => Some(match told {
+                Told::Place { position, velocity } => (position, velocity),
+                Told::Bearing { from, way } => {
+                    let along = self.position.distance(from) + AHEAD_ON_BEARING_METERS;
+
+                    (from + way * along, Vec3::ZERO)
+                }
+            }),
+            _ => None,
         }
     }
 
@@ -286,7 +357,7 @@ impl Missile {
 
     /// Whether it was launched at what is far beside or behind it, and has yet to turn there.
     fn is_turning_in(&self) -> bool {
-        self.kind == MissileKind::ShortRange && !self.has_turned_in
+        !self.has_turned_in
     }
 
     /// Whether its seeker has the heat of its target, if it is turned to it.
@@ -332,24 +403,29 @@ impl Missile {
         seconds: f32,
     ) -> Fate {
         let traits = self.traits;
-        let to_target = target.position - self.position;
         let along = self.velocity.normalize_or(Vec3::NEG_Z);
         let is_armed = self.is_armed();
-        let is_facing = is_within(self.position, along, target.position, traits.seeker_radians);
-        self.has_turned_in |= is_within(self.position, along, target.position, TURNED_IN_RADIANS);
+        let aim = self.aim(target, is_target_seen, ground, sky);
+        let is_facing =
+            aim.is_some_and(|(place, _)| is_within(self.position, along, place, traits.seeker_radians));
+        self.has_turned_in |=
+            aim.is_some_and(|(place, _)| is_within(self.position, along, place, TURNED_IN_RADIANS));
         self.pushes_to = None;
-        self.is_guided = !self.is_drawn_off
-            // Until its seeker faces the target, only its jet can tell it where to turn
-            && (self.is_turning_in() && is_target_seen
-                || is_facing
-                    && ground.is_clear(self.position, target.position)
-                    && self.has_found(target, is_target_seen, ground, sky));
+        // Until its seeker faces the target, only its jet can tell it where to turn
+        let is_led = self.is_turning_in() && (is_target_seen || self.told.is_some());
+        let aim = aim.filter(|_| !self.is_drawn_off && (is_led || is_facing));
+        self.is_guided = aim.is_some();
 
-        let wanted = if self.is_guided && is_armed {
-            self.steer(to_target, target.velocity - self.velocity)
-        } else {
-            Vec3::ZERO
+        let wanted = match aim {
+            Some((place, velocity)) if is_armed => {
+                self.steer(place - self.position, velocity - self.velocity)
+            }
+            _ => Vec3::ZERO,
         };
+
+        if let Some(Told::Place { position, velocity }) = &mut self.told {
+            *position += *velocity * seconds;
+        }
 
         let before = self.position;
         let speed = self.fly(wanted, seconds);
@@ -849,6 +925,44 @@ mod tests {
 
         let (led, blind) = (way_after(true), way_after(false));
         assert!(led > 0.5 && blind < -0.9, "{led} {blind}");
+    }
+
+    /// A long range missile that was told where its target is, and then nothing more, flies
+    /// to where that would be by now and looks there itself.
+    #[test]
+    fn flies_by_inertia_to_where_it_was_told_until_it_finds_the_target() {
+        let jet = Jet::new(Vec3::new(-20_000.0, 9_000.0, 0.0), Quat::IDENTITY, 280.0);
+        let aside = Quat::from_rotation_y(-0.4) * Vec3::NEG_Z;
+        let across = Quat::from_rotation_y(FRAC_PI_2);
+        let target = Jet::new(jet.position + aside * 30_000.0, across, 250.0);
+        let sight = Sight { radar: true, has_range: true, ..Sight::default() };
+        let hits = |is_told: bool, turns_at: u32| {
+            let mut missile =
+                Missile::launch(1, MissileKind::LongRange, Side::One, &jet, Hardpoint::Bay2, &LONG_RANGE);
+            let mut target = target;
+
+            if is_told {
+                missile.link(&jet, sight, &target);
+            }
+            for step in 0..60 * 80 {
+                if step == turns_at {
+                    target.velocity = Quat::from_rotation_y(PI) * target.velocity;
+                }
+                target.position += target.velocity * STEP;
+
+                match missile.step(&target, false, Ground::get(), Sky::Day, STEP) {
+                    Fate::Flies => {}
+                    Fate::Hits(_) => return true,
+                    Fate::Ends => return false,
+                }
+            }
+
+            false
+        };
+
+        assert!(hits(true, u32::MAX), "it gets there on what it was told");
+        assert!(!hits(false, u32::MAX), "told nothing, it flies straight on");
+        assert!(!hits(true, 1), "who turns away once it is no longer told is not there");
     }
 
     /// Farther off than its own seeker sees, it needs its jet to.

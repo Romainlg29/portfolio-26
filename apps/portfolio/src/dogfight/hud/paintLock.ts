@@ -2,13 +2,16 @@ import { MathUtils } from "three";
 import type { LaunchRefusal, View } from "../net/messages";
 import type { Scope } from "./Scope";
 
-type You = Pick<View["you"], "launchRefusal" | "helmetRadians" | "lockOn">;
+type You = Pick<
+  View["you"],
+  "launchRefusal" | "helmetRadians" | "lockOn" | "weapon"
+>;
 
 /** What is written for each reason. A held fire is a warning of its own. */
 const REFUSALS: Readonly<Record<LaunchRefusal, string | null>> = {
   noMissile: "NO MSL",
   fireHeld: null,
-  noRadar: "NO RADAR",
+  noRadar: "NO TRACK",
   noHeat: "NO HEAT",
   tooClose: "TOO CLOSE",
   tooFar: "TOO FAR",
@@ -22,7 +25,7 @@ const REFUSALS: Readonly<Record<LaunchRefusal, string | null>> = {
  * lock says nothing, and the display's own reckoning stands.
  */
 export const refusalWords = (
-  { launchRefusal, helmetRadians }: You,
+  { launchRefusal, helmetRadians }: Omit<You, "weapon">,
   reckoned: string | null,
 ): string | null => {
   if (helmetRadians <= 0) return reckoned;
@@ -31,12 +34,17 @@ export const refusalWords = (
 };
 
 /** What is locked by, for as long as the lock is worth telling. */
-export const lockWords = ({ lockOn }: Pick<You, "lockOn">): string | null => {
+export const lockWords = ({
+  lockOn,
+  weapon,
+}: Pick<You, "lockOn" | "weapon">): string | null => {
   // A view that never said has none, like one that says null
   if (!lockOn) return null;
   if (lockOn.by !== "helmet" && lockOn.progress < 1) return null;
 
-  const sensor = lockOn.sensor === "radar" ? "RDR" : "IR";
+  // Without its radar, a long range missile starts on datalink and inertia
+  const unseen = weapon === "aam_long_range" ? "IOG" : "IR";
+  const sensor = lockOn.sensor === "radar" ? "RDR" : unseen;
 
   // Taken by the helmet, a lock still has to build before anything can go
   return lockOn.progress < 1 ? `${sensor} LOCKING` : `${sensor} LOCK`;

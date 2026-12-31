@@ -97,9 +97,18 @@ impl Sight {
         }
     }
 
-    /// Whether the sensor that a missile is aimed with has the other jet.
+    /// Whether a missile can be launched at what it has: a heat one by heat alone, and one
+    /// that a radar guides by anything, as it is told the way over the datalink.
     pub fn is_seen_for(self, kind: MissileKind) -> bool {
-        self.has(LockSensor::of(kind))
+        match kind {
+            MissileKind::LongRange => self.is_any(),
+            MissileKind::ShortRange => self.has(LockSensor::Infrared),
+        }
+    }
+
+    /// Whether the helmet takes a lock on it with this missile chosen.
+    pub fn may_lock_for(self, kind: MissileKind) -> bool {
+        self.may_lock() || self.is_seen_for(kind)
     }
 }
 

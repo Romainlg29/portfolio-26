@@ -629,7 +629,7 @@ impl Bot {
 
         if is_chosen
             && !view.is_fire_held
-            && view.you.lock >= 1.0
+            && helmet::as_taught(view).0 >= 1.0
             && helmet::is_aimed(view, foe)
             && self.seconds_to_launch <= 0.0
             && meters < fight.arms().traits(wanted).most_meters * habits.launches_within_share

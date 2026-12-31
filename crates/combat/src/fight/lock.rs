@@ -5,6 +5,7 @@
 //! long as radar, infrared or DAS has it. Whether a missile gets there is asked at the launch.
 use crate::fight::{Combatant, Fight, LOCK_LOSS, STEP_SECONDS, Side};
 use crate::jet::{Controls, Jet};
+use crate::loadout::MissileKind;
 use crate::missile::Traits;
 use crate::recording::Input;
 use crate::sensors::{LockSensor, is_within, tuning};
@@ -52,7 +53,10 @@ impl Combatant {
         if !self.loadout.has(self.weapon) {
             return Some(LaunchRefusal::NoMissile);
         }
-        if !self.sight.is_seen_for(self.weapon) {
+        // On its battery alone a jet has no datalink to tell a radar missile anything
+        let is_untold = self.weapon == MissileKind::LongRange && !self.jet.systems.has_main_power();
+
+        if is_untold || !self.sight.is_seen_for(self.weapon) {
             return Some(match LockSensor::of(self.weapon) {
                 LockSensor::Radar => LaunchRefusal::NoRadar,
                 LockSensor::Infrared => LaunchRefusal::NoHeat,
@@ -74,11 +78,20 @@ impl Combatant {
     }
 
     /// The sensor that the lock goes by from this step on: the chosen missile's, where it
-    /// can. A helmet lock that loses it goes over to the other one, once it has run out.
+    /// can. A helmet lock that loses it goes over to the other one, once it has run out. A
+    /// long range missile takes whatever has the jet, the radar first.
     fn lock_sensor(&self) -> LockSensor {
         let wanted = LockSensor::of(self.weapon);
 
-        if !self.is_helmet_locked || self.sight.has(wanted) {
+        if self.weapon == MissileKind::LongRange {
+            if self.sight.radar {
+                LockSensor::Radar
+            } else if self.sight.is_any() {
+                LockSensor::Infrared
+            } else {
+                self.lock_by
+            }
+        } else if !self.is_helmet_locked || self.sight.has(wanted) {
             wanted
         } else if self.lock > 0.0 || self.sight.has(self.lock_by) {
             self.lock_by
@@ -93,21 +106,30 @@ impl Combatant {
     pub(super) fn follow_lock(&mut self, other: &Jet, traits: &Traits) {
         let sensor = self.lock_sensor();
 
-        // One sensor's lock is of no use to the other
+        // One sensor's lock is of no use to the other. A long range missile is told of its
+        // target over the datalink, whichever sensor has it, and keeps what it has
+        let is_long_range = self.weapon == MissileKind::LongRange;
+
         if sensor != self.lock_by {
             self.lock_by = sensor;
-            self.lock = 0.0;
+
+            if !is_long_range {
+                self.lock = 0.0;
+            }
         }
 
         // The helmet's holds at any range. The nose's takes nothing that is too far to launch at
         let is_near_enough = || self.jet.position.distance(other.position) < traits.most_meters;
-        let is_held = self.sight.has(sensor)
-            && (self.is_helmet_locked || self.loadout.has(self.weapon) && is_near_enough());
+        let is_seen = if is_long_range { self.sight.is_any() } else { self.sight.has(sensor) };
+        let is_held = is_seen && (self.is_helmet_locked || self.loadout.has(self.weapon) && is_near_enough());
         let step = STEP_SECONDS / traits.lock_seconds;
         let change = if is_held { step } else { -step * LOCK_LOSS };
+        let by_radar = if is_held && self.sight.radar { step } else { -step * LOCK_LOSS };
+        // Whatever has taken the lock away since the last step has taken this too
+        self.radar_lock = (self.radar_lock.min(self.lock) + by_radar).clamp(0.0, 1.0);
         self.lock = (self.lock + change).clamp(0.0, 1.0);
 
-        if self.lock == 0.0 && !self.sight.may_lock() {
+        if self.lock == 0.0 && !self.sight.may_lock_for(self.weapon) {
             self.is_helmet_locked = false;
         }
     }
@@ -162,7 +184,7 @@ impl Fight {
 
         combatant.aim_at(taken);
         // What its sensor has already lost is not what the helmet takes now
-        if !combatant.sight.has(combatant.lock_by) {
+        if !combatant.sight.has(combatant.lock_by) && !combatant.sight.is_seen_for(combatant.weapon) {
             combatant.lock = 0.0;
         }
 
@@ -182,7 +204,8 @@ impl Fight {
                 let sight = you.sights[*enemy as usize];
                 let place = self.combatants[*enemy as usize].jet.position;
 
-                sight.may_lock() && is_within(you.jet.position, look, place, tuning::HELMET_REACH_RADIANS)
+                sight.may_lock_for(you.weapon)
+                    && is_within(you.jet.position, look, place, tuning::HELMET_REACH_RADIANS)
             })
             .max_by(|one, two| {
                 let [one, two] = [*one, *two].map(|enemy| way(enemy).normalize_or_zero().dot(look));
@@ -354,7 +377,7 @@ mod tests {
     }
 
     #[test]
-    fn goes_by_heat_while_the_radar_is_silent_and_launches_nothing_long_range() {
+    fn launches_a_long_range_missile_by_heat_while_the_radar_is_silent() {
         let mut fight = chasing(4_000.0, 10.0);
         fight.switch_radar(Side::One);
         hold(&mut fight, 4_000.0, 10.0, 0.1);
@@ -364,16 +387,18 @@ mod tests {
 
         assert_eq!(lock_on(&fight), Some((LockBy::Helmet, LockSensor::Infrared, true)));
         assert_eq!(fight.combatants[0].picture.radar.mode, RadarMode::Off);
-        assert_eq!(fight.launch_refusal(Side::One), Some(LaunchRefusal::NoRadar));
-        assert_eq!(fight.view(Side::One).you.lock, 0.0);
-        fight.launch(Side::One);
-        assert!(fight.missiles.is_empty() && fight.combatants[0].release.is_none());
+        assert_eq!(fight.launch_refusal(Side::One), None);
 
-        // The radar has its own lock to build, and is heard as it does
+        // The radar takes over what is locked already
         fight.switch_radar(Side::One);
-        hold(&mut fight, 4_000.0, 10.0, 0.5);
-        assert_eq!(lock_on(&fight), Some((LockBy::Helmet, LockSensor::Radar, false)));
-        assert_eq!(fight.launch_refusal(Side::One), Some(LaunchRefusal::NoLock));
+        hold(&mut fight, 4_000.0, 10.0, 0.1);
+        assert_eq!(lock_on(&fight), Some((LockBy::Helmet, LockSensor::Radar, true)));
+
+        fight.switch_radar(Side::One);
+        hold(&mut fight, 4_000.0, 10.0, 0.1);
+        fight.launch(Side::One);
+        run(&mut fight, 15.0);
+        assert!(has_hit(&mut fight), "without its jet's radar at all");
     }
 
     #[test]
@@ -397,7 +422,34 @@ mod tests {
 
         let mut fight = chasing(1_000.0, 76.0);
         hold(&mut fight, 1_000.0, 76.0, 2.0);
-        assert_eq!(lock_on(&fight), None, "outside of what the radar covers");
+        let by_heat = Some((LockBy::Boresight, LockSensor::Infrared, true));
+        assert_eq!(lock_on(&fight), by_heat, "outside of what the radar covers, the cameras have it");
+
+        fight.combatants[0].jet.airframe.wear_system(crate::airframe::System::Avionics, 1.0);
+        hold(&mut fight, 60_000.0, 76.0, 2.0);
+        assert_eq!(lock_on(&fight), None, "and past their reach nothing has it");
+    }
+
+    fn has_hit(fight: &mut Fight) -> bool {
+        let events = fight.take_events(Side::One);
+
+        events.iter().any(|event| matches!(event, Event::MissileEnded { has_hit: true, .. }))
+    }
+
+    /// Cued by the cameras, it turns round to what its own jet's radar never had.
+    #[test]
+    fn a_long_range_missile_is_launched_at_what_is_beside_or_behind_and_gets_there() {
+        // Shots straight behind are left out: at 4,000 and 8,000 m they still miss, though
+        // their launch is allowed
+        for (meters, degrees) in [(2_000.0, 90.0), (4_000.0, 120.0), (14_000.0, 150.0)] {
+            let mut fight = chasing(meters, degrees);
+            hold(&mut fight, meters, degrees, 2.0);
+            assert!(!fight.combatants[0].sight.radar);
+            assert_eq!(fight.launch_refusal(Side::One), None, "{meters} m, {degrees} degrees");
+            fight.launch(Side::One);
+            run(&mut fight, 30.0);
+            assert!(has_hit(&mut fight), "{meters} m, {degrees} degrees");
+        }
     }
 
     /// Launched at one that hunts the jet from behind, or flies beside it.
@@ -535,14 +587,41 @@ mod tests {
     }
 
     #[test]
-    fn keeps_a_long_range_launch_within_120_degrees() {
-        let mut fight = chasing(4_000.0, 65.0);
-        let look = towards(&fight);
-        press(&mut fight, look);
-        hold(&mut fight, 4_000.0, 65.0, 2.0);
+    fn launches_no_long_range_missile_without_a_datalink() {
+        let mut fight = chasing(3_000.0, 90.0);
+        hold(&mut fight, 3_000.0, 90.0, 2.0);
+        let switches = crate::systems::Switches(
+            crate::systems::Switches::LEFT_GENERATOR_OFF.0 | crate::systems::Switches::RIGHT_GENERATOR_OFF.0,
+        );
+        fight.control(Side::One, 1, Controls { throttle: 0.8, switches, ..Controls::default() });
+        hold(&mut fight, 3_000.0, 90.0, 0.1);
 
-        assert_eq!(lock_on(&fight), Some((LockBy::Helmet, LockSensor::Radar, true)));
-        assert_eq!(fight.launch_refusal(Side::One), Some(LaunchRefusal::OffAxis));
+        assert_eq!(fight.launch_refusal(Side::One), Some(LaunchRefusal::NoRadar));
+    }
+
+    #[test]
+    fn keeps_count_of_what_the_radar_alone_has_locked() {
+        let mut fight = chasing(4_000.0, 10.0);
+        fight.switch_radar(Side::One);
+        hold(&mut fight, 4_000.0, 10.0, 3.0);
+        assert_eq!(fight.view(Side::One).you.lock, 1.0);
+        assert_eq!(fight.view(Side::One).you.radar_lock, 0.0);
+
+        fight.switch_radar(Side::One);
+        hold(&mut fight, 4_000.0, 10.0, 0.8);
+        let half = fight.view(Side::One).you.radar_lock;
+        assert!((0.3..0.7).contains(&half), "{half}");
+
+        hold(&mut fight, 4_000.0, 10.0, 1.0);
+        assert_eq!(fight.view(Side::One).you.radar_lock, 1.0);
+    }
+
+    #[test]
+    fn launches_a_long_range_missile_at_nothing_close_behind() {
+        let mut fight = chasing(2_500.0, 180.0);
+        hold(&mut fight, 2_500.0, 180.0, 2.0);
+
+        assert_eq!(fight.launch_refusal(Side::One), Some(LaunchRefusal::TooClose));
     }
 
     #[test]

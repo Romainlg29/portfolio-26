@@ -183,6 +183,9 @@ pub struct OwnJet {
     /// a helmet lock it stays 0 while the missile cannot get there
     #[serde(serialize_with = "rounded")]
     pub lock: f32,
+    /// How far the radar alone has built it, for bots. No page is told
+    #[serde(skip)]
+    pub radar_lock: f32,
     /// What is locked or being locked, and by what
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lock_on: Option<LockOn>,
@@ -423,6 +426,7 @@ impl Fight {
 
         OwnJet {
             lock: self.shown_lock(side),
+            radar_lock: you.radar_lock.min(you.lock),
             lock_on: you.lock_on(),
             launch_refusal: self.launch_refusal(side),
             helmet_radians: tuning::HELMET_REACH_RADIANS,
@@ -453,6 +457,7 @@ fn own_jet(you: &Combatant, is_firing: bool) -> OwnJet {
         weapon: you.weapon,
         is_bay_open: you.is_bay_open(),
         lock: 0.0,
+        radar_lock: 0.0,
         lock_on: None,
         launch_refusal: None,
         helmet_radians: 0.0,
