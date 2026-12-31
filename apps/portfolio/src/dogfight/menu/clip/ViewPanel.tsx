@@ -13,7 +13,7 @@ import {
 import type { FlightMoment } from "../../replay/flightMoments";
 import { type OpenFlight, useFlightReplay } from "../../replay/useFlightReplay";
 import { FilmKey } from "../film/FilmKey";
-import { SHOT_WORDS } from "../film/filmWords";
+import { nameMissile, SHOT_WORDS } from "../film/filmWords";
 import { ClipChoice, ClipRow } from "./ClipRow";
 import { changeView, type EditProps } from "./editing";
 
@@ -43,20 +43,18 @@ const missilesIn = (
 };
 
 /** Whose it is, and which of theirs if they have several. */
-const nameMissile = (
+const numberMissile = (
   missiles: readonly FlightMoment[],
   place: number,
-  jets: OpenFlight["jets"],
+  flight: OpenFlight,
 ): string => {
-  const { by } = missiles[place]!;
+  const { by, missile } = missiles[place]!;
+  const name = nameMissile(missile, flight);
   const theirs = missiles.filter((one) => one.by === by);
-  const number =
-    theirs.length > 1 ? ` ${theirs.indexOf(missiles[place]!) + 1}` : "";
-  const callsign = jets.find(({ who }) => who === by)?.callsign ?? "Jet";
 
-  return by === "own"
-    ? `Your missile${number}`
-    : `${callsign}: missile${number}`;
+  return theirs.length > 1
+    ? `${name} ${theirs.indexOf(missiles[place]!) + 1}`
+    : name;
 };
 
 /** Whom the camera is on: a jet, or a missile for as long as it flies. */
@@ -65,8 +63,9 @@ const FollowRow: FC<EditProps & { seconds: number; flight: OpenFlight }> = ({
   clips,
   edit,
   seconds,
-  flight: { jets, moments },
+  flight,
 }) => {
+  const { jets, moments } = flight;
   const { jet, missile, shot } = edit.cuts[placeAt(edit.cuts, seconds)]!;
   const followJet = useCallback(
     (who: Who) => changeView({ film, clips }, { jet: who, missile: null }),
@@ -102,7 +101,7 @@ const FollowRow: FC<EditProps & { seconds: number; flight: OpenFlight }> = ({
             isChosen={missile === id}
             onChoose={followMissile}
           >
-            {nameMissile(missiles, i, jets)}
+            {numberMissile(missiles, i, flight)}
           </ClipChoice>
         ),
       )}
