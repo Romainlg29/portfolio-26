@@ -57,8 +57,6 @@ const RESTS_FRAMES = 15;
  */
 export class ClipPreview {
   readonly thumbs = new ClipThumbs();
-  /** Has only the part that it is in be shown again and again */
-  isLooping = false;
   /** Lies over the picture while others are taken behind it */
   screen: HTMLCanvasElement | null = null;
 
@@ -152,7 +150,6 @@ export class ClipPreview {
     this._backTo = null;
     this._untilShown = 0;
     this._rests = 0;
-    this.isLooping = false;
     this.thumbs.clear();
     this._film.onRepeat = null;
   }
@@ -252,7 +249,7 @@ export class ClipPreview {
 
     if (!edit) return;
 
-    const next = this.isLooping ? place : (place + 1) % edit.parts.length;
+    const next = (place + 1) % edit.parts.length;
     const { fromSeconds, untilSeconds } = edit.parts[next]!;
     const isOn =
       next > place &&

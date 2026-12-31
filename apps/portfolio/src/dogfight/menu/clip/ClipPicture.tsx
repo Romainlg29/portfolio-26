@@ -12,7 +12,7 @@ import { useOverlay } from "../film/useOverlay";
 import { ClipHand } from "./ClipHand";
 import type { EditProps } from "./editing";
 import { TextHand } from "./TextHand";
-import { openPanel, select, useEditor } from "./useEditor";
+import { letGoOfText, useEditor } from "./useEditor";
 
 /** By then all has come in, and nothing goes yet. */
 const WHOLE = 60;
@@ -39,14 +39,14 @@ const frameBox = (
 
 /** What is written in while it waits is seen whole, however it comes in. */
 const shownWhole = (shown: readonly ShownText[]): readonly ShownText[] => {
-  const { selected } = useEditor.getState();
+  const { textId } = useEditor.getState();
 
-  if (selected?.type !== "text" || useFlightReplay.getState().isPlaying) {
+  if (textId === null || useFlightReplay.getState().isPlaying) {
     return shown;
   }
 
   return shown.map((one) =>
-    one.text.id === selected.id ? { ...one, since: WHOLE, left: WHOLE } : one,
+    one.text.id === textId ? { ...one, since: WHOLE, left: WHOLE } : one,
   );
 };
 
@@ -86,12 +86,8 @@ const wordsOn = (
 
 /** A press beside all words lets go of what is selected, or plays and waits. */
 const press = (preview: ClipPreview): void => {
-  const { selected, panel } = useEditor.getState();
-
-  if (selected?.type === "text") {
-    select(null);
-    if (panel === "words") openPanel(null);
-  } else preview.togglePlay();
+  if (useEditor.getState().textId === null) preview.togglePlay();
+  else letGoOfText();
 };
 
 type Pieces = {

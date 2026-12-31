@@ -3,14 +3,13 @@ import { killTexts, TITLE_ID, titleText } from "../../clips/clipTexts";
 import { chooseStyle, likedLook } from "../../clips/useClipStyle";
 import { useFlightReplay } from "../../replay/useFlightReplay";
 import { describeOpponent } from "../flightWords";
-import { FilmKey } from "../film/FilmKey";
-import { ClipChoice, ClipRow } from "./ClipChoice";
+import { ClipKey } from "./ClipKey";
 import { type EditProps, writeHere } from "./editing";
 
 type Kind = "hasTitle" | "hasKills";
 
 /** Something new to write, and what is written by itself. */
-export const TextsPanel: FC<EditProps> = ({ clips, edit }) => {
+export const TextsTray: FC<EditProps> = ({ clips, edit }) => {
   const { texts, parts } = edit;
   const hasTitle = texts.some(({ id }) => id === TITLE_ID);
   const hasKills = texts.some(({ kill }) => kill !== null);
@@ -52,21 +51,20 @@ export const TextsPanel: FC<EditProps> = ({ clips, edit }) => {
     [clips, edit, texts, parts, hasTitle, hasKills],
   );
 
+  const toggleTitle = useCallback(() => toggle("hasTitle"), [toggle]);
+  const toggleKills = useCallback(() => toggle("hasKills"), [toggle]);
+
   return (
-    <>
-      <ClipRow name="Write">
-        <FilmKey icon="greater" onPress={write}>
-          New text
-        </FilmKey>
-      </ClipRow>
-      <ClipRow name="Written by itself">
-        <ClipChoice value="hasTitle" isChosen={hasTitle} onChoose={toggle}>
-          Title
-        </ClipChoice>
-        <ClipChoice value="hasKills" isChosen={hasKills} onChoose={toggle}>
-          Who shot whom down
-        </ClipChoice>
-      </ClipRow>
-    </>
+    <div className="cut-line">
+      <ClipKey icon="add" title="Write where the playhead is" onPress={write}>
+        Add Text
+      </ClipKey>
+      <ClipKey title="Whom it is against" isOn={hasTitle} onPress={toggleTitle}>
+        Title
+      </ClipKey>
+      <ClipKey title="Who shot whom down" isOn={hasKills} onPress={toggleKills}>
+        Kills
+      </ClipKey>
+    </div>
   );
 };

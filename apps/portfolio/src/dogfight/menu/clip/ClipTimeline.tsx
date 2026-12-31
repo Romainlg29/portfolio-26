@@ -1,4 +1,5 @@
 import {
+  type CSSProperties,
   type FC,
   type MouseEvent,
   useCallback,
@@ -10,16 +11,21 @@ import type { ClipStudio } from "../../clips/ClipStudio";
 import { elapsedIn, lengthOf, startOf } from "../../clips/clipEdit";
 import type { FlightReplay, Overlay } from "../../replay/FlightReplay";
 import { useOverlay } from "../film/useOverlay";
+import { useFlightReplay } from "../../replay/useFlightReplay";
+import { ClipClock } from "./ClipClock";
+import { ClipKey } from "./ClipKey";
 import type { EditProps } from "./editing";
 import { tilesOf, TimelinePart } from "./TimelinePart";
 import { TimelineScroll } from "./TimelineScroll";
 import { ROW_PIXELS, rowsOf, TimelineText } from "./TimelineText";
-import { select, useEditor } from "./useEditor";
+import { letGoOfText, useEditor } from "./useEditor";
 
 /** Once nothing was changed for so long, the strip gets its pictures. */
 const SETTLES_MILLISECONDS = 350;
 /** Between two numbers of the ruler there are at least so many. */
 const LEAST_APART_PIXELS = 56;
+/** Lines from one number to the next. */
+const TICKS = 5;
 const STEPS = [1, 2, 5, 10, 15, 30];
 
 const At: FC<{ pixels: number; className: string; children?: string }> = ({
@@ -43,9 +49,13 @@ const Ruler: FC<{ seconds: number; pixels: number }> = ({
   const step =
     STEPS.find((one) => one * pixels >= LEAST_APART_PIXELS) ?? STEPS.at(-1)!;
   const count = Math.floor(seconds / step) + 1;
+  const style = useMemo(
+    () => ({ "--tick": `${(step * pixels) / TICKS}px` }) as CSSProperties,
+    [step, pixels],
+  );
 
   return (
-    <div className="line-ruler" aria-hidden>
+    <div className="line-ruler" style={style} aria-hidden>
       {Array.from({ length: count }, (_none, i) => (
         <At key={i} className="line-second" pixels={i * step * pixels}>
           {`${i * step}s`}
@@ -132,6 +142,23 @@ const useScroll = (film: FlightReplay, clips: ClipStudio) => {
   return { box, line, shift };
 };
 
+/** Beside the strip, as on a phone. */
+const PlayKey: FC<Pick<EditProps, "clips">> = ({ clips }) => {
+  const isPlaying = useFlightReplay((state) => state.isPlaying);
+  const toggle = useCallback(() => clips.preview.togglePlay(), [clips]);
+
+  return (
+    <div className="line-play">
+      <ClipKey
+        kind="bare"
+        icon={isPlaying ? "pause" : "play"}
+        title={isPlaying ? "Pause" : "Play"}
+        onPress={toggle}
+      />
+    </div>
+  );
+};
+
 /** The clip from its start to its end, which moves under a playhead that stays. */
 export const ClipTimeline: FC<EditProps> = (props) => {
   const { film, clips, edit } = props;
@@ -140,7 +167,7 @@ export const ClipTimeline: FC<EditProps> = (props) => {
   const letGo = useCallback(({ target, currentTarget }: MouseEvent) => {
     const isBeside = !(target instanceof Element && target.closest("button"));
 
-    if (isBeside && currentTarget.contains(target as Node)) select(null);
+    if (isBeside && currentTarget.contains(target as Node)) letGoOfText();
   }, []);
   const seconds = lengthOf(edit);
   const texts = rowsOf(edit);
@@ -184,6 +211,8 @@ export const ClipTimeline: FC<EditProps> = (props) => {
         </div>
       </div>
       <b className="line-head" aria-hidden />
+      <ClipClock film={film} clips={clips} />
+      <PlayKey clips={clips} />
     </div>
   );
 };

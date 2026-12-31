@@ -11,7 +11,7 @@ import type { ClipStudio } from "../../clips/ClipStudio";
 import type { Span } from "../../replay/slowMotion";
 import { pause, selectText } from "./editing";
 import { TimelineEnd } from "./TimelineEnd";
-import { useEditor } from "./useEditor";
+import { holdText, useEditor } from "./useEditor";
 import { usePull } from "./usePull";
 
 type TextProps = {
@@ -23,7 +23,7 @@ type TextProps = {
   row: number;
 };
 
-export const ROW_PIXELS = 30;
+export const ROW_PIXELS = 26;
 
 /** Has words be moved along the clip, or be there for longer. */
 const useTextPull = (
@@ -41,7 +41,7 @@ const useTextPull = (
       const { edit: first, span: held } = before.current;
 
       pause();
-      useEditor.setState({ selected: { type: "text", id } });
+      holdText(id);
       clips.change(
         moveText(first, id, held.from + moved / ratio),
         `move ${id}`,
@@ -119,9 +119,7 @@ export const TimelineText: FC<TextProps> = ({
 }) => {
   const { id, words } = text;
   const pixels = useEditor((state) => state.pixels);
-  const isSelected = useEditor(
-    ({ selected }) => selected?.type === "text" && selected.id === id,
-  );
+  const isSelected = useEditor(({ textId }) => textId === id);
   const { from, until } = span;
   const style = useMemo(
     () => ({

@@ -322,20 +322,6 @@ describe("a clip that is edited", () => {
     expect(useFlightReplay.getState().isPlaying).toBe(true);
   });
 
-  it("stays in one part while that is worked on", () => {
-    const { film, studio } = createStudio();
-
-    studio.open();
-    cutInTwo(studio);
-    studio.preview.goTo(2);
-    studio.preview.isLooping = true;
-    for (let i = 0; i < 4 / FRAME; i += 1) {
-      film.advance(studio.stepOf(FRAME));
-    }
-
-    expect(useClip.getState().place).toBe(1);
-  });
-
   it("has small pictures only of a world in full light", () => {
     const light = { isOn: false };
     const { film, studio } = createStudio(() => light.isOn);

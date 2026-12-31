@@ -1152,7 +1152,9 @@ README has the protocol.
   A `ClipEdit` is a row of parts, as in any editor of videos: each is a piece of the flight with
   its own camera and speed, so the same second can be in two of them, and words that belong to a
   part and to a second of the flight in it (`clipTexts`). `clipEdit.ts` works out where in the clip
-  each second is. `ClipPreview` plays the parts one after the other; `ClipCamera` takes the view of
+  each second is. The editor is laid out as Apple's Photos is: the picture on plain black, a bar of
+  five modes (`ModeBar`), and over that a tray with the controls of only the one that is on
+  (`useEditor`). `ClipPreview` plays the parts one after the other; `ClipCamera` takes the view of
   the one that is on, and a drag of the picture keeps its `Orbit` in it. The pictures on the
   timeline and of each camera are the replay itself, seen from there for one frame: meanwhile the
   last picture lies over it (`ClipPreview.scan`). `TimelineScroll` has the timeline scroll under a
