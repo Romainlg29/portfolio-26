@@ -89,6 +89,14 @@ const MELEE_SHARPNESS: f32 = 0.5;
 /// drawn more sharply than it was taught, however many there are.
 const GUNS_SHARPNESS: f32 = 2.5;
 
+/// Until the two have met, a pilot of the game flies at the other one and passes it on the
+/// right, by this much. The network is left to fly from there: how it was taught, it would
+/// dive away as soon as a fight began, and the two would never cross.
+const PASS_ASIDE_METERS: f32 = 150.0;
+/// They have met once they are this near, or draw apart again by so much.
+const MERGED_METERS: f32 = 600.0;
+const DRAWN_APART_METERS: f32 = 100.0;
+
 /// What it does by reflex, beside what its network chooses.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Reflexes {
@@ -210,6 +218,8 @@ pub(super) struct Mind {
     memory: Vec<f32>,
     choice: Choice,
     steps_to_choice: u32,
+    /// While it has yet to meet the other one, the nearest that they have been
+    opening: Option<f32>,
     /// The choice is new, so that whom it goes for is still to be done
     is_fresh: bool,
     /// Where the other one last was, and how it moved, if it was ever seen
@@ -226,6 +236,7 @@ impl Mind {
             memory: Vec::new(),
             choice: Choice::default(),
             steps_to_choice: 0,
+            opening: None,
             is_fresh: false,
             seen: None,
             seconds_since_seen: 0.0,
@@ -274,6 +285,30 @@ impl Mind {
                 way.normalize_or(Vec3::NEG_Z)
             }
         }
+    }
+
+    /// The course of one that has yet to meet the other one, and nothing once it has, or
+    /// once a missile comes.
+    fn opening_course(&mut self, view: &View, middle: Vec3) -> Option<Vec3> {
+        let nearest = self.opening?;
+        let meters = match &view.foe {
+            Some(foe) => Some(foe.motion.position.distance(view.you.motion.position)),
+            None => view.target_track().and_then(|track| track.range_meters),
+        };
+        let has_met =
+            meters.is_some_and(|meters| meters < MERGED_METERS || meters > nearest + DRAWN_APART_METERS);
+
+        if has_met || threat(view).is_some() {
+            self.opening = None;
+
+            return None;
+        }
+
+        let way = self.to_foe(view, middle);
+        let Some(meters) = meters else { return Some(way) };
+        self.opening = Some(nearest.min(meters));
+
+        Some((way * meters + way.cross(Vec3::Y).normalize_or_zero() * PASS_ASIDE_METERS).normalize_or(way))
     }
 
     /// Where the gun has to point, while the other one is near enough to tell.
@@ -591,13 +626,16 @@ impl Bot {
         self
     }
 
-    /// Fits how far it is dulled to the battle that it is in, as the model of one with
-    /// guns only is another. To be called after `with_network`.
+    /// Fits it to the battle of the game that it is in: how far it is dulled, as the model
+    /// of one with guns only is another, and within sight that it first meets the other one
+    /// head-on. To be called after `with_network`.
     pub fn in_battle(mut self, battle: Battle) -> Self {
-        if let Some(mind) = &mut self.mind
-            && battle == Battle::Guns
-        {
-            mind.reflexes = Reflexes::of_guns(self.skill);
+        if let Some(mind) = &mut self.mind {
+            if battle == Battle::Guns {
+                mind.reflexes = Reflexes::of_guns(self.skill);
+            }
+
+            mind.opening = (battle != Battle::Bvr).then_some(f32::INFINITY);
         }
 
         self
@@ -864,10 +902,12 @@ impl Bot {
 
         // Kept off the ground and inside of the arena, whatever it chose
         let safe = super::safety(view, fight.battle());
-        self.course = safe.unwrap_or_else(|| self.chosen_course(&mind, view, fight.middle()));
+        let opening = mind.opening_course(view, fight.middle());
+        self.course = safe.or(opening).unwrap_or_else(|| self.chosen_course(&mind, view, fight.middle()));
         self.traits.most_pitch = if safe.is_some() { 1.0 } else { PULLS[pull].min(mind.reflexes.most_pitch) };
         let (throttle, airbrake) = POWERS[power];
-        self.in_move = (airbrake > 0.0 && safe.is_none()).then_some(Move::Brake);
+        let throttle = if opening.is_some() { 1.0 } else { throttle };
+        self.in_move = (airbrake > 0.0 && safe.is_none() && opening.is_none()).then_some(Move::Brake);
         // Where there are only guns, and once its missiles are gone, it shoots with the same
         // hands as the ace: whatever it chose, its nose goes for the mark while there is a
         // shot to be had. Without them two would circle until the time is up.
@@ -875,7 +915,8 @@ impl Bot {
             view.you.stores.values().all(|load| {
                 load.missiles(MissileKind::ShortRange) + load.missiles(MissileKind::LongRange) == 0
             });
-        let aim = ((fight.battle() == Battle::Guns || has_no_missiles) && safe.is_none())
+        let is_free_to_aim = safe.is_none() && opening.is_none();
+        let aim = ((fight.battle() == Battle::Guns || has_no_missiles) && is_free_to_aim)
             .then(|| self.gunner.look(view, self.traits.marksmanship))
             .flatten();
 
@@ -951,6 +992,32 @@ mod tests {
     use crate::bot::network::{Layer, Memory};
     use crate::fight::Entrant;
     use crate::loadout::Loadout;
+
+    #[test]
+    fn meets_the_other_one_before_it_does_as_it_was_taught() {
+        let network = Arc::new(Network::read(include_bytes!("../../models/pilot.bin")).unwrap());
+        let mut fight = Fight::new(Default::default(), 3).scattered();
+        let mut bots = [Side::One, Side::Two].map(|side| {
+            Bot::new(side, Skill::Ace, side as u64).with_network(network.clone()).in_battle(Battle::Dogfight)
+        });
+        let place = |fight: &Fight, side| fight.view(side).you.motion.position;
+        let height = place(&fight, Side::One).y;
+        let mut nearest = f32::MAX;
+
+        for _ in 0..60 * 30 {
+            bots.iter_mut().for_each(|bot| bot.act(&mut fight));
+            fight.step();
+            let apart = place(&fight, Side::One).distance(place(&fight, Side::Two));
+            nearest = nearest.min(apart);
+
+            if nearest < MERGED_METERS {
+                break;
+            }
+        }
+
+        assert!(nearest < MERGED_METERS, "{nearest}");
+        assert!(place(&fight, Side::One).y > height - 300.0, "{}", place(&fight, Side::One).y);
+    }
 
     #[test]
     fn says_as_many_numbers_as_it_counts() {
