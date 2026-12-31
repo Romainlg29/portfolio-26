@@ -1,4 +1,5 @@
 import { type PerspectiveCamera, Vector3 } from "three";
+import type { Frame } from "../clips/clipPicture";
 import type { GroundHeight } from "../combat/wreckOf";
 import type { ShownFight, ShownJet } from "../combat/ShownFight";
 import { type ChasedMissile, MissileCamera } from "../scene/MissileCamera";
@@ -147,6 +148,7 @@ export class ReplayCamera {
    * @param right Pixels to the right of the middle, and further down
    */
   makeRoom(camera: PerspectiveCamera, right: number, down: number): void {
+    camera.aspect = innerWidth / innerHeight;
     camera.fov = degreesOf(innerWidth / innerHeight);
     camera.setViewOffset(
       innerWidth,
@@ -158,9 +160,23 @@ export class ReplayCamera {
     );
   }
 
+  /**
+   * Has a part of the window show what is filmed, as if it were all of it. Round it
+   * the picture goes on.
+   */
+  frame(camera: PerspectiveCamera, { width, height, left, top }: Frame): void {
+    // The camera of a missile has a lens of its own, which is to stay
+    if (camera.aspect !== width / height) {
+      camera.aspect = width / height;
+      camera.fov = degreesOf(camera.aspect);
+    }
+    camera.setViewOffset(width, height, -left, -top, innerWidth, innerHeight);
+  }
+
   /** Gives the camera back as it was. */
   leave(camera: PerspectiveCamera): void {
     camera.zoom = 1;
+    camera.aspect = innerWidth / innerHeight;
     camera.clearViewOffset();
   }
 

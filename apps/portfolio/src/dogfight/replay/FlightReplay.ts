@@ -2,6 +2,7 @@ import type { PerspectiveCamera } from "three";
 import type { Paint } from "@/deck/useLook";
 import { seatOf, SEATS, type Who } from "../combat/seats";
 import type { Rules } from "../flight/Rules";
+import type { Frame } from "../clips/clipPicture";
 import { readHeader } from "../flights/readHeader";
 import { Director } from "./Director";
 import type { Cut } from "./directFlight";
@@ -30,6 +31,8 @@ const TELLS_EVERY_SECONDS = 1 / 8;
 const AFTER_LAUNCH_SECONDS = 0.8;
 /** Lost this short before the end, it burns on after it. */
 const LOST_AT_END_SECONDS = 1;
+/** How much of that is worth a clip. */
+const BURNS_SECONDS = 5;
 
 /** Who can be lost as a flight between two ends. */
 const LOSABLE = ["own", "foe"] as const;
@@ -58,8 +61,10 @@ export type Overlay = {
 export class FlightReplay extends FollowedFlight {
   /** How much of the picture its controls are over, from below */
   coveredPixels = 0;
-  /** How fast a clip has it go by, beside the speed that was chosen */
-  pace = 1;
+  /** How fast a clip has it go by, in place of what is slow by itself */
+  pace: number | null = null;
+  /** Where in the window a clip has its picture, if one is made */
+  frame: Frame | null = null;
   readonly orbit = new Orbit();
   /** What is told of over the picture, for each frame of it */
   readonly overlays = new Set<Overlay>();
@@ -144,7 +149,7 @@ export class FlightReplay extends FollowedFlight {
     this._paints = paintsOf(flown);
     this._castFor(flight.jets, moments);
     this._cast.open(teamsOf(header, side), this._findLosses(moments));
-    this.pace = 1;
+    this.pace = null;
     this._owedSeconds = 0;
     this._director.prepare(flight);
     this.tracks.begin(this._frames, side);
@@ -322,8 +327,9 @@ export class FlightReplay extends FollowedFlight {
 
     this._untilTold -= seconds;
     if (this._untilTold <= 0) this._tellTime();
-    if (this._hasEnded) this._stopWhenDone();
+    // What is marked until the end begins again there
     this._repeat();
+    if (this._hasEnded) this._stopWhenDone();
 
     return passed;
   }
@@ -357,11 +363,13 @@ export class FlightReplay extends FollowedFlight {
     this._owedSeconds = 0;
     if (!isPlaying) return this._hasEnded ? 0 : owed;
 
+    if (this.pace !== null) return seconds * speed * this.pace;
+
     // Whoever chose a speed has it as they chose it
     const isSlowed = speed === 1 && useFilmOptions.getState().isSlowAtLosses;
     const slow = isSlowed ? this._paceAtLoss() : 1;
 
-    return seconds * speed * Math.min(this.pace, slow);
+    return seconds * speed * slow;
   }
 
   /**
@@ -496,6 +504,11 @@ export class FlightReplay extends FollowedFlight {
     if (isBack && useFlightReplay.getState().angle === "cinematic") {
       this._listener.onTurn();
     }
+  }
+
+  /** Until when there is something to see: a jet that is lost at the end burns on. */
+  get lastSeconds(): number {
+    return this._endSeconds + (this._hasFall ? BURNS_SECONDS : 0);
   }
 
   protected get _hasFall(): boolean {

@@ -8,6 +8,9 @@ const MOST_METERS = 20_000;
 /** How soon it is where a hand has put it. */
 const FOLLOWS_SECONDS = 0.07;
 
+/** From what is in the middle: which way round, how high, and how far. */
+export type OrbitPose = { yaw: number; pitch: number; meters: number };
+
 /** Where the visitor's hand holds a camera, round what is in the middle. */
 export class Orbit {
   protected _yaw = 0;
@@ -29,6 +32,25 @@ export class Orbit {
     this._meters = meters;
     this._wantedYaw = this._yaw;
     this._wantedPitch = this._pitch;
+    this._wantedMeters = meters;
+  }
+
+  /** Where a hand wants it. */
+  get wanted(): OrbitPose {
+    return {
+      yaw: this._wantedYaw,
+      pitch: this._wantedPitch,
+      meters: this._wantedMeters,
+    };
+  }
+
+  /** Is there at once. */
+  pose({ yaw, pitch, meters }: OrbitPose): void {
+    this._yaw = yaw;
+    this._pitch = pitch;
+    this._meters = meters;
+    this._wantedYaw = yaw;
+    this._wantedPitch = pitch;
     this._wantedMeters = meters;
   }
 

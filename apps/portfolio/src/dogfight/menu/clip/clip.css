@@ -1,0 +1,319 @@
+/* A clip that is edited: its picture in the room that the controls leave */
+.cut {
+  --edge: 16px;
+  /* As the part that is cut out of a video on a phone */
+  --part: #ffd60a;
+
+  position: fixed;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  grid-template: "top" auto "room" minmax(0, 1fr) "dock" auto / minmax(0, 1fr);
+  outline: 0;
+  color: var(--bright);
+  font-family: var(--glass-words);
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.cut-room {
+  z-index: 1;
+  grid-area: room;
+  margin: 10px var(--edge);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.cut-room:active {
+  cursor: grabbing;
+}
+
+/* All round it is what the video will not have */
+.cut-frame {
+  position: absolute;
+  overflow: visible;
+  border-radius: 4px;
+  box-shadow: 0 0 0 200vmax rgb(12 14 17 / 88%);
+  pointer-events: none;
+}
+
+.cut-frame canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.cut-top,
+.cut-dock {
+  position: relative;
+  z-index: 1;
+}
+
+.cut-top {
+  display: grid;
+  grid-area: top;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: max(12px, env(safe-area-inset-top))
+    max(var(--edge), env(safe-area-inset-right)) 0
+    max(var(--edge), env(safe-area-inset-left));
+}
+
+.cut-top > :first-child {
+  justify-self: start;
+}
+
+.cut-top output {
+  font-weight: 590;
+  font-variant-numeric: tabular-nums;
+}
+
+.film-key.cut-make {
+  justify-self: end;
+  padding: 0 18px;
+  color: #050607;
+  background: var(--part);
+  font-weight: 650;
+}
+
+.cut-dock {
+  grid-area: dock;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0 max(var(--edge), env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom))
+    max(var(--edge), env(safe-area-inset-left));
+}
+
+.cut-strip {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding-right: 8px;
+}
+
+.cut-bar {
+  position: relative;
+  flex: 1;
+  height: 44px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 10%);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.cut-part {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  border: solid rgb(12 14 17);
+  border-width: 0 1px;
+  background: rgb(255 255 255 / 24%);
+}
+
+.cut-part[data-on] {
+  background: rgb(255 255 255 / 42%);
+}
+
+.cut-kill {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--threat);
+  box-shadow: 0 0 0 1.5px rgb(0 0 0 / 55%);
+  translate: -50% -50%;
+}
+
+.cut-kept {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 3px var(--part),
+    inset 0 -3px var(--part);
+}
+
+/* The hand has more to take hold of than the eye sees */
+.cut-end {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  width: 34px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.cut-end::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 14px;
+  background: var(--part);
+}
+
+.cut-end::after {
+  content: "";
+  position: absolute;
+  top: 14px;
+  bottom: 14px;
+  width: 2px;
+  border-radius: 1px;
+  background: rgb(0 0 0 / 65%);
+}
+
+.cut-end[data-end="fromSeconds"] {
+  right: 100%;
+  margin-right: -10px;
+}
+
+.cut-end[data-end="fromSeconds"]::before {
+  right: 10px;
+  border-radius: 8px 0 0 8px;
+}
+
+.cut-end[data-end="fromSeconds"]::after {
+  right: 16px;
+}
+
+.cut-end[data-end="untilSeconds"] {
+  left: 100%;
+  margin-left: -10px;
+}
+
+.cut-end[data-end="untilSeconds"]::before {
+  left: 10px;
+  border-radius: 0 8px 8px 0;
+}
+
+.cut-end[data-end="untilSeconds"]::after {
+  left: 16px;
+}
+
+.cut-head {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 3px;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: 0 0 4px rgb(0 0 0 / 70%);
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+/* As high for each of them, for the picture to stay where it is */
+.cut-panel {
+  height: 132px;
+  margin: 12px 0 8px;
+}
+
+.cut-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  height: 44px;
+}
+
+.cut-row > span {
+  flex: none;
+  width: 84px;
+  color: rgb(255 255 255 / 66%);
+  font-size: 14px;
+}
+
+.cut-row > .film-segments {
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+  /* What is further on fades out, for it to be known to be there */
+  margin-right: calc(-1 * var(--edge));
+  padding-right: var(--edge);
+  mask-image: linear-gradient(to left, transparent, #000 24px);
+}
+
+.cut-row .film-key {
+  flex: 0 0 auto;
+  padding: 0 14px;
+  background: rgb(255 255 255 / 12%);
+}
+
+.cut-row .film-key[aria-pressed="true"] {
+  color: #050607;
+  background: var(--bright);
+}
+
+.cut-row .film-key:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.cut-row input {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--bright);
+  background: rgb(255 255 255 / 12%);
+  font: inherit;
+  /* Smaller, and a phone makes the page larger to write in it */
+  font-size: 16px;
+}
+
+.cut-row input::placeholder {
+  color: rgb(255 255 255 / 45%);
+}
+
+.cut-tabs {
+  display: flex;
+  padding: 3px;
+}
+
+.cut-tabs .film-key {
+  flex: 1;
+  height: 38px;
+  color: rgb(255 255 255 / 72%);
+}
+
+.cut-tabs .film-key[aria-selected="true"] {
+  color: var(--bright);
+  background: rgb(255 255 255 / 20%);
+}
+
+/* A phone on its side: the controls go beside the picture */
+@media (max-height: 480px) and (min-aspect-ratio: 1) {
+  .cut {
+    grid-template:
+      "room top" auto "room dock" minmax(0, 1fr)
+      / minmax(0, 1fr) min(400px, 50%);
+  }
+
+  .cut-room {
+    margin: 12px 8px 12px max(var(--edge), env(safe-area-inset-left));
+  }
+
+  .cut-top,
+  .cut-dock {
+    padding-left: 8px;
+  }
+
+  .cut-dock {
+    align-self: end;
+  }
+
+  .cut-panel {
+    margin: 8px 0 4px;
+  }
+}
