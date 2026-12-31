@@ -18,6 +18,7 @@ import { Particles } from "./Particles";
 import { Shards } from "./Shards";
 import { Strikes } from "./Strikes";
 import { TyreSmoke } from "./TyreSmoke";
+import { canHaveTips } from "./WingVapour";
 import { canHaveExtra, hasExtra } from "./useExtras";
 import { WreckFire } from "./WreckFire";
 
@@ -79,6 +80,8 @@ class Fires {
       smokeEveryMeters: amountsOf(tier).smokeEveryMeters,
       hasWingVapour: () =>
         canHaveExtra("wingVapour", amountsOf(tier)) && hasExtra("wingVapour"),
+      hasTipVapour: () =>
+        canHaveTips(amountsOf(tier)) && hasExtra("wingVapour"),
     });
     this._wreckFire = new WreckFire(
       particles,

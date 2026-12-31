@@ -131,8 +131,8 @@ const HEADSET: Amounts = {
   buildingMeters: 5000,
   shadeStride: 1,
   smokeEveryMeters: 11,
-  // aeronautic's vapour and the canopy's glass read how far off the picture is, and
-  // in VR there is no telling: they would be over the cockpit
+  // No vapour over the wings, only the trails of their tips (`TipTrails`), and no
+  // canopy glass: that reads how far off the picture is, which in VR there is no telling
   firstExtras: 2,
   mostExtras: 2,
   missileSmoke: { missiles: 4, puffs: 2048, seconds: 8 },

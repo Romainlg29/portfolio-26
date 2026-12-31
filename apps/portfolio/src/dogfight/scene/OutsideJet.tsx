@@ -12,6 +12,7 @@ import {
 import { useFrame } from "@react-three/fiber";
 import {
   type FC,
+  type RefObject,
   use,
   useCallback,
   useLayoutEffect,
@@ -27,13 +28,7 @@ import { BAY_CLIP, type JetModel } from "@/jet/jetModels";
 import { SHUT, showParts } from "@/jet/visibleParts";
 import { useQuality } from "@/quality";
 import { useInstance } from "@aeronautic/core/react";
-import {
-  type Airframe as Parts,
-  ENGINES,
-  isLost,
-  wholenessOf,
-} from "../combat/parts";
-import type { ShownJet } from "../combat/ShownFight";
+import { type Airframe as Parts, ENGINES, isLost } from "../combat/parts";
 import type { InFull, Theatre } from "../replay/Theatre";
 import { OUTSIDE_JET } from "./compileHelmet";
 import { createFlight, writeFlight } from "./airspeed";
@@ -49,6 +44,8 @@ import { loadStoreShapes } from "./storeShapes";
 import { ShownGear } from "./ShownGear";
 import { ShownWings } from "./ShownWings";
 import { testDepth } from "./testDepth";
+import { writeThrottles } from "./throttles";
+import { TipTrails } from "./TipTrails";
 import { useHeat } from "./useHeat";
 import { hasExtra } from "./useExtras";
 import { WingVapour } from "./WingVapour";
@@ -96,28 +93,6 @@ const Outside: FC<{ theatre: Theatre; who: InFull }> = ({ theatre, who }) => {
   }, AT_ONCE);
 
   return null;
-};
-
-/** Under this an engine lights no reheat, as in `crates/combat/src/airframe.rs`. */
-const REHEAT_WHOLENESS = 0.5;
-
-/** What one engine makes of the lever. */
-const throttleOf = (throttle: number, wholeness: number): number => {
-  if (wholeness <= 0) return 0;
-
-  return wholeness > REHEAT_WHOLENESS ? throttle : Math.min(throttle, 1);
-};
-
-/** @hot */
-const writeThrottles = (
-  throttles: number[],
-  { throttle, engines, airframe }: ShownJet,
-): void => {
-  for (let index = 0; index < ENGINES.length; index += 1) {
-    throttles[index] =
-      engines[index]! *
-      throttleOf(throttle, wholenessOf(airframe, ENGINES[index]!));
-  }
 };
 
 type Throttles = { throttles: readonly number[] };
@@ -178,6 +153,23 @@ type OutsideJetProps = { theatre: Theatre; who: InFull };
 const createCopy = (model: JetModel): Object3D => clone(model.scene);
 
 /**
+ * Gives the jet's heat to what sees by it, and returns what reads how it has
+ * suffered.
+ */
+const useSuffered = (
+  theatre: Theatre,
+  who: InFull,
+  group: RefObject<Group | null>,
+) => {
+  useHeat(
+    group,
+    useCallback(() => theatre.jetOf(who).throttle, [theatre, who]),
+  );
+
+  return useCallback(() => theatre.jetOf(who), [theatre, who]);
+};
+
+/**
  * A jet as others see it: the nearest of those that the visitor fights, and in
  * a replay their own. The rest are `FarJets`.
  */
@@ -216,11 +208,7 @@ export const OutsideJet: FC<OutsideJetProps> = ({ theatre, who }) => {
   }, AT_ONCE);
 
   useNearness(group, flames, vapour);
-  useHeat(
-    group,
-    useCallback(() => theatre.jetOf(who).throttle, [theatre, who]),
-  );
-  const readSuffered = useCallback(() => theatre.jetOf(who), [theatre, who]);
+  const readSuffered = useSuffered(theatre, who, group);
 
   return (
     <>
@@ -235,6 +223,12 @@ export const OutsideJet: FC<OutsideJetProps> = ({ theatre, who }) => {
         <ShownGear theatre={theatre} who={who} jet={object} />
         <primitive object={stores} />
         <WingVapour ref={vapour} object={object} flight={flight} />
+        <TipTrails
+          theatre={theatre}
+          who={who}
+          flight={flight}
+          object={object}
+        />
         <HighTrails
           theatre={theatre}
           who={who}

@@ -39,6 +39,7 @@ const fly = (hurt: Hurt, frames = 60, inFull: Who = "jet3"): Puff[] => {
   const effects = new Effects(particles, noBlasts, noStrikes, {
     smokeEveryMeters: SMOKE_EVERY_METERS,
     hasWingVapour: () => true,
+    hasTipVapour: () => false,
   });
   const foe = createJet(hurt);
   const shown = { own: new ShownJet(), foe, missiles: new Map() };
@@ -162,7 +163,11 @@ const strike = (hit: Partial<Extract<FightEvent, { type: "hit" }>>) => {
     particles,
     noBlasts,
     { ...noStrikes, strike: strikeJet },
-    { smokeEveryMeters: SMOKE_EVERY_METERS, hasWingVapour: () => true },
+    {
+      smokeEveryMeters: SMOKE_EVERY_METERS,
+      hasWingVapour: () => true,
+      hasTipVapour: () => false,
+    },
   );
   const own = createJet();
 
@@ -208,6 +213,7 @@ describe("a gun", () => {
     const effects = new Effects(particles, noBlasts, noStrikes, {
       smokeEveryMeters: SMOKE_EVERY_METERS,
       hasWingVapour: () => true,
+      hasTipVapour: () => false,
     });
     const foe = createJet();
 
@@ -234,6 +240,7 @@ describe("the vapour of a hard turn", () => {
     const effects = new Effects(particles, noBlasts, noStrikes, {
       smokeEveryMeters: SMOKE_EVERY_METERS,
       hasWingVapour: () => true,
+      hasTipVapour: () => false,
     });
     const own = createJet();
 
@@ -270,6 +277,7 @@ describe("a tip's trail", () => {
     const effects = new Effects(particles, noBlasts, noStrikes, {
       smokeEveryMeters: SMOKE_EVERY_METERS,
       hasWingVapour: () => true,
+      hasTipVapour: () => false,
     });
     const own = createJet();
 
@@ -285,5 +293,36 @@ describe("a tip's trail", () => {
       // It flies to -z, and its tips are 6.1 m aft of its middle
       expect(position.z - kind.lengthMeters / 2).toBeCloseTo(6.1 - 1);
     }
+  });
+});
+
+describe("aeronautic's trails of the tips", () => {
+  const turn = (airframe?: Airframe): number => {
+    const particles = new SeenParticles(64);
+    const effects = new Effects(particles, noBlasts, noStrikes, {
+      smokeEveryMeters: SMOKE_EVERY_METERS,
+      hasWingVapour: () => true,
+      hasTipVapour: () => true,
+    });
+    const own = createJet(airframe ? { airframe } : {});
+
+    own.loadFactor = 5;
+    effects.advance(
+      { own, foe: new ShownJet(), missiles: new Map() },
+      1 / 60,
+      false,
+    );
+
+    return particles.puffs.filter(
+      ({ kind }) => kind.lifeSeconds === particleKinds.tipVapour.lifeSeconds,
+    ).length;
+  };
+
+  it("take the place of the particles", () => {
+    expect(turn()).toBe(0);
+  });
+
+  it("leave particles to the tip that is left once a wing is gone", () => {
+    expect(turn([0, 1, 1, 1, 1])).toBe(1);
   });
 });
