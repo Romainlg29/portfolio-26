@@ -14,10 +14,10 @@ import { AT_ONCE } from "./frames";
 import { showGlare } from "./showGlare";
 import { testDepth } from "./testDepth";
 
-/** Under the tail, one on each side, which take turns. */
+/** Under the tail, one on each side, which take turns: 45° down and outward. */
 const DISPENSERS = [
-  { at: [-0.9, -0.5, 4.5], direction: [-0.6, -1, 0] },
-  { at: [0.9, -0.5, 4.5], direction: [0.6, -1, 0] },
+  { at: [-0.9, -0.5, 4.5], direction: [-1, -1, 0] },
+  { at: [0.9, -0.5, 4.5], direction: [1, -1, 0] },
 ] as const;
 
 /** What one press lets go: a string of them, left and right in turn. */
