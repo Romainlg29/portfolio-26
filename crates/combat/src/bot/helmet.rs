@@ -58,6 +58,12 @@ pub(super) fn as_taught(view: &View) -> (f32, Option<LaunchRefusal>) {
 }
 
 impl Bot {
+    /// Whether its level lets it launch at one who is there. A pilot's own jet has no
+    /// such limit: a missile locks and leaves all round.
+    pub(super) fn may_launch_at(&self, view: &View, foe: &SeenJet) -> bool {
+        is_pointed_at(view, foe, self.traits.launch_radians)
+    }
+
     pub(super) fn use_helmet(&mut self, view: &View, fight: &mut Fight) {
         use LaunchRefusal::{NoLock, OffAxis, Reloading};
         let is_in_reach = view.you.weapon == MissileKind::ShortRange
@@ -121,5 +127,32 @@ mod tests {
 
         assert!(ace < veteran && ace > 1.0, "{ace} {veteran}");
         assert_eq!(launches_after(Skill::Rookie), None);
+    }
+
+    /// Whether each level would launch at one who is so far off its nose.
+    fn launches_at(degrees: f32) -> [bool; 3] {
+        let mut fight = Fight::new(Default::default(), 1).with_fire_free();
+        Side::BOTH.into_iter().for_each(|side| fight.be_ready(side));
+
+        while !fight.is_live() {
+            fight.step();
+        }
+
+        let own = fight.combatants[0].jet;
+        let way = own.attitude * (Quat::from_rotation_y(-degrees.to_radians()) * Vec3::NEG_Z);
+        fight.combatants[1].jet = Jet { position: own.position + way * 1_500.0, ..own };
+        fight.step();
+        let view = fight.view(Side::One);
+        let foe = view.foe.as_ref().expect("its cameras see all round");
+
+        [Skill::Rookie, Skill::Veteran, Skill::Ace]
+            .map(|skill| Bot::new(Side::One, skill, 1).may_launch_at(&view, foe))
+    }
+
+    #[test]
+    fn the_better_pilot_launches_farther_off_its_nose() {
+        assert_eq!(launches_at(30.0), [true, true, true]);
+        assert_eq!(launches_at(80.0), [false, true, true]);
+        assert_eq!(launches_at(170.0), [false, false, true]);
     }
 }

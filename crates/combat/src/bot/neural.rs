@@ -141,8 +141,8 @@ impl Reflexes {
     fn of(skill: Skill) -> Self {
         match skill {
             Skill::Rookie => Self {
-                steps_between_choices: 64,
-                most_pitch: 0.44,
+                steps_between_choices: 150,
+                most_pitch: 0.28,
                 seconds_between_launches: 33.0,
                 launch_scale: 0.66,
                 gun_meters: 600.0,
@@ -151,8 +151,8 @@ impl Reflexes {
                 ..Self::default()
             },
             Skill::Veteran => Self {
-                steps_between_choices: 78,
-                most_pitch: 0.44,
+                steps_between_choices: 90,
+                most_pitch: 0.38,
                 seconds_between_launches: 32.0,
                 launch_scale: 0.78,
                 gun_meters: 700.0,
@@ -960,8 +960,11 @@ impl Bot {
         let is_within = meters.is_some_and(|meters| {
             meters < most_meters * LAUNCHES_WITHIN[launch] * mind.reflexes.launch_scale
         });
+        // It was taught to launch all round, and holds the shot that its level may not take
+        let is_allowed = view.foe.as_ref().is_some_and(|foe| self.may_launch_at(view, foe));
 
         if is_within
+            && is_allowed
             && has_chosen_weapon
             && !view.is_fire_held
             && as_taught(view).0 >= 1.0

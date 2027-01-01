@@ -285,12 +285,17 @@ fly.
 In free training and in rooms the rookie, the veteran and the ace all fly by the trained
 network within sight (`models/pilot.bin`, and `models/guns.bin` with guns only), and an ace with
 all of it. The network is far better than the scripts of the easier levels, so it is dulled
-for them (`Reflexes::of` in `bot/neural.rs`): a rookie makes up its mind once a second, pulls
-less hard, waits long between launches and drops no decoys, a veteran somewhat less of each.
-That way each wins about half of its duels against the script of its level. Once
+for them (`Reflexes::of` in `bot/neural.rs`): a rookie makes up its mind every two and a half seconds,
+pulls far less hard, waits long between launches and drops no decoys, a veteran somewhat less of each.
+Against the script of its level with no launch limit, a
+veteran so wins about half of its duels, and a rookie about a third. Once
 its missiles are gone, whatever its level, its nose goes for a gun shot as the scripted bots' do. In a fight of three sides or more, or of teams of four, an ace draws its
 choices less sharply, so that the many who shoot at it foresee it less. With
-guns only, where aiming asks for the exact choice, it draws them more sharply instead. Lessons keep the
+guns only, where aiming asks for the exact choice, it draws them more sharply instead.
+
+A bot launches a missile only at one near enough to its nose for its level: a rookie within
+45 degrees each way, a veteran within 100, an ace all round. Scripted or trained, it holds the
+shot until then. A pilot's own jet has no such limit. Lessons keep the
 scripts for their opponents, but for the last one.
 
 Within sight a fight of the game opens head-on: each flies at the other one and passes it on

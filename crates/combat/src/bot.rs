@@ -13,6 +13,7 @@ use crate::view::{Damage, Motion, PhaseName, View};
 use glam::Vec3;
 use libm::{acosf, atan2f, cosf};
 use serde::{Deserialize, Serialize};
+use std::f32::consts::PI;
 
 mod beyond;
 mod gunner;
@@ -51,6 +52,8 @@ struct Traits {
     /// How long it takes to turn its head and take with the helmet what is off its nose.
     /// None for one who only points the jet
     seconds_to_helmet_lock: Option<f32>,
+    /// How far off its nose, each way, the other one may be as it launches a missile
+    launch_radians: f32,
     gun_meters: f32,
     /// How far beside its mark it fires already
     gun_radians: f32,
@@ -88,6 +91,7 @@ impl Skill {
                 decoy_chance: 0.008,
                 bears_fire: 1.1,
                 seconds_to_helmet_lock: None,
+                launch_radians: PI / 4.0,
                 gun_meters: 600.0,
                 gun_radians: 0.05,
                 marksmanship: Marksmanship {
@@ -105,6 +109,7 @@ impl Skill {
                 decoy_chance: 0.02,
                 bears_fire: 0.7,
                 seconds_to_helmet_lock: Some(2.3),
+                launch_radians: PI * 5.0 / 9.0,
                 gun_meters: 800.0,
                 gun_radians: 0.03,
                 marksmanship: Marksmanship {
@@ -122,6 +127,7 @@ impl Skill {
                 decoy_chance: 0.05,
                 bears_fire: 0.4,
                 seconds_to_helmet_lock: Some(1.5),
+                launch_radians: PI,
                 gun_meters: 1_000.0,
                 gun_radians: 0.015,
                 marksmanship: Marksmanship {
@@ -631,6 +637,7 @@ impl Bot {
             && !view.is_fire_held
             && helmet::as_taught(view).0 >= 1.0
             && helmet::is_aimed(view, foe)
+            && self.may_launch_at(view, foe)
             && self.seconds_to_launch <= 0.0
             && meters < fight.arms().traits(wanted).most_meters * habits.launches_within_share
         {
