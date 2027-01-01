@@ -141,10 +141,10 @@ impl Reflexes {
     fn of(skill: Skill) -> Self {
         match skill {
             Skill::Rookie => Self {
-                steps_between_choices: 102,
-                most_pitch: 0.33,
-                seconds_between_launches: 48.0,
-                launch_scale: 0.55,
+                steps_between_choices: 64,
+                most_pitch: 0.44,
+                seconds_between_launches: 33.0,
+                launch_scale: 0.66,
                 gun_meters: 600.0,
                 gun_radians: 0.05,
                 uses_decoys: false,
@@ -168,7 +168,7 @@ impl Reflexes {
         let held = Self::of(skill);
         let (steps_between_choices, most_pitch, gun_meters, gun_radians) = match skill {
             Skill::Rookie => (60, 0.45, 600.0, 0.05),
-            Skill::Veteran => (44, 0.63, 830.0, 0.029),
+            Skill::Veteran => (41, 0.65, 830.0, 0.029),
             Skill::Ace => return held,
         };
 
