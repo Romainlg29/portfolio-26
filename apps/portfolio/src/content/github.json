@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2027-01-01T12:44:55.186Z",
+  "fetchedAt": "2027-01-02T11:25:45.596Z",
   "contributions": {
     "total": 3485,
     "days": [
@@ -1482,17 +1482,21 @@
       {
         "date": "2027-01-01",
         "level": 1
+      },
+      {
+        "date": "2027-01-02",
+        "level": 0
       }
     ]
   },
   "repositories": [
     {
-      "name": "aeronautic",
-      "url": "https://github.com/Romainlg29/aeronautic",
-      "description": "Jet afterburner and rocket exhaust plumes for three.js and React Three Fiber: raymarched in TSL for WebGPU",
+      "name": "earthkit",
+      "url": "https://github.com/Romainlg29/earthkit",
+      "description": null,
       "language": "TypeScript",
-      "stars": 3,
-      "pushedAt": "2027-01-01T09:05:08Z"
+      "stars": 16,
+      "pushedAt": "2027-01-01T23:49:34Z"
     },
     {
       "name": "portfolio-26",
@@ -1500,15 +1504,15 @@
       "description": "Work in progress",
       "language": "TypeScript",
       "stars": 0,
-      "pushedAt": "2027-01-01T01:31:58Z"
+      "pushedAt": "2027-01-01T12:45:11Z"
     },
     {
-      "name": "earthkit",
-      "url": "https://github.com/Romainlg29/earthkit",
-      "description": null,
+      "name": "aeronautic",
+      "url": "https://github.com/Romainlg29/aeronautic",
+      "description": "Jet afterburner and rocket exhaust plumes for three.js and React Three Fiber: raymarched in TSL for WebGPU",
       "language": "TypeScript",
-      "stars": 16,
-      "pushedAt": "2026-12-31T14:44:09Z"
+      "stars": 3,
+      "pushedAt": "2027-01-01T09:05:08Z"
     },
     {
       "name": "plotkit",
